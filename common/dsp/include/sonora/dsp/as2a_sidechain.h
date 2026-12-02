@@ -131,14 +131,14 @@ public:
     // (compress), the cell from node B to ground. Gains from the input
     // voltage to node A and to node B; the reduction in dB is node B's
     // against a dark cell's.
-    static double node_a_per_input(double cell_ohms, bool limit_closed) noexcept;
-    static double node_b_per_input(double cell_ohms, bool limit_closed) noexcept;
-    static double divider_gain_db(double cell_ohms, double dark_ohms, bool limit_closed) noexcept;
+    static double node_a_per_input(double cell_ohms, bool limit_closed) noexcept SONORA_RT;
+    static double node_b_per_input(double cell_ohms, bool limit_closed) noexcept SONORA_RT;
+    static double divider_gain_db(double cell_ohms, double dark_ohms, bool limit_closed) noexcept SONORA_RT;
 
 private:
     void update_pot() noexcept SONORA_RT;
     void update_wiper() noexcept SONORA_RT;
-    void update_coupling() noexcept;
+    void update_coupling() noexcept SONORA_RT;
     double tabulate(double v) const noexcept SONORA_RT;
 
     double fs_ = 48000.0, dt_ = 1.0 / 48000.0;

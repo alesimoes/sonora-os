@@ -29,11 +29,11 @@ constexpr double kShuntOhms = 68e3;
 
 // Subnormal states are slow on some cores and meaningless here: below 1e-30
 // V (a nanovolt of nanovolts) a state is silence. Arithmetic, not an intrinsic.
-inline double flush(double x) noexcept { return std::fabs(x) < 1e-30 ? 0.0 : x; }
+inline double flush(double x) noexcept SONORA_RT { return std::fabs(x) < 1e-30 ? 0.0 : x; }
 
 // Coefficients of a bilinear one-pole low-pass, y = a y1 + b (x + x1), with
 // time constant tau at step dt.
-inline void lowpass_coeffs(double tau, double dt, double& a, double& b) noexcept {
+inline void lowpass_coeffs(double tau, double dt, double& a, double& b) noexcept SONORA_RT {
     const double k = dt / (2.0 * tau);
     a = (1.0 - k) / (1.0 + k);
     b = k / (1.0 + k);

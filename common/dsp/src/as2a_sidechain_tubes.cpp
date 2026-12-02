@@ -17,7 +17,7 @@ namespace sonora::dsp::as2a_sc {
 
 namespace {
 
-double softplus(double x) noexcept {
+double softplus(double x) noexcept SONORA_RT {
     return x > 0.0 ? x + std::log1p(std::exp(-x)) : std::log1p(std::exp(x));
 }
 
