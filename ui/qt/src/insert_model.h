@@ -69,11 +69,11 @@ class InsertModel : public QObject {
     // {key: {text, position, step}}: where they stand.
     Q_PROPERTY(QVariantMap panelValues READ panelValues NOTIFY panelValuesChanged)
     Q_PROPERTY(QString panelNote READ panelNote NOTIFY panelChanged)
-    // The hardware-style faceplate of the panel's plug-in ("lume", "talon",
-    // "aurea"; plugin_faceplate.h), or "" for the generic panel alone.
+    // The hardware-style faceplate of the panel's plug-in ("lume", "as2a",
+    // "talon", "aurea"...; plugin_faceplate.h), or "" for the generic panel alone.
     Q_PROPERTY(QString panelFaceplate READ panelFaceplate NOTIFY panelChanged)
-    // The native processor behind the faceplate ("opto", "eq"...): the key of
-    // the plug-in's help (plugin_help_model.h); "" when there is no faceplate.
+    // The native processor behind the faceplate ("opto", "as2a", "eq"...): the
+    // key of the plug-in's help (plugin_help_model.h); "" when there is no faceplate.
     Q_PROPERTY(QString panelNative READ panelNative NOTIFY panelChanged)
     // The table a "rack" faceplate is laid out from (FaceplateRack.qml):
     // {product, line, top, bottom, ink, finish, units, look, meter,

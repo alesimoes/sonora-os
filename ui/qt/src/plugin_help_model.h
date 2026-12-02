@@ -20,7 +20,7 @@ namespace sonora::ui {
 
 class PluginHelpModel : public QObject {
     Q_OBJECT
-    // The processor's directory under plugins/native ("opto", "eq"...).
+    // The processor's directory under plugins/native ("opto", "as2a", "eq"...).
     Q_PROPERTY(QString plugin READ plugin WRITE setPlugin NOTIFY changed)
     Q_PROPERTY(bool available READ available NOTIFY changed)
     // {title, tagline, what, when[], how_to[], controls[{key, label, range,

@@ -96,7 +96,7 @@ const std::map<std::string, std::string>& expected() {
         {"chorus", "Modulation"}, {"compressor", "Dynamics"}, {"deesser", "Dynamics"},
         {"delay", "Delay"}, {"eq", "EQ"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
         {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"},
-        {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"},
+        {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"}, {"as2a", "Dynamics"},
         {"passiveeq", "EQ"}, {"phaser", "Modulation"}, {"reverb", "Reverb"},
         {"saturator", "Distortion/Saturation"}, {"tape", "Distortion/Saturation"},
         {"tonaltrim", "EQ"}, {"transformer", "Distortion/Saturation"},

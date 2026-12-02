@@ -86,7 +86,8 @@ inline api::PluginInfo entry(const char* native, const char* name, std::vector<a
 const std::vector<std::string> kQualities = {"eco (no latency)", "standard (4x)", "high (8x)"};
 
 inline api::PluginInfo opto() {
-    return entry("opto", "AS-2A",
+    // The reissue, shown as AS-2R; AS-2A is the owner's circuit (as2a(), ADR-0356).
+    return entry("opto", "AS-2R",
                  {knob("peak_reduction", "Peak reduction", 0.0f, 100.0f, 70.0f, "%", "Compression"),
                   knob("gain", "Gain", -12.0f, 40.0f, 0.0f, "dB", "Compression"),
                   choice("mode", "Mode", {"compress", "limit"}, "Mode"),
@@ -95,6 +96,32 @@ inline api::PluginInfo opto() {
                   toggle("external_sc", "External key", 0.0f, "Side-chain"),
                   choice("quality", "Quality", kQualities, "Quality")},
                  true);
+}
+
+// AS-2A, the owner's circuit (plugins/native/as2a): the parameter ids S3's
+// descriptor declares, in the order of the faceplate spec (the knobs, then
+// the toggles, then the service strip). Its meters are the gain reduction,
+// the output level and the pilot lamp's 0 to 1 (kind "other"). The ranges
+// are the plan's: gain -12 to +24 dB.
+inline api::PluginInfo as2a() {
+    api::PluginInfo info =
+        entry("as2a", "AS-2A",
+              {knob("gain", "Gain", -12.0f, 24.0f, 0.0f, "dB", "Level"),
+               knob("peak_reduction", "Peak reduction", 0.0f, 100.0f, 70.0f, "%", "Compression"),
+               choice("mode", "Mode", {"COMPRESS", "LIMIT"}, "Compression"),
+               choice("meter_mode", "Meter", {"GR", "OUT"}, "Meter"),
+               choice("sc_hp", "HP side chain", {"OFF", "150 Hz"}, "Side-chain"),
+               toggle("link", "Stereo link", 1.0f, "Stereo"), knob("mix", "Mix", 0.0f, 100.0f, 100.0f, "%", "Stereo"),
+               toggle("external_sc", "External key", 0.0f, "Side-chain"),
+               choice("quality", "Quality", kQualities, "Quality")},
+              false);
+    info.meters.clear();
+    info.meters.push_back(meter("gr", "Gain reduction", api::PluginMeterKind::GainReduction, 0.0f, 20.0f));
+    info.meters.push_back(meter("out", "Output", api::PluginMeterKind::OutputLevel, -60.0f, 0.0f));
+    info.meters.push_back(meter("lamp", "Lamp", api::PluginMeterKind::Other, 0.0f, 1.0f));
+    info.meters.back().unit = "";
+    for (uint32_t i = 0; i < info.meters.size(); ++i) info.meters[i].slot = i;
+    return info;
 }
 
 inline api::PluginInfo fet() {

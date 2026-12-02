@@ -48,7 +48,7 @@ api::PluginInfo plain() {
 
 int choosing() {
     const Faceplate* f = faceplate_for(facecat::opto());
-    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "AS-2A");
+    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "AS-2R");
     CHECK(std::string(faceplate_for(facecat::fet())->kind) == "talon");
     CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
     CHECK(std::string(faceplate_for(facecat::tape())->kind) == "tape");
@@ -62,7 +62,7 @@ int choosing() {
     // The mono bundle a mono track gets ("<name>-mono", "... (mono)") has the same faceplate.
     api::PluginInfo mono = facecat::opto();
     mono.id = "urn:sonora:native:opto-mono";
-    mono.name = "AS-2A (mono)";
+    mono.name = "AS-2R (mono)";
     CHECK(faceplate_for(mono) != nullptr && faceplate_for(mono)->kind == "lume");
     mono.id = "0123456789ABCDEF";
     CHECK(faceplate_for(mono) != nullptr);
