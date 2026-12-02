@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Phase 2, the kit (design 18.1): which tracks are drums, by the band of
+// Phase 2, the kit (design 18.1): each track's drum role, by the band of
 // each hit's rise (5A.1), the names only breaking ties; the onsets of each
-// that are hits of its own drum; and the proposed kit membership.
+// that are hits of its own drum; and the proposed kit membership, from the
+// names and groups first (kit_names.h).
 #pragma once
 
 #include <vector>
@@ -42,6 +43,10 @@ DrumRole role_from_name(const std::string& name);
 bool track_role(const DrumTrackInput& in, const std::string& name, double rate, const std::atomic<bool>* cancel, TrackRole& role, TrackHits& hits);
 
 // Fills proposed / in_kit / linked_to (18.1), and returns the kit used.
+// Proposed comes from the names and groups (kit_names.h; settings.track_groups):
+// the timbre proposes only in a session where nothing is named as a drum,
+// and never an other instrument's track. The operator's kit_ids decide in_kit.
+// A track neither proposed nor in the kit loses its timbre role.
 std::vector<std::uint64_t> kit_membership(std::vector<TrackRole>& roles, const std::vector<TrackHits>& hits,
                                           const Phase2Settings& settings, double max_lag_frames, bool& confirmed);
 

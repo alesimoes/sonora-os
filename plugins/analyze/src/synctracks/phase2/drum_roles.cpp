@@ -5,6 +5,7 @@
 #include <cctype>
 #include <cmath>
 
+#include "synctracks/phase2/kit_names.h"
 #include "synctracks/same_source.h"
 
 namespace sonora::analyze::synctracks::phase2 {
@@ -177,14 +178,32 @@ bool track_role(const DrumTrackInput& in, const std::string& name, double rate, 
     return true;
 }
 
+static std::vector<NameKind> kit_name_kinds(const std::vector<TrackRole>& roles, const Phase2Settings& settings) {
+    std::vector<NameKind> kinds;
+    for (const TrackRole& r : roles) {
+        std::vector<std::string> groups;
+        for (const auto& g : settings.track_groups)
+            if (g.first == r.id) groups.push_back(g.second);
+        kinds.push_back(track_kind(r.name, groups));
+    }
+    return kinds;
+}
+
 std::vector<std::uint64_t> kit_membership(std::vector<TrackRole>& roles, const std::vector<TrackHits>& hits,
                                           const Phase2Settings& settings, double max_lag_frames, bool& confirmed) {
-    for (auto& r : roles) r.proposed = r.role != DrumRole::none;
+    // Membership from the names and groups (kit_names.h): bleed makes a
+    // keyboard's hits look like a snare's. Only a session where nothing is
+    // named as a drum falls back to the timbre, other instruments still out.
+    const std::vector<NameKind> kinds = kit_name_kinds(roles, settings);
+    const bool by_metadata = std::find(kinds.begin(), kinds.end(), NameKind::drum) != kinds.end();
+    auto may_join = [&](std::size_t i) { return by_metadata ? kinds[i] == NameKind::drum : kinds[i] != NameKind::other; };
+    for (std::size_t i = 0; i < roles.size(); ++i)
+        roles[i].proposed = by_metadata ? kinds[i] == NameKind::drum : roles[i].role != DrumRole::none && may_join(i);
     if (settings.link_same_source) {
         for (std::size_t i = 0; i < roles.size(); ++i) {
-            if (roles[i].role == DrumRole::none) continue;
+            if (roles[i].role == DrumRole::none || !roles[i].proposed) continue;
             for (std::size_t j = 0; j < roles.size(); ++j) {
-                if (j == i || roles[j].linked_to != 0) continue;
+                if (j == i || roles[j].linked_to != 0 || kinds[j] == NameKind::other) continue;
                 // A drum track's duplicate or parallel copy is linked to the first drum it matches.
                 if (roles[j].role != DrumRole::none && j < i) continue;
                 double lag = 0.0;
@@ -193,7 +212,7 @@ std::vector<std::uint64_t> kit_membership(std::vector<TrackRole>& roles, const s
                 // A same-source copy has the drum's own timbre; an overhead hears the kick too but is not a copy.
                 if (roles[j].role != DrumRole::none && roles[j].role != roles[i].role) continue;
                 roles[j].linked_to = roles[i].id;
-                roles[j].proposed = true;
+                if (may_join(j)) roles[j].proposed = true;
             }
         }
     }
@@ -203,6 +222,14 @@ std::vector<std::uint64_t> kit_membership(std::vector<TrackRole>& roles, const s
         r.in_kit = confirmed ? std::find(settings.kit_ids.begin(), settings.kit_ids.end(), r.id) != settings.kit_ids.end()
                              : r.proposed;
         if (r.in_kit) kit.push_back(r.id);
+        // Outside the kit a timbre role is noise in the report ("snare" on a
+        // keyboard that bleeds): only kit tracks keep one.
+        if (!r.proposed && !r.in_kit) {
+            r.role = DrumRole::none;
+            r.role_confidence = 0.0;
+            r.from_name = false;
+            r.linked_to = 0;
+        }
     }
     // An operator-ticked id with no rendered track (a stale list) is kept so the caller sees it.
     if (confirmed)

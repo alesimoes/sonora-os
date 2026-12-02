@@ -178,6 +178,11 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
         p2.session_bpm = set.session_bpm_set ? set.session_bpm : 0.0;
         for (const auto& u : units)
             for (auto id : u.track_ids) p2.track_names.emplace_back(id, name_of(id));
+        // Every group, active or not: its name is what the operator called
+        // those tracks, which proposes the kit (kit_names.h).
+        if (snap.edit)
+            for (const model::Group& g : snap.edit->groups)
+                for (model::Id m : g.members) p2.track_groups.emplace_back(std::uint64_t(m), g.name);
         if (p2.kit_ids.empty()) {
             std::vector<synctracks::phase2::DrumTrackInput> inputs;
             if (!synctracks::phase2::render_drum_inputs(renderer, units, &cancel, inputs, error, name_of)) return fail(error);

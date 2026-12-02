@@ -50,6 +50,9 @@ struct Phase2Settings {
     // It wins over DrumTrackInput::name, which a caller may only know as the
     // group's name.
     std::vector<std::pair<std::uint64_t, std::string>> track_names;
+    // The session's group names by member id (one pair per membership).
+    // With the track's own name they decide the proposed kit (kit_names.h).
+    std::vector<std::pair<std::uint64_t, std::string>> track_groups;
 };
 
 // One track's verdict (report drums.tracks[]).
