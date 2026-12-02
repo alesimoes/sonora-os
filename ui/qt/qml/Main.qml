@@ -129,7 +129,7 @@ Rectangle {
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y, track) => trackMenu.showOn(x, y, track)
-            onPlaylistMenuRequested: (track, x, y) => playlistMenu.show(track, x, y)
+            onPlaylistMenuRequested: (track, x, y) => playlistMenu.showFor(track, x, y)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
         }
@@ -706,92 +706,18 @@ Rectangle {
         }
     }
 
-    // --- the File menu ---------------------------------------------------------
-    // Save, Save As and Save Copy In send what their keys send; Open is the
-    // panel the Open button shows.
-    MouseArea {
-        anchors.fill: parent
-        visible: fileMenu.visible
-        z: 9
-        onClicked: fileMenu.visible = false
-    }
-    Rectangle {
+    // --- the File menu (FileMenu.qml) -------------------------------------------
+    // Open, New Session and Import Session are panels this window shows; the
+    // rest send what their keys send.
+    FileMenu {
         id: fileMenu
-        objectName: "fileMenu"
-        visible: false
-        z: 10
-        function show(px, py) {
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = py + Theme.space1
-            visible = true
-        }
-        width: 220
-        height: fileColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        Column {
-            id: fileColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: [
-                    { name: "fileNewSession", label: "New Session…", command: "new" },
-                    { name: "", label: "", command: "" },
-                    { name: "fileSave", label: "Save", command: "app.save" },
-                    { name: "fileSaveAs", label: "Save As…", command: "app.save_as" },
-                    { name: "fileSaveCopyIn", label: "Save Copy In…", command: "app.save_copy_in" },
-                    { name: "fileSaveAsTemplate", label: "Save as Template…", command: "app.save_as_template" },
-                    { name: "", label: "", command: "" },
-                    { name: "fileBounceMix", label: "Bounce Mix…", command: "window.bounce" },
-                    { name: "", label: "", command: "" },
-                    { name: "fileOpen", label: "Open…", command: "open" },
-                    { name: "fileImportAudio", label: "Import Audio…", command: "session.import_audio" },
-                    { name: "fileImportSession", label: "Import Session…", command: "import_session" },
-                    { name: "fileNewFromTemplate", label: "New from Template…", command: "app.new_from_template" }
-                ]
-                Item {
-                    required property var modelData
-                    width: fileColumn.width
-                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
-                    Text {
-                        visible: modelData.note === true
-                        // Only a note carries the name: the entry's own button has it otherwise.
-                        objectName: modelData.note === true ? modelData.name : ""
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        text: modelData.label
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.textSmall
-                    }
-                    Rectangle {
-                        visible: modelData.command.length === 0 && modelData.note !== true
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 1
-                        color: Theme.borderSubtle
-                    }
-                    SButton {
-                        objectName: modelData.name
-                        visible: modelData.command.length > 0
-                        anchors.fill: parent
-                        bold: false
-                        fontPx: Theme.textBody
-                        text: modelData.label
-                        onClicked: {
-                            fileMenu.visible = false
-                            if (modelData.command === "open") openPanel.show()
-                            else if (modelData.command === "new") newSessionPanel.show()
-                            else if (modelData.command === "import_session") foreignImportPanel.show()
-                            else root.shell.invoke(modelData.command, -1)
-                        }
-                    }
-                }
-            }
+        anchors.fill: parent
+        shell: root.shell
+        onCommandChosen: (command) => {
+            if (command === "open") openPanel.show()
+            else if (command === "new") newSessionPanel.show()
+            else if (command === "import_session") foreignImportPanel.show()
+            else root.shell.invoke(command, -1)
         }
     }
 
@@ -1404,210 +1330,28 @@ Rectangle {
         }
     }
 
-    // --- the Edit menu ---------------------------------------------------------
-    // Every item sends the command its key sends, through the same router, so
-    // the menu and the keyboard cannot disagree. An item with nothing to act
-    // on is dimmed and still answers, on the status line, with the reason.
-    MouseArea {
-        anchors.fill: parent
-        visible: editMenu.visible
-        z: 9
-        onClicked: editMenu.visible = false
-    }
-    Rectangle {
+    // --- the Edit menu (EditMenu.qml) -------------------------------------------
+    EditMenu {
         id: editMenu
-        objectName: "editMenu"
-        visible: false
-        z: 10
-        function show(px, py) {
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = py + Theme.space1
-            visible = true
-        }
-        width: 220
-        height: editColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }  // a click between items does not fall through
-
-        Column {
-            id: editColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: [
-                    { name: "editUndo", label: root.session.undoText, command: "edit.undo", on: root.session.canUndo },
-                    { name: "editRedo", label: root.session.redoText, command: "edit.redo", on: root.session.canRedo },
-                    { name: "editUndoHistory", label: "Undo History", command: "window.undo_history", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editCut", label: "Cut", command: "edit.cut", on: true },
-                    { name: "editCopy", label: "Copy", command: "edit.copy", on: true },
-                    { name: "editPaste", label: "Paste", command: "edit.paste", on: root.session.canPaste },
-                    { name: "editClear", label: "Clear", command: "edit.clear", on: true },
-                    { name: "editDuplicate", label: "Duplicate", command: "edit.duplicate", on: true },
-                    { name: "editRepeat", label: "Repeat…", command: "edit.repeat", on: true },
-                    { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
-                    { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editRenameRegion", label: "Rename Region…", command: "region.rename", on: true },
-                    { name: "editRegionColour", label: "Region Colour…", command: "region.colour", on: true },
-                    { name: "editFades", label: "Fades…", command: "edit.fades", on: true },
-                    { name: "editClipGain", label: "Clip Gain…", command: "clip.gain", on: true },
-                    { name: "editTempo", label: "Tempo…", command: "tempo.edit", on: true },
-                    { name: "editTempoUndo", label: "Undo Tempo", command: "tempo.undo", on: true },
-                    { name: "editTempoRedo", label: "Redo Tempo", command: "tempo.redo", on: true },
-                    { name: "editTempoTrack", label: "Tempo Track", command: "tempo.track", on: true },
-                    { name: "editSessionKey", label: "Session Key…", command: "session.key", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editGroupClips", label: "Group Clips", command: "clip.group", on: true },
-                    { name: "editUngroupClips", label: "Ungroup Clips", command: "clip.ungroup", on: true },
-                    { name: "editLoopClip", label: "Loop Clip…", command: "clip.loop", on: true },
-                    { name: "editUnloopClip", label: "Unloop Clip", command: "clip.unloop", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editSampleRepair", label: "Repair Selected Samples", command: "sample.repair", on: true },
-                    { name: "editSampleSilence", label: "Silence Selected Samples", command: "sample.silence", on: true },
-                    { name: "editSampleReverse", label: "Reverse Selected Samples", command: "sample.reverse", on: true },
-                    { name: "editSampleInvert", label: "Invert Selected Samples", command: "sample.invert", on: true },
-                    { name: "editSampleFadeIn", label: "Fade In Selected Samples", command: "sample.fade_in", on: true },
-                    { name: "editSampleFadeOut", label: "Fade Out Selected Samples", command: "sample.fade_out", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editSelectAll", label: "Select All", command: "edit.select_all", on: true },
-                    { name: "", label: "", command: "", on: false },
-                    { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
-                    { name: "editMemoryLocations", label: "Memory Locations", command: "window.memory_locations",on: true },
-                    { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
-                    { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
-                    { name: "editGroupsList", label: "Groups List", command: "window.groups_list", on: true },
-                    { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true },
-                    { name: "editLoops", label: "Loops", command: "window.loops", on: true },
-                    { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true },
-                    { name: "editStepSequencer", label: "Step Sequencer", command: "window.step_sequencer", on: true },
-                    { name: "editWriteSelection", label: "Write Automation to Selection", command: "automation.write_selection", on: true },
-                    { name: "editSnapshotAutomation", label: "Snapshot Automation", command: "automation.snapshot", on: true }
-                ]
-                Item {
-                    required property var modelData
-                    width: editColumn.width
-                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
-                    Text {
-                        visible: modelData.note === true
-                        // Only a note carries the name: the entry's own button has it otherwise.
-                        objectName: modelData.note === true ? modelData.name : ""
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        text: modelData.label
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.textSmall
-                    }
-                    Rectangle {
-                        visible: modelData.command.length === 0 && modelData.note !== true
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 1
-                        color: Theme.borderSubtle
-                    }
-                    SButton {
-                        objectName: modelData.name
-                        visible: modelData.command.length > 0
-                        anchors.fill: parent
-                        bold: false
-                        fontPx: Theme.textBody
-                        available: modelData.on
-                        text: modelData.label
-                        onClicked: {
-                            editMenu.visible = false
-                            if (modelData.command === "clip.loop") {
-                                repeatPanel.pending = "clip.loop"
-                                root.shell.invokeWith("clip.loop", -1, "ask")
-                                repeatPanel.pending = "edit.repeat"
-                            } else root.shell.invoke(modelData.command, -1)
-                        }
-                    }
-                }
-            }
-        }
-    }
-
-    // --- the Track menu ---------------------------------------------------------
-    // Pro Tools' Track menu (ADR-0023), on the selected track: each item sends
-    // the command its key sends.
-    MouseArea {
         anchors.fill: parent
-        visible: trackMenu.visible
-        z: 9
-        onClicked: trackMenu.visible = false
-    }
-    TrackMenu {
-        id: trackMenu
         shell: root.shell
         session: root.session
-        hostWidth: root.width
-        hostHeight: root.height
-        onProcessWithRequested: (x, y) => processWithMenu.show(x, y)
-        onMonitorLoudnessRequested: (track) => root.openLoudnessMonitor("track", track)
+        onCommandChosen: (command) => {
+            if (command === "clip.loop") {
+                repeatPanel.pending = "clip.loop"
+                root.shell.invokeWith("clip.loop", -1, "ask")
+                repeatPanel.pending = "edit.repeat"
+            } else root.shell.invoke(command, -1)
+        }
     }
 
-    // --- Track > Process Selection With: the one insert (ADR-0087) ----------------
-    // The selected track's active, non-bypassed inserts, read when it opens;
-    // a pick sends track.process_selection with insert=<id>.
-    Rectangle {
-        id: processWithMenu
-        objectName: "processWithMenu"
-        visible: false
-        z: 11
-        property var inserts: []
-        width: 200
-        height: processWithColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        function show(px, py) {
-            inserts = root.session.selectedTrackInserts()
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = Math.min(py, root.height - height - Theme.space2)
-            visible = true
-        }
-        Connections {
-            target: trackMenu
-            function onVisibleChanged() { if (!trackMenu.visible) processWithMenu.visible = false }
-        }
-        MouseArea { anchors.fill: parent }
-        Column {
-            id: processWithColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Text {
-                visible: processWithMenu.inserts.length === 0
-                width: parent.width
-                height: 26
-                verticalAlignment: Text.AlignVCenter
-                leftPadding: Theme.space1
-                text: "No active plug-in on this track"
-                color: Theme.textSecondary
-                font.pixelSize: Theme.textBody
-            }
-            Repeater {
-                model: processWithMenu.inserts
-                SButton {
-                    required property var modelData
-                    required property int index
-                    objectName: "processWith" + index
-                    width: processWithColumn.width
-                    height: 26
-                    bold: false
-                    fontPx: Theme.textBody
-                    text: modelData.name
-                    // Sent before the menus close: closing them ends this delegate.
-                    onClicked: {
-                        root.session.renderInPlace("process", modelData.id)
-                        trackMenu.visible = false
-                    }
-                }
-            }
-        }
+    // --- the Track menu (TrackMenu.qml, with its Process Selection With submenu) ---
+    TrackMenu {
+        id: trackMenu
+        anchors.fill: parent
+        shell: root.shell
+        session: root.session
+        onMonitorLoudnessRequested: (track) => root.openLoudnessMonitor("track", track)
     }
 
     // --- New Tracks (ADR-0274) and what Track > Delete asks -------------------------
@@ -1641,124 +1385,15 @@ Rectangle {
         session: root.session
     }
 
-    // --- the playlist menu --------------------------------------------------------
-    // Pro Tools' playlist selector (ADR-0026), from a track header: New,
-    // Duplicate, Rename and Delete Unused, then the track's playlists, the
-    // active one ticked. Each item sends the command its key sends.
-    MouseArea {
-        anchors.fill: parent
-        visible: playlistMenu.visible
-        z: 9
-        onClicked: playlistMenu.visible = false
-    }
-    Rectangle {
+    // --- the playlist menu (PlaylistMenu.qml) -----------------------------------
+    PlaylistMenu {
         id: playlistMenu
-        objectName: "playlistMenu"
-        visible: false
-        z: 10
-        property int track: -1
-        property var names: []
-        // Re-read each time the menu opens: offered only with a region selected.
-        property bool canSplit: false
-        property bool offerPitch: false
-        property bool canPitch: false
-        property string pitchWhy: ""
-        function show(t, px, py) {
-            track = t
-            canSplit = root.stemSplit !== null && root.stemSplit.hasRegion()
-            offerPitch = root.pitchPanel !== null && root.pitchPanel.available()
-            canPitch = offerPitch && root.pitchPanel.canOpen()
-            pitchWhy = offerPitch ? root.pitchPanel.disabledReason() : ""
-            names = root.session.trackPlaylists(t)
-            x = Math.min(px, root.width - width - Theme.space2)
-            y = Math.min(py + Theme.space1, root.height - height - Theme.space2)
-            visible = true
-        }
-        width: 240
-        height: playlistColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        Column {
-            id: playlistColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            Repeater {
-                model: {
-                    const active = root.session.playlistNames[playlistMenu.track] || ""
-                    const items = [
-                        { name: "playlistNew", label: "New", command: "track.playlist_new", argument: "", on: true },
-                        { name: "playlistDuplicate", label: "Duplicate", command: "track.playlist_duplicate", argument: "", on: true },
-                        { name: "playlistRename", label: "Rename…", command: "track.playlist_rename", argument: "", on: true },
-                        { name: "playlistDeleteUnused", label: "Delete Unused", command: "track.playlist_delete_unused", argument: "", on: playlistMenu.names.length > 1 },
-                        { name: "", label: "", command: "", argument: "", on: false }
-                    ]
-                    if (playlistMenu.canSplit) {
-                        items.push({ name: "playlistSplitStems", label: "Split into stems…", command: "stems", argument: "", on: true })
-                        items.push({ name: "", label: "", command: "", argument: "", on: false })
-                    }
-                    if (playlistMenu.offerPitch) {
-                        items.push({ name: "playlistEditPitch", label: "Edit pitch…", command: "pitch.edit", argument: "", on: playlistMenu.canPitch })
-                        // A greyed entry says why, where the operator reads it.
-                        if (!playlistMenu.canPitch && playlistMenu.pitchWhy.length > 0)
-                            items.push({ name: "playlistPitchWhy", label: playlistMenu.pitchWhy, command: "", note: true, argument: "", on: false })
-                        items.push({ name: "", label: "", command: "", argument: "", on: false })
-                    }
-                    for (let i = 0; i < playlistMenu.names.length; ++i) {
-                        const n = playlistMenu.names[i]
-                        items.push({ name: "playlistChoose" + i, label: (n === active ? "\u2713  " : "     ") + n,
-                                     command: "track.playlist_choose", argument: n, on: true })
-                    }
-                    return items
-                }
-                Item {
-                    required property var modelData
-                    width: playlistColumn.width
-                    height: modelData.command.length > 0 ? 26 : (modelData.note === true ? 40 : 7)
-                    Text {
-                        visible: modelData.note === true
-                        // Only a note carries the name: the entry's own button has it otherwise.
-                        objectName: modelData.note === true ? modelData.name : ""
-                        anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                        text: modelData.label
-                        wrapMode: Text.WordWrap
-                        elide: Text.ElideRight
-                        maximumLineCount: 2
-                        verticalAlignment: Text.AlignVCenter
-                        color: Theme.textSecondary
-                        font.pixelSize: Theme.textSmall
-                    }
-                    Rectangle {
-                        visible: modelData.command.length === 0 && modelData.note !== true
-                        anchors { left: parent.left; right: parent.right; verticalCenter: parent.verticalCenter }
-                        height: 1
-                        color: Theme.borderSubtle
-                    }
-                    SButton {
-                        objectName: modelData.name
-                        visible: modelData.command.length > 0
-                        anchors.fill: parent
-                        bold: false
-                        fontPx: Theme.textBody
-                        available: modelData.on
-                        alignLeft: true
-                        text: modelData.label
-                        onClicked: {
-                            playlistMenu.visible = false
-                            if (modelData.command === "pitch.edit") {
-                                root.shell.invoke("pitch.edit", -1)
-                            } else if (modelData.command === "stems") {
-                                if (stemSplitLoader.item) stemSplitLoader.item.show()
-                            } else {
-                                root.shell.invokeWith(modelData.command, playlistMenu.track, modelData.argument)
-                            }
-                        }
-                    }
-                }
-            }
-        }
+        anchors.fill: parent
+        shell: root.shell
+        session: root.session
+        stemSplit: root.stemSplit
+        pitchPanel: root.pitchPanel
+        stemSplitLoader: stemSplitLoader
     }
 
     // --- Split into stems (ADR-0223) ---------------------------------------------

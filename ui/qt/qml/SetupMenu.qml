@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Setup menu: the toolbar's Setup button opens it over either window.
-// Moved out of Main.qml unchanged (a refactor, no behaviour change). The
-// floating windows it opens are the loaders Main.qml owns, handed in as
-// properties.
+// The Setup menu, in the Edit menu's layout: the toolbar's Setup button opens
+// it over either window. The floating windows it opens are the loaders
+// Main.qml owns, handed in as properties. Each row is named for the old
+// button it replaces, so tests and help find it where it always was.
 import QtQuick
 import Sonora
 
-Item {
+MenuPopup {
     id: menu
     objectName: "setupMenu"
-    required property var shell
+    panelName: "setupMenuPanel"
     property var io: null
     required property var syncLoader
     required property var interfacesLoader
@@ -18,162 +18,45 @@ Item {
     // AS-LOUDNESS (ADR-0354): toggled by its Loader's `active`.
     required property var loudnessMonitorLoader
     property var about: null
-    visible: false
-    z: 10
 
-    function show(px, py) {
-        panel.x = Math.min(px, menu.width - panel.width - Theme.space2)
-        panel.y = py + Theme.space1
-        visible = true
+    // Rows an engine or build does not offer are left out, as before.
+    entries: {
+        const windows = [
+            { name: "setupLatency", label: "Latency…", command: "window.latency", on: true }
+        ]
+        if (syncLoader.active)
+            windows.push({ name: "setupSync", label: "Sync…", action: "sync", on: true })
+        if (interfacesLoader.active)
+            windows.push({ name: "setupInterfaces", label: "Interfaces…", action: "interfaces", on: true })
+        windows.push({ name: "setupIo", label: "I/O Setup…", action: "io", on: io !== null })
+        const assistants = []
+        if (assistantLoader.active)
+            assistants.push({ name: "setupMixAssistant", label: "Mix Assistant…", action: "assistant", on: true })
+        if (typeof mixAgent !== "undefined")
+            assistants.push({ name: "setupMixAgent", label: "Mix Agent…", action: "agent", on: true })
+        assistants.push({ name: "setupLoudnessMonitor", label: "AS-LOUDNESS…", action: "loudness", on: true })
+        return [{ header: "Windows" }].concat(windows, [{ header: "Assistants" }], assistants, [
+            { header: "Application" },
+            { name: "setupPreferences", label: "Preferences…", command: "window.preferences", on: true },
+            { name: "setupWindowConfigs", label: "Window Configurations…", command: "window.configurations", on: true },
+            { name: "setupAbout", label: "About Sonora…", action: "about", on: true }
+        ])
     }
 
-    MouseArea {
-        anchors.fill: parent
-        z: 9
-        onClicked: menu.visible = false
-    }
-    Rectangle {
-        id: panel
-        objectName: "setupMenuPanel"
-        z: 10
-        width: 220
-        height: setupColumn.implicitHeight + 2 * Theme.space1
-        radius: Theme.radius
-        color: Theme.panel
-        border.color: Theme.borderStrong
-        MouseArea { anchors.fill: parent }
-
-        Column {
-            id: setupColumn
-            anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space1 }
-            spacing: 2
-            SButton {
-                objectName: "setupLatency"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Latency…"
-                onClicked: {
-                    menu.visible = false
-                    menu.shell.invoke("window.latency", -1)
-                }
-            }
-            SButton {
-                objectName: "setupSync"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Sync…"
-                visible: menu.syncLoader.active
-                onClicked: {
-                    menu.visible = false
-                    menu.syncLoader.item.sync.toggleOpen()
-                }
-            }
-            SButton {
-                objectName: "setupInterfaces"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Interfaces…"
-                visible: menu.interfacesLoader.active
-                onClicked: {
-                    menu.visible = false
-                    menu.interfacesLoader.item.ifaces.toggleOpen()
-                }
-            }
-            SButton {
-                objectName: "setupMixAssistant"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Mix Assistant…"
-                visible: menu.assistantLoader.active
-                onClicked: {
-                    menu.visible = false
-                    menu.assistantLoader.item.assistant.toggleOpen()
-                }
-            }
-            SButton {
-                objectName: "setupLoudnessMonitor"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "AS-LOUDNESS…"
-                active: menu.loudnessMonitorLoader.active
-                onClicked: {
-                    menu.visible = false
-                    menu.loudnessMonitorLoader.active = !menu.loudnessMonitorLoader.active
-                }
-            }
-            SButton {
-                objectName: "setupMixAgent"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Mix Agent…"
-                visible: typeof mixAgent !== "undefined"
-                onClicked: {
-                    menu.visible = false
-                    mixAgent.toggleOpen()
-                }
-            }
-            SButton {
-                objectName: "setupPreferences"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Preferences…"
-                onClicked: {
-                    menu.visible = false
-                    menu.shell.invoke("window.preferences", -1)
-                }
-            }
-            SButton {
-                objectName: "setupWindowConfigs"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "Window Configurations…"
-                onClicked: {
-                    menu.visible = false
-                    menu.shell.invoke("window.configurations", -1)
-                }
-            }
-            SButton {
-                objectName: "setupIo"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "I/O Setup…"
-                available: menu.io !== null
-                onClicked: {
-                    menu.visible = false
-                    if (menu.io !== null) menu.io.open = true
-                    else menu.shell.say("I/O Setup is not wired in this window")
-                }
-            }
-            SButton {
-                objectName: "setupAbout"
-                width: setupColumn.width
-                implicitHeight: 26
-                bold: false
-                fontPx: Theme.textBody
-                text: "About Sonora…"
-                onClicked: {
-                    menu.visible = false
-                    menu.about.open = true
-                }
-            }
+    onChosen: (entry) => {
+        close()
+        if (entry.command !== undefined) { shell.invoke(entry.command, -1); return }
+        switch (entry.action) {
+        case "sync": syncLoader.item.sync.toggleOpen(); break
+        case "interfaces": interfacesLoader.item.ifaces.toggleOpen(); break
+        case "assistant": assistantLoader.item.assistant.toggleOpen(); break
+        case "agent": mixAgent.toggleOpen(); break
+        case "loudness": loudnessMonitorLoader.active = !loudnessMonitorLoader.active; break
+        case "io":
+            if (io !== null) io.open = true
+            else shell.say("I/O Setup is not wired in this window")
+            break
+        case "about": about.open = true; break
         }
     }
 }
