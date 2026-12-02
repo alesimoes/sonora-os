@@ -23,6 +23,11 @@ message(STATUS "common/dsp: architecture code from src/arch/${SONORA_DSP_ARCH}, 
                "flush-to-zero from src/arch/${SONORA_DSP_FP_ARCH}")
 
 add_library(sonora_dsp STATIC
+  src/as2a_audio.cpp
+  src/as2a_input.cpp
+  src/as2a_output.cpp
+  src/as2a_stage.cpp
+  src/as2a_tables.cpp
   src/biquad.cpp
   src/convolver.cpp
   src/fdn.cpp
@@ -86,7 +91,7 @@ target_compile_options(sonora_dsp PUBLIC
 set_source_files_properties(src/neural/wavenet.cpp src/neural/kernels.cpp PROPERTIES COMPILE_OPTIONS
   "$<$<AND:$<CXX_COMPILER_ID:GNU>,$<NOT:$<CONFIG:Debug>>>:-O3>")
 
-foreach(t filters convolver convolver_refusals resample oversampling loudness meter meter_stereo dynamics limiter limiter_instant fdn triode opto fet noise tape transformer neural lstm_contract)
+foreach(t filters convolver convolver_refusals resample oversampling loudness meter meter_stereo dynamics limiter limiter_instant fdn triode opto fet noise tape transformer neural lstm_contract as2a_gain as2a_response as2a_distortion as2a_pushpull as2a_robust)
   add_executable(test_dsp_${t} tests/test_${t}.cpp)
   target_link_libraries(test_dsp_${t} PRIVATE sonora_dsp)
   # The root CMakeLists.txt's SONORA_SANITIZED: timing bars are reported, not held.
