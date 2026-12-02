@@ -40,7 +40,11 @@ public:
     double sample_rate() const { return double(snapshot_.settings.sample_rate); }
 
     // One track's mono render over [from_s, to_s) (to_s <= 0: to the end of its last region).
-    bool render_track(model::Id track, double from_s, double to_s, std::vector<float>& out, std::string& error) const;
+    // `pre_fader`: the regions as recorded, the track's fader left out (a
+    // timing analysis must not depend on the mix: a duplicate parked at
+    // -140 dB rendered as silence and read as "too few clear notes").
+    bool render_track(model::Id track, double from_s, double to_s, std::vector<float>& out, std::string& error,
+                      bool pre_fader = false) const;
 
     // The contract's seam: the vocal and the bed summed.
     bool render(const BedRenderRequest& request, MonoBuffer& vocal, MonoBuffer& bed, std::string& error) override;

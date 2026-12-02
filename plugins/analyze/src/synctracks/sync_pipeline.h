@@ -76,6 +76,8 @@ struct SyncDiagnostics {
     TempoEstimate tempo;
     std::size_t reference = 0;
     double reference_tightness = 0.0;
+    bool live = false;                   // the tempo came from the units' onsets (live_tempo.h)
+    std::vector<std::size_t> backbone;   // live: the kit units that are the reference together
     std::vector<UnitDiagnostics> units;
     std::vector<std::string> warnings;
     std::vector<std::pair<std::size_t, std::size_t>> same_source;

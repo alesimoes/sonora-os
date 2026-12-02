@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "synctracks/foreign.h"
+#include "synctracks/live_tempo.h"
 #include "synctracks/matching.h"
 #include "synctracks/phase2/kit_pieces.h"
 #include "synctracks/song.h"
@@ -282,6 +283,19 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         if (named_ref < f.size() && f[named_ref].has_beat) session.reference_bpm = f[named_ref].beat.bpm;
     }
     dg.tempo = fuse_tempo(sources, rate, session);
+    std::int64_t all_frames = 0;
+    for (const auto& x : f) all_frames = std::max(all_frames, x.frames);
+    // A live band with no click (live_tempo.h): only where the beat pass
+    // found no beat at all, so every run it serves is unchanged.
+    bool live = false;
+    if (!dg.tempo.found && set.reference != "grid") {
+        TempoSource ls;
+        if (live_tempo_source(f, rate, all_frames, ls)) {
+            dg.tempo = fuse_tempo({ls}, rate, session);
+            live = dg.tempo.found;
+        }
+    }
+    dg.live = live;
     const TempoEstimate& tempo = dg.tempo;
 
     SyncReport r;
@@ -299,6 +313,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     }
 
     std::size_t ref = units.size();
+    std::vector<std::size_t> backbone;
     if (named) {
         ref = named_unit(units, set.reference);
         if (ref == units.size())
@@ -306,9 +321,19 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
     } else {
         if (!tempo.found) return error = "sync-tracks: no track has a beat to follow", false;
-        ref = auto_reference(f, tight_beats(tempo, beats, double(r.frames)), rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
-        if (ref == units.size()) return false;
+        if (live) {
+            LiveReference lr;
+            if (!live_reference(f, beats.beats, rate, lr, error)) return false;
+            ref = lr.reference;
+            backbone = lr.backbone;
+            dg.reference_tightness = tightness(f[ref].onsets, tight_beats(tempo, beats, double(r.frames)));
+        } else {
+            ref = auto_reference(f, tight_beats(tempo, beats, double(r.frames)), rate, tempo.klass == TempoClass::click, dg.reference_tightness, error);
+            if (ref == units.size()) return false;
+        }
     }
+    dg.backbone = backbone;
+    const auto in_backbone = [&](std::size_t i) { return std::find(backbone.begin(), backbone.end(), i) != backbone.end(); };
     if (grid && tempo.klass != TempoClass::click)
         return error = "sync-tracks: the song was not played to a click; use a reference track", false;
     dg.reference = ref;
@@ -321,8 +346,9 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     }
     song.key(r);
 
-    std::vector<Target> targets =
-        grid ? grid_targets(tempo, beats, f[ref].onsets, rate, double(r.frames)) : onset_targets(f[ref].onsets);
+    std::vector<Target> targets = grid ? grid_targets(tempo, beats, f[ref].onsets, rate, double(r.frames))
+                                  : !backbone.empty() ? backbone_targets(f, backbone, rate)
+                                                      : onset_targets(f[ref].onsets);
     if (grid)
         for (const Target& t : targets) dg.targets.push_back(t.at);
 
@@ -354,7 +380,7 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         u.name = units[i].name;
         u.track_ids = units[i].track_ids;
         u.onsets = int(f[i].onsets.size());
-        u.reference = i == ref;
+        u.reference = i == ref || in_backbone(i);
         if (dg.kit.ran && i == dg.kit.unit) {
             kit_to_unit(dg.kit.plan, u);
             u.confidence = r.bpm_confidence;
@@ -368,6 +394,11 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         if (i == ref && !grid) {
             u.confidence = r.bpm_confidence;
             u.reason = "reference";
+            return true;
+        }
+        if (in_backbone(i)) {
+            u.confidence = r.bpm_confidence;
+            u.reason = "reference (with " + units[ref].name + ", the kit's backbone)";
             return true;
         }
         std::vector<std::vector<float>> members;

@@ -173,7 +173,7 @@ bool SessionBedRenderer::read_region(const model::Region& r, const model::TrackE
 }
 
 bool SessionBedRenderer::render_track(model::Id id, double from_s, double to_s, std::vector<float>& out,
-                                      std::string& error) const {
+                                      std::string& error, bool pre_fader) const {
     const model::TrackEdit* t = track_of(id);
     if (!t) {
         error = "seat: no such track";
@@ -196,7 +196,7 @@ bool SessionBedRenderer::render_track(model::Id id, double from_s, double to_s, 
     out.assign(static_cast<std::size_t>(b - a), 0.0f);
     const model::TrackMix* mix = snapshot_.mix.find(id);
     if (!pl || (mix && mix->mute)) return true;
-    const float fader = static_cast<float>(db_to_gain(mix ? double(mix->gain_db) : 0.0));
+    const float fader = pre_fader ? 1.0f : static_cast<float>(db_to_gain(mix ? double(mix->gain_db) : 0.0));
     std::vector<float> piece;
     for (const model::Region& r : pl->regions) {
         const std::int64_t lo = std::max(a, r.position), hi = std::min(b, r.end());

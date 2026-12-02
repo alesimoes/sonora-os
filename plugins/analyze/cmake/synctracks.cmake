@@ -14,6 +14,7 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/joins.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/unit_sync.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/song.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/live_tempo.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/work_pool.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_pipeline.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/units.cpp
@@ -58,6 +59,14 @@ foreach(_suite joins foreign)
   add_test(NAME poc_analyze_synctracks_${_suite} COMMAND test_analyze_synctracks_${_suite} --poc)
   set_tests_properties(poc_analyze_synctracks_${_suite} PROPERTIES LABELS "analyze;poc")
 endforeach()
+
+# The owner's real session (live band, no click): skipped (77) where its
+# private audio is absent, which is every CI runner (SONORA_REAL_STEMS).
+add_executable(test_analyze_synctracks_real tests/test_synctracks_real.cpp)
+target_include_directories(test_analyze_synctracks_real PRIVATE tests)
+target_link_libraries(test_analyze_synctracks_real PRIVATE sonora_analyze sonora_audiofile sonora_json sonora_dsp)
+add_test(NAME analyze_synctracks_real COMMAND test_analyze_synctracks_real)
+set_tests_properties(analyze_synctracks_real PROPERTIES LABELS analyze SKIP_RETURN_CODE 77)
 
 sonora_analyze_cli_test(analyze_cli_synctracks_usage 2 "usage: sonora-analyze sync-tracks" sync-tracks)
 sonora_analyze_cli_test(analyze_cli_synctracks_kit_needs_align 2 "usage: sonora-analyze sync-tracks" sync-tracks --session /nonexistent-sync-session --kit 1)
