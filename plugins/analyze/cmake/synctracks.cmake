@@ -21,6 +21,7 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/work_pool.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_pipeline.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/kit_view.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/grid_mode.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/units.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_curves.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/guitar_unit.cpp
