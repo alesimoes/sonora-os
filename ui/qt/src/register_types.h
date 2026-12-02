@@ -6,6 +6,7 @@
 
 #include "about_model.h"
 #include "insert_model.h"
+#include "click_strip_model.h"
 #include "loudness_model.h"
 #include "io_setup_model.h"
 #include "icon_item.h"
@@ -54,6 +55,8 @@ inline void register_types() {
                                             QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<MixModel>("Sonora", 1, 0, "MixModel",
                                          QStringLiteral("made once, in main()"));
+    qmlRegisterUncreatableType<ClickModel>("Sonora", 1, 0, "ClickModel",
+                                           QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<LoudnessModel>("Sonora", 1, 0, "LoudnessModel",
                                               QStringLiteral("made once, in main()"));
     qmlRegisterUncreatableType<IoSetupModel>("Sonora", 1, 0, "IoSetupModel",
