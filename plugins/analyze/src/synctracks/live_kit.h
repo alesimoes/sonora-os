@@ -13,7 +13,7 @@
 // and half its strong onsets coincide (15 ms) with the backbone's hits
 // (the same source heard by another mic), or its name says drum (kick,
 // snare, tom, hat, overhead, room...; the owner's BMB, CX, T1..T3, CH,
-// OVERS) with a transient share >= 0.45. Members are left as played,
+// OVERS) with a transient share >= 0.3. Members are left as played,
 // together, and never moved alone.
 #pragma once
 
@@ -33,7 +33,7 @@ const char* drum_piece_name(DrumPiece p);
 bool drum_piece_from_name(const std::string& name, DrumPiece& out);
 
 constexpr double kKitMemberPerc = 0.6;
-constexpr double kKitHintPerc = 0.45;
+constexpr double kKitHintPerc = 0.3;  // guitars <= 0.15 (measured); a tom mic rings and bleeds
 constexpr double kKitCoincide = 0.5;
 constexpr double kKitCoincideMs = 15.0;
 

@@ -649,7 +649,7 @@ note lies beyond the scan and those with no note within two beats.
   list = backbone, plus every unit with transient share >= 0.6 whose strong
   onsets coincide (15 ms) with the backbone's hits for half of them, plus
   every unit whose name says drum (kick, snare, tom, hat, overhead, room;
-  the owner's BMB, CX, T1..T3, CH, OVERS) with share >= 0.45. Members are
+  the owner's BMB, CX, T1..T3, CH, OVERS) with share >= 0.3. Members are
   left as played and never moved alone or as a same-source follower (T2,
   T3 were). The tempo is shown global and by windows (18.3's programme over
   bar lines, fed by the kit's heads); each member gets its distance from
