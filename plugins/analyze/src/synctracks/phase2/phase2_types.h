@@ -12,6 +12,7 @@
 #include <cstdint>
 #include <functional>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "synctracks/onsets.h"
@@ -45,6 +46,10 @@ struct Phase2Settings {
     int bar1_shift = 0;          // whole beats, + later, - earlier (--bar1-shift)
     bool link_same_source = true;  // false: D13's "linking forced off"
     double session_bpm = 0.0;      // > 0: a prior for the pulse only
+    // Each track's own name by id (the session's), the role test's tie-break.
+    // It wins over DrumTrackInput::name, which a caller may only know as the
+    // group's name.
+    std::vector<std::pair<std::uint64_t, std::string>> track_names;
 };
 
 // One track's verdict (report drums.tracks[]).
@@ -138,6 +143,7 @@ struct DrumAnalysis {
     std::vector<std::uint64_t> kit_members;  // the kit used (proposed when not confirmed)
     bool kit_confirmed = false;              // the operator gave --kit
     double scatter = 0.0;                    // s, frames
+    double rate = 0.0;                       // the session's, frames per second
     double bar1 = 0.0;                       // frames, after the shift
     int backbone_hits = 0, ghost_hits = 0;
     std::vector<std::string> warnings;

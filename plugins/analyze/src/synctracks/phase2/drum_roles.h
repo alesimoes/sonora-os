@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Phase 2, the kit (design 18.1): which tracks are drums, by the band of
+// each hit's rise (5A.1), the names only breaking ties; the onsets of each
+// that are hits of its own drum; and the proposed kit membership.
+#pragma once
+
+#include <vector>
+
+#include "synctracks/phase2/phase2_types.h"
+
+namespace sonora::analyze::synctracks::phase2 {
+
+// One onset's band profile over the 40 ms after its peak.
+struct HitProfile {
+    double sub = 0.0, low = 0.0, mid = 0.0, high = 0.0;  // shares, sum 1 (< 100, 100-400, 400-4k, > 4 kHz)
+    double decay = 0.0;  // the quietest 20 ms of 150-350 ms after, over the mean power of 0-40 ms
+    double amp = 0.0;    // RMS of the 20 ms after the peak
+};
+
+// A track with its onsets and per-onset class, the input of the backbone.
+struct TrackHits {
+    std::uint64_t id = 0;
+    const std::vector<float>* audio = nullptr;
+    std::vector<Onset> onsets;
+    std::vector<HitProfile> profiles;
+    std::vector<DrumRole> classes;  // per onset
+};
+
+HitProfile hit_profile(const std::vector<float>& x, const std::vector<float>& lp100, const std::vector<float>& lp400,
+                       const std::vector<float>& hp4k, double peak, double rate);
+
+// The class of one hit by its profile alone (none: not a drum hit).
+DrumRole classify_hit(const HitProfile& p);
+
+// The role a name suggests (BMB, KICK, CX, SN, T1, TOM, CH, HH, OVERS, OH,
+// ROOM ...), or none.
+DrumRole role_from_name(const std::string& name);
+
+// Detects the onsets (`name`: the hint used, in.name or the session's), profiles every one and decides the track's role.
+// False only when cancelled.
+bool track_role(const DrumTrackInput& in, const std::string& name, double rate, const std::atomic<bool>* cancel, TrackRole& role, TrackHits& hits);
+
+// Fills proposed / in_kit / linked_to (18.1), and returns the kit used.
+std::vector<std::uint64_t> kit_membership(std::vector<TrackRole>& roles, const std::vector<TrackHits>& hits,
+                                          const Phase2Settings& settings, double max_lag_frames, bool& confirmed);
+
+}  // namespace sonora::analyze::synctracks::phase2
