@@ -286,9 +286,12 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     std::int64_t all_frames = 0;
     for (const auto& x : f) all_frames = std::max(all_frames, x.frames);
     // A live band with no click (live_tempo.h): only where the beat pass
-    // found no beat at all, so every run it serves is unchanged.
+    // kept a beat in no unit, so every run it serves is unchanged. On the
+    // owner's session the mix alone kept one, at 160.4 bpm, the triplet
+    // feel's 3:2 relative of the drummer's 107 (measured 2026-12-02).
+    const bool unit_beat = std::any_of(f.begin(), f.end(), [](const UnitFeatures& x) { return x.has_beat; });
     bool live = false;
-    if (!dg.tempo.found && set.reference != "grid") {
+    if ((!dg.tempo.found || !unit_beat) && set.reference != "grid") {
         TempoSource ls;
         if (live_tempo_source(f, rate, all_frames, ls)) {
             dg.tempo = fuse_tempo({ls}, rate, session);
