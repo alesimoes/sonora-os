@@ -430,8 +430,49 @@ void refine_onsets(const std::vector<const std::vector<float>*>& members, double
 
 }  // namespace
 
+namespace {
+
+// Sets the detection function to 0 within +-half of each frame in `mask`
+// (4.2c's second pick) and flags those frames. Flux frame t is centred on
+// t * hop + window / 2.
+std::vector<bool> mask_flux(const std::vector<double>& mask, double half, double rate, std::vector<float>& f,
+                            std::vector<float>& hi) {
+    const FluxParams fp = flux_params(rate);
+    std::vector<bool> masked(f.size(), false);
+    for (double p : mask) {
+        const double c = p - 0.5 * fp.window;
+        const std::int64_t a = std::max<std::int64_t>(0, std::int64_t(std::ceil((c - half) / fp.hop)));
+        const std::int64_t b = std::min<std::int64_t>(std::int64_t(f.size()) - 1, std::int64_t(std::floor((c + half) / fp.hop)));
+        for (std::int64_t t = a; t <= b; ++t) f[std::size_t(t)] = 0.0f, hi[std::size_t(t)] = 0.0f, masked[std::size_t(t)] = true;
+    }
+    return masked;
+}
+
+// A peak the mask made is not an onset (deviation, ADR-0353 amendments):
+// cut at +-6 ms, the foreign attack's own slope stands as a peak at the
+// mask's edge, one per masked onset at one fixed delay, which passed the
+// second pick's test as "the unit's notes" in every zero-scatter control.
+// A real hidden note (S21b) has a rise of its own: a local maximum of the
+// unmasked function, outside the mask, within 3 frames of the pick.
+bool own_rise(const std::vector<float>& f, const std::vector<bool>& masked, const Onset& o, double rate) {
+    const FluxParams fp = flux_params(rate);
+    const std::int64_t t0 = std::llround((o.peak - 0.5 * fp.window) / fp.hop);
+    for (std::int64_t t = std::max<std::int64_t>(1, t0 - 3); t <= t0 + 3 && t + 1 < std::int64_t(f.size()); ++t) {
+        const std::size_t k = std::size_t(t);
+        if (!masked[k] && f[k] > 0.0f && f[k] >= f[k - 1] && f[k] >= f[k + 1]) return true;
+    }
+    return false;
+}
+
+}  // namespace
+
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out) {
+    return detect_onsets(members, rate, cancel, out, {}, 0.0);
+}
+
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const std::vector<double>& mask, double mask_half) {
     out.clear();
     std::vector<float> sum, sum_hi, f, f_hi;
     std::vector<const std::vector<float>*> ptrs;
@@ -441,10 +482,18 @@ bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, 
         for (std::size_t i = 0; i < f.size(); ++i) sum[i] += f[i], sum_hi[i] += f_hi[i];
         ptrs.push_back(&m);
     }
-    out = pick_onsets(sum, &sum_hi, rate);
+    if (!mask.empty()) {
+        const std::vector<float> unmasked = sum;
+        const std::vector<bool> masked = mask_flux(mask, mask_half, rate, sum, sum_hi);
+        out = pick_onsets(sum, &sum_hi, rate);
+        out.erase(std::remove_if(out.begin(), out.end(), [&](const Onset& o) { return !own_rise(unmasked, masked, o, rate); }),
+                  out.end());
+    } else {
+        out = pick_onsets(sum, &sum_hi, rate);
+    }
     refine_onsets(ptrs, rate, out);
     shape_onsets(ptrs, rate, out);
-    measure_ownership(ptrs, rate, out);
+    measure_amplitude(ptrs, rate, out);
     // No tempo yet: +-4 s (4.2c); the pipeline marks again over two bars.
     mark_foreign(out, 4.0 * rate);
     return true;

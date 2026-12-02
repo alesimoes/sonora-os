@@ -176,6 +176,8 @@ UnitSettings unit_settings(const SyncSettings& set, double rate, const TempoEsti
     UnitSettings s;
     s.rate = rate;
     s.max_lag = ms_to_frames(rate, set.max_lag_ms);
+    // A_top over +-2 bars (+-4 s with no tempo), as marked in the pipeline.
+    s.foreign_window = t.found && t.period > 0.0 ? 2.0 * double(std::max(1, set.beats_per_bar)) * t.period : 4.0 * rate;
     s.fit.rate = rate;
     s.fit.tolerance = ms_to_frames(rate, set.tolerance_ms);
     s.fit.max_lag = s.max_lag;

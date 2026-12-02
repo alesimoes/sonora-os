@@ -95,7 +95,7 @@ inline Pair run_pair(const Scene& sc, Material m, const Notes& notes, SyncSettin
     return p;
 }
 
-// Printed (validation S21): A_i / A_top and own_i of the foreign onsets and
+// Printed (validation S21): A_i / A_top of the foreign onsets and
 // of the rest, over a unit's onsets as the pass found them.
 inline void print_ownership(const char* what, const std::vector<Onset>& on) {
     std::vector<double> amps;
@@ -103,15 +103,14 @@ inline void print_ownership(const char* what, const std::vector<Onset>& on) {
     if (amps.empty()) return;
     std::sort(amps.begin(), amps.end());
     const double top = std::max(1e-12, amps[std::size_t(0.9 * double(amps.size() - 1))]);
-    double fa = 0.0, fo = 0.0, ka = 0.0, ko = 0.0;
+    double fa = 0.0, ka = 0.0;
     std::size_t nf = 0, nk = 0;
     for (const Onset& o : on) {
-        if (o.foreign) ++nf, fa += o.amp / top, fo += o.own;
-        else ++nk, ka += o.amp / top, ko += o.own;
+        if (o.foreign) ++nf, fa += o.amp / top;
+        else ++nk, ka += o.amp / top;
     }
-    std::printf("    %s: %zu onsets, %zu foreign (mean A/A_top %.2f, own %.2f), kept: mean A/A_top %.2f, own %.2f\n", what,
-                on.size(), nf, nf ? fa / double(nf) : 0.0, nf ? fo / double(nf) : 0.0, nk ? ka / double(nk) : 0.0,
-                nk ? ko / double(nk) : 0.0);
+    std::printf("    %s: %zu onsets, %zu foreign (mean A/A_top %.2f), kept: mean A/A_top %.2f\n", what, on.size(), nf,
+                nf ? fa / double(nf) : 0.0, nk ? ka / double(nk) : 0.0);
 }
 
 // The share of |r| within `x` ms.
@@ -127,8 +126,8 @@ inline double share_within(const std::vector<double>& r, double x) {
 inline void dense_bounds(const char* what, const Notes& n, const Pair& p, double sd_note) {
     const TruthResiduals t = truth_residuals(n, p.run, p.control, std::vector<bool>(n.size(), true));
     const double w = share_within(t.r.per_note, 2.4 * sd_note);
-    std::printf("    %s, all matched notes: used %zu, excluded %zu; median |r| %.2f ms (bound %.2f), within %.1f ms %.0f %% (bound 90)\n",
-                what, t.used, t.excluded, t.r.median, sd_note, 2.4 * sd_note, 100.0 * w);
+    std::printf("    %s: notes %zu, eligible %zu, used %zu, excluded %zu; median |r| %.2f ms (bound %.2f), within %.1f ms %.0f %% (bound 90)\n",
+                what, t.notes, t.eligible, t.used, t.excluded, t.r.median, sd_note, 2.4 * sd_note, 100.0 * w);
     for (const Note& x : n) {
         const bool in_run = p.run.diag_of("unit") && match_near(*p.run.diag_of("unit"), x.at(), 0.015 * kRate);
         const bool in_ctl = p.control.diag_of("unit") && match_near(*p.control.diag_of("unit"), x.time, 0.015 * kRate);
@@ -136,15 +135,15 @@ inline void dense_bounds(const char* what, const Notes& n, const Pair& p, double
             std::printf("    excluded note at %.3f s, dev %+.2f ms: %s\n", x.time / kRate, ms(x.dev),
                         !in_run && !in_ctl ? "unmatched in both" : in_run ? "unmatched in the control" : "unmatched in the run");
     }
-    CHECK(t.used > 0 && t.excluded * 20 <= t.used + t.excluded);
+    CHECK(t.used > 0 && t.exclusions_ok());
     CHECK(t.r.median <= sd_note);
     CHECK(w >= 0.9);
     const UnitDiagnostics* d = p.run.diag_of("unit");
     CHECK(d != nullptr);
     if (!d) return;
-    const double ratio = d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0;
-    std::printf("    dev %.2f -> %.2f ms, ratio %.2f (bound 0.45)\n", ms(d->stats.dev), ms(d->dev_after), ratio);
-    CHECK(d->dev_after <= 0.45 * d->stats.dev);
+    std::printf("    truth RMS %.2f -> %.2f ms, ratio %.2f (bound 0.45); report dev %.2f -> %.2f ms\n", t.rms_before,
+                t.rms_after, t.ratio(), ms(d->stats.dev), ms(d->dev_after));
+    CHECK(t.rms_after <= 0.45 * t.rms_before);
 }
 
 }  // namespace sync_test

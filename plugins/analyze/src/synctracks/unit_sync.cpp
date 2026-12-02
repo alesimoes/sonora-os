@@ -132,7 +132,6 @@ double unit_confidence(const UnitStats& st, const std::vector<Piece>& p, double 
 
 void after_stats(const std::vector<Match>& m, const std::vector<Piece>& p, const UnitStats& st, const UnitSettings& s,
                  UnitDiagnostics& d) {
-    std::vector<double> dev, w;
     double sw = 0.0, sb = 0.0, sa = 0.0;
     const double centre = s.shift.keep_feel ? st.bias : 0.0;
     const double tol = effective_tolerance(s.fit);
@@ -141,16 +140,16 @@ void after_stats(const std::vector<Match>& m, const std::vector<Piece>& p, const
         const double e = x.delta - centre;
         sw += x.weight, sb += x.weight * e * e, sa += x.weight * r * r;
         d.worst_before = std::max(d.worst_before, std::fabs(e));
-        dev.push_back(std::fabs(r));
-        w.push_back(x.weight);
         if (x.head) {
             ++d.heads;
             d.heads_aligned += std::fabs(r) <= tol;
         }
     }
-    d.dev_after = weighted_median(dev, w);
     d.rms_before = sw > 0.0 ? std::sqrt(sb / sw) : 0.0;
     d.rms_after = sw > 0.0 ? std::sqrt(sa / sw) : 0.0;
+    // 6.3 since the I10 ruling: dev is the weighted RMS, not a median that
+    // only the piece heads reach (it read 0.00 in S6c).
+    d.dev_after = d.rms_after;
 }
 
 void left_alone(SyncUnit& u, const std::string& why) {
@@ -160,23 +159,37 @@ void left_alone(SyncUnit& u, const std::string& why) {
     u.joins.clear();
 }
 
+void left_alone(SyncUnit& u, const std::string& why, const std::vector<Onset>& all, UnitDiagnostics& d) {
+    d.onsets = all;
+    d.foreign = foreign_count(all);
+    left_alone(u, why);
+}
+
 }  // namespace
 
 void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::vector<Target>& targets,
                const BeatGrid& grid, const UnitSettings& s, SyncUnit& u, UnitDiagnostics& d) {
     u.onsets = int(all.size());
-    d.onsets = all;
-    d.foreign = foreign_count(all);
     // 4.2c: bleed and a note's decay bumps are ignored entirely from here on.
-    const std::vector<Onset> onsets = own_onsets(all, s.rate);
+    Matched x;
+    x.all = all;
+    x.own = own_onsets(all, s.rate);
+    d.strong = strong_count(x.own);
+    if (too_few(x.own, d.strong, grid)) return left_alone(u, "too few clear notes: left alone", x.all, d);
+    x.lag = coarse_lag(x.own, targets, s.rate, s.max_lag);
+    if (x.lag.beyond)
+        return left_alone(u, "about " + ms_text(x.lag.beyond_lag, s.rate) +
+                                 " ms off as a whole: move it by hand, then run again", x.all, d);
+    x.m = match_unit(x.own, targets, x.lag, grid, MatchSettings{s.max_lag, s.rate});
+    d.spike = resolve_copies(audio, targets, grid, CopySettings{s.rate, s.max_lag, s.foreign_window}, x);
+    d.onsets = x.all;
+    d.foreign = foreign_count(x.all);
+    const std::vector<Onset>& onsets = x.own;
     d.strong = strong_count(onsets);
-    if (too_few(onsets, d.strong, grid)) return left_alone(u, "too few clear notes: left alone");
-    d.lag = coarse_lag(onsets, targets, s.rate, s.max_lag);
+    d.lag = x.lag;
+    d.matches = x.m;
     if (d.lag.beyond)
-        return left_alone(u, "about " + ms_text(d.lag.beyond_lag, s.rate) +
-                                 " ms off as a whole: move it by hand, then run again");
-    MatchSettings ms{s.max_lag, s.rate};
-    d.matches = match_unit(onsets, targets, d.lag, grid, ms);
+        return left_alone(u, "about " + ms_text(d.lag.beyond_lag, s.rate) + " ms off as a whole: move it by hand, then run again");
     if (d.matches.empty()) return left_alone(u, "no onset matches the reference: left alone");
     const double from = d.matches.front().at - s.max_lag, to = d.matches.back().at + s.max_lag;
     d.stats = unit_stats(d.matches, matchable_count(onsets, s.rate), strong_targets_in(targets, from, to), s.shift.keep_feel);

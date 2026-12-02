@@ -327,7 +327,11 @@ UnitStats unit_stats(const std::vector<Match>& m, std::size_t unit_strong, std::
     for (const Match& x : m) d.push_back(x.delta), w.push_back(x.weight);
     st.bias = weighted_median(d, w);
     st.spread = 1.4826 * weighted_mad(d, w, st.bias);
-    st.dev = weighted_mad(d, w, keep_feel ? st.bias : 0.0);
+    // Weighted RMS (6.3, since the I10 ruling), not a weighted median.
+    const double c = keep_feel ? st.bias : 0.0;
+    double sw = 0.0, se = 0.0;
+    for (std::size_t i = 0; i < d.size(); ++i) sw += w[i], se += w[i] * (d[i] - c) * (d[i] - c);
+    st.dev = sw > 0.0 ? std::sqrt(se / sw) : 0.0;
     const double base = double(std::max<std::size_t>(1, std::min(unit_strong, target_strong)));
     st.share = std::min(1.0, double(m.size()) / base);
     return st;

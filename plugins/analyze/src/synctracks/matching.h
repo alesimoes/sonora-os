@@ -79,7 +79,7 @@ struct ShiftSettings {
 struct UnitStats {
     double bias = 0.0;    // weighted median delta, frames
     double spread = 0.0;  // 1.4826 * weighted MAD, frames
-    double dev = 0.0;     // weighted median |delta - (keep_feel ? bias : 0)|
+    double dev = 0.0;     // weighted RMS of delta - (keep_feel ? bias : 0)
     double share = 0.0;   // matched over the sparser side's strong onsets
     double rm = 0.0;      // R_m, the weighted resultant of the deltas on their windows (6.3)
     double n_eff = 0.0;   // (sum c)^2 / sum c^2

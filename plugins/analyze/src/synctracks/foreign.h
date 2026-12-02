@@ -3,8 +3,8 @@
 // Whose onset is it (design: brain/research/sync-tracks-algorithm.md 4.2c).
 // Bleed from other instruments shows in a unit's audio as onsets that are
 // not the unit's notes. They are found by level (20 dB under the unit's own
-// notes within two bars) or by timbre (6 dB under, and a rise whose octave
-// spectrum is unlike the unit's whole-pass spectrum), and ignored entirely:
+// notes within two bars) or as an acoustic copy of the reference
+// (copy_rule.h), and ignored entirely:
 // not matched, not in the share's base, not cut candidates, not join guards,
 // not attacks for I3. Offline; allocates.
 #pragma once
@@ -15,12 +15,12 @@
 
 namespace sonora::analyze::synctracks {
 
-// Fills each onset's `own` (the cosine of its per-band power rise with the
-// unit's total power, 8 octave bands 50 Hz to 12.8 kHz). Members summed for
-// a group unit. Needs `start` and `end` (shape_onsets) and `amp`.
-void measure_ownership(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets);
+// Fills each onset's `amp` (A_i: the root of its power rise summed over 8
+// octave bands, 50 Hz to 12.8 kHz). Members summed for a group unit. Needs
+// `start` and `end` (shape_onsets).
+void measure_amplitude(const std::vector<const std::vector<float>*>& members, double rate, std::vector<Onset>& onsets);
 
-// Sets `foreign` from `amp` and `own`. `window` is the half-width over which
+// Sets `foreign` from `amp` (the faint rule). `window` is the half-width over which
 // A_top is taken (two bars; 4 s with no tempo), in frames.
 void mark_foreign(std::vector<Onset>& onsets, double window);
 

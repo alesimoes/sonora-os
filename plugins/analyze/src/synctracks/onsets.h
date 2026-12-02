@@ -41,8 +41,7 @@ struct Onset {
     float sigma = 0.0f;       // timing uncertainty, frames
     bool transient = false;   // a sharp rise in level follows (9 dB)
     bool high_band = false;   // placed from the high-band flux (4.2b); else sigma is doubled
-    float amp = 0.0f;         // A_i: peak of the timing band's linear flux (4.2c)
-    float own = 1.0f;         // own_i: its rise's spectrum against the unit's, 0..1 (4.2c)
+    float amp = 0.0f;         // A_i: amplitude of its power rise (4.2c)
     bool foreign = false;     // not the unit's own sound: ignored (4.2c)
 };
 
@@ -73,6 +72,14 @@ void shape_onsets(const std::vector<const std::vector<float>*>& members, double 
 // The three steps over a unit's members. False only when cancelled.
 bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
                    std::vector<Onset>& out);
+
+// The second pick (4.2c, S21b): the same, with the detection function set
+// to 0 within +-mask_half frames of each position in `mask` (the spike's
+// onsets), so what a louder foreign onset hid inside its peak window is
+// picked. Recomputes the flux (deviation: not kept from pass 1, which
+// would hold about 1.8 MB per 5-min unit for a rare case).
+bool detect_onsets(const std::vector<std::vector<float>>& members, double rate, const std::atomic<bool>* cancel,
+                   std::vector<Onset>& out, const std::vector<double>& mask, double mask_half);
 
 std::size_t strong_count(const std::vector<Onset>& v);
 

@@ -223,10 +223,13 @@ void s26() {
     const UnitDiagnostics* d = run1.diag_of("kit");
     if (d) print_ownership("kit", d->onsets);
     std::vector<double> res;
+    double sb = 0.0, sa = 0.0;
     for (const Note& x : pos)
         if (d && match_near(*d, x.at(), 0.015 * kRate)) {
             const double out = x.at() + double(shift_at(*u, x.at()));
-            res.push_back(std::fabs(ms(out - grid_at(out))));
+            const double before = ms(x.at() - grid_at(x.at())), after = ms(out - grid_at(out));
+            sb += before * before, sa += after * after;
+            res.push_back(std::fabs(after));
         }
     std::vector<double> sorted(res);
     std::sort(sorted.begin(), sorted.end());
@@ -236,11 +239,11 @@ void s26() {
                 res.size(), pos.size(), med, 100.0 * w);
     CHECK(res.size() * 20 >= pos.size() * 19);
     CHECK(!res.empty() && med <= 3.0 && w >= 0.9);
-    if (d) {
-        std::printf("    dev %.2f -> %.2f ms, ratio %.2f (bound 0.45)\n", ms(d->stats.dev), ms(d->dev_after),
-                    d->stats.dev > 0.0 ? d->dev_after / d->stats.dev : 0.0);
-        CHECK(d->dev_after <= 0.45 * d->stats.dev);
-    }
+    // The test's own unweighted RMS against the grid (ruling 2026-12-01).
+    std::printf("    RMS against the grid %.2f -> %.2f ms, ratio %.2f (bound 0.45); report dev %.2f -> %.2f ms\n",
+                std::sqrt(sb / std::max<double>(1.0, double(res.size()))), std::sqrt(sa / std::max<double>(1.0, double(res.size()))),
+                sb > 0.0 ? std::sqrt(sa / sb) : 0.0, d ? ms(d->stats.dev) : 0.0, d ? ms(d->dev_after) : 0.0);
+    CHECK(sa <= 0.45 * 0.45 * sb);
 }
 
 // Validation S26b: human(15 ms, 3 ms) is still click; a 0.4 % walk with no

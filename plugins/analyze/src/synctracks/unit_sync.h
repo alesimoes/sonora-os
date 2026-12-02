@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "sonora/analyze/sync_tracks_report.h"
+#include "synctracks/copy_rule.h"
 #include "synctracks/fit.h"
 #include "synctracks/joins.h"
 #include "synctracks/matching.h"
@@ -22,6 +23,7 @@ namespace sonora::analyze::synctracks {
 struct UnitSettings {
     double rate = 48000.0;
     double max_lag = 0.0;  // frames
+    double foreign_window = 0.0;  // A_top's half-width (4.2c), frames
     FitSettings fit;
     ShiftSettings shift;
     Gate gate;
@@ -32,10 +34,11 @@ struct UnitSettings {
 struct UnitDiagnostics {
     std::size_t strong = 0;
     std::size_t foreign = 0;      // onsets marked foreign (4.2c)
+    Spike spike;                  // the acoustic-copy rule (4.2c, rule 2)
     std::vector<Onset> onsets;    // every onset found, foreign and tails included
     CoarseLag lag;
     UnitStats stats;
-    double dev_after = 0.0;   // frames
+    double dev_after = 0.0;   // weighted RMS of the residuals (6.3), frames
     double rms_before = 0.0, rms_after = 0.0, worst_before = 0.0;  // I10, frames
     int heads = 0;
     int heads_aligned = 0;

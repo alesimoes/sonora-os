@@ -6,6 +6,7 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/sync_report.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/onsets.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/foreign.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/copy_rule.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/tempo.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/matching.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/fit.cpp
@@ -18,7 +19,7 @@ target_sources(sonora_analyze PRIVATE
 
 # Validation scenarios (brain/research/sync-tracks-validation.md), one suite
 # per behaviour area.
-foreach(_suite offsets fit joins groups tempo invariants threads)
+foreach(_suite offsets foreign fit joins groups tempo invariants threads)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)
