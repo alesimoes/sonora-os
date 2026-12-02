@@ -1520,6 +1520,10 @@ std::string settings_problem(const SessionSettings& s, std::string& where) {
         where = "transport.count_off_bars";
         return "must be from 1 to " + std::to_string(kMaxCountOffBars);
     }
+    {
+        const std::string why = click_bus_problem(s.click, kMaxOutputChannels, where);
+        if (!why.empty()) return why;
+    }
     if (!valid_session_id(s.session_id)) {
         where = "session_id";
         return "must be empty or up to 64 of 0-9, a-f and \"-\"";

@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "checks.h"
+#include "click_bus_codec.h"
 #include "midi_json.h"
 #include "session_migrations.h"
 #include "sonora/json/json.h"

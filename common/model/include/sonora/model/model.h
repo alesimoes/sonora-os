@@ -24,6 +24,7 @@
 #include <vector>
 
 #include "sonora/midi/notes.h"
+#include "sonora/model/click_bus.h"
 #include "sonora/model/session_key.h"
 
 namespace sonora::model {
@@ -1193,11 +1194,14 @@ struct SessionSettings {
     // Key and Scale are set to when it changes. Outside edit undo, as every
     // setting is.
     SessionKey key;
+    // The click's strip (ADR-0354): a setting, like the key.
+    ClickBus click;
     bool operator==(const SessionSettings& o) const {
         return name == o.name && sample_rate == o.sample_rate &&
                audio_format == o.audio_format && timecode == o.timecode &&
                tempo == o.tempo && transport == o.transport &&
-               session_id == o.session_id && left_takes == o.left_takes && key == o.key;
+               session_id == o.session_id && left_takes == o.left_takes && key == o.key &&
+               click == o.click;
     }
 };
 

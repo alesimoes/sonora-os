@@ -232,6 +232,7 @@ Value settings_value(const SessionSettings& s) {
     for (const std::string& path : s.left_takes) left.push(Value::string(path));
     // Only a set key is written (ADR-0247), as in the file: one spelling of none.
     if (s.key.set) v.set("key", Value::string(session_key_text(s.key)));
+    if (!s.click.is_default()) v.set("click", detail::click_bus_value(s.click));
     return v;
 }
 

@@ -254,6 +254,11 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
     for (const std::string& path : s.settings.left_takes) left.push(Value::string(path));
     // Only when set (ADR-0247), so a file has one way to say no key.
     if (s.settings.key.set) root.set("key", Value::string(session_key_text(s.settings.key)));
+    // Only when it is not the default (ADR-0354), so an untouched click
+    // writes the file a version 32 build wrote, bar the version.
+    if (!s.settings.click.is_default()) {
+        root.set("click", detail::click_bus_value(s.settings.click));
+    }
     return json::write(root, out, error);
 }
 
@@ -314,7 +319,7 @@ bool deserialize(std::string_view bytes, Loaded& out, LoadError& error,
                   "sample_rate", "audio_format", "timecode", "tempo", "transport",
                   "monitor_bus", "sources", "midi_sources", "tracks", "buses", "markers",
                   "session_id", "left_takes"},
-                 {"groups", "vcas", "folders", "key"})) {
+                 {"groups", "vcas", "folders", "key", "click"})) {
         return false;
     }
     Loaded loaded;

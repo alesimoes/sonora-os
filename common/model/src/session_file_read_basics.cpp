@@ -109,6 +109,11 @@ bool read_settings(Reader& rd, const Value& root, SessionSettings& s) {
             return rd.fail(*key, "key", "must be a tonic and a mode, as \"A minor\" or \"C# major\"");
         }
     }
+    if (const Value* click = root.find("click")) {
+        std::string where;
+        const std::string why = detail::read_click_bus(*click, s.click, where);
+        if (!why.empty()) return rd.fail(*click, where.empty() ? "click" : "click." + where, why);
+    }
     std::string where;
     return rd.checked(detail::settings_problem(s, where), root, "", where);
 }

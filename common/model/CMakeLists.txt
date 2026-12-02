@@ -70,6 +70,8 @@ set(SONORA_MODEL_SOURCES
   src/session_file_groups.cpp
   src/session_file_record_safe.cpp
   src/session_file_input_unit.cpp
+  src/session_file_click.cpp
+  src/click_bus.cpp
   src/session_key.cpp
   src/session_template.cpp
   src/tempo_edit.cpp
