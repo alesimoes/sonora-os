@@ -43,7 +43,7 @@ Item {
         id: sheet
         anchors.centerIn: parent
         width: Math.min(parent.width - 2 * Theme.space4, 1040)
-        height: Math.min(parent.height - 2 * Theme.space4, st.rows.length > 0 ? 560 : 260)
+        height: Math.min(parent.height - 2 * Theme.space4, st.rows.length > 0 ? 620 : 330)
         radius: Theme.radius
         color: Theme.panel
         border.color: Theme.borderStrong
@@ -146,6 +146,109 @@ Item {
             }
         }
 
+        // How hard it corrects: a preset, its meaning in one line, and the
+        // two numbers behind it under Advanced (editing them reads Custom).
+        Row {
+            id: feelRow
+            objectName: "stFeelRow"
+            anchors { top: controls.bottom; topMargin: Theme.space1; left: parent.left; leftMargin: Theme.space3 }
+            spacing: Theme.space2
+            height: 30
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                width: 46
+                text: "Preset"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            Repeater {
+                model: [{ key: "tight", label: "Tight" }, { key: "natural", label: "Natural" }, { key: "loose", label: "Loose" }]
+                SButton {
+                    required property var modelData
+                    objectName: "stPreset_" + modelData.key
+                    text: modelData.label
+                    active: win.st.preset === modelData.key
+                    available: !win.running
+                    onClicked: if (available) win.st.setPreset(modelData.key)
+                }
+            }
+            SButton {
+                objectName: "stAdvanced"
+                text: advRow.visible ? "Advanced \u25BE" : "Advanced \u25B8"
+                onClicked: advRow.visible = !advRow.visible
+            }
+            Text {
+                objectName: "stPresetCaption"
+                anchors.verticalCenter: parent.verticalCenter
+                text: win.st.presetCaption
+                color: win.st.preset === "custom" ? Theme.text : Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+        }
+        Row {
+            id: advRow
+            objectName: "stAdvancedRow"
+            visible: false
+            anchors { top: feelRow.bottom; topMargin: Theme.space1; left: parent.left; leftMargin: Theme.space3 + 46 + Theme.space2 }
+            spacing: Theme.space2
+            height: visible ? 30 : 0
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Tolerance"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stTolDown"
+                text: "\u2212"
+                available: !win.running && win.st.toleranceMs > 0
+                onClicked: if (available) win.st.setToleranceMs(win.st.toleranceMs - 0.5)
+            }
+            Text {
+                objectName: "stTolValue"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 56
+                horizontalAlignment: Text.AlignHCenter
+                text: win.st.toleranceMs.toFixed(1) + " ms"
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stTolUp"
+                text: "+"
+                available: !win.running && win.st.toleranceMs < 30
+                onClicked: if (available) win.st.setToleranceMs(win.st.toleranceMs + 0.5)
+            }
+            Item { width: Theme.space3; height: 1 }
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: "Strength"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stStrDown"
+                text: "\u2212"
+                available: !win.running && win.st.strengthPercent > 0
+                onClicked: if (available) win.st.setStrengthPercent(win.st.strengthPercent - 5)
+            }
+            Text {
+                objectName: "stStrValue"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 48
+                horizontalAlignment: Text.AlignHCenter
+                text: win.st.strengthPercent + " %"
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+            }
+            SButton {
+                objectName: "stStrUp"
+                text: "+"
+                available: !win.running && win.st.strengthPercent < 100
+                onClicked: if (available) win.st.setStrengthPercent(win.st.strengthPercent + 5)
+            }
+        }
+
         // The scan can take minutes: a bar on the runner's own step count,
         // sliding (indeterminate) until its first line.
         Rectangle {
@@ -154,7 +257,7 @@ Item {
             readonly property bool indeterminate: win.st.progressSteps <= 0
             readonly property real fraction: indeterminate ? 0 : Math.min(1, win.st.progressStep / win.st.progressSteps)
             visible: win.st.state === "analysing"
-            anchors { top: controls.bottom; topMargin: 4; left: parent.left; right: parent.right
+            anchors { top: advRow.visible ? advRow.bottom : feelRow.bottom; topMargin: 4; left: parent.left; right: parent.right
                       leftMargin: Theme.space3; rightMargin: Theme.space3 }
             height: 6
             radius: 3

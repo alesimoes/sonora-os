@@ -17,16 +17,32 @@ Tracks", and one Undo puts every region back where it was (ADR-0353).
    the drums when there are drums. **Grid** follows the detected beat and
    is offered only when the song was recorded to a click. You can also name
    a track.
-3. Press **Analyse**. The analysis runs outside the audio engine and shows
+3. Choose how hard it corrects (**Preset**, next to Follow). Two numbers
+   are behind each preset:
+   - **tolerance**: only notes off by more than this are corrected; notes
+     closer than that are left exactly as played;
+   - **strength**: how much of the error is removed (100 % puts the note
+     on the reference, 50 % moves it half-way).
+
+   | Preset | Tolerance | Strength | Use it for |
+   |---|---|---|---|
+   | Tight | 1.5 ms | 100 % | a programmed, machine-tight feel |
+   | Natural (default) | 5 ms | 80 % | tighter, but still a band playing |
+   | Loose | 10 ms | 50 % | fixing only the obvious flams |
+
+   The line under the choice says what the current one does in words.
+   **Advanced** shows the two numbers; changing either one shows the
+   preset as **Custom**. The window remembers your last choice.
+4. Press **Analyse** (save the session first: unsaved edits are not seen). The analysis runs outside the audio engine and shows
    its progress (a large session can take up to 3 minutes). Cancel stops
    it cleanly and changes nothing.
-4. Read the preview:
+5. Read the preview:
    - the measured tempo next to the session's, its class (to a click,
      live, or varying) and the key, found from the pitched tracks;
    - one row per track: what will happen ("Moves", "Reference", or "Left
      alone" with the reason), the confidence, the number of cuts, the median
      and largest shift in ms, the worst join, and each piece's shift in ms.
-5. Press **Apply**, or Cancel. **Set session tempo** is a separate button
+6. Press **Apply**, or Cancel. **Set session tempo** is a separate button
    and a separate undo step.
 
 ## What it does to your regions
@@ -81,7 +97,10 @@ confidence under 0.5). MIDI tracks are not analysed.
 ## Command line
 
     sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK]
-                   [--tracks ID,...] [--out report.json]
+                   [--tracks ID,...] [--tolerance MS] [--strength 0..1]
+                   [--keep-feel all|ID,...] [--out report.json]
+
+Without `--tolerance` / `--strength` it uses Natural (5 ms, 0.8).
 
 It writes the report the window reads; it never changes the session.
 

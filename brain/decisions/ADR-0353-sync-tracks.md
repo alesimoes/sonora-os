@@ -254,6 +254,20 @@ least-squares line; tightness against a 9-beat local line.
 - S26/S26b (accumulation class test, `human` generator, phase bound) are
   not implemented yet.
 
+### Default feel: Natural (owner, 2026-12-01)
+
+The default correction is **Natural** (tolerance 5 ms, strength 80 %), not
+Tight. Presets: Tight 1.5 ms / 100 %, Natural 5 ms / 80 %, Loose 10 ms /
+50 %. `SyncSettings` and the CLI default to Natural; the window offers the
+three presets next to Follow, with an Advanced fold for the two numbers
+(any other pair reads "Custom"), always passes `--tolerance` and
+`--strength` explicitly, and keeps the last choice in the app settings
+(`syncTracks/toleranceMs`, `syncTracks/strength`). The scenario tests keep
+asserting Tight's numbers by asking for it (`tight()` in
+`plugins/analyze/tests/sync_harness.h`). A per-track "Keep feel" toggle in
+the window is not built yet (the request carries `keep_feel`; the CLI
+takes `--keep-feel`).
+
 ### Guitar amendments (owner, 2026-12-01; brain/research/sync-tracks-guitar.md)
 
 - **A1 `offset_only` accepted.** A unit too weak to cut gets one constant,
@@ -283,13 +297,10 @@ least-squares line; tightness against a 9-beat local line.
   soft bass (8.5) are a factor 1.5 apart, not the factor 2 each side the
   addendum requires, and the held high-gain chord that floods the clean
   detector with false onsets (249 for one strum) reads 20, as high as the
-  kit. The periodicity figure `rho` does not separate them either. So the
-  threshold stays at the addendum's 4, the switch is wired
-  (`detect_onsets`), and on every synthetic material measured it selects
-  the clean path: clean units are byte-identical (asserted against
-  `detect_onsets_clean`). The guitar detectors are built and measured
-  directly; a different selector is a designer decision (candidates in
-  the research note), not a tuned number.
+  kit. The periodicity figure `rho` does not separate them either. So `kappa`
+  is **withdrawn** (research note section 0.1, E1): the switch is not
+  wired, and the selector is the compression figure `s_u` of section 0.3
+  (amendment A5).
 - **A4 the flicker diagnosis, measured.** On the old generator the flux
   autocorrelation of a held E5 chord peaks first at 12.0 ms (A5: 9.3 ms):
   locked to the chord, but at the root period (12.1 / 9.1 ms), not the

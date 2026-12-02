@@ -4,6 +4,7 @@
 #include <QQuickItem>
 #include <array>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 
 #include "sonora/analyze/beat_tempo.h"
@@ -125,7 +126,36 @@ void SyncTracksController::open() {
     reset_results();
     reference_ = QStringLiteral("auto");
     reference_track_.clear();
+    feel_ = {};
+    if (hooks_.load_feel) {
+        ui_sync_tracks::SyncFeel kept;
+        if (hooks_.load_feel(kept)) feel_ = ui_sync_tracks::sync_feel_clamped(kept);
+    }
     set_state(State::Idle);
+}
+
+void SyncTracksController::set_feel(ui_sync_tracks::SyncFeel f) {
+    if (busy()) return;
+    feel_ = ui_sync_tracks::sync_feel_clamped(f);
+    if (hooks_.save_feel) hooks_.save_feel(feel_);
+    emit changed();
+}
+
+void SyncTracksController::setPreset(const QString& name) {
+    ui_sync_tracks::SyncFeel f;
+    if (ui_sync_tracks::sync_feel_preset(name.toStdString(), f)) set_feel(f);
+}
+
+void SyncTracksController::setToleranceMs(double ms) {
+    ui_sync_tracks::SyncFeel f = feel_;
+    f.tolerance_ms = std::round(ms * 10.0) / 10.0;
+    set_feel(f);
+}
+
+void SyncTracksController::setStrengthPercent(int percent) {
+    ui_sync_tracks::SyncFeel f = feel_;
+    f.strength = percent / 100.0;
+    set_feel(f);
 }
 
 void SyncTracksController::setReference(const QString& mode) {
@@ -159,6 +189,8 @@ void SyncTracksController::analyse() {
     ui_sync_tracks::SyncJobRequest req;
     req.session_path = folder;
     req.reference = reference;
+    req.tolerance_ms = feel_.tolerance_ms;
+    req.strength = feel_.strength;
     if (!runner_->start(req, why)) {
         runner_.reset();
         return fail(why.empty() ? "The analyser could not be started." : why);

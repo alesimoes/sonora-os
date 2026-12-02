@@ -122,6 +122,9 @@ int run_analysis(const std::string& session, const std::string& ref, analyze::Sy
     SyncJobRequest q;
     q.session_path = session;
     q.reference = ref;
+    // The assertions below are Tight's; the window's default is Natural.
+    q.tolerance_ms = 1.5;
+    q.strength = 1.0;
     CHECK(runner->start(q, why));
     SyncJobProgress last;
     SyncJobOutcome out;

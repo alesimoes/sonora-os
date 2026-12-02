@@ -323,6 +323,39 @@ void a_track_reference_goes_to_the_runner_by_id() {
     CHECK(r.script->seen.back().reference == std::to_string(r.track_id(0)));
 }
 
+void the_feel_defaults_to_natural_and_goes_to_the_runner() {
+    Rig r;
+    CHECK(r.c->preset() == "natural" && r.c->toleranceMs() == 5.0 && r.c->strengthPercent() == 80);
+    r.c->setPreset("tight");
+    CHECK(r.reach_preview());
+    CHECK(r.script->seen.back().tolerance_ms == 1.5 && r.script->seen.back().strength == 1.0);
+    // Editing a number leaves the presets: the window says Custom, never a preset it is not.
+    Rig q;
+    q.c->setToleranceMs(7.0);
+    CHECK(q.c->preset() == "custom" && q.c->presetCaption().startsWith("Custom: corrects only notes off by more than 7 ms"));
+    q.c->setToleranceMs(99.0);
+    CHECK(q.c->toleranceMs() == 30.0);
+}
+
+void the_last_feel_is_kept_through_the_hooks() {
+    Rig r;
+    st::SyncFeel stored;
+    bool have = false;
+    SyncTracksController::Hooks hooks;
+    hooks.session_folder = [] { return std::string("/session"); };
+    hooks.load_feel = [&](st::SyncFeel& f) { return have ? (f = stored, true) : false; };
+    hooks.save_feel = [&](const st::SyncFeel& f) { stored = f, have = true; };
+    r.c = std::make_unique<SyncTracksController>(r.edit, hooks,
+                                                 [s = r.script](std::string&) { return std::make_unique<ScriptedRunner>(s); });
+    r.c->open();
+    CHECK(r.c->preset() == "natural");
+    r.c->setPreset("loose");
+    CHECK(have && stored.tolerance_ms == 10.0);
+    r.c->setPreset("tight");
+    r.c->open();
+    CHECK(r.c->preset() == "tight");
+}
+
 void the_session_tempo_is_a_step_of_its_own() {
     Rig r;
     CHECK(r.reach_preview());
@@ -367,6 +400,14 @@ void the_qml_shows_what_the_controller_says() {
     QObject* apply = find(o, "stApply");
     CHECK(apply != nullptr && !apply->property("available").toBool());  // nothing to apply yet
     CHECK(find(o, "stAnalyse") != nullptr && find(o, "stAnalyse")->property("available").toBool());
+    QObject* caption = find(o, "stPresetCaption");
+    CHECK(caption && caption->property("text").toString().startsWith("Natural: corrects only notes off by more than 5 ms"));
+    QObject* adv = find(o, "stAdvancedRow");
+    CHECK(adv && !adv->property("visible").toBool());  // folded until asked for
+    r.c->setStrengthPercent(65);
+    CHECK(caption && caption->property("text").toString().startsWith("Custom:"));
+    CHECK(find(o, "stStrValue") && find(o, "stStrValue")->property("text").toString() == "65 %");
+    r.c->setPreset("natural");
     r.script->hang = true;
     r.c->analyse();
     QObject* bar = find(o, "stProgressBar");
@@ -408,6 +449,8 @@ int main(int argc, char** argv) {
     a_failed_analysis_is_held_and_leaves_the_session_alone();
     a_session_without_a_folder_is_refused();
     a_track_reference_goes_to_the_runner_by_id();
+    the_feel_defaults_to_natural_and_goes_to_the_runner();
+    the_last_feel_is_kept_through_the_hooks();
     the_session_tempo_is_a_step_of_its_own();
     opening_the_window_again_starts_empty();
     the_qml_shows_what_the_controller_says();

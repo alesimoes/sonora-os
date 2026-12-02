@@ -35,6 +35,7 @@
 
 #include "edit_controller.h"
 #include "sonora/analyze/sync_tracks_report.h"
+#include "sonora/ui_sync_tracks/sync_feel.h"
 #include "sonora/ui_sync_tracks/sync_job.h"
 #include "sonora/ui_sync_tracks/sync_plan.h"
 
@@ -48,6 +49,10 @@ class SyncTracksController : public QObject {
     Q_PROPERTY(QString reference READ reference NOTIFY changed)
     Q_PROPERTY(QString referenceTrack READ referenceTrack NOTIFY changed)
     Q_PROPERTY(QVariantList audioTracks READ audioTracks NOTIFY changed)
+    Q_PROPERTY(QString preset READ preset NOTIFY changed)  // tight, natural, loose or custom
+    Q_PROPERTY(QString presetCaption READ presetCaption NOTIFY changed)
+    Q_PROPERTY(double toleranceMs READ toleranceMs NOTIFY changed)
+    Q_PROPERTY(int strengthPercent READ strengthPercent NOTIFY changed)
     Q_PROPERTY(QString progressText READ progressText NOTIFY changed)
     // The runner's own count; 0 steps until its first line: the bar is then indeterminate.
     Q_PROPERTY(int progressStep READ progressStep NOTIFY changed)
@@ -66,6 +71,9 @@ public:
 
     struct Hooks {
         std::function<std::string()> session_folder;  // where the engine writes this session
+        // The last feel chosen, kept across runs (app settings); unset: Natural every time.
+        std::function<bool(ui_sync_tracks::SyncFeel&)> load_feel;
+        std::function<void(const ui_sync_tracks::SyncFeel&)> save_feel;
     };
 
     SyncTracksController(EditController& edit, Hooks hooks, RunnerFactory factory = {}, QObject* parent = nullptr);
@@ -75,6 +83,10 @@ public:
     QString reference() const { return reference_; }
     QString referenceTrack() const { return reference_track_; }
     QVariantList audioTracks() const;
+    QString preset() const { return QString::fromStdString(ui_sync_tracks::sync_feel_name(feel_)); }
+    QString presetCaption() const { return QString::fromStdString(ui_sync_tracks::sync_feel_caption(feel_)); }
+    double toleranceMs() const { return feel_.tolerance_ms; }
+    int strengthPercent() const { return static_cast<int>(feel_.strength * 100.0 + 0.5); }
     QString progressText() const { return progress_; }
     int progressStep() const { return step_; }
     int progressSteps() const { return steps_; }
@@ -92,6 +104,9 @@ public:
     Q_INVOKABLE void dismissNotice();
     Q_INVOKABLE void setReference(const QString& mode);  // "auto", "grid" or "track"
     Q_INVOKABLE void setReferenceTrack(const QString& track_id);
+    Q_INVOKABLE void setPreset(const QString& name);  // tight, natural or loose
+    Q_INVOKABLE void setToleranceMs(double ms);        // the preset becomes "custom" unless it matches one
+    Q_INVOKABLE void setStrengthPercent(int percent);
     Q_INVOKABLE void analyse();
     Q_INVOKABLE void cancel();
     Q_INVOKABLE void apply();
@@ -125,6 +140,7 @@ private:
     void set_state(State s);
     void set_notice(const std::string& text);
     void fail(const std::string& text);
+    void set_feel(ui_sync_tracks::SyncFeel f);
     void reset_results();
     bool session_changed() const;
 
@@ -135,6 +151,7 @@ private:
     State state_ = State::Idle;
     QString reference_ = QStringLiteral("auto");
     QString reference_track_;
+    ui_sync_tracks::SyncFeel feel_;
     QString progress_, notice_;
     QVariantMap summary_;
     QVariantList rows_;
