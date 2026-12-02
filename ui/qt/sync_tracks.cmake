@@ -35,3 +35,12 @@ target_link_libraries(test_ui_sync_tracks_drums_window PRIVATE sonora_ui_qt)
 add_test(NAME ui_sync_tracks_drums_window COMMAND test_ui_sync_tracks_drums_window)
 set_tests_properties(ui_sync_tracks_drums_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The window's frame: no wheel, press or middle drag reaches the Edit window
+# under it; it moves by its title and resizes by its edges, clamped, and the
+# drums panel shares the room; the size holds across a close and reopen.
+add_executable(test_ui_sync_tracks_frame tests/test_sync_tracks_frame.cpp)
+target_link_libraries(test_ui_sync_tracks_frame PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_sync_tracks_frame COMMAND test_ui_sync_tracks_frame)
+set_tests_properties(ui_sync_tracks_frame PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")

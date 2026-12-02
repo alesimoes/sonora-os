@@ -11,6 +11,9 @@ Item {
     id: bar
     property Flickable flick: null
     property bool vertical: false
+    // Other windows reuse the bar under their own name; the Mix window's
+    // tests find its two bars by these.
+    property string thumbName: vertical ? "stripsScrollBarV" : "stripsScrollBar"
     readonly property real viewSize: vertical ? flick.height : flick.width
     readonly property real contentSize: vertical ? flick.contentHeight : flick.contentWidth
     readonly property real position: vertical ? flick.contentY : flick.contentX
@@ -55,7 +58,7 @@ Item {
     }
     Rectangle {
         id: thumb
-        objectName: bar.vertical ? "stripsScrollBarV" : "stripsScrollBar"
+        objectName: bar.thumbName
         readonly property real pos: bar.maxPosition > 0 ? bar.position / bar.maxPosition * bar.room : 0
         x: bar.vertical ? parent.width - bar.drawn + 1 : pos
         y: bar.vertical ? pos : parent.height - bar.drawn + 1
