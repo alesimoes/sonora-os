@@ -9,8 +9,9 @@ known truth (section 2), the metrics (3), a test for each invariant (4),
 the scenarios with the thresholds the tests assert (5), and a protocol for
 real recordings and listening, to run later (6).
 
-(Revised 2026-12-01 after the implementer's first measured run: the guitar
-addendum's section 0 rules, including how G scenarios are scored, 0.8.)
+(Revised twice on 2026-12-01 after measured runs: the guitar addendum's
+section 00 says which G scenarios v1.1 asserts, 00.7; section 0.8 how they
+are scored.)
 Guitars have their own generator (`gtr`), scenarios G0 to G11 and a
 real-recording request in `brain/research/sync-tracks-guitar.md` ("the
 guitar addendum"), section 8; the changes it makes to this document are
@@ -190,7 +191,7 @@ deviation, settings at their defaults (Tight), reference mode "track".
 
 | # | Scenario | Assert |
 |---|---|---|
-| S6 | `burst` in quarter notes with a syncopated sixteenth every second bar (so over 80 % of notes are free) with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `gtr` high-gain strummed chords at two per bar (was the `guitar` generator; guitar addendum 8.3) | **applied**. Free notes, `r_i` as defined in section 1: median `|r|` <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar). These bounds stand as first written; an earlier test compared against a control with 4 ms and 85 %, which is not a control (section 1). All notes: `dev_after <= 0.6 * dev_before`. Cuts: at least 0.6 of the free notes whose deviation exceeds the tolerance; I3, I4, I7 hold |
+| S6 | `burst` in quarter notes with a syncopated sixteenth every second bar (so over 80 % of notes are free) with `jitter(12 ms, 40 ms)`; the same with `bass`; the same with `gtr` high-gain strummed chords at two per bar over 24 s (was the `guitar` generator; guitar addendum 8.3; 24 s since 00.7: at 16 s the rhythm test of design 6.3 needs its 14 notes to scatter under 12 ms, the very jitter put in) | **applied**. Free notes, `r_i` as defined in section 1: median `|r|` <= 1.5 ms and 90 % within 3 ms (burst); median <= 4 ms and 85 % within 8 ms (bass, guitar). These bounds stand as first written; an earlier test compared against a control with 4 ms and 85 %, which is not a control (section 1). All notes: `dev_after <= 0.6 * dev_before`. Cuts: at least 0.6 of the free notes whose deviation exceeds the tolerance; I3, I4, I7 hold |
 | S6b | dense: the `bassline` (two to four notes a beat, no free note), `burst`, with `human(12 ms, 3 ms)` | applied; all matched notes (section 1, dense): median `|r|` <= 3 ms, 90 % within 7.2 ms, `dev_after <= 0.45 * dev_before`; matched share >= 0.9; cuts: at least 0.6 of the beats whose shared deviation differs from the previous beat's by more than the tolerance |
 | S6c | the same `bassline` with independent `jitter(12 ms)` per note | the limit of cut-and-slide, stated: one shift for k notes that err independently leaves `sqrt(1 - 1/k)` of the scatter at best (0.71 for k = 2, 0.87 for k = 4). Asserted, with the ratio from the truth (section 1): (a) the ratio is at least 0.6: nothing can do better here, so a smaller figure means the measure is wrong (the first run printed 0.00 from a weighted median that only saw the piece heads); (b) the ratio is at most 1.0: never worse than before; (c) the outcome follows I10 on the report's own `dev`: applied only if that is at most 0.8 of before, else "no clean improvement". Printed: the ratio at `min_piece_beats` 0.75 and 0.25 |
 | S7 | S6 burst with `bias(+15 ms)` and `jitter(8 ms)`, `keep_feel` on | relative to the per-note control: median deviation after within 15 +- 1.5 ms; `dev` about the bias reduced by >= 60 % |
@@ -217,7 +218,9 @@ click; strums are printed.
 | # | Scenario | Assert |
 |---|---|---|
 | S11 | `bass` with `piecewise` offsets of +-5, +-12, +-25 ms at four note changes, pluck on | synced (shift error <= 2 ms relative to control); every join: level <= 1.5 dB, jump <= 2x, kink <= 2.2; the minimum level of the output in any 20 ms window is within 1.5 dB of the source's minimum (no hole was opened) |
+| S12a (restated 2026-12-01, guitar addendum 00.7) | as below, with the bars of the addendum's 00.7: pieces offset by at least 12 ms within 2 ms; every note within 7.5 ms and none made worse by more than 2 ms; joins unchanged; per-piece print. Reason: design 6.4 forbids correcting +-5 ms on heads known to 3 ms, which the first bar asked | see 00.7 |
 | S12a | `gtr`, high gain, ringing chords at two per bar, picked (strum 20 ms), same offsets | the same thresholds as S11, unchanged (shift error <= 2 ms relative to control on the first string; joins level <= 1.5 dB, jump <= 2x, kink <= 2.2; no hole): onsets are found although the level barely moves |
+| S12b (restated, 00.7) | as below, without "changes are found" (that detector is v2): never a wrong correction; left alone or moved as a whole within 2 ms | see 00.7 |
 | S12b | the old S12: `guitar` chords at constant level, pick off, same offsets. It is scenario G11 of the guitar addendum | chord changes are found (recall >= 0.9 within 25 ms); **never a wrong correction**: every applied piece within 6 ms of the truth, or the unit is left alone or moved as a whole; joins pass the gate. The 2 ms first asserted here was a design error, not a measured bound: the signal has no event to time to 2 ms (its only cue is a spectral change seen through a 93 ms window, and design 6.4 forbids correcting inside `2 * sigma`). On what a guitar produces, S12a, the 2 ms stands |
 | S13 | join types: a `burst` unit (every join before a transient), S11 (sustained) | transient joins: crossfade 3 to 10 ms, ending before the attack's `start`; sustained in-phase joins: 20 to 80 ms; splice joins: 4 ms; every one an S-curve. No join without a crossfade |
 | S14 | no room: two `burst` notes 9 ms apart with an offset change of 6 ms between them; an offset change of 40 ms before a note 45 ms after the previous one | no join there: the pieces are merged, `skipped_joins` counts it, I3 holds (no flam) |

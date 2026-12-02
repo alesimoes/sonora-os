@@ -101,20 +101,21 @@ joins (7.4), a low-band pitch-aware onset supplement for bass (4.4),
 virtual targets between sparse reference onsets (6.2), the coarse-then-fine
 flux if the budget is missed (12), report schema 2 (11).
 
-### v1.1-guitar (added 2026-12-01, revised the same day after step 0)
+### v1.1-guitar (added 2026-12-01, revised twice the same day on measurements)
 
-The guitar addendum, its section 0 (revision 2; the first version's
-`kappa` switch, excess flux and pick evidence were measured and
-withdrawn). A unit whose level does not fall between notes and that is not
-a bass (`compressed_u`) keeps the existing detector and gets three
-repairs: no onset in idle noise, a strum timed at its first string, heads
-added where the pitch-class profile changes and the flux saw nothing.
-Added heads are matched, never cut. Gaps are free cuts and phrases take
-their own lag. Offset only is on (ADR-0353 guitar amendment A1). Same
-source is decided by the share of heads within 1 ms; doubles are detected
-and reported. Every other unit is untouched by construction. Second PR:
-the two-guitar part. The pitch-aware supplement of 4.4 is v2 with the
-addendum's pitch track.
+The guitar addendum, its section 00 (revision 3). A unit whose level does
+not fall between notes and that is not a bass (`compressed_u`, measured
+with a 5.3 dB gap on synthetic and real tracks) keeps the existing
+detector, loses onsets in idle noise and in beating zones, and then: it
+moves by one constant per phrase, found by consensus, as the default
+result (ADR-0353 guitar amendment A1); it is cut note by note only before
+a strong, timing-band onset outside any beating zone, confirmed on a
+second member when the unit is a same-source group, and only for errors
+over `2 * sigma` (6 ms); otherwise it is left alone with its reason.
+Tracks that share a source (the share of heads within 1 ms: 0.74 to 0.81
+on real pairs, 0.02 to 0.04 otherwise) are one unit. Every other unit is
+untouched by construction. Chroma heads, the strum's first string, the
+pitch track, excess flux and follower targets for doubles are v2.
 
 ### v2
 
@@ -1420,7 +1421,7 @@ Handed to the researcher; none blocks v1.
 | M-C | A USB 3 stick reads 100 MB/s while the engine is idle | `dd` read of a 1 GB session file from the shipped stick, cache dropped |
 | M-D | A 5 ms fade ending 1 ms before a transient is inaudible whatever the phase | Listening protocol, part B (validation document, section 6) |
 | M-E | The beat pass's behaviour on 3/4 and 6/8 | Synthetic 3/4 and 6/8 click-plus-burst tracks through `ClassicalBeatDetector` |
-| M-G0 to M-G16 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
+| M-G0 to M-G20 | Guitars: the flicker's cause, the pick's high-band rise under high gain, the contrast switch, the pitch tracker on distortion, the strum's head, the cut prices, doubles | The guitar addendum, section 10 |
 | M-F | `pyin_track` works on 30 to 400 Hz at an acceptable cost | Run it on the synthetic bass at 4 kHz; time and f0 error |
 | M-G | The first analysis leaves a jittered live track alone (6.1) | Test S6, written first |
 | M-H | Thresholds (0.7, the gate of 3 dB / 3x / 4x, 0.35 of a sixteenth, 0.85 ambiguity) | Tuned on synthetic material only; the real-recording protocol |
