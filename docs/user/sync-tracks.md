@@ -2,110 +2,159 @@
 
 ## What it is
 
-Sync Tracks puts the note heads of every track back in time with a
-reference. It cuts regions where the timing changes, slides each piece, and
-joins the pieces with crossfades, all offline. It is the work of lining up
-drums, bass and guitars by hand, done for the whole session in one go. It
-also measures the song's tempo and key. Apply is one undo step, "Sync
-Tracks", and one Undo puts every region back where it was (ADR-0353).
+Sync Tracks lines up the notes of your tracks with the beat heads of the
+drums. The reference is the kick and snare. The analysis finds where the head
+of the tempo is (each reference beat head), looks only at +-50 ms around each
+head in the other tracks, and moves the notes it finds there that are off by
+more than the tolerance. It does this offline, for the whole session, as one
+undo step, "Sync Tracks" (ADR-0353).
+
+## What it helps with
+
+Aligning bass and guitars against the drums by hand: finding each note,
+cutting before its attack, sliding it, adding a crossfade. On a full song
+that is hours of work. Sync Tracks does the same cuts, slides and crossfades
+in one pass, and shows a preview before anything changes.
+
+## What it does not do
+
+- No pitch change and no time-stretching. Pieces are cut and slid, never
+  stretched.
+- Nothing outside the window: a note farther than 50 ms from every
+  reference head is not scanned and not moved.
+- It does not fix a performance beyond that window (a note 80 ms from the
+  head is not pulled onto it).
+- It does not move MIDI tracks, and it does not change tempo maps.
+
+## Status (read this first)
+
+- Validated on synthetic audio only: clicks, drum-like bursts, bass and
+  guitar-like tones with known offsets. Nothing has been checked by ear on
+  real multitrack recordings yet.
+- Guitars and bass follow the same head-window rule as the other tracks.
+- The special guitar rules (beating zones, phase consensus offset,
+  same-source linking) are in the code but belong to v1.1. They are only
+  switched on if they prove themselves on real recordings.
+- Next step: validation on the owner's own session.
 
 ## How to use it
 
-1. Save the session (the analysis reads the saved session from disk), then
-   open Edit > Sync Tracks... (key: Ctrl+Alt+Shift+Y in every key map).
-2. Choose the reference. **Auto** takes the tightest rhythmic part, which is
-   the drums when there are drums. **Grid** follows the detected beat and
-   is offered only when the song was recorded to a click. You can also name
-   a track.
-3. Choose how hard it corrects (**Preset**, next to Follow). Two numbers
-   are behind each preset:
-   - **tolerance**: only notes off by more than this are corrected; notes
-     closer than that are left exactly as played;
-   - **strength**: how much of the error is removed (100 % puts the note
-     on the reference, 50 % moves it half-way).
+1. Save the session. The analysis reads the saved file, so unsaved edits
+   are not seen. Then open Edit > Sync Tracks... (Ctrl+Alt+Shift+Y in
+   every key map).
+2. Choose the reference (the **Follow** choice). **Auto** takes the drums,
+   kick and snare. You can also name a track.
+3. Choose a **Preset** (see the table below). The default is Natural.
+4. Press **Analyse**. It runs outside the audio engine with progress;
+   Cancel stops it and changes nothing.
+5. Read the preview (below).
+6. Press **Apply**, or Cancel. One Undo puts every region back.
 
-   | Preset | Tolerance | Strength | Use it for |
-   |---|---|---|---|
-   | Tight | 1.5 ms | 100 % | a programmed, machine-tight feel |
-   | Natural (default) | 5 ms | 80 % | tighter, but still a band playing |
-   | Loose | 10 ms | 50 % | fixing only the obvious flams |
+## The rule, step by step
 
-   The line under the choice says what the current one does in words.
-   **Advanced** shows the two numbers; changing either one shows the
-   preset as **Custom**. The window remembers your last choice.
-4. Press **Analyse** (save the session first: unsaved edits are not seen). The analysis runs outside the audio engine and shows
-   its progress (a large session can take up to 3 minutes). Cancel stops
-   it cleanly and changes nothing.
-5. Read the preview:
-   - the measured tempo next to the session's, its class (to a click,
-     live, or varying) and the key, found from the pitched tracks;
-   - one row per track: what will happen ("Moves", "Reference", or "Left
-     alone" with the reason), the confidence, the number of cuts, the median
-     and largest shift in ms, the worst join, and each piece's shift in ms.
-6. Press **Apply**, or Cancel. **Set session tempo** is a separate button
-   and a separate undo step.
+1. Whole-track constant lag (recording latency) is corrected first, up to
+   Max offset (120 ms by default).
+2. For each reference head, the analysis scans +-50 ms (forward and back)
+   in each other track and finds the note there.
+3. If the note's offset from the head is more than the **tolerance**, the
+   note is aligned to the head: the audio is cut just before the attack, the
+   piece is shifted, and the join gets an equal-gain S-curve crossfade.
+4. If the offset is within the tolerance, the note is left exactly as played.
+5. Notes farther than the scan window from every head are not scanned and
+   not moved. They keep the shift of the piece they lie in.
+
+## Settings
+
+| Preset | Tolerance | Strength | Use it for |
+|---|---|---|---|
+| Tight | 1.5 ms | 100 % | a programmed, machine-tight feel |
+| Natural (default) | 5 ms | 100 % | tighter, but still a band playing |
+| Loose | 10 ms | 50 % | fixing only the obvious flams |
+
+In v1 Natural has strength 100 %: a note 40 ms out ends on the head.
+
+**Advanced** shows the numbers. Changing one shows the preset as Custom.
+
+| Setting | Range | Default | Meaning |
+|---|---|---|---|
+| Tolerance (ms) | | 5 | the ceiling of acceptable error: a note off by more than this is aligned, a note within it is left alone |
+| Strength (%) | 0-100 | 100 | how much of the error is removed (50 % moves it half-way) |
+| Scan (ms) | 10-60 | 50 | half-width of the window around each head |
+| Max offset (ms) | 20-120 | 120 | largest whole-track constant lag that is corrected first |
+
+## The preview
+
+Summary:
+
+- measured BPM next to the session's BPM;
+- the key, found from the pitched tracks;
+- how many tracks will move and how many are left alone.
+
+**Set session tempo** writes the measured BPM into the session. It is a
+separate button and a separate undo step from Apply.
+
+One row per track:
+
+- status (Moves, Reference, or Left alone) and the reason;
+- confidence;
+- number of cuts;
+- median and largest offset in ms;
+- the worst join;
+- the offset of each piece in ms.
 
 ## What it does to your regions
 
-- A piece starts just before a note's attack, so the attack hides the
-  join. Guitars and bass have no silences, so the cut points come from the
-  notes, never from quiet stretches.
-- Each join is chosen where the outgoing and incoming audio match in phase,
-  and its crossfade length suits the material. Before a drum hit it is 3 to
-  10 ms. On sustained notes that are in phase it is 20 to 80 ms. Where a
-  held note's two copies are out of phase it is a short splice where the
-  two waveforms agree. Every join is measured before it is made: a join
-  that would dip, step or kink is not made, and the two pieces stay as one.
-- A track whose timing does not change is shifted whole, not cut. A take
-  that wanders gets as many cuts as it needs, hundreds if need be. No piece
-  is shorter than about three quarters of a beat.
+- A piece starts just before a note's attack, so the attack hides the join.
+- Every join is an equal-gain S-curve crossfade. Each join is measured
+  before it is made; a join that would dip, step or kink is not made.
+- A track with only a constant lag is shifted whole, not cut.
 - The tracks of a group with the Edit attribute, and the two sides of a
-  stereo pair, get identical cuts and shifts, so drum mics keep their
-  phase.
-- Pieces are named after their region: "Bass 03", "Bass 03.2", "Bass
-  03.3", and so on. Fades, clip gain and the gain line stay as they were.
-  Nothing is heard from outside a region's own trimmed span.
-- Where two moved regions would overlap, the earlier one is trimmed to the
-  later one's start and ends in a fade-out of at least 5 ms.
+  stereo pair, get identical cuts and shifts, so drum mics keep their phase.
+- Pieces are named after their region: "Bass 03", "Bass 03.2", and so on.
+  Fades, clip gain and the gain line stay as they were.
 
 ## When a track is left alone
 
-The preview lists every track it will not move and says why. The reasons
-are: too few clear notes; it does not follow the reference's rhythm; it is
-about N ms off as a whole (move it by hand, then run again); already in
-time; or no clean place to cut. A track is never moved on a guess (a
-confidence under 0.5). MIDI tracks are not analysed.
+The preview lists the reason. Typical ones: too few clear notes; already in
+time; it is more than Max offset off as a whole (move it by hand, then run
+again); its tempo disagrees with the reference (for example a wrong guide
+track), so it is left alone rather than forced. A track is never moved on a
+guess (confidence under 0.5). MIDI tracks are not analysed.
+
+## Troubleshooting
+
+- **Nothing moves.** Check the reference: is Follow on the drums, or on a
+  track that has clear attacks? Check the track is not already in time (all
+  notes within the tolerance; try Tight). Check there are enough clear
+  attacks: a pad or a very quiet track gives too few. Read the reason in
+  its row.
+- **The window shows old results or no notes.** Save the session first and
+  run Analyse again. The analysis reads the saved file.
+- **A track says its tempo disagrees.** It is probably a guide track or a
+  loop at another tempo. It is left alone on purpose.
+- **A track is off by more than 120 ms.** Move it by hand close to the
+  drums, then run again.
 
 ## Limits
 
 - One undo step holds at most 256 tracks, and one track at most 65,536
-  regions. Over either limit, Apply is refused with the numbers, and
-  nothing is applied.
-- Only the active playlist of each track is synced. The preview says when a
-  track has other playlists.
+  regions. Over either limit Apply is refused with the numbers.
+- Only the active playlist of each track is synced.
 - If you edit the tracks after the analysis, Apply asks you to analyse
-  again. Edits you have not saved before Analyse are not seen by the
-  analysis, so save first.
-- Shifts are at most 60 ms by default. Automation stays where it is on the
-  timeline.
-- Bleed moves with the track it was recorded on. Ungrouped tracks that are
-  really the same source (a DI and its amp) are flagged: group them before
-  applying.
-- Time-stretching inside a note and tempo maps that change within the song
-  are not done; the slides are cut and slide only.
+  again.
+- Automation stays where it is on the timeline.
+- Bleed moves with the track it was recorded on.
+
+## Ideas parked (not in v1)
+
+Tick-grid mode, operator BPM / tap / count, BPM rounding, a first-entry
+stage, a guide toggle, a tempo map, stretching.
 
 ## Command line
 
-    sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK]
+    sonora-analyze sync-tracks --session S [--reference auto|TRACK]
                    [--tracks ID,...] [--tolerance MS] [--strength 0..1]
-                   [--keep-feel all|ID,...] [--out report.json]
-
-Without `--tolerance` / `--strength` it uses Natural (5 ms, 0.8).
+                   [--out report.json]
 
 It writes the report the window reads; it never changes the session.
-
-## Not verified yet
-
-The figures above come from synthetic tests: clicks, drum-like bursts, and
-sustained bass and guitar-like tones with known offsets. The thresholds
-have not yet been checked by ear on real multitrack recordings.
+Flags follow the code of the branch; check `--help` for the current list.

@@ -1,6 +1,6 @@
 # Plan: session.sync_tracks - Sync Tracks (offline multitrack time alignment)
 
-Status: approved
+Status: approved. Scope for v1 as decided by the owner on 2026-12-01: ADR-0353, amendment "v1 as decided by the owner" (head window of +-50 ms around the kick and snare heads, tolerance 5 ms, constant lag up to 120 ms first). Guitar special rules are v1.1; validated on synthetic audio only; real-session validation is next.
 Written by: architect (this session)   Dispatched by: coordinator (owner-authorised direct push to main)
 Architect sign-off: 2026-12-01, owner corrections of 2026-12-01 included
 (cut points chosen from the musical structure, not from silence; many cuts are

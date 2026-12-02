@@ -544,3 +544,38 @@ Read from the build's printed figures, written without a rebuild:
   0.001/97 = 1.031e-5. The test expects 8.
 - Open: S21e at 140 bpm detects no hat at all (34 onsets, all bass notes),
   so no spike: a detection question, left red (the threshold is unchanged).
+
+### v1 as decided by the owner (2026-12-01)
+
+This is the v1 definition. Where it differs from an earlier amendment, this
+one wins for v1.
+
+- The reference stays the kick and snare (the drums' beat heads).
+- The analysis finds where the head of the tempo is (the reference's beat
+  heads) and scans only +-50 ms (forward and back) around each head in the
+  other tracks, instead of reading the whole track.
+- A note found in that window whose offset from the head is more than 5 ms
+  (the tolerance, the ceiling of acceptable error) is aligned to the head:
+  cut just before the attack, shifted, equal-gain S-curve crossfade at the
+  join. A note within 5 ms is left as it is.
+- Notes farther than 50 ms from every head are not scanned and not moved;
+  they keep the shift of the piece they lie in.
+- Whole-track constant lag (recording latency) is corrected first, up to
+  120 ms. Everything is one undo step. The window shows a preview and Apply.
+- Presets: Tight (1.5 ms, 100 %), Natural (5 ms, strength 100 % in v1: a
+  note 40 ms out ends on the head), Loose (10 ms, 50 %). Default Natural.
+  This supersedes Natural at 80 %.
+- Advanced settings: Tolerance (ms), Strength (%), Scan (ms, 10-60, default
+  50), Max offset (ms, 20-120, default 120).
+- The session is saved first (the analysis reads the saved file).
+- The measured BPM is reported with a "Set session tempo" button, a separate
+  undo step. A track whose tempo disagrees (like a wrong guide track) is left
+  alone with the reason.
+- Guitars and bass use the same head-window rule. The special guitar rules
+  (beating zones, phase consensus offset, same-source linking) are in the
+  branch but are v1.1, enabled only if they prove themselves on real
+  recordings.
+- Status: validated on synthetic audio only; validation on the owner's real
+  session is the next step.
+- Parked, not v1: tick-grid mode, operator BPM/tap/count, BPM rounding,
+  first-entry stage, guide toggle, tempo map, stretching.
