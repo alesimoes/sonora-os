@@ -55,7 +55,7 @@ void KitList::propose(const analyze::SyncPhase2& p, const std::vector<std::uint6
         KitMember m;
         m.id = t.id;
         m.role = t.role;
-        m.proposed = t.in_kit;
+        m.proposed = t.proposed;
         m.ticked = t.in_kit;
         m.linked_to = t.linked_to;
         members_.push_back(m);
@@ -116,7 +116,7 @@ bool sync_tempo_map(const analyze::SyncReport& r, std::vector<model::TempoEntry>
         model::TempoEntry t;
         t.at = e.at;
         t.bpm = static_cast<float>(e.bpm);
-        t.meter = e.meter;
+        t.meter = {{static_cast<std::uint32_t>(e.meter), 4u}};
         map.push_back(t);
     }
     out = std::move(map);
@@ -150,8 +150,8 @@ std::string sync_one_tempo_text(const analyze::SyncPhase2& p) {
 }
 
 std::string sync_runover_text(const analyze::SyncRunOver& r) {
-    std::string kind = r.kind == "split_unison" ? "split unison" : r.on_body ? "run-over on the ring" : "run-over";
-    return "bar " + std::to_string(r.bar) + " beat " + std::to_string(r.beat) + ": " + kind + ", " +
+    std::string kind = r.kind == "on_snare" ? "kick on the snare" : r.on_body ? "run-over on the ring" : "run-over";
+    return "bar " + std::to_string(r.bar) + " beat " + fmt("%g", r.beat) + ": " + kind + ", " +
            fmt("%.1f ms", r.interval_ms) + fmt(" (grid %.1f ms): ", r.grid_ms) +
            (r.outcome == "fixed" ? "fixed" : "too close to separate");
 }
@@ -161,7 +161,7 @@ std::string sync_kit_figures_text(const analyze::SyncKitFigures& k) {
     name[0] = static_cast<char>(name[0] - ('a' <= name[0] && name[0] <= 'z' ? 'a' - 'A' : 0));
     std::string s = name + ": " + std::to_string(k.hits_moved) + " of " + std::to_string(k.hits_total) +
                     " hits moved, largest " + fmt("%.1f ms", k.largest_shift_ms) +
-                    fmt("; worst join %.1f dB", k.worst_level_db);
+                    fmt("; worst join %.1f dB", k.worst_join_level_db);
     if (k.skipped_joins > 0) s += "; " + std::to_string(k.skipped_joins) + " joins skipped";
     return s;
 }

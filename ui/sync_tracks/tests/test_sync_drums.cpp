@@ -43,16 +43,16 @@ analyze::SyncReport phase2_report(bool written) {
     analyze::SyncReport r = base_report();
     r.has_phase2 = true;
     auto& p = r.phase2;
-    p.tracks = {{3, "kick", true, 0}, {4, "snare", true, 0}, {5, "overhead", false, 0}};
+    p.tracks = {{3, "kick", true, true, 0}, {4, "snare", true, true, 0}, {5, "overhead", false, false, 0}};
     p.backbone_hits = 300;
     p.ghost_hits = 40;
     p.scatter_ms = 8.0;
     p.windows = {{1, 24, 0, 2'500'000, 109.75, 0.9, 190}, {25, 40, 2'500'000, 3'900'000, 111.5, 0.8, 120}};
     for (int k = 0; k < 8; ++k) p.beats.push_back(std::int64_t(k) * 26'000);
-    p.kit = {"minimal", 3, 412, 25.5, 0, 0.4, 0.1, 1.2};
-    p.runovers = {{1'300'000, 12, 3, "runover", true, 41.0, 136.4, "fixed"},
-                  {2'000'000, 20, 2, "split_unison", false, 12.0, 0.0, "too_close"}};
-    p.tempo_entries = {{0, 109.75, {{4, 4}}}, {2'500'000, 111.5, {{4, 4}}}};
+    p.kit = {"minimal", 3, 412, 25.5, 0, 0.4, 1.2};
+    p.runovers = {{1'300'000, 12, 3, "rushed", true, 41.0, 136.4, "fixed"},
+                  {2'000'000, 20, 2, "on_snare", false, 12.0, 0.0, "too_close"}};
+    p.tempo_entries = {{0, 109.75, 4}, {2'500'000, 111.5, 4}};
     p.tempo_written = written;
     return r;
 }

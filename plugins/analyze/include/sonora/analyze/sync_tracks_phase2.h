@@ -9,7 +9,6 @@
 // Frames are session frames, integers, as in the rest of the report.
 #pragma once
 
-#include <array>
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -24,8 +23,9 @@ constexpr double kSyncWindowMinConfidence = 0.5;
 // One track the planner proposed for the kit, or the operator ticked.
 struct SyncDrumTrack {
     std::uint64_t id = 0;
-    std::string role;            // "kick", "snare", "hat", "tom", "overhead", "room", "other"...
-    bool in_kit = false;         // proposed (or confirmed) as a member
+    std::string role;            // "none", "kick", "snare", "tom", "hat", "overhead"
+    bool proposed = false;       // in the analysis' own proposed kit
+    bool in_kit = false;         // in the kit used: the operator's list when --kit was given
     std::uint64_t linked_to = 0; // the same-source track it moves with; 0 none
 };
 
@@ -47,17 +47,16 @@ struct SyncKitFigures {
     int hits_total = 0;
     double largest_shift_ms = 0.0;
     int skipped_joins = 0;
-    double worst_level_db = 0.0;  // the worst join's level change
-    double worst_jump = 0.0;      // and its step
-    double worst_kink = 0.0;
+    double worst_join_level_db = 0.0;  // the worst join's level change
+    double worst_join_kink = 0.0;
 };
 
 // A kick that lands on the one before it (18.6), or a split unison.
 struct SyncRunOver {
     std::int64_t frame = 0;
     int bar = 1;
-    int beat = 1;
-    std::string kind;          // "runover" or "split_unison"
+    double beat = 1.0;         // 1-based, sixteenths as .25
+    std::string kind;          // "rushed" or "on_snare"
     bool on_body = false;      // landed on the previous kick's ring
     double interval_ms = 0.0;  // as played
     double grid_ms = 0.0;      // as the grid wants it
@@ -67,7 +66,7 @@ struct SyncRunOver {
 struct SyncTempoEntry {
     std::int64_t at = 0;
     double bpm = 0.0;
-    std::array<std::uint32_t, 2> meter{{4, 4}};
+    int meter = 4;  // beats to the bar; the beat is a quarter note
 };
 
 struct SyncPhase2 {

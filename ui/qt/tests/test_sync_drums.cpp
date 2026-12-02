@@ -130,14 +130,14 @@ struct Rig {
         r.units.push_back(kick);
         r.has_phase2 = true;
         auto& p = r.phase2;
-        p.tracks = {{track_id(0), "kick", true, 0}, {track_id(1), "snare", true, 0}};
+        p.tracks = {{track_id(0), "kick", true, true, 0}, {track_id(1), "snare", true, true, 0}};
         p.backbone_hits = 30;
         p.scatter_ms = 8.0;
         p.windows = {{1, 2, 0, 4 * kRate, 109.5, 0.9, 16}, {3, 4, 4 * kRate, 8 * kRate, 111.25, 0.8, 16}};
         for (int k = 0; k < 16; ++k) p.beats.push_back(std::int64_t(k) * kRate / 2);
-        p.kit = {"minimal", 2, 60, 2.5, 0, 0.2, 0.05, 1.1};
-        p.runovers = {{3 * kRate, 2, 3, "runover", true, 41.0, 136.4, "fixed"}};
-        p.tempo_entries = {{0, 109.5, {{4, 4}}}, {4 * kRate, 111.25, {{4, 4}}}};
+        p.kit = {"minimal", 2, 60, 2.5, 0, 0.2, 1.1};
+        p.runovers = {{3 * kRate, 2, 3, "rushed", true, 41.0, 136.4, "fixed"}};
+        p.tempo_entries = {{0, 109.5, 4}, {4 * kRate, 111.25, 4}};
         p.tempo_written = map_targeted;
         return o;
     }

@@ -38,6 +38,7 @@ Value track_json(const SyncDrumTrack& t) {
     Value o = Value::object();
     o.set("id", Value::integer(static_cast<std::int64_t>(t.id)));
     o.set("role", Value::string(t.role));
+    o.set("proposed", Value::boolean(t.proposed));
     o.set("in_kit", Value::boolean(t.in_kit));
     o.set("linked_to", Value::integer(static_cast<std::int64_t>(t.linked_to)));
     return o;
@@ -62,9 +63,8 @@ Value kit_json(const SyncKitFigures& k) {
     o.set("hits_total", Value::integer(k.hits_total));
     o.set("largest_shift_ms", num(k.largest_shift_ms));
     o.set("skipped_joins", Value::integer(k.skipped_joins));
-    o.set("worst_level_db", num(k.worst_level_db));
-    o.set("worst_jump", num(k.worst_jump));
-    o.set("worst_kink", num(k.worst_kink));
+    o.set("worst_join_level_db", num(k.worst_join_level_db));
+    o.set("worst_join_kink", num(k.worst_join_kink));
     return o;
 }
 
@@ -72,7 +72,7 @@ Value runover_json(const SyncRunOver& r) {
     Value o = Value::object();
     o.set("frame", Value::integer(r.frame));
     o.set("bar", Value::integer(r.bar));
-    o.set("beat", Value::integer(r.beat));
+    o.set("beat", num(r.beat));
     o.set("kind", Value::string(r.kind));
     o.set("on_body", Value::boolean(r.on_body));
     o.set("interval_ms", num(r.interval_ms));
@@ -86,17 +86,15 @@ Value entry_json(const SyncTempoEntry& e) {
     o.set("at", Value::integer(e.at));
     // The model's bpm is a 32-bit float: written as one, read back equal.
     o.set("bpm", num(e.bpm));
-    Value m = Value::array();
-    m.push(Value::integer(e.meter[0]));
-    m.push(Value::integer(e.meter[1]));
-    o.set("meter", std::move(m));
+    o.set("meter", Value::integer(e.meter));
     return o;
 }
 
 bool read_track(const Value& v, SyncDrumTrack& t, std::string& error) {
     if (!v.is_object()) return error = "sync report: a drum track is not an object", false;
     Obj o{v, "drum track ", error, {}};
-    if (!id_of(o, "id", t.id, false) || !o.str("role", t.role) || !o.boolean("in_kit", t.in_kit) ||
+    if (!id_of(o, "id", t.id, false) || !o.str("role", t.role) || !o.boolean("proposed", t.proposed) ||
+        !o.boolean("in_kit", t.in_kit) ||
         !id_of(o, "linked_to", t.linked_to, true))
         return false;
     return o.no_unknown();
@@ -117,8 +115,7 @@ bool read_kit(const Value& v, SyncKitFigures& k, std::string& error) {
     Obj o{v, "kit ", error, {}};
     if (!o.str("preset", k.preset) || !int_of(o, "hits_moved", k.hits_moved) || !int_of(o, "hits_total", k.hits_total) ||
         !o.dbl("largest_shift_ms", k.largest_shift_ms) || !int_of(o, "skipped_joins", k.skipped_joins) ||
-        !o.dbl("worst_level_db", k.worst_level_db) || !o.dbl("worst_jump", k.worst_jump) ||
-        !o.dbl("worst_kink", k.worst_kink))
+        !o.dbl("worst_join_level_db", k.worst_join_level_db) || !o.dbl("worst_join_kink", k.worst_join_kink))
         return false;
     return o.no_unknown();
 }
@@ -126,7 +123,7 @@ bool read_kit(const Value& v, SyncKitFigures& k, std::string& error) {
 bool read_runover(const Value& v, SyncRunOver& r, std::string& error) {
     if (!v.is_object()) return error = "sync report: a run-over is not an object", false;
     Obj o{v, "run-over ", error, {}};
-    if (!o.i64("frame", r.frame) || !int_of(o, "bar", r.bar) || !int_of(o, "beat", r.beat) || !o.str("kind", r.kind) ||
+    if (!o.i64("frame", r.frame) || !int_of(o, "bar", r.bar) || !o.dbl("beat", r.beat) || !o.str("kind", r.kind) ||
         !o.boolean("on_body", r.on_body) || !o.dbl("interval_ms", r.interval_ms) || !o.dbl("grid_ms", r.grid_ms) ||
         !o.str("outcome", r.outcome))
         return false;
@@ -136,16 +133,7 @@ bool read_runover(const Value& v, SyncRunOver& r, std::string& error) {
 bool read_entry(const Value& v, SyncTempoEntry& e, std::string& error) {
     if (!v.is_object()) return error = "sync report: a tempo entry is not an object", false;
     Obj o{v, "tempo entry ", error, {}};
-    if (!o.i64("at", e.at) || !o.dbl("bpm", e.bpm)) return false;
-    const Value* m = o.array("meter");
-    if (!m) return false;
-    if (m->items().size() != 2) return error = "sync report: tempo entry 'meter' is not two numbers", false;
-    for (std::size_t i = 0; i < 2; ++i) {
-        std::int64_t n = 0;
-        if (!m->items()[i].is_number() || !m->items()[i].to_int64(n) || n <= 0 || n > 64)
-            return error = "sync report: tempo entry 'meter' out of range", false;
-        e.meter[i] = static_cast<std::uint32_t>(n);
-    }
+    if (!o.i64("at", e.at) || !o.dbl("bpm", e.bpm) || !int_of(o, "meter", e.meter)) return false;
     return o.no_unknown();
 }
 
@@ -259,16 +247,15 @@ bool sync_phase2_valid(const SyncPhase2& p, std::string& why) {
         if (p.beats[i] <= p.beats[i - 1]) return why = "sync report: phase2 beats not increasing", false;
     const auto& k = p.kit;
     if (!known_preset(k.preset) || k.hits_moved < 0 || k.hits_total < k.hits_moved || k.skipped_joins < 0 ||
-        !std::isfinite(k.largest_shift_ms) || k.largest_shift_ms < 0.0 || !std::isfinite(k.worst_level_db) ||
-        !std::isfinite(k.worst_jump) || !std::isfinite(k.worst_kink))
+        !std::isfinite(k.largest_shift_ms) || k.largest_shift_ms < 0.0 || !std::isfinite(k.worst_join_kink))
         return why = "sync report: kit figures out of range", false;
     for (const auto& r : p.runovers)
-        if (r.bar < 1 || r.beat < 1 || r.kind.empty() || (r.outcome != "fixed" && r.outcome != "too_close") ||
+        if (r.bar < 1 || !std::isfinite(r.beat) || r.beat < 1.0 || r.kind.empty() || (r.outcome != "fixed" && r.outcome != "too_close") ||
             !std::isfinite(r.interval_ms) || !std::isfinite(r.grid_ms))
             return why = "sync report: a run-over is out of range", false;
     for (std::size_t i = 0; i < p.tempo_entries.size(); ++i) {
         const auto& e = p.tempo_entries[i];
-        if (e.at < 0 || !std::isfinite(e.bpm) || e.bpm <= 0.0 || (i > 0 && e.at <= p.tempo_entries[i - 1].at))
+        if (e.at < 0 || !std::isfinite(e.bpm) || e.bpm <= 0.0 || e.meter < 1 || e.meter > 64 || (i > 0 && e.at <= p.tempo_entries[i - 1].at))
             return why = "sync report: a proposed tempo entry is out of range", false;
     }
     if (!p.tempo_entries.empty() && p.tempo_entries.front().at != 0)

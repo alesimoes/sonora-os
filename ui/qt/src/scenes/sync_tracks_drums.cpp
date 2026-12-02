@@ -105,7 +105,7 @@ struct Host {
         r.units.push_back(unit("Bass DI", 7, false));
         r.has_phase2 = true;
         auto& p = r.phase2;
-        for (int i = 0; i < 6; ++i) p.tracks.push_back({track_id(i), kRoles[i], true, 0});
+        for (int i = 0; i < 6; ++i) p.tracks.push_back({track_id(i), kRoles[i], true, true, 0});
         p.backbone_hits = 312;
         p.ghost_hits = 47;
         p.scatter_ms = 8.4;
@@ -114,10 +114,10 @@ struct Host {
         p.windows = {{1, 24, 0, f24, 109.8, 0.92, 190}, {25, 32, f24, f32, 110.9, 0.81, 62},
                      {33, 40, f32, f40, 111.6, 0.86, 64}};
         for (std::int64_t f = 0; f < f40; f += kRate / 2) p.beats.push_back(f);
-        p.kit = {"minimal", 9, 412, 24.6, 0, 0.4, 0.08, 1.3};
-        p.runovers = {{bar(11, 109.8) + bar(0.5, 109.8), 12, 3, "runover", true, 41.0, 136.6, "fixed"},
-                      {f24 + bar(3.25, 110.9), 28, 2, "runover", false, 12.0, 135.2, "too_close"}};
-        p.tempo_entries = {{0, 109.8, {{4, 4}}}, {f24, 110.9, {{4, 4}}}, {f32, 111.6, {{4, 4}}}};
+        p.kit = {"minimal", 9, 412, 24.6, 0, 0.4, 1.3};
+        p.runovers = {{bar(11, 109.8) + bar(0.5, 109.8), 12, 3, "rushed", true, 41.0, 136.6, "fixed"},
+                      {f24 + bar(3.25, 110.9), 28, 2, "rushed", false, 12.0, 135.2, "too_close"}};
+        p.tempo_entries = {{0, 109.8, 4}, {f24, 110.9, 4}, {f32, 111.6, 4}};
         return o;
     }
 
