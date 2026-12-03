@@ -43,15 +43,28 @@ void merge_role(std::vector<DrumHit>& role_hits, double rate, std::vector<DrumHi
 // lands on the neighbour (owner's live session, 2026-12-02). Keep the note
 // nearest the rough beat: its members, within P/16 of it, the flam and the
 // mics of one stroke that the 8 ms merge left apart.
-void keep_nearest_note(std::vector<std::pair<double, double>>& vw, std::vector<std::size_t>& used, double rough, double period) {
+//
+// Inside that note one drum gives one hit, its loudest: a drum plays one
+// stroke on a beat, so a second onset of the same close mic within P/16 is
+// its own ring retriggering the detector (validation D6: a snare's second
+// onset 30 ms after its stroke was taken as evidence) or a flam's grace note,
+// whose beat is the main stroke's.
+void keep_nearest_note(const std::vector<DrumHit>& hits, std::vector<std::pair<double, double>>& vw,
+                       std::vector<std::size_t>& used, double rough, double period) {
     if (vw.size() < 2) return;
     std::size_t near = 0;
     for (std::size_t i = 1; i < vw.size(); ++i)
         if (std::fabs(vw[i].first - rough) < std::fabs(vw[near].first - rough)) near = i;
     const double anchor = vw[near].first, half = period / 16.0;
     std::size_t out = 0;
-    for (std::size_t i = 0; i < vw.size(); ++i)
-        if (std::fabs(vw[i].first - anchor) <= half) vw[out] = vw[i], used[out] = used[i], ++out;
+    for (std::size_t i = 0; i < vw.size(); ++i) {
+        if (std::fabs(vw[i].first - anchor) > half) continue;
+        std::size_t same = out;
+        for (std::size_t j = 0; j < out; ++j)
+            if (hits[used[j]].role == hits[used[i]].role) same = j;
+        if (same == out) vw[out] = vw[i], used[out] = used[i], ++out;
+        else if (vw[i].second > vw[same].second) vw[same] = vw[i], used[same] = used[i];
+    }
     vw.resize(out);
     used.resize(out);
 }
@@ -131,13 +144,27 @@ double first_bar(const std::vector<DrumHit>& hits, double period, double rate) {
     for (const DrumHit& h : hits)
         if (is_backbone(h)) t.push_back(h.t);
     const double reach = reach_of(period, rate);
-    auto has_hit = [&](double x) {
-        const auto it = std::lower_bound(t.begin(), t.end(), x - reach);
-        return it != t.end() && *it <= x + reach;
+    // The hit nearest x within the reach, or a negative time for none.
+    auto hit_near = [&](double x) {
+        auto it = std::lower_bound(t.begin(), t.end(), x - reach);
+        double best = -1.0;
+        for (; it != t.end() && *it <= x + reach; ++it)
+            if (best < 0.0 || std::fabs(*it - x) < std::fabs(best - x)) best = *it;
+        return best;
     };
+    // "Stays" steps from hit to hit, one period each. The period is the
+    // song's: c + m P drifts from a drummer who speeds up later (validation
+    // D2, +3 % from bar 9: P is 1.5 % short of the opening tempo, 33 ms by
+    // m = 4, and with the scatter the first beat failed, so bar 1 fell a beat
+    // late and the whole grid with it, 555 ms from the truth).
     for (double c : t) {
         bool stays = true;
-        for (int m = 1; m <= 4 && stays; ++m) stays = has_hit(c + m * period);
+        double x = c;
+        for (int m = 1; m <= 4 && stays; ++m) {
+            const double next = hit_near(x + period);
+            stays = next >= 0.0;
+            x = next;
+        }
         if (stays) return c;
     }
     return t.empty() ? -1.0 : t.front();
@@ -184,7 +211,7 @@ std::vector<BeatEvidence> track_beats(std::vector<DrumHit>& hits, double bar1, d
             used.push_back(std::size_t(it - hits.begin()));
             backbone = backbone || !it->secondary;
         }
-        keep_nearest_note(vw, used, rough, period);
+        keep_nearest_note(hits, vw, used, rough, period);
         for (const auto& p : vw) b.weight += p.second;
         if (!vw.empty()) {
             b.y = weighted_median(vw);

@@ -97,7 +97,7 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_input.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_report.cpp)
 
-foreach(_suite kit_rules kit_off)
+foreach(_suite kit_rules kit_off kit_joins)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)

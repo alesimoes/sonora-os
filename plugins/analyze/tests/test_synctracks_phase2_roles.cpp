@@ -85,11 +85,17 @@ void kit_roles() {
     CHECK(p.windows.size() == a.windows.size());
     CHECK(int(p.beats.size()) == a.grid.beats);
     CHECK(p.scatter_ms > 0.0 && p.scatter_ms < 20.0);
-    CHECK(p.tempo_entries.size() == 1);
+    // One window, so one tempo; the map starts at frame 0 (a3d190277, 18.4):
+    // a lead-in bar ends on the window's first beat when it starts later.
+    const bool late = a.windows.size() == 1 && std::llround(a.windows.front().from_frame) > 0;
+    CHECK(!p.tempo_entries.empty() && p.tempo_entries.front().at == 0);
+    CHECK(p.tempo_entries.size() == (late ? 2u : 1u));
+    if (late && p.tempo_entries.size() == 2) CHECK(p.tempo_entries.back().at == std::int64_t(std::llround(a.windows.front().from_frame)));
     const sonora::analyze::SyncPhase2 w = phase2_block(a, 4, true);
     CHECK(w.tempo_written && w.beats.size() == p.beats.size());
-    // The written map's beats: whole-frame at, float bpm (18.4).
-    if (!w.beats.empty() && !p.tempo_entries.empty()) CHECK(w.beats.front() == p.tempo_entries.front().at);
+    // The written map's beats: whole-frame at, float bpm (18.4), the first on
+    // the window's start, not on the lead-in's frame 0.
+    if (!w.beats.empty() && !a.windows.empty()) CHECK(w.beats.front() == std::int64_t(std::llround(a.windows.front().from_frame)));
 }
 
 void units() {

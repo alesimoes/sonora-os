@@ -72,7 +72,7 @@ const char* drum_role_name(DrumRole r) {
 }
 
 HitProfile hit_profile(const std::vector<float>& x, const std::vector<float>& lp100, const std::vector<float>& lp400,
-                       const std::vector<float>& hp4k, double peak, double rate) {
+                       const std::vector<float>& hp4k, double peak, double rate, double next_start) {
     HitProfile p;
     const double a = peak, b = peak + 0.040 * rate;
     const double all = power(x, a, b), e100 = power(lp100, a, b), e400 = power(lp400, a, b), e4k = power(hp4k, a, b);
@@ -83,9 +83,15 @@ HitProfile hit_profile(const std::vector<float>& x, const std::vector<float>& lp
     p.mid = std::max(0.0, 1.0 - p.sub - p.low - p.high);
     // The quietest 20 ms of 150-350 ms after: wash (cymbals) never lets it
     // drop, while a dry drum does even when the next hit lands in the span.
+    // Only the span before the track's next onset is this hit's tail: a
+    // kick 100 ms before the next one (validation D8, a sixteenth then a
+    // rushed kick) had the second's ring across all of 150-350 ms, read as
+    // a held low note, and was taken for a bass. With no 20 ms of its own
+    // tail in the span the decay is unknown and taken as a drum's.
     double floor_power = -1.0;
     for (int i = 0; i < 10; ++i) {
         const double a0 = peak + (0.150 + 0.020 * i) * rate;
+        if (a0 + 0.020 * rate > next_start) break;
         const double e = power(x, a0, a0 + 0.020 * rate);
         floor_power = floor_power < 0.0 ? e : std::min(floor_power, e);
     }
@@ -140,8 +146,10 @@ bool track_role(const DrumTrackInput& in, const std::string& name, double rate, 
     const auto hp4k = biquad(in.audio, rate, 4000.0, true);
     int votes[6] = {0, 0, 0, 0, 0, 0};
     int strong = 0, washed = 0;
-    for (const Onset& o : hits.onsets) {
-        const HitProfile p = hit_profile(in.audio, lp100, lp400, hp4k, o.peak, rate);
+    for (std::size_t j = 0; j < hits.onsets.size(); ++j) {
+        const Onset& o = hits.onsets[j];
+        const double next = j + 1 < hits.onsets.size() ? hits.onsets[j + 1].start : 1e300;
+        const HitProfile p = hit_profile(in.audio, lp100, lp400, hp4k, o.peak, rate, next);
         hits.profiles.push_back(p);
         hits.classes.push_back(classify_hit(p));
         if (o.strength < kStrongOnset) continue;

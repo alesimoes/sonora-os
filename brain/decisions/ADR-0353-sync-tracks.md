@@ -740,3 +740,33 @@ tracker still loses the beat at 15 ms scatter with the same runs (grid
 describes. `--reference grid` with Align drums is refused by design (Grid
 needs a click, and the kit is the reference); on a live song it now says
 "the song was not played to a click" instead of "no track has a beat".
+
+### Phase 2 slow suites: four causes (2026-12-02)
+
+- **The join planner never finished.** A failed join dropped the hits whose
+  head lay between its piece's start and the next piece's; with heads out
+  of time order that span was empty, nothing was dropped and the same join
+  failed on every pass until the guard (hits + 2 passes) ran out. The
+  owner's Natural run reported `skipped_joins: 630` for 628 hits, exactly
+  the guard, and 271 hits "moved" from a plan whose pieces and joins did
+  not match, which `kit_to_unit` does not apply. A kit piece now carries
+  its hit range and a drop clears those hits; if the guard ever ran out the
+  plan is emptied so the figures cannot claim moves. Same command after
+  the fix: 6 of 12 windows usable, 242 of 628 hits moved, 53 skipped joins,
+  the kit unit applied with 355 joins. Test `analyze_synctracks_kit_joins`.
+- **Bar 1 (18.2 "stays").** Checked hits at `c + m P` with the song's mean
+  P; a drummer who speeds up later makes P short of the opening tempo
+  (D2: 33 ms by m = 4) and the first beat failed, so bar 1 and the grid
+  fell a beat late (555 ms). It now steps hit to hit, one P each.
+- **One stroke per drum per beat.** Inside the note kept as evidence, a
+  drum gives its loudest hit: D6's snare had a second onset 30 ms after its
+  stroke taken as evidence.
+- **Hit class decay.** The 150-350 ms decay floor is read only before the
+  track's next onset; a kick 100 ms before the next kick (D8) was read as a
+  held low note and dropped as a bass.
+
+Still open: D12/D14's early kick (30 ms before a beat that carries the hat
+and ride) is one pooled-kit onset with the cymbal (onsets.cpp kPeakSeconds,
+"a flam is one event"), so the truth analysis finds no kick onset within
+5 ms and the kick is not planned; D2's windows (4, not 5-8) and D3's grid
+(15.4 ms against 15) are the window cut and fit, not the tracker.

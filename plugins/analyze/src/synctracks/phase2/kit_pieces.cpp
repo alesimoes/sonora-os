@@ -23,17 +23,19 @@ double head_time(const KitInput& in, std::size_t hit) {
     return o < in.onsets.size() ? in.onsets[o].peak : in.hits[hit].at;
 }
 
-// Drops the moves of the hits that make up piece k (those whose head lies
-// in it and that carry its shift). True when one was dropped.
-bool drop_piece(const KitInput& in, KitPlan& plan, const std::vector<Piece>& pieces, std::size_t k, KitWhy why) {
+// Drops the moves of the hits that make up piece k: its hit range
+// [m_lo, m_hi), as kit_pieces built it. True when one was dropped. The
+// first rule took the hits whose head lay between this piece's start and
+// the next one's; when heads are out of time order (a 32nd-note run whose
+// mics peak apart) that span is empty, nothing was dropped, and the same
+// join failed on every pass until the guard ran out: the owner's live kit
+// reported 630 skipped joins and 271 hits moved while the unfinished plan
+// applied none (2026-12-02).
+bool drop_piece(KitPlan& plan, const std::vector<Piece>& pieces, std::size_t k, KitWhy why) {
     if (k >= pieces.size() || pieces[k].shift == 0) return false;
-    const double from = pieces[k].start;
-    const double to = k + 1 < pieces.size() ? pieces[k + 1].start : std::numeric_limits<double>::max();
     bool any = false;
-    for (std::size_t i = 0; i < in.hits.size(); ++i) {
-        const double t = head_time(in, i);
-        if (t >= from && t < to && plan.shift[i] == pieces[k].shift) plan.shift[i] = 0, plan.why[i] = why, any = true;
-    }
+    for (std::size_t i = pieces[k].m_lo; i < pieces[k].m_hi && i < plan.shift.size(); ++i)
+        if (plan.shift[i] == pieces[k].shift) plan.shift[i] = 0, plan.why[i] = why, any = true;
     return any;
 }
 
@@ -77,7 +79,7 @@ bool plan_pass(const Members& members, const KitInput& in, const KitSettings& s,
     for (std::size_t k = 1; k < p.size(); ++k) {
         const double next = k + 1 < p.size() ? p[k + 1].start : std::numeric_limits<double>::max();
         if (p[k].shift != 0 && next - p[k].start < min_piece) {
-            drop_piece(in, plan, p, k, KitWhy::no_join);
+            drop_piece(plan, p, k, KitWhy::no_join);
             ++plan.figures.skipped_joins;
             return false;
         }
@@ -90,7 +92,7 @@ bool plan_pass(const Members& members, const KitInput& in, const KitSettings& s,
             continue;
         }
         ++plan.figures.skipped_joins;
-        drop_piece(in, plan, p, blamed(p, k), KitWhy::no_join);
+        drop_piece(plan, p, blamed(p, k), KitWhy::no_join);
         return false;
     }
     return true;
@@ -98,13 +100,19 @@ bool plan_pass(const Members& members, const KitInput& in, const KitSettings& s,
 
 }  // namespace
 
+// A kit piece's [m_lo, m_hi) is its run of hit indices (a sync piece's
+// matches; the kit has hits instead), so a dropped piece drops its own hits.
 std::vector<Piece> kit_pieces(const KitInput& in, const KitPlan& plan) {
     std::vector<Piece> out(1);
     std::int64_t cur = 0;
     for (std::size_t i = 0; i < in.hits.size(); ++i) {
         const std::int64_t d = i < plan.shift.size() ? plan.shift[i] : 0;
+        out.back().m_hi = i + 1;
         if (d == cur) continue;
+        out.back().m_hi = i;
         Piece x;
+        x.m_lo = i;
+        x.m_hi = i + 1;
         x.onset = in.hits[i].onset;
         x.start = head_time(in, i);
         x.shift = d;
@@ -120,8 +128,16 @@ void kit_plan_joins(const Members& members, const KitInput& in, const KitSetting
     plan.figures.skipped_joins = 0;
     // Each failed pass drops at least one move, so this ends within one pass a hit.
     JoinMemo memo;
-    for (std::size_t guard = 0; guard <= in.hits.size() + 1; ++guard)
-        if (plan_pass(members, in, s, plan, memo)) break;
+    bool done = false;
+    for (std::size_t guard = 0; guard <= in.hits.size() + 1 && !done; ++guard) done = plan_pass(members, in, s, plan, memo);
+    if (!done) {
+        // Every failed pass drops a move, so this cannot run out; if it did,
+        // kit_to_unit would apply nothing, and the figures must say so.
+        for (std::size_t i = 0; i < plan.shift.size(); ++i)
+            if (plan.shift[i] != 0) plan.shift[i] = 0, plan.why[i] = KitWhy::no_join;
+        plan.pieces = kit_pieces(in, plan);
+        plan.joins.clear();
+    }
     KitFigures& f = plan.figures;
     f.joins = int(plan.joins.size());
     f.worst_level_db = f.worst_jump = f.worst_kink = 0.0;
