@@ -244,19 +244,18 @@ void install_session_commands(CommandRegistry& reg, Session& session, int& take,
             *ready = true;
             return true;
         });
-        // A locate takes record-ready back, as stop does.
+        // Record-ready survives a locate, as in Pro Tools: Record, click
+        // where the take should start, Play (owner, 2026-12-03; ADR-0009
+        // update of that date). Ready only exists while stopped, so the
+        // locate never moves a roll that is about to become a take.
         reg.install("transport.return_to_zero",
-                    [playback, ready](const CommandContext&, std::string& why) {
-            *ready = false;
-            return playback->locate(0, why);
-        });
+                    [playback](const CommandContext&, std::string& why) { return playback->locate(0, why); });
         // Marker recall. Rolling, the roll goes on from the frame once its
         // window is resident, as return to zero's does.
         reg.install("transport.locate",
-                    [playback, ready](const CommandContext& ctx, std::string& why) {
+                    [playback](const CommandContext& ctx, std::string& why) {
             uint64_t frame = 0;
             if (!parse_locate_frame(ctx.argument, frame, why)) return false;
-            *ready = false;
             return playback->locate(frame, why);
         });
     }

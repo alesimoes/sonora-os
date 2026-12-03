@@ -531,7 +531,7 @@ int check_record_ready(Rig& rig) {
             EXPECT(s.until(rig_, [&]() { return !ready(); }),
                    "the second record-ready press did not take it back");
 
-            for (const char* cancel : {"transport.stop", "transport.return_to_zero"}) {
+            for (const char* cancel : {"transport.stop"}) {
                 EXPECT(make_ready(r), "record-ready did not show: " + r.message);
                 EXPECT(press(cancel, r) && r.result == DispatchResult::Ok,
                        std::string(cancel) + " failed: " + r.message);
@@ -541,10 +541,27 @@ int check_record_ready(Rig& rig) {
                        std::string(cancel) + " after record-ready moved the transport");
             }
 
-            // Every playhead move takes it back, as return to zero does: in
-            // the Qt window a marker, the counter and a timeline click all
-            // arrive as transport.locate. Go to end, rewind and fast forward
-            // are held to the same rule once an engine announces them.
+            // A locate keeps it, as in Pro Tools (ADR-0009 update of
+            // 2026-12-03): in the Qt window a marker, the counter and a
+            // timeline click all arrive as transport.locate, and the
+            // operator presses Record, clicks where the take starts, then
+            // Play. Return to zero is a locate to 0. Nothing records until
+            // Play; Stop still takes it back.
+            for (const char* id : {"transport.locate", "transport.return_to_zero"}) {
+                EXPECT(make_ready(r), "record-ready did not show: " + r.message);
+                const char* argument = std::string(id) == "transport.locate" ? "0" : "";
+                EXPECT(s.await(rig_, s.command(id, -1, argument), r) && r.result == DispatchResult::Ok,
+                       std::string(id) + " failed: " + r.message);
+                EXPECT(s.next_publish(rig_) && ready(), std::string(id) + " cancelled record-ready");
+                EXPECT(v.transport().take == take && v.transport().state == TransportState::Stopped,
+                       std::string(id) + " after record-ready moved the transport or started a take");
+                EXPECT(press("transport.stop", r) && r.result == DispatchResult::Ok &&
+                           s.until(rig_, [&]() { return !ready(); }),
+                       "stop after " + std::string(id) + " did not cancel record-ready");
+            }
+            // Go to end, rewind and fast forward shuttle or jump past the
+            // material: they still take it back once an engine announces
+            // them.
             const auto announced = [&impl](const char* id) {
                 return std::find(impl.begin(), impl.end(), id) != impl.end();
             };
@@ -552,7 +569,7 @@ int check_record_ready(Rig& rig) {
                 const char* id;
                 const char* argument;
             };
-            for (const Move m : {Move{"transport.locate", "0"}, Move{"transport.go_to_end", ""},
+            for (const Move m : {Move{"transport.go_to_end", ""},
                                  Move{"transport.rewind", ""},
                                  Move{"transport.fast_forward", ""}}) {
                 if (!announced(m.id)) continue;

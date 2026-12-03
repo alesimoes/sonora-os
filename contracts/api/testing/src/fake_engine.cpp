@@ -2311,7 +2311,8 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         }
         position_ = frame;
         moved_ns_ = now();
-        record_ready_ = false;
+        // Record-ready survives a locate, as in Pro Tools (ADR-0009 update
+        // of 2026-12-03): Record, click where the take starts, Play.
         return true;
     };
     // A range is checked as the engine checks it and rolls from its start;

@@ -1394,3 +1394,19 @@ difference. Moves, trims, nudges and Strip Silence in Shuffle stay refused
 by name. Automation does not follow the ripple: the Edit window holds a
 notice naming the tracks whose lanes are now out of step (Pro Tools'
 Automation Follows Edit for Shuffle is open).
+
+## Update, 2026-12-03: record-ready survives a locate
+
+Decided by: the coordinator, on the owner's report of 2026-12-03 (a track
+armed, Record pressed, Play only played).
+
+Item 4 of the 2026-11-01 update had `transport.locate` and
+`transport.return_to_zero` cancel record-ready. Pro Tools does not: the
+operator presses Record, clicks where the take should start, and presses
+Play. Clicking in the timeline locates, so the Play after the click only
+played. From now on a locate and return to zero leave record-ready as it
+is. Ready only exists while stopped (item 2), so a locate never moves a
+roll about to become a take. `transport.stop`, a take-starting command and
+a session open still cancel it. Regression test:
+`engine/control/tests/test_record_ready_locate.cpp`.
+

@@ -580,6 +580,12 @@ add_executable(test_playback_control tests/test_playback_control.cpp)
 target_link_libraries(test_playback_control PRIVATE sonora_control)
 add_test(NAME playback_control COMMAND test_playback_control)
 
+# Record-ready survives a locate; Play after the click records (ADR-0009,
+# update of 2026-12-03).
+add_executable(test_record_ready_locate tests/test_record_ready_locate.cpp)
+target_link_libraries(test_record_ready_locate PRIVATE sonora_control)
+add_test(NAME record_ready_locate COMMAND test_record_ready_locate)
+
 # Record Safe on the arm commands (ADR-0245).
 add_executable(test_record_safe_arm tests/test_record_safe_arm.cpp)
 target_link_libraries(test_record_safe_arm PRIVATE sonora_control)
