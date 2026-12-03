@@ -40,7 +40,7 @@ struct TrackPlanStat {
     std::size_t regions_after = 0;
     std::size_t cuts = 0;        // new pieces made by cutting
     std::size_t crossfades = 0;  // at the joins
-    std::size_t bare_joins = 0;  // joins with too little handle for a crossfade
+    std::size_t bare_joins = 0;  // joins with too little handle for a crossfade, faded both sides instead
     bool clamped = false;        // a piece's head was trimmed so no audio starts before frame 0
     std::size_t alternate_playlists = 0;  // not synced (design 8.4)
 };

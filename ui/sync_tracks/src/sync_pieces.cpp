@@ -84,7 +84,9 @@ bool settle(std::vector<Piece>& pieces) {
     for (std::size_t i = 0; i + 1 < pieces.size(); ++i) {
         Piece& a = pieces[i];
         const Piece& b = pieces[i + 1];
-        if (a.origin != b.origin || b.stretch != a.stretch + 1 || a.hi >= b.lo) continue;
+        // Any later stretch of the same region: a short middle part merged
+        // into its neighbour leaves the stretch numbers non-consecutive.
+        if (a.origin != b.origin || b.stretch <= a.stretch || a.hi >= b.lo) continue;
         a.hi = std::min(b.lo, a.reach);
         if (a.hi < b.lo) continue;
         a.trimmed = true;

@@ -45,16 +45,29 @@ std::uint64_t mix(std::uint64_t h, std::uint64_t v) {
 // The crossfade at a join, placed wholly before the cut (Align::Pre) so the
 // earlier piece ends at the cut and its body never sums with the later
 // piece's attack (owner, lvl2: the "encavaladinhas" after Align drums). At
-// least `floor` (5 ms) when the handle allows, as long as the report asks
-// otherwise; 0 when nothing fits. It draws only on the right part's own
-// material before its start inside its parent's span: material the operator
-// trimmed away is never heard (design 8.3).
+// least `floor` (5 ms), more when the report asks; 0 when the floor does not
+// fit. It draws on the right part's source before its start, the same handle
+// the model checks (crossfade_problem) and the Fades dialog offers: limiting
+// it to the parent region's span left every piece cut at its region's start
+// a bare butt join with a source jump (measured on the owner's drums: clicks
+// up to -0.5 dBFS on the kicks).
 model::Frames fit_crossfade(model::Frames want, model::Frames floor, const model::Region& left,
-                            const model::Region& right, const model::Region& right_parent) {
-    const model::Frames head = right.source_offset - right_parent.source_offset;
-    model::Frames x = std::min(std::max(want, floor), head);
-    x = std::min({x, left.length / 2, right.length / 2});
-    return x >= 2 ? x : 0;
+                            const model::Region& right) {
+    const model::Frames head = std::max<model::Frames>(right.source_offset, 0);
+    const model::Frames x = std::min({std::max(want, floor), head, left.length / 2, right.length / 2});
+    return x >= floor ? x : 0;
+}
+
+// Last resort at a join with no handle for a crossfade: the left piece fades
+// out and the right one fades in, each at least `floor`, so the source jump
+// is never a bare step. Clipped as piece_region clips, the fades never
+// overlap inside one piece.
+void fade_both_sides(model::Region& left, model::Region& right, model::Frames floor) {
+    left.fade_out.length = std::max(left.fade_out.length, floor);
+    left.fade_out.length = std::min(left.fade_out.length, left.length - left.fade_in.length);
+    right.fade_in.length = std::max(right.fade_in.length, floor);
+    right.fade_in.length = std::min(right.fade_in.length, right.length / 2);
+    right.fade_out.length = std::min(right.fade_out.length, right.length - right.fade_in.length);
 }
 
 bool has_operator_crossfade(const model::Playlist& pl, const model::Region& a, const model::Region& b) {
@@ -139,43 +152,80 @@ struct TrackBuild {
         return true;
     }
 
+    // Every join Sync makes between discontinuous audio gets a crossfade (or,
+    // with no handle, fades both sides); the operator's own joins between two
+    // original regions stay as they were.
     void add_crossfades(const model::Playlist& pl, const std::vector<Piece>& pieces, const UnitCuts& u,
                         const std::map<model::Id, model::Id>& last_part, model::SetPlaylistRegions& op,
                         TrackPlanStat& stat) {
         for (std::size_t i = 0; i + 1 < pieces.size(); ++i) {
-            const model::Region& a = op.regions[i];
-            const model::Region& b = op.regions[i + 1];
-            if (a.end() != b.position) continue;
+            if (op.regions[i].end() != op.regions[i + 1].position) continue;
             const Piece& pa = pieces[i];
             const Piece& pb = pieces[i + 1];
-            model::Crossfade x;
-            x.left = a.id;
-            x.right = b.id;
-            x.align = model::Align::Pre;
-            if (pa.origin == pb.origin && pb.stretch == pa.stretch + 1 && pb.stretch - 1 < u.joins.size()) {
-                const auto& j = u.joins[pb.stretch - 1];
-                x.shape = to_fade_shape(j.shape);
-                x.length = fit_crossfade(j.crossfade, min_fade, a, b, pl.regions[pb.origin]);
-                if (x.length > 0) {
-                    op.crossfades.push_back(x);
-                    ++stat.crossfades;
-                } else {
-                    ++stat.bare_joins;
-                }
-                continue;
+            if (pa.origin != pb.origin) {
+                if (keep_operator_join(pl, pieces, i, last_part, op)) continue;
             }
-            // A crossfade the session had between the two original regions.
-            const model::Id ra = pl.regions[pa.origin].id, rb = pl.regions[pb.origin].id;
-            if (pa.origin == pb.origin || pb.part != 0 || last_part.at(ra) != a.id) continue;
+            add_sync_crossfade(pieces, i, u, op, stat);
+        }
+    }
+
+    // True when the join at `i` is one the operator made between two
+    // original regions: their crossfade is carried over unchanged, and a
+    // butt join that Sync moved as a whole (both sides by the same offset,
+    // neither trimmed) is left bare as it was.
+    bool keep_operator_join(const model::Playlist& pl, const std::vector<Piece>& pieces, std::size_t i,
+                            const std::map<model::Id, model::Id>& last_part, model::SetPlaylistRegions& op) const {
+        const Piece& pa = pieces[i];
+        const Piece& pb = pieces[i + 1];
+        const model::Region& ra = pl.regions[pa.origin];
+        const model::Region& rb = pl.regions[pb.origin];
+        const model::Region& a = op.regions[i];
+        const model::Region& b = op.regions[i + 1];
+        if (pb.part == 0 && last_part.at(ra.id) == a.id) {
             for (const auto& old : pl.crossfades)
-                if (old.left == ra && old.right == rb) {
+                if (old.left == ra.id && old.right == rb.id) {
+                    model::Crossfade x;
+                    x.left = a.id;
+                    x.right = b.id;
                     x.shape = old.shape;
                     x.align = old.align;
                     // The operator's crossfade drew on handles beyond the spans when it
                     // was made; it is kept as it was, at the same place on both regions.
                     x.length = old.length;
                     if (x.length > 0) op.crossfades.push_back(x);
+                    return true;
                 }
+        }
+        return ra.end() == rb.position && pa.offset == pb.offset && a.end() == ra.end() + pa.offset &&
+               b.position == rb.position + pb.offset;
+    }
+
+    // The join where piece `i + 1` starts is a stretch boundary of the unit
+    // (any later stretch: a dropped short part leaves the numbers
+    // non-consecutive), so its shape and length are that join's.
+    void add_sync_crossfade(const std::vector<Piece>& pieces, std::size_t i, const UnitCuts& u,
+                            model::SetPlaylistRegions& op, TrackPlanStat& stat) {
+        model::Region& a = op.regions[i];
+        model::Region& b = op.regions[i + 1];
+        const Piece& pb = pieces[i + 1];
+        model::Crossfade x;
+        x.left = a.id;
+        x.right = b.id;
+        x.align = model::Align::Pre;
+        x.shape = model::FadeShape::SCurve;
+        model::Frames want = min_fade;
+        if (pb.stretch > pieces[i].stretch && pb.stretch - 1 < u.joins.size()) {
+            const auto& j = u.joins[pb.stretch - 1];
+            x.shape = to_fade_shape(j.shape);
+            want = j.crossfade;
+        }
+        x.length = fit_crossfade(want, min_fade, a, b);
+        if (x.length > 0) {
+            op.crossfades.push_back(x);
+            ++stat.crossfades;
+        } else {
+            fade_both_sides(a, b, min_fade);
+            ++stat.bare_joins;
         }
     }
 };
@@ -251,7 +301,7 @@ bool build_sync_plan(const analyze::SyncReport& report, const model::Snapshot& s
                                      " alternate playlist(s) not synced; switching to one after Apply plays unsynced audio.");
             if (stat.bare_joins)
                 plan.notes.push_back(t->name + ": " + std::to_string(stat.bare_joins) +
-                                     " join(s) without enough handle for a crossfade, cut just before the attack.");
+                                     " join(s) without enough handle for a crossfade, faded out and in at the cut instead.");
         }
     }
     std::string text, err;

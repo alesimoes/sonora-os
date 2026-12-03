@@ -18,7 +18,7 @@ target_include_directories(sonora_ui_sync_tracks PUBLIC include)
 target_link_libraries(sonora_ui_sync_tracks PUBLIC sonora_analyze sonora_model sonora_platform Threads::Threads)
 target_compile_features(sonora_ui_sync_tracks PUBLIC cxx_std_17)
 
-foreach(_t plan regions job drums)
+foreach(_t plan regions joins job drums)
   add_executable(test_ui_sync_tracks_${_t} tests/test_sync_${_t}.cpp)
   target_include_directories(test_ui_sync_tracks_${_t} PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
   target_link_libraries(test_ui_sync_tracks_${_t} PRIVATE sonora_ui_sync_tracks)
