@@ -562,6 +562,10 @@ add_executable(test_insert_value_revision tests/test_insert_value_revision.cpp)
 target_link_libraries(test_insert_value_revision PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME insert_value_revision COMMAND test_insert_value_revision)
 # The plan's peak chunk demand in one sweep, against its definition.
+add_executable(test_offline_window_wait tests/test_offline_window_wait.cpp)
+target_link_libraries(test_offline_window_wait PRIVATE sonora_control)
+add_test(NAME offline_window_wait COMMAND test_offline_window_wait)
+
 add_executable(test_plan_demand tests/test_plan_demand.cpp)
 target_link_libraries(test_plan_demand PRIVATE sonora_control)
 add_test(NAME plan_demand COMMAND test_plan_demand)

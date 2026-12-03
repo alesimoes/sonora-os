@@ -90,3 +90,36 @@ wire change: `Hello.track_count` already was the engine's track count, and
   resident after it.
 - `engine/control/tests/test_track_capacity_document.cpp`: a new document
   has the inputs' tracks; an idle engine track refuses arm.
+
+## Amendment 2026-12-03: the offline render's wait frees the pool
+
+An offline bounce with inserts failed on an owner session after Sync
+Tracks ("the disk is too slow to bounce this session") on an idle NVMe.
+Not the pool's size: 30 stereo tracks, 1907 regions and 1353 crossfades
+need at most 443 distinct chunks in any 4 s window (515 by the plan's
+per-segment bound), against a pool of 2772; at most 99 source files per
+window against 64 open, which the reader reopens and does not wait on.
+
+The cause is the reuse rule (ADR-0009 §4.1): a buffer the reader unlinks
+is reused only once a block has passed. The render paces itself every
+half window and plays no block while it waits, so once the pool is full
+every buffer unlinked during the wait stays unusable for the whole wait,
+and the window never becomes resident. It worked only while the reader
+thread got passes in between, while blocks ran; the cut session's slower
+passes lost that race at the first full pool, 40 s in.
+
+Decision: the offline wait (`PlaybackController::wait_window_idle()`)
+tells the reader at each turn that no block runs, as after a deactivate
+(`DiskReader::after_deactivate()`), so everything unlinked so far is
+reusable at once. It is bounded in reader passes, not milliseconds. The
+pool formula is unchanged. A wait whose last pass still found the pool
+full, with every unlinked buffer reusable, is a window larger than the
+pool: the bounce then names the cache and its size, not the disk. Only a
+caller that runs every block itself may call it; the live engine never
+does.
+
+Verification: `engine/control/tests/test_offline_window_wait.cpp`: 30
+stereo tracks cut every 600 frames with pre-aligned S-curve crossfades,
+paced with no reader pass while blocks run; the old wait never makes the
+window resident at the first full pool, the new one makes every window
+resident with no missed chunk.

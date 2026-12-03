@@ -138,6 +138,14 @@ public:
     // render does not move the playhead meanwhile.
     uint64_t request_window() { return serve(); }
     bool window_resident(uint64_t generation) const;
+    // request_window() and the wait for it, for a caller that runs every
+    // block itself and runs none while it waits (ADR-0271, amendment of
+    // 2026-12-03). A buffer the reader unlinks waits for a block to pass
+    // before it is reused, and none passes here: each turn tells the reader
+    // so, as after a deactivate, or a full pool never frees a buffer. Up
+    // to `passes` reader passes; never for the live engine.
+    enum class WindowWait { Resident, PoolFull, NotRead, Cancelled };
+    WindowWait wait_window_idle(uint32_t passes, const std::atomic<bool>* cancel);
 
     bool pending() const { return pending_ != nullptr; }
     // A plan that moves tracks between engine tracks is waiting to play

@@ -106,6 +106,29 @@ bool PlaybackController::window_resident(uint64_t generation) const {
     return session_.reader().playing_resident() >= generation;
 }
 
+PlaybackController::WindowWait PlaybackController::wait_window_idle(
+    uint32_t passes, const std::atomic<bool>* cancel) {
+    DiskReader& reader = session_.reader();
+    const uint64_t gen = request_window();
+    bool full = false;
+    for (uint32_t i = 0; i < passes && !window_resident(gen); ++i) {
+        if (cancel != nullptr && cancel->load(std::memory_order_relaxed)) {
+            return WindowWait::Cancelled;
+        }
+        pump();
+        const uint64_t before = reader.cache_full();
+        // Waits for the pass that ages what is unlinked so far; a stopped
+        // reader is aged here and given its pass below.
+        reader.after_deactivate();
+        if (!reader.running()) reader.run_pass();
+        full = reader.cache_full() != before;
+    }
+    if (window_resident(gen)) return WindowWait::Resident;
+    // Every unlinked buffer was reusable and the pass still found none:
+    // what the window links on its own fills the pool.
+    return full ? WindowWait::PoolFull : WindowWait::NotRead;
+}
+
 uint64_t PlaybackController::serve() {
     return session_.reader().serve(session_.plans().current(), pending_,
                                    static_cast<int64_t>(locate_target_), locate_serial_);

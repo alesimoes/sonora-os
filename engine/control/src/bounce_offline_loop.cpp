@@ -137,14 +137,10 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
     const uint64_t pace_blocks =
         std::max<uint64_t>(1, uint64_t(cfg.playback.window_seconds * cfg.sample_rate / 2.0) / kBlock);
     uint64_t rolled = 0;
-    const auto paced = [&]() {
-        const uint64_t gen = ctl.request_window();
-        for (int i = 0; i < 30000 && !ctl.window_resident(gen) && !cancelled(hooks); ++i) {
-            ctl.pump();
-            std::this_thread::sleep_for(std::chrono::milliseconds(1));
-        }
-        return ctl.window_resident(gen);
-    };
+    // Bounded in reader passes, not time: every turn the reader takes is a
+    // turn it could have read in.
+    constexpr uint32_t kWindowPasses = 30000;
+    const auto paced = [&]() { return ctl.wait_window_idle(kWindowPasses, hooks.cancel); };
 
     // The warm-up from roll_from is played and dropped (ADR-0302): the
     // file's first frame is `start`.
@@ -165,10 +161,22 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
         }
         ctl.pump();
         const bool rolling = session.transport().state() != TransportState::Stopped;
-        if (render && rolling && rolled++ % pace_blocks == 0 && !paced()) {
+        if (render && rolling && rolled++ % pace_blocks == 0) {
+            const auto waited = paced();
             // A cancel ends the wait: stop before another block is played.
-            if (cancelled(hooks)) return fail("bounce was cancelled");
-            return fail("the disk is too slow to bounce this session");
+            if (waited == PlaybackController::WindowWait::Cancelled || cancelled(hooks)) {
+                return fail("bounce was cancelled");
+            }
+            if (waited == PlaybackController::WindowWait::PoolFull) {
+                const auto& reader = session.reader();
+                return fail("offline bounce stopped at frame " + std::to_string(pos) +
+                            ": the audio playing there needs more than the playback cache holds (" +
+                            std::to_string(reader.pool_chunks()) + " chunks of " +
+                            std::to_string(reader.chunk_frames()) + " frames); nothing was kept");
+            }
+            if (waited != PlaybackController::WindowWait::Resident) {
+                return fail("the disk is too slow to bounce this session");
+            }
         }
         const uint64_t misses = session.playback_misses();
         block.frame_time += kBlock;
