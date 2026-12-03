@@ -16,6 +16,7 @@
 #include "meter_item.h"
 #include "meter_model.h"
 #include "qt_keys.h"
+#include "text_focus.h"
 
 namespace sonora::ui {
 
@@ -296,7 +297,7 @@ void ShellModel::hideMeters() {
 void ShellModel::routeKeysFrom(QQuickWindow* window) { window->installEventFilter(this); }
 
 bool ShellModel::eventFilter(QObject* watched, QEvent* event) {
-    if (text_entry_) {
+    if (text_entry_ || typing_in(qobject_cast<QQuickWindow*>(watched))) {
         switch (event->type()) {
             case QEvent::ShortcutOverride:
             case QEvent::KeyPress:

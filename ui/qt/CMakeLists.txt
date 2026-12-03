@@ -140,6 +140,7 @@ target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core)
 sonora_ui_library(sonora_ui_shell QT SOURCES
   src/shell_model.h src/shell_model.cpp
   src/qt_keys.h src/qt_keys.cpp
+  src/text_focus.h src/text_focus.cpp
   src/meter_item.h src/meter_item.cpp
   src/goniometer_item.h src/goniometer_item.cpp
   src/meter_scale_object.h src/meter_scale_object.cpp
@@ -522,6 +523,15 @@ target_link_libraries(test_ui_clipboard PRIVATE sonora_ui_qt Qt6::Test)
 target_compile_definitions(test_ui_clipboard PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_clipboard COMMAND test_ui_clipboard)
+
+# A focused, editable text field owns the keys without calling
+# setTextEntry (the mixer's bus name typed commands); read-only does not.
+add_executable(test_ui_text_field_keys tests/test_text_field_keys.cpp)
+target_link_libraries(test_ui_text_field_keys PRIVATE sonora_ui_qt Qt6::Test)
+target_compile_definitions(test_ui_text_field_keys PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+add_test(NAME ui_text_field_keys COMMAND test_ui_text_field_keys)
+set_tests_properties(ui_text_field_keys PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Paste across sessions as SessionModel wires it, over real folders.
 add_executable(test_ui_paste_wiring tests/test_paste_wiring.cpp)
