@@ -36,7 +36,7 @@ Item {
         objectName: "stDrumsLine"
         anchors { top: intro.bottom; topMargin: Theme.space1 }
         width: parent.width
-        height: text.length > 0 ? implicitHeight : 0
+        height: text.length > 0 ? 18 : 0
         elide: Text.ElideRight
         text: step.drums.drumsLine
         color: Theme.textSecondary
