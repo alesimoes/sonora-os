@@ -5,7 +5,7 @@
 // gets through: not the wheel, not a left press, not a middle press and drag
 // (the Edit window's middle-drag pan), on the sheet or beside it. The sheet
 // moves by its title bar and resizes by its corner, clamped to the window
-// and never below its minimum; the drums panel and its lists take the room
+// and never below its minimum; on the Drums step the kit list takes the room
 // it gains; and the size holds across a close and reopen.
 #include <QGuiApplication>
 #include <QQmlComponent>
@@ -16,6 +16,7 @@
 #include <QWheelEvent>
 #include <cmath>
 #include <cstdio>
+#include <thread>
 
 #include "edit_controller.h"
 #include "register_types.h"
@@ -86,6 +87,23 @@ void drag(QQuickView& view, Qt::MouseButton button, QPoint from, QPoint by) {
 
 bool near(double a, double b) { return std::fabs(a - b) < 2.0; }
 
+// An analyser that proposes the first two tracks as the kit, so the window
+// stands on its Drums step, whose kit list fills the sheet.
+struct KitRunner final : sonora::ui_sync_tracks::SyncJobRunner {
+    std::vector<model::Id> kit;
+    explicit KitRunner(std::vector<model::Id> k) : kit(std::move(k)) {}
+    bool start(const sonora::ui_sync_tracks::SyncJobRequest&, std::string&) override { return true; }
+    bool poll(sonora::ui_sync_tracks::SyncJobProgress&, sonora::ui_sync_tracks::SyncJobOutcome& out) override {
+        out.kind = sonora::ui_sync_tracks::SyncJobOutcome::Kind::Done;
+        out.report.sample_rate = 48000;
+        out.report.has_phase2 = true;
+        for (std::size_t i = 0; i < kit.size(); ++i)
+            out.report.phase2.tracks.push_back({kit[i], i == 0 ? "kick" : "snare", true, true, 0});
+        return true;
+    }
+    void cancel() override {}
+};
+
 struct Counts {
     QObject* root;
     int presses() const { return root->property("presses").toInt(); }
@@ -96,7 +114,11 @@ struct Counts {
 int run() {
     ModelDocument doc{make_empty_session(3, 48000)};
     EditController edit{doc};
-    SyncTracksController c{edit, SyncTracksController::Hooks{}};
+    SyncTracksController::Hooks hooks;
+    hooks.session_folder = [] { return std::string("/session"); };
+    const auto& tracks = doc.snapshot().edit->tracks;
+    const std::vector<model::Id> kit_ids{tracks[0]->id, tracks[1]->id};
+    SyncTracksController c{edit, hooks, [kit_ids](std::string&) { return std::make_unique<KitRunner>(kit_ids); }};
 
     QQuickView view;
     view.engine()->addImportPath(QStringLiteral("qrc:/"));
@@ -125,15 +147,20 @@ int run() {
     if (stw == nullptr) return 1;
     QMetaObject::invokeMethod(stw, "show");
     c.drums().setAlignDrums(true);
+    c.analyse();
+    for (int i = 0; i < 1000000 && c.state() == "analysing"; ++i) {
+        c.pollNow();
+        std::this_thread::yield();
+    }
+    CHECK(c.state() == "preview" && c.wizard().step() == "drums");
     QCoreApplication::processEvents();
     QQuickItem* sheet = named(stw, QStringLiteral("stSheet"));
-    QQuickItem* panel = named(stw, QStringLiteral("stDrumsPanel"));
     QQuickItem* kit = named(stw, QStringLiteral("stKitList"));
     QQuickItem* title = named(stw, QStringLiteral("stTitleBar"));
     QQuickItem* corner = named(stw, QStringLiteral("sheetGripCorner"));
-    CHECK(sheet && panel && kit && title && corner);
-    if (!(sheet && panel && kit && title && corner)) return 1;
-    CHECK(panel->isVisible());
+    CHECK(sheet && kit && title && corner);
+    if (!(sheet && kit && title && corner)) return 1;
+    CHECK(kit->isVisible());
 
     // Open: nothing reaches what is underneath, on the sheet or beside it.
     const QPoint beside(20, 20);
@@ -158,12 +185,12 @@ int run() {
     CHECK(near(sheet->x(), x0 - 100) && near(sheet->y(), y0 - 50));
     CHECK(near(sheet->width(), w0) && near(sheet->height(), h0));
 
-    // The corner resizes it, and the drums panel and its kit list take the room.
-    const double panel0 = panel->height();
+    // The corner resizes it, and the kit list takes the room.
+    const double kitH0 = kit->height();
     const double kit0 = kit->width();
     drag(view, Qt::LeftButton, centre(corner), QPoint(150, 100));
     CHECK(near(sheet->width(), w0 + 150) && near(sheet->height(), h0 + 100));
-    CHECK(panel->height() > panel0 + 90);
+    CHECK(kit->height() > kitH0 + 90);
     CHECK(kit->width() > kit0 + 20);
 
     // Clamped to the window, and never below the minimum. The pointer stays

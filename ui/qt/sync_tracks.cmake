@@ -11,7 +11,8 @@ if(NOT TARGET sonora_ui_sync_tracks)
 endif()
 sonora_ui_library(sonora_ui_synctracks QT SOURCES
   src/sync_tracks_controller.h src/sync_tracks_controller.cpp
-  src/sync_drums_controller.h src/sync_drums_controller.cpp)
+  src/sync_drums_controller.h src/sync_drums_controller.cpp
+  src/sync_wizard.h src/sync_wizard.cpp)
 target_link_libraries(sonora_ui_synctracks PUBLIC sonora_ui_sync_tracks sonora_ui_edit)
 target_compile_definitions(sonora_ui_synctracks PUBLIC SONORA_UI_SYNC_TRACKS=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_synctracks)
@@ -43,4 +44,13 @@ add_executable(test_ui_sync_tracks_frame tests/test_sync_tracks_frame.cpp)
 target_link_libraries(test_ui_sync_tracks_frame PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_sync_tracks_frame COMMAND test_ui_sync_tracks_frame)
 set_tests_properties(ui_sync_tracks_frame PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The window's steps (SyncWizard): Setup, Drums, Review, Done; "Confirm and
+# analyse" running the second analysis on the confirmed kit; a setting
+# changed after the analysis dropping its results; Apply only in Review.
+add_executable(test_ui_sync_tracks_wizard tests/test_sync_wizard.cpp)
+target_link_libraries(test_ui_sync_tracks_wizard PRIVATE sonora_ui_qt)
+add_test(NAME ui_sync_tracks_wizard COMMAND test_ui_sync_tracks_wizard)
+set_tests_properties(ui_sync_tracks_wizard PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")

@@ -47,7 +47,9 @@ SyncTracksController::SyncTracksController(EditController& edit, Hooks hooks, Ru
       edit_(edit),
       hooks_(std::move(hooks)),
       factory_(std::move(factory)),
-      drums_(edit, SyncDrumsController::Host{[this] { return busy(); }, [this](const std::string& t) { set_notice(t); }}) {
+      drums_(edit, SyncDrumsController::Host{[this] { return busy(); }, [this](const std::string& t) { set_notice(t); },
+                                             [this] { invalidate(); }}),
+      wizard_(*this) {
     if (!factory_) factory_ = [](std::string& why) { return st::make_sync_process_runner({}, why); };
     timer_.setInterval(kPollMs);
     connect(&timer_, &QTimer::timeout, this, [this] { poll(); });
@@ -124,6 +126,21 @@ void SyncTracksController::reset_results() {
     drums_.clear_report();
 }
 
+// A choice the report was made with changed: its rows and figures no
+// longer say what Apply would do, so they go, loudly, and the window is
+// back at Setup. A done apply stays done; a running job cannot get here.
+void SyncTracksController::invalidate() {
+    if (state_ != State::Preview && state_ != State::Failed) return;
+    const bool had_report = state_ == State::Preview;
+    reset_results();
+    if (had_report) notice_ = QStringLiteral("A setting changed after the analysis, so its results were cleared. Analyse again.");
+    set_state(State::Idle);
+}
+
+QString SyncTracksController::applyBlocker() const {
+    return state_ == State::Preview ? text(drums_.apply_blocker(report_)) : QString();
+}
+
 bool SyncTracksController::session_changed() const { return edit_.document().session_generation() != generation_; }
 
 void SyncTracksController::open() {
@@ -142,9 +159,13 @@ void SyncTracksController::open() {
 
 void SyncTracksController::set_feel(ui_sync_tracks::SyncFeel f) {
     if (busy()) return;
-    feel_ = ui_sync_tracks::sync_feel_clamped(f);
+    f = ui_sync_tracks::sync_feel_clamped(f);
+    const bool same = f.tolerance_ms == feel_.tolerance_ms && f.strength == feel_.strength &&
+                      f.scan_ms == feel_.scan_ms && f.max_lag_ms == feel_.max_lag_ms;
+    feel_ = f;
     if (hooks_.save_feel) hooks_.save_feel(feel_);
     emit changed();
+    if (!same) invalidate();
 }
 
 void SyncTracksController::setPreset(const QString& name) {
@@ -179,15 +200,19 @@ void SyncTracksController::setMaxLagMs(int ms) {
 void SyncTracksController::setReference(const QString& mode) {
     if (busy()) return;
     if (mode != "auto" && mode != "grid" && mode != "track") return;
+    if (mode == reference_) return;
     reference_ = mode;
     emit changed();
+    invalidate();
 }
 
 void SyncTracksController::setReferenceTrack(const QString& id) {
     if (busy()) return;
+    const bool same = id == reference_track_ && (id.isEmpty() || reference_ == "track");
     reference_track_ = id;
     if (!id.isEmpty()) reference_ = QStringLiteral("track");
     emit changed();
+    if (!same) invalidate();
 }
 
 void SyncTracksController::analyse() {
@@ -404,8 +429,11 @@ void SyncTracksController::apply() {
         set_notice("Sync Tracks was not applied: " + why);
         return;
     }
-    notice_ = text("Synced " + std::to_string(moves_) + (moves_ == 1 ? " track. " : " tracks. ") +
-                   "Undo puts every track back.");
+    std::string done = "Synced " + std::to_string(moves_) + (moves_ == 1 ? " track. " : " tracks. ") +
+                       "Undo puts every track back.";
+    if (drums_.alignDrums() && drums_.writeTempoMap())
+        done += " The tempo map was written as its own step: Undo Tempo or Restore the previous tempo takes it back.";
+    notice_ = text(done);
     set_state(State::Done);
 }
 

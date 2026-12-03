@@ -35,6 +35,7 @@
 
 #include "edit_controller.h"
 #include "sync_drums_controller.h"
+#include "sync_wizard.h"
 #include "sonora/analyze/sync_tracks_report.h"
 #include "sonora/ui_sync_tracks/sync_feel.h"
 #include "sonora/ui_sync_tracks/sync_job.h"
@@ -70,6 +71,11 @@ class SyncTracksController : public QObject {
     Q_PROPERTY(bool busy READ busy NOTIFY changed)
     // Phase 2, "Align drums" (design 18): its own object, off by default.
     Q_PROPERTY(QObject* drums READ drumsObject CONSTANT)
+    // Why Apply would be refused now (the drums' kit, the map), empty when
+    // it would not: the Review step shows it instead of a live Apply.
+    Q_PROPERTY(QString applyBlocker READ applyBlocker NOTIFY changed)
+    // The steps the window walks through (Setup, Drums, Review, Done).
+    Q_PROPERTY(QObject* wizard READ wizardObject CONSTANT)
 
 public:
     using RunnerFactory = std::function<std::unique_ptr<ui_sync_tracks::SyncJobRunner>(std::string& why)>;
@@ -107,6 +113,9 @@ public:
     bool busy() const { return state_ == State::Analysing || state_ == State::Applying; }
     QObject* drumsObject() const { return const_cast<SyncDrumsController*>(&drums_); }
     SyncDrumsController& drums() { return drums_; }
+    QString applyBlocker() const;
+    QObject* wizardObject() const { return const_cast<SyncWizard*>(&wizard_); }
+    SyncWizard& wizard() { return wizard_; }
 
     // A new window session: nothing of an earlier one stays. Ignored while a job runs.
     Q_INVOKABLE void open();
@@ -154,6 +163,7 @@ private:
     void set_feel(ui_sync_tracks::SyncFeel f);
     void reset_results();
     bool session_changed() const;
+    void invalidate();
 
     EditController& edit_;
     Hooks hooks_;
@@ -180,6 +190,7 @@ private:
     std::future<Prepared> plan_future_;
     std::optional<Prepared> prepared_;
     SyncDrumsController drums_;
+    SyncWizard wizard_;  // after drums_: it listens to both
 };
 
 // Sets the window's `syncTracks` property; the caller keeps the result alive.

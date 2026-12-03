@@ -2,12 +2,14 @@
 //
 // Phase 2 of the Sync Tracks window on a scripted analyser (design 18.4,
 // 18.8; validation D13, D15): Align drums off by default and absent from the
-// runner's flags; the kit list confirmed before anything is applied (a
-// refusal held as the notice); the confirmed list passed as --kit; the
-// tempo map written as its own step before the one "Sync Tracks" undo step,
-// whose Undo leaves the map; "Restore the previous tempo" giving back the
-// old map exactly, and refusing after another tempo edit; a run-over click
-// locating; a new window session starting with Phase 2 off; and the QML.
+// runner's flags; the kit list confirmed, and analysed on, before anything
+// is applied (a refusal held as the notice); the confirmed list passed as
+// --kit; the tempo map written as its own step before the one "Sync
+// Tracks" undo step, whose Undo leaves the map; "Restore the previous
+// tempo" giving back the old map exactly, and refusing after another tempo
+// edit; Write the tempo map switched after the analysis dropping it; a
+// run-over click locating; a new window session starting with Phase 2 off;
+// and the QML.
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -151,6 +153,11 @@ struct Rig {
         }
         return c->state() == "preview";
     }
+    // The wizard's Drums step: the proposal confirmed, then the run on it.
+    bool confirm_and_analyse() {
+        c->drums().confirmKit();
+        return analyse();
+    }
 };
 
 void phase2_is_off_by_default_and_not_asked_of_the_runner() {
@@ -196,8 +203,8 @@ void the_map_is_its_own_step_and_restore_gives_back_the_old_one() {
     r.c->drums().setWriteTempoMap(true);
     r.script->outcome = r.outcome(true);
     CHECK(r.analyse());
-    CHECK(r.script->seen.back().write_tempo_map);
-    r.c->drums().confirmKit();
+    CHECK(r.confirm_and_analyse());
+    CHECK(r.script->seen.back().write_tempo_map && r.script->seen.back().kit.size() == 2);
     r.c->apply();
     CHECK(r.c->state() == "done");
     CHECK(r.doc.undo_label() == "Sync Tracks");
@@ -218,8 +225,9 @@ void restore_refuses_after_another_tempo_edit() {
     r.c->drums().setWriteTempoMap(true);
     r.script->outcome = r.outcome(true);
     CHECK(r.analyse());
-    r.c->drums().confirmKit();
+    CHECK(r.confirm_and_analyse());
     r.c->apply();
+    CHECK(r.c->state() == "done");
     std::string why;
     CHECK(r.edit.set_tempo(6 * kRate, 140.0f, why));
     CHECK(!r.c->drums().canRestoreTempo());
@@ -229,16 +237,36 @@ void restore_refuses_after_another_tempo_edit() {
     CHECK(r.c->notice().contains(QStringLiteral("Undo Tempo")));
 }
 
-void a_map_the_analysis_did_not_target_is_refused() {
+// The box switched after the analysis: that analysis targeted the grid's
+// beats, not the map's, so its results go and nothing is applied.
+void a_map_switched_after_the_analysis_drops_it() {
     Rig r;
     r.c->drums().setAlignDrums(true);
-    CHECK(r.analyse());  // the box was off: the targets are the grid's
-    r.c->drums().confirmKit();
+    CHECK(r.analyse());
+    CHECK(r.confirm_and_analyse());
+    CHECK(r.c->applyBlocker().isEmpty() && !r.c->drums().windows().isEmpty());
     r.c->drums().setWriteTempoMap(true);
+    CHECK(r.c->state() == "idle" && r.c->rows().isEmpty() && r.c->drums().windows().isEmpty());
+    CHECK(r.c->notice().contains(QStringLiteral("Analyse again")));
     const auto revision = r.doc.snapshot().revision;
     r.c->apply();
     CHECK(r.doc.snapshot().revision == revision);
-    CHECK(r.c->notice().contains(QStringLiteral("tempo map")));
+}
+
+// The owner's case: confirmed after a run that only proposed the kit (its
+// figures "0 of 0 hits moved"), the list matches that run's, yet the run
+// moved no hit. Refused until the analysis runs on the confirmed list.
+void a_kit_confirmed_after_its_run_is_refused() {
+    Rig r;
+    r.c->drums().setAlignDrums(true);
+    CHECK(r.analyse());
+    r.c->drums().confirmKit();
+    CHECK(r.c->drums().kitConfirmed() && !r.c->drums().analysedOnKit());
+    const auto revision = r.doc.snapshot().revision;
+    r.c->apply();
+    CHECK(r.doc.snapshot().revision == revision);
+    CHECK(r.c->notice().contains(QStringLiteral("only proposed")));
+    CHECK(r.analyse() && r.c->drums().analysedOnKit() && r.c->applyBlocker().isEmpty());
 }
 
 void a_run_over_click_locates_and_a_new_session_starts_off() {
@@ -286,10 +314,19 @@ void the_qml_shows_the_drums_panel() {
     CHECK(find(o, "stAlignDrums") != nullptr);
     CHECK(panel != nullptr && !panel->property("visible").toBool());  // off by default
     r.c->drums().setAlignDrums(true);
+    QObject* write = find(o, "stWriteTempoMap");  // in Setup: chosen before Analyse
+    CHECK(write != nullptr && write->property("visible").toBool());
     CHECK(r.analyse());
     QCoreApplication::processEvents();
+    // The kit is confirmed in its own step; the results wait for Review.
+    CHECK(panel != nullptr && !panel->property("visible").toBool());
+    QObject* kit = find(o, "stKitList");
+    CHECK(kit != nullptr && kit->property("visible").toBool() && kit->property("count").toInt() == 3);
+    CHECK(r.confirm_and_analyse());
+    QCoreApplication::processEvents();
     CHECK(panel != nullptr && panel->property("visible").toBool());
-    CHECK(find(o, "stKitConfirm") != nullptr && find(o, "stWriteTempoMap") != nullptr);
+    QObject* windows = find(o, "stWindows");
+    CHECK(windows != nullptr && windows->property("count").toInt() == 2);
     QObject* restore = find(o, "stRestoreTempo");
     CHECK(restore != nullptr && !restore->property("available").toBool());
     delete o;
@@ -304,7 +341,8 @@ int main(int argc, char** argv) {
     nothing_reaches_the_drums_until_the_kit_is_confirmed();
     the_map_is_its_own_step_and_restore_gives_back_the_old_one();
     restore_refuses_after_another_tempo_edit();
-    a_map_the_analysis_did_not_target_is_refused();
+    a_map_switched_after_the_analysis_drops_it();
+    a_kit_confirmed_after_its_run_is_refused();
     a_run_over_click_locates_and_a_new_session_starts_off();
     the_qml_shows_the_drums_panel();
     if (failures) std::fprintf(stderr, "%d check(s) failed\n", failures);

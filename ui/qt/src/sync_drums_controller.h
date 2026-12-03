@@ -45,11 +45,17 @@ class SyncDrumsController : public QObject {
     Q_PROPERTY(bool musicalWarning READ musicalWarning NOTIFY changed)
     Q_PROPERTY(QVariantList runovers READ runovers NOTIFY changed)  // {text, frame, fixed}
     Q_PROPERTY(QString figures READ figures NOTIFY changed)
+    // The report in hand came from a run on the kit as confirmed now
+    // (`--kit`): only then does the Review step show the drums' results.
+    Q_PROPERTY(bool analysedOnKit READ analysedOnKit NOTIFY changed)
 
 public:
     struct Host {
         std::function<bool()> busy;                         // the analysis or apply runs
         std::function<void(const std::string&)> notice;     // the window's held notice
+        // A choice the analysis was made with changed (Align drums, its
+        // preset, Write the tempo map): the window drops the stale report.
+        std::function<void()> setup_changed;
     };
 
     SyncDrumsController(EditController& edit, Host host, QObject* parent = nullptr);
@@ -69,6 +75,7 @@ public:
     bool musicalWarning() const;
     QVariantList runovers() const { return runovers_; }
     QString figures() const { return figures_; }
+    bool analysedOnKit() const;
 
     Q_INVOKABLE void setAlignDrums(bool on);
     Q_INVOKABLE void setKitPreset(const QString& name);
@@ -83,7 +90,8 @@ public:
     // A new analysis starts: the old report's tables go, the kit list stays.
     void clear_report();
     void take_report(const analyze::SyncReport& r);
-    void fill(ui_sync_tracks::SyncJobRequest& req) const;
+    // Also remembers the kit the run is given, for analysedOnKit.
+    void fill(ui_sync_tracks::SyncJobRequest& req);
     // Empty when Apply may go ahead as far as the drums are concerned.
     std::string apply_blocker(const analyze::SyncReport& r) const;
     // Writes the map when the box is on (its own step, before the audio);
@@ -97,6 +105,7 @@ private:
     bool locked() const { return host_.busy && host_.busy(); }
     std::vector<std::uint64_t> audio_ids() const;
     QString track_name(std::uint64_t id) const;
+    void setup_changed();
 
     EditController& edit_;
     Host host_;
@@ -109,6 +118,7 @@ private:
     int window_count_ = 0;
     bool write_map_ = false;
     ui_sync_tracks::TempoMemory memory_;
+    std::vector<std::uint64_t> run_kit_;  // the --kit of the last run; empty: none was passed
 };
 
 }  // namespace sonora::ui

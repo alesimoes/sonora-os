@@ -59,6 +59,14 @@ bool SyncDrumsController::canRestoreTempo() const {
     return !locked() && st::sync_tempo_restorable(memory_, edit_.snapshot().settings.tempo, why);
 }
 
+bool SyncDrumsController::analysedOnKit() const {
+    return align_ && has_report_ && kit_.confirmed() && !run_kit_.empty() && run_kit_ == kit_.ticked();
+}
+
+void SyncDrumsController::setup_changed() {
+    if (host_.setup_changed) host_.setup_changed();
+}
+
 bool SyncDrumsController::musicalWarning() const {
     // Content placed in musical time moves against the audio when the map
     // changes (design 18.4): warn while the box is on and any is there.
@@ -76,16 +84,19 @@ void SyncDrumsController::setAlignDrums(bool on) {
     if (!on) {
         write_map_ = false;
         kit_.reset();
+        run_kit_.clear();
         clear_report();
     }
     emit changed();
+    setup_changed();
 }
 
 void SyncDrumsController::setKitPreset(const QString& name) {
     st::KitPreset p = preset_;
-    if (locked() || !st::kit_preset_from(name.toStdString(), p)) return;
+    if (locked() || !st::kit_preset_from(name.toStdString(), p) || p == preset_) return;
     preset_ = p;
     emit changed();
+    setup_changed();
 }
 
 void SyncDrumsController::setKitTicked(const QString& id, bool on) {
@@ -108,6 +119,7 @@ void SyncDrumsController::setWriteTempoMap(bool on) {
     if (locked() || !align_ || on == write_map_) return;
     write_map_ = on;
     emit changed();
+    setup_changed();
 }
 
 void SyncDrumsController::restoreTempo() {
@@ -134,6 +146,7 @@ void SyncDrumsController::reset() {
     kit_.reset();
     write_map_ = false;
     memory_.clear();
+    run_kit_.clear();
     clear_report();
 }
 
@@ -179,18 +192,25 @@ void SyncDrumsController::take_report(const analyze::SyncReport& r) {
     emit changed();
 }
 
-void SyncDrumsController::fill(st::SyncJobRequest& req) const {
+void SyncDrumsController::fill(st::SyncJobRequest& req) {
     req.align_drums = align_;
+    run_kit_.clear();
     if (!align_) return;
     req.kit_preset = st::kit_preset_name(preset_);
     if (kit_.confirmed()) req.kit = kit_.ticked();
     req.write_tempo_map = write_map_;
+    run_kit_ = req.kit;
 }
 
 std::string SyncDrumsController::apply_blocker(const analyze::SyncReport& r) const {
     if (!align_ && !r.has_phase2) return {};
     if (!align_) return "Align drums was switched off after this analysis. Analyse again.";
-    return st::kit_apply_blocker(r, kit_, write_map_);
+    std::string blocker = st::kit_apply_blocker(r, kit_, write_map_);
+    // A list confirmed after a run without it matches the proposal, but
+    // that run only proposed it: it moved no hit ("0 of 0 hits moved").
+    if (blocker.empty() && run_kit_ != kit_.ticked())
+        blocker = "The kit was confirmed after this analysis, which only proposed it. Analyse again on the confirmed kit.";
+    return blocker;
 }
 
 bool SyncDrumsController::write_map_before_apply(const analyze::SyncReport& r, std::string& why) {

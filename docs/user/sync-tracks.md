@@ -11,9 +11,19 @@ Tracks", and one Undo puts every region back where it was (ADR-0353).
 
 ## How to use it
 
+The window walks through four steps, shown in the strip at its top:
+**1 Setup › 2 Drums › 3 Review › 4 Done**. Each step has one main button
+at the bottom right; **Back** goes one step back. The Drums step is
+skipped when Align drums is off. A step shows only results that are
+current: if you change any choice in Setup after an analysis, its results
+are cleared, the window returns to Setup and says so, and you analyse
+again.
+
+### 1 Setup
+
 1. Save the session (the analysis reads the saved session from disk), then
    open Edit > Sync Tracks... (key: Ctrl+Alt+Shift+Y in every key map).
-2. Choose the reference. **Auto** takes the tightest rhythmic part, which is
+2. Choose the reference (**Follow**). **Auto** takes the tightest rhythmic part, which is
    the drums when there are drums. **Grid** follows the detected beat and
    is offered only when the song was recorded to a click. You can also name
    a track.
@@ -43,17 +53,41 @@ Tracks", and one Undo puts every region back where it was (ADR-0353).
    lag, then every beat it plays on is aligned within the scan. A track
    with notes near under 30 % of the beats it plays on is left alone. The
    reason line says how many beats had their nearest note beyond the scan.
-4. Press **Analyse** (save the session first: unsaved edits are not seen). The analysis runs outside the audio engine and shows
-   its progress (a large session can take up to 3 minutes). Cancel stops
-   it cleanly and changes nothing.
-5. Read the preview:
-   - the measured tempo next to the session's, its class (to a click,
-     live, or varying) and the key, found from the pitched tracks;
-   - one row per track: what will happen ("Moves", "Reference", or "Left
-     alone" with the reason), the confidence, the number of cuts, the median
-     and largest shift in ms, the worst join, and each piece's shift in ms.
-6. Press **Apply**, or Cancel. **Set session tempo** is a separate button
-   and a separate undo step.
+4. To align the drums too, switch **Align drums** on, pick its preset, and
+   decide on **Write the tempo map** here (see Align drums below): the
+   analysis is made for that choice.
+5. Press **Analyse** (save the session first: unsaved edits are not seen).
+   The analysis runs outside the audio engine and shows its progress (a
+   large session can take up to 3 minutes). Cancel stops it cleanly and
+   changes nothing.
+
+### 2 Drums (only with Align drums on)
+
+The first analysis proposes the kit and moves no drum hit yet. Tick the
+tracks that belong with the kit, untick what does not, and press
+**Confirm and analyse**: the list is confirmed and the analysis runs again
+on exactly that list. Review follows.
+
+### 3 Review
+
+Nothing has changed yet. Read:
+
+- the measured tempo next to the session's, its class (to a click, live,
+  or varying) and the key, found from the pitched tracks;
+- with Align drums on, the tempo windows, the run-over kicks and what the
+  kit alignment does;
+- one row per track: what will happen ("Moves", "Reference", or "Left
+  alone" with the reason), the confidence, the number of cuts, the median
+  and largest shift in ms, the worst join, and each piece's shift in ms.
+
+Press **Apply**. Apply is only in this step; when it would be refused, the
+reason is written above the table instead. **Set session tempo** is a
+separate button and a separate undo step.
+
+### 4 Done
+
+The window says what changed (the tracks moved, the tempo map written)
+and how to take it back: one Undo puts every region back. **Close** ends.
 
 ## What it does to your regions
 
@@ -110,19 +144,21 @@ In the first stage the drums are the reference and are never moved. Align
 drums, off by default, also lines the kit up with its own measured tempo,
 so that no kick lands on the one before it (a run-over).
 
-1. Switch **Align drums** on and pick a kit preset:
+1. In Setup, switch **Align drums** on and pick a kit preset:
    - **Minimal** (the default) moves only the hits that sit outside the
      tolerance and the run-over kicks, and only to the edge of the
      tolerance, not onto the grid. Most hits are not touched at all.
    - **Natural** brings every hit beyond 5 ms to 20 % of its deviation.
    - **Tight** puts every hit beyond 5 ms on the grid.
-2. Press **Analyse**. The window lists the tracks it thinks are the kit,
-   with their roles (kick, snare, overhead...), and every other audio track
-   unticked. Tick what belongs with the kit (a reverb return fed only by
-   the drums, for example), untick what does not, and press **Confirm kit**.
-   Nothing is applied to the drums until the list is confirmed and the
-   analysis ran on exactly that list: if you changed it, analyse again.
-3. Read the tempo windows: "bars 1-24: 109.8 bpm, bars 25-40: 111.6 bpm",
+2. Press **Analyse**. The Drums step lists the tracks it thinks are the
+   kit, with their roles (kick, snare, overhead...), and every other audio
+   track unticked. Tick what belongs with the kit (a reverb return fed only
+   by the drums, for example), untick what does not, and press **Confirm
+   and analyse**. Nothing is applied to the drums until the list is
+   confirmed and the analysis ran on exactly that list; the first run only
+   proposes it, so its figures read "0 of 0 hits moved". Apply refuses a
+   report the kit was confirmed after.
+3. In Review, read the tempo windows: "bars 1-24: 109.8 bpm, bars 25-40: 111.6 bpm",
    each with its confidence and hit count, or "one tempo fits: 110.2 bpm".
    A window under 0.5 (a break, a solo out of time) is listed and not used:
    no hit in it moves.
@@ -130,13 +166,14 @@ so that no kick lands on the one before it (a run-over).
    to separate". Click one to go there.
 5. Press **Apply**: the kit and every other track move as one undo step.
 
-**Write the tempo map (N windows)**, off by default, writes one tempo entry
-per window, so that the click and the ruler follow the performance. Turn it
-on before you analyse: the alignment then targets the beats of that exact
-map, so the ruler and the audio agree to the frame (the window refuses a
-map the analysis did not target). The map is written as its own step,
+**Write the tempo map**, off by default and chosen in Setup, writes one
+tempo entry per window, so that the click and the ruler follow the
+performance. It is in Setup because the alignment then targets the beats
+of that exact map, so the ruler and the audio agree to the frame; switching
+it after the analysis clears the results. Review says whether Apply writes
+the map and for how many windows. The map is written as its own step,
 before the audio, on the Undo Tempo stack: undoing Sync Tracks leaves the
-map. **Restore the previous tempo** puts back the map it replaced, exactly;
+map. **Restore the previous tempo** (in the Done step) puts back the map it replaced, exactly;
 after any other tempo edit it refuses and Undo Tempo is the way back. MIDI
 and instrument tracks follow the new map, so their notes may move against
 the audio; the window warns when the session has any.

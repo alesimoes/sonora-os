@@ -1,17 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Phase 2 of the Sync Tracks window (design 18.8), three columns side by
-// side: the kit list to confirm (nothing reaches the drums until it is
-// confirmed), the tempo windows with "Write the tempo map (N windows)" and
-// "Restore the previous tempo", and the run-overs (each a jump to its
-// place) with the kit figures. Draws what SyncDrumsController says.
+// What the drums' analysis found, in the Review step (design 18.8), two
+// columns side by side, read-only: the tempo windows with what Apply does
+// to the tempo map, and the run-overs (each a jump to its place) with the
+// kit figures. The kit itself is confirmed in the Drums step before this
+// is ever shown. Draws what SyncDrumsController says.
 import QtQuick
 import Sonora
 
 Item {
     id: panel
     required property var drums
-    required property bool running
     objectName: "stDrumsPanel"
     visible: drums.alignDrums
     // The window gives it more when the operator makes the sheet taller.
@@ -19,12 +18,11 @@ Item {
     height: visible ? panelHeight : 0
     clip: true
 
-    // Column widths: the kit, the windows; the run-overs take the rest. A
-    // wider sheet widens all three, so a long line elides later.
+    // The windows take a bit less than half; the run-overs take the rest.
     readonly property int gap: Theme.space3
-    readonly property real share: Math.max(0, width - 2 * Theme.space2 - 2 * gap)
-    readonly property var cols: [Math.max(240, share * 0.28), Math.max(320, share * 0.38)]
-    readonly property real restWidth: Math.max(160, width - cols[0] - cols[1] - 2 * gap)
+    readonly property real share: Math.max(0, width - 2 * Theme.space2 - gap)
+    readonly property real tempoW: Math.max(320, share * 0.45)
+    readonly property real restWidth: Math.max(160, share - tempoW)
     // Room each list keeps on its right for its scroll bar.
     readonly property int barW: 12
 
@@ -33,7 +31,7 @@ Item {
         font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
     }
     // A list's scroll bar: drawn above the list, so a press on it scrolls
-    // and never reaches a row (a kit tick, a run-over's jump).
+    // and never reaches a row (a run-over's jump).
     component ListBar: StripScrollBar {
         vertical: true
         z: 2
@@ -52,99 +50,19 @@ Item {
         color: Theme.sunken
     }
 
-    // The kit list.
-    Item {
-        id: kitCol
-        x: Theme.space2
-        y: Theme.space1
-        width: panel.cols[0]
-        height: panel.height - 2 * Theme.space1
-        Heading { id: kitHead; text: "Kit (tick the tracks that move together)" }
-        Text {
-            objectName: "stKitHint"
-            anchors { top: kitHead.bottom; topMargin: Theme.space1; left: parent.left; right: parent.right }
-            visible: panel.drums.kit.length === 0
-            wrapMode: Text.WordWrap
-            text: "Analyse proposes the kit. Tick or untick tracks (a reverb return too), confirm, and analyse again."
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-        ListView {
-            id: kitList
-            objectName: "stKitList"
-            anchors { top: kitHead.bottom; topMargin: Theme.space1; left: parent.left; right: parent.right; bottom: kitFoot.top
-                      rightMargin: panel.barW }
-            clip: true
-            boundsBehavior: Flickable.StopAtBounds
-            model: panel.drums.kit
-            delegate: Row {
-                required property var modelData
-                required property int index
-                objectName: "stKit_" + modelData.id
-                height: 24
-                spacing: Theme.space1
-                SButton {
-                    objectName: "stKitTick_" + modelData.id
-                    width: 24
-                    text: modelData.ticked ? "✓" : ""
-                    active: modelData.ticked
-                    available: !panel.running
-                    onClicked: if (available) panel.drums.setKitTicked(modelData.id, !modelData.ticked)
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: Math.max(80, kitList.width - 24 - 90 - 2 * Theme.space1)
-                    elide: Text.ElideRight
-                    text: modelData.name
-                    color: modelData.ticked ? Theme.text : Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                }
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 90
-                    elide: Text.ElideRight
-                    text: modelData.role.length > 0 ? modelData.role : (modelData.linked.length > 0 ? "with " + modelData.linked : "")
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-                }
-            }
-        }
-        ListBar { flick: kitList; thumbName: "stKitListBar"; anchors { right: parent.right; top: kitList.top; bottom: kitList.bottom } }
-        Row {
-            id: kitFoot
-            anchors { bottom: parent.bottom; left: parent.left }
-            height: 28
-            spacing: Theme.space2
-            SButton {
-                objectName: "stKitConfirm"
-                text: "Confirm kit"
-                active: panel.drums.kitConfirmed
-                available: !panel.running && panel.drums.kit.length > 0
-                onClicked: if (available) panel.drums.confirmKit()
-            }
-            Text {
-                objectName: "stKitState"
-                anchors.verticalCenter: parent.verticalCenter
-                text: panel.drums.kitConfirmed ? "Confirmed" : (panel.drums.kit.length > 0 ? "Not confirmed" : "")
-                color: panel.drums.kitConfirmed ? Theme.text : Theme.caution
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-        }
-    }
-
-    // The windowed tempo and the map.
+    // The windowed tempo and what happens to the map.
     Item {
         id: tempoCol
-        x: kitCol.x + panel.cols[0] + panel.gap
+        x: Theme.space2
         y: Theme.space1
-        width: panel.cols[1]
+        width: panel.tempoW
         height: panel.height - 2 * Theme.space1
         Heading { id: tempoHead; text: "Tempo windows" }
         Column {
             id: tempoTop
             anchors { top: tempoHead.bottom; topMargin: Theme.space1; left: parent.left; right: parent.right }
             spacing: 2
-            Line { objectName: "stDrumsLine"; visible: text.length > 0; text: panel.drums.drumsLine; color: Theme.textSecondary }
+            Line { objectName: "stReviewDrumsLine"; visible: text.length > 0; text: panel.drums.drumsLine; color: Theme.textSecondary }
             Line { objectName: "stOneTempo"; visible: text.length > 0; text: panel.drums.oneTempo }
         }
         ListView {
@@ -175,7 +93,6 @@ Item {
             anchors { bottom: parent.bottom; left: parent.left; right: parent.right }
             spacing: 2
             Text {
-                objectName: "stMusicalWarning"
                 visible: panel.drums.musicalWarning
                 width: parent.width
                 elide: Text.ElideRight
@@ -183,32 +100,23 @@ Item {
                 color: Theme.caution
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }
-            Row {
-                height: 28
-                spacing: Theme.space2
-                SButton {
-                    objectName: "stWriteTempoMap"
-                    text: (panel.drums.writeTempoMap ? "✓ " : "") + panel.drums.writeLabel
-                    active: panel.drums.writeTempoMap
-                    available: !panel.running && panel.drums.alignDrums
-                    onClicked: if (available) panel.drums.setWriteTempoMap(!panel.drums.writeTempoMap)
-                }
-                SButton {
-                    objectName: "stRestoreTempo"
-                    text: "Restore the previous tempo"
-                    available: panel.drums.canRestoreTempo
-                    onClicked: if (available) panel.drums.restoreTempo()
-                }
+            Line {
+                objectName: "stTempoMapPlan"
+                text: panel.drums.writeTempoMap
+                      ? "Apply writes the tempo map (" + panel.drums.windowCount
+                        + (panel.drums.windowCount === 1 ? " window" : " windows") + ") as its own Undo Tempo step."
+                      : "The tempo map is left as it is (Write the tempo map is off in Setup)."
+                color: Theme.textSecondary
             }
         }
     }
 
-    // Run-overs and what the kit alignment did.
+    // Run-overs and what the kit alignment does.
     Item {
         id: runCol
-        x: tempoCol.x + panel.cols[1] + panel.gap
+        x: tempoCol.x + panel.tempoW + panel.gap
         y: Theme.space1
-        width: panel.restWidth - Theme.space2
+        width: panel.restWidth
         height: panel.height - 2 * Theme.space1
         Heading { id: runHead; text: "Run-over kicks (click to go there)" }
         ListView {
