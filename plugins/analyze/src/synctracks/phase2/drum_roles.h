@@ -28,10 +28,8 @@ struct TrackHits {
     std::vector<DrumRole> classes;  // per onset
 };
 
-// `next_start`: where the track's next onset starts (frames); its decay is
-// read only before it.
 HitProfile hit_profile(const std::vector<float>& x, const std::vector<float>& lp100, const std::vector<float>& lp400,
-                       const std::vector<float>& hp4k, double peak, double rate, double next_start = 1e300);
+                       const std::vector<float>& hp4k, double peak, double rate);
 
 // The class of one hit by its profile alone (none: not a drum hit).
 DrumRole classify_hit(const HitProfile& p);

@@ -741,7 +741,7 @@ describes. `--reference grid` with Align drums is refused by design (Grid
 needs a click, and the kit is the reference); on a live song it now says
 "the song was not played to a click" instead of "no track has a beat".
 
-### Phase 2 slow suites: four causes (2026-12-02)
+### Phase 2 slow suites: three fixed causes, three open (2026-12-02)
 
 - **The join planner never finished.** A failed join dropped the hits whose
   head lay between its piece's start and the next piece's; with heads out
@@ -761,11 +761,13 @@ needs a click, and the kit is the reference); on a live song it now says
 - **One stroke per drum per beat.** Inside the note kept as evidence, a
   drum gives its loudest hit: D6's snare had a second onset 30 ms after its
   stroke taken as evidence.
-- **Hit class decay.** The 150-350 ms decay floor is read only before the
-  track's next onset; a kick 100 ms before the next kick (D8) was read as a
-  held low note and dropped as a bass.
 
-Still open: D12/D14's early kick (30 ms before a beat that carries the hat
+Still open. D8: the sixteenth kick 100 ms before the rushed kick is
+classified none (drum_roles.cpp classify_hit, the "held low note" rule):
+the rushed kick's ring fills its 150-350 ms decay span. Reading the span
+only before the next onset fixed D8 but turned the roles suite's legato
+bass into a kick, so it was withdrawn; the hit's own tail just before the
+next onset is the candidate. D12/D14's early kick (30 ms before a beat that carries the hat
 and ride) is one pooled-kit onset with the cymbal (onsets.cpp kPeakSeconds,
 "a flam is one event"), so the truth analysis finds no kick onset within
 5 ms and the kick is not planned; D2's windows (4, not 5-8) and D3's grid
