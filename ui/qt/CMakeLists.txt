@@ -206,6 +206,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands_app.cpp
   src/session_model_panels.cpp
   src/session_model_bounce.cpp src/session_model_bounce_range.cpp src/bounce_range.h src/bounce_range.cpp
+  src/bounce_range_markers.h src/bounce_range_markers.cpp
   src/edit_arrangement_session.cpp
   src/session_model_state.cpp
   src/implicit_solo.h src/implicit_solo.cpp
@@ -778,6 +779,10 @@ add_executable(test_ui_bounce_range tests/test_bounce_range.cpp)
 target_link_libraries(test_ui_bounce_range PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_bounce_range COMMAND test_ui_bounce_range)
 set_tests_properties(ui_bounce_range PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_bounce_range_markers tests/test_bounce_range_markers.cpp)
+target_link_libraries(test_ui_bounce_range_markers PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_bounce_range_markers COMMAND test_ui_bounce_range_markers)
+set_tests_properties(ui_bounce_range_markers PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Bounce result (ADR-0306): its words, the checks before a path is opened, and
 # the window with a clean file, with dropouts, stopped, and on an old engine.
 add_executable(test_ui_bounce_result tests/test_bounce_result.cpp)

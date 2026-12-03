@@ -786,15 +786,20 @@ public:
                                                       const QVariantList& ids) const;
     void setBounceCatalog(const api::PluginCatalog& catalog);
     // The RANGE block (ADR-0302, session_model_bounce_range.cpp): `kind` whole,
-    // selection, loop or custom; `tail` -1 follows the range, 0 off, 1 on; the
-    // texts are the fields. Returns bounce_range.h's plan as a map (ok, why,
-    // start, end, preroll, startText, endText, lengthText, stamp, label, ...).
+    // selection, loop, custom or marker (`marker` its id); `tail` -1 follows
+    // the range, 0 off, 1 on; the texts are the fields. Returns bounce_range.h's
+    // plan as a map (ok, why, start, end, preroll, startText, endText, ...).
     Q_INVOKABLE QVariantMap bounceRange(const QString& kind, const QString& custom_start,
                                         const QString& custom_end, int tail,
-                                        const QString& tail_text,
-                                        const QString& preroll_text) const;
-    // "selection" when the Edit selection is a range, else "whole".
+                                        const QString& tail_text, const QString& preroll_text,
+                                        qlonglong marker = 0) const;
+    // "marker" with a range marker named "bounce", else "selection" when the
+    // Edit selection is a range, else "whole".
     Q_INVOKABLE QString bounceRangeDefault() const;
+    // The marker Marker opens on: the "bounce" range marker, else the first, else 0.
+    Q_INVOKABLE qlonglong bounceRangeDefaultMarker() const;
+    // The markers the picker lists, in timeline order: {id, name, range, text}.
+    Q_INVOKABLE QVariantList bounceRangeMarkers() const;
     // What a Custom field accepts in the session's counter format.
     Q_INVOKABLE QString bounceRangeHint() const;
     Q_INVOKABLE bool setPreRollText(const QString& text);

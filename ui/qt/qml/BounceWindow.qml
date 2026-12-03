@@ -22,17 +22,20 @@ Rectangle {
     property string dither: "auto"
     property int kbps: 128
     property alias nameInput: nameInput
-    // RANGE (ADR-0302): whole, selection, loop or custom; `range` is the plan
-    // SessionModel::bounceRange() makes of them and the fields below, and what
-    // Bounce sends. The title repeats it so the range is visible without
-    // reading down. tailChoice -1 follows the range (see bounce_range.h).
+    // RANGE (ADR-0302): whole, selection, loop, custom or marker (markerId,
+    // one of `markers`); `range` is the plan SessionModel::bounceRange() makes
+    // of them and the fields below, and what Bounce sends. The title repeats
+    // it so the range is visible without reading down. tailChoice -1 follows
+    // the range (see bounce_range.h).
     property string rangeKind: "whole"
     property string customStart: ""; property string customEnd: ""
+    property var markerId: 0
+    property var markers: []
     property int tailChoice: -1
     property string tailText: "3"
     property string prerollText: "2"
     property var range: session.bounceRange(rangeKind, customStart, customEnd, tailChoice,
-                                            tailText, prerollText)
+                                            tailText, prerollText, markerId)
     readonly property string rangeLabel: range.label
     // Opus and Ogg Vorbis (ADR-0182) are encoded from the float render: they
     // have a bitrate, and no depth, rate or dither to choose.
@@ -97,10 +100,19 @@ Rectangle {
     readonly property bool legacyStems: shell.stemsAvailable && !shell.bounceSourceAvailable
 
     function refreshRange() {
+        markers = session.bounceRangeMarkers()
         range = session.bounceRange(rangeKind, customStart, customEnd, tailChoice, tailText,
-                                    prerollText)
+                                    prerollText, markerId)
+    }
+    function setMarker(id) {
+        markerId = id
+        rangeKind = "marker"
+        refreshRange()
     }
     function setRangeKind(kind) {
+        // Marker opens on the "bounce" marker, else the first, unless one is picked.
+        if (kind === "marker" && !markers.some(m => m.id === markerId))
+            markerId = session.bounceRangeDefaultMarker()
         rangeKind = kind
         refreshRange()
         // A Custom range starts from the one it replaces, to be edited.
@@ -120,6 +132,7 @@ Rectangle {
         tailChoice = -1
         tailText = "3"
         prerollText = "2"
+        markerId = session.bounceRangeDefaultMarker()
         rangeKind = session.bounceRangeDefault()
         refreshRange()
     }

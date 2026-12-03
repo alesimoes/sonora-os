@@ -10,15 +10,16 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "sonora/model/model.h"
 #include "time_format.h"
 
 namespace sonora::ui {
 
-enum class BounceRangeKind { Whole, Selection, Loop, Custom };
+enum class BounceRangeKind { Whole, Selection, Loop, Custom, Marker };
 
-// "whole", "selection", "loop" or "custom"; anything else is Whole.
+// "whole", "selection", "loop", "custom" or "marker"; anything else is Whole.
 BounceRangeKind parse_bounce_range_kind(const std::string& word);
 
 // Tail: -1 follows the range (on for a part of the session, off for the whole
@@ -30,6 +31,9 @@ struct BounceRangeInput {
     model::Frames loop_start = 0, loop_end = 0;
     model::Frames session_end = 0;
     std::string custom_start, custom_end;
+    // Marker: the session's markers and the one picked (bounce_range_markers.h).
+    std::vector<model::Marker> markers;
+    model::Id marker = 0;
     int tail = -1;
     std::string tail_text = "3";
     std::string preroll_text = "2";
@@ -50,6 +54,7 @@ struct BounceRangePlan {
     bool tail_on = false;
     bool selection_available = false;
     bool loop_available = false;
+    bool markers_available = false;
 };
 
 // "00m12s300": file-safe, never a colon, minutes grow past 99.

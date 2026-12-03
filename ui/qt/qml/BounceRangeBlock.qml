@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Bounce window's RANGE block (ADR-0302): Whole session, the Edit
-// selection, the loop range or two typed times; the tail that lets effects
+// selection, the loop range, two typed times or a timeline marker; the tail that lets effects
 // ring out past the end; and the warm-up the engine plays first and
 // discards. What it shows is the plan the OK button sends (owner.range, from
 // SessionModel::bounceRange): a refusal is written here before OK, not found
@@ -49,7 +49,9 @@ Column {
     }
 
     Overline { text: "RANGE" }
-    Row {
+    // A Flow: five choices do not fit the window's width on one row.
+    Flow {
+        width: parent.width
         spacing: Theme.space2
         SButton {
             objectName: "bounceRangeWhole"
@@ -78,6 +80,38 @@ Column {
             text: "Custom"; implicitWidth: 72
             active: owner.rangeKind === "custom"
             onClicked: owner.setRangeKind("custom")
+        }
+        SButton {
+            objectName: "bounceRangeMarker"
+            text: owner.range.markersAvailable ? "Marker" : "No markers"
+            implicitWidth: 88
+            available: owner.range.markersAvailable
+            active: owner.rangeKind === "marker"
+            onClicked: owner.setRangeKind("marker")
+        }
+    }
+    // The picker: every marker with the range it gives, a point marker
+    // running to the next one (bounce_range_markers.h).
+    Column {
+        objectName: "bounceMarkerPicker"
+        visible: owner.rangeKind === "marker" && owner.markers.length > 0
+        width: parent.width
+        spacing: 2
+        Repeater {
+            model: owner.markers
+            SButton {
+                required property var modelData
+                required property int index
+                objectName: "bounceMarkerPick" + index
+                width: parent.width
+                implicitHeight: 22
+                alignLeft: true
+                bold: false
+                text: modelData.name + "   " + modelData.text
+                      + (modelData.range ? "" : "   (to the next marker)")
+                active: owner.markerId === modelData.id
+                onClicked: owner.setMarker(modelData.id)
+            }
         }
     }
     Row {

@@ -80,3 +80,25 @@
   for an empty range is kept word for word.
 - The name stamp shown is computed from the start and end as sent (tail
   included), in `00m12s300` form; the engine writes the file name.
+
+## Amendment (2026-12-03): the range from a marker
+
+The RANGE block gains a fifth choice, **Marker**, with a picker listing the
+session's markers in timeline order (`ui/qt/src/bounce_range_markers.{h,cpp}`,
+pure and Qt-free like `bounce_range.h`).
+
+- A range marker (length > 0) gives `[position, position + length)`.
+- A point marker gives `[position, next)`, where `next` is the first marker
+  that starts after it (twins at the same position are skipped), or the
+  session's end for the last one.
+- The window opens on Marker when a range marker is named `bounce` (any
+  case): the owner keeps one per session for the mix he delivers. Otherwise
+  the default is unchanged (Selection with a range, else Whole session). As
+  with the other choices, nothing carries over to the next opening.
+- Refused in the block before OK, never sent: no markers ("No markers", the
+  button greyed), a marker that is gone, or a marker that starts at or past
+  the session's end. A range marker may end past the last region; the file
+  then holds silence there, as a long selection does.
+- The tail and the warm-up follow the range as for any part of the session;
+  the plan is the same one Offline, Real time and a Tracks or bus source
+  send. No wire change: the engine still receives `start=`, `end=`.

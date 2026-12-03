@@ -3,6 +3,7 @@
 
 #include <cstdio>
 
+#include "bounce_range_markers.h"
 #include "transport_model.h"
 
 namespace sonora::ui {
@@ -43,6 +44,8 @@ bool pick_bounds(const BounceRangeInput& in, const model::SessionSettings& s, Fr
             }
             why = kEmpty;
             return b > a;
+        case BounceRangeKind::Marker:
+            return bounce_marker_bounds(in.markers, in.marker, in.session_end, a, b, why);
     }
     return false;
 }
@@ -54,6 +57,15 @@ const char* kind_label(BounceRangeKind k) {
         case BounceRangeKind::Custom: return "custom range";
         default: return "whole session";
     }
+}
+
+// "marker \"bounce\"": the title names the marker, not only its times.
+std::string label_of(const BounceRangeInput& in) {
+    if (in.kind != BounceRangeKind::Marker) return kind_label(in.kind);
+    for (const model::Marker& m : in.markers) {
+        if (m.id == in.marker) return "marker \"" + m.name + "\"";
+    }
+    return "marker";
 }
 
 // The roll fields: seconds, refused as text when not a length.
@@ -70,6 +82,7 @@ BounceRangeKind parse_bounce_range_kind(const std::string& w) {
     if (w == "selection") return BounceRangeKind::Selection;
     if (w == "loop") return BounceRangeKind::Loop;
     if (w == "custom") return BounceRangeKind::Custom;
+    if (w == "marker") return BounceRangeKind::Marker;
     return BounceRangeKind::Whole;
 }
 
@@ -85,7 +98,8 @@ BounceRangePlan plan_bounce_range(const BounceRangeInput& in, const model::Sessi
     BounceRangePlan p;
     p.selection_available = in.selection_end > in.selection_start;
     p.loop_available = in.loop_end > in.loop_start;
-    p.label = kind_label(in.kind);
+    p.markers_available = !in.markers.empty();
+    p.label = label_of(in);
     const uint32_t rate = s.sample_rate;
     Frames a = 0, b = 0;
     if (!pick_bounds(in, s, a, b, p.why)) return p;

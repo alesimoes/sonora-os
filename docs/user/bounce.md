@@ -14,7 +14,12 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
    - **Selection**: the Edit selection (greyed "No selection" without one).
    - **Loop range**: the loop (greyed "No loop range" without one).
    - **Custom**: type START and END as the main counter reads.
-   The window opens on Selection when the Edit selection is a range, else on
+   - **Marker**: pick a marker from the list under the choices. A marker with
+     a range (a selection memory location) bounces that range; a plain marker
+     bounces from it to the next marker, or to the end of the session for the
+     last one. Greyed "No markers" when the session has none.
+   The window opens on Marker when a marker with a range is named `bounce`
+   (any case), else on Selection when the Edit selection is a range, else on
    Whole session.
 3. **Let effect tails ring out** extends the end by the length field (3 s).
    It is off for the whole session and on for a part of it.
@@ -34,7 +39,8 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
 - A range file matches the same range cut from the whole bounce exactly when
   rendered offline. In real time it matches within the warm-up: a reverb that
   had rung longer than the warm-up differs.
-- An empty or invalid range keeps OK off and the window says why.
+- An empty or invalid range keeps OK off and the window says why. A marker
+  that starts at or past the end of the session is refused the same way.
 
 ## What it does not do
 
