@@ -71,8 +71,9 @@ int choosing() {
     cut.params.erase(cut.params.begin() + 1);   // peak_reduction (the first is the bundle's enable switch)
     CHECK(faceplate_for(cut) == nullptr);
     CHECK(faceplate_for(plain()) == nullptr);
-    // The panels carry the AS- series names (owner, 2026-12-01).
-    for (const Faceplate& each : faceplates()) CHECK(std::string(each.product).rfind("AS-", 0) == 0);
+    // A panel prints the plugin's own "Sonora <Name>" (owner, 2026-12-04).
+    for (const Faceplate& each : faceplates())
+        CHECK(each.product.rfind("Sonora ", 0) == 0 && each.product == each.name);
     return 0;
 }
 
