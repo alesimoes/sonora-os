@@ -41,7 +41,8 @@ QString SessionModel::newTracksProblem(const QString& spec) const {
     NewTracksSpec parsed;
     std::string why;
     if (!parse_new_tracks_spec(spec.toStdString(), parsed, why)) return q(why);
-    return check_new_tracks_inputs(parsed, captureChannels(), why) ? QString() : q(why);
+    const std::string device = device_ ? device_().device : std::string();
+    return check_new_tracks_inputs(parsed, captureChannels(), why, device) ? QString() : q(why);
 }
 
 QStringList SessionModel::newTracksInputs(const QString& spec) const {
@@ -49,7 +50,8 @@ QStringList SessionModel::newTracksInputs(const QString& spec) const {
     std::string why;
     QStringList out;
     if (!parse_new_tracks_spec(spec.toStdString(), parsed, why)) return out;
-    for (const std::string& s : ctl_.new_tracks_inputs(parsed, captureChannels())) out << q(s);
+    const std::string device = device_ ? device_().device : std::string();
+    for (const std::string& s : ctl_.new_tracks_inputs(parsed, captureChannels(), device)) out << q(s);
     return out;
 }
 

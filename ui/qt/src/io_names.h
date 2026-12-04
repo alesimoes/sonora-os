@@ -10,7 +10,10 @@
 // opened. They are kept in $XDG_CONFIG_HOME/sonora/io-names (else
 // ~/.config/sonora/io-names), beside the key map choice, so a restart of
 // the interface by systemd does not forget them. Only names that differ
-// from the default are written; an input the file does not name is "In N".
+// from the default are written; an input the file does not name shows its
+// default: the interface's own label when the device in use is one we know
+// ("ADAT 1" for input 11 of the UMC1820, sonora/device_channels.h), else
+// "In N". A rename always wins over that label.
 //
 // How many inputs there are is the engine's to say (the state block's
 // inputs_connected), never this file's: a name kept for input 19 of an
@@ -23,19 +26,15 @@
 #include <map>
 #include <string>
 
+#include "channel_names.h"
+
 namespace sonora::ui {
-
-enum class IoSide { Input, Output };
-
-// Pro Tools' own defaults for a mono path: "In 1", "Out 2". `index` counts
-// from 0.
-std::string default_io_name(IoSide side, std::size_t index);
 
 class IoNames {
 public:
     // The name of input or output `index` (from 0): the one given, else the
-    // default.
-    std::string name(IoSide side, std::size_t index) const;
+    // default on `device`.
+    std::string name(IoSide side, std::size_t index, const std::string& device = {}) const;
     bool renamed(IoSide side, std::size_t index) const;
 
     // Why `name` cannot name input or output `index` of `count`, or empty
@@ -45,11 +44,11 @@ public:
     // would make two entries of the input picker read the same.
     static constexpr std::size_t kMaxLength = 32;
     std::string problem(IoSide side, std::size_t index, std::size_t count,
-                        const std::string& name) const;
+                        const std::string& name, const std::string& device = {}) const;
 
     // Gives `index` the name, or takes it back to its default when `name` is
-    // the default. Does not check: problem() first.
-    void set(IoSide side, std::size_t index, const std::string& name);
+    // the default on `device`. Does not check: problem() first.
+    void set(IoSide side, std::size_t index, const std::string& name, const std::string& device = {});
     void clear() {
         inputs_.clear();
         outputs_.clear();

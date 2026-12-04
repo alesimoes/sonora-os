@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cctype>
 
+#include "channel_names.h"
+
 namespace sonora::ui {
 
 namespace {
@@ -149,28 +151,31 @@ bool parse_new_tracks_spec(const std::string& text, NewTracksSpec& out, std::str
     return true;
 }
 
-bool check_new_tracks_inputs(const NewTracksSpec& spec, int capture, std::string& why) {
+bool check_new_tracks_inputs(const NewTracksSpec& spec, int capture, std::string& why,
+                             const std::string& device) {
     for (const NewTracksRow& r : spec.rows) {
         if (r.input < 0) continue;
         const int width = r.stereo ? 2 : 1;
         if (r.aux) {
-            why = "An Aux Input takes its signal from its own bus, not from " + input_label(r.input, width) +
-                  "; set the input to auto";
+            why = "An Aux Input takes its signal from its own bus, not from " +
+                  input_label(r.input, width, device) + "; set the input to auto";
             return false;
         }
         const int last = r.input + r.count * width;
         if (capture > 0 && last > capture) {
             why = std::to_string(r.count) + (r.stereo ? " stereo" : " mono") + (r.count == 1 ? " track" : " tracks") +
-                  " from " + input_label(r.input, width) + " need inputs up to In " + std::to_string(last) +
-                  "; the device has " + std::to_string(capture) + ". Pick a lower input or fewer tracks.";
+                  " from " + input_label(r.input, width, device) + " need inputs up to In " +
+                  std::to_string(last) + "; the device has " + std::to_string(capture) +
+                  ". Pick a lower input or fewer tracks.";
             return false;
         }
     }
     return true;
 }
 
-std::string input_label(int first, int width) {
-    return "In " + std::to_string(first + 1) + (width == 2 ? "-" + std::to_string(first + 2) : "");
+std::string input_label(int first, int width, const std::string& device) {
+    const auto f = static_cast<std::size_t>(std::max(first, 0));
+    return width == 2 ? default_pair_name(IoSide::Input, f, device) : default_io_name(IoSide::Input, f, device);
 }
 
 void InputPool::reserve(int first, int channels) {

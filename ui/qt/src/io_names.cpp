@@ -12,20 +12,16 @@ namespace fs = std::filesystem;
 
 namespace sonora::ui {
 
-std::string default_io_name(IoSide side, std::size_t index) {
-    return (side == IoSide::Input ? "In " : "Out ") + std::to_string(index + 1);
-}
-
-std::string IoNames::name(IoSide s, std::size_t index) const {
+std::string IoNames::name(IoSide s, std::size_t index, const std::string& device) const {
     const auto& m = side(s);
     const auto it = m.find(index);
-    return it != m.end() ? it->second : default_io_name(s, index);
+    return it != m.end() ? it->second : default_io_name(s, index, device);
 }
 
 bool IoNames::renamed(IoSide s, std::size_t index) const { return side(s).count(index) != 0; }
 
 std::string IoNames::problem(IoSide s, std::size_t index, std::size_t count,
-                             const std::string& n) const {
+                             const std::string& n, const std::string& device) const {
     const char* what = s == IoSide::Input ? "an input" : "an output";
     if (index >= count) {
         return "there is no " + std::string(s == IoSide::Input ? "input " : "output ") +
@@ -38,17 +34,20 @@ std::string IoNames::problem(IoSide s, std::size_t index, std::size_t count,
     }
     if (n.find_first_of("\t\r\n") != std::string::npos) return "a name is one line, with no tab";
     for (std::size_t i = 0; i < count; ++i) {
-        if (i != index && name(s, i) == n) {
-            return default_io_name(s, i) + " is already called \"" + n +
+        if (i != index && name(s, i, device) == n) {
+            // "ADAT 1 is already called "ADAT 1"" names nothing: say its number.
+            std::string other = default_io_name(s, i, device);
+            if (other == n) other = default_io_name(s, i);
+            return other + " is already called \"" + n +
                    "\"; two of the same name would read the same in the input list";
         }
     }
     return std::string();
 }
 
-void IoNames::set(IoSide s, std::size_t index, const std::string& n) {
+void IoNames::set(IoSide s, std::size_t index, const std::string& n, const std::string& device) {
     auto& m = side(s);
-    if (n == default_io_name(s, index)) {
+    if (n == default_io_name(s, index, device)) {
         m.erase(index);
     } else {
         m[index] = n;

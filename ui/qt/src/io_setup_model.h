@@ -89,6 +89,11 @@ public:
     IoSetupModel(TimelineDocument& doc, SessionModel& session, QObject* parent = nullptr);
 
     void setEngine(Count inputs, Count outputs, Recording recording, Armed armed);
+    // The device in use as the engine's AudioDevices report names it ("" when
+    // none runs): an input or output not renamed shows that device's own
+    // label ("ADAT 1"), sonora/device_channels.h, else "In N" / "Out N".
+    using Device = std::function<std::string()>;
+    void setDevice(Device device);
     // Where the names are kept (io_names_path()); empty: not kept.
     void setNamesFile(const std::string& path);
     const IoNames& names() const { return names_; }
@@ -111,6 +116,11 @@ public:
     // Track `row` (display order) records from input `input` (from 0) and,
     // for a stereo track, the one after it.
     Q_INVOKABLE bool setTrackInput(int row, int input);
+    // How `channels` inputs from `first` (from 0) read in a picker or a
+    // track's input button: a pair neither of whose inputs is renamed as one
+    // range ("ADAT 1-2", "In 3-4", "Mic/Line 8 + S/PDIF L"), else the names
+    // joined by " + ".
+    Q_INVOKABLE QString inputLabel(int first, int channels) const;
     // A new output path called `name` (empty: named for its pair) on the
     // pair whose left output is `pair`, from 0.
     Q_INVOKABLE bool addPath(const QString& name, int pair);
@@ -161,6 +171,8 @@ private:
     Count outputs_fn_;
     Recording recording_fn_;
     Armed armed_fn_;
+    Device device_fn_;
+    std::string device_;
     std::string names_file_;
     IoNames names_;
     bool open_ = false;

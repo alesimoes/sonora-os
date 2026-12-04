@@ -655,9 +655,9 @@ public:
     // what the operator must know (tracks whose input the device lacks).
     bool new_tracks(const NewTracksSpec& spec, int capture, std::string& why,
                     std::string* note = nullptr);
-    // Per row, the capture input its first track would take, as the dialog
-    // shows it: "In 4", "In 8-9", "none" for an aux row, "In 1" with assign off.
-    std::vector<std::string> new_tracks_inputs(const NewTracksSpec& spec, int capture) const;
+    // Per row, the input its first track would take, as input_label() on `device` reads it.
+    std::vector<std::string> new_tracks_inputs(const NewTracksSpec& spec, int capture,
+                                               const std::string& device = {}) const;
     // The device the Out lists are built from (hw_outputs.h).
     void set_device(DeviceOutputs dev) { dev_ = std::move(dev); }
     // The outputs a new track can feed, as {label, token}: the Master, then

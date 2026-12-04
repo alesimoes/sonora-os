@@ -54,11 +54,14 @@ bool parse_new_tracks_spec(const std::string& text, NewTracksSpec& out, std::str
 
 // What the device cannot give a row with a picked input: a range past its
 // last input (`capture` > 0 only; 0 is a device that has not said) or an aux
-// input given a device input. False with the reason the dialog shows.
-bool check_new_tracks_inputs(const NewTracksSpec& spec, int capture, std::string& why);
+// input given a device input. False with the reason the dialog shows, its
+// inputs named as on `device` (input_label).
+bool check_new_tracks_inputs(const NewTracksSpec& spec, int capture, std::string& why,
+                             const std::string& device = {});
 
-// "In 3", "In 3-4": the numbers of a track's first input, 1-based.
-std::string input_label(int first, int width);
+// A track's first input from `first` (from 0) as the device in use labels
+// it ("Mic/Line 3", "ADAT 1-2"; io_names.h), else by number: "In 3", "In 3-4".
+std::string input_label(int first, int width, const std::string& device = {});
 
 // The capture channels audio tracks take: the lowest free one for a mono
 // track, the next free pair for a stereo one (odd-aligned, 1-2, 3-4, when the

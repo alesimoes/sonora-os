@@ -16,8 +16,13 @@ namespace sonora::ui {
 struct DeviceOutputs {
     int count = 0;                      // 0: the engine has not said
     std::vector<std::string> names;     // count entries, or fewer; "" for none
+    // AudioDevices `current`, "" when not known: what labels the inputs of a
+    // known interface in New Tracks (channel_names.h).
+    std::string device;
 
-    bool operator==(const DeviceOutputs& o) const { return count == o.count && names == o.names; }
+    bool operator==(const DeviceOutputs& o) const {
+        return count == o.count && names == o.names && device == o.device;
+    }
 };
 
 struct HardwareEntry {

@@ -310,9 +310,9 @@ public:
     int latencyOutputs() const { return latency_outputs_; }
     // The outputs the engine opened, from its Hello (0 when it did not say).
     int deviceOutputs() const { return static_cast<int>(engine_.info().output_count); }
-    // The device's outputs and their names, from its Hello and device changes.
+    // The device's outputs, their names and the device, from its Hello and device changes.
     DeviceOutputs deviceOutputInfo() const {
-        return {static_cast<int>(engine_.info().output_count), engine_.info().output_names};
+        return {static_cast<int>(engine_.info().output_count), engine_.info().output_names, engine_.info().device};
     }
     QString latencyRefusal() const { return latency_refusal_; }
     QString consolidateText() const { return consolidate_text_; }

@@ -483,6 +483,10 @@ int main(int argc, char** argv) {
             return index >= 0 && index < armed.size() && armed[index];
         });
     io.setNamesFile(io_names_path());
+    // A channel not renamed shows the label of a known interface ("ADAT 1"),
+    // which follows the device the engine reports in use.
+    io.setDevice([&audio_devices]() { return audio_devices.report().current; });
+    QObject::connect(&audio_devices, &AudioDeviceControls::changed, &io, &IoSetupModel::refresh);
     link_transport(model, session, transport);
     link_marker_locate(model, session);
     link_rate_switch(model, session);

@@ -167,7 +167,10 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
         if (e.kind != api::EventKind::AudioDevices) continue;
         api::AudioDeviceReport report;
         std::string why;
-        if (!api::from_event(e, report, why) || report.state != api::AudioDeviceState::Running) continue;
+        if (!api::from_event(e, report, why)) continue;
+        // Empty while none runs, so no channel is labelled for a device gone.
+        info_.device = report.current;
+        if (report.state != api::AudioDeviceState::Running) continue;
         info_.output_names = report.output_names;
         info_.output_count = static_cast<uint32_t>(report.output_names.size());
     }

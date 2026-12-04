@@ -91,7 +91,8 @@ int EditController::free_input_count(int capture) const {
     return free;
 }
 
-std::vector<std::string> EditController::new_tracks_inputs(const NewTracksSpec& spec, int capture) const {
+std::vector<std::string> EditController::new_tracks_inputs(const NewTracksSpec& spec, int capture,
+                                                           const std::string& device) const {
     InputPool pool(used_inputs(snapshot()), capture);
     reserve_picked(pool, spec);
     // An aux input's input is its own bus, numbered as the Out chooser
@@ -112,7 +113,7 @@ std::vector<std::string> EditController::new_tracks_inputs(const NewTracksSpec& 
             const std::vector<std::uint16_t> in = row_inputs(r, i, spec.assign, pool);
             if (i == 0) first = in.front();
         }
-        out.push_back(input_label(first, width) + (r.count > 1 ? "…" : ""));
+        out.push_back(input_label(first, width, device) + (r.count > 1 ? "…" : ""));
     }
     return out;
 }
@@ -150,7 +151,7 @@ bool EditController::new_tracks(const NewTracksSpec& spec, int capture, std::str
     const bool lone = total == 1;
     Namer track_namer(track_names, spec.prefix, "Audio", lone);
     Namer bus_namer(bus_names, spec.prefix, "Aux", lone);
-    if (!check_new_tracks_inputs(spec, capture, why)) {
+    if (!check_new_tracks_inputs(spec, capture, why, dev_.device)) {
         why += ". No track was made.";
         return false;
     }

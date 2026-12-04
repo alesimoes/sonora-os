@@ -39,6 +39,11 @@ void IoSetupModel::setEngine(Count inputs, Count outputs, Recording recording, A
     refresh();
 }
 
+void IoSetupModel::setDevice(Device device) {
+    device_fn_ = std::move(device);
+    refresh();
+}
+
 void IoSetupModel::setNamesFile(const std::string& path) {
     names_file_ = path;
     names_ = load_io_names(path);
@@ -72,20 +77,30 @@ bool IoSetupModel::done(bool ok, const std::string& why) {
 QString IoSetupModel::inputText(int first, int channels) const {
     QStringList parts;
     for (int c = 0; c < channels; ++c) {
-        parts << q(names_.name(IoSide::Input, static_cast<std::size_t>(first + c)));
+        parts << q(names_.name(IoSide::Input, static_cast<std::size_t>(first + c), device_));
     }
     return parts.join(QStringLiteral(" + "));
+}
+
+QString IoSetupModel::inputLabel(int first, int channels) const {
+    if (first < 0 || channels < 1) return QString();
+    const auto f = static_cast<std::size_t>(first);
+    if (channels == 2 && !names_.renamed(IoSide::Input, f) && !names_.renamed(IoSide::Input, f + 1)) {
+        return q(default_pair_name(IoSide::Input, f, device_));
+    }
+    return inputText(first, channels);
 }
 
 void IoSetupModel::refresh() {
     input_count_ = inputs_fn_ ? inputs_fn_() : -1;
     output_count_ = outputs_fn_ ? std::max(0, outputs_fn_()) : 0;
+    device_ = device_fn_ ? device_fn_() : std::string();
 
     QVariantList ins;
     for (int i = 0; i < input_count_; ++i) {
         QVariantMap m;
         m[QStringLiteral("number")] = i + 1;
-        m[QStringLiteral("name")] = q(names_.name(IoSide::Input, static_cast<std::size_t>(i)));
+        m[QStringLiteral("name")] = q(names_.name(IoSide::Input, static_cast<std::size_t>(i), device_));
         m[QStringLiteral("renamed")] = names_.renamed(IoSide::Input, static_cast<std::size_t>(i));
         ins << m;
     }
@@ -93,7 +108,7 @@ void IoSetupModel::refresh() {
     for (int i = 0; i < output_count_; ++i) {
         QVariantMap m;
         m[QStringLiteral("number")] = i + 1;
-        m[QStringLiteral("name")] = q(names_.name(IoSide::Output, static_cast<std::size_t>(i)));
+        m[QStringLiteral("name")] = q(names_.name(IoSide::Output, static_cast<std::size_t>(i), device_));
         m[QStringLiteral("renamed")] = names_.renamed(IoSide::Output, static_cast<std::size_t>(i));
         outs << m;
     }
@@ -172,11 +187,11 @@ bool IoSetupModel::rename(IoSide side, int index, const std::string& name, std::
     std::string n = name;
     while (!n.empty() && n.back() == ' ') n.pop_back();
     while (!n.empty() && n.front() == ' ') n.erase(n.begin());
-    if (n.empty()) n = default_io_name(side, at);
-    why = names_.problem(side, at, static_cast<std::size_t>(count), n);
+    if (n.empty()) n = default_io_name(side, at, device_);
+    why = names_.problem(side, at, static_cast<std::size_t>(count), n, device_);
     if (!why.empty()) return false;
     IoNames next = names_;
-    next.set(side, at, n);
+    next.set(side, at, n, device_);
     if (next == names_) return true;
     if (!names_file_.empty() && !save_io_names(names_file_, next, why)) {
         why = "the name was not kept: " + why;
@@ -231,7 +246,7 @@ bool IoSetupModel::pickInput(int row, int input, std::string& why) {
     }
     if (input + channels > input_count_) {
         why = t.name + " records " + std::to_string(channels) + " inputs side by side, and " +
-              names_.name(IoSide::Input, static_cast<std::size_t>(input)) + " has only " +
+              names_.name(IoSide::Input, static_cast<std::size_t>(input), device_) + " has only " +
               std::to_string(input_count_ - input - 1) + " after it";
         return false;
     }

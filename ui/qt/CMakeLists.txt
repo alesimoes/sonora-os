@@ -65,6 +65,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/model_access.h
   src/theme.h
   src/hw_outputs.h src/hw_outputs.cpp
+  src/channel_names.h src/channel_names.cpp
   src/control_adapter.h src/control_adapter.cpp src/control_adapter_monitor.cpp
   src/meter_model.h src/meter_model.cpp
   src/key_router.h src/key_router.cpp
@@ -1148,6 +1149,13 @@ add_executable(test_ui_io_setup tests/test_io_setup.cpp)
 target_link_libraries(test_ui_io_setup PRIVATE sonora_ui_qt)
 add_test(NAME ui_io_setup COMMAND test_ui_io_setup)
 set_tests_properties(ui_io_setup PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# A known interface's channels by its panel's labels ("ADAT 1", not "In 11"),
+# a rename winning, and the numbers for any other device.
+add_executable(test_ui_device_channel_names tests/test_device_channel_names.cpp)
+target_link_libraries(test_ui_device_channel_names PRIVATE sonora_ui_session)
+add_test(NAME ui_device_channel_names COMMAND test_ui_device_channel_names)
+set_tests_properties(ui_device_channel_names PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The input picked on the Edit header and the Mix strip (TrackInputButton,
 # InputPicker) over one IoSetupModel, loaded offscreen.

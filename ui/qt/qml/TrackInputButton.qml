@@ -14,13 +14,13 @@ SButton {
     // The header is narrow: an arrow and the value, the words in the hint.
     property bool compact: false
     readonly property var info: io !== null && row >= 0 && row < io.tracks.length ? io.tracks[row] : null
-    // "In 3-4" for an unrenamed pair, else the names the I/O Setup gave.
+    // "In 3-4" or "ADAT 1-2" for an unrenamed pair, else the names the I/O Setup gave.
     readonly property string label: {
         if (info === null) return ""
         const first = info.input
         if (first >= 0 && info.channels === 2 && first + 1 < io.inputs.length
             && !io.inputs[first].renamed && !io.inputs[first + 1].renamed)
-            return "In " + (first + 1) + "-" + (first + 2)
+            return io.inputLabel(first, 2).replace(/ \+ /g, "+")
         return info.inputText.replace(/ \+ /g, "+")
     }
     // What follows the arrow in the header: the number or the names.

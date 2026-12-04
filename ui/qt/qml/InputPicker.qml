@@ -35,13 +35,14 @@ Item {
     readonly property bool forRow: pickChannels > 0
     readonly property int channels: forRow ? pickChannels : info !== null ? Math.max(1, info.channels) : 1
     readonly property int current: forRow ? pickInput : info !== null ? info.input : -1
-    // A stereo row picks a pair: In 1-2, In 3-4.
+    // A stereo row picks a pair: In 1-2, In 3-4, or the device's own
+    // "ADAT 1-2" (IoSetupModel.inputLabel).
     readonly property var entries: {
         const all = io.inputs
         if (!forRow || pickChannels < 2) return all
         const pairs = []
         for (let i = 0; i + 1 < all.length; i += 2) {
-            pairs.push({ number: all[i].number, name: "In " + all[i].number + "-" + all[i + 1].number, renamed: false })
+            pairs.push({ number: all[i].number, name: io.inputLabel(i, 2), renamed: false })
         }
         return pairs
     }

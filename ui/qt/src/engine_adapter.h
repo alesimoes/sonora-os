@@ -62,6 +62,9 @@ struct EngineInfo {
     // The device's name for each output (Hello::output_names, protocol 96),
     // re-read when the device changes; "" where it gives none.
     std::vector<std::string> output_names;
+    // The device in use as the AudioDevices event names it ("" while none
+    // runs), for the channel labels of an interface we know (channel_names.h).
+    std::string device;
     // What the engine has handlers for. Feeds KeyMap::ensure_essentials()
     // together with the interface's own registry, as §5 says.
     //
