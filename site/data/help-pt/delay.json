@@ -1,5 +1,5 @@
 {
-  "title": "AS-ECHO delay estéreo estilo fita",
+  "title": "Sonora Delay delay estéreo estilo fita",
   "tagline": "Um delay estéreo em milissegundos ou valores de nota, com feedback filtrado e ping-pong.",
   "what": "Um delay estéreo com tempos em milissegundos ou como valores de nota (reto, pontuado, tercina) sincronizados ao tempo do host, ou ao parâmetro Tempo quando o host não fornece nenhum. O feedback passa por um high-pass e um low-pass no laço; o ping-pong alimenta os canais de forma cruzada.",
   "when": [

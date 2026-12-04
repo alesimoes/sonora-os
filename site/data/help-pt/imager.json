@@ -1,5 +1,5 @@
 {
-  "title": "AS-IMAGER imager por bandas",
+  "title": "Sonora Imager imager por bandas",
   "tagline": "Ajuste a largura estéreo separadamente nos graves, médios e agudos.",
   "what": "Um imager estéreo que ajusta a largura separadamente em três bandas. Estreitar os graves mantém baixo e bumbo no centro e seguros em mono; alargar os agudos abre uma sala ou um par de overheads sem mover o corpo do som. As bandas vêm de crossovers Linkwitz-Riley de quarta ordem; a largura é um escalonamento mid/side do sinal side.",
   "when": [

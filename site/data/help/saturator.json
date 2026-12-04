@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "saturator",
   "name": "Sonora Saturator",
-  "product": "AS-SATURATOR",
+  "product": "Sonora Saturator",
   "family": "Distortion",
-  "title": "AS-SATURATOR saturator and exciter",
+  "title": "Sonora Saturator saturator and exciter",
   "tagline": "A clean, character-free waveshaper: choose a curve, drive it, and shape the tone of what it adds.",
   "what": "An oversampled static waveshaper with drive, tone, mix and output. The curve is a stated function (soft tanh, warm biased tanh or hard cubic), measured in the tests against its own Fourier series. In exciter mode only the part above Focus goes through the curve.",
   "when": [

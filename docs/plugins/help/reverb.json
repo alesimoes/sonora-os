@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "reverb",
   "name": "Sonora Reverb",
-  "product": "AS-REVERB",
+  "product": "Sonora Reverb",
   "family": "Time and space",
-  "title": "AS-REVERB plate and chamber reverb",
+  "title": "Sonora Reverb plate and chamber reverb",
   "tagline": "A smooth algorithmic reverb with three-band decay, freeze and no latency: for sends or inserts.",
   "what": "An algorithmic reverberator on a sixteen-line feedback delay network with a Hadamard matrix and a three-band reverberation time per line. Pre-delay, four series allpass diffusers, mid/side width, low cut and high cut surround the network.",
   "when": [

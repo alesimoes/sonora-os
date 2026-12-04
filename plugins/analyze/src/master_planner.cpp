@@ -18,7 +18,7 @@ struct PluginName {
     const char* id;
     const char* name;
 };
-constexpr PluginName kNames[] = {{"eq", "AS-EQ"},
+constexpr PluginName kNames[] = {{"eq", "Sonora EQ"},
                                  {"multiband", "Sonora Multiband"},
                                  {"imager", "Sonora Imager"},
                                  {"mastering", "Sonora Mastering Console"}};

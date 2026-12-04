@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "transient",
   "name": "Sonora Transient",
-  "product": "AS-TRANSIENT",
+  "product": "Sonora Transient",
   "family": "Dynamics",
-  "title": "AS-TRANSIENT transient shaper",
+  "title": "Sonora Transient transient shaper",
   "tagline": "More snap or less splash: shape the attack and the sustain without a threshold.",
   "what": "A transient shaper that raises or lowers the attack and the sustain of a signal independently of its level. Fast and slow peak followers run on the rectified signal; their ratio in dB is positive while the level is rising (the attack) and negative while it falls (decay, release). Because the comparison is in dB, the result does not depend on input level.",
   "when": [

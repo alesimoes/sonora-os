@@ -1,5 +1,5 @@
 {
-  "title": "AS-COMPRESSOR compressor de bus",
+  "title": "Sonora Compressor compressor de bus",
   "tagline": "Um compressor feed-forward limpo e preciso, com attack e release independentes: a ferramenta de uso geral.",
   "what": "Um compressor feed-forward no domínio logarítmico segundo Giannoulis, Massberg e Reiss (JAES 60(6), 2012): nível em dB, gain computer com soft knee quadrático e detector de pico ramificado sobre a gain reduction, de modo que attack e release medem o que foi ajustado, qualquer que seja o threshold e o ratio.",
   "when": [

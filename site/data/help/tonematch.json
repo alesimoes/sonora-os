@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "tonematch",
   "name": "Sonora Tone Match",
-  "product": "AS-TONE MATCH",
+  "product": "Sonora Tone Match",
   "family": "Guitar and amp",
-  "title": "AS-TONE MATCH guitar tone match",
+  "title": "Sonora Tone Match guitar tone match",
   "tagline": "Play through a fitted model of a reference guitar tone.",
   "what": "The real-time half of the guitar tone match: a fitted NAM-format network (feather WaveNet, or an eco LSTM variant), with an optional cabinet IR and a four-band trim after it. Mono at heart; the result goes to every output channel.",
   "when": [

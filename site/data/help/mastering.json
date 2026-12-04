@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "mastering",
   "name": "Sonora Mastering Console",
-  "product": "AS-MASTERING",
+  "product": "Sonora Mastering Console",
   "family": "Mastering",
-  "title": "AS-MASTERING mastering console",
+  "title": "Sonora Mastering Console mastering console",
   "tagline": "The whole mastering chain in one insert: EQ, compressor, saturation, width, gain and a true-peak limiter.",
   "what": "The master chain as one processor, built from our own stages: the Sonora EQ (a low shelf at 100 Hz, two bells and a high shelf at 10 kHz), the compressor (12 dB knee, linked, slow), the saturator at eco quality, a mid/side width stage, a gain and the true-peak limiter, with an optional slow auto-level toward a loudness target.",
   "when": [

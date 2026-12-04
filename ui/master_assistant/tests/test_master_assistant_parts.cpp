@@ -47,7 +47,7 @@ int cards_summarise_the_steps_and_prune_the_rest() {
     auto cards = chain_cards(r.proposal, {}, false);
     CHECK(cards.size() == 4);
     CHECK_EQ_STR(cards[0].role, "Corrective EQ");
-    CHECK_EQ_STR(cards[0].name, "AS-EQ");
+    CHECK_EQ_STR(cards[0].name, "Sonora EQ");
     CHECK(cards[0].lines.size() >= 2);
     CHECK_EQ_STR(cards[0].lines[0], "1 cut");
     CHECK_EQ_STR(cards[0].lines[1], "deepest -3.5 dB at 250 Hz");

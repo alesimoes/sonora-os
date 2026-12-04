@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "mixbus",
-  "name": "AS-BUS COMPRESSOR",
-  "product": "AS-BUS COMPRESSOR",
+  "name": "Sonora Bus Compressor",
+  "product": "Sonora Bus Compressor",
   "family": "Dynamics",
-  "title": "AS-BUS COMPRESSOR mix bus processor",
+  "title": "Sonora Bus Compressor mix bus processor",
   "tagline": "A glue compressor with stepped ratios, auto release, console colour and stereo width, built for the stereo bus.",
   "what": "The compressor, colour and width of a mix-bus insert. The compressor is feed-forward in the log domain, fully linked so the image never moves, with the four stepped ratios of classic bus practice and a program-dependent auto release. After it come an oversampled line-transformer colour stage with a sagging supply and a mid/side width control.",
   "when": [

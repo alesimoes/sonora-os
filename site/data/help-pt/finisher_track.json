@@ -1,5 +1,5 @@
 {
-  "title": "AS-TRACK FINISHER finalizador por instrumento",
+  "title": "Sonora Finisher Track finalizador por instrumento",
   "tagline": "O motor do Finisher para uma faixa, com um perfil por instrumento.",
   "what": "O Finisher para um instrumento. O operador escolhe o perfil (Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads). É mais leve que o do master: uma análise da soma dos canais, uma curva para os dois canais, uma decisão a cada quarto hop, sem teto de saída.",
   "when": [

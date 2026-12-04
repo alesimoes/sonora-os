@@ -59,7 +59,7 @@ Rectangle {
     // "Mix Balance..." in the group controls (ADR-0315).
     signal mixBalanceRequested()
     signal masterAssistantRequested()
-    // The loudness screen's "AS-LOUDNESS...": the monitor window on the master.
+    // The loudness screen's "Sonora Loudness...": the monitor window on the master.
     signal loudnessMonitorRequested()
     signal vocalGlueRequested(int track)
     signal groupMenuRequested(int group, Item at)

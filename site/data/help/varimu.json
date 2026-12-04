@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "varimu",
-  "name": "AS-VARI-MU",
-  "product": "AS-VARI-MU",
+  "name": "Sonora Vari-Mu",
+  "product": "Sonora Vari-Mu",
   "family": "Dynamics",
-  "title": "AS-VARI-MU variable-mu compressor",
+  "title": "Sonora Vari-Mu variable-mu compressor",
   "tagline": "A soft-knee tube compressor for glue on a mix bus or a smooth vocal level.",
   "what": "A variable-mu compressor in our own generic circuit values: a push-pull remote-cutoff gain cell whose grid bias is the control voltage, a rectifier and RC network making that voltage, and an optional output transformer. There is no ratio control; the cell curve is the ratio: a soft knee of about 1.3:1 near the threshold, 2:1 at 6 dB of reduction, 6:1 at 12 dB and nearly limiting past 20 dB.",
   "when": [

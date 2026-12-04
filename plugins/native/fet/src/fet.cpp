@@ -41,7 +41,7 @@ const ParamInfo kParams[kParamCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, true, false, "%.0f", kQualities, 3},
 };
 
-const Descriptor kDesc = {"org.sonora.fet", "AS-1175", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
+const Descriptor kDesc = {"org.sonora.fet", "Sonora 1176", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
 
 // The ratio, attack and release reach the circuit at this rate (base-rate
 // samples): each is a smoothed resistance or tap, and the rest point is

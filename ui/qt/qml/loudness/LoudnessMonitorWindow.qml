@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-LOUDNESS (ADR-0354, docs/design/loudness-monitor.md): the loudness and
+// Sonora Loudness (ADR-0354, docs/design/loudness-monitor.md): the loudness and
 // stereo monitor in a window of its own, floating over the Edit or the Mix
 // window like the Mix Assistant. The header drags it, the corner at the foot
 // resizes it, the cross closes it (and puts the engine's tap back to Off, which
@@ -97,7 +97,7 @@ Rectangle {
         Text {
             id: title
             anchors { left: parent.left; leftMargin: Theme.space3; verticalCenter: parent.verticalCenter }
-            text: "AS-LOUDNESS"
+            text: "SONORA LOUDNESS"
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold; letterSpacing: 1.5 }
         }

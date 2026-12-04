@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "tonaltrim",
   "name": "Sonora Tonal Trim",
-  "product": "AS-TONAL TRIM",
+  "product": "Sonora Tonal Trim",
   "family": "Mastering",
-  "title": "AS-TONAL TRIM adaptive tonal balance",
+  "title": "Sonora Tonal Trim adaptive tonal balance",
   "tagline": "A few gentle dB toward a target tonal balance, applied by a linear-phase filter.",
   "what": "An insert for the Master, placed last before the limiter, that moves the 24-band spectrum by at most a few dB toward a target tonal balance. It is adaptive DSP, not a loudness tool: an analysis steers deciders that drive a linear-phase FIR.",
   "when": [

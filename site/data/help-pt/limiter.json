@@ -1,5 +1,5 @@
 {
-  "title": "AS-LIMITER: limiter true-peak",
+  "title": "Sonora Limiter: limiter true-peak",
   "tagline": "Um teto transparente para masters e buses: nada passa do nível definido, nem mesmo entre as amostras.",
   "what": "Um limiter com look-ahead e detecção true-peak 4x (ITU-R BS.1770-5 Anexo 2) e um mínimo deslizante sobre o look-ahead, que faz uma rampa de ganho triangular terminar antes de cada pico. Um segundo true-peak guard (detecção 8x, look-ahead de 1 ms) faz o ceiling se manter em um medidor BS.1770 e em uma referência 16x.",
   "when": [

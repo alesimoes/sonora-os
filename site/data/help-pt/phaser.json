@@ -1,5 +1,5 @@
 {
-  "title": "AS-PHASER phaser e flanger",
+  "title": "Sonora Phaser phaser e flanger",
   "tagline": "Notches em varredura: um phaser clássico com 2 a 12 estágios, ou um flanger.",
   "what": "Um processador com dois modos. O phaser é uma cascata de 2 a 12 estágios allpass de primeira ordem cuja frequência de quebra varre exponencialmente em torno de um centro; os notches surgem onde a fase atinge um múltiplo ímpar de 180 graus em relação ao sinal seco. O flanger é um delay curto varrido exponencialmente, somado ao sinal seco.",
   "when": [

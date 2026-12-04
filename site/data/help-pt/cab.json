@@ -1,5 +1,5 @@
 {
-  "title": "AS-CAB caixa de alto-falante",
+  "title": "Sonora Cabinet caixa de alto-falante",
   "tagline": "Carregue uma resposta ao impulso e toque através de uma caixa de alto-falante com latência zero.",
   "what": "Uma resposta ao impulso mono convoluída com a entrada por um convolver particionado de latência zero, a mesma resposta em todos os canais. A resposta é um dado, carregado por uma thread de controle e trocada com um fade curto.",
   "when": [

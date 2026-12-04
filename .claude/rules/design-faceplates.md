@@ -13,4 +13,4 @@
   between PRs and outran the command cap; `docs/images/sonora-ui-*.png` is ignored.
 - Specs flow `visual-designer` -> `ui-engineer` / `dsp-engineer`
   (skill `faceplate-design`).
-- Owner, 2026-12-01: plugin and faceplate names use the `AS-` series (AS-2A, AS-1175, AS-EQ, AS-BUS COMPRESSOR...), after the classic units each one takes after. Never the original maker's name, logo or artwork on a panel; the layout, control types and colour mood are what we take.
+- Owner, 2026-12-04 (replaces the 2026-12-01 `AS-` series): plugin and faceplate names use `Sonora <Name>`, like every other native (Sonora EQ, Sonora 2A, Sonora 1176, Sonora Tube EQ, Sonora Bus Compressor, Sonora Tape, Sonora Vari-Mu...); a panel may print it in capitals (SONORA 2A). Plugin ids, URIs and UIDs never change with a name. Still never the original maker's name, logo or artwork on a panel; the layout, control types and colour mood are what we take.

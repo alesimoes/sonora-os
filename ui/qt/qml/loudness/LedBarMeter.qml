@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A horizontal LED bar of the AS-LOUDNESS faceplate for one loudness reading
+// A horizontal LED bar of the Sonora Loudness faceplate for one loudness reading
 // (momentary or short-term), the scale in LUFS from `lo` to `hi`, a white tick
 // at the target and the tolerance as the green stretch: segments under the
 // target band are blue, within it green, over it amber, 3 LU over it red.

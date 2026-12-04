@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "tonematch_drum",
   "name": "Sonora Tone Match Drum",
-  "product": "AS-DRUM MATCH",
+  "product": "Sonora Tone Match Drum",
   "family": "Guitar and amp",
-  "title": "AS-DRUM MATCH kick and snare tone match",
+  "title": "Sonora Tone Match Drum kick and snare tone match",
   "tagline": "Move a kick or snare toward a reference with a fitted shape and timbre.",
   "what": "The real-time half of the kick/snare tone match: input gain, a Shape stage of our own DSP (gate, transient, compressor, four bells, saturator), a Timbre stage (a fitted network or its eco LSTM) and a four-band trim. Mono at heart, like a drum microphone.",
   "when": [

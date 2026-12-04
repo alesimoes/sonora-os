@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "delay",
   "name": "Sonora Delay",
-  "product": "AS-ECHO",
+  "product": "Sonora Delay",
   "family": "Time and space",
-  "title": "AS-ECHO tape-style stereo delay",
+  "title": "Sonora Delay tape-style stereo delay",
   "tagline": "A stereo delay in milliseconds or note values, with filtered feedback and ping-pong.",
   "what": "A stereo delay with times in milliseconds or as note values (straight, dotted, triplet) synced to the host tempo, or to the Tempo parameter when the host gives none. Feedback passes through a high-pass and a low-pass in the loop; ping-pong cross-feeds the channels.",
   "when": [

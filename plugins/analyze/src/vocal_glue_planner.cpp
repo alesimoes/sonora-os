@@ -18,7 +18,7 @@ struct PluginName {
     const char* id;
     const char* name;
 };
-constexpr PluginName kNames[] = {{"eq", "AS-EQ"},         {"deesser", "Sonora De-esser"},
+constexpr PluginName kNames[] = {{"eq", "Sonora EQ"},         {"deesser", "Sonora De-esser"},
                                  {"compressor", "Sonora Compressor"}, {"saturator", "Sonora Saturator"},
                                  {"vocal_balance", "Sonora Vocal Balance"}, {"reverb", "Sonora Reverb"},
                                  {"delay", "Sonora Delay"}};
@@ -228,7 +228,7 @@ void add_cuts(Builder& b, const std::vector<BedCut>& cuts) {
         op.track = t->id;
         op.insert = b.next++;
         if (!slots.take(op.slot)) {
-            b.note("AS-EQ", "no free insert slot on " + t->name + ": the cut is not added");
+            b.note("Sonora EQ", "no free insert slot on " + t->name + ": the cut is not added");
             continue;
         }
         op.plugin = plugin_ref("eq");

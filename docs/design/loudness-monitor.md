@@ -1,4 +1,4 @@
-# AS-LOUDNESS - visual and binding spec (slice C)
+# Sonora Loudness - visual and binding spec (slice C)
 
 Plan: `planning/plans/loudness-monitor.md`. Decision: ADR-0354. Rules:
 `.claude/rules/design-faceplates.md`.
@@ -8,7 +8,7 @@ goniometer's render cost is the ADR's open measurement.
 
 Original drawing: no photo, screenshot, logo or font file is added, and no
 maker, brand or model number appears in code, strings or docs. The unit is the
-**AS-LOUDNESS**; the owner's references were the feature set and the general
+**Sonora Loudness**; the owner's references were the feature set and the general
 look of a hardware loudness meter only. Colours are the theme's tone tokens
 for state (`Theme.accent`, `toneWithin`, `caution`, `alarm`) and the dark
 faceplate's own greys and amber for the lettering and the lit figures.
@@ -19,7 +19,7 @@ faceplate's own greys and amber for the lettering and the lit figures.
 Edit or the Mix window like the Mix Assistant, `z: 8`, hosted by a Loader in
 `Main.qml` that is active only while the window is open.
 
-- Header (36 px): the title `AS-LOUDNESS`, the source selector, the cross.
+- Header (36 px): the title `Sonora Loudness`, the source selector, the cross.
   Dragging the header moves the window, kept inside the main window.
 - Corner grip at the foot: resizes, minimum 760 x 520, kept inside the main
   window. The Loader keeps place and size while the program runs; they are
@@ -29,8 +29,8 @@ Edit or the Mix window like the Mix Assistant, `z: 8`, hosted by a Loader in
 - A held notice under the header (red surface, `Theme.alarmSurface`) shows
   a refusal until the model clears it, and "not available in this build"
   when no monitor model is wired. It is never the 2.5 s status line.
-- Opens from Setup > AS-LOUDNESS (the app has no Window menu; the floating
-  windows are in Setup), from the loudness screen's "AS-LOUDNESS..." button
+- Opens from Setup > Sonora Loudness (the app has no Window menu; the floating
+  windows are in Setup), from the loudness screen's "Sonora Loudness..." button
   (master), and from the Track menu's "Monitor loudness" (that track).
 
 ## 2. The faceplate

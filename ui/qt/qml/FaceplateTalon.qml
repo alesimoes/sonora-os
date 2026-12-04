@@ -40,7 +40,7 @@ FacePanel {
     Rectangle { x: 326; y: 8; width: 142; height: 150; radius: 3; color: "transparent"; border.color: "#8d9093" }
     Text {
         x: 66; y: 13
-        text: "AS-1175"; color: talon.ink
+        text: "SONORA 1176"; color: talon.ink
         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
     }
     Text {
@@ -160,7 +160,7 @@ FacePanel {
     }
     Text {
         x: 502; y: 143
-        text: "AS-1175"; color: talon.white
+        text: "SONORA 1176"; color: talon.white
         font { family: Theme.fontFamily; pixelSize: 15; weight: Font.Black; letterSpacing: 2.4 }
     }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-ECHO: the faceplate of our delay (plugins/native/delay), drawn as a
+// Sonora Delay: the faceplate of our delay (plugins/native/delay), drawn as a
 // head-based tape echo: two reels, the tape over its guides and the head
 // block above, then the controls in two engraved groups. DELAY TIME holds the
 // time of each side (a knob, or a note value when SYNC is on), LINK (the
@@ -123,10 +123,11 @@ FacePanel {
 
     // The name plate.
     Text {
-        x: 46; y: 20; text: "AS-ECHO"; color: echo.ink
-        font { family: Theme.fontFamily; pixelSize: 30; weight: Font.Black; letterSpacing: 1.5 }
+        id: echoName
+        x: 46; y: 26; text: "SONORA DELAY"; color: echo.ink
+        font { family: Theme.fontFamily; pixelSize: 22; weight: Font.Black; letterSpacing: 1.5 }
     }
-    Rectangle { x: 48; y: 60; width: 150; height: 1.5; color: echo.ink }
+    Rectangle { x: 48; y: 60; width: echoName.implicitWidth; height: 1.5; color: echo.ink }
     Text {
         x: 48; y: 67; text: "TAPE ECHO"; color: echo.ink
         font { family: Theme.fontFamily; pixelSize: 11; weight: Font.DemiBold; letterSpacing: 2.4 }

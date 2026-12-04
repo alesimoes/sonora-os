@@ -23,7 +23,7 @@ std::string fmt(const char* f, double a, double b = 0.0, double c = 0.0) {
 
 const PluginRef kVocalBalance{PluginFormat::Lv2, "urn:sonora:native:vocal_balance", "Sonora Vocal Balance", "1"};
 const PluginRef kDeesser{PluginFormat::Lv2, "urn:sonora:native:deesser", "Sonora De-esser", "1"};
-const PluginRef kEq{PluginFormat::Lv2, "urn:sonora:native:eq", "AS-EQ", "1"};
+const PluginRef kEq{PluginFormat::Lv2, "urn:sonora:native:eq", "Sonora EQ", "1"};
 
 bool has_plugin(const TrackEdit& t, const PluginRef& p) {
     for (const Insert& i : t.inserts) {
@@ -86,7 +86,7 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
         std::sort(over.begin(), over.end(), [](const VocalZone& x, const VocalZone& y) { return x.excess_db > y.excess_db; });
         if (over.size() > 3) over.resize(3);
         if (!over.empty() && has_plugin(*track, kEq)) {
-            plan.notes.push_back({"AS-EQ", "already on this track: not adjusted"});
+            plan.notes.push_back({"Sonora EQ", "already on this track: not adjusted"});
         } else if (!over.empty()) {
             AddInsert op;
             op.track = track_;
@@ -107,7 +107,7 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
             if (take_slot(op.slot)) {
                 plan.steps.push_back({op, "Cut broad zones with Sonora EQ", why, {}});
             } else {
-                plan.notes.push_back({"AS-EQ", "the track has no free insert slot: not added"});
+                plan.notes.push_back({"Sonora EQ", "the track has no free insert slot: not added"});
             }
         }
     }

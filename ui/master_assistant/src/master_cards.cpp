@@ -28,7 +28,7 @@ struct Slot {
     const char* pruned_reason;
 };
 constexpr Slot kSlots[] = {
-    {"eq", "Corrective EQ", "AS-EQ", "0 dB, nothing to cut"},
+    {"eq", "Corrective EQ", "Sonora EQ", "0 dB, nothing to cut"},
     {"multiband", "Multiband", "Sonora Multiband", "no band swings: nothing to compress"},
     {"imager", "Imager", "Sonora Imager", "width 100 %, nothing to narrow"},
     {"mastering", "Mastering console", "Sonora Mastering Console", "the console always holds the ceiling"},

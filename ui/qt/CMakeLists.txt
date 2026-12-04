@@ -368,7 +368,7 @@ target_link_libraries(sonora_ui_update_core PUBLIC sonora_update Qt6::Network)
 sonora_ui_library(sonora_ui_update QT SOURCES src/update_host.h src/update_host.cpp)
 target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_session PRIVATE sonora_version)
 
-# AS-LOUDNESS window (ADR-0354, slice C): its QML, in the same qrc as the rest.
+# Sonora Loudness window (ADR-0354, slice C): its QML, in the same qrc as the rest.
 list(APPEND SONORA_UI_QML_FILES
   qml/loudness/AlarmLedRow.qml qml/loudness/AsLoudnessFaceplate.qml qml/loudness/BalanceBar.qml
   qml/loudness/CorrelationNeedle.qml qml/loudness/DynamicsGraphView.qml qml/loudness/GoniometerView.qml

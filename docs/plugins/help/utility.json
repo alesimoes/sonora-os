@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "utility",
   "name": "Sonora Utility",
-  "product": "AS-UTILITY",
+  "product": "Sonora Utility",
   "family": "Stereo and utility",
-  "title": "AS-UTILITY gain and polarity",
+  "title": "Sonora Utility gain and polarity",
   "tagline": "The housekeeping at the head of a chain: gain, polarity, swap, balance, width, mono and DC.",
   "what": "Gain, polarity per channel, left/right swap, balance, mid/side width, mono sum and a 5 Hz DC blocker. Every switch is a smoothed weight, so flipping one is a 10 ms crossfade, never a click. At its defaults the processor is bit-exact.",
   "when": [

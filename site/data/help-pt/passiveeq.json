@@ -1,5 +1,5 @@
 {
-  "title": "AS-PASSIVE EQ equalizador de programa",
+  "title": "Sonora Tube EQ equalizador de programa",
   "tagline": "Boosts e cortes amplos e musicais de uma rede passiva: adicione peso e ar sem aspereza.",
   "what": "A rede de boost e corte de um equalizador de programa passivo, com um estágio opcional de make-up com ferro. A arquitetura é a publicada; os valores são nossos e genéricos. O boost e o corte de baixa frequência são dois caminhos separados que atuam juntos: o corner do shelf de corte fica acima do boost, então ajustes iguais dão uma elevação embaixo e uma queda acima dela. O boost de agudos é uma ressonância com largura de banda variável; o corte de agudos é um shelf.",
   "when": [

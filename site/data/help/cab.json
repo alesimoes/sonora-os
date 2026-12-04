@@ -2,9 +2,9 @@
   "schema": 1,
   "native": "cab",
   "name": "Sonora Cabinet",
-  "product": "AS-CAB",
+  "product": "Sonora Cabinet",
   "family": "Guitar and amp",
-  "title": "AS-CAB speaker cabinet",
+  "title": "Sonora Cabinet speaker cabinet",
   "tagline": "Load an impulse response and play through a speaker cabinet with zero latency.",
   "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. The response is data, loaded by a control thread and swapped in with a short fade.",
   "when": [

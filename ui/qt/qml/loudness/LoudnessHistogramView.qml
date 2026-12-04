@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The AS-LOUDNESS histogram: how long the monitored source spent at each
+// The Sonora Loudness histogram: how long the monitored source spent at each
 // short-term loudness, in 0.5 LU bins over the integrated window. The x axis
 // is LUFS, the bar height the share of the time in that bin (percent of the
 // whole, the tallest bar sets the scale). The target is the white line, its
