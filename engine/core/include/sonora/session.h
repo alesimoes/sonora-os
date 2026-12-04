@@ -1139,7 +1139,8 @@ private:
     uint64_t punch_count_ = 0;
     // This block's: the running take's range, kWholeTake, or kNoCapture.
     const PunchRecord* punch_ = &kWholeTake;
-    // The running take's L, latched from input_latency_ at its first block;
+    // The running take's L plus compensation, latched from
+    // take_latency_total_ at its first block;
     // 0 for a loop take, whose wraps carry L instead. Its capture range on
     // the playhead: the timeline range plus that, saturating at kOpenEnd.
     uint64_t take_latency_ = 0;
@@ -1439,6 +1440,10 @@ private:
     // ordered before the next take's publication, which the take's first
     // block reads it after.
     std::atomic<uint32_t> input_latency_{0};
+    // The running take's L plus the plan's compensation, as begin_take()
+    // latched them; a loop take's is its LoopRange::latency. Stored before
+    // the take's publication, read by its first block.
+    std::atomic<uint32_t> take_latency_total_{0};
     std::unique_ptr<LatencyProbe> probe_;
     std::unique_ptr<DevicePad> device_pad_;
     std::unique_ptr<Click> click_;

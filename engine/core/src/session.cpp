@@ -748,6 +748,27 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
     const uint64_t origin = transport_->playhead();
     // Pro Tools counts off only a take started from stop.
     const bool count_off = click_->count_off() && transport_->state() == TransportState::Stopped;
+    // The performer plays to the mix, which reaches the outputs the plan's
+    // compensation after the playhead passed it (ADR-0305), so a take is
+    // placed that much earlier as well as by L (ADR-0019, update
+    // 2026-12-03). Latched once, here, on the control thread that publishes
+    // and reclaims the plans, and handed to the audio thread through
+    // take_latency_total_, stored before the transport's Recording store
+    // releases it: the capture, the files' Description, the wrap sidecar and
+    // ClosedTake::latency then carry one figure. Read on each side from its
+    // own plan, a plan published in between would split them.
+    const PlaybackPlan* playing = plans_->current();
+    const uint32_t pdc = playing != nullptr ? playing->compensation_frames : 0;
+    const auto heard = [pdc](uint32_t l) {
+        return l > UINT32_MAX - pdc ? UINT32_MAX : l + pdc;
+    };
+    LoopRange heard_loop{};
+    if (loop != nullptr) {
+        heard_loop = *loop;
+        heard_loop.latency = heard(loop->latency);
+        loop = &heard_loop;
+    }
+    const uint32_t take_latency = loop != nullptr ? loop->latency : heard(input_latency());
 
     if (take_number < 1 || take_number > kMaxTake) {
         const std::string why =
@@ -813,7 +834,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
             w.set_description(
                 take_description(take_number, t->document_id(), session_name_, range, loop,
                                  session_id_,
-                                 loop != nullptr ? loop->latency : input_latency()));
+                                 take_latency));
             if (!w.open(file, cfg_.sample_rate, t->channels(), cfg_.format, origin)) {
                 err = errno;
             } else if (loop != nullptr &&
@@ -931,7 +952,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
     c.take.loop_wraps = 0;
     c.take.origin = kNoOrigin;
     c.take.end = kNoOrigin;
-    c.take.latency = loop != nullptr ? loop->latency : input_latency();
+    c.take.latency = take_latency;
     recording_take_ = take_number;
     loop_running_ = loop != nullptr;
     if (loop != nullptr) {
@@ -943,6 +964,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
     // Ordered before the audio thread can see the take by the store below,
     // so the take's first block finds no origin and sets it.
     take_origin_.store(kNoOrigin, std::memory_order_relaxed);
+    take_latency_total_.store(take_latency, std::memory_order_relaxed);
     punch_passed_.store(0, std::memory_order_relaxed);
     loop_wraps_.store(0, std::memory_order_relaxed);
     // A roll's end, left from a range played before this take, would stop
@@ -1385,10 +1407,11 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     const uint64_t playhead = transport_->playhead();
     const bool first = recording && !take_started;
     if (first) {
-        // Fixed for the take: set_input_latency() refuses while one runs.
+        // Fixed for the take: L plus the plan's compensation, as
+        // begin_take() latched them (ADR-0019, update 2026-12-03).
         take_latency_ = punch_->loop_to > punch_->loop_from
                             ? 0
-                            : input_latency_.load(std::memory_order_relaxed);
+                            : take_latency_total_.load(std::memory_order_relaxed);
     }
     // The input that lines up with timeline frame t arrives at playhead
     // t + L, so the take's timeline range is captured that much later.
@@ -1611,7 +1634,11 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     // The click counts timeline frames at speed 1; off-speed it is silent
     // rather than wrong (ADR-0033 ยง3).
     if (plan_valid_ && !vs_on_) {
-        click_->render(*plan, block, rolling, playhead, play_until_, loop_from_, loop_to_);
+        // Behind the playhead by the plan's compensation, as the mix is
+        // heard, so the performer's click lines up with it (ADR-0019,
+        // update 2026-12-03).
+        click_->render(*plan, block, rolling, playhead, play_until_, loop_from_, loop_to_,
+                       plan->compensation_frames);
     }
     // After the mix, on the monitor outputs only; a count-off is a take
     // starting, so it ends the preview too (ADR-0260 ง5).

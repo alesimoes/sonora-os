@@ -173,3 +173,28 @@ machine file (tests point it into their own folder; "" keeps nothing).
   Measure and Cancel, the result in the probe's words, the source, and a
   manual entry. A refusal is held in the window until the next action, not
   only on the status line.
+
+## Update, 2026-12-03: takes compensate L plus PDC; the click follows PDC
+
+Owner bug: a take recorded in a session with latent inserts landed late
+against what was playing. The performer plays to the mix, and the mix
+reaches the outputs the plan's compensation (`PlaybackPlan::compensation_frames`,
+the latency at HardwareOut) after the playhead passed it (ADR-0305). L alone
+leaves the take that much late.
+
+- **Takes.** A plain, punched or loop take is placed by L plus the
+  compensation of the plan playing when it starts, fixed for the take as L
+  is. `Session::begin_take()` latches the total on the control thread, the
+  thread that publishes and reclaims the plans, and hands it to the audio
+  thread through an atomic stored before the transport's Recording store, so
+  the capture range, the files' Description (recovery's `said.latency`), the
+  wrap sidecar, `ClosedTake::latency` and the source's
+  `latency_compensation` carry one figure. A loop take's `LoopRange::latency`
+  carries the total. A plan published mid-take does not move the take.
+- **Click.** The click and the count-off sound the plan's compensation after
+  the timeline frame they mark, as the mix does: the click renders the
+  timeline that far behind the playhead, silent for that long after a roll
+  starts or locates, wrapping with a playback loop; the count-off's beats
+  move by it while its hold and the take's start stay where they were.
+- **Monitoring** is unchanged (§3). With no compensation every placement and
+  every click is where it was.

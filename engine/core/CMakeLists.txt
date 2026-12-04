@@ -176,6 +176,15 @@ add_executable(test_latency_probe tests/test_latency_probe.cpp)
 target_link_libraries(test_latency_probe PRIVATE sonora_core sonora_backend_fake)
 add_test(NAME latency_probe COMMAND test_latency_probe)
 
+# Takes and the click under the plan's compensation (ADR-0019, update
+# 2026-12-03): takes placed by L plus PDC, the click heard with the mix.
+add_executable(test_take_pdc tests/test_take_pdc.cpp)
+target_link_libraries(test_take_pdc PRIVATE sonora_core)
+add_test(NAME take_pdc COMMAND test_take_pdc)
+add_executable(test_click_pdc tests/test_click_pdc.cpp)
+target_link_libraries(test_click_pdc PRIVATE sonora_core)
+add_test(NAME click_pdc COMMAND test_click_pdc)
+
 # Punch points inside a block (timeline-model.md, "Punch in"): capture opened
 # and closed at the frame, Auto monitoring crossfaded at the punch points,
 # every other monitor switch ramped.

@@ -106,6 +106,7 @@ bool Click::begin_block(const Transport::Word& word, bool usable) noexcept SONOR
     }
     const bool recording = word.state == TransportState::Recording;
     if (counting_off_ && !(usable && recording && word.start == start_)) counting_off_ = false;
+    if (tail_ && !(usable && recording && word.start == start_)) tail_ = false;
     // Posted before the take's store, so a block may drain it while the
     // word is still Stopped: it waits for its take. Any other take means
     // its own was never seen, and it is dropped.
@@ -127,8 +128,8 @@ bool Click::begin_block(const Transport::Word& word, bool usable) noexcept SONOR
 }
 
 void Click::render(const PlaybackPlan& plan, const backend::AudioBlock& block, bool rolling,
-                   uint64_t playhead, uint32_t frames, uint64_t loop_from,
-                   uint64_t loop_to) noexcept SONORA_RT {
+                   uint64_t playhead, uint32_t frames, uint64_t loop_from, uint64_t loop_to,
+                   uint32_t lag) noexcept SONORA_RT {
     out_[0] = plan.click_out[0];
     out_[1] = plan.click_out[1];
     done_ = 0;
@@ -136,24 +137,62 @@ void Click::render(const PlaybackPlan& plan, const backend::AudioBlock& block, b
     ramp_to_ = level();
     ramp_frames_ = nframes != 0 ? nframes : 1;
     if (counting_off_) {
-        if (!set_up_) start_count_off(plan, point_now_ == kAtPlayhead ? playhead : point_now_, nframes);
-        if (set_up_) count_off_beats(block, nframes);
-    } else if (rolling && on() && plan.click_count != 0) {
-        const bool looped = loop_to > loop_from;
-        uint64_t t = playhead;
-        for (uint32_t off = 0; off < frames;) {
-            uint32_t span = frames - off;
-            if (looped && t < loop_to && t + span > loop_to) span = static_cast<uint32_t>(loop_to - t);
-            timeline(plan, block, t, off, span);
-            off += span;
-            t += span;
-            if (looped && t == loop_to) t = loop_from;
+        if (!set_up_) {
+            start_count_off(plan, point_now_ == kAtPlayhead ? playhead : point_now_, nframes, lag);
         }
+        if (set_up_) count_off_beats(block, nframes);
+        expect_ = ~uint64_t{0};
     } else {
-        cursor_.at = ~uint64_t{0};
+        // Its beats all fall before the take's first, `lag` into the roll.
+        if (tail_) count_off_beats(block, nframes);
+        if (rolling && on() && plan.click_count != 0) {
+            rolling_beats(plan, block, playhead, frames, loop_from, loop_to, lag);
+        } else {
+            cursor_.at = ~uint64_t{0};
+            expect_ = ~uint64_t{0};
+        }
     }
     sound_to(block, nframes);
     applied_ = ramp_to_;
+}
+
+void Click::rolling_beats(const PlaybackPlan& plan, const backend::AudioBlock& block,
+                          uint64_t playhead, uint32_t frames, uint64_t loop_from,
+                          uint64_t loop_to, uint32_t lag) noexcept SONORA_RT {
+    const bool looped = loop_to > loop_from;
+    if (playhead != expect_) {
+        roll_from_ = playhead;
+        wrapped_ = false;
+    }
+    uint32_t off = 0;
+    uint64_t t = playhead;
+    if (!wrapped_ && playhead - roll_from_ < lag) {
+        // The mix is still silent here: what it plays from the roll's start
+        // is heard only `lag` frames on.
+        const uint64_t quiet = lag - (playhead - roll_from_);
+        off = quiet >= frames ? frames : static_cast<uint32_t>(quiet);
+        t = roll_from_;
+    } else if (wrapped_ && playhead - loop_from < lag) {
+        // Heard behind a wrap: still the end of the pass before it.
+        const uint64_t back = lag - (playhead - loop_from);
+        t = back <= loop_to - loop_from ? loop_to - back : loop_from;
+    } else {
+        t = playhead - lag;
+    }
+    while (off < frames) {
+        uint32_t span = frames - off;
+        if (looped && t < loop_to && t + span > loop_to) span = static_cast<uint32_t>(loop_to - t);
+        timeline(plan, block, t, off, span);
+        off += span;
+        t += span;
+        if (looped && t == loop_to) t = loop_from;
+    }
+    uint64_t next = playhead + frames;
+    if (looped && playhead < loop_to && next >= loop_to) {
+        next = loop_from + (next - loop_to);
+        wrapped_ = true;
+    }
+    expect_ = next;
 }
 
 void Click::seek(const PlaybackPlan& plan, uint64_t t) noexcept SONORA_RT {
@@ -223,11 +262,13 @@ void Click::timeline(const PlaybackPlan& plan, const backend::AudioBlock& block,
     cursor_.at = t + n;
 }
 
-void Click::start_count_off(const PlaybackPlan& plan, uint64_t point,
-                            uint32_t nframes) noexcept SONORA_RT {
+void Click::start_count_off(const PlaybackPlan& plan, uint64_t point, uint32_t nframes,
+                            uint32_t lag) noexcept SONORA_RT {
     // A block of no frames cannot place the lead: wait for one that has some.
     if (nframes == 0) return;
     set_up_ = true;
+    off_lag_ = lag;
+    tail_ = false;
     elapsed_ = 0;
     next_ = 0;
     lead_ = 0;
@@ -271,7 +312,7 @@ void Click::start_count_off(const PlaybackPlan& plan, uint64_t point,
 void Click::count_off_beats(const backend::AudioBlock& block, uint32_t nframes) noexcept SONORA_RT {
     const uint64_t end = elapsed_ + nframes;
     while (next_ < seg_.beats) {
-        const uint64_t f = lead_ + static_cast<uint64_t>(click_beat_frame(seg_, next_));
+        const uint64_t f = lead_ + off_lag_ + static_cast<uint64_t>(click_beat_frame(seg_, next_));
         if (f >= end) break;
         trigger(block, static_cast<uint32_t>(f - elapsed_), next_ % seg_.beats_per_bar == 0);
         ++next_;
@@ -282,6 +323,7 @@ void Click::count_off_beats(const backend::AudioBlock& block, uint32_t nframes) 
         counting_off_ = false;
         counting_.store(false, std::memory_order_relaxed);
     }
+    tail_ = !counting_off_ && next_ < seg_.beats;
 }
 
 void Click::sound_to(const backend::AudioBlock& block, uint32_t until) noexcept SONORA_RT {

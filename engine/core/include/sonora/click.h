@@ -82,10 +82,13 @@ public:
     bool begin_block(const Transport::Word& word, bool usable) noexcept SONORA_RT;
     // After the mix. `playhead` is the block's, locates applied; `frames`
     // the frames it rolls (to the roll's end); [loop_from, loop_to) the
-    // range it wraps at, [0, 0) for none.
+    // range it wraps at, [0, 0) for none. `lag`: the plan's compensation,
+    // how far behind the playhead the mix is heard; the click sounds the
+    // timeline that far back, silent for `lag` frames after a roll starts
+    // or locates, as the mix is (ADR-0019, update 2026-12-03).
     void render(const PlaybackPlan& plan, const backend::AudioBlock& block, bool rolling,
-                uint64_t playhead, uint32_t frames, uint64_t loop_from,
-                uint64_t loop_to) noexcept SONORA_RT;
+                uint64_t playhead, uint32_t frames, uint64_t loop_from, uint64_t loop_to,
+                uint32_t lag = 0) noexcept SONORA_RT;
 
 private:
     struct CountOffRecord {
@@ -108,7 +111,12 @@ private:
     // The beats in timeline [t, t + n), which the block plays from `off`.
     void timeline(const PlaybackPlan& plan, const backend::AudioBlock& block, uint64_t t,
                   uint32_t off, uint32_t n) noexcept SONORA_RT;
-    void start_count_off(const PlaybackPlan& plan, uint64_t playhead, uint32_t nframes) noexcept SONORA_RT;
+    void start_count_off(const PlaybackPlan& plan, uint64_t playhead, uint32_t nframes,
+                         uint32_t lag) noexcept SONORA_RT;
+    // The timeline beats of a rolling block, `lag` frames behind it.
+    void rolling_beats(const PlaybackPlan& plan, const backend::AudioBlock& block,
+                       uint64_t playhead, uint32_t frames, uint64_t loop_from, uint64_t loop_to,
+                       uint32_t lag) noexcept SONORA_RT;
     void count_off_beats(const backend::AudioBlock& block, uint32_t nframes) noexcept SONORA_RT;
     // The voice into the click outputs, from where it stopped to `until`.
     void sound_to(const backend::AudioBlock& block, uint32_t until) noexcept SONORA_RT;
@@ -136,6 +144,12 @@ private:
     float ramp_to_ = 1.0f;
     uint32_t ramp_frames_ = 1;
     Cursor cursor_;
+    // The playhead the next rolling block starts at if nothing locates it;
+    // where the roll, or the last locate, started; and whether it has
+    // wrapped at a loop's end since, so its lagged timeline wraps too.
+    uint64_t expect_ = ~uint64_t{0};
+    uint64_t roll_from_ = 0;
+    bool wrapped_ = false;
     // A count-off posted, not yet begun, for the take started as
     // `pending_start_`.
     bool pending_ = false;
@@ -157,6 +171,11 @@ private:
     uint64_t total_ = 0;
     uint64_t elapsed_ = 0;
     uint64_t next_ = 0;
+    // The compensation the count-off was laid out under: its beats sound
+    // that much later, as the take's first bar does, and those past its
+    // end (`tail_`) sound on into the take.
+    uint64_t off_lag_ = 0;
+    bool tail_ = false;
 };
 
 }  // namespace sonora
