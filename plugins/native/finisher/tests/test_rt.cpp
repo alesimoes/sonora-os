@@ -256,8 +256,10 @@ int test_latency() {
     std::printf("latency at 48 kHz: Finisher Live %u, High %u, Finisher Track %u samples\n", live->latency(),
                 high->latency(), track->latency());
     CHECK(track->latency() == 256);                  // hop + half the 256-tap FIR
-    CHECK(live->latency() > 256 && live->latency() <= 256 + 96);  // + the ceiling's look-ahead
-    CHECK(high->latency() - live->latency() == 1280 - 256);       // High's FIR and look-ahead
+    // The Master's core: hop + half its 1024-tap FIR (config.h), then the
+    // ceiling's look-ahead; High keeps its 1280 by a shorter look-ahead.
+    CHECK(live->latency() > 640 && live->latency() <= 640 + 96);
+    CHECK(high->latency() - live->latency() == 1280 - 640);
     // Guard off keeps the same delay: latency never changes while playing.
     const std::uint32_t before = live->latency();
     live->set_param(kGuard, 0.0f);
