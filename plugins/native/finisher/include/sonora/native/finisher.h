@@ -12,7 +12,7 @@
 // finisher_track), the per-instrument variant.
 //
 // Latency (PDC), exact: the core's hop + half the FIR (+ High's look-ahead)
-// plus the ceiling's look-ahead. 328 samples Live and 1352 High at 48 kHz;
+// plus the ceiling's look-ahead. 712 samples Live and 1352 High at 48 kHz;
 // the Track variant 256. `quality` reconfigures: it applies at the next
 // prepare(), where the latency changes (ADR-0011 1.5).
 //

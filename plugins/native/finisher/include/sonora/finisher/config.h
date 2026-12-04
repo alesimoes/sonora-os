@@ -64,6 +64,10 @@ inline constexpr double kBalanceDeadZoneDb = 0.5;
 // it would lift noise, so the band's width is left alone.
 inline constexpr double kMonoBandDb = -40.0;
 
+// The Master's linear-phase FIR, in hops (config.cpp, lengthen_fir): 1024
+// taps at 48 kHz, so the bands under 200 Hz are realised, not smeared.
+inline constexpr std::uint32_t kMasterFirTapsPerHop = 8;
+
 enum class Quality : std::uint8_t { Live = 0, High = 1 };
 // Master: Mid/Side filtering, width, balance. Track: one curve for both
 // channels from one analysis of their sum, decided a quarter as often: the

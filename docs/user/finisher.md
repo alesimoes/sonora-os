@@ -134,7 +134,7 @@ The language follows the system's (Portuguese or English).
 ## Latency
 
 Exact and reported to the engine, so delay compensation is sample-accurate.
-At 48 kHz: Finisher Track 256 samples; Finisher 328 in Live and 1352 in
+At 48 kHz: Finisher Track 256 samples; Finisher 712 in Live and 1352 in
 High. Quality changes the latency, so it applies at the next prepare, never
 while playing.
 
@@ -157,6 +157,11 @@ panel draw them; a dedicated faceplate is not made yet.
   may read a little bright against Balanced. Pick Bright or Electronic, or
   load your own reference as the target file.
 - The instrument profiles are starting shapes, not measurements.
+- How far it moves the mix: a steady tonal error is corrected by Amount
+  times the profile's tonal weight (0.75 to 0.9), within the Range. At the
+  default 60 % that is about half the error; at 100 % about four fifths.
+  On a bounce of ours the residual error against the profile fell by 26 to
+  48 % at the defaults, depending on the profile.
 - It does not make a mix loud. Use the limiter before it.
 - The ceiling is sample-peak, not true-peak: inter-sample overs of a few
   tenths of a dB can pass. True peak is the limiter's job.

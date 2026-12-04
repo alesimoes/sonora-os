@@ -136,7 +136,7 @@ segue o do sistema (português ou inglês).
 ## Latência
 
 Exata e informada ao motor, então a compensação de atraso é precisa à
-amostra. Em 48 kHz: Finisher Track 256 amostras; Finisher 328 em Live e
+amostra. Em 48 kHz: Finisher Track 256 amostras; Finisher 712 em Live e
 1352 em High. Quality muda a latência, por isso só vale na próxima
 preparação, nunca tocando.
 
@@ -159,6 +159,11 @@ Trim os desenham; ainda não há faceplate dedicado.
   moderna pode ler um pouco brilhante contra Balanced. Escolha Bright ou
   Electronic, ou carregue a sua referência como arquivo de alvo.
 - Os perfis de instrumento são formas iniciais, não medições.
+- Quanto ele move a mix: um erro tonal estável é corrigido em Amount vezes
+  o peso tonal do perfil (0,75 a 0,9), dentro do Range. No padrão de 60 %
+  isso é cerca de metade do erro; em 100 %, cerca de quatro quintos. Num
+  bounce nosso o erro residual contra o perfil caiu de 26 a 48 % no padrão,
+  conforme o perfil.
 - Ele não deixa a mix alta. Use o limiter antes dele.
 - O teto é de pico de amostra, não true-peak: picos entre amostras de alguns
   décimos de dB podem passar. True peak é trabalho do limiter.

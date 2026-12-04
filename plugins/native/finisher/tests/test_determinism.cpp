@@ -86,7 +86,7 @@ int test_latency() {
         }
     }
     fin::FinisherCore live, high, track;
-    CHECK(live.prepare(kFs, 2, fin::Quality::Live, fin::Variant::Master) && live.latency() == 256);
+    CHECK(live.prepare(kFs, 2, fin::Quality::Live, fin::Variant::Master) && live.latency() == 640);
     CHECK(high.prepare(kFs, 2, fin::Quality::High, fin::Variant::Master) && high.latency() == 1280);
     CHECK(track.prepare(kFs, 2, fin::Quality::High, fin::Variant::Track) && track.latency() == 256);
     return 0;

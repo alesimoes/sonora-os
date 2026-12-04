@@ -39,6 +39,34 @@ ProfileRt sanitize(const ProfileRt& p) noexcept SONORA_RT {
     return o;
 }
 
+// The Master's FIR: kMasterFirTapsPerHop hops long (1024 taps at 48 kHz)
+// instead of Tonal Trim's 2 (256). A Hann-windowed frequency-sampling
+// design resolves about four of its bins (rate / taps each): 750 Hz wide at
+// 256 taps, so a correction asked at the 81 Hz band was realised as +0.8 dB
+// of +6 and spilled onto 142-215 Hz, and on a real mix the spectral
+// corrector cut the residual error by 21 % where its gains asked for about
+// twice that (measured 2026-12-04, see the commit). At 1024 taps the main
+// lobe is 190 Hz wide and the 81 Hz band moves +3.5 dB.
+//
+// High's look-ahead puts the cut on the event; it is shortened by what the
+// longer FIR already delays, so High keeps its total latency. Live's grows
+// by the extra taps / 2 (384 samples at 48 kHz). Track keeps Tonal Trim's
+// geometry: it sits on every track and its class C has no room for the
+// longer convolution.
+void lengthen_fir(tonaltrim::Geometry& g) noexcept {
+    const std::uint32_t taps = std::max(g.fir_taps, kMasterFirTapsPerHop * g.hop);
+    if (taps == g.fir_taps) return;
+    const std::uint32_t total = g.latency;
+    g.fir_taps = taps;
+    const std::uint32_t fixed = g.hop + taps / 2;
+    g.lookahead = (g.lookahead > 0 && total > fixed) ? total - fixed : 0;
+    std::uint32_t conv = 1;
+    while (conv < g.hop + g.fir_taps - 1) conv *= 2;
+    g.conv_n = conv;
+    g.history = std::max(g.analysis_n, g.conv_n + g.lookahead);
+    g.latency = g.hop + g.fir_taps / 2 + g.lookahead;
+}
+
 }  // namespace
 
 Params sanitize(const Params& p) noexcept SONORA_RT {
@@ -66,6 +94,7 @@ bool make_plan(double rate, std::uint32_t channels, Quality quality, Variant var
     const bool high = !track && quality == Quality::High;
     if (!tonaltrim::make_geometry(rate, high ? tonaltrim::Quality::High : tonaltrim::Quality::Live, out.geo))
         return false;
+    if (!track) lengthen_fir(out.geo);
     out.channels = channels;
     out.mid_side = !track && channels == 2;
     out.curves = out.mid_side ? 2 : 1;
