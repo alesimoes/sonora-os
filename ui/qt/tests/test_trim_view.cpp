@@ -79,6 +79,32 @@ int sat_lamp() {
     return 0;
 }
 
+// ADR-0356 decision 4: a plug-in that declares no saturation meter (the
+// Finisher) gets "at range N/24" counted from its applied curve and the
+// Range in force; one that declares it keeps reading its own.
+int sat_derived_from_the_applied_curve() {
+    api::PluginInfo p = trim_rig::plugin();
+    p.layout.trim.sat_meter.clear();
+    std::vector<float> applied = trim_rig::flat(0.0f);
+    for (int i = 0; i < 6; ++i) applied[static_cast<std::size_t>(i)] = i % 2 == 0 ? 4.0f : -4.0f;  // both signs
+    applied[10] = 3.9f;                                                                              // not at the Range
+    const api::PluginTelemetry f = trim_rig::frame(applied, trim_rig::flat(0.0f), 0.0f);
+    TrimInputs in;
+    in.value_of = values(4.0f);
+    in.frame = &f;
+    CHECK(trim_layout_usable(p));
+    QVariantMap sat = trim_view(p, in).value("meters").toMap().value("sat").toMap();
+    CHECK(sat.value("valid").toBool() && sat.value("count").toInt() == 6);
+    CHECK(sat.value("text").toString() == "at range 6/24");
+    CHECK(sat.value("lamp").toBool());  // 25 % of the bands: the lamp's share
+    in.value_of = values(6.0f);          // a larger Range: nothing is pinned
+    sat = trim_view(p, in).value("meters").toMap().value("sat").toMap();
+    CHECK(sat.value("count").toInt() == 0 && !sat.value("lamp").toBool());
+    in.frame = nullptr;                  // no frame: not valid, never a quiet zero
+    CHECK(!trim_view(p, in).value("meters").toMap().value("sat").toMap().value("valid").toBool());
+    return 0;
+}
+
 int warning_from_history() {
     const api::PluginInfo p = trim_rig::plugin();
     std::vector<float> applied = trim_rig::flat(0.0f);
@@ -136,6 +162,7 @@ int main() {
     if (int r = unpublished_meter_is_not_zero()) return r;
     if (int r = no_frame_draws_no_bars()) return r;
     if (int r = sat_lamp()) return r;
+    if (int r = sat_derived_from_the_applied_curve()) return r;
     if (int r = warning_from_history()) return r;
     if (int r = not_a_trim_plugin()) return r;
     if (int r = file_follows_the_slot()) return r;

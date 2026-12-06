@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/finisher/loudness_match.h"
 
+#include "sonora/dsp/loudness.h"
+
 #include <algorithm>
 #include <cmath>
 
@@ -10,8 +12,8 @@ bool ShortTermLoudness::prepare(double rate, std::uint32_t channels) {
     if (!(rate > 0.0) || channels == 0 || channels > kMaxChannels) return false;
     channels_ = channels;
     dsp::k_weighting(rate, k1_, k2_);
-    sub_len_ = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::lround(rate / 100.0)));
-    ring_.assign(kBlocks, 0.0);
+    blocks_ = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(std::lround(3.0 * rate / kSubLen)));
+    ring_.assign(blocks_, 0.0);
     reset();
     return true;
 }
@@ -33,15 +35,16 @@ void ShortTermLoudness::process(const float* const* in, std::uint32_t frames) no
             e += y * y;  // unit channel weights: L, R and mono alike
         }
         sub_sum_ += e;
-        if (++sub_fill_ < sub_len_) continue;
-        ring_[pos_] = sub_sum_ / sub_len_;
-        pos_ = (pos_ + 1) % kBlocks;
+        if (++sub_fill_ < kSubLen) continue;
+        ring_[pos_] = sub_sum_ / kSubLen;
+        pos_ = (pos_ + 1) % blocks_;
         sub_sum_ = 0.0;
         sub_fill_ = 0;
-        // Recomputed, not run: no drift over a long programme. 300 adds per 10 ms.
+        // Recomputed, not run: no drift over a long programme (about 9 adds
+        // per sample at 48 kHz).
         double sum = 0.0;
         for (double v : ring_) sum += v;
-        const double ms = sum / kBlocks;
+        const double ms = sum / blocks_;
         lufs_ = ms > 1e-20 ? -0.691 + 10.0 * std::log10(ms) : kFloor;
     }
 }

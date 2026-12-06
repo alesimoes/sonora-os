@@ -95,7 +95,10 @@ std::vector<FaceRack> rest_racks() {
           big("dynamics", "DYNAMICS"), wheel("profile", "PROFILE", profiles_master),
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), small("width", "WIDTH"),
           small("ambience", "AMBIENCE"), small("balance", "BALANCE"),
-          toggle("match", "LEVEL MATCH", 2), toggle("guard", "CEILING ON", 2), small("ceiling", "CEILING", 2),
+          // Two level matches, two names (ADR-0356 decision 7): the A/B button's
+          // and the running one. The ceiling reads in dBTP, true peak.
+          toggle("match", "A/B MATCH", 2), toggle("level_match", "LEVEL MATCH", 2),
+          toggle("guard", "CEILING ON", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
           select("target", "TARGET", {"PROFILE", "FILE"}, 2)}},
         // The track finisher: the same hand on a single track.
         {"finisher_track", "Sonora Finisher Track", "Sonora Finisher Track", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
@@ -104,7 +107,8 @@ std::vector<FaceRack> rest_racks() {
           big("dynamics", "DYNAMICS"),
           wheel("profile", "PROFILE", {"VOCAL", "E-GUITAR", "A-GUITAR", "BASS", "DRUMS", "KEYS", "STRINGS"}),
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"),
-          toggle("match", "LEVEL MATCH"), select("target", "TARGET", {"PROFILE", "FILE"})}},
+          toggle("match", "A/B MATCH"), toggle("level_match", "LEVEL MATCH"),
+          select("target", "TARGET", {"PROFILE", "FILE"})}},
     };
 }
 

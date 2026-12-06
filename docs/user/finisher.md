@@ -22,11 +22,13 @@ harder: it becomes a tip telling you what to fix in the mix.
    limiter. Pick the **Profile** nearest the music (Balanced if unsure).
 2. Play the loudest section for ten seconds: the corrections settle over
    about three.
-3. Compare with **A/B** (bypass) and turn **A/B match** on, so the louder
-   side does not win.
+3. Compare with **A/B** (bypass). **Level match** is on by default: the
+   output keeps the input's loudness, so the louder side does not win. (A/B
+   match, below, is a second, manual level match for the A/B button.)
 4. Read the meters: *Muffled / open* under zero means the top is short of
-   the profile; *Saturation* says how many bands sit at the Range, where the
-   mix wants more than the Finisher gives.
+   the profile; *at range N/24* says how many bands sit at the Range, where
+   the mix wants more than the Finisher gives; the two gain-reduction bars
+   are the compressor (COMP) and the ceiling (CEIL), never added.
 5. Open **Finisher tips** (the pill in the bottom-right corner). Fix what
    it lists in the mix, most pressing first, rather than raising Amount or
    Range. **Show** takes you to the strip and plug-in a tip is about.
@@ -34,7 +36,8 @@ harder: it becomes a tip telling you what to fix in the mix.
    matter (bass, lead vocal, guitars, drums bus) with the instrument's
    profile. The tips then name the track that causes a problem in the mix.
 7. Leave **Ceiling on**. The Finisher is not the limiter and does not make
-   a mix loud; the ceiling only catches what its own lifts add.
+   a mix loud; the true-peak ceiling (default -1 dBTP) only catches what its
+   own lifts add.
 
 ## What each stage does, and its ceiling
 
@@ -45,8 +48,9 @@ harder: it becomes a tip telling you what to fix in the mix.
 | Width (Finisher) | per band, moves the Side towards the profile's Side-over-Mid level | 3 dB per band; never a lift under 120 Hz |
 | Ambience (Finisher) | lifts the Side above 300 Hz, where the room and reverb of a mix sit | 2 dB |
 | Balance (Finisher) | re-centres a mix that leans left or right | 3 dB, split between the channels |
-| Dynamics | holds peaks that stand over the programme's own 3 s level | the profile's, 6 dB at most |
-| Ceiling (Finisher) | look-ahead, sample-peak safety net after everything | the Ceiling control |
+| Dynamics | glue compressor: holds peaks that stand over the programme's own 3 s level; its detector does not hear below 80 Hz and it holds still under -60 dBFS | the profile's, 6 dB at most |
+| Level match | a gain after the chain that keeps the output as loud as the input (BS.1770 short-term, K-weighted, 3 s) | at most 1 dB per second, +-6 dB |
+| Ceiling (Finisher) | look-ahead true-peak (4x oversampled) safety net, the last stage, after everything | the True-peak ceiling control |
 
 Spectral balance, Open and Width end in one linear-phase filter, so the
 phase is untouched and L and R never shift against each other.
@@ -72,17 +76,19 @@ because there is no Side to lift.
 | Low limit, High limit | 30 Hz to 16 kHz | 30 / 16000 | bands outside are left alone (the profile has limits too) |
 | Open | 0 to 100 % | 50 | how much air a muffled source gets |
 | Dynamics | 0 to 100 % | 30 | scales the profile's compression ratio |
-| A/B match | off, on | off | with A/B, matches the processed level to the dry one |
+| A/B match | off, on | off | with A/B, matches the processed level to the dry one by mean power (a button-press comparison; Level match is the running one) |
+| Level match | off, on | on (off in a state saved before it existed) | keeps the output's BS.1770 loudness at the input's |
 | Target | Profile, File | Profile | File: the spectral target is the loaded target file |
 | Profile | see below | first | what "balanced" means for this programme or instrument |
 | Width | 0 to 100 % | 50 | Finisher only |
 | Ambience | 0 to 100 % | 0 | Finisher only |
 | Balance | 0 to 100 % | 100 | Finisher only |
-| Ceiling on, Ceiling | on/off, -6 to 0 dB | on, -0.3 | Finisher only |
+| Ceiling on, True-peak ceiling | on/off, -3 to 0 dBTP | on, -1.0 | Finisher only. The old sample-peak Ceiling control is retired and no longer read |
 | Quality | Live, High | Live | Finisher only; applied when the engine re-prepares the insert |
 | A/B (bypass) | | | processed against raw, latency-compensated |
 
-Every amount at 0 (and the ceiling off) is the input, delayed by the latency.
+Every amount at 0 (and the ceiling off) is the input, delayed by the latency;
+Level match then reads 0 dB and does nothing.
 
 ## Profiles
 
@@ -123,9 +129,9 @@ when it applies, about how many dB.
 | *X is thin / lacks presence* | a range is short | add it on X |
 | *The mix is narrow / very wide* | the Side sits far under, or close to, the Mid | pan, widen or raise stereo returns; or check mono and bring the centre forward |
 | *The mix leans left / right by N dB* | one channel is louder over 3 s | move a panned part or level the sides |
-| *Peaks stand far over the programme* | the compressor is holding 3 dB or more | compress the peaky tracks, not the master |
+| *Peaks stand far over the programme* | the compressor alone is holding 60 % of the deepest reduction a Finisher profile can ask for (2.4 dB) or more | compress the peaky tracks, not the master |
 | *The Finisher is at its limit in N % of the bands* | the mix is far from the profile | fix the mix, or pick the profile that fits |
-| *X is very uneven*, *X is far from its profile* | a track's own compressor or correction is working hard | compress or ride X; check its profile |
+| *X is very uneven*, *X is far from its profile* | a track's own compressor (3.6 dB or more) or correction is working hard | compress or ride X; check its profile |
 
 A tip stays three seconds after its cause goes, so the list does not
 flicker. With no Finisher on the Master, only the tracks' own tips show.
@@ -134,17 +140,22 @@ The language follows the system's (Portuguese or English).
 ## Latency
 
 Exact and reported to the engine, so delay compensation is sample-accurate.
-At 48 kHz: Finisher Track 256 samples; Finisher 712 in Live and 1352 in
-High. Quality changes the latency, so it applies at the next prepare, never
-while playing.
+At 48 kHz: Finisher Track 256 samples; Finisher 736 in Live (the 640 of the
+filter, the ceiling's 72 samples of look-ahead and 24 of its true-peak
+detector) and 1376 in High. Quality changes the latency, so it applies at
+the next prepare, never while playing.
 
 ## Meters and curves
 
 Four curves of 24 points (applied to the Mid; measured minus target; applied
-to the Side; the target) and eight meters: gain reduction, input, output,
-L/R balance, width (Side over Mid), muffled/open, saturation (share of bands
-at the Range ceiling) and trim RMS. The generic panel and Tonal Trim's trim
-panel draw them; a dedicated faceplate is not made yet.
+to the Side; the target) and eight meters: gain reduction of the compressor
+(COMP), input, output, L/R balance, width (Side over Mid), muffled/open,
+gain reduction of the ceiling (CEIL) and trim RMS. COMP and CEIL are two
+different things and are drawn as two bars, side by side, never summed; each
+is on its own 0 to 12 dB scale. The share of bands at the Range ceiling is
+not a meter: the panel counts it from the applied curve and the Range and
+shows "at range N/24". The generic panel and Tonal Trim's trim panel draw
+them; the rack faceplate has the two bars and the ceiling in dBTP.
 
 ## Limits
 
@@ -162,9 +173,13 @@ panel draw them; a dedicated faceplate is not made yet.
   default 60 % that is about half the error; at 100 % about four fifths.
   On a bounce of ours the residual error against the profile fell by 26 to
   48 % at the defaults, depending on the profile.
-- It does not make a mix loud. Use the limiter before it.
-- The ceiling is sample-peak, not true-peak: inter-sample overs of a few
-  tenths of a dB can pass. True peak is the limiter's job.
+- It does not make a mix loud. Use the limiter before it. It keeps the
+  loudness it was given (Level match) and holds true peak; it never aims at
+  a LUFS target (the limiter and the Master Assistant do, ADR-0172, ADR-0318).
+- The ceiling is a true-peak safety net (4x oversampled, with a sinusoidal
+  refinement of each peak), measured inside 0.1 dB of a 16x reference meter
+  on noise and on an fs/4 sine at 45 degrees. It is not a mastering limiter:
+  a mix that needs more than a few dB from it should be limited first.
 - Ambience does not add reverb (above).
 - Finisher Track analyses the sum of its two channels: content that is only
   out of phase between L and R is not seen.

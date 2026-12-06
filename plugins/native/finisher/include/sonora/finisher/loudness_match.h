@@ -36,21 +36,24 @@
 
 namespace sonora::finisher {
 
-// One path's K-weighted short-term mean square (3 s of 10 ms blocks).
+// One path's K-weighted short-term loudness: 3 s of 128-sample blocks. 128,
+// the core's hop, so a host's silent preroll that keeps the core's hop grid
+// keeps this one too (a 10 ms block, 480 samples, moved it by up to 2e-5 dB
+// in the format drivers' "second instance from saved state" scenario).
 class ShortTermLoudness {
 public:
     static constexpr std::uint32_t kMaxChannels = 8;
     bool prepare(double rate, std::uint32_t channels);
     void reset() noexcept SONORA_RT;
     void process(const float* const* in, std::uint32_t frames) noexcept SONORA_RT;
-    // LUFS of the last full 10 ms block's window; -infinity-ish (kFloor)
-    // until one block has been measured.
+    // LUFS of the window as of the last full block; kFloor until one block
+    // has been measured.
     double lufs() const noexcept { return lufs_; }
     static constexpr double kFloor = -200.0;
 
 private:
-    static constexpr std::uint32_t kBlocks = 300;  // 3 s / 10 ms
-    std::uint32_t channels_ = 0, sub_len_ = 480, sub_fill_ = 0, pos_ = 0;
+    static constexpr std::uint32_t kSubLen = 128;
+    std::uint32_t channels_ = 0, blocks_ = 1, sub_fill_ = 0, pos_ = 0;
     dsp::BiquadCoeffs k1_, k2_;
     std::array<dsp::BiquadState, kMaxChannels> s1_{}, s2_{};
     std::vector<double> ring_;

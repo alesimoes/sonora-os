@@ -63,16 +63,28 @@ inline double true_peak_dbtp(const Chans& y) {
     return measure::to_db(worst);
 }
 
-// Every profile, on pink noise and on white noise (far from every target,
-// so the corrector works at its limit): |loudness out - loudness in|.
-// `base` carries the stage settings; level match is left at its default
-// (on). The same pink run with level match off is in the note, so the test
-// shows it is needed.
+inline Chans from(const Chans& x, std::size_t at) {
+    Chans y(x.size());
+    for (std::size_t c = 0; c < x.size(); ++c) y[c].assign(x[c].begin() + static_cast<std::ptrdiff_t>(at), x[c].end());
+    return y;
+}
+
+// Every profile: |loudness out - loudness in|, with level match at its
+// default (on).
+//  - pink noise, the plan's corpus (the profiles' targets are re pink): the
+//    whole run, integrated, from the first sample;
+//  - white noise, far from every target, so the corrector works at its
+//    limit and the chain loses several dB: the second half of the run. The
+//    gain is slewed at 1 dB/s on purpose (a faster one is heard as
+//    breathing), so the first seconds are the gain on its way; what is
+//    held to the bar is where it ends up.
+// The pink run with level match off is in the note, so the test shows it is
+// needed.
 inline void loudness_in_out(Suite& s, const Config& base, const std::string& tag) {
     const double seconds = settle_seconds() + 4.0;
     const Chans pk = pink(seconds, -20.0, 41);
     const Chans wh = measure::noise(kFs, -12.0, seconds, 43);
-    const double pk_in = integrated_lufs(pk), wh_in = integrated_lufs(wh);
+    const double pk_in = integrated_lufs(pk);
     auto probe = s.make();
     const ParamInfo& profile = probe->descriptor().params[measure::param_index(*probe, "profile")];
     for (std::uint32_t i = 0; i < profile.choice_count; ++i) {
@@ -82,11 +94,14 @@ inline void loudness_in_out(Suite& s, const Config& base, const std::string& tag
         off.push_back({"level_match", 0.0f});
         const double d_pink = integrated_lufs(run(s, on, pk)) - pk_in;
         const double d_pink_off = integrated_lufs(run(s, off, pk)) - pk_in;
-        const double d_white = integrated_lufs(run(s, on, wh)) - wh_in;
+        const std::size_t half = wh[0].size() / 2;
+        const double d_white = integrated_lufs(from(run(s, on, wh), half)) - integrated_lufs(from(wh, half));
+        const double d_white_off = integrated_lufs(from(run(s, off, wh), half)) - integrated_lufs(from(wh, half));
         const std::string name = tag + profile.choices[i];
         s.check_le(name + ", pink noise: |LUFS out - LUFS in|", std::fabs(d_pink), s.bar("level_match_lu"), "LU",
                    "level match off: " + std::to_string(d_pink_off) + " LU");
-        s.check_le(name + ", white noise: |LUFS out - LUFS in|", std::fabs(d_white), s.bar("level_match_lu"), "LU");
+        s.check_le(name + ", white noise, second half: |LUFS out - LUFS in|", std::fabs(d_white), s.bar("level_match_lu"),
+                   "LU", "level match off: " + std::to_string(d_white_off) + " LU");
     }
 }
 

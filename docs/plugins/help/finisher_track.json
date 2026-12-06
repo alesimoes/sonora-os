@@ -79,7 +79,7 @@
       "label": "A/B match",
       "range": "off, on",
       "default": "off",
-      "what": "With A/B (bypass), moves the wet level to the dry one so the louder side does not win.",
+      "what": "With A/B (bypass), moves the wet level to the dry one (by mean power, a comparison aid). Level match is the running compensation.",
       "tips": ""
     },
     {
@@ -96,6 +96,14 @@
       "range": "Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads",
       "default": "Vocal",
       "what": "The instrument: Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys or Strings and pads.",
+      "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "on",
+      "what": "Keeps the output as loud as the input (BS.1770 short-term loudness, at most 1 dB per second, plus or minus 6 dB), so a profile is judged on its sound and not on being louder. A state saved before it existed opens with it off.",
       "tips": ""
     }
   ],

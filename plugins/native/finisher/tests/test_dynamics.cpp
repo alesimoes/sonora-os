@@ -114,7 +114,11 @@ int test_zero_is_identity() {
 }
 
 int test_level_independent() {
-    const Buf x = bursts(8.0, 0.05, 14.0);
+    // 30 s: the freeze under -60 dBFS (glue role) is an absolute level, so
+    // at the onset the envelope crosses it at a different sample for the two
+    // levels and the 3 s programme memory carries that difference (3e-4 dB
+    // after 8 s); after 30 s it has been forgotten and the bar is exact.
+    const Buf x = bursts(30.0, 0.05, 14.0);
     Buf quiet = x;
     for (double& v : quiet) v *= 0.1;
     const Out a = process(x, spec(3.0, 3.0, 6.0), 1.0);

@@ -17,7 +17,7 @@
     "Pick the Profile nearest the music (Balanced if unsure).",
     "Compare with A/B and turn A/B match on.",
     "Read the meters and the tips; fix the mix rather than raising Amount.",
-    "Leave Ceiling on."
+    "Leave Ceiling on; its meter is CEIL, the compressor's is COMP, and they are never added."
   ],
   "controls": [
     {
@@ -109,11 +109,11 @@
       "tips": ""
     },
     {
-      "key": "ceiling",
-      "label": "Ceiling",
-      "range": "-6 to 0 dB",
-      "default": "-0.3 dB",
-      "what": "The ceiling level, -6 to 0 dB.",
+      "key": "ceiling_dbtp",
+      "label": "True-peak ceiling",
+      "range": "-3 to 0 dBTP",
+      "default": "-1.0 dBTP",
+      "what": "The true-peak ceiling, the last stage of the chain (4x oversampled, ITU-R BS.1770-4 style), -3 to 0 dBTP. The old sample-peak Ceiling is retired.",
       "tips": ""
     },
     {
@@ -121,7 +121,7 @@
       "label": "A/B match",
       "range": "off, on",
       "default": "off",
-      "what": "With A/B (bypass), moves the wet level to the dry one so the louder side does not win.",
+      "what": "With A/B (bypass), moves the wet level to the dry one (by mean power, a comparison aid). Level match is the running compensation.",
       "tips": ""
     },
     {
@@ -145,18 +145,26 @@
       "label": "Ceiling on",
       "range": "off, on",
       "default": "on",
-      "what": "Turns the look-ahead ceiling on or off.",
+      "what": "Turns the true-peak ceiling on or off.",
+      "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "on",
+      "what": "Keeps the output as loud as the input (BS.1770 short-term loudness, at most 1 dB per second, plus or minus 6 dB), so a profile is judged on its sound and not on being louder. A state saved before it existed opens with it off.",
       "tips": ""
     }
   ],
   "technical": [
     {
       "topic": "Stages",
-      "text": "Spectral balance, Open, Width, Ambience, Balance, Dynamics, then a look-ahead ceiling. Spectral balance, Open and Width end in one linear-phase filter."
+      "text": "Spectral balance, Open, Width, Ambience, Balance, Dynamics (a glue compressor: 80 Hz high-pass in the detector, still under -60 dBFS), Level match, then a look-ahead true-peak ceiling. Spectral balance, Open and Width end in one linear-phase filter."
     },
     {
       "topic": "Latency",
-      "text": "712 samples (Live) and 1352 (High) at 48 kHz, exact. Quality reconfigures."
+      "text": "736 samples (Live) and 1376 (High) at 48 kHz, exact. Quality reconfigures."
     },
     {
       "topic": "Origin",

@@ -103,7 +103,7 @@
     },
     {
       "id": "peaky", "scope": "master", "metric": "reduction", "op": "above",
-      "threshold": 3, "weight": 0.8, "fraction": 0, "profiles": [],
+      "threshold": 2.4, "weight": 0.8, "fraction": 0, "profiles": [],
       "text": {"en": "Peaks stand far over the programme (the Finisher holds {value} dB): compress the peakiest tracks rather than the master",
                "pt": "Os picos estão muito acima do programa (o Finisher segura {value} dB): comprima as pistas com mais pico em vez do master"}
     },
@@ -155,7 +155,7 @@
     },
     {
       "id": "track_uneven", "scope": "track", "metric": "reduction", "op": "above",
-      "threshold": 4, "weight": 0.7, "fraction": 0, "profiles": [],
+      "threshold": 3.6, "weight": 0.7, "fraction": 0, "profiles": [],
       "text": {"en": "{who} is very uneven (the Finisher holds {value} dB): compress it or ride its level",
                "pt": "{who} está muito irregular (o Finisher segura {value} dB): comprima ou automatize o volume"}
     },

@@ -11,8 +11,10 @@
 //   5. the K-weighted short-term estimate is calibrated as BS.1770 is: a
 //      997 Hz sine of 0 dBFS peak in one channel reads -3.01 LUFS, so a
 //      pair at -20 dBFS peak reads -20.0.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <vector>
 
 #include "check.h"
@@ -80,9 +82,13 @@ int test_follows_and_clamps() {
     for (double db : {-3.0, 3.0, -10.0, 10.0}) {
         const Run r = run(x, chain(x, db), 128);
         const double want = std::fmax(-6.0, std::fmin(6.0, -db));
+        // Measured over one 64-sample grid step, the unit the gain moves in:
+        // sample to sample the float gain is quantised to 6e-8, which is 5 %
+        // of a 1 dB/s step. The bar is the same.
+        constexpr std::size_t kStep = fin::LoudnessMatch::kGrid;
         double worst_slope = 0.0;
-        for (std::size_t i = 1; i < r.gain.size(); ++i)
-            worst_slope = std::fmax(worst_slope, std::fabs(20.0 * std::log10(static_cast<double>(r.gain[i]) / r.gain[i - 1])));
+        for (std::size_t i = kStep; i < r.gain.size(); ++i)
+            worst_slope = std::fmax(worst_slope, std::fabs(20.0 * std::log10(static_cast<double>(r.gain[i]) / r.gain[i - kStep])) / kStep);
         std::printf("chain %+.0f dB: gain %.3f dB (wants %+.1f), steepest %.3f dB/s\n", db, r.final_db, want,
                     worst_slope * kFs);
         CHECK_LE(std::fabs(r.final_db - want), 0.06, "settled gain against the chain's loss");

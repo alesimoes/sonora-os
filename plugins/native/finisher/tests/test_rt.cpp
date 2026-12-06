@@ -255,14 +255,15 @@ void stages_off(Processor& p) {
 
 int test_meter_split() {
     const auto n = static_cast<std::size_t>(8.0 * kFs);
-    // 1 kHz at 0.9 against a -6 dBTP ceiling: only the ceiling acts.
+    // 1 kHz at 0.9 (-0.9 dBFS) against the lowest ceiling, -3 dBTP: only the
+    // ceiling acts, by about 2.1 dB.
     Chans tone(2, std::vector<float>(n));
     for (std::size_t i = 0; i < n; ++i)
         tone[0][i] = tone[1][i] = static_cast<float>(0.9 * std::sin(2.0 * 3.14159265358979 * 1000.0 * i / kFs));
     auto a = make_finisher();
     CHECK(a->prepare(kFs, kBlock, 2));
     stages_off(*a);
-    a->set_param(kCeilingDbtp, -6.0f);
+    a->set_param(kCeilingDbtp, -3.0f);
     const GrPeaks ceiling_only = gr_peaks(*a, tone);
     // Noise at -40 dBFS with 20 dB bursts for 10 % of the time, a ceiling
     // nothing reaches: only the compressor acts.
@@ -282,7 +283,7 @@ int test_meter_split() {
     const GrPeaks comp_only = gr_peaks(*b, bursts);
     std::printf("meters: ceiling-only signal gr %.3f / gr_ceiling %.2f dB; compressor-only signal gr %.2f / gr_ceiling %.3f dB\n",
                 ceiling_only.comp, ceiling_only.ceiling, comp_only.comp, comp_only.ceiling);
-    CHECK(ceiling_only.comp == 0.0f && ceiling_only.ceiling > 3.0f);
+    CHECK(ceiling_only.comp == 0.0f && ceiling_only.ceiling > 1.5f && ceiling_only.ceiling < 3.0f);
     CHECK(comp_only.comp > 0.3f && comp_only.ceiling == 0.0f);
     return 0;
 }

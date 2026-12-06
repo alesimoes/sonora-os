@@ -60,6 +60,13 @@ QtObject {
         for (let i = 0; i < list.length; ++i) if (list[i].kind === kind) return true
         return false
     }
+    // Whether the plug-in declares a meter of that id (a second gain-reduction
+    // meter has kind "other": the finisher's ceiling, "gr_ceiling").
+    function hasMeter(id) {
+        const list = inserts !== null ? inserts.panelMeters : []
+        for (let i = 0; i < list.length; ++i) if (list[i].id === id) return true
+        return false
+    }
     function meter(kind) {
         const list = inserts !== null ? inserts.panelMeters : []
         for (let i = 0; i < list.length; ++i) {
