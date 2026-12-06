@@ -250,6 +250,11 @@ int aux_strip() {
     CHECK(std::fabs(r.ctl().aux(0).gain_db) < 1e-3f);
 
     // The meters follow what the engine publishes, each side its own.
+    // The strips are rebuilt when the saved gain arrives: find the bars again.
+    QTest::qWait(50);
+    meterL = named(root, QStringLiteral("auxMeterL0"));
+    meterR = named(root, QStringLiteral("auxMeterR0"));
+    CHECK(meterL != nullptr && meterR != nullptr);
     r.tap.aux[0][0] = 0.5f;   // -6 dBFS left
     r.tap.aux[0][1] = 0.25f;  // -12 dBFS right
     r.settle();
@@ -284,6 +289,10 @@ int master_strip() {
     CHECK(after > before + 0.5f);
     CHECK(r.refused.empty());
 
+    QTest::qWait(50);
+    meterL = named(root, QStringLiteral("busMeterL"));
+    meterR = named(root, QStringLiteral("busMeterR"));
+    CHECK(meterL != nullptr && meterR != nullptr);
     r.fake.script_bus_peak(0, 0.5f);
     r.fake.script_bus_peak(1, 0.25f);
     r.fake.publish();
