@@ -16,6 +16,12 @@
 // the Track variant 256. `quality` reconfigures: it applies at the next
 // prepare(), where the latency changes (ADR-0011 1.5).
 //
+// Level match (ADR-0356): `level_match` (default on; a state saved before it
+// existed loads it off, so that session sounds as it did) is the contract
+// of the running loudness compensation that slice B2 builds; `match` stays
+// the A/B wet-to-dry level match. `ceiling_dbtp` (-3..0, default -1) is the
+// true-peak ceiling slice B3 builds; until then they are parameters only.
+//
 // A/B: `bypass` is the base's latency-compensated crossfade; `match` moves
 // the wet level to the dry one's so the louder side does not win.
 //
@@ -56,7 +62,14 @@ enum : std::uint32_t {
     kGuard,                 // toggle: the output ceiling
     kCeiling,               // dB: the ceiling's level
     kQuality,               // choice: Live, High (reconfigures)
+    // Appended by ADR-0356 (state version 2). The Track variant's table has
+    // its own `level_match` at kTrackLevelMatch: ids are append-only and
+    // the Master's indices must not move.
+    kLevelMatch,            // toggle: the output follows the input's loudness (default on)
+    kCeilingDbtp,           // dBTP: the true-peak ceiling, the chain's last stage
     kMasterCount,
+    kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
+    kTrackCount,
 };
 }  // namespace finisher_params
 

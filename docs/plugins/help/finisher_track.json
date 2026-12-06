@@ -15,7 +15,7 @@
   "how_to": [
     "Insert it on a track and pick the Profile.",
     "Set Amount (Depth) and Range.",
-    "Compare with A/B and Level match."
+    "Compare with A/B and A/B match."
   ],
   "controls": [
     {
@@ -76,7 +76,7 @@
     },
     {
       "key": "match",
-      "label": "Level match",
+      "label": "A/B match",
       "range": "off, on",
       "default": "off",
       "what": "With A/B (bypass), moves the wet level to the dry one so the louder side does not win.",

@@ -22,7 +22,7 @@ não é corrigido com mais força: vira uma dica dizendo o que arrumar na mix.
    dúvida).
 2. Toque o trecho mais forte por dez segundos: as correções assentam em
    cerca de três.
-3. Compare com **A/B** (bypass) e ligue **Level match**, para o lado mais
+3. Compare com **A/B** (bypass) e ligue **A/B match**, para o lado mais
    alto não ganhar a comparação.
 4. Leia os medidores: *Muffled / open* abaixo de zero quer dizer que falta
    agudo em relação ao perfil; *Saturation* diz quantas bandas estão no
@@ -72,7 +72,7 @@ porque não há lateral para subir.
 | Low limit, High limit | 30 Hz a 16 kHz | 30 / 16000 | bandas fora ficam intocadas (o perfil também tem limites) |
 | Open | 0 a 100 % | 50 | quanto ar uma fonte abafada recebe |
 | Dynamics | 0 a 100 % | 30 | escala a razão de compressão do perfil |
-| Level match | off, on | off | no A/B, iguala o nível processado ao original |
+| A/B match | off, on | off | no A/B, iguala o nível processado ao original |
 | Target | Profile, File | Profile | File: o alvo espectral é o arquivo de alvo carregado |
 | Profile | veja abaixo | primeiro | o que "equilibrado" significa para este programa ou instrumento |
 | Width | 0 a 100 % | 50 | só no Finisher |

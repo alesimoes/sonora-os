@@ -76,9 +76,11 @@ bool read_profile(Reader& r, const Value& v, Variant scope, Profile& p) {
         !r.text(*name, "pt", p.name_pt))
         return false;
     std::vector<double> band;
-    if (!read_curve(r, v, "spectrum", p.rt.target_db) || !read_curve(r, v, "side", p.rt.side_db) ||
-        !r.numbers(v, "band_hz", band))
-        return false;
+    if (!read_curve(r, v, "spectrum", p.rt.target_db) || !r.numbers(v, "band_hz", band)) return false;
+    // A track profile has one curve for both channels, so `side` was dead
+    // there (ADR-0356): old files may carry it and it is ignored. The master's
+    // width stage steers to it, so it stays required there.
+    if (scope == Variant::Master && !read_curve(r, v, "side", p.rt.side_db)) return false;
     if (band.size() != 2 || !(band[0] > 0.0) || !(band[1] > band[0]))
         return r.fail("\"band_hz\" is [low, high] with 0 < low < high");
     p.rt.low_hz = band[0];

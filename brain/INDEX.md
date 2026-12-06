@@ -191,3 +191,4 @@ One line per entry. Agents read this before opening anything else.
 - [ADR-0353](decisions/ADR-0353-sync-tracks.md) - Accepted. Sync Tracks, offline multitrack time alignment in `sonora-analyze`; operation `SetPlaylistRegions`; protocol 118.
 - [ADR-0354](decisions/ADR-0354-loudness-monitor.md) - AS-LOUDNESS loudness/stereo monitor: own window, goniometer scope ring, one switchable strip tap; state layout 14, protocol 120.
 - [ADR-0355](decisions/ADR-0355-click-strip.md) - Accepted. The click strip: level, mute and hardware output in the Mix window; settings key "click", commands click.*; protocol 119, session format 33, window format 27.
+- [ADR-0356](decisions/ADR-0356-finisher-profiles-pro.md) - Accepted. Finisher profiles: `level_match`, `ceiling_dbtp`, GR split in 8 slots (`gr` = comp, `gr_ceiling`, sat derived), modern target slopes, profiles-differ test 0.5/1.0 dB; plugin state 2.

@@ -22,7 +22,7 @@ harder: it becomes a tip telling you what to fix in the mix.
    limiter. Pick the **Profile** nearest the music (Balanced if unsure).
 2. Play the loudest section for ten seconds: the corrections settle over
    about three.
-3. Compare with **A/B** (bypass) and turn **Level match** on, so the louder
+3. Compare with **A/B** (bypass) and turn **A/B match** on, so the louder
    side does not win.
 4. Read the meters: *Muffled / open* under zero means the top is short of
    the profile; *Saturation* says how many bands sit at the Range, where the
@@ -72,7 +72,7 @@ because there is no Side to lift.
 | Low limit, High limit | 30 Hz to 16 kHz | 30 / 16000 | bands outside are left alone (the profile has limits too) |
 | Open | 0 to 100 % | 50 | how much air a muffled source gets |
 | Dynamics | 0 to 100 % | 30 | scales the profile's compression ratio |
-| Level match | off, on | off | with A/B, matches the processed level to the dry one |
+| A/B match | off, on | off | with A/B, matches the processed level to the dry one |
 | Target | Profile, File | Profile | File: the spectral target is the loaded target file |
 | Profile | see below | first | what "balanced" means for this programme or instrument |
 | Width | 0 to 100 % | 50 | Finisher only |
