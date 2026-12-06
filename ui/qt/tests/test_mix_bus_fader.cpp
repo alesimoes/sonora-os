@@ -256,7 +256,9 @@ int aux_strip() {
     CHECK(std::fabs(moved - 60.0) < 3.0);
     std::printf("  aux: %zu live steps, gain %.2f -> %.2f dB, refused %zu\n", r.aux_live.size(),
                 before, r.ctl().aux(0).gain_db, r.refused.size());
-    CHECK(!r.aux_live.empty());                     // live AuxGain left the interface
+    // Every move of the hand is a live step: the strip under it must survive
+    // the first (a list model rebuilt it, the drag stopped after one step).
+    CHECK(r.aux_live.size() >= 2);
     CHECK(r.ctl().aux(0).gain_db > before + 0.5f);  // SetBusMix saved it at the release
     const model::BusMix* saved = r.fake.document().mix.find_bus(r.ctl().aux(0).id);
     CHECK(saved != nullptr && saved->gain_db > before + 0.5f);
