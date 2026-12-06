@@ -1844,3 +1844,31 @@ link it to stand in for the engine behind `ModelDocument`, and the
 `sonora_ui_qt` library and the `sonora-ui` binary do not, so in the
 product only the engine writes a session folder. Never on the audio
 thread.
+
+## Update, 2026-12-06: Sync Tracks and Vocal Glue edges recorded
+
+Work pushed straight to main (Sync Tracks, ADR-0353; Vocal Glue's runner;
+the neural Tone Match tests in `ui/qt`) added include edges that
+`tools/check-deps.sh` had not been told about, so the "Module dependency
+check" step was red on main from 2026-12-03. Each edge matches a link the
+CMake targets already declare and the shape of an edge already allowed; none
+points at `engine/` or `drivers/`, and nothing outside `ui/qt` depends on a
+`ui/` module. They are recorded, one line each with its reason, in
+`tools/module-deps.d/sync_tracks.allow`, `vocal_glue_ui.allow` and
+`tone_match_ui.allow`:
+
+- `ui/sync_tracks -> common/model, common/platform, plugins/analyze`: the
+  Qt-free half of the window, like `ui/tone_match` and `ui/vocal_glue`
+  (model ops, the analyzer as a child process, its report types).
+- `ui/sync_tracks -> common/audiofile`: tests only (the end-to-end test
+  writes WAV fixtures).
+- `ui/qt -> ui/sync_tracks`: `ui/qt` hosts the window, as for every `ui/*`
+  helper module.
+- `ui/vocal_glue -> common/json`: the harmony spec handed to the analyzer is
+  JSON, as `ui/tone_match`'s specs are.
+- `ui/qt -> common/json, plugins/native`: tests only (section 7), the neural
+  Tone Match rig uses the plugin contract's fakes and writes JSON cards.
+
+The scan also read sources with a NUL byte in a literal as binary and
+skipped their includes (`grep: ... binary file matches`); it now reads them
+as text (`grep -a`), with a self-test case.

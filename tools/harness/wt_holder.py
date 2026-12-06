@@ -53,9 +53,13 @@ def holder_of(stderr):
 def run_git(args, cwd, timeout=GIT_TIMEOUT_S):
     """subprocess.run's own timeout kills git but then waits for the pipes,
     which a child (git-remote-https, an alias's shell) still holds: the
-    whole tree is killed and the wait for the pipes is bounded too."""
+    whole tree is killed and the wait for the pipes is bounded too. git
+    gets a process group of its own: in ours, kill_tree could only signal
+    git itself and the alias's shell outlived the call (CI's leftover
+    `sleep 30`, 2026-12-06)."""
     p = subprocess.Popen(["git", "-C", cwd, *args], stdout=subprocess.PIPE,
-                         stderr=subprocess.PIPE, text=True)
+                         stderr=subprocess.PIPE, text=True,
+                         start_new_session=(os.name == "posix"))
     try:
         out, err = p.communicate(timeout=timeout)
         return subprocess.CompletedProcess(args, p.returncode, out, err)

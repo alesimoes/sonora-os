@@ -110,6 +110,24 @@ class RealGit(unittest.TestCase):
         self.assertEqual(r.returncode, 124)
         self.assertTrue(r.stderr.startswith(wt_holder.TIMED_OUT))
 
+    @unittest.skipUnless(os.path.isdir("/proc"), "reads /proc")
+    def test_a_hung_git_leaves_no_child_behind(self):
+        pidfile = os.path.join(self.root, "hang.pid")
+        r = wt_holder.run_git(
+            ["-c", "alias.hang=!echo $$ > '%s'; exec sleep 30" % pidfile, "hang"],
+            self.root, timeout=1)
+        self.assertEqual(r.returncode, 124)
+        with open(pidfile) as f:
+            pid = int(f.read())
+        # run_git returned once the pipes closed, so the shell is exiting
+        # (its descriptors already released, which no live `sleep 30`
+        # does), a zombie, or gone: no wait needed.
+        try:
+            fds = os.listdir("/proc/%d/fd" % pid)
+        except OSError:
+            fds = []   # gone, or past the point where /proc shows its files
+        self.assertEqual(fds, [])
+
 
 class HeldWorktrees(support.DirWorktrees):
     def __init__(self, root, path):
