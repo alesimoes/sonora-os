@@ -11,7 +11,7 @@
   "match_off_min_db": 0.5,
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["depth", "range", "speed", "low", "high", "open", "dynamics", "match", "target", "profile", "width", "ambience", "balance", "guard", "ceiling"],
+  "zipper": ["depth", "range", "speed", "low", "high", "open", "dynamics", "match", "target", "profile", "width", "ambience", "balance", "guard", "ceiling", "level_match", "ceiling_dbtp"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 400.0,
