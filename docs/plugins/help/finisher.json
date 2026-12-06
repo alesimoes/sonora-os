@@ -15,7 +15,7 @@
   "how_to": [
     "Insert it last, after the limiter.",
     "Pick the Profile nearest the music (Balanced if unsure).",
-    "Compare with A/B and turn Level match on.",
+    "Compare with A/B and turn A/B match on.",
     "Read the meters and the tips; fix the mix rather than raising Amount.",
     "Leave Ceiling on."
   ],
@@ -118,7 +118,7 @@
     },
     {
       "key": "match",
-      "label": "Level match",
+      "label": "A/B match",
       "range": "off, on",
       "default": "off",
       "what": "With A/B (bypass), moves the wet level to the dry one so the louder side does not win.",

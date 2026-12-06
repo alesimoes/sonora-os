@@ -50,7 +50,7 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     FIN_PARAM("high", "High limit", Unit::Hertz, Taper::Log, 30.0f, 16000.0f, 16000.0f, "%.0f Hz"),     \
     FIN_PARAM("open", "Open", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),            \
     FIN_PARAM("dynamics", "Dynamics", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 30.0f, "%.0f %%"),    \
-    FIN_TOGGLE("match", "Level match", 0.0f),                                                            \
+    FIN_TOGGLE("match", "A/B match", 0.0f),                                                              \
     FIN_CHOICE("target", "Target", kTargetChoices, 2),                                                   \
     FIN_CHOICE("profile", "Profile", profiles, profile_count)
 

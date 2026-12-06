@@ -51,6 +51,12 @@ int test_ids_and_defaults() {
         CHECK(lm.unit == Unit::Toggle && lm.min == 0.0f && lm.max == 1.0f && lm.def == 1.0f);
         CHECK(p->param(at) == 1.0f);
     }
+    // Two toggles must not read alike on the panel (ADR-0356 decision 7).
+    for (const Processor* p : {m.get(), t.get()}) {
+        const Descriptor& d = p->descriptor();
+        CHECK(std::string(d.params[index_of(*p, "match")].name) == "A/B match");
+        CHECK(std::string(d.params[index_of(*p, "level_match")].name) == "Level match");
+    }
     const ParamInfo& c = m->descriptor().params[kCeilingDbtp];
     CHECK(c.unit == Unit::Decibel && c.min == -3.0f && c.max == 0.0f && c.def == -1.0f);
     CHECK(m->param(kCeilingDbtp) == -1.0f);
