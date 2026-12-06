@@ -37,7 +37,9 @@ struct PluginTrimLayout {
     // excess, both drawn over the bars.
     std::string applied_curve;
     std::string excess_curve;
-    // PluginMeterInfo::id of the saturation lamp and of the trim's RMS.
+    // PluginMeterInfo::id of the saturation lamp and of the trim's RMS. The
+    // saturation one is optional: empty, the host counts the bands at Range
+    // from the applied curve and the range parameter.
     std::string sat_meter;
     std::string rms_meter;
     uint32_t bars = 0;        // 1..kMaxTrimBars

@@ -9,6 +9,7 @@
 #include "sonora/dsp/smoothing.h"
 #include "sonora/finisher/ceiling.h"
 #include "sonora/finisher/core.h"
+#include "sonora/finisher/loudness_match.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/finisher/profile.h"
 #include "sonora/native/finisher.h"
@@ -36,7 +37,8 @@ constexpr double kGuardReleaseSeconds = 0.10;
 // Guard off keeps the delay line (the latency never changes while playing):
 // a ceiling no sample reaches.
 constexpr double kGuardOffCeiling = 1.0e6;
-// The compressor (6 dB at most) and the trim together stay inside this.
+// The compressor (6 dB at most) and the trim together stay inside this. The
+// A/B match is the only reader: the level match has its own +-6 dB clamp.
 constexpr double kMatchMaxGain = 2.5119;  // 8 dB
 
 const FileSlotInfo kTargetSlotInfo = {"target", "Target shape", "json"};
@@ -98,6 +100,10 @@ protected:
         }
         match_.prepare(sample_rate(), kMatchMaxGain);
         match_mix_ = smoother(kMatch).current();
+        // The dry is delayed by the core's latency alone: the ceiling after
+        // it delays dry and wet alike, and the gain is applied before it.
+        if (!level_.prepare(sample_rate(), channels(), max_frames(), core_.latency())) return false;
+        level_mix_ = smoother(level_match_index()).current();
         morph_.set_ramp_samples(static_cast<std::uint32_t>(kProfileGlideMs * 0.001 * sample_rate()));
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
@@ -123,22 +129,25 @@ protected:
     void on_reset() noexcept override {
         core_.reset();
         match_.reset();
+        level_.reset();
         if (master()) guard_.reset();
         guard_gr_db_ = 0.0;
     }
 
     // Once per process() call, after render(): fixed arrays, no allocation.
     void on_publish(Telemetry& t) noexcept override {
-        ui::make_frame(core_, smoother(kRange).current(), frame_);
+        ui::make_frame(core_, frame_);
         t.curve(ui::kCurveApplied, frame_.applied.data(), ui::kPoints);
         t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
         t.curve(ui::kCurveSide, frame_.side.data(), ui::kPoints);
         t.curve(ui::kCurveTarget, frame_.target.data(), ui::kPoints);
-        t.meter(ui::kMeterGr, ui::finite_or_zero(core_.dynamics().take_peak_reduction_db() + guard_gr_db_));
+        // Two meters, never summed (ADR-0356 decision 4): the compressor's
+        // and the ceiling's gain reduction are different things.
+        t.meter(ui::kMeterGr, ui::finite_or_zero(core_.dynamics().take_peak_reduction_db()));
         t.meter(ui::kMeterBalance, frame_.balance_db);
         t.meter(ui::kMeterWidth, frame_.width_db);
         t.meter(ui::kMeterOpen, frame_.open_db);
-        t.meter(ui::kMeterSat, frame_.sat_percent);
+        t.meter(ui::kMeterGrCeiling, ui::finite_or_zero(guard_gr_db_));
         t.meter(ui::kMeterTrimRms, frame_.trim_rms_db);
         guard_gr_db_ = 0.0;
     }
@@ -149,10 +158,11 @@ protected:
         // the chunk's end and takes it at its next hop boundary.
         for (std::uint32_t i : {kDepth, kRange, kSpeed, kLow, kHigh, kOpen, kDynamics}) smoother(i).advance(frames);
         if (master())
-            for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeiling}) smoother(i).advance(frames);
+            for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeilingDbtp}) smoother(i).advance(frames);
         advance_profile(frames);
         core_.set_params(current_params());
         core_.process(in, out, frames);
+        apply_level_match(in, out, frames);
         apply_match(in, out, frames);
         if (master()) apply_guard(out, frames);
     }
@@ -216,6 +226,28 @@ private:
         return p;
     }
 
+    // The Finisher's own running compensation (ADR-0356 decision 1). The
+    // meters run when it is off, so switching on finds a settled gain; the
+    // switch is a 50 ms crossfade between no gain and the gain.
+    void apply_level_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
+        level_.process(in, out, frames);
+        const std::uint32_t chs = channels();
+        const double m0 = level_mix_;
+        const double m1 = smoother(level_match_index()).advance(frames);
+        level_mix_ = m1;
+        if (m0 <= 0.0 && m1 <= 0.0) return;
+        const double step = (m1 - m0) / static_cast<double>(frames);
+        const float* g = level_.gains();
+        double m = m0;
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            m += step;
+            const float k = static_cast<float>(1.0 + m * (static_cast<double>(g[i]) - 1.0));
+            for (std::uint32_t c = 0; c < chs; ++c) out[c][i] *= k;
+        }
+    }
+
+    std::uint32_t level_match_index() const noexcept { return master() ? kLevelMatch : kTrackLevelMatch; }
+
     void apply_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
         const std::uint32_t chs = channels();
         const double m0 = match_mix_;
@@ -236,11 +268,11 @@ private:
         }
     }
 
-    // Last in the chain: whatever the stages above lifted, no sample leaves
-    // over the ceiling.
+    // Last in the chain: whatever the stages above lifted, nothing leaves
+    // over the ceiling in dBTP (true peak, 4x; ceiling.h).
     void apply_guard(float* const* out, std::uint32_t frames) noexcept {
         const bool on = value(kGuard) > 0.5f;
-        const double ceiling_db = smoother(kCeiling).current();
+        const double ceiling_db = smoother(kCeilingDbtp).current();
         guard_.set_ceiling(on ? std::pow(10.0, ceiling_db / 20.0) : kGuardOffCeiling);
         guard_.process(out, frames);
         guard_gr_db_ = std::max(guard_gr_db_, guard_.take_reduction_db());
@@ -259,6 +291,8 @@ private:
     ui::Frame frame_;
     LevelMatch match_;
     double match_mix_ = 0.0;
+    finisher::LoudnessMatch level_;
+    double level_mix_ = 0.0;
 
     tonaltrim::TargetSlot target_slot_;
     std::array<ProfileRt, finisher::kMaxProfiles> profiles_{};

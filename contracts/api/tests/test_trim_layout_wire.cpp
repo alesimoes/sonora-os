@@ -104,7 +104,12 @@ void refusals() {
     CHECK(mentions(refusal(p), "an excess curve found it does not publish"));
     p = fake_trim_plugin();
     p.layout.trim.sat_meter = "";
-    CHECK(mentions(refusal(p), "no saturation meter"));
+    CHECK(refusal(p).empty());  // optional (ADR-0356): the host derives it from the applied curve
+    p.layout.trim.sat_meter = "nosuch";
+    CHECK(mentions(refusal(p), "a saturation meter nosuch it does not publish"));
+    p = fake_trim_plugin();
+    p.layout.trim.rms_meter = "";
+    CHECK(mentions(refusal(p), "no trim RMS meter"));
     p = fake_trim_plugin();
     p.layout.trim.bars = 0;
     CHECK(mentions(refusal(p), "0 trim bars"));

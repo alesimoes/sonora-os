@@ -89,7 +89,7 @@ const ParamHint kMasterHints[] = {
     {"speed", "balance", Widget::Knob, nullptr},    {"open", "balance", Widget::Knob, nullptr},
     {"low", "limits", Widget::Knob, nullptr},       {"high", "limits", Widget::Knob, nullptr},
     {"dynamics", "dynamics", Widget::Knob, nullptr}, {"guard", "dynamics", Widget::Switch, nullptr},
-    {"ceiling", "dynamics", Widget::Knob, nullptr}, {"ceiling_dbtp", "dynamics", Widget::Knob, nullptr},
+    {"ceiling_dbtp", "dynamics", Widget::Knob, nullptr},
     {"level_match", "ab", Widget::Switch, nullptr}, {"width", "stereo", Widget::Knob, nullptr},
     {"ambience", "stereo", Widget::Knob, nullptr},  {"balance", "stereo", Widget::Knob, nullptr},
     {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
@@ -114,7 +114,7 @@ const MeterDecl kMeters[ui::kMeterCount] = {
     {"balance", "L/R balance", "dB", MeterKind::Other, -6.0f, 6.0f},
     {"width", "Width (Side/Mid)", "dB", MeterKind::Other, -40.0f, 6.0f},
     {"open", "Muffled / open", "dB", MeterKind::Other, -12.0f, 12.0f},
-    {"sat", "Saturation", "%", MeterKind::Other, 0.0f, 100.0f},
+    {"gr_ceiling", "Ceiling GR", "dB", MeterKind::Other, 0.0f, 12.0f},
     {"trim_rms", "Trim RMS", "dB", MeterKind::Other, 0.0f, 8.0f},
 };
 
@@ -127,8 +127,10 @@ const CurveDecl kCurves[ui::kCurveCount] = {
 };
 
 // The trim panel Tonal Trim introduced draws both Finishers as they are.
+// No `sat` meter: the host counts the bands at Range from `applied` and
+// `range` (ADR-0356 decision 4).
 const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "applied", "excess",
-                                    "sat",   "trim_rms", ui::kPoints, "target"};
+                                    nullptr, "trim_rms", ui::kPoints, "target"};
 
 const UiHints kMasterUi = {kMasterHints, sizeof(kMasterHints) / sizeof(kMasterHints[0]), kMeters, ui::kMeterCount,
                            kCurves,      ui::kCurveCount, nullptr, &kTrimLayout};

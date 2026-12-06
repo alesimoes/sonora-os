@@ -82,7 +82,7 @@ struct TrimLayoutDecl {
     const char* ceiling_param;  // null: no ceiling control
     const char* applied_curve;
     const char* excess_curve;
-    const char* sat_meter;
+    const char* sat_meter;  // null: the host counts the bands at Range from the applied curve (ADR-0356)
     const char* rms_meter;
     std::uint32_t bars;  // 1 .. 32
     const char* target_slot;
