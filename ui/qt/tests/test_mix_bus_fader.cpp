@@ -255,10 +255,17 @@ int aux_strip() {
     meterL = named(root, QStringLiteral("auxMeterL0"));
     meterR = named(root, QStringLiteral("auxMeterR0"));
     CHECK(meterL != nullptr && meterR != nullptr);
-    r.tap.aux[0][0] = 0.5f;   // -6 dBFS left
-    r.tap.aux[0][1] = 0.25f;  // -12 dBFS right
-    r.settle();
-    std::printf("  aux meters: L %.1f dB, R %.1f dB\n", bar_db(meterL), bar_db(meterR));
+    for (int i = 0; i < 8; ++i) {
+        r.tap.aux[0][0] = 0.5f;   // -6 dBFS left
+        r.tap.aux[0][1] = 0.25f;  // -12 dBFS right
+        r.shell.tick();
+    }
+    auto* mi = qobject_cast<MeterItem*>(meterL);
+    std::printf("  aux meters: L %.1f dB, R %.1f dB (has_data %d, visible %d, auxBus %d, "
+                "item at %.0f,%.0f size %.0fx%.0f)\n",
+                bar_db(meterL), bar_db(meterR), mi != nullptr && mi->ballistics().has_data,
+                meterL->isVisible(), mi != nullptr ? mi->auxBus() : -9,
+                scene_rect(meterL).x(), scene_rect(meterL).y(), meterL->width(), meterL->height());
     CHECK(std::fabs(bar_db(meterL) + 6.0) < 1.0);
     CHECK(std::fabs(bar_db(meterR) + 12.0) < 1.0);
     return 0;
