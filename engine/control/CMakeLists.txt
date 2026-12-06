@@ -550,6 +550,12 @@ add_test(NAME missing_media_server COMMAND test_missing_media_server)
 add_executable(test_mix_only_revision tests/test_mix_only_revision.cpp)
 target_link_libraries(test_mix_only_revision PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME mix_only_revision COMMAND test_mix_only_revision)
+
+# The bus fader and the bus meter, by send and by output routing (plan
+# mixer.bus_fader_vu, slice A1).
+add_executable(test_bus_fader_meter tests/test_bus_fader_meter.cpp)
+target_link_libraries(test_bus_fader_meter PRIVATE sonora_control sonora_backend_fake Threads::Threads)
+add_test(NAME bus_fader_meter COMMAND test_bus_fader_meter)
 # Its bench at 100 x 200, gated on plan and allocation counts (it replaces
 # operator new to count them); the drain time is printed only.
 add_executable(measure_mix_move tests/measure_mix_move.cpp)
