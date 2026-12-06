@@ -178,7 +178,9 @@ void BalanceStage::update(double mean_l2, double mean_r2, double amount) noexcep
 
 void Dynamics::prepare(double rate, std::uint32_t channels) noexcept {
     rate_ = rate;
-    channels_ = channels;
+    channels_ = std::min(channels, kMaxChannels);
+    // Matched design (Vicanek 2016): no cramping, though at 80 Hz either would do.
+    hpf_ = dsp::design_matched({dsp::Shape::HighPass, kSidechainHz, 0.7071067811865476, 0.0}, rate);
     env_alpha_ = one_pole(0.010, rate, 1.0);  // a 10 ms RMS window
     prog_alpha_ = one_pole(kSlowTauSeconds, rate, kGrid);
     set(DynamicsSpec{}, 0.0);
@@ -187,6 +189,7 @@ void Dynamics::prepare(double rate, std::uint32_t channels) noexcept {
 
 void Dynamics::reset() noexcept SONORA_RT {
     env_ = prog_ = 0.0;
+    for (auto& s : hpf_state_) s.reset();
     g_db_ = 0.0;
     lin_ = lin_goal_ = 1.0;
     lin_step_ = 0.0;
@@ -207,7 +210,7 @@ void Dynamics::set(const DynamicsSpec& spec, double amount) noexcept SONORA_RT {
 void Dynamics::decide() noexcept SONORA_RT {
     lin_ = lin_goal_;  // the ramp ends exactly where it aimed
     double reduce = 0.0;
-    if (env_ > 1e-9 && env_ < kProgrammeMaxPower) {
+    if (env_ > kFreezePower && env_ < kProgrammeMaxPower) {
         // The first 3 s are a plain running mean, so a fade-in is not read
         // as a burst over an empty history.
         const double a = std::max(prog_alpha_, 1.0 / (static_cast<double>(warm_) + 1.0));
@@ -230,7 +233,10 @@ void Dynamics::decide() noexcept SONORA_RT {
 void Dynamics::process(double* const* ch, std::uint32_t n) noexcept SONORA_RT {
     for (std::uint32_t i = 0; i < n; ++i) {
         double ms = 0.0;
-        for (std::uint32_t c = 0; c < channels_; ++c) ms += ch[c][i] * ch[c][i];
+        for (std::uint32_t c = 0; c < channels_; ++c) {
+            const double d = hpf_state_[c].tick(hpf_, ch[c][i]);
+            ms += d * d;
+        }
         ms /= channels_;
         if (!(ms < kAbsurdPower)) ms = kAbsurdPower;  // also catches NaN
         env_ += env_alpha_ * (ms - env_);

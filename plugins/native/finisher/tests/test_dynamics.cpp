@@ -7,7 +7,11 @@
 //   3. Dynamics at 0 is bit-exact identity;
 //   4. the same signal 20 dB lower is treated alike (level independence);
 //   5. the gain depends on the samples, not on how they were cut in blocks;
-//   6. a fade-in is not mistaken for a burst.
+//   6. a fade-in is not mistaken for a burst;
+//   7. glue role (ADR-0356): a 40 Hz burst, which the 80 Hz high-pass in
+//      the detector all but removes, moves the reduction by less than 1 dB
+//      where the same burst at 2 kHz is held; and a programme whose bursts
+//      stay under -60 dBFS is not compressed at all.
 #include <cmath>
 #include <cstdio>
 #include <vector>
@@ -139,6 +143,36 @@ int test_fade_in() {
     return 0;
 }
 
+// The base noise of `bursts` plus, in the burst window, a sine whose RMS is
+// `burst_db` over the base's: same energy, different place in the spectrum.
+Buf tone_bursts(double seconds, double base, double burst_db, double hz) {
+    Buf x = bursts(seconds, base, 0.0);
+    const double amp = base * std::sqrt(1.0 / 3.0) * std::pow(10.0, burst_db / 20.0) * std::sqrt(2.0);
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const bool on = (i % 48000) >= 24000 && (i % 48000) < 33600;
+        if (on) x[i] += amp * std::sin(2.0 * 3.14159265358979323846 * hz * static_cast<double>(i) / kFs);
+    }
+    return x;
+}
+
+int test_glue_detector() {
+    const Out low = process(tone_bursts(10.0, 0.02, 14.0, 40.0), spec(3.0, 3.0, 6.0), 1.0);
+    const Out mid = process(tone_bursts(10.0, 0.02, 14.0, 2000.0), spec(3.0, 3.0, 6.0), 1.0);
+    std::printf("+14 dB tone bursts: reduction at 40 Hz %.2f dB, at 2 kHz %.2f dB\n", low.late_gr, mid.late_gr);
+    CHECK_LE(low.late_gr, 1.0, "40 Hz burst: reduction (80 Hz high-pass in the detector)");
+    CHECK(mid.late_gr > 1.6);
+    return 0;
+}
+
+int test_freeze_under_minus_60() {
+    // Base -80 dBFS (mean power 3e-9), bursts 14 dB up: -66 dBFS, all under
+    // the -60 dBFS freeze. The old floor (-90) compressed this.
+    const Out quiet = process(bursts(10.0, 0.0001, 14.0), spec(3.0, 3.0, 6.0), 1.0);
+    std::printf("bursts under -60 dBFS: deepest reduction %.4f dB\n", quiet.peak_gr);
+    CHECK(quiet.peak_gr == 0.0);
+    return 0;
+}
+
 // Through the core: the compressor sits after the FIR and reports there.
 int test_in_the_core() {
     fin::FinisherCore core;
@@ -171,6 +205,8 @@ int main() {
     r = r != 0 ? r : test_level_independent();
     r = r != 0 ? r : test_block_independent();
     r = r != 0 ? r : test_fade_in();
+    r = r != 0 ? r : test_glue_detector();
+    r = r != 0 ? r : test_freeze_under_minus_60();
     r = r != 0 ? r : test_in_the_core();
     if (r == 0) std::printf("test_native_finisher_dynamics: pass\n");
     return r;
