@@ -232,8 +232,28 @@ int aux_strip() {
 
     const float before = r.ctl().aux(0).gain_db;
     const QPoint p = grab_point(fader);
-    drag_up(view, p, 60);
+    // Held: a state publish and a model refresh mid-drag must not pull the
+    // cap back to the saved value, and N px must be the dB the scale shows.
+    QTest::mousePress(&view, Qt::LeftButton, {}, p);
+    QTest::mouseMove(&view, p - QPoint(0, 30));
+    QTest::qWait(20);
+    r.fake.publish();
     r.settle();
+    QTest::qWait(20);
+    const float held = r.sends.auxes()[0].toMap()[QStringLiteral("gainDb")].toFloat();
+    std::printf("  aux held after 30 px: cap reads %.2f dB\n", held);
+    CHECK(held > before + 0.2f);
+    QTest::mouseMove(&view, p - QPoint(0, 60));
+    QTest::qWait(20);
+    QTest::mouseRelease(&view, Qt::LeftButton, {}, p - QPoint(0, 60));
+    r.settle();
+    QQuickItem* zone = named(root, QStringLiteral("auxFaderZone0"));
+    CHECK(zone != nullptr);
+    const double travel = zone->height() - 26;
+    const double moved = (r.session.faderPosition(r.ctl().aux(0).gain_db) -
+                          r.session.faderPosition(before)) * travel;
+    std::printf("  aux: 60 px of drag moved the cap %.1f px on the scale\n", moved);
+    CHECK(std::fabs(moved - 60.0) < 3.0);
     std::printf("  aux: %zu live steps, gain %.2f -> %.2f dB, refused %zu\n", r.aux_live.size(),
                 before, r.ctl().aux(0).gain_db, r.refused.size());
     CHECK(!r.aux_live.empty());                     // live AuxGain left the interface
