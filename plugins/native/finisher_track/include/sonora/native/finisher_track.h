@@ -13,7 +13,7 @@
 // hop, no output ceiling. Latency 256 samples at 48 kHz, exact.
 //
 // Parameters: the first eleven of finisher_params (bypass .. profile), the
-// same ids and indices. Its telemetry is the Finisher's, so an editor turns
+// same ids and indices, then `level_match` (ADR-0356). Its telemetry is the Finisher's, so an editor turns
 // each track's into a Snapshot and hands them to the master's tips
 // (sonora/analyze/finisher_tips.h: make_snapshot, make_tips).
 #pragma once

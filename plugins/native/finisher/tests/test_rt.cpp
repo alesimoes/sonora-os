@@ -313,7 +313,7 @@ int test_descriptor(fin::Variant variant) {
     fin::profile_choice_ids(variant, count);
     CHECK(p->descriptor().params[kProfile].choice_count == count);
     const bool track = variant == fin::Variant::Track;
-    CHECK(p->descriptor().param_count == (track ? kCommonCount : kMasterCount));
+    CHECK(p->descriptor().param_count == (track ? kTrackCount : kMasterCount));
     CHECK(std::string(p->descriptor().id) == (track ? "org.sonora.finisher_track" : "org.sonora.finisher"));
     return 0;
 }

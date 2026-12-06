@@ -59,6 +59,13 @@ add_test(NAME native_finisher_profiles COMMAND test_native_finisher_profiles)
 target_compile_definitions(test_native_finisher_profiles PRIVATE
   FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 
+# The profile-pro contract (ADR-0356): ids, defaults, state version 2, the
+# old state, the track profiles' dropped `side`.
+add_executable(test_native_finisher_contract tests/test_contract.cpp)
+target_include_directories(test_native_finisher_contract PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_contract PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_contract COMMAND test_native_finisher_contract)
+
 # The master profiles against published spectral slopes, through audio
 # synthesised in the test; the track profiles' limits against fundamentals.
 add_executable(test_native_finisher_profile_validation tests/test_profile_validation.cpp)

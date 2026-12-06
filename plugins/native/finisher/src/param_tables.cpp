@@ -54,6 +54,12 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     FIN_CHOICE("target", "Target", kTargetChoices, 2),                                                   \
     FIN_CHOICE("profile", "Profile", profiles, profile_count)
 
+// New in state version 2 (ADR-0356): on for a new instance, off for a state
+// that predates it (absent_value), so an old mix is not changed.
+#define FIN_LEVEL_MATCH_PARAM \
+    {"level_match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 50.0f, true, false, false, \
+     "%.0f", nullptr, 0, 0.0f}
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -64,23 +70,27 @@ const ParamInfo kMasterParams[kMasterCount] = {
     // Applies at the next prepare(): High changes the latency.
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f",
      kQualityChoices, 2},
+    FIN_LEVEL_MATCH_PARAM,
+    FIN_PARAM("ceiling_dbtp", "True-peak ceiling", Unit::Decibel, Taper::Linear, -3.0f, 0.0f, -1.0f, "%.1f dBTP"),
 };
 
-const ParamInfo kTrackParams[kCommonCount] = {
+const ParamInfo kTrackParams[kTrackCount] = {
     FIN_COMMON(kTrackProfiles, kTrackProfileCount),
+    FIN_LEVEL_MATCH_PARAM,
 };
 
-const Descriptor kMasterDesc = {"org.sonora.finisher", "Sonora Finisher", "Dynamics", 1,
+const Descriptor kMasterDesc = {"org.sonora.finisher", "Sonora Finisher", "Dynamics", 2,
                                 kMasterParams,         kMasterCount,      1,          2, false};
-const Descriptor kTrackDesc = {"org.sonora.finisher_track", "Sonora Finisher Track", "EQ", 1,
-                               kTrackParams,                kCommonCount,            1,    2, false};
+const Descriptor kTrackDesc = {"org.sonora.finisher_track", "Sonora Finisher Track", "EQ", 2,
+                               kTrackParams,                kTrackCount,             1,    2, false};
 
 const ParamHint kMasterHints[] = {
     {"depth", "balance", Widget::Knob, nullptr},    {"range", "balance", Widget::Knob, nullptr},
     {"speed", "balance", Widget::Knob, nullptr},    {"open", "balance", Widget::Knob, nullptr},
     {"low", "limits", Widget::Knob, nullptr},       {"high", "limits", Widget::Knob, nullptr},
     {"dynamics", "dynamics", Widget::Knob, nullptr}, {"guard", "dynamics", Widget::Switch, nullptr},
-    {"ceiling", "dynamics", Widget::Knob, nullptr}, {"width", "stereo", Widget::Knob, nullptr},
+    {"ceiling", "dynamics", Widget::Knob, nullptr}, {"ceiling_dbtp", "dynamics", Widget::Knob, nullptr},
+    {"level_match", "ab", Widget::Switch, nullptr}, {"width", "stereo", Widget::Knob, nullptr},
     {"ambience", "stereo", Widget::Knob, nullptr},  {"balance", "stereo", Widget::Knob, nullptr},
     {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
     {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
@@ -92,6 +102,7 @@ const ParamHint kTrackHints[] = {
     {"low", "limits", Widget::Knob, nullptr},       {"high", "limits", Widget::Knob, nullptr},
     {"dynamics", "dynamics", Widget::Knob, nullptr}, {"profile", "target", Widget::Choice, nullptr},
     {"target", "target", Widget::Choice, nullptr},  {"match", "ab", Widget::Switch, nullptr},
+    {"level_match", "ab", Widget::Switch, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output
