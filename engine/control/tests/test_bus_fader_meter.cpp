@@ -140,14 +140,14 @@ int run_case(bool routed) {
     CHECK(settled(p, rig, now));
     CHECK(near_ratio(now.aux, base.aux, 0.5f));   // H3: the live ride is heard
 
-    // SetBusMix back to 0 dB: also ends the ride.
-    model::BusMix mix;
-    mix.bus = bus;
-    mix.gain_db = 0.0f;
-    CHECK(rig.apply(model::SetBusMix{mix}));
+    // The drag comes back to unity; a SetBusMix of the model's own 0 dB
+    // would change nothing and so is not the way back.
+    CHECK(live_aux_gain(rig, bus, 1.0f));
     CHECK(settled(p, rig, now));
     CHECK(near_ratio(now.aux, base.aux, 1.0f));
 
+    model::BusMix mix;
+    mix.bus = bus;
     mix.gain_db = kHalfDb;
     CHECK(rig.apply(model::SetBusMix{mix}));
     CHECK(settled(p, rig, now));
