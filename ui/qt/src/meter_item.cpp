@@ -74,7 +74,7 @@ void MeterItem::componentComplete() {
 }
 
 void MeterItem::attach() {
-    if (attached_ || !source_ || (channel_ < 0 && bus_side_ < 0) || !isComponentComplete()) return;
+    if (attached_ || !source_ || (channel_ < 0 && bus_side_ < 0 && aux_bus_ < 0) || !isComponentComplete()) return;
     source_->attachMeter(this);
     attached_ = true;
 }
@@ -121,6 +121,7 @@ void MeterItem::setAuxBus(int b) {
     if (b == aux_bus_) return;
     aux_bus_ = b;
     emit auxBusChanged();
+    attach();
 }
 
 void MeterItem::reset() {

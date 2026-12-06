@@ -1345,6 +1345,14 @@ add_executable(test_ui_mix_hold tests/test_mix_hold.cpp)
 target_link_libraries(test_ui_mix_hold PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_hold COMMAND test_ui_mix_hold)
 set_tests_properties(ui_mix_hold PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The bus faders and their meters under a real mouse (plan mixer.bus_fader_vu
+# A2): the aux strip's and the Master's reach the engine, the meters follow
+# the published peaks, nothing is drawn over the fader's hit area.
+add_executable(test_ui_mix_bus_fader tests/test_mix_bus_fader.cpp)
+target_link_libraries(test_ui_mix_bus_fader PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_bus_fader COMMAND test_ui_mix_bus_fader)
+set_tests_properties(ui_mix_bus_fader PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
 add_executable(measure_mix_move_ui tests/measure_mix_move_ui.cpp)
 target_link_libraries(measure_mix_move_ui PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_move_cost COMMAND measure_mix_move_ui)

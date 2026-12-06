@@ -316,10 +316,12 @@ Rectangle {
         }
         Repeater {
             id: auxRepeater
-            model: mix.sends !== null ? mix.sends.auxes : []
+            // A count, not the list: a ride changes the list on every step,
+            // and a list model rebuilds every strip, so the fader under the
+            // hand was destroyed after its first step and the drag ended.
+            model: mix.sends !== null ? mix.sends.auxes.length : 0
             AuxStrip {
                 required property int index
-                required property var modelData
                 visible: !mix.isHidden("a" + index)
                 x: mix.column(mix.slotCount + index) * strips.stripWidth
                 width: strips.stripWidth - 2
@@ -331,7 +333,8 @@ Rectangle {
                 inserts: mix.inserts
                 dragHost: dragLayer
                 bus: index
-                info: modelData
+                info: index < mix.sends.auxes.length ? mix.sends.auxes[index]
+                                                     : ({ name: "", gainDb: 0, gainText: "0.0", pan: 0, panText: "C", mute: false })
             }
         }
         MixVcaStrips {
