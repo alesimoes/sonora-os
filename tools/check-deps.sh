@@ -46,7 +46,10 @@ scan() {
     [ "${#tops[@]}" -gt 0 ] || return 0
     {
         find "${tops[@]}" -path '*/include/*' -type f | sed 's/^/H\t/'
-        grep -rHoE --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cc' \
+        # -a: a source with a NUL in a literal (cab_file.cpp's path check)
+        # is still source; as "binary" grep hid its includes and printed
+        # "binary file matches" instead.
+        grep -arHoE --include='*.h' --include='*.hpp' --include='*.cpp' --include='*.cc' \
             '^[[:space:]]*#[[:space:]]*include[[:space:]]*[<"][^>"]+' "${tops[@]}" |
             sed -E 's/^([^:]+):[[:space:]]*#[[:space:]]*include[[:space:]]*[<"]/I\t\1\t/' || true
     } | awk -F'\t' "$AWK_MODOF"'
@@ -127,6 +130,10 @@ selftest() {
     if check > /dev/null; then echo "selftest: unlisted edge accepted"; return 1; fi
     printf 'engine/core -> contracts/api\n' > "$t/allow.d/x.allow"
     check > /dev/null || { echo "selftest: drop-in allow edge rejected"; return 1; }
+    printf '#include "sonora/session.h"\nchar z = \x27\\0\x27;\n' > "$t/ui/keymap/src/n.cpp"
+    printf '\0' >> "$t/ui/keymap/src/n.cpp"
+    if check > /dev/null 2>&1; then echo "selftest: include in a file with a NUL byte missed"; return 1; fi
+    rm -f "$t/ui/keymap/src/n.cpp"
     printf '#include "sonora/session.h"\n' >> "$t/ui/keymap/src/a.cpp"
     if check > /dev/null; then echo "selftest: ui -> engine accepted"; return 1; fi
     printf 'ui/keymap -> engine/core\n' > "$t/known"

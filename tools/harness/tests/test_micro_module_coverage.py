@@ -15,20 +15,31 @@ import support  # noqa: F401  (sets sys.path)
 ROOT = os.path.abspath(os.path.join(support.TOOLS, ".."))
 
 
-def module_dirs():
-    with open(os.path.join(ROOT, "CMakeLists.txt"), encoding="utf-8") as f:
+# Top-level directories that are not a module themselves: tools/ holds the
+# scripts and the harness (no build), and only the subdirectory the root
+# adds (tools/agent) is a module. Reducing tools/agent to "tools" made the
+# test probe tools/some/file.cpp, which rightly builds nothing.
+SCRIPT_TOPS = ("tools",)
+
+
+def module_of(subdir):
+    top = subdir.split("/")[0]
+    return subdir if top in SCRIPT_TOPS else top
+
+
+def module_dirs(root=ROOT):
+    with open(os.path.join(root, "CMakeLists.txt"), encoding="utf-8") as f:
         text = f.read()
-    tops = {m.group(1).split("/")[0]
+    mods = {module_of(m.group(1).rstrip("/"))
             for m in re.finditer(r"^\s*add_subdirectory\(\s*([^)\s]+)", text, re.M)}
-    tops.discard("")
-    return sorted(tops)
+    mods.discard("")
+    return sorted(mods)
 
 
 # Modules added by open branches before their root add_subdirectory lands on
-# main: tools/agent (sonora-agent-tools, ADR-0337) is built unconditionally
-# by add_subdirectory(tools/agent) on agent-proto/*. Mapping it ahead keeps
-# its first PR from passing the gate with "nothing to build".
-PENDING_MODULES = ("tools/agent",)
+# main, mapped ahead so their first PR does not pass the gate with "nothing
+# to build". Empty: tools/agent landed (2026-11-24).
+PENDING_MODULES = ()
 
 
 def walked_cmake_dirs(root=ROOT):
@@ -142,6 +153,10 @@ class StalePendingCheck(unittest.TestCase):
         root = self.tree("", ["tools/fake_mod"])
         self.assertEqual(stale_pending(root, ("tools/fake_mod", "tools/other")),
                          ["tools/fake_mod"])
+
+    def test_a_scripts_top_keeps_its_module_path(self):
+        root = self.tree("add_subdirectory(tools/agent)\nadd_subdirectory(engine/core)\n")
+        self.assertEqual(module_dirs(root), ["engine", "tools/agent"])
 
     def test_an_entry_absent_from_the_tree_is_still_pending(self):
         root = self.tree("add_subdirectory(engine/core)\n", ["engine/core"])

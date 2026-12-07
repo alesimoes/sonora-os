@@ -3,3 +3,6 @@ ui/vocal_glue -> common/platform
 ui/vocal_glue -> plugins/analyze
 ui/vocal_glue -> ui/tone_match
 ui/qt -> ui/vocal_glue
+# The runner writes the harmony spec the analyzer reads as JSON (ADR-0313 §4),
+# as ui/tone_match already does for its specs (ADR-0007 update of 2026-12-06).
+ui/vocal_glue -> common/json

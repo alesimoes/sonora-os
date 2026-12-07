@@ -1,0 +1,9 @@
+# Sync Tracks (ADR-0007 update of 2026-12-06; ADR-0353): the Qt-free half of
+# the window, same shape as ui/tone_match and ui/vocal_glue. It builds the
+# edit as model operations, runs sonora-analyze as a child process and reads
+# its sync_tracks report; ui/qt hosts the window.
+ui/sync_tracks -> common/model      # sync_plan builds the Compound of model ops
+ui/sync_tracks -> common/platform   # sync_job runs the analyzer (platform/process.h)
+ui/sync_tracks -> plugins/analyze   # the analyzer's report and beat_tempo types
+ui/sync_tracks -> common/audiofile  # tests only: test_analyze_synctracks_e2e writes its WAVs
+ui/qt -> ui/sync_tracks             # the Sync Tracks window
