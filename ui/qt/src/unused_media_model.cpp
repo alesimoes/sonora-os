@@ -195,6 +195,12 @@ void UnusedMediaModel::takeRemoved(const CommandOutcome& r) {
         }
         hold(part_way ? words + QStringLiteral(" Files already moved are in Session Trash.") : words,
              part_way);
+        // The engine refuses a stale token when the session or a listed
+        // file changed: the list shown is stale too, so it is read again,
+        // the notice kept above it.
+        if (open_ && why == static_cast<uint32_t>(api::UnusedMediaRefusal::StaleToken)) {
+            send(Step::Scan, api::kCommandScanUnusedMedia, {});
+        }
         return;
     }
     api::UnusedMediaRemoved done;

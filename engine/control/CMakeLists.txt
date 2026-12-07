@@ -885,6 +885,9 @@ add_test(NAME session_trash COMMAND test_session_trash)
 add_executable(test_unused_media_service tests/test_unused_media_service.cpp)
 target_link_libraries(test_unused_media_service PRIVATE sonora_control sonora_model)
 add_test(NAME unused_media_service COMMAND test_unused_media_service)
+add_executable(test_unused_media_server tests/test_unused_media_server.cpp)
+target_link_libraries(test_unused_media_server PRIVATE sonora_control Threads::Threads)
+add_test(NAME unused_media_server COMMAND test_unused_media_server)
 # The held destructive command and the measure render on the session
 # (ADR-0341 amended, E2), the measure render itself, and the held command
 # through the whole server.

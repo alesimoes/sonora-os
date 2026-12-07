@@ -201,7 +201,8 @@ int refusals() {
         r.engine.send(api::kCommandScanUnusedMedia, CommandContext{});
         r.media->moveTicked();
         r.settle();
-        CHECK(has(r.media->refusal(), "Scan again") && r.media->count() == 0);
+        // Held, and the list read again under a fresh token.
+        CHECK(has(r.media->refusal(), "Scan again") && r.media->count() == 3);
         r.media->rescan();
         r.settle();
         CHECK(r.media->count() == 3 && r.media->refusal().isEmpty());
@@ -408,12 +409,34 @@ int window(bool with_capability) {
     return 0;
 }
 
+// A stale token (a take since the scan) is held and the list read again.
+int stale_rescans() {
+    Rig r(config(three()));
+    r.scan();
+    CHECK(r.media->count() == 3);
+    CommandContext first;
+    first.target = 0;
+    r.engine.send("track.toggle_arm", first);
+    r.settle();
+    CommandContext none;
+    r.engine.send("transport.record", none);
+    r.settle();
+    r.engine.send("transport.stop", none);
+    r.settle();
+    r.media->moveTicked();
+    r.settle();
+    CHECK(!r.media->refusal().isEmpty());
+    CHECK(r.media->count() == 3);
+    CHECK(r.sent.size() >= 2 && r.sent.back() == api::kCommandScanUnusedMedia);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
-    if (move_restore_empty() || pages_and_overflow() || refusals() || partial_purge() ||
+    if (move_restore_empty() || stale_rescans() || pages_and_overflow() || refusals() || partial_purge() ||
         which_tracks() || window(true) || window(false)) {
         return 1;
     }
