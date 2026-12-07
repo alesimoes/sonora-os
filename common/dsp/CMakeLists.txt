@@ -23,6 +23,7 @@ message(STATUS "common/dsp: architecture code from src/arch/${SONORA_DSP_ARCH}, 
                "flush-to-zero from src/arch/${SONORA_DSP_FP_ARCH}")
 
 add_library(sonora_dsp STATIC
+  src/adaa.cpp
   src/biquad.cpp
   src/convolver.cpp
   src/fdn.cpp
@@ -38,6 +39,7 @@ add_library(sonora_dsp STATIC
   src/noise.cpp
   src/opto.cpp
   src/oversampling.cpp
+  src/pentode.cpp
   src/reference_peak.cpp
   src/resample.cpp
   src/supply.cpp
@@ -45,6 +47,7 @@ add_library(sonora_dsp STATIC
   src/transformer.cpp
   src/triode.cpp
   src/true_peak.cpp
+  src/valve_stage.cpp
   src/arch/${SONORA_DSP_FP_ARCH}/denormals.cpp
   src/arch/${SONORA_DSP_ARCH}/convolver_kernels.cpp
   src/arch/${SONORA_DSP_ARCH}/tape_pair.cpp
@@ -86,7 +89,7 @@ target_compile_options(sonora_dsp PUBLIC
 set_source_files_properties(src/neural/wavenet.cpp src/neural/kernels.cpp PROPERTIES COMPILE_OPTIONS
   "$<$<AND:$<CXX_COMPILER_ID:GNU>,$<NOT:$<CONFIG:Debug>>>:-O3>")
 
-foreach(t filters convolver convolver_refusals resample oversampling loudness meter meter_stereo dynamics limiter limiter_instant fdn triode opto fet noise tape transformer neural lstm_contract)
+foreach(t filters convolver convolver_refusals resample oversampling loudness meter meter_stereo dynamics limiter limiter_instant fdn triode opto fet noise tape transformer neural lstm_contract valve_stage valve_stage_curves)
   add_executable(test_dsp_${t} tests/test_${t}.cpp)
   target_link_libraries(test_dsp_${t} PRIVATE sonora_dsp)
   # The root CMakeLists.txt's SONORA_SANITIZED: timing bars are reported, not held.
