@@ -94,6 +94,42 @@ HitProfile hit_profile(const std::vector<float>& x, const std::vector<float>& lp
     return p;
 }
 
+// Validation D8: a sixteenth kick 100 ms before a rushed one had that one's
+// ring across all of 150-350 ms and read as a held bass note. Reading every
+// hit only up to its next onset was tried and withdrawn (30b92bad6), and in
+// dense strokes it is noise: overlapping rings put the extrapolation anywhere
+// from 0.001 to 2.4 on a 32nd-note kick run. So only a lone pair is re-read:
+// no strong onset in the 250 ms before, exactly one in the 350 ms after.
+double pair_decay(const std::vector<float>& x, const std::vector<Onset>& onsets, std::size_t j, const HitProfile& p,
+                  double rate) {
+    if (p.sub + p.low < 0.6 || p.decay < 0.2) return p.decay;
+    const double peak = onsets[j].peak;
+    double next = 0.0;
+    int later = 0;
+    for (std::size_t k = 0; k < onsets.size(); ++k) {
+        if (k == j || onsets[k].strength < kStrongOnset) continue;
+        if (k < j && onsets[k].peak > peak - 0.250 * rate) return p.decay;
+        if (k > j && onsets[k].start <= peak + 0.350 * rate) {
+            next = onsets[k].start;
+            ++later;
+        }
+    }
+    if (later != 1) return p.decay;
+    // The last 20 ms before the next stroke, 5 ms clear of its rise and 50 ms
+    // or more after this peak.
+    const double end = next - 0.005 * rate, from = end - 0.020 * rate;
+    if (from < peak + 0.050 * rate) return p.decay;
+    const double all = power(x, peak, peak + 0.040 * rate);
+    const double ratio = power(x, from, end) / all;
+    if (ratio >= 1.0) return p.decay;
+    // An exponential tail: the fall from the first 40 ms (centred at 20 ms) to
+    // that window, carried to the span's last window (centred at 340 ms), so
+    // classify_hit's threshold keeps its meaning. A kick of tau 0.18 s read at
+    // 87 ms (0.49) lands at 0.03; a bass note of tau 0.8 s lands above 0.3.
+    const double seen = (from + 0.010 * rate - (peak + 0.020 * rate)) / rate;
+    return std::pow(ratio, (0.340 - 0.020) / seen);
+}
+
 // Thresholds from the band of the rise (5A.1): a kick's energy is under
 // 100 Hz, a tom's fundamental 100-400 Hz, a hat's above 4 kHz and short,
 // cymbal wash keeps ringing (decay), a snare is the broad rest.
@@ -140,8 +176,10 @@ bool track_role(const DrumTrackInput& in, const std::string& name, double rate, 
     const auto hp4k = biquad(in.audio, rate, 4000.0, true);
     int votes[6] = {0, 0, 0, 0, 0, 0};
     int strong = 0, washed = 0;
-    for (const Onset& o : hits.onsets) {
-        const HitProfile p = hit_profile(in.audio, lp100, lp400, hp4k, o.peak, rate);
+    for (std::size_t j = 0; j < hits.onsets.size(); ++j) {
+        const Onset& o = hits.onsets[j];
+        HitProfile p = hit_profile(in.audio, lp100, lp400, hp4k, o.peak, rate);
+        p.decay = pair_decay(in.audio, hits.onsets, j, p, rate);
         hits.profiles.push_back(p);
         hits.classes.push_back(classify_hit(p));
         if (o.strength < kStrongOnset) continue;

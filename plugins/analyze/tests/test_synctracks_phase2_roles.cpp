@@ -40,6 +40,51 @@ std::vector<float> bass_track(const Song& s) {
     return x;
 }
 
+// A 50 Hz hit of time constant `tau_s` at 0.5 s and more at `others_s`
+// seconds from it, classified as track_role does. `reread`: pair_decay
+// replaced the 150-350 ms figure.
+DrumRole low_hit_among(double tau_s, std::vector<double> others_s, bool& reread) {
+    others_s.push_back(0.0);
+    std::sort(others_s.begin(), others_s.end());
+    std::vector<float> x(std::size_t(1.5 * kRate), 0.0f);
+    std::vector<sonora::analyze::synctracks::Onset> on;
+    std::size_t j = 0;
+    for (const double rel : others_s) {
+        const double at = (0.5 + rel) * kRate;
+        for (std::size_t i = std::size_t(at); i < x.size(); ++i) {
+            const double t = (double(i) - at) / kRate;
+            x[i] += float(0.8 * std::sin(2.0 * kPi * 50.0 * t) * std::exp(-t / tau_s));
+        }
+        sonora::analyze::synctracks::Onset o;
+        o.start = at;
+        o.peak = at + 0.005 * kRate;
+        o.strength = 1.0f;
+        if (rel == 0.0) j = on.size();
+        on.push_back(o);
+    }
+    const std::vector<float> none(x.size(), 0.0f);  // 50 Hz is all under 100 Hz and 400 Hz
+    HitProfile p = hit_profile(x, x, x, none, on[j].peak, kRate);
+    const double d = pair_decay(x, on, j, p, kRate);
+    reread = d != p.decay;
+    p.decay = d;
+    return classify_hit(p);
+}
+
+void pair_tail() {
+    std::printf("a low hit with one stroke 100 ms on: a decaying kick is a kick, a held note is not\n");
+    bool reread = false;
+    CHECK(low_hit_among(0.2, {0.100}, reread) == DrumRole::kick);  // D8's sixteenth
+    CHECK(reread);
+    CHECK(low_hit_among(0.8, {0.100}, reread) == DrumRole::none);
+    CHECK(low_hit_among(0.8, {}, reread) == DrumRole::none);
+    CHECK(!reread);
+    // A run (strokes on both sides, or several after) keeps the 150-350 ms reading.
+    low_hit_among(0.8, {0.080, 0.160, 0.240}, reread);
+    CHECK(!reread);
+    low_hit_among(0.8, {-0.100, 0.100}, reread);
+    CHECK(!reread);
+}
+
 void kit_roles() {
     std::printf("roles on the synthetic kit (neutral names), a kick duplicate and a bass\n");
     Song s = backbeat(steady_beats(110.0, 16), 16, true);
@@ -116,5 +161,6 @@ int main() {
     names();
     units();
     kit_roles();
+    pair_tail();
     return sync_test::finish("analyze_synctracks_phase2_roles");
 }

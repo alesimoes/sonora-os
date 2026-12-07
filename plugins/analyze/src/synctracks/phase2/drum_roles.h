@@ -34,6 +34,13 @@ HitProfile hit_profile(const std::vector<float>& x, const std::vector<float>& lp
 // The class of one hit by its profile alone (none: not a drum hit).
 DrumRole classify_hit(const HitProfile& p);
 
+// Onset `j`'s decay for the held-note rule. `p.decay` unchanged, except for a
+// low hit whose 150-350 ms span holds exactly one later stroke (a pair, not a
+// run): then the fall of its own tail before that stroke is carried out to
+// the end of the span.
+double pair_decay(const std::vector<float>& x, const std::vector<Onset>& onsets, std::size_t j, const HitProfile& p,
+                  double rate);
+
 // The role a name suggests (BMB, KICK, CX, SN, T1, TOM, CH, HH, OVERS, OH,
 // ROOM ...), or none.
 DrumRole role_from_name(const std::string& name);
