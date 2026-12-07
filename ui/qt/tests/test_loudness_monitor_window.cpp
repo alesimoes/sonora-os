@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness window (ADR-0354, docs/design/loudness-monitor.md), loaded
+// The AS-LOUDNESS window (ADR-0354, docs/design/loudness-monitor.md), loaded
 // from its QML against stand-in models written in QML: it opens and closes
 // (closing puts the tap back to Off), the source selector shows what the
 // model lists and a pick reaches the model, an alarm lamp lights on a forced

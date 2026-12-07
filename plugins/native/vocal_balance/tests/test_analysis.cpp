@@ -252,8 +252,8 @@ int test_plan() {
     CHECK(src.propose(base, plan, err));
     CHECK(plan_problem(plan).empty());
     for (const auto& st : plan.steps) std::printf("  step: %s | %s\n", st.title.c_str(), st.reason.c_str());
-    const AddInsert* vb = find_insert(plan, "Sonora Vocal Balance");
-    const AddInsert* de = find_insert(plan, "Sonora De-esser");
+    const AddInsert* vb = find_insert(plan, "AS-VOCAL BALANCE");
+    const AddInsert* de = find_insert(plan, "AS-DE-ESSER");
     CHECK(vb != nullptr && de != nullptr);
     // The bands are the resonances found, in the parameters the processor reads.
     bool f3712 = false, f6130 = false;
@@ -273,12 +273,12 @@ int test_plan() {
     Selection only_vb;
     only_vb.accepted.assign(plan.steps.size(), false);
     for (std::size_t i = 0; i < plan.steps.size(); ++i) {
-        if (const auto* ai = sonora::model::get_if<sonora::model::AddInsert>(&plan.steps[i].op)) only_vb.accepted[i] = ai->plugin.name == "Sonora Vocal Balance";
+        if (const auto* ai = sonora::model::get_if<sonora::model::AddInsert>(&plan.steps[i].op)) only_vb.accepted[i] = ai->plugin.name == "AS-VOCAL BALANCE";
     }
     PlanPreview pv;
     CHECK(preview(base, plan, only_vb, pv, err));
     CHECK(pv.result.edit->tracks[0]->inserts.size() == 1);
-    CHECK(pv.result.edit->tracks[0]->inserts[0].plugin.name == "Sonora Vocal Balance");
+    CHECK(pv.result.edit->tracks[0]->inserts[0].plugin.name == "AS-VOCAL BALANCE");
     CHECK(pv.result.mix.find(vox.track)->gain_db == 0.0f);
 
     // Everything, as one compound; one undo takes it all back.

@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Finisher: finalizador de master",
+  "title": "AS-FINISHER: finalizador de master",
   "tagline": "O último insert do master: mantém o espectro no alvo, abre uma mixagem abafada, corrige largura e balanço, segura picos e termina em um ceiling.",
   "what": "O Finisher mantém o espectro em um alvo, abre uma mixagem abafada, corrige o Side em relação ao Mid por banda e o balanço L/R, segura picos que se destacam do programa e termina em um ceiling com look-ahead, de modo que o que ele eleva não ultrapasse o nível definido pelo limiter.",
   "when": [

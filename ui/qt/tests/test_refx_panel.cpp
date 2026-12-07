@@ -199,7 +199,7 @@ void a_refused_registration_is_held_and_asks_for_no_plan() {
     Rig r;
     r.panel->analyse();
     r.finish();
-    r.src->register_error = "decay 9 s is outside Sonora Reverb";
+    r.src->register_error = "decay 9 s is outside AS-REVERB";
     r.panel->apply();
     CHECK(r.style_calls == 0 && r.panel->noticeKind() == "alarm");
     CHECK(r.panel->notice().contains("decay 9 s"));

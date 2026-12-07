@@ -64,7 +64,7 @@ void round_trips() {
     RefStyleRegistration back;
     std::string why;
     CHECK(decode_ref_style(encode_ref_style(plate()), back, why) && back == plate());
-    // Out of Sonora Reverb's range is still a number: the engine refuses it,
+    // Out of AS-REVERB's range is still a number: the engine refuses it,
     // the wire carries it unchanged.
     RefStyleRegistration odd = plate();
     odd.decay_s = 1e-300;

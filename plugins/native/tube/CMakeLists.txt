@@ -49,5 +49,5 @@ else()
 endif()
 
 # The LV2 and VST3 bundles, stereo and mono, through N1's format layer.
-sonora_native_plugin(tube FACTORY make_tube DISPLAY "Sonora Tube Drive" UID SNtb MONO_UID SMtb
+sonora_native_plugin(tube FACTORY make_tube DISPLAY "AS-TUBE" UID SNtb MONO_UID SMtb
   LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY)

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // From a sonora.refx/1 report to the numbers mix.refx.register carries
-// (ADR-0349 §5): the reverb step of the report's chain, in Sonora Reverb's
+// (ADR-0349 §5): the reverb step of the report's chain, in AS-REVERB's
 // units, turned into the engine's style units. Nothing is filled in and
 // nothing is clamped: a missing or non-finite parameter refuses, and the
 // engine refuses a value outside its ranges.

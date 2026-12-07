@@ -14,7 +14,7 @@ Rectangle {
     id: screen
     required property LoudnessModel loudness
     property int periodSec: 180
-    // "Sonora Loudness...": the full monitor window (ADR-0354), on the master.
+    // "AS-LOUDNESS...": the full monitor window (ADR-0354), on the master.
     signal monitorRequested()
     readonly property bool live: loudness.alive
     readonly property double target: loudness.targetLufs
@@ -138,7 +138,7 @@ Rectangle {
     SButton {
         objectName: "loudnessScreenMonitor"
         anchors { right: closeButton.left; rightMargin: Theme.space2; verticalCenter: closeButton.verticalCenter }
-        text: "Sonora Loudness…"; implicitHeight: 22; fontPx: Theme.textCaption; bold: false
+        text: "AS-LOUDNESS…"; implicitHeight: 22; fontPx: Theme.textCaption; bold: false
         onClicked: { screen.loudness.screenOpen = false; screen.monitorRequested() }
     }
 

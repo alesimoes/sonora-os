@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Utility: ganho e polaridade",
+  "title": "AS-UTILITY: ganho e polaridade",
   "tagline": "O serviço de base no início de uma cadeia: ganho, polaridade, swap, balance, width, mono e DC.",
   "what": "Ganho, polaridade por canal, troca esquerda/direita, balance, width mid/side, soma em mono e um DC blocker de 5 Hz. Toda chave é um peso suavizado, então acioná-la é um crossfade de 10 ms, nunca um clique. Nos valores padrão, o processador é bit-exact.",
   "when": [

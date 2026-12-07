@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Gate gate e expansor",
+  "title": "AS-GATE gate e expansor",
   "tagline": "Limpe vazamento e ruído entre as notas: um gate com hysteresis e hold, ou um expansor descendente suave.",
   "what": "O modo gate abre quando o envelope do key alcança o threshold e fecha quando cai abaixo do threshold menos a hysteresis e o tempo de hold se esgotou. O modo expander usa o gain computer de Giannoulis espelhado abaixo do threshold, com ratio e soft knee. Em ambos, a atenuação é limitada pelo range e suavizada com attack e release.",
   "when": [

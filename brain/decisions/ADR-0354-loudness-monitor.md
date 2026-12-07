@@ -2,7 +2,7 @@
 
 Status: accepted (owner request, 2026-12-01)
 Plan: `planning/plans/loudness-monitor.md`
-Note (owner, 2026-12-04): the `AS-` names were retired; the window is now "Sonora Loudness" (`.claude/rules/design-faceplates.md`).
+Note (owner, 2026-12-07): the `AS-` series is restored; the window is "AS-LOUDNESS" (`.claude/rules/design-faceplates.md`).
 
 ## Summary
 

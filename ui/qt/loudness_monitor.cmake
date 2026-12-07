@@ -1,4 +1,4 @@
-# Sonora Loudness, the loudness and stereo monitor (ADR-0354): the interface's
+# AS-LOUDNESS, the loudness and stereo monitor (ADR-0354): the interface's
 # analysis and the models LoudnessMonitorWindow.qml binds to, under
 # src/loudness/. Two libraries: the Qt-free core (scope reader, goniometer
 # geometry, correlation ballistics, history, histogram, dynamics, alarms,

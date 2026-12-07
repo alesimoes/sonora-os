@@ -638,7 +638,7 @@ int main(int argc, char** argv) {
             return true;
         },
         [&model]() { return model.implemented(QStringLiteral("meters.reset")); });
-    // Sonora Loudness (ADR-0354): the monitor window's model. The window being
+    // AS-LOUDNESS (ADR-0354): the monitor window's model. The window being
     // open is the engine's tap being on; the alarm thresholds are the user's.
     QSettingsAlarmStore loudness_alarm_store;
     LoudnessMonitorModel::Hooks monitor_hooks;

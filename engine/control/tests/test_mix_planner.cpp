@@ -184,7 +184,7 @@ int test_roles() {
     de.track = plug;
     de.insert = r.ids();
     de.slot = 0;
-    de.plugin = PluginRef{PluginFormat::Lv2, "urn:sonora:native:deesser", "Sonora De-esser", "1"};
+    de.plugin = PluginRef{PluginFormat::Lv2, "urn:sonora:native:deesser", "AS-DE-ESSER", "1"};
     CHECK_APPLY(r.h, de);
 
     const EditState& e = *r.h.current().edit;
@@ -317,7 +317,7 @@ int test_parallel_drums_and_all() {
     for (std::size_t i = 2; i <= 3; ++i) CHECK(model::get<AddSend>(plan.steps[i].op).mix.level_db == level);
     CHECK(pp.suggestions().size() == 2);
     const ProcessorSetting& comp = pp.suggestions()[0].processor;
-    CHECK(comp.uri == "urn:sonora:native:compressor" && comp.name == "Sonora Compressor");
+    CHECK(comp.uri == "urn:sonora:native:compressor" && comp.name == "AS-COMPRESSOR");
     float ratio = 0, threshold = 0;
     for (const ParamValue& v : comp.params) {
         if (v.key == "ratio") ratio = v.value;
@@ -453,7 +453,7 @@ int test_reverb_delay() {
         for (const Bus& b : r.h.current().edit->buses) {
             if (b.name == "Vocal Reverb") {
                 CHECK(b.inserts.size() == 1 && b.inserts[0].plugin.id == "urn:sonora:native:reverb");
-                CHECK(b.inserts[0].plugin.name == "Sonora Reverb");
+                CHECK(b.inserts[0].plugin.name == "AS-REVERB");
             }
             on_buses += b.inserts.size();
         }

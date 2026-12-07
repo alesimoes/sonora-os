@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "amp",
-  "name": "Sonora Amp",
-  "product": "Sonora Amp",
+  "name": "AS-AMP",
+  "product": "AS-AMP",
   "family": "Guitar and amp",
-  "title": "Sonora Amp neural amplifier",
+  "title": "AS-AMP neural amplifier",
   "tagline": "Load a capture of a real amplifier and play through it.",
   "what": "A NAM-format capture of an amplifier, a WaveNet or an LSTM, run on the input. It is mono at heart: a stereo input is summed to one signal, the capture runs once, and its output goes to every channel. The capture is data, loaded by a control thread, never the audio thread.",
   "when": [
@@ -16,7 +16,7 @@
     "Load a capture file (.nam) into the model slot.",
     "Set Input so the capture sees the right level.",
     "Use Output and Mix to balance.",
-    "Add the Sonora Cabinet after it for a speaker response."
+    "Add the AS-CAB after it for a speaker response."
   ],
   "controls": [
     {

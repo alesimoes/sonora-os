@@ -26,7 +26,7 @@ const ParamInfo kParams[kParamCount] = {
     {"dc_block", "DC blocker", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 10.0f, true, false, false, "%.0f", kOffOn, 2},
 };
 
-const Descriptor kDesc = {"org.sonora.utility", "Sonora Utility", "Utility", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.utility", "AS-UTILITY", "Utility", 1, kParams, kParamCount, 1, 2, false};
 
 // Below the audible band, above the drift of a mic-pre's coupling: the
 // -3 dB corner of the first-order blocker.

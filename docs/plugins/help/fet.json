@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "fet",
-  "name": "Sonora 1176",
-  "product": "Sonora 1176",
+  "name": "AS-1175",
+  "product": "AS-1175",
   "family": "Dynamics",
-  "title": "Sonora 1176 FET peak limiter",
+  "title": "AS-1175 FET peak limiter",
   "tagline": "A fast, aggressive FET compressor: grab drum transients, add presence to a vocal, or smash a room mic.",
   "what": "The gain-reduction stage and side chain of a 1960s FET limiter, from its published circuit: a JFET is the lower leg of a voltage divider, its gate linearised by the drain signal, and a feedback side chain with a full-wave rectifier charges a control capacitor. Four ratio buttons and an all-buttons-in position change the side-chain tap.",
   "when": [

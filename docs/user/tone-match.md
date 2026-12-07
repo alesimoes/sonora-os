@@ -78,7 +78,7 @@ Checked on 2026-11-29. What works and what does not, in order:
 | The window's MODE block, Match, progress, RESULT, Library and Tone tabs | built, tested with a scripted trainer |
 | `sonora-analyze tonematch-neural` | runs; needs the trainer (below) |
 | A kept model saved in the session (`assets/tonematch/<sha256>.nam` and `.card.json`) | works |
-| The Sonora Tone Match plug-in (LV2 and VST3) loading that model and playing it | works; tested in Sonora's plug-in host |
+| The AS-TONE MATCH plug-in (LV2 and VST3) loading that model and playing it | works; tested in Sonora's plug-in host |
 | **Apply** putting the model on your track | built and tested in parts (below); not yet checked by ear in the running application |
 
 So a neural fit can now be applied from the window. What "tested in parts"
@@ -91,7 +91,7 @@ on screen says why; **Native chain instead** still applies the chain result.
 ### Apply
 
 1. Stop the transport. A model cannot be loaded while a take is recording.
-2. Press **Apply**. Sonora adds one insert, **Sonora Tone Match**, with the
+2. Press **Apply**. Sonora adds one insert, **AS-TONE MATCH**, with the
    ten values of the Tone tab. This is one undo step.
 3. As soon as the insert is running, Sonora loads the fitted model into it.
    You do nothing; it usually takes under a second.

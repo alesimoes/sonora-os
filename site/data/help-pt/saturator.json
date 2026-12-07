@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Saturator: saturator e exciter",
+  "title": "AS-SATURATOR: saturator e exciter",
   "tagline": "Um waveshaper limpo e sem caráter próprio: escolha uma curva, aplique drive e molde o timbre do que ela acrescenta.",
   "what": "Um waveshaper estático com oversampling, com drive, tone, mix e output. A curva é uma função declarada (tanh suave, tanh com bias quente ou cúbica dura), medida nos testes contra sua própria série de Fourier. No modo exciter, apenas a parte acima de Focus passa pela curva.",
   "when": [

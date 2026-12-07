@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness faceplate (ADR-0354, docs/design/loudness-monitor.md): one
+// The AS-LOUDNESS faceplate (ADR-0354, docs/design/loudness-monitor.md): one
 // dark brushed panel, the goniometer and the phase meter on the left, the
 // figures, bars, histogram, dynamics graph and alarm lamps on the right. It
 // shows what MonitorBinding gives it and holds no state of its own; every

@@ -2,7 +2,7 @@
 //
 // Session Key (ADR-0247): the key the music is in, typed. Asked for by
 // session.key with no text (the Edit menu), offering the key in force.
-// Setting it moves every Sonora Tuner's Key and Scale to it. Return sends
+// Setting it moves every AS-TUNER's Key and Scale to it. Return sends
 // the command; a refusal keeps the dialog open and says why inside it.
 import QtQuick
 import Sonora
@@ -85,7 +85,7 @@ Item {
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
-                text: "A minor, Bb major, F#m.  none clears it.  Every Sonora Tuner's Key " +
+                text: "A minor, Bb major, F#m.  none clears it.  Every AS-TUNER's Key " +
                       "and Scale move to it; a tuner set by hand afterwards keeps its own."
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }

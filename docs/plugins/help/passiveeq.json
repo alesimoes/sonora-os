@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "passiveeq",
-  "name": "Sonora Tube EQ",
-  "product": "Sonora Tube EQ",
+  "name": "AS-PASSIVE EQ",
+  "product": "AS-PASSIVE EQ",
   "family": "EQ",
-  "title": "Sonora Tube EQ program equaliser",
+  "title": "AS-PASSIVE EQ program equaliser",
   "tagline": "Broad, musical boosts and cuts from a passive network: add weight and air without harshness.",
   "what": "The boost-and-cut network of a passive program equaliser with an optional iron make-up stage. The architecture is the published one; the values are ours and generic. The low-frequency boost and cut are two separate paths acting together: the cut shelf corner sits above the boost, so equal settings give a bump at the bottom and a dip above it. The high boost is a resonance with variable bandwidth; the high cut is a shelf.",
   "when": [

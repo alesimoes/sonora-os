@@ -27,5 +27,5 @@ target_include_directories(test_vocal_balance_analysis PRIVATE ${CMAKE_SOURCE_DI
 add_test(NAME native_vocal_balance_analysis COMMAND test_vocal_balance_analysis)
 endif()
 
-sonora_native_plugin(vocal_balance FACTORY make_vocal_balance DISPLAY "Sonora Vocal Balance" UID SNvb MONO_UID SMvb
+sonora_native_plugin(vocal_balance FACTORY make_vocal_balance DISPLAY "AS-VOCAL BALANCE" UID SNvb MONO_UID SMvb
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ")

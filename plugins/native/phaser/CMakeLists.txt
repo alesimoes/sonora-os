@@ -9,5 +9,5 @@ target_link_libraries(sonora_native_phaser_suite PUBLIC sonora_native_phaser son
 sonora_native_quality_test(phaser)
 
 # The LV2 and VST3 bundles (ADR-0011 N1).
-sonora_native_plugin(phaser FACTORY make_phaser DISPLAY "Sonora Phaser" UID SNph MONO_UID SMph
+sonora_native_plugin(phaser FACTORY make_phaser DISPLAY "AS-PHASER" UID SNph MONO_UID SMph
   LV2_CATEGORY "lv2:PhaserPlugin" VST3_CATEGORIES "Fx|Modulation" TELEMETRY)

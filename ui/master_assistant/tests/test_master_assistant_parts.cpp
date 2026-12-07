@@ -47,14 +47,14 @@ int cards_summarise_the_steps_and_prune_the_rest() {
     auto cards = chain_cards(r.proposal, {}, false);
     CHECK(cards.size() == 4);
     CHECK_EQ_STR(cards[0].role, "Corrective EQ");
-    CHECK_EQ_STR(cards[0].name, "Sonora EQ");
+    CHECK_EQ_STR(cards[0].name, "AS-EQ");
     CHECK(cards[0].lines.size() >= 2);
     CHECK_EQ_STR(cards[0].lines[0], "1 cut");
     CHECK_EQ_STR(cards[0].lines[1], "deepest -3.5 dB at 250 Hz");
     CHECK_EQ_STR(cards[1].lines[0], "3 bands");
     CHECK_EQ_STR(cards[1].lines[1], "ratio up to 1.8:1");
     CHECK_EQ_STR(cards[2].lines[0], "low width 30 %");
-    CHECK_EQ_STR(cards[3].name, "Sonora Mastering Console");
+    CHECK_EQ_STR(cards[3].name, "AS-MASTERING");
     CHECK_EQ_STR(cards[3].lines[0], "gain +6.0 dB");
     CHECK_EQ_STR(cards[3].lines[1], "ceiling -2.0 dBTP");
     CHECK(cards[3].step == 3 && !cards[3].pruned);
@@ -146,7 +146,7 @@ model::History fresh() {
 // A class A processor (20/50 us), so the fixture chain plus it stays inside the
 // Master budget (ADR-0318 s9); the heavy case is its own test below.
 model::AddInsert foreign(const model::Snapshot& at, std::uint8_t slot, const char* id = "utility",
-                         const char* name = "Sonora Utility") {
+                         const char* name = "AS-UTILITY") {
     model::AddInsert op;
     op.track = model::kMasterOutput;
     op.insert = at.next_id;
@@ -169,7 +169,7 @@ int apply_is_one_undo_step_and_undo_is_exact() {
     CHECK(h.apply(model::Operation{plan.compound}, err));
     const model::Snapshot& after = h.current();
     CHECK(after.edit->master_inserts.size() == 5);
-    CHECK(after.edit->master_inserts[0].plugin.name == "Sonora Utility");  // foreign insert kept, first
+    CHECK(after.edit->master_inserts[0].plugin.name == "AS-UTILITY");  // foreign insert kept, first
     const analyze::LoudnessOwner owner =
         analyze::master_loudness_owner(after.edit->master_inserts, after.mix);
     CHECK(owner.owned && owner.target_lufs == -12.0 && owner.ceiling_dbtp == -2.0);
@@ -183,11 +183,11 @@ int apply_is_one_undo_step_and_undo_is_exact() {
 int a_heavy_foreign_insert_is_refused_over_the_master_budget() {
     model::History h = fresh();
     std::string err;
-    CHECK(h.apply(model::Operation{foreign(h.current(), 0, "limiter", "Sonora Limiter")}, err));  // class C
+    CHECK(h.apply(model::Operation{foreign(h.current(), 0, "limiter", "AS-LIMITER")}, err));  // class C
     ApplyPlan plan;
     CHECK(!build_master_apply(matched_report(), h.current(), plan, err));  // 650 / 1350 us
     CHECK(err.find("over its budget of 600 and 1200 us") != std::string::npos);
-    CHECK(err.find("remove or bypass Sonora Limiter") != std::string::npos);
+    CHECK(err.find("remove or bypass AS-LIMITER") != std::string::npos);
     return 0;
 }
 

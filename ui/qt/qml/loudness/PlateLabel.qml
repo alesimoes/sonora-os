@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A legend printed on the Sonora Loudness faceplate: small capitals, spaced out,
+// A legend printed on the AS-LOUDNESS faceplate: small capitals, spaced out,
 // the colour of ink on a dark panel.
 import QtQuick
 import Sonora

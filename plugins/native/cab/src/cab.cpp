@@ -31,7 +31,7 @@ const ParamInfo kParams[kParamCount] = {
     {"normalise", "Normalise", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
 };
 
-const Descriptor kDesc = {"org.sonora.cab", "Sonora Cabinet", "Amp", 2, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.cab", "AS-CAB", "Amp", 2, kParams, kParamCount, 1, 2, false};
 
 // P = 128: a 128-tap direct head and one 256-point transform pair a block.
 // The cost for a 0.3 s response is in quality.json's note.

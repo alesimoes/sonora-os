@@ -37,7 +37,7 @@ const ParamInfo kParams[kParamCount] = {
     {"listen", "Key listen", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
 };
 
-const Descriptor kDesc = {"org.sonora.gate", "Sonora Gate", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
+const Descriptor kDesc = {"org.sonora.gate", "AS-GATE", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;

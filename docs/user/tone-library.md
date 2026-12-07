@@ -18,7 +18,7 @@ Checked on 2026-11-29.
 | The library folder, import, checks, list, search, rename, remove | works, from a terminal (`sonora-tonelib`) |
 | **Import...**, **Import folder...** and drag and drop in the Tone Match Library tab, with the licence and origin | built and tested automatically; not yet checked on screen by a person |
 | Search, rename, **Remove** (asks first when the session uses the item) and **Re-link...** in the same tab | same |
-| Choosing a library item in the **Sonora Amp** or **Sonora Cabinet** panel | built and tested automatically with a scripted engine; not yet checked on screen by a person |
+| Choosing a library item in the **AS-AMP** or **AS-CAB** panel | built and tested automatically with a scripted engine; not yet checked on screen by a person |
 | A dialog at session open when the session names a capture or response it does not hold | same |
 
 So you can build your library, choose from it in the amp and the cabinet, and
@@ -50,7 +50,7 @@ terminal tool and the Library tab still do everything except the choosing.
 
 ## In the amp or the cabinet panel
 
-1. Put **Sonora Amp** or **Sonora Cabinet** on a track and open the insert.
+1. Put **AS-AMP** or **AS-CAB** on a track and open the insert.
 2. At the top of the panel is **AMP CAPTURE** (or **CABINET RESPONSE**). It
    says what is loaded: "Loaded: None" at first.
 3. The list shows your library's captures (for the amp) or responses (for the

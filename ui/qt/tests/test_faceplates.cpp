@@ -48,7 +48,7 @@ api::PluginInfo plain() {
 
 int choosing() {
     const Faceplate* f = faceplate_for(facecat::opto());
-    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "Sonora 2A");
+    CHECK(f != nullptr && std::string(f->kind) == "lume" && std::string(f->product) == "AS-2A");
     CHECK(std::string(faceplate_for(facecat::fet())->kind) == "talon");
     CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
     CHECK(std::string(faceplate_for(facecat::tape())->kind) == "tape");
@@ -62,7 +62,7 @@ int choosing() {
     // The mono bundle a mono track gets ("<name>-mono", "... (mono)") has the same faceplate.
     api::PluginInfo mono = facecat::opto();
     mono.id = "urn:sonora:native:opto-mono";
-    mono.name = "Sonora 2A (mono)";
+    mono.name = "AS-2A (mono)";
     CHECK(faceplate_for(mono) != nullptr && faceplate_for(mono)->kind == "lume");
     mono.id = "0123456789ABCDEF";
     CHECK(faceplate_for(mono) != nullptr);
@@ -351,7 +351,7 @@ int panel() {
     return 0;
 }
 
-// Sonora Delay: the tape echo's own panel carries every parameter of the delay,
+// AS-ECHO: the tape echo's own panel carries every parameter of the delay,
 // SYNC flips the parameter and a knob answers a drag.
 int echo_panel() {
     ClarityRig r(1, {facecat::echo()});
@@ -368,7 +368,7 @@ int echo_panel() {
     return 0;
 }
 
-// Sonora Tape: every parameter of the tape machine is on its own panel, inside
+// AS-TAPE: every parameter of the tape machine is on its own panel, inside
 // it; the record and repro meters read the input and the output; wow and
 // flutter are dim while Motion is off, and the motion lamp says so.
 int tape_panel() {

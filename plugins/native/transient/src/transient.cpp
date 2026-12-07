@@ -22,7 +22,7 @@ const ParamInfo kParams[kParamCount] = {
     {"gain", "Output gain", Unit::Decibel, Taper::Linear, -12.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.transient", "Sonora Transient", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.transient", "AS-TRANSIENT", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;

@@ -8,8 +8,8 @@
 - Amends: ADR-0333 (Tonal Trim adaptive EQ, bands and FFT size), ADR-0345
   (editor contracts), ADR-0318 / ADR-0172 (the Master Assistant keeps the
   loudness targets)
-- Protocol, session format: none. Plugin state version of Sonora Finisher
-  and Sonora Finisher Track: 1 -> 2.
+- Protocol, session format: none. Plugin state version of AS-FINISHER
+  and AS-TRACK FINISHER: 1 -> 2.
 
 ## Summary
 

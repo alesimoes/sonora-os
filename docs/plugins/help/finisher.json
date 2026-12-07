@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "finisher",
-  "name": "Sonora Finisher",
-  "product": "Sonora Finisher",
+  "name": "AS-FINISHER",
+  "product": "AS-FINISHER",
   "family": "Mastering",
-  "title": "Sonora Finisher master finisher",
+  "title": "AS-FINISHER master finisher",
   "tagline": "The last insert of the master: it keeps the spectrum on target, opens a muffled mix, fixes width and balance, holds peaks and ends in a ceiling.",
   "what": "The Finisher keeps the spectrum on a target, opens a muffled mix, corrects the Side against the Mid per band and the L/R balance, holds peaks that stand over the programme and ends in a look-ahead ceiling, so what it lifts cannot leave the level the limiter set.",
   "when": [

@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Vari-Mu compressor variable-mu",
+  "title": "AS-VARI-MU compressor variable-mu",
   "tagline": "Um compressor valvulado de soft knee para dar cola em um bus de mixagem ou nivelar suavemente um vocal.",
   "what": "Um compressor variable-mu com valores de circuito genéricos próprios: uma célula de ganho push-pull de remote-cutoff cuja polarização de grade é a tensão de controle, um retificador e uma rede RC que geram essa tensão, e um transformador de saída opcional. Não há controle de ratio; a curva da célula é o ratio: um soft knee de cerca de 1,3:1 perto do threshold, 2:1 com 6 dB de redução, 6:1 com 12 dB e quase limiting acima de 20 dB.",
   "when": [

@@ -10,5 +10,5 @@ sonora_native_quality_test(deesser)
 
 # The LV2 and VST3 bundles (ADR-0011 N1). No key input: the detector is the
 # processor's own high band.
-sonora_native_plugin(deesser FACTORY make_deesser DISPLAY "Sonora De-esser" UID SNde MONO_UID SMde
+sonora_native_plugin(deesser FACTORY make_deesser DISPLAY "AS-DE-ESSER" UID SNde MONO_UID SMde
   LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics" TELEMETRY)

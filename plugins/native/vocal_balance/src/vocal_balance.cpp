@@ -50,7 +50,7 @@ const ParamInfo kParams[kParamCount] = {
     VB_CUT("cut5", "Band 5 max cut"),
 };
 
-const Descriptor kDesc = {"org.sonora.vocal_balance", "Sonora Vocal Balance", "EQ", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.vocal_balance", "AS-VOCAL BALANCE", "EQ", 1, kParams, kParamCount, 1, 2, false};
 
 // Reductions are computed every kControl samples: the detector's windows
 // are milliseconds long, so a finer rate buys nothing and the logs and the

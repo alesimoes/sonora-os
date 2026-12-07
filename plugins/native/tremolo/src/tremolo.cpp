@@ -26,7 +26,7 @@ const ParamInfo kParams[kParamCount] = {
     {"spread", "Stereo spread", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.tremolo", "Sonora Tremolo", "Modulation", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.tremolo", "AS-TREMOLO", "Modulation", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr double kSqrt2 = 1.41421356237309504880;
 using tremolo_lfo::lfo_at;

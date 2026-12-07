@@ -1,5 +1,5 @@
 {
-  "title": "Sonora EQ equalizador paramétrico",
+  "title": "AS-EQ equalizador paramétrico",
   "tagline": "Um equalizador paramétrico completo: filtros, shelves e quatro bells, projetado para casar com seu protótipo analógico.",
   "what": "Um EQ paramétrico com high-pass e low-pass de 6 a 48 dB por oitava, um shelf grave e um agudo, quatro bandas bell e um ganho de saída. Cada banda é um projeto de segunda ordem casado (Vicanek, 2016) executado como um filtro de variáveis de estado trapezoidal com coeficientes em rampa, de modo que a automação nunca gera zipper.",
   "when": [

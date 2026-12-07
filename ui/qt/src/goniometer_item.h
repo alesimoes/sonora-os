@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness goniometer's dots (ADR-0354), drawn in the Qt Quick scene
+// The AS-LOUDNESS goniometer's dots (ADR-0354), drawn in the Qt Quick scene
 // graph like MeterItem (ADR-0006): one fixed vertex buffer of small quads in
 // one vertex-colour material, rewritten each frame. Nothing is a QML object
 // per point.

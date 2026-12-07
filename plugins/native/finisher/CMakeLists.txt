@@ -1,4 +1,4 @@
-# Sonora Finisher: the adaptive last stage of the master, built on Tonal
+# AS-FINISHER: the adaptive last stage of the master, built on Tonal
 # Trim's blocks (ADR-0333), and the code its per-track variant shares
 # (plugins/native/finisher_track, configured after this directory).
 #
@@ -104,7 +104,7 @@ sonora_native_quality_test(finisher)
 # 3.5: per-block minimum of five renders, `sonora-dsp-measure --processor
 # finisher --cpu`) is inside class D in both qualities; quality.json's note
 # has the figures and the machine.
-sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "Sonora Finisher" UID SNfi MONO_UID SMfi
+sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "AS-FINISHER" UID SNfi MONO_UID SMfi
   LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" FILES SLOT_ID target SLOT_KIND json
   # Amount 100 % and Target = File, so the driver's state scenario hears the
   # shape it loads into the slot.

@@ -68,7 +68,7 @@ const char* space_kind_name(SpaceKind kind);
 
 // One preset of the space library, in our own names ("Tight Room",
 // "Warm Plate", "Wide Hall", "Dark Chamber", "Slap and Echo"). Values are
-// physical units; the planner maps them onto Sonora Reverb's parameters.
+// physical units; the planner maps them onto AS-REVERB's parameters.
 struct SpaceStyle {
     std::string id;            // stable, lower-case: "warm_plate"
     std::string name;          // shown in the Style drop-down
@@ -79,7 +79,7 @@ struct SpaceStyle {
     double high_cut_hz = 8000.0;
     double width = 1.0;        // [0, 1], 1 = full stereo
     double wet_db = -18.0;     // default send level under the dry source
-    bool gated = false;        // a Sonora Gate after the reverb (Tight Room)
+    bool gated = false;        // a AS-GATE after the reverb (Tight Room)
     SpaceKind kind = SpaceKind::Unset;   // a library style always sets it
 };
 

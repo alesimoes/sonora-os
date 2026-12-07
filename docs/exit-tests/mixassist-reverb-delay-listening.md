@@ -76,7 +76,7 @@ does not write the session; it prints the plan for the operator to read and
 apply (`propose_mix_plan`, `format_plan`).
 
 - [ ] The plan has a "Vocal Reverb" aux and a "Vocal Delay" aux, each with
-  a Sonora Reverb or Sonora Delay `AddInsert` in slot 0 (ADR-0128 status note).
+  a AS-REVERB or AS-ECHO `AddInsert` in slot 0 (ADR-0128 status note).
 - [ ] The reverb's `predelay` parameter equals the nearest of the note values
   the planner uses: 1/64, 1/32, 1/16, 1/8 note (quarter-note beats 1/16, 1/8,
   1/4, 1/2). Worked check at 120 bpm (beat 500 ms): a reference pre-delay of

@@ -54,7 +54,7 @@ int test_session_key_command() {
     tuner.track = doc.snapshot().edit->tracks[0]->id;
     tuner.insert = doc.snapshot().next_id;
     tuner.slot = 0;
-    tuner.plugin = PluginRef{PluginFormat::Lv2, kTunerUri, "Sonora Tuner", "1"};
+    tuner.plugin = PluginRef{PluginFormat::Lv2, kTunerUri, "AS-TUNER", "1"};
     tuner.params = {{"key", 0.0f}, {"scale", 0.0f}};
     CHECK(doc.submit(Operation{tuner}, why));
 

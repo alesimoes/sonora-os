@@ -6,7 +6,7 @@ Plan: `planning/plans/ui.multiband_design.md` (section 2). Built by
 committed. Everything here is an original drawing; it uses no font, image or
 icon file (system UI font through `Theme.fontFamily`), so there is no licence
 to note. No brand, logo, model number or artist name appears; the unit is
-"Sonora Multiband".
+"AS-MULTIBAND".
 
 The look takes after a hardware multiband dynamics unit (crossover display on
 top, one dynamics section per band under it, global section at the end), not
@@ -115,7 +115,7 @@ the loader swaps only the parameter area). Top to bottom, padding
 
 ```
 +--------------------------------------------------------------+
-| Sonora Multiband   (title bar from InsertPanel)              |
+| AS-MULTIBAND   (title bar from InsertPanel)              |
 +--------------------------------------------------------------+
 | LOW 20-150 Hz | LOW-MID 150 Hz-1.0 kHz | HIGH-MID .. | HIGH  |  <- strip: names (16)
 |  ::::::::::::::|::::::::::::::::::::::::|:::::::::::::|:::::: |  <- plot 88: regions,

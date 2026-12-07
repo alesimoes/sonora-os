@@ -107,7 +107,7 @@ inline sonora::model::Snapshot document_with(const std::vector<std::vector<sonor
         sonora::model::Insert ins;
         ins.id = id;
         ins.slot = static_cast<std::uint8_t>(id - 10);
-        ins.plugin.name = "Sonora Amp";
+        ins.plugin.name = "AS-AMP";
         track.inserts.push_back(ins);
         sonora::model::InsertMix mix;
         mix.insert = id++;

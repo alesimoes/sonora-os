@@ -9,5 +9,5 @@ target_link_libraries(sonora_native_tremolo_suite PUBLIC sonora_native_tremolo s
 sonora_native_quality_test(tremolo)
 
 # The LV2 and VST3 bundles (ADR-0011 N1).
-sonora_native_plugin(tremolo FACTORY make_tremolo DISPLAY "Sonora Tremolo" UID SNtr MONO_UID SMtr
+sonora_native_plugin(tremolo FACTORY make_tremolo DISPLAY "AS-TREMOLO" UID SNtr MONO_UID SMtr
   LV2_CATEGORY "lv2:ModulatorPlugin" VST3_CATEGORIES "Fx|Modulation" TELEMETRY)

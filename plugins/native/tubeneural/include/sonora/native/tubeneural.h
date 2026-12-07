@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Tube Drive (neural) (ADR-0322, ADR-0011 §3.3): the network we
+// AS-NEURAL TUBE (ADR-0322, ADR-0011 §3.3): the network we
 // trained on our own triode stage (plugins/native/tube at drive +12 dB), as
 // a processor of its own. The capture is compiled into the library
 // (captures/sonora-tube-drive.nam, the manifest's bytes), so the plugin

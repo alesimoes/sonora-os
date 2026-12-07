@@ -1,5 +1,5 @@
 {
-  "title": "Sonora 1176 limitador de pico FET",
+  "title": "AS-1175 limitador de pico FET",
   "tagline": "Um compressor FET rápido e agressivo: pegue transientes de bateria, dê presença a um vocal ou esmague um microfone de sala.",
   "what": "O estágio de gain reduction e o side-chain de um limitador FET dos anos 1960, a partir do seu circuito publicado: um JFET é a perna inferior de um divisor de tensão, com a porta linearizada pelo sinal de dreno, e um side-chain de realimentação com retificador de onda completa carrega um capacitor de controle. Quatro botões de ratio e a posição com todos os botões apertados mudam a derivação do side-chain.",
   "when": [

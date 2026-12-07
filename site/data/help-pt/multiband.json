@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Multiband compressor multibanda",
+  "title": "AS-MULTIBAND compressor multibanda",
   "tagline": "Três ou quatro bandas, cada uma comprimida separadamente: controle os graves sem esmagar os agudos.",
   "what": "Um compressor multibanda para o bus de mix e a masterização. Três ou quatro bandas, cada uma um compressor do nosso tipo em domínio logarítmico (Giannoulis, Massberg e Reiss) com threshold, ratio, attack, release, make-up, solo e bypass próprios. As bandas vêm de um crossover Linkwitz-Riley de quarta ordem de fase mínima ou de um crossover FIR de fase linear.",
   "when": [

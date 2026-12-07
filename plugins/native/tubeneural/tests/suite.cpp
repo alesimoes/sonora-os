@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Tube Drive (neural) against its bars: the checks every processor
+// AS-NEURAL TUBE against its bars: the checks every processor
 // runs (latency against the measured delay on the wet path, the dry path and
 // the bypass, non-finite input, reset, denormals, zipper, golden, CPU). What
 // the network sounds like against the tube stage it learned is not measured

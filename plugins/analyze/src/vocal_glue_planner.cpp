@@ -18,10 +18,10 @@ struct PluginName {
     const char* id;
     const char* name;
 };
-constexpr PluginName kNames[] = {{"eq", "Sonora EQ"},         {"deesser", "Sonora De-esser"},
-                                 {"compressor", "Sonora Compressor"}, {"saturator", "Sonora Saturator"},
-                                 {"vocal_balance", "Sonora Vocal Balance"}, {"reverb", "Sonora Reverb"},
-                                 {"delay", "Sonora Delay"}};
+constexpr PluginName kNames[] = {{"eq", "AS-EQ"},         {"deesser", "AS-DE-ESSER"},
+                                 {"compressor", "AS-COMPRESSOR"}, {"saturator", "AS-SATURATOR"},
+                                 {"vocal_balance", "AS-VOCAL BALANCE"}, {"reverb", "AS-REVERB"},
+                                 {"delay", "AS-ECHO"}};
 
 const char* display_name(const std::string& id) {
     for (const auto& n : kNames)
@@ -228,7 +228,7 @@ void add_cuts(Builder& b, const std::vector<BedCut>& cuts) {
         op.track = t->id;
         op.insert = b.next++;
         if (!slots.take(op.slot)) {
-            b.note("Sonora EQ", "no free insert slot on " + t->name + ": the cut is not added");
+            b.note("AS-EQ", "no free insert slot on " + t->name + ": the cut is not added");
             continue;
         }
         op.plugin = plugin_ref("eq");

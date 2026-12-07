@@ -18,7 +18,7 @@ Verificado em 2026-11-29.
 | Pasta da biblioteca, importar, validar, listar, buscar, renomear, remover | funciona, pelo terminal (`sonora-tonelib`) |
 | **Import...**, **Import folder...** e arrastar e soltar na aba Library do Tone Match, com licença e origem | pronto e testado automaticamente; ainda não conferido na tela por uma pessoa |
 | Buscar, renomear, **Remove** (pergunta antes quando a sessão usa o item) e **Re-link...** na mesma aba | idem |
-| Escolher um item da biblioteca no painel do **Sonora Amp** ou do **Sonora Cabinet** | pronto e testado automaticamente com um motor simulado; ainda não conferido na tela por uma pessoa |
+| Escolher um item da biblioteca no painel do **AS-AMP** ou do **AS-CAB** | pronto e testado automaticamente com um motor simulado; ainda não conferido na tela por uma pessoa |
 | Diálogo ao abrir a sessão quando ela cita uma captura ou resposta que não tem | idem |
 
 Ou seja: você monta a biblioteca, escolhe itens dela no amp e na caixa, e
@@ -52,7 +52,7 @@ terminal e a aba Library continuam fazendo tudo, menos a escolha.
 
 ## No painel do amp ou da caixa
 
-1. Ponha o **Sonora Amp** ou o **Sonora Cabinet** numa pista e abra o insert.
+1. Ponha o **AS-AMP** ou o **AS-CAB** numa pista e abra o insert.
 2. No alto do painel está **AMP CAPTURE** (ou **CABINET RESPONSE**). Ali
    aparece o que está carregado: no começo, "Loaded: None".
 3. A lista mostra as capturas da sua biblioteca (no amp) ou as respostas (na

@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "phaser",
-  "name": "Sonora Phaser",
-  "product": "Sonora Phaser",
+  "name": "AS-PHASER",
+  "product": "AS-PHASER",
   "family": "Modulation",
-  "title": "Sonora Phaser phase shifter and flanger",
+  "title": "AS-PHASER phase shifter and flanger",
   "tagline": "Sweeping notches: a classic phaser with 2 to 12 stages, or a flanger.",
   "what": "One processor with two modes. The phaser is a cascade of 2 to 12 first-order allpass stages whose break frequency sweeps exponentially around a centre; notches appear where the phase reaches an odd multiple of 180 degrees against the dry signal. The flanger is a short delay swept exponentially, summed with the dry signal.",
   "when": [

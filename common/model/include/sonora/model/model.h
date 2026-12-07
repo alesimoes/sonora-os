@@ -1190,7 +1190,7 @@ struct SessionSettings {
     // Take files in "Audio Files/" the operator chose to leave when they
     // were offered for recovery: never offered again. Sorted, no repeats.
     std::vector<std::string> left_takes;
-    // The key the music is in (ADR-0247), or none: what every Sonora Tuner's
+    // The key the music is in (ADR-0247), or none: what every AS-TUNER's
     // Key and Scale are set to when it changes. Outside edit undo, as every
     // setting is.
     SessionKey key;

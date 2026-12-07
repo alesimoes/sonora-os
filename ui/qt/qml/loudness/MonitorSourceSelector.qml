@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Which strip Sonora Loudness listens to: Off, the Master, a bus or a track
+// Which strip AS-LOUDNESS listens to: Off, the Master, a bus or a track
 // (ADR-0354: the engine runs one tap, so exactly one source at a time). The
 // list is the model's; the field shows the current one. Choosing another
 // resets the tap's integrated figure and range, which the engine does.

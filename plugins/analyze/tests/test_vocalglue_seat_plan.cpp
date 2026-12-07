@@ -194,7 +194,7 @@ void test_rerun_replaces_its_own() {
     foreign.track = s.vox;
     foreign.insert = s.h.current().next_id;
     foreign.slot = 0;
-    foreign.plugin = PluginRef{PluginFormat::Lv2, "urn:sonora:native:limiter", "Sonora Limiter", "1"};
+    foreign.plugin = PluginRef{PluginFormat::Lv2, "urn:sonora:native:limiter", "AS-LIMITER", "1"};
     std::string err;
     check(s.h.apply(Operation{foreign}, err), "foreign insert: " + err);
     for (int run = 0; run < 2; ++run) {

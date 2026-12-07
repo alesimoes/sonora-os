@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Tube Drive (neural): the capture inside the plugin is the manifest's
+// AS-NEURAL TUBE: the capture inside the plugin is the manifest's
 // file, it loads, and what is heard is that network (the same samples the
 // Amp processor gives with the file loaded), distorted as a drive is. A
 // capture the machine cannot run in class E is refused: the input passes

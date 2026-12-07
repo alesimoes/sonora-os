@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "gate",
-  "name": "Sonora Gate",
-  "product": "Sonora Gate",
+  "name": "AS-GATE",
+  "product": "AS-GATE",
   "family": "Dynamics",
-  "title": "Sonora Gate gate and expander",
+  "title": "AS-GATE gate and expander",
   "tagline": "Clean up spill and noise between notes: a gate with hysteresis and hold, or a gentle downward expander.",
   "what": "Gate mode opens when the key envelope reaches the threshold and closes when it falls below threshold minus hysteresis and the hold time has run out. Expander mode uses the Giannoulis gain computer mirrored below the threshold with a ratio and soft knee. In both, the attenuation is limited to the range and smoothed with attack and release.",
   "when": [

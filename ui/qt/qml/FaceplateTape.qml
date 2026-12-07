@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Tape: the faceplate of our tape machine (plugins/native/tape), drawn as
+// AS-TAPE: the faceplate of our tape machine (plugins/native/tape), drawn as
 // the front of a two-track mastering recorder: a charcoal panel, the reel
 // deck with its tape path over the heads on the left, a backlit meter bridge
 // with the record (input) and repro (output) meters in the middle, the name,
@@ -249,8 +249,8 @@ FacePanel {
     // --- name, IN switch, oversampling --------------------------------------
 
     Text {
-        x: 684; y: 16; text: "SONORA TAPE"; color: tape.cream
-        font { family: Theme.fontFamily; pixelSize: 18; weight: Font.Black; letterSpacing: 2.4 }
+        x: 684; y: 16; text: "AS-TAPE"; color: tape.cream
+        font { family: Theme.fontFamily; pixelSize: 24; weight: Font.Black; letterSpacing: 2.4 }
     }
     Text {
         x: 685; y: 48; text: "TWO-TRACK MASTER RECORDER"; color: tape.cream; opacity: 0.9

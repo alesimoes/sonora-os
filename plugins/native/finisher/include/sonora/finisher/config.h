@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Finisher: the adaptive last stage of the master, and its per-track
+// AS-FINISHER: the adaptive last stage of the master, and its per-track
 // variant for one instrument. It is built on Tonal Trim's blocks (ADR-0333:
 // the fixed hop grid, the 24 ERB bands, the decider, the linear-phase FIR)
 // and adds what a "finish" needs beyond a +/-3 dB trim: a wider, still

@@ -36,7 +36,7 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.phaser", "Sonora Phaser", "Modulation", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.phaser", "AS-PHASER", "Modulation", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr double kMaxMs = 40.0 + 2.0;
 constexpr double kMinDelaySamples = 2.0;  // Lagrange-3 reads need >= 1

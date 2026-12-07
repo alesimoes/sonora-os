@@ -16,7 +16,7 @@ target_link_libraries(test_native_neural_render PRIVATE sonora_native_neural_ren
 add_test(NAME native_neural_render
          COMMAND test_native_neural_render ${CMAKE_SOURCE_DIR}/plugins/native/ampcab/tests/data)
 
-# "Sonora Tube Drive (neural)" against the tube stage it learned (ADR-0322):
+# "AS-NEURAL TUBE" against the tube stage it learned (ADR-0322):
 # ESR, third-octave levels, THD, a golden, class E. The held-out signals come
 # from the job's "test" set (a seeded generator, not a recording). Regenerate
 # the golden, deliberately and with the reason in the commit, with

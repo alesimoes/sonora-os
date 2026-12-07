@@ -4,10 +4,10 @@ Em português: [finisher.pt.md](finisher.pt.md).
 
 ## What they are
 
-Sonora Finisher is the last insert of the Master. It listens to the mix in
+AS-FINISHER is the last insert of the Master. It listens to the mix in
 24 bands and keeps it on a target: the tonal balance, the top end when the
 mix is muffled, the width of the Side against the Mid per band, the L/R
-balance and the peaks that stand over the programme. Sonora Finisher Track
+balance and the peaks that stand over the programme. AS-TRACK FINISHER
 is the same engine for one instrument, on its track, with a profile per
 instrument.
 
@@ -62,7 +62,7 @@ rooms, the reverbs and the stereo returns you put there. It does not
 generate reverberation, and it never will on the last insert of a master: a
 reverb there puts every instrument of a finished mix in one new room, blurs
 the low end and cannot be undone downstream. If the mix is dry, add reverb
-on a send in the mix (Sonora Reverb), where each source gets its own amount;
+on a send in the mix (AS-REVERB), where each source gets its own amount;
 then use Ambience for the last touch. On a mono mix Ambience does nothing,
 because there is no Side to lift.
 

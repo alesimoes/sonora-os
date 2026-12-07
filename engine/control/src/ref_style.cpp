@@ -13,7 +13,7 @@ namespace {
 
 bool in_range(double v, double lo, double hi) { return std::isfinite(v) && v >= lo && v <= hi; }
 
-// Sonora Reverb's accepted ranges (space_reverb_setting), plus the unit
+// AS-REVERB's accepted ranges (space_reverb_setting), plus the unit
 // intervals of SpaceStyle.
 bool check(const RefStyleValues& v, std::string& why) {
     const struct {

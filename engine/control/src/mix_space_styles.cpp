@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The space library (plan ai.mix_space section 1) and the mapping of a style
-// onto Sonora Reverb's parameters (plugins/native/reverb/src/reverb.cpp).
+// onto AS-REVERB's parameters (plugins/native/reverb/src/reverb.cpp).
 //
 // Values follow the dense rock/metal anatomy of the plan's research notes:
 // plates around 1.2-2.0 s with a pre-delay that keeps the attack dry, halls
@@ -51,10 +51,10 @@ bool space_style_known(const std::string& style_id, const SpaceStyleSource& styl
 }
 
 ProcessorSetting space_reverb_setting(const SpaceStyle& style, const SpaceReturn& r) {
-    // Ranges are Sonora Reverb's own; the return already passed the limits,
+    // Ranges are AS-REVERB's own; the return already passed the limits,
     // this only keeps a parameter inside what the processor accepts.
     return {"urn:sonora:native:reverb",
-            "Sonora Reverb",
+            "AS-REVERB",
             {pv("predelay", std::clamp(r.predelay_ms, 0.0, 250.0)),
              pv("decay", std::clamp(r.decay_s, 0.2, 20.0)),
              pv("size", std::clamp(style.size * 100.0, 0.0, 100.0)), pv("diffusion", 70.0),

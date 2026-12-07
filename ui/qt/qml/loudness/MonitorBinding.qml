@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The one place Sonora Loudness names the models' properties (ADR-0354). Every
+// The one place AS-LOUDNESS names the models' properties (ADR-0354). Every
 // view below takes plain values; a renamed model property is fixed here and
 // nowhere else.
 //

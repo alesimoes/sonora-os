@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Tube Drive drive valvulado",
+  "title": "AS-TUBE drive valvulado",
   "tagline": "Um estágio a triodo real resolvido a partir do circuito: de um calor suave a um drive espesso e rico em harmônicos.",
   "what": "Um estágio de triodo de alto mu em catodo comum, resolvido a partir do circuito em taxa com oversampling. O perfil harmônico em cada drive e frequência é o do próprio circuito, conferido com uma simulação ngspice do mesmo netlist. Ruído de estágio opcional, hum da fonte, um transformador de saída e sag da fonte completam o modelo.",
   "when": [
