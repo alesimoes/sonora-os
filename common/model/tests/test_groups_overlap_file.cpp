@@ -52,8 +52,8 @@ std::string edit(const std::string& text, const std::string& from, const std::st
 
 const std::string kVersion30 = "\"sonora_session\": 30,";
 const std::string kVersion31 = "\"sonora_session\": 31,";
-// What a save writes since format 33 (ADR-0355), which adds nothing here.
-const std::string kVersion33 = "\"sonora_session\": 33,";
+// What a save writes since format 34 (ADR-0011 Amendment 5), which adds nothing here.
+const std::string kVersion34 = "\"sonora_session\": 34,";
 // Vox (Lead Vox, Piano) takes in Keys, which Keys+Bass already holds.
 const std::string kVox = "\"members\": [3, 49],";
 const std::string kVoxOverlap = "\"members\": [3, 4, 49],";
@@ -76,8 +76,8 @@ int test_v30_opens_unchanged() {
     // The writer did not change: only the version moves.
     std::string out, error;
     CHECK(serialize(l.snapshot, WriteInfo{l.written_by, l.save_generation}, out, error));
-    CHECK(kFormatVersion == 33);
-    CHECK(out == edit(v30, kVersion30, kVersion33));
+    CHECK(kFormatVersion == 34);
+    CHECK(out == edit(v30, kVersion30, kVersion34));
     return 0;
 }
 
@@ -101,7 +101,7 @@ int test_v31_overlap_round_trip() {
     CHECK((l.snapshot.edit->groups[1].members == std::vector<Id>{3, 4, 49}));
     std::string out, error;
     CHECK(serialize(l.snapshot, WriteInfo{l.written_by, l.save_generation}, out, error));
-    CHECK(out == edit(v31, kVersion31, kVersion33));
+    CHECK(out == edit(v31, kVersion31, kVersion34));
     // One group naming a track twice is still refused at 31.
     Loaded twice;
     CHECK(!deserialize(edit(v31, kVoxOverlap, "\"members\": [3, 4, 4],"), twice, e, &g_folder));

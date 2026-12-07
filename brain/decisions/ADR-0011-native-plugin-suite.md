@@ -1469,4 +1469,3 @@ compensated by PDC costs less than a colour plugin that aliases.
 - Item 3. Tape's default-drive bar is -75 dBc until its level work (plan
   plugins.valve_drive, slice T1); eco on tape keeps its -40 dBc bar.
 - A build that reads up to format 33 refuses a session saved after this.
-
