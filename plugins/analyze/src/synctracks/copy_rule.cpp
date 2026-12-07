@@ -63,6 +63,12 @@ void mark_spike(const Matched& x, const Spike& sp, std::vector<Onset>& all) {
     }
 }
 
+std::vector<double> spike_peaks(const Matched& x, const Spike& sp) {
+    std::vector<double> at;
+    for (std::size_t k : sp.members) at.push_back(x.own[x.m[k].onset].peak);
+    return at;
+}
+
 // The second pick (4.2c): the detection function at 0 within +-6 ms of each
 // spike onset, picked again; its onsets are the unit's when they give at
 // least 6 matches that pass the rhythm test (6.3) and sit elsewhere than
@@ -179,6 +185,7 @@ Spike resolve_copies(const Members& audio, const std::vector<Target>& targets, c
         if (!sp.quieter && 2 * sp.runs < sp.members.size()) return sp;
         std::vector<Onset> all = x.all;
         mark_spike(x, sp, all);
+        sp.copies = spike_peaks(x, sp);
         x = match_onsets(std::move(all), targets, grid, s);
         sp.foreign = true;
         return sp;
@@ -186,6 +193,7 @@ Spike resolve_copies(const Members& audio, const std::vector<Target>& targets, c
     Matched re;
     if (!second_pick(audio, targets, grid, s, x, sp, re)) return sp;  // a locked part: used as it is
     // The spike's onsets stay in the record, marked, for the count.
+    sp.copies = spike_peaks(x, sp);
     for (std::size_t k : sp.members) {
         Onset o = x.own[x.m[k].onset];
         o.foreign = true;

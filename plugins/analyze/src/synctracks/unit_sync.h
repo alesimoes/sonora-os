@@ -18,6 +18,7 @@
 #include "synctracks/guitar_rules.h"
 #include "synctracks/joins.h"
 #include "synctracks/matching.h"
+#include "synctracks/phase2/kit_return.h"
 
 namespace sonora::analyze::synctracks {
 
@@ -34,6 +35,8 @@ struct UnitSettings {
     // share of heads matched is the confidence; no rhythm test.
     bool simple = false;
     int beats_per_bar = 4;  // live level 2: the local lag's 4-bar windows
+    // Set for the followers of a moved kit only (kit_return.h).
+    const KitReturns* returns = nullptr;
 };
 
 // What the analysis knows of a unit beyond report schema 1 (design 11

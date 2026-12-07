@@ -130,3 +130,65 @@ Integrator: this session. Single change set pushed to main in stages (owner-auth
 - [x] plan and ADR
 - [ ] op + tests; analysis + CLI + tests; planner + tests; UI + tests; docs
 - [ ] micro-build green at each stage; no file past ~500 lines
+
+## 14. Amendment: kit gestures (2026-12-07, ADR-0353 "Kit gestures")
+Fixes `analyze_synctracks_kit_pipeline` without editing it. One PR, area
+plugins/analyze (one context, one gate).
+
+| Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
+|---|---|---|---|---|---|---|---|
+| gesture attacks + anchor + join + follow | dsp-engineer | M | med | sonnet | fix/synctracks-kit-gesture | origin/main (reuse ideas of 14635f8c6, not its whole-signal pass) | plugins/analyze/src/synctracks/phase2 (new `kit_gesture.{h,cpp}`), onsets.cpp untouched, plugins/analyze/tests (new unit test `test_synctracks_kit_gesture.cpp`, label analyze) |
+
+Steps: (1) per-role local flux around pooled onsets (rule 2); (2) gesture
+grouping + anchor priority (rules 1, 3); (3) planner: join before earliest
+attack, fade fit/skip (rules 5, 6), `hits_moved` per gesture; (4) followers
+on anchor shift (rule 7). Unit test: kick 3/15/29 ms before a hat moves with
+it, join before the kick, 31 ms is two gestures, a 1.5 ms gap skips.
+Done = kit_pipeline, kit_joins, kit_rules green unchanged; suite time <= 51 s
+printed in the PR; per-gesture attacks printed once for the unverified item.
+Default for any open point: keep the pooled behaviour for cymbal-only events.
+
+Amendment 2 (2026-12-07): same slice and branch (fix/synctracks-kit-gesture),
+add ADR-0353 decision 8 (copy-flagged onsets as return points, option b) and
+a unit test (moved follower returns on a copy-flagged onset at an unmoved
+kick; a copy-flagged onset never starts a move). Grade unchanged M/med,
+sonnet. Researcher: measure the kit-stage +10% on the owner's session.
+
+## 15. Amendment: window price (2026-12-07, ADR-0353 "Window price")
+Fixes `analyze_synctracks_phase2_tempo` (D2 18.06 ms / 4 windows, D3
+15.38 ms) without editing any test, limit or fixture. One PR, area
+plugins/analyze.
+
+| Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
+|---|---|---|---|---|---|---|---|
+| two-pass window cut | dsp-engineer | M | med | sonnet | fix/synctracks-window-price | origin/main | plugins/analyze/src/synctracks/phase2/drum_windows.cpp (`cut_windows`; split ramp pass into a new `ramp_refine.{h,cpp}` if the file passes ~500 lines), new unit test plugins/analyze/tests/test_synctracks_phase2_ramp.cpp (label analyze) |
+
+Rule (ADR-0353 "Window price"): pass 1 unchanged at `4 s^2 ln M`; if
+>= 3 windows, every maximal run of >= 3 consecutive usable windows whose
+slope changes share one non-zero sign is re-cut by the same DP inside its
+span at `s^2 ln M`, never fewer windows than it had; grid unchanged.
+Fallback only if D2 or D3 still fail: per-window quadratic test
+`c^2 S_qq / s^2 > 2 ln M_j` inside ramps, as the ADR states.
+Unit test: synthetic ramp of 3 monotone windows gets refined; a step
+(2 windows) and a non-monotone 3-window run are left alone.
+
+Acceptance (all unchanged, `SONORA_DSP_QUICK=1`, printed in the PR with
+times): `analyze_synctracks_phase2_tempo` (D2-D5, D7),
+`analyze_synctracks_phase2_steady` (D1 every seed one window, D6),
+`analyze_synctracks_phase2_live`, `_phase2_fill`, `_phase2_guard`,
+`_phase2_runover`, `_phase2_roles`, `analyze_synctracks_kit_pipeline`,
+`_kit_joins`, `_kit_rules`, `analyze_synctracks_tempo`, plus the new unit
+test; or simply `ctest -L analyze -R synctracks`. Print per-scenario window
+counts and worst errors once. Default for any open point: keep pass 1's
+result.
+
+Revision 1 (2026-12-07, ADR-0353 "Window price" Revision 1): replaces the
+rule and fallback above. In a run of >= 3 monotone windows the two end
+windows are plateaus, each kept as one window holding >= 0.75 of its bars
+(knot only in its inner quarter); the span between is re-cut at
+`s^2 ln M`; plateau knots and interior chosen jointly; a turning window
+shared by two runs keeps its middle half. Quadratic fallback withdrawn;
+new fallback: keep 0.5 plus a one-time plateau merge when the slopes
+differ by < 2 standard errors. Unit test adds: the flat ends of a ramp are
+not split. Acceptance list unchanged and run in full (steady D1 every
+seed, D6, live, fill, guard, runover, roles, kit suites), not only tempo.

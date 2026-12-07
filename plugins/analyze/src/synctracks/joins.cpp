@@ -107,8 +107,8 @@ bool transient_option(const Sides& s, const Pooled& pool, const Geometry& g, dou
     return true;
 }
 
-bool splice_option(const Sides& s, const Pooled& pool, const Geometry& g, double rate, JoinPlan& out) {
-    const std::int64_t L = std::min(g.hi - g.lo, ms(rate, 4.0));
+bool splice_option(const Sides& s, const Pooled& pool, const Geometry& g, double rate, double fade_ms, JoinPlan& out) {
+    const std::int64_t L = std::min(g.hi - g.lo, ms(rate, fade_ms));
     const std::int64_t lo = g.j_lo(L), hi = g.j_hi(L);
     if (hi < lo) return false;
     const std::int64_t half = std::max<std::int64_t>(1, ms(rate, 0.75));
@@ -166,18 +166,18 @@ Geometry geometry(double rate, const Onset& o, const Onset& p, std::int64_t dA, 
 bool place(const Members& members, double rate, const Onset& o, const Onset& p, std::int64_t dA, std::int64_t dB,
            const Gate& gate, JoinPlan& out) {
     const Geometry g = geometry(rate, o, p, dA, dB);
-    if (g.hi - g.lo < ms(rate, 3.0)) return false;
+    if (g.hi - g.lo < ms(rate, gate.min_room_ms)) return false;
     const Sides s{members, dA, dB};
     const Pooled pool(s, g.lo - ms(rate, 50.0), g.hi + ms(rate, 50.0));
     std::vector<JoinPlan> options;
     JoinPlan x;
     if (o.transient) {
         if (transient_option(s, pool, g, rate, x)) options.push_back(x);
-        if (splice_option(s, pool, g, rate, x)) options.push_back(x);
+        if (splice_option(s, pool, g, rate, gate.splice_ms, x)) options.push_back(x);
     } else {
         options = phase_options(s, pool, g, rate);
         if (options.size() > 2) options.resize(2);
-        if (options.size() < 2 && splice_option(s, pool, g, rate, x)) options.push_back(x);
+        if (options.size() < 2 && splice_option(s, pool, g, rate, gate.splice_ms, x)) options.push_back(x);
     }
     for (std::size_t i = 0; i < options.size() && i < 2; ++i) {
         measure_join(members, rate, options[i]);

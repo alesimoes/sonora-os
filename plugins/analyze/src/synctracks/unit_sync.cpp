@@ -306,6 +306,9 @@ void sync_unit(const Members& audio, const std::vector<Onset>& all, const std::v
     UnitSettings sj = sl;
     if (d.guitar.compressed) sj.gate.phase_slack = 0.002 * s.rate;
     plan_joins(audio, onsets, d.matches, sj, d.pieces, d.joins, d.skipped_joins, d.slack);
+    if (s.returns)
+        kit_return_points(audio, x.all, d.spike.copies, d.matches, *s.returns, s.rate, s.gate,
+                          FollowerEdit{d.pieces, d.joins, d.slack});
     after_stats(d.matches, d.pieces, d.stats, sl, d);
     d.confidence = unit_confidence(d.stats, d.pieces, d.lag.conf_factor);
     u.confidence = d.confidence;

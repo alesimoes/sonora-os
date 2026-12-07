@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <cmath>
 
+#include "synctracks/phase2/kit_gesture.h"
+
 namespace sonora::analyze::synctracks {
 
 namespace {
@@ -96,6 +98,7 @@ void kit_rule_shifts(const KitInput& in, const KitSettings& s, KitPlan& plan) {
     }
     for (const KitRunOver& r : in.runovers) {
         if (r.first >= in.hits.size() || r.second >= in.hits.size()) continue;
+        if (kit_same_gesture(in, r.first, r.second)) continue;  // one stroke: no cut falls inside it
         const std::size_t pair[2] = {r.first, r.second};
         if (kit_too_close(in, r, s)) {
             for (std::size_t h : pair) plan.shift[h] = 0, plan.why[h] = KitWhy::too_close;

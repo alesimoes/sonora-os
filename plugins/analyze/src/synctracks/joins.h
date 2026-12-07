@@ -62,6 +62,10 @@ struct Gate {
     // Phase slack (7.4), frames: the most a corrected piece may move to meet
     // its case-S neighbours in phase; 0 means the default, 6 ms.
     double phase_slack = 0.0;
+    // The splice's fade and the least room a join is made in. The kit's
+    // gestures ask for 5 and 2 (ADR-0353 "Kit gestures").
+    double splice_ms = 4.0;
+    double min_room_ms = 3.0;
 };
 
 using Members = std::vector<std::vector<float>>;

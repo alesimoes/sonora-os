@@ -2,7 +2,9 @@
 //
 // Phase 2, windows of constant tempo and the continuous grid (design 18.3):
 // the exact dynamic programme over bar lines with Huber's loss at 2.5 s and
-// the price gamma = 4 s^2 ln M per extra window, then one continuous
+// the price gamma = 4 s^2 ln M per extra window, a second cut at a quarter
+// of that price inside ramps only, their end windows kept as plateaus
+// (ADR-0353 "Window price", revision 1), then one continuous
 // piecewise-linear fit with knots at the window bounds.
 #pragma once
 
@@ -22,7 +24,8 @@ struct WindowCut {
 
 WindowCut cut_windows(const std::vector<BeatEvidence>& beats, int beats_per_bar, double scatter);
 
-// The grid through the beats with those knots (Huber IRLS, tridiagonal).
+// The grid through the beats with those knots (Huber IRLS, tridiagonal);
+// beats before the first knot or after the last do not enter.
 DrumGrid fit_grid(const std::vector<BeatEvidence>& beats, const WindowCut& cut, double scatter);
 
 // Windows from the grid: bpm, bounds, backbone hits and confidence
