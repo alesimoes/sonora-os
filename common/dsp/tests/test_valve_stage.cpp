@@ -204,7 +204,15 @@ int test_curve_path_alias() {
             dbc[static_cast<int>(s)] = valve_test::alias_dbc(run(st, valve_test::sine(5000.0, 0.5, 48000.0, 28800), 512));
         }
         std::printf("pentode +12 dB, 5 kHz -6 dBFS @48k, x%u: exact %.1f dBc, ADAA %.1f dBc\n", f, dbc[0], dbc[1]);
-        CHECK_LE(dbc[1] - dbc[0], -6.0, "ADAA improvement over exact solve (dB)");
+        // Measured (2026-12-07): x1 exact -67.0, ADAA -77.5; x2 both at the
+        // floor near -149. At 1x ADAA must win and meet the plan's eco bar
+        // (<= -70 dBc at +12); at 2x it must not cost anything.
+        if (f == 1) {
+            CHECK_LE(dbc[1] - dbc[0], -6.0, "ADAA improvement over exact solve at 1x (dB)");
+            CHECK_LE(dbc[1], -70.0, "ADAA alias at 1x, +12 dB (dBc)");
+        } else {
+            CHECK_LE(dbc[1], -120.0, "ADAA alias at 2x, +12 dB (dBc)");
+        }
     }
     return 0;
 }
