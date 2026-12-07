@@ -259,8 +259,8 @@ public:
     // recordings look there as well as in the sessions folder.
     void setRecordFolder(const QString& dir) { record_folder_ = dir; }
     // What the engine says about its tracks, for refusing a track command
-    // here before it is sent (ADR-0023 §5): which are armed, by row, and how
-    // many engine tracks there are (0: no limit known, as with no engine).
+    // here before it is sent (ADR-0023 §5): which are armed, by row, and the
+    // engine's track capacity, not its inputs (0: no limit known, no engine).
     void setEngineTracks(std::function<std::vector<bool>()> armed, std::function<int()> count) {
         engine_armed_ = std::move(armed);
         engine_track_count_ = std::move(count);

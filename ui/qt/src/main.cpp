@@ -31,6 +31,7 @@
 #include "interfaces_hookup.h"
 #include "control_adapter.h"
 #include "engine_wait.h"
+#include "engine_tracks_link.h"
 #include "panel_settings_qt.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
@@ -457,12 +458,7 @@ int main(int argc, char** argv) {
     });
     router.setLocated([&session](int64_t frame) { session.controller().set_insertion(frame); });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
-    session.setEngineTracks(
-        [&model]() {
-            const QList<bool> armed = model.armed();
-            return std::vector<bool>(armed.begin(), armed.end());
-        },
-        [&model]() { return model.engineAlive() ? model.trackCount() : 0; });
+    link_engine_tracks(model, session, engine);
     QObject::connect(&session, &SessionModel::heldNotice, &model, &ShellModel::addNotice);
     // The Out chooser lists the device's own outputs, by its own names (ADR-0273).
     sends.setDevice([&model]() { return model.deviceOutputInfo(); });
