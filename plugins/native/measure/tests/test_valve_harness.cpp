@@ -77,6 +77,122 @@ void metric_self_test() {
     expect(c.alias_dbc > -60.0, "naive tanh at 48 kHz folds: alias above -60 dBc", c.alias_dbc);
 }
 
+// ---- the schema: a bar cannot vanish or be misspelt into a loose one ----------------------
+// A missing number would read as 0 dBc, which every real alias level meets, so
+// every key is checked before any measurement: required keys present with the
+// right type, no key the schema does not know.
+
+struct Field {
+    const char* key;
+    char kind;  // n number, s string, a array of numbers, o object, r array of objects
+    bool required;
+};
+
+std::string check_object(const json::Value& v, const char* where, const std::vector<Field>& fields) {
+    if (!v.is_object()) return std::string(where) + " is not an object";
+    for (const auto& kv : v.members()) {
+        bool known = false;
+        for (const Field& f : fields) known = known || kv.first == f.key;
+        if (!known) return std::string(where) + ": unknown key '" + kv.first + "'";
+    }
+    for (const Field& f : fields) {
+        const json::Value* x = v.find(f.key);
+        if (x == nullptr) {
+            if (f.required) return std::string(where) + ": missing '" + f.key + "'";
+            continue;
+        }
+        double d = 0.0;
+        bool ok = true;
+        switch (f.kind) {
+            case 'n': ok = x->is_number() && x->to_double(d); break;
+            case 's': ok = x->is_string(); break;
+            case 'o': ok = x->is_object(); break;
+            case 'a':
+                ok = x->is_array();
+                if (ok) for (const auto& e : x->items()) ok = ok && e.is_number() && e.to_double(d);
+                break;
+            default: ok = x->is_array(); break;
+        }
+        if (!ok) return std::string(where) + ": '" + f.key + "' has the wrong type";
+    }
+    return {};
+}
+
+std::string validate(const json::Value& cfg) {
+    std::string e = check_object(cfg, "valve_harness",
+                                 {{"note", 's', false}, {"drive_param", 's', true}, {"config", 'o', true},
+                                  {"default_mode", 'o', true}, {"eco_dbc", 'n', true}, {"eco_drives", 'a', true},
+                                  {"audit_tolerance_db", 'n', true}, {"audit_floor_dbc", 'n', true},
+                                  {"audit", 'r', true}, {"sweep", 'a', true}, {"level_match", 'o', false}});
+    if (!e.empty()) return e;
+    for (const auto& kv : cfg.find("config")->members()) {
+        double d = 0.0;
+        if (!kv.second.is_number() || !kv.second.to_double(d)) return "valve_harness.config: '" + kv.first + "' is not a number";
+    }
+    e = check_object(*cfg.find("default_mode"), "valve_harness.default_mode", {{"cases", 'r', true}});
+    if (!e.empty()) return e;
+    const auto& cases = cfg.find("default_mode")->find("cases")->items();
+    if (cases.empty()) return "valve_harness.default_mode.cases is empty";
+    for (const auto& c : cases) {
+        e = check_object(c, "valve_harness.default_mode.cases[]",
+                         {{"drive", 'n', true}, {"bar_dbc", 'n', true}, {"known_failing", 's', false}});
+        if (!e.empty()) return e;
+    }
+    for (const auto& a : cfg.find("audit")->items()) {
+        e = check_object(a, "valve_harness.audit[]", {{"quality", 'n', true}, {"drive", 'n', true}, {"alias_dbc", 'n', true}});
+        if (!e.empty()) return e;
+    }
+    if (const json::Value* lm = cfg.find("level_match")) {
+        e = check_object(*lm, "valve_harness.level_match",
+                         {{"drives", 'a', true}, {"max_spread_db", 'n', true}, {"known_failing", 's', false}});
+        if (!e.empty()) return e;
+    }
+    return {};
+}
+
+bool parses_and_validates(const char* text, std::string* why) {
+    json::Value v;
+    json::Error err;
+    if (!json::parse(text, v, err)) {
+        *why = "parse: " + err.message;
+        return false;
+    }
+    *why = validate(v);
+    return why->empty();
+}
+
+void schema_self_test() {
+    const std::string good =
+        R"({"drive_param":"drive","config":{},"default_mode":{"cases":[{"drive":0,"bar_dbc":-90,"known_failing":"PR-2"}]},)"
+        R"("eco_dbc":-70,"eco_drives":[0],"audit_tolerance_db":1,"audit_floor_dbc":-110,)"
+        R"("audit":[{"quality":1,"drive":0,"alias_dbc":-80}],"sweep":[0]})";
+    std::string why;
+    expect(parses_and_validates(good.c_str(), &why), "schema: a complete section validates", 0.0);
+    auto bad = [&](const char* what, std::string text) {
+        std::string w;
+        expect(!parses_and_validates(text.c_str(), &w), what, 0.0);
+        std::printf("      -> %s\n", w.c_str());
+    };
+    auto replaced = [&](const std::string& from, const std::string& to) {
+        std::string t = good;
+        const auto at = t.find(from);
+        t.replace(at, from.size(), to);
+        return t;
+    };
+    bad("schema: a case without bar_dbc fails (it would read as a 0 dBc bar)",
+        replaced(R"("bar_dbc":-90,)", ""));
+    bad("schema: a misspelt bar_dbc fails", replaced("bar_dbc", "bar_dbC"));
+    bad("schema: a misspelt known_failing fails", replaced("known_failing", "known_failng"));
+    bad("schema: a missing eco_dbc fails", replaced(R"("eco_dbc":-70,)", ""));
+    bad("schema: a missing eco_drives list fails", replaced(R"("eco_drives":[0],)", ""));
+    bad("schema: a missing audit list fails", replaced(R"("audit":[{"quality":1,"drive":0,"alias_dbc":-80}],)", ""));
+    bad("schema: a missing sweep list fails", replaced(R"(,"sweep":[0])", ""));
+    bad("schema: a missing drive_param fails", replaced(R"("drive_param":"drive",)", ""));
+    bad("schema: a bar that is a string fails", replaced(R"("bar_dbc":-90)", R"("bar_dbc":"-90")"));
+    bad("schema: an unknown top-level key fails", replaced(R"("sweep":[0])", R"("sweep":[0],"extra":1)"));
+    bad("schema: an empty case list fails", replaced(R"([{"drive":0,"bar_dbc":-90,"known_failing":"PR-2"}])", "[]"));
+}
+
 // ---- reading the bars ------------------------------------------------------------------
 
 double num_of(const json::Value* v, double fallback = 0.0) {
@@ -222,6 +338,10 @@ int one(const char* name, measure::Factory make, const std::string& quality, con
         s.fail("quality.json has no valve_harness section");
         return s.finish();
     }
+    if (const std::string why = validate(*cfg); !why.empty()) {
+        s.fail("quality.json " + why);
+        return s.finish();
+    }
     default_mode(s, cfg);
     eco_and_audit(s, cfg);
     level_match(s, cfg);
@@ -235,10 +355,11 @@ int one(const char* name, measure::Factory make, const std::string& quality, con
 // usage: test_valve_harness <report dir> <tube.json> <saturator.json> <tape.json> <mixbus.json>
 int main(int argc, char** argv) {
     if (argc != 6) {
-        std::fprintf(stderr, "usage: test_valve_harness <report dir> <tube> <saturator> <tape> <mixbus> quality.json\n");
+        std::fprintf(stderr, "usage: test_valve_harness <report dir> <tube.json> <saturator.json> <tape.json> <mixbus.json>\n");
         return 2;
     }
     metric_self_test();
+    schema_self_test();
     int bad = failures;
     bad += one("tube", native::make_tube, argv[2], argv[1]);
     bad += one("saturator", native::make_saturator, argv[3], argv[1]);

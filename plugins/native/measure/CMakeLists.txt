@@ -9,7 +9,6 @@ add_library(sonora_dsp_measure STATIC
   src/calibrate.cpp
   src/checks.cpp
   src/drive.cpp
-  src/drive.cpp
   src/render.cpp
   src/signals.cpp
   src/spice.cpp
