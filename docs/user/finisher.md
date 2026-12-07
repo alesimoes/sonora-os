@@ -162,7 +162,9 @@ gain reduction of the ceiling (CEIL) and trim RMS. COMP and CEIL are two
 different things and are drawn as two bars, side by side, never summed; each
 is on its own 0 to 12 dB scale. The share of bands at the Range ceiling is
 not a meter: the panel counts it from the applied curve and the Range and
-shows "at range N/24". The generic panel and Tonal Trim's trim panel draw
+shows "at range N/24". It counts the curve the filter really applies,
+Open's lift included, so a band that Open lifts out of its cut no longer counts
+(earlier builds counted the spectral correction alone). The generic panel and Tonal Trim's trim panel draw
 them; the rack faceplate has the two bars and the ceiling in dBTP.
 
 ## Limits

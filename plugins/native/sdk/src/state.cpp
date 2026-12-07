@@ -306,7 +306,16 @@ bool load_state(Processor& p, const std::string& text, std::string& error) {
         seen[idx] = true;
     }
     for (std::uint32_t i = 0; i < d.param_count; ++i) {
-        if (!seen[i] && std::isfinite(d.params[i].absent_value)) values[i] = d.params[i].absent_value;
+        if (seen[i]) continue;
+        const char* from = d.params[i].absent_from_id;
+        bool taken = false;
+        for (std::uint32_t j = 0; from != nullptr && j < d.param_count && !taken; ++j) {
+            if (j != i && std::string(d.params[j].id) == from) {
+                values[i] = sanitize(d.params[i], values[j]);
+                taken = true;
+            }
+        }
+        if (!taken && std::isfinite(d.params[i].absent_value)) values[i] = d.params[i].absent_value;
     }
     // A state without "files" puts a slot back to its default, as a missing
     // parameter takes its default. Resolved before any value is applied, so

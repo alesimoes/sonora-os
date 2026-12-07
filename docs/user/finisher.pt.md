@@ -163,7 +163,9 @@ ganho do teto (CEIL) e RMS da correção. COMP e CEIL são coisas diferentes e
 aparecem como duas barras lado a lado, nunca somadas, cada uma na sua
 escala de 0 a 12 dB. A parte das bandas no teto do Range não é um medidor:
 o painel conta a partir da curva aplicada e do Range e mostra "at range
-N/24". O painel genérico e o de trim os desenham; o faceplate de rack tem
+N/24". Conta a curva que o filtro realmente aplica, com a elevação do
+Open, então uma banda que o Open tira do seu corte deixa de contar (versões
+anteriores contavam só a correção espectral). O painel genérico e o de trim os desenham; o faceplate de rack tem
 as duas barras e o teto em dBTP.
 
 ## Limites

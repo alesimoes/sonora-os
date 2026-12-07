@@ -49,6 +49,7 @@ public:
     void process(float* const* io, std::uint32_t frames) noexcept SONORA_RT;
     // Deepest gain reduction since the last call, dB >= 0.
     double take_reduction_db() noexcept SONORA_RT;
+    static constexpr double kMaxReductionDb = 60.0;
 
 private:
     dsp::LookaheadLimiter limiter_;

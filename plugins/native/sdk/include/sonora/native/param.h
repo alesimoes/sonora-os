@@ -61,6 +61,12 @@ struct ParamInfo {
     // parameter existed), where a fresh instance takes `def`. NaN: none,
     // an absent id takes `def`.
     float absent_value = std::numeric_limits<float>::quiet_NaN();
+    // Alternatively, for a parameter that replaces an older one: the id of
+    // that parameter. A state that does not mention this one takes that
+    // one's value (as the state holds it, clamped to this range), so a mix
+    // keeps what it ran with. Wins over absent_value; ignored when null or
+    // when no such id exists.
+    const char* absent_from_id = nullptr;
 };
 
 // Clamps to the range and rounds stepped values; rejects non-finite input

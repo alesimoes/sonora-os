@@ -6,6 +6,8 @@
 #include "sonora/native/finisher_telemetry.h"
 #include "sonora/native/processor_base.h"
 
+#include <limits>
+
 namespace sonora::native::finisher_tables {
 
 namespace {
@@ -71,7 +73,10 @@ const ParamInfo kMasterParams[kMasterCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f",
      kQualityChoices, 2},
     FIN_LEVEL_MATCH_PARAM,
-    FIN_PARAM("ceiling_dbtp", "True-peak ceiling", Unit::Decibel, Taper::Linear, -3.0f, 0.0f, -1.0f, "%.1f dBTP"),
+    // A state that predates it keeps the sample-peak ceiling it ran with
+    // (clamped to -3..0), ADR-0356 decision 12; a new instance is -1 dBTP.
+    {"ceiling_dbtp", "True-peak ceiling", Unit::Decibel, Taper::Linear, -3.0f, 0.0f, -1.0f, 50.0f, true, false,
+     false, "%.1f dBTP", nullptr, 0, std::numeric_limits<float>::quiet_NaN(), "ceiling"},
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {

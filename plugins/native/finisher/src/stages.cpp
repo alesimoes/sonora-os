@@ -176,15 +176,17 @@ void BalanceStage::update(double mean_l2, double mean_r2, double amount) noexcep
 
 // --- dynamics -------------------------------------------------------------
 
-void Dynamics::prepare(double rate, std::uint32_t channels) noexcept {
+bool Dynamics::prepare(double rate, std::uint32_t channels) noexcept {
+    if (channels == 0 || channels > kMaxChannels) return false;
     rate_ = rate;
-    channels_ = std::min(channels, kMaxChannels);
+    channels_ = channels;
     // Matched design (Vicanek 2016): no cramping, though at 80 Hz either would do.
     hpf_ = dsp::design_matched({dsp::Shape::HighPass, kSidechainHz, 0.7071067811865476, 0.0}, rate);
     env_alpha_ = one_pole(0.010, rate, 1.0);  // a 10 ms RMS window
     prog_alpha_ = one_pole(kSlowTauSeconds, rate, kGrid);
     set(DynamicsSpec{}, 0.0);
     reset();
+    return true;
 }
 
 void Dynamics::reset() noexcept SONORA_RT {
@@ -234,7 +236,13 @@ void Dynamics::process(double* const* ch, std::uint32_t n) noexcept SONORA_RT {
     for (std::uint32_t i = 0; i < n; ++i) {
         double ms = 0.0;
         for (std::uint32_t c = 0; c < channels_; ++c) {
-            const double d = hpf_state_[c].tick(hpf_, ch[c][i]);
+            double d = hpf_state_[c].tick(hpf_, ch[c][i]);
+            if (!std::isfinite(d)) {
+                // One NaN or inf in would live on in the recursive state
+                // and blind the detector until the next reset.
+                hpf_state_[c].reset();
+                d = 0.0;
+            }
             ms += d * d;
         }
         ms /= channels_;
