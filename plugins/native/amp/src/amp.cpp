@@ -27,7 +27,7 @@ const ParamInfo kParams[kParamCount] = {
 };
 
 // State version 1: the first. The capture's path is the file slot's state.
-const Descriptor kDesc = {"org.sonora.amp", "Sonora Amp", "Amp", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.amp", "AS Amp", "Amp", 1, kParams, kParamCount, 1, 2, false};
 
 }  // namespace
 

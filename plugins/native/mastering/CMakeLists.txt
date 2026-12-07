@@ -15,5 +15,5 @@ sonora_native_quality_test(mastering)
 # SONORA_DSP_QUICK=1, all in the nightly run.
 set_tests_properties(native_mastering PROPERTIES LABELS slow)
 
-sonora_native_plugin(mastering FACTORY make_mastering DISPLAY "Sonora Mastering Console" UID SNms MONO_UID SMms
+sonora_native_plugin(mastering FACTORY make_mastering DISPLAY "AS Mastering" UID SNms MONO_UID SMms
   LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering")

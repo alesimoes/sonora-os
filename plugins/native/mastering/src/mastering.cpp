@@ -66,7 +66,7 @@ const ParamInfo kParams[kParamCount] = {
     {"latency", "Latency", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kLatencyModes, 2, 1.0f},
 };
 
-const Descriptor kDesc = {"org.sonora.mastering", "Sonora Mastering Console", "Dynamics", 1,
+const Descriptor kDesc = {"org.sonora.mastering", "AS Mastering", "Dynamics", 1,
                           kParams, kParamCount, 1, 2, false};
 
 enum Stage : std::uint8_t { kEq, kComp, kSat, kLim, kStages };

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness goniometer: the stereo image as a scope of dots, left and
+// The AS Loudness goniometer: the stereo image as a scope of dots, left and
 // right rotated 45 degrees so that a mono signal is a vertical line (mid, M),
 // a signal in one channel a diagonal (L, R) and an out-of-phase signal a
 // horizontal line (side, S). The graticule is the correlation guide: the

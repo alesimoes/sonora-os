@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// One figure of the Sonora Loudness faceplate in a dark window, lit like a
+// One figure of the AS Loudness faceplate in a dark window, lit like a
 // seven-segment readout: what it measures printed above, the unit beside it.
 // With no reading it shows two dashes, dim; a number held from before the
 // engine went would read as a live level.

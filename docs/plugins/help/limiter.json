@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "limiter",
-  "name": "Sonora Limiter",
-  "product": "Sonora Limiter",
+  "name": "AS Limiter",
+  "product": "AS Limiter",
   "family": "Dynamics",
-  "title": "Sonora Limiter true-peak limiter",
+  "title": "AS Limiter true-peak limiter",
   "tagline": "A transparent ceiling for masters and buses: nothing gets past the level you set, even between samples.",
   "what": "A look-ahead limiter with 4x true-peak detection (ITU-R BS.1770-5 Annex 2) and a sliding minimum over the look-ahead that makes a triangular gain ramp complete before each peak. A second true-peak guard (8x detection, 1 ms look-ahead) makes the ceiling hold on a BS.1770 meter and a 16x reference.",
   "when": [

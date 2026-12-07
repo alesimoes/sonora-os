@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora 2A: the faceplate of our optical levelling amplifier
+// AS-2A: the faceplate of our optical levelling amplifier
 // (plugins/native/opto): a brushed silver 3U panel with rack ears, one large
 // backlit VU in the centre, a knurled GAIN knob on its left and a PEAK
 // REDUCTION knob on its right, the mode and link toggles at the left edge,
@@ -63,7 +63,7 @@ FacePanel {
     Text {
         id: lumeName
         x: 62; y: 26
-        text: "SONORA 2A"
+        text: "AS-2A"
         color: lume.accent
         font { family: Theme.fontFamily; pixelSize: 32; weight: Font.Bold; letterSpacing: 1.5 }
     }
@@ -107,7 +107,7 @@ FacePanel {
         id: meter
         objectName: "faceVu"
         x: 335; y: 20; width: 230; height: 124
-        wordmark: "SONORA 2A"
+        wordmark: "AS-2A"
         readonly property var gr: lume.face.meter("gain_reduction")
         readonly property var out: lume.face.meter("output")
         valid: lume.meterView === 0 ? gr.valid === true : out.valid === true

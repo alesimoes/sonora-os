@@ -11,5 +11,5 @@ sonora_native_quality_test(mixbus)
 
 # The LV2 and VST3 bundles, stereo and mono. No key input: a bus compressor
 # keys from the bus.
-sonora_native_plugin(mixbus FACTORY make_mixbus DISPLAY "Sonora Bus Compressor" UID SNmb MONO_UID SMmb
+sonora_native_plugin(mixbus FACTORY make_mixbus DISPLAY "AS Bus Compressor" UID SNmb MONO_UID SMmb
   LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" TELEMETRY)

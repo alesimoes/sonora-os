@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "tube",
-  "name": "Sonora Tube Drive",
-  "product": "Sonora Tube Drive",
+  "name": "AS Tube",
+  "product": "AS Tube",
   "family": "Distortion",
-  "title": "Sonora Tube Drive tube drive",
+  "title": "AS Tube tube drive",
   "tagline": "A real triode stage solved from its circuit: from gentle warmth to thick, harmonically rich drive.",
   "what": "One common-cathode high-mu triode stage, solved from the circuit at an oversampled rate. The harmonic profile at each drive and frequency is the circuit own, held to an ngspice simulation of the same netlist. Optional stage noise, supply hum, an output transformer and supply sag complete the model.",
   "when": [

@@ -71,7 +71,7 @@ api::PluginInfo demo_cabinet_info() {
     api::PluginInfo c;
     c.format = api::PluginFormat::Lv2;
     c.id = "urn:sonora:cab";
-    c.name = "Sonora Cabinet";
+    c.name = "AS Cab";
     c.vendor = "Sonora";
     c.version = "1.0.0";
     c.categories = {"Amp"};

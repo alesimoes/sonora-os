@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A centre-zero bar of the Sonora Loudness faceplate: the left-right balance or
+// A centre-zero bar of the AS Loudness faceplate: the left-right balance or
 // the mid-side balance, the lit stretch growing from the middle mark towards
 // the louder side. The numbers beside it are decibels; with no reading the bar
 // is dark and says so.

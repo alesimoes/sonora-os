@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "eq",
-  "name": "Sonora EQ",
-  "product": "Sonora EQ",
+  "name": "AS EQ",
+  "product": "AS EQ",
   "family": "EQ",
-  "title": "Sonora EQ parametric equaliser",
+  "title": "AS EQ parametric equaliser",
   "tagline": "A full-featured parametric equaliser: filters, shelves and four bells, designed to match its analog prototype.",
   "what": "A parametric EQ with a high-pass and a low-pass at 6 to 48 dB per octave, a low and a high shelf, four bell bands and an output gain. Every band is a matched second-order design (Vicanek, 2016) run as a trapezoidal state-variable filter with ramped coefficients, so automation never zippers.",
   "when": [

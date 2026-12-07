@@ -134,7 +134,7 @@ bool plan_has_band_near(const Run& r, double hz) {
     for (const Value& s : steps->items()) {
         const Value* plugin = s.find("plugin");
         const Value* params = s.find("params");
-        if (!plugin || plugin->text() != "Sonora Vocal Balance" || !params) continue;
+        if (!plugin || plugin->text() != "AS Vocal Balance" || !params) continue;
         for (int i = 1; i <= 5; ++i) {
             if (std::fabs(number(params->find("freq" + std::to_string(i))) - hz) < 40.0 &&
                 number(params->find("cut" + std::to_string(i))) >= 4.0) return true;

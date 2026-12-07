@@ -2522,13 +2522,13 @@ int scenario_play_wait_cancel(const Args& a) {
 }  // namespace
 
 
-// native.editors (ADR-0057), the engine's loop: a Sonora EQ hosted on a track
+// native.editors (ADR-0057), the engine's loop: a AS EQ hosted on a track
 // publishes from its audio thread into the region the host bound; the control
 // thread reads it per insert, the catalog built from the bundle's own
 // descriptor.json says what the slots mean, and the frame that goes to a
 // client is what the codec accepts.
 int scenario_telemetry(const Args& a) {
-    std::printf("telemetry: a Sonora EQ on track A, read from the host's telemetry region\n");
+    std::printf("telemetry: a AS EQ on track A, read from the host's telemetry region\n");
     if (a.eq_uri.empty() || a.eq_descriptor.empty()) {
         std::printf("SKIP: no native EQ bundle was given\n");
         return kSkip;
@@ -2556,7 +2556,7 @@ int scenario_telemetry(const Args& a) {
     // The catalog entry as the scanner builds it from the bundle.
     api::PluginInfo info;
     info.id = a.eq_uri;
-    info.name = "Sonora EQ";
+    info.name = "AS EQ";
     info.version = "1";
     info.inputs = info.outputs = 1;
     api::PluginParam bell;

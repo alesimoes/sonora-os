@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness dynamics graph: the short-term loudness (green, left scale,
+// The AS Loudness dynamics graph: the short-term loudness (green, left scale,
 // LUFS, the target as a white line with its tolerance band) and the running
 // loudness range (amber, right scale, LU) against time, the newest at the
 // right edge. Together they say whether the programme sits on target and how

@@ -39,7 +39,7 @@ const ParamInfo kParams[kParamCount] = {
 };
 
 // State version 1: the first. The model is the file slot's state.
-const Descriptor kDesc = {"org.sonora.tonematch", "Sonora Tone Match", "Amp", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.tonematch", "AS Tone Match", "Amp", 1, kParams, kParamCount, 1, 2, false};
 
 }  // namespace
 

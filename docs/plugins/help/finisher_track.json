@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "finisher_track",
-  "name": "Sonora Finisher Track",
-  "product": "Sonora Finisher Track",
+  "name": "AS Track Finisher",
+  "product": "AS Track Finisher",
   "family": "Mastering",
-  "title": "Sonora Finisher Track per-instrument finisher",
+  "title": "AS Track Finisher per-instrument finisher",
   "tagline": "The Finisher engine for one track, with a profile per instrument.",
   "what": "The Finisher for one instrument. The operator picks the profile (Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads). It is lighter than the master: one analysis of the channel sum, one curve for both channels, a decision every fourth hop, no output ceiling.",
   "when": [

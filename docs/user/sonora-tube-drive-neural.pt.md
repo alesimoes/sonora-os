@@ -1,4 +1,4 @@
-# Sonora Tube Drive (neural)
+# AS Neural Tube
 
 English: [sonora-tube-drive-neural.md](sonora-tube-drive-neural.md)
 
@@ -7,19 +7,19 @@ Os nomes de menus e botões aparecem em inglês, como na tela.
 ## O que é
 
 Um plug-in de drive cujo som vem de uma rede neural pequena. Nós mesmos
-treinamos a rede no nosso próprio estágio valvulado (o Sonora Tube Drive com
+treinamos a rede no nosso próprio estágio valvulado (o AS Tube com
 Drive em +12 dB), usando só sinais gerados por nós (ADR-0322). A rede fica
 dentro do plug-in: não há arquivo de modelo para instalar, baixar ou escolher.
 
 É o primeiro plug-in neural que você pode pôr em uma pista. Ele tem um som
 fixo. Para um drive que você molda (Drive, Quality, ruído, hum, transformador),
-use o **Sonora Tube Drive**, que é o modelo de circuito de onde a rede aprendeu.
+use o **AS Tube**, que é o modelo de circuito de onde a rede aprendeu.
 
 ## Como usar
 
 1. Abra o **Mix**.
 2. Clique em um slot de insert vazio da pista.
-3. Escolha **Sonora Tube Drive (neural)** na lista de plug-ins (categoria
+3. Escolha **AS Neural Tube** na lista de plug-ins (categoria
    Distortion). Em pista mono a lista oferece a versão mono.
 4. Toque. O painel mostra três controles e três medidores.
 

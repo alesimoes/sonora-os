@@ -21,7 +21,7 @@
 namespace sonora {
 
 // What a reference measured, in physical units. Every field is checked by
-// RefStyleStore::put against Sonora Reverb's own ranges; nothing is clamped.
+// RefStyleStore::put against AS Reverb's own ranges; nothing is clamped.
 struct RefStyleValues {
     double decay_s = 1.2;
     double predelay_ms = 20.0;

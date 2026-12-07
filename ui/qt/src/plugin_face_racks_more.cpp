@@ -17,42 +17,42 @@ std::vector<FaceRack> more_racks() {
     const Marks pct200 = {"0", "50", "100", "150", "200"};
     return {
         // A string chorus: deep teal, pointers, a switch for the voices.
-        {"chorus", "Sonora Chorus", "Sonora Chorus", "STRING CHORUS", 0xff2f6f73, 0xff245558, 0xffeef6f6, "paint", 2,
+        {"chorus", "AS Chorus", "AS Chorus", "STRING CHORUS", 0xff2f6f73, 0xff245558, 0xffeef6f6, "paint", 2,
          "pointer", false,
          {big("rate", "RATE"), big("depth", "DEPTH", {"0", "1", "2", "3", "4"}), big("delay", "DELAY", {"1", "8", "15", "22", "30"}),
           big("mix", "MIX"), small("spread", "SPREAD"), small("feedback", "FEEDBACK"),
           select("voices", "VOICES", {"1", "2", "3", "4"}), select("shape", "WAVE", {"SINE", "TRI"})}},
         // A phase shifter: stomp-box orange, the sweep first.
-        {"phaser", "Sonora Phaser", "Sonora Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff2a1a0a, "hammer", 2,
+        {"phaser", "AS Phaser", "AS Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff2a1a0a, "hammer", 2,
          "knurled", false,
          {big("rate", "RATE"), big("depth", "DEPTH"), big("freq", "CENTRE"), big("mix", "MIX"),
           small("delay", "DELAY"), small("spread", "SPREAD"), small("feedback", "FEEDBACK"),
           select("mode", "MODE", {"PHASER", "FLANGER"}), select("stages", "STAGES", {"2", "4", "6", "8", "12"}),
           select("shape", "WAVE", {"SINE", "TRI"})}},
         // An amplifier's tremolo: tweed, two big pointers.
-        {"tremolo", "Sonora Tremolo", "Sonora Tremolo", "TREMOLO / AUTO-PAN", 0xffc3a566, 0xffa88b4f, 0xff2a2113, "grain", 2,
+        {"tremolo", "AS Tremolo", "AS Tremolo", "TREMOLO / AUTO-PAN", 0xffc3a566, 0xffa88b4f, 0xff2a2113, "grain", 2,
          "pointer", false,
          {big("rate", "SPEED"), big("depth", "INTENSITY"), small("spread", "SPREAD"),
           select("mode", "MODE", {"TREM", "PAN"}), select("shape", "WAVE", {"SINE", "TRI", "SQUARE"})}},
         // A line transformer: steel blue, drive into the iron.
-        {"transformer", "Sonora Transformer", "Sonora Transformer", "IRON TRANSFORMER", 0xff4b5f7a, 0xff3a4b61, 0xffeef1f6, "brushed", 2,
+        {"transformer", "AS Transformer", "AS Transformer", "IRON TRANSFORMER", 0xff4b5f7a, 0xff3a4b61, 0xffeef1f6, "brushed", 2,
          "knurled", false,
          {big("drive", "DRIVE", {"0", "6", "12", "18", "24"}), big("output", "OUTPUT", db12),
           select("core", "CORE", {"SMALL", "LINE", "LARGE"})}},
         // A transient designer: black with a red sustain.
-        {"transient", "Sonora Transient", "Sonora Transient", "TRANSIENT SHAPER", 0xff2b2b2e, 0xff1b1b1d, 0xfff0d9d4, "paint", 2,
+        {"transient", "AS Transient", "AS Transient", "TRANSIENT SHAPER", 0xff2b2b2e, 0xff1b1b1d, 0xfff0d9d4, "paint", 2,
          "knurled", false,
          {big("attack", "ATTACK", {"-15", "-10", "-5", "0", "+5", "+10", "+15"}),
           big("sustain", "SUSTAIN", {"-15", "-10", "-5", "0", "+5", "+10", "+15"}), big("gain", "OUTPUT", db12),
           small("speed", "SPEED"), small("link", "LINK")}},
         // A tube drive: amber, the glass's own noises on small knobs.
-        {"tube", "Sonora Tube Drive", "Sonora Tube Drive", "TUBE DRIVE", 0xffb0722a, 0xff8f5b1f, 0xff1f1408, "hammer", 3,
+        {"tube", "AS Tube", "AS Tube", "TUBE DRIVE", 0xffb0722a, 0xff8f5b1f, 0xff1f1408, "hammer", 3,
          "pointer", false,
          {big("drive", "DRIVE", {"-12", "0", "+12", "+24", "+36"}), big("output", "OUTPUT", out24), big("mix", "MIX"),
           small("sag", "SAG"), small("transformer", "IRON"), small("noise", "NOISE"), small("hum", "HUM"),
           toggle("auto_level", "AUTO LEVEL"), select("mains", "MAINS", {"50 Hz", "60 Hz"})}},
         // A variable-mu compressor: cream, a meter, the time constants on a switch.
-        {"varimu", "Sonora Vari-Mu", "Sonora Vari-Mu", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,
+        {"varimu", "AS-436", "AS-436", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,
          "knurled", true,
          {big("input", "INPUT", {"-12", "0", "+12", "+24"}), big("threshold", "THRESHOLD", {"-50", "-40", "-30", "-20", "-10", "0"}),
           big("output", "OUTPUT", {"-12", "0", "+12", "+24"}),
@@ -61,26 +61,26 @@ std::vector<FaceRack> more_racks() {
           small("mix", "MIX"), small("sc_hpf_freq", "SC HPF"), toggle("sc_hpf_on", "SC HPF"),
           toggle("external_sc", "EXT KEY")}},
         // A stereo imager: slate, one width a band, the crossovers below.
-        {"imager", "Sonora Imager", "Sonora Imager", "BAND IMAGER", 0xff3c4650, 0xff2c343c, 0xffe6e8ea, "paint", 2,
+        {"imager", "AS Imager", "AS Imager", "BAND IMAGER", 0xff3c4650, 0xff2c343c, 0xffe6e8ea, "paint", 2,
          "knurled", false,
          {big("width_low", "LOW WIDTH", pct200), big("width_mid", "MID WIDTH", pct200),
           big("width_high", "HIGH WIDTH", pct200), small("low_xover", "LOW X-OVER"),
           small("high_xover", "HIGH X-OVER")}},
         // A utility strip: plain grey, gain and balance, switches for the rest.
-        {"utility", "Sonora Utility", "Sonora Utility", "GAIN & POLARITY", 0xff8d9094, 0xff777a7e, 0xff1d1f21, "brushed", 2,
+        {"utility", "AS Utility", "AS Utility", "GAIN & POLARITY", 0xff8d9094, 0xff777a7e, 0xff1d1f21, "brushed", 2,
          "knurled", false,
          {big("gain", "GAIN", {"-72", "-48", "-24", "0", "+24"}), big("balance", "BALANCE", {"-100", "-50", "0", "+50", "+100"}),
           big("width", "WIDTH", pct200), toggle("polarity_l", "INV L"), toggle("polarity_r", "INV R"),
           toggle("swap", "SWAP"), toggle("mono", "MONO"), toggle("dc_block", "DC BLOCK")}},
         // A vocal balancer: warm plum, depth and threshold, the bands on a switch.
-        {"vocal_balance", "Sonora Vocal Balance", "Sonora Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
+        {"vocal_balance", "AS Vocal Balance", "AS Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
          "pointer", false,
          {big("depth", "DEPTH"), big("threshold", "THRESHOLD", {"0", "6", "12", "18", "24"}), big("output", "OUTPUT", db12),
           small("sharpness", "SHARPNESS"), small("selectivity", "SELECTIVITY"), small("attack", "ATTACK"),
           small("release", "RELEASE"), small("mix", "MIX"), select("bands", "BANDS", {"3", "4", "5"}),
           select("listen", "LISTEN", {"OFF", "DELTA", "SOLO"})}},
         // The neural tube: dark walnut, three knobs.
-        {"tubeneural", "Sonora Tube Drive (neural)", "Sonora Tube Drive (neural)", "NEURAL TUBE DRIVE", 0xff4a3a2c, 0xff382b20, 0xfff0e3c4, "grain", 2,
+        {"tubeneural", "AS Neural Tube", "AS Neural Tube", "NEURAL TUBE DRIVE", 0xff4a3a2c, 0xff382b20, 0xfff0e3c4, "grain", 2,
          "fluted", false,
          {big("input", "INPUT", {"-24", "-12", "0", "+12"}), big("output", "OUTPUT", out24), big("mix", "MIX")}},
     };

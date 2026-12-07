@@ -2,7 +2,7 @@
 //
 // The Mix Assistant's ambience planner (plan ai.mix_space PR C, ADR-0335,
 // ADR-0336): Guitar Space, Keys Space, Drum Plate, Drum Big Space and Vocal
-// Double, each an aux with a Sonora Reverb set from a space style, and the
+// Double, each an aux with a AS Reverb set from a space style, and the
 // sends into it by sub-role. Every return passes `validate_space` before it
 // becomes plan steps; a return that breaks a hard limit is dropped with a
 // note naming the rule, never clamped into range.
@@ -68,7 +68,7 @@ private:
 // True when `style_id` is empty (Auto) or names a style of `styles`.
 bool space_style_known(const std::string& style_id, const SpaceStyleSource& styles);
 
-// Sonora Reverb's settings for one return (its low cut, pre-delay, decay,
+// AS Reverb's settings for one return (its low cut, pre-delay, decay,
 // width) under its style.
 ProcessorSetting space_reverb_setting(const SpaceStyle& style, const SpaceReturn& r);
 

@@ -18,10 +18,10 @@ struct PluginName {
     const char* id;
     const char* name;
 };
-constexpr PluginName kNames[] = {{"eq", "Sonora EQ"},
-                                 {"multiband", "Sonora Multiband"},
-                                 {"imager", "Sonora Imager"},
-                                 {"mastering", "Sonora Mastering Console"}};
+constexpr PluginName kNames[] = {{"eq", "AS EQ"},
+                                 {"multiband", "AS Multiband"},
+                                 {"imager", "AS Imager"},
+                                 {"mastering", "AS Mastering"}};
 
 const char* display_name(const std::string& id) {
     for (const auto& n : kNames)

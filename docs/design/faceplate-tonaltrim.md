@@ -1,4 +1,4 @@
-# Sonora Tonal Trim - faceplate spec (adaptive +/-3 dB master EQ)
+# AS Tonal Trim - faceplate spec (adaptive +/-3 dB master EQ)
 
 Plan: `planning/plans/dsp.master_adaptive_eq.md` (PR #1134), slice E, section 2
 and section 6. Decision record: ADR-0333 (Proposed, travels with the DSP

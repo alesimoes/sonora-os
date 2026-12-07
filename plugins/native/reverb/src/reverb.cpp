@@ -38,7 +38,7 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 25.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.reverb", "Sonora Reverb", "Reverb", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.reverb", "AS Reverb", "Reverb", 1, kParams, kParamCount, 1, 2, false};
 
 // Coefficients (decay filters, wet filters) and taps are updated every
 // kControl samples, counted across render() calls, so the output does not

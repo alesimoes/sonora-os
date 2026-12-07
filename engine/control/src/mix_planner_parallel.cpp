@@ -70,7 +70,7 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
             const double threshold = std::clamp(round_half(rms - 3.0), -60.0, 0.0);
             const float send = static_cast<float>(std::clamp(round_half(-6.0 - (crest - 10.0) * 0.25),
                                                              -15.0, -6.0));
-            ProcessorSetting p{"urn:sonora:native:compressor", "Sonora Compressor",
+            ProcessorSetting p{"urn:sonora:native:compressor", "AS Compressor",
                                {pv("threshold", static_cast<float>(threshold)), pv("ratio", 8.0f),
                                 pv("knee", 3.0f), pv("attack", 5.0f), pv("release", 80.0f),
                                 pv("auto_makeup", 1.0f), pv("mix", 100.0f)}};
@@ -94,7 +94,7 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
 
     const std::vector<Strip> bass = gather_audible(at, analysis_, Role::Bass);
     if (!bass.empty()) {
-        ProcessorSetting p{"urn:sonora:native:saturator", "Sonora Saturator",
+        ProcessorSetting p{"urn:sonora:native:saturator", "AS Saturator",
                            {pv("drive", 12.0f), pv("shape", 1.0f), pv("mode", 0.0f),
                             pv("focus", 800.0f), pv("tone", 0.0f), pv("mix", 100.0f),
                             pv("output", -6.0f)}};

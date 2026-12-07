@@ -2,7 +2,7 @@
 
 ## What it is
 
-Sonora Tonal Trim is an insert for the Master, placed last before the
+AS Tonal Trim is an insert for the Master, placed last before the
 limiter. It listens to the mix in 24 bands and nudges each band by at most
 3 dB towards a target tonal balance. It is adaptive DSP, not a loudness tool
 and not a learned model: it never changes the overall level on purpose, and a

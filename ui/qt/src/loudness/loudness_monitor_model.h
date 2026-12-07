@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Loudness for QML (ADR-0354): the one object LoudnessMonitorWindow.qml
+// AS Loudness for QML (ADR-0354): the one object LoudnessMonitorWindow.qml
 // binds to. It takes the shell's frame at the state rate and keeps what the
 // monitor draws: the goniometer's dots, the correlation needle and trace, the
 // source's loudness figures, the history behind the histogram and the dynamics

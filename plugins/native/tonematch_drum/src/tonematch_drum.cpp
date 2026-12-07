@@ -66,7 +66,7 @@ const ParamInfo kParams[kParamCount] = {
 };
 
 // State version 1: the first. The Timbre model is the file slot's state.
-const Descriptor kDesc = {"org.sonora.tonematch_drum", "Sonora Tone Match Drum", "Dynamics", 1, kParams, kParamCount,
+const Descriptor kDesc = {"org.sonora.tonematch_drum", "AS Drum Match", "Dynamics", 1, kParams, kParamCount,
                           1, 2, false};
 
 constexpr std::uint32_t kTrim[TrimEq::kBands] = {index_of(P::TrimLowDb), index_of(P::TrimLowMidDb),

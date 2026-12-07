@@ -25,7 +25,7 @@ SessionKey key(const char* text) {
     return k;
 }
 
-PluginRef vst3(const char* cid) { return PluginRef{PluginFormat::Vst3, cid, "Sonora Tuner", "1"}; }
+PluginRef vst3(const char* cid) { return PluginRef{PluginFormat::Vst3, cid, "AS Tuner", "1"}; }
 
 bool is(const std::vector<ParamValue>& got, const std::vector<ParamValue>& want) {
     if (got.size() != want.size()) return false;
@@ -38,8 +38,8 @@ bool is(const std::vector<ParamValue>& got, const std::vector<ParamValue>& want)
 int test_lv2_pinned() {
     // Exactly what session_key_operation wrote before ADR-0294: order, keys
     // and plain values.
-    const PluginRef lv2{PluginFormat::Lv2, kTunerUri, "Sonora Tuner", "1"};
-    const PluginRef mono{PluginFormat::Lv2, kTunerMonoUri, "Sonora Tuner", "1"};
+    const PluginRef lv2{PluginFormat::Lv2, kTunerUri, "AS Tuner", "1"};
+    const PluginRef mono{PluginFormat::Lv2, kTunerMonoUri, "AS Tuner", "1"};
     CHECK(is(tuner_key_params(lv2, key("A minor")), {{"key", 9.0f}, {"scale", 2.0f}}));
     CHECK(is(tuner_key_params(mono, key("D major")), {{"key", 2.0f}, {"scale", 1.0f}}));
     CHECK(tuner_key_params(lv2, SessionKey{}).empty());

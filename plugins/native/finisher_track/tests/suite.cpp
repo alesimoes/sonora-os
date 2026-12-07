@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Finisher Track against its bars, as a host sees it: exact latency,
+// AS Track Finisher against its bars, as a host sees it: exact latency,
 // identity with every amount at 0, the Range as a ceiling at the output,
 // block-size independence, the level-matched A/B, an untouched stereo
 // image, and the harness's common checks.

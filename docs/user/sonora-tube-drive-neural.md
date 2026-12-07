@@ -1,23 +1,23 @@
-# Sonora Tube Drive (neural)
+# AS Neural Tube
 
 Português: [sonora-tube-drive-neural.pt.md](sonora-tube-drive-neural.pt.md)
 
 ## What it is
 
 A drive plug-in whose sound comes from a small neural network. We trained the
-network ourselves on our own tube stage (Sonora Tube Drive at Drive +12 dB),
+network ourselves on our own tube stage (AS Tube at Drive +12 dB),
 using only signals we generated (ADR-0322). The network is inside the plug-in:
 there is no model file to install, download or choose.
 
 It is the first neural plug-in you can put on a track. It is one fixed sound.
 For a drive you can shape (Drive, Quality, noise, hum, transformer), use
-**Sonora Tube Drive**, which is the circuit model the network learned from.
+**AS Tube**, which is the circuit model the network learned from.
 
 ## Use it
 
 1. Open **Mix**.
 2. Click an empty insert slot on the track.
-3. Choose **Sonora Tube Drive (neural)** in the plug-in list (category
+3. Choose **AS Neural Tube** in the plug-in list (category
    Distortion). On a mono track the list offers the mono version.
 4. Play. The panel shows three controls and three meters.
 

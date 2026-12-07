@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The adapter's half of Sonora Loudness (ADR-0354, protocol 120, state layout 14):
+// The adapter's half of AS Loudness (ADR-0354, protocol 120, state layout 14):
 // the two commands, the tap's readings and the scope ring. The only file of
 // the interface that spells the contract's names for them
 // (api/loudness_monitor.h, api/scope_ring.h, StateView::monitor_tap and

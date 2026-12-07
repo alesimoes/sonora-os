@@ -37,5 +37,5 @@ else()
 endif()
 
 # The LV2 and VST3 bundles, stereo and mono, with the key input.
-sonora_native_plugin(fet FACTORY make_fet DISPLAY "Sonora 1176" UID SNfe MONO_UID SMfe
+sonora_native_plugin(fet FACTORY make_fet DISPLAY "AS-1176" UID SNfe MONO_UID SMfe
   LV2_CATEGORY "lv2:LimiterPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN TELEMETRY)

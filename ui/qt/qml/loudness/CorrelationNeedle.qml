@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness phase meter: a needle over a -1 .. +1 scale (+1 mono on the
+// The AS Loudness phase meter: a needle over a -1 .. +1 scale (+1 mono on the
 // right, 0 wide stereo in the middle, -1 out of phase on the left, the red
 // zone under 0), and beside it the last minute of the same reading as a trace
 // with the alarm threshold drawn across. The needle is the model's

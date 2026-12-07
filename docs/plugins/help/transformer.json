@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "transformer",
-  "name": "Sonora Transformer",
-  "product": "Sonora Transformer",
+  "name": "AS Transformer",
+  "product": "AS Transformer",
   "family": "Distortion",
-  "title": "Sonora Transformer iron transformer",
+  "title": "AS Transformer iron transformer",
   "tagline": "The colour a transformer adds: low-end weight and soft saturation that grows as you push.",
   "what": "The iron of a line or output transformer as an insert. A source resistance feeds the primary, a load sits across it, and the magnetising branch is a Jiles-Atherton core solved per sample. Low frequencies saturate first because the flux is the integral of the voltage.",
   "when": [

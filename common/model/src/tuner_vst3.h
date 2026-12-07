@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Tuner as a VST3 class, for the session key (ADR-0294). The model
+// The AS Tuner as a VST3 class, for the session key (ADR-0294). The model
 // loads no plugin, so these are constants; the test native_tuner_vst3_key_table
 // (plugins/host/tests/check_tuner_vst3.cmake) probes the built bundles and
 // fails when one of them moves.

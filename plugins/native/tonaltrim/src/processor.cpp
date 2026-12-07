@@ -55,7 +55,7 @@ const ParamInfo kParams[kParamCount] = {
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
-const Descriptor kDesc = {"org.sonora.tonaltrim", "Sonora Tonal Trim", "EQ", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.tonaltrim", "AS Tonal Trim", "EQ", 1, kParams, kParamCount, 1, 2, false};
 
 namespace ui = tonaltrim_ui;
 

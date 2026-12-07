@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "imager",
-  "name": "Sonora Imager",
-  "product": "Sonora Imager",
+  "name": "AS Imager",
+  "product": "AS Imager",
   "family": "Stereo and utility",
-  "title": "Sonora Imager band imager",
+  "title": "AS Imager band imager",
   "tagline": "Set the stereo width separately in the lows, mids and highs.",
   "what": "A stereo imager that sets width separately in three bands. Narrowing the lows keeps bass and kick centred and mono-safe; widening the highs opens a room or an overhead pair without moving the body. The bands come from fourth-order Linkwitz-Riley crossovers; width is mid/side scaling of the side signal.",
   "when": [

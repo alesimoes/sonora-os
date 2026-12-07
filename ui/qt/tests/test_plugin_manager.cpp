@@ -488,9 +488,9 @@ int format_twins() {
     };
     using F = api::PluginFormat;
     const std::vector<api::PluginInfo> plugins = {
-        make(F::Lv2, "Sonora EQ", 2, true),   make(F::Vst3, "Sonora EQ", 2, true),    // 0, 1
-        make(F::Vst3, "Sonora EQ", 1, true),                                           // 2: mono, alone
-        make(F::Lv2, "Sonora Tape", 2, false), make(F::Vst3, "Sonora Tape", 2, true),  // 3, 4
+        make(F::Lv2, "AS EQ", 2, true),   make(F::Vst3, "AS EQ", 2, true),    // 0, 1
+        make(F::Vst3, "AS EQ", 1, true),                                           // 2: mono, alone
+        make(F::Lv2, "AS Tape", 2, false), make(F::Vst3, "AS Tape", 2, true),  // 3, 4
         make(F::Vst3, "Third Party", 2, true),                                         // 5: no twin
     };
     const std::vector<bool> y = format_twin_yields(plugins);

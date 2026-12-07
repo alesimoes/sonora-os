@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Tape: máquina de fita",
+  "title": "AS Tape: máquina de fita",
   "tagline": "Saturação de fita, head bump e oscilação: calor e cola a partir da física da fita magnética.",
   "what": "Gravação e reprodução em fita magnética, a partir da física publicada. A entrada é conduzida (drive), pré-enfatizada, passada por um modelo de histerese de Jiles-Atherton, de-enfatizada com exatidão, filtrada em passa-baixas pelo gap da cabeça e pela perda de espaçamento, recebe um head bump e, opcionalmente, é modulada por wow e flutter.",
   "when": [

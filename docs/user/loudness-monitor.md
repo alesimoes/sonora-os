@@ -1,17 +1,17 @@
-# Sonora Loudness: the loudness and stereo monitor
+# AS Loudness: the loudness and stereo monitor
 
 Status: written, not built or run. This page describes what the window is
 meant to do; check it against the build.
 
-Sonora Loudness is a window that watches one strip at a time (the master, a bus
+AS Loudness is a window that watches one strip at a time (the master, a bus
 or a track) and shows how loud it is and how its stereo image behaves. It
 only looks: it changes nothing in the mix or in the recording.
 
 ## Opening it
 
-- Setup > Sonora Loudness... (opens on the master).
+- Setup > AS Loudness... (opens on the master).
 - Track menu > Monitor loudness (opens on the selected track).
-- The loudness screen over the Mix window has an Sonora Loudness... button.
+- The loudness screen over the Mix window has an AS Loudness... button.
 
 The window can be moved by its title bar and resized by the corner at the
 bottom right. Closing it (the cross) stops the monitoring. While the program

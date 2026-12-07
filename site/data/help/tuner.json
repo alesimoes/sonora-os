@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "tuner",
-  "name": "Sonora Tuner",
-  "product": "Sonora Tuner",
+  "name": "AS Tuner",
+  "product": "AS Tuner",
   "family": "Pitch and vocal",
-  "title": "Sonora Tuner pitch corrector",
+  "title": "AS Tuner pitch corrector",
   "tagline": "Classical pitch correction: snap a voice to a key and scale, hard or natural.",
   "what": "Vocal pitch detection and shifting snapped to a key. Nothing in it is learned: a YIN detector, a median of three, a note chooser in the scale, a correction in cents eased by Speed, and a PSOLA shifter.",
   "when": [

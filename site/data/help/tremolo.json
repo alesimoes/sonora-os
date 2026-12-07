@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "tremolo",
-  "name": "Sonora Tremolo",
-  "product": "Sonora Tremolo",
+  "name": "AS Tremolo",
+  "product": "AS Tremolo",
   "family": "Modulation",
-  "title": "Sonora Tremolo tremolo and auto-pan",
+  "title": "AS Tremolo tremolo and auto-pan",
   "tagline": "Rhythmic level or pan modulation from a smooth LFO.",
   "what": "Tremolo: the gain follows a unipolar LFO, g = 1 - depth (1 - u) / 2, so the signal swings between unity and 1 - depth. Auto-pan: the LFO moves the pan position with the constant-power sin/cos law.",
   "when": [

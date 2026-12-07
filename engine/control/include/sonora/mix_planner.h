@@ -117,7 +117,7 @@ private:
 // native suite (plugins/native), ready to become an AddInsert.
 struct ProcessorSetting {
     std::string uri;    // "urn:sonora:native:compressor"
-    std::string name;   // "Sonora Compressor"
+    std::string name;   // "AS Compressor"
     std::vector<model::ParamValue> params;
 };
 

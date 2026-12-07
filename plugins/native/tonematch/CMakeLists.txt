@@ -68,7 +68,7 @@ foreach(_net tiny mixed)
 endforeach()
 # For the host's end-to-end Apply test (plugins/host/CMakeLists.txt).
 set_property(GLOBAL PROPERTY SONORA_NATIVE_TONEMATCH_SLOT_FILES ${_tm_slot_files})
-sonora_native_plugin(tonematch FACTORY make_tonematch DISPLAY "Sonora Tone Match" UID SNtm MONO_UID SMtm
+sonora_native_plugin(tonematch FACTORY make_tonematch DISPLAY "AS Tone Match" UID SNtm MONO_UID SMtm
   LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES SLOT_ID model SLOT_KIND nam
   SLOT_FILES ${_tm_slot_files} STATE_PARAMS "5=6" "9=-6"
   LINK sonora_native_amp sonora_native_cab sonora_native_ampcab_nam sonora_native_tonematch_assets

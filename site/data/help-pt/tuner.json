@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Tuner corretor de afinação",
+  "title": "AS Tuner corretor de afinação",
   "tagline": "Correção de afinação clássica: encaixe uma voz em uma tonalidade e escala, de forma rígida ou natural.",
   "what": "Detecção e deslocamento de afinação vocal ajustados a uma tonalidade. Nada nele é aprendido: um detector YIN, uma mediana de três, um seletor de nota na escala, uma correção em cents suavizada pelo Speed e um shifter PSOLA.",
   "when": [

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Sonora Loudness alarm lamps (ADR-0354): integrated loudness over the target
+// The AS Loudness alarm lamps (ADR-0354): integrated loudness over the target
 // plus its tolerance, true peak over the ceiling (held until Reset), and the
 // phase correlation under its threshold for the hold time. Visual only: no
 // sound. Each lamp prints the rule it follows under it, so a lit lamp says

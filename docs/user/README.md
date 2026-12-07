@@ -14,7 +14,7 @@ contract, or only a command, says so.
 | [Keys, groups and scrolling](keys-groups-scrolling.md) | Pro Tools keys, fades, Ctrl+Shift on groups, middle-button pan (ADR-0299, ADR-0300) |
 | [Mix Assistant and the Claude option](mix-assistant.md) | native suggestions, and the opt-in Claude layer (ADR-0307, ADR-0155) |
 | [Tone Match](tone-match.md) ([pt](tone-match.pt.md)) | match a guitar chain to a reference; the neural fit, what it needs and what does not work yet (ADR-0309, ADR-0323) |
-| [Sonora Tube Drive (neural)](sonora-tube-drive-neural.md) ([pt](sonora-tube-drive-neural.pt.md)) | the first neural plug-in: where it is, its controls, CPU, limits (ADR-0322) |
+| [AS Neural Tube](sonora-tube-drive-neural.md) ([pt](sonora-tube-drive-neural.pt.md)) | the first neural plug-in: where it is, its controls, CPU, limits (ADR-0322) |
 | [Shared tone library](tone-library.md) ([pt](tone-library.pt.md)) | import your own `.nam` captures and cabinet `.wav` responses once per machine; licences |
 | [Tonal Trim](tonal-trim.md) | adaptive +/-3 dB master EQ, its controls, latency and limits (ADR-0333) |
 | [Finisher and Finisher Track](finisher.md) ([português](finisher.pt.md)) | the adaptive last stage of the master and its per-instrument variant: how to use it, stages, ceilings, profiles, what the tips mean, limits |

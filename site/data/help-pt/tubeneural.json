@@ -1,5 +1,5 @@
 {
-  "title": "Sonora Tube Drive (neural) drive valvulado (neural)",
+  "title": "AS Neural Tube drive valvulado (neural)",
   "tagline": "Uma rede treinada em nosso próprio estágio a triodo: um som de válvula fixo, sem arquivos para carregar.",
   "what": "A rede que treinamos em nosso próprio estágio a triodo (o Tube Drive com +12 dB de drive), como um processador à parte. A captura é compilada dentro do plug-in, então basta adicionar o insert. Ele é mono na essência: uma entrada estéreo é somada e a saída vai para todos os canais.",
   "when": [

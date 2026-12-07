@@ -44,7 +44,7 @@ const ParamInfo kParams[kParamCount] = {
     db_knob("output", "Output", -12.0f, 12.0f, 0.0f),
 };
 
-const Descriptor kDesc = {"org.sonora.passiveeq", "Sonora Tube EQ", "EQ", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.passiveeq", "AS Tube EQ", "EQ", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;  // samples between retunes
 constexpr int kBands = 4;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Sonora Finisher (the master processor) against its bars, as a host sees
+// AS Finisher (the master processor) against its bars, as a host sees
 // it: exact latency in both qualities, identity with every amount at 0, the
 // Range as a ceiling at the output, the true-peak ceiling (a 16x reference
 // meter), the loudness kept per profile, block-size independence, the

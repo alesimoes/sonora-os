@@ -267,7 +267,7 @@ namespace sonora::api {
 // 77 (ADR-0247, the session key; session format 29, window format 24):
 //   SetSettings and the Snapshot's settings may carry "key" ("A minor"),
 //   which a decoder of 76 or lower refuses as unknown; the interface command
-//   session.key sets it and every Sonora Tuner's Key and Scale. A peer of 76
+//   session.key sets it and every AS Tuner's Key and Scale. A peer of 76
 //   or lower is refused at Hello.
 // 78 (ADR-0248, the audio device chosen from the interface; the coordinator
 //   reserved it): the commands audio.device.list and audio.device.select,
