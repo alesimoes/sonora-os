@@ -8,5 +8,5 @@ target_link_libraries(sonora_native_transformer_suite PUBLIC sonora_native_trans
 
 sonora_native_quality_test(transformer)
 
-sonora_native_plugin(transformer FACTORY make_transformer DISPLAY "AS-TRANSFORMER" UID SNtf MONO_UID SMtf
+sonora_native_plugin(transformer FACTORY make_transformer DISPLAY "AS Transformer" UID SNtf MONO_UID SMtf
   LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY)

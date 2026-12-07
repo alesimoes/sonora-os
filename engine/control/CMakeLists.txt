@@ -726,7 +726,7 @@ if(TARGET sonora-plugin-host)
       list(APPEND _ph_tests plugin_editors_hosting_${scenario})
     endforeach()
   endif()
-  # native.editors (ADR-0057): the real host, a AS-EQ and its descriptor.
+  # native.editors (ADR-0057): the real host, a AS EQ and its descriptor.
   get_property(_eq_mono_uri GLOBAL PROPERTY SONORA_NATIVE_eq-mono_LV2_URI)
   if(_eq_mono_uri)
     add_dependencies(test_plugin_hosting sonora_native_bundles)

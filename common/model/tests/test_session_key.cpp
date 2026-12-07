@@ -4,7 +4,7 @@
 // through SetSettings; the operation codec and the undo window; the
 // session file (format 29, written only when set; a version 28 file opens with
 // no key and one that claims it is refused); and the operation that moves
-// every AS-TUNER's Key and Scale with it.
+// every AS Tuner's Key and Scale with it.
 #include "model_test.h"
 #include "sonora/model/key_follow.h"
 #include "sonora/model/op_codec.h"

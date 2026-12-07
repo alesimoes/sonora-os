@@ -24,7 +24,7 @@ const ParamInfo kParams[kParamCount] = {
     {"output", "Output", Unit::Decibel, Taper::Linear, -12.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.transformer", "AS-TRANSFORMER", "Distortion", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.transformer", "AS Transformer", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
 // What the editor draws (ui_hints.h): the input and output levels (the live
 // dot on the transfer curve), the static transfer curve and the harmonics

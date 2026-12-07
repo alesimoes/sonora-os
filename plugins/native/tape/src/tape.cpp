@@ -35,7 +35,7 @@ const ParamInfo kParams[kParamCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
 };
 
-const Descriptor kDesc = {"org.sonora.tape", "AS-TAPE", "Distortion", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.tape", "AS Tape", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
 // The delay that holds the motion's swing: both sines at their maxima
 // (peak speed deviation / (2 pi f), in seconds), and a margin for the

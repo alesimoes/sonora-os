@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A new AS-TUNER insert starts at the session key (ADR-0294): add and
+// A new AS Tuner insert starts at the session key (ADR-0294): add and
 // replace seed the new insert's values from tuner_key_params; other plugins
 // and the no-key case carry none.
 #include <cstdio>
@@ -38,7 +38,7 @@ struct Rig {
         api::PluginInfo t;
         t.format = api::PluginFormat::Lv2;
         t.id = model::kTunerMonoUri;
-        t.name = "AS-TUNER (mono)";
+        t.name = "AS Tuner (mono)";
         t.inputs = t.outputs = 1;
         c.plugins.push_back(t);
         tuner = static_cast<int>(c.plugins.size()) - 1;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-FINISHER as a native processor: the SDK wrapper around
+// AS Finisher as a native processor: the SDK wrapper around
 // sonora::finisher::FinisherCore (sonora/finisher/core.h). The last insert
 // of the master: it keeps the spectrum on a target, opens a muffled mix,
 // corrects the Side against the Mid per band and the L/R balance, holds

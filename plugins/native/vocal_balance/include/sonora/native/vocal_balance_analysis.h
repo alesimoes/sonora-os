@@ -23,7 +23,7 @@
 // - Zones. The mean spectrum against the straight line (in dB over log
 //   frequency, least squares over 120 Hz to 12 kHz) through it, per zone:
 //   proximity, boxiness, nasal, presence, sibilance and air. A zone more
-//   than 4 dB over the line becomes a broad cut of AS-EQ in the plan:
+//   than 4 dB over the line becomes a broad cut of AS EQ in the plan:
 //   a tilt over an octave is not a resonance, and the dynamic bands' narrow
 //   detectors are the wrong tool for it. A zone 4 dB or more under the
 //   line is reported as a note (air in particular), never boosted.
@@ -82,14 +82,14 @@ struct VocalAnalysis {
 bool analyse_vocal(const float* mono, std::size_t frames, double sample_rate, VocalAnalysis& out,
                    std::string& error);
 
-// The parameter set of AS-VOCAL BALANCE for an analysis, as the plan
+// The parameter set of AS Vocal Balance for an analysis, as the plan
 // applies it: LV2 port symbols and plain values. At least 3 bands (padded
 // with default frequencies at a cap of 0, which do nothing).
 std::vector<std::pair<std::string, float>> vocal_balance_params(const VocalAnalysis& a);
 
 // The plan for one track: steps the operator can take separately.
-//   - "Add AS-VOCAL BALANCE", with the bands found;
-//   - "Add AS-DE-ESSER", when the sibilance stands out;
+//   - "Add AS Vocal Balance", with the bands found;
+//   - "Add AS De-esser", when the sibilance stands out;
 //   - "Trim", the track's fader towards a vocal level (SetMix, the one
 //     value the plan can read back).
 // A source never returns an empty plan as success.

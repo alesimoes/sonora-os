@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "vocal_balance",
-  "name": "AS-VOCAL BALANCE",
-  "product": "AS-VOCAL BALANCE",
+  "name": "AS Vocal Balance",
+  "product": "AS Vocal Balance",
   "family": "Pitch and vocal",
-  "title": "AS-VOCAL BALANCE dynamic resonance suppressor",
+  "title": "AS Vocal Balance dynamic resonance suppressor",
   "tagline": "Find and calm the harsh resonances in a voice, only when they stick out.",
   "what": "A dynamic resonance suppressor with 3 to 5 bands. A band is explainable in three numbers: where it sits, how far its narrow level stands over the local level around it, and how much it cuts. Nothing in it is a model.",
   "when": [

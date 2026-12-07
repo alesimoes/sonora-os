@@ -10,5 +10,5 @@ sonora_native_quality_test(utility)
 
 # The LV2 and VST3 bundles (ADR-0011 N1). MEMORYLESS: at its defaults (DC
 # blocker off) the processor is a unit matrix with no signal memory.
-sonora_native_plugin(utility FACTORY make_utility DISPLAY "AS-UTILITY" UID SNut MONO_UID SMut
+sonora_native_plugin(utility FACTORY make_utility DISPLAY "AS Utility" UID SNut MONO_UID SMut
   LV2_CATEGORY "lv2:UtilityPlugin" VST3_CATEGORIES "Fx|Tools" MEMORYLESS)

@@ -35,7 +35,7 @@ const ParamInfo kParams[kParamCount] = {
     {"external_sc", "External key", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
 };
 
-const Descriptor kDesc = {"org.sonora.compressor", "AS-COMPRESSOR", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
+const Descriptor kDesc = {"org.sonora.compressor", "AS Compressor", "Dynamics", 1, kParams, kParamCount, 1, 2, true};
 
 constexpr std::uint32_t kControl = 16;
 constexpr double kRmsSeconds = 0.010;

@@ -33,7 +33,7 @@ int test_what_is_there_is_not_listed_and_what_is_not_is_named() {
     CHECK(missing.size() == 2);
     CHECK(missing[0].insert == 11 && missing[0].file == "lead.nam" && missing[0].kind == "nam" &&
           missing[0].problem == "missing" && missing[0].sha256 == sonora::sha256_hex(gone));
-    CHECK(missing[0].track == "Guitar" && missing[0].plugin == "AS-AMP" && !missing[0].in_library);
+    CHECK(missing[0].track == "Guitar" && missing[0].plugin == "AS Amp" && !missing[0].in_library);
     CHECK(missing[1].insert == 12 && missing[1].kind == "ir" && missing[1].problem == "changed on disk");
     // No session folder (an untitled session), nothing to check.
     CHECK(find_missing_models("", doc, shelf).empty());

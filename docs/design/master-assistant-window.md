@@ -14,8 +14,8 @@ no new licence to note. Fonts are the theme's own (`Theme.fontFamily`, see
 `ui/qt/src/theme.h`). Sizes are px at 1x; 1 dp = 1 px at 1x.
 
 The unit is the **Master Assistant**. The chain cards use the names the
-processors already carry in their descriptors: `AS-EQ`, `AS-MULTIBAND`,
-`AS-IMAGER`, `AS-MASTERING`. No brand, service, product, model,
+processors already carry in their descriptors: `AS EQ`, `AS Multiband`,
+`AS Imager`, `AS Mastering`. No brand, service, product, model,
 artist or song name appears in any string, tooltip, preset or example. The
 destination presets are named by their figure and their class (`Streaming`,
 `Album`, `Broadcast`), never by a service.
@@ -69,7 +69,7 @@ fixed; the results area (diagnosis, cost, chain, expanded parameters) is a
 | Album at -16 LUFS turns it down 4.0 dB.                                  |
 +--------------------------------------------------------------------------+
 | PROPOSED CHAIN                                                 best so far|  title 20
-| [AS-EQ][AS-MULTIBAND][AS-IMAGER][AS-MASTERING]   |  cards 128
+| [AS EQ][AS Multiband][AS Imager][AS Mastering]   |  cards 128
 |  4 cuts     3 bands          low width      gain, shelves, limiter       |
 +--------------------------------------------------------------------------+
 | Expanded: all parameters of the selected card (ADR-0304 cells)           |
@@ -536,7 +536,7 @@ row carries its word (`WITHIN`, `CLOSE`, `BEYOND`, `FIX IN MIX`) or its number.
 | 6 | Mid and high width (the imager's `width_mid`, `width_high`) and the +-15 % rule. | Shown at 100 % and not searched in this slice. | dsp-engineer |
 | 7 | `Match reference loudness` has no CLI flag in ADR-0318. | UI option `curve_loudness_match`, off by default. The window does not send it until the CLI has a flag; plugin-engineer adds the flag with the renderer. | plugin-engineer, architect |
 | 8 | Crest row: one number or two. | Two numbers (section 4.1): what the target needs, and what the chain achieves. The report carries both. | architect |
-| 9 | Chain card names. | The descriptor names (`AS-EQ`, `AS-MULTIBAND`, `AS-IMAGER`, `AS-MASTERING`); role lines are generic. | owner, after the first listen |
+| 9 | Chain card names. | The descriptor names (`AS EQ`, `AS Multiband`, `AS Imager`, `AS Mastering`); role lines are generic. | owner, after the first listen |
 | 10 | NC tag scope. | Shown only when a model or curve in use carries a non-commercial licence (ADR-0066, ADR-0318 section 7). Nothing in this slice ships one, so the tag does not appear. | architect |
 | 11 | Override scope in the Bounce window. | Per opening of the window (off each time). Never saved to the session. | ui-engineer |
 

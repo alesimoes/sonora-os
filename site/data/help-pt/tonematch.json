@@ -1,5 +1,5 @@
 {
-  "title": "AS-TONE MATCH tone match de guitarra",
+  "title": "AS Tone Match tone match de guitarra",
   "tagline": "Toque através de um modelo ajustado de um timbre de guitarra de referência.",
   "what": "A metade em tempo real do tone match de guitarra: uma rede ajustada no formato NAM (WaveNet leve, ou uma variante LSTM eco), com uma IR de caixa opcional e um trim de quatro bandas depois dela. Mono em essência; o resultado vai para todos os canais de saída.",
   "when": [

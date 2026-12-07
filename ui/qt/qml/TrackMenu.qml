@@ -14,7 +14,7 @@ MenuPopup {
     panelName: "trackMenuPanel"
     submenuName: "processWithMenu"
     required property SessionModel session
-    // "Monitor loudness": AS-LOUDNESS on this track (ADR-0354); the host opens it.
+    // "Monitor loudness": AS Loudness on this track (ADR-0354); the host opens it.
     signal monitorLoudnessRequested(int track)
 
     // The track whose name was right-clicked: the reference state of Mute, Solo

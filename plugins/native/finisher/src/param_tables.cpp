@@ -79,9 +79,9 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_LEVEL_MATCH_PARAM,
 };
 
-const Descriptor kMasterDesc = {"org.sonora.finisher", "AS-FINISHER", "Dynamics", 2,
+const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 2,
                                 kMasterParams,         kMasterCount,      1,          2, false};
-const Descriptor kTrackDesc = {"org.sonora.finisher_track", "AS-TRACK FINISHER", "EQ", 2,
+const Descriptor kTrackDesc = {"org.sonora.finisher_track", "AS Track Finisher", "EQ", 2,
                                kTrackParams,                kTrackCount,             1,    2, false};
 
 const ParamHint kMasterHints[] = {

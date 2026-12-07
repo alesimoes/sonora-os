@@ -54,7 +54,7 @@ constexpr double kLeakCornerHz = 0.5;
 constexpr std::uint32_t kRippleHarmonics = 24;
 constexpr double kHumFloor = 1e-3;
 
-const Descriptor kDesc = {"org.sonora.tube", "AS-TUBE", "Distortion", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.tube", "AS Tube", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
 // What the editor draws (ui_hints.h): the input and output levels (the live
 // dot on the transfer curve), the static transfer curve and the harmonics

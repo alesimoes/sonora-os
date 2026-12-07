@@ -76,7 +76,7 @@ const ParamInfo kParams[kParamCount] = {
     qual("bell4_q", "Bell 4 Q", 0.1f, 18.0f, 1.0f),
 };
 
-const Descriptor kDesc = {"org.sonora.eq", "AS-EQ", "EQ", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.eq", "AS EQ", "EQ", 1, kParams, kParamCount, 1, 2, false};
 
 // Stages: 0-3 high-pass sections, 4-7 low-pass, 8 low shelf, 9 high
 // shelf, 10-13 bells. Groups: 0 HPF, 1 LPF, 2 LS, 3 HS, 4-7 bells.

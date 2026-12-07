@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-NEURAL TUBE on the audio thread: no heap call in process();
+// AS Neural Tube on the audio thread: no heap call in process();
 // the latency it reports is the delay of its dry path and of its bypass, at
 // every rate (PDC is sample-accurate or it is wrong); non-finite input never
 // reaches the output and does not stay in the network; a parameter step is a

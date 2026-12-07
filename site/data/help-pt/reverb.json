@@ -1,5 +1,5 @@
 {
-  "title": "AS-REVERB reverb de plate e câmara",
+  "title": "AS Reverb reverb de plate e câmara",
   "tagline": "Um reverb algorítmico suave com decay em três bandas, freeze e sem latência: para sends ou inserts.",
   "what": "Um reverberador algorítmico em uma feedback delay network de dezesseis linhas com matriz de Hadamard e um tempo de reverberação em três bandas por linha. Pre-delay, quatro difusores allpass em série, largura mid/side, low cut e high cut cercam a rede.",
   "when": [

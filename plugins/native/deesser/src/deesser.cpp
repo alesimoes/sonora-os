@@ -35,7 +35,7 @@ const ParamInfo kParams[kParamCount] = {
     {"listen", "Listen", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
 };
 
-const Descriptor kDesc = {"org.sonora.deesser", "AS-DE-ESSER", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.deesser", "AS De-esser", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;

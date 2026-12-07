@@ -7,7 +7,7 @@
 //   input -> EQ -> compressor -> saturation -> width -> gain -> limiter
 //         -> loudness meter (-> slow auto-level trim on the gain)
 //
-// - EQ: the AS-EQ in its zero-latency mode, used as a low shelf
+// - EQ: the AS EQ in its zero-latency mode, used as a low shelf
 //   (100 Hz), two bells (Low-mid, High-mid; the frequency is a parameter,
 //   the Q is fixed at 0.7) and a high shelf (10 kHz). A mastering EQ is a
 //   handful of broad moves, which is what the rule-based suggestion pass

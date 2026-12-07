@@ -15,7 +15,7 @@ MenuPopup {
     required property var syncLoader
     required property var interfacesLoader
     required property var assistantLoader
-    // AS-LOUDNESS (ADR-0354): toggled by its Loader's `active`.
+    // AS Loudness (ADR-0354): toggled by its Loader's `active`.
     required property var loudnessMonitorLoader
     property var about: null
 
@@ -34,7 +34,7 @@ MenuPopup {
             assistants.push({ name: "setupMixAssistant", label: "Mix Assistant…", action: "assistant", on: true })
         if (typeof mixAgent !== "undefined")
             assistants.push({ name: "setupMixAgent", label: "Mix Agent…", action: "agent", on: true })
-        assistants.push({ name: "setupLoudnessMonitor", label: "AS-LOUDNESS…", action: "loudness", on: true })
+        assistants.push({ name: "setupLoudnessMonitor", label: "AS Loudness…", action: "loudness", on: true })
         return [{ header: "Windows" }].concat(windows, [{ header: "Assistants" }], assistants, [
             { header: "Application" },
             { name: "setupPreferences", label: "Preferences…", command: "window.preferences", on: true },

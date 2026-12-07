@@ -96,7 +96,7 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
         add_aux(aux, "Vocal Reverb", vocals, rev_send,
                 vox + ": tail " + num(decay_s, "%.2f") + " s (" + num(half_beats, "%.0f") +
                     " half beats), pre-delay " + num(pre_ms) + " ms",
-                {"urn:sonora:native:reverb", "AS-REVERB",
+                {"urn:sonora:native:reverb", "AS Reverb",
                  {pv("predelay", static_cast<float>(pre_ms)),
                   pv("decay", static_cast<float>(decay_s)), pv("size", 70.0f),
                   pv("diffusion", 70.0f), pv("high_ratio", 0.5f), pv("low_cut", 200.0f),
@@ -104,7 +104,7 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
         add_aux(aux, "Vocal Delay", vocals, dly_send,
                 vox + ": " + echo->name + " echo = " + num(beat_ms * echo->beats) +
                     " ms, the note nearest the reference's " + num(ref.delay_ms) + " ms",
-                {"urn:sonora:native:delay", "AS-ECHO",
+                {"urn:sonora:native:delay", "AS Echo",
                  {pv("sync", 1.0f), pv("note_l", static_cast<float>(echo->index)),
                   pv("link", 1.0f), pv("tempo", bpm), pv("feedback", 30.0f), pv("hpf", 300.0f),
                   pv("lpf", 6000.0f), pv("mix", 100.0f)}});
@@ -125,7 +125,7 @@ bool ReverbDelayPlanner::propose(const Snapshot& at, Plan& out, std::string& err
                 static_cast<float>(std::clamp(round_half(ref.reverb_wet_db - 4.0), -60.0, 0.0)),
                 std::to_string(drums.size()) + " drum tracks: short room, tail " +
                     num(room_s, "%.2f") + " s, under one beat (" + num(beat_ms) + " ms)",
-                {"urn:sonora:native:reverb", "AS-REVERB",
+                {"urn:sonora:native:reverb", "AS Reverb",
                  {pv("predelay", 0.0f), pv("decay", static_cast<float>(room_s)),
                   pv("size", 35.0f), pv("diffusion", 80.0f), pv("high_ratio", 0.4f),
                   pv("low_cut", 250.0f), pv("high_cut", 8000.0f), pv("mix", 100.0f)}});

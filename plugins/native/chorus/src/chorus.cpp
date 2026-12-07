@@ -28,7 +28,7 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.chorus", "AS-CHORUS", "Modulation", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.chorus", "AS Chorus", "Modulation", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr double kMaxMs = 30.0 + 10.0 + 2.0;
 

@@ -1,12 +1,12 @@
-# ADR-0354: AS-LOUDNESS, a complete loudness and stereo monitor
+# ADR-0354: AS Loudness, a complete loudness and stereo monitor
 
 Status: accepted (owner request, 2026-12-01)
 Plan: `planning/plans/loudness-monitor.md`
-Note (owner, 2026-12-07): the `AS-` series is restored; the window is "AS-LOUDNESS" (`.claude/rules/design-faceplates.md`).
+Note (owner, 2026-12-07): the `AS-` series is restored; the window is "AS Loudness" (`.claude/rules/design-faceplates.md`).
 
 ## Summary
 
-AS-LOUDNESS turns the master-only loudness overlay (LoudnessScreen.qml,
+AS Loudness turns the master-only loudness overlay (LoudnessScreen.qml,
 loudness_model, state layout 12) into its own window with the feature set of
 a broadcast loudness/stereo monitor: goniometer, correlation needle with
 history, loudness histogram, dynamics-over-time graph, visual alarms. It

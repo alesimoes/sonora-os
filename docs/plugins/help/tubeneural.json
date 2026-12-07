@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "tubeneural",
-  "name": "AS-NEURAL TUBE",
-  "product": "AS-NEURAL TUBE",
+  "name": "AS Neural Tube",
+  "product": "AS Neural Tube",
   "family": "Distortion",
-  "title": "AS-NEURAL TUBE tube drive (neural)",
+  "title": "AS Neural Tube tube drive (neural)",
   "tagline": "A network trained on our own triode stage: one fixed tube sound, no files to load.",
   "what": "The network we trained on our own triode stage (the Tube Drive at +12 dB drive), as a processor of its own. The capture is compiled into the plug-in, so adding the insert is enough. It is mono at heart: a stereo input is summed and the output goes to every channel.",
   "when": [

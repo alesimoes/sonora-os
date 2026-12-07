@@ -21,9 +21,9 @@ std::string fmt(const char* f, double a, double b = 0.0, double c = 0.0) {
     return buf;
 }
 
-const PluginRef kVocalBalance{PluginFormat::Lv2, "urn:sonora:native:vocal_balance", "AS-VOCAL BALANCE", "1"};
-const PluginRef kDeesser{PluginFormat::Lv2, "urn:sonora:native:deesser", "AS-DE-ESSER", "1"};
-const PluginRef kEq{PluginFormat::Lv2, "urn:sonora:native:eq", "AS-EQ", "1"};
+const PluginRef kVocalBalance{PluginFormat::Lv2, "urn:sonora:native:vocal_balance", "AS Vocal Balance", "1"};
+const PluginRef kDeesser{PluginFormat::Lv2, "urn:sonora:native:deesser", "AS De-esser", "1"};
+const PluginRef kEq{PluginFormat::Lv2, "urn:sonora:native:eq", "AS EQ", "1"};
 
 bool has_plugin(const TrackEdit& t, const PluginRef& p) {
     for (const Insert& i : t.inserts) {
@@ -73,7 +73,7 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
         return false;
     };
 
-    // Broad zones over the line: AS-EQ bells.
+    // Broad zones over the line: AS EQ bells.
     {
         std::vector<VocalZone> over;
         for (const VocalZone& z : a.zones) {
@@ -86,7 +86,7 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
         std::sort(over.begin(), over.end(), [](const VocalZone& x, const VocalZone& y) { return x.excess_db > y.excess_db; });
         if (over.size() > 3) over.resize(3);
         if (!over.empty() && has_plugin(*track, kEq)) {
-            plan.notes.push_back({"AS-EQ", "already on this track: not adjusted"});
+            plan.notes.push_back({"AS EQ", "already on this track: not adjusted"});
         } else if (!over.empty()) {
             AddInsert op;
             op.track = track_;
@@ -105,9 +105,9 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
                 why += (i ? "; " : "") + z.name + fmt(" %.1f dB over the spectrum's tilt: bell at %.0f Hz, %.1f dB", z.excess_db, f, g);
             }
             if (take_slot(op.slot)) {
-                plan.steps.push_back({op, "Cut broad zones with AS-EQ", why, {}});
+                plan.steps.push_back({op, "Cut broad zones with AS EQ", why, {}});
             } else {
-                plan.notes.push_back({"AS-EQ", "the track has no free insert slot: not added"});
+                plan.notes.push_back({"AS EQ", "the track has no free insert slot: not added"});
             }
         }
     }
@@ -115,7 +115,7 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
     // The resonance set.
     if (!a.resonances.empty()) {
         if (has_plugin(*track, kVocalBalance)) {
-            plan.notes.push_back({"AS-VOCAL BALANCE", "already on this track: not adjusted"});
+            plan.notes.push_back({"AS Vocal Balance", "already on this track: not adjusted"});
         } else {
             AddInsert op;
             op.track = track_;
@@ -132,11 +132,11 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
             }
             if (take_slot(op.slot)) {
                 plan.steps.push_back({op,
-                                      "Add AS-VOCAL BALANCE: " + std::to_string(a.resonances.size()) +
+                                      "Add AS Vocal Balance: " + std::to_string(a.resonances.size()) +
                                           (a.resonances.size() == 1 ? " resonance" : " resonances"),
                                       why, {}});
             } else {
-                plan.notes.push_back({"AS-VOCAL BALANCE", "the track has no free insert slot: not added"});
+                plan.notes.push_back({"AS Vocal Balance", "the track has no free insert slot: not added"});
             }
         }
     }
@@ -144,7 +144,7 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
     // Sibilance.
     if (a.sibilance.found && a.sibilance.excess_db >= 4.0) {
         if (has_plugin(*track, kDeesser)) {
-            plan.notes.push_back({"AS-DE-ESSER", "already on this track: not adjusted"});
+            plan.notes.push_back({"AS De-esser", "already on this track: not adjusted"});
         } else {
             const double cut = std::min(9.0, std::max(2.0, 0.5 * a.sibilance.excess_db));
             const double ratio = 4.0;
@@ -164,9 +164,9 @@ bool VocalBalancePlanSource::propose(const Snapshot& at, Plan& out, std::string&
                 fmt("%.1f dB over the same band elsewhere: threshold %.1f dB takes about %.1f dB off the median "
                     "sibilant", a.sibilance.excess_db, thr, cut);
             if (take_slot(op.slot)) {
-                plan.steps.push_back({op, "Add AS-DE-ESSER at " + fmt("%.0f Hz", a.sibilance.freq_hz), why, {}});
+                plan.steps.push_back({op, "Add AS De-esser at " + fmt("%.0f Hz", a.sibilance.freq_hz), why, {}});
             } else {
-                plan.notes.push_back({"AS-DE-ESSER", "the track has no free insert slot: not added"});
+                plan.notes.push_back({"AS De-esser", "the track has no free insert slot: not added"});
             }
         }
     }

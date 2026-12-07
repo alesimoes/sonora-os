@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-NEURAL TUBE after a host's preroll: silence before the
+// AS Neural Tube after a host's preroll: silence before the
 // signal must only delay what is heard. A host runs blocks of silence
 // through a plugin before the first real block (plugins/host chain.cpp, 512
 // samples), so a render that depends on whether silence came first is a

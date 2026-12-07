@@ -64,7 +64,7 @@ void add_foreign(History& h, std::uint8_t slot) {
     op.track = kMasterOutput;
     op.insert = h.current().next_id;
     op.slot = slot;
-    op.plugin = PluginRef{PluginFormat::Lv2, "urn:sonora:native:limiter", "AS-LIMITER", "1"};
+    op.plugin = PluginRef{PluginFormat::Lv2, "urn:sonora:native:limiter", "AS Limiter", "1"};
     std::string err;
     check(h.apply(Operation{op}, err), "foreign insert added: " + err);
 }
@@ -155,7 +155,7 @@ void test_replace_and_foreign() {
     Plan one;
     check(MasterAssistantPlanner(report(4.0)).propose(h.current(), one, err), "first plan: " + err);
     bool noted = false;
-    for (const auto& n : one.notes) noted = noted || n.subject.find("AS-LIMITER") != std::string::npos;
+    for (const auto& n : one.notes) noted = noted || n.subject.find("AS Limiter") != std::string::npos;
     check(noted, "the foreign insert is named in the notes");
     const auto* first_add = get_if<AddInsert>(&one.steps[0].op);
     check(first_add && first_add->slot == 1, "the chain goes after the foreign insert");
@@ -174,7 +174,7 @@ void test_replace_and_foreign() {
     check(accept_plan(h, two, Selection::all(two), r2, err), "accept 2: " + err);
     check(h.current().edit->master_inserts.size() == 4, "still foreign + three, not six");
     bool limiter_kept = false;
-    for (const Insert& i : h.current().edit->master_inserts) limiter_kept = limiter_kept || (i.slot == 0 && i.plugin.name == "AS-LIMITER");
+    for (const Insert& i : h.current().edit->master_inserts) limiter_kept = limiter_kept || (i.slot == 0 && i.plugin.name == "AS Limiter");
     check(limiter_kept, "the foreign insert is untouched");
     const LoudnessOwner now = master_loudness_owner(h.current().edit->master_inserts, h.current().mix);
     check(now.owned, "the new chain owns loudness");
@@ -200,7 +200,7 @@ void test_cpu_budget() {
     Plan plan;
     {  // eq + imager + console (440/900 us) and a class C reverb (150/300): 590/1200, inside 600/1200
         History h = fresh("cpu_fits");
-        add_plugin(h, 0, "urn:sonora:native:reverb", "AS-REVERB");
+        add_plugin(h, 0, "urn:sonora:native:reverb", "AS Reverb");
         check(MasterAssistantPlanner(report()).propose(h.current(), plan, err), "a chain that fits beside a reverb: " + err);
         bool noted = false;
         for (const auto& n : plan.notes) noted = noted || (n.subject == "Master CPU" && n.text.find("590") != std::string::npos);
@@ -208,10 +208,10 @@ void test_cpu_budget() {
     }
     {  // add a limiter (class C): 740/1500
         History h = fresh("cpu_over");
-        add_plugin(h, 0, "urn:sonora:native:reverb", "AS-REVERB");
-        add_plugin(h, 1, "urn:sonora:native:limiter", "AS-LIMITER");
+        add_plugin(h, 0, "urn:sonora:native:reverb", "AS Reverb");
+        add_plugin(h, 1, "urn:sonora:native:limiter", "AS Limiter");
         check(!MasterAssistantPlanner(report()).propose(h.current(), plan, err) && err.find("budget") != std::string::npos &&
-                  err.find("740") != std::string::npos && err.find("AS-REVERB") != std::string::npos,
+                  err.find("740") != std::string::npos && err.find("AS Reverb") != std::string::npos,
               "a Master with two class C inserts cannot take the chain: refused, and says what to remove: " + err);
         check(h.current().edit->master_inserts.size() == 2, "nothing changed");
     }
@@ -220,7 +220,7 @@ void test_cpu_budget() {
         full.proposal.steps.insert(full.proposal.steps.begin() + 1, step("multiband", {{"b1_ratio", 1.8}, {"b1_threshold", -24.0}}));
         History h = fresh("cpu_full");
         check(MasterAssistantPlanner(full).propose(h.current(), plan, err), "the full chain alone fits: " + err);
-        add_plugin(h, 0, "urn:sonora:native:reverb", "AS-REVERB");
+        add_plugin(h, 0, "urn:sonora:native:reverb", "AS Reverb");
         check(!MasterAssistantPlanner(full).propose(h.current(), plan, err) && err.find("650") != std::string::npos,
               "the full chain beside a reverb is over the budget (650 us)");
         // A bypassed insert costs nothing; a third-party one is named, not counted.

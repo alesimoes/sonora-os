@@ -1,4 +1,4 @@
-# AS-NEURAL TUBE (ADR-0322): the network we trained on our own
+# AS Neural Tube (ADR-0322): the network we trained on our own
 # triode stage, as a plugin of its own. The capture is compiled in, so the
 # plugin needs no file beside it and nothing else has to be installed for it:
 # the bundle is the package. The network, its class-E timing and the
@@ -62,7 +62,7 @@ add_test(NAME native_tubeneural_rt COMMAND test_native_tubeneural_rt)
 # The LV2 and VST3 bundles, stereo and mono. Installed: the network holds
 # class E with room to spare (ADR-0322: 72 us per 128-frame block at the
 # median), and one that does not on some machine is refused at load.
-sonora_native_plugin(tubeneural FACTORY make_tubeneural DISPLAY "AS-NEURAL TUBE" UID SNtn MONO_UID SMtn
+sonora_native_plugin(tubeneural FACTORY make_tubeneural DISPLAY "AS Neural Tube" UID SNtn MONO_UID SMtn
   LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY
   LINK sonora_native_amp sonora_native_ampcab_nam)
 

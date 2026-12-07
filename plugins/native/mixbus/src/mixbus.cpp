@@ -52,7 +52,7 @@ const ParamInfo kParams[kParamCount] = {
     {"sag", "Sag", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.mixbus", "AS-BUS COMPRESSOR", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.mixbus", "AS Bus Compressor", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
 
 // Control rate for the side-chain filter's coefficient ramp and the
 // detector times: cheap, and a 16-sample step of a time constant is not

@@ -55,7 +55,7 @@ FacePanel {
         spacing: 3
         Text {
             anchors.horizontalCenter: parent.horizontalCenter
-            text: "AS-PASSIVE EQ"; color: aurea.cream
+            text: "AS Passive EQ"; color: aurea.cream
             font { family: Theme.fontFamily; pixelSize: 13; weight: Font.Bold; letterSpacing: 1.6 }
         }
         Text {

@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "tape",
-  "name": "AS-TAPE",
-  "product": "AS-TAPE",
+  "name": "AS Tape",
+  "product": "AS Tape",
   "family": "Distortion",
-  "title": "AS-TAPE tape machine",
+  "title": "AS Tape tape machine",
   "tagline": "Tape saturation, head bump and wobble: warmth and glue from the physics of magnetic tape.",
   "what": "Record and playback through magnetic tape, from the published physics. The input is driven, pre-emphasised, passed through a Jiles-Atherton hysteresis model, de-emphasised exactly, low-passed by the head gap and spacing loss, given a head bump and optionally modulated by wow and flutter.",
   "when": [

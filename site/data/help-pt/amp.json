@@ -1,5 +1,5 @@
 {
-  "title": "AS-AMP amplificador neural",
+  "title": "AS Amp amplificador neural",
   "tagline": "Carregue uma captura de um amplificador real e toque através dela.",
   "what": "Uma captura de amplificador em formato NAM, uma WaveNet ou uma LSTM, executada sobre a entrada. É mono no fundo: uma entrada estéreo é somada em um único sinal, a captura roda uma vez e sua saída vai para todos os canais. A captura é dado, carregado por uma thread de controle, nunca pela thread de áudio.",
   "when": [
@@ -11,7 +11,7 @@
     "Carregue um arquivo de captura (.nam) no slot de modelo.",
     "Ajuste o Input para que a captura receba o nível certo.",
     "Use Output e Mix para equilibrar.",
-    "Adicione o AS-CAB depois dele para uma resposta de alto-falante."
+    "Adicione o AS Cab depois dele para uma resposta de alto-falante."
   ],
   "controls": [
     {

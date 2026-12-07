@@ -1,4 +1,4 @@
-# AS-TONE MATCH - faceplate spec (guitar)
+# AS Tone Match - faceplate spec (guitar)
 
 Contract: ADR-0323 (`brain/decisions/ADR-0323-tonematch-neural-model-asset.md`),
 parameters in `plugins/native/tonematch/include/sonora/tonematch/plugin_state.h`
@@ -15,7 +15,7 @@ face, one row of large knobs in signal order, a small status display with a
 phosphor-style readout, engraved upper-case labels. No photo, icon or font file
 is added, so there is no licence to note; the type is the theme's
 (`Theme.fontFamily`). No brand, logo, model number or artist name appears in any
-string below. The unit is "AS-TONE MATCH".
+string below. The unit is "AS Tone Match".
 
 Technique, as the existing editors do it (multiband, `docs/design/multiband-faceplate.md`):
 the faceplate is a QML view hosted by the insert panel (ADR-0304) and bound to

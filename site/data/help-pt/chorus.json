@@ -1,5 +1,5 @@
 {
-  "title": "AS-CHORUS chorus de cordas",
+  "title": "AS Chorus chorus de cordas",
   "tagline": "Até quatro vozes moduladas para largura e brilho.",
   "what": "Um chorus com até quatro vozes, cada uma um delay modulado pela sua própria fase de um LFO (senoidal ou triangular), lido com interpolação de Lagrange de terceira ordem. O Stereo spread desloca as fases do canal direito; o feedback com sinal adiciona uma coloração semelhante a flanger.",
   "when": [

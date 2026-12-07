@@ -1,5 +1,5 @@
 {
-  "title": "AS-DRUM MATCH: tone match de bumbo e caixa",
+  "title": "AS Drum Match: tone match de bumbo e caixa",
   "tagline": "Aproxime um bumbo ou uma caixa de uma referência com um shape e um timbre ajustados.",
   "what": "A metade em tempo real do tone match de bumbo/caixa: ganho de entrada, um estágio Shape com DSP próprio (gate, transient, compressor, quatro bells, saturator), um estágio Timbre (uma rede ajustada ou sua variante eco LSTM) e um trim de quatro bandas. Mono por natureza, como um microfone de bateria.",
   "when": [

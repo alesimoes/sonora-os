@@ -1,5 +1,5 @@
 {
-  "title": "AS-TREMOLO: tremolo e auto-pan",
+  "title": "AS Tremolo: tremolo e auto-pan",
   "tagline": "Modulação rítmica de nível ou de pan a partir de um LFO suave.",
   "what": "Tremolo: o ganho segue um LFO unipolar, g = 1 - depth (1 - u) / 2, de modo que o sinal oscila entre o ganho unitário e 1 - depth. Auto-pan: o LFO move a posição de pan com a lei de potência constante sin/cos.",
   "when": [

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What the loudness monitor (AS-LOUDNESS, ADR-0354) takes from the engine,
+// What the loudness monitor (AS Loudness, ADR-0354) takes from the engine,
 // in the interface's own terms. The adapter (control_adapter_monitor.cpp)
 // is the only place that spells the contract's names; everything in
 // ui/qt/src/loudness works on these, so a contract rename costs one file.

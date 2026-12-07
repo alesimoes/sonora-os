@@ -28,6 +28,6 @@ if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
   # The LV2 and VST3 bundles (ADR-0011 N1, ADR-0029 section 6 amendment): the
   # response is a file slot, carried in the plugin state as a path. The
   # factory is in cab_file, which has the WAV reader.
-  sonora_native_plugin(cab FACTORY make_cab_plugin DISPLAY "AS-CAB" UID SNcb MONO_UID SMcb
+  sonora_native_plugin(cab FACTORY make_cab_plugin DISPLAY "AS Cab" UID SNcb MONO_UID SMcb
     LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES MEMORYLESS LINK sonora_native_cab_file)
 endif()

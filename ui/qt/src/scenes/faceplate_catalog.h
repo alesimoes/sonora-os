@@ -98,7 +98,7 @@ inline api::PluginInfo opto() {
 }
 
 inline api::PluginInfo fet() {
-    return entry("fet", "AS-1175",
+    return entry("fet", "AS-1176",
                  {knob("input", "Input", -24.0f, 24.0f, 0.0f, "dB", "Level"),
                   knob("output", "Output", -24.0f, 24.0f, 0.0f, "dB", "Level"),
                   knob("attack", "Attack", 0.1034f, 5.6034f, 0.5f, "ms", "Timing"),
@@ -111,7 +111,7 @@ inline api::PluginInfo fet() {
 }
 
 inline api::PluginInfo passiveeq() {
-    return entry("passiveeq", "AS-PASSIVE EQ",
+    return entry("passiveeq", "AS Passive EQ",
                  {knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f, "dB", "Low"),
                   knob("lf_atten", "Low cut", 0.0f, 16.0f, 0.0f, "dB", "Low"),
                   choice("lf_freq", "Low frequency", {"20 Hz", "30 Hz", "60 Hz", "100 Hz"}, "Low"),
@@ -128,7 +128,7 @@ inline api::PluginInfo passiveeq() {
 }
 
 inline api::PluginInfo tape() {
-    return entry("tape", "AS-TAPE",
+    return entry("tape", "AS Tape",
                  {knob("drive", "Drive", -12.0f, 24.0f, 0.0f, "dB", "Level"),
                   knob("output", "Output", -24.0f, 12.0f, 0.0f, "dB", "Level"),
                   choice("speed", "Speed", {"7.5 in/s", "15 in/s", "30 in/s"}, "Transport"),
@@ -144,7 +144,7 @@ inline api::PluginInfo echo() {
     const std::vector<std::string> notes = {"1/64", "1/32 T", "1/32", "1/16 T", "1/32 D", "1/16", "1/8 T", "1/16 D",
                                             "1/8", "1/4 T", "1/8 D", "1/4", "1/2 T", "1/4 D", "1/2", "1/1 T",
                                             "1/2 D", "1/1"};
-    return entry("delay", "AS-ECHO",
+    return entry("delay", "AS Echo",
                  {toggle("sync", "Tempo sync", 0.0f, "Time"), knob("time_l", "Time left", 1.0f, 4000.0f, 375.0f, "ms", "Time"),
                   choice("note_l", "Note left", notes, "Time"), toggle("link", "Link right to left", 0.0f, "Time"),
                   knob("time_r", "Time right", 1.0f, 4000.0f, 500.0f, "ms", "Time"),

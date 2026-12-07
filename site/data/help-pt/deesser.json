@@ -1,5 +1,5 @@
 {
-  "title": "AS-DE-ESSER compressor de sibilância",
+  "title": "AS De-esser compressor de sibilância",
   "tagline": "Controle os sons ásperos de S e T com um corte que segue a sibilância, não a voz inteira.",
   "what": "Um compressor de sibilância. O modo band corta com um filtro bell na frequência da sibilância pela redução que o detector pede; o modo wide aplica a mesma redução ao sinal inteiro. O detector é um passa-banda da mesma frequência e largura, calibrado como nível RMS de senoide, passando pelo gain computer de Giannoulis.",
   "when": [

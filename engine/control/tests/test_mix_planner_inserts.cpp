@@ -80,7 +80,7 @@ int test_parallel_inserts() {
     }
     CHECK(model::get<AddInsert>(ins[0]->op).plugin.id == "urn:sonora:native:compressor");
     CHECK(model::get<AddInsert>(ins[1]->op).plugin.id == "urn:sonora:native:saturator");
-    CHECK(ins[0]->title == "Put AS-COMPRESSOR on Drums Parallel");
+    CHECK(ins[0]->title == "Put AS Compressor on Drums Parallel");
     // The old "put it yourself" note is gone.
     CHECK(note_for(plan, "Drums Parallel") == nullptr && note_for(plan, "Bass Saturation") == nullptr);
     CHECK(check_apply_and_undo(b.r, plan, true) == 0);
@@ -210,7 +210,7 @@ int test_master_insert_helper() {
     plan.label = "Master chain";
     plan.base_revision = b.r.h.current().revision;
     model::Id next = b.r.h.current().next_id;
-    const ProcessorSetting comp{"urn:sonora:native:compressor", "AS-COMPRESSOR",
+    const ProcessorSetting comp{"urn:sonora:native:compressor", "AS Compressor",
                                 {{"ratio", 2.0f}}};
     const FakeCatalog catalog;
     CHECK(planner_detail::add_bus_insert(plan, planner_detail::kNoStep, model::kMasterOutput, comp,

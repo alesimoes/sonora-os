@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "multiband",
-  "name": "AS-MULTIBAND",
-  "product": "AS-MULTIBAND",
+  "name": "AS Multiband",
+  "product": "AS Multiband",
   "family": "Dynamics",
-  "title": "AS-MULTIBAND multiband compressor",
+  "title": "AS Multiband multiband compressor",
   "tagline": "Three or four bands, each compressed on its own: control the low end without squashing the highs.",
   "what": "A multiband compressor for the mix bus and mastering. Three or four bands, each a compressor of our log-domain kind (Giannoulis, Massberg and Reiss) with its own threshold, ratio, attack, release, make-up, solo and bypass. The bands come from a minimum-phase fourth-order Linkwitz-Riley crossover or a linear-phase FIR crossover.",
   "when": [

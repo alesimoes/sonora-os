@@ -29,7 +29,7 @@ const ParamInfo kParams[kParamCount] = {
     {"reference", "Reference A4", Unit::Hertz, Taper::Linear, 415.0f, 466.0f, 440.0f, 50.0f, true, false, false, "%.1f Hz", nullptr, 0},
 };
 
-const Descriptor kDesc = {"org.sonora.tuner", "AS-TUNER", "Pitch", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.tuner", "AS Tuner", "Pitch", 1, kParams, kParamCount, 1, 2, false};
 
 class Tuner final : public ProcessorBase {
 public:

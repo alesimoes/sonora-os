@@ -35,7 +35,7 @@ Verificado em 2026-11-29. O que funciona e o que não funciona, em ordem:
 | Bloco MODE, Match, progresso, RESULT, abas Library e Tone | pronto, testado com um treinador simulado |
 | `sonora-analyze tonematch-neural` | roda; precisa do treinador (abaixo) |
 | Modelo aprovado salvo na sessão (`assets/tonematch/<sha256>.nam` e `.card.json`) | funciona |
-| O plug-in AS-TONE MATCH (LV2 e VST3) carregar esse modelo e tocar | funciona; testado no host de plug-ins do Sonora |
+| O plug-in AS Tone Match (LV2 e VST3) carregar esse modelo e tocar | funciona; testado no host de plug-ins do Sonora |
 | **Apply** pôr o modelo na sua pista | pronto e testado por partes (abaixo); ainda não conferido de ouvido no aplicativo rodando |
 
 Ou seja: agora o ajuste neural pode ser aplicado pela janela. "Testado por
@@ -48,7 +48,7 @@ o motivo; **Native chain instead** continua aplicando o resultado da cadeia.
 ### Apply
 
 1. Pare o transporte. Um modelo não pode ser carregado durante uma gravação.
-2. Clique em **Apply**. O Sonora adiciona um insert, **AS-TONE MATCH**,
+2. Clique em **Apply**. O Sonora adiciona um insert, **AS Tone Match**,
    com os dez valores da aba Tone. É um único passo de desfazer.
 3. Assim que o insert estiver rodando, o Sonora carrega nele o modelo
    ajustado. Você não faz nada; costuma levar menos de um segundo.

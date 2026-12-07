@@ -369,7 +369,7 @@ target_link_libraries(sonora_ui_update_core PUBLIC sonora_update Qt6::Network)
 sonora_ui_library(sonora_ui_update QT SOURCES src/update_host.h src/update_host.cpp)
 target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_session PRIVATE sonora_version)
 
-# AS-LOUDNESS window (ADR-0354, slice C): its QML, in the same qrc as the rest.
+# AS Loudness window (ADR-0354, slice C): its QML, in the same qrc as the rest.
 list(APPEND SONORA_UI_QML_FILES
   qml/loudness/AlarmLedRow.qml qml/loudness/AsLoudnessFaceplate.qml qml/loudness/BalanceBar.qml
   qml/loudness/CorrelationNeedle.qml qml/loudness/DynamicsGraphView.qml qml/loudness/GoniometerView.qml
@@ -668,7 +668,7 @@ target_compile_definitions(test_ui_tempo_edit PRIVATE
 add_test(NAME ui_tempo_edit COMMAND test_ui_tempo_edit)
 set_tests_properties(ui_tempo_edit PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The session key (ADR-0247): session.key asks, sets, clears and refuses;
-# the AS-TUNER's Key and Scale move with it.
+# the AS Tuner's Key and Scale move with it.
 add_executable(test_ui_session_key tests/test_session_key.cpp)
 target_link_libraries(test_ui_session_key PRIVATE sonora_ui_session Qt6::Test)
 add_test(NAME ui_session_key COMMAND test_ui_session_key)
@@ -997,7 +997,7 @@ target_link_libraries(test_ui_insert_param_text PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_param_text COMMAND test_ui_insert_param_text)
 set_tests_properties(ui_insert_param_text PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
-# A new AS-TUNER insert starts at the session key (ADR-0294).
+# A new AS Tuner insert starts at the session key (ADR-0294).
 add_executable(test_ui_insert_tuner_seed tests/test_insert_tuner_seed.cpp)
 target_link_libraries(test_ui_insert_tuner_seed PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_tuner_seed COMMAND test_ui_insert_tuner_seed)

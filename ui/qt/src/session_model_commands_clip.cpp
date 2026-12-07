@@ -140,7 +140,7 @@ void SessionModel::installClipCommands(CommandRegistry& /*local*/, const Install
         return true;
     });
     // The session key (ADR-0247): one operation sets it and moves every
-    // AS-TUNER's Key and Scale, which reach the plugin as any parameter.
+    // AS Tuner's Key and Scale, which reach the plugin as any parameter.
     simple("session.key", [this](const CommandContext& ctx, Why& why) {
         const SessionKey now = ctl_.snapshot().settings.key;
         if (ctx.argument.empty()) {

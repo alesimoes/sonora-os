@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "utility",
-  "name": "AS-UTILITY",
-  "product": "AS-UTILITY",
+  "name": "AS Utility",
+  "product": "AS Utility",
   "family": "Stereo and utility",
-  "title": "AS-UTILITY gain and polarity",
+  "title": "AS Utility gain and polarity",
   "tagline": "The housekeeping at the head of a chain: gain, polarity, swap, balance, width, mono and DC.",
   "what": "Gain, polarity per channel, left/right swap, balance, mid/side width, mono sum and a 5 Hz DC blocker. Every switch is a smoothed weight, so flipping one is a 10 ms crossfade, never a click. At its defaults the processor is bit-exact.",
   "when": [

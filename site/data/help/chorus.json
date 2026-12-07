@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "chorus",
-  "name": "AS-CHORUS",
-  "product": "AS-CHORUS",
+  "name": "AS Chorus",
+  "product": "AS Chorus",
   "family": "Modulation",
-  "title": "AS-CHORUS string chorus",
+  "title": "AS Chorus string chorus",
   "tagline": "Up to four modulated voices for width and shimmer.",
   "what": "A chorus with up to four voices, each a delay modulated by its own phase of one LFO (sine or triangle), read with third-order Lagrange interpolation. Stereo spread offsets the right channel phases; signed feedback adds a flanger-like colour.",
   "when": [

@@ -1,10 +1,10 @@
 {
   "schema": 1,
   "native": "deesser",
-  "name": "AS-DE-ESSER",
-  "product": "AS-DE-ESSER",
+  "name": "AS De-esser",
+  "product": "AS De-esser",
   "family": "Dynamics",
-  "title": "AS-DE-ESSER sibilance compressor",
+  "title": "AS De-esser sibilance compressor",
   "tagline": "Tame harsh S and T sounds with a cut that follows the sibilance, not the whole voice.",
   "what": "A sibilance compressor. Band mode cuts a bell filter at the sibilance frequency by the reduction the detector asks for; wide mode applies the same reduction to the whole signal. The detector is a band-pass of the same frequency and width, calibrated as a sine RMS level, through the Giannoulis gain computer.",
   "when": [

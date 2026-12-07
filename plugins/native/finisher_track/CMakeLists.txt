@@ -1,4 +1,4 @@
-# AS-TRACK FINISHER: the Finisher for one instrument, on a track. The
+# AS Track Finisher: the Finisher for one instrument, on a track. The
 # same core and the same processor class as plugins/native/finisher (which
 # is configured first: the suite's directories are added alphabetically), in
 # its light plan: one summed analysis, one curve for both channels, a
@@ -16,7 +16,7 @@ sonora_native_quality_test(finisher_track)
 
 # Installed (not EXPERIMENTAL): the harness's code-path CPU figure is inside
 # class C (quality.json's note has the figures and the machine).
-sonora_native_plugin(finisher_track FACTORY make_finisher_track DISPLAY "AS-TRACK FINISHER" UID SNfk MONO_UID SMfk
+sonora_native_plugin(finisher_track FACTORY make_finisher_track DISPLAY "AS Track Finisher" UID SNfk MONO_UID SMfk
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
   STATE_PARAMS "1=100" "9=1"
   # Tonal Trim's libraries: see ../finisher/CMakeLists.txt.

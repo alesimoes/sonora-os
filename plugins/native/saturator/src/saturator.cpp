@@ -33,7 +33,7 @@ const ParamInfo kParams[kParamCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
 };
 
-const Descriptor kDesc = {"org.sonora.saturator", "AS-SATURATOR", "Distortion", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.saturator", "AS Saturator", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
 // A first-order high-pass at the oversampled rate with its pole at
 // exp(-2 pi fc / fs): y[n] = x[n] - x[n-1] + r y[n-1].

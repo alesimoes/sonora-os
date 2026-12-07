@@ -60,7 +60,7 @@ def eq_responses(eq, out_dir):
             err.grid(True, which="both", alpha=0.3)
         axes[-1][0].set_xlabel("Hz")
         axes[-1][1].set_xlabel("Hz (error where the target is above -20 dB; dashed: +-0.1 dB bar)")
-        fig.suptitle("AS-EQ, " + title + ", 48 kHz: measured response against the analog prototype")
+        fig.suptitle("AS EQ, " + title + ", 48 kHz: measured response against the analog prototype")
         fig.tight_layout(rect=[0, 0, 1, 0.98])
         name = "eq-response-2x.png" if key == "response_2x" else "eq-response-1x.png"
         fig.savefig(os.path.join(out_dir, name), dpi=110)
@@ -125,7 +125,7 @@ def reverb_plots(rev, out_dir):
         axes[k // cols][k % cols].axis("off")
     for k in range(len(curves)):
         axes[k // cols][k % cols].set_xlabel("octave band, Hz")
-    fig.suptitle("AS-REVERB, 48 kHz: T30 per octave band (ISO 3382-1) against the set decay")
+    fig.suptitle("AS Reverb, 48 kHz: T30 per octave band (ISO 3382-1) against the set decay")
     fig.tight_layout(rect=[0, 0, 1, 0.97])
     fig.savefig(os.path.join(out_dir, "reverb-t60-bands.png"), dpi=110)
     plt.close(fig)

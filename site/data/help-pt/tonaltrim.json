@@ -1,5 +1,5 @@
 {
-  "title": "AS-TONAL TRIM balanço tonal adaptativo",
+  "title": "AS Tonal Trim balanço tonal adaptativo",
   "tagline": "Alguns dB suaves em direção a um balanço tonal alvo, aplicados por um filtro de fase linear.",
   "what": "Um insert para o Master, colocado por último antes do limiter, que move o espectro de 24 bandas em no máximo alguns dB em direção a um balanço tonal alvo. É DSP adaptativo, não uma ferramenta de loudness: uma análise controla deciders que conduzem um FIR de fase linear.",
   "when": [

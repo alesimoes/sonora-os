@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-NEURAL TUBE, tubeneural.h. The audio thread sums the input
+// AS Neural Tube, tubeneural.h. The audio thread sums the input
 // to mono under the input gain, runs the owned amp (the network and its
 // resamplers) and mixes against the input delayed by the latency: nothing
 // there allocates, locks or waits. The capture is parsed once, when the
@@ -32,7 +32,7 @@ const ParamInfo kParams[kParamCount] = {
 
 // State version 1: the first. The capture is part of the plugin, not state.
 const Descriptor kDesc = {
-    "org.sonora.tubeneural", "AS-NEURAL TUBE", "Distortion", 1, kParams, kParamCount, 1, 2, false};
+    "org.sonora.tubeneural", "AS Neural Tube", "Distortion", 1, kParams, kParamCount, 1, 2, false};
 
 const MeterDecl kMeters[kMeterCount] = {
     kInputMeter,

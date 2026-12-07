@@ -25,7 +25,7 @@ Rectangle {
     property LoudnessModel loudness: null
     // The click's strip in the Mix window; null where not wired.
     property ClickModel clickModel: null
-    // AS-LOUDNESS (ADR-0354): the monitor source model (the source list, the
+    // AS Loudness (ADR-0354): the monitor source model (the source list, the
     // scope, the analysis); null where it is not wired, and then the window
     // says so instead of showing a dead scope.
     property QtObject loudnessMonitor: null
@@ -341,7 +341,7 @@ Rectangle {
             mover: assistantLoader
         }
     }
-    // --- AS-LOUDNESS (Setup > AS-LOUDNESS, a strip's "Monitor loudness"): ADR-0354 ---
+    // --- AS Loudness (Setup > AS Loudness, a strip's "Monitor loudness"): ADR-0354 ---
     // Made only while it is open: closing destroys the window and the tap goes
     // back to Off. The Loader keeps the place and the size meanwhile.
     Loader {

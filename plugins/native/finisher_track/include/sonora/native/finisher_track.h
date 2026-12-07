@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS-TRACK FINISHER: the Finisher (sonora/native/finisher.h) for one
+// AS Track Finisher: the Finisher (sonora/native/finisher.h) for one
 // instrument. The operator picks the instrument's profile (Vocal, Electric
 // guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads; data in
 // plugins/native/finisher/data/profiles_track.json), or an editor proposes

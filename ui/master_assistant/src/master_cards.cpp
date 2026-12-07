@@ -28,10 +28,10 @@ struct Slot {
     const char* pruned_reason;
 };
 constexpr Slot kSlots[] = {
-    {"eq", "Corrective EQ", "AS-EQ", "0 dB, nothing to cut"},
-    {"multiband", "Multiband", "AS-MULTIBAND", "no band swings: nothing to compress"},
-    {"imager", "Imager", "AS-IMAGER", "width 100 %, nothing to narrow"},
-    {"mastering", "Mastering console", "AS-MASTERING", "the console always holds the ceiling"},
+    {"eq", "Corrective EQ", "AS EQ", "0 dB, nothing to cut"},
+    {"multiband", "Multiband", "AS Multiband", "no band swings: nothing to compress"},
+    {"imager", "Imager", "AS Imager", "width 100 %, nothing to narrow"},
+    {"mastering", "Mastering console", "AS Mastering", "the console always holds the ceiling"},
 };
 
 double value(const ProposalStep& s, const std::string& id, double fallback) {

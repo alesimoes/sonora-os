@@ -40,7 +40,7 @@ const ParamInfo kParams[kParamCount] = {
     {"link", "Stereo link", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, true, false, false, "%.0f", kLinks, 2},
 };
 
-const Descriptor kDesc = {"org.sonora.limiter", "AS-LIMITER", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.limiter", "AS Limiter", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
 
 // What an editor draws (ui_hints.h). The gain reduction is the deepest the
 // look-ahead stage or the true-peak guard took since the last frame.

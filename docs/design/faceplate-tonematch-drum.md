@@ -1,4 +1,4 @@
-# AS-DRUM MATCH - faceplate spec (kick and snare)
+# AS Drum Match - faceplate spec (kick and snare)
 
 Contract: ADR-0325 (32 stable parameter ids, stage status), ADR-0326 (fit),
 ADR-0327 (Voice is reserved). Headers and ranges are read from PR #1111
@@ -17,7 +17,7 @@ general idea of a drum processing channel: a row per stage in signal order,
 knobs in small groups under engraved section names, a stage strip on top like
 the stage LEDs of a channel strip. No photo, icon or font file is added, so
 there is no licence to note; type is the theme's. No brand, logo, model number
-or artist name appears anywhere. The unit is "AS-DRUM MATCH".
+or artist name appears anywhere. The unit is "AS Drum Match".
 
 Technique is the same as the guitar faceplate and the multiband panel: a QML
 view hosted by the insert panel (ADR-0304), bound to descriptor parameters,

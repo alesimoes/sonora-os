@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// "AS-NEURAL TUBE" against its truth (plan ai.neural_models §7,
+// "AS Neural Tube" against its truth (plan ai.neural_models §7,
 // ADR-0322). The truth is our own tube stage (plugins/native/tube) at the
 // settings the capture was trained at; the held-out signals are the job's
 // "test" set, a seeded generator and not a recording, so no ear is needed:

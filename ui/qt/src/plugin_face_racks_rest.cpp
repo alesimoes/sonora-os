@@ -20,7 +20,7 @@ std::vector<FaceRack> rest_racks() {
     const Marks profiles_master = {"BALANCED", "WARM", "BRIGHT", "ACOUSTIC", "ELECTRONIC", "ROCK"};
     return {
         // The mastering console: four units, the tone row over the dynamics and the limiter.
-        {"mastering", "AS-MASTERING", "AS-MASTERING", "MASTERING CONSOLE", 0xff2c3138, 0xff1f2328, 0xffe6e8ea,
+        {"mastering", "AS Mastering", "AS Mastering", "MASTERING CONSOLE", 0xff2c3138, 0xff1f2328, 0xffe6e8ea,
          "brushed", 4, "knurled", false,
          {big("low_gain", "LOW", db9), big("lowmid_gain", "LOW-MID", db9), big("highmid_gain", "HIGH-MID", db9),
           big("high_gain", "HIGH", db9), big("comp_threshold", "THRESHOLD", {"-40", "-30", "-20", "-10", "0"}),
@@ -32,7 +32,7 @@ std::vector<FaceRack> rest_racks() {
           small("target_lufs", "TARGET", 2), toggle("auto_level", "AUTO LEVEL", 2),
           select("latency", "LATENCY", {"ZERO", "TRUE PEAK"}, 2)}},
         // A four-band dynamics unit: a column a band, threshold over ratio, timing and solo.
-        {"multiband", "AS-MULTIBAND", "AS-MULTIBAND", "MULTIBAND DYNAMICS", 0xff343b33, 0xff262c25, 0xffe6ece4,
+        {"multiband", "AS Multiband", "AS Multiband", "MULTIBAND DYNAMICS", 0xff343b33, 0xff262c25, 0xffe6ece4,
          "paint", 4, "knurled", false,
          {big("b1_threshold", "BAND 1", thr60), big("b2_threshold", "BAND 2", thr60), big("b3_threshold", "BAND 3", thr60),
           big("b4_threshold", "BAND 4", thr60), big("out_gain", "OUTPUT", db12),
@@ -46,7 +46,7 @@ std::vector<FaceRack> rest_racks() {
           toggle("b4_solo", "SOLO", 3), small("x1", "X-OVER 1", 3), small("x2", "X-OVER 2", 3),
           small("x3", "X-OVER 3", 3)}},
         // The mix bus compressor: glue grey, a meter, ratio on a switch.
-        {"mixbus", "AS-BUS COMPRESSOR", "AS-BUS COMPRESSOR", "MIX BUS COMPRESSOR", 0xff5b6068, 0xff464a51, 0xffeceef0, "brushed", 3,
+        {"mixbus", "AS Bus Compressor", "AS Bus Compressor", "MIX BUS COMPRESSOR", 0xff5b6068, 0xff464a51, 0xffeceef0, "brushed", 3,
          "knurled", true,
          {big("threshold", "THRESHOLD", {"-40", "-30", "-20", "-10", "0"}), big("attack", "ATTACK"),
           big("release", "RELEASE"), big("makeup", "MAKE-UP", {"-6", "0", "+6", "+12", "+18"}),
@@ -54,14 +54,14 @@ std::vector<FaceRack> rest_racks() {
           small("sag", "SAG"), small("sc_hpf_freq", "SC HPF"), toggle("auto_release", "AUTO REL"),
           toggle("sc_hpf_on", "SC HPF"), select("ratio", "RATIO", {"1.5", "2", "4", "10"})}},
         // Tone match for a guitar: ink blue, the four-band trim under the in and out.
-        {"tonematch", "AS-TONE MATCH", "AS-TONE MATCH", "TONE MATCH", 0xff2f4252, 0xff233140, 0xffe6edf2, "paint", 3,
+        {"tonematch", "AS Tone Match", "AS Tone Match", "TONE MATCH", 0xff2f4252, 0xff233140, 0xffe6edf2, "paint", 3,
          "pointer", false,
          {big("input_db", "INPUT", db24), big("output_db", "OUTPUT", {"-24", "-12", "0", "+12"}), big("mix", "MIX"),
           small("eq_low_db", "LOW"), small("eq_low_mid_db", "LOW-MID"), small("eq_high_mid_db", "HIGH-MID"),
           small("eq_high_db", "HIGH"), small("gate_threshold_db", "GATE"), toggle("cab_ir", "CAB IR"),
           select("model_variant", "MODEL", {"AUTO", "MODEL", "ECO"})}},
         // Tone match for drums: a full channel strip, gate, shaper, compressor, equalizer, voice blend.
-        {"tonematch_drum", "AS-DRUM MATCH", "AS-DRUM MATCH", "DRUM TONE MATCH", 0xff4b3a30, 0xff382b23, 0xfff0e3d4,
+        {"tonematch_drum", "AS Drum Match", "AS Drum Match", "DRUM TONE MATCH", 0xff4b3a30, 0xff382b23, 0xfff0e3d4,
          "hammer", 4, "knurled", false,
          {big("input_db", "INPUT", db24), big("shape_amount", "SHAPE"), big("sat_drive_db", "DRIVE", {"0", "12", "24", "36"}),
           big("output_db", "OUTPUT", {"-24", "-12", "0", "+12"}), big("mix", "MIX"),
@@ -75,21 +75,21 @@ std::vector<FaceRack> rest_racks() {
           small("eq4_freq_hz", "FREQ 4", 3), toggle("voice_polarity", "POLARITY", 3), toggle("aligned", "ALIGNED", 3),
           select("timbre_variant", "TIMBRE", {"1", "2", "3", "4"}, 3)}},
         // A tonal trim: paper white, depth first, the band limits below.
-        {"tonaltrim", "AS-TONAL TRIM", "AS-TONAL TRIM", "TONAL TRIM", 0xffdcd9cf, 0xffc4c1b7, 0xff25272a, "grain", 3,
+        {"tonaltrim", "AS Tonal Trim", "AS Tonal Trim", "TONAL TRIM", 0xffdcd9cf, 0xffc4c1b7, 0xff25272a, "grain", 3,
          "fluted", false,
          {big("depth", "DEPTH"), big("range", "RANGE"), big("speed", "SPEED"), big("tonal", "TONAL / PEAKS"),
           wheel("target", "TARGET", {"NEUTRAL", "WARM", "OPEN", "FILE"}),
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), toggle("match", "LEVEL MATCH"),
           select("stereo", "STEREO", {"LINKED", "M/S"})}},
         // A pitch corrector: deep green, the key and scale on rotary switches.
-        {"tuner", "AS-TUNER", "AS-TUNER", "PITCH CORRECTOR", 0xff2f5a45, 0xff234434, 0xffe9f2ec, "paint", 3,
+        {"tuner", "AS Tuner", "AS Tuner", "PITCH CORRECTOR", 0xff2f5a45, 0xff234434, 0xffe9f2ec, "paint", 3,
          "pointer", false,
          {big("speed", "RETUNE", {"0", "100", "200", "300", "400"}), big("amount", "AMOUNT"),
           wheel("key", "KEY", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}),
           wheel("scale", "SCALE", {"CHROM", "MAJOR", "MINOR", "HARM", "MAJ PENT", "MIN PENT"}),
           small("reference", "A4 REF", 1), select("range", "VOICE", {"LOW", "MID", "HIGH"}, 1)}},
         // The master finisher: warm graphite, the profile on a switch, a ceiling.
-        {"finisher", "AS-FINISHER", "AS-FINISHER", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 4,
+        {"finisher", "AS Finisher", "AS Finisher", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 4,
          "knurled", false,
          {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
           big("dynamics", "DYNAMICS"), wheel("profile", "PROFILE", profiles_master),
@@ -101,7 +101,7 @@ std::vector<FaceRack> rest_racks() {
           toggle("guard", "CEILING ON", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
           select("target", "TARGET", {"PROFILE", "FILE"}, 2)}},
         // The track finisher: the same hand on a single track.
-        {"finisher_track", "AS-TRACK FINISHER", "AS-TRACK FINISHER", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
+        {"finisher_track", "AS Track Finisher", "AS Track Finisher", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
          "grain", 3, "knurled", false,
          {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
           big("dynamics", "DYNAMICS"),

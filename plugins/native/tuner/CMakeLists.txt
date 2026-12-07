@@ -11,7 +11,7 @@ target_link_libraries(sonora_native_tuner_suite PUBLIC sonora_native_tuner sonor
 sonora_native_quality_test(tuner)
 
 # The LV2 and VST3 bundles, stereo and mono, through N1's format layer.
-sonora_native_plugin(tuner FACTORY make_tuner DISPLAY "AS-TUNER" UID SNtu MONO_UID SMtu
+sonora_native_plugin(tuner FACTORY make_tuner DISPLAY "AS Tuner" UID SNtu MONO_UID SMtu
   LV2_CATEGORY "lv2:AnalyserPlugin" VST3_CATEGORIES "Fx|Analyzer")
 
 # Offline evaluation on real voices (ADR-0077); nothing in it links the

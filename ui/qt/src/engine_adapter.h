@@ -304,7 +304,7 @@ public:
     virtual uint64_t send_track_param(uint32_t track, api::ParamId param, float value,
                                       api::Gesture gesture) = 0;
 
-    // AS-LOUDNESS (ADR-0354, protocol 120): which strip the engine's one
+    // AS Loudness (ADR-0354, protocol 120): which strip the engine's one
     // monitor tap listens to, and a reset of its gates. The sequence number,
     // 0 when the command was not sent (an adapter without the command).
     virtual uint64_t send_monitor_source(MonitorKind /*kind*/, uint64_t /*strip_id*/) { return 0; }

@@ -1,5 +1,5 @@
 {
-  "title": "AS-BUS COMPRESSOR processador de bus de mixagem",
+  "title": "AS Bus Compressor processador de bus de mixagem",
   "tagline": "Um compressor de cola com ratios em passos, auto release, cor de console e largura estéreo, feito para o bus estéreo.",
   "what": "O compressor, a cor e a largura de um insert de bus de mixagem. O compressor é feed-forward no domínio logarítmico, totalmente linkado para que a imagem nunca se mova, com os quatro ratios em passos da prática clássica de bus e um auto release dependente do programa. Depois dele vêm um estágio de cor de transformador de linha com oversampling e fonte com sag, e um controle de largura mid/side.",
   "when": [

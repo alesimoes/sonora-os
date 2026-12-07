@@ -351,7 +351,7 @@ int panel() {
     return 0;
 }
 
-// AS-ECHO: the tape echo's own panel carries every parameter of the delay,
+// AS Echo: the tape echo's own panel carries every parameter of the delay,
 // SYNC flips the parameter and a knob answers a drag.
 int echo_panel() {
     ClarityRig r(1, {facecat::echo()});
@@ -368,7 +368,7 @@ int echo_panel() {
     return 0;
 }
 
-// AS-TAPE: every parameter of the tape machine is on its own panel, inside
+// AS Tape: every parameter of the tape machine is on its own panel, inside
 // it; the record and repro meters read the input and the output; wow and
 // flutter are dim while Motion is off, and the motion lamp says so.
 int tape_panel() {

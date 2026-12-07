@@ -1,5 +1,5 @@
 {
-  "title": "AS-TRANSIENT transient shaper",
+  "title": "AS Transient transient shaper",
   "tagline": "Mais estalo ou menos splash: molde o attack e o sustain sem threshold.",
   "what": "Um transient shaper que aumenta ou reduz o attack e o sustain de um sinal independentemente do seu nível. Seguidores de pico rápido e lento atuam sobre o sinal retificado; a razão entre eles em dB é positiva enquanto o nível sobe (o attack) e negativa enquanto ele cai (decay, release). Como a comparação é em dB, o resultado não depende do nível de entrada.",
   "when": [

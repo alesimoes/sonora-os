@@ -65,7 +65,7 @@ const ParamInfo kParams[kParamCount] = {
 };
 #undef SONORA_MB_BAND
 
-const Descriptor kDesc = {"org.sonora.multiband", "AS-MULTIBAND", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.multiband", "AS Multiband", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;

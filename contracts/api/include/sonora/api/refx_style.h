@@ -11,7 +11,7 @@
 //                                is the style id and its kind
 //                                ("refx:r0123456789ab plate"). Failed with
 //                                the engine's words for a value outside
-//                                AS-REVERB's range: never clamped.
+//                                AS Reverb's range: never clamped.
 //
 // Only an engine announcing mix.assist (ADR-0307) runs it.
 #pragma once
