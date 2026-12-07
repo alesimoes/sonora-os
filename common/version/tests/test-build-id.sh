@@ -2,8 +2,9 @@
 # cmake/SonoraVersion.cmake and tools/build-id.sh give the same version,
 # build id and commit date on the same repository (ADR-0343): untagged,
 # dirty, tagged, past a tag, an explicit SONORA_VERSION, no commit, no git
-# repository, and this checkout as it is now. Exit 77 (skip) without git or
-# cmake.
+# repository, and this checkout as it is now. Untagged versions must also
+# rise with the commit time in dpkg's order (not checked without dpkg). Exit
+# 77 (skip) without git or cmake.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../../.." && pwd)"
@@ -55,11 +56,12 @@ sha="$(git -C "$repo" rev-parse --short=9 HEAD)"
 out="$(both "$repo" "untagged")"
 expect "untagged" "$out" "build_id=20260304.$sha"
 expect "untagged" "$out" "commit_date=2026-03-04"
-expect "untagged" "$out" "version=0.0.0+g$(git -C "$repo" rev-parse --short HEAD)"
+expect "untagged" "$out" "version=0.0.1+20260304233000.g$sha"
 
 echo b >>"$repo/a"
 out="$(both "$repo" "dirty")"
 expect "dirty" "$out" "build_id=20260304.$sha-dirty"
+expect "dirty" "$out" "version=0.0.1+20260304233000.g$sha"
 git -C "$repo" checkout -q -- a
 
 git -C "$repo" tag v1.2.3
@@ -77,6 +79,29 @@ k="$("$CMAKE" -DSONORA_VERSION=9.9.9 -DSONORA_VERSION_SOURCE_DIR="$repo" \
        -P "$ROOT/cmake/SonoraVersion.cmake" | grep '^version=')"
 [[ "$c" == 9.9.9 && "$k" == version=9.9.9 ]] ||
   { echo "FAIL explicit version: script '$c', cmake '$k'"; failures=$((failures + 1)); }
+
+newer_than() {   # name, newer, older
+  command -v dpkg >/dev/null || return 0
+  dpkg --compare-versions "$2" gt "$3" ||
+    { echo "FAIL $1: dpkg does not rank $2 above $3"; failures=$((failures + 1)); }
+}
+
+# Rising commit times, written in zones whose local clocks run the other way,
+# and read from a machine in a third zone.
+order="$work/order"
+git init -q "$order"
+previous="0.0.0+gffffffffff"
+for when in "2026-12-07T00:00:00+0000" "2026-12-06T22:00:00-0300" \
+            "2026-12-07T11:00:00+0900" "2027-01-01T00:00:00+0000"; do
+  GIT_COMMITTER_DATE="$when" git -C "$order" commit -qm "$when" --allow-empty
+  out="$(TZ=Asia/Tokyo both "$order" "order $when")"
+  v="$(sed -n 's/^version=//p' <<<"$out")"
+  newer_than "order $when" "$v" "$previous"
+  newer_than "order $when, hand-repacked build" "$v" "0.0.1+20261207.g2a9566f35"
+  previous="$v"
+done
+expect "UTC time" "$out" "version=0.0.1+20270101000000.g$(git -C "$order" rev-parse --short=9 HEAD)"
+newer_than "first release" "0.0.2" "$previous"
 
 mkdir -p "$work/plain"
 out="$(both "$work/plain" "no repository")"

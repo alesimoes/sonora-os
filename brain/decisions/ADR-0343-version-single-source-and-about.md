@@ -38,7 +38,8 @@ that a half-finished update can leave at different builds.
 1. **Formula.** Version: `SONORA_VERSION` when given, else
    `git describe --tags --always --match 'v[0-9]*'` mapped as
    `SonoraPackaging.cmake` already does (`v1.2.3-4-gabc` to `1.2.3+4.gabc`,
-   untagged `0.0.0+g<sha>`), else `0.0.0+unknown`. Build id:
+   untagged `0.0.1+<time>.g<sha9>`, see the amendment below), else
+   `0.0.0+unknown`. Build id:
    `git log -1 --format=%cd --date=format:%Y%m%d` + `.` +
    `rev-parse --short=9`, `-dirty` when `git status --porcelain` is not
    empty (whole tree; `tools/build-id.sh -- PATH...` narrows it, as the ISO
@@ -72,6 +73,18 @@ that a half-finished update can leave at different builds.
    announcing what the engine does until PR 2 lands the handler.
    `conformance::check_about()` is in `run()` and skips, saying so, when
    Hello does not announce the capability.
+
+### Amendment, 2026-12-07: untagged versions are ordered
+
+Untagged builds were `0.0.0+g<sha>`, so `apt` ranked them by commit hash and
+called a newer build a downgrade. They are now
+`0.0.1+<AAAAMMDDhhmmss>.g<sha9>`, the committer time of `HEAD` in UTC (not the
+clock: one commit, one version). The 14 digits are contiguous so that dpkg
+compares them as one number, above `0.0.0+g<anything>` and above the
+hand-repacked `0.0.1+20261207.g2a9566f35`. Consequences: the first release
+tag must be `v0.0.2` or higher; order follows committer time, so it holds
+along `main`, not between unrelated branches; the update check ignores build
+metadata, as before, and reads every untagged build as 0.0.1.
 
 ## Rationale
 
@@ -107,5 +120,5 @@ small line format, and the reply's message already carries such text
 - The MSVC portable job: `common/version` and `common/update` are not yet in
   `sonora_portable` (its list lives in `plugins/native/CMakeLists.txt`, the
   plugin squad's); asked as a follow-up.
-- `git describe` on a shallow CI clone without tags gives `0.0.0+g<sha>`,
-  as `SonoraPackaging.cmake` already does.
+- A shallow CI clone without tags takes the untagged form, even past a
+  release tag.

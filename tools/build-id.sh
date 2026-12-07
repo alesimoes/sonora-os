@@ -4,7 +4,7 @@
 # common/version/tests/test-build-id.sh runs both on the same repositories.
 #
 #   tools/build-id.sh [--repo DIR]             the build id: AAAAMMDD.<sha9>[-dirty]
-#   tools/build-id.sh [--repo DIR] --version   1.2.3+4.gabc, 0.0.0+g<sha>, 0.0.0+unknown
+#   tools/build-id.sh [--repo DIR] --version   1.2.3+4.gabc, 0.0.1+<UTC time>.g<sha9>, 0.0.0+unknown
 #   tools/build-id.sh [--repo DIR] --all       version=, build_id=, commit_date= lines
 #   tools/build-id.sh ... -- PATH...           -dirty only for changes under PATH
 #
@@ -42,7 +42,9 @@ if command -v git >/dev/null 2>&1 &&
       version="${BASH_REMATCH[1]}"
       [[ -z "${BASH_REMATCH[3]}" ]] || version="$version+${BASH_REMATCH[3]}.g${BASH_REMATCH[4]}"
     elif [[ "$desc" =~ ^[0-9a-f]+$ ]]; then
-      version="0.0.0+g$desc"
+      # Committer time in UTC first, so apt orders untagged builds.
+      stamp="$(TZ=UTC0 git -C "$repo" log -1 --format=%cd --date=format-local:%Y%m%d%H%M%S)"
+      version="0.0.1+$stamp.g$sha"
     fi
   fi
 fi

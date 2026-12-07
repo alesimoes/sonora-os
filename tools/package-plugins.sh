@@ -15,7 +15,7 @@
 # any binary containing DPF code.
 #
 # The version is tools/build-id.sh --version (SONORA_VERSION if set, else git
-# describe); a tree with no tag reads 0.0.0+g<sha> (ADR-0343).
+# describe); a tree with no tag reads 0.0.1+<UTC time>.g<sha9> (ADR-0343).
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

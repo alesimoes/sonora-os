@@ -53,7 +53,8 @@ The archives land in `dist/` (gitignored):
 (Sonora GPL-3.0, DPF's ISC text, a NOTICE; see
 `brain/research/plugin-licences-onnx.md`) and a README. The version is
 `SONORA_VERSION`, else `git describe` (a tree with no tag reads
-`0.0.0-<commits>-g<sha>`). Only what the install rules of
+`0.0.1+<UTC commit time>.g<sha>` on Linux, `0.0.0-<commits>-g<sha>` on
+Windows). Only what the install rules of
 `plugins/native/format` install is packaged, so a processor marked
 `EXPERIMENTAL` (ADR-0011 3.5) is not.
 

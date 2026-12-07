@@ -63,8 +63,15 @@ function(sonora_version_compute dir prefix)
           string(APPEND _version "+${CMAKE_MATCH_3}.g${CMAKE_MATCH_4}")
         endif()
       elseif(_rc EQUAL 0 AND _desc MATCHES "^[0-9a-f]+$")
-        # No release tag yet: a Debian version must start with a digit.
-        set(_version "0.0.0+g${_desc}")
+        # No release tag yet. apt orders by this text and a hash alone is
+        # random, so the committer time goes first: UTC (the committer's zone
+        # would reorder commits) and 14 contiguous digits, which also sorts
+        # above the delivered 0.0.1+20261207.g2a9566f35.
+        execute_process(COMMAND "${CMAKE_COMMAND}" -E env TZ=UTC0 "${GIT_EXECUTABLE}"
+                                -C "${dir}" log -1 --format=%cd
+                                --date=format-local:%Y%m%d%H%M%S
+                        OUTPUT_VARIABLE _stamp OUTPUT_STRIP_TRAILING_WHITESPACE ERROR_QUIET)
+        set(_version "0.0.1+${_stamp}.g${_sha}")
       endif()
     endif()
   endif()
