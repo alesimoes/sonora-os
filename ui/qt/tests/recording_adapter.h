@@ -34,6 +34,7 @@ public:
     }
 
     // As a new Hello would change them.
+    void set_input_count(uint32_t inputs) { info_.input_count = inputs; }
     void set_capabilities(std::vector<std::string> caps) { info_.capabilities = std::move(caps); }
 
     bool connect(std::string&) override { return true; }

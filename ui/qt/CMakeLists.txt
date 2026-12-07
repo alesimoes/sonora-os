@@ -199,6 +199,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model.h src/session_model.cpp src/session_model_support.h
   src/session_new.cpp
   src/session_rate_switch.h src/session_rate_switch.cpp
+  src/engine_tracks_link.h src/engine_tracks_link.cpp
   src/io_names.h src/io_names.cpp
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
@@ -1181,6 +1182,12 @@ add_executable(test_ui_session_rate_switch tests/test_session_rate_switch.cpp)
 target_link_libraries(test_ui_session_rate_switch PRIVATE sonora_ui_session)
 add_test(NAME ui_session_rate_switch COMMAND test_ui_session_rate_switch)
 set_tests_properties(ui_session_rate_switch PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# The track limit main() wires is the engine's capacity, not its inputs
+# (ADR-0271): an 8-input engine of 128 tracks takes a ninth.
+add_executable(test_ui_engine_track_capacity tests/test_engine_track_capacity.cpp)
+target_link_libraries(test_ui_engine_track_capacity PRIVATE sonora_ui_session)
+add_test(NAME ui_engine_track_capacity COMMAND test_ui_engine_track_capacity)
+set_tests_properties(ui_engine_track_capacity PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # Save as Template into a category (ADR-0146 §4), on the same rig.
 add_executable(test_ui_session_template_categories tests/test_session_template_save_category.cpp)
 target_link_libraries(test_ui_session_template_categories PRIVATE sonora_ui_session sonora_session_files)
