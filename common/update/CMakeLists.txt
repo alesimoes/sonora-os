@@ -65,4 +65,6 @@ find_program(SONORA_OPENSSL_CLI openssl)
 if(SONORA_OPENSSL_CLI AND CMAKE_HOST_UNIX)
   add_test(NAME update_publish_tools
     COMMAND ${PROJECT_SOURCE_DIR}/tools/test-update-manifest.sh)
+  add_test(NAME update_keygen_guard
+    COMMAND ${PROJECT_SOURCE_DIR}/tools/test-update-keygen.sh)
 endif()
