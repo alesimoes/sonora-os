@@ -158,6 +158,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         }
         if (take_mix_assist(from, r)) return;
         if (take_about(from, r)) return;
+        if (take_unused_media(from, r)) return;
         if (take_agent(from, r)) return;
         if (take_plugin_files(from, r)) return;
         CommandContext ctx;

@@ -82,6 +82,24 @@ stale-token error if the model changed, a take started, or any listed file
 changed; the client rescans. Refused outright while recording, during a
 close, or with a deferred save cleanup pending.
 
+Refused as `busy` too while a writer outside the engine has files in
+"Audio Files/" that no source names yet: Import Session Data, a paste from
+another session, Import Audio (drag-and-drop, the loop browser, Vocal Glue's
+harmonies) and Split to Stems copy file by file from the interface's
+process and apply their AddSources only after the last. Each holds an OS
+advisory lock (`platform::FolderLock`) on its own folder under
+`<session>/.sonora-writers/` from before its first file until its sources
+are applied or its files deleted (`session_files/session_writers.h`). The
+engine takes the lock on `.sonora-writers/` itself for the whole scan,
+remove or restore, then looks for a held writer; a writer takes its own
+lock first, then looks for the engine's, and backs off with a held notice
+if it is there. A writer that dies releases its lock with the process, and
+its empty folder counts for nothing. No contract change. Where the platform
+has no file lock (the neutral build) nothing is excluded, as for the
+engine's own folder lock. Purge unlinks only the files its manifest lists;
+anything else in a batch folder stays, the batch stays listed, and the
+refusal names the first such file (review of PR 1260, 2026-12-07).
+
 ### 4. Trash, not delete
 
 Mode `move` (default): `rename` into `<session>/Trash/<yyyy-mm-dd-hhmm>/`
@@ -97,6 +115,12 @@ own confirmation in the UI. Save As never copies `Trash/`.
 input armed, no sends/returns feeding others and no automation, and
 deletes them with the existing undoable track-delete operation. No disk
 effect.
+
+The confirmation lists every candidate with a tick. A track with any
+insert, or with its input monitored (monitor mode Input), is listed
+unticked: it may be a live input path set up and not yet recorded on, so
+Return alone never removes it; the operator ticks it to include it
+(review of PR 1260, 2026-12-07).
 
 ## Rationale
 

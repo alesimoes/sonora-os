@@ -109,16 +109,16 @@ Item {
             { name: "editSelectAll", label: "Select All", command: "edit.select_all", on: true },
             { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
             { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
+            { name: "editRemoveUnusedTracks", label: "Remove Unused Tracks…", command: "edit.remove_unused_tracks", on: !menu.shell.recording },
             { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
             { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
             { header: "Clips and samples" },
             { name: "editClipMenu", label: "Clip", submenu: "clip" },
             { name: "editSamplesMenu", label: "Selected Samples", submenu: "samples" },
             { name: "editTempoMenu", label: "Tempo and Key", submenu: "tempo" },
-            { header: "Markers and automation" },
+            { header: "Markers, automation and analysis" },
             { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
             { name: "editAutomationMenu", label: "Automation", submenu: "automation" },
-            { header: "Windows and analysis" },
             { name: "editWindowsMenu", label: "Windows", submenu: "windows" },
             { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true }
         ]

@@ -117,6 +117,7 @@ class PluginEditors;
 class PluginHosting;
 class PluginScanner;
 class SessionSaver;
+class UnusedMediaService;
 class Session;
 namespace api {
 struct AudioDeviceReport;
@@ -873,6 +874,11 @@ private:
     // registry, whose Ok carries no message.
     void install_about_command();
     bool take_about(ClientId from, const api::CommandRequest& r);
+    // Remove Unused Audio and the session trash (ADR-0358,
+    // engine_control_server_media.cpp), answered before the registry too.
+    void install_unused_media_commands();
+    bool take_unused_media(ClientId from, const api::CommandRequest& r);
+    std::unique_ptr<UnusedMediaService> unused_media_;
     // The mix agent's session (agent_commands.cpp, ADR-0337/0338/0341).
     // Its edits and commands go through handle() as the pseudo client
     // kAgentClient, whose reply is captured into agent_reply_ instead of

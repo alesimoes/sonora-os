@@ -168,7 +168,7 @@ void EditController::stamp_origin(Clipboard& clip) const {
 // session before anything is sent. `use` is the clipboard with its source ids
 // mapped onto this session's; `ops` the AddSource members that go first.
 bool EditController::bring_clipboard_in(Clipboard& use, std::vector<Member>& ops,
-                                        std::string& why) {
+                                        std::shared_ptr<void>& writing, std::string& why) {
     if (recording_) {
         why = "Stop recording first: a paste that brings audio in from another session copies "
               "files while a take is written; nothing was pasted";
@@ -207,6 +207,7 @@ bool EditController::bring_clipboard_in(Clipboard& use, std::vector<Member>& ops
         lane.sources.clear();
     }
     ops = std::move(in.ops);
+    writing = std::move(in.writing);
     return true;
 }
 
@@ -303,9 +304,11 @@ bool EditController::paste(std::string& why) {
         return false;
     }
     std::vector<Member> members;
+    // Destroyed on return, after the paste is submitted or refused.
+    std::shared_ptr<void> writing;
     if (foreign) {
         brought = clipboard_;
-        if (!bring_clipboard_in(brought, members, why)) return false;
+        if (!bring_clipboard_in(brought, members, writing, why)) return false;
         src = &brought;
     }
     const Frames at = sel_.has_range() ? sel_.start : sel_.insertion;

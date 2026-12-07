@@ -32,6 +32,11 @@ AudioImporter::~AudioImporter() {
     discard_files();
 }
 
+void AudioImporter::go_idle() {
+    writing_.end();
+    state_.store(State::Idle, std::memory_order_release);
+}
+
 std::size_t AudioImporter::most_files() { return kMaxCompoundMembers / 3; }
 
 int AudioImporter::progress() const {
@@ -145,6 +150,12 @@ bool AudioImporter::start(const std::vector<std::string>& files, const std::stri
     cancel_.store(false);
     item_progress_.store(0);
     item_index_.store(0);
+    // Before the first file: Remove Unused Audio must not see the copies
+    // until the Compound names them (session_writers.h).
+    if (!writing_.begin(folder, why)) {
+        why += "; nothing was imported";
+        return false;
+    }
     state_.store(State::Running, std::memory_order_release);
     worker_ = std::thread([this] { run(); });
     return true;
@@ -182,6 +193,7 @@ void AudioImporter::run() {
                 it.written = false;
             }
         }
+        writing_.end();
     }
     state_.store(end, std::memory_order_release);
 }
@@ -201,7 +213,7 @@ void AudioImporter::reset() {
     if (state() == State::Done) discard_files();
     items_.clear();
     layout_ = {};
-    state_.store(State::Idle, std::memory_order_release);
+    go_idle();
 }
 
 bool AudioImporter::commit(const std::string& folder, std::string& why) {
@@ -212,7 +224,7 @@ bool AudioImporter::commit(const std::string& folder, std::string& why) {
     if (worker_.joinable()) worker_.join();
     const auto refuse = [&](const std::string& reason) {
         discard_files();
-        state_.store(State::Idle, std::memory_order_release);
+        go_idle();
         why = reason;
         return false;
     };
@@ -309,7 +321,7 @@ bool AudioImporter::commit(const std::string& folder, std::string& why) {
     }
     items_.clear();
     layout_ = {};
-    state_.store(State::Idle, std::memory_order_release);
+    go_idle();
     ctl_.select_track(first_new);
     return true;
 }
@@ -340,13 +352,13 @@ bool AudioImporter::commit_onto_track(std::string& why) {
     std::string problem;
     if (!doc.submit(Compound{std::move(members), "Insert Loop"}, problem)) {
         discard_files();
-        state_.store(State::Idle, std::memory_order_release);
+        go_idle();
         why = "the session refused the loop: " + problem + ". The copy was deleted.";
         return false;
     }
     items_.clear();
     target_playlist_ = 0;
-    state_.store(State::Idle, std::memory_order_release);
+    go_idle();
     return true;
 }
 

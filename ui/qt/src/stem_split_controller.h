@@ -24,6 +24,9 @@ struct StemCapture {
     ui_stems::SourceAudio audio;
     std::string dest_dir;  // the session's "Audio Files/"
     std::unique_ptr<ui_stems::TrackImporter> importer;
+    // The session marked as being written (session_writers.h) until the
+    // stems are placed or abandoned; empty where nothing needs it.
+    std::shared_ptr<void> writing;
 };
 
 class StemSplitController : public QObject {
@@ -77,6 +80,7 @@ private:
     Capture capture_;
     std::function<bool()> has_region_;
     std::unique_ptr<ui_stems::TrackImporter> importer_;
+    std::shared_ptr<void> writing_;
     std::string capture_notice_;
     QTimer timer_;
 };

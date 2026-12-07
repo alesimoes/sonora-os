@@ -124,7 +124,9 @@ sonora_ui_library(sonora_ui_edit SOURCES
 if(NOT TARGET sonora_ui_edit_tools)
   add_subdirectory(${CMAKE_SOURCE_DIR}/ui/edit_tools ${CMAKE_BINARY_DIR}/ui/edit_tools)
 endif()
-target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
+# common/session_files for the mark Import Audio holds while it writes
+# (session_writers.h).
+target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools sonora_session_files)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp
@@ -202,6 +204,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands.cpp
   src/session_model_commands_track.cpp src/session_model_stereo.cpp src/session_model_new_tracks.cpp
   src/session_model_track_groups.cpp
+  src/session_model_unused_tracks.cpp src/unused_tracks.h src/unused_tracks.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
   src/session_model_commands_comping.cpp
@@ -1558,6 +1561,7 @@ endforeach()
 
 # Missing audio files (ADR-0301): notice entries with Locate and Skip.
 include(missing_media.cmake)
+include(unused_media.cmake)
 include(tone_match.cmake)
 include(mix_balance.cmake)
 include(master_assistant.cmake)

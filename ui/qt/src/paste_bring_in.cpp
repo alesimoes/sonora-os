@@ -2,8 +2,10 @@
 
 #include <atomic>
 #include <filesystem>
+#include <memory>
 
 #include "sonora/session_files/paste_sources.h"
+#include "sonora/session_files/session_writers.h"
 
 namespace sonora::ui {
 
@@ -36,12 +38,18 @@ BringInFn make_paste_bring_in(std::function<std::string()> destination_folder) {
         // Nothing here is cancellable: the paste is one gesture the operator waits on.
         static const std::atomic<bool> never_cancelled{false};
         std::string error;
+        auto mark = std::make_shared<sf::SessionWriterMark>();
+        if (!plan.copies.empty() && !mark->begin(here, error)) {
+            why = "Paste: " + error + "; nothing was pasted";
+            return false;
+        }
         if (!sf::bring_in_sources(plan, sf::disk_copier(here, never_cancelled), out.ops, error)) {
             why = error + "; nothing was pasted";
             return false;
         }
         out.remap = plan.remap;
         out.next_id = plan.next_id;
+        out.writing = std::move(mark);
         return true;
     };
 }

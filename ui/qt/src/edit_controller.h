@@ -1112,7 +1112,7 @@ private:
     BringInFn bring_in_;
     void stamp_origin(Clipboard& clip) const;
     bool bring_clipboard_in(Clipboard& use, std::vector<model::Member>& ops,
-                            std::string& why);
+                            std::shared_ptr<void>& writing, std::string& why);
     std::vector<AutomationClip> auto_clips_;
     std::set<model::Id> autolanes_open_;
     // Tracks whose lanes the operator closed while their row was tall enough
