@@ -714,6 +714,8 @@ void domains() {
                                id == "app.save_as_template" || id == "app.new_from_template" ||
                                id == "session.import_audio" || id == "track.toggle_record_safe" ||
                                id == "session.key" || id == "pitch.edit" ||
+                               id == "session.remove_unused_audio" ||
+                               id == "window.session_trash" || id == "edit.remove_unused_tracks" ||
                                id == "marker.recall" ||
                                id == "edit.cursor_next_clip_boundary" ||
                                id == "edit.cursor_prev_clip_boundary" ||

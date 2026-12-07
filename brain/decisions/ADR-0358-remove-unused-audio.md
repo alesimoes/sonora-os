@@ -137,16 +137,46 @@ would not) and is restorable from the session itself.
 
 ## Update, 2026-12-07: the contract as landed (slice A, protocol 121)
 
-`contracts/api/include/sonora/api/unused_media.h`, capability
-`session.unused_media`, five commands: `session.unused.scan`,
-`session.unused.remove`, `session.trash.list`, `session.trash.restore`,
-`session.trash.purge`. The plan's `RemoveUnusedMedia{mode move|purge}` is
-landed without a mode: remove always moves, and permanent delete is only
-`session.trash.purge` (one batch or all), as §4 says it only empties the
-trash. A scan refused (recording, busy, unparsable session file) answers Ok
-with a report whose `refusal` is set and lists nothing; remove, restore and
-purge answer Failed with an `unused.refusal` text (`stale_token`,
-`recording`, `busy`, `not_in_report`, `no_such_batch`, `restore_conflict`),
-which the interface holds as a notice. A token is spent by one remove.
-FakeEngine answers all five from `Config::unused_media`
-(`fake_engine_unused_media.cpp`).
+`contracts/api/include/sonora/api/unused_media.h` (the header is the
+normative text), capability `session.unused_media`, six engine commands:
+`session.unused.scan`, `session.unused.page`, `session.unused.remove`,
+`session.trash.list`, `session.trash.restore`, `session.trash.purge`; and
+three interface commands for slice D: `session.remove_unused_audio`,
+`window.session_trash`, `edit.remove_unused_tracks`.
+
+1. **No delete mode on remove.** The plan's `mode move|purge` is dropped:
+   remove always moves, and only purge unlinks (§4).
+2. **Bounded on the wire.** Every argument and reply fits `wire::kMaxText`
+   (64 KiB). The report (up to 10000 entries, 4 KiB paths) is read in pages:
+   scan answers page 0, `session.unused.page{token, from}` the rest. A
+   remove names entries by index ranges into the token's report
+   (`ranges=0,2-4`), so ticking every other one of 10000 files is ~25 KiB.
+   Past 10000 unused files the report counts the rest in `more`; a file
+   whose name cannot go on the wire counts in `unlisted` and is never a
+   candidate, so one odd name does not cost the report. The trash holds 256
+   batches; the next remove is refused `trash_full`. Nothing is dropped
+   silently.
+3. **Purge is bound to what the operator confirmed.** Its argument names
+   the batches (at least one; no empty, no wildcard); "Empty trash" names
+   every batch the list showed, so a batch made after it is kept. A name
+   that does not pass `is_trash_batch_name` is refused `bad_argument`; one
+   that is not in the trash refuses the whole purge.
+4. **Partial failure.** `io_error` names the file at fault, the batch and
+   `done`. Nothing is rolled back (a rollback is more renames that can fail
+   alike): a remove's moved files stay in the named batch, whose manifest
+   lists exactly them; a restore's restored files are back, the rest stay;
+   a purge's unlinked files are gone, the rest stay.
+5. Remove answers the batch it made (`unused.removed`: name, files, bytes);
+   the batch is named `yyyy-mm-dd-hhmm` local time, `-2`, `-3` when taken,
+   and the list carries its creation time.
+6. A refused scan answers Ok with a page whose `refusal` is set; the
+   others answer Failed with an `unused.refusal` text (`stale_token`,
+   `recording`, `busy`, `unparsable_session`, `bad_argument`,
+   `no_such_batch`, `restore_conflict`, `trash_full`, `io_error`), which the
+   interface holds as a notice. A token is spent by one remove.
+7. Agent policy: the commands are excluded from ssp tools; remove, restore,
+   purge and `edit.remove_unused_tracks` are in `kAgentDestructiveCommands`.
+
+FakeEngine answers all six from `Config::unused_media`
+(`fake_engine_unused_media.cpp`) and scripts busy, an unparsable session
+file, an I/O failure at a path, and a file appearing (restore conflict).

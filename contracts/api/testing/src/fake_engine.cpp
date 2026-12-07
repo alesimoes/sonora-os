@@ -531,7 +531,8 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
         std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                   std::string(kCapabilityUnusedMedia)) != cfg_.capabilities.end();
     if (unused_media_enabled_) {
-        for (const char* id : {kCommandScanUnusedMedia, kCommandRemoveUnusedMedia,
+        for (const char* id : {kCommandScanUnusedMedia, kCommandUnusedMediaPage,
+                               kCommandRemoveUnusedMedia,
                                kCommandListSessionTrash, kCommandRestoreTrash,
                                kCommandPurgeTrash}) {
             hello_.implemented_commands.push_back(id);

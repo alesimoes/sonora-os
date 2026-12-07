@@ -782,6 +782,12 @@
       "tool": "edit.redo"
     },
     {
+      "id": "edit.remove_unused_tracks",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Deletes tracks on the operator's command in the interface; the agent deletes tracks with track.delete."
+    },
+    {
       "id": "edit.repeat",
       "source": "command",
       "tool": "edit.repeat"
@@ -1127,34 +1133,46 @@
       "tool": "session.place_recovered"
     },
     {
+      "id": "session.remove_unused_audio",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Opens a dialog of the interface; its action is the operator's confirmation."
+    },
+    {
       "id": "session.trash.list",
       "source": "command",
       "excluded": "system",
-      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+      "why": "Lists the session trash for the operator's trash window, not session state."
     },
     {
       "id": "session.trash.purge",
       "source": "command",
       "excluded": "system",
-      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+      "why": "Deletes trashed audio files for good on the operator's confirmation; the agent never deletes audio."
     },
     {
       "id": "session.trash.restore",
       "source": "command",
       "excluded": "system",
-      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+      "why": "Moves trashed audio files back on the operator's choice; the agent never moves audio files."
+    },
+    {
+      "id": "session.unused.page",
+      "source": "command",
+      "excluded": "system",
+      "why": "Reads which session audio files no reader uses; only the operator's dialog asks it."
     },
     {
       "id": "session.unused.remove",
       "source": "command",
       "excluded": "system",
-      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+      "why": "Moves session audio files into the session trash on the operator's confirmation; the agent never removes audio."
     },
     {
       "id": "session.unused.scan",
       "source": "command",
       "excluded": "system",
-      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+      "why": "Reads which session audio files no reader uses; only the operator's dialog asks it."
     },
     {
       "id": "slot.browse",
@@ -1703,6 +1721,12 @@
     },
     {
       "id": "window.preferences",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "A window or window layout of the interface."
+    },
+    {
+      "id": "window.session_trash",
       "source": "command",
       "excluded": "view_only",
       "why": "A window or window layout of the interface."

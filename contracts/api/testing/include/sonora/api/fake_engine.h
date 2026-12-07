@@ -188,9 +188,17 @@ public:
         // folder: removed entries move to its trash and restore puts them
         // back here.
         std::vector<UnusedMediaEntry> unused_media;
-        // Set: every scan is refused this way (Busy, UnparsableSession with
-        // its file), as a report with the refusal.
+        // More than kMaxUnusedEntries: the rest count in `more`. A path that
+        // cannot go on the wire counts in `unlisted` and stays.
+        // Set: every scan is refused this way (UnparsableSession with its
+        // file), as a page with the refusal.
         UnusedMediaRefusalInfo unused_scan_refusal;
+        // A save or close pending: scan, remove, restore and purge refused
+        // Busy.
+        bool unused_busy = false;
+        // A remove, restore or purge that reaches this path fails there with
+        // IoError, keeping what it did before (the partial rule).
+        std::string unused_io_fail_path;
         // Refuses track.combine_stereo and track.split_mono with this reason,
         // as the engine refuses one that would change audio (ADR-0279). The
         // commands are announced beside kCapabilityStereoCombine only.
@@ -400,6 +408,9 @@ public:
     // client that attaches later while it is not empty; an empty set clears
     // it. The fake opens no file, so a test says what is missing.
     void set_missing(const MissingMedia& missing);
+    // Remove unused audio (ADR-0358): a file appears in the folder, as one
+    // copied in while the dialog was open; a restore onto it conflicts.
+    void add_unused_media(const UnusedMediaEntry& entry) { cfg_.unused_media.push_back(entry); }
     const MissingMedia& missing() const { return missing_; }
     // Restore from autosave (ADR-0303): an autosave of `file` newer than it,
     // `bytes` as a Load carries them, written at `saved_at_ms` (Unix ms). A
@@ -787,21 +798,24 @@ private:
     // and no take started since.
     struct FakeTrashBatch {
         std::string name;
+        uint64_t created_ms = 0;
         std::vector<UnusedMediaEntry> entries;
     };
     bool unused_media_enabled_ = false;
-    uint64_t unused_token_ = 0;
+    uint64_t unused_tokens_made_ = 0;
+    UnusedMediaReport unused_report_;   // token 0: none standing
     uint64_t unused_token_revision_ = 0;
     int32_t unused_token_take_ = 0;
-    std::vector<std::string> unused_token_paths_;
     std::vector<FakeTrashBatch> trash_;
     uint64_t trash_batches_made_ = 0;
     static bool is_unused_media_command(const std::string& command);
     bool unused_media_command(const CommandRequest& r, std::string& text);
     bool scan_unused(std::string& text);
+    bool unused_page(const std::string& argument, std::string& text);
+    bool unused_token_holds(uint64_t token) const;
     bool remove_unused(const std::string& argument, std::string& text);
     bool restore_trash(const std::string& batch, std::string& text);
-    bool purge_trash(const std::string& batch, std::string& text);
+    bool purge_trash(const std::string& argument, std::string& text);
     std::string trash_list_text() const;
 };
 

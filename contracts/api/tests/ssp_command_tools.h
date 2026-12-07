@@ -203,17 +203,24 @@ inline constexpr Exclusion kCommandExclusions[] = {
     {"loudness.monitor.source", "view_only",
      "Chooses which strip the operator's loudness monitor shows, not the session."},
     {"loudness.monitor.reset", "view_only",
-     "Chooses which strip the operator's loudness monitor shows, not the session."},
-    {"session.unused.scan", "system",
-     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+     "Chooses which strip the operator's loudness monitor shows, not the session."},    {"session.unused.scan", "system",
+     "Reads which session audio files no reader uses; only the operator's dialog asks it."},
+    {"session.unused.page", "system",
+     "Reads which session audio files no reader uses; only the operator's dialog asks it."},
     {"session.unused.remove", "system",
-     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+     "Moves session audio files into the session trash on the operator's confirmation; the agent never removes audio."},
     {"session.trash.list", "system",
-     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+     "Lists the session trash for the operator's trash window, not session state."},
     {"session.trash.restore", "system",
-     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+     "Moves trashed audio files back on the operator's choice; the agent never moves audio files."},
     {"session.trash.purge", "system",
-     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+     "Deletes trashed audio files for good on the operator's confirmation; the agent never deletes audio."},
+    {"session.remove_unused_audio", "view_only",
+     "Opens a dialog of the interface; its action is the operator's confirmation."},
+    {"window.session_trash", "view_only",
+     "A window or window layout of the interface."},
+    {"edit.remove_unused_tracks", "view_only",
+     "Deletes tracks on the operator's command in the interface; the agent deletes tracks with track.delete."},
 };
 
 // Catalogue ids a hand-written schema already serves.
@@ -342,7 +349,8 @@ inline constexpr const char* kHarmlessCommands[] = {
     // Protocol 114: an A/B listen at matched loudness; the plan is not applied.
     "mix.plan.ab",
     // Protocol 121: the unused-audio preview and the trash's listing.
-    "session.unused.scan", "session.trash.list",
+    "session.unused.scan", "session.unused.page", "session.trash.list",
+    "session.remove_unused_audio", "window.session_trash",
 };
 
 struct GeneratedFile {

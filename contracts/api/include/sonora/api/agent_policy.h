@@ -116,8 +116,10 @@ inline constexpr const char* kAgentDestructiveCommands[] = {
     "edit.cut", "edit.clear", "edit.delete_time", "clip.gain_line_clear",
     "mix.bounce", "mix.stems", "app.save_as", "app.save_copy_in", "app.save_as_template",
     "app.new_from_template", "edit.strip_silence", "session.import_audio",
-    // ADR-0358: move audio files out of the session, back in, or unlink them.
+    // ADR-0358: move audio files out of the session, back in, or unlink them;
+    // delete every unused track at once.
     "session.unused.remove", "session.trash.restore", "session.trash.purge",
+    "edit.remove_unused_tracks",
 };
 
 // Model operations that can overwrite the material next to them: a region

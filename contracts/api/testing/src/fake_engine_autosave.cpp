@@ -50,7 +50,7 @@ void FakeEngine::note_opened() {
     opening_file_.clear();
     opening_bytes_.clear();
     // A scan's token and the trash belong to the session that was open.
-    unused_token_paths_.clear();
+    unused_report_ = UnusedMediaReport{};
     trash_.clear();
 }
 
