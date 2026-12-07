@@ -44,32 +44,38 @@ int test_loudness_recovers() {
     return 0;
 }
 
+// Peak reduction over the last second of a steady tone, with `bad` injected
+// at sample 1000 (or nothing, for the reference).
+double final_reduction(double bad, bool inject) {
+    fin::Dynamics d;
+    if (!d.prepare(kFs, 1)) return -1.0;
+    fin::DynamicsSpec spec;
+    spec.threshold_db = 2.0;
+    spec.ratio = 3.0;
+    d.set(spec, 1.0);
+    std::vector<double> x(static_cast<std::size_t>(4.0 * kFs));
+    for (std::size_t i = 0; i < x.size(); ++i) x[i] = sine(i, 0.3);
+    if (inject) x[1000] = bad;
+    double late = 0.0;
+    for (std::size_t done = 0; done < x.size(); done += 128) {
+        double* row[1] = {x.data() + done};
+        d.process(row, 128);
+        const double gr = d.take_peak_reduction_db();
+        if (done >= x.size() - 48000) late = std::fmax(late, gr);
+    }
+    return late;
+}
+
+// One bad sample must not blind the detector: 3 s after it, the reduction is
+// what the same tone gets without it (kept in the filter state, it read as a
+// full-scale burst for ever).
 int test_dynamics_recovers() {
+    const double clean = final_reduction(0.0, false);
+    CHECK(clean >= 0.0 && std::isfinite(clean));
     for (double bad : {kNan, kInf, -kInf}) {
-        fin::Dynamics d;
-        CHECK(d.prepare(kFs, 1));
-        fin::DynamicsSpec spec;
-        spec.threshold_db = 2.0;
-        spec.ratio = 3.0;
-        d.set(spec, 1.0);
-        std::vector<double> x(static_cast<std::size_t>(4.0 * kFs));
-        for (std::size_t i = 0; i < x.size(); ++i) x[i] = sine(i, 0.3);
-        x[1000] = bad;
-        // The bad sample itself passes through (the caller's to fix); what
-        // matters is that the detector hears the tone again soon after:
-        // from 2 blocks on, no output sample may be non-finite.
-        std::size_t nonfinite_after = 0;
-        for (std::size_t done = 0; done < x.size(); done += 128) {
-            double* row[1] = {x.data() + done};
-            d.process(row, 128);
-            if (done < 1000 + 2 * 128) continue;
-            for (std::size_t i = done; i < done + 128; ++i)
-                if (!std::isfinite(x[i])) ++nonfinite_after;
-        }
-        std::printf("bad sample %g: %zu non-finite output samples after it, reduction %.3f dB\n", bad,
-                    nonfinite_after, d.reduction_db());
-        CHECK(nonfinite_after == 0);
-        CHECK(std::isfinite(d.reduction_db()));
+        const double r = final_reduction(bad, true);
+        std::printf("bad sample %g: reduction in the last second %.3f dB (clean %.3f dB)\n", bad, r, clean);
+        CHECK(std::isfinite(r) && std::fabs(r - clean) < 0.05);
     }
     return 0;
 }
