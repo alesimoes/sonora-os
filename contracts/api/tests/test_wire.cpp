@@ -399,7 +399,7 @@ void version_check() {
     // lost lines (ADR-0289 amendment): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(101, kStateLayoutVersion),
                    "the engine speaks control protocol version 101 and this interface "
-                   "speaks version 120"));
+                   "speaks version 121"));
     CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
     const std::string p = wire::version_mismatch(kProtocolVersion + 1, kStateLayoutVersion);
     CHECK(mentions(p, "refusing to connect"));
@@ -507,7 +507,7 @@ void version_check() {
     // 117: four telemetry curves per plug-in (ADR-0352).
     // 118: operation SetPlaylistRegions (ADR-0353).
     // 120: loudness.monitor.source/reset and state layout 14 (ADR-0354).
-    CHECK(kProtocolVersion == 120);
+    CHECK(kProtocolVersion == 121);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch
@@ -521,7 +521,7 @@ void version_check() {
     wire::encode(engine, bytes);
     CHECK(wire::decode_hello_versions(bytes, pv, lv, error));
     const std::string v17 = wire::version_mismatch(pv, lv, 17, kStateLayoutVersion);
-    CHECK(mentions(v17, "the engine speaks control protocol version 120 and this interface "
+    CHECK(mentions(v17, "the engine speaks control protocol version 121 and this interface "
                         "speaks version 17"));
     CHECK(mentions(v17, "same build"));
     // Bounce and Consolidate are the first two kinds past Latency, which a
@@ -533,22 +533,22 @@ void version_check() {
     // And this interface refuses a version-17 engine the same way.
     CHECK(mentions(wire::version_mismatch(17, kStateLayoutVersion),
                    "the engine speaks control protocol version 17 and this interface "
-                   "speaks version 120"));
+                   "speaks version 121"));
     // A protocol 98 replica would refuse an overlapping SetGroup, or expand a
     // move through one group only (ADR-0287): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(98, kStateLayoutVersion),
                    "the engine speaks control protocol version 98 and this interface "
-                   "speaks version 120"));
+                   "speaks version 121"));
     // A protocol 100 peer would refuse a DeviceSet event as an unknown kind
     // (ADR-0289): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(100, kStateLayoutVersion),
                    "the engine speaks control protocol version 100 and this interface "
-                   "speaks version 120"));
+                   "speaks version 121"));
     // A protocol 102 peer would refuse a MissingMedia event and RelinkSource
     // as unknown kinds (ADR-0301): it is refused at connect time.
     CHECK(mentions(wire::version_mismatch(102, kStateLayoutVersion),
                    "the engine speaks control protocol version 102 and this interface "
-                   "speaks version 120"));
+                   "speaks version 121"));
     CHECK(wire::version_mismatch(kProtocolVersion, kStateLayoutVersion).empty());
 }
 
@@ -714,6 +714,8 @@ void domains() {
                                id == "app.save_as_template" || id == "app.new_from_template" ||
                                id == "session.import_audio" || id == "track.toggle_record_safe" ||
                                id == "session.key" || id == "pitch.edit" ||
+                               id == "session.remove_unused_audio" ||
+                               id == "window.session_trash" || id == "edit.remove_unused_tracks" ||
                                id == "marker.recall" ||
                                id == "edit.cursor_next_clip_boundary" ||
                                id == "edit.cursor_prev_clip_boundary" ||

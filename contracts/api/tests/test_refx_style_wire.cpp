@@ -51,7 +51,7 @@ RefStyleRegistration plate() {
 }
 
 void command_and_version() {
-    CHECK(kProtocolVersion == 120);
+    CHECK(kProtocolVersion == 121);
     const sonora::CommandSpec* c = sonora::find_command(kCommandRegisterRefStyle);
     CHECK(c != nullptr && c->takes_argument && sonora::is_engine_command(c->id));
     // Capability-gated beside mix.plan.propose: not in the always-on list.

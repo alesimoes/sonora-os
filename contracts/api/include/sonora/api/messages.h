@@ -440,7 +440,12 @@ namespace sonora::api {
 //   loudness.monitor.reset (api/loudness_monitor.h), and state layout 14,
 //   the monitor tap's readings and scope ring (api/state_monitor.h). A peer
 //   of another version is refused at Hello.
-constexpr uint32_t kProtocolVersion = 120;
+// 121 (ADR-0358, remove unused audio): commands session.unused.scan,
+//   session.unused.remove, session.trash.list, session.trash.restore and
+//   session.trash.purge under the capability session.unused_media
+//   (api/unused_media.h). A peer of another version is refused at Hello.
+//   No message layout, state layout, session or window format change.
+constexpr uint32_t kProtocolVersion = 121;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

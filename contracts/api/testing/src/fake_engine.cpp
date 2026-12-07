@@ -527,6 +527,17 @@ FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tra
                                std::string(kCapabilityAbout)) != cfg_.capabilities.end();
     files_enabled_ = std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                std::string(kCapabilityPluginFiles)) != cfg_.capabilities.end();
+    unused_media_enabled_ =
+        std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                  std::string(kCapabilityUnusedMedia)) != cfg_.capabilities.end();
+    if (unused_media_enabled_) {
+        for (const char* id : {kCommandScanUnusedMedia, kCommandUnusedMediaPage,
+                               kCommandRemoveUnusedMedia,
+                               kCommandListSessionTrash, kCommandRestoreTrash,
+                               kCommandPurgeTrash}) {
+            hello_.implemented_commands.push_back(id);
+        }
+    }
     mix_ab_enabled_ = mix_assist_enabled_ &&
                       std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
                                 std::string(kCapabilityMixAbMatch)) != cfg_.capabilities.end();
@@ -1675,6 +1686,12 @@ void FakeEngine::handle(const std::string& bytes) {
             (r.command == kCommandPluginFileSet || r.command == kCommandPluginFileGet)) {
             std::string text;
             const bool ok = files_command(r, text);
+            reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
+            return;
+        }
+        if (unused_media_enabled_ && is_unused_media_command(r.command)) {
+            std::string text;
+            const bool ok = unused_media_command(r, text);
             reply(r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, std::move(text));
             return;
         }
