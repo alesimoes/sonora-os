@@ -1024,9 +1024,11 @@ absorbs. A steady song never sees the cheaper price; a step (D4) has one
 change, not a run, and is not refined.
 
 **Consequences.** Windows reported inside a ramp are shorter (2-4 bars);
-the report reads as a ramp, which is what was played. `O(bars^2)` per
-pass, unchanged order. Correlated drift (rho >= 0.6) still splits at pass
-1 as before: unchanged behaviour, not made worse.
+the report reads as a ramp, which is what was played. Pass 1 is
+`O(bars^2)` window fits; pass 2 (revision 1) solves one programme per head
+knot, so `O(head reach x span^2)`, cubic in the worst case. Correlated
+drift (rho >= 0.6) still splits at pass 1 as before: unchanged behaviour,
+not made worse.
 
 **Alternatives rejected.** Global factor 0.25 (D1 false split 74-90 %,
 breaks D4); global 0.5 (fails D3, D1 ~9 %); length-dependent price

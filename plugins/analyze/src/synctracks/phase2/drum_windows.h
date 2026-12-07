@@ -24,7 +24,8 @@ struct WindowCut {
 
 WindowCut cut_windows(const std::vector<BeatEvidence>& beats, int beats_per_bar, double scatter);
 
-// The grid through the beats with those knots (Huber IRLS, tridiagonal).
+// The grid through the beats with those knots (Huber IRLS, tridiagonal);
+// beats before the first knot or after the last do not enter.
 DrumGrid fit_grid(const std::vector<BeatEvidence>& beats, const WindowCut& cut, double scatter);
 
 // Windows from the grid: bpm, bounds, backbone hits and confidence

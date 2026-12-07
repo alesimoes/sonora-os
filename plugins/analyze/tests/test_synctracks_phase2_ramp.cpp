@@ -21,31 +21,44 @@ constexpr double kPeriod = 26000.0;    // frames per beat
 constexpr double kSmallStep = 92.0;    // frames per beat, half way through a block
 constexpr int kBlockBeats = 32;
 
-// `levels[i]`: block i's mean period relative to kPeriod; `falls`: the
-// small change shortens the period (else lengthens it).
-std::vector<BeatEvidence> blocks(const std::vector<double>& levels, bool falls) {
-    std::vector<BeatEvidence> out;
-    double t = 0.0;
-    const int n = int(levels.size()) * kBlockBeats;
-    for (int k = 0; k < n; ++k) {
-        BeatEvidence b;
-        b.k = k;
-        b.rough = b.y = t;
-        b.weight = 1.0;
-        out.push_back(b);
-        const double half = (k % kBlockBeats < kBlockBeats / 2 ? 0.5 : -0.5) * kSmallStep;
-        t += kPeriod + levels[std::size_t(k / kBlockBeats)] + (falls ? half : -half);
-    }
-    return out;
+void add_beat(std::vector<BeatEvidence>& out, double& t, double period, double weight) {
+    BeatEvidence b;
+    b.k = int(out.size());
+    b.rough = b.y = t;
+    b.weight = weight;
+    out.push_back(b);
+    t += period;
 }
 
-std::vector<int> knots_of(const std::vector<double>& levels, bool falls) {
-    const WindowCut cut = cut_windows(blocks(levels, falls), 4, kScatter);
+// Appends blocks at the frame `t`. `levels[i]`: block i's mean period
+// relative to kPeriod; `falls`: the small change shortens the period (else
+// lengthens it).
+void add_blocks(std::vector<BeatEvidence>& out, double& t, const std::vector<double>& levels, bool falls) {
+    for (int k = 0; k < int(levels.size()) * kBlockBeats; ++k) {
+        const double half = (k % kBlockBeats < kBlockBeats / 2 ? 0.5 : -0.5) * kSmallStep;
+        add_beat(out, t, kPeriod + levels[std::size_t(k / kBlockBeats)] + (falls ? half : -half), 1.0);
+    }
+}
+
+// Four silent bars.
+void add_break(std::vector<BeatEvidence>& out, double& t) {
+    for (int k = 0; k < 16; ++k) add_beat(out, t, kPeriod, 0.0);
+}
+
+std::vector<int> knots_of(const std::vector<BeatEvidence>& beats) {
+    const WindowCut cut = cut_windows(beats, 4, kScatter);
     std::printf("    knots:");
     for (int k : cut.knots) std::printf(" %d", k);
     std::printf("\n");
     CHECK(cut.is_break.size() + 1 == cut.knots.size());
     return cut.knots;
+}
+
+std::vector<int> knots_of(const std::vector<double>& levels, bool falls) {
+    std::vector<BeatEvidence> beats;
+    double t = 0.0;
+    add_blocks(beats, t, levels, falls);
+    return knots_of(beats);
 }
 
 bool has_knot(const std::vector<int>& knots, int k) {
@@ -82,6 +95,33 @@ void turning_window_keeps_its_middle() {
     CHECK(unsplit(knots, 136, 159));
 }
 
+// A break splits the song into stretches judged on their own beats only: a
+// part at another tempo (here 2000 frames per beat slower) on the far side
+// must not stop the ramp from being refined.
+void ramp_before_an_outro_is_refined() {
+    std::vector<BeatEvidence> beats;
+    double t = 0.0;
+    add_blocks(beats, t, {0.0, -400.0, -800.0}, true);
+    add_break(beats, t);
+    add_blocks(beats, t, {2000.0}, true);
+    const std::vector<int> knots = knots_of(beats);
+    CHECK(has_knot(knots, 48));
+    CHECK(has_knot(knots, 96) && has_knot(knots, 112));
+    CHECK(unsplit(knots, 112, 143));
+}
+
+void ramp_after_an_intro_is_refined() {
+    std::vector<BeatEvidence> beats;
+    double t = 0.0;
+    add_blocks(beats, t, {2000.0}, true);
+    add_break(beats, t);
+    add_blocks(beats, t, {0.0, -400.0, -800.0}, true);
+    const std::vector<int> knots = knots_of(beats);
+    CHECK(has_knot(knots, 32) && has_knot(knots, 48));
+    CHECK(has_knot(knots, 96));
+    CHECK(unsplit(knots, 0, 32));
+}
+
 }  // namespace
 
 int main() {
@@ -92,6 +132,11 @@ int main() {
 
     std::printf("a rise then a fall: the turning window\n");
     turning_window_keeps_its_middle();
+
+    std::printf("a ramp, a break, an outro at another tempo\n");
+    ramp_before_an_outro_is_refined();
+    std::printf("an intro at another tempo, a break, a ramp\n");
+    ramp_after_an_intro_is_refined();
 
     std::printf("a step: 2 windows, left alone\n");
     CHECK((knots_of({0.0, -800.0}, true) == std::vector<int>{0, 32, 63}));

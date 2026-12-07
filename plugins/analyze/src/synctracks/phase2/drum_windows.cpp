@@ -329,7 +329,9 @@ DrumGrid fit_grid(const std::vector<BeatEvidence>& beats, const WindowCut& cut, 
     for (int iter = 0; iter < 5; ++iter) {
         std::vector<double> d(nk, 0.0), e(nk - 1, 0.0), r(nk, 0.0);
         std::size_t j = 0;
-        for (std::size_t k = 0; k < beats.size(); ++k) {
+        // A cut of one playing stretch (pass 2) is fitted on its own beats:
+        // extrapolated to, another stretch's tempo drags the end windows.
+        for (std::size_t k = std::size_t(cut.knots.front()); k <= std::size_t(cut.knots.back()); ++k) {
             while (j + 2 < nk && int(k) >= cut.knots[j + 1]) ++j;
             if (beats[k].weight <= 0.0) continue;
             const double span = double(cut.knots[j + 1] - cut.knots[j]);
