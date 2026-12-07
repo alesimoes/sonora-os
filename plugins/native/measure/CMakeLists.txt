@@ -8,6 +8,7 @@ add_library(sonora_dsp_measure STATIC
   src/analysis.cpp
   src/calibrate.cpp
   src/checks.cpp
+  src/drive.cpp
   src/render.cpp
   src/signals.cpp
   src/spice.cpp
@@ -54,3 +55,18 @@ function(sonora_native_quality_test name)
     set_property(TEST native_${name} APPEND PROPERTY LABELS timing)
   endif()
 endfunction()
+
+# The drive harness and the colour plugins' default-mode bars (plan
+# plugins.valve_drive, slice H): the processors' libraries are linked by name,
+# they are defined later in the tree. One suite, four processors, reports in
+# build/dsp-reports/valve_harness_<name>.json. A case that fails today in the
+# default mode is a printed "KNOWN FAILING until PR-n" line, never a red test.
+add_executable(test_valve_harness tests/test_valve_harness.cpp)
+target_link_libraries(test_valve_harness PRIVATE sonora_dsp_measure
+  sonora_native_tube sonora_native_saturator sonora_native_tape sonora_native_mixbus)
+add_test(NAME native_valve_harness
+  COMMAND test_valve_harness ${CMAKE_BINARY_DIR}/dsp-reports
+          ${CMAKE_CURRENT_SOURCE_DIR}/../tube/quality.json
+          ${CMAKE_CURRENT_SOURCE_DIR}/../saturator/quality.json
+          ${CMAKE_CURRENT_SOURCE_DIR}/../tape/quality.json
+          ${CMAKE_CURRENT_SOURCE_DIR}/../mixbus/quality.json)

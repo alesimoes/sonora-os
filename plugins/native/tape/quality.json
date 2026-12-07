@@ -12,5 +12,29 @@
   "zipper_dbfs": -60.0,
   "zipper": ["drive", "output", "bump", "wow", "flutter"],
   "golden_abs": 1e-6,
-  "cpu": {"p999_us": 60.0, "p999_kernels": 1.66, "max_us": 150.0, "held": ["eco"]}
+  "cpu": {"p999_us": 60.0, "p999_kernels": 1.66, "max_us": 150.0, "held": ["eco"]},
+  "valve_harness": {
+    "note": "Plan plugins.valve_drive slice H. ALIAS = inharmonic energy 20 Hz-20 kHz of a 5 kHz sine at -6 dBFS, 48 kHz, mono-in-stereo, 1.5 s, window read from 0.6 s. default_mode: the quality a new instance opens in (left alone); bars are the plan's PR-2 targets, never loosened; known_failing names the PR that fixes the case. eco and audit: explicit qualities, figures of the 2026-12-07 audit, which later PRs leave alone; audit rows above audit_floor_dbc are held within audit_tolerance_db, those under it to the floor. Tape eco keeps its existing -40 dBc bar (the plan sets no eco figure for it). Level match 0..+24, plan A.",
+    "drive_param": "drive",
+    "config": {},
+    "default_mode": {"cases": [
+      {"drive": 0, "bar_dbc": -75, "known_failing": "PR-2"},
+      {"drive": 12, "bar_dbc": -90, "known_failing": "PR-2"}
+    ]},
+    "eco_dbc": -40,
+    "eco_drives": [0, 12],
+    "audit_tolerance_db": 1.0,
+    "audit_floor_dbc": -110.0,
+    "audit": [
+      {"quality": 0, "drive": 0, "alias_dbc": -65.9},
+      {"quality": 0, "drive": 12, "alias_dbc": -61.3},
+      {"quality": 1, "drive": 0, "alias_dbc": -78.6},
+      {"quality": 1, "drive": 12, "alias_dbc": -100.3},
+      {"quality": 1, "drive": 24, "alias_dbc": -48.3},
+      {"quality": 2, "drive": 24, "alias_dbc": -79.1},
+      {"quality": 3, "drive": 0, "alias_dbc": -55.6}
+    ],
+    "sweep": [0, 12, 24],
+    "level_match": {"drives": [0, 12, 24], "max_spread_db": 2.0, "known_failing": "PR-3"}
+  }
 }

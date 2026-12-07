@@ -18,5 +18,28 @@
   "zipper_dbfs": -60.0,
   "zipper": ["drive", "focus", "tone", "mix", "output"],
   "golden_abs": 1e-6,
-  "cpu": {"p999_us": 60.0, "max_us": 150.0, "held": ["eco"]}
+  "cpu": {"p999_us": 60.0, "max_us": 150.0, "held": ["eco"]},
+  "valve_harness": {
+    "note": "Plan plugins.valve_drive slice H. ALIAS = inharmonic energy 20 Hz-20 kHz of a 5 kHz sine at -6 dBFS, 48 kHz, mono-in-stereo, 1.5 s, window read from 0.6 s. default_mode: the quality a new instance opens in (left alone); bars are the plan's PR-2 targets, never loosened; known_failing names the PR that fixes the case. eco and audit: explicit qualities, figures of the 2026-12-07 audit, which later PRs leave alone; audit rows above audit_floor_dbc are held within audit_tolerance_db, those under it to the floor. Eco is barred at -70 dBc at drive 0 and +12 (the plan's tightening of the old per-shape eco figure; the existing suite's hot-level hard-shape eco bar of -20 dBc at drive 18 is unchanged, tightening it would need a sound change).",
+    "drive_param": "drive",
+    "config": {},
+    "default_mode": {"cases": [
+      {"drive": 0, "bar_dbc": -120, "known_failing": "PR-2"},
+      {"drive": 12, "bar_dbc": -120, "known_failing": "PR-2"}
+    ]},
+    "eco_dbc": -70,
+    "eco_drives": [0, 12],
+    "audit_tolerance_db": 1.0,
+    "audit_floor_dbc": -110.0,
+    "audit": [
+      {"quality": 0, "drive": 12, "alias_dbc": -103.5},
+      {"quality": 0, "drive": 36, "alias_dbc": -20.6},
+      {"quality": 1, "drive": 36, "alias_dbc": -30},
+      {"quality": 3, "drive": 0, "alias_dbc": -98.9},
+      {"quality": 3, "drive": 12, "alias_dbc": -40.7},
+      {"quality": 3, "drive": 36, "alias_dbc": -14.2}
+    ],
+    "sweep": [0, 12, 24, 36],
+    "level_match": {"drives": [0, 12, 24, 36], "max_spread_db": 2.0, "known_failing": "PR-3"}
+  }
 }
