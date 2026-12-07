@@ -161,6 +161,7 @@ done
 
 # A UI that gives up on a cold engine after 3 s burns the unit's 5 starts in
 # 60 s and hands the screen to the fallback (nightly-boot red from 2026-11-09).
-grep -q 'kKioskConnectTimeoutMs' "$ROOT/ui/qt/src/main.cpp" || bad "kiosk UI does not wait longer than the default for the engine's Hello"
+# The kiosk branch moved out of main() into engine_link.cpp (3eaefc684).
+grep -q 'kKioskConnectTimeoutMs' "$ROOT/ui/qt/src/engine_link.cpp" || bad "kiosk UI does not wait longer than the default for the engine's Hello"
 kiosk_wait="$(sed -n 's/.*kKioskConnectTimeoutMs = \([0-9]*\);.*/\1/p' "$ROOT/ui/client/include/sonora/client/socket_engine.h")"
 [ "${kiosk_wait:-0}" -ge 30000 ] || bad "kKioskConnectTimeoutMs (${kiosk_wait:-unset}) is under the start budget the UI unit allows"
