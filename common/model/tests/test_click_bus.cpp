@@ -100,12 +100,12 @@ int test_session_file() {
     // A version 32 file has no click strip and opens with the default; one
     // that claims it is not a version 32 file.
     std::string old = plain;
-    old.replace(old.find("\"sonora_session\": 33"), 20, "\"sonora_session\": 32");
+    old.replace(old.find("\"sonora_session\": 34"), 20, "\"sonora_session\": 32");
     Loaded v32;
     CHECK(deserialize(old, v32, le));
     CHECK(v32.file_version == 32 && v32.repairs.empty() && v32.snapshot.settings.click.is_default());
     std::string claims = file;
-    claims.replace(claims.find("\"sonora_session\": 33"), 20, "\"sonora_session\": 32");
+    claims.replace(claims.find("\"sonora_session\": 34"), 20, "\"sonora_session\": 32");
     CHECK(!deserialize(claims, nope, le));
     CHECK(mentions(le.text(), "version 32 does not define"));
     return 0;

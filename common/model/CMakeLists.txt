@@ -71,6 +71,7 @@ set(SONORA_MODEL_SOURCES
   src/session_file_record_safe.cpp
   src/session_file_input_unit.cpp
   src/session_file_click.cpp
+  src/session_file_colour_quality.cpp
   src/click_bus.cpp
   src/session_key.cpp
   src/session_template.cpp
@@ -174,6 +175,10 @@ add_test(NAME model_session_key COMMAND test_model_session_key)
 add_executable(test_model_click_bus tests/test_click_bus.cpp)
 target_link_libraries(test_model_click_bus PRIVATE sonora_model_audited)
 add_test(NAME model_click_bus COMMAND test_model_click_bus)
+# The colour processors' Quality in an older session (ADR-0011 Amendment 5).
+add_executable(test_model_colour_quality tests/test_colour_quality.cpp)
+target_link_libraries(test_model_colour_quality PRIVATE sonora_model_audited)
+add_test(NAME model_colour_quality COMMAND test_model_colour_quality)
 # The tuner's key values per format, VST3 by the measured table (ADR-0294).
 add_executable(test_model_key_follow_vst3 tests/test_key_follow_vst3.cpp)
 target_include_directories(test_model_key_follow_vst3 PRIVATE src)

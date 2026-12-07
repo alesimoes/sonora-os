@@ -26,7 +26,7 @@
     "config": {"threshold": 0},
     "default_mode": {"cases": [
       {"drive": 50, "bar_dbc": -90},
-      {"drive": 100, "bar_dbc": -90, "known_failing": "PR-2"}
+      {"drive": 100, "bar_dbc": -90}
     ]},
     "eco_dbc": -70,
     "eco_drives": [50, 100],

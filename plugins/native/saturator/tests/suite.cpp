@@ -478,8 +478,8 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
-// The previous default (standard quality), which the bars were set at; the
-// default itself is the zero-latency one and native_default_latency holds it.
+// Standard quality (also the default of a new instance), which the bars were
+// set at; pinned so a later default change cannot move them.
 static std::unique_ptr<Processor> pinned_saturator() {
     auto p = make_saturator();
     p->set_param(native::saturator::kQuality, 1.0f);
@@ -511,8 +511,8 @@ int saturator(const measure::Args& args) {
         latency.push_back({n + ", saturate", {{"quality", qf}, {"drive", 0.0f}}});
         latency.push_back({n + ", exciter", {{"quality", qf}, {"mode", 1.0f}, {"drive", 0.0f}}});
     }
-    latency.push_back({"off (default), saturate", {{"quality", 3.0f}, {"drive", 0.0f}}});
-    latency.push_back({"off (default), exciter", {{"quality", 3.0f}, {"mode", 1.0f}, {"drive", 0.0f}}});
+    latency.push_back({"off, saturate", {{"quality", 3.0f}, {"drive", 0.0f}}});
+    latency.push_back({"off, exciter", {{"quality", 3.0f}, {"mode", 1.0f}, {"drive", 0.0f}}});
     measure::check_latency(s, latency);
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

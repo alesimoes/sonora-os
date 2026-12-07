@@ -530,8 +530,8 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
-// The previous default (standard quality), which the bars were set at; the
-// default itself is the zero-latency one and native_default_latency holds it.
+// Standard quality (also the default of a new instance), which the bars were
+// set at; pinned so a later default change cannot move them.
 static std::unique_ptr<Processor> pinned_tape() {
     auto p = make_tape();
     p->set_param(native::tape::kQuality, 1.0f);
@@ -577,8 +577,8 @@ int tape(const measure::Args& args) {
         // samples by design, and a correlation on noise reads that as an offset.
         latency.push_back({n + ", motion on, wow 0, flutter 0, IEC", with(eqless, {{"motion", 1.0f}, {"wow", 0.0f}, {"flutter", 0.0f}, {"eq", 1.0f}})});
     }
-    latency.push_back({"off (default), motion off", {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}}});
-    latency.push_back({"off (default), motion on, wow 0, flutter 0",
+    latency.push_back({"off, motion off", {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}}});
+    latency.push_back({"off, motion on, wow 0, flutter 0",
                        {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}, {"motion", 1.0f}, {"wow", 0.0f}, {"flutter", 0.0f}}});
     measure::check_latency(s, latency);
     measure::check_nonfinite(s, golden);

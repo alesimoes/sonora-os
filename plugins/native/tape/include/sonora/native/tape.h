@@ -25,9 +25,9 @@
 //   changes the latency (a fixed delay that holds the swing), so it
 //   reconfigures; off, there is no delay at all.
 // - Quality: the oversampling of the nonlinearity (2x, 4x, 8x), with its
-//   latency; "off" (the default, index 3 so that saved sessions keep their
-//   index) runs at the session rate with no latency, and aliases more than
-//   eco. Reconfigures.
+//   latency. A new instance opens at standard (4x), ADR-0011 Amendment 5;
+//   "off" (index 3, appended so saved indices never move) runs at the session
+//   rate with no latency and aliases more than eco. Reconfigures.
 //
 // Not yet (planning/BACKLOG.md): tape hiss and the level of the machine's
 // own noise, print-through, bias and its own level as parameters, the

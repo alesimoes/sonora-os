@@ -30,9 +30,9 @@
 // - Mix: dry to wet in saturate mode; the amount of the exciter's added
 //   part in exciter mode.
 // - Quality: the oversampling of the curve (2x, 4x, 8x), with its
-//   latency; "off" (the default, index 3 so saved sessions keep their
-//   index) runs at the session rate with no latency and aliases more than
-//   eco. Reconfigures.
+//   latency. A new instance opens at standard (4x), ADR-0011 Amendment 5;
+//   "off" (index 3, appended so saved indices never move) runs at the session
+//   rate with no latency and aliases more than eco. Reconfigures.
 #pragma once
 
 #include <memory>

@@ -30,7 +30,10 @@ const ParamInfo kParams[kParamCount] = {
     {"tone", "Tone", Unit::Decibel, Taper::Linear, -12.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
+    // New instances open at standard (4x), ADR-0011 Amendment 5. A state
+    // that does not mention it was running off, the default before that.
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 4,
+     3.0f},
 };
 
 const Descriptor kDesc = {"org.sonora.saturator", "AS Saturator", "Distortion", 1, kParams, kParamCount, 1, 2, false};

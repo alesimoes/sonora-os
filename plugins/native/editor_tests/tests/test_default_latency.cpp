@@ -6,6 +6,11 @@
 // setting and report what they cost; a saved session keeps the setting it
 // was saved with.
 //
+// The four colour processors (tube, saturator, tape, mix bus) are the
+// exception (ADR-0011 Amendment 5): they open at 4x and report the
+// oversampler's latency, held here to the Amendment's figures. What a state
+// saved before that loads as is native_colour_quality_compat's.
+//
 // Three processors cannot be zero, and the test says so instead of skipping
 // them: the tuner (a pitch shifter's grain reach is its latency), the amp
 // (a capture at another rate than the session's goes through a resampler;
@@ -87,18 +92,14 @@ std::vector<Entry> zero_latency_processors() {
         {"imager", [] { return make_imager(); }},
         {"limiter", [] { return make_limiter(); }},
         {"mastering", [] { return make_mastering(); }},
-        {"mixbus", [] { return make_mixbus(); }},
         {"multiband", [] { return make_multiband(); }},
         {"opto", [] { return make_opto(); }},
         {"passiveeq", [] { return make_passiveeq(); }},
         {"phaser", [] { return make_phaser(); }},
         {"reverb", [] { return make_reverb(); }},
-        {"saturator", [] { return make_saturator(); }},
-        {"tape", [] { return make_tape(); }},
         {"transformer", [] { return make_transformer(); }},
         {"transient", [] { return make_transient(); }},
         {"tremolo", [] { return make_tremolo(); }},
-        {"tube", [] { return make_tube(); }},
         {"utility", [] { return make_utility(); }},
         {"varimu", [] { return make_varimu(); }},
         {"vocal_balance", [] { return make_vocal_balance(); }},
@@ -132,6 +133,45 @@ void defaults_measure_zero() {
         args.quality_path = SONORA_ANY_QUALITY_JSON;  // the check reads no bar; Suite wants a file
         sonora::measure::Suite s(e.name, e.make, args);
         sonora::measure::check_latency(s, {{"default", {}}});
+        expect(s.finish() == 0, std::string(e.name) + ": measured latency differs from reported at default");
+    }
+}
+
+// The colour processors' default: 4x, its latency reported exactly at every
+// rate and measured equal to it. 45 samples at 48 kHz and 76 at 44.1 kHz are
+// the Amendment's figures.
+void colour_defaults_report_4x() {
+    const std::vector<Entry> colour = {
+        {"tube", [] { return make_tube(); }},
+        {"saturator", [] { return make_saturator(); }},
+        {"tape", [] { return make_tape(); }},
+        {"mixbus", [] { return make_mixbus(); }},
+    };
+    for (const Entry& e : colour) {
+        for (double fs : kRates) {
+            for (std::uint32_t ch : {1u, 2u}) {
+                auto fresh = e.make();
+                auto standard = e.make();
+                for (std::uint32_t i = 0; i < standard->descriptor().param_count; ++i) {
+                    if (std::string(standard->descriptor().params[i].id) == "quality") standard->set_param(i, 1.0f);
+                }
+                expect(fresh->prepare(fs, 512, ch) && standard->prepare(fs, 512, ch), std::string(e.name) + ": prepare");
+                const std::uint32_t lat = fresh->latency();
+                if (ch == 2) std::printf("colour default (4x), %s, %.0f Hz: latency %u samples\n", e.name, fs, lat);
+                const std::string at = std::string(e.name) + " at default, " + std::to_string(static_cast<int>(fs)) + " Hz";
+                expect(lat > 0 && lat == standard->latency(), at + ": latency is not standard (4x)'s");
+                if (fs == 48000.0) expect(lat == 45, at + ": latency " + std::to_string(lat) + ", Amendment 5 says 45");
+                if (fs == 44100.0) expect(lat == 76, at + ": latency " + std::to_string(lat) + ", Amendment 5 says 76");
+            }
+        }
+        sonora::measure::Args args;
+        args.quality_path = SONORA_ANY_QUALITY_JSON;
+        sonora::measure::Suite s(e.name, e.make, args);
+        // Tape at 30 in/s with the bump off, as its own suite measures it: the
+        // head's low-frequency group delay is shaping, not latency.
+        sonora::measure::Config c;
+        if (std::string(e.name) == "tape") c = {{"speed", 2.0f}, {"bump", 0.0f}};
+        sonora::measure::check_latency(s, {{"default (4x)", c}});
         expect(s.finish() == 0, std::string(e.name) + ": measured latency differs from reported at default");
     }
 }
@@ -181,8 +221,7 @@ void explicit_modes_report_latency() {
 }
 
 // The price of "off" on the four oversampled colour processors, reported
-// (not barred: the default trades aliasing for zero latency, and the modes
-// above it keep their -90 dBc bars in their own suites): non-harmonic energy
+// (not barred; the default's bars are native_valve_harness's): non-harmonic energy
 // of a hot 9 kHz tone at 48 kHz, each quality, in dBc.
 void report_off_aliasing() {
     struct Row {
@@ -234,8 +273,8 @@ void inherent_latency() {
     }
 }
 
-// Sessions keep what they had: values are saved explicitly, so the new
-// defaults never reach a saved one; a parameter added later takes the value
+// Sessions keep what they had: a state's explicit values are never
+// overridden by a new default; a parameter added later takes the value
 // the old session ran with (ParamInfo::absent_value).
 void saved_sessions_keep_their_settings() {
     std::string err;
@@ -264,6 +303,7 @@ void saved_sessions_keep_their_settings() {
 int main() {
     defaults_report_zero();
     defaults_measure_zero();
+    colour_defaults_report_4x();
     explicit_modes_report_latency();
     inherent_latency();
     report_off_aliasing();
