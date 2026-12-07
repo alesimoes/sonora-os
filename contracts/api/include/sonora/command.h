@@ -586,6 +586,29 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // the texts that header defines.
         {"plugin.file.set", CommandTarget::None, "Load a file into a plug-in's file slot", true},
         {"plugin.file.get", CommandTarget::None, "Say which files a plug-in's slots hold"},
+        // Protocol 121 (ADR-0358, api/unused_media.h): only an engine
+        // announcing "session.unused_media" runs them; arguments and replies
+        // are the texts that header defines.
+        {"session.unused.scan", CommandTarget::None, "List the audio files no reader uses"},
+        {"session.unused.page", CommandTarget::None,
+         "Read the next page of the unused audio list", true},
+        {"session.unused.remove", CommandTarget::None,
+         "Move scanned unused audio into the session trash", true},
+        {"session.trash.list", CommandTarget::None, "List the session trash's batches"},
+        {"session.trash.restore", CommandTarget::None,
+         "Put a session trash batch back where it was", true},
+        {"session.trash.purge", CommandTarget::None,
+         "Delete the named session trash batches for good", true},
+        // ADR-0358's interface side: the dialog, the trash window, and the
+        // tracks nothing uses deleted as one undoable track delete.
+        {"session.remove_unused_audio", CommandTarget::None,
+         "Open Remove Unused Audio: preview and move unused files to the session trash", false,
+         CommandDomain::Interface},
+        {"window.session_trash", CommandTarget::None, "Show or hide the Session Trash window",
+         false, CommandDomain::Interface},
+        {"edit.remove_unused_tracks", CommandTarget::None,
+         "Delete every track with no clip, armed input, send or automation", false,
+         CommandDomain::Interface},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter
