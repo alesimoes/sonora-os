@@ -186,7 +186,12 @@ void PluginScanner::Worker::store(const Key& k, pr::Record r, const std::string&
     // Run-only: a plugin not installed has no bundle to be cached under
     // (a rescan forgets it), nor has a blocked one whose bundle no
     // enumeration named.
-    if (chain_asked.erase(k)) urgent = true;
+    // A chain waits on this answer, and what it reads beyond the record
+    // (the file slots plugin.file.get serves) comes only from
+    // rebuild_api(): left to the scan's end, a loaded insert waited on
+    // the probe of every installed plugin.
+    const bool asked = chain_asked.erase(k) > 0;
+    if (asked) urgent = true;
     std::string bundle = r.bundle.empty() ? bundle_hint : r.bundle;
     // A record the engine wrote (Blocked) says no more than the key: a
     // Windows plug-in that hung is still shown as one.
@@ -194,6 +199,7 @@ void PluginScanner::Worker::store(const Key& k, pr::Record r, const std::string&
     if (r.outcome == pr::Outcome::NotInstalled || bundle.empty()) {
         run_only[k] = std::move(r);
         publish_wanted = true;
+        if (asked) rebuild_api();
         return;
     }
     run_only.erase(k);
@@ -213,6 +219,7 @@ void PluginScanner::Worker::store(const Key& k, pr::Record r, const std::string&
     b.plugins.push_back(std::move(r));
     dirty = true;
     publish_wanted = true;
+    if (asked) rebuild_api();
 }
 
 }  // namespace sonora
