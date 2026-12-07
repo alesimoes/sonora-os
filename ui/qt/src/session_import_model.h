@@ -43,6 +43,14 @@ public:
                                             const session_files::CopyProgressFn& progress,
                                             session_files::CopyReport& report,
                                             const std::string& destination) = 0;
+    // Marks `destination` as being written from before the first file until
+    // end_writing(), after the sources are applied or the copy abandoned, so
+    // Remove Unused Audio leaves the copies alone (session_writers.h). False,
+    // with `why`, when the session cannot be marked: nothing is copied then.
+    virtual bool begin_writing(const std::string& /*destination*/, std::string& /*why*/) {
+        return true;
+    }
+    virtual void end_writing() {}
 };
 
 class ImportApplier {

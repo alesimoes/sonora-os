@@ -23,6 +23,7 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -124,6 +125,9 @@ struct BroughtIn {
     std::vector<model::Member> ops;
     std::map<model::Id, model::Id> remap;
     model::Id next_id = 1;
+    // Held while the copies wait for their AddSources (session_writers.h):
+    // released when the paste has been sent, or refused.
+    std::shared_ptr<void> writing;
 };
 using BringInFn = std::function<bool(const model::Snapshot& dest,
                                      const std::vector<model::Source>& sources,

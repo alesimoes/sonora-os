@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "sonora/media_folder_disk.h"
+#include "sonora/session_files/session_writers.h"
 
 namespace sonora {
 
@@ -57,6 +58,15 @@ bool UnusedMediaService::is_command(const std::string& c) {
 
 bool UnusedMediaService::handle(const std::string& command, const std::string& argument, bool& ok,
                                 std::string& text) {
+    // Held for the whole command, so a copy cannot start between the look
+    // for writers and the last rename.
+    session_files::SessionWritersGate gate;
+    writers_busy_ = false;
+    if (command == api::kCommandScanUnusedMedia || command == api::kCommandRemoveUnusedMedia ||
+        command == api::kCommandRestoreTrash) {
+        const std::string folder = deps_.folder();
+        writers_busy_ = !folder.empty() && !gate.acquire(folder);
+    }
     if (command == api::kCommandScanUnusedMedia) {
         text = argument.empty() ? scan(ok) : refused(UnusedMediaRefusal::BadArgument, ok);
     } else if (command == api::kCommandUnusedMediaPage) {
@@ -77,7 +87,7 @@ bool UnusedMediaService::handle(const std::string& command, const std::string& a
 
 UnusedMediaRefusal UnusedMediaService::state_refusal() const {
     if (deps_.recording()) return UnusedMediaRefusal::Recording;
-    if (deps_.busy() || deps_.folder().empty()) return UnusedMediaRefusal::Busy;
+    if (writers_busy_ || deps_.busy() || deps_.folder().empty()) return UnusedMediaRefusal::Busy;
     return UnusedMediaRefusal::None;
 }
 

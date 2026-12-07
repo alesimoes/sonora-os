@@ -5,6 +5,7 @@
 
 #include "edit_controller.h"
 #include "model_access.h"
+#include "sonora/session_files/session_writers.h"
 #include "sonora/wav_reader.h"
 #include "stem_track_importer.h"
 
@@ -60,8 +61,13 @@ bool StemSplitController::start() {
         return false;
     }
     importer_ = std::move(cap.importer);
+    writing_ = std::move(cap.writing);
     const bool ok = model_.start(std::move(cap.audio), cap.dest_dir, *importer_);
-    if (ok) timer_.start();
+    if (ok) {
+        timer_.start();
+    } else {
+        writing_.reset();
+    }
     emit changed();
     return ok;
 }
@@ -84,6 +90,7 @@ Phase StemSplitController::finishNow() {
     timer_.stop();
     const Phase p = model_.finish();
     importer_.reset();
+    writing_.reset();
     emit changed();
     if (p == Phase::Done) emit split(model_.tracks_added());
     return p;
@@ -145,6 +152,9 @@ StemSplitController::Capture session_stem_capture(EditController& ctl,
             return false;
         }
         if (!read_region(*r, dir + "/" + src->path, cap.audio, why)) return false;
+        auto mark = std::make_shared<session_files::SessionWriterMark>();
+        if (!mark->begin(dir, why)) return false;
+        cap.writing = std::move(mark);
         cap.audio.name = r->name;
         cap.dest_dir = dir + "/Audio Files";
         cap.importer = std::make_unique<StemTrackImporter>(

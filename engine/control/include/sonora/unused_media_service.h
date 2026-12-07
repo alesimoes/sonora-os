@@ -61,6 +61,10 @@ private:
     SessionTrash trash_;
     Kept kept_;   // token 0: none
     uint64_t next_token_;
+    // Set by handle() for a scan, a remove or a restore: a writer outside
+    // the engine (session_writers.h) has files in Audio Files no source
+    // names yet.
+    bool writers_busy_ = false;
 
     UnusedScan scan_now(const std::string& folder);
     std::string scan(bool& ok);

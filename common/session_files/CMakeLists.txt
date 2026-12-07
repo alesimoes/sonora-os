@@ -5,7 +5,7 @@
 # thread.
 add_library(sonora_session_files STATIC src/session_folder.cpp src/session_import.cpp
             src/session_import_plan_ops.cpp src/session_import_copy.cpp src/session_plugin_verify.cpp
-            src/paste_sources.cpp src/tonematch_assets.cpp
+            src/paste_sources.cpp src/session_writers.cpp src/tonematch_assets.cpp
             src/tonematch_asset_kinds.cpp src/tonematch_plugin_files.cpp)
 target_include_directories(sonora_session_files PUBLIC include)
 target_link_libraries(sonora_session_files PUBLIC sonora_model PRIVATE sonora_platform sonora_sha256)
@@ -39,6 +39,12 @@ if(UNIX)
   add_executable(test_session_import_copy tests/test_session_import_copy.cpp)
   target_link_libraries(test_session_import_copy PRIVATE sonora_session_files)
   add_test(NAME session_import_copy COMMAND test_session_import_copy)
+
+  # Writers outside the engine (ADR-0358, update of 2026-12-07): flock, a
+  # forked writer killed while it holds its mark, so POSIX's.
+  add_executable(test_session_writers tests/test_session_writers.cpp)
+  target_link_libraries(test_session_writers PRIVATE sonora_session_files)
+  add_test(NAME session_writers COMMAND test_session_writers)
 
   add_executable(test_session_folder tests/test_session_folder.cpp)
   target_include_directories(test_session_folder PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)

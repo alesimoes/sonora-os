@@ -38,10 +38,10 @@ Item {
     }
     Connections {
         target: overlay.session
-        function onRemoveUnusedTracksRequested(names, argument) {
+        function onRemoveUnusedTracksRequested(names, ids, ticked) {
             if (overlay.media) overlay.media.close()
             if (overlay.trash) overlay.trash.close()
-            tracks.show(names, argument)
+            tracks.show(names, ids, ticked)
         }
         function onSessionOpened() { tracks.asking = false }
     }

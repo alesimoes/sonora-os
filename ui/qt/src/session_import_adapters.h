@@ -11,6 +11,7 @@
 #include "edit_controller.h"
 #include "session_import_model.h"
 #include "sonora/model/session_file.h"
+#include "sonora/session_files/session_writers.h"
 
 namespace sonora::ui {
 
@@ -35,6 +36,13 @@ public:
                                     const session_files::CopyProgressFn& progress,
                                     session_files::CopyReport& report,
                                     const std::string& destination) override;
+    bool begin_writing(const std::string& destination, std::string& why) override {
+        return mark_.begin(destination, why);
+    }
+    void end_writing() override { mark_.end(); }
+
+private:
+    session_files::SessionWriterMark mark_;
 };
 
 class ControllerImportApplier : public ImportApplier {

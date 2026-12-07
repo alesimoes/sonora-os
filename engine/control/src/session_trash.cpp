@@ -341,18 +341,30 @@ UnusedMediaRefusalInfo SessionTrash::purge(const std::string& folder,
         }
     }
     uint64_t done = 0;
+    UnusedMediaRefusalInfo left;
     for (const std::string& b : batches) {
         std::string failed;
-        if (!unlink_trash_batch((trash / b).string(), done, failed)) {
+        std::string other;
+        if (!unlink_trash_batch((trash / b).string(), done, failed, other)) {
             const std::string rel =
                 failed.empty() ? std::string(kSessionTrashDir) + "/" + b
                                : fs::path(failed).lexically_relative(folder).generic_string();
             return refusal(UnusedMediaRefusal::IoError, rel, b, done);
         }
+        if (!other.empty() && left.file.empty()) {
+            left = refusal(UnusedMediaRefusal::IoError,
+                           fs::path(other).lexically_relative(folder).generic_string(), b);
+        }
     }
     std::string unsynced;
     sync_all(folder, {trash.string()}, unsynced);
     if (!unsynced.empty()) return refusal(UnusedMediaRefusal::IoError, unsynced, {}, done);
+    // Something the purge did not put there and so did not delete: named,
+    // so the operator sees why the batch is still listed.
+    if (!left.file.empty()) {
+        left.done = done;
+        return left;
+    }
     return {};
 }
 

@@ -304,6 +304,17 @@ int which_tracks() {
     e.tracks.push_back(track([](m::TrackEdit&) {}));   // armed
     const std::vector<int> rows = unused_track_rows(e, {false, false, false, false, true});
     CHECK(rows == std::vector<int>{0});
+    // Offered, but unticked: plug-ins, or the input monitored.
+    m::TrackEdit plain;
+    CHECK(unused_track_ticked(plain, nullptr));
+    m::TrackEdit plugged;
+    plugged.inserts.emplace_back();
+    CHECK(!unused_track_ticked(plugged, nullptr));
+    m::TrackMix monitored;
+    monitored.monitor = m::MonitorMode::Input;
+    CHECK(!unused_track_ticked(plain, &monitored));
+    m::TrackMix automatic;
+    CHECK(unused_track_ticked(plain, &automatic));
     return 0;
 }
 
@@ -402,6 +413,7 @@ int window(bool with_capability) {
     QQuickItem* panel = named(root, QStringLiteral("unusedTracksPanel"));
     CHECK(panel != nullptr && panel->isVisible() && model.textEntry());
     CHECK(panel->property("names").toStringList().size() == 2 && tracks() == 3);
+    CHECK(panel->property("tickedCount").toInt() == 2);
     CHECK(QMetaObject::invokeMethod(panel, "accept"));
     CHECK(tracks() == 1 && !panel->isVisible() && !model.textEntry());
     model.invoke(QStringLiteral("edit.undo"), -1);

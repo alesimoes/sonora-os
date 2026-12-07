@@ -8,6 +8,7 @@
 // take in flight or a pending save refuses; a token is stale after an
 // edit, a new session, a changed file or a session file that names the
 // file since, and is spent by one remove.
+#include <atomic>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -19,6 +20,8 @@
 #include "sonora/model/operations.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
+#include "sonora/session_files/session_import_copy.h"
+#include "sonora/session_files/session_writers.h"
 #include "sonora/unused_media_service.h"
 
 static int failures = 0;
@@ -305,6 +308,69 @@ void test_stale_tokens() {
     CHECK(fs::exists(rig.dir / "Audio Files" / "x.wav"));
 }
 
+// The review's copy race: Import Session Data copies its files one by one
+// from the interface's process and names them only after the last. The
+// copier is stopped between its two files, and again after both but before
+// its sources are applied: neither a scan nor a remove may see the copies.
+void test_outside_writer_refuses() {
+    Rig rig("sonora_unused_media_writer");
+    const fs::path from = rig.dir.parent_path() / "sonora_unused_media_writer_source";
+    std::error_code ec;
+    fs::remove_all(from, ec);
+    write(from / "Audio Files" / "a.wav", "first");
+    write(from / "Audio Files" / "b.wav", "second");
+    write(rig.dir / "Audio Files" / "old.wav", "old");
+    api::UnusedMediaPage before = rig.scan();
+    CHECK(before.count == 1 && before.token != 0);
+
+    session_files::ImportPlan plan;
+    for (const char* f : {"a.wav", "b.wav"}) {
+        session_files::FileCopy c;
+        c.source_path = (from / "Audio Files" / f).string();
+        c.dest_path = std::string("Audio Files/") + f;
+        plan.copies.push_back(c);
+    }
+    session_files::SessionWriterMark mark;
+    std::string why;
+    CHECK(mark.begin(rig.dir.string(), why));
+    std::atomic<bool> cancel{false};
+    bool stopped = false;
+    std::string text;
+    session_files::CopyReport report;
+    session_files::CopyOptions copy_only;
+    copy_only.hard_links = false;
+    const auto between = [&](const session_files::CopyProgress& p) {
+        if (stopped || p.files_done != 1) return;
+        if (!fs::exists(rig.dir / "Audio Files" / "a.wav") || fs::exists(rig.dir / "Audio Files" / "b.wav")) {
+            return;
+        }
+        stopped = true;
+        CHECK(rig.scan().refusal == UnusedMediaRefusal::Busy);
+        CHECK(!rig.remove(before.token, 0, 1, text));
+        CHECK(rig.refusal(text).reason == UnusedMediaRefusal::Busy);
+    };
+    CHECK(session_files::perform_copies(plan, rig.dir.string(), cancel, between, report, copy_only) ==
+          session_files::CopyOutcome::Done);
+    CHECK(stopped);
+    // Both in place, not yet named.
+    CHECK(rig.scan().refusal == UnusedMediaRefusal::Busy);
+    CHECK(fs::exists(rig.dir / "Audio Files" / "old.wav"));
+
+    rig.doc = std::make_unique<model::Document>(
+        with_sources({"Audio Files/pool.wav", "Audio Files/a.wav", "Audio Files/b.wav"}));
+    mark.end();
+    const api::UnusedMediaPage after = rig.scan();
+    CHECK(after.refusal == UnusedMediaRefusal::None);
+    CHECK(paths(after) == std::vector<std::string>{"Audio Files/old.wav"});
+
+    // While the engine holds the gate, a writer is refused rather than racing it.
+    session_files::SessionWritersGate gate;
+    CHECK(gate.acquire(rig.dir.string()));
+    session_files::SessionWriterMark late;
+    CHECK(!late.begin(rig.dir.string(), why) && !why.empty());
+    fs::remove_all(from, ec);
+}
+
 }  // namespace
 
 int main() {
@@ -312,6 +378,7 @@ int main() {
     test_undone_take_is_kept();
     test_refusals();
     test_stale_tokens();
+    test_outside_writer_refuses();
     if (failures == 0) std::printf("unused_media_service: ok\n");
     return failures == 0 ? 0 : 1;
 }

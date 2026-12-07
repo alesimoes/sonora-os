@@ -238,6 +238,32 @@ void test_trash_full() {
     fs::remove_all(s);
 }
 
+// A purge unlinks what its manifest lists and nothing else: a file put into
+// the batch folder by hand stays, the batch stays listed, and the refusal
+// names the file.
+void test_purge_spares_unlisted_files() {
+    const fs::path s = fresh("sonora_trash_unlisted");
+    write(s / "Audio Files" / "gone.wav", "gone");
+    uint64_t ms = 1000;
+    SessionTrash trash(fixed_clock(&ms));
+    api::UnusedMediaRemoved out;
+    CHECK(trash.move(s.string(), {entry("Audio Files/gone.wav", 4)}, out).reason ==
+          UnusedMediaRefusal::None);
+    const fs::path batch = s / "Trash" / out.batch;
+    write(batch / "Audio Files" / "mine.wav", "mine");
+    write(batch / "notes.txt", "notes");
+    const api::UnusedMediaRefusalInfo r = trash.purge(s.string(), {out.batch});
+    CHECK(r.reason == UnusedMediaRefusal::IoError && r.batch == out.batch && r.done == 1);
+    CHECK(r.file == "Trash/" + out.batch + "/Audio Files/mine.wav");
+    CHECK(!fs::exists(batch / "Audio Files" / "gone.wav"));
+    CHECK(read(batch / "Audio Files" / "mine.wav") == "mine");
+    CHECK(read(batch / "notes.txt") == "notes");
+    api::TrashList l;
+    std::string why;
+    CHECK(trash.list(s.string(), l, why) && l.batches.size() == 1 && l.batches[0].files == 0);
+    fs::remove_all(s);
+}
+
 }  // namespace
 
 int main() {
@@ -248,6 +274,7 @@ int main() {
     test_confined_and_no_symlinks();
     test_restore_conflict_and_tampered_manifest();
     test_trash_full();
+    test_purge_spares_unlisted_files();
     if (failures == 0) std::printf("session_trash: ok\n");
     return failures == 0 ? 0 : 1;
 }

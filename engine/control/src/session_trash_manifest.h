@@ -38,10 +38,13 @@ bool trash_head_sha256(const std::string& path, std::string& out);
 // After a restore: the manifest and the empty folders go; anything else
 // left keeps the batch, with an empty manifest, so it stays listed.
 void remove_trash_batch_if_empty(const std::string& dir);
-// Unlinks every file of the batch folder (symlinks as links, never
-// followed), the manifest last, then its folders. `done` counts the files
-// unlinked; on failure `failed` names the entry and the manifest lists
-// what is left.
-bool unlink_trash_batch(const std::string& dir, uint64_t& done, std::string& failed);
+// Unlinks the files the batch's manifest lists, each still a regular file
+// under its media folder, then the manifest and the empty folders. Nothing
+// else is unlinked: a file the manifest does not list keeps the batch (with
+// an empty manifest) and the first is named in `left`. `done` counts the
+// files unlinked; on failure `failed` names the entry and the manifest
+// lists what is left.
+bool unlink_trash_batch(const std::string& dir, uint64_t& done, std::string& failed,
+                        std::string& left);
 
 }  // namespace sonora

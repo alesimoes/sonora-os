@@ -50,6 +50,23 @@ struct FakePlanner : ImportPlanner {
 struct FakeCopier : ImportCopier {
     CopyOutcome result = CopyOutcome::Done;
     int calls = 0;
+    bool can_mark = true;
+    bool writing = false;
+    // How many sources were applied while the mark was still held.
+    int applied_while_marked = 0;
+    const int* applied = nullptr;
+    bool begin_writing(const std::string&, std::string& why) override {
+        if (!can_mark) {
+            why = "Remove Unused Audio is working on this session";
+            return false;
+        }
+        writing = true;
+        return true;
+    }
+    void end_writing() override {
+        if (writing && applied != nullptr) applied_while_marked = *applied;
+        writing = false;
+    }
     CopyOutcome copy(const ImportPlan&, const std::atomic<bool>&, const CopyProgressFn&,
                      CopyReport& report, const std::string&) override {
         ++calls;
@@ -120,8 +137,12 @@ int main(int argc, char** argv) {
     m.toggle(3);
     m.toggle(1);
     m.setMarkers(true);
+    copier.applied = &applier.applied;
     CHECK(m.startImport());
+    CHECK(copier.writing);
     CHECK(m.finishNow());
+    // The mark is held until the sources are applied, then released.
+    CHECK(!copier.writing && copier.applied_while_marked == 1);
     CHECK(planner.seen.tracks == std::vector<model::Id>({3, 1}));
     CHECK(planner.seen.markers && planner.seen.source_folder == "/src");
     CHECK(applier.applied == 1);
@@ -136,7 +157,15 @@ int main(int argc, char** argv) {
     copier.result = CopyOutcome::Cancelled;
     CHECK(m.startImport());
     m.finishNow();
-    CHECK(applier.applied == 1);
+    CHECK(applier.applied == 1 && !copier.writing);
+
+    // The engine is removing unused audio: refused before any copy.
+    copier.result = CopyOutcome::Done;
+    copier.can_mark = false;
+    const int unmarked = copier.calls;
+    CHECK(!m.startImport());
+    CHECK(copier.calls == unmarked && m.refusal().contains("Remove Unused Audio"));
+    copier.can_mark = true;
 
     planner.plan_ok = false;
     const int before = copier.calls;

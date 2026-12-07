@@ -124,7 +124,9 @@ sonora_ui_library(sonora_ui_edit SOURCES
 if(NOT TARGET sonora_ui_edit_tools)
   add_subdirectory(${CMAKE_SOURCE_DIR}/ui/edit_tools ${CMAKE_BINARY_DIR}/ui/edit_tools)
 endif()
-target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools)
+# common/session_files for the mark Import Audio holds while it writes
+# (session_writers.h).
+target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools sonora_session_files)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp

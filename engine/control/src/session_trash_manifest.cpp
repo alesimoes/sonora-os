@@ -9,6 +9,7 @@
 
 #include "sonora/api/unused_media.h"
 #include "sonora/json/json.h"
+#include "sonora/media_folder_disk.h"
 #include "sonora/media_references.h"
 #include "sonora/platform/file.h"
 #include "sonora/session_trash.h"
@@ -183,56 +184,53 @@ void remove_trash_batch_if_empty(const std::string& dir) {
     fs::remove(dir, ec);
 }
 
-bool unlink_trash_batch(const std::string& dir, uint64_t& done, std::string& failed) {
+bool unlink_trash_batch(const std::string& dir, uint64_t& done, std::string& failed,
+                        std::string& left) {
     TrashManifest m;
     std::string why;
-    const bool has_manifest = read_trash_manifest(dir, m, why);
-    std::vector<fs::path> files;
-    std::vector<fs::path> dirs;
+    if (!read_trash_manifest(dir, m, why)) {
+        failed = dir;
+        return false;
+    }
+    std::vector<TrashManifest::Item> items = m.items;
+    std::sort(items.begin(), items.end(),
+              [](const TrashManifest::Item& a, const TrashManifest::Item& b) { return a.path < b.path; });
     std::error_code ec;
+    for (const TrashManifest::Item& item : items) {
+        const fs::path f = fs::path(dir) / item.path;
+        if (!lexists(f)) continue;
+        // A manifest path that leaves the media folders, or an entry that is
+        // no longer the regular file moved there, is not unlinked: it stays,
+        // named below.
+        if (!plain_media_file(dir, item.path, why)) continue;
+        if (!fs::remove(f, ec) || ec) {
+            failed = f.string();
+            std::vector<TrashManifest::Item> rest;
+            for (const TrashManifest::Item& i : m.items) {
+                if (lexists(fs::path(dir) / i.path)) rest.push_back(i);
+            }
+            m.items = std::move(rest);
+            write_trash_manifest(dir, m, why);
+            return false;
+        }
+        ++done;
+    }
+    std::vector<fs::path> others;
     for (fs::recursive_directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec)) {
         std::error_code type;
-        const fs::file_status s = it->symlink_status(type);
-        if (fs::is_directory(s)) {
-            dirs.push_back(it->path());
-        } else if (!manifest_entry(it)) {
-            files.push_back(it->path());
+        if (!fs::is_directory(it->symlink_status(type)) && !manifest_entry(it)) {
+            others.push_back(it->path());
         }
     }
     if (ec) {
         failed = dir;
         return false;
     }
-    std::sort(files.begin(), files.end());
-    for (const fs::path& f : files) {
-        if (!fs::remove(f, ec) || ec) {
-            failed = f.string();
-            if (has_manifest) {
-                std::vector<TrashManifest::Item> rest;
-                for (const TrashManifest::Item& item : m.items) {
-                    if (lexists(fs::path(dir) / item.path)) rest.push_back(item);
-                }
-                m.items = std::move(rest);
-                write_trash_manifest(dir, m, why);
-            }
-            return false;
-        }
-        ++done;
-    }
-    fs::remove(fs::path(dir) / kTrashManifest, ec);
-    fs::remove(fs::path(dir) / (std::string(kTrashManifest) + ".tmp"), ec);
-    std::sort(dirs.begin(), dirs.end(),
-              [](const fs::path& a, const fs::path& b) { return a.native().size() > b.native().size(); });
-    for (const fs::path& d : dirs) {
-        if (!fs::remove(d, ec) || ec) {
-            failed = d.string();
-            return false;
-        }
-    }
-    if (!fs::remove(dir, ec) || ec) {
-        failed = dir;
-        return false;
-    }
+    std::sort(others.begin(), others.end());
+    if (!others.empty()) left = others.front().string();
+    // The manifest and the empty folders go; a folder with anything else in
+    // it stays, listed with an empty manifest.
+    remove_trash_batch_if_empty(dir);
     return true;
 }
 

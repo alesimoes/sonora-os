@@ -26,6 +26,7 @@
 
 #include "edit_controller.h"
 #include "sonora/audio_import.h"
+#include "sonora/session_files/session_writers.h"
 
 namespace sonora::ui {
 
@@ -103,6 +104,8 @@ private:
 
     void run();
     void discard_files();
+    // Idle, and the session no longer marked as being written.
+    void go_idle();
     bool commit_onto_track(std::string& why);
 
     EditController& ctl_;
@@ -120,6 +123,8 @@ private:
     std::atomic<std::size_t> item_index_{0};
     std::string failure_;
     Layout layout_;
+    // Held from start() until the files are placed or deleted.
+    session_files::SessionWriterMark writing_;
 };
 
 }  // namespace sonora::ui

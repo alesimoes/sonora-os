@@ -26,4 +26,8 @@ std::vector<int> unused_track_rows(const model::EditState& edit, const std::vect
     return rows;
 }
 
+bool unused_track_ticked(const model::TrackEdit& t, const model::TrackMix* mix) {
+    return t.inserts.empty() && (mix == nullptr || mix->monitor != model::MonitorMode::Input);
+}
+
 }  // namespace sonora::ui

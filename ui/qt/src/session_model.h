@@ -1019,9 +1019,11 @@ signals:
     // track.delete on tracks that hold clips: the window asks `prompt` and
     // sends track.delete again, with the argument "confirmed", on Delete.
     void deleteTracksRequested(int track, const QString& prompt);
-    // edit.remove_unused_tracks: the window shows `names` and, on Remove,
-    // sends the command again with `argument`.
-    void removeUnusedTracksRequested(const QStringList& names, const QString& argument);
+    // edit.remove_unused_tracks: the window shows `names`, each ticked as
+    // `ticked` says (a bool per row), and on Remove sends the command again
+    // with "confirmed:" and the `ids` of the rows still ticked.
+    void removeUnusedTracksRequested(const QStringList& names, const QStringList& ids,
+                                     const QVariantList& ticked);
     void inputOfferChanged();
     // track.playlist_rename without a name: the window asks, offering the
     // active playlist's.

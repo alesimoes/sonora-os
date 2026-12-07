@@ -104,12 +104,17 @@ bool SessionImportModel::startImport() {
     for (const auto& s : plan_.dropped) lines << QString::fromStdString(s);
     for (const auto& s : plan_.approximated) lines << QString::fromStdString(s);
     notes_ = lines.join('\n');
+    const std::string destination = applier_.destination();
+    std::string why;
+    if (!copier_.begin_writing(destination, why)) {
+        setRefusal(QString::fromStdString("Import Session Data: " + why + "; nothing was imported."));
+        return false;
+    }
     setRefusal(QString());
     cancel_ = false;
     progress_ = 0;
     running_ = true;
     report_ = {};
-    const std::string destination = applier_.destination();
     job_ = std::async(std::launch::async, [this, destination] {
         return copier_.copy(plan_, cancel_, [this](const session_files::CopyProgress& p) {
             progress_ = p.bytes_total ? static_cast<int>(p.bytes_done * 100 / p.bytes_total) : 100;
@@ -127,6 +132,8 @@ bool SessionImportModel::finishNow() {
     running_ = false;
     emit busyChanged();
     conclude(outcome);
+    // Only now: the copies are named by applied sources, or deleted.
+    copier_.end_writing();
     return outcome == CopyOutcome::Done && refusal_.isEmpty();
 }
 

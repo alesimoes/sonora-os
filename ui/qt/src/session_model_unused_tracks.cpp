@@ -4,6 +4,7 @@
 // asked to show the tracks that would go; "confirmed:<ids>" deletes those of
 // them that are still unused, as one undo step.
 #include <QStringList>
+#include <QVariantList>
 
 #include "session_model.h"
 #include "session_model_support.h"
@@ -47,15 +48,21 @@ void SessionModel::askRemoveUnusedTracks() {
                                  : 0;
     rows.resize(rows.size() - more);
     QStringList names;
-    std::string argument = kConfirmed;
+    QStringList ids;
+    QVariantList ticked;
+    const model::MixState& mix = ctl_.snapshot().mix;
     for (const int r : rows) {
         const model::TrackEdit& t = *edit.tracks[static_cast<std::size_t>(r)];
+        const model::TrackMix* m = mix.find(t.id);
+        const bool monitored = m != nullptr && m->monitor == model::MonitorMode::Input;
         names << QString::fromStdString(t.name) +
-                     (t.inserts.empty() ? QString() : QStringLiteral("  (has plug-ins)"));
-        argument += std::to_string(t.id) + ",";
+                     (t.inserts.empty() ? QString() : QStringLiteral("  (has plug-ins)")) +
+                     (monitored ? QStringLiteral("  (input monitored)") : QString());
+        ids << QString::number(t.id);
+        ticked << unused_track_ticked(t, m);
     }
     if (more > 0) names << QStringLiteral("%1 more: run the command again").arg(more);
-    emit removeUnusedTracksRequested(names, QString::fromStdString(argument));
+    emit removeUnusedTracksRequested(names, ids, ticked);
 }
 
 bool SessionModel::removeUnusedTracks(const std::string& argument, std::string& why) {
