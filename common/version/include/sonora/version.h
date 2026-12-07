@@ -14,8 +14,9 @@ namespace sonora::version {
 inline constexpr const char* kProductName = "Sonora";
 inline constexpr const char* kLicenseSpdx = "GPL-3.0-or-later";
 
-// "1.2.3+4.gabc" from the last v* tag, "0.0.0+g<sha>" before any tag,
-// SONORA_VERSION when the build names one, "0.0.0+unknown" without git.
+// "1.2.3+4.gabc" from the last v* tag, "0.0.1+<AAAAMMDDhhmmss>.g<sha9>"
+// (committer time, UTC) before any tag, SONORA_VERSION when the build names
+// one, "0.0.0+unknown" without git.
 const char* version();
 // "AAAAMMDD.<sha9>", "-dirty" with uncommitted changes; the commit's date,
 // so two builds of one commit share it. "unknown" without git.

@@ -48,6 +48,12 @@ Debian trixie; on another distro the dependency list in the `.deb` is that distr
     tools/package.sh
     sudo apt install ./dist/sonora_*.deb
 
+Before the first release tag the version is
+`0.0.1+<commit time, UTC, AAAAMMDDhhmmss>.g<commit>`, so `apt` installs a newer
+commit as an upgrade. It comes from the commit, not the clock: rebuilding one
+commit, with or without local changes, gives the same version, and `apt` needs
+`--reinstall` to replace it.
+
 ## Log out and log in again
 
 Installing adds your user to the `audio` group and installs a limits file that

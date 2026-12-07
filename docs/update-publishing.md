@@ -26,6 +26,9 @@ never checks either.
 
 ## Every release
 
+The first release tag must be `v0.0.2` or higher: untagged builds are versioned
+`0.0.1+<commit time>.g<commit>`, which `apt` ranks above a plain `0.0.1`.
+
 1. Build the release packages (`release-packages.yml` or `tools/build-deb.sh`).
 2. Stage and sign the manifest:
 
