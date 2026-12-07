@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "trim_text.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -48,6 +49,19 @@ std::size_t TrimSatHistory::sustained() const {
     for (std::size_t i = 0; i < 32; ++i)
         if (bar_sustained(i)) ++n;
     return n;
+}
+
+std::size_t trim_bars_at_range(const std::vector<float>& applied, double range_db, std::size_t bars) {
+    if (!(range_db > 0.0)) return 0;
+    const std::size_t n = std::min<std::size_t>({applied.size(), bars, 32});
+    std::size_t held = 0;
+    for (std::size_t i = 0; i < n; ++i)
+        if (std::isfinite(applied[i]) && std::fabs(static_cast<double>(applied[i])) >= range_db - kTrimPinMargin) ++held;
+    return held;
+}
+
+std::string trim_at_range_text(std::size_t count, std::size_t bars) {
+    return "at range " + std::to_string(count) + "/" + std::to_string(bars);
 }
 
 std::string trim_db_text(double db) {

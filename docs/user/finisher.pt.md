@@ -22,11 +22,14 @@ não é corrigido com mais força: vira uma dica dizendo o que arrumar na mix.
    dúvida).
 2. Toque o trecho mais forte por dez segundos: as correções assentam em
    cerca de três.
-3. Compare com **A/B** (bypass) e ligue **A/B match**, para o lado mais
-   alto não ganhar a comparação.
+3. Compare com **A/B** (bypass). **Level match** vem ligado: a saída
+   mantém o volume da entrada, então o lado mais alto não ganha a
+   comparação. (O A/B match, abaixo, é um segundo igualador, manual, para o
+   botão A/B.)
 4. Leia os medidores: *Muffled / open* abaixo de zero quer dizer que falta
-   agudo em relação ao perfil; *Saturation* diz quantas bandas estão no
-   Range, onde a mix pede mais do que o Finisher dá.
+   agudo em relação ao perfil; *at range N/24* diz quantas bandas estão no
+   Range, onde a mix pede mais do que o Finisher dá; as duas barras de
+   redução de ganho são o compressor (COMP) e o teto (CEIL), nunca somadas.
 5. Abra as **Dicas do Finisher** (a pílula no canto inferior direito).
    Corrija na mix o que ela lista, o mais urgente primeiro, em vez de subir
    Amount ou Range. **Mostrar** leva à pista e ao plug-in de que a dica fala.
@@ -34,7 +37,8 @@ não é corrigido com mais força: vira uma dica dizendo o que arrumar na mix.
    importam (baixo, voz principal, guitarras, bus da bateria) com o perfil
    do instrumento. As dicas passam a dizer qual pista causa o problema.
 7. Deixe **Ceiling on** ligado. O Finisher não é o limiter e não deixa a mix
-   alta; o teto só segura o que as próprias correções somam.
+   alta; o teto de true-peak (padrão -1 dBTP) só segura o que as próprias
+   correções somam.
 
 ## O que cada estágio faz, e o seu teto
 
@@ -45,8 +49,9 @@ não é corrigido com mais força: vira uma dica dizendo o que arrumar na mix.
 | Width (Finisher) | por banda, leva o Side ao nível Side/Mid do perfil | 3 dB por banda; nunca sobe abaixo de 120 Hz |
 | Ambience (Finisher) | sobe o Side acima de 300 Hz, onde ficam a sala e o reverb da mix | 2 dB |
 | Balance (Finisher) | recentra uma mix que pende para um lado | 3 dB, divididos entre os canais |
-| Dynamics | segura picos acima do nível de 3 s do próprio programa | o do perfil, no máximo 6 dB |
-| Ceiling (Finisher) | rede de segurança com look-ahead, pico de amostra, depois de tudo | o controle Ceiling |
+| Dynamics | compressor de cola: segura picos acima do nível de 3 s do próprio programa; o detector não ouve abaixo de 80 Hz e fica parado abaixo de -60 dBFS | o do perfil, no máximo 6 dB |
+| Level match | um ganho depois da cadeia que mantém a saída tão alta quanto a entrada (BS.1770 de curto prazo, ponderação K, 3 s) | no máximo 1 dB por segundo, +-6 dB |
+| Ceiling (Finisher) | rede de segurança com look-ahead, true-peak (4x sobreamostrado), o último estágio, depois de tudo | o controle True-peak ceiling |
 
 Equilíbrio espectral, Open e Width terminam em um único filtro de fase
 linear: a fase não muda e L e R nunca se deslocam um contra o outro.
@@ -72,18 +77,19 @@ porque não há lateral para subir.
 | Low limit, High limit | 30 Hz a 16 kHz | 30 / 16000 | bandas fora ficam intocadas (o perfil também tem limites) |
 | Open | 0 a 100 % | 50 | quanto ar uma fonte abafada recebe |
 | Dynamics | 0 a 100 % | 30 | escala a razão de compressão do perfil |
-| A/B match | off, on | off | no A/B, iguala o nível processado ao original |
+| A/B match | off, on | off | no A/B, iguala o nível processado ao original pela potência média (comparação de um clique; o Level match é o contínuo) |
+| Level match | off, on | on (off num estado salvo antes dele existir) | mantém o volume BS.1770 da saída no da entrada |
 | Target | Profile, File | Profile | File: o alvo espectral é o arquivo de alvo carregado |
 | Profile | veja abaixo | primeiro | o que "equilibrado" significa para este programa ou instrumento |
 | Width | 0 a 100 % | 50 | só no Finisher |
 | Ambience | 0 a 100 % | 0 | só no Finisher |
 | Balance | 0 a 100 % | 100 | só no Finisher |
-| Ceiling on, Ceiling | on/off, -6 a 0 dB | on, -0,3 | só no Finisher |
+| Ceiling on, True-peak ceiling | on/off, -3 a 0 dBTP | on, -1,0 | só no Finisher. O antigo controle Ceiling, de pico de amostra, está aposentado e não é mais lido |
 | Quality | Live, High | Live | só no Finisher; vale quando o motor prepara o insert de novo |
 | A/B (bypass) | | | processado contra original, com latência compensada |
 
 Todas as quantidades em 0 (e o teto desligado) dão a entrada, atrasada pela
-latência.
+latência; o Level match então lê 0 dB e não faz nada.
 
 ## Perfis
 
@@ -125,9 +131,9 @@ quando faz sentido, cerca de quantos dB.
 | *X está magro / falta presença* | falta uma região | some em X |
 | *A mix está estreita / larga demais* | o lateral está muito abaixo, ou perto, do Mid | abra o pan, as dobras ou os retornos estéreo; ou confira em mono e traga o centro |
 | *A mix pende para a esquerda / direita em N dB* | um canal está mais alto em 3 s | mova algo no pan ou iguale os lados |
-| *Os picos estão muito acima do programa* | o compressor está segurando 3 dB ou mais | comprima as pistas com pico, não a master |
+| *Os picos estão muito acima do programa* | o compressor sozinho está segurando 60 % da maior redução que um perfil do Finisher pode pedir (2,4 dB) ou mais | comprima as pistas com pico, não a master |
 | *O Finisher está no limite em N % das bandas* | a mix está longe do perfil | corrija a mix, ou escolha o perfil certo |
-| *X está muito irregular*, *X está longe do perfil* | o compressor ou a correção da pista está trabalhando muito | comprima ou automatize X; confira o perfil |
+| *X está muito irregular*, *X está longe do perfil* | o compressor da pista (3,6 dB ou mais) ou a correção está trabalhando muito | comprima ou automatize X; confira o perfil |
 
 Uma dica fica três segundos depois que a causa some, para a lista não
 piscar. Sem Finisher na Master, aparecem só as dicas das pistas. O idioma
@@ -136,17 +142,22 @@ segue o do sistema (português ou inglês).
 ## Latência
 
 Exata e informada ao motor, então a compensação de atraso é precisa à
-amostra. Em 48 kHz: Finisher Track 256 amostras; Finisher 712 em Live e
-1352 em High. Quality muda a latência, por isso só vale na próxima
+amostra. Em 48 kHz: Finisher Track 256 amostras; Finisher 736 em Live (as
+640 do filtro, 72 de look-ahead do teto e 24 do detector de true-peak) e
+1376 em High. Quality muda a latência, por isso só vale na próxima
 preparação, nunca tocando.
 
 ## Medidores e curvas
 
 Quatro curvas de 24 pontos (aplicado no Mid; medido menos alvo; aplicado no
-Side; o alvo) e oito medidores: redução de ganho, entrada, saída, balanço
-L/R, largura (Side/Mid), abafado/aberto, saturação (parte das bandas no teto
-do Range) e RMS da correção. O painel genérico e o painel de trim do Tonal
-Trim os desenham; ainda não há faceplate dedicado.
+Side; o alvo) e oito medidores: redução de ganho do compressor (COMP),
+entrada, saída, balanço L/R, largura (Side/Mid), abafado/aberto, redução de
+ganho do teto (CEIL) e RMS da correção. COMP e CEIL são coisas diferentes e
+aparecem como duas barras lado a lado, nunca somadas, cada uma na sua
+escala de 0 a 12 dB. A parte das bandas no teto do Range não é um medidor:
+o painel conta a partir da curva aplicada e do Range e mostra "at range
+N/24". O painel genérico e o de trim os desenham; o faceplate de rack tem
+as duas barras e o teto em dBTP.
 
 ## Limites
 
@@ -164,9 +175,14 @@ Trim os desenham; ainda não há faceplate dedicado.
   isso é cerca de metade do erro; em 100 %, cerca de quatro quintos. Num
   bounce nosso o erro residual contra o perfil caiu de 26 a 48 % no padrão,
   conforme o perfil.
-- Ele não deixa a mix alta. Use o limiter antes dele.
-- O teto é de pico de amostra, não true-peak: picos entre amostras de alguns
-  décimos de dB podem passar. True peak é trabalho do limiter.
+- Ele não deixa a mix alta. Use o limiter antes dele. Ele mantém o volume
+  que recebeu (Level match) e segura o true peak; não persegue um alvo de
+  LUFS (isso é do limiter e do Master Assistant, ADR-0172, ADR-0318).
+- O teto é uma rede de segurança de true-peak (4x sobreamostrado, com
+  refinamento senoidal de cada pico), medido a menos de 0,1 dB de um
+  medidor de referência 16x em ruído e num seno fs/4 a 45 graus. Não é um
+  limiter de masterização: uma mix que pede mais que alguns dB dele deve ser
+  limitada antes.
 - Ambience não adiciona reverb (acima).
 - O Finisher Track analisa a soma dos dois canais: conteúdo que só existe
   fora de fase entre L e R não é visto.

@@ -28,8 +28,10 @@
 #include <vector>
 
 #include "check.h"
+#include "sonora/dsp/reference_peak.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/json/json.h"
+#include "sonora/finisher/ceiling.h"
 #include "sonora/native/finisher.h"
 #include "sonora/native/finisher_telemetry.h"
 #include "sonora/native/processor_base.h"
@@ -176,16 +178,16 @@ int test_telemetry() {
         sum2 += static_cast<double>(g) * g;
         peak = std::fmax(peak, std::fabs(g));
     }
-    std::printf("telemetry: openness %.1f dB, balance %.1f dB, width %.1f dB, GR %.2f dB, sat %.0f %%, trim RMS %.2f dB\n",
+    std::printf("telemetry: openness %.1f dB, balance %.1f dB, width %.1f dB, GR comp %.2f dB, GR ceiling %.2f dB, trim RMS %.2f dB\n",
                 s.meters[ui::kMeterOpen], s.meters[ui::kMeterBalance], s.meters[ui::kMeterWidth],
-                s.meters[ui::kMeterGr], s.meters[ui::kMeterSat], s.meters[ui::kMeterTrimRms]);
+                s.meters[ui::kMeterGr], s.meters[ui::kMeterGrCeiling], s.meters[ui::kMeterTrimRms]);
     CHECK(peak > 1.0);                                // the muffled programme is being corrected
     CHECK(s.meters[ui::kMeterOpen] < -3.0f);          // and reads as muffled
     CHECK(std::fabs(s.meters[ui::kMeterBalance] - 4.4f) < 0.6f);  // R is 0.6 of L: 4.4 dB
     // Independent channels: as much Side as Mid, bar the 4.4 dB lean.
     CHECK(std::fabs(s.meters[ui::kMeterWidth]) < 3.0f);
     CHECK(s.meters[ui::kMeterGr] >= 0.0f && s.meters[ui::kMeterGr] <= 24.0f);
-    CHECK(s.meters[ui::kMeterSat] > 0.0f && s.meters[ui::kMeterSat] <= 100.0f);
+    CHECK(s.meters[ui::kMeterGrCeiling] >= 0.0f && s.meters[ui::kMeterGrCeiling] <= 12.0f);
     CHECK(std::fabs(s.meters[ui::kMeterTrimRms] - std::sqrt(sum2 / ui::kPoints)) < 1e-5);
     CHECK(s.meters[ui::kMeterIn] > -60.0f && s.meters[ui::kMeterOut] > -60.0f);
     CHECK(telemetry_of(*p).rejected() == 0);
@@ -197,33 +199,92 @@ int test_telemetry() {
     const Driven dz = drive(*q, z, [](std::size_t, std::vector<ParamEvent>&) {});
     CHECK(dz.read);
     for (std::uint32_t b = 0; b < ui::kPoints; ++b) CHECK(dz.snap.curves[ui::kCurveApplied][b] == 0.0f);
-    CHECK(dz.snap.meters[ui::kMeterGr] == 0.0f && dz.snap.meters[ui::kMeterSat] == 0.0f);
+    CHECK(dz.snap.meters[ui::kMeterGr] == 0.0f && dz.snap.meters[ui::kMeterGrCeiling] == 0.0f);
     CHECK(telemetry_of(*q).rejected() == 0);
     return 0;
 }
 
-// Loud programme, every lift engaged: the guard keeps the ceiling.
+// Loud programme, every lift engaged: the guard keeps the true-peak ceiling,
+// read by the 16x reference meter (it shares no code with the detector).
 int test_ceiling() {
-    for (float ceiling : {-0.3f, -3.0f}) {
+    for (float ceiling : {-1.0f, -3.0f}) {
         auto p = make_finisher();
         CHECK(p->prepare(kFs, kBlock, 2));
         p->set_param(kDepth, 100.0f);
         p->set_param(kRange, 6.0f);
         p->set_param(kOpen, 100.0f);
-        p->set_param(kCeiling, ceiling);
+        p->set_param(kCeilingDbtp, ceiling);
         Chans x = programme(6.0, 2);
         for (auto& ch : x)
             for (float& v : ch) v = std::fmax(-1.0f, std::fmin(1.0f, v * 6.0f));  // hot, clipped at full scale
         const Driven d = drive(*p, x, [](std::size_t, std::vector<ParamEvent>&) {});
         double peak = 0.0;
         for (const auto& ch : d.y)
-            for (float v : ch) peak = std::fmax(peak, std::fabs(v));
-        const double limit = std::pow(10.0, ceiling / 20.0);
-        std::printf("ceiling %.1f dB: output peak %.3f dBFS, guard reduction meter %.2f dB\n", ceiling,
-                    20.0 * std::log10(peak), d.snap.meters[ui::kMeterGr]);
-        CHECK_LE(peak, limit, "output peak against the ceiling");
+            peak = std::fmax(peak, sonora::dsp::reference_true_peak(ch.data(), ch.size(), 0.5));
+        const double limit = std::pow(10.0, (ceiling + 0.1) / 20.0);
+        std::printf("ceiling %.1f dBTP: output true peak %.3f dBTP, ceiling reduction meter %.2f dB\n", ceiling,
+                    20.0 * std::log10(peak), d.snap.meters[ui::kMeterGrCeiling]);
+        CHECK_LE(peak, limit, "output true peak against the ceiling (+0.1 dB)");
         CHECK(peak > limit * 0.7);  // it limits, it does not just turn down
     }
+    return 0;
+}
+
+// ADR-0356 decision 4: `gr` is the compressor's reduction alone and
+// `gr_ceiling` the ceiling's, never summed. A signal that only the ceiling
+// acts on reads 0 on the first; one that only the compressor acts on, 0 on
+// the second.
+struct GrPeaks {
+    float comp = 0.0f, ceiling = 0.0f;
+};
+
+GrPeaks gr_peaks(Processor& p, const Chans& x) {
+    GrPeaks pk;
+    drive(p, x, [&](std::size_t, std::vector<ParamEvent>&) {
+        sonora::plugin::TelemetrySnapshot snap;
+        if (!telemetry_of(p).read(snap)) return;
+        pk.comp = std::fmax(pk.comp, snap.meters[ui::kMeterGr]);
+        pk.ceiling = std::fmax(pk.ceiling, snap.meters[ui::kMeterGrCeiling]);
+    });
+    return pk;
+}
+
+void stages_off(Processor& p) {
+    for (std::uint32_t i : {kDepth, kOpen, kDynamics, kWidth, kAmbience, kBalance, kLevelMatch}) p.set_param(i, 0.0f);
+}
+
+int test_meter_split() {
+    const auto n = static_cast<std::size_t>(8.0 * kFs);
+    // 1 kHz at 0.9 (-0.9 dBFS) against the lowest ceiling, -3 dBTP: only the
+    // ceiling acts, by about 2.1 dB.
+    Chans tone(2, std::vector<float>(n));
+    for (std::size_t i = 0; i < n; ++i)
+        tone[0][i] = tone[1][i] = static_cast<float>(0.9 * std::sin(2.0 * 3.14159265358979 * 1000.0 * i / kFs));
+    auto a = make_finisher();
+    CHECK(a->prepare(kFs, kBlock, 2));
+    stages_off(*a);
+    a->set_param(kCeilingDbtp, -3.0f);
+    const GrPeaks ceiling_only = gr_peaks(*a, tone);
+    // Noise at -40 dBFS with 20 dB bursts for 10 % of the time, a ceiling
+    // nothing reaches: only the compressor acts.
+    Chans bursts(2, std::vector<float>(n));
+    std::uint32_t s = 777;
+    for (std::size_t i = 0; i < n; ++i) {
+        const bool on = (i % 192000) < 19200;
+        for (auto& ch : bursts) {
+            s = s * 1664525u + 1013904223u;
+            ch[i] = static_cast<float>(0.01 * ((s >> 8) * (1.0 / 8388608.0) - 1.0) * (on ? 10.0 : 1.0));
+        }
+    }
+    auto b = make_finisher();
+    CHECK(b->prepare(kFs, kBlock, 2));
+    stages_off(*b);
+    b->set_param(kDynamics, 100.0f);
+    const GrPeaks comp_only = gr_peaks(*b, bursts);
+    std::printf("meters: ceiling-only signal gr %.3f / gr_ceiling %.2f dB; compressor-only signal gr %.2f / gr_ceiling %.3f dB\n",
+                ceiling_only.comp, ceiling_only.ceiling, comp_only.comp, comp_only.ceiling);
+    CHECK(ceiling_only.comp == 0.0f && ceiling_only.ceiling > 1.5f && ceiling_only.ceiling < 3.0f);
+    CHECK(comp_only.comp > 0.3f && comp_only.ceiling == 0.0f);
     return 0;
 }
 
@@ -257,8 +318,9 @@ int test_latency() {
                 high->latency(), track->latency());
     CHECK(track->latency() == 256);                  // hop + half the 256-tap FIR
     // The Master's core: hop + half its 1024-tap FIR (config.h), then the
-    // ceiling's look-ahead; High keeps its 1280 by a shorter look-ahead.
-    CHECK(live->latency() > 640 && live->latency() <= 640 + 96);
+    // true-peak ceiling: its 1.5 ms look-ahead (72 samples) plus the 4x
+    // detector's delay (Ceiling::kDetectorTaps / 2 = 24).
+    CHECK(live->latency() == 640 + 72 + fin::Ceiling::kDetectorTaps / 2);
     CHECK(high->latency() - live->latency() == 1280 - 640);
     // Guard off keeps the same delay: latency never changes while playing.
     const std::uint32_t before = live->latency();
@@ -288,21 +350,24 @@ int test_descriptor(fin::Variant variant) {
     for (const char* k : {"depth", "range", "low", "high"}) CHECK(has_id(params, layout->find(k)->text()));
     CHECK(has_id(d.find("curves"), layout->find("applied_curve")->text()));
     CHECK(has_id(d.find("curves"), layout->find("excess_curve")->text()));
-    CHECK(has_id(d.find("meters"), layout->find("sat_meter")->text()));
+    // The share of bands at Range is derived by the host (ADR-0356): no sat meter.
+    CHECK(layout->find("sat_meter") == nullptr);
     CHECK(has_id(d.find("meters"), layout->find("rms_meter")->text()));
     CHECK(has_id(d.find("files"), layout->find("target_slot")->text()));
     const auto& m = d.find("meters")->items();
     CHECK(m.size() == ui::kMeterCount);
     CHECK(m.size() <= sonora::plugin::kMaxTelemetryMeters);
-    const char* ids[] = {"gr", "in", "out", "balance", "width", "open", "sat", "trim_rms"};
+    const char* ids[] = {"gr", "in", "out", "balance", "width", "open", "gr_ceiling", "trim_rms"};
     for (std::uint32_t i = 0; i < ui::kMeterCount; ++i) CHECK(m[i].find("id")->text() == ids[i]);
     const auto& curves = d.find("curves")->items();
     CHECK(curves.size() == ui::kCurveCount && curves.size() <= sonora::plugin::kMaxTelemetryCurves);
     const char* curve_ids[] = {"applied", "excess", "side", "target"};
     for (std::uint32_t i = 0; i < ui::kCurveCount; ++i) CHECK(curves[i].find("id")->text() == curve_ids[i]);
     for (std::uint32_t i = 0; i < p->ui_hints()->param_count; ++i) CHECK(has_id(params, p->ui_hints()->params[i].id));
-    // Every parameter but bypass has a place in the editor.
+    // Every parameter but bypass has a place in the editor, except the
+    // sample-peak `ceiling`, kept only so a saved state names it (ADR-0356).
     for (std::uint32_t i = 1; i < p->descriptor().param_count; ++i) {
+        if (std::string(p->descriptor().params[i].id) == "ceiling") continue;
         bool hinted = false;
         for (std::uint32_t h = 0; h < p->ui_hints()->param_count; ++h)
             hinted = hinted || std::string(p->ui_hints()->params[h].id) == p->descriptor().params[i].id;
@@ -341,6 +406,7 @@ int main() {
         for (std::uint32_t ch : {2u, 1u}) r = r != 0 ? r : test_no_allocation(v, ch);
     r = r != 0 ? r : test_telemetry();
     r = r != 0 ? r : test_ceiling();
+    r = r != 0 ? r : test_meter_split();
     r = r != 0 ? r : test_nonfinite();
     r = r != 0 ? r : test_latency();
     r = r != 0 ? r : test_descriptor(fin::Variant::Master);

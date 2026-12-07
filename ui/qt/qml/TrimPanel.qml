@@ -58,6 +58,13 @@ Column {
             Accessible.role: Accessible.Indicator
             Accessible.name: "Saturation"
         }
+        Text {
+            objectName: "trimAtRange"
+            visible: panel.live && text.length > 0
+            text: panel.trim.meters.sat.text ?? ""
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
     }
 
     Rectangle {

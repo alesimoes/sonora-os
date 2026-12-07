@@ -6,6 +6,7 @@
   "ceiling_excess_db": 0.15,
   "acts_min_db": 3.5,
   "block_diff": 0.0,
+  "level_match_lu": 0.5,
   "match_db": 0.05,
   "match_off_min_db": 0.5,
   "denormal_ratio": 1.2,

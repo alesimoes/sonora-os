@@ -46,6 +46,12 @@ private:
     std::size_t count_ = 0;
 };
 
+// Bars whose applied correction sits at the Range (the old `sat` meter, now
+// derived by the host: ADR-0356 decision 4). At most `bars` of the first
+// 32 values; a Range of 0 or less pins nothing.
+std::size_t trim_bars_at_range(const std::vector<float>& applied, double range_db, std::size_t bars);
+// "at range 5/24".
+std::string trim_at_range_text(std::size_t count, std::size_t bars);
 // "+1.2 dB", "-0.4 dB", "0.0 dB": ASCII, one decimal, never "-0.0".
 std::string trim_db_text(double db);
 // "held at the Range: 5 of 24 bands" ; with `can_raise` the way out is named.

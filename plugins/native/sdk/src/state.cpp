@@ -106,7 +106,7 @@ Value trim_layout_json(const TrimLayoutDecl& t) {
     if (t.ceiling_param != nullptr) o.set("ceiling", Value::string(t.ceiling_param));
     o.set("applied_curve", Value::string(t.applied_curve));
     o.set("excess_curve", Value::string(t.excess_curve));
-    o.set("sat_meter", Value::string(t.sat_meter));
+    if (t.sat_meter != nullptr) o.set("sat_meter", Value::string(t.sat_meter));
     o.set("rms_meter", Value::string(t.rms_meter));
     o.set("bars", Value::integer(t.bars));
     o.set("target_slot", Value::string(t.target_slot));

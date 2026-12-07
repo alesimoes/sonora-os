@@ -10,6 +10,7 @@
 #include <array>
 #include <cstdint>
 
+#include "sonora/dsp/biquad.h"
 #include "sonora/finisher/config.h"
 #include "sonora/rt.h"
 
@@ -96,6 +97,14 @@ class Dynamics {
 public:
     static constexpr std::uint32_t kGrid = 8;
     static constexpr double kKneeDb = 6.0;
+    // Glue role (ADR-0356 decision 10): the detector does not hear what a
+    // 2nd-order high-pass at 80 Hz removes, so a bass note that the ear
+    // hears as steady does not pump the whole programme; and it holds its
+    // state under -60 dBFS (a mean power of 1e-6), where noise would be
+    // learnt as programme.
+    static constexpr double kSidechainHz = 80.0;
+    static constexpr double kFreezePower = 1e-6;
+    static constexpr std::uint32_t kMaxChannels = 8;
 
     void prepare(double rate, std::uint32_t channels) noexcept;
     void reset() noexcept SONORA_RT;
@@ -115,6 +124,8 @@ private:
 
     double rate_ = 48000.0;
     std::uint32_t channels_ = 0;
+    dsp::BiquadCoeffs hpf_;
+    std::array<dsp::BiquadState, kMaxChannels> hpf_state_{};
     double env_alpha_ = 0.0, prog_alpha_ = 0.0;
     double attack_alpha_ = 0.0, release_alpha_ = 0.0;
     double threshold_db_ = 6.0, slope_ = 0.0, max_gr_db_ = 0.0;

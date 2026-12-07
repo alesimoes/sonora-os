@@ -8,6 +8,7 @@
 #include <chrono>
 
 #include "sonora/analyze/finisher_tips.h"
+#include "trim_text.h"
 
 namespace sonora::ui {
 
@@ -18,7 +19,9 @@ namespace tips = analyze::finisher_tips;
 constexpr std::size_t kBands = tips::kBands;
 constexpr std::size_t kMaxRows = 6;
 const char* const kCurves[] = {"applied", "excess"};
-const char* const kMeters[] = {"balance", "width", "open", "gr", "sat"};
+// No "sat": the share of bands at Range is derived from the applied curve
+// and the range (ADR-0356 decision 4); `gr` is the compressor alone.
+const char* const kMeters[] = {"balance", "width", "open", "gr"};
 
 const api::PluginMeterInfo* meter_of(const api::PluginInfo& p, const char* id) {
     for (const api::PluginMeterInfo& m : p.meters)
@@ -79,7 +82,12 @@ bool read_source(const InsertController& inserts, const model::Insert& ins, uint
     s.width_db = meter_value(*p, *f, "width");
     s.open_db = meter_value(*p, *f, "open");
     s.reduction_db = meter_value(*p, *f, "gr");
-    s.sat_percent = meter_value(*p, *f, "sat");
+    if (meter_of(*p, "sat") != nullptr) {  // an older build that still publishes it
+        s.sat_percent = meter_value(*p, *f, "sat");
+    } else if (const api::PluginParam* range = param_of(*p, "range")) {
+        const double held = static_cast<double>(trim_bars_at_range(s.applied, inserts.value(ins.id, *range), kBands));
+        s.sat_percent = 100.0 * held / static_cast<double>(kBands);
+    }
     return true;
 }
 

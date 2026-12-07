@@ -118,7 +118,23 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     for (std::size_t i = 0; i < bars; ++i) sustained << (in.history != nullptr && in.history->bar_sustained(i));
     out.insert(k("sustained"), sustained);
 
-    const QVariantMap sat = meter_of(find_meter(p, t.sat_meter), in.frame);
+    // Declared: the plug-in's own meter (Tonal Trim). Not declared (Finisher,
+    // ADR-0356): the bands at Range, counted here from the applied curve.
+    QVariantMap sat = meter_of(find_meter(p, t.sat_meter), in.frame);
+    if (t.sat_meter.empty()) {
+        const std::vector<float>* applied_now = curve_of(in.frame, applied_info);
+        const double range_now = range != nullptr && in.value_of ? static_cast<double>(in.value_of(*range)) : 0.0;
+        sat = QVariantMap();
+        sat.insert(k("present"), true);
+        sat.insert(k("valid"), applied_now != nullptr && !applied_now->empty());
+        if (applied_now != nullptr && !applied_now->empty() && bars > 0) {
+            const std::size_t held = trim_bars_at_range(*applied_now, range_now, bars);
+            sat.insert(k("count"), static_cast<int>(held));
+            sat.insert(k("value"), 100.0 * static_cast<double>(held) / static_cast<double>(bars));
+            sat.insert(k("fraction"), static_cast<double>(held) / static_cast<double>(bars));
+            sat.insert(k("text"), q(trim_at_range_text(held, bars)));
+        }
+    }
     const QVariantMap rms = meter_of(find_meter(p, t.rms_meter), in.frame);
     const api::PluginMeterInfo* rms_info = find_meter(p, t.rms_meter);
     QVariantMap meters;

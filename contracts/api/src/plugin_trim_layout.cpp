@@ -52,12 +52,13 @@ std::string telemetry_problem(const PluginInfo& p, const PluginTrimLayout& t) {
         if (id->empty()) return std::string("no ") + what + " curve";
         if (!has_curve(p, *id)) return std::string("an ") + what + " curve " + *id + " it does not publish";
     }
-    const std::pair<const char*, const std::string*> meters[] = {
-        {"saturation", &t.sat_meter}, {"trim RMS", &t.rms_meter}};
-    for (const auto& [what, id] : meters) {
-        if (id->empty()) return std::string("no ") + what + " meter";
-        if (!has_meter(p, *id)) return std::string("a ") + what + " meter " + *id + " it does not publish";
+    // The saturation meter is optional: without it the host counts the bands
+    // at Range from the applied curve (ADR-0356).
+    if (!t.sat_meter.empty() && !has_meter(p, t.sat_meter)) {
+        return "a saturation meter " + t.sat_meter + " it does not publish";
     }
+    if (t.rms_meter.empty()) return "no trim RMS meter";
+    if (!has_meter(p, t.rms_meter)) return "a trim RMS meter " + t.rms_meter + " it does not publish";
     return "";
 }
 

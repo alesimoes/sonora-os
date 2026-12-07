@@ -11,7 +11,10 @@
 //   5. width, balance, peaks and "at its limit";
 //   6. tips are ordered by severity, capped, and not said twice;
 //   7. a mono instance gets no stereo tips; a broken rule file is refused;
-//   8. a snapshot is made from published telemetry.
+//   8. a snapshot is made from published telemetry;
+//   9. `reduction` is the compressor's gain reduction alone (ADR-0356
+//      decision 4), so each rule on it is set at 60 % of the deepest
+//      reduction a profile of its scope can ask for: reachable.
 #include <cmath>
 #include <cstdio>
 #include <fstream>
@@ -19,6 +22,7 @@
 #include <string>
 
 #include "sonora/analyze/finisher_tips.h"
+#include "sonora/finisher/profile.h"
 #include "sonora/tonaltrim/bands.h"
 
 using namespace sonora::analyze::finisher_tips;
@@ -173,6 +177,35 @@ int test_track_tips() {
     return 0;
 }
 
+// The compressor alone never exceeds a profile's max_gr_db (6 dB at most), so
+// a threshold taken from the old sum of compressor and ceiling (3 and 4 dB)
+// left `peaky` and `track_uneven` out of reach of most profiles.
+int test_reduction_reachable() {
+    const TipRules& rules = factory_tip_rules();
+    int checked = 0;
+    for (const TipRule& r : rules.rules) {
+        if (r.metric != Metric::Reduction) continue;
+        const auto variant = r.scope == Scope::Master ? sonora::finisher::Variant::Master : sonora::finisher::Variant::Track;
+        double deepest = 0.0;
+        for (const auto& p : sonora::finisher::factory_profiles(variant)) deepest = std::fmax(deepest, p.rt.dynamics.max_gr_db);
+        std::printf("rule %s: threshold %.2f dB, deepest profile reduction %.1f dB\n", r.id.c_str(), r.threshold, deepest);
+        CHECK(r.threshold > 0.0 && r.threshold <= 0.6 * deepest + 1e-9);
+        ++checked;
+    }
+    CHECK(checked == 2);  // peaky, track_uneven
+
+    // A compressor-only reduction that the old thresholds ignored now speaks.
+    Snapshot m = master_snapshot();
+    m.reduction_db = 2.6;
+    CHECK(find(make_tips(m, {}, rules, Lang::En), "peaky") != nullptr);
+    m.reduction_db = 2.2;
+    CHECK(find(make_tips(m, {}, rules, Lang::En), "peaky") == nullptr);
+    Snapshot t = track_snapshot("Voz", "vocal");
+    t.reduction_db = 3.8;
+    CHECK(find(make_track_tips({t}, rules, Lang::En), "track_uneven") != nullptr);
+    return 0;
+}
+
 int test_scalars() {
     const TipRules& rules = factory_tip_rules();
     Snapshot m = master_snapshot();
@@ -295,6 +328,7 @@ int main() {
     r = r != 0 ? r : test_clean_mix();
     r = r != 0 ? r : test_blame();
     r = r != 0 ? r : test_track_tips();
+    r = r != 0 ? r : test_reduction_reachable();
     r = r != 0 ? r : test_scalars();
     r = r != 0 ? r : test_cap_and_order();
     r = r != 0 ? r : test_refusals();

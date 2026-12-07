@@ -9,6 +9,7 @@
 
 #include "sonora/native/finisher_track.h"
 #include "suite_common.h"
+#include "suite_loudness.h"
 
 namespace sonora::native::suites {
 
@@ -17,7 +18,8 @@ namespace {
 using namespace finisher_checks;
 
 const Config kOff = {{"depth", 0.0f}, {"open", 0.0f}, {"dynamics", 0.0f}};
-const Config kSpectralOnly = {{"depth", 100.0f}, {"open", 0.0f}, {"dynamics", 0.0f}};
+// Level match off wherever a test reads the stages' own gain.
+const Config kSpectralOnly = {{"depth", 100.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"level_match", 0.0f}};
 
 // One curve on both channels: a source panned hard left comes out with
 // nothing on the right, and a mono source stays mono.
@@ -52,6 +54,8 @@ int finisher_track(const measure::Args& args) {
     busy.push_back({"match", 1.0f});
     block_independence(s, busy);
     level_match(s, kSpectralOnly);
+    loudness_in_out(s, {}, "defaults, ");
+    loudness_in_out(s, golden, "golden settings, ");
     measure::check_latency(s, {{"default", {}}, {"bass profile", {{"profile", 3.0f}}}});
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

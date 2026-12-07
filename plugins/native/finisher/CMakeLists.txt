@@ -12,6 +12,7 @@ add_library(sonora_native_finisher_core STATIC
   src/config.cpp
   src/stages.cpp
   src/ceiling.cpp
+  src/loudness_match.cpp
   src/core.cpp)
 target_include_directories(sonora_native_finisher_core PUBLIC include)
 target_link_libraries(sonora_native_finisher_core PUBLIC sonora_native_tonaltrim_core sonora_dsp)
@@ -45,7 +46,7 @@ target_link_libraries(sonora_native_finisher
 # sonora_label_module_tests(plugins/native native). The signal helpers and
 # CHECK macros are Tonal Trim's.
 set(_finisher_test_includes ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/../tonaltrim/tests)
-foreach(_t spectral balance open stereo dynamics determinism)
+foreach(_t spectral balance open stereo dynamics determinism level)
   add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
   target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher_core)

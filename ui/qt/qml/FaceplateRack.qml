@@ -27,10 +27,15 @@ FacePanel {
     // A meter only for a unit that says it publishes its gain reduction: a
     // dial that could never move would read as a unit that never works.
     readonly property bool metered: spec.meter === true && face.declares("gain_reduction")
+    // Two bars (COMP and CEIL) for a unit with two gain-reduction meters,
+    // when it publishes both: the master finisher (ADR-0356).
+    readonly property bool twin: spec.twinGr === true && face.declares("gain_reduction") &&
+                                 face.hasMeter("gr_ceiling")
 
     // Where the rows of controls run, and where each row sits.
     readonly property real fieldLeft: 196
-    readonly property real fieldRight: metered ? width - earWidth - 16 - 170 - 14 : width - earWidth - 18
+    readonly property real fieldRight: metered ? width - earWidth - 16 - 170 - 14
+                                       : twin ? width - earWidth - 16 - 86 - 14 : width - earWidth - 18
     readonly property var rowsUsed: {
         const seen = []
         for (let i = 0; i < controls.length; ++i) if (seen.indexOf(controls[i].row) < 0) seen.push(controls[i].row)
@@ -186,6 +191,16 @@ FacePanel {
                 }
             }
         }
+    }
+
+    FaceTwinBars {
+        objectName: "faceTwinBars"
+        visible: rack.twin
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height - height) / 2
+        ink: rack.ink
+        comp: rack.face.meterValues["gr"] !== undefined ? rack.face.meterValues["gr"] : ({ valid: false, value: 0 })
+        ceil: rack.face.meterValues["gr_ceiling"] !== undefined ? rack.face.meterValues["gr_ceiling"] : ({ valid: false, value: 0 })
     }
 
     FaceVu {

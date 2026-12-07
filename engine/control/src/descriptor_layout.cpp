@@ -8,7 +8,7 @@
 // or, for a trim panel (ADR-0345, the native SDK's trim_layout_json):
 //   {"kind": "trim", "depth": "depth", "range": "range", "low": "low",
 //    "high": "high", "ceiling": "...", "applied_curve": "applied",
-//    "excess_curve": "excess", "sat_meter": "sat", "rms_meter": "trim_rms",
+//    "excess_curve": "excess", "sat_meter": "sat" (optional), "rms_meter": "trim_rms",
 //    "bars": 24, "target_slot": "target"}
 #include "descriptor_layout.h"
 
@@ -77,7 +77,9 @@ bool parse_bands(const json::Value& o, api::PluginBandLayout& l) {
            band_names(o.find("names"), l.names) && optional_text(o.find("curve"), l.curve);
 }
 
-// Every field but the ceiling is required; trim_layout_problem() then checks
+// Every field but the ceiling and the saturation meter is required (the
+// host derives the saturation from the applied curve when it is absent,
+// ADR-0356); trim_layout_problem() then checks
 // each against the entry.
 bool parse_trim(const json::Value& o, api::PluginTrimLayout& t) {
     const auto required = [&o](const char* key, std::string& out) {
@@ -91,7 +93,7 @@ bool parse_trim(const json::Value& o, api::PluginTrimLayout& t) {
            required("low", t.low_param) && required("high", t.high_param) &&
            optional_text(o.find("ceiling"), t.ceiling_param) &&
            required("applied_curve", t.applied_curve) && required("excess_curve", t.excess_curve) &&
-           required("sat_meter", t.sat_meter) && required("rms_meter", t.rms_meter) &&
+           optional_text(o.find("sat_meter"), t.sat_meter) && required("rms_meter", t.rms_meter) &&
            required("target_slot", t.target_slot);
 }
 
