@@ -203,7 +203,7 @@ void without_the_capability_it_is_unknown() {
     FakeEngine::Config cfg;
     cfg.tracks = 2;
     Rig rig(cfg);
-    CHECK(rig.command(kCommandScanUnusedMedia).result == DispatchResult::UnknownCommand);
+    CHECK(rig.command(kCommandScanUnusedMedia).result == DispatchResult::NotImplemented);
 }
 
 void scan_remove_restore_purge() {

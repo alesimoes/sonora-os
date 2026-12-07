@@ -24,7 +24,7 @@
 //            every batch. Unlinks for good: the one disk-freeing step, behind
 //            its own confirmation in the interface (§4). Ok: the list after.
 //   Capability "session.unused_media" in Hello::capabilities. Without it the
-//            commands are UnknownCommand and the interface hides the menu.
+//            commands are NotImplemented and the interface hides the menu.
 //
 // Deletion is never a mode of session.unused.remove: only the trash's purge
 // unlinks, so a wrong click costs nothing until the trash is emptied.

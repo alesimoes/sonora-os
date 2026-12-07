@@ -586,6 +586,17 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // the texts that header defines.
         {"plugin.file.set", CommandTarget::None, "Load a file into a plug-in's file slot", true},
         {"plugin.file.get", CommandTarget::None, "Say which files a plug-in's slots hold"},
+        // Protocol 121 (ADR-0358, api/unused_media.h): only an engine
+        // announcing "session.unused_media" runs them; arguments and replies
+        // are the texts that header defines.
+        {"session.unused.scan", CommandTarget::None, "List the audio files no reader uses"},
+        {"session.unused.remove", CommandTarget::None,
+         "Move scanned unused audio into the session trash", true},
+        {"session.trash.list", CommandTarget::None, "List the session trash's batches"},
+        {"session.trash.restore", CommandTarget::None,
+         "Put a session trash batch back where it was", true},
+        {"session.trash.purge", CommandTarget::None,
+         "Delete the session trash, or one batch, for good", true},
 
         // --- keyboard focus ---
         // Pro Tools' Commands Keyboard Focus: whether the single-letter

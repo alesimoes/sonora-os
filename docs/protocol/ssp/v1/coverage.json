@@ -1127,6 +1127,36 @@
       "tool": "session.place_recovered"
     },
     {
+      "id": "session.trash.list",
+      "source": "command",
+      "excluded": "system",
+      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+    },
+    {
+      "id": "session.trash.purge",
+      "source": "command",
+      "excluded": "system",
+      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+    },
+    {
+      "id": "session.trash.restore",
+      "source": "command",
+      "excluded": "system",
+      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+    },
+    {
+      "id": "session.unused.remove",
+      "source": "command",
+      "excluded": "system",
+      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+    },
+    {
+      "id": "session.unused.scan",
+      "source": "command",
+      "excluded": "system",
+      "why": "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."
+    },
+    {
       "id": "slot.browse",
       "source": "command",
       "excluded": "view_only",

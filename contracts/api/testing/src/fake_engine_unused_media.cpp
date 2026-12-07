@@ -12,6 +12,7 @@
 #include <utility>
 
 #include "sonora/api/unused_media.h"
+#include "sonora/model/replication.h"
 
 namespace sonora::api::testing {
 

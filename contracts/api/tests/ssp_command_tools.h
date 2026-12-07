@@ -204,6 +204,16 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "Chooses which strip the operator's loudness monitor shows, not the session."},
     {"loudness.monitor.reset", "view_only",
      "Chooses which strip the operator's loudness monitor shows, not the session."},
+    {"session.unused.scan", "system",
+     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+    {"session.unused.remove", "system",
+     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+    {"session.trash.list", "system",
+     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+    {"session.trash.restore", "system",
+     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
+    {"session.trash.purge", "system",
+     "Moves or deletes the session's audio files on the operator's confirmation; the agent never removes audio."},
 };
 
 // Catalogue ids a hand-written schema already serves.
@@ -331,6 +341,8 @@ inline constexpr const char* kHarmlessCommands[] = {
     "about.get", "plugin.file.get", "plugin.file.set",
     // Protocol 114: an A/B listen at matched loudness; the plan is not applied.
     "mix.plan.ab",
+    // Protocol 121: the unused-audio preview and the trash's listing.
+    "session.unused.scan", "session.trash.list",
 };
 
 struct GeneratedFile {
