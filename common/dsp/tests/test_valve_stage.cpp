@@ -217,20 +217,29 @@ int test_curve_path_alias() {
     return 0;
 }
 
+// The fake keeps the real stage's level semantics and refusals.
 int test_fake() {
     FakeValveStage fake(7);
+    CHECK(!fake.prepare(48000.0, 64, 3));
+    CHECK(!fake.prepare(48000.0, 64, 16));
     CHECK(fake.prepare(48000.0, 64, 4));
+    CHECK(fake.latency_samples() == 7);
     fake.set_drive_db(6.0);
+    CHECK(fake.gain() == 1.0);  // auto level on (the default): unity
     std::vector<float> x(64, 0.0f);
     x[3] = 0.5f;
     fake.process(x.data(), 64);
-    CHECK(fake.latency_samples() == 7);
     CHECK(argmax_abs(x) == 10);
-    CHECK(std::fabs(x[10] - 0.5f * static_cast<float>(fake.gain())) < 1e-6f);
-    CHECK(std::fabs(valve_test::db(fake.gain()) - 6.0) < 1e-9);
+    CHECK(x[10] == 0.5f);
     sonora::dsp::ValveStageApi& api = fake;
-    api.set_auto_level(false);
+    api.set_auto_level(false);  // auto level off: the drive is heard
     CHECK(!fake.auto_level());
+    CHECK(std::fabs(valve_test::db(fake.gain()) - 6.0) < 1e-9);
+    fake.reset();
+    std::vector<float> y(64, 0.0f);
+    y[3] = 0.5f;
+    fake.process(y.data(), 64);
+    CHECK(std::fabs(y[10] - 0.5f * static_cast<float>(fake.gain())) < 1e-6f);
     return 0;
 }
 

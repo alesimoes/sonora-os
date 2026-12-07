@@ -55,6 +55,37 @@ bool ValveStage::build_curve() {
         -r, r, kCurvePoints);
 }
 
+bool ValveStage::build_circuit_level() {
+    // A stage of its own, so the audio path's state is not disturbed, at a
+    // fixed rate so the table does not depend on the host's. 0.1 s settles
+    // the grid's blocking (Cin through Rgrid and Rleak, about 22 ms); the
+    // next 50 ms (50 cycles of 1 kHz) are measured, DC removed as the
+    // blocker removes it.
+    TriodeStage t;
+    if (!t.prepare(kLevelTableRate, cfg_.triode_law, cfg_.triode_circuit, cfg_.triode_device)) return false;
+    double phase_deg = 0.0;
+    t.small_signal_gain(1000.0, circuit_gain_, phase_deg);
+    const auto steps = static_cast<std::size_t>(2.0 * kMaxDriveDb) + 1;
+    circuit_rms_.assign(steps, 0.0);
+    const std::size_t settle = 9600, measure = 4800;
+    const double w = kTwoPi * 1000.0 / kLevelTableRate;
+    for (std::size_t k = 0; k < steps; ++k) {
+        t.reset();
+        const double amp = kReferenceGridV * db_to_lin(static_cast<double>(k) - kMaxDriveDb);
+        double sum = 0.0, sum2 = 0.0;
+        for (std::size_t i = 0; i < settle + measure; ++i) {
+            const double y = t.tick(amp * std::sin(w * static_cast<double>(i)));
+            if (i < settle) continue;
+            sum += y;
+            sum2 += y * y;
+        }
+        const double mean = sum / measure;
+        circuit_rms_[k] = std::sqrt(std::fmax(sum2 / measure - mean * mean, 0.0));
+        if (!std::isfinite(circuit_rms_[k])) return false;
+    }
+    return circuit_gain_ > 0.0;
+}
+
 bool ValveStage::prepare(double sample_rate, std::uint32_t max_block, std::uint32_t oversample_factor) {
     prepared_ = false;
     const std::uint32_t f = oversample_factor;
@@ -70,7 +101,11 @@ bool ValveStage::prepare(double sample_rate, std::uint32_t max_block, std::uint3
         return false;
     }
     if (!build_curve()) return false;
+    const bool triode_circuit = cfg_.kind == ValveKind::Triode && cfg_.solver == ValveSolver::Circuit;
+    circuit_rms_.clear();
+    if (triode_circuit && !build_circuit_level()) return false;
     player_ = curve_;
+    pentode_.reset_iteration_stats();  // the table's solves are not the audio path's
     gain_.assign(max_block, 0.0);
     bias_v_.assign(max_block, 0.0);
     dc_r_ = std::exp(-kTwoPi * kDcBlockHz / fs_top);
@@ -140,8 +175,23 @@ void ValveStage::set_auto_level(bool on) noexcept SONORA_RT {
     update_targets();
 }
 
-double ValveStage::makeup_for(double drive_lin, double bias_v) const noexcept SONORA_RT {
+double ValveStage::makeup_for(double drive_db, double bias_v) const noexcept SONORA_RT {
     if (!curve_.built()) return 1.0;
+    const double drive_lin = db_to_lin(drive_db);
+    if (!circuit_rms_.empty()) {
+        // The triode circuit: its measured table (build_circuit_level).
+        const double fixed = 1.0 / (volts_per_fs_ * drive_lin * circuit_gain_);
+        if (!auto_level_) return clamp(fixed, 1e-4, 1e4);
+        const double u = clamp(drive_db + kMaxDriveDb, 0.0, 2.0 * kMaxDriveDb);
+        std::size_t k = static_cast<std::size_t>(u);
+        if (k + 1 >= circuit_rms_.size()) k = circuit_rms_.size() - 2;
+        const double t = u - static_cast<double>(k);
+        // Interpolated in dB: the RMS is near-exponential in drive.
+        const double lo = std::log(circuit_rms_[k] + 1e-30), hi = std::log(circuit_rms_[k + 1] + 1e-30);
+        const double out = std::exp(lo + t * (hi - lo));
+        if (!(out > 1e-12)) return clamp(fixed, 1e-4, 1e4);
+        return clamp(db_to_lin(ref_dbfs_) / std::sqrt(2.0) / out, 1e-4, 1e4);
+    }
     double fixed = 1.0;
     const double s = curve_.slope(bias_v);
     if (std::fabs(s) > 1e-9) fixed = 1.0 / (volts_per_fs_ * drive_lin * s);
@@ -166,11 +216,14 @@ double ValveStage::makeup_for(double drive_lin, double bias_v) const noexcept SO
 
 void ValveStage::update_targets() noexcept SONORA_RT {
     volts_per_fs_ = kReferenceGridV / db_to_lin(ref_dbfs_);
-    const double drive_lin = db_to_lin(drive_db_);
     const double bias_v = bias_ * kBiasRangeV;
-    drive_s_.set_target(volts_per_fs_ * drive_lin);
+    drive_s_.set_target(volts_per_fs_ * db_to_lin(drive_db_));
     bias_s_.set_target(bias_v);
-    makeup_s_.set_target(makeup_for(drive_lin, bias_v));
+    // The triode circuit ignores bias (valve() below), so its makeup must
+    // too: a makeup read at a shifted bias would change the level while
+    // the valve does not change (review of PR #1250, B1).
+    const bool bias_heard = !(cfg_.kind == ValveKind::Triode && cfg_.solver == ValveSolver::Circuit);
+    makeup_s_.set_target(makeup_for(drive_db_, bias_heard ? bias_v : 0.0));
 }
 
 double ValveStage::valve(double vin, double bias_v) noexcept SONORA_RT {

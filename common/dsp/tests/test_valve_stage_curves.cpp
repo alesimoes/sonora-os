@@ -43,6 +43,14 @@ int test_pentode_matches_published_equation() {
         }
     }
     std::printf("pentode law vs Koren 1996: worst relative error %.3g\n", worst);
+    // The screen current, Koren's fixed 3/2 power whatever ex is.
+    double worst_g2 = 0.0;
+    for (double vg1 = -12.0; vg1 <= 0.0; vg1 += 0.5) {
+        const double ref = std::pow(vg1 + 250.0 / d.mu, 1.5) / d.kg2;
+        const double got = sonora::dsp::pentode_currents(d, vg1, 250.0, 250.0).ig2;
+        worst_g2 = std::fmax(worst_g2, std::fabs(got - ref) / ref);
+    }
+    CHECK_LE(worst_g2, 1e-12, "screen current relative error");
     CHECK_LE(worst, 1e-9, "relative error");
     // No reverse conduction, no current without a screen.
     CHECK(sonora::dsp::pentode_currents(d, -5.0, 250.0, -10.0).ip == 0.0);

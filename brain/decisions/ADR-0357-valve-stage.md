@@ -50,12 +50,21 @@ compose, and the contract test that holds it to the real-time rules.
 6. **Bias** shifts the static paths' operating point (asymmetry, even
    harmonics); the output is referenced to the curve at that bias, so a bias
    move does not step the DC. The triode circuit sets its bias with its
-   cathode resistor; `set_bias` does not change it.
+   cathode resistor; `set_bias` does not change it, and its makeup is
+   read at bias 0 so a bias move cannot change its level (review B1).
+   Because makeup compensates the bias shift, ValveStage is not the
+   vari-mu seam: the push-pull pair and the remote-cutoff law are the
+   vari-mu slice's (PR-6), built over `ValveCurve`.
 7. **Latency** is the oversampler's round trip. The curve path adds ADAA's
    half sample at the top rate (0.5 / factor of a base sample), not a whole
    sample at any factor; it is documented, not reported to PDC.
 8. **Real time.** Everything is sized in `prepare`; `process` and the
-   setters do not allocate, lock, log or throw. A non-finite input sample
+   setters do not allocate, lock, log or throw. `process`, `reset` and the
+   setters belong to the audio thread (one owning thread); `process`
+   before a successful `prepare` leaves the buffer untouched. The pentode
+   solver stops at 1 µV of load-line residual; its worst case over the
+   whole input range is 9 iterations per top-rate sample (measured, held
+   by a test that counts iterations, never time). A non-finite input sample
    resets the stage and silences its block. Denormals are flushed through
    `DenormalGuard` (`src/arch/`).
 9. **Parameters.** Only published equations. The default pentode values
@@ -63,8 +72,10 @@ compose, and the contract test that holds it to the real-time rules.
    them with a fit to published datasheet curves, provenance in
    `brain/research`. No maker or valve-brand names in code or shipped
    strings.
-10. **Fake.** `FakeValveStage` (linear gain of the drive, fixed latency)
-    for host and processor tests.
+10. **Fake.** `FakeValveStage` for host and processor tests: fixed
+    latency and the real stage's level semantics (unity with auto level
+    on, the drive's gain with it off); it refuses factors outside
+    {1, 2, 4, 8} as the real stage does.
 
 ## Acceptance
 

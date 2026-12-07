@@ -37,16 +37,32 @@
 //
 // Levels: a sine whose peak is the reference level (dBFS) drives the grid
 // with kReferenceGridV peak at 0 dB of drive. Makeup returns that sine to
-// the same level: with auto level, by the static curve's RMS gain at the
-// drive in use (computed in the setters from the table: bounded, no
-// allocation); without, by the inverse small-signal gain, so the clean
-// level is unity and drive is heard as drive.
+// the same level: with auto level, by the stage's RMS gain at the drive in
+// use; without, by the inverse small-signal gain, so the clean level is
+// unity and drive is heard as drive. The static paths read both from the
+// curve (in the setters: bounded, no allocation). The triode circuit's
+// grid current charges its input capacitor and shifts its bias on loud
+// passages, which no static curve has (measured: 2.4 dB low at +18 dB of
+// drive from the curve), so prepare() runs the circuit itself on the
+// reference sine at every dB of drive and its makeup reads that table;
+// its clean makeup is TriodeStage::small_signal_gain at 1 kHz.
 //
 // Latency is the oversampler's round trip, an exact number of base-rate
 // samples, and latency_samples() reports it. The Curve path also delays
 // by half a sample at the top rate (ADAA's rectangle), 0.5 / factor of a
 // base sample: below a sample at every factor, so it is not PDC's, and
 // the contract test pins the integer part.
+//
+// Threads: process(), reset() and every setter belong to the audio thread
+// (or to whichever single thread owns the stage); nothing here is safe to
+// call from two threads at once. process() before a successful prepare()
+// leaves the buffer untouched.
+//
+// Bias and makeup: the static paths hear bias and their makeup is read at
+// that bias; the triode circuit ignores bias, and so does its makeup.
+// Because auto level compensates the bias shift, ValveStage is NOT the
+// vari-mu seam: the push-pull pair and the remote-cutoff law belong to the
+// vari-mu slice (plan PR-6), built over ValveCurve.
 //
 // Real time: prepare() allocates (oversampler buffers, tables, the
 // triode's matrices); process() and the setters do not, nor lock, log or
@@ -117,6 +133,9 @@ public:
     static constexpr double kCurveRangeV = 40.0;
     static constexpr std::uint32_t kCurvePoints = 8193;
     static constexpr double kMaxOutput = 16.0;        // +24 dBFS
+    // The triode circuit's level table: run at this rate in prepare, 1 dB
+    // apart over +-kMaxDriveDb (see build_circuit_level).
+    static constexpr double kLevelTableRate = 96000.0;
 
     explicit ValveStage(const ValveStageConfig& config = {}) : cfg_(config) {}
     // Replaces the configuration; takes effect at the next prepare().
@@ -138,14 +157,18 @@ public:
     const ValveCurve& curve() const noexcept { return curve_; }
     // Blocks silenced by non-finite input since prepare(). For tests.
     std::uint32_t nonfinite_resets() const noexcept { return nonfinite_resets_; }
+    // Most solver iterations one top-rate sample took since prepare()
+    // (Pentode + Circuit; 0 otherwise). The RT cost bound, for tests.
+    std::uint32_t pentode_max_iterations() const noexcept { return pentode_.max_iterations(); }
 
 private:
     bool build_curve();
+    bool build_circuit_level();
     double valve(double vin, double bias_v) noexcept SONORA_RT;
     double dc_block(double v) noexcept SONORA_RT;
     double sag(double v) noexcept SONORA_RT;
     void update_targets() noexcept SONORA_RT;
-    double makeup_for(double drive_lin, double bias_v) const noexcept SONORA_RT;
+    double makeup_for(double drive_db, double bias_v) const noexcept SONORA_RT;
     void run_top_rate(double* top, std::uint32_t n) noexcept SONORA_RT;
 
     ValveStageConfig cfg_;
@@ -156,6 +179,10 @@ private:
     ValveCurve player_;    // the Curve solver's ADAA state
     std::vector<double> gain_;   // per base sample, sized in prepare
     std::vector<double> bias_v_; // per base sample, sized in prepare
+    // Triode + Circuit only: the circuit's own RMS output (volts) for the
+    // reference sine at each whole dB of drive, and its small-signal gain.
+    std::vector<double> circuit_rms_;
+    double circuit_gain_ = 0.0;
     LinearSmoother drive_s_, makeup_s_, bias_s_;
     double fs_ = 48000.0;
     std::uint32_t factor_ = 1;

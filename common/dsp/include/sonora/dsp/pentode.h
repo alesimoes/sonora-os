@@ -8,7 +8,7 @@
 //   Audio 8(5), 1996, the pentode form of equation (4):
 //     E1  = (Vg2k / kp) log(1 + exp(kp (1 / mu + Vg1k / Vg2k)))
 //     Ip  = (E1^ex / kg1) (1 + sgn(E1)) atan(Vpk / kvb)
-//     Ig2 = (max(Vg1k + Vg2k / mu, 0))^ex / kg2
+//     Ig2 = (max(Vg1k + Vg2k / mu, 0))^1.5 / kg2   (fixed 3/2 power)
 //   The screen voltage takes the place of the triode's sqrt(kvb + Vpk^2),
 //   which is what makes the plate current nearly independent of the plate
 //   voltage above the knee; atan(Vpk / kvb) is the knee itself.
@@ -75,6 +75,12 @@ struct PentodeStageCircuit {
 class PentodeStage {
 public:
     static constexpr std::uint32_t kMaxIterations = 40;
+    // The load-line residual the solver stops at, in volts: a microvolt on
+    // a plate that swings hundreds of volts is far below the output's float
+    // resolution. Measured worst case over the whole input range (vin
+    // +-200 V, 0.7 mV steps): 9 iterations (10 at 1e-9 V; 39 before the
+    // bracket was closed). test_valve_stage holds the count.
+    static constexpr double kToleranceV = 1e-6;
     // Inputs are bounded here, as TriodeStage bounds its own: past it the
     // grid is long past cutoff or saturation and only the solver's range
     // would change.
@@ -94,6 +100,10 @@ public:
     double rest_plate_current() const noexcept { return ip_rest_; }
     const PentodeStageCircuit& circuit() const noexcept { return c_; }
     const PentodeDevice& device() const noexcept { return d_; }
+    // The most iterations one sample has taken since prepare() or the last
+    // reset_iteration_stats(): the real-time cost bound, for tests.
+    std::uint32_t max_iterations() const noexcept { return max_iterations_; }
+    void reset_iteration_stats() noexcept { max_iterations_ = 0; }
 
 private:
     double residual(double vg1k, double vp, double& slope) const noexcept SONORA_RT;
@@ -102,6 +112,8 @@ private:
     PentodeDevice d_;
     double ip_rest_ = 0.0;
     double vp_max_ = 0.0;
+    // Statistics only; written by the solve on the audio thread.
+    mutable std::uint32_t max_iterations_ = 0;
 };
 
 }  // namespace sonora::dsp
