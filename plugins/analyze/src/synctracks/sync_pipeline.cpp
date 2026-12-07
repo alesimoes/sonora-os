@@ -321,9 +321,14 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
     }
     // Phase 2 (18.7): the kit first, then its heads at their new positions
     // are every other unit's targets. Guarded: off, nothing here runs.
+    // The followers' targets and reference without Phase 2, for their returns.
+    const std::vector<Target> plain_targets = set.kit.align ? targets : std::vector<Target>{};
+    const std::size_t plain_ref = ref;
+    std::vector<double> still_kit;
     if (set.kit.align) {
         if (!kit_stage(renderer, units, set, rate, f, ref, targets, errors, dg)) return error = first_error(), false;
         if (dg.kit.ran) ref = dg.reference = dg.kit.unit;
+        if (dg.kit.ran) still_kit = kit_still_attacks(dg.kit.input, dg.kit.plan);
     }
     dg.timing.song_s = seconds_since(t_song);
     const auto t_pass2 = Clock::now();
@@ -365,6 +370,19 @@ bool run_sync(UnitRenderer& renderer, const std::vector<UnitSpec>& units, const 
         UnitSettings us = unit_settings(set, rate, tempo, keeps_feel(set, units[i]));
         us.simple = !backbone.empty();
         const bool swing = grid && swung(f[i].onsets, beats.beats);
+        KitReturns returns;
+        if (!still_kit.empty()) {
+            returns.attacks = still_kit;
+            returns.control = [&, plain = us]() {
+                SyncUnit c;
+                UnitDiagnostics cd;
+                if (i != plain_ref)
+                    sync_unit(members, f[i].onsets, swing ? on_beat(plain_targets, beats, rate) : plain_targets, beats,
+                              plain, c, cd);
+                return c;
+            };
+            us.returns = &returns;
+        }
         sync_unit(members, f[i].onsets, swing ? on_beat(targets, beats, rate) : targets, beats, us, u, dg.units[i]);
         if (swing) append_reason(u, "swing detected: the grid is straight, use a reference track");
         if (cancelled()) return errors[i] = "cancelled", false;

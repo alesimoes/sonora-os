@@ -96,10 +96,11 @@ target_sources(sonora_analyze PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_stage.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_gesture.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_gesture_attacks.cpp
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_return.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_input.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/synctracks/phase2/kit_report.cpp)
 
-foreach(_suite kit_rules kit_off kit_joins kit_gesture)
+foreach(_suite kit_rules kit_off kit_joins kit_gesture kit_return)
   add_executable(test_analyze_synctracks_${_suite} tests/test_synctracks_${_suite}.cpp)
   target_include_directories(test_analyze_synctracks_${_suite} PRIVATE tests)
   target_link_libraries(test_analyze_synctracks_${_suite} PRIVATE sonora_analyze sonora_dsp)

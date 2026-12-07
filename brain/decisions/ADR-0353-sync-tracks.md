@@ -868,7 +868,7 @@ on the kick mic through bleed; whether D12's kick mic separates the kick
 by >= 3 ms is assumed, settled by printing each gesture's per-mic attacks
 in the first build. The CPU budget is an estimate until measured.
 
-**As built (2026-12-07), one expectation still open.**
+**As built (2026-12-07), before decision 8.**
 
 - Separation confirmed: D12's kick mic gives the early kick 24.0 ms before
   the pooled onset; at the late kicks the pooled onset is the kick and the
@@ -923,3 +923,20 @@ Tests: D14 line 149 (`rel == 0.0` at unmoved kicks) holds with (b), the
 bass returning at kick 6's note; no expectation is edited and none
 contradicts the decision. Unverified until the implementer's build: that
 kick 6's bass note is a copy-flagged onset within 5 ms of the kick.
+
+**Decision 8 as built (2026-12-07).** Confirmed in D14: the bass notes at
+kicks 6 and 7 are copy-flagged, 0.66 and 0.60 ms from the gesture's earliest
+attack; the bass now returns at kick 6 and `kit_pipeline` passes unedited.
+
+- The control shift is the follower run once more on the targets it would
+  have without Phase 2, only when a return is possible (D14 pass 2: 0.01 s).
+- "Moved piece" is a non-zero shift that differs from the control's. A later
+  matched note of the same piece takes the piece's shift back.
+- Only the correlation path flags copies; the live-band rule has none, so it
+  has no return points.
+- `kit_pipeline` measured 58.4 to 59.7 s with the machine at load 9;
+  `phase2_steady`, whose code did not change, went from 24.4 to 32.1 s in
+  the same conditions. The 51 s budget is unverified on an idle machine for
+  this final code.
+- Follow-up: with Align drums, pass 1 already detects each kit mic's onsets
+  (`mic_features`); the gesture search could read those.
