@@ -940,3 +940,158 @@ attack; the bass now returns at kick 6 and `kit_pipeline` passes unedited.
   this final code.
 - Follow-up: with Align drums, pass 1 already detects each kit mic's onsets
   (`mic_features`); the gesture search could read those.
+
+### Window price: a full price to find change, a lower price only inside a ramp (2026-12-07)
+
+**Context.** `analyze_synctracks_phase2_tempo` fails: D2 (3 % ramp over
+bars 9-24) gives 4 windows and a worst grid error of 18.06 ms, D3 (2 %
+ramp) 3 windows and 15.38 ms; the limit is 15 ms and D2 asks for 5-8
+windows. The engineer measured the inputs as sound (scatter 9.81 / 7.53 ms),
+knots forced every 4 bars fit within 9.85 / 10.78 ms, and Huber and the
+free-line/continuous mismatch as not the cause. The cause is the price per
+extra window, `gamma = 4 s^2 ln M` (design 18.3, `drum_windows.cpp`
+`cut_windows`). 18.3's "about four windows of four bars" for a 3 % ramp is
+not supported by its own figures: on a ramp, a 4-bar window's leftover
+curvature gains about 3 s^2 when split, far under `gamma` (19 s^2 at
+M = 128). Inside one ramp window the curve is below what the scatter can
+show; that is a statistical fact, not a tuning error.
+
+**Global factor checked and rejected.** Simulated (scratch script, OLS
+windows, bars of 4, windows >= 2 bars, 200 seeds) on steady material, the
+probability of more than one window:
+
+| M | factor | white | AR(1) rho 0.3 | rho 0.6 |
+|---|---|---|---|---|
+| 128 | 1 | 0.00 | 0.04 | 0.39 |
+| 128 | 0.5 | 0.09 | 0.51 | 0.90 |
+| 128 | 0.25 | 0.74 | 0.96 | 1.00 |
+| 600 | 1 | 0.00 | 0.03 | 0.65 |
+| 600 | 0.5 | 0.05 | 0.62 | 1.00 |
+| 600 | 0.25 | 0.90 | 1.00 | 1.00 |
+
+A factor 0.25 splits a steady drummer in 3 of 4 songs (D1 asks one window
+on every seed; D4 asks exactly 2 and D6 1). Factor 0.5 still fails D1 on
+about 1 seed in 11 and fails D3. No global price satisfies D1/D4/D6 and
+D2/D3 together: the evidence for a split inside a ramp is local and weak,
+so the extra resolution must come from structure, not from a cheaper price
+everywhere.
+
+**Decision.** Two passes in `cut_windows`, per playing segment (breaks
+unchanged):
+
+1. *Find change* at the full price, unchanged:
+   `gamma1 = 4 s^2 ln M`. Result: windows `W_1..W_K0`, slopes `P_i`.
+2. *Refine ramps only.* If `K0 >= 3`, look at the signs of the slope
+   changes `d_i = sign(P_{i+1} - P_i)`. A **ramp** is a maximal run of
+   consecutive windows `W_i..W_j` (`j - i >= 2`, so at least two
+   consecutive changes) whose `d` all have the same non-zero sign, and
+   none of which is a break or has `confidence < 0.5`. Each ramp's bar
+   span `[a, b)` (its outer knots stay fixed) is re-cut by the same exact
+   DP, restricted to that span, at
+   `gamma2 = s^2 ln M` (factor 0.25 of `gamma1`; same `s`, same global
+   `M`), with the number of windows never below the ramp's own count
+   (`K_ramp >= j - i + 1`). Windows outside ramps are kept as pass 1 left
+   them.
+3. The continuous grid (18.3) is fitted on the final knots, unchanged.
+
+Constants: `kRampPriceFactor = 0.25`, `kRampMinWindows = 3`; both named,
+in `drum_windows.cpp`, with this section cited.
+
+Simulation of the rule (same script, D2/D3/D4 tempo curves, 30 noise
+draws each): D2 5-8 windows (mean 6.2), worst error mean 10.95 ms,
+<= 15 ms in 87 % of draws; D3 4-7 windows, mean 9.51 ms, 90 %; D4 exactly
+2 in every draw; steady material never reaches pass 2 (`K0 = 1`), so D1
+and D6 keep the full-price false-split rate (0 white, 3-4 % at rho 0.3).
+The fixtures are fixed seeds; the engineer measured 0.25 passing both, the
+rule reproduces 0.25 inside the ramp span.
+
+**Fallback (only if pass 2 fails D2 or D3 on the fixture seeds).** Keep
+pass 1; in pass 2 replace the price by a curvature test per ramp window:
+fit `y = a + b k + c k^2` (same Huber weights) to each window of the ramp;
+split the window at its best bar line (DP restricted to the window, one
+extra knot) when `c^2 * S_qq / s^2 > 2 ln M_j`, `S_qq` the weighted sum of
+squares of `k^2` orthogonalised against `1, k`, `M_j` the window's beat
+count; repeat on the halves while windows stay >= 2 bars. Same ramp gate,
+so D1/D4/D6 are untouched. Do not lower `gamma1` and do not touch a test.
+
+**Rationale.** Pass 1 keeps the price at the "explain more than chance"
+level where a false tempo change on steady playing is ~0; a ramp of three
+or more monotone windows is itself strong evidence (the chance that three
+noise windows line up monotone after surviving `gamma1` is the product of
+two small rates), so inside it a smooth continuation is the right prior
+and a cheaper split costs only variance, which the continuous grid
+absorbs. A steady song never sees the cheaper price; a step (D4) has one
+change, not a run, and is not refined.
+
+**Consequences.** Windows reported inside a ramp are shorter (2-4 bars);
+the report reads as a ramp, which is what was played. Pass 1 is
+`O(bars^2)` window fits; pass 2 (revision 1) solves one programme per head
+knot, so `O(head reach x span^2)`, cubic in the worst case. Correlated
+drift (rho >= 0.6) still splits at pass 1 as before: unchanged behaviour,
+not made worse.
+
+**Alternatives rejected.** Global factor 0.25 (D1 false split 74-90 %,
+breaks D4); global 0.5 (fails D3, D1 ~9 %); length-dependent price
+`4 s^2 ln M_j` everywhere (lowers the price on every steady song too:
+ln 64 against ln 128 is factor 0.86, not simulated, gives D2/D3 nothing
+like the needed factor 0.25 without the same steady-song cost); a
+smoothness-penalised grid with knots every bar (fixes grid error but not
+D2's window count, and reports tempo changes nobody played).
+
+**Unverified.** (a) Real-fixture numbers for D1 (all seeds, s 15 ms), D2,
+D3, D5, D6, D7 and live under the rule: the implementer runs them. (b) The
+simulation uses OLS, not Huber, and white noise for D2/D3. (c) Real
+drummers' drift correlation (rho) on the owner's session: researcher,
+measure the lag-1 autocorrelation of `y_k` residuals per song on the owner
+stems and the pass-1/pass-2 window counts.
+
+#### Revision 1 (2026-12-07): the run's end windows are plateaus
+
+**Outcome of the first rule on the fixtures** (first implementation
+attempt, not merged): D2 7 windows, 10.19 ms, but the first window became
+bars 1-3 (test: ends in bar 6-10) because the flat start and end, being
+the ends of a rising run, were re-cut too (bars 1-3 and 4-7 both about
+109.97 bpm). D3 passed with spurious 29-30 / 31-32. The quadratic fallback
+split nothing (no window passed `c^2 S_qq / s^2 > 2 ln M_j`): withdrawn.
+
+**Rule, replacing step 2 above.** For a run `W_i..W_j` (same definition):
+
+- the **end windows** `W_i` and `W_j` are plateaus: each stays **one**
+  window. It may only give bars to the ramp from its inner side, and keeps
+  at least `kPlateauKeep = 0.75` of its bars (rounded up, never under 2
+  bars): `h` in `[a_i + ceil(0.75 (e_i - a_i)), e_i]` for the head knot,
+  mirrored for the tail;
+- the span between the two new plateau knots `[h, t)` is re-cut by the
+  free DP at `gamma2 = s^2 ln M`, windows >= 2 bars;
+- `h`, `t` and the interior cut are chosen jointly by minimum total cost
+  (plateau costs + interior cost + `gamma2` per interior knot); the search
+  is `O(span^3)` bars, a few thousand steps at 32 bars;
+- a **turning window** shared by two runs (end of one, start of the next)
+  is a plateau for both: its middle half stays one window; each run may
+  take bars only from the quarter on its own side.
+
+Pass 1 and the grid stay as stated. Steady material (`K0 = 1`) and a step
+(`K0 = 2`) never reach this pass, so D1, D4, D6 keep pass-1 behaviour.
+
+Why it satisfies D2 by construction: with pass 1's first window ending at
+bar `e` in 7-8, the head can end only at bars 6-8; the tail likewise stays
+within 23-27 when pass 1's did. Simulation (/tmp scratch `r3.py`, OLS,
+20 draws): D2 4-6 windows, worst error mean 12.2 ms, <= 15 ms in 75 %;
+D3 3-5 windows, mean 8.6 ms, 100 %. With keep 0.5 instead: D2 85 %
+within 15 ms but the first window ends at bar 4-5 in 3 of 20 draws, the
+failure we are fixing. 0.75 is chosen for the window-placement check;
+the error check rests on the fixture seed and is unverified.
+
+**Fallback if D2's error exceeds 15 ms under keep 0.75:** keep 0.5, then
+merge the head (tail) plateau with its neighbour when their slopes differ
+by less than 2 standard errors of the difference (noise explains it);
+apply once per side. No price change, no test edit.
+
+**Measured (2026-12-07, fixtures, Release, GCC).** The rule at keep 0.75
+passes; the revision's fallback was not needed and is not implemented. D2:
+5 windows (first bars 1-10, last 23-32), worst 9.15 ms. D3: 4 windows, 4
+over the ramp, 7.84 ms. D1 one window on every seed, D4 two, D6 one. All
+gating `analyze_synctracks_*` suites pass.
+
+**Unverified:** the owner's stems (the real-session test skips without
+them), Clang and MSVC.

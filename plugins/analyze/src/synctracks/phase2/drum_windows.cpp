@@ -11,6 +11,13 @@ namespace sonora::analyze::synctracks::phase2 {
 namespace {
 
 constexpr double kPi = 3.14159265358979323846;
+// ADR-0353 "Window price", revision 1: the cheaper price applies only inside
+// a run of monotone slope changes (a global factor 0.25 split a steady
+// drummer in 3 songs of 4), and not to the run's end windows, which keep
+// this much of their bars as one window (re-cutting them split flat playing).
+constexpr double kRampPriceFactor = 0.25;
+constexpr double kPlateauKeep = 0.75;
+constexpr std::size_t kRampMinWindows = 3;
 
 double huber(double r, double c) {
     const double a = std::fabs(r);
@@ -52,9 +59,12 @@ std::vector<double> solve_tridiagonal(std::vector<double> d, std::vector<double>
     return x;
 }
 
-}  // namespace
+// The Huber line through the beats [k0, k1) that have evidence.
+struct WindowLine {
+    double slope = 0.0, cost = 0.0;
+};
 
-double window_cost(const std::vector<BeatEvidence>& beats, int k0, int k1, double c, double mean_weight) {
+WindowLine window_line(const std::vector<BeatEvidence>& beats, int k0, int k1, double c, double mean_weight) {
     std::vector<double> ks, ys, ws;
     for (int k = std::max(0, k0); k < k1 && k < int(beats.size()); ++k) {
         if (beats[std::size_t(k)].weight <= 0.0) continue;
@@ -62,7 +72,7 @@ double window_cost(const std::vector<BeatEvidence>& beats, int k0, int k1, doubl
         ys.push_back(beats[std::size_t(k)].y);
         ws.push_back(norm_weight(beats[std::size_t(k)], mean_weight));
     }
-    if (ks.size() < 3) return 0.0;
+    if (ks.size() < 3) return {};
     std::vector<double> h(ks.size(), 1.0);
     double a = 0.0, slope = 0.0;
     for (int iter = 0; iter < 4; ++iter) {
@@ -80,8 +90,199 @@ double window_cost(const std::vector<BeatEvidence>& beats, int k0, int k1, doubl
     }
     double cost = 0.0;
     for (std::size_t i = 0; i < ks.size(); ++i) cost += ws[i] * huber(ys[i] - a - slope * ks[i], c);
-    return cost;
+    return {slope, cost};
 }
+
+}  // namespace
+
+double window_cost(const std::vector<BeatEvidence>& beats, int k0, int k1, double c, double mean_weight) {
+    return window_line(beats, k0, k1, c, mean_weight).cost;
+}
+
+namespace {
+
+// A stretch of bars [a, b): playing, or a break kept whole.
+struct Seg {
+    int a, b;
+    bool brk;
+};
+
+std::vector<Seg> merge_alike(const std::vector<Seg>& segs) {
+    std::vector<Seg> out;
+    for (const Seg& g : segs) {
+        if (!out.empty() && out.back().brk == g.brk) out.back().b = g.b;
+        else out.push_back(g);
+    }
+    return out;
+}
+
+// A run of >= 2 silent bars is a break (forced, its own window).
+std::vector<Seg> playing_segments(const std::vector<bool>& silent) {
+    const int bars = int(silent.size());
+    std::vector<Seg> segs;
+    for (int j = 0; j < bars;) {
+        int e = j;
+        while (e < bars && silent[std::size_t(e)] == silent[std::size_t(j)]) ++e;
+        segs.push_back({j, e, silent[std::size_t(j)] && e - j >= 2});
+        j = e;
+    }
+    segs = merge_alike(segs);
+    // A playing stretch under two bars cannot be a window: it joins the break beside it.
+    for (std::size_t i = 0; i < segs.size(); ++i)
+        if (!segs[i].brk && segs[i].b - segs[i].a < 2 && segs.size() > 1) segs[i].brk = true;
+    return merge_alike(segs);
+}
+
+// What both passes of the programme share.
+struct CutContext {
+    const std::vector<BeatEvidence>& beats;
+    int bpb, bars;
+    double mean_weight, scatter;
+
+    double huber_c() const { return 2.5 * scatter; }
+    int first_beat(int bar) const { return bar * bpb; }
+    int end_beat(int bar) const { return beat_end(bar, bars, bpb, int(beats.size())); }
+    WindowLine line(int bar0, int bar1) const {
+        return window_line(beats, first_beat(bar0), end_beat(bar1), huber_c(), mean_weight);
+    }
+};
+
+// The exact programme over the bar lines of [first, last]: for every bar
+// line b, the cheapest windows of >= 2 bars covering [first, b) at `gamma`
+// per extra window.
+struct Programme {
+    int first;
+    std::vector<double> best;
+    std::vector<int> from;
+
+    // Their starting bars.
+    std::vector<int> starts(int b) const {
+        std::vector<int> out;
+        for (int q = b - first; q > 0; q = from[std::size_t(q)]) out.push_back(first + from[std::size_t(q)]);
+        std::reverse(out.begin(), out.end());
+        return out;
+    }
+};
+
+Programme solve(const CutContext& cx, int first, int last, double gamma) {
+    const int n = last - first;
+    const double inf = std::numeric_limits<double>::infinity();
+    Programme p{first, std::vector<double>(std::size_t(n) + 1, inf), std::vector<int>(std::size_t(n) + 1, -1)};
+    p.best[0] = 0.0;
+    for (int b = 2; b <= n; ++b)
+        for (int a = 0; a + 2 <= b; ++a) {
+            if (p.best[std::size_t(a)] == inf) continue;
+            const double v = p.best[std::size_t(a)] + cx.line(first + a, first + b).cost + (a > 0 ? gamma : 0.0);
+            if (v < p.best[std::size_t(b)]) p.best[std::size_t(b)] = v, p.from[std::size_t(b)] = a;
+        }
+    return p;
+}
+
+// The sign of the tempo change at each inner bound of a cut, from each
+// window's own line: +1, -1 or 0.
+std::vector<int> slope_changes(const CutContext& cx, const std::vector<int>& starts, int last) {
+    std::vector<double> slope;
+    for (std::size_t i = 0; i < starts.size(); ++i)
+        slope.push_back(cx.line(starts[i], i + 1 < starts.size() ? starts[i + 1] : last).slope);
+    std::vector<int> d;
+    for (std::size_t i = 0; i + 1 < slope.size(); ++i) d.push_back((slope[i + 1] > slope[i]) - (slope[i + 1] < slope[i]));
+    return d;
+}
+
+// describe_windows' verdict (confidence >= 0.5) on a cut of one playing
+// stretch; neither the hits nor the rate enter it.
+std::vector<bool> usable_windows(const CutContext& cx, const std::vector<int>& starts, int last) {
+    WindowCut cut;
+    for (int a : starts) cut.knots.push_back(cx.first_beat(a));
+    cut.knots.push_back(std::min(cx.end_beat(last), int(cx.beats.size()) - 1));
+    cut.is_break.assign(starts.size(), false);
+    const DrumGrid grid = fit_grid(cx.beats, cut, cx.scatter);
+    std::vector<bool> usable;
+    for (const TempoWindow& w : describe_windows(grid, cut, cx.beats, {}, 1.0, cx.bpb)) usable.push_back(w.usable);
+    return usable;
+}
+
+// Windows [i, j] of a cut.
+struct Run {
+    std::size_t i, j;
+};
+
+// The maximal runs of >= kRampMinWindows usable windows whose slope changes
+// share one non-zero sign. Where a rise turns into a fall, two runs share
+// the turning window.
+std::vector<Run> ramps(const std::vector<int>& d, const std::vector<bool>& usable) {
+    std::vector<Run> out;
+    for (std::size_t i = 0; i < d.size();) {
+        std::size_t j = i;
+        while (j < d.size() && d[j] != 0 && d[j] == d[i] && usable[j] && usable[j + 1]) ++j;
+        if (j - i + 1 >= kRampMinWindows) out.push_back({i, j});
+        i = std::max(j, i + 1);
+    }
+    return out;
+}
+
+// The bars an end window of `n` bars may give to its run: a quarter at most,
+// never going under 2. A turning window gives a quarter to each side, so its
+// middle half stays.
+int plateau_give(int n, bool shared) {
+    if (shared) return n / 4;
+    return n - std::max(2, int(std::ceil(kPlateauKeep * n)));
+}
+
+// Bar lines from lo to hi inclusive.
+struct Reach {
+    int lo, hi;
+};
+
+// One run between its outer bounds [a, e): the head plateau ends at a bar h
+// of `head`, the tail plateau starts at a bar t of `tail`, and [h, t) is cut
+// freely at `gamma`; the three are chosen together. Returns h, the inner
+// starts and t.
+std::vector<int> cut_ramp(const CutContext& cx, int a, int e, Reach head, Reach tail, double gamma) {
+    std::vector<int> out;
+    double best = std::numeric_limits<double>::infinity();
+    for (int h = head.lo; h <= head.hi; ++h) {
+        const Programme p = solve(cx, h, tail.hi, gamma);
+        const double before = cx.line(a, h).cost;
+        for (int t = std::max(tail.lo, h + 2); t <= tail.hi; ++t) {
+            const double v = before + p.best[std::size_t(t - h)] + cx.line(t, e).cost;
+            if (v >= best) continue;
+            best = v;
+            out = p.starts(t);
+            out.push_back(t);
+        }
+    }
+    return out;
+}
+
+// Pass 2: each run is cut again between its own outer bounds; the windows
+// outside the runs stay as pass 1 left them.
+std::vector<int> refine_ramps(const CutContext& cx, const std::vector<int>& starts, int last, double gamma) {
+    if (starts.size() < kRampMinWindows) return starts;
+    const std::vector<Run> runs = ramps(slope_changes(cx, starts, last), usable_windows(cx, starts, last));
+    std::vector<int> bound = starts;  // pass 1's bar lines
+    bound.push_back(last);
+    std::vector<int> out;
+    std::size_t next = 0;  // pass 1's first start not yet taken over
+    for (std::size_t r = 0; r < runs.size(); ++r) {
+        const std::size_t i = runs[r].i, j = runs[r].j;
+        while (next <= i) out.push_back(bound[next++]);
+        const bool shares_head = r > 0 && runs[r - 1].j == i;
+        const bool shares_tail = r + 1 < runs.size() && runs[r + 1].i == j;
+        const int head = plateau_give(bound[i + 1] - bound[i], shares_head);
+        const int tail = plateau_give(bound[j + 1] - bound[j], shares_tail);
+        // out.back() is the head window's start: where the run before left
+        // its tail knot, when the two share it.
+        const std::vector<int> mid = cut_ramp(cx, out.back(), bound[j + 1], {bound[i + 1] - head, bound[i + 1]},
+                                              {bound[j], bound[j] + tail}, gamma);
+        out.insert(out.end(), mid.begin(), mid.end());
+        next = j + 1;
+    }
+    while (next < starts.size()) out.push_back(bound[next++]);
+    return out;
+}
+
+}  // namespace
 
 WindowCut cut_windows(const std::vector<BeatEvidence>& beats, int bpb, double s) {
     WindowCut cut;
@@ -98,50 +299,16 @@ WindowCut cut_windows(const std::vector<BeatEvidence>& beats, int bpb, double s)
     int m = 0;
     for (int k = 0; k < nb; ++k)
         if (beats[std::size_t(k)].weight > 0.0) silent[std::size_t(std::min(bars - 1, k / bpb))] = false, ++m;
-    // Segments: a run of >= 2 silent bars is a break (forced, its own window).
-    struct Seg { int a, b; bool brk; };
-    std::vector<Seg> segs;
-    for (int j = 0; j < bars;) {
-        int e = j;
-        while (e < bars && silent[std::size_t(e)] == silent[std::size_t(j)]) ++e;
-        const bool brk = silent[std::size_t(j)] && e - j >= 2;
-        if (!segs.empty() && segs.back().brk == brk) segs.back().b = e;
-        else segs.push_back({j, e, brk});
-        j = e;
-    }
-    // A playing stretch under two bars cannot be a window: it joins the break beside it.
-    for (std::size_t i = 0; i < segs.size(); ++i)
-        if (!segs[i].brk && segs[i].b - segs[i].a < 2 && segs.size() > 1) segs[i].brk = true;
-    std::vector<Seg> merged;
-    for (const Seg& g : segs) {
-        if (!merged.empty() && merged.back().brk == g.brk) merged.back().b = g.b;
-        else merged.push_back(g);
-    }
-    const double mw = mean_weight_of(beats), c = 2.5 * s;
+    const CutContext cx{beats, bpb, bars, mean_weight_of(beats), s};
     const double gamma = 4.0 * s * s * std::log(double(std::max(2, m)));
-    const double inf = std::numeric_limits<double>::infinity();
-    for (const Seg& g : merged) {
+    for (const Seg& g : playing_segments(silent)) {
         if (g.brk) {
             cut.knots.push_back(g.a * bpb);
             cut.is_break.push_back(true);
             continue;
         }
-        const int n = g.b - g.a;
-        std::vector<double> best(std::size_t(n) + 1, inf);
-        std::vector<int> from(std::size_t(n) + 1, -1);
-        best[0] = 0.0;
-        for (int b = 2; b <= n; ++b)
-            for (int a = 0; a + 2 <= b; ++a) {
-                if (best[std::size_t(a)] == inf) continue;
-                const int k0 = (g.a + a) * bpb, k1 = beat_end(g.a + b, bars, bpb, nb);
-                const double v = best[std::size_t(a)] + window_cost(beats, k0, k1, c, mw) + (a > 0 ? gamma : 0.0);
-                if (v < best[std::size_t(b)]) best[std::size_t(b)] = v, from[std::size_t(b)] = a;
-            }
-        std::vector<int> starts;
-        for (int b = n; b > 0; b = from[std::size_t(b)]) starts.push_back(from[std::size_t(b)]);
-        std::reverse(starts.begin(), starts.end());
-        for (int a : starts) {
-            cut.knots.push_back((g.a + a) * bpb);
+        for (int a : refine_ramps(cx, solve(cx, g.a, g.b, gamma).starts(g.b), g.b, kRampPriceFactor * gamma)) {
+            cut.knots.push_back(a * bpb);
             cut.is_break.push_back(false);
         }
     }
@@ -162,7 +329,9 @@ DrumGrid fit_grid(const std::vector<BeatEvidence>& beats, const WindowCut& cut, 
     for (int iter = 0; iter < 5; ++iter) {
         std::vector<double> d(nk, 0.0), e(nk - 1, 0.0), r(nk, 0.0);
         std::size_t j = 0;
-        for (std::size_t k = 0; k < beats.size(); ++k) {
+        // A cut of one playing stretch (pass 2) is fitted on its own beats:
+        // extrapolated to, another stretch's tempo drags the end windows.
+        for (std::size_t k = std::size_t(cut.knots.front()); k <= std::size_t(cut.knots.back()); ++k) {
             while (j + 2 < nk && int(k) >= cut.knots[j + 1]) ++j;
             if (beats[k].weight <= 0.0) continue;
             const double span = double(cut.knots[j + 1] - cut.knots[j]);

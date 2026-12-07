@@ -2359,6 +2359,10 @@ What that does, for scatter `s` = 10 ms at 110 bpm:
   approximate it, and the price settles on about four windows of four
   bars (the residual of the curve against `K` windows falls as `1/K^2`:
   131 ms for one, 8 ms for four).
+  *Corrected 2026-12-07:* measured, the price settles on 3-4 windows and a
+  worst grid error of 15-18 ms; inside a 4-bar ramp window the leftover
+  curve is under the scatter. ADR-0353 "Window price" adds a second pass:
+  runs of >= 3 monotone windows are re-cut at a quarter of the price.
 
 Then the **grid**, continuous: with the knots fixed, fit one continuous
 piecewise-linear function `g(k)` (unknowns: its value at each knot;
