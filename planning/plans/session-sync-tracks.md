@@ -147,3 +147,9 @@ it, join before the kick, 31 ms is two gestures, a 1.5 ms gap skips.
 Done = kit_pipeline, kit_joins, kit_rules green unchanged; suite time <= 51 s
 printed in the PR; per-gesture attacks printed once for the unverified item.
 Default for any open point: keep the pooled behaviour for cymbal-only events.
+
+Amendment 2 (2026-12-07): same slice and branch (fix/synctracks-kit-gesture),
+add ADR-0353 decision 8 (copy-flagged onsets as return points, option b) and
+a unit test (moved follower returns on a copy-flagged onset at an unmoved
+kick; a copy-flagged onset never starts a move). Grade unchanged M/med,
+sonnet. Researcher: measure the kit-stage +10% on the owner's session.

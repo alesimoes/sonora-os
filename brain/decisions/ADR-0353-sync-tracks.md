@@ -886,3 +886,40 @@ in the first build. The CPU budget is an estimate until measured.
   effect. An experiment (not committed) that skipped the copy rule for the
   followers of a moved kit passed all of the suite; whether to do that, and
   how bleed is then told from a locked part, needs a decision.
+
+**Ruling on the "As built" notes of fix/synctracks-kit-gesture (f63bd203f), 2026-12-07.**
+
+- *Every kit mic is read, not the role mics only:* accepted. Roles come
+  from the drum analysis, which needs these attacks first. Anchor priority
+  (rule 3) is applied after the roles are known, so cymbal mics still never
+  anchor while a drum is in the gesture.
+- *6 dB level rise and 2 ms placement slack:* accepted, both are guards
+  against a tail's flicker, not loosened thresholds.
+- *Cost:* the suite figure (49.5 s, budget 51 s) is accepted. The +10%
+  kit-stage limit on the owner's session stays a requirement and is
+  **unmeasured**: handed to the researcher (kit stage time with and
+  without gesture attacks, owner's session, Release). It does not block
+  the PR; a breach opens a fix task.
+- *"Unmoved kicks still give `rel == 0`" was false:* the cause is the copy
+  rule, not the gesture. Ruled below; the expectation stays unedited.
+
+**Copy-flagged onsets as return points (decision 8, option b).** With
+Align drums and a kit unit that moved, a follower onset flagged as the
+kit's acoustic copy (4.2c rule 2) still never **starts** a move (it is
+never a target and never takes a kit shift). It may serve as a **return
+point**: the first copy-flagged onset after a moved piece of the follower
+that lies within 5 ms of an **unmoved** kit gesture's earliest attack ends
+that piece, and from it the follower's shift returns to its control shift
+(the shift it would have without Phase 2; "shift 0" relative to control).
+The return join obeys the follower's join rules: `Align::Pre`, wholly
+before the return onset, ending >= 1 ms before it, >= 5 ms where the gap
+allows, down to 2 ms, below that no return there (the next eligible
+onset is tried). A return point never moves anything itself and never
+counts as a moved note. Option (a), dropping the copy rule for followers
+of a moved kit, is rejected: it passes the suite but lets real bleed
+start moves on any locked part, the rule's whole purpose.
+
+Tests: D14 line 149 (`rel == 0.0` at unmoved kicks) holds with (b), the
+bass returning at kick 6's note; no expectation is edited and none
+contradicts the decision. Unverified until the implementer's build: that
+kick 6's bass note is a copy-flagged onset within 5 ms of the kick.
