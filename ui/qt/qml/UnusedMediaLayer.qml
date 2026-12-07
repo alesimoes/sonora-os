@@ -6,7 +6,8 @@ import QtQuick
 import Sonora
 
 Item {
-    id: layer
+    // Not "layer": inside an Item that name is its own layer group.
+    id: overlay
     required property var shell
     required property var session
     property var media: null
@@ -22,24 +23,24 @@ Item {
 
     Loader {
         anchors.fill: parent
-        active: layer.media !== null && layer.media.open
-        sourceComponent: UnusedMediaDialog { media: layer.media; shell: layer.shell }
+        active: overlay.media !== null && overlay.media.open
+        sourceComponent: UnusedMediaDialog { media: overlay.media; shell: overlay.shell }
     }
     Loader {
         anchors.fill: parent
-        active: layer.trash !== null && layer.trash.open
-        sourceComponent: SessionTrashDialog { trash: layer.trash; shell: layer.shell }
+        active: overlay.trash !== null && overlay.trash.open
+        sourceComponent: SessionTrashDialog { trash: overlay.trash; shell: overlay.shell }
     }
     RemoveUnusedTracksConfirm {
         id: tracks
         anchors.centerIn: parent
-        shell: layer.shell
+        shell: overlay.shell
     }
     Connections {
-        target: layer.session
+        target: overlay.session
         function onRemoveUnusedTracksRequested(names, argument) {
-            if (layer.media) layer.media.close()
-            if (layer.trash) layer.trash.close()
+            if (overlay.media) overlay.media.close()
+            if (overlay.trash) overlay.trash.close()
             tracks.show(names, argument)
         }
         function onSessionOpened() { tracks.asking = false }
