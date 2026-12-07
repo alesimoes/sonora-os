@@ -42,5 +42,29 @@
     "p999_us": 60.0,
     "p999_kernels": 1.53,
     "max_us": 150.0
+  },
+  "valve_harness": {
+    "note": "Plan plugins.valve_drive slice H. ALIAS = inharmonic energy 20 Hz-20 kHz of a 5 kHz sine at -6 dBFS, 48 kHz, mono-in-stereo, 1.5 s, window read from 0.6 s. default_mode: the quality a new instance opens in (left alone); bars are the plan's PR-2 targets, never loosened; known_failing names the PR that fixes the case. eco and audit: explicit qualities, figures of the 2026-12-07 audit, which later PRs leave alone; audit rows above audit_floor_dbc are held within audit_tolerance_db, those under it to the floor. Level match: spread of output level across drive 0..+36 at -18 dBFS, plan A target +-1 dB.",
+    "drive_param": "drive",
+    "config": {},
+    "default_mode": {"cases": [
+      {"drive": 0, "bar_dbc": -120, "known_failing": "PR-2"},
+      {"drive": 12, "bar_dbc": -110, "known_failing": "PR-2"}
+    ]},
+    "eco_dbc": -70,
+    "eco_drives": [0, 12],
+    "audit_tolerance_db": 1.0,
+    "audit_floor_dbc": -110.0,
+    "audit": [
+      {"quality": 0, "drive": 0, "alias_dbc": -149.1},
+      {"quality": 0, "drive": 12, "alias_dbc": -74.4},
+      {"quality": 1, "drive": 12, "alias_dbc": -129.4},
+      {"quality": 1, "drive": 36, "alias_dbc": -37.3},
+      {"quality": 3, "drive": 0, "alias_dbc": -109.9},
+      {"quality": 3, "drive": 12, "alias_dbc": -35.3},
+      {"quality": 3, "drive": 36, "alias_dbc": -9}
+    ],
+    "sweep": [0, 12, 24, 36],
+    "level_match": {"drives": [0, 12, 24, 36], "max_spread_db": 2.0, "known_failing": "PR-3"}
   }
 }

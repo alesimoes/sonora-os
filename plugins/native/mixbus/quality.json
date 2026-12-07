@@ -19,5 +19,25 @@
     "p999_us": 60.0,
     "p999_kernels": 1.11,
     "max_us": 150.0
+  },
+  "valve_harness": {
+    "note": "Plan plugins.valve_drive slice H. ALIAS = inharmonic energy 20 Hz-20 kHz of a 5 kHz sine at -6 dBFS, 48 kHz, mono-in-stereo, 1.5 s, window read from 0.6 s. default_mode: the quality a new instance opens in (left alone); bars are the plan's PR-2 targets, never loosened; known_failing names the PR that fixes the case. eco and audit: explicit qualities, figures of the 2026-12-07 audit, which later PRs leave alone; audit rows above audit_floor_dbc are held within audit_tolerance_db, those under it to the floor. Mix-bus colour is 0..100 %, compressor threshold 0 dB so only the colour stage acts.",
+    "drive_param": "colour",
+    "config": {"threshold": 0},
+    "default_mode": {"cases": [
+      {"drive": 50, "bar_dbc": -90},
+      {"drive": 100, "bar_dbc": -90, "known_failing": "PR-2"}
+    ]},
+    "eco_dbc": -70,
+    "eco_drives": [50, 100],
+    "audit_tolerance_db": 1.0,
+    "audit_floor_dbc": -110.0,
+    "audit": [
+      {"quality": 0, "drive": 100, "alias_dbc": -87.2},
+      {"quality": 1, "drive": 100, "alias_dbc": -105},
+      {"quality": 3, "drive": 50, "alias_dbc": -93.1},
+      {"quality": 3, "drive": 100, "alias_dbc": -87}
+    ],
+    "sweep": [0, 50, 100]
   }
 }
