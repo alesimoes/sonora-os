@@ -343,6 +343,13 @@ int window(bool with_capability) {
         for (int i = 0; i < 8; ++i) model.tick();
     };
     tick();
+    // A dialog takes the keys one turn of the event loop after it is built.
+    const auto focused = [root](const char* name) {
+        return QTest::qWaitFor([root, name] {
+            QQuickItem* item = named(root, QLatin1String(name));
+            return item != nullptr && item->hasActiveFocus();
+        });
+    };
 
     QQuickItem* file = named(root, QStringLiteral("fileMenu"));
     CHECK(file != nullptr && show_menu(file));
@@ -363,11 +370,13 @@ int window(bool with_capability) {
     CHECK(box != nullptr && box->isVisible() && model.textEntry());
     CHECK(box->width() <= view.width() && box->height() <= view.height());
     CHECK(host.media().count() == 3);
+    CHECK(focused("unusedMediaList"));
     QTest::keyClick(&view, Qt::Key_Escape);
     CHECK(!host.media().open() && !model.textEntry());
 
     model.invoke(QStringLiteral("session.remove_unused_audio"), -1);
     tick();
+    CHECK(focused("unusedMediaList"));
     QTest::keyClick(&view, Qt::Key_Space);
     CHECK(host.media().tickedCount() == 2);
     QTest::keyClick(&view, Qt::Key_Return);
@@ -378,6 +387,7 @@ int window(bool with_capability) {
     tick();
     CHECK(host.trash().open() && !host.media().open() && model.textEntry());
     CHECK(host.trash().batches().size() == 1);
+    CHECK(focused("sessionTrashList"));
     host.trash().askEmpty();
     QTest::keyClick(&view, Qt::Key_Return);
     tick();

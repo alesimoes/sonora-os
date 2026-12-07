@@ -68,7 +68,8 @@ Item {
             currentIndex: 0
             keyNavigationEnabled: true
             focus: true
-            Component.onCompleted: forceActiveFocus()
+            // Later: the layer may still be hidden while the dialog is built.
+            Component.onCompleted: Qt.callLater(list.forceActiveFocus)
             Keys.onSpacePressed: dlg.media.toggle(currentIndex)
             Keys.onReturnPressed: if (dlg.canMove) dlg.media.moveTicked()
             Keys.onEnterPressed: if (dlg.canMove) dlg.media.moveTicked()

@@ -116,10 +116,9 @@ Item {
             { name: "editClipMenu", label: "Clip", submenu: "clip" },
             { name: "editSamplesMenu", label: "Selected Samples", submenu: "samples" },
             { name: "editTempoMenu", label: "Tempo and Key", submenu: "tempo" },
-            { header: "Markers and automation" },
+            { header: "Markers, automation and analysis" },
             { name: "editNewMarker", label: "New Marker…", command: "marker.add", on: true },
             { name: "editAutomationMenu", label: "Automation", submenu: "automation" },
-            { header: "Windows and analysis" },
             { name: "editWindowsMenu", label: "Windows", submenu: "windows" },
             { name: "editSyncTracks", label: "Sync Tracks…", command: "edit.sync_tracks", on: true }
         ]
