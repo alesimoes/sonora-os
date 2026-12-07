@@ -18,6 +18,11 @@
 //                      them; one with a categorised LV2 record is kept
 //   retry              the scan forgets a refused plug-in (not the
 //                      operator's block) and probes it again
+//   chain_file_slots   a chain-start probe's answer brings its file slots
+//                      (plugin.file.get) while the catalog scan is still
+//                      stalled on other plug-ins, not at the scan's end
+//   chain_before_walk  a plug-in a chain probed before the walk reached its
+//                      bundle is probed again by the walk and stays listed
 #include "plugin_scan_rig.h"
 
 using namespace rig;
@@ -173,6 +178,49 @@ void test_retry() {
           "only the forgotten plug-in was probed");
 }
 
+
+void test_chain_file_slots() {
+    std::printf("chain_file_slots\n");
+    Fixture fx("chain_file_slots");
+    // Listed first, so the catalog's probes take them first and never end.
+    std::vector<std::string> world;
+    for (const char* h : {"h1", "h2", "h3"}) {
+        const std::string b = fx.bundle(std::string(h) + ".lv2");
+        world.push_back(std::string("plugin urn:") + h + " " + b + " lv2 1 1 hang");
+    }
+    const std::string z = fx.bundle("z.lv2");
+    std::ofstream(z + "/descriptor.json") << R"({"files":[{"id":"file","name":"File"}]})";
+    world.push_back("plugin urn:z " + z + " lv2 1 1 ok");
+    fx.set_world(world);
+    PluginScannerConfig c = fx.config();
+    // Stalled for the whole test: nothing here waits on the scan's end.
+    c.probe_timeout_ms = 3600000;
+    PluginScanner s(c);
+    check(until(s, [&] { return s.probes_started() >= 1; }, 20000), "the catalog scan is stalled on a probe");
+    s.probe("urn:z", 2);
+    check(until(s, [&] { return s.catalog()->find_file_slots(api::PluginFormat::Lv2, "urn:z") != nullptr; }, 20000),
+          "the chain's plug-in has its file slots before the scan ends");
+    check(!s.catalog()->scanned, "  and the scan had not ended");
+}
+
+void test_chain_before_walk() {
+    std::printf("chain_before_walk\n");
+    Fixture fx("chain_before_walk");
+    const std::string gate = fx.root + "/gate";
+    const std::string b = fx.bundle("c.lv2");
+    fx.set_world({"listgate " + gate, "plugin urn:c " + b + " lv2 1 1 ok"});
+    PluginScanner s(fx.config());
+    s.probe("urn:c", 2);
+    check(until(s, [&] { const pr::Record* r = s.catalog()->find("urn:c", 2); return r && r->ok(); }, 20000),
+          "the chain's probe answers before the walk");
+    std::ofstream(gate) << "open";
+    check(scanned(s), "the scan ends");
+    const pr::Record* r = s.catalog()->find("urn:c", 2);
+    check(r && r->ok(), "the plug-in is still known after its bundle was walked");
+    const api::PluginInfo* e = entry(s, "urn:c");
+    check(e && e->usable, "  and listed, usable");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -188,6 +236,8 @@ int main(int argc, char** argv) {
     test_list_unreadable();
     test_uncategorised();
     test_retry();
+    test_chain_file_slots();
+    test_chain_before_walk();
     if (failures) {
         std::printf("test_plugin_scan_stale: %d failure(s)\n", failures);
         return 1;

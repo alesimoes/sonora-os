@@ -129,6 +129,13 @@ void PluginScanner::Worker::finish_bundles(Job& j, bool failed) {
         }
         // New or changed: what it said before is gone; enumerated again.
         CachedBundle& cb = cache.bundles[path];
+        // A chain-start probe that answered before the walk reached this
+        // bundle is dropped with the rest; marked probed, its plugin would
+        // never be queued again this scan and the bundle never settle.
+        for (const pr::Record& r : cb.plugins) {
+            const Key k{r.uri, uint16_t(r.channels)};
+            if (!in_flight(k)) probed_this_scan.erase(k);
+        }
         cb.format = format;
         cb.failed.clear();
         cb.plugins.clear();

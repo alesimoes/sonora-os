@@ -20,6 +20,8 @@
 //                                           state of another plugin), term
 //                                           (ends by SIGTERM), blocked)
 //   listunreadable bundles|plugins          (that --list answers, then removes its output file)
+//   listgate <path>                         (--list --bundles-only answers only once <path>
+//                                           exists: a test orders the walk after a probe)
 // behaviours: ok, refuse, crash, hang, sleep (then ok after `ms`), unreadable
 // (answers, exits 0, and removes the file its answer went to, so the engine
 // cannot read it back, as when the engine has no descriptor left), wine (a
@@ -82,6 +84,7 @@ struct World {
     // "bundles" or "plugins": that --list answers, exits 0 and removes the
     // file the answer went to.
     std::string list_unreadable;
+    std::string list_gate;
 };
 
 std::string prefix_marker() {
@@ -122,6 +125,8 @@ World read_world() {
             w.listfail.emplace_back(b, reason);
         } else if (kind == "listunreadable") {
             in >> w.list_unreadable;
+        } else if (kind == "listgate") {
+            in >> w.list_gate;
         } else if (kind == "bridged") {
             std::string b;
             in >> b;
@@ -275,6 +280,10 @@ int main(int argc, char** argv) {
         return 0;
     }
     if (list) {
+        // An event the test makes, not a delay: the scanner's own list
+        // timeout ends a gate that never opens.
+        if (bundles_only && !w.list_gate.empty())
+            while (!std::ifstream(w.list_gate).good()) std::this_thread::sleep_for(std::chrono::milliseconds(10));
         std::set<std::string> seen;
         for (const Plugin& p : w.plugins) {
             if (!format.empty() && p.format != format) continue;
