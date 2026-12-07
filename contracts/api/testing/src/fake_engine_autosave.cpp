@@ -49,6 +49,9 @@ void FakeEngine::note_opened() {
     saved_bytes_ = std::move(opening_bytes_);
     opening_file_.clear();
     opening_bytes_.clear();
+    // A scan's token and the trash belong to the session that was open.
+    unused_token_paths_.clear();
+    trash_.clear();
 }
 
 bool FakeEngine::discard_autosave(std::string& why) {

@@ -134,3 +134,19 @@ would not) and is restorable from the session itself.
    with progress events, like `find_orphan_takes()`).
 2. That `rename` on the image's exFAT/ext4 data partition is atomic with
    the folder `fsync` (researcher: power-cut test on the stick).
+
+## Update, 2026-12-07: the contract as landed (slice A, protocol 121)
+
+`contracts/api/include/sonora/api/unused_media.h`, capability
+`session.unused_media`, five commands: `session.unused.scan`,
+`session.unused.remove`, `session.trash.list`, `session.trash.restore`,
+`session.trash.purge`. The plan's `RemoveUnusedMedia{mode move|purge}` is
+landed without a mode: remove always moves, and permanent delete is only
+`session.trash.purge` (one batch or all), as §4 says it only empties the
+trash. A scan refused (recording, busy, unparsable session file) answers Ok
+with a report whose `refusal` is set and lists nothing; remove, restore and
+purge answer Failed with an `unused.refusal` text (`stale_token`,
+`recording`, `busy`, `not_in_report`, `no_such_batch`, `restore_conflict`),
+which the interface holds as a notice. A token is spent by one remove.
+FakeEngine answers all five from `Config::unused_media`
+(`fake_engine_unused_media.cpp`).

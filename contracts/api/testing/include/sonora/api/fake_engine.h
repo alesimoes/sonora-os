@@ -66,6 +66,7 @@
 #include "sonora/api/fake_scope_writer.h"
 #include "sonora/api/loudness_monitor.h"
 #include "sonora/api/plugin_files.h"
+#include "sonora/api/unused_media.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
@@ -182,6 +183,14 @@ public:
         // Non-empty: every plugin.file.set with a non-empty path fails with
         // these words, as a plug-in refusing the file would.
         std::string file_load_refusal;
+        // What session.unused.scan (ADR-0358) finds, answered when
+        // `capabilities` holds kCapabilityUnusedMedia. The fake reads no
+        // folder: removed entries move to its trash and restore puts them
+        // back here.
+        std::vector<UnusedMediaEntry> unused_media;
+        // Set: every scan is refused this way (Busy, UnparsableSession with
+        // its file), as a report with the refusal.
+        UnusedMediaRefusalInfo unused_scan_refusal;
         // Refuses track.combine_stereo and track.split_mono with this reason,
         // as the engine refuses one that would change audio (ADR-0279). The
         // commands are announced beside kCapabilityStereoCombine only.
@@ -773,6 +782,27 @@ private:
     std::unique_ptr<FakeScopeWriter> scope_writer_;
     bool loudness_command(const CommandRequest& r, std::string& why);
     void publish_loudness_tap(uint64_t t0_ns, uint64_t t1_ns);
+    // session.unused.* and session.trash.* (fake_engine_unused_media.cpp,
+    // ADR-0358). A token holds while the model revision is the one scanned
+    // and no take started since.
+    struct FakeTrashBatch {
+        std::string name;
+        std::vector<UnusedMediaEntry> entries;
+    };
+    bool unused_media_enabled_ = false;
+    uint64_t unused_token_ = 0;
+    uint64_t unused_token_revision_ = 0;
+    int32_t unused_token_take_ = 0;
+    std::vector<std::string> unused_token_paths_;
+    std::vector<FakeTrashBatch> trash_;
+    uint64_t trash_batches_made_ = 0;
+    static bool is_unused_media_command(const std::string& command);
+    bool unused_media_command(const CommandRequest& r, std::string& text);
+    bool scan_unused(std::string& text);
+    bool remove_unused(const std::string& argument, std::string& text);
+    bool restore_trash(const std::string& batch, std::string& text);
+    bool purge_trash(const std::string& batch, std::string& text);
+    std::string trash_list_text() const;
 };
 
 }  // namespace sonora::api::testing
