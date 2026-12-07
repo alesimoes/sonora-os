@@ -17,6 +17,7 @@
 #include <sstream>
 #include <string>
 #include <vector>
+#include <sched.h>
 
 #include "commands.h"
 #include "fit_files.h"
@@ -266,13 +267,36 @@ struct NullSink final : neural::ProgressSink {
 };
 
 // Gone: no such process, or a zombie its new parent has not reaped yet.
-bool process_gone(const std::string& pid) {
+enum class Exit { gone, exiting, alive };
+
+// The kernel closes a dying task's files (our EOF) before it turns zombie, so
+// right after run() returns a killed grandchild can still read 'R'. PF_EXITING
+// (flags 0x4, field 9) is set at the start of do_exit, before the files go:
+// a task with it is already dying, one without it was never killed.
+Exit exit_state(const std::string& pid) {
     std::ifstream st("/proc/" + pid + "/stat");
-    if (!st) return true;
+    if (!st) return Exit::gone;
     std::string line;
     std::getline(st, line);
     const std::size_t paren = line.rfind(')');
-    return paren != std::string::npos && paren + 2 < line.size() && line[paren + 2] == 'Z';
+    if (paren == std::string::npos) return Exit::gone;
+    std::istringstream rest(line.substr(paren + 1));
+    std::string state, skip;
+    unsigned long flags = 0;
+    rest >> state >> skip >> skip >> skip >> skip >> skip >> flags;
+    if (state == "Z" || state == "X") return Exit::gone;
+    constexpr unsigned long kPfExiting = 0x4;
+    return (flags & kPfExiting) ? Exit::exiting : Exit::alive;
+}
+
+// Waits on the exit itself, not on a deadline: it returns false at once for a
+// task that is not dying, and otherwise for as long as do_exit is advancing.
+bool process_gone(const std::string& pid) {
+    for (;;) {
+        const Exit e = exit_state(pid);
+        if (e != Exit::exiting) return e == Exit::gone;
+        sched_yield();
+    }
 }
 
 // A cancel stops what the trainer script started, not only the script: the
