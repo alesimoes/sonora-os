@@ -28,7 +28,7 @@ std::vector<Faceplate> build() {
     std::vector<Faceplate> all = {
         {"lume", "opto", "AS-2A", "AS-2A", {"peak_reduction", "gain", "mode"}},
         {"talon", "fet", "AS-1176", "AS-1176", {"input", "output", "attack", "release", "ratio"}},
-        {"aurea", "passiveeq", "AS Passive EQ", "AS Passive EQ",
+        {"aurea", "passiveeq", "AS Tube EQ", "AS Tube EQ",
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},
         {"tape", "tape", "AS Tape", "AS Tape", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality"}},
         {"echo", "delay", "AS Echo", "AS Echo",

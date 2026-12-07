@@ -52,7 +52,7 @@ std::vector<FaceRack> more_racks() {
           small("sag", "SAG"), small("transformer", "IRON"), small("noise", "NOISE"), small("hum", "HUM"),
           toggle("auto_level", "AUTO LEVEL"), select("mains", "MAINS", {"50 Hz", "60 Hz"})}},
         // A variable-mu compressor: cream, a meter, the time constants on a switch.
-        {"varimu", "AS Varimu", "AS Varimu", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,
+        {"varimu", "AS-436", "AS-436", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,
          "knurled", true,
          {big("input", "INPUT", {"-12", "0", "+12", "+24"}), big("threshold", "THRESHOLD", {"-50", "-40", "-30", "-20", "-10", "0"}),
           big("output", "OUTPUT", {"-12", "0", "+12", "+24"}),

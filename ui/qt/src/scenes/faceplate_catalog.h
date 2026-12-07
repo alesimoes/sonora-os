@@ -111,7 +111,7 @@ inline api::PluginInfo fet() {
 }
 
 inline api::PluginInfo passiveeq() {
-    return entry("passiveeq", "AS Passive EQ",
+    return entry("passiveeq", "AS Tube EQ",
                  {knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f, "dB", "Low"),
                   knob("lf_atten", "Low cut", 0.0f, 16.0f, 0.0f, "dB", "Low"),
                   choice("lf_freq", "Low frequency", {"20 Hz", "30 Hz", "60 Hz", "100 Hz"}, "Low"),

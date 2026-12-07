@@ -8,5 +8,5 @@ target_link_libraries(sonora_native_passiveeq_suite PUBLIC sonora_native_passive
 
 sonora_native_quality_test(passiveeq)
 
-sonora_native_plugin(passiveeq FACTORY make_passiveeq DISPLAY "AS Passive EQ" UID SNpq MONO_UID SMpq
+sonora_native_plugin(passiveeq FACTORY make_passiveeq DISPLAY "AS Tube EQ" UID SNpq MONO_UID SMpq
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" TELEMETRY)
