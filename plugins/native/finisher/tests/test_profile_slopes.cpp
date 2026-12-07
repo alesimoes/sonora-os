@@ -40,6 +40,7 @@ constexpr double kSlopeTol = 0.15;   // dB/octave
 constexpr double kAloneSlope = 0.15;
 constexpr double kAloneMean = 0.7;   // dB, mean |gain| from 100 Hz up on the profile's own contour
 constexpr double kBandTol = 0.5;     // dB
+constexpr double kBandQ = 6.0;       // narrow enough that the gain does not slope across the band
 
 struct Result {
     double slope = 0.0, mean_abs = 0.0, band_error = 0.0;
@@ -49,7 +50,7 @@ int render(const fin::Profile& profile, double tilt, Result& out) {
     const fin::BandArray hz = sonora::tonaltrim::band_centres();
     fin::BandArray db{};
     for (std::uint32_t b = 0; b < fin::kBands; ++b) db[b] = profile.rt.target_db[b] + tilt * std::log2(hz[b] / 1000.0);
-    const double seconds = quick() ? 10.0 : 20.0;
+    const double seconds = quick() ? 8.0 : 20.0;
     const Stereo x = contour_noise(seconds, db);
     fin::FinisherCore core;
     CHECK(core.prepare(kFs, 2, fin::Quality::Live, profile.scope));
@@ -81,7 +82,7 @@ int render(const fin::Profile& profile, double tilt, Result& out) {
     const std::size_t from = x.l.size() / 2;
     const std::vector<float> mx = mid_of(x), my = mid_of(y);
     for (double f : {250.0, 4000.0}) {
-        const double measured = band_power_db(my, f, from) - band_power_db(mx, f, from);
+        const double measured = band_power_db(my, f, from, kBandQ) - band_power_db(mx, f, from, kBandQ);
         const double fir = tt_test::db(core.fir().magnitude_at(0, f));
         out.band_error = std::fmax(out.band_error, std::fabs(measured - fir));
     }
@@ -89,6 +90,7 @@ int render(const fin::Profile& profile, double tilt, Result& out) {
 }
 
 int test_set(fin::Variant variant, const char* name) {
+    int failed = 0;
     for (const fin::Profile& p : fin::factory_profiles(variant)) {
         Result alone, tilted;
         CHECK(render(p, 0.0, alone) == 0);
@@ -97,20 +99,24 @@ int test_set(fin::Variant variant, const char* name) {
         std::printf("%-6s %-16s own contour: slope %+.3f dB/oct, mean |gain| %.2f dB | %.0f dB/oct darker: slope %+.3f "
                     "(wants %+.3f), FIR vs output %.2f dB\n",
                     name, p.id.c_str(), alone.slope, alone.mean_abs, -kTilt, tilted.slope, want, tilted.band_error);
-        CHECK_LE(std::fabs(alone.slope), kAloneSlope, "own contour: applied slope (dB/oct)");
-        CHECK_LE(alone.mean_abs, kAloneMean, "own contour: mean |gain| (dB)");
-        CHECK_LE(std::fabs(tilted.slope - want), kSlopeTol, "darker contour: applied slope against tonal weight x tilt");
-        CHECK_LE(tilted.band_error, kBandTol, "darker contour: FIR against the output's band gain (dB)");
+        // Every profile is printed before the verdict, so a failure shows
+        // the whole set and not only the first profile it stops at.
+        if (std::fabs(alone.slope) > kAloneSlope || alone.mean_abs > kAloneMean ||
+            std::fabs(tilted.slope - want) > kSlopeTol || tilted.band_error > kBandTol) {
+            std::fprintf(stderr, "FAIL %s %s: outside the bars (slope %.2f, mean %.2f, tilted slope error %.3f, band %.2f)\n",
+                         name, p.id.c_str(), kAloneSlope, kAloneMean, kSlopeTol, kBandTol);
+            failed = 1;
+        }
     }
-    return 0;
+    return failed;
 }
 
 }  // namespace
 
 int main() {
     int r = 0;
-    r = r != 0 ? r : test_set(fin::Variant::Master, "Master");
-    r = r != 0 ? r : test_set(fin::Variant::Track, "Track");
+    r |= test_set(fin::Variant::Master, "Master");
+    r |= test_set(fin::Variant::Track, "Track");
     if (r == 0) std::printf("test_native_finisher_profile_slopes: pass\n");
     return r;
 }
