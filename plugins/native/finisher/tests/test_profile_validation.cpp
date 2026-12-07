@@ -3,25 +3,34 @@
 // The profiles against something outside themselves, reproducibly and with
 // no third-party audio or data set.
 //
-// Master profiles. The source is published figures only: P. D. Pestana,
-// Z. Ma, J. D. Reiss, A. Barbosa and D. A. A. Black, "Spectral
-// characteristics of popular commercial recordings 1950-2010", AES 135th
-// Convention, 2013, paper 8960. Used: Table 2's spectral slope per genre
-// (the log-log regression of the average magnitude spectrum between 100 Hz
-// and 10 kHz) and the conclusion's "around 5 dB per octave between 100 and
-// 4000 Hz, becoming gradually steeper with higher frequencies, and a severe
-// low-cut around 60 Hz". Six numbers and one sentence, cited; no figure,
-// text or data of the paper is in the tree.
-//   1. each master profile's target regresses to its genre's published
-//      slope, and the Balanced one shows the 5 dB/octave and the steeper top;
-//   2. pink noise filtered HERE to that contour (from a formula of the
-//      published numbers, not from the profile's data points) goes through
+// Master profiles. Two sources, both cited, neither a file in the tree:
+//   - the slopes: brain/research/modern-master-spectral-targets.md section 6
+//     (a 102-track Creative-Commons corpus measured in the Finisher's bands;
+//     ADR-0356 decision 8): Balanced -2.00, Rock -2.40, Bright -1.30,
+//     Acoustic -3.90, Warm -3.20, Electronic -1.60 dB/octave re pink,
+//     100 Hz - 10 kHz. They replace Pestana's Table 2 numbers, which were
+//     fitted on linear FFT bins;
+//   - the contour: P. D. Pestana, Z. Ma, J. D. Reiss, A. Barbosa and
+//     D. A. A. Black, "Spectral characteristics of popular commercial
+//     recordings 1950-2010", AES 135th Convention, 2013, paper 8960, the
+//     conclusion's "around 5 dB per octave between 100 and 4000 Hz,
+//     becoming gradually steeper with higher frequencies, and a severe
+//     low-cut around 60 Hz". One sentence, cited; no figure, text or data of
+//     the paper is in the tree.
+//   1. each master profile's target regresses to its own slope within
+//      0.15 dB/octave, half the distance of the two closest slopes (Bright
+//      and Electronic, 0.3), so each profile is nearer to its own slope than
+//      to any other's (the old bar of 0.3 was larger than the Balanced-Rock
+//      distance and could not tell them apart); the Balanced one shows the
+//      5 dB/octave and the steeper top;
+//   2. pink noise filtered HERE to the Balanced contour (from a formula of
+//      the numbers above, not from the profile's data points) goes through
 //      the Finisher untouched: no band moved by more than its noise, no
 //      air. This catches a data file or an interpolation that drifts from
-//      the published numbers; it cannot catch a wrong reading of the paper;
+//      the numbers; it cannot catch a wrong reading of the corpus;
 //   3. the same noise made 3 dB/octave duller reads as muffled and is
-//      opened; plain pink noise, brighter than any published contour, reads
-//      as bright and gets no air.
+//      opened; plain pink noise, brighter than any contour here, reads as
+//      bright and gets no air.
 // Track profiles. No published per-instrument envelope was verified, so
 // their curves stay "ours" and only a physical fact is held:
 //   4. each profile's band limits contain the instrument's fundamentals
@@ -33,6 +42,7 @@
 #include <string>
 
 #include "check.h"
+#include "fin_contour.h"
 #include "fin_signals.h"
 #include "sonora/finisher/profile.h"
 #include "sonora/tonaltrim/bands.h"
@@ -43,48 +53,30 @@ using namespace fin_test;
 namespace {
 
 constexpr double kPinkDbPerOct = 3.0103;  // 10 log10(2): pink noise's magnitude slope
-constexpr double kDbPerOct = 6.0206;      // a log-log slope of -1
 
-struct Published {
+struct Target {
     const char* profile;
-    const char* genre;
-    double slope;  // Table 2, "Spectral Slope"
+    double slope;            // dB/octave re pink, 100 Hz - 10 kHz (research note section 6)
+    const char* confidence;  // named in the profile's `source`
 };
-const Published kTable2[] = {{"balanced", "Pop", -0.9433},     {"warm", "Soul", -1.0303},
-                             {"bright", "Disco", -0.8042},     {"acoustic", "Folk", -1.1824},
-                             {"electronic", "Elect.", -0.7461}, {"rock", "Rock", -0.9793}};
+const Target kTargets[] = {{"balanced", -2.00, "medium"}, {"rock", -2.40, "medium"}, {"bright", -1.30, "medium"},
+                           {"acoustic", -3.90, "low"},    {"warm", -3.20, "low"},    {"electronic", -1.60, "low"}};
 
-double re_pink(double published_slope) { return kDbPerOct * published_slope + kPinkDbPerOct; }
-
-// Least-squares slope (dB per octave) of a profile's target over the band
-// centres in [lo, hi].
-double regression(const fin::BandArray& target, double lo, double hi) {
-    const fin::BandArray hz = sonora::tonaltrim::band_centres();
-    double sx = 0.0, sy = 0.0, sxx = 0.0, sxy = 0.0;
-    int n = 0;
-    for (std::uint32_t b = 0; b < fin::kBands; ++b) {
-        if (hz[b] < lo || hz[b] > hi) continue;
-        const double x = std::log2(hz[b]);
-        sx += x;
-        sy += target[b];
-        sxx += x * x;
-        sxy += x * target[b];
-        ++n;
-    }
-    return (n * sxy - sx * sy) / (n * sxx - sx * sx);
-}
-
-int test_published_slopes() {
+int test_target_slopes() {
     const auto& set = fin::factory_profiles(fin::Variant::Master);
-    for (const Published& p : kTable2) {
-        const fin::Profile* profile = fin::find_profile(set, p.profile);
+    CHECK(set.size() == sizeof(kTargets) / sizeof(kTargets[0]));
+    for (const Target& t : kTargets) {
+        const fin::Profile* profile = fin::find_profile(set, t.profile);
         CHECK(profile != nullptr);
         const double got = regression(profile->rt.target_db, 100.0, 10000.0);
-        std::printf("%-10s (%s): published %.2f dB/oct re pink, the profile's target %.2f\n", p.profile, p.genre,
-                    re_pink(p.slope), got);
-        CHECK_LE(std::fabs(got - re_pink(p.slope)), 0.3, "profile slope against the published one");
+        std::printf("%-10s: target %.2f dB/oct re pink, the profile's bands regress to %.2f\n", t.profile, t.slope, got);
+        CHECK_LE(std::fabs(got - t.slope), 0.15, "profile slope against its target");
+        for (const Target& other : kTargets)
+            if (&other != &t)
+                CHECK_LE(std::fabs(got - t.slope), std::fabs(got - other.slope), "nearer to its own target than to another's");
         CHECK(profile->source.find("Pestana") != std::string::npos);
-        CHECK(profile->source.find(p.genre) != std::string::npos);
+        CHECK(profile->source.find("modern-master-spectral-targets") != std::string::npos);
+        CHECK(profile->source.find(std::string("confidence ") + t.confidence) != std::string::npos);
     }
     const fin::Profile* balanced = fin::find_profile(set, "balanced");
     const double mid = regression(balanced->rt.target_db, 100.0, 4000.0) - kPinkDbPerOct;
@@ -97,7 +89,7 @@ int test_published_slopes() {
     return 0;
 }
 
-// The published contour at a frequency, dB re pink noise, 0 at 100 Hz:
+// The Balanced contour at a frequency, dB re pink noise, 0 at 100 Hz:
 // `below` dB/octave from 100 Hz to 4 kHz, `above` beyond, and under 80 Hz a
 // 12 dB/octave low cut ("a severe low-cut around 60 Hz").
 double contour_db(double hz, double below, double above) {
@@ -107,29 +99,11 @@ double contour_db(double hz, double below, double above) {
     return below * std::log2(40.0) + above * std::log2(hz / 4000.0);
 }
 
-// Pink noise filtered to that contour by a 512-tap linear-phase FIR (Tonal
-// Trim's applier, used here only as a filter): the contour comes from the
-// formula above, not from the profile's data points.
-Stereo contour_noise(double seconds, double below, double above) {
-    constexpr std::uint32_t kHop = 128, kTaps = 512, kConv = 1024;
-    Stereo x = pink_ms(seconds, -12.0);
-    sonora::tonaltrim::FirApplier fir;
-    if (!fir.prepare(kFs, kTaps, kConv, kHop)) return x;
+Stereo published_contour_noise(double seconds, double below, double above) {
     const fin::BandArray hz = sonora::tonaltrim::band_centres();
     fin::BandArray db{};
     for (std::uint32_t b = 0; b < fin::kBands; ++b) db[b] = contour_db(hz[b], below, above);
-    fir.set_gains(0, db);
-    fir.commit();
-    for (std::vector<float>* ch : {&x.l, &x.r}) {
-        std::vector<double> history(kConv, 0.0), out(kHop);
-        for (std::size_t at = 0; at + kHop <= ch->size(); at += kHop) {
-            std::copy(history.begin() + kHop, history.end(), history.begin());
-            for (std::uint32_t i = 0; i < kHop; ++i) history[kConv - kHop + i] = (*ch)[at + i];
-            fir.apply(0, history.data(), out.data());
-            for (std::uint32_t i = 0; i < kHop; ++i) (*ch)[at + i] = static_cast<float>(out[i]);
-        }
-    }
-    return x;
+    return contour_noise(seconds, db);
 }
 
 struct Outcome {
@@ -164,29 +138,29 @@ int run_balanced(const Stereo& x, Outcome& o, double range_db = 6.0) {
     return 0;
 }
 
-int test_published_contour_is_left_alone() {
-    const double s = re_pink(-0.9433);  // Pop
+int test_balanced_contour_is_left_alone() {
+    const double s = -2.00;  // Balanced's slope re pink
     // The same split as the profile generator's: shallower below 4 kHz,
-    // steeper above, regressing to the published slope.
+    // steeper above, regressing to the slope.
     const double below = s + 0.26, above = s - 2.54;
     const double seconds = quick() ? 12.0 : 24.0;
     Outcome o;
-    CHECK(run_balanced(contour_noise(seconds, below, above), o) == 0);
-    std::printf("noise with the published pop contour: mean |gain| %.2f dB, worst band %.2f dB, openness %.1f dB, "
+    CHECK(run_balanced(published_contour_noise(seconds, below, above), o) == 0);
+    std::printf("noise with the Balanced contour: mean |gain| %.2f dB, worst band %.2f dB, openness %.1f dB, "
                 "air %.2f dB\n",
                 o.mean, o.worst, o.open, o.air);
-    CHECK_LE(o.mean, 1.0, "published contour: mean |gain| from 100 Hz up");
-    CHECK_LE(o.worst, 2.5, "published contour: worst band");
-    CHECK_LE(std::fabs(o.open), 2.0, "published contour: openness");
+    CHECK_LE(o.mean, 1.0, "Balanced contour: mean |gain| from 100 Hz up");
+    CHECK_LE(o.worst, 2.5, "Balanced contour: worst band");
+    CHECK_LE(std::fabs(o.open), 2.0, "Balanced contour: openness");
     CHECK(o.air == 0.0);
 
-    // At Range 6 dB the spectral corrector alone covers this deficit (measured:
-    // openness -6.9 dB, air 0), which is the design: air is for what the Range
-    // leaves. At Range 2 dB it leaves most of it.
+    // At Range 6 dB the spectral corrector alone covers this deficit, which
+    // is the design: air is for what the Range leaves. At Range 2 dB it
+    // leaves most of it.
     Outcome dull;
-    CHECK(run_balanced(contour_noise(seconds, below - 1.5, above - 3.0), dull, 2.0) == 0);
-    std::printf("the same, duller (1.5 dB/oct to 4 kHz, 3 dB/oct above), Range 2 dB: openness %.1f dB, air %.2f dB\n", dull.open,
-                dull.air);
+    CHECK(run_balanced(published_contour_noise(seconds, below - 1.5, above - 3.0), dull, 2.0) == 0);
+    std::printf("the same, duller (1.5 dB/oct to 4 kHz, 3 dB/oct above), Range 2 dB: openness %.1f dB, air %.2f dB\n",
+                dull.open, dull.air);
     CHECK(dull.open < -3.0);
     CHECK(dull.air > 0.3);
 
@@ -227,8 +201,8 @@ int test_track_limits_hold_the_fundamentals() {
 
 int main() {
     int r = 0;
-    r = r != 0 ? r : test_published_slopes();
-    r = r != 0 ? r : test_published_contour_is_left_alone();
+    r = r != 0 ? r : test_target_slopes();
+    r = r != 0 ? r : test_balanced_contour_is_left_alone();
     r = r != 0 ? r : test_track_limits_hold_the_fundamentals();
     if (r == 0) std::printf("test_native_finisher_profile_validation: pass\n");
     return r;

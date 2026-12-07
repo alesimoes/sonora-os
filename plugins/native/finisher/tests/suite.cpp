@@ -61,6 +61,27 @@ void output_ceiling(Suite& s) {
     }
 }
 
+// The densest laws (Rock 3.0, Electronic 2.6 at 100 %) with every lift on and
+// the compressor at its default and at 100 %: the ceiling still holds the
+// true peak, read by the 16x reference.
+void dense_profiles_ceiling(Suite& s) {
+    Chans noise = measure::noise(kFs, -1.0, settle_seconds() / 2.0, 23);
+    measure::band_limit_and_fade(noise, kFs, 20000.0);
+    auto probe = s.make();
+    const ParamInfo& profile = probe->descriptor().params[measure::param_index(*probe, "profile")];
+    for (std::uint32_t i = 0; i < profile.choice_count; ++i) {
+        const std::string id = profile.choices[i];
+        if (id != "Rock" && id != "Electronic") continue;
+        for (float dynamics : {30.0f, 100.0f}) {
+            const Config c = {{"depth", 100.0f}, {"range", 6.0f}, {"open", 100.0f}, {"profile", static_cast<float>(i)},
+                              {"dynamics", dynamics}, {"ceiling_dbtp", -1.0f}};
+            const double tp = true_peak_dbtp(run(s, c, noise));
+            s.check_le(id + ", Dynamics " + std::to_string(static_cast<int>(dynamics)) + " %, hot noise to 20 kHz: true peak - ceiling",
+                       tp + 1.0, s.bar("guard_over_db"), "dB", "true peak " + std::to_string(tp) + " dBTP");
+        }
+    }
+}
+
 }  // namespace
 
 measure::Config finisher_golden_config() {
@@ -72,6 +93,7 @@ int finisher(const measure::Args& args) {
     identity(s, kOff);
     range_ceiling(s, kSpectralOnly);
     output_ceiling(s);
+    dense_profiles_ceiling(s);
     const Config golden = finisher_golden_config();
     Config busy = golden;
     busy.push_back({"match", 1.0f});

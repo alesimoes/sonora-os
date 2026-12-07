@@ -8,10 +8,15 @@
 // library so a plugin bundle carries them, and the same parser reads a file
 // a user or a test supplies.
 //
-// The curves are our own starting values, drawn from the general shape of
-// long-term spectra in the literature (pink-like to about 1 kHz, falling
-// faster above); they are not fitted to any product or recording, and not
-// yet checked against a corpus of ours (see the report of the slice).
+// The master curves fall below pink noise from 100 Hz up, by the slope each
+// profile names (-1.3 to -3.9 dB/octave re pink over 100 Hz - 10 kHz) and
+// faster above 4 kHz: slopes from a corpus of Creative-Commons tracks
+// (brain/research/modern-master-spectral-targets.md, ADR-0356 decision 8),
+// the contour shape from Pestana et al. (AES 135, 2013). Confidence is
+// medium for Balanced, Rock and Bright and low for the rest (each profile's
+// `source` says so); the low end, the Side targets and the compressors are
+// ours. Not fitted to any product or recording. The instrument curves
+// (Track) are our own starting shapes.
 //
 // Everything here allocates and parses text: control or worker threads
 // only. The audio thread sees a ProfileRt, copied by value.

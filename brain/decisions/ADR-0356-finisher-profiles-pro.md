@@ -233,3 +233,88 @@ Inside class D's 400 / 800 us and the Track's 150 / 300 us bars; the
 (2026-11-29: Live p50 45.3, p99.9 71.3 us, before the FIR).
 ## 6. Bass resolution; the Live limit (filled by PR C)
 ## 7. Profile distinction, measured (filled by PR D)
+
+Slice D1 to D3, measured on 2026-12-07 (Linux x86-64, GCC Release,
+`SONORA_DSP_QUICK=1`, 48 kHz, Live quality; the machine was shared, so the
+suite times are upper bounds).
+
+**Slopes (D3, decision 8).** `tools/gen_master_profiles.py` now takes the
+slope per profile as the number it regresses to on 1/6-octave points (100 Hz
+to 10 kHz, re pink), not Pestana's Table 2 figure: the old points regressed
+to the published number, but that number came from a regression on linear
+FFT bins, which weights the top octaves and reads about 0.5 dB/octave too
+dark when it is applied to log-spaced points. New slopes: Balanced -2.00
+(was -2.66), Rock -2.40 (-2.88), Bright -1.30 (-1.83), Acoustic -3.90
+(-4.11), Warm -3.20 (-3.19), Electronic -1.60 (-1.48). The regenerated
+points equal the research note's table (section 6) to 0.1 dB (its own
+rounding) and a second run of the tool writes the same bytes. On the
+Finisher's 24 band centres (ERB spaced, denser at the top) the same
+targets regress 0.11 dB/octave steeper than on 1/6-octave points; the
+validation test says so and accepts 0.15. Confidence: medium for Balanced,
+Rock and Bright, low for the rest; each profile's `source` says so. What
+did not move: points under 100 Hz (until D1), the 8-16 kHz contour shape,
+`tonal`, `air_max_db`. The owner's lossless reference tracks would
+re-tune these: the corpus is MP3 and quieter than commercial masters.
+
+**Differentiation (D1).** The audit's three families were Balanced, Rock and
+Warm (ratio 1.4-1.6, the same low end, nearly the same width), Bright and
+Electronic, and Acoustic alone; at the default Dynamics 30 % the effective
+ratio was 1.09 to 1.18, which no listener separates. Without touching a
+slope, in `gen_master_profiles.py` (OURS: our own numbers, no source):
+
+| profile | ratio at 100 % (effective at 30 %) | low points 40/60/80 Hz (re 100 Hz) | Side re Mid at 1 / 4 / 12 kHz |
+|---|---|---|---|
+| Balanced | 1.5 -> 2.0 (1.15 -> 1.30) | -14/-5/-1 (same) | -12/-10/-9 (same) |
+| Warm | 1.4 -> 1.6 (1.12 -> 1.18) | -12/-4/-1 -> -10/-2/+0.5 | -13/-12/-11 -> -14/-13/-12 |
+| Bright | 1.5 -> 2.2 (1.15 -> 1.36) | -14/-5/-1 -> -16/-7/-2 | -11/-9/-8 -> -9/-7/-6 |
+| Acoustic | 1.3 (1.09) same | -12/-7/-2 (same) | -11/-10/-9 -> -12/-11/-10 |
+| Electronic | 1.6 -> 2.6 (1.18 -> 1.48) | -6/-2/+0.5 (same) | -10/-8/-7 -> -8/-6/-5 |
+| Rock | 1.6 -> 3.0 (1.18 -> 1.60) | -14/-5/-1 -> -12/-3/0 | -10/-9/-9 -> -11/-9/-9 |
+
+The thresholds, attack and release times, `max_gr_db` (the ceiling of the
+gain reduction, hence the tips' thresholds) and the band limits did not
+change. The Track set: Keys and Strings were the closest pair (0.54 dB rms,
+ratio 1.6 against 1.3 at 100 %); Keys gets presence (+0.5 dB at 3 kHz
+instead of -1) and ratio 2.0, Strings a duller top (-13 dB at 14 kHz) and
+a fuller 300 Hz; the pair is now 1.55 dB rms, 2.47 dB max and 0.21 apart in
+effective ratio.
+
+**Distance (D2, decision 9).** Mean-removed target shapes, intersection of
+the band limits, `test_native_finisher_profile_distinction`:
+
+| | smallest rms / smallest max over the pairs (dB) | pairs under the bar |
+|---|---|---|
+| Master before | 0.47 (Balanced-Rock) / 0.90 | 1 (Balanced-Rock); 3 under 0.7 rms |
+| Master after D3 only | 0.76 (Bright-Electronic) / 1.50 | 0 |
+| Master after D3 and D1 | 0.78 (Balanced-Electronic) / 1.50 | 0 |
+| Track before | 0.54 (Keys-Strings) / 2.18 | 0 (Keys-Strings 0.04 over) |
+| Track after | 1.19 (Guitar acoustic-Keys) / 2.47 | 0 |
+
+Bars 0.5 rms and 1.0 max. D1 moves the Balanced-Rock pair from 0.86 to
+0.95 rms (1.63 to 2.54 max) and Bright-Electronic from 0.76 to 0.90; the
+closest pair is Balanced-Electronic, 0.78 against a bar of 0.5, because the
+two slopes (-2.00, -1.60) are the corpus's and the research note says the
+corpus cannot pin them within 0.5-1 dB/octave: that pair is told apart by
+its ratio, width and low end as well (rendered table below). A copy of
+Balanced tilted 0.15 dB/octave reads 0.32 rms and 0.66 max, under both
+bars, so the gate can fail.
+
+Rendered (pink noise and a narrow, bass-heavy, muffled synthetic mix,
+default settings, through the core): every pair differs by at least one of
+the applied Mid curve (rms >= 0.25 dB), the effective ratio (0.2) or the
+output Side-over-Mid level (0.5 dB). Master, closest on the curve: Bright-
+Electronic 0.43 dB (and 0.71 dB of width), Balanced-Electronic 0.46 dB
+(ratio 0.18, width 0.34: the curve carries it), Balanced-Rock 0.46 dB
+(ratio 0.30). The suite also renders every factory profile (13) on its own
+contour and on the contour 1 dB/octave darker (Depth 100 %, Range 6 dB) and
+holds the applied curve's slope to the tonal weight times the tilt
+(`test_native_finisher_profile_slopes`): within 0.15 dB/octave for the six
+master profiles, half of the closest pair of master slopes (measured 0.03
+to 0.09 off, own contour left alone to 0.10 dB/octave and 0.10 dB mean
+gain), and within 0.25 for the seven track profiles (measured 0.01 to 0.19
+off: the decider's 0.5 dB dead zone flattens the middle of a tilt on
+profiles that span fewer octaves; they have no slope target to confuse).
+The FIR's realised magnitude agrees with the output's own band gain at
+250 Hz and 4 kHz to 0.06-0.46 dB (bar 0.75). The level in and out of every
+profile through the processor is the harness suite's (`loudness_in_out`,
+all six master and seven track profiles, unchanged bar 0.5 LU).
