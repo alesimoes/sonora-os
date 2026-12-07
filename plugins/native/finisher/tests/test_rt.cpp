@@ -230,6 +230,22 @@ int test_ceiling() {
     return 0;
 }
 
+// A gain that reaches (almost) 0 reads as a finite worst case on the meter,
+// not as 0 dB: the take is clamped to Ceiling::kMaxReductionDb.
+int test_ceiling_meter_worst_case() {
+    fin::Ceiling c;
+    CHECK(c.prepare(kFs, 2, 72, 0.1));
+    c.set_ceiling(0.5);
+    std::vector<float> l(kBlock, 0.0f), r(kBlock, 0.0f);
+    l[10] = 1e12f;  // -240 dB needed
+    float* io[2] = {l.data(), r.data()};
+    for (int i = 0; i < 4; ++i) c.process(io, kBlock);
+    const double gr = c.take_reduction_db();
+    std::printf("ceiling reduction for a 1e12 sample: %.1f dB\n", gr);
+    CHECK(std::isfinite(gr) && gr == fin::Ceiling::kMaxReductionDb);
+    return 0;
+}
+
 // ADR-0356 decision 4: `gr` is the compressor's reduction alone and
 // `gr_ceiling` the ceiling's, never summed. A signal that only the ceiling
 // acts on reads 0 on the first; one that only the compressor acts on, 0 on
@@ -406,6 +422,7 @@ int main() {
         for (std::uint32_t ch : {2u, 1u}) r = r != 0 ? r : test_no_allocation(v, ch);
     r = r != 0 ? r : test_telemetry();
     r = r != 0 ? r : test_ceiling();
+    r = r != 0 ? r : test_ceiling_meter_worst_case();
     r = r != 0 ? r : test_meter_split();
     r = r != 0 ? r : test_nonfinite();
     r = r != 0 ? r : test_latency();

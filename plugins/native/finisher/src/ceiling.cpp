@@ -24,7 +24,10 @@ void Ceiling::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT
 double Ceiling::take_reduction_db() noexcept SONORA_RT {
     const double db = -min_gain_db_;
     min_gain_db_ = 0.0;
-    return db > 0.0 ? db : 0.0;
+    // A gain that reached 0 is -inf dB: report a finite worst case, which
+    // the meter shows as full scale instead of 0 (finite_or_zero).
+    if (!(db > 0.0)) return 0.0;
+    return db < kMaxReductionDb ? db : kMaxReductionDb;
 }
 
 }  // namespace sonora::finisher

@@ -106,7 +106,9 @@ public:
     static constexpr double kFreezePower = 1e-6;
     static constexpr std::uint32_t kMaxChannels = 8;
 
-    void prepare(double rate, std::uint32_t channels) noexcept;
+    // False (nothing prepared) for 0 channels or more than kMaxChannels: a
+    // layout it cannot detect on is refused, not silently narrowed.
+    bool prepare(double rate, std::uint32_t channels) noexcept;
     void reset() noexcept SONORA_RT;
     void set(const DynamicsSpec& spec, double amount) noexcept SONORA_RT;
     // In place, channel-major rows of n samples.

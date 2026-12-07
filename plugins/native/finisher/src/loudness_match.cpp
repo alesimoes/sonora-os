@@ -31,10 +31,17 @@ void ShortTermLoudness::process(const float* const* in, std::uint32_t frames) no
     for (std::uint32_t i = 0; i < frames; ++i) {
         double e = 0.0;
         for (std::uint32_t c = 0; c < channels_; ++c) {
-            const double y = s2_[c].tick(k2_, s1_[c].tick(k1_, static_cast<double>(in[c][i])));
+            double y = s2_[c].tick(k2_, s1_[c].tick(k1_, static_cast<double>(in[c][i])));
+            if (!std::isfinite(y)) {
+                // A non-finite sample would stay in the filters and in the
+                // 3 s ring: reset the state, count the sample as silence.
+                s1_[c].reset();
+                s2_[c].reset();
+                y = 0.0;
+            }
             e += y * y;  // unit channel weights: L, R and mono alike
         }
-        sub_sum_ += e;
+        sub_sum_ += std::isfinite(e) ? e : 0.0;  // y*y can overflow
         if (++sub_fill_ < kSubLen) continue;
         ring_[pos_] = sub_sum_ / kSubLen;
         pos_ = (pos_ + 1) % blocks_;

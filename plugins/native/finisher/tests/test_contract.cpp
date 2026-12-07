@@ -13,6 +13,7 @@
 //      embedded track data no longer does; the master's `side` stays required.
 #include <cstdio>
 #include <string>
+#include <utility>
 #include <vector>
 
 #include "check.h"
@@ -76,7 +77,19 @@ int test_old_state_loads_with_level_match_off() {
     CHECK(load_state(*m, kOldMaster, err));
     CHECK(m->param(kLevelMatch) == 0.0f);
     CHECK(m->param(kDepth) == 80.0f && m->param(kMatch) == 1.0f && m->param(kCeiling) == -1.5f);
-    CHECK(m->param(kCeilingDbtp) == -1.0f);
+    // The ceiling it ran with is kept (ADR-0356 decision 12), clamped to -3..0.
+    CHECK(m->param(kCeilingDbtp) == -1.5f);
+    for (auto [saved, expect] : {std::pair<float, float>{-3.0f, -3.0f}, {-6.0f, -3.0f}, {0.0f, 0.0f}}) {
+        auto o = fin::make_processor(fin::Variant::Master);
+        const std::string text =
+            std::string(R"({"processor": "org.sonora.finisher", "state_version": 1, "params": {"ceiling": )") +
+            std::to_string(saved) + "}}";
+        CHECK(load_state(*o, text, err));
+        CHECK(o->param(kCeilingDbtp) == expect);
+    }
+    auto none = fin::make_processor(fin::Variant::Master);
+    CHECK(load_state(*none, R"({"processor": "org.sonora.finisher", "state_version": 1, "params": {}})", err));
+    CHECK(none->param(kCeilingDbtp) == -0.3f);  // the old default ceiling
     auto t = fin::make_processor(fin::Variant::Track);
     CHECK(load_state(*t, kOldTrack, err));
     CHECK(t->param(kTrackLevelMatch) == 0.0f && t->param(kDepth) == 80.0f);

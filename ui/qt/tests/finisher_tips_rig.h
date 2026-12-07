@@ -64,10 +64,20 @@ inline api::PluginInfo finisher_like(const char* id, const char* name, bool mast
     return p;
 }
 
+// The Finisher as built since ADR-0356 decision 4: no `sat` meter (the host
+// counts the bands at Range from `applied`), and a `range` parameter.
+inline api::PluginInfo finisher_without_sat(const char* id, const char* name, bool master) {
+    api::PluginInfo p = finisher_like(id, name, master);
+    p.meters.erase(p.meters.begin() + 6);  // the other meters keep their slots
+    p.params.push_back(param(static_cast<uint32_t>(p.params.size()), "range", 6.0f, 4.0f));
+    return p;
+}
+
 // Band centres are ERB spaced from 30 Hz to 16 kHz (30, 81, 142, 215 ...):
 // indexes 1..2 sit in 60-150 Hz and 16..21 in 4-12 kHz.
 struct Frame {
     std::vector<float> excess = std::vector<float>(24, 0.0f);
+    std::vector<float> applied = std::vector<float>(24, 0.0f);
     float gr = 0.0f, balance = 0.0f, width = -11.0f, open = 0.0f, sat = 0.0f;
 };
 
@@ -77,14 +87,14 @@ inline api::PluginTelemetry telemetry(model::Id insert, const Frame& f, uint32_t
     t.sequence = sequence;
     t.meter_mask = 0xFF;
     t.meters = {f.gr, -12.0f, -12.0f, f.balance, f.width, f.open, f.sat, 1.0f};
-    t.curves = {std::vector<float>(24, 0.0f), f.excess};
+    t.curves = {f.applied, f.excess};
     return t;
 }
 
 struct Rig {
     ModelDocument doc{make_empty_session(2, 48000)};
     InsertController inserts{doc};
-    int master_plugin = -1, track_plugin = -1, plain_plugin = -1;
+    int master_plugin = -1, track_plugin = -1, plain_plugin = -1, no_sat_plugin = -1;
 
     Rig() {
         api::PluginCatalog cat;
@@ -98,6 +108,8 @@ struct Rig {
         api::PluginInfo plain = finisher_like("urn:test:plain", "Plain", false, 1);
         plain.meters.resize(3);  // gr, in, out only
         cat.plugins.push_back(plain);
+        no_sat_plugin = static_cast<int>(cat.plugins.size());
+        cat.plugins.push_back(finisher_without_sat("urn:test:finisher-nosat", "Finisher NoSat", true));
         inserts.set_catalog(cat);
     }
     int master_strip() const { return inserts.strip_count() - 1; }

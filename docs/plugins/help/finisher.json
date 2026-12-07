@@ -113,7 +113,7 @@
       "label": "True-peak ceiling",
       "range": "-3 to 0 dBTP",
       "default": "-1.0 dBTP",
-      "what": "The true-peak ceiling, the last stage of the chain (4x oversampled, ITU-R BS.1770-4 style), -3 to 0 dBTP. The old sample-peak Ceiling is retired.",
+      "what": "The true-peak ceiling, the last stage of the chain (4x oversampled, ITU-R BS.1770-4 style), -3 to 0 dBTP. The old sample-peak Ceiling is retired; a mix saved before this control existed opens with the value its Ceiling had (limited to -3 to 0), a new instance with -1.0.",
       "tips": ""
     },
     {

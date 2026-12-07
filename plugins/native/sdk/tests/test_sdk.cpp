@@ -5,6 +5,7 @@
 // in-place hosts, oversized blocks, and the state codec.
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -357,6 +358,9 @@ public:
     Grown() : ProcessorBase(kGrownDesc) {}
 
 protected:
+    explicit Grown(const Descriptor& d) : ProcessorBase(d) {}
+
+protected:
     bool on_prepare() override { return true; }
     void on_reset() noexcept override {}
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t, std::uint32_t frames) noexcept override {
@@ -379,6 +383,41 @@ int test_absent_value_for_old_states() {
     return 0;
 }
 
+// A parameter that replaces an older one: a state without it takes the old
+// one's value, clamped to its own range; a state that names it keeps its own.
+const ParamInfo kReplacedParams[] = {
+    kBypassParam,
+    {"old", "Old", Unit::Decibel, Taper::Linear, -6.0f, 0.0f, -0.3f, 0.0f, true, false, false, "%.1f", nullptr, 0},
+    {"fresh", "Fresh", Unit::Decibel, Taper::Linear, -3.0f, 0.0f, -1.0f, 0.0f, true, false, false, "%.1f", nullptr, 0,
+     std::numeric_limits<float>::quiet_NaN(), "old"},
+};
+const Descriptor kReplacedDesc = {"org.sonora.replaced", "Replaced", "Test", 2, kReplacedParams, 3, 1, 2, false};
+
+class Replaced : public Grown {
+public:
+    Replaced() : Grown(kReplacedDesc) {}
+};
+
+int test_absent_from_id() {
+    std::string err;
+    const char* head = "{\"processor\": \"org.sonora.replaced\", \"state_version\": 1, \"params\": ";
+    Replaced fresh;
+    CHECK(fresh.param(2) == -1.0f);
+    Replaced a;
+    CHECK(load_state(a, std::string(head) + "{\"old\": -2}}", err));
+    CHECK(a.param(2) == -2.0f);
+    Replaced b;
+    CHECK(load_state(b, std::string(head) + "{\"old\": -5}}", err));
+    CHECK(b.param(2) == -3.0f);
+    Replaced c;
+    CHECK(load_state(c, std::string(head) + "{\"old\": -5, \"fresh\": -0.5}}", err));
+    CHECK(c.param(2) == -0.5f);
+    Replaced d;
+    CHECK(load_state(d, std::string(head) + "{}}", err));
+    CHECK(d.param(2) == -0.3f);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -392,6 +431,7 @@ int main() {
     failed += test_state_round_trip();
     failed += test_state_carries_files();
     failed += test_absent_value_for_old_states();
+    failed += test_absent_from_id();
     if (failed != 0) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

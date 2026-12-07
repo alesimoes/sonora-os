@@ -43,7 +43,7 @@ bool FinisherCore::prepare(double rate, std::uint32_t channels, Quality quality,
     width_.prepare(centres_, rate, interval);
     air_.prepare(centres_, rate, interval);
     balance_.prepare(rate, g.hop);
-    dynamics_.prepare(rate, channels);
+    if (!dynamics_.prepare(rate, channels)) return false;
     sched_.prepare(channels, g.hop);
     hist_.assign(static_cast<std::size_t>(channels) * g.history, 0.0);
     scratch_.assign(static_cast<std::size_t>(channels) * g.hop, 0.0);

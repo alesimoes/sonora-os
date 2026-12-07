@@ -12,6 +12,7 @@
 //   6. Show asks for the right strip, and says whether it is a track.
 #include <QCoreApplication>
 #include <QSignalSpy>
+#include <cmath>
 #include <cstdio>
 
 #include "finisher_tips_controller.h"
@@ -86,6 +87,43 @@ int blame_reaches_the_track() {
     const auto mix = finisher_tip_rows(collect_finisher_sources(r.inserts, now), false);
     CHECK(!mix.empty() && mix[0].rule == "low_excess" && mix[0].on_master && mix[0].target == "Master");
     CHECK(mix[0].strip == r.master_strip() && mix[0].slot == 0);
+    return 0;
+}
+
+// A plug-in without a `sat` meter (the Finisher since ADR-0356): the share
+// at Range is counted by the host from `applied` and its `range` parameter,
+// a band counting from Range minus 0.05 dB, either sign; a plug-in that
+// still publishes `sat` is read as before.
+int at_range_is_derived_from_the_applied_curve() {
+    Rig r;
+    const model::Id ins = r.add(r.master_strip(), r.no_sat_plugin);
+    CHECK(ins != 0);  // range is at its default, 4 dB
+    Frame f;
+    f.applied[3] = 4.0f;    // at Range
+    f.applied[4] = -4.0f;   // at Range, the other way
+    f.applied[5] = 3.96f;   // inside the 0.05 dB margin
+    f.applied[6] = 3.9f;    // just short of it
+    f.applied[7] = 2.0f;
+    const uint64_t now = 10 * kSecond;
+    r.inserts.set_telemetry(tips_rig::telemetry(ins, f), now);
+    auto sources = collect_finisher_sources(r.inserts, now);
+    CHECK(sources.size() == 1);
+    std::printf("applied at range: sat_percent %.2f (3 of 24 bands)\n", sources[0].sat_percent);
+    CHECK(std::fabs(sources[0].sat_percent - 100.0 * 3.0 / 24.0) < 1e-6);
+    // Range moved to 2 dB: the band at 2.0 joins, the others (above it) too.
+    std::string why;
+    CHECK(r.inserts.param_begin(ins, why) && r.inserts.param_set(ins, "range", 2.0f, why) && r.inserts.param_end(why));
+    r.inserts.set_telemetry(tips_rig::telemetry(ins, f, 2), now + 1);
+    sources = collect_finisher_sources(r.inserts, now + 1);
+    CHECK(sources.size() == 1 && std::fabs(sources[0].sat_percent - 100.0 * 5.0 / 24.0) < 1e-6);
+    // The old plug-in's own meter still wins.
+    Rig old;
+    const model::Id legacy = old.add(old.master_strip(), old.master_plugin);
+    Frame g;
+    g.sat = 37.5f;
+    old.inserts.set_telemetry(tips_rig::telemetry(legacy, g), now);
+    const auto from_meter = collect_finisher_sources(old.inserts, now);
+    CHECK(from_meter.size() == 1 && from_meter[0].sat_percent == 37.5);
     return 0;
 }
 
@@ -180,6 +218,7 @@ int main(int argc, char** argv) {
     int r = 0;
     r = r != 0 ? r : capability_is_data();
     r = r != 0 ? r : blame_reaches_the_track();
+    r = r != 0 ? r : at_range_is_derived_from_the_applied_curve();
     r = r != 0 ? r : tracks_alone_and_stale_frames();
     r = r != 0 ? r : throttle_hold_language_and_show();
     if (r == 0) std::printf("test_ui_finisher_tips: pass\n");
