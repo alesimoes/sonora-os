@@ -762,12 +762,19 @@ needs a click, and the kit is the reference); on a live song it now says
   drum gives its loudest hit: D6's snare had a second onset 30 ms after its
   stroke taken as evidence.
 
-Still open. D8: the sixteenth kick 100 ms before the rushed kick is
-classified none (drum_roles.cpp classify_hit, the "held low note" rule):
-the rushed kick's ring fills its 150-350 ms decay span. Reading the span
-only before the next onset fixed D8 but turned the roles suite's legato
-bass into a kick, so it was withdrawn; the hit's own tail just before the
-next onset is the candidate. D12/D14's early kick (30 ms before a beat that carries the hat
+D8, closed (2026-12-07). The sixteenth kick 100 ms before the rushed kick
+was classified none: the rushed kick's ring filled its 150-350 ms decay
+span. A low hit that reads as held is now re-read only when it is the first
+of a lone pair (no strong onset in the 250 ms before, exactly one in the
+350 ms after): the fall of its own tail up to 5 ms before that stroke is
+carried out exponentially to the end of the span, against the same 0.2
+threshold (drum_roles.cpp pair_decay). Two wider rules were measured and
+rejected: cutting every hit's span at its next onset turned the roles
+suite's legato bass into a kick, and extrapolating every cut hit flipped
+kicks in the live suite's 32nd-note runs both ways (grid error 334 ms
+against 26 ms).
+
+Still open. D12/D14's early kick (30 ms before a beat that carries the hat
 and ride) is one pooled-kit onset with the cymbal (onsets.cpp kPeakSeconds,
 "a flam is one event"), so the truth analysis finds no kick onset within
 5 ms and the kick is not planned; D2's windows (4, not 5-8) and D3's grid
