@@ -700,6 +700,11 @@ void ShellModel::tick() {
             r.command == "track.render_cancel") {
             holdRenderNotice(QStringLiteral("Render refused: ") + QString::fromStdString(why));
         }
+        // These replies are wire text, not words: the unused-audio dialogs
+        // read them and hold their own refusal (ADR-0358).
+        if (r.command.rfind("session.unused.", 0) == 0 || r.command.rfind("session.trash.", 0) == 0) {
+            continue;
+        }
         say(QString::fromStdString(r.command + ": " + why));
     }
     takeEvents();
