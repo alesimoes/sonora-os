@@ -109,6 +109,7 @@ Item {
             { name: "editSelectAll", label: "Select All", command: "edit.select_all", on: true },
             { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
             { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
+            { name: "editRemoveUnusedTracks", label: "Remove Unused Tracks…", command: "edit.remove_unused_tracks", on: !menu.shell.recording },
             { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
             { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
             { header: "Clips and samples" },

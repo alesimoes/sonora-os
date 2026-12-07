@@ -344,6 +344,15 @@ which reach the engine as model requests), and the engine's own takes over
 the day it lists the command. Neither: "not implemented in this build", on
 the status line.
 
+### Remove unused audio and tracks (ADR-0358)
+
+`session.remove_unused_audio` (File > Remove Unused Audio),
+`window.session_trash` (File > Session Trash) and
+`edit.remove_unused_tracks` (Edit > Remove Unused Tracks) are interface
+commands with no default key in any shipped profile; a profile may bind them.
+The first two are in the menu only with an engine that announces
+`session.unused_media`.
+
 ### Commands Keyboard Focus
 
 Pro Tools' single-key edit commands -- A trims the clip start, B separates, E

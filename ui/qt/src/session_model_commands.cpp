@@ -50,6 +50,7 @@ void SessionModel::installCommands(CommandRegistry& local) {
     installWindowCommands(local, simple);
     installEditCommands(local, simple);
     installFileCommands(local, simple);
+    installUnusedTrackCommands(simple);
 }
 
 // A track command acts on the track given, or the selected one (the

@@ -45,6 +45,9 @@ Rectangle {
     property var loopBrowser: null
     // The About window's model (ADR-0343); null where it is not wired.
     property var aboutModel: null
+    // Remove Unused Audio and Session Trash (ADR-0358), set by their host.
+    property var unusedMedia: null
+    property var sessionTrash: null
     // Never null: without the host's model, a bare one (the interface's
     // version, the engine "unknown") so Setup > About is always there.
     readonly property var aboutShown: aboutModel !== null ? aboutModel : fallbackAbout
@@ -713,6 +716,7 @@ Rectangle {
         id: fileMenu
         anchors.fill: parent
         shell: root.shell
+        unusedMedia: root.unusedMedia
         onCommandChosen: (command) => {
             if (command === "open") openPanel.show()
             else if (command === "new") newSessionPanel.show()
@@ -1376,6 +1380,14 @@ Rectangle {
         z: 10
         anchors.centerIn: parent
         shell: root.shell
+    }
+    UnusedMediaLayer {
+        anchors.fill: parent
+        z: 11
+        shell: root.shell
+        session: root.session
+        media: root.unusedMedia
+        trash: root.sessionTrash
     }
     InputOfferBar {
         id: offerBar

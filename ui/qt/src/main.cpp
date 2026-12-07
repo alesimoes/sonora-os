@@ -41,6 +41,7 @@
 #include "ltc_sync_hookup.h"
 #include "ltc_sync_model.h"
 #include "missing_media_model.h"
+#include "unused_media_host.h"
 #include "preferences.h"
 #include "qt_keys.h"
 #include "refusal_page.h"
@@ -889,6 +890,7 @@ int main(int argc, char** argv) {
 #endif
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
     sonora::ui::AboutHost about_host(view.rootObject(), model);
+    sonora::ui::UnusedMediaHost unused_media_host(view.rootObject(), model, session, router.local());
     // Off and silent until the first-run question is answered (ADR-0344).
     sonora::ui::UpdateHost update_host(view.rootObject(), model, session);
     if (a.opt.no_meters) model.hideMeters();

@@ -202,6 +202,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands.cpp
   src/session_model_commands_track.cpp src/session_model_stereo.cpp src/session_model_new_tracks.cpp
   src/session_model_track_groups.cpp
+  src/session_model_unused_tracks.cpp src/unused_tracks.h src/unused_tracks.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
   src/session_model_commands_comping.cpp
@@ -1558,6 +1559,7 @@ endforeach()
 
 # Missing audio files (ADR-0301): notice entries with Locate and Skip.
 include(missing_media.cmake)
+include(unused_media.cmake)
 include(tone_match.cmake)
 include(mix_balance.cmake)
 include(master_assistant.cmake)
