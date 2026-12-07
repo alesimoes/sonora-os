@@ -86,6 +86,14 @@ target_link_libraries(test_analyze_synctracks_budget PRIVATE sonora_analyze sono
 add_test(NAME analyze_synctracks_budget COMMAND test_analyze_synctracks_budget)
 set_tests_properties(analyze_synctracks_budget PROPERTIES LABELS "analyze;slow;timing" RUN_SERIAL TRUE)
 
+# The window cut's ramp refinement (ADR-0353 "Window price"): synthetic
+# beats, no audio, quick.
+add_executable(test_analyze_synctracks_phase2_ramp tests/test_synctracks_phase2_ramp.cpp)
+target_include_directories(test_analyze_synctracks_phase2_ramp PRIVATE tests)
+target_link_libraries(test_analyze_synctracks_phase2_ramp PRIVATE sonora_analyze sonora_dsp)
+add_test(NAME analyze_synctracks_phase2_ramp COMMAND test_analyze_synctracks_phase2_ramp)
+set_tests_properties(analyze_synctracks_phase2_ramp PROPERTIES LABELS analyze)
+
 # Phase 2, the kit planner (design 18.5 to 18.7): the kit as one group,
 # Minimal by default, run-overs, the others following the moved heads.
 target_sources(sonora_analyze PRIVATE

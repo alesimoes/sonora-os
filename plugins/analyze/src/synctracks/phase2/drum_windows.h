@@ -2,7 +2,9 @@
 //
 // Phase 2, windows of constant tempo and the continuous grid (design 18.3):
 // the exact dynamic programme over bar lines with Huber's loss at 2.5 s and
-// the price gamma = 4 s^2 ln M per extra window, then one continuous
+// the price gamma = 4 s^2 ln M per extra window, a second cut at a quarter
+// of that price inside ramps only, their end windows kept as plateaus
+// (ADR-0353 "Window price", revision 1), then one continuous
 // piecewise-linear fit with knots at the window bounds.
 #pragma once
 
