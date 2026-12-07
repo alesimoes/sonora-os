@@ -310,7 +310,7 @@ contour and on the contour 1 dB/octave darker (Depth 100 %, Range 6 dB) and
 holds the applied curve's slope to the tonal weight times the tilt
 (`test_native_finisher_profile_slopes`): within 0.15 dB/octave for the six
 master profiles, half of the closest pair of master slopes (measured 0.03
-to 0.09 off, own contour left alone to 0.08 dB/octave and 0.08 dB mean
+to 0.09 off, own contour left alone to 0.10 dB/octave and 0.10 dB mean
 gain), and within 0.25 for the seven track profiles (measured 0.01 to 0.19
 off: the decider's 0.5 dB dead zone flattens the middle of a tilt on
 profiles that span fewer octaves; they have no slope target to confuse).
