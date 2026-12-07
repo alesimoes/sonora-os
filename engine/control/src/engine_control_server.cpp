@@ -53,6 +53,7 @@
 #include "sonora/session_files/session_folder.h"
 #include "sonora/session_files/tonematch_assets.h"
 #include "sonora/session_saver.h"
+#include "sonora/unused_media_service.h"
 
 namespace sonora {
 
@@ -642,6 +643,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_plugin_file_commands();
     install_rate_commands();
     install_about_command();
+    install_unused_media_commands();
     install_ltc_sync();
     install_device_set();
     install_graph_commands();

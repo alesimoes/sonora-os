@@ -47,6 +47,13 @@ add_library(sonora_control STATIC
   src/multi_device_backend.cpp
   src/closed_take.cpp
   src/orphan_offer.cpp
+  src/media_references.cpp
+  src/media_folder_disk.cpp
+  src/unused_media_scan.cpp
+  src/unused_media_service.cpp
+  src/session_trash.cpp
+  src/session_trash_manifest.cpp
+  src/engine_control_server_media.cpp
   src/plugin_hosting.cpp
   src/plugin_hosting_editors.cpp
   src/plugin_hosting_faults.cpp
@@ -160,7 +167,7 @@ target_include_directories(sonora_control PUBLIC include)
 target_link_libraries(sonora_control PUBLIC sonora_core sonora_api sonora_platform sonora_audiofile
   sonora_model sonora_session_files sonora_plugin_client sonora_plugin_probe_record sonora_plugin_host_control
   sonora_editor_service_hosted sonora_sync sonora_clock_domain
-  PRIVATE sonora_json sonora_version)
+  PRIVATE sonora_json sonora_version sonora_sha256)
 
 # The saver thread (ADR-0015 §6, update of 2026-10-25): syncs only after a
 # checkpoint while a take is open, cleanup after the transport stops.
@@ -867,6 +874,17 @@ add_test(NAME agent_session_state COMMAND test_agent_session_state)
 add_executable(test_agent_files tests/test_agent_files.cpp)
 target_link_libraries(test_agent_files PRIVATE sonora_control)
 add_test(NAME agent_files COMMAND test_agent_files)
+# Remove Unused Audio (ADR-0358): the reference set over fakes, the session
+# trash on disk, and the six commands over a session folder.
+add_executable(test_media_references tests/test_media_references.cpp)
+target_link_libraries(test_media_references PRIVATE sonora_control)
+add_test(NAME media_references COMMAND test_media_references)
+add_executable(test_session_trash tests/test_session_trash.cpp)
+target_link_libraries(test_session_trash PRIVATE sonora_control)
+add_test(NAME session_trash COMMAND test_session_trash)
+add_executable(test_unused_media_service tests/test_unused_media_service.cpp)
+target_link_libraries(test_unused_media_service PRIVATE sonora_control sonora_model)
+add_test(NAME unused_media_service COMMAND test_unused_media_service)
 # The held destructive command and the measure render on the session
 # (ADR-0341 amended, E2), the measure render itself, and the held command
 # through the whole server.

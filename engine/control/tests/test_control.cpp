@@ -366,6 +366,12 @@ void same_commands_as_the_fake() {
     b.push_back(api::kCommandRegisterRefStyle);
     // And about.get only with about (ADR-0343), on by default in both.
     b.push_back(api::kCommandAboutGet);
+    // And Remove Unused Audio's six only with session.unused_media (ADR-0358).
+    for (const char* id : {api::kCommandScanUnusedMedia, api::kCommandUnusedMediaPage,
+                           api::kCommandRemoveUnusedMedia, api::kCommandListSessionTrash,
+                           api::kCommandRestoreTrash, api::kCommandPurgeTrash}) {
+        b.push_back(id);
+    }
     std::sort(a.begin(), a.end());
     std::sort(b.begin(), b.end());
     if (a != b) {
@@ -381,6 +387,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
                                           api::kCapabilityAbout,
+                                          api::kCapabilityUnusedMedia,
                                           api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,
                                           api::kCapabilityConsolidateBatch};
@@ -396,6 +403,9 @@ void same_commands_as_the_fake() {
     // ADR-0302: the fake opts in to the bounce range as --fake-engine would.
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityRender),
                      api::kCapabilityBounceRange);
+    // ADR-0358: the fake opts in to unused media as the engine does.
+    fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityAbout) + 1,
+                     api::kCapabilityUnusedMedia);
     // ADR-0306: the fake opts in to the dropout report as the engine does.
     fake_caps.push_back(api::kCapabilityBounceDropouts);
     fake_caps.push_back(api::kCapabilityStereoCombine);

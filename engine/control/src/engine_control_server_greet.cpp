@@ -7,6 +7,7 @@
 #include <string>
 
 #include "sonora/api/about.h"
+#include "sonora/api/unused_media.h"
 #include "sonora/api/audio_device.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
@@ -59,6 +60,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
     hello.capabilities.push_back(api::kCapabilityBounceSource);
     hello.capabilities.push_back(api::kCapabilityAbout);
+    hello.capabilities.push_back(api::kCapabilityUnusedMedia);
     hello.capabilities.push_back(api::kCapabilityBounceDropouts);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
