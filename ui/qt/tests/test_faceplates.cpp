@@ -71,9 +71,9 @@ int choosing() {
     cut.params.erase(cut.params.begin() + 1);   // peak_reduction (the first is the bundle's enable switch)
     CHECK(faceplate_for(cut) == nullptr);
     CHECK(faceplate_for(plain()) == nullptr);
-    // A panel prints the plugin's own "Sonora <Name>" (owner, 2026-12-04).
+    // A panel prints the plugin's own "AS <Name>" or "AS-<number>" (owner, 2026-12-07).
     for (const Faceplate& each : faceplates())
-        CHECK(each.product.rfind("Sonora ", 0) == 0 && each.product == each.name);
+        CHECK(each.product.rfind("AS", 0) == 0 && each.product == each.name);
     return 0;
 }
 
