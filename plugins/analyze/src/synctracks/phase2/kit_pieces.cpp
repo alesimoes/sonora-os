@@ -7,6 +7,8 @@
 #include <map>
 #include <tuple>
 
+#include "synctracks/phase2/kit_gesture.h"
+
 namespace sonora::analyze::synctracks {
 
 namespace {
@@ -19,7 +21,7 @@ Onset before_onset(const std::vector<Onset>& on, std::size_t o) {
 }
 
 double head_time(const KitInput& in, std::size_t hit) {
-    const std::size_t o = in.hits[hit].onset;
+    const std::size_t o = kit_cut_onset(in, hit);
     return o < in.onsets.size() ? in.onsets[o].peak : in.hits[hit].at;
 }
 
@@ -65,7 +67,15 @@ bool memo_join(const Members& members, const KitInput& in, const KitSettings& s,
     const auto key = std::make_tuple(o, prev_shift, shift);
     const auto it = memo.find(key);
     if (it != memo.end()) return j = it->second.second, it->second.first;
-    const bool ok = plan_join(members, s.rate, in.onsets[o], before_onset(in.onsets, o), prev_shift, shift, j, s.gate);
+    Gate gate = s.gate;
+    if (!in.gestures.empty()) {
+        // ADR-0353 "Kit gestures" rules 5 and 6: 5 ms before the earliest
+        // attack, shrinking to 2 ms, else no join.
+        gate.splice_ms = 5.0;
+        gate.min_room_ms = 2.0;
+    }
+    const bool ok =
+        plan_join(members, s.rate, kit_join_onset(in, o), before_onset(in.onsets, o), prev_shift, shift, j, gate);
     memo.emplace(key, std::make_pair(ok, j));
     return ok;
 }
@@ -113,7 +123,7 @@ std::vector<Piece> kit_pieces(const KitInput& in, const KitPlan& plan) {
         Piece x;
         x.m_lo = i;
         x.m_hi = i + 1;
-        x.onset = in.hits[i].onset;
+        x.onset = kit_cut_onset(in, i);
         x.start = head_time(in, i);
         x.shift = d;
         x.want = double(d);

@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "synctracks/phase2/kit_check.h"
+#include "synctracks/phase2/kit_gesture.h"
 #include "synctracks/phase2/kit_pieces.h"
 #include "synctracks/phase2/kit_rules.h"
 
@@ -47,8 +48,8 @@ void shift_figures(const KitInput& in, const KitSettings& s, KitPlan& plan) {
     f.hits_moved = 0;
     f.largest_shift_ms = f.median_shift_ms = 0.0;
     std::vector<double> moved;
-    for (std::int64_t d : plan.shift)
-        if (d != 0) moved.push_back(std::fabs(to_ms(double(d), s.rate)));
+    for (std::size_t i = 0; i < plan.shift.size(); ++i)
+        if (kit_counts_move(in, plan, i)) moved.push_back(std::fabs(to_ms(double(plan.shift[i]), s.rate)));
     f.hits_moved = int(moved.size());
     if (moved.empty()) return;
     std::sort(moved.begin(), moved.end());
@@ -63,7 +64,10 @@ KitPlan plan_kit_shifts(const KitInput& in, const KitSettings& s) {
     KitPlan plan;
     kit_errors(in, s, plan);
     kit_rule_shifts(in, s, plan);
-    plan.figures.dropped_by_check = kit_check_plan(in, s, plan);
+    kit_gesture_follow(in, plan);
+    plan.figures.dropped_by_check = 0;
+    do plan.figures.dropped_by_check += kit_check_plan(in, s, plan);
+    while (kit_gesture_settle(in, plan));
     plan.pieces = kit_pieces(in, plan);
     runover_outcomes(in, s, plan);
     shift_figures(in, s, plan);

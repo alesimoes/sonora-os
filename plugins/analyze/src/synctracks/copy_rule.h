@@ -36,6 +36,7 @@ struct Spike {
     std::vector<double> second_deltas; // its matches' deltas, frames
     double second_amp = 0.0;           // median A of its matches over the spike's
     bool foreign = false;              // the spike's onsets were marked foreign
+    std::vector<double> copies;        // their peaks (kit_return.h reads them)
 };
 
 constexpr double kSpikeAlpha = 0.001;
