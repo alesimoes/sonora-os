@@ -98,15 +98,22 @@ Os perfis são arquivos de dados compilados nos plug-ins
 um alvo espectral relativo ao ruído rosa, um alvo Side/Mid, limites de
 banda, o teto de ar e a lei do compressor. Cada um diz a sua fonte.
 
-- **Finisher**: Balanced, Warm, Bright, Acoustic, Electronic, Rock. As
-  inclinações espectrais são as publicadas para pop, soul, disco, folk,
-  eletrônica e rock em Pestana, Ma, Reiss, Barbosa e Black, "Spectral
+- **Finisher**: Balanced, Warm, Bright, Acoustic, Electronic, Rock. Cada
+  um cai abaixo do ruído rosa a partir de 100 Hz com a sua inclinação (dB por
+  oitava de 100 Hz a 10 kHz, re rosa): Balanced -2,0, Rock -2,4, Bright -1,3,
+  Acoustic -3,9, Warm -3,2, Electronic -1,6. Vêm de um corpus de 102 faixas
+  Creative Commons medidas nas bandas do próprio Finisher, movidas na direção
+  da metade mais alta (`brain/research/modern-master-spectral-targets.md`);
+  a confiança é média em Balanced, Rock e Bright e baixa nos outros três, e
+  uma referência sua (o arquivo de alvo) é melhor quando você a tem. O
+  contorno mantém a forma de Pestana, Ma, Reiss, Barbosa e Black, "Spectral
   characteristics of popular commercial recordings 1950-2010" (AES 135th
-  Convention, 2013, Tabela 2), com o contorno geral do artigo: cerca de
-  5 dB por oitava de 100 Hz a 4 kHz, mais inclinado acima, corte de graves
-  perto de 60 Hz. Um teste reconstrói esse contorno como ruído e verifica
-  que o Finisher o deixa em paz. Os pontos de grave e os alvos de largura
-  são nossos.
+  Convention, 2013): mais inclinado acima de 4 kHz, corte de graves perto de
+  60 Hz; acima de 8 kHz não foi reajustado (o corpus é MP3). Um teste
+  reconstrói o contorno do Balanced como ruído e verifica que o Finisher o
+  deixa em paz. Os pontos de grave, os alvos de largura e as leis do
+  compressor são nossos, e os seis diferem entre si em pelo menos 0,5 dB rms
+  de forma (um teste garante).
 - **Finisher Track**: Vocal, Electric guitar, Acoustic guitar, Bass, Drums,
   Keys, Strings and pads. Essas curvas são formas iniciais nossas, não
   tiradas de dados publicados; só os limites de banda são verificados
@@ -165,10 +172,14 @@ as duas barras e o teto em dBTP.
   sintéticos. Que uma mix levada a um perfil *soe* bem, que os padrões de
   Amount e Open sejam de bom gosto, que o compressor seja transparente em
   programa real: só ouvindo, e ninguém ouviu ainda.
-- Os alvos da master são médias de gravações comerciais de 1950 a 2010. O
-  próprio artigo diz que as décadas recentes são mais brilhantes; uma master
-  moderna pode ler um pouco brilhante contra Balanced. Escolha Bright ou
-  Electronic, ou carregue a sua referência como arquivo de alvo.
+- As inclinações da master vêm de um corpus pequeno de faixas de licença livre
+  (102, MP3, mais baixas que masters comerciais), movidas na direção da metade
+  mais alta; a incerteza é de cerca de 0,5 dB/oitava e os valores de Warm,
+  Acoustic e Electronic são julgamentos (confiança baixa). Acima de 8 kHz o
+  contorno é a forma publicada mais antiga, sem reajuste. Escolha outro
+  perfil, ou carregue a sua referência como arquivo de alvo, quando o
+  resultado não for o que você quer; referências sem perda do dono
+  reajustariam estes valores.
 - Os perfis de instrumento são formas iniciais, não medições.
 - Quanto ele move a mix: um erro tonal estável é corrigido em Amount vezes
   o peso tonal do perfil (0,75 a 0,9), dentro do Range. No padrão de 60 %

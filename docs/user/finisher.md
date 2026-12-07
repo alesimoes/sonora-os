@@ -97,14 +97,22 @@ Profiles are data files compiled into the plug-ins
 a spectral target relative to pink noise, a Side-over-Mid target, band
 limits, the air ceiling and the compressor's law. Each names its source.
 
-- **Finisher**: Balanced, Warm, Bright, Acoustic, Electronic, Rock. Their
-  spectral slopes are the ones published for pop, soul, disco, folk,
-  electronic and rock in Pestana, Ma, Reiss, Barbosa and Black, "Spectral
-  characteristics of popular commercial recordings 1950-2010" (AES 135th
-  Convention, 2013, Table 2), with that paper's overall contour: about
-  5 dB per octave from 100 Hz to 4 kHz, steeper above, a low cut around
-  60 Hz. A test rebuilds that contour as noise and checks the Finisher
-  leaves it alone. The low-end points and the width targets are ours.
+- **Finisher**: Balanced, Warm, Bright, Acoustic, Electronic, Rock. Each
+  falls below pink noise from 100 Hz up by its own slope (dB per octave
+  over 100 Hz to 10 kHz, re pink): Balanced -2.0, Rock -2.4, Bright -1.3,
+  Acoustic -3.9, Warm -3.2, Electronic -1.6. They come from a corpus of
+  102 Creative-Commons tracks measured in the Finisher's own bands, moved
+  toward the loud half of it (`brain/research/modern-master-spectral-targets.md`);
+  confidence is medium for Balanced, Rock and Bright and low for the other
+  three, and a reference of your own (the target file) is the better
+  answer when you have one. The contour keeps the shape in Pestana, Ma,
+  Reiss, Barbosa and Black, "Spectral characteristics of popular commercial
+  recordings 1950-2010" (AES 135th Convention, 2013): steeper above 4 kHz, a
+  low cut around 60 Hz; above 8 kHz it is not re-fitted (the corpus is MP3).
+  A test rebuilds the Balanced contour as noise and checks the Finisher
+  leaves it alone. The low-end points, the width targets and the compressor
+  laws are ours, and the six differ from one another by at least 0.5 dB rms
+  in shape (a test holds that).
 - **Finisher Track**: Vocal, Electric guitar, Acoustic guitar, Bass, Drums,
   Keys, Strings and pads. These curves are our own starting shapes, not
   taken from published data; only their band limits are checked (they hold
@@ -163,10 +171,13 @@ them; the rack faceplate has the two bars and the ceiling in dBTP.
   signals. That a mix steered to a profile *sounds* right, that the default
   Amount and Open are tasteful, that the compressor is transparent on real
   programme: only listening can say, and nobody has listened yet.
-- The master targets are averages of commercial recordings from 1950 to
-  2010. The paper itself says recent decades are brighter; a modern master
-  may read a little bright against Balanced. Pick Bright or Electronic, or
-  load your own reference as the target file.
+- The master slopes come from a small corpus of free-licence tracks
+  (102, MP3, mostly quieter than commercial masters), moved toward its
+  loud half; the uncertainty is about 0.5 dB/octave and the Warm, Acoustic
+  and Electronic values are judgements (low confidence). Above 8 kHz the
+  contour is the older published shape, not re-fitted. Pick another profile,
+  or load your own reference as the target file, when the result is not what
+  you want; lossless references from the owner would re-tune these.
 - The instrument profiles are starting shapes, not measurements.
 - How far it moves the mix: a steady tonal error is corrected by Amount
   times the profile's tonal weight (0.75 to 0.9), within the Range. At the
