@@ -114,6 +114,12 @@ std::string check_object(const json::Value& v, const char* where, const std::vec
             default: ok = x->is_array(); break;
         }
         if (!ok) return std::string(where) + ": '" + f.key + "' has the wrong type";
+        // Every list here is a list of things to measure: an empty one
+        // measures nothing and passes (an empty level_match.drives gives a
+        // spread of -2e9 dB).
+        if ((f.kind == 'a' || f.kind == 'r') && x->items().empty()) {
+            return std::string(where) + ": '" + f.key + "' is empty";
+        }
     }
     return {};
 }
@@ -131,9 +137,7 @@ std::string validate(const json::Value& cfg) {
     }
     e = check_object(*cfg.find("default_mode"), "valve_harness.default_mode", {{"cases", 'r', true}});
     if (!e.empty()) return e;
-    const auto& cases = cfg.find("default_mode")->find("cases")->items();
-    if (cases.empty()) return "valve_harness.default_mode.cases is empty";
-    for (const auto& c : cases) {
+    for (const auto& c : cfg.find("default_mode")->find("cases")->items()) {
         e = check_object(c, "valve_harness.default_mode.cases[]",
                          {{"drive", 'n', true}, {"bar_dbc", 'n', true}, {"known_failing", 's', false}});
         if (!e.empty()) return e;
@@ -165,7 +169,7 @@ void schema_self_test() {
     const std::string good =
         R"({"drive_param":"drive","config":{},"default_mode":{"cases":[{"drive":0,"bar_dbc":-90,"known_failing":"PR-2"}]},)"
         R"("eco_dbc":-70,"eco_drives":[0],"audit_tolerance_db":1,"audit_floor_dbc":-110,)"
-        R"("audit":[{"quality":1,"drive":0,"alias_dbc":-80}],"sweep":[0]})";
+        R"("audit":[{"quality":1,"drive":0,"alias_dbc":-80}],"sweep":[0],"level_match":{"drives":[0],"max_spread_db":2}})";
     std::string why;
     expect(parses_and_validates(good.c_str(), &why), "schema: a complete section validates", 0.0);
     auto bad = [&](const char* what, std::string text) {
@@ -191,6 +195,13 @@ void schema_self_test() {
     bad("schema: a bar that is a string fails", replaced(R"("bar_dbc":-90)", R"("bar_dbc":"-90")"));
     bad("schema: an unknown top-level key fails", replaced(R"("sweep":[0])", R"("sweep":[0],"extra":1)"));
     bad("schema: an empty case list fails", replaced(R"([{"drive":0,"bar_dbc":-90,"known_failing":"PR-2"}])", "[]"));
+    bad("schema: an empty eco_drives list fails", replaced(R"("eco_drives":[0])", R"("eco_drives":[])"));
+    bad("schema: an empty audit list fails", replaced(R"([{"quality":1,"drive":0,"alias_dbc":-80}])", "[]"));
+    bad("schema: an empty sweep list fails", replaced(R"("sweep":[0])", R"("sweep":[])"));
+    bad("schema: an empty level_match.drives list fails", replaced(R"("drives":[0])", R"("drives":[])"));
+    bad("schema: an audit row without alias_dbc fails", replaced(R"(,"alias_dbc":-80)", ""));
+    bad("schema: a level_match without max_spread_db fails", replaced(R"(,"max_spread_db":2)", ""));
+    bad("schema: a non-number in a drive list fails", replaced(R"("eco_drives":[0])", R"("eco_drives":[0,"12"])"));
 }
 
 // ---- reading the bars ------------------------------------------------------------------
