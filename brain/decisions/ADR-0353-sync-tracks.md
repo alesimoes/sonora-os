@@ -779,3 +779,91 @@ and ride) is one pooled-kit onset with the cymbal (onsets.cpp kPeakSeconds,
 "a flam is one event"), so the truth analysis finds no kick onset within
 5 ms and the kick is not planned; D2's windows (4, not 5-8) and D3's grid
 (15.4 ms against 15) are the window cut and fit, not the tracker.
+
+### Kit gestures: near-coincident hits move as one (2026-12-07)
+
+**Context.** `analyze_synctracks_kit_pipeline` (D12 line 75, D14 lines
+147/149) never passed: it was committed unbuilt (d0351becf). The pooled
+onset picker keeps one peak per `kPeakSeconds` = 30 ms
+(`onsets.cpp`) over the summed flux of every kit mic, so a kick played
+3-30 ms from a hat leaves one onset, the hat's. The kick gets no `KitHit`,
+is not moved, and the bass follows the hat. Detecting onsets per mic over
+the whole signal finds the kick (WIP `fix/synctracks-kit-pipeline`
+14635f8c6, `kit_onsets.{h,cpp}`) but costs 46 s -> 77 s in the suite, and
+moving the kick alone puts the join about 3.5 ms from the hat's attack,
+cutting through it.
+
+**Decision** (recommended default taken by the coordinator; the owner was
+told and may invert it):
+
+1. *Gesture.* Hits of different drums whose attacks lie within
+   `kGestureSeconds` = 0.030 s of the gesture's **first** attack are one
+   gesture. The value is `kPeakSeconds` on purpose: exactly the hits the
+   pooled picker already merges into one onset form one gesture, so the two
+   stages never disagree about what "one event" is. Gestures are built left
+   to right; the window is measured from the first attack, never chained
+   (a 25 ms + 25 ms run is two gestures).
+2. *Finding the attacks (cheap path, not whole-signal per-mic).* Keep the
+   pooled onsets as the event list. Around each pooled onset only, read
+   each role mic's (kick, snare, toms; one per confirmed role track) own
+   spectral flux on the existing hop in `[peak - 30 ms, peak + 5 ms]` and
+   take its local maximum above that mic's own strong-onset threshold as
+   that drum's attack. Cymbals (hat, ride, overheads) keep the pooled
+   attack. Budget: the suite stays <= 51 s (46 s + 10%) in Release, and the
+   kit stage on the owner's session grows <= 10%; measure both and print
+   them in the PR. If the budget cannot be met, the whole-signal
+   `kit_onsets` of 14635f8c6 is the fallback only with the measured cost
+   written here.
+3. *Anchor.* The gesture's shift is its anchor's shift: priority kick >
+   snare > toms (low to high) > cymbals. A ghost (A < 0.25 A_top) never
+   anchors; the next role does. The anchor's `KitHit` is the one the rules
+   classify and move; the others are recorded as gesture members.
+4. *The piece.* The cut moves every mic together (the kit unit is already
+   one unit). Every non-anchor member keeps its played offset to the anchor
+   (they move by the same shift). `hits_moved` counts gestures moved, not
+   member hits.
+5. *Join placement.* The join goes before the **earliest** attack of the
+   gesture, whichever drum it is. Crossfade stays `Align::Pre`, wholly
+   before the cut, at least 5 ms where the handle allows, ending at least
+   1 ms before that earliest attack; no strong onset of any mic may fall
+   inside a fade (D12's check).
+6. *Previous gesture too close.* When the room between the previous
+   gesture's last attack and this gesture's earliest attack is under the
+   5 ms fade plus 1 ms guard, the fade shortens to what fits down to 2 ms;
+   below 2 ms the join is skipped (`skipped_joins`), this gesture is not
+   moved, and the existing drop path clears its hits. A hit never belongs
+   to two gestures: one already taken by the previous gesture stays there.
+7. *Bass follows the anchor.* The followers (bass and others on the kit's
+   hits) take the gesture's shift from its join on, i.e. the anchor's new
+   position; they never follow a non-anchor member.
+
+**Rationale.** A drummer's kick-plus-hat is one physical stroke recorded
+on every mic; moving one drum through the others' bleed is what
+multi-mic drum editing forbids and what made the 3.5 ms cut. Reusing the
+pooled event list keeps the cost local to the events (tens of frames per
+onset) instead of a second full analysis per mic.
+
+**Consequence the owner should know.** When the anchor was played off the
+grid but its partner was on it (D12's early kick against an on-time hat),
+the partner is dragged by the anchor's shift and ends up to 30 ms off. That
+is the price of never cutting through a stroke; inverting the decision
+means leaving such kicks still.
+
+**Alternatives rejected.** (a) Leave the merged kick still: the test's
+three moves and the bass follow fail, and the most audible error (an early
+kick) is the one never fixed. (b) Move the kick alone with per-mic
+detection: the join lands inside the hat's attack on every mic that hears
+it. (c) Shrink `kPeakSeconds`: flams and drum double peaks split into two
+events (the reason it is 30 ms).
+
+**Test expectations.** They hold unchanged and must not be edited: D12
+`hits_moved == 3` holds because gestures are counted (rule 4); the join
+gate and the no-onset-in-fade check hold by rule 5; D14's bass within
+1.5 ms of `kit_shift_near` holds by rule 7 (the kit shift near the kick is
+the gesture's), and unmoved kicks still give `rel == 0`. No expectation
+contradicts the decision.
+
+**Unverified.** The local flux maximum may sit within one hop of the hat's
+on the kick mic through bleed; whether D12's kick mic separates the kick
+by >= 3 ms is assumed, settled by printing each gesture's per-mic attacks
+in the first build. The CPU budget is an estimate until measured.

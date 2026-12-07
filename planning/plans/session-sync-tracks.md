@@ -130,3 +130,20 @@ Integrator: this session. Single change set pushed to main in stages (owner-auth
 - [x] plan and ADR
 - [ ] op + tests; analysis + CLI + tests; planner + tests; UI + tests; docs
 - [ ] micro-build green at each stage; no file past ~500 lines
+
+## 14. Amendment: kit gestures (2026-12-07, ADR-0353 "Kit gestures")
+Fixes `analyze_synctracks_kit_pipeline` without editing it. One PR, area
+plugins/analyze (one context, one gate).
+
+| Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
+|---|---|---|---|---|---|---|---|
+| gesture attacks + anchor + join + follow | dsp-engineer | M | med | sonnet | fix/synctracks-kit-gesture | origin/main (reuse ideas of 14635f8c6, not its whole-signal pass) | plugins/analyze/src/synctracks/phase2 (new `kit_gesture.{h,cpp}`), onsets.cpp untouched, plugins/analyze/tests (new unit test `test_synctracks_kit_gesture.cpp`, label analyze) |
+
+Steps: (1) per-role local flux around pooled onsets (rule 2); (2) gesture
+grouping + anchor priority (rules 1, 3); (3) planner: join before earliest
+attack, fade fit/skip (rules 5, 6), `hits_moved` per gesture; (4) followers
+on anchor shift (rule 7). Unit test: kick 3/15/29 ms before a hat moves with
+it, join before the kick, 31 ms is two gestures, a 1.5 ms gap skips.
+Done = kit_pipeline, kit_joins, kit_rules green unchanged; suite time <= 51 s
+printed in the PR; per-gesture attacks printed once for the unverified item.
+Default for any open point: keep the pooled behaviour for cymbal-only events.
