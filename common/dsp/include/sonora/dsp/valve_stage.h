@@ -164,7 +164,6 @@ private:
     double drive_db_ = 0.0, bias_ = 0.0, ref_dbfs_ = -18.0;
     bool auto_level_ = true;
     double volts_per_fs_ = 1.0;
-    double rest_out_ = 0.0;     // the valve's output at rest, removed before the blocker
     double dc_r_ = 0.0, dc_x1_ = 0.0, dc_y1_ = 0.0;
     double sag_a_ = 0.0, sag_k_ = 0.0, sag_env_ = 0.0;
     std::uint32_t nonfinite_resets_ = 0;
