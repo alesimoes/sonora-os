@@ -867,3 +867,22 @@ contradicts the decision.
 on the kick mic through bleed; whether D12's kick mic separates the kick
 by >= 3 ms is assumed, settled by printing each gesture's per-mic attacks
 in the first build. The CPU budget is an estimate until measured.
+
+**As built (2026-12-07), one expectation still open.**
+
+- Separation confirmed: D12's kick mic gives the early kick 24.0 ms before
+  the pooled onset; at the late kicks the pooled onset is the kick and the
+  hidden attack is the hat's, 22.7 and 25.3 ms before it.
+- Mic roles are not known before the drum analysis, which needs the hidden
+  onsets to tie its hits, so every kit mic is read, not the role mics only.
+  An attack must raise its mic's level by 6 dB (a noisy tail's flux
+  flickers as high as a hit) and the window has 2 ms of placement slack.
+- Cost: 0.95 s for D12's 71.8 s kit of four mics (pooled detection 3.3 s);
+  the suite runs in 49.5 s (budget 51 s). The owner's session is unmeasured.
+- Open: "unmoved kicks still give `rel == 0`" is false. In D14 the copy
+  rule (4.2c rule 2) marks half the bass notes, locked to the kit, as the
+  kit's bleed. The notes at kicks 6 and 7 are among them, so the bass has
+  nowhere to return after moved kick 5 until kick 8. This is not a gesture
+  effect. An experiment (not committed) that skipped the copy rule for the
+  followers of a moved kit passed all of the suite; whether to do that, and
+  how bleed is then told from a locked part, needs a decision.

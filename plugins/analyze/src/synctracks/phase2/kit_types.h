@@ -52,11 +52,24 @@ struct KitRunOver {
     int bar = 0, beat = 0;   // 1-based, for the report's line
 };
 
+constexpr std::size_t kNoHit = static_cast<std::size_t>(-1);
+
+// Near-coincident attacks of different drums, moved as one (kit_gesture.h).
+struct KitGesture {
+    std::size_t first = 0, last = 0;   // its onsets in KitInput::onsets, inclusive
+    std::vector<std::size_t> hits;     // into KitInput::hits
+    std::size_t anchor = kNoHit;       // the hit whose shift the gesture takes
+};
+
 struct KitInput {
     std::vector<Onset> onsets;      // the kit unit's onsets, pooled over every mic (4.5)
     std::vector<KitHit> hits;       // time-ordered
     std::vector<KitWindow> windows;
     std::vector<KitRunOver> runovers;
+    // The kit stage's gestures, time-ordered, and which onsets it added to
+    // the pool; both empty when the planner is driven on its own.
+    std::vector<KitGesture> gestures;
+    std::vector<char> hidden;
     // 18.1 and D13: nothing is applied to the kit until the operator has
     // confirmed the list, and every track the analysis links to a kit track
     // (same source) must be in the kit unit.
