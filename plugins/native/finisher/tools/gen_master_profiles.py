@@ -40,15 +40,37 @@ SLOPE = {
     "electronic": (-1.60, "low", "corpus 2.4-2.8 darker but mostly ambient; kept near the old value"),
     "rock":       (-2.40, "medium", "rock"),
 }
-# profile id -> what is ours: low-end points re 100 Hz, band limits. (Side and
-# compressor entries are added with the profile differentiation, below.)
+# profile id -> what is ours: low-end points re 100 Hz, band limits, Side-over-
+# Mid targets (dB per band on SIDE_HZ) and the compressor's law.
+# Differentiation (ADR-0356 section 7): Balanced, Rock and Warm used to share
+# a ratio of 1.4-1.6 (effective 1.09-1.18 at the default Dynamics), the same
+# low end and almost the same width, so they differed in slope alone; the
+# same for Bright and Electronic. Each now has its own character:
+#   balanced   neutral, the reference of the set
+#   warm       fuller low shelf (+2 dB under 100 Hz), narrower highs, gentle law
+#   bright     leaner low shelf (-2 dB), wide highs
+#   acoustic   natural width, the gentlest law (ratio 1.3, unchanged)
+#   electronic widest highs and Side, sub extension kept, dense law
+#   rock       low punch (+2 dB under 100 Hz), centred mid, the densest law
+def dyn(threshold, ratio, attack, release, max_gr):
+    return {"threshold_db": threshold, "ratio": ratio, "attack_ms": attack, "release_ms": release,
+            "max_gr_db": max_gr}
+
+
+SIDE_HZ = [30, 120, 300, 1000, 4000, 12000]
 OURS = {
-    "balanced":   {"low": [(40, -14), (60, -5), (80, -1)], "band": [40, 16000]},
-    "warm":       {"low": [(40, -12), (60, -4), (80, -1)], "band": [40, 16000]},
-    "bright":     {"low": [(40, -14), (60, -5), (80, -1)], "band": [40, 16000]},
-    "acoustic":   {"low": [(50, -12), (60, -7), (80, -2)], "band": [50, 16000]},
-    "electronic": {"low": [(30, -6), (40, -2), (60, 0.5)], "band": [30, 16000]},
-    "rock":       {"low": [(40, -14), (60, -5), (80, -1)], "band": [40, 16000]},
+    "balanced":   {"low": [(40, -14), (60, -5), (80, -1)], "band": [40, 16000],
+                   "side": [-30, -20, -14, -12, -10, -9], "dynamics": dyn(6, 2.0, 30, 250, 3)},
+    "warm":       {"low": [(40, -10), (60, -2), (80, 0.5)], "band": [40, 16000],
+                   "side": [-30, -22, -16, -14, -13, -12], "dynamics": dyn(6, 1.6, 40, 300, 3)},
+    "bright":     {"low": [(40, -16), (60, -7), (80, -2)], "band": [40, 16000],
+                   "side": [-30, -20, -12, -9, -7, -6], "dynamics": dyn(6, 2.2, 30, 200, 3)},
+    "acoustic":   {"low": [(50, -12), (60, -7), (80, -2)], "band": [50, 16000],
+                   "side": [-30, -22, -14, -12, -11, -10], "dynamics": dyn(8, 1.3, 40, 350, 2)},
+    "electronic": {"low": [(30, -6), (40, -2), (60, 0.5)], "band": [30, 16000],
+                   "side": [-36, -24, -11, -8, -6, -5], "dynamics": dyn(5, 2.6, 25, 180, 4)},
+    "rock":       {"low": [(40, -12), (60, -3), (80, 0)], "band": [40, 16000],
+                   "side": [-30, -20, -13, -11, -9, -9], "dynamics": dyn(5, 3.0, 30, 220, 4)},
 }
 # The contour is shallower than its regression line below 4 kHz and steeper
 # above (the paper's conclusion). These two offsets make the 100 Hz - 10 kHz
@@ -96,9 +118,8 @@ for p in doc["profiles"]:
     assert abs(got - s) < 0.2, (p["id"], got, s)
     p["spectrum"] = {"hz": [f for f, _ in pts], "db": [d for _, d in pts]}
     p["band_hz"] = ours["band"]
-    for key in ("side", "dynamics"):
-        if key in ours:
-            p[key] = ours[key]
+    p["side"] = {"hz": SIDE_HZ, "db": ours["side"]}
+    p["dynamics"] = ours["dynamics"]
     p["source"] = ("Slope %.2f dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence %s: modern-corpus "
                    "target (%s), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; "
                    "contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not "

@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Every factory profile, master and track, rendered through the core on
+// audio built in the test (the audit found five of six master profiles and
+// all seven track profiles never rendered with an assertion):
+//   1. the profile's own contour (pink noise filtered to its target) is left
+//      alone: the applied curve is flat to within `kAloneSlope` dB/octave and
+//      its mean |gain| from 100 Hz up is small;
+//   2. the same contour 1 dB/octave darker than the target is brightened by
+//      the share the tonal corrector owns of the error (Depth 100 %, Range
+//      6 dB, so no band reaches the Range): the applied curve's slope from
+//      100 Hz up to 10 kHz (inside the profile's own limits) is the profile's
+//      tonal weight times the tilt, within `kSlopeTol`. 0.15 dB/octave is
+//      half of the closest pair of master slopes (0.3: Bright and
+//      Electronic), so a profile steered to another's slope would fail;
+//   3. what the FIR realises is what was decided and what the output shows:
+//      the realised magnitude at 250 Hz and 4 kHz against the output's own
+//      band power over the input's, within `kBandTol` (the band-pass's own
+//      scatter and slope across the band).
+// The level in and out of every profile through the whole processor
+// (level match, true-peak ceiling) is the harness suite's
+// (`sonora-dsp-measure --processor finisher` and finisher_track,
+// loudness_in_out), not repeated here.
+#include <cmath>
+#include <cstdio>
+#include <string>
+
+#include "check.h"
+#include "fin_contour.h"
+#include "fin_signals.h"
+#include "sonora/finisher/profile.h"
+#include "sonora/tonaltrim/bands.h"
+
+using namespace fin_test;
+
+namespace {
+
+constexpr double kTilt = -1.0;       // dB/octave: the source is this much darker than the target
+constexpr double kSlopeTol = 0.15;   // dB/octave
+constexpr double kAloneSlope = 0.15;
+constexpr double kAloneMean = 0.7;   // dB, mean |gain| from 100 Hz up on the profile's own contour
+constexpr double kBandTol = 0.5;     // dB
+
+struct Result {
+    double slope = 0.0, mean_abs = 0.0, band_error = 0.0;
+};
+
+int render(const fin::Profile& profile, double tilt, Result& out) {
+    const fin::BandArray hz = sonora::tonaltrim::band_centres();
+    fin::BandArray db{};
+    for (std::uint32_t b = 0; b < fin::kBands; ++b) db[b] = profile.rt.target_db[b] + tilt * std::log2(hz[b] / 1000.0);
+    const double seconds = quick() ? 10.0 : 20.0;
+    const Stereo x = contour_noise(seconds, db);
+    fin::FinisherCore core;
+    CHECK(core.prepare(kFs, 2, fin::Quality::Live, profile.scope));
+    fin::Params p = quiet_params();
+    p.depth = 1.0;
+    p.range_db = 6.0;
+    p.profile = profile.rt;
+    p.profile.dynamics.threshold_db = 24.0;  // the compressor is not what is measured
+    core.set_params(p);
+    Stereo y;
+    run(core, x, y);
+
+    // The realised Mid curve at the band centres (what the FIR does, not
+    // what the decider asked), over the bands the profile keeps.
+    fin::BandArray realised{};
+    double mean = 0.0;
+    int n = 0;
+    const double lo = std::max(100.0, profile.rt.low_hz), hi = std::min(10000.0, profile.rt.high_hz);
+    for (std::uint32_t b = 0; b < fin::kBands; ++b) {
+        realised[b] = tt_test::db(core.fir().magnitude_at(0, hz[b]));
+        if (hz[b] >= lo && hz[b] <= hi) {
+            mean += std::fabs(realised[b]);
+            ++n;
+        }
+    }
+    out.slope = regression(realised, lo, hi);
+    out.mean_abs = n > 0 ? mean / n : 0.0;
+
+    const std::size_t from = x.l.size() / 2;
+    const std::vector<float> mx = mid_of(x), my = mid_of(y);
+    for (double f : {250.0, 4000.0}) {
+        const double measured = band_power_db(my, f, from) - band_power_db(mx, f, from);
+        const double fir = tt_test::db(core.fir().magnitude_at(0, f));
+        out.band_error = std::fmax(out.band_error, std::fabs(measured - fir));
+    }
+    return 0;
+}
+
+int test_set(fin::Variant variant, const char* name) {
+    for (const fin::Profile& p : fin::factory_profiles(variant)) {
+        Result alone, tilted;
+        CHECK(render(p, 0.0, alone) == 0);
+        CHECK(render(p, kTilt, tilted) == 0);
+        const double want = -kTilt * p.rt.tonal_weight;
+        std::printf("%-6s %-16s own contour: slope %+.3f dB/oct, mean |gain| %.2f dB | %.0f dB/oct darker: slope %+.3f "
+                    "(wants %+.3f), FIR vs output %.2f dB\n",
+                    name, p.id.c_str(), alone.slope, alone.mean_abs, -kTilt, tilted.slope, want, tilted.band_error);
+        CHECK_LE(std::fabs(alone.slope), kAloneSlope, "own contour: applied slope (dB/oct)");
+        CHECK_LE(alone.mean_abs, kAloneMean, "own contour: mean |gain| (dB)");
+        CHECK_LE(std::fabs(tilted.slope - want), kSlopeTol, "darker contour: applied slope against tonal weight x tilt");
+        CHECK_LE(tilted.band_error, kBandTol, "darker contour: FIR against the output's band gain (dB)");
+    }
+    return 0;
+}
+
+}  // namespace
+
+int main() {
+    int r = 0;
+    r = r != 0 ? r : test_set(fin::Variant::Master, "Master");
+    r = r != 0 ? r : test_set(fin::Variant::Track, "Track");
+    if (r == 0) std::printf("test_native_finisher_profile_slopes: pass\n");
+    return r;
+}

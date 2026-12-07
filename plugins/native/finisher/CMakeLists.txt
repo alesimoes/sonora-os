@@ -74,6 +74,16 @@ target_include_directories(test_native_finisher_profile_validation PRIVATE ${_fi
 target_link_libraries(test_native_finisher_profile_validation PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_profile_validation COMMAND test_native_finisher_profile_validation)
 
+# The profiles differ from one another (ADR-0356 decision 9: the shape gate
+# and the rendered difference), and every profile, master and track, reaches
+# its slope through the core.
+foreach(_t profile_distinction profile_slopes)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
 # The processors as a host drives them: no allocation in process(), the
 # telemetry frame, the descriptor's ids, non-finite input. Both variants.
 add_executable(test_native_finisher_rt tests/test_rt.cpp)
