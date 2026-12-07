@@ -178,6 +178,37 @@ int test_rendered(fin::Variant variant, const char* name) {
     return 0;
 }
 
+// The densest laws (Rock 3.0, Electronic 2.6 at 100 %) on the synthetic mix,
+// whose bass-heavy narrow shape is the least friendly to a glue compressor:
+// the deepest gain reduction stays under the tips' `peaky` threshold at the
+// default Dynamics (2.4 dB, finisher_tips.json: 60 % of the deepest a
+// profile can ask) and under 3.6 dB (90 % of the 4 dB cap) at 100 %, so the
+// compressor alone neither pumps nor trips the tip on steady programme.
+// The true-peak margin of the same profiles is the harness suite's.
+int test_compressor_reach() {
+    const double seconds = quick() ? 10.0 : 20.0;
+    const Stereo x = synthetic_mix(seconds);
+    for (const char* id : {"rock", "electronic"}) {
+        const fin::Profile* p = fin::find_profile(fin::factory_profiles(fin::Variant::Master), id);
+        CHECK(p != nullptr);
+        for (double amount : {0.3, 1.0}) {
+            fin::FinisherCore core;
+            CHECK(core.prepare(kFs, 2, fin::Quality::Live, fin::Variant::Master));
+            fin::Params q;
+            q.profile = p->rt;
+            q.dynamics = amount;
+            core.set_params(q);
+            Stereo y;
+            double deepest = 0.0;
+            run(core, x, y, [&](std::size_t) { deepest = std::max(deepest, core.dynamics().reduction_db()); });
+            std::printf("%-10s ratio %.1f, Dynamics %3.0f %%: deepest gain reduction %.2f dB\n", id, p->rt.dynamics.ratio,
+                        amount * 100.0, deepest);
+            CHECK_LE(deepest, amount < 0.5 ? 2.4 : 3.6, "deepest gain reduction on the synthetic mix (dB)");
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -187,6 +218,7 @@ int main() {
     r = r != 0 ? r : test_metric_controls();
     r = r != 0 ? r : test_rendered(fin::Variant::Master, "Master");
     r = r != 0 ? r : test_rendered(fin::Variant::Track, "Track");
+    r = r != 0 ? r : test_compressor_reach();
     if (r == 0) std::printf("test_native_finisher_profile_distinction: pass\n");
     return r;
 }

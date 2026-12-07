@@ -120,12 +120,28 @@ int test_set(fin::Variant variant, const char* name) {
     return failed;
 }
 
+// The gate can fail: Balanced with its tonal weight deliberately wrong (0.4
+// instead of 0.8) rendered, and judged against the right expectation, must
+// miss by more than the bar.
+int test_control() {
+    fin::Profile wrong = *fin::find_profile(fin::factory_profiles(fin::Variant::Master), "balanced");
+    const double want = -kTilt * wrong.rt.tonal_weight;
+    wrong.rt.tonal_weight = 0.4;
+    Result r;
+    CHECK(render(wrong, kTilt, r) == 0);
+    std::printf("control: Balanced with tonal weight 0.4 gives slope %+.3f, expected %+.3f: miss %.2f dB/oct (bar %.2f)\n",
+                r.slope, want, std::fabs(r.slope - want), kSlopeTol);
+    CHECK_LE(kSlopeTol, std::fabs(r.slope - want), "a wrong tonal weight must exceed the slope bar");
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     int r = 0;
     r |= test_set(fin::Variant::Master, "Master");
     r |= test_set(fin::Variant::Track, "Track");
+    r |= test_control();
     if (r == 0) std::printf("test_native_finisher_profile_slopes: pass\n");
     return r;
 }

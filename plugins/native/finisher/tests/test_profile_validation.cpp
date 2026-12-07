@@ -167,7 +167,7 @@ int test_balanced_contour_is_left_alone() {
     Outcome pink;
     CHECK(run_balanced(pink_ms(seconds, -12.0), pink) == 0);
     std::printf("plain pink noise: openness %.1f dB, air %.2f dB\n", pink.open, pink.air);
-    CHECK(pink.open > 1.5);
+    CHECK(pink.open > 3.0);
     CHECK(pink.air == 0.0);
     return 0;
 }
