@@ -115,16 +115,16 @@ starts; without it the engine refuses Full (`kAgentPolicy`).
 
 Review and Auto:
 
-- Auto: when the job ends its changes apply at once as one undo step.
+- Auto: when the job ends its session edits apply at once as one undo step,
+  unless it placed, moved or trimmed a region: then it waits for approval.
+  Commands (`agent.command`) act at once in either mode.
 - Review: changes are staged as a diff; only the operator approves or rejects
   in Sonora (`agent.approve`, `agent.reject` from a tool is refused
   `kAgentOperatorOnly`).
-- Owner decision (C3, [pending], depends-on-unmerged): destructive commands
-  **always** wait for operator approval, in every mode and every profile.
-  Today's contract text says Auto with Full runs them at once; C3 supersedes
-  it. The call returns `kAgentDestructive` ("needs approval") and nothing is
-  deleted or overwritten until the operator approves. Careful still refuses
-  them outright.
+- Destructive commands always wait for operator approval, in every mode and
+  profile (`kAgentDestructive`); Careful refuses them. In Full, `RemoveInsert`,
+  `RemoveSend` and `RemoveBus` of the operator's own objects are NOT held
+  (ADR-0348): in an Auto job they apply without asking.
 - Recording hold: while Sonora records, no job begins and writes and commits
   wait (`kAgentRecording`); only `transport.stop` runs.
 - R-3 result (E1): History cannot group several commits as one undo, so a
@@ -184,6 +184,9 @@ Claude Code, interactive, registering the server once:
 
     claude mcp add -e SONORA_AGENT_TOKEN=<your-launch-token-here> --transport stdio \
       sonora -- /usr/bin/sonora-agent-tools --schemas /usr/share/sonora/ssp/v1
+
+**Warning:** `-e` puts the token on the command line, visible in the process
+list, and Claude Code stores it. Prefer the config file above, mode 0600.
 
 `--` separates Claude's options from the server command; put another option
 (here `--transport stdio`) between `-e` and the name, or the name is read as
@@ -283,20 +286,11 @@ engine is not running, refuses a tool call with `engine-too-old` (T1-B
 `tools/mcp-teste/servidor.py` entry proves the client works before Sonora is
 involved.
 
-What works when:
-
-| Step | Claude | katana | Needs |
-|---|---|---|---|
-| Server starts, `initialize` ok | yes | yes | T1-B |
-| `tools/list` shows tools | the seeded subset, then all | same | T1-B, then T2/T3 |
-| A read tool returns the session | no | no | T2, E1 |
-| A write tool stages a change | no | no | T3, E1 |
-| Review: Approve applies as one undo | no | no | E1, U1 |
-| Destructive request waits for approval | no | no | C3, E1, U1 |
-| Config with real token and path | by hand | by hand | open question (section 4) |
-
-"no" means: not until the slice on the right merges. katana's behaviour with
-200+ tools is the one row that may need more than the slice.
+What works is listed in
+[connect-claude-code.md](../../user/connect-claude-code.md); `insert.add`,
+`insert.replace`, `insert.state`, presets and `session.open` do not yet. The
+engine offers the agent only when started with a token. katana's behaviour with
+a long tool list is not verified.
 
 ## 4. Getting the token and the command path (open)
 
@@ -318,7 +312,7 @@ Open question, owned by T1-B and U1; nothing here is decided.
 
 ## 5. Smoke test (a human runs it with each client)
 
-Preconditions: the pieces of the status table are merged; Sonora is running
+Preconditions: Sonora was started with the agent token and is running
 with a session open and not recording; the config holds the current token.
 Run once with Claude, once with katana.
 
@@ -335,7 +329,7 @@ Run once with Claude, once with katana.
    mix; Sonora shows the diff; **Approve** applies it as one undo step; Undo
    takes it back; Reject drops it.
 5. A destructive request (for example delete a track). Expect
-   `agent: destructive, needs approval` in every mode ([pending] C3): the track
+   `agent: destructive, needs approval` in every mode: the track
    still exists until the operator approves. In Careful, the call is refused
    `agent: refused by policy`.
 6. Optional: start recording and ask for any write; expect

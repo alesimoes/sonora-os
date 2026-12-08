@@ -3,7 +3,7 @@ Verify each statement marked in the developer reference before PR-B. -->
 # Mix Agent: let Claude work in your session
 
 > This page describes the design. To connect an installed Sonora, and for what
-> works today (the mixer tools do not yet), read
+> works today (adding plug-ins, presets and opening a session do not), read
 > [connect-claude-code.md](connect-claude-code.md).
 
 ## What it is
@@ -11,8 +11,9 @@ Verify each statement marked in the developer reference before PR-B. -->
 The Mix Agent lets the Claude you already run on this machine read and change
 your session: tracks, buses, sends, inserts, plug-in settings, faders,
 automation, regions, markers, the transport, recording, bounces and saves. You
-ask in plain words, Claude works through Sonora's own tools, and everything it
-does is one undo step or a diff you approve.
+ask in plain words and Claude works through Sonora's own tools. Its session
+edits are undo steps or a diff you approve; commands such as transport, record
+and Save act at once.
 
 It runs on your own Claude Code, logged in with your own account. Sonora holds
 no API key and makes no network connection for it (ADR-0332). If you have no
@@ -53,17 +54,16 @@ for nothing gets `careful`.
 
 ## Auto and Review
 
-- **Auto** (the default). When the agent finishes, its changes are applied at
-  once as one undo step, named "Mix agent applied N changes". Undo takes the
-  whole job back.
-- **Review**. Nothing reaches your mix yet. The agent's changes are staged and
-  shown to you as a diff, the same diff view you know from the rest of Sonora.
-  You press **Approve** to apply them as one undo step, or **Reject** to drop
-  them. Claude cannot press either button.
+- **Auto** (the default). When the agent finishes, its session edits are
+  applied at once, named "Mix agent applied N changes". A job that placed,
+  moved or trimmed a region waits for your approval instead.
+- **Review**. The agent's session edits are staged and shown to you as a diff,
+  the same diff view you know from the rest of Sonora. You press **Approve** to
+  apply them, or **Reject** to drop them. Claude cannot press either button.
 
-In Review, a destructive action (see the list below) is not staged with the
-other changes. Claude gets an answer that it needs your approval, and the
-request waits in Sonora for you to approve or reject it.
+In both modes commands (transport, record, arm, track mute and solo, Save) act
+at once and are not in the diff. A destructive command (see below) is not run:
+Claude is told it needs your approval, and it waits in Sonora for you.
 
 ## Safety rails
 
@@ -84,12 +84,14 @@ These hold in both profiles and in both modes.
   recording is transport stop, which keeps the take exactly as your own Stop
   does. A take in progress is never discarded, overwritten or ended by the
   agent.
-- **Destructive actions need your approval in Review.** Deleting tracks,
-  playlists, regions, markers, buses, sends, inserts, sessions or files;
-  bouncing or saving over an existing file; closing or discarding unsaved work;
-  and sample edits that rewrite audio are destructive. In Review they wait for
-  you, and in Auto with the full profile too; in the careful profile they are
-  refused.
+- **Destructive actions wait for you, in every mode.** Bounce, stem export, Save As and
+  Save Copy In, templates, import, cut, clear, delete time, strip silence,
+  deleting a track or VCA, track commit, removing unused tracks, playlists or
+  files, and placing, moving or trimming regions. The careful profile refuses
+  them.
+- **Not held:** in the full profile, removing your own insert, send or bus,
+  removing a marker, editing automation and shifting regions. In an Auto job they apply without
+  asking.
 - **Deleted files go to the session trash.** When the agent deletes a file (a
   session, a bounce, an unused source), Sonora moves it to the session's trash
   folder. Sonora never removes a file from disk on the agent's behalf.
@@ -107,8 +109,8 @@ full list is in the coverage table of the developer reference.
   fades and crossfades, clip gain, clip groups, rename and colour, consolidate,
   strip silence, elastic and pitch, comping (lanes, copy to main), playlists,
   regions placed from sources that already exist in the session.
-- **Mixer**: buses, auxes, sends, inserts and their order and bypass, plug-in
-  parameters, routing to outputs, meters.
+- **Mixer**: track and bus faders and pan, buses, auxes, sends, routing to
+  outputs, and the order, bypass and (LV2) parameters of inserts already there.
 - **Tracks, groups and folders**: new tracks, duplicate, delete, reorder,
   rename, colour, groups, VCAs, folders.
 - **Automation and time**: automation write and erase per parameter, tempo and

@@ -31,42 +31,57 @@ In another terminal:
 
     claude --strict-mcp-config --mcp-config ~/sonora-mcp.json
 
-Or register the server, from a terminal that holds the token:
+Prefer that file (mode 0600). `claude mcp add` also works, from a terminal
+that holds the token:
 
     claude mcp add -e SONORA_AGENT_TOKEN="$SONORA_AGENT_TOKEN" --transport stdio \
         sonora -- /usr/bin/sonora-agent-tools \
         --schemas /usr/share/sonora/ssp/v1 --profile full --mode review
 
-The steps above make a new token at every start, so remove the entry
-(`claude mcp remove sonora`) and add it again each time. Keep the default
-scope: a project `.mcp.json` would put the token in a repository. Never share
-the token or either file.
+**Warning:** this puts the token on the command line, where the process list
+shows it to other users of the machine while the command runs, and Claude Code
+then keeps it in its own settings file. The steps above make a new token at
+every start, so you would also have to `claude mcp remove sonora` and add it
+again each time. Keep the default scope: a project `.mcp.json` would put the
+token in a repository. Never share the token or either file.
 
 ## What the agent may do
 
-- **Careful** changes only the mix and runs no command: no transport, record,
-  save, bounce or import. Most Careful mix tools are not built yet (below), so
-  today it can do little more than read and measure.
-- **Full** adds transport, region edits, automation, markers, new tracks,
-  groups, VCAs, folders, save, import and bounce.
-- In every profile and mode, destructive actions wait for you to press
-  **Approve** in the Mix Agent window. That includes bounce, Save As, import,
-  cut, clear, delete, and placing, moving or trimming regions.
-- `--mode review` is only the default: the agent may ask for `auto` on a job,
-  which applies its non-destructive changes without a review.
+- **Careful** mixes inside limits: track and bus faders, pan, mute and solo,
+  new buses and auxes, sends, outputs, and the order, bypass and parameters of
+  inserts already there, groups, VCAs and folders. It removes only what it
+  added and runs no command: no transport, record, save, bounce or import.
+- **Full** has no mix limits and adds transport, record arm, track mute, solo
+  and input monitor, region edits, automation, markers, new tracks, monitor and
+  hardware routing, insert active and sidechain key, save, import and bounce.
+
+## What waits for you, and what does not
+
+You approve in the Mix Agent window.
+
+- These wait in every mode: bounce, stem export, Save As, Save Copy In, templates, import,
+  cut, clear, delete time, strip silence, deleting a track or VCA, track
+  commit, removing unused tracks, playlists or files, and any job that placed,
+  moved or trimmed a region.
+- **In Full, removing your own insert, send or bus is NOT held.** In an Auto
+  job it is applied without asking. Removing a marker and editing automation
+  are not held either, nor is shifting regions. Undo is how you take these back.
+- `--mode review` is only the default: the agent may ask for `auto` on a job.
+- In Review too, commands act at once and are not part of the job's diff:
+  transport, record, arm, track mute, solo and input monitor, Save.
 
 ## What it cannot do yet
 
-- **Mixer:** no faders or pan, no inserts or plug-in settings (master inserts
-  included), no sends, buses, auxes, output routing, monitor or presets. These
-  tools have schemas but the server does not offer them.
-- **Commands on one track:** arm, disarm, mute, solo and input monitor do not
-  work, since the server sends no track with the command. To record through the
-  agent, arm the tracks yourself first.
+- **Add or replace a plug-in**, or load its saved state: no `insert.add`,
+  `insert.replace` or `insert.state`, on any strip, the master included.
+- **Presets:** cannot list, read or apply them.
+- **Master fader and pan.** Inserts already on the master can be moved,
+  bypassed, removed and (LV2) set.
+- **VST3 parameters:** `insert.set_params` takes LV2 inserts only.
 - **Open a session** or discard an autosave: refused by the safety contract.
-- **Reads:** no plug-in catalogue, meters, presets or stored analysis.
+- **Reads:** no plug-in catalogue, meters or stored analysis.
 - Quit, change the sample rate or choose audio devices: never allowed.
 
-This list comes from reading the code; no agent run against a live engine has
-confirmed it. Rules: ADR-0338 and ADR-0341. Details:
+These lists come from reading the code; no agent run against a live engine has
+confirmed them. Rules: ADR-0338, ADR-0341 and ADR-0348. Details:
 [mix-agent.md](mix-agent.md), [the client reference](../protocol/ssp/clients.md).
