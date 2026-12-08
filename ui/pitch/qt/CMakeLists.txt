@@ -8,10 +8,11 @@ set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS
   ${CMAKE_CURRENT_SOURCE_DIR}/PitchPanel.qml
   ${CMAKE_CURRENT_SOURCE_DIR}/PitchRoll.qml
   ${CMAKE_CURRENT_SOURCE_DIR}/PitchInspector.qml
-  ${CMAKE_CURRENT_SOURCE_DIR}/PitchScaleBar.qml)
+  ${CMAKE_CURRENT_SOURCE_DIR}/PitchScaleBar.qml
+  ${CMAKE_CURRENT_SOURCE_DIR}/PitchActions.qml)
 file(READ ${CMAKE_CURRENT_SOURCE_DIR}/PitchPanel.qml SONORA_PITCH_PANEL_QML)
 # Fragments are spliced in where the panel carries an //#include marker.
-foreach(_frag PitchRoll PitchInspector PitchScaleBar)
+foreach(_frag PitchRoll PitchInspector PitchScaleBar PitchActions)
   file(READ ${CMAKE_CURRENT_SOURCE_DIR}/${_frag}.qml _frag_text)
   string(REPLACE "//#include \"${_frag}.qml\"" "${_frag_text}"
     SONORA_PITCH_PANEL_QML "${SONORA_PITCH_PANEL_QML}")
@@ -22,8 +23,10 @@ file(CONFIGURE OUTPUT ${CMAKE_CURRENT_BINARY_DIR}/generated/pitch_panel_qml.inc
 add_library(sonora_ui_pitch_panel STATIC
   include/sonora/ui_pitch/pitch_panel.h
   src/pitch_panel.cpp
-  PitchPanel.qml PitchRoll.qml PitchInspector.qml PitchScaleBar.qml)
-set_source_files_properties(PitchPanel.qml PitchRoll.qml PitchInspector.qml PitchScaleBar.qml PROPERTIES HEADER_FILE_ONLY ON)
+  PitchPanel.qml PitchRoll.qml PitchInspector.qml PitchScaleBar.qml
+  PitchActions.qml)
+set_source_files_properties(PitchPanel.qml PitchRoll.qml PitchInspector.qml PitchScaleBar.qml
+  PitchActions.qml PROPERTIES HEADER_FILE_ONLY ON)
 target_include_directories(sonora_ui_pitch_panel PUBLIC include
   PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated)
 target_link_libraries(sonora_ui_pitch_panel PUBLIC sonora_ui_pitch)

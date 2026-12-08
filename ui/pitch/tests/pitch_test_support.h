@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What the ui/pitch tests share: a CHECK that names the line, notes made by
-// hand (as segment_notes would leave them) and a region to hold them.
+// What the ui/pitch tests share: a CHECK that names the line, an analysis made
+// by hand (as analyse_voice would leave it), a stand-in for target_contour and
+// a region to hold them. The editor is tested against the contract, not the
+// analysis behind it.
 #pragma once
 
 #include <cmath>
@@ -24,23 +26,43 @@ namespace pitchtest {
 constexpr uint32_t kRate = 48000;
 constexpr std::size_t kHop = 240;  // 5 ms
 
-// A flat note: `cents` from A4 from frame `start` to `end`, contour included.
-inline sonora::pitch::Note flat_note(std::size_t start, std::size_t end, double cents) {
-    sonora::pitch::Note n;
-    n.start = start;
-    n.end = end;
-    n.median_cents = cents;
-    n.hop = kHop;
-    n.rate = kRate;
-    n.contour_cents.assign((end - start) / kHop, float(cents));
-    return n;
+struct Sung {
+    std::size_t start, end;
+    double cents;  // from A4
+};
+
+// Flat notes, voiced inside them and unvoiced between, in C major.
+inline sonora::pitch::VoiceAnalysis analysis(const std::vector<Sung>& sung, std::size_t length,
+                                             double confidence = 0.9) {
+    sonora::pitch::VoiceAnalysis a;
+    a.contour.rate = kRate;
+    a.contour.hop = kHop;
+    a.contour.length = length;
+    a.contour.frames.resize(length / kHop + 1);
+    a.centre_cents.assign(a.contour.frames.size(), 0.0f);
+    for (const Sung& s : sung) {
+        sonora::pitch::VoiceNote n;
+        n.start = s.start;
+        n.end = s.end;
+        n.median_cents = s.cents;
+        n.attack_end = s.start;
+        n.release_start = s.end;
+        a.notes.push_back(n);
+        for (std::size_t i = (s.start + kHop - 1) / kHop; i * kHop < s.end; ++i) {
+            a.contour.frames[i].voiced = true;
+            a.contour.frames[i].cents = float(s.cents);
+            a.centre_cents[i] = float(s.cents);
+        }
+    }
+    a.key.tonic = 0;
+    a.key.confidence = confidence;
+    return a;
 }
 
-// Three notes over a 3 s region at timeline frame 48000: A3, C4 then E4,
-// half a second each with gaps between.
-inline std::vector<sonora::pitch::Note> three_notes() {
-    return {flat_note(24000, 48000, -1200.0), flat_note(48000, 72000, -900.0),
-            flat_note(96000, 120000, -500.0)};
+// Three notes over 3 s: A3 30 cents sharp, C4 35 flat, E4 in tune.
+inline sonora::pitch::VoiceAnalysis three_notes() {
+    return analysis({{24000, 48000, -1170.0}, {48000, 72000, -935.0}, {96000, 120000, -500.0}},
+                    144000);
 }
 
 inline sonora::ui_pitch::PitchRegion region() {
@@ -53,17 +75,31 @@ inline sonora::ui_pitch::PitchRegion region() {
     return r;
 }
 
-// A sine whose pitch in cents from A4 is cents_at(seconds).
-template <typename F>
-std::vector<float> tone(double seconds, uint32_t rate, F cents_at) {
-    std::vector<float> out(std::size_t(seconds * rate));
-    double phase = 0.0;
-    for (std::size_t i = 0; i < out.size(); ++i) {
-        const double hz = 440.0 * std::exp2(cents_at(double(i) / rate) / 1200.0);
-        out[i] = float(0.5 * std::sin(phase));
-        phase += 2.0 * 3.14159265358979323846 * hz / rate;
+// Stands in for target_contour(): each edited span flat on its target.
+inline bool flat_target(const sonora::pitch::VoiceAnalysis& a, const sonora::api::TuneSpec& edits,
+                        sonora::pitch::TargetContour& out, std::string&) {
+    out = sonora::pitch::TargetContour{};
+    out.rate = a.contour.rate;
+    out.hop = a.contour.hop;
+    for (const sonora::pitch::PitchFrame& f : a.contour.frames) {
+        out.source_cents.push_back(f.cents);
+        out.target_cents.push_back(f.cents);
+        out.voiced.push_back(f.voiced ? 1 : 0);
     }
-    return out;
+    for (const sonora::api::TuneNote& n : edits.notes) {
+        for (std::size_t i = std::size_t(n.start) / kHop;
+             i < out.target_cents.size() && i * kHop < n.end; ++i) {
+            out.target_cents[i] = float(n.target_cents);
+        }
+    }
+    return true;
+}
+
+// A model on the three notes, ready to edit.
+inline bool open_three(sonora::ui_pitch::PitchEditorModel& m) {
+    std::string why;
+    m.set_target_fn(flat_target);
+    return m.open(region(), three_notes(), {}, why);
 }
 
 }  // namespace pitchtest

@@ -282,6 +282,7 @@ if(TARGET sonora_ui_pitch_panel)
   sonora_ui_library(sonora_ui_pitchentry QT SOURCES
     src/pitch_panel_view.h src/pitch_panel_view.cpp
     src/pitch_panel_controller.h src/pitch_panel_controller.cpp
+    src/pitch_panel_gestures.cpp
     src/pitch_panel_hookup.h src/pitch_panel_hookup.cpp
   )
   target_link_libraries(sonora_ui_pitchentry PUBLIC sonora_ui_pitch_panel sonora_ui_edit sonora_ui_session)

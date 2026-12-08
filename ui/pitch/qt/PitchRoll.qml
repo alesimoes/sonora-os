@@ -98,7 +98,9 @@
                     x: modelData.x; y: modelData.y
                     width: modelData.w; height: modelData.h
                     radius: height / 2
-                    color: modelData.selected ? Theme.accent : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b, 0.55)
+                    // Untouched notes are quieter: what will change stands out.
+                    color: modelData.selected ? Theme.accent : Qt.rgba(Theme.accent.r, Theme.accent.g, Theme.accent.b,
+                                                                       modelData.edited ? 0.65 : 0.3)
                     border.color: modelData.selected ? Theme.highlight : Qt.darker(Theme.accent, 1.4)
                     border.width: modelData.selected ? 2 : 1
                     Text {
@@ -111,28 +113,37 @@
                 }
             }
 
-            // The pitch line through each note, as it will sound.
+            // The pitch as sung (grey) and as it will sound (white).
             Canvas {
                 id: contours
                 anchors.fill: parent
                 onPaint: {
                     const g = getContext("2d")
                     g.reset()
-                    g.lineWidth = 1.5
-                    g.strokeStyle = "#eef1f3"
-                    for (const n of pitchPanel.notes) {
-                        const c = n.contour
-                        if (!c || c.length < 4) continue
-                        g.beginPath()
-                        g.moveTo(c[0], c[1])
-                        for (let k = 2; k + 1 < c.length; k += 2) g.lineTo(c[k], c[k + 1])
-                        g.stroke()
+                    function draw(curves, colour, width) {
+                        g.lineWidth = width
+                        g.strokeStyle = colour
+                        for (const c of curves) {
+                            g.beginPath()
+                            g.moveTo(c[0], c[1])
+                            for (let k = 2; k + 1 < c.length; k += 2) g.lineTo(c[k], c[k + 1])
+                            g.stroke()
+                        }
                     }
+                    draw(pitchPanel.sungCurves, "#8b929a", 1.2)
+                    draw(pitchPanel.resultCurves, "#eef1f3", 1.8)
                 }
                 Connections {
                     target: pitchPanel
-                    function onNotesChanged() { contours.requestPaint() }
+                    function onSungCurvesChanged() { contours.requestPaint() }
+                    function onResultCurvesChanged() { contours.requestPaint() }
                 }
+            }
+            Text {
+                anchors { right: parent.right; top: parent.top; margins: 4 }
+                text: "grey: as sung    white: as it will sound"
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
             }
 
             MouseArea {
@@ -142,6 +153,10 @@
                 onPressed: (mouse) => { startY = mouse.y; pitchPanel.pressedAt(mouse.x, mouse.y) }
                 onPositionChanged: (mouse) => pitchPanel.draggedBy(mouse.y - startY)
                 onReleased: pitchPanel.released()
+                onWheel: (wheel) => {
+                    const turn = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
+                    if (turn !== 0) pitchPanel.scrolled(turn < 0 ? 0.15 : -0.15)
+                }
             }
         }
     }
