@@ -390,7 +390,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           // in real time only turns the bounce real time, said.
                           const auto inserts = offline_inserts_env();
                           std::string mode_reason;
-                          if (!o.each) o.mode = choose_bounce_mode(document_->current(), o, inserts.get(), mode_reason);
+                          // tap=prefader: the track's own inserts decide (ADR-0315).
+                          const StemsPlan alone{};
+                          if (!o.each) o.mode = choose_bounce_mode(bounce_render_snapshot(document_->current(), o, alone), o, inserts.get(), mode_reason);
                           if (bounce_job_.active() || stems_job_.exporting()) {
                               why = "a bounce is already running; cancel it or wait for it";
                               return false;
@@ -410,11 +412,12 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           StemsPlan plan;
                           if (!bounce_source_plan(now, o, plan, why)) return false;
                           if (!plan.stems.empty() && o.mode == api::BounceMode::RealTime) {
-                              why = "a source other than the main mix renders offline; "
-                                    "real time records the live main mix only";
+                              why = o.pre_fader ? "a pre-fader render runs offline; " + mode_reason
+                                                : "a source other than the main mix renders offline; "
+                                                  "real time records the live main mix only";
                               return false;
                           }
-                          const model::Snapshot render = bounce_source_snapshot(now, plan);
+                          const model::Snapshot render = bounce_render_snapshot(now, o, plan);
                           // ADR-0301: no deliverable with a silent hole in it.
                           // The warm-up is played too (ADR-0302), so it counts.
                           why = missing_source::render_refusal(render, *session_.folder(),

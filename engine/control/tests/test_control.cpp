@@ -387,7 +387,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityBounceRange, api::kCapabilityRender, api::kCapabilityRenderInsert,
                                           api::kCapabilityStems, api::kCapabilityPluginEditor,
                                           api::kCapabilityPluginGraphs, api::kCapabilityBounceSource,
-                                          api::kCapabilityAbout,
+                                          api::kCapabilityBouncePreFader, api::kCapabilityAbout,
                                           api::kCapabilityUnusedMedia,
                                           api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,

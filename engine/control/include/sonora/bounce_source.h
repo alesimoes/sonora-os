@@ -39,4 +39,17 @@ bool bounce_source_plan(const model::Snapshot& snapshot, const api::BounceOption
 // `snapshot` itself for Main.
 model::Snapshot bounce_source_snapshot(const model::Snapshot& snapshot, const StemsPlan& plan);
 
+// tap=prefader (ADR-0315): `track` alone through its own inserts and nothing
+// after them. Its solo copy, with the track's fader, pan, mute, volume, trim,
+// mute and send lanes, sends and VCA membership gone and its output on the
+// Master; every other strip's inserts, the buses' and the Master's removed,
+// with the Master fader at 0 dB. Plugin lanes of its inserts stay: they are
+// the chain. Whatever else the document holds is as it was.
+model::Snapshot bounce_prefader_snapshot(const model::Snapshot& snapshot, model::Id track);
+
+// What mix.bounce renders for `opts`: the pre-fader copy with tap=prefader,
+// else bounce_source_snapshot(). `plan` is bounce_source_plan()'s.
+model::Snapshot bounce_render_snapshot(const model::Snapshot& snapshot, const api::BounceOptions& opts,
+                                       const StemsPlan& plan);
+
 }  // namespace sonora
