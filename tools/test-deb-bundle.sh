@@ -27,6 +27,8 @@ lib="$work/root/usr/lib/sonora"
 for f in libaaf.so libptformat.so; do
   [[ -f "$lib/$f" ]] || bad "$f missing from usr/lib/sonora"
 done
+# Listen on Phone (ADR-0361): the interface looks for its helper beside itself.
+[[ -x "$work/root/usr/bin/sonora-phone" ]] || bad "sonora-phone is not beside sonora-ui in usr/bin"
 for f in copyright licenses/GPL-2.0.txt licenses/LGPL-2.1.txt; do
   [[ -s "$work/root/usr/share/doc/sonora/$f" ]] || bad "usr/share/doc/sonora/$f missing"
 done

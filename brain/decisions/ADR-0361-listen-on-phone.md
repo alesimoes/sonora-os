@@ -46,10 +46,11 @@ drivers/jack`. A module of its own because `ui/* -> drivers/*` is forbidden.
 Engine and interface never link `phone/`.
 
 Dependencies: libjack from pipewire-jack (LGPL-2.1+ API library, MIT
-implementation; already in the `.deb` Depends and the image). QR code in the
-interface from Project Nayuki's `qrcodegen` C++ (MIT), vendored with its
-licence listed in `packaging/linux/copyright`. HTTP is our own, strict, four
-routes. Nothing new at run time.
+implementation; already in the `.deb` Depends and the image). The QR code in
+the interface is our own encoder (`ui/qt/src/qr_code.cpp`: byte mode, level
+M, versions 1 to 10), tested against the standard's known answers; see the
+implementation note below. HTTP is our own, strict, four routes. Nothing new
+at run time.
 
 The page is the prototype's, same look, compiled into the binary. Text is
 Portuguese when the phone's language is `pt*`, English otherwise.
@@ -59,7 +60,7 @@ Portuguese when the phone's language is `pt*`, English otherwise.
 The tap joins the graph once when the helper starts and leaves when it exits,
 so listeners coming and going never touch the graph. It requests no latency
 or quantum. Its callback only writes into a pre-sized `RingBuffer` and counts
-drops. A pump thread converts to s16 and fans out to a bounded queue per
+drops. The helper's loop converts to s16 and fans out to a bounded queue per
 listener (about 200 ms); a slow phone loses old blocks, nobody waits for it.
 The stream is at the graph's rate, named in `X-Sample-Rate`; the page uses it
 for buffers and for the clock. At most 4 listeners.
@@ -125,6 +126,24 @@ a firewall. The user guide gives the ufw and firewalld rules, restricted to
 the local subnet, and mentions Wi-Fi client isolation. Windows is out of
 scope: the target is not built and the menu row is hidden when the helper is
 absent.
+
+### 7. Implementation notes (2026-12-08, with the code)
+
+- **QR encoder.** The vendored `qrcodegen` was not fetched: the
+  implementation ran without access to the upstream source. A purpose-built
+  encoder of about 350 lines (byte mode, level M, versions 1 to 10, mask
+  chosen by the standard's penalty rules) replaces it, with no licence to
+  carry. Swapping in `qrcodegen` later changes `qr_code.cpp` only.
+- **One thread.** The tap's ring is drained, converted and fanned out by the
+  helper's single `poll()` loop (10 ms turns) instead of a pump thread; the
+  JACK callback is the only other thread. Nothing in that loop blocks on a
+  phone: every socket is non-blocking.
+- **ADR-0332 exception.** `tools/check-deps.sh` scans `phone/` and allows
+  `<sys/socket.h>`, `<netinet/*>` and `<arpa/inet.h>` in `phone/app` only;
+  TLS, HTTP libraries and DNS stay forbidden everywhere.
+- **Play and stop replies.** POST `/play` and `/stop` send the command and
+  answer with the current `/state` line at once, without waiting for the
+  engine's reply; the page sees the outcome on its next state poll (1 s).
 
 ## Rationale
 

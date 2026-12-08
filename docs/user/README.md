@@ -19,6 +19,7 @@ contract, or only a command, says so.
 | [Tonal Trim](tonal-trim.md) | adaptive +/-3 dB master EQ, its controls, latency and limits (ADR-0333) |
 | [Finisher and Finisher Track](finisher.md) ([português](finisher.pt.md)) | the adaptive last stage of the master and its per-instrument variant: how to use it, stages, ceilings, profiles, what the tips mean, limits |
 | [Sync Tracks](sync-tracks.md) | align every track's note heads to a reference: cuts, slides and crossfades as one undo step; tempo and key (ADR-0353) |
+| [Listen on Phone](listen-on-phone.md) | hear the monitor output on a phone on the same network; play and stop, locked during a take; security and firewall (ADR-0361) |
 | [Command-line analysis](command-line-analysis.md) | `sonora-analyze vocalglue harmony`, `master`, `mixbalance` |
 | [Model licences](model-licences.md) | the "NC model" label, personal use only (ADR-0321) |
 
