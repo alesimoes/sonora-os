@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "sonora/native/processor_base.h"
+#include "sonora/native/tuner_follow.h"
 #include "sonora/native/tuner_pitch.h"
 
 namespace sonora::native {
@@ -43,6 +44,9 @@ protected:
         if (!shifter_.prepare(sample_rate(), kRangeMinHz[r], channels())) return false;
         set_latency(shifter_.latency());
         hop_s_ = yin_.hop_seconds();
+        hop_len_ = std::max(1L, std::lround(hop_s_ * sample_rate()));
+        follow_.prepare(hop_s_);
+        notes_.prepare(hop_s_);
         on_reset();
         return true;
     }
@@ -50,15 +54,14 @@ protected:
     void on_reset() noexcept override {
         yin_.reset();
         shifter_.reset();
-        n_period_ = 0;
-        voiced_run_ = 0;
-        unvoiced_s_ = 1e9;
-        have_pitch_ = false;
-        note_ = -1;
+        follow_.reset();
+        notes_.reset();
         cents_ = 0.0;
-        ratio_ = 1.0;
+        ratio_ = ratio_to_ = 1.0;
         snap_ = false;
-        period_ = std::max(shifter_.min_period(), std::min(shifter_.max_period(), sample_rate() / 200.0));
+        period_ = period_to_ = std::max(shifter_.min_period(), std::min(shifter_.max_period(), sample_rate() / 200.0));
+        period_inc_ = ratio_inc_ = 0.0;
+        ramp_left_ = 0;
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
@@ -76,6 +79,7 @@ protected:
                 mono += x[c];
             }
             if (yin_.push(mono * inv_chs)) hop(amount, speed, ref);
+            advance();
             shifter_.tick(x, y, period_, ratio_, snap_);
             for (std::uint32_t c = 0; c < chs; ++c) out[c][k] = y[c];
         }
@@ -83,63 +87,95 @@ protected:
 
 private:
     // One detector result: the period the shifter's grains follow, and the
-    // correction toward the chosen note.
+    // correction toward the chosen note. Which period is believed and which
+    // note is held are tuner_follow.h's.
     void hop(double amount, double speed_ms, double ref_hz) noexcept SONORA_RT {
         const YinDetector::Result& r = yin_.result();
-        if (r.voiced) {
-            ++voiced_run_;
-            // Median of three periods: one wrong frame (an octave slip at
-            // an onset) never reaches the shifter.
-            if (n_period_ < 3) {
-                periods_[n_period_++] = r.period;
-            } else {
-                periods_[0] = periods_[1];
-                periods_[1] = periods_[2];
-                periods_[2] = r.period;
-            }
-        } else {
-            voiced_run_ = 0;
-            n_period_ = 0;
+        const bool was_tracking = follow_.tracking();
+        const double beside = follow_.wants_near(r.voiced, r.period)
+                                  ? yin_.dip_near(follow_.running(), kGuardRatio, kStayAperiodicity)
+                                  : 0.0;
+        double period_to = period_to_;
+        if (follow_.push(r.voiced, r.period, beside)) {
+            period_to = std::max(shifter_.min_period(), std::min(shifter_.max_period(), follow_.period()));
+            correct(period_to, amount, speed_ms, ref_hz);
+        } else if (!follow_.tracking()) {
+            release();
         }
-        const double max_c = kMaxCents;
-        if (voiced_run_ >= kConfirmFrames) {
-            const double p = n_period_ >= 3 ? median3(periods_[0], periods_[1], periods_[2]) : periods_[n_period_ - 1];
-            period_ = std::max(shifter_.min_period(), std::min(shifter_.max_period(), p));
-            have_pitch_ = true;
-            unvoiced_s_ = 0.0;
-            const double midi = 69.0 + 12.0 * std::log2(sample_rate() / (period_ * ref_hz));
-            const int tonic = static_cast<int>(std::lround(value(kKey)));
-            const long sc = std::lround(value(kScale));
-            const unsigned mask = kScaleMasks[sc < 0 ? 0 : (sc >= static_cast<long>(kScaleCount) ? kScaleCount - 1 : sc)];
-            note_ = nearest_note(midi, tonic, mask, note_, kHysteresisSemitones);
-            const double target = (static_cast<double>(note_) - midi) * amount;  // semitones x 100 x (amount / 100)
-            const double alpha = speed_ms < 1.0 ? 1.0 : 1.0 - std::exp(-hop_s_ / (speed_ms * 1e-3));
-            cents_ += alpha * (target - cents_);
-        } else if (voiced_run_ == 0) {
-            unvoiced_s_ += hop_s_;
-            if (unvoiced_s_ > kHoldSeconds) {
-                // The voice is gone: the correction eases back to nothing
-                // and the next note starts from the nearest, not the last.
-                cents_ -= cents_ * (1.0 - std::exp(-hop_s_ / kReleaseSeconds));
-                note_ = -1;
-            }
-        }
-        cents_ = std::max(-max_c, std::min(max_c, cents_));
-        ratio_ = std::exp2(cents_ / 1200.0);
-        snap_ = have_pitch_ && unvoiced_s_ <= kHoldSeconds;
+        cents_ = std::max(-kMaxCents, std::min(kMaxCents, cents_));
+        // Aligned while there is a voice, and after it for as long as any
+        // correction is left: the release is heard as the pitch easing back,
+        // on the voice's own period grid, and only then does the shifter
+        // land (PsolaShifter::grain). Letting go the moment the hold ran out
+        // cut the correction in one grain, with a phase jump of up to a
+        // period.
+        snap_ = follow_.tracking() || cents_ != 0.0;
+        ramp_to(period_to, std::exp2(cents_ / 1200.0), was_tracking && !follow_.jumped());
     }
 
-    static double median3(double a, double b, double c) noexcept {
-        return std::max(std::min(a, b), std::min(std::max(a, b), c));
+    void correct(double period, double amount, double speed_ms, double ref_hz) noexcept SONORA_RT {
+        const double midi = 69.0 + 12.0 * std::log2(sample_rate() / (period * ref_hz));
+        const int tonic = static_cast<int>(std::lround(value(kKey)));
+        const long sc = std::lround(value(kScale));
+        const unsigned mask = kScaleMasks[sc < 0 ? 0 : (sc >= static_cast<long>(kScaleCount) ? kScaleCount - 1 : sc)];
+        const int note = notes_.push(midi, tonic, mask);
+        // A leap not yet confirmed: the note is still the old one, and
+        // pulling the new pitch to it was a correction of the whole leap for
+        // a hop (-280 cents at an A3 to C4 step at speed 0, a 2 dB dip in the
+        // voice's envelope). The correction stays where it was until the
+        // leap is followed or turns out to be vibrato.
+        if (notes_.leaping()) return;
+        const double target = (static_cast<double>(note) - midi) * amount;  // semitones x 100 x (amount / 100)
+        const double alpha = speed_ms < 1.0 ? 1.0 : 1.0 - std::exp(-hop_s_ / (speed_ms * 1e-3));
+        cents_ += alpha * (target - cents_);
+    }
+
+    // The voice is gone: the correction eases back to nothing and the next
+    // note starts from the nearest, not the last.
+    void release() noexcept SONORA_RT {
+        cents_ -= cents_ * (1.0 - std::exp(-hop_s_ / kReleaseSeconds));
+        if (std::fabs(cents_) < kReleasedCents) cents_ = 0.0;
+        notes_.reset();
+    }
+
+    // The period and the ratio reach the shifter as a line across the hop,
+    // not a step every 8 ms: at Speed 0 the detector's frame-to-frame jitter
+    // went straight into the pitch as steps. A period that is not a
+    // continuation of the last (the first of a voice, a new note) is taken
+    // at once: a line from one note's period to another's would sweep the
+    // grain grid through periods the voice never had.
+    void ramp_to(double period, double ratio, bool glide_period) noexcept SONORA_RT {
+        period_to_ = period;
+        ratio_to_ = ratio;
+        if (!glide_period) period_ = period;
+        const double k = 1.0 / static_cast<double>(hop_len_);
+        period_inc_ = (period_to_ - period_) * k;
+        ratio_inc_ = (ratio_to_ - ratio_) * k;
+        ramp_left_ = hop_len_;
+    }
+
+    // One sample of the line; it lands exactly on its end the sample before
+    // the next hop, so nothing accumulates.
+    void advance() noexcept SONORA_RT {
+        if (ramp_left_ == 0) return;
+        if (--ramp_left_ == 0) {
+            period_ = period_to_;
+            ratio_ = ratio_to_;
+            return;
+        }
+        period_ += period_inc_;
+        ratio_ += ratio_inc_;
     }
 
     YinDetector yin_;
     PsolaShifter shifter_;
+    PitchFollower follow_;
+    NoteHold notes_;
     double hop_s_ = 0.005;
-    double periods_[3] = {0.0, 0.0, 0.0};
-    int n_period_ = 0, voiced_run_ = 0, note_ = -1;
-    double unvoiced_s_ = 1e9, cents_ = 0.0, ratio_ = 1.0, period_ = 240.0;
-    bool have_pitch_ = false, snap_ = false;
+    long hop_len_ = 1, ramp_left_ = 0;
+    double cents_ = 0.0, ratio_ = 1.0, ratio_to_ = 1.0, ratio_inc_ = 0.0;
+    double period_ = 240.0, period_to_ = 240.0, period_inc_ = 0.0;
+    bool snap_ = false;
 };
 
 }  // namespace

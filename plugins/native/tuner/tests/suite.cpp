@@ -24,6 +24,7 @@
 #include "sonora/measure/measure.h"
 #include "sonora/native/tuner.h"
 #include "sonora/native/tuner_pitch.h"
+#include "suite_parts.h"
 
 namespace sonora::native::suites {
 
@@ -629,6 +630,8 @@ int tuner(const measure::Args& args) {
     formants(s);
     purity(s);
     hot_input(s);
+    tuner_release(s);
+    tuner_follow(s);
     const Config golden = tuner_golden_config();
     // Noise has no pitch, so with the correction off the output is the input
     // delayed by exactly the latency, which the harness can measure.
