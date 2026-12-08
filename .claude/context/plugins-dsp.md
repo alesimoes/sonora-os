@@ -22,6 +22,9 @@ Local CI context: `sonora-plugins`. Agent: dsp-engineer (editor art: visual-desi
 - Tuner on real voices (ADR-0077): offline tool `native_tuner_eval` in
   `plugins/native/tuner/eval/`; datasets, usage and the results table (empty
   until a command printed a number) in `brain/research/native-tuner-eval.md`.
+- Tuner clicks (ADR-0360 section 7): `plugins/native/tuner/tests/suite_release.cpp`
+  (end of a note) and `suite_follow.cpp` (period guard, voicing, note flap), part
+  of `native_tuner`; what the detector is believed of is `tuner_follow.h`.
 
 ## Traps
 - Timing label: `${_dsp_timing_tests}` in root `CMakeLists.txt`.

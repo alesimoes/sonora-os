@@ -1,11 +1,12 @@
 # Vocal tuner (ADR-0011 N2): YIN pitch detection, PSOLA shifting, snapped to a
-# key. The detector and the shifter are in include/sonora/native/tuner_pitch.h
+# key. The detector and the shifter are in include/sonora/native/tuner_pitch.h,
+# what is believed of the detector (period, voicing, note) in tuner_follow.h,
 # so the suite can drive each alone.
 add_library(sonora_native_tuner STATIC src/tuner.cpp)
 target_include_directories(sonora_native_tuner PUBLIC include)
 target_link_libraries(sonora_native_tuner PUBLIC sonora_native_sdk sonora_dsp)
 
-add_library(sonora_native_tuner_suite STATIC tests/suite.cpp)
+add_library(sonora_native_tuner_suite STATIC tests/suite.cpp tests/suite_release.cpp tests/suite_follow.cpp)
 target_link_libraries(sonora_native_tuner_suite PUBLIC sonora_native_tuner sonora_dsp_measure)
 
 sonora_native_quality_test(tuner)
