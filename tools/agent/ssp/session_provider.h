@@ -56,6 +56,8 @@ public:
     }
 
 private:
+    bool resolve_target(const std::string& text, int32_t& target, ToolResult& refusal);
+
     const SchemaCatalog& catalog_;
     bridge::AgentSession& session_;
 };

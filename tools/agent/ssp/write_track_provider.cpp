@@ -5,6 +5,7 @@
 #include <cstdlib>
 
 #include "refusal.h"
+#include "write_mix_ops.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/session_file.h"
 
@@ -24,6 +25,17 @@ const Entry kTools[] = {
     {"group.set", plan_group_set},         {"vca.set", plan_vca_set},
     {"folder.set", plan_folder_set},
     {"folder.move", plan_folder_move},
+    // The mixer, insert, send, bus and routing tools (write_mix_ops.h).
+    {"strip.set", plan_strip_set},         {"bus.add", plan_bus_add},
+    {"aux.add", plan_bus_add},             {"bus.set", plan_bus_set},
+    {"bus.remove", plan_bus_remove},       {"send.add", plan_send_add},
+    {"send.set", plan_send_set},           {"send.remove", plan_send_remove},
+    {"route.set_output", plan_route_set_output},
+    {"route.set_hardware", plan_route_set_hardware},
+    {"monitor.set", plan_monitor_set},     {"insert.move", plan_insert_move},
+    {"insert.bypass", plan_insert_bypass}, {"insert.active", plan_insert_active},
+    {"insert.remove", plan_insert_remove}, {"insert.key", plan_insert_key},
+    {"insert.set_params", plan_insert_set_params},
 };
 
 const Planner* planner_of(const std::string& tool) {

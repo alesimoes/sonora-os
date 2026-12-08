@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The write tools of tracks, groups, VCA masters and folders (slice T3d,
-// ai.agent_protocol section 14.5). Each reads the staged session
+// ai.agent_protocol section 14.5), and of the mixer: faders, sends, buses,
+// routing and inserts, the Master's included (write_mix_ops.h). Each reads the staged session
 // (agent.read), plans the model operations (track_plan.h) and stages them
 // through agent.apply, so one job is one undo step and Review shows them as
 // the diff. Tools that delete (track.delete, vca.delete) stay catalogue
