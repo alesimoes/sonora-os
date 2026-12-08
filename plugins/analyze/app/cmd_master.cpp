@@ -14,7 +14,7 @@
 // reference curve file is read, measured and closed, its name echoed as
 // given and never identified.
 //
-// The default target is Sonora's: -12 LUFS, -2 dBTP, the bounce default.
+// The default target is Sonora's: -12 LUFS, -2 dBTP (not the Bounce window's -9).
 // --target-lufs / --ceiling change it; figures that are not a destination's
 // own make it `custom` (-30..-6 LUFS, -3..-0.1 dBTP). --quick (or
 // SONORA_DSP_QUICK=1) lowers the search to 40 renders.

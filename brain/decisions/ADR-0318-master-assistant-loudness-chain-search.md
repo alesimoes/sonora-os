@@ -19,7 +19,9 @@
   true peak and spectral balance land inside the tolerances, with the crest
   loss as a hard constraint. The result is an ADR-0309 `ChainProposal`
   applied as one ADR-0038 plan (one undo step). Nothing hidden, no network.
-- Default target -12 LUFS / -2 dBTP (the bounce default); presets -14/-1,
+- Default target -12 LUFS / -2 dBTP (the bounce default when this was
+  decided; the Bounce window opens at -9 since 2026-12-08, this target did not
+  move); presets -14/-1,
   -16/-1, -23/-1 and Custom (-30..-6 LUFS, -3..-0.1 dBTP).
 - One stage owns loudness: with an assistant chain on the Master, bounce
   normalisation is off and disabled unless the operator overrides it.
@@ -37,7 +39,7 @@ curve, low-end side louder than mid, negative correlation) is reported as
 
 | Destination | Integrated | Ceiling |
 |---|---|---|
-| `sonora` (default, = bounce default) | -12 LUFS | -2 dBTP |
+| `sonora` (default) | -12 LUFS | -2 dBTP |
 | `streaming` | -14 | -1 |
 | `album` | -16 | -1 |
 | `broadcast` (EBU R128) | -23 | -1 |

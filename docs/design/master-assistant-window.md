@@ -437,8 +437,8 @@ Loudness set by the master chain (target -12 LUFS, -2 dBTP).
 gain on the same row):
 
 ```
-LOUDNESS   [Normalise] on   [-] -12 LUFS [+]
-Chain -12.0 LUFS  +  override +1.8 dB  =  bounce -10.2 LUFS
+LOUDNESS   [Normalise] on   [-] -9 LUFS [+]
+Chain -12.0 LUFS  +  override +3.0 dB  =  bounce -9.0 LUFS
 Peaks may exceed the chain's -2.0 dBTP ceiling: the bounce caps sample peaks at -1 dBFS only.
 [Remove override]
 ```
@@ -453,7 +453,7 @@ Peaks may exceed the chain's -2.0 dBTP ceiling: the bounce caps sample peaks at 
 - `Remove override` returns to the owner state.
 
 **Owner: no** (no chain, the console bypassed or moved, or auto-level on). The
-block is today's block (Normalise on, target -12 LUFS by default, the existing
+block is today's block (Normalise on, target -9 LUFS by default, the existing
 hint). When the owner changes from yes to no while the window is open, the
 status line shows once: `The master chain no longer owns loudness: Normalise is
 on again.`

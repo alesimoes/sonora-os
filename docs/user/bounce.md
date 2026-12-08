@@ -7,7 +7,7 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
 
 ## How to use it
 
-1. Open Bounce Mix. **Normalise** is on at **-12 LUFS**. Change the target
+1. Open Bounce Mix. **Normalise** is on at **-9 LUFS**. Change the target
    with the - and + buttons (-30 to -6), or switch Normalise off.
 2. In **RANGE** choose:
    - **Whole session**: from the start to the end of the last region.
@@ -32,7 +32,7 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
 ## Limits
 
 - Normalise applies one gain and never raises peaks past -1 dBFS. A mix
-  without a limiter can end quieter than -12 LUFS.
+  without a limiter can end quieter than the target.
 - Normalise does not apply to one file per track or bus (stems).
 - Offline is faster but runs no plug-in inserts. Real time plays the session
   and records the master, inserts included, and only for the main mix.
@@ -44,5 +44,5 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
 
 ## What it does not do
 
-- -12 LUFS is only the window's default. It is not forced on any file.
+- -9 LUFS is only the window's default. It is not forced on any file.
 - The warm-up is never written to the file.

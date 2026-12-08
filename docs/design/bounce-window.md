@@ -7,7 +7,7 @@ says which is which.
 | Part | Source | State |
 |---|---|---|
 | RANGE: Whole, Selection, Loop, Custom, tail, warm-up, file length | `planning/plans/ui.bounce_range.md`, ADR-0302, `ui/qt/qml/BounceRangeBlock.qml` | on main |
-| LOUDNESS: Normalise on at -12 LUFS | `ui/qt/qml/BounceWindow.qml` (`normalise: true`, `targetLufs: -12`) | on main |
+| LOUDNESS: Normalise on at -9 LUFS | `ui/qt/qml/BounceWindow.qml` (`normalise: true`, `targetLufs: -9`) | on main |
 | LOUDNESS owned by the master chain (Normalise off, disabled, Override) | `planning/plans/ai.master.md` (ADR-0318 section 8), `docs/design/master-assistant-window.md` section 5.9 (PR #1118) | pending (ai.master) |
 | MODE: Offline or Real time, the reason when Offline is off | `planning/plans/engine.offline_bounce_with_inserts.md` section 1 and 4, ADR-0305, `contracts/api/include/sonora/api/bounce_offline.h` | built (ui.offline_bounce_inserts S4): states A to F, `bounceOfflineReason`; the line "Offline skips the active inserts" is gone |
 | MODE: measured speed | `brain/research/2026-11-20-offline-bounce-speed.md` (R0) | built: `bounceSpeed` from 10 % on, measured from the click; no figure is promised before it is measured |
@@ -60,7 +60,7 @@ down with its content. When it is taller than the room, the column scrolls
 |          [ ] Stop and discard on dropout        (Real time only)  |  row 16
 | FILE     (unchanged: format, bit depth, rate, dither)             |
 | SAVE TO  This session's Bounced Files folder.   [name field 24]   |
-| LOUDNESS [Normalise] [-] -12 LUFS [+]                             |  row 24
+| LOUDNESS [Normalise] [-] -9 LUFS [+]                              |  row 24
 |          Normalise applies one gain to reach the target and never |
 |          raises peaks past -1 dBFS.                              |  text
 | STEMS    (unchanged, BounceStemsBlock)                            |
@@ -148,16 +148,16 @@ Row, 24 px high, `Theme.space2` apart:
   in Stems mode (`eachOn`).
 - `−` 24 x 24, `+` 24 x 24: steps of 1 LUFS, range -30 to -6 LUFS (`targetLufs`,
   today's guard), disabled at the ends.
-- Readout 80 x 24: `Theme.sunken` well, `Theme.borderSubtle`, text `-12 LUFS`
+- Readout 80 x 24: `Theme.sunken` well, `Theme.borderSubtle`, text `-9 LUFS`
   (`bounceTargetValue`, `Theme.text`, `Theme.textSmall`, tabular figures). Dimmed
   to opacity 0.45 when Normalise is off.
 
 Hint under the row (`bounceNormaliseHint`, `Theme.textTertiary`,
 `Theme.textCaption`): "Normalise applies one gain to reach the target and never
-raises peaks past -1 dBFS: a mix without a limiter may end below -12 LUFS." In
+raises peaks past -1 dBFS: a mix without a limiter may end below -9 LUFS" (the figure follows the target). In
 Stems mode: "Does not apply to one file each: stems are never normalised."
 
-Default: on, -12 LUFS (owner, 2026-11-20; as on main).
+Default: on, -9 LUFS (owner, 2026-12-08).
 
 Owner state, when the Master's last active insert is a mastering console that is
 not bypassed, has a ceiling set and auto-level off (`master_loudness_owner()`, the
@@ -415,7 +415,7 @@ engine refuses. This spec removes that line: state D replaces it.
 
 | State | Normalise | Target | Summed line | Hint |
 |---|---|---|---|---|
-| L1. Default (no master chain), Main or stems off | on, -12 LUFS | editable | none | normalise hint |
+| L1. Default (no master chain), Main or stems off | on, -9 LUFS | editable | none | normalise hint |
 | L2. Stems mode (one file each) | off, disabled | hidden | none | "Does not apply to one file each: stems are never normalised." |
 | L3. Owner: master chain owns loudness | off, disabled, 0.45 | read-only, chain's target | none | "Loudness set by the master chain (target -12 LUFS, -2 dBTP)." |
 | L4. Owner, Override on, gain negative or zero | on, owner-set | override gain stepper | sum shown | none |
@@ -703,7 +703,7 @@ Strings are English and exact (tests compare them). Placeholders in `<>`.
 | Offline reason, many | `'<name>' and <n> more run in real time only.` |
 | Offline reason, no capability | `Offline does not run plug-in inserts on this engine. Real time is selected.` |
 | Real-time reason, bus or tracks | `Real time records the live main mix, so a bus or tracks bounce renders offline only.` |
-| Normalise hint | `Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below -12 LUFS.` |
+| Normalise hint | `Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below <target> LUFS.` |
 | Normalise hint, stems | `Does not apply to one file each: stems are never normalised.` |
 | Owner line | `Loudness set by the master chain (target -12 LUFS, -2 dBTP).` |
 | Override summed line | `Chain -12.0 LUFS  +  override +1.8 dB  =  bounce -10.2 LUFS` |

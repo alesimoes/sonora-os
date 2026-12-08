@@ -20,7 +20,7 @@ window.SONORA_PT = {
 "k18": "Modos de edição familiares, playlists por pista e comping a partir de passadas gravadas em loop, com o mapa de teclado que você escolher.",
 "k19": "Mapas de teclas trocáveis: dois mapas de fluxo de estúdio familiares e um padrão.",
 "k20": "Mixer com buses, inserts e automação; compensação de atraso de plugins em andamento.",
-"k21": "Bounce com normalização padrão em -12 LUFS.",
+"k21": "Bounce com normalização padrão em -9 LUFS.",
 "k22": "Captura da janela de edição.",
 "k23": "Plugins nativos, painéis redesenhados",
 "k24": "O Sonora traz seus próprios processadores, com editores que lembram o layout e a sensação do equipamento clássico de estúdio, desenhados do zero.",

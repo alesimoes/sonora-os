@@ -4,8 +4,8 @@
 // to one stereo file in the session's Bounced Files folder. Offline renders
 // without playing it, running plug-in inserts in render hosts of its own when
 // the engine can (ADR-0305), else not at all; Real time plays the session and
-// records the master, inserts included. Loudness normalise opens on at -12 LUFS
-// (owner, 2026-11-20; the wire default stays -16). How it ended is a held notice in the footer, kept until it is
+// records the master, inserts included. Loudness normalise opens on at -9 LUFS
+// (owner, 2026-12-08; the wire default stays -16). How it ended is a held notice in the footer, kept until it is
 // put away here; a refusal stays in the window until the next action.
 import QtQuick
 import Sonora
@@ -45,7 +45,7 @@ Rectangle {
     property int mp3Kbps: 320
     property int mp3Vbr: -1
     property bool normalise: true
-    property int targetLufs: -12
+    property int targetLufs: -9
     // Loudness ownership (ADR-0318 section 1): with a Master Assistant chain as
     // the last Master insert, Normalise opens off and disabled; Override turns it
     // on for this opening only. `assistant` null: today's block, unchanged.

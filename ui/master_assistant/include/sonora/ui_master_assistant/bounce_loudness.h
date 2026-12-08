@@ -5,7 +5,7 @@
 // analyze::master_loudness_owner(), read from the session; this file only
 // turns its answer and the operator's Override into the words and flags the
 // block shows. Without an assistant chain the block is today's (Normalise on,
-// -12 LUFS), so nothing here changes it.
+// -9 LUFS), so nothing here changes it.
 #pragma once
 
 #include <optional>

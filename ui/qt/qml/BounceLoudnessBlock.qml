@@ -110,7 +110,7 @@ Column {
         wrapMode: Text.Wrap
         text: owner.eachOn
               ? "Does not apply to one file each: stems are never normalised."
-              : "Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below -12 LUFS."
+              : "Normalise applies one gain to reach the target and never raises peaks past -1 dBFS: a mix without a limiter may end below " + owner.targetLufs + " LUFS."
         color: Theme.textTertiary
         font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
     }
