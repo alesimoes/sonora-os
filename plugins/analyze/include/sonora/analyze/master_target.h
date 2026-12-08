@@ -18,8 +18,8 @@ namespace sonora::analyze {
 
 constexpr int kMasterTargetSchema = 1;
 
-// Destinations, ADR-0318 §2. Sonora's default is the bounce default (-12),
-// so the assistant and the bounce agree on the first run; the cost panel
+// Destinations, ADR-0318 §2. Sonora's default is -12 (the Bounce window opens
+// at -9, but the assistant's chain owns loudness once applied); the cost panel
 // says what a -14 service turns it down by.
 enum class MasterDestination { Sonora, Streaming, Album, Broadcast, Custom };
 

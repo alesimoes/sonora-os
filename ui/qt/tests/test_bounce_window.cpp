@@ -162,13 +162,14 @@ int bounce_window_over_the_fake_engine() {
     CHECK(QTest::qWaitFor([&]() { return item->isVisible(); }));
     click(view, item);
     CHECK(session.bounceOpen() && win->isVisible());
-    // Owner's default (2026-11-20): normalise on, -12 LUFS.
+    // Owner's default (2026-12-08): normalise on, -9 LUFS.
     CHECK(win->property("normalise").toBool());
-    CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-12 LUFS"));
+    CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-9 LUFS"));
     CHECK(text_of(win, "bounceNormaliseHint").contains(QStringLiteral("never raises peaks past -1 dBFS")));
+    CHECK(text_of(win, "bounceNormaliseHint").contains(QStringLiteral("below -9 LUFS")));
 
     // The choices are the argument: real time, 32-bit float, normalise to
-    // -14 LUFS, a name.
+    // -11 LUFS, a name.
     click(view, named(win, QStringLiteral("bounceRealTime")));
     click(view, named(win, QStringLiteral("bounceFloat32")));
     CHECK(win->property("bits").toInt() == 32);
@@ -184,7 +185,8 @@ int bounce_window_over_the_fake_engine() {
     click(view, named(win, QStringLiteral("bounceDither_shaped")));
     click(view, named(win, QStringLiteral("bounceTargetDown")));
     click(view, named(win, QStringLiteral("bounceTargetDown")));
-    CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-14 LUFS"));
+    CHECK(text_of(win, "bounceTargetValue") == QStringLiteral("-11 LUFS"));
+    CHECK(text_of(win, "bounceNormaliseHint").contains(QStringLiteral("below -11 LUFS")));
     named(win, QStringLiteral("bounceName"))->setProperty("text", QStringLiteral("Take 2"));
     click(view, named(win, QStringLiteral("bounceStart")));
     api::BounceOptions sent;
@@ -193,7 +195,7 @@ int bounce_window_over_the_fake_engine() {
     CHECK(sent.mode == api::BounceMode::RealTime && sent.format == api::BounceFormat::Int16);
     CHECK(sent.file == api::BounceFile::Aiff && sent.sample_rate == 44100);
     CHECK(sent.dither == api::BounceDither::Shaped);
-    CHECK(sent.normalise && sent.target_lufs == -14.0 && sent.name == "Take 2");
+    CHECK(sent.normalise && sent.target_lufs == -11.0 && sent.name == "Take 2");
     CHECK(sent.start == 0 && sent.end == 0);
 
     // Running: the fake says half, then Done on the next poll.

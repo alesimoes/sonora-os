@@ -60,7 +60,7 @@ void test_destinations() {
         check(!loudness_target_valid(moved, error), "a preset with other figures is refused");
     }
     LoudnessTarget defaults;
-    check(defaults.lufs == -12.0 && defaults.ceiling_dbtp == -2.0, "default target is the bounce default");
+    check(defaults.lufs == -12.0 && defaults.ceiling_dbtp == -2.0, "default target is -12 LUFS, -2 dBTP");
     check(loudness_target_valid({MasterDestination::Custom, -30.0, -0.1}, error), "custom at its bounds");
     check(!loudness_target_valid({MasterDestination::Custom, -5.0, -1.0}, error), "custom louder than -6 refused");
     check(!loudness_target_valid({MasterDestination::Custom, -14.0, 0.0}, error), "custom ceiling above -0.1 refused");
