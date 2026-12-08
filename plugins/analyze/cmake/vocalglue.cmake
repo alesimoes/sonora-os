@@ -7,7 +7,6 @@ target_sources(sonora_analyze PRIVATE
   src/vocalglue/harmony_render.cpp
   src/vocalglue/key_scale.cpp
   src/vocalglue/note_segmenter.cpp
-  src/vocalglue/pyin_track.cpp
   src/vocalglue/seat_eval.cpp
   src/vocalglue/seat_measure.cpp
   src/vocalglue/seat_pipeline.cpp
@@ -51,9 +50,11 @@ set_source_files_properties(src/vocalglue/shifter_provider.cpp
   PROPERTIES COMPILE_DEFINITIONS SONORA_VG_RUBBERBAND=${SONORA_VG_RUBBERBAND})
 
 # One test per area, labelled `analyze`; SONORA_DSP_QUICK=1 shortens them.
+# vocalglue_synth.h sings with common/pitch's test singer (pitch_singer.h).
+set(SONORA_VG_SINGER_DIR "${CMAKE_SOURCE_DIR}/common/pitch/tests")
 function(sonora_vocalglue_test name source)
   add_executable(test_analyze_${name} tests/${source} ${ARGN})
-  target_include_directories(test_analyze_${name} PRIVATE tests)
+  target_include_directories(test_analyze_${name} PRIVATE tests ${SONORA_VG_SINGER_DIR})
   target_link_libraries(test_analyze_${name} PRIVATE sonora_analyze sonora_audiofile sonora_json sonora_dsp sonora_pitch)
   add_test(NAME analyze_${name} COMMAND test_analyze_${name})
   set_tests_properties(analyze_${name} PROPERTIES LABELS analyze SKIP_RETURN_CODE 77)
@@ -79,7 +80,7 @@ sonora_vocalglue_test(vocalglue_seat_session test_vocalglue_seat_session.cpp app
 target_include_directories(test_analyze_vocalglue_seat_session PRIVATE app)
 target_link_libraries(test_analyze_vocalglue_seat_session PRIVATE sonora_model)
 add_executable(test_analyze_vocalglue_seat_search tests/test_vocalglue_seat_search.cpp)
-target_include_directories(test_analyze_vocalglue_seat_search PRIVATE tests)
+target_include_directories(test_analyze_vocalglue_seat_search PRIVATE tests ${SONORA_VG_SINGER_DIR})
 target_link_libraries(test_analyze_vocalglue_seat_search PRIVATE sonora_analyze sonora_audiofile sonora_json sonora_dsp sonora_pitch)
 foreach(_case level sibilance tonal masking masking_seeds honest determinism cancel)
   add_test(NAME analyze_vocalglue_seat_search_${_case} COMMAND test_analyze_vocalglue_seat_search ${_case})

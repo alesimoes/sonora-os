@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "pyin_track.h"
+#include "sonora/pitch/pyin_tracker.h"
 
 #include <algorithm>
 #include <cmath>
@@ -7,7 +7,7 @@
 #include <cstdlib>
 #include <limits>
 
-namespace sonora::analyze::vocalglue {
+namespace sonora::pitch {
 
 namespace {
 
@@ -173,7 +173,7 @@ void evidence_of(const Analyser& a, double rate_d, double a4_hz, double octave_c
     ev.n = 0;
     for (std::size_t m = 0; m < nm && ev.n < kMaxCandidates && mins[m].mass > 0.0; ++m) {
         Candidate& c = ev.c[ev.n++];
-        c.cents = float(pitch::hz_to_cents(rate_d / a.refine(mins[m].tau), a4_hz));
+        c.cents = float(hz_to_cents(rate_d / a.refine(mins[m].tau), a4_hz));
         c.mass = float(mins[m].mass);
         c.aperiodicity = float(mins[m].value);
     }
@@ -297,7 +297,7 @@ bool check_config(const PyinConfig& c, uint32_t rate, std::string& why) {
 
 }  // namespace
 
-bool PyinTracker::track(const std::vector<float>& mono, uint32_t rate, pitch::Contour& out, std::string& why) {
+bool PyinTracker::track(const std::vector<float>& mono, uint32_t rate, Contour& out, std::string& why) {
     if (!check_config(config_, rate, why)) return false;
     for (const float s : mono) {
         if (!std::isfinite(s)) {
@@ -317,18 +317,18 @@ bool PyinTracker::track(const std::vector<float>& mono, uint32_t rate, pitch::Co
     a.samples.assign(2 * a.reach, 0.0f);
     a.d.assign(a.tau_max + 2, 1.0);
 
-    pitch::Contour c;
+    Contour c;
     c.rate = rate;
     c.hop = std::max<std::size_t>(1, std::size_t(std::lround(config_.hop_ms * rate / 1000.0)));
     c.length = mono.size();
     c.a4_hz = config_.a4_hz;
-    c.frames.assign(mono.size() / c.hop + 1, pitch::PitchFrame{});
+    c.frames.assign(mono.size() / c.hop + 1, PitchFrame{});
     const std::size_t frames = c.frames.size();
 
     Viterbi v;
-    v.m.cents_min = pitch::hz_to_cents(config_.min_hz, config_.a4_hz);
+    v.m.cents_min = hz_to_cents(config_.min_hz, config_.a4_hz);
     v.m.bin_cents = config_.bin_cents;
-    v.m.bins = std::size_t(std::ceil((pitch::hz_to_cents(config_.max_hz, config_.a4_hz) - v.m.cents_min) /
+    v.m.bins = std::size_t(std::ceil((hz_to_cents(config_.max_hz, config_.a4_hz) - v.m.cents_min) /
                                      config_.bin_cents)) + 1;
     v.jump = int(config_.max_jump_cents / config_.bin_cents);
     v.kernel = log_kernel(v.jump);
@@ -361,7 +361,7 @@ bool PyinTracker::track(const std::vector<float>& mono, uint32_t rate, pitch::Co
             if (std::fabs(double(ev.c[k].cents) - bin_cents) > 1.5 * config_.bin_cents) continue;
             if (!best || ev.c[k].mass > best->mass) best = &ev.c[k];
         }
-        pitch::PitchFrame& f = c.frames[i];
+        PitchFrame& f = c.frames[i];
         f.voiced = true;
         f.cents = float(best ? best->cents : bin_cents);
         f.confidence = best ? float(std::clamp(1.0 - double(best->aperiodicity), 0.0, 1.0)) : 0.3f;
@@ -370,4 +370,4 @@ bool PyinTracker::track(const std::vector<float>& mono, uint32_t rate, pitch::Co
     return true;
 }
 
-}  // namespace sonora::analyze::vocalglue
+}  // namespace sonora::pitch

@@ -4,10 +4,10 @@
 // tracker and the note segmentation of common/pitch (ADR-0143 §3).
 // YinNoteSegmenter is the YIN tracker of common/pitch (de Cheveigne and
 // Kawahara, JASA 111(4), 2002) as it is. PyinNoteSegmenter uses our own pYIN
-// (pyin_track.h, written from Mauch and Dixon, ICASSP 2014; the c4dm one is
-// GPL-2-only and stays out, brain/research/2026-11-20-open-models-licences.md)
-// and follows the same notes through noise YIN loses; the harmony command
-// uses it.
+// (sonora/pitch/pyin_tracker.h, written from Mauch and Dixon, ICASSP 2014; the
+// c4dm one is GPL-2-only and stays out,
+// brain/research/2026-11-20-open-models-licences.md) and follows the same
+// notes through noise YIN loses; the harmony command uses it.
 //
 // Voiced notes carry a median pitch in fractional MIDI. What the pitch
 // pass leaves between them - consonants, breaths, sibilants - becomes an

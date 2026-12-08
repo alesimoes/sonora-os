@@ -24,8 +24,9 @@
 #include <vector>
 
 #include "harmony_dsp.h"
-#include "pyin_track.h"
+#include "pitch_singer.h"  // common/pitch/tests: the voice itself
 #include "sonora/analyze/tone_search.h"
+#include "sonora/pitch/pyin_tracker.h"
 #include "sonora/pitch/tracker.h"
 #include "sonora/wav_writer.h"
 
@@ -54,132 +55,21 @@ using vocalglue::Rng;
 
 // ---- the voice -----------------------------------------------------------
 
-struct Vowel {
-    double f[5];
-    double bw[5];
-    // 3 resonances summed over a floor (the narrow test vowels), or, with
-    // `cascade`, up to 5 resonators multiplied, after Klatt (JASA 67(3),
-    // 1980), under a source tilt: a more realistic
-    // vowel, with deeper valleys between narrower peaks.
-    int n = 3;
-    bool cascade = false;
-};
-inline Vowel vowel_a() { return {{700.0, 1200.0, 2600.0}, {110.0, 120.0, 160.0}}; }
-inline Vowel vowel_i() { return {{300.0, 2300.0, 3000.0}, {70.0, 140.0, 180.0}}; }
-// The same two vowels with resonances 3 times as wide: what a breathy or
-// closed-mouth singer's envelope looks like, and a gentler test of the
-// shifter's own envelope estimate.
-inline Vowel vowel_a_wide() { return {{700.0, 1200.0, 2600.0}, {330.0, 360.0, 480.0}}; }
-inline Vowel vowel_i_wide() { return {{300.0, 2300.0, 3000.0}, {210.0, 420.0, 540.0}}; }
-// Klatt cascade, adult male /a/ and /i/ formants (Peterson and Barney 1952
-// averages) with bandwidths of a sung vowel (60-130 Hz, Klatt 1980 table).
-inline Vowel vowel_a_klatt() { return {{730.0, 1090.0, 2440.0, 3400.0, 4200.0}, {70.0, 90.0, 120.0, 250.0, 300.0}, 5, true}; }
-inline Vowel vowel_i_klatt() { return {{270.0, 2290.0, 3010.0, 3400.0, 4200.0}, {60.0, 100.0, 140.0, 250.0, 300.0}, 5, true}; }
+using pitchsinger::envelope;
+using pitchsinger::midi_hz;
+using pitchsinger::SungNote;
+using pitchsinger::Vowel;
+using pitchsinger::vowel_a;
+using pitchsinger::vowel_a_klatt;
+using pitchsinger::vowel_a_wide;
+using pitchsinger::vowel_i;
+using pitchsinger::vowel_i_klatt;
+using pitchsinger::vowel_i_wide;
 
-// The spectral envelope (linear) at `hz`.
-inline double envelope(const Vowel& v, double hz) {
-    if (v.cascade) {
-        // Each resonance is a peak of height F/B on a flat shelf (unity gain
-        // above it, as the higher poles of a real tract make up for the
-        // cascade's own roll-off), under a -4.5 dB/octave source tilt.
-        double g = std::pow(150.0 / std::max(hz, 150.0), 0.75);
-        for (int i = 0; i < v.n; ++i) {
-            const double r = hz / v.f[i];
-            const double re = 1.0 - r * r, im = r * v.bw[i] / v.f[i];
-            g /= std::sqrt(re * re + im * im);
-            if (r > 1.0) g *= r * r;
-        }
-        return g;
-    }
-    double g = 0.004;
-    const double amp[3] = {1.0, 0.7, 0.35};
-    for (int i = 0; i < 3; ++i) {
-        const double d = (hz - v.f[i]) / v.bw[i];
-        g += amp[i] / (1.0 + d * d);
-    }
-    return g;
-}
+using SungLine = pitchsinger::SungLineOf<MonoBuffer>;
 
-struct SungNote {
-    double midi = 60.0;
-    double seconds = 0.7;
-    Vowel vowel = vowel_a();
-    double vibrato_cents = 0.0;
-    bool sibilant_after = true;
-};
-
-inline double midi_hz(double midi) { return 440.0 * std::pow(2.0, (midi - 69.0) / 12.0); }
-
-struct SungLine {
-    MonoBuffer audio;
-    std::vector<std::size_t> starts, ends;  // frames of each sung note
-};
-
-// Notes of constant RMS 0.1 (before envelope). The oscillator is a wavetable
-// of one period, rebuilt per note from the envelope; a 16384-point table with
-// linear interpolation keeps its image error under -80 dB.
 inline SungLine sing(const std::vector<SungNote>& notes, double rate, std::uint64_t seed, double gap_s = 0.14) {
-    SungLine out;
-    out.audio.sample_rate = rate;
-    Rng rng(seed);
-    constexpr std::size_t kTable = 16384;
-    std::vector<double> table(kTable);
-    std::vector<float>& x = out.audio.samples;
-    x.assign(static_cast<std::size_t>(0.1 * rate), 0.0f);
-    double hp_prev_in = 0.0, hp_prev_out = 0.0;
-    for (const SungNote& n : notes) {
-        const double f0 = midi_hz(n.midi);
-        std::fill(table.begin(), table.end(), 0.0);
-        const int top = std::max(1, static_cast<int>(std::min(80.0, 0.45 * rate / f0)));
-        for (int k = 1; k <= top; ++k) {
-            const double a = envelope(n.vowel, k * f0);
-            const double phase = 2.0 * kPi * 0.37 * std::fmod(double(k) * double(k) * 0.618, 1.0);
-            std::complex<double> z = std::polar(1.0, phase), step = std::polar(1.0, 2.0 * kPi * k / double(kTable));
-            for (std::size_t i = 0; i < kTable; ++i) {
-                table[i] += a * z.real();
-                z *= step;
-            }
-        }
-        double ms = 0.0;
-        for (double v : table) ms += v * v;
-        const double norm = 0.1 / std::sqrt(ms / double(kTable));
-        const auto len = static_cast<std::size_t>(n.seconds * rate);
-        const std::size_t first = x.size();
-        out.starts.push_back(first);
-        x.resize(first + len);
-        double phase = 0.0;
-        const double fade = 0.015 * rate;
-        for (std::size_t i = 0; i < len; ++i) {
-            const double t = double(i) / rate;
-            const double vib = n.vibrato_cents * std::sin(2.0 * kPi * 5.5 * t);
-            const double hz = f0 * std::exp2(vib / 1200.0);
-            phase += hz / rate;
-            phase -= std::floor(phase);
-            const double pos = phase * double(kTable);
-            const std::size_t i0 = static_cast<std::size_t>(pos) % kTable, i1 = (i0 + 1) % kTable;
-            const double fr = pos - std::floor(pos);
-            const double env = std::min({1.0, double(i) / fade, double(len - i) / fade});
-            x[first + i] = static_cast<float>(norm * env * (table[i0] * (1.0 - fr) + table[i1] * fr));
-        }
-        out.ends.push_back(x.size());
-        const auto gap = static_cast<std::size_t>(gap_s * rate);
-        const std::size_t g0 = x.size();
-        x.resize(g0 + gap, 0.0f);
-        if (n.sibilant_after) {
-            // 6 kHz-centred hiss: white noise through a first-order high-pass
-            // (5 kHz corner) with a raised-cosine envelope over 80 % of the gap.
-            const double c = std::exp(-2.0 * kPi * 5000.0 / rate);
-            const auto burst = static_cast<std::size_t>(0.8 * double(gap));
-            for (std::size_t i = 0; i < burst; ++i) {
-                const double w = rng.uniform() * 0.08;
-                const double y = c * (hp_prev_out + w - hp_prev_in);
-                hp_prev_in = w, hp_prev_out = y;
-                x[g0 + gap / 10 + i] += static_cast<float>(y * (0.5 - 0.5 * std::cos(2.0 * kPi * double(i) / double(burst))));
-            }
-        }
-    }
-    x.resize(x.size() + static_cast<std::size_t>(0.1 * rate), 0.0f);
-    return out;
+    return pitchsinger::sing_into<MonoBuffer>(notes, rate, seed, gap_s);
 }
 
 // C major, one octave up and down: the lead the harmony tests sing.
@@ -233,7 +123,7 @@ inline std::vector<float> progression(int tonic, bool minor, double rate) {
 // YIN falls an octave on the five-resonance Klatt vowel, which would be the
 // measure's fault, not the voice's.
 inline double median_midi(const std::vector<float>& x, double rate, std::size_t from, std::size_t to) {
-    vocalglue::PyinTracker tr;
+    pitch::PyinTracker tr;
     pitch::Contour c;
     std::string why;
     const std::vector<float> seg(x.begin() + static_cast<std::ptrdiff_t>(from), x.begin() + static_cast<std::ptrdiff_t>(to));
