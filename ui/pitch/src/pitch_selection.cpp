@@ -26,9 +26,15 @@ bool PitchEditorModel::extend_selection(int index) {
 }
 
 void PitchEditorModel::select_many(const std::vector<int>& indices, const NoteSelection& base) {
-    selection_ = base;
+    // `base` was taken when the box began; the notes may be fewer since.
+    const auto exists = [this](int i) { return i >= 0 && i < int(notes_.size()); };
+    selection_.clear();
+    if (exists(base.primary())) selection_.add(base.primary());
+    for (const int i : base.indices()) {
+        if (exists(i)) selection_.include(i);
+    }
     for (const int i : indices) {
-        if (i >= 0 && i < int(notes_.size())) selection_.include(i);
+        if (exists(i)) selection_.include(i);
     }
 }
 

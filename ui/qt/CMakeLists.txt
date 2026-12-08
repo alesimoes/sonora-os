@@ -284,6 +284,7 @@ if(TARGET sonora_ui_pitch_panel)
     src/pitch_panel_controller.h src/pitch_panel_controller.cpp
     src/pitch_panel_gestures.cpp
     src/pitch_panel_hookup.h src/pitch_panel_hookup.cpp
+    src/pitch_take_audio.h src/pitch_take_audio.cpp
   )
   target_link_libraries(sonora_ui_pitchentry PUBLIC sonora_ui_pitch_panel sonora_ui_edit sonora_ui_session)
 endif()
@@ -1488,6 +1489,15 @@ if(TARGET sonora_ui_pitchentry)
   target_link_libraries(test_ui_pitch_panel_entry PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
   add_test(NAME ui_pitch_panel_entry COMMAND test_ui_pitch_panel_entry)
   set_tests_properties(ui_pitch_panel_entry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_panel_followups tests/test_pitch_panel_followups.cpp)
+  target_link_libraries(test_ui_pitch_panel_followups PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  add_test(NAME ui_pitch_panel_followups COMMAND test_ui_pitch_panel_followups)
+  set_tests_properties(ui_pitch_panel_followups PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_take_audio tests/test_pitch_take_audio.cpp)
+  target_link_libraries(test_ui_pitch_take_audio PRIVATE sonora_ui_pitchentry)
+  add_test(NAME ui_pitch_take_audio COMMAND test_ui_pitch_take_audio)
 
   add_executable(test_ui_shell_reply_hook tests/test_shell_reply_hook.cpp)
   target_link_libraries(test_ui_shell_reply_hook PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)

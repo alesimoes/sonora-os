@@ -48,7 +48,7 @@ std::vector<api::TuneNote> saved_in_region(const std::vector<api::TuneNote>& not
 }  // namespace
 
 bool sounds_pitched(const std::vector<float>& mono, uint32_t rate, std::string& why) {
-    // Coarse on purpose: the interface's thread is waiting for the menu.
+    // Coarse on purpose: for a short region the menu is waiting for it.
     pitch::YinConfig config;
     config.hop_ms = 10.0;
     config.min_hz = 100.0;

@@ -145,6 +145,35 @@ int test_history_ends_with_apply_and_session() {
     return 0;
 }
 
+int test_redo() {
+    PitchEditorModel m;
+    CHECK(open_three(m));
+    std::string why;
+    CHECK(!m.can_redo_edit() && !m.redo_edit(why) && !why.empty());
+    CHECK(m.select(0) && m.set_value(NoteField::Gain, -2, why));
+    CHECK(m.undo_edit(why) && m.can_redo_edit() && m.note(0).tune.gain_db == 0);
+    CHECK(m.redo_edit(why) && !m.can_redo_edit() && m.note(0).tune.gain_db == -2);
+    CHECK(m.can_undo_edit() && m.undo_edit(why));
+    // Another edit replaces what could have been redone.
+    CHECK(m.set_value(NoteField::Gain, -4, why) && !m.can_redo_edit());
+    CHECK(m.undo_edit(why) && open_three(m) && !m.can_redo_edit());
+    return 0;
+}
+
+// A box's base taken before an Undo of a split names a note that is gone.
+int test_a_stale_box_base_is_dropped() {
+    PitchEditorModel m;
+    CHECK(open_three(m));
+    std::string why;
+    CHECK(m.select(2) && m.split(0, why) && m.size() == 4);
+    CHECK(m.select(3));
+    const NoteSelection base = m.selection();
+    CHECK(m.undo_edit(why) && m.size() == 3);
+    m.select_many({0}, base);
+    CHECK(m.selection().size() == 1 && m.selected() == 0);
+    return 0;
+}
+
 // A note sung 40 cents either side of its centre at 5 Hz.
 pitch::VoiceAnalysis with_vibrato() {
     pitch::VoiceAnalysis a = analysis({{24000, 72000, -900.0}}, 96000);
@@ -188,6 +217,8 @@ int main() {
     failed += test_pitch_moves_keep_the_intervals();
     failed += test_history_ends_with_apply_and_session();
     failed += test_vibrato_scales_the_sung_one();
+    failed += test_redo();
+    failed += test_a_stale_box_base_is_dropped();
     if (failed == 0) std::printf("ui_pitch_selection: ok\n");
     return failed == 0 ? 0 : 1;
 }

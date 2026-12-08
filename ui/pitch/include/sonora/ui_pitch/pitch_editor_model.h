@@ -141,6 +141,9 @@ public:
     void end_gesture();
     bool can_undo_edit() const { return !history_.empty(); }
     bool undo_edit(std::string& why);
+    // The steps undo_edit() took back, until another edit replaces them.
+    bool can_redo_edit() const { return !redo_.empty(); }
+    bool redo_edit(std::string& why);
 
     // Every selected note; split and join_next take exactly one.
     bool set_value(NoteField field, double value, std::string& why);
@@ -199,6 +202,7 @@ private:
         NoteSelection selection;
     };
     std::vector<Step> history_;
+    std::vector<Step> redo_;
     Step before_;
     int gesture_depth_ = 0;
     SnapMode snap_mode_ = SnapMode::Scale;
