@@ -10,7 +10,9 @@
 //   frequency estimator for speech and music", JASA 111(4), 2002: the
 //   difference function, its cumulative-mean normalisation, the absolute
 //   threshold and parabolic interpolation (steps 2 to 5 of the paper; the
-//   best-local-estimate step 6 is replaced by the caller's median of three).
+//   best-local-estimate step 6 is replaced by the caller's continuity:
+//   PitchFollower in tuner_follow.h, which asks dip_near() for the dip
+//   beside the period it is following).
 //   The search runs on a signal decimated to about 12 kHz, which is what
 //   keeps it inside the CPU class, and its result is then refined at the
 //   full rate over the few lags around it, so the period is exact to a
@@ -133,6 +135,7 @@ public:
         phase_ = hop_count_ = 0;
         ndec_ = nfull_ = 0;
         res_ = Result{};
+        cm_valid_ = false;
     }
 
     // Seconds between two results.
@@ -156,17 +159,42 @@ public:
         if (++hop_count_ < kHopDec) return false;
         hop_count_ = 0;
         res_ = Result{};
+        cm_valid_ = false;
         if (ndec_ >= n_ && nfull_ >= nf_) analyse();
         return true;
     }
 
     const Result& result() const noexcept { return res_; }
 
+    // Continuity, for the frame push() just returned true on: the deepest
+    // dip of its normalised difference within `reach` (a fraction) of
+    // `period`, if it is under `limit`, refined like a result; 0 if there
+    // is none or the frame was silence. The absolute threshold takes the
+    // first dip under it, which is the octave above when the second
+    // harmonic is strong, and nothing at all on a breathy frame whose dip
+    // sits just over it; the caller that already follows a period asks
+    // here whether that period is still in the signal.
+    double dip_near(double period, double reach, double limit) noexcept SONORA_RT {
+        if (!cm_valid_ || !(period > 0.0)) return 0.0;
+        const double c = period / dec_;
+        const int lo = std::max(tmin_, static_cast<int>(std::floor(c * (1.0 - reach))));
+        const int hi = std::min(tmax_ - 1, static_cast<int>(std::ceil(c * (1.0 + reach))));
+        int best = -1;
+        for (int t = lo; t <= hi; ++t) {
+            const float v = at(t);
+            if (v < static_cast<float>(limit) && v <= at(t - 1) && v <= at(t + 1) && (best < 0 || v < at(best))) best = t;
+        }
+        if (best < 0) return 0.0;
+        return refine((best + parabola(at(best - 1), at(best), at(best + 1))) * dec_);
+    }
+
 private:
     static constexpr int kHopDec = 96;
     // Mean power below which a window is silence (-70 dBFS RMS): no pitch
     // is read from the noise floor.
     static constexpr float kGatePower = 1e-7f;
+
+    float at(int tau) const noexcept { return cm_[static_cast<std::size_t>(tau)]; }
 
     void analyse() noexcept SONORA_RT {
         const std::size_t n = static_cast<std::size_t>(n_);
@@ -184,6 +212,7 @@ private:
             run += s;
             cm_[static_cast<std::size_t>(tau)] = run > 0.0f ? s * static_cast<float>(tau) / run : 1.0f;
         }
+        cm_valid_ = true;
         // Absolute threshold (step 4): the first dip below it, followed to
         // its bottom.
         int tau = -1;
@@ -264,6 +293,7 @@ private:
     std::vector<float> dring_, win_, cm_, hist_, fwin_, df_;
     std::size_t dmask_ = 0, hmask_ = 0, dpos_ = 0, hpos_ = 0;
     int phase_ = 0, hop_count_ = 0, ndec_ = 0, nfull_ = 0;
+    bool cm_valid_ = false;  // cm_ is the frame of the last result (not silence)
     Result res_;
 };
 
@@ -307,6 +337,7 @@ public:
         s_next_ = margin_;
         a_prev_ = s_next_ - latency_;
         step_ = tmax_;
+        on_mark_ = true;
     }
 
     std::uint32_t latency() const noexcept { return latency_; }
@@ -317,7 +348,9 @@ public:
     // `ratio`: output pitch over input pitch. `aligned`: the input is
     // periodic, so grains are taken a whole number of periods apart; when
     // it is not they follow the synthesis marks exactly and the output is
-    // the input delayed by latency() whatever the ratio.
+    // the input delayed by latency() whatever the ratio. Going from
+    // aligned to not is a landing, not a jump (see grain()): the ratio
+    // stops being applied at once and the delay walks back to latency().
     void tick(const float* in, float* out, double period, double ratio, bool aligned) noexcept SONORA_RT {
         for (std::uint32_t c = 0; c < channels_; ++c) hist_[c][static_cast<std::size_t>(m_) & mask_] = in[c];
         const double t = std::max(tmin_, std::min(tmax_, period));
@@ -347,6 +380,14 @@ private:
     // (samples): the delay of a corrected voice relaxes back to the latency
     // when the correction ends, slowly enough not to smear the harmonics.
     static constexpr double kPull = 0.25;
+    // A ratio this near one is no correction (0.17 cents): an eased
+    // correction never reaches 1.0 exactly, and waiting for it kept the
+    // centre off the mark for about a second after every note.
+    static constexpr double kUnity = 1e-4;
+    // Landing: the fraction of a period the centre walks toward the mark
+    // per grain once the input stops being aligned. On a voice still
+    // sounding it is a 7 cent offset while it lasts (at most 250 periods).
+    static constexpr double kLand = 0.004;
 
     float read(const std::vector<float>& h, double pos) const noexcept SONORA_RT {
         const double fl = std::floor(pos);
@@ -395,11 +436,13 @@ private:
         return v;
     }
 
-    void grain(double t, double r, bool aligned) noexcept SONORA_RT {
+    void grain(double t, double ratio, bool aligned) noexcept SONORA_RT {
         const double s = s_next_;
         const double u = s - static_cast<double>(latency_);
+        // Not aligned, the output is the input: the ratio is not applied.
+        const double r = aligned ? ratio : 1.0;
         double a = u;
-        if (aligned) {
+        if (aligned || !on_mark_) {
             // The grain centre goes to the latest point a whole number of
             // (the previous step's) periods after the last one that is not
             // past the target. The epsilon keeps an exactly-unity step from
@@ -407,7 +450,14 @@ private:
             double j = std::floor((u - a_prev_) / step_ + 1e-6);
             if (j < 0.0) j = 0.0;
             a = std::min(a_prev_ + j * step_, u);
-            if (r == 1.0) {
+            if (!aligned) {
+                // Landing. The last aligned grain was read up to a period
+                // behind the mark; reading this one at the mark would be a
+                // phase jump of that much, cross-faded over half a period: a
+                // dip, or a click, at the end of every note. The centre stays
+                // on the period grid and walks onto the mark instead.
+                a = u - a <= kLand * t ? u : a + kLand * t;
+            } else if (std::fabs(r - 1.0) < kUnity) {
                 // Nothing to correct: the centre relaxes back onto the
                 // synthesis mark, where the output is the input delayed by
                 // exactly the latency.
@@ -433,6 +483,7 @@ private:
             den_[idx] += w;
         }
         a_prev_ = a;
+        on_mark_ = a == u;
         step_ = t;
         s_next_ = s + h;
     }
@@ -443,6 +494,7 @@ private:
     std::vector<float> hist_[kMaxChannels], num_[kMaxChannels], den_;
     std::int64_t m_ = 0;
     double s_next_ = 0.0, a_prev_ = 0.0, step_ = 0.0;
+    bool on_mark_ = true;  // the last grain was read at its synthesis mark
 };
 
 }  // namespace sonora::native::tuner
