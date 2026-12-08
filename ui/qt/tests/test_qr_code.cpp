@@ -67,8 +67,8 @@ uint32_t read_format(const QrCode& q, bool second) {
 }
 
 void an_address_encodes_with_the_marks_a_reader_needs() {
-    const std::string url = "http://192.168.100.200:8737/0123456789abcdef0123456789abcdef";
-    CHECK(url.size() == 61);
+    const std::string url = "http://192.168.100.200:8737/0123456789abcdef0123456789abcdef";   // 28 + 32
+    CHECK(url.size() == 60);
     QrCode q;
     CHECK(qr_encode(url, q));
     CHECK(q.version == 4 && q.size == 33);

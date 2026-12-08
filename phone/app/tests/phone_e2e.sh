@@ -115,7 +115,7 @@ grep -aq '^X-Sample-Rate: 48000' "$DIR/pcm.bin" || fail "the stream did not name
 [[ "$(tr -d '\000' <"$DIR/pcm.bin" | wc -c)" -gt 16000 ]] || fail "the stream is silent"
 
 # During a take the phone can neither stop it nor start another roll.
-"$CTL" --control-socket "$SOCK" send track.toggle_arm 0 >/dev/null || fail "arming failed"
+"$CTL" --control-socket "$SOCK" send track.toggle_arm 1 >/dev/null || fail "arming failed"
 "$CTL" --control-socket "$SOCK" send transport.record >/dev/null || fail "record failed"
 wait_word recording || fail "the take never showed"
 http POST "$BASE/stop" 'X-Sonora: 1' >/dev/null

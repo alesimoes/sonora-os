@@ -138,7 +138,14 @@ int the_window_in_main_qml() {
     CHECK(show_menu(menu));
     QQuickItem* row = named(win.root(), QStringLiteral("setupPhone"));
     CHECK(row != nullptr && QTest::qWaitFor([&]() { return row->isVisible(); }));
-    click(win.view, row);
+    // The row's entry, chosen as MenuList's triggered() hands it to the
+    // menu: what SetupMenu.onChosen does with it is what is under test.
+    QVariant entry;
+    for (const QVariant& v : named(win.root(), QStringLiteral("setupMenuPanel"))->property("entries").toList()) {
+        if (v.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("setupPhone")) entry = v;
+    }
+    CHECK(entry.isValid());
+    CHECK(QMetaObject::invokeMethod(menu, "chosen", Q_ARG(QVariant, entry)));
     CHECK(QTest::qWaitFor([&]() { return r.model->open(); }));
     QQuickItem* window = named(win.root(), QStringLiteral("phoneListenWindow"));
     CHECK(window != nullptr && QTest::qWaitFor([&]() { return window->isVisible(); }));
