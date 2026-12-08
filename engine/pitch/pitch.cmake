@@ -7,6 +7,7 @@
 set(_pitch_dir "${CMAKE_CURRENT_LIST_DIR}")
 
 target_sources(sonora_control PRIVATE
+  "${_pitch_dir}/src/pitch_copy.cpp"
   "${_pitch_dir}/src/pitch_render.cpp"
   "${_pitch_dir}/src/shifter_factory.cpp")
 target_include_directories(sonora_control PUBLIC "${_pitch_dir}/include")
