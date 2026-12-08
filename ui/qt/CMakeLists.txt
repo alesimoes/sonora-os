@@ -243,6 +243,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_vcas.cpp
   src/mix_groups.cpp
   src/mix_hold.cpp
+  src/mix_lane_faders.cpp
   src/send_model.h src/send_model.cpp
   src/pdc_text.h src/pdc_text.cpp
   src/insert_shortcuts.h src/insert_shortcuts.cpp
@@ -284,6 +285,7 @@ if(TARGET sonora_ui_pitch_panel)
     src/pitch_panel_controller.h src/pitch_panel_controller.cpp
     src/pitch_panel_gestures.cpp
     src/pitch_panel_hookup.h src/pitch_panel_hookup.cpp
+    src/pitch_take_audio.h src/pitch_take_audio.cpp
   )
   target_link_libraries(sonora_ui_pitchentry PUBLIC sonora_ui_pitch_panel sonora_ui_edit sonora_ui_session)
 endif()
@@ -314,7 +316,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 set(SONORA_UI_QML_FILES
   qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
-  qml/MixWindow.qml qml/MixToolbar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
+  qml/MixWindow.qml qml/MixToolbar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/FaderCap.qml qml/FaderCaption.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceLoudnessBlock.qml qml/BounceModeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/LoudnessScreen.qml qml/VarispeedField.qml
@@ -1358,6 +1360,12 @@ add_executable(test_ui_mix_hold tests/test_mix_hold.cpp)
 target_link_libraries(test_ui_mix_hold PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_hold COMMAND test_ui_mix_hold)
 set_tests_properties(ui_mix_hold PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# A fader whose volume lane plays: it follows the lane, a hand in Read is
+# refused with the way out, and Read is lit apart from Off, in Mix and Edit.
+add_executable(test_ui_mix_lane_fader tests/test_mix_lane_fader.cpp)
+target_link_libraries(test_ui_mix_lane_fader PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_mix_lane_fader COMMAND test_ui_mix_lane_fader)
+set_tests_properties(ui_mix_lane_fader PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 # The bus faders and their meters under a real mouse (plan mixer.bus_fader_vu
 # A2): the aux strip's and the Master's reach the engine, the meters follow
 # the published peaks, nothing is drawn over the fader's hit area.
@@ -1488,6 +1496,15 @@ if(TARGET sonora_ui_pitchentry)
   target_link_libraries(test_ui_pitch_panel_entry PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
   add_test(NAME ui_pitch_panel_entry COMMAND test_ui_pitch_panel_entry)
   set_tests_properties(ui_pitch_panel_entry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_panel_followups tests/test_pitch_panel_followups.cpp)
+  target_link_libraries(test_ui_pitch_panel_followups PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  add_test(NAME ui_pitch_panel_followups COMMAND test_ui_pitch_panel_followups)
+  set_tests_properties(ui_pitch_panel_followups PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_take_audio tests/test_pitch_take_audio.cpp)
+  target_link_libraries(test_ui_pitch_take_audio PRIVATE sonora_ui_pitchentry)
+  add_test(NAME ui_pitch_take_audio COMMAND test_ui_pitch_take_audio)
 
   add_executable(test_ui_shell_reply_hook tests/test_shell_reply_hook.cpp)
   target_link_libraries(test_ui_shell_reply_hook PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)

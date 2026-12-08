@@ -222,12 +222,13 @@ ssp::ToolResult AgentSession::apply(const std::string& tool, const std::string& 
 }
 
 ssp::ToolResult AgentSession::command(const std::string& tool, const std::string& command,
-                                      const std::string& argument, const std::string& reason) {
+                                      const std::string& argument, const std::string& reason,
+                                      int32_t target) {
     if (!open()) return needs_session();
     std::string text, why;
     const Reply reply = ask(api::kCommandAgentCommand,
                             api::encode_agent_command(
-                                api::AgentCommand{session_, tool, command, argument, reason}),
+                                api::AgentCommand{session_, tool, command, argument, reason, target}),
                             text);
     if (reply != Reply::Ok) return failure(reply, text);
     api::AgentCommandReply r;

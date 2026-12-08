@@ -109,6 +109,11 @@ class MixModel : public QObject {
     // and whether that is the trim lane playing rather than the trim fader.
     Q_PROPERTY(QList<qreal> trims READ trims NOTIFY trimsChanged)
     Q_PROPERTY(QList<bool> trimLanes READ trimLanes NOTIFY trimsChanged)
+    // Per track: the volume lane plays under the fader (Read, Touch or Latch
+    // with points, or a Latch ride still sounding), and the dB it plays now.
+    // The cap and readout show that, not the static (mix_lane_faders.cpp).
+    Q_PROPERTY(QList<bool> faderLanes READ faderLanes NOTIFY faderLanesChanged)
+    Q_PROPERTY(QList<qreal> faderLaneGains READ faderLaneGains NOTIFY faderLanesChanged)
     // What the strips' meters read, said on the strips themselves; and the
     // line above the strips.
     // "pre" (the input) or "post" (after the fader, the default): one choice
@@ -185,6 +190,11 @@ public:
     bool rideTrim() const { return ride_track_ != kNoRide && ride_trim_; }
     QList<qreal> trims() const;
     QList<bool> trimLanes() const;
+    QList<bool> faderLanes() const { return fader_lanes_; }
+    QList<qreal> faderLaneGains() const { return fader_lane_gains_; }
+    // A value set by hand (typed, Alt-click, a Read drag) on a fader whose
+    // lane plays would not be heard: true, and the reason and way out said.
+    Q_INVOKABLE bool refuseFaderEdit(int track);
     QString trackMeterCaption() const;
     QString meterPoint() const;
     // Anything but "pre" or "post" is ignored: a point nobody can name
@@ -298,6 +308,7 @@ signals:
     void viewsChanged();
     void meterPointChanged();
     void trimsChanged();
+    void faderLanesChanged();
     void structureChanged();
 
 private:
@@ -325,6 +336,16 @@ private:
     float trimNow(int track, bool& lane) const;
     float trimNow(int track, const QString& mode, bool& lane) const;
     float heldTrim(model::Id track) const;
+    // The dB the volume lane (or a Latch ride) plays on `track` in `mode`;
+    // false where the static is what plays.
+    bool playedGain(int track, const QString& mode, float& db) const;
+    // A drag in Read has nothing to move.
+    bool readOwnsFader(int track) const;
+    // A Latch ride released at `db` while rolling plays on until the stop.
+    void latch(int track, float db);
+    // A ride over a lane that moved with nothing writing it: not saved, said.
+    void sayNotWritten(int track);
+    void refreshFaderLanes();
     // A live ride on `track` now is a Touch pass's: its lane holds it and the
     // engine returns to the static at the release.
     bool writes(int track) const;
@@ -388,6 +409,13 @@ private:
     // What each track's engine trim atomic holds, as this interface last
     // sent it; a track not here is at 0 dB. Cleared when a session opens.
     std::map<model::Id, float> held_trim_db_;
+    std::map<model::Id, float> latched_db_;
+    // The ride began at the lane's value, not the static's. Such a value is
+    // never saved: a group follows by the difference from the static, so the
+    // peers would jump by however far the lane is from it.
+    bool ride_over_lane_ = false;
+    QList<bool> fader_lanes_;
+    QList<qreal> fader_lane_gains_;
     int pan_track_ = kNoRide;     // the engine track whose pan the hand holds
     model::Id pan_id_ = 0;
     uint64_t pan_generation_ = 0;

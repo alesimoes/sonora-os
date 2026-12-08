@@ -188,7 +188,7 @@ int propose_without_measurement_asks_for_one() {
     CHECK(service.propose(r.h.current(), r.dir.string(), "which=buses", reply, why));
     CHECK(!decoded(reply).steps.empty());
     // Features answer at once, unmeasured.
-    CHECK(service.features(r.h.current(), r.dir.string(), reply, why));
+    CHECK(service.features(r.h.current(), r.dir.string(), 256, reply, why));
     CHECK(mentions(reply, "\"measured\": false"));
     CHECK(mentions(reply, "\"Kick\""));
     return 0;

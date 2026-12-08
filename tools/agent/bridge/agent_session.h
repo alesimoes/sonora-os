@@ -37,8 +37,11 @@ public:
     ssp::ToolResult apply(const std::string& tool, const std::string& reason,
                           std::vector<std::string> members);
     // One catalogue command that is not a document edit (agent.command).
+    // `target` is the track index of a CommandTarget::Track id (ADR-0348),
+    // -1 for any other.
     ssp::ToolResult command(const std::string& tool, const std::string& command,
-                            const std::string& argument, const std::string& reason);
+                            const std::string& argument, const std::string& reason,
+                            int32_t target = -1);
     // The staged copy as session-file bytes (agent.read), for slice T2.
     bool read(std::string& bytes, ssp::ToolResult& refusal);
 

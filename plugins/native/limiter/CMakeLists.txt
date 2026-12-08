@@ -13,3 +13,11 @@ set_tests_properties(native_limiter PROPERTIES LABELS slow)
 # The LV2 and VST3 bundles (ADR-0011 N1).
 sonora_native_plugin(limiter FACTORY make_limiter DISPLAY "AS Limiter" UID SNlm MONO_UID SMlm
   LV2_CATEGORY "lv2:LimiterPlugin" VST3_CATEGORIES "Fx|Dynamics" TELEMETRY)
+
+# The limiter as a host loads a saved insert (look-ahead needs a re-activation).
+# The format layer exists only where bundles do (../CMakeLists.txt).
+if(TARGET sonora_native_format)
+  add_executable(test_native_limiter_host_load tests/test_host_load.cpp)
+  target_link_libraries(test_native_limiter_host_load PRIVATE sonora_native_limiter sonora_native_format sonora_dsp)
+  add_test(NAME native_limiter_host_load COMMAND test_native_limiter_host_load)
+endif()

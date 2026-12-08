@@ -351,13 +351,18 @@ Rectangle {
                   ? owner.session.automationModes[header.index] : "Read"
         }
         Text {
+            objectName: "headerGain" + header.index
+            readonly property bool laneFader: owner.mixer !== null
+                                              && owner.mixer.faderLanes[header.index] === true
             visible: !header.compact
             anchors.verticalCenter: parent.verticalCenter
             leftPadding: Theme.space1
             // No unit: the automation selector took its room.
-            text: owner.session.gainText(owner.session.gains[header.index] || 0)
+            text: owner.session.gainText(laneFader ? owner.mixer.faderLaneGains[header.index]
+                                                   : owner.session.gains[header.index] || 0)
             // A value, not a caption: it keeps a value's contrast.
-            color: header.selected ? Theme.text : Theme.textSecondary
+            color: !laneFader ? (header.selected ? Theme.text : Theme.textSecondary)
+                   : headerAutoMode.mode === "Read" ? Theme.automationRead : Theme.caution
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
         }
     }

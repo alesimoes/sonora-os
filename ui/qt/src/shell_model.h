@@ -515,7 +515,11 @@ public:
         // notes); asked by command, so every profile's key for it works.
         if (panel_command_ && !router_.sequencePending()) {
             const Binding* bound = router_.map().resolve(chord);
-            if (bound != nullptr && panel_command_(bound->command)) return;
+            // A Commands Keyboard Focus key with focus off is not that
+            // command for a panel either: the router says so.
+            const bool live = bound != nullptr &&
+                              (!needs_commands_focus(*bound) || router_.commandsFocus());
+            if (live && panel_command_(bound->command)) return;
         }
         report(router_.route(chord));
     }

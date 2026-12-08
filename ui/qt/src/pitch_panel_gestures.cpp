@@ -120,8 +120,21 @@ void PitchPanelController::onSelectAll() {
     edit([&](std::string& why) { return model_.select_all(why); });
 }
 
+void PitchPanelController::dropPress() {
+    boxing_ = false;
+    collapse_to_ = -1;
+    box_base_.clear();
+    if (panel_ != nullptr) panel_->setProperty("selectionBox", QVariantMap());
+}
+
 void PitchPanelController::onUndoEdit() {
+    dropPress();
     edit([&](std::string& why) { return model_.undo_edit(why); });
+}
+
+void PitchPanelController::redoEdit() {
+    dropPress();
+    edit([&](std::string& why) { return model_.redo_edit(why); });
 }
 
 bool PitchPanelController::claimCommand(const std::string& command) {
@@ -134,6 +147,12 @@ bool PitchPanelController::claimCommand(const std::string& command) {
     }
     if (command == "edit.undo" && model_.can_undo_edit()) {
         onUndoEdit();
+        return true;
+    }
+    // With note edits in hand, Redo is theirs even when there is nothing to
+    // redo: the session behind the panel must not move under them.
+    if (command == "edit.redo" && (model_.can_redo_edit() || model_.can_undo_edit())) {
+        redoEdit();
         return true;
     }
     return false;
@@ -231,6 +250,7 @@ void PitchPanelController::onNoticeDismissed() {
 
 void PitchPanelController::onClosed() {
     model_.end_drag();
+    dropPress();
     refusal_.clear();
 }
 

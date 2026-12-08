@@ -48,6 +48,8 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
     spec.channels = track->channels;
     // The folder the saved states' files resolve under (ADR-0029 §6).
     spec.session_dir = session_dir();
+    // The saved look-ahead, phase mode or quality takes effect (render_hosting.cpp).
+    spec.load_flags = pc::kLoadReactivate;
     std::vector<const model::Insert*> active;
     for (const model::Insert& in : track->inserts)
         if (in.active && !c.missing.count(in.id) && !c.refused.count(in.id)) active.push_back(&in);

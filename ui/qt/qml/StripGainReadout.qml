@@ -23,6 +23,7 @@ Rectangle {
               : strip.trimLane ? "trim lane"
               : "trim " + strip.session.gainText(strip.shownTrim)
         textColour: strip.trimMode ? Theme.automationTrim
+                    : strip.laneFader ? strip.laneColour
                     : strip.shownGain > 0.05 ? Theme.caution : Theme.text
         // A typed value is a volume; the trim is ridden, not typed.
         editable: strip.mixer !== null && !strip.trimMode

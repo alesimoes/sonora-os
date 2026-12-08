@@ -61,3 +61,20 @@ Not built in this PR (CI blocked until about 2026-11-30): the tests were
 written against the fake and checked with `g++ -fsyntax-only` only. The
 engine's `AgentSession` does not yet hold a job with region edits; until
 its slice lands the engine commits them in Auto as before.
+
+## Engine slice (2026-12-08)
+
+The engine's `AgentSession` now does what the fake did: a job that staged
+an op in `kAgentDestructiveOps` commits only on the operator's
+`agent.approve`, in Auto as in Review (`test_agent_region_hold`), and
+`agent.command` refuses a target that does not fit its id with
+`check_agent_command_target()` before the policy, then hands the index to
+the host as `CommandRequest::target`. `track.arm` and `track.disarm` run
+the engine's `track.toggle_arm` on that track alone when it is not already
+in the asked state; `track.toggle_mute`, `track.toggle_solo` and
+`track.toggle_input_monitor`, which only the interface handles, become the
+`SetMix` it would send. The tool server maps a tool's `"target": "trk:12"`
+to the track's index in the staged copy. Removing a send, insert or bus the
+agent did not add stays refused in Careful and admitted in Full without a
+hold: `kAgentDestructiveOps` does not list `RemoveInsert`, `RemoveSend` or
+`RemoveBus`, and adding them is an amendment of this contract, not done here.

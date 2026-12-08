@@ -1001,6 +1001,8 @@ signals:
     // A refusal from a mouse gesture, for the status line. Keys report
     // through the router.
     void refused(const QString& why);
+    // The transport started, stopped or its playhead moved (onTransport).
+    void transportMoved();
     // Something done that the operator should see confirmed: "Saved ...".
     void notice(const QString& text);
     // Why an Open did not happen, held until the next Open (empty).
