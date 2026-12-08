@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/bounce_source.h"
 
+#include <algorithm>
+#include <memory>
 #include <utility>
 
 namespace sonora {
@@ -97,6 +99,63 @@ bool bounce_source_plan(const model::Snapshot& snapshot, const api::BounceOption
 model::Snapshot bounce_source_snapshot(const model::Snapshot& snapshot, const StemsPlan& plan) {
     if (plan.stems.empty()) return snapshot;
     return stem_snapshot(snapshot, plan.stems.front());
+}
+
+namespace {
+
+// The track as it enters its fader: only the lanes of its own inserts stay.
+std::shared_ptr<const model::TrackEdit> prefader_track(const model::TrackEdit& t) {
+    auto copy = std::make_shared<model::TrackEdit>(t);
+    copy->output = model::kMasterOutput;
+    copy->sends.clear();
+    model::AutomationLanes kept;
+    for (const auto& lane : copy->automation) {
+        if (lane && lane->param == model::AutomationParam::Plugin) kept.push_back(lane);
+    }
+    copy->automation = std::move(kept);
+    return copy;
+}
+
+}  // namespace
+
+model::Snapshot bounce_prefader_snapshot(const model::Snapshot& snapshot, model::Id track) {
+    model::Snapshot s = stem_snapshot(snapshot, Stem{std::string(), {track}});
+    auto edit = std::make_shared<model::EditState>(*s.edit);
+    for (auto& t : edit->tracks) {
+        if (t->id == track) {
+            t = prefader_track(*t);
+        } else if (!t->inserts.empty()) {
+            // Silent under the solo, yet a real-time-only plug-in there would
+            // turn the render real time, and every host costs a process.
+            auto quiet = std::make_shared<model::TrackEdit>(*t);
+            quiet->inserts.clear();
+            t = std::move(quiet);
+        }
+    }
+    for (model::Bus& b : edit->buses) b.inserts.clear();
+    for (model::Vca& v : edit->vcas) {
+        v.members.erase(std::remove(v.members.begin(), v.members.end(), track), v.members.end());
+    }
+    edit->master_inserts.clear();
+    edit->master_automation.clear();
+    s.edit = std::move(edit);
+    for (model::TrackMix& m : s.mix.tracks) {
+        if (m.track != track) continue;
+        m.gain_db = 0.0f;
+        m.pan = 0.0f;
+        m.mute = false;
+    }
+    s.mix.bus.gain_db = 0.0f;
+    return s;
+}
+
+model::Snapshot bounce_render_snapshot(const model::Snapshot& snapshot, const api::BounceOptions& opts,
+                                       const StemsPlan& plan) {
+    // The parser lets tap=prefader through with exactly one track id.
+    if (opts.pre_fader && !opts.source.ids.empty()) {
+        return bounce_prefader_snapshot(snapshot, opts.source.ids.front());
+    }
+    return bounce_source_snapshot(snapshot, plan);
 }
 
 }  // namespace sonora

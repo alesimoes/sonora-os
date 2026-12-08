@@ -47,6 +47,13 @@
 // BounceState::FinishedWithDropouts and never called Done. The word is sent
 // only to an engine with kCapabilityBounceDropouts; the end report's words
 // are in bounce_report.h.
+// ADR-0315 (amendment 2026-12-08): tap=prefader is an additive word with no
+// protocol bump, sent only to an engine with kCapabilityBouncePreFader (an
+// older one refuses it by name). With source=tracks:<one id>, offline, it
+// renders that track through its own inserts and nothing after them: no
+// fader, pan, send, VCA, bus or Master processing, so Mix Balance measures
+// the track as it enters its fader. Each=, normalise and real time are
+// refused with it.
 #pragma once
 
 #include <cstdint>
@@ -84,6 +91,8 @@ inline constexpr const char* kCapabilityBounceRange = "mix.bounce.range";
 // refusing them. Without it a client offers Offline only for a session with
 // no active insert. Which inserts can: bounce_offline.h.
 inline constexpr const char* kCapabilityBounceOfflineInserts = "mix.bounce.offline_inserts";
+// ADR-0315: the engine honours tap=prefader.
+inline constexpr const char* kCapabilityBouncePreFader = "mix.bounce.prefader";
 // What a lossy file is encoded at when the argument names no bitrate.
 inline constexpr uint32_t kBounceDefaultKbps = 128;
 inline constexpr uint32_t kBounceMinKbps = 6;
@@ -144,6 +153,8 @@ struct BounceOptions {
     bool each = false;
     // ADR-0306: real time only; abandon the file at the first dropout.
     bool stop_on_dropout = false;
+    // ADR-0315: one track's inserts alone, before its fader (tap=prefader).
+    bool pre_fader = false;
     std::string name;   // empty: "<session> Bounce"
 };
 
@@ -165,6 +176,8 @@ inline std::string format_bounce_argument(const BounceOptions& o) {
     if (o.each) s += " each=1";
     // Left out when off, so an engine without kCapabilityBounceDropouts reads it.
     if (o.stop_on_dropout) s += " stop_on_dropout=1";
+    // Left out when off, so an engine without kCapabilityBouncePreFader reads it.
+    if (o.pre_fader) s += " tap=prefader";
     if (o.normalise) s += " normalise=" + std::to_string(o.target_lufs);
     if (!o.name.empty()) s += " name=" + o.name;
     return s;
@@ -243,6 +256,9 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
         } else if (key == "stop_on_dropout") {
             if (v != "1") { why = "bounce stop_on_dropout is 1, not \"" + v + "\""; return false; }
             o.stop_on_dropout = true;
+        } else if (key == "tap") {
+            if (v != "prefader") { why = "bounce tap is prefader, not \"" + v + "\""; return false; }
+            o.pre_fader = true;
         } else if (key == "dither") {
             if (v == "auto") o.dither = BounceDither::Auto;
             else if (v == "none") o.dither = BounceDither::None;
@@ -313,6 +329,14 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
     }
     if (o.each && o.normalise) {
         why = "one file per output or track is not normalised, like stems; leave normalise out";
+        return false;
+    }
+    if (o.pre_fader && (o.source.kind != BounceSourceKind::Tracks || o.source.ids.size() != 1 || o.each)) {
+        why = "tap=prefader renders one track: give source=tracks:<id> with one id and no each";
+        return false;
+    }
+    if (o.pre_fader && (o.mode != BounceMode::Offline || o.normalise)) {
+        why = "tap=prefader renders offline and is not normalised";
         return false;
     }
     out = o;

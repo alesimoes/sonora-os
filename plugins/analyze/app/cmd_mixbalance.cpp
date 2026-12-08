@@ -197,7 +197,7 @@ bool load_tracks(const Options& o, const Manifest& m, const fs::path& dir, std::
         if (!read_mono(file.string(), o.have_region ? o.start_s : 0.0, o.have_region ? o.end_s : 0.0, raw, error) ||
             !tonematch::resample_mono(raw, kRate, at48, error))
             return false;
-        const float g = static_cast<float>(std::pow(10.0, t.gain_db / 20.0));
+        const float g = t.gain_db <= kTrackOffDb ? 0.0f : static_cast<float>(std::pow(10.0, t.gain_db / 20.0));
         for (float& s : at48.samples) s *= g;
         longest = std::max(longest, at48.samples.size());
         out.push_back({t.id, std::move(at48)});
@@ -294,7 +294,9 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
         parse_mix_genre(o.target, genre);
         if (!find_targets_file(path, error) || !load_mix_targets_file(path, table, error)) return fail(error);
         if (!extract_bus_features(sum_of(tracks), mix_shape, unused, error)) return fail(error);
-        if (!resolve_mix_target(table, genre, mix_shape.bus_spectrum.db, req.target, error)) return fail(error);
+        if (!resolve_mix_target(table, genre, mix_shape.bus_spectrum.db, req.target, error,
+                                multi_instrument(manifest)))
+            return fail(error);
         report.target = mix_genre_name(req.target.curve.genre);
         report.target_provisional = table.provisional;
     }
@@ -302,6 +304,7 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
     req.tracks = std::move(tracks);
     std::string note;
     req.leader = choose_leader(manifest, req.tracks, note);
+    req.masking = mask_rule(manifest, req.leader);
     req.budget_seconds = quick_mode() ? kMixSearchBudgetSecondsQuick : kMixSearchBudgetSeconds;
 
     tonematch::NativeChainRenderer strip;

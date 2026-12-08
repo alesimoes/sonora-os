@@ -5,8 +5,9 @@
 // shows:
 //  1. anti-masking: for each non-leader track, up to three bell cuts (and a
 //     high-pass when the track's own body lies above the sub band) that clear
-//     its worst contested cells; greedy over the tracks, worst first, each
-//     seeing the cuts already chosen;
+//     its worst contested cells against the tracks the MaskRule lets it be
+//     cut for (the lead, kick against bass, never within one sub-bus);
+//     greedy over the tracks, worst first, each seeing the cuts already chosen;
 //  2. bus eq: four bands within the bus limit that bring the long-term
 //     spectrum to the target's shape;
 //  3. bus multiband: gentle ratios and thresholds that bring the band
@@ -22,6 +23,7 @@
 
 #include "mb_cma.h"
 #include "mb_model.h"
+#include "sonora/analyze/mix_balance_mask_rule.h"
 #include "sonora/analyze/mix_balance_target.h"
 
 namespace sonora::analyze::mixbalance {
@@ -49,7 +51,7 @@ constexpr double kCandidateFraction = 0.10;
 constexpr int kMaxCutsPerTrack = 3;
 
 // `plans` and `gains` have one entry per track; the stage fills both.
-void run_masking_stage(StageContext& c, const std::string& leader, std::vector<TrackPlan>& plans,
+void run_masking_stage(StageContext& c, const MaskRule& rule, std::vector<TrackPlan>& plans,
                        std::vector<ErbGains>& gains);
 
 // Tilt-free difference of two band arrays, `a - b` with each mean removed.

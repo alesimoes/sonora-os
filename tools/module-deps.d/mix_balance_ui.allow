@@ -2,4 +2,5 @@ ui/mix_balance -> common/model
 ui/mix_balance -> common/platform
 ui/mix_balance -> plugins/analyze
 ui/mix_balance -> ui/tone_match
+ui/mix_balance -> contracts/api
 ui/qt -> ui/mix_balance

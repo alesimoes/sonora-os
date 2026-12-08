@@ -67,6 +67,7 @@
 #include "vocal_glue_controller.h"
 #endif
 #ifdef SONORA_UI_MIX_BALANCE
+#include "mix_balance_bounce_host.h"
 #include "mix_balance_controller.h"
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
@@ -836,9 +837,15 @@ int main(int argc, char** argv) {
         });
 #endif
 #ifdef SONORA_UI_MIX_BALANCE
-    // Mix Balance (ADR-0315): the Mix window opens it; the analyzer runs as a
-    // separate process, polled from the interface thread.
-    const auto mix_balance = sonora::ui::attach_mix_balance(view.rootObject(), inserts.controller());
+    // Mix Balance (ADR-0315): the Mix window opens it; each track's pre-fader
+    // render is the engine's offline bounce (the host, declared first so it
+    // outlives the window), the analyzer a separate process, both polled from
+    // the interface thread.
+    sonora::ui::MixBalanceBounceHost mix_balance_bounces(engine, model,
+                                                         [&session] { return session.engineFolder().toStdString(); });
+    const auto mix_balance = sonora::ui::attach_mix_balance(
+        view.rootObject(), inserts.controller(),
+        [&mix_balance_bounces](std::string& why) { return mix_balance_bounces.make(why); });
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
     // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the

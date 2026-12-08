@@ -366,6 +366,13 @@ if(UNIX)
   add_test(NAME bounce_source COMMAND test_bounce_source)
   set_tests_properties(bounce_source PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # tap=prefader (ADR-0315): one track before its fader, for Mix Balance.
+  # Offline passes on a real session: serial and `timing`, as bounce_source.
+  add_executable(test_bounce_prefader tests/test_bounce_prefader.cpp)
+  target_link_libraries(test_bounce_prefader PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_prefader COMMAND test_bounce_prefader)
+  set_tests_properties(bounce_prefader PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
   # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
   # offline only. Drives a live session, so serial and `timing`, as bounce.
   add_executable(test_bounce_source_rt tests/test_bounce_source_rt.cpp)

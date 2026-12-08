@@ -691,7 +691,8 @@ void ShellModel::tick() {
                                                                : QStringLiteral("Split to Mono refused: ")) +
                       QString::fromStdString(why));
         }
-        if (r.command.compare(0, 10, "mix.bounce") == 0 || r.command == "mix.stems") {
+        if ((r.command.compare(0, 10, "mix.bounce") == 0 || r.command == "mix.stems") &&
+            !(bounce_owned_ && bounce_owned_(r.seq))) {
             holdBounceRefusal(QString::fromStdString(why));
         }
         // The refusal of a render stays in the footer, not on the 2.5 s line.

@@ -2043,6 +2043,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
             why = "mix.bounce: unknown word \"stop_on_dropout\"";
             return false;
         }
+        // ADR-0315: as an engine without tap=prefader does.
+        if (o.pre_fader && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                     std::string(kCapabilityBouncePreFader)) == cfg_.capabilities.end()) {
+            why = "mix.bounce: unknown word \"tap\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;

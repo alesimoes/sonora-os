@@ -25,8 +25,10 @@ struct ManifestEntry {
     std::string id;  // the session track's id as decimal text
     std::string file;
     std::string name;
-    std::string role = "other";
+    std::string role = "other";  // "other": the analyser reads the role from the track's name
     bool leader = false;
+    double gain_db = 0.0;  // fader and bus faders, applied to the pre-fader render
+    std::string bus;       // the sub-bus it feeds; empty: the Master. No cut within one.
 };
 
 struct MixRequest {
@@ -84,6 +86,8 @@ public:
     // Never blocks. Done: `files` maps track id to its rendered file.
     virtual Status poll(std::map<std::string, std::string>& files, std::string& error) = 0;
     virtual void cancel() = 0;
+    // `done` tracks rendered of `total`; both 0 when it cannot say.
+    virtual void progress(int& done, int& total) const { done = total = 0; }
 };
 
 }  // namespace sonora::ui_mix_balance

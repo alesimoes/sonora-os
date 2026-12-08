@@ -170,3 +170,82 @@ Under `plugins/analyze/src/mix_balance/` (neutral measures, offline only):
   strip.
 - Out of scope: gain/pan/send moves, reverb/delay, automation, stereo
   width, any LUFS target, cloud calls, brand or artist names.
+
+## Amendment (2026-12-08): what a real session sends
+
+A review on a real 34-track session found the manifest did not describe the
+mix the operator hears. Now:
+
+- The window lists every audio track heard on the Master, directly or through
+  buses (it listed only tracks routed straight to the Master: one of 34 in
+  that session). A muted track, a track on a muted bus and a bus that plays
+  on a hardware pair are left out.
+- `gain_db` carries the track's fader plus every bus fader on its way to the
+  Master; the analyser applies it to the pre-fader render. Automation and VCA
+  masters are not followed (the static fader value is used).
+- A `gain_db` at or below -90 dB is a silent track; the analyser no longer
+  refuses a fader at the floor (the mixer writes -140 dB and below).
+- A role left out or "other" is read from the track's name (English and
+  Portuguese word starts: voz/vox/vocal, baixo/bass, bumbo/kick/bmb,
+  caixa/snare/cx, guit/gtr, teclado/keys/piano); the leader rule then finds
+  the lead vocal. The report says "roles from track names".
+- The window reads the analyser's "Track <id>" lines and shows maskers by name.
+
+## Amendment (2026-12-08): the renders, and which clashes are cut
+
+Analyse was always off in the application: the window had no way to render
+each track pre-fader. Decided here, with the owner's defaults for the
+masking proposals.
+
+**Pre-fader renders: `mix.bounce ... tap=prefader`.** An additive word of
+`mix.bounce` (`api/bounce.h`), like `preroll=` and `file=opus` before it:
+**no protocol bump** (stays at main's version), announced by the capability
+`mix.bounce.prefader`; an engine without it refuses the word by name and the
+window then holds "This engine cannot render a track before its fader". It
+is allowed only with `source=tracks:<one id>`, offline, without `each=` or
+`normalise=`. The engine renders the track's solo copy (ADR-0263) with its
+output on the Master, no fader, pan, mute, volume/trim/mute/send lanes,
+sends or VCA membership, every other strip's inserts, the buses' and the
+Master's chain removed and the Master fader at 0 dB; the plugin lanes of its
+own inserts stay, they are the chain. So the file is the track through its
+inserts (ADR-0305 offline hosts), as it enters its fader; the manifest's
+`gain_db` then places it in the mix. A mono track is centred with the
+session's pan law, the same for every track. It is the existing offline
+bounce: a worker, never the audio thread, never the live session, so
+playback and the transport are untouched; it is refused while a take is
+recording ("stop recording before bouncing") and while another export runs,
+and a real-time-only plug-in on the track refuses it with that plug-in's
+reason (it never turns real time).
+
+**The window's side** (`ui/mix_balance/mix_balance_bounce.h`,
+`ui/qt/src/mix_balance_bounce_host.*`): one bounce per selected track, in
+turn, named "Mix Balance <id>" as 32-bit float WAV; progress is "Rendering
+track N of M"; Stop sends `mix.bounce_cancel`; a refusal or failure ends the
+run with the engine's words as the window's held result. While one of these
+renders runs its Bounce events and refusals are the Mix Balance window's,
+never the Bounce window's (no progress, no held Done for a scratch file).
+The files are scratch: removed when the analyser has read them, the run
+fails or is cancelled, or the window goes. Analyse refuses to start while
+the operator's own bounce runs. Side-chain keys fed from a bus are silent in
+a pre-fader render (the bus receives nothing); not followed.
+
+**Masking proposals: the owner's defaults** (`analyze/mix_balance_mask_rule.h`).
+Cutting every overlapping pair carved a real 34-track mix into thin tracks.
+Now a track is cut only
+
+- to make room for the lead (the leader: the star, else the loudest vocal),
+- or kick against bass, either way;
+- never between two tracks on the same sub-bus (the manifest's optional
+  `bus`, the bus a track feeds; empty when it goes straight to the Master:
+  two guitars on the guitar bus are meant to overlap);
+- the leader itself is never cut (as before).
+
+The same rule decides the masking residuals, so a clash the analysis may not
+touch is not reported as left uncleared. With no leader only kick against
+bass is cut.
+
+**No speech curve for a band.** Auto never resolves to `speech` when the heard
+tracks are multi-instrument: two or more heard tracks with at least one
+instrument role (bass, kick, snare, guitar, keys), or five or more heard
+tracks that are not vocals. Speech asked by name is still given, and a mix of
+voices may still be matched to it.

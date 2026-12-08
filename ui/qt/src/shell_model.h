@@ -194,6 +194,9 @@ public:
     }
     // The owner of a hook's target removes it before the target goes.
     void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
+    // Mix Balance's own mix.bounce requests (ADR-0315): a refusal of one is
+    // that window's held notice, not the Bounce window's.
+    void setBounceReplyOwner(std::function<bool(uint64_t seq)> owns) { bounce_owned_ = std::move(owns); }
     // Whether the engine attached now runs `id` (its Hello's commands).
     bool engineRuns(const std::string& id) const {
         const std::vector<std::string>& have = router_.engineCommands();
@@ -609,6 +612,7 @@ private:
     std::vector<api::PluginTelemetry> telemetry_;   // likewise
     std::vector<CommandOutcome> replies_;
     std::map<std::string, ReplyHook> reply_hooks_;
+    std::function<bool(uint64_t seq)> bounce_owned_;
     std::vector<EngineEvent> events_;
     EngineFrame frame_;
     // readTransport()'s own, so a read between ticks never changes the

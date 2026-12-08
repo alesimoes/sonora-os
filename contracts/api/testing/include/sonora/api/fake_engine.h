@@ -170,7 +170,8 @@ public:
         std::vector<std::string> capabilities = {kCapabilityPlayRange, kCapabilityBounce,
                                                 kCapabilityRender, kCapabilityStems,
                                                 kCapabilityPluginEditor, kCapabilityPluginGraphs,
-                                                kCapabilityBounceSource, kCapabilityAbout};
+                                                kCapabilityBounceSource, kCapabilityBouncePreFader,
+                                                kCapabilityAbout};
         // What about.get answers (ADR-0343) when `capabilities` holds
         // kCapabilityAbout (on by default, as the engine announces it),
         // `protocol` replaced by Hello's.

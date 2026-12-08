@@ -117,6 +117,37 @@ int refusals() {
     return 0;
 }
 
+// ADR-0315: tap=prefader round-trips, is left out when off, and is refused
+// with anything but one track rendered offline into one file.
+int pre_fader_words() {
+    BounceOptions o;
+    o.source.kind = BounceSourceKind::Tracks;
+    o.source.ids = {12};
+    o.pre_fader = true;
+    o.format = BounceFormat::Float32;
+    o.file = BounceFile::Wav;
+    o.name = "Mix Balance 12";
+    const std::string arg = format_bounce_argument(o);
+    CHECK(arg.find(" tap=prefader") != std::string::npos);
+    BounceOptions back;
+    std::string why;
+    CHECK(parse_bounce_argument(arg, back, why));
+    CHECK(back.pre_fader && back.source.ids == (std::vector<uint64_t>{12}) && back.name == "Mix Balance 12");
+    CHECK(format_bounce_argument(BounceOptions{}).find("tap") == std::string::npos);
+    CHECK(std::string(kCapabilityBouncePreFader) == "mix.bounce.prefader");
+
+    CHECK(refused("tap=postfader source=tracks:1", "tap is prefader"));
+    CHECK(refused("tap=prefader", "one track"));
+    CHECK(refused("tap=prefader source=output:0", "one track"));
+    CHECK(refused("tap=prefader source=tracks:1,2", "one track"));
+    CHECK(refused("tap=prefader source=tracks:1 each=1", "one track"));
+    CHECK(refused("mode=realtime tap=prefader source=tracks:1", "offline"));
+    CHECK(refused("tap=prefader source=tracks:1 normalise=-14", "not normalised"));
+    StemsOptions st;
+    CHECK(!parse_stems_argument("by=track tap=prefader", st, why));
+    return 0;
+}
+
 int stems_keep_their_words() {
     StemsOptions s;
     std::string why;
@@ -178,6 +209,7 @@ int main() {
     if (sources_round_trip() != 0) return 1;
     if (mp3_round_trips() != 0) return 1;
     if (refusals() != 0) return 1;
+    if (pre_fader_words() != 0) return 1;
     if (stems_keep_their_words() != 0) return 1;
     if (fake_engine_gates_on_the_capability() != 0) return 1;
     std::puts("bounce_source_wire: ok");

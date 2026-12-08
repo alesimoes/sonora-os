@@ -19,12 +19,13 @@ constexpr double kDepthWeight = 0.25;   // a cut costs this per 6 dB: the minimu
 constexpr double kHpfHz = 40.0;
 constexpr double kBellQMin = 1.0, kBellQMax = 6.0;
 
-// The cells where `x` is the quieter track, worst first, with the other
-// tracks' cuts already in `gains`.
-std::vector<Cell> contested_cells(const MixModel& m, std::size_t x, const std::vector<ErbGains>& gains) {
+// The cells where `x` is the quieter track against a track `rule` lets it be
+// cut for, worst first, with the other tracks' cuts already in `gains`.
+std::vector<Cell> contested_cells(const MixModel& m, const MaskRule& rule, std::size_t x,
+                                  const std::vector<ErbGains>& gains) {
     std::vector<Cell> cells;
     for (std::size_t i = 0; i < m.track_count(); ++i) {
-        if (i == x) continue;
+        if (i == x || !rule.may_cut(m.track(x).id, m.track(i).id)) continue;
         for (int k = 0; k < kMaskingBands; ++k) {
             const CellStats s = cell_stats(m.track(i).levels, m.track(x).levels, k, float(gains[i][std::size_t(k)]),
                                            float(gains[x][std::size_t(k)]));
@@ -127,13 +128,13 @@ void prune(EqSettings& eq) {
 
 }  // namespace
 
-void run_masking_stage(StageContext& c, const std::string& leader, std::vector<TrackPlan>& plans,
+void run_masking_stage(StageContext& c, const MaskRule& rule, std::vector<TrackPlan>& plans,
                        std::vector<ErbGains>& gains) {
     const MixModel& m = c.model;
     std::vector<std::pair<double, std::size_t>> order;
     for (std::size_t x = 0; x < m.track_count(); ++x) {
-        if (m.track(x).id == leader) continue;
-        const auto cells = contested_cells(m, x, gains);
+        if (m.track(x).id == rule.leader) continue;
+        const auto cells = contested_cells(m, rule, x, gains);
         if (!cells.empty()) order.push_back({cells.front().db0, x});
     }
     std::stable_sort(order.begin(), order.end(), [](const auto& a, const auto& b) { return a.first > b.first; });
@@ -141,14 +142,14 @@ void run_masking_stage(StageContext& c, const std::string& leader, std::vector<T
     for (const auto& entry : order) {
         if (c.stop && c.stop()) return;
         const std::size_t x = entry.second;
-        std::vector<Cell> cells = contested_cells(m, x, gains);
+        std::vector<Cell> cells = contested_cells(m, rule, x, gains);
         if (cells.empty()) continue;
         TrackPlan plan;
         if (wants_high_pass(m, x, cells)) {
             plan.eq.hpf = true;
             plan.eq.hpf_freq = kHpfHz;
             gains[x] = eq_gain_at_erb_db(plan.eq);
-            cells = contested_cells(m, x, gains);
+            cells = contested_cells(m, rule, x, gains);
         }
         const std::vector<int> bands = pick_bands(cells, std::min(kMaxCutsPerTrack, c.lim.track_eq_bands));
         if (!bands.empty()) {
