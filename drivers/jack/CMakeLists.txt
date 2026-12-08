@@ -9,6 +9,12 @@ target_link_libraries(sonora_backend_jack
   PUBLIC sonora_backend_api sonora_base
   PRIVATE sonora_driver_support PkgConfig::JACK Threads::Threads)
 
+# The phone helper's listening client (ADR-0361 section 2): two inputs on the
+# engine's monitor pair, its own target so only sonora-phone links it.
+add_library(sonora_jack_tap STATIC src/jack_tap.cpp)
+target_include_directories(sonora_jack_tap PUBLIC include)
+target_link_libraries(sonora_jack_tap PUBLIC sonora_base PRIVATE PkgConfig::JACK)
+
 # A stand-in for onboard audio in the container test; see the file. Built
 # with the engine so the test can mount it alongside; never installed.
 add_executable(sonora-fake-capture testing/fake_capture.cpp)

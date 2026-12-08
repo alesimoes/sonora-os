@@ -1,0 +1,201 @@
+# ADR-0361 - Listen on the phone: a helper process beside the engine
+
+Status: **Proposed** (architect, 2026-12-08). Feature asked for by the owner;
+prototype approved by him. Plan: `planning/plans/ui.phone.listen.md`.
+
+## Summary
+
+A separate C++ process, `sonora-phone`, serves one web page on the LAN. It
+taps `sonora:out_1/out_2` as an ordinary JACK client on PipeWire, reads
+transport state from the engine's control socket, and plays or stops through
+two new commands that the engine itself refuses whenever a take is running,
+pending or armed to start. No change to the real-time path. Off by default,
+never persisted, a new 128-bit token each time it is switched on, dies with
+the interface. Linux only.
+
+## Context
+
+The prototype (a Python script) proved the idea: raw s16 PCM over HTTP,
+scheduled by Web Audio, about 180 ms of cushion, play/stop through
+`sonora-ctl`. It cannot ship as it is: 24-bit token, bound without a peer or
+Host check, one `pw-record` process per listener, 48 kHz assumed, page read
+from the home folder, and an unsafe transport guard:
+
+- `transport.stop` finishes a take, and `transport.play` while record-ready
+  **starts** one (`engine/control/src/session_commands.cpp`). The state block
+  reads "stopped" while record-ready. The prototype's play button can
+  therefore start a recording.
+- Check-then-send in any client races the operator's Record.
+
+## Decision
+
+### 1. Process, language, modules
+
+`sonora-phone`, C++17, a new top-level module `phone/`:
+
+- `phone/core`: neutral. Request parsing, routing, token and peer policy,
+  state replies, PCM fan-out. Takes `AudioTap` and `api::EngineControl` as
+  injected interfaces.
+- `phone/app`: edge (POSIX sockets, interface enumeration, `main`, the tap
+  adapter). This extends ADR-0008 section 1's list of edge modules.
+- The JACK code lives in `drivers/jack` (`sonora_jack_tap`, its own target),
+  the only place `<jack/jack.h>` is included.
+
+New ADR-0007 edges: `phone -> contracts/api, common/base, ui/client,
+drivers/jack`. A module of its own because `ui/* -> drivers/*` is forbidden.
+Engine and interface never link `phone/`.
+
+Dependencies: libjack from pipewire-jack (LGPL-2.1+ API library, MIT
+implementation; already in the `.deb` Depends and the image). The QR code in
+the interface is our own encoder (`ui/qt/src/qr_code.cpp`: byte mode, level
+M, versions 1 to 10), tested against the standard's known answers; see the
+implementation note below. HTTP is our own, strict, four routes. Nothing new
+at run time.
+
+The page is the prototype's, same look, compiled into the binary. Text is
+Portuguese when the phone's language is `pt*`, English otherwise.
+
+### 2. Audio
+
+The tap joins the graph once when the helper starts and leaves when it exits,
+so listeners coming and going never touch the graph. It requests no latency
+or quantum. Its callback only writes into a pre-sized `RingBuffer` and counts
+drops. The helper's loop converts to s16 and fans out to a bounded queue per
+listener (about 200 ms); a slow phone loses old blocks, nobody waits for it.
+The stream is at the graph's rate, named in `X-Sample-Rate`; the page uses it
+for buffers and for the clock. At most 4 listeners.
+
+No `sonora:out_1` port (engine on the ALSA, multi or fake backend, or not
+running): the helper stays up and both the page and the window say there is
+no audio to hear. It never opens a device itself.
+
+### 3. State and transport
+
+The helper is one more control-socket client (`SocketEngine`) with its own
+`StateView`; no `sonora-ctl` subprocess. Meters on the page are computed from
+the received audio, as in the prototype.
+
+Two new catalogue commands, handled on the engine's control thread:
+
+- `transport.playback_start`: rolls from the playhead. Never becomes a take.
+  Refused while record-ready, record requested, recording or measuring
+  latency. Waits for loading plug-ins as `transport.play` does.
+- `transport.playback_stop`: stops a plain roll and withdraws a waiting play.
+  Refused while recording, record requested or a punch/loop take is waiting
+  to begin. Record-ready is left as it is.
+
+The helper sends only these two. It never sends `transport.play`, `stop` or
+`toggle_play`. No wire or state-layout change, so no protocol bump; an older
+engine answers that it does not know the command, which is safe.
+
+### 4. Lifecycle
+
+Setup menu, "Listen on Phone...", opens a window with the switch, the URL, the
+QR code and the listener count. The interface starts the helper with
+`QProcess`, passing the control socket path. The helper prints line messages
+on stdout (`READY url=...`, `LISTENERS n`, `AUDIO ok|none`, `ERROR text`) and
+**exits when its stdin reaches EOF**, so an interface that crashes or is
+killed leaves no server behind. Switching off closes stdin, then kills after
+2 s. An unexpected exit turns the switch off and shows the reason; there is
+no automatic restart. The switch is not saved: every launch starts off.
+
+### 5. Security
+
+- Bind one private IPv4 address (the default-route interface, else the first
+  physical one), never `0.0.0.0`. Virtual interfaces (docker, veth, virbr,
+  tun) are skipped. No private address: refuse to start and say so.
+- Accept only peers inside that interface's subnet.
+- Token: 16 random bytes from `getrandom`, 32 hex characters, first path
+  segment, constant-time compare, made by the helper (never on argv, never in
+  a file or log). New on every switch-on, so switching off revokes it.
+- `Host` must equal `address:port` (DNS rebinding).
+- GET (`/`, `/state`, `/pcm`) changes nothing. Play and stop are POST, need
+  header `X-Sonora: 1`, and `Origin`, when present, must equal our own. No
+  CORS headers.
+- `no-store`, `Referrer-Policy: no-referrer`, `nosniff`, a
+  `Content-Security-Policy` limited to self and the inline page.
+- Requests are capped at 4 KiB and 8 connections, with read timeouts.
+  Everything else, wrong token included, is a bare 404.
+- Plain HTTP. Someone who can sniff the LAN can hear the mix and read the
+  token; the window says "use it on a network you trust".
+
+### 6. Firewall and platforms
+
+Fixed TCP port 8737; busy is an error, not another port. Sonora never changes
+a firewall. The user guide gives the ufw and firewalld rules, restricted to
+the local subnet, and mentions Wi-Fi client isolation. Windows is out of
+scope: the target is not built and the menu row is hidden when the helper is
+absent.
+
+### 7. Implementation notes (2026-12-08, with the code)
+
+- **QR encoder.** The vendored `qrcodegen` was not fetched: the
+  implementation ran without access to the upstream source. A purpose-built
+  encoder of about 350 lines (byte mode, level M, versions 1 to 10, mask
+  chosen by the standard's penalty rules) replaces it, with no licence to
+  carry. Swapping in `qrcodegen` later changes `qr_code.cpp` only.
+- **One thread.** The tap's ring is drained, converted and fanned out by the
+  helper's single `poll()` loop (10 ms turns) instead of a pump thread; the
+  JACK callback is the only other thread. Nothing in that loop blocks on a
+  phone: every socket is non-blocking.
+- **ADR-0332 exception.** `tools/check-deps.sh` scans `phone/` and allows
+  `<sys/socket.h>`, `<netinet/*>` and `<arpa/inet.h>` in `phone/app` only;
+  TLS, HTTP libraries and DNS stay forbidden everywhere.
+- **Play and stop replies.** POST `/play` and `/stop` send the command and
+  answer with the current `/state` line at once, without waiting for the
+  engine's reply; the page sees the outcome on its next state poll (1 s).
+
+## Rationale
+
+The engine records; a web server is the last thing that should share its
+address space. A crash, a hostile request or a stuck phone costs the helper
+and nothing else. C++ lets the helper use the existing client library and the
+existing fake engine in tests. The take guard belongs in the engine because
+only the control thread sees Record and Stop in one order.
+
+## Consequences
+
+- One more binary in the `.deb`, `iso/staged.list` and the nightly.
+- Two commands to carry in the catalogue, `FakeEngine`, conformance and the
+  ssp/1 coverage tables; `contracts/CONTRACTS.lock` is regenerated.
+- A hand-written HTTP parser on a network port is ours to keep strict.
+- The tap adds a node to the audio graph while the switch is on.
+- The image has no network configuration or Wi-Fi tooling in its package
+  lists; the feature there depends on the machine already having an address.
+
+## Alternatives rejected
+
+- **Ship the Python prototype.** Interpreter and `pipewire-bin` tools as a
+  runtime contract, `pw-link` retry loops, a subprocess per state poll, and a
+  second implementation of the control protocol or a `sonora-ctl` that the
+  image does not stage.
+- **Serve from the engine.** Network parsing and extra threads in the process
+  that holds the take.
+- **Serve from the interface (Qt).** The audio would stall with the UI thread
+  or need Qt threads plus a `ui -> drivers` edge, and a server bug takes the
+  interface down.
+- **Client-side guard only** (read state, then `transport.stop`). Loses the
+  race and does not see record-ready.
+- **WebRTC or Opus/Icecast.** WebRTC is a large dependency and wants HTTPS
+  signalling; `<audio>` streaming buffers seconds. Raw PCM costs about
+  1.5 Mbit/s at 48 kHz, which a LAN carries.
+- **HTTPS with a self-signed certificate.** Browser warnings teach the owner
+  to click through them and add nothing against an attacker who can also
+  present one.
+- **A persistent token.** A bookmark keeps working, and so does any phone
+  that ever saw the QR.
+- **libqrencode.** Fine licence (LGPL), but a new build and runtime package
+  in every image and CI container for two source files' worth of work.
+
+## Unverified
+
+1. Adding or removing the tap node causes no xrun, during a take included.
+   Measure: 20 on/off cycles while recording at 64 and 256 frames, count
+   xruns and compare the take (researcher, real hardware).
+2. A stalled tap client cannot stall the graph beyond one cycle on PipeWire.
+   Measure: SIGSTOP the helper during a take, count xruns.
+3. End-to-end delay and Wi-Fi dropouts on Android Chrome and iOS Safari
+   (streaming `fetch`, 44.1 and 96 kHz buffers).
+4. Which pending-take states exist for punch and quick punch beyond
+   `record_requested()`: the implementer reads them and tests each.
+5. Whether the booted image gets a wired DHCP address (`ip -4 addr`).

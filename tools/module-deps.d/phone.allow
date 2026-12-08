@@ -1,0 +1,7 @@
+# Listen on the phone (ADR-0361 section 1): the helper sonora-phone. Its own
+# module because ui/* -> drivers/* is forbidden; engine and interface never
+# link it. phone/core is neutral; phone/app is the POSIX and JACK edge.
+phone/core -> contracts/api
+phone/app -> phone/core
+phone/app -> ui/client
+phone/app -> drivers/jack

@@ -252,6 +252,48 @@ for i in $(seq 1 "$TRACKS"); do
 done
 echo "patched $CONNECTED of $TRACKS inputs"
 
+echo "--- the phone helper's tap joins sonora:out_1/2 during the take (ADR-0361) ---"
+# sonora-phone as the interface runs it, bound to loopback: its JACK tap must
+# find the engine's monitor pair and stream PCM while the engine records. A
+# take that the tap joining broke shows up in the file check below.
+if [[ -f /engine-build/sonora-phone ]]; then
+  cp /engine-build/sonora-phone /tmp/sonora-phone
+  chmod 0755 /tmp/sonora-phone
+  rm -f /tmp/phone.in
+  mkfifo /tmp/phone.in
+  /tmp/sonora-phone --bind 127.0.0.1 --port 8737 </tmp/phone.in >/tmp/phone.out 2>&1 &
+  PHONE_PID=$!
+  exec 7>/tmp/phone.in
+  for _ in $(seq 1 60); do
+    grep -q '^AUDIO ok' /tmp/phone.out && break
+    sleep 0.05
+  done
+  grep -q '^AUDIO ok' /tmp/phone.out || {
+    echo "FAIL: the phone helper's tap never joined sonora:out_1/2" >&2
+    cat /tmp/phone.out >&2
+    pw-link -l >&2 2>/dev/null
+    exit 1
+  }
+  PHONE_BASE="/$(sed -n 's/^READY url=.*\///p' /tmp/phone.out)"
+  exec 8<>/dev/tcp/127.0.0.1/8737
+  printf 'GET %s/pcm HTTP/1.1\r\nHost: 127.0.0.1:8737\r\n\r\n' "$PHONE_BASE" >&8
+  timeout 3 head -c 16384 <&8 >/tmp/phone.pcm || true
+  exec 8<&-
+  PCM_BYTES=$(stat -c %s /tmp/phone.pcm)
+  [[ "$PCM_BYTES" -ge 16384 ]] || {
+    echo "FAIL: the phone helper streamed $PCM_BYTES bytes of the monitor output" >&2
+    head -c 400 /tmp/phone.pcm >&2
+    exit 1
+  }
+  # The monitor bus is silent while armed tracks record; said, not judged.
+  echo "phone tap: AUDIO ok, $PCM_BYTES bytes, $(tr -d '\000' </tmp/phone.pcm | wc -c) not zero"
+  exec 7>&-
+  wait "$PHONE_PID" 2>/dev/null || true
+  PHONE_PID=""
+else
+  echo "note: no sonora-phone beside the engine; tap check skipped" >&2
+fi
+
 if [[ -n "${ONBOARD_PID:-}" ]]; then
   # By now the engine has had more than one of its half-second retries.
   sleep 1

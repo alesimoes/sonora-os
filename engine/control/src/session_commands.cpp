@@ -7,6 +7,7 @@
 #include <string>
 
 #include "sonora/playback_controller.h"
+#include "sonora/playback_only_commands.h"
 #include "sonora/session.h"
 
 namespace sonora {
@@ -213,6 +214,9 @@ void install_session_commands(CommandRegistry& reg, Session& session, int& take,
             if (*ready) return start(why);
             return roll(ctx, why);
         });
+        // The phone's play and stop (ADR-0361 section 3); `ready` lives as
+        // long as the handlers above that capture it.
+        install_playback_only_commands(reg, session, *playback, ready.get());
         // Pro Tools' Record (ADR-0009 update of 2026-11-01, record-ready):
         // the blinking button, a take that starts on Play. Logic's R stays
         // transport.record, which starts the take at once.

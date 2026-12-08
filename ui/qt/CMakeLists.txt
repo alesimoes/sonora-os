@@ -1596,6 +1596,8 @@ include(sync_tracks.cmake)
 include(agent.cmake)
 include(click_strip.cmake)
 include(loudness_monitor.cmake)
+# Listen on Phone (ADR-0361): the switch over sonora-phone and its QR code.
+include(phone_share.cmake)
 
 # The Mix Assistant and Settings > Assistant (ADR-0307, interface half).
 include(assistant.cmake)

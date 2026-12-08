@@ -10,6 +10,9 @@
 /usr/local/bin/sonora-tui              required  tools/build-engine.sh
 /usr/local/bin/sonora-ui               required  tools/build-ui.sh --stage
 /usr/local/bin/sonora-plugin-host      required  tools/build-plugins.sh --stage
+# ADR-0361: Setup > Listen on Phone runs it from beside sonora-ui; no unit
+# names it, so it is optional here, and build-iso.sh stages it with the engine.
+/usr/local/bin/sonora-phone            optional  tools/build-engine.sh
 # ADR-0011 4: offline passes launched by engine/control. No target exists yet;
 # staged the day tools/build-plugins.sh --stage finds one.
 /usr/local/bin/sonora-analyze          optional  tools/build-plugins.sh --stage

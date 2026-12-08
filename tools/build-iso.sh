@@ -186,7 +186,9 @@ install -m 0755 "$ENGINE" "$STAGE/sonora-engine"
 # The terminal interface, a separate process since ADR-0007 M7: the engine
 # starts it from beside itself on tty1.
 install -m 0755 "$(dirname "$ENGINE")/sonora-tui" "$STAGE/sonora-tui"
-echo "staged the engine and sonora-tui into includes.chroot/usr/local/bin/"
+# Listen on Phone's helper (ADR-0361): sonora-ui looks for it beside itself.
+install -m 0755 "$(dirname "$ENGINE")/sonora-phone" "$STAGE/sonora-phone"
+echo "staged the engine, sonora-tui and sonora-phone into includes.chroot/usr/local/bin/"
 
 # The graphical interface (ADR-0010) needs Qt, which the engine image lacks, so
 # it is built by tools/build-ui.sh. Staged by default now that stage 2 starts

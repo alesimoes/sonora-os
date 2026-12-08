@@ -19,7 +19,7 @@ int run(int w, int h) {
     CHECK(show_menu(menu));
     if (int rc = check_layout(win, QStringLiteral("setupMenu"), QStringLiteral("setupMenuPanel"),
                               {QStringLiteral("setupLatency"), QStringLiteral("setupIo"), QStringLiteral("setupLoudnessMonitor"), QStringLiteral("setupPreferences"), QStringLiteral("setupWindowConfigs"), QStringLiteral("setupAbout")},
-                              {QStringLiteral("setupSync"), QStringLiteral("setupInterfaces"), QStringLiteral("setupMixAssistant"), QStringLiteral("setupMixAgent")})) return rc;
+                              {QStringLiteral("setupSync"), QStringLiteral("setupInterfaces"), QStringLiteral("setupMixAssistant"), QStringLiteral("setupMixAgent"), QStringLiteral("setupPhone")})) return rc;
     return close_with_escape(win, QStringLiteral("setupMenu"));
 }
 

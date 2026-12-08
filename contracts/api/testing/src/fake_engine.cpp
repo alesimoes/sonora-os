@@ -431,6 +431,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.locate",     "transport.play",           "transport.punch",
         "transport.record",     "transport.return_to_zero", "transport.stop",
         "transport.toggle_play", "transport.toggle_record", "transport.toggle_click",
+        "transport.playback_start", "transport.playback_stop",
         "transport.toggle_count_off", "session.place_recovered", "session.leave_recovered",
         "transport.toggle_loop", "latency.measure", "latency.cancel", "latency.set",
         "transport.toggle_loop_record", "transport.toggle_cycle",
@@ -2348,6 +2349,21 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     if ((id == "transport.play" || id == "transport.toggle_play") && stopped && record_ready_ &&
         !record_requested_) {
         return start();
+    }
+    // ADR-0361 section 3, as engine/control's: never a take, refused while
+    // one runs, waits, or (for start) is record-ready.
+    if (id == "transport.playback_start" || id == "transport.playback_stop") {
+        const bool start_cmd = id == "transport.playback_start";
+        if (mode_ == TransportState::Recording || record_requested_ || (start_cmd && record_ready_)) {
+            why = "a take is running or about to start; the phone cannot play or stop it";
+            return false;
+        }
+        if (start_cmd && measuring_) {
+            why = "a latency measurement is running; play once it has finished";
+            return false;
+        }
+        if (start_cmd) return stopped ? play() : true;
+        return record_ready_ ? true : stop();
     }
     if (id == "transport.play") return stopped ? roll() : true;
     if (id == "transport.toggle_play") return stopped ? roll() : stop();

@@ -45,6 +45,8 @@ Rectangle {
     property var loopBrowser: null
     // The About window's model (ADR-0343); null where it is not wired.
     property var aboutModel: null
+    // Listen on Phone (ADR-0361), set by its host; null where not wired.
+    property var phoneShare: null
     // Remove Unused Audio and Session Trash (ADR-0358), set by their host.
     property var unusedMedia: null
     property var sessionTrash: null
@@ -447,6 +449,17 @@ Rectangle {
         y: body.y + Theme.space6
         z: 8
         sourceComponent: AboutWindow { objectName: "aboutWindow"; about: root.aboutShown; updates: root.updateModel; mover: aboutLoader }
+    }
+
+    // --- Listen on Phone (Setup > Listen on Phone…, ADR-0361) ---
+    Loader {
+        id: phoneLoader
+        objectName: "phoneLoader"
+        active: root.phoneShare !== null
+        x: Math.max(0, (root.width - width) / 2)
+        y: body.y + Theme.space6
+        z: 8
+        sourceComponent: PhoneListenWindow { objectName: "phoneListenWindow"; phone: root.phoneShare; mover: phoneLoader }
     }
 
     // --- the update check's first-run question (ADR-0344), once ---
@@ -1792,6 +1805,7 @@ Rectangle {
         assistantLoader: assistantLoader
         loudnessMonitorLoader: loudnessMonitorLoader
         about: root.aboutShown
+        phone: root.phoneShare
     }
 
     // --- Repeat: the number of copies ------------------------------------------

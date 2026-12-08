@@ -93,6 +93,9 @@ while IFS= read -r f; do
     # tools/agent (sonora-agent-tools, the MCP server; ADR-0337): a CMake module
     # added unconditionally by the root CMakeLists, off the real-time path.
     tools/agent/*) build=1 ;;
+    # phone/ (sonora-phone, ADR-0361): a helper process off the real-time path;
+    # its JACK tap lives in drivers/jack, which the line above marks for RTSan.
+    phone/*) build=1 ;;
     plugins/*|interchange/*|CMakeLists.txt|cmake/*|tools/*.cmake) build=1 ;;
     # Script tests only (tools/micro_targets.py SCRIPT_TESTS): configure, run them.
     packaging/linux/*|tools/lib-packaging-fakes.sh|tools/test-install-script.sh|tools/test-launcher-limits.sh|tools/run-sonora.sh) build=1 ;;

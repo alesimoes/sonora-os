@@ -46,7 +46,7 @@ native_build() {
   forget_pre_m1_tree "$ROOT/build"
   cmake -S "$ROOT" -B "$ROOT/build" -DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL="$CHANNEL"
   if [[ "$STAGE_ONLY" == 1 ]]; then
-    cmake --build "$ROOT/build" -j"$(nproc)" --target sonora-engine sonora-tui sonora-ctl
+    cmake --build "$ROOT/build" -j"$(nproc)" --target sonora-engine sonora-tui sonora-ctl sonora-phone
     return
   fi
   cmake --build "$ROOT/build" -j"$(nproc)"
@@ -119,7 +119,7 @@ fi
   [[ "$SONORA_STAGE_ONLY" != 1 ]] || channel=image
   cmake -S . -B "$B" -DCMAKE_BUILD_TYPE=Release -DSONORA_CHANNEL="$channel"
   if [[ "$SONORA_STAGE_ONLY" == 1 ]]; then
-    cmake --build "$B" -j"$SONORA_JOBS" --target sonora-engine sonora-tui sonora-ctl
+    cmake --build "$B" -j"$SONORA_JOBS" --target sonora-engine sonora-tui sonora-ctl sonora-phone
     exit 0
   fi
   cmake --build "$B" -j"$SONORA_JOBS"

@@ -203,7 +203,11 @@ inline constexpr Exclusion kCommandExclusions[] = {
     {"loudness.monitor.source", "view_only",
      "Chooses which strip the operator's loudness monitor shows, not the session."},
     {"loudness.monitor.reset", "view_only",
-     "Chooses which strip the operator's loudness monitor shows, not the session."},    {"session.unused.scan", "system",
+     "Chooses which strip the operator's loudness monitor shows, not the session."},
+    {"transport.playback_start", "system",
+     "The phone listener's play (ADR-0361); the agent rolls with transport.play."},
+    {"transport.playback_stop", "system",
+     "The phone listener's stop (ADR-0361); the agent stops with transport.stop."},    {"session.unused.scan", "system",
      "Reads which session audio files no reader uses; only the operator's dialog asks it."},
     {"session.unused.page", "system",
      "Reads which session audio files no reader uses; only the operator's dialog asks it."},
@@ -287,7 +291,7 @@ inline constexpr OpEffect kOpEffects[] = {
 // id is in neither list until someone decides, and the coverage test fails.
 inline constexpr const char* kHarmlessCommands[] = {
     "transport.play", "transport.stop", "transport.toggle_play", "transport.record",
-    "transport.record_ready", "transport.toggle_record", "transport.punch",
+    "transport.playback_start", "transport.playback_stop", "transport.record_ready", "transport.toggle_record", "transport.punch",
     "transport.return_to_zero", "transport.locate", "transport.go_to_end", "transport.rewind",
     "transport.fast_forward", "transport.toggle_loop", "transport.toggle_loop_record",
     "transport.toggle_cycle", "transport.cycle_selection", "transport.punch_selection",

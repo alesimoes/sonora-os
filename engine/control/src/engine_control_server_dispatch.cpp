@@ -178,8 +178,10 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
              (r.command == "transport.play" || r.command == "transport.toggle_play") &&
              session_.transport().state() == TransportState::Stopped &&
              !playback_->play_requested() && !playback_->record_requested());
-        if (takes && session_.latency_probe().running()) {
-            reply(from, r.seq, DispatchResult::Failed, kMeasuringRefusal);
+        const bool phone_play = r.command == "transport.playback_start";
+        if ((takes || phone_play) && session_.latency_probe().running()) {
+            reply(from, r.seq, DispatchResult::Failed,
+                  takes ? kMeasuringRefusal : "a latency measurement is running; play once it has finished");
             return;
         }
         // A Save As copy is not paced by checkpoints (exFAT has no hard
@@ -199,11 +201,12 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         // stop or a take withdraws it. Record never waits: capture is
         // pre-insert.
         const bool would_play = !takes &&
-                                (r.command == "transport.play" || r.command == "transport.toggle_play") &&
+                                (r.command == "transport.play" || r.command == "transport.toggle_play" ||
+                                 (phone_play && !record_ready_)) &&
                                 session_.transport().state() == TransportState::Stopped &&
                                 !playback_->play_requested() && !playback_->record_requested();
         if (!held_plays_.empty()) {
-            if (r.command == "transport.play") {
+            if (r.command == "transport.play" || phone_play) {
                 // Pressed again while one waits: both answered together.
                 held_plays_.push_back({from, r.seq, r.command, ctx});
                 return;
@@ -216,7 +219,10 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 reply(from, r.seq, DispatchResult::Ok, "");
                 return;
             }
-            if (r.command == "transport.stop" || starts_a_take(r.command)) release_plays(true);
+            if (r.command == "transport.stop" || r.command == "transport.playback_stop" ||
+                starts_a_take(r.command)) {
+                release_plays(true);
+            }
             // Ready, the waiting play would become a take nobody asked for.
             if (r.command == "transport.record_ready" && !held_plays_.empty()) {
                 reply(from, r.seq, DispatchResult::Failed,
