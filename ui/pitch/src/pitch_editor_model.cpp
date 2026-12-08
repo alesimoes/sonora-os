@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Opening, the key, selection and the drag. The inspector's edits are in
-// pitch_note_edits.cpp, Apply and its reply in pitch_apply.cpp.
+// Opening, the key and the drag. Selection is in pitch_selection.cpp, undo in
+// pitch_history.cpp, the inspector's edits in pitch_note_edits.cpp, Apply and its reply in pitch_apply.cpp.
 #include "sonora/ui_pitch/pitch_editor_model.h"
 
 #include <algorithm>
@@ -17,8 +17,9 @@ void PitchEditorModel::reset_session() {
     region_ = PitchRegion{};
     analysis_ = pitch::VoiceAnalysis{};
     notes_.clear();
-    selected_ = -1;
+    selection_.clear();
     drag_index_ = -1;
+    forget_history();
     snap_mode_ = SnapMode::Scale;
     key_ = 0;
     scale_ = pitch::Scale::Chromatic;
@@ -117,17 +118,23 @@ bool PitchEditorModel::edited() const {
                        [](const EditNote& n) { return changes_sound(n.tune); });
 }
 
-bool PitchEditorModel::select(int index) {
-    if (index < -1 || index >= int(notes_.size())) return false;
-    selected_ = index;
-    return true;
-}
-
 bool PitchEditorModel::begin_drag(int index, std::string& why) {
     if (!editable(why)) return false;
-    if (!select(index) || index < 0) return refuse(why, "pitch: there is no note there to drag");
+    if (index < 0 || index >= int(notes_.size())) {
+        return refuse(why, "pitch: there is no note there to drag");
+    }
+    end_drag();
+    if (selection_.contains(index)) {
+        selection_.add(index);
+    } else {
+        selection_.only(index);
+    }
+    drag_origins_.clear();
+    for (const int i : selection_.indices()) {
+        drag_origins_.emplace_back(i, sounding_cents(notes_[std::size_t(i)]));
+    }
     drag_index_ = index;
-    drag_origin_ = sounding_cents(notes_[std::size_t(index)]);
+    begin_gesture();
     return true;
 }
 
@@ -136,16 +143,24 @@ bool PitchEditorModel::drag_to(double delta_cents, std::string& why) {
     if (!std::isfinite(delta_cents)) return refuse(why, "pitch: the drag is not a number of cents");
     // A press that never moved is a selection, not an edit.
     if (delta_cents == 0.0) return true;
-    place(notes_[std::size_t(drag_index_)], snapped(drag_origin_ + delta_cents));
+    double grabbed = 0.0;
+    for (const auto& [i, origin] : drag_origins_) {
+        if (i == drag_index_) grabbed = origin;
+    }
+    // One shift for all, no further than the least movable note can go.
+    double shift = snapped(grabbed + delta_cents) - grabbed;
+    for (const auto& [i, origin] : drag_origins_) {
+        const auto [lo, hi] = reach(notes_[std::size_t(i)]);
+        shift = std::clamp(shift, std::min(0.0, lo - origin), std::max(0.0, hi - origin));
+    }
+    for (const auto& [i, origin] : drag_origins_) place(notes_[std::size_t(i)], origin + shift);
     return true;
 }
 
 // Puts the note on `target_cents`, never further from what was sung than the
 // render can reach.
 void PitchEditorModel::place(EditNote& n, double target_cents) {
-    const double reach = pitch::kRenderMaxCents;
-    const double lo = std::max(std::ceil(n.sung_cents - reach), double(api::kTuneTargetMin));
-    const double hi = std::min(std::floor(n.sung_cents + reach), double(api::kTuneTargetMax));
+    const auto [lo, hi] = reach(n);
     n.tune.target_cents = int(std::lround(std::clamp(target_cents, lo, hi)));
     n.tune.correction_pct = 100;
     n.placed = true;

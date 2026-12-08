@@ -58,7 +58,7 @@ bool PitchEditorModel::apply(std::string& why) {
     if (seq == 0) return refuse(why, reason.empty() ? "pitch: the edit could not be sent" : reason);
     last_argument_ = argument;
     pending_seq_ = seq;
-    drag_index_ = -1;
+    close_gestures();
     status_ = "Tuning " + std::to_string(edits.notes.size()) +
               (edits.notes.size() == 1 ? " note" : " notes") + " of " + region_.name + "...";
     return true;
@@ -68,6 +68,7 @@ void PitchEditorModel::on_reply(uint64_t seq, bool ok, const std::string& messag
     if (seq == 0 || seq != pending_seq_) return;
     pending_seq_ = 0;
     if (ok) {
+        forget_history();
         status_ = "Applied. Press Play to hear it; Undo brings the take back";
         return;
     }

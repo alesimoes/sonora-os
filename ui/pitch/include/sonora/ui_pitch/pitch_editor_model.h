@@ -22,6 +22,7 @@
 #include "sonora/pitch/plan.h"
 #include "sonora/pitch/target_contour.h"
 #include "sonora/ui_pitch/edit_note.h"
+#include "sonora/ui_pitch/note_selection.h"
 #include "sonora/ui_pitch/pitch_engine.h"
 
 namespace sonora::ui_pitch {
@@ -41,6 +42,9 @@ enum class NoteField {
     Delay,       // added vibrato, ms
     Attack,      // added vibrato, ms
 };
+
+// The note's value of one dial.
+double field_value(const api::TuneNote& n, NoteField field);
 
 // The dial's name in the panel's signal: "centre", "drift", ...
 bool note_field(const std::string& name, NoteField& out);
@@ -91,15 +95,31 @@ public:
     const EditNote& note(std::size_t i) const { return notes_[i]; }
     bool edited() const;
 
-    int selected() const { return selected_; }
-    // -1 clears the selection; any other index outside the notes is refused.
+    // The primary note of the selection, or -1.
+    int selected() const { return selection_.primary(); }
+    const NoteSelection& selection() const { return selection_; }
+    bool is_selected(int index) const { return selection_.contains(index); }
+    // That note alone. -1 clears; any other index outside the notes is refused.
     bool select(int index);
+    bool toggle_selected(int index);   // Ctrl-click
+    bool extend_selection(int index);  // Shift-click
+    // `base` and these: a box dragged over the notes.
+    void select_many(const std::vector<int>& indices, const NoteSelection& base);
+    bool select_all(std::string& why);
+    // The selected notes do not agree on this dial.
+    bool mixed(NoteField field) const;
+    std::size_t with_added_vibrato() const;  // of the selected
 
-    // A vertical drag of note `index`: drag_to moves its target from where the
-    // drag began, snapped as snap_mode() says.
+    // A vertical drag of note `index`, and of the whole selection when it is
+    // part of one: the dragged note snaps as snap_mode() says and the others
+    // move by the same amount, so the intervals stay.
     bool begin_drag(int index, std::string& why);
     bool drag_to(double delta_cents, std::string& why);
-    void end_drag() { drag_index_ = -1; }
+    void end_drag() {
+        if (drag_index_ < 0) return;
+        drag_index_ = -1;
+        end_gesture();
+    }
     bool dragging() const { return drag_index_ >= 0; }
 
     SnapMode snap_mode() const { return snap_mode_; }
@@ -116,9 +136,16 @@ public:
     // half of the drift kept and the vibrato as it is.
     bool correct_all(std::string& why);
 
-    // The selected note.
+    // Calls between these are one undo step: a turn of a dial.
+    void begin_gesture();
+    void end_gesture();
+    bool can_undo_edit() const { return !history_.empty(); }
+    bool undo_edit(std::string& why);
+
+    // Every selected note; split and join_next take exactly one.
     bool set_value(NoteField field, double value, std::string& why);
     bool nudge(int semitones, std::string& why);
+    // On for every selected note that lacks it; off when all have it.
     bool toggle_added_vibrato(std::string& why);
     // Cuts the selected note at `frame` (its middle when outside it).
     bool split(std::size_t frame, std::string& why);
@@ -146,7 +173,10 @@ public:
 private:
     bool refuse(std::string& why, const std::string& text);
     bool editable(std::string& why);
-    bool selected_note(std::string& why);
+    bool has_selection(std::string& why);
+    bool one_selected(std::string& why);
+    void close_gestures();
+    void forget_history();
     void changed() { target_stale_ = true; }
     void choose_key(const pitch::KeyEstimate& estimate);
     void place(EditNote& n, double target_cents);
@@ -160,9 +190,17 @@ private:
     PitchRegion region_;
     pitch::VoiceAnalysis analysis_;
     std::vector<EditNote> notes_;
-    int selected_ = -1;
+    NoteSelection selection_;
     int drag_index_ = -1;
-    double drag_origin_ = 0.0;
+    // Where each selected note sounded when the drag began.
+    std::vector<std::pair<int, double>> drag_origins_;
+    struct Step {
+        std::vector<EditNote> notes;
+        NoteSelection selection;
+    };
+    std::vector<Step> history_;
+    Step before_;
+    int gesture_depth_ = 0;
     SnapMode snap_mode_ = SnapMode::Scale;
     int key_ = 0;
     pitch::Scale scale_ = pitch::Scale::Chromatic;

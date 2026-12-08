@@ -27,10 +27,14 @@ Item {
     property var resultCurves: []
     // ruler_rows(): { y, h, name, black }
     property var rows: []
-    // The selected note, or { none: true }: { name, found, shift, centre,
-    // drift, vibrato, transition, formant, gain, added, rate, depth, delay,
-    // attack } with each dial's value in its own unit.
+    // The selection, or { none: true }: { count, name, found, shift,
+    // shiftMixed, centre, drift, vibrato, transition, formant, gain, added,
+    // vibratoCount, rate, depth, delay, attack, mixed } with each dial's value
+    // (the primary note's) in its own unit and mixed[dial] where they differ.
     property var inspector: ({ none: true })
+    // The box being dragged over the notes: { x, y, w, h }, or empty.
+    property var selectionBox: ({})
+    property bool canUndoEdit: false
     property var keyNames: []
     property var scaleNames: []
     property int snapMode: 2    // 0 off, 1 semitone, 2 scale
@@ -45,10 +49,14 @@ Item {
     readonly property int canvasWidth: 780
     readonly property int canvasHeight: 450
 
-    signal pressedAt(real x, real y)
-    signal draggedBy(real dy)
+    signal pressedAt(real x, real y, int modifiers)
+    signal draggedBy(real dx, real dy)
     signal released()
     signal valueMoved(string field, real value)
+    signal gestureBegan()
+    signal gestureEnded()
+    signal selectAllClicked()
+    signal undoEditClicked()
     signal addVibratoClicked()
     signal nudged(int semitones)
     signal splitClicked()
@@ -153,7 +161,7 @@ Item {
                 visible: pitchPanel.available
                 width: parent.width
                 text: pitchPanel.warning.length > 0 ? pitchPanel.warning
-                    : "Drag a note up or down, or press Correct to key. Apply makes a tuned copy to listen to; your take is never changed."
+                    : "Drag a note up or down. All, Ctrl-click or a dragged box selects several to edit at once. Apply makes a tuned copy to listen to; your take is never changed."
                 color: pitchPanel.warning.length > 0 ? Theme.caution : Theme.textTertiary
                 elide: Text.ElideRight
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }

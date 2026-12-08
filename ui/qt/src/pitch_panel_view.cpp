@@ -64,16 +64,36 @@ QVariantMap inspector(const PitchEditorModel& m) {
     const auto named = [](double cents) {
         return QString::fromStdString(ui_pitch::note_name(cents) + " " + ui_pitch::cents_off_label(cents));
     };
-    out.insert(QStringLiteral("name"), named(ui_pitch::sounding_cents(n)));
+    const int count = int(m.selection().size());
+    out.insert(QStringLiteral("count"), count);
+    out.insert(QStringLiteral("name"), count > 1 ? QStringLiteral("%1 notes").arg(count)
+                                                 : named(ui_pitch::sounding_cents(n)));
     out.insert(QStringLiteral("found"), named(n.sung_cents));
-    out.insert(QStringLiteral("shift"), ui_pitch::sounding_cents(n) - n.sung_cents);
+    const double shift = ui_pitch::sounding_cents(n) - n.sung_cents;
+    out.insert(QStringLiteral("shift"), shift);
+    bool shift_mixed = false;
+    for (const int i : m.selection().indices()) {
+        const ui_pitch::EditNote& other = m.note(std::size_t(i));
+        shift_mixed = shift_mixed ||
+                      std::fabs(ui_pitch::sounding_cents(other) - other.sung_cents - shift) >= 0.5;
+    }
+    out.insert(QStringLiteral("shiftMixed"), shift_mixed);
+    QVariantMap mixed;
+    for (const char* dial : {"centre", "drift", "vibrato", "transition", "formant", "gain", "rate",
+                             "depth", "delay", "attack"}) {
+        ui_pitch::NoteField field;
+        if (ui_pitch::note_field(dial, field)) mixed.insert(QLatin1String(dial), m.mixed(field));
+    }
+    out.insert(QStringLiteral("mixed"), mixed);
     out.insert(QStringLiteral("centre"), t.correction_pct);
     out.insert(QStringLiteral("drift"), t.drift_pct);
     out.insert(QStringLiteral("vibrato"), t.vibrato_pct);
     out.insert(QStringLiteral("transition"), t.transition_ms);
     out.insert(QStringLiteral("formant"), t.formant_cents);
     out.insert(QStringLiteral("gain"), t.gain_db);
-    out.insert(QStringLiteral("added"), t.vibrato_rate_hz > 0.0);
+    const int with_vibrato = int(m.with_added_vibrato());
+    out.insert(QStringLiteral("vibratoCount"), with_vibrato);
+    out.insert(QStringLiteral("added"), with_vibrato == count);
     out.insert(QStringLiteral("rate"), t.vibrato_rate_hz);
     out.insert(QStringLiteral("depth"), t.vibrato_depth_cents);
     out.insert(QStringLiteral("delay"), t.vibrato_delay_ms);
@@ -122,6 +142,7 @@ void show_pitch_model(QQuickItem* panel, const PitchEditorModel& m,
     panel->setProperty("keyNote", QString::fromStdString(m.key_note()));
     panel->setProperty("amount", m.amount());
     panel->setProperty("canEdit", can_edit);
+    panel->setProperty("canUndoEdit", m.can_undo_edit());
     panel->setProperty("canApply", can_edit && m.capability().available && m.edited());
 }
 

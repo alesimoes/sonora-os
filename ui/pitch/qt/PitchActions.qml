@@ -15,7 +15,7 @@ Item {
         visible: pitchPanel.available
         SButton { objectName: "pitchZoomOut"; text: "Zoom -"; onClicked: pitchPanel.zoomClicked(-1) }
         SButton { objectName: "pitchZoomIn"; text: "Zoom +"; onClicked: pitchPanel.zoomClicked(1) }
-        SButton { objectName: "pitchShowAll"; text: "All"; onClicked: pitchPanel.showAllClicked() }
+        SButton { objectName: "pitchShowAll"; text: "Fit"; tip: "Show the whole take"; onClicked: pitchPanel.showAllClicked() }
         Item { width: Theme.space3; height: 1 }
         SButton {
             objectName: "pitchPlay"
@@ -25,6 +25,13 @@ Item {
             onClicked: pitchPanel.playClicked()
         }
         SButton { objectName: "pitchStop"; text: "Stop"; implicitWidth: 64; onClicked: pitchPanel.stopClicked() }
+        SButton {
+            objectName: "pitchUndoEdit"
+            text: "Undo edit"
+            tip: "Take back the last change to the notes, before Apply"
+            available: pitchPanel.canEdit && pitchPanel.canUndoEdit
+            onClicked: if (available) pitchPanel.undoEditClicked()
+        }
         SButton {
             objectName: "pitchUndo"
             visible: pitchPanel.undoText.length > 0

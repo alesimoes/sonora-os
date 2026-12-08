@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>
+#include <utility>
 #include <vector>
 
 #include "sonora/api/pitch_tune.h"
@@ -27,6 +28,10 @@ api::TuneNote untouched_tune(std::size_t start, std::size_t end);
 bool changes_sound(const api::TuneNote& n);
 // Where the note's centre sounds: sung + correction * (target - sung).
 double sounding_cents(const EditNote& n);
+
+// The lowest and highest target the render can take this note to.
+std::pair<double, double> reach(const EditNote& n);
+bool same_note(const EditNote& a, const EditNote& b);
 
 // The degree of `key` and `scale` nearest `cents`.
 double nearest_degree(double cents, int key, pitch::Scale scale);
