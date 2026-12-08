@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <string>
@@ -84,7 +85,13 @@ public:
             error = "no such file slot";
             return false;
         }
-        return target_slot_.load(path, error);
+        // Cleared before the slot publishes its neutral shape, so render()
+        // never steers to that shape for a block; set only once a file's
+        // shape is published.
+        if (path.empty()) has_file_.store(false, std::memory_order_release);
+        if (!target_slot_.load(path, error)) return false;
+        if (!path.empty()) has_file_.store(true, std::memory_order_release);
+        return true;
     }
     std::string path(std::uint32_t) const override { return target_slot_.path(); }
 
@@ -176,7 +183,10 @@ private:
         if (profile_count_ == 0) return ProfileRt{};
         const auto index = std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), profile_count_ - 1);
         ProfileRt p = profiles_[index];
-        if (value(kTarget) > 0.5f) {
+        // Target on File with no file loaded steers to the profile, not to
+        // the slot's neutral (pink) shape: a session saved on File with an
+        // empty slot sounded unlike its profile (owner report, 2026-12-08).
+        if (value(kTarget) > 0.5f && has_file_.load(std::memory_order_acquire)) {
             finisher::BandArray shape;
             if (target_slot_.read(shape)) p.target_db = shape;
             else p.target_db = keep.target_db;
@@ -295,6 +305,7 @@ private:
     double level_mix_ = 0.0;
 
     tonaltrim::TargetSlot target_slot_;
+    std::atomic<bool> has_file_{false};  // set by load() (control thread), read in render()
     std::array<ProfileRt, finisher::kMaxProfiles> profiles_{};
     std::uint32_t profile_count_ = 0;
     ProfileRt from_, goal_, cur_;

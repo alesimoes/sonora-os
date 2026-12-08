@@ -9,9 +9,10 @@
 // a user or a test supplies.
 //
 // The master curves fall below pink noise from 100 Hz up, by the slope each
-// profile names (-1.3 to -3.9 dB/octave re pink over 100 Hz - 10 kHz) and
+// profile names (-0.3 to -2.9 dB/octave re pink over 100 Hz - 10 kHz) and
 // faster above 4 kHz: slopes from a corpus of Creative-Commons tracks
 // (brain/research/modern-master-spectral-targets.md, ADR-0356 decision 8),
+// each moved 1.0 dB/octave brighter by the owner's listening (decision 13),
 // the contour shape from Pestana et al. (AES 135, 2013). Confidence is
 // medium for Balanced, Rock and Bright and low for the rest (each profile's
 // `source` says so); the low end, the Side targets and the compressors are

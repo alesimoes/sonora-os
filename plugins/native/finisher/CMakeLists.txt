@@ -98,6 +98,12 @@ target_include_directories(test_native_finisher_reprepare PRIVATE ${_finisher_te
 target_link_libraries(test_native_finisher_reprepare PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_reprepare COMMAND test_native_finisher_reprepare)
 
+# Target on File with no file loaded is the profile, fresh or switched live.
+add_executable(test_native_finisher_target_file tests/test_target_file.cpp)
+target_include_directories(test_native_finisher_target_file PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_target_file PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_target_file COMMAND test_native_finisher_target_file)
+
 # The ADR-0011 3.5 CPU figure is a tool run by hand (wall clock); ctest only
 # keeps it building and running.
 add_executable(bench_native_finisher tests/bench_finisher.cpp)

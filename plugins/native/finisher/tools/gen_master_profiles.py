@@ -32,13 +32,22 @@ PINK = 10 * math.log10(2)      # 3.0103 dB/oct, magnitude spectrum of pink noise
 OCT = 20 * math.log10(2)       # a log-log slope of -1 is -6.0206 dB/oct
 
 # profile id -> (target slope re pink dB/oct on 1/6-octave points, confidence, corpus used)
+# Owner correction (2026-12-08, ADR-0356 decision 13): every slope 1.0 dB/oct
+# brighter. The basis is the owner's listening: on his mix the decision 8
+# slopes (corpus figures moved toward -9 LUFS and shrunk toward the old
+# values) came out bass-heavy, darker than the neutral pink target he
+# already heard as too much bass. The corpus cannot pin a slope within
+# 0.5-1 dB/oct (research note sections 4 and 6), so the move stays inside
+# what it allows. One shift for all keeps every pairwise distance (decision
+# 9) and the genre ordering.
+BRIGHTER = 1.0
 SLOPE = {
-    "balanced":   (-2.00, "medium", "pop and loud half of the corpus"),
-    "warm":       (-3.20, "low", "soul/jazz/blues, std 3.4 dB/oct: too wide to move"),
-    "bright":     (-1.30, "medium", "hip-hop"),
-    "acoustic":   (-3.90, "low", "folk, 6 LU quieter than the rest"),
-    "electronic": (-1.60, "low", "corpus 2.4-2.8 darker but mostly ambient; kept near the old value"),
-    "rock":       (-2.40, "medium", "rock"),
+    "balanced":   (-2.00 + BRIGHTER, "medium", "pop and loud half of the corpus, +1.0 dB/oct owner correction"),
+    "warm":       (-3.20 + BRIGHTER, "low", "soul/jazz/blues, std 3.4 dB/oct: too wide to move, +1.0 dB/oct owner correction"),
+    "bright":     (-1.30 + BRIGHTER, "medium", "hip-hop, +1.0 dB/oct owner correction"),
+    "acoustic":   (-3.90 + BRIGHTER, "low", "folk, 6 LU quieter than the rest, +1.0 dB/oct owner correction"),
+    "electronic": (-1.60 + BRIGHTER, "low", "corpus 2.4-2.8 darker but mostly ambient, +1.0 dB/oct owner correction"),
+    "rock":       (-2.40 + BRIGHTER, "medium", "rock, +1.0 dB/oct owner correction"),
 }
 # profile id -> what is ours: low-end points re 100 Hz, band limits, Side-over-
 # Mid targets (dB per band on SIDE_HZ) and the compressor's law.
