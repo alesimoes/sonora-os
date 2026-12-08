@@ -25,7 +25,7 @@ KNOWN="${SONORA_DEPS_KNOWN:-$SELF/module-deps.known}"
 # Drop-in allow files, same format: a feature adds its edges in its own file
 # while module-deps.allow is held by another one.
 ALLOW_D="${SONORA_DEPS_ALLOW_D:-$SELF/module-deps.d}"
-TOPS=(common contracts engine drivers ui plugins interchange assistant)
+TOPS=(common contracts engine drivers ui plugins interchange assistant phone)
 
 # A module is its first two path components; plugins/native/* is one group
 # because its processors share an SDK by design.
@@ -69,10 +69,13 @@ scan() {
             # Sonora has no network code (ADR-0332): no TLS, HTTP or DNS
             # headers anywhere. sys/socket.h stays for local IPC (AF_UNIX):
             # the platform edge and the plug-in sandbox may, and any tests/
-            # directory, for loopback.
-            if (h ~ /^(openssl|curl)\// || h ~ /^(netdb\.h|arpa\/inet\.h|netinet\/)/)
+            # directory, for loopback. The one exception is phone/app, the
+            # LAN listening helper (ADR-0361): IPv4 sockets, no TLS or DNS.
+            if (h ~ /^(openssl|curl)\// || h ~ /^netdb\.h/)
                 print "vendor: " f " includes <" h "> (Sonora has no network code, ADR-0332)"
-            else if (h == "sys/socket.h" && f !~ /\/tests\// && m != "common/platform" && m != "plugins/host")
+            else if (h ~ /^(arpa\/inet\.h|netinet\/)/ && m != "phone/app")
+                print "vendor: " f " includes <" h "> (Sonora has no network code, ADR-0332; only phone/app, ADR-0361)"
+            else if (h == "sys/socket.h" && f !~ /\/tests\// && m != "common/platform" && m != "plugins/host" && m != "phone/app")
                 print "vendor: " f " includes <" h "> (sockets only in common/platform and plugins/host)"
             if ((h in owner) && owner[h] != m) print m " -> " owner[h]
         }'
