@@ -19,6 +19,7 @@ class QProcessPhone final : public PhoneProcess {
 public:
     QProcessPhone();
     void start(const QString& program, const QStringList& arguments) override;
+    void write_line(const QString& line) override { process_.write(line.toUtf8() + '\n'); }
     void close_input() override { process_.closeWriteChannel(); }
     void kill() override { process_.kill(); }
     bool running() const override { return process_.state() != QProcess::NotRunning; }

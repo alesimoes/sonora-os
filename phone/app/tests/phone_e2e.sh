@@ -3,7 +3,8 @@
 # helper as separate processes, the helper bound to loopback with a test tone
 # instead of JACK. The page, the state, play and stop, the PCM stream; during
 # a take play and stop leave it recording; a wrong token is a 404; closing the
-# helper's stdin ends it and frees the port. Waits are bounded by attempts.
+# helper's stdin ends it and frees the port. The address survives a restart,
+# kept in a 0600 file, until NEW-ADDRESS on stdin replaces it. Waits are bounded by attempts.
 #
 #   phone_e2e.sh ENGINE PHONE CTL SCRATCH_DIR
 set -u
@@ -20,6 +21,7 @@ mkdir -p "$DIR/home" "$DIR/sessions"
 RUN="$(mktemp -d "${TMPDIR:-/tmp}/sonora-phone.XXXXXX")"
 SOCK="$RUN/engine.sock"
 export HOME="$DIR/home" XDG_RUNTIME_DIR="$RUN"
+unset XDG_CONFIG_HOME
 PORT=$((20000 + $$ % 20000))
 
 "$ENGINE" --backend fake --tracks 2 --headless --no-memlock --rate 48000 \
@@ -131,6 +133,16 @@ kill -0 "$PHONE_PID" 2>/dev/null && fail "the helper outlived its stdin"
 wait "$PHONE_PID" 2>/dev/null
 PHONE_PID=""
 start_phone || fail "the port was not free after the helper left"
+[[ "$(sed -n 's/^READY url=//p' "$DIR/phone.out")" == "$URL" ]] || fail "the address changed on restart"
+TOKEN_FILE="$HOME/.config/sonora/phone-token"
+[[ "$(stat -c %a "$TOKEN_FILE")" == 600 ]] || fail "the kept secret is not 0600"
+echo NEW-ADDRESS >&4
+for _ in $(seq 1 100); do [[ "$(grep -c '^READY url=' "$DIR/phone.out")" == 2 ]] && break; sleep 0.05; done
+NEW_URL="$(sed -n 's/^READY url=//p' "$DIR/phone.out" | tail -1)"
+[[ "$NEW_URL" != "$URL" ]] || fail "no new address"
+[[ "$(http GET "$BASE" | status_of)" == 404 ]] || fail "the old address still answers"
+[[ "$(http GET "/${NEW_URL##*/}" | status_of)" == 200 ]] || fail "the new address does not answer"
+[[ "$(cat "$TOKEN_FILE")" == "${NEW_URL##*/}" ]] || fail "the new address was not kept"
 exec 4>&-
 for _ in $(seq 1 100); do kill -0 "$PHONE_PID" 2>/dev/null || break; sleep 0.05; done
 PHONE_PID=""

@@ -10,8 +10,8 @@ taps `sonora:out_1/out_2` as an ordinary JACK client on PipeWire, reads
 transport state from the engine's control socket, and plays or stops through
 two new commands that the engine itself refuses whenever a take is running,
 pending or armed to start. No change to the real-time path. Off by default,
-never persisted, a new 128-bit token each time it is switched on, dies with
-the interface. Linux only.
+the switch never persisted, a 128-bit token kept per machine until "New
+address" (section 8), dies with the interface. Linux only.
 
 ## Context
 
@@ -112,8 +112,8 @@ no automatic restart. The switch is not saved: every launch starts off.
   tun) are skipped. No private address: refuse to start and say so.
 - Accept only peers inside that interface's subnet.
 - Token: 16 random bytes from `getrandom`, 32 hex characters, first path
-  segment, constant-time compare, made by the helper (never on argv, never in
-  a file or log). New on every switch-on, so switching off revokes it.
+  segment, constant-time compare, made by the helper (never on argv or in a
+  log; kept in a 0600 file, section 8).
 - `Host` must equal `address:port` (DNS rebinding).
 - GET (`/`, `/state`, `/pcm`) changes nothing. Play and stop are POST, need
   header `X-Sonora: 1`, and `Origin`, when present, must equal our own. No
@@ -150,6 +150,33 @@ absent.
 - **Play and stop replies.** POST `/play` and `/stop` send the command and
   answer with the current `/state` line at once, without waiting for the
   engine's reply; the page sees the outcome on its next state poll (1 s).
+
+### 8. Amendment (2026-12-08): the page manages itself
+
+Asked for by the owner after using the first build.
+
+- **Delay is calculated, then held.** The page measures arrival lateness for
+  3 s (playing at 80 ms), takes its 99th percentile plus the read's length
+  plus 20 ms, bounded to 50 to 500 ms, and holds it. It steps up 40 ms after
+  two underruns within 30 s and never comes down except on a new connection.
+  Clock drift is held by 0.5 % resampling; a larger backlog is cut with a
+  4 ms crossfade. No slider: Settings offers Automatic (default), Low, Medium
+  and High (60, 120, 250 ms), all of which step up the same way.
+- **Server delay.** Blocks of 256 frames (were 1024), a 5 ms loop (was 10),
+  `TCP_NODELAY` and a 32 KiB send buffer on the stream.
+- **Meters.** BS.1770 short-term and integrated loudness and sample peak,
+  computed in the page from the received samples.
+- **App style.** Full screen on the first tap, a web app manifest and icon on
+  two more GET routes (`manifest-src 'self'` added to the policy). No HTTPS.
+- **The token persists** (replaces "new on every switch-on" in section 5 and
+  reverses the rejected alternative below): a home-screen shortcut is useless
+  if the address changes. It is kept in
+  `$XDG_CONFIG_HOME/sonora/phone-token`, mode 0600; a file others could read,
+  or that is not a token, is replaced. "New address" in the window writes
+  `NEW-ADDRESS` to the helper's stdin: new token, every connection dropped,
+  `READY` again. The cost is the one the alternative named: a phone that ever
+  had the address can listen again while the switch is on, until "New
+  address". The switch is still off at every launch.
 
 ## Rationale
 
@@ -189,7 +216,7 @@ only the control thread sees Record and Stop in one order.
   to click through them and add nothing against an attacker who can also
   present one.
 - **A persistent token.** A bookmark keeps working, and so does any phone
-  that ever saw the QR.
+  that ever saw the QR. (Accepted later with "New address"; section 8.)
 - **libqrencode.** Fine licence (LGPL), but a new build and runtime package
   in every image and CI container for two source files' worth of work.
 

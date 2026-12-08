@@ -4,6 +4,7 @@ add_executable(sonora-phone
   src/main.cpp
   src/http_server.cpp
   src/system_net.cpp
+  src/token_store.cpp
   src/audio_taps.cpp)
 target_link_libraries(sonora-phone PRIVATE sonora_phone_core sonora_client sonora_jack_tap)
 install(TARGETS sonora-phone RUNTIME DESTINATION bin)

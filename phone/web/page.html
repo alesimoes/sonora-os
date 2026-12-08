@@ -1,37 +1,60 @@
 <!doctype html>
 <html lang="en">
+<head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#121417">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Sonora">
 <title>Sonora</title>
 <style>
   :root { --window:#121417; --panel:#1a1d22; --raised:#252930; --sunken:#0d0f12; --border:#2a2f36;
           --strong:#3a4048; --text:#e8ebef; --dim:#a3abb5; --faint:#7c8590; --accent:#3fc1b0;
           --record:#f0524f; --yellow:#f2c14e; --green:#4cc38a; }
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  [hidden] { display:none !important; }
+  html { background:var(--window); }
   body { margin:0; background:var(--window); color:var(--text); font-family:system-ui,-apple-system,sans-serif;
          user-select:none; -webkit-user-select:none; }
   .app { max-width:440px; margin:0 auto; min-height:100vh; min-height:100dvh; display:flex; flex-direction:column;
-         gap:12px; padding:calc(14px + env(safe-area-inset-top)) 14px calc(14px + env(safe-area-inset-bottom)); }
-  header { display:flex; align-items:center; justify-content:space-between; }
-  .brand { display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:4px; font-size:15px; }
+         gap:10px; padding:calc(12px + env(safe-area-inset-top)) calc(14px + env(safe-area-inset-right))
+         calc(12px + env(safe-area-inset-bottom)) calc(14px + env(safe-area-inset-left)); }
+  button { font:inherit; color:inherit; cursor:pointer; }
+  header { display:flex; align-items:center; gap:8px; }
+  .brand { display:flex; align-items:center; gap:9px; font-weight:700; letter-spacing:4px; font-size:15px;
+           margin-right:auto; }
   .brand svg { width:24px; height:24px; fill:var(--accent); }
-  .pill { display:flex; align-items:center; gap:7px; font-size:12px; color:var(--dim); background:var(--panel);
+  .pill { display:flex; align-items:center; gap:7px; white-space:nowrap; font-size:12px; color:var(--dim); background:var(--panel);
           border:1px solid var(--border); border-radius:99px; padding:5px 12px; }
   .dot { width:8px; height:8px; border-radius:50%; background:var(--faint); }
   .rolling .dot { background:var(--green); box-shadow:0 0 8px var(--green); }
   .recording .dot { background:var(--record); box-shadow:0 0 8px var(--record); }
+  #gear { font-size:12px; color:var(--dim); background:var(--panel); border:1px solid var(--border);
+          border-radius:99px; padding:5px 12px; }
   .card { background:var(--panel); border:1px solid var(--border); border-radius:12px; }
 
-  .counter { padding:14px 12px 12px; text-align:center; background:var(--sunken); }
-  #time { font-family:ui-monospace,"SF Mono",Menlo,monospace; font-size:44px; font-variant-numeric:tabular-nums;
-          letter-spacing:1px; color:var(--accent); }
+  .counter { padding:10px 12px 8px; text-align:center; background:var(--sunken); }
+  #time, #short, #integrated, #peak { font-family:ui-monospace,"SF Mono",Menlo,monospace;
+          font-variant-numeric:tabular-nums; }
+  #time { font-size:38px; letter-spacing:1px; color:var(--accent); }
   .recording #time { color:var(--record); }
   #state { font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--faint); margin-top:2px; }
 
   #warn { padding:10px 14px; font-size:13px; line-height:1.4; color:var(--yellow); border-color:var(--yellow); }
 
-  .meters { flex:1; min-height:200px; display:flex; justify-content:center; gap:10px; padding:16px; }
+  .loudness { padding:8px 12px; text-align:center; }
+  #short { font-size:40px; line-height:1.1; }
+  .label { font-size:10px; color:var(--faint); }
+  .readings { display:flex; gap:8px; margin-top:6px; }
+  .readings button { flex:1; background:var(--sunken); border:1px solid var(--border); border-radius:8px; padding:5px; }
+  #integrated, #peak { display:block; font-size:20px; }
+  #clip { display:inline-block; margin-left:6px; font-size:11px; font-weight:700; letter-spacing:1px; padding:1px 6px;
+          border-radius:4px; background:var(--record); color:var(--window); vertical-align:3px; }
+  #meterNote { margin-top:6px; }
+
+  .meters { flex:1; min-height:130px; display:flex; justify-content:center; gap:10px; padding:12px; }
   .scale { position:relative; width:26px; font:10px ui-monospace,Menlo,monospace; color:var(--faint);
            text-align:right; margin-bottom:20px; }
   .scale span { position:absolute; right:0; transform:translateY(-50%); }
@@ -46,27 +69,25 @@
           background:repeating-linear-gradient(0deg,transparent 0 5px,var(--sunken) 5px 6px); }
   .name { height:20px; line-height:20px; font-size:11px; color:var(--dim); }
 
-  .transport { display:flex; align-items:center; justify-content:center; gap:22px; padding:6px 0; }
-  button { font:inherit; color:inherit; cursor:pointer; }
-  #play { width:92px; height:92px; border-radius:50%; border:1px solid var(--strong); background:var(--raised);
+  .transport { display:flex; flex-direction:column; align-items:center; gap:10px; }
+  #play { width:84px; height:84px; border-radius:50%; border:1px solid var(--strong); background:var(--raised);
           display:grid; place-items:center; box-shadow:0 6px 18px #0008, inset 0 1px 0 #ffffff12; }
-  #play svg { width:38px; height:38px; fill:var(--accent); }
+  #play svg { width:36px; height:36px; fill:var(--accent); }
   #play:active { transform:scale(.96); }
   .rolling #play { background:var(--accent); border-color:var(--accent); }
   .rolling #play svg { fill:var(--window); }
   .recording #play { background:var(--record); border-color:var(--record); }
   .recording #play svg { fill:var(--window); }
   .locked #play { cursor:not-allowed; }
-  #listen { width:58px; height:58px; border-radius:50%; border:1px solid var(--border); background:var(--panel);
-            display:grid; place-items:center; }
-  #listen svg { width:26px; height:26px; fill:var(--faint); }
-  #listen.on { border-color:var(--green); }
-  #listen.on svg { fill:var(--green); }
-  .side { width:72px; display:flex; flex-direction:column; align-items:center; gap:5px; font-size:11px;
-          color:var(--faint); }
+  #sound { width:100%; min-height:46px; border-radius:10px; border:1px solid var(--border); background:var(--panel);
+           font-size:14px; color:var(--dim); }
+  #sound.on { border-color:var(--green); color:var(--green); }
+  #sound.prompt { border-color:var(--accent); background:var(--accent); color:var(--window); font-weight:700; }
+  #soundState { font-size:12px; color:var(--yellow); }
+  #soundState:empty { display:none; }
 
-  .controls { padding:6px 16px 10px; }
-  .row { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-top:8px; }
+  .controls { padding:4px 16px 6px; }
+  .row { display:flex; justify-content:space-between; font-size:12px; color:var(--dim); margin-top:6px; }
   .row output { color:var(--text); font-variant-numeric:tabular-nums; }
   input[type=range] { -webkit-appearance:none; appearance:none; width:100%; height:30px; background:transparent; margin:0; }
   input[type=range]::-webkit-slider-runnable-track { height:4px; border-radius:2px; background:var(--strong); }
@@ -75,8 +96,44 @@
   input[type=range]::-moz-range-track { height:4px; border-radius:2px; background:var(--strong); }
   input[type=range]::-moz-range-thumb { width:14px; height:14px; border-radius:50%; background:var(--text);
     border:4px solid var(--accent); }
-</style>
 
+  #menu { position:fixed; inset:0; background:#000a; display:flex; align-items:flex-end; justify-content:center; }
+  .sheet { width:100%; max-width:440px; max-height:100%; overflow:auto; border-radius:14px 14px 0 0;
+           padding:14px 16px calc(16px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; gap:10px; }
+  .sheet h2 { margin:0; font-size:15px; }
+  .sheet p { margin:0; font-size:12px; color:var(--dim); }
+  .modes { display:grid; grid-template-columns:repeat(2,1fr); gap:6px; }
+  .sheet button { min-height:42px; border-radius:8px; border:1px solid var(--strong); background:var(--raised); }
+  .sheet button[aria-pressed=true] { border-color:var(--accent); color:var(--accent); font-weight:700; }
+
+  @media (max-height:700px) {
+    .app { gap:7px; }
+    #time { font-size:28px; }
+    #short { font-size:30px; }
+    #play { width:64px; height:64px; }
+    #play svg { width:28px; height:28px; }
+    .meters { min-height:110px; padding:8px; }
+    .scale span:nth-child(even) { display:none; }
+  }
+  @media (orientation:landscape) and (max-height:560px) {
+    .app { max-width:900px; display:grid; grid-template-columns:1fr 1fr; column-gap:12px; row-gap:6px;
+           grid-template-rows:auto auto auto 1fr auto auto;
+           grid-template-areas:"head head" "warn warn" "time level" "loud level" "loud play" "loud volume"; }
+    header { grid-area:head; }
+    #warn { grid-area:warn; }
+    .counter { grid-area:time; padding:4px; }
+    .loudness { grid-area:loud; }
+    .meters { grid-area:level; min-height:90px; padding:8px; }
+    .scale { display:none; }
+    .transport { grid-area:play; flex-direction:row; flex-wrap:wrap; }
+    #play { width:52px; height:52px; }
+    #play svg { width:22px; height:22px; }
+    #sound { width:auto; flex:1; }
+    .controls { grid-area:volume; }
+  }
+</style>
+</head>
+<body>
 <div class="app" id="app">
   <header>
     <div class="brand">
@@ -84,6 +141,7 @@
       SONORA
     </div>
     <div class="pill"><span class="dot"></span><span id="link"></span></div>
+    <button id="gear"></button>
   </header>
 
   <section class="card counter">
@@ -93,6 +151,16 @@
 
   <div class="card" id="warn" role="alert" hidden></div>
 
+  <section class="card loudness">
+    <div id="short">—</div>
+    <div class="label" id="shortName"></div>
+    <div class="readings">
+      <button id="resetIntegrated"><span id="integrated">—</span><span class="label" id="integratedName"></span></button>
+      <button id="resetPeak"><span><span id="peak" style="display:inline-block">—</span> <span class="label">dBFS</span><span id="clip" hidden>CLIP</span></span><br><span class="label" id="peakName"></span></button>
+    </div>
+    <div class="label" id="meterNote"></div>
+  </section>
+
   <section class="card meters">
     <div class="scale" id="scale"></div>
     <div class="channel"><div class="well"><div class="fill" id="fill0"></div><div class="grid"></div><div class="hold" id="hold0"></div></div><div class="name">L</div></div>
@@ -101,213 +169,36 @@
   </section>
 
   <section class="transport">
-    <div class="side"></div>
     <button id="play"></button>
-    <div class="side">
-      <button id="listen">
-        <svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 0 0-9 9v6a3 3 0 0 0 3 3h2v-8H5v-1a7 7 0 0 1 14 0v1h-3v8h2a3 3 0 0 0 3-3v-6a9 9 0 0 0-9-9z"/></svg>
-      </button>
-      <span id="heard"></span>
-    </div>
+    <button id="sound"></button>
+    <div id="soundState" role="status"></div>
   </section>
 
   <section class="card controls">
     <div class="row"><span id="volumeName"></span><output id="volumeOut"></output></div>
     <input id="volume" type="range" min="0" max="100" value="100">
-    <div class="row"><span id="delayName"></span><output id="ms"></output></div>
-    <input id="delay" type="range" min="60" max="800" step="20" value="180">
   </section>
 </div>
 
+<div id="menu" hidden>
+  <div class="card sheet" role="dialog" aria-labelledby="menuTitle">
+    <h2 id="menuTitle"></h2>
+    <p id="delayName"></p>
+    <div class="modes">
+      <button id="mode-auto"></button>
+      <button id="mode-low"></button>
+      <button id="mode-medium"></button>
+      <button id="mode-high"></button>
+    </div>
+    <p id="delayNow"></p>
+    <p id="delayHint"></p>
+    <button id="full"></button>
+    <button id="close"></button>
+  </div>
+</div>
+
 <script>
-const $ = id => document.getElementById(id);
-const base = location.pathname.replace(/\/$/, '');
-const FLOOR = -60;
-const BLOCK = 4096;   // bytes: 1024 stereo s16 frames
-const WORDS = {
-  pt: { connecting: 'conectando', connected: 'conectado', noSonora: 'sem Sonora', noComputer: 'sem computador',
-        stopped: 'parado', rolling: 'tocando', recording: 'gravando · controle travado',
-        ready: 'pronto para gravar · controle travado', offline: 'Sonora fechado',
-        listening: 'ouvindo', silent: 'sem som', dropped: 'caiu', noAudio: 'sem áudio do Sonora',
-        warn: 'Sem som: o áudio do Sonora não está chegando a esta página. Confira a janela no computador.',
-        volume: 'Volume', delay: 'Atraso (se picotar, aumente)',
-        play: 'tocar ou parar o Sonora', listen: 'ligar ou desligar o som no celular' },
-  en: { connecting: 'connecting', connected: 'connected', noSonora: 'no Sonora', noComputer: 'no computer',
-        stopped: 'stopped', rolling: 'playing', recording: 'recording · control locked',
-        ready: 'record ready · control locked', offline: 'Sonora closed',
-        listening: 'listening', silent: 'no sound', dropped: 'dropped', noAudio: 'no audio from Sonora',
-        warn: 'No sound: the audio from Sonora is not reaching this page. Check the window on the computer.',
-        volume: 'Volume', delay: 'Delay (raise it if the sound breaks up)',
-        play: 'play or stop Sonora', listen: 'turn the sound on the phone on or off' },
-};
-const pt = (navigator.language || '').toLowerCase().indexOf('pt') === 0;
-const T = pt ? WORDS.pt : WORDS.en;
-document.documentElement.lang = pt ? 'pt' : 'en';
-$('link').textContent = T.connecting;
-$('volumeName').textContent = T.volume;
-$('delayName').textContent = T.delay;
-$('play').setAttribute('aria-label', T.play);
-$('listen').setAttribute('aria-label', T.listen);
-$('heard').textContent = T.silent;
-$('warn').textContent = T.warn;
-
-const ICON = {
-  play: '<svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg>',
-  stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>',
-  record: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>',
-};
-let audio = null, gain = null, abort = null, next = 0, streamRate = 48000;
-let peaks = [0, 0], levels = [FLOOR, FLOOR], holds = [FLOOR, FLOOR], held = [0, 0];
-let transport = 'offline', frames = 0, clockRate = 48000, seenAt = 0;
-const target = () => $('delay').value / 1000;
-const position = db => Math.max(0, Math.min(1, (db - FLOOR) / -FLOOR));
-const locked = () => transport === 'recording' || transport === 'ready';
-
-[0, -6, -12, -18, -24, -36, -48, -60].forEach(db => {
-  const mark = document.createElement('span');
-  mark.textContent = db;
-  mark.style.top = (1 - position(db)) * 100 + '%';
-  $('scale').appendChild(mark);
-});
-
-function showSettings() {
-  $('volumeOut').textContent = $('volume').value + '%';
-  $('ms').textContent = $('delay').value + ' ms';
-  if (gain) gain.gain.value = $('volume').value / 100;
-}
-$('volume').oninput = $('delay').oninput = showSettings;
-showSettings();
-
-function schedule(bytes) {
-  const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
-  const count = bytes.byteLength / 4;
-  const buffer = audio.createBuffer(2, count, streamRate);
-  for (let channel = 0; channel < 2; channel++) {
-    const out = buffer.getChannelData(channel);
-    for (let i = 0; i < count; i++) {
-      out[i] = view.getInt16(i * 4 + channel * 2, true) / 32768;
-      peaks[channel] = Math.max(peaks[channel], Math.abs(out[i]));
-    }
-  }
-  const now = audio.currentTime;
-  if (next < now) next = now + target();          // ran dry: rebuild the cushion
-  if (next - now > target() + 0.25) return;       // fell behind: drop, never accumulate
-  const source = audio.createBufferSource();
-  source.buffer = buffer;
-  source.connect(gain);
-  source.start(next);
-  next += buffer.duration;
-}
-
-function showListening(on, text) {
-  $('listen').className = on ? 'on' : '';
-  $('heard').textContent = text || (on ? T.listening : T.silent);
-}
-
-async function start() {
-  audio = new (window.AudioContext || window.webkitAudioContext)({ latencyHint: 'interactive' });
-  gain = audio.createGain();
-  gain.connect(audio.destination);
-  showSettings();
-  next = 0;
-  abort = new AbortController();
-  showListening(true);
-  try {
-    const response = await fetch(base + '/pcm', { signal: abort.signal, cache: 'no-store' });
-    if (!response.ok) { stop(response.status === 503 ? T.noAudio : T.dropped); return; }
-    streamRate = Number(response.headers.get('X-Sample-Rate')) || 48000;
-    const reader = response.body.getReader();
-    let rest = new Uint8Array(0);
-    for (;;) {
-      const { value, done } = await reader.read();
-      if (done) break;
-      const joined = new Uint8Array(rest.length + value.length);
-      joined.set(rest);
-      joined.set(value, rest.length);
-      const whole = joined.length - joined.length % BLOCK;
-      if (whole) schedule(joined.subarray(0, whole));
-      rest = joined.slice(whole);
-    }
-    stop(T.dropped);
-  } catch (error) {
-    if (error.name !== 'AbortError') stop(T.dropped);
-  }
-}
-
-function stop(text) {
-  if (abort) abort.abort();
-  if (audio) audio.close();
-  audio = gain = abort = null;
-  showListening(false, text);
-}
-
-$('listen').onclick = () => audio ? stop() : start();
-
-function showTransport(reply) {
-  const [word, position_, rate_, audio_] = reply.split(' ');
-  const known = ['stopped', 'rolling', 'recording', 'ready', 'offline'];
-  transport = known.indexOf(word) >= 0 ? word : 'offline';
-  frames = Number(position_) || 0;
-  clockRate = Number(rate_) || clockRate;
-  seenAt = performance.now();
-  // A closed Sonora already says so; this is the running one that cannot be heard.
-  $('warn').hidden = transport === 'offline' || audio_ !== '0';
-  const kind = transport === 'recording' ? 'recording' : transport === 'rolling' ? 'rolling' : 'stopped';
-  $('app').className = 'app ' + kind + (locked() ? ' locked' : '');
-  $('state').textContent = T[transport];
-  $('link').textContent = transport === 'offline' ? T.noSonora : T.connected;
-  $('play').disabled = locked();
-  const icon = transport === 'recording' ? ICON.record : transport === 'rolling' ? ICON.stop : ICON.play;
-  if ($('play').dataset.icon !== kind) { $('play').innerHTML = icon; $('play').dataset.icon = kind; }
-}
-
-async function ask(path, method) {
-  try {
-    const post = method === 'POST';
-    const response = await fetch(base + path, {
-      method: post ? 'POST' : 'GET', cache: 'no-store', headers: post ? { 'X-Sonora': '1' } : {},
-    });
-    if (!response.ok) throw new Error('refused');
-    showTransport((await response.text()).trim());
-  } catch (error) {
-    showTransport('offline');
-    $('link').textContent = T.noComputer;
-  }
-}
-
-$('play').onclick = () => {
-  if (locked()) return;   // the engine refuses it anyway (ADR-0361)
-  if (!audio) start();    // the same tap lets the browser play sound
-  ask(transport === 'rolling' ? '/stop' : '/play', 'POST');
-};
-
-function clock(seconds) {
-  const pad = (value, size) => String(value).padStart(size, '0');
-  const whole = Math.floor(seconds);
-  return pad(Math.floor(whole / 60), 2) + ':' + pad(whole % 60, 2) + '.' + pad(Math.floor((seconds % 1) * 1000), 3);
-}
-
-let last = performance.now();
-function draw(now) {
-  const step = Math.min(0.1, (now - last) / 1000);
-  last = now;
-  for (let i = 0; i < 2; i++) {
-    const db = peaks[i] > 0 ? 20 * Math.log10(peaks[i]) : FLOOR;
-    peaks[i] = 0;
-    levels[i] = Math.max(db, levels[i] - 30 * step);
-    if (db >= holds[i] || now - held[i] > 1500) { holds[i] = db; held[i] = now; }
-    $('fill' + i).style.clipPath = 'inset(' + (1 - position(levels[i])) * 100 + '% 0 0 0)';
-    $('hold' + i).style.bottom = position(holds[i]) * 100 + '%';
-    $('hold' + i).style.opacity = holds[i] > FLOOR ? 0.8 : 0;
-  }
-  const moving = transport === 'rolling' || transport === 'recording';
-  $('time').textContent = clock(frames / clockRate + (moving ? (now - seenAt) / 1000 : 0));
-  requestAnimationFrame(draw);
-}
-
-showTransport('offline');
-setInterval(() => ask('/state'), 1000);
-ask('/state');
-requestAnimationFrame(draw);
+/*PHONE_SCRIPT*/
 </script>
+</body>
 </html>

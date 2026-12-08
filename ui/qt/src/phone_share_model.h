@@ -2,7 +2,8 @@
 //
 // Setup > Listen on Phone (ADR-0361 section 4): the switch that runs
 // sonora-phone, and what it says on its stdout (READY url=, LISTENERS n,
-// AUDIO ok|none, ERROR text). Off at every launch and never saved. Switching
+// AUDIO ok|none, ERROR text). Off at every launch and never saved. The helper
+// keeps its address between runs; newAddress() asks it for another. Switching
 // off closes the helper's stdin, which ends it, and kills it after 2 s if it
 // has not gone; an exit nobody asked for turns the switch off and shows why.
 // The process is behind PhoneProcess so tests drive a fake.
@@ -24,6 +25,7 @@ public:
     std::function<void(int code)> on_exit;   // also when it could not start
 
     virtual void start(const QString& program, const QStringList& arguments) = 0;
+    virtual void write_line(const QString& line) = 0;
     virtual void close_input() = 0;
     virtual void kill() = 0;
     virtual bool running() const = 0;
@@ -69,6 +71,8 @@ public:
     QString problem() const { return problem_; }
     int qrSize() const { return qr_size_; }
     QString qrModules() const { return qr_modules_; }
+    // Replaces the address: every phone that has the old one is cut off.
+    Q_INVOKABLE void newAddress();
 
 signals:
     void openChanged();

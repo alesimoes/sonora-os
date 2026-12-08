@@ -13,14 +13,40 @@ and has a play/stop button. Decided in ADR-0361.
    phones are listening, and whether there is audio to hear.
 3. Scan the QR code with the phone's camera, or type the address in its
    browser. The phone must be on the same network as the computer.
-4. On the phone, tap the headphones button to hear the monitor output. The
-   big button plays and stops. **Delay** sets how much audio the phone holds
-   before it plays: raise it if the sound breaks up on Wi-Fi.
-5. Switch it **Off**, or quit Sonora, and the page stops working. The next
-   time you switch it on the address is a new one.
+4. On the phone, tap **Play the sound on this phone** to hear the monitor
+   output (the big play button does the same on its first tap). The same
+   button then reads **Phone sound: on** or **off**.
+5. Switch it **Off**, or quit Sonora, and the page stops working. Switch it
+   on again and the address is the same one.
 
 The page is in Portuguese on a phone set to Portuguese and in English
-otherwise.
+otherwise. If the connection drops, it reconnects by itself.
+
+## Delay
+
+There is nothing to set. The phone measures the network for a few seconds,
+picks how much audio to hold, and keeps that value. If the sound breaks up
+twice within half a minute it holds more, by itself. A new connection
+measures again. **Settings > Delay** shows the value in use and offers Low,
+Medium and High instead of Automatic; these also increase if they break up.
+The phone remembers the choice.
+
+## Loudness and peak
+
+The page shows short-term loudness (3 s) and integrated loudness in LUFS
+(ITU-R BS.1770), and the sample peak in dBFS (not true peak) with a **CLIP**
+mark at full scale. Integrated loudness counts while Sonora plays, starts
+again on each new play (the first half second may be missed) and when you tap
+it. All of it measures the monitor output as received, before the phone's
+volume, and only while the sound is connected.
+
+## Like an app
+
+The first tap on play or sound puts the page in full screen where the browser
+allows it (**Settings** has the switch; iPhone Safari has none for pages).
+**Add to Home screen** in the browser's menu makes an icon that opens the
+same address. A browser may still open it with its bars, because the page is
+plain HTTP and cannot be installed as an app.
 
 ## During a take
 
@@ -33,20 +59,24 @@ playback.
 ## What you hear
 
 The two channels of the monitor output (`sonora:out_1` and `sonora:out_2`),
-as they leave the engine, at the session's rate, about a fifth of a second
-late plus the delay you set. Up to four phones can listen at once.
+as they leave the engine, at the session's rate, late by the delay above plus
+what Wi-Fi and the phone's own audio output add. Up to four phones can listen
+at once.
 
 When the engine is not running on JACK or PipeWire (the ALSA direct, the
 multi-device or the fake backend), there is nothing to tap: the window says
-"No audio to hear" and the phone's headphones button reads "no audio from
-Sonora". The counter and the play button still work.
+"No audio to hear" and the phone says "No audio from Sonora". The counter and
+the play button still work.
 
 ## Security
 
 - Use it on a network you trust. The page is plain HTTP: someone who can
   read the traffic of your network can hear the mix and see the address.
-- The address holds a random secret, new each time you switch on. Without
-  it every request is answered "not found".
+- The address holds a random secret. Without it every request is answered
+  "not found". It is kept on this computer (`~/.config/sonora/phone-token`,
+  readable by you only) so a phone's shortcut keeps working: any phone that
+  once had the address can listen again whenever the switch is on. **New
+  address** in the window cuts them all off.
 - Only devices on the same local subnet are served. The helper binds one
   private address (never all of them), checks the `Host` the browser sends,
   and accepts play and stop only from its own page.

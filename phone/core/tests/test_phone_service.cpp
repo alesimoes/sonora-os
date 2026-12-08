@@ -130,6 +130,16 @@ void the_routes_answer() {
     HttpResponse r = rig.ask("GET", base);
     CHECK(r.status == 200 && r.content_type.find("text/html") == 0 && r.body.find("SONORA") != std::string::npos);
     CHECK(rig.ask("GET", base + "/").status == 200);
+    r = rig.ask("GET", base + "/manifest.webmanifest");
+    CHECK(r.status == 200 && r.content_type == "application/manifest+json" && r.body.find("fullscreen") != std::string::npos);
+    r = rig.ask("GET", base + "/icon.png");
+    CHECK(r.status == 200 && r.content_type == "image/png" && r.body.compare(0, 4, "\x89PNG") == 0);
+    // The assembled page carries its script.
+    CHECK(rig.ask("GET", base).body.find("const SonoraBuffer") != std::string::npos);
+    rig.service.set_token("ffffffffffffffffffffffffffffffff");
+    CHECK(rig.ask("GET", base + "/state").status == 404);
+    CHECK(rig.ask("GET", "/ffffffffffffffffffffffffffffffff/state").status == 200);
+    rig.service.set_token(kToken);
     r = rig.ask("GET", base + "/state");
     CHECK(r.status == 200 && r.body.find("stopped ") == 0 && r.body.find(" 48000") != std::string::npos);
     r = rig.ask("GET", base + "/pcm");

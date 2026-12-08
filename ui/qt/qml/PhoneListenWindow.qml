@@ -146,10 +146,17 @@ Rectangle {
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textBody }
             }
+            SButton {
+                objectName: "phoneNewAddress"
+                anchors.horizontalCenter: parent.horizontalCenter
+                text: "New address"
+                implicitWidth: 120; implicitHeight: 24
+                onClicked: win.phone.newAddress()
+            }
         }
 
         Line {
-            text: "Use it on a network you trust: anyone on it who sees the address can listen. The address changes each time you switch this on, and it stops working when you switch it off or quit Sonora."
+            text: "Use it on a network you trust: anyone on it who sees the address can listen. It stops working when you switch this off or quit Sonora. The address stays the same, so a phone's shortcut keeps working; New address cuts off every phone that has the old one."
         }
     }
 }

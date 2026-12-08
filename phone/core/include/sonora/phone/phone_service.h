@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The phone page's four routes and the engine link behind them (ADR-0361
+// The phone page's routes and the engine link behind them (ADR-0361
 // sections 3 and 5). Neutral: phone/app owns the sockets and calls handle()
 // with each parsed request and tick() every turn of its loop.
 //
 // Routes, <t> the token:  GET /<t>        the page
+//                         GET /<t>/manifest.webmanifest, /<t>/icon.png
 //                         GET /<t>/state  "<word> <playhead> <rate>"
 //                         GET /<t>/pcm    s16le stereo, X-Sample-Rate
 //                         POST /<t>/play, /<t>/stop (X-Sonora: 1), as /state
@@ -16,6 +17,7 @@
 #include <functional>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "sonora/api/engine_control.h"
 #include "sonora/phone/http_request.h"
@@ -49,6 +51,8 @@ public:
     PhoneService(Config config, EngineFactory engines, std::function<uint32_t()> pcm_rate);
 
     HttpResponse handle(const HttpRequest& request, uint64_t now_ns);
+    // "New address": from here on only `token` is answered.
+    void set_token(std::string token) { config_.token = std::move(token); }
     // Polls the engine and connects again when the link is down.
     void tick(uint64_t now_ns);
     std::string state_line(uint64_t now_ns);
