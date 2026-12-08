@@ -6,7 +6,7 @@
 // the interface.
 //
 //   sonora-phone [--control-socket PATH] [--port 8737] [--bind ADDR]
-//                [--token-file PATH] [--test-tone]
+//                [--token-file PATH] [--stats-file PATH] [--test-tone]
 //
 // The address keeps its secret between runs (token_store.h). The line
 // NEW-ADDRESS on stdin replaces it, drops every phone and prints READY again.
@@ -30,6 +30,7 @@
 #include "sonora/phone/pcm_fanout.h"
 #include "sonora/phone/phone_service.h"
 #include "sonora/phone/token.h"
+#include "stats_log.h"
 #include "system_net.h"
 #include "token_store.h"
 
@@ -47,6 +48,7 @@ struct Args {
     uint16_t port = 8737;
     std::string bind;
     std::string token_file;
+    std::string stats_file;
     bool test_tone = false;
 };
 
@@ -83,11 +85,13 @@ bool parse_args(int argc, char** argv, Args& out, std::string& why) {
             out.bind = argv[++i];
         } else if (a == "--token-file" && has_value) {
             out.token_file = argv[++i];
+        } else if (a == "--stats-file" && has_value) {
+            out.stats_file = argv[++i];
         } else if (a == "--test-tone") {
             out.test_tone = true;
         } else {
             why = "usage: sonora-phone [--control-socket PATH] [--port N] [--bind ADDR] [--token-file PATH] "
-                  "[--test-tone]";
+                  "[--stats-file PATH] [--test-tone]";
             return false;
         }
     }
@@ -170,9 +174,9 @@ int main(int argc, char** argv) {
     } else {
         tap = std::make_unique<JackAudioTap>();
     }
-    // About 200 ms per listener; never below two blocks.
-    const uint32_t guess_rate = 96000;
-    PcmFanout fanout(std::max<std::size_t>(guess_rate * 4 / 5, kBlockFrames * 8));
+    // Seconds per listener at the highest rate we serve: a Wi-Fi stall is
+    // played late by the phone, not lost here.
+    PcmFanout fanout(listener_queue_bytes(96000));
 
     const std::string endpoint = args.control_socket;
     PhoneService service(
@@ -184,6 +188,9 @@ int main(int argc, char** argv) {
             return std::make_unique<sonora::client::SocketEngine>(o);
         },
         [&tap]() { return tap->has_audio() ? tap->sample_rate() : 0u; });
+
+    StatsLog stats(args.stats_file.empty() ? default_stats_path() : args.stats_file);
+    service.set_stats_sink([&stats](const std::string& line) { stats.append(line, steady_ns()); });
 
     HttpServer server(HttpServer::Config{net.address, args.port, net}, service, fanout);
     if (!server.open(why)) return fail(why);

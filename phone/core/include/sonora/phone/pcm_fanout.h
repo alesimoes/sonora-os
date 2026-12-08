@@ -16,13 +16,24 @@ namespace sonora::phone {
 
 constexpr int kMaxListeners = 4;
 
+// Seconds of stream each listener may fall behind before it loses audio. A
+// Wi-Fi retransmission stalls TCP for 200 to 500 ms and the phone keeps a
+// reserve of up to 3 s (ADR-0361 section 9): what is queued here during a
+// stall is played late, not lost, and the page cuts a backlog itself.
+constexpr std::size_t kListenerQueueSeconds = 4;
+
+// Bytes per listener for a stream of s16 stereo at up to `max_rate`.
+constexpr std::size_t listener_queue_bytes(uint32_t max_rate) {
+    return static_cast<std::size_t>(max_rate) * 4 * kListenerQueueSeconds;
+}
+
 // Interleaved float samples in [-1, 1] to s16 little-endian, clamped,
 // appended to `out`.
 void append_s16le(const float* interleaved, std::size_t samples, std::string& out);
 
 class PcmFanout {
 public:
-    // `max_queued_bytes` per listener: about 200 ms of the stream.
+    // `max_queued_bytes` per listener: listener_queue_bytes() in the helper.
     explicit PcmFanout(std::size_t max_queued_bytes);
 
     // A listener id, or -1 when kMaxListeners already listen.

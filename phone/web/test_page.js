@@ -32,4 +32,9 @@ assert.ok(ids.has('rewind') && read('page.js').includes("helper.command('/start'
 // Forcing a rate is a way to a silent speaker; iOS needs the session type.
 assert.ok(!/new Context\([^)]*sampleRate/.test(script) && !script.includes('options.sampleRate'));
 assert.ok(script.includes("navigator.audioSession.type = 'playback'"));
+// One continuous pulled output, not a source per block (ADR-0361 section 9);
+// the only buffer source left is the one-sample unlock inside the tap.
+assert.ok(script.includes('createScriptProcessor') && script.includes('onaudioprocess'));
+assert.strictEqual(script.split('createBufferSource').length, 2);
+assert.ok(script.includes("'/stats'") && script.includes("'X-Sonora': '1'"));
 console.log('ok page');

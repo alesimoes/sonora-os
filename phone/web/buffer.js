@@ -1,186 +1,187 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The phone page's jitter buffer (ADR-0361 section 8). No DOM and no Web
-// Audio: arrivals go in, what to do with the schedule comes out. Times are in
-// seconds. Compiled into the page; test_buffer.js runs it under node.
+// The phone page's jitter buffer (ADR-0361 section 9). No DOM and no Web
+// Audio: the network writes stereo float blocks in, the audio callback pulls
+// fixed-size output blocks out. Compiled into the page; test_buffer.js runs it
+// under node.
 //
-// Stability before delay. The reserve is calculated, then held: it starts at a
-// safe floor, the first seconds can only raise it, and every underrun raises
-// it again. The stream is never played faster or slower, and audio is cut
-// only when the page is far behind.
+// One continuous output, pulled: a ring of the stream's samples and a read
+// position that moves at stream rate / context rate, so the rate conversion
+// has no seams and no block boundaries to schedule. Stability before delay:
+// nothing plays until the reserve is full, an underrun plays silence until it
+// is full again (never a drip of fragments), and on Automatic every underrun
+// makes the reserve larger. Clock drift is taken up by a rate change too small
+// to hear; a large backlog is cut once, with a crossfade.
 const SonoraBuffer = (() => {
   const LIMITS = {
-    floor: 0.2,         // Automatic's least, and what it holds while measuring
-    max: 1,
-    margin: 0.06,
-    step: 0.1,          // added at each underrun
-    measure: 3,         // seconds of arrivals
-    samples: 30,
-    interruption: 2,    // a silence this long is not jitter
-    periods: 4,         // the reserve covers this many of the phone's buffers
-    window: 5,          // "far behind" must last this long
-    excess: 0.3,        // far behind: even the latest arrival had this to spare
-    runaway: 1,         // this much over is cut at once
-    block: 0.04,        // the least audio in one scheduled source
+    ring: 10,            // seconds the ring holds; a backlog past it is cut
+    grow: 0.5,           // Automatic: seconds added at each underrun
+    max: 3,              // the largest reserve Automatic grows to
+    fade: 256,           // output frames faded in or out at an underrun's edges
+    smooth: 4,           // seconds: the time constant of the measured reserve
+    gain: 0.02,          // rate correction per unit of relative reserve error
+    correction: 0.002,   // the largest rate correction: 0.2 %, about 3.5 cents
+    excess: 0.5,         // seconds over the reserve that are cut at once
   };
-  const FIXED = { low: 0.12, medium: 0.25, high: 0.5 };
+  // Seconds of reserve. Only Automatic grows; a fixed choice is the operator's.
+  const MODES = { auto: 1, low: 0.5, medium: 1, high: 2 };
 
-  const percentile = (values, p) => {
-    const sorted = values.slice().sort((a, b) => a - b);
-    return sorted[Math.min(sorted.length - 1, Math.floor(p * sorted.length))];
-  };
-
-  // `device` is the audio context's baseLatency: the phone takes audio in
-  // lumps of about that, so a reserve of a few lumps is the least that works.
-  function create(mode, device = 0) {
-    const floor = Math.min(LIMITS.max, Math.max(FIXED[mode] || LIMITS.floor, LIMITS.periods * (device || 0)));
-    return { target: floor, settled: Boolean(FIXED[mode]), lastAt: null, since: 0, media: 0,
-             offsets: [], durations: [], low: Infinity, lowSince: 0 };
+  function create(mode, streamRate, contextRate) {
+    const frames = Math.ceil(LIMITS.ring * streamRate);
+    return {
+      mode: MODES[mode] ? mode : 'auto', target: MODES[mode] || MODES.auto,
+      streamRate, ratio: streamRate / contextRate, contextRate,
+      left: new Float32Array(frames), right: new Float32Array(frames), frames,
+      written: 0, pos: 0,              // absolute stream frames
+      playing: false, started: false, fadeIn: 0,
+      level: 0, corr: 0,               // smoothed reserve, rate correction
+      from: 0, crossfade: 0, retarget: false,
+      underruns: 0, silent: 0, trims: 0, low: Infinity, high: 0,
+    };
   }
 
-  function computed(state) {
-    const earliest = Math.min.apply(null, state.offsets);
-    const late = percentile(state.offsets.map(o => o - earliest), 0.99);
-    return Math.min(LIMITS.max, late + percentile(state.durations, 0.95) + LIMITS.margin);
+  // Seconds of audio waiting to be played.
+  const reserve = r => (r.written - r.pos) / r.streamRate;
+
+  function write(r, channels) {
+    const n = channels[0].length;
+    for (let i = 0; i < n; i++) {
+      const at = (r.written + i) % r.frames;
+      r.left[at] = channels[0][i];
+      r.right[at] = channels[1][i];
+    }
+    r.written += n;
+    // Past the ring the oldest samples are gone: jump to the reserve.
+    if (r.written - r.pos > r.frames - r.streamRate) {
+      r.pos = r.written - r.target * r.streamRate;
+      r.crossfade = 0;
+      r.trims++;
+    }
   }
 
-  function watch(state, now) {
-    state.low = Infinity;
-    state.lowSince = now;
+  // A new choice takes effect at once, downwards too.
+  function setMode(r, mode) {
+    r.mode = MODES[mode] ? mode : 'auto';
+    r.target = MODES[r.mode];
+    r.retarget = true;
   }
 
-  function restartMeasure(state, now) {
-    state.since = now;
-    state.media = 0;
-    state.offsets = [];
-    state.durations = [];
+  // A new connection: the stream starts again, the reserve learnt stays.
+  function restart(r, streamRate) {
+    if (streamRate !== r.streamRate) return create(r.mode, streamRate, r.contextRate);
+    r.pos = r.written;
+    r.playing = false;
+    r.crossfade = 0;
+    return r;
   }
 
-  // The measurement is over. It only ever raises the reserve: lowering it
-  // would mean cutting audio to buy a risk.
-  function settle(state, queued, act) {
-    const value = Math.max(state.target, computed(state));
-    if (!act.restart) act.pad = Math.max(0, value - Math.max(queued, state.target));
-    state.target = value;
-    state.settled = true;
+  function sample(r, channel, at) {
+    const i = Math.floor(at);
+    const a = channel[i % r.frames];
+    return a + (channel[(i + 1) % r.frames] - a) * (at - i);
   }
 
-  // Cuts back only a backlog that is large and stays: what a long stall left
-  // behind, or a computer clock that runs well ahead of the phone's.
-  function hold(state, now, queued, act) {
-    state.low = Math.min(state.low, queued);
-    if (queued - state.target > LIMITS.runaway) {
-      act.skip = queued - state.target;
-    } else if (now - state.lowSince < LIMITS.window) {
+  // Cuts a backlog down to the reserve, fading from what would have played.
+  function trim(r) {
+    const over = reserve(r) - r.target;
+    const due = r.retarget ? over > 0.05 : r.level - r.target > LIMITS.excess && over > LIMITS.excess;
+    r.retarget = false;
+    if (!due) return;
+    r.from = r.pos;
+    r.pos += Math.floor(over * r.streamRate);
+    r.crossfade = LIMITS.fade;
+    r.level = r.target;
+    r.trims++;
+  }
+
+  function begin(r) {
+    r.playing = true;
+    r.started = true;
+    r.fadeIn = LIMITS.fade;
+    r.level = reserve(r);
+    // What arrived during a long silence is old: play from the reserve.
+    if (reserve(r) > r.target + LIMITS.excess) r.pos = r.written - r.target * r.streamRate;
+  }
+
+  function underrun(r, outL, outR, made) {
+    const fade = Math.min(LIMITS.fade, made);
+    for (let k = 0; k < fade; k++) {
+      const w = (fade - k) / (fade + 1);
+      outL[made - fade + k] *= w;
+      outR[made - fade + k] *= w;
+    }
+    r.underruns++;
+    r.playing = false;
+    if (r.mode === 'auto') r.target = Math.min(LIMITS.max, r.target + LIMITS.grow);
+  }
+
+  function steer(r, n, held) {
+    const alpha = Math.min(1, n / (r.contextRate * LIMITS.smooth));
+    r.level += (held - r.level) * alpha;
+    const error = (r.level - r.target) / r.target;
+    r.corr = Math.max(-LIMITS.correction, Math.min(LIMITS.correction, error * LIMITS.gain));
+    r.low = Math.min(r.low, held);
+    r.high = Math.max(r.high, held);
+  }
+
+  // Fills outL and outR (the same length) with the next output frames.
+  function pull(r, outL, outR) {
+    const n = outL.length;
+    if (!r.playing && reserve(r) >= r.target) begin(r);
+    if (!r.playing) {
+      outL.fill(0);
+      outR.fill(0);
+      if (r.started) r.silent += n;
       return;
-    } else if (state.low - state.target > LIMITS.excess) {
-      act.skip = state.low - state.target;
     }
-    watch(state, now);
-  }
-
-  // One block off the network. `queued` is the audio still scheduled before
-  // it, `pending` what an earlier skip has yet to remove, `hidden` a page in
-  // the background (its timers are throttled, so its gaps say nothing).
-  function arrive(state, { now, duration, queued, pending = 0, hidden = false }) {
-    const act = { restart: false, pad: 0, skip: 0 };
-    const fresh = state.lastAt === null;
-    const interrupted = fresh || now - state.lastAt > LIMITS.interruption;
-    state.lastAt = now;
-    if (interrupted && !state.settled) restartMeasure(state, now);
-    state.media += duration;
-    if (!state.settled) {
-      state.offsets.push(now - state.media);
-      state.durations.push(duration);
-    }
-    if (interrupted || queued <= 0) {
-      if (!interrupted && !hidden) state.target = Math.min(LIMITS.max, state.target + LIMITS.step);
-      act.restart = true;
-      watch(state, now);
-      // A new choice of delay takes effect at once, downwards too.
-      if (fresh && queued > state.target) act.skip = queued - state.target;
-    }
-    if (!state.settled) {
-      if (now - state.since >= LIMITS.measure && state.offsets.length >= LIMITS.samples) settle(state, queued, act);
-    } else if (!act.restart) {
-      hold(state, now, queued - pending, act);
-    }
-    return act;
-  }
-
-  const batcher = () => ({ parts: [], frames: 0 });
-
-  // Gathers small reads into one block of at least `minimum` frames; null
-  // until there is one. Hundreds of tiny sources a second are hard work for a
-  // phone and each seam is a chance to click.
-  function batch(state, channels, minimum) {
-    state.parts.push(channels);
-    state.frames += channels[0].length;
-    if (state.frames < minimum) return null;
-    const out = channels.map((_, c) => {
-      const joined = new Float32Array(state.frames);
-      let at = 0;
-      for (const part of state.parts) {
-        joined.set(part[c], at);
-        at += part[c].length;
+    trim(r);
+    // Measured before this block is taken: what the callback finds waiting.
+    const held = reserve(r);
+    const step = r.ratio * (1 + r.corr);
+    const last = r.written - 1;
+    const can = last >= r.pos ? Math.floor((last - r.pos) / step) + 1 : 0;
+    const made = Math.min(n, can);
+    for (let k = 0; k < made; k++) {
+      const at = r.pos + k * step;
+      let l = sample(r, r.left, at), rr = sample(r, r.right, at);
+      if (r.crossfade > 0) {
+        const w = 1 - r.crossfade / (LIMITS.fade + 1), old = r.from + k * step;
+        l = sample(r, r.left, old) * (1 - w) + l * w;
+        rr = sample(r, r.right, old) * (1 - w) + rr * w;
+        r.crossfade--;
       }
-      return joined;
-    });
-    state.parts = [];
-    state.frames = 0;
+      if (r.fadeIn > 0) {
+        const w = 1 - r.fadeIn / (LIMITS.fade + 1);
+        l *= w;
+        rr *= w;
+        r.fadeIn--;
+      }
+      outL[k] = l;
+      outR[k] = rr;
+    }
+    r.from += made * step;
+    r.pos += made * step;
+    if (made < n) {
+      outL.fill(0, made);
+      outR.fill(0, made);
+      r.silent += n - made;
+      underrun(r, outL, outR, made);
+      return;
+    }
+    steer(r, n, held);
+  }
+
+  // The counters since the last call, in a form for the stats line.
+  function report(r) {
+    const out = {
+      underruns: r.underruns, silentMs: Math.round(r.silent / r.contextRate * 1000), trims: r.trims,
+      target: r.target, low: r.low === Infinity ? null : r.low, high: r.high, corr: r.corr,
+    };
+    r.low = Infinity;
+    r.high = 0;
     return out;
   }
 
-  const FADE = 192;   // frames, 4 ms at 48 kHz
-
-  const splicer = () => ({ drop: 0, tail: null });
-
-  // Removes `drop` frames from the stream, fading from what would have played
-  // into what plays instead, so a catch-up does not click.
-  function splice(cut, channels) {
-    const length = channels[0].length;
-    if (cut.drop <= 0) return channels;
-    if (!cut.tail) cut.tail = channels.map(c => c.slice(0, FADE));
-    if (cut.drop >= length) {
-      cut.drop -= length;
-      return channels.map(c => c.slice(0, 0));
-    }
-    const out = channels.map(c => c.slice(cut.drop));
-    const fade = Math.min(FADE, out[0].length, cut.tail[0].length);
-    out.forEach((samples, c) => {
-      for (let i = 0; i < fade; i++) {
-        const w = (i + 1) / (fade + 1);
-        samples[i] = cut.tail[c][i] * (1 - w) + samples[i] * w;
-      }
-    });
-    cut.drop = 0;
-    cut.tail = null;
-    return out;
-  }
-
-  const resampler = () => ({ at: 0, last: [0, 0] });
-
-  // Linear interpolation whose read position carries across chunks, so the
-  // rate conversion leaves no seam. `ratio` is input frames per output frame.
-  function resample(state, channels, ratio) {
-    const length = channels[0].length;
-    if (!length) return channels;
-    const count = Math.max(0, Math.ceil((length - 1 - state.at) / ratio));
-    const out = channels.map((samples, c) => {
-      const result = new Float32Array(count);
-      for (let n = 0; n < count; n++) {
-        const at = state.at + n * ratio;
-        const i = Math.floor(at);
-        const a = i < 0 ? state.last[c] : samples[i];
-        result[n] = a + (samples[i + 1] - a) * (at - i);
-      }
-      return result;
-    });
-    state.at += count * ratio - length;
-    state.last = channels.map(c => c[length - 1]);
-    return out;
-  }
-
-  return { LIMITS, FIXED, FADE, create, arrive, batcher, batch, splicer, splice, resampler, resample };
+  return { LIMITS, MODES, create, write, pull, setMode, restart, reserve, report };
 })();
 if (typeof module !== 'undefined') module.exports = SonoraBuffer;

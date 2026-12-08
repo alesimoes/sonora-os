@@ -11,6 +11,8 @@
 namespace sonora::phone {
 
 constexpr std::size_t kMaxRequestBytes = 4096;
+// The only body served is the page's stats line (ADR-0361 section 9).
+constexpr std::size_t kMaxBodyBytes = 512;
 
 struct HttpRequest {
     std::string method;   // GET or POST
@@ -19,12 +21,13 @@ struct HttpRequest {
     std::string origin;
     bool has_origin = false;
     std::string x_sonora;
+    std::string body;     // POST only, at most kMaxBodyBytes
 };
 
 enum class ParseResult {
     Incomplete,   // no blank line yet, and under the cap
     Complete,
-    Bad,          // malformed, a body, or a method we do not serve
+    Bad,          // malformed, a body too large or not on POST, or a method we do not serve
     TooLarge,     // the head passed kMaxRequestBytes
 };
 

@@ -17,8 +17,8 @@ const WORDS = {
         volume: 'Volume', short: 'LUFS curto (3 s)', integrated: 'Integrado · toque zera',
         peak: 'Pico de amostra · toque zera', meterNote: 'Mede a saída de monitor do Sonora, antes do volume do celular.',
         menu: 'Ajustes', delay: 'Atraso', auto: 'Automático', low: 'Baixo', medium: 'Médio', high: 'Alto',
-        holding: 'Reserva de áudio agora: {n} ms', measuring: 'Medindo a rede…', idle: 'Ligue o som para medir.',
-        hint: 'Se picotar, o atraso aumenta sozinho.', full: 'Tela cheia', unfull: 'Sair da tela cheia',
+        holding: 'Reserva de áudio agora: {n} ms', measuring: 'Enchendo a reserva…', idle: 'Ligue o som para medir.',
+        hint: 'No Automático, se picotar, o atraso aumenta sozinho.', full: 'Tela cheia', unfull: 'Sair da tela cheia',
         output: ' · saída do celular: {n} ms', rewind: 'Voltar ao início',
         homeHint: 'Tela cheia: “Adicionar à Tela de Início”',
         close: 'Fechar', play: 'tocar ou parar o Sonora' },
@@ -33,8 +33,8 @@ const WORDS = {
         volume: 'Volume', short: 'Short-term LUFS (3 s)', integrated: 'Integrated · tap to reset',
         peak: 'Sample peak · tap to reset', meterNote: 'Measures Sonora’s monitor output, before the phone’s volume.',
         menu: 'Settings', delay: 'Delay', auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High',
-        holding: 'Audio held now: {n} ms', measuring: 'Measuring the network…', idle: 'Turn the sound on to measure.',
-        hint: 'If it breaks up, the delay increases by itself.', full: 'Full screen', unfull: 'Leave full screen',
+        holding: 'Audio held now: {n} ms', measuring: 'Filling the reserve…', idle: 'Turn the sound on to measure.',
+        hint: 'On Automatic, if it breaks up, the delay increases by itself.', full: 'Full screen', unfull: 'Leave full screen',
         output: ' · phone output: {n} ms', rewind: 'Back to start',
         homeHint: 'Full screen: “Add to Home Screen”',
         close: 'Close', play: 'play or stop Sonora' },
@@ -260,8 +260,13 @@ function clock(seconds) {
   return pad(Math.floor(whole / 60), 2) + ':' + pad(whole % 60, 2) + '.' + pad(Math.floor((seconds % 1) * 1000), 3);
 }
 
+// The meters at 20 frames a second: on a phone the audio callback shares this
+// thread, and style changes 60 times a second take time it needs.
+const PAINT_MS = 50;
 let last = performance.now(), told = 0;
 function draw(now) {
+  requestAnimationFrame(draw);
+  if (now - last < PAINT_MS) return;
   const step = Math.min(0.1, (now - last) / 1000);
   last = now;
   for (let i = 0; i < 2; i++) {
@@ -275,8 +280,7 @@ function draw(now) {
   }
   $('time').textContent = clock(frames / clockRate + (moving(transport) ? (now - seenAt) / 1000 : 0));
   // Numbers that change 60 times a second cannot be read.
-  if (now - told > 100) { told = now; showLoudness(); }
-  requestAnimationFrame(draw);
+  if (now - told > 250) { told = now; showLoudness(); }
 }
 
 showTransport('offline');
