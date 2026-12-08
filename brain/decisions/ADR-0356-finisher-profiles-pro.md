@@ -151,6 +151,24 @@ slice changes no processing.
     a saved state names it) but nothing reads it and the editor does not
     show it; `guard` still switches the stage.
 
+13. **Owner correction: brighter master slopes, File without a file is the
+    profile (2026-12-08).** The owner heard the corpus-mean targets as too
+    much bass on his own mix, and darker with a profile than with Target on
+    File and an empty slot. Two changes. (a) Every master slope moves
+    1.0 dB/octave brighter (Balanced -1.00, Rock -1.40, Bright -0.30,
+    Acoustic -2.90, Warm -2.20, Electronic -0.60 re pink): the corpus is MP3
+    and quieter than a commercial master, its loud half is 1.6 dB/octave
+    brighter than its quiet half (research note section 4.1), and one shift
+    for all keeps decision 9's distances and the genre order. The low points
+    under 100 Hz, `side`, `tonal`, `air_max_db` and `dynamics` do not move;
+    the track profiles are hand-set shapes, not corpus slopes, and do not
+    move. No convention error was found: the profiles, the corpus and the
+    analyser all use band power over a 1/f reference (pink reads flat). (b)
+    Target on File with no file loaded steered to the slot's neutral pink
+    shape, so a session left on File sounded unlike its profile; it now
+    uses the profile's curve, fresh or switched live
+    (`test_native_finisher_target_file`). Section 8 has the figures.
+
 ## Consequences
 
 - A new instance has `level_match` on and `ceiling_dbtp` -1.0, so its
@@ -318,3 +336,28 @@ The FIR's realised magnitude agrees with the output's own band gain at
 250 Hz and 4 kHz to 0.06-0.46 dB (bar 0.75). The level in and out of every
 profile through the processor is the harness suite's (`loudness_in_out`,
 all six master and seven track profiles, unchanged bar 0.5 LU).
+
+## 8. Owner correction, measured (2026-12-08)
+
+Linux x86-64, GCC Release, 48 kHz, Live quality. The owner's mix (a 40 s
+range, private audio, not in the tree) bounced offline with the Finisher and
+the Limiter bypassed is the Finisher's input; the Finisher then ran at the
+session's values (Amount 41 %, Range 3.5 dB, Dynamics 100 %). Low minus mid
+is the mean band level re pink at 81-215 Hz minus 863-1336 Hz, mean-removed
+shapes, first 5 s ignored.
+
+| | low minus mid (dB) |
+|---|---|
+| Finisher input | 2.4 |
+| Rock, before (Target on Profile) | 3.6 (+1.2 over the input) |
+| File, empty slot, before (neutral pink) | 1.9 |
+| Rock, after (Profile, or File with no file) | 2.8 (+0.4) |
+| Balanced, after | 2.4 (0.0) |
+| Bright, after, Amount 41 % / 100 % with Range 6 dB | 1.7 / 0.8 |
+
+Target change re 100 Hz at 1 kHz: every master profile 3.3 dB less low end
+against the mids (Balanced -5.8 -> -2.5 dB, Rock -7.1 -> -3.8, Warm -9.8 ->
+-6.4, Bright -3.5 -> -0.1, Acoustic -12.1 -> -8.8, Electronic -4.5 ->
+-1.1), and about 5.3 dB at 4 kHz. All finisher suites pass with `SONORA_DSP_QUICK=1`;
+the golden renders were regenerated (the default is Balanced, whose curve
+changed) and every other bar of the harness holds unchanged.

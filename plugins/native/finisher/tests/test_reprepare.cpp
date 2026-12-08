@@ -55,7 +55,7 @@ int first_difference(const Chans& a, const Chans& b, const char* what) {
 }
 
 // The bundle tests' state: Amount at 100 %, Target on File with none loaded
-// (a neutral shape, not the profile's).
+// (the profile's shape since 2026-12-08, test_target_file).
 void set_state(Processor& p) {
     p.set_param(1, 100.0f);
     p.set_param(9, 1.0f);

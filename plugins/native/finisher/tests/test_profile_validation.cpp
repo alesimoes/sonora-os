@@ -6,9 +6,10 @@
 // Master profiles. Two sources, both cited, neither a file in the tree:
 //   - the slopes: brain/research/modern-master-spectral-targets.md section 6
 //     (a 102-track Creative-Commons corpus measured in the Finisher's bands;
-//     ADR-0356 decision 8): Balanced -2.00, Rock -2.40, Bright -1.30,
-//     Acoustic -3.90, Warm -3.20, Electronic -1.60 dB/octave re pink,
-//     100 Hz - 10 kHz. They replace Pestana's Table 2 numbers, which were
+//     ADR-0356 decision 8), each moved 1.0 dB/octave brighter by the
+//     owner's correction (ADR-0356 decision 13): Balanced -1.00, Rock -1.40,
+//     Bright -0.30, Acoustic -2.90, Warm -2.20, Electronic -0.60 dB/octave
+//     re pink, 100 Hz - 10 kHz. They replace Pestana's Table 2 numbers, which were
 //     fitted on linear FFT bins;
 //   - the contour: P. D. Pestana, Z. Ma, J. D. Reiss, A. Barbosa and
 //     D. A. A. Black, "Spectral characteristics of popular commercial
@@ -22,7 +23,7 @@
 //      and Electronic, 0.3), so each profile is nearer to its own slope than
 //      to any other's (the old bar of 0.3 was larger than the Balanced-Rock
 //      distance and could not tell them apart); the Balanced one shows the
-//      5 dB/octave and the steeper top;
+//      5 dB/octave (less the owner's 1.0) and the steeper top;
 //   2. pink noise filtered HERE to the Balanced contour (from a formula of
 //      the numbers above, not from the profile's data points) goes through
 //      the Finisher untouched: no band moved by more than its noise, no
@@ -59,8 +60,8 @@ struct Target {
     double slope;            // dB/octave re pink, 100 Hz - 10 kHz (research note section 6)
     const char* confidence;  // named in the profile's `source`
 };
-const Target kTargets[] = {{"balanced", -2.00, "medium"}, {"rock", -2.40, "medium"}, {"bright", -1.30, "medium"},
-                           {"acoustic", -3.90, "low"},    {"warm", -3.20, "low"},    {"electronic", -1.60, "low"}};
+const Target kTargets[] = {{"balanced", -1.00, "medium"}, {"rock", -1.40, "medium"}, {"bright", -0.30, "medium"},
+                           {"acoustic", -2.90, "low"},    {"warm", -2.20, "low"},    {"electronic", -0.60, "low"}};
 
 int test_target_slopes() {
     const auto& set = fin::factory_profiles(fin::Variant::Master);
@@ -82,7 +83,9 @@ int test_target_slopes() {
     const double mid = regression(balanced->rt.target_db, 100.0, 4000.0) - kPinkDbPerOct;
     const double top = regression(balanced->rt.target_db, 4000.0, 16000.0) - kPinkDbPerOct;
     std::printf("balanced, as a magnitude spectrum: %.1f dB/oct from 100 Hz to 4 kHz, %.1f dB/oct above\n", mid, top);
-    CHECK(std::fabs(mid + 5.0) < 0.7);  // "around 5 dB per octave between 100 and 4000 Hz"
+    // "around 5 dB per octave between 100 and 4000 Hz", less the owner's
+    // 1.0 dB/octave brightening (ADR-0356 decision 13); the bar is unchanged.
+    CHECK(std::fabs(mid + 5.0 - 1.0) < 0.7);
     CHECK(top < mid - 1.5);             // "becoming gradually steeper with higher frequencies"
     // "a severe low-cut around 60 Hz": the 40 Hz band is well under 100 Hz's.
     CHECK(balanced->rt.target_db[band_near(40.0)] < balanced->rt.target_db[band_near(100.0)] - 8.0);
@@ -139,7 +142,7 @@ int run_balanced(const Stereo& x, Outcome& o, double range_db = 6.0) {
 }
 
 int test_balanced_contour_is_left_alone() {
-    const double s = -2.00;  // Balanced's slope re pink
+    const double s = -1.00;  // Balanced's slope re pink
     // The same split as the profile generator's: shallower below 4 kHz,
     // steeper above, regressing to the slope.
     const double below = s + 0.26, above = s - 2.54;
