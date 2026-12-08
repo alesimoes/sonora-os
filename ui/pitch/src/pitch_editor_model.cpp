@@ -1,90 +1,124 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Opening, selection, the drag and the inspector. Apply and its reply are in
-// pitch_apply.cpp.
+// Opening, the key, selection and the drag. The inspector's edits are in
+// pitch_note_edits.cpp, Apply and its reply in pitch_apply.cpp.
 #include "sonora/ui_pitch/pitch_editor_model.h"
 
 #include <algorithm>
 #include <cmath>
 
 namespace sonora::ui_pitch {
-namespace {
 
-double clamp_shift(double cents) {
-    return std::clamp(cents, double(api::kPitchCentsMin), double(api::kPitchCentsMax));
-}
-
-// The scale degree nearest `cents`, as PitchPlan's own snap finds it: one
-// note at that pitch, snapped all the way.
-double nearest_in_scale(double cents, int key, pitch::Scale scale) {
-    pitch::Note n;
-    n.median_cents = cents;
-    pitch::PitchPlan one(std::vector<pitch::Note>{n});
-    std::string ignored;
-    if (!one.snap_to_scale(key, scale, 100.0, ignored)) return cents;
-    return cents + one.edit(0).shift_cents;
-}
-
-}  // namespace
+PitchEditorModel::PitchEditorModel(PitchCommandSink* sink)
+    : sink_(sink), target_fn_(pitch::target_contour) {}
 
 void PitchEditorModel::reset_session() {
     open_ = false;
     region_ = PitchRegion{};
-    plan_ = pitch::PitchPlan(std::vector<pitch::Note>{});
+    analysis_ = pitch::VoiceAnalysis{};
+    notes_.clear();
     selected_ = -1;
     drag_index_ = -1;
+    snap_mode_ = SnapMode::Scale;
+    key_ = 0;
+    scale_ = pitch::Scale::Chromatic;
+    key_note_.clear();
+    amount_ = 100.0;
     pending_seq_ = 0;
-    stale_ = false;
     last_argument_.clear();
     notice_.clear();
     status_.clear();
+    preview_problem_.clear();
+    changed();
 }
 
-bool PitchEditorModel::open(const PitchRegion& region, std::vector<pitch::Note> notes,
-                            std::string& why) {
+void PitchEditorModel::analysing(const PitchRegion& region) {
     reset_session();
-    if (notes.empty()) return refuse(why, "pitch: no notes were found in " + region.name);
-    for (std::size_t i = 0; i < notes.size(); ++i) {
-        if (notes[i].start >= notes[i].end || notes[i].end > region.length) {
-            return refuse(why, "pitch: note " + std::to_string(i + 1) + " lies outside " + region.name);
+    region_ = region;
+    status_ = "Listening to " + region.name + "...";
+}
+
+void PitchEditorModel::fail(const std::string& why) {
+    status_.clear();
+    notice_ = why;
+}
+
+bool PitchEditorModel::open(const PitchRegion& region, pitch::VoiceAnalysis analysis,
+                            const std::vector<api::TuneNote>& saved, std::string& why) {
+    reset_session();
+    region_ = region;
+    if (analysis.notes.empty()) {
+        return refuse(why, "pitch: no sung notes were found in " + region.name);
+    }
+    const std::size_t length = analysis.contour.length;
+    for (const pitch::VoiceNote& n : analysis.notes) {
+        if (n.start >= n.end || n.end > length) {
+            return refuse(why, "pitch: a note lies outside the audio of " + region.name);
         }
     }
-    region_ = region;
-    const std::size_t count = notes.size();
-    plan_ = pitch::PitchPlan(std::move(notes));
+    for (const api::TuneNote& n : saved) {
+        if (n.end > length) {
+            return refuse(why, "pitch: the saved edit of " + region.name +
+                                   " runs past its original audio");
+        }
+    }
+    analysis_ = std::move(analysis);
+    choose_key(analysis_.key);
+    notes_ = edit_notes(analysis_, saved, key_, scale_);
     open_ = true;
-    status_ = std::to_string(count) + (count == 1 ? " note" : " notes") + " in " + region.name;
+    status_ = std::to_string(notes_.size()) + (notes_.size() == 1 ? " note" : " notes") + " in " +
+              region.name;
     return true;
 }
 
-bool PitchEditorModel::analyse(const PitchRegion& region, const std::vector<float>& mono,
-                               pitch::PitchTracker& tracker, std::string& why) {
-    reset_session();
-    pitch::Contour contour;
-    std::string reason;
-    if (!tracker.track(mono, region.rate, contour, reason)) return refuse(why, reason);
-    std::vector<pitch::Note> notes;
-    if (!pitch::segment_notes(contour, notes, reason)) return refuse(why, reason);
-    return open(region, std::move(notes), why);
+void PitchEditorModel::choose_key(const pitch::KeyEstimate& estimate) {
+    const int percent = int(std::lround(100.0 * estimate.confidence));
+    const bool sure = estimate.from_session || estimate.confidence >= pitch::kKeyConfidenceMin;
+    if (!sure) {
+        key_ = 0;
+        scale_ = pitch::Scale::Chromatic;
+        key_note_ = "Key not clear (" + std::to_string(percent) +
+                    " %): correcting to the nearest semitone";
+        return;
+    }
+    key_ = ((estimate.tonic % 12) + 12) % 12;
+    scale_ = estimate.minor ? pitch::Scale::NaturalMinor : pitch::Scale::Major;
+    key_note_ = estimate.from_session ? std::string("From the session key")
+                                      : "Heard in the take, " + std::to_string(percent) + " % sure";
 }
 
-double PitchEditorModel::pitch_cents(std::size_t i) const {
-    return plan_.note(i).median_cents + plan_.edit(i).shift_cents;
+bool PitchEditorModel::set_key(int key, std::string& why) {
+    if (key < 0 || key > 11) return refuse(why, "pitch: the key is a pitch class from C to B");
+    key_ = key;
+    key_note_ = "Chosen by you";
+    retarget_unplaced();
+    return true;
+}
+
+void PitchEditorModel::set_scale(pitch::Scale scale) {
+    scale_ = scale;
+    key_note_ = "Chosen by you";
+    retarget_unplaced();
+}
+
+// A note nobody has placed aims at the key in force, so Centre follows it.
+void PitchEditorModel::retarget_unplaced() {
+    for (EditNote& n : notes_) {
+        if (n.placed) continue;
+        n.tune.target_cents =
+            std::clamp(int(std::lround(nearest_degree(n.sung_cents, key_, scale_))),
+                       int(api::kTuneTargetMin), int(api::kTuneTargetMax));
+    }
+    changed();
 }
 
 bool PitchEditorModel::edited() const {
-    for (std::size_t i = 0; i < plan_.size(); ++i) {
-        const pitch::NoteEdit& e = plan_.edit(i);
-        if (e.shift_cents != 0.0 || e.drift_scale != 1.0 || e.vibrato_scale != 1.0 ||
-            e.formant_cents != 0 || e.gain_db != 0.0) {
-            return true;
-        }
-    }
-    return false;
+    return std::any_of(notes_.begin(), notes_.end(),
+                       [](const EditNote& n) { return changes_sound(n.tune); });
 }
 
 bool PitchEditorModel::select(int index) {
-    if (index < -1 || index >= int(plan_.size())) return false;
+    if (index < -1 || index >= int(notes_.size())) return false;
     selected_ = index;
     return true;
 }
@@ -93,92 +127,71 @@ bool PitchEditorModel::begin_drag(int index, std::string& why) {
     if (!editable(why)) return false;
     if (!select(index) || index < 0) return refuse(why, "pitch: there is no note there to drag");
     drag_index_ = index;
-    drag_origin_ = pitch_cents(std::size_t(index));
+    drag_origin_ = sounding_cents(notes_[std::size_t(index)]);
     return true;
 }
 
 bool PitchEditorModel::drag_to(double delta_cents, std::string& why) {
     if (drag_index_ < 0) return refuse(why, "pitch: press on a note to drag it");
     if (!std::isfinite(delta_cents)) return refuse(why, "pitch: the drag is not a number of cents");
-    const std::size_t i = std::size_t(drag_index_);
-    const double target = snapped(drag_origin_ + delta_cents);
-    plan_.edit(i).shift_cents = clamp_shift(target - plan_.note(i).median_cents);
+    // A press that never moved is a selection, not an edit.
+    if (delta_cents == 0.0) return true;
+    place(notes_[std::size_t(drag_index_)], snapped(drag_origin_ + delta_cents));
     return true;
+}
+
+// Puts the note on `target_cents`, never further from what was sung than the
+// render can reach.
+void PitchEditorModel::place(EditNote& n, double target_cents) {
+    const double reach = pitch::kRenderMaxCents;
+    const double lo = std::max(std::ceil(n.sung_cents - reach), double(api::kTuneTargetMin));
+    const double hi = std::min(std::floor(n.sung_cents + reach), double(api::kTuneTargetMax));
+    n.tune.target_cents = int(std::lround(std::clamp(target_cents, lo, hi)));
+    n.tune.correction_pct = 100;
+    n.placed = true;
+    changed();
 }
 
 double PitchEditorModel::snapped(double cents) const {
     switch (snap_mode_) {
         case SnapMode::Off: return std::round(cents);
         case SnapMode::Semitone: return 100.0 * std::round(cents / 100.0);
-        case SnapMode::Scale: return nearest_in_scale(cents, key_, scale_);
+        case SnapMode::Scale: return nearest_degree(cents, key_, scale_);
     }
     return cents;
 }
 
-bool PitchEditorModel::set_key(int key, std::string& why) {
-    if (key < 0 || key > 11) return refuse(why, "pitch: the key is a pitch class from C to B");
-    key_ = key;
-    return true;
-}
-
 bool PitchEditorModel::set_amount(double percent, std::string& why) {
     if (!(percent >= 0.0 && percent <= 100.0)) {
-        return refuse(why, "pitch: the snap amount is 0 to 100 percent");
+        return refuse(why, "pitch: the correction amount is 0 to 100 percent");
     }
     amount_ = percent;
     return true;
 }
 
-bool PitchEditorModel::snap_all(std::string& why) {
-    if (!editable(why)) return false;
-    std::string reason;
-    if (!plan_.snap_to_scale(key_, scale_, amount_, reason)) return refuse(why, reason);
-    for (std::size_t i = 0; i < plan_.size(); ++i) {
-        plan_.edit(i).shift_cents = clamp_shift(plan_.edit(i).shift_cents);
+const pitch::TargetContour* PitchEditorModel::target() const {
+    if (target_stale_) {
+        target_stale_ = false;
+        target_ok_ = false;
+        preview_problem_.clear();
+        const api::TuneSpec edits = spec();
+        if (open_ && !edits.notes.empty() && target_fn_) {
+            pitch::TargetContour out;
+            std::string why;
+            if (target_fn_(analysis_, edits, out, why)) {
+                target_ = std::move(out);
+                target_ok_ = true;
+            } else {
+                preview_problem_ = why;
+            }
+        }
     }
-    return true;
+    return target_ok_ ? &target_ : nullptr;
 }
 
-bool PitchEditorModel::set_straighten(double percent, std::string& why) {
-    if (!selected_note(why)) return false;
-    if (!(percent >= 0.0 && percent <= 100.0)) {
-        return refuse(why, "pitch: straighten is 0 to 100 percent");
-    }
-    plan_.edit(std::size_t(selected_)).drift_scale = 1.0 - percent / 100.0;
-    return true;
-}
-
-bool PitchEditorModel::set_vibrato(double percent, std::string& why) {
-    if (!selected_note(why)) return false;
-    if (!(percent >= 0.0 && percent <= 200.0)) {
-        return refuse(why, "pitch: vibrato is 0 to 200 percent of the sung depth");
-    }
-    plan_.edit(std::size_t(selected_)).vibrato_scale = percent / 100.0;
-    return true;
-}
-
-bool PitchEditorModel::set_formant(int cents, std::string& why) {
-    if (!selected_note(why)) return false;
-    if (cents < api::kPitchCentsMin || cents > api::kPitchCentsMax) {
-        return refuse(why, "pitch: formant is -2400 to 2400 cents");
-    }
-    plan_.edit(std::size_t(selected_)).formant_cents = cents;
-    return true;
-}
-
-bool PitchEditorModel::set_gain(double db, std::string& why) {
-    if (!selected_note(why)) return false;
-    if (!(db >= api::kPitchGainDbMin && db <= api::kPitchGainDbMax)) {
-        return refuse(why, "pitch: note gain is -48 to 12 dB");
-    }
-    plan_.edit(std::size_t(selected_)).gain_db = db;
-    return true;
-}
-
-bool PitchEditorModel::selected_note(std::string& why) {
-    if (!editable(why)) return false;
-    if (selected_ < 0) return refuse(why, "pitch: select a note first");
-    return true;
+const std::string& PitchEditorModel::preview_problem() const {
+    target();
+    return preview_problem_;
 }
 
 }  // namespace sonora::ui_pitch

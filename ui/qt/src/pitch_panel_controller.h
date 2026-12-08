@@ -1,16 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Edit window's way into the Note Pitch panel (time.pitch, ADR-0143).
-// Owns the one PitchEditorModel, captures the selected region's audio on the
-// interface thread, analyses it, builds the panel from kPitchPanelUrl's text
-// over the window and turns the panel's gestures into model calls. The audio
-// thread is never involved: analysis is the interface's, the render is the
-// engine's.
+// The Edit window's way into the Pitch editor (ADR-0360). Owns the one
+// PitchEditorModel, takes the selected region's audio from the session, has it
+// analysed off the interface's thread, builds the panel from kPitchPanelUrl's
+// text over the window and turns the panel's gestures into model calls. The
+// audio thread is never involved: analysis is the interface's, the render is
+// the engine's.
 //
-// The entry is offered only while canOpen(): the engine advertises pitch edit
-// (the Hello read the edit-pitch-off scene shows) and a pitched region is
-// selected. A refusal after that is the panel's held notice, never a status
-// line, and never a panel that looks empty without saying why.
+// The entry is offered only while canOpen(): the engine advertises pitch.tune
+// and a pitched region is selected. A refusal after that is the panel's held
+// notice, never a status line, and never a panel that looks empty without
+// saying why.
 #pragma once
 
 #include <QObject>
@@ -27,11 +27,24 @@
 
 namespace sonora::ui {
 
-// What the session hands over for the selected region: its identity and its
-// audio mixed down to mono, for the tracker.
+// What the session hands over for the selected region.
 struct PitchCapture {
     ui_pitch::PitchRegion region;
-    std::vector<float> mono;
+    std::vector<float> mono;           // the audio to analyse: the original take
+    std::vector<api::TuneNote> saved;  // the edit list of a tuned region
+    bool tuned = false;
+    pitch::AnalysisConfig config;      // carries the session key
+};
+
+// What the panel's listening buttons and badge need from the window. Any may
+// be unset: the control is then not shown or does nothing.
+struct PitchHost {
+    std::function<void(uint64_t frame)> play;  // from this timeline frame
+    std::function<void()> stop;
+    std::function<void()> undo;
+    std::function<std::string()> undo_text;
+    std::function<bool()> can_undo;
+    std::function<bool(uint64_t region)> tuned;  // the region plays a tuned copy
 };
 
 class PitchPanelController : public QObject {
@@ -41,8 +54,19 @@ public:
     // False with `why` when there is no region or its audio cannot be read.
     using Capture = std::function<bool(PitchCapture&, std::string& why)>;
     using Capability = std::function<ui_pitch::PitchCapability()>;
+    using Analyser = std::function<bool(const std::vector<float>&, uint32_t,
+                                        const pitch::AnalysisConfig&, pitch::VoiceAnalysis&,
+                                        std::string&)>;
+    // Runs `work`, then `done` on the interface's thread. The default runs
+    // both at once; the window's runs `work` on a thread of its own.
+    using Runner = std::function<void(std::function<void()> work, std::function<void()> done)>;
 
     PitchPanelController(Capture capture, Capability capability, QObject* parent = nullptr);
+    ~PitchPanelController() override;
+
+    void setAnalyser(Analyser analyser) { analyser_ = std::move(analyser); }
+    void setRunner(Runner runner) { runner_ = std::move(runner); }
+    void setHost(PitchHost host) { host_ = std::move(host); }
 
     // The engine's own Hello read; unset says "not advertised", never "maybe".
     Q_INVOKABLE bool available() const;
@@ -80,32 +104,51 @@ public:
     QQuickItem* panel() const { return panel_; }
     ui_pitch::PitchEditorModel& model() { return model_; }
 
+    // Another session: the editor closes and forgets the last one.
+    void sessionOpened();
+    // Draws the model again (the session's history or the badge changed).
+    void refresh();
+
 private slots:
     void onPressed(qreal x, qreal y);
     void onDragged(qreal dy);
     void onReleased();
-    void onStraighten(qreal percent);
-    void onVibrato(qreal percent);
-    void onFormant(int cents);
-    void onGain(qreal db);
+    void onValue(const QString& field, qreal value);
+    void onAddVibrato();
+    void onNudge(int semitones);
+    void onSplit();
+    void onJoin();
     void onSnapMode(int mode);
     void onKey(int key);
     void onScale(int scale);
     void onAmount(qreal percent);
-    void onSnapNotes();
+    void onCorrect();
+    void onZoom(int steps);
+    void onShowAll();
+    void onScrolled(qreal fraction);
+    void onPlay();
+    void onStop();
+    void onUndo();
     void onApply();
     void onReset();
     void onNoticeDismissed();
     void onClosed();
 
 private:
+    struct Job;
     bool build(QQuickItem* parent);
     void connectPanel();
-    void refresh();
-    void held(const std::string& why);  // a refusal the operator must see
+    void analyse(PitchCapture capture);
+    void analysed(const Job& job, uint64_t generation);
+    ui_pitch::PitchViewport viewport() const;
+    // Runs a model edit, keeps its refusal on screen and redraws.
+    void edit(const std::function<bool(std::string&)>& change);
 
     Capture capture_;
     Capability capability_;
+    Analyser analyser_;
+    Runner runner_;
+    PitchHost host_;
     std::function<bool()> has_region_;
     std::function<uint64_t()> region_key_;
     struct Verdict {
@@ -118,9 +161,14 @@ private:
     mutable Verdict verdict_;
     std::unique_ptr<ui_pitch::PitchCommandSink> owned_sink_;
     ui_pitch::PitchEditorModel model_;
+    ui_pitch::TimeWindow time_;
     QPointer<QQuickItem> panel_;
     ui_pitch::PitchViewport drag_view_;  // the roll as it was when the drag began
-    std::string refusal_;                // a capture refusal, shown until dismissed
+    bool drag_moved_ = false;
+    std::size_t split_frame_ = 0;  // where the roll was last pressed
+    bool tuned_ = false;
+    uint64_t generation_ = 0;  // an analysis of an earlier opening is dropped
+    std::string refusal_;      // a capture refusal, shown until dismissed
 };
 
 }  // namespace sonora::ui

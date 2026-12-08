@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "sonora/api/pitch.h"
+#include "sonora/api/pitch_tune.h"
 #include "sonora/model/model.h"
 #include "sonora/model/replication.h"
 #include "sonora/session.h"
@@ -24,7 +25,8 @@ namespace sonora {
 
 enum class SampleVerb {
     Repair, Draw, Silence, Reverse, Invert, Gain, Normalize, FadeIn, FadeOut,
-    Pitch  // rendered by engine/pitch (ADR-0143), not by process_samples
+    Pitch,  // rendered by engine/pitch (ADR-0143), not by process_samples
+    Tune    // the vocal editor's notes, rendered by engine/pitch (ADR-0360)
 };
 
 struct SampleEditRequest {
@@ -39,6 +41,10 @@ struct SampleEditRequest {
     std::vector<std::pair<model::Frames, float>> points;
     // Pitch: the notes, frames relative to the region's start.
     api::PitchEditSpec pitch;
+    // Tune: the notes, frames relative to the region's start, and the PARAM
+    // as received, which the sidecar keeps.
+    api::TuneSpec tune;
+    std::string tune_param;
 };
 
 // The longest stretch one edit processes: it is held in memory, one channel
@@ -75,7 +81,8 @@ bool process_samples(const SampleEditRequest& request, std::vector<float>& buf,
 // send every replica. On any failure the document is unchanged and the new
 // file is removed unless the model refuses after it was written, when it stays
 // in "Audio Files/" but out of the pool, and `error` says so. Pitch goes to
-// engine/pitch's pitch_sample_edit (sonora/pitch_render.h), same contract.
+// engine/pitch's pitch_sample_edit (sonora/pitch_render.h), Tune to its
+// tune_sample_edit (sonora/tune_render.h), same contract.
 bool sample_edit(model::Document& document, const Session& session,
                  const std::string& session_dir, const SampleEditRequest& request,
                  std::vector<model::ReplicationUpdate>& updates, std::string& error);

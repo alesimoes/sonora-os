@@ -16,24 +16,24 @@ PitchCapability pitch_capability(const std::vector<std::string>& implemented_com
                                  const std::vector<std::string>& capabilities) {
     PitchCapability c;
     if (!contains(implemented_commands, kSampleEditCommand)) {
-        c.reason = "This engine does not edit samples (no sample.edit), so it cannot render a "
-                   "pitch edit. Pitch editing is off.";
+        c.reason = "This engine does not edit samples (no sample.edit), so it cannot save a "
+                   "tuned vocal. Pitch editing is off.";
         return c;
     }
-    if (!contains(capabilities, api::kCapabilityPitch)) {
-        c.reason = "This engine was built without a pitch shifter, so it cannot render a pitch "
-                   "edit. Pitch editing is off.";
+    if (!contains(capabilities, api::kCapabilityPitchTune)) {
+        c.reason = "This engine cannot save a tuned vocal (it does not offer pitch.tune). "
+                   "Pitch editing is off.";
         return c;
     }
     c.available = true;
     return c;
 }
 
-std::string pitch_edit_argument(uint64_t region_id, uint64_t region_position,
-                                uint64_t region_length, const api::PitchEditSpec& spec) {
-    return std::string(api::kPitchVerb) + ' ' + std::to_string(region_id) + ' ' +
+std::string tune_edit_argument(uint64_t region_id, uint64_t region_position,
+                               uint64_t region_length, const api::TuneSpec& spec) {
+    return std::string(api::kTuneVerb) + ' ' + std::to_string(region_id) + ' ' +
            std::to_string(region_position) + ' ' + std::to_string(region_position + region_length) +
-           " all " + api::format_pitch_param(spec);
+           " all " + api::format_tune_param(spec);
 }
 
 }  // namespace sonora::ui_pitch

@@ -15,7 +15,10 @@
 
 namespace sonora {
 
-class DiskMediaFolder final : public FolderLister, public SessionFileParser, public TakeProbe {
+class DiskMediaFolder final : public FolderLister,
+                              public SessionFileParser,
+                              public TakeProbe,
+                              public TuneLinkReader {
 public:
     explicit DiskMediaFolder(std::string folder) : folder_(std::move(folder)) {}
 
@@ -24,6 +27,8 @@ public:
     bool media_paths(const std::string& path, std::vector<std::string>& out,
                      std::string& why) override;
     bool is_take(const std::string& path) override;
+    bool original_of(const std::string& sidecar, std::string& original,
+                     std::string& why) override;
 
 private:
     std::string folder_;

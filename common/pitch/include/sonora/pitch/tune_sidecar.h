@@ -17,8 +17,11 @@
 //     "notes": "n=0:4800:-900:100:50:100:0"
 //   }
 //
-// path is the original source's path as the session names it; start and
-// length are the frames of it the region used; notes is the tune PARAM.
+// path is the original source's path as the session names it, relative to
+// the session folder (never absolute, never through ".."); start and length
+// are the frames of it the copy holds (copy frame f is original frame
+// start + f); notes is a tune PARAM whose note frames count from `start`, so
+// they stay right whatever the region is trimmed or split to later.
 #pragma once
 
 #include <cstdint>
@@ -36,7 +39,7 @@ struct TuneSidecar {
     std::string original_path;
     uint64_t original_start = 0;
     uint64_t original_length = 0;
-    std::string notes;   // the PARAM exactly as received
+    std::string notes;   // a tune PARAM, note frames counted from original_start
     api::TuneSpec spec;  // filled by read_tune_sidecar; write ignores it
 };
 
@@ -51,14 +54,18 @@ inline std::string tune_sidecar_name(const std::string& audio) {
     return audio + kTuneSidecarSuffix;
 }
 
-// Canonical JSON (common/json's writer). Refuses an empty path, a length of
-// 0 or notes that do not parse, so a file the reader refuses is never written.
+// Whether `path` names a file inside the session folder: relative, no "..".
+bool tune_sidecar_path_ok(const std::string& path);
+
+// Canonical JSON (common/json's writer). Refuses a path that is not
+// session-relative, a length of 0, notes that do not parse or end past
+// `length`, so a file the reader refuses is never written.
 bool write_tune_sidecar(const TuneSidecar& sidecar, std::string& text, std::string& why);
 
 // Refuses, with `why` naming the field: text that is not JSON, a schema
-// other than kTuneSidecarSchema, a missing or mistyped field, an empty path,
-// a length of 0, or notes that parse_tune_param refuses. `out` is then
-// untouched.
+// other than kTuneSidecarSchema, a missing or mistyped field, an empty,
+// absolute or ".." path, a length of 0, notes that parse_tune_param refuses
+// or that end past `length`. `out` is then untouched.
 bool read_tune_sidecar(const std::string& text, TuneSidecar& out, std::string& why);
 
 }  // namespace sonora::pitch

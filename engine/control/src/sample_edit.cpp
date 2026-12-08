@@ -165,6 +165,7 @@ bool process_samples(const SampleEditRequest& rq, std::vector<float>& buf, std::
             }
             return true;
         case SampleVerb::Pitch: why = "pitch is rendered whole, not as a stretch"; return false;
+        case SampleVerb::Tune: why = "tune is rendered whole, not as a stretch"; return false;
     }
     return false;
 }
@@ -174,6 +175,9 @@ bool sample_edit(model::Document& document, const Session& session, const std::s
                  std::string& error) {
     if (rq.verb == SampleVerb::Pitch) {
         return sample_edit_detail::pitch_edit(document, session, session_dir, rq, updates, error);
+    }
+    if (rq.verb == SampleVerb::Tune) {
+        return sample_edit_detail::tune_edit(document, session, session_dir, rq, updates, error);
     }
     const std::string nothing = "; nothing was edited";
     if (session.recording_take() != 0 || session.takes_closing()) {

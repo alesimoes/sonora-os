@@ -4,8 +4,7 @@
 #include <QStringList>
 #include <QVariantList>
 #include <QVariantMap>
-
-#include "sonora/ui_pitch/pitch_view.h"
+#include <cmath>
 
 namespace sonora::ui {
 namespace {
@@ -15,19 +14,28 @@ using ui_pitch::PitchEditorModel;
 QVariantList note_list(const std::vector<ui_pitch::NoteBlob>& blobs) {
     QVariantList out;
     for (const ui_pitch::NoteBlob& b : blobs) {
-        QVariantList contour;
-        for (const double v : b.contour) contour.push_back(v);
         QVariantMap m;
+        m.insert(QStringLiteral("index"), b.index);
         m.insert(QStringLiteral("x"), b.x);
         m.insert(QStringLiteral("y"), b.y);
         m.insert(QStringLiteral("w"), b.w);
         m.insert(QStringLiteral("h"), b.h);
         m.insert(QStringLiteral("originY"), b.origin_y);
         m.insert(QStringLiteral("moved"), b.moved);
+        m.insert(QStringLiteral("edited"), b.edited);
         m.insert(QStringLiteral("selected"), b.selected);
         m.insert(QStringLiteral("label"), QString::fromStdString(b.label));
-        m.insert(QStringLiteral("contour"), contour);
         out.push_back(m);
+    }
+    return out;
+}
+
+QVariantList curve_list(const ui_pitch::Curves& curves) {
+    QVariantList out;
+    for (const std::vector<double>& line : curves) {
+        QVariantList points;
+        for (const double v : line) points.push_back(v);
+        out.push_back(QVariant(points));
     }
     return out;
 }
@@ -51,45 +59,67 @@ QVariantMap inspector(const PitchEditorModel& m) {
         out.insert(QStringLiteral("none"), true);
         return out;
     }
-    const std::size_t i = std::size_t(m.selected());
+    const ui_pitch::EditNote& n = m.note(std::size_t(m.selected()));
+    const api::TuneNote& t = n.tune;
     const auto named = [](double cents) {
         return QString::fromStdString(ui_pitch::note_name(cents) + " " + ui_pitch::cents_off_label(cents));
     };
-    out.insert(QStringLiteral("name"), named(m.pitch_cents(i)));
-    out.insert(QStringLiteral("found"), named(m.note(i).median_cents));
-    out.insert(QStringLiteral("shift"), m.edit(i).shift_cents);
-    out.insert(QStringLiteral("straighten"), 100.0 * (1.0 - m.edit(i).drift_scale));
-    out.insert(QStringLiteral("vibrato"), 100.0 * m.edit(i).vibrato_scale);
-    out.insert(QStringLiteral("formant"), m.edit(i).formant_cents);
-    out.insert(QStringLiteral("gain"), m.edit(i).gain_db);
+    out.insert(QStringLiteral("name"), named(ui_pitch::sounding_cents(n)));
+    out.insert(QStringLiteral("found"), named(n.sung_cents));
+    out.insert(QStringLiteral("shift"), ui_pitch::sounding_cents(n) - n.sung_cents);
+    out.insert(QStringLiteral("centre"), t.correction_pct);
+    out.insert(QStringLiteral("drift"), t.drift_pct);
+    out.insert(QStringLiteral("vibrato"), t.vibrato_pct);
+    out.insert(QStringLiteral("transition"), t.transition_ms);
+    out.insert(QStringLiteral("formant"), t.formant_cents);
+    out.insert(QStringLiteral("gain"), t.gain_db);
+    out.insert(QStringLiteral("added"), t.vibrato_rate_hz > 0.0);
+    out.insert(QStringLiteral("rate"), t.vibrato_rate_hz);
+    out.insert(QStringLiteral("depth"), t.vibrato_depth_cents);
+    out.insert(QStringLiteral("delay"), t.vibrato_delay_ms);
+    out.insert(QStringLiteral("attack"), t.vibrato_attack_ms);
     return out;
+}
+
+// What the operator should know before Apply, if anything.
+QString warning(const PitchEditorModel& m) {
+    if (!m.preview_problem().empty()) return QString::fromStdString(m.preview_problem());
+    for (std::size_t i = 0; i < m.size(); ++i) {
+        if (std::fabs(ui_pitch::sounding_cents(m.note(i)) - m.note(i).sung_cents) >
+            ui_pitch::kWarnShiftCents) {
+            return QStringLiteral("A shift of more than 500 cents can sound unnatural.");
+        }
+    }
+    return QString();
 }
 
 }  // namespace
 
-void show_pitch_model(QQuickItem* panel, const PitchEditorModel& m) {
-    const double w = panel->property("canvasWidth").toDouble();
-    const double h = panel->property("canvasHeight").toDouble();
-    const ui_pitch::PitchViewport v = ui_pitch::fit_viewport(m, w, h);
+void show_pitch_model(QQuickItem* panel, const PitchEditorModel& m,
+                      const ui_pitch::PitchViewport& v) {
     QStringList keys, scales;
     for (int k = 0; k < 12; ++k) keys << QString::fromStdString(ui_pitch::key_name(k));
     for (int s = 0; s <= int(pitch::Scale::MinorPentatonic); ++s) {
         scales << QString::fromStdString(ui_pitch::scale_name(pitch::Scale(s)));
     }
-    const bool can_edit = m.is_open() && !m.pending() && !m.stale();
+    const bool can_edit = m.is_open() && !m.pending();
     panel->setProperty("available", m.capability().available);
     panel->setProperty("reason", QString::fromStdString(m.capability().reason));
     panel->setProperty("regionName", QString::fromStdString(m.region().name));
     panel->setProperty("status", QString::fromStdString(m.status()));
     panel->setProperty("notice", QString::fromStdString(m.notice()));
+    panel->setProperty("warning", warning(m));
     panel->setProperty("rows", row_list(ui_pitch::ruler_rows(v)));
     panel->setProperty("notes", note_list(ui_pitch::note_blobs(m, v)));
+    panel->setProperty("sungCurves", curve_list(ui_pitch::sung_curves(m, v)));
+    panel->setProperty("resultCurves", curve_list(ui_pitch::result_curves(m, v)));
     panel->setProperty("inspector", inspector(m));
     panel->setProperty("keyNames", keys);
     panel->setProperty("scaleNames", scales);
     panel->setProperty("snapMode", int(m.snap_mode()));
     panel->setProperty("key", m.key());
     panel->setProperty("scale", int(m.scale()));
+    panel->setProperty("keyNote", QString::fromStdString(m.key_note()));
     panel->setProperty("amount", m.amount());
     panel->setProperty("canEdit", can_edit);
     panel->setProperty("canApply", can_edit && m.capability().available && m.edited());

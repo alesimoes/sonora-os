@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The picture: the viewport the notes fit in, blob geometry before and after
-// an edit, hit_test, the piano ruler and the note names.
+// The roll's geometry: the time window, bars, the sung and resulting curves,
+// hit testing, the ruler and the names.
 #include "sonora/ui_pitch/pitch_view.h"
 
 #include "pitch_test_support.h"
@@ -12,129 +12,93 @@ using namespace pitchtest;
 
 namespace {
 
-bool near(double a, double b) { return std::fabs(a - b) < 1e-6; }
+int test_time_window() {
+    TimeWindow t;
+    t.reset(60 * kRate, kRate);
+    CHECK(t.from() == 0 && t.to() == 12 * kRate);
+    t.scroll(0.5);
+    CHECK(t.from() == 6 * kRate && t.to() == 18 * kRate);
+    t.scroll(100.0);
+    CHECK(t.to() == 60 * kRate && t.from() == 48 * kRate);
+    t.scroll(-100.0);
+    CHECK(t.from() == 0);
+    t.zoom(50);
+    CHECK(t.to() - t.from() == kRate);  // a second at the closest
+    t.show_all();
+    CHECK(t.from() == 0 && t.to() == 60 * kRate);
+    t.zoom(-3);
+    CHECK(t.to() == 60 * kRate);
+    t.reset(kRate / 2, kRate);
+    t.zoom(4);
+    CHECK(t.from() == 0 && t.to() == kRate / 2);
+    return 0;
+}
 
-PitchEditorModel opened() {
+int test_bars_and_hits() {
     PitchEditorModel m;
-    std::string why;
-    m.open(region(), three_notes(), why);
-    return m;
-}
-
-int test_viewport() {
-    const PitchEditorModel m = opened();
-    const PitchViewport v = fit_viewport(m, 780.0, 400.0);
-    // A3..E4 with three semitones either side, on row boundaries.
-    CHECK(near(v.cents_low, -1550.0) && near(v.cents_high, -150.0));
-    CHECK(v.frame_from == 0 && v.frame_to == 144000);
-    CHECK(near(x_of_frame(v, 72000.0), 390.0));
-    CHECK(near(y_of_cents(v, -150.0), 0.0) && near(y_of_cents(v, -1550.0), 400.0));
-    CHECK(near(cents_of_dy(v, -40.0), 140.0));
-    // One note still gets an octave.
-    PitchEditorModel one;
-    std::string why;
-    CHECK(one.open(region(), {flat_note(0, 4800, 0.0)}, why));
-    const PitchViewport w = fit_viewport(one, 780.0, 400.0);
-    CHECK(w.cents_high - w.cents_low >= 1200.0);
-    return 0;
-}
-
-int test_blobs() {
-    PitchEditorModel m = opened();
-    PitchViewport v = fit_viewport(m, 780.0, 400.0);
+    CHECK(open_three(m));
+    TimeWindow t;
+    t.reset(144000, kRate);
+    const PitchViewport v = fit_viewport(m, 720.0, 360.0, t);
+    CHECK(v.cents_high - v.cents_low >= 1200.0);
     std::vector<NoteBlob> blobs = note_blobs(m, v);
-    CHECK(blobs.size() == 3);
-    const double row = 400.0 * 100.0 / 1400.0;
-    CHECK(near(blobs[0].x, 130.0) && near(blobs[0].w, 130.0));
-    CHECK(near(blobs[0].h, 0.8 * row));
-    CHECK(near(blobs[0].y + blobs[0].h / 2.0, 300.0));
-    CHECK(!blobs[0].moved && !blobs[0].selected);
-    CHECK(blobs[0].label == "A3 0");
-    // 100 contour frames drawn as 50 points, flat on the note.
-    CHECK(blobs[0].contour.size() == 100);
-    CHECK(near(blobs[0].contour[1], 300.0));
+    CHECK(blobs.size() == 3 && !blobs[0].moved && !blobs[0].edited);
+    CHECK(std::fabs(blobs[1].x - 240.0) < 1e-9 && std::fabs(blobs[1].w - 120.0) < 1e-9);
+    CHECK(blobs[1].label == "C4 -35");
+    CHECK(hit_test(blobs, blobs[2].x + 5, blobs[2].y + 2) == 2);
+    CHECK(hit_test(blobs, 1.0, 1.0) == -1);
+    CHECK(std::fabs(frame_of_x(v, x_of_frame(v, 60000.0)) - 60000.0) < 1e-6);
 
     std::string why;
-    CHECK(m.begin_drag(0, why) && m.drag_to(100.0, why));
-    m.end_drag();
+    CHECK(m.select(1) && m.correct_all(why));
     blobs = note_blobs(m, v);
-    CHECK(blobs[0].moved && blobs[0].selected);
-    CHECK(near(blobs[0].origin_y + blobs[0].h / 2.0, 300.0));
-    CHECK(near(blobs[0].y + blobs[0].h / 2.0, 300.0 - row));
-    CHECK(near(blobs[0].contour[1], 300.0 - row));
-    CHECK(blobs[0].label == "A#3 0");
-    // Vibrato removed: a contour swinging +-20 cents is drawn flat.
-    pitch::Note wobbly = flat_note(0, 24000, 0.0);
-    for (std::size_t k = 0; k < wobbly.contour_cents.size(); ++k) {
-        wobbly.contour_cents[k] = float(20.0 * std::sin(double(k)));
-    }
-    PitchEditorModel w;
-    CHECK(w.open(region(), {wobbly}, why) && w.select(0) && w.set_vibrato(0.0, why));
-    v = fit_viewport(w, 780.0, 400.0);
-    blobs = note_blobs(w, v);
-    double lo = 1e9, hi = -1e9;
-    for (std::size_t k = 1; k < blobs[0].contour.size(); k += 2) {
-        lo = std::min(lo, blobs[0].contour[k]);
-        hi = std::max(hi, blobs[0].contour[k]);
-    }
-    CHECK(hi - lo < 1.0);
+    CHECK(blobs[1].moved && blobs[1].edited && blobs[1].selected && blobs[1].label == "C4 0");
+    CHECK(blobs[1].y < blobs[1].origin_y);  // pulled up
+
+    // Only what is on screen is drawn.
+    t.zoom(10);
+    t.scroll(-10.0);
+    CHECK(note_blobs(m, fit_viewport(m, 720.0, 360.0, t)).size() == 1);
     return 0;
 }
 
-int test_hit_test() {
-    const PitchEditorModel m = opened();
-    const PitchViewport v = fit_viewport(m, 780.0, 400.0);
-    const std::vector<NoteBlob> blobs = note_blobs(m, v);
-    CHECK(hit_test(blobs, 195.0, 300.0) == 0);
-    CHECK(hit_test(blobs, 195.0, 310.0) == 0);
-    CHECK(hit_test(blobs, 195.0, 330.0) == -1);  // the row below
-    CHECK(hit_test(blobs, 100.0, 300.0) == -1);  // before the note
-    CHECK(hit_test(blobs, 600.0, 10.0) == -1);
-    const NoteBlob& c4 = blobs[1];
-    CHECK(hit_test(blobs, c4.x + 1.0, c4.y + c4.h / 2.0) == 1);
-    // A blob narrower than a pointer is still hit within kMinHitPixels.
-    NoteBlob tiny;
-    tiny.index = 4;
-    tiny.x = 50.0;
-    tiny.w = 2.0;
-    tiny.y = 50.0;
-    tiny.h = 2.0;
-    CHECK(hit_test({tiny}, 55.0, 51.0) == 4);
-    CHECK(hit_test({tiny}, 57.0, 51.0) == -1);
-    // Two in reach: the nearer centre wins.
-    NoteBlob next = tiny;
-    next.index = 5;
-    next.x = 56.0;
-    CHECK(hit_test({tiny, next}, 56.0, 51.0) == 5);
-    CHECK(hit_test({tiny, next}, 52.0, 51.0) == 4);
+int test_curves() {
+    PitchEditorModel m;
+    CHECK(open_three(m));
+    TimeWindow t;
+    t.reset(144000, kRate);
+    const PitchViewport v = fit_viewport(m, 720.0, 360.0, t);
+    const Curves sung = sung_curves(m, v);
+    CHECK(sung.size() == 2);  // the first two notes touch, then a gap
+    CHECK(result_curves(m, v).empty());  // nothing edited: no second line
+    std::string why;
+    CHECK(m.correct_all(why));
+    const Curves result = result_curves(m, v);
+    CHECK(result.size() == 2);
+    CHECK(std::fabs(result[0][1] - y_of_cents(v, -1200.0)) < 1e-6);
+
+    // A refused preview draws nothing and says why.
+    m.set_target_fn([](const pitch::VoiceAnalysis&, const api::TuneSpec&, pitch::TargetContour&,
+                       std::string& w) {
+        w = "too far";
+        return false;
+    });
+    CHECK(m.correct_all(why));
+    CHECK(result_curves(m, v).empty() && m.preview_problem() == "too far");
     return 0;
 }
 
 int test_ruler_and_names() {
-    const PitchEditorModel m = opened();
-    const PitchViewport v = fit_viewport(m, 780.0, 400.0);
+    PitchEditorModel m;
+    CHECK(open_three(m));
+    TimeWindow t;
+    t.reset(144000, kRate);
+    const PitchViewport v = fit_viewport(m, 720.0, 360.0, t);
     const std::vector<RulerRow> rows = ruler_rows(v);
-    CHECK(rows.size() == 14);
-    CHECK(near(rows.front().y, 0.0) && near(rows.back().y + rows.back().h, 400.0));
-    int named = 0;
-    for (const RulerRow& r : rows) {
-        if (!r.name.empty()) {
-            ++named;
-            CHECK(r.name == "C4" && !r.black);
-        }
-    }
-    CHECK(named == 1);
-    CHECK(!rows[0].black);   // G4, the top row
-    CHECK(rows[1].black);    // F#4
-    CHECK(note_name(0.0) == "A4");
-    CHECK(note_name(-900.0) == "C4");
-    CHECK(note_name(-2000.0) == "C#3");
-    CHECK(note_name(300.0) == "C5");
-    CHECK(cents_off_label(-888.0) == "+12");
-    CHECK(cents_off_label(-905.0) == "-5");
-    CHECK(cents_off_label(-900.0) == "0");
-    CHECK(key_name(0) == "C" && key_name(11) == "B" && key_name(12) == "?");
-    CHECK(scale_name(pitch::Scale::HarmonicMinor) == "Harmonic minor");
+    CHECK(rows.size() == std::size_t((v.cents_high - v.cents_low) / 100.0));
+    CHECK(note_name(0.0) == "A4" && note_name(-900.0) == "C4" && cents_off_label(12.0) == "+12");
+    CHECK(key_name(1) == "C#" && scale_name(pitch::Scale::NaturalMinor) == "Natural minor");
+    CHECK(std::fabs(cents_of_dy(v, -360.0) - (v.cents_high - v.cents_low)) < 1e-9);
     return 0;
 }
 
@@ -142,9 +106,9 @@ int test_ruler_and_names() {
 
 int main() {
     int failed = 0;
-    failed += test_viewport();
-    failed += test_blobs();
-    failed += test_hit_test();
+    failed += test_time_window();
+    failed += test_bars_and_hits();
+    failed += test_curves();
     failed += test_ruler_and_names();
     if (failed == 0) std::printf("ui_pitch_view: ok\n");
     return failed == 0 ? 0 : 1;

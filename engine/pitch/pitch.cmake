@@ -7,8 +7,12 @@
 set(_pitch_dir "${CMAKE_CURRENT_LIST_DIR}")
 
 target_sources(sonora_control PRIVATE
+  "${_pitch_dir}/src/pitch_copy.cpp"
   "${_pitch_dir}/src/pitch_render.cpp"
-  "${_pitch_dir}/src/shifter_factory.cpp")
+  "${_pitch_dir}/src/shifter_factory.cpp"
+  "${_pitch_dir}/src/tune_planner.cpp"
+  "${_pitch_dir}/src/tune_render.cpp"
+  "${_pitch_dir}/src/tune_sidecar_file.cpp")
 target_include_directories(sonora_control PUBLIC "${_pitch_dir}/include")
 target_link_libraries(sonora_control PUBLIC sonora_pitch)
 
@@ -41,6 +45,28 @@ target_compile_definitions(test_sample_edit_pitch PRIVATE
   SONORA_PITCH_RUBBERBAND=${SONORA_PITCH_RUBBERBAND})
 add_test(NAME sample_edit_pitch COMMAND test_sample_edit_pitch)
 set_tests_properties(sample_edit_pitch PROPERTIES LABELS "control;engine")
+
+# ADR-0360: the tune verb through the fake shifter, and the original a
+# sidecar names kept by Remove Unused Audio.
+add_executable(test_sample_edit_tune
+  "${CMAKE_SOURCE_DIR}/engine/control/tests/test_sample_edit_tune.cpp")
+target_link_libraries(test_sample_edit_tune PRIVATE sonora_control)
+add_test(NAME sample_edit_tune COMMAND test_sample_edit_tune)
+set_tests_properties(sample_edit_tune PROPERTIES LABELS "control;engine")
+add_executable(test_unused_media_tune
+  "${CMAKE_SOURCE_DIR}/engine/control/tests/test_unused_media_tune.cpp")
+target_link_libraries(test_unused_media_tune PRIVATE sonora_control)
+add_test(NAME pitch_unused_media_tune COMMAND test_unused_media_tune)
+set_tests_properties(pitch_unused_media_tune PROPERTIES LABELS "control;engine")
+
+# ADR-0360 end to end, nothing faked: analysis, the tune verb, LP-PSOLA, the
+# sidecar, undo, re-edit and a trimmed region on a synthetic sung phrase.
+add_executable(test_tune_end_to_end
+  "${CMAKE_SOURCE_DIR}/engine/control/tests/test_tune_end_to_end.cpp")
+target_include_directories(test_tune_end_to_end PRIVATE "${CMAKE_SOURCE_DIR}/common/pitch/tests")
+target_link_libraries(test_tune_end_to_end PRIVATE sonora_control)
+add_test(NAME pitch_tune_end_to_end COMMAND test_tune_end_to_end)
+set_tests_properties(pitch_tune_end_to_end PROPERTIES LABELS "control;engine")
 
 if(SONORA_PITCH_RUBBERBAND)
   add_executable(test_pitch_rubberband "${_pitch_dir}/tests/test_rubberband_shifter.cpp"

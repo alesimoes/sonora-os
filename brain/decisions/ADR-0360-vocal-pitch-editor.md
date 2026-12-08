@@ -444,3 +444,54 @@ tracking.
 10. None of the click causes has been reproduced by a run: the owner was
    recording, so nothing was built. The ranking rests on reading the code
    and on the stored vocadito figures.
+
+## Amendment, 2026-12-08: as integrated (slice D)
+
+Each point changes the section it names; the code and its tests landed with
+it in the vocal editor's PR, which follows the contract PR #1265.
+
+1. **Section 2.3, the split test.** Notes are still cut on the centre, but
+   the "moved 60 cents and stays 40 ms" test does not read the two-box
+   centre: two 200 ms boxes spread a step over 400 ms. It compares the mean
+   over one vibrato period before a frame with the mean after it, at four
+   periods covering 4.5 to 7 Hz (145, 165, 190 and 220 ms), and takes the
+   smallest difference: a vibrato nulls at least one of them, a step shows
+   in all four. The centre's ends continue a vibrato by whole periods
+   instead of a plain reflection. A note whose steady part is shorter than
+   the boxes' reach (four half-boxes and a frame, about 200 ms without a
+   vibrato) has its median as its centre and no drift: there the odd
+   reflection doubled an end frame's error into the whole centre, and on a
+   real take the correction aimed up to 80 cents past short notes (test
+   `pitch_notes`, short arch).
+2. **Section 4, the render is LP-PSOLA.** Plain TD-PSOLA moved single
+   harmonics of the two-formant test vowel by 3 to 10 dB at +-100 and +-300
+   cents. The grains are cut from the linear-prediction residual
+   (autocorrelation method, Levinson-Durbin, 16 poles widened by a share of
+   f0) and the overlap-added residual is filtered back by the same model
+   (Moulines and Charpentier 1990, section 4); the formant ratio reads that
+   model on a stretched frequency axis. Marks, windows, placement and the
+   four invariants are unchanged. Worst harmonic error measured 0.9 to
+   1.9 dB from 98 to 220 Hz, 4 dB and more from 330 Hz up (`psola_lpc.h`
+   keeps the table). Where the synthesis marks must land on an analysis mark
+   again, the remainder of a cycle is spread over the stretch; on a real
+   take the render's own pitch error (output against input plus the planned
+   shift, median over each note's steady part) stayed within 4.5 cents on
+   every note, so the landing rule is kept.
+3. **Section 6, the sidecar.** `original.path` is relative to the session
+   folder: an absolute path or a `..` step is refused by the reader and the
+   writer, so the editor, the next render and Remove Unused Audio never
+   follow a file outside the session (`pitch_tune_sidecar`,
+   `sample_edit_tune`). `notes` is no longer the PARAM as received: its
+   frames count from `original.start`, the copy's first frame, so they stay
+   right after the region is trimmed or split. The editor reads the
+   original at `start + source_offset` for the region's length and moves
+   the saved notes back by `source_offset`, keeping what a trim left of a
+   cut note (`ui_pitch_take`); the engine renders from the same frames.
+4. **ADR-0358 section 2** gains rule 9 (the original of a used tuned copy
+   is used), written into ADR-0358 itself.
+
+End to end on a synthetic sung phrase (`pitch_tune_end_to_end`: five notes
+28 to 45 cents off, one of 130 ms) every note lands within 6 cents of its
+target, no note edge is sharper than the input's, the take stays
+byte-identical, and undo, redo, a second edit from the original and an edit
+of a trimmed region give the same figures.

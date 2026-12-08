@@ -1,0 +1,9 @@
+# time.pitch.vocal_editor (ADR-0360 section 6): the tune sidecar is written
+# with a temporary name, fsync and a folder sync through common/platform.
+# Folded into tools/module-deps.allow once that file is free.
+engine/pitch -> common/platform
+# Test only: engine/control/tests/test_tune_end_to_end.cpp drives the engine
+# verb with the real analysis and reads the sidecar back, so it needs both
+# sides. The test cannot live in engine/pitch (it must not see
+# engine/control). A downward edge: engine to common.
+engine/control -> common/pitch

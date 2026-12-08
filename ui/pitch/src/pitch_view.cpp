@@ -8,7 +8,6 @@ namespace sonora::ui_pitch {
 namespace {
 
 constexpr const char* kNames[12] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
-constexpr std::size_t kContourPoints = 48;
 
 long nearest_midi(double cents) { return 69 + std::lround(cents / 100.0); }
 
@@ -17,42 +16,72 @@ double row_height(const PitchViewport& v) {
     return span > 0.0 ? 100.0 * v.height / span : 0.0;
 }
 
-// The found contour as it will sound: a least-squares line through it is the
-// drift, what is left is the vibrato, each scaled by the note's edit.
-std::vector<double> sounding_contour(const pitch::Note& n, const pitch::NoteEdit& e) {
-    const std::size_t count = n.contour_cents.size();
-    std::vector<double> out(count);
-    if (count == 0) return out;
-    const double mid = 0.5 * double(count - 1);
-    double sxy = 0.0, sxx = 0.0, mean = 0.0;
-    for (std::size_t k = 0; k < count; ++k) mean += double(n.contour_cents[k]) - n.median_cents;
-    mean /= double(count);
-    for (std::size_t k = 0; k < count; ++k) {
-        const double dx = double(k) - mid;
-        sxy += dx * (double(n.contour_cents[k]) - n.median_cents - mean);
-        sxx += dx * dx;
+// The voiced stretches of one per-frame curve, thinned to about a point a
+// pixel so a long take costs no more to draw than a short one.
+template <typename Voiced, typename Cents>
+Curves curves(const PitchViewport& v, std::size_t frames, std::size_t hop, Voiced voiced,
+              Cents cents) {
+    Curves out;
+    if (hop == 0 || v.width <= 0.0 || v.frame_to <= v.frame_from) return out;
+    const std::size_t first = std::size_t(v.frame_from) / hop;
+    const std::size_t last = std::min(frames, std::size_t(v.frame_to) / hop + 1);
+    const std::size_t step =
+        std::max<std::size_t>(1, (last > first ? last - first : 0) / std::size_t(v.width));
+    std::vector<double> line;
+    const auto close = [&] {
+        if (line.size() >= 4) out.push_back(line);
+        line.clear();
+    };
+    for (std::size_t i = first; i < last; i += step) {
+        if (!voiced(i)) {
+            close();
+            continue;
+        }
+        line.push_back(x_of_frame(v, double(i * hop)));
+        line.push_back(y_of_cents(v, cents(i)));
     }
-    const double slope = sxx > 0.0 ? sxy / sxx : 0.0;
-    for (std::size_t k = 0; k < count; ++k) {
-        const double d = double(n.contour_cents[k]) - n.median_cents;
-        const double line = mean + slope * (double(k) - mid);
-        out[k] = n.median_cents + e.shift_cents + e.drift_scale * line +
-                 e.vibrato_scale * (d - line);
-    }
+    close();
     return out;
 }
 
 }  // namespace
 
-PitchViewport fit_viewport(const PitchEditorModel& model, double width, double height) {
+void TimeWindow::reset(uint64_t length, uint32_t rate) {
+    length_ = length;
+    shortest_ = std::min<uint64_t>(length, uint64_t(kMinSeconds * rate));
+    from_ = 0;
+    span_ = std::min<uint64_t>(length, uint64_t(kFirstSeconds * rate));
+}
+
+void TimeWindow::set(double from, double span) {
+    span = std::clamp(span, double(shortest_), double(length_));
+    span_ = uint64_t(std::llround(span));
+    from_ = uint64_t(std::llround(std::clamp(from, 0.0, double(length_ - span_))));
+}
+
+void TimeWindow::zoom(int steps) {
+    const double span = double(span_) / std::pow(1.6, double(steps));
+    const double middle = double(from_) + double(span_) / 2.0;
+    set(middle - std::clamp(span, double(shortest_), double(length_)) / 2.0, span);
+}
+
+void TimeWindow::scroll(double fraction) {
+    set(double(from_) + fraction * double(span_), double(span_));
+}
+
+void TimeWindow::show_all() { set(0.0, double(length_)); }
+
+PitchViewport fit_viewport(const PitchEditorModel& model, double width, double height,
+                           const TimeWindow& time) {
     PitchViewport v;
     v.width = width;
     v.height = height;
-    v.frame_to = model.region().length;
+    v.frame_from = time.from();
+    v.frame_to = time.to();
     double lo = 0.0, hi = 0.0;
     for (std::size_t i = 0; i < model.size(); ++i) {
-        const double found = model.note(i).median_cents, now = model.pitch_cents(i);
-        const double a = std::min(found, now), b = std::max(found, now);
+        const double sung = model.note(i).sung_cents, now = sounding_cents(model.note(i));
+        const double a = std::min(sung, now), b = std::max(sung, now);
         if (i == 0 || a < lo) lo = a;
         if (i == 0 || b > hi) hi = b;
     }
@@ -74,6 +103,11 @@ double x_of_frame(const PitchViewport& v, double frame) {
     return span > 0.0 ? (frame - double(v.frame_from)) * v.width / span : 0.0;
 }
 
+double frame_of_x(const PitchViewport& v, double x) {
+    const double span = double(v.frame_to) - double(v.frame_from);
+    return v.width > 0.0 ? double(v.frame_from) + x * span / v.width : 0.0;
+}
+
 double y_of_cents(const PitchViewport& v, double cents) {
     const double span = v.cents_high - v.cents_low;
     return span > 0.0 ? (v.cents_high - cents) * v.height / span : 0.0;
@@ -87,28 +121,39 @@ std::vector<NoteBlob> note_blobs(const PitchEditorModel& model, const PitchViewp
     std::vector<NoteBlob> out;
     const double row = row_height(v);
     for (std::size_t i = 0; i < model.size(); ++i) {
-        const pitch::Note& n = model.note(i);
-        const pitch::NoteEdit& e = model.edit(i);
+        const EditNote& n = model.note(i);
+        if (n.tune.end <= v.frame_from || n.tune.start >= v.frame_to) continue;
+        const double sounds = sounding_cents(n);
         NoteBlob b;
         b.index = int(i);
-        b.x = x_of_frame(v, double(n.start));
-        b.w = std::max(1.0, x_of_frame(v, double(n.end)) - b.x);
+        b.x = x_of_frame(v, double(n.tune.start));
+        b.w = std::max(1.0, x_of_frame(v, double(n.tune.end)) - b.x);
         b.h = 0.8 * row;
-        b.y = y_of_cents(v, model.pitch_cents(i)) - b.h / 2.0;
-        b.origin_y = y_of_cents(v, n.median_cents) - b.h / 2.0;
-        b.moved = std::fabs(e.shift_cents) >= 0.5;
+        b.y = y_of_cents(v, sounds) - b.h / 2.0;
+        b.origin_y = y_of_cents(v, n.sung_cents) - b.h / 2.0;
+        b.moved = std::fabs(sounds - n.sung_cents) >= 0.5;
+        b.edited = changes_sound(n.tune);
         b.selected = model.selected() == int(i);
-        b.label = note_name(model.pitch_cents(i)) + " " + cents_off_label(model.pitch_cents(i));
-        const std::vector<double> sounding = sounding_contour(n, e);
-        const std::size_t step = std::max<std::size_t>(1, sounding.size() / kContourPoints);
-        for (std::size_t k = 0; k < sounding.size(); k += step) {
-            const double frame = double(n.start) + double(n.hop) * (double(k) + 0.5);
-            b.contour.push_back(x_of_frame(v, std::min(frame, double(n.end))));
-            b.contour.push_back(y_of_cents(v, sounding[k]));
-        }
+        b.label = note_name(sounds) + " " + cents_off_label(sounds);
         out.push_back(std::move(b));
     }
     return out;
+}
+
+Curves sung_curves(const PitchEditorModel& model, const PitchViewport& v) {
+    const pitch::Contour& c = model.analysis().contour;
+    return curves(
+        v, c.frames.size(), c.hop, [&](std::size_t i) { return c.frames[i].voiced; },
+        [&](std::size_t i) { return double(c.frames[i].cents); });
+}
+
+Curves result_curves(const PitchEditorModel& model, const PitchViewport& v) {
+    const pitch::TargetContour* t = model.target();
+    if (t == nullptr) return {};
+    return curves(
+        v, std::min(t->target_cents.size(), t->voiced.size()), t->hop,
+        [&](std::size_t i) { return t->voiced[i] != 0; },
+        [&](std::size_t i) { return double(t->target_cents[i]); });
 }
 
 int hit_test(const std::vector<NoteBlob>& blobs, double x, double y) {

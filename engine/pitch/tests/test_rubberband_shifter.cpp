@@ -3,6 +3,7 @@
 // The Rubber Band adapter, built only with the library: the result has the
 // input's length, the shifted note sounds within 10 cents of the request, and
 // the audio outside the notes is untouched.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -72,10 +73,49 @@ int test_shift_keeps_length_and_hits_the_pitch() {
     return 0;
 }
 
+double largest_step(const std::vector<float>& x) {
+    double most = 0.0;
+    for (std::size_t i = 1; i < x.size(); ++i) {
+        most = std::max(most, std::fabs(static_cast<double>(x[i]) - x[i - 1]));
+    }
+    return most;
+}
+
+// ADR-0360 section 7, gain edge: a gain-only note at -6 dB on a steady sine
+// must not step in level at its ends (O3: it was a hard step).
+int test_gain_note_has_no_step_at_its_edges() {
+    const uint32_t rate = 48000;
+    const std::size_t frames = 48000;
+    sonora::pitch::Planar in(1, std::vector<float>(frames));
+    for (std::size_t i = 0; i < frames; ++i) {
+        in[0][i] = 0.5f * static_cast<float>(std::sin(2.0 * kPi * 220.0 * i / rate + 1.0));
+    }
+    sonora::api::PitchEditSpec spec;
+    sonora::api::PitchNote n;
+    // Ends away from a zero crossing, where a step is loudest.
+    n.start = 12055;
+    n.end = 36055;
+    n.gain_db = -6.0;
+    spec.notes.push_back(n);
+    sonora::RubberBandPitchShifter shifter;
+    sonora::pitch::Planar out;
+    std::string why;
+    CHECK(shifter.shift(in, rate, spec, out, why));
+    CHECK(out.size() == 1 && out[0].size() == frames);
+    const double ratio = largest_step(out[0]) / largest_step(in[0]);
+    std::printf("gain edge: largest step %.3f of the sine's own\n", ratio);
+    CHECK(ratio < 1.5);
+    const float g6 = static_cast<float>(std::pow(10.0, -6.0 / 20.0));
+    CHECK(std::fabs(out[0][24000] - in[0][24000] * g6) < 1e-6f);
+    CHECK(out[0][1000] == in[0][1000] && out[0][40000] == in[0][40000]);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
-    const int failed = test_shift_keeps_length_and_hits_the_pitch();
+    const int failed = test_shift_keeps_length_and_hits_the_pitch() +
+                       test_gain_note_has_no_step_at_its_edges();
     if (failed == 0) std::printf("ok\n");
     return failed == 0 ? 0 : 1;
 }

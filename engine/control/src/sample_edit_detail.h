@@ -19,5 +19,13 @@ bool pitch_edit(model::Document& document, const Session& session, const std::st
                 const SampleEditRequest& rq, std::vector<model::ReplicationUpdate>& updates,
                 std::string& error);
 
+// The tune verb's (ADR-0360): every channel, a note list.
+bool parse_tune_args(const std::string& param, SampleEditRequest& out, std::string& why);
+
+// Renders the tune verb whole, from the original take, through engine/pitch.
+bool tune_edit(model::Document& document, const Session& session, const std::string& session_dir,
+               const SampleEditRequest& rq, std::vector<model::ReplicationUpdate>& updates,
+               std::string& error);
+
 }  // namespace sample_edit_detail
 }  // namespace sonora

@@ -204,3 +204,22 @@ three interface commands for slice D: `session.remove_unused_audio`,
 FakeEngine answers all six from `Config::unused_media`
 (`fake_engine_unused_media.cpp`) and scripts busy, an unparsable session
 file, an I/O failure at a path, and a file appearing (restore conflict).
+
+## Amendment, 2026-12-08: the original of a tuned copy (ADR-0360 section 6)
+
+Section 2 gains a ninth rule, asked by ADR-0360 and landed with the vocal
+pitch editor's sidecar (engine/control/src/unused_media_scan.cpp,
+`keep_tune_originals`):
+
+9. A source named as `original.path` by the `.tune.json` sidecar of a used
+   source is used; the rule repeats until no copy adds an original, so a
+   chain of copies keeps the take it came from. A sidecar that does not
+   parse, or whose `original.path` is absolute or steps out of the session
+   folder with `..`, makes the scan **refuse**, naming it, as rule 4 does
+   for a `.sonora` file: the take it names is unknown, so nothing may be
+   called unused. The sidecar of a used copy follows its copy (rule 5); the
+   sidecar of an unused copy is removable with it.
+
+Without this rule the take becomes unreferenced once the undo history no
+longer names it, and Remove Unused Audio would move the only clean copy of
+the vocal to the trash. Tests: `pitch_unused_media_tune`.
