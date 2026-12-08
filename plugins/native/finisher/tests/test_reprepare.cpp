@@ -14,9 +14,11 @@
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "check.h"
+#include "fin_target_file.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/native/processor.h"
 
@@ -54,10 +56,19 @@ int first_difference(const Chans& a, const Chans& b, const char* what) {
     return 0;
 }
 
-// The bundle tests' state: Amount at 100 %, Target on File with none loaded
-// (the profile's shape since 2026-12-08, test_target_file).
+// The bundle tests' state: Amount at 100 %, a profile other than the
+// default, Target on File with a file loaded (a steep tilt, far from the
+// profile). The restore then moves the target from the profile's shape to
+// the file's; an instance that glided there instead of jumping sounded
+// unlike one prepared with the same values. File with no file is the
+// profile itself (test_target_file) and could no longer show that.
+std::string g_target_file;
+
 void set_state(Processor& p) {
+    std::string error;
+    if (!p.files()->load(0, g_target_file, error)) std::printf("target file: %s\n", error.c_str());
     p.set_param(1, 100.0f);
+    p.set_param(10, 3.0f);
     p.set_param(9, 1.0f);
 }
 
@@ -116,9 +127,11 @@ int test_variant(fin::Variant v, std::uint32_t channels) {
 }  // namespace
 
 int main() {
+    g_target_file = fin_test::write_tilted_target("reprepare");
     int r = 0;
     for (fin::Variant v : {fin::Variant::Master, fin::Variant::Track})
         for (std::uint32_t ch : {2u, 1u}) r |= test_variant(v, ch);
+    std::remove(g_target_file.c_str());
     if (r == 0) std::printf("test_native_finisher_reprepare: pass\n");
     return r;
 }

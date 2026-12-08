@@ -156,10 +156,13 @@ slice changes no processing.
     much bass on his own mix, and darker with a profile than with Target on
     File and an empty slot. Two changes. (a) Every master slope moves
     1.0 dB/octave brighter (Balanced -1.00, Rock -1.40, Bright -0.30,
-    Acoustic -2.90, Warm -2.20, Electronic -0.60 re pink): the corpus is MP3
-    and quieter than a commercial master, its loud half is 1.6 dB/octave
-    brighter than its quiet half (research note section 4.1), and one shift
-    for all keeps decision 9's distances and the genre order. The low points
+    Acoustic -2.90, Warm -2.20, Electronic -0.60 re pink). The basis is the
+    owner's listening on his own mix, not a new reading of the corpus: the
+    decision 8 slopes were corpus figures moved toward -9 LUFS and shrunk
+    toward the old values, and the corpus cannot pin a slope within
+    0.5-1 dB/octave (research note sections 4 and 6), so a 1.0 dB/octave
+    move stays inside what it allows. One shift for all keeps decision 9's
+    distances and the genre order. The low points
     under 100 Hz, `side`, `tonal`, `air_max_db` and `dynamics` do not move;
     the track profiles are hand-set shapes, not corpus slopes, and do not
     move. No convention error was found: the profiles, the corpus and the
@@ -358,6 +361,6 @@ shapes, first 5 s ignored.
 Target change re 100 Hz at 1 kHz: every master profile 3.3 dB less low end
 against the mids (Balanced -5.8 -> -2.5 dB, Rock -7.1 -> -3.8, Warm -9.8 ->
 -6.4, Bright -3.5 -> -0.1, Acoustic -12.1 -> -8.8, Electronic -4.5 ->
--1.1), and about 5.3 dB at 4 kHz. All finisher suites pass with `SONORA_DSP_QUICK=1`;
-the golden renders were regenerated (the default is Balanced, whose curve
-changed) and every other bar of the harness holds unchanged.
+-1.1), and about 5.3 dB at 4 kHz. The golden renders were regenerated (the
+default is Balanced, whose curve changed); the PR lists the suites that ran
+and the ones that did not.

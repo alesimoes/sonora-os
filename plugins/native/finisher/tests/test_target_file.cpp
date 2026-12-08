@@ -5,16 +5,22 @@
 // on the slot's neutral pink shape, not on its profile's curve).
 //   1. a fresh instance on File, no file, sounds exactly like one on Profile;
 //   2. a live instance switched from Profile to File mid-run, no file, does
-//      too: no glide toward another shape.
+//      too: no glide toward another shape;
+//   3. a file loaded and then cleared (load("")) before the first block is
+//      the profile again, bit for bit;
+//   4. the positive case: a loaded file on File is steered to, and differs
+//      from the profile (so cases 1-3 are not met by ignoring the target).
 // Both variants, stereo, every profile index the test reaches cheaply
 // (the Master's Rock, the session's choice, and the first).
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <memory>
+#include <string>
 #include <vector>
 
 #include "check.h"
+#include "fin_target_file.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/native/processor.h"
 
@@ -38,8 +44,13 @@ float programme(std::uint64_t n, std::uint32_t c) {
                               0.02 * std::sin(2.0 * kPi * 6000.0 * t + 0.5 * c));
 }
 
-std::unique_ptr<Processor> make(fin::Variant v, float target, float profile) {
+// `file`: loaded into the slot before prepare(); `clear`: then unloaded.
+std::unique_ptr<Processor> make(fin::Variant v, float target, float profile, const std::string& file = {},
+                                bool clear = false) {
     auto p = fin::make_processor(v);
+    std::string error;
+    if (!file.empty() && !p->files()->load(0, file, error)) return nullptr;
+    if (clear && !p->files()->load(0, "", error)) return nullptr;
     p->set_param(kDepth, 100.0f);
     p->set_param(kProfile, profile);
     p->set_param(kTarget, target);
@@ -74,7 +85,7 @@ double worst_db(const Chans& a, const Chans& b) {
     return worst > 0.0 ? 20.0 * std::log10(worst) : -999.0;
 }
 
-int test(fin::Variant v, float profile) {
+int test(fin::Variant v, float profile, const std::string& file) {
     const char* name = v == fin::Variant::Master ? "master" : "track";
     auto on_profile = make(v, 0.0f, profile);
     auto on_file = make(v, 1.0f, profile);
@@ -85,18 +96,31 @@ int test(fin::Variant v, float profile) {
     const double live = worst_db(run(*switched, kBlocks / 2), want);
     std::printf("%s profile %.0f: File with no file vs Profile, worst difference fresh %.1f dBFS, live %.1f dBFS\n",
                 name, profile, fresh, live);
+    auto cleared = make(v, 1.0f, profile, file, true);
+    auto loaded = make(v, 1.0f, profile, file);
+    CHECK(cleared && loaded);
+    const double after_clear = worst_db(run(*cleared, -1), want);
+    const double with_file = worst_db(run(*loaded, -1), want);
+    std::printf("%s profile %.0f: file loaded then cleared %.1f dBFS; file loaded %.1f dBFS\n", name, profile,
+                after_clear, with_file);
     // Bit for bit: the same profile and the same values give the same output.
     CHECK(fresh == -999.0);
     CHECK(live == -999.0);
+    CHECK(after_clear == -999.0);
+    // The tilt is 24 dB across the band: steering to it moves the output
+    // far more than this (measured -25 dBFS and louder against a profile).
+    CHECK(with_file > -60.0);
     return 0;
 }
 
 }  // namespace
 
 int main() {
+    const std::string file = fin_test::write_tilted_target("target_file");
     int r = 0;
-    for (float profile : {0.0f, 5.0f}) r |= test(fin::Variant::Master, profile);
-    r |= test(fin::Variant::Track, 3.0f);
+    for (float profile : {0.0f, 5.0f}) r |= test(fin::Variant::Master, profile, file);
+    r |= test(fin::Variant::Track, 3.0f, file);
+    std::remove(file.c_str());
     if (r == 0) std::printf("test_native_finisher_target_file: pass\n");
     return r;
 }

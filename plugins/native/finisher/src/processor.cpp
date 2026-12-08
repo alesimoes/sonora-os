@@ -85,8 +85,12 @@ public:
             error = "no such file slot";
             return false;
         }
+        // Cleared before the slot publishes its neutral shape, so render()
+        // never steers to that shape for a block; set only once a file's
+        // shape is published.
+        if (path.empty()) has_file_.store(false, std::memory_order_release);
         if (!target_slot_.load(path, error)) return false;
-        has_file_.store(!path.empty(), std::memory_order_release);
+        if (!path.empty()) has_file_.store(true, std::memory_order_release);
         return true;
     }
     std::string path(std::uint32_t) const override { return target_slot_.path(); }
