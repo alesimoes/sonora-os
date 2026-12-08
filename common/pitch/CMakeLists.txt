@@ -18,12 +18,35 @@ add_library(sonora_pitch STATIC
   src/segment.cpp
   src/plan.cpp
   src/plan_pieces.cpp
-  src/fake_shifter.cpp)
+  src/fake_shifter.cpp
+  # Vocal pitch editor (ADR-0360). Listed once here so the D slices fill
+  # their own files without touching this one: D1 marks, D2 notes, key,
+  # analysis and target contour, D3 the render.
+  src/pitch_marks.cpp
+  src/note_centre.cpp
+  src/key_estimate.cpp
+  src/voice_analysis.cpp
+  src/target_contour.cpp
+  src/psola_render.cpp
+  src/fake_contour_shifter.cpp
+  src/tune_sidecar.cpp)
 target_include_directories(sonora_pitch PUBLIC include
   "${CMAKE_SOURCE_DIR}/contracts/api/include")
+# The sidecar's JSON (ADR-0360 section 6). common/json is added by the root
+# before plugins/analyze, which adds this directory.
+target_link_libraries(sonora_pitch PUBLIC sonora_json)
 target_compile_features(sonora_pitch PUBLIC cxx_std_17)
 
-foreach(_t tracker pyin segment plan shifter)
+# ADR-0360's pending tests: a D slice adds its file and the test exists,
+# without an edit here. Tests that already exist are listed outright, so a
+# deleted or renamed file still fails the configure.
+set(_pitch_tests tracker pyin segment plan shifter contour_fake tune_sidecar)
+foreach(_t marks notes key target_contour psola)
+  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${_t}.cpp")
+    list(APPEND _pitch_tests ${_t})
+  endif()
+endforeach()
+foreach(_t IN LISTS _pitch_tests)
   add_executable(pitch_${_t}_test tests/test_${_t}.cpp)
   target_link_libraries(pitch_${_t}_test PRIVATE sonora_pitch)
   add_test(NAME pitch_${_t} COMMAND pitch_${_t}_test)
