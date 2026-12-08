@@ -34,7 +34,15 @@ struct PitchCapture {
     std::vector<api::TuneNote> saved;  // the edit list of a tuned region
     bool tuned = false;
     pitch::AnalysisConfig config;      // carries the session key
+    // Set when the audio is still to be read: fills `mono` and region.rate,
+    // off the interface's thread, so it holds copies and no session object.
+    std::function<bool(PitchCapture&, std::string& why)> load;
 };
+
+// A region longer than this (10 s at 48 kHz) is judged pitched or not off the
+// interface's thread; a shorter one at once, so its menu entry is right the
+// first time it is shown.
+inline constexpr uint64_t kInlineVerdictFrames = 480000;
 
 // What the panel's listening buttons and badge need from the window. Any may
 // be unset: the control is then not shown or does nothing.
@@ -80,7 +88,8 @@ public:
     void setRegionKey(std::function<uint64_t()> f) { region_key_ = std::move(f); }
     // False only when the region's audio was read and analysed and is
     // unpitched or polyphonic: `pitchReason()` says which. A region whose
-    // audio cannot be read stays offered, and the panel holds that refusal.
+    // audio cannot be read, or a long one still being judged, stays offered,
+    // and the panel holds the refusal.
     Q_INVOKABLE bool pitchedRegion() const;
     Q_INVOKABLE QString pitchReason() const;
     // The menu item's enabled state: available, a region selected, pitched.
@@ -104,9 +113,10 @@ public:
     QQuickItem* panel() const { return panel_; }
     ui_pitch::PitchEditorModel& model() { return model_; }
 
-    // A key's command while the panel is up: Select All takes every note and
-    // Undo the last note edit. False leaves it to the window (Undo with no
-    // note edit left undoes the session's last step, the Apply).
+    // A key's command while the panel is up: Select All takes every note,
+    // Undo and Redo the note edits. False leaves it to the window (Undo with
+    // no note edit left undoes the session's last step, the Apply, and Redo
+    // brings it back).
     bool claimCommand(const std::string& command);
 
     // Another session: the editor closes and forgets the last one.
@@ -152,6 +162,9 @@ private:
     ui_pitch::PitchViewport viewport() const;
     // Runs a model edit, keeps its refusal on screen and redraws.
     void edit(const std::function<bool(std::string&)>& change);
+    void redoEdit();
+    // Forgets the box or click in flight: its note indices may be stale.
+    void dropPress();
 
     Capture capture_;
     Capability capability_;
@@ -165,8 +178,10 @@ private:
         uint64_t key = 0;
         bool pitched = true;
         std::string reason;
+        uint64_t ticket = 0;  // the judgement this verdict waits for
     };
     const Verdict& verdict() const;
+    mutable uint64_t tickets_ = 0;
     mutable Verdict verdict_;
     std::unique_ptr<ui_pitch::PitchCommandSink> owned_sink_;
     ui_pitch::PitchEditorModel model_;

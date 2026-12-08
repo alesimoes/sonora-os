@@ -88,6 +88,16 @@ int run() {
     CHECK(KeyMap::parse_chord("ctrl+a", chord, err));
     model.routeChord(chord);
     CHECK(asked == "edit.select_all");
+
+    // A Commands Keyboard Focus letter is the panel's only with focus on.
+    CHECK(KeyMap::parse_chord("z", chord, err));
+    asked.clear();
+    router.setCommandsFocus(false);
+    model.routeChord(chord);
+    CHECK(asked.empty());
+    router.setCommandsFocus(true);
+    model.routeChord(chord);
+    CHECK(asked == "edit.undo");
     model.setPanelCommand({});
 
     // The controller is destroyed before a late reply: nothing is called.

@@ -7,10 +7,10 @@
 #include "edit_controller.h"
 #include "engine_adapter.h"
 #include "model_access.h"
+#include "pitch_take_audio.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/ui_pitch/take_source.h"
-#include "sonora/wav_reader.h"
 
 namespace sonora::ui {
 namespace {
@@ -39,32 +39,6 @@ const model::Region* region_by_id(const EditController& ctl, uint64_t id) {
     return nullptr;
 }
 
-bool read_mono(const std::string& wav, const ui_pitch::TakeSource& take, PitchCapture& out,
-               std::string& why) {
-    WavReader reader;
-    if (!reader.open(wav, why)) return false;
-    const int ch = reader.channels();
-    const auto start = static_cast<int64_t>(take.start);
-    const auto length = static_cast<int64_t>(take.length);
-    if (ch == 0 || length <= 0 || start + length > static_cast<int64_t>(reader.frames())) {
-        why = "The region's audio file is shorter than the region";
-        return false;
-    }
-    std::vector<float> inter(static_cast<std::size_t>(length) * ch);
-    if (reader.read(start, length, inter.data()) < 0) {
-        why = "Could not read the region's audio file";
-        return false;
-    }
-    out.mono.assign(static_cast<std::size_t>(length), 0.0f);
-    for (std::size_t f = 0; f < out.mono.size(); ++f) {
-        float sum = 0.0f;
-        for (int c = 0; c < ch; ++c) sum += inter[f * ch + c];
-        out.mono[f] = sum / float(ch);
-    }
-    out.region.rate = reader.sample_rate();
-    return true;
-}
-
 // The session key (ADR-0247) wins over what the analysis would guess.
 void use_session_key(const model::SessionKey& key, pitch::AnalysisConfig& config) {
     if (!key.set) return;
@@ -91,6 +65,7 @@ std::unique_ptr<PitchPanelController> make_pitch_panel(EditController& edit, Eng
             why = "Open a session with recorded audio to edit its pitch";
             return false;
         }
+        if (!tunable_channels(r->channels, r->name, why)) return false;
         cap.region.id = r->id;
         cap.region.position = static_cast<uint64_t>(r->position);
         cap.region.length = static_cast<uint64_t>(r->length);
@@ -104,7 +79,11 @@ std::unique_ptr<PitchPanelController> make_pitch_panel(EditController& edit, Eng
         }
         cap.saved = take.saved;
         cap.tuned = take.tuned;
-        return read_mono(dir + "/" + take.path, take, cap, why);
+        cap.load = [wav = dir + "/" + take.path, start = take.start, length = take.length,
+                    channels = r->channels.size()](PitchCapture& c, std::string& error) {
+            return read_take_mono(wav, start, length, channels, c.mono, c.region.rate, error);
+        };
+        return true;
     };
     // Read at each question, not once: the engine's Hello can change.
     auto capability = [&engine] {
