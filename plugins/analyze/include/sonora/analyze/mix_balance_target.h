@@ -129,10 +129,15 @@ inline double band_max_deviation(const MixBandArray& a, const MixBandArray& b) {
 }
 
 // "Auto": the curve nearest the mix's spectrum; ties keep the table's order.
-inline const MixTargetCurve* nearest_curve(const MixTargetTable& t, const MixBandArray& spectrum) {
+// A mix of several instruments never gets the speech curve (ADR-0315,
+// amendment 2026-12-08): a band whose spectrum happens to sit near a voice is
+// still music, and the speech curve would thin it.
+inline const MixTargetCurve* nearest_curve(const MixTargetTable& t, const MixBandArray& spectrum,
+                                           bool multi_instrument = false) {
     const MixTargetCurve* best = nullptr;
     double best_d = std::numeric_limits<double>::infinity();
     for (const auto& c : t.curves) {
+        if (multi_instrument && c.genre == MixGenre::Speech) continue;
         const double d = band_max_deviation(c.spectrum_db, spectrum);
         if (d < best_d) {
             best_d = d;
@@ -237,11 +242,13 @@ inline bool parse_mix_targets(const json::Value& root, MixTargetTable& out, std:
     return true;
 }
 
-// The asked genre, or the nearest curve for Auto. A genre the table lacks
-// is refused, never replaced by another silently.
+// The asked genre, or the nearest curve for Auto (never speech for a
+// multi-instrument mix). A genre the table lacks is refused, never replaced
+// by another silently; speech asked by name is given.
 inline bool resolve_mix_target(const MixTargetTable& t, MixGenre asked, const MixBandArray& mix_spectrum,
-                               MixTarget& out, std::string& error) {
-    const MixTargetCurve* c = asked == MixGenre::Auto ? nearest_curve(t, mix_spectrum) : t.find(asked);
+                               MixTarget& out, std::string& error, bool multi_instrument = false) {
+    const MixTargetCurve* c =
+        asked == MixGenre::Auto ? nearest_curve(t, mix_spectrum, multi_instrument) : t.find(asked);
     if (!c) {
         error = std::string("mix targets: no curve for '") + mix_genre_name(asked) + "'";
         return false;

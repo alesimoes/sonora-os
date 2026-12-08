@@ -74,11 +74,16 @@ struct Verified {
 class Run {
 public:
     Run(const MixSearchRequest& r, MixRenderer& rd, MixFeatureExtractor& ex, SearchProgress& pr)
-        : req_(r), renderer_(rd), extractor_(ex), progress_(pr), deadline_(Clock::now() + budget(r)) {}
+        : req_(r), renderer_(rd), extractor_(ex), progress_(pr), deadline_(Clock::now() + budget(r)), rule_(rule_of(r)) {}
 
     bool go(MixSearchResult& out, std::string& error);
 
 private:
+    static MaskRule rule_of(const MixSearchRequest& r) {
+        MaskRule m = r.masking;
+        m.leader = r.leader;
+        return m;
+    }
     static Clock::duration budget(const MixSearchRequest& r) {
         return std::chrono::duration_cast<Clock::duration>(std::chrono::duration<double>(std::max(r.budget_seconds, 0.0)));
     }
@@ -104,6 +109,7 @@ private:
     MixFeatureExtractor& extractor_;
     SearchProgress& progress_;
     Clock::time_point deadline_;
+    const MaskRule rule_;
     MixFeatures before_;
     int evals_ = 0;
     int renders_ = 0;
@@ -196,7 +202,7 @@ bool Run::verify(Candidate& c, Verified& v, std::string& error) {
     }
     v.cand = c;
     v.after = f;
-    v.residuals = mix_residuals(req_.target, req_.tolerances, req_.leader, before_, f);
+    v.residuals = mix_residuals(req_.target, req_.tolerances, req_.leader, before_, f, &rule_);
     v.cost = residual_cost(v.residuals);
     note("verified: cost %.3f, bus eq %s, multiband %s, trim %.1f dB", v.cost, c.bus_eq.any() ? "yes" : "no",
          c.bus_mb.any() ? "yes" : "no", c.bus_eq.output_db);
@@ -285,7 +291,7 @@ bool Run::go(MixSearchResult& out, std::string& error) {
     Verified best;
     best.cand = none;
     best.after = before_;
-    best.residuals = mix_residuals(req_.target, req_.tolerances, req_.leader, before_, before_);
+    best.residuals = mix_residuals(req_.target, req_.tolerances, req_.leader, before_, before_, &rule_);
     best.cost = residual_cost(best.residuals);
     const double cost0 = best.cost;
     report(best);
@@ -294,7 +300,7 @@ bool Run::go(MixSearchResult& out, std::string& error) {
     MixBandArray bias_spec{}, bias_dyn{};
     std::vector<TrackPlan> plans(n);
     std::vector<ErbGains> gains(n);
-    run_masking_stage(ctx, req_.leader, plans, gains);
+    run_masking_stage(ctx, rule_, plans, gains);
     Candidate cand;
     cand.tracks = plans;
     if (!stop()) bus_stages(ctx, model, gains, bias_spec, bias_dyn, cand);
@@ -323,7 +329,7 @@ bool Run::go(MixSearchResult& out, std::string& error) {
                 ctx.cut_margin = std::max(0.4, ctx.cut_margin - 0.2);
                 std::vector<TrackPlan> again(n);
                 next_gains.assign(n, ErbGains{});
-                run_masking_stage(ctx, req_.leader, again, next_gains);
+                run_masking_stage(ctx, rule_, again, next_gains);
                 next.tracks = again;
             }
             update_bias(model, last.cand, last.after, bias_spec, bias_dyn);
@@ -352,7 +358,7 @@ bool Run::go(MixSearchResult& out, std::string& error) {
     const bool keep = !best.cand.empty() && best.cost + kMinGain < cost0;
     out.proposal = build_proposal(keep ? best.cand : none, req_.tracks, req_.leader);
     out.after = keep ? best.after : before_;
-    out.proposal.residuals = keep ? best.residuals : mix_residuals(req_.target, req_.tolerances, req_.leader, before_, before_);
+    out.proposal.residuals = keep ? best.residuals : mix_residuals(req_.target, req_.tolerances, req_.leader, before_, before_, &rule_);
     if (keep) out.proposal.diff = build_diff(best.cand, req_.tracks);
     // The report is JSON with float numbers: a verdict must not flip when a
     // distance on the edge of its band is rounded there.

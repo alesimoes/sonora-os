@@ -55,10 +55,12 @@ struct SearchRun {
 };
 
 inline SearchRun search_mix(const std::vector<MixTrackInput>& tracks, const MixTarget& target, const std::string& leader,
-                            double budget_s = 60.0, const std::atomic<bool>* cancel = nullptr) {
+                            double budget_s = 60.0, const std::atomic<bool>* cancel = nullptr,
+                            const MaskRule& masking = {}) {
     MixSearchRequest req;
     req.tracks = tracks;
     req.leader = leader;
+    req.masking = masking;
     req.target = target;
     req.budget_seconds = budget_s;
     tonematch::NativeChainRenderer strip;

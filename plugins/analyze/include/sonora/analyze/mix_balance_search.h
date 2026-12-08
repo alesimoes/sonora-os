@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "sonora/analyze/mix_balance_features.h"
+#include "sonora/analyze/mix_balance_mask_rule.h"
 #include "sonora/analyze/mix_balance_proposal.h"
 #include "sonora/analyze/mix_balance_target.h"
 #include "sonora/analyze/tone_search.h"
@@ -60,6 +61,9 @@ public:
 struct MixSearchRequest {
     std::vector<MixTrackInput> tracks;
     std::string leader;  // empty = none
+    // Roles and sub-buses by track id; the searcher sets its leader from
+    // `leader` (mix_balance_mask_rule.h).
+    MaskRule masking;
     MixTarget target;
     MixTolerances tolerances;
     MixLimits limits;
@@ -129,13 +133,25 @@ private:
     ChainRenderer& strip_;
 };
 
+// The worst cell where `maskee` is masked by a track `rule` lets it be cut
+// for; every cell when `rule` is null.
+inline const MaskingCell* worst_cuttable_masking(const MixFeatures& f, const std::string& maskee,
+                                                 const MaskRule* rule) {
+    const MaskingCell* worst = nullptr;
+    for (const auto& c : f.masking)
+        if (c.maskee == maskee && (!rule || rule->may_cut(maskee, c.masker)) &&
+            (!worst || c.contested_db > worst->contested_db))
+            worst = &c;
+    return worst;
+}
+
 // One residual per ADR-0315 §2 row that both sides can judge. Masking:
-// the worst contested cell of a non-leader track, its tolerance taken from
-// `before` (see below). Loudness: |after -
-// before| integrated LUFS.
+// the worst contested cell of a non-leader track, among the clashes `rule`
+// allows a cut for (all with no rule), its tolerance taken from `before`
+// (see below). Loudness: |after - before| integrated LUFS.
 inline std::vector<FeatureResidual> mix_residuals(const MixTarget& target, const MixTolerances& tol,
                                                   const std::string& leader, const MixFeatures& before,
-                                                  const MixFeatures& after) {
+                                                  const MixFeatures& after, const MaskRule* rule = nullptr) {
     std::vector<FeatureResidual> out;
     auto add = [&out](const char* family, std::string value, double distance, double tolerance, std::string note) {
         FeatureResidual r;
@@ -161,9 +177,9 @@ inline std::vector<FeatureResidual> mix_residuals(const MixTarget& target, const
             "crest kept within its reduction limit");
     for (const auto& t : before.tracks) {
         if (t.track_id == leader) continue;
-        const MaskingCell* was = worst_masking(before, t.track_id);
+        const MaskingCell* was = worst_cuttable_masking(before, t.track_id, rule);
         if (!was) continue;
-        const MaskingCell* now = worst_masking(after, t.track_id);
+        const MaskingCell* now = worst_cuttable_masking(after, t.track_id, rule);
         // Green when the worst cell dropped by the tolerance, or to the
         // cleared floor when it started within the tolerance of it.
         const double goal = std::fmax(was->contested_db - tol.masking_improve_db, kMaskingClearedDb);

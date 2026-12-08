@@ -294,7 +294,9 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
         parse_mix_genre(o.target, genre);
         if (!find_targets_file(path, error) || !load_mix_targets_file(path, table, error)) return fail(error);
         if (!extract_bus_features(sum_of(tracks), mix_shape, unused, error)) return fail(error);
-        if (!resolve_mix_target(table, genre, mix_shape.bus_spectrum.db, req.target, error)) return fail(error);
+        if (!resolve_mix_target(table, genre, mix_shape.bus_spectrum.db, req.target, error,
+                                multi_instrument(manifest)))
+            return fail(error);
         report.target = mix_genre_name(req.target.curve.genre);
         report.target_provisional = table.provisional;
     }
@@ -302,6 +304,7 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
     req.tracks = std::move(tracks);
     std::string note;
     req.leader = choose_leader(manifest, req.tracks, note);
+    req.masking = mask_rule(manifest, req.leader);
     req.budget_seconds = quick_mode() ? kMixSearchBudgetSecondsQuick : kMixSearchBudgetSeconds;
 
     tonematch::NativeChainRenderer strip;

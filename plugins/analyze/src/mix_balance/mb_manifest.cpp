@@ -36,13 +36,14 @@ bool role_ok(const std::string& r) {
 
 bool read_track(const json::Value& o, ManifestTrack& t, std::string& error) {
     namespace tj = tonematch_json;
-    if (!tj::keys_ok(o, {"id", "file", "name", "role", "gain_db", "leader"}, {"id", "file"}, kDoc, error) ||
+    if (!tj::keys_ok(o, {"id", "file", "name", "role", "gain_db", "leader", "bus"}, {"id", "file"}, kDoc, error) ||
         !tj::read_string(o, "id", t.id, kDoc, error) || !tj::read_string(o, "file", t.file, kDoc, error))
         return false;
     if ((o.find("name") && !tj::read_string(o, "name", t.name, kDoc, error)) ||
         (o.find("role") && !tj::read_string(o, "role", t.role, kDoc, error)) ||
         (o.find("gain_db") && !tj::read_double(o, "gain_db", t.gain_db, kDoc, error)) ||
-        (o.find("leader") && !tj::read_bool(o, "leader", t.leader, kDoc, error)))
+        (o.find("leader") && !tj::read_bool(o, "leader", t.leader, kDoc, error)) ||
+        (o.find("bus") && !tj::read_string(o, "bus", t.bus, kDoc, error)))
         return false;
     if (t.id.empty() || t.file.empty()) {
         error = std::string(kDoc) + ": a track needs an id and a file";
@@ -122,6 +123,24 @@ bool parse_manifest(std::string_view text, Manifest& out, std::string& error) {
     }
     out = std::move(m);
     return true;
+}
+
+bool multi_instrument(const Manifest& m) {
+    int heard = 0, instruments = 0, not_vocal = 0;
+    for (const auto& t : m.tracks) {
+        if (t.gain_db <= kTrackOffDb) continue;
+        ++heard;
+        if (t.role != "vocal") ++not_vocal;
+        if (t.role != "vocal" && t.role != "other") ++instruments;
+    }
+    return (heard >= 2 && instruments >= 1) || not_vocal >= kManyTracks;
+}
+
+MaskRule mask_rule(const Manifest& m, const std::string& leader) {
+    MaskRule r;
+    r.leader = leader;
+    for (const auto& t : m.tracks) r.tags[t.id] = MaskTag{t.role, t.bus};
+    return r;
 }
 
 std::string choose_leader(const Manifest& m, const std::vector<MixTrackInput>& tracks, std::string& note) {

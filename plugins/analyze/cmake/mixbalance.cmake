@@ -44,6 +44,9 @@ target_compile_definitions(test_analyze_mixbalance_command PRIVATE ${_mb_targets
 sonora_tonematch_test(mixbalance_manifest test_mixbalance_manifest.cpp app/cmd_mixbalance.cpp)
 target_include_directories(test_analyze_mixbalance_manifest PRIVATE app)
 target_compile_definitions(test_analyze_mixbalance_manifest PRIVATE ${_mb_targets_def})
+# Which clashes are cut for and when Auto may pick speech (owner defaults).
+sonora_tonematch_test(mixbalance_mask_rule test_mixbalance_mask_rule.cpp)
+target_compile_definitions(test_analyze_mixbalance_mask_rule PRIVATE ${_mb_targets_def})
 # Wall-clock by nature: serial, with the `timing` label.
 sonora_tonematch_test(mixbalance_budget test_mixbalance_budget.cpp)
 set_tests_properties(analyze_mixbalance_budget PROPERTIES LABELS "analyze;timing" RUN_SERIAL TRUE)
