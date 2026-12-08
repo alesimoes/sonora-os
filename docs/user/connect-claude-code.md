@@ -57,6 +57,11 @@ token in a repository. Never share the token or either file.
 
 ## What waits for you, and what does not
 
+**Mix changes cannot be undone:** faders (track, bus, VCA), pan, mute, solo,
+send levels, monitor settings, plug-in parameters and bypass, and session
+settings are outside Undo. Use Review, so you see them before they apply; the
+track mute and solo commands act at once even there.
+
 You approve in the Mix Agent window.
 
 - These wait in every mode: bounce, stem export, Save As, Save Copy In, templates, import,
@@ -65,7 +70,7 @@ You approve in the Mix Agent window.
   moved or trimmed a region.
 - **In Full, removing your own insert, send or bus is NOT held.** In an Auto
   job it is applied without asking. Removing a marker and editing automation
-  are not held either, nor is shifting regions. Undo is how you take these back.
+  are not held either, nor is shifting regions. Undo takes these back.
 - `--mode review` is only the default: the agent may ask for `auto` on a job.
 - In Review too, commands act at once and are not part of the job's diff:
   transport, record, arm, track mute, solo and input monitor, Save.

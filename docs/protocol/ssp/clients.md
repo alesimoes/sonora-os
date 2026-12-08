@@ -85,7 +85,9 @@ server and engine come from one build.
 Cancellation: the client sends `notifications/cancelled` with a `requestId`.
 The server then sends no reply for that request. It does not interrupt a
 command already handed to the engine (the T1-B context is `NeverCancelled`);
-cancel stops waiting, not the work. An applied job is one undo step per commit (a Full job is capped at 256 operations per commit, R-3).
+cancel stops waiting, not the work. A job is capped at 256
+operations in total; its undoable operations are one undo step, and mix values
+are not undoable.
 
 Environment and arguments:
 
@@ -106,8 +108,8 @@ the engine's launch configuration grants it to the token; the grant sits in the
 engine's record next to the token, the wire carries none. Without a grant the
 job is `careful`: a third-party client such as katana gets Careful by default.
 Careful is the ADR-0338 allow-list (mix only: buses, auxes, sends, inserts,
-levels; 12 dB per strip per job; no transport, record, save, bounce, import or
-delete). With `--profile full` (the default) the server asks the engine for
+levels; 12 dB per job on track faders only, bus and VCA faders have just the
+-60..+6 dB range; no transport, record, save, bounce, import or delete). With `--profile full` (the default) the server asks the engine for
 Full; if the engine refuses it the job runs as Careful. Pass
 `--profile careful` to never ask. The grant is the engine's launch variable
 `SONORA_AGENT_GRANT=full`, set beside `SONORA_AGENT_TOKEN` when the engine
@@ -127,9 +129,9 @@ Review and Auto:
   (ADR-0348): in an Auto job they apply without asking.
 - Recording hold: while Sonora records, no job begins and writes and commits
   wait (`kAgentRecording`); only `transport.stop` runs.
-- R-3 result (E1): History cannot group several commits as one undo, so a
-  job is **not** always one undo step. A Full job is capped at 256 operations
-  per commit and a larger change is committed in parts, one undo each.
+- A job is capped at 256 operations in total, Full included
+  (`engine_agent_budget`). Mix values (faders, pan, mute, solo, send levels,
+  plug-in parameters and bypass, session settings) are not undoable.
 
 ## 2. Claude
 
@@ -324,7 +326,7 @@ Run once with Claude, once with katana.
    `mcp__sonora__*`; katana shows `sonora__*`.
 3. A read tool (for example the session overview). Expect the session's
    tracks as data. If it answers `engine-too-old`, update Sonora.
-4. A write tool in Review mode: ask for one change, such as a send level.
+4. A write tool in Review mode: ask for one change, such as adding a send.
    Expect: the answer says the job waits for review; nothing changed in the
    mix; Sonora shows the diff; **Approve** applies it as one undo step; Undo
    takes it back; Reject drops it.
