@@ -3571,3 +3571,23 @@ Still open, by item (each names what is left; nothing below is ticked):
 - [ ] release.windows_native_app: the native Windows engine and UI wait on a Windows ADR (ADR-0008 section 6) and the ASIO licence record; not started on purpose
 - [ ] system.hardening.crash_recovery, system.hardening.soak, system.boot_tests.hardware, system.usb.physical, system.usb.windows: hardware only (power pull, 24 h on the UMC1820, a physical stick); their FINAL-ACCEPTANCE lines exist; the software halves are on main (`crash-recovery-kill.py`, `crash-recovery-hw.sh --self-test`, `soak-record.sh --self-test`); a QEMU power-cut test of the engine would need an ISO boot with a recording engine in the guest, not attempted
 - [ ] harness and tools: the engine-process micro-build tests passed on the owner's machine only with the real saved device present (#1150), a full micro-build run through the entrypoint was not run; `plugin_host_vst3_*` and `plugin_client_bench_real` fail on a micro build here because third-party plug-ins are not installed (reported by #1127, #1133, #1135; not re-run on main, so unverified as pre-existing)
+
+## Follow-ups from 2026-12-08 (reviews of #1269–#1283 and owner session)
+
+- [ ] bounce: Normalise caps true peak as well as loudness
+- [ ] engine: reconfigure on a parameter change that only takes effect at activation
+- [ ] agent tools: hold removals in Full mode; apply the 12 dB limit beyond tracks; do not let child processes inherit the token
+- [ ] phone: bound HTTP slot use; engine reconnect must not block; check mlockall in the helper; fix the /state header comment
+- [ ] phone: playback-only return-to-start command that refuses while a take is in progress (ADR-0361 s3); list POST /start in the header comments
+- [ ] phone token store: fsync the parent directory after the rename and after the failure-path unlink
+- [ ] CI build image: add node so the phone_web_* tests run in the PR gate
+- [ ] Mix Balance: the Bounce window says Mix Balance is rendering, and its Cancel does not cancel that render
+- [ ] Mix Balance: a render finishing after its window closed is still claimed and its scratch file removed
+- [ ] Mix Balance role from name: "backing" plus an instrument word is that instrument
+- [ ] Mix Balance: a bus-fed side-chain key is silent in a pre-fader render; remove scratch files left by a crash
+- [ ] bounce: running out of memory for delay lines reports an error instead of ending the engine; size its pool from the session
+- [ ] UI: the delay compensation warning distinguishes "out of delay lines" from "over the maximum"
+- [ ] UI: InputPicker.qml:161 TypeError "Cannot read property 'number' of undefined" at startup
+- [ ] pitch editor: Redo falls through to the session's redo
+- [ ] mixer: linked group peers that have automation lanes
+- [ ] engine: re-measure CPU cost at 256 tracks
