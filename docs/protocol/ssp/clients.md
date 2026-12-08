@@ -1,6 +1,3 @@
-<!-- D2 draft (agent-proto/d2). Depends on unmerged slices: T1-B (server
-`tools/agent/`), T2/T3a-f (tools), E1 (engine), C3 (destructive approval in
-every mode), U1 (panel). Statements marked [pending] are not on main yet. -->
 # Sonora Session Protocol: using the MCP server from a client
 
 How to connect a client to `sonora-agent-tools` (ssp/1, protocol 111). Two
@@ -11,26 +8,13 @@ Server reference: [mcp-server.md](mcp-server.md). User view:
 [docs/user/mix-agent.md](../../user/mix-agent.md). Decisions: ADR-0332, 0337,
 0338, 0341.
 
-Three kinds of statement are kept apart below: what the MCP or the client's own
-documentation says, what the server code does (on `agent-proto/feature`, not yet on
-main), and what was measured. Nothing in this file was measured against a
-running Sonora engine: no engine with `agent.control` exists on main yet.
-
 ## Status
 
-| Piece | State |
-|---|---|
-| ADR-0332, 0337, 0338, 0341, contract C2 (protocol 111) | on main |
-| Server binary `sonora-agent-tools`, MCP and `--jsonl` framing, `--schemas`, `--mode`, `--profile`, `--print-mcp-config` | merged into `agent-proto/feature` (T1-B, CFG); not yet on main |
-| Tools beyond `ssp://about` (the 200+ read and write tools) | [pending] T2, T3a-f |
-| Engine side: token issue, profile grant (`SONORA_AGENT_GRANT`), `agent.command`, recording hold | merged into `agent-proto/feature` (E1); not yet on main. Grouped undo: not possible (R-3), 256 ops per commit |
-| Destructive commands wait for approval in every mode and profile | [pending] C3 (owner decision; below is the target behaviour) |
-| Panel: copy a ready config, approvals | [pending] U1 |
-| Getting the token and the command path | open (section 4) |
-
-Consequence: with Claude today, only the server on its own (T1-B) can be tried,
-with the fake engine. A real tool call against a real engine works only after
-T2/T3 and E1 merge. katana is the same; see its table in section 3.
+The server and the engine side are on main and the `.deb` installs the server.
+What is wired and what is not:
+[connect-claude-code.md](../../user/connect-claude-code.md). Where this file
+says [pending] or lists a tool that page says is missing, that page is right.
+Nothing here was measured against a running engine.
 
 ## 1. Generic MCP client
 
@@ -159,7 +143,7 @@ Config file, for example `~/sonora-mcp.json`:
     {
       "mcpServers": {
         "sonora": {
-          "command": "/usr/local/bin/sonora-agent-tools",
+          "command": "/usr/bin/sonora-agent-tools",
           "args": ["--schemas", "/usr/share/sonora/ssp/v1", "--mode", "review",
                    "--profile", "careful"],
           "env": {
@@ -169,9 +153,7 @@ Config file, for example `~/sonora-mcp.json`:
       }
     }
 
-The command path and schema directory above are examples: where the image
-installs them is open (section 4). `args` may be `[]` when the server finds its
-schemas itself [pending T1-B].
+These are the paths the `.deb` installs. `--schemas` is required.
 
 Headless run:
 
@@ -200,8 +182,8 @@ Headless run:
 
 Claude Code, interactive, registering the server once:
 
-    claude mcp add --transport stdio -e SONORA_AGENT_TOKEN=<your-launch-token-here> \
-      sonora -- /usr/local/bin/sonora-agent-tools --schemas /usr/share/sonora/ssp/v1
+    claude mcp add -e SONORA_AGENT_TOKEN=<your-launch-token-here> --transport stdio \
+      sonora -- /usr/bin/sonora-agent-tools --schemas /usr/share/sonora/ssp/v1
 
 `--` separates Claude's options from the server command; put another option
 (here `--transport stdio`) between `-e` and the name, or the name is read as
@@ -244,7 +226,7 @@ Config, `~/.katana/mcp.json`:
 
     {"mcpServers": {
       "sonora": {
-        "command": "/usr/local/bin/sonora-agent-tools",
+        "command": "/usr/bin/sonora-agent-tools",
         "args": ["--schemas", "/usr/share/sonora/ssp/v1", "--mode", "review",
                  "--profile", "careful"],
         "env": {"SONORA_AGENT_TOKEN": "<your-launch-token-here>"}
@@ -324,8 +306,8 @@ Open question, owned by T1-B and U1; nothing here is decided.
   repository or in a committed config. How a client process receives it is not
   decided: the operator copying it by hand into the config is what the user doc
   assumes for now.
-- Where `sonora-agent-tools` is installed and whether it is on `PATH` in the
-  image (T1-B and packaging); the schema directory likewise.
+- The `.deb` installs `/usr/bin/sonora-agent-tools` and
+  `/usr/share/sonora/ssp/v1`; the USB image is not covered by this.
 - Target design (not built): the engine's launch configuration issues the token
   and records whether it grants Full. The panel U1 shows, per client, a button
   that copies a ready config: for Claude the JSON above with key `sonora`; for

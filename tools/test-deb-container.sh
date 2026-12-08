@@ -45,6 +45,21 @@ if ldd /usr/bin/sonora-engine | grep -q "not found"; then
   ldd /usr/bin/sonora-engine | grep "not found" >&2
   bad "sonora-engine has unresolved libraries"
 fi
+# The agent's tool server, from the installed paths. No engine runs here:
+# listing the tools needs only the schemas.
+SSP=/usr/share/sonora/ssp/v1
+test -x /usr/bin/sonora-agent-tools || bad "sonora-agent-tools missing"
+test -x /usr/bin/sonora-analyze || bad "sonora-analyze missing beside sonora-agent-tools"
+test -f "$SSP/coverage.json" || bad "ssp coverage.json missing"
+test -f /usr/share/doc/sonora/connect-claude-code.md || bad "connect guide missing"
+listed=$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+    '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' |
+  /usr/bin/sonora-agent-tools --schemas "$SSP" --endpoint /nonexistent/engine.sock) ||
+  bad "sonora-agent-tools did not run"
+echo "$listed" | grep -q '"version":"ssp/1"' || bad "no ssp/1 handshake"
+echo "$listed" | grep -q '"name":"agent_begin"' || bad "tools/list has no agent_begin"
+/usr/bin/sonora-agent-tools --print-mcp-config claude --schemas "$SSP" |
+  grep -q '"command": "/usr/bin/sonora-agent-tools"' || bad "printed config names another binary"
 apt-get purge -y -qq sonora
 test ! -e "$LIM" || bad "limits file survived purge"
 test -d /home/tester || bad "purge touched /home/tester"

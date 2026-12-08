@@ -2,6 +2,10 @@
 Verify each statement marked in the developer reference before PR-B. -->
 # Mix Agent: let Claude work in your session
 
+> This page describes the design. To connect an installed Sonora, and for what
+> works today (the mixer tools do not yet), read
+> [connect-claude-code.md](connect-claude-code.md).
+
 ## What it is
 
 The Mix Agent lets the Claude you already run on this machine read and change
@@ -23,7 +27,7 @@ server:
     claude -p --mcp-config ~/sonora-mcp.json "record 8 bars on track 3, then comp the best take"
 
 The config file is described under "Set-up" below. Sonora gives the server a
-token for each launch; the token is only valid while that Sonora session runs.
+token only if you start it with one; it is valid while that Sonora runs.
 
 Claude sees Sonora's tools as `mcp__sonora__<name>`, for example
 `mcp__sonora__send_add`. Ask it "list what you can do" to see the full list.
@@ -84,8 +88,8 @@ These hold in both profiles and in both modes.
   playlists, regions, markers, buses, sends, inserts, sessions or files;
   bouncing or saving over an existing file; closing or discarding unsaved work;
   and sample edits that rewrite audio are destructive. In Review they wait for
-  you. In Auto with the full profile they run at once and are audited; in the
-  careful profile they are refused.
+  you, and in Auto with the full profile too; in the careful profile they are
+  refused.
 - **Deleted files go to the session trash.** When the agent deletes a file (a
   session, a bounce, an unused source), Sonora moves it to the session's trash
   folder. Sonora never removes a file from disk on the agent's behalf.
@@ -135,8 +139,8 @@ Write a file, for example `~/sonora-mcp.json`:
     {
       "mcpServers": {
         "sonora": {
-          "command": "sonora-agent-tools",
-          "args": [],
+          "command": "/usr/bin/sonora-agent-tools",
+          "args": ["--schemas", "/usr/share/sonora/ssp/v1"],
           "env": {
             "SONORA_AGENT_TOKEN": "<your-launch-token-here>"
           }
@@ -145,9 +149,9 @@ Write a file, for example `~/sonora-mcp.json`:
     }
 
 - The key must be `sonora`: Claude builds the tool names from it.
-- Replace the placeholder with the token Sonora issued for this launch. Never
+- Replace the placeholder with the token you started Sonora with. Never
   paste a real token into a file you share or commit.
-- Give the full path to `sonora-agent-tools` if it is not on your `PATH`.
+- `--schemas` is required.
 - Do not put an API key in this file. The run uses your Claude Code login.
 - Pass `--strict-mcp-config` with `--mcp-config` to make Claude use only this
   file's servers.

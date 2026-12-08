@@ -88,6 +88,8 @@ jobs:
             test -f usr/share/sonora/audio-stack/limits-audio.conf &&
             SONORA_ROOT="$d/root" ./install.sh --prefix /usr/local &&
             test -x "$d/root/usr/local/bin/sonora-engine" &&
+            test -x "$d/root/usr/local/bin/sonora-agent-tools" &&
+            test -f "$d/root/usr/local/share/sonora/ssp/v1/coverage.json" &&
             SONORA_ROOT="$d/root" ./install.sh --prefix /usr/local --uninstall &&
             test ! -e "$d/root/usr/local/bin/sonora-engine"'
 
