@@ -118,6 +118,11 @@ add_test(NAME playback_mix COMMAND test_playback_mix)
 add_executable(test_plan_pdc tests/test_plan_pdc.cpp)
 target_link_libraries(test_plan_pdc PRIVATE sonora_core)
 add_test(NAME plan_pdc COMMAND test_plan_pdc)
+# ADR-0012 7.3, amendment 2026-12-08: the engine's PDC sizing aligns every
+# one of 256 tracks (the 128-line pool left half of them short).
+add_executable(test_pdc_limits tests/test_pdc_limits.cpp)
+target_link_libraries(test_pdc_limits PRIVATE sonora_core)
+add_test(NAME pdc_limits COMMAND test_pdc_limits)
 
 add_executable(test_sends tests/test_sends.cpp)
 target_link_libraries(test_sends PRIVATE sonora_core)
