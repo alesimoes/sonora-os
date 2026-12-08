@@ -25,6 +25,7 @@
 
 #include "fin_signals.h"
 #include "sonora/finisher/profile.h"
+#include "sonora/tonaltrim/fir_applier.h"
 
 using namespace fin_test;
 
@@ -151,6 +152,40 @@ int sweep(const Stereo& x, const char* signal, bool assert_bars) {
     return 0;
 }
 
+// The FIR's guard alone, both geometries, on curves built to defeat it: the
+// strongest boosts just above the guard and every fallback round (a boost
+// everywhere, which only the last round, no boost at all, holds).
+int fir_guard() {
+    const fin::BandArray hz = sonora::tonaltrim::band_centres();
+    struct Geo {
+        std::uint32_t taps, conv;
+    };
+    for (Geo g : {Geo{256, 512}, Geo{1024, 2048}}) {
+        sonora::tonaltrim::FirApplier fir;
+        if (!fir.prepare(kFs, g.taps, g.conv, 128) || !fir.limit_low_boost(60.0)) return 1;
+        for (int shape = 0; shape < 4; ++shape) {
+            fin::BandArray db{};
+            for (std::uint32_t b = 0; b < fin::kBands; ++b) {
+                if (shape == 0) db[b] = hz[b] > 60.0 && hz[b] < 300.0 ? 8.0 : 0.0;
+                if (shape == 1) db[b] = hz[b] > 60.0 ? 8.0 : 0.0;
+                if (shape == 2) db[b] = 8.0;
+                if (shape == 3) db[b] = (b % 2) ? 8.0 : -8.0;
+            }
+            fir.set_gains(0, db);
+            fir.commit();
+            double worst = -99.0;
+            for (double f = 0.0; f <= 60.0; f += 48000.0 / g.conv)
+                worst = std::max(worst, 20.0 * std::log10(fir.magnitude_at(0, f)));
+            std::printf("FIR guard, %u taps, shape %d: peak under 60 Hz %+.4f dB\n", g.taps, shape, worst);
+            if (!(worst <= sonora::tonaltrim::kLowGuardTolDb)) {
+                std::fprintf(stderr, "FAIL FIR guard %u taps shape %d: %+.4f dB\n", g.taps, shape, worst);
+                ++g_failures;
+            }
+        }
+    }
+    return 0;
+}
+
 bool read_raw(const char* path, Stereo& x) {
     std::ifstream f(path, std::ios::binary);
     std::vector<float> inter;
@@ -176,6 +211,7 @@ int main(int argc, char** argv) {
         if (!read_raw(argv[1], x)) return 2;
         return sweep(x, "mix", false);
     }
+    if (fir_guard() != 0) return 1;
     // Quick (PR CI): the bass-light mix only, the one that asks for bass.
     const double seconds = quick() ? 8.0 : 20.0;
     if (!quick()) sweep(pink_ms(seconds, -12.0, 0.1), "pink", true);

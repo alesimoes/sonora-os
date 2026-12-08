@@ -63,6 +63,8 @@ int finisher_track(const measure::Args& args) {
     measure::check_zipper(s, golden);
     measure::check_golden(s, golden);
     measure::check_cpu(s, golden, "");
+    // The low guard's worst case (ADR-0356 section 9).
+    measure::check_cpu(s, {{"depth", 100.0f}, {"range", 6.0f}, {"profile", 3.0f}}, ", Amount 100 Range 6 Bass");
     return s.finish();
 }
 

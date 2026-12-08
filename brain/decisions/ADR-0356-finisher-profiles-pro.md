@@ -390,12 +390,32 @@ Causes, in the order they mattered:
 Fix: the core clamps every band's boost to the ceiling above
 (`low_boost_ceiling_db`, config.h), and the FIR applier gets an optional
 low guard (`FirApplier::limit_low_boost`, Tonal Trim's own designs are
-unchanged): after each design it evaluates the realised response every
-10 Hz from DC to 60 Hz and, while it exceeds 0 dB by more than 0.01 dB,
-cuts the design grid's points at or under 60 Hz (never under the curve's
-own -limit, so the Range ceiling holds); if that is not enough, the leaking
-low boosts are halved, at last removed. Bounded passes, no allocation, on
-the design path that already ran.
+unchanged). The design is linear in the grid's linear gains, so the
+realised response at check points every 10 Hz from DC to 60 Hz is a fixed
+linear map of them, computed once when the guard is armed (not on the
+audio thread). Per curve the guard evaluates the map, solves in closed
+form the largest common scale of the grid points at or under 60 Hz that
+holds every check at 0 dB (never under the curve's own -limit, so the
+Range ceiling holds) and designs once: the same number of FIR designs per
+curve as before the guard. When the floor cannot hold it, the positive
+bands that can leak under 60 Hz are dropped and the solve repeats; the last
+round drops every boost, whose response the window keeps within its
+ripple (~0.0004 dB) of 0 dB. Every outcome, the last round included, is
+checked against 0.01 dB with the same exact map, and the test drives each
+round (curves boosted to +8 dB above 60 Hz, everywhere, and alternating).
+A first version iterated up to 144 designs per curve on the audio thread;
+review of PR #1269 refused it.
+
+Trade-offs, measured and accepted:
+- the guard holds 0 dB by cutting the lowest grid points, so a curve that
+  boosts 80-200 Hz now comes with a cut under 60 Hz (Warm and Acoustic at
+  Amount 100 / Range 6 on the owner's mix: -1.5 to -1.9 dB at 20 Hz, about
+  -0.1 dB at 60 Hz). Cuts are allowed by the owner's rule;
+- the bands are clamped to (u^2 x Range) between 60 and 100 Hz, u the
+  log-frequency position, but the FIR spreads the 81 Hz band's boost down
+  to 70 Hz, so the realised envelope the test holds is (u x Range): +1.8 dB
+  at 70 Hz and +3.5 dB at 80 Hz with Range 6, measured at most +0.9 and
+  +1.7.
 
 Level match (decision 1) stays a broadband loudness gain: it moves 20 Hz
 with every other frequency and is not a sub boost; the test measures the

@@ -113,6 +113,9 @@ int finisher(const measure::Args& args) {
     Config high = golden;
     high.push_back({"quality", 1.0f});
     measure::check_cpu(s, high, ", High");
+    // The low guard's worst case (ADR-0356 section 9): the white-ish programme
+    // is far under every target's bass, Amount 100 / Range 6 asks for the most.
+    measure::check_cpu(s, {{"depth", 100.0f}, {"range", 6.0f}, {"profile", 3.0f}}, ", Amount 100 Range 6 Acoustic");
     return s.finish();
 }
 
