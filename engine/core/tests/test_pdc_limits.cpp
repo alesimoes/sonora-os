@@ -35,6 +35,9 @@ sonora::Compensation compensate_one_chain(uint32_t lines, uint32_t max_delay) {
     chains[0].active = true;
     chains[0].chain_id = 100;
     chains[0].channel_slot = 0;
+    // Without a node state the layout leaves the chain unbound, at latency 0,
+    // and there is nothing to compensate.
+    chains[0].node_state = 0;
     chains[0].latency_frames = kChainLatency;
     sonora::PlanSizes sizes;
     sizes.tracks = kTracks;
@@ -64,6 +67,7 @@ int test_old_pool_ran_short() {
 int test_every_track_aligned() {
     const sonora::PdcLimits l = sonora::pdc_limits(48000, kTracks, kBuses);
     const sonora::Compensation c = compensate_one_chain(l.max_delayed_edges, l.max_delay_frames);
+    CHECK(c.compensation_frames == kChainLatency);
     CHECK(c.undelayed_edges == 0);
     CHECK(c.clamped_edges == 0);
     CHECK(c.shortfall_frames == 0);
