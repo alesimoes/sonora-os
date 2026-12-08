@@ -1,0 +1,260 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The screen: words, transport, meters, the settings menu and full screen.
+const $ = id => document.getElementById(id);
+const base = location.pathname.replace(/\/$/, '');
+const FLOOR = -60;
+const MODES = ['auto', 'low', 'medium', 'high'];
+const WORDS = {
+  pt: { connecting: 'conectando', connected: 'conectado', closed: 'Sonora fechado', noLink: 'sem conexão',
+        oldLink: 'endereço antigo', stopped: 'parado', rolling: 'tocando', recording: 'gravando · controle travado',
+        ready: 'pronto para gravar · controle travado', offline: 'Sonora fechado',
+        prompt: 'Tocar o som no celular', soundOn: 'Som no celular: ligado', soundOff: 'Som no celular: desligado',
+        retry: 'Reconectando…', lost: 'Sem conexão com o computador',
+        expired: 'Este endereço não vale mais. Escaneie o QR code de novo.',
+        noaudio: 'Sem áudio do Sonora',
+        warn: 'Sem som: o áudio do Sonora não está chegando a esta página. Confira a janela no computador.',
+        volume: 'Volume', short: 'LUFS curto (3 s)', integrated: 'Integrado · toque zera',
+        peak: 'Pico de amostra · toque zera', meterNote: 'Mede a saída de monitor do Sonora, antes do volume do celular.',
+        menu: 'Ajustes', delay: 'Atraso', auto: 'Automático', low: 'Baixo', medium: 'Médio', high: 'Alto',
+        holding: 'Reserva de áudio agora: {n} ms', measuring: 'Medindo a rede…', idle: 'Ligue o som para medir.',
+        hint: 'Se picotar, o atraso aumenta sozinho.', full: 'Tela cheia', unfull: 'Sair da tela cheia',
+        close: 'Fechar', play: 'tocar ou parar o Sonora' },
+  en: { connecting: 'connecting', connected: 'connected', closed: 'Sonora closed', noLink: 'no connection',
+        oldLink: 'old address', stopped: 'stopped', rolling: 'playing', recording: 'recording · control locked',
+        ready: 'record ready · control locked', offline: 'Sonora closed',
+        prompt: 'Play the sound on this phone', soundOn: 'Phone sound: on', soundOff: 'Phone sound: off',
+        retry: 'Reconnecting…', lost: 'No connection to the computer',
+        expired: 'This address is no longer valid. Scan the QR code again.',
+        noaudio: 'No audio from Sonora',
+        warn: 'No sound: the audio from Sonora is not reaching this page. Check the window on the computer.',
+        volume: 'Volume', short: 'Short-term LUFS (3 s)', integrated: 'Integrated · tap to reset',
+        peak: 'Sample peak · tap to reset', meterNote: 'Measures Sonora’s monitor output, before the phone’s volume.',
+        menu: 'Settings', delay: 'Delay', auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High',
+        holding: 'Audio held now: {n} ms', measuring: 'Measuring the network…', idle: 'Turn the sound on to measure.',
+        hint: 'If it breaks up, the delay increases by itself.', full: 'Full screen', unfull: 'Leave full screen',
+        close: 'Close', play: 'play or stop Sonora' },
+};
+const pt = (navigator.language || '').toLowerCase().indexOf('pt') === 0;
+const T = pt ? WORDS.pt : WORDS.en;
+document.documentElement.lang = pt ? 'pt' : 'en';
+
+// Added here because their addresses carry the page's secret.
+[['manifest', 'manifest.webmanifest'], ['apple-touch-icon', 'icon.png'], ['icon', 'icon.png']].forEach(([rel, file]) => {
+  const link = document.createElement('link');
+  link.rel = rel;
+  link.href = base + '/' + file;
+  document.head.appendChild(link);
+});
+
+const ICON = {
+  play: '<svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg>',
+  stop: '<svg viewBox="0 0 24 24"><rect x="6" y="6" width="12" height="12" rx="1.5"/></svg>',
+  record: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></svg>',
+};
+
+let mode = 'auto';
+try { mode = MODES.indexOf(localStorage.getItem('sonora.delay')) >= 0 ? localStorage.getItem('sonora.delay') : 'auto'; }
+catch (error) { /* private browsing: the choice lasts as long as the page */ }
+
+let transport = 'offline', frames = 0, clockRate = 48000, seenAt = 0, link = 'connecting', unheard = false;
+let peaks = [0, 0], levels = [FLOOR, FLOOR], holds = [FLOOR, FLOOR], held = [0, 0];
+let meter = null, meterRate = 0, rolled = false;
+const position = db => Math.max(0, Math.min(1, (db - FLOOR) / -FLOOR));
+const locked = () => transport === 'recording' || transport === 'ready';
+const moving = word => word === 'rolling' || word === 'recording';
+
+const player = SonoraPlayer({
+  base,
+  mode: () => mode,
+  rate: () => clockRate,
+  onAudio(channels, rate) {
+    if (rate !== meterRate) { meter = SonoraLoudness.create(rate); meterRate = rate; }
+    SonoraLoudness.push(meter, channels, moving(transport));
+    for (let c = 0; c < 2; c++) {
+      for (let i = 0; i < channels[c].length; i++) peaks[c] = Math.max(peaks[c], Math.abs(channels[c][i]));
+    }
+  },
+  onBreak() { if (meter) SonoraLoudness.gap(meter); },
+  onChange: () => showAll(),
+});
+
+function showSound() {
+  const button = $('sound');
+  // A dead address can give no sound: no control that says otherwise.
+  button.hidden = link === 'expired';
+  const asking = !player.audible();
+  button.textContent = asking ? T.prompt : player.muted() ? T.soundOff : T.soundOn;
+  button.className = asking ? 'prompt' : player.muted() ? '' : 'on';
+  const phase = player.phase();
+  $('soundState').textContent = ['retry', 'lost', 'noaudio'].indexOf(phase) >= 0 && player.started() ? T[phase] : '';
+}
+
+function showLink() {
+  if (player.phase() === 'expired') link = 'expired';
+  const word = link === 'expired' ? T.oldLink : link === 'lost' ? T.noLink : link === 'connecting' ? T.connecting
+             : transport === 'offline' ? T.closed : T.connected;
+  $('link').textContent = word;
+  // A closed Sonora already says so; the last case is the running one that cannot be heard.
+  const warning = link === 'expired' ? T.expired : link === 'lost' ? T.lost
+                : unheard && transport !== 'offline' ? T.warn : '';
+  $('warn').textContent = warning;
+  $('warn').hidden = !warning;
+}
+
+function showDelay() {
+  const ms = player.delay();
+  $('delayNow').textContent = ms !== null ? T.holding.replace('{n}', ms)
+                            : player.phase() === 'live' ? T.measuring : player.started() ? '—' : T.idle;
+  MODES.forEach(name => $('mode-' + name).setAttribute('aria-pressed', String(name === mode)));
+}
+
+function showAll() {
+  showLink();
+  showSound();
+  showDelay();
+}
+
+const reading = value => (value === null || value === -Infinity ? '—' : value.toFixed(1));
+
+function showLoudness() {
+  const now = meter ? SonoraLoudness.read(meter) : null;
+  const flowing = player.flowing();
+  $('short').textContent = now && flowing ? reading(now.short) : '—';
+  $('integrated').textContent = now ? reading(now.integrated) : '—';
+  $('peak').textContent = now ? reading(now.peak) : '—';
+  $('clip').hidden = !(now && now.clipped);
+}
+
+function showTransport(reply) {
+  const [word, position_, rate_, audio_] = reply.split(' ');
+  const known = ['stopped', 'rolling', 'recording', 'ready', 'offline'];
+  transport = known.indexOf(word) >= 0 ? word : 'offline';
+  // A new play starts a new integrated reading. A punch inside a roll does
+  // not, nor does a poll that was lost while Sonora kept playing.
+  if (transport !== 'offline') {
+    if (moving(transport) && !rolled && meter) SonoraLoudness.reset(meter);
+    rolled = moving(transport);
+  }
+  frames = Number(position_) || 0;
+  clockRate = Number(rate_) || clockRate;
+  seenAt = performance.now();
+  unheard = audio_ === '0';
+  const kind = transport === 'recording' ? 'recording' : transport === 'rolling' ? 'rolling' : 'stopped';
+  $('app').className = 'app ' + kind + (locked() ? ' locked' : '');
+  $('state').textContent = T[transport];
+  $('play').disabled = locked() || link === 'expired';
+  const icon = transport === 'recording' ? ICON.record : transport === 'rolling' ? ICON.stop : ICON.play;
+  if ($('play').dataset.icon !== kind) { $('play').innerHTML = icon; $('play').dataset.icon = kind; }
+  showAll();
+}
+
+async function ask(path, method) {
+  try {
+    const post = method === 'POST';
+    const response = await fetch(base + path, {
+      method: post ? 'POST' : 'GET', cache: 'no-store', headers: post ? { 'X-Sonora': '1' } : {},
+    });
+    if (response.status === 404) { link = 'expired'; showTransport('offline'); return; }
+    if (!response.ok) throw new Error('refused');
+    link = 'ok';
+    showTransport((await response.text()).trim());
+  } catch (error) {
+    link = 'lost';
+    showTransport('offline');
+  }
+}
+
+// --- full screen: a plain-HTTP page cannot be installed, but it can fill the glass
+const root = document.documentElement;
+const canFill = Boolean(root.requestFullscreen) && document.fullscreenEnabled !== false;
+const installed = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
+                || navigator.standalone === true;
+let offered = false;
+function fill() { root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
+function firstTap() {
+  if (offered) return;
+  offered = true;
+  if (canFill && !installed && !document.fullscreenElement) fill();
+}
+function showFill() { $('full').textContent = document.fullscreenElement ? T.unfull : T.full; }
+$('full').hidden = !canFill;
+$('full').onclick = () => {
+  offered = true;
+  if (document.fullscreenElement) document.exitFullscreen(); else fill();
+};
+document.addEventListener('fullscreenchange', showFill);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) player.wake(); });
+
+$('play').onclick = () => {
+  if (locked()) return;   // the engine refuses it anyway (ADR-0361)
+  if (!player.audible()) player.start();   // the same tap lets the browser play sound
+  firstTap();
+  ask(transport === 'rolling' ? '/stop' : '/play', 'POST');
+};
+$('sound').onclick = () => {
+  if (!player.audible()) player.start(); else player.setMuted(!player.muted());
+  firstTap();
+};
+$('volume').oninput = () => {
+  $('volumeOut').textContent = $('volume').value + '%';
+  player.setVolume($('volume').value / 100);
+};
+$('resetIntegrated').onclick = $('resetPeak').onclick = () => {
+  if (meter) SonoraLoudness.reset(meter);
+  showLoudness();
+};
+$('gear').onclick = () => { showDelay(); showFill(); $('menu').hidden = false; };
+$('close').onclick = () => { $('menu').hidden = true; };
+$('menu').onclick = event => { if (event.target === $('menu')) $('menu').hidden = true; };
+MODES.forEach(name => {
+  $('mode-' + name).textContent = T[name];
+  $('mode-' + name).onclick = () => {
+    mode = name;
+    try { localStorage.setItem('sonora.delay', name); } catch (error) { /* as above */ }
+    player.setMode();
+  };
+});
+
+[['link', 'connecting'], ['volumeName', 'volume'], ['shortName', 'short'], ['integratedName', 'integrated'],
+ ['peakName', 'peak'], ['meterNote', 'meterNote'], ['gear', 'menu'], ['menuTitle', 'menu'], ['delayName', 'delay'],
+ ['delayHint', 'hint'], ['close', 'close']].forEach(([id, word]) => { $(id).textContent = T[word]; });
+$('play').setAttribute('aria-label', T.play);
+$('volumeOut').textContent = $('volume').value + '%';
+
+[0, -6, -12, -18, -24, -36, -48, -60].forEach(db => {
+  const mark = document.createElement('span');
+  mark.textContent = db;
+  mark.style.top = (1 - position(db)) * 100 + '%';
+  $('scale').appendChild(mark);
+});
+
+function clock(seconds) {
+  const pad = (value, size) => String(value).padStart(size, '0');
+  const whole = Math.floor(seconds);
+  return pad(Math.floor(whole / 60), 2) + ':' + pad(whole % 60, 2) + '.' + pad(Math.floor((seconds % 1) * 1000), 3);
+}
+
+let last = performance.now(), told = 0;
+function draw(now) {
+  const step = Math.min(0.1, (now - last) / 1000);
+  last = now;
+  for (let i = 0; i < 2; i++) {
+    const db = peaks[i] > 0 ? 20 * Math.log10(peaks[i]) : FLOOR;
+    peaks[i] = 0;
+    levels[i] = Math.max(db, levels[i] - 30 * step);
+    if (db >= holds[i] || now - held[i] > 1500) { holds[i] = db; held[i] = now; }
+    $('fill' + i).style.clipPath = 'inset(' + (1 - position(levels[i])) * 100 + '% 0 0 0)';
+    $('hold' + i).style.bottom = position(holds[i]) * 100 + '%';
+    $('hold' + i).style.opacity = holds[i] > FLOOR ? 0.8 : 0;
+  }
+  $('time').textContent = clock(frames / clockRate + (moving(transport) ? (now - seenAt) / 1000 : 0));
+  // Numbers that change 60 times a second cannot be read.
+  if (now - told > 100) { told = now; showLoudness(); }
+  requestAnimationFrame(draw);
+}
+
+showTransport('offline');
+setInterval(() => ask('/state'), 500);
+ask('/state');
+requestAnimationFrame(draw);

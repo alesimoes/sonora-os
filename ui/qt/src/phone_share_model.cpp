@@ -84,6 +84,11 @@ void PhoneShareModel::setOn(bool on) {
     process_->start(config_.program, args);
 }
 
+void PhoneShareModel::newAddress() {
+    if (!on_ || !ready()) return;
+    process_->write_line(QStringLiteral("NEW-ADDRESS"));
+}
+
 void PhoneShareModel::onLine(const QString& line) {
     if (line.startsWith(QStringLiteral("READY url="))) {
         url_ = line.mid(10).trimmed();

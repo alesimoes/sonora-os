@@ -16,6 +16,10 @@ std::string make_token(const RandomSource& random) {
     return out;
 }
 
+bool is_token(const std::string& text) {
+    return text.size() == kTokenBytes * 2 && text.find_first_not_of("0123456789abcdef") == std::string::npos;
+}
+
 bool tokens_equal(const std::string& expected, const std::string& given) {
     unsigned diff = expected.size() == given.size() ? 0u : 1u;
     for (std::size_t i = 0; i < expected.size(); ++i) {

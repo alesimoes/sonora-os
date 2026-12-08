@@ -5,7 +5,11 @@
 // on Phone" window; exits when its stdin reaches EOF, so it never outlives
 // the interface.
 //
-//   sonora-phone [--control-socket PATH] [--port 8737] [--bind ADDR] [--test-tone]
+//   sonora-phone [--control-socket PATH] [--port 8737] [--bind ADDR]
+//                [--token-file PATH] [--test-tone]
+//
+// The address keeps its secret between runs (token_store.h). The line
+// NEW-ADDRESS on stdin replaces it, drops every phone and prints READY again.
 //
 // Stdout, one line each: READY url=<url>, LISTENERS <n>, AUDIO ok|none,
 // ERROR <text> (then a non-zero exit).
@@ -27,18 +31,22 @@
 #include "sonora/phone/phone_service.h"
 #include "sonora/phone/token.h"
 #include "system_net.h"
+#include "token_store.h"
 
 using namespace sonora::phone;
 
 namespace {
 
-constexpr std::size_t kBlockFrames = 1024;   // the page schedules 4096-byte blocks
-constexpr int kTurnMs = 10;
+// Both are delay the phone cannot remove: a block waits to be filled, and the
+// loop waits to look for it.
+constexpr std::size_t kBlockFrames = 256;   // the page reads 1024-byte blocks
+constexpr int kTurnMs = 5;
 
 struct Args {
     std::string control_socket;
     uint16_t port = 8737;
     std::string bind;
+    std::string token_file;
     bool test_tone = false;
 };
 
@@ -73,10 +81,13 @@ bool parse_args(int argc, char** argv, Args& out, std::string& why) {
             out.port = static_cast<uint16_t>(p);
         } else if (a == "--bind" && has_value) {
             out.bind = argv[++i];
+        } else if (a == "--token-file" && has_value) {
+            out.token_file = argv[++i];
         } else if (a == "--test-tone") {
             out.test_tone = true;
         } else {
-            why = "usage: sonora-phone [--control-socket PATH] [--port N] [--bind ADDR] [--test-tone]";
+            why = "usage: sonora-phone [--control-socket PATH] [--port N] [--bind ADDR] [--token-file PATH] "
+                  "[--test-tone]";
             return false;
         }
     }
@@ -105,6 +116,16 @@ bool choose_address(const Args& args, Ipv4Net& net, std::string& why) {
     }
     why = args.bind + " is not an address of this computer";
     return false;
+}
+
+// The kept secret, or a new one when there is none to trust. One that cannot
+// be saved still serves this run.
+std::string kept_token(const std::string& path) {
+    std::string token = load_token(path);
+    if (!token.empty()) return token;
+    token = make_token(&system_random);
+    if (!token.empty()) store_token(path, token);
+    return token;
 }
 
 // Drains the tap into s16 blocks of kBlockFrames and hands them out.
@@ -138,7 +159,8 @@ int main(int argc, char** argv) {
     if (!parse_args(argc, argv, args, why)) return fail(why);
     Ipv4Net net;
     if (!choose_address(args, net, why)) return fail(why);
-    const std::string token = make_token(&system_random);
+    const std::string token_file = args.token_file.empty() ? default_token_path() : args.token_file;
+    const std::string token = kept_token(token_file);
     if (token.empty()) return fail("the system gave no random bytes for the page's secret");
     const std::string authority = format_ipv4(net.address) + ":" + std::to_string(args.port);
 
@@ -176,6 +198,14 @@ int main(int argc, char** argv) {
         pump.run();
         service.tick(now);
         if (!server.turn(kTurnMs, STDIN_FILENO, now)) break;
+        if (server.take_new_address()) {
+            const std::string fresh = make_token(&system_random);
+            // Unsaved, the old address would come back next time: say so instead.
+            if (fresh.empty() || !store_token(token_file, fresh)) return fail("could not save a new address");
+            service.set_token(fresh);
+            server.drop_all();
+            say("READY url=http://" + authority + "/" + fresh);
+        }
         const int heard = tap->has_audio() ? 1 : 0;
         if (heard != audio) {
             audio = heard;

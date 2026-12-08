@@ -36,6 +36,10 @@ public:
     // Waits up to `wait_ms` for the sockets or `stdin_fd`, then serves what
     // is ready. False once stdin reached EOF: the helper's cue to exit.
     bool turn(int wait_ms, int stdin_fd, uint64_t now_ns);
+    // True once after the interface asked for a new address on stdin.
+    bool take_new_address();
+    // Closes every connection: whoever held the old address is cut off.
+    void drop_all();
 
 private:
     struct Connection {
@@ -59,6 +63,7 @@ private:
     PhoneService& service_;
     PcmFanout& fanout_;
     int listen_fd_ = -1;
+    std::string commands_;   // what the interface has written and not been taken
     std::vector<Connection> connections_;
 };
 

@@ -24,6 +24,7 @@ struct FakeProcess final : PhoneProcess {
     int starts = 0;
     int closed = 0;
     int kills = 0;
+    QStringList written;
     bool alive = false;
     void start(const QString& p, const QStringList& a) override {
         program = p;
@@ -31,6 +32,7 @@ struct FakeProcess final : PhoneProcess {
         ++starts;
         alive = true;
     }
+    void write_line(const QString& line) override { written << line; }
     void close_input() override { ++closed; }
     void kill() override { ++kills; }
     bool running() const override { return alive; }
@@ -71,6 +73,20 @@ int off_at_start_and_on_shows_the_address() {
     CHECK(r.model->listeners() == 2 && r.model->audio());
     r.process->say("AUDIO none");
     CHECK(!r.model->audio());
+    return 0;
+}
+
+int a_new_address_is_asked_of_the_running_helper() {
+    Rig r;
+    r.model->newAddress();
+    r.model->setOn(true);
+    r.model->newAddress();   // not ready yet: nothing to replace
+    CHECK(r.process->written.isEmpty());
+    r.process->say("READY url=http://192.168.1.20:8737/aa");
+    r.model->newAddress();
+    CHECK(r.process->written == QStringList{QStringLiteral("NEW-ADDRESS")});
+    r.process->say("READY url=http://192.168.1.20:8737/bb");
+    CHECK(r.model->on() && r.model->url().endsWith(QStringLiteral("/bb")) && r.process->starts == 1);
     return 0;
 }
 
@@ -181,6 +197,7 @@ int main(int argc, char** argv) {
     register_types();
     int failed = 0;
     failed += off_at_start_and_on_shows_the_address();
+    failed += a_new_address_is_asked_of_the_running_helper();
     failed += switching_off_closes_stdin_then_kills();
     failed += a_crash_turns_it_off_with_the_reason();
     failed += without_the_helper_nothing_starts();

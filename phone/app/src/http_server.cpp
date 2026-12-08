@@ -5,6 +5,7 @@
 #include <cerrno>
 #include <cstring>
 #include <netinet/in.h>
+#include <netinet/tcp.h>
 #include <poll.h>
 #include <sys/socket.h>
 #include <unistd.h>
@@ -23,6 +24,17 @@ namespace {
 constexpr uint64_t kRequestTimeoutNs = 5'000'000'000;
 // A listener whose socket took nothing for this long has gone.
 constexpr uint64_t kStallTimeoutNs = 5'000'000'000;
+// What the kernel may hold for a phone that is not reading (it doubles this):
+// audio queued there is delay nobody can take back.
+constexpr int kStreamSendBuffer = 32 * 1024;
+constexpr const char* kNewAddress = "NEW-ADDRESS\n";
+
+// Small blocks must leave as they are made, not wait for the last one's ACK.
+void low_delay(int fd) {
+    const int one = 1;
+    ::setsockopt(fd, IPPROTO_TCP, TCP_NODELAY, &one, sizeof one);
+    ::setsockopt(fd, SOL_SOCKET, SO_SNDBUF, &kStreamSendBuffer, sizeof kStreamSendBuffer);
+}
 
 std::string bare(int status) {
     HttpResponse r;
@@ -112,6 +124,7 @@ void HttpServer::answer(Connection& c, uint64_t now_ns) {
         return;
     }
     c.listener = fanout_.add();
+    if (c.listener >= 0) low_delay(c.fd);
     c.out = c.listener >= 0 ? response_head(r) : bare(503);
 }
 
@@ -142,6 +155,17 @@ void HttpServer::close(Connection& c) {
     c.listener = -1;
 }
 
+bool HttpServer::take_new_address() {
+    if (commands_.find(kNewAddress) == std::string::npos) return false;
+    commands_.clear();
+    return true;
+}
+
+void HttpServer::drop_all() {
+    for (Connection& c : connections_) close(c);
+    connections_.clear();
+}
+
 bool HttpServer::turn(int wait_ms, int stdin_fd, uint64_t now_ns) {
     std::vector<pollfd> fds;
     fds.push_back({stdin_fd, POLLIN, 0});
@@ -159,6 +183,8 @@ bool HttpServer::turn(int wait_ms, int stdin_fd, uint64_t now_ns) {
         char sink[256];
         const ssize_t n = ::read(stdin_fd, sink, sizeof sink);
         if (n == 0 || (n < 0 && errno != EAGAIN && errno != EINTR)) return false;
+        if (n > 0) commands_.append(sink, static_cast<std::size_t>(n));
+        if (commands_.size() > sizeof sink) commands_.erase(0, commands_.size() - sizeof sink);
     }
     if (ready > 0 && (fds[1].revents & POLLIN) != 0) accept_one(now_ns);
     // fds[2 + i] belongs to connections_[i]: accept_one appended past them.

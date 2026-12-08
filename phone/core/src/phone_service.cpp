@@ -25,10 +25,18 @@ const char* reason(int status) {
 // may load, frame it, or be posted to.
 constexpr const char* kPolicy =
     "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; "
-    "connect-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; "
-    "frame-ancestors 'none'";
+    "connect-src 'self'; img-src 'self' data:; manifest-src 'self'; base-uri 'none'; "
+    "form-action 'none'; frame-ancestors 'none'";
 
 HttpResponse not_found() { return HttpResponse{}; }
+
+HttpResponse file(const char* type, std::string body) {
+    HttpResponse r;
+    r.status = 200;
+    r.content_type = type;
+    r.body = std::move(body);
+    return r;
+}
 
 }  // namespace
 
@@ -120,13 +128,9 @@ HttpResponse PhoneService::handle(const HttpRequest& req, uint64_t now_ns) {
     if (!tokens_equal(config_.token, segment)) return not_found();
     const std::string rest = slash == std::string::npos ? std::string() : req.target.substr(slash);
     const bool get = req.method == "GET";
-    if (get && (rest.empty() || rest == "/")) {
-        HttpResponse r;
-        r.status = 200;
-        r.content_type = "text/html; charset=utf-8";
-        r.body = page_html();
-        return r;
-    }
+    if (get && (rest.empty() || rest == "/")) return file("text/html; charset=utf-8", page_html());
+    if (get && rest == "/manifest.webmanifest") return file("application/manifest+json", page_manifest());
+    if (get && rest == "/icon.png") return file("image/png", page_icon());
     if (get && rest == "/state") return text(state_line(now_ns));
     if (get && rest == "/pcm") {
         const uint32_t rate = pcm_rate_ ? pcm_rate_() : 0;
