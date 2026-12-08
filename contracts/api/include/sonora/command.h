@@ -78,6 +78,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"transport.play", CommandTarget::None, "Start playback", true},
         {"transport.stop", CommandTarget::None, "Stop the transport"},
         {"transport.toggle_play", CommandTarget::None, "Play, or stop if rolling", true},
+        // ADR-0361: the phone's play and stop. Never a take: both are
+        // refused while one runs, waits to begin, or is record-ready.
+        {"transport.playback_start", CommandTarget::None,
+         "Play from the playhead; refused during or before a take"},
+        {"transport.playback_stop", CommandTarget::None,
+         "Stop a plain playback; refused during or before a take"},
         {"transport.record", CommandTarget::None, "Start recording"},
         // Pro Tools' Record button: the transport goes record-ready and Play
         // starts the take (ADR-0009 update of 2026-11-01, record-ready).

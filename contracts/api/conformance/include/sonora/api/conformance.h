@@ -150,4 +150,10 @@ int check_about(Rig& rig);
 // kCapabilityPluginFiles. Part of run(); also callable alone.
 int check_plugin_files(Rig& rig);
 
+// transport.playback_start and transport.playback_stop (ADR-0361): a plain
+// roll and its stop with no take number used; while record-ready start is
+// refused and stop leaves it ready; during a take both are refused and the
+// take runs on. Part of run().
+int check_playback_only(Rig& rig);
+
 }  // namespace sonora::api::conformance

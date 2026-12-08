@@ -1550,6 +1550,18 @@
       "tool": "transport.play_half_speed"
     },
     {
+      "id": "transport.playback_start",
+      "source": "command",
+      "excluded": "system",
+      "why": "The phone listener's play (ADR-0361); the agent rolls with transport.play."
+    },
+    {
+      "id": "transport.playback_stop",
+      "source": "command",
+      "excluded": "system",
+      "why": "The phone listener's stop (ADR-0361); the agent stops with transport.stop."
+    },
+    {
       "id": "transport.punch",
       "source": "command",
       "tool": "transport.punch"

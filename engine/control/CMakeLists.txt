@@ -4,6 +4,7 @@
 add_library(sonora_control STATIC
   src/automation_writer.cpp
   src/session_commands.cpp
+  src/playback_only_commands.cpp
   src/monitor_tap_commands.cpp
   src/monitor_tap_follower.cpp
   src/monitor_tap_publisher.cpp
@@ -599,6 +600,11 @@ add_test(NAME playback_control COMMAND test_playback_control)
 add_executable(test_record_ready_locate tests/test_record_ready_locate.cpp)
 target_link_libraries(test_record_ready_locate PRIVATE sonora_control)
 add_test(NAME record_ready_locate COMMAND test_record_ready_locate)
+
+# The phone's play and stop never touch a take (ADR-0361 section 3).
+add_executable(test_playback_only_commands tests/test_playback_only_commands.cpp)
+target_link_libraries(test_playback_only_commands PRIVATE sonora_control)
+add_test(NAME playback_only_commands COMMAND test_playback_only_commands)
 
 # Record Safe on the arm commands (ADR-0245).
 add_executable(test_record_safe_arm tests/test_record_safe_arm.cpp)
