@@ -139,6 +139,17 @@
                     function onResultCurvesChanged() { contours.requestPaint() }
                 }
             }
+            Rectangle {
+                objectName: "pitchSelectionBox"
+                readonly property var box: pitchPanel.selectionBox
+                visible: box !== undefined && box.w !== undefined
+                x: visible ? box.x : 0
+                y: visible ? box.y : 0
+                width: visible ? box.w : 0
+                height: visible ? box.h : 0
+                color: Qt.rgba(Theme.highlight.r, Theme.highlight.g, Theme.highlight.b, 0.12)
+                border.color: Theme.highlight
+            }
             Text {
                 anchors { right: parent.right; top: parent.top; margins: 4 }
                 text: "grey: as sung    white: as it will sound"
@@ -149,10 +160,16 @@
             MouseArea {
                 anchors.fill: parent
                 enabled: pitchPanel.canEdit
+                property real startX: 0
                 property real startY: 0
-                onPressed: (mouse) => { startY = mouse.y; pitchPanel.pressedAt(mouse.x, mouse.y) }
-                onPositionChanged: (mouse) => pitchPanel.draggedBy(mouse.y - startY)
+                onPressed: (mouse) => {
+                    startX = mouse.x
+                    startY = mouse.y
+                    pitchPanel.pressedAt(mouse.x, mouse.y, mouse.modifiers)
+                }
+                onPositionChanged: (mouse) => pitchPanel.draggedBy(mouse.x - startX, mouse.y - startY)
                 onReleased: pitchPanel.released()
+                onCanceled: pitchPanel.released()
                 onWheel: (wheel) => {
                     const turn = wheel.angleDelta.y !== 0 ? wheel.angleDelta.y : wheel.angleDelta.x
                     if (turn !== 0) pitchPanel.scrolled(turn < 0 ? 0.15 : -0.15)

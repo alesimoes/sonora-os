@@ -89,8 +89,8 @@ void drag_first_note(QQuickItem* panel, double dy) {
     const QVariantMap note = panel->property("notes").toList().front().toMap();
     const double x = note.value("x").toDouble() + 0.5 * note.value("w").toDouble();
     const double y = note.value("y").toDouble() + 0.5 * note.value("h").toDouble();
-    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, x), Q_ARG(qreal, y));
-    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, dy));
+    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, x), Q_ARG(qreal, y), Q_ARG(int, 0));
+    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, 0.0), Q_ARG(qreal, dy));
     QMetaObject::invokeMethod(panel, "released");
 }
 
@@ -219,6 +219,56 @@ int analysis_arrives_later(QQuickItem* root) {
     CHECK(c.open(root));
     jobs.back()();
     CHECK(panel->property("notice").toString() == "This is more than one voice");
+    return 0;
+}
+
+// All, Ctrl+A and a box select the notes; a dial reaches every one of them in
+// one step that Undo takes back, and differing values read "mixed".
+int selects_and_edits_several(QQuickItem* root) {
+    PitchPanelController c(region_capture(true), capability(true));
+    with_fakes(c);
+    CHECK(!c.claimCommand("edit.select_all"));  // no panel: the window's key
+    CHECK(c.open(root));
+    QQuickItem* panel = c.panel();
+    std::string why;
+    CHECK(c.model().select(0) && c.model().split(0, why));
+    CHECK(c.model().size() == 2 && c.model().select(-1));
+
+    // A box over the whole roll takes both.
+    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, 1.0), Q_ARG(qreal, 1.0),
+                              Q_ARG(int, 0));
+    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, 770.0), Q_ARG(qreal, 440.0));
+    CHECK(c.model().selection().size() == 2);
+    CHECK(!panel->property("selectionBox").toMap().isEmpty());
+    QMetaObject::invokeMethod(panel, "released");
+    CHECK(panel->property("selectionBox").toMap().isEmpty());
+
+    CHECK(c.model().select(0));
+    CHECK(c.claimCommand("edit.select_all") && c.model().selection().size() == 2);
+    CHECK(c.model().select(-1));
+    QMetaObject::invokeMethod(panel, "selectAllClicked");
+    CHECK(c.model().selection().size() == 2);
+    for (const QVariant& n : panel->property("notes").toList()) {
+        CHECK(n.toMap().value("selected").toBool());
+    }
+    CHECK(panel->property("inspector").toMap().value("name").toString() == "2 notes");
+
+    QQuickItem* drift = named(panel, "pitchDrift");
+    CHECK(drift != nullptr);
+    QMetaObject::invokeMethod(drift, "began");
+    QMetaObject::invokeMethod(drift, "turned", Q_ARG(double, 0.5));
+    QMetaObject::invokeMethod(drift, "turned", Q_ARG(double, 0.25));
+    QMetaObject::invokeMethod(drift, "ended");
+    CHECK(c.model().note(0).tune.drift_pct == 25 && c.model().note(1).tune.drift_pct == 25);
+    CHECK(c.claimCommand("edit.undo"));  // one step for the whole turn
+    CHECK(c.model().note(0).tune.drift_pct == 100 && c.model().note(1).tune.drift_pct == 100);
+
+    CHECK(c.model().select(0) && c.model().set_value(ui_pitch::NoteField::Drift, 40, why));
+    QMetaObject::invokeMethod(panel, "selectAllClicked");
+    const QVariantMap mixed = panel->property("inspector").toMap().value("mixed").toMap();
+    CHECK(mixed.value("drift").toBool() && !mixed.value("gain").toBool());
+    panel->setVisible(false);
+    CHECK(!c.claimCommand("edit.select_all"));
     return 0;
 }
 
@@ -395,6 +445,7 @@ int main(int argc, char** argv) {
     if (int r = disabled_without_region(root)) return r;
     if (int r = opens_on_the_analysed_region(root)) return r;
     if (int r = refusal_is_held(root)) return r;
+    if (int r = selects_and_edits_several(root)) return r;
     if (int r = analysis_arrives_later(root)) return r;
     if (int r = listening_buttons_reach_the_window(root)) return r;
     if (int r = enable_table(root)) return r;

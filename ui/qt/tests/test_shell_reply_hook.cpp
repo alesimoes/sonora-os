@@ -78,6 +78,18 @@ int run() {
     model.tick();
     CHECK(seen == 1);
 
+    // A panel is asked by command, whatever key the profile binds to it.
+    std::string asked;
+    model.setPanelCommand([&](const std::string& c) {
+        asked = c;
+        return true;
+    });
+    KeyChord chord;
+    CHECK(KeyMap::parse_chord("ctrl+a", chord, err));
+    model.routeChord(chord);
+    CHECK(asked == "edit.select_all");
+    model.setPanelCommand({});
+
     // The controller is destroyed before a late reply: nothing is called.
     QQuickView view;
     QQmlComponent comp(view.engine());

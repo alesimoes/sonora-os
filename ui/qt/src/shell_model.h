@@ -511,7 +511,16 @@ public:
         if (escape_dismiss_ && chord.key == "escape" && chord.mods == kModNone && escape_dismiss_()) {
             return;
         }
+        // An open panel may take a command as its own (Select All over its
+        // notes); asked by command, so every profile's key for it works.
+        if (panel_command_ && !router_.sequencePending()) {
+            const Binding* bound = router_.map().resolve(chord);
+            if (bound != nullptr && panel_command_(bound->command)) return;
+        }
         report(router_.route(chord));
+    }
+    void setPanelCommand(std::function<bool(const std::string&)> claim) {
+        panel_command_ = std::move(claim);
     }
     // True when Escape closed the topmost panel (the insert chooser or panel).
     void setEscapeDismiss(std::function<bool()> dismiss) { escape_dismiss_ = std::move(dismiss); }
@@ -607,6 +616,7 @@ private:
     bool text_entry_ = false;
     std::function<bool()> hold_cancel_;
     std::function<bool()> escape_dismiss_;
+    std::function<bool(const std::string&)> panel_command_;
     bool seen_focus_ = true;
     QStringList keymap_notices_;      // profile_notices_, then essentials_notices_
     QStringList profile_notices_;     // a refused profile, a choice not remembered

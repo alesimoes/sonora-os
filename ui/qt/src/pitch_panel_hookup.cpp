@@ -207,8 +207,12 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
     shell.setReplyHook(ui_pitch::kSampleEditCommand, [guarded](const CommandOutcome& r) {
         if (guarded) guarded->applyReply(r.seq, r.result == DispatchResult::Ok, r.message);
     });
+    shell.setPanelCommand([guarded](const std::string& command) {
+        return guarded && guarded->claimCommand(command);
+    });
     QObject::connect(panel.get(), &QObject::destroyed, [&shell] {
         shell.clearReplyHook(ui_pitch::kSampleEditCommand);
+        shell.setPanelCommand({});
     });
     // pitch.edit is the menu's entry: refused, with the reason the menu's
     // tooltip shows, unless a pitched region is selected.

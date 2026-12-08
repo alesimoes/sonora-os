@@ -14,6 +14,8 @@ Column {
     property real origin: 0   // the default, where double-click returns it
     property bool live: true
     signal turned(real position)
+    signal began()  // a drag of the knob starts: one undo step
+    signal ended()
 
     width: 70
     spacing: 1
@@ -35,6 +37,8 @@ Column {
         position: dial.position
         origin: dial.origin
         defaultPosition: dial.origin
+        onBegin: dial.began()
+        onEnd: dial.ended()
         onMoved: (p) => dial.turned(p)
         onReset: dial.turned(dial.origin)
     }

@@ -5,6 +5,8 @@
 #include <cmath>
 #include <string>
 
+#include "sonora/pitch/contour_shifter.h"
+
 namespace sonora::ui_pitch {
 namespace {
 
@@ -42,6 +44,23 @@ bool changes_sound(const api::TuneNote& n) {
 double sounding_cents(const EditNote& n) {
     return n.sung_cents +
            double(n.tune.correction_pct) / 100.0 * (double(n.tune.target_cents) - n.sung_cents);
+}
+
+std::pair<double, double> reach(const EditNote& n) {
+    const double most = pitch::kRenderMaxCents;
+    return {std::max(std::ceil(n.sung_cents - most), double(api::kTuneTargetMin)),
+            std::min(std::floor(n.sung_cents + most), double(api::kTuneTargetMax))};
+}
+
+bool same_note(const EditNote& a, const EditNote& b) {
+    const api::TuneNote &x = a.tune, &y = b.tune;
+    return a.placed == b.placed && x.start == y.start && x.end == y.end &&
+           x.target_cents == y.target_cents && x.correction_pct == y.correction_pct &&
+           x.drift_pct == y.drift_pct && x.vibrato_pct == y.vibrato_pct &&
+           x.transition_ms == y.transition_ms && x.formant_cents == y.formant_cents &&
+           x.gain_db == y.gain_db && x.vibrato_rate_hz == y.vibrato_rate_hz &&
+           x.vibrato_depth_cents == y.vibrato_depth_cents &&
+           x.vibrato_delay_ms == y.vibrato_delay_ms && x.vibrato_attack_ms == y.vibrato_attack_ms;
 }
 
 double nearest_degree(double cents, int key, pitch::Scale scale) {

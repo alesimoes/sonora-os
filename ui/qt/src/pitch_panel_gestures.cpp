@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Pitch panel's signals turned into model calls.
+#include <QVariantMap>
 #include <cmath>
 
 #include "pitch_panel_controller.h"
@@ -15,10 +16,15 @@ constexpr double kDragThresholdPixels = 4.0;
 
 void PitchPanelController::connectPanel() {
     QQuickItem* p = panel_;
-    connect(p, SIGNAL(pressedAt(qreal, qreal)), this, SLOT(onPressed(qreal, qreal)));
-    connect(p, SIGNAL(draggedBy(qreal)), this, SLOT(onDragged(qreal)));
+    connect(p, SIGNAL(pressedAt(qreal, qreal, int)), this,
+            SLOT(onPressed(qreal, qreal, int)));
+    connect(p, SIGNAL(draggedBy(qreal, qreal)), this, SLOT(onDragged(qreal, qreal)));
     connect(p, SIGNAL(released()), this, SLOT(onReleased()));
     connect(p, SIGNAL(valueMoved(QString, qreal)), this, SLOT(onValue(QString, qreal)));
+    connect(p, SIGNAL(gestureBegan()), this, SLOT(onGestureBegan()));
+    connect(p, SIGNAL(gestureEnded()), this, SLOT(onGestureEnded()));
+    connect(p, SIGNAL(selectAllClicked()), this, SLOT(onSelectAll()));
+    connect(p, SIGNAL(undoEditClicked()), this, SLOT(onUndoEdit()));
     connect(p, SIGNAL(addVibratoClicked()), this, SLOT(onAddVibrato()));
     connect(p, SIGNAL(nudged(int)), this, SLOT(onNudge(int)));
     connect(p, SIGNAL(splitClicked()), this, SLOT(onSplit()));
@@ -46,30 +52,91 @@ void PitchPanelController::edit(const std::function<bool(std::string&)>& change)
     refresh();
 }
 
-void PitchPanelController::onPressed(qreal x, qreal y) {
+void PitchPanelController::onPressed(qreal x, qreal y, int modifiers) {
     if (panel_ == nullptr) return;
     drag_view_ = viewport();
     drag_moved_ = false;
+    press_x_ = x;
+    press_y_ = y;
+    collapse_to_ = -1;
+    boxing_ = false;
+    const bool ctrl = (modifiers & Qt::ControlModifier) != 0;
+    const bool shift = (modifiers & Qt::ShiftModifier) != 0;
     const int hit = ui_pitch::hit_test(ui_pitch::note_blobs(model_, drag_view_), x, y);
     split_frame_ = std::size_t(std::fmax(0.0, ui_pitch::frame_of_x(drag_view_, x)));
     edit([&](std::string& why) {
-        model_.select(hit);
-        return hit < 0 || model_.begin_drag(hit, why);
+        if (hit < 0) {
+            if (!ctrl && !shift) model_.select(-1);
+            box_base_ = model_.selection();
+            boxing_ = true;
+            return true;
+        }
+        if (ctrl) return model_.toggle_selected(hit);
+        if (shift) return model_.extend_selection(hit);
+        if (model_.is_selected(hit) && model_.selection().size() > 1) collapse_to_ = hit;
+        return model_.begin_drag(hit, why);
     });
 }
 
-void PitchPanelController::onDragged(qreal dy) {
-    if (!model_.dragging()) return;
-    if (!drag_moved_ && std::fabs(dy) < kDragThresholdPixels) return;
+void PitchPanelController::onDragged(qreal dx, qreal dy) {
+    if (panel_ == nullptr || (!model_.dragging() && !boxing_)) return;
+    const double moved = boxing_ ? std::hypot(dx, dy) : std::fabs(dy);
+    if (!drag_moved_ && moved < kDragThresholdPixels) return;
     drag_moved_ = true;
-    edit([&](std::string& why) {
-        return model_.drag_to(ui_pitch::cents_of_dy(drag_view_, dy), why);
-    });
+    if (!boxing_) {
+        edit([&](std::string& why) {
+            return model_.drag_to(ui_pitch::cents_of_dy(drag_view_, dy), why);
+        });
+        return;
+    }
+    model_.select_many(ui_pitch::blobs_in_box(ui_pitch::note_blobs(model_, drag_view_), press_x_,
+                                              press_y_, press_x_ + dx, press_y_ + dy),
+                       box_base_);
+    refresh();
+    panel_->setProperty("selectionBox",
+                        QVariantMap{{"x", std::fmin(press_x_, press_x_ + dx)},
+                                    {"y", std::fmin(press_y_, press_y_ + dy)},
+                                    {"w", std::fabs(dx)},
+                                    {"h", std::fabs(dy)}});
 }
 
 void PitchPanelController::onReleased() {
     model_.end_drag();
+    if (!drag_moved_ && collapse_to_ >= 0) model_.select(collapse_to_);
+    collapse_to_ = -1;
+    boxing_ = false;
+    if (panel_ != nullptr) panel_->setProperty("selectionBox", QVariantMap());
     refresh();
+}
+
+void PitchPanelController::onGestureBegan() { model_.begin_gesture(); }
+
+void PitchPanelController::onGestureEnded() {
+    model_.end_gesture();
+    refresh();
+}
+
+void PitchPanelController::onSelectAll() {
+    edit([&](std::string& why) { return model_.select_all(why); });
+}
+
+void PitchPanelController::onUndoEdit() {
+    edit([&](std::string& why) { return model_.undo_edit(why); });
+}
+
+bool PitchPanelController::claimCommand(const std::string& command) {
+    if (panel_ == nullptr || !panel_->isVisible()) return false;
+    if (command == "edit.select_all") {
+        // Claimed even before the notes arrive: the timeline behind is not
+        // what the operator is looking at.
+        if (model_.is_open()) onSelectAll();
+        return true;
+    }
+    if (command == "edit.undo" && model_.can_undo_edit()) {
+        onUndoEdit();
+        return true;
+    }
+    return false;
 }
 
 void PitchPanelController::onValue(const QString& name, qreal value) {

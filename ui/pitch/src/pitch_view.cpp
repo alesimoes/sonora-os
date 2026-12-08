@@ -133,7 +133,7 @@ std::vector<NoteBlob> note_blobs(const PitchEditorModel& model, const PitchViewp
         b.origin_y = y_of_cents(v, n.sung_cents) - b.h / 2.0;
         b.moved = std::fabs(sounds - n.sung_cents) >= 0.5;
         b.edited = changes_sound(n.tune);
-        b.selected = model.selected() == int(i);
+        b.selected = model.is_selected(int(i));
         b.label = note_name(sounds) + " " + cents_off_label(sounds);
         out.push_back(std::move(b));
     }
@@ -171,6 +171,19 @@ int hit_test(const std::vector<NoteBlob>& blobs, double x, double y) {
         }
     }
     return best;
+}
+
+std::vector<int> blobs_in_box(const std::vector<NoteBlob>& blobs, double x0, double y0, double x1,
+                              double y1) {
+    std::vector<int> out;
+    const double left = std::min(x0, x1), right = std::max(x0, x1);
+    const double top = std::min(y0, y1), bottom = std::max(y0, y1);
+    for (const NoteBlob& b : blobs) {
+        if (b.x <= right && b.x + b.w >= left && b.y <= bottom && b.y + b.h >= top) {
+            out.push_back(b.index);
+        }
+    }
+    return out;
 }
 
 std::vector<RulerRow> ruler_rows(const PitchViewport& v) {

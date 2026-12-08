@@ -104,16 +104,25 @@ public:
     QQuickItem* panel() const { return panel_; }
     ui_pitch::PitchEditorModel& model() { return model_; }
 
+    // A key's command while the panel is up: Select All takes every note and
+    // Undo the last note edit. False leaves it to the window (Undo with no
+    // note edit left undoes the session's last step, the Apply).
+    bool claimCommand(const std::string& command);
+
     // Another session: the editor closes and forgets the last one.
     void sessionOpened();
     // Draws the model again (the session's history or the badge changed).
     void refresh();
 
 private slots:
-    void onPressed(qreal x, qreal y);
-    void onDragged(qreal dy);
+    void onPressed(qreal x, qreal y, int modifiers);
+    void onDragged(qreal dx, qreal dy);
     void onReleased();
     void onValue(const QString& field, qreal value);
+    void onGestureBegan();
+    void onGestureEnded();
+    void onSelectAll();
+    void onUndoEdit();
     void onAddVibrato();
     void onNudge(int semitones);
     void onSplit();
@@ -165,6 +174,10 @@ private:
     QPointer<QQuickItem> panel_;
     ui_pitch::PitchViewport drag_view_;  // the roll as it was when the drag began
     bool drag_moved_ = false;
+    qreal press_x_ = 0.0, press_y_ = 0.0;
+    int collapse_to_ = -1;  // a click on one of several selects it alone
+    bool boxing_ = false;   // dragging a box from empty roll
+    ui_pitch::NoteSelection box_base_;
     std::size_t split_frame_ = 0;  // where the roll was last pressed
     bool tuned_ = false;
     uint64_t generation_ = 0;  // an analysis of an earlier opening is dropped

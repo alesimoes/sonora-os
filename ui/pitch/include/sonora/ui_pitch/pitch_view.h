@@ -81,6 +81,10 @@ Curves result_curves(const PitchEditorModel& model, const PitchViewport& v);
 inline constexpr double kMinHitPixels = 10.0;
 int hit_test(const std::vector<NoteBlob>& blobs, double x, double y);
 
+// Every note a box from (x0, y0) to (x1, y1) touches.
+std::vector<int> blobs_in_box(const std::vector<NoteBlob>& blobs, double x0, double y0, double x1,
+                              double y1);
+
 struct RulerRow {
     double y = 0.0, h = 0.0;
     std::string name;  // "C4" on every C, empty otherwise
