@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Edit window's entry to the Note Pitch panel (ADR-0143): offered only
-// when the engine advertises pitch edit, enabled only with a region selected,
-// opens the panel on the model it analysed, holds a refusal as a notice, and
-// starts every opening from a clean model.
+// The Edit window's entry to the Pitch editor (ADR-0360): offered only when
+// the engine advertises pitch.tune, enabled only with a region selected, opens
+// on the analysed take (a stand-in analyser), turns the panel's gestures into
+// a tune edit, holds a refusal as a notice, and starts every opening clean.
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQuickItem>
@@ -39,11 +39,66 @@ std::vector<float> steady_a() {
     return out;
 }
 
+// Stands in for analyse_voice(): one note, 30 cents sharp of A4, over the
+// middle of the take.
+bool one_note(const std::vector<float>& mono, uint32_t rate, const pitch::AnalysisConfig&,
+              pitch::VoiceAnalysis& a, std::string&) {
+    constexpr std::size_t kHop = 240;
+    a = pitch::VoiceAnalysis{};
+    a.contour.rate = rate;
+    a.contour.hop = kHop;
+    a.contour.length = mono.size();
+    a.contour.frames.resize(mono.size() / kHop + 1);
+    a.centre_cents.assign(a.contour.frames.size(), 30.0f);
+    for (std::size_t i = 25; i < 175; ++i) {
+        a.contour.frames[i].voiced = true;
+        a.contour.frames[i].cents = 30.0f;
+    }
+    pitch::VoiceNote n;
+    n.start = 25 * kHop;
+    n.end = 175 * kHop;
+    n.median_cents = 30.0;
+    n.attack_end = n.start;
+    n.release_start = n.end;
+    a.notes.push_back(n);
+    return true;
+}
+
+bool same_target(const pitch::VoiceAnalysis&, const api::TuneSpec&, pitch::TargetContour& out,
+                 std::string&) {
+    out = pitch::TargetContour{};
+    return true;
+}
+
+void with_fakes(PitchPanelController& c) {
+    c.setAnalyser(one_note);
+    c.model().set_target_fn(same_target);
+    c.setHasRegion([] { return true; });
+}
+
+QQuickItem* named(QQuickItem* item, const char* name) {
+    if (item->objectName() == QLatin1String(name)) return item;
+    for (QQuickItem* child : item->childItems()) {
+        if (QQuickItem* found = named(child, name)) return found;
+    }
+    return nullptr;
+}
+
+// A click on the first note's bar, then a drag of `dy` pixels.
+void drag_first_note(QQuickItem* panel, double dy) {
+    const QVariantMap note = panel->property("notes").toList().front().toMap();
+    const double x = note.value("x").toDouble() + 0.5 * note.value("w").toDouble();
+    const double y = note.value("y").toDouble() + 0.5 * note.value("h").toDouble();
+    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, x), Q_ARG(qreal, y));
+    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, dy));
+    QMetaObject::invokeMethod(panel, "released");
+}
+
 PitchPanelController::Capability capability(bool on) {
     return [on] {
         ui_pitch::PitchCapability c;
         c.available = on;
-        if (!on) c.reason = "This engine was built without a pitch shifter.";
+        if (!on) c.reason = "This engine cannot save a tuned vocal.";
         return c;
     };
 }
@@ -94,36 +149,105 @@ int disabled_without_region(QQuickItem* root) {
 
 int opens_on_the_analysed_region(QQuickItem* root) {
     PitchPanelController c(region_capture(true), capability(true));
-    c.setHasRegion([] { return true; });
+    with_fakes(c);
     CHECK(c.canOpen());
     CHECK(c.open(root));
     QQuickItem* panel = c.panel();
     CHECK(panel != nullptr && panel->isVisible());
     CHECK(panel->property("available").toBool());
     CHECK(panel->property("regionName").toString() == "Lead");
-    CHECK(c.model().is_open() && c.model().size() >= 1);
-    CHECK(panel->property("notes").toList().size() == int(c.model().size()));
+    CHECK(c.model().is_open() && c.model().size() == 1);
+    CHECK(panel->property("notes").toList().size() == 1);
+    CHECK(panel->property("sungCurves").toList().size() == 1);
 
-    // A drag on the first note reaches the model through the panel's signals.
-    const QVariantMap note = panel->property("notes").toList().front().toMap();
-    const double x = note.value("x").toDouble() + 0.5 * note.value("w").toDouble();
-    const double y = note.value("y").toDouble() + 0.5 * note.value("h").toDouble();
-    CHECK(!c.model().edited());
-    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, x), Q_ARG(qreal, y));
-    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, -40.0));
-    QMetaObject::invokeMethod(panel, "released");
-    CHECK(c.model().edited());
+    // A wobbly click selects and changes nothing; a drag moves the note.
+    drag_first_note(panel, 2.0);
+    CHECK(c.model().selected() == 0 && !c.model().edited());
+    drag_first_note(panel, -60.0);
+    CHECK(c.model().edited() && c.model().note(0).tune.target_cents > 0);
+
+    // The dials are wired, and survive their own value changing.
+    QQuickItem* drift = named(panel, "pitchDrift");
+    CHECK(drift != nullptr);
+    QMetaObject::invokeMethod(drift, "turned", Q_ARG(double, 0.25));
+    CHECK(c.model().note(0).tune.drift_pct == 25);
+    CHECK(named(panel, "pitchDrift") == drift);
+    QMetaObject::invokeMethod(panel, "addVibratoClicked");
+    CHECK(c.model().note(0).tune.vibrato_depth_cents > 0);
+    QQuickItem* depth = named(panel, "pitchDepth");
+    QMetaObject::invokeMethod(depth, "turned", Q_ARG(double, 0.5));
+    CHECK(c.model().note(0).tune.vibrato_depth_cents == 100);
 
     // Opened again, the last region's edits are gone: a new session.
     CHECK(c.open(root));
     CHECK(c.panel() == panel);
-    CHECK(!c.model().edited());
+    CHECK(!c.model().edited() && c.model().selected() == -1);
+    QMetaObject::invokeMethod(panel, "correctClicked");
+    CHECK(c.model().note(0).tune.correction_pct == 100 && c.model().note(0).tune.drift_pct == 50);
+    return 0;
+}
+
+// The take is analysed off the interface's thread: until it is done there is
+// nothing to edit, and an analysis of an earlier opening is dropped.
+int analysis_arrives_later(QQuickItem* root) {
+    PitchPanelController c(region_capture(true), capability(true));
+    with_fakes(c);
+    std::vector<std::function<void()>> jobs;
+    c.setRunner([&jobs](std::function<void()> work, std::function<void()> done) {
+        jobs.push_back([work, done] {
+            work();
+            done();
+        });
+    });
+    CHECK(c.open(root));
+    QQuickItem* panel = c.panel();
+    CHECK(!c.model().is_open() && !panel->property("canEdit").toBool());
+    CHECK(panel->property("status").toString().startsWith("Listening"));
+    c.sessionOpened();
+    CHECK(!panel->isVisible());
+    jobs.front()();
+    CHECK(!c.model().is_open());  // the last session's take
+    CHECK(c.open(root));
+    jobs.back()();
+    CHECK(c.model().is_open() && panel->property("canEdit").toBool());
+
+    c.setAnalyser([](const std::vector<float>&, uint32_t, const pitch::AnalysisConfig&,
+                     pitch::VoiceAnalysis&, std::string& why) {
+        why = "This is more than one voice";
+        return false;
+    });
+    CHECK(c.open(root));
+    jobs.back()();
+    CHECK(panel->property("notice").toString() == "This is more than one voice");
+    return 0;
+}
+
+int listening_buttons_reach_the_window(QQuickItem* root) {
+    PitchPanelController c(region_capture(true), capability(true));
+    with_fakes(c);
+    int played = 0, stopped = 0, undone = 0;
+    PitchHost host;
+    host.play = [&played](uint64_t) { ++played; };
+    host.stop = [&stopped] { ++stopped; };
+    host.undo = [&undone] { ++undone; };
+    host.undo_text = [] { return std::string("Undo Sample Edit"); };
+    host.can_undo = [] { return true; };
+    host.tuned = [](uint64_t) { return true; };
+    c.setHost(std::move(host));
+    CHECK(c.open(root));
+    QQuickItem* panel = c.panel();
+    CHECK(panel->property("undoText").toString() == "Undo Sample Edit");
+    CHECK(panel->property("tunedBefore").toBool());
+    QMetaObject::invokeMethod(panel, "playClicked");
+    QMetaObject::invokeMethod(panel, "stopClicked");
+    QMetaObject::invokeMethod(panel, "undoClicked");
+    CHECK(played == 1 && stopped == 1 && undone == 1);
     return 0;
 }
 
 int refusal_is_held(QQuickItem* root) {
     PitchPanelController c(region_capture(false), capability(true));
-    c.setHasRegion([] { return true; });
+    with_fakes(c);
     CHECK(c.open(root));
     QQuickItem* panel = c.panel();
     CHECK(panel != nullptr && panel->isVisible());
@@ -149,29 +273,29 @@ int apply_sends_and_the_reply_comes_back(QQuickItem* root) {
     RecordingSink* sink = owned.get();
     PitchPanelController c(region_capture(true), capability(true));
     c.setSink(std::move(owned));
-    c.setHasRegion([] { return true; });
+    with_fakes(c);
     CHECK(c.open(root));
     QQuickItem* panel = c.panel();
-    const QVariantMap note = panel->property("notes").toList().front().toMap();
-    QMetaObject::invokeMethod(panel, "pressedAt", Q_ARG(qreal, note.value("x").toDouble() + 2),
-                              Q_ARG(qreal, note.value("y").toDouble() + 2));
-    QMetaObject::invokeMethod(panel, "draggedBy", Q_ARG(qreal, -40.0));
-    QMetaObject::invokeMethod(panel, "released");
+    CHECK(!panel->property("canApply").toBool());
+    QMetaObject::invokeMethod(panel, "correctClicked");
+    CHECK(panel->property("canApply").toBool());
     QMetaObject::invokeMethod(panel, "applyClicked");
     CHECK(sink->sent == 1 && sink->command == "sample.edit");
+    CHECK(sink->argument.rfind("tune 7 0 48000 all n=", 0) == 0);
     CHECK(c.model().pending() && !panel->property("canEdit").toBool());
 
     // A refusal from the engine is held on the panel, and editing resumes.
-    c.applyReply(41, false, "No pitch shifter in this build");
+    c.applyReply(41, false, "No room on the disk");
     CHECK(!c.model().pending() && panel->property("canEdit").toBool());
-    CHECK(panel->property("notice").toString().contains("No pitch shifter"));
+    CHECK(panel->property("notice").toString().contains("No room on the disk"));
+    CHECK(!panel->property("tunedBefore").toBool());
 
-    // An accepted render makes the notes stale: the copy is what plays now.
+    // An accepted render keeps the editor open on the original's notes.
     QMetaObject::invokeMethod(panel, "applyClicked");
     CHECK(sink->sent == 2);
     c.applyReply(41, true, "");
-    CHECK(!c.model().pending() && c.model().stale());
-    CHECK(!panel->property("canEdit").toBool());
+    CHECK(!c.model().pending() && panel->property("canEdit").toBool());
+    CHECK(panel->property("tunedBefore").toBool());
     return 0;
 }
 
@@ -271,6 +395,8 @@ int main(int argc, char** argv) {
     if (int r = disabled_without_region(root)) return r;
     if (int r = opens_on_the_analysed_region(root)) return r;
     if (int r = refusal_is_held(root)) return r;
+    if (int r = analysis_arrives_later(root)) return r;
+    if (int r = listening_buttons_reach_the_window(root)) return r;
     if (int r = enable_table(root)) return r;
     if (int r = verdict_is_cached_per_region()) return r;
     if (int r = apply_sends_and_the_reply_comes_back(root)) return r;

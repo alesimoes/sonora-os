@@ -129,6 +129,10 @@ int test_menu() {
     QQuickItem* sub = named(root, QStringLiteral("editSubmenu"));
     CHECK(sub != nullptr && sub->isVisible());
 
+    // The vocal pitch editor is found under Clip.
+    click(view, shown(root, QStringLiteral("editClipMenu")));
+    CHECK(shown(root, QStringLiteral("editVocalPitch")) != nullptr);
+
     // Esc closes it all and gives the profile its keys back.
     key(view, Qt::Key_Escape);
     CHECK(QTest::qWaitFor([&]() { return !menu->isVisible(); }));

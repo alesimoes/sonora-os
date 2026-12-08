@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Pitch (time.pitch, ADR-0143): the notes of one monophonic region as blobs
-// over a piano ruler. Drag a blob to move the note, set its drift, vibrato,
-// formant and gain in the inspector, pull every note toward a key, and Apply
-// renders a copy in one undo step. The panel keeps no state of its own: it
-// draws what PitchEditorModel (ui/pitch) says, geometry included, and reports
-// gestures as signals, so what it shows is what the model last accepted.
-// A refusal stays in the notice band until the operator dismisses it; with
-// no shifter in the engine the editor is replaced by the reason.
+// The Pitch editor (ADR-0360): the notes of one sung region as bars over a
+// piano ruler with the sung and the resulting pitch curves. Drag a bar to move
+// the note, shape it in the inspector, correct them all to the key, and Apply
+// renders a tuned copy from the original take in one undo step. The panel keeps
+// no state of its own: it draws what PitchEditorModel (ui/pitch) says,
+// geometry included, and reports gestures as signals.
+// A refusal stays in the notice band until the operator dismisses it; with no
+// tune support in the engine the editor is replaced by the reason.
 import QtQuick
 import Sonora
 
@@ -18,36 +18,52 @@ Item {
     property string regionName: ""
     property string status: ""
     property string notice: ""
-    // note_blobs(): { x, y, w, h, originY, moved, selected, label, contour }
+    property bool tunedBefore: false
+    property string warning: ""
+    // note_blobs(): { index, x, y, w, h, originY, moved, edited, selected, label }
     property var notes: []
+    // Polylines, each [x0, y0, x1, y1, ...].
+    property var sungCurves: []
+    property var resultCurves: []
     // ruler_rows(): { y, h, name, black }
     property var rows: []
-    // The selected note, or { none: true }: { name, found, shift, straighten,
-    // vibrato, formant, gain } with the knobs' values in their own units.
+    // The selected note, or { none: true }: { name, found, shift, centre,
+    // drift, vibrato, transition, formant, gain, added, rate, depth, delay,
+    // attack } with each dial's value in its own unit.
     property var inspector: ({ none: true })
     property var keyNames: []
     property var scaleNames: []
-    property int snapMode: 1    // 0 off, 1 semitone, 2 scale
+    property int snapMode: 2    // 0 off, 1 semitone, 2 scale
     property int key: 0
-    property int scale: 1
+    property int scale: 0
+    property string keyNote: ""
     property real amount: 100
     property bool canApply: false
-    property bool canEdit: true
+    property bool canEdit: false
+    property string undoText: ""
+    property bool canUndo: false
     readonly property int canvasWidth: 780
-    readonly property int canvasHeight: 400
+    readonly property int canvasHeight: 450
 
     signal pressedAt(real x, real y)
     signal draggedBy(real dy)
     signal released()
-    signal straightenMoved(real percent)
-    signal vibratoMoved(real percent)
-    signal formantMoved(int cents)
-    signal gainMoved(real db)
+    signal valueMoved(string field, real value)
+    signal addVibratoClicked()
+    signal nudged(int semitones)
+    signal splitClicked()
+    signal joinClicked()
     signal snapModeChosen(int mode)
     signal keyChosen(int key)
     signal scaleChosen(int scale)
     signal amountMoved(real percent)
-    signal snapNotes()
+    signal correctClicked()
+    signal zoomClicked(int steps)
+    signal showAllClicked()
+    signal scrolled(real fraction)
+    signal playClicked()
+    signal stopClicked()
+    signal undoClicked()
     signal applyClicked()
     signal resetClicked()
     signal noticeDismissed()
@@ -58,11 +74,6 @@ Item {
     z: 9
 
     function show() { visible = true }
-    // The entry point: name the region being edited and show the panel.
-    function open(region) {
-        regionName = region
-        show()
-    }
     function close() {
         visible = false
         closed()
@@ -92,12 +103,12 @@ Item {
         Column {
             id: body
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space3
+            spacing: Theme.space2
 
             // Title strip, as a rack unit's: name left, what it is working on right.
             Item {
                 width: parent.width
-                height: 28
+                height: 26
                 Text {
                     id: title
                     anchors { left: parent.left; verticalCenter: parent.verticalCenter }
@@ -106,18 +117,46 @@ Item {
                     font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
                 }
                 Text {
+                    id: regionLabel
                     anchors { left: title.right; leftMargin: Theme.space3; baseline: title.baseline }
                     text: pitchPanel.regionName
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody }
                 }
+                Rectangle {
+                    objectName: "pitchTunedBadge"
+                    visible: pitchPanel.tunedBefore
+                    anchors { left: regionLabel.right; leftMargin: Theme.space3; verticalCenter: parent.verticalCenter }
+                    width: badgeText.implicitWidth + 2 * Theme.space2
+                    height: 20
+                    radius: 10
+                    color: "transparent"
+                    border.color: Theme.accent
+                    Text {
+                        id: badgeText
+                        anchors.centerIn: parent
+                        text: "Edited from the original take"
+                        color: Theme.accent
+                        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.DemiBold }
+                    }
+                }
                 Text {
                     objectName: "pitchStatus"
                     anchors { right: parent.right; verticalCenter: parent.verticalCenter }
                     text: pitchPanel.status
-                    color: Theme.textTertiary
+                    color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
+            }
+
+            Text {
+                visible: pitchPanel.available
+                width: parent.width
+                text: pitchPanel.warning.length > 0 ? pitchPanel.warning
+                    : "Drag a note up or down, or press Correct to key. Apply makes a tuned copy to listen to; your take is never changed."
+                color: pitchPanel.warning.length > 0 ? Theme.caution : Theme.textTertiary
+                elide: Text.ElideRight
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }
 
             // The held notice: a refusal stays until dismissed.
@@ -146,7 +185,7 @@ Item {
                 }
             }
 
-            // No shifter: the reason, and nothing that would pretend to edit.
+            // No tune support: the reason, and nothing that would pretend to edit.
             Rectangle {
                 objectName: "pitchOff"
                 visible: !pitchPanel.available
@@ -187,38 +226,7 @@ Item {
 
             //#include "PitchScaleBar.qml"
 
-            // Reset and Apply on a line of their own, at the right; Close
-            // stays when the editor is off, so the panel always has a way out.
-            Item {
-                width: body.width
-                height: 28
-                Row {
-                    anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                    spacing: Theme.space2
-                    SButton {
-                        objectName: "pitchReset"
-                        visible: pitchPanel.available
-                        text: "Reset"
-                        available: pitchPanel.canEdit
-                        implicitWidth: 76
-                        onClicked: pitchPanel.resetClicked()
-                    }
-                    SButton {
-                        text: "Close"
-                        implicitWidth: 76
-                        onClicked: pitchPanel.close()
-                    }
-                    SButton {
-                        objectName: "pitchApply"
-                        visible: pitchPanel.available
-                        text: "Apply"
-                        active: pitchPanel.canApply
-                        available: pitchPanel.canApply
-                        implicitWidth: 76
-                        onClicked: pitchPanel.applyClicked()
-                    }
-                }
-            }
+            //#include "PitchActions.qml"
         }
     }
 }

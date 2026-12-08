@@ -1,19 +1,43 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Opening, analysis and the pitched verdict. The panel's gestures are in
+// pitch_panel_gestures.cpp.
 #include "pitch_panel_controller.h"
 
 #include <QByteArray>
 #include <QQmlComponent>
 #include <QQmlEngine>
+#include <QThread>
 #include <QUrl>
 #include <cstdio>
 
 #include "pitch_panel_view.h"
 #include "sonora/ui_pitch/pitch_panel.h"
+#include "sonora/ui_pitch/take_source.h"
 
 namespace sonora::ui {
 
+struct PitchPanelController::Job {
+    PitchCapture capture;
+    pitch::VoiceAnalysis analysis;
+    std::string why;
+    bool ok = false;
+};
+
 PitchPanelController::PitchPanelController(Capture capture, Capability capability, QObject* parent)
-    : QObject(parent), capture_(std::move(capture)), capability_(std::move(capability)) {}
+    : QObject(parent),
+      capture_(std::move(capture)),
+      capability_(std::move(capability)),
+      analyser_(pitch::analyse_voice),
+      runner_([](std::function<void()> work, std::function<void()> done) {
+          work();
+          done();
+      }) {}
+
+PitchPanelController::~PitchPanelController() {
+    // An analysis still running owns only its job, but its thread is ours.
+    for (QThread* t : findChildren<QThread*>()) t->wait();
+}
 
 bool PitchPanelController::available() const {
     return capability_ && capability_().available;
@@ -45,39 +69,6 @@ bool PitchPanelController::build(QQuickItem* parent) {
     return true;
 }
 
-void PitchPanelController::connectPanel() {
-    QQuickItem* p = panel_;
-    connect(p, SIGNAL(pressedAt(qreal, qreal)), this, SLOT(onPressed(qreal, qreal)));
-    connect(p, SIGNAL(draggedBy(qreal)), this, SLOT(onDragged(qreal)));
-    connect(p, SIGNAL(released()), this, SLOT(onReleased()));
-    connect(p, SIGNAL(straightenMoved(qreal)), this, SLOT(onStraighten(qreal)));
-    connect(p, SIGNAL(vibratoMoved(qreal)), this, SLOT(onVibrato(qreal)));
-    connect(p, SIGNAL(formantMoved(int)), this, SLOT(onFormant(int)));
-    connect(p, SIGNAL(gainMoved(qreal)), this, SLOT(onGain(qreal)));
-    connect(p, SIGNAL(snapModeChosen(int)), this, SLOT(onSnapMode(int)));
-    connect(p, SIGNAL(keyChosen(int)), this, SLOT(onKey(int)));
-    connect(p, SIGNAL(scaleChosen(int)), this, SLOT(onScale(int)));
-    connect(p, SIGNAL(amountMoved(qreal)), this, SLOT(onAmount(qreal)));
-    connect(p, SIGNAL(snapNotes()), this, SLOT(onSnapNotes()));
-    connect(p, SIGNAL(applyClicked()), this, SLOT(onApply()));
-    connect(p, SIGNAL(resetClicked()), this, SLOT(onReset()));
-    connect(p, SIGNAL(noticeDismissed()), this, SLOT(onNoticeDismissed()));
-    connect(p, SIGNAL(closed()), this, SLOT(onClosed()));
-}
-
-namespace {
-
-bool analyse_capture(ui_pitch::PitchEditorModel& model, const PitchCapture& cap,
-                     std::string& why) {
-    pitch::YinConfig config;
-    config.hop_ms = 10.0;  // the interface's thread: a long stall reads as a lost engine
-    config.min_hz = 100.0;
-    pitch::YinTracker yin(config);
-    return model.analyse(cap.region, cap.mono, yin, why);
-}
-
-}  // namespace
-
 const PitchPanelController::Verdict& PitchPanelController::verdict() const {
     const uint64_t key = region_key_ ? region_key_() : 0;
     if (verdict_.known && region_key_ && verdict_.key == key) return verdict_;
@@ -87,8 +78,7 @@ const PitchPanelController::Verdict& PitchPanelController::verdict() const {
     PitchCapture cap;
     std::string why;
     if (!capture_ || !capture_(cap, why)) return verdict_;  // unreadable: the panel says so
-    ui_pitch::PitchEditorModel scratch;
-    if (!analyse_capture(scratch, cap, why)) {
+    if (!ui_pitch::sounds_pitched(cap.mono, cap.region.rate, why)) {
         verdict_.pitched = false;
         verdict_.reason = why.empty() ? "This region is not pitched, single-voice audio" : why;
     }
@@ -112,137 +102,83 @@ bool PitchPanelController::open(QQuickItem* parent) {
     if (panel_ == nullptr && !build(parent)) return false;
     // A new editing session: nothing of the last region's notes, drag or
     // notice survives.
+    ++generation_;
     model_.reset_session();
     refusal_.clear();
+    tuned_ = false;
+    split_frame_ = 0;
     model_.set_capability(capability_());
     PitchCapture cap;
     std::string why;
     if (!capture_ || !capture_(cap, why)) {
         refusal_ = why.empty() ? "Select a region to edit its pitch" : why;
+        refresh();
     } else {
-        // The model holds its own refusal as a notice.
-        analyse_capture(model_, cap, why);
+        analyse(std::move(cap));
     }
-    refresh();
     QMetaObject::invokeMethod(panel_, "show");
     return true;
 }
 
+void PitchPanelController::analyse(PitchCapture capture) {
+    model_.analysing(capture.region);
+    tuned_ = capture.tuned;
+    refresh();
+    auto job = std::make_shared<Job>();
+    job->capture = std::move(capture);
+    const uint64_t generation = generation_;
+    runner_(
+        [job, analyser = analyser_] {
+            const PitchCapture& c = job->capture;
+            job->ok = analyser(c.mono, c.region.rate, c.config, job->analysis, job->why);
+        },
+        [this, job, generation] { analysed(*job, generation); });
+}
+
+void PitchPanelController::analysed(const Job& job, uint64_t generation) {
+    if (generation != generation_) return;
+    if (!job.ok) {
+        model_.fail(job.why.empty() ? "pitch: the take could not be analysed" : job.why);
+    } else {
+        std::string why;  // a refusal is held by the model
+        if (model_.open(job.capture.region, job.analysis, job.capture.saved, why)) {
+            time_.reset(model_.analysis().contour.length, model_.analysis().contour.rate);
+        }
+    }
+    refresh();
+}
+
+ui_pitch::PitchViewport PitchPanelController::viewport() const {
+    return ui_pitch::fit_viewport(model_, panel_->property("canvasWidth").toDouble(),
+                                  panel_->property("canvasHeight").toDouble(), time_);
+}
+
 void PitchPanelController::refresh() {
     if (panel_ == nullptr) return;
-    show_pitch_model(panel_, model_);
+    // The rows stay put under a drag, so the note moves and not the roll.
+    show_pitch_model(panel_, model_, model_.dragging() ? drag_view_ : viewport());
+    const uint64_t region = model_.region().id;
+    panel_->setProperty("tunedBefore", host_.tuned && region != 0 ? host_.tuned(region) : tuned_);
+    panel_->setProperty("undoText", host_.undo_text
+                                        ? QString::fromStdString(host_.undo_text())
+                                        : QString());
+    panel_->setProperty("canUndo", !model_.pending() && host_.can_undo && host_.can_undo());
     if (!refusal_.empty()) panel_->setProperty("notice", QString::fromStdString(refusal_));
 }
 
-void PitchPanelController::held(const std::string& why) {
-    if (!why.empty() && model_.notice().empty()) refusal_ = why;
-}
-
-void PitchPanelController::onPressed(qreal x, qreal y) {
-    if (panel_ == nullptr) return;
-    drag_view_ = ui_pitch::fit_viewport(model_, panel_->property("canvasWidth").toDouble(),
-                                        panel_->property("canvasHeight").toDouble());
-    const int hit = ui_pitch::hit_test(ui_pitch::note_blobs(model_, drag_view_), x, y);
-    std::string why;
-    model_.select(hit);
-    if (hit >= 0 && !model_.begin_drag(hit, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onDragged(qreal dy) {
-    if (!model_.dragging()) return;
-    std::string why;
-    if (!model_.drag_to(ui_pitch::cents_of_dy(drag_view_, dy), why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onReleased() {
-    model_.end_drag();
-    refresh();
-}
-
-void PitchPanelController::onStraighten(qreal percent) {
-    std::string why;
-    if (!model_.set_straighten(percent, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onVibrato(qreal percent) {
-    std::string why;
-    if (!model_.set_vibrato(percent, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onFormant(int cents) {
-    std::string why;
-    if (!model_.set_formant(cents, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onGain(qreal db) {
-    std::string why;
-    if (!model_.set_gain(db, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onSnapMode(int mode) {
-    if (mode >= 0 && mode <= int(ui_pitch::SnapMode::Scale)) {
-        model_.set_snap_mode(ui_pitch::SnapMode(mode));
-    }
-    refresh();
-}
-
-void PitchPanelController::onKey(int key) {
-    std::string why;
-    if (!model_.set_key(key, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onScale(int scale) {
-    if (scale >= 0 && scale <= int(pitch::Scale::MinorPentatonic)) {
-        model_.set_scale(pitch::Scale(scale));
-    }
-    refresh();
-}
-
-void PitchPanelController::onAmount(qreal percent) {
-    std::string why;
-    if (!model_.set_amount(percent, why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onSnapNotes() {
-    std::string why;
-    if (!model_.snap_all(why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onApply() {
-    std::string why;
-    if (!model_.apply(why)) held(why);
-    refresh();
-}
-
 void PitchPanelController::applyReply(uint64_t seq, bool ok, const std::string& message) {
+    if (ok && model_.pending()) tuned_ = true;
     model_.on_reply(seq, ok, message);
     refresh();
 }
 
-void PitchPanelController::onReset() {
-    std::string why;
-    if (!model_.reset_edits(why)) held(why);
-    refresh();
-}
-
-void PitchPanelController::onNoticeDismissed() {
+void PitchPanelController::sessionOpened() {
+    ++generation_;
+    verdict_ = Verdict();
+    model_.reset_session();
     refusal_.clear();
-    model_.dismiss_notice();
-    refresh();
-}
-
-void PitchPanelController::onClosed() {
-    model_.end_drag();
-    refusal_.clear();
+    tuned_ = false;
+    if (panel_ != nullptr && panel_->isVisible()) QMetaObject::invokeMethod(panel_, "close");
 }
 
 }  // namespace sonora::ui

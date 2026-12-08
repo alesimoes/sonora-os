@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Drag snap, key, scale, amount and Snap Notes.
+// Key, scale and where they came from, amount, Correct to key, drag snap.
 // A fragment of PitchPanel.qml, spliced in at build time by qt/CMakeLists.txt
 // where PitchPanel.qml says //#include "PitchScaleBar.qml"; it uses the ids pitchPanel,
 // face and body from there, so it is not a standalone component.
@@ -9,30 +9,12 @@ Item {
     id: scaleBar
     visible: pitchPanel.available
     width: body.width
-    height: 50
+    height: 64
 
     Row {
-        anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-        spacing: Theme.space4
+        anchors { left: parent.left; top: parent.top }
+        spacing: Theme.space3
 
-        Column {
-            spacing: 4
-            Text { text: "DRAG SNAP"; color: Theme.textTertiary; font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold; letterSpacing: 1 } }
-            Row {
-                spacing: 2
-                Repeater {
-                    model: ["Off", "Semitone", "Scale"]
-                    SButton {
-                        required property int index
-                        required property string modelData
-                        text: modelData
-                        active: pitchPanel.snapMode === index
-                        implicitWidth: 74
-                        onClicked: pitchPanel.snapModeChosen(index)
-                    }
-                }
-            }
-        }
         Column {
             spacing: 4
             Text { text: "KEY"; color: Theme.textTertiary; font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold; letterSpacing: 1 } }
@@ -116,11 +98,40 @@ Item {
             spacing: 4
             Text { text: " "; color: Theme.textTertiary; font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold; letterSpacing: 1 } }
             SButton {
-                text: "Snap Notes"
+                objectName: "pitchCorrect"
+                text: "Correct to key"
+                tip: "Every note to the key; half the drift and all the vibrato kept"
+                active: pitchPanel.canEdit
                 available: pitchPanel.canEdit
-                implicitWidth: 92
-                onClicked: pitchPanel.snapNotes()
+                implicitWidth: 112
+                onClicked: pitchPanel.correctClicked()
             }
         }
+        Column {
+            spacing: 4
+            Text { text: "DRAG SNAP"; color: Theme.textTertiary; font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold; letterSpacing: 1 } }
+            Row {
+                spacing: 2
+                Repeater {
+                    model: ["Off", "Semitone", "Scale"]
+                    SButton {
+                        required property int index
+                        required property string modelData
+                        text: modelData
+                        active: pitchPanel.snapMode === index
+                        implicitWidth: 74
+                        onClicked: pitchPanel.snapModeChosen(index)
+                    }
+                }
+            }
+        }
+    }
+
+    Text {
+        objectName: "pitchKeyNote"
+        anchors { left: parent.left; bottom: parent.bottom }
+        text: pitchPanel.keyNote
+        color: Theme.textTertiary
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
     }
 }
