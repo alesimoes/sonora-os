@@ -58,6 +58,7 @@ public:
     std::string state_line(uint64_t now_ns);
 
 private:
+    HttpResponse return_to_start(uint64_t now_ns);
     HttpResponse send_transport(const char* command, uint64_t now_ns);
     HttpResponse text(const std::string& body) const;
 

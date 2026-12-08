@@ -9,7 +9,7 @@ const fs = require('fs');
 const read = name => fs.readFileSync(__dirname + '/' + name, 'utf8');
 
 const html = read('page.html');
-const script = ['buffer.js', 'loudness.js', 'player.js', 'page.js'].map(read).join('');
+const script = ['buffer.js', 'loudness.js', 'player.js', 'link.js', 'page.js'].map(read).join('');
 assert.strictEqual(html.split('/*PHONE_SCRIPT*/').length, 2);
 assert.ok(!(html + script).includes(')SONORA_PAGE'), 'would end the C++ raw string');
 assert.ok(!script.includes('</script'), 'would end the page script early');
@@ -27,4 +27,9 @@ assert.ok(!html.includes('type="range" id="delay"') && !ids.has('delay'), 'the d
 
 const manifest = JSON.parse(read('manifest.webmanifest'));
 assert.strictEqual(manifest.display, 'fullscreen');
+assert.strictEqual(words.pt.rewind, 'Voltar ao início');
+assert.ok(ids.has('rewind') && read('page.js').includes("helper.command('/start')"));
+// Forcing a rate is a way to a silent speaker; iOS needs the session type.
+assert.ok(!/new Context\([^)]*sampleRate/.test(script) && !script.includes('options.sampleRate'));
+assert.ok(script.includes("navigator.audioSession.type = 'playback'"));
 console.log('ok page');

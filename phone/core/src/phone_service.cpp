@@ -107,9 +107,18 @@ HttpResponse PhoneService::text(const std::string& body) const {
     return r;
 }
 
+HttpResponse PhoneService::return_to_start(uint64_t now_ns) {
+    // The engine refuses a locate during a take but keeps record-ready
+    // across one, so the phone's own refusal while ready is made here, from
+    // the engine's published state (ADR-0361 section 3).
+    const std::string line = state_line(now_ns);
+    if (line.rfind("stopped ", 0) != 0 && line.rfind("rolling ", 0) != 0) return text(line);
+    return send_transport("transport.return_to_zero", now_ns);
+}
+
 HttpResponse PhoneService::send_transport(const char* command, uint64_t now_ns) {
-    // Only these two, never transport.play or stop: the engine refuses
-    // them around a take (ADR-0361 section 3).
+    // Never transport.play or stop: the engine refuses the playback-only
+    // pair around a take (ADR-0361 section 3).
     if (engine_) {
         api::CommandRequest q;
         q.command = command;
@@ -151,6 +160,7 @@ HttpResponse PhoneService::handle(const HttpRequest& req, uint64_t now_ns) {
     if (req.method == "POST" && req.x_sonora == "1") {
         if (rest == "/play") return send_transport("transport.playback_start", now_ns);
         if (rest == "/stop") return send_transport("transport.playback_stop", now_ns);
+        if (rest == "/start") return return_to_start(now_ns);
     }
     return not_found();
 }

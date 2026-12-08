@@ -3,7 +3,7 @@
 Hear Sonora's monitor output on a phone, through its web browser, while you
 are away from the desk: in the live room, beside a singer, or on the sofa.
 The phone also shows the counter, the transport state and two level meters,
-and has a play/stop button. Decided in ADR-0361.
+and has play/stop and back-to-start buttons. Decided in ADR-0361.
 
 ## Use it
 
@@ -24,12 +24,19 @@ otherwise. If the connection drops, it reconnects by itself.
 
 ## Delay
 
-There is nothing to set. The phone measures the network for a few seconds,
-picks how much audio to hold, and keeps that value. If the sound breaks up
-twice within half a minute it holds more, by itself. A new connection
-measures again. **Settings > Delay** shows the value in use and offers Low,
-Medium and High instead of Automatic; these also increase if they break up.
-The phone remembers the choice.
+There is nothing to set. The phone holds some audio in reserve so the sound
+does not break: at least a fifth of a second in Automatic, more if the first
+seconds show the network needs it. Every time the sound still breaks, it
+holds more, by itself, up to one second. A new connection measures again.
+**Settings > Delay** shows the reserve in use (and what the phone's own output
+adds) and offers Low, Medium and High (0.12, 0.25 and 0.5 s) instead of
+Automatic; these also increase if they break up. A phone with large audio
+buffers may hold more than the number chosen. The phone remembers the choice.
+
+## No sound from an iPhone's speaker
+
+Turn the phone's volume up. The page asks iOS to play even with the silent
+switch on; on an older iOS that cannot be asked, so turn silent mode off.
 
 ## Loudness and peak
 
@@ -42,19 +49,25 @@ volume, and only while the sound is connected.
 
 ## Like an app
 
-The first tap on play or sound puts the page in full screen where the browser
-allows it (**Settings** has the switch; iPhone Safari has none for pages).
+The first tap on the page puts it in full screen where the browser allows it
+(**Settings** has the switch). iPhone Safari has no full screen for a page:
+there a line at the top says to use **Add to Home Screen**.
 **Add to Home screen** in the browser's menu makes an icon that opens the
 same address. A browser may still open it with its bars, because the page is
 plain HTTP and cannot be installed as an app.
 
+## Back to start
+
+**Back to start**, beside play, moves the playhead to the session start. If
+Sonora is playing, it goes on playing from there.
+
 ## During a take
 
 While a take is recording, or Record is armed and waiting for Play, the
-phone's button is locked and the page says so. The engine refuses the
-phone's play and stop in those states anyway: a phone can never start a
-take, end one, or take record-ready back. It can only play and stop plain
-playback.
+phone's buttons are locked and the page says so. The engine refuses the
+phone's play and stop in those states anyway, and the helper does not send
+back-to-start in them: a phone can never start a take, end one, or take
+record-ready back. It can only play, stop and rewind plain playback.
 
 ## What you hear
 
@@ -79,7 +92,7 @@ the play button still work.
   address** in the window cuts them all off.
 - Only devices on the same local subnet are served. The helper binds one
   private address (never all of them), checks the `Host` the browser sends,
-  and accepts play and stop only from its own page.
+  and accepts play, stop and back-to-start only from its own page.
 - Nothing is changed in the computer's firewall.
 
 ## Firewall
@@ -106,7 +119,7 @@ computer at all: use a network without it.
 
 - Linux only. On Windows the menu row is not shown.
 - No internet access, no HTTPS, no other output pair, and no control from
-  the phone beyond play and stop.
+  the phone beyond play, stop and back to start.
 - The computer needs an address on a local network already: Sonora does not
   set up the network or Wi-Fi. Without one, switching on says so.
 - Not yet measured on real hardware: the end-to-end delay on Android and
