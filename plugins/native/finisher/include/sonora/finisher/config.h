@@ -36,6 +36,17 @@ inline constexpr double kMaxAirDb = 4.0;
 inline constexpr double kMaxTotalDb = 8.0;
 // The Side curve relative to the Mid one, per band.
 inline constexpr double kMaxSideDb = 3.0;
+// No boost under kNoBoostHz, in any profile, setting or target, Mid or
+// Side, and a gentle rise of the allowed boost (the square of the log-f
+// position times the Range) up to kBoostFullHz. Cuts pass. Owner,
+// 2026-12-08: the Finisher "adds 20, 30 ... up to about 60 Hz", which on a
+// master is rumble and headroom, never polish (ADR-0356 section 9). The
+// bands are clamped here; the FIR's own guard (tonaltrim fir_applier.h,
+// limit_low_boost) holds what is realised, since the window spreads a
+// boost at 81-215 Hz down to DC.
+inline constexpr double kNoBoostHz = 60.0;
+inline constexpr double kBoostFullHz = 100.0;
+double low_boost_ceiling_db(double hz, double range_db) noexcept SONORA_RT;
 // The L/R balance correction, split evenly between the two channels.
 inline constexpr double kMaxBalanceDb = 3.0;
 // The compressor's deepest gain reduction, whatever the profile says.

@@ -17,9 +17,9 @@ namespace {
 
 using namespace finisher_checks;
 
-const Config kOff = {{"depth", 0.0f}, {"open", 0.0f}, {"dynamics", 0.0f}};
+const Config kOff = {{"depth", 0.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"low_cut", 0.0f}};
 // Level match off wherever a test reads the stages' own gain.
-const Config kSpectralOnly = {{"depth", 100.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"level_match", 0.0f}};
+const Config kSpectralOnly = {{"depth", 100.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"level_match", 0.0f}, {"low_cut", 0.0f}};
 
 // One curve on both channels: a source panned hard left comes out with
 // nothing on the right, and a mono source stays mono.
@@ -63,6 +63,8 @@ int finisher_track(const measure::Args& args) {
     measure::check_zipper(s, golden);
     measure::check_golden(s, golden);
     measure::check_cpu(s, golden, "");
+    // The low guard's worst case (ADR-0356 section 9).
+    measure::check_cpu(s, {{"depth", 100.0f}, {"range", 6.0f}, {"profile", 3.0f}}, ", Amount 100 Range 6 Bass");
     return s.finish();
 }
 

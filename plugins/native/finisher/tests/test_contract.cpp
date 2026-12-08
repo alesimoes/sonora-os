@@ -67,9 +67,37 @@ int test_ids_and_defaults() {
     return 0;
 }
 
+const char* kOldTrack = R"({"processor": "org.sonora.finisher_track", "state_version": 1, "params": {"depth": 80}})";
+
+// ADR-0356 section 10: the Low Cut, appended after everything, on at 30 Hz
+// for a new instance AND for a state that predates it (owner 2026-12-08).
+int test_low_cut() {
+    std::string err;
+    auto m = fin::make_processor(fin::Variant::Master);
+    auto t = fin::make_processor(fin::Variant::Track);
+    CHECK(kLowCut == kCeilingDbtp + 1 && kLowCutHz == kLowCut + 1 && kMasterCount == kLowCutHz + 1);
+    CHECK(kTrackLowCut == kTrackLevelMatch + 1 && kTrackLowCutHz == kTrackLowCut + 1);
+    CHECK(index_of(*m, "low_cut") == static_cast<int>(kLowCut));
+    CHECK(index_of(*m, "low_cut_hz") == static_cast<int>(kLowCutHz));
+    CHECK(index_of(*t, "low_cut") == static_cast<int>(kTrackLowCut));
+    CHECK(index_of(*t, "low_cut_hz") == static_cast<int>(kTrackLowCutHz));
+    for (const Processor* p : {m.get(), t.get()}) {
+        const ParamInfo& sw = p->descriptor().params[index_of(*p, "low_cut")];
+        const ParamInfo& hz = p->descriptor().params[index_of(*p, "low_cut_hz")];
+        CHECK(sw.unit == Unit::Toggle && sw.def == 1.0f);
+        CHECK(hz.unit == Unit::Hertz && hz.min == 20.0f && hz.max == 120.0f && hz.def == 30.0f);
+    }
+    auto om = fin::make_processor(fin::Variant::Master);
+    CHECK(load_state(*om, R"({"processor": "org.sonora.finisher", "state_version": 2, "params": {"depth": 70}})", err));
+    CHECK(om->param(kLowCut) == 1.0f && om->param(kLowCutHz) == 30.0f);
+    auto ot = fin::make_processor(fin::Variant::Track);
+    CHECK(load_state(*ot, kOldTrack, err));
+    CHECK(ot->param(kTrackLowCut) == 1.0f && ot->param(kTrackLowCutHz) == 30.0f);
+    return 0;
+}
+
 const char* kOldMaster =
     R"({"processor": "org.sonora.finisher", "state_version": 1, "params": {"depth": 80, "match": 1, "ceiling": -1.5}})";
-const char* kOldTrack = R"({"processor": "org.sonora.finisher_track", "state_version": 1, "params": {"depth": 80}})";
 
 int test_old_state_loads_with_level_match_off() {
     std::string err;
@@ -160,6 +188,7 @@ int main() {
     r = r != 0 ? r : test_old_state_loads_with_level_match_off();
     r = r != 0 ? r : test_state_round_trip();
     r = r != 0 ? r : test_side_field();
+    r = r != 0 ? r : test_low_cut();
     if (r == 0) std::printf("test_native_finisher_contract: pass\n");
     return r;
 }

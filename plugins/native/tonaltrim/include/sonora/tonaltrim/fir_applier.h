@@ -51,6 +51,16 @@ public:
     double magnitude_at(std::uint32_t slot, double hz) const noexcept;
     std::uint32_t taps() const noexcept { return taps_; }
 
+    // Optional, after prepare() (allocates): from then on the REALISED
+    // response stays at or under 0 dB (kLowGuardTolDb) from DC to zero_hz,
+    // whatever the band gains ask; cuts pass. A window-method FIR resolves
+    // about four of its bins (rate / taps each), so a boost asked at 81 or
+    // 142 Hz spreads down to DC however the bands are clamped; the guard
+    // measures the designed response there and cuts the design grid's
+    // lowest points until it holds (the Finisher, ADR-0356 section 9).
+    // Tonal Trim never calls it and designs exactly as before.
+    bool limit_low_boost(double zero_hz);
+
 private:
     struct Slot {
         std::array<double, kBands> cur_db{};
@@ -61,7 +71,21 @@ private:
     };
     void design(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
     void design_once(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
+    // design_once() split in two: the curve (curve()) is on grid_db_, this
+    // designs from it.
+    void design_from_grid(std::complex<double>* out) noexcept SONORA_RT;
     void curve(const std::array<double, kBands>& db) noexcept SONORA_RT;
+    // fir_low_guard.cpp: design_once() under the low guard, one design
+    // whatever the curve; may lower db's low positive bands when trimming
+    // the grid's low points cannot hold the guard.
+    void design_guarded(std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
+    // On grid_db_: the realised response's peak (dB) over the checks.
+    double low_peak_db() noexcept SONORA_RT;
+    // On grid_db_: scales the low points' linear gains by the largest
+    // s <= 1 that keeps every check at or under 0 dB. False when no s in
+    // [floor, 1] does.
+    bool solve_low_trim() noexcept SONORA_RT;
+    void grid_linear() noexcept SONORA_RT;
     void filter(const std::complex<double>* h, double* y) noexcept SONORA_RT;
 
     double rate_ = 48000.0;
@@ -82,6 +106,23 @@ private:
     std::vector<std::complex<double>> y_spec_;
     std::vector<double> y_old_, y_new_;
     std::array<Slot, kMaxSlots> slots_;
+    // The low guard (limit_low_boost): off while low_checks_ == 0.
+    double trim_floor_db_ = 0.0;   // no trimmed point goes under it
+    std::uint32_t low_bins_ = 0;   // design-grid points at or under zero_hz
+    std::uint32_t low_checks_ = 0;
+    double shrink_below_hz_ = 0.0;
+    // The design is linear in the grid's linear gains: check c realises
+    // sum_k resp_[c * grid + k] * lin_[k], exactly (the windowed inverse
+    // FFT and the DTFT are both linear). Filled once by limit_low_boost().
+    // Only the map_bins_ lowest grid points: a Hann window's transform
+    // falls as 1/k^3, so a point 64 bins away moves a check by under 1e-4
+    // of its gain, inside kLowGuardTolDb (the test measures the realised
+    // response, not the map). Keeps the guard to a few hundred operations.
+    std::uint32_t map_bins_ = 0;
+    std::vector<std::complex<double>> resp_;
+    std::vector<double> lin_;  // the grid's linear gains, per evaluation
 };
+
+inline constexpr double kLowGuardTolDb = 0.01;
 
 }  // namespace sonora::tonaltrim

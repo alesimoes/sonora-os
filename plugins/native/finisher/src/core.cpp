@@ -36,7 +36,7 @@ bool FinisherCore::prepare(double rate, std::uint32_t channels, Quality quality,
     if (!make_plan(rate, channels, quality, variant, plan_)) return false;
     const tonaltrim::Geometry& g = plan_.geo;
     if (!analyzer_.prepare(rate, g.analysis_n)) return false;
-    if (!fir_.prepare(rate, g.fir_taps, g.conv_n, g.hop)) return false;
+    if (!fir_.prepare(rate, g.fir_taps, g.conv_n, g.hop) || !fir_.limit_low_boost(kNoBoostHz)) return false;
     centres_ = tonaltrim::band_centres();
     const std::uint32_t interval = g.hop * plan_.period;
     decider_.prepare(&analyzer_.bands(), rate, interval, g.analysis_n, kMaxRangeDb);
@@ -171,9 +171,10 @@ void FinisherCore::decide() noexcept SONORA_RT {
     for (std::uint32_t b = 0; b < kBands; ++b) {
         const bool in = centres_[b] >= lo && centres_[b] <= hi;
         const double air = in ? air_.air_db() * air_.weight(b) : 0.0;
-        const double m = std::clamp(g[b] + air, -kMaxTotalDb, kMaxTotalDb);
+        const double top = std::min(kMaxTotalDb, low_boost_ceiling_db(centres_[b], params_.range_db));
+        const double m = std::clamp(g[b] + air, -kMaxTotalDb, top);
         mid_[b] = quantise(m);
-        side_[b] = quantise(m + (plan_.mid_side ? off[b] : 0.0));
+        side_[b] = quantise(std::min(m + (plan_.mid_side ? off[b] : 0.0), top));
     }
 }
 

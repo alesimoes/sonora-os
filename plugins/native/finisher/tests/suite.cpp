@@ -19,11 +19,12 @@ namespace {
 using namespace finisher_checks;
 
 const Config kOff = {{"depth", 0.0f},    {"open", 0.0f},    {"dynamics", 0.0f}, {"width", 0.0f},
-                     {"ambience", 0.0f}, {"balance", 0.0f}, {"guard", 0.0f}};
+                     {"ambience", 0.0f}, {"balance", 0.0f}, {"guard", 0.0f}, {"low_cut", 0.0f}};
 // Level match off wherever a test reads the stages' own gain: it would
 // compensate it.
 const Config kSpectralOnly = {{"depth", 100.0f},  {"open", 0.0f},    {"dynamics", 0.0f},    {"width", 0.0f},
-                              {"ambience", 0.0f}, {"balance", 0.0f}, {"guard", 0.0f},       {"level_match", 0.0f}};
+                              {"ambience", 0.0f}, {"balance", 0.0f}, {"guard", 0.0f},       {"level_match", 0.0f},
+                              {"low_cut", 0.0f}};
 
 // The true-peak ceiling (dBTP, 4x, ADR-0356): hot programme with every lift
 // engaged (white noise band-limited at 20 kHz, as programme is: a 4x
@@ -112,6 +113,9 @@ int finisher(const measure::Args& args) {
     Config high = golden;
     high.push_back({"quality", 1.0f});
     measure::check_cpu(s, high, ", High");
+    // The low guard's worst case (ADR-0356 section 9): the white-ish programme
+    // is far under every target's bass, Amount 100 / Range 6 asks for the most.
+    measure::check_cpu(s, {{"depth", 100.0f}, {"range", 6.0f}, {"profile", 3.0f}}, ", Amount 100 Range 6 Acoustic");
     return s.finish();
 }
 

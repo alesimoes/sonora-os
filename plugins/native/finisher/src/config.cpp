@@ -108,4 +108,11 @@ bool make_plan(double rate, std::uint32_t channels, Quality quality, Variant var
     return true;
 }
 
+double low_boost_ceiling_db(double hz, double range_db) noexcept SONORA_RT {
+    if (hz <= kNoBoostHz) return 0.0;
+    if (hz >= kBoostFullHz) return kMaxTotalDb;
+    const double u = std::log(hz / kNoBoostHz) / std::log(kBoostFullHz / kNoBoostHz);
+    return u * u * range_db;
+}
+
 }  // namespace sonora::finisher

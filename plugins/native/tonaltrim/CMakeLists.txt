@@ -9,6 +9,7 @@ add_library(sonora_native_tonaltrim_core STATIC
   src/analyzer.cpp
   src/decider.cpp
   src/fir_applier.cpp
+  src/fir_low_guard.cpp
   src/core.cpp)
 target_include_directories(sonora_native_tonaltrim_core PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim_core PUBLIC sonora_dsp)
