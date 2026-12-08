@@ -105,6 +105,12 @@ float weight_at(std::size_t i, std::size_t start, std::size_t end) {
     return 1.0f - static_cast<float>(i - end + 1) / static_cast<float>(kFade + 1);
 }
 
+// The note's gain at frame i, ramped over the same kFade frames as the
+// crossfade: a step in level at the note's edge is a click (ADR-0360 O3).
+float gain_at(std::size_t i, std::size_t start, std::size_t end, float gain) {
+    return 1.0f + (gain - 1.0f) * weight_at(i, start, end);
+}
+
 }  // namespace
 
 bool RubberBandPitchShifter::shift(const pitch::Planar& input, uint32_t rate,
@@ -129,21 +135,22 @@ bool RubberBandPitchShifter::shift(const pitch::Planar& input, uint32_t rate,
         const auto start = static_cast<std::size_t>(n.start);
         const auto end = static_cast<std::size_t>(n.end);
         const float gain = static_cast<float>(std::pow(10.0, n.gain_db / 20.0));
+        const std::size_t f0 = start > kFade ? start - kFade : 0;
+        const std::size_t f1 = std::min(frames, end + kFade);
         if (n.cents == 0 && n.formant_cents == 0) {
+            if (gain == 1.0f) continue;
             for (std::vector<float>& ch : out) {
-                for (std::size_t i = start; i < end; ++i) ch[i] *= gain;
+                for (std::size_t i = f0; i < f1; ++i) ch[i] *= gain_at(i, start, end, gain);
             }
             continue;
         }
         const std::size_t c0 = start > kContext ? start - kContext : 0;
         const std::size_t c1 = std::min(frames, end + kContext);
         if (!render_segment(input, c0, c1, rate, n, seg, why)) return false;
-        const std::size_t f0 = start > kFade ? start - kFade : 0;
-        const std::size_t f1 = std::min(frames, end + kFade);
         for (std::size_t c = 0; c < out.size(); ++c) {
             for (std::size_t i = f0; i < f1; ++i) {
                 const float w = weight_at(i, start, end);
-                const float g = (i >= start && i < end) ? gain : 1.0f;
+                const float g = gain_at(i, start, end, gain);
                 out[c][i] = out[c][i] * (1.0f - w) + seg[c][i - c0] * w * g;
             }
         }

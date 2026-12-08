@@ -32,11 +32,48 @@ bool being_written(const std::string& path) {
     return ends_with(key, ".tmp") || ends_with(key, ".part");
 }
 
+constexpr const char* kTuneSuffix = ".tune.json";
+
+// Adds the original of every used tuned copy to `refs`, until no copy adds
+// one. False, with the refusal in `scan`, when a sidecar cannot be read.
+bool keep_tune_originals(const std::vector<MediaFile>& media, ReferenceSet& refs,
+                         TuneLinkReader* links, UnusedScan& scan) {
+    std::vector<bool> done(media.size(), false);
+    for (bool grew = true; grew;) {
+        grew = false;
+        for (std::size_t i = 0; i < media.size(); ++i) {
+            const std::string& path = media[i].path;
+            std::string audio;
+            if (done[i] || !ends_with(media_key(path), kTuneSuffix) ||
+                being_written(path) || !media_sidecar_of(path, audio) || !refs.uses(audio)) {
+                continue;
+            }
+            done[i] = true;
+            std::string original, why = "no reader for the tune sidecar";
+            if (links == nullptr || !links->original_of(path, original, why)) {
+                scan.report.refusal = api::UnusedMediaRefusal::UnparsableSession;
+                scan.report.refused_file = path;
+                scan.why = why;
+                return false;
+            }
+            grew = refs.keys.insert(media_key(original)).second || grew;
+        }
+    }
+    return true;
+}
+
 uint64_t millis(int64_t ns) { return ns <= 0 ? 0 : static_cast<uint64_t>(ns / 1000000); }
 
 }  // namespace
 
 bool media_sidecar_of(const std::string& path, std::string& audio) {
+    const std::string tune(kTuneSuffix);
+    const std::size_t slash_at = path.rfind('/');
+    const std::size_t name_from = slash_at == std::string::npos ? 0 : slash_at + 1;
+    if (path.size() > name_from + tune.size() && ends_with(media_key(path), kTuneSuffix)) {
+        audio = path.substr(0, path.size() - tune.size()) + ".wav";
+        return true;
+    }
     const std::size_t slash = path.rfind('/');
     const std::size_t dot = path.rfind('.');
     if (dot == std::string::npos || (slash != std::string::npos && dot < slash)) return false;
@@ -49,8 +86,14 @@ bool media_sidecar_of(const std::string& path, std::string& audio) {
 
 UnusedScan scan_unused_media(const std::string& folder, const std::vector<std::string>& named,
                              FolderLister& lister, SessionFileParser& parser, TakeProbe& probe) {
+    return scan_unused_media(folder, named, lister, parser, probe, nullptr);
+}
+
+UnusedScan scan_unused_media(const std::string& folder, const std::vector<std::string>& named,
+                             FolderLister& lister, SessionFileParser& parser, TakeProbe& probe,
+                             TuneLinkReader* links) {
     UnusedScan scan;
-    const ReferenceSet refs = build_reference_set(folder, named, lister, parser);
+    ReferenceSet refs = build_reference_set(folder, named, lister, parser);
     if (refs.refused) {
         scan.report.refusal = api::UnusedMediaRefusal::UnparsableSession;
         scan.report.refused_file = refs.refused_file;
@@ -67,6 +110,7 @@ UnusedScan scan_unused_media(const std::string& folder, const std::vector<std::s
     }
     std::sort(media.begin(), media.end(),
               [](const MediaFile& a, const MediaFile& b) { return a.path < b.path; });
+    if (!keep_tune_originals(media, refs, links, scan)) return scan;
     for (const MediaFile& f : media) {
         if (!f.plain || being_written(f.path) || refs.uses(f.path)) continue;
         const bool rendered = under(f.path, kMediaRenderedDir);

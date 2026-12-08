@@ -1,0 +1,4 @@
+# time.pitch.vocal_editor (ADR-0360 section 6): the tune sidecar is written
+# with a temporary name, fsync and a folder sync through common/platform.
+# Folded into tools/module-deps.allow once that file is free.
+engine/pitch -> common/platform

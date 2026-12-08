@@ -18,6 +18,7 @@
 #include "sonora/api/mix_assist.h"
 #include "sonora/api/plugin_editor.h"
 #include "sonora/api/plugin_files.h"
+#include "sonora/api/pitch_tune.h"
 #include "sonora/api/plugin_graphs.h"
 #include "sonora/api/wire.h"
 #include "sonora/audio_backend.h"
@@ -64,6 +65,8 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityBounceDropouts);
     hello.capabilities.push_back(api::kCapabilityStereoCombine);
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
+    // common/pitch has no optional dependency, so the tune verb is always in (ADR-0360).
+    hello.capabilities.push_back(api::kCapabilityPitchTune);
     if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
