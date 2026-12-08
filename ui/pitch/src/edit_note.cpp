@@ -5,6 +5,8 @@
 #include <cmath>
 #include <string>
 
+#include "sonora/pitch/contour_shifter.h"
+
 namespace sonora::ui_pitch {
 namespace {
 

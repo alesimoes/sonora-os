@@ -109,10 +109,10 @@ int test_pitch_moves_keep_the_intervals() {
 
     // The grabbed note snaps to the scale; the others follow by the same amount.
     CHECK(m.begin_drag(2, why) && m.selection().size() == 3);
-    CHECK(m.drag_to(100.0, why) && m.drag_to(200.0, why));
+    CHECK(m.drag_to(100.0, why) && m.drag_to(300.0, why));  // E4 up to G4
     m.end_drag();
-    CHECK(m.note(2).tune.target_cents == -300);
-    CHECK(m.note(0).tune.target_cents == -970 && m.note(1).tune.target_cents == -735);
+    CHECK(m.note(2).tune.target_cents == -200);
+    CHECK(m.note(0).tune.target_cents == -870 && m.note(1).tune.target_cents == -635);
     CHECK(m.undo_edit(why) && !m.edited() && !m.can_undo_edit());
 
     // No further than the render reaches, for all alike.
