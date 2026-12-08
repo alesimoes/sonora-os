@@ -25,6 +25,7 @@
 #include <thread>
 #include <vector>
 
+#include "sonora/api/pitch_tune.h"
 #include "sonora/active_folder.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/conformance.h"
@@ -390,7 +391,8 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityUnusedMedia,
                                           api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,
-                                          api::kCapabilityConsolidateBatch};
+                                          api::kCapabilityConsolidateBatch,
+                                          api::kCapabilityPitchTune};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
     real_caps.push_back(api::kCapabilityMixAssist);
     CHECK(real.hello().capabilities == real_caps);
@@ -410,6 +412,8 @@ void same_commands_as_the_fake() {
     fake_caps.push_back(api::kCapabilityBounceDropouts);
     fake_caps.push_back(api::kCapabilityStereoCombine);
     fake_caps.push_back(api::kCapabilityConsolidateBatch);
+    // ADR-0360: the fake opts in to the tune verb as the engine does.
+    fake_caps.push_back(api::kCapabilityPitchTune);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
     fake_caps.push_back(api::kCapabilityMixAssist);
     CHECK(real.hello().capabilities == fake_caps);

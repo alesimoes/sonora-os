@@ -96,7 +96,7 @@ UnusedScan UnusedMediaService::scan_now(const std::string& folder) {
     document_media_paths(deps_.document(), named);
     for (std::string& p : deps_.pending_paths()) named.push_back(std::move(p));
     DiskMediaFolder disk(folder);
-    return scan_unused_media(folder, named, disk, disk, disk);
+    return scan_unused_media(folder, named, disk, disk, disk, &disk);
 }
 
 std::string UnusedMediaService::scan(bool& ok) {

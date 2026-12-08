@@ -23,7 +23,7 @@ constexpr VerbName kVerbs[] = {
     {"invert", SampleVerb::Invert, "Invert"},       {"gain", SampleVerb::Gain, "Gain"},
     {"normalize", SampleVerb::Normalize, "Normalize"},
     {"fade_in", SampleVerb::FadeIn, "Fade In"},     {"fade_out", SampleVerb::FadeOut, "Fade Out"},
-    {api::kPitchVerb, SampleVerb::Pitch, "Pitch"},
+    {api::kPitchVerb, SampleVerb::Pitch, "Pitch"},  {api::kTuneVerb, SampleVerb::Tune, "Tune"},
 };
 
 bool whole_number(const std::string& s, long long& out) {
@@ -77,7 +77,7 @@ bool parse_sample_edit(const std::string& text, SampleEditRequest& out, std::str
     }
     if (!known) {
         why = "\"" + verb + "\" is not a sample edit; use repair, draw, silence, reverse, invert, "
-              "gain, normalize, fade_in, fade_out or pitch";
+              "gain, normalize, fade_in, fade_out, pitch or tune";
         return false;
     }
     long long r = 0, f = 0, t = 0, c = 0;
@@ -146,6 +146,7 @@ bool parse_sample_edit(const std::string& text, SampleEditRequest& out, std::str
             break;
         }
         case SampleVerb::Pitch: return sample_edit_detail::parse_pitch_args(param, out, why);
+        case SampleVerb::Tune: return sample_edit_detail::parse_tune_args(param, out, why);
         default:
             if (!param.empty()) {
                 why = std::string(sample_edit_detail::label_of(out.verb)) +

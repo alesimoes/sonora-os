@@ -9,6 +9,7 @@
 #include "sonora/model/session_file.h"
 #include "sonora/platform/file.h"
 #include "sonora/session.h"
+#include "sonora/tune_render.h"
 #include "sonora/wav_reader.h"
 
 namespace sonora {
@@ -114,6 +115,25 @@ bool DiskMediaFolder::is_take(const std::string& path) {
     if (!file.open((fs::path(folder_) / path).string(), error)) return false;
     TakeDescription said;
     return parse_take_description(file.description(), said);
+}
+
+bool DiskMediaFolder::original_of(const std::string& sidecar, std::string& original,
+                                  std::string& why) {
+    std::ifstream in(fs::path(folder_) / sidecar, std::ios::binary);
+    if (!in) {
+        why = "cannot read " + sidecar;
+        return false;
+    }
+    const std::string text((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
+    if (in.bad()) {
+        why = "cannot read " + sidecar;
+        return false;
+    }
+    if (!tune_sidecar_original(text, original, why)) {
+        why = sidecar + " does not parse, so the take it names is unknown: " + why;
+        return false;
+    }
+    return true;
 }
 
 bool plain_media_file(const std::string& folder, const std::string& path, std::string& why) {
