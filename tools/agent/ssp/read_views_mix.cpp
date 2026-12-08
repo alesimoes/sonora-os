@@ -24,6 +24,8 @@ std::string text_arg(const json::Value& args, const char* key) {
 
 json::Value send_line(const json::Value& s) {
     json::Value out = json::Value::object();
+    // send.set and send.remove name the send by this id.
+    out.set("id", text(opaque("snd:", s.find("id"))));
     copy_keys(s, out, {"slot"});
     out.set("bus", text(opaque("bus:", s.find("bus"))));
     copy_keys(s, out, {"level_db", "pan", "follow_pan", "mute", "pre"});

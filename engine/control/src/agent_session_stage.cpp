@@ -109,6 +109,7 @@ bool AgentSession::apply(const std::string& arg, std::string& text) {
     std::vector<model::Member> added;
     std::vector<std::string> lines;
     std::set<model::Id> made;
+    bool destructive = false;
     for (const std::string& bytes : a.members) {
         model::Operation op;
         std::string why;
@@ -124,11 +125,13 @@ bool AgentSession::apply(const std::string& arg, std::string& text) {
             return false;
         }
         work = std::move(next);
+        if (api::agent_op_destructive(model::operation_name(op))) destructive = true;
         if (const model::Id id = created(op)) made.insert(id);
         lines.push_back(model::display_name(op));
         added.push_back(std::move(m));
     }
     staged_ = std::move(work);
+    destructive_staged_ = destructive_staged_ || destructive;
     created_.insert(made.begin(), made.end());
     usage_.ops += static_cast<uint32_t>(added.size());
     for (auto& m : added) members_.push_back(std::move(m));
@@ -154,7 +157,9 @@ bool AgentSession::commit(const std::string& arg, std::string& text) {
     }
     if (!api::check_agent_commit(job_, measured_, text)) return false;
     summary_ = c.summary;
-    if (mode_ == api::AgentMode::Review) {
+    // A region placed, moved or trimmed can cover a recorded take: held for
+    // the operator whatever the mode, as a Review job is (ADR-0348 §2).
+    if (mode_ == api::AgentMode::Review || destructive_staged_) {
         awaiting_review_ = true;
         set_state(api::AgentState::AwaitingReview, summary_);
         api::AgentCommitReply reply;

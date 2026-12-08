@@ -54,8 +54,10 @@ public:
     virtual bool plugin_info(const model::PluginRef& ref, api::PluginInfo& out) const = 0;
     // A take open, asked for or still closing.
     virtual bool recording() const = 0;
-    // agent.command: the catalogue command as the key router runs it.
-    virtual bool run_command(const std::string& id, const std::string& argument,
+    // agent.command: the catalogue command as the key router runs it, on
+    // the track index `target` for a CommandTarget::Track id, else -1
+    // (ADR-0348; checked against the catalogue before this is called).
+    virtual bool run_command(const std::string& id, const std::string& argument, int32_t target,
                              std::string& message) = 0;
     // agent.measure (E2): the staged copy rendered offline on a worker, never
     // the audio thread. start_measure() refuses at once (`why`) or starts;
@@ -143,6 +145,9 @@ private:
     bool held_ = false;
     bool measured_ = false;
     bool awaiting_review_ = false;
+    // A staged member is in kAgentDestructiveOps (ADR-0348 §2): the commit
+    // waits for the operator's agent.approve in every mode and profile.
+    bool destructive_staged_ = false;
     // A destructive agent.command held for the operator, one at a time,
     // with the live revision it was held at (approve re-checks it).
     bool command_held_ = false;

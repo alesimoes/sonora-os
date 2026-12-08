@@ -3,7 +3,10 @@
 
 #include <utility>
 
+#include "command_target.h"
 #include "refusal.h"
+#include "sonora/command.h"
+#include "sonora/model/session_file.h"
 
 namespace sonora::agent::ssp {
 namespace {
@@ -73,8 +76,35 @@ ToolResult CommandProvider::call(const std::string& tool, const json::Value& arg
     // A typed transport tool never runs here with its fields dropped.
     if (!spec || spec->command.empty() || spec->kind == "transport" || tool == "plan.propose")
         return unknown(tool);
+    int32_t target = -1;
+    const CommandSpec* c = find_command(spec->command);
+    if (c && c->target == CommandTarget::Track) {
+        ToolResult refusal;
+        if (!resolve_target(text_arg(args, "target"), target, refusal)) return refusal;
+    }
     return session_.command(tool, spec->command, text_arg(args, "argument"),
-                            text_arg(args, "reason"));
+                            text_arg(args, "reason"), target);
+}
+
+// The engine's index of the track the tool names, from the staged copy.
+bool CommandProvider::resolve_target(const std::string& text, int32_t& target,
+                                     ToolResult& refusal) {
+    std::string bytes;
+    if (!session_.read(bytes, refusal)) return false;
+    model::Loaded loaded;
+    model::LoadError error;
+    std::string why;
+    if (!model::deserialize(bytes, loaded, error)) {
+        why = "the staged session does not read: " + error.text();
+        refusal.word = kWordEngineLost;
+    } else if (track_index_of(loaded.snapshot, text, target, why)) {
+        return true;
+    } else {
+        refusal.word = kWordInvalidArguments;
+    }
+    refusal.is_error = true;
+    refusal.message = why;
+    return false;
 }
 
 }  // namespace sonora::agent::ssp

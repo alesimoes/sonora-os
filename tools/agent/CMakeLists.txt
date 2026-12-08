@@ -9,7 +9,7 @@ add_library(sonora_agent_tools_core STATIC
     ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp
     ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
     ssp/read_views_time.cpp ssp/read_provider.cpp
-    ssp/write_transport.cpp
+    ssp/write_transport.cpp ssp/command_target.cpp ssp/write_mix_ops.cpp ssp/write_mix_inserts.cpp
     ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
     ssp/write_auto.cpp ssp/refx_provider.cpp ssp/refx_style.cpp
     policy/session_policy.cpp
@@ -82,6 +82,13 @@ target_link_libraries(agent_write_track_test PRIVATE sonora_agent_tools_core son
                       sonora_model)
 target_compile_definitions(agent_write_track_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_write_track COMMAND agent_write_track_test)
+# The mixer, insert, send, bus and routing tools, and the track target of
+# per-track commands (ADR-0348), against the same fake.
+add_executable(agent_write_mix_tools_test tests/test_write_mix_tools.cpp)
+target_link_libraries(agent_write_mix_tools_test PRIVATE sonora_agent_tools_core sonora_api_fake
+                      sonora_model)
+target_compile_definitions(agent_write_mix_tools_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_write_mix_tools COMMAND agent_write_mix_tools_test)
 # The automation and marker write tools against the contract's fake.
 add_executable(agent_write_auto_test tests/test_write_auto.cpp)
 target_link_libraries(agent_write_auto_test PRIVATE sonora_agent_tools_core sonora_api_fake
