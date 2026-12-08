@@ -59,7 +59,8 @@ inline constexpr int32_t kTuneTargetMax = 4800;
 inline constexpr int32_t kTunePercentMax = 100;
 inline constexpr int32_t kTuneVibratoPercentMax = 200;
 inline constexpr int32_t kTuneTransitionMsMax = 1000;
-// The render's range (ADR-0360 section 4): beyond it the result is refused.
+// The range of the LP-PSOLA render (ADR-0360 section 4, as amended): beyond
+// it the result is refused.
 inline constexpr int32_t kTuneFormantMin = -700;
 inline constexpr int32_t kTuneFormantMax = 700;
 inline constexpr double kTuneGainDbMin = -48.0;

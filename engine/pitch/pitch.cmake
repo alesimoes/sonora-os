@@ -59,6 +59,15 @@ target_link_libraries(test_unused_media_tune PRIVATE sonora_control)
 add_test(NAME pitch_unused_media_tune COMMAND test_unused_media_tune)
 set_tests_properties(pitch_unused_media_tune PROPERTIES LABELS "control;engine")
 
+# ADR-0360 end to end, nothing faked: analysis, the tune verb, LP-PSOLA, the
+# sidecar, undo, re-edit and a trimmed region on a synthetic sung phrase.
+add_executable(test_tune_end_to_end
+  "${CMAKE_SOURCE_DIR}/engine/control/tests/test_tune_end_to_end.cpp")
+target_include_directories(test_tune_end_to_end PRIVATE "${CMAKE_SOURCE_DIR}/common/pitch/tests")
+target_link_libraries(test_tune_end_to_end PRIVATE sonora_control)
+add_test(NAME pitch_tune_end_to_end COMMAND test_tune_end_to_end)
+set_tests_properties(pitch_tune_end_to_end PROPERTIES LABELS "control;engine")
+
 if(SONORA_PITCH_RUBBERBAND)
   add_executable(test_pitch_rubberband "${_pitch_dir}/tests/test_rubberband_shifter.cpp"
     "${_pitch_dir}/src/rubberband_shifter.cpp")

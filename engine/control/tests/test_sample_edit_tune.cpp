@@ -256,7 +256,7 @@ int test_apply_writes_copy_and_sidecar_one_undo() {
     pitch::TuneSidecar sc;
     CHECK(read_sidecar(r.audio + "/Audio 1_pitch_01.tune.json", sc));
     CHECK(sc.original_path == "Audio Files/take.wav" && sc.original_start == 0 &&
-          sc.original_length == 1000 && sc.notes == kParam);
+          sc.original_length == 1000 && sc.notes == "n=210:250:-900:100:50:100:0");
 
     model::ReplicationUpdate u;
     CHECK(r.doc->undo(u, err));
@@ -269,6 +269,79 @@ int test_apply_writes_copy_and_sidecar_one_undo() {
 // O5: tuned audio is never tuned again. The second edit reads the take the
 // sidecar names, renders into the next number, and its sidecar still names
 // the take.
+// The region is trimmed, then split, after the Apply: it plays the copy
+// from another source_offset. The next edit must still read the original at
+// the frames the region plays (sidecar start + the region's offset in the
+// copy), and the new sidecar keeps the notes in the new copy's frames.
+int test_trimmed_and_split_after_apply() {
+    Rig r;
+    CHECK(make_rig(r, "test_tune_trimmed"));
+    FakePlanner planner;
+    pitch::FakeContourShifter shifter;
+    TuneServices sv{planner, shifter, plenty, write_ok};
+    std::vector<model::ReplicationUpdate> updates;
+    std::string err;
+    CHECK(render_tune(*r.doc, *r.session, r.cfg.dir, request(r), sv, updates, err));
+    model::ReplicationUpdate u;
+    model::TrimRegion trim;
+    trim.playlist = r.doc->current().edit->tracks[0]->active_playlist;
+    trim.region = r.region;
+    trim.edge = model::Edge::Start;
+    trim.to = 150;
+    CHECK(r.doc->apply(trim, u, err));
+    const model::Region* g = region_of(r);
+    CHECK(g->position == 150 && g->length == 250 && g->source_offset == 250);
+
+    // Region frame 10 is copy frame 260, original frame 260.
+    CHECK(render_tune(*r.doc, *r.session, r.cfg.dir, request(r, kParam, 150, 400), sv, updates, err));
+    CHECK(planner.analysed.size() == 2 && mono_is_take(planner.analysed[1]));
+    CHECK(planner.edits[1].notes[0].start == 260 && planner.edits[1].notes[0].end == 300);
+    pitch::TuneSidecar sc;
+    CHECK(read_sidecar(r.audio + "/Audio 1_pitch_02.tune.json", sc));
+    CHECK(sc.original_start == 0 && sc.notes == "n=260:300:-900:100:50:100:0");
+    g = region_of(r);
+    CHECK(g->source_offset == 250 && g->length == 250);
+
+    model::SplitRegion split;
+    split.playlist = trim.playlist;
+    split.region = r.region;
+    split.at = 300;
+    split.new_right_id = r.doc->current().next_id;
+    CHECK(r.doc->apply(split, u, err));
+    r.region = split.new_right_id;
+    g = region_of(r);
+    CHECK(g != nullptr && g->position == 300 && g->source_offset == 400 && g->length == 100);
+    CHECK(render_tune(*r.doc, *r.session, r.cfg.dir,
+                      request(r, "n=0:40:-700:100:50:100:0", 300, 400), sv, updates, err));
+    CHECK(planner.edits[2].notes[0].start == 400 && planner.edits[2].notes[0].end == 440);
+    CHECK(read_sidecar(r.audio + "/Audio 1_pitch_03.tune.json", sc));
+    CHECK(sc.original_path == "Audio Files/take.wav" && sc.notes == "n=400:440:-700:100:50:100:0");
+    return 0;
+}
+
+// A sidecar naming a file outside the session is not followed.
+int test_sidecar_outside_the_session_is_refused() {
+    Rig r;
+    CHECK(make_rig(r, "test_tune_outside"));
+    FakePlanner planner;
+    pitch::FakeContourShifter shifter;
+    TuneServices sv{planner, shifter, plenty, write_ok};
+    std::vector<model::ReplicationUpdate> updates;
+    std::string err;
+    CHECK(render_tune(*r.doc, *r.session, r.cfg.dir, request(r), sv, updates, err));
+    const std::string sidecar = r.audio + "/Audio 1_pitch_01.tune.json";
+    std::string text = slurp(sidecar);
+    const std::size_t at = text.find("Audio Files/take.wav");
+    CHECK(at != std::string::npos);
+    text.replace(at, 20, "../../elsewhere.wav");
+    std::ofstream(sidecar, std::ios::binary | std::ios::trunc) << text;
+    updates.clear();
+    CHECK(!render_tune(*r.doc, *r.session, r.cfg.dir, request(r), sv, updates, err));
+    CHECK(err.find("not inside the session folder") != std::string::npos && updates.empty());
+    CHECK(planner.analysed.size() == 1);
+    return 0;
+}
+
 int test_second_apply_reads_the_original() {
     Rig r;
     CHECK(make_rig(r, "test_tune_reedit"));
@@ -288,7 +361,7 @@ int test_second_apply_reads_the_original() {
     CHECK(g->source_offset == 200 && g->length == 300);
     pitch::TuneSidecar sc;
     CHECK(read_sidecar(r.audio + "/Audio 1_pitch_02.tune.json", sc));
-    CHECK(sc.original_path == "Audio Files/take.wav" && sc.notes == second);
+    CHECK(sc.original_path == "Audio Files/take.wav" && sc.notes == "n=220:280:-800:50:50:100:0");
     CHECK(slurp(r.take) == before);
     return 0;
 }
@@ -402,6 +475,8 @@ int main() {
     failed += test_parse();
     failed += test_apply_writes_copy_and_sidecar_one_undo();
     failed += test_second_apply_reads_the_original();
+    failed += test_trimmed_and_split_after_apply();
+    failed += test_sidecar_outside_the_session_is_refused();
     failed += test_refusals_leave_nothing();
     failed += test_broken_sidecar_refuses_the_reedit();
     failed += test_take_open_refused();

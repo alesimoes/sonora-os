@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // The tune verb's real services: common/pitch's analysis, target contour and
-// TD-PSOLA, the disk.
+// LP-PSOLA, the disk.
 #include "sonora/pitch/target_contour.h"
 #include "sonora/tune_render.h"
 

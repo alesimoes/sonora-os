@@ -90,6 +90,41 @@ int test_read_refusals() {
     return 0;
 }
 
+// A hand-edited sidecar must not point the editor, or the unused-audio
+// scan, at a file outside the session folder.
+int test_path_stays_in_the_session() {
+    const std::string notes = R"(, "notes": "n=0:5:0:100:50:100:0"})";
+    const auto with = [&](const std::string& path) {
+        return R"({"schema": 1, "original": {"path": ")" + path +
+               R"(", "start": 0, "length": 10})" + notes;
+    };
+    for (const char* bad : {"/home/x/take.wav", "../other/Audio Files/take.wav",
+                            "Audio Files/../../take.wav", "Audio Files/..", "C:/take.wav",
+                            "\\\\server\\take.wav", "Audio Files\\\\..\\\\take.wav"}) {
+        CHECK(refused_with(with(bad), "not inside the session folder"));
+        TuneSidecar s = sample();
+        s.original_path = bad;
+        std::string text, why;
+        CHECK(!write_tune_sidecar(s, text, why) && text.empty());
+    }
+    TuneSidecar good;
+    std::string why;
+    CHECK(read_tune_sidecar(with("Audio Files/..take.wav"), good, why));
+    CHECK(tune_sidecar_path_ok("Audio Files/take.wav") && !tune_sidecar_path_ok(""));
+    return 0;
+}
+
+// Note frames count from `start`; one past `length` belongs to no copy.
+int test_notes_inside_the_copy() {
+    CHECK(refused_with(R"({"schema": 1, "original": {"path": "a.wav", "start": 100, "length": 10}, "notes": "n=0:11:0:100:50:100:0"})",
+                       "past the original's 10 frames"));
+    TuneSidecar s = sample();
+    s.original_length = 9000;
+    std::string text, why;
+    CHECK(!write_tune_sidecar(s, text, why) && why.find("9600") != std::string::npos);
+    return 0;
+}
+
 int test_name() {
     CHECK(tune_sidecar_name("Audio Files/Vox_pitch_03.wav") == "Audio Files/Vox_pitch_03.tune.json");
     CHECK(tune_sidecar_name("take.aif") == "take.aif.tune.json");
@@ -102,6 +137,8 @@ int main() {
     if (int r = test_round_trip()) return r;
     if (int r = test_write_refuses_what_read_would()) return r;
     if (int r = test_read_refusals()) return r;
+    if (int r = test_path_stays_in_the_session()) return r;
+    if (int r = test_notes_inside_the_copy()) return r;
     if (int r = test_name()) return r;
     std::puts("pitch_tune_sidecar ok");
     return 0;

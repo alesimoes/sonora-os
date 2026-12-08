@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The editor's render seam (ADR-0360 section 4): one pitch-synchronous pass
-// over the whole region along per-frame curves. The real one is TD-PSOLA
-// (PsolaContourShifter, slice D3, src/psola_render.cpp); FakeContourShifter
+// over the whole region along per-frame curves. The real one is LP-PSOLA,
+// TD-PSOLA's marks and windows on the linear-prediction residual
+// (PsolaContourShifter, src/psola_render.cpp); FakeContourShifter
 // applies only the gain curve and records the call. Offline only: never
 // called from `process`.
 //
@@ -112,10 +113,12 @@ private:
     std::string refusal_;
 };
 
-// TD-PSOLA (Moulines and Charpentier 1990), offline: synthesis marks along
-// the target period, each taking the grain of the nearest analysis mark
-// (two-period window scaled to the local period), the formant ratio
-// resampling the grain, the gain ramped. Slice D3.
+// LP-PSOLA (Moulines and Charpentier 1990, section 4), offline: synthesis
+// marks along the target period, each taking the grain of the nearest
+// analysis mark (two-period window scaled to the local period) cut from the
+// linear-prediction residual and filtered back by the same all-pole model,
+// so the envelope stays put; the formant ratio reads that model on a
+// stretched frequency axis; the gain is ramped. ADR-0360 section 4.
 class PsolaContourShifter : public ContourShifter {
 public:
     bool render(const Planar& input, uint32_t rate, const PitchMarks& marks,

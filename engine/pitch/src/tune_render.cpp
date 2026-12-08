@@ -303,7 +303,9 @@ bool render_tune(model::Document& document, const Session& session, const std::s
     sc.original_path = original.path;
     sc.original_start = static_cast<std::uint64_t>(s0);
     sc.original_length = static_cast<std::uint64_t>(total);
-    sc.notes = rq.param.empty() ? api::format_tune_param(rq.spec) : rq.param;
+    // In the copy's frames, not the region's: a later trim or split moves the
+    // region's start, never the copy's.
+    sc.notes = api::format_tune_param(spec);
     std::string text;
     if (!pitch::write_tune_sidecar(sc, text, why) || !sv.write_sidecar(sidecar_full, text, why)) {
         return abandon("cannot write the edit list beside " + file + ": " + why);

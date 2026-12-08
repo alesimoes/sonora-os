@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/ui_pitch/take_source.h"
 
+#include <algorithm>
 #include <filesystem>
 #include <fstream>
 #include <sstream>
@@ -26,6 +27,22 @@ bool inside_session(const std::string& relative) {
         if (part == "..") return false;
     }
     return true;
+}
+
+// The sidecar's notes count from the copy's first frame; the editor's count
+// from the region's. A note the trim cut keeps the part still heard.
+std::vector<api::TuneNote> saved_in_region(const std::vector<api::TuneNote>& notes,
+                                           uint64_t offset, uint64_t length) {
+    std::vector<api::TuneNote> out;
+    for (api::TuneNote n : notes) {
+        const uint64_t from = std::max(n.start, offset);
+        const uint64_t to = std::min(n.end, offset + length);
+        if (from >= to) continue;
+        n.start = from - offset;
+        n.end = to - offset;
+        out.push_back(n);
+    }
+    return out;
 }
 
 }  // namespace
@@ -76,11 +93,18 @@ bool resolve_take(const std::string& session_dir, const std::string& source_path
               "edit this vocal again.";
         return false;
     }
+    // The region plays copy frames source_offset.., and copy frame f is
+    // original frame start + f: the editor analyses what the region plays,
+    // whatever it was trimmed or split to after the Apply.
+    if (source_offset + length > sidecar.original_length) {
+        why = "This region plays past the end of its tuned copy (" + name +
+              "). Undo the tune to edit the take.";
+        return false;
+    }
     got.path = sidecar.original_path;
-    got.start = sidecar.original_start;
-    got.length = sidecar.original_length;
+    got.start = sidecar.original_start + source_offset;
     got.tuned = true;
-    got.saved = std::move(sidecar.spec.notes);
+    got.saved = saved_in_region(sidecar.spec.notes, source_offset, length);
     out = std::move(got);
     return true;
 }

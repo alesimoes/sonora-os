@@ -10,7 +10,9 @@
 // sidecar names the take it came from; the next edit reads that take, never
 // the copy, so artefacts never compound. The sidecar's `start` and `length`
 // are the original's frames the copy holds: copy frame f is original frame
-// start + f, whatever the region was trimmed to since.
+// start + f, whatever the region was trimmed to since. Its notes are in copy
+// frames for the same reason; the editor subtracts the region's
+// source_offset to place them.
 //
 // Control thread only: whole files are read and written, memory allocated.
 #pragma once
@@ -39,7 +41,8 @@ struct TuneRenderRequest {
     // within it. Note frames are relative to the region's start.
     model::Frames from = 0;
     model::Frames to = 0;
-    // The PARAM as received, kept in the sidecar; empty: the spec, printed.
+    // The PARAM as received; only its size is used (the disk-room check).
+    // The sidecar keeps the spec printed in the copy's frames.
     std::string param;
     api::TuneSpec spec;
 };
@@ -92,7 +95,7 @@ bool render_tune(model::Document& document, const Session& session,
                  TuneServices& services, std::vector<model::ReplicationUpdate>& updates,
                  std::string& error);
 
-// sample.edit's entry: common/pitch's analysis and TD-PSOLA, the disk.
+// sample.edit's entry: common/pitch's analysis and LP-PSOLA, the disk.
 bool tune_sample_edit(model::Document& document, const Session& session,
                       const std::string& session_dir, const TuneRenderRequest& request,
                       std::vector<model::ReplicationUpdate>& updates, std::string& error);

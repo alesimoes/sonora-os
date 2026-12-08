@@ -34,10 +34,45 @@ bool read_text(const json::Value& obj, const char* key, std::string& out, std::s
     return true;
 }
 
+// The original lives in the session folder and is named from it: an absolute
+// path or a step out would let a hand-edited sidecar make the editor read, and
+// Remove Unused Audio keep, a file that is not the session's.
+bool session_relative(const std::string& path) {
+    if (path.empty() || path[0] == '/' || path[0] == '\\') return false;
+    if (path.size() >= 2 && path[1] == ':') return false;
+    std::size_t from = 0;
+    while (from <= path.size()) {
+        std::size_t to = path.find_first_of("/\\", from);
+        if (to == std::string::npos) to = path.size();
+        if (to - from == 2 && path.compare(from, 2, "..") == 0) return false;
+        from = to + 1;
+    }
+    return true;
+}
+
+bool refuse_path(std::string& why, const std::string& path) {
+    return refuse(why, "the original path '" + path + "' is not inside the session folder");
+}
+
+// Note frames count from `start`: they then stay put whatever the region
+// playing the copy is trimmed or split to later.
+bool notes_inside(const api::TuneSpec& spec, uint64_t length, std::string& why) {
+    for (const api::TuneNote& n : spec.notes) {
+        if (n.end > length) {
+            return refuse(why, "a note ends at frame " + std::to_string(n.end) +
+                                   ", past the original's " + std::to_string(length) + " frames");
+        }
+    }
+    return true;
+}
+
 }  // namespace
+
+bool tune_sidecar_path_ok(const std::string& path) { return session_relative(path); }
 
 bool write_tune_sidecar(const TuneSidecar& sidecar, std::string& text, std::string& why) {
     if (sidecar.original_path.empty()) return refuse(why, "no original path");
+    if (!session_relative(sidecar.original_path)) return refuse_path(why, sidecar.original_path);
     if (!json::valid_utf8(sidecar.original_path)) return refuse(why, "the original path is not UTF-8");
     if (sidecar.original_length == 0) return refuse(why, "the original has no frames");
     if (sidecar.original_start > uint64_t(INT64_MAX) || sidecar.original_length > uint64_t(INT64_MAX)) {
@@ -45,6 +80,7 @@ bool write_tune_sidecar(const TuneSidecar& sidecar, std::string& text, std::stri
     }
     api::TuneSpec spec;
     if (!api::parse_tune_param(sidecar.notes, spec, why)) return false;
+    if (!notes_inside(spec, sidecar.original_length, why)) return false;
 
     json::Value original = json::Value::object();
     original.set("path", json::Value::string(sidecar.original_path));
@@ -83,8 +119,10 @@ bool read_tune_sidecar(const std::string& text, TuneSidecar& out, std::string& w
         return false;
     }
     if (got.original_length == 0) return refuse(why, "the original has no frames");
+    if (!session_relative(got.original_path)) return refuse_path(why, got.original_path);
     std::string notes_why;
     if (!api::parse_tune_param(got.notes, got.spec, notes_why)) return refuse(why, notes_why);
+    if (!notes_inside(got.spec, got.original_length, why)) return false;
     out = std::move(got);
     return true;
 }
