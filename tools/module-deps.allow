@@ -33,6 +33,8 @@ common/model -> common/base
 common/stretch -> common/model
 common/model -> common/json
 common/model -> common/midi
+# ADR-0360 section 6: the tune sidecar's JSON text.
+common/pitch -> common/json
 common/pitch -> common/model
 common/pitch -> contracts/api
 common/platform -> common/base
