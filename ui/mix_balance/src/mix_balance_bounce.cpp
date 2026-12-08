@@ -18,7 +18,7 @@ constexpr const char* kCannot = "Mix Balance could not render the tracks: ";
 std::string prefader_argument(const std::string& track_id) {
     api::BounceOptions o;
     o.source.kind = api::BounceSourceKind::Tracks;
-    o.source.ids = {std::strtoull(track_id.c_str(), nullptr, 10)};
+    o.source.ids = {static_cast<std::uint64_t>(std::strtoull(track_id.c_str(), nullptr, 10))};
     o.pre_fader = true;
     // Float, undithered: the analyser measures the signal, not a delivery.
     o.file = api::BounceFile::Wav;
