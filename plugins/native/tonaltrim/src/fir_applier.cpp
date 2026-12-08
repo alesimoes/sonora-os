@@ -39,6 +39,8 @@ bool FirApplier::prepare(double rate, std::uint32_t taps, std::uint32_t conv_n, 
     }
     design_spec_.assign(grid, {});
     design_imp_.assign(taps, 0.0);
+    trim_db_.assign(grid, 0.0);
+    low_bins_ = low_checks_ = 0;
     padded_.assign(conv_n, 0.0);
     x_spec_.assign(conv_n / 2 + 1, {});
     y_spec_.assign(conv_n / 2 + 1, {});
@@ -102,6 +104,8 @@ void FirApplier::curve(const std::array<double, kBands>& db) noexcept SONORA_RT 
 
 void FirApplier::design_once(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT {
     curve(db);
+    for (std::uint32_t k = 0; k < low_bins_; ++k)
+        if (trim_db_[k] != 0.0) grid_db_[k] = std::max(grid_db_[k] + trim_db_[k], trim_floor_db_);
     for (std::size_t k = 0; k < grid_db_.size(); ++k)
         design_spec_[k] = {std::pow(10.0, grid_db_[k] / 20.0), 0.0};
     design_fft_.inverse(design_spec_.data(), design_imp_.data());
@@ -119,13 +123,17 @@ void FirApplier::design(const std::array<double, kBands>& db, std::complex<doubl
     double limit = 0.0;
     for (double g : db) limit = std::max(limit, std::fabs(g));
     std::array<double, kBands> scaled = db;
+    std::fill(trim_db_.begin(), trim_db_.end(), 0.0);
+    // The guard's cuts stay inside the curve's own +-limit, so the ceiling
+    // check below is not tripped by them.
+    trim_floor_db_ = -limit;
     // The window's ripple can lift a sharp curve (a +-3 dB zigzag) past
     // its own band values by ~0.0004 dB. The ceiling is on what is
     // applied, so when the realised response (on the conv_n grid, 2x
     // oversampled against the taps) leaves +-limit, the curve is scaled
     // down by the overshoot and redesigned; bounded, and rare.
     for (int pass = 0; pass < 4; ++pass) {
-        design_once(scaled, out);
+        design_guarded(scaled, out);
         if (limit <= 0.0) return;
         double peak2 = 1.0, floor2 = 1.0;
         for (std::uint32_t k = 0; k <= conv_n_ / 2; ++k) {

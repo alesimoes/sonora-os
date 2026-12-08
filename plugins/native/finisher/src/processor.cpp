@@ -5,12 +5,14 @@
 #include <cmath>
 #include <cstdint>
 #include <string>
+#include <vector>
 
 #include "param_tables.h"
 #include "sonora/dsp/smoothing.h"
 #include "sonora/finisher/ceiling.h"
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
+#include "sonora/finisher/low_cut.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/finisher/profile.h"
 #include "sonora/native/finisher.h"
@@ -111,6 +113,9 @@ protected:
         // it delays dry and wet alike, and the gain is applied before it.
         if (!level_.prepare(sample_rate(), channels(), max_frames(), core_.latency())) return false;
         level_mix_ = smoother(level_match_index()).current();
+        if (!low_cut_.prepare(sample_rate(), channels())) return false;
+        for (auto& b : cut_) b.assign(max_frames(), 0.0f);
+        low_cut_.reset(value(low_cut_index()) > 0.5f, smoother(low_cut_index() + 1).current());
         morph_.set_ramp_samples(static_cast<std::uint32_t>(kProfileGlideMs * 0.001 * sample_rate()));
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
@@ -127,6 +132,8 @@ protected:
     // and sounded unlike one prepared with the same values (the bundle
     // driver's options, setup and state scenarios; test_reprepare).
     void on_param(std::uint32_t index, bool jump) noexcept SONORA_RT override {
+        if (jump && (index == low_cut_index() || index == low_cut_index() + 1))
+            low_cut_.reset(value(low_cut_index()) > 0.5f, value(low_cut_index() + 1));
         if (!jump || (index != kProfile && index != kTarget)) return;
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
@@ -135,6 +142,7 @@ protected:
 
     void on_reset() noexcept override {
         core_.reset();
+        low_cut_.reset(value(low_cut_index()) > 0.5f, smoother(low_cut_index() + 1).current());
         match_.reset();
         level_.reset();
         if (master()) guard_.reset();
@@ -167,9 +175,16 @@ protected:
         if (master())
             for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeilingDbtp}) smoother(i).advance(frames);
         advance_profile(frames);
+        // The Low Cut first, so the corrector never learns from what it
+        // removes, and the level match compares against the cut input: the
+        // cut is a choice, not a loss to make up.
+        const std::uint32_t lc = low_cut_index();
+        low_cut_.set(value(lc) > 0.5f, smoother(lc + 1).advance(frames), frames);
+        float* cut[2] = {cut_[0].data(), cut_[channels() > 1 ? 1 : 0].data()};
+        low_cut_.process(in, cut, frames);
         core_.set_params(current_params());
-        core_.process(in, out, frames);
-        apply_level_match(in, out, frames);
+        core_.process(cut, out, frames);
+        apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
         if (master()) apply_guard(out, frames);
     }
@@ -257,6 +272,8 @@ private:
     }
 
     std::uint32_t level_match_index() const noexcept { return master() ? kLevelMatch : kTrackLevelMatch; }
+    // The switch; its frequency is the next index in both tables.
+    std::uint32_t low_cut_index() const noexcept { return master() ? kLowCut : kTrackLowCut; }
 
     void apply_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
         const std::uint32_t chs = channels();
@@ -303,6 +320,8 @@ private:
     double match_mix_ = 0.0;
     finisher::LoudnessMatch level_;
     double level_mix_ = 0.0;
+    finisher::LowCut low_cut_;
+    std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;
     std::atomic<bool> has_file_{false};  // set by load() (control thread), read in render()

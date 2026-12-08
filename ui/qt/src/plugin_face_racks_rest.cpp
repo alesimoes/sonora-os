@@ -95,6 +95,8 @@ std::vector<FaceRack> rest_racks() {
           big("dynamics", "DYNAMICS"), wheel("profile", "PROFILE", profiles_master),
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), small("width", "WIDTH"),
           small("ambience", "AMBIENCE"), small("balance", "BALANCE"),
+          // The input's high-pass, next to the balance (ADR-0356 section 10).
+          toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
           // Two level matches, two names (ADR-0356 decision 7): the A/B button's
           // and the running one. The ceiling reads in dBTP, true peak.
           toggle("match", "A/B MATCH", 2), toggle("level_match", "LEVEL MATCH", 2),
@@ -107,6 +109,7 @@ std::vector<FaceRack> rest_racks() {
           big("dynamics", "DYNAMICS"),
           wheel("profile", "PROFILE", {"VOCAL", "E-GUITAR", "A-GUITAR", "BASS", "DRUMS", "KEYS", "STRINGS"}),
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"),
+          toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
           toggle("match", "A/B MATCH"), toggle("level_match", "LEVEL MATCH"),
           select("target", "TARGET", {"PROFILE", "FILE"})}},
     };

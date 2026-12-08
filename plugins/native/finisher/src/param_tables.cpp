@@ -62,6 +62,12 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {"level_match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 50.0f, true, false, false, \
      "%.0f", nullptr, 0, 0.0f}
 
+// ADR-0356 section 10: no absent_value, so a state saved before them opens
+// with the cut on at 30 Hz, as the owner asked.
+#define FIN_LOW_CUT_PARAMS                                                                          \
+    FIN_TOGGLE("low_cut", "Low cut", 1.0f),                                                         \
+    FIN_PARAM("low_cut_hz", "Low cut frequency", Unit::Hertz, Taper::Log, 20.0f, 120.0f, 30.0f, "%.0f Hz")
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -77,11 +83,13 @@ const ParamInfo kMasterParams[kMasterCount] = {
     // (clamped to -3..0), ADR-0356 decision 12; a new instance is -1 dBTP.
     {"ceiling_dbtp", "True-peak ceiling", Unit::Decibel, Taper::Linear, -3.0f, 0.0f, -1.0f, 50.0f, true, false,
      false, "%.1f dBTP", nullptr, 0, std::numeric_limits<float>::quiet_NaN(), "ceiling"},
+    FIN_LOW_CUT_PARAMS,
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
     FIN_COMMON(kTrackProfiles, kTrackProfileCount),
     FIN_LEVEL_MATCH_PARAM,
+    FIN_LOW_CUT_PARAMS,
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 2,
@@ -97,6 +105,7 @@ const ParamHint kMasterHints[] = {
     {"ceiling_dbtp", "dynamics", Widget::Knob, nullptr},
     {"level_match", "ab", Widget::Switch, nullptr}, {"width", "stereo", Widget::Knob, nullptr},
     {"ambience", "stereo", Widget::Knob, nullptr},  {"balance", "stereo", Widget::Knob, nullptr},
+    {"low_cut", "balance", Widget::Switch, nullptr}, {"low_cut_hz", "balance", Widget::Knob, nullptr},
     {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
     {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
 };
@@ -108,6 +117,7 @@ const ParamHint kTrackHints[] = {
     {"dynamics", "dynamics", Widget::Knob, nullptr}, {"profile", "target", Widget::Choice, nullptr},
     {"target", "target", Widget::Choice, nullptr},  {"match", "ab", Widget::Switch, nullptr},
     {"level_match", "ab", Widget::Switch, nullptr},
+    {"low_cut", "balance", Widget::Switch, nullptr}, {"low_cut_hz", "balance", Widget::Knob, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output

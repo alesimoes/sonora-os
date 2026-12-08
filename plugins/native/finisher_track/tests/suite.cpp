@@ -17,9 +17,9 @@ namespace {
 
 using namespace finisher_checks;
 
-const Config kOff = {{"depth", 0.0f}, {"open", 0.0f}, {"dynamics", 0.0f}};
+const Config kOff = {{"depth", 0.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"low_cut", 0.0f}};
 // Level match off wherever a test reads the stages' own gain.
-const Config kSpectralOnly = {{"depth", 100.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"level_match", 0.0f}};
+const Config kSpectralOnly = {{"depth", 100.0f}, {"open", 0.0f}, {"dynamics", 0.0f}, {"level_match", 0.0f}, {"low_cut", 0.0f}};
 
 // One curve on both channels: a source panned hard left comes out with
 // nothing on the right, and a mono source stays mono.

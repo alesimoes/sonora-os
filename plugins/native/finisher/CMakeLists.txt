@@ -13,6 +13,7 @@ add_library(sonora_native_finisher_core STATIC
   src/stages.cpp
   src/ceiling.cpp
   src/loudness_match.cpp
+  src/low_cut.cpp
   src/core.cpp)
 target_include_directories(sonora_native_finisher_core PUBLIC include)
 target_link_libraries(sonora_native_finisher_core PUBLIC sonora_native_tonaltrim_core sonora_dsp)
@@ -46,7 +47,7 @@ target_link_libraries(sonora_native_finisher
 # sonora_label_module_tests(plugins/native native). The signal helpers and
 # CHECK macros are Tonal Trim's.
 set(_finisher_test_includes ${CMAKE_CURRENT_SOURCE_DIR}/tests ${CMAKE_CURRENT_SOURCE_DIR}/../tonaltrim/tests)
-foreach(_t spectral balance open stereo dynamics determinism level nonfinite)
+foreach(_t spectral balance open stereo dynamics determinism level nonfinite low_cut)
   add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
   target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher_core)
@@ -97,6 +98,12 @@ add_executable(test_native_finisher_reprepare tests/test_reprepare.cpp)
 target_include_directories(test_native_finisher_reprepare PRIVATE ${_finisher_test_includes})
 target_link_libraries(test_native_finisher_reprepare PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_reprepare COMMAND test_native_finisher_reprepare)
+
+# No boost below 60 Hz, every profile, both variants (ADR-0356 section 9).
+add_executable(test_native_finisher_sub_guard tests/test_sub_guard.cpp)
+target_include_directories(test_native_finisher_sub_guard PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_sub_guard PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_sub_guard COMMAND test_native_finisher_sub_guard)
 
 # Target on File with no file loaded is the profile, fresh or switched live.
 add_executable(test_native_finisher_target_file tests/test_target_file.cpp)

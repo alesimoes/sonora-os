@@ -67,8 +67,15 @@ enum : std::uint32_t {
     // the Master's indices must not move.
     kLevelMatch,            // toggle: the output follows the input's loudness (default on)
     kCeilingDbtp,           // dBTP: the true-peak ceiling, the chain's last stage
+    // Appended by ADR-0356 section 10 (owner 2026-12-08): the input's
+    // high-pass. Absent from a saved state, they take their defaults (on,
+    // 30 Hz): the owner wants the cut in every mix, old ones included.
+    kLowCut,                // toggle: the Low Cut (default on)
+    kLowCutHz,              // Hz: its corner, 20-120 (default 30)
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
+    kTrackLowCut,                     // Track only: the same `low_cut`
+    kTrackLowCutHz,                   // Track only: the same `low_cut_hz`
     kTrackCount,
 };
 }  // namespace finisher_params

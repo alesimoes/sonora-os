@@ -51,6 +51,16 @@ public:
     double magnitude_at(std::uint32_t slot, double hz) const noexcept;
     std::uint32_t taps() const noexcept { return taps_; }
 
+    // Optional, after prepare() (allocates): from then on the REALISED
+    // response stays at or under 0 dB (kLowGuardTolDb) from DC to zero_hz,
+    // whatever the band gains ask; cuts pass. A window-method FIR resolves
+    // about four of its bins (rate / taps each), so a boost asked at 81 or
+    // 142 Hz spreads down to DC however the bands are clamped; the guard
+    // measures the designed response there and cuts the design grid's
+    // lowest points until it holds (the Finisher, ADR-0356 section 9).
+    // Tonal Trim never calls it and designs exactly as before.
+    bool limit_low_boost(double zero_hz);
+
 private:
     struct Slot {
         std::array<double, kBands> cur_db{};
@@ -62,6 +72,10 @@ private:
     void design(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
     void design_once(const std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
     void curve(const std::array<double, kBands>& db) noexcept SONORA_RT;
+    // fir_low_guard.cpp: design_once() under the low guard; may lower db's
+    // low positive bands when trimming the grid is not enough.
+    void design_guarded(std::array<double, kBands>& db, std::complex<double>* out) noexcept SONORA_RT;
+    double low_overshoot_db() const noexcept SONORA_RT;
     void filter(const std::complex<double>* h, double* y) noexcept SONORA_RT;
 
     double rate_ = 48000.0;
@@ -82,6 +96,15 @@ private:
     std::vector<std::complex<double>> y_spec_;
     std::vector<double> y_old_, y_new_;
     std::array<Slot, kMaxSlots> slots_;
+    // The low guard (limit_low_boost): off while low_checks_ == 0.
+    std::vector<double> trim_db_;  // per design-grid point, added to the curve
+    double trim_floor_db_ = 0.0;   // no trimmed point goes under it
+    std::uint32_t low_bins_ = 0;   // design-grid points at or under zero_hz
+    std::uint32_t low_checks_ = 0;
+    double shrink_below_hz_ = 0.0;
+    std::vector<double> low_cos_, low_sin_;  // low_checks_ x taps
 };
+
+inline constexpr double kLowGuardTolDb = 0.01;
 
 }  // namespace sonora::tonaltrim

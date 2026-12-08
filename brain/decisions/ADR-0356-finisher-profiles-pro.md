@@ -364,3 +364,68 @@ against the mids (Balanced -5.8 -> -2.5 dB, Rock -7.1 -> -3.8, Warm -9.8 ->
 -1.1), and about 5.3 dB at 4 kHz. The golden renders were regenerated (the
 default is Balanced, whose curve changed); the PR lists the suites that ran
 and the ones that did not.
+
+## 9. No boost under 60 Hz (owner, 2026-12-08)
+
+Owner: the Finisher "is adding frequencies that should be low by default,
+like 20 Hz, 30 Hz, up to about 60 Hz". Decision: **no boost at all under
+60 Hz**, in any profile, setting, target (Profile or a loaded File) and
+variant (Master and Track), on the Mid and on the Side; the allowed boost
+rises gently from 0 dB at 60 Hz to the Range at 100 Hz (the square of the
+log-frequency position times the Range: +2.1 dB at 81 Hz with Range 6).
+Cuts pass everywhere. Parameter and plugin ids, the state version and the
+data files are unchanged.
+
+Causes, in the order they mattered:
+1. the 81 Hz band (in range for every profile; Electronic also keeps the
+   30 Hz one) was boosted by up to the Range whenever the mix had less low
+   end than the target, and the monotone curve between the 30 Hz point and
+   it put about half of that at 50 Hz;
+2. the window-method FIR (1024 taps on the Master, 256 on the Track)
+   smooths the asked curve by its window's main lobe, four bins wide (190
+   and 750 Hz), so a boost at 81-215 Hz reached DC however the bands were
+   clamped. Clamping bands alone cannot keep the realised response under
+   0 dB down there.
+
+Fix: the core clamps every band's boost to the ceiling above
+(`low_boost_ceiling_db`, config.h), and the FIR applier gets an optional
+low guard (`FirApplier::limit_low_boost`, Tonal Trim's own designs are
+unchanged): after each design it evaluates the realised response every
+10 Hz from DC to 60 Hz and, while it exceeds 0 dB by more than 0.01 dB,
+cuts the design grid's points at or under 60 Hz (never under the curve's
+own -limit, so the Range ceiling holds); if that is not enough, the leaking
+low boosts are halved, at last removed. Bounded passes, no allocation, on
+the design path that already ran.
+
+Level match (decision 1) stays a broadband loudness gain: it moves 20 Hz
+with every other frequency and is not a sub boost; the test measures the
+core, before it.
+
+Measured (`test_native_finisher_sub_guard`, Linux x86-64, GCC Release,
+48 kHz, Live): see the table the PR carries for the before and after
+gains at 20/30/40/60/80 Hz on the owner's mix (private, not in the tree)
+and on pink and bass-light synthetic signals.
+
+## 10. Low Cut, on by default (owner, 2026-12-08)
+
+Owner: "the Finisher should have this cut in it, a button that turns on
+low cut and selects the frequency where the cut starts". Both variants get
+two parameters, appended after every existing one (ids, order, UIDs and the
+state version unchanged): `low_cut` (toggle, default **on**) and
+`low_cut_hz` (20-120 Hz, log taper, default 30 Hz). They have no
+`absent_value`: a session saved before them opens with the cut on at
+30 Hz, because the owner wants it by default in every mix.
+
+The block (`finisher/low_cut.h`) is a 4th-order (24 dB/octave) Butterworth
+high-pass at the processor's input, before the corrector (which then never
+learns from or corrects what is removed) and before the level match's dry
+(the cut is a choice, not a loss to make up). Two trapezoidal SVF sections
+(Zavalishin 2012) from `design_matched`; the coefficients ramp per sample
+over each block towards the smoothed frequency, and the switch crossfades
+filtered and unfiltered over 20 ms with the filter always running, so
+neither a sweep nor a toggle clicks. Minimum phase: no latency, reported
+latency unchanged. On the faceplates the switch and the frequency sit next
+to the balance controls (Master) and after the limits (Track).
+`test_native_finisher_low_cut` holds the response (-3.01 dB at the corner,
+<= -23 dB an octave under it, flat three octaves above, at 20-120 Hz and
+44.1/48/96 kHz), the identity when off and the no-click bar.

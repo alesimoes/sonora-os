@@ -155,6 +155,22 @@
       "default": "on",
       "what": "Keeps the output as loud as the input (BS.1770 short-term loudness, at most 1 dB per second, plus or minus 6 dB), so a profile is judged on its sound and not on being louder. A state saved before it existed opens with it off.",
       "tips": ""
+    },
+    {
+      "key": "low_cut",
+      "label": "Low cut",
+      "range": "off, on",
+      "default": "on",
+      "what": "A 24 dB/octave high-pass at the input, before everything else, so the subsonic rumble is neither kept nor corrected. On by default, also in a mix saved before it existed.",
+      "tips": ""
+    },
+    {
+      "key": "low_cut_hz",
+      "label": "Low cut frequency",
+      "range": "20 to 120 Hz",
+      "default": "30 Hz",
+      "what": "Where the Low cut starts (-3 dB). Sweeps and switches without a click.",
+      "tips": ""
     }
   ],
   "technical": [
