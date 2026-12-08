@@ -18,6 +18,8 @@ MenuPopup {
     // AS Loudness (ADR-0354): toggled by its Loader's `active`.
     required property var loudnessMonitorLoader
     property var about: null
+    // Listen on Phone (ADR-0361); null, or no helper installed: no row.
+    property var phone: null
 
     // Rows an engine or build does not offer are left out, as before.
     entries: {
@@ -29,6 +31,8 @@ MenuPopup {
         if (interfacesLoader.active)
             windows.push({ name: "setupInterfaces", label: "Interfaces…", action: "interfaces", on: true })
         windows.push({ name: "setupIo", label: "I/O Setup…", action: "io", on: io !== null })
+        if (phone !== null && phone.available)
+            windows.push({ name: "setupPhone", label: "Listen on Phone…", action: "phone", on: true })
         const assistants = []
         if (assistantLoader.active)
             assistants.push({ name: "setupMixAssistant", label: "Mix Assistant…", action: "assistant", on: true })
@@ -57,6 +61,7 @@ MenuPopup {
             else shell.say("I/O Setup is not wired in this window")
             break
         case "about": about.open = true; break
+        case "phone": phone.open = true; break
         }
     }
 }

@@ -87,6 +87,7 @@
 #include "capture.h"
 #include "timeline_document.h"
 #include "about_model.h"
+#include "phone_share_host.h"
 #include "run_modes.h"
 #include "engine_link.h"
 #include "app_options.h"
@@ -886,6 +887,7 @@ int main(int argc, char** argv) {
 #endif
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
     sonora::ui::AboutHost about_host(view.rootObject(), model);
+    sonora::ui::PhoneShareHost phone_share_host(view.rootObject(), a.opt.engine_socket);
     sonora::ui::UnusedMediaHost unused_media_host(view.rootObject(), model, session, router.local());
     // Off and silent until the first-run question is answered (ADR-0344).
     sonora::ui::UpdateHost update_host(view.rootObject(), model, session);
