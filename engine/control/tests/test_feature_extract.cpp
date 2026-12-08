@@ -4,6 +4,7 @@
 // keys are the assistant codec's, pinned by reading its golden file; the
 // values come from the snapshot and the analysis; no media path and no
 // plug-in parameter leaves; an unmeasured strip says measured=false at -200.
+#include <cstddef>
 #include <cstdio>
 #include <fstream>
 #include <memory>
@@ -17,6 +18,9 @@
 using namespace sonora;
 
 namespace {
+
+// The engine's default capacity (--max-tracks); the golden session is far below it.
+constexpr std::size_t kCapacity = 256;
 
 int failures = 0;
 
@@ -182,7 +186,7 @@ void keys_match_the_assistant_golden() {
     const model::Snapshot s = golden_session();
     const MixAnalysis a = vox_measured();
     std::string text, error;
-    CHECK(extract_features_json(s, &a, text, error));
+    CHECK(extract_features_json(s, &a, kCapacity, text, error));
     const json::Value ours = parse(text);
     const json::Value golden = parse(read_file(BUNDLE_GOLDEN));
     CHECK(golden.is_object());
@@ -193,7 +197,7 @@ void values_come_from_the_snapshot_and_analysis() {
     const model::Snapshot s = golden_session();
     const MixAnalysis a = vox_measured();
     std::string text, error;
-    CHECK(extract_features_json(s, &a, text, error));
+    CHECK(extract_features_json(s, &a, kCapacity, text, error));
     const json::Value v = parse(text);
     CHECK(number(v, "base_revision") == 41.0);
     CHECK(number(v, "sample_rate") == 48000.0);
@@ -235,7 +239,7 @@ void no_path_no_parameter_no_uri() {
     const model::Snapshot s = golden_session();
     const MixAnalysis a = vox_measured();
     std::string text, error;
-    CHECK(extract_features_json(s, &a, text, error));
+    CHECK(extract_features_json(s, &a, kCapacity, text, error));
     CHECK(text.find("Audio Files") == std::string::npos);
     CHECK(text.find(".wav") == std::string::npos);
     CHECK(text.find("threshold_secret") == std::string::npos);
@@ -247,7 +251,7 @@ void no_path_no_parameter_no_uri() {
 void nothing_measured_without_analysis() {
     const model::Snapshot s = golden_session();
     std::string text, error;
-    CHECK(extract_features_json(s, nullptr, text, error));
+    CHECK(extract_features_json(s, nullptr, kCapacity, text, error));
     const json::Value v = parse(text);
     for (const json::Value& t : at(v, "tracks")->items()) {
         const json::Value& m = *at(t, "measurements");
@@ -257,6 +261,18 @@ void nothing_measured_without_analysis() {
     }
 }
 
+// ADR-0359: the limit is the engine's capacity, not a constant of its own;
+// MIDI tracks count, since each sits on the engine track at its position.
+void more_tracks_than_the_engine_refused_naming_it() {
+    const model::Snapshot s = golden_session();
+    const std::size_t n = s.edit->tracks.size();
+    std::string text, error;
+    CHECK(extract_features_json(s, nullptr, n, text, error));
+    CHECK(!extract_features_json(s, nullptr, n - 1, text, error));
+    CHECK(error.find("more than the engine's " + std::to_string(n - 1)) != std::string::npos);
+    CHECK(error.find("--max-tracks") != std::string::npos);
+}
+
 }  // namespace
 
 int main() {
@@ -264,6 +280,7 @@ int main() {
     values_come_from_the_snapshot_and_analysis();
     no_path_no_parameter_no_uri();
     nothing_measured_without_analysis();
+    more_tracks_than_the_engine_refused_naming_it();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
         return 1;

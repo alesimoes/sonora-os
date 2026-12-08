@@ -67,9 +67,11 @@ bool MixAssistService::propose(const model::Snapshot& at, const std::string& ses
 }
 
 bool MixAssistService::features(const model::Snapshot& at, const std::string& session_dir,
-                                std::string& reply, std::string& why) {
+                                std::size_t track_capacity, std::string& reply,
+                                std::string& why) {
     const std::shared_ptr<const MeasuredMix> m = measured(at, session_dir);
-    return extract_features_json(at, m != nullptr ? &m->analysis : nullptr, reply, why);
+    return extract_features_json(at, m != nullptr ? &m->analysis : nullptr, track_capacity,
+                                 reply, why);
 }
 
 bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::string& argument,

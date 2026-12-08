@@ -531,9 +531,15 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // ADR-0271: the engine is sized for max_tracks; --tracks is what a new
     // document starts with.
     bool tracks_auto = false;
-    int max_tracks = 128;
+    // ADR-0359 S0: 256, not 512. mlockall makes every pre-sized byte
+    // resident: per track about 3.8 MiB at 48 kHz (2.44 MiB of reader pool,
+    // a 1 MiB capture ring, 320 KiB of loudness histograms), so 512 would
+    // lock ~1.9 GiB of a 4 GB live machine before any audio plays.
+    int max_tracks = 256;
     constexpr int kDefaultTracks = 8;
-    constexpr int kTrackCeiling = 1024;
+    // Not a product limit: a guard against a typo that would try to
+    // pre-size gigabytes. Run-time growth (ADR-0359) removes it.
+    constexpr int kTrackCeiling = 4096;
     // Tracks armed one by one, 0-based; and what --place puts on track 1, 2...
     std::vector<int> arm_tracks;
     std::vector<std::string> place_files;
@@ -864,7 +870,10 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
 
     if (max_tracks < 1 || max_tracks > kTrackCeiling || cfg.initial_tracks < 0 ||
         cfg.initial_tracks > kTrackCeiling) {
-        std::fprintf(stderr, "sonora: --tracks and --max-tracks take 1 to %d\n", kTrackCeiling);
+        std::fprintf(stderr,
+                     "sonora: --tracks and --max-tracks take 1 to %d (each engine track "
+                     "locks about 3.8 MiB of RAM at 48 kHz, 7 MiB at 96 kHz)\n",
+                     kTrackCeiling);
         return 2;
     }
     if (!tracks_auto && cfg.initial_tracks == 0) cfg.initial_tracks = kDefaultTracks;
