@@ -3,7 +3,9 @@
 // The phone page's routes against FakeEngine (ADR-0361 sections 3 and 5): a
 // wrong token, Host or Origin, a missing X-Sonora and a GET on /play are
 // bare 404s; play and stop send only transport.playback_start and
-// transport.playback_stop; during a take the transport is left recording.
+// transport.playback_stop; back-to-start sends transport.return_to_zero only
+// when no take runs or is ready; during a take the transport is left
+// recording.
 // The PCM fan-out drops a slow phone's oldest audio without touching
 // another's, and refuses a fifth listener.
 #include <cstdio>
@@ -168,6 +170,10 @@ void what_is_not_ours_is_a_bare_404() {
     CHECK(bare_404(rig.ask("POST", base + "/play", kAuthority, false)));
     CHECK(bare_404(rig.ask("GET", base + "/play")));
     CHECK(bare_404(rig.ask("GET", base + "/stop")));
+    CHECK(bare_404(rig.ask("GET", base + "/start")));
+    CHECK(bare_404(rig.ask("POST", base + "/start", kAuthority, false)));
+    CHECK(bare_404(rig.ask("POST", base + "/start", "evil.example:8737")));
+    CHECK(bare_404(rig.ask("POST", "/00112233445566778899aabbccddeefe/start")));
     CHECK(bare_404(rig.ask("POST", base + "/state")));
     CHECK(bare_404(rig.ask("GET", base + "/state?x=1")));
     CHECK(bare_404(rig.ask("GET", base + "/other")));
@@ -180,6 +186,9 @@ void what_is_not_ours_is_a_bare_404() {
     foreign.has_origin = true;
     foreign.origin = "http://evil.example";
     CHECK(bare_404(rig.service.handle(foreign, rig.now)));
+    foreign.target = base + "/start";
+    CHECK(bare_404(rig.service.handle(foreign, rig.now)));
+    foreign.target = base + "/play";
     foreign.origin = "http://" + kAuthority;
     CHECK(rig.service.handle(foreign, rig.now).status == 200);
     rig.settle();
@@ -217,6 +226,50 @@ void play_and_stop_never_touch_a_take() {
     for (const std::string& id : rig.sent) {
         CHECK(id == "transport.playback_start" || id == "transport.playback_stop");
     }
+}
+
+uint64_t playhead(Rig& rig) {
+    const std::string line = rig.service.state_line(rig.now);
+    return std::stoull(line.substr(line.find(' ') + 1));
+}
+
+void back_to_start_moves_the_playhead_and_never_around_a_take() {
+    Rig rig;
+    const std::string base = "/" + kToken;
+    const auto a_second_passes = [&rig]() {
+        rig.now += 1'000'000'000;
+        rig.settle();
+    };
+    rig.ask("POST", base + "/play");
+    a_second_passes();
+    rig.ask("POST", base + "/stop");
+    CHECK(playhead(rig) > 24000);
+    CHECK(rig.ask("POST", base + "/start").status == 200);
+    CHECK(rig.word() == "stopped" && playhead(rig) == 0);
+
+    // Rolling, it keeps rolling from the start.
+    rig.ask("POST", base + "/play");
+    a_second_passes();
+    rig.ask("POST", base + "/start");
+    CHECK(rig.word() == "rolling" && playhead(rig) < 24000);
+    a_second_passes();
+    rig.ask("POST", base + "/stop");
+
+    CHECK(rig.command("track.toggle_arm", 0).result == DispatchResult::Ok);
+    CHECK(rig.command("transport.record_ready").result == DispatchResult::Ok);
+    rig.settle();
+    const uint64_t ready_at = playhead(rig);
+    CHECK(ready_at > 0);
+    std::size_t sent = rig.sent.size();
+    CHECK(rig.ask("POST", base + "/start").status == 200);
+    CHECK(rig.sent.size() == sent && rig.word() == "ready" && playhead(rig) == ready_at);
+    CHECK(rig.command("transport.record_ready").result == DispatchResult::Ok);
+
+    CHECK(rig.command("transport.record").result == DispatchResult::Ok);
+    a_second_passes();
+    sent = rig.sent.size();
+    rig.ask("POST", base + "/start");
+    CHECK(rig.sent.size() == sent && rig.word() == "recording");
 }
 
 void a_dead_engine_reads_offline() {
@@ -274,6 +327,7 @@ int main() {
     the_routes_answer();
     what_is_not_ours_is_a_bare_404();
     play_and_stop_never_touch_a_take();
+    back_to_start_moves_the_playhead_and_never_around_a_take();
     a_dead_engine_reads_offline();
     a_slow_listener_loses_its_oldest_audio_only();
     a_fifth_listener_is_refused();

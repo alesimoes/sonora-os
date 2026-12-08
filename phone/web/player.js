@@ -2,31 +2,49 @@
 //
 // The stream and the sound: reads /pcm, reconnects by itself, and schedules
 // what buffer.js says. The page injects where to read from and who listens.
-const SonoraPlayer = (({ create: newBuffer, arrive, splicer, splice, resampler, resample }) => {
+const SonoraPlayer = (({ LIMITS, create: newBuffer, arrive, batcher, batch, splicer, splice, resampler, resample }) => {
   const BLOCK = 1024;        // bytes: the helper's 256 stereo s16 frames
   const STALL_MS = 4000;     // a stream this silent is dead, whatever TCP thinks
 
-  // deps: base, mode(), rate(), onAudio(channels, rate), onBreak(), onChange()
+  // deps: base, mode(), onAudio(channels, rate), onBreak(), onChange()
   return function player(deps) {
     let context = null, gain = null, controller = null;
-    let buffer = null, cut = splicer(), shape = resampler(), next = 0;
-    let volume = 1, muted = false, phase = 'idle', receivedAt = 0;
+    let buffer = null, gather = batcher(), cut = splicer(), shape = resampler(), next = 0;
+    let volume = 1, muted = false, phase = 'idle', receivedAt = 0, held = 0;
 
     const set = value => {
       if (phase !== value) { phase = value; deps.onChange(); }
     };
     const applyGain = () => { if (gain) gain.gain.value = muted ? 0 : volume; };
 
+    const fresh = () => newBuffer(deps.mode(), context.baseLatency);
+    const resume = () => {
+      const resumed = context.resume();
+      if (resumed) resumed.catch(() => {});   // the button then asks for a tap
+    };
+
     function open() {
+      // iOS: without this, Web Audio obeys the silent switch and the speaker
+      // stays mute while headphones play.
+      try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch (error) { /* older iOS */ }
       const Context = window.AudioContext || window.webkitAudioContext;
-      const options = { latencyHint: 'interactive' };
-      // The stream's own rate spares a conversion where the phone takes it.
-      if (deps.rate() === 44100 || deps.rate() === 48000) options.sampleRate = deps.rate();
-      try { context = new Context(options); } catch (error) { context = new Context({ latencyHint: 'interactive' }); }
+      // The phone's own rate, whatever the stream's: forcing one is a known
+      // way to get a silent speaker. 'playback' asks for roomy device buffers.
+      try { context = new Context({ latencyHint: 'playback' }); } catch (error) { context = new Context(); }
       context.onstatechange = deps.onChange;
       gain = context.createGain();
       gain.connect(context.destination);
       applyGain();
+    }
+
+    // Inside the tap: resume, and one silent sample for the browsers that
+    // count only a started source as permission.
+    function unlock() {
+      const silence = context.createBufferSource();
+      silence.buffer = context.createBuffer(1, 1, context.sampleRate);
+      silence.connect(context.destination);
+      silence.start(0);
+      resume();
     }
 
     function decode(bytes) {
@@ -40,8 +58,10 @@ const SonoraPlayer = (({ create: newBuffer, arrive, splicer, splice, resampler, 
       return channels;
     }
 
-    function schedule(channels, streamRate) {
-      if (context.state !== 'running') return;
+    function schedule(received, streamRate) {
+      if (context.state !== 'running') { gather = batcher(); return; }
+      const channels = batch(gather, received, LIMITS.block * streamRate);
+      if (!channels) return;
       const now = context.currentTime, rate = context.sampleRate;
       const act = arrive(buffer, {
         now: performance.now() / 1000, duration: channels[0].length / streamRate,
@@ -54,8 +74,11 @@ const SonoraPlayer = (({ create: newBuffer, arrive, splicer, splice, resampler, 
         deps.onChange();
       }
       next += Math.round(act.pad * rate) / rate;
+      // What is really queued, smoothed: after a stall it can be well over
+      // the target, and the screen must say that and not the target.
+      held = act.restart ? next - now : held + (next - now - held) * 0.05;
       cut.drop += Math.round(act.skip * streamRate);
-      const out = resample(shape, splice(cut, channels), streamRate / rate * act.speed);
+      const out = resample(shape, splice(cut, channels), streamRate / rate);
       if (!out[0].length) return;
       const block = context.createBuffer(2, out[0].length, rate);
       block.getChannelData(0).set(out[0]);
@@ -82,7 +105,8 @@ const SonoraPlayer = (({ create: newBuffer, arrive, splicer, splice, resampler, 
         if (!response.ok) return 'retry';
         const streamRate = Number(response.headers.get('X-Sample-Rate')) || 48000;
         const reader = response.body.getReader();
-        buffer = newBuffer(deps.mode());   // every connection measures again
+        buffer = fresh();   // every connection measures again
+        gather = batcher();
         deps.onBreak();
         let rest = new Uint8Array(0);
         for (;;) {
@@ -131,19 +155,22 @@ const SonoraPlayer = (({ create: newBuffer, arrive, splicer, splice, resampler, 
           set('retry');
           run();
         }
-        if (context.state !== 'running') context.resume();
+        if (context.state !== 'running') unlock();
       },
-      wake() { if (context && context.state !== 'running') context.resume(); },
+      wake() { if (context && context.state !== 'running') resume(); },
       setVolume(value) { volume = value; applyGain(); },
       setMuted(value) { muted = value; applyGain(); deps.onChange(); },
-      setMode() { if (buffer) buffer = newBuffer(deps.mode()); deps.onChange(); },
+      setMode() { if (buffer) buffer = fresh(); deps.onChange(); },
       started: () => context !== null,
       audible: () => context !== null && context.state === 'running',
       muted: () => muted,
       phase: () => phase,
       flowing: () => phase === 'live' && performance.now() - receivedAt < 1000,
-      // The delay being held, in ms; null while there is none to claim.
-      delay: () => (phase === 'live' && buffer && buffer.settled ? Math.round(buffer.target * 1000) : null),
+      // The audio being held, in ms; null while there is none to claim.
+      delay: () => (phase === 'live' && buffer && buffer.settled ? Math.round(held * 100) * 10 : null),
+      // What the phone adds after the reserve (a Bluetooth headset can be
+      // large). Not part of the reserve: it cannot cause an underrun.
+      outputDelay: () => (context ? Math.round((context.outputLatency || context.baseLatency || 0) * 1000) : 0),
     };
   };
 })(SonoraBuffer);

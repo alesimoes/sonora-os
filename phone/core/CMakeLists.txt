@@ -1,7 +1,7 @@
 # The page, its manifest and its icon are compiled in: the helper reads no
 # file at run time. The page's script is the files below, in this order.
 set(PHONE_WEB ${CMAKE_CURRENT_SOURCE_DIR}/../web)
-set(PHONE_SCRIPTS buffer.js loudness.js player.js page.js)
+set(PHONE_SCRIPTS buffer.js loudness.js player.js link.js page.js)
 set(PHONE_WEB_FILES ${PHONE_WEB}/page.html ${PHONE_WEB}/manifest.webmanifest ${PHONE_WEB}/icon.png)
 set(PHONE_SCRIPT "")
 foreach(_script IN LISTS PHONE_SCRIPTS)
@@ -42,11 +42,11 @@ add_executable(test_phone_service tests/test_phone_service.cpp)
 target_link_libraries(test_phone_service PRIVATE sonora_phone_core sonora_api_fake)
 add_test(NAME phone_service COMMAND test_phone_service)
 
-# The page's pure logic (delay, catch-up, loudness) and the assembled script,
+# The page's pure logic (delay, catch-up, loudness, state polling) and the assembled script,
 # where node is installed. Nothing is built or shipped with node.
 find_program(SONORA_NODE NAMES node nodejs)
 if(SONORA_NODE)
-  foreach(_web buffer loudness page)
+  foreach(_web buffer loudness link page)
     add_test(NAME phone_web_${_web} COMMAND ${SONORA_NODE} ${PHONE_WEB}/test_${_web}.js)
   endforeach()
 else()

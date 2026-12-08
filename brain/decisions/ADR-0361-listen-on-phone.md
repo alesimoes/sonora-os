@@ -9,7 +9,8 @@ A separate C++ process, `sonora-phone`, serves one web page on the LAN. It
 taps `sonora:out_1/out_2` as an ordinary JACK client on PipeWire, reads
 transport state from the engine's control socket, and plays or stops through
 two new commands that the engine itself refuses whenever a take is running,
-pending or armed to start. No change to the real-time path. Off by default,
+pending or armed to start (back to start: section 3). No change to the
+real-time path. Off by default,
 the switch never persisted, a 128-bit token kept per machine until "New
 address" (section 8), dies with the interface. Linux only.
 
@@ -90,9 +91,19 @@ Two new catalogue commands, handled on the engine's control thread:
   Refused while recording, record requested or a punch/loop take is waiting
   to begin. Record-ready is left as it is.
 
-The helper sends only these two. It never sends `transport.play`, `stop` or
-`toggle_play`. No wire or state-layout change, so no protocol bump; an older
-engine answers that it does not know the command, which is safe.
+The helper never sends `transport.play`, `stop` or `toggle_play`. No wire or
+state-layout change, so no protocol bump; an older engine answers that it does
+not know the command, which is safe.
+
+**Back to start** (added 2026-12-08, owner): POST `/start`, with the same
+checks as play and stop, sends the existing `transport.return_to_zero`. A roll
+goes on from the start. The engine itself refuses it during a take, but keeps
+record-ready across a locate (ADR-0009), so the phone's refusal while
+record-ready is the helper's: it sends the command only when the published
+state is stopped or rolling. That leaves one window: record-ready switched on
+between the helper reading the state and the engine handling the command moves
+the playhead, as a locate at the computer would. It starts no take and removes
+nothing. A playback-only locate command in the engine would close it.
 
 ### 4. Lifecycle
 
@@ -115,7 +126,7 @@ no automatic restart. The switch is not saved: every launch starts off.
   segment, constant-time compare, made by the helper (never on argv or in a
   log; kept in a 0600 file, section 8).
 - `Host` must equal `address:port` (DNS rebinding).
-- GET (`/`, `/state`, `/pcm`) changes nothing. Play and stop are POST, need
+- GET (`/`, `/state`, `/pcm`) changes nothing. Play, stop and start are POST, need
   header `X-Sonora: 1`, and `Origin`, when present, must equal our own. No
   CORS headers.
 - `no-store`, `Referrer-Policy: no-referrer`, `nosniff`, a
@@ -155,19 +166,31 @@ absent.
 
 Asked for by the owner after using the first build.
 
-- **Delay is calculated, then held.** The page measures arrival lateness for
-  3 s (playing at 80 ms), takes its 99th percentile plus the read's length
-  plus 20 ms, bounded to 50 to 500 ms, and holds it. It steps up 40 ms after
-  two underruns within 30 s and never comes down except on a new connection.
-  Clock drift is held by 0.5 % resampling; a larger backlog is cut with a
-  4 ms crossfade. No slider: Settings offers Automatic (default), Low, Medium
-  and High (60, 120, 250 ms), all of which step up the same way.
+- **Delay is calculated, then held; stability comes first** (revised after
+  the owner's first try on a phone, where about 44 ms stayed queued and it
+  broke up). Automatic starts at 200 ms, measures arrival lateness for 3 s and
+  can only raise the value (99th percentile plus one block plus 60 ms), at
+  most 1 s. Low, Medium and High are 120, 250 and 500 ms. No choice goes below
+  four times the audio context's `baseLatency`. Every underrun adds 100 ms,
+  the first one included, and it comes down only on a new connection or a new
+  choice. Audio is scheduled in blocks of at least 40 ms. There is no speed
+  change; audio is cut, with a 4 ms crossfade, only when the page stays more
+  than 300 ms over the reserve for 5 s, or is over it by more than 1 s.
+  `outputLatency` is shown beside the reserve, not added to it: it is after
+  the schedule and cannot cause an underrun.
+- **The phone's own sample rate.** The audio context is not given one; the
+  page converts. `navigator.audioSession.type = 'playback'` is set where it
+  exists, so an iPhone's silent switch does not mute the page.
+- **One `/state` request at a time**, aborted after 3 s; a reply older than
+  one already shown is dropped; polling stops once the address is dead.
 - **Server delay.** Blocks of 256 frames (were 1024), a 5 ms loop (was 10),
   `TCP_NODELAY` and a 32 KiB send buffer on the stream.
 - **Meters.** BS.1770 short-term and integrated loudness and sample peak,
   computed in the page from the received samples.
-- **App style.** Full screen on the first tap, a web app manifest and icon on
-  two more GET routes (`manifest-src 'self'` added to the policy). No HTTPS.
+- **App style.** Full screen is asked for on the first tap anywhere, before
+  that tap does anything else; where a page cannot have it (iPhone Safari) one
+  line says to use "Add to Home Screen". A web app manifest and icon on two
+  more GET routes (`manifest-src 'self'` added to the policy). No HTTPS.
 - **The token persists** (replaces "new on every switch-on" in section 5 and
   reverses the rejected alternative below): a home-screen shortcut is useless
   if the address changes. It is kept in

@@ -19,6 +19,8 @@ const WORDS = {
         menu: 'Ajustes', delay: 'Atraso', auto: 'Automático', low: 'Baixo', medium: 'Médio', high: 'Alto',
         holding: 'Reserva de áudio agora: {n} ms', measuring: 'Medindo a rede…', idle: 'Ligue o som para medir.',
         hint: 'Se picotar, o atraso aumenta sozinho.', full: 'Tela cheia', unfull: 'Sair da tela cheia',
+        output: ' · saída do celular: {n} ms', rewind: 'Voltar ao início',
+        homeHint: 'Tela cheia: “Adicionar à Tela de Início”',
         close: 'Fechar', play: 'tocar ou parar o Sonora' },
   en: { connecting: 'connecting', connected: 'connected', closed: 'Sonora closed', noLink: 'no connection',
         oldLink: 'old address', stopped: 'stopped', rolling: 'playing', recording: 'recording · control locked',
@@ -33,6 +35,8 @@ const WORDS = {
         menu: 'Settings', delay: 'Delay', auto: 'Automatic', low: 'Low', medium: 'Medium', high: 'High',
         holding: 'Audio held now: {n} ms', measuring: 'Measuring the network…', idle: 'Turn the sound on to measure.',
         hint: 'If it breaks up, the delay increases by itself.', full: 'Full screen', unfull: 'Leave full screen',
+        output: ' · phone output: {n} ms', rewind: 'Back to start',
+        homeHint: 'Full screen: “Add to Home Screen”',
         close: 'Close', play: 'play or stop Sonora' },
 };
 const pt = (navigator.language || '').toLowerCase().indexOf('pt') === 0;
@@ -57,7 +61,7 @@ let mode = 'auto';
 try { mode = MODES.indexOf(localStorage.getItem('sonora.delay')) >= 0 ? localStorage.getItem('sonora.delay') : 'auto'; }
 catch (error) { /* private browsing: the choice lasts as long as the page */ }
 
-let transport = 'offline', frames = 0, clockRate = 48000, seenAt = 0, link = 'connecting', unheard = false;
+let transport = 'offline', frames = 0, clockRate = 48000, seenAt = 0, reach = 'connecting', unheard = false;
 let peaks = [0, 0], levels = [FLOOR, FLOOR], holds = [FLOOR, FLOOR], held = [0, 0];
 let meter = null, meterRate = 0, rolled = false;
 const position = db => Math.max(0, Math.min(1, (db - FLOOR) / -FLOOR));
@@ -67,7 +71,6 @@ const moving = word => word === 'rolling' || word === 'recording';
 const player = SonoraPlayer({
   base,
   mode: () => mode,
-  rate: () => clockRate,
   onAudio(channels, rate) {
     if (rate !== meterRate) { meter = SonoraLoudness.create(rate); meterRate = rate; }
     SonoraLoudness.push(meter, channels, moving(transport));
@@ -82,7 +85,7 @@ const player = SonoraPlayer({
 function showSound() {
   const button = $('sound');
   // A dead address can give no sound: no control that says otherwise.
-  button.hidden = link === 'expired';
+  button.hidden = reach === 'expired';
   const asking = !player.audible();
   button.textContent = asking ? T.prompt : player.muted() ? T.soundOff : T.soundOn;
   button.className = asking ? 'prompt' : player.muted() ? '' : 'on';
@@ -91,12 +94,12 @@ function showSound() {
 }
 
 function showLink() {
-  if (player.phase() === 'expired') link = 'expired';
-  const word = link === 'expired' ? T.oldLink : link === 'lost' ? T.noLink : link === 'connecting' ? T.connecting
+  if (player.phase() === 'expired') expire();
+  const word = reach === 'expired' ? T.oldLink : reach === 'lost' ? T.noLink : reach === 'connecting' ? T.connecting
              : transport === 'offline' ? T.closed : T.connected;
   $('link').textContent = word;
   // A closed Sonora already says so; the last case is the running one that cannot be heard.
-  const warning = link === 'expired' ? T.expired : link === 'lost' ? T.lost
+  const warning = reach === 'expired' ? T.expired : reach === 'lost' ? T.lost
                 : unheard && transport !== 'offline' ? T.warn : '';
   $('warn').textContent = warning;
   $('warn').hidden = !warning;
@@ -104,7 +107,8 @@ function showLink() {
 
 function showDelay() {
   const ms = player.delay();
-  $('delayNow').textContent = ms !== null ? T.holding.replace('{n}', ms)
+  const output = player.outputDelay();
+  $('delayNow').textContent = ms !== null ? T.holding.replace('{n}', ms) + (output ? T.output.replace('{n}', output) : '')
                             : player.phase() === 'live' ? T.measuring : player.started() ? '—' : T.idle;
   MODES.forEach(name => $('mode-' + name).setAttribute('aria-pressed', String(name === mode)));
 }
@@ -143,58 +147,78 @@ function showTransport(reply) {
   const kind = transport === 'recording' ? 'recording' : transport === 'rolling' ? 'rolling' : 'stopped';
   $('app').className = 'app ' + kind + (locked() ? ' locked' : '');
   $('state').textContent = T[transport];
-  $('play').disabled = locked() || link === 'expired';
+  $('play').disabled = locked() || reach === 'expired';
+  $('rewind').disabled = locked() || transport === 'offline' || reach === 'expired';
   const icon = transport === 'recording' ? ICON.record : transport === 'rolling' ? ICON.stop : ICON.play;
   if ($('play').dataset.icon !== kind) { $('play').innerHTML = icon; $('play').dataset.icon = kind; }
   showAll();
 }
 
-async function ask(path, method) {
-  try {
-    const post = method === 'POST';
-    const response = await fetch(base + path, {
-      method: post ? 'POST' : 'GET', cache: 'no-store', headers: post ? { 'X-Sonora': '1' } : {},
-    });
-    if (response.status === 404) { link = 'expired'; showTransport('offline'); return; }
-    if (!response.ok) throw new Error('refused');
-    link = 'ok';
-    showTransport((await response.text()).trim());
-  } catch (error) {
-    link = 'lost';
-    showTransport('offline');
-  }
+const helper = SonoraLink({
+  base,
+  fetch: (url, options) => fetch(url, options),
+  after: (ms, run) => setTimeout(run, ms),
+  cancel: timer => clearTimeout(timer),
+  onReply(line) { reach = 'ok'; showTransport(line); },
+  onLost() { reach = 'lost'; showTransport('offline'); },
+  onExpired: () => expire(),
+});
+let polling = 0;
+// A dead address stays dead: stop asking.
+function expire() {
+  if (reach === 'expired') return;
+  reach = 'expired';
+  helper.stop();
+  clearInterval(polling);
+  showTransport('offline');
 }
 
 // --- full screen: a plain-HTTP page cannot be installed, but it can fill the glass
 const root = document.documentElement;
-const canFill = Boolean(root.requestFullscreen) && document.fullscreenEnabled !== false;
+const requestFull = root.requestFullscreen || root.webkitRequestFullscreen;
+const canFill = Boolean(requestFull) && (document.fullscreenEnabled || document.webkitFullscreenEnabled) !== false;
+const filled = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
 const installed = window.matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches
                 || navigator.standalone === true;
-let offered = false;
-function fill() { root.requestFullscreen({ navigationUI: 'hide' }).catch(() => {}); }
-function firstTap() {
-  if (offered) return;
-  offered = true;
-  if (canFill && !installed && !document.fullscreenElement) fill();
+let offered = false, declined = false;
+function fill() {
+  try {
+    const entering = requestFull.call(root, { navigationUI: 'hide' });
+    if (entering) entering.catch(() => { offered = false; });   // the next tap tries again
+  } catch (error) { offered = false; }
 }
-function showFill() { $('full').textContent = document.fullscreenElement ? T.unfull : T.full; }
+// Capture phase: asked before anything else a tap does can use up the gesture.
+document.addEventListener('click', event => {
+  if (offered || !canFill || installed || filled() || event.target === $('full')) return;
+  offered = true;
+  fill();
+}, true);
+function showFill() { $('full').textContent = filled() ? T.unfull : T.full; }
 $('full').hidden = !canFill;
 $('full').onclick = () => {
   offered = true;
-  if (document.fullscreenElement) document.exitFullscreen(); else fill();
+  declined = filled();
+  if (declined) (document.exitFullscreen || document.webkitExitFullscreen).call(document); else fill();
 };
-document.addEventListener('fullscreenchange', showFill);
-document.addEventListener('visibilitychange', () => { if (!document.hidden) player.wake(); });
+// iPhone Safari has no full screen for a page; the home screen gives it one.
+$('homeHint').hidden = canFill || installed;
+$('homeHint').onclick = () => { $('homeHint').hidden = true; };
+['fullscreenchange', 'webkitfullscreenchange'].forEach(name => document.addEventListener(name, showFill));
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { offered = declined; return; }   // coming back, the next tap fills again
+  player.wake();
+});
 
 $('play').onclick = () => {
   if (locked()) return;   // the engine refuses it anyway (ADR-0361)
   if (!player.audible()) player.start();   // the same tap lets the browser play sound
-  firstTap();
-  ask(transport === 'rolling' ? '/stop' : '/play', 'POST');
+  helper.command(transport === 'rolling' ? '/stop' : '/play');
+};
+$('rewind').onclick = () => {
+  if (!locked()) helper.command('/start');
 };
 $('sound').onclick = () => {
   if (!player.audible()) player.start(); else player.setMuted(!player.muted());
-  firstTap();
 };
 $('volume').oninput = () => {
   $('volumeOut').textContent = $('volume').value + '%';
@@ -218,7 +242,8 @@ MODES.forEach(name => {
 
 [['link', 'connecting'], ['volumeName', 'volume'], ['shortName', 'short'], ['integratedName', 'integrated'],
  ['peakName', 'peak'], ['meterNote', 'meterNote'], ['gear', 'menu'], ['menuTitle', 'menu'], ['delayName', 'delay'],
- ['delayHint', 'hint'], ['close', 'close']].forEach(([id, word]) => { $(id).textContent = T[word]; });
+ ['delayHint', 'hint'], ['close', 'close'],
+ ['rewindName', 'rewind'], ['homeHint', 'homeHint']].forEach(([id, word]) => { $(id).textContent = T[word]; });
 $('play').setAttribute('aria-label', T.play);
 $('volumeOut').textContent = $('volume').value + '%';
 
@@ -255,6 +280,6 @@ function draw(now) {
 }
 
 showTransport('offline');
-setInterval(() => ask('/state'), 500);
-ask('/state');
+polling = setInterval(() => helper.poll(), 500);
+helper.poll();
 requestAnimationFrame(draw);
