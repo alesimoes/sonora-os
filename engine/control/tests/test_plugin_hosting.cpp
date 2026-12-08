@@ -1861,7 +1861,9 @@ int scenario_state_reads_in_turn(const Args& a) {
     Rig rig(a);
     rig.apply(track_op(100, 101, "A"));
     rig.apply(insert_op(100, 500, 0, kWorker, {{"gain", 0.5f}}));
-    rig.apply(insert_op(100, 501, 1, kWorker, {{"gain", 0.25f}}));
+    // Not 0.25: at that gain the test plugin's work() never returns, and
+    // the re-activation every load now runs waits on work() and refuses B.
+    rig.apply(insert_op(100, 501, 1, kWorker, {{"gain", 0.75f}}));
     rig.show(true);
     check(rig.until([&] { return rig.bound_at(0, kBlock); }, 15000), "A's chain of two runs");
     for (int i = 0; i < 200; ++i) rig.turn();
