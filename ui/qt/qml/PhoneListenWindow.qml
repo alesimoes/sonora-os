@@ -104,6 +104,14 @@ Rectangle {
             width: parent.width
             spacing: Theme.space2
 
+            // Above the code: a phone about to hear nothing must be told first.
+            Line {
+                objectName: "phoneAudio"
+                text: win.phone.audio ? "Audio: the monitor output."
+                      : "No sound: Sonora cannot reach the engine's monitor output, so a phone will hear nothing. The engine must be running on JACK or PipeWire, and Sonora started from its icon or the sonora command."
+                color: win.phone.audio ? Theme.textSecondary : Theme.caution
+            }
+
             Canvas {
                 id: qr
                 objectName: "phoneQr"
@@ -137,10 +145,6 @@ Rectangle {
                 wrapMode: TextEdit.WrapAnywhere
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-            }
-            Line {
-                objectName: "phoneAudio"
-                text: win.phone.audio ? "Audio: the monitor output." : "No audio to hear: the engine is not on JACK or PipeWire, or not running."
             }
         }
 

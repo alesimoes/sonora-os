@@ -59,9 +59,14 @@ sock="$runtime/sonora/engine.sock"
 engine_cmd=("$ENGINE" --backend "$backend" --headless --sessions "$HOME/Sessions"
             --control-socket "$sock")
 if (( no_memlock )); then engine_cmd+=(--no-memlock); fi
+# PipeWire's libjack for the engine and for the interface alike: sonora-phone
+# is the interface's child and listens to the engine's JACK ports, which the
+# system libjack (jackd2) cannot see.
+jack_wrap=()
 if [[ "$backend" == jack ]] && command -v pw-jack >/dev/null; then
-  engine_cmd=(pw-jack "${engine_cmd[@]}")
+  jack_wrap=(pw-jack)
 fi
+engine_cmd=("${jack_wrap[@]}" "${engine_cmd[@]}")
 
 logs="$(mktemp -d "${TMPDIR:-/tmp}/sonora-run.XXXXXX")"
 "${engine_cmd[@]}" >"$logs/engine.out" 2>"$logs/engine.err" &
@@ -86,7 +91,7 @@ done
 [[ -S "$sock" ]] || { echo "sonora: the engine never opened $sock" >&2; exit 1; }
 
 set +e
-"$UI" --engine-socket "$sock" "${ui_args[@]}"
+"${jack_wrap[@]}" "$UI" --engine-socket "$sock" "${ui_args[@]}"
 ui_rc=$?
 set -e
 stop_engine

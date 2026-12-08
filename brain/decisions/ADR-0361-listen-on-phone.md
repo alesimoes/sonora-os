@@ -67,7 +67,13 @@ for buffers and for the clock. At most 4 listeners.
 
 No `sonora:out_1` port (engine on the ALSA, multi or fake backend, or not
 running): the helper stays up and both the page and the window say there is
-no audio to hear. It never opens a device itself.
+no audio to hear. It never opens a device itself. The `/state` line ends with
+`1` or `0` for this, so the page warns before and during listening.
+
+The helper must load the same libjack as the engine, or it never sees those
+ports. It is the interface's child, so the launchers start the interface under
+`pw-jack` whenever they start the engine under it. The image needs nothing:
+PipeWire's libjack is the system one there (ADR-0003).
 
 ### 3. State and transport
 
