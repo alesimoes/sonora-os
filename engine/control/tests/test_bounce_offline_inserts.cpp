@@ -22,6 +22,7 @@
 #include "sonora/closed_take.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/replication.h"
+#include "sonora/plugin/host_control.h"
 #include "sonora/session.h"
 #include "sonora/wav_reader.h"
 #include "sonora/wav_writer.h"
@@ -348,10 +349,31 @@ int a_real_time_only_plugin_falls_back() {
     return 0;
 }
 
+// A saved look-ahead, phase mode or quality takes effect only at activation,
+// and LV2 hands values over in run(): the host must be asked to re-activate,
+// or the bounce renders the plug-in's defaults for them (a true-peak limiter
+// bounced as a sample-peak one).
+int render_hosts_are_asked_to_reactivate() {
+    Rig r;
+    CHECK(make_rig(r, "bounce_inserts_reactivate"));
+    Env e;
+    make_env(e);
+    BounceHooks hooks;
+    hooks.inserts = &e.env;
+    BounceResult res;
+    std::string err;
+    CHECK_MSG(bounce_offline(r.doc, r.dir, float_options("Mix"), hooks, res, err), err);
+    CHECK(!e.specs.empty());
+    for (const plugin_client::ChainSpec& spec : e.specs)
+        CHECK((spec.load_flags & plugin::control::kLoadReactivate) != 0);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     int rc = 0;
+    rc |= render_hosts_are_asked_to_reactivate();
     rc |= the_file_is_the_mix_through_the_plugin_aligned();
     rc |= a_slow_plugin_misses_nothing();
     rc |= two_renders_are_identical();

@@ -72,6 +72,9 @@ bool RenderHosting::plan_chain(const model::TrackEdit& track, const model::Snaps
     chain.track_name = strip_name(track);
     spec.channels = track.channels;
     spec.session_dir = dir;
+    // Reconfiguring values (a limiter's look-ahead, an EQ's phase mode) take
+    // effect only at activation, and a host can hand them over only in a block.
+    spec.load_flags = plugin::control::kLoadReactivate;
     for (const model::Insert* in : active) {
         const std::string name = plugin_name(in->plugin);
         const std::string where = "plug-in '" + name + "' on '" + chain.track_name + "'";
