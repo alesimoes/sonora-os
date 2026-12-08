@@ -37,6 +37,7 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor automationVolume READ automationVolume CONSTANT)
     Q_PROPERTY(QColor automationPan READ automationPan CONSTANT)
     Q_PROPERTY(QColor automationTrim READ automationTrim CONSTANT)
+    Q_PROPERTY(QColor automationRead READ automationRead CONSTANT)
     Q_PROPERTY(QColor input READ input CONSTANT)
     Q_PROPERTY(QColor caution READ caution CONSTANT)
     Q_PROPERTY(QColor toneWithin READ toneWithin CONSTANT)
@@ -160,6 +161,7 @@ public:
     QColor automationVolume() const { return QColor::fromRgba(theme::kAutomationVolume); }
     QColor automationPan() const { return QColor::fromRgba(theme::kAutomationPan); }
     QColor automationTrim() const { return QColor::fromRgba(theme::kAutomationTrim); }
+    QColor automationRead() const { return QColor::fromRgba(theme::kAutomationRead); }
     QColor input() const { return QColor::fromRgba(theme::kInput); }
     QColor caution() const { return QColor::fromRgba(theme::kCaution); }
     QColor toneWithin() const { return QColor::fromRgba(theme::kToneWithin); }
