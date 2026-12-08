@@ -28,6 +28,12 @@ bool AgentSession::run_command(const std::string& arg, std::string& text) {
         audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
+    // A Track id without its track, or a stray target on any other id, is
+    // refused before the policy is asked, so nothing is held that cannot run.
+    if (!api::check_agent_command_target(c.command, c.target, text)) {
+        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
     const bool allowed =
         api::check_agent_command(profile_, mode_, c.tool, c.command, host_.recording(), text);
     const bool hold = !allowed && starts_with(text, api::kAgentDestructive);
@@ -90,7 +96,7 @@ void AgentSession::discard_held(const std::string& why) {
 
 bool AgentSession::ran_command(const api::AgentCommand& c, std::string& text) {
     std::string message;
-    if (!host_.run_command(c.command, c.argument, message)) {
+    if (!host_.run_command(c.command, c.argument, c.target, message)) {
         text = message;
         audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
         return false;

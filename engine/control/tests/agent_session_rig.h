@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "sonora/agent_session.h"
+#include "sonora/command.h"
 #include "sonora/model/history.h"
 #include "sonora/model/op_codec.h"
 
@@ -53,8 +54,10 @@ public:
         out = plugin;
         return true;
     }
-    bool run_command(const std::string& id, const std::string&, std::string& message) override {
+    bool run_command(const std::string& id, const std::string&, int32_t target,
+                     std::string& message) override {
         ran.push_back(id);
+        targets.push_back(target);
         message = "ran " + id;
         return true;
     }
@@ -98,6 +101,7 @@ public:
     std::vector<Reply> replies;
     int edits = 0;
     std::vector<std::string> ran;
+    std::vector<int32_t> targets;
     std::vector<EngineEvent> events;
 
 private:
@@ -168,8 +172,11 @@ struct Job {
         const bool ok = s.command(client, r, text, deferred);
         return ok && deferred;
     }
+    // A CommandTarget::Track id carries track 0 (ADR-0348), any other none.
     bool run(const char* command, std::string& text) {
-        AgentCommand c{session, command, command, "", "why"};
+        const CommandSpec* spec = find_command(command);
+        const int32_t target = spec && spec->target == CommandTarget::Track ? 0 : -1;
+        AgentCommand c{session, command, command, "", "why", target};
         return s.command(client, agent_request(kCommandAgentCommand, encode_agent_command(c)), text);
     }
 };

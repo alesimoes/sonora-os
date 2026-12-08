@@ -13,6 +13,7 @@
 #include <vector>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/command.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/session.h"
@@ -94,7 +95,10 @@ void held_destructive_through_the_server() {
     std::string why;
     CHECK(r != nullptr && decode_agent_begin_reply(r->message, begun, why));
     const auto command = [&](const char* id) {
-        AgentCommand c{begun.session, id, id, "", "why"};
+        // A Track id names its track (ADR-0348); the session has none, so
+        // the key router refuses it after approval, which this test allows.
+        const int32_t target = find_command(id)->target == CommandTarget::Track ? 0 : -1;
+        AgentCommand c{begun.session, id, id, "", "why", target};
         return agent_request(kCommandAgentCommand, encode_agent_command(c));
     };
 

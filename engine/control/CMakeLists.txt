@@ -148,6 +148,7 @@ add_library(sonora_control STATIC
   src/agent_files.cpp
   src/agent_commands.cpp
   src/agent_session_state.cpp
+  src/agent_track_commands.cpp
   src/agent_import.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
@@ -894,6 +895,15 @@ add_test(NAME unused_media_server COMMAND test_unused_media_server)
 add_executable(test_agent_hold tests/test_agent_hold.cpp)
 target_link_libraries(test_agent_hold PRIVATE sonora_control)
 add_test(NAME agent_hold COMMAND test_agent_hold)
+# ADR-0348 on the engine: a region edit holds the commit in every mode;
+# agent.command's track target; the interface's per-track mix toggles.
+add_executable(test_agent_region_hold tests/test_agent_region_hold.cpp)
+target_link_libraries(test_agent_region_hold PRIVATE sonora_control)
+add_test(NAME agent_region_hold COMMAND test_agent_region_hold)
+add_executable(test_agent_track_commands tests/test_agent_track_commands.cpp)
+target_link_libraries(test_agent_track_commands PRIVATE sonora_control)
+target_include_directories(test_agent_track_commands PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+add_test(NAME agent_track_commands COMMAND test_agent_track_commands)
 add_executable(test_agent_params tests/test_agent_params.cpp)
 target_link_libraries(test_agent_params PRIVATE sonora_control)
 add_test(NAME agent_params COMMAND test_agent_params)

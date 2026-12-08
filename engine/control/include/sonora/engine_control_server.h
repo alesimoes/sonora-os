@@ -886,7 +886,9 @@ private:
     void install_agent_commands();
     bool take_agent(ClientId from, const api::CommandRequest& r);
     bool agent_handle(const std::string& request, std::string& message);
-    bool agent_run(const std::string& id, const std::string& argument, std::string& message);
+    bool agent_run(const std::string& id, const std::string& argument, int32_t target,
+                   std::string& message);
+    bool agent_arm(const std::string& id, int32_t target, std::string& message);
     bool agent_save(const std::string& id, const std::string& argument, std::string& message);
     static constexpr ClientId kAgentClient = 0;
     struct AgentReply {

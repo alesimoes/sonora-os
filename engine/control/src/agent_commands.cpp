@@ -17,6 +17,7 @@
 #include "sonora/agent_files.h"
 #include "sonora/agent_measure.h"
 #include "agent_session_state.h"
+#include "agent_track_commands.h"
 #include "sonora/agent_import.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
@@ -53,7 +54,7 @@ public:
         std::function<bool(const model::Operation&, std::string&)> apply;
         std::function<bool()> recording;
         std::function<bool(const model::PluginRef&, api::PluginInfo&)> plugin_info;
-        std::function<bool(const std::string&, const std::string&, std::string&)> run;
+        std::function<bool(const std::string&, const std::string&, int32_t, std::string&)> run;
         std::function<void(const api::EngineEvent&)> post;
         std::function<std::string()> session_dir;
         std::function<std::shared_ptr<const OfflineInsertsEnv>()> inserts;
@@ -68,9 +69,9 @@ public:
     bool plugin_info(const model::PluginRef& ref, api::PluginInfo& out) const override {
         return d_.plugin_info(ref, out);
     }
-    bool run_command(const std::string& id, const std::string& argument,
+    bool run_command(const std::string& id, const std::string& argument, int32_t target,
                      std::string& message) override {
-        return d_.run(id, argument, message);
+        return d_.run(id, argument, target, message);
     }
     bool start_measure(const model::Snapshot& staged, std::string& why) override {
         return measure_.start(staged, d_.session_dir(), d_.inserts(), why);
@@ -120,8 +121,8 @@ void EngineControlServer::install_agent_commands() {
         out = *p;
         return true;
     };
-    d.run = [this](const std::string& id, const std::string& argument, std::string& message) {
-        return agent_run(id, argument, message);
+    d.run = [this](const std::string& id, const std::string& argument, int32_t target,
+                   std::string& message) { return agent_run(id, argument, target, message);
     };
     d.post = [this](const api::EngineEvent& e) {
         // Audits are many: the clients attached now see them; the state
@@ -176,7 +177,7 @@ bool EngineControlServer::agent_handle(const std::string& request, std::string& 
 }
 
 bool EngineControlServer::agent_run(const std::string& id, const std::string& argument,
-                                    std::string& message) {
+                                    int32_t target, std::string& message) {
     if (is_agent_command(id)) {
         message = std::string(api::kAgentPolicy) + ": " + id + " is not a session command";
         return false;
@@ -210,9 +211,45 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
         }
         return agent_handle(request, message);
     }
+    // Mute, solo and input monitor are the interface's: the engine edits
+    // the document the way it would (agent_track_commands.h).
+    if (is_agent_track_mix_command(id)) {
+        std::string request;
+        if (!agent_track_mix_request(id, target, document_->current(), request, message)) {
+            return false;
+        }
+        return agent_handle(request, message);
+    }
+    if (id == "track.arm" || id == "track.disarm") return agent_arm(id, target, message);
     api::CommandRequest c;
     c.command = id;
     c.argument = argument;
+    c.target = target;
+    std::string request;
+    api::wire::encode(c, request);
+    return agent_handle(request, message);
+}
+
+// track.arm and track.disarm have no handler of their own: the engine's
+// track.toggle_arm runs only when the track is not already where it was
+// asked to be, and "alone" keeps the group's other tracks as they are
+// (the agent names each track it arms). Every check of the toggle (the
+// take running, a track that may not record) still applies.
+bool EngineControlServer::agent_arm(const std::string& id, int32_t target, std::string& message) {
+    if (target < 0 || static_cast<std::size_t>(target) >= session_.tracks().size()) {
+        message = target < 0 ? std::string(api::kAgentPolicy) + ": " + id + " needs a track"
+                             : "there is no track " + std::to_string(target + 1);
+        return false;
+    }
+    const bool want = id == "track.arm";
+    if (session_.tracks()[static_cast<std::size_t>(target)]->rec_armed() == want) {
+        message = want ? "already armed" : "already disarmed";
+        return true;
+    }
+    api::CommandRequest c;
+    c.command = "track.toggle_arm";
+    c.argument = "alone";
+    c.target = target;
     std::string request;
     api::wire::encode(c, request);
     return agent_handle(request, message);

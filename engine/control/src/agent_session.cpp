@@ -175,6 +175,7 @@ bool AgentSession::begin(ClientId from, const std::string& arg, std::string& tex
     profile_ = b.profile;
     budget_ = engine_agent_budget(profile_);
     awaiting_review_ = false;
+    destructive_staged_ = false;
     command_held_ = false;
     held_command_ = {};
     base_ = host_.document();
@@ -249,6 +250,7 @@ void AgentSession::close() {
     held_ = false;
     holder_ = 0;
     awaiting_review_ = false;
+    destructive_staged_ = false;
     members_.clear();
     diff_.clear();
     created_.clear();
