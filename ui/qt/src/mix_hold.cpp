@@ -136,6 +136,11 @@ void MixModel::wheelPan(int track, qreal dx, qreal width, bool fine, int modifie
 }
 
 void MixModel::wheelRide(int track, qreal dy, qreal travel, bool fine, int modifiers) {
+    // Refused before the claim: its no-live-path fallback would save a static.
+    if (!trimMode(track) && readOwnsFader(track)) {
+        refuseFaderEdit(track);
+        return;
+    }
     if (!wheelClaim(track, kWheelFader, modifiers)) return;
     if (ride_track_ == track) ride(track, dy, travel, fine);
     else session_.faderDrag(track, dy, travel, fine, modifiers);
@@ -200,6 +205,7 @@ void MixModel::cancelRide() {
     const float from = ride_from_db_;
     if (live(track)) {
         if (ride_touched_) {
+            if (!ride_trim_) latch(track, from);
             sendLive(track, from, api::Gesture::Move);
             sendLive(track, from, api::Gesture::Release);
         }
@@ -219,6 +225,7 @@ void MixModel::cancelRide() {
     ride_touched_ = false;
     ride_trim_ = false;
     ride_peers_.clear();
+    refreshFaderLanes();
     emit rideChanged();
     if (trim) emit trimsChanged();
 }

@@ -31,13 +31,19 @@ MixModel::MixModel(SessionModel& session, GainSender sender, EngineTracks engine
     connect(&session_, &SessionModel::contentChanged, this, &MixModel::structureChanged);
     connect(&session_, &SessionModel::contentChanged, this, &MixModel::groupsChanged);
     connect(&session_, &SessionModel::sessionOpened, this, &MixModel::sessionOpened);
+    // A lane's value moves with the playhead, or the insertion point stopped.
+    connect(&session_, &SessionModel::transportMoved, this, &MixModel::refreshFaderLanes);
+    connect(&session_, &SessionModel::selectionChanged, this, &MixModel::refreshFaderLanes);
+    refreshFaderLanes();
 }
 
 void MixModel::sessionOpened() {
     resetViews();
     // The engine puts every trim fader back at 0 dB at a Load.
     held_trim_db_.clear();
+    latched_db_.clear();
     emit trimsChanged();
+    refreshFaderLanes();
 }
 
 namespace {
@@ -113,8 +119,9 @@ void MixModel::resetViews() {
 void MixModel::documentChanged() {
     if (ride_track_ != kNoRide) rideStillHolds();
     if (pan_track_ != kNoRide) panStillHolds();
-    // A mode or a trim lane may have changed what the strips show.
+    // A mode or a lane may have changed what the strips show.
     emit trimsChanged();
+    refreshFaderLanes();
 }
 
 bool MixModel::rideStillHolds() {
@@ -247,13 +254,23 @@ void MixModel::beginRide(int track, int modifiers) {
                                        ": its trim fader cannot be ridden");
         return;
     }
+    if (!trim && readOwnsFader(track)) {
+        refuseFaderEdit(track);
+        return;
+    }
     ride_track_ = track;
     ride_scope_ = scopeFor(modifiers);
     ride_trim_ = trim;
     ride_id_ = track < 0 ? 0 : session_.trackId(track);
     ride_generation_ = session_.sessionGeneration();
     bool lane = false;
-    ride_from_db_ = ride_db_ = trim ? trimNow(track, lane) : session_.stripGain(track);
+    // Over a lane the hand lands where the level is, so nothing jumps.
+    float played = 0.0f;
+    ride_over_lane_ = !trim && live(track) &&
+                      playedGain(track, session_.automationModes().value(track), played);
+    ride_from_db_ = ride_db_ = trim              ? trimNow(track, lane)
+                               : ride_over_lane_ ? played
+                                                 : session_.stripGain(track);
     ride_sent_live_ = false;
     ride_touched_ = false;
     // Only a move made while rolling is the pass's: a press alone is not.
@@ -296,6 +313,10 @@ void MixModel::endRide(int track) {
     // A ride the transport outlived (stopped before the release) is the
     // static: no lane was left to take it.
     const bool wrote = ride_wrote_ && writes(track);
+    // Over a lane with the pass over (or never begun) the engine goes back to
+    // the document, group peers too.
+    const bool restore = ride_over_lane_ && !writes(track);
+    const bool lost = restore && sent && !ride_wrote_ && std::fabs(db - ride_from_db_) > kSameDb;
     if (ride_trim_) {
         // The engine holds the trim and writes its lane; the document's
         // fader is not the trim's, so nothing is saved.
@@ -314,8 +335,11 @@ void MixModel::endRide(int track) {
     ride_sent_live_ = false;
     ride_touched_ = false;
     ride_wrote_ = false;
-    if (touched) sendLive(track, db, api::Gesture::Release);
-    releasePeers(false);
+    if (touched) latch(track, db);
+    if (touched) {
+        sendLive(track, restore ? session_.stripGain(track) : db, api::Gesture::Release);
+    }
+    releasePeers(restore);
     // A Touch ride is the pass's lane; the engine glides back to
     // the static, which the cap shows again, gliding from where the hand left it.
     if (wrote && track >= 0 && track < session_.automationModes().size() &&
@@ -325,7 +349,7 @@ void MixModel::endRide(int track) {
         glide_start_ns_ = nowNs();
     }
     // A ride that ended where it began changes nothing to save.
-    if (sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
+    if (!ride_over_lane_ && sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
         std::string why;
         const bool ok = session_.controller().set_gain(track, db, why, ride_scope_);
         session_.reportEdit(ok, why);
@@ -339,10 +363,13 @@ void MixModel::endRide(int track) {
         }
     }
     ride_peers_.clear();
+    refreshFaderLanes();
     emit rideChanged();
+    if (lost) sayNotWritten(track);
 }
 
 bool MixModel::setGainText(int track, const QString& text) {
+    if (refuseFaderEdit(track)) return false;
     float db = 0.0f;
     std::string why;
     if (!parse_gain_text(text.toStdString(), db, why)) return session_.reportEdit(false, why);

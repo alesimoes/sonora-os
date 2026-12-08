@@ -289,6 +289,7 @@ void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {
     if (rolling && ctl_.follow(playhead)) sync();
     for (SceneItem* item : items_) item->markOverlayDirty();
     updateCounters(++transport_ticks_ % kCounterEvery == 0 || !rolling);
+    emit transportMoved();
 }
 
 void SessionModel::onLiveTake(const EngineFrame& f, const std::vector<float>& peaks, bool alive) {

@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // A strip's automation mode (ADR-0027): the button names the mode, lit in
-// its colour when the strip writes (Touch and Latch amber, Write and
-// Write/Trim red, Trim in the trim colour, as its fader is then the trim
-// fader), and a click opens the list under it. Off and Read are quiet.
+// its colour (Read green, Touch and Latch amber, Write and Write/Trim red,
+// Trim in the trim colour, as its fader is then the trim fader), and a click
+// opens the list under it. Only Off is quiet: a Read that looks like Off
+// makes a fader the lane is playing look broken.
 // The list's order after Write, Trim (Touch/Trim) then Write/Trim, is ours:
 // Pro Tools' own is unverified (brain/research has no automation modes).
 //
@@ -30,6 +31,7 @@ Item {
         return m === "Write" || m === "Write/Trim" ? Theme.record
              : m === "Trim" ? Theme.automationTrim
              : m === "Touch" || m === "Latch" ? Theme.caution
+             : m === "Read" ? Theme.automationRead
              : Theme.accent
     }
     // The row the keyboard is on while the list is open.
@@ -75,12 +77,13 @@ Item {
     Component.onDestruction: if (sel.open) sel.shell.setTextEntry(false)
 
     SButton {
+        objectName: sel.objectName.length > 0 ? sel.objectName + "Face" : ""
         anchors.fill: parent
         // A narrow strip has no room for the whole name.
         text: sel.mode === "Write/Trim" && sel.width < 62 ? "W/Trim" : sel.mode
         fontPx: Theme.textCaption
         bold: sel.writes
-        active: sel.writes
+        active: sel.mode !== "Off"
         activeColour: sel.colourOf(sel.mode)
         onClicked: sel.open = !sel.open
     }

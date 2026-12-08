@@ -43,7 +43,12 @@ Rectangle {
     // value comes from the model's (injectable) clock.
     property bool glideActive: false
     property int glideTick: 0
+    // The volume lane plays under this fader: the cap follows it, in the
+    // mode's colour (mix_lane_faders.cpp).
+    readonly property bool laneFader: mixer !== null && track >= 0 && mixer.faderLanes[track] === true
+    readonly property color laneColour: automationMode === "Read" ? Theme.automationRead : Theme.caution
     readonly property real shownGain: mixer !== null && mixer.rideTrack === track ? mixer.rideGain
+        : laneFader ? mixer.faderLaneGains[track]
         : (glideActive && glideTick >= 0 && mixer !== null && !isBus) ? mixer.glideGain(track)
         : gainDb
     Connections {
@@ -399,35 +404,13 @@ Rectangle {
             color: Theme.sunken
             border.color: Theme.borderSubtle
         }
-        // The cap: a raised rectangle with a line across it at the value.
-        Rectangle {
-            id: cap
-            objectName: "faderCap"
-            width: Math.min(28, strip.width * 0.36)
+        FaderCap {
+            strip: strip
             height: faderArea.capH
             x: slot.x + slot.width / 2 - width / 2
             y: (1 - strip.session.faderPosition(strip.capValue)) * faderArea.travel
-            radius: Theme.radius
-            color: Theme.hover
-            border.color: strip.trimMode ? Theme.automationTrim : Theme.borderStrong
-            border.width: strip.trimMode ? 2 : 1
-            opacity: strip.trimLane ? 0.5 : 1.0
-            Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; margins: 2 } height: 1; color: Theme.highlight }
-            Rectangle { anchors.centerIn: parent; width: parent.width - 6; height: 2
-                        color: strip.trimMode ? Theme.automationTrim : Theme.text }
         }
-        // Over the scale, as the meter's caption is over the meter: the
-        // fader is the trim fader.
-        Text {
-            objectName: strip.isBus ? "" : "trimCaption" + strip.track
-            visible: strip.trimMode
-            x: 2
-            y: meterSection.metersTop - height
-            text: "TRIM"
-            color: Theme.automationTrim
-            font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold
-                   letterSpacing: 0.5 }
-        }
+        FaderCaption { strip: strip; x: 2; y: meterSection.metersTop - height }
         MouseArea {
             objectName: strip.isBus ? "busFader" : "fader" + strip.track
             x: slot.x - 18; width: 36 + slot.width
@@ -438,7 +421,8 @@ Rectangle {
                 lastY = m.y
                 if (m.modifiers & Qt.AltModifier) {
                     if (strip.trimMode && strip.mixer !== null) strip.mixer.resetTrim(strip.track)
-                    else strip.session.resetGain(strip.track, m.modifiers)
+                    else if (strip.mixer === null || !strip.mixer.refuseFaderEdit(strip.track))
+                        strip.session.resetGain(strip.track, m.modifiers)
                 } else if (strip.mixer !== null) {
                     riding = true
                     strip.mixer.beginRide(strip.track, m.modifiers)
