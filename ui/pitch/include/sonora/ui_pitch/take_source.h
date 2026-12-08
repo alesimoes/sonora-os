@@ -28,6 +28,10 @@ struct TakeSource {
 bool resolve_take(const std::string& session_dir, const std::string& source_path,
                   uint64_t source_offset, uint64_t length, TakeSource& out, std::string& why);
 
+// A cheap pass for the menu: is this one pitched voice at all? False with
+// `why` for the operator.
+bool sounds_pitched(const std::vector<float>& mono, uint32_t rate, std::string& why);
+
 // Whether an edit list sits beside this source (the badge).
 bool is_tuned_source(const std::string& session_dir, const std::string& source_path);
 

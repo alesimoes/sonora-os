@@ -12,8 +12,8 @@
 #include <cstdio>
 
 #include "pitch_panel_view.h"
-#include "sonora/pitch/segment.h"
 #include "sonora/ui_pitch/pitch_panel.h"
+#include "sonora/ui_pitch/take_source.h"
 
 namespace sonora::ui {
 
@@ -78,15 +78,7 @@ const PitchPanelController::Verdict& PitchPanelController::verdict() const {
     PitchCapture cap;
     std::string why;
     if (!capture_ || !capture_(cap, why)) return verdict_;  // unreadable: the panel says so
-    // A cheap pass for the menu: the interface's thread is waiting for it.
-    pitch::YinConfig config;
-    config.hop_ms = 10.0;
-    config.min_hz = 100.0;
-    pitch::YinTracker yin(config);
-    pitch::Contour contour;
-    std::vector<pitch::Note> notes;
-    if (!yin.track(cap.mono, cap.region.rate, contour, why) ||
-        !pitch::segment_notes(contour, notes, why)) {
+    if (!ui_pitch::sounds_pitched(cap.mono, cap.region.rate, why)) {
         verdict_.pitched = false;
         verdict_.reason = why.empty() ? "This region is not pitched, single-voice audio" : why;
     }

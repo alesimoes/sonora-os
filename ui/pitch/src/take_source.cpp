@@ -7,6 +7,7 @@
 #include <system_error>
 #include <utility>
 
+#include "sonora/pitch/segment.h"
 #include "sonora/pitch/tune_sidecar.h"
 
 namespace sonora::ui_pitch {
@@ -28,6 +29,17 @@ bool inside_session(const std::string& relative) {
 }
 
 }  // namespace
+
+bool sounds_pitched(const std::vector<float>& mono, uint32_t rate, std::string& why) {
+    // Coarse on purpose: the interface's thread is waiting for the menu.
+    pitch::YinConfig config;
+    config.hop_ms = 10.0;
+    config.min_hz = 100.0;
+    pitch::YinTracker yin(config);
+    pitch::Contour contour;
+    std::vector<pitch::Note> notes;
+    return yin.track(mono, rate, contour, why) && pitch::segment_notes(contour, notes, why);
+}
 
 bool is_tuned_source(const std::string& session_dir, const std::string& source_path) {
     std::error_code ec;

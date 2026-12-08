@@ -4,8 +4,7 @@
 // and join.
 // A fragment of PitchPanel.qml, spliced in at build time by qt/CMakeLists.txt
 // where PitchPanel.qml says //#include "PitchInspector.qml"; it uses the ids
-// pitchPanel, face and body and the component Dial from there, so it is not a
-// standalone component.
+// pitchPanel, face and body from there, so it is not a standalone component.
 
     Rectangle {
         id: inspectorFace
@@ -63,7 +62,7 @@
                 columns: 3
                 columnSpacing: Theme.space4
                 rowSpacing: Theme.space1
-                Dial {
+                PitchDial {
                     objectName: "pitchCentre"
                     label: "CENTRE"
                     live: inspectorFace.live
@@ -71,7 +70,7 @@
                     position: inspectorFace.none ? 0 : inspectorFace.ins.centre / 100
                     onTurned: (p) => pitchPanel.valueMoved("centre", p * 100)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchDrift"
                     label: "DRIFT"
                     live: inspectorFace.live
@@ -80,7 +79,7 @@
                     origin: 1
                     onTurned: (p) => pitchPanel.valueMoved("drift", p * 100)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchVibrato"
                     label: "VIBRATO"
                     live: inspectorFace.live
@@ -89,7 +88,7 @@
                     origin: 0.5
                     onTurned: (p) => pitchPanel.valueMoved("vibrato", p * 200)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchTransition"
                     label: "GLIDE"
                     live: inspectorFace.live
@@ -98,7 +97,7 @@
                     position: inspectorFace.none ? 0 : inspectorFace.ins.transition / 1000
                     onTurned: (p) => pitchPanel.valueMoved("transition", p * 1000)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchFormant"
                     label: "FORMANT"
                     live: inspectorFace.live
@@ -107,7 +106,7 @@
                     origin: 0.5
                     onTurned: (p) => pitchPanel.valueMoved("formant", (p - 0.5) * 1400)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchGain"
                     label: "GAIN"
                     live: inspectorFace.live
@@ -130,7 +129,7 @@
             Row {
                 anchors.horizontalCenter: parent.horizontalCenter
                 spacing: 2
-                Dial {
+                PitchDial {
                     objectName: "pitchRate"
                     label: "RATE"
                     live: inspectorFace.live && inspectorFace.added
@@ -139,7 +138,7 @@
                     origin: 5.5 / 12
                     onTurned: (p) => pitchPanel.valueMoved("rate", p * 12)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchDepth"
                     label: "DEPTH"
                     live: inspectorFace.live && inspectorFace.added
@@ -148,7 +147,7 @@
                     origin: 0.15
                     onTurned: (p) => pitchPanel.valueMoved("depth", p * 200)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchDelay"
                     label: "DELAY"
                     live: inspectorFace.live && inspectorFace.added
@@ -157,7 +156,7 @@
                     origin: 0.125
                     onTurned: (p) => pitchPanel.valueMoved("delay", p * 2000)
                 }
-                Dial {
+                PitchDial {
                     objectName: "pitchAttack"
                     label: "ATTACK"
                     live: inspectorFace.live && inspectorFace.added
