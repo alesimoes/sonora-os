@@ -162,6 +162,12 @@ int the_window_in_main_qml() {
     CHECK(QTest::qWaitFor([&]() { return url->isVisible() && qr->isVisible(); }));
     CHECK(url->property("text").toString().endsWith(QStringLiteral("0123456789abcdef")));
     CHECK(qr->property("modules").toInt() == r.model->qrSize());
+    QQuickItem* heard = named(win.root(), QStringLiteral("phoneAudio"));
+    CHECK(heard != nullptr);
+    r.process->say("AUDIO none");
+    CHECK(heard->property("text").toString().startsWith(QStringLiteral("No sound")));
+    r.process->say("AUDIO ok");
+    CHECK(heard->property("text").toString() == QStringLiteral("Audio: the monitor output."));
     click(win.view, toggle);
     CHECK(!r.model->on() && r.process->closed == 1);
     win.root()->setProperty("phoneShare", QVariant());

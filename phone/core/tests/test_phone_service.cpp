@@ -140,8 +140,11 @@ void the_routes_answer() {
     CHECK(head.find("Cache-Control: no-store\r\n") != std::string::npos);
     CHECK(head.find("Referrer-Policy: no-referrer\r\n") != std::string::npos);
     CHECK(head.find("Access-Control") == std::string::npos);
+    CHECK(rig.service.state_line(rig.now).rfind(" 48000 1") != std::string::npos);
     rig.rate = 0;
     CHECK(rig.ask("GET", base + "/pcm").status == 503);
+    // The page learns it before anyone taps listen.
+    CHECK(rig.service.state_line(rig.now).rfind(" 48000 0") != std::string::npos);
 }
 
 void what_is_not_ours_is_a_bare_404() {

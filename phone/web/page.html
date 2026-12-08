@@ -29,6 +29,8 @@
   .recording #time { color:var(--record); }
   #state { font-size:11px; letter-spacing:3px; text-transform:uppercase; color:var(--faint); margin-top:2px; }
 
+  #warn { padding:10px 14px; font-size:13px; line-height:1.4; color:var(--yellow); border-color:var(--yellow); }
+
   .meters { flex:1; min-height:200px; display:flex; justify-content:center; gap:10px; padding:16px; }
   .scale { position:relative; width:26px; font:10px ui-monospace,Menlo,monospace; color:var(--faint);
            text-align:right; margin-bottom:20px; }
@@ -89,6 +91,8 @@
     <div id="state"></div>
   </section>
 
+  <div class="card" id="warn" role="alert" hidden></div>
+
   <section class="card meters">
     <div class="scale" id="scale"></div>
     <div class="channel"><div class="well"><div class="fill" id="fill0"></div><div class="grid"></div><div class="hold" id="hold0"></div></div><div class="name">L</div></div>
@@ -125,12 +129,14 @@ const WORDS = {
         stopped: 'parado', rolling: 'tocando', recording: 'gravando · controle travado',
         ready: 'pronto para gravar · controle travado', offline: 'Sonora fechado',
         listening: 'ouvindo', silent: 'sem som', dropped: 'caiu', noAudio: 'sem áudio do Sonora',
+        warn: 'Sem som: o áudio do Sonora não está chegando a esta página. Confira a janela no computador.',
         volume: 'Volume', delay: 'Atraso (se picotar, aumente)',
         play: 'tocar ou parar o Sonora', listen: 'ligar ou desligar o som no celular' },
   en: { connecting: 'connecting', connected: 'connected', noSonora: 'no Sonora', noComputer: 'no computer',
         stopped: 'stopped', rolling: 'playing', recording: 'recording · control locked',
         ready: 'record ready · control locked', offline: 'Sonora closed',
         listening: 'listening', silent: 'no sound', dropped: 'dropped', noAudio: 'no audio from Sonora',
+        warn: 'No sound: the audio from Sonora is not reaching this page. Check the window on the computer.',
         volume: 'Volume', delay: 'Delay (raise it if the sound breaks up)',
         play: 'play or stop Sonora', listen: 'turn the sound on the phone on or off' },
 };
@@ -143,6 +149,7 @@ $('delayName').textContent = T.delay;
 $('play').setAttribute('aria-label', T.play);
 $('listen').setAttribute('aria-label', T.listen);
 $('heard').textContent = T.silent;
+$('warn').textContent = T.warn;
 
 const ICON = {
   play: '<svg viewBox="0 0 24 24"><path d="M8 5l12 7-12 7z"/></svg>',
@@ -237,12 +244,14 @@ function stop(text) {
 $('listen').onclick = () => audio ? stop() : start();
 
 function showTransport(reply) {
-  const [word, position_, rate_] = reply.split(' ');
+  const [word, position_, rate_, audio_] = reply.split(' ');
   const known = ['stopped', 'rolling', 'recording', 'ready', 'offline'];
   transport = known.indexOf(word) >= 0 ? word : 'offline';
   frames = Number(position_) || 0;
   clockRate = Number(rate_) || clockRate;
   seenAt = performance.now();
+  // A closed Sonora already says so; this is the running one that cannot be heard.
+  $('warn').hidden = transport === 'offline' || audio_ !== '0';
   const kind = transport === 'recording' ? 'recording' : transport === 'rolling' ? 'rolling' : 'stopped';
   $('app').className = 'app ' + kind + (locked() ? ' locked' : '');
   $('state').textContent = T[transport];

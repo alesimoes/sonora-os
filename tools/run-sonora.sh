@@ -93,10 +93,13 @@ engine_cmd=("$ENGINE" --backend "$backend" --headless)
 if [[ -n "$tracks" ]]; then engine_cmd+=(--tracks "$tracks"); fi
 if [[ -n "$max_tracks" ]]; then engine_cmd+=(--max-tracks "$max_tracks"); fi
 if [[ -n "$dir" ]]; then engine_cmd+=(--dir "$dir"); else engine_cmd+=(--sessions "$HOME/Sessions"); fi
+jack_wrap=()
 if [[ "$backend" == jack ]] && command -v pw-jack >/dev/null; then
-  # PipeWire's libjack, whichever libjack the binary was linked against.
-  engine_cmd=(pw-jack "${engine_cmd[@]}")
+  # PipeWire's libjack, whichever libjack the binary was linked against; the
+  # interface too, because sonora-phone is its child and must see the engine.
+  jack_wrap=(pw-jack)
 fi
+engine_cmd=("${jack_wrap[@]}" "${engine_cmd[@]}")
 # Extra engine flags from a wrapper (tools/dev-wsl.sh: --no-input-monitoring).
 if [[ -n "${SONORA_ENGINE_ARGS:-}" ]]; then
   read -r -a extra <<<"$SONORA_ENGINE_ARGS"
@@ -157,7 +160,7 @@ else
   ui_cmd=("$UI" --control-socket "$sock" "${ui_args[@]}")
 fi
 set +e
-"${ui_cmd[@]}"
+"${jack_wrap[@]}" "${ui_cmd[@]}"
 ui_rc=$?
 set -e
 echo "run-sonora: the interface exited ($ui_rc); stopping the engine"

@@ -2,6 +2,8 @@
 # Pure test of the real-time readiness check in the installed launcher
 # (packaging/linux/sonora) and the dev launcher (tools/run-sonora.sh): a fake
 # probe stands in for ulimit and id, fake engine and UI for the binaries.
+# Also that the interface, and so its child sonora-phone, gets the same JACK
+# library as the engine (a stub pw-jack stands in for PipeWire's).
 # Label: packaging (ctest -L packaging).
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -31,6 +33,7 @@ FAKE
 cat > "$T/engine" <<FAKE
 #!/bin/sh
 echo "\$*" > "$T/engine.args"
+echo "\${FAKE_JACK:-system}" > "$T/engine.jack"
 while [ \$# -gt 0 ]; do
   [ "\$1" = --control-socket ] && sock=\$2
   shift
@@ -42,14 +45,24 @@ FAKE
 cat > "$T/ui" <<FAKE
 #!/bin/sh
 echo "\$*" > "$T/ui.args"
+# A child, as sonora-phone is of sonora-ui.
+sh -c 'echo "\${FAKE_JACK:-system}"' > "$T/phone.jack"
 exit 0
 FAKE
+# pw-jack swaps the libjack of what it runs; the stub marks the environment the
+# same way. pw-cli answers, so --backend auto picks jack.
+cat > "$T/bin/pw-jack" <<'FAKE'
+#!/bin/sh
+FAKE_JACK=pipewire exec "$@"
+FAKE
+printf '#!/bin/sh\nexit 0\n' > "$T/bin/pw-cli"
 # A menu launch has no terminal: the refusal must reach the user as a notice.
 cat > "$T/bin/notify-send" <<FAKE
 #!/bin/sh
 echo "\$*" >> "$T/notify.log"
 FAKE
-chmod +x "$T/probe" "$T/engine" "$T/ui" "$T/bin/notify-send"
+chmod +x "$T/probe" "$T/engine" "$T/ui" "$T/bin/notify-send" "$T/bin/pw-jack" "$T/bin/pw-cli"
+unset FAKE_JACK
 printf '@audio - rtprio 95\n@audio - memlock unlimited\n' > "$T/limits.conf"
 
 export SONORA_LIMITS_PROBE="$T/probe" SONORA_LIMITS_FILE="$T/limits.conf"
@@ -59,7 +72,7 @@ export PATH="$T/bin:$PATH"
 LAUNCHER="$ROOT/packaging/linux/sonora"
 
 launch() { # launch ARGS...; rc in $rc, output in $T/out
-  rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log"
+  rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log" "$T/engine.jack" "$T/phone.jack"
   rc=0
   timeout 60 "$LAUNCHER" "$@" > "$T/out" 2>&1 < /dev/null || rc=$?
 }
@@ -125,10 +138,10 @@ check "unknown option: exit 2" test "$rc" -eq 2
 # --- the dev launcher keeps warn-and-continue
 B="$T/build"; mkdir -p "$B"
 cp "$T/engine" "$B/sonora-engine"; cp "$T/ui" "$B/sonora-ui"
-dev() {
-  rm -f "$T/engine.args" "$T/ui.args"
+dev() { # dev [BACKEND]
+  rm -f "$T/engine.args" "$T/ui.args" "$T/engine.jack" "$T/phone.jack"
   rc=0
-  SONORA_BUILD="$B" timeout 60 "$ROOT/tools/run-sonora.sh" --backend fake > "$T/out" 2>&1 < /dev/null || rc=$?
+  SONORA_BUILD="$B" timeout 60 "$ROOT/tools/run-sonora.sh" --backend "${1:-fake}" > "$T/out" 2>&1 < /dev/null || rc=$?
 }
 FAKE_MEMLOCK=8192 FAKE_GROUPS="tester users" dev
 check "dev: continues, exit 0" test "$rc" -eq 0
@@ -139,5 +152,23 @@ dev
 check "dev, all fine: exit 0" test "$rc" -eq 0
 check "dev, all fine: no warning" lacks "$T/out" "cannot record"
 check "dev, all fine: no --no-memlock" lacks "$T/engine.args" "--no-memlock"
+
+# --- one JACK library for the engine and for what the interface spawns
+same_jack() { # same_jack LABEL EXPECTED
+  check "$1: engine uses $2 libjack" contains "$T/engine.jack" "$2"
+  check "$1: the phone helper uses $2 libjack" contains "$T/phone.jack" "$2"
+}
+launch --backend jack
+same_jack "installed, jack" pipewire
+launch
+same_jack "installed, auto (the icon)" pipewire
+launch --backend fake
+same_jack "installed, fake" system
+launch --backend alsa
+same_jack "installed, alsa" system
+dev jack
+same_jack "dev, jack" pipewire
+dev
+same_jack "dev, fake" system
 
 finish

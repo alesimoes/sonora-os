@@ -85,7 +85,10 @@ std::string PhoneService::state_line(uint64_t now_ns) {
             }
         }
     }
-    return std::string(word) + " " + std::to_string(playhead) + " " + std::to_string(rate);
+    // The page warns on "0": a stream with nothing behind it plays silence.
+    const bool audible = pcm_rate_ && pcm_rate_() != 0;
+    return std::string(word) + " " + std::to_string(playhead) + " " + std::to_string(rate) +
+           (audible ? " 1" : " 0");
 }
 
 HttpResponse PhoneService::text(const std::string& body) const {
