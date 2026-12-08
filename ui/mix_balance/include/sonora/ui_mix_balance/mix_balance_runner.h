@@ -25,8 +25,9 @@ struct ManifestEntry {
     std::string id;  // the session track's id as decimal text
     std::string file;
     std::string name;
-    std::string role = "other";
+    std::string role = "other";  // "other": the analyser reads the role from the track's name
     bool leader = false;
+    double gain_db = 0.0;  // fader and bus faders, applied to the pre-fader render
 };
 
 struct MixRequest {

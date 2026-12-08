@@ -46,7 +46,8 @@ struct Dir {
 
 MixRequest request() {
     MixRequest r;
-    r.tracks = {{"3", "/render/a \"quoted\".wav", "Bass \"B\"", "other", false}, {"7", "/render/b.wav", "Lead", "other", true}};
+    r.tracks = {{"3", "/render/a \"quoted\".wav", "Bass \"B\"", "other", false, -0.25},
+                {"7", "/render/b.wav", "Lead", "other", true, -140.0}};
     r.target = "rock";
     return r;
 }
@@ -62,8 +63,9 @@ bool finish(MixRunner& r, RunProgress& p, RunOutcome& o) {
 int test_manifest_is_the_analyzers_document() {
     CHECK_EQ_STR(manifest_json(request()),
                  "{\"tracks\": [{\"id\": \"3\", \"file\": \"/render/a \\\"quoted\\\".wav\", \"name\": \"Bass \\\"B\\\"\", "
-                 "\"role\": \"other\", \"leader\": false}, {\"id\": \"7\", \"file\": \"/render/b.wav\", "
-                 "\"name\": \"Lead\", \"role\": \"other\", \"leader\": true}]}\n");
+                 "\"role\": \"other\", \"gain_db\": -0.250, \"leader\": false}, {\"id\": \"7\", "
+                 "\"file\": \"/render/b.wav\", \"name\": \"Lead\", \"role\": \"other\", \"gain_db\": -140.000, "
+                 "\"leader\": true}]}\n");
     return 0;
 }
 
@@ -197,12 +199,16 @@ int test_a_missing_analyzer_refuses() {
 }
 
 int test_the_model_runs_against_the_fakes() {
-    MixBalanceModel m(config());
+    Config c = config();
+    c.tracks[1].gain_db = -7.5;
+    MixBalanceModel m(c);
     m.toggle_leader("1");
     m.set_region(30.0, 90.0);
     MixRequest req;
     CHECK(m.make_request(req));
     CHECK(req.tracks.size() == 3 && req.tracks[0].leader && req.target == "auto");
+    // The fader and bus gains reach the manifest: the renders are pre-fader.
+    CHECK(req.tracks[1].gain_db == -7.5 && req.tracks[0].gain_db == 0.0);
     CHECK(req.have_region && req.region_start_s == 30.0 && req.region_end_s == 90.0);
     FakeTrackRenderer renderer;
     std::string err;

@@ -170,3 +170,23 @@ Under `plugins/analyze/src/mix_balance/` (neutral measures, offline only):
   strip.
 - Out of scope: gain/pan/send moves, reverb/delay, automation, stereo
   width, any LUFS target, cloud calls, brand or artist names.
+
+## Amendment (2026-12-08): what a real session sends
+
+A review on a real 34-track session found the manifest did not describe the
+mix the operator hears. Now:
+
+- The window lists every audio track heard on the Master, directly or through
+  buses (it listed only tracks routed straight to the Master: one of 34 in
+  that session). A muted track, a track on a muted bus and a bus that plays
+  on a hardware pair are left out.
+- `gain_db` carries the track's fader plus every bus fader on its way to the
+  Master; the analyser applies it to the pre-fader render. Automation and VCA
+  masters are not followed (the static fader value is used).
+- A `gain_db` at or below -90 dB is a silent track; the analyser no longer
+  refuses a fader at the floor (the mixer writes -140 dB and below).
+- A role left out or "other" is read from the track's name (English and
+  Portuguese word starts: voz/vox/vocal, baixo/bass, bumbo/kick/bmb,
+  caixa/snare/cx, guit/gtr, teclado/keys/piano); the leader rule then finds
+  the lead vocal. The report says "roles from track names".
+- The window reads the analyser's "Track <id>" lines and shows maskers by name.

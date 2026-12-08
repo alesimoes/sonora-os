@@ -109,16 +109,35 @@ Enabled MixBalanceModel::enabled_for(State s) const {
 std::string MixBalanceModel::reason_for(const std::string& strip, const std::string& title) const {
     const bool bus = is_bus_key(strip);
     const std::string who = lower(bus ? "bus" : name_of(strip));
+    // The analyser heads a track's lines "Track <id>" (the planner finds the
+    // strip by it); only a test's strip named that way matched before, so a
+    // real track's card showed no reason.
+    const std::string by_id = "track " + strip;
     for (const std::string& d : proposal_.diff) {
         const std::size_t colon = d.find(':');
         if (colon == std::string::npos) continue;
         std::string head = lower(d.substr(0, colon));
         if (bus && head == "mix bus") head = "bus";
-        if (head != who || lower(d).find(lower(title)) == std::string::npos) continue;
+        if ((head != who && (bus || head != by_id)) || lower(d).find(lower(title)) == std::string::npos) continue;
         const std::size_t dash = d.find(" - ");
-        return dash == std::string::npos ? d.substr(colon + 1) : d.substr(dash + 3);
+        return dash == std::string::npos ? d.substr(colon + 1) : names_in(d.substr(dash + 3));
     }
     return {};
+}
+
+// "unmasks 806, 778" -> "unmasks Guit L, BaixoM": the analyser lists ids.
+std::string MixBalanceModel::names_in(const std::string& reason) const {
+    const std::string lead = "unmasks ";
+    if (reason.compare(0, lead.size(), lead) != 0) return reason;
+    std::string out = lead;
+    std::size_t at = lead.size();
+    while (at <= reason.size()) {
+        std::size_t comma = reason.find(", ", at);
+        if (comma == std::string::npos) comma = reason.size();
+        out += (out.size() > lead.size() ? ", " : "") + name_of(reason.substr(at, comma - at));
+        at = comma + 2;
+    }
+    return out;
 }
 
 void MixBalanceModel::fill_report(View& v) const {

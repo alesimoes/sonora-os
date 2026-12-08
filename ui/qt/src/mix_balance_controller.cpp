@@ -55,6 +55,30 @@ double length_of(const model::TrackEdit& t, std::uint32_t rate) {
     return 0.0;
 }
 
+// Whether a track is heard on the mix bus, and at what gain: its fader plus
+// every bus fader down its output chain. A muted track or bus, a bus that
+// plays on a hardware pair, or an output that is no bus is not heard. Only
+// tracks routed straight to the Master were taken before, so a mix built on
+// sub-buses (drums, guitars, vocals) offered one track out of thirty.
+bool heard_gain(const model::Snapshot& snap, const model::TrackEdit& t, double& gain_db) {
+    const model::TrackMix* tm = snap.mix.find(t.id);
+    if (tm && tm->mute) return false;
+    gain_db = tm ? double(tm->gain_db) : 0.0;
+    model::Id out = t.output;
+    for (std::size_t hops = 0; out != model::kMasterOutput; ++hops) {
+        if (hops > snap.edit->buses.size()) return false;  // a loop the model forbids: not heard
+        const model::Bus* bus = nullptr;
+        for (const auto& b : snap.edit->buses)
+            if (b.id == out) bus = &b;
+        if (!bus || bus->hardware != model::kNoHardwareOut) return false;
+        const model::BusMix* bm = snap.mix.find_bus(bus->id);
+        if (bm && bm->mute) return false;
+        gain_db += bm ? double(bm->gain_db) : 0.0;
+        out = bus->output;
+    }
+    return true;
+}
+
 }  // namespace
 
 MixBalanceController::MixBalanceController(InsertController& inserts, RunnerFactory runner, RenderFactory render,
@@ -91,8 +115,9 @@ Config MixBalanceController::make_config() const {
     Config c;
     const model::Snapshot& snap = inserts_.snapshot();
     for (const auto& t : snap.edit->tracks) {
-        if (t->kind != model::TrackKind::Audio || t->output != model::kMasterOutput) continue;
-        c.tracks.push_back({std::to_string(t->id), t->name});
+        double gain_db = 0.0;
+        if (t->kind != model::TrackKind::Audio || !heard_gain(snap, *t, gain_db)) continue;
+        c.tracks.push_back({std::to_string(t->id), t->name, gain_db});
         c.session_length_s = std::max(c.session_length_s, length_of(*t, snap.settings.sample_rate));
     }
     // The engine has no offline per-track pre-fader render this window can

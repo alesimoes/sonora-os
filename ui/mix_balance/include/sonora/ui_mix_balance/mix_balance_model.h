@@ -39,10 +39,14 @@ constexpr std::size_t kCardsOpen = 8;
 struct TrackInfo {
     std::string id;  // the session track's id as decimal text
     std::string name;
+    // Where the track sits in the mix: its fader plus every bus fader on its
+    // way to the Master. The renders are pre-fader, so without it the
+    // analyser balanced a mix nobody hears (every strip at 0 dB).
+    double gain_db = 0.0;
 };
 
 struct Config {
-    std::vector<TrackInfo> tracks;  // audio tracks routed to the mix bus, in the mixer's order
+    std::vector<TrackInfo> tracks;  // audio tracks heard on the mix bus, directly or through buses, in mixer order
     double session_length_s = 0.0;
     bool render_available = false;   // each track's pre-fader render can be had offline
     bool preview_available = false;   // an A/B render path exists
@@ -115,6 +119,8 @@ private:
     std::string status_for(State s) const;
     std::string out_of_reach_text() const;
     std::string name_of(const std::string& id) const;
+    double gain_of(const std::string& id) const;
+    std::string names_in(const std::string& reason) const;
     bool is_bus_key(const std::string& k) const { return k == "bus"; }
     analyze::ChainProposal* chain_of(const std::string& strip);
     void fill_report(View& v) const;

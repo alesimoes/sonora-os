@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mb_manifest.h"
 
+#include <algorithm>
+#include <cctype>
 #include <cmath>
+#include <initializer_list>
 
 #include "sonora/analyze/tonematch_json.h"
 
@@ -10,6 +13,20 @@ namespace {
 
 constexpr const char* kDoc = "mixbalance manifest";
 constexpr double kMaxGainDb = 48.0;
+
+// Lower-case words of a track name: "Guit R 2.dup1" -> guit, r, 2, dup1.
+std::vector<std::string> words_of(const std::string& name) {
+    std::vector<std::string> out(1);
+    for (char ch : name) {
+        const unsigned char c = static_cast<unsigned char>(ch);
+        if (std::isalnum(c)) out.back() += static_cast<char>(std::tolower(c));
+        else if (!out.back().empty()) out.emplace_back();
+    }
+    if (out.back().empty()) out.pop_back();
+    return out;
+}
+
+bool starts(const std::string& w, const char* prefix) { return w.rfind(prefix, 0) == 0; }
 
 bool role_ok(const std::string& r) {
     for (const char* k : {"vocal", "bass", "kick", "snare", "guitar", "keys", "other"})
@@ -35,7 +52,10 @@ bool read_track(const json::Value& o, ManifestTrack& t, std::string& error) {
         error = std::string(kDoc) + ": track '" + t.id + "' has an unknown role '" + t.role + "'";
         return false;
     }
-    if (std::fabs(t.gain_db) > kMaxGainDb) {
+    // A fader pulled to the floor (the mixer writes -140 dB and below for
+    // "off") is a silent track, not a bad manifest: refusing it failed the
+    // whole run for one muted-by-fader strip.
+    if (!std::isfinite(t.gain_db) || t.gain_db > kMaxGainDb) {
         error = std::string(kDoc) + ": track '" + t.id + "' has a gain beyond " + std::to_string(int(kMaxGainDb)) + " dB";
         return false;
     }
@@ -43,6 +63,32 @@ bool read_track(const json::Value& o, ManifestTrack& t, std::string& error) {
 }
 
 }  // namespace
+
+std::string role_from_name(const std::string& name) {
+    // Word starts, English and Portuguese, the way engineers label tracks.
+    // Order matters: "bass drum" and "bumbo" are a kick, not a bass.
+    const std::vector<std::string> w = words_of(name);
+    auto any = [&w](std::initializer_list<const char*> prefixes) {
+        for (const std::string& x : w)
+            for (const char* p : prefixes)
+                if (starts(x, p)) return true;
+        return false;
+    };
+    for (std::size_t i = 0; i + 1 < w.size(); ++i)
+        if (w[i] == "bass" && w[i + 1] == "drum") return "kick";
+    if (any({"kick", "bumbo", "bmb", "bassdrum"}) ||
+        std::find(w.begin(), w.end(), "bd") != w.end())
+        return "kick";
+    if (any({"snare", "caixa"}) || (!w.empty() && (starts(w.front(), "cx") || w.front() == "sn")))
+        return "snare";
+    if (any({"vox", "voz", "vozes", "vocal", "voc", "backing", "coro", "choir"}) ||
+        std::find(w.begin(), w.end(), "bv") != w.end())
+        return "vocal";
+    if (any({"bass", "baixo"})) return "bass";
+    if (any({"guit", "gtr", "violao"})) return "guitar";
+    if (any({"key", "tecl", "piano", "synth", "organ", "orgao", "rhodes", "pad"})) return "keys";
+    return "other";
+}
 
 bool parse_manifest(std::string_view text, Manifest& out, std::string& error) {
     namespace tj = tonematch_json;
@@ -63,6 +109,10 @@ bool parse_manifest(std::string_view text, Manifest& out, std::string& error) {
                 error = std::string(kDoc) + ": track id '" + t.id + "' twice";
                 return false;
             }
+        if (t.role.empty() || t.role == "other") {
+            t.role = role_from_name(t.name);
+            m.roles_from_names = m.roles_from_names || t.role != "other";
+        }
         leaders += t.leader ? 1 : 0;
         m.tracks.push_back(std::move(t));
     }
@@ -89,7 +139,9 @@ std::string choose_leader(const Manifest& m, const std::vector<MixTrackInput>& t
             best = m.tracks[i].id;
         }
     }
-    if (!best.empty()) note = "role model not installed, using rules";
+    if (!best.empty())
+        note = m.roles_from_names ? "role model not installed, roles from track names"
+                                  : "role model not installed, using rules";
     return best;
 }
 

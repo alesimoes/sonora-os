@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/ui_mix_balance/mix_balance_runner.h"
 
+#include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <filesystem>
@@ -37,6 +39,19 @@ std::string quote(const std::string& s) {
         }
     }
     return o + "\"";
+}
+
+// A gain in dB as a JSON number with three decimals, built from integers so
+// the process locale (a decimal comma under pt_BR) never reaches the file.
+// The floor is the analyser's "off"; anything below it is the same silence.
+std::string gain_text(double db) {
+    constexpr double kFloorDb = -144.0, kTopDb = 48.0;
+    const double g = std::isfinite(db) ? std::min(std::max(db, kFloorDb), kTopDb) : kFloorDb;
+    const long long milli = std::llround(g * 1000.0);
+    const unsigned long long a = static_cast<unsigned long long>(milli < 0 ? -milli : milli);
+    std::string frac = std::to_string(a % 1000);
+    frac.insert(0, 3 - frac.size(), '0');
+    return (milli < 0 ? "-" : "") + std::to_string(a / 1000) + "." + frac;
 }
 
 std::string read_file(const std::string& path) {
@@ -215,7 +230,8 @@ std::string manifest_json(const MixRequest& r) {
         const ManifestEntry& t = r.tracks[i];
         if (i) o += ", ";
         o += "{\"id\": " + quote(t.id) + ", \"file\": " + quote(t.file) + ", \"name\": " + quote(t.name) +
-             ", \"role\": " + quote(t.role) + ", \"leader\": " + (t.leader ? "true" : "false") + "}";
+             ", \"role\": " + quote(t.role) + ", \"gain_db\": " + gain_text(t.gain_db) +
+             ", \"leader\": " + (t.leader ? "true" : "false") + "}";
     }
     return o + "]}\n";
 }

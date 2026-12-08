@@ -124,6 +124,22 @@ int test_cell_keys_round_trip() {
     return 0;
 }
 
+// The analyser heads a track's lines "Track <id>" and lists maskers by id;
+// the card shows the reason with the session's names.
+int test_reasons_from_the_analysers_own_lines() {
+    analyze::MixBalanceReport r = report();
+    r.proposal.diff = {"Bus: EQ -3.0 dB @ 220 Hz Q 1.4", "Track 2: high-pass 30 Hz",
+                       "Track 2: EQ -2.0 dB @ 2800 Hz Q 1.20 - unmasks 3, 1"};
+    MixBalanceModel m(config());
+    run_to(m, outcome(r));
+    const View v = m.view();
+    CHECK(v.cards.size() == 2 && v.cards[1].name == "Bass");
+    bool found = false;
+    for (const auto& s : v.cards[1].steps) found = found || s.reason == "unmasks Pad, Lead Vox";
+    CHECK(found);
+    return 0;
+}
+
 int test_cards_in_mixer_order_with_reasons() {
     MixBalanceModel m(config());
     run_to(m, outcome(report()));
@@ -334,6 +350,7 @@ int main() {
     failed += test_cells_are_clamped_at_the_limit();
     failed += test_cell_keys_round_trip();
     failed += test_cards_in_mixer_order_with_reasons();
+    failed += test_reasons_from_the_analysers_own_lines();
     failed += test_cards_after_the_eighth_start_folded();
     failed += test_apply_tracks_is_one_undo_step();
     failed += test_apply_scopes_pick_their_strips();

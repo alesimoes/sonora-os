@@ -197,7 +197,7 @@ bool load_tracks(const Options& o, const Manifest& m, const fs::path& dir, std::
         if (!read_mono(file.string(), o.have_region ? o.start_s : 0.0, o.have_region ? o.end_s : 0.0, raw, error) ||
             !tonematch::resample_mono(raw, kRate, at48, error))
             return false;
-        const float g = static_cast<float>(std::pow(10.0, t.gain_db / 20.0));
+        const float g = t.gain_db <= kTrackOffDb ? 0.0f : static_cast<float>(std::pow(10.0, t.gain_db / 20.0));
         for (float& s : at48.samples) s *= g;
         longest = std::max(longest, at48.samples.size());
         out.push_back({t.id, std::move(at48)});
