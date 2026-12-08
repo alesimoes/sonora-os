@@ -33,6 +33,7 @@ model::Snapshot with_track(model::TrackKind kind) {
     add.playlist_name = "Kick.01";
     add.kind = kind;
     if (kind == model::TrackKind::Audio) add.mix.input = {0};
+    else add.channels = 0;   // a MIDI track carries no audio channels
     model::ReplicationUpdate u;
     std::string why;
     if (!d.apply(model::Operation(add), u, why)) std::fprintf(stderr, "setup: %s\n", why.c_str());

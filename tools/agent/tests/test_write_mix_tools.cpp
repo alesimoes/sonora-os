@@ -150,8 +150,10 @@ int test_strip_set_keeps_what_it_does_not_name() {
     return 0;
 }
 
+// ADR-0338's ranges bind Careful; Full admits any finite value by the
+// contract (check_agent_value), so the refusal is checked where it applies.
 int test_strip_set_out_of_range_is_refused_not_clamped() {
-    Rig rig(true);
+    Rig rig(false);
     CHECK(rig.begin());
     const ssp::ToolResult r = rig.call("strip.set", R"({"strip":"trk:100","gain_db":7,"reason":"r"})");
     CHECK(r.is_error);
