@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "bounce_render.h"
+#include "sonora/pdc_limits.h"
 #include "sonora/playback_controller.h"
 #include "sonora/session.h"
 
@@ -55,6 +56,11 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
     cfg.channels_per_track = channels;
     cfg.ring_seconds = 0.1;   // it never records
     cfg.playback.max_block_frames = std::max(cfg.playback.max_block_frames, kBlock);
+    // Sized as the live engine is, so the bounce aligns what the operator heard.
+    const PdcLimits pdc = pdc_limits(cfg.sample_rate, static_cast<uint32_t>(cfg.track_count),
+                                     cfg.playback.max_buses);
+    cfg.playback.max_delay_frames = pdc.max_delay_frames;
+    cfg.playback.max_delayed_edges = pdc.max_delayed_edges;
     Session session(cfg, render ? &render->runner() : nullptr);
     // The reader thread serves the blocks this thread plays.
     session.reader().start();

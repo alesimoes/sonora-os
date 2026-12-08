@@ -30,6 +30,7 @@
 #include "sonora/api/state_block.h"
 #include "sonora/audio_backend.h"
 #include "sonora/closed_take.h"
+#include "sonora/pdc_limits.h"
 #include "sonora/control_socket_server.h"
 #include "sonora/device_policy.h"
 #include "sonora/engine_control_in_process.h"
@@ -937,6 +938,12 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // capacity: the backend registers that many, past the device's are
     // silence (ADR-0271).
     cfg.track_count = std::max(max_tracks, cfg.initial_tracks);
+    {
+        const sonora::PdcLimits pdc = sonora::pdc_limits(
+            cfg.sample_rate, static_cast<uint32_t>(cfg.track_count), cfg.playback.max_buses);
+        cfg.playback.max_delay_frames = pdc.max_delay_frames;
+        cfg.playback.max_delayed_edges = pdc.max_delayed_edges;
+    }
 
     // --dir and the tests keep the folder they name for every session;
     // --sessions, or neither, gives each new session its own: in the

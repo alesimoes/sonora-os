@@ -64,7 +64,9 @@ struct PlaybackConfig {
     // line is 128 KiB, and 18 tracks with 32 buses could ask for 550. The
     // bus's own edges are served first (compensate()), and 18 + 32 fit in
     // 128 with lines to spare for the sends; a send left without one plays
-    // early and is counted in undelayed_edges (test_sends).
+    // early and is counted in undelayed_edges (test_sends). These defaults
+    // size a test session; the engine and the bounce use pdc_limits.h, a
+    // line for every track and return (2026-12-08).
     uint32_t max_delay_frames = 16384;
     uint32_t max_delayed_edges = 128;
     // Per-device alignment (ADR-0289 §3): the input and output channels a

@@ -1827,3 +1827,35 @@ with the plan, as at any change of the compensation. A callback the runner
 does not take (another size than the hosts') plays a tail as the dry signal.
 A host killed inside a bridge: `chain_edit_crash` (the replaced one, the
 one played out, the new one).
+
+## Amendment 2026-12-08: the engine sizes PDC for every track (§7.3)
+
+**Why.** The owner's mix showed "N samples short: the inserts need more than
+the maximum". No native plug-in reports anywhere near 16384 frames (the
+longest chain, the Master's Finisher in High plus its guard, is under 2000 at
+48 kHz). The pool was the cause: `max_delayed_edges` was 128 for an engine
+sized for 256 tracks, and once one track carries an insert every other
+track's edge into the bus needs a line. Past the 128th, `compensate()` left
+the edge undelayed and reported its whole need as the shortfall.
+
+**Decision.** `SessionLimits` keeps its small defaults for test sessions.
+The engine (`engine/app`) and the offline bounce size theirs with
+`pdc_limits()` (`engine/core/include/sonora/pdc_limits.h`): one line per
+track and per bus return, plus 64 for sends; 65536 frames per line at
+48 kHz (1.37 s, four times the old figure), scaled up with the rate (131072
+at 96 kHz). The rate switch restarts the engine, so the scale follows it.
+
+**Cost.** Lines x 2 x (frames + 1) floats, zeroed and locked at start:
+about 176 MiB at 48 kHz for 256 tracks and 32 buses (352 lines), about
+352 MiB at 96 kHz, against 16 MiB before. The larger frame limit costs no
+latency: a line delays only by what the graph needs. Monitoring while
+recording: an input-monitored track is delayed, like any track, to the
+slowest track chain, then by the Master's chain. Before, a track past the
+128th line escaped that delay by accident (and played early in the mix);
+now every track gets it. The limit is unchanged at its cause: the longest
+insert chain on any track, so heavy look-ahead inserts belong on the mix,
+not on a session being tracked.
+
+**Test.** `engine/core/tests/test_pdc_limits.cpp`: 256 tracks, one with a
+640-frame chain, 127 edges short with the old 128-line pool and none with
+`pdc_limits()`.
