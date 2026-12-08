@@ -133,6 +133,54 @@ int touch_and_latch_start_at_the_lane() {
     return 0;
 }
 
+// A ride that began at the lane's -10 dB must not be saved as a static: the
+// group would follow by its difference from the old static and the peer
+// would jump. Stopped, or stopped before the release, nothing is saved.
+int unwritten_ride_over_a_lane_saves_nothing() {
+    HoldRig r(4);
+    CHECK(r.connect());
+    std::string why;
+    CHECK(r.session.controller().group_tracks(0, 2, "Pair", model::kGroupVolume, why));
+    r.settle();
+    CHECK(add_lane(r));
+    CHECK(r.mixer.setAutomationMode(0, "Touch"));
+    r.settle();
+    QSignalSpy said(&r.session, &SessionModel::refused);
+    const int req = r.requests;
+    const auto last_release = [&r](uint32_t track) {
+        float value = -1.0f;
+        for (const HoldRig::Sent& s : r.sent) {
+            if (s.track == track && s.gesture == Gesture::Release) value = s.value;
+        }
+        return value;
+    };
+    const auto nothing_saved = [&r, req]() {
+        return r.requests == req && near(r.session.stripGain(0), 0.0) &&
+               near(r.session.stripGain(1), 0.0);
+    };
+
+    r.sent.clear();
+    r.mixer.beginRide(0);
+    r.mixer.ride(0, -10, 200, false);
+    r.mixer.endRide(0);
+    r.settle();
+    CHECK(nothing_saved() && said.count() == 1);
+    CHECK(said.last().at(0).toString().contains("nothing was saved"));
+    CHECK(near(last_release(0), 1.0) && near(last_release(1), 1.0));
+
+    // Written while rolling, then stopped under the hand: the lane has it.
+    transport(r, true, 24000);
+    r.sent.clear();
+    r.mixer.beginRide(0);
+    r.mixer.ride(0, -10, 200, false);
+    transport(r, false, 24000);
+    r.mixer.endRide(0);
+    r.settle();
+    CHECK(nothing_saved() && said.count() == 1);
+    CHECK(near(last_release(1), 1.0));
+    return 0;
+}
+
 QQuickItem* named(QQuickItem* item, const QString& name) {
     if (item->objectName() == name) return item;
     for (QQuickItem* c : item->childItems()) {
@@ -215,6 +263,7 @@ int main(int argc, char** argv) {
     register_types();
     if (read_follows_the_lane_and_refuses_the_hand() != 0) return 1;
     if (touch_and_latch_start_at_the_lane() != 0) return 1;
+    if (unwritten_ride_over_a_lane_saves_nothing() != 0) return 1;
     if (both_windows_say_it() != 0) return 1;
     std::printf("ui mix lane fader: all checks passed\n");
     return 0;

@@ -343,6 +343,8 @@ private:
     bool readOwnsFader(int track) const;
     // A Latch ride released at `db` while rolling plays on until the stop.
     void latch(int track, float db);
+    // A ride over a lane that moved with nothing writing it: not saved, said.
+    void sayNotWritten(int track);
     void refreshFaderLanes();
     // A live ride on `track` now is a Touch pass's: its lane holds it and the
     // engine returns to the static at the release.
@@ -408,6 +410,10 @@ private:
     // sent it; a track not here is at 0 dB. Cleared when a session opens.
     std::map<model::Id, float> held_trim_db_;
     std::map<model::Id, float> latched_db_;
+    // The ride began at the lane's value, not the static's. Such a value is
+    // never saved: a group follows by the difference from the static, so the
+    // peers would jump by however far the lane is from it.
+    bool ride_over_lane_ = false;
     QList<bool> fader_lanes_;
     QList<qreal> fader_lane_gains_;
     int pan_track_ = kNoRide;     // the engine track whose pan the hand holds

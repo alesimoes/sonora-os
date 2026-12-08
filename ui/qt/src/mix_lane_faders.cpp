@@ -6,7 +6,9 @@
 // static while the level moves is a fader that looks broken. A value set by
 // hand that would not be heard is refused with the way out, never saved
 // quietly. Touch and Latch rides are the exception: the hand plays while it
-// holds, and a Latch ride goes on playing until the roll stops.
+// holds, and a Latch ride goes on playing until the roll stops. A ride over
+// a lane is saved only in that lane: with the transport stopped it changes
+// nothing, and says so.
 //
 // Trim and Write/Trim are not here: there the fader is the trim fader.
 #include <string>
@@ -69,6 +71,14 @@ void MixModel::latch(int track, float db) {
     if (writes(track) && session_.automationModes().value(track) == QLatin1String("Latch")) {
         latched_db_[session_.trackId(track)] = db;
     }
+}
+
+void MixModel::sayNotWritten(int track) {
+    const std::string name = session_.trackNames().value(track).toStdString();
+    session_.reportEdit(false, name +
+                                   ": volume automation controls this fader and the move was "
+                                   "not written, so nothing was saved; play to write it, or set "
+                                   "its mode to Off");
 }
 
 bool MixModel::readOwnsFader(int track) const {

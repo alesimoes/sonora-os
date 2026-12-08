@@ -266,11 +266,11 @@ void MixModel::beginRide(int track, int modifiers) {
     bool lane = false;
     // Over a lane the hand lands where the level is, so nothing jumps.
     float played = 0.0f;
-    const bool over_lane =
-        live(track) && playedGain(track, session_.automationModes().value(track), played);
-    ride_from_db_ = ride_db_ = trim        ? trimNow(track, lane)
-                               : over_lane ? played
-                                           : session_.stripGain(track);
+    ride_over_lane_ = !trim && live(track) &&
+                      playedGain(track, session_.automationModes().value(track), played);
+    ride_from_db_ = ride_db_ = trim              ? trimNow(track, lane)
+                               : ride_over_lane_ ? played
+                                                 : session_.stripGain(track);
     ride_sent_live_ = false;
     ride_touched_ = false;
     // Only a move made while rolling is the pass's: a press alone is not.
@@ -313,6 +313,10 @@ void MixModel::endRide(int track) {
     // A ride the transport outlived (stopped before the release) is the
     // static: no lane was left to take it.
     const bool wrote = ride_wrote_ && writes(track);
+    // Over a lane with the pass over (or never begun) the engine goes back to
+    // the document, group peers too.
+    const bool restore = ride_over_lane_ && !writes(track);
+    const bool lost = restore && sent && !ride_wrote_ && std::fabs(db - ride_from_db_) > kSameDb;
     if (ride_trim_) {
         // The engine holds the trim and writes its lane; the document's
         // fader is not the trim's, so nothing is saved.
@@ -332,8 +336,10 @@ void MixModel::endRide(int track) {
     ride_touched_ = false;
     ride_wrote_ = false;
     if (touched) latch(track, db);
-    if (touched) sendLive(track, db, api::Gesture::Release);
-    releasePeers(false);
+    if (touched) {
+        sendLive(track, restore ? session_.stripGain(track) : db, api::Gesture::Release);
+    }
+    releasePeers(restore);
     // A Touch ride is the pass's lane; the engine glides back to
     // the static, which the cap shows again, gliding from where the hand left it.
     if (wrote && track >= 0 && track < session_.automationModes().size() &&
@@ -343,7 +349,7 @@ void MixModel::endRide(int track) {
         glide_start_ns_ = nowNs();
     }
     // A ride that ended where it began changes nothing to save.
-    if (sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
+    if (!ride_over_lane_ && sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
         std::string why;
         const bool ok = session_.controller().set_gain(track, db, why, ride_scope_);
         session_.reportEdit(ok, why);
@@ -359,6 +365,7 @@ void MixModel::endRide(int track) {
     ride_peers_.clear();
     refreshFaderLanes();
     emit rideChanged();
+    if (lost) sayNotWritten(track);
 }
 
 bool MixModel::setGainText(int track, const QString& text) {
