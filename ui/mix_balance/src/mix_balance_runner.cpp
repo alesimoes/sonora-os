@@ -231,7 +231,8 @@ std::string manifest_json(const MixRequest& r) {
         if (i) o += ", ";
         o += "{\"id\": " + quote(t.id) + ", \"file\": " + quote(t.file) + ", \"name\": " + quote(t.name) +
              ", \"role\": " + quote(t.role) + ", \"gain_db\": " + gain_text(t.gain_db) +
-             ", \"leader\": " + (t.leader ? "true" : "false") + "}";
+             ", \"leader\": " + (t.leader ? "true" : "false") +
+             (t.bus.empty() ? std::string() : ", \"bus\": " + quote(t.bus)) + "}";
     }
     return o + "]}\n";
 }

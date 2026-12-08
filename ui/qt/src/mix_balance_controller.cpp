@@ -117,12 +117,14 @@ Config MixBalanceController::make_config() const {
     for (const auto& t : snap.edit->tracks) {
         double gain_db = 0.0;
         if (t->kind != model::TrackKind::Audio || !heard_gain(snap, *t, gain_db)) continue;
-        c.tracks.push_back({std::to_string(t->id), t->name, gain_db});
+        // The sub-bus it feeds: no cut is proposed between two tracks on one.
+        const std::string bus = t->output == model::kMasterOutput ? std::string() : std::to_string(t->output);
+        c.tracks.push_back({std::to_string(t->id), t->name, gain_db, bus});
         c.session_length_s = std::max(c.session_length_s, length_of(*t, snap.settings.sample_rate));
     }
-    // The engine has no offline per-track pre-fader render this window can
-    // ask for yet, and no preview render: both are off and say so, rather
-    // than on and doing nothing.
+    // Each track's pre-fader render is the engine's offline bounce
+    // (tap=prefader), when the window was given one; there is no preview
+    // render, so A/B is off and says so rather than on and doing nothing.
     c.render_available = static_cast<bool>(render_factory_);
     c.preview_available = false;
     c.loudest_start_s = -1.0;
@@ -220,6 +222,7 @@ void MixBalanceController::stop() {
 void MixBalanceController::fail_run(RunOutcome::Kind kind, const std::string& message) {
     renderer_.reset();
     runner_.reset();
+    rendered_.reset();
     RunOutcome o;
     o.kind = kind;
     o.message = message;
@@ -229,7 +232,11 @@ void MixBalanceController::fail_run(RunOutcome::Kind kind, const std::string& me
 void MixBalanceController::poll_render() {
     std::map<std::string, std::string> files;
     std::string error;
-    switch (renderer_->poll(files, error)) {
+    const TrackRenderer::Status status = renderer_->poll(files, error);
+    int done = 0, total = 0;
+    renderer_->progress(done, total);
+    model_->on_render_progress(done, total);
+    switch (status) {
     case TrackRenderer::Status::Running: return;
     case TrackRenderer::Status::Failed: fail_run(RunOutcome::Kind::Failed, error); return;
     case TrackRenderer::Status::Cancelled: fail_run(RunOutcome::Kind::Cancelled, {}); return;
@@ -243,7 +250,8 @@ void MixBalanceController::poll_render() {
         }
         t.file = it->second;
     }
-    renderer_.reset();
+    // Kept until the analyser is done with the files: they go with it.
+    rendered_ = std::move(renderer_);
     std::string why;
     std::unique_ptr<MixRunner> r = runner_factory_ ? runner_factory_(why) : make_process_runner("", why);
     if (!r || !r->start(pending_, why)) {
@@ -262,6 +270,7 @@ void MixBalanceController::poll_runner() {
     if (!done) return;
     model_->finish(o);
     runner_.reset();
+    rendered_.reset();
 }
 
 void MixBalanceController::poll() {
@@ -350,8 +359,9 @@ void MixBalanceController::refresh() {
     emit changed();
 }
 
-std::unique_ptr<MixBalanceController> attach_mix_balance(QQuickItem* root, InsertController& inserts) {
-    auto c = std::make_unique<MixBalanceController>(inserts);
+std::unique_ptr<MixBalanceController> attach_mix_balance(QQuickItem* root, InsertController& inserts,
+                                                        MixBalanceController::RenderFactory render) {
+    auto c = std::make_unique<MixBalanceController>(inserts, MixBalanceController::RunnerFactory{}, std::move(render));
     root->setProperty("mixBalance", QVariant::fromValue(static_cast<QObject*>(c.get())));
     return c;
 }

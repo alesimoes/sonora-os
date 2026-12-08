@@ -226,7 +226,11 @@ View MixBalanceModel::view() const {
 
     v.show_progress = v.state == State::Analysing;
     if (v.show_progress)
-        v.progress_text = rendering_ || !progress_.known ? "Rendering tracks" : "Step " + std::to_string(progress_.step);
+        v.progress_text = rendering_ && render_total_ > 0
+                              ? "Rendering track " + std::to_string(std::min(render_done_ + 1, render_total_)) + " of " +
+                                    std::to_string(render_total_)
+                          : rendering_ || !progress_.known ? "Rendering tracks"
+                                                           : "Step " + std::to_string(progress_.step);
 
     if (report) {
         fill_report(v);

@@ -96,6 +96,12 @@ double MixBalanceModel::gain_of(const std::string& id) const {
     return 0.0;
 }
 
+std::string MixBalanceModel::bus_of(const std::string& id) const {
+    for (const auto& t : cfg_.tracks)
+        if (t.id == id) return t.bus;
+    return {};
+}
+
 std::string MixBalanceModel::name_of(const std::string& id) const {
     for (const auto& r : rows_)
         if (r.id == id) return r.name;
@@ -182,7 +188,7 @@ bool MixBalanceModel::make_request(MixRequest& out) const {
     if (!can_analyse()) return false;
     MixRequest r;
     for (const auto& t : rows_)
-        if (t.selected) r.tracks.push_back({t.id, std::string(), t.name, "other", t.leader, gain_of(t.id)});
+        if (t.selected) r.tracks.push_back({t.id, std::string(), t.name, "other", t.leader, gain_of(t.id), bus_of(t.id)});
     if (reference_mode_) r.reference_path = ref_.path;
     else r.target = genre_;
     r.have_region = region_start_ > 0.0 || region_end_ < cfg_.session_length_s;
@@ -197,9 +203,16 @@ void MixBalanceModel::begin_run() {
     running_ = true;
     rendering_ = true;
     progress_ = {};
+    render_done_ = render_total_ = 0;
 }
 
 void MixBalanceModel::on_rendered() { rendering_ = false; }
+
+void MixBalanceModel::on_render_progress(int done, int total) {
+    if (!rendering_ || total <= 0) return;
+    render_total_ = total;
+    render_done_ = done < 0 ? 0 : (done > total ? total : done);
+}
 
 void MixBalanceModel::on_progress(const RunProgress& p) {
     if (running_ && p.known) {

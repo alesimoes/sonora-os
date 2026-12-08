@@ -124,6 +124,7 @@ private:
     std::unique_ptr<ui_mix_balance::MixBalanceModel> model_;
     std::unique_ptr<ui_mix_balance::MixRunner> runner_;
     std::unique_ptr<ui_mix_balance::TrackRenderer> renderer_;
+    std::unique_ptr<ui_mix_balance::TrackRenderer> rendered_;  // its scratch files, while the analyser reads them
     ui_mix_balance::MixRequest pending_;
     std::future<ui_tone_match::ReferenceInfo> probe_;
     QTimer timer_;
@@ -137,7 +138,9 @@ private:
     ui_mix_balance::TargetSource targets_;  // the genre table, when its file is found
 };
 
-// Sets the window's `mixBalance` property; the caller keeps the result alive.
-std::unique_ptr<MixBalanceController> attach_mix_balance(QQuickItem* root, InsertController& inserts);
+// Sets the window's `mixBalance` property; the caller keeps the result alive,
+// and whatever `render` reaches (MixBalanceBounceHost) alive longer.
+std::unique_ptr<MixBalanceController> attach_mix_balance(QQuickItem* root, InsertController& inserts,
+                                                        MixBalanceController::RenderFactory render = {});
 
 }  // namespace sonora::ui

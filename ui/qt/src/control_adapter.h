@@ -110,6 +110,11 @@ public:
     using MonitorReplySink = std::function<void(const std::string& command, bool ok,
                                                 const std::string& message)>;
     void setMonitorReplySink(MonitorReplySink sink) { monitor_reply_sink_ = std::move(sink); }
+    // Each Bounce event is offered here first: true keeps it from
+    // take_events(), for Mix Balance's own pre-fader renders (ADR-0315), which
+    // are not the Bounce window's. It must not send while it is called.
+    using BounceClaim = std::function<bool(const api::EngineEvent& event)>;
+    void setBounceClaim(BounceClaim claim) { bounce_claim_ = std::move(claim); }
 
     // Which connection to the engine is up: 0 for none, and a new value for
     // each new one (SocketEngine's greetings). An engine in this process has
@@ -149,6 +154,7 @@ private:
     AgentSink agent_sink_;
     AgentReplySink agent_reply_sink_;
     MonitorReplySink monitor_reply_sink_;
+    BounceClaim bounce_claim_;
     ConnectionProbe probe_;
     LinkSink link_sink_;
     LinkError link_error_;

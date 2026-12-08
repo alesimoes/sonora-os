@@ -12,6 +12,7 @@ add_library(sonora_ui_mix_balance STATIC
   include/sonora/ui_mix_balance/mix_balance_apply.h
   include/sonora/ui_mix_balance/mix_balance_model.h
   include/sonora/ui_mix_balance/mix_balance_targets.h
+  include/sonora/ui_mix_balance/mix_balance_bounce.h
   src/mix_balance_view.cpp
   src/mix_balance_cells.cpp
   src/mix_balance_rows.cpp
@@ -19,13 +20,15 @@ add_library(sonora_ui_mix_balance STATIC
   src/mix_balance_apply.cpp
   src/mix_balance_targets.cpp
   src/mix_balance_model.cpp
-  src/mix_balance_model_view.cpp)
+  src/mix_balance_model_view.cpp
+  src/mix_balance_bounce.cpp)
 target_include_directories(sonora_ui_mix_balance PUBLIC include)
 target_link_libraries(sonora_ui_mix_balance PUBLIC sonora_ui_tone_match sonora_analyze sonora_model sonora_platform
-  Threads::Threads)
+  sonora_api Threads::Threads)
 target_compile_features(sonora_ui_mix_balance PUBLIC cxx_std_17)
 
-foreach(_t states parts runner)
+# bounce: the pre-fader renders on the engine's offline bounce (ADR-0315).
+foreach(_t states parts runner bounce)
   add_executable(test_ui_mix_balance_${_t} tests/test_mix_balance_${_t}.cpp)
   target_link_libraries(test_ui_mix_balance_${_t} PRIVATE sonora_ui_mix_balance)
   add_test(NAME ui_mix_balance_${_t} COMMAND test_ui_mix_balance_${_t})

@@ -43,6 +43,9 @@ struct TrackInfo {
     // way to the Master. The renders are pre-fader, so without it the
     // analyser balanced a mix nobody hears (every strip at 0 dB).
     double gain_db = 0.0;
+    // The sub-bus it feeds, as decimal text; empty when it goes straight to
+    // the Master. Two tracks on one sub-bus are never cut for each other.
+    std::string bus;
 };
 
 struct Config {
@@ -91,6 +94,8 @@ public:
     bool make_request(MixRequest& out) const;
     void begin_run();
     void on_rendered();
+    // `done` of `total` tracks rendered (TrackRenderer::progress).
+    void on_render_progress(int done, int total);
     void on_progress(const RunProgress& p);
     void finish(const RunOutcome& outcome);
 
@@ -120,6 +125,7 @@ private:
     std::string out_of_reach_text() const;
     std::string name_of(const std::string& id) const;
     double gain_of(const std::string& id) const;
+    std::string bus_of(const std::string& id) const;
     std::string names_in(const std::string& reason) const;
     bool is_bus_key(const std::string& k) const { return k == "bus"; }
     analyze::ChainProposal* chain_of(const std::string& strip);
@@ -137,6 +143,7 @@ private:
 
     bool running_ = false, rendering_ = false;
     RunProgress progress_;
+    int render_done_ = 0, render_total_ = 0;
     std::optional<RunOutcome> result_;
     analyze::MixBalanceProposal proposal_;
     std::set<std::string> edited_;

@@ -11,8 +11,11 @@ if(NOT TARGET sonora_ui_mix_balance)
 endif()
 sonora_ui_library(sonora_ui_mixbalance QT SOURCES
   src/mix_balance_controller.h src/mix_balance_controller.cpp
-  src/mix_balance_view_map.h src/mix_balance_view_map.cpp)
-target_link_libraries(sonora_ui_mixbalance PUBLIC sonora_ui_mix_balance sonora_ui_tonematch sonora_ui_inserts)
+  src/mix_balance_view_map.h src/mix_balance_view_map.cpp
+  src/mix_balance_bounce_host.h src/mix_balance_bounce_host.cpp)
+# The shell: the pre-fader renders go out as mix.bounce through its engine.
+target_link_libraries(sonora_ui_mixbalance PUBLIC sonora_ui_mix_balance sonora_ui_tonematch sonora_ui_inserts
+  sonora_ui_shell)
 target_compile_definitions(sonora_ui_mixbalance PUBLIC SONORA_UI_MIX_BALANCE=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_mixbalance)
 
@@ -23,3 +26,10 @@ target_link_libraries(test_ui_mix_balance PRIVATE sonora_ui_qt)
 add_test(NAME ui_mix_balance COMMAND test_ui_mix_balance)
 set_tests_properties(ui_mix_balance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+
+# The pre-fader renders over FakeEngine's wire: mix.bounce tap=prefader per
+# track, its events kept from the Bounce window, an old engine refused.
+add_executable(test_ui_mix_balance_bounce_host tests/test_mix_balance_bounce_host.cpp)
+target_link_libraries(test_ui_mix_balance_bounce_host PRIVATE sonora_ui_qt)
+add_test(NAME ui_mix_balance_bounce_host COMMAND test_ui_mix_balance_bounce_host)
+set_tests_properties(ui_mix_balance_bounce_host PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
