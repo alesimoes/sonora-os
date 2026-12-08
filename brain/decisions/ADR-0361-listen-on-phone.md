@@ -62,7 +62,7 @@ The tap joins the graph once when the helper starts and leaves when it exits,
 so listeners coming and going never touch the graph. It requests no latency
 or quantum. Its callback only writes into a pre-sized `RingBuffer` and counts
 drops. The helper's loop converts to s16 and fans out to a bounded queue per
-listener (about 200 ms); a slow phone loses old blocks, nobody waits for it.
+listener (4 s since section 9); a slow phone loses old blocks, nobody waits for it.
 The stream is at the graph's rate, named in `X-Sample-Rate`; the page uses it
 for buffers and for the clock. At most 4 listeners.
 
@@ -200,6 +200,55 @@ Asked for by the owner after using the first build.
   `READY` again. The cost is the one the alternative named: a phone that ever
   had the address can listen again while the switch is on, until "New
   address". The switch is still off at every launch.
+
+### 9. Amendment (2026-12-08): one pulled output, a deep queue, stats
+
+Two rounds of tuning section 8 left the owner's iPhone stuttering over home
+Wi-Fi even on High, while the helper's `/pcm` was measured clean and real
+time for 90 s and a desktop Chrome probe saw no gaps. Wi-Fi to the phone
+showed about 2 % TCP retransmits (RTO about 220 ms). The mechanism changes;
+this replaces the delay and scheduling bullets of section 8.
+
+- **Playback is pulled, not scheduled.** The page writes the stream into a
+  ring (10 s) and one `ScriptProcessorNode` of 4096 frames pulls from it.
+  Deprecated, but the only continuous output an iPhone gives a plain-HTTP
+  page (`AudioWorklet` needs a secure context). The reader converts stream
+  rate to the context's rate continuously (linear, the position carries
+  across callbacks), so there are no block seams and no per-block sources.
+  The context still gets no `sampleRate`; `audioSession.type` stays
+  `playback`.
+- **Prebuffer, always.** Nothing plays until the reserve is full, at the
+  start and after every underrun: an underrun fades out (256 frames), plays
+  silence until the reserve is full again, then fades in. Never a drip of
+  fragments.
+- **Reserves.** Automatic 1 s, plus 0.5 s at each underrun, up to 3 s, kept
+  across reconnections for the page's life. Low 0.5 s, Medium 1 s, High 2 s,
+  fixed. A new choice takes effect at once, downwards by a crossfaded cut.
+- **Drift.** The smoothed reserve (4 s) steers the read rate by at most
+  0.2 % (about 3.5 cents); a backlog more than 0.5 s over the reserve, as a
+  long stall leaves behind, is cut once with a 256-frame crossfade.
+- **Main thread.** The audio callback shares it with the page on WebKit:
+  meters repaint at 20 Hz and the loudness numbers at 4 Hz; no per-sample
+  work runs in `requestAnimationFrame`.
+- **The helper keeps 4 s per listener** (was about 200 ms): at 48 kHz the
+  old queue dropped audio during a 400 ms TCP stall, which is a stutter no
+  page reserve can hide. A stall is now delivered late, and the page cuts a
+  backlog itself. Sized for 96 kHz (1.5 MB per listener, 4 listeners).
+- **Self-report.** While a context exists the page posts one line every 5 s
+  to `POST /<token>/stats` (same Host, Origin, token and `X-Sonora` checks as
+  the transport): phase, context state, hidden, context and stream rates,
+  underruns, silence inserted, cuts, reserve target, min and max, rate
+  correction, the largest gap between network reads and between audio
+  callbacks, user agent. The parser takes a body only on POST, at most 512
+  bytes, one `Content-Length`, nothing past it. The helper replaces anything
+  outside printable ASCII, keeps at most one line a second, and appends it
+  with a UTC time to `$XDG_CACHE_HOME/sonora/phone-stats.log` (else
+  `~/.cache/...`; `--stats-file` overrides), mode 0600, moved to `.1` past
+  256 KiB. The write is on the helper's loop, which the audio never waits on.
+- **Tests.** `test_buffer.js` simulates jitter, 2 % retransmission holds,
+  500 ms stalls, a 2.5 s outage and ±500 ppm drift under node.
+  `probe_chrome.js` runs the real page in headless Chrome against a mock
+  helper under the same conditions and prints the page's own stats lines.
 
 ## Rationale
 

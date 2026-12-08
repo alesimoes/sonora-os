@@ -161,6 +161,15 @@ HttpResponse PhoneService::handle(const HttpRequest& req, uint64_t now_ns) {
         if (rest == "/play") return send_transport("transport.playback_start", now_ns);
         if (rest == "/stop") return send_transport("transport.playback_stop", now_ns);
         if (rest == "/start") return return_to_start(now_ns);
+        if (rest == "/stats") {
+            // A log line must stay one line of plain text, whatever was sent.
+            std::string line = req.body;
+            for (char& c : line) {
+                if (c < 0x20 || c > 0x7e) c = '?';
+            }
+            if (stats_) stats_(line);
+            return text("ok");
+        }
     }
     return not_found();
 }

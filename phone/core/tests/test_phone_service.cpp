@@ -301,6 +301,47 @@ void a_slow_listener_loses_its_oldest_audio_only() {
     CHECK(fan.next(slow, block) && block[0] == static_cast<char>(36));
 }
 
+// A Wi-Fi retransmission holds TCP for up to about half a second: the helper
+// must keep that audio for the phone, at 48 and at 96 kHz.
+void a_wifi_stall_loses_no_audio() {
+    for (const uint32_t rate : {48000u, 96000u}) {
+        phone::PcmFanout fan(phone::listener_queue_bytes(96000));
+        const int id = fan.add();
+        const std::string block(256 * 4, 'x');
+        const std::size_t stalled = rate * 3 / 256;   // three seconds unread
+        for (std::size_t i = 0; i < stalled; ++i) fan.push(block);
+        CHECK(fan.dropped_blocks(id) == 0);
+        std::string out;
+        std::size_t got = 0;
+        while (fan.next(id, out)) ++got;
+        CHECK(got == stalled);
+    }
+}
+
+// The page's stats line reaches the sink as one printable line, only with
+// the token and X-Sonora, and never by GET.
+void the_stats_line_is_kept() {
+    Rig rig;
+    std::vector<std::string> lines;
+    rig.service.set_stats_sink([&lines](const std::string& l) { lines.push_back(l); });
+    const std::string base = "/" + kToken;
+    HttpRequest r;
+    r.method = "POST";
+    r.target = base + "/stats";
+    r.host = kAuthority;
+    r.x_sonora = "1";
+    r.body = std::string("underruns=2 ua=a\nb\x01");
+    CHECK(rig.service.handle(r, rig.now).status == 200);
+    CHECK(lines.size() == 1 && lines[0] == "underruns=2 ua=a?b?");
+    r.x_sonora.clear();
+    CHECK(rig.service.handle(r, rig.now).status == 404);
+    r.x_sonora = "1";
+    r.target = "/ffeeddccbbaa99887766554433221100/stats";
+    CHECK(rig.service.handle(r, rig.now).status == 404);
+    CHECK(rig.ask("GET", base + "/stats").status == 404);
+    CHECK(lines.size() == 1);
+}
+
 void a_fifth_listener_is_refused() {
     phone::PcmFanout fan(4096);
     for (int i = 0; i < phone::kMaxListeners; ++i) CHECK(fan.add() >= 0);
@@ -331,6 +372,8 @@ int main() {
     a_dead_engine_reads_offline();
     a_slow_listener_loses_its_oldest_audio_only();
     a_fifth_listener_is_refused();
+    a_wifi_stall_loses_no_audio();
+    the_stats_line_is_kept();
     samples_convert_and_clamp();
     if (failures != 0) return 1;
     std::printf("phone_service: ok\n");

@@ -53,6 +53,10 @@ public:
     HttpResponse handle(const HttpRequest& request, uint64_t now_ns);
     // "New address": from here on only `token` is answered.
     void set_token(std::string token) { config_.token = std::move(token); }
+    // Where the page's stats lines go (ADR-0361 section 9): one printable
+    // ASCII line each, already capped by the parser. None set: dropped.
+    using StatsSink = std::function<void(const std::string&)>;
+    void set_stats_sink(StatsSink sink) { stats_ = std::move(sink); }
     // Polls the engine and connects again when the link is down.
     void tick(uint64_t now_ns);
     std::string state_line(uint64_t now_ns);
@@ -65,6 +69,7 @@ private:
     Config config_;
     EngineFactory engines_;
     std::function<uint32_t()> pcm_rate_;
+    StatsSink stats_;
     std::unique_ptr<api::EngineControl> engine_;
     uint64_t next_try_ns_ = 0;
 };

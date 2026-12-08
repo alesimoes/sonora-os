@@ -2,6 +2,7 @@
 #include "sonora/phone/http_request.h"
 
 #include <cctype>
+#include <string>
 
 namespace sonora::phone {
 
@@ -51,7 +52,7 @@ bool parse_request_line(const std::string& line, HttpRequest& out) {
 }
 
 // One header line into `out`; false for anything a strict server refuses.
-bool take_header(const std::string& line, HttpRequest& out, bool& saw_host) {
+bool take_header(const std::string& line, HttpRequest& out, bool& saw_host, std::size_t& length) {
     // A folded continuation line is obsolete and a smuggling vector.
     if (line[0] == ' ' || line[0] == '\t') return false;
     const std::size_t colon = line.find(':');
@@ -73,9 +74,13 @@ bool take_header(const std::string& line, HttpRequest& out, bool& saw_host) {
     } else if (name == "transfer-encoding") {
         return false;
     } else if (name == "content-length") {
-        // Play and stop carry nothing; a body would be read as the next
-        // request on a server that kept the connection.
-        if (value != "0") return false;
+        // Digits only and small: a length is where smuggling starts.
+        if (length != std::string::npos || value.empty() || value.size() > 4) return false;
+        for (char c : value) {
+            if (c < '0' || c > '9') return false;
+        }
+        length = static_cast<std::size_t>(std::stoul(value));
+        if (length > kMaxBodyBytes) return false;
     }
     return true;
 }
@@ -88,9 +93,8 @@ ParseResult parse_request(const std::string& bytes, HttpRequest& out) {
         return bytes.size() >= kMaxRequestBytes ? ParseResult::TooLarge : ParseResult::Incomplete;
     }
     if (end + 4 > kMaxRequestBytes) return ParseResult::TooLarge;
-    // Bytes after the head are a body or a second request; neither is served.
-    if (end + 4 != bytes.size()) return ParseResult::Bad;
     out = HttpRequest{};
+    std::size_t length = std::string::npos;   // none seen yet
     std::size_t at = 0;
     bool first = true;
     bool saw_host = false;
@@ -107,9 +111,15 @@ ParseResult parse_request(const std::string& bytes, HttpRequest& out) {
             first = false;
             continue;
         }
-        if (!take_header(line, out, saw_host)) return ParseResult::Bad;
+        if (!take_header(line, out, saw_host, length)) return ParseResult::Bad;
     }
     if (first || !saw_host) return ParseResult::Bad;
+    if (length == std::string::npos) length = 0;
+    if (length != 0 && out.method != "POST") return ParseResult::Bad;
+    // Bytes past the declared body are a second request: never served.
+    if (bytes.size() > end + 4 + length) return ParseResult::Bad;
+    if (bytes.size() < end + 4 + length) return ParseResult::Incomplete;
+    out.body = bytes.substr(end + 4);
     return ParseResult::Complete;
 }
 

@@ -52,6 +52,17 @@ void a_request_still_arriving_is_incomplete() {
     CHECK(parse("") == ParseResult::Incomplete);
 }
 
+// The page's stats line is the one body: taken whole, waited for until then.
+void a_small_post_body_is_taken() {
+    HttpRequest r;
+    const std::string head = "POST /abc/stats HTTP/1.1\r\nHost: a:1\r\nX-Sonora: 1\r\nContent-Length: 11\r\n\r\n";
+    CHECK(parse_request(head + "underruns=", r) == ParseResult::Incomplete);
+    CHECK(parse_request(head + "underruns=0", r) == ParseResult::Complete);
+    CHECK(r.body == "underruns=0" && r.method == "POST");
+    CHECK(parse_request("POST /abc/play HTTP/1.1\r\nHost: a:1\r\n\r\n", r) == ParseResult::Complete);
+    CHECK(r.body.empty());
+}
+
 void oversize_is_refused() {
     std::string big = "GET /abc HTTP/1.1\r\nHost: a:1\r\nX-Pad: ";
     big += std::string(kMaxRequestBytes, 'a');
@@ -70,7 +81,11 @@ void malformed_is_bad() {
         "GET /abc HTTP/1.1\r\nHost: a:1\r\nHost: b:1\r\n\r\n",          // two Hosts
         "GET /abc HTTP/1.1\r\nHost: a:1\r\n folded\r\n\r\n",
         "GET /abc HTTP/1.1\r\nHost a:1\r\n\r\n",
-        "POST /abc/play HTTP/1.1\r\nHost: a:1\r\nContent-Length: 5\r\n\r\nhello",
+        "GET /abc HTTP/1.1\r\nHost: a:1\r\nContent-Length: 5\r\n\r\nhello",   // a body on GET
+        "POST /abc/stats HTTP/1.1\r\nHost: a:1\r\nContent-Length: 513\r\n\r\n",  // over the cap
+        "POST /abc/stats HTTP/1.1\r\nHost: a:1\r\nContent-Length: +5\r\n\r\nhello",
+        "POST /abc/stats HTTP/1.1\r\nHost: a:1\r\nContent-Length: 5\r\nContent-Length: 5\r\n\r\nhello",
+        "POST /abc/stats HTTP/1.1\r\nHost: a:1\r\nContent-Length: 2\r\n\r\nhiGET / HTTP/1.1\r\n",
         "POST /abc/play HTTP/1.1\r\nHost: a:1\r\nTransfer-Encoding: chunked\r\n\r\n",
         "GET /abc HTTP/1.1\r\nHost: a:1\r\n\r\nGET /abc HTTP/1.1\r\n",  // a second request
         "GET /abc HTTP/1.1\nHost: a:1\r\n\r\n",
@@ -90,6 +105,7 @@ void malformed_is_bad() {
 int main() {
     a_browser_request_is_taken();
     a_request_still_arriving_is_incomplete();
+    a_small_post_body_is_taken();
     oversize_is_refused();
     malformed_is_bad();
     if (failures != 0) return 1;
