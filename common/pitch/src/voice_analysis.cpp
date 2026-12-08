@@ -96,6 +96,18 @@ NoteShape describe_note(const std::vector<double>& x, const NoteConfig& config, 
     const Vibrato& v = shape.vibrato;
     const double box_s = v.rate_hz > 0.0 ? 1.0 / v.rate_hz : config.centre_box_ms / 1000.0;
     const std::size_t half = std::max<std::size_t>(1, std::size_t(std::lround((box_s / frame_s - 1.0) / 2.0)));
+    // A steady part shorter than the two boxes' reach is mostly extension,
+    // and an odd reflection doubles an end frame's error into the whole
+    // centre: up to 80 cents off on a real take's short notes, which the
+    // correction then aimed at. So short a note shows no drift the boxes
+    // could read; its centre is its median.
+    if (steady.size() < 4 * half + 1) {
+        const double m = median_of(steady);
+        std::fill(shape.centre.begin() + long(shape.attack), shape.centre.end() - long(shape.release), m);
+        shape.median_cents = m;
+        shape.drift_cents = 0.0;
+        return shape;
+    }
     Extension first, last;
     if (v.rate_hz > 0.0 && 1.0 / (v.rate_hz * frame_s) + 1.0 < double(steady.size())) {
         first = {End::Periodic, 1.0 / (v.rate_hz * frame_s), v.slope_first};

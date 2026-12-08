@@ -24,8 +24,10 @@
 #include <string>
 #include <vector>
 
+#include "sonora/closed_take.h"
 #include "sonora/model/operations.h"
 #include "sonora/pitch/analysis.h"
+#include "sonora/pitch/target_contour.h"
 #include "sonora/pitch/tune_sidecar.h"
 #include "sonora/sample_edit.h"
 #include "sonora/session.h"
@@ -209,6 +211,26 @@ double sung_cents(const pitch::VoiceAnalysis& out, const pitch::VoiceNote& n) {
     return median(c);
 }
 
+// Over a note's steady part: the target contour against the note's target
+// (what the edit asked for), and the output against the input plus the
+// planned shift (what the render missed of it). Diagnostics for a real take.
+void aim_and_miss(const pitch::VoiceAnalysis& in, const pitch::VoiceAnalysis& out,
+                  const pitch::TargetContour& tc, const pitch::VoiceNote& n, double target,
+                  double& aim, double& miss) {
+    std::vector<double> a, m;
+    const std::size_t hop = in.contour.hop;
+    for (std::size_t i = n.attack_end / hop; i <= n.release_start / hop; ++i) {
+        if (i >= tc.target_cents.size() || i >= out.contour.frames.size() || i >= in.contour.frames.size()) break;
+        if (!in.contour.frames[i].voiced) continue;
+        a.push_back(tc.target_cents[i] - target);
+        if (!out.contour.frames[i].voiced) continue;
+        m.push_back(out.contour.frames[i].cents - in.contour.frames[i].cents -
+                    (tc.target_cents[i] - tc.source_cents[i]));
+    }
+    aim = median(a);
+    miss = median(m);
+}
+
 // A click is a break in the waveform's curvature the input does not have:
 // the worst second difference within 20 ms of each note edge, against the
 // input's there. Returns the worst ratio and counts edges over `bar`.
@@ -272,6 +294,8 @@ bool correct_and_measure(Rig& r, Report& rep, bool print) {
     if (!region_audio(r, out) || out.size() != in.size() || !analyse(out, b)) return false;
     rep = Report{};
     rep.notes = a.notes.size();
+    pitch::TargetContour tc;
+    if (print && !pitch::target_contour(a, spec, tc, err)) return false;
     double sum = 0.0;
     std::size_t counted = 0;
     for (std::size_t i = 0; i < a.notes.size(); ++i) {
@@ -279,9 +303,12 @@ bool correct_and_measure(Rig& r, Report& rep, bool print) {
         const double target = spec.notes[i].target_cents;
         const double before = sung_cents(a, n) - target, after = sung_cents(b, n) - target;
         if (print) {
-            std::printf("  note %3zu  %6.3f s  %4.0f ms  target %6.0f  before %+6.1f  after %+6.1f\n", i + 1,
-                        double(n.start) / kRate, 1000.0 * double(n.end - n.start) / kRate, target, before,
-                        after);
+            double aim = 0.0, miss = 0.0;
+            aim_and_miss(a, b, tc, n, target, aim, miss);
+            std::printf("  note %3zu  %6.3f s  %4.0f ms  target %6.0f  before %+6.1f  after %+6.1f"
+                        "  aim %+6.1f  render miss %+6.1f\n",
+                        i + 1, double(n.start) / kRate, 1000.0 * double(n.end - n.start) / kRate, target,
+                        before, after, aim, miss);
         }
         if (std::isnan(before) || std::isnan(after)) continue;
         rep.worst_before = std::max(rep.worst_before, std::fabs(before));

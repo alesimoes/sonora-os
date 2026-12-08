@@ -45,6 +45,29 @@ int test_vibrato_never_splits() {
     return 0;
 }
 
+// A short sung note is often an arch: it rises, turns and falls inside
+// 150 ms. The boxes' reach is longer than such a note, and the odd
+// reflection at its ends used to push the centre away from what was sung,
+// so the correction aimed past the note (up to 80 cents on a real take).
+// The centre of so short a note is its own median.
+int test_short_note_centre() {
+    for (const double height : {40.0, 80.0, -60.0}) {
+        std::vector<double> x;
+        for (std::size_t i = 0; i < 30; ++i) {
+            const double u = (double(i) - 14.5) / 14.5;
+            x.push_back(-900.0 + height * (1.0 - u * u) + (i < 15 ? 0.3 * height * u : 0.0));
+        }
+        const detail::NoteShape s = detail::describe_note(x, NoteConfig{}, 0.005);
+        const std::vector<double> steady(x.begin() + long(s.attack), x.end() - long(s.release));
+        CHECK(steady.size() >= 8);
+        const double sung = detail::median_of(steady);
+        std::fprintf(stderr, "short arch %+.0f: median %.1f, sung %.1f\n", height, s.median_cents, sung);
+        CHECK(std::fabs(s.median_cents - sung) < 1.0);
+        CHECK(s.drift_cents == 0.0);
+    }
+    return 0;
+}
+
 int test_figures() {
     const Take t = take(2.0, [](double s) { return -30.0 + 20.0 * s + vib(s, 5.5, 40.0, 1.0); });
     VoiceAnalysis a;
@@ -185,6 +208,7 @@ int test_sung_line() {
 
 int main() {
     if (int r = test_vibrato_never_splits()) return r;
+    if (int r = test_short_note_centre()) return r;
     if (int r = test_figures()) return r;
     if (int r = test_steps()) return r;
     if (int r = test_glide()) return r;
