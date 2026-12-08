@@ -15,10 +15,12 @@ namespace {
 using json::Value;
 
 // assistant/feature_bundle.h's kBands and feature_bundle_json.h's caps; the
-// golden-file test fails if the assistant side moves.
+// golden-file test fails if the assistant side moves. They guard the wire
+// to the assistant; how many tracks a session may have is the engine's
+// capacity, checked first (ADR-0359).
 constexpr std::size_t kBands = 10;
-constexpr std::size_t kMaxTracks = 1024;
-constexpr std::size_t kMaxBuses = 256;
+constexpr std::size_t kBundleMaxTracks = 1024;
+constexpr std::size_t kBundleMaxBuses = 256;
 
 // Floats, as the assistant's encoder writes them, so both sides print the
 // same digits for the same value.
@@ -90,14 +92,22 @@ Value bus(const model::Snapshot& at, const model::Bus& b) {
 }  // namespace
 
 bool extract_features_json(const model::Snapshot& at, const MixAnalysis* analysis,
-                           std::string& out, std::string& error) {
+                           std::size_t track_capacity, std::string& out, std::string& error) {
     out.clear();
+    // A document track plays on the engine track at its position, MIDI
+    // included, so the count is every track, not only the audio ones.
+    if (at.edit->tracks.size() > track_capacity) {
+        error = "the session has " + std::to_string(at.edit->tracks.size()) +
+                " tracks, more than the engine's " + std::to_string(track_capacity) +
+                " (start it with a larger --max-tracks)";
+        return false;
+    }
     Value tracks = Value::array();
     std::size_t track_count = 0;
     for (const auto& t : at.edit->tracks) {
         if (t->channels == 0) continue;   // MIDI: no audio, nothing to mix
-        if (++track_count > kMaxTracks) {
-            error = "the session has more than " + std::to_string(kMaxTracks) +
+        if (++track_count > kBundleMaxTracks) {
+            error = "the session has more than " + std::to_string(kBundleMaxTracks) +
                     " audio tracks, more than the Mix Assistant describes";
             return false;
         }
@@ -107,8 +117,9 @@ bool extract_features_json(const model::Snapshot& at, const MixAnalysis* analysi
     std::size_t bus_count = 0;
     for (const model::Bus& b : at.edit->buses) {
         if (b.implicit) continue;   // a hardware path the operator never made
-        if (++bus_count > kMaxBuses) {
-            error = "the session has more than " + std::to_string(kMaxBuses) + " aux buses";
+        if (++bus_count > kBundleMaxBuses) {
+            error = "the session has more than " + std::to_string(kBundleMaxBuses) +
+                    " aux buses, more than the Mix Assistant describes";
             return false;
         }
         buses.push(bus(at, b));

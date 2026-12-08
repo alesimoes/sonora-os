@@ -16,6 +16,7 @@
 // Never on the audio thread: it allocates.
 #pragma once
 
+#include <cstddef>
 #include <string>
 
 #include "sonora/mix_planner.h"
@@ -28,8 +29,10 @@ namespace sonora {
 // the band levels it does not measure are written as the codec's defaults
 // (0, 1, zeros). The mix itself is not measured by the engine: measured=false.
 // MIDI tracks (no audio) and implicit hardware-path buses are left out.
-// False, with `error`, on more tracks or buses than the bundle's caps.
+// False, with `error`, on more document tracks than `track_capacity` (the
+// engine's, Session::tracks().size()), or more tracks or buses than the
+// bundle's caps.
 bool extract_features_json(const model::Snapshot& at, const MixAnalysis* analysis,
-                           std::string& out, std::string& error);
+                           std::size_t track_capacity, std::string& out, std::string& error);
 
 }  // namespace sonora

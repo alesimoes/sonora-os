@@ -7,7 +7,7 @@
 #   tools/run-sonora.sh --backend fake      # no audio server needed
 #   tools/run-sonora.sh --ui tui            # the terminal interface instead
 #   tools/run-sonora.sh -- --demo           # anything after -- goes to the UI
-#   tools/run-sonora.sh --max-tracks 256    # engine track capacity (default 128)
+#   tools/run-sonora.sh --max-tracks 256    # engine track capacity (default 256)
 #
 # Backends: jack, which on PipeWire runs through pw-jack; fake, an 18-input
 # UMC1820 stand-in with a distinct tone per input and no audio server at

@@ -222,7 +222,7 @@ struct SessionConfig {
     // a document track plays and records on the engine track at its
     // position, so a session or New Tracks past this many cannot play.
     // Idle engine tracks cost the callback a few scalar stores each. The
-    // engine starts at 128 (--max-tracks); 8 here keeps tests and offline
+    // engine starts at 256 (--max-tracks); 8 here keeps tests and offline
     // sessions small.
     int track_count = 8;
     // The tracks an engine_document() starts with: one per capture channel

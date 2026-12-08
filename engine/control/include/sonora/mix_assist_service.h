@@ -64,9 +64,10 @@ public:
     // that needs measurements and has none is refused saying so.
     bool propose(const model::Snapshot& at, const std::string& session_dir,
                  const std::string& argument, std::string& reply, std::string& why);
-    // Ok: `reply` is the FeatureBundle JSON (feature_extract.h).
+    // Ok: `reply` is the FeatureBundle JSON (feature_extract.h);
+    // `track_capacity` is the engine's.
     bool features(const model::Snapshot& at, const std::string& session_dir,
-                  std::string& reply, std::string& why);
+                  std::size_t track_capacity, std::string& reply, std::string& why);
     // The checked members as the one Compound to apply. Refused with
     // kMixPlanStale on another revision, and for a member that does not
     // decode, is itself a Compound, or is one a plan cannot take back.

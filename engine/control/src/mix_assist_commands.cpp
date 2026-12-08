@@ -43,7 +43,8 @@ bool EngineControlServer::take_mix_assist(ClientId from, const api::CommandReque
     if (r.command == api::kCommandProposeMixPlan || r.command == api::kCommandMixFeatures) {
         const bool ok = r.command == api::kCommandProposeMixPlan
                             ? mix_assist_->propose(doc, dir, r.argument, message, why)
-                            : mix_assist_->features(doc, dir, message, why);
+                            : mix_assist_->features(doc, dir, session_.tracks().size(),
+                                                    message, why);
         reply(from, r.seq, ok ? DispatchResult::Ok : DispatchResult::Failed, ok ? message : why);
         return true;
     }
