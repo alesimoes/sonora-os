@@ -109,3 +109,17 @@ add_test(NAME agent_socket_link COMMAND agent_socket_link_test)
 # The binary itself: MCP handshake on stdin, clean exit on EOF.
 add_test(NAME agent_tools_stdio
          COMMAND sh -c "printf '%s\\n' '{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{}}' | \"$<TARGET_FILE:sonora-agent-tools>\" --schemas \"${_ssp_dir}\" --endpoint \"${CMAKE_CURRENT_BINARY_DIR}/no-engine.sock\" | grep -q '\"version\":\"ssp/1\"'")
+
+# The desktop package (ADR-0290). bin/ also holds sonora-analyze, which the
+# server looks for beside itself; the schemas have no built-in default, so
+# the path here is the one the connect guide passes to --schemas.
+install(TARGETS sonora-agent-tools RUNTIME DESTINATION bin)
+install(DIRECTORY ${_ssp_dir}/ DESTINATION share/sonora/ssp/v1
+        FILES_MATCHING PATTERN "*.schema.json" PATTERN "coverage.json"
+        PATTERN "examples" EXCLUDE)
+install(FILES ${CMAKE_SOURCE_DIR}/docs/user/connect-claude-code.md
+        DESTINATION share/doc/sonora)
+add_test(NAME agent_install_layout
+         COMMAND bash ${CMAKE_CURRENT_SOURCE_DIR}/tests/test-install-layout.sh
+                 ${CMAKE_COMMAND} ${CMAKE_CURRENT_BINARY_DIR}
+                 $<TARGET_FILE:sonora-agent-tools>)

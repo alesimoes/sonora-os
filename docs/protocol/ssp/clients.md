@@ -1,6 +1,3 @@
-<!-- D2 draft (agent-proto/d2). Depends on unmerged slices: T1-B (server
-`tools/agent/`), T2/T3a-f (tools), E1 (engine), C3 (destructive approval in
-every mode), U1 (panel). Statements marked [pending] are not on main yet. -->
 # Sonora Session Protocol: using the MCP server from a client
 
 How to connect a client to `sonora-agent-tools` (ssp/1, protocol 111). Two
@@ -11,26 +8,13 @@ Server reference: [mcp-server.md](mcp-server.md). User view:
 [docs/user/mix-agent.md](../../user/mix-agent.md). Decisions: ADR-0332, 0337,
 0338, 0341.
 
-Three kinds of statement are kept apart below: what the MCP or the client's own
-documentation says, what the server code does (on `agent-proto/feature`, not yet on
-main), and what was measured. Nothing in this file was measured against a
-running Sonora engine: no engine with `agent.control` exists on main yet.
-
 ## Status
 
-| Piece | State |
-|---|---|
-| ADR-0332, 0337, 0338, 0341, contract C2 (protocol 111) | on main |
-| Server binary `sonora-agent-tools`, MCP and `--jsonl` framing, `--schemas`, `--mode`, `--profile`, `--print-mcp-config` | merged into `agent-proto/feature` (T1-B, CFG); not yet on main |
-| Tools beyond `ssp://about` (the 200+ read and write tools) | [pending] T2, T3a-f |
-| Engine side: token issue, profile grant (`SONORA_AGENT_GRANT`), `agent.command`, recording hold | merged into `agent-proto/feature` (E1); not yet on main. Grouped undo: not possible (R-3), 256 ops per commit |
-| Destructive commands wait for approval in every mode and profile | [pending] C3 (owner decision; below is the target behaviour) |
-| Panel: copy a ready config, approvals | [pending] U1 |
-| Getting the token and the command path | open (section 4) |
-
-Consequence: with Claude today, only the server on its own (T1-B) can be tried,
-with the fake engine. A real tool call against a real engine works only after
-T2/T3 and E1 merge. katana is the same; see its table in section 3.
+The server and the engine side are on main and the `.deb` installs the server.
+What is wired and what is not:
+[connect-claude-code.md](../../user/connect-claude-code.md). Where this file
+says [pending] or lists a tool that page says is missing, that page is right.
+Nothing here was measured against a running engine.
 
 ## 1. Generic MCP client
 
@@ -101,7 +85,9 @@ server and engine come from one build.
 Cancellation: the client sends `notifications/cancelled` with a `requestId`.
 The server then sends no reply for that request. It does not interrupt a
 command already handed to the engine (the T1-B context is `NeverCancelled`);
-cancel stops waiting, not the work. An applied job is one undo step per commit (a Full job is capped at 256 operations per commit, R-3).
+cancel stops waiting, not the work. A job is capped at 256
+operations in total; its undoable operations are one undo step, and mix values
+are not undoable.
 
 Environment and arguments:
 
@@ -122,8 +108,8 @@ the engine's launch configuration grants it to the token; the grant sits in the
 engine's record next to the token, the wire carries none. Without a grant the
 job is `careful`: a third-party client such as katana gets Careful by default.
 Careful is the ADR-0338 allow-list (mix only: buses, auxes, sends, inserts,
-levels; 12 dB per strip per job; no transport, record, save, bounce, import or
-delete). With `--profile full` (the default) the server asks the engine for
+levels; 12 dB per job on track faders only, bus and VCA faders have just the
+-60..+6 dB range; no transport, record, save, bounce, import or delete). With `--profile full` (the default) the server asks the engine for
 Full; if the engine refuses it the job runs as Careful. Pass
 `--profile careful` to never ask. The grant is the engine's launch variable
 `SONORA_AGENT_GRANT=full`, set beside `SONORA_AGENT_TOKEN` when the engine
@@ -131,21 +117,21 @@ starts; without it the engine refuses Full (`kAgentPolicy`).
 
 Review and Auto:
 
-- Auto: when the job ends its changes apply at once as one undo step.
+- Auto: when the job ends its session edits apply at once as one undo step,
+  unless it placed, moved or trimmed a region: then it waits for approval.
+  Commands (`agent.command`) act at once in either mode.
 - Review: changes are staged as a diff; only the operator approves or rejects
   in Sonora (`agent.approve`, `agent.reject` from a tool is refused
   `kAgentOperatorOnly`).
-- Owner decision (C3, [pending], depends-on-unmerged): destructive commands
-  **always** wait for operator approval, in every mode and every profile.
-  Today's contract text says Auto with Full runs them at once; C3 supersedes
-  it. The call returns `kAgentDestructive` ("needs approval") and nothing is
-  deleted or overwritten until the operator approves. Careful still refuses
-  them outright.
+- Destructive commands always wait for operator approval, in every mode and
+  profile (`kAgentDestructive`); Careful refuses them. In Full, `RemoveInsert`,
+  `RemoveSend` and `RemoveBus` of the operator's own objects are NOT held
+  (ADR-0348): in an Auto job they apply without asking.
 - Recording hold: while Sonora records, no job begins and writes and commits
   wait (`kAgentRecording`); only `transport.stop` runs.
-- R-3 result (E1): History cannot group several commits as one undo, so a
-  job is **not** always one undo step. A Full job is capped at 256 operations
-  per commit and a larger change is committed in parts, one undo each.
+- A job is capped at 256 operations in total, Full included
+  (`engine_agent_budget`). Mix values (faders, pan, mute, solo, send levels,
+  plug-in parameters and bypass, session settings) are not undoable.
 
 ## 2. Claude
 
@@ -159,7 +145,7 @@ Config file, for example `~/sonora-mcp.json`:
     {
       "mcpServers": {
         "sonora": {
-          "command": "/usr/local/bin/sonora-agent-tools",
+          "command": "/usr/bin/sonora-agent-tools",
           "args": ["--schemas", "/usr/share/sonora/ssp/v1", "--mode", "review",
                    "--profile", "careful"],
           "env": {
@@ -169,9 +155,7 @@ Config file, for example `~/sonora-mcp.json`:
       }
     }
 
-The command path and schema directory above are examples: where the image
-installs them is open (section 4). `args` may be `[]` when the server finds its
-schemas itself [pending T1-B].
+These are the paths the `.deb` installs. `--schemas` is required.
 
 Headless run:
 
@@ -200,8 +184,11 @@ Headless run:
 
 Claude Code, interactive, registering the server once:
 
-    claude mcp add --transport stdio -e SONORA_AGENT_TOKEN=<your-launch-token-here> \
-      sonora -- /usr/local/bin/sonora-agent-tools --schemas /usr/share/sonora/ssp/v1
+    claude mcp add -e SONORA_AGENT_TOKEN=<your-launch-token-here> --transport stdio \
+      sonora -- /usr/bin/sonora-agent-tools --schemas /usr/share/sonora/ssp/v1
+
+**Warning:** `-e` puts the token on the command line, visible in the process
+list, and Claude Code stores it. Prefer the config file above, mode 0600.
 
 `--` separates Claude's options from the server command; put another option
 (here `--transport stdio`) between `-e` and the name, or the name is read as
@@ -244,7 +231,7 @@ Config, `~/.katana/mcp.json`:
 
     {"mcpServers": {
       "sonora": {
-        "command": "/usr/local/bin/sonora-agent-tools",
+        "command": "/usr/bin/sonora-agent-tools",
         "args": ["--schemas", "/usr/share/sonora/ssp/v1", "--mode", "review",
                  "--profile", "careful"],
         "env": {"SONORA_AGENT_TOKEN": "<your-launch-token-here>"}
@@ -301,20 +288,11 @@ engine is not running, refuses a tool call with `engine-too-old` (T1-B
 `tools/mcp-teste/servidor.py` entry proves the client works before Sonora is
 involved.
 
-What works when:
-
-| Step | Claude | katana | Needs |
-|---|---|---|---|
-| Server starts, `initialize` ok | yes | yes | T1-B |
-| `tools/list` shows tools | the seeded subset, then all | same | T1-B, then T2/T3 |
-| A read tool returns the session | no | no | T2, E1 |
-| A write tool stages a change | no | no | T3, E1 |
-| Review: Approve applies as one undo | no | no | E1, U1 |
-| Destructive request waits for approval | no | no | C3, E1, U1 |
-| Config with real token and path | by hand | by hand | open question (section 4) |
-
-"no" means: not until the slice on the right merges. katana's behaviour with
-200+ tools is the one row that may need more than the slice.
+What works is listed in
+[connect-claude-code.md](../../user/connect-claude-code.md); `insert.add`,
+`insert.replace`, `insert.state`, presets and `session.open` do not yet. The
+engine offers the agent only when started with a token. katana's behaviour with
+a long tool list is not verified.
 
 ## 4. Getting the token and the command path (open)
 
@@ -324,8 +302,8 @@ Open question, owned by T1-B and U1; nothing here is decided.
   repository or in a committed config. How a client process receives it is not
   decided: the operator copying it by hand into the config is what the user doc
   assumes for now.
-- Where `sonora-agent-tools` is installed and whether it is on `PATH` in the
-  image (T1-B and packaging); the schema directory likewise.
+- The `.deb` installs `/usr/bin/sonora-agent-tools` and
+  `/usr/share/sonora/ssp/v1`; the USB image is not covered by this.
 - Target design (not built): the engine's launch configuration issues the token
   and records whether it grants Full. The panel U1 shows, per client, a button
   that copies a ready config: for Claude the JSON above with key `sonora`; for
@@ -336,7 +314,7 @@ Open question, owned by T1-B and U1; nothing here is decided.
 
 ## 5. Smoke test (a human runs it with each client)
 
-Preconditions: the pieces of the status table are merged; Sonora is running
+Preconditions: Sonora was started with the agent token and is running
 with a session open and not recording; the config holds the current token.
 Run once with Claude, once with katana.
 
@@ -348,12 +326,12 @@ Run once with Claude, once with katana.
    `mcp__sonora__*`; katana shows `sonora__*`.
 3. A read tool (for example the session overview). Expect the session's
    tracks as data. If it answers `engine-too-old`, update Sonora.
-4. A write tool in Review mode: ask for one change, such as a send level.
+4. A write tool in Review mode: ask for one change, such as adding a send.
    Expect: the answer says the job waits for review; nothing changed in the
    mix; Sonora shows the diff; **Approve** applies it as one undo step; Undo
    takes it back; Reject drops it.
 5. A destructive request (for example delete a track). Expect
-   `agent: destructive, needs approval` in every mode ([pending] C3): the track
+   `agent: destructive, needs approval` in every mode: the track
    still exists until the operator approves. In Careful, the call is refused
    `agent: refused by policy`.
 6. Optional: start recording and ask for any write; expect

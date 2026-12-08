@@ -54,6 +54,12 @@ commit as an upgrade. It comes from the commit, not the clock: rebuilding one
 commit, with or without local changes, gives the same version, and `apt` needs
 `--reinstall` to replace it.
 
+## Claude Code
+
+The package installs `sonora-agent-tools`, which lets your own Claude Code
+operate parts of a running Sonora. It is off unless you start Sonora with a
+token: see [connect-claude-code.md](user/connect-claude-code.md).
+
 ## Log out and log in again
 
 Installing adds your user to the `audio` group and installs a limits file that
