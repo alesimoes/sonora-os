@@ -24,8 +24,8 @@
 #include <vector>
 
 #include "harmony_dsp.h"
-#include "pyin_track.h"
 #include "sonora/analyze/tone_search.h"
+#include "sonora/pitch/pyin_tracker.h"
 #include "sonora/pitch/tracker.h"
 #include "sonora/wav_writer.h"
 
@@ -233,7 +233,7 @@ inline std::vector<float> progression(int tonic, bool minor, double rate) {
 // YIN falls an octave on the five-resonance Klatt vowel, which would be the
 // measure's fault, not the voice's.
 inline double median_midi(const std::vector<float>& x, double rate, std::size_t from, std::size_t to) {
-    vocalglue::PyinTracker tr;
+    pitch::PyinTracker tr;
     pitch::Contour c;
     std::string why;
     const std::vector<float> seg(x.begin() + static_cast<std::ptrdiff_t>(from), x.begin() + static_cast<std::ptrdiff_t>(to));

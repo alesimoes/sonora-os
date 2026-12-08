@@ -7,7 +7,6 @@ target_sources(sonora_analyze PRIVATE
   src/vocalglue/harmony_render.cpp
   src/vocalglue/key_scale.cpp
   src/vocalglue/note_segmenter.cpp
-  src/vocalglue/pyin_track.cpp
   src/vocalglue/seat_eval.cpp
   src/vocalglue/seat_measure.cpp
   src/vocalglue/seat_pipeline.cpp

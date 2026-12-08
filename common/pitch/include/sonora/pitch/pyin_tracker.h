@@ -6,7 +6,7 @@
 // (brain/research/2026-11-20-open-models-licences.md); nothing here is taken
 // from it.
 //
-// What differs from the plain YIN tracker of common/pitch (ADR-0143):
+// What differs from the plain YIN tracker of tracker.h (ADR-0143):
 //   - YIN's one absolute threshold is replaced by a distribution of 100
 //     thresholds (Beta(2, 18) prior, mean 0.1). Each threshold picks the
 //     local minimum of the cumulative-mean-normalised difference below it
@@ -32,7 +32,7 @@
 
 #include "sonora/pitch/tracker.h"
 
-namespace sonora::analyze::vocalglue {
+namespace sonora::pitch {
 
 struct PyinConfig {
     double a4_hz = 440.0;
@@ -46,13 +46,13 @@ struct PyinConfig {
     double octave_cost = 0.25;      // d of a longer lag must beat a shorter one's by this per octave
 };
 
-class PyinTracker final : public pitch::PitchTracker {
+class PyinTracker final : public PitchTracker {
 public:
     explicit PyinTracker(const PyinConfig& config = {}) : config_(config) {}
-    bool track(const std::vector<float>& mono, uint32_t rate, pitch::Contour& out, std::string& why) override;
+    bool track(const std::vector<float>& mono, uint32_t rate, Contour& out, std::string& why) override;
 
 private:
     PyinConfig config_;
 };
 
-}  // namespace sonora::analyze::vocalglue
+}  // namespace sonora::pitch

@@ -16,7 +16,7 @@
 #include <cstdio>
 
 #include "note_segmenter.h"
-#include "pyin_track.h"
+#include "sonora/pitch/pyin_tracker.h"
 #include "vocalglue_synth.h"
 
 using namespace sonora::analyze;
@@ -124,7 +124,7 @@ void test_contour_accuracy() {
         std::vector<float> x = line.audio.samples;
         if (cd.snr_db < 90.0) add_noise(x, line, notes.size(), cd.snr_db, cd.pink, 7);
         sonora::pitch::YinTracker yin;
-        vg::PyinTracker pyin;
+        sonora::pitch::PyinTracker pyin;
         sonora::pitch::Contour cy, cp;
         std::string why;
         check(yin.track(x, 48000, cy, why), "yin: " + why);
@@ -223,16 +223,16 @@ void test_vowels() {
 }
 
 void test_robustness() {
-    vg::PyinTracker t;
+    sonora::pitch::PyinTracker t;
     sonora::pitch::Contour c;
     std::string why;
     std::vector<float> bad(48000, 0.1f);
     bad[100] = std::nanf("");
     check(!t.track(bad, 48000, c, why), "a non-finite sample is refused");
     check(!t.track(std::vector<float>(100, 0.0f), 4000, c, why), "a rate under 8 kHz is refused");
-    vg::PyinConfig cfg;
+    sonora::pitch::PyinConfig cfg;
     cfg.bin_cents = 1.0;
-    vg::PyinTracker t2(cfg);
+    sonora::pitch::PyinTracker t2(cfg);
     check(!t2.track(std::vector<float>(1000, 0.0f), 48000, c, why), "an out-of-range configuration is refused");
     std::vector<float> silence(48000, 0.0f);
     check(t.track(silence, 48000, c, why), "silence is tracked");

@@ -5,7 +5,7 @@
 #include <cmath>
 #include <utility>
 
-#include "pyin_track.h"
+#include "sonora/pitch/pyin_tracker.h"
 #include "sonora/pitch/segment.h"
 #include "sonora/pitch/tracker.h"
 
@@ -170,7 +170,7 @@ bool YinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, s
 }
 
 bool PyinNoteSegmenter::segment(const MonoBuffer& vocal, NoteSegmentation& out, std::string& error) {
-    PyinTracker tracker;
+    pitch::PyinTracker tracker;
     return track_and_build(tracker, vocal, out, error);
 }
 
