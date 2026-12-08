@@ -138,19 +138,21 @@ int the_window_in_main_qml() {
     CHECK(show_menu(menu));
     QQuickItem* row = named(win.root(), QStringLiteral("setupPhone"));
     CHECK(row != nullptr && QTest::qWaitFor([&]() { return row->isVisible(); }));
-    // The row's entry, chosen as MenuList's triggered() hands it to the
-    // menu: what SetupMenu.onChosen does with it is what is under test.
-    QVariant entry;
-    for (const QVariant& v : named(win.root(), QStringLiteral("setupMenuPanel"))->property("entries").toList()) {
-        if (v.toMap().value(QStringLiteral("name")).toString() == QStringLiteral("setupPhone")) entry = v;
-    }
-    CHECK(entry.isValid());
-    CHECK(QMetaObject::invokeMethod(menu, "chosen", Q_ARG(QVariant, entry)));
+    // Setting phoneShare changed the menu's entries, so its Repeater made
+    // the rows again; the Column places them at the next polish. Until then
+    // every new row sits at y 0, on top of the first one, and a click there
+    // can land on Latency instead (the likely cause of this test's first CI
+    // failure). The row is fourth, so
+    // placed means below the top.
+    CHECK(QTest::qWaitFor([&]() { return row->parentItem() != nullptr && row->parentItem()->y() > 0; }));
+    click(win.view, row);
     CHECK(QTest::qWaitFor([&]() { return r.model->open(); }));
     QQuickItem* window = named(win.root(), QStringLiteral("phoneListenWindow"));
     CHECK(window != nullptr && QTest::qWaitFor([&]() { return window->isVisible(); }));
     QQuickItem* toggle = named(win.root(), QStringLiteral("phoneSwitch"));
     CHECK(toggle != nullptr);
+    // The window was just shown: wait for its Column to place the switch's row.
+    CHECK(QTest::qWaitFor([&]() { return toggle->parentItem() != nullptr && toggle->parentItem()->y() > 0; }));
     click(win.view, toggle);
     CHECK(r.model->on() && r.process->starts == 1);
     r.process->say("READY url=http://192.168.1.20:8737/0123456789abcdef0123456789abcdef");
