@@ -212,6 +212,21 @@ void note_hold(Suite& s) {
                 fmt("the step: %.0f ms", (step + 1) * kHop * 1000.0));
     }
     {
+        // The first frame of a leap: the old note is returned and said to be
+        // pending, so the processor holds its correction instead of pulling
+        // the new pitch the whole leap back (-280 cents for a hop at an A3
+        // to C4 step). A frame back near the centre ends it.
+        tuner::NoteHold h;
+        h.prepare(kHop);
+        for (int i = 0; i < 125; ++i) h.push(57.25, 0, chromatic);
+        const int first = h.push(60.25, 0, chromatic);
+        const bool pending = h.leaping();
+        h.push(57.3, 0, chromatic);
+        const bool after = h.leaping();
+        s.check("note: the first frame of a leap is pending (old note, leaping), a frame back at the centre ends it", pending && !after ? 1.0 : 0.0,
+                1.0, first == 57 && pending && !after, "bool");
+    }
+    {
         // A note the scale no longer has is left at once, dwell or not.
         tuner::NoteHold h;
         h.prepare(kHop);

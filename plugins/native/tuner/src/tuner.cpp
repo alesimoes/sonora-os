@@ -119,6 +119,12 @@ private:
         const long sc = std::lround(value(kScale));
         const unsigned mask = kScaleMasks[sc < 0 ? 0 : (sc >= static_cast<long>(kScaleCount) ? kScaleCount - 1 : sc)];
         const int note = notes_.push(midi, tonic, mask);
+        // A leap not yet confirmed: the note is still the old one, and
+        // pulling the new pitch to it was a correction of the whole leap for
+        // a hop (-280 cents at an A3 to C4 step at speed 0, a 2 dB dip in the
+        // voice's envelope). The correction stays where it was until the
+        // leap is followed or turns out to be vibrato.
+        if (notes_.leaping()) return;
         const double target = (static_cast<double>(note) - midi) * amount;  // semitones x 100 x (amount / 100)
         const double alpha = speed_ms < 1.0 ? 1.0 : 1.0 - std::exp(-hop_s_ / (speed_ms * 1e-3));
         cents_ += alpha * (target - cents_);

@@ -133,11 +133,51 @@ void processor_release(Suite& s) {
                worst, s.bar("release.envelope_db"), "dB", "RMS over half a period, against the tone's own level");
 }
 
+// A sine 25 cents sharp of A3 that steps to C4 (25 cents sharp) and back,
+// corrected hard at speed 0. A sine's second difference is its amplitude
+// times (2 pi f / fs)^2, so a grain read off its peak shows up against the
+// input's own, 5 ms window by 5 ms window (the input's largest over the
+// window and its neighbours, so the step itself is allowed for). The held
+// period lags a step by a few frames; grains read at the edge of the peak
+// search instead of on the peak clicked at 2.2 x here.
+void processor_step(Suite& s) {
+    const double fs = 48000.0, amp = 0.25;
+    auto f0 = [](double t) { return 440.0 * std::pow(2.0, ((t >= 1.0 && t < 2.0 ? 60.25 : 57.25) - 69.0) / 12.0); };
+    const auto n = static_cast<std::size_t>(3.0 * fs);
+    std::vector<float> x(n);
+    double phase = 0.0;
+    for (std::size_t i = 0; i < n; ++i) {
+        phase += dsp::kTwoPi * f0(static_cast<double>(i) / fs) / fs;
+        x[i] = static_cast<float>(amp * std::sin(phase) * std::min(1.0, static_cast<double>(i) / (0.01 * fs)));
+    }
+    auto p = s.make();
+    measure::apply(*p, {{"range", 1.0f}, {"speed", 0.0f}, {"amount", 100.0f}, {"scale", 0.0f}, {"key", 0.0f}});
+    p->prepare(fs, 128, 1);
+    const std::vector<float> y = measure::render(*p, Chans(1, x))[0];
+    const std::size_t lat = p->latency(), w = static_cast<std::size_t>(0.005 * fs);
+    std::vector<double> din, dout;
+    for (std::size_t from = static_cast<std::size_t>(0.5 * fs); from + w + lat + 1 < n; from += w) {
+        din.push_back(peak_d2(x, from - 1, from + w + 1));
+        dout.push_back(peak_d2(y, from + lat - 1, from + lat + w + 1));
+    }
+    double worst = 0.0, worst_at = 0.0;
+    for (std::size_t k = 1; k + 1 < din.size(); ++k) {
+        const double ratio = dout[k] / std::max({din[k - 1], din[k], din[k + 1], 1e-12});
+        if (ratio > worst) {
+            worst = ratio;
+            worst_at = 0.5 + static_cast<double>(k * w) / fs;
+        }
+    }
+    s.check_le("release, processor, hard retune at speed 0, a sine stepping A3 to C4 and back: peak second difference over the input's",
+               worst, s.bar("release.d2_ratio"), "x", fmt("worst at %.3f s; 5 ms windows", worst_at, 0.0, 0.0));
+}
+
 }  // namespace
 
 void tuner_release(Suite& s) {
     shifter_release(s);
     processor_release(s);
+    processor_step(s);
 }
 
 }  // namespace sonora::native::suites

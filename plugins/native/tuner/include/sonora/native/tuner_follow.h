@@ -181,6 +181,9 @@ public:
     }
 
     int note() const noexcept { return note_; }
+    // The last pitch was far from the centre and a leap may be under way:
+    // the note returned is the old one, not one to pull the voice to.
+    bool leaping() const noexcept { return leap_n_ > 0; }
     double centre() const noexcept { return centre_; }
 
     // One believed frame's pitch (fractional MIDI). Returns the note.

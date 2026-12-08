@@ -338,6 +338,7 @@ public:
         a_prev_ = s_next_ - latency_;
         step_ = tmax_;
         on_mark_ = true;
+        aligned_prev_ = false;
     }
 
     std::uint32_t latency() const noexcept { return latency_; }
@@ -380,10 +381,6 @@ private:
     // (samples): the delay of a corrected voice relaxes back to the latency
     // when the correction ends, slowly enough not to smear the harmonics.
     static constexpr double kPull = 0.25;
-    // A ratio this near one is no correction (0.17 cents): an eased
-    // correction never reaches 1.0 exactly, and waiting for it kept the
-    // centre off the mark for about a second after every note.
-    static constexpr double kUnity = 1e-4;
     // Landing: the fraction of a period the centre walks toward the mark
     // per grain once the input stops being aligned. On a voice still
     // sounding it is a 7 cent offset while it lasts (at most 250 periods).
@@ -409,12 +406,46 @@ private:
     // period of where the grid puts it: one cycle's main pulse, tracked from
     // grain to grain. Never past `limit`, the newest point a whole grain can
     // be read from.
-    double snap_to_peak(double a, double t, double limit) const noexcept SONORA_RT {
+    double snap_to_peak(double a, double t, double limit, bool follow) const noexcept SONORA_RT {
         const double reach = std::max(2.0, 0.12 * t);
+        const auto top = static_cast<std::int64_t>(std::floor(limit)) - 1;
+        std::int64_t best = 0;
+        if (!highest(a, reach, top, best)) return a;
+        // The highest sample of the window is on its edge, still rising: the
+        // peak is outside it, because the held period is not the voice's
+        // (it lags a note change, and a fade biases YIN's period short). The
+        // centre climbs on to it, up to half a period; if the peak is past
+        // the limit, the same peak one period back is taken. Stopping at the
+        // edge read the grain at whatever phase the edge fell on, and its
+        // cross-fade with a grain read on the peak cancelled: dips of 1.8 dB
+        // at the end of a corrected note (the processor release check) and
+        // a click at a C4 to A3 step at speed 0 (a grain read at 0.86 of the
+        // peak). Only while following (`follow`: the grain before was
+        // aligned too): the first aligned grain after unaligned ones has no
+        // peak to stay on, and climbing there was itself a phase jump away
+        // from the grain before (a click at an onset during a landing).
+        if (follow) best = climb(best, a, t, top);
+        if (follow && best == top && level(top) > level(top - 1)) {
+            a -= t;
+            if (!highest(a, reach, top, best)) return a;
+            best = climb(best, a, t, top);
+        }
+        const float best_v = level(best);
+        const float l = level(best - 1), r = level(best + 1);
+        const float den = l - 2.0f * best_v + r;
+        double frac = 0.0;
+        if (den < -1e-12f) frac = std::max(-1.0, std::min(1.0, 0.5 * static_cast<double>(l - r) / static_cast<double>(den)));
+        return std::min(static_cast<double>(best) + frac, limit);
+    }
+
+    // The highest sample within `reach` of `a`, never past `top`, into
+    // `best`; false if the window is empty. (Positions are negative just
+    // after a reset, so no index can stand for "none".)
+    bool highest(double a, double reach, std::int64_t top, std::int64_t& best) const noexcept SONORA_RT {
         const auto lo = static_cast<std::int64_t>(std::ceil(a - reach));
-        const auto hi = std::min(static_cast<std::int64_t>(std::floor(a + reach)), static_cast<std::int64_t>(std::floor(limit)) - 1);
-        if (hi < lo) return a;
-        std::int64_t best = lo;
+        const auto hi = std::min(static_cast<std::int64_t>(std::floor(a + reach)), top);
+        if (hi < lo) return false;
+        best = lo;
         float best_v = level(lo);
         for (std::int64_t p = lo + 1; p <= hi; ++p) {
             const float v = level(p);
@@ -423,11 +454,18 @@ private:
                 best = p;
             }
         }
-        const float l = level(best - 1), r = level(best + 1);
-        const float den = l - 2.0f * best_v + r;
-        double frac = 0.0;
-        if (den < -1e-12f) frac = std::max(-1.0, std::min(1.0, 0.5 * static_cast<double>(l - r) / static_cast<double>(den)));
-        return std::min(static_cast<double>(best) + frac, limit);
+        return true;
+    }
+
+    // From `p` uphill to the local maximum, within half a period of `a` and
+    // never past `top`. Where p is already a maximum it stays: inside the
+    // window this changes nothing.
+    std::int64_t climb(std::int64_t p, double a, double t, std::int64_t top) const noexcept SONORA_RT {
+        const auto lo = static_cast<std::int64_t>(std::ceil(a - 0.5 * t));
+        const auto hi = std::min(static_cast<std::int64_t>(std::floor(a + 0.5 * t)), top);
+        while (p < hi && level(p + 1) > level(p)) ++p;
+        while (p > lo && level(p - 1) > level(p)) --p;
+        return p;
     }
 
     float level(std::int64_t p) const noexcept SONORA_RT {
@@ -457,14 +495,19 @@ private:
                 // dip, or a click, at the end of every note. The centre stays
                 // on the period grid and walks onto the mark instead.
                 a = u - a <= kLand * t ? u : a + kLand * t;
-            } else if (std::fabs(r - 1.0) < kUnity) {
+            } else if (r == 1.0) {
                 // Nothing to correct: the centre relaxes back onto the
                 // synthesis mark, where the output is the input delayed by
-                // exactly the latency.
+                // exactly the latency. Only at exactly one: while a voice is
+                // still aligned, every kPull walked is a pitch error of
+                // kPull / t (1.08 cents at 110 Hz, 44.1 kHz, measured by the
+                // hard-retune check with a 0.17 cent tolerance here). The
+                // end of a correction does not wait on this: release() zeroes
+                // it under kReleasedCents and the landing takes over.
                 const double off = u - a;
                 if (off > 0.0) a += std::min(off, kPull);
             } else {
-                a = snap_to_peak(a, t, u);
+                a = snap_to_peak(a, t, u, aligned_prev_);
             }
         }
         const double h = t / r;
@@ -484,6 +527,7 @@ private:
         }
         a_prev_ = a;
         on_mark_ = a == u;
+        aligned_prev_ = aligned;
         step_ = t;
         s_next_ = s + h;
     }
@@ -495,6 +539,7 @@ private:
     std::int64_t m_ = 0;
     double s_next_ = 0.0, a_prev_ = 0.0, step_ = 0.0;
     bool on_mark_ = true;  // the last grain was read at its synthesis mark
+    bool aligned_prev_ = false;  // the last grain was aligned to the voice
 };
 
 }  // namespace sonora::native::tuner
