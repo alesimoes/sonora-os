@@ -114,12 +114,12 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/strip_silence.h src/strip_silence.cpp
   src/edit_strip_silence.cpp
   src/automation_edit.h src/automation_edit.cpp
-  src/edit_automation.cpp
+  src/edit_automation.cpp src/edit_automation_drag.cpp
   src/edit_comping.cpp
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
   src/take_folder_view.h src/take_folder_view.cpp
-  src/timeline_scene.h src/timeline_scene.cpp src/missing_hatch.h src/missing_hatch.cpp
+  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/missing_hatch.h src/missing_hatch.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
