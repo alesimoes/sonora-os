@@ -414,6 +414,20 @@ bool BusStructurePlanner::propose(const Snapshot& at, Plan& out, std::string& er
         for (const auto& t : at.edit->tracks) {
             if (!is_audio(*t)) continue;
             RoleGuess g = classify_track(*at.edit, *t);
+            if (g.role != role) continue;
+            if (analysis_ != nullptr) {
+                const TrackAnalysis* a = analysis_->find(t->id);
+                if (a == nullptr || !a->problem.empty() || a->silent()) {
+                    plan.notes.push_back({"Track " + t->name, "no audio: not grouped"});
+                    continue;
+                }
+                // The role is a rule from names, inserts and colours; the
+                // measurement only proves there is something to group.
+                g.why += "; rule by role, no level measured for it (audio present, peak " +
+                         num(a->peak_dbfs) + " dBFS)";
+            } else {
+                g.why += "; rule by role (no measurement)";
+            }
             if (g.role == role) members.emplace_back(t.get(), std::move(g));
         }
         if (members.size() < options_.min_tracks) {
@@ -480,7 +494,7 @@ bool propose_mix_plan(MixPlanKind kind, const Snapshot& at, const MixAnalysis& a
                       std::string& error, const ReverbDelayReference* reference,
                       const PluginCatalog* catalog, const AmbienceOptions* ambience) {
     GainStagingPlanner gain(analysis);
-    BusStructurePlanner buses;
+    BusStructurePlanner buses({}, &analysis);
     ParallelPlanner parallel(analysis, catalog);
     ReverbDelayPlanner space(analysis, reference ? *reference : ReverbDelayReference{}, catalog);
     AmbiencePlanner amb(analysis, ambience ? *ambience : AmbienceOptions{}, nullptr, catalog);

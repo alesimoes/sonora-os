@@ -211,11 +211,19 @@ Rectangle {
     }
 
     // --- the plan ---
-    ScrollFrame {
+    // A real Flickable: wheel, drag and the bar all move it. ScrollFrame is
+    // for strip sections where a drag means something else, and its bar is
+    // only a picture, which left a long list cut off with no way down.
+    Flickable {
         id: scroller
         objectName: "assistantScroll"
-        anchors { left: parent.left; right: parent.right; top: intentBlock.bottom; bottom: footer.top }
-        contentHeight: plan.implicitHeight
+        anchors { left: parent.left; right: parent.right; rightMargin: Theme.space3
+                  top: intentBlock.bottom; bottom: footer.top }
+        clip: true
+        boundsBehavior: Flickable.StopAtBounds
+        flickableDirection: Flickable.VerticalFlick
+        contentWidth: width
+        contentHeight: plan.height
 
         // What the window is for, while nothing has been suggested yet.
         Text {
@@ -363,6 +371,15 @@ Rectangle {
                 }
             }
         }
+    }
+
+    StripScrollBar {
+        flick: scroller
+        vertical: true
+        thumbName: "assistantScrollBar"
+        z: 2
+        anchors { right: parent.right; top: scroller.top; bottom: scroller.bottom }
+        width: Theme.space3
     }
 
     // --- footer ---

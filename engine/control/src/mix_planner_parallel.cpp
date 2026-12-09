@@ -100,7 +100,8 @@ bool ParallelPlanner::propose(const Snapshot& at, Plan& out, std::string& error)
                             pv("output", -6.0f)}};
         add_aux(aux, "Bass Saturation", bass, -12.0f,
                 std::to_string(bass.size()) + " bass track" + (bass.size() == 1 ? "" : "s") +
-                    ": harmonics make it audible on small speakers without raising its level",
+                    ": harmonics make it audible on small speakers without raising its level (rule by role; "
+                    "the track has audio, no level is measured for this step)",
                 std::move(p));
     }
 

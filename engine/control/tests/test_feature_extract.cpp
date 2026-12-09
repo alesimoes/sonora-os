@@ -273,6 +273,22 @@ void more_tracks_than_the_engine_refused_naming_it() {
     CHECK(error.find("--max-tracks") != std::string::npos);
 }
 
+// A track whose audio is digital silence has frames but no level: it must
+// not reach Claude as "measured", or a gain step for it looks justified.
+void silent_track_is_not_measured() {
+    const model::Snapshot s = golden_session();
+    MixAnalysis a = vox_measured();
+    a.tracks[0].frames = 48000;
+    a.tracks[0].peak_dbfs = -200.0;
+    a.tracks[0].lufs = -200.0;
+    std::string text, error;
+    CHECK(extract_features_json(s, &a, kCapacity, text, error));
+    const json::Value v = parse(text);
+    const json::Value& vm = *at(at(v, "tracks")->items()[0], "measurements");
+    CHECK(!at(vm, "measured")->as_bool());
+    CHECK(number(vm, "integrated_lufs") == -200.0);
+}
+
 }  // namespace
 
 int main() {
@@ -280,6 +296,7 @@ int main() {
     values_come_from_the_snapshot_and_analysis();
     no_path_no_parameter_no_uri();
     nothing_measured_without_analysis();
+    silent_track_is_not_measured();
     more_tracks_than_the_engine_refused_naming_it();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);
