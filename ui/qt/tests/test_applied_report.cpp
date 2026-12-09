@@ -75,8 +75,8 @@ void a_new_bus_with_sends_inserts_and_routes_reads_in_full() {
         at, {encode(model::AddBus{10, "Guitars", model::BusMix{}}), encode(send),
              insert_member(10, 12, 0, "compressor"), encode(model::SetOutput{1, 10}),
              encode(model::SetOutput{3, 10})});
-    CHECK(lines.size() == 5);
-    if (lines.size() != 5) return;
+    CHECK(lines.size() == 4);   // the two routes are one line
+    if (lines.size() != 4) return;
     CHECK(lines[0].text == "Bus Guitars created");
     CHECK(lines[1].text == "Track Gtr: send A to Bus Guitars at -12.0 dB");
     CHECK(lines[2].text == "Bus Guitars: insert slot A = compressor (first in the chain)");
