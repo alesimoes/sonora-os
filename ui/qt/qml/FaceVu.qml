@@ -95,9 +95,13 @@ Item {
                     // them and "-20" is the widest label. The sign is left
                     // off every mark (the red ink says "over 0") because a
                     // signed "+3" is wider than the room the arc leaves it.
-                    readonly property real nominal: (dial.numberBand - 1) * Math.sin(m.rad) - width / 2 + m.x
+                    readonly property real nominal: dial.px + (dial.numberBand - 1 + dial.arc) * Math.sin(m.rad) - width / 2
                     x: Math.max(dial.numberEdge, Math.min(dial.width - dial.numberEdge - width, nominal)) - m.x
-                    y: -(dial.numberBand - 1) * Math.cos(m.rad) - height / 2
+                    // Stays on the same radius when the edge pulled it sideways, so the
+                    // needle's clearance to every digit is one number.
+                    readonly property real across: x + m.x + width / 2 - dial.px
+                    readonly property real radius: dial.arc + dial.numberBand - 1
+                    y: dial.py - Math.sqrt(Math.max(0, radius * radius - across * across)) - m.y - height / 2
                     text: String(m.modelData[0])
                     color: m.hot ? "#a3211d" : "#2a2c2e"
                     font { family: Theme.fontFamily; pixelSize: dial.numberPx; weight: Font.Bold }
@@ -130,7 +134,7 @@ Item {
             id: needle
             objectName: "faceVuNeedle"
             x: dial.px - 0.75; y: dial.py - height
-            width: 1.5; height: dial.arc + 3
+            width: 1.5; height: dial.arc + 1
             transformOrigin: Item.Bottom
             rotation: vu.needleDeg
             color: "#1a1a1a"
