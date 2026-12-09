@@ -71,6 +71,7 @@ Item {
         // tall, and the needle stops short of it so it never strikes a digit.
         readonly property real numberPx: Math.max(9, Math.round(height * 0.14))
         readonly property real numberBand: numberPx + 4
+        readonly property real numberEdge: 3     // clear space between a digit and the dial's edge
 
         Repeater {
             model: vu.scale_
@@ -88,11 +89,16 @@ Item {
                     color: m.hot ? "#a3211d" : "#2a2c2e"
                 }
                 Text {
-                    x: (dial.numberBand - 1) * Math.sin(m.rad) - width / 2
+                    id: num
+                    objectName: "faceVuNumber"
+                    // Pulled in from the dial's edges: the end marks sit near
+                    // them and "-20" is the widest label. The sign is left
+                    // off every mark (the red ink says "over 0") because a
+                    // signed "+3" is wider than the room the arc leaves it.
+                    readonly property real nominal: (dial.numberBand - 1) * Math.sin(m.rad) - width / 2 + m.x
+                    x: Math.max(dial.numberEdge, Math.min(dial.width - dial.numberEdge - width, nominal)) - m.x
                     y: -(dial.numberBand - 1) * Math.cos(m.rad) - height / 2
-                    // Only the last mark carries a sign: "+1" and "+2" are
-                    // 10 px apart on the arc and would touch.
-                    text: (m.modelData[0] === 3 ? "+" : "") + m.modelData[0]
+                    text: String(m.modelData[0])
                     color: m.hot ? "#a3211d" : "#2a2c2e"
                     font { family: Theme.fontFamily; pixelSize: dial.numberPx; weight: Font.Bold }
                 }
