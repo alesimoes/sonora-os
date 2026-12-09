@@ -246,6 +246,13 @@ int panel() {
     QQuickItem* vu = named(r.root, k("faceVu"));
     CHECK(state != nullptr && vu != nullptr);
     CHECK(state->property("text").toString() == k("NO DATA") && !vu->property("valid").toBool());
+    // The printed numbers have their own band: legible size, and the needle
+    // stops short of it.
+    QQuickItem* dial = named(r.root, k("faceVuDial"));
+    QQuickItem* needle = named(r.root, k("faceVuNeedle"));
+    CHECK(dial != nullptr && needle != nullptr);
+    CHECK(dial->property("numberPx").toReal() >= 9.0);
+    CHECK(needle->height() < dial->property("arc").toReal() + dial->property("numberBand").toReal() - 4.0);
     api::PluginTelemetry t;
     t.insert = r.inserts.controller().slot(0, 0).insert;
     t.sequence = 1;

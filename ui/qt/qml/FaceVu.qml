@@ -56,8 +56,8 @@ Item {
     Rectangle {
         id: dial
         objectName: "faceVuDial"
-        x: Math.round(vu.width * 0.11); y: Math.round(vu.height * 0.17)
-        width: Math.round(vu.width * 0.78); height: Math.round(vu.height * 0.66)
+        x: Math.round(vu.width * 0.11); y: Math.round(vu.height * 0.15)
+        width: Math.round(vu.width * 0.78); height: Math.round(vu.height * 0.68)
         clip: true
         gradient: Gradient {
             GradientStop { position: 0.0; color: "#f4ebc6" }
@@ -66,7 +66,11 @@ Item {
         // The needle's pivot is below the dial, as in the instrument.
         readonly property real px: width / 2
         readonly property real py: height * 1.6
-        readonly property real arc: height * 1.3
+        readonly property real arc: height * 1.25
+        // The numbers get their own band outside the ticks, at least 9 px
+        // tall, and the needle stops short of it so it never strikes a digit.
+        readonly property real numberPx: Math.max(9, Math.round(height * 0.14))
+        readonly property real numberBand: numberPx + 4
 
         Repeater {
             model: vu.scale_
@@ -84,11 +88,13 @@ Item {
                     color: m.hot ? "#a3211d" : "#2a2c2e"
                 }
                 Text {
-                    x: 9 * Math.sin(m.rad) - width / 2
-                    y: -11 * Math.cos(m.rad) - height / 2 - 2
-                    text: (m.modelData[0] > 0 ? "+" : "") + m.modelData[0]
+                    x: (dial.numberBand - 1) * Math.sin(m.rad) - width / 2
+                    y: -(dial.numberBand - 1) * Math.cos(m.rad) - height / 2
+                    // Only the last mark carries a sign: "+1" and "+2" are
+                    // 10 px apart on the arc and would touch.
+                    text: (m.modelData[0] === 3 ? "+" : "") + m.modelData[0]
                     color: m.hot ? "#a3211d" : "#2a2c2e"
-                    font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold }
+                    font { family: Theme.fontFamily; pixelSize: dial.numberPx; weight: Font.Bold }
                 }
             }
         }
@@ -118,7 +124,7 @@ Item {
             id: needle
             objectName: "faceVuNeedle"
             x: dial.px - 0.75; y: dial.py - height
-            width: 1.5; height: dial.arc + 6
+            width: 1.5; height: dial.arc + 3
             transformOrigin: Item.Bottom
             rotation: vu.needleDeg
             color: "#1a1a1a"
