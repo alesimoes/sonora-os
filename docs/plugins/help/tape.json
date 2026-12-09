@@ -25,7 +25,7 @@
       "label": "Drive",
       "range": "-12 to 24 dB",
       "default": "6 dB",
-      "what": "Record level. At 0 dB a full-scale input drives the tape into mild compression; towards +24 dB the third harmonic rises and the pre-emphasised highs saturate first.",
+      "what": "Record level. At 0 dB a full-scale input drives the tape into mild compression; the default is +6 dB with Output at -6 dB, which keeps the level and puts a -18 dBFS tone near 1 % distortion; towards +24 dB the third harmonic rises and the pre-emphasised highs saturate first.",
       "tips": ""
     },
     {
