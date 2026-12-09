@@ -216,7 +216,7 @@ fi
 # the default search path of lilv and of the host's VST3 loader.
 # SONORA_WITH_PLUGINS=0 skips all of it.
 INCLUDES="$ROOT/iso/config/includes.chroot"
-rm -f "$STAGE/sonora-plugin-host" "$STAGE/sonora-analyze" "$STAGE/sonora-mixplan"
+rm -f "$STAGE/sonora-plugin-host" "$STAGE/sonora-analyze" "$STAGE/sonora-mixplan" "$STAGE/sonora-tonelib"
 rm -rf "$INCLUDES/usr/local/lib/lv2" "$INCLUDES/usr/local/lib/vst3"
 if [[ "${SONORA_WITH_PLUGINS:-1}" == 1 ]]; then
   echo "Building the plugin host and the native bundles for the image..."
