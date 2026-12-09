@@ -120,17 +120,14 @@ jobs:
     needs: build
     runs-on: ubuntu-24.04
     timeout-minutes: 20
-    # Debian trixie is the target; Ubuntu 24.04 is best effort (plan §12):
-    # its failure is reported in the run, not a red workflow.
-    continue-on-error: ${{ matrix.best_effort }}
+    # Debian trixie only. The package is built in trixie (Qt 6.8), so its
+    # Depends cannot be met on Ubuntu 24.04 (Qt 6.4): Ubuntu needs a second
+    # package built there before it can return to this matrix.
     strategy:
       fail-fast: false
       matrix:
         include:
           - image: debian:trixie
-            best_effort: false
-          - image: ubuntu:24.04
-            best_effort: true
     steps:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4

@@ -102,6 +102,11 @@ set(CPACK_PACKAGE_VERSION "${_sonora_version}")
 set(CPACK_PACKAGE_VENDOR "SonoraOS")
 set(CPACK_PACKAGE_CONTACT "Sonora maintainers <noreply@users.noreply.github.com>")
 set(CPACK_DEBIAN_PACKAGE_MAINTAINER "${CPACK_PACKAGE_CONTACT}")
+# Debian policy 12.7: the changelog of a native package is changelog.gz.
+include(${CMAKE_SOURCE_DIR}/cmake/SonoraDebChangelog.cmake)
+sonora_deb_changelog("${_sonora_version}" "${CPACK_PACKAGE_CONTACT}" "${CMAKE_SOURCE_DIR}"
+                     "${CMAKE_BINARY_DIR}/packaging/changelog.gz")
+install(FILES "${CMAKE_BINARY_DIR}/packaging/changelog.gz" DESTINATION share/doc/sonora)
 # The project repository; override with -DSONORA_PACKAGE_HOMEPAGE= (empty omits the field).
 set(SONORA_PACKAGE_HOMEPAGE "https://github.com/alesimoes/sonora-os" CACHE STRING "Homepage field of the .deb (empty = omitted)")
 if(SONORA_PACKAGE_HOMEPAGE)

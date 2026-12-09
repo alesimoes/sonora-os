@@ -10,6 +10,10 @@ audio-group RT limits from audio-stack/limits-audio.conf and adds only the
 invoking user to `audio`. The launcher refuses to record when memlock is not
 unlimited and says how to fix it.
 
+Amendment (2026-12-09): the CI package is built in trixie (Qt 6.8), so it
+installs on Debian 13 only; Ubuntu 24.04 (Qt 6.4) is not tested or supported
+until a second package is built there.
+
 ## Context
 The ISO ships RT limits and puts the user in `audio`. A desktop user has
 neither: the owner hit memlock 8192 KiB and no `audio` group; the engine fell
