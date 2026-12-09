@@ -92,9 +92,9 @@ Item {
                     id: num
                     objectName: "faceVuNumber"
                     // Pulled in from the dial's edges: the end marks sit near
-                    // them and "-20" is the widest label. The sign is left
-                    // off every mark (the red ink says "over 0") because a
-                    // signed "+3" is wider than the room the arc leaves it.
+                    // them. No mark carries a sign, as on a printed VU scale (20 10 7 5 3
+                    // 0 1 2 3): the red ink says "over 0". A signed label is wider
+                    // than the room the arc leaves between neighbours.
                     readonly property real nominal: dial.px + (dial.numberBand - 1 + dial.arc) * Math.sin(m.rad) - width / 2
                     x: Math.max(dial.numberEdge, Math.min(dial.width - dial.numberEdge - width, nominal)) - m.x
                     // Stays on the same radius when the edge pulled it sideways, so the
@@ -102,7 +102,7 @@ Item {
                     readonly property real across: x + m.x + width / 2 - dial.px
                     readonly property real radius: dial.arc + dial.numberBand - 1
                     y: dial.py - Math.sqrt(Math.max(0, radius * radius - across * across)) - m.y - height / 2
-                    text: String(m.modelData[0])
+                    text: String(Math.abs(m.modelData[0]))
                     color: m.hot ? "#a3211d" : "#2a2c2e"
                     font { family: Theme.fontFamily; pixelSize: dial.numberPx; weight: Font.Bold }
                 }
