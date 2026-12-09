@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "run_modes.h"
+#include "profile_driver.h"
 
 #include <QImage>
 #include <QTimer>
@@ -12,12 +13,14 @@ void arm_run_modes(QGuiApplication& app, const Options& opt, QQuickView& view, S
         const auto frames = static_cast<std::size_t>(opt.measure_s * 240) + 64;
         state.meter = std::make_unique<FrameMeter>(frames);
         state.meter->attach(&view);
+        state.meter->setCsvPath(opt.measure_csv);
         // `frames` by value: this function has returned when the timer fires.
-        QTimer::singleShot(static_cast<int>(opt.warmup_s * 1000), &app, [&state, &model, frames]() {
+        QTimer::singleShot(static_cast<int>(opt.warmup_s * 1000), &app, [&state, &model, &app, &opt, &view, frames]() {
             state.ticks.tick_ns.reserve(frames);
             state.ticks.interval_ns.reserve(frames);
             model.setTickStats(&state.ticks);
             state.meter->begin();
+            if (!opt.profile.isEmpty()) start_profile(app, opt.profile, view, model);
         });
         QTimer::singleShot(static_cast<int>((opt.warmup_s + opt.measure_s) * 1000), &app,
                            [&]() {
