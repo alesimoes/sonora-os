@@ -93,6 +93,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
+  src/edit_range_edits.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
@@ -670,6 +671,12 @@ add_executable(test_ui_automation_dip tests/test_automation_dip.cpp)
 target_link_libraries(test_ui_automation_dip PRIVATE sonora_ui_session Qt6::Test)
 add_test(NAME ui_automation_dip COMMAND test_ui_automation_dip)
 set_tests_properties(ui_automation_dip PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# Range nudge, drag, clip gain and cut/copy on every range target (ADR-0363
+# sections 4 to 6): one undo each, picked tracks honoured, MIDI left alone.
+add_executable(test_ui_range_edits tests/test_range_edits.cpp)
+target_link_libraries(test_ui_range_edits PRIVATE sonora_ui_session)
+add_test(NAME ui_range_edits COMMAND test_ui_range_edits)
 
 # Fades, trim and consolidate on a selection of several tracks: one undo
 # step, or a refusal that names the track (ui.editing.commands).

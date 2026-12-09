@@ -44,6 +44,7 @@ float EditController::clip_line_db_at(const Region& r, Frames timeline_frame) {
 }
 
 bool EditController::set_clip_gain(float db, std::string& why) {
+    if (sel_.region == kNoId && sel_.has_range()) return range_clip_gain(db, true, why);
     const TrackEdit* t = nullptr;
     if (selected_region(why) == nullptr) return false;
     const Region* r = find_region(snapshot(), sel_.region, &t);
@@ -57,6 +58,7 @@ bool EditController::set_clip_gain(float db, std::string& why) {
 }
 
 bool EditController::nudge_clip_gain(float delta_db, std::string& why) {
+    if (sel_.region == kNoId && sel_.has_range()) return range_clip_gain(delta_db, false, why);
     if (selected_region(why) == nullptr) return false;
     const Region* r = find_region(snapshot(), sel_.region);
     const float to = std::clamp(r->gain_db + delta_db, kMinGainDb, kMaxGainDb);
