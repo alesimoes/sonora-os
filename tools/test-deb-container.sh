@@ -1,11 +1,11 @@
 #!/usr/bin/env bash
-# Installs the .deb in throwaway containers (debian:trixie, ubuntu:24.04),
+# Installs the .deb in throwaway containers (default debian:trixie),
 # checks the result, purges it, checks again. Nightly only, not a ctest.
 #
 #   tools/test-deb-container.sh dist/sonora_1.0_amd64.deb
 #
-# SONORA_DEB_IMAGES="ubuntu:24.04" picks the images (default both), so CI
-# can run one image per job and let the Ubuntu one fail without blocking.
+# SONORA_DEB_IMAGES="ubuntu:24.04" picks the images. Ubuntu 24.04 is not in the
+# default: the CI package is built in trixie (Qt 6.8), Ubuntu has Qt 6.4.
 #
 # Exit 77 (skip) when docker or the .deb is missing; 1 on a failed check.
 set -euo pipefail
@@ -68,7 +68,7 @@ exit "$fail"
 INNER
 
 rc=0
-for image in ${SONORA_DEB_IMAGES:-debian:trixie ubuntu:24.04}; do
+for image in ${SONORA_DEB_IMAGES:-debian:trixie}; do
   echo "== $image"
   if docker run --rm -v "$deb:/sonora.deb:ro" -v "$inner:/inner.sh:ro" "$image" \
       bash -c 'cp /sonora.deb /root/sonora.deb && cd /root && bash /inner.sh'; then

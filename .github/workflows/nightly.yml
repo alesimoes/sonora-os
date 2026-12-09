@@ -829,7 +829,7 @@ jobs:
           cd iso && sha256sum -c sonora-stick.img.sha256 && rm -f sonora-stick.img
 
   # The desktop .deb/.tgz (ADR-0290): built, installed and purged in
-  # debian:trixie and ubuntu:24.04, lintian. .github/workflows/desktop-packages.yml.
+  # debian:trixie, lintian. .github/workflows/desktop-packages.yml.
   desktop-packages:
     name: Desktop packages
     uses: ./.github/workflows/desktop-packages.yml
