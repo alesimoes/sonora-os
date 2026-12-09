@@ -299,6 +299,20 @@ void apply_sends_the_checked_members_as_one_step() {
     CHECK(r.model.status() == "Applied 2 steps. Undo: Edit > Undo Mix Assistant");
     CHECK(r.model.statusKind() == "secondary" && !r.model.canApply());
     CHECK(r.model.countText() == "0 of 0 steps checked");
+    // The report outlives the cleared plan: where each change landed.
+    const QVariantList applied = r.model.appliedLines();
+    CHECK(applied.size() == 2);
+    if (applied.size() == 2) {
+        CHECK(applied[0].toMap().value("text").toString() ==
+              "Track Vox: send A to Bus Verb -9.0 dB (from -6.0 dB)");
+        CHECK(applied[1].toMap().value("text").toString() ==
+              "Track Vox: fader 1.5 dB (from 0.0 dB)");
+        CHECK(applied[1].toMap().value("track").toInt() == 0);
+    }
+    CHECK(r.model.appliedText().startsWith("- Track Vox: send A"));
+    // ...until the next analysis.
+    r.model.suggest();
+    CHECK(r.model.appliedLines().isEmpty() && r.model.appliedText().isEmpty());
 }
 
 void a_stale_plan_is_refused_and_kept_to_be_read() {

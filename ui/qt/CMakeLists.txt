@@ -71,6 +71,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/key_router.h src/key_router.cpp
   src/keymap_profiles.h src/keymap_profiles.cpp
   src/timeline_document.h src/timeline_document.cpp
+  src/synthetic_session.h src/synthetic_session.cpp
   src/replica_document.h src/replica_document.cpp
   src/peak_source.h src/peak_source.cpp
   src/time_format.h src/time_format.cpp
@@ -115,6 +116,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_strip_silence.cpp
   src/automation_edit.h src/automation_edit.cpp
   src/edit_automation.cpp src/edit_automation_drag.cpp
+  src/lane_scale.h src/lane_scale.cpp
   src/edit_comping.cpp
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
@@ -445,7 +447,7 @@ endif()
 # the executable, not the static library, where the linker would drop a file
 # nothing names; and globbed, so a new scene is a new file and nothing else.
 file(GLOB SONORA_UI_SCENES CONFIGURE_DEPENDS src/scenes/*.cpp)
-add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp src/run_modes.h src/run_modes.cpp
+add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp src/run_modes.h src/run_modes.cpp src/profile_driver.h src/profile_driver.cpp
                ${SONORA_UI_SCENES})
 # ui/client: the socket to the real engine (M7). FakeEngine stays for when
 # none is running, and for the tests.
@@ -475,6 +477,11 @@ add_test(NAME ui_notification_feed COMMAND test_ui_notification_feed)
 add_executable(test_ui_nudge_value tests/test_nudge_value.cpp)
 target_link_libraries(test_ui_nudge_value PRIVATE sonora_ui_core)
 add_test(NAME ui_nudge_value COMMAND test_ui_nudge_value)
+
+# ADR-0364: the automation lane's window, grid, snap, zoom and fit.
+add_executable(test_ui_lane_scale tests/test_lane_scale.cpp)
+target_link_libraries(test_ui_lane_scale PRIVATE sonora_ui_edit)
+add_test(NAME ui_lane_scale COMMAND test_ui_lane_scale)
 
 add_executable(test_ui_keys tests/test_qt_keys.cpp)
 target_link_libraries(test_ui_keys PRIVATE sonora_ui_shell)
@@ -651,6 +658,11 @@ target_compile_definitions(test_ui_fade_tool PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_fade_tool COMMAND test_ui_fade_tool)
 set_tests_properties(ui_fade_tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The profiling session (plan ui.render_performance): its load and its digest.
+add_executable(test_ui_synthetic_session tests/test_synthetic_session.cpp)
+target_link_libraries(test_ui_synthetic_session PRIVATE sonora_ui_core)
+add_test(NAME ui_synthetic_session COMMAND test_ui_synthetic_session)
 
 # Automation Dip (ADR-0363): range_targets, the controller's one-Compound dip,
 # its held notices and the automation.dip commands.
@@ -1286,6 +1298,15 @@ target_compile_definitions(test_ui_groups_polish PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_groups_polish COMMAND test_ui_groups_polish)
 set_tests_properties(ui_groups_polish PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The VU dial's numbers, measured at every size a faceplate gives the meter.
+add_executable(test_ui_face_vu_geometry tests/test_face_vu_geometry.cpp)
+target_include_directories(test_ui_face_vu_geometry PRIVATE src tests)
+target_link_libraries(test_ui_face_vu_geometry PRIVATE sonora_ui_qt)
+target_compile_definitions(test_ui_face_vu_geometry PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts")
+add_test(NAME ui_face_vu_geometry COMMAND test_ui_face_vu_geometry)
+set_tests_properties(ui_face_vu_geometry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Mix and Edit share track visibility, the Groups list is in Mix too, the group
 # colour is on the name plate, and loading Mix prints no "Unable to assign".

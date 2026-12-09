@@ -157,9 +157,14 @@ std::string opto_netlist(const OptoSpiceCase& c, const dsp::OptoCircuit& k, cons
     // charged by its derivative.
     const std::string light = "((abs(v(d))>" + sp(floor_v) + ")?exp(-" + sp(p.el_b) + "/sqrt(abs(v(d)))):0)";
     const double e1 = p.trap1_density / p.trap1_tau, e2 = p.trap2_density / p.trap2_tau;
-    n << "BN 0 nc I=" << sp(p.el_gain) << "*" << light << "+" << sp(e1) << "*v(m1)+" << sp(e2) << "*v(m2)-v(nc)/"
-      << sp(p.tau_r) << "-" << sp(p.bimolecular) << "*v(nc)*v(nc)-" << sp(p.trap1_capture) << "*v(nc)*(1-v(m1))-"
-      << sp(p.trap2_capture) << "*v(nc)*(1-v(m2))\n"
+    const double e3 = p.trap3_density / p.trap3_tau;
+    // The panel's persistence: its light a state lagging [EL]'s.
+    n << "BL 0 lp I=(" << light << "-v(lp))/" << sp(p.panel_tau) << "\n"
+      << "CL lp 0 1\n"
+      << "BN 0 nc I=" << sp(p.el_gain) << "*v(lp)+" << sp(e1) << "*v(m1)+" << sp(e2) << "*v(m2)+" << sp(e3)
+      << "*v(m3)-v(nc)/" << sp(p.tau_r) << "-" << sp(p.bimolecular) << "*v(nc)*v(nc)-" << sp(p.trap1_capture)
+      << "*v(nc)*(1-v(m1))-" << sp(p.trap2_capture) << "*v(nc)*(1-v(m2))-" << sp(p.trap3_capture)
+      << "*v(nc)*(1-v(m3))\n"
       << "CNC nc 0 1\n"
       << "BM1 0 m1 I=" << sp(p.trap1_capture / p.trap1_density) << "*v(nc)*(1-v(m1))-v(m1)/" << sp(p.trap1_tau)
       << "\n"
@@ -167,7 +172,10 @@ std::string opto_netlist(const OptoSpiceCase& c, const dsp::OptoCircuit& k, cons
       << "BM2 0 m2 I=" << sp(p.trap2_capture / p.trap2_density) << "*v(nc)*(1-v(m2))-v(m2)/" << sp(p.trap2_tau)
       << "\n"
       << "CM2 m2 0 1\n"
-      << ".ic v(nc)=0 v(m1)=0 v(m2)=0\n"
+      << "BM3 0 m3 I=" << sp(p.trap3_capture / p.trap3_density) << "*v(nc)*(1-v(m3))-v(m3)/" << sp(p.trap3_tau)
+      << "\n"
+      << "CM3 m3 0 1\n"
+      << ".ic v(lp)=0 v(nc)=0 v(m1)=0 v(m2)=0 v(m3)=0\n"
       << ".options reltol=1e-7 abstol=1e-14 vntol=1e-12 method=trap\n"
       << ".control\n"
       << "tran " << sp(max_step(c)) << " " << sp(te) << " 0 " << sp(max_step(c)) << " uic\n"
@@ -227,6 +235,10 @@ json::Value opto_cell_json(const dsp::OptoCellParams& p) {
         {"trap2_capture", p.trap2_capture},
         {"trap2_density", p.trap2_density},
         {"trap2_tau", p.trap2_tau},
+        {"trap3_capture", p.trap3_capture},
+        {"trap3_density", p.trap3_density},
+        {"trap3_tau", p.trap3_tau},
+        {"panel_tau", p.panel_tau},
         {"unit_conductance", p.unit_conductance},
         {"dark_conductance", p.dark_conductance},
     };

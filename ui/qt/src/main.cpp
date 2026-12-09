@@ -92,6 +92,7 @@
 #include "engine_link.h"
 #include "app_options.h"
 #include "demo_session.h"
+#include "synthetic_session.h"
 #include "update_host.h"
 #include "loop_browser_host.h"
 #include "track_view_model.h"
@@ -263,6 +264,11 @@ int main(int argc, char** argv) {
             demo_crash = add_demo_inserts(demo);
             if (a.opt.scene != nullptr && a.opt.scene->cabinet) add_demo_cabinet(demo);
             fake->script_plugin_latency(api::testing::fake_catalog()[2].id, 64);
+        }
+        if (a.opt.synthetic) {
+            add_synthetic_load(demo);
+            std::fprintf(stderr, "sonora-ui: synthetic session: %d tracks, digest %s\n", a.opt.tracks,
+                         synthetic_digest(demo).c_str());
         }
         if (!document.reset(std::move(demo), why)) {
             std::fprintf(stderr, "sonora-ui: the demo session: %s\n", why.c_str());

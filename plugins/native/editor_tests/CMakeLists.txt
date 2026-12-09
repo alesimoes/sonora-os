@@ -36,6 +36,12 @@ target_link_libraries(native_response_nonlinear PRIVATE sonora_dsp_measure
   sonora_native_tape sonora_native_tube sonora_native_transformer sonora_native_reverb)
 add_test(NAME native_response_nonlinear COMMAND native_response_nonlinear)
 
+# The defaults of AS Echo and AS Tape are audible (owner report, mixing):
+# tape drive and echo repeats, measured on a sine and an impulse.
+add_executable(native_audible_defaults tests/test_audible_defaults.cpp)
+target_link_libraries(native_audible_defaults PRIVATE sonora_native_tape sonora_native_delay)
+add_test(NAME native_audible_defaults COMMAND native_audible_defaults)
+
 # Every processor's default reports 0 samples of latency, its higher-quality
 # modes report theirs, and a saved session keeps its settings (owner,
 # 2026-11-16). Links every processor, so it lives here with the other tests

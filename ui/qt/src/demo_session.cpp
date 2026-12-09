@@ -200,7 +200,7 @@ void start_demo(QGuiApplication& app, const Options& opt, ShotContext scene, api
     for (int t = 0; t < 8 && t < opt.tracks; ++t) scene.model.invoke(QStringLiteral("track.toggle_arm"), t);
     // Not in a scene that says so (ShotScene::take), nor under --open: a
     // session does not open over a take.
-    if ((opt.scene == nullptr || opt.scene->take) && opt.open_file.isEmpty()) {
+    if ((opt.scene == nullptr || opt.scene->take) && opt.open_file.isEmpty() && opt.demo_take) {
         scene.model.invoke(QStringLiteral("transport.record"), -1);
     }
     // Once the window has its size: the whole session in view, and the

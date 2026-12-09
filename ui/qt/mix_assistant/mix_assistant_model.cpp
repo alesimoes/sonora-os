@@ -208,7 +208,24 @@ void MixAssistantModel::drop_requests() {
     applying_ = false;
 }
 
+QVariantList MixAssistantModel::appliedLines() const {
+    QVariantList out;
+    for (const AppliedLine& l : applied_) {
+        QVariantMap m;
+        m.insert(QStringLiteral("text"), QString::fromStdString(l.text));
+        m.insert(QStringLiteral("track"), l.track == kNoTrack ? -1 : static_cast<int>(l.track));
+        out.push_back(m);
+    }
+    return out;
+}
+
+QString MixAssistantModel::appliedText() const {
+    return QString::fromStdString(applied_report_text(applied_));
+}
+
 void MixAssistantModel::clear_plan() {
+    applied_.clear();
+    applying_report_.clear();
     steps_.clear();
     held_.clear();
     native_note_.clear();
@@ -396,6 +413,8 @@ void MixAssistantModel::apply() {
         return;
     }
     held_.clear();
+    applying_report_.clear();
+    if (hooks_.snapshot) applying_report_ = build_applied_report(hooks_.snapshot(), request.members);
     applying_ = true;
     apply_seq_ = hooks_.send(api::kCommandApplyMixPlan, api::encode_mix_plan_apply(request));
     if (apply_seq_ == 0) {
@@ -418,6 +437,7 @@ void MixAssistantModel::handle_apply(const CommandOutcome& reply) {
         claude_line_.clear();
         claude_detail_.clear();
         analysing_ = 0;
+        applied_ = std::move(applying_report_);
         hold("Applied " + steps_word(applied).toStdString() +
                  ". Undo: Edit > Undo Mix Assistant",
              "secondary");

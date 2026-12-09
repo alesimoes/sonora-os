@@ -21,6 +21,7 @@ sonora_ui_library(sonora_ui_assistant QT SOURCES
   assistant/features_source.h assistant/features_source.cpp
   assistant/assistant_hookup.h assistant/assistant_hookup.cpp
   mix_assistant/step_diff.h mix_assistant/step_diff.cpp
+  mix_assistant/applied_report.h mix_assistant/applied_report.cpp
   mix_assistant/mix_assistant_model.h mix_assistant/mix_assistant_model.cpp
   mix_assistant/refx_source.h mix_assistant/refx_fakes.h
   mix_assistant/refx_report_view.h mix_assistant/refx_report_view.cpp
@@ -58,6 +59,12 @@ add_executable(test_ui_assistant_diff tests/test_assistant_diff.cpp)
 target_link_libraries(test_ui_assistant_diff PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_assistant_diff COMMAND test_ui_assistant_diff)
 set_tests_properties(ui_assistant_diff PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Applied report: each sent operation said by strip, slot, bus and value.
+add_executable(test_ui_applied_report tests/test_applied_report.cpp)
+target_link_libraries(test_ui_applied_report PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_applied_report COMMAND test_ui_applied_report)
+set_tests_properties(ui_applied_report PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Settings > Assistant: off by default, the
 # model name, "What is sent"; and the page loads.

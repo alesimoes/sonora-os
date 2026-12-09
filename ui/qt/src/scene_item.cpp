@@ -11,6 +11,7 @@
 #include <QTextLayout>
 #include <map>
 
+#include "render_counters.h"
 #include "session_model.h"
 #include "theme.h"
 // ui/conductor/qt (ADR-0140): only in the Linux build, as in session_model_mix.cpp.
@@ -178,12 +179,18 @@ void SceneItem::geometryChange(const QRectF& now, const QRectF& before) {
 
 void SceneItem::updatePolish() {
     if (session_ == nullptr) return;
+    RenderCounters& counters = render_counters();
+    counters.polishes.fetch_add(1, std::memory_order_relaxed);
     if (content_dirty_) {
+        counters.content_rebuilds.fetch_add(1, std::memory_order_relaxed);
+        ++counters.by_class[metaObject()->className()].content;
         buildContent(content_);
         content_dirty_ = false;
         content_uploaded_ = false;
     }
     if (overlay_dirty_) {
+        counters.overlay_rebuilds.fetch_add(1, std::memory_order_relaxed);
+        ++counters.by_class[metaObject()->className()].overlay;
         buildOverlay(overlay_);
         overlay_dirty_ = false;
         overlay_uploaded_ = false;
@@ -191,6 +198,7 @@ void SceneItem::updatePolish() {
 }
 
 QSGNode* SceneItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
+    render_counters().paint_updates.fetch_add(1, std::memory_order_relaxed);
     // As MeterItem: the software adaptation cannot draw vertex-coloured
     // geometry, and the shell's banner says so in red.
     if (window() && window()->rendererInterface()->graphicsApi() == QSGRendererInterface::Software) {

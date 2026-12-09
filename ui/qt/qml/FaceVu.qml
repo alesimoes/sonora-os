@@ -56,8 +56,8 @@ Item {
     Rectangle {
         id: dial
         objectName: "faceVuDial"
-        x: Math.round(vu.width * 0.11); y: Math.round(vu.height * 0.17)
-        width: Math.round(vu.width * 0.78); height: Math.round(vu.height * 0.66)
+        x: Math.round(vu.width * 0.11); y: Math.round(vu.height * 0.15)
+        width: Math.round(vu.width * 0.78); height: Math.round(vu.height * 0.68)
         clip: true
         gradient: Gradient {
             GradientStop { position: 0.0; color: "#f4ebc6" }
@@ -66,7 +66,16 @@ Item {
         // The needle's pivot is below the dial, as in the instrument.
         readonly property real px: width / 2
         readonly property real py: height * 1.6
-        readonly property real arc: height * 1.3
+        // The arc is capped so the end digits fit in the dial's width: on a
+        // narrow dial the +1 +2 +3 labels would otherwise be pushed onto each other.
+        readonly property real sweepSin: Math.sin(vu.half * Math.PI / 180)
+        readonly property real arc: Math.min(height * 1.25,
+            (width / 2 - numberEdge - numberPx * 0.7 - (numberBand - 1) * sweepSin) / sweepSin)
+        // The numbers get their own band outside the ticks, at least 9 px
+        // tall, and the needle stops short of it so it never strikes a digit.
+        readonly property real numberPx: Math.max(9, Math.round(height * 0.14))
+        readonly property real numberBand: numberPx + 4
+        readonly property real numberEdge: 3     // clear space between a digit and the dial's edge
 
         Repeater {
             model: vu.scale_
@@ -84,11 +93,22 @@ Item {
                     color: m.hot ? "#a3211d" : "#2a2c2e"
                 }
                 Text {
-                    x: 9 * Math.sin(m.rad) - width / 2
-                    y: -11 * Math.cos(m.rad) - height / 2 - 2
-                    text: (m.modelData[0] > 0 ? "+" : "") + m.modelData[0]
+                    id: num
+                    objectName: "faceVuNumber"
+                    // Pulled in from the dial's edges: the end marks sit near
+                    // them. No mark carries a sign, as on a printed VU scale (20 10 7 5 3
+                    // 0 1 2 3): the red ink says "over 0". A signed label is wider
+                    // than the room the arc leaves between neighbours.
+                    readonly property real nominal: dial.px + (dial.numberBand - 1 + dial.arc) * Math.sin(m.rad) - width / 2
+                    x: Math.max(dial.numberEdge, Math.min(dial.width - dial.numberEdge - width, nominal)) - m.x
+                    // Stays on the same radius when the edge pulled it sideways, so the
+                    // needle's clearance to every digit is one number.
+                    readonly property real across: x + m.x + width / 2 - dial.px
+                    readonly property real radius: dial.arc + dial.numberBand - 1
+                    y: dial.py - Math.sqrt(Math.max(0, radius * radius - across * across)) - m.y - height / 2
+                    text: String(Math.abs(m.modelData[0]))
                     color: m.hot ? "#a3211d" : "#2a2c2e"
-                    font { family: Theme.fontFamily; pixelSize: 8; weight: Font.DemiBold }
+                    font { family: Theme.fontFamily; pixelSize: dial.numberPx; weight: Font.Bold }
                 }
             }
         }
@@ -118,7 +138,7 @@ Item {
             id: needle
             objectName: "faceVuNeedle"
             x: dial.px - 0.75; y: dial.py - height
-            width: 1.5; height: dial.arc + 6
+            width: 1.5; height: dial.arc + 1
             transformOrigin: Item.Bottom
             rotation: vu.needleDeg
             color: "#1a1a1a"
