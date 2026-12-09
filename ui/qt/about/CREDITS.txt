@@ -1,3 +1,7 @@
+Created by Alexandre Simões
+GitHub: https://github.com/alesimoes
+Project: https://github.com/alesimoes/sonora-os
+
 Sonora is written by the Sonora contributors and released under the
 GNU General Public License, version 3 or later (GPL-3.0-or-later).
 
