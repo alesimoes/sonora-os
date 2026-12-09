@@ -75,7 +75,7 @@
       "key": "feedback",
       "label": "Feedback",
       "range": "0 a 95 %",
-      "default": "35 %",
+      "default": "45 %",
       "what": "Feedback, de 0 a 95 %.",
       "tips": ""
     },
@@ -107,7 +107,7 @@
       "key": "mix",
       "label": "Mix",
       "range": "0 a 100 %",
-      "default": "30 %",
+      "default": "40 %",
       "what": "Seco contra wet.",
       "tips": ""
     }

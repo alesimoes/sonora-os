@@ -19,7 +19,7 @@
       "key": "drive",
       "label": "Drive",
       "range": "-12 a 24 dB",
-      "default": "0 dB",
+      "default": "6 dB",
       "what": "Nível de gravação. Em 0 dB, uma entrada em escala plena leva a fita a uma compressão leve; em direção a +24 dB o terceiro harmônico aumenta e os agudos pré-enfatizados saturam primeiro.",
       "tips": ""
     },
@@ -27,7 +27,7 @@
       "key": "output",
       "label": "Output",
       "range": "-24 a 12 dB",
-      "default": "0 dB",
+      "default": "-6 dB",
       "what": "Nível de saída.",
       "tips": ""
     },
