@@ -17,6 +17,8 @@
 # staged the day tools/build-plugins.sh --stage finds one.
 /usr/local/bin/sonora-analyze          optional  tools/build-plugins.sh --stage
 /usr/local/bin/sonora-mixplan          optional  tools/build-plugins.sh --stage
+# The tone library from a terminal (plugins/native/ampcab); installed with the application.
+/usr/local/bin/sonora-tonelib          optional  tools/build-plugins.sh --stage
 # ADR-0044: the engine's "is a session open" probe. Nothing produces it yet, and
 # sonora-update refuses when it cannot tell, which is the safe direction.
 /usr/local/bin/sonora-session-open     optional  (not written yet, ADR-0044)

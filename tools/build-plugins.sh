@@ -106,8 +106,11 @@ if [[ "$STAGE" == 1 ]]; then
     cmake -S . -B "$BDIR" -DCMAKE_BUILD_TYPE=Release -DSONORA_REQUIRE_VST3=ON $ROOT_ARGS >/dev/null
     targets="sonora-plugin-host sonora_native_bundles"
     [[ "$ONLY" != 1 ]] || targets="sonora_native_bundles"
-    # The offline passes (ADR-0011 4) when their targets exist.
-    for t in sonora-analyze sonora-mixplan; do
+    # The offline passes (ADR-0011 4) when their targets exist. sonora-tonelib
+    # is here because the plugin directories install it (ampcab, outside
+    # SONORA_PLUGINS_ONLY) and the install script below fails on a file that
+    # was never built.
+    for t in sonora-analyze sonora-mixplan sonora-tonelib; do
       cmake --build "$BDIR" --target help | grep -q "^\.\.\. $t\$" && targets="$targets $t"
     done
     # shellcheck disable=SC2086
