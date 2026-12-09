@@ -13,9 +13,10 @@
 //   compression ratio" [M]).
 // - Release: [M]'s figures, "approximately 0.06 seconds for 50% release,
 //   0.5 to 5 seconds for complete release depending upon the amount of
-//   previous reduction", after 1, 5 and 20 s of reduction and at three
-//   depths; the release lengthening with both (the cell's memory).
-// - Attack: "very fast" [M], and faster on a larger overshoot.
+//   previous reduction", and [M2]'s tail of up to 15 s after "a minute or
+//   two" of reduction, after 1, 10, 60 and 120 s and at three depths; the
+//   release lengthening with both (the cell's memory).
+// - Attack: about 10 ms on average, program and frequency dependent [M2].
 // - THD against level at 1 kHz against [M]'s 0.35 %; low-frequency
 //   distortion reported; flat response below threshold ([M]: +-0.1 dB,
 //   30 Hz to 15 kHz).
@@ -136,11 +137,34 @@ struct Setting {
     float limit, peak, emphasis;
 };
 
-// The output level for a steady sine of `level_dbfs` at f: the carriers n
-// at which the cell's steady state under the cycle-averaged light of the
-// side chain (driven by the tap, which depends on n) equals n. The
-// generation falls as n rises, so the root is unique; bisection in log n.
-double steady_out_db(const Setting& st, double level_dbfs, double f, double* gr_out = nullptr) {
+// The traps' net capture flux at carriers n after `held_s` seconds of
+// them (from empty), each level filling toward its equilibrium at its own
+// rate, k_i n + 1 / tau_i; 0 at equilibrium (held_s <= 0). The deep trap
+// takes minutes to fill ([M2]: "a minute or two" saturates the cell), so a
+// 12 or 30 s render has not reached the equilibrium: this is the part of
+// the carriers it still owes the traps.
+double trap_flux(const dsp::OptoCellParams& p, double n, double held_s) {
+    if (!(held_s > 0.0)) return 0.0;
+    const double c[] = {p.trap1_capture, p.trap2_capture, p.trap3_capture};
+    const double d[] = {p.trap1_density, p.trap2_density, p.trap3_density};
+    const double tau[] = {p.trap1_tau, p.trap2_tau, p.trap3_tau};
+    double f = 0.0;
+    for (int i = 0; i < 3; ++i) {
+        const double r = c[i] / d[i] * n + 1.0 / tau[i];
+        const double m = c[i] / d[i] * n / r * (1.0 - std::exp(-r * held_s));
+        f += c[i] * n * (1.0 - m) - d[i] / tau[i] * m;
+    }
+    return f;
+}
+
+// The output level for a sine of `level_dbfs` at f: the carriers n at
+// which the cell's balance under the cycle-averaged light of the side
+// chain (driven by the tap, which depends on n) is zero. At equilibrium
+// (held_s <= 0) that is the closed form; after held_s seconds the traps'
+// remaining capture (trap_flux) is a further loss. The generation falls
+// and the losses rise with n, so the root is unique; bisection in log n.
+double steady_out_db(const Setting& st, double level_dbfs, double f, double* gr_out = nullptr,
+                     double held_s = 0.0) {
     const dsp::OptoCircuit k;
     const dsp::OptoCellParams p;
     dsp::OptoCell cell;
@@ -158,7 +182,7 @@ double steady_out_db(const Setting& st, double level_dbfs, double f, double* gr_
             const double v = sc * tap * vpk * std::sin(dsp::kTwoPi * (i + 0.5) / kPoints);
             acc += cell.light(dsp::clamp(v, -k.drive_limit_v, k.drive_limit_v));
         }
-        return dsp::OptoCell::steady_carriers(p.el_gain * acc / kPoints, p) - n;
+        return p.el_gain * acc / kPoints - n / p.tau_r - p.bimolecular * n * n - trap_flux(p, n, held_s);
     };
     double lo = 1e-12, hi = 100.0;
     if (residual(lo) <= 0.0) lo = 0.0;
@@ -318,7 +342,9 @@ void static_curve(Suite& s) {
             const std::size_t from = x[0].size() - static_cast<std::size_t>(0.5 * fs);
             const double out = level + db(measure::rms(y[0], from) / measure::rms(x[0], from));
             double gr = 0.0;
-            const double want = steady_out_db(st, level, 1000.0, &gr);
+            // The traps after the render's length, less the 0.25 s the
+            // last 0.5 s is centred on.
+            const double want = steady_out_db(st, level, 1000.0, &gr, secs - 0.25);
             if (std::fabs(out - want) > worst) {
                 worst = std::fabs(out - want);
                 worst_at = level;
@@ -382,10 +408,59 @@ struct Release {
 // decimator rings for a fraction of a millisecond around a step, which a
 // -60 dBFS pilot would read as reduction. The cell's times are physical,
 // the same at any rate (checked below, standard against eco).
-Release release_after(Suite& s, double fs, const Setting& st, double depth, double hold, float quality = 0.0f) {
-    const double level = level_for_gr(st, depth, 1000.0);
-    const double tail = 8.0;
-    const Burst b = burst(fs, 1000.0, {{0.1, -60.0}, {hold, level}, {tail, -60.0}});
+// The circuit alone (OptoChannel: what eco runs, within 1e-7 FS), compress,
+// peak reduction 100: a tone at f from -60 dBFS to `level` for `hold`
+// seconds, then back for `tail`. The 63 % attack time against the
+// reduction `target_s` after the step, and the release's 50 % and 90 %
+// times. Cheap enough for long holds at four times the rate: no
+// oversampling filters, no processor (N2 of the review of #1303).
+struct CircuitTimes {
+    double t63, target, t50, t90;
+};
+
+CircuitTimes circuit_times(double fs, const dsp::OptoCircuit& k, double f, double level, double hold, double tail,
+                           double target_s = 0.3) {
+    dsp::OptoChannel ch;
+    ch.prepare(fs, k);
+    ch.set_peak_share(dsp::peak_reduction_share(1.0));
+    const auto nq = static_cast<long>(std::llround(0.1 * fs));
+    const auto nh = static_cast<long>(std::llround(std::round(hold * f) / f * fs));
+    const auto nt = static_cast<long>(std::llround(tail * fs));
+    const double a = std::pow(10.0, level / 20.0), q = 0.001;
+    const auto at = static_cast<long>(std::llround(target_s * fs));
+    std::vector<double> rise;
+    CircuitTimes r{-1.0, 0.0, -1.0, -1.0};
+    double last = 0.0, gr0 = 0.0;
+    for (long n = 0; n < nq + nh + nt; ++n) {
+        const double amp = n < nq || n >= nq + nh ? q : a;
+        const double x = amp * std::sin(dsp::kTwoPi * f * static_cast<double>(n) / fs);
+        const double y = ch.tick(x);
+        if (std::fabs(x) >= 0.5 * amp && x != 0.0) last = -db(std::fabs(y / x));
+        if (n >= nq && n - nq <= at && n < nq + nh) rise.push_back(last);
+        if (n == nq + nh - 1) gr0 = last;
+        if (n >= nq + nh) {
+            const double t = static_cast<double>(n - nq - nh) / fs;
+            if (r.t50 < 0.0 && last <= 0.5 * gr0) r.t50 = t;
+            if (r.t90 < 0.0 && last <= 0.1 * gr0) r.t90 = t;
+        }
+    }
+    if (static_cast<long>(rise.size()) > at) {
+        r.target = rise[static_cast<std::size_t>(at)];
+        for (std::size_t i = 0; i < rise.size(); ++i)
+            if (rise[i] >= (1.0 - std::exp(-1.0)) * r.target) {
+                r.t63 = static_cast<double>(i) / fs;
+                break;
+            }
+    }
+    return r;
+}
+
+Release release_after(Suite& s, double fs, const Setting& st, double depth, double hold, float quality = 0.0f,
+                      double f = 1000.0) {
+    const double level = level_for_gr(st, depth, f);
+    // Long enough for the slowest published tail ([M2]: up to 15 s).
+    const double tail = 18.0;
+    const Burst b = burst(fs, f, {{0.1, -60.0}, {hold, level}, {tail, -60.0}});
     auto p = measuring(s, fs, 1,
                        {{"peak_reduction", st.peak}, {"mode", st.limit}, {"emphasis", st.emphasis}, {"quality", quality}});
     const Chans y = aligned(*p, b.x);
@@ -401,15 +476,25 @@ Release release_after(Suite& s, double fs, const Setting& st, double depth, doub
     return r;
 }
 
+// Sources, as tagged in brain/research/as-2a-reference-timings.md (P:
+// published): [M] the reissue manual's specification, 50 % in about 60 ms
+// (40-80 ms) and "0.5 to 5 seconds for complete release depending upon
+// the amount of previous reduction"; [M2] the twin-cell reissue manual,
+// the tail "1 second to 15 seconds" and "a minute or two" of pre-roll
+// saturating the cell. "Complete" is defined nowhere; 90 % is our reading.
 void release(Suite& s) {
     const double t50_lo = s.bar("release.t50_min_ms"), t50_hi = s.bar("release.t50_max_ms");
     const double t90_lo = s.bar("release.t90_min_s"), t90_hi = s.bar("release.t90_max_s");
+    const double t90_long_hi = s.bar("release.t90_long_max_s");
+    const double short_hold = s.bar("release.short_hold_s");
+    const double mem_ratio = s.bar("release.memory_min_ratio");
+    const double minutes_ratio = s.bar("release.minutes_min_ratio");
     const double rate_tol = s.bar("release.rate_tolerance");
     const Setting st = kCompress100;
     struct Case {
         double depth, hold;
     };
-    const Case cases[] = {{10.0, 1.0}, {10.0, 5.0}, {10.0, 20.0}, {5.0, 5.0}, {20.0, 5.0}};
+    const Case cases[] = {{10.0, 1.0}, {10.0, 10.0}, {10.0, 60.0}, {10.0, 120.0}, {5.0, 10.0}, {20.0, 10.0}};
     json::Value rows = json::Value::array();
     std::vector<Release> at48;
     for (const Case& c : cases) {
@@ -418,9 +503,15 @@ void release(Suite& s) {
         const std::string what = fmt("release after %.0f s at %.0f dB", c.hold, c.depth) +
                                  fmt(" (%.2f dB when the input dropped), eco, 48 kHz", r.gr0);
         s.check(what + ": 50 % release", r.t50 * 1e3, t50_hi, r.t50 * 1e3 >= t50_lo && r.t50 * 1e3 <= t50_hi, "ms",
-                fmt("bar %.0f-%.0f ms ([M]: 40-80 ms, 'approximately 0.06 seconds')", t50_lo, t50_hi));
-        s.check(what + ": 90 % release", r.t90, t90_hi, r.t90 >= t90_lo && r.t90 <= t90_hi, "s",
-                fmt("bar %.1f-%.0f s ([M]: 0.5 to 5 s 'for complete release')", t90_lo, t90_hi));
+                fmt("bar %.0f-%.0f ms (P, [M]: 40-80 ms, 'approximately 0.06 seconds')", t50_lo, t50_hi));
+        if (c.hold <= short_hold) {
+            s.check(what + ": 90 % release", r.t90, t90_hi, r.t90 >= t90_lo && r.t90 <= t90_hi, "s",
+                    fmt("bar %.1f-%.0f s (P, [M]: 0.5 to 5 s 'for complete release')", t90_lo, t90_hi));
+        } else {
+            s.check(what + ": 90 % release", r.t90, t90_long_hi, r.t90 >= t90_lo && r.t90 <= t90_long_hi, "s",
+                    fmt("bar %.1f-%.0f s (P, [M2]: '1 second to 15 seconds'; past [M]'s 5 s after a long hold)",
+                        t90_lo, t90_long_hi));
+        }
         json::Value row = json::Value::object();
         row.set("depth_db", jf(c.depth));
         row.set("hold_s", jf(c.hold));
@@ -434,13 +525,40 @@ void release(Suite& s) {
     }
     s.data().set("release", rows);
     // The memory: "slower if the unit has either been in compression for a
-    // while, or the amount of compression is large" [M].
-    const bool longer_hold = at48[0].t90 < at48[1].t90 && at48[1].t90 < at48[2].t90;
-    s.check("memory: 90 % release lengthens with the time held (1, 5, 20 s at 10 dB)", at48[2].t90 / at48[0].t90, 1.0,
-            longer_hold, "x", fmt("%.2f, %.2f, %.2f s", at48[0].t90, at48[1].t90, at48[2].t90));
-    const bool deeper = at48[3].t90 < at48[1].t90 && at48[1].t90 < at48[4].t90;
-    s.check("memory: 90 % release lengthens with the depth (5, 10, 20 dB for 5 s)", at48[4].t90 / at48[3].t90, 1.0,
-            deeper, "x", fmt("%.2f, %.2f, %.2f s", at48[3].t90, at48[1].t90, at48[4].t90));
+    // while, or the amount of compression is large" (P, [M]); "a minute or
+    // two" of pre-roll saturates the cell (P, [M2]), so the tail still
+    // lengthens from 60 to 120 s of hold.
+    const bool longer_hold = at48[0].t90 < at48[1].t90 && at48[1].t90 < at48[2].t90 && at48[2].t90 < at48[3].t90;
+    s.check("memory: 90 % release lengthens with the time held (1, 10, 60, 120 s at 10 dB)", at48[3].t90 / at48[0].t90,
+            1.0, longer_hold, "x",
+            fmt("%.2f, %.2f, %.2f", at48[0].t90, at48[1].t90, at48[2].t90) + fmt(", %.2f s", at48[3].t90));
+    s.check("memory: 90 % release after 120 s against after 1 s (P, [M2])", at48[3].t90 / at48[0].t90, mem_ratio,
+            at48[3].t90 >= mem_ratio * at48[0].t90, "x", fmt("bar at least %.1fx", mem_ratio));
+    s.check("memory: still filling after a minute, 90 % release after 120 s against after 60 s (P, [M2])",
+            at48[3].t90 / at48[2].t90, minutes_ratio, at48[3].t90 >= minutes_ratio * at48[2].t90, "x",
+            fmt("bar at least %.2fx", minutes_ratio));
+    const bool deeper = at48[4].t90 < at48[1].t90 && at48[1].t90 < at48[5].t90;
+    s.check("memory: 90 % release lengthens with the depth (5, 10, 20 dB for 10 s; P, [M])", at48[5].t90 / at48[4].t90,
+            1.0, deeper, "x", fmt("%.2f, %.2f, %.2f s", at48[4].t90, at48[1].t90, at48[5].t90));
+    // Frequency content ([M2]: the tail depends on it, no mechanism given):
+    // in the model only through the side chain's high-pass and the light's
+    // ripple; reported, not held.
+    for (double f : {100.0, 3000.0}) {
+        const Release r = release_after(s, 48000.0, st, 10.0, 10.0, 0.0f, f);
+        s.info(fmt("release after 10 s at 10 dB, %.0f Hz tone: 90 %% release", f), r.t90, "s",
+               fmt("50 %%: %.1f ms; 1 kHz: %.2f s", r.t50 * 1e3, at48[1].t90));
+    }
+    // The deep trap's release is a rate-independent physical time too: the
+    // 120 s case on the circuit at 44.1 and 96 kHz (eco's cell rates) and
+    // 192 kHz (standard's at 48 kHz) against the eco processor at 48 kHz.
+    const double l10 = level_for_gr(st, 10.0, 1000.0);
+    for (double fs : {44100.0, 96000.0, 192000.0}) {
+        const CircuitTimes c = circuit_times(fs, dsp::OptoCircuit{}, 1000.0, l10, 120.0, 18.0);
+        const double d = std::fmax(std::fabs(c.t50 / at48[3].t50 - 1.0), std::fabs(c.t90 / at48[3].t90 - 1.0));
+        s.check_le("release after 120 s at 10 dB, the cell at " + hz(fs) + (fs > 100000.0 ? " (standard's rate)" : " (eco)") +
+                       ": 50 % and 90 % times against eco at 48 kHz",
+                   d, rate_tol, "ratio", fmt("%.1f ms, %.3f s", c.t50 * 1e3, c.t90));
+    }
     // The cell's times are physical: the same at every rate, and the same
     // in the standard quality, where the cell runs at four times the rate.
     struct Variant {
@@ -452,7 +570,7 @@ void release(Suite& s) {
         measure::quick() ? std::vector<Variant>{{48000.0, 1.0f, "standard"}}
                          : std::vector<Variant>{{44100.0, 0.0f, "eco"}, {96000.0, 0.0f, "eco"}, {48000.0, 1.0f, "standard"}};
     for (const Variant& v : variants) {
-        for (std::size_t i : {std::size_t{0}, std::size_t{2}}) {
+        for (std::size_t i : {std::size_t{0}, std::size_t{1}}) {
             const Release r = release_after(s, v.fs, st, cases[i].depth, cases[i].hold, v.quality);
             const double d = std::fmax(std::fabs(r.t50 / at48[i].t50 - 1.0), std::fabs(r.t90 / at48[i].t90 - 1.0));
             s.check_le(fmt("release after %.0f s at %.0f dB, ", cases[i].hold, cases[i].depth) + v.name + ", " +
@@ -464,45 +582,92 @@ void release(Suite& s) {
 
 // ---- attack --------------------------------------------------------------------
 
+struct Attack {
+    double t63, t90, target;
+    json::Value trace;
+};
+
+// From -60 dBFS to the level for `depth` dB of steady reduction at f, eco
+// (as release_after() says): the 63 % and 90 % times of the reduction
+// reached 0.3 s after the step.
+Attack attack_step(Suite& s, const Setting& st, double depth, double f) {
+    const double fs = 48000.0;
+    const double level = level_for_gr(st, depth, f);
+    const Burst b = burst(fs, f, {{0.1, -60.0}, {0.5, level}});
+    auto p = measuring(s, fs, 1, {{"peak_reduction", st.peak}, {"quality", 0.0f}});
+    const Chans y = aligned(*p, b.x);
+    const std::vector<double> g = gr_trace(b.x[0], y[0], b.amp);
+    const std::size_t a0 = b.edges[1];
+    Attack a{-1.0, -1.0, g[a0 + static_cast<std::size_t>(0.3 * fs)], json::Value::array()};
+    for (std::size_t n = a0; n < g.size(); ++n) {
+        const double t = static_cast<double>(n - a0) / fs;
+        if (a.t63 < 0.0 && g[n] >= (1.0 - std::exp(-1.0)) * a.target) a.t63 = t;
+        if (a.t90 < 0.0 && g[n] >= 0.9 * a.target) a.t90 = t;
+        if (n - a0 < static_cast<std::size_t>(0.06 * fs) && (n - a0) % 12 == 0) a.trace.push(jf(g[n]));
+    }
+    return a;
+}
+
+// P, [M2]: "approximately 10 milliseconds (though ... somewhat program
+// dependent)", "depending on the frequency of the incoming signal"; [T]:
+// "the average Attack time is 10 milliseconds". No source defines the
+// endpoint; 63 % is our reading. The average over 3, 6, 10 and 20 dB steps
+// is held near 10 ms, each step under t63_max_ms.
 void attack(Suite& s) {
     const double max_ms = s.bar("attack.t63_max_ms");
+    const double mean_lo = s.bar("attack.t63_mean_min_ms"), mean_hi = s.bar("attack.t63_mean_max_ms");
     const Setting st = kCompress100;
-    const double fs = 48000.0;
     json::Value rows = json::Value::array();
-    double prev = 1e9;
-    bool faster = true;
+    double sum = 0.0, t3 = 0.0, t10 = 0.0;
     std::string all;
     for (double depth : {3.0, 6.0, 10.0, 20.0}) {
-        const double level = level_for_gr(st, depth, 1000.0);
-        const Burst b = burst(fs, 1000.0, {{0.1, -60.0}, {0.5, level}});
-        // Eco: as release_after() says.
-        auto p = measuring(s, fs, 1, {{"peak_reduction", st.peak}, {"quality", 0.0f}});
-        const Chans y = aligned(*p, b.x);
-        const std::vector<double> g = gr_trace(b.x[0], y[0], b.amp);
-        const std::size_t a0 = b.edges[1];
-        const double target = g[a0 + static_cast<std::size_t>(0.3 * fs)];
-        double t63 = -1.0, t90 = -1.0;
-        json::Value tr = json::Value::array();
-        for (std::size_t n = a0; n < g.size(); ++n) {
-            const double t = static_cast<double>(n - a0) / fs;
-            if (t63 < 0.0 && g[n] >= (1.0 - std::exp(-1.0)) * target) t63 = t;
-            if (t90 < 0.0 && g[n] >= 0.9 * target) t90 = t;
-            if (n - a0 < static_cast<std::size_t>(0.06 * fs) && (n - a0) % 12 == 0) tr.push(jf(g[n]));
-        }
-        s.check_le(fmt("attack, a step to %.0f dB of reduction (%.1f dBFS), eco, 48 kHz: 63 %% time", depth, level),
-                   t63 * 1e3, max_ms, "ms", fmt("90 %%: %.1f ms; at 0.3 s %.2f dB", t90 * 1e3, target));
-        faster &= t63 < prev;
-        prev = t63;
-        all += fmt("%.2f ", t63 * 1e3);
+        Attack a = attack_step(s, st, depth, 1000.0);
+        s.check_le(fmt("attack, a step to %.0f dB of reduction, 1 kHz, eco, 48 kHz: 63 %% time", depth), a.t63 * 1e3,
+                   max_ms, "ms", fmt("90 %%: %.1f ms; at 0.3 s %.2f dB", a.t90 * 1e3, a.target));
+        sum += a.t63;
+        if (depth == 3.0) t3 = a.t63;
+        if (depth == 10.0) t10 = a.t63;
+        all += fmt("%.2f ", a.t63 * 1e3);
         json::Value row = json::Value::object();
         row.set("depth_db", jf(depth));
-        row.set("t63_ms", jf(t63 * 1e3));
-        row.set("t90_ms", jf(t90 * 1e3));
-        row.set("gr_every_quarter_ms", tr);
+        row.set("t63_ms", jf(a.t63 * 1e3));
+        row.set("t90_ms", jf(a.t90 * 1e3));
+        row.set("gr_every_quarter_ms", a.trace);
         rows.push(row);
     }
-    s.check("attack shortens as the overshoot grows (3, 6, 10, 20 dB)", faster ? 1.0 : 0.0, 1.0, faster, "bool",
-            all + "ms");
+    const double mean = sum / 4.0 * 1e3;
+    s.check("attack, 63 % time averaged over 3, 6, 10, 20 dB steps (P, [M2], [T]: about 10 ms)", mean, mean_hi,
+            mean >= mean_lo && mean <= mean_hi, "ms", all + fmt("ms; bar %.0f-%.0f ms", mean_lo, mean_hi));
+    s.check("attack is program dependent: a 3 dB step slower than a 10 dB step (P, [M2])", t3 / t10, 1.0, t3 > t10,
+            "x");
+    // Why the 20 dB step is slower than the 10 dB one: the driver's swing
+    // limit caps the light. With the limit lifted the order reverses; the
+    // target read at 2 s instead of 0.3 s (the traps further filled) moves
+    // neither time by more than the comparison needs.
+    {
+        dsp::OptoCircuit open;
+        open.drive_limit_v = 1e9;
+        const double l10 = level_for_gr(st, 10.0, 1000.0), l20 = level_for_gr(st, 20.0, 1000.0);
+        const CircuitTimes c10 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l10, 0.5, 0.0);
+        const CircuitTimes c20 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l20, 0.5, 0.0);
+        const CircuitTimes o10 = circuit_times(48000.0, open, 1000.0, l10, 0.5, 0.0);
+        const CircuitTimes o20 = circuit_times(48000.0, open, 1000.0, l20, 0.5, 0.0);
+        const CircuitTimes s10 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l10, 2.1, 0.0, 2.0);
+        const CircuitTimes s20 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l20, 2.1, 0.0, 2.0);
+        s.check("attack: 20 dB slower than 10 dB with the driver's swing limit, faster without it (cause: the limit)",
+                o20.t63 * 1e3, o10.t63 * 1e3, c20.t63 > c10.t63 && o20.t63 < o10.t63, "ms",
+                fmt("limited %.2f / %.2f ms; ", c10.t63 * 1e3, c20.t63 * 1e3) +
+                    fmt("unlimited %.2f / %.2f ms (10 / 20 dB)", o10.t63 * 1e3, o20.t63 * 1e3));
+        s.check("attack: the 20 dB step slower than the 10 dB one with the target read at 2 s (not a 0.3 s artefact)",
+                s20.t63 * 1e3, s10.t63 * 1e3, s20.t63 > s10.t63, "ms",
+                fmt("10 dB %.2f ms, 20 dB %.2f ms; ", s10.t63 * 1e3, s20.t63 * 1e3) +
+                    fmt("targets %.2f / %.2f dB", s10.target, s20.target));
+    }
+    // Frequency: the side chain's high-pass and the light's ripple at
+    // 100 Hz slow the attack against 1 kHz.
+    const Attack lf = attack_step(s, st, 10.0, 100.0);
+    s.check("attack depends on frequency: a 10 dB step at 100 Hz slower than at 1 kHz (P, [M2])", lf.t63 * 1e3,
+            t10 * 1e3, lf.t63 > t10, "ms", fmt("1 kHz: %.2f ms", t10 * 1e3));
     s.data().set("attack", rows);
 }
 

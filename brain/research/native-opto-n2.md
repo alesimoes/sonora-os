@@ -383,3 +383,46 @@ beside an eco that meets it with room (§3.5, as the tube's standard).
   at 9 µs that meets it (§3.5's rule, as the tube's standard). The
   optimisation (two channels in SIMD lanes; a tabulated EL law) is in
   BACKLOG.
+
+## Revision, 2026-12-09: attack and long memory (owner's ruling)
+
+The owner ruled that attack and release follow the unit and his schematic,
+program dependent. The published table is
+`brain/research/as-2a-reference-timings.md` (PR #1296; P = published).
+Three changes to `OptoCell`, every circuit value unchanged:
+
+- **EL panel persistence**, a first-order lag of 14 ms on the panel's light
+  ([EL]: ZnS:Cu panels glow on for milliseconds; Ivey 1963). Fitted to the
+  ~10 ms average attack (P: [M2], [T]); without it 10-20 dB steps reached
+  63 % in 1.7-2.2 ms.
+- **Trap 3**, deep and dense (capture 2.5 /s, density 7, emission 100 s):
+  fills over a minute or two of reduction, faster when deeper (P: [M2], "a
+  minute or two" saturates the cell), and holds the tail up afterwards.
+- Refit: tau_r 47 -> 38 ms, trap 1 capture 4 -> 6 /s and density 0.3 -> 0.5,
+  el_gain 2600 -> 3000 (keeps [M]'s 40 dB floor with the shorter tau_r).
+
+The owner's V2.2 schematic (private, read only, not reproduced) has no RC
+in the side chain near these times (the panel's coupling into the plate
+load is a fraction of a millisecond), so the times are the cell's. Its
+side-chain topology (pentode driver, 7 Hz coupling, switchable 150 Hz
+high-pass, cell at V1's grid) still differs from this model's [M] network:
+item 6 of the reference note, not changed here.
+
+Measured (`SONORA_DSP_QUICK=1 ctest -R native_opto`, Release, owner's
+laptop, eco 48 kHz, compress, peak reduction 100, 1 kHz):
+
+| Quantity | Before | Now | Bar and source |
+|---|---|---|---|
+| Attack 63 %, 3/6/10/20 dB | 10.8 / 4.8 / 2.2 / 1.7 ms | 16.6 / 8.9 / 5.3 / 6.6 ms | each <= 25 ms; mean 9.3 ms in 7-14 (P, [M2], [T]) |
+| Attack 63 %, 10 dB at 100 Hz | 5.8 ms | 7.0 ms | slower than 1 kHz (P, [M2]: frequency dependent) |
+| Release 50 %, 10 dB, held 1/10/60/120 s | 47 / 55 / 56 / 56 ms | 52 / 59 / 64 / 66 ms | 40-80 ms (P, [M]) |
+| Release 90 %, 10 dB, held 1/10/60/120 s | 0.68 / 1.60 / 1.87 / 1.87 s | 0.81 / 1.80 / 3.75 / 6.41 s | 0.5-5 s to 10 s of hold (P, [M]); <= 15 s after (P, [M2]); 120 s / 1 s >= 4x, 120 s / 60 s >= 1.2x |
+| Release 90 %, 5/10/20 dB held 10 s | - | 1.42 / 1.80 / 2.66 s | longer when deeper (P, [M]) |
+| Release 90 % at 100 Hz / 3 kHz (10 s, 10 dB) | - | 1.80 / 1.80 s | reported: frequency content [M2] is not modelled beyond the side chain |
+
+The 20 dB attack is slower than the 10 dB one: the driver's swing limit
+caps the light; the old "faster on every larger step" check had no source
+and is replaced by the published ones above. The static-curve reference now
+includes the traps' remaining capture after the render's length (the deep
+trap is still filling at 12-30 s); worst error 0.0035 dB (bar 0.1). The
+SPICE references and the goldens were regenerated for this change.

@@ -27,19 +27,24 @@ int test_steady_state() {
     const OptoCellParams p;
     double worst = 0.0;
     for (double g : {0.01, 0.3, 3.0, 30.0}) {
+        // The fixed point does not depend on the rate; at 1 kHz (still a
+        // stable step) 3000 s lets the deep trap (100 s) settle.
         OptoCell c;
-        c.prepare(48000.0, p);
-        for (int i = 0; i < 48000 * 120; ++i) c.tick(g);
+        c.prepare(1000.0, p);
+        for (int i = 0; i < 1000 * 3000; ++i) c.tick(g);
         const double want = OptoCell::steady_carriers(g, p);
         worst = std::fmax(worst, std::fabs(c.carriers() / want - 1.0));
         // Trap equilibrium: capture equals emission.
         const double cap1 = p.trap1_capture * c.carriers() * (1.0 - c.trap1());
         const double emi1 = p.trap1_density / p.trap1_tau * c.trap1();
         CHECK(std::fabs(cap1 - emi1) <= 1e-6 * cap1);
+        const double cap3 = p.trap3_capture * c.carriers() * (1.0 - c.trap3());
+        const double emi3 = p.trap3_density / p.trap3_tau * c.trap3();
+        CHECK(std::fabs(cap3 - emi3) <= 1e-6 * cap3);
     }
-    std::printf("  steady state after 120 s: worst |n / n_closed_form - 1| = %.3g\n", worst);
+    std::printf("  steady state after 3000 s: worst |n / n_closed_form - 1| = %.3g\n", worst);
     // The step's fixed point is the continuous one; what
-    // is left is the slow trap still settling after 120 s.
+    // is left is the deep trap still settling.
     CHECK_LE(worst, 1e-6, "steady carriers, relative");
     return 0;
 }
@@ -51,7 +56,8 @@ int test_rest_is_silent() {
     ch.prepare(48000.0);
     ch.set_peak_share(1.0);
     for (int i = 0; i < 48000; ++i) CHECK(ch.tick(0.0) == 0.0);
-    CHECK(ch.cell().carriers() == 0.0 && ch.cell().trap1() == 0.0 && ch.cell().trap2() == 0.0);
+    CHECK(ch.cell().carriers() == 0.0 && ch.cell().trap1() == 0.0 && ch.cell().trap2() == 0.0 &&
+          ch.cell().trap3() == 0.0 && ch.cell().panel() == 0.0);
     double g, tap;
     ch.attenuate(g, tap);
     CHECK(std::fabs(g - 1.0) <= 1e-15);
@@ -89,13 +95,33 @@ int test_bounded() {
     for (double g : {1e3, 1e9, 1e300}) {
         for (int i = 0; i < 4410; ++i) c.tick(g);
         CHECK(std::isfinite(c.carriers()) && c.carriers() > 0.0);
-        CHECK(c.trap1() >= 0.0 && c.trap1() <= 1.0 && c.trap2() >= 0.0 && c.trap2() <= 1.0);
+        CHECK(c.trap1() >= 0.0 && c.trap1() <= 1.0 && c.trap2() >= 0.0 && c.trap2() <= 1.0 && c.trap3() >= 0.0 &&
+              c.trap3() <= 1.0);
     }
     OptoChannel ch;
     ch.prepare(48000.0);
     ch.set_peak_share(1.0);
     ch.drive(std::nan(""));
-    CHECK(ch.cell().carriers() == 0.0);
+    CHECK(ch.cell().carriers() == 0.0 && ch.cell().panel() == 0.0);
+    return 0;
+}
+
+// The panel's persistence is a first-order lag of panel_tau at every
+// rate: 1 - 1/e of a step at one time constant, and it decays to exactly
+// zero (no subnormal) once the drive stops.
+int test_panel_persistence() {
+    for (double fs : {44100.0, 48000.0, 96000.0, 192000.0}) {
+        OptoCell c;
+        c.prepare(fs);
+        const double tau = c.params().panel_tau;
+        const double target = c.light(100.0);
+        const auto n = static_cast<long>(std::lround(tau * fs));
+        for (long i = 0; i < n; ++i) c.drive(100.0);
+        const double share = c.panel() / target;
+        CHECK(std::fabs(share - (1.0 - std::exp(-1.0))) <= 2e-3);
+        for (long i = 0; i < static_cast<long>(30.0 * fs); ++i) c.drive(0.0);
+        CHECK(c.panel() == 0.0 || std::isnormal(c.panel()));
+    }
     return 0;
 }
 
@@ -157,6 +183,7 @@ int main() {
     failed += test_steady_state();
     failed += test_rest_is_silent();
     failed += test_light();
+    failed += test_panel_persistence();
     failed += test_bounded();
     failed += test_deepest_reduction();
     failed += test_sidechain_response();

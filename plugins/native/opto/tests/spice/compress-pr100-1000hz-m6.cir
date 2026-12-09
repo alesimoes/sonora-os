@@ -16,13 +16,17 @@ EAMP a 0 w 0 310
 VR37 a g DC 0
 R3 g 0 1000000
 BDRV d 0 V=min(max(v(g),-142),142)
-BN 0 nc I=2600*((abs(v(d))>0.006173469388)?exp(-55/sqrt(abs(v(d)))):0)+0.3*v(m1)+0.125*v(m2)-v(nc)/0.047-5*v(nc)*v(nc)-4*v(nc)*(1-v(m1))-1*v(nc)*(1-v(m2))
+BL 0 lp I=(((abs(v(d))>0.006173469388)?exp(-55/sqrt(abs(v(d)))):0)-v(lp))/0.014
+CL lp 0 1
+BN 0 nc I=3000*v(lp)+0.5*v(m1)+0.125*v(m2)+0.07*v(m3)-v(nc)/0.038-5*v(nc)*v(nc)-6*v(nc)*(1-v(m1))-1*v(nc)*(1-v(m2))-2.5*v(nc)*(1-v(m3))
 CNC nc 0 1
-BM1 0 m1 I=13.33333333*v(nc)*(1-v(m1))-v(m1)/1
+BM1 0 m1 I=12*v(nc)*(1-v(m1))-v(m1)/1
 CM1 m1 0 1
 BM2 0 m2 I=1*v(nc)*(1-v(m2))-v(m2)/8
 CM2 m2 0 1
-.ic v(nc)=0 v(m1)=0 v(m2)=0
+BM3 0 m3 I=0.3571428571*v(nc)*(1-v(m3))-v(m3)/100
+CM3 m3 0 1
+.ic v(lp)=0 v(nc)=0 v(m1)=0 v(m2)=0 v(m3)=0
 .options reltol=1e-7 abstol=1e-14 vntol=1e-12 method=trap
 .control
 tran 1e-05 3.2 0 1e-05 uic
