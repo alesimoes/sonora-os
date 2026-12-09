@@ -408,6 +408,53 @@ struct Release {
 // decimator rings for a fraction of a millisecond around a step, which a
 // -60 dBFS pilot would read as reduction. The cell's times are physical,
 // the same at any rate (checked below, standard against eco).
+// The circuit alone (OptoChannel: what eco runs, within 1e-7 FS), compress,
+// peak reduction 100: a tone at f from -60 dBFS to `level` for `hold`
+// seconds, then back for `tail`. The 63 % attack time against the
+// reduction `target_s` after the step, and the release's 50 % and 90 %
+// times. Cheap enough for long holds at four times the rate: no
+// oversampling filters, no processor (N2 of the review of #1303).
+struct CircuitTimes {
+    double t63, target, t50, t90;
+};
+
+CircuitTimes circuit_times(double fs, const dsp::OptoCircuit& k, double f, double level, double hold, double tail,
+                           double target_s = 0.3) {
+    dsp::OptoChannel ch;
+    ch.prepare(fs, k);
+    ch.set_peak_share(dsp::peak_reduction_share(1.0));
+    const auto nq = static_cast<long>(std::llround(0.1 * fs));
+    const auto nh = static_cast<long>(std::llround(std::round(hold * f) / f * fs));
+    const auto nt = static_cast<long>(std::llround(tail * fs));
+    const double a = std::pow(10.0, level / 20.0), q = 0.001;
+    const auto at = static_cast<long>(std::llround(target_s * fs));
+    std::vector<double> rise;
+    CircuitTimes r{-1.0, 0.0, -1.0, -1.0};
+    double last = 0.0, gr0 = 0.0;
+    for (long n = 0; n < nq + nh + nt; ++n) {
+        const double amp = n < nq || n >= nq + nh ? q : a;
+        const double x = amp * std::sin(dsp::kTwoPi * f * static_cast<double>(n) / fs);
+        const double y = ch.tick(x);
+        if (std::fabs(x) >= 0.5 * amp && x != 0.0) last = -db(std::fabs(y / x));
+        if (n >= nq && n - nq <= at && n < nq + nh) rise.push_back(last);
+        if (n == nq + nh - 1) gr0 = last;
+        if (n >= nq + nh) {
+            const double t = static_cast<double>(n - nq - nh) / fs;
+            if (r.t50 < 0.0 && last <= 0.5 * gr0) r.t50 = t;
+            if (r.t90 < 0.0 && last <= 0.1 * gr0) r.t90 = t;
+        }
+    }
+    if (static_cast<long>(rise.size()) > at) {
+        r.target = rise[static_cast<std::size_t>(at)];
+        for (std::size_t i = 0; i < rise.size(); ++i)
+            if (rise[i] >= (1.0 - std::exp(-1.0)) * r.target) {
+                r.t63 = static_cast<double>(i) / fs;
+                break;
+            }
+    }
+    return r;
+}
+
 Release release_after(Suite& s, double fs, const Setting& st, double depth, double hold, float quality = 0.0f,
                       double f = 1000.0) {
     const double level = level_for_gr(st, depth, f);
@@ -501,6 +548,17 @@ void release(Suite& s) {
         s.info(fmt("release after 10 s at 10 dB, %.0f Hz tone: 90 %% release", f), r.t90, "s",
                fmt("50 %%: %.1f ms; 1 kHz: %.2f s", r.t50 * 1e3, at48[1].t90));
     }
+    // The deep trap's release is a rate-independent physical time too: the
+    // 120 s case on the circuit at 44.1 and 96 kHz (eco's cell rates) and
+    // 192 kHz (standard's at 48 kHz) against the eco processor at 48 kHz.
+    const double l10 = level_for_gr(st, 10.0, 1000.0);
+    for (double fs : {44100.0, 96000.0, 192000.0}) {
+        const CircuitTimes c = circuit_times(fs, dsp::OptoCircuit{}, 1000.0, l10, 120.0, 18.0);
+        const double d = std::fmax(std::fabs(c.t50 / at48[3].t50 - 1.0), std::fabs(c.t90 / at48[3].t90 - 1.0));
+        s.check_le("release after 120 s at 10 dB, the cell at " + hz(fs) + (fs > 100000.0 ? " (standard's rate)" : " (eco)") +
+                       ": 50 % and 90 % times against eco at 48 kHz",
+                   d, rate_tol, "ratio", fmt("%.1f ms, %.3f s", c.t50 * 1e3, c.t90));
+    }
     // The cell's times are physical: the same at every rate, and the same
     // in the standard quality, where the cell runs at four times the rate.
     struct Variant {
@@ -582,6 +640,29 @@ void attack(Suite& s) {
             mean >= mean_lo && mean <= mean_hi, "ms", all + fmt("ms; bar %.0f-%.0f ms", mean_lo, mean_hi));
     s.check("attack is program dependent: a 3 dB step slower than a 10 dB step (P, [M2])", t3 / t10, 1.0, t3 > t10,
             "x");
+    // Why the 20 dB step is slower than the 10 dB one: the driver's swing
+    // limit caps the light. With the limit lifted the order reverses; the
+    // target read at 2 s instead of 0.3 s (the traps further filled) moves
+    // neither time by more than the comparison needs.
+    {
+        dsp::OptoCircuit open;
+        open.drive_limit_v = 1e9;
+        const double l10 = level_for_gr(st, 10.0, 1000.0), l20 = level_for_gr(st, 20.0, 1000.0);
+        const CircuitTimes c10 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l10, 0.5, 0.0);
+        const CircuitTimes c20 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l20, 0.5, 0.0);
+        const CircuitTimes o10 = circuit_times(48000.0, open, 1000.0, l10, 0.5, 0.0);
+        const CircuitTimes o20 = circuit_times(48000.0, open, 1000.0, l20, 0.5, 0.0);
+        const CircuitTimes s10 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l10, 2.1, 0.0, 2.0);
+        const CircuitTimes s20 = circuit_times(48000.0, dsp::OptoCircuit{}, 1000.0, l20, 2.1, 0.0, 2.0);
+        s.check("attack: 20 dB slower than 10 dB with the driver's swing limit, faster without it (cause: the limit)",
+                o20.t63 * 1e3, o10.t63 * 1e3, c20.t63 > c10.t63 && o20.t63 < o10.t63, "ms",
+                fmt("limited %.2f / %.2f ms; ", c10.t63 * 1e3, c20.t63 * 1e3) +
+                    fmt("unlimited %.2f / %.2f ms (10 / 20 dB)", o10.t63 * 1e3, o20.t63 * 1e3));
+        s.check("attack: the 20 dB step slower than the 10 dB one with the target read at 2 s (not a 0.3 s artefact)",
+                s20.t63 * 1e3, s10.t63 * 1e3, s20.t63 > s10.t63, "ms",
+                fmt("10 dB %.2f ms, 20 dB %.2f ms; ", s10.t63 * 1e3, s20.t63 * 1e3) +
+                    fmt("targets %.2f / %.2f dB", s10.target, s20.target));
+    }
     // Frequency: the side chain's high-pass and the light's ripple at
     // 100 Hz slow the attack against 1 kHz.
     const Attack lf = attack_step(s, st, 10.0, 100.0);

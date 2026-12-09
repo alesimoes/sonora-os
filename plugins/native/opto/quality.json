@@ -21,7 +21,7 @@
     "rate_tolerance": 0.02
   },
   "attack": {
-    "t63_max_ms": 25.0,
+    "t63_max_ms": 20.0,
     "t63_mean_min_ms": 7.0,
     "t63_mean_max_ms": 14.0
   },
