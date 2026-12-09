@@ -116,14 +116,23 @@ int take(sonora::client::SocketEngine& e, double seconds) {
     check(v.engine_alive(now_ns()), "the state block's heartbeat is live");
     const int32_t first_take = v.transport().take;
 
+    // hello's track_count is the engine's capacity (256); track.arm_all arms
+    // the document's tracks, which at start are input_count, and leaves the
+    // idle capacity alone (ADR-0271: an idle track would record a file no
+    // track shows). Counting the capacity failed every nightly since then.
+    const uint32_t document = std::min(e.hello().input_count, tracks);
+    check(document > 0, "hello names the document's tracks");
     check(run(e, "track.arm_all").result == sonora::DispatchResult::Ok, "arm every track");
     check(within(e, 1000, [&]() {
-              for (uint32_t i = 0; i < tracks; ++i) {
+              for (uint32_t i = 0; i < document; ++i) {
                   if (!v.track(i).armed()) return false;
               }
               return true;
           }),
-          "the block shows every track armed");
+          "the block shows every document track armed");
+    bool idle_unarmed = true;
+    for (uint32_t i = document; i < tracks; ++i) idle_unarmed = idle_unarmed && !v.track(i).armed();
+    check(idle_unarmed, "the idle capacity stays unarmed");
 
     const auto rec = run(e, "transport.record");
     if (rec.result != sonora::DispatchResult::Ok) {

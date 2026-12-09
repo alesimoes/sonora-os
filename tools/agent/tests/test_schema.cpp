@@ -11,6 +11,7 @@
 #include "../ssp/schema.h"
 #include "../ssp/schema_catalog.h"
 #include "fakes.h"
+#include "sonora/api/ssp_file_name.h"
 
 using namespace sonora::agent;
 using sonora::json::Value;
@@ -112,7 +113,7 @@ int test_catalog_loads_the_published_schemas() {
         CHECK(spec.annotations.is_object());
         CHECK(spec.annotations.find("openWorldHint") &&
               !spec.annotations.find("openWorldHint")->as_bool());
-        const std::string base = std::string(SSP_SCHEMA_DIR) + "/examples/" + spec.name;
+        const std::string base = std::string(SSP_SCHEMA_DIR) + "/examples/" + sonora::api::ssp_file_stem(spec.name);
         const Value valid = read_file(base + ".valid.json");
         const Value invalid = read_file(base + ".invalid.json");
         if (!ssp::validate(spec.input_schema, valid, why)) {

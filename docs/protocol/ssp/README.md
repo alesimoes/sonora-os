@@ -40,6 +40,13 @@ replaced by `_` (`send_add`), because MCP clients accept only
 `mcp__sonora__send_add`. No ssp id contains `_` next to a dot, so the
 mapping is one to one.
 
+One exception to the file name: an id whose part before the first dot is a
+Windows device name (`aux`, `con`, `nul`, `prn`, `com1`-`com9`, `lpt1`-`lpt9`)
+is stored with a leading underscore, `_aux.add.schema.json` and
+`examples/_aux.add.valid.json`, because Windows cannot check such a path out
+(`sonora::api::ssp_file_stem`). The id, `title`, `$id` and MCP name stay
+`aux.add`; the tool server takes the id from `title`, never from the file name.
+
 ## Annotations
 
 Every tool schema carries the MCP `annotations` the server sends in

@@ -136,6 +136,9 @@ if [ -n "$py" ]; then
     "$py" tools/check_syntax.py yaml $(ls .github/workflows/*.yml .github/workflows/*.yaml 2>/dev/null) || bad "workflow YAML does not parse"
   fi
   "$py" tools/check_syntax.py quotes --base "$base" || bad "broken string literal in an added line"
+  # 10. Names a Windows checkout cannot create (aux.add.schema.json stopped
+  # every Windows nightly job at checkout, run 48076319013).
+  echo "$changed" | "$py" tools/check_windows_paths.py >&2 || bad "a path Windows cannot check out"
 else
   echo "pre-pr: warning: no python; workflow YAML and quote checks NOT run" >&2
 fi
