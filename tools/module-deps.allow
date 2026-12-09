@@ -23,7 +23,7 @@ assistant -> common/model
 # never links assistant/.
 assistant -> common/json
 ui/qt -> assistant
-# ADR-0350: the online reference seam (UrlPolicy, OnlinePolicy, fetcher interface).
+# The reference FX report types (sonora.refx/1) read by the reference panel.
 ui/qt -> plugins/analyze
 common/audiofile -> common/platform
 common/dsp -> common/base
@@ -136,9 +136,6 @@ plugins/native -> contracts/plugin
 ui/beat -> common/model
 ui/beat -> common/platform
 ui/beat -> plugins/analyze
-# ADR-0350: the online reference's downloader process, run from the UI.
-ui/refx_online -> common/platform
-ui/refx_online -> plugins/analyze
 ui/client -> common/model
 ui/client -> common/platform
 ui/client -> contracts/api
@@ -176,8 +173,6 @@ ui/qt -> ui/groove
 ui/qt -> ui/keymap
 ui/qt -> ui/pitch
 ui/qt -> ui/smart_controls
-# The app binds the downloader edge of online references (ADR-0350, plan ai.reference_fx_youtube).
-ui/qt -> ui/refx_online
 ui/pitch -> common/pitch
 ui/pitch -> contracts/api
 ui/smart_controls -> common/json

@@ -1,6 +1,6 @@
 # Plano: ai.reference_fx_youtube - Referência online (link de vídeo) para o reference_fx
 
-Status: approved
+Status: superseded (ADR-0362, 2026-12-09: download removed by the owner)
 Written by: architect   Dispatched by: lead   Architect sign-off: architect, 2026-11-22
 Entradas: `ai.reference_fx_analysis` (ADR-0339, relatório `sonora.refx/1`), `ai.reference_fx_ui`
 (#1224, painel "From reference..."), #1199, #1220, ADR-0324 (vocabulário de notas), ToneMatchRunner

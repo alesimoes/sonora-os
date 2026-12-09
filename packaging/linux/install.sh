@@ -3,10 +3,8 @@
 # this script, as CPack lays it out) under a
 # prefix, then runs the same limits and group steps as the .deb postinst.
 # It never installs distribution packages on its own; it prints the command.
-# Only the optional yt-dlp and ffmpeg (ADR-0350) are offered, with apt, as root,
-# after a y/N answer or --with-deps.
 #
-#   install.sh [--prefix DIR] [--with-deps] [--uninstall [--purge]]
+#   install.sh [--prefix DIR] [--uninstall [--purge]]
 #
 # Hooks: SONORA_ROOT (stage everything under a fake root), plus those of
 # usr/share/sonora/lib/limits.sh and groups.sh.
@@ -17,7 +15,6 @@ src="$here/usr"
 prefix=/usr/local
 action=install
 purge=0
-with_deps=0
 
 usage() { sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'; }
 
@@ -26,7 +23,6 @@ while [ $# -gt 0 ]; do
         --prefix) [ $# -ge 2 ] || { usage >&2; exit 2; }; prefix=$2; shift 2 ;;
         --prefix=*) prefix=${1#--prefix=}; shift ;;
         --uninstall) action=uninstall; shift ;;
-        --with-deps) with_deps=1; shift ;;
         --purge) purge=1; shift ;;
         -h|--help) usage; exit 0 ;;
         *) echo "install.sh: unknown option '$1'" >&2; usage >&2; exit 2 ;;
@@ -49,22 +45,6 @@ print_deps_hint() {
     echo "  Debian/Ubuntu: sudo apt install pipewire pipewire-jack libqt6widgets6 qt6-qpa-plugins libsndfile1 libnotify-bin"
     echo "  Fedora:        sudo dnf install pipewire pipewire-jack-audio-connection-kit qt6-qtbase-gui libsndfile libnotify"
     echo "  Arch:          sudo pacman -S pipewire pipewire-jack qt6-base libsndfile libnotify"
-}
-
-# Optional online-reference tools (ADR-0350). Same consent as the rest of the
-# script: only with apt, only as root, and only when the user passes --with-deps
-# or answers y on a terminal; never under SONORA_ROOT (a staging tree).
-install_refx_tools() {
-    command -v apt-get >/dev/null 2>&1 || return 0
-    [ -z "${SONORA_ROOT:-}" ] || return 0
-    [ "$(id -u)" -eq 0 ] || { echo "sonora: for online references run: sudo apt install yt-dlp ffmpeg"; return 0; }
-    if [ "$with_deps" -ne 1 ]; then
-        [ -t 0 ] || { echo "sonora: for online references run: sudo apt install yt-dlp ffmpeg"; return 0; }
-        printf 'Install yt-dlp and ffmpeg (optional, online references, off by default)? [y/N] '
-        read -r ans || ans=n
-        case "$ans" in y|Y|yes) ;; *) return 0 ;; esac
-    fi
-    apt-get install -y yt-dlp ffmpeg || echo "sonora: could not install yt-dlp/ffmpeg; the app works without them"
 }
 
 copy_tree() {
@@ -90,7 +70,6 @@ do_install() {
     sonora_limits_install "$dest/share/sonora/audio-stack/limits-audio.conf" || true
     sonora_groups_setup
     print_deps_hint
-    install_refx_tools
     echo "sonora: installed under $prefix"
 }
 

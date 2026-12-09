@@ -15,8 +15,6 @@ Column {
     required property QtObject refx
     required property ShellModel shell
     objectName: "refxPanel"
-    // Online references (ADR-0350): absent where the app does not provide them.
-    readonly property QtObject online: typeof onlineRefs !== "undefined" ? onlineRefs : null
     spacing: Theme.space2
 
     component Overline: Text {
@@ -100,98 +98,6 @@ Column {
         }
     }
 
-    // The link line: one video link, behind the preference. Off or without a
-    // downloader it stays visible but inert, with the reason beside it.
-    Column {
-        objectName: "refxOnlineLine"
-        width: parent.width
-        visible: panel.refx.available && !!panel.online
-        spacing: Theme.space1
-        Row {
-            spacing: Theme.space2
-            Rectangle {
-                width: panel.width - 200 - 2 * Theme.space2
-                height: 28
-                radius: Theme.radiusSmall
-                color: Theme.sunken
-                opacity: panel.online && panel.online.linkEnabled ? 1 : 0.5
-                border.color: linkInput.activeFocus ? Theme.accent : Theme.borderSubtle
-                TextInput {
-                    id: linkInput
-                    objectName: "refxLink"
-                    anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                    verticalAlignment: TextInput.AlignVCenter
-                    clip: true
-                    enabled: !!panel.online && panel.online.linkEnabled && !panel.online.busy
-                    color: Theme.text
-                    selectionColor: Theme.selectionFill
-                    selectedTextColor: Theme.text
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                    text: panel.online ? panel.online.link : ""
-                    onTextEdited: panel.online.link = text
-                    onActiveFocusChanged: panel.shell.setTextEntry(activeFocus)
-                    Keys.onReturnPressed: panel.online.fetch()
-                    Keys.onEscapePressed: panel.online.cancel()
-                    Text {
-                        anchors.verticalCenter: parent.verticalCenter
-                        visible: linkInput.text.length === 0
-                        text: "one video link (online)"
-                        color: Theme.textTertiary
-                        font: linkInput.font
-                    }
-                }
-            }
-            SButton {
-                objectName: "refxFetch"
-                text: "Download and analyse"
-                implicitWidth: 150; implicitHeight: 28
-                available: !!panel.online && panel.online.canFetch
-                onClicked: if (available) panel.online.fetch()
-            }
-            SButton {
-                objectName: "refxFetchCancel"
-                text: "Cancel"
-                implicitWidth: 40 + 2 * Theme.space2; implicitHeight: 28
-                available: !!panel.online && panel.online.busy
-                onClicked: if (available) panel.online.cancel()
-            }
-        }
-        Text {
-            objectName: "refxLinkHint"
-            width: parent.width
-            visible: !!panel.online && text.length > 0
-            wrapMode: Text.Wrap
-            text: panel.online ? panel.online.linkHint : ""
-            color: Theme.textTertiary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-        Text {
-            objectName: "refxFetchProgress"
-            visible: !!panel.online && panel.online.stageText.length > 0
-            text: panel.online ? panel.online.stageText + (panel.online.percent >= 0 ? " " + panel.online.percent + "%" : "...") : ""
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-        Row {
-            objectName: "refxOnlineNoticeRow"
-            width: parent.width
-            visible: !!panel.online && panel.online.notice.length > 0
-            spacing: Theme.space2
-            Text {
-                objectName: "refxOnlineNotice"
-                width: parent.width - 28 - Theme.space2
-                wrapMode: Text.Wrap
-                text: panel.online ? panel.online.notice : ""
-                color: panel.online && panel.online.noticeKind === "alarm" ? Theme.alarm : Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-            SButton {
-                text: "×"; implicitWidth: 24; implicitHeight: 24; fontPx: Theme.textBody
-                onClicked: panel.online.dismissNotice()
-            }
-        }
-    }
-
     Text {
         objectName: "refxProgress"
         visible: panel.refx.running
@@ -246,24 +152,6 @@ Column {
             text: panel.refx.lossyWarning
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-        Row {
-            spacing: Theme.space2
-            visible: panel.refx.originLine.length > 0
-            Text {
-                objectName: "refxOrigin"
-                width: panel.width - 120 - Theme.space2
-                wrapMode: Text.Wrap
-                text: panel.refx.originLine
-                color: Theme.textTertiary
-                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
-            SButton {
-                objectName: "refxForgetOrigin"
-                text: "Forget source"
-                implicitWidth: 120; implicitHeight: 24
-                onClicked: panel.online.forgetOrigin()
-            }
         }
         Text {
             objectName: "refxNonCommercial"
