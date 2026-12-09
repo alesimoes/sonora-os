@@ -1293,6 +1293,15 @@ target_compile_definitions(test_ui_groups_polish PRIVATE
 add_test(NAME ui_groups_polish COMMAND test_ui_groups_polish)
 set_tests_properties(ui_groups_polish PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# The VU dial's numbers, measured at every size a faceplate gives the meter.
+add_executable(test_ui_face_vu_geometry tests/test_face_vu_geometry.cpp)
+target_include_directories(test_ui_face_vu_geometry PRIVATE src tests)
+target_link_libraries(test_ui_face_vu_geometry PRIVATE sonora_ui_qt)
+target_compile_definitions(test_ui_face_vu_geometry PRIVATE
+  SONORA_TEST_FONT_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fonts")
+add_test(NAME ui_face_vu_geometry COMMAND test_ui_face_vu_geometry)
+set_tests_properties(ui_face_vu_geometry PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Mix and Edit share track visibility, the Groups list is in Mix too, the group
 # colour is on the name plate, and loading Mix prints no "Unable to assign".
 add_executable(test_ui_mix_edit_sync tests/test_mix_edit_sync.cpp)
