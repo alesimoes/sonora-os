@@ -122,4 +122,3 @@ libmp3lame0
 # 3.3.0, package name verified on packages.debian.org). Without it `sonora-analyze harmony`
 # refuses rather than writing copies.
 librubberband2
-

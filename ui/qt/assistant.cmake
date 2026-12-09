@@ -108,4 +108,3 @@ add_executable(test_ui_claude_status tests/test_claude_status.cpp)
 target_link_libraries(test_ui_claude_status PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_claude_status COMMAND test_ui_claude_status)
 set_tests_properties(ui_claude_status PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
-
