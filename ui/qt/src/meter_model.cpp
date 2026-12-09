@@ -98,6 +98,18 @@ void MeterBallistics::set_no_data() {
 
 float meter_over_band(float h) { return std::max(2.0f, std::min(8.0f, h * 0.025f)); }
 
+bool meter_visibly_differs(const MeterBallistics& drawn, const MeterBallistics& now, float h) {
+    if (drawn.has_data != now.has_data || drawn.over != now.over) return true;
+    if (!now.has_data) return false;  // the "no data" face has no level in it
+    constexpr float kHalfPixel = 0.5f;
+    if (std::fabs(meter_y_of_db(drawn.bar_db, h) - meter_y_of_db(now.bar_db, h)) >= kHalfPixel) return true;
+    // The hold marker is drawn only above the floor; compare what is drawn.
+    const bool dh = drawn.hold_db > kMeterFloorDb;
+    const bool nh = now.hold_db > kMeterFloorDb;
+    if (dh != nh) return true;
+    return nh && std::fabs(meter_y_of_db(drawn.hold_db, h) - meter_y_of_db(now.hold_db, h)) >= kHalfPixel;
+}
+
 uint32_t meter_zone_argb(float db) {
     return db >= kRedFromDb ? kRed : db >= kAmberFromDb ? kAmber : kGreen;
 }

@@ -1231,6 +1231,12 @@ target_link_libraries(test_ui_strip_metering PRIVATE sonora_ui_qt)
 add_test(NAME ui_strip_metering COMMAND test_ui_strip_metering)
 set_tests_properties(ui_strip_metering PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# ADR-0365: a meter at rest requests no frame.
+add_executable(test_ui_meter_repaint tests/test_meter_repaint.cpp)
+target_link_libraries(test_ui_meter_repaint PRIVATE sonora_ui_qt)
+add_test(NAME ui_meter_repaint COMMAND test_ui_meter_repaint)
+set_tests_properties(ui_meter_repaint PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # The Mix window on the monitor bus, on FakeEngine: typed gain and pan,
 # strips by display order, fader rides (ParameterChange per step, one SetMix
 # at release), Alt- and Ctrl-clicks on solo and mute; then the QML.
