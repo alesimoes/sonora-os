@@ -549,6 +549,24 @@
       "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
+      "id": "automation.lane_fit",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes the window an automation lane shows, not the session."
+    },
+    {
+      "id": "automation.lane_zoom_in",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes the window an automation lane shows, not the session."
+    },
+    {
+      "id": "automation.lane_zoom_out",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes the window an automation lane shows, not the session."
+    },
+    {
       "id": "automation.toggle_follows_edit",
       "source": "command",
       "excluded": "view_only",

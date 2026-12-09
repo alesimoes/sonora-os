@@ -158,6 +158,8 @@ static void snapping() {
     LaneScale pan = LaneScale::opened(AutomationParam::Pan, 0.0f);
     pan.span = LaneSpan::Pan25;
     CHECK(near(pan.snap(0.123f, false), 0.12f) && near(pan.snap(0.123f, true), 0.123f));
+    pan.span = LaneSpan::Pan100;  // the whole range still snaps to 1 %
+    CHECK(near(pan.snap(0.123f, false), 0.12f) && pan.snap(0.123f, true) == 0.123f);
 }
 
 static void zoom_and_scroll() {
@@ -199,7 +201,7 @@ static void zoom_and_scroll() {
 
 static void fitting() {
     LaneScale f = fit_lane_scale(AutomationParam::Volume, {-10.0f, -2.0f, -kInf, kNan});
-    CHECK(near(f.centre, -6.0f) && near(f.half_span(), 4.4f, 1e-3f));  // 4 dB half-spread + a tenth
+    CHECK(near(f.centre, -6.0f) && near(f.half_span(), 5.0f, 1e-3f));  // 4 dB half-spread + 1 dB
     CHECK(f.outside(-10.0f) == 0 && f.outside(-2.0f) == 0);
     // one point (or all equal): at least +-1 dB
     f = fit_lane_scale(AutomationParam::Volume, {-3.0f});
@@ -213,10 +215,42 @@ static void fitting() {
     f = fit_lane_scale(AutomationParam::VolumeTrim, {-60.0f, 12.0f});
     CHECK(f.half_span() <= (model::kMaxTrimDb - model::kMinTrimDb) / 2.0f + 1e-3f);
     f = fit_lane_scale(AutomationParam::Pan, {-0.2f, 0.2f});
-    CHECK(near(f.half_span(), 0.22f, 1e-3f));
+    CHECK(near(f.half_span(), 0.25f, 1e-3f));
+    // the fader's silence floor is not a value to fit to or centre on
+    f = fit_lane_scale(AutomationParam::Volume, {-144.0f, -10.0f, -2.0f});
+    CHECK(near(f.centre, -6.0f) && near(f.half_span(), 5.0f, 1e-3f));
+    CHECK(f.outside(-144.0f) == -1);
+    f = fit_lane_scale(AutomationParam::Volume, {-144.0f});
+    CHECK(f.span == LaneSpan::Db6 && near(f.centre, 0.0f));
+    CHECK(near(LaneScale::opened(AutomationParam::Volume, -144.0f).centre, 0.0f));
+}
+
+static void header_and_hits() {
+    LaneScale s = LaneScale::opened(AutomationParam::Volume, 0.0f);
+    CHECK(lane_span_label(s) == "\xC2\xB1" "6 dB");
+    s.span = LaneSpan::Full;
+    CHECK(lane_span_label(s) == "Full");
+    for (const LaneSpan span : {LaneSpan::Db3, LaneSpan::Db6, LaneSpan::Db12, LaneSpan::Db24,
+                                LaneSpan::Fit, LaneSpan::Full, LaneSpan::Pan25, LaneSpan::Pan50,
+                                LaneSpan::Pan100}) {
+        LaneSpan back = LaneSpan::Db3;
+        CHECK(lane_span_from_key(lane_span_key(span), back) && back == span);
+    }
+    LaneSpan none = LaneSpan::Db3;
+    CHECK(!lane_span_from_key("huge", none));
+
+    // A point outside the window is not taken, one inside is.
+    model::AutomationLane lane;
+    lane.param = AutomationParam::Volume;
+    lane.points = {{1000, 0.0f}, {2000, 9.0f}};
+    const LaneScale w = LaneScale::opened(AutomationParam::Volume, 0.0f);
+    CHECK(point_near_in_window(&lane, w, 1000, w.position(0.0f), 100.0, 0.1) == 0);
+    CHECK(point_near_in_window(&lane, w, 2000, 1.0, 100.0, 0.1) == -1);
+    CHECK(point_near_in_window(nullptr, w, 0, 0.5, 100.0, 0.1) == -1);
 }
 
 int main() {
+    header_and_hits();
     mapping();
     rounding_and_range();
     full_is_the_taper();

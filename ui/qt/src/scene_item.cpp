@@ -159,6 +159,13 @@ void SceneItem::componentComplete() {
 void SceneItem::markContentDirty() {
     content_dirty_ = true;
     overlay_dirty_ = true;
+    drag_dirty_ = true;  // the lane left out of the content is drawn from the same state
+    polish();
+    update();
+}
+
+void SceneItem::markDragLaneDirty() {
+    drag_dirty_ = true;
     polish();
     update();
 }
@@ -188,6 +195,12 @@ void SceneItem::updatePolish() {
         content_dirty_ = false;
         content_uploaded_ = false;
     }
+    if (drag_dirty_) {
+        counters.drag_lane_rebuilds.fetch_add(1, std::memory_order_relaxed);
+        buildDragLane(drag_lane_);
+        drag_dirty_ = false;
+        drag_uploaded_ = false;
+    }
     if (overlay_dirty_) {
         counters.overlay_rebuilds.fetch_add(1, std::memory_order_relaxed);
         ++counters.by_class[metaObject()->className()].overlay;
@@ -210,16 +223,27 @@ QSGNode* SceneItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
         root = new QSGNode;
         root->appendChildNode(new QSGNode);  // content
         root->appendChildNode(new QSGNode);  // labels
+        // The drag layer, between the content and the overlay: its rectangles, then its labels.
+        QSGNode* drag = new QSGNode;
+        drag->appendChildNode(new QSGNode);
+        drag->appendChildNode(new QSGNode);
+        root->appendChildNode(drag);
         root->appendChildNode(new QSGNode);  // overlay
-        content_uploaded_ = overlay_uploaded_ = false;
+        content_uploaded_ = overlay_uploaded_ = drag_uploaded_ = false;
     }
     QSGNode* content = root->childAtIndex(0);
     QSGNode* labels = root->childAtIndex(1);
-    QSGNode* overlay = root->childAtIndex(2);
+    QSGNode* drag = root->childAtIndex(2);
+    QSGNode* overlay = root->childAtIndex(3);
     if (!content_uploaded_) {
         rect_group(content, content_.rects);
         label_nodes(labels, window(), content_.labels);
         content_uploaded_ = true;
+    }
+    if (!drag_uploaded_) {
+        rect_group(drag->childAtIndex(0), drag_lane_.rects);
+        label_nodes(drag->childAtIndex(1), window(), drag_lane_.labels);
+        drag_uploaded_ = true;
     }
     if (!overlay_uploaded_) {
         rect_group(overlay, overlay_);
@@ -233,6 +257,8 @@ QSGNode* SceneItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
 void TimelineItem::buildContent(Scene& out) { session_->buildTimeline(out); }
 
 void TimelineItem::buildOverlay(std::vector<SceneRect>& out) { session_->buildOverlay(out); }
+
+void TimelineItem::buildDragLane(Scene& out) { session_->buildDragLane(out); }
 
 void TimelineItem::geometryChange(const QRectF& now, const QRectF& before) {
     resizing_ = true;

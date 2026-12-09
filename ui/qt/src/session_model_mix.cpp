@@ -16,6 +16,7 @@
 
 #include "fader_taper.h"
 #include "scene_item.h"
+#include "timeline_scene_autolane.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
 #include "sonora/api/consolidate_argument.h"
@@ -133,7 +134,11 @@ void SessionModel::buildTimeline(Scene& out) const {
     view.missing_sources = missing_sources_;
     build_timeline_scene(ctl_.snapshot(), view, ctl_.selection(), ctl_.drag(),
                          ctl_.grid_lines(), ctl_.grid(), peaks_, out, ctl_.lane_selection(),
-                         ctl_.sample_source());
+                         ctl_.sample_source(), /*hide_drag_lane=*/true);
+}
+
+void SessionModel::buildDragLane(Scene& out) const {
+    build_drag_lane_scene(ctl_.snapshot(), ctl_.view(), ctl_.selection(), ctl_.drag(), out);
 }
 
 void SessionModel::buildOverlay(std::vector<SceneRect>& out) const {

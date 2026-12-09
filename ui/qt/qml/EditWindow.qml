@@ -178,6 +178,22 @@ Item {
                                 color: laneHeader.laneColour
                                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
                             }
+                            // The lane's vertical scale (ADR-0364): the window of
+                            // values it shows; the menu changes it.
+                            SButton {
+                                objectName: "autolaneScale" + laneBlock.index + "_" + laneHeader.index
+                                anchors { right: parent.right; top: parent.top; rightMargin: Theme.space2; topMargin: Theme.space1 }
+                                implicitHeight: 18
+                                implicitWidth: 56
+                                bold: false
+                                fontPx: Theme.textCaption
+                                text: (laneBlock.modelData.scales || [])[laneHeader.index] || ""
+                                tip: "Vertical scale of this lane"
+                                onClicked: {
+                                    const p = edit.mapFromItem(laneHeader, 0, height)
+                                    laneScaleMenu.openAt(laneBlock.index, laneHeader.index, p.x + width, p.y)
+                                }
+                            }
                             Text {
                                 x: Theme.space3; y: Theme.space2 + 16
                                 width: parent.width - 2 * Theme.space3
@@ -290,18 +306,45 @@ Item {
 
             MouseArea {
                 anchors.fill: parent
-                acceptedButtons: Qt.LeftButton
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
                 // The Pencil at sample zoom draws samples: a precise cross,
                 // where the overview's arrow would hide the point it writes.
                 cursorShape: edit.session.tool === "Pencil" && edit.session.sampleView
                              ? Qt.CrossCursor : Qt.ArrowCursor
-                onPressed: (m) => edit.session.press(m.x, m.y)
-                onPositionChanged: (m) => { if (pressed) edit.session.drag(m.x, m.y) }
-                onReleased: (m) => edit.session.release(m.x, m.y)
+                onPressed: (m) => {
+                    if (m.button === Qt.RightButton) {
+                        // Over an automation lane, its scale menu (ADR-0364).
+                        const at = edit.session.laneAt(m.x, m.y)
+                        if (at.length === 2) {
+                            const p = edit.mapFromItem(parent, m.x, m.y)
+                            laneScaleMenu.openAt(at[0], at[1], p.x, p.y)
+                        }
+                        return
+                    }
+                    // Ctrl frees a breakpoint's value from the snap step.
+                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0)
+                    edit.session.press(m.x, m.y)
+                }
+                onPositionChanged: (m) => {
+                    if (!pressed || pressedButtons !== Qt.LeftButton) return
+                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0)
+                    edit.session.drag(m.x, m.y)
+                }
+                onReleased: (m) => {
+                    if (m.button === Qt.RightButton) return
+                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0)
+                    edit.session.release(m.x, m.y)
+                }
                 onDoubleClicked: (m) => edit.session.doubleClick(m.x, m.y)
-                onWheel: (w) => edit.session.wheel(w.x, w.angleDelta.x / 3, w.angleDelta.y / 3,
+                onWheel: (w) => {
+                    // Alt zooms and Shift moves the window of the lane under the pointer.
+                    if (edit.session.laneWheel(w.x, w.y, w.angleDelta.x / 3, w.angleDelta.y / 3,
+                                               (w.modifiers & Qt.AltModifier) !== 0,
+                                               (w.modifiers & Qt.ShiftModifier) !== 0)) return
+                    edit.session.wheel(w.x, w.angleDelta.x / 3, w.angleDelta.y / 3,
                                                    (w.modifiers & Qt.ShiftModifier) !== 0,
                                                    (w.modifiers & Qt.ControlModifier) !== 0)
+                }
             }
         }
     }
@@ -371,6 +414,18 @@ Item {
         z: 11
         acceptedButtons: Qt.LeftButton | Qt.RightButton
         onClicked: heightMenu.visible = false
+    }
+    MouseArea {
+        anchors.fill: parent
+        visible: laneScaleMenu.visible
+        z: 11
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: laneScaleMenu.visible = false
+    }
+    AutomationLaneScaleMenu {
+        id: laneScaleMenu
+        z: 12
+        model: edit.session
     }
     TrackHeightMenu {
         id: heightMenu

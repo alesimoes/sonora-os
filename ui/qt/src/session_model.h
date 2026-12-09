@@ -725,6 +725,18 @@ public:
     // The triangle on a track header: discloses or hides the track's
     // automation lanes. A refusal (a MIDI track) is a notice.
     Q_INVOKABLE void toggleAutolanes(int track);
+    // The vertical scale of an automation lane (ADR-0364): the text on its
+    // header's button, the menu's choice ("3" "6" "12" "24" "fit" "full",
+    // "pan25" "pan50" "pan100"), and the lane under a timeline point as
+    // [track, lane] (empty elsewhere), for the right-click menu.
+    Q_INVOKABLE QString laneScaleText(int track, int lane) const;
+    Q_INVOKABLE void setLaneSpan(int track, int lane, const QString& key);
+    Q_INVOKABLE QVariantList laneAt(qreal x, qreal y) const;
+    // Alt+wheel zooms and Shift+wheel moves the centre of the lane under the
+    // pointer; false when it is not over one (the caller then scrolls).
+    Q_INVOKABLE bool laneWheel(qreal x, qreal y, qreal dx, qreal dy, bool alt, bool shift);
+    // Ctrl held during a gesture: breakpoint values are free, not snapped.
+    Q_INVOKABLE void setPointerModifiers(bool ctrl);
     Q_INVOKABLE void cycleGrid();
     Q_INVOKABLE void cycleNudge();
     // The toolbar's dropdowns: every value in the order the cycle visits
@@ -947,6 +959,8 @@ public:
     void setMissingSources(const std::set<model::Id>* ids) { missing_sources_ = ids; }
     void missingSourcesChanged();
     void buildOverlay(std::vector<SceneRect>& out) const;
+    // The automation lane a drag is editing, alone (ADR-0364 §5).
+    void buildDragLane(Scene& out) const;
     void buildRuler(TimeFormat fmt, double height, Scene& out) const;
     void buildMarkerRuler(double height, Scene& out) const;
     void buildConductorRuler(ConductorRuler kind, double height, Scene& out) const;
@@ -1102,6 +1116,7 @@ private:
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
     void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
     void installAutomationDipCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installLaneScaleCommands(const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);
     void installEditCommands(CommandRegistry& local, const InstallSimple& simple);

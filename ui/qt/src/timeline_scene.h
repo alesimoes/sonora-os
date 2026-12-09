@@ -54,7 +54,10 @@ void build_timeline_scene(const model::Snapshot& s, const ViewState& view, const
                           const Drag& drag, bool grid_lines, GridValue grid,
                           const PeakSource& peaks, Scene& out,
                           const EditController::LaneSelection& lane_sel = {},
-                          const SampleSource* samples = nullptr);
+                          const SampleSource* samples = nullptr,
+                          // The lane a drag is editing is left out: it is drawn
+                          // alone by build_drag_lane_scene (ADR-0364 §5).
+                          bool hide_drag_lane = false);
 
 struct TransportOverlay {
     model::Frames playhead = 0;

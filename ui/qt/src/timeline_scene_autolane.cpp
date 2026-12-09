@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "automation_edit.h"
+#include "lane_scale.h"
 #include "theme.h"
 
 namespace sonora::ui {
@@ -65,8 +66,35 @@ std::vector<AutomationPoint> lane_points_as_drawn(const TrackEdit& t, int i, int
     }
     return pts;
 }
-}  // namespace
 
+
+// The lane's gridlines under its curve (ADR-0364): a line at each step, the
+// majors lighter with their value, and the 0 dB (pan centre) line stronger.
+// Full has none: its taper has no even step.
+void draw_lane_grid(const LaneScale& scale, AutomationParam p, int i, int l, const ViewState& v,
+                    Scene& out) {
+    const double inner = v.autolane_height - 2 * kAutolaneInset;
+    bool zero_drawn = false;
+    for (const LaneGridline& g : scale.gridlines(static_cast<float>(inner))) {
+        zero_drawn = zero_drawn || g.value == 0.0f;
+        const double y = std::floor(v.autolane_y(i, l, g.position));
+        add(out.rects, 0, y, v.width, 1,
+            g.value == 0.0f ? theme::kAutomationUnity
+                            : g.major ? theme::kAutomationGridMajor : theme::kAutomationGridMinor);
+        if (g.major && g.value != 0.0f) {
+            out.labels.push_back({3.0f, static_cast<float>(y - 6), 60.0f,
+                                  lane_value_text(p, g.value), theme::kTextTertiary,
+                                  theme::kTextCaption});
+        }
+    }
+    // The 0 dB (centre) line, when the window holds it and the grid did not
+    // draw it: Full has no grid, and a step can miss 0 when the window is off-centre.
+    if (!zero_drawn && scale.outside(0.0f) == 0) {
+        add(out.rects, 0, std::floor(v.autolane_y(i, l, scale.position(0.0f))), v.width, 1,
+            scale.is_full() ? theme::kAutomationGuide : theme::kAutomationUnity);
+    }
+}
+}  // namespace
 
 // One lane of automation: the curve the engine plays (lane_value_at, one
 // column a pixel), its breakpoints, the range selected on it and the value
@@ -85,8 +113,8 @@ void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const Vi
                                                                : theme::kAutomationPan;
     const double h = v.autolane_height;
 
-    const float unity = p == AutomationParam::Pan ? 0.5f : lane_position(p, 0.0f);
-    add(out.rects, 0, std::floor(v.autolane_y(i, l, unity)), v.width, 1, theme::kAutomationGuide);
+    const LaneScale scale = v.lane_scale(t.id, l);
+    draw_lane_grid(scale, p, i, l, v, out);
 
     Frames ra = sel.start, rb = sel.end;
     // A range covers this lane on every track from the first to the last it
@@ -111,7 +139,7 @@ void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const Vi
                            : p == AutomationParam::Volume                    ? mix->gain_db
                                                                              : mix->pan;
     if (pts.empty()) {
-        const double y = v.autolane_y(i, l, lane_position(p, fallback));
+        const double y = v.autolane_y(i, l, scale.position(fallback));
         for (double px = 0; px < v.width; px += 9) add(out.rects, px, y - 0.75, 5, 1.5, colour);
         return;
     }
@@ -121,7 +149,7 @@ void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const Vi
     double prev = -1;
     for (int px = 0; px < static_cast<int>(v.width); ++px) {
         const Frames f = static_cast<Frames>(std::llround(v.scroll + (px + 0.5) * v.fpp));
-        const double y = v.autolane_y(i, l, lane_position(p, lane_value_at(&drawn, f, fallback)));
+        const double y = v.autolane_y(i, l, scale.position(lane_value_at(&drawn, f, fallback)));
         const double from = prev < 0 ? y : prev;
         add(out.rects, px, std::min(from, y) - 0.75, 1.0, std::max(1.5, std::abs(y - from) + 1.5),
             colour);
@@ -131,18 +159,43 @@ void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const Vi
     for (std::size_t k = 0; k < pts.size(); ++k) {
         const double x = v.x_of(pts[k].at);
         if (x < -6 || x > v.width + 6) continue;
-        const double y = v.autolane_y(i, l, lane_position(p, pts[k].value));
+        const double y = v.autolane_y(i, l, scale.position(pts[k].value));
         const bool picked = (drag.track == i && drag.autolane == l && dragged == static_cast<int>(k)) ||
                             (lane_selected && dragged < 0 && sel.point == static_cast<int>(k));
         const double r = picked ? 4.5 : 3.5;
         if (picked) add(out.rects, x - r - 1.5, y - r - 1.5, 2 * r + 3, 2 * r + 3, theme::kAccent);
         add(out.rects, x - r, y - r, 2 * r, 2 * r, picked ? theme::kPlayhead : colour);
+        // A value outside the window sits pinned to the edge, with a tick on
+        // the outer side so it does not pass for one at the edge.
+        if (const int side = scale.outside(pts[k].value); side != 0) {
+            add(out.rects, x - 5, side > 0 ? y - r - 3 : y + r + 1, 10, 2, colour);
+        }
         if (picked) {
-            out.labels.push_back({static_cast<float>(x + 9), static_cast<float>(y - 16), 90.0f,
+            // The read-out stays inside the lane: above the pointer, or below it at the top.
+            const double ly = std::clamp(y - 16, top + 1, top + h - 14);
+            out.labels.push_back({static_cast<float>(x + 9), static_cast<float>(ly), 90.0f,
                                   lane_value_text(p, pts[k].value), theme::kText,
                                   theme::kTextCaption});
         }
     }
+}
+
+bool same_lane_drag(const Drag& a, const Drag& b) {
+    if (lane_drag_active(a) != lane_drag_active(b)) return false;
+    if (!lane_drag_active(a)) return true;
+    return a.kind == b.kind && a.track == b.track && a.autolane == b.autolane &&
+           a.point == b.point && a.moved == b.moved && a.at_point == b.at_point &&
+           a.stroke.size() == b.stroke.size();
+}
+
+void build_drag_lane_scene(const Snapshot& s, const ViewState& v, const Selection& sel,
+                           const Drag& drag, Scene& out) {
+    out.clear();
+    if (!lane_drag_active(drag) || v.width <= 0 || v.height <= 0) return;
+    const auto& tracks = s.edit->tracks;
+    if (drag.track >= static_cast<int>(tracks.size()) || !v.autolanes_open(drag.track)) return;
+    draw_autolane(s, *tracks[static_cast<std::size_t>(drag.track)], drag.track, drag.autolane, v,
+                  sel, drag, out);
 }
 
 }  // namespace sonora::ui

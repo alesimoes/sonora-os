@@ -41,11 +41,15 @@ public:
     // From SessionModel, on the GUI thread. Neither emits a signal.
     void markContentDirty();
     void markOverlayDirty();
+    // Only the drag layer: the lane being edited, drawn apart from the content
+    // so a pointer move does not rebuild the timeline (ADR-0364 §5).
+    void markDragLaneDirty();
 
     // What the last polish produced. For tests, which check pixels against
     // it, and for nothing else.
     const Scene& content() const { return content_; }
     const std::vector<SceneRect>& overlay() const { return overlay_; }
+    const Scene& dragLane() const { return drag_lane_; }
 
 signals:
     void sessionChanged();
@@ -53,6 +57,7 @@ signals:
 protected:
     virtual void buildContent(Scene& out) = 0;
     virtual void buildOverlay(std::vector<SceneRect>& out) { out.clear(); }
+    virtual void buildDragLane(Scene& out) { out.clear(); }
     virtual void sizeChanged() {}
 
     void updatePolish() override;
@@ -65,10 +70,13 @@ protected:
 private:
     Scene content_;
     std::vector<SceneRect> overlay_;
+    Scene drag_lane_;
     bool content_dirty_ = true;
     bool overlay_dirty_ = true;
+    bool drag_dirty_ = true;
     bool content_uploaded_ = false;
     bool overlay_uploaded_ = false;
+    bool drag_uploaded_ = false;
 };
 
 // The track lanes: regions, waveforms, grid, selection, playhead.
@@ -80,6 +88,7 @@ public:
 protected:
     void buildContent(Scene& out) override;
     void buildOverlay(std::vector<SceneRect>& out) override;
+    void buildDragLane(Scene& out) override;
     void sizeChanged() override;
     void geometryChange(const QRectF& now, const QRectF& before) override;
 

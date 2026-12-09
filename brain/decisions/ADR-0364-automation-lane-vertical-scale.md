@@ -1,6 +1,6 @@
 # ADR-0364: Automation lane vertical scale, snap and drag layer
 
-Status: Proposed (architect, 2026-12-09; plan `planning/plans/ui.automation_lane_scale.md`). Accepted when the feature PR lands with the code.
+Status: Accepted (architect, 2026-12-09; plan `planning/plans/ui.automation_lane_scale.md`), with the feature PR.
 
 ## Summary
 
