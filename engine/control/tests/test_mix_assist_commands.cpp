@@ -98,6 +98,10 @@ std::shared_ptr<Snapshot> drum_document() {
         t.mix.input.push_back(id == kKick ? 0 : 1);
         t.mix.gain_db = id == kKick ? kKickDb : 0.0f;
         if (!h.apply(t, e)) std::fprintf(stderr, "  rig: %s\n", e.c_str());
+    }
+    // After both tracks: the model hands out ids upward, so a high id used
+    // first would make the next track's fixed id "taken".
+    for (const Id id : {kKick, kSnare}) {
         AddSource src;
         src.source.id = kSourceBase + id;
         src.source.path = drum_path(id);
@@ -108,9 +112,9 @@ std::shared_ptr<Snapshot> drum_document() {
         src.source.recorded_on_track = id;
         if (!h.apply(src, e)) std::fprintf(stderr, "  rig: %s\n", e.c_str());
         PlaceRegion pr;
-        pr.playlist = t.playlist;
+        pr.playlist = id + 1;
         pr.region.id = kSourceBase + id + 1;
-        pr.region.name = t.name;
+        pr.region.name = (id == kKick ? "Kick" : "Snare");
         pr.region.length = kClipFrames;
         pr.region.channels.push_back({src.source.id, 0});
         if (!h.apply(pr, e)) std::fprintf(stderr, "  rig: %s\n", e.c_str());
