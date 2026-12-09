@@ -143,29 +143,61 @@ double first_bar(const std::vector<DrumHit>& hits, double period, double rate) {
     std::vector<double> t;
     for (const DrumHit& h : hits)
         if (is_backbone(h)) t.push_back(h.t);
-    const double reach = reach_of(period, rate);
-    // The hit nearest x within the reach, or a negative time for none.
-    auto hit_near = [&](double x) {
-        auto it = std::lower_bound(t.begin(), t.end(), x - reach);
+    // Wider than the tracker's reach: two neighbouring beats scattered
+    // s = 15 ms apart in opposite directions are 50 ms from each other's
+    // prediction one time in fifty (validation D1, seed 20: +23.7 ms then
+    // -27.9 ms on beats 2 and 3), and a 50 ms reach then rejected beats 0 to
+    // 2 and put bar 1 three beats late, 1637 ms. P/8 still keeps a
+    // sixteenth (P/4) or an eighth pickup off the pulse.
+    const double reach = std::max(reach_of(period, rate), period / 8.0);
+    // The hit nearest x within r, or a negative time for none.
+    auto hit_near = [&](double x, double r) {
+        auto it = std::lower_bound(t.begin(), t.end(), x - r);
         double best = -1.0;
-        for (; it != t.end() && *it <= x + reach; ++it)
+        for (; it != t.end() && *it <= x + r; ++it)
             if (best < 0.0 || std::fabs(*it - x) < std::fabs(best - x)) best = *it;
         return best;
+    };
+    // A later hit inside half a beat that sits nearer the followers' pulse
+    // than c: c is a pickup before it, not the downbeat.
+    auto nearer_after = [&](double c, double phase) {
+        for (auto it = std::upper_bound(t.begin(), t.end(), c); it != t.end() && *it < c + 0.5 * period; ++it)
+            if (std::fabs(*it - (c + phase)) < std::fabs(phase)) return true;
+        return false;
     };
     // "Stays" steps from hit to hit, one period each. The period is the
     // song's: c + m P drifts from a drummer who speeds up later (validation
     // D2, +3 % from bar 9: P is 1.5 % short of the opening tempo, 33 ms by
     // m = 4, and with the scatter the first beat failed, so bar 1 fell a beat
     // late and the whole grid with it, 555 ms from the truth).
+    // Each beat is predicted from the mean phase of the hits found so far,
+    // not from the last one: stepping hit to hit carried one late beat into
+    // the next prediction, so a single outlier broke every candidate before
+    // it. One missed beat of beats 2 to 4 is allowed (a dropped or far-off
+    // stroke); the beat right after c must be played, within P/5 (a beat 0
+    // 45 ms late against a beat 1 27 ms early is 72 ms, past P/8: D1 s 15 ms
+    // seed 88), or a loose stroke two beats before a rest would be bar 1, two
+    // beats early. Then c itself must sit on the pulse its followers give,
+    // and no later hit within half a beat may sit nearer it (a sixteenth
+    // pickup at 200 bpm is 75 ms, inside the reach of a scattered beat 1).
     for (double c : t) {
+        double phase_sum = 0.0;
+        int found = 1, missed = 0;
         bool stays = true;
-        double x = c;
         for (int m = 1; m <= 4 && stays; ++m) {
-            const double next = hit_near(x + period);
-            stays = next >= 0.0;
-            x = next;
+            const double expect = c + m * period;
+            const double next = hit_near(expect + phase_sum / found, m == 1 ? 0.2 * period : reach);
+            if (next < 0.0) {
+                stays = m > 1 && ++missed <= 1;
+                continue;
+            }
+            phase_sum += next - expect;
+            ++found;
         }
-        if (stays) return c;
+        if (!stays) continue;
+        const double phase = phase_sum / (found - 1);  // where the followers put c's beat, re c
+        if (std::fabs(phase) > reach || nearer_after(c, phase)) continue;
+        return c;
     }
     return t.empty() ? -1.0 : t.front();
 }
