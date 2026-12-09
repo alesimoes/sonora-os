@@ -44,7 +44,6 @@ public:
     bool start(const std::string& path, std::string& error) override;
     bool poll(RefxProgress& progress, RefxOutcome& out) override;
     void cancel() override;
-    void set_online(bool online) override { online_ = online; }
     // The command is sent in order before the plan that names the style, on
     // the same link; the engine's refusal of a range arrives as its reply.
     bool register_style(const std::string& report_json, std::string& tag,
@@ -58,7 +57,6 @@ private:
 
     std::string exe_;
     Send send_;
-    bool online_ = false;
     std::string report_, err_;
     std::unique_ptr<platform::ChildProcess> child_;
     bool cancelled_ = false;

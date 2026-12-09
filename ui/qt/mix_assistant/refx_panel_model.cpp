@@ -80,26 +80,10 @@ void RefxPanelModel::clear_result() {
     stems_.clear();
     percent_ = -1;
     progress_ = RefxProgress{};
-    online_lossy_ = false;
-    origin_line_.clear();
 }
 
 void RefxPanelModel::analyse() {
-    pending_online_ = false;
     begin();
-}
-
-void RefxPanelModel::analyse_online(const QString& path) {
-    if (running_) return;
-    path_ = path;
-    pending_online_ = true;
-    begin();
-}
-
-void RefxPanelModel::setOriginLine(const QString& line) {
-    if (line == origin_line_) return;
-    origin_line_ = line;
-    emit changed();
 }
 
 void RefxPanelModel::begin() {
@@ -116,11 +100,9 @@ void RefxPanelModel::begin() {
         return;
     }
     clear_result();
-    online_lossy_ = pending_online_;
     notice_.clear();
     notice_kind_.clear();
     std::string error;
-    source_->set_online(online_lossy_);
     if (!source_->start(path_.trimmed().toStdString(), error)) {
         end_ = End::Failed;
         hold(QString::fromStdString(error), "alarm");

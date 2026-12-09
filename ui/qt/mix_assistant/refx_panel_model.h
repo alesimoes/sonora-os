@@ -21,7 +21,7 @@
 #include <memory>
 #include <string>
 
-#include "online_notice_text.h"
+#include "lossy_notice_text.h"
 #include "refx_report_view.h"
 #include "refx_source.h"
 
@@ -49,13 +49,11 @@ class RefxPanelModel : public QObject {
     Q_PROPERTY(bool canAnalyse READ canAnalyse NOTIFY changed)
     Q_PROPERTY(bool canApply READ canApply NOTIFY changed)
     Q_PROPERTY(bool running READ running NOTIFY changed)
-    // ADR-0350: the report came from a lossy online source. The badge and the
+    // ADR-0350: the report came from a lossy source. The badge and the
     // warning sit beside the notes, not only in the first-use notice.
     Q_PROPERTY(bool lossySource READ lossySource NOTIFY changed)
     Q_PROPERTY(QString lossyBadge READ lossyBadge CONSTANT)
     Q_PROPERTY(QString lossyWarning READ lossyWarning CONSTANT)
-    // Where the audio came from, for this panel only; never in the report.
-    Q_PROPERTY(QString originLine READ originLine NOTIFY changed)
 
 public:
     struct Hooks {
@@ -68,10 +66,6 @@ public:
 
     Q_INVOKABLE void analyse();
     // Cancels a run in flight; otherwise nothing.
-    // The same run on a file the online fetch produced: the report is graded
-    // as a lossy source. A path chosen by hand always runs as local.
-    void analyse_online(const QString& path);
-    void setOriginLine(const QString& line);
     std::string report_sha256() const { return view_.reference_sha256.toStdString(); }
     bool has_report() const { return has_report_; }
     Q_INVOKABLE void cancel();
@@ -101,10 +95,9 @@ public:
     bool canAnalyse() const { return !running_ && available() && !path_.trimmed().isEmpty(); }
     bool canApply() const { return !running_ && has_report_; }
     bool running() const { return running_; }
-    bool lossySource() const { return has_report_ && (online_lossy_ || view_.lossy_source); }
+    bool lossySource() const { return has_report_ && view_.lossy_source; }
     static QString lossyBadge() { return QString::fromUtf8(kLossyBadge.data(), int(kLossyBadge.size())); }
     static QString lossyWarning() { return QString::fromUtf8(kLossyWarning.data(), int(kLossyWarning.size())); }
-    QString originLine() const { return origin_line_; }
 
 signals:
     void changed();
@@ -123,9 +116,6 @@ private:
     QString path_;
     bool running_ = false;
     bool has_report_ = false;
-    bool pending_online_ = false;
-    bool online_lossy_ = false;
-    QString origin_line_;
     End end_ = End::None;
     RefxProgress progress_;
     int percent_ = -1;

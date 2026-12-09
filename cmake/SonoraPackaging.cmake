@@ -132,9 +132,7 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS
 # python3 are sonora-apply-update's signature check and manifest reader;
 # pkexec is how the interface reaches it.
 set(CPACK_DEBIAN_PACKAGE_DEPENDS "${CPACK_DEBIAN_PACKAGE_DEPENDS}, openssl, python3")
-# yt-dlp + ffmpeg: the optional online reference (ADR-0350). Recommends, not
-# Depends: the feature is off by default and the app runs without them.
-set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin, ca-certificates, pkexec | policykit-1, yt-dlp, ffmpeg")
+set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin, ca-certificates, pkexec | policykit-1")
 
 set(_sonora_scripts)
 foreach(_s postinst prerm postrm)

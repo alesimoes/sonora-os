@@ -1,5 +1,7 @@
 # ADR-0350: Reference FX online source - opt-in, external downloader, lossy-aware grades
 
+> Amended by ADR-0362 (2026-12-09): the download, the downloader and its packaging were removed; only the lossy grade policy (section 5) stands.
+
 - Status: Accepted (contract, PR-A of `planning/plans/ai.reference_fx_youtube.md`;
   the downloader process, the lossy_v1 grades and the UI land with PR-B)
 - Date: 2026-11-22
