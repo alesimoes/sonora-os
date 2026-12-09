@@ -1550,6 +1550,7 @@ Rectangle {
 
     ClipGainPanel { id: clipGainPanel; shell: root.shell }
     FadesDialog { id: fadesDialog; shell: root.shell; session: root.session }
+    AutomationDipDialog { id: dipDialog; shell: root.shell; session: root.session }
     NewGroupDialog { id: newGroupDialog; shell: root.shell; session: root.session }
     EditGroupDialog { id: editGroupDialog; objectName: "editGroupDialogHost"; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
@@ -2274,6 +2275,9 @@ Rectangle {
         function onGroupDialogRequested(name, tracks) { newGroupDialog.show(name, tracks) }
         function onFadesRequested(kind, shape, ms, align, existing) {
             fadesDialog.show(kind, shape, ms, align, existing)
+        }
+        function onAutomationDipRequested(db, inMs, outMs, lane, tracks) {
+            dipDialog.show(db, inMs, outMs, lane, tracks)
         }
         function onTempoRequested(current) { tempoPanel.show(current) }
         function onSessionKeyRequested(current) { sessionKeyPanel.show(current) }

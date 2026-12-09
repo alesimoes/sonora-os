@@ -10,6 +10,7 @@
 
 #include "edit_controller.h"
 #include "model_access.h"
+#include "range_targets.h"
 #include "sonora/model/groups.h"
 
 namespace sonora::ui {
@@ -17,19 +18,7 @@ namespace sonora::ui {
 using namespace model;
 
 std::vector<int> EditController::selected_tracks() const {
-    const int n = static_cast<int>(snapshot().edit->tracks.size());
-    std::vector<int> out;
-    // Another selection gesture moved `track` without knowing of the picks:
-    // the run it left is the selection, never a stale set.
-    if (!sel_.picked.empty() && sel_.tracks == 1 && sel_.picked.front() == sel_.track) {
-        for (const int p : sel_.picked) {
-            if (p < n) out.push_back(p);
-        }
-        return out;
-    }
-    if (sel_.track < 0) return out;
-    for (int i = sel_.track; i < sel_.track + sel_.tracks && i < n; ++i) out.push_back(i);
-    return out;
+    return range_targets(sel_, static_cast<int>(snapshot().edit->tracks.size()));
 }
 
 bool EditController::select_tracks(std::vector<int> indices) {

@@ -207,6 +207,11 @@
       "origin": "sonora",
       "comment": "Ours. Pro Tools has Edit > Thin Data > Automation with no key; this thins the selected lane range."
     },
+    "ctrl+alt+d": {
+      "command": "automation.dip",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no single key for lowering the volume of every track in a range by X dB across its automation. Opens the Automation Dip dialog on the selected range (ADR-0363)."
+    },
     "ctrl+alt+m": {
       "command": "track.step_automation_mode",
       "origin": "sonora",

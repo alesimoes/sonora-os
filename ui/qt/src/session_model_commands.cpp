@@ -46,6 +46,7 @@ void SessionModel::installCommands(CommandRegistry& local) {
     installNameCommands(local, simple);
     installClipCommands(local, simple);
     installFadeCommands(local, simple);
+    installAutomationDipCommands(local, simple);
     installCompingCommands(local, simple);
     installWindowCommands(local, simple);
     installEditCommands(local, simple);

@@ -1045,6 +1045,11 @@ signals:
     // opens on, its length in ms, and whether one is already there.
     void fadesRequested(const QString& kind, const QString& shape, double ms,
                         const QString& align, bool existing);
+    // automation.dip without an argument: the values the dialog opens on
+    // (dB, ramp in and out in ms, "volume" or "trim") and how many tracks the
+    // range reaches. The range was checked before this is emitted.
+    void automationDipRequested(double db, double inMs, double outMs, const QString& lane,
+                                int tracks);
     void trackRefusalChanged();
     // app.save_as or app.save_copy_in without a name: the window asks for
     // one, offering `name` (the first free one), and says where it goes.
@@ -1096,6 +1101,7 @@ private:
     void installNameCommands(CommandRegistry& local, const InstallSimple& simple);
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
     void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installAutomationDipCommands(CommandRegistry& local, const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);
     void installEditCommands(CommandRegistry& local, const InstallSimple& simple);
