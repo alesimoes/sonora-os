@@ -143,7 +143,13 @@ double first_bar(const std::vector<DrumHit>& hits, double period, double rate) {
     std::vector<double> t;
     for (const DrumHit& h : hits)
         if (is_backbone(h)) t.push_back(h.t);
-    const double reach = reach_of(period, rate);
+    // Wider than the tracker's reach: two neighbouring beats scattered
+    // s = 15 ms apart in opposite directions are 50 ms from each other's
+    // prediction one time in fifty (validation D1, seed 20: +23.7 ms then
+    // -27.9 ms on beats 2 and 3), and a 50 ms reach then rejected beats 0 to
+    // 2 and put bar 1 three beats late, 1637 ms. P/8 still keeps a
+    // sixteenth (P/4) or an eighth pickup off the pulse.
+    const double reach = std::max(reach_of(period, rate), period / 8.0);
     // The hit nearest x within the reach, or a negative time for none.
     auto hit_near = [&](double x) {
         auto it = std::lower_bound(t.begin(), t.end(), x - reach);
@@ -157,15 +163,24 @@ double first_bar(const std::vector<DrumHit>& hits, double period, double rate) {
     // D2, +3 % from bar 9: P is 1.5 % short of the opening tempo, 33 ms by
     // m = 4, and with the scatter the first beat failed, so bar 1 fell a beat
     // late and the whole grid with it, 555 ms from the truth).
+    // Each beat is predicted from the mean phase of the hits found so far,
+    // not from the last one: stepping hit to hit carried one late beat into
+    // the next prediction, so a single outlier broke every candidate before
+    // it. One missed beat of four is allowed (a dropped or far-off stroke).
     for (double c : t) {
-        bool stays = true;
-        double x = c;
-        for (int m = 1; m <= 4 && stays; ++m) {
-            const double next = hit_near(x + period);
-            stays = next >= 0.0;
-            x = next;
+        double phase_sum = 0.0;
+        int found = 1, missed = 0;
+        for (int m = 1; m <= 4 && missed <= 1; ++m) {
+            const double expect = c + m * period;
+            const double next = hit_near(expect + phase_sum / found);
+            if (next < 0.0) {
+                ++missed;
+                continue;
+            }
+            phase_sum += next - expect;
+            ++found;
         }
-        if (stays) return c;
+        if (missed <= 1) return c;
     }
     return t.empty() ? -1.0 : t.front();
 }
