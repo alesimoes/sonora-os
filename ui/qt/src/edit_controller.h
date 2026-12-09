@@ -32,6 +32,7 @@
 
 #include "automation_edit.h"
 #include "sonora/model/arrangement.h"
+#include "edit_automation_dip.h"
 #include "edit_clipboard.h"
 #include "group_scope.h"
 #include "hw_outputs.h"
@@ -426,6 +427,17 @@ public:
     // on the event list's lane of each selected track, holding the fader or
     // pan as it stands now (Volume Trim: 0 dB). One undo step.
     bool snapshot_automation(std::string& why);
+    // Automation Dip (ADR-0363): lower or raise the Volume (or Trim) lane of
+    // every track the range reaches (range_targets) by `args.db`, relative to
+    // the automation already there, as one undo step. Lanes need not be
+    // shown. Refused, saying why, with no range or when the plan is refused.
+    bool automation_dip(const DipArgs& args, std::string& why);
+    // The last dip that went through, again on the current range.
+    bool automation_dip_repeat(std::string& why);
+    // The values the dialog opens on: the last dip's.
+    const DipArgs& dip_last() const { return dip_last_; }
+    // A range on at least one audio track; `tracks` counts them.
+    bool dip_ready(int& tracks, std::string& why) const;
 
     // --- the Event List (`window.event_list`) ---
     // The lane it lists, 0..kLaneCount-1, on the selected track: the lane
@@ -1094,6 +1106,7 @@ private:
     EditMode mode_ = EditMode::Slip;
     bool automation_follows_edit_ = true;
     std::string follow_notice_;
+    DipArgs dip_last_;
     Tool tool_ = Tool::Smart;
     GridValue grid_ = GridValue::Beat;
     NudgeController nudge_;

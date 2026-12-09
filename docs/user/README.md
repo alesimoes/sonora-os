@@ -12,6 +12,7 @@ contract, or only a command, says so.
 | [Autosave and Revert to saved](autosave-and-restore.md) | quiet autosave, five copies, coming back to the last session (ADR-0303) |
 | [Bounce Mix](bounce.md) | -9 LUFS by default; Selection, Loop and Custom ranges (ADR-0302) |
 | [Keys, groups and scrolling](keys-groups-scrolling.md) | Pro Tools keys, fades, Ctrl+Shift on groups, middle-button pan (ADR-0299, ADR-0300) |
+| [Automation Dip](automation-and-range-edits.md) | lower or raise the volume of every track in a range by X dB, relative to its rides, one undo (ADR-0363) |
 | [Mix Assistant and the Claude option](mix-assistant.md) | native suggestions, and the opt-in Claude layer (ADR-0307, ADR-0155) |
 | [Tone Match](tone-match.md) ([pt](tone-match.pt.md)) | match a guitar chain to a reference; the neural fit, what it needs and what does not work yet (ADR-0309, ADR-0323) |
 | [AS Neural Tube](sonora-tube-drive-neural.md) ([pt](sonora-tube-drive-neural.pt.md)) | the first neural plug-in: where it is, its controls, CPU, limits (ADR-0322) |

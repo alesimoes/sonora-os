@@ -75,6 +75,8 @@ Item {
         automation: [
             { name: "editWriteSelection", label: "Write to Selection", command: "automation.write_selection", on: true },
             { name: "editSnapshotAutomation", label: "Snapshot", command: "automation.snapshot", on: true },
+            { name: "editAutomationDip", label: "Automation Dip…", command: "automation.dip", on: true },
+            { name: "editAutomationDipRepeat", label: "Repeat Automation Dip", command: "automation.dip.repeat", on: true },
             { name: "editEventList", label: "Automation Event List", command: "window.event_list", on: true }
         ],
         windows: [
