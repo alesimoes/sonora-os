@@ -7,6 +7,7 @@
 // Undo takes back, fader included; a stale apply changes nothing.
 #include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -21,6 +22,7 @@
 #include "sonora/model/operations.h"
 #include "sonora/model/replication.h"
 #include "sonora/session.h"
+#include "sonora/wav_writer.h"
 
 using namespace sonora;
 using namespace sonora::model;
@@ -61,7 +63,29 @@ ReplicationUpdate from_wire(const api::ModelUpdate& m) {
     return u;
 }
 
-// Two drum tracks the bus planner groups by name; no audio needed.
+constexpr Frames kClipFrames = 9600;
+constexpr Id kSourceBase = 1000;
+
+std::string drum_path(Id track) { return "Audio Files/drum_" + std::to_string(track) + ".wav"; }
+
+// A tone of its own on disk for each drum track: the planner leaves a track
+// with no audio out of a group, so a track without a clip proves nothing.
+void write_drum_audio(const fs::path& session_dir) {
+    std::error_code ec;
+    fs::create_directories(session_dir / "Audio Files", ec);
+    std::vector<float> tone(static_cast<std::size_t>(kClipFrames));
+    for (std::size_t i = 0; i < tone.size(); ++i)
+        tone[i] = 0.25f * std::sin(0.05f * static_cast<float>(i));
+    for (const Id id : {kKick, kSnare}) {
+        WavWriter w;
+        if (!w.open((session_dir / drum_path(id)).string(), 48000, 1,
+                    WavWriter::Format::Float32, 0) ||
+            !w.write(tone.data(), tone.size()) || !w.close())
+            std::fprintf(stderr, "  rig: cannot write the drum file\n");
+    }
+}
+
+// Two drum tracks the bus planner groups by name, each with a clip of audio.
 std::shared_ptr<Snapshot> drum_document() {
     History h(new_session(SessionSettings{}));
     std::string e;
@@ -74,6 +98,22 @@ std::shared_ptr<Snapshot> drum_document() {
         t.mix.input.push_back(id == kKick ? 0 : 1);
         t.mix.gain_db = id == kKick ? kKickDb : 0.0f;
         if (!h.apply(t, e)) std::fprintf(stderr, "  rig: %s\n", e.c_str());
+        AddSource src;
+        src.source.id = kSourceBase + id;
+        src.source.path = drum_path(id);
+        src.source.channels = 1;
+        src.source.length = kClipFrames;
+        src.source.kind = SourceKind::Recorded;
+        src.source.take = static_cast<std::int64_t>(src.source.id);
+        src.source.recorded_on_track = id;
+        if (!h.apply(src, e)) std::fprintf(stderr, "  rig: %s\n", e.c_str());
+        PlaceRegion pr;
+        pr.playlist = t.playlist;
+        pr.region.id = kSourceBase + id + 1;
+        pr.region.name = t.name;
+        pr.region.length = kClipFrames;
+        pr.region.channels.push_back({src.source.id, 0});
+        if (!h.apply(pr, e)) std::fprintf(stderr, "  rig: %s\n", e.c_str());
     }
     return std::make_shared<Snapshot>(h.current());
 }
@@ -97,6 +137,7 @@ struct Rig {
         cfg.sample_rate = 48000;
         session = std::make_unique<Session>(cfg);
         session->create_dirs();
+        write_drum_audio(cfg.dir);
         initial = drum_document();
         EngineControlServer::Options opts;
         opts.initial_document = initial;

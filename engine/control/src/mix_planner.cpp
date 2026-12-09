@@ -401,6 +401,16 @@ bool GainStagingPlanner::propose(const Snapshot& at, Plan& out, std::string& err
 
 // --- bus structure -------------------------------------------------------------------
 
+namespace {
+bool has_unmuted_region(const TrackEdit& t) {
+    const Playlist* pl = active_playlist(t);
+    if (pl == nullptr) return false;
+    for (const Region& r : pl->regions)
+        if (!r.mute && r.length > 0) return true;
+    return false;
+}
+}  // namespace
+
 bool BusStructurePlanner::propose(const Snapshot& at, Plan& out, std::string& error) {
     Plan plan;
     plan.label = "Bus Structure";
@@ -415,9 +425,9 @@ bool BusStructurePlanner::propose(const Snapshot& at, Plan& out, std::string& er
             if (!is_audio(*t)) continue;
             RoleGuess g = classify_track(*at.edit, *t);
             if (g.role != role) continue;
-            if (analysis_ != nullptr) {
-                const TrackAnalysis* a = analysis_->find(t->id);
-                if (a == nullptr || !a->problem.empty() || a->silent()) {
+            const TrackAnalysis* a = analysis_ != nullptr ? analysis_->find(t->id) : nullptr;
+            if (a != nullptr) {
+                if (!a->problem.empty() || a->silent()) {
                     plan.notes.push_back({"Track " + t->name, "no audio: not grouped"});
                     continue;
                 }
@@ -425,6 +435,13 @@ bool BusStructurePlanner::propose(const Snapshot& at, Plan& out, std::string& er
                 // measurement only proves there is something to group.
                 g.why += "; rule by role, no level measured for it (audio present, peak " +
                          num(a->peak_dbfs) + " dBFS)";
+            } else if (analysis_ != nullptr) {
+                // Not measured yet: all the session says is whether a region sits on the track.
+                if (!has_unmuted_region(*t)) {
+                    plan.notes.push_back({"Track " + t->name, "no audio: not grouped"});
+                    continue;
+                }
+                g.why += "; rule by role (not measured yet)";
             } else {
                 g.why += "; rule by role (no measurement)";
             }
