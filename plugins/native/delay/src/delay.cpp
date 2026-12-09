@@ -28,11 +28,11 @@ const ParamInfo kParams[kParamCount] = {
     {"time_r", "Time right", Unit::Milliseconds, Taper::Log, 1.0f, static_cast<float>(kMaxTimeSeconds * 1e3), 500.0f, 0.0f, true, false, false, "%.1f ms", nullptr, 0},
     {"note_r", "Note right", Unit::Choice, Taper::Stepped, 0.0f, 17.0f, 10.0f, 0.0f, true, false, false, "%.0f", kNotes, kNoteCount},
     {"tempo", "Tempo (without host tempo)", Unit::Bpm, Taper::Linear, static_cast<float>(kMinTempoBpm), 300.0f, 120.0f, 0.0f, true, false, false, "%.1f BPM", nullptr, 0},
-    {"feedback", "Feedback", Unit::Percent, Taper::Linear, 0.0f, 95.0f, 35.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    {"feedback", "Feedback", Unit::Percent, Taper::Linear, 0.0f, 95.0f, 45.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"pingpong", "Ping-pong", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
     {"hpf", "Feedback high-pass", Unit::Hertz, Taper::Log, 20.0f, 2000.0f, 20.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
     {"lpf", "Feedback low-pass", Unit::Hertz, Taper::Log, 1000.0f, 20000.0f, 20000.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
-    {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 30.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 40.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
 const Descriptor kDesc = {"org.sonora.delay", "AS Echo", "Delay", 1, kParams, kParamCount, 1, 2, false};

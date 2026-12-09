@@ -60,7 +60,9 @@ double db(double lin) { return 20.0 * std::log10(lin); }
 std::unique_ptr<Processor> measuring(const Suite& s, double fs, std::uint32_t channels, const Config& c) {
     auto p = s.make();
     // No bump and no motion unless asked: the chain under test alone.
-    measure::apply(*p, {{"bump", 0.0f}});
+    // Drive and output pinned at 0 dB: the bars were set there, and the
+    // product defaults (drive +6, output -6) are held by native_audible_defaults.
+    measure::apply(*p, {{"bump", 0.0f}, {"drive", 0.0f}, {"output", 0.0f}});
     measure::apply(*p, c);
     p->prepare(fs, 128, channels);
     return p;
@@ -535,6 +537,8 @@ void cpu_qualities(Suite& s, const Config& golden) {
 static std::unique_ptr<Processor> pinned_tape() {
     auto p = make_tape();
     p->set_param(native::tape::kQuality, 1.0f);
+    p->set_param(native::tape::kDrive, 0.0f);
+    p->set_param(native::tape::kOutput, 0.0f);
     return p;
 }
 
@@ -542,7 +546,7 @@ measure::Config tape_golden_config() {
     // No quality: it reconfigures, so the golden renders at the default
     // (standard) and only the host fixture's reconfigure case moves it,
     // as through a real host it waits for the next activation.
-    return {{"drive", 6.0f}, {"speed", 1.0f}, {"eq", 0.0f}, {"bump", 60.0f}, {"quality", 1.0f}};
+    return {{"drive", 6.0f}, {"output", 0.0f}, {"speed", 1.0f}, {"eq", 0.0f}, {"bump", 60.0f}, {"quality", 1.0f}};
 }
 
 int tape(const measure::Args& args) {

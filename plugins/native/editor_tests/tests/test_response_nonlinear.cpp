@@ -162,11 +162,11 @@ void tape_cases() {
     // Standard quality (4x), the oversampling the model's chain runs at.
     const Tone tone{1000.0, 40, 0.5};
     const Tolerance tol{0.5, 0.5, -70.0};
-    nonlinear_case("tape 15 ips drive 6", make_tape, {{"quality", 1}, {"bump", 0}, {"drive", 6}}, tone, tol);
-    nonlinear_case("tape 15 ips drive 18", make_tape, {{"quality", 1}, {"bump", 0}, {"drive", 18}}, tone, tol);
+    nonlinear_case("tape 15 ips drive 6", make_tape, {{"quality", 1}, {"bump", 0}, {"output", 0}, {"drive", 6}}, tone, tol);
+    nonlinear_case("tape 15 ips drive 18", make_tape, {{"quality", 1}, {"bump", 0}, {"output", 0}, {"drive", 18}}, tone, tol);
     nonlinear_case("tape 7.5 ips IEC drive 12", make_tape,
                    {{"quality", 1}, {"bump", 0}, {"speed", 0}, {"eq", 1}, {"drive", 12}, {"output", -3}}, tone, tol);
-    nonlinear_case("tape 30 ips drive 24", make_tape, {{"quality", 1}, {"bump", 0}, {"speed", 2}, {"drive", 24}}, tone, tol);
+    nonlinear_case("tape 30 ips drive 24", make_tape, {{"quality", 1}, {"bump", 0}, {"output", 0}, {"speed", 2}, {"drive", 24}}, tone, tol);
 }
 
 // ---- tube ------------------------------------------------------------------------

@@ -24,8 +24,8 @@ const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
-    {"drive", "Drive", Unit::Decibel, Taper::Linear, -12.0f, 24.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
-    {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
+    {"drive", "Drive", Unit::Decibel, Taper::Linear, -12.0f, 24.0f, 6.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
+    {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 12.0f, -6.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
     {"speed", "Speed", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, false, true, "%.0f", kSpeeds, 3},
     {"eq", "EQ standard", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kEqs, 2},
     {"bump", "Head bump", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
