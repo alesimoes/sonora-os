@@ -98,6 +98,52 @@ void an_insert_says_which_neighbour_it_sits_beside() {
     CHECK(lines[2].text == "Track Vox: insert slot E = limiter (after eq)");
 }
 
+void names_are_data_not_markup_and_an_empty_one_is_numbered() {
+    const model::Snapshot at = session();
+    model::AddTrack odd;
+    odd.track = 30;
+    odd.name = "<Vox>";
+    odd.playlist = 31;
+    odd.playlist_name = "p";
+    odd.mix.input = {2};
+    model::AddTrack blank = odd;
+    blank.track = 32;
+    blank.name = "";
+    blank.playlist = 33;
+    blank.mix.input = {3};
+    model::Snapshot state = at;
+    for (const model::Operation& op : {model::Operation(odd), model::Operation(blank)}) {
+        model::Snapshot next;
+        std::string why;
+        CHECK(model::apply(state, op, next, why));
+        state = next;
+    }
+    model::TrackMix a = *state.mix.find(30);
+    a.gain_db = -2.0f;
+    model::TrackMix b = *state.mix.find(32);
+    b.gain_db = -2.0f;
+    const auto lines = build_applied_report(state, {encode(model::SetMix{a}), encode(model::SetMix{b})});
+    CHECK(lines.size() == 2);
+    if (lines.size() != 2) return;
+    CHECK(lines[0].text == "Track <Vox>: fader -2.0 dB (from 0.0 dB)");   // verbatim
+    CHECK(lines[1].text == "Track 4: fader -2.0 dB (from 0.0 dB)");
+}
+
+void routes_list_only_tracks_that_move_once() {
+    const model::Snapshot at = session();
+    // Vox already feeds bus 5; routing it there again is no change.
+    model::Snapshot state = at;
+    model::Snapshot next;
+    std::string why;
+    CHECK(model::apply(state, model::Operation(model::SetOutput{1, 5}), next, why));
+    state = next;
+    const auto lines = build_applied_report(
+        state, {encode(model::SetOutput{1, 5}), encode(model::SetOutput{3, 5}),
+                encode(model::SetOutput{3, 5})});
+    CHECK(lines.size() == 1);
+    if (lines.size() == 1) CHECK(lines[0].text == "Routed to Bus Verb: Gtr");
+}
+
 void what_cannot_be_read_is_said() {
     const model::Snapshot at = session();
     model::TrackMix ghost = *at.mix.find(1);
@@ -115,6 +161,8 @@ int main() {
     a_bus_fader_and_a_send_level_are_by_bus_and_slot();
     a_new_bus_with_sends_inserts_and_routes_reads_in_full();
     an_insert_says_which_neighbour_it_sits_beside();
+    names_are_data_not_markup_and_an_empty_one_is_numbered();
+    routes_list_only_tracks_that_move_once();
     what_cannot_be_read_is_said();
     if (failures == 0) std::printf("test_ui_applied_report: all passed\n");
     return failures == 0 ? 0 : 1;

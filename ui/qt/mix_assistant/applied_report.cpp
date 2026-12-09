@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "applied_report.h"
 
+#include <algorithm>
 #include <map>
 #include <utility>
 
@@ -30,9 +31,18 @@ struct Names {
             if (b.id == id) return &b;
         return nullptr;
     }
+    // A track without a name is "Track N", N the 1-based mixer position.
+    std::string track_name(std::size_t i) const {
+        const std::string& name = at.edit->tracks[i]->name;
+        return name.empty() ? "Track " + std::to_string(i + 1) : name;
+    }
+    std::string track_label(std::size_t i) const {
+        const std::string& name = at.edit->tracks[i]->name;
+        return name.empty() ? track_name(i) : "Track " + name;
+    }
     std::string strip(Id id) const {
         const std::size_t i = track_index(id);
-        if (i != kNoTrack) return "Track " + at.edit->tracks[i]->name;
+        if (i != kNoTrack) return track_label(i);
         if (const model::Bus* b = bus(id)) return "Bus " + b->name;
         return id == model::kMasterOutput ? "Master" : "Strip " + std::to_string(id);
     }
@@ -118,7 +128,7 @@ struct Builder {
         for (const auto& t : after.edit->tracks) {
             for (const model::Send& s : t->sends) {
                 if (s.id != op.mix.send) continue;
-                line("Track " + t->name + ": send " + slot_letter(s.slot) + " to " + n.strip(s.bus) +
+                line(n.strip(t->id) + ": send " + slot_letter(s.slot) + " to " + n.strip(s.bus) +
                          " " + change(format_db(op.mix.level_db), format_db(was->level_db)),
                      n.track_index(t->id));
             }
@@ -142,14 +152,18 @@ struct Builder {
     void set_output(const model::SetOutput& op) {
         const Names n{after};
         const std::size_t ti = n.track_index(op.strip);
+        // Only a track whose output really moves is listed.
+        const std::size_t bi = Names{before}.track_index(op.strip);
+        if (bi != kNoTrack && before.edit->tracks[bi]->output == op.output) return;
         auto it = routes.find(op.output);
         if (it == routes.end()) {
             route_order.push_back(op.output);
             it = routes.emplace(op.output, Route{}).first;
             it->second.first_track = ti;
         }
-        it->second.names.push_back(ti != kNoTrack ? after.edit->tracks[ti]->name
-                                                  : n.strip(op.strip));
+        const std::string name = ti != kNoTrack ? n.track_name(ti) : n.strip(op.strip);
+        auto& names = it->second.names;
+        if (std::find(names.begin(), names.end(), name) == names.end()) names.push_back(name);
     }
 
     // False for an operation this report has no place-wording for.

@@ -282,6 +282,7 @@ Rectangle {
                             id: appliedText
                             anchors { left: parent.left; right: selectButton.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
                             wrapMode: Text.Wrap
+                            textFormat: Text.PlainText
                             text: modelData.text
                             color: Theme.text
                             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
