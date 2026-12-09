@@ -66,7 +66,11 @@ Item {
         // The needle's pivot is below the dial, as in the instrument.
         readonly property real px: width / 2
         readonly property real py: height * 1.6
-        readonly property real arc: height * 1.25
+        // The arc is capped so the end digits fit in the dial's width: on a
+        // narrow dial the +1 +2 +3 labels would otherwise be pushed onto each other.
+        readonly property real sweepSin: Math.sin(vu.half * Math.PI / 180)
+        readonly property real arc: Math.min(height * 1.25,
+            (width / 2 - numberEdge - numberPx * 0.7 - (numberBand - 1) * sweepSin) / sweepSin)
         // The numbers get their own band outside the ticks, at least 9 px
         // tall, and the needle stops short of it so it never strikes a digit.
         readonly property real numberPx: Math.max(9, Math.round(height * 0.14))
