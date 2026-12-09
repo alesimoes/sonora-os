@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "applied_report.h"
 #include "assistant_core.h"
 #include "assistant_runner.h"
 #include "claude_status.h"
@@ -73,6 +74,10 @@ class MixAssistantModel : public QObject {
     Q_PROPERTY(int totalCount READ totalCount NOTIFY changed)
     Q_PROPERTY(QString countText READ countText NOTIFY changed)
     Q_PROPERTY(QString applyLabel READ applyLabel NOTIFY changed)
+    // What the last Apply did, by place (applied_report.h): [{text, track}],
+    // track = mixer index or -1. Kept until the next Suggest or a new session.
+    Q_PROPERTY(QVariantList appliedLines READ appliedLines NOTIFY changed)
+    Q_PROPERTY(QString appliedText READ appliedText NOTIFY changed)
     // After a stale refusal the list is kept to be read, not edited.
     Q_PROPERTY(bool listLocked READ listLocked NOTIFY changed)
 
@@ -147,6 +152,8 @@ public:
     QString countText() const;
     QString applyLabel() const;
     bool listLocked() const { return stale_; }
+    QVariantList appliedLines() const;
+    QString appliedText() const;
 
 signals:
     void openChanged();
@@ -183,6 +190,9 @@ private:
     std::string ref_style_;
     QObject* refx_ = nullptr;
     std::vector<Step> steps_;
+    // Read at Apply from the session as it was; shown once the engine says Ok.
+    std::vector<AppliedLine> applying_report_;
+    std::vector<AppliedLine> applied_;
     std::string held_;           // an apply's result, until the next Suggest
     const char* held_kind_ = "";
     QString native_note_;

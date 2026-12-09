@@ -13,6 +13,8 @@ Rectangle {
     required property QtObject assistant
     required property ShellModel shell
     property Item mover: win
+    // Where "Select" takes a report line; null in a test that has no session.
+    property QtObject session: null
 
     width: 456
     height: Math.max(480, Math.min(640, (mover.parent ? mover.parent.height : 640) - 2 * Theme.space6))
@@ -228,7 +230,7 @@ Rectangle {
         // What the window is for, while nothing has been suggested yet.
         Text {
             objectName: "assistantEmptyHelp"
-            visible: win.assistant.available && win.assistant.totalCount === 0 && !win.assistant.busy
+            visible: win.assistant.available && win.assistant.totalCount === 0 && !win.assistant.busy && win.assistant.appliedLines.length === 0
             x: Theme.space4; y: Theme.space3
             width: scroller.width - 2 * Theme.space4
             wrapMode: Text.WordWrap
@@ -254,6 +256,54 @@ Rectangle {
                 width: plan.width - 2 * Theme.space2
                 height: active && item ? item.implicitHeight : 0
                 sourceComponent: RefxPanel { refx: win.assistant.refx; shell: win.shell; width: plan.width - 2 * Theme.space2 }
+            }
+
+            // What the last Apply did, by place; stays until the next Suggest.
+            Column {
+                objectName: "assistantApplied"
+                width: parent.width
+                visible: win.assistant.appliedLines.length > 0
+                GroupHeading {
+                    label: "APPLIED"
+                    trailing: win.assistant.appliedLines.length + (win.assistant.appliedLines.length === 1 ? " change" : " changes")
+                    x: Theme.space2
+                    width: parent.width - 2 * Theme.space2
+                }
+                Repeater {
+                    model: win.assistant.appliedLines
+                    Item {
+                        required property var modelData
+                        required property int index
+                        objectName: "assistantAppliedLine_" + index
+                        x: Theme.space2
+                        width: plan.width - 2 * Theme.space2
+                        height: Math.max(appliedText.implicitHeight, 24) + Theme.space1
+                        Text {
+                            id: appliedText
+                            anchors { left: parent.left; right: selectButton.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
+                            wrapMode: Text.Wrap
+                            text: modelData.text
+                            color: Theme.text
+                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
+                        }
+                        SButton {
+                            id: selectButton
+                            objectName: "assistantAppliedSelect_" + index
+                            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+                            visible: modelData.track >= 0 && win.session !== null
+                            text: "Select"
+                            implicitWidth: 56; implicitHeight: 22
+                            onClicked: win.session.selectTrack(modelData.track)
+                        }
+                    }
+                }
+                SButton {
+                    objectName: "assistantAppliedCopy"
+                    x: Theme.space2
+                    text: "Copy report"
+                    implicitWidth: 104; implicitHeight: 24
+                    onClicked: win.shell.copyToClipboard(win.assistant.appliedText)
+                }
             }
 
             Column {

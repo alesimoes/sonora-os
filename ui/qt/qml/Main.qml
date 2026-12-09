@@ -343,6 +343,7 @@ Rectangle {
             objectName: "mixAssistantWindow"
             assistant: mixAssistant
             shell: root.shell
+            session: root.session
             mover: assistantLoader
         }
     }
