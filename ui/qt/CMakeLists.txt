@@ -114,6 +114,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/strip_silence.h src/strip_silence.cpp
   src/edit_strip_silence.cpp
   src/automation_edit.h src/automation_edit.cpp
+  src/lane_scale.h src/lane_scale.cpp
   src/edit_automation.cpp
   src/edit_comping.cpp
   src/comping_demo.h src/comping_demo.cpp
@@ -475,6 +476,11 @@ add_test(NAME ui_notification_feed COMMAND test_ui_notification_feed)
 add_executable(test_ui_nudge_value tests/test_nudge_value.cpp)
 target_link_libraries(test_ui_nudge_value PRIVATE sonora_ui_core)
 add_test(NAME ui_nudge_value COMMAND test_ui_nudge_value)
+
+# ADR-0364: the automation lane's window, grid, snap, zoom and fit.
+add_executable(test_ui_lane_scale tests/test_lane_scale.cpp)
+target_link_libraries(test_ui_lane_scale PRIVATE sonora_ui_edit)
+add_test(NAME ui_lane_scale COMMAND test_ui_lane_scale)
 
 add_executable(test_ui_keys tests/test_qt_keys.cpp)
 target_link_libraries(test_ui_keys PRIVATE sonora_ui_shell)
