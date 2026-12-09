@@ -36,13 +36,13 @@ Value insert_names(const std::vector<model::Insert>& inserts) {
 Value measurements(const TrackAnalysis* t) {
     // A track the pass could not read, or one it found silent, says so
     // rather than handing Claude a -200 dB "measurement".
-    const bool measured = t != nullptr && t->problem.empty() && t->frames > 0;
+    const bool measured = t != nullptr && t->problem.empty() && !t->silent();
     Value o = Value::object();
     o.set("measured", Value::boolean(measured));
     o.set("integrated_lufs", num(measured ? t->lufs : -200.0));
     o.set("true_peak_dbtp", num(measured ? t->true_peak_dbtp : -200.0));
     o.set("loudness_range_lu", num(0.0));
-    o.set("crest_db", num(measured && !t->silent() ? t->crest_db() : 0.0));
+    o.set("crest_db", num(measured ? t->crest_db() : 0.0));
     o.set("correlation", num(1.0));
     Value bands = Value::array();
     for (std::size_t b = 0; b < kBands; ++b) bands.push(num(0.0));

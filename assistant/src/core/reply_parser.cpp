@@ -2,6 +2,7 @@
 #include "sonora/assistant/reply_parser.h"
 
 #include <cmath>
+#include <cstdio>
 #include <cstdint>
 #include <string_view>
 
@@ -19,6 +20,9 @@ struct Ctx {
     const model::Snapshot& at;
     const model::Plan& plan;   // steps parsed so far, so two steps compose
     std::string err;
+    // Set by a step that names a track with no audio: dropped, not refused,
+    // so one such line does not throw away the rest of the reply.
+    bool skip = false;
 };
 
 bool fail(Ctx& c, std::size_t i, const std::string& why) {
@@ -70,6 +74,25 @@ bool in_bundle_track(const FeatureBundle& b, std::uint64_t id) {
     for (const auto& t : b.tracks) if (t.track_id == id) return true;
     return false;
 }
+// A track the pass found empty or silent has no level to be balanced
+// against: a gain or pan step for it is a guess dressed as a measurement.
+bool bundle_track_has_audio(const FeatureBundle& b, std::uint64_t id) {
+    for (const auto& t : b.tracks)
+        if (t.track_id == id) return t.measured.measured;
+    return false;
+}
+// What the engine measured for the track, so the operator sees the base of
+// the step next to Claude's words and not only Claude's words.
+std::string measured_basis(const FeatureBundle& b, std::uint64_t id) {
+    for (const auto& t : b.tracks) {
+        if (t.track_id != id) continue;
+        char buf[96];
+        std::snprintf(buf, sizeof buf, "Measured: %.1f LUFS, true peak %.1f dBTP.",
+                      t.measured.integrated_lufs, t.measured.true_peak_dbtp);
+        return buf;
+    }
+    return {};
+}
 bool in_bundle_send(const FeatureBundle& b, std::uint64_t id) {
     for (const auto& t : b.tracks)
         for (const auto& s : t.sends) if (s.send_id == id) return true;
@@ -84,6 +107,10 @@ bool track_step(Ctx& c, const Value& s, std::size_t i, bool gain, model::PlanSte
     std::uint64_t id = 0;
     if (!read_id(s, "track", id) || !in_bundle_track(c.bundle, id))
         return fail(c, i, "track id is not in the session description");
+    if (!bundle_track_has_audio(c.bundle, id)) {
+        c.skip = true;
+        return true;
+    }
     const model::TrackMix* base = latest<model::SetMix, model::TrackMix>(
         c.plan, &model::TrackMix::track, id);
     if (!base) base = in_snapshot<model::TrackMix>(c.at.mix.tracks, &model::TrackMix::track, id);
@@ -144,6 +171,11 @@ bool one_step(Ctx& c, const Value& s, std::size_t i, model::PlanStep& out) {
     if (!read_text(s, "title", out.title) || !read_text(s, "reason", out.reason))
         return fail(c, i, "title or reason is not text of a sane length");
     if (out.title.empty()) out.title = name;
+    std::uint64_t track_id = 0;
+    if ((name == "set_track_gain" || name == "set_track_pan") && read_id(s, "track", track_id)) {
+        if (!out.reason.empty()) out.reason += " ";
+        out.reason += measured_basis(c.bundle, track_id);
+    }
     return true;
 }
 
@@ -166,14 +198,24 @@ bool parse_reply(const std::string& body, const FeatureBundle& bundle,
     model::Plan plan;
     plan.label = "Claude: " + bundle.intent.substr(0, kMaxText);
     plan.base_revision = bundle.base_revision;
-    Ctx c{bundle, at, plan, {}};
+    Ctx c{bundle, at, plan, {}, false};
+    std::size_t skipped = 0;
     for (std::size_t i = 0; i < steps->items().size(); ++i) {
         model::PlanStep step;
         if (!one_step(c, steps->items()[i], i, step)) {
             error = c.err;
             return false;
         }
+        if (c.skip) {
+            c.skip = false;
+            ++skipped;
+            continue;
+        }
         plan.steps.push_back(std::move(step));
+    }
+    if (plan.steps.empty() && skipped > 0) {
+        error = "every step named a track with no audio";
+        return false;
     }
     const std::string problem = model::plan_problem(plan);
     if (!problem.empty()) {

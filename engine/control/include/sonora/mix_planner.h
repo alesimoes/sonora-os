@@ -106,11 +106,17 @@ struct BusStructureOptions {
 // (SetOutput). A bus of that name that exists is reused.
 class BusStructurePlanner : public model::PlanSource {
 public:
-    explicit BusStructurePlanner(BusStructureOptions options = {}) : options_(options) {}
+    // `analysis` (not owned, must outlive the planner) is what says a track
+    // has audio: a track with none is left out of a group. Null is the
+    // role-only mode of the unit tests.
+    explicit BusStructurePlanner(BusStructureOptions options = {},
+                                 const MixAnalysis* analysis = nullptr)
+        : options_(options), analysis_(analysis) {}
     bool propose(const model::Snapshot& at, model::Plan& out, std::string& error) override;
 
 private:
     BusStructureOptions options_;
+    const MixAnalysis* analysis_;
 };
 
 // A processor and its settings, by the LV2 URI and the parameter keys of our

@@ -256,6 +256,30 @@ int test_bus_structure() {
     return 0;
 }
 
+// A drum track of digital silence is not grouped or routed, and the others
+// carry the basis of the suggestion.
+int test_bus_structure_ignores_silent_tracks() {
+    Rig r;
+    const Id kick = r.add("Kick", tone(60, 0.1));
+    const Id snare = r.add("Snare", tone(200, 0.1));
+    const Id hat = r.add("Hat", [](std::size_t) { return 0.0f; });
+    CHECK(kick != 0 && snare != 0 && hat != 0);
+    MixAnalysis a;
+    std::string error;
+    CHECK(analyse_session(r.h.current(), r.dir.string(), AnalysisHooks{}, a, error));
+    BusStructurePlanner bp({}, &a);
+    Plan plan;
+    CHECK(bp.propose(r.h.current(), plan, error));
+    CHECK(plan.steps.size() == 3);   // bus + Kick + Snare, never Hat
+    for (const auto& st : plan.steps) CHECK(!mentions(st.title, "Hat"));
+    CHECK(mentions(plan.steps[1].reason, "peak"));
+    bool noted = false;
+    for (const PlanNote& n : plan.notes)
+        noted = noted || (n.subject == "Track Hat" && mentions(n.text, "no audio"));
+    CHECK(noted);
+    return 0;
+}
+
 int test_kick_and_bass() {
     Rig r;
     const Id kick = r.add("Kick", bursts(60, 0.8, 4800, 24000));
@@ -518,6 +542,7 @@ int main() {
     if (test_gain_staging_limits() != 0) return 1;
     if (test_roles() != 0) return 1;
     if (test_bus_structure() != 0) return 1;
+    if (test_bus_structure_ignores_silent_tracks() != 0) return 1;
     if (test_kick_and_bass() != 0) return 1;
     if (test_parallel_drums_and_all() != 0) return 1;
     if (test_stale_plan_refused() != 0) return 1;
