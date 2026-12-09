@@ -35,6 +35,14 @@ double distance_to(const QRectF& r, double x, double y) {
     return std::hypot(dx, dy);
 }
 
+// Repeater delegates hang under the dial as visual items, not as QObject children.
+void collect(QQuickItem* item, const QString& name, QList<QQuickItem*>& out) {
+    for (QQuickItem* c : item->childItems()) {
+        if (c->objectName() == name) out.append(c);
+        collect(c, name, out);
+    }
+}
+
 int at_size(QQmlEngine& engine, int w, int h) {
     QQmlComponent comp(&engine, QUrl(QStringLiteral("qrc:/sonora/qml/FaceVu.qml")));
     QVariantMap props{{"width", w}, {"height", h}, {"valid", true}, {"value", 0.0}};
@@ -45,7 +53,8 @@ int at_size(QQmlEngine& engine, int w, int h) {
     QQuickItem* dial = root->findChild<QQuickItem*>(QStringLiteral("faceVuDial"));
     QQuickItem* needle = root->findChild<QQuickItem*>(QStringLiteral("faceVuNeedle"));
     CHECK(dial != nullptr && needle != nullptr);
-    const auto numbers = dial->findChildren<QQuickItem*>(QStringLiteral("faceVuNumber"));
+    QList<QQuickItem*> numbers;
+    collect(dial, QStringLiteral("faceVuNumber"), numbers);
     CHECK(numbers.size() == 9);
     const QRectF inside(0, 0, dial->width(), dial->height());
     const double px = dial->property("px").toDouble();
