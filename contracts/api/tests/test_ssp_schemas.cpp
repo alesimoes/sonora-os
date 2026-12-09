@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "sonora/api/agent_policy.h"
+#include "sonora/api/ssp_file_name.h"
 #include "sonora/json/json.h"
 #include "sonora/command.h"
 
@@ -309,7 +310,7 @@ void check_coverage(const fs::path& dir) {
         }
         if (tool == nullptr) continue;
         Value ts;
-        if (!load(dir / (tool->text() + ".schema.json"), ts)) {
+        if (!load(dir / (sonora::api::ssp_file_stem(tool->text()) + ".schema.json"), ts)) {
             ++failures;
             continue;
         }
@@ -344,6 +345,13 @@ int main(int argc, char** argv) {
         return 2;
     }
     const fs::path dir = argv[1];
+    // A Windows device name before the first dot moves the file, never the id.
+    CHECK(sonora::api::ssp_file_stem("aux.add") == "_aux.add");
+    CHECK(sonora::api::ssp_file_stem("AUX.add") == "_AUX.add");
+    CHECK(sonora::api::ssp_file_stem("com1.x") == "_com1.x");
+    CHECK(sonora::api::ssp_file_stem("bus.add") == "bus.add");
+    CHECK(sonora::api::ssp_file_stem("auxiliary.add") == "auxiliary.add");
+    CHECK(sonora::api::ssp_file_stem("com10.x") == "com10.x");
     std::vector<fs::path> schemas;
     for (const auto& e : fs::directory_iterator(dir)) {
         const std::string n = e.path().filename().string();
@@ -356,14 +364,21 @@ int main(int argc, char** argv) {
     CHECK(schemas.size() >= 38);
     bool begin_seen = false, bus_add_seen = false;
     for (const fs::path& p : schemas) {
+        // The id is the title; the file is named by ssp_file_stem (a Windows
+        // device name such as aux gets a leading underscore).
         const std::string file = p.filename().string();
-        const std::string name = file.substr(0, file.size() - 12);
+        const std::string stem = file.substr(0, file.size() - 12);
         Value schema, good, bad;
         CHECK(load(p, schema));
+        const std::string name = schema.find("title") ? schema.find("title")->text() : "";
         CHECK(keywords_known(schema, name));
-        CHECK(schema.find("title") != nullptr && schema.find("title")->text() == name);
-        CHECK(load(dir / "examples" / (name + ".valid.json"), good));
-        CHECK(load(dir / "examples" / (name + ".invalid.json"), bad));
+        if (sonora::api::ssp_file_stem(name) != stem) {
+            std::fprintf(stderr, "%s: file name is not ssp_file_stem(\"%s\")\n", file.c_str(),
+                         name.c_str());
+            ++failures;
+        }
+        CHECK(load(dir / "examples" / (stem + ".valid.json"), good));
+        CHECK(load(dir / "examples" / (stem + ".invalid.json"), bad));
         if (!valid(schema, good)) {
             std::fprintf(stderr, "%s: the valid example is refused\n", name.c_str());
             ++failures;

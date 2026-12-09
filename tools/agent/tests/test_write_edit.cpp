@@ -20,6 +20,7 @@
 #include "../ssp/write_edit.h"
 #include "../ssp/write_edit_staged.h"
 #include "fakes.h"
+#include "sonora/api/ssp_file_name.h"
 #include "sonora/api/fake_agent_session.h"
 #include "sonora/model/history.h"
 #include "sonora/model/op_codec.h"
@@ -194,7 +195,7 @@ int test_every_tool_has_valid_and_invalid_examples() {
     CHECK(tools.size() == ssp::edit_tool_names().size() && tools.size() == 9);
     for (const ssp::ToolSpec& t : tools) {
         CHECK(t.kind == "write" && !t.ops.empty());
-        const std::string dir = std::string(SSP_SCHEMA_DIR) + "/examples/" + t.name;
+        const std::string dir = std::string(SSP_SCHEMA_DIR) + "/examples/" + sonora::api::ssp_file_stem(t.name);
         const Value good = testing::parse_or_null(read_file(dir + ".valid.json"));
         const Value bad = testing::parse_or_null(read_file(dir + ".invalid.json"));
         std::string why;

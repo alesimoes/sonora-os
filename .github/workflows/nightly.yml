@@ -320,12 +320,24 @@ jobs:
         run: tools/build-ui.sh
 
   tsan:
-    name: Thread sanitizer
+    name: Thread sanitizer (${{ matrix.shard }})
     # GCC 14's TSan in the engine job's trixie image. Its own job, with its own
     # disk and clock: with ASan in the same job the pair outgrew 50 minutes
-    # (run 43410829248, 2026-11-13).
+    # (run 43410829248, 2026-11-13). The analysis suites grew to an hour of
+    # test time under TSan on their own (analyze_tonematch_neural_command
+    # 24 min, analyze_master_search_1 19 min, run 48076319013, 2026-12-08),
+    # so they run in a shard of their own: the two shards' filters together
+    # are the one test set this job always ran.
     runs-on: ubuntu-24.04
     timeout-minutes: 50
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: analysis
+            tests: '-R "^analyze_"'
+          - shard: rest
+            tests: '-E "^(dsp|native|analyze)_"'
     steps:
       - uses: actions/checkout@v4
 
@@ -342,7 +354,7 @@ jobs:
           mkdir -p .ccache
           docker run -d --name build --ulimit memlock=-1:-1 \
             -e CCACHE_DIR=/src/.ccache -e CCACHE_BASEDIR=/src \
-            -e CCACHE_MAXSIZE=1G \
+            -e CCACHE_MAXSIZE=3G \
             -v "$PWD:/src" -w /src sonora-build:trixie sleep infinity
           docker exec build c++ --version
 
@@ -361,7 +373,9 @@ jobs:
       # ccache hashes the compiler, flags and preprocessed source; each job has
       # its own cache key so one sanitizer's objects never evict the other's.
       # Only the save step writes it (always, so a cancelled build still keeps
-      # what it compiled); restore-keys picks the newest.
+      # what it compiled); restore-keys picks the newest. 1G held half the
+      # tree: run 48076319013 hit 49% with 4776 cleanups (TSan) and ASan's
+      # build ran out of its 60 minutes at 96%. 3G with -g1 holds it all.
       - name: Restore the compiler cache
         uses: actions/cache/restore@v4
         with:
@@ -374,12 +388,15 @@ jobs:
       # thing that reliably catches a wrong memory ordering. Newer kernels
       # randomise more address bits than TSan's shadow mapping expects, hence
       # the vm.mmap_rnd_bits pin above.
+      # -g1 (line tables and function names) is all a sanitizer report
+      # symbolises; full -g only added variable info nobody reads in CI and
+      # made each object several times larger (the cache, the disk, the link).
       - name: Build with TSan
         run: |
           docker exec build bash -ec '
             cmake -S . -B build-tsan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-              -DCMAKE_CXX_FLAGS="-fsanitize=thread -g"
+              -DCMAKE_CXX_FLAGS="-fsanitize=thread -g1"
             cmake --build build-tsan -j"$(nproc)"
             ccache -s'
 
@@ -390,29 +407,41 @@ jobs:
         # out (ASan and UBSan below run them).
         run: >-
           docker exec build bash -c
-          'ctest --test-dir build-tsan --output-on-failure -j"$(nproc)" -E "^(dsp|native)_"'
+          'ctest --test-dir build-tsan --output-on-failure -j"$(nproc)" ${{ matrix.tests }}'
 
       # Except the format adapter, which is concurrent: a VST3 host sets
       # parameters from its main thread while process() runs. These drive
       # the Bridge and every bundle binary from two threads.
       - name: Run the native format tests under TSan
+        if: matrix.shard == 'rest'
         run: >-
           docker exec build bash -c
           'ctest --test-dir build-tsan --output-on-failure -j"$(nproc)" -R "^native_format"'
 
+      # Both shards build the same tree; one save keeps one entry per
+      # sanitizer in the repository's cache quota.
       - name: Save the compiler cache
-        if: always()
+        if: always() && matrix.shard == 'rest'
         uses: actions/cache/save@v4
         with:
           path: .ccache
           key: ccache-tsan-${{ github.sha }}
 
   asan:
-    name: Address and undefined-behaviour sanitizers
+    name: Address and undefined-behaviour sanitizers (${{ matrix.shard }})
     # GCC 14's ASan and UBSan in the engine job's trixie image, apart from TSan
     # (one instrumented tree per runner: no tree to delete, a clock each).
+    # Two shards as TSan's; together they run every test, as before.
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: analysis
+            tests: '-R "^analyze_"'
+          - shard: rest
+            tests: '-E "^analyze_"'
     steps:
       - uses: actions/checkout@v4
 
@@ -429,7 +458,7 @@ jobs:
           mkdir -p .ccache
           docker run -d --name build --ulimit memlock=-1:-1 \
             -e CCACHE_DIR=/src/.ccache -e CCACHE_BASEDIR=/src \
-            -e CCACHE_MAXSIZE=1G \
+            -e CCACHE_MAXSIZE=3G \
             -v "$PWD:/src" -w /src sonora-build:trixie sleep infinity
           docker exec build c++ --version
 
@@ -448,7 +477,9 @@ jobs:
       # ccache hashes the compiler, flags and preprocessed source; each job has
       # its own cache key so one sanitizer's objects never evict the other's.
       # Only the save step writes it (always, so a cancelled build still keeps
-      # what it compiled); restore-keys picks the newest.
+      # what it compiled); restore-keys picks the newest. 1G held half the
+      # tree: run 48076319013 hit 49% with 4776 cleanups (TSan) and ASan's
+      # build ran out of its 60 minutes at 96%. 3G with -g1 holds it all.
       - name: Restore the compiler cache
         uses: actions/cache/restore@v4
         with:
@@ -456,29 +487,32 @@ jobs:
           key: ccache-asan-${{ github.sha }}
           restore-keys: ccache-asan-
 
+      # -g1: see the TSan job.
       - name: Build with ASan and UBSan
         run: |
           docker exec build bash -ec '
             cmake -S . -B build-asan -DCMAKE_BUILD_TYPE=RelWithDebInfo \
               -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
-              -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+              -DCMAKE_CXX_FLAGS="-fsanitize=address,undefined -fno-omit-frame-pointer -g1"
             cmake --build build-asan -j"$(nproc)"
             ccache -s'
 
       - name: Run under ASan and UBSan
         run: >-
           docker exec -e SONORA_DSP_QUICK=1 build bash -c
-          'ctest --test-dir build-asan --output-on-failure -j"$(nproc)"'
+          'ctest --test-dir build-asan --output-on-failure -j"$(nproc)" ${{ matrix.tests }}'
 
+      # Both shards build the same tree; one save keeps one entry per
+      # sanitizer in the repository's cache quota.
       - name: Save the compiler cache
-        if: always()
+        if: always() && matrix.shard == 'rest'
         uses: actions/cache/save@v4
         with:
           path: .ccache
           key: ccache-asan-${{ github.sha }}
 
   rtsan:
-    name: RealtimeSanitizer over the SONORA_RT call graph
+    name: RealtimeSanitizer over the SONORA_RT call graph (${{ matrix.shard }})
     # Its own build: -fsanitize=realtime cannot be combined with ASan or
     # TSan, and needs Clang 20 or later (clang-22 from trixie main, in
     # tools/Dockerfile.rtsan). Every SONORA_RT function is
@@ -494,8 +528,21 @@ jobs:
     # jackd2 (dummy driver) and PipeWire (pipewire-jack, the shipped pin):
     # a canary that must be reported, the backend conformance suite and a
     # recorded take.
+    # Two shards as the TSan job's (the analysis suites were 3200 s of the
+    # test time, run 48076319013); the live JACK/PipeWire run is the rest
+    # shard's. Together the filters run every test, as before.
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - shard: analysis
+            filter: '-R'
+            live: '0'
+          - shard: rest
+            filter: '-E'
+            live: '1'
     steps:
       - uses: actions/checkout@v4
 
@@ -513,7 +560,8 @@ jobs:
       - name: Build with clang-22 -fsanitize=realtime and run every test under RTSan
         env:
           SONORA_RTSAN_IMAGE_BUILT: "1"
-        run: tools/build-rtsan.sh
+          SONORA_RTSAN_LIVE: ${{ matrix.live }}
+        run: tools/build-rtsan.sh ${{ matrix.filter }} '^analyze_'
 
   record:
     name: Records audio against PipeWire
@@ -676,7 +724,7 @@ jobs:
             flags: ""
             type: Release
           - build: asan
-            flags: "-fsanitize=address,undefined -fno-omit-frame-pointer -g"
+            flags: "-fsanitize=address,undefined -fno-omit-frame-pointer -g1"
             type: RelWithDebInfo
     steps:
       - uses: actions/checkout@v4
@@ -698,6 +746,16 @@ jobs:
           docker run -d --name build --ulimit memlock=-1:-1 \
             -v "$PWD:/src" -w /src sonora-build:trixie sleep infinity
           docker exec build c++ --version
+
+      # The ASan tree's link died with "No space left on device" (run
+      # 48076319013): the same unused SDKs the sanitizer jobs remove, and
+      # -g1 above (line tables, all a report symbolises) for smaller objects.
+      - name: Free runner disk
+        run: |
+          df -h /
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc \
+            /usr/local/.ghcup /opt/hostedtoolcache/CodeQL
+          df -h /
 
       # A kernel setting, so made on the host; it holds in the container.
       - name: Make ASLR compatible with the sanitizers

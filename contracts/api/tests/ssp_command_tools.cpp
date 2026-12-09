@@ -10,6 +10,7 @@
 #include <iterator>
 
 #include "sonora/api/agent_policy.h"
+#include "sonora/api/ssp_file_name.h"
 
 namespace sonora::api::ssptools {
 
@@ -128,10 +129,10 @@ std::vector<GeneratedFile> generate_command_tools() {
     std::vector<GeneratedFile> files;
     for (const CommandSpec& c : command_catalog()) {
         if (!is_generated(c.id)) continue;
-        const std::string id = c.id;
-        files.push_back({id + ".schema.json", schema_text(c)});
-        files.push_back({"examples/" + id + ".valid.json", example_text(c, true)});
-        files.push_back({"examples/" + id + ".invalid.json", example_text(c, false)});
+        const std::string stem = sonora::api::ssp_file_stem(c.id);
+        files.push_back({stem + ".schema.json", schema_text(c)});
+        files.push_back({"examples/" + stem + ".valid.json", example_text(c, true)});
+        files.push_back({"examples/" + stem + ".invalid.json", example_text(c, false)});
     }
     return files;
 }

@@ -24,6 +24,7 @@
 
 #include "sonora/api/agent_policy.h"
 #include "sonora/api/messages.h"
+#include "sonora/api/ssp_file_name.h"
 #include "sonora/api/wire.h"
 #include "sonora/command.h"
 #include "sonora/json/json.h"
@@ -265,12 +266,13 @@ bool lists(const Value* arr, const std::string& what) {
 // are the row's, when it is one.
 void check_tool(const fs::path& dir, const Row& r) {
     Value schema, good, bad;
-    if (!load(dir / (r.tool + ".schema.json"), schema)) {
+    const std::string stem = sonora::api::ssp_file_stem(r.tool);
+    if (!load(dir / (stem + ".schema.json"), schema)) {
         ++failures;
         return;
     }
-    CHECK(load(dir / "examples" / (r.tool + ".valid.json"), good));
-    CHECK(load(dir / "examples" / (r.tool + ".invalid.json"), bad));
+    CHECK(load(dir / "examples" / (stem + ".valid.json"), good));
+    CHECK(load(dir / "examples" / (stem + ".invalid.json"), bad));
     const Value* a = schema.find("annotations");
     bool ro = false, destructive = false, idem = false, open_world = true;
     const bool ok = a != nullptr && bool_hint(*a, "readOnlyHint", ro) &&
