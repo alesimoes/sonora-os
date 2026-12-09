@@ -17,6 +17,9 @@
 //   then "over as much as several seconds", slower after longer or
 //   heavier reduction; a "feed-back style" side chain; "flat" side-chain
 //   response at the factory setting of the pre-emphasis control.
+// - [M2] The reissue manual of the twin-cell version: attack "approximately
+//   10 milliseconds", program and frequency dependent; the tail "1 second
+//   to 15 seconds"; "a minute or two" of pre-roll saturates the cell.
 // - [EL] The brightness law of AC powder electroluminescence,
 //   B = B0 exp(-b / sqrt(V)): G. F. Alfrey and J. B. Taylor, Proc. Phys.
 //   Soc. B 68 (1955) 775; P. Zalm, Philips Res. Rep. 11 (1956) 353-451.
@@ -62,27 +65,42 @@
 //
 // The cell (OptoCell): the EL panel's light follows [EL] on the
 // instantaneous drive voltage (the panel emits on each half cycle, which
-// a cycle average of [EL] on |v| represents; its phosphor persistence is
-// left out, no published figure for this panel having been found). The
-// photoconductor [PC], in units where n = 1 is a conductance of 1 / 400
-// Ohm:
+// a cycle average of [EL] on |v| represents), through the phosphor's
+// persistence, a first-order lag of panel_tau ([EL]: ZnS:Cu powder panels
+// glow on for milliseconds after their excitation; Zalm 1956, and
+// H. F. Ivey, *Electroluminescence and Related Effects*, Academic Press,
+// 1963, ch. 4). The photoconductor [PC], in units where n = 1 is a
+// conductance of 1 / 400 Ohm:
+//   dL/dt  = (L_EL(v) - L) / panel_tau
 //   dn/dt  = k L - n / tau_r - B n^2 - sum_i c_i n (1 - m_i) + sum_i (N_i / tau_i) m_i
-//   dm_i/dt = (c_i n (1 - m_i) - (N_i / tau_i) m_i) / N_i,   i = 1, 2
+//   dm_i/dt = (c_i n (1 - m_i) - (N_i / tau_i) m_i) / N_i,   i = 1, 2, 3
 // n: free carriers; m_i: the occupancy of trap level i (density N_i,
 // capture rate c_i, thermal emission time tau_i). Conductance
-// Gdark + n / 400 Ohm.
+// Gdark + n / 400 Ohm. Trap 3 is deep and dense: it fills over a minute
+// or two of reduction (faster the deeper the reduction, as its capture
+// goes with n) and its emission then holds the tail up for seconds: the
+// "minute or two" of pre-roll that saturates the cell [M2].
 //
 // Which values come from where. Every circuit value is [M]'s. The cell's
 // constants are not published for this cell: they are physical quantities
-// set so the circuit meets [M]'s published behaviour, and each is held to
-// it by the processor's suite (plugins/native/opto/tests/suite.cpp):
-// - tau_r and the two trap levels: 50 % release in 40-80 ms and 90 %
-//   release in 0.5-5 s, longer after longer and deeper reduction;
+// set so the circuit meets the published behaviour (the table in
+// brain/research/as-2a-reference-timings.md; P = published), and each is
+// held to it by the processor's suite (plugins/native/opto/tests/suite.cpp):
+// - panel_tau: the 63 % attack averaging about 10 ms over 3 to 20 dB
+//   steps (P: [M2] "approximately 10 milliseconds", program and frequency
+//   dependent); without it the loop reached 63 % in 1.7-2.2 ms at 10-20 dB;
+// - tau_r and traps 1 and 2: 50 % release in 40-80 ms (P: [M]) and 90 %
+//   in 0.5-5 s after short reduction (P: [M]);
+// - trap 3: the 90 % release lengthening for a minute or two of hold
+//   (P: [M2]) to under 15 s (P: [M2], "1 second to 15 seconds");
 // - el_b = 55 V^1/2 is in the range of [EL]'s fits for ZnS:Cu panels;
 //   el_gain and drive_limit_v: the deepest reduction is [M]'s 40 dB;
 // - amp_gain: at full peak reduction, reduction starts near -40 dBFS.
-// The research note lists them as fitted, with what would replace each
-// (the owner's hardware; the CC BY 4.0 recordings of an original unit).
+// The owner's schematic (private) puts no resistor-capacitor product near
+// these times in the side chain (its coupling into the panel is a fraction
+// of a millisecond), so the times are the cell's, as here. The research
+// notes list them as fitted, with what would replace each (the owner's
+// hardware; the CC BY 4.0 recordings of an original unit).
 //
 // Integration: one forward-Euler step per sample from the old state, the
 // light taken as the midpoint value of its step and the conductance the
@@ -110,14 +128,20 @@ struct OptoCellParams {
     // [EL]: brightness exp(-el_b / sqrt(|v|)), v in volts at the panel.
     double el_b = 55.0;
     // Carrier generation per unit of light, 1/s (n units).
-    double el_gain = 2600.0;
+    double el_gain = 3000.0;
     // [PC]: linear recombination time, s; bimolecular coefficient, 1/s.
-    double tau_r = 0.047;
+    double tau_r = 0.038;
     double bimolecular = 5.0;
-    // Trap level 1 (shallow, fast) and 2 (deeper, slow): capture rate
-    // (1/s), density (n units), thermal emission time (s).
-    double trap1_capture = 4.0, trap1_density = 0.3, trap1_tau = 1.0;
+    // Trap levels 1 (shallow, fast), 2 (deeper, slow) and 3 (deep: the
+    // long memory, filling over a minute or two of reduction and emptying
+    // over tens of seconds): capture rate (1/s), density (n units),
+    // thermal emission time (s).
+    double trap1_capture = 6.0, trap1_density = 0.5, trap1_tau = 1.0;
     double trap2_capture = 1.0, trap2_density = 1.0, trap2_tau = 8.0;
+    double trap3_capture = 2.5, trap3_density = 7.0, trap3_tau = 100.0;
+    // [EL] persistence: the panel's light follows its excitation through a
+    // first-order lag, s (0: none, the light is instantaneous).
+    double panel_tau = 0.014;
     // Conductance per unit n, and in the dark, siemens.
     double unit_conductance = 1.0 / 400.0;
     double dark_conductance = 1.0 / 5.0e6;
@@ -136,13 +160,18 @@ public:
     // One sample of the photoconductor under `generation` (k L, 1/s).
     void tick(double generation) noexcept SONORA_RT;
     // Light from the drive voltage and one sample.
-    void drive(double drive_v) noexcept SONORA_RT { tick(p_.el_gain * light(drive_v)); }
+    // Light from the drive voltage, through the panel's persistence, and
+    // one sample.
+    void drive(double drive_v) noexcept SONORA_RT;
 
     double conductance() const noexcept { return p_.dark_conductance + p_.unit_conductance * nx_; }
     // The free carriers at the next audio sample.
     double carriers() const noexcept { return nx_; }
     double trap1() const noexcept { return m1_; }
     double trap2() const noexcept { return m2_; }
+    double trap3() const noexcept { return m3_; }
+    // The panel's light after its persistence, relative units.
+    double panel() const noexcept { return l_; }
     const OptoCellParams& params() const noexcept { return p_; }
 
     // The free carriers held by a constant generation once the traps are
@@ -153,8 +182,10 @@ private:
     OptoCellParams p_;
     double dt_ = 1.0 / 48000.0;
     double inv_tau_r_ = 0.0, e1_ = 0.0, e2_ = 0.0, k1_ = 0.0, k2_ = 0.0, inv_t1_ = 0.0, inv_t2_ = 0.0;
+    double e3_ = 0.0, k3_ = 0.0, inv_t3_ = 0.0;
+    double panel_a_ = 1.0;
     double floor_v_ = 0.0;
-    double n_ = 0.0, nx_ = 0.0, m1_ = 0.0, m2_ = 0.0;
+    double n_ = 0.0, nx_ = 0.0, m1_ = 0.0, m2_ = 0.0, m3_ = 0.0, l_ = 0.0;
 };
 
 // [M] Fig. 5 and Fig. 6, ohms, farads and volts.

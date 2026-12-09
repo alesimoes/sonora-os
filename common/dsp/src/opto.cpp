@@ -21,11 +21,17 @@ void OptoCell::prepare(double sample_rate, const OptoCellParams& p) noexcept {
     k2_ = p.trap2_capture / p.trap2_density;
     inv_t1_ = 1.0 / p.trap1_tau;
     inv_t2_ = 1.0 / p.trap2_tau;
+    e3_ = p.trap3_density / p.trap3_tau;
+    k3_ = p.trap3_capture / p.trap3_density;
+    inv_t3_ = 1.0 / p.trap3_tau;
+    // The lag's step response sampled exactly (impulse invariance of a
+    // first-order section), so its time constant is the same at every rate.
+    panel_a_ = p.panel_tau > 0.0 ? 1.0 - std::exp(-1.0 / (sample_rate * p.panel_tau)) : 1.0;
     floor_v_ = p.el_b * p.el_b * (1.0 / (700.0 * 700.0));
     reset();
 }
 
-void OptoCell::reset() noexcept { n_ = nx_ = m1_ = m2_ = 0.0; }
+void OptoCell::reset() noexcept { n_ = nx_ = m1_ = m2_ = m3_ = l_ = 0.0; }
 
 double OptoCell::light(double drive_v) const noexcept {
     const double a = std::fabs(drive_v);
@@ -39,7 +45,7 @@ double OptoCell::light(double drive_v) const noexcept {
 
 void OptoCell::tick(double generation) noexcept {
     const double dt = dt_;
-    const double n_old = n_, m1 = m1_, m2 = m2_;
+    const double n_old = n_, m1 = m1_, m2 = m2_, m3 = m3_;
     // The panel gives at most el_gain (its light is at most 1); bounding it
     // here bounds the carriers for any caller (steady_carriers(el_gain),
     // about 22), which is what keeps the explicit steps below stable.
@@ -47,14 +53,14 @@ void OptoCell::tick(double generation) noexcept {
     // Every state one forward-Euler step from the same old state: no
     // division, and the traps off the sample-to-sample chain. The fastest
     // rate any state reaches is trap 1's occupancy, k1 n + 1 / tau_1,
-    // about 290 /s at the carriers' bound (the carriers' own, 1 / tau_r +
-    // B n + c1 + c2, is about 136 /s): under 0.007 of a step at 44.1 kHz,
+    // about 270 /s at the carriers' bound (the carriers' own, 1 / tau_r +
+    // B n + c1 + c2 + c3, is about 146 /s): under 0.007 of a step at 44.1 kHz,
     // where the step is stable and positive. Against ngspice's trapezoidal
     // solution (the SPICE reference) at 44.1 kHz: 0.10 dB at worst, in the
     // first millisecond of a 30 dB attack; 0.033 dB or less elsewhere.
     const double loss = inv_tau_r_ + p_.bimolecular * n_old + p_.trap1_capture * (1.0 - m1) +
-                        p_.trap2_capture * (1.0 - m2);
-    n_ = n_old + dt * (g + e1_ * m1 + e2_ * m2 - loss * n_old);
+                        p_.trap2_capture * (1.0 - m2) + p_.trap3_capture * (1.0 - m3);
+    n_ = n_old + dt * (g + e1_ * m1 + e2_ * m2 + e3_ * m3 - loss * n_old);
     // The light of sample k is the midpoint value of the step from
     // t_k - dt/2 to t_k + dt/2, so n_ is the state half a sample before the
     // next audio sample; the conductance that sample sees is extrapolated
@@ -65,6 +71,23 @@ void OptoCell::tick(double generation) noexcept {
     nx_ = clamp(n_ + 0.5 * (n_ - n_old), 0.5 * n_, 1.5 * n_);
     m1_ = clamp(m1 + dt * (k1_ * n_old * (1.0 - m1) - inv_t1_ * m1), 0.0, 1.0);
     m2_ = clamp(m2 + dt * (k2_ * n_old * (1.0 - m2) - inv_t2_ * m2), 0.0, 1.0);
+    m3_ = clamp(m3 + dt * (k3_ * n_old * (1.0 - m3) - inv_t3_ * m3), 0.0, 1.0);
+}
+
+void OptoCell::drive(double drive_v) noexcept {
+    // The step's generation is the lag's mean over the step (the average of
+    // its two ends), matching the midpoint convention tick() uses for the
+    // light. Below the floor the lag decays to exactly 0 through the flush
+    // light() gives, so it leaves no subnormal it does not share with n.
+    if (!(p_.panel_tau > 0.0)) {
+        l_ = light(drive_v);
+        tick(p_.el_gain * l_);
+        return;
+    }
+    const double l_old = l_;
+    l_ += panel_a_ * (light(drive_v) - l_old);
+    if (!(l_ > 1e-300)) l_ = 0.0;
+    tick(p_.el_gain * 0.5 * (l_old + l_));
 }
 
 double OptoCell::steady_carriers(double generation, const OptoCellParams& p) noexcept {
