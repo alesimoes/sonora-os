@@ -401,6 +401,13 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"automation.thin", CommandTarget::None,
          "Thin the selected automation range to the fewest breakpoints that keep its shape",
          false, CommandDomain::Interface},
+        {"automation.dip", CommandTarget::None,
+         "Automation Dip: lower or raise the volume of every selected track across the range, "
+         "relative to its automation (ADR-0363)",
+         false, CommandDomain::Interface},
+        {"automation.dip.repeat", CommandTarget::None,
+         "Repeat the last Automation Dip on the current range",
+         false, CommandDomain::Interface},
         {"automation.toggle_follows_edit", CommandTarget::None,
          "Automation Follows Edit: a region moved or cleared takes its automation along",
          false, CommandDomain::Interface},

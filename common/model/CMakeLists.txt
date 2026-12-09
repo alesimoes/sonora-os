@@ -27,6 +27,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_group.cpp
   src/apply_midi.cpp
   src/arrangement.cpp
+  src/automation_dip.cpp
   src/comping.cpp
   src/groups.cpp
   src/history.cpp
@@ -322,6 +323,11 @@ add_test(NAME model_stereo_pair COMMAND test_model_stereo_pair)
 add_executable(test_model_stereo_combine tests/test_stereo_combine.cpp)
 target_link_libraries(test_model_stereo_combine PRIVATE sonora_model_audited)
 add_test(NAME model_stereo_combine COMMAND test_model_stereo_combine)
+
+# The Automation Dip planner's contract (ADR-0363 section 1): refusals.
+add_executable(test_model_automation_dip tests/test_automation_dip.cpp)
+target_link_libraries(test_model_automation_dip PRIVATE sonora_model_audited)
+add_test(NAME model_automation_dip COMMAND test_model_automation_dip)
 
 # A track's input interface (ADR-0289, session format 32).
 add_executable(test_model_input_unit tests/test_input_unit.cpp)

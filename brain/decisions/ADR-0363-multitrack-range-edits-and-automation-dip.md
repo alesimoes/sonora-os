@@ -1,6 +1,6 @@
 # ADR-0363: Multitrack range edits and the automation dip
 
-Status: Proposed (architect, 2026-12-09; plan `planning/plans/ui.multitrack_range_edits.md`)
+Status: Accepted (contract PR, 2026-12-09: `automation.dip`, `automation.dip.repeat`, `automation_dip.h`; proposed by the architect, plan `planning/plans/ui.multitrack_range_edits.md`). `range_targets` stays in the UI (§3, plan §6): it reads the UI's `Selection`, which `common/model` cannot see.
 
 ## Summary
 

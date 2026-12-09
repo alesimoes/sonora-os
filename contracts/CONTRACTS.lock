@@ -1,6 +1,7 @@
 # Hash of every contract file (ADR-0007 §6). Regenerate with
 # tools/contracts-lock.sh --update; see the header of that script.
 e136f97020af5ed320f3e680891c7c1c1393086c4a0540cad29444d70088ff69  common/model/include/sonora/model/arrangement.h
+3de953d09413d2971e155e9d635ba17beb494029fa8ded9786dca6a00126ca85  common/model/include/sonora/model/automation_dip.h
 8b0ce84ec361a739a5ab4ba411e679df0e4a533661a54f1d9ac6a5950c0d368e  common/model/include/sonora/model/click_bus.h
 31de626e895cdb7228f774cad6dddde97ad28a6c692ee911c9d5f04ffa8cb1da  common/model/include/sonora/model/click_strip_edit.h
 fcc7e04a999a86141b190fa6f662bfcb2f19307c7361e0d9094e1bcaa2ab7a1e  common/model/include/sonora/model/comping.h
@@ -77,7 +78,7 @@ f8445390e85e5c8d4eee235d59f81327fd93c99fa6161bf2bb4b3ed50e290a4b  contracts/api/
 6522ccc446933c0b9e6f3b74806ecd067617409da5dd36551f13c9ce58c08704  contracts/api/include/sonora/api/unused_media.h
 6ec1e7da93d025edd472ef11d8c7fdfcdf8968c6b0a7f42d241010716d72688a  contracts/api/include/sonora/api/varispeed.h
 a049a0a52f22fb08158fc89f787b3459eddacc7624a0c0e63eac8b86634d045a  contracts/api/include/sonora/api/wire.h
-5f20a2c7084e5e70a94c3361dce8fe015943f00521fcdaccd233d92bacdcface  contracts/api/include/sonora/command.h
+a8cb808f28c591911ff939b22561d70d8e33b5c463b26f4374dff713a3b718df  contracts/api/include/sonora/command.h
 a5e52a92244a8c71d22c29ce15a791cda1f4a938b87c87a92e911d55161a896a  contracts/api/testing/include/sonora/api/fake_agent_session.h
 6b334d800c546c6010e92b573627607cca0feaaafddef65a8018d77e55049d15  contracts/api/testing/include/sonora/api/fake_engine.h
 de62730df6785e33bd79ed7b77ec24779705aaabd40b3a1dcfd7df7e66941418  contracts/api/testing/include/sonora/api/fake_engine_settings.h

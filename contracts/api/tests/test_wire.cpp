@@ -699,6 +699,7 @@ void domains() {
                                id.rfind("tempo.", 0) == 0 ||
                                id == "app.quit" || id == "automation.thin" ||
                                id == "automation.write_selection" || id == "automation.snapshot" ||
+                               id == "automation.dip" || id == "automation.dip.repeat" ||
                                id == "window.event_list" ||
                                id == "track.height" || id.rfind("track.height_", 0) == 0 ||
                                id == "track.hide" ||

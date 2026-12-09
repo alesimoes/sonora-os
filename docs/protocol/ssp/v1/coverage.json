@@ -525,6 +525,18 @@
       "tool": "audio.elastic"
     },
     {
+      "id": "automation.dip",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+    },
+    {
+      "id": "automation.dip.repeat",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+    },
+    {
       "id": "automation.snapshot",
       "source": "command",
       "excluded": "view_only",
