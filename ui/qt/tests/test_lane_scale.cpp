@@ -39,7 +39,7 @@ static void mapping() {
     // a window smaller than the value: the value is out, the centre is not moved
     LaneScale small = s;
     small.span = LaneSpan::Db3;
-    CHECK(near(small.position(-2.0f), 0.5f) && small.outside(0.0f) == 1);
+    CHECK(near(small.position(-2.0f), 0.5f) && small.outside(2.0f) == 1 && small.outside(1.0f) == 0);
     CHECK(near(small.half_span(), 3.0f));
 }
 
@@ -57,7 +57,7 @@ static void rounding_and_range() {
     // the top of the contract's range clamps the value
     const LaneScale top = LaneScale::opened(AutomationParam::Volume, 24.0f);
     CHECK(near(top.value(1.0f), model::kMaxGainDb));
-    CHECK(top.outside(30.0f) == 1);
+    CHECK(top.outside(31.0f) == 1 && top.outside(24.0f) == 0);
     const LaneScale trim = LaneScale::opened(AutomationParam::VolumeTrim, 12.0f);
     CHECK(near(trim.value(1.0f), model::kMaxTrimDb));
 }

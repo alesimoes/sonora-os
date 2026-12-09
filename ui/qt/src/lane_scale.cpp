@@ -55,7 +55,7 @@ float LaneScale::half_span() const {
         case LaneSpan::Db6: return 6.0f;
         case LaneSpan::Db12: return 12.0f;
         case LaneSpan::Db24: return 24.0f;
-        case LaneSpan::Fit: return std::max(fit_half, kFitMinHalf);
+        case LaneSpan::Fit: return fit_half;
         case LaneSpan::Pan25: return 0.25f;
         case LaneSpan::Pan50: return 0.5f;
         case LaneSpan::Pan100: return 1.0f;
