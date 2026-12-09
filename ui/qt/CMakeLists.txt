@@ -71,6 +71,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/key_router.h src/key_router.cpp
   src/keymap_profiles.h src/keymap_profiles.cpp
   src/timeline_document.h src/timeline_document.cpp
+  src/synthetic_session.h src/synthetic_session.cpp
   src/replica_document.h src/replica_document.cpp
   src/peak_source.h src/peak_source.cpp
   src/time_format.h src/time_format.cpp
@@ -446,7 +447,7 @@ endif()
 # the executable, not the static library, where the linker would drop a file
 # nothing names; and globbed, so a new scene is a new file and nothing else.
 file(GLOB SONORA_UI_SCENES CONFIGURE_DEPENDS src/scenes/*.cpp)
-add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp src/run_modes.h src/run_modes.cpp
+add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/demo_session.h src/demo_session.cpp src/engine_link.h src/engine_link.cpp src/run_modes.h src/run_modes.cpp src/profile_driver.h src/profile_driver.cpp
                ${SONORA_UI_SCENES})
 # ui/client: the socket to the real engine (M7). FakeEngine stays for when
 # none is running, and for the tests.
@@ -657,6 +658,11 @@ target_compile_definitions(test_ui_fade_tool PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_fade_tool COMMAND test_ui_fade_tool)
 set_tests_properties(ui_fade_tool PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The profiling session (plan ui.render_performance): its load and its digest.
+add_executable(test_ui_synthetic_session tests/test_synthetic_session.cpp)
+target_link_libraries(test_ui_synthetic_session PRIVATE sonora_ui_core)
+add_test(NAME ui_synthetic_session COMMAND test_ui_synthetic_session)
 
 # Automation Dip (ADR-0363): range_targets, the controller's one-Compound dip,
 # its held notices and the automation.dip commands.

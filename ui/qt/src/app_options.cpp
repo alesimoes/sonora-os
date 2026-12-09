@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include "capture.h"
+#include "profile_driver.h"
 
 namespace sonora::ui {
 
@@ -28,7 +29,19 @@ bool parse_options(QGuiApplication& app, Options& o) {
     const QCommandLineOption list_scenes(
         {QStringLiteral("list-scenes")},
         QStringLiteral("Print each scene's name and its other arguments, and exit."));
-    p.addOptions({keymap_dir_opt, scene, list_scenes});
+    const QCommandLineOption synthetic(
+        {QStringLiteral("synthetic-session")},
+        QStringLiteral("Profiling session: --demo --fake-engine with n tracks, three automation lanes, "
+                       "sends and inserts on each. Deterministic."),
+        QStringLiteral("n"));
+    const QCommandLineOption profile(
+        {QStringLiteral("profile")},
+        QStringLiteral("What --measure exercises: idle, play-edit, play-mix, drag, scroll or zoom."),
+        QStringLiteral("scenario"));
+    const QCommandLineOption measure_csv({QStringLiteral("measure-csv")},
+                                         QStringLiteral("Also write the --measure numbers to this CSV file."),
+                                         QStringLiteral("path"));
+    p.addOptions({keymap_dir_opt, scene, list_scenes, synthetic, profile, measure_csv});
     const QCommandLineOption tracks({QStringLiteral("tracks")},
                                     QStringLiteral("Tracks the fake engine offers (default 18)."),
                                     QStringLiteral("n"));
@@ -118,10 +131,33 @@ bool parse_options(QGuiApplication& app, Options& o) {
                              "engine to load the demo onto; it never picks the default one\n");
         return false;
     }
+    if (p.isSet(synthetic)) {
+        bool ok = false;
+        o.tracks = p.value(synthetic).toInt(&ok);
+        if (!ok) {
+            std::fprintf(stderr, "sonora-ui: --synthetic-session needs a track count\n");
+            return false;
+        }
+        o.synthetic = o.demo = true;
+    }
+    o.measure_csv = p.value(measure_csv);
+    o.profile = p.value(profile);
+    if (!o.profile.isEmpty()) {
+        if (!is_profile_scenario(o.profile)) {
+            std::fprintf(stderr, "sonora-ui: --profile %s: no such scenario\n", qPrintable(o.profile));
+            return false;
+        }
+        if (!o.demo) {
+            std::fprintf(stderr, "sonora-ui: --profile needs --demo or --synthetic-session\n");
+            return false;
+        }
+        o.demo_take = false;
+        if (o.profile == QStringLiteral("play-mix") && !p.isSet(window)) o.window = QStringLiteral("mix");
+    }
     if (p.isSet(window)) o.window = p.value(window);
     o.sessions_dir = p.value(sessions);
     o.engine_socket = p.value(socket);
-    o.fake_engine = p.isSet(fake);
+    o.fake_engine = p.isSet(fake) || o.synthetic;
     o.open_file = p.value(open);
     if (p.isSet(scene)) {
         o.scene = find_scene(p.value(scene));

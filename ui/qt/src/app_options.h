@@ -29,6 +29,15 @@ struct Options {
     double after_s = 3;
     double engine_dies_after_s = -1;
     bool no_meters = false;
+    // --synthetic-session N: the fake engine with N tracks and the demo's
+    // regions plus automation lanes, sends and inserts (synthetic_session.h).
+    bool synthetic = false;
+    // --profile NAME: what the measured interval does (profile_driver.h);
+    // empty is the demo as it is. --measure-csv: where the numbers also go.
+    QString profile;
+    QString measure_csv;
+    // The demo starts a take unless a scene, --open or a profile says no.
+    bool demo_take = true;
     bool demo = false;
     bool demo_on_engine = false;
     QString window = QStringLiteral("edit");

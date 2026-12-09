@@ -1,0 +1,37 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// What the scene items did, counted for --measure and for the tests that
+// say "nothing is rebuilt while idle" by events rather than by waiting.
+// Counters only: nothing here changes what is drawn. The totals are atomics
+// (the paint node is updated on the render thread); the per-class tallies
+// are written on the GUI thread only, in updatePolish().
+#pragma once
+
+#include <atomic>
+#include <cstdint>
+#include <map>
+
+namespace sonora::ui {
+
+struct ClassRebuilds {
+    uint64_t content = 0;
+    uint64_t overlay = 0;
+};
+
+struct RenderCounters {
+    std::atomic<uint64_t> polishes{0};
+    std::atomic<uint64_t> content_rebuilds{0};
+    std::atomic<uint64_t> overlay_rebuilds{0};
+    std::atomic<uint64_t> paint_updates{0};
+    // Keyed by the item's class name literal (stable per metaobject).
+    std::map<const char*, ClassRebuilds> by_class;  // GUI thread only
+};
+
+// One process-wide tally: a measurement hook, not state anything reads to
+// decide behaviour.
+inline RenderCounters& render_counters() {
+    static RenderCounters c;
+    return c;
+}
+
+}  // namespace sonora::ui
