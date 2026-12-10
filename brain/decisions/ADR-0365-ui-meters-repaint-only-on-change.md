@@ -41,7 +41,24 @@ for playback with live material stays one frame per tick, and the lever there
 is the cost of the frame. A meter never shows a stale level: the drawn state
 differs from the true one by under half a pixel.
 
-## Measured
+## Measured (llvmpipe, container, 40-track synthetic session, 20 s idle)
 
-See the PR description for before/after `tools/ui-profile.sh idle` numbers
-and the residual frame rate with the meters at rest.
+| | frames | fps | CPU % of a core |
+|---|---|---|---|
+| before (`brain/research/ui-render-cost-2026-12.md`) | 1250 | 62.5 | 215 to 243 |
+| after, idle with silent inputs | 39 | 1.95 | 10 to 11 |
+
+The `idle` profile scenario now runs the fake engine with every input
+scripted silent (`main.cpp`): the fake's default tones move every meter on
+every publish, so with them the meters correctly keep repainting (1104
+frames, 298 %), and that number would measure the tones, not the idle UI.
+Not a GPU run.
+
+Residual: 39 frames in 20 s, a steady 512 ms interval (about 2 Hz), still
+above the plan's 5. Not identified. Ruled out by a probe build each:
+the text cursor blink (flash time set to 0: still 39 frames) and the
+`RecordButton.qml` 500 ms timer (never running: still 39 frames). Not the
+15 Hz state refresh (66 ms) either. It is independent of the meters (the
+research measured 38 frames with `--no-meters`). Next step for whoever
+takes it: log what calls `QQuickItem::update()` at 2 Hz (a sink in the
+tick, a C++ `QTimer`, or the fake engine's own 0.5 s publish).
