@@ -69,6 +69,8 @@ public:
     void setNoData();
     // Frames this meter asked for (tests count by events, not by waiting).
     uint64_t repaints() const { return repaints_; }
+    // What the last requested frame shows (tests check it stays within half a pixel of the truth).
+    const MeterBallistics& drawn() const { return drawn_; }
     const MeterBallistics& ballistics() const { return ballistics_; }
 
     Q_INVOKABLE void clearOver();

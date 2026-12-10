@@ -98,10 +98,11 @@ void MeterBallistics::set_no_data() {
 
 float meter_over_band(float h) { return std::max(2.0f, std::min(8.0f, h * 0.025f)); }
 
-bool meter_visibly_differs(const MeterBallistics& drawn, const MeterBallistics& now, float h) {
+bool meter_visibly_differs(const MeterBallistics& drawn, const MeterBallistics& now, float h,
+                           float device_scale) {
     if (drawn.has_data != now.has_data || drawn.over != now.over) return true;
     if (!now.has_data) return false;  // the "no data" face has no level in it
-    constexpr float kHalfPixel = 0.5f;
+    const float kHalfPixel = 0.5f / std::max(device_scale, 1.0f);
     if (std::fabs(meter_y_of_db(drawn.bar_db, h) - meter_y_of_db(now.bar_db, h)) >= kHalfPixel) return true;
     // The hold marker is drawn only above the floor; compare what is drawn.
     const bool dh = drawn.hold_db > kMeterFloorDb;

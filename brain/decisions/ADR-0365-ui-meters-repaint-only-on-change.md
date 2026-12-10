@@ -6,7 +6,7 @@ Status: Accepted (ui-engineer, 2026-12-09; plan `planning/plans/ui.render_perfor
 
 `MeterItem::feed()` calls `update()` only when the rectangles it would draw
 differ visibly from the ones last drawn: the bar or the hold marker moved by
-half a pixel or more, the over latch flipped, or the data state changed. A
+half a device pixel or more, the over latch flipped, or the data state changed. A
 meter at rest (silence, a steady tone, a held value) asks for no frame, so
 an idle window stops repainting at the 60 Hz meter rate. No contract, wire
 or file format changes.
@@ -25,8 +25,8 @@ the whole window for one dirty item. With the meters hidden the frames fell
 1. `meter_visibly_differs(drawn, now, h)` in `meter_model.h` (no Qt) decides
    from the *last drawn* state, not the last fed one, so a slow fall
    accumulates to the half-pixel threshold and is drawn instead of being
-   swallowed tick after tick. The threshold is half a pixel at the item's
-   own height.
+   swallowed tick after tick. The threshold is half a *device* pixel at the item's own height: the
+   logical 0.5 px divided by the window's devicePixelRatio (1 without a window).
 2. The ballistics are always advanced; only the frame request is gated.
    A resize, `reset()`, `setNoData()` and `clearOver()` always repaint.
 3. `MeterItem::repaints()` counts the frames a meter asked for, so tests say

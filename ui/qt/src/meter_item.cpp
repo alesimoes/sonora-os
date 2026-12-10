@@ -83,7 +83,8 @@ void MeterItem::feed(float peak, float dt_s) {
     ballistics_.feed(peak, dt_s);
     // A meter at rest must not cost a full-window frame per tick.
     if (!drawn_valid_ ||
-        meter_visibly_differs(drawn_, ballistics_, static_cast<float>(height()))) {
+        meter_visibly_differs(drawn_, ballistics_, static_cast<float>(height()),
+                              window() ? static_cast<float>(window()->devicePixelRatio()) : 1.0f)) {
         repaint();
     }
 }
