@@ -65,9 +65,10 @@ int main(int argc, char** argv) {
     {
         MeterItem m;
         m.setHeight(300);
-        for (int i = 0; i < kTicks; ++i) m.feedDb(-20.0, 1.0 / 60.0);
-        CHECK(m.repaints() <= 1);
+        m.feedDb(-20.0, 1.0 / 60.0);
         const uint64_t before = m.repaints();
+        for (int i = 0; i < kTicks; ++i) m.feedDb(-20.0, 1.0 / 60.0);
+        CHECK(m.repaints() == before);
         for (int i = 0; i < 120; ++i) m.feedDb(i % 2 ? -6.0 : -30.0, 1.0 / 60.0);
         CHECK(m.repaints() - before >= 100);
     }
