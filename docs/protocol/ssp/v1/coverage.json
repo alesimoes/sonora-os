@@ -537,18 +537,6 @@
       "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
-      "id": "automation.snapshot",
-      "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
-    },
-    {
-      "id": "automation.thin",
-      "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
-    },
-    {
       "id": "automation.lane_fit",
       "source": "command",
       "excluded": "view_only",
@@ -565,6 +553,18 @@
       "source": "command",
       "excluded": "view_only",
       "why": "Changes the window an automation lane shows, not the session."
+    },
+    {
+      "id": "automation.snapshot",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+    },
+    {
+      "id": "automation.thin",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
       "id": "automation.toggle_follows_edit",
