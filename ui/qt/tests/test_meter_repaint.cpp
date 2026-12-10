@@ -34,7 +34,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
 
     // 40 stable-silence meters through the real tick: one frame each for the
-    // first sight of data, then none.
+    // first sight of data, then none for 20 s.
     {
         KeyMap map;
         test::RecordingAdapter engine{kTracks};
@@ -49,13 +49,16 @@ int main(int argc, char** argv) {
             meters.back()->setHeight(300);
             shell.attachMeter(meters.back().get());
         }
-        for (int t = 0; t < kTicks; ++t) shell.tick();
-        uint64_t total = 0;
+        shell.tick();  // the first sight of data is a frame
+        uint64_t first = 0;
         for (const auto& m : meters) {
             CHECK(m->ballistics().has_data);
-            total += m->repaints();
+            first += m->repaints();
         }
-        CHECK(total <= static_cast<uint64_t>(kTracks));
+        for (int t = 0; t < kTicks; ++t) shell.tick();
+        uint64_t total = 0;
+        for (const auto& m : meters) total += m->repaints();
+        CHECK(total == first);
     }
 
     // A steady tone holds one frame; a level that moves keeps repainting.
