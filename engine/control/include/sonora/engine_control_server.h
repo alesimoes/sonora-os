@@ -108,6 +108,7 @@ class FactoryPresetReader;
 class LtcSyncControl;
 class MixAnalysisRunner;
 class MixAssistService;
+struct MixAssistReceipt;
 class MonitorTapFollower;
 class DeviceSetControl;
 class DeviceSetHost;
@@ -866,10 +867,10 @@ private:
     // A slot absent here shows empty: what the state restored is the
     // plug-in's own. Cleared when a session opens.
     std::map<std::pair<model::Id, std::string>, std::string> file_paths_;
-    // An Undo of the Mix Assistant's apply also puts its values back, and
-    // the Redo right after it sets them again (ADR-0366).
-    bool undo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
-    bool redo_mix_assist(model::ReplicationUpdate& u, bool& ok, std::string& why);
+    // An Undo over the Mix Assistant's step also puts its values back, and
+    // a Redo over it sets them again (ADR-0366). False: not ours.
+    bool step_mix_assist(bool undo, model::ReplicationUpdate& u, bool& ok, std::string& why);
+    const MixAssistReceipt* mix_assist_step(bool undo) const;
     std::unique_ptr<MixAnalysisRunner> mix_analysis_;
     std::unique_ptr<MixAssistService> mix_assist_;
     // about.get (about_command.cpp, ADR-0343): answered before the

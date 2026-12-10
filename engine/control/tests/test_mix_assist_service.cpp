@@ -309,8 +309,12 @@ int reset_drops_receipt_and_analysis() {
     MixAssistService service(fake);
     service.applied(r.h.current(), model::Compound{}, r.h.current().revision, true);
     CHECK(service.receipt_for(r.h.current().revision) != nullptr);
+    // Carried past an Undo, waiting for its Redo: the closed session's too.
+    service.rebase(r.h.current().revision, r.h.current().revision + 1);
+    CHECK(service.receipt_for(r.h.current().revision + 1) != nullptr);
     service.reset();
     CHECK(service.receipt_for(r.h.current().revision) == nullptr);
+    CHECK(service.receipt_for(r.h.current().revision + 1) == nullptr);
     CHECK(fake.resets == 1 && fake.result == nullptr);
     return 0;
 }

@@ -30,13 +30,19 @@ to show. With an empty history Undo was dark; with older steps it said
 2. Undo: the step goes, then the receipt's restore values (two updates,
    in revision order, as before). Redo: the step comes back, then the
    receipt's reapply values.
-3. A receipt holds only while the document is at the revision the apply,
-   undo or redo reached. Anything else in between, a fader moved by hand
-   included, voids it: Undo and Redo then move the step alone and leave
-   every value as the user set it. The step's label stays "Mix Assistant";
-   it no longer moves faders. This is the conservative choice: Undo never
-   overwrites a move the user made after the apply.
-4. Model-level `accept_plan`/`undo_plan` (plan.h) follow the same rule
+3. The receipt names its step (the revision History recorded for it) and
+   holds while the document's values are the ones the apply, its undo or
+   its redo left. Undo and Redo of other steps carry it along: they never
+   touch values. Any other change, a fader moved by hand or a track
+   deleted included, voids it: Undo and Redo then move the step alone and
+   leave every value as the user set it. The step's label stays "Mix
+   Assistant"; it no longer moves faders. Undo never overwrites a move the
+   user made after the apply.
+4. Whether the apply pushed a step comes from `is_undoable()`, never from
+   `undo_depth()` growing: a push that evicts the oldest step to fit the
+   budget leaves the depth where it was (model test
+   `test_mix_assist_step_at_budget_edge`).
+5. Model-level `accept_plan`/`undo_plan` (plan.h) follow the same rule
    through `is_undoable()`: a "Mix Assistant" plan of values pushes a step,
    which `undo_plan` pops before restoring.
 

@@ -153,6 +153,34 @@ int test_newest_step_is_never_evicted() {
     return 0;
 }
 
+// ADR-0366: a "Mix Assistant" compound of values alone is a step, and at
+// the budget's edge its push evicts the oldest so undo_depth() stays put:
+// whoever asks "did it push?" must not read the depth.
+int test_mix_assist_step_at_budget_edge() {
+    History h(new_session(settings()), 1);
+    Session s;
+    CHECK(setup(h, s) == 0);
+    CHECK_APPLY(h, place_at(h, s, 0));
+    const std::size_t depth = h.undo_depth();
+    const std::shared_ptr<const EditState> edit = h.current().edit;
+    SetMix trim{*h.current().mix.find(s.track)};
+    trim.mix.gain_db = -10.0f;
+    Compound plan;
+    plan.label = kMixAssistStepLabel;
+    plan.ops = {trim};
+    CHECK(is_undoable(plan));
+    CHECK_APPLY(h, plan);
+    CHECK(h.undo_depth() == depth);
+    CHECK(h.undo_label() == "Mix Assistant");
+    CHECK(h.current().edit == edit);
+    CHECK(h.undo());
+    CHECK(h.current().edit == edit);   // the step moves; the edit is the same
+    Compound restore = plan;
+    restore.label = "Undo Mix Assistant";
+    CHECK(!is_undoable(restore));
+    return 0;
+}
+
 // The engine decides eviction; the replica follows the floor carried by
 // each message and so offers the same undo steps, whatever it would have
 // counted itself.
@@ -232,6 +260,7 @@ int main() {
     t(test_byte_budget_evicts_oldest);
     t(test_newest_step_is_never_evicted);
     t(test_replica_follows_floor);
+    t(test_mix_assist_step_at_budget_edge);
     if (failed != 0) {
         std::fprintf(stderr, "model_history: %d of %d failed\n", failed, run);
         return 1;
