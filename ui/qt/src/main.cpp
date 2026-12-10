@@ -266,6 +266,12 @@ int main(int argc, char** argv) {
             fake->script_plugin_latency(api::testing::fake_catalog()[2].id, 64);
         }
         if (a.opt.synthetic) {
+            // The idle scenario is an engine with nothing patched: the fake's
+            // moving tones would keep every meter, rightly, repainting each
+            // tick, and the number measured would be the tones, not the idle.
+            if (fake != nullptr && a.opt.profile == QStringLiteral("idle")) {
+                for (uint32_t ch = 0; ch < start_tracks; ++ch) fake->script_peak(ch, 0.0f);
+            }
             add_synthetic_load(demo);
             std::fprintf(stderr, "sonora-ui: synthetic session: %d tracks, digest %s\n", a.opt.tracks,
                          synthetic_digest(demo).c_str());
