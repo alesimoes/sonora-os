@@ -103,6 +103,11 @@ QVariantList SessionModel::trackRows() const {
                 case AutomationMode::WriteTrim: mode = "Write/Trim"; break;
             }
         }
+        QStringList scales;
+        for (int l = 0; l < kLaneCount; ++l) {
+            scales << q(lane_span_label(v.lane_scale(t.id, l)));
+        }
+        row[QStringLiteral("scales")] = scales;
         QStringList captions;
         for (int l = 0; l < kLaneCount; ++l) {
             const AutomationLane* lane = t.lane(lane_param(l));

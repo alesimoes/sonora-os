@@ -5,6 +5,7 @@
 #include <cmath>
 
 #include "automation_edit.h"
+#include "fader_taper.h"
 
 namespace sonora::ui {
 
@@ -12,7 +13,8 @@ using model::AutomationParam;
 
 namespace {
 
-constexpr float kFitMargin = 1.1f;  // Fit leaves a tenth of the spread around
+constexpr float kFitMarginDb = 1.0f;  // ADR-0364: the points in view plus 1 dB
+constexpr float kFitMarginPan = 0.05f;
 constexpr float kFitMinHalf = 1.0f;
 constexpr float kPanScroll = 0.05f;
 
@@ -29,6 +31,13 @@ float full_half(AutomationParam p) { return (range_max(p) - range_min(p)) / 2.0f
 
 float round_to(float v, float step) { return std::round(v / step) * step; }
 
+// A value a window can be centred on or fitted to. The fader's silence floor
+// (-144 dB, written "-inf") is not one: a fade to silence would otherwise
+// stretch a Fit window over 144 dB, or open a window on nothing but floor.
+bool usable(AutomationParam p, float v) {
+    return std::isfinite(v) && (is_pan(p) || v > kFaderSilenceDb);
+}
+
 }  // namespace
 
 LaneScale LaneScale::opened(AutomationParam p, float value) {
@@ -38,7 +47,7 @@ LaneScale LaneScale::opened(AutomationParam p, float value) {
         s.span = LaneSpan::Full;
         return s;
     }
-    const float v = std::isfinite(value) ? value : 0.0f;
+    const float v = usable(p, value) ? value : 0.0f;
     if (is_pan(p)) {
         s.span = LaneSpan::Pan100;
         s.centre = 0.0f;
@@ -127,25 +136,37 @@ std::vector<LaneGridline> LaneScale::gridlines(float height_px) const {
 }
 
 float LaneScale::snap(float v, bool free) const {
-    if (free || is_full() || !std::isfinite(v)) return v;
+    // Pan100 is the whole pan range but still snaps to 1 %; only Full (the
+    // taper) and lanes without a window keep the raw value.
+    if (free || span == LaneSpan::Full || !has_window(param) || !std::isfinite(v)) return v;
     const float step = is_pan(param) ? 0.01f : (half_span() <= 6.0f ? 0.5f : 1.0f);
     return clamp_lane_value(param, round_to(v, step));
 }
 
 namespace {
 
-// The spans zoomed along, narrowest first, with their half-windows.
+// The spans zoomed along, narrowest first, with their half-windows. Static
+// arrays: a zoom is a key press or a wheel tick and allocates nothing.
 struct SpanStop {
     LaneSpan span;
-    float half;
+    float half;  // 0 for Full: the lane's whole range, which depends on the param
 };
 
-std::vector<SpanStop> stops(AutomationParam p) {
+constexpr SpanStop kPanStops[] = {{LaneSpan::Pan25, 0.25f}, {LaneSpan::Pan50, 0.5f},
+                                  {LaneSpan::Pan100, 1.0f}};
+constexpr SpanStop kDbStops[] = {{LaneSpan::Db3, 3.0f}, {LaneSpan::Db6, 6.0f},
+                                 {LaneSpan::Db12, 12.0f}, {LaneSpan::Db24, 24.0f},
+                                 {LaneSpan::Full, 0.0f}};
+
+template <typename F>
+void for_each_stop(AutomationParam p, F&& f) {
     if (is_pan(p)) {
-        return {{LaneSpan::Pan25, 0.25f}, {LaneSpan::Pan50, 0.5f}, {LaneSpan::Pan100, 1.0f}};
+        for (const SpanStop& st : kPanStops) f(st.span, st.half);
+    } else {
+        for (const SpanStop& st : kDbStops) {
+            f(st.span, st.span == LaneSpan::Full ? full_half(p) : st.half);
+        }
     }
-    return {{LaneSpan::Db3, 3.0f}, {LaneSpan::Db6, 6.0f}, {LaneSpan::Db12, 12.0f},
-            {LaneSpan::Db24, 24.0f}, {LaneSpan::Full, full_half(p)}};
 }
 
 }  // namespace
@@ -154,9 +175,9 @@ LaneScale LaneScale::zoomed_in() const {
     LaneScale s = *this;
     if (!has_window(param)) return s;
     const float cur = half_span();
-    for (const SpanStop& st : stops(param)) {
-        if (st.half < cur - 1e-4f) s.span = st.span;  // the widest one below
-    }
+    for_each_stop(param, [&](LaneSpan span, float half) {
+        if (half < cur - 1e-4f) s.span = span;  // the widest one below
+    });
     return s;
 }
 
@@ -164,13 +185,13 @@ LaneScale LaneScale::zoomed_out() const {
     LaneScale s = *this;
     if (!has_window(param)) return s;
     const float cur = half_span();
-    for (const SpanStop& st : stops(param)) {
-        if (st.half > cur + 1e-4f) {
-            s.span = st.span;
-            if (st.span == LaneSpan::Pan100) s.centre = 0.0f;  // the whole range is not offset
-            break;
-        }
-    }
+    bool found = false;
+    for_each_stop(param, [&](LaneSpan span, float half) {
+        if (found || !(half > cur + 1e-4f)) return;
+        found = true;  // the narrowest one above
+        s.span = span;
+        if (span == LaneSpan::Pan100) s.centre = 0.0f;  // the whole range is not offset
+    });
     return s;
 }
 
@@ -187,7 +208,7 @@ LaneScale fit_lane_scale(AutomationParam p, const std::vector<float>& values) {
     float lo = 0.0f, hi = 0.0f;
     bool any = false;
     for (const float v : values) {
-        if (!std::isfinite(v)) continue;
+        if (!usable(p, v)) continue;
         lo = any ? std::min(lo, v) : v;
         hi = any ? std::max(hi, v) : v;
         any = true;
@@ -196,10 +217,74 @@ LaneScale fit_lane_scale(AutomationParam p, const std::vector<float>& values) {
     LaneScale s;
     s.param = p;
     s.span = LaneSpan::Fit;
-    s.centre = (lo + hi) / 2.0f;
-    s.fit_half = std::min(std::max((hi - lo) / 2.0f * kFitMargin, is_pan(p) ? 0.05f : kFitMinHalf),
-                          full_half(p));
+    s.centre = std::clamp((lo + hi) / 2.0f, range_min(p), range_max(p));
+    const float margin = is_pan(p) ? kFitMarginPan : kFitMarginDb;
+    const float least = is_pan(p) ? kFitMarginPan : kFitMinHalf;
+    s.fit_half = std::min(std::max((hi - lo) / 2.0f + margin, least), full_half(p));
     return s;
+}
+
+int point_near_in_window(const model::AutomationLane* lane, const LaneScale& scale,
+                         model::Frames at, double position, double slop_frames,
+                         double slop_position) {
+    if (lane == nullptr) return -1;
+    int best = -1;
+    double best_d = 3.0;
+    for (std::size_t i = 0; i < lane->points.size(); ++i) {
+        const model::AutomationPoint& q = lane->points[i];
+        if (scale.outside(q.value) != 0) continue;
+        const double dx = std::abs(static_cast<double>(q.at - at)) / slop_frames;
+        const double dy = std::abs(scale.position(q.value) - position) / slop_position;
+        if (dx > 1.0 || dy > 1.0) continue;
+        const double d = dx * dx + dy * dy;
+        if (d < best_d) {
+            best_d = d;
+            best = static_cast<int>(i);
+        }
+    }
+    return best;
+}
+
+const char* lane_span_key(LaneSpan span) {
+    switch (span) {
+        case LaneSpan::Db3: return "3";
+        case LaneSpan::Db6: return "6";
+        case LaneSpan::Db12: return "12";
+        case LaneSpan::Db24: return "24";
+        case LaneSpan::Fit: return "fit";
+        case LaneSpan::Full: return "full";
+        case LaneSpan::Pan25: return "pan25";
+        case LaneSpan::Pan50: return "pan50";
+        case LaneSpan::Pan100: return "pan100";
+    }
+    return "full";
+}
+
+bool lane_span_from_key(const std::string& key, LaneSpan& out) {
+    for (const LaneSpan s : {LaneSpan::Db3, LaneSpan::Db6, LaneSpan::Db12, LaneSpan::Db24,
+                             LaneSpan::Fit, LaneSpan::Full, LaneSpan::Pan25, LaneSpan::Pan50,
+                             LaneSpan::Pan100}) {
+        if (key == lane_span_key(s)) {
+            out = s;
+            return true;
+        }
+    }
+    return false;
+}
+
+std::string lane_span_label(const LaneScale& scale) {
+    switch (scale.span) {
+        case LaneSpan::Db3: return "\xC2\xB1" "3 dB";
+        case LaneSpan::Db6: return "\xC2\xB1" "6 dB";
+        case LaneSpan::Db12: return "\xC2\xB1" "12 dB";
+        case LaneSpan::Db24: return "\xC2\xB1" "24 dB";
+        case LaneSpan::Pan25: return "\xC2\xB1" "25 %";
+        case LaneSpan::Pan50: return "\xC2\xB1" "50 %";
+        case LaneSpan::Pan100: return "\xC2\xB1" "100 %";
+        case LaneSpan::Fit: return "Fit";
+        case LaneSpan::Full: break;
+    }
+    return "Full";
 }
 
 }  // namespace sonora::ui

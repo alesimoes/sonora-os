@@ -332,7 +332,7 @@ The window sends a command where its `CommandSpec::domain` says
 `window.undo_history`, `window.memory_locations`, `window.latency`,
 `window.preferences` (Setup > Preferences; no profile binds a key),
 `marker.recall`, `edit.cursor_next_clip_boundary`, `edit.cursor_prev_clip_boundary`,
-`window.configurations`, `window.config_store`, `window.config_recall`, `window.event_list`, `window.groups_list` (ours: Ctrl+Alt+Shift+U in both profiles), `edit.sync_tracks` (ours: Ctrl+Alt+Shift+Y in every profile), `app.quit`,
+`window.configurations`, `window.config_store`, `window.config_recall`, `window.event_list`, `window.groups_list` (ours: Ctrl+Alt+Shift+U in both profiles), `automation.lane_zoom_in`, `automation.lane_zoom_out`, `automation.lane_fit` (ours: Ctrl+Alt+Shift+5, 6, 7 in both profiles; ADR-0364), `edit.sync_tracks` (ours: Ctrl+Alt+Shift+Y in every profile), `app.quit`,
 `app.save_as_template`, `app.new_from_template`, `session.import_audio`, `pitch.edit`) runs in the window
 and never reaches the engine, even if an engine lists it. The two template
 commands have no key in either profile: Pro Tools ships no default shortcut

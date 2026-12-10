@@ -212,6 +212,21 @@
       "origin": "sonora",
       "comment": "Ours. Pro Tools has no single key for lowering the volume of every track in a range by X dB across its automation. Opens the Automation Dip dialog on the selected range (ADR-0363)."
     },
+    "ctrl+alt+shift+5": {
+      "command": "automation.lane_zoom_in",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no key for the vertical scale of an automation lane; this shows a narrower window of values on the selected automation lane (ADR-0364). Alt+wheel and Shift+wheel over the lane do the same with the mouse."
+    },
+    "ctrl+alt+shift+6": {
+      "command": "automation.lane_zoom_out",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no key for the vertical scale of an automation lane; this shows a wider window of values on the selected automation lane (ADR-0364). Alt+wheel and Shift+wheel over the lane do the same with the mouse."
+    },
+    "ctrl+alt+shift+7": {
+      "command": "automation.lane_fit",
+      "origin": "sonora",
+      "comment": "Ours. Pro Tools has no key for the vertical scale of an automation lane; this fits the selected automation lane to its breakpoints (ADR-0364). Alt+wheel and Shift+wheel over the lane do the same with the mouse."
+    },
     "ctrl+alt+m": {
       "command": "track.step_automation_mode",
       "origin": "sonora",

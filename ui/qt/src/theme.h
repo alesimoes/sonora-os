@@ -74,6 +74,10 @@ constexpr uint32_t kAutomationRead = 0xff45c95a;
 // The trim lane and the fader while it is the trim fader (Trim, Write/Trim).
 constexpr uint32_t kAutomationTrim = 0xffb8dc64;
 constexpr uint32_t kAutomationGuide = 0xff262b32;   // the unity or centre line behind a lane
+// A scaled lane's gridlines (ADR-0364): each step, each 3 dB, and the 0 dB line.
+constexpr uint32_t kAutomationGridMinor = 0xff171b20;
+constexpr uint32_t kAutomationGridMajor = 0xff2b3138;
+constexpr uint32_t kAutomationUnity = 0xff3b434d;
 
 // --- timeline ---
 constexpr uint32_t kGridBar = 0xff2b3038;

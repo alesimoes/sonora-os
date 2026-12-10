@@ -38,7 +38,7 @@ void gestures(ShotContext c) {
     edit.release(v.x_of(9 * bar), y, ignored);
     edit.set_tool(Tool::Smart);
     const double py =
-        v.autolane_y(c.track, 0, lane_position(model::AutomationParam::Volume, -2.0f));
+        v.autolane_y(c.track, 0, edit.lane_scale(c.track, 0).position(-2.0f));
     edit.press(v.x_of(5 * bar), py, ignored);
     edit.release(v.x_of(5 * bar), py, ignored);
     c.model.invoke(QStringLiteral("tool.smart"), -1);   // re-publishes what the gestures changed
