@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Gain staging on automated tracks: in every mode but Off a Volume lane plays
+// Gain staging on automated tracks: in every mode but Off and Write a Volume lane plays
 // in place of the fader, so a SetMix that moves only gain_db would apply and
 // never be heard. Such a track is skipped with a note; one without a lane, or
-// in Off, is still trimmed. A Mute lane decides "muted", not the static mute.
+// in Off or Write, is still trimmed. The static mute decides "muted": a Mute
+// lane is not played yet (ADR-0027 §9).
 
 #include <string>
 
@@ -106,24 +107,42 @@ int test_off_and_trim_without_lane_apply() {
     return 0;
 }
 
-int test_mute_lane_decides_muted() {
+int test_static_mute_decides_over_a_mute_lane() {
     Rig r("_auto_mute");
-    const Id lane_unmutes = r.add("Unmutes", tone(440, 0.01));
-    const Id lane_mutes = r.add("Mutes", tone(660, 0.01));
-    CHECK(lane_unmutes != 0 && lane_mutes != 0);
-    // Statically muted but the lane plays it unmuted: it is heard, so trimmed.
-    SetMix m{*r.h.current().mix.find(lane_unmutes)};
+    const Id muted = r.add("Muted", tone(440, 0.01));
+    const Id open = r.add("Open", tone(660, 0.01));
+    CHECK(muted != 0 && open != 0);
+    // A Mute lane is not played yet (ADR-0027 §9): the static mute is heard.
+    SetMix m{*r.h.current().mix.find(muted)};
     m.mix.mute = true;
     CHECK_APPLY(r.h, m);
-    if (add_lane(r, lane_unmutes, AutomationParam::Mute, 0.0f) != 0) return 1;
-    // Statically open but the lane mutes it throughout: left alone.
-    if (add_lane(r, lane_mutes, AutomationParam::Mute, 1.0f) != 0) return 1;
+    if (add_lane(r, muted, AutomationParam::Mute, 0.0f) != 0) return 1;
+    if (add_lane(r, open, AutomationParam::Mute, 1.0f) != 0) return 1;
     Plan plan;
     std::string error;
     bool ok = false;
     if (propose(r, plan, error, ok) != 0) return 1;
-    CHECK(ok && moves_fader_of(plan, lane_unmutes));
-    CHECK(!moves_fader_of(plan, lane_mutes) && noted(plan, "Track Mutes", "muted"));
+    CHECK(ok && moves_fader_of(plan, open));
+    CHECK(!moves_fader_of(plan, muted) && noted(plan, "Track Muted", "muted"));
+    return 0;
+}
+
+int test_write_and_off_play_the_fader() {
+    Rig r("_auto_write");
+    const Id write = r.add("Write", tone(440, 0.01));
+    const Id off = r.add("Off", tone(660, 0.01));
+    CHECK(write != 0 && off != 0);
+    // Write plays the live fader while it writes, even over a volume lane.
+    if (add_lane(r, write, AutomationParam::Volume, -6.0f) != 0) return 1;
+    if (set_mode(r, write, AutomationMode::Write) != 0) return 1;
+    // Off with no lane at all.
+    if (set_mode(r, off, AutomationMode::Off) != 0) return 1;
+    Plan plan;
+    std::string error;
+    bool ok = false;
+    if (propose(r, plan, error, ok) != 0) return 1;
+    CHECK(ok && moves_fader_of(plan, write) && moves_fader_of(plan, off));
+    CHECK(!noted(plan, "Track Write", "volume automated"));
     return 0;
 }
 
@@ -133,7 +152,8 @@ int main() {
     if (test_read_with_volume_lane_is_skipped() != 0) return 1;
     if (test_every_track_automated_says_why() != 0) return 1;
     if (test_off_and_trim_without_lane_apply() != 0) return 1;
-    if (test_mute_lane_decides_muted() != 0) return 1;
+    if (test_static_mute_decides_over_a_mute_lane() != 0) return 1;
+    if (test_write_and_off_play_the_fader() != 0) return 1;
     std::puts("test_mix_planner_automated OK");
     return 0;
 }

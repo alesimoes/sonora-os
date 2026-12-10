@@ -22,10 +22,10 @@ the plan's existing `notes` carry the skip.
 
 ## 4. DAW core
 `common/model/include/sonora/model/fader_heard.h`: `fader_heard(track, mix)`
-(Off, or no Volume lane) and `muted_as_heard(track, mix)` (with a Mute lane
-in a reading mode the track counts as muted only when every point mutes).
+(Off, Write, or no Volume lane) and `muted_as_heard(track, mix)` (the
+static mute only: a Mute lane is not played yet, ADR-0027 §9).
 The engine is the reference (session.cpp automation_targets/lane_param): in
-every mode but Off a Volume lane replaces the static fader, Trim included
+every mode but Off and Write a Volume lane replaces the static fader, Trim included
 (the volume lane plays as Read and the fader there is the trim fader).
 `GainStagingPlanner::propose` uses both.
 
