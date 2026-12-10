@@ -94,6 +94,16 @@ uint32_t meter_zone_argb(float db);
 // the same y the bar's own marks are drawn at.
 float meter_y_of_db(float db, float h);
 
+// Whether drawing `now` instead of `drawn` at height h changes a pixel worth
+// a frame: the bar or hold marker moved by half a pixel or more, the over
+// latch or the data state flipped. Half a *device* pixel: `device_scale` is
+// the window's devicePixelRatio, so on a 2x screen the threshold is a quarter
+// of a logical pixel and a fall is never coarser than the screen can show. `drawn` is what was last painted, not what
+// was last fed, so a slow fall accumulates until it crosses the threshold
+// instead of never repainting (ADR-0365).
+bool meter_visibly_differs(const MeterBallistics& drawn, const MeterBallistics& now, float h,
+                           float device_scale = 1.0f);
+
 // Exposed for tests: the band the over indicator occupies at height h.
 float meter_over_band(float h);
 

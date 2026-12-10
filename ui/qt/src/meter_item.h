@@ -67,6 +67,10 @@ public:
     // From the shell's tick, on the GUI thread.
     void feed(float peak, float dt_s);
     void setNoData();
+    // Frames this meter asked for (tests count by events, not by waiting).
+    uint64_t repaints() const { return repaints_; }
+    // What the last requested frame shows (tests check it stays within half a pixel of the truth).
+    const MeterBallistics& drawn() const { return drawn_; }
     const MeterBallistics& ballistics() const { return ballistics_; }
 
     Q_INVOKABLE void clearOver();
@@ -85,9 +89,12 @@ protected:
     QSGNode* updatePaintNode(QSGNode* old, UpdatePaintNodeData*) override;
     void componentComplete() override;
     void mousePressEvent(QMouseEvent* e) override;
+    void geometryChange(const QRectF& now, const QRectF& before) override;
 
 private:
     void attach();
+    // Schedules a frame and records what that frame will show.
+    void repaint();
 
     qreal level_db_ = -200.0;
     bool level_valid_ = false;
@@ -99,6 +106,11 @@ private:
     QPointer<ShellModel> source_;
     bool attached_ = false;
     MeterBallistics ballistics_;
+    // What the last requested frame shows; feed() repaints only when the
+    // ballistics have moved visibly from it (ADR-0365).
+    MeterBallistics drawn_;
+    bool drawn_valid_ = false;
+    uint64_t repaints_ = 0;
 };
 
 }  // namespace sonora::ui
