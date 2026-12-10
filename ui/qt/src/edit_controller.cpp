@@ -189,6 +189,7 @@ void EditController::document_replaced() {
     sel_ = Selection{};
     autolanes_open_.clear();
     autolanes_closed_.clear();
+    view_.lane_scales.clear();  // per-session view state (ADR-0364)
     comp_lanes_open_.clear();
     lane_sel_ = LaneSelection{};
     if (!snapshot().edit->tracks.empty()) sel_.track = 0;

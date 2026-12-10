@@ -240,6 +240,7 @@ int test_clip() {
 int test_rows() {
     ModelDocument doc(make_empty_session(3, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     const double h = ctl.view().track_height;
     // Without lanes the rows are what they were.
@@ -275,6 +276,7 @@ int test_rows() {
 int test_lane_height_follows_zoom() {
     ModelDocument doc(make_empty_session(3, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));
@@ -297,6 +299,7 @@ int test_lane_height_follows_zoom() {
 int test_gestures() {
     ModelDocument doc(make_empty_session(2, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));
@@ -381,6 +384,7 @@ int test_gestures() {
 int test_range_commands() {
     ModelDocument doc(make_empty_session(2, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));
@@ -639,6 +643,7 @@ bool drag_lane_range(EditController& ctl, int track, int lane, Frames a, int tra
 int test_thin_exact() {
     ModelDocument doc(make_empty_session(1, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));
@@ -676,6 +681,7 @@ int test_thin_exact() {
 int test_undo_drops_the_picked_point() {
     ModelDocument doc(make_empty_session(1, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));
@@ -707,6 +713,7 @@ int test_undo_drops_the_picked_point() {
 int test_tool_cycle() {
     ModelDocument doc(make_empty_session(1, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     OK(ctl.tool() == Tool::Smart);
     for (Tool t : {Tool::Trim, Tool::Select, Tool::Grab, Tool::Pencil, Tool::Smart}) {
         ctl.next_tool();
@@ -720,6 +727,7 @@ int test_tool_cycle() {
 int test_zoom_keeps_the_selection_still() {
     ModelDocument doc(make_empty_session(8, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 400);
     std::string why;
     for (int i = 0; i < 8; ++i) OK(ctl.toggle_autolanes(i, why));
@@ -752,6 +760,7 @@ int test_zoom_keeps_the_selection_still() {
 int test_range_across_tracks() {
     ModelDocument doc(make_empty_session(4, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 900);
     std::string why;
     for (int i : {0, 1, 3}) OK(ctl.toggle_autolanes(i, why));
@@ -893,6 +902,7 @@ int test_trim_lane() {
     // The Pencil on lane 2 writes the trim lane, in its range.
     ModelDocument doc(make_empty_session(3, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 900);
     std::string why;
     for (int i = 0; i < 3; ++i) OK(ctl.toggle_autolanes(i, why));
@@ -930,6 +940,7 @@ int test_trim_lane() {
 int test_scene() {
     ModelDocument doc(make_empty_session(2, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));
@@ -987,6 +998,7 @@ int test_scene() {
 int test_write_selection() {
     ModelDocument doc(make_empty_session(1, kRate));
     EditController ctl(doc);
+    ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 600);
     std::string why;
     OK(ctl.toggle_autolanes(0, why));

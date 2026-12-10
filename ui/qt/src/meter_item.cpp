@@ -81,7 +81,24 @@ void MeterItem::attach() {
 
 void MeterItem::feed(float peak, float dt_s) {
     ballistics_.feed(peak, dt_s);
+    // A meter at rest must not cost a full-window frame per tick.
+    if (!drawn_valid_ ||
+        meter_visibly_differs(drawn_, ballistics_, static_cast<float>(height()),
+                              window() ? static_cast<float>(window()->devicePixelRatio()) : 1.0f)) {
+        repaint();
+    }
+}
+
+void MeterItem::repaint() {
+    drawn_ = ballistics_;
+    drawn_valid_ = true;
+    ++repaints_;
     update();
+}
+
+void MeterItem::geometryChange(const QRectF& now, const QRectF& before) {
+    QQuickItem::geometryChange(now, before);
+    if (now.size() != before.size()) repaint();
 }
 
 void MeterItem::feedDb(qreal db, qreal dt_s) {
@@ -126,18 +143,18 @@ void MeterItem::setAuxBus(int b) {
 
 void MeterItem::reset() {
     ballistics_ = MeterBallistics{};
-    update();
+    repaint();
 }
 
 void MeterItem::setNoData() {
     if (!ballistics_.has_data) return;
     ballistics_.set_no_data();
-    update();
+    repaint();
 }
 
 void MeterItem::clearOver() {
     ballistics_.clear_over();
-    update();
+    repaint();
 }
 
 void MeterItem::mousePressEvent(QMouseEvent* e) {

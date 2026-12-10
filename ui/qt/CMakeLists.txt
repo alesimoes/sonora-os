@@ -116,7 +116,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/strip_silence.h src/strip_silence.cpp
   src/edit_strip_silence.cpp
   src/automation_edit.h src/automation_edit.cpp
-  src/edit_automation.cpp src/edit_automation_drag.cpp
+  src/edit_automation.cpp src/edit_automation_drag.cpp src/edit_lane_scale.cpp
   src/lane_scale.h src/lane_scale.cpp
   src/edit_comping.cpp
   src/comping_demo.h src/comping_demo.cpp
@@ -223,6 +223,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_state.cpp
   src/implicit_solo.h src/implicit_solo.cpp
   src/session_model_gestures.cpp
+  src/session_model_lane_scale.cpp
   src/session_model_hscroll.cpp
   src/session_model_save.cpp
   src/session_model_open.cpp
@@ -319,7 +320,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
+  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/AutomationLaneScaleMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/FaderCap.qml qml/FaderCaption.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
@@ -483,6 +484,16 @@ add_test(NAME ui_nudge_value COMMAND test_ui_nudge_value)
 add_executable(test_ui_lane_scale tests/test_lane_scale.cpp)
 target_link_libraries(test_ui_lane_scale PRIVATE sonora_ui_edit)
 add_test(NAME ui_lane_scale COMMAND test_ui_lane_scale)
+
+# ADR-0364: a drag through EditController snaps and honours the window; the
+# dragged lane is drawn in its own layer.
+add_executable(test_ui_automation_drag_snap tests/test_automation_drag_snap.cpp)
+target_link_libraries(test_ui_automation_drag_snap PRIVATE sonora_ui_edit)
+add_test(NAME ui_automation_drag_snap COMMAND test_ui_automation_drag_snap)
+
+add_executable(test_ui_timeline_drag_layer tests/test_timeline_drag_layer.cpp)
+target_link_libraries(test_ui_timeline_drag_layer PRIVATE sonora_ui_edit)
+add_test(NAME ui_timeline_drag_layer COMMAND test_ui_timeline_drag_layer)
 
 add_executable(test_ui_keys tests/test_qt_keys.cpp)
 target_link_libraries(test_ui_keys PRIVATE sonora_ui_shell)
@@ -1237,6 +1248,12 @@ add_executable(test_ui_strip_metering tests/test_strip_metering.cpp)
 target_link_libraries(test_ui_strip_metering PRIVATE sonora_ui_qt)
 add_test(NAME ui_strip_metering COMMAND test_ui_strip_metering)
 set_tests_properties(ui_strip_metering PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# ADR-0365: a meter at rest requests no frame.
+add_executable(test_ui_meter_repaint tests/test_meter_repaint.cpp)
+target_link_libraries(test_ui_meter_repaint PRIVATE sonora_ui_qt)
+add_test(NAME ui_meter_repaint COMMAND test_ui_meter_repaint)
+set_tests_properties(ui_meter_repaint PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # The Mix window on the monitor bus, on FakeEngine: typed gain and pan,
 # strips by display order, fader rides (ParameterChange per step, one SetMix

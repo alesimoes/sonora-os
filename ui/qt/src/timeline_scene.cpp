@@ -375,7 +375,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                           const Drag& drag, bool grid_lines, GridValue grid,
                           const PeakSource& peaks, Scene& out,
                           const EditController::LaneSelection& lane_sel,
-                          const SampleSource* samples) {
+                          const SampleSource* samples, bool hide_drag_lane) {
     out.clear();
     if (v.width <= 0 || v.height <= 0) return;
     const auto& tracks = s.edit->tracks;
@@ -529,6 +529,10 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         const double y = v.y_of_track(static_cast<int>(i));
         if (v.y_of_track(static_cast<int>(i) + 1) < 0 || y > v.height) continue;
         for (int l = 0; l < kLaneCount; ++l) {
+            if (hide_drag_lane && lane_drag_active(drag) && drag.track == static_cast<int>(i) &&
+                drag.autolane == l) {
+                continue;
+            }
             draw_autolane(s, *tracks[i], static_cast<int>(i), l, v, sel, drag, out);
         }
     }

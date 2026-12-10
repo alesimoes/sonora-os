@@ -285,11 +285,35 @@ int qml_chips() {
     CHECK(named(menu, QStringLiteral("groupEdit")) != nullptr);
     // Edit Group is the top line, so it is the quickest to reach.
     QQuickItem* edit_row = named(menu, QStringLiteral("groupEdit"));
-    for (const char* other : {"groupSelect", "groupShowHide", "groupShowOnly", "groupRename", "groupSend",
-                              "groupSubmix", "groupDelete"}) {
-        QQuickItem* o = named(menu, QString::fromLatin1(other));
-        CHECK(o != nullptr && edit_row->mapToScene(QPointF(0, 0)).y() < o->mapToScene(QPointF(0, 0)).y());
+    const auto edit_is_first = [&]() {
+        for (const char* other : {"groupSelect", "groupShowHide", "groupShowOnly", "groupRename",
+                                  "groupSend", "groupSubmix", "groupDelete"}) {
+            QQuickItem* o = named(menu, QString::fromLatin1(other));
+            if (o == nullptr || !(edit_row->mapToScene(QPointF(0, 0)).y() <
+                                  o->mapToScene(QPointF(0, 0)).y())) {
+                return false;
+            }
+        }
+        return true;
+    };
+    // The menu's rows are laid out in the window's polish after the click, not
+    // inside it: until then every row sits at y 0, and when the render loop
+    // gets there is up to the platform's timers. grabWindow() runs polish,
+    // sync and render now, so the layout is done by observable progress, not by
+    // waiting; the order of the rows is still what is checked.
+    for (int turns = 0; turns < 8 && !edit_is_first(); ++turns) {
+        view.grabWindow();
+        r.settle();
     }
+    if (!edit_is_first()) {
+        for (const char* n : {"groupEdit", "groupSelect", "groupShowHide", "groupShowOnly", "groupRename",
+                              "groupSend", "groupSubmix", "groupDelete"}) {
+            QQuickItem* o = named(menu, QString::fromLatin1(n));
+            std::fprintf(stderr, "  %s: %s y=%g\n", n, o ? "found" : "MISSING",
+                         o ? o->mapToScene(QPointF(0, 0)).y() : -1.0);
+        }
+    }
+    CHECK(edit_is_first());
 
     // Edit Group dialog: 'also in' names the other groups, nothing is locked,
     // and one ticked track turns OK into Dissolve.

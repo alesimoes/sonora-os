@@ -64,6 +64,48 @@ Nothing is changed, and the reason is shown, when:
 - more than 256 tracks are selected (one undo step holds at most 256 edits);
 - a lane would pass 65 536 breakpoints.
 
+## Lane scale
+
+An automation lane shows a window of values, not the whole fader. A Volume or
+Volume Trim lane opens on +-6 dB around its value at the insertion point,
+rounded to 1 dB; Pan opens on the whole range. Inside the window the lane is
+linear in dB, so one gridline is one step you can read. This is only how the
+lane is drawn: nothing is written to the session, and the window is forgotten
+when the session closes (each session opens at +-6 dB again).
+
+- **Choose the window.** The button on the lane's header, or a right-click on
+  the lane, offers +-3, +-6, +-12 and +-24 dB, **Fit** (the lane's breakpoints
+  plus 1 dB each side) and **Full** (the fader's own curve, as the lane looked
+  before this change). Pan offers +-25 %, +-50 % and +-100 %.
+- **Gridlines.** A line each 1 dB, 3 dB or 6 dB, whichever is the smallest that
+  keeps the lines 6 pixels apart; the 3 dB lines carry their value and the
+  0 dB line is stronger. Make the track rows taller to see the 1 dB lines.
+  Full has no gridlines.
+- **Snap.** A breakpoint you add or drag lands on a 0.5 dB step in a window up to
+  +-6 dB and on 1 dB in a wider one (Pan: 1 %). Hold **Ctrl** for a free value.
+  The value is shown beside the pointer while you drag.
+- **Wheel.** **Alt + wheel** over a lane zooms its window in and out;
+  **Shift + wheel** moves its centre by 1 dB. Elsewhere the wheel scrolls and
+  zooms as before.
+- **Keys.** `automation.lane_zoom_in`, `automation.lane_zoom_out` and
+  `automation.lane_fit` act on the selected lane (the Event List's lane when
+  only a track is selected): Ctrl+Alt+Shift+5, 6 and 7 in both key maps.
+  With no lane to act on they refuse, with a notice that stays until dismissed.
+- **Values outside the window.** A breakpoint above or below the window is
+  drawn pinned to the edge with a small tick on the outer side. It is never
+  moved by changing the view and cannot be picked up from the edge; widen the
+  window (or use Fit) to reach it.
+- **The curve stays true.** Fit ignores silence (-144 dB, shown as -inf) so a fade
+  to nothing does not stretch the window over 144 dB.
+
+While a breakpoint or a Pencil stroke is in the hand only that lane is redrawn;
+the rest of the timeline is rebuilt once, when you let go (ADR-0364).
+
+### Lane scale: not here yet
+
+The window is not saved with the session, and plugin lanes are not disclosed
+yet.
+
 ## Range edits on several tracks
 
 With a time range selected across tracks (a run, or tracks picked with

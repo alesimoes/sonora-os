@@ -700,6 +700,8 @@ void domains() {
                                id == "app.quit" || id == "automation.thin" ||
                                id == "automation.write_selection" || id == "automation.snapshot" ||
                                id == "automation.dip" || id == "automation.dip.repeat" ||
+                               id == "automation.lane_zoom_in" || id == "automation.lane_zoom_out" ||
+                               id == "automation.lane_fit" ||
                                id == "window.event_list" ||
                                id == "track.height" || id.rfind("track.height_", 0) == 0 ||
                                id == "track.hide" ||

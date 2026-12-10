@@ -22,6 +22,8 @@ struct RenderCounters {
     std::atomic<uint64_t> polishes{0};
     std::atomic<uint64_t> content_rebuilds{0};
     std::atomic<uint64_t> overlay_rebuilds{0};
+    // The drag layer (ADR-0364 §5): one lane, rebuilt on a pointer move.
+    std::atomic<uint64_t> drag_lane_rebuilds{0};
     std::atomic<uint64_t> paint_updates{0};
     // Keyed by the item's class name literal (stable per metaobject).
     std::map<const char*, ClassRebuilds> by_class;  // GUI thread only

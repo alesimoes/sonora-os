@@ -19,6 +19,7 @@
 
 #include "fader_taper.h"
 #include "scene_item.h"
+#include "timeline_scene_autolane.h"
 #include "edit_clipboard.h"
 #include "session_files.h"
 #include "paste_bring_in.h"
@@ -49,8 +50,23 @@ bool same(const Selection& a, const Selection& b) {
            a.start == b.start && a.end == b.end && a.picked == b.picked;
 }
 
+bool same(const LaneScale& a, const LaneScale& b) {
+    return a.param == b.param && a.span == b.span && a.centre == b.centre &&
+           a.fit_half == b.fit_half;
+}
+
+bool same_scales(const ViewState& a, const ViewState& b) {
+    if (a.lane_scales.size() != b.lane_scales.size()) return false;
+    auto j = b.lane_scales.begin();
+    for (const auto& [key, s] : a.lane_scales) {
+        if (key != j->first || !same(s, j->second)) return false;
+        ++j;
+    }
+    return true;
+}
+
 bool same(const ViewState& a, const ViewState& b) {
-    return a.fpp == b.fpp && a.scroll == b.scroll && a.scroll_y == b.scroll_y &&
+    return same_scales(a, b) && a.fpp == b.fpp && a.scroll == b.scroll && a.scroll_y == b.scroll_y &&
            a.width == b.width && a.height == b.height && a.track_height == b.track_height &&
            a.wave_scale == b.wave_scale && a.open == b.open && a.tops == b.tops &&
            a.lanes == b.lanes && a.comp_lane_height == b.comp_lane_height;
@@ -231,11 +247,20 @@ void SessionModel::sync() {
             emit selectionChanged();
         }
     }
-    if (!same(seen_drag_, ctl_.drag())) {
-        seen_drag_ = ctl_.drag();
-        content = true;
+    bool drag_layer = false;
+    {
+        // A pointer move inside one lane drag redraws that lane alone; the press
+        // that starts it and the release that ends it rebuild the content once.
+        const Drag& now = ctl_.drag();
+        const DragLayerStep step = drag_layer_step(seen_drag_, now, same(seen_drag_, now));
+        if (step != DragLayerStep::None) {
+            drag_layer = step == DragLayerStep::Lane;
+            content = content || step == DragLayerStep::Content;
+            seen_drag_ = now;
+        }
     }
     for (SceneItem* item : items_) {
+        if (drag_layer && !content) item->markDragLaneDirty();
         if (content) item->markContentDirty();
         if (overlay) item->markOverlayDirty();
     }

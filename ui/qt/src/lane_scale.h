@@ -12,6 +12,7 @@
 // pan), nothing is converted.
 #pragma once
 
+#include <string>
 #include <vector>
 
 #include "sonora/model/model.h"
@@ -71,8 +72,24 @@ struct LaneScale {
 
 inline constexpr float kMinGridPx = 6.0f;
 
-// Fit: a window around `values` with a margin, at least +-1 dB, centred on
-// the middle of what they cover. Non-finite values are ignored; none left
+// What the lane header's scale button says: "±6 dB", "Fit", "Full", "±50 %".
+// UTF-8; `key` is the stable word the header's menu sends back.
+std::string lane_span_label(const LaneScale& scale);
+const char* lane_span_key(LaneSpan span);
+// False for a key no span has.
+bool lane_span_from_key(const std::string& key, LaneSpan& out);
+
+// The index of the breakpoint nearest `at` and `position` (a lane position
+// under `scale`) within the slops, -1 when none. A point outside the window
+// is pinned to its edge only to be seen: it is never taken, so a press at the
+// edge cannot move a value the view does not show.
+int point_near_in_window(const model::AutomationLane* lane, const LaneScale& scale,
+                         model::Frames at, double position, double slop_frames,
+                         double slop_position);
+
+// Fit: a window around `values` with a 1 dB margin (pan 0.05) on each side,
+// at least +-1 dB, centred on the middle of what they cover. Non-finite
+// values and the fader's silence floor (-144 dB) are ignored; none left
 // gives LaneScale::opened(p, 0).
 LaneScale fit_lane_scale(model::AutomationParam p, const std::vector<float>& values);
 

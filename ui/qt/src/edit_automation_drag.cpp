@@ -24,7 +24,9 @@ bool EditController::press_autolane(const Hit& h, double x, double y, std::strin
     const AutomationParam p = lane_param(h.autolane);
     const AutomationLane* lane = t->lane(p);
     const Frames f = std::max<Frames>(0, view_.frame_at(x));
-    const float value = lane_value(p, view_.autolane_position(h.track, h.autolane, y));
+    const LaneScale scale = lane_scale(h.track, h.autolane);
+    const float position = view_.autolane_position(h.track, h.autolane, y);
+    const float value = scale.snap(scale.value(position), free_values_);
     event_lane_ = h.autolane;   // the Event List follows the lane being worked
     drag_.track = drag_.track_end = h.track;
     drag_.autolane = h.autolane;
@@ -52,7 +54,8 @@ bool EditController::press_autolane(const Hit& h, double x, double y, std::strin
         case Tool::Grab: {
             drag_.kind = Drag::Kind::Point;
             const double slop_position = kPointHitPx / (view_.autolane_height - 2 * kAutolaneInset);
-            drag_.point = point_near(lane, p, f, value, kPointHitPx * view_.fpp, slop_position);
+            drag_.point = point_near_in_window(lane, scale, f, position, kPointHitPx * view_.fpp,
+                                               slop_position);
             if (drag_.point >= 0) {
                 drag_.at_point = lane->points[static_cast<std::size_t>(drag_.point)];
                 sel_.insertion = drag_.at_point.at;
@@ -79,9 +82,13 @@ void EditController::move_autolane(double x, double y) {
     if (t == nullptr) return;
     const AutomationParam p = lane_param(drag_.autolane);
     const Frames f = std::max<Frames>(0, view_.frame_at(x));
-    const float value = lane_value(p, view_.autolane_position(drag_.track, drag_.autolane, y));
+    const LaneScale scale = lane_scale(drag_.track, drag_.autolane);
+    const float value =
+        scale.snap(scale.value(view_.autolane_position(drag_.track, drag_.autolane, y)),
+                   free_values_);
     if (drag_.kind == Drag::Kind::Stroke) {
-        // Free: the stroke follows the pointer, not the grid.
+        // Free in time: the stroke follows the pointer, not the grid. Its values
+        // snap to the lane's step unless Ctrl is down.
         if (drag_.moved && drag_.stroke.size() < kMaxAutomationPoints) {
             drag_.stroke.push_back({f, value});
         }

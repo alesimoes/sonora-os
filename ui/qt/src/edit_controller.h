@@ -24,6 +24,7 @@
 #include <algorithm>
 #include <cstdint>
 #include <functional>
+#include <map>
 #include <memory>
 #include <set>
 #include <string>
@@ -31,6 +32,7 @@
 #include <vector>
 
 #include "automation_edit.h"
+#include "lane_scale.h"
 #include "sonora/model/arrangement.h"
 #include "edit_automation_dip.h"
 #include "edit_clipboard.h"
@@ -77,6 +79,14 @@ struct ViewState {
     // tall. `open[i]` says track i shows its lanes.
     static constexpr double kAutolaneBaseHeight = 56.0;  // at wave_scale 1
     double autolane_height = kAutolaneBaseHeight;
+    // The window each automation lane shows (ADR-0364), by track id and lane;
+    // the controller seeds and changes it, a lane not in it reads as the
+    // default window around 0.
+    std::map<std::pair<model::Id, int>, LaneScale> lane_scales;
+    LaneScale lane_scale(model::Id track, int lane) const {
+        const auto it = lane_scales.find({track, lane});
+        return it != lane_scales.end() ? it->second : LaneScale::opened(lane_param(lane), 0.0f);
+    }
     std::vector<double> tops;
     std::vector<std::uint8_t> open;
     // Each track's own row, apart from its lanes (ADR-0106): empty while
@@ -587,6 +597,22 @@ public:
     // tracks only), and their edits go as one Compound, so one undo step.
     // Clear on a selected breakpoint deletes it.
     bool autolanes_shown(int track) const;
+    // The vertical scale of the lanes (ADR-0364), interface state like the
+    // lanes themselves: never in the session, reset when one opens. A lane
+    // opens on +-6 dB around its value at the insertion point (edit_lane_scale.cpp).
+    LaneScale lane_scale(int track, int lane) const;
+    // Zoom the selected lane (the Event List's when only a track is selected)
+    // one span in or out, or fit it to its breakpoints. Refused with no lane.
+    bool zoom_lane(int direction, std::string& why);
+    bool fit_lane(std::string& why);
+    bool set_lane_span(int track, int lane, LaneSpan span, std::string& why);
+    // The wheel over a lane: Alt zooms, Shift moves the centre. False when the
+    // pointer is not over a lane or neither key is down, so the caller scrolls.
+    bool lane_wheel(double x, double y, double dx, double dy, bool alt, bool shift);
+    // Ctrl held during a point drag or stroke: values are free, not snapped.
+    void set_free_values(bool on) { free_values_ = on; }
+    // The span a lane opens at; tests that read taper values pin Full.
+    void set_default_lane_span(LaneSpan s) { default_lane_span_ = s; }
     // Refused on a MIDI track, which has no audio to automate.
     bool toggle_autolanes(int track, std::string& why);
     // The lane under the selection: its track's edit state, or null.
@@ -1124,6 +1150,15 @@ private:
     bool release_pencil(const Drag& d, std::string& why);
     // The lane value under pixel `y` of lane `lane` of track `index`.
     float autolane_value_at(int index, int lane, double y) const;
+    // Seeds the window of every shown lane that has none, from the lane's
+    // value at the insertion point (refresh_rows calls it).
+    void seed_lane_scales() const;
+    void prune_lane_scales() const;
+    mutable uint64_t lane_scales_revision_ = UINT64_MAX;
+    bool lane_target(int& track, int& lane) const;
+    bool change_lane_scale(int track, int lane, const LaneScale& to);
+    bool free_values_ = false;
+    LaneSpan default_lane_span_ = LaneSpan::Db6;
 
     mutable ViewState view_;
     ViewState saved_view_;
