@@ -5,6 +5,7 @@
 #include <map>
 #include <utility>
 
+#include "sonora/model/fader_heard.h"
 #include "sonora/model/op_codec.h"
 #include "step_diff.h"
 
@@ -105,8 +106,17 @@ struct Builder {
         const Names n{after};
         const std::string who = n.strip(op.mix.track);
         const std::size_t at = n.track_index(op.mix.track);
-        if (was->gain_db != op.mix.gain_db)
-            line(who + ": fader " + change(format_db(op.mix.gain_db), format_db(was->gain_db)), at);
+        if (was->gain_db != op.mix.gain_db) {
+            // The fader moved under a lane that plays instead: nothing heard
+            // changed, so it is not reported as adjusted.
+            if (at != kNoTrack && !model::fader_heard(*after.edit->tracks[at], op.mix))
+                line(who + ": not adjusted (volume automated; adjust the automation or set the "
+                           "track to Off)",
+                     at);
+            else
+                line(who + ": fader " + change(format_db(op.mix.gain_db), format_db(was->gain_db)),
+                     at);
+        }
         if (was->pan != op.mix.pan)
             line(who + ": pan " + change(format_pan(op.mix.pan), format_pan(was->pan)), at);
     }

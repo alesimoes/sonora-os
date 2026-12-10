@@ -9,6 +9,7 @@
 
 #include "sonora/dsp/loudness.h"
 #include "sonora/mix_space_plan.h"
+#include "sonora/model/fader_heard.h"
 #include "sonora/wav_reader.h"
 #include "mix_planner_common.h"
 
@@ -324,6 +325,7 @@ bool GainStagingPlanner::propose(const Snapshot& at, Plan& out, std::string& err
     plan.label = "Gain Staging";
     plan.base_revision = at.revision;
     std::vector<Cand> cands;
+    int automated = 0;
     for (const auto& t : at.edit->tracks) {
         if (!is_audio(*t)) continue;
         const TrackMix* m = mix_of(at, t->id);
@@ -333,14 +335,23 @@ bool GainStagingPlanner::propose(const Snapshot& at, Plan& out, std::string& err
             plan.notes.push_back({"Track " + t->name, "not measured: " + a->problem});
         } else if (a->silent()) {
             plan.notes.push_back({"Track " + t->name, "silent: not adjusted"});
-        } else if (m->mute) {
+        } else if (model::muted_as_heard(*t, *m)) {
             plan.notes.push_back({"Track " + t->name, "muted: not adjusted"});
+        } else if (!model::fader_heard(*t, *m)) {
+            // No stored trim sums over the lane, so a fader move here would
+            // be applied and never heard.
+            plan.notes.push_back({"Track " + t->name,
+                                  "volume automated: not adjusted; adjust the automation or set "
+                                  "the track to Off"});
+            ++automated;
         } else {
             cands.push_back({t.get(), a, *m, 0.0, {}});
         }
     }
     if (cands.empty()) {
-        error = "no track has audio to measure";
+        error = automated > 0 ? "every measured track has automated volume: adjust the "
+                                "automation or set the tracks to Off"
+                              : "no track has audio to measure";
         return false;
     }
 
