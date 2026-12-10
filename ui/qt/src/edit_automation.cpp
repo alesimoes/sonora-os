@@ -21,6 +21,7 @@ std::string lane_label(const TrackEdit& t, AutomationParam p) {
 }  // namespace
 
 void EditController::refresh_rows() const {
+    prune_lane_scales();
     const bool sized = rows_ != nullptr && rows_->active();
     // A sized row may disclose its lanes on its own, so `sized` alone keeps the vectors.
     if (autolanes_open_.empty() && comp_lanes_open_.empty() && !sized) {

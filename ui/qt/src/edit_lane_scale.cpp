@@ -6,6 +6,7 @@
 // session field, nothing sent to the engine.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 
 #include "edit_controller.h"
 
@@ -23,6 +24,21 @@ float static_value(const Snapshot& s, Id track, AutomationParam p) {
 }
 
 }  // namespace
+
+// Windows of tracks that are gone are dropped, so the map does not grow and an
+// id reused never inherits one. Only when the document moved: it is a scan of
+// the map against the tracks.
+void EditController::prune_lane_scales() const {
+    const Snapshot& s = doc_.snapshot();
+    if (view_.lane_scales.empty() || s.revision == lane_scales_revision_) return;
+    lane_scales_revision_ = s.revision;
+    for (auto it = view_.lane_scales.begin(); it != view_.lane_scales.end();) {
+        const Id id = it->first.first;
+        const bool alive = std::any_of(s.edit->tracks.begin(), s.edit->tracks.end(),
+                                       [id](const auto& t) { return t->id == id; });
+        it = alive ? std::next(it) : view_.lane_scales.erase(it);
+    }
+}
 
 void EditController::seed_lane_scales() const {
     const auto& ts = doc_.snapshot().edit->tracks;
@@ -117,6 +133,9 @@ bool EditController::lane_wheel(double x, double y, double dx, double dy, bool a
     const double d = dy != 0.0 ? dy : dx;
     if (d == 0.0) return true;  // over a lane, nothing to do: do not scroll the view
     const LaneScale s = lane_scale(h.track, h.autolane);
+    // A window that cannot scroll (Full, whole-range Pan) leaves Shift+wheel to
+    // the timeline, which scrolls time with it.
+    if (!alt && s.is_full()) return false;
     if (alt) return change_lane_scale(h.track, h.autolane, d > 0 ? s.zoomed_in() : s.zoomed_out());
     return change_lane_scale(h.track, h.autolane, s.scrolled(d > 0 ? 1 : -1));
 }

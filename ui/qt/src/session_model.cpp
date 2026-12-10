@@ -248,15 +248,16 @@ void SessionModel::sync() {
         }
     }
     bool drag_layer = false;
-    if (!same(seen_drag_, ctl_.drag()) || !same_lane_drag(seen_drag_, ctl_.drag())) {
+    {
         // A pointer move inside one lane drag redraws that lane alone; the press
         // that starts it and the release that ends it rebuild the content once.
         const Drag& now = ctl_.drag();
-        const bool within = lane_drag_active(seen_drag_) && lane_drag_active(now) &&
-                            seen_drag_.kind == now.kind && seen_drag_.track == now.track &&
-                            seen_drag_.autolane == now.autolane;
-        (within ? drag_layer : content) = true;
-        seen_drag_ = now;
+        const DragLayerStep step = drag_layer_step(seen_drag_, now, same(seen_drag_, now));
+        if (step != DragLayerStep::None) {
+            drag_layer = step == DragLayerStep::Lane;
+            content = content || step == DragLayerStep::Content;
+            seen_drag_ = now;
+        }
     }
     for (SceneItem* item : items_) {
         if (drag_layer && !content) item->markDragLaneDirty();

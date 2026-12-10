@@ -170,7 +170,23 @@ int test_zoom_fit_and_wheel() {
     OK(ctl.lane_wheel(x, y, 0, 40, false, true));
     OK(near(ctl.lane_scale(0, 0).centre, c0 + 1.0f));
     OK(!ctl.lane_wheel(x, v.y_of_track(0) + 4, 0, 40, true, false));  // over the track row
+    // Shift on a window that cannot scroll is left to the timeline.
+    OK(ctl.set_lane_span(0, 0, LaneSpan::Full, why));
+    OK(!ctl.lane_wheel(x, y, 0, 40, false, true));
+    OK(ctl.lane_wheel(x, y, 0, 40, true, false));  // Alt still zooms Full
     OK(doc.snapshot().revision == r);
+    return 0;
+}
+
+int test_scales_of_deleted_tracks_are_dropped() {
+    ModelDocument doc(make_empty_session(2, kRate));
+    EditController ctl(doc);
+    ctl.set_viewport(1000, 600);
+    std::string why;
+    OK(ctl.toggle_autolanes(0, why) && ctl.toggle_autolanes(1, why));
+    OK(ctl.view().lane_scales.size() == 2 * kLaneCount);
+    OK(ctl.delete_tracks(1, 1, why));
+    OK(ctl.view().lane_scales.size() == kLaneCount);
     return 0;
 }
 
@@ -194,6 +210,7 @@ int main() {
     if (test_point_outside_the_window_is_not_taken() != 0) return 1;
     if (test_window_opens_on_the_value_at_the_cursor() != 0) return 1;
     if (test_zoom_fit_and_wheel() != 0) return 1;
+    if (test_scales_of_deleted_tracks_are_dropped() != 0) return 1;
     if (test_pan_whole_range_snaps_to_one_percent() != 0) return 1;
     std::printf("automation drag snap: %d checks passed\n", checks);
     return 0;

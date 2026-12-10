@@ -338,7 +338,9 @@ Item {
                 onDoubleClicked: (m) => edit.session.doubleClick(m.x, m.y)
                 onWheel: (w) => {
                     // Alt zooms and Shift moves the window of the lane under the pointer.
-                    if (edit.session.laneWheel(w.x, w.y, w.angleDelta.x / 3, w.angleDelta.y / 3,
+                    // Ctrl keeps its meaning (zoom time), over a lane too.
+                    if ((w.modifiers & Qt.ControlModifier) === 0 &&
+                        edit.session.laneWheel(w.x, w.y, w.angleDelta.x / 3, w.angleDelta.y / 3,
                                                (w.modifiers & Qt.AltModifier) !== 0,
                                                (w.modifiers & Qt.ShiftModifier) !== 0)) return
                     edit.session.wheel(w.x, w.angleDelta.x / 3, w.angleDelta.y / 3,

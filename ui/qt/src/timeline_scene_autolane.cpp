@@ -188,6 +188,13 @@ bool same_lane_drag(const Drag& a, const Drag& b) {
            a.stroke.size() == b.stroke.size();
 }
 
+DragLayerStep drag_layer_step(const Drag& seen, const Drag& now, bool same_drag) {
+    if (same_drag && same_lane_drag(seen, now)) return DragLayerStep::None;
+    const bool within = lane_drag_active(seen) && lane_drag_active(now) && seen.kind == now.kind &&
+                        seen.track == now.track && seen.autolane == now.autolane;
+    return within ? DragLayerStep::Lane : DragLayerStep::Content;
+}
+
 void build_drag_lane_scene(const Snapshot& s, const ViewState& v, const Selection& sel,
                            const Drag& drag, Scene& out) {
     out.clear();

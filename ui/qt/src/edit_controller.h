@@ -1128,6 +1128,8 @@ private:
     // Seeds the window of every shown lane that has none, from the lane's
     // value at the insertion point (refresh_rows calls it).
     void seed_lane_scales() const;
+    void prune_lane_scales() const;
+    mutable uint64_t lane_scales_revision_ = UINT64_MAX;
     bool lane_target(int& track, int& lane) const;
     bool change_lane_scale(int track, int lane, const LaneScale& to);
     bool free_values_ = false;

@@ -126,6 +126,37 @@ int test_other_drags_are_not_lane_drags() {
     return 0;
 }
 
+// SessionModel::sync's decision, as a sequence: press and release rebuild the
+// content, a move rebuilds the drag layer alone, and anything else mid-drag
+// (an undo, a scroll: the content is dirty already) leaves no stale lane.
+int test_layer_steps() {
+    Drag none;
+    Drag press;
+    press.kind = Drag::Kind::Point;
+    press.track = 0;
+    press.autolane = 0;
+    Drag moved = press;
+    moved.moved = true;
+    moved.at_point = {100, -3.0f};
+    Drag moved_more = moved;
+    moved_more.at_point = {100, -4.0f};
+    OK(drag_layer_step(none, press, false) == DragLayerStep::Content);       // press
+    OK(drag_layer_step(press, moved, false) == DragLayerStep::Lane);         // first move
+    OK(drag_layer_step(moved, moved_more, true) == DragLayerStep::Lane);     // later moves
+    OK(drag_layer_step(moved, moved_more, false) == DragLayerStep::Lane);
+    OK(drag_layer_step(moved, moved, true) == DragLayerStep::None);          // nothing moved
+    OK(drag_layer_step(moved_more, none, false) == DragLayerStep::Content);  // release
+    Drag other_lane = moved;
+    other_lane.autolane = 1;
+    OK(drag_layer_step(moved, other_lane, false) == DragLayerStep::Content);
+    Drag range;
+    range.kind = Drag::Kind::Range;
+    range.track = 0;
+    range.autolane = 0;
+    OK(drag_layer_step(none, range, false) == DragLayerStep::Content);       // other drags
+    return 0;
+}
+
 int test_edge_tick_and_grid_labels() {
     ModelDocument doc(make_empty_session(1, kRate));
     EditAutomation op;
@@ -168,6 +199,7 @@ int test_edge_tick_and_grid_labels() {
 int main() {
     if (test_dragged_lane_is_drawn_apart() != 0) return 1;
     if (test_other_drags_are_not_lane_drags() != 0) return 1;
+    if (test_layer_steps() != 0) return 1;
     if (test_edge_tick_and_grid_labels() != 0) return 1;
     std::printf("timeline drag layer: %d checks passed\n", checks);
     return 0;

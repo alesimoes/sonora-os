@@ -28,6 +28,7 @@ Rectangle {
         menu.x = Math.max(Theme.space1, Math.min(x, parent.width - width - Theme.space2))
         menu.y = Math.max(Theme.space1, Math.min(y, parent.height - height - Theme.space2))
         visible = true
+        forceActiveFocus()  // so Escape closes it
     }
     function pick(key) {
         visible = false
