@@ -50,6 +50,31 @@ void a_fader_and_a_pan_name_the_strip_and_the_old_value() {
     CHECK(lines[0].track == 1);   // Gtr is the second row of the mixer
 }
 
+// A volume lane plays in every mode but Off: a fader move under it is said
+// as not adjusted, never as a new fader value.
+void a_fader_under_a_volume_lane_is_not_reported_as_applied() {
+    model::Snapshot at = session();
+    model::Snapshot next;
+    std::string why;
+    const model::EditAutomation lane{3, model::AutomationParam::Volume, 0, model::kMaxInteger,
+                                     {{0, -6.0f}}};
+    CHECK(model::apply(at, lane, next, why));
+    at = next;
+    model::TrackMix m = *at.mix.find(3);
+    CHECK(m.automation == model::AutomationMode::Read);
+    m.gain_db = -6.0f;
+    auto lines = build_applied_report(at, {encode(model::SetMix{m})});
+    CHECK(lines.size() == 1);
+    if (lines.size() != 1) return;
+    CHECK(lines[0].text ==
+          "Track Gtr: not adjusted (volume automated; adjust the automation or set the track "
+          "to Off)");
+    CHECK(lines[0].track == 1);
+    m.automation = model::AutomationMode::Off;   // Off plays the fader over the lane
+    lines = build_applied_report(at, {encode(model::SetMix{m})});
+    CHECK(lines.size() == 1 && lines[0].text == "Track Gtr: fader -6.0 dB (from -3.0 dB)");
+}
+
 void a_bus_fader_and_a_send_level_are_by_bus_and_slot() {
     const model::Snapshot at = session();
     model::BusMix bus = *at.mix.find_bus(5);
@@ -158,6 +183,7 @@ void what_cannot_be_read_is_said() {
 
 int main() {
     a_fader_and_a_pan_name_the_strip_and_the_old_value();
+    a_fader_under_a_volume_lane_is_not_reported_as_applied();
     a_bus_fader_and_a_send_level_are_by_bus_and_slot();
     a_new_bus_with_sends_inserts_and_routes_reads_in_full();
     an_insert_says_which_neighbour_it_sits_beside();
