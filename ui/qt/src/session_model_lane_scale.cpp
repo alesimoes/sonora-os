@@ -6,6 +6,7 @@
 #include <QVariantList>
 
 #include "session_model.h"
+#include "session_model_support.h"
 
 namespace sonora::ui {
 

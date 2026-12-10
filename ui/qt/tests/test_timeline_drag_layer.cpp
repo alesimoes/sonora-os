@@ -155,6 +155,7 @@ int test_edge_tick_and_grid_labels() {
     // Full has no gridlines: the taper has no even step.
     std::string w;
     OK(ctl.set_lane_span(0, 0, LaneSpan::Full, w));
+    OK(ctl.set_lane_span(0, 2, LaneSpan::Full, w));  // the Trim lane has its own window
     build_timeline_scene(doc.snapshot(), ctl.view(), ctl.selection(), ctl.drag(), false,
                          GridValue::Beat, peaks, scene);
     OK(count_colour(scene, theme::kAutomationGridMinor) == 0 &&
