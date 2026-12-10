@@ -792,6 +792,12 @@ bool to_member(Operation op, Member& out);
 // not leave Snapshot::edit untouched. A compound makes one if any member
 // would. Mix and plug-in values make none: their own undo history is
 // BACKLOG Track 2 item 6.
+//
+// One exception (ADR-0366): a non-empty compound labelled
+// kMixAssistStepLabel always makes a step, so a Mix Assistant apply of
+// faders alone is still on Edit > Undo. The step leaves the edit as it was;
+// whoever applied it restores the values (the engine's MixAssistReceipt).
+inline constexpr const char* kMixAssistStepLabel = "Mix Assistant";
 bool is_undoable(const Operation& op);
 bool member_is_undoable(const Member& m);
 

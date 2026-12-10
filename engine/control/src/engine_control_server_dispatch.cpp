@@ -454,7 +454,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 const bool undo = m.action == api::ModelAction::Undo;
                 why = step_refusal(undo);
                 if (!why.empty()) break;
-                if (undo && undo_mix_assist(u, ok, why)) break;
+                if (undo ? undo_mix_assist(u, ok, why) : redo_mix_assist(u, ok, why)) break;
                 ok = undo ? document_->undo(u, why) : document_->redo(u, why);
                 break;
             }

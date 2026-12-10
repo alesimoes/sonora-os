@@ -107,20 +107,43 @@ bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::strin
 }
 
 void MixAssistService::applied(const model::Snapshot& before, const model::Compound& applied,
-                               std::uint64_t revision, bool pushed_step) {
+                               std::uint64_t revision, bool pushed_step,
+                               const model::Snapshot* after) {
     MixAssistReceipt r;
     r.revision = revision;
     r.pushed_step = pushed_step;
     r.restore = restore_values(before, applied);
+    if (after != nullptr) {
+        r.reapply = restore_values(*after, applied);
+        r.reapply.label = "Redo " + std::string(kMixAssistLabel);
+    }
     receipt_ = std::move(r);
+    redo_.reset();
 }
 
 const MixAssistReceipt* MixAssistService::receipt_for(std::uint64_t revision) const {
     return receipt_ && receipt_->revision == revision ? &*receipt_ : nullptr;
 }
 
+const MixAssistReceipt* MixAssistService::redo_for(std::uint64_t revision) const {
+    return redo_ && redo_->revision == revision ? &*redo_ : nullptr;
+}
+
+void MixAssistService::undone(MixAssistReceipt r, std::uint64_t revision) {
+    r.revision = revision;
+    receipt_.reset();
+    redo_ = std::move(r);
+}
+
+void MixAssistService::redone(MixAssistReceipt r, std::uint64_t revision) {
+    r.revision = revision;
+    redo_.reset();
+    receipt_ = std::move(r);
+}
+
 void MixAssistService::reset() {
     receipt_.reset();
+    redo_.reset();
     analysis_.reset();
     ref_styles_.clear();
 }

@@ -176,9 +176,32 @@ struct Rig {
         return nullptr;
     }
     const api::CommandReply* run(const api::CommandRequest& r) { return await(engine->send(r)); }
-    const api::CommandReply* undo() {
+    const api::CommandReply* undo() { return step(api::ModelAction::Undo); }
+    const api::CommandReply* redo() { return step(api::ModelAction::Redo); }
+    const api::CommandReply* step(api::ModelAction action) {
         api::ModelRequest m;
-        m.action = api::ModelAction::Undo;
+        m.action = action;
+        return await(engine->submit(m));
+    }
+    // Applies {kick at `db`} alone, as a plan of faders only.
+    const api::CommandReply* apply_kick(float db) {
+        SetMix trim{*replica.current().mix.find(kKick)};
+        trim.mix.gain_db = db;
+        api::MixPlanApply apply;
+        apply.base_revision = replica.current().revision;
+        std::string bytes, why;
+        if (!model::encode_operation(model::Operation{trim}, bytes, why)) return nullptr;
+        apply.members = {bytes};
+        return run(api::apply_mix_plan_request(apply));
+    }
+    const api::CommandReply* set_kick(float db) {
+        SetMix trim{*replica.current().mix.find(kKick)};
+        trim.mix.gain_db = db;
+        std::string bytes, why;
+        if (!model::encode_operation(model::Operation{trim}, bytes, why)) return nullptr;
+        api::ModelRequest m;
+        m.action = api::ModelAction::Apply;
+        m.op = bytes;
         return await(engine->submit(m));
     }
     bool synced() {
@@ -262,6 +285,62 @@ void propose_apply_and_one_undo() {
     CHECK(rig.kick_db() == kKickDb);
 }
 
+// ADR-0366: faders alone are still one Edit > Undo step, on the replica the
+// interface reads, and Redo sets them again.
+void faders_only_apply_is_one_undo_step() {
+    Rig rig("faders_only");
+    CHECK(rig.synced());
+    CHECK(rig.replica.history() != nullptr && !rig.replica.history()->can_undo());
+    CHECK(ok(rig.apply_kick(-10.0f)));
+    rig.pump();
+    CHECK(rig.kick_db() == -10.0f);
+    CHECK(rig.replica.history() != nullptr && rig.replica.history()->can_undo() && rig.replica.history()->undo_label() == "Mix Assistant");
+
+    CHECK(ok(rig.undo()));
+    rig.pump();
+    CHECK(rig.kick_db() == kKickDb);
+    CHECK(rig.replica.history() != nullptr && !rig.replica.history()->can_undo() && rig.replica.history()->redo_label() == "Mix Assistant");
+
+    CHECK(ok(rig.redo()));
+    rig.pump();
+    CHECK(rig.kick_db() == -10.0f);
+    CHECK(rig.replica.history() != nullptr && rig.replica.history()->can_undo() && !rig.replica.history()->can_redo());
+
+    // Undo once more after the redo: the receipt came back with it.
+    CHECK(ok(rig.undo()));
+    rig.pump();
+    CHECK(rig.kick_db() == kKickDb);
+    CHECK(*rig.replica.current().edit == *rig.initial->edit);
+}
+
+// A fader moved by hand after the apply is the user's: Undo and Redo move
+// the step alone and never put a value over it.
+void hand_moved_fader_is_left_alone() {
+    Rig rig("hand_moved");
+    CHECK(rig.synced());
+    CHECK(ok(rig.apply_kick(-10.0f)));
+    rig.pump();
+    CHECK(ok(rig.set_kick(-4.0f)));
+    rig.pump();
+    CHECK(ok(rig.undo()));
+    rig.pump();
+    CHECK(rig.kick_db() == -4.0f);
+    CHECK(rig.replica.history() != nullptr && !rig.replica.history()->can_undo());
+
+    // Undone, then moved by hand: Redo does not set the plan's -10 again.
+    Rig again("hand_moved_redo");
+    CHECK(again.synced());
+    CHECK(ok(again.apply_kick(-10.0f)));
+    CHECK(ok(again.undo()));
+    again.pump();
+    CHECK(again.kick_db() == kKickDb);
+    CHECK(ok(again.set_kick(-4.0f)));
+    again.pump();
+    CHECK(ok(again.redo()));
+    again.pump();
+    CHECK(again.kick_db() == -4.0f);
+}
+
 void stale_apply_changes_nothing() {
     Rig rig("stale");
     CHECK(rig.synced());
@@ -287,6 +366,8 @@ int main() {
     announces();
     features_in_the_reply();
     propose_apply_and_one_undo();
+    faders_only_apply_is_one_undo_step();
+    hand_moved_fader_is_left_alone();
     stale_apply_changes_nothing();
     if (failures == 0) std::printf("mix_assist_commands: all passed\n");
     return failures == 0 ? 0 : 1;

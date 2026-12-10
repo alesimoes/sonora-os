@@ -93,7 +93,9 @@ bool to_wire_plan(const model::Snapshot& at, const model::Plan& plan, api::MixPl
 
 model::Compound restore_values(const model::Snapshot& before, const model::Compound& apply) {
     model::Compound restore;
-    restore.label = kMixAssistLabel;
+    // Not kMixAssistLabel: that label would make the restore a step of its
+    // own (ADR-0366).
+    restore.label = "Undo " + std::string(kMixAssistLabel);
     // The value before the apply, once per strip, whatever later members did.
     std::set<model::Id> tracks, sends, buses;
     for (const model::Member& m : apply.ops) {

@@ -309,10 +309,36 @@ int test_window() {
 
 }  // namespace
 
+// ADR-0366: a Mix Assistant apply of faders alone lights Edit > Undo with
+// its own name; before, the menu stayed dark or named an older edit.
+int test_mix_assistant_faders_only() {
+    ModelDocument doc(one_region());
+    SyntheticPeakSource peaks(kRate, 120.0);
+    SessionModel session(doc, peaks, true);
+    CHECK(!session.canUndo());
+    const Id track = doc.snapshot().edit->tracks[0]->id;
+    const TrackMix* was = doc.snapshot().mix.find(track);
+    CHECK(was != nullptr);
+    SetMix trim{*was};
+    trim.mix.gain_db = -10.0f;
+    Compound plan;
+    plan.label = sonora::model::kMixAssistStepLabel;
+    plan.ops = {trim};
+    std::string why;
+    CHECK(doc.submit(plan, why));
+    session.documentUpdated();
+    CHECK(session.canUndo());
+    CHECK(session.undoText() == QStringLiteral("Undo Mix Assistant"));
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
-    if (test_rows_and_jumps() || test_trimmed() || test_window()) return 1;
+    if (test_rows_and_jumps() || test_trimmed() || test_window() ||
+        test_mix_assistant_faders_only()) {
+        return 1;
+    }
     std::printf("ui undo history: ok\n");
     return 0;
 }
