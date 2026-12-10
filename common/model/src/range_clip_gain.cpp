@@ -6,25 +6,11 @@
 #include <map>
 
 #include "range_plan_detail.h"
+#include "sonora/model/gain_line_level.h"
 
 namespace sonora::model {
 
 namespace {
-
-// The line's level at source frame `src`, as the engine plays it: linear in
-// amplitude between points, held outside them, 0 dB with no line.
-double line_db_at(const std::vector<GainPoint>& line, Frames src) {
-    if (line.empty()) return 0.0;
-    if (src <= line.front().at) return line.front().db;
-    if (src >= line.back().at) return line.back().db;
-    std::size_t hi = 1;
-    while (line[hi].at <= src) ++hi;
-    const GainPoint& a = line[hi - 1];
-    const GainPoint& b = line[hi];
-    const double ga = std::pow(10.0, a.db / 20.0), gb = std::pow(10.0, b.db / 20.0);
-    const double x = static_cast<double>(src - a.at) / static_cast<double>(b.at - a.at);
-    return 20.0 * std::log10(ga + x * (gb - ga));
-}
 
 // How much of the change a source frame takes: 1 inside, 0 past a cut edge,
 // a straight ramp between. A side the range does not cut takes it whole, so
@@ -82,7 +68,7 @@ bool cut_line(const Region& r, const Envelope& e, double offset, std::vector<Gai
     if (at.size() > kMaxGainPoints) return false;
     out.clear();
     for (const auto& kv : at) {
-        const double want = line_db_at(r.gain_line, kv.first) + offset * e.at(kv.first);
+        const double want = gain_line_db_at(r.gain_line, kv.first) + offset * e.at(kv.first);
         const double db = std::clamp(want, double(kMinGainDb), double(kMaxGainDb));
         clamped = clamped || db != want;
         out.push_back(GainPoint{kv.first, static_cast<float>(db)});

@@ -41,6 +41,19 @@ struct Rig {
         std::string e;
         return h.apply(op, e) ? op.region.id : 0;
     }
+    // A MIDI track appended after the audio ones; its id.
+    Id add_midi() {
+        Ids ids(h.current());
+        AddTrack keys;
+        keys.track = ids();
+        keys.playlist = ids();
+        keys.name = "Keys";
+        keys.playlist_name = "Keys.01";
+        keys.kind = TrackKind::Midi;
+        keys.channels = 0;
+        std::string e;
+        return h.apply(keys, e) ? keys.track : 0;
+    }
     const Playlist& playlist(std::size_t i) const { return playlist_of(h.current(), i); }
     std::string bytes() const {
         std::string out, error;

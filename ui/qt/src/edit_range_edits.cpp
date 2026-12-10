@@ -82,7 +82,7 @@ bool EditController::shift_range(Frames delta, const char* gesture, std::string&
     }
     // The plan used ids from `first` up; the document hands out none of them.
     if (plan.next_id > first + 1) {
-        while (doc_.reserve_id() + 1 < plan.next_id) {}
+        doc_.reserve_ids(static_cast<std::size_t>(plan.next_id - first - 1));
     }
     std::vector<Member> members = std::move(plan.compound.ops);
     std::vector<std::string> left_names;

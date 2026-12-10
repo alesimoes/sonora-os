@@ -107,7 +107,9 @@ bool EditController::press(double x, double y, std::string& why) {
     drag_.track = drag_.track_end = h.track;
     drag_.press_x = x;
     drag_.press_frame = view_.frame_at(x);
-    if (kind == Drag::Kind::Move && mode_ != EditMode::Spot &&
+    // Shuffle and Spot keep their own one-region drag: a range moved over its
+    // neighbours is what they do not allow (shift_range refuses it too).
+    if (kind == Drag::Kind::Move && mode_ != EditMode::Spot && mode_ != EditMode::Shuffle &&
         press_range_move(before, h, drag_.press_frame)) {
         return true;
     }

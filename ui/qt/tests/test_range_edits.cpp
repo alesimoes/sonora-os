@@ -152,6 +152,28 @@ int test_shuffle_refuses_loudly() {
     return 0;
 }
 
+int test_spot_refuses_and_shuffle_drags_one_region() {
+    Rig r;
+    r.c.set_mode(EditMode::Spot);
+    r.c.select_range(0, kFrom, kTo, 3);
+    CHECK(!r.c.nudge(+1, r.why) && r.why.find("Spot") != std::string::npos);
+    CHECK(r.depth() == 0);
+
+    // Shuffle keeps its own one-region drag: the other tracks are not moved.
+    r.c.set_mode(EditMode::Shuffle);
+    r.c.set_tool(Tool::Grab);
+    r.c.select_range(0, kFrom, kTo, 3);
+    const double y = r.c.view().track_height / 2;
+    const double x0 = r.c.view().x_of(kFrom + kBeat);
+    CHECK(r.c.press(x0, y, r.why));
+    CHECK(r.c.drag().range == false);
+    r.c.move(x0 + 40, y);
+    r.c.release(x0 + 40, y, r.why);
+    CHECK(r.untouched(1) && r.untouched(2));
+    CHECK(r.playing_from(0, kFrom) == nullptr);   // nothing was cut at the range
+    return 0;
+}
+
 int test_body_drag_inside_the_range_moves_every_track() {
     Rig r;
     r.c.set_tool(Tool::Grab);
@@ -219,6 +241,7 @@ int main() {
     if (test_nudge_on_picked_tracks_leaves_the_others() != 0) return 1;
     if (test_midi_is_left_alone_with_a_notice() != 0) return 1;
     if (test_shuffle_refuses_loudly() != 0) return 1;
+    if (test_spot_refuses_and_shuffle_drags_one_region() != 0) return 1;
     if (test_body_drag_inside_the_range_moves_every_track() != 0) return 1;
     if (test_clip_gain_only_inside_the_range() != 0) return 1;
     if (test_cut_and_copy_on_picked_tracks() != 0) return 1;

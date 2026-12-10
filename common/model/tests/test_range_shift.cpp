@@ -83,6 +83,25 @@ int moves_back_and_reserves_ids_in_order() {
     return 0;
 }
 
+// Going later, the rightmost part moves first: moved the other way round,
+// the left part would land on the right one before it left and cut it.
+int a_part_moving_onto_the_next_one_does_not_cut_it() {
+    Rig r(1);
+    const Id a = r.place(0, 1000, 1000);
+    const Id b = r.place(0, 2500, 1000);
+    CHECK(a != 0 && b != 0);
+    const RangeShiftPlan plan =
+        plan_range_shift(r.h.current(), request(r, 0, 5000, 1000), r.h.current().next_id);
+    CHECK(plan.refusal.empty());
+    CHECK_APPLY(r.h, Operation(plan.compound));
+    const Region* ma = find(r.playlist(0), a);
+    const Region* mb = find(r.playlist(0), b);
+    CHECK(ma != nullptr && ma->position == 2000 && ma->length == 1000);
+    CHECK(mb != nullptr && mb->position == 3500 && mb->length == 1000);
+    CHECK(r.playlist(0).regions.size() == 2);
+    return 0;
+}
+
 int refuses_whole() {
     Rig r(2);
     CHECK(r.place(0, 100, 1000) != 0);
@@ -97,6 +116,10 @@ int refuses_whole() {
     q.tracks.push_back(99999);
     plan = plan_range_shift(r.h.current(), q, next);
     CHECK(!plan.refusal.empty() && plan.compound.ops.empty());
+    q = request(r, 0, 2000, 10);
+    q.tracks.push_back(r.add_midi());
+    plan = plan_range_shift(r.h.current(), q, next);
+    CHECK(mentions(plan.refusal, "MIDI") && plan.compound.ops.empty());
     return 0;
 }
 
@@ -114,6 +137,7 @@ int an_empty_range_plans_nothing() {
 int main() {
     if (moves_inside_parts_on_every_track_and_keeps_them_aligned() != 0) return 1;
     if (moves_back_and_reserves_ids_in_order() != 0) return 1;
+    if (a_part_moving_onto_the_next_one_does_not_cut_it() != 0) return 1;
     if (refuses_whole() != 0) return 1;
     if (an_empty_range_plans_nothing() != 0) return 1;
     std::printf("test_range_shift: ok\n");

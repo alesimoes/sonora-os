@@ -95,6 +95,30 @@ int keeps_an_existing_line_outside_the_range() {
     return 0;
 }
 
+int clamps_at_the_limit_and_counts_it() {
+    Rig r(1);
+    const Id id = r.place(0, 1000, 1000);
+    std::string e;
+    CHECK(r.h.apply(SetRegionGain{r.playlist(0).id, id, -140.0f, {}}, e));
+    const RangeGainPlan plan = plan_range_clip_gain(r.h.current(), request(r, 0, 5000, -10.0f, 0));
+    CHECK(plan.refusal.empty() && plan.clamped == 1);
+    CHECK_APPLY(r.h, Operation(plan.compound));
+    CHECK(find(r.playlist(0), id)->gain_db == kMinGainDb);
+    return 0;
+}
+
+int refuses_a_line_past_the_point_limit() {
+    Rig r(1);
+    const Id id = r.place(0, 0, 10000);
+    std::vector<GainPoint> line;
+    for (std::size_t i = 0; i < kMaxGainPoints; ++i) line.push_back({Frames(i) * 10, 0.0f});
+    std::string e;
+    CHECK(r.h.apply(SetRegionGain{r.playlist(0).id, id, 0.0f, line}, e));
+    const RangeGainPlan plan = plan_range_clip_gain(r.h.current(), request(r, 4000, 6000, -3.0f, 0));
+    CHECK(mentions(plan.refusal, "points") && plan.compound.ops.empty());
+    return 0;
+}
+
 int refuses_whole() {
     Rig r(1);
     CHECK(r.place(0, 0, 1000) != 0);
@@ -106,6 +130,10 @@ int refuses_whole() {
     q.tracks.push_back(99999);
     plan = plan_range_clip_gain(r.h.current(), q);
     CHECK(!plan.refusal.empty() && plan.compound.ops.empty());
+    q = request(r, 0, 500, -3.0f, 0);
+    q.tracks.push_back(r.add_midi());
+    plan = plan_range_clip_gain(r.h.current(), q);
+    CHECK(mentions(plan.refusal, "MIDI") && plan.compound.ops.empty());
     return 0;
 }
 
@@ -115,6 +143,8 @@ int main() {
     if (whole_regions_take_gain_and_cut_ones_a_line_inside_only() != 0) return 1;
     if (absolute_sets_the_level_and_a_zero_ramp_steps() != 0) return 1;
     if (keeps_an_existing_line_outside_the_range() != 0) return 1;
+    if (clamps_at_the_limit_and_counts_it() != 0) return 1;
+    if (refuses_a_line_past_the_point_limit() != 0) return 1;
     if (refuses_whole() != 0) return 1;
     std::printf("test_range_clip_gain: ok\n");
     return 0;

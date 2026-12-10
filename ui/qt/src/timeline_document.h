@@ -74,6 +74,11 @@ public:
     // operation being resolved: at least the snapshot's next_id, which is
     // what apply() checks.
     virtual model::Id reserve_id() = 0;
+    // `count` more ids reserved after one already taken, for a planner that
+    // numbered its members from that one onwards (range_shift.h).
+    void reserve_ids(std::size_t count) {
+        for (std::size_t i = 0; i < count; ++i) reserve_id();
+    }
     // A different session (one was opened): the snapshot replaced, and a new
     // history, because undo never crosses into another session. Refused,
     // with `why`, when the document's owner cannot be reached. `file` is the

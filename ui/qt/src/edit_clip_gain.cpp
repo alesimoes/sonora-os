@@ -9,6 +9,7 @@
 #include <cstdio>
 
 #include "edit_controller.h"
+#include "sonora/model/gain_line_level.h"
 
 namespace sonora::ui {
 
@@ -22,25 +23,11 @@ std::string db_text(float db) {
     return buf;
 }
 
-// The line's level at source frame `src`: linear in amplitude between its
-// points, as the engine plays it, held outside them. 0 dB with no line.
-float line_db_at(const std::vector<GainPoint>& line, Frames src) {
-    if (line.empty()) return 0.0f;
-    if (src <= line.front().at) return line.front().db;
-    if (src >= line.back().at) return line.back().db;
-    std::size_t hi = 1;
-    while (line[hi].at <= src) ++hi;
-    const GainPoint& a = line[hi - 1];
-    const GainPoint& b = line[hi];
-    const double ga = std::pow(10.0, a.db / 20.0), gb = std::pow(10.0, b.db / 20.0);
-    const double x = static_cast<double>(src - a.at) / static_cast<double>(b.at - a.at);
-    return static_cast<float>(20.0 * std::log10(ga + x * (gb - ga)));
-}
-
 }  // namespace
 
 float EditController::clip_line_db_at(const Region& r, Frames timeline_frame) {
-    return line_db_at(r.gain_line, r.source_offset + (timeline_frame - r.position));
+    const Frames src = r.source_offset + (timeline_frame - r.position);
+    return static_cast<float>(gain_line_db_at(r.gain_line, src));
 }
 
 bool EditController::set_clip_gain(float db, std::string& why) {

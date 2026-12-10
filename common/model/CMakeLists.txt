@@ -30,6 +30,7 @@ set(SONORA_MODEL_SOURCES
   src/automation_dip.cpp
   src/range_shift.cpp
   src/range_clip_gain.cpp
+  src/gain_line_level.cpp
   src/comping.cpp
   src/groups.cpp
   src/history.cpp
