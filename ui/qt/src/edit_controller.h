@@ -242,6 +242,9 @@ struct Drag {
     // covers every track from `track` to it.
     int track_end = -1;
     bool moved = false;
+    // A body drag pressed inside the selected range: the drop moves the
+    // range on every target track (shift_range), not the one region.
+    bool range = false;
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
     // A Loop drag: the whole repeats the drop would lay (0 lays none).
@@ -464,7 +467,20 @@ public:
     bool event_edit(std::size_t row, model::Frames at, float value, std::string& why);
     // Point `row` removed, one undo step.
     bool event_delete(std::size_t row, std::string& why);
+    // With no region selected and a time range, nudges the range on every
+    // target track instead (shift_range).
     bool nudge(int direction, std::string& why);
+    // --- range edits on N tracks (edit_range_edits.cpp, ADR-0363 4-5) ---
+    // Every audio region inside the selected range, on every range target
+    // (range_targets), moves by `delta`; a region the range cuts is split at
+    // the edge and only its inside part moves. With Automation Follows Edit
+    // the lanes' span moves too. One Compound, one undo step; the range
+    // moves with it. Refused in Shuffle: the parts land over neighbours.
+    bool shift_range(model::Frames delta, const char* gesture, std::string& why);
+    // Clip gain on the range only: `db` is added (relative) or becomes the
+    // level (absolute) on every region it covers; a cut region gets it on its
+    // gain line inside the range. One Compound, one undo step.
+    bool range_clip_gain(float db, bool absolute, std::string& why);
     // Pro Tools' Insert Time and Delete Time on the selected range of the
     // selected tracks (a selected region counts as its bounds): the range's
     // length is opened at its start, or taken out, in every edit mode.
@@ -745,7 +761,8 @@ public:
     // A palette index, or model::kTrackColour for the track's.
     bool set_region_colour(int colour, std::string& why);
     // --- clip gain (edit_clip_gain.cpp) ---
-    // On the selected region, each one undo step. set_clip_gain is the
+    // On the selected region, each one undo step; with no region and a time
+    // range, on the range across its tracks (range_clip_gain). set_clip_gain is the
     // region's own level in dB (-144 to +24); a nudge adds to it and is
     // refused at the limit. A gain point sits at a timeline frame inside
     // the region, `db` its level on top of the clip's; the first one also
@@ -1049,7 +1066,12 @@ private:
     struct Span {
         int first = -1, count = 0;
         model::Frames a = 0, b = 0;
+        // The range's targets when they are not the run first..first+count
+        // (Ctrl-clicked tracks, range_targets); empty means the run.
+        std::vector<int> tracks{};
     };
+    // A span's tracks, ascending: `tracks`, else the run.
+    static std::vector<int> span_tracks(const Span& e);
     // The selection's tracks that exist: none without a selected track.
     int span() const;
     // A selected region's bounds on its track, else the selected tracks'
@@ -1121,6 +1143,9 @@ private:
     void move_autolane(double x, double y);
     // The Pencil on a clip's waveform (edit_gestures.cpp).
     bool press_pencil(const Hit& h, double x, double y, std::string& why);
+    // A body press inside `before`'s range on one of its tracks keeps that
+    // range and arms a range drag (edit_range_edits.cpp); false otherwise.
+    bool press_range_move(const Selection& before, const Hit& h, model::Frames at);
     float pencil_level(const Drag& d, double y) const;
     bool release_pencil(const Drag& d, std::string& why);
     // The lane value under pixel `y` of lane `lane` of track `index`.

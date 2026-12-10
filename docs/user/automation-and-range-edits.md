@@ -101,13 +101,60 @@ when the session closes (each session opens at +-6 dB again).
 While a breakpoint or a Pencil stroke is in the hand only that lane is redrawn;
 the rest of the timeline is rebuilt once, when you let go (ADR-0364).
 
-## What is not here yet
+### Lane scale: not here yet
 
 The window is not saved with the session, and plugin lanes are not disclosed
 yet.
 
-## What is not here yet
+## Range edits on several tracks
 
-Moving a range across several tracks, clip gain on a range and fades on
-picked tracks follow in a later change (ADR-0363 sections 4 to 6); today they
-act as before.
+With a time range selected across tracks (a run, or tracks picked with
+Ctrl-click) and no single region selected, these edits act on every
+selected track at once, as one step that one Ctrl+Z takes back.
+
+### Nudge and drag the range
+
+- Nudge (numeric keypad + and -, or the nudge commands) moves everything
+  inside the range by the nudge value, on every selected track, and the
+  range moves with it.
+- With the Grabber, or the Smart Tool's lower half, drag a region inside the
+  range: the drop moves the whole range on every selected track by the same
+  distance, so the tracks stay aligned. A drag that starts outside the range,
+  or a range on one track, moves just that region, as before.
+- A region the range only partly covers is cut at the range's edge, and only
+  the part inside moves. Where a moved part lands on other audio, that audio
+  is overwritten, as a region drag in Slip does.
+- With Automation Follows Edit on, each track's automation inside the range
+  moves too.
+- Works in Slip and Grid. In Shuffle and Spot it is refused with a message
+  and nothing moves: a range moved over its neighbours is not what those
+  modes promise.
+- MIDI tracks in the selection are left alone; a notice that stays on
+  screen names them.
+
+### Clip gain on a range
+
+- Clip gain up and down (and the Clip Gain dialog) change only what lies
+  inside the range, on every selected track.
+- A region wholly inside the range takes the change on its own clip gain.
+- A region the range cuts gets it on its clip gain line, inside the range
+  only, with a 5 ms ramp at each cut so the step does not click. The audio
+  outside the range plays as before.
+- The dialog opens at 0 dB and sets the level: whole regions become that
+  level, cut regions play that level (plus their own line) inside the range.
+- A value that reaches the clip gain limit (-144 dB to +24 dB) is held there;
+  a notice says how many regions it touched.
+
+### Fades, cut, copy and paste
+
+Fades, Cut, Copy and Paste on a range reach the same tracks as the rest:
+picked tracks that are not next to each other are cut or copied together,
+one clipboard lane each, and a one-track clipboard pastes into every picked
+track.
+
+## Known limits
+
+- Nudge and drag do not take a clip group's other members along when the
+  range covers only part of the group.
+- While dragging, only the region under the pointer is drawn moving; the
+  drop moves every selected track.

@@ -76,6 +76,10 @@ if(_sonora_bundle)
 endif()
 file(WRITE "${_sonora_copyright}" "${_sonora_cr}")
 install(FILES "${_sonora_copyright}" DESTINATION share/doc/sonora)
+# The operator's manual pages that ship with the package (ADR-0363's range
+# edits), next to the copyright and the changelog.
+install(FILES "${CMAKE_SOURCE_DIR}/docs/user/automation-and-range-edits.md"
+        DESTINATION share/doc/sonora)
 # The privileged update helper and its polkit action (ADR-0344). The
 # action's exec.path names /usr/lib/sonora, so the prefix stays /usr. The
 # key directory ships empty until the owner's release keys exist; the

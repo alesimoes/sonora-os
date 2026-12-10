@@ -371,6 +371,14 @@ bool EditController::spot_region(Frames to, std::string& why) {
 }
 
 bool EditController::nudge(int direction, std::string& why) {
+    if (sel_.region == kNoId && sel_.has_range()) {
+        const Frames to = nudge_.target(sel_.start, direction, grid_, snapshot().settings);
+        if (to == sel_.start) {
+            why = "the range is already at the session start";
+            return false;
+        }
+        return shift_range(to - sel_.start, "Nudge", why);
+    }
     const Region* r = sel_.region != kNoId ? find_region(snapshot(), sel_.region) : nullptr;
     if (r == nullptr) {
         why = "select a region to nudge";

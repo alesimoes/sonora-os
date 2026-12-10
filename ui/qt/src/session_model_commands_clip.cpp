@@ -53,6 +53,13 @@ void SessionModel::installClipCommands(CommandRegistry& /*local*/, const Install
     };
     simple("clip.gain", [this, db_of, bad_db](const CommandContext& ctx, Why& why) {
         if (ctx.argument.empty()) {
+            // A range with no region selected: the dialog sets the level of
+            // everything the range covers (ADR-0363 section 5), from 0 dB.
+            const Selection& sel = ctl_.selection();
+            if (sel.region == kNoId && sel.has_range()) {
+                emit clipGainRequested(0.0);
+                return true;
+            }
             const Region* r = ctl_.selected_region(why);
             if (r == nullptr) return false;
             emit clipGainRequested(static_cast<double>(r->gain_db));

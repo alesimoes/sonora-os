@@ -68,6 +68,7 @@ bool EditController::press(double x, double y, std::string& why) {
     lane_sel_ = LaneSelection{};
     const Hit h = hit(x, y);
     if (h.track < 0) return true;
+    const Selection before = sel_;
     select_track(h.track);
     sel_.autolane = sel_.point = -1;
     if (h.zone == HitZone::Automation) return press_autolane(h, x, y, why);
@@ -106,6 +107,12 @@ bool EditController::press(double x, double y, std::string& why) {
     drag_.track = drag_.track_end = h.track;
     drag_.press_x = x;
     drag_.press_frame = view_.frame_at(x);
+    // Shuffle and Spot keep their own one-region drag: a range moved over its
+    // neighbours is what they do not allow (shift_range refuses it too).
+    if (kind == Drag::Kind::Move && mode_ != EditMode::Spot && mode_ != EditMode::Shuffle &&
+        press_range_move(before, h, drag_.press_frame)) {
+        return true;
+    }
     if (kind == Drag::Kind::Range) {
         set_insertion(drag_.press_frame);
         drag_.press_frame = sel_.insertion;
@@ -282,6 +289,9 @@ bool EditController::release(double x, double y, std::string& why) {
             sel_.autolane = d.autolane;
             return true;
         case Drag::Kind::Move: {
+            if (d.range) {
+                return d.start == d.orig_start || shift_range(d.start - d.orig_start, "Move", why);
+            }
             MoveRegion op;
             if (!resolve_move(snapshot(), d.region, d.start, doc_.reserve_id(), op)) return true;
             if (!submit_place(op, why)) return false;

@@ -50,22 +50,32 @@ bool EditController::edit_range(Span& out, const char* nothing_was, std::string&
         return false;
     }
     out = Span{sel_.track, span(), sel_.start, sel_.end};
+    const std::vector<int> targets = selected_tracks();
+    if (targets != span_tracks(out)) out.tracks = targets;
     return true;
+}
+
+std::vector<int> EditController::span_tracks(const Span& e) {
+    if (!e.tracks.empty()) return e.tracks;
+    std::vector<int> out;
+    for (int i = 0; i < e.count; ++i) out.push_back(e.first + i);
+    return out;
 }
 
 bool EditController::copy_lanes(const Span& e, Clipboard& out, const char* nothing_was,
                                 std::string& why) const {
     Clipboard clip;
     bool any = false;
-    for (int i = 0; i < e.count; ++i) {
+    const std::vector<int> tracks = span_tracks(e);
+    for (const int i : tracks) {
         Clip lane;
-        any = copy_range(snapshot(), *track(e.first + i), e.a, e.b, lane) || any;
+        any = copy_range(snapshot(), *track(i), e.a, e.b, lane) || any;
         clip.lanes.push_back(std::move(lane));
     }
     if (!any) {
-        why = e.count == 1 ? "there is no region in the selection on " + track(e.first)->name
+        why = tracks.size() == 1 ? "there is no region in the selection on " + track(e.first)->name
                            : "there is no region in the selection on any of its " +
-                                 std::to_string(e.count) + " tracks";
+                                 std::to_string(tracks.size()) + " tracks";
         why += std::string("; nothing was ") + nothing_was;
         return false;
     }
@@ -228,20 +238,19 @@ bool EditController::cut(std::string& why) {
     Clipboard clip;
     if (!edit_range(e, "cut", why) || !copy_lanes(e, clip, "cut", why)) return false;
     std::vector<Member> members;
-    for (int i = 0; i < e.count; ++i) {
-        clear_range(*active(track(e.first + i)), e.a, e.b, [this]() { return doc_.reserve_id(); },
-                    members);
-        if (mode_ == EditMode::Shuffle) {
-            shuffle_shift(*active(track(e.first + i)), e.b, -(e.b - e.a), members);
-        }
+    const std::vector<int> tracks = span_tracks(e);
+    for (const int i : tracks) {
+        clear_range(*active(track(i)), e.a, e.b, [this]() { return doc_.reserve_id(); }, members);
+        if (mode_ == EditMode::Shuffle) shuffle_shift(*active(track(i)), e.b, -(e.b - e.a), members);
     }
     // The clipboard changes only with the edit: a refused Cut leaves both.
     if (!submit_compound(std::move(members), "Cut", "cut", why)) return false;
-    if (mode_ == EditMode::Shuffle) note_shuffle_automation("Cut", e.first, e.count);
+    if (mode_ == EditMode::Shuffle) note_shuffle_automation("Cut", tracks);
     stamp_origin(clip);
     clipboard_ = std::move(clip);
     ++clipboard_serial_;
-    select_span(e.first, e.count, e.a, e.b);
+    // Picked tracks stay picked; a run is selected again as it was.
+    if (e.tracks.empty()) select_span(e.first, e.count, e.a, e.b);
     return true;
 }
 
@@ -263,13 +272,19 @@ bool EditController::paste(std::string& why) {
     // One track's material pasted into a selection on several tracks fills
     // every one of them, as Pro Tools does; a clipboard of several lanes
     // keeps their layout, so it never repeats onto a selection's extra tracks.
-    const int targets = lanes == 1 && sel_.region == kNoId ? span() : 1;
+    // Picked tracks (range_targets) are filled even when they are not a run.
+    const std::vector<int> picked = selected_tracks();
+    const int targets = lanes == 1 && sel_.region == kNoId ? static_cast<int>(picked.size()) : 1;
     Clipboard brought;   // the clipboard with another session's audio mapped in
     const Clipboard* src = &clipboard_;
     const auto lane_for = [&src, targets](int i) -> const Clip& {
         return src->lanes[targets > 1 ? 0 : static_cast<std::size_t>(i)];
     };
     const int fit = targets > 1 ? targets : std::min(lanes, n - sel_.track);
+    std::vector<int> dest;
+    for (int i = 0; i < fit; ++i) {
+        dest.push_back(targets > 1 ? picked[static_cast<std::size_t>(i)] : sel_.track + i);
+    }
     bool any = false;
     bool foreign = false;   // audio of another session, to bring in
     const std::string here = session_folder_ ? session_folder_() : std::string();
@@ -279,9 +294,9 @@ bool EditController::paste(std::string& why) {
         if (lane.empty()) continue;
         any = true;
         const bool missing = sources_missing(snapshot(), lane);
-        const std::string problem = missing && other_session
-                                        ? channel_problem(*track(sel_.track + i), lane)
-                                        : paste_problem(snapshot(), *track(sel_.track + i), lane);
+        const TrackEdit& to = *track(dest[static_cast<std::size_t>(i)]);
+        const std::string problem = missing && other_session ? channel_problem(to, lane)
+                                                             : paste_problem(snapshot(), to, lane);
         if (!problem.empty()) {
             why = problem;
             return false;
@@ -314,7 +329,7 @@ bool EditController::paste(std::string& why) {
     const Frames at = sel_.has_range() ? sel_.start : sel_.insertion;
     const bool shuffle = mode_ == EditMode::Shuffle;
     for (int i = 0; i < fit; ++i) {
-        const Playlist& p = *active(track(sel_.track + i));
+        const Playlist& p = *active(track(dest[static_cast<std::size_t>(i)]));
         const auto next = [this]() { return doc_.reserve_id(); };
         if (shuffle && sel_.has_range()) {
             // The selection is replaced: it goes, and what follows moves by
@@ -327,8 +342,14 @@ bool EditController::paste(std::string& why) {
         paste_clip(p, at, lane_for(i), next, members, !shuffle);
     }
     if (!submit_compound(std::move(members), "Paste", "pasted", why)) return false;
-    if (shuffle) note_shuffle_automation("Paste", sel_.track, fit);
-    select_span(sel_.track, fit, at, at + clipboard_.length());
+    if (shuffle) note_shuffle_automation("Paste", dest);
+    // Picked tracks that are not a run stay picked; a run is selected again.
+    if (dest.back() - dest.front() + 1 == fit) {
+        select_span(dest.front(), fit, at, at + clipboard_.length());
+    } else {
+        sel_.start = sel_.insertion = at;
+        sel_.end = at + clipboard_.length();
+    }
     why.clear();
     if (!left_out.empty()) {
         why = "Pasted " + std::to_string(fit) + " of the clipboard's " + std::to_string(lanes) +

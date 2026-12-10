@@ -28,6 +28,9 @@ set(SONORA_MODEL_SOURCES
   src/apply_midi.cpp
   src/arrangement.cpp
   src/automation_dip.cpp
+  src/range_shift.cpp
+  src/range_clip_gain.cpp
+  src/gain_line_level.cpp
   src/comping.cpp
   src/groups.cpp
   src/history.cpp
@@ -328,6 +331,15 @@ add_test(NAME model_stereo_combine COMMAND test_model_stereo_combine)
 add_executable(test_model_automation_dip tests/test_automation_dip.cpp)
 target_link_libraries(test_model_automation_dip PRIVATE sonora_model_audited)
 add_test(NAME model_automation_dip COMMAND test_model_automation_dip)
+
+# Range nudge/drag and range clip gain planners (ADR-0363 sections 4, 5):
+# alignment across tracks, edge splits, gain inside the range only, undo.
+add_executable(test_model_range_shift tests/test_range_shift.cpp)
+target_link_libraries(test_model_range_shift PRIVATE sonora_model_audited)
+add_test(NAME model_range_shift COMMAND test_model_range_shift)
+add_executable(test_model_range_clip_gain tests/test_range_clip_gain.cpp)
+target_link_libraries(test_model_range_clip_gain PRIVATE sonora_model_audited)
+add_test(NAME model_range_clip_gain COMMAND test_model_range_clip_gain)
 
 # A track's input interface (ADR-0289, session format 32).
 add_executable(test_model_input_unit tests/test_input_unit.cpp)
