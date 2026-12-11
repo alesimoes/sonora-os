@@ -68,6 +68,7 @@ public:
 
     const model::Snapshot& snapshot() const override { return shown_.current(); }
     bool submit(const model::Operation& op, std::string& why) override;
+    bool submit_acked(const model::Operation& op, EditDone done, std::string& why) override;
     bool undo(std::string& why) override;
     bool redo(std::string& why) override;
     bool can_undo() const override { return shown_.can_undo(); }
@@ -144,6 +145,7 @@ private:
         Kind kind = Kind::Apply;
         uint64_t seq = 0;
         model::Operation op;                 // Apply
+        EditDone done;                       // Apply from submit_acked
         std::optional<model::Snapshot> load; // Load
         bool answered = false;   // accepted; its update is still on its way
     };

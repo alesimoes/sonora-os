@@ -127,6 +127,7 @@ public:
     int strip_count() const;
     // The display name of strip `index` ("Master" for the Master).
     std::string strip_name(int index) const;
+    uint16_t strip_channels(int index) const;
     // Where an insert is now: display track and slot. False when it is gone.
     bool locate(model::Id insert, int& track, int& slot) const;
     SlotView slot(int track, int slot) const;
@@ -168,6 +169,10 @@ public:
     bool find_plugin_by_id(const std::string& id, model::PluginRef& ref, std::vector<std::string>& keys) const;
     model::Id reserve_id() { return doc_.reserve_id(); }
     bool submit(const model::Operation& op, std::string& why) { return doc_.submit(op, why); }
+    bool submit_acked(const model::Operation& op, TimelineDocument::EditDone done, std::string& why) {
+        return doc_.submit_acked(op, std::move(done), why);
+    }
+    uint64_t session_generation() const { return doc_.session_generation(); }
     bool replace(int track, int slot, int plugin, std::string& why);
     bool remove(int track, int slot, std::string& why);
     bool move(int from_track, int from_slot, int to_track, int to_slot, std::string& why);

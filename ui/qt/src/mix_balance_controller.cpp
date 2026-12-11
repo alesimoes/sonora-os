@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mix_balance_controller.h"
 
+#include <QPointer>
 #include <QQuickItem>
 #include <QUrl>
 #include <algorithm>
@@ -22,6 +23,11 @@ using namespace ui_mix_balance;
 namespace {
 
 constexpr int kPollMs = 100;
+// Said when the link went before the engine answered an Apply: it may hold
+// the inserts already, and a second Apply of the same proposal would double them.
+constexpr const char* kUnsure =
+    "The connection to the engine was lost before it answered Mix Balance; it may have been "
+    "applied. Look at the strips' inserts, and run Analyse again before applying.";
 
 QString q(const std::string& s) { return QString::fromStdString(s); }
 
@@ -106,6 +112,7 @@ bool MixBalanceController::strip_slots(const std::string& key, StripSlots& out, 
     if (at < 0) return false;
     out.op_id = inserts_.track_op_id(at);
     out.name = inserts_.strip_name(at);
+    out.channels = inserts_.strip_channels(at);
     out.free = inserts_.free_slots(at);
     if (index) *index = at;
     return true;
@@ -148,6 +155,7 @@ QString MixBalanceController::helpText() const {
 void MixBalanceController::open() {
     if (runner_ || renderer_ || probe_.valid()) return;  // a run is under way: the window cannot restart under it
     model_ = std::make_unique<MixBalanceModel>(make_config());
+    ++model_epoch_;
     session_length_ = model_->config().session_length_s;
     applied_track_ = applied_slot_ = -1;
     notice_.clear();
@@ -286,7 +294,11 @@ void MixBalanceController::poll() {
 
 void MixBalanceController::apply() {
     const View v = model_->view();
-    if (!v.enabled.apply) return;
+    if (!v.enabled.apply || applying_) return;
+    if (unsure_ && *unsure_ == proposal_id()) {
+        set_notice(kUnsure);
+        return;
+    }
     InsertResolver resolver(inserts_);
     model::Compound compound;
     std::string why;
@@ -296,21 +308,70 @@ void MixBalanceController::apply() {
         set_notice(why);
         return;
     }
-    if (!inserts_.submit(model::Operation(compound), why)) {
+    // "Applied" is the engine's word, not ours: a replica shows the edit at
+    // once and takes it back if the engine refuses, so the window waits for
+    // the answer and a refusal stays on it as a held notice.
+    SentApply sent_apply;
+    sent_apply.track = first_written_strip(compound);
+    const auto* first_add = compound.ops.front().get_if<model::AddInsert>();
+    sent_apply.slot = first_add != nullptr ? first_add->slot : -1;
+    sent_apply.generation = inserts_.session_generation();
+    sent_apply.proposal = proposal_id();
+    applying_ = true;
+    const bool sent = inserts_.submit_acked(
+        model::Operation(compound),
+        [self = QPointer<MixBalanceController>(this), sent_apply](TimelineDocument::EditAck ack,
+                                                                 const std::string& message) {
+            if (!self) return;
+            self.data()->finish_apply(ack, message, sent_apply);
+        },
+        why);
+    if (!sent) {
+        applying_ = false;
         set_notice(why);
         return;
     }
-    // "Open insert panel" selects the first strip written.
-    applied_track_ = applied_slot_ = -1;
-    if (const auto* add = compound.ops.front().get_if<model::AddInsert>()) {
-        applied_slot_ = add->slot;
-        applied_track_ = add->track == model::kMasterOutput ? inserts_.strip_count() - 1 : -1;
-        for (int i = 0; i < inserts_.track_count() && add->track != model::kMasterOutput; ++i)
-            if (inserts_.track_op_id(i) == add->track) applied_track_ = i;
-    }
-    model_->mark_applied();
-    notice_.clear();
     refresh();
+}
+
+void MixBalanceController::finish_apply(TimelineDocument::EditAck ack, const std::string& message,
+                                        const SentApply& sent) {
+    using Ack = TimelineDocument::EditAck;
+    applying_ = false;
+    if (sent.generation != inserts_.session_generation()) return;  // another session: nothing to say
+    // The operator ran Analyse, changed the scope or a value while the engine
+    // was answering: the answer is about a proposal no longer on screen, so it
+    // is said but never marks the new one Applied.
+    const bool current = sent.proposal == proposal_id();
+    switch (ack) {
+        case Ack::Refused:
+            set_notice("The engine refused Mix Balance: " + message + ". Nothing was applied.");
+            break;
+        case Ack::Lost:
+            if (current) unsure_ = sent.proposal;
+            set_notice(kUnsure);
+            break;
+        case Ack::Ok:
+            if (!current) {
+                set_notice("The earlier Mix Balance was applied; its inserts are on the strips.");
+                break;
+            }
+            applied_track_ = sent.track;
+            applied_slot_ = sent.slot;
+            model_->mark_applied();
+            notice_.clear();
+            break;
+    }
+    refresh();
+}
+
+int MixBalanceController::first_written_strip(const model::Compound& compound) const {
+    const auto* add = compound.ops.front().get_if<model::AddInsert>();
+    if (add == nullptr) return -1;
+    if (add->track == model::kMasterOutput) return inserts_.strip_count() - 1;
+    for (int i = 0; i < inserts_.track_count(); ++i)
+        if (inserts_.track_op_id(i) == add->track) return i;
+    return -1;
 }
 
 void MixBalanceController::setSectionCollapsed(const QString& name, bool collapsed) {

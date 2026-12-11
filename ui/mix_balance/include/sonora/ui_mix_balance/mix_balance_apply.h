@@ -30,6 +30,9 @@ using ui_tone_match::ResolvedPlugin;
 struct StripSlots {
     model::Id op_id = 0;
     std::string name;
+    // A native plugin is stereo; a mono strip takes its "-mono" twin, or the
+    // engine refuses the insert (2 in, 2 out on 1 channel).
+    std::uint16_t channels = 2;
     std::vector<std::uint8_t> free;  // the empty insert slots, in order
 };
 // "bus" is the mix bus (the Master's chain); anything else is a track id.

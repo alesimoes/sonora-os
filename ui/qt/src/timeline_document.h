@@ -54,6 +54,21 @@ public:
     // Applies `op`. On refusal the snapshot is unchanged and `why` says what
     // was refused, for the status line.
     virtual bool submit(const model::Operation& op, std::string& why) = 0;
+    // submit() for a caller that must not claim success before the engine
+    // answers: `done` runs once, with the engine's own words on a refusal,
+    // and the refusal is then not also sent to the status line. False (and
+    // `done` never called) when the edit was refused before it was sent.
+    // Lost is not a refusal: the engine may have applied the edit before the
+    // link went, and only its next Snapshot says which, so a caller must not
+    // tell the operator "nothing was applied" and invite a second send.
+    // A local document has no engine to ask: it answers at once.
+    enum class EditAck { Ok, Refused, Lost };
+    using EditDone = std::function<void(EditAck ack, const std::string& message)>;
+    virtual bool submit_acked(const model::Operation& op, EditDone done, std::string& why) {
+        if (!submit(op, why)) return false;
+        done(EditAck::Ok, std::string());
+        return true;
+    }
     virtual bool undo(std::string& why) = 0;
     virtual bool redo(std::string& why) = 0;
     virtual bool can_undo() const = 0;

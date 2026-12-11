@@ -47,6 +47,7 @@ void MixBalanceModel::drop_result() {
     applied_ = false;
     ab_with_ = false;
     pairs_all_ = false;
+    ++result_serial_;
 }
 
 void MixBalanceModel::select_all(bool on) {
@@ -251,6 +252,7 @@ bool MixBalanceModel::edit_param(const std::string& key, double value) {
         if (p.id == id) {
             p.value = clamp_param(s.plugin_id, id, is_bus_key(strip), cfg_.limits, value);
             edited_.insert(cell_key(strip, step, id));
+            ++result_serial_;
             return true;
         }
     return false;
@@ -258,7 +260,10 @@ bool MixBalanceModel::edit_param(const std::string& key, double value) {
 
 void MixBalanceModel::set_folded(const std::string& card, bool folded) { fold_override_[card] = folded; }
 
-void MixBalanceModel::set_apply_scope(Scope s) { scope_ = s; }
+void MixBalanceModel::set_apply_scope(Scope s) {
+    if (s != scope_) ++result_serial_;
+    scope_ = s;
+}
 
 void MixBalanceModel::mark_applied() { applied_ = true; }
 

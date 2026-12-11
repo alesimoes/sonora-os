@@ -79,8 +79,9 @@ struct Rig {
         api::PluginCatalog cat;
         cat.plugins = api::testing::fake_catalog();
         if (with_eq)
-            cat.plugins.push_back(native("eq", {"bell1_freq", "bell1_gain", "bell1_q", "bell2_freq", "bell2_gain",
-                                                "bell2_q", "bell2_on", "hpf_on", "hpf_freq"}));
+            for (const char* id : {"eq", "eq-mono"})
+                cat.plugins.push_back(native(id, {"bell1_freq", "bell1_gain", "bell1_q", "bell2_freq", "bell2_gain",
+                                                  "bell2_q", "bell2_on", "hpf_on", "hpf_freq"}));
         inserts.set_catalog(cat);
         outcome->kind = mb::RunOutcome::Kind::Report;
         outcome->report = make_report();
@@ -156,7 +157,7 @@ void apply_all_is_one_undo_step_and_undo_restores_every_strip() {
     r.c->apply();
     CHECK(r.state() == "applied");
     CHECK(r.track_inserts() == 1 && r.master_inserts() == 1);
-    CHECK(r.doc.snapshot().edit->tracks[0]->inserts[0].plugin.id == "urn:sonora:native:eq");
+    CHECK(r.doc.snapshot().edit->tracks[0]->inserts[0].plugin.id.rfind("urn:sonora:native:eq", 0) == 0);
     std::string why;
     CHECK(r.doc.undo(why));
     CHECK(r.track_inserts() == 0 && r.master_inserts() == 0);  // one Undo, every strip

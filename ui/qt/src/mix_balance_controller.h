@@ -25,6 +25,8 @@
 #include <functional>
 #include <future>
 #include <memory>
+#include <optional>
+#include <utility>
 
 #include "insert_controller.h"
 #include "sonora/ui_mix_balance/mix_balance_model.h"
@@ -111,6 +113,18 @@ private:
     void poll_runner();
     void refresh();
     void set_notice(const std::string& text);
+    // The proposal on screen: open() makes a new model, whose result_serial
+    // starts again, so the model's epoch is part of it.
+    using ProposalId = std::pair<std::uint64_t, std::uint64_t>;
+    ProposalId proposal_id() const { return {model_epoch_, model_->result_serial()}; }
+    // What an Apply was sent against, kept until the engine answers it.
+    struct SentApply {
+        int track = -1, slot = -1;
+        std::uint64_t generation = 0;   // the session's
+        ProposalId proposal;
+    };
+    void finish_apply(TimelineDocument::EditAck ack, const std::string& message, const SentApply& sent);
+    int first_written_strip(const model::Compound& compound) const;
     void fail_run(ui_mix_balance::RunOutcome::Kind kind, const std::string& message);
     const ui_mix_balance::CellParam* find_cell(const QString& key) const;
     void edit(const QString& key, double value);
@@ -132,6 +146,11 @@ private:
     int applied_track_ = -1, applied_slot_ = -1;
     double session_length_ = 0.0;
     QString notice_;
+    bool applying_ = false;   // an Apply sent and not yet answered
+    // The proposal whose Apply was lost with the link: the engine may hold it,
+    // so it is not sent again until the proposal changes.
+    std::optional<ProposalId> unsure_;
+    std::uint64_t model_epoch_ = 0;   // bumped by open()
     QSet<QString> collapsed_;
     QVariantMap view_, values_;
     std::vector<ui_mix_balance::CellSection> cells_;
