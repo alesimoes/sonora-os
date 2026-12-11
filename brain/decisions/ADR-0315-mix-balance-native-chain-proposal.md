@@ -109,8 +109,12 @@ Apply gives a mono strip the `-mono` twin of the step's native plugin (the
 bundle is `urn:sonora:native:<name>` for 2 channels and `<name>-mono` for 1;
 the engine refuses 2 in / 2 out on a mono strip). The window says `Applied`
 only after the engine's Ok (`TimelineDocument::submit_acked`); a refusal is a
-held notice with the engine's words and nothing is applied. No wire or
-operation change.
+held notice with the engine's words and nothing is applied. A link lost
+before the answer is not a refusal (`EditAck::Lost`): the engine may hold the
+edit, so the window says so and will not send the same proposal again until
+it changes. An answer to a proposal no longer on screen (Analyse run again, a
+value or the scope changed meanwhile) is said but never marks the new one
+`Applied`. No wire or operation change.
 
 ## Implementation (PR-B)
 

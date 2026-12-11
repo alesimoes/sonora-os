@@ -17,6 +17,7 @@
 //   session stays.
 #pragma once
 
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <set>
@@ -109,6 +110,10 @@ public:
     void set_apply_scope(Scope s);
     void set_ab_with(bool with) { ab_with_ = with; }
     void mark_applied();
+    // Changes whenever the proposal does (a new run, a scope change, an
+    // edited value), so an engine answer that arrives later can tell whether
+    // the proposal it applied is still the one on screen.
+    std::uint64_t result_serial() const { return result_serial_; }
     std::string apply_target() const;  // the report's target word, for the undo label
 
     State state() const;
@@ -152,6 +157,7 @@ private:
     Scope scope_ = Scope::All;
     bool ab_with_ = false;
     bool applied_ = false;
+    std::uint64_t result_serial_ = 0;
 };
 
 }  // namespace sonora::ui_mix_balance

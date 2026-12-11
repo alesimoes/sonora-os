@@ -418,6 +418,10 @@ says `balanced` for a residual that a limit stopped.
   answer (Apply is ignored meanwhile). A refusal stays on the window as a held
   notice with the engine's words (`The engine refused Mix Balance: ... Nothing
   was applied.`), never the 2.5 s status line; nothing is on the Undo stack.
+  A connection lost before the answer says the engine may have applied it
+  (look at the strips, run Analyse again), and that proposal is not sent a
+  second time. An answer that arrives after Analyse, a value or the scope
+  changed is said, and the new proposal is not marked `Applied`.
 - A mono strip gets the `-mono` twin of the native plugin (`eq-mono`): the
   stereo plugin is 2 in / 2 out and the engine refuses it on one channel. The
   bus and the Master keep the stereo plugin.

@@ -165,7 +165,6 @@ private:
     model::Replica replica_;
     model::History shown_;
     std::deque<Pending> pending_;
-    bool on_refused_quietly_ = false;   // the refusal in hand went to its submit_acked caller
     // A FlushPluginState or a Save, awaiting the engine's reply: what to say
     // when the engine refuses without a reason, and when the link goes.
     struct Flush {

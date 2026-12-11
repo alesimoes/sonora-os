@@ -172,6 +172,37 @@ void a_second_apply_while_waiting_sends_nothing() {
     CHECK(r.track_inserts() == 1);
 }
 
+// The link goes before the engine answers: it may already hold the inserts,
+// so the window says so instead of "Nothing was applied", and the same
+// proposal is not sent a second time.
+void a_lost_link_is_unsure_and_the_same_proposal_is_not_sent_again() {
+    Rig r(true);
+    r.analysed();
+    r.c->apply();
+    CHECK(r.doc.set_link(false));
+    CHECK(r.state() != "applied");
+    CHECK(r.c->notice().contains("may have been applied"));
+    CHECK(!r.c->notice().contains("Nothing was applied"));
+    r.doc.set_link(true);
+    r.c->dismissNotice();
+    r.c->apply();
+    CHECK(r.c->notice().contains("run Analyse again"));
+    r.settle();
+    CHECK(r.track_inserts() <= 1);
+}
+
+// An Ok that arrives after the operator ran Analyse again is about the old
+// proposal: it is said, and the new one is not marked Applied.
+void a_late_ok_does_not_mark_a_newer_run_applied() {
+    Rig r(true);
+    r.analysed();
+    r.c->apply();
+    r.analysed();
+    r.settle();
+    CHECK(r.state() == "balanced");
+    CHECK(r.c->notice().contains("earlier Mix Balance was applied"));
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -180,6 +211,8 @@ int main(int argc, char** argv) {
     the_engines_ok_makes_it_applied_with_the_mono_twin_and_one_undo_step();
     an_engine_refusal_is_a_held_notice_and_nothing_is_applied();
     a_second_apply_while_waiting_sends_nothing();
+    a_lost_link_is_unsure_and_the_same_proposal_is_not_sent_again();
+    a_late_ok_does_not_mark_a_newer_run_applied();
     if (failures == 0) std::printf("test_ui_mix_balance_engine: all passed\n");
     return failures == 0 ? 0 : 1;
 }
