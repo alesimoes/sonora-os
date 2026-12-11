@@ -182,7 +182,10 @@ if [[ "$RTSAN" == 1 ]]; then
     echo "micro-build: rtsan skipped (nothing built)"
   else
     targets=$(plan_field "$OUT/plan.json" '" ".join(d["targets"])') || exit 1
-    args=()
+    # The PR gate leaves out the proof-of-concept checks by label, in this
+    # stage as in the Build+test one (micro-build-entrypoint.sh GATE_LE; ADR-0353
+    # amendment): they still build, and the nightly's full run reports them.
+    args=(-LE '^poc$')
     if [[ "$scope" != all ]]; then
       export SONORA_RTSAN_TARGETS="$targets"
       # The plan's tests by name, run in chunks (tools/lib/ctest-names.sh):
