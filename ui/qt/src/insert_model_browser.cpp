@@ -82,6 +82,7 @@ void InsertModel::openBrowser(int track, int slot) {
     }
     browser_track_ = track;
     browser_slot_ = slot;
+    ctl_.set_browse_slot(slot);
     browser_replaces_ = ctl_.slot(track, slot).present;
     show_all_formats_ = false;
     emit browserChanged();
@@ -90,6 +91,7 @@ void InsertModel::openBrowser(int track, int slot) {
 void InsertModel::closeBrowser() {
     if (browser_track_ < 0) return;
     browser_track_ = browser_slot_ = -1;
+    ctl_.set_browse_slot(-1);
     browser_replaces_ = false;
     show_all_formats_ = false;
     emit browserChanged();

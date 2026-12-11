@@ -4,6 +4,7 @@
 // document asks of a strip.
 #include "sonora/plugin_hosting.h"
 #include "plugin_hosting_internal.h"
+#include "sonora/chain_width_walk.h"
 
 #include <algorithm>
 #include <atomic>
@@ -135,45 +136,41 @@ bool PluginHosting::desired_spec(const model::TrackEdit& track, const model::Sna
     for (const model::Insert& in : track.inserts)
         if (in.active) active.push_back(&in);
     std::sort(active.begin(), active.end(), [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
-    const auto pending = [](const Probe* p) {
-        return p->state == Probe::State::Queued || p->state == Probe::State::Running;
-    };
-    uint16_t w = track.channels;
-    for (const model::Insert* in : active) {
-        Probe* p = probe_for(in->plugin, w);
-        if (pending(p)) return false;
-        if (p->state == Probe::State::Missing) {
-            c.missing[in->id] = where(track, *in) + " is not installed";
-            continue;
+    // The shared walk (chain_width_walk.h); an insert a host refused is out
+    // of the chain as a refused probe would be, and widens nothing.
+    const WidthWalk walk = walk_chain_width(track.channels, active, [&](const model::Insert& in, uint16_t w) {
+        const Probe* p = probe_for(in.plugin, w);
+        WalkProbe out;
+        out.shape = p->shape;
+        out.reason = p->reason;
+        switch (p->state) {
+            case Probe::State::Queued:
+            case Probe::State::Running: out.state = WalkProbe::State::Pending; break;
+            case Probe::State::Missing: out.state = WalkProbe::State::Missing; break;
+            case Probe::State::Refused: out.state = WalkProbe::State::Refused; break;
+            case Probe::State::Ok:
+                out.state = c.host_refused.count(in.id) != 0 ? WalkProbe::State::Refused : WalkProbe::State::Ok;
+                break;
         }
-        const api::WidthStep step = api::width_step(track.channels, w, c.widening != 0, p->shape);
-        if (step == api::WidthStep::Refuse && p->state == Probe::State::Ok) {
-            c.refused[in->id] = where(track, *in) + " makes this mono track stereo, and an insert before it already "
-                                                    "does; one insert per chain widens a mono track";
-            continue;
-        }
-        uint16_t run = w;
-        if (step == api::WidthStep::Widen) {
-            run = api::widening_run_channels(p->shape);
-            if (run != w) p = probe_for(in->plugin, run);
-            if (pending(p)) return false;
-        }
-        if (p->state == Probe::State::Refused) {
-            c.refused[in->id] = where(track, *in) + " was refused: " + p->reason;
-            continue;
-        }
-        if (p->state != Probe::State::Ok) continue;
-        if (auto it = c.host_refused.find(in->id); it != c.host_refused.end()) {
-            c.refused[in->id] = it->second;
-            continue;
-        }
-        c.run_channels[in->id] = run;
-        if (step == api::WidthStep::Widen) {
-            c.widening = in->id;
-            w = 2;
+        return out;
+    });
+    if (!walk.complete) return false;
+    for (const WalkStep& st : walk.steps) {
+        const model::Insert* in = *std::find_if(active.begin(), active.end(),
+                                                [&](const model::Insert* i) { return i->id == st.insert; });
+        if (st.outcome == WalkStep::Outcome::Run) {
+            c.run_channels[st.insert] = st.channels;
+        } else if (st.outcome == WalkStep::Outcome::Missing) {
+            c.missing[st.insert] = where(track, *in) + " is not installed";
+        } else if (const auto h = c.host_refused.find(st.insert);
+                   st.outcome == WalkStep::Outcome::Refused && h != c.host_refused.end()) {
+            c.refused[st.insert] = h->second;
+        } else {
+            c.refused[st.insert] = walk_refusal(st, where(track, *in));
         }
     }
-    c.out_channels = w;
+    c.widening = walk.widening;
+    c.out_channels = walk.out_channels;
     return true;
 }
 

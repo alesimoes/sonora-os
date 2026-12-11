@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The width of an insert chain, insert by insert (ADR-0367, protocol 122):
-// the one rule the engine's hosting, its AddInsert check, the plugin host's
-// width walk and the fake engine all apply, so none keeps a copy.
+// the one rule the engine's live hosting and offline render, its AddInsert
+// check, the fake engine and the UI's chooser apply. The plugin host does
+// not include it: it runs the widths the engine's channel header names.
 //
 // A chain carries a running width w, starting at the track's channels. For
 // each insert in slot order:

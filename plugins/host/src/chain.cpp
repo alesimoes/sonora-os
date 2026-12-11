@@ -98,10 +98,15 @@ bool Chain::add(const std::string& id, ChainError& error, StatePaths* paths) {
         out_width = 2;
         config.out_channels = 2;
         p = instantiate(id, config, in_stage, 1, 2, error);
-        if (!p) {
+        // Only a plugin that is not 1-in/2-out is tried as 2/2; any other
+        // failure (it crashed, its state did not load) is the answer.
+        if (!p && error.reason == Refusal::ChannelMismatch) {
+            const auto first = error;
             config.out_channels = 0;
             p = instantiate(id, config, in_stage, 2, 2, error);
             dual = p != nullptr;
+            // Neither shape fits: the 1-in/2-out refusal names it.
+            if (!p && error.reason == Refusal::ChannelMismatch) error = first;
         }
     }
     if (!p) {

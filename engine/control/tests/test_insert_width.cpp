@@ -9,7 +9,10 @@
 
 #include "../src/insert_width_refusal.h"
 #include "../src/plan_builder_width.h"
+#include "sonora/chain_width_walk.h"
 #include "sonora/insert_shape.h"
+#include "sonora/plan_builder.h"
+#include "sonora/render_in_place.h"
 #include "sonora/plugin_scanner.h"
 
 using namespace sonora;
@@ -125,9 +128,55 @@ void report() {
     CHECK((out == std::vector<uint8_t>{0, 0, 1}));
 }
 
+// The walk the live hosting and the offline render share: a hinted stereo
+// plug-in on a mono track is asked again at 2 and widens; a second
+// widening insert and a stereo one before the widening are told apart.
+void walk() {
+    std::vector<std::pair<uint16_t, std::string>> asked;
+    const auto probe = [&](const model::Insert& in, uint16_t w) {
+        asked.push_back({w, in.plugin.id});
+        WalkProbe p;
+        p.state = WalkProbe::State::Ok;
+        if (in.plugin.id == "mono") p.shape = {1, 1, false};
+        if (in.plugin.id == "room") {
+            p.shape = {2, 2, true};
+            if (w != 2) p.state = WalkProbe::State::Refused;
+        }
+        if (in.plugin.id == "wide") p.shape = {2, 2, false};
+        return p;
+    };
+    const model::Insert a = insert(1, 0, "wide"), b = insert(2, 1, "mono"), c = insert(3, 2, "room"),
+                        d = insert(4, 3, "room"), e = insert(5, 4, "wide");
+    const WidthWalk wk = walk_chain_width(1, {&a, &b, &c, &d, &e}, probe);
+    CHECK(wk.complete && wk.widening == 3 && wk.out_channels == 2 && wk.steps.size() == 5);
+    CHECK(wk.steps[0].outcome == WalkStep::Outcome::Mismatch);
+    CHECK(wk.steps[1].outcome == WalkStep::Outcome::Run && wk.steps[1].channels == 1);
+    CHECK(wk.steps[2].outcome == WalkStep::Outcome::Run && wk.steps[2].channels == 2);
+    CHECK(wk.steps[3].outcome == WalkStep::Outcome::SecondWiden);
+    CHECK(wk.steps[4].outcome == WalkStep::Outcome::Run && wk.steps[4].channels == 2);
+    CHECK(mentions(walk_refusal(wk.steps[3], "Room"), "second time"));
+    CHECK(mentions(walk_refusal(wk.steps[0], "Wide"), "does not run on 1 channel"));
+    const auto pending = [](const model::Insert&, uint16_t) { return WalkProbe{}; };
+    CHECK(!walk_chain_width(1, {&a}, pending).complete);
+}
+
+// A print of a widened mono track would keep one side: refused, held as
+// the render's error; the other tracks print as before.
+void print_refused() {
+    PlanReport r;
+    r.track_stereo_out = {0, 1};
+    std::string error;
+    CHECK(!render_width_refused(r, 0, "Bass", error) && error.empty());
+    CHECK(!render_width_refused(r, 5, "Bass", error) && error.empty());
+    CHECK(render_width_refused(r, 1, "Vocal", error) && mentions(error, "Vocal is mono") &&
+          mentions(error, "nothing was rendered"));
+}
+
 }  // namespace
 
 int main() {
+    print_refused();
+    walk();
     hint();
     catalog();
     refusal();

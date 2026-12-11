@@ -505,6 +505,7 @@ private:
         uint32_t slot = 0;
         uint32_t generation = 0;
         uint32_t node = 0;
+        uint16_t out_channels = 0;  // what the chain left: 2 when it widened (ADR-0367)
         bool named = false;     // resolve() named it in the plan being built
         uint64_t epoch = 0;     // the first plan that named it; 0: none yet
         uint64_t blocks = 0;    // blocks begun when that plan was first seen playing

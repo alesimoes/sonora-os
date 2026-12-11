@@ -1307,19 +1307,9 @@ int serve(const Options& o) {
     }
     cfg.channels = layout.channels - spec.sidechain;
     cfg.sidechain_channels = spec.sidechain;
-    // ADR-0367: a mono chain one of whose inserts makes it stereo. Read once
-    // here with the rest of the validated header.
-    if (const uint32_t widening = h.widening_instance; widening != 0) {
-        if (cfg.channels != 1 || layout.out_channels != 2 || widening > spec.ids.size()) {
-            std::fprintf(stderr, "sonora-plugin-host: insert %u cannot widen a chain of %u channel(s) into %u\n",
-                         widening, cfg.channels, layout.out_channels);
-            return plugin::kHostExitUsage;
-        }
-        cfg.out_channels = 2;
-        cfg.widen_at = int32_t(widening - 1);
-    } else if (layout.out_channels < cfg.channels) {
-        std::fprintf(stderr, "sonora-plugin-host: %u output planes for %u channels\n", layout.out_channels,
-                     cfg.channels);
+    // ADR-0367: read once here with the rest of the validated header.
+    if (std::string why; !apply_widening(cfg, h.widening_instance, layout.out_channels, spec.ids.size(), why)) {
+        std::fprintf(stderr, "sonora-plugin-host: %s\n", why.c_str());
         return plugin::kHostExitUsage;
     }
     const int rt_priority = h.host_rt_priority;

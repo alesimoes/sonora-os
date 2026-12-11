@@ -9,6 +9,7 @@
 #include <sstream>
 #include <utility>
 
+#include "sonora/chain_width_walk.h"
 #include "sonora/insert_shape.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/plugin/host_control.h"
@@ -79,40 +80,36 @@ bool RenderHosting::plan_chain(const model::TrackEdit& track, const model::Snaps
     // The live hosting's width walk (ADR-0367), so a bounce plays what the
     // session plays: each insert asked at its slot's width, a widening one
     // at its own channels.
-    uint16_t w = track.channels;
-    bool widened = false;
-    for (const model::Insert* in : active) {
+    const auto record = [&](const model::Insert& in, uint16_t w) {
+        return env_.record ? env_.record(render_host_id(in.plugin), w) : nullptr;
+    };
+    const WidthWalk walk = walk_chain_width(track.channels, active, [&](const model::Insert& in, uint16_t w) {
+        WalkProbe out;
+        const plugin::probe::Record* r = record(in, w);
+        if (r == nullptr || r->outcome == plugin::probe::Outcome::NotInstalled) {
+            out.state = WalkProbe::State::Missing;
+            return out;
+        }
+        out.shape = record_shape(*r);
+        out.state = r->ok() ? WalkProbe::State::Ok : WalkProbe::State::Refused;
+        out.reason = r->reason;
+        return out;
+    });
+    for (std::size_t i = 0; i < walk.steps.size(); ++i) {
+        const WalkStep& st = walk.steps[i];
+        const model::Insert* in = active[i];
         const std::string name = plugin_name(in->plugin);
         const std::string where = "plug-in '" + name + "' on '" + chain.track_name + "'";
-        const plugin::probe::Record* r = env_.record ? env_.record(render_host_id(in->plugin), w) : nullptr;
-        if (r == nullptr || r->outcome == plugin::probe::Outcome::NotInstalled) {
-            error = "offline bounce cannot start: " + where + " is not installed";
+        if (st.outcome != WalkStep::Outcome::Run) {
+            error = "offline bounce cannot start: " + walk_refusal(st, where);
             return false;
         }
-        const api::InsertShape shape = record_shape(*r);
-        const api::WidthStep step = api::width_step(track.channels, w, widened, shape);
-        if (step == api::WidthStep::Widen) {
-            const uint16_t run = api::widening_run_channels(shape);
-            if (run != w && env_.record) r = env_.record(render_host_id(in->plugin), run);
-            if (r == nullptr) {
-                error = "offline bounce cannot start: " + where + " is not installed";
-                return false;
-            }
-            if (r->ok()) {
-                widened = true;
-                w = 2;
-                spec.out_channels = 2;
-                spec.widening_instance = uint32_t(spec.plugins.size()) + 1;
-            }
-        } else if (step == api::WidthStep::Refuse && r->ok()) {
-            error = "offline bounce cannot start: " + where + " makes this mono track stereo, and an insert before "
-                                                              "it already does";
-            return false;
+        const plugin::probe::Record* r = record(*in, st.channels);
+        if (in->id == walk.widening) {
+            spec.out_channels = 2;
+            spec.widening_instance = uint32_t(spec.plugins.size()) + 1;
         }
-        if (!r->ok()) {
-            error = "offline bounce cannot start: " + where + " was refused: " + r->reason;
-            return false;
-        }
+        const uint16_t w = st.channels;
         std::vector<float> values;
         for (const plugin::probe::Param& p : r->params) values.push_back(p.default_value);
         const model::InsertMix* m = snapshot.mix.find_insert(in->id);

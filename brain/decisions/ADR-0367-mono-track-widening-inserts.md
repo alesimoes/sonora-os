@@ -64,11 +64,22 @@ operator had to make the track stereo, doubling the recording, to use one.
 
 ## Consequences
 
-- At the centre a widened track is 3 dB louder per side than the same
-  track on the mono pan law (balance passes unity, the -3 dB law 0.707):
-  measured by `engine/core/tests/test_widened_track.cpp`. This is the
-  stereo-strip behaviour the operator chose (single balance control); a
-  mode that keeps the level is a later question for the owner.
+- Level: the balance law alone would make a widened track 3 dB louder per
+  side at the centre than the mono pan law (unity against 0.707). A widened
+  mono track therefore carries the mono law's centre gain
+  (`0.5^pan_exponent`) as a fixed trim (`Session::wide_trim`), on its fader
+  and its sends, so a level-neutral widening insert does not change the
+  level; the balance control still sets the position. Measured by
+  `engine/core/tests/test_widened_track.cpp`. A default taken for the owner
+  (2026-12-11), reversible: removing the trim is one function.
+- Render in place (Freeze, Commit, Process) of a widened mono track is
+  refused with a held reason: the print would keep one side and the model
+  has no operation that makes a track stereo yet. Bounce and stem export
+  are not affected. Printing in stereo is a follow-up.
+- Live hosting has no side-chain key spec yet (only the offline render
+  sets `key_channels`); the key width rule applies to it when it gets one.
+- The live hosting and the offline render share one width walk
+  (`engine/control/include/sonora/chain_width_walk.h`).
 - Live and offline already differed on which pan law a track takes when
   the session's channels-per-track setting does not match the track
   (`Session` reads the engine track's channels). Not changed here.

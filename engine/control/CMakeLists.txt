@@ -79,6 +79,7 @@ add_library(sonora_control STATIC
   src/descriptor_hints.cpp
   src/insert_shape.cpp
   src/insert_width_refusal.cpp
+  src/chain_width_walk.cpp
   src/descriptor_layout.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp

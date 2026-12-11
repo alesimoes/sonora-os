@@ -685,6 +685,9 @@ into the engine (ADR-0007 M7 note item 6) removes the same race here.
 
 ### 7. Plugin chains and PDC in the playback plan
 
+(ADR-0367 amends the chain width: one insert of a mono track's chain may
+make it stereo, `PlanNode::out_channels` 2; see that ADR.)
+
 **7.1 Node kinds.** `NodeKind` (append-only) gains three kinds. A track
 with no active insert keeps today's `TrackOut`, which fuses all three.
 

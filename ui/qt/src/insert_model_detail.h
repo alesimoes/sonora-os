@@ -26,6 +26,7 @@ inline QVariantMap slot_map(const SlotView& v, int slot) {
     m.insert(QStringLiteral("missing"), v.missing);
     m.insert(QStringLiteral("restarting"), v.restarting);
     m.insert(QStringLiteral("running"), v.running);
+    m.insert(QStringLiteral("widens"), v.widens);
     m.insert(QStringLiteral("fault"), q(v.fault));
     m.insert(QStringLiteral("touchesUnmapped"), static_cast<qreal>(v.touches_unmapped));
     m.insert(QStringLiteral("touchesNote"),

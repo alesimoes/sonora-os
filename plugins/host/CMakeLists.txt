@@ -279,6 +279,7 @@ set(_plugin_tests
   plugin_host_bypass plugin_host_bypass_latency plugin_host_bypass_lv2_enabled plugin_host_swap
   plugin_host_rtt plugin_host_key
   plugin_host_control plugin_host_control_incompatible plugin_host_control_gain plugin_host_control_widen
+  plugin_host_control_widen_dual plugin_host_control_widen_bypass plugin_host_control_widen_second
   plugin_host_control_crash
   plugin_host_control_latency_chain plugin_host_state_lv2 plugins_host_state_files plugins_host_set_file
   plugin_host_worker plugin_host_worker_futex plugin_host_worker_control plugin_host_worker_restore
@@ -294,6 +295,10 @@ add_test(NAME plugin_host_control_incompatible COMMAND ${_drive} --scenario cont
 add_test(NAME plugin_host_control_gain COMMAND ${_drive} --scenario gain --control 1)
 # ADR-0367: a mono chain made stereo by its second insert, end to end.
 add_test(NAME plugin_host_control_widen COMMAND ${_drive} --scenario widen --control 1)
+# The hinted stereo plugin fed twice, a bypassed widening insert, a second one.
+add_test(NAME plugin_host_control_widen_dual COMMAND ${_drive} --scenario widen-dual --control 1)
+add_test(NAME plugin_host_control_widen_bypass COMMAND ${_drive} --scenario widen-bypass --control 1)
+add_test(NAME plugin_host_control_widen_second COMMAND ${_drive} --scenario widen-second --control 1)
 add_test(NAME plugin_host_control_crash COMMAND ${_drive} --scenario crash --control 1)
 add_test(NAME plugin_host_control_latency_chain COMMAND ${_drive} --scenario latency --control 1
          --chain "http://gareus.org/oss/lv2/dpl#mono,http://lsp-plug.in/plugins/lv2/limiter_mono,http://lv2plug.in/plugins/eg-amp")

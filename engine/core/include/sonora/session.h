@@ -1001,6 +1001,9 @@ private:
         return tracks_[e]->channels() >= 2 || track_wide_[e] != 0;
     }
     void adopt_track_widths(const PlaybackPlan& plan) noexcept SONORA_RT;
+    // The fixed trim of a widened mono track, and its pan gains with it.
+    float wide_trim(std::size_t e, float exponent) const noexcept SONORA_RT;
+    void track_pan_gains(std::size_t e, float pan, float exponent, float& l, float& r) const noexcept SONORA_RT;
     // The table slot of take `take`'s newest range, or punch_slots_.
     uint32_t newest_punch(uint32_t take) const noexcept SONORA_RT;
     // Adds `in` to `out`, `edge.delay_frames` late through its line.

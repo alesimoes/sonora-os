@@ -136,6 +136,9 @@ void write_chain(PlaybackPlan& plan, uint32_t n, uint32_t& e, uint32_t from, uin
         ch.prev_channel_slot = c.prev_channel_slot;
         ch.prev_channel_generation = c.prev_channel_generation;
         ch.node_state = c.node_state;
+        // A widening insert's tail is stereo: the strip keeps its shape
+        // until the tail has played out (ADR-0367).
+        if (c.out_channels > channels) ch.out_channels = c.out_channels;
     }
     ch.channels = channels;
     ch.chain_id = c.chain_id;

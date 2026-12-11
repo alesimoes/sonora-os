@@ -153,3 +153,17 @@
     ] , [
         a lv2:OutputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "out_r" ; lv2:name "Out R"
     ] .
+
+<urn:sonora:test#pair>
+    a lv2:Plugin, lv2:UtilityPlugin ;
+    doap:name "Sonora test: stereo pass-through" ;
+    doap:license <https://www.gnu.org/licenses/gpl-3.0> ;
+    lv2:port [
+        a lv2:InputPort, lv2:AudioPort ; lv2:index 0 ; lv2:symbol "in_l" ; lv2:name "In L"
+    ] , [
+        a lv2:InputPort, lv2:AudioPort ; lv2:index 1 ; lv2:symbol "in_r" ; lv2:name "In R"
+    ] , [
+        a lv2:OutputPort, lv2:AudioPort ; lv2:index 2 ; lv2:symbol "out_l" ; lv2:name "Out L"
+    ] , [
+        a lv2:OutputPort, lv2:AudioPort ; lv2:index 3 ; lv2:symbol "out_r" ; lv2:name "Out R"
+    ] .

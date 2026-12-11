@@ -11,6 +11,8 @@
 //   urn:sonora:test#liar   declares stereo, writes 8 channels into output 0
 //   urn:sonora:test#spread  1 in, 2 out (ADR-0367): left the input, right
 //                          its negation, so a widened mono chain is heard
+//   urn:sonora:test#pair   2 in, 2 out pass-through: the stereo plugin a mono
+//                          chain feeds twice when it widens (ADR-0367)
 //   urn:sonora:test#nan    mono pass-through; writes NaN and Inf when `nan` > 0.5
 //   urn:sonora:test#lookahead  mono, 100 frames of reported latency and a
 //                          `gain` in dB, with no bypass port: what the host
@@ -82,7 +84,7 @@
 
 namespace {
 
-enum Kind { kCrash, kSleep, kLiar, kNan, kLookahead, kKey, kKeyLiar, kState, kWorker, kFiles, kSpread };
+enum Kind { kCrash, kSleep, kLiar, kNan, kLookahead, kKey, kKeyLiar, kState, kWorker, kFiles, kSpread, kPair };
 
 constexpr const char* kBlocksUri = "urn:sonora:test#blocks";
 constexpr const char* kLoadedUri = "urn:sonora:test#loaded";
@@ -442,6 +444,12 @@ void connect(LV2_Handle h, uint32_t port, void* data) {
         else if (port < 4) p->out[port - 2] = static_cast<float*>(data);
         return;
     }
+    if (p->kind == kPair) {
+        // 0, 1: in L/R. 2, 3: out L/R.
+        if (port < 2) p->in[port] = static_cast<const float*>(data);
+        else if (port < 4) p->out[port - 2] = static_cast<float*>(data);
+        return;
+    }
     if (p->kind == kSpread) {
         // 0: in. 1, 2: out L/R.
         if (port == 0) p->in[0] = static_cast<const float*>(data);
@@ -577,6 +585,10 @@ void run(LV2_Handle h, uint32_t n) {
         if (p->kind == kKeyLiar)
             for (uint32_t i = n; i < n + 64; ++i) p->key[i] = 7.0f;
         break;
+    case kPair:
+        std::memcpy(p->out[0], p->in[0], n * sizeof(float));
+        std::memcpy(p->out[1], p->in[1], n * sizeof(float));
+        break;
     case kSpread:
         for (uint32_t i = 0; i < n; ++i) {
             p->out[0][i] = p->in[0][i];
@@ -608,6 +620,7 @@ const LV2_Descriptor kDescriptors[] = {
      worker_extension_data},
     {"urn:sonora:test#files", instantiate<kFiles>, connect, nullptr, run, nullptr, cleanup, files_extension_data},
     {"urn:sonora:test#spread", instantiate<kSpread>, connect, nullptr, run, nullptr, cleanup, nullptr},
+    {"urn:sonora:test#pair", instantiate<kPair>, connect, nullptr, run, nullptr, cleanup, nullptr},
 };
 
 }  // namespace

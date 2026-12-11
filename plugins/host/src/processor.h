@@ -111,6 +111,29 @@ struct ChainConfig {
     bool offline = false;
 };
 
+// ADR-0367: the chain's width from the validated channel header. `widening`
+// is header.widening_instance (1 + the insert that makes a mono chain
+// stereo, 0 for none), `out_planes` the layout's output planes. False, with
+// `error`, for a header no engine writes.
+inline bool apply_widening(ChainConfig& cfg, uint32_t widening, uint32_t out_planes, std::size_t inserts,
+                           std::string& error) {
+    if (widening != 0) {
+        if (cfg.channels != 1 || out_planes != 2 || widening > inserts) {
+            error = "insert " + std::to_string(widening) + " cannot widen a chain of " +
+                    std::to_string(cfg.channels) + " channel(s) into " + std::to_string(out_planes);
+            return false;
+        }
+        cfg.out_channels = 2;
+        cfg.widen_at = int32_t(widening - 1);
+        return true;
+    }
+    if (out_planes < cfg.channels) {
+        error = std::to_string(out_planes) + " output planes for " + std::to_string(cfg.channels) + " channels";
+        return false;
+    }
+    return true;
+}
+
 struct ChainError {
     plugin::Refusal reason = plugin::Refusal::None;
     int instance = -1;

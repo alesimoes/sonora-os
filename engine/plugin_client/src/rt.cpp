@@ -22,7 +22,20 @@ void silence(float* const* out, uint32_t channels, uint32_t frames) noexcept SON
 // ADR-0012 §3 and auditor L4: on the first missed block, a linear decay from
 // the last sample played to 0 over kFadeFrames, then silence. The position
 // carries over blocks, so a quantum under 64 continues the same ramp.
+// A node whose chain now leaves more planes than it last played: the new
+// ones continue from plane 0 (a mono chain's one side, ADR-0367).
+void match_planes(PluginClient::Node& n, uint32_t channels) noexcept SONORA_RT {
+    if (n.last_planes == 1) {
+        for (uint32_t c = 1; c < channels; ++c) {
+            n.last[c] = n.last[0];
+            n.fade_from[c] = n.fade_from[0];
+        }
+    }
+    if (channels > n.last_planes) n.last_planes = channels;
+}
+
 void fade_out(PluginClient::Node& n, float* const* out, uint32_t channels, uint32_t frames) noexcept SONORA_RT {
+    match_planes(n, channels);
     if (n.playing) {
         for (uint32_t c = 0; c < channels; ++c) n.fade_from[c] = n.last[c];
         n.fade_pos = 0;
@@ -293,6 +306,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
         else if (!node.playing) ramp_in(node, out, oc, frames);
         node.bridge_left = 0;
         node.playing = true;
+        node.last_planes = oc;
         for (uint32_t c = 0; c < oc; ++c) node.last[c] = out[c][frames - 1];
         s.collected.bump();
         s.streak_count = 0;
@@ -310,6 +324,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
             node.last[c] = out[c][frames - 1];
         }
         node.playing = true;
+        node.last_planes = oc;
     } else {
         outcome = Outcome::Missed;
         if (bad) {
@@ -486,12 +501,14 @@ void PluginClient::process_tail(const InsertChainRef& ref, const float* const* i
             node.last[c] = out[c][frames - 1];
         }
         node.playing = true;
+        node.last_planes = oc;
         node.bridge_left = 1;
         return;
     }
 
     // Into the dry input across this block: from the old channel's block,
     // or from the last sample heard when it has none.
+    match_planes(node, oc);
     for (uint32_t c = 0; c < oc; ++c) {
         const float* from = bridge_scratch_.data() + std::size_t(c) * config_.block_frames;
         const float held = node.last[c];

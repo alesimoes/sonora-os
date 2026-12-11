@@ -46,6 +46,14 @@ public:
             out[1][i] = wide ? -x : x;
         }
     }
+    // The host of a removed chain played out: the same spread when the
+    // chain it ran was widened.
+    void tail(const PlanNode& node, const float* const in[2], float* const out[2],
+              uint32_t frames) noexcept SONORA_RT override {
+        ++tails;
+        run(node, in, out, frames, nullptr, 0);
+    }
+    uint64_t tails = 0;
 };
 
 sonora::SessionConfig config(sonora::GraphScheduler* scheduler) {
@@ -64,13 +72,18 @@ sonora::SessionConfig config(sonora::GraphScheduler* scheduler) {
 
 // One mono track with a chain into the Master; `out` is what the chain
 // leaves (0: its own width), as plan_builder_width.cpp sets it.
-PlaybackPlan* plan(Session& s, sonora::DelayLinePool& pool, uint16_t out) {
+// `tail`: the chain's last insert was removed and its host plays out.
+PlaybackPlan* plan(Session& s, sonora::DelayLinePool& pool, uint16_t out, bool tail = false) {
     ChainBinding c;
     c.active = true;
     c.chain_id = 900;
     c.channel_slot = 0;
     c.param_store = 0;
     c.node_state = 0;
+    if (tail) {
+        c.channel_slot = sonora::kNoChannelSlot;
+        c.prev_channel_slot = 0;
+    }
     c.out_channels = out;
     std::vector<ChainBinding> chains{c};
     sonora::MixLayout mix;
@@ -126,20 +139,21 @@ struct Played {
     float l = 0, r = 0;
 };
 
-int play_with(uint16_t out_channels, Played& played) {
+int play_with(uint16_t out_channels, Played& played, bool tail = false, uint64_t* tails = nullptr) {
     graph_test::FakeGraphScheduler sched(4096, 0);
     Session s(config(&sched));
     for (auto& t : s.tracks()) t->set_monitor(sonora::Track::Monitor::Input);
     SpreadRunner runner;
     s.set_insert_chains(&runner);
     sonora::DelayLinePool pool(s.delay_lines());
-    CHECK(playback_test::publish_plan(s, plan(s, pool, out_channels)));
+    CHECK(playback_test::publish_plan(s, plan(s, pool, out_channels, tail)));
     Deck deck;
     reset_heap_counts();
     for (int i = 0; i < 4; ++i) deck.play(s);
     CHECK(heap_untouched());
     CHECK(s.invalid_plan_blocks() == 0);
     played = Played{deck.left(), deck.right()};
+    if (tails != nullptr) *tails = runner.tails;
     return 0;
 }
 
@@ -151,11 +165,23 @@ int test_widened_track_plays_both_sides() {
     // Unwidened: one plane panned to the centre by the pan law.
     CHECK(mono.l > 0.0f && std::fabs(mono.l - mono.r) < 1e-6f);
     // Widened: the chain's two sides reach the outputs as they left it,
-    // through the balance law, which at the centre passes both at unity.
+    // through the balance law, trimmed to the mono pan law's centre level:
+    // a level-neutral widening insert does not change the track's level.
     CHECK(wide.l > 0.0f && std::fabs(wide.l + wide.r) < 1e-6f);
-    CHECK(wide.l > mono.l);
+    CHECK(std::fabs(wide.l - mono.l) < 1e-6f);
     std::printf("centre: mono path %.6f per side, widened %.6f (%.2f dB)\n", mono.l, wide.l,
                 20.0 * std::log10(double(wide.l) / double(mono.l)));
+    return 0;
+}
+
+// The widening insert removed mid-play: its host's tail still plays both
+// sides, and the strip stays stereo for that plan.
+int test_removed_widening_insert_keeps_a_stereo_tail() {
+    Played tail;
+    uint64_t tails = 0;
+    CHECK(play_with(2, tail, true, &tails) == 0);
+    CHECK(tails > 0);
+    CHECK(tail.l > 0.0f && std::fabs(tail.l + tail.r) < 1e-6f);
     return 0;
 }
 
@@ -179,6 +205,7 @@ int test_wrong_widths_are_refused() {
 int main() {
     int failed = 0;
     failed += test_widened_track_plays_both_sides();
+    failed += test_removed_widening_insert_keeps_a_stereo_tail();
     failed += test_wrong_widths_are_refused();
     if (failed != 0) {
         std::fprintf(stderr, "test_widened_track: %d failed\n", failed);
