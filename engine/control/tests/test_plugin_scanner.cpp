@@ -64,7 +64,7 @@ void test_catalog_channels() {
     check(catalog_channels(1, 1) == 2, "mono in and out: 2, replicated");
     check(catalog_channels(2, 2) == 2, "stereo: 2");
     check(catalog_channels(6, 6) == 6, "six in, six out: its own");
-    check(catalog_channels(1, 2) == 2, "1 in 2 out: probed at 2 and refused there");
+    check(catalog_channels(1, 2) == 1, "1 in 2 out: probed at 1, where it widens (ADR-0367)");
     check(catalog_channels(0, 0) == 1, "no audio: 1");
 }
 

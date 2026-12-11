@@ -93,13 +93,13 @@ M round_trip(const M& m, const char* name) {
 void hellos_are_pinned() {
     std::string b;
     encode(EngineHello{}, b);
-    CHECK(hex(b) == "01" "07000000" "01000000" "01000000");
+    CHECK(hex(b) == "01" "07000000" "02000000" "01000000");
     uint32_t w = 0;
     CHECK(decode_wire_version(b, w) && w == 7);
     Hello h;
     h.pid = 0x0102030405060708ull;
     encode(h, b);
-    CHECK(hex(b) == "40" "07000000" "01000000" "01000000" "0807060504030201");
+    CHECK(hex(b) == "40" "07000000" "02000000" "01000000" "0807060504030201");
     CHECK(decode_wire_version(b, w) && w == 7);
     // A newer engine's hello with fields this version does not know: the
     // version is still readable, the message is not.
@@ -702,7 +702,7 @@ void version_line() {
     CHECK(parse_host_version_line(buf, l, c, w) && l == kLayoutVersion && c == kClockLayoutVersion &&
           w == kHostWireVersion);
     // protocol.h's parser still reads it, skipping `wire`.
-    CHECK(parse_version_line(buf, l, c) && l == 1 && c == 1);
+    CHECK(parse_version_line(buf, l, c) && l == 2 && c == 1);
     CHECK(parse_host_version_line("sonora-plugin-host wire 3 clock 1 layout 1 extra 9\n", l, c, w) && w == 3);
     CHECK(!parse_host_version_line("sonora-plugin-host layout 1 clock 1", l, c, w));  // a pre-wire host
     CHECK(!parse_host_version_line("sonora-plugin-host layout 1 clock 1 wire 1 wire 1", l, c, w));

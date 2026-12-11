@@ -208,9 +208,9 @@ void layout_and_header() {
     // wrong magic is "not a channel" (exit 2).
     h->layout_version = 0;
     CHECK(!channel_compatible(version_words(r.base)) && !header_valid(*h, size));
-    h->layout_version = 2;
+    h->layout_version = 3;
     CHECK(!channel_compatible(version_words(r.base)));
-    h->layout_version = 1;
+    h->layout_version = 2;
     h->header_bytes = 6464;
     CHECK(!channel_compatible(version_words(r.base)) && !header_valid(*h, size));
     h->header_bytes = sizeof(ChannelHeader);
