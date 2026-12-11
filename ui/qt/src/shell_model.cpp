@@ -940,17 +940,19 @@ void ShellModel::refreshState(bool read_frame) {
         set(health_text_, health.join(QStringLiteral(" · ")));
     }
 
-    QList<bool> armed;
+    QList<bool> armed, stereo_out;
     int overruns = 0;
     for (uint32_t i = 0; i < engine_.info().track_count; ++i) {
         const TrackSnapshot s = i < frame_.tracks.size() ? frame_.tracks[i] : TrackSnapshot{};
         armed << s.armed;
+        stereo_out << s.stereo_out;
         overruns += static_cast<int>(s.overruns);
     }
     set(overruns_, overruns);
     if (changed) emit transportChanged();
-    if (armed != armed_) {
+    if (armed != armed_ || stereo_out != stereo_out_) {
         armed_ = armed;
+        stereo_out_ = stereo_out;
         emit tracksChanged();
     }
 }

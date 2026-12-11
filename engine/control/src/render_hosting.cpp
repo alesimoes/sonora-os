@@ -9,6 +9,7 @@
 #include <sstream>
 #include <utility>
 
+#include "sonora/insert_shape.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/plugin/host_control.h"
 
@@ -75,12 +76,37 @@ bool RenderHosting::plan_chain(const model::TrackEdit& track, const model::Snaps
     // Reconfiguring values (a limiter's look-ahead, an EQ's phase mode) take
     // effect only at activation, and a host can hand them over only in a block.
     spec.load_flags = plugin::control::kLoadReactivate;
+    // The live hosting's width walk (ADR-0367), so a bounce plays what the
+    // session plays: each insert asked at its slot's width, a widening one
+    // at its own channels.
+    uint16_t w = track.channels;
+    bool widened = false;
     for (const model::Insert* in : active) {
         const std::string name = plugin_name(in->plugin);
         const std::string where = "plug-in '" + name + "' on '" + chain.track_name + "'";
-        const plugin::probe::Record* r = env_.record ? env_.record(render_host_id(in->plugin), track.channels) : nullptr;
+        const plugin::probe::Record* r = env_.record ? env_.record(render_host_id(in->plugin), w) : nullptr;
         if (r == nullptr || r->outcome == plugin::probe::Outcome::NotInstalled) {
             error = "offline bounce cannot start: " + where + " is not installed";
+            return false;
+        }
+        const api::InsertShape shape = record_shape(*r);
+        const api::WidthStep step = api::width_step(track.channels, w, widened, shape);
+        if (step == api::WidthStep::Widen) {
+            const uint16_t run = api::widening_run_channels(shape);
+            if (run != w && env_.record) r = env_.record(render_host_id(in->plugin), run);
+            if (r == nullptr) {
+                error = "offline bounce cannot start: " + where + " is not installed";
+                return false;
+            }
+            if (r->ok()) {
+                widened = true;
+                w = 2;
+                spec.out_channels = 2;
+                spec.widening_instance = uint32_t(spec.plugins.size()) + 1;
+            }
+        } else if (step == api::WidthStep::Refuse && r->ok()) {
+            error = "offline bounce cannot start: " + where + " makes this mono track stereo, and an insert before "
+                                                              "it already does";
             return false;
         }
         if (!r->ok()) {
@@ -110,8 +136,7 @@ bool RenderHosting::plan_chain(const model::TrackEdit& track, const model::Snaps
         spec.bypass.push_back(m != nullptr && m->bypass ? 1.f : 0.f);
         spec.states.push_back(std::move(state));
         // Only a track's chain is keyed (key_edges.cpp), with its own width.
-        if (in->key_bus != 0 && track.id != model::kMasterChain && !track.playlists.empty())
-            spec.key_channels = track.channels;
+        if (in->key_bus != 0 && track.id != model::kMasterChain && !track.playlists.empty()) spec.key_channels = w;
         chain.inserts.push_back(in->id);
         chain.names.push_back(name);
         chain.records.push_back(r);
@@ -129,6 +154,8 @@ bool RenderHosting::start(const model::Snapshot& snapshot, const std::string& se
         Chain chain;
         plugin_client::ChainSpec spec;
         if (!plan_chain(*strip, snapshot, dir, chain, spec, error)) return false;
+        chain.out_channels = uint16_t(spec.out_channels != 0 ? spec.out_channels : spec.channels);
+        chain.key_channels = uint16_t(spec.key_channels);
         std::string why;
         chain.host = factory_.spawn(spec, why);
         if (!chain.host) {
@@ -207,6 +234,8 @@ void RenderHosting::resolve(const model::TrackEdit& track, uint32_t, ChainBindin
     b.param_store = slot;
     b.node_state = slot;
     b.latency_frames = c->latency;
+    b.out_channels = c->out_channels;
+    b.key_channels = c->key_channels;
 }
 
 bool RenderHosting::resolve_lane(const model::TrackEdit& track, model::Id insert, const std::string& key,

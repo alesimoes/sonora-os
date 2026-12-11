@@ -21,8 +21,10 @@ const std::vector<std::string>& plugin_group_names();
 // knows wins; VST3's catch-all "Fx" is skipped; none known is "Other".
 std::string group_of(const api::PluginInfo& p);
 
-// True when the scan accepted `p` and it runs `channels` in and out. The one
-// width rule: InsertController::refusal explains its negation.
+// True when the scan accepted `p` and it runs `channels` in and out, or a
+// mono track takes it as the insert that makes it stereo (ADR-0367; the
+// engine refuses a second one). InsertController::refusal explains its
+// negation.
 bool fits(const api::PluginInfo& p, uint32_t channels);
 
 // "mono", "stereo", "6-channel".

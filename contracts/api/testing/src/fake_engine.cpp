@@ -14,6 +14,7 @@
 #include <utility>
 #include <variant>
 
+#include "sonora/api/chain_width.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/elastic.h"
 #include "sonora/api/varispeed.h"
@@ -81,7 +82,10 @@ std::string hostable(const std::vector<PluginInfo>& catalog, const model::Plugin
     const PluginInfo* p = find_plugin(catalog, ref.format, ref.id);
     if (p == nullptr) return "no plugin " + ref.id + " is installed";
     if (!p->usable) return p->name + " cannot be used: " + p->refusal;
-    if (p->inputs != channels || p->outputs != channels) {
+    // ADR-0367: a mono track takes a widening plug-in (the fake does not
+    // count a second one; the engine refuses it).
+    const bool widens = channels == 1 && shape_widens(InsertShape{p->inputs, p->outputs, p->widen});
+    if (!widens && (p->inputs != channels || p->outputs != channels)) {
         return p->name + " has " + std::to_string(p->inputs) + " in and " +
                std::to_string(p->outputs) + " out; the track has " + std::to_string(channels) +
                (channels == 1 ? " channel" : " channels");

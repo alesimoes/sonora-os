@@ -66,6 +66,9 @@ private:
         std::unique_ptr<RenderHost> host;
         uint32_t latency = 0;
         uint32_t latency_generation = 0;
+        // ADR-0367: what the chain leaves, and its key's width (0: none).
+        uint16_t out_channels = 1;
+        uint16_t key_channels = 0;
     };
 
     bool plan_chain(const model::TrackEdit& track, const model::Snapshot& snapshot, const std::string& dir,

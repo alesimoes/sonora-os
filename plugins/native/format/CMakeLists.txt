@@ -124,7 +124,7 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
@@ -163,6 +163,12 @@ function(_sonora_native_bundle name suffix channels uid display)
   set(SONORA_FACTORY ${P_FACTORY})
   set(SONORA_DISPLAY_NAME "${display}")
   set(SONORA_UID ${uid})
+  # WIDEN: the stereo layout's descriptor says "widen": true, so the engine
+  # may run it fed mono on a mono track it makes stereo (ADR-0367).
+  set(widen_args)
+  if(P_WIDEN AND channels EQUAL 2)
+    set(widen_args --widen 1)
+  endif()
   set(SONORA_LV2_CATEGORY ${P_LV2_CATEGORY})
   set(SONORA_VST3_CATEGORIES ${P_VST3_CATEGORIES})
   set(SONORA_CHANNELS ${channels})
@@ -243,14 +249,14 @@ function(_sonora_native_bundle name suffix channels uid display)
   target_link_libraries(${gen_t} PRIVATE ${P_LINK} sonora_native_${name} sonora_native_format)
   set_target_properties(${gen_t} PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_CURRENT_BINARY_DIR})
   add_custom_command(TARGET sonora-${b}-lv2 POST_BUILD
-    COMMAND $<TARGET_FILE:${gen_t}> --lv2 sonora-${b}_dsp --descriptor ${lv2_bundle}/descriptor.json
+    COMMAND $<TARGET_FILE:${gen_t}> --lv2 sonora-${b}_dsp ${widen_args} --descriptor ${lv2_bundle}/descriptor.json
     WORKING_DIRECTORY ${lv2_bundle}
     COMMENT "Generating the TTL and descriptor of sonora-${b}.lv2"
     VERBATIM)
   add_dependencies(sonora-${b}-lv2 ${gen_t})
   add_custom_command(TARGET sonora-${b}-vst3 POST_BUILD
     COMMAND ${CMAKE_COMMAND} -E make_directory ${vst3_bundle}/Contents/Resources
-    COMMAND $<TARGET_FILE:${gen_t}> --descriptor ${vst3_bundle}/Contents/Resources/descriptor.json
+    COMMAND $<TARGET_FILE:${gen_t}> ${widen_args} --descriptor ${vst3_bundle}/Contents/Resources/descriptor.json
     COMMENT "Generating the descriptor of sonora-${b}.vst3"
     VERBATIM)
   add_dependencies(sonora-${b}-vst3 ${gen_t})

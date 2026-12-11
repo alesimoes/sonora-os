@@ -74,7 +74,8 @@ std::string group_of(const api::PluginInfo& p) {
 }
 
 bool fits(const api::PluginInfo& p, uint32_t channels) {
-    return p.usable && p.inputs == channels && p.outputs == channels;
+    if (!p.usable) return false;
+    return (p.inputs == channels && p.outputs == channels) || (channels == 1 && p.widen);
 }
 
 std::string channels_word(uint32_t n) {

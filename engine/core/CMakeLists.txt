@@ -148,6 +148,11 @@ target_link_libraries(test_device_alignment PRIVATE sonora_core sonora_backend_f
 add_test(NAME device_alignment COMMAND test_device_alignment)
 # The runner's end() once per begun callback, a fenced last chain included;
 # one fader and chain per bus, one Master chain (ADR-0244).
+# ADR-0367: a mono track widened by an insert plays stereo.
+add_executable(test_widened_track tests/test_widened_track.cpp)
+target_link_libraries(test_widened_track PRIVATE sonora_core)
+add_test(NAME widened_track COMMAND test_widened_track)
+
 add_executable(test_chain_end tests/test_chain_end.cpp)
 target_link_libraries(test_chain_end PRIVATE sonora_core)
 add_test(NAME chain_end COMMAND test_chain_end)

@@ -232,6 +232,11 @@ public:
     // parameters are unknown (no catalog entry).
     bool compare_toggle(model::Id insert, std::string& why);
     void compare_reset() { compare_.clear(); }
+    // Strip `index`'s channels; 0 when there is no such strip.
+    uint16_t track_channels(int index) const {
+        const model::TrackEdit* t = track(index);
+        return t == nullptr ? 0 : t->channels;
+    }
 
 private:
     // A strip as a TrackEdit: the track, or the return's or Master's chain
