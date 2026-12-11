@@ -87,6 +87,9 @@ bool member_is_undoable(const Member& m) { return leaf_is_undoable(MemberRef(m))
 
 bool is_undoable(const Operation& op) {
     if (const auto* c = get_if<Compound>(&op)) {
+        // ADR-0366: the Mix Assistant's apply is one Edit > Undo step even
+        // when it moved only faders; the engine's receipt restores them.
+        if (c->label == kMixAssistStepLabel && !c->ops.empty()) return true;
         return std::any_of(c->ops.begin(), c->ops.end(), member_is_undoable);
     }
     return leaf_is_undoable(MemberRef(op));

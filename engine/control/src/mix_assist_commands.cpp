@@ -62,7 +62,6 @@ bool EngineControlServer::take_mix_assist(ClientId from, const api::CommandReque
         return true;
     }
     const model::Snapshot before = doc;
-    const std::size_t depth = document_->history().undo_depth();
     api::ModelRequest m;
     m.seq = r.seq;
     m.action = api::ModelAction::Apply;
@@ -73,36 +72,50 @@ bool EngineControlServer::take_mix_assist(ClientId from, const api::CommandReque
     handle(from, request);
     const model::Snapshot& after = document_->current();
     if (after.revision != before.revision) {
+        // From the operation, not from undo_depth(): a push that evicts the
+        // oldest step to fit the budget leaves the depth where it was.
         mix_assist_->applied(before, compound, after.revision,
-                             document_->history().undo_depth() > depth);
+                             model::is_undoable(model::Operation{compound}), &after);
     }
     return true;
 }
 
-bool EngineControlServer::undo_mix_assist(model::ReplicationUpdate& u, bool& ok,
+// Ours only when the receipt still holds and History's step to move over is
+// the one the apply pushed; otherwise History moves its step alone.
+const MixAssistReceipt* EngineControlServer::mix_assist_step(bool undo) const {
+    if (!mix_assist_) return nullptr;
+    const MixAssistReceipt* r = mix_assist_->receipt_for(document_->current().revision);
+    if (r == nullptr || !r->pushed_step) return nullptr;
+    const model::History& h = document_->history();
+    const std::size_t at = h.undo_depth();
+    if (undo) return h.can_undo() && h.step_revision(at) == r->step ? r : nullptr;
+    return h.can_redo() && h.step_revision(at + 1) == r->step ? r : nullptr;
+}
+
+bool EngineControlServer::step_mix_assist(bool undo, model::ReplicationUpdate& u, bool& ok,
                                           std::string& why) {
-    if (!mix_assist_) return false;
-    const MixAssistReceipt* receipt = mix_assist_->receipt_for(document_->current().revision);
-    if (receipt == nullptr) return false;
-    const model::Compound restore = receipt->restore;
-    const bool pushed_step = receipt->pushed_step;
-    mix_assist_->forget();
-    if (restore.ops.empty()) {
-        // Nothing of ours to undo: History's next step is someone else's.
-        if (!pushed_step) return false;
-        ok = document_->undo(u, why);
-        return true;
-    }
-    if (pushed_step) {
-        // Two updates, in revision order: the step goes, then its values.
+    const MixAssistReceipt* r = mix_assist_step(undo);
+    if (r == nullptr) return false;
+    const model::Compound values = undo ? r->restore : r->reapply;
+    const std::uint64_t from = r->revision;
+    if (values.ops.empty()) {
+        ok = undo ? document_->undo(u, why) : document_->redo(u, why);
+    } else {
+        // Two updates, in revision order: the step moves, then its values.
         model::ReplicationUpdate step;
-        if (!document_->undo(step, why)) {
+        if (!(undo ? document_->undo(step, why) : document_->redo(step, why))) {
             ok = false;
             return true;
         }
         send_update(step);
+        ok = document_->apply(model::Operation{values}, u, why);
     }
-    ok = document_->apply(model::Operation{restore}, u, why);
+    // Our own values are back: the receipt holds at the new revision.
+    if (ok) {
+        mix_assist_->rebase(from, document_->current().revision);
+    } else {
+        mix_assist_->forget();
+    }
     return true;
 }
 

@@ -107,16 +107,26 @@ bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::strin
 }
 
 void MixAssistService::applied(const model::Snapshot& before, const model::Compound& applied,
-                               std::uint64_t revision, bool pushed_step) {
+                               std::uint64_t revision, bool pushed_step,
+                               const model::Snapshot* after) {
     MixAssistReceipt r;
     r.revision = revision;
+    r.step = revision;
     r.pushed_step = pushed_step;
     r.restore = restore_values(before, applied);
+    if (after != nullptr) {
+        r.reapply = restore_values(*after, applied);
+        r.reapply.label = "Redo " + std::string(kMixAssistLabel);
+    }
     receipt_ = std::move(r);
 }
 
 const MixAssistReceipt* MixAssistService::receipt_for(std::uint64_t revision) const {
     return receipt_ && receipt_->revision == revision ? &*receipt_ : nullptr;
+}
+
+void MixAssistService::rebase(std::uint64_t from, std::uint64_t to) {
+    if (receipt_ && receipt_->revision == from) receipt_->revision = to;
 }
 
 void MixAssistService::reset() {

@@ -454,8 +454,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 const bool undo = m.action == api::ModelAction::Undo;
                 why = step_refusal(undo);
                 if (!why.empty()) break;
-                if (undo && undo_mix_assist(u, ok, why)) break;
+                if (step_mix_assist(undo, u, ok, why)) break;
+                const std::uint64_t from = document_->current().revision;
                 ok = undo ? document_->undo(u, why) : document_->redo(u, why);
+                // Another step moved; the values the Mix Assistant left did not.
+                if (ok && mix_assist_) mix_assist_->rebase(from, document_->current().revision);
                 break;
             }
             case api::ModelAction::Resync:

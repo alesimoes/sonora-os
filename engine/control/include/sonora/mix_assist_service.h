@@ -5,12 +5,16 @@
 // The planners are ADR-0045's; their plan (ADR-0038) crosses as
 // api/mix_assist.h text, one op_codec member per step.
 //
-// Apply is one Compound labelled "Mix Assistant". History undoes its
-// structure (buses, routing, sends, inserts) as one step, but faders, send
-// levels and aux gains are values History never undoes (ADR-0009 §3); the
-// service keeps what they were (a Receipt, as plan.h's accept_plan does) so
-// the engine's next Undo puts them back too. A receipt holds only while the
-// document is still at the revision the apply reached.
+// Apply is one Compound labelled "Mix Assistant". History makes it one undo
+// step, even of faders alone (ADR-0366), but faders, send levels and aux
+// gains are values History never restores (ADR-0009 §3); the service keeps
+// what they were and what the apply set (a Receipt, as plan.h's accept_plan
+// does) so the engine's Undo puts them back and its Redo sets them again.
+// A receipt holds while the document's values are still the ones the
+// apply, its undo or its redo left: Undo and Redo of other steps carry it
+// along (they never touch values), anything else voids it (a fader moved by
+// hand included), and Undo and Redo then move the step alone and leave
+// every value as the user left it.
 //
 // Nothing here is reachable from Session::process(): it allocates, and
 // propose reads the analysis cache under its mutex.
@@ -31,12 +35,14 @@
 
 namespace sonora {
 
-inline constexpr const char* kMixAssistLabel = "Mix Assistant";
+inline constexpr const char* kMixAssistLabel = model::kMixAssistStepLabel;
 
 struct MixAssistReceipt {
-    std::uint64_t revision = 0;   // the document's, right after the apply
+    std::uint64_t revision = 0;   // the document's, when its values were last ours
+    std::uint64_t step = 0;       // the History step the apply pushed, by revision
     bool pushed_step = false;     // the apply made an edit-undo step
     model::Compound restore;      // the values it overwrote; may be empty
+    model::Compound reapply;      // the values it set, for Redo; may be empty
 };
 
 // The values `apply` overwrites, as they are in `before`: one SetMix,
@@ -74,10 +80,17 @@ public:
     bool prepare_apply(const model::Snapshot& at, const std::string& argument,
                        model::Compound& out, std::string& why);
     // After the document took `applied`: remembers how to take it back.
+    // `after`, when given, is the document the apply reached: Redo sets its
+    // values again.
     void applied(const model::Snapshot& before, const model::Compound& applied,
-                 std::uint64_t revision, bool pushed_step);
-    // The receipt of the apply that is still the latest change, or null.
+                 std::uint64_t revision, bool pushed_step,
+                 const model::Snapshot* after = nullptr);
+    // The receipt whose values are still the document's at `revision`.
     const MixAssistReceipt* receipt_for(std::uint64_t revision) const;
+    // The document went from `from` to `to` without its values changing
+    // (an Undo or Redo of a step, ours or another's): a receipt valid at
+    // `from` stays valid.
+    void rebase(std::uint64_t from, std::uint64_t to);
     void forget() { receipt_.reset(); }
     // A session opened: no receipt, no analysis of the last one.
     void reset();
