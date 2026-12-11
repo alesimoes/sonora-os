@@ -54,6 +54,17 @@ public:
     // Applies `op`. On refusal the snapshot is unchanged and `why` says what
     // was refused, for the status line.
     virtual bool submit(const model::Operation& op, std::string& why) = 0;
+    // submit() for a caller that must not claim success before the engine
+    // answers: `done` runs once, with the engine's own words on a refusal,
+    // and the refusal is then not also sent to the status line. False (and
+    // `done` never called) when the edit was refused before it was sent.
+    // A local document has no engine to ask: it answers at once.
+    using EditDone = std::function<void(bool ok, const std::string& message)>;
+    virtual bool submit_acked(const model::Operation& op, EditDone done, std::string& why) {
+        if (!submit(op, why)) return false;
+        done(true, std::string());
+        return true;
+    }
     virtual bool undo(std::string& why) = 0;
     virtual bool redo(std::string& why) = 0;
     virtual bool can_undo() const = 0;

@@ -92,6 +92,10 @@ bool ReplicaDocument::refuse_while_lost(std::string& why) {
 }
 
 bool ReplicaDocument::submit(const model::Operation& op, std::string& why) {
+    return submit_acked(op, EditDone(), why);
+}
+
+bool ReplicaDocument::submit_acked(const model::Operation& op, EditDone done, std::string& why) {
     if (refuse_while_lost(why)) return false;
     // Checked here first, against what is shown, so a refusal the engine
     // would make anyway reaches the status line in this frame, unsent.
@@ -102,6 +106,7 @@ bool ReplicaDocument::submit(const model::Operation& op, std::string& why) {
     Pending p;
     p.kind = Pending::Kind::Apply;
     p.op = op;
+    p.done = std::move(done);
     p.seq = send(api::ModelAction::Apply, std::move(bytes));
     pending_.push_back(std::move(p));
     shown_ = std::move(trial);
@@ -275,6 +280,9 @@ bool ReplicaDocument::set_link(bool up) {
         load_dropped = load_dropped || p.kind == Pending::Kind::Load;
     }
     if (dropped == 0) return false;
+    std::vector<EditDone> unanswered;
+    for (Pending& p : pending_)
+        if (!p.answered && p.done) unanswered.push_back(std::move(p.done));
     pending_.erase(std::remove_if(pending_.begin(), pending_.end(),
                                   [](const Pending& p) { return !p.answered; }),
                    pending_.end());
@@ -285,6 +293,7 @@ bool ReplicaDocument::set_link(bool up) {
                    " it had not confirmed were dropped; the engine's document is shown");
     }
     if (load_dropped && on_load_abandoned) on_load_abandoned(std::string(), false);
+    for (EditDone& d : unanswered) d(false, "the connection to the engine was lost before it answered");
     return true;
 }
 
@@ -346,6 +355,12 @@ bool ReplicaDocument::receive(const std::vector<api::ModelUpdate>& updates,
     };
     std::vector<Flushed> flushed;
     std::vector<std::string> loads_refused;
+    struct EditAnswer {
+        EditDone done;
+        bool ok;
+        std::string why;
+    };
+    std::vector<EditAnswer> edit_answers;
     for (const api::CommandReply& r : replies) {
         if (resync_seq_ != 0 && r.seq == resync_seq_) {
             resync_seq_ = 0;
@@ -380,6 +395,14 @@ bool ReplicaDocument::receive(const std::vector<api::ModelUpdate>& updates,
             pending_.erase(it);
             continue;
         }
+        if (it->done) {
+            edit_answers.push_back({std::move(it->done), r.result == DispatchResult::Ok,
+                                    r.message.empty() && r.result != DispatchResult::Ok
+                                        ? std::string("the engine refused the edit")
+                                        : r.message});
+            // The caller says it, held; the status line would say it twice.
+            if (r.result != DispatchResult::Ok) on_refused_quietly_ = true;
+        }
         if (r.result == DispatchResult::Ok) {
             it->answered = true;
             // Said by the engine's own reply, so a Load that opened the file
@@ -398,9 +421,10 @@ bool ReplicaDocument::receive(const std::vector<api::ModelUpdate>& updates,
             // The session says it: it knows the file, and holds the notice.
             if (load && on_load_abandoned) {
                 loads_refused.push_back(std::move(why));
-            } else if (on_refused) {
+            } else if (on_refused && !on_refused_quietly_) {
                 on_refused(why);
             }
+            on_refused_quietly_ = false;
         }
     }
     // The engine sends a request's reply just before its update, so an
@@ -430,6 +454,7 @@ bool ReplicaDocument::receive(const std::vector<api::ModelUpdate>& updates,
     // Last, so each sees the updates the flush caused: the engine sent them
     // before its reply, and they were applied above.
     for (Flushed& f : flushed) f.done(f.ok, f.why);
+    for (EditAnswer& a : edit_answers) a.done(a.ok, a.why);
     return changed;
 }
 

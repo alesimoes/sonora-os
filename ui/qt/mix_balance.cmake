@@ -27,6 +27,14 @@ add_test(NAME ui_mix_balance COMMAND test_ui_mix_balance)
 set_tests_properties(ui_mix_balance PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
 
+# Apply over a ReplicaDocument and an engine that can refuse: "applied" only
+# after the engine's Ok, a refusal as a held notice.
+add_executable(test_ui_mix_balance_engine tests/test_mix_balance_engine.cpp)
+target_link_libraries(test_ui_mix_balance_engine PRIVATE sonora_ui_qt)
+add_test(NAME ui_mix_balance_engine COMMAND test_ui_mix_balance_engine)
+set_tests_properties(ui_mix_balance_engine PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
+                     FAIL_REGULAR_EXPRESSION "Binding loop")
+
 # The pre-fader renders over FakeEngine's wire: mix.bounce tap=prefader per
 # track, its events kept from the Bounce window, an old engine refused.
 add_executable(test_ui_mix_balance_bounce_host tests/test_mix_balance_bounce_host.cpp)

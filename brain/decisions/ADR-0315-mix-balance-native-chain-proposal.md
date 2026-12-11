@@ -103,6 +103,15 @@ The plan foresaw generalising `ChainRenderer` to N summed inputs. Instead
 bus), so ADR-0309's interface and its PR-B renderer serve both passes
 unchanged. `ChainProposal` is reused as is.
 
+## Apply (amendment of 2026-12-11)
+
+Apply gives a mono strip the `-mono` twin of the step's native plugin (the
+bundle is `urn:sonora:native:<name>` for 2 channels and `<name>-mono` for 1;
+the engine refuses 2 in / 2 out on a mono strip). The window says `Applied`
+only after the engine's Ok (`TimelineDocument::submit_acked`); a refusal is a
+held notice with the engine's words and nothing is applied. No wire or
+operation change.
+
 ## Implementation (PR-B)
 
 Under `plugins/analyze/src/mix_balance/` (neutral measures, offline only):

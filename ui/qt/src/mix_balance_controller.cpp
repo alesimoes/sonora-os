@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "mix_balance_controller.h"
 
+#include <QPointer>
 #include <QQuickItem>
 #include <QUrl>
 #include <algorithm>
@@ -287,7 +288,7 @@ void MixBalanceController::poll() {
 
 void MixBalanceController::apply() {
     const View v = model_->view();
-    if (!v.enabled.apply) return;
+    if (!v.enabled.apply || applying_) return;
     InsertResolver resolver(inserts_);
     model::Compound compound;
     std::string why;
@@ -297,21 +298,55 @@ void MixBalanceController::apply() {
         set_notice(why);
         return;
     }
-    if (!inserts_.submit(model::Operation(compound), why)) {
+    // "Applied" is the engine's word, not ours: a replica shows the edit at
+    // once and takes it back if the engine refuses, so the window waits for
+    // the answer and a refusal stays on it as a held notice.
+    const int track = first_written_strip(compound);
+    const int slot = compound.ops.front().get_if<model::AddInsert>() != nullptr
+                         ? compound.ops.front().get_if<model::AddInsert>()->slot
+                         : -1;
+    const std::uint64_t generation = inserts_.session_generation();
+    applying_ = true;
+    const bool sent = inserts_.submit_acked(
+        model::Operation(compound),
+        [self = QPointer<MixBalanceController>(this), track, slot, generation](bool ok,
+                                                                              const std::string& message) {
+            if (!self) return;
+            MixBalanceController* const c = self.data();
+            c->finish_apply(ok, message, track, slot, generation);
+        },
+        why);
+    if (!sent) {
+        applying_ = false;
         set_notice(why);
         return;
     }
-    // "Open insert panel" selects the first strip written.
-    applied_track_ = applied_slot_ = -1;
-    if (const auto* add = compound.ops.front().get_if<model::AddInsert>()) {
-        applied_slot_ = add->slot;
-        applied_track_ = add->track == model::kMasterOutput ? inserts_.strip_count() - 1 : -1;
-        for (int i = 0; i < inserts_.track_count() && add->track != model::kMasterOutput; ++i)
-            if (inserts_.track_op_id(i) == add->track) applied_track_ = i;
+    refresh();
+}
+
+void MixBalanceController::finish_apply(bool ok, const std::string& message, int track, int slot,
+                                        std::uint64_t generation) {
+    applying_ = false;
+    if (generation != inserts_.session_generation()) return;  // another session: nothing to say
+    if (!ok) {
+        set_notice("The engine refused Mix Balance: " + message + ". Nothing was applied.");
+        refresh();
+        return;
     }
+    applied_track_ = track;
+    applied_slot_ = slot;
     model_->mark_applied();
     notice_.clear();
     refresh();
+}
+
+int MixBalanceController::first_written_strip(const model::Compound& compound) const {
+    const auto* add = compound.ops.front().get_if<model::AddInsert>();
+    if (add == nullptr) return -1;
+    if (add->track == model::kMasterOutput) return inserts_.strip_count() - 1;
+    for (int i = 0; i < inserts_.track_count(); ++i)
+        if (inserts_.track_op_id(i) == add->track) return i;
+    return -1;
 }
 
 void MixBalanceController::setSectionCollapsed(const QString& name, bool collapsed) {

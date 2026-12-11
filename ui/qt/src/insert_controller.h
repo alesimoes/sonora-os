@@ -169,6 +169,10 @@ public:
     bool find_plugin_by_id(const std::string& id, model::PluginRef& ref, std::vector<std::string>& keys) const;
     model::Id reserve_id() { return doc_.reserve_id(); }
     bool submit(const model::Operation& op, std::string& why) { return doc_.submit(op, why); }
+    bool submit_acked(const model::Operation& op, TimelineDocument::EditDone done, std::string& why) {
+        return doc_.submit_acked(op, std::move(done), why);
+    }
+    uint64_t session_generation() const { return doc_.session_generation(); }
     bool replace(int track, int slot, int plugin, std::string& why);
     bool remove(int track, int slot, std::string& why);
     bool move(int from_track, int from_slot, int to_track, int to_slot, std::string& why);

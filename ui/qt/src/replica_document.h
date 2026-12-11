@@ -68,6 +68,7 @@ public:
 
     const model::Snapshot& snapshot() const override { return shown_.current(); }
     bool submit(const model::Operation& op, std::string& why) override;
+    bool submit_acked(const model::Operation& op, EditDone done, std::string& why) override;
     bool undo(std::string& why) override;
     bool redo(std::string& why) override;
     bool can_undo() const override { return shown_.can_undo(); }
@@ -144,6 +145,7 @@ private:
         Kind kind = Kind::Apply;
         uint64_t seq = 0;
         model::Operation op;                 // Apply
+        EditDone done;                       // Apply from submit_acked
         std::optional<model::Snapshot> load; // Load
         bool answered = false;   // accepted; its update is still on its way
     };
@@ -163,6 +165,7 @@ private:
     model::Replica replica_;
     model::History shown_;
     std::deque<Pending> pending_;
+    bool on_refused_quietly_ = false;   // the refusal in hand went to its submit_acked caller
     // A FlushPluginState or a Save, awaiting the engine's reply: what to say
     // when the engine refuses without a reason, and when the link goes.
     struct Flush {

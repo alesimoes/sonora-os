@@ -111,6 +111,8 @@ private:
     void poll_runner();
     void refresh();
     void set_notice(const std::string& text);
+    void finish_apply(bool ok, const std::string& message, int track, int slot, std::uint64_t generation);
+    int first_written_strip(const model::Compound& compound) const;
     void fail_run(ui_mix_balance::RunOutcome::Kind kind, const std::string& message);
     const ui_mix_balance::CellParam* find_cell(const QString& key) const;
     void edit(const QString& key, double value);
@@ -132,6 +134,7 @@ private:
     int applied_track_ = -1, applied_slot_ = -1;
     double session_length_ = 0.0;
     QString notice_;
+    bool applying_ = false;   // an Apply sent and not yet answered
     QSet<QString> collapsed_;
     QVariantMap view_, values_;
     std::vector<ui_mix_balance::CellSection> cells_;
