@@ -267,6 +267,28 @@ int test_apply_tracks_is_one_undo_step() {
     return 0;
 }
 
+// The native eq is 2 in / 2 out; the engine refuses it on a mono track, so a
+// mono strip must be given the "-mono" twin (plugins/native/format).
+int test_a_mono_strip_gets_the_mono_plugin() {
+    Session s;
+    Resolver r;
+    const auto p = proposal_for(s);
+    const StripLookup mono = [&](const std::string& k, StripSlots& o) {
+        const bool ok = s.strips()(k, o);
+        o.channels = k == "bus" ? 2 : 1;
+        return ok;
+    };
+    model::Compound plan;
+    std::string why;
+    CHECK(build_mix_apply(p, Scope::All, "x", r, mono, s.ids(), plan, why) && plan.ops.size() == 3);
+    for (const auto& m : plan.ops) {
+        const auto* add = m.get_if<model::AddInsert>();
+        CHECK(add != nullptr);
+        CHECK_EQ_STR(add->plugin.id, add->track == 0 ? "urn:sonora:native:eq" : "urn:sonora:native:eq-mono");
+    }
+    return 0;
+}
+
 int test_apply_scopes_pick_their_strips() {
     Session s;
     Resolver r;
@@ -353,6 +375,7 @@ int main() {
     failed += test_reasons_from_the_analysers_own_lines();
     failed += test_cards_after_the_eighth_start_folded();
     failed += test_apply_tracks_is_one_undo_step();
+    failed += test_a_mono_strip_gets_the_mono_plugin();
     failed += test_apply_scopes_pick_their_strips();
     failed += test_apply_writes_the_edited_values();
     failed += test_apply_refuses_whole();

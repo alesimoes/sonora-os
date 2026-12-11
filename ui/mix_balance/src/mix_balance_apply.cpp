@@ -72,7 +72,7 @@ bool build_mix_apply(const analyze::MixBalanceProposal& p, Scope scope, const st
         for (std::size_t i = 0; i < c.proposal->steps.size(); ++i) {
             const analyze::ProposalStep& s = c.proposal->steps[i];
             ResolvedPlugin rp;
-            if (!resolver.resolve(s.plugin_id, rp, why)) return false;
+            if (!resolver.resolve(strip.channels == 1 ? s.plugin_id + "-mono" : s.plugin_id, rp, why)) return false;
             model::AddInsert op;
             op.track = strip.op_id;
             op.insert = reserve_id();

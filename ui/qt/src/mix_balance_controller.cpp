@@ -106,6 +106,7 @@ bool MixBalanceController::strip_slots(const std::string& key, StripSlots& out, 
     if (at < 0) return false;
     out.op_id = inserts_.track_op_id(at);
     out.name = inserts_.strip_name(at);
+    out.channels = inserts_.strip_channels(at);
     out.free = inserts_.free_slots(at);
     if (index) *index = at;
     return true;

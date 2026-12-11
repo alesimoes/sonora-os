@@ -127,6 +127,7 @@ public:
     int strip_count() const;
     // The display name of strip `index` ("Master" for the Master).
     std::string strip_name(int index) const;
+    uint16_t strip_channels(int index) const;
     // Where an insert is now: display track and slot. False when it is gone.
     bool locate(model::Id insert, int& track, int& slot) const;
     SlotView slot(int track, int slot) const;

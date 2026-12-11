@@ -37,6 +37,11 @@ std::string InsertController::strip_name(int index) const {
     return t != nullptr ? t->name : std::string();
 }
 
+uint16_t InsertController::strip_channels(int index) const {
+    const TrackEdit* t = track(index);
+    return t != nullptr ? t->channels : 2;
+}
+
 Id InsertController::strip_id(int index) const {
     const EditState& e = *snapshot().edit;
     const auto tracks = static_cast<int>(e.tracks.size());
