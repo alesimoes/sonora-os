@@ -51,7 +51,7 @@ std::string refusal(const PluginInfo& p) {
 uint32_t ch(MeterChannel c) { return static_cast<uint32_t>(c); }
 
 void version() {
-    CHECK(kProtocolVersion == 121);
+    CHECK(kProtocolVersion == 122);
     CHECK(kLastMeterChannel == 3);
 }
 

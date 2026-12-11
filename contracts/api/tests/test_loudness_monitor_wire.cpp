@@ -40,7 +40,7 @@ SetLoudnessMonitorSource source(MonitorSourceKind kind, std::uint32_t id = 0) {
 }
 
 void versions_and_catalogue() {
-    CHECK(kProtocolVersion == 121);
+    CHECK(kProtocolVersion == 122);
     CHECK(kStateLayoutVersion >= 14);
     const sonora::CommandSpec* s = sonora::find_command(kCommandLoudnessMonitorSource);
     CHECK(s != nullptr && s->takes_argument && s->domain == sonora::CommandDomain::Engine);

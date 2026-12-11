@@ -68,6 +68,9 @@ PlaybackPlan* plan(Session& s, sonora::DelayLinePool& pool, uint16_t out) {
     ChainBinding c;
     c.active = true;
     c.chain_id = 900;
+    c.channel_slot = 0;
+    c.param_store = 0;
+    c.node_state = 0;
     c.out_channels = out;
     std::vector<ChainBinding> chains{c};
     sonora::MixLayout mix;
@@ -144,6 +147,7 @@ int test_widened_track_plays_both_sides() {
     Played mono, wide;
     CHECK(play_with(0, mono) == 0);
     CHECK(play_with(2, wide) == 0);
+    std::printf("mono %.6f/%.6f wide %.6f/%.6f\n", mono.l, mono.r, wide.l, wide.r);
     // Unwidened: one plane panned to the centre by the pan law.
     CHECK(mono.l > 0.0f && std::fabs(mono.l - mono.r) < 1e-6f);
     // Widened: the chain's two sides reach the outputs as they left it,

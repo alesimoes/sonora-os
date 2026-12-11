@@ -51,7 +51,7 @@ std::string refusal(const PluginInfo& p) {
 }
 
 void version() {
-    CHECK(kProtocolVersion == 121);
+    CHECK(kProtocolVersion == 122);
     CHECK(kLastLayoutKind == 2 && uint32_t(PluginLayoutKind::BandTrim) == 2);
 }
 
