@@ -55,7 +55,12 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
         if (in.active && !c.missing.count(in.id) && !c.refused.count(in.id)) active.push_back(&in);
     std::sort(active.begin(), active.end(), [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
     for (const model::Insert* in : active) {
-        Probe* p = probe_for(in->plugin, track->channels);
+        Probe* p = probe_for(in->plugin, run_channels_of(c, in->id));
+        // ADR-0367: the one insert that makes a mono chain stereo.
+        if (in->id == c.widening) {
+            spec.out_channels = 2;
+            spec.widening_instance = uint32_t(spec.plugins.size()) + 1;
+        }
         spec.plugins.push_back(host_id(in->plugin));
         spec.param_counts.push_back(uint32_t(p->keys.size()));
         // §5.1: seeded from the scan's defaults, then the document's values
@@ -107,7 +112,7 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
         }
         spec.states.push_back(std::move(state));
         spec.scratch_dirs.push_back(scratch_for(in->id, where(*track, *in)));
-        spec_members.push_back({in->id, in->plugin});
+        spec_members.push_back({in->id, in->plugin, run_channels_of(c, in->id)});
         seeded[in->id] = m ? *m : model::InsertMix{in->id, false, {}, {}};
     }
     abandon_pending(c);
@@ -223,7 +228,7 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         for (const model::Insert& in : t.inserts)
             if (in.active && !c.missing.count(in.id) && !c.refused.count(in.id)) active.push_back(&in);
         std::sort(active.begin(), active.end(), [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
-        for (const model::Insert* in : active) want.push_back({in->id, in->plugin});
+        for (const model::Insert* in : active) want.push_back({in->id, in->plugin, run_channels_of(c, in->id)});
         c.nothing_to_run = want.empty();
         if (want.empty()) {
             // No instance left: no chain, dry, its faults shown (change B).
@@ -281,9 +286,13 @@ bool PluginHosting::retry(const model::Snapshot& doc, std::size_t strip, std::st
     }
     const model::TrackEdit& t = *all[strip];
     Chain& c = *chain->second;
+    // At every width it was asked at: a widening insert's own is not the
+    // track's (ADR-0367).
     for (const model::Insert& in : t.inserts) {
-        const auto p = in.active ? probes_.find({host_id(in.plugin), t.channels}) : probes_.end();
-        if (p != probes_.end() && p->second->state == Probe::State::Refused) scanner_.forget(p->second->id, t.channels);
+        if (!in.active) continue;
+        const std::string id = host_id(in.plugin);
+        for (auto p = probes_.lower_bound({id, 0}); p != probes_.end() && p->first.first == id; ++p)
+            if (p->second->state == Probe::State::Refused) scanner_.forget(id, p->first.second);
     }
     c.host_refused.clear();
     c.start_failed.clear();

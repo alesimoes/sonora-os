@@ -697,7 +697,7 @@ void state_blob_and_files() {
 void version_line() {
     char buf[96];
     CHECK(format_host_version_line(buf, sizeof buf) > 0);
-    CHECK(std::string(buf) == "sonora-plugin-host layout 1 clock 1 wire 7");
+    CHECK(std::string(buf) == "sonora-plugin-host layout 2 clock 1 wire 7");
     uint32_t l = 0, c = 0, w = 0;
     CHECK(parse_host_version_line(buf, l, c, w) && l == kLayoutVersion && c == kClockLayoutVersion &&
           w == kHostWireVersion);

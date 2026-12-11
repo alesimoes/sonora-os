@@ -146,6 +146,9 @@ struct PlanReport {
     // bus.
     std::vector<uint32_t> track_latency;
     std::vector<uint32_t> track_shortfall;
+    // ADR-0367: per engine track, 1 when a widening insert makes its mono
+    // chain stereo in this plan (kTrackStereoOut).
+    std::vector<uint8_t> track_stereo_out;
     // The same for each engine bus's chain and the Master's (ADR-0244).
     std::vector<uint32_t> bus_latency;
     uint32_t master_latency = 0;

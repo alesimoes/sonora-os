@@ -303,6 +303,9 @@ void EngineControlServer::pump_playback() {
         for (std::size_t t = 0; t < r.track_shortfall.size(); ++t) {
             publisher_->set_track_shortfall(static_cast<uint32_t>(t), r.track_shortfall[t]);
         }
+        for (std::size_t t = 0; t < r.track_stereo_out.size(); ++t) {
+            publisher_->set_track_stereo_out(static_cast<uint32_t>(t), r.track_stereo_out[t] != 0);
+        }
         publish_strip_latency(r);
     }
     // A take asked for behind the gate starts inside pump().

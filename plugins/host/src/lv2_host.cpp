@@ -119,15 +119,21 @@ public:
             }
         }
         uint32_t replicas = 0;
-        if (info_.audio_in == channels && info_.audio_out == channels)
+        // Two outputs for one input: a widening insert (ADR-0367), which
+        // only a plugin of 1 in and 2 out takes.
+        const bool widening = channels == 1 && out.size() == 2;
+        if (widening) {
+            if (info_.audio_in == 1 && info_.audio_out == 2) replicas = 1;
+        } else if (info_.audio_in == channels && info_.audio_out == channels) {
             replicas = 1;
-        else if (info_.audio_in == 1 && info_.audio_out == 1)
+        } else if (info_.audio_in == 1 && info_.audio_out == 1) {
             replicas = channels;
+        }
         if (replicas == 0) {
             error.reason = Refusal::ChannelMismatch;
             error.message = who + " declares " + std::to_string(info_.audio_in) + " in / " +
                             std::to_string(info_.audio_out) + " out; the chain carries " +
-                            std::to_string(channels) + " channels";
+                            std::to_string(channels) + (widening ? " channel in and 2 out" : " channels");
             return false;
         }
 

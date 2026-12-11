@@ -78,6 +78,10 @@ struct ChainSpec {
     std::vector<uint32_t> param_counts;  // dense parameters of each, from the scan
     uint32_t channels = 1;               // signal channels, plus key_channels after them
     uint32_t key_channels = 0;           // host --sidechain
+    // ADR-0367: the chain's output channels, 0 for `channels`; 2 with
+    // `channels` 1 when the insert at widening_instance - 1 widens it.
+    uint32_t out_channels = 0;
+    uint32_t widening_instance = 0;
     // The model's values, seeded into the table before the host starts so it
     // instantiates with them (§5.1): param_slots values, then one bypass per
     // instance. Empty: zeros.

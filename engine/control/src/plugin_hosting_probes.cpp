@@ -120,30 +120,66 @@ bool PluginHosting::probe_answer_for_test(const std::string& host_id, std::vecto
 
 // ---- the document
 
+// The chain walked insert by insert at its running width (ADR-0367,
+// api/chain_width.h): each probe is asked at the width its slot runs at, a
+// widening insert at its own channels, and a refused or missing insert
+// leaves the width as it was. A probe still running ends the walk: what
+// follows depends on its answer.
 bool PluginHosting::desired_spec(const model::TrackEdit& track, const model::Snapshot& doc, Chain& c) {
     (void)doc;
     c.missing.clear();
     c.refused.clear();
-    bool complete = true;
+    c.run_channels.clear();
+    c.widening = 0;
     std::vector<const model::Insert*> active;
     for (const model::Insert& in : track.inserts)
         if (in.active) active.push_back(&in);
     std::sort(active.begin(), active.end(), [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
+    const auto pending = [](const Probe* p) {
+        return p->state == Probe::State::Queued || p->state == Probe::State::Running;
+    };
+    uint16_t w = track.channels;
     for (const model::Insert* in : active) {
-        Probe* p = probe_for(in->plugin, track.channels);
-        switch (p->state) {
-            case Probe::State::Queued:
-            case Probe::State::Running: complete = false; break;
-            case Probe::State::Missing: c.missing[in->id] = where(track, *in) + " is not installed"; break;
-            case Probe::State::Refused:
-                c.refused[in->id] = where(track, *in) + " was refused: " + p->reason;
-                break;
-            case Probe::State::Ok:
-                if (auto it = c.host_refused.find(in->id); it != c.host_refused.end()) c.refused[in->id] = it->second;
-                break;
+        Probe* p = probe_for(in->plugin, w);
+        if (pending(p)) return false;
+        if (p->state == Probe::State::Missing) {
+            c.missing[in->id] = where(track, *in) + " is not installed";
+            continue;
+        }
+        const api::WidthStep step = api::width_step(track.channels, w, c.widening != 0, p->shape);
+        if (step == api::WidthStep::Refuse && p->state == Probe::State::Ok) {
+            c.refused[in->id] = where(track, *in) + " makes this mono track stereo, and an insert before it already "
+                                                    "does; one insert per chain widens a mono track";
+            continue;
+        }
+        uint16_t run = w;
+        if (step == api::WidthStep::Widen) {
+            run = api::widening_run_channels(p->shape);
+            if (run != w) p = probe_for(in->plugin, run);
+            if (pending(p)) return false;
+        }
+        if (p->state == Probe::State::Refused) {
+            c.refused[in->id] = where(track, *in) + " was refused: " + p->reason;
+            continue;
+        }
+        if (p->state != Probe::State::Ok) continue;
+        if (auto it = c.host_refused.find(in->id); it != c.host_refused.end()) {
+            c.refused[in->id] = it->second;
+            continue;
+        }
+        c.run_channels[in->id] = run;
+        if (step == api::WidthStep::Widen) {
+            c.widening = in->id;
+            w = 2;
         }
     }
-    return complete;
+    c.out_channels = w;
+    return true;
+}
+
+uint16_t PluginHosting::run_channels_of(const Chain& c, model::Id insert) {
+    const auto it = c.run_channels.find(insert);
+    return it == c.run_channels.end() ? c.channels : it->second;
 }
 
 }  // namespace sonora

@@ -16,6 +16,7 @@
 #include <vector>
 
 #include "bounce_range.h"
+#include "insert_width_refusal.h"
 #include "sonora/active_folder.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/audio_device.h"
@@ -36,6 +37,7 @@
 #include "sonora/device_set_control.h"
 #include "sonora/varispeed_command.h"
 #include "sonora/frame_text.h"
+#include "sonora/insert_shape.h"
 #include "sonora/group_arm.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/op_codec.h"
@@ -62,15 +64,11 @@ namespace {
 // has not completed.
 const char* const kScanRunning = "the plug-in scan is still running";
 
-// What a chain could run on `channels`: as many in as out, the track's, or
-// a mono plugin replicated (the host's rule, plugins/host chain.h).
-bool fits(uint32_t in, uint32_t out, uint16_t channels) {
-    return in == out && (in == channels || in == 1);
-}
-
-std::string fit_refusal(const std::string& name, uint32_t in, uint32_t out, uint16_t channels) {
-    return name + " has " + std::to_string(in) + " in and " + std::to_string(out) + " out; the track has " +
-           std::to_string(channels) + (channels == 1 ? " channel" : " channels");
+// A ReplaceInsert's plug-in goes where the one it replaces is.
+std::uint8_t slot_of(const model::TrackEdit& strip, model::Id replaced, std::uint8_t slot) {
+    for (const model::Insert& in : strip.inserts)
+        if (replaced != 0 && in.id == replaced) return in.slot;
+    return slot;
 }
 
 }  // namespace
@@ -186,14 +184,18 @@ std::string EngineControlServer::catalog_refusal(const model::Snapshot& doc, mod
         for (const model::Bus& b : doc.edit->buses)
             if (b.id == id) strip = model::bus_chain_track(b);
     };
+    std::uint8_t slot = 0;
+    model::Id replaced = 0;
     if (const auto* a = member.get_if<model::AddInsert>()) {
         ref = &a->plugin;
+        slot = a->slot;
         for (const auto& t : doc.edit->tracks)
             if (t->id == a->track) on = t.get();
         if (on == nullptr) strip_of(a->track);
     } else if (const auto* r = member.get_if<model::ReplaceInsert>()) {
         ref = &r->plugin;
         model::StripInsertAt at;
+        replaced = r->insert;
         if (model::find_strip_insert(*doc.edit, r->insert, at)) {
             if (at.kind == model::StripKind::Track) {
                 on = doc.edit->tracks[at.strip].get();
@@ -213,17 +215,17 @@ std::string EngineControlServer::catalog_refusal(const model::Snapshot& doc, mod
     if (const api::PluginInfo* p = catalog_find(*c, ref->format, ref->id)) {
         // The catalog's refusal words (§8).
         if (!p->usable) return p->name + " cannot be used: " + p->refusal;
-        if (!fits(p->inputs, p->outputs, on->channels)) return fit_refusal(p->name, p->inputs, p->outputs, on->channels);
-        return {};
+        // ADR-0367: judged at its slot of the chain, which a widening insert
+        // before it may have made stereo.
+        return insert_width_refusal(*c, *on, slot_of(*on, replaced, slot), replaced,
+                                    api::InsertShape{p->inputs, p->outputs, p->widen}, p->name);
     }
     // Not in the catalog sent: a probe this run finished for it (a chain
     // start, or the scan running) is as good.
     if (const plugin::probe::Record* rec = c->any_probe(host_id(*ref))) {
         const std::string name = rec->name.empty() ? ref->id : rec->name;
         if (!rec->ok()) return name + " cannot be used: " + rec->reason;
-        if (!fits(rec->audio_in, rec->audio_out, on->channels))
-            return fit_refusal(name, rec->audio_in, rec->audio_out, on->channels);
-        return {};
+        return insert_width_refusal(*c, *on, slot_of(*on, replaced, slot), replaced, record_shape(*rec), name);
     }
     if (!c->scanned) return kScanRunning;
     return "no plugin " + ref->id + " is installed";

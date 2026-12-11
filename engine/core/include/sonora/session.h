@@ -996,6 +996,11 @@ private:
     // would move the track's monitor position twice a frame (PR #81
     // audit, N5).
     bool plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT;
+    // The balance law of a stereo strip, or the pan law of a mono one.
+    bool pans_stereo(std::size_t e) const noexcept SONORA_RT {
+        return tracks_[e]->channels() >= 2 || track_wide_[e] != 0;
+    }
+    void adopt_track_widths(const PlaybackPlan& plan) noexcept SONORA_RT;
     // The table slot of take `take`'s newest range, or punch_slots_.
     uint32_t newest_punch(uint32_t take) const noexcept SONORA_RT;
     // Adds `in` to `out`, `edge.delay_frames` late through its line.
@@ -1386,6 +1391,9 @@ private:
     // a mix names none: a track left on its row ramps (#267 review L2).
     bool snap_mix_ = false;
     std::unique_ptr<uint8_t[]> snap_row_;
+    // Per engine track, from the playing plan: a mono track whose chain an
+    // insert widened (ADR-0367), panned as a stereo one (pans_stereo()).
+    std::unique_ptr<uint8_t[]> track_wide_;
     uint64_t expected_playhead_ = 0;
     bool reseek_ = true;
     uint32_t block_frames_ = 0;              // the whole block, for ramps

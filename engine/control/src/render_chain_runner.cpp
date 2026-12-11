@@ -66,8 +66,10 @@ void RenderChainRunner::process(const PlanNode& node, const float* const in[2], 
         return;
     }
     const uint32_t s = node.channel_slot;
+    // ADR-0367: a widened chain leaves two planes from one.
+    const uint32_t oc = node_out_channels(node);
     if (s >= slots_.size() || node.channel_generation != kRenderGeneration || node.channels == 0 ||
-        node.channels > 2 || node.key_channels > 2 || frames != block_frames_) {
+        node.channels > 2 || oc < node.channels || oc > 2 || node.key_channels > 2 || frames != block_frames_) {
         fail(Fault::Shape, s < slots_.size() ? s : 0);
         silence(out, frames);
         return;
@@ -77,7 +79,7 @@ void RenderChainRunner::process(const PlanNode& node, const float* const in[2], 
     plugin::ChannelHeader& h = host.header();
     const plugin::Layout& layout = host.layout();
     const uint32_t planes = uint32_t(node.channels) + node.key_channels;
-    if (layout.channels != planes || frames > layout.max_frames) {
+    if (layout.channels != planes || layout.out_channels < oc || frames > layout.max_frames) {
         fail(Fault::Shape, s);
         silence(out, frames);
         return;
@@ -100,10 +102,10 @@ void RenderChainRunner::process(const PlanNode& node, const float* const in[2], 
     if (slot.eng.block == 0) {
         silence(out, frames);   // nothing submitted yet: the pipeline's first block
     } else {
-        for (uint32_t c = 0; c < node.channels; ++c)
+        for (uint32_t c = 0; c < oc; ++c)
             nonfinite_ += plugin::collect_output(out[c], plugin::output_plane(region, layout, c), frames);
     }
-    if (node.channels == 1) std::memcpy(out[1], out[0], std::size_t(frames) * sizeof(float));
+    if (oc == 1) std::memcpy(out[1], out[0], std::size_t(frames) * sizeof(float));
 
     const uint64_t tag = plugin::next_block(slot.eng);
     std::atomic<float>* table = plugin::value_table(region, layout);

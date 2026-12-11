@@ -130,13 +130,16 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
                                     uint32_t frames, const ParamEvent* events,
                                     uint32_t event_count, const float* const* key) noexcept SONORA_RT {
     if (frames == 0) return Outcome::Missed;
+    // What the node collects and fades: its output's planes (ADR-0367).
+    const uint32_t oc = out_planes(ref);
     if (ref.node_state >= config_.max_nodes ||
         (ref.param_store >= config_.max_stores && ref.param_store != kNoStore) || ref.channels == 0 ||
-        ref.channels > config_.max_chain_channels || ref.key_channels > config_.max_chain_channels - ref.channels) {
+        ref.channels > config_.max_chain_channels || ref.key_channels > config_.max_chain_channels - ref.channels ||
+        oc > config_.max_chain_channels) {
         // Nothing of the node's can be trusted to index with; the plan
         // builder never produces this, so it is counted and nothing else.
         bad_refs_.store(bad_refs_.load(std::memory_order_relaxed) + 1, std::memory_order_relaxed);
-        silence(out, ref.channels, frames);
+        silence(out, oc <= config_.max_chain_channels ? oc : ref.channels, frames);
         return Outcome::Missed;
     }
     Node& node = nodes_[ref.node_state];
@@ -146,7 +149,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
     if (node.processed_callback == callback_) {
         node.repeat_calls.bump();
         if (event_count) node.events_dropped.bump(event_count);
-        silence(out, ref.channels, frames);
+        silence(out, oc, frames);
         return Outcome::Missed;
     }
     node.processed_callback = callback_;
@@ -162,7 +165,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
     if (frames <= config_.block_frames) {
         bool aliased = false;
         for (uint32_t c = 0; c < planes && !aliased; ++c)
-            for (uint32_t d = 0; d < ref.channels && !aliased; ++d) {
+            for (uint32_t d = 0; d < oc && !aliased; ++d) {
                 const float* src = source(c);
                 const auto i0 = reinterpret_cast<std::uintptr_t>(src);
                 const auto o0 = reinterpret_cast<std::uintptr_t>(out[d]);
@@ -194,15 +197,15 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
         !plugin::slot_current(slots_[ref.channel_slot].generation, ref.channel_generation)) {
         node.generation_faults.bump();
         node.silent_blocks.bump();
-        fade_out(node, out, ref.channels, frames);
+        fade_out(node, out, oc, frames);
         return Outcome::Missed;
     }
     Slot& s = slots_[ref.channel_slot];
-    if (s.layout.channels != planes || s.layout.param_slots != store.map.param_slots ||
+    if (s.layout.channels != planes || s.layout.out_channels < oc || s.layout.param_slots != store.map.param_slots ||
         frames > s.layout.max_frames) {
         node.shape_faults.bump();
         node.silent_blocks.bump();
-        fade_out(node, out, ref.channels, frames);
+        fade_out(node, out, oc, frames);
         return Outcome::Missed;
     }
 
@@ -226,7 +229,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
 
     if (s.removed.load(std::memory_order_relaxed)) {
         node.silent_blocks.bump();
-        fade_out(node, out, ref.channels, frames);
+        fade_out(node, out, oc, frames);
         return Outcome::Removed;
     }
     // Contracts/plugin, "Frame count": every block is block_frames in v1.
@@ -234,7 +237,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
         s.frame_mismatches.bump();
         if (event_count) plugin::hold_param(s.eng);
         node.silent_blocks.bump();
-        fade_out(node, out, ref.channels, frames);
+        fade_out(node, out, oc, frames);
         return Outcome::Missed;
     }
 
@@ -255,7 +258,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
         if (ref.prev_slot < config_.max_channels &&
             plugin::slot_current(slots_[ref.prev_slot].generation, ref.prev_generation)) {
             Slot& o = slots_[ref.prev_slot];
-            const bool fits = o.layout.channels == planes && frames <= o.layout.max_frames &&
+            const bool fits = o.layout.channels == planes && o.layout.out_channels >= oc && frames <= o.layout.max_frames &&
                               frames == o.eng.block_frames && frames <= config_.block_frames;
             if (fits && !o.removed.load(std::memory_order_relaxed)) old = &o;
         }
@@ -265,7 +268,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
             old_idle = plugin::channel_idle(*old->header, old->eng);
             if (old_idle && old->last == LastSubmit::Submitted && old->submitted_callback + 1 == callback_) {
                 uint32_t old_bad = 0;
-                for (uint32_t c = 0; c < ref.channels; ++c) {
+                for (uint32_t c = 0; c < oc; ++c) {
                     old_bad += plugin::collect_output(bridge_scratch_.data() + std::size_t(c) * config_.block_frames,
                                                       plugin::output_plane(old->region, old->layout, c), frames);
                 }
@@ -280,17 +283,17 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
     uint32_t bad = 0;
     bool got = false;
     if (idle && last == LastSubmit::Submitted && s.submitted_callback + 1 == callback_) {
-        for (uint32_t c = 0; c < ref.channels; ++c)
+        for (uint32_t c = 0; c < oc; ++c)
             bad += plugin::collect_output(out[c], plugin::output_plane(s.region, s.layout, c), frames);
         got = bad == 0;
     }
     Outcome outcome = Outcome::Collected;
     if (got) {
-        if (old_have) bridge_over(out, bridge_scratch_.data(), ref.channels, frames, config_.block_frames);
-        else if (!node.playing) ramp_in(node, out, ref.channels, frames);
+        if (old_have) bridge_over(out, bridge_scratch_.data(), oc, frames, config_.block_frames);
+        else if (!node.playing) ramp_in(node, out, oc, frames);
         node.bridge_left = 0;
         node.playing = true;
-        for (uint32_t c = 0; c < ref.channels; ++c) node.last[c] = out[c][frames - 1];
+        for (uint32_t c = 0; c < oc; ++c) node.last[c] = out[c][frames - 1];
         s.collected.bump();
         s.streak_count = 0;
         s.streak.store(0, std::memory_order_relaxed);
@@ -301,7 +304,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
             s.nonfinite_samples.bump(bad);
             s.nonfinite_blocks.bump();
         }
-        for (uint32_t c = 0; c < ref.channels; ++c) {
+        for (uint32_t c = 0; c < oc; ++c) {
             std::memcpy(out[c], bridge_scratch_.data() + std::size_t(c) * config_.block_frames,
                         std::size_t(frames) * sizeof(float));
             node.last[c] = out[c][frames - 1];
@@ -315,7 +318,7 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
             s.nonfinite_blocks.bump();
         }
         node.silent_blocks.bump();
-        fade_out(node, out, ref.channels, frames);
+        fade_out(node, out, oc, frames);
         // The host's miss when it was given a block it has not returned in
         // time, or kept the previous one so long nothing could be given.
         // Not a channel's first callbacks, nor a swap's silent block.
@@ -403,14 +406,19 @@ void PluginClient::process_tail(const InsertChainRef& ref, const float* const* i
                                 uint32_t frames) noexcept SONORA_RT {
     if (frames == 0 || ref.channels == 0) return;
     const std::size_t bytes = std::size_t(frames) * sizeof(float);
+    // The tail of a widened chain plays out both of its sides into the dry
+    // signal, the mono input on each (ADR-0367).
+    const uint32_t oc = out_planes(ref);
+    const auto dry_of = [&](uint32_t c) noexcept { return in[c < ref.channels ? c : ref.channels - 1]; };
     const auto dry = [&]() noexcept {
-        for (uint32_t c = 0; c < ref.channels; ++c) {
-            if (in[c] == nullptr) std::memset(out[c], 0, bytes);
-            else if (in[c] != out[c]) std::memmove(out[c], in[c], bytes);
+        for (uint32_t c = 0; c < oc; ++c) {
+            const float* d = dry_of(c);
+            if (d == nullptr) std::memset(out[c], 0, bytes);
+            else if (d != out[c]) std::memmove(out[c], d, bytes);
         }
     };
     if (ref.node_state >= config_.max_nodes || ref.channels > config_.max_chain_channels ||
-        frames > config_.block_frames) {
+        oc > config_.max_chain_channels || frames > config_.block_frames) {
         dry();
         return;
     }
@@ -440,7 +448,8 @@ void PluginClient::process_tail(const InsertChainRef& ref, const float* const* i
         plugin::slot_current(slots_[ref.prev_slot].generation, ref.prev_generation)) {
         Slot& o = slots_[ref.prev_slot];
         // A keyed chain's planes past the signal get a silent key below.
-        const bool fits = o.layout.channels >= ref.channels && frames <= o.layout.max_frames &&
+        const bool fits = o.layout.channels >= ref.channels && o.layout.out_channels >= oc &&
+                          frames <= o.layout.max_frames &&
                           frames == o.eng.block_frames;
         if (fits && !o.removed.load(std::memory_order_relaxed)) old = &o;
     }
@@ -449,7 +458,7 @@ void PluginClient::process_tail(const InsertChainRef& ref, const float* const* i
         if (plugin::channel_idle(*old->header, old->eng) && old->last == LastSubmit::Submitted &&
             old->submitted_callback + 1 == callback_) {
             uint32_t bad = 0;
-            for (uint32_t c = 0; c < ref.channels; ++c) {
+            for (uint32_t c = 0; c < oc; ++c) {
                 bad += plugin::collect_output(bridge_scratch_.data() + std::size_t(c) * config_.block_frames,
                                               plugin::output_plane(old->region, old->layout, c), frames);
             }
@@ -472,7 +481,7 @@ void PluginClient::process_tail(const InsertChainRef& ref, const float* const* i
         old->submitted_callback = callback_;
         old->last = LastSubmit::Submitted;
         submitted_any_ = true;
-        for (uint32_t c = 0; c < ref.channels; ++c) {
+        for (uint32_t c = 0; c < oc; ++c) {
             std::memcpy(out[c], bridge_scratch_.data() + std::size_t(c) * config_.block_frames, bytes);
             node.last[c] = out[c][frames - 1];
         }
@@ -483,10 +492,10 @@ void PluginClient::process_tail(const InsertChainRef& ref, const float* const* i
 
     // Into the dry input across this block: from the old channel's block,
     // or from the last sample heard when it has none.
-    for (uint32_t c = 0; c < ref.channels; ++c) {
+    for (uint32_t c = 0; c < oc; ++c) {
         const float* from = bridge_scratch_.data() + std::size_t(c) * config_.block_frames;
         const float held = node.last[c];
-        const float* d = in[c];
+        const float* d = dry_of(c);
         float* o = out[c];
         for (uint32_t i = 0; i < frames; ++i) {
             const float t = float(i + 1) / float(frames);

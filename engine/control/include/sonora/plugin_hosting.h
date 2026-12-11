@@ -374,6 +374,8 @@ private:
     // The chain's spec as the document and the probes describe it now; false
     // while a probe runs.
     bool desired_spec(const model::TrackEdit& track, const model::Snapshot& doc, Chain& c);
+    // The channels desired_spec() runs `insert` at (ADR-0367).
+    static uint16_t run_channels_of(const Chain& c, model::Id insert);
     void start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want);
     // The track's active inserts in slot order, whatever their probes say.
     static std::vector<Member> document_members(const model::TrackEdit& track);

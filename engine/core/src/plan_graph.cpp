@@ -112,6 +112,9 @@ void write_chain(PlaybackPlan& plan, uint32_t n, uint32_t& e, uint32_t from, uin
         ch.channel_slot = kSilentChannelSlot;
         ch.node_state = c.node_state;
         ch.latency_frames = c.latency_frames;
+        // Silent keeps its width, so the strip does not change shape under
+        // a fault (ADR-0367).
+        if (c.out_channels > channels) ch.out_channels = c.out_channels;
     }
     const bool bound = c.channel_slot != kNoChannelSlot && c.channel_slot != kSilentChannelSlot &&
                        c.node_state != kNoNodeState;
@@ -123,6 +126,9 @@ void write_chain(PlaybackPlan& plan, uint32_t n, uint32_t& e, uint32_t from, uin
         ch.param_store = c.param_store;
         ch.node_state = c.node_state;
         ch.latency_frames = c.latency_frames;
+        // Only a host that runs widens: unbound, the track passes through
+        // at its own width.
+        if (c.out_channels > channels) ch.out_channels = c.out_channels;
     } else if (c.channel_slot == kNoChannelSlot && c.prev_channel_slot != kNoChannelSlot &&
                c.node_state != kNoNodeState) {
         // The tail of a chain whose last insert left: unbound, latency 0,

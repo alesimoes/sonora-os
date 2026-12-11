@@ -1067,7 +1067,19 @@ public:
     // Ask for `channels` on the main buses; failing that, mono replicated.
     // What the plugin says afterwards is read back and must match: a "yes"
     // that kept the old arrangement is a refusal, not a configuration.
-    bool negotiate(uint32_t channels, ChainError& error) {
+    // `out_channels` 2 on a 1-channel chain is a widening insert (ADR-0367):
+    // mono in and stereo out on the main buses, nothing else.
+    bool negotiate(uint32_t channels, uint32_t out_channels, ChainError& error) {
+        if (channels == 1 && out_channels == 2) {
+            if (negotiate_one(inst_[0], 1, 2)) {
+                replicas_ = 1;
+                return true;
+            }
+            error.reason = Refusal::ChannelMismatch;
+            error.message = who_ + " declares " + std::to_string(info_.audio_in) + " in / " +
+                            std::to_string(info_.audio_out) + " out and did not take mono in, stereo out";
+            return false;
+        }
         if (negotiate_one(inst_[0], channels)) {
             replicas_ = 1;
             return true;
@@ -1668,18 +1680,21 @@ private:
         controller_->setComponentHandler(&handler_);
     }
 
-    bool negotiate_one(Instance& i, uint32_t channels) {
+    bool negotiate_one(Instance& i, uint32_t channels) { return negotiate_one(i, channels, channels); }
+
+    bool negotiate_one(Instance& i, uint32_t channels, uint32_t out_channels) {
         const V::SpeakerArrangement want = arrangement_for(channels);
-        if (!want) return false;
+        const V::SpeakerArrangement want_out = arrangement_for(out_channels);
+        if (!want || !want_out) return false;
         std::vector<V::SpeakerArrangement> ins(static_cast<std::size_t>(n_in_)),
             outs(static_cast<std::size_t>(n_out_));
         for (int32 b = 0; b < n_in_; ++b) i.processor->getBusArrangement(V::kInput, b, ins[std::size_t(b)]);
         for (int32 b = 0; b < n_out_; ++b) i.processor->getBusArrangement(V::kOutput, b, outs[std::size_t(b)]);
         ins[0] = want;
-        outs[0] = want;
+        outs[0] = want_out;
         i.processor->setBusArrangements(ins.data(), n_in_, outs.data(), n_out_);
         read_arrangements(i);
-        return i.in_arr[0] == want && i.out_arr[0] == want;
+        return i.in_arr[0] == want && i.out_arr[0] == want_out;
     }
 
     void read_arrangements(Instance& i) {
@@ -1738,7 +1753,7 @@ std::unique_ptr<Processor> Vst3World::instantiate(const std::string& id, const C
     // The plugin pulls the insert's telemetry block while it is created (loader.h).
     TelemetryOffer telemetry(config.telemetry);
     auto p = std::make_unique<Vst3Processor>(*context_, *m, m->classes[std::size_t(ci)]);
-    if (!p->open(error) || !p->negotiate(config.channels, error) ||
+    if (!p->open(error) || !p->negotiate(config.channels, config.out_channels, error) ||
         !p->start(config, &in, &out, &key, error))
         return nullptr;
     p->begin_processing();

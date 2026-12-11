@@ -2,7 +2,8 @@
 #pragma once
 
 // ============================================================================
-//  ACCEPTED CONTRACT, layout version 1 (ADR-0012 §5, checklist item 1).
+//  ACCEPTED CONTRACT, layout version 2 (ADR-0012 §5, checklist item 1;
+//  layout 2: ADR-0367, output planes of their own count).
 //
 //  Owned jointly by plugin-engineer and rt-engineer (ADR-0007 §4.3, §6). A
 //  change to any field, ordering rule or who writes a word is a change to
@@ -33,7 +34,11 @@
 //      ChannelHeader                                    (this file)
 //      last-value table [param_slots] atomic<float>     engine writes, host reads
 //      input planes     [channels][max_frames] float    engine writes, host reads
-//      output planes    [channels][max_frames] float    host writes, engine reads
+//      output planes    [out_channels][max_frames] float host writes, engine reads
+//
+//    Layout 2 (ADR-0367): out_channels is channels, as in layout 1, unless
+//    an insert of a mono chain widens it; then the input is the one signal
+//    plane (and the key) and the output two planes, left and right.
 //
 //    A side-chain key is not a region of its own (ADR-0012 amendment
 //    2026-11-01): a keyed chain's `channels` counts signal and key, the key
@@ -317,7 +322,7 @@
 namespace sonora::plugin {
 
 inline constexpr uint32_t kChannelMagic = 0x48504E53u;  // "SNPH", little-endian
-inline constexpr uint32_t kLayoutVersion = 1;
+inline constexpr uint32_t kLayoutVersion = 2;
 inline constexpr uint32_t kClockMagic = 0x43504E53u;    // "SNPC"
 inline constexpr uint32_t kClockLayoutVersion = 1;
 
@@ -421,7 +426,7 @@ struct ChannelHeader {
     uint32_t instance_count;   // plugins in the chain, <= kMaxInstances
     int32_t host_rt_priority;  // SCHED_FIFO priority to ask for; 0 = none
     uint32_t param_slots;      // entries in the last-value table
-    uint32_t reserved0;
+    uint32_t out_channels;     // layout 2: output planes; `channels` unless a mono chain widens
     uint64_t values_offset;    // byte offsets from the start of the region
     uint64_t input_offset;
     uint64_t output_offset;
@@ -434,7 +439,10 @@ struct ChannelHeader {
     std::atomic<uint32_t> submitted_frames;
     std::atomic<uint32_t> shutdown;    // non-zero: finish and exit
     std::atomic<uint32_t> values_seq;  // bumped (release) after table writes the ring did not carry
-    uint32_t reserved1;
+    // Layout 2 (ADR-0367), written before the host starts like the fixed
+    // part: 1 + the chain index of the insert that makes a mono chain
+    // stereo, 0 for none. The host runs that insert mono in, stereo out.
+    uint32_t widening_instance;
     std::atomic<float> bypass[kMaxInstances];  // last-value table for kBypassParam
 
     // --- parameter ring, SPSC: the audio thread produces, the host consumes.
@@ -536,8 +544,12 @@ constexpr std::size_t output_offset(uint32_t channels, uint32_t max_frames, uint
     return input_offset(param_slots) + plane_bytes(channels, max_frames);
 }
 
+constexpr std::size_t region_size(uint32_t channels, uint32_t out_channels, uint32_t max_frames,
+                                  uint32_t param_slots) {
+    return output_offset(channels, max_frames, param_slots) + plane_bytes(out_channels, max_frames);
+}
 constexpr std::size_t region_size(uint32_t channels, uint32_t max_frames, uint32_t param_slots) {
-    return output_offset(channels, max_frames, param_slots) + plane_bytes(channels, max_frames);
+    return region_size(channels, channels, max_frames, param_slots);
 }
 
 // Where the table and the planes are. Each side keeps its own copy in
@@ -545,7 +557,8 @@ constexpr std::size_t region_size(uint32_t channels, uint32_t max_frames, uint32
 // configuration, the host from a header that passed header_valid. Never
 // re-read from the region, which the other side, or a plugin, can overwrite.
 struct Layout {
-    uint32_t channels = 0;
+    uint32_t channels = 0;      // input planes, the key included
+    uint32_t out_channels = 0;  // output planes
     uint32_t max_frames = 0;
     uint32_t param_slots = 0;
     std::size_t values_offset = 0;
@@ -554,14 +567,20 @@ struct Layout {
     std::size_t region_size = 0;
 };
 
-constexpr Layout make_layout(uint32_t channels, uint32_t max_frames, uint32_t param_slots) {
+constexpr Layout make_layout(uint32_t channels, uint32_t out_channels, uint32_t max_frames,
+                             uint32_t param_slots) {
     return Layout{channels,
+                  out_channels,
                   max_frames,
                   param_slots,
                   values_offset(),
                   input_offset(param_slots),
                   output_offset(channels, max_frames, param_slots),
-                  region_size(channels, max_frames, param_slots)};
+                  region_size(channels, out_channels, max_frames, param_slots)};
+}
+// As many output planes as input planes: every chain that does not widen.
+constexpr Layout make_layout(uint32_t channels, uint32_t max_frames, uint32_t param_slots) {
+    return make_layout(channels, channels, max_frames, param_slots);
 }
 
 // Where each instance's parameters sit in the table. Built by each side from
@@ -598,7 +617,7 @@ inline int64_t param_slot(const ParamMap& m, uint32_t instance, uint32_t param) 
 }
 
 // Channel c of a plane; `region` is the mapped base address. With
-// c < layout.channels, an RT memcpy of up to max_frames samples stays inside
+// c < layout.channels (an input) or c < layout.out_channels (an output), an RT memcpy of up to max_frames samples stays inside
 // the region whatever the shared header says.
 inline float* input_plane(void* region, const Layout& l, uint32_t c) noexcept {
     return reinterpret_cast<float*>(static_cast<unsigned char*>(region) + l.input_offset) +
@@ -638,7 +657,8 @@ inline void prefault(void* region, std::size_t bytes) noexcept {
 // validation, so the latency it reports is the one of those values.
 inline ChannelHeader* init_header(void* region, const Layout& layout, uint32_t sample_rate,
                                   uint32_t block_frames, uint32_t instance_count,
-                                  const uint32_t* params, int32_t host_rt_priority) {
+                                  const uint32_t* params, int32_t host_rt_priority,
+                                  uint32_t widening_instance = 0) {
     auto* h = new (region) ChannelHeader{};
     h->magic = kChannelMagic;
     h->layout_version = kLayoutVersion;
@@ -647,6 +667,7 @@ inline ChannelHeader* init_header(void* region, const Layout& layout, uint32_t s
     h->max_frames = layout.max_frames;
     h->block_frames = block_frames;
     h->channels = layout.channels;
+    h->out_channels = layout.out_channels;
     h->pipeline_depth = kPipelineDepth;
     h->instance_count = instance_count;
     h->host_rt_priority = host_rt_priority;
@@ -655,6 +676,7 @@ inline ChannelHeader* init_header(void* region, const Layout& layout, uint32_t s
     h->input_offset = layout.input_offset;
     h->output_offset = layout.output_offset;
     h->region_size = layout.region_size;
+    h->widening_instance = widening_instance;
     for (uint32_t i = 0; i < instance_count && i < kMaxInstances; ++i) h->instance_params[i] = params[i];
     h->current_instance.store(-1, std::memory_order_relaxed);
     h->refusal_instance.store(-1, std::memory_order_relaxed);
@@ -688,26 +710,31 @@ inline bool header_valid(const ChannelHeader& h, std::size_t mapped_size) {
     if (h.magic != kChannelMagic || h.layout_version != kLayoutVersion ||
         h.header_bytes != sizeof(ChannelHeader))
         return false;
-    if (h.sample_rate == 0 || h.channels == 0 || h.max_frames == 0 || h.block_frames == 0 ||
+    if (h.sample_rate == 0 || h.channels == 0 || h.out_channels == 0 || h.max_frames == 0 ||
+        h.block_frames == 0 ||
         h.block_frames > h.max_frames || h.pipeline_depth != kPipelineDepth ||
         h.instance_count == 0 || h.instance_count > kMaxInstances)
         return false;
     // Bounded before any product is formed, so nothing below can overflow.
-    if (h.channels > 1024 || h.max_frames > (1u << 20)) return false;
+    if (h.channels > 1024 || h.out_channels > 1024 || h.max_frames > (1u << 20)) return false;
     const ParamMap m = make_param_map(h.instance_params, h.instance_count);
     for (uint32_t i = h.instance_count; i < kMaxInstances; ++i)
         if (h.instance_params[i] != 0) return false;
+    // A widening insert is one of the chain's, and only a chain it widens
+    // has more output planes than input ones.
+    if (h.widening_instance > h.instance_count) return false;
+    if (h.out_channels > h.channels && h.widening_instance == 0) return false;
     return h.param_slots == m.param_slots && h.values_offset == values_offset() &&
            h.input_offset == input_offset(h.param_slots) &&
            h.output_offset == output_offset(h.channels, h.max_frames, h.param_slots) &&
-           h.region_size == region_size(h.channels, h.max_frames, h.param_slots) &&
+           h.region_size == region_size(h.channels, h.out_channels, h.max_frames, h.param_slots) &&
            h.region_size <= mapped_size;
 }
 
 // The host's Layout and ParamMap, from a header that passed header_valid.
 // Taken once; the host does not re-read the fixed part either.
 inline Layout layout_of(const ChannelHeader& h) {
-    return make_layout(h.channels, h.max_frames, h.param_slots);
+    return make_layout(h.channels, h.out_channels, h.max_frames, h.param_slots);
 }
 inline ParamMap param_map_of(const ChannelHeader& h) {
     return make_param_map(h.instance_params, h.instance_count);

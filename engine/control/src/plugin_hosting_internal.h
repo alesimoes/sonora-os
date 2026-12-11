@@ -12,6 +12,7 @@
 #include <string>
 #include <vector>
 
+#include "sonora/insert_shape.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/model.h"
 #include "sonora/plugin/host_control.h"
@@ -73,8 +74,14 @@ struct PluginHosting::Probe {
 
     // The worker's record, as the chain needs it. A Blocked plugin (its
     // probe crashed or hung, §4) is refused for the chain, as before.
+    // Its ports and its descriptor's widen hint (ADR-0367), read once per
+    // answer, refused ones included: a stereo plug-in refused on one channel
+    // is still the one that may widen it.
+    api::InsertShape shape;
+
     void take(const plugin::probe::Record& r) {
         record = plugin::probe::encode(r);
+        shape = record_shape(r);
         keys.clear();
         defaults.clear();
         reason.clear();
@@ -102,7 +109,12 @@ struct PluginHosting::Probe {
 struct PluginHosting::Member {
     model::Id insert = 0;
     model::PluginRef plugin;
-    bool operator==(const Member& o) const { return insert == o.insert && plugin == o.plugin; }
+    // The channels it runs at in the chain (ADR-0367); 0 in a document's
+    // list, which says nothing of widths.
+    uint16_t channels = 0;
+    bool operator==(const Member& o) const {
+        return insert == o.insert && plugin == o.plugin && channels == o.channels;
+    }
 };
 
 struct PluginHosting::Chain {
@@ -114,6 +126,12 @@ struct PluginHosting::Chain {
     // Refusals a host reported (by Down with refused()), kept until the
     // document changes that insert or the operator retries.
     std::map<model::Id, std::string> host_refused;
+    // ADR-0367, as desired_spec() last walked the chain: the channels each
+    // insert runs at, the insert that widens it (0: none) and what the chain
+    // leaves.
+    std::map<model::Id, uint16_t> run_channels;
+    model::Id widening = 0;
+    uint16_t out_channels = 1;
 
     std::unique_ptr<SupervisedChain> running;
     uint32_t store = kNone, node = kNone;

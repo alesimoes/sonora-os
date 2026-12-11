@@ -43,13 +43,15 @@ bool is_canary(const float* p) {
 Chain::Chain(PluginSource& source, const ChainConfig& config)
     : source_(source),
       config_(config),
+      out_channels_(config.out_channels != 0 ? config.out_channels : config.channels),
+      planes_(std::max(config.channels, out_channels_)),
       // One buffer per signal channel at least, so every replica of a mono
       // plugin reads a key buffer of its own.
-      key_channels_(config.sidechain_channels > 0 ? std::max(config.sidechain_channels, config.channels)
-                                                  : 0),
+      key_channels_(config.sidechain_channels > 0 ? std::max(config.sidechain_channels, planes_) : 0),
       guard_frames_(config.max_frames),
       stride_(config.max_frames + config.max_frames) {
-    stages_.emplace_back(std::size_t(config_.channels) * stride_, 0.f);
+    stages_.emplace_back(std::size_t(planes_) * stride_, 0.f);
+    width_.push_back(config_.channels);
     key_.assign(std::size_t(key_channels_) * stride_, 0.f);
 }
 
@@ -72,28 +74,60 @@ bool Chain::add(const std::string& id, ChainError& error, StatePaths* paths) {
                         " plugins";
         return false;
     }
-    stages_.emplace_back(std::size_t(config_.channels) * stride_, 0.f);
-    const std::size_t in_stage = slots_.size(), out_stage = in_stage + 1;
-    std::vector<float*> in, out, key;
-    for (uint32_t c = 0; c < config_.channels; ++c) {
-        in.push_back(buffer(in_stage, c));
-        out.push_back(buffer(out_stage, c));
-    }
-    for (uint32_t c = 0; c < key_channels_; ++c) key.push_back(key_.data() + std::size_t(c) * stride_);
+    stages_.emplace_back(std::size_t(planes_) * stride_, 0.f);
+    const std::size_t in_stage = slots_.size();
+    const uint32_t w = width_.back();
     ChainConfig config = config_;
     config.state_paths = paths;
+    config.out_channels = 0;
+    config.widen_at = -1;
     if (telemetry_base_ != nullptr) config.telemetry = plugin::telemetry_block(telemetry_base_, uint32_t(index));
     ResponseOffer response;
-    std::unique_ptr<Processor> p = source_.instantiate(id, config, in, out, key, error);
+    std::unique_ptr<Processor> p;
+    uint32_t out_width = w;
+    bool dual = false;
+    if (config_.widen_at != index) {
+        p = instantiate(id, config, in_stage, w, w, error);
+    } else if (w != 1 || out_channels_ != 2) {
+        error.reason = Refusal::ChannelMismatch;
+        error.message = id + " is to make the chain stereo, and the chain is " + std::to_string(w) +
+                        " channel(s) wide there";
+    } else {
+        // Its own mono in, stereo out first; failing that, a stereo plugin
+        // given the mono signal on both inputs (dual_).
+        out_width = 2;
+        config.out_channels = 2;
+        p = instantiate(id, config, in_stage, 1, 2, error);
+        if (!p) {
+            config.out_channels = 0;
+            p = instantiate(id, config, in_stage, 2, 2, error);
+            dual = p != nullptr;
+        }
+    }
     if (!p) {
         error.instance = index;
         stages_.pop_back();
         return false;
     }
+    width_.push_back(out_width);
+    dual_.push_back(dual ? 1 : 0);
     slots_.push_back(std::move(p));
     responses_.push(response.take());
     error = ChainError{};
     return true;
+}
+
+// Slot `stage`'s plugin, reading `in_width` planes of its input stage and
+// writing `out_width` of the next. config.channels is what it is asked to
+// run at: its input width.
+std::unique_ptr<Processor> Chain::instantiate(const std::string& id, ChainConfig config, std::size_t stage,
+                                              uint32_t in_width, uint32_t out_width, ChainError& error) {
+    std::vector<float*> in, out, key;
+    for (uint32_t c = 0; c < in_width; ++c) in.push_back(buffer(stage, c));
+    for (uint32_t c = 0; c < out_width; ++c) out.push_back(buffer(stage + 1, c));
+    for (uint32_t c = 0; c < key_channels_; ++c) key.push_back(key_.data() + std::size_t(c) * stride_);
+    config.channels = in_width;
+    return source_.instantiate(id, config, in, out, key, error);
 }
 
 // Key buffer k holds the region's key channel min(k, sidechain - 1), so a
@@ -112,7 +146,7 @@ void Chain::fill_canaries(uint32_t frames) {
             std::fill(planes.begin() + std::ptrdiff_t(c) * stride_ + frames,
                       planes.begin() + std::ptrdiff_t(c + 1) * stride_, canary);
     };
-    for (auto& stage : stages_) fill(stage, config_.channels);
+    for (auto& stage : stages_) fill(stage, planes_);
     fill(key_, key_channels_);
 }
 
@@ -126,13 +160,13 @@ bool Chain::canaries_intact(uint32_t from_frame, uint32_t words) const noexcept 
         return true;
     };
     for (const auto& stage : stages_)
-        if (!intact(stage, config_.channels)) return false;
+        if (!intact(stage, planes_)) return false;
     return intact(key_, key_channels_);
 }
 
 uint64_t Chain::sanitise_stage(std::size_t stage, uint32_t frames) noexcept {
     uint64_t bad = 0;
-    for (uint32_t c = 0; c < config_.channels; ++c) {
+    for (uint32_t c = 0; c < width_[stage]; ++c) {
         float* b = buffer(stage, c);
         for (uint32_t i = 0; i < frames; ++i)
             if (!is_finite_bits(b[i])) {
@@ -151,6 +185,7 @@ bool Chain::process(const float* const* in, float* const* out, uint32_t frames,
 
     for (std::size_t k = 0; k < slots_.size(); ++k) {
         Processor& p = *slots_[k];
+        if (dual_[k]) std::memcpy(buffer(k, 1), buffer(k, 0), frames * sizeof(float));
         // Copied, not pointed to: no plugin ever sees the engine's planes.
         // Again for every plugin, so a key one plugin wrote into is not the
         // next one's key (a bounded copy: key channels x frames).
@@ -183,13 +218,20 @@ bool Chain::process(const float* const* in, float* const* out, uint32_t frames,
     if (report) report->current_instance.store(-1, std::memory_order_relaxed);
 
     const std::size_t last = slots_.size();
-    for (uint32_t c = 0; c < config_.channels; ++c)
-        std::memcpy(out[c], buffer(last, c), frames * sizeof(float));
+    for (uint32_t c = 0; c < out_channels_; ++c)
+        std::memcpy(out[c], buffer(last, std::min(c, width_[last] - 1)), frames * sizeof(float));
     return true;
 }
 
 bool Chain::validate(ChainError& error) {
     const uint32_t frames = config_.block_frames;
+    if (width_.back() != out_channels_) {
+        error.reason = Refusal::ChannelMismatch;
+        error.instance = config_.widen_at;
+        error.message = "the chain was to leave " + std::to_string(out_channels_) + " channel(s) wide and leaves " +
+                        std::to_string(width_.back());
+        return false;
+    }
     // Slot by slot, so a violation is attributed to the plugin that made it.
     for (int pass = 0; pass < 4; ++pass) {
         fill_canaries(frames);
@@ -204,6 +246,7 @@ bool Chain::validate(ChainError& error) {
             for (uint32_t c = 0; c < key_channels_; ++c)
                 std::fill(key_.begin() + std::ptrdiff_t(c) * stride_,
                           key_.begin() + std::ptrdiff_t(c) * stride_ + frames, 0.f);
+            if (dual_[k]) std::copy(buffer(k, 0), buffer(k, 0) + frames, buffer(k, 1));
             p.run(frames);
             if (!p.intact() || !canaries_intact(frames, stride_ - frames)) {
                 error.reason = Refusal::WroteOutsideBuffers;
@@ -213,7 +256,7 @@ bool Chain::validate(ChainError& error) {
                                 " frames and wrote outside them";
                 return false;
             }
-            for (uint32_t c = 0; c < config_.channels; ++c) {
+            for (uint32_t c = 0; c < width_[k + 1]; ++c) {
                 const float* b = buffer(k + 1, c);
                 for (uint32_t i = 0; i < frames; ++i)
                     if (!std::isfinite(b[i])) {
@@ -278,7 +321,7 @@ void Chain::prepare_bypass() {
         std::size_t size = 1;
         while (size < need) size <<= 1;
         BypassLine& b = bypass_[k];
-        b.ring.assign(config_.channels, std::vector<float>(size, 0.f));
+        b.ring.assign(width_[k + 1], std::vector<float>(size, 0.f));
         b.mask = static_cast<uint32_t>(size - 1);
     }
 }
@@ -291,8 +334,10 @@ void Chain::run_bypass(std::size_t k, uint32_t frames) noexcept SONORA_RT {
     BypassLine& b = bypass_[k];
     const uint32_t size = b.mask + 1;
     const uint32_t delay = std::min(slots_[k]->latency(), size - config_.max_frames);
-    for (uint32_t c = 0; c < config_.channels; ++c) {
-        const float* in = buffer(k, c);
+    // Past a widening insert both sides play its mono input (ADR-0367: a
+    // bypassed widening insert keeps the track stereo, dry on both sides).
+    for (uint32_t c = 0; c < width_[k + 1]; ++c) {
+        const float* in = buffer(k, std::min(c, width_[k] - 1));
         float* ring = b.ring[c].data();
         for (uint32_t s = 0; s < frames; ++s) ring[(b.write + s) & b.mask] = in[s];
         if (!b.on && !b.was) continue;

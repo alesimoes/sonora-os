@@ -14,6 +14,7 @@
 #include "sonora/model/musical_map.h"
 #include "sonora/plan_demand.h"
 #include "plan_builder_regions.h"
+#include "plan_builder_width.h"
 
 namespace sonora {
 
@@ -451,6 +452,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     }
     std::copy(gain_points.begin(), gain_points.end(), plan->auto_points + gain_base);
     layout_mix_graph(*plan, bindings.data(), mix);
+    apply_chain_widths(*plan, bindings);
     for (uint32_t ni = 0; ni < plan->node_count; ++ni) {
         PlanNode& n = plan->nodes[ni];
         if (n.kind != NodeKind::InsertChain || n.strip != ChainStrip::Track ||
@@ -468,6 +470,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         return false;
     }
     report.missing_keys = keyed.missing;
+    apply_key_widths(*plan, bindings);
     report.track_shortfall.assign(limits.engine_tracks, 0);
     const Compensation comp =
         compensate(*plan, limits.max_delay_frames, continuity.pool, report.track_shortfall.data());
@@ -501,6 +504,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         const uint32_t t = plan->tracks[n.track].engine_track;
         if (t < limits.engine_tracks) report.track_latency[t] = n.latency_frames;
     }
+    report.track_stereo_out = stereo_out_tracks(*plan, limits.engine_tracks);
 
     const uint64_t peak = peak_chunk_demand(per_track, limits.window_frames, chunk);
     plan->peak_chunk_demand = peak;

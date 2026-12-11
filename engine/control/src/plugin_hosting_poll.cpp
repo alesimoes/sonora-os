@@ -270,6 +270,7 @@ void PluginHosting::resolve(const model::TrackEdit& track, uint32_t, ChainBindin
         b.param_store = r.param_store;
         b.node_state = r.node_state;
         b.latency_frames = c.running->latency_frames();
+        b.out_channels = uint16_t(r.out_channels);
         c.named = true;
         if (c.prev_slot != kNone) {
             b.prev_channel_slot = c.prev_slot;
@@ -283,6 +284,7 @@ void PluginHosting::resolve(const model::TrackEdit& track, uint32_t, ChainBindin
         b.channel_slot = kSilentChannelSlot;
         b.node_state = c.node;
         b.latency_frames = c.running->latency_frames();
+        b.out_channels = uint16_t(c.running->node().out_channels);
         return;
     }
     if (c.opened && !c.ever_ready && !c.nothing_to_run) {

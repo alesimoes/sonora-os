@@ -35,6 +35,7 @@ add_library(sonora_control STATIC
   src/plan_builder.cpp
   src/plan_builder_convert.cpp
   src/plan_builder_regions.cpp
+  src/plan_builder_width.cpp
   src/plan_demand.cpp
   src/bus_order.cpp
   src/key_edges.cpp
@@ -76,6 +77,8 @@ add_library(sonora_control STATIC
   src/plugin_scanner_wine.cpp
   src/plugin_scan_files.cpp
   src/descriptor_hints.cpp
+  src/insert_shape.cpp
+  src/insert_width_refusal.cpp
   src/descriptor_layout.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp

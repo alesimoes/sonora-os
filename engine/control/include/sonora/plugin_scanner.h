@@ -271,7 +271,8 @@ private:
 };
 
 // The channel count the catalog probes a plugin at (item 1): 2 when it can
-// run stereo (2 in 2 out, or 1 in 1 out replicated), otherwise its own.
+// run stereo (2 in 2 out, or 1 in 1 out replicated), 1 for mono in and
+// stereo out (ADR-0367), otherwise its own.
 uint16_t catalog_channels(uint32_t audio_in, uint32_t audio_out);
 
 // A record as contracts/api describes it to a client (§8): the model's id

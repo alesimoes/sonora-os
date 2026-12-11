@@ -133,6 +133,10 @@ struct PlanTrack {
     uint32_t first_segment = 0;  // sorted by start, and by end
     uint32_t segment_count = 0;
     uint16_t channels = 1;
+    // ADR-0367: what the track's chain leaves, 0 for `channels`; 2 on a mono
+    // track an insert widens, which its fader, its sends after the chain
+    // and its output then play stereo (plan_track_out()).
+    uint16_t out_channels = 0;
     // Each parameter's lane, in PlaybackPlan::auto_points; count 0: none.
     uint32_t auto_first[kAutoParams] = {0, 0, 0};
     uint32_t auto_count[kAutoParams] = {0, 0, 0};
@@ -175,6 +179,9 @@ struct PlanNode {
     // node's second input edge, from an AuxSum; a keyed node with one input
     // edge (its key bus is gone) hears a silent key.
     uint16_t key_channels = 0;
+    // InsertChain only (ADR-0367): its output planes, 0 for `channels`; 2
+    // when an insert widens a mono chain.
+    uint16_t out_channels = 0;
     // PathOut only: the device output the left side plays on; the right
     // side plays on the next. A mono path (hardware_width 1) plays the fold
     // of both sides on hardware_out alone (ADR-0273).
@@ -269,6 +276,15 @@ struct PlanSendMix {
     bool mute = false;
     bool pre = false;
 };
+
+// The channels a track's fader plays: its chain's output.
+inline uint16_t plan_track_out(const PlanTrack& t) {
+    return t.out_channels > t.channels ? t.out_channels : t.channels;
+}
+// The planes an InsertChain node leaves.
+inline uint16_t node_out_channels(const PlanNode& n) {
+    return n.out_channels != 0 ? n.out_channels : n.channels;
+}
 
 struct PlanSizes {
     uint32_t tracks = 0;

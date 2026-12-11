@@ -47,6 +47,7 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
       track_touches_lost_(new std::atomic<uint32_t>[session.tracks().size()]),
       track_latency_(new std::atomic<uint32_t>[session.tracks().size()]),
       track_shortfall_(new std::atomic<uint32_t>[session.tracks().size()]),
+      track_stereo_out_(new std::atomic<bool>[session.tracks().size()]),
       tracks_(session.tracks().size()),
       peaks_(session.tracks().size(), 0.0f),
       post_peaks_(session.tracks().size() * api::kPostPeakSides, 0.0f),
@@ -61,6 +62,7 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
         input_connected_[i].store(false, std::memory_order_relaxed);
         track_latency_[i].store(0, std::memory_order_relaxed);
         track_shortfall_[i].store(0, std::memory_order_relaxed);
+        track_stereo_out_[i].store(false, std::memory_order_relaxed);
         track_touches_lost_[i].store(0, std::memory_order_relaxed);
     }
     for (std::size_t i = 0; i < session.tracks().size() * api::kInsertSlots; ++i) {
@@ -123,6 +125,10 @@ void StatePublisher::set_track_shortfall(uint32_t track, uint32_t shortfall_fram
     if (track < session_.tracks().size()) {
         track_shortfall_[track].store(shortfall_frames, std::memory_order_relaxed);
     }
+}
+
+void StatePublisher::set_track_stereo_out(uint32_t track, bool on) {
+    if (track < session_.tracks().size()) track_stereo_out_[track].store(on, std::memory_order_relaxed);
 }
 
 void StatePublisher::start() {
@@ -208,7 +214,8 @@ void StatePublisher::publish_once() {
                        : 0u) |
                   (track_shortfall_[i].load(std::memory_order_relaxed) != 0
                        ? api::kTrackCompensationShort
-                       : 0u);
+                       : 0u) |
+                  (track_stereo_out_[i].load(std::memory_order_relaxed) ? api::kTrackStereoOut : 0u);
         f.gain = tr.gain();
         f.overruns = tr.overruns();
         f.clip_count = clips_[i];

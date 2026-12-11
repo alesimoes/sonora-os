@@ -59,7 +59,9 @@ namespace sonora::api {
 // 13: left for the click strip (ADR-0354 Context).
 // 14 (ADR-0354): the loudness monitor tap, a MonitorTapState and a
 //   ScopeRing after the interfaces (state_monitor.h).
-constexpr uint32_t kStateLayoutVersion = 14;
+// 15 (ADR-0367): TrackFlag kTrackStereoOut, a mono track whose insert chain
+//   plays stereo from a widening insert on.
+constexpr uint32_t kStateLayoutVersion = 15;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -80,6 +82,10 @@ enum TrackFlag : uint32_t {
     // left), so it reaches the bus early by up to the header's
     // compensation_shortfall_frames. Shown red (ADR-0012 §7.3).
     kTrackCompensationShort = 1u << 5,
+    // Layout 15 (ADR-0367): a mono track whose chain an insert widened, so
+    // the playing plan runs its fader, its post-chain sends and its output
+    // stereo. Never set on a stereo track.
+    kTrackStereoOut = 1u << 6,
 };
 
 enum HealthFlag : uint32_t {

@@ -153,6 +153,17 @@ void Session::adopt_graph_plan(const PlaybackPlan& plan) noexcept SONORA_RT {
     graph_levels_ok_ = true;
 }
 
+// ADR-0367: which engine tracks the new plan widens; an invalid plan, or a
+// row it does not name, plays at the track's own width.
+void Session::adopt_track_widths(const PlaybackPlan& plan) noexcept SONORA_RT {
+    std::memset(track_wide_.get(), 0, tracks_.size());
+    if (!plan_valid_) return;
+    for (uint32_t t = 0; t < plan.track_count; ++t) {
+        const PlanTrack& pt = plan.tracks[t];
+        if (pt.engine_track < tracks_.size() && pt.out_channels > pt.channels) track_wide_[pt.engine_track] = 1;
+    }
+}
+
 void Session::mix_graph() noexcept SONORA_RT {
     const PlaybackPlan& plan = *pass_.plan;
     if (graph_parallel_) refresh_graph_fences();

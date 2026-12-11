@@ -445,7 +445,10 @@ namespace sonora::api {
 //   session.trash.purge under the capability session.unused_media
 //   (api/unused_media.h). A peer of another version is refused at Hello.
 //   No message layout, state layout, session or window format change.
-constexpr uint32_t kProtocolVersion = 121;
+// 122 (ADR-0367, inserts that widen a mono track): PluginInfo::widen, after
+//   the layout, and state layout 15, TrackFlag kTrackStereoOut. A peer of
+//   another version is refused at Hello. No session or window format change.
+constexpr uint32_t kProtocolVersion = 122;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -1054,6 +1057,10 @@ struct PluginInfo {
     // ADR-0308 (protocol 107): how an editor arranges the panel; kind None
     // is the generic panel, what every entry was before.
     PluginBandLayout layout;
+    // ADR-0367 (protocol 122): on a mono track this plugin makes the chain
+    // stereo from its insert on (api/chain_width.h): 1 in and 2 out, or a
+    // 2-in/2-out plugin whose descriptor declares it ("widen": true).
+    bool widen = false;
 };
 
 // The most telemetry messages per second per insert the engine sends

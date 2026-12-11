@@ -101,7 +101,15 @@ struct InsertChainRef {
     // left (process_tail): node_state is then the replaced chain's own.
     uint32_t prev_slot = kNoSlot;
     uint32_t prev_generation = 0;
+    // The chain's output channels (ADR-0367): 0 for `channels`, 2 for a mono
+    // chain an insert widens. The slot's Layout::out_channels must hold it.
+    uint32_t out_channels = 0;
 };
+
+// The planes a node collects: its own output width, or its input's.
+inline uint32_t out_planes(const InsertChainRef& r) noexcept {
+    return r.out_channels != 0 ? r.out_channels : r.channels;
+}
 
 // A parameter change the audio thread has for a node this callback: from an
 // RtCommand (a UI move, an editor touch) or automation. Dense index and
