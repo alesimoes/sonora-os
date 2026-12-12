@@ -19,6 +19,7 @@
 #include <QVariantList>
 #include <vector>
 
+#include "scene_dirty.h"
 #include "session_model.h"
 #include "timeline_scene.h"
 
@@ -38,8 +39,11 @@ public:
     SessionModel* session() const { return session_; }
     void setSession(SessionModel* s);
 
-    // From SessionModel, on the GUI thread. Neither emits a signal.
-    void markContentDirty();
+    // From SessionModel, on the GUI thread. None emits a signal.
+    // `mask` is DirtyBits: what changed; the item rebuilds the layers drawn
+    // from it (ADR-0377 §2). markContentDirty() is every bit.
+    void markDirty(unsigned mask);
+    void markContentDirty() { markDirty(kDirtyAll); }
     void markOverlayDirty();
     // Only the drag layer: the lane being edited, drawn apart from the content
     // so a pointer move does not rebuild the timeline (ADR-0364 §5).
@@ -55,7 +59,15 @@ signals:
     void sessionChanged();
 
 protected:
-    virtual void buildContent(Scene& out) = 0;
+    // `waves` false: keep `out.waves` as the last build left it.
+    virtual void buildContent(Scene& out, bool waves) = 0;
+    // The DirtyBits the content is drawn from, and those its waves are.
+    virtual unsigned contentDepends() const { return kDirtyAll; }
+    virtual unsigned waveDepends() const { return 0; }
+    // Called first in updatePolish(); a subclass may set flags with dirtyNow().
+    virtual void beforePolish() {}
+    // Inside updatePolish(): the flags, without asking for another polish.
+    void dirtyNow(unsigned mask);
     virtual void buildOverlay(std::vector<SceneRect>& out) { out.clear(); }
     virtual void buildDragLane(Scene& out) { out.clear(); }
     virtual void sizeChanged() {}
@@ -68,10 +80,21 @@ protected:
     QPointer<SessionModel> session_;
 
 private:
+    // Text nodes for `labels` under `parent`, unless they are what `shown`
+    // already holds (render thread, GUI thread blocked).
+    void upload_labels(QSGNode* parent, const std::vector<SceneLabel>& labels,
+                       std::vector<SceneLabel>& shown, bool& valid);
+
     Scene content_;
     std::vector<SceneRect> overlay_;
     Scene drag_lane_;
+    // What the render thread last made text nodes of: an unchanged list is
+    // not rebuilt (a ruler's labels across a selection change).
+    std::vector<SceneLabel> shown_labels_, shown_drag_labels_;
+    bool labels_shown_ = false, drag_labels_shown_ = false;
     bool content_dirty_ = true;
+    bool waves_dirty_ = true;
+    bool waves_uploaded_ = false;
     bool overlay_dirty_ = true;
     bool drag_dirty_ = true;
     bool content_uploaded_ = false;
@@ -86,7 +109,10 @@ public:
     using SceneItem::SceneItem;
 
 protected:
-    void buildContent(Scene& out) override;
+    void buildContent(Scene& out, bool waves) override;
+    unsigned waveDepends() const override { return kTimelineWaveDeps; }
+    void beforePolish() override;
+    void itemChange(ItemChange change, const ItemChangeData& data) override;
     void buildOverlay(std::vector<SceneRect>& out) override;
     void buildDragLane(Scene& out) override;
     void sizeChanged() override;
@@ -99,6 +125,12 @@ private:
     // (the scroll bar, the sample bar) moves the very layout that is
     // resizing the item, which it reports as a binding loop on its height.
     bool resizing_ = false;
+    // This item's window's device pixel ratio, read in beforePolish (§3).
+    double dpr_ = 1.0;
+
+protected:
+    // The ratio the columns are drawn at; a test may stand in for a window.
+    virtual double deviceRatio() const;
 };
 
 // One ruler: timecode, bars|beats or min:secs.
@@ -115,7 +147,8 @@ signals:
     void formatChanged();
 
 protected:
-    void buildContent(Scene& out) override;
+    void buildContent(Scene& out, bool waves) override;
+    unsigned contentDepends() const override { return kRulerDeps; }
 
 private:
     int format_ = 0;
@@ -149,7 +182,8 @@ signals:
     void kindChanged();
 
 protected:
-    void buildContent(Scene& out) override;
+    void buildContent(Scene& out, bool waves) override;
+    unsigned contentDepends() const override { return kRulerDeps; }
 
 private:
     int kind_ = 0;
@@ -162,7 +196,8 @@ public:
     using SceneItem::SceneItem;
 
 protected:
-    void buildContent(Scene& out) override;
+    void buildContent(Scene& out, bool waves) override;
+    unsigned contentDepends() const override { return kRulerDeps; }
 };
 
 }  // namespace sonora::ui

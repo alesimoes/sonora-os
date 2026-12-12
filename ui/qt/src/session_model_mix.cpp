@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include "fine_peak_source.h"
+#include "fine_wave_cache.h"
 #include "session_model.h"
 
 #include <QDateTime>
@@ -129,12 +131,17 @@ void SessionModel::missingSourcesChanged() {
     for (SceneItem* item : items_) item->markContentDirty();
 }
 
-void SessionModel::buildTimeline(Scene& out) const {
+void SessionModel::buildTimeline(Scene& out, bool waves, double dpr) const {
     ViewState view = ctl_.view();
     view.missing_sources = missing_sources_;
+    view.dpr = dpr;
+    // Between the sample view and 64 frames a pixel, the waveform comes from
+    // the samples (ADR-0377 §5).
+    if (waves) fine_waves_->begin_build();
+    const FinePeakSource peaks(peaks_, fine_waves_.get(), ctl_.sample_source(), dpr);
     build_timeline_scene(ctl_.snapshot(), view, ctl_.selection(), ctl_.drag(),
-                         ctl_.grid_lines(), ctl_.grid(), peaks_, out, ctl_.lane_selection(),
-                         ctl_.sample_source(), /*hide_drag_lane=*/true);
+                         ctl_.grid_lines(), ctl_.grid(), peaks, out, ctl_.lane_selection(),
+                         ctl_.sample_source(), /*hide_drag_lane=*/true, waves);
 }
 
 void SessionModel::buildDragLane(Scene& out) const {

@@ -209,10 +209,12 @@ void PeakFile::read(uint16_t channel, int64_t first, double frames_per_bucket, i
     for (int i = 0; i < count; ++i) min[i] = max[i] = 0.0f;
     if (data_.empty() || channel >= channels_) return;
     const double fpb = std::max(1.0, frames_per_bucket);
-    // The coarsest level whose bucket is no wider than the one asked for.
+    // The coarsest level with at least two of its buckets to a column asked
+    // for, so a column's edges, rounded to a bucket boundary below, are off
+    // by at most a quarter of the column (ADR-0377 §4).
     uint32_t level = 0;
     double size = kPeakBase;
-    while (level + 1 < kPeakLevels && size * kPeakFactor <= fpb) {
+    while (level + 1 < kPeakLevels && size * kPeakFactor <= fpb / 2) {
         size *= kPeakFactor;
         ++level;
     }
@@ -222,9 +224,18 @@ void PeakFile::read(uint16_t channel, int64_t first, double frames_per_bucket, i
         const double a = static_cast<double>(first) + i * fpb;
         const double b = a + fpb;
         if (b <= 0 || a >= static_cast<double>(frames_)) continue;
-        const int64_t k0 = std::max<int64_t>(0, static_cast<int64_t>(std::floor(a / size)));
-        const int64_t k1 =
-            std::min<int64_t>(buckets, static_cast<int64_t>(std::ceil(b / size)));
+        // Edges rounded to the nearest bucket boundary, not widened outwards:
+        // floor..ceil gave every unaligned column a whole bucket of each
+        // neighbour, a fatter envelope than the audio. A column narrower
+        // than a bucket takes the bucket its centre is in.
+        int64_t k0 = std::llround(a / size);
+        int64_t k1 = std::llround(b / size);
+        if (k1 <= k0) {
+            k0 = static_cast<int64_t>(std::floor((a + b) / 2 / size));
+            k1 = k0 + 1;
+        }
+        k0 = std::max<int64_t>(0, k0);
+        k1 = std::min<int64_t>(buckets, k1);
         int16_t lo = 0, hi = 0;
         bool any = false;
         for (int64_t k = k0; k < k1; ++k) {

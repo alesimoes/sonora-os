@@ -223,7 +223,7 @@ void SessionModel::setNudgeValue(const QString& name) {
 }
 
 void SessionModel::peaksReady() {
-    for (SceneItem* item : items_) item->markContentDirty();
+    for (SceneItem* item : items_) item->markDirty(kDirtyPeaks);
 }
 
 void SessionModel::cycleFadeShape() {

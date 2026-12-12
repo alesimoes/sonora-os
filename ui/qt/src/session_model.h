@@ -49,6 +49,8 @@ struct CommandContext;
 
 namespace sonora::ui {
 
+class FineWaveCache;
+
 class SceneItem;
 
 class SessionModel : public QObject {
@@ -967,7 +969,9 @@ public:
     uint64_t sessionGeneration() const { return doc_.session_generation(); }
 
     // Pixel geometry the timeline item draws, for the scene builders.
-    void buildTimeline(Scene& out) const;
+    // `waves` false keeps out.waves (ADR-0377 §1); `dpr` is the device pixel
+    // ratio of the item's own window (§3).
+    void buildTimeline(Scene& out, bool waves = true, double dpr = 1.0) const;
     // The sources the engine cannot open (ADR-0301): their clips are drawn
     // hatched. Not owned; `changed` redraws the content.
     void setMissingSources(const std::set<model::Id>* ids) { missing_sources_ = ids; }
@@ -1209,6 +1213,9 @@ private:
     QString templates_dir_;
     QString engine_folder_;
     const std::set<model::Id>* missing_sources_ = nullptr;
+    // The fine-zoom waveform's blocks (ADR-0377 §5), shared_ptr so this
+    // header needs only the declaration.
+    std::shared_ptr<FineWaveCache> fine_waves_;
     // Catalog plug-ins that run in real time only, by format and id, with
     // the reason an offline bounce names (ADR-0305).
     std::map<std::string, std::string> realtime_only_;

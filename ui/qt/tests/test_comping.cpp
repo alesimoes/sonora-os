@@ -324,7 +324,7 @@ int test_scene() {
         return false;
     };
     const auto colour_at = [&](Frames frame, double y) {
-        const SceneRect* r = rect_at(scene.rects, static_cast<float>(f.x(frame)), static_cast<float>(y));
+        const SceneRect* r = rect_at(scene, static_cast<float>(f.x(frame)), static_cast<float>(y));
         return r == nullptr ? 0u : r->argb;
     };
     constexpr uint32_t kSwipe = 0x553fc1b0;   // the drag in the hand, over its lane
@@ -354,7 +354,7 @@ int test_scene() {
     build();
     CHECK(labelled("\xE2\x86\x90 Audio 2 take 2"));
     bool tinted = false;
-    for (const SceneRect& r : scene.rects) tinted = tinted || r.argb == kInUse;
+    for (const SceneRect& r : scene.flat()) tinted = tinted || r.argb == kInUse;
     CHECK(tinted);
     return 0;
 }

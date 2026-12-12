@@ -159,3 +159,7 @@ and `sample_window.cpp` once those features merge.
   not checked yet (UI task).
 - The 4096-point engine cap's behaviour on a very wide display (over 4096 px):
   refused by design, not tried on hardware.
+
+## Amendment (ADR-0377, 2026-12-12)
+
+Between the sample view (`kSampleViewMaxFpp`) and 64 frames a pixel the overview is reduced from the same `SampleSource` (`FinePeakSource`), falling back to the peak files while a window loads. See ADR-0377.

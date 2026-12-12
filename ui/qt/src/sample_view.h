@@ -14,6 +14,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <functional>
 #include <map>
 #include <string>
 #include <utility>
@@ -53,6 +54,29 @@ public:
     virtual bool ready(model::Id source) const {
         (void)source;
         return true;
+    }
+    // Reads `frames` frames of every channel from `first`, interleaved, into
+    // `out`, setting `channels`; false when it cannot. Run on a loader's own
+    // worker thread (FineWaveCache, ADR-0377 §5), never the GUI or audio
+    // thread, so it must not touch what the GUI thread owns.
+    using BlockReader = std::function<bool(model::Frames first, model::Frames frames,
+                                           std::vector<float>& out, uint16_t& channels)>;
+    // Called on the GUI thread: what reads `source`'s blocks on the worker.
+    // The default reads two channels through read(), for the in-memory
+    // sources (tests, the demo), whose read() is a pure function.
+    virtual BlockReader block_reader(model::Id source) const {
+        return [this, source](model::Frames first, model::Frames frames, std::vector<float>& out,
+                              uint16_t& channels) {
+            channels = 2;
+            const auto n = static_cast<std::size_t>(frames);
+            std::vector<float> one(n);
+            out.assign(n * 2, 0.0f);
+            for (uint16_t c = 0; c < 2; ++c) {
+                read(source, c, first, static_cast<int>(frames), one.data());
+                for (std::size_t i = 0; i < n; ++i) out[i * 2 + c] = one[i];
+            }
+            return true;
+        };
     }
 };
 
