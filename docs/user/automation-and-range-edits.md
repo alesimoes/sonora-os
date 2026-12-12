@@ -152,6 +152,32 @@ picked tracks that are not next to each other are cut or copied together,
 one clipboard lane each, and a one-track clipboard pastes into every picked
 track.
 
+## Move a range to another track
+
+A piece of a track can go to another track at exactly the same time
+(ADR-0368). Select x..y on track 3, then:
+
+- **Drag** inside the range (Smart Tool lower half, or the Grabber) down one
+  row. A dashed outline shows where it lands. Hold **Shift** to keep the
+  time exact even if the hand wobbles sideways; without Shift a sideways move
+  under 6 px is ignored, past it the range also moves in time by the grid.
+  Hold **Alt** to copy instead of move ("Copy" shows on the outline).
+- **Keys**: Alt+Shift+Down / Alt+Shift+Up move the range one track down or
+  up. Edit > Copy Range to Track Below / Above copies it.
+- **Cut, Down, Paste**: the Down and Up arrows now carry the time range to
+  the next track, so Paste lands at x on the new track.
+
+Regions that cross x or y are split there; only the inside part goes. What
+the destination had in x..y is replaced. Several picked tracks move by the
+same number of rows. It is one Undo step for every track touched.
+
+It is refused, with the reason held on screen and nothing changed, when the
+destination is past the first or last track, is a MIDI track, is frozen, or
+has a different channel count (a stereo piece onto a mono track and the
+reverse); in Shuffle and Spot; and when it would be larger than one edit can
+hold. Automation stays on the source track: its lanes drive that track's
+controls, and a note names the lanes that had points in the range.
+
 ## Known limits
 
 - Nudge and drag do not take a clip group's other members along when the

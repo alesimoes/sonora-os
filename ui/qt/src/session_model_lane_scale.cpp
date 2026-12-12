@@ -57,6 +57,9 @@ void SessionModel::installLaneScaleCommands(const InstallSimple& simple) {
     });
 }
 
-void SessionModel::setPointerModifiers(bool ctrl) { ctl_.set_free_values(ctrl); }
+void SessionModel::setPointerModifiers(bool ctrl, bool alt, bool shift) {
+    ctl_.set_free_values(ctrl);
+    ctl_.set_drag_keys(alt, shift);
+}
 
 }  // namespace sonora::ui

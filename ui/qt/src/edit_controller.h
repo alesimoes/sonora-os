@@ -245,6 +245,10 @@ struct Drag {
     // A body drag pressed inside the selected range: the drop moves the
     // range on every target track (shift_range), not the one region.
     bool range = false;
+    // That drag's destination row (the lane under the pointer) and whether
+    // Alt makes it a copy (ADR-0368): a drop on another row is transfer_range.
+    int row_to = -1;
+    bool copy = false;
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
     // A Loop drag: the whole repeats the drop would lay (0 lays none).
@@ -477,6 +481,19 @@ public:
     // the lanes' span moves too. One Compound, one undo step; the range
     // moves with it. Refused in Shuffle: the parts land over neighbours.
     bool shift_range(model::Frames delta, const char* gesture, std::string& why);
+    // --- a range to another track (edit_range_transfer.cpp, ADR-0368) ---
+    // The selected range on every target track moves (or with `copy` is
+    // copied) `row_offset` tracks down (negative: up) and `time_delta` later:
+    // straddling regions split at the edges, the destination overwritten,
+    // automation left on the source. One Compound, one undo step; refused
+    // whole with `why` and nothing changed. The selection follows the range.
+    bool transfer_range(int row_offset, model::Frames time_delta, bool copy, std::string& why);
+    // The pointer's Alt and Shift while a range drag is in the hand: Alt
+    // copies, Shift holds the time (a purely vertical move).
+    void set_drag_keys(bool alt, bool shift) {
+        drag_alt_ = alt;
+        drag_shift_ = shift;
+    }
     // Clip gain on the range only: `db` is added (relative) or becomes the
     // level (absolute) on every region it covers; a cut region gets it on its
     // gain line inside the range. One Compound, one undo step.
@@ -1146,6 +1163,10 @@ private:
     // A body press inside `before`'s range on one of its tracks keeps that
     // range and arms a range drag (edit_range_edits.cpp); false otherwise.
     bool press_range_move(const Selection& before, const Hit& h, model::Frames at);
+    // That drag in the hand and its drop (edit_range_transfer.cpp): another
+    // row is transfer_range, the same row without Alt is shift_range.
+    void move_range_drag(double x, double y);
+    bool release_range_drag(const Drag& d, std::string& why);
     float pencil_level(const Drag& d, double y) const;
     bool release_pencil(const Drag& d, std::string& why);
     // The lane value under pixel `y` of lane `lane` of track `index`.
@@ -1165,6 +1186,7 @@ private:
     bool has_saved_view_ = false;
     EditMode mode_ = EditMode::Slip;
     bool automation_follows_edit_ = true;
+    bool drag_alt_ = false, drag_shift_ = false;   // set_drag_keys
     std::string follow_notice_;
     DipArgs dip_last_;
     Tool tool_ = Tool::Smart;

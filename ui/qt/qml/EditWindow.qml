@@ -321,18 +321,25 @@ Item {
                         }
                         return
                     }
-                    // Ctrl frees a breakpoint's value from the snap step.
-                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0)
+                    // Ctrl frees a breakpoint's value from the snap step; Alt and
+                    // Shift copy and time-lock a range dragged to another track.
+                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0,
+                                                     (m.modifiers & Qt.AltModifier) !== 0,
+                                                     (m.modifiers & Qt.ShiftModifier) !== 0)
                     edit.session.press(m.x, m.y)
                 }
                 onPositionChanged: (m) => {
                     if (!pressed || pressedButtons !== Qt.LeftButton) return
-                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0)
+                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0,
+                                                     (m.modifiers & Qt.AltModifier) !== 0,
+                                                     (m.modifiers & Qt.ShiftModifier) !== 0)
                     edit.session.drag(m.x, m.y)
                 }
                 onReleased: (m) => {
                     if (m.button === Qt.RightButton) return
-                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0)
+                    edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0,
+                                                     (m.modifiers & Qt.AltModifier) !== 0,
+                                                     (m.modifiers & Qt.ShiftModifier) !== 0)
                     edit.session.release(m.x, m.y)
                 }
                 onDoubleClicked: (m) => edit.session.doubleClick(m.x, m.y)

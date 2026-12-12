@@ -106,6 +106,7 @@ bool EditController::press(double x, double y, std::string& why) {
     drag_.kind = kind;
     drag_.track = drag_.track_end = h.track;
     drag_.press_x = x;
+    drag_.press_y = y;
     drag_.press_frame = view_.frame_at(x);
     // Shuffle and Spot keep their own one-region drag: a range moved over its
     // neighbours is what they do not allow (shift_range refuses it too).
@@ -175,8 +176,10 @@ void EditController::move(double x, double y) {
         return;
     }
     const bool automation = drag_.kind == Drag::Kind::Point || drag_.kind == Drag::Kind::Stroke;
+    // A range drag also starts by a vertical move: its drop may be another row.
+    const bool vertical = automation || (drag_.kind == Drag::Kind::Move && drag_.range);
     if (std::abs(x - drag_.press_x) >= kDragSlopPx ||
-        (automation && std::abs(y - drag_.press_y) >= kDragSlopPx)) {
+        (vertical && std::abs(y - drag_.press_y) >= kDragSlopPx)) {
         drag_.moved = true;
     }
     if (automation) {
@@ -188,6 +191,10 @@ void EditController::move(double x, double y) {
     const Snapshot& s = snapshot();
     switch (drag_.kind) {
         case Drag::Kind::Move: {
+            if (drag_.range) {
+                move_range_drag(x, y);
+                break;
+            }
             const Frames to = snapped(drag_.orig_start + delta);
             drag_.start = to;
             drag_.end = to + (drag_.orig_end - drag_.orig_start);
@@ -289,9 +296,7 @@ bool EditController::release(double x, double y, std::string& why) {
             sel_.autolane = d.autolane;
             return true;
         case Drag::Kind::Move: {
-            if (d.range) {
-                return d.start == d.orig_start || shift_range(d.start - d.orig_start, "Move", why);
-            }
+            if (d.range) return release_range_drag(d, why);
             MoveRegion op;
             if (!resolve_move(snapshot(), d.region, d.start, doc_.reserve_id(), op)) return true;
             if (!submit_place(op, why)) return false;

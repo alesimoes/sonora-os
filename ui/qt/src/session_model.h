@@ -736,7 +736,9 @@ public:
     // pointer; false when it is not over one (the caller then scrolls).
     Q_INVOKABLE bool laneWheel(qreal x, qreal y, qreal dx, qreal dy, bool alt, bool shift);
     // Ctrl held during a gesture: breakpoint values are free, not snapped.
-    Q_INVOKABLE void setPointerModifiers(bool ctrl);
+    // Alt copies a range dragged to another track, Shift holds its time
+    // (ADR-0368).
+    Q_INVOKABLE void setPointerModifiers(bool ctrl, bool alt = false, bool shift = false);
     Q_INVOKABLE void cycleGrid();
     Q_INVOKABLE void cycleNudge();
     // The toolbar's dropdowns: every value in the order the cycle visits
@@ -1116,6 +1118,7 @@ private:
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
     void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
     void installAutomationDipCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installRangeTransferCommands(CommandRegistry& local, const InstallSimple& simple);
     void installLaneScaleCommands(const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);

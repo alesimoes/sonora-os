@@ -410,7 +410,15 @@ bool EditController::select_next_track(int delta, std::string& why) {
         why = "no visible track that way";
         return false;
     }
+    // A time range goes with the selection, so Cut, Down, Paste lands at the
+    // same x..y on the next track (ADR-0368). A click still starts afresh.
+    const bool keep = sel_.has_range() && sel_.region == kNoId && sel_.autolane < 0;
+    const Frames a = sel_.start, b = sel_.end;
     select_track(next);
+    if (keep) {
+        sel_.start = sel_.insertion = a;
+        sel_.end = b;
+    }
     // Keep the selected lane on screen.
     const double y = view_.y_of_track(next);
     if (y < 0) view_.scroll_y += y;

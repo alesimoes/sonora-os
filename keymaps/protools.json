@@ -416,6 +416,16 @@
       "verified": false,
       "comment": "Track > New, Command+Shift+N: opens New Tracks, which asks how many. Not yet checked against Avid's guides in brain/research/protools-logic-key-bindings.md."
     },
+    "alt+shift+down": {
+      "command": "edit.move_range_down",
+      "origin": "sonora",
+      "comment": "Ours: Pro Tools has no default key that moves a time range to the next track. The selected range moves one track down/up at the same time, one undo step (ADR-0368); Alt-drag or the Edit menu copies it."
+    },
+    "alt+shift+up": {
+      "command": "edit.move_range_up",
+      "origin": "sonora",
+      "comment": "Ours: Pro Tools has no default key that moves a time range to the next track. The selected range moves one track down/up at the same time, one undo step (ADR-0368); Alt-drag or the Edit menu copies it."
+    },
     "ctrl+alt+shift+up": {
       "command": "track.move_up",
       "origin": "sonora",
