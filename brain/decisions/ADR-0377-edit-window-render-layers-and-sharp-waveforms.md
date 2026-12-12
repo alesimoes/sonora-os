@@ -37,6 +37,9 @@ peak read widened each unaligned column by up to a bucket each side; and for
    automation), `waves` (waveform columns), `top` (fades, gain line,
    outlines, ranges, crossfades, comp tints, sample curve, pencil preview) and
    `labels`, drawn in that order, and `SceneStats` (wave columns, peak calls).
+   What a drag holds (a moved copy and its ghost, loop copies, a trim or fade
+   in the hand) is drawn whole into `top`, body then waveform then decor per
+   region, so it covers the waveforms under it.
    `build_timeline_scene(..., waves=false)` keeps `out.waves` and reads no
    peak. The sample curve lives in `top`: it is a few columns from memory,
    and its "loading" label belongs with the labels.
@@ -49,9 +52,10 @@ peak read widened each unaligned column by up to a bucket each side; and for
    every bit (size, format, session, missing sources).
    `setClip(true)` stays: its cost was not measurable offscreen, and the plan's
    default keeps it until a hardware measurement says otherwise.
-3. **Device pixels.** `ViewState::dpr`, set by `TimelineItem` from its window
-   (re-read on `ItemDevicePixelRatioHasChanged` and a scene change), through
-   `SessionModel::setDevicePixelRatio`; the controller's view is untouched.
+3. **Device pixels.** `ViewState::dpr`, read by each `TimelineItem` from its
+   own window (re-read on `ItemDevicePixelRatioHasChanged` and a scene
+   change) and passed to `SessionModel::buildTimeline` for that build; no
+   shared state, the controller's view untouched.
    Columns are `1/dpr` wide on device-pixel boundaries, `fpp/dpr` frames each;
    fade and gain curves use the same columns, joined column to column, still
    1.5 logical px thick.
@@ -59,11 +63,17 @@ peak read widened each unaligned column by up to a bucket each side; and for
    for fpb < 2048 except that 1024..2047 now reads level 0). Bounds:
    `round(a/size) .. round(b/size)`; a column narrower than a bucket takes
    the bucket holding its centre. Read side only; the file is unchanged.
-5. **Fine zoom.** `FinePeakSource(coarse, samples)`: for
-   `kSampleViewMaxFpp < fpb <= kFinePeakMaxFpp (64)` it reads the samples
-   and reduces them per column; when the sample window is not ready, or at
-   any other zoom, it answers from the peak files, never silence. Composed in
-   `SessionModel::buildTimeline` per build (no state).
+5. **Fine zoom.** `FinePeakSource(coarse, cache, samples, dpr)`: when the
+   logical zoom (device-column frames x dpr) is in `(kSampleViewMaxFpp, 64]`
+   it answers from `FineWaveCache`, else, or while a block loads or cannot be
+   read, from the peak files, never silence. The cache (one per
+   SessionModel) holds min/max pairs per 4 frames in aligned 65536-frame
+   blocks keyed by (source, block), read on its own worker through
+   `SampleSource::block_reader` (the file is located on the GUI thread, read
+   on the worker). A block the current build touched is never evicted (the
+   256-block capacity is exceeded instead), so two clips of one source far
+   apart, or more sources than the sample window's 16, load each block once
+   and then stay idle; it does not share the sample view's single window.
 
 ## Consequences
 
@@ -72,9 +82,8 @@ peak read widened each unaligned column by up to a bucket each side; and for
   meter cost of research/ui-render-cost-2026-12.md is a separate matter).
 - At dpr 2 the waveform has twice the columns and peak work: the price of
   using the screen's resolution.
-- Two regions of one source far apart at 4-64 fpp ask the single sample
-  window for two ranges; each build then falls back to the overview for one
-  of them. A per-range window is a follow-up.
+- The fine-zoom cache costs about 128 KB per mono block (256 KB stereo); a
+  screen of 24 stereo tracks at 64 fpp needs roughly 50-75 blocks.
 
 ## Alternatives
 

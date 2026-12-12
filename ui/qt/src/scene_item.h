@@ -125,6 +125,12 @@ private:
     // (the scroll bar, the sample bar) moves the very layout that is
     // resizing the item, which it reports as a binding loop on its height.
     bool resizing_ = false;
+    // This item's window's device pixel ratio, read in beforePolish (§3).
+    double dpr_ = 1.0;
+
+protected:
+    // The ratio the columns are drawn at; a test may stand in for a window.
+    virtual double deviceRatio() const;
 };
 
 // One ruler: timecode, bars|beats or min:secs.

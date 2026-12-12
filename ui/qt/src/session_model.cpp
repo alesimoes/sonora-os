@@ -2,6 +2,7 @@
 #include "session_model.h"
 
 #include "file_portal.h"
+#include "fine_wave_cache.h"
 
 #include <QDateTime>
 #include <QDir>
@@ -94,6 +95,10 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    // A block landing redraws the waveforms, on this thread.
+    fine_waves_ = std::make_shared<FineWaveCache>([this] {
+        QMetaObject::invokeMethod(this, [this] { peaksReady(); }, Qt::QueuedConnection);
+    });
     // The engine's autosave file is the "saved HH:MM" source; polled slowly,
     // it costs one stat every few seconds.
     stamp_ = new AutosaveStamp([this] { return file_; },

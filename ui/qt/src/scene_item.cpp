@@ -298,13 +298,18 @@ void SceneItem::upload_labels(QSGNode* parent, const std::vector<SceneLabel>& la
 
 // --- timeline ---
 
-void TimelineItem::buildContent(Scene& out, bool waves) { session_->buildTimeline(out, waves); }
+void TimelineItem::buildContent(Scene& out, bool waves) {
+    session_->buildTimeline(out, waves, dpr_);
+}
+
+double TimelineItem::deviceRatio() const {
+    return window() != nullptr ? window()->effectiveDevicePixelRatio() : 1.0;
+}
 
 void TimelineItem::beforePolish() {
-    if (!session_) return;
-    const double dpr = window() != nullptr ? window()->effectiveDevicePixelRatio() : 1.0;
-    if (dpr == session_->devicePixelRatio()) return;
-    session_->setDevicePixelRatio(dpr);
+    const double dpr = deviceRatio();
+    if (dpr == dpr_) return;
+    dpr_ = dpr;
     dirtyNow(kDirtyView);
 }
 

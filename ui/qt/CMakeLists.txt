@@ -74,7 +74,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/synthetic_session.h src/synthetic_session.cpp
   src/replica_document.h src/replica_document.cpp
   src/peak_source.h src/peak_source.cpp
-  src/fine_peak_source.h src/fine_peak_source.cpp
+  src/fine_peak_source.h src/fine_peak_source.cpp src/fine_wave_cache.h src/fine_wave_cache.cpp
   src/time_format.h src/time_format.cpp
   src/fader_taper.h src/fader_taper.cpp
 )

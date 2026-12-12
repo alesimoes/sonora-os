@@ -10,6 +10,8 @@
 #include <QQuickWindow>
 #include <algorithm>
 #include <cstdio>
+#include <functional>
+#include <string>
 
 #include "peak_source.h"
 #include "render_counters.h"
@@ -36,6 +38,17 @@ struct Tally {
 };
 
 int frames = 0;
+
+// A timeline whose device pixel ratio the test sets, as a window on another
+// screen would.
+class RatioTimeline final : public TimelineItem {
+public:
+    using TimelineItem::TimelineItem;
+    double ratio = 1.0;
+
+protected:
+    double deviceRatio() const override { return ratio; }
+};
 
 Tally now() {
     RenderCounters& c = render_counters();
@@ -85,7 +98,7 @@ int main(int argc, char** argv) {
     ruler2->setFormat(1);
     ruler2->setY(24);
     ruler2->setSize(QSizeF(1500, 24));
-    auto* timeline = new TimelineItem(window.contentItem());
+    auto* timeline = new RatioTimeline(window.contentItem());
     timeline->setY(48);
     timeline->setSize(QSizeF(1500, 900));
     ruler->setSession(&session);
@@ -163,12 +176,51 @@ int main(int argc, char** argv) {
         session.drag(dx + 4 * i, ry);
         polish();
     }
-    session.release(dx + 40, ry);
+    const Tally moves = since(t0);
+    print("drag of 10 moves", moves);
+    CHECK(moves.timeline_content <= 11);
+    CHECK(moves.ruler_content == 0);
+
+    // Each thing the waveforms are drawn from rebuilds them exactly once,
+    // and the timeline once (review N1). `setViewport` with the same size is
+    // only the sync that SessionModel runs after any change.
+    EditController& edit = session.controller();
+    const auto once = [&](const char* what, const std::function<void()>& change, uint64_t rulers) {
+        const Tally before = now();
+        change();
+        polish();
+        const Tally t = since(before);
+        print(what, t);
+        return t.wave_rebuilds == 1 && t.timeline_content == 1 && t.ruler_content == rulers;
+    };
+    CHECK(once("drag release", [&] { session.release(dx + 40, ry); }, 2));
+    CHECK(once("peaks arriving", [&] { session.peaksReady(); }, 0));
+    CHECK(once("undo", [&] {
+        std::string why;
+        edit.undo(why);
+        session.setViewport(1500, 900);
+    }, 2));
+    CHECK(once("track height", [&] {
+        edit.set_track_height(100);
+        session.setViewport(1500, 900);
+    }, 2));
+    CHECK(once("waveform zoom", [&] {
+        edit.vertical_zoom(true);
+        session.setViewport(1500, 900);
+    }, 2));
+    CHECK(once("device pixel ratio 2", [&] { timeline->ratio = 2.0; }, 0));
+    // And the columns follow it: twice as many as at ratio 1 for the same view.
+    const Tally at2 = now();
+    timeline->markContentDirty();
     polish();
-    const Tally drag = since(t0);
-    print("drag of 10 moves", drag);
-    CHECK(drag.timeline_content <= 12);
-    CHECK(drag.ruler_content <= 2);  // each ruler once: the drop is a new revision
+    const uint64_t cols2 = since(at2).wave_columns;
+    timeline->ratio = 1.0;
+    const Tally at1 = now();
+    polish();
+    const uint64_t cols1 = since(at1).wave_columns;
+    std::printf("wave columns at dpr 1: %llu, at dpr 2: %llu\n",
+                static_cast<unsigned long long>(cols1), static_cast<unsigned long long>(cols2));
+    CHECK(cols1 > 0 && cols2 * 10 >= cols1 * 19);
     std::printf("ui_render_budget: ok\n");
     return 0;
 }

@@ -115,6 +115,24 @@ public:
         return e->asked && !e->failed && covers(*e);
     }
 
+    // The file is located here, on the GUI thread; the read runs on the
+    // caller's worker with nothing shared but the path.
+    BlockReader block_reader(model::Id source) const override {
+        Located where;
+        if (!locate_ || !locate_(source, where)) return nullptr;
+        return [where](model::Frames first, model::Frames frames, std::vector<float>& out,
+                       uint16_t& channels) {
+            const model::Frames a = std::clamp<model::Frames>(first, 0, where.length);
+            const model::Frames b = std::clamp<model::Frames>(first + frames, a, where.length);
+            std::vector<float> got;
+            if (!load(where, a, b, got, channels)) return false;
+            out.assign(static_cast<std::size_t>(frames) * channels, 0.0f);
+            std::copy(got.begin(), got.end(),
+                      out.begin() + static_cast<std::ptrdiff_t>((a - first) * channels));
+            return true;
+        };
+    }
+
     // Blocks until the worker has nothing queued. For the tests: an event,
     // not a clock.
     void wait_idle() const {

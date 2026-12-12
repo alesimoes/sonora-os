@@ -7,7 +7,9 @@
 // waveform column and reads no peak (§1).
 #include <cmath>
 #include <cstdio>
+#include <algorithm>
 #include <set>
+#include <string>
 
 #include "edit_controller.h"
 #include "peak_source.h"
@@ -131,11 +133,63 @@ int test_selection_keeps_the_waves() {
     return 0;
 }
 
+// Loud from source frame 48000 on, nearly silent before it.
+class LateLoud final : public PeakSource {
+public:
+    void peaks(Id, uint16_t, Frames first, double fpb, int count, PeakPair* out) const override {
+        for (int i = 0; i < count; ++i) {
+            const bool loud = static_cast<double>(first) + i * fpb >= kRate;
+            out[i] = loud ? PeakPair{-1.0f, 1.0f} : PeakPair{-0.05f, 0.05f};
+        }
+    }
+};
+
+// A Move drag over its own origin: the copy in the hand covers the origin's
+// waveform (ADR-0377 §1, review B2). The copy lands about 30 px right;
+// where the origin plays a loud part (source 48000 on) and the copy a quiet
+// one (source 30000), so the top of the wave area there must be the copy's
+// body, not the ghost's loud waveform showing through it.
+int test_moved_copy_covers_its_origin() {
+    const Snapshot snap = one_region();
+    ModelDocument doc(snap);
+    EditController ctl(doc);
+    ctl.set_viewport(1000, 300);
+    std::string why;
+    const double y = ctl.view().y_of_track(0) + ctl.view().track_height * 0.75;
+    OK(ctl.press(120, y, why));
+    ctl.move(150, y);
+    OK(ctl.drag().kind == Drag::Kind::Move && ctl.drag().moved);
+    const LateLoud peaks;
+    Scene scene;
+    build_timeline_scene(doc.snapshot(), ctl.view(), ctl.selection(), ctl.drag(), false,
+                         GridValue::Beat, peaks, scene);
+    const double lane_y = ctl.view().y_of_track(0);
+    const double h = ctl.view().track_height - 4;
+    const double band = std::min<double>(theme::kRegionNameBand, h / 3);
+    const auto probe_y = static_cast<float>(lane_y + 2 + band + 1 + 2);
+    const uint32_t palette = theme::region_colour(doc.snapshot().edit->tracks[0]->colour);
+    // Where the copy landed (a mode may snap it): the origin is loud from x 60
+    // (source 48000), the copy quiet until 40 px past its start.
+    const double copy_x = ctl.view().x_of(ctl.drag().start);
+    OK(copy_x > 30.0);
+    const auto probe_x = static_cast<float>(60.0 + (copy_x - 20.0) / 2.0);
+    const uint32_t body = theme::region_body_selected(palette) | 0xff000000u;
+    const SceneRect* r = rect_at(scene, probe_x, probe_y);
+    OK(r != nullptr && r->argb == body);
+    // A decor-only build (a selection change mid-drag) still draws the copy.
+    build_timeline_scene(doc.snapshot(), ctl.view(), ctl.selection(), ctl.drag(), false,
+                         GridValue::Beat, peaks, scene, {}, nullptr, false, /*waves=*/false);
+    r = rect_at(scene, probe_x, probe_y);
+    OK(r != nullptr && r->argb == body);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (test_columns_follow_device_pixels() != 0) return 1;
     if (test_selection_keeps_the_waves() != 0) return 1;
+    if (test_moved_copy_covers_its_origin() != 0) return 1;
     std::printf("ui_render_dpr: %d checks\n", checks);
     return 0;
 }

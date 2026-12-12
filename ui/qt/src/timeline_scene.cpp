@@ -300,6 +300,16 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             draw_crossfades(*drag.preview, y, v, out);
             continue;
         }
+        // What the hand holds is drawn over everything else on the lane, each
+        // region whole (body, waveform, decor) and one after another, so a
+        // moved copy covers its origin's waveform (ADR-0377 §1).
+        const WaveInput held{peaks.peaks, true};
+        const auto hold = [&](const Region& r, Frames at, Frames len, Frames offset,
+                              const RegionFades& f, bool lit, bool ghost) {
+            lifted(out, [&](Scene& top) {
+                draw_region(r, at, len, offset, f, y, v, colour_of(r), lit, ghost, held, top);
+            });
+        };
         for (const Region& r : p->regions) {
             // The Pencil leaves its clip where it is; its stroke is drawn over it.
             const bool dragged =
@@ -312,9 +322,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                 // The Separation grabber's carry: what stays behind on each
                 // side, and the piece where it would land.
                 const auto part = [&](Frames pos, Frames from, Frames len, RegionFades f, bool lit) {
-                    if (len <= 0) return;
-                    draw_region(r, pos, len, r.source_offset + (from - r.position), f, y, v,
-                                colour_of(r), lit, false, peaks, out);
+                    if (len > 0) hold(r, pos, len, r.source_offset + (from - r.position), f, lit, false);
                 };
                 RegionFades head = fades, tail = fades;
                 head.out = 0;
@@ -330,11 +338,13 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             if (!dragged && sel.has_object(r.id)) {
                 // The Grabber's Object mode: the picked clips, and while the
                 // drag runs, where each will land.
-                draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
-                            true, drag.mode == Drag::Mode::Object && drag.moved, peaks, out);
                 if (drag.mode == Drag::Mode::Object && drag.moved) {
-                    draw_region(r, r.position + (drag.start - drag.orig_start), r.length,
-                                r.source_offset, fades, y, v, colour_of(r), true, false, peaks, out);
+                    hold(r, r.position, r.length, r.source_offset, fades, true, true);
+                    hold(r, r.position + (drag.start - drag.orig_start), r.length, r.source_offset,
+                         fades, true, false);
+                } else {
+                    draw_region(r, r.position, r.length, r.source_offset, fades, y, v,
+                                colour_of(r), true, false, peaks, out);
                 }
                 continue;
             }
@@ -360,30 +370,25 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             }
             switch (drag.kind) {
                 case Drag::Kind::Move:
-                    draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
-                                false, true, peaks, out);
-                    draw_region(r, drag.start, r.length, r.source_offset, fades, y, v, colour_of(r),
-                                true, false, peaks, out);
+                    hold(r, r.position, r.length, r.source_offset, fades, false, true);
+                    hold(r, drag.start, r.length, r.source_offset, fades, true, false);
                     break;
                 case Drag::Kind::Loop:
-                    draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
-                                true, false, peaks, out);
+                    hold(r, r.position, r.length, r.source_offset, fades, true, false);
                     for (int k = 1; k <= drag.loops; ++k) {
-                        draw_region(r, drag.end + r.length * (k - 1), r.length, r.source_offset, fades,
-                                    y, v, colour_of(r), false, true, peaks, out);
+                        hold(r, drag.end + r.length * (k - 1), r.length, r.source_offset, fades,
+                             false, true);
                     }
                     break;
                 case Drag::Kind::FadeIn:
                 case Drag::Kind::FadeOut:
                     // The fade in the hand, as the drop will set it.
                     (drag.kind == Drag::Kind::FadeIn ? fades.in : fades.out) = drag.fade;
-                    draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
-                                true, false, peaks, out);
+                    hold(r, r.position, r.length, r.source_offset, fades, true, false);
                     break;
                 default:
-                    draw_region(r, drag.start, drag.end - drag.start,
-                                r.source_offset + (drag.start - r.position), fades, y, v, colour_of(r),
-                                true, false, peaks, out);
+                    hold(r, drag.start, drag.end - drag.start,
+                         r.source_offset + (drag.start - r.position), fades, true, false);
                     break;
             }
         }

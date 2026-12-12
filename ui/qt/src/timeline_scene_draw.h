@@ -66,6 +66,28 @@ void into_top(Scene& out, Draw&& draw) {
     out.stats.peak_calls += top.stats.peak_calls;
 }
 
+// Runs `draw`, a function that draws whole regions into a Scene, so that
+// each region's body, waveform and decor land in `out.top` together, in that
+// order (ADR-0377 §1): a region a drag holds over others must cover their
+// waveforms, which the layer order alone (all bodies under all waves) would
+// let show through. Only for what is in the hand; a few regions at most.
+template <typename Draw>
+void lifted(Scene& out, Draw&& draw) {
+    static thread_local Scene lift;
+    lift.waves.clear();
+    lift.top.clear();
+    lift.stats = {};
+    lift.rects.swap(out.top);
+    lift.labels.swap(out.labels);
+    draw(lift);
+    lift.rects.insert(lift.rects.end(), lift.waves.begin(), lift.waves.end());
+    lift.rects.insert(lift.rects.end(), lift.top.begin(), lift.top.end());
+    lift.rects.swap(out.top);
+    lift.labels.swap(out.labels);
+    out.stats.wave_columns += lift.stats.wave_columns;
+    out.stats.peak_calls += lift.stats.peak_calls;
+}
+
 // What a waveform is drawn from, and whether this build draws waveforms at
 // all (false: the last build's `waves` stand).
 struct WaveInput {
