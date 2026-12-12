@@ -541,6 +541,9 @@ public:
     void setStatusHoldNs(int64_t ns) { status_hold_ns_ = ns; }
 
 signals:
+    // Ctrl, Alt or Shift pressed or let go (ADR-0368): a drag in the hand
+    // follows the keys even while the pointer is still.
+    void keyModifiersChanged(bool ctrl, bool alt, bool shift);
     // The engine's SessionFolder (ADR-0018 §4): where the open session's
     // takes are written, an absolute path; `untitled`: kFolderUntitled.
     void sessionFolder(const QString& path, bool untitled);

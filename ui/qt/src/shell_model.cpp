@@ -307,6 +307,11 @@ bool ShellModel::eventFilter(QObject* watched, QEvent* event) {
                 break;
         }
     }
+    if (event->type() == QEvent::KeyPress || event->type() == QEvent::KeyRelease) {
+        const Qt::KeyboardModifiers m = static_cast<QKeyEvent*>(event)->modifiers();
+        emit keyModifiersChanged(m.testFlag(Qt::ControlModifier), m.testFlag(Qt::AltModifier),
+                                 m.testFlag(Qt::ShiftModifier));
+    }
     switch (event->type()) {
         case QEvent::ShortcutOverride:
             // Claim every key before Qt's shortcut machinery or a focused

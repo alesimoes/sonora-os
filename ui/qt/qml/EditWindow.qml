@@ -304,6 +304,14 @@ Item {
             height: parent.height
             session: edit.session
 
+            Connections {
+                // A key pressed or let go mid-drag: Alt copies, Shift holds the
+                // time of a range dragged to another track (ADR-0368).
+                target: edit.shell
+                function onKeyModifiersChanged(ctrl, alt, shift) {
+                    edit.session.setPointerModifiers(ctrl, alt, shift)
+                }
+            }
             MouseArea {
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton

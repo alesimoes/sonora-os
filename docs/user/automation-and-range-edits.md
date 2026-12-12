@@ -167,12 +167,18 @@ A piece of a track can go to another track at exactly the same time
 - **Cut, Down, Paste**: the Down and Up arrows now carry the time range to
   the next track, so Paste lands at x on the new track.
 
+A click without dragging on a clip inside a one-track range selects that
+clip, as it always did; on a range over several tracks the range stays.
+Hidden tracks are stepped over: "one track down" is the next track you can
+see.
+
 Regions that cross x or y are split there; only the inside part goes. What
 the destination had in x..y is replaced. Several picked tracks move by the
 same number of rows. It is one Undo step for every track touched.
 
 It is refused, with the reason held on screen and nothing changed, when the
-destination is past the first or last track, is a MIDI track, is frozen, or
+destination is past the first or last visible track, is a MIDI track, is frozen
+(or, for a move, the source is), or
 has a different channel count (a stereo piece onto a mono track and the
 reverse); in Shuffle and Spot; and when it would be larger than one edit can
 hold. Automation stays on the source track: its lanes drive that track's

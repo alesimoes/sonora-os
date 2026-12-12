@@ -288,6 +288,12 @@ bool EditController::release(double x, double y, std::string& why) {
     if (d.kind == Drag::Kind::Crossfade) return release_crossfade(d, why);
     // A click without a move still draws: one sample, where it was put.
     if (d.kind == Drag::Kind::Pencil) return release_pencil(d, why);
+    // A click on a clip inside a one-track range picks the clip, as before
+    // ADR-0368; on several tracks it keeps the range (ADR-0363).
+    if (d.kind == Drag::Kind::Move && d.range && !d.moved && selected_tracks().size() == 1) {
+        select_region(d.region);
+        return true;
+    }
     if (d.kind == Drag::Kind::None || !d.moved) return true;
     switch (d.kind) {
         case Drag::Kind::Range:

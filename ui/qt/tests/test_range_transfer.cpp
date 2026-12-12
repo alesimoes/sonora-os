@@ -5,11 +5,13 @@
 // destination is overwritten, every refusal changes nothing, one undo step
 // restores every track, and Cut, Down, Paste keeps the time.
 #include <cstdio>
+#include <map>
 #include <memory>
 #include <string>
 
 #include "edit_controller.h"
 #include "timeline_document.h"
+#include "track_row_geometry.h"
 
 using namespace sonora;
 using namespace sonora::ui;
@@ -57,7 +59,7 @@ Frames origin(int row) { return kBar + row * kSpacing; }
 // a volume breakpoint inside the range. Row 4: stereo, the same. Row 5:
 // MIDI. Row 6: mono, its playlist a Track Freeze's. `crowd` fills row 0's
 // range with more short regions than one Compound may hold.
-Snapshot rig(bool crowd = false) {
+Snapshot rig(bool crowd = false, bool rich = false) {
     Snapshot s = make_empty_session(7, kRate);
     auto pool = std::make_shared<SourcePool>();
     Source mono;
@@ -85,6 +87,20 @@ Snapshot rig(bool crowd = false) {
                 p->regions.push_back(make_region(1000 + i, kFrom + i * 200, 100, i * 200, 100, 1));
             }
         }
+        if (rich && row == 0) {
+            // Two butted clips inside the range: gain, edge fades, a crossfade.
+            Region a = make_region(10, kFrom, kBeat, origin(0) + kBeat, 100, 1);
+            a.gain_db = -3.0f;
+            a.fade_in.length = 500;
+            Region b = make_region(11, kFrom + kBeat, kBeat, origin(0) + 2 * kBeat, 100, 1);
+            b.fade_out.length = 500;
+            p->regions = {a, b};
+            Crossfade x;
+            x.left = 10;
+            x.right = 11;
+            x.length = 1000;
+            p->crossfades = {x};
+        }
         t->playlists[0] = p;
         if (row == 0) {
             auto lane = std::make_shared<AutomationLane>();
@@ -100,6 +116,7 @@ Snapshot rig(bool crowd = false) {
     auto frozen = std::make_shared<TrackEdit>(*edit->tracks[kFrozen]);
     auto fp = std::make_shared<Playlist>(*frozen->playlists[0]);
     fp->freeze = PlaylistFreeze{};
+    fp->regions = {make_region(70, kBar, 2 * kBar, origin(kFrozen), 100, 1)};
     frozen->playlists[0] = fp;
     edit->tracks[kFrozen] = frozen;
     s.edit = edit;
@@ -110,7 +127,7 @@ struct Rig {
     ModelDocument doc;
     EditController c{doc};
     std::string why;
-    explicit Rig(bool crowd = false) : doc(rig(crowd)) {
+    explicit Rig(bool crowd = false, bool rich = false) : doc(rig(crowd, rich)) {
         c.set_viewport(1000, 700);
         c.set_mode(EditMode::Slip);
     }
@@ -231,7 +248,8 @@ int test_refusals_change_nothing() {
     CHECK(refused(3, +1, "stereo"));          // mono onto stereo
     CHECK(refused(kStereo, -1, "mono"));      // stereo onto mono
     CHECK(refused(kStereo, +1, "MIDI"));
-    CHECK(refused(3, +3, "frozen"));
+    CHECK(refused(3, +3, "frozen"));       // a frozen destination
+    CHECK(refused(kFrozen, -2, "frozen"));  // a frozen source is not emptied
     r.c.set_mode(EditMode::Shuffle);
     CHECK(refused(0, +1, "Shuffle"));
     r.c.set_mode(EditMode::Spot);
@@ -311,6 +329,89 @@ int test_drag_to_the_next_row() {
     return 0;
 }
 
+// Rows 0 and 2 are shown, row 1 is hidden.
+struct HideRow1 final : RowPolicy {
+    bool active() const override { return true; }
+    RowSpec row(int index, std::uint64_t) const override {
+        RowSpec r;
+        r.hidden = index == 1;
+        return r;
+    }
+};
+
+int test_hidden_tracks_are_stepped_over() {
+    for (const bool copy : {false, true}) {
+        Rig r;
+        HideRow1 hide;
+        r.c.set_row_policy(&hide);
+        r.c.select_range(0, kFrom, kTo, 1);
+        CHECK(r.c.transfer_range(+1, 0, copy, r.why));
+        CHECK(r.untouched(1) && r.landed(2, 0, kFrom));
+        CHECK(copy ? r.untouched(0) : r.emptied(0, kFrom, kTo));
+        CHECK(r.c.selection().track == 2);
+    }
+    // Picked 0 and 2 go to 2 and 3; row 2 is cleared once.
+    Rig m;
+    HideRow1 hide;
+    m.c.set_row_policy(&hide);
+    m.c.select_range(0, kFrom, kTo, 1);
+    CHECK(m.c.select_tracks({0, 2}));
+    CHECK(m.c.transfer_range(+1, 0, false, m.why));
+    CHECK(m.untouched(1) && m.landed(2, 0, kFrom) && m.landed(3, 2, kFrom));
+    // Back up from 2 lands on 0, not on the hidden row.
+    Rig u;
+    u.c.set_row_policy(&hide);
+    u.c.select_range(2, kFrom, kTo, 1);
+    CHECK(u.c.transfer_range(-1, 0, false, u.why));
+    CHECK(u.untouched(1) && u.landed(0, 2, kFrom));
+    return 0;
+}
+
+int test_click_inside_a_one_track_range_picks_the_clip() {
+    Rig r;
+    r.c.set_tool(Tool::Grab);
+    r.c.select_range(0, kFrom, kTo, 1);
+    const double x = r.c.view().x_of(kFrom + kBeat);
+    CHECK(r.c.press(x, r.y_of(0), r.why));
+    CHECK(r.c.release(x, r.y_of(0), r.why));
+    CHECK(r.depth() == 0 && r.c.selection().region == 10);
+    return 0;
+}
+
+int test_gain_fades_and_crossfade_travel_unchanged() {
+    for (const bool copy : {false, true}) {
+        Rig r(false, true);
+        r.c.select_range(0, kFrom, kTo, 1);
+        CHECK(r.c.transfer_range(+1, 0, copy, r.why));
+        const Region* a = r.playing_from(1, origin(0) + kBeat);
+        const Region* b = r.playing_from(1, origin(0) + 2 * kBeat);
+        CHECK(a != nullptr && a->position == kFrom && a->gain_db == -3.0f &&
+              a->fade_in.length == 500);
+        CHECK(b != nullptr && b->position == kFrom + kBeat && b->fade_out.length == 500);
+        const Playlist& p = r.playlist(1);
+        CHECK(p.crossfades.size() == 1 && p.crossfades[0].left == a->id &&
+              p.crossfades[0].right == b->id && p.crossfades[0].length == 1000);
+        CHECK(copy ? r.playlist(0).crossfades.size() == 1 : r.playlist(0).regions.empty());
+    }
+    return 0;
+}
+
+int test_disjoint_spans_on_one_track() {
+    // 0,1 -> 1,2 and past row 1's region: its old and new places are cleared apart.
+    Rig r;
+    r.c.select_range(0, kFrom, kTo, 2);
+    const Frames later = 3 * kBar - kFrom;
+    CHECK(r.c.transfer_range(+1, later, false, r.why));
+    CHECK(r.landed(1, 0, 3 * kBar) && r.landed(2, 1, 3 * kBar));
+    CHECK(r.emptied(1, kFrom, kTo) && r.edges_kept(1));
+    // Not past it: one region reaches both places, refused whole.
+    Rig s;
+    s.c.select_range(0, kFrom, kTo, 2);
+    CHECK(!s.c.transfer_range(+1, kTo - kFrom + kBeat, false, s.why));
+    CHECK(s.why.find("reaches into both") != std::string::npos && s.depth() == 0);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -322,6 +423,10 @@ int main() {
     if (test_automation_stays_with_a_notice() != 0) return 1;
     if (test_cut_down_paste_keeps_the_time() != 0) return 1;
     if (test_drag_to_the_next_row() != 0) return 1;
+    if (test_hidden_tracks_are_stepped_over() != 0) return 1;
+    if (test_click_inside_a_one_track_range_picks_the_clip() != 0) return 1;
+    if (test_gain_fades_and_crossfade_travel_unchanged() != 0) return 1;
+    if (test_disjoint_spans_on_one_track() != 0) return 1;
     std::printf("test_range_transfer: ok\n");
     return 0;
 }

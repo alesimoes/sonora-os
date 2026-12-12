@@ -37,7 +37,7 @@ the paste landed wherever the cursor was.
    once over the union of its two spans. When those spans do not meet (a
    diagonal move further than the range is long on interleaved tracks) the
    edit is refused whole: two clears planned over one stale playlist would
-   name regions the first one removed.
+   name regions the first one removed (refined by 10).
 3. Refused whole, with the reason held and nothing changed: no range,
    Shuffle or Spot (the range lands over neighbours), no movement, a
    destination past the first or last track, a MIDI destination, a frozen
@@ -54,7 +54,17 @@ the paste landed wherever the cursor was.
    selection.
 7. ADR-0363 section 4 amended: a range on ONE track now also arms the range
    body drag, so a single-track body drag inside a range moves only the
-   inside part, as a multi-track one already did.
+   inside part, as a multi-track one already did. A click without movement
+   on a clip inside a one-track range still picks the clip (the old
+   behaviour); on several tracks it keeps the range (ADR-0363).
+9. Rows are counted over visible tracks: a hidden track between source and
+   destination is stepped over, as `track.select_next` does, never
+   overwritten unseen; a destination past the last visible track is refused.
+   A frozen source is refused on a move (its playlist would be emptied), and
+   allowed on a copy.
+10. A playlist that is both a source and a destination is cleared over the
+   union of the two spans when they meet, and over each span alone when they
+   do not and no region reaches into both; otherwise the edit is refused.
 8. Keys: `alt+shift+down/up` bind `edit.move_range_down/up` in
    `protools.json` and `logic.json`, `"origin": "sonora"`; the copy
    variants are on Edit > Clip and the Alt drag, unbound.

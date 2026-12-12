@@ -249,6 +249,7 @@ struct Drag {
     // Alt makes it a copy (ADR-0368): a drop on another row is transfer_range.
     int row_to = -1;
     bool copy = false;
+    double last_x = 0, last_y = 0;   // where the pointer last was, for a key change
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
     // A Loop drag: the whole repeats the drop would lay (0 lays none).
@@ -490,10 +491,7 @@ public:
     bool transfer_range(int row_offset, model::Frames time_delta, bool copy, std::string& why);
     // The pointer's Alt and Shift while a range drag is in the hand: Alt
     // copies, Shift holds the time (a purely vertical move).
-    void set_drag_keys(bool alt, bool shift) {
-        drag_alt_ = alt;
-        drag_shift_ = shift;
-    }
+    void set_drag_keys(bool alt, bool shift);
     // Clip gain on the range only: `db` is added (relative) or becomes the
     // level (absolute) on every region it covers; a cut region gets it on its
     // gain line inside the range. One Compound, one undo step.

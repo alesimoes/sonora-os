@@ -59,7 +59,9 @@ void SessionModel::installLaneScaleCommands(const InstallSimple& simple) {
 
 void SessionModel::setPointerModifiers(bool ctrl, bool alt, bool shift) {
     ctl_.set_free_values(ctrl);
+    const bool dragging = ctl_.drag().kind != Drag::Kind::None;
     ctl_.set_drag_keys(alt, shift);
+    if (dragging) sync();
 }
 
 }  // namespace sonora::ui

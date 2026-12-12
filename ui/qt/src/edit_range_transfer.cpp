@@ -14,6 +14,7 @@
 #include "edit_clipboard.h"
 #include "edit_controller.h"
 #include "edit_controller_detail.h"
+#include "range_targets.h"
 
 namespace sonora::ui {
 
@@ -34,15 +35,22 @@ struct ClearSpan {
 };
 
 // Adds [a, b) on `t`'s active playlist; a span already planned there grows
-// to the union when they meet, and false when they do not (decision 2).
+// to the union when they meet (decision 2). Two spans that do not meet are
+// each cleared on their own only when no region reaches into both: such a
+// region would be cut twice from the same stale playlist. False then.
 bool add_span(std::vector<ClearSpan>& spans, const TrackEdit& t, Frames a, Frames b) {
     const Playlist* p = active(&t);
     for (ClearSpan& s : spans) {
-        if (s.playlist != p) continue;
-        if (b < s.a || a > s.b) return false;
+        if (s.playlist != p || b < s.a || a > s.b) continue;
         s.a = std::min(s.a, a);
         s.b = std::max(s.b, b);
         return true;
+    }
+    for (const ClearSpan& s : spans) {
+        if (s.playlist != p) continue;
+        for (const Region& r : p->regions) {
+            if (r.position < s.b && r.end() > s.a && r.position < b && r.end() > a) return false;
+        }
     }
     spans.push_back(ClearSpan{p, &t, a, b});
     return true;
@@ -112,15 +120,22 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
         return false;
     }
     // Every destination is checked before anything is planned: the edit is
-    // refused whole, never done on the tracks that happen to fit.
+    // refused whole, never done on the tracks that happen to fit. Rows count
+    // visible tracks only: a hidden track is never overwritten unseen.
+    refresh_rows();
+    std::vector<int> dests;
     for (const int i : sources) {
-        const int d = i + row_offset;
-        if (d < 0 || d >= n) {
-            why = "there is no track " + std::string(row_offset > 0 ? "below " : "above ") +
-                  track(row_offset > 0 ? n - 1 : 0)->name + " for the range on " + track(i)->name +
-                  nothing;
+        if (!copy && active(track(i)) != nullptr && active(track(i))->freeze) {
+            why = track(i)->name + " is frozen; unfreeze it first" + nothing;
             return false;
         }
+        const int d = visible_row(view_, i, row_offset, n);
+        if (d < 0) {
+            why = "there is no visible track " + std::string(row_offset > 0 ? "below " : "above ") +
+                  "for the range on " + track(i)->name + nothing;
+            return false;
+        }
+        dests.push_back(d);
         const TrackEdit& dest = *track(d);
         if (dest.kind == TrackKind::Midi) {
             why = dest.name + " is a MIDI track and cannot take audio" + nothing;
@@ -149,19 +164,20 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
     // reverse) would change the material without saying so.
     for (std::size_t k = 0; k < sources.size(); ++k) {
         const TrackEdit& from = *track(sources[k]);
-        const TrackEdit& dest = *track(sources[k] + row_offset);
+        const TrackEdit& dest = *track(dests[k]);
         if (clips[k].empty() || clips[k].channels == dest.channels) continue;
         why = "the range on " + from.name + " is " + channels_word(clips[k].channels) + " and " +
               dest.name + " is " + channels_word(dest.channels) + nothing;
         return false;
     }
     std::vector<ClearSpan> spans;
-    for (const int i : sources) {
-        const bool met = (copy || add_span(spans, *track(i), a, b)) &&
-                         add_span(spans, *track(i + row_offset), to, to + (b - a));
+    for (std::size_t k = 0; k < sources.size(); ++k) {
+        const bool met = (copy || add_span(spans, *track(sources[k]), a, b)) &&
+                         add_span(spans, *track(dests[k]), to, to + (b - a));
         if (!met) {
-            why = "on " + track(i + row_offset)->name +
-                  " the range's old and new places do not meet; move it in two steps" + nothing;
+            why = "on " + track(dests[k])->name +
+                  " one region reaches into both the range's old and new places; move it in "
+                  "two steps" + nothing;
             return false;
         }
     }
@@ -169,7 +185,7 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
     const auto next = [this]() { return doc_.reserve_id(); };
     for (const ClearSpan& s : spans) clear_range(*s.playlist, s.a, s.b, next, members);
     for (std::size_t k = 0; k < sources.size(); ++k) {
-        paste_clip(*active(track(sources[k] + row_offset)), to, clips[k], next, members, false);
+        paste_clip(*active(track(dests[k])), to, clips[k], next, members, false);
     }
     std::vector<std::string> stayed;
     if (!copy) {
@@ -181,8 +197,7 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
     }
     if (!submit_compound(std::move(members), gesture, copy ? "copied" : "moved", why)) return false;
 
-    std::vector<int> dest;
-    for (const int i : sources) dest.push_back(i + row_offset);
+    const std::vector<int>& dest = dests;
     const int count = static_cast<int>(dest.size());
     select_span(dest.front(), count, to, to + (b - a));
     if (dest.back() - dest.front() + 1 != count) {
@@ -212,11 +227,23 @@ void EditController::move_range_drag(double x, double y) {
     }
     drag_.start = to;
     drag_.end = to + (drag_.orig_end - drag_.orig_start);
+    drag_.last_x = x;
+    drag_.last_y = y;
+}
+
+void EditController::set_drag_keys(bool alt, bool shift) {
+    const bool changed = alt != drag_alt_ || shift != drag_shift_;
+    drag_alt_ = alt;
+    drag_shift_ = shift;
+    // A key pressed or let go with the pointer still: the ghost follows it.
+    if (changed && drag_.kind == Drag::Kind::Move && drag_.range && drag_.moved) {
+        move_range_drag(drag_.last_x, drag_.last_y);
+    }
 }
 
 bool EditController::release_range_drag(const Drag& d, std::string& why) {
     const Frames delta = d.start - d.orig_start;
-    const int rows = d.row_to < 0 ? 0 : d.row_to - d.track;
+    const int rows = d.row_to < 0 ? 0 : visible_steps(view_, d.track, d.row_to);
     if (rows == 0 && !d.copy) return delta == 0 || shift_range(delta, "Move", why);
     if (rows == 0 && delta == 0) return true;   // a copy dropped where it was
     return transfer_range(rows, delta, d.copy, why);

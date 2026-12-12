@@ -32,7 +32,7 @@ void dashed_v(Scene& out, double x, double y0, double y1) {
 void draw_range_ghost(const model::Snapshot& s, const ViewState& v, const Selection& sel,
                       const Drag& drag, Scene& out) {
     if (drag.kind != Drag::Kind::Move || !drag.range || !drag.moved || !sel.has_range()) return;
-    const int rows = drag.row_to < 0 ? 0 : drag.row_to - drag.track;
+    const int rows = drag.row_to < 0 ? 0 : visible_steps(v, drag.track, drag.row_to);
     const model::Frames delta = drag.start - drag.orig_start;
     if (rows == 0 && delta == 0 && !drag.copy) return;
     const int n = static_cast<int>(s.edit->tracks.size());
@@ -41,8 +41,9 @@ void draw_range_ghost(const model::Snapshot& s, const ViewState& v, const Select
     if (x1 <= x0) return;
     bool labelled = false;
     for (const int i : range_targets(sel, n)) {
-        const int d = i + rows;
-        if (d < 0 || d >= n) continue;
+        // Hidden rows are stepped over, as the drop does; none is drawn.
+        const int d = visible_row(v, i, rows, n);
+        if (d < 0 || v.row_hidden(d)) continue;
         const double y0 = v.y_of_track(d), y1 = v.y_of_track(d + 1);
         add(out, x0, y0, x1 - x0, y1 - y0, theme::kSelectionFill);
         dashed_h(out, x0, x1, y0);

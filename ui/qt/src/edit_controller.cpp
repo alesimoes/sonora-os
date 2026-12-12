@@ -395,36 +395,6 @@ void EditController::select_track(int index) {
     sel_.picked.clear();
 }
 
-bool EditController::select_next_track(int delta, std::string& why) {
-    refresh_rows();
-    const int n = static_cast<int>(snapshot().edit->tracks.size());
-    if (n == 0) {
-        why = "the session has no tracks";
-        return false;
-    }
-    int next = sel_.track < 0 ? 0 : std::clamp(sel_.track + delta, 0, n - 1);
-    // A hidden track is not on screen to land on (ADR-0106).
-    const int step = delta < 0 ? -1 : 1;
-    while (next >= 0 && next < n && view_.row_hidden(next)) next += step;
-    if (next < 0 || next >= n) {
-        why = "no visible track that way";
-        return false;
-    }
-    // A time range goes along, so Cut, Down, Paste keeps x..y (ADR-0368).
-    const Selection was = sel_;
-    select_track(next);
-    if (was.has_range() && was.region == kNoId && was.autolane < 0) {
-        sel_.start = sel_.insertion = was.start;
-        sel_.end = was.end;
-    }
-    // Keep the selected lane on screen.
-    const double y = view_.y_of_track(next);
-    if (y < 0) view_.scroll_y += y;
-    else if (y + view_.row_h(next) > view_.height) view_.scroll_y += y + view_.row_h(next) - view_.height;
-    clamp_scroll();
-    return true;
-}
-
 void EditController::set_insertion(Frames f) {
     sel_.insertion = std::max<Frames>(0, snapped(f));
     sel_.start = sel_.end = sel_.insertion;
