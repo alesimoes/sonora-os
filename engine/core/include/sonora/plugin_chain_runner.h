@@ -18,16 +18,18 @@
 //     calls this for it; reaching here means a plan not made by the
 //     builder, whose latency was planned for a host that cannot run.
 //     Playing it dry would put the track on the bus that latency early.
-//   - channels outside 1..2: silence, counted. A chain's width is its
-//     track's (§7.1) and a wider chain is a ChannelMismatch refused at
-//     validation, so this is a plan the builder never makes. The session's
-//     scratch buffers are stereo planes; PluginClient would index planes
-//     the caller lacks.
-//   - otherwise process_chain with the whole callback. A mono chain writes
-//     side 0; side 1 is set to it. The mono fader reads only side 0, so
-//     this is a cheap defence against a PlanTrack::channels that disagrees
-//     with the node's: a stereo fader would otherwise read a previous
-//     node's samples from side 1.
+//   - channels outside 1..2, in or out: silence, counted. A chain's input
+//     is its track's width (§7.1) and its output that or, widened by an
+//     insert of a mono track, 2 (ADR-0367); anything else is a
+//     ChannelMismatch refused at validation, a plan the builder never
+//     makes. The session's scratch buffers are stereo planes;
+//     PluginClient would index planes the caller lacks.
+//   - otherwise process_chain with the whole callback. A chain that leaves
+//     one plane writes side 0 and side 1 is set to it; a widened one
+//     (node_out_channels() 2) writes both, which the fader reads through
+//     PlanTrack::out_channels. Copying side 0 is a cheap defence against a
+//     plan whose track width disagrees with the node's: a stereo fader
+//     would otherwise read a previous node's samples from side 1.
 // Parameter events are handed on as the session gathered them for the
 // node's store (Session::post_plugin_param). A node the runner does not hand
 // to the client (no node state, too wide) drops them, counted in
@@ -65,8 +67,11 @@ public:
     void tail(const PlanNode& node, const float* const in[2], float* const out[2],
               uint32_t frames) noexcept SONORA_RT override;
     void end() noexcept SONORA_RT override;
-    void skip(const PlanNode& node, float* const out[2], uint32_t frames) noexcept SONORA_RT override;
-    uint32_t block_frames() const noexcept SONORA_RT override { return client_.config().block_frames; }
+    void skip(const PlanNode& node, float* const out[2],
+              uint32_t frames) noexcept SONORA_RT override;
+    uint32_t block_frames() const noexcept SONORA_RT override {
+        return client_.config().block_frames;
+    }
 
     // Counters for the control thread, monotonic. One per node run.
     uint64_t collected() const { return collected_.load(std::memory_order_relaxed); }

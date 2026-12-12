@@ -220,6 +220,11 @@ add_test(NAME api_refx_style COMMAND test_api_refx_style)
 add_executable(test_contract_scope_ring tests/test_scope_ring.cpp)
 target_link_libraries(test_contract_scope_ring PRIVATE sonora_api_fake Threads::Threads)
 add_test(NAME contract_scope_ring COMMAND test_contract_scope_ring)
+# ADR-0367: the insert width rule and the catalog's widen flag.
+add_executable(test_api_chain_width tests/test_chain_width.cpp)
+target_link_libraries(test_api_chain_width PRIVATE sonora_api)
+add_test(NAME api_chain_width COMMAND test_api_chain_width)
+
 add_executable(test_api_loudness_monitor tests/test_loudness_monitor_wire.cpp)
 target_link_libraries(test_api_loudness_monitor PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_loudness_monitor COMMAND test_api_loudness_monitor)

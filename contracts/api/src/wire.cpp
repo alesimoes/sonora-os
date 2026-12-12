@@ -391,6 +391,7 @@ bool encode(const PluginCatalog& m, std::string& out, std::string& error) {
             w.str(*f);
         w.u32(t.bars);
         w.str(t.target_slot);
+        w.u32(p.widen ? 1 : 0);   // protocol 122 (ADR-0367)
     }
     return true;
 }
@@ -701,6 +702,7 @@ bool decode(std::string_view bytes, PluginCatalog& out, std::string& error) {
                                &t.sat_meter, &t.rms_meter})
             if (!r.str(*f, kMaxParamKeyBytes)) return false;
         if (!r.u32(t.bars) || !r.str(t.target_slot, kMaxParamKeyBytes)) return false;
+        if (!r.flag(p.widen)) return false;
         if (std::string why = band_layout_problem(p); !why.empty()) return r.fail(why);
         if (std::string why = meter_channel_problem(p); !why.empty()) return r.fail(why);
         m.plugins.push_back(std::move(p));

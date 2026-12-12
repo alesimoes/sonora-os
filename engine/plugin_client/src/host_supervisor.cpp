@@ -856,6 +856,16 @@ std::unique_ptr<HostProcess> HostSupervisor::spawn(const ChainSpec& spec, std::s
         error = name + ": " + std::to_string(channels) + " channels is more than a chain carries";
         return nullptr;
     }
+    // ADR-0367: only a mono chain widens, to two, at one of its inserts.
+    const bool widens = spec.out_channels != 0 && spec.out_channels != spec.channels;
+    if (widens && (spec.channels != 1 || spec.out_channels != 2 || spec.widening_instance == 0 ||
+                   spec.widening_instance > n)) {
+        error = name + ": a chain widens one channel into two, at one of its inserts";
+        return nullptr;
+    }
+    // Without a widening insert the output planes are the input's, key
+    // included, as layout 1 had them.
+    const uint32_t out_planes = widens ? spec.out_channels : channels;
     // M1 on #78: the states against their caps before anything is copied,
     // encoded or started. One past kMaxStateBytes is that instance's
     // refusal (the host's decode would refuse it, and a restart would only
@@ -888,7 +898,7 @@ std::unique_ptr<HostProcess> HostSupervisor::spawn(const ChainSpec& spec, std::s
         error = name + ": more parameters than a store holds";
         return nullptr;
     }
-    host->layout_ = plugin::make_layout(channels, config_.max_frames, host->map_.param_slots);
+    host->layout_ = plugin::make_layout(channels, out_planes, config_.max_frames, host->map_.param_slots);
     // A NEW region for every host, never reused (§5.3).
     host->region_ = platform::SharedRegion::create_shared_writable("sonora-plugin-channel",
                                                                    host->layout_.region_size, error);
@@ -900,7 +910,8 @@ std::unique_ptr<HostProcess> HostSupervisor::spawn(const ChainSpec& spec, std::s
     std::string lock_error;
     if (!host->region_->lock(lock_error)) ++lock_failures_;
     host->header_ = plugin::init_header(host->base_, host->layout_, config_.sample_rate, config_.block_frames, n,
-                                        spec.param_counts.data(), config_.host_rt_priority);
+                                        spec.param_counts.data(), config_.host_rt_priority,
+                                        widens ? spec.widening_instance : 0);
     // The telemetry region (ADR-0057): a region of its own, shared writable
     // with the host (its plugins write it) and read by this process. Not
     // essential: without it the chain runs and the interface shows no
@@ -1240,6 +1251,7 @@ InsertChainRef SupervisedChain::node() const {
     r.node_state = node_;
     r.channels = spec_.channels;
     r.key_channels = spec_.key_channels;
+    r.out_channels = spec_.out_channels == spec_.channels ? 0 : spec_.out_channels;
     r.latency_generation = current_ ? current_->latency_generation() : 0;
     return r;
 }

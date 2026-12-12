@@ -35,6 +35,7 @@ add_library(sonora_control STATIC
   src/plan_builder.cpp
   src/plan_builder_convert.cpp
   src/plan_builder_regions.cpp
+  src/plan_builder_width.cpp
   src/plan_demand.cpp
   src/bus_order.cpp
   src/key_edges.cpp
@@ -76,6 +77,9 @@ add_library(sonora_control STATIC
   src/plugin_scanner_wine.cpp
   src/plugin_scan_files.cpp
   src/descriptor_hints.cpp
+  src/insert_shape.cpp
+  src/insert_width_refusal.cpp
+  src/chain_width_walk.cpp
   src/descriptor_layout.cpp
   src/plugin_catalog_cache.cpp
   src/plugin_block_list.cpp
@@ -518,6 +522,10 @@ if(UNIX)
   # catalog sent, plugin.rescan refused during a take.
   # native.editors: the descriptor hints of a Sonora bundle into the catalog,
   # and the telemetry frame built from the catalog's declaration (ADR-0057).
+  # ADR-0367: the widen hint, the refusal at the slot's width, the report.
+  add_executable(test_insert_width tests/test_insert_width.cpp)
+  target_link_libraries(test_insert_width PRIVATE sonora_control)
+  add_test(NAME insert_width COMMAND test_insert_width)
   add_executable(test_descriptor_hints tests/test_descriptor_hints.cpp)
   target_link_libraries(test_descriptor_hints PRIVATE sonora_control)
   add_test(NAME descriptor_hints COMMAND test_descriptor_hints)

@@ -13,4 +13,4 @@ set_property(TEST native_reverb APPEND PROPERTY LABELS slow)  # appended: TIMING
 
 # The LV2 and VST3 bundles, stereo and mono, through N1's format layer.
 sonora_native_plugin(reverb FACTORY make_reverb DISPLAY "AS Reverb" UID SNrv MONO_UID SMrv
-  LV2_CATEGORY "lv2:ReverbPlugin" VST3_CATEGORIES "Fx|Reverb" TELEMETRY)
+  LV2_CATEGORY "lv2:ReverbPlugin" VST3_CATEGORIES "Fx|Reverb" TELEMETRY WIDEN)

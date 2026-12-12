@@ -377,6 +377,7 @@ Session::Session(SessionConfig cfg)
     track_auto_last_.reset(new uint8_t[tracks + 1]());
     track_ramp_.reset(new uint8_t[tracks + 1]());
     snap_row_.reset(new uint8_t[tracks + 1]());
+    track_wide_.reset(new uint8_t[tracks + 1]());
     track_open_last_.reset(new float[tracks + 1]());
     auto_level_.reset(new float[tracks + 1]());
     auto_pan_.reset(new float[tracks + 1]());
@@ -1245,6 +1246,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         plan_valid_ = plan_in_bounds(*plan);
         adopt_param_order(*plan);
         adopt_graph_plan(*plan);
+        adopt_track_widths(*plan);
         follow_track_owners(*plan);
         if (plan_valid_) {
             edge_ramps_.adopt(*plan, delay_lines_);
@@ -1516,7 +1518,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         const float pan = v.pan;
         float l = 0.0f;
         float r = 0.0f;
-        pan_gains(pan, tracks_[e]->channels() >= 2, plan->pan_exponent, l, r);
+        track_pan_gains(e, pan, plan->pan_exponent, l, r);
         track_target_[2 * e] = g * l;
         track_target_[2 * e + 1] = g * r;
         track_open_[e] = open ? 1.0f : 0.0f;
@@ -1796,6 +1798,19 @@ void Session::capture(const backend::AudioBlock& block, bool recording, uint32_t
             window = kNoWindow;
         }
     }
+}
+
+float Session::wide_trim(std::size_t e, float exponent) const noexcept SONORA_RT {
+    // ADR-0367: a widened mono track keeps the mono pan law's centre level,
+    // so adding a level-neutral widening insert does not add 3 dB a side.
+    return tracks_[e]->channels() < 2 && track_wide_[e] != 0 ? std::pow(0.5f, exponent) : 1.0f;
+}
+
+void Session::track_pan_gains(std::size_t e, float pan, float exponent, float& l, float& r) const noexcept SONORA_RT {
+    pan_gains(pan, pans_stereo(e), exponent, l, r);
+    const float trim = wide_trim(e, exponent);
+    l *= trim;
+    r *= trim;
 }
 
 void Session::adopt_param_order(const PlaybackPlan& plan) noexcept SONORA_RT {
@@ -2083,7 +2098,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 const PlanTrack& pt = plan.tracks[node.track];
                 // The chain's output is its latency late: the lanes follow
                 // the audio they scale (ADR-0027 §2).
-                apply_track_fader(plan, pt, pt.channels >= 2, in, out, n, from,
+                apply_track_fader(plan, pt, plan_track_out(pt) >= 2, in, out, n, from,
                                   chain_lag(plan, chain));
                 track_meters_[pt.engine_track].process(out, n);
                 monitor_tap_.feed(TapSource::Track, pt.engine_track, out, n);
@@ -2107,7 +2122,12 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                     const bool from_track = src.kind != NodeKind::AuxSum &&
                                             !(src.kind == NodeKind::InsertChain &&
                                               src.strip != ChainStrip::Track);
-                    const bool mono = from_track && plan.tracks[src.track].channels < 2;
+                    // After a widening insert the send reads both sides
+                    // (ADR-0367); before the chain, the track's own width.
+                    const uint16_t width = src.kind == NodeKind::InsertChain
+                                               ? node_out_channels(src)
+                                               : plan.tracks[src.track].channels;
+                    const bool mono = from_track && width < 2;
                     // A chain's output is its latency late, as for the
                     // fader after it.
                     const uint32_t lag =
@@ -2561,8 +2581,8 @@ const Session::LaneGrid& Session::lane_grid(const PlaybackPlan& plan, const Plan
         g.gain = auto_gain_of_db(lane_param(plan, pt, e, kAutoVolume, t));
     }
     if ((missing & (1u << kAutoPan)) != 0) {
-        pan_gains(lane_param(plan, pt, e, kAutoPan, t), tracks_[e]->channels() >= 2,
-                  plan.pan_exponent, g.pan_l, g.pan_r);
+        track_pan_gains(e, lane_param(plan, pt, e, kAutoPan, t), plan.pan_exponent, g.pan_l,
+                  g.pan_r);
     }
     g.have = static_cast<uint8_t>(g.have | missing);
     return g;
@@ -2582,7 +2602,7 @@ void Session::auto_gains(const PlaybackPlan& plan, const PlanTrack& pt, uint32_t
         l = g.pan_l;
         r = g.pan_r;
     } else {
-        pan_gains(auto_pan_[e], tracks_[e]->channels() >= 2, plan.pan_exponent, l, r);
+        track_pan_gains(e, auto_pan_[e], plan.pan_exponent, l, r);
     }
     l *= level;
     r *= level;
@@ -2599,7 +2619,7 @@ void Session::auto_gains_fresh(const PlaybackPlan& plan, const PlanTrack& pt, ui
     if ((flags & (1u << kAutoPan)) != 0) pan = lane_param(plan, pt, e, kAutoPan, t);
     // The pan law as the static fader takes it, so a flat lane plays what
     // the same fader would.
-    pan_gains(pan, tracks_[e]->channels() >= 2, plan.pan_exponent, l, r);
+    track_pan_gains(e, pan, plan.pan_exponent, l, r);
     l *= level;
     r *= level;
 }
@@ -2881,7 +2901,12 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
                 break;
             case NodeKind::InsertChain:
                 // The signal, and a keyed chain's key when its bus exists.
-                if (node.key_channels > node.channels) return false;
+                // ADR-0367: one plane widened to two, nothing else; the key
+                // is as wide as the chain at its keyed insert.
+                if (node.out_channels > 2 || (node.out_channels != 0 && node.out_channels < node.channels)) {
+                    return false;
+                }
+                if (node.key_channels > node_out_channels(node)) return false;
                 if (node.input_edge_count != 1 && (node.input_edge_count != 2 || node.key_channels == 0)) {
                     return false;
                 }
@@ -3081,7 +3106,7 @@ void Session::send_lane_gains_fresh(const PlaybackPlan& plan, const PlanTrack& p
         fader = auto_gain_of_db(lane_param(plan, pt, e, kAutoVolume, t));
     }
     if ((sl.bits & (1u << kAutoPan)) != 0) pan = lane_param(plan, pt, e, kAutoPan, t);
-    pan_gains(pan, tracks_[e]->channels() >= 2, plan.pan_exponent, l, r);
+    track_pan_gains(e, pan, plan.pan_exponent, l, r);
     l *= fader;
     r *= fader;
 }
@@ -3111,8 +3136,7 @@ void Session::sum_send(const PlaybackPlan& plan, const PlanEdge& edge, bool mono
         float sl_l = 0.0f;
         float sl_r = 0.0f;
         if ((sl.bits & (1u << kAutoPan)) == 0) {
-            pan_gains(sl.pan, tracks_[pt.engine_track]->channels() >= 2, plan.pan_exponent, sl_l,
-                      sl_r);
+            track_pan_gains(pt.engine_track, sl.pan, plan.pan_exponent, sl_l, sl_r);
         }
         int64_t grid = -1;
         float c0l = 0.0f;
@@ -3296,7 +3320,7 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
             vca = track_vca_[strip];
             fader = track_level_[strip];
             strip_pan = track_pan_[strip];
-            stereo = tracks_[strip]->channels() >= 2;
+            stereo = pans_stereo(strip);
         } else {
             const uint32_t b = strip - tracks_n;
             open = aux_open_[b];
@@ -3309,6 +3333,10 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
         float l = 0.0f;
         float r = 0.0f;
         pan_gains(follow ? strip_pan : own_pan, stereo, plan.pan_exponent, l, r);
+        if (strip < tracks_n) {
+            l *= wide_trim(strip, plan.pan_exponent);
+            r *= wide_trim(strip, plan.pan_exponent);
+        }
         send_target_[2 * k] = g * l;
         send_target_[2 * k + 1] = g * r;
         const bool fresh = send_stamp_[k] + 1 < callbacks_ || send_dest_[k] != dest;

@@ -341,6 +341,10 @@ public:
 
     struct StartOptions {
         uint32_t channels = 1;
+        // ADR-0367: output planes (0: channels) and 1 + the insert that
+        // widens the chain (0: none).
+        uint32_t out_channels = 0;
+        uint32_t widening = 0;
         // Override what the scan says, for the refusal of a mismatch.
         int param_delta = 0;
         // Applied to the header before the host starts (incompatible).
@@ -396,7 +400,8 @@ public:
         }
         // The engine's own copy: plane and table addresses never come from
         // the region.
-        layout_ = plugin::make_layout(o.channels, kMaxFrames, map_.param_slots);
+        layout_ = plugin::make_layout(o.channels, o.out_channels != 0 ? o.out_channels : o.channels, kMaxFrames,
+                                      map_.param_slots);
         std::string err;
         if (!create_region(layout_.region_size, region_, err)) {
             std::printf("  cannot create the channel: %s\n", err.c_str());
@@ -410,7 +415,8 @@ public:
             std::printf("  the channel region is pre-touched but NOT locked (%s): it can be reclaimed\n",
                         err.c_str());
         }
-        h = plugin::init_header(region_.base, layout_, a.rate, kBlock, uint32_t(uris.size()), counts.data(), 70);
+        h = plugin::init_header(region_.base, layout_, a.rate, kBlock, uint32_t(uris.size()), counts.data(), 70,
+                                o.widening);
         table_ = plugin::value_table(region_.base, layout_);
         // Seeded from the store before the host starts, so it instantiates
         // with these values and reports the latency they give.
@@ -801,7 +807,7 @@ public:
     // Returns the NaN/Inf count, which the caller treats as a miss.
     uint32_t read_output(float* const* out, uint32_t frames) {
         uint32_t bad = 0;
-        for (uint32_t c = 0; c < layout_.channels; ++c)
+        for (uint32_t c = 0; c < layout_.out_channels; ++c)
             bad += plugin::collect_output(out[c], plugin::output_plane(region_.base, layout_, c), frames);
         nonfinite_collected_ += bad;
         return bad;
@@ -1151,6 +1157,125 @@ int scenario_gain(const Args& a) {
         check(exact && seen_before >= 3 && seen_after >= 3, what);
     }
     if (a.pacing) check(dropped * 20 < total, "fewer than 5 % of blocks dropped");
+    return 0;
+}
+
+// ADR-0367: a mono chain made stereo by its second insert. A mono plugin
+// before it (crash, passing through), the 1-in/2-out spread, and the mono
+// plugin again after it, run once per side: left is the input, right its
+// negation, sample for sample.
+int scenario_widen(const Args& a) {
+    const std::vector<std::string> chain{"urn:sonora:test#crash", "urn:sonora:test#spread", "urn:sonora:test#crash"};
+    Clock clock;
+    if (!clock.create(wake_of(a))) return 1;
+    std::printf("widen: %s, 1 channel in, 2 out\n", join(chain, ',').c_str());
+    Host host;
+    Host::StartOptions o;
+    o.channels = 1;
+    o.out_channels = 2;
+    o.widening = 2;
+    if (int r = start_ready(host, a, clock, chain, o)) return r;
+    check(host.h->instances[0].replicas.load() == 1, "the mono insert before the widening one runs once");
+    check(host.h->instances[2].replicas.load() == 2, "the mono insert after it runs once per side");
+    Signal sig(1);
+    std::vector<std::vector<float>> obuf(2, std::vector<float>(kMaxFrames));
+    float* const out[2] = {obuf[0].data(), obuf[1].data()};
+    const uint64_t total = 200;
+    std::vector<std::vector<float>> sent(total, std::vector<float>(kBlock));
+    uint64_t collected = 0, wrong = 0;
+    const LoopStats st = run_periodic(clock, total, [&](uint64_t i) {
+        sig.sine(i, 997.0, 0.1f);
+        std::copy(sig.buf[0].begin(), sig.buf[0].begin() + kBlock, sent[i].begin());
+        const int64_t from = host.run(sig.in.data(), out, kBlock, i);
+        if (from < 0) return true;
+        ++collected;
+        for (uint32_t s = 0; s < kBlock; ++s) {
+            const float x = sent[std::size_t(from)][s];
+            if (out[0][s] != x || out[1][s] != -x) {
+                ++wrong;
+                break;
+            }
+        }
+        return true;
+    });
+    report_loop(st);
+    check(collected * 2 > total, "most blocks came back from the widened chain");
+    check(collected > 0 && wrong == 0, "left is the mono input and right its negation, block for block");
+    return 0;
+}
+
+// ADR-0367, the other shapes. The mono signal on a widened chain whose
+// widening insert is `chain[widening - 1]`, `right` the gain right is of
+// left (the input): -1 for spread, +1 for a stereo plugin fed twice.
+// `bypass`: that insert bypassed from the start, both sides dry.
+int widen_loop(const Args& a, const std::vector<std::string>& chain, uint32_t widening, float right,
+               bool bypass, const char* what) {
+    Clock clock;
+    if (!clock.create(wake_of(a))) return 1;
+    std::printf("%s: %s, 1 channel in, 2 out\n", what, join(chain, ',').c_str());
+    Host host;
+    Host::StartOptions o;
+    o.channels = 1;
+    o.out_channels = 2;
+    o.widening = widening;
+    if (int r = start_ready(host, a, clock, chain, o)) return r;
+    if (bypass) host.h->bypass[widening - 1].store(1.0f);
+    Signal sig(1);
+    std::vector<std::vector<float>> obuf(2, std::vector<float>(kMaxFrames));
+    float* const out[2] = {obuf[0].data(), obuf[1].data()};
+    const uint64_t total = 200;
+    std::vector<std::vector<float>> sent(total, std::vector<float>(kBlock));
+    uint64_t collected = 0, wrong = 0;
+    const LoopStats st = run_periodic(clock, total, [&](uint64_t i) {
+        sig.sine(i, 997.0, 0.1f);
+        std::copy(sig.buf[0].begin(), sig.buf[0].begin() + kBlock, sent[i].begin());
+        const int64_t from = host.run(sig.in.data(), out, kBlock, i);
+        // The bypass crossfades in over the first blocks; judged after.
+        if (from < 0 || (bypass && i < total / 2)) return true;
+        ++collected;
+        for (uint32_t s = 0; s < kBlock; ++s) {
+            const float x = sent[std::size_t(from)][s];
+            if (out[0][s] != x || out[1][s] != right * x) {
+                ++wrong;
+                break;
+            }
+        }
+        return true;
+    });
+    report_loop(st);
+    check(collected > 0 && wrong == 0, "both sides as expected, block for block");
+    return 0;
+}
+
+// A stereo plugin the engine names as the widening insert: fed the mono
+// signal on both inputs, so a pass-through leaves left equal to right.
+int scenario_widen_dual(const Args& a) {
+    return widen_loop(a, {"urn:sonora:test#pair"}, 1, 1.0f, false, "widen-dual");
+}
+
+// A bypassed widening insert keeps the chain stereo: both sides dry.
+int scenario_widen_bypass(const Args& a) {
+    return widen_loop(a, {"urn:sonora:test#spread"}, 1, 1.0f, true, "widen-bypass");
+}
+
+// A second 1-in/2-out insert after the widening one: the chain is stereo
+// there, and the host refuses it as a channel mismatch, naming it.
+int scenario_widen_second(const Args& a) {
+    const std::vector<std::string> chain{"urn:sonora:test#spread", "urn:sonora:test#spread"};
+    Clock clock;
+    if (!clock.create(wake_of(a))) return 1;
+    std::printf("widen-second: %s\n", join(chain, ',').c_str());
+    Host host;
+    Host::StartOptions o;
+    o.channels = 1;
+    o.out_channels = 2;
+    o.widening = 1;
+    if (!host.start(a, clock, chain, o)) return 1;
+    const plugin::HostState s = host.wait_ready(30'000'000'000ull);
+    const auto reason = static_cast<plugin::Refusal>(host.h->refusal.load());
+    check(s != plugin::HostState::Ready, "the chain does not start");
+    check(reason == plugin::Refusal::ChannelMismatch, "refused as a channel mismatch");
+    check(plugin::checked_instance(host.h->refusal_instance.load(), 2) == 1, "naming the second insert");
     return 0;
 }
 
@@ -3940,6 +4065,10 @@ int main(int argc, char** argv) {
 
     int r = 2;
     if (a.scenario == "gain") r = scenario_gain(a);
+    else if (a.scenario == "widen") r = scenario_widen(a);
+    else if (a.scenario == "widen-dual") r = scenario_widen_dual(a);
+    else if (a.scenario == "widen-bypass") r = scenario_widen_bypass(a);
+    else if (a.scenario == "widen-second") r = scenario_widen_second(a);
     else if (a.scenario == "latency") r = scenario_latency(a);
     else if (a.scenario == "latency_change") r = scenario_latency_change(a);
     else if (a.scenario == "crash") r = scenario_crash(a);

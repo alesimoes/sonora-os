@@ -2,26 +2,17 @@
 // The scan worker: the catalog it publishes (record -> wire entry, the
 // published snapshot, results stored) (plugin_scanner.h).
 #include "plugin_scanner_worker.h"
+#include "sonora/insert_shape.h"
 
 namespace sonora {
 
 uint16_t catalog_channels(uint32_t in, uint32_t out) {
     if (in == out && (in == 1 || in == 2)) return 2;
+    // Mono in, stereo out: runs only on a mono chain it widens (ADR-0367).
+    if (in == 1 && out == 2) return 1;
     if (in == out && in > 0) return uint16_t(std::min<uint32_t>(in, 64));
     return uint16_t(std::max<uint32_t>(1, std::min<uint32_t>(std::max(in, out), 64)));
 }
-
-namespace {
-
-// A Sonora native bundle carries descriptor.json (plugins/native/format): at
-// the top of an LV2 bundle, in Contents/Resources of a VST3 one.
-std::string bundle_descriptor(const std::string& bundle, bool vst3) {
-    namespace fs = std::filesystem;
-    const fs::path base(bundle);
-    return read_file((vst3 ? base / "Contents" / "Resources" / "descriptor.json" : base / "descriptor.json").string());
-}
-
-}  // namespace
 
 api::PluginInfo catalog_entry(const pr::Record& r, std::vector<api::PluginFileSlotInfo>* files) {
     api::PluginInfo p;
@@ -63,7 +54,10 @@ api::PluginInfo catalog_entry(const pr::Record& r, std::vector<api::PluginFileSl
     if (r.ok() && !r.bundle.empty()) {
         const std::string descriptor = bundle_descriptor(r.bundle, vst3);
         if (!descriptor.empty()) apply_descriptor_hints(p, descriptor, files);
+        p.widen = descriptor_widen_hint(descriptor);
     }
+    // ADR-0367: by its ports, or a stereo one its descriptor declares.
+    p.widen = api::shape_widens(api::InsertShape{p.inputs, p.outputs, p.widen});
     return p;
 }
 

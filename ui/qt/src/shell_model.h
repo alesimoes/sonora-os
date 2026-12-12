@@ -80,6 +80,8 @@ class ShellModel : public QObject {
     Q_PROPERTY(bool stale READ stale NOTIFY transportChanged)
     Q_PROPERTY(QString healthText READ healthText NOTIFY transportChanged)
     Q_PROPERTY(QList<bool> armed READ armed NOTIFY tracksChanged)
+    // Per track: an insert widened this mono track; it plays stereo (ADR-0367).
+    Q_PROPERTY(QList<bool> stereoOut READ stereoOut NOTIFY tracksChanged)
     Q_PROPERTY(bool engineAlive READ engineAlive NOTIFY engineAliveChanged)
     // While the engine is not alive, why the link is down if the backend
     // knows (EngineAdapter::link_error), capitalised: the version refusal
@@ -288,6 +290,7 @@ public:
     bool stale() const { return stale_; }
     QString healthText() const { return health_text_; }
     QList<bool> armed() const { return armed_; }
+    QList<bool> stereoOut() const { return stereo_out_; }
     bool engineAlive() const { return alive_; }
     QString linkErrorText() const { return link_error_; }
     QString statusText() const { return status_; }
@@ -644,6 +647,7 @@ private:
     bool stale_ = false;
     QString health_text_;
     QList<bool> armed_;
+    QList<bool> stereo_out_;
     bool alive_ = false;
     QString link_error_;
     QString status_;

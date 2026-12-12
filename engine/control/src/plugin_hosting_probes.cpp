@@ -4,6 +4,7 @@
 // document asks of a strip.
 #include "sonora/plugin_hosting.h"
 #include "plugin_hosting_internal.h"
+#include "sonora/chain_width_walk.h"
 
 #include <algorithm>
 #include <atomic>
@@ -120,30 +121,62 @@ bool PluginHosting::probe_answer_for_test(const std::string& host_id, std::vecto
 
 // ---- the document
 
+// The chain walked insert by insert at its running width (ADR-0367,
+// api/chain_width.h): each probe is asked at the width its slot runs at, a
+// widening insert at its own channels, and a refused or missing insert
+// leaves the width as it was. A probe still running ends the walk: what
+// follows depends on its answer.
 bool PluginHosting::desired_spec(const model::TrackEdit& track, const model::Snapshot& doc, Chain& c) {
     (void)doc;
     c.missing.clear();
     c.refused.clear();
-    bool complete = true;
+    c.run_channels.clear();
+    c.widening = 0;
     std::vector<const model::Insert*> active;
     for (const model::Insert& in : track.inserts)
         if (in.active) active.push_back(&in);
     std::sort(active.begin(), active.end(), [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
-    for (const model::Insert* in : active) {
-        Probe* p = probe_for(in->plugin, track.channels);
+    // The shared walk (chain_width_walk.h); an insert a host refused is out
+    // of the chain as a refused probe would be, and widens nothing.
+    const WidthWalk walk = walk_chain_width(track.channels, active, [&](const model::Insert& in, uint16_t w) {
+        const Probe* p = probe_for(in.plugin, w);
+        WalkProbe out;
+        out.shape = p->shape;
+        out.reason = p->reason;
         switch (p->state) {
             case Probe::State::Queued:
-            case Probe::State::Running: complete = false; break;
-            case Probe::State::Missing: c.missing[in->id] = where(track, *in) + " is not installed"; break;
-            case Probe::State::Refused:
-                c.refused[in->id] = where(track, *in) + " was refused: " + p->reason;
-                break;
+            case Probe::State::Running: out.state = WalkProbe::State::Pending; break;
+            case Probe::State::Missing: out.state = WalkProbe::State::Missing; break;
+            case Probe::State::Refused: out.state = WalkProbe::State::Refused; break;
             case Probe::State::Ok:
-                if (auto it = c.host_refused.find(in->id); it != c.host_refused.end()) c.refused[in->id] = it->second;
+                out.state = c.host_refused.count(in.id) != 0 ? WalkProbe::State::Refused : WalkProbe::State::Ok;
                 break;
         }
+        return out;
+    });
+    if (!walk.complete) return false;
+    for (const WalkStep& st : walk.steps) {
+        const model::Insert* in = *std::find_if(active.begin(), active.end(),
+                                                [&](const model::Insert* i) { return i->id == st.insert; });
+        if (st.outcome == WalkStep::Outcome::Run) {
+            c.run_channels[st.insert] = st.channels;
+        } else if (st.outcome == WalkStep::Outcome::Missing) {
+            c.missing[st.insert] = where(track, *in) + " is not installed";
+        } else if (const auto h = c.host_refused.find(st.insert);
+                   st.outcome == WalkStep::Outcome::Refused && h != c.host_refused.end()) {
+            c.refused[st.insert] = h->second;
+        } else {
+            c.refused[st.insert] = walk_refusal(st, where(track, *in));
+        }
     }
-    return complete;
+    c.widening = walk.widening;
+    c.out_channels = walk.out_channels;
+    return true;
+}
+
+uint16_t PluginHosting::run_channels_of(const Chain& c, model::Id insert) {
+    const auto it = c.run_channels.find(insert);
+    return it == c.run_channels.end() ? c.channels : it->second;
 }
 
 }  // namespace sonora

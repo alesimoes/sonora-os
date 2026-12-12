@@ -70,6 +70,9 @@ struct PluginClient::Node {
     float* last = nullptr;       // [max_chain_channels]: the last sample played
     float* fade_from = nullptr;  // [max_chain_channels]: where the fade-out started
     uint32_t fade_pos = kFadeFrames;
+    // How many planes `last` holds: a chain that first widens (ADR-0367)
+    // reads its right side from the left, not from a stale value.
+    uint32_t last_planes = 0;
     bool playing = false;  // the last block played was the chain's output
     uint32_t bound_slot = kNoSlot;
     uint32_t bound_generation = 0;

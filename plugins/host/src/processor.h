@@ -85,6 +85,14 @@ struct ChainConfig {
     uint32_t max_frames = 1024;
     uint32_t block_frames = 128;
     uint32_t channels = 1;
+    // The chain's output channels (ADR-0367): 0 or `channels` for a chain
+    // that stays as wide as it came in; 2 on a 1-channel chain that a
+    // widening insert makes stereo (Chain's width walk). Handed to one
+    // instance, 2 with `channels` 1 asks for mono in and stereo out.
+    uint32_t out_channels = 0;
+    // The chain index of the insert that widens it, -1 for none; with
+    // out_channels 2 the chain refuses itself if that insert does not.
+    int32_t widen_at = -1;
     // Key channels beside the signal (host --sidechain): every plugin with a
     // key input reads them, channel k of its key from channel k, a mono key
     // feeding every channel. 0: no key; a key input reads the plugin's own
@@ -102,6 +110,29 @@ struct ChainConfig {
     // the run that asked. Known before Load, so nothing is set up twice.
     bool offline = false;
 };
+
+// ADR-0367: the chain's width from the validated channel header. `widening`
+// is header.widening_instance (1 + the insert that makes a mono chain
+// stereo, 0 for none), `out_planes` the layout's output planes. False, with
+// `error`, for a header no engine writes.
+inline bool apply_widening(ChainConfig& cfg, uint32_t widening, uint32_t out_planes, std::size_t inserts,
+                           std::string& error) {
+    if (widening != 0) {
+        if (cfg.channels != 1 || out_planes != 2 || widening > inserts) {
+            error = "insert " + std::to_string(widening) + " cannot widen a chain of " +
+                    std::to_string(cfg.channels) + " channel(s) into " + std::to_string(out_planes);
+            return false;
+        }
+        cfg.out_channels = 2;
+        cfg.widen_at = int32_t(widening - 1);
+        return true;
+    }
+    if (out_planes < cfg.channels) {
+        error = std::to_string(out_planes) + " output planes for " + std::to_string(cfg.channels) + " channels";
+        return false;
+    }
+    return true;
+}
 
 struct ChainError {
     plugin::Refusal reason = plugin::Refusal::None;

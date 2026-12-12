@@ -75,6 +75,7 @@ struct TrackSnapshot {
     bool input_monitor() const { return (flags & kTrackInputMonitor) != 0; }
     bool input_connected() const { return (flags & kTrackInputConnected) != 0; }
     bool compensation_short() const { return (flags & kTrackCompensationShort) != 0; }
+    bool stereo_out() const { return (flags & kTrackStereoOut) != 0; }
 };
 
 // An aux bus's return (layout 10, ADR-0244).

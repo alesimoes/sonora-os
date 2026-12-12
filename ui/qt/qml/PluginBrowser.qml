@@ -327,6 +327,7 @@ Item {
                               right: favourite.left; rightMargin: Theme.space2 }
                     elide: Text.ElideRight
                     text: row.modelData.format + " \u00b7 " + row.modelData.channels
+                          + (row.modelData.widens ? " \u00b7 M>S" : "")
                           + (row.modelData.host.length > 0 ? " \u00b7 " + row.modelData.host : "")
                     color: Theme.textSecondary
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }

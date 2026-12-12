@@ -613,6 +613,11 @@ int probe(const Options& o) {
     ChainConfig cfg;
     cfg.channels = o.channels ? o.channels : (info.audio_in == info.audio_out && info.audio_in ? info.audio_in : 1);
     r.channels = cfg.channels;
+    // Mono in, stereo out at 1 channel: what a mono track runs it as (ADR-0367).
+    if (cfg.channels == 1 && info.audio_in == 1 && info.audio_out == 2) {
+        cfg.out_channels = 2;
+        cfg.widen_at = 0;
+    }
     // mapPath and freePath, as a chain is given them; no folders, no makePath.
     StatePaths no_folders("", "");
     Chain chain(catalog, cfg);
@@ -1302,6 +1307,11 @@ int serve(const Options& o) {
     }
     cfg.channels = layout.channels - spec.sidechain;
     cfg.sidechain_channels = spec.sidechain;
+    // ADR-0367: read once here with the rest of the validated header.
+    if (std::string why; !apply_widening(cfg, h.widening_instance, layout.out_channels, spec.ids.size(), why)) {
+        std::fprintf(stderr, "sonora-plugin-host: %s\n", why.c_str());
+        return plugin::kHostExitUsage;
+    }
     const int rt_priority = h.host_rt_priority;
     // Before the chain, so they outlive every plugin that holds a feature.
     std::vector<std::unique_ptr<StatePaths>> paths;
@@ -1400,10 +1410,11 @@ int serve(const Options& o) {
 
     // Signal and key in, signal out. The key channels' output planes are
     // never written: the engine zeroed the region.
+    const uint32_t out_planes = cfg.out_channels != 0 ? cfg.out_channels : cfg.channels;
     s.in.resize(layout.channels);
-    s.out.resize(cfg.channels);
+    s.out.resize(out_planes);
     for (uint32_t c = 0; c < layout.channels; ++c) s.in[c] = plugin::input_plane(region.base, layout, c);
-    for (uint32_t c = 0; c < cfg.channels; ++c) s.out[c] = plugin::output_plane(region.base, layout, c);
+    for (uint32_t c = 0; c < out_planes; ++c) s.out[c] = plugin::output_plane(region.base, layout, c);
 
     // Every plugin runs on a thread of its own from here on. This thread,
     // which created them, stays their main thread: VST3 allows some calls

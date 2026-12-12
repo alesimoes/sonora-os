@@ -252,6 +252,7 @@ bool PluginHosting::resolve_tail(model::Id strip, ChainBinding& b) {
     b.prev_channel_slot = it->second.slot;
     b.prev_channel_generation = it->second.generation;
     b.node_state = it->second.node;
+    b.out_channels = it->second.out_channels;
     it->second.named = true;
     return true;
 }
@@ -297,6 +298,7 @@ void PluginHosting::drop_chain(Chain& c, bool play_out) {
         t.slot = old.channel_slot;
         t.generation = old.channel_generation;
         t.node = old.node_state;
+        t.out_channels = uint16_t(old.out_channels);
         tails_[c.track] = t;
     }
     fail_state_requests(c.track, "its chain was removed or rebuilt before it answered");

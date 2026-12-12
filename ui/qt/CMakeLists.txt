@@ -1020,6 +1020,12 @@ target_compile_definitions(test_ui_plugin_groups PRIVATE
   SONORA_NATIVE_PLUGINS_DIR="${PROJECT_SOURCE_DIR}/plugins/native")
 add_test(NAME ui_plugin_groups COMMAND test_ui_plugin_groups)
 # Inserts on the aux returns and the Master, the returns' meters (ADR-0244).
+# ADR-0367: a mono strip a widening insert makes stereo, and back.
+add_executable(test_ui_widened_strip tests/test_widened_strip.cpp)
+target_link_libraries(test_ui_widened_strip PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_widened_strip COMMAND test_ui_widened_strip)
+set_tests_properties(ui_widened_strip PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 add_executable(test_ui_aux_inserts tests/test_aux_inserts.cpp)
 target_link_libraries(test_ui_aux_inserts PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_aux_inserts COMMAND test_ui_aux_inserts)

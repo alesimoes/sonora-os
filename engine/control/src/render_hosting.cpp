@@ -9,6 +9,8 @@
 #include <sstream>
 #include <utility>
 
+#include "sonora/chain_width_walk.h"
+#include "sonora/insert_shape.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/plugin/host_control.h"
 
@@ -75,18 +77,39 @@ bool RenderHosting::plan_chain(const model::TrackEdit& track, const model::Snaps
     // Reconfiguring values (a limiter's look-ahead, an EQ's phase mode) take
     // effect only at activation, and a host can hand them over only in a block.
     spec.load_flags = plugin::control::kLoadReactivate;
-    for (const model::Insert* in : active) {
+    // The live hosting's width walk (ADR-0367), so a bounce plays what the
+    // session plays: each insert asked at its slot's width, a widening one
+    // at its own channels.
+    const auto record = [&](const model::Insert& in, uint16_t w) {
+        return env_.record ? env_.record(render_host_id(in.plugin), w) : nullptr;
+    };
+    const WidthWalk walk = walk_chain_width(track.channels, active, [&](const model::Insert& in, uint16_t w) {
+        WalkProbe out;
+        const plugin::probe::Record* r = record(in, w);
+        if (r == nullptr || r->outcome == plugin::probe::Outcome::NotInstalled) {
+            out.state = WalkProbe::State::Missing;
+            return out;
+        }
+        out.shape = record_shape(*r);
+        out.state = r->ok() ? WalkProbe::State::Ok : WalkProbe::State::Refused;
+        out.reason = r->reason;
+        return out;
+    });
+    for (std::size_t i = 0; i < walk.steps.size(); ++i) {
+        const WalkStep& st = walk.steps[i];
+        const model::Insert* in = active[i];
         const std::string name = plugin_name(in->plugin);
         const std::string where = "plug-in '" + name + "' on '" + chain.track_name + "'";
-        const plugin::probe::Record* r = env_.record ? env_.record(render_host_id(in->plugin), track.channels) : nullptr;
-        if (r == nullptr || r->outcome == plugin::probe::Outcome::NotInstalled) {
-            error = "offline bounce cannot start: " + where + " is not installed";
+        if (st.outcome != WalkStep::Outcome::Run) {
+            error = "offline bounce cannot start: " + walk_refusal(st, where);
             return false;
         }
-        if (!r->ok()) {
-            error = "offline bounce cannot start: " + where + " was refused: " + r->reason;
-            return false;
+        const plugin::probe::Record* r = record(*in, st.channels);
+        if (in->id == walk.widening) {
+            spec.out_channels = 2;
+            spec.widening_instance = uint32_t(spec.plugins.size()) + 1;
         }
+        const uint16_t w = st.channels;
         std::vector<float> values;
         for (const plugin::probe::Param& p : r->params) values.push_back(p.default_value);
         const model::InsertMix* m = snapshot.mix.find_insert(in->id);
@@ -110,8 +133,7 @@ bool RenderHosting::plan_chain(const model::TrackEdit& track, const model::Snaps
         spec.bypass.push_back(m != nullptr && m->bypass ? 1.f : 0.f);
         spec.states.push_back(std::move(state));
         // Only a track's chain is keyed (key_edges.cpp), with its own width.
-        if (in->key_bus != 0 && track.id != model::kMasterChain && !track.playlists.empty())
-            spec.key_channels = track.channels;
+        if (in->key_bus != 0 && track.id != model::kMasterChain && !track.playlists.empty()) spec.key_channels = w;
         chain.inserts.push_back(in->id);
         chain.names.push_back(name);
         chain.records.push_back(r);
@@ -129,6 +151,8 @@ bool RenderHosting::start(const model::Snapshot& snapshot, const std::string& se
         Chain chain;
         plugin_client::ChainSpec spec;
         if (!plan_chain(*strip, snapshot, dir, chain, spec, error)) return false;
+        chain.out_channels = uint16_t(spec.out_channels != 0 ? spec.out_channels : spec.channels);
+        chain.key_channels = uint16_t(spec.key_channels);
         std::string why;
         chain.host = factory_.spawn(spec, why);
         if (!chain.host) {
@@ -207,6 +231,8 @@ void RenderHosting::resolve(const model::TrackEdit& track, uint32_t, ChainBindin
     b.param_store = slot;
     b.node_state = slot;
     b.latency_frames = c->latency;
+    b.out_channels = c->out_channels;
+    b.key_channels = c->key_channels;
 }
 
 bool RenderHosting::resolve_lane(const model::TrackEdit& track, model::Id insert, const std::string& key,

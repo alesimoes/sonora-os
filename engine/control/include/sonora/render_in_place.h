@@ -41,6 +41,7 @@ struct RenderOptions;
 
 class Session;
 class PlaybackController;
+struct PlanReport;
 class RenderSolo;
 class TrackTap;
 
@@ -49,6 +50,11 @@ inline constexpr uint32_t kRenderFreezeTailMs = 2000;
 // How long the hosts get to confirm a render-scoped solo (ADR-0087 §4)
 // before the render fails: a host reads its bypass at its next block.
 inline constexpr uint32_t kRenderSoloConfirmMs = 2000;
+
+// ADR-0367: true, with `error`, when the playing plan widens engine track
+// `index`: a print would keep only one side of a stereo chain.
+bool render_width_refused(const PlanReport& report, std::size_t index, const std::string& name,
+                          std::string& error);
 
 struct RenderRequest {
     model::RenderKind kind = model::RenderKind::Freeze;

@@ -80,7 +80,15 @@ int width_rule() {
     CHECK(fits(with({}, 1, 1), 1));
     CHECK(!fits(with({}, 2, 2), 1));
     CHECK(fits(with({}, 2, 2), 2));
-    CHECK(!fits(with({}, 1, 2), 1));   // mono in, stereo out is not offered
+    CHECK(!fits(with({}, 1, 2), 1));   // without the catalog's widen flag
+    // ADR-0367: a widening plug-in is offered to a mono track, never to a
+    // stereo one as a 1-in/2-out plug-in.
+    api::PluginInfo spread = with({}, 1, 2);
+    spread.widen = true;
+    CHECK(fits(spread, 1) && !fits(spread, 2));
+    api::PluginInfo room = with({}, 2, 2);
+    room.widen = true;
+    CHECK(fits(room, 1) && fits(room, 2));
     api::PluginInfo refused = with({}, 1, 1);
     refused.usable = false;
     CHECK(!fits(refused, 1));

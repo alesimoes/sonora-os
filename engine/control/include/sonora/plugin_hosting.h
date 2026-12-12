@@ -374,6 +374,8 @@ private:
     // The chain's spec as the document and the probes describe it now; false
     // while a probe runs.
     bool desired_spec(const model::TrackEdit& track, const model::Snapshot& doc, Chain& c);
+    // The channels desired_spec() runs `insert` at (ADR-0367).
+    static uint16_t run_channels_of(const Chain& c, model::Id insert);
     void start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want);
     // The track's active inserts in slot order, whatever their probes say.
     static std::vector<Member> document_members(const model::TrackEdit& track);
@@ -503,6 +505,7 @@ private:
         uint32_t slot = 0;
         uint32_t generation = 0;
         uint32_t node = 0;
+        uint16_t out_channels = 0;  // what the chain left: 2 when it widened (ADR-0367)
         bool named = false;     // resolve() named it in the plan being built
         uint64_t epoch = 0;     // the first plan that named it; 0: none yet
         uint64_t blocks = 0;    // blocks begun when that plan was first seen playing

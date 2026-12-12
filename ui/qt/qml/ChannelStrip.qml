@@ -95,7 +95,10 @@ Rectangle {
     // right (as the engine's pan_gains treats it), drawn with end marks.
     // Set by the host that knows the track's channel count; 1 until then.
     property int channels: 1
-    readonly property bool stereo: !isBus && channels >= 2
+    // A mono track an insert made stereo (ADR-0367): from the widening
+    // insert on it has two sides, panned by balance as a stereo track.
+    readonly property bool widened: !isBus && channels < 2 && shell.stereoOut[track] === true
+    readonly property bool stereo: !isBus && (channels >= 2 || widened)
     property bool selected: false
     // Null where no insert slots are wired (the shell's routing test).
     property InsertModel inserts: null
@@ -115,7 +118,7 @@ Rectangle {
     readonly property bool soloSafe: !isBus && session.soloSafes[track] === true
     // After the fader a stereo track has a left and a right; a mono track, or
     // the one input before the fader, has one bar.
-    readonly property bool stereoMeter: !isBus && channels >= 2 && mixer !== null
+    readonly property bool stereoMeter: !isBus && (channels >= 2 || widened) && mixer !== null
                                         && mixer.meterPoint === "post"
     readonly property bool inputMonitor: !isBus && session.inputMonitors[track] === true
     // The folder this strip is in, an index or -1, and the VCAs that hold it

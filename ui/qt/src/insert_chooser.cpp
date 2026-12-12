@@ -8,6 +8,7 @@
 #include <utility>
 
 #include "insert_controller.h"
+#include "sonora/api/chain_width.h"
 #include "plugin_format_choice.h"
 #include "plugin_groups.h"
 
@@ -38,7 +39,31 @@ bool matches(const api::PluginInfo& p, const std::string& needle) {
 bool InsertController::listed(const api::PluginInfo& p, int t, bool show_all) const {
     if (show_all) return true;
     const model::TrackEdit* tr = track(t);
-    return tr != nullptr && fits(p, tr->channels);
+    return tr != nullptr && fits_at(p, *tr);
+}
+
+bool InsertController::fits_at(const api::PluginInfo& p, const model::TrackEdit& t) const {
+    if (!p.usable) return false;
+    if (browse_slot_ < 0) return fits(p, t.channels);
+    // The chain before the slot, the insert the slot holds left out (a
+    // replace), then this plug-in: the engine's walk (api/chain_width.h).
+    std::vector<const model::Insert*> before;
+    for (const model::Insert& in : t.inserts)
+        if (in.active && in.slot < browse_slot_) before.push_back(&in);
+    std::sort(before.begin(), before.end(),
+              [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
+    std::vector<api::InsertShape> shapes;
+    for (const model::Insert* in : before) {
+        api::InsertShape s;
+        for (const api::PluginInfo& c : catalog_.plugins)
+            if (static_cast<int>(c.format) == static_cast<int>(in->plugin.format) && c.id == in->plugin.id)
+                s = api::InsertShape{c.inputs, c.outputs, c.widen};
+        shapes.push_back(s);
+    }
+    const api::ChainWidth w = api::chain_width(t.channels, shapes);
+    const uint16_t at = w.widths.empty() ? t.channels : w.widths.back();
+    return api::width_step(t.channels, at, w.widened_at >= 0, api::InsertShape{p.inputs, p.outputs, p.widen}) !=
+           api::WidthStep::Refuse;
 }
 
 std::vector<std::string> InsertController::categories(int t, bool show_all) const {
@@ -101,7 +126,7 @@ std::string InsertController::refusal(int index, int t) const {
     const api::PluginInfo& p = catalog_.plugins[static_cast<std::size_t>(index)];
     const model::TrackEdit* tr = track(t);
     if (tr == nullptr) return "there is no track " + std::to_string(t + 1);
-    if (fits(p, tr->channels)) return {};
+    if (fits_at(p, *tr)) return {};
     if (!p.usable) return p.name + " cannot be used: " + p.refusal;
     return p.name + " is " + channels_word(p.inputs) +
            (p.outputs != p.inputs ? " in, " + channels_word(p.outputs) + " out" : "") + "; " +

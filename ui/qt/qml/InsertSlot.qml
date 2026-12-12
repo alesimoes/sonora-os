@@ -11,6 +11,7 @@
 // right-click for the slot's menu. Drag to another slot or strip to move
 // it there, Alt-drag to copy it (InsertModel, insert_controller.h).
 import QtQuick
+import QtQuick.Controls
 import Sonora
 
 Rectangle {
@@ -86,6 +87,21 @@ Rectangle {
         anchors { left: parent.left; leftMargin: Theme.space1; verticalCenter: parent.verticalCenter }
         width: 6; height: 6; radius: 3
         color: !s.info.active ? Theme.textTertiary : s.info.bypass ? Theme.caution : Theme.input
+    }
+
+    // ADR-0367: this insert makes the mono track stereo.
+    Text {
+        id: widenBadge
+        objectName: "insertWidens_" + s.track + "_" + s.slot
+        visible: s.present && s.info.widens === true
+        anchors { right: parent.right; rightMargin: Theme.space1 + (s.keyCapable ? 18 : 0)
+                  verticalCenter: parent.verticalCenter }
+        text: "M>S"
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textCaption; weight: Font.Bold }
+        HoverHandler { id: widenHover }
+        ToolTip.visible: widenHover.hovered
+        ToolTip.text: "this plugin makes this mono track stereo"
     }
 
     // The state in a letter as well as a colour: B bypassed, a dash inactive.

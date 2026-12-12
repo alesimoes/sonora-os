@@ -7,6 +7,11 @@
 // Beside the signal the chain may carry key channels (sidechain_channels),
 // which every plugin with a key input reads and none writes.
 //
+// A mono chain may be made stereo by one insert (ADR-0367, ChainConfig::
+// widen_at): that insert runs mono in, stereo out when it declares 1 in and
+// 2 out, or as a stereo plugin fed the mono signal on both inputs; every
+// insert after it runs at 2 channels, a mono one replicated.
+//
 // Every audio buffer the plugins see is private to this process and followed
 // by a guard region of canary words. A plugin that writes more than it
 // declared hits the canaries, which is how "declares 2 channels and writes 8"
@@ -42,7 +47,7 @@ public:
 
     // The processing thread. No allocation, no lock, no I/O. `in` is
     // channels + sidechain_channels buffers, the key channels last; `out`
-    // is channels buffers. Every NaN or
+    // is out_channels() buffers. Every NaN or
     // Inf a plugin writes is replaced by 0 before the next plugin sees it and
     // counted against that plugin in report->instances[k].nonfinite_samples.
     // Returns false, with `error` set, when a plugin wrote outside its
@@ -129,6 +134,8 @@ public:
     Processor& processor(std::size_t i) { return *slots_[i]; }
 
     std::size_t size() const { return slots_.size(); }
+    // The chain's output channels: its input's, or 2 for a widened one.
+    uint32_t out_channels() const { return out_channels_; }
     uint32_t instance_latency(std::size_t i) const noexcept SONORA_RT;
     uint32_t total_latency() const noexcept SONORA_RT;
     uint32_t replicas(std::size_t i) const;
@@ -138,6 +145,8 @@ public:
 
 private:
     float* buffer(std::size_t stage, uint32_t channel);
+    std::unique_ptr<Processor> instantiate(const std::string& id, ChainConfig config, std::size_t stage,
+                                           uint32_t in_width, uint32_t out_width, ChainError& error);
     void copy_key(const float* const* in, uint32_t frames) noexcept;
     void fill_canaries(uint32_t frames);
     bool canaries_intact(uint32_t from_frame, uint32_t words) const noexcept;
@@ -164,6 +173,13 @@ private:
     // canaries included. Copied in again before every plugin, so what one
     // plugin writes into its key input is never another's key.
     std::vector<float> key_;
+    // Stage k's width: the chain's input for k = 0, then each slot's output.
+    std::vector<uint32_t> width_;
+    // Per slot: a stereo plugin widening the chain, its input plane 1 a copy
+    // of plane 0 made before it runs.
+    std::vector<uint8_t> dual_;
+    uint32_t out_channels_;
+    uint32_t planes_;  // every stage's planes: the widest the chain gets
     uint32_t key_channels_;
     uint32_t guard_frames_;
     uint32_t stride_;

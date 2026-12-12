@@ -44,6 +44,20 @@ std::string file_safe(std::string name) {
     return name;
 }
 
+}  // namespace
+
+bool render_width_refused(const PlanReport& report, std::size_t index, const std::string& name,
+                          std::string& error) {
+    if (index >= report.track_stereo_out.size() || report.track_stereo_out[index] == 0) return false;
+    {
+        error = name + " is mono and a plug-in on it makes it stereo; a print would keep one side. Bounce or "
+                       "export the track instead, or remove the widening plug-in; nothing was rendered";
+    }
+    return true;
+}
+
+namespace {
+
 const char* tag_of(model::RenderKind k) {
     switch (k) {
         case model::RenderKind::Freeze: return "frz";
@@ -226,6 +240,11 @@ bool RenderInPlace::start(const model::Snapshot& snapshot, const std::string& se
             return false;
         }
     }
+
+    // ADR-0367: a print of a mono track an insert widens would keep one
+    // side; refused until the print can make the track stereo.
+    const PlanReport& report = playback_.playing_report();
+    if (render_width_refused(report, index, track->name, error)) return false;
 
     const uint32_t rate = session_.config().sample_rate;
     auto run = std::make_unique<Run>();

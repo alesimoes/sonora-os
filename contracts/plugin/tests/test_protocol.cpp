@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-// The plugin channel contract, layout version 1 (ADR-0012 §5): every field's
+// The plugin channel contract, layout version 2 (ADR-0012 §5, ADR-0367): every field's
 // offset is pinned, offsets agree with the header, a forged or foreign
 // header is told apart from an incompatible one, the parameter ring and the
 // last-value table follow the block protocol's order (auditor L1, M3), slot
@@ -35,7 +35,7 @@ using namespace sonora::plugin;
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
 #endif
-static_assert(kLayoutVersion == 1, "the asserts below describe layout version 1");
+static_assert(kLayoutVersion == 2, "the asserts below describe layout version 2");
 static_assert(kClockLayoutVersion == 1, "the asserts below describe clock layout version 1");
 
 static_assert(sizeof(ParamChange) == 24, "ParamChange");
@@ -65,7 +65,7 @@ static_assert(offsetof(ChannelHeader, pipeline_depth) == 28, "pipeline_depth");
 static_assert(offsetof(ChannelHeader, instance_count) == 32, "instance_count");
 static_assert(offsetof(ChannelHeader, host_rt_priority) == 36, "host_rt_priority");
 static_assert(offsetof(ChannelHeader, param_slots) == 40, "param_slots");
-static_assert(offsetof(ChannelHeader, reserved0) == 44, "reserved0");
+static_assert(offsetof(ChannelHeader, out_channels) == 44, "out_channels (layout 2)");
 static_assert(offsetof(ChannelHeader, values_offset) == 48, "values_offset");
 static_assert(offsetof(ChannelHeader, input_offset) == 56, "input_offset");
 static_assert(offsetof(ChannelHeader, output_offset) == 64, "output_offset");
@@ -75,7 +75,7 @@ static_assert(offsetof(ChannelHeader, submitted_block) == 192, "submitted_block"
 static_assert(offsetof(ChannelHeader, submitted_frames) == 200, "submitted_frames");
 static_assert(offsetof(ChannelHeader, shutdown) == 204, "shutdown");
 static_assert(offsetof(ChannelHeader, values_seq) == 208, "values_seq");
-static_assert(offsetof(ChannelHeader, reserved1) == 212, "reserved1");
+static_assert(offsetof(ChannelHeader, widening_instance) == 212, "widening_instance (layout 2)");
 static_assert(offsetof(ChannelHeader, bypass) == 216, "bypass");
 static_assert(offsetof(ChannelHeader, param_write) == 320, "param_write");
 static_assert(offsetof(ChannelHeader, param_read) == 384, "param_read");
@@ -208,9 +208,9 @@ void layout_and_header() {
     // wrong magic is "not a channel" (exit 2).
     h->layout_version = 0;
     CHECK(!channel_compatible(version_words(r.base)) && !header_valid(*h, size));
-    h->layout_version = 2;
+    h->layout_version = 3;
     CHECK(!channel_compatible(version_words(r.base)));
-    h->layout_version = 1;
+    h->layout_version = 2;
     h->header_bytes = 6464;
     CHECK(!channel_compatible(version_words(r.base)) && !header_valid(*h, size));
     h->header_bytes = sizeof(ChannelHeader);
@@ -618,8 +618,45 @@ void clock_region() {
 
 }  // namespace
 
+// Layout 2 (ADR-0367): a widened mono chain has one input plane (and its
+// key) and two output planes; the region holds exactly that, and a host
+// that reads the header finds the same planes the engine computed.
+void layout_widened() {
+    const uint32_t frames = 256;
+    const uint32_t counts[1] = {5};
+    const ParamMap map = make_param_map(counts, 1);
+    const Layout same = make_layout(2, frames, map.param_slots);
+    CHECK(same.out_channels == 2 && same.region_size == region_size(2, 2, frames, map.param_slots));
+    const Layout wide = make_layout(1, 2, frames, map.param_slots);
+    CHECK(wide.channels == 1 && wide.out_channels == 2);
+    CHECK(wide.output_offset == make_layout(1, frames, map.param_slots).output_offset);
+    CHECK(wide.region_size == wide.output_offset + plane_bytes(2, frames));
+    CHECK(wide.region_size > make_layout(1, frames, map.param_slots).region_size);
+    CHECK(wide.region_size < same.region_size);
+    Region r(wide.region_size);
+    prefault(r.base, wide.region_size);
+    ChannelHeader* h = init_header(r.base, wide, 48000, 128, 1, counts, 0);
+    CHECK(!header_valid(*h, wide.region_size));  // wider out, and no insert widens it
+    h = init_header(r.base, wide, 48000, 128, 1, counts, 0, 1);
+    CHECK(h->out_channels == 2 && h->channels == 1 && h->widening_instance == 1);
+    CHECK(header_valid(*h, wide.region_size));
+    h->widening_instance = 2;  // past the chain's one instance
+    CHECK(!header_valid(*h, wide.region_size));
+    h->widening_instance = 1;
+    CHECK(!header_valid(*h, wide.region_size - 1));
+    const Layout seen = layout_of(*h);
+    CHECK(seen.out_channels == 2 && seen.region_size == wide.region_size);
+    CHECK(reinterpret_cast<unsigned char*>(output_plane(r.base, wide, 1) + frames) <=
+          static_cast<unsigned char*>(r.base) + wide.region_size);
+    h->out_channels = 0;  // no output plane is not a chain
+    CHECK(!header_valid(*h, wide.region_size));
+    h->out_channels = 3;  // a region the header's size does not hold
+    CHECK(!header_valid(*h, wide.region_size));
+}
+
 int main() {
     layout_and_header();
+    layout_widened();
     param_map_cap();
     ring_order();
     block_tags();

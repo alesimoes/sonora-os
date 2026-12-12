@@ -43,6 +43,8 @@ QVariantList InsertModel::browse(const QString& category, const QString& search)
         m.insert(QStringLiteral("vendor"), q(p.vendor));
         m.insert(QStringLiteral("format"), QString::fromLatin1(format_name(p.format)));
         m.insert(QStringLiteral("channels"), channels_name(p.inputs));
+        // ADR-0367: on a mono track this one makes the track stereo.
+        m.insert(QStringLiteral("widens"), p.widen && ctl_.track_channels(browser_track_) == 1);
         m.insert(QStringLiteral("host"), runs_under(p.bridge));
         QStringList cats;
         for (const std::string& c : p.categories) {
@@ -80,6 +82,7 @@ void InsertModel::openBrowser(int track, int slot) {
     }
     browser_track_ = track;
     browser_slot_ = slot;
+    ctl_.set_browse_slot(slot);
     browser_replaces_ = ctl_.slot(track, slot).present;
     show_all_formats_ = false;
     emit browserChanged();
@@ -88,6 +91,7 @@ void InsertModel::openBrowser(int track, int slot) {
 void InsertModel::closeBrowser() {
     if (browser_track_ < 0) return;
     browser_track_ = browser_slot_ = -1;
+    ctl_.set_browse_slot(-1);
     browser_replaces_ = false;
     show_all_formats_ = false;
     emit browserChanged();

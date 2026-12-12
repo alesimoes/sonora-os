@@ -80,6 +80,8 @@ public:
     // The track reaches the bus early by `shortfall_frames` (non-zero: red,
     // kTrackCompensationShort).
     void set_track_shortfall(uint32_t track, uint32_t shortfall_frames);
+    // ADR-0367: the playing plan widens this mono track (kTrackStereoOut).
+    void set_track_stereo_out(uint32_t track, bool on);
     // PlaybackController::locating() after each pump(): kTransportLocating.
     void set_locating(bool on) { locating_.store(on, std::memory_order_relaxed); }
     // The control thread's record-ready after each command and session
@@ -111,6 +113,7 @@ private:
     std::unique_ptr<std::atomic<uint32_t>[]> track_touches_lost_;
     std::unique_ptr<std::atomic<uint32_t>[]> track_latency_;
     std::unique_ptr<std::atomic<uint32_t>[]> track_shortfall_;
+    std::unique_ptr<std::atomic<bool>[]> track_stereo_out_;
     std::atomic<uint32_t> compensation_{0};
     std::atomic<uint32_t> compensation_shortfall_{0};
     std::atomic<bool> locating_{false};

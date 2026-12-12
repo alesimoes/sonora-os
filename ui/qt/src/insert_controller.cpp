@@ -249,6 +249,18 @@ bool InsertController::set_frame(const EngineFrame& f, bool alive) {
     return changed;
 }
 
+model::Id InsertController::widening_insert(int t) const {
+    const model::TrackEdit* tr = track(t);
+    if (tr == nullptr || tr->channels != 1) return 0;
+    const Insert* first = nullptr;
+    for (const Insert& in : tr->inserts) {
+        if (!in.active || (first != nullptr && first->slot < in.slot)) continue;
+        const api::PluginInfo* p = find_plugin(in.plugin);
+        if (p != nullptr && p->widen) first = &in;
+    }
+    return first == nullptr ? 0 : first->id;
+}
+
 SlotView InsertController::slot(int t, int s) const {
     SlotView v;
     const Insert* in = insert_at(t, s);
@@ -259,6 +271,7 @@ SlotView InsertController::slot(int t, int s) const {
     v.active = in->active;
     if (const InsertMix* m = snapshot().mix.find_insert(in->id)) v.bypass = m->bypass;
     v.has_catalog_entry = !has_catalog_ || find_plugin(in->plugin) != nullptr;
+    v.widens = widening_insert(t) == in->id;
 
     uint32_t flags = 0;
     // The block may not have caught up with an edit shown ahead of the

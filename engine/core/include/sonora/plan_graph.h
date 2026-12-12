@@ -38,6 +38,12 @@ struct ChainBinding {
     // is gone and its host is played out into the dry signal.
     uint32_t prev_channel_slot = kNoChannelSlot;
     uint32_t prev_channel_generation = 0;
+    // ADR-0367: the bound chain's output channels, 0 for the track's; 2 for
+    // a mono chain one of whose inserts widens it.
+    uint16_t out_channels = 0;
+    // The width at the keyed insert, which is the key's (ADR-0367 amends
+    // ADR-0058 item 4); 0 for the chain's input width.
+    uint16_t key_channels = 0;
 };
 
 // The plan sizes for `tracks` tracks of which `chains` carry an active

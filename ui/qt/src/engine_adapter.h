@@ -153,6 +153,8 @@ struct TrackSnapshot {
     uint32_t latency_frames = 0;
     std::array<InsertSlotSnapshot, kInsertSlotCount> inserts{};   // slot A first
     uint32_t touches_lost = 0;   // layout 9: touches the track's host lost; only rises
+    // Layout 15 (ADR-0367): an insert makes this mono track stereo.
+    bool stereo_out = false;
 };
 
 // The master's loudness as last published (state block layout 8, protocol

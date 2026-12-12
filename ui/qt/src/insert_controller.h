@@ -57,6 +57,7 @@ struct SlotView {
     uint32_t latency_frames = 0;
     uint32_t touches_unmapped = 0;   // touches of it the session could not map
     bool has_catalog_entry = false;   // the catalog knows the plugin
+    bool widens = false;   // it makes this mono track stereo (ADR-0367)
 };
 
 // A plugin name in at most `max_chars` characters, for a slot on a narrow
@@ -111,6 +112,9 @@ public:
     bool has_catalog() const { return has_catalog_; }
     const std::vector<api::PluginInfo>& plugins() const { return catalog_.plugins; }
     const api::PluginInfo* find_plugin(const model::PluginRef& ref) const;
+    // The insert that makes mono strip `t` stereo (the first active one
+    // whose plug-in widens), 0 for none (ADR-0367).
+    model::Id widening_insert(int t) const;
     // Empty text clears it. Returns true when it changed.
     bool set_fault(model::Id insert, const std::string& text);
     // A new connection replays the faults that stand; the old ones go first.
@@ -232,8 +236,19 @@ public:
     // parameters are unknown (no catalog entry).
     bool compare_toggle(model::Id insert, std::string& why);
     void compare_reset() { compare_.clear(); }
+    // The slot the chooser lists for (-1: the track's own width), so a
+    // plug-in is judged at the width the chain has there (ADR-0367).
+    void set_browse_slot(int slot) { browse_slot_ = slot; }
+    // Whether `p` fits strip `t`'s chain at the browse slot.
+    bool fits_at(const api::PluginInfo& p, const model::TrackEdit& t) const;
+    // Strip `index`'s channels; 0 when there is no such strip.
+    uint16_t track_channels(int index) const {
+        const model::TrackEdit* t = track(index);
+        return t == nullptr ? 0 : t->channels;
+    }
 
 private:
+    int browse_slot_ = -1;
     // A strip as a TrackEdit: the track, or the return's or Master's chain
     // (model::bus_chain_track, master_chain_track), cached per edit state.
     const model::TrackEdit* track(int index) const;

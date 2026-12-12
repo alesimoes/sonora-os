@@ -261,6 +261,7 @@ void ControlAdapter::frame(EngineFrame& out) const {
         TrackSnapshot& o = out.tracks[i];
         o.armed = a.armed();
         o.muted = a.muted();
+        o.stereo_out = a.stereo_out();
         o.overruns = a.overruns;
         o.latency_frames = a.latency_frames;
         for (uint32_t slot = 0; slot < kInsertSlotCount; ++slot) {

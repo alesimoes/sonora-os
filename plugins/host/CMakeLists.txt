@@ -237,7 +237,7 @@ set_tests_properties(plugin_host_stock_probe PROPERTIES LABELS plugins)
 # lv2-examples.
 add_test(NAME plugin_host_probe_record COMMAND sonora-plugin-host --probe http://lv2plug.in/plugins/eg-amp --channels 2)
 set_tests_properties(plugin_host_probe_record PROPERTIES PASS_REGULAR_EXPRESSION
-  "^{\"record\":3,\"host\":\"sonora-plugin-host layout 1 clock 1 wire [0-9]+ probe 3\",\"uri\":\"http://lv2plug.in/plugins/eg-amp\",\"format\":\"lv2\",\"bundle\":\"/[^\"]+\",\"name\":\"[^\"]+\"[^\n]*\"ok\":true,\"channels\":2,\"replicas\":2,[^\n]*\"params\":\\[{\"key\":\"gain\",\"symbol\":\"gain\",\"name\":\"Gain\",\"min\":-90.0,\"max\":24.0,")
+  "^{\"record\":3,\"host\":\"sonora-plugin-host layout 2 clock 1 wire [0-9]+ probe 3\",\"uri\":\"http://lv2plug.in/plugins/eg-amp\",\"format\":\"lv2\",\"bundle\":\"/[^\"]+\",\"name\":\"[^\"]+\"[^\n]*\"ok\":true,\"channels\":2,\"replicas\":2,[^\n]*\"params\":\\[{\"key\":\"gain\",\"symbol\":\"gain\",\"name\":\"Gain\",\"min\":-90.0,\"max\":24.0,")
 add_test(NAME plugin_host_probe_not_installed COMMAND sonora-plugin-host --probe "urn:sonora:test#absent")
 set_tests_properties(plugin_host_probe_not_installed PROPERTIES PASS_REGULAR_EXPRESSION
   "\"ok\":false,\"reason\":\"not installed\"[^\n]*\"outcome\":\"not_installed\"")
@@ -249,6 +249,13 @@ add_test(NAME plugin_host_probe_liar
          COMMAND sonora-plugin-host --probe "urn:sonora:test#liar" --bundle lv2/sonora-test.lv2
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(plugin_host_probe_liar PROPERTIES PASS_REGULAR_EXPRESSION "\"ok\":false,\"reason\":\"[^\"]*wrote outside them")
+# ADR-0367: a plugin of 1 in and 2 out is taken at 1 channel as the insert
+# that makes a mono chain stereo, and validated writing both outputs.
+add_test(NAME plugin_host_probe_widen
+         COMMAND sonora-plugin-host --probe "urn:sonora:test#spread" --channels 1 --bundle lv2/sonora-test.lv2
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(plugin_host_probe_widen PROPERTIES LABELS plugins PASS_REGULAR_EXPRESSION
+  "\"audio_in\":1,\"audio_out\":2,[^\n]*\"ok\":true,[^\n]*\"channels\":1,\"replicas\":1")
 # A host whose engine is already gone exits before it maps anything: the
 # death signal requested after the engine died would never fire.
 add_test(NAME plugin_host_orphan
@@ -257,7 +264,7 @@ set_tests_properties(plugin_host_orphan PROPERTIES PASS_REGULAR_EXPRESSION "is n
                      LABELS plugins)
 # The versions the engine checks at start-up (ADR-0012 §5.5).
 add_test(NAME plugin_host_version COMMAND sonora-plugin-host --version)
-set_tests_properties(plugin_host_version PROPERTIES PASS_REGULAR_EXPRESSION "^sonora-plugin-host layout 1 clock 1 wire [0-9]+ probe 3\n$"
+set_tests_properties(plugin_host_version PROPERTIES PASS_REGULAR_EXPRESSION "^sonora-plugin-host layout 2 clock 1 wire [0-9]+ probe 3\n$"
                      LABELS plugins)
 # Hosts are timer-paced by default: the audio thread's futex wake ships gated
 # off (contracts/plugin kHostWakeEnabled, ADR-0012 §1.3-1.4). The *_futex
@@ -271,7 +278,9 @@ set(_plugin_tests
   plugin_host_latency_pipelined plugin_host_latency_futex plugin_host_latency_chain
   plugin_host_bypass plugin_host_bypass_latency plugin_host_bypass_lv2_enabled plugin_host_swap
   plugin_host_rtt plugin_host_key
-  plugin_host_control plugin_host_control_incompatible plugin_host_control_gain plugin_host_control_crash
+  plugin_host_control plugin_host_control_incompatible plugin_host_control_gain plugin_host_control_widen
+  plugin_host_control_widen_dual plugin_host_control_widen_bypass plugin_host_control_widen_second
+  plugin_host_control_crash
   plugin_host_control_latency_chain plugin_host_state_lv2 plugins_host_state_files plugins_host_set_file
   plugin_host_worker plugin_host_worker_futex plugin_host_worker_control plugin_host_worker_restore
   plugin_host_worker_hang plugin_host_worker_slow_exit plugin_host_worker_flood)
@@ -284,6 +293,12 @@ set(_plugin_tests
 add_test(NAME plugin_host_control COMMAND ${_drive} --scenario control)
 add_test(NAME plugin_host_control_incompatible COMMAND ${_drive} --scenario control_incompatible)
 add_test(NAME plugin_host_control_gain COMMAND ${_drive} --scenario gain --control 1)
+# ADR-0367: a mono chain made stereo by its second insert, end to end.
+add_test(NAME plugin_host_control_widen COMMAND ${_drive} --scenario widen --control 1)
+# The hinted stereo plugin fed twice, a bypassed widening insert, a second one.
+add_test(NAME plugin_host_control_widen_dual COMMAND ${_drive} --scenario widen-dual --control 1)
+add_test(NAME plugin_host_control_widen_bypass COMMAND ${_drive} --scenario widen-bypass --control 1)
+add_test(NAME plugin_host_control_widen_second COMMAND ${_drive} --scenario widen-second --control 1)
 add_test(NAME plugin_host_control_crash COMMAND ${_drive} --scenario crash --control 1)
 add_test(NAME plugin_host_control_latency_chain COMMAND ${_drive} --scenario latency --control 1
          --chain "http://gareus.org/oss/lv2/dpl#mono,http://lsp-plug.in/plugins/lv2/limiter_mono,http://lv2plug.in/plugins/eg-amp")

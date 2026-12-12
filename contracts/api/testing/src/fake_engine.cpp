@@ -14,6 +14,7 @@
 #include <utility>
 #include <variant>
 
+#include "sonora/api/chain_width.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/elastic.h"
 #include "sonora/api/varispeed.h"
@@ -76,17 +77,56 @@ const model::Insert* find_insert(const model::Snapshot& s, model::Id id,
 // What validation refuses before a host is started (ADR-0012 §7.1): a
 // plugin not installed, one the scan refused, one whose channels do not
 // map to the track's.
+InsertShape shape_of(const std::vector<PluginInfo>& catalog, const model::PluginRef& ref) {
+    const PluginInfo* p = find_plugin(catalog, ref.format, ref.id);
+    return p == nullptr ? InsertShape{} : InsertShape{p->inputs, p->outputs, p->widen};
+}
+
+// ADR-0367, as the engine judges it: the plug-in at `slot` of `t`'s chain
+// (`replaced` taken out), by the width the chain has there. Without `t`
+// (an insert moved onto a track), at the track's own width.
 std::string hostable(const std::vector<PluginInfo>& catalog, const model::PluginRef& ref,
-                     uint16_t channels) {
+                     uint16_t channels, const model::TrackEdit* t = nullptr, std::uint8_t slot = 0,
+                     model::Id replaced = 0) {
     const PluginInfo* p = find_plugin(catalog, ref.format, ref.id);
     if (p == nullptr) return "no plugin " + ref.id + " is installed";
     if (!p->usable) return p->name + " cannot be used: " + p->refusal;
-    if (p->inputs != channels || p->outputs != channels) {
-        return p->name + " has " + std::to_string(p->inputs) + " in and " +
-               std::to_string(p->outputs) + " out; the track has " + std::to_string(channels) +
-               (channels == 1 ? " channel" : " channels");
+    const InsertShape shape{p->inputs, p->outputs, p->widen};
+    std::vector<InsertShape> before, after;
+    std::size_t at = 0;
+    bool placed = false;
+    if (t != nullptr) {
+        std::vector<const model::Insert*> others;
+        for (const model::Insert& in : t->inserts)
+            if (in.active && in.id != replaced) others.push_back(&in);
+        std::sort(others.begin(), others.end(),
+                  [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
+        for (const model::Insert* in : others) {
+            if (!placed && in->slot >= slot) {
+                at = after.size();
+                after.push_back(shape);
+                placed = true;
+            }
+            before.push_back(shape_of(catalog, in->plugin));
+            after.push_back(before.back());
+        }
     }
-    return {};
+    if (!placed) {
+        at = after.size();
+        after.push_back(shape);
+    }
+    const ChainWidth now = chain_width(channels, before);
+    const ChainWidth then = chain_width(channels, after);
+    if (then.refused < 0 || now.refused >= 0) return {};
+    if (channels == 1 && shape_widens(shape) && then.widened_at >= 0 && std::size_t(then.widened_at) != at)
+        return p->name + " makes a mono track stereo, and another insert on it already does; one insert per "
+                         "chain widens a mono track";
+    if (std::size_t(then.refused) != at)
+        return p->name + " makes this mono track stereo before an insert that already does; one insert per "
+                         "chain widens a mono track";
+    const uint16_t width = at == 0 ? channels : then.widths[at - 1];
+    return p->name + " has " + std::to_string(p->inputs) + " in and " + std::to_string(p->outputs) +
+           " out; the track has " + std::to_string(width) + (width == 1 ? " channel" : " channels");
 }
 
 // Empty when the operation is not an insert operation or can be hosted;
@@ -95,12 +135,13 @@ std::string insert_refusal(const model::Snapshot& s, const std::vector<PluginInf
                            model::MemberRef op) {
     if (const auto* a = op.get_if<model::AddInsert>()) {
         const model::TrackEdit* t = track_by_id(s, a->track);
-        return t == nullptr ? std::string() : hostable(catalog, a->plugin, t->channels);
+        return t == nullptr ? std::string() : hostable(catalog, a->plugin, t->channels, t, a->slot);
     }
     if (const auto* r = op.get_if<model::ReplaceInsert>()) {
         const model::TrackEdit* t = nullptr;
-        if (find_insert(s, r->insert, &t) == nullptr) return {};
-        return hostable(catalog, r->plugin, t->channels);
+        const model::Insert* old = find_insert(s, r->insert, &t);
+        if (old == nullptr) return {};
+        return hostable(catalog, r->plugin, t->channels, t, old->slot, r->insert);
     }
     if (const auto* m = op.get_if<model::MoveInsert>()) {
         const model::TrackEdit* from = nullptr;
@@ -1287,6 +1328,15 @@ void FakeEngine::insert_fields(TrackFields* tracks, uint32_t count, TransportFie
     uint32_t worst = 0;
     for (uint32_t t = 0; t < count && t < s.edit->tracks.size(); ++t) {
         const model::TrackEdit& tr = *s.edit->tracks[t];
+        // ADR-0367: its chain's width as the engine walks it.
+        std::vector<const model::Insert*> active;
+        for (const model::Insert& in : tr.inserts)
+            if (in.active) active.push_back(&in);
+        std::sort(active.begin(), active.end(),
+                  [](const model::Insert* a, const model::Insert* b) { return a->slot < b->slot; });
+        std::vector<InsertShape> shapes;
+        for (const model::Insert* in : active) shapes.push_back(shape_of(cfg_.plugins, in->plugin));
+        if (tr.channels == 1 && chain_width(1, shapes).out_channels == 2) tracks[t].flags |= kTrackStereoOut;
         bool down = false;
         for (const model::Insert& in : tr.inserts) {
             down = down || (in.active && faults_.count(in.id) != 0);
