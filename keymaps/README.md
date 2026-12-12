@@ -419,6 +419,19 @@ skipped it would leave F10 as the only way to it, and a key that cycles
 Scrubber (`tool.scrub`) is not in it: this build has no Scrubber, and that
 key says so when pressed.
 
+### Trim and Grabber sub-modes (ADR-0376)
+
+`tool.trim` (F6, Ctrl+2) and `tool.grab` (F8, Ctrl+4) pressed again while their
+tool is current step its sub-mode: Standard, Stretch, Loop for Trim; Time,
+Separate, Object for the Grabber. The profile binds one chord to one command,
+as always: the key router hands `tool.trim` and `tool.grab` the argument `key`
+when a key sent them, and the handler steps the mode if its tool is already
+current. A click on the toolbar button runs the same command without it and
+never steps. `tool.trim.standard|tce|loop`, `tool.grab.time|separation|object`
+pick a mode (and the tool) directly and `tool.mode.next` steps the current
+tool's; none has a default key. `logic.json` binds nothing for them: Logic has
+no equivalent.
+
 ## Known but unimplemented
 
 A command in the catalog with no handler in this build is a different thing

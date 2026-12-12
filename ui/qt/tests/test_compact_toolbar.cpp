@@ -9,8 +9,11 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QSignalSpy>
 #include <QTest>
+#include <algorithm>
 #include <cstdio>
+#include <vector>
 #include <string>
 
 #include "icon_item.h"
@@ -337,6 +340,106 @@ void test_icons_are_coloured() {
     OK(dark == 0);
 }
 
+// ADR-0376: the Trim and Grab buttons carry a sub-mode list. A plain click only
+// picks the tool; a right-click opens the list of three, picking one sends its
+// command, and the button shows the mode's mark and names it in the tooltip.
+void click_right(QQuickView& view, QQuickItem* item) {
+    view.grabWindow();
+    const QPointF c = item->mapToScene(QPointF(item->width() / 2, item->height() / 2));
+    QTest::mouseClick(&view, Qt::RightButton, Qt::NoModifier, c.toPoint());
+}
+
+int rows_of(QQuickItem* list) {
+    int n = 0;
+    std::vector<QQuickItem*> todo{list};
+    while (!todo.empty()) {
+        QQuickItem* i = todo.back();
+        todo.pop_back();
+        if (i->objectName() == QStringLiteral("modeRow")) ++n;
+        for (QQuickItem* c : i->childItems()) todo.push_back(c);
+    }
+    return n;
+}
+
+QQuickItem* row_of(QQuickItem* list, int index) {
+    std::vector<QQuickItem*> found;
+    std::vector<QQuickItem*> todo{list};
+    while (!todo.empty()) {
+        QQuickItem* i = todo.back();
+        todo.pop_back();
+        if (i->objectName() == QStringLiteral("modeRow")) found.push_back(i);
+        for (QQuickItem* c : i->childItems()) todo.push_back(c);
+    }
+    std::sort(found.begin(), found.end(), [](QQuickItem* a, QQuickItem* b) { return a->y() < b->y(); });
+    return index < static_cast<int>(found.size()) ? found[static_cast<std::size_t>(index)] : nullptr;
+}
+
+// A press and hold opens a tool's list; on every other button it stays a click.
+// The hold is waited on as its signal, with the interval cut to a millisecond.
+void test_hold_still_clicks() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    QQuickItem* stop = r.item("btn:transport.stop");
+    OK(stop != nullptr);
+    if (stop == nullptr) return;
+    QQuickItem* area = named(stop, QStringLiteral("buttonArea"));
+    OK(area != nullptr && area->setProperty("pressAndHoldInterval", 1));
+    if (area == nullptr) return;
+    QSignalSpy held(area, SIGNAL(pressAndHold(QQuickMouseEvent*)));
+    OK(held.isValid());
+    r.view.grabWindow();
+    const QPoint c = stop->mapToScene(QPointF(stop->width() / 2, stop->height() / 2)).toPoint();
+    r.engine.sent.clear();
+    QTest::mousePress(&r.view, Qt::LeftButton, Qt::NoModifier, c);
+    OK(!held.isEmpty() || held.wait());
+    // The offscreen window can drop the hover while the loop runs; a hand
+    // that holds a button is still over it, so say so before letting go.
+    const QPoint still = c + QPoint(1, 0);
+    QTest::mouseMove(&r.view, still);
+    QTest::mouseRelease(&r.view, Qt::LeftButton, Qt::NoModifier, still);
+    OK(!r.engine.sent.empty() && r.engine.sent.back().command == "transport.stop");
+}
+
+void test_tool_submode_popup() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    struct Case {
+        const char* command;
+        const char* tool;
+        const char* second;   // the row picked, by index 1
+        const char* mark;
+        bool trim;
+    };
+    for (const Case& c : {Case{"btn:tool.trim", "Trim", "Stretch", "Str", true},
+                          Case{"btn:tool.grab", "Grab", "Separate", "Sep", false}}) {
+        QQuickItem* button = r.item(c.command);
+        OK(button != nullptr);
+        if (button == nullptr) continue;
+        QQuickItem* list = named(button, QStringLiteral("modeList"));
+        OK(list != nullptr && !list->isVisible());
+        if (list == nullptr) continue;
+        click(r.view, button);
+        OK(r.session.tool() == QString::fromLatin1(c.tool) && !list->isVisible());
+        click_right(r.view, button);
+        OK(list->isVisible() && rows_of(list) == 3);
+        // The first mode has no mark; the button reads as a plain tool.
+        OK(button->property("mark").toString().isEmpty());
+        QQuickItem* row = row_of(list, 1);
+        OK(row != nullptr);
+        if (row == nullptr) continue;
+        r.view.grabWindow();
+        const QPointF p = row->mapToScene(QPointF(row->width() / 2, row->height() / 2));
+        QTest::mouseClick(&r.view, Qt::LeftButton, Qt::NoModifier, p.toPoint());
+        OK(!list->isVisible());
+        OK((c.trim ? r.session.trimMode() : r.session.grabMode()) == QString::fromLatin1(c.second));
+        OK(button->property("choice").toString() == QString::fromLatin1(c.second));
+        OK(button->property("mark").toString() == QString::fromLatin1(c.mark));
+        QQuickItem* mark = named(button, QStringLiteral("modeMark"));
+        OK(mark != nullptr && mark->isVisible());
+        OK(button->property("tipText").toString().contains(QString::fromLatin1(c.second)));
+    }
+}
+
 }  // namespace
 
 // The edit modes are words, the counter is one width at every window width,
@@ -444,6 +547,8 @@ int main(int argc, char** argv) {
     if (!qEnvironmentVariableIsSet("QT_SCALE_FACTOR") && !qEnvironmentVariableIsSet("SONORA_TEST_BIG_FONT")) test_icons_are_coloured();
     test_modes_counter_and_right_cluster();
     test_one_status_line();
+    test_tool_submode_popup();
+    test_hold_still_clicks();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -395,6 +395,7 @@ void EditController::next_mode() {
 // Every tool, the Pencil included (keymaps/README.md, "The tool cycle").
 void EditController::next_tool() {
     tool_ = static_cast<Tool>((static_cast<int>(tool_) + 1) % (static_cast<int>(Tool::Pencil) + 1));
+    forget_object_picks();
 }
 
 Frames EditController::snapped(Frames f) const {

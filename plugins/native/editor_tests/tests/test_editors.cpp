@@ -13,6 +13,7 @@
 //     process() (one writer per curve, ADR-0272);
 //   - the EQs feed the spectrum rings only while an editor asks;
 //   - none of that allocates once the processor is prepared.
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdio>
@@ -26,6 +27,7 @@
 
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
+#include "sonora/native/dehum.h"
 #include "sonora/native/gate.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/fet.h"
@@ -351,7 +353,43 @@ void no_allocation() {
 
 }  // namespace
 
+// AS De-Hum: the lamp, the readout and the comb window read these (ADR-0370):
+// the f0, harmonics and status meters and the 128-point "removed" curve, from
+// process(); and a 60 Hz hum with all its harmonics gets locked.
+void dehum_editor() {
+    Rig r(make_dehum());
+    hints_are_coherent(*r.p, "dehum");
+    r.set(dehum::kMains, 2.0f);
+    plugin::TelemetrySnapshot s;
+    // Ten seconds of a 60 Hz sine and its first harmonics.
+    float l[kBlock], o[kBlock];
+    const float* in[2] = {l, l};
+    float* out[2] = {o, o};
+    double ph = 0.0;
+    for (int b = 0; b < 3750; ++b) {
+        for (std::uint32_t i = 0; i < kBlock; ++i) {
+            double v = 0.0;
+            for (int n = 1; n <= 40; ++n) v += 0.01 / n * std::sin(n * ph);
+            l[i] = static_cast<float>(v);
+            ph += 2.0 * 3.14159265358979323846 * 60.0 / kRate;
+        }
+        AudioBuffers io{in, out, nullptr, 2, 0, kBlock};
+        r.p->process(io, nullptr, 0, Transport{});
+    }
+    CHECK(r.read(s));
+    const std::uint32_t mask = (1u << dehum::kMeterF0) | (1u << dehum::kMeterHarmonics) | (1u << dehum::kMeterStatus);
+    CHECK((s.meter_mask & mask) == mask);
+    CHECK(std::fabs(s.meters[dehum::kMeterF0] - 60.0f) < 0.05f);
+    CHECK(s.meters[dehum::kMeterStatus] > 1.5f);
+    CHECK(s.curve_points[dehum::kCurveRemoved] == dehum::kCombPoints);
+    float peak = -200.0f;
+    for (std::uint32_t i = 0; i < dehum::kCombPoints; ++i) peak = std::max(peak, s.curves[dehum::kCurveRemoved][i]);
+    CHECK(peak > -60.0f);
+    CHECK(r.base->telemetry().curve_violations() == 0);
+}
+
 int main() {
+    dehum_editor();
     dynamics();
     more_dynamics();
     eq_curve();

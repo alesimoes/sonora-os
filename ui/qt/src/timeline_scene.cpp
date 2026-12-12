@@ -462,9 +462,40 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             // The Pencil leaves its clip where it is; its stroke is drawn over it.
             const bool dragged =
                 drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil &&
-                drag.kind != Drag::Kind::Crossfade;
+                drag.kind != Drag::Kind::Crossfade && drag.mode != Drag::Mode::Separate;
             const bool selected = sel.region == r.id;
             RegionFades fades = region_fades(*p, r);
+            if (drag.moved && drag.mode == Drag::Mode::Separate && drag.kind == Drag::Kind::Move &&
+                drag.region == r.id) {
+                // The Separation grabber's carry: what stays behind on each
+                // side, and the piece where it would land.
+                const auto part = [&](Frames pos, Frames from, Frames len, RegionFades f, bool lit) {
+                    if (len <= 0) return;
+                    draw_region(r, pos, len, r.source_offset + (from - r.position), f, y, v,
+                                colour_of(r), lit, false, peaks, out);
+                };
+                RegionFades head = fades, tail = fades;
+                head.out = 0;
+                head.out_crossfade = nullptr;
+                tail.in = 0;
+                tail.in_crossfade = nullptr;
+                part(r.position, r.position, drag.orig_start - r.position, head, false);
+                part(drag.orig_end, drag.orig_end, r.end() - drag.orig_end, tail, false);
+                part(drag.start, drag.orig_start, drag.orig_end - drag.orig_start, RegionFades{},
+                     true);
+                continue;
+            }
+            if (!dragged && sel.has_object(r.id)) {
+                // The Grabber's Object mode: the picked clips, and while the
+                // drag runs, where each will land.
+                draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
+                            true, drag.mode == Drag::Mode::Object && drag.moved, peaks, out);
+                if (drag.mode == Drag::Mode::Object && drag.moved) {
+                    draw_region(r, r.position + (drag.start - drag.orig_start), r.length,
+                                r.source_offset, fades, y, v, colour_of(r), true, false, peaks, out);
+                }
+                continue;
+            }
             if (!dragged) {
                 // With the lanes shown, a piece swiped in says from which.
                 std::string tag;
@@ -496,7 +527,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                     draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
                                 true, false, peaks, out);
                     for (int k = 1; k <= drag.loops; ++k) {
-                        draw_region(r, r.position + r.length * k, r.length, r.source_offset, fades,
+                        draw_region(r, drag.end + r.length * (k - 1), r.length, r.source_offset, fades,
                                     y, v, colour_of(r), false, true, peaks, out);
                     }
                     break;

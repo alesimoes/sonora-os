@@ -37,6 +37,13 @@ Rectangle {
     // Below this width Zoomer and Scrubber move to the overflow menu, and
     // Take is dropped from the bar (it is on the Transport window).
     readonly property bool compact: width < 1400
+    // [word, command, short mark] per sub-mode (ADR-0376); the first has no mark.
+    readonly property var trimChoices: [["Standard", "tool.trim.standard", ""],
+                                        ["Stretch", "tool.trim.tce", "Str"],
+                                        ["Loop", "tool.trim.loop", "Lp"]]
+    readonly property var grabChoices: [["Time", "tool.grab.time", ""],
+                                        ["Separate", "tool.grab.separation", "Sep"],
+                                        ["Object", "tool.grab.object", "Obj"]]
     // Wide enough for Start/End/Length inline (one 11 px line).
     readonly property bool wide: width > 1600
     // Under 1560 px, with a record-mode chip on or the window controls shown:
@@ -308,6 +315,9 @@ Rectangle {
                     shell: bar.shell; name: modelData[0] === "Smart" ? "Smart tool" : modelData[0]
                     icon: modelData[1]; command: modelData[2]
                     active: bar.session.tool === modelData[0]
+                    // Trim and Grab carry sub-modes (ADR-0376): right-click or hold for the list.
+                    choices: modelData[0] === "Trim" ? bar.trimChoices : (modelData[0] === "Grab" ? bar.grabChoices : [])
+                    choice: modelData[0] === "Trim" ? bar.session.trimMode : (modelData[0] === "Grab" ? bar.session.grabMode : "")
                 }
             }
         }

@@ -42,6 +42,7 @@ void SessionModel::installCommands(CommandRegistry& local) {
                       }));
     };
     installEditStateCommands(local, simple);
+    installToolModeCommands(simple);
     installTrackMenuCommands(local, simple);
     installNameCommands(local, simple);
     installClipCommands(local, simple);
@@ -80,9 +81,18 @@ void SessionModel::installEditStateCommands(CommandRegistry& local, const Instal
         return true;
     });
 
+    // A tool key pressed while its tool is current steps that tool's
+    // sub-mode (F6 F6 F6, ADR-0376); a click on the button never does.
     const auto tool = [this](Tool t) {
-        return [this, t](const CommandContext&, Why&) {
-            ctl_.set_tool(t);
+        return [this, t](const CommandContext& ctx, Why&) {
+            const bool again = ctx.argument == kToolKeyArgument && ctl_.tool() == t;
+            if (again && (t == Tool::Trim || t == Tool::Grab)) {
+                Why ignored;
+                ctl_.next_tool_mode(ignored);
+                rememberToolModes();
+            } else {
+                ctl_.set_tool(t);
+            }
             return true;
         };
     };

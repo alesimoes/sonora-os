@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "key_router.h"
+#include "tool_modes.h"
 
 #include <algorithm>
 #include <utility>
@@ -186,6 +187,11 @@ RouteResult KeyRouter::routeBinding(const Binding& bound, const KeyChord& chord,
     const Binding* b = &bound;
     CommandContext given = b->ctx;
     if (!argument.empty()) given.argument = argument;
+    // A tool key pressed again steps the tool's sub-mode; the handler decides
+    // by whether its tool is current. A click goes through invoke() without it.
+    if ((b->command == "tool.trim" || b->command == "tool.grab") && given.argument.empty()) {
+        given.argument = kToolKeyArgument;
+    }
     if (needs_commands_focus(*b) && !commands_focus_) {
         // Not silently nothing: the key is the profile's, and the operator
         // is told what it would do and how to make it do it.

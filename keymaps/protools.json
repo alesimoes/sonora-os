@@ -69,9 +69,15 @@
     "grave": "edit.mode.next",
 
     "f5": "tool.zoom",
-    "f6": "tool.trim",
+    "f6": {
+      "command": "tool.trim",
+      "comment": "Pressed again while Trim is the tool, it steps Trim's sub-mode (Standard, Stretch, Loop) as F6 F6 F6 does in Pro Tools. The window's key router does this, not a second chord (ADR-0376); a click on the button never steps it."
+    },
     "f7": "tool.select",
-    "f8": "tool.grab",
+    "f8": {
+      "command": "tool.grab",
+      "comment": "Pressed again while Grab is the tool, it steps the Grabber's sub-mode (Time, Separate, Object). Same rule as F6 (ADR-0376)."
+    },
     "f9": "tool.scrub",
     "f10": "tool.pencil",
     "escape": "tool.next",

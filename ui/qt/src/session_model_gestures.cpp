@@ -56,6 +56,9 @@ void SessionModel::press(qreal x, qreal y) {
     std::string why;
     const bool ok = ctl_.press(x, y, why);
     if (ctl_.drag().kind == Drag::Kind::Swipe) setTrackRefusal(QString());
+    // A sub-mode's refusal (Stretch on a clip's left half, Object in Shuffle)
+    // is held: the 2.5 s status line is gone before the hand is off the mouse.
+    if (!ok && !why.empty() && ctl_.sub_mode_active()) emit heldNotice(q(why));
     run(ok, why);
     if (ctl_.take_spot_request() != kNoId) askSpot();
 }
@@ -77,8 +80,9 @@ void SessionModel::release(qreal x, qreal y) {
     std::string why;
     const bool swipe = ctl_.drag().kind == Drag::Kind::Swipe;
     const bool crossfade = ctl_.drag().kind == Drag::Kind::Crossfade;
+    const bool moded = ctl_.drag().mode != Drag::Mode::None;
     const bool ok = ctl_.release(x, y, why);
-    if (crossfade && !ok && !why.empty()) emit heldNotice(q(why));
+    if ((crossfade || moded) && !ok && !why.empty()) emit heldNotice(q(why));
     // A swipe's refusal, and the note that a join stayed a cut, are held with
     // the other track refusals; the gesture is over, so the status line would
     // be gone before it could be read.
