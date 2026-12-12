@@ -929,6 +929,7 @@ private:
         uint8_t touched = 0;   // Track::touched()
         float trim = 1.0f;     // Track::trim()
         float vca = 1.0f;      // Track::vca_gain()
+        uint64_t filters = 0;  // Track::filters() (ADR-0371)
     };
     TrackMixView mix_view(const PlaybackPlan& plan, std::size_t e) const noexcept SONORA_RT;
     // What a released parameter p with no lane returns to: the static from
@@ -1411,6 +1412,7 @@ private:
     std::unique_ptr<dsp::TrackFilterBank[]> track_filters_;
     static constexpr uint64_t kNoFilterOwner = ~uint64_t{0};
     std::unique_ptr<uint64_t[]> filter_owner_;
+    std::unique_ptr<uint8_t[]> filter_channels_;
     void filter_source(const PlaybackPlan& plan, uint32_t e, bool stereo, float* const out[2],
                        uint32_t n) noexcept SONORA_RT;
     uint64_t expected_playhead_ = 0;

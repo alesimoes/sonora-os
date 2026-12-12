@@ -71,9 +71,19 @@ filters on the channel itself, before dynamics.
    state.
 7. **Render paths.** The offline bounce builds its own session and applies
    the document's mix through the same `apply_mix()`; render in place uses
-   the live session. Tests: the bank's output is what reaches the inserts
-   (bit-exact), block sizes 64, 100 and 256 render the same bits, and an
-   offline pre-fader bounce nulls against the bank to -120 dBFS.
+   the live session (and so its banks). Tests: through Session::process the
+   bank's output is what reaches the inserts (bit-exact) and block sizes 64,
+   100 and 256 render the same bits; an offline pre-fader bounce of a mono
+   track nulls to -120 dBFS against the bank run on its own dry render. A
+   null of a live render against a bounce of the same document (and a
+   stereo source) is a follow-up.
+9. **Mix order and denormals (review of #1316).** The filter word rides
+   `PlanTrackMix::filters` and is read through `mix_view()`, so while the
+   atomics hold a row's previous track the plan's filters play
+   (ADR-0023 §4). The audio thread sets no flush-to-zero, so the SVF state
+   snaps to 0 below 1e-30 on the 32-sample grid: deterministic, block-size
+   independent, and cheaper than a per-call FP-mode switch. A side that
+   starts playing again (mono to stereo) starts from clear state.
 8. **Interface.** An HPF/LPF row above the inserts on every Mix strip:
    knobs, values and slope toggles on a wide strip; two switches with their
    frequencies on a narrower one, a right-click opening the knobs in a

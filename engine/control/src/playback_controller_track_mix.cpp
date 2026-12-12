@@ -12,6 +12,7 @@ namespace sonora {
 using playback_mix::automation_of;
 using playback_mix::monitor_of;
 using playback_mix::pan_of;
+using playback_mix::filters_word;
 using playback_mix::vca_factor;
 
 uint32_t PlaybackController::input_of(const model::TrackMix& mix, uint32_t fallback) const {
@@ -39,6 +40,7 @@ void PlaybackController::fill_track_mix(PlaybackPlan& plan, const model::Snapsho
         // the other tracks or record a track that is not there.
         m.gain = t.gain();
         m.vca = t.vca_gain();
+        m.filters = t.filters();
         m.pan = t.pan();
         m.mute = t.muted();
         m.solo = false;
@@ -57,6 +59,7 @@ void PlaybackController::fill_track_mix(PlaybackPlan& plan, const model::Snapsho
         const model::TrackMix& x = found != nullptr ? *found : none;
         m.gain = gain_of_db(x.gain_db);
         m.vca = vca_factor(snapshot, doc.id);
+        m.filters = audio ? filters_word(x.filters) : 0;
         m.pan = pan_of(x.pan);
         m.mute = x.mute;
         m.solo = x.solo;

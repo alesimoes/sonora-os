@@ -93,7 +93,8 @@ sonora::SessionConfig config(sonora::GraphScheduler* scheduler) {
 }
 
 // One mono track with a chain into the Master; `out` 2 widens it (ADR-0367).
-PlaybackPlan* plan(Session& s, sonora::DelayLinePool& pool, uint16_t out) {
+PlaybackPlan* plan(Session& s, sonora::DelayLinePool& pool, uint16_t out, uint64_t plan_filters = 0,
+                   bool with_mix = false) {
     ChainBinding c;
     c.active = true;
     c.chain_id = 900;
@@ -108,7 +109,18 @@ PlaybackPlan* plan(Session& s, sonora::DelayLinePool& pool, uint16_t out) {
     sizes.tracks = 1;
     sizes.nodes = g.nodes;
     sizes.edges = g.edges;
+    if (with_mix) sizes.track_mix = 1;
     PlaybackPlan* p = sonora::create_plan(sizes);
+    if (with_mix) {
+        // A plan that moved another track onto row 0: its mix rides the plan
+        // until the atomics catch up (mix_serial), filters included.
+        p->mix_serial = 7;
+        sonora::PlanTrackMix& m = p->track_mix[0];
+        m.monitor = static_cast<uint8_t>(sonora::Track::Monitor::Input);
+        m.input = 0;
+        m.track = 42;
+        m.filters = plan_filters;
+    }
     p->epoch = s.plans().next_epoch();
     p->chunk_frames = 256;
     p->tracks[0].engine_track = 0;
@@ -145,7 +157,7 @@ struct Run {
     uint64_t invalid = 0;
 };
 
-Run play(uint32_t block, uint16_t widen, Script script) {
+Run play(uint32_t block, uint16_t widen, Script script, bool plan_mix = false) {
     graph_test::FakeGraphScheduler sched(4096, 0);
     Session s(config(&sched));
     for (auto& t : s.tracks()) t->set_monitor(sonora::Track::Monitor::Input);
@@ -153,7 +165,8 @@ Run play(uint32_t block, uint16_t widen, Script script) {
     s.set_insert_chains(&runner);
     sonora::DelayLinePool pool(s.delay_lines());
     Run r;
-    if (!playback_test::publish_plan(s, plan(s, pool, widen))) return r;
+    const uint64_t word = sonora::dsp::pack_track_filters(engaged());
+    if (!playback_test::publish_plan(s, plan(s, pool, widen, word, plan_mix))) return r;
     std::vector<float> in(block), l(block), rr(block);
     const float* inputs[1] = {in.data()};
     float* outputs[2] = {l.data(), rr.data()};
@@ -168,7 +181,7 @@ Run play(uint32_t block, uint16_t widen, Script script) {
         const uint32_t line = (at / 1024 + 1) * 1024;
         const uint32_t n = std::min({block, kTotal - at, line - at});
         for (uint32_t i = 0; i < n; ++i) in[i] = source(at + i);
-        s.tracks()[0]->set_filters(sonora::dsp::pack_track_filters(script(at)));
+        if (!plan_mix) s.tracks()[0]->set_filters(sonora::dsp::pack_track_filters(script(at)));
         b.nframes = n;
         b.callback_ns = ns;
         ns += 1'000'000;
@@ -259,6 +272,23 @@ int test_moves_do_not_click() {
     return 0;
 }
 
+// ADR-0023 §4: while the atomics hold the row's previous track (here: its
+// filters out), the plan's filters play, from the first block.
+int test_moved_track_plays_its_own_filters_first() {
+    const Run r = play(64, 0, always_out, true);
+    CHECK(r.heap_clean && r.invalid == 0);
+    TrackFilterBank bank(kRate);
+    bank.set_target(engaged());
+    bank.snap();
+    std::vector<float> ref(kTotal);
+    for (uint32_t i = 0; i < kTotal; ++i) ref[i] = source(i);
+    float* planes[1] = {ref.data()};
+    bank.process(planes, 1, kTotal);
+    CHECK(std::memcmp(ref.data(), r.left.data(), 64 * sizeof(float)) == 0);
+    CHECK(std::memcmp(ref.data(), r.left.data(), kTotal * sizeof(float)) == 0);
+    return 0;
+}
+
 // A stereo source: both sides filtered, each its own state.
 int test_stereo_source_filters_both_sides() {
     graph_test::FakeGraphScheduler sched(4096, 0);
@@ -296,6 +326,7 @@ int main() {
     failed += test_block_size_does_not_change_the_render();
     failed += test_moves_do_not_click();
     failed += test_stereo_source_filters_both_sides();
+    failed += test_moved_track_plays_its_own_filters_first();
     if (failed != 0) {
         std::fprintf(stderr, "test_track_filters: %d failed\n", failed);
         return 1;

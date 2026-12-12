@@ -238,6 +238,45 @@ int test_block_size_independent() {
     return 0;
 }
 
+// A tone, then silence: the state decays to exact 0 (snapped below
+// kStateFloor) instead of running through the denormal range.
+int test_silence_reaches_zero_state() {
+    for (const bool steep : {false, true}) {
+        TrackFilterBank bank = engaged(48000.0, true, steep, 2000.0f);
+        TrackFilterParams p;
+        p.hp_on = p.lp_on = true;
+        p.hp_steep = p.lp_steep = steep;
+        p.hp_hz = 20.0f;
+        p.lp_hz = 1000.0f;
+        bank.set_target(p);
+        bank.snap();
+        std::vector<float> buf(4800);
+        for (std::size_t i = 0; i < buf.size(); ++i) buf[i] = static_cast<float>(0.8 * std::sin(0.01 * i));
+        float* planes[2] = {buf.data(), buf.data()};
+        bank.process(planes, 1, 4800);
+        CHECK(!bank.state_is_zero());
+        bool reached = false;
+        for (int b = 0; b < 2000 && !reached; ++b) {   // up to 200 s of silence
+            std::fill(buf.begin(), buf.end(), 0.0f);
+            bank.process(planes, 1, 4800);
+            reached = bank.state_is_zero();
+            for (const float y : buf) CHECK(y == 0.0f || std::fabs(y) >= 1e-30f);
+        }
+        CHECK(reached);
+    }
+    return 0;
+}
+
+// The pack never casts an out-of-range or non-finite frequency.
+int test_pack_clamps() {
+    TrackFilterParams p;
+    p.hp_hz = 1e30f;
+    p.lp_hz = std::nanf("");
+    const TrackFilterParams q = unpack_track_filters(pack_track_filters(p));
+    CHECK(q.hp_hz > 100000.0f && q.lp_hz == 0.0f);
+    return 0;
+}
+
 int test_pack_round_trip() {
     TrackFilterParams p;
     p.hp_on = true;
@@ -267,6 +306,8 @@ int main() {
     failed += test_click_free();
     failed += test_block_size_independent();
     failed += test_pack_round_trip();
+    failed += test_silence_reaches_zero_state();
+    failed += test_pack_clamps();
     if (failed == 0) std::printf("dsp_track_filter: all passed\n");
     return failed == 0 ? 0 : 1;
 }

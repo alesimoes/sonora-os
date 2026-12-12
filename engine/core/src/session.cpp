@@ -380,6 +380,7 @@ Session::Session(SessionConfig cfg)
     track_wide_.reset(new uint8_t[tracks + 1]());
     track_filters_.reset(new dsp::TrackFilterBank[tracks + 1]);
     filter_owner_.reset(new uint64_t[tracks + 1]);
+    filter_channels_.reset(new uint8_t[tracks + 1]());
     for (std::size_t i = 0; i < static_cast<std::size_t>(tracks) + 1; ++i) {
         track_filters_[i].set_sample_rate(cfg_.sample_rate);
         filter_owner_[i] = kNoFilterOwner;
@@ -2763,10 +2764,12 @@ Session::TrackMixView Session::mix_view(const PlaybackPlan& plan,
         v.touched = m.touched;
         v.trim = m.trim;
         v.vca = m.vca;
+        v.filters = m.filters;
         return v;
     }
     v.touched = t.touched();
     v.trim = t.trim();
+    v.filters = t.filters();
     v.gain = t.gain();
     v.pan = t.pan();
     v.mute = t.muted();

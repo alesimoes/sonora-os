@@ -22,13 +22,21 @@ void Session::filter_source(const PlaybackPlan& plan, uint32_t e, bool stereo,
                             float* const out[2], uint32_t n) noexcept SONORA_RT {
     if (e >= tracks_.size()) return;
     dsp::TrackFilterBank& bank = track_filters_[e];
-    bank.set_target(dsp::unpack_track_filters(tracks_[e]->filters()));
+    // The plan's word while the atomics still hold the order before it
+    // (ADR-0023 §4), as every other mix value.
+    bank.set_target(dsp::unpack_track_filters(mix_view(plan, e).filters));
     const uint64_t owner = e < plan.track_mix_count ? plan.track_mix[e].track : uint64_t{0};
     if (filter_owner_[e] != owner) {
         filter_owner_[e] = owner;
         bank.snap();
     }
-    bank.process(out, stereo ? 2 : 1, n);
+    const int channels = stereo ? 2 : 1;
+    // A side that sat out last block rings with what it held then: start it clear.
+    if (channels != filter_channels_[e]) {
+        if (channels > filter_channels_[e]) bank.clear_channel(1);
+        filter_channels_[e] = static_cast<uint8_t>(channels);
+    }
+    bank.process(out, channels, n);
 }
 
 }  // namespace sonora

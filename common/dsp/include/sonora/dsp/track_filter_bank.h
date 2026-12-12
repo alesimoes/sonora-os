@@ -56,6 +56,13 @@ public:
     void process(float* const* planes, int channels, std::uint32_t n) noexcept SONORA_RT;
     // Some filter is in or still fading out.
     bool active() const noexcept;
+    // Clears one channel's state in both filters: a side that starts
+    // playing again does not ring with what it held when it stopped.
+    void clear_channel(int c) noexcept SONORA_RT;
+    // Every section's state is exactly 0: what a decay into silence ends
+    // in (state below kStateFloor snaps to 0, so it never runs denormal).
+    bool state_is_zero() const noexcept;
+    static constexpr double kStateFloor = 1e-30;
 
 private:
     struct Stage {

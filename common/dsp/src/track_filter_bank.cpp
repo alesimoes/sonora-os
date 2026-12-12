@@ -18,8 +18,11 @@ constexpr std::uint64_t kLpSteep = std::uint64_t{1} << 51;
 constexpr double kLandLog = 1e-5;
 
 std::uint64_t freq_bits(float hz) {
-    const double v = std::round(std::max(0.0, static_cast<double>(hz)) * kFreqScale);
-    return std::min(static_cast<std::uint64_t>(v), kFreqMask);
+    // Clamped before the cast: a float beyond the field, or NaN, must not
+    // reach a conversion that is undefined for it.
+    const double max = static_cast<double>(kFreqMask);
+    const double h = std::isfinite(hz) ? static_cast<double>(hz) * kFreqScale : 0.0;
+    return static_cast<std::uint64_t>(std::round(std::min(max, std::max(0.0, h))));
 }
 
 }  // namespace
@@ -94,7 +97,34 @@ void TrackFilterBank::design(Stage& st) noexcept SONORA_RT {
     }
 }
 
+void TrackFilterBank::clear_channel(int c) noexcept SONORA_RT {
+    if (c < 0 || c >= kMaxChannels) return;
+    for (Stage* st : {&hp_, &lp_}) {
+        for (auto& section : st->s) section[c].reset();
+    }
+}
+
+bool TrackFilterBank::state_is_zero() const noexcept {
+    for (const Stage* st : {&hp_, &lp_}) {
+        for (const auto& section : st->s) {
+            for (const SvfState& c : section) {
+                if (c.ic1 != 0.0 || c.ic2 != 0.0) return false;
+            }
+        }
+    }
+    return true;
+}
+
 void TrackFilterBank::step(Stage& st) noexcept SONORA_RT {
+    // No FTZ on the audio thread: a decay into silence would cross the
+    // denormal range on every filtered track at once. Snapped on the
+    // 32-sample grid, so the output still does not depend on block size.
+    for (auto& section : st.s) {
+        for (SvfState& c : section) {
+            if (std::fabs(c.ic1) < kStateFloor) c.ic1 = 0.0;
+            if (std::fabs(c.ic2) < kStateFloor) c.ic2 = 0.0;
+        }
+    }
     // A slope is a different filter, never morphed into: the stage fades
     // to dry, switches with clear state, and fades back in.
     if (st.mix == 0.0 && st.steep != st.want_steep) reset_stage(st);
