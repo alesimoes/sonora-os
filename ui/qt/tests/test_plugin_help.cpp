@@ -61,13 +61,17 @@ bool in_source(const std::string& source, const std::string& key) {
 }
 
 // Makers, brands and models the pages must never name: whole words, any case.
+// Our own product names are "AS-<model>" (owner, 2026-12-01), so a model number
+// right after "AS-" is ours; the same number bare, or any maker, is not.
 bool names_a_brand(const QString& text, QString* which) {
     static const QStringList kBrands = {"pultec", "fairchild", "teletronix", "la-2a", "la2a", "1176", "urei", "neve",
                                         "ssl", "api", "ampex", "studer", "manley", "marshall", "fender", "hammond",
                                         "moog", "lexicon", "eventide", "universal audio", "waves", "pro tools",
                                         "logic pro", "neumann", "telefunken", "tascam", "revox"};
     for (const QString& b : kBrands) {
-        const QRegularExpression re(QStringLiteral("(?<![A-Za-z0-9])") + QRegularExpression::escape(b) +
+        const bool is_model = b.contains(QRegularExpression(QStringLiteral("[0-9]")));
+        const QRegularExpression re(QStringLiteral("(?<![A-Za-z0-9])") +
+                                        (is_model ? QStringLiteral("(?<!AS-)") : QString()) + QRegularExpression::escape(b) +
                                         QStringLiteral("(?![A-Za-z0-9])"),
                                     QRegularExpression::CaseInsensitiveOption);
         if (re.match(text).hasMatch()) {
@@ -76,6 +80,19 @@ bool names_a_brand(const QString& text, QString* which) {
         }
     }
     return false;
+}
+
+// The check itself: the AS- name passes, the bare model and the makers do not.
+int brand_check() {
+    QString which;
+    CHECK(!names_a_brand(QStringLiteral("AS-1176 FET peak limiter, after the classic FET unit"), &which));
+    CHECK(names_a_brand(QStringLiteral("a 1176 style limiter"), &which) && which == QStringLiteral("1176"));
+    CHECK(names_a_brand(QStringLiteral("AS-1176 and a bare 1176"), &which));
+    CHECK(names_a_brand(QStringLiteral("AS 1176"), &which));
+    CHECK(names_a_brand(QStringLiteral("like a Neve console"), &which));
+    CHECK(names_a_brand(QStringLiteral("AS-Neve"), &which));
+    CHECK(names_a_brand(QStringLiteral("Universal Audio"), &which));
+    return 0;
 }
 
 int pages() {
@@ -212,6 +229,7 @@ int modal() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
+    if (brand_check()) return 1;
     if (pages()) return 1;
     std::printf("  pages: ok\n");
     if (modal()) return 1;
