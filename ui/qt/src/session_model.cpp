@@ -77,7 +77,8 @@ bool same(const Drag& a, const Drag& b) {
     // preview is redrawn as it grows (ADR-0096).
     return a.kind == b.kind && a.moved == b.moved && a.start == b.start && a.end == b.end &&
            a.region == b.region && a.track_end == b.track_end && a.lane == b.lane &&
-           a.row_to == b.row_to && a.copy == b.copy && a.pencil.size() == b.pencil.size();
+           a.row_to == b.row_to && a.copy == b.copy && a.pencil.size() == b.pencil.size() &&
+           a.loops == b.loops;   // the Loop trim moves nothing else
 }
 
 }  // namespace
