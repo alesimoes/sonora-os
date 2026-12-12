@@ -12,7 +12,8 @@
     "Aumente Drive para levar a fita à saturação; use Output para igualar o nível.",
     "Ajuste Head bump para dar peso aos graves.",
     "Ligue Motion e ajuste Wow e Flutter para obter movimento de pitch.",
-    "Deixe Quality em off (sem latência) ao gravar."
+    "Deixe Quality em standard (4x) ao mixar; use off (sem latência) ao gravar, ciente de que ele tem mais aliasing.",
+    "Escolha Voicing: Open para saturação suave, Classic para o som das sessões antigas."
   ],
   "controls": [
     {
@@ -83,8 +84,16 @@
       "key": "quality",
       "label": "Quality",
       "range": "eco (2x), standard (4x), high (8x), off (sem latência)",
-      "default": "off (sem latência)",
-      "what": "O oversampling da não linearidade: eco 2x, standard 4x, high 8x ou off (sem latência, o padrão), que roda na taxa da sessão e tem mais aliasing que o eco. Cada modo com oversampling informa sua latência. Reconfigura, portanto não é automatizável.",
+      "default": "standard (4x)",
+      "what": "O oversampling da não linearidade: eco 2x, standard 4x (o padrão de uma nova instância), high 8x ou off (sem latência), que roda na taxa da sessão e tem mais aliasing que o eco. Cada modo com oversampling informa sua latência. Uma sessão salva antes mantém o que gravou. Reconfigura, portanto não é automatizável.",
+      "tips": ""
+    },
+    {
+      "key": "voicing",
+      "label": "Voicing",
+      "range": "classic, open",
+      "default": "open",
+      "what": "Open (o padrão): saturação suave com harmônicos pares e ímpares juntos (H2 e H3 cerca de 35 dB abaixo do fundamental a -12 dBFS com Drive em +6 dB, caindo com a ordem), laço mais estreito, pré-ênfase mais leve para um topo mais aberto e um teto suave sob 0 dBFS. Classic: o modelo anterior, só harmônicos ímpares, mantido para que uma sessão já mixada soe igual. Reconfigura, portanto não é automatizável.",
       "tips": ""
     }
   ],

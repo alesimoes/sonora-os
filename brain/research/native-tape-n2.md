@@ -219,6 +219,69 @@ qualities, and in standard also at 44.1 and 96 kHz (`distortion()` in
 `plugins/native/tape/tests/suite.cpp`, #286 review). The table above lists
 every rate, but only those three checks are held.
 
+## Open voicing (ADR-0369, 2026-12-12)
+
+Why: the owner heard "a clipped distortion instead of soft harmonics". The
+Classic loop is odd (H2 at the numerical floor), a new instance ran at quality
+"off" (no oversampling) behind a +16 dB pre-emphasis, and at drive +12 dB a 0
+dBFS sine peaks at 1.55 FS (the DAW clips it). Open adds a field offset (record
+bias asymmetry, Mallinson ch. 4) with the rest magnetisation subtracted, a
+narrower loop, a lighter pre-emphasis (tau x 0.5, exact inverse) and a ceiling
+y / (1 + (y / c)^4)^(1/4), c = 0.74. Everything below is `sonora-dsp-measure
+--processor tape` (suite_open.cpp, quality.json "open"), SONORA_DSP_QUICK=1,
+48 kHz, GCC (Release, sonora-build image), a host at load average 14.
+
+| 1 kHz, drive +6 dB, standard | Classic | Open (medium) |
+|---|---|---|
+| -12 dBFS H2 / H3 / H4 / H5 (dBc) | -146 / -32.7 / -146 / -55.4 | -35.1 / -30.9 / -52.5 / -53.0 |
+| -12 dBFS THD+N | 2.31 % | 3.35 % |
+| -18 dBFS THD (H2 to H8) | 1.13 % | 1.33 % |
+
+Two things the plan's tanh model got wrong, found by measuring: H2 rises 6 dB
+per 6 dB of level and H3 12 dB (H2 = d A / 10 for a Langevin curve, so a
+d = 0.12 gave H2 -47 dBc at the default level, and d = 0.30 was needed), and
+the plan's c tanh(y / c) ceiling is itself the loudest harmonic (x^2 / 12 of
+the fundamental, -33 dBc at the default level) so every loop setting gave H3
+-30.4 dBc until the ceiling's knee was made sharp.
+
+| 100 Hz sine, 0 dBFS, drive +12 dB | Classic | Open |
+|---|---|---|
+| peak (FS) | 1.554 | 0.751 |
+| samples within 3 % of the peak | 39.2 % | 46.7 % |
+| largest sample step through the crossing (FS) | 0.0643 | 0.0568 |
+| DC after 1 s (FS) | 5.7e-9 | 4.4e-9 |
+
+Noise at 0 dBFS, drive +12 dB, output 0 dB: Classic 1.466 FS (bump 50 %), Open
+0.968 (bump 0) and 0.982 (bump 50 %); bump 100 % 1.174 (the bump is behind
+the ceiling). The flat-top bar of the plan (under 8 %) cannot hold: it asks
+for a soft saturator 18 dB over its knee to have round tops, which a unity-gain
+curve cannot do; the tape's own saturation has the same 47 % there.
+
+Non-harmonic energy of a -6 dBFS sine (dBc), drive 0 / +12 dB:
+
+| | 5 kHz | 8 kHz | 19 kHz |
+|---|---|---|---|
+| Classic, off (old default) | -55.6 / n.m. | | |
+| Classic, eco | -65.7 / -61.1 | -66.3 / -34.4 | -10.8 / -1.1 |
+| Classic, standard | -79.0 / -100.6 | -75.9 / -63.6 | -57.8 / -27.5 |
+| Open, eco | -76.5 / -69.9 | -72.0 / -52.6 | -35.9 / -12.5 |
+| Open, standard (new default) | -89.0 / -112.9 | -83.7 / -95.2 | -70.5 / -38.2 |
+| Open, high | | | -83.6 / -69.7 |
+
+Eco misses the plan's -45 dBc at 19 kHz (so the default is standard, as the
+plan says) and misses the plan's PR-2 default-mode bars (-75 / -90 dBc at 5
+kHz) that standard meets.
+
+CPU (q128, 48 kHz stereo, --cpu-calibrate, runner-calibrated, machine
+loaded): Open eco p99.9 1.40 kernels (Classic 1.37), the +12 dB / drive 24 /
+motion-on worst case 1.64 (baseline 1.66, bar 1.909): the DC blocker and the
+ceiling are inside the noise. Standard (the new default), p50 per block: Open
+107 us, Classic 117 us.
+
+Not done: soft and warm tunings carry no bars (they are for listening); the
+Open voicing has not been run under Clang or MSVC here (the goldens are
+tolerance 1e-6 of a double chain, as Classic's).
+
 ## Open
 
 Aliasing above 8 kHz;

@@ -4,7 +4,7 @@ add_library(sonora_native_tape STATIC src/tape.cpp src/tape_response.cpp)
 target_include_directories(sonora_native_tape PUBLIC include)
 target_link_libraries(sonora_native_tape PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
-add_library(sonora_native_tape_suite STATIC tests/suite.cpp)
+add_library(sonora_native_tape_suite STATIC tests/suite.cpp tests/suite_open.cpp)
 target_link_libraries(sonora_native_tape_suite PUBLIC sonora_native_tape sonora_dsp_measure)
 
 sonora_native_quality_test(tape)
