@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sonora/dsp/track_filter_bank.h"
 #include "sonora/model/operations.h"
 #include "sonora/plan_builder.h"
 #include "sonora/session.h"
@@ -49,6 +50,18 @@ inline float vca_factor(const model::Snapshot& snapshot, model::Id track) {
         db += m->gain_db;
     }
     return gain_of_db(db);
+}
+
+// The strip filters as the audio thread reads them (ADR-0371): one word.
+inline uint64_t filters_word(const model::TrackFilters& f) {
+    dsp::TrackFilterParams p;
+    p.hp_on = f.hp.enabled;
+    p.hp_steep = f.hp.slope_db == model::kFilterSlopeSteep;
+    p.hp_hz = f.hp.freq_hz;
+    p.lp_on = f.lp.enabled;
+    p.lp_steep = f.lp.slope_db == model::kFilterSlopeSteep;
+    p.lp_hz = f.lp.freq_hz;
+    return dsp::pack_track_filters(p);
 }
 
 }  // namespace sonora::playback_mix

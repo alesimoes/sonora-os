@@ -1445,6 +1445,16 @@
       "why": "Changes how the operator looks at the session, not the session."
     },
     {
+      "id": "track.hpf.toggle",
+      "source": "command",
+      "tool": "track.hpf.toggle"
+    },
+    {
+      "id": "track.lpf.toggle",
+      "source": "command",
+      "tool": "track.lpf.toggle"
+    },
+    {
       "id": "track.move_down",
       "source": "command",
       "tool": "track.move_down"

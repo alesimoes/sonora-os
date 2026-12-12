@@ -135,6 +135,9 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
         tv.set("solo_safe", Value::boolean(m.solo_safe));
         if (audio) tv.set("track_punch", Value::boolean(m.track_punch));
         if (audio && m.record_safe) tv.set("record_safe", Value::boolean(true));
+        if (audio && !m.filters.is_default()) {
+            tv.set("filters", detail::track_filters_value(m.filters));
+        }
         tv.set("active_playlist", id_value(t.active_playlist));
         if (!midi) {
             Value& inserts = tv.set("inserts", Value::array());

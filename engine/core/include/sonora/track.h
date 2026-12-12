@@ -2,6 +2,7 @@
 #pragma once
 
 #include <atomic>
+#include <cstdint>
 #include <memory>
 #include <string>
 
@@ -81,6 +82,11 @@ public:
     // begin_take() and, per block, by the audio thread.
     bool punch_enabled() const { return punch_enabled_.load(std::memory_order_relaxed); }
     void set_punch_enabled(bool v) { punch_enabled_.store(v, std::memory_order_relaxed); }
+    // The strip's high-pass and low-pass (ADR-0371), as
+    // dsp::pack_track_filters() packs them: one word, so the audio thread
+    // never reads a frequency without its switch. 0: both out.
+    uint64_t filters() const { return filters_.load(std::memory_order_relaxed); }
+    void set_filters(uint64_t word) { filters_.store(word, std::memory_order_relaxed); }
     // Whether this track records in the running punch take: fixed by
     // begin_take() when it decides which tracks get a file, so a TrackPunch
     // flipped part way neither stops a file nor opens a window without one.
@@ -209,6 +215,7 @@ private:
     std::atomic<float> vca_gain_{1.0f};
     std::atomic<bool> punch_enabled_{true};
     std::atomic<bool> in_punch_take_{true};
+    std::atomic<uint64_t> filters_{0};
     std::atomic<Monitor> monitor_{Monitor::Auto};
     std::atomic<Automation> automation_{Automation::Read};
     std::atomic<uint8_t> touched_{0};
@@ -227,5 +234,6 @@ static_assert(std::atomic<uint8_t>::is_always_lock_free, "touched_");
 static_assert(std::atomic<float>::is_always_lock_free, "peak_, gain_");
 static_assert(std::atomic<bool>::is_always_lock_free, "rec_armed_");
 static_assert(std::atomic<uint32_t>::is_always_lock_free, "overruns_");
+static_assert(std::atomic<uint64_t>::is_always_lock_free, "filters_");
 
 }  // namespace sonora

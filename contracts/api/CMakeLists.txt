@@ -163,6 +163,11 @@ add_test(NAME api_varispeed_command COMMAND test_varispeed_command)
 add_executable(test_api_fake_record_safe tests/test_fake_record_safe.cpp)
 target_link_libraries(test_api_fake_record_safe PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_fake_record_safe COMMAND test_api_fake_record_safe)
+# The strip filters (ADR-0371, protocol 123): defaults, clamping, the
+# toggle commands and a SetMix with filters through the fake engine.
+add_executable(test_api_track_filters_wire tests/test_track_filters_wire.cpp)
+target_link_libraries(test_api_track_filters_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_track_filters_wire COMMAND test_api_track_filters_wire)
 
 # A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
 # spectrum and gain-reduction history, and the watch commands' argument.

@@ -377,6 +377,14 @@ if(UNIX)
   add_test(NAME bounce_prefader COMMAND test_bounce_prefader)
   set_tests_properties(bounce_prefader PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # The strip filters in an offline bounce (ADR-0371): the bank the live
+  # chain runs, to -120 dBFS. Offline passes: serial and `timing`, as
+  # bounce_prefader.
+  add_executable(test_bounce_filters tests/test_bounce_filters.cpp)
+  target_link_libraries(test_bounce_filters PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_filters COMMAND test_bounce_filters)
+  set_tests_properties(bounce_filters PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
   # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
   # offline only. Drives a live session, so serial and `timing`, as bounce.
   add_executable(test_bounce_source_rt tests/test_bounce_source_rt.cpp)
