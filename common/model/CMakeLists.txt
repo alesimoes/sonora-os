@@ -201,6 +201,10 @@ add_test(NAME model_session_key_vst3 COMMAND test_model_key_follow_vst3)
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)
 add_test(NAME model_automation COMMAND test_model_automation)
+# A whole-lane clear is one undo step (ADR-0372).
+add_executable(test_model_automation_clear tests/test_automation_clear.cpp)
+target_link_libraries(test_model_automation_clear PRIVATE sonora_model_audited)
+add_test(NAME model_automation_clear COMMAND test_model_automation_clear)
 # Take lanes and swipe comping (ADR-0031).
 add_executable(test_model_comping tests/test_comping.cpp)
 target_link_libraries(test_model_comping PRIVATE sonora_model_audited)

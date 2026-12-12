@@ -96,6 +96,17 @@ Nothing is changed, and the reason is shown, when:
 - more than 256 tracks are selected (one undo step holds at most 256 edits);
 - a lane would pass 65 536 breakpoints.
 
+## Clear a lane
+
+Each lane header has a Clear button: it removes every breakpoint of that lane
+in one step, whatever is selected (Delete or Ctrl+B still clears only the
+selected point or range). Undo brings the points back. With no breakpoints the
+parameter plays its own static value again (the fader, the pan or the trim as
+the session holds them), in every mode, Read included. The button is dimmed on
+an empty lane. Edit > Clear All Automation on Track clears the track's lanes
+in one step. In Touch, Latch, Write, Trim or Write/Trim a lane cannot be
+cleared while the transport rolls: stop first.
+
 ## Lane scale
 
 An automation lane shows a window of values, not the whole fader. A Volume

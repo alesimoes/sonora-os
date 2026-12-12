@@ -366,6 +366,16 @@ bool copy_lane_range(const AutomationLane* lane, Frames a, Frames b, AutomationC
     return true;
 }
 
+bool clear_lane_op(Id track, const AutomationLane& lane, EditAutomation& out) {
+    if (lane.points.empty()) return false;
+    out = EditAutomation{};
+    out.track = track;
+    aim(out, lane);
+    out.from = 0;
+    out.to = kMaxInteger;
+    return true;
+}
+
 bool clear_range_op(Id track, const AutomationLane& lane, Frames a, Frames b,
                     EditAutomation& out) {
     if (b <= a) return false;
