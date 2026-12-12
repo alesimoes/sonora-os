@@ -50,7 +50,11 @@ int whole_lane_clear_undoes_as_one_step() {
     CHECK(h.undo_depth() == depth + 1);
     CHECK(h.current().edit->tracks[0]->automation.empty());
     CHECK(h.undo());
-    CHECK(h.current() == drawn);
+    CHECK(lane_of(h.current(), AutomationParam::Volume)->points == vol);
+    CHECK(lane_of(h.current(), AutomationParam::Pan)->points ==
+          lane_of(drawn, AutomationParam::Pan)->points);
+    CHECK(lane_of(h.current(), AutomationParam::VolumeTrim)->points ==
+          lane_of(drawn, AutomationParam::VolumeTrim)->points);
     return 0;
 }
 

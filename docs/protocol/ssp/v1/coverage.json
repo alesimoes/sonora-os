@@ -525,18 +525,6 @@
       "tool": "audio.elastic"
     },
     {
-      "id": "automation.dip",
-      "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
-    },
-    {
-      "id": "automation.dip.repeat",
-      "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
-    },
-    {
       "id": "automation.clear_lane",
       "source": "command",
       "excluded": "view_only",
@@ -547,6 +535,18 @@
       "source": "command",
       "excluded": "view_only",
       "why": "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty point list clears it)."
+    },
+    {
+      "id": "automation.dip",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+    },
+    {
+      "id": "automation.dip.repeat",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; automation.edit takes an explicit lane and range."
     },
     {
       "id": "automation.lane_fit",
