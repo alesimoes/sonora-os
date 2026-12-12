@@ -228,7 +228,7 @@ int test_several_tracks_keep_their_offset() {
     // Past the last track: refused whole.
     Rig p;
     p.c.select_range(2, kFrom, kTo, 2);
-    CHECK(!p.c.transfer_range(+5, 0, false, p.why) && p.why.find("no track below") != std::string::npos);
+    CHECK(!p.c.transfer_range(+5, 0, false, p.why) && p.why.find("no visible track below") != std::string::npos);
     CHECK(p.depth() == 0 && p.untouched(2) && p.untouched(3));
     return 0;
 }
