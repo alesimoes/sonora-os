@@ -52,6 +52,7 @@ void PlaybackController::apply_mix(const model::Snapshot& snapshot) {
         t.set_soloed(m->solo);
         t.set_solo_safe(m->solo_safe);
         t.set_punch_enabled(m->track_punch);
+        t.set_filters(playback_mix::filters_word(m->filters));
         t.set_automation(automation_of(m->automation));
         if (!(take && t.rec_armed())) {
             t.set_input(tracks[i]->kind == model::TrackKind::Audio

@@ -1225,6 +1225,16 @@ resaves differing only in `sonora_session`. A file at 31 or lower that holds
 the key is refused by the migration, and a build that reads up to 31 refuses
 a version 32 file whole. The current fixture is `v32-current.sonora`.
 
+**v34→v35 (strip filters, ADR-0371; 33→34 is another change's number and
+carries nothing here):** an audio track may carry `"filters"`, after
+`record_safe`: `{"hp": {"on", "hz", "slope"}, "lp": {...}}`, the strip's
+high-pass (20 Hz to 2 kHz) and low-pass (1 to 20 kHz), slope 12 or 24.
+Written only when not the default (both out, 80 Hz and 12 kHz, 12 dB/oct);
+the default written is refused, as is a value out of range. Nothing is
+filled in: a version 33 or 34 file opens with both filters out and plays as
+before. A file at 34 or lower that holds the key is refused by the
+migration. The current fixture is `v35-current.sonora`.
+
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,
 `members` (track ids, none allowed), `gain_db` and `mute`; and `"folders"`,

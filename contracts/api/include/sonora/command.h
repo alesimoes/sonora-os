@@ -208,6 +208,15 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"track.toggle_record_safe", CommandTarget::Track,
          "Toggle Record Safe on a track: a safe track cannot be record-armed", false,
          CommandDomain::Interface},
+        // Protocol 123 (ADR-0371): TrackMix::filters, the strip's high-pass
+        // and low-pass; the interface flips one through SetMix. No default
+        // key in any shipped profile.
+        {"track.hpf.toggle", CommandTarget::Track,
+         "Toggle a track's built-in high-pass filter in or out", false,
+         CommandDomain::Interface},
+        {"track.lpf.toggle", CommandTarget::Track,
+         "Toggle a track's built-in low-pass filter in or out", false,
+         CommandDomain::Interface},
         {"track.step_automation_mode", CommandTarget::Track,
          "Step a track's automation mode: Off, Read, Touch, Latch, Write"},
         {"track.select", CommandTarget::Track, "Make a track the selected track"},

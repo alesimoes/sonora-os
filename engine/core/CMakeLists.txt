@@ -15,6 +15,7 @@ file(GLOB _sonora_core_graph_sources CONFIGURE_DEPENDS src/graph_*.cpp)
 add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
+  src/track_filter_hook.cpp
   src/monitor_tap.cpp
   src/edge_ramp.cpp
   src/path_sink.cpp
@@ -152,6 +153,11 @@ add_test(NAME device_alignment COMMAND test_device_alignment)
 add_executable(test_widened_track tests/test_widened_track.cpp)
 target_link_libraries(test_widened_track PRIVATE sonora_core)
 add_test(NAME widened_track COMMAND test_widened_track)
+
+# The strip filters after the source, before the inserts (ADR-0371).
+add_executable(test_track_filters tests/test_track_filters.cpp)
+target_link_libraries(test_track_filters PRIVATE sonora_core)
+add_test(NAME track_filters COMMAND test_track_filters)
 
 add_executable(test_chain_end tests/test_chain_end.cpp)
 target_link_libraries(test_chain_end PRIVATE sonora_core)

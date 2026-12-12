@@ -57,6 +57,16 @@ Value make_track(int id) {
     t.set("gain_db", Value::number_float(-3.0f));
     t.set("pan", Value::number_float(0.0f));
     t.set("mute", Value::boolean(id == 2));
+    if (id == 2) {
+        // The strip filters (ADR-0371), as the session file writes them.
+        Value hp = Value::object();
+        hp.set("on", Value::boolean(true));
+        hp.set("hz", Value::integer(120));
+        hp.set("slope", Value::integer(24));
+        Value f = Value::object();
+        f.set("hp", hp);
+        t.set("filters", f);
+    }
     t.set("solo", Value::boolean(false));
     t.set("active_playlist", Value::integer(5000 + id));
     Value inserts = Value::array();
@@ -287,6 +297,8 @@ int test_track_lines() {
     CHECK(items.size() == 4);
     CHECK(items[0].find("layout")->text() == "mono" && items[1].find("layout")->text() == "stereo");
     CHECK(items[1].find("mute")->as_bool());
+    CHECK(items[1].find("filters") != nullptr && items[0].find("filters") == nullptr);
+    CHECK(items[1].find("filters")->find("hp")->find("on")->as_bool());
     CHECK(items[0].find("folder")->text() == "fld:8201");
     CHECK(items[2].find("folder") == nullptr);
     CHECK(items[0].find("groups")->items()[0].text() == "grp:8001");

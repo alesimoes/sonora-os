@@ -124,7 +124,7 @@ std::string with_version(std::string text, std::int64_t version) {
 }
 
 int test_session_file() {
-    CHECK(kFormatVersion == 33);
+    CHECK(kFormatVersion == 35);
     Rig r;
     if (build(r) != 0) return 1;
     std::string plain, error;
@@ -197,8 +197,8 @@ int test_newer_refused_loudly() {
     Loaded l;
     LoadError le;
     CHECK(!deserialize(newer, l, le));
-    CHECK(mentions(le.text(), "format version 34, newer than this program, which reads up to "
-                              "version 33"));
+    CHECK(mentions(le.text(), "format version 36, newer than this program, which reads up to "
+                              "version 35"));
     CHECK(le.path == "sonora_session");
     return 0;
 }

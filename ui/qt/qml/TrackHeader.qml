@@ -39,7 +39,12 @@ Rectangle {
     // The pan, under the fader, where the row is tall enough for both.
     readonly property bool showPan: tall
     readonly property int panY: faderY + (showFader ? 15 : 0)
-    readonly property int insertsY: panY + (showPan ? 32 : 0)
+    // HPF / LPF (ADR-0371), on a tall audio header: the switches, a
+    // right-click for the knobs.
+    readonly property bool showFilters: tall && kind === "audio" && typeof trackFilters !== "undefined"
+                                        && trackFilters !== null
+    readonly property int filtersY: panY + (showPan ? 32 : 0)
+    readonly property int insertsY: filtersY + (showFilters ? 38 : 0)
     readonly property int sendsY: insertsY + (showInserts ? 16 : 0)
     readonly property string kind: row.kind !== undefined ? row.kind : "audio"
     readonly property bool stereo: (row.channels || 1) >= 2
@@ -384,6 +389,15 @@ Rectangle {
         track: header.index
         stereo: header.stereo
         selected: header.selected
+    }
+    StripFilters {
+        visible: header.showFilters
+        z: popoverOpen ? 50 : 0
+        x: Theme.space3; y: header.filtersY
+        width: header.bandWidth
+        filters: header.showFilters ? trackFilters : null
+        track: header.index
+        narrow: true
     }
     Row {
         objectName: "headerInserts" + header.index

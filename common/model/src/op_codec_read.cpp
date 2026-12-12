@@ -206,15 +206,32 @@ bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& 
     if (unit && m.input_unit.empty()) {
         return rd.fail(Reader::at(p, "input_unit"), "is written only when it names a unit");
     }
+    // Written only when not the default (ADR-0371).
+    const Value* filters = v.is_object() ? v.find("filters") : nullptr;
+    if (filters != nullptr) {
+        std::string sub;
+        const std::string why = detail::read_track_filters(*filters, m.filters, sub);
+        if (!why.empty()) {
+            return rd.fail(Reader::at(p, "filters") + (sub.empty() ? "" : "." + sub), why);
+        }
+        if (m.filters.is_default()) {
+            return rd.fail(Reader::at(p, "filters"), "is written only when not the default");
+        }
+    }
+    // The optional keys are read above; the rest is the fixed set.
+    Value fixed = v;
+    if (fixed.is_object()) {
+        auto& ms = fixed.members();
+        ms.erase(std::remove_if(ms.begin(), ms.end(),
+                                [](const auto& kv) {
+                                    return kv.first == "input_unit" || kv.first == "filters";
+                                }),
+                 ms.end());
+    }
     const bool keys_ok =
-        unit ? rd.keys(v, p,
-                       {"track", "input", "input_unit", "monitor", "gain_db", "pan", "mute", "solo",
-                        "solo_safe", "midi_input", "midi_output", "automation", "track_punch",
-                        "record_safe"})
-             : rd.keys(v, p,
-                       {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
-                        "midi_input", "midi_output", "automation", "track_punch",
-                        "record_safe"});
+        rd.keys(fixed, p,
+                {"track", "input", "monitor", "gain_db", "pan", "mute", "solo", "solo_safe",
+                 "midi_input", "midi_output", "automation", "track_punch", "record_safe"});
     if (!keys_ok || !rd.id(v, p, "track", m.track)) return false;
     const Value* input = nullptr;
     if (!rd.array(v, p, "input", input)) return false;

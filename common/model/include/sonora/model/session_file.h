@@ -107,7 +107,13 @@ namespace sonora::model {
 //    ("gain_db"), "mute" and hardware route ("hardware", "hardware_width"),
 //    only when it is not the default. A version 32 file opens with the click
 //    at 0 dB on the Master, as before; one that holds the key is refused.
-constexpr std::int64_t kFormatVersion = 33;
+// 34 is reserved for another change (open PR "colour plugins open at 4x");
+//    a build of this one reads a 34 file as a 33.
+// 35 (ADR-0371, strip filters): an audio track may carry "filters", its
+//    high-pass and low-pass ({"hp": {"on", "hz", "slope"}, "lp": ..}), only
+//    when not the default. An older file opens with both out; one that
+//    holds the key is refused.
+constexpr std::int64_t kFormatVersion = 35;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to
