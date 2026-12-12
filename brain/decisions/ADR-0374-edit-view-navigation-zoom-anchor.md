@@ -45,10 +45,13 @@ tick behind; a viewport squeezed for a layout pass and given back left
    longer clamps at the session end or shrinks the zoom.
 5. Follow hold. A `reveal` while rolling holds `follow()` for up to 30
    transport ticks (cleared when the playhead is on screen or the transport
-   stops); counted in ticks, never time.
+   stops); counted in ticks, never time. A marker's stored view recalled
+   while rolling holds it too.
 6. Resize. `scroll_y` the operator asked for is kept apart from the clamped
    one; a resize clamps for display and returns to it when the room is back.
-   `set_track_height` keeps the selected row where it is, as vertical zoom does.
+   A write that moves nothing does not touch it (a session open resets it).
+   `set_track_height` keeps one row where it is: the selected one while it is
+   on screen, else the top visible row.
 
 ## Consequences
 

@@ -329,6 +329,8 @@ public:
     bool zoom_toggle(std::string& why);
     // The pixel Zoom In/Out hold still (ADR-0374).
     double zoom_x() const;
+    // The row set_track_height holds still (rows must be refreshed).
+    int height_anchor_row() const;
     void vertical_zoom(bool in);
     void scroll_by(double dx_px, double dy_px);
     void scroll_to_frame(double left_frame);

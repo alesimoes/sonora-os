@@ -39,8 +39,11 @@ void EditController::set_scroll(ViewCause cause, double frame) {
 }
 
 void EditController::set_scroll_y(ViewCause cause, double pixels) {
-    if (cause != ViewCause::Resize) nav_.wish_scroll_y = pixels;
+    // A new session forgets the old wish even where nothing moves.
+    if (cause == ViewCause::Reset) nav_.wish_scroll_y = pixels;
+    // Unchanged (a horizontal zoom or pan clamping): the wish stays.
     if (pixels == view_.scroll_y) return;
+    if (cause != ViewCause::Resize) nav_.wish_scroll_y = pixels;
     view_.scroll_y = pixels;
     log_view(cause);
 }

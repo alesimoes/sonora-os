@@ -235,17 +235,26 @@ void EditController::set_viewport(double width, double height) {
 }
 
 void EditController::set_track_height(double h) {
-    // The selected row stays where it is, as vertical_zoom keeps it; without
-    // this every row slides when the heights change (ADR-0374).
+    // One row stays where it is, or every row slides when the heights change
+    // (ADR-0374): the selected one while it is on screen, else the top one.
     refresh_rows();
-    const bool anchored = !view_.tops.empty() && track(sel_.track) != nullptr;
-    const double before = anchored ? view_.y_of_track(sel_.track) : 0.0;
+    const int row = height_anchor_row();
+    const double before = track(row) != nullptr ? view_.y_of_track(row) : 0.0;
     view_.track_height = std::clamp(h, 24.0, 400.0);
-    if (anchored) {
+    if (track(row) != nullptr) {
         refresh_rows();
-        set_scroll_y(ViewCause::Row, view_.scroll_y + view_.y_of_track(sel_.track) - before);
+        set_scroll_y(ViewCause::Row, view_.scroll_y + view_.y_of_track(row) - before);
     }
     clamp_scroll();
+}
+
+int EditController::height_anchor_row() const {
+    if (track(sel_.track) != nullptr) {
+        const double y = view_.y_of_track(sel_.track);
+        const double h = view_.row_h(sel_.track);
+        if (h > 0 && y + h > 0 && y < view_.height) return sel_.track;
+    }
+    return view_.track_at(0);
 }
 
 double EditController::max_scroll_y() const {

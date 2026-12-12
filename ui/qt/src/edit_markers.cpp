@@ -96,6 +96,8 @@ void EditController::apply_marker_view(Id marker) {
         view_.fpp = std::clamp(v->fpp, edit_detail::kMinFpp, max_fpp);
         set_scroll(ViewCause::MarkerRecall, v->start);
         clamp_scroll(ViewCause::MarkerRecall);
+        // The stored view may not hold the playhead the transport still names.
+        if (nav_.rolling) nav_.follow_hold = ViewNav::kFollowHoldTicks;
     }
     if (v->recall_tracks) {
         if (v->track_height > 0) set_track_height(v->track_height);

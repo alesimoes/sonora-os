@@ -11,6 +11,7 @@
 #include <string>
 
 #include "edit_controller.h"
+#include "marker_views.h"
 #include "timeline_document.h"
 
 using namespace sonora;
@@ -67,20 +68,17 @@ void report(const char* what, const EditController& c, double scroll, double scr
 
 // One interaction, as the window sends it, with the transport ticks that
 // follow it (rolling: the playhead is `playhead`, on screen).
-void interact(EditController& c, const Click& k, bool rolling, Frames playhead, Frames stale) {
+void interact(EditController& c, const Click& k, bool rolling, Frames playhead) {
     std::string why;
     c.note_transport(rolling, playhead);
     for (int round = 0; round < 2; ++round) {   // the second round is the double click
         c.press(k.x, k.y, why);
         c.release(k.x, k.y, why);
-        if (rolling) {
-            c.follow(stale);   // a snapshot a tick behind the click
-            c.follow(playhead);
-        }
+        if (rolling) c.follow(playhead);
     }
 }
 
-void run_matrix(const char* tool_name_, Tool tool, EditMode mode, int state, double fpp) {
+void run_matrix(const char* tool_name_, Tool tool, EditMode mode, bool rolling, double fpp) {
     ModelDocument doc(session());
     EditController c(doc);
     c.set_viewport(1000, 300);
@@ -93,9 +91,7 @@ void run_matrix(const char* tool_name_, Tool tool, EditMode mode, int state, dou
     const Frames mid = c.view().frame_at(500);
     std::string why;
     c.add_marker("m", EditController::MarkerPlace{mid + static_cast<Frames>(100 * fpp), 0}, why);
-    const bool rolling = state != 0;
     const Frames playhead = c.view().frame_at(300);
-    const Frames stale = state == 2 ? c.view().frame_at(100) : playhead;
     const Click clicks[] = {{"region", 500, 72.0 * 3 - 150 + 30},
                             {"empty lane", 500, 72.0 * 4 - 150 + 30},
                             {"empty lane, far right", 990, 72.0 * 5 - 150 + 30},
@@ -104,9 +100,9 @@ void run_matrix(const char* tool_name_, Tool tool, EditMode mode, int state, dou
     for (const Click& k : clicks) {
         c.clear_view_log();
         const double sc = c.view().scroll, sy = c.view().scroll_y;
-        interact(c, k, rolling, playhead, stale);
+        interact(c, k, rolling, playhead);
         const std::string ctx = std::string(tool_name_) + "/" + edit_mode_name(mode) + "/" +
-                                (state == 0 ? "stopped" : state == 1 ? "rolling" : "rolling stale") +
+                                (rolling ? "rolling" : "stopped") +
                                 "/fpp " + std::to_string(fpp);
         if (c.view().scroll != sc || c.view().scroll_y != sy) report(k.what, c, sc, sy, ctx);
     }
@@ -156,6 +152,62 @@ void resize_keeps_rows() {
     if (c.view().scroll_y != before) report("transient tall viewport", c, 0, before, "resize");
 }
 
+// A marker's stored view holds against the old playhead while rolling, even
+// when the marker was on screen and nothing had to be revealed.
+void stored_view_recall_while_rolling() {
+    ModelDocument doc(session());
+    EditController c(doc);
+    c.set_viewport(1000, 300);
+    c.set_locator([](Frames) {});
+    MarkerViews views;
+    c.set_marker_views(&views, [](const std::vector<std::uint64_t>&) {});
+    std::string why;
+    c.add_marker("v", EditController::MarkerPlace{90 * kSec, 0}, why);
+    const Id marker = c.markers().markers.front().id;
+    c.scroll_to_frame(60.0 * kSec);
+    const double stored = c.view().scroll;
+    c.store_marker_view(marker, why);
+    c.scroll_to_frame(85.0 * kSec);   // the marker is on screen
+    const Frames old_playhead = c.view().frame_at(300);
+    c.note_transport(true, old_playhead);
+    c.recall_marker(marker, why);
+    c.clear_view_log();
+    c.follow(old_playhead);
+    c.follow(old_playhead);
+    if (c.view().scroll != stored) report("stored view while rolling", c, stored, 0, why);
+}
+
+// A row height change keeps one row still, with no lanes open (ADR-0374 §6).
+void track_height_keeps_a_row() {
+    for (const int selected : {3, 10}) {   // on screen; off screen
+        ModelDocument doc(session());
+        EditController c(doc);
+        c.set_viewport(1000, 300);
+        c.scroll_by(0, 150);
+        c.select_track(selected);
+        const int row = selected == 3 ? 3 : 2;   // else the top visible row
+        const double before = c.view().y_of_track(row);
+        c.set_track_height(120);
+        if (std::abs(c.view().y_of_track(row) - before) > 0.5) {
+            report("track height", c, 0, 150, "selected " + std::to_string(selected));
+        }
+    }
+}
+
+// A zoom made while a layout pass has squeezed the lanes to nothing does not
+// overwrite where the operator had them.
+void zoom_keeps_the_wish() {
+    ModelDocument doc(session());
+    EditController c(doc);
+    c.set_viewport(1000, 300);
+    c.scroll_by(0, 150);
+    c.set_viewport(1000, 2000);
+    c.zoom_in();
+    c.scroll_to_frame(5.0 * kSec);
+    c.set_viewport(1000, 300);
+    if (c.view().scroll_y != 150) report("wish after zoom", c, 0, 150, "resize");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -165,11 +217,14 @@ int main(int argc, char** argv) {
                                                    {"Pencil", Tool::Pencil}};
     for (const auto& t : tools)
         for (int m = 0; m < 4; ++m)
-            for (int state = 0; state < 3; ++state)
+            for (const bool rolling : {false, true})
                 for (const double fpp : {1.0, 100.0, 1000.0, 10000.0})
-                    run_matrix(t.first, t.second, static_cast<EditMode>(m), state, fpp);
+                    run_matrix(t.first, t.second, static_cast<EditMode>(m), rolling, fpp);
     stale_follow();
     resize_keeps_rows();
+    stored_view_recall_while_rolling();
+    track_height_keeps_a_row();
+    zoom_keeps_the_wish();
     if (fails != 0) {
         std::fprintf(stderr, "%d click(s) scrolled the view\n", fails);
         return 1;
