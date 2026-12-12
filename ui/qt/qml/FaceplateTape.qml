@@ -19,7 +19,7 @@ FacePanel {
     required property FaceBridge face
     property bool bypassed: false
     signal bypassClicked()
-    readonly property var covered: ["drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality"]
+    readonly property var covered: ["drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality", "voicing"]
     readonly property color cream: "#e4dcc6"
     readonly property color amber: "#f0a43a"
     readonly property color deck: "#151617"
@@ -278,6 +278,18 @@ FacePanel {
     }
     Text {
         x: 810 - width / 2; y: 186; text: "OVERSAMPLING"; color: tape.cream
+        font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.2 }
+    }
+
+    // Voicing: Classic is the earlier model, kept for sessions already mixed
+    // (ADR-0369); Open is the default of a new instance.
+    FaceSelector {
+        face: tape.face; param: "voicing"
+        size: 30; x: 740 - size / 2; y: 168 - size / 2
+        marks: ["CLASSIC", "OPEN"]; spread: 45; ink: tape.cream; markPx: 8
+    }
+    Text {
+        x: 740 - width / 2; y: 186; text: "VOICING"; color: tape.cream
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.2 }
     }
 

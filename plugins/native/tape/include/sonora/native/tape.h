@@ -25,9 +25,15 @@
 //   changes the latency (a fixed delay that holds the swing), so it
 //   reconfigures; off, there is no delay at all.
 // - Quality: the oversampling of the nonlinearity (2x, 4x, 8x), with its
-//   latency; "off" (the default, index 3 so that saved sessions keep their
-//   index) runs at the session rate with no latency, and aliases more than
-//   eco. Reconfigures.
+//   latency; "off" (index 3 so that saved sessions keep their index) runs
+//   at the session rate with no latency, and aliases more than eco. A new
+//   instance opens in standard, 4x (ADR-0369); a session saved before it keeps what
+//   it stored. Reconfigures.
+// - Voicing: Classic is the model as it was before ADR-0369, bit for bit
+//   (a saved session without the parameter loads Classic, so a mix already
+//   made does not change); Open (a new instance) adds the bias asymmetry
+//   that gives even and odd harmonics together, a narrower loop, a lighter
+//   pre-emphasis and a soft ceiling (common/dsp tape_voicing.h). Reconfigures.
 //
 // Not yet (planning/BACKLOG.md): tape hiss and the level of the machine's
 // own noise, print-through, bias and its own level as parameters, the
@@ -60,12 +66,14 @@ enum : std::uint32_t {
     kWow,
     kFlutter,
     kQuality,
+    kVoicing,
     kParamCount,
 };
 constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
-// The field per unit of input after drive, in units of the model's a: 0 dBFS
-// at 0 dB drive reaches H = 2 a, where the Langevin curve is 20 % under
-// its tangent. Shared with the analytic response (tape_response.cpp).
+// Classic's field per unit of input after drive, in units of the model's a: 0
+// dBFS at 0 dB drive reaches H = 2 a, where the Langevin curve is 20 % under
+// its tangent. Open's is TapeVoicing::field_scale. Shared with the analytic
+// response (tape_response.cpp).
 constexpr double kFieldScale = 2.0;
 // Frequencies of the two motion sines (Hz).
 constexpr double kWowHz = 0.6;

@@ -32,6 +32,7 @@
 #include "sonora/dsp/tape.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/tape.h"
+#include "suite_open.h"
 
 namespace sonora::native::suites {
 
@@ -509,12 +510,12 @@ void hot_input(Suite& s) {
     }
 }
 
-void cpu_qualities(Suite& s, const Config& golden) {
+void cpu_qualities(Suite& s, const Config& golden, const char* tag) {
     if (!s.args().cpu) return;
     const double fs = 48000.0;
     const Chans programme = measure::cpu_programme(fs, s.args().cpu_seconds, 0.0);
     const Chans hot = measure::cpu_programme(fs, s.args().cpu_seconds, 12.0);
-    const char* names[] = {", eco", ", standard (4x)", ", high (8x)"};
+    const std::string names[] = {std::string(tag) + ", eco", std::string(tag) + ", standard (4x)", std::string(tag) + ", high (8x)"};
     const json::Value* held = s.quality("cpu.held");
     for (int q = 0; q < 3; ++q) {
         bool assert_bar = false;
@@ -526,16 +527,18 @@ void cpu_qualities(Suite& s, const Config& golden) {
         full.push_back({"drive", 24.0f});
         full.push_back({"motion", 1.0f});
         measure::check_cpu_on(s, c, programme, names[q], assert_bar);
-        measure::check_cpu_on(s, full, hot, std::string(names[q]) + ", programme +12 dB, drive 24 dB, motion on", assert_bar);
+        measure::check_cpu_on(s, full, hot, names[q] + ", programme +12 dB, drive 24 dB, motion on", assert_bar);
     }
 }
 
 }  // namespace
 
-// The previous default (standard quality), which the bars were set at; the
-// default itself is the zero-latency one and native_default_latency holds it.
+// The Classic voicing at standard quality, which the bars above were set at;
+// the Open voicing's bars are suite_open.cpp's, and the default (Open, eco)
+// is held by native_default_latency and native_audible_defaults.
 static std::unique_ptr<Processor> pinned_tape() {
     auto p = make_tape();
+    p->set_param(native::tape::kVoicing, 0.0f);
     p->set_param(native::tape::kQuality, 1.0f);
     p->set_param(native::tape::kDrive, 0.0f);
     p->set_param(native::tape::kOutput, 0.0f);
@@ -543,9 +546,7 @@ static std::unique_ptr<Processor> pinned_tape() {
 }
 
 measure::Config tape_golden_config() {
-    // No quality: it reconfigures, so the golden renders at the default
-    // (standard) and only the host fixture's reconfigure case moves it,
-    // as through a real host it waits for the next activation.
+    // Classic (the pinned voicing), standard quality.
     return {{"drive", 6.0f}, {"output", 0.0f}, {"speed", 1.0f}, {"eq", 0.0f}, {"bump", 60.0f}, {"quality", 1.0f}};
 }
 
@@ -581,8 +582,8 @@ int tape(const measure::Args& args) {
         // samples by design, and a correlation on noise reads that as an offset.
         latency.push_back({n + ", motion on, wow 0, flutter 0, IEC", with(eqless, {{"motion", 1.0f}, {"wow", 0.0f}, {"flutter", 0.0f}, {"eq", 1.0f}})});
     }
-    latency.push_back({"off (default), motion off", {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}}});
-    latency.push_back({"off (default), motion on, wow 0, flutter 0",
+    latency.push_back({"off, motion off", {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}}});
+    latency.push_back({"off, motion on, wow 0, flutter 0",
                        {{"quality", 3.0f}, {"speed", 2.0f}, {"bump", 0.0f}, {"motion", 1.0f}, {"wow", 0.0f}, {"flutter", 0.0f}}});
     measure::check_latency(s, latency);
     measure::check_nonfinite(s, golden);
@@ -597,8 +598,21 @@ int tape(const measure::Args& args) {
     // Zipper sweeps with the motion on, so wow and flutter are swept too;
     // drive 12 dB so the tone is in the curve.
     measure::check_zipper(s, {{"motion", 1.0f}, {"drive", 12.0f}}, "");
-    measure::check_golden(s, golden);
-    cpu_qualities(s, golden);
+    measure::check_golden(s, golden, "tape-classic");
+    // The Open voicing: its own checks, nonfinite, reset, denormals, zipper
+    // and golden.
+    open_voicing(s);
+    const Config open = tape_open_golden_config();
+    measure::check_nonfinite(s, open);
+    measure::check_reset(s, open);
+    // Open is distortion by design at +24 dB drive: a quieter tone, as the
+    // tube's, with the bar moving down with it (ADR-0369); the other
+    // parameters are Classic's, swept above.
+    measure::check_zipper_at(s, {{"voicing", 1.0f}, {"motion", 1.0f}, {"drive", 12.0f}}, " (Open)", -30.0,
+                           {"drive", "output"});
+    measure::check_golden(s, open, "tape-open");
+    cpu_qualities(s, golden, ", classic");
+    cpu_qualities(s, open, ", open");
     return s.finish();
 }
 

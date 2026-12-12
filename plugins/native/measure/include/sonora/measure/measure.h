@@ -248,11 +248,21 @@ void check_denormals(Suite& s, const Config& c);
 // "zipper", delivered once per 128-frame block as a host would.
 // `label` tells passes over different configurations apart in the report.
 void check_zipper(Suite& s, const Config& c, const std::string& label = "");
+// The same at a tone level of the caller's (dBFS; the bar moves with it as
+// with "zipper_tone_dbfs"): a configuration of one processor that is
+// distortion by design (AS Tape's Open voicing) names its own, the others
+// keep quality.json's.
+// `only`, when not empty, sweeps just those ids of the quality.json list (the
+// parameters the configuration changes the sound of).
+void check_zipper_at(Suite& s, const Config& c, const std::string& label, double tone_dbfs,
+                     const std::vector<std::string>& only = {});
 // The zipper checks' input: a 100 Hz tone, -6 dBFS unless quality.json's
 // "zipper_tone_dbfs" says otherwise (the bar then moves with it), faded in.
 Chans zipper_tone(double fs, double seconds, double dbfs = -6.0);
-// Golden renders at 44.1, 48 and 96 kHz against tests/golden.
-void check_golden(Suite& s, const Config& c);
+// Golden renders at 44.1, 48 and 96 kHz against tests/golden, in files
+// <stem>-<rate>.wav (the suite's name when `stem` is empty: a processor with
+// two voicings holds one set per voicing).
+void check_golden(Suite& s, const Config& c, const std::string& stem = std::string());
 // p50, p99.9 and max per block at q128, 48 kHz, stereo (--cpu only).
 // assert_bar false: the figures are reported, not held to the class bar (a
 // quality over its class beside an eco mode that is held to it, ADR-0011
