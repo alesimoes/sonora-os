@@ -186,10 +186,12 @@ void SessionModel::sync() {
     const std::string left_behind = ctl_.take_follow_notice();
     if (!left_behind.empty()) emit heldNotice(q(left_behind));
     const Snapshot& s = ctl_.snapshot();
-    bool content = false;
+    // What changed, as DirtyBits: each item rebuilds the layers drawn from
+    // it (ADR-0377 §2).
+    unsigned content = 0;
     if (s.revision != seen_revision_) {
         seen_revision_ = s.revision;
-        content = true;
+        content |= kDirtyDocument;
         emit contentChanged();
         emit hscrollChanged();
         emit mixChanged();
@@ -213,7 +215,7 @@ void SessionModel::sync() {
         clip != seen_clip_ || follows != seen_follows_) {
         seen_clip_ = clip;
         seen_follows_ = follows;
-        content = content || m != seen_mode_ || g != seen_grid_;  // grid lines follow them
+        if (m != seen_mode_ || g != seen_grid_) content |= kDirtyEdit;  // grid lines follow them
         seen_mode_ = m;
         seen_tool_ = t;
         seen_grid_ = g;
@@ -224,7 +226,8 @@ void SessionModel::sync() {
     if (!seen_sel_valid_ || !same(seen_sel_, ctl_.selection())) {
         seen_sel_ = ctl_.selection();
         seen_sel_valid_ = true;
-        content = overlay = true;
+        content |= kDirtySelection;
+        overlay = true;
         emit selectionChanged();
         emit eventListChanged();
         updateCounters(true);
@@ -236,7 +239,8 @@ void SessionModel::sync() {
     if (!seen_view_valid_ || !same(seen_view_, ctl_.view())) {
         seen_view_ = ctl_.view();
         seen_view_valid_ = true;
-        content = overlay = true;
+        content |= kDirtyView;
+        overlay = true;
         emit viewChanged();
         emit hscrollChanged();
         emit rowsChanged();
@@ -246,7 +250,7 @@ void SessionModel::sync() {
         if (lane.lane != seen_lane_.lane || lane.track != seen_lane_.track ||
             lane.start != seen_lane_.start || lane.end != seen_lane_.end) {
             seen_lane_ = lane;
-            content = true;
+            content |= kDirtyLane;
             emit selectionChanged();
         }
     }
@@ -258,13 +262,17 @@ void SessionModel::sync() {
         const DragLayerStep step = drag_layer_step(seen_drag_, now, same(seen_drag_, now));
         if (step != DragLayerStep::None) {
             drag_layer = step == DragLayerStep::Lane;
-            content = content || step == DragLayerStep::Content;
+            // Until the pointer moves, a gesture changes no waveform (a drag
+            // draws its region elsewhere only once moved): a click is decor.
+            if (step == DragLayerStep::Content) {
+                content |= seen_drag_.moved || now.moved ? kDirtyDrag : kDirtyGesture;
+            }
             seen_drag_ = now;
         }
     }
     for (SceneItem* item : items_) {
-        if (drag_layer && !content) item->markDragLaneDirty();
-        if (content) item->markContentDirty();
+        if (drag_layer && content == 0) item->markDragLaneDirty();
+        if (content != 0) item->markDirty(content);
         if (overlay) item->markOverlayDirty();
     }
 }

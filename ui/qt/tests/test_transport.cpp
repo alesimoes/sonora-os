@@ -246,7 +246,7 @@ void test_grid() {
     build_timeline_scene(snap, v, Selection{}, Drag{}, true, GridValue::Bar, peaks, scene);
     const double bar25_x = std::floor((static_cast<double>(kAt34) - v.scroll) / v.fpp);
     bool line_at_25 = false;
-    for (const auto& r : scene.rects) {
+    for (const auto& r : scene.flat()) {
         if (r.w == 1 && r.h == static_cast<float>(v.height) && r.x == static_cast<float>(bar25_x)) {
             line_at_25 = true;
         }
@@ -264,7 +264,7 @@ void test_grid() {
     auto lines_drawn = [&](bool grid_mode, GridValue g) {
         build_timeline_scene(snap, v, Selection{}, Drag{}, grid_mode, g, peaks, scene);
         std::vector<float> xs;
-        for (const auto& r : scene.rects) {
+        for (const auto& r : scene.flat()) {
             if (r.w == 1 && r.h == static_cast<float>(v.height)) xs.push_back(r.x);
         }
         return xs;

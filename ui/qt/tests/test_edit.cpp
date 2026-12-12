@@ -1145,7 +1145,7 @@ int test_fades() {
         const double band = theme::kRegionNameBand;
         const double wy = 2 + band + 1, wh = th - 4 - band - 2;
         const float col = static_cast<float>(ax0 + 10.5);  // a quarter through: gain 0.26
-        const SceneRect* r = rect_at(scene.rects, col, static_cast<float>(wy + wh * 0.1));
+        const SceneRect* r = rect_at(scene, col, static_cast<float>(wy + wh * 0.1));
         OK(r && r->argb == theme::kFadeShade);
     }
     OK(s.release(s.view().x_of(kBar + half), th * 0.1, why));
@@ -1194,22 +1194,22 @@ int test_fades() {
         const double col = e.view().x_of(kBar) + 20;
         const double g = (20.5) / 80.0;
         const double yc = wy + (1.0 - g) * wh;
-        const SceneRect* r = rect_at(scene.rects, static_cast<float>(col + 0.5), static_cast<float>(wy + 2));
+        const SceneRect* r = rect_at(scene, static_cast<float>(col + 0.5), static_cast<float>(wy + 2));
         OK(r && r->argb == theme::kFadeShade);
-        r = rect_at(scene.rects, static_cast<float>(col + 0.5), static_cast<float>(yc));
+        r = rect_at(scene, static_cast<float>(col + 0.5), static_cast<float>(yc));
         OK(r && r->argb == theme::kFadeLine);
-        r = rect_at(scene.rects, static_cast<float>(col + 0.5), static_cast<float>(wy + wh - 1));
+        r = rect_at(scene, static_cast<float>(col + 0.5), static_cast<float>(wy + wh - 1));
         OK(r && r->argb == theme::region_body(palette));
         // Past the fade: no shade.
-        r = rect_at(scene.rects, static_cast<float>(e.view().x_of(2 * kBar) + 10.5), static_cast<float>(wy + 2));
+        r = rect_at(scene, static_cast<float>(e.view().x_of(2 * kBar) + 10.5), static_cast<float>(wy + 2));
         OK(r && r->argb != theme::kFadeShade && r->argb != theme::kFadeLine);
         // The crossfade: a box over the cut, above the name band.
-        r = rect_at(scene.rects, static_cast<float>(e.view().x_of(4 * kBar + half)) + 0.5f, 8.0f);
+        r = rect_at(scene, static_cast<float>(e.view().x_of(4 * kBar + half)) + 0.5f, 8.0f);
         OK(r && (r->argb == theme::kCrossfadeFill || r->argb == theme::kCrossfadeEdge));
-        r = rect_at(scene.rects, static_cast<float>(e.view().x_of(4 * kBar + half) - 3.5), 8.0f);
+        r = rect_at(scene, static_cast<float>(e.view().x_of(4 * kBar + half) - 3.5), 8.0f);
         OK(r && r->argb == theme::kCrossfadeFill);
         // B's own fade-out, left of the crossfade: replaced, so not drawn.
-        r = rect_at(scene.rects, static_cast<float>(e.view().x_of(4 * kBar + half - kBeat) - 4.5),
+        r = rect_at(scene, static_cast<float>(e.view().x_of(4 * kBar + half - kBeat) - 4.5),
                     static_cast<float>(wy + 2));
         OK(r && r->argb != theme::kFadeShade);
     }
@@ -1452,18 +1452,18 @@ int test_scene() {
     const float ax = static_cast<float>(c.view().x_of(kBar) + 30);
     // Region A: name band at the top, body below it, waveform through the
     // middle (FlatPeaks: half height).
-    const SceneRect* r = rect_at(scene.rects, ax, 4);
+    const SceneRect* r = rect_at(scene, ax, 4);
     OK(r && r->argb == theme::region_name_band(palette));
-    r = rect_at(scene.rects, ax, static_cast<float>(th - 4));
+    r = rect_at(scene, ax, static_cast<float>(th - 4));
     OK(r && r->argb == theme::region_body(palette));
     const double band = theme::kRegionNameBand;
     const float mid = static_cast<float>(2 + band + 1 + (th - 4 - band - 2) / 2);
-    r = rect_at(scene.rects, ax, mid);
+    r = rect_at(scene, ax, mid);
     OK(r && r->argb == theme::region_wave(palette));
     // Between regions: the lane. Track 2: the other lane colour.
-    r = rect_at(scene.rects, static_cast<float>(c.view().x_of(3 * kBar + kBeat)), 30);
+    r = rect_at(scene, static_cast<float>(c.view().x_of(3 * kBar + kBeat)), 30);
     OK(r && (r->argb == theme::kLaneA || r->argb == theme::kGridBeat));
-    r = rect_at(scene.rects, 5, static_cast<float>(th + 30));
+    r = rect_at(scene, 5, static_cast<float>(th + 30));
     OK(r && r->argb == theme::kLaneB);
     // The region's name is a label in its band.
     bool named = false;
@@ -1475,7 +1475,7 @@ int test_scene() {
     OK(c.press(ax, static_cast<float>(th * 0.75), why) && c.release(ax, static_cast<float>(th * 0.75), why));
     build_timeline_scene(doc.snapshot(), c.view(), c.selection(), c.drag(), false,
                          GridValue::Beat, peaks, scene);
-    r = rect_at(scene.rects, static_cast<float>(c.view().x_of(kBar)) + 0.5f, 30);
+    r = rect_at(scene, static_cast<float>(c.view().x_of(kBar)) + 0.5f, 30);
     OK(r && r->argb == theme::kAccent);
 
     // The overlay: the insertion line while stopped, the playhead (red when
@@ -1490,14 +1490,14 @@ int test_scene() {
     // Grid mode draws the grid value's lines.
     build_timeline_scene(doc.snapshot(), c.view(), c.selection(), c.drag(), true,
                          GridValue::Beat, peaks, scene);
-    r = rect_at(scene.rects, static_cast<float>(std::floor(c.view().x_of(kBeat))), th * 1.5f);
+    r = rect_at(scene, static_cast<float>(std::floor(c.view().x_of(kBeat))), th * 1.5f);
     OK(r && r->argb == theme::kGridBeat);
-    r = rect_at(scene.rects, static_cast<float>(std::floor(c.view().x_of(4 * kBar + 0))) , th * 1.5f);
+    r = rect_at(scene, static_cast<float>(std::floor(c.view().x_of(4 * kBar + 0))) , th * 1.5f);
     OK(r && r->argb == theme::kGridBar);
 
     // The ruler: background, and ticks under its labels.
     build_ruler_scene(TimeFormat::BarsBeats, doc.snapshot().settings, c.view(), 20, scene);
-    OK(rect_at(scene.rects, 500, 2)->argb == theme::kPanel);
+    OK(rect_at(scene, 500, 2)->argb == theme::kPanel);
     OK(!scene.labels.empty() && scene.labels[0].text == "1");
 
     // The loop and punch ranges are bands on the ruler, in their own colours.
@@ -1507,12 +1507,12 @@ int test_scene() {
     build_ruler_scene(TimeFormat::BarsBeats, ranged, c.view(), 20, scene);
     const float lx = static_cast<float>(c.view().x_of(kBar) + 2);
     const float px = static_cast<float>(c.view().x_of(3 * kBar) + 2);
-    r = rect_at(scene.rects, lx, 16);
+    r = rect_at(scene, lx, 16);
     OK(r && r->argb == theme::kLoopBand);
-    r = rect_at(scene.rects, px, 16);
+    r = rect_at(scene, px, 16);
     OK(r && r->argb == theme::kPunchBand);
     build_ruler_scene(TimeFormat::BarsBeats, doc.snapshot().settings, c.view(), 20, scene);
-    r = rect_at(scene.rects, px, 16);
+    r = rect_at(scene, px, 16);
     OK(!r || r->argb != theme::kPunchBand);
     return 0;
 }

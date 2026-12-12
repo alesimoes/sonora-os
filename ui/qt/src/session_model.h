@@ -962,7 +962,12 @@ public:
     uint64_t sessionGeneration() const { return doc_.session_generation(); }
 
     // Pixel geometry the timeline item draws, for the scene builders.
-    void buildTimeline(Scene& out) const;
+    // `waves` false keeps out.waves (ADR-0377 §1).
+    void buildTimeline(Scene& out, bool waves = true) const;
+    // Device pixels per logical pixel of the timeline's window: its columns
+    // are drawn per device pixel (ADR-0377 §3). The item sets it.
+    double devicePixelRatio() const { return dpr_; }
+    void setDevicePixelRatio(double dpr) { dpr_ = dpr; }
     // The sources the engine cannot open (ADR-0301): their clips are drawn
     // hatched. Not owned; `changed` redraws the content.
     void setMissingSources(const std::set<model::Id>* ids) { missing_sources_ = ids; }
@@ -1203,6 +1208,7 @@ private:
     QString templates_dir_;
     QString engine_folder_;
     const std::set<model::Id>* missing_sources_ = nullptr;
+    double dpr_ = 1.0;
     // Catalog plug-ins that run in real time only, by format and id, with
     // the reason an offline bounce names (ADR-0305).
     std::map<std::string, std::string> realtime_only_;

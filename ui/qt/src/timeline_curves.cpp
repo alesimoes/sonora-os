@@ -11,22 +11,27 @@ namespace sonora::ui::tl {
 using namespace model;
 
 // A fade's gain curve over pixels [fx0, fx1), clipped to [cx0, cx1): the
-// curve the engine plays (fade_gain), one column a pixel, as a line, with
-// `shade` (when non-zero) over what the fade takes away above it.
+// curve the engine plays (fade_gain), one column a device pixel, as a line
+// 1.5 logical pixels thick joined column to column, with `shade` (when
+// non-zero) over what the fade takes away above it.
 void draw_fade_curve(double fx0, double fx1, bool rising, FadeShape shape, double cx0,
                      double cx1, double wy, double wh, uint32_t line, uint32_t shade,
-                     std::vector<SceneRect>& out) {
+                     std::vector<SceneRect>& out, double dpr) {
     if (fx1 - fx0 < 1.0 || wh <= 2) return;
-    const int first = static_cast<int>(std::floor(std::max(fx0, cx0)));
-    const int last = static_cast<int>(std::ceil(std::min(fx1, cx1)));
+    dpr = dpr >= 1.0 ? dpr : 1.0;
+    long first = 0;
+    int count = 0;
+    device_columns(std::max(fx0, cx0), std::min(fx1, cx1), dpr, first, count);
+    const double col_w = 1.0 / dpr;
     double prev = -1;
-    for (int px = first; px < last; ++px) {
-        const double x = (px + 0.5 - fx0) / (fx1 - fx0);
+    for (int i = 0; i < count; ++i) {
+        const double px = static_cast<double>(first + i) * col_w;
+        const double x = (px + 0.5 * col_w - fx0) / (fx1 - fx0);
         const float g = fade_gain(shape, static_cast<float>(rising ? x : 1.0 - x));
         const double yc = wy + (1.0 - g) * wh;
-        if (shade != 0) add(out, px, wy, 1.0, yc - wy, shade);
+        if (shade != 0) add(out, px, wy, col_w, yc - wy, shade);
         const double from = prev < 0 ? yc : prev;
-        add(out, px, std::min(from, yc) - 0.75, 1.0, std::max(1.5, std::abs(yc - from) + 1.5),
+        add(out, px, std::min(from, yc) - 0.75, col_w, std::max(1.5, std::abs(yc - from) + 1.5),
             line);
         prev = yc;
     }
@@ -59,19 +64,23 @@ double gain_y(double db, double wy, double wh) {
 }  // namespace
 
 // The gain line over pixels [cx0, cx1) of a region drawn from x0, one column a
-// pixel as the fades are, with a handle square on each point. The region's
+// device pixel as the fades are, with a handle square on each point. The region's
 // frame `src` plays at x0 + (src - offset) / fpp.
 void draw_gain_line(const Region& r, Frames offset, double x0, double cx0, double cx1, double wy,
                     double wh, const ViewState& v, uint32_t colour, std::vector<SceneRect>& out) {
     if (wh <= 8) return;
-    const int first = static_cast<int>(std::floor(cx0));
-    const int last = static_cast<int>(std::ceil(cx1));
+    const double dpr = device_ratio(v);
+    long first = 0;
+    int count = 0;
+    device_columns(cx0, cx1, dpr, first, count);
+    const double col_w = 1.0 / dpr;
     double prev = -1;
-    for (int px = first; px < last; ++px) {
-        const Frames src = offset + static_cast<Frames>(std::llround((px + 0.5 - x0) * v.fpp));
+    for (int i = 0; i < count; ++i) {
+        const double px = static_cast<double>(first + i) * col_w;
+        const Frames src = offset + static_cast<Frames>(std::llround((px + 0.5 * col_w - x0) * v.fpp));
         const double yc = gain_y(clip_db_at(r, src), wy, wh);
         const double from = prev < 0 ? yc : prev;
-        add(out, px, std::min(from, yc) - 0.5, 1.0, std::max(1.0, std::abs(yc - from) + 1.0),
+        add(out, px, std::min(from, yc) - 0.5, col_w, std::max(1.0, std::abs(yc - from) + 1.0),
             colour);
         prev = yc;
     }

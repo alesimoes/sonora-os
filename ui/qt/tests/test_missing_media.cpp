@@ -327,7 +327,7 @@ void clips_of_a_missing_source_are_hatched() {
         Scene s;
         build_timeline_scene(doc.snapshot(), v, c.selection(), Drag{}, false, GridValue{}, peaks, s);
         std::size_t n = 0;
-        for (const SceneRect& rect : s.rects) n += rect.argb == 0x8ce8b04bu ? 1 : 0;
+        for (const SceneRect& rect : s.flat()) n += rect.argb == 0x8ce8b04bu ? 1 : 0;
         return n;
     };
     const std::set<model::Id> none, other{source + 1000}, hit{source};

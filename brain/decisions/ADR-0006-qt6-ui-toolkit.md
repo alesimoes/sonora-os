@@ -337,3 +337,7 @@ The rest of this ADR stands unchanged:
 - the GPU requirement and the licensing rules.
 
 The text above is left as it was decided.
+
+## Amendment (ADR-0377, 2026-12-12)
+
+The timeline scene item draws three rectangle layers (under the waves, the waves, over them) and rebuilds each only for the `DirtyBit`s it is drawn from; waveforms and curves are drawn per device pixel. See ADR-0377.

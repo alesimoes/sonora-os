@@ -6,6 +6,7 @@
 #pragma once
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -41,10 +42,41 @@ inline void wave_area(double lane_y, const ViewState& v, double& wy, double& wh)
     wh = h - band - 2;
 }
 
+// The device columns covering logical pixels [cx0, cx1) at `dpr`: the first
+// column's index and how many. A column is 1/dpr logical pixels wide and
+// starts on a device pixel, so a waveform is as fine as the screen.
+inline void device_columns(double cx0, double cx1, double dpr, long& first, int& count) {
+    first = static_cast<long>(std::floor(cx0 * dpr));
+    count = static_cast<int>(static_cast<long>(std::ceil(cx1 * dpr)) - first);
+}
+
+inline double device_ratio(const ViewState& v) { return v.dpr >= 1.0 ? v.dpr : 1.0; }
+
+// Runs `draw`, a function that writes a Scene's `rects` and `labels`, so that
+// its rectangles land in `out.top` (ADR-0377 §1). Swaps, never copies.
+template <typename Draw>
+void into_top(Scene& out, Draw&& draw) {
+    Scene top;
+    top.rects.swap(out.top);
+    top.labels.swap(out.labels);
+    draw(top);
+    top.rects.swap(out.top);
+    top.labels.swap(out.labels);
+    out.stats.wave_columns += top.stats.wave_columns;
+    out.stats.peak_calls += top.stats.peak_calls;
+}
+
+// What a waveform is drawn from, and whether this build draws waveforms at
+// all (false: the last build's `waves` stand).
+struct WaveInput {
+    const PeakSource& peaks;
+    bool waves = true;
+};
+
 // timeline_curves.cpp
 void draw_fade_curve(double fx0, double fx1, bool rising, model::FadeShape shape, double cx0,
                      double cx1, double wy, double wh, uint32_t line, uint32_t shade,
-                     std::vector<SceneRect>& out);
+                     std::vector<SceneRect>& out, double dpr = 1.0);
 double clip_db_at(const model::Region& r, model::Frames src);
 void draw_gain_line(const model::Region& r, model::Frames offset, double x0, double cx0,
                     double cx1, double wy, double wh, const ViewState& v, uint32_t colour,

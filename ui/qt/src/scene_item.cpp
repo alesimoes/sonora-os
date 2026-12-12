@@ -71,6 +71,7 @@ QSGGeometryNode* rect_node(QSGGeometryNode* node, const SceneRect* rects, std::s
 constexpr std::size_t kRectsPerNode = 10000;
 
 void rect_group(QSGNode* group, const std::vector<SceneRect>& rects) {
+    render_counters().rects_uploaded.fetch_add(rects.size(), std::memory_order_relaxed);
     const std::size_t nodes =
         std::max<std::size_t>(1, (rects.size() + kRectsPerNode - 1) / kRectsPerNode);
     while (static_cast<std::size_t>(group->childCount()) < nodes) {
@@ -113,6 +114,7 @@ void label_nodes(QSGNode* parent, QQuickWindow* window, const std::vector<SceneL
         auto& node = nodes[{l.argb, l.px}];
         if (node == nullptr) {
             node = window->createTextNode();
+            render_counters().text_nodes.fetch_add(1, std::memory_order_relaxed);
             node->setColor(colour(l.argb));
             node->setRenderType(QSGTextNode::QtRendering);
             parent->appendChildNode(node);
@@ -156,10 +158,19 @@ void SceneItem::componentComplete() {
     markContentDirty();
 }
 
-void SceneItem::markContentDirty() {
-    content_dirty_ = true;
-    overlay_dirty_ = true;
-    drag_dirty_ = true;  // the lane left out of the content is drawn from the same state
+void SceneItem::dirtyNow(unsigned mask) {
+    if ((mask & waveDepends()) != 0) waves_dirty_ = true;
+    if ((mask & contentDepends()) != 0) {
+        content_dirty_ = true;
+        overlay_dirty_ = true;
+        drag_dirty_ = true;  // the lane left out of the content is drawn from the same state
+    }
+}
+
+void SceneItem::markDirty(unsigned mask) {
+    const bool was = content_dirty_ || waves_dirty_;
+    dirtyNow(mask);
+    if (!was && !content_dirty_ && !waves_dirty_) return;
     polish();
     update();
 }
@@ -186,14 +197,25 @@ void SceneItem::geometryChange(const QRectF& now, const QRectF& before) {
 
 void SceneItem::updatePolish() {
     if (session_ == nullptr) return;
+    beforePolish();
     RenderCounters& counters = render_counters();
     counters.polishes.fetch_add(1, std::memory_order_relaxed);
-    if (content_dirty_) {
+    // A waveform rebuild draws the decor over it again too: the decor is
+    // the cheap part, and the two are built in one pass.
+    if (content_dirty_ || waves_dirty_) {
         counters.content_rebuilds.fetch_add(1, std::memory_order_relaxed);
         ++counters.by_class[metaObject()->className()].content;
-        buildContent(content_);
+        const bool waves = waves_dirty_ || waveDepends() == 0;
+        if (waves && waveDepends() != 0) counters.wave_rebuilds.fetch_add(1, std::memory_order_relaxed);
+        buildContent(content_, waves);
+        counters.wave_columns.fetch_add(content_.stats.wave_columns, std::memory_order_relaxed);
+        counters.peak_calls.fetch_add(content_.stats.peak_calls, std::memory_order_relaxed);
         content_dirty_ = false;
         content_uploaded_ = false;
+        if (waves) {
+            waves_dirty_ = false;
+            waves_uploaded_ = false;
+        }
     }
     if (drag_dirty_) {
         counters.drag_lane_rebuilds.fetch_add(1, std::memory_order_relaxed);
@@ -221,7 +243,9 @@ QSGNode* SceneItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     QSGNode* root = old;
     if (root == nullptr) {
         root = new QSGNode;
-        root->appendChildNode(new QSGNode);  // content
+        root->appendChildNode(new QSGNode);  // content: under the waveforms
+        root->appendChildNode(new QSGNode);  // waves
+        root->appendChildNode(new QSGNode);  // top: over the waveforms
         root->appendChildNode(new QSGNode);  // labels
         // The drag layer, between the content and the overlay: its rectangles, then its labels.
         QSGNode* drag = new QSGNode;
@@ -229,20 +253,31 @@ QSGNode* SceneItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
         drag->appendChildNode(new QSGNode);
         root->appendChildNode(drag);
         root->appendChildNode(new QSGNode);  // overlay
-        content_uploaded_ = overlay_uploaded_ = drag_uploaded_ = false;
+        content_uploaded_ = overlay_uploaded_ = drag_uploaded_ = waves_uploaded_ = false;
+        shown_labels_.clear();
+        shown_drag_labels_.clear();
+        labels_shown_ = drag_labels_shown_ = false;
     }
     QSGNode* content = root->childAtIndex(0);
-    QSGNode* labels = root->childAtIndex(1);
-    QSGNode* drag = root->childAtIndex(2);
-    QSGNode* overlay = root->childAtIndex(3);
+    QSGNode* waves = root->childAtIndex(1);
+    QSGNode* top = root->childAtIndex(2);
+    QSGNode* labels = root->childAtIndex(3);
+    QSGNode* drag = root->childAtIndex(4);
+    QSGNode* overlay = root->childAtIndex(5);
+    if (!waves_uploaded_) {
+        rect_group(waves, content_.waves);
+        waves_uploaded_ = true;
+    }
     if (!content_uploaded_) {
         rect_group(content, content_.rects);
-        label_nodes(labels, window(), content_.labels);
+        rect_group(top, content_.top);
+        upload_labels(labels, content_.labels, shown_labels_, labels_shown_);
         content_uploaded_ = true;
     }
     if (!drag_uploaded_) {
         rect_group(drag->childAtIndex(0), drag_lane_.rects);
-        label_nodes(drag->childAtIndex(1), window(), drag_lane_.labels);
+        upload_labels(drag->childAtIndex(1), drag_lane_.labels, shown_drag_labels_,
+                      drag_labels_shown_);
         drag_uploaded_ = true;
     }
     if (!overlay_uploaded_) {
@@ -252,9 +287,33 @@ QSGNode* SceneItem::updatePaintNode(QSGNode* old, UpdatePaintNodeData*) {
     return root;
 }
 
+void SceneItem::upload_labels(QSGNode* parent, const std::vector<SceneLabel>& labels,
+                              std::vector<SceneLabel>& shown, bool& valid) {
+    if (valid && labels == shown) return;
+    label_nodes(parent, window(), labels);
+    // Without a window no node was made, so the next upload must try again.
+    valid = window() != nullptr;
+    shown = labels;
+}
+
 // --- timeline ---
 
-void TimelineItem::buildContent(Scene& out) { session_->buildTimeline(out); }
+void TimelineItem::buildContent(Scene& out, bool waves) { session_->buildTimeline(out, waves); }
+
+void TimelineItem::beforePolish() {
+    if (!session_) return;
+    const double dpr = window() != nullptr ? window()->effectiveDevicePixelRatio() : 1.0;
+    if (dpr == session_->devicePixelRatio()) return;
+    session_->setDevicePixelRatio(dpr);
+    dirtyNow(kDirtyView);
+}
+
+void TimelineItem::itemChange(ItemChange change, const ItemChangeData& data) {
+    SceneItem::itemChange(change, data);
+    // Another screen, or the window moved to one of another scale: the
+    // columns follow the device pixels (beforePolish reads the ratio).
+    if (change == ItemDevicePixelRatioHasChanged || change == ItemSceneChange) markDirty(kDirtyView);
+}
 
 void TimelineItem::buildOverlay(std::vector<SceneRect>& out) { session_->buildOverlay(out); }
 
@@ -281,11 +340,11 @@ void RulerItem::setFormat(int f) {
     markContentDirty();
 }
 
-void RulerItem::buildContent(Scene& out) {
+void RulerItem::buildContent(Scene& out, bool) {
     session_->buildRuler(static_cast<TimeFormat>(format_), height(), out);
 }
 
-void MarkerRulerItem::buildContent(Scene& out) { session_->buildMarkerRuler(height(), out); }
+void MarkerRulerItem::buildContent(Scene& out, bool) { session_->buildMarkerRuler(height(), out); }
 
 void ConductorRulerItem::setKind(int k) {
     if (k == kind_) return;
@@ -294,7 +353,7 @@ void ConductorRulerItem::setKind(int k) {
     markContentDirty();
 }
 
-void ConductorRulerItem::buildContent(Scene& out) {
+void ConductorRulerItem::buildContent(Scene& out, bool) {
     session_->buildConductorRuler(kind_ == 2   ? ConductorRuler::Track
                                   : kind_ == 1 ? ConductorRuler::Meter
                                                : ConductorRuler::Tempo,

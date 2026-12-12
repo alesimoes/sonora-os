@@ -30,7 +30,7 @@ constexpr double kTwoLaneMinHeight = 40.0;  // a stereo waveform splits from her
 // translucent (a drag's origin).
 void draw_region(const Region& r, Frames pos, Frames len, Frames offset, const RegionFades& fades,
                  double lane_y, const ViewState& v, uint32_t palette, bool selected, bool ghost,
-                 const PeakSource& peaks, Scene& out, const std::string* origin = nullptr,
+                 const WaveInput& peaks, Scene& out, const std::string* origin = nullptr,
                  const SampleSource* samples = nullptr) {
     const double x0 = v.x_of(pos), x1 = v.x_of(pos + len);
     if (x1 < 0 || x0 > v.width) return;
@@ -54,18 +54,23 @@ void draw_region(const Region& r, Frames pos, Frames len, Frames offset, const R
     if (sample_view_on(v, samples) && !ghost && wh > 2) {
         // At sample zoom the samples themselves, not an overview interpolated
         // between 256-frame buckets (ADR-0096 §3).
-        draw_sample_curve(r, offset, x0, cx0, cx1, lane_y, v,
-                          r.mute ? theme::kTextTertiary : theme::region_wave(palette), *samples,
-                          out);
-    } else if (count > 0 && wh > 2 && !r.channels.empty()) {
+        // Drawn over the body with the decor, not in the waves: a few
+        // columns read from memory, and its "loading" label is a label.
+        into_top(out, [&](Scene& top) {
+            draw_sample_curve(r, offset, x0, cx0, cx1, lane_y, v,
+                              r.mute ? theme::kTextTertiary : theme::region_wave(palette),
+                              *samples, top);
+        });
+    } else if (peaks.waves && count > 0 && wh > 2 && !r.channels.empty()) {
         // A stereo region from Medium height is two lanes, left over right,
         // so a one-sided take shows; shorter, one lane as before.
         const bool two = r.channels.size() >= 2 && wh >= kTwoLaneMinHeight;
         const double lane_h = two ? (wh - 1) / 2 : wh;
-        draw_wave_lane(r, 0, offset, x0, cx0, cx1, wy, lane_h, v, palette, alpha, peaks, out);
+        draw_wave_lane(r, 0, offset, x0, cx0, cx1, wy, lane_h, v, palette, alpha, peaks.peaks,
+                       out);
         if (two) {
             draw_wave_lane(r, 1, offset, x0, cx0, cx1, wy + lane_h + 1, lane_h, v, palette, alpha,
-                           peaks, out);
+                           peaks.peaks, out);
         }
     }
     // A trim in the hand can leave fades longer than the region; they are
@@ -77,27 +82,28 @@ void draw_region(const Region& r, Frames pos, Frames len, Frames offset, const R
         const uint32_t shade = ghost ? 0u : theme::kFadeShade;
         if (in > 0) {
             draw_fade_curve(x0, v.x_of(pos + in), true, fades.in_shape, cx0, cx1, wy, wh, line,
-                            shade, out.rects);
+                            shade, out.top, v.dpr);
         }
         if (fade_out > 0) {
             draw_fade_curve(v.x_of(pos + len - fade_out), x1, false, fades.out_shape, cx0, cx1, wy,
-                            wh, line, shade, out.rects);
+                            wh, line, shade, out.top, v.dpr);
         }
     }
     // The clip gain line, on a region that has one or a level of its own.
     if (!r.mute && !ghost && (r.gain_db != 0.0f || !r.gain_line.empty())) {
-        draw_gain_line(r, offset, x0, cx0, cx1, wy, wh, v, theme::kGainLine, out.rects);
+        draw_gain_line(r, offset, x0, cx0, cx1, wy, wh, v, theme::kGainLine, out.top);
     }
     if (r.clip_group != 0) {
-        add(out.rects, cx0, y + h - 3, cx1 - cx0, 3,
+        add(out.top, cx0, y + h - 3, cx1 - cx0, 3,
             with_alpha(r.loop != 0 ? theme::kClipLoop : theme::kClipGroup, alpha));
     }
     if (region_is_missing(r, v.missing_sources)) {
         // The label's width as drawn below: about 0.55 em a character.
-        draw_missing_hatch(cx0, cx1, y, h, band, static_cast<double>(r.name.size()) * theme::kTextCaption * 0.55, out);
+        const double label_w = static_cast<double>(r.name.size()) * theme::kTextCaption * 0.55;
+        into_top(out, [&](Scene& top) { draw_missing_hatch(cx0, cx1, y, h, band, label_w, top); });
     }
-    if (selected && !ghost) outline(out.rects, cx0, y, cx1 - cx0, h, 1.5, theme::kRegionSelectedOutline);
-    if (origin != nullptr && x0 >= 0) add(out.rects, x0, y, 3, h, theme::kAccent);
+    if (selected && !ghost) outline(out.top, cx0, y, cx1 - cx0, h, 1.5, theme::kRegionSelectedOutline);
+    if (origin != nullptr && x0 >= 0) add(out.top, x0, y, 3, h, theme::kAccent);
     if (!ghost && x1 - x0 > 24) {
         // A level of its own is part of the name, as Pro Tools' clip name shows it.
         // A piece of the comp says which take lane it was swiped from, and a
@@ -136,10 +142,10 @@ void draw_crossfades(const Playlist& p, double lane_y, const ViewState& v, Scene
         const double fx0 = v.x_of(cut - before), fx1 = v.x_of(cut + after);
         if (fx1 < 0 || fx0 > v.width) continue;
         const double cx0 = std::max(0.0, fx0), cx1 = std::min(v.width, fx1);
-        add(out.rects, cx0, y, cx1 - cx0, h, theme::kCrossfadeFill);
-        outline(out.rects, cx0, y, cx1 - cx0, h, 1.0, theme::kCrossfadeEdge);
-        draw_fade_curve(fx0, fx1, false, x.shape, cx0, cx1, wy, wh, theme::kFadeLine, 0, out.rects);
-        draw_fade_curve(fx0, fx1, true, x.shape, cx0, cx1, wy, wh, theme::kFadeLine, 0, out.rects);
+        add(out.top, cx0, y, cx1 - cx0, h, theme::kCrossfadeFill);
+        outline(out.top, cx0, y, cx1 - cx0, h, 1.0, theme::kCrossfadeEdge);
+        draw_fade_curve(fx0, fx1, false, x.shape, cx0, cx1, wy, wh, theme::kFadeLine, 0, out.top, v.dpr);
+        draw_fade_curve(fx0, fx1, true, x.shape, cx0, cx1, wy, wh, theme::kFadeLine, 0, out.top, v.dpr);
     }
 }
 
@@ -154,7 +160,7 @@ constexpr uint32_t kLaneSwipe = 0x553fc1b0;
 // comp's own pieces are matched to their lane with comp_origin (§4), so a
 // trim that keeps the audio where it was keeps the tint.
 void draw_take_lanes(const TrackEdit& t, int i, const ViewState& v, const Drag& drag,
-                     const EditController::LaneSelection& lane_sel, const PeakSource& peaks,
+                     const EditController::LaneSelection& lane_sel, const WaveInput& peaks,
                      Scene& out) {
     const Playlist* main = audio_playlist(t, t.active_playlist);
     const std::vector<Id> lanes = take_lanes_of(t);
@@ -184,8 +190,8 @@ void draw_take_lanes(const TrackEdit& t, int i, const ViewState& v, const Drag& 
                 const Region& r = main->regions[m];
                 const double x0 = std::max(0.0, v.x_of(r.position));
                 const double x1 = std::min(v.width, v.x_of(r.end()));
-                add(out.rects, x0, y, x1 - x0, v.comp_lane_height, kCompInUse);
-                add(out.rects, x0, y, x1 - x0, 2, theme::kAccent);
+                add(out.top, x0, y, x1 - x0, v.comp_lane_height, kCompInUse);
+                add(out.top, x0, y, x1 - x0, 2, theme::kAccent);
             }
         }
         const bool mine = lane_sel.valid() && lane_sel.track == i && lane_sel.lane == lane->id;
@@ -198,8 +204,8 @@ void draw_take_lanes(const TrackEdit& t, int i, const ViewState& v, const Drag& 
         }
         if (shown) {
             const double x0 = std::max(0.0, v.x_of(a)), x1 = std::min(v.width, v.x_of(b));
-            add(out.rects, x0, y, x1 - x0, v.comp_lane_height, kLaneSwipe);
-            outline(out.rects, x0, y, x1 - x0, v.comp_lane_height, 1.5, theme::kAccent);
+            add(out.top, x0, y, x1 - x0, v.comp_lane_height, kLaneSwipe);
+            outline(out.top, x0, y, x1 - x0, v.comp_lane_height, 1.5, theme::kAccent);
         }
     }
 }
@@ -208,10 +214,12 @@ void draw_take_lanes(const TrackEdit& t, int i, const ViewState& v, const Drag& 
 
 void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection& sel,
                           const Drag& drag, bool grid_lines, GridValue grid,
-                          const PeakSource& peaks, Scene& out,
+                          const PeakSource& peak_source, Scene& out,
                           const EditController::LaneSelection& lane_sel,
-                          const SampleSource* samples, bool hide_drag_lane) {
-    out.clear();
+                          const SampleSource* samples, bool hide_drag_lane, bool waves) {
+    if (waves) out.clear();
+    else out.clear_decor();
+    const WaveInput peaks{peak_source, waves};
     if (v.width <= 0 || v.height <= 0) return;
     const auto& tracks = s.edit->tracks;
 
@@ -345,7 +353,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                     // The loop handle: a tab in the bottom-right corner.
                     const double hx = v.x_of(r.end());
                     const double hw = std::min(10.0, (hx - v.x_of(r.position)) / 4);
-                    add(out.rects, hx - hw - 1, y + v.track_height - kLaneInset - 8, hw, 6,
+                    add(out.top, hx - hw - 1, y + v.track_height - kLaneInset - 8, hw, 6,
                         theme::kClipLoop);
                 }
                 continue;
@@ -381,7 +389,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         }
         draw_crossfades(*p, y, v, out);
     }
-    draw_pencil_preview(s, v, drag, out);
+    into_top(out, [&](Scene& top) { draw_pencil_preview(s, v, drag, top); });
 
     // Take lanes, under each track that shows them.
     for (std::size_t i = 0; i < tracks.size(); ++i) {
@@ -420,10 +428,10 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         const double x0 = std::max(0.0, v.x_of(ra)), x1 = std::min(v.width, v.x_of(rb));
         // One band over all of them: the range is one selection, not one per
         // track.
-        add(out.rects, x0, v.y_of_track(rt), x1 - x0, v.y_of_track(rt + rn) - v.y_of_track(rt),
+        add(out.top, x0, v.y_of_track(rt), x1 - x0, v.y_of_track(rt + rn) - v.y_of_track(rt),
             theme::kSelectionFill);
     }
-    draw_range_ghost(s, v, sel, drag, out);
+    into_top(out, [&](Scene& top) { draw_range_ghost(s, v, sel, drag, top); });
 }
 
 void build_timeline_overlay(const ViewState& v, const Selection& sel, const TransportOverlay& t,
@@ -440,6 +448,12 @@ void build_timeline_overlay(const ViewState& v, const Selection& sel, const Tran
     }
     const double x = std::floor(v.x_of(sel.insertion));
     if (x >= 0 && x <= v.width) add(out, x, 0, 1, v.height, theme::kAccent);
+}
+
+const SceneRect* rect_at(const Scene& scene, float x, float y) {
+    if (const SceneRect* r = rect_at(scene.top, x, y)) return r;
+    if (const SceneRect* r = rect_at(scene.waves, x, y)) return r;
+    return rect_at(scene.rects, x, y);
 }
 
 const SceneRect* rect_at(const std::vector<SceneRect>& rects, float x, float y) {

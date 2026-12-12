@@ -176,7 +176,7 @@ int test_scene_draws_the_line() {
     const auto count = [&] {
         Scene s;
         build_timeline_scene(doc.snapshot(), v, c.selection(), Drag{}, false, GridValue{}, peaks, s);
-        return std::make_pair(s.rects.size(), s.labels);
+        return std::make_pair(s.rect_count(), s.labels);
     };
     const auto flat = count();
     CHECK(c.select_region(first_region(doc, 0).id));

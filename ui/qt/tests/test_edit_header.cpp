@@ -64,7 +64,7 @@ std::size_t columns(const Snapshot& snap, double height) {
     Scene s;
     build_timeline_scene(doc.snapshot(), c.view(), c.selection(), Drag{}, false, GridValue{}, peaks, s);
     std::size_t n = 0;
-    for (const SceneRect& r : s.rects) n += (r.w == 1.0f && r.h > 1.0f) ? 1 : 0;
+    for (const SceneRect& r : s.flat()) n += (r.w == 1.0f && r.h > 1.0f) ? 1 : 0;
     return n;
 }
 
