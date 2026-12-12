@@ -93,7 +93,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
-  src/edit_range_edits.cpp
+  src/edit_range_edits.cpp src/edit_range_transfer.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
@@ -122,7 +122,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
   src/take_folder_view.h src/take_folder_view.cpp
-  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/missing_hatch.h src/missing_hatch.cpp
+  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
@@ -213,6 +213,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
   src/session_model_commands_dip.cpp
+  src/session_model_commands_range.cpp
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp
   src/session_model_commands_app.cpp
@@ -688,6 +689,12 @@ set_tests_properties(ui_automation_dip PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=o
 add_executable(test_ui_range_edits tests/test_range_edits.cpp)
 target_link_libraries(test_ui_range_edits PRIVATE sonora_ui_session)
 add_test(NAME ui_range_edits COMMAND test_ui_range_edits)
+
+# A range moved or copied to another track at the same time (ADR-0368): the
+# drag, the commands' path and Cut-Down-Paste, one undo, refusals change nothing.
+add_executable(test_ui_range_transfer tests/test_range_transfer.cpp)
+target_link_libraries(test_ui_range_transfer PRIVATE sonora_ui_session)
+add_test(NAME ui_range_transfer COMMAND test_ui_range_transfer)
 
 # Fades, trim and consolidate on a selection of several tracks: one undo
 # step, or a refusal that names the track (ui.editing.commands).

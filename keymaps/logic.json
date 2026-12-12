@@ -232,6 +232,16 @@
     "shift+6": { "command": "track.toggle_arm", "target": 6, "origin": "sonora" },
     "shift+7": { "command": "track.toggle_arm", "target": 7, "origin": "sonora" },
     "shift+8": { "command": "track.toggle_arm", "target": 8, "origin": "sonora" },
+    "alt+shift+down": {
+      "command": "edit.move_range_down",
+      "origin": "sonora",
+      "comment": "Ours: the Logic guide we read lists no key that moves a time range to the next track. The selected range moves one track down/up at the same time, one undo step (ADR-0368); Alt-drag or the Edit menu copies it."
+    },
+    "alt+shift+up": {
+      "command": "edit.move_range_up",
+      "origin": "sonora",
+      "comment": "Ours: the Logic guide we read lists no key that moves a time range to the next track. The selected range moves one track down/up at the same time, one undo step (ADR-0368); Alt-drag or the Edit menu copies it."
+    },
     "alt+shift+y": {
       "command": "track.arm_all",
       "origin": "sonora",

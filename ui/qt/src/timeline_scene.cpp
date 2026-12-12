@@ -12,6 +12,7 @@
 #include "sonora/model/comping.h"
 #include "theme.h"
 #include "timeline_scene_autolane.h"
+#include "timeline_scene_range_ghost.h"
 
 namespace sonora::ui {
 
@@ -557,6 +558,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         add(out.rects, x0, v.y_of_track(rt), x1 - x0, v.y_of_track(rt + rn) - v.y_of_track(rt),
             theme::kSelectionFill);
     }
+    draw_range_ghost(s, v, sel, drag, out);
 }
 
 void build_timeline_overlay(const ViewState& v, const Selection& sel, const TransportOverlay& t,

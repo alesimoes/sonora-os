@@ -17,4 +17,13 @@ namespace sonora::ui {
 // is ignored in favour of the run it left.
 std::vector<int> range_targets(const Selection& sel, int track_count);
 
+// The row `steps` visible rows from `from` (negative: up), stepping over
+// hidden rows as select_next_track does (ADR-0368); -1 when it runs off the
+// first or last track.
+int visible_row(const ViewState& v, int from, int steps, int track_count);
+
+// How many visible rows lie from `from` to `to` (negative: up): the step a
+// drag from one row to the other makes.
+int visible_steps(const ViewState& v, int from, int to);
+
 }  // namespace sonora::ui

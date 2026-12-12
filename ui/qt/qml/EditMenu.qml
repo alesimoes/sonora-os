@@ -55,7 +55,11 @@ Item {
             { name: "editGroupClips", label: "Group Clips", command: "clip.group", on: true },
             { name: "editUngroupClips", label: "Ungroup Clips", command: "clip.ungroup", on: true },
             { name: "editLoopClip", label: "Loop Clip…", command: "clip.loop", on: true },
-            { name: "editUnloopClip", label: "Unloop Clip", command: "clip.unloop", on: true }
+            { name: "editUnloopClip", label: "Unloop Clip", command: "clip.unloop", on: true },
+            { name: "editMoveRangeDown", label: "Move Range to Track Below", command: "edit.move_range_down", on: true },
+            { name: "editMoveRangeUp", label: "Move Range to Track Above", command: "edit.move_range_up", on: true },
+            { name: "editCopyRangeDown", label: "Copy Range to Track Below", command: "edit.copy_range_down", on: true },
+            { name: "editCopyRangeUp", label: "Copy Range to Track Above", command: "edit.copy_range_up", on: true }
         ],
         samples: [
             { name: "editSampleRepair", label: "Repair", command: "sample.repair", on: true },

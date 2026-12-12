@@ -156,13 +156,16 @@ bool EditController::press_range_move(const Selection& before, const Hit& h, Fra
     if (at < before.start || at >= before.end) return false;
     const int n = static_cast<int>(snapshot().edit->tracks.size());
     const std::vector<int> targets = range_targets(before, n);
-    if (targets.size() < 2) return false;
+    // One track is enough since ADR-0368: the drop may land on another row.
+    if (targets.empty()) return false;
     if (std::find(targets.begin(), targets.end(), h.track) == targets.end()) return false;
     const Region* r = find_region(snapshot(), h.region);
     if (r == nullptr) return false;
     sel_ = before;
     drag_.kind = Drag::Kind::Move;
     drag_.range = true;
+    drag_.row_to = h.track;
+    drag_.copy = drag_alt_;
     drag_.region = r->id;
     drag_.orig_start = drag_.start = r->position;
     drag_.orig_end = drag_.end = r->end();
