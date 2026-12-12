@@ -111,10 +111,10 @@ QVariantList SessionModel::trackRows() const {
         QStringList captions;
         for (int l = 0; l < kLaneCount; ++l) {
             const AutomationLane* lane = t.lane(lane_param(l));
-            // A trim with no lane has no static value: it plays 0 dB.
+            // A volume with no lane plays the fader: no offset (ADR-0373).
             QString what = lane != nullptr ? QStringLiteral("%1 pts").arg(lane->points.size())
-                           : lane_param(l) == AutomationParam::VolumeTrim ? QStringLiteral("0 dB")
-                                                                          : QStringLiteral("static");
+                           : lane_param(l) == AutomationParam::Volume ? QStringLiteral("at fader")
+                                                                      : QStringLiteral("static");
             captions << what + QStringLiteral("  ") + QChar(0x00B7) + QStringLiteral("  ") + QString::fromLatin1(mode);
         }
         row[QStringLiteral("captions")] = captions;

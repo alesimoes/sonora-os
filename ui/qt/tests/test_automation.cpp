@@ -79,13 +79,13 @@ int test_values() {
     OK(near(lane_value_at(&l, 1500, 9.0f), -10.0f));   // linear between
     OK(lane_value_at(&l, 2000, 9.0f) == -6.0f);        // a step: the value after it
     OK(lane_value_at(&l, 9000, 9.0f) == -6.0f);        // held after the last
-    // The taper puts unity above the middle of the lane, and round-trips.
-    OK(lane_position(AutomationParam::Volume, 0.0f) > 0.7f);
+    // An offset (ADR-0373): 0 dB, the fader itself, on the centre line.
+    OK(lane_position(AutomationParam::Volume, 0.0f) == 0.5f);
     OK(near(lane_value(AutomationParam::Volume, lane_position(AutomationParam::Volume, -12.0f)), -12.0f, 0.1f));
     OK(lane_position(AutomationParam::Pan, 0.0f) == 0.5f);
     OK(lane_position(AutomationParam::Pan, -1.0f) == 0.0f && lane_position(AutomationParam::Pan, 1.0f) == 1.0f);
     OK(clamp_lane_value(AutomationParam::Pan, 3.0f) == 1.0f);
-    OK(clamp_lane_value(AutomationParam::Volume, 99.0f) == kMaxGainDb);
+    OK(clamp_lane_value(AutomationParam::Volume, 999.0f) == kMaxOffsetDb);
     OK(lane_value_text(AutomationParam::Volume, -6.0f) == "-6.0 dB");
     return 0;
 }
@@ -878,62 +878,44 @@ int test_range_across_tracks() {
     return 0;
 }
 
-// The Volume Trim lane (ADR-0027 §8 slice 5): the third lane under a track,
-// a relative dB in [kMinTrimDb, kMaxTrimDb] on the fader's taper, so 0 dB of
-// trim sits where unity sits on the Volume lane. Before slice 5's interface
-// it was treated as Pan: a "Gtr Pan" notice and a clamp to [-1, 1].
-int test_trim_lane() {
-    OK(kLaneCount == 3 && lane_param(2) == AutomationParam::VolumeTrim);
-    OK(std::string(lane_name(AutomationParam::VolumeTrim)) == "Volume Trim");
-    OK(clamp_lane_value(AutomationParam::VolumeTrim, 2.5f) == 2.5f);
-    OK(clamp_lane_value(AutomationParam::VolumeTrim, 30.0f) == kMaxTrimDb);
-    OK(clamp_lane_value(AutomationParam::VolumeTrim, -90.0f) == kMinTrimDb);
-    OK(clamp_lane_value(AutomationParam::VolumeTrim, std::nanf("")) == 0.0f);
-    OK(lane_position(AutomationParam::VolumeTrim, 0.0f) ==
-       lane_position(AutomationParam::Volume, 0.0f));
-    OK(lane_value(AutomationParam::VolumeTrim, 1.0f) == kMaxTrimDb);
-    OK(lane_value(AutomationParam::VolumeTrim, 0.0f) == kMinTrimDb);
-    OK(near(lane_value(AutomationParam::VolumeTrim,
-                       lane_position(AutomationParam::VolumeTrim, -6.0f)), -6.0f, 0.1f));
-    OK(lane_value_text(AutomationParam::VolumeTrim, 2.5f) == "+2.5 dB");
-    OK(lane_value_text(AutomationParam::VolumeTrim, kMinTrimDb) == "-60.0 dB");
-    OK(thin_tolerance(AutomationParam::VolumeTrim) == thin_tolerance(AutomationParam::Volume));
+// The Volume lane is an offset on the fader (ADR-0373), the Volume Trim lane
+// folded into it: two lanes under a track. +12 dB at the top, 0 dB on the
+// centre line, -24 dB just above the bottom row, which falls to -inf; the
+// readout is signed, and the Pencil writes offsets.
+int test_offset_lane() {
+    OK(kLaneCount == 2 && lane_param(0) == AutomationParam::Volume &&
+       lane_param(1) == AutomationParam::Pan);
+    OK(clamp_lane_value(AutomationParam::Volume, -999.0f) == kMinOffsetDb);
+    OK(clamp_lane_value(AutomationParam::Volume, std::nanf("")) == 0.0f);
+    OK(lane_position(AutomationParam::Volume, 12.0f) == 1.0f);
+    OK(lane_position(AutomationParam::Volume, 40.0f) == 1.0f);
+    OK(near(lane_position(AutomationParam::Volume, -24.0f), 0.05f, 1e-5f));
+    OK(lane_position(AutomationParam::Volume, kMinOffsetDb) == 0.0f);
+    OK(lane_value(AutomationParam::Volume, 0.0f) == kMinOffsetDb);
+    for (const float db : {9.0f, 0.5f, -3.0f, -23.0f, -60.0f}) {
+        OK(near(lane_value(AutomationParam::Volume, lane_position(AutomationParam::Volume, db)), db,
+                0.01f));
+    }
+    OK(lane_value_text(AutomationParam::Volume, 2.5f) == "+2.5 dB");
+    OK(lane_value_text(AutomationParam::Volume, 0.0f) == "0.0 dB");
+    OK(lane_value_text(AutomationParam::Volume, kMinOffsetDb) == "-inf dB");
 
-    // The Pencil on lane 2 writes the trim lane, in its range.
-    ModelDocument doc(make_empty_session(3, kRate));
+    // The Pencil near the top of the Volume lane writes a positive offset.
+    ModelDocument doc(make_empty_session(1, kRate));
     EditController ctl(doc);
     ctl.set_default_lane_span(LaneSpan::Full);  // these read values off the taper
     ctl.set_viewport(1000, 900);
     std::string why;
-    for (int i = 0; i < 3; ++i) OK(ctl.toggle_autolanes(i, why));
+    OK(ctl.toggle_autolanes(0, why));
     const ViewState& v = ctl.view();
     ctl.set_tool(Tool::Pencil);
-    OK(ctl.press(100, v.autolane_y(0, 2, 0.99f), why));
-    ctl.move(200, v.autolane_y(0, 2, 0.99f));
-    OK(ctl.release(300, v.autolane_y(0, 2, 0.99f), why));
-    const AutomationLane* drawn = lane(doc, 0, AutomationParam::VolumeTrim);
-    OK(drawn != nullptr && lane(doc, 0, AutomationParam::Pan) == nullptr);
-    for (const AutomationPoint& p : drawn->points) OK(p.value <= kMaxTrimDb && p.value > 6.0f);
+    OK(ctl.press(100, v.autolane_y(0, 0, 0.99f), why));
+    ctl.move(200, v.autolane_y(0, 0, 0.99f));
+    OK(ctl.release(300, v.autolane_y(0, 0, 0.99f), why));
+    const AutomationLane* drawn = lane(doc, 0, AutomationParam::Volume);
+    OK(drawn != nullptr);
+    for (const AutomationPoint& p : drawn->points) OK(p.value <= 12.0f && p.value > 10.0f);
     OK(valid(doc.snapshot()));
-
-    // The Selector across tracks on the trim lane (#265): one Clear over all
-    // of them, and a refusal that names the lane.
-    const std::vector<AutomationPoint> shape{{0, -20.0f}, {120000, -6.0f}, {240000, 3.0f}};
-    for (int i = 0; i < 3; ++i) OK(seed(doc, i, AutomationParam::VolumeTrim, shape));
-    OK(drag_lane_range(ctl, 0, 2, 60000, 2, 2, 200000, why));
-    OK(ctl.selection().tracks == 3 && ctl.selection().autolane == 2);
-    const uint64_t r0 = doc.snapshot().revision;
-    OK(ctl.clear(why));
-    OK(doc.snapshot().revision == r0 + 1 && doc.undo_label() == "Clear Automation");
-    for (int i = 0; i < 3; ++i) {
-        for (const AutomationPoint& p : lane(doc, i, AutomationParam::VolumeTrim)->points) {
-            OK(p.at <= 60000 || p.at >= 199999);
-        }
-    }
-    OK(ctl.take_follow_notice().empty());
-    OK(drag_lane_range(ctl, 0, 2, 700000, 2, 2, 900000, why));
-    OK(!ctl.clear(why) && why.find("Volume Trim lanes") != std::string::npos);
-    OK(why.find("Pan") == std::string::npos);
     return 0;
 }
 
@@ -986,8 +968,6 @@ int test_scene() {
     build();
     OK(count_colour(theme::kPlayhead) > before);
     OK(ctl.release(310, v.autolane_y(0, 0, 0.9f), why));
-    // The trim lane has a colour of its own, dashed at 0 dB with no lane.
-    OK(count_colour(theme::kAutomationTrim) > 20);
     // Track 1's row starts below the lanes.
     const SceneRect* row = rect_at(scene.rects, 500, static_cast<float>(v.y_of_track(1) + 5));
     OK(row != nullptr && row->argb != theme::kSunken);
@@ -1029,7 +1009,7 @@ int main() {
                        test_range_commands() + test_follow_ops() + test_follow_at_the_lane_cap() +
                        test_thin_exact() + test_undo_drops_the_picked_point() + test_tool_cycle() +
                        test_zoom_keeps_the_selection_still() + test_range_across_tracks() +
-                       test_trim_lane() + test_write_selection() + test_scene();
+                       test_offset_lane() + test_write_selection() + test_scene();
     if (failed != 0) {
         std::fprintf(stderr, "ui automation: %d tests failed\n", failed);
         return 1;

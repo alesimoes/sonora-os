@@ -11,196 +11,9 @@
 // configured AutoMatch time; a new plan or a Load ends the return over one
 // callback), Latch holds until the stop, Write writes every parameter
 // and splits a span at the loop's end, a full ring is counted.
-#define PLAYBACK_TEST_COUNT_HEAP 1
-#include "playback_test.h"
-
-#include <algorithm>
-#include <cfloat>
-#include <cmath>
-#include <cstdio>
-#include <cstdint>
-#include <filesystem>
-#include <functional>
-#include <memory>
-#include <string>
-#include <utility>
-#include <vector>
-
-#include "sonora/session.h"
+#include "automation_rig.h"
 
 namespace {
-
-namespace fs = std::filesystem;
-using namespace playback_test;
-using sonora::kAutoGridFrames;
-using sonora::kAutoPan;
-using sonora::kAutoTrim;
-using sonora::kAutoVolume;
-using sonora::PlanAutoPoint;
-using sonora::Session;
-using sonora::Track;
-
-constexpr uint32_t kChunk = 256;
-constexpr uint32_t kMaxBlock = 256;
-constexpr uint32_t kBlock = 97;
-constexpr int64_t kSourceFrames = 40 * kChunk;
-
-// 0 dB at 0 down to -40 dB at 4000, then a step back to -6 dB at 6000.
-const std::vector<PlanAutoPoint> kRide = {{0, 0.0f}, {4000, -40.0f}, {6000, -40.0f},
-                                          {6000, -6.0f}};
-
-float gain_of_db(float db) { return std::pow(10.0f, db / 20.0f); }
-
-// What the engine should apply at frame t for a volume lane, by the grid
-// rule: exact at multiples of 32, linear between.
-float expected_gain(const std::vector<PlanAutoPoint>& lane, int64_t t) {
-    const auto n = static_cast<uint32_t>(lane.size());
-    const int64_t g0 = t - t % kAutoGridFrames;
-    const float c0 = gain_of_db(sonora::auto_lane_value(lane.data(), n, g0));
-    const float c1 = gain_of_db(sonora::auto_lane_value(lane.data(), n, g0 + kAutoGridFrames));
-    return c0 + (c1 - c0) * (static_cast<float>(t - g0) / static_cast<float>(kAutoGridFrames));
-}
-
-bool near(float a, float b, float tol = 2e-5f) {
-    const float scale = std::fabs(b) > 1.0f ? std::fabs(b) : 1.0f;
-    return std::fabs(a - b) <= tol * scale;
-}
-
-struct Rig {
-    fs::path dir;
-    std::unique_ptr<Session> session;
-    std::vector<float> in;
-    const float* in_ptrs[1];
-    std::vector<float> out[2];
-    float* out_ptrs[2];
-    uint32_t slot = 0;
-    // A Touch return at 250 ms outlasts kSourceFrames.
-    int64_t source_frames = kSourceFrames;
-    // Plan tracks playing the source, row r on engine track r; row 0 hard
-    // left (out[0]), row 1 hard right (out[1]). Lanes are row 0's.
-    uint32_t rows = 1;
-    // Planned after `rows`, with no segment: empty tracks.
-    uint32_t empty_rows = 0;
-    // Run on each plan before it is published (a pending mix, say).
-    std::function<void(sonora::PlaybackPlan&)> shape;
-
-    explicit Rig(const std::string& name, int tracks = 1, uint32_t automatch_ms = 250,
-                 int64_t frames = kSourceFrames)
-        : source_frames(frames) {
-        dir = fs::temp_directory_path() / ("sonora_test_automation_" + name);
-        fs::remove_all(dir);
-        sonora::SessionConfig cfg;
-        cfg.dir = dir.string();
-        cfg.track_count = tracks;
-        cfg.touch_return_ms = automatch_ms;
-        cfg.format = sonora::WavWriter::Format::Float32;
-        cfg.ring_seconds = 1.0;
-        cfg.playback.chunk_frames = kChunk;
-        cfg.playback.window_seconds = 0.02;
-        cfg.playback.pool_chunks = 96;
-        cfg.playback.max_block_frames = kMaxBlock;
-        session = std::make_unique<Session>(cfg);
-        session->create_dirs();
-        in.assign(kMaxBlock, 0.0f);
-        in_ptrs[0] = in.data();
-        for (int o = 0; o < 2; ++o) {
-            out[o].assign(kMaxBlock, 0.0f);
-            out_ptrs[o] = out[o].data();
-        }
-        for (const auto& t : session->tracks()) t->set_rec_armed(false);
-        // Mono, hard left: out[0] is the signal times the volume, exactly.
-        session->tracks()[0]->set_pan(-1.0f);
-    }
-    ~Rig() {
-        session.reset();
-        std::error_code ec;
-        fs::remove_all(dir, ec);
-    }
-
-    // The source and a plan whose track plays it with these lanes.
-    bool load(const std::vector<PlanAutoPoint>& volume,
-              const std::vector<PlanAutoPoint>& pan = {},
-              const std::vector<PlanAutoPoint>& trim = {}) {
-        Session& s = *session;
-        const std::string path = (dir / "source.wav").string();
-        if (!write_source(path, 5, 1, source_frames)) return false;
-        std::string error;
-        if (!s.reader().add_source(path, slot, error)) return false;
-        return publish(volume, pan, {}, trim);
-    }
-
-    // With `owners`, the document track each engine track plays, as
-    // PlaybackController fills them in every plan; none: 0 on each.
-    bool publish(const std::vector<PlanAutoPoint>& volume,
-                 const std::vector<PlanAutoPoint>& pan,
-                 const std::vector<uint64_t>& owners = {},
-                 const std::vector<PlanAutoPoint>& trim = {}) {
-        Session& s = *session;
-        std::vector<SegmentSpec> specs;
-        for (uint32_t r = 0; r < rows; ++r) {
-            SegmentSpec sp;
-            sp.track = r;
-            sp.end = source_frames;
-            sp.source_slot = slot;
-            specs.push_back(sp);
-        }
-        const auto total = static_cast<uint32_t>(volume.size() + pan.size() + trim.size());
-        const auto mix = static_cast<uint32_t>(owners.size());
-        sonora::PlaybackPlan* p =
-            make_plan(s.plans().next_epoch(), rows + empty_rows, specs, kChunk, 0, mix, total);
-        for (uint32_t e = 0; e < mix; ++e) p->track_mix[e].track = owners[e];
-        uint32_t at = 0;
-        p->tracks[0].auto_first[kAutoVolume] = at;
-        p->tracks[0].auto_count[kAutoVolume] = static_cast<uint32_t>(volume.size());
-        for (const PlanAutoPoint& v : volume) p->auto_points[at++] = v;
-        p->tracks[0].auto_first[kAutoPan] = at;
-        p->tracks[0].auto_count[kAutoPan] = static_cast<uint32_t>(pan.size());
-        for (const PlanAutoPoint& v : pan) p->auto_points[at++] = v;
-        p->tracks[0].auto_first[kAutoTrim] = at;
-        p->tracks[0].auto_count[kAutoTrim] = static_cast<uint32_t>(trim.size());
-        for (const PlanAutoPoint& v : trim) p->auto_points[at++] = v;
-        if (shape) shape(*p);
-        if (!publish_plan(s, p)) return false;
-        s.reader().run_pass();
-        return true;
-    }
-
-    bool loop(uint64_t a, uint64_t b) {
-        Session& s = *session;
-        std::string error;
-        if (!s.set_loop(a, b, &error)) return false;
-        for (int k = 0; k < 8 && s.loop_pending(); ++k) {
-            s.reader().run_pass();
-            s.pump_loop();
-        }
-        return !s.loop_pending();
-    }
-
-    // Stopped there, with a settled callback after the one that jumped.
-    bool park(uint64_t frame) {
-        Session& s = *session;
-        if (!s.post_locate(frame)) return false;
-        s.reader().run_pass();
-        block();
-        s.reader().run_pass();
-        block();
-        return s.transport().playhead() == frame;
-    }
-
-    void block(uint32_t n = kBlock) {
-        sonora::backend::AudioBlock b{};
-        b.inputs = in_ptrs;
-        b.input_count = 1;
-        b.outputs = out_ptrs;
-        b.output_count = 2;
-        b.nframes = n;
-        sonora::backend::ProcessCallback& cb = *session;
-        t_counting = true;
-        cb.process(b);
-        t_counting = false;
-        session->reader().run_pass();
-    }
-};
 
 int test_lane_value() {
     const std::vector<PlanAutoPoint> lane = {
@@ -257,11 +70,10 @@ int test_read_plays_the_lane() {
 }
 
 // The output for frames [start, start + total) cut into `sizes`, repeated.
-std::vector<float> rolled(const std::vector<uint32_t>& sizes, uint64_t start, uint32_t total,
-                          const std::vector<PlanAutoPoint>& trim = {}) {
+std::vector<float> rolled(const std::vector<uint32_t>& sizes, uint64_t start, uint32_t total) {
     Rig rig("split");
     std::vector<float> got;
-    if (!rig.load(kRide, {}, trim) || !rig.park(start)) return got;
+    if (!rig.load(kRide) || !rig.park(start)) return got;
     rig.session->play();
     for (std::size_t k = 0; got.size() < total; ++k) {
         const uint32_t n = sizes[k % sizes.size()];
@@ -505,17 +317,19 @@ int test_touch_plays_and_writes_the_fader() {
     t += kBlock;
     CHECK(drained(s).empty());
 
-    // Held: the fader, crossfaded in from the lane over one callback.
-    track.set_gain(1.0f);
+    // Held 12 dB over the 0 dB static: the lane's offset at the touch plus
+    // the movement (ADR-0373), crossfaded in over one callback.
+    const float ridden = gain_of_db(-28.0f);
+    track.set_gain(gain_of_db(12.0f));
     track.set_touched(kAutoVolume, true);
     reset_heap_counts();
     rig.block();
     CHECK(heap_untouched());
-    CHECK(ramps(applied(rig, 0, t), lane, 1.0f, "touch"));
+    CHECK(ramps(applied(rig, 0, t), lane, ridden, "touch"));
     const int64_t first = t;
     t += kBlock;
     rig.block();
-    CHECK(holds(applied(rig, 0, t), 1.0f, "held"));
+    CHECK(holds(applied(rig, 0, t), ridden, "held"));
     t += kBlock;
     std::vector<AutomationWrite> w = drained(s);
     CHECK(w.size() == 2);
@@ -523,10 +337,10 @@ int test_touch_plays_and_writes_the_fader() {
     for (std::size_t i = 0; i < 2; ++i) {
         CHECK(w[i].pass == 1 && w[i].track == 0 && w[i].param == kAutoVolume);
         CHECK(w[i].frame == static_cast<uint64_t>(first) + i * kBlock && w[i].frames == kBlock);
-        CHECK(w[i].value == 1.0f);
+        CHECK(near(w[i].value, -28.0f, 1e-3f));
     }
 
-    // Released: back to the lane over the return time, from 0 dB.
+    // Released: back to the lane over the return time, from the ride.
     track.set_touched(kAutoVolume, false);
     reset_heap_counts();
     rig.block();
@@ -536,15 +350,15 @@ int test_touch_plays_and_writes_the_fader() {
     CHECK(len == 12000);
     w = drained(s);
     CHECK(w.size() == 1 && w[0].frames == 0 && w[0].frame == static_cast<uint64_t>(r) &&
-          w[0].value == 1.0f);
+          near(w[0].value, -28.0f, 1e-3f));
     t += kBlock;
     rig.block();
     for (uint32_t i = 0; i < kBlock; ++i) {
-        const float want = expected_return(0.0f, -40.0f, r, len, t + i);
+        const float want = expected_return(-28.0f, -40.0f, r, len, t + i);
         CHECK(near(applied(rig, 0, t)[i], want, 1e-4f));
     }
-    // Not snapped to the lane: still near the fader a few blocks on.
-    CHECK(applied(rig, 0, t)[kBlock - 1] > 0.9f);
+    // Not snapped to the lane: still near the ride a few blocks on.
+    CHECK(applied(rig, 0, t)[kBlock - 1] > gain_of_db(-29.0f));
     CHECK(drained(s).empty());
 
     // A stop ends the pass, and the release is not replayed by a locate.
@@ -631,7 +445,8 @@ int touch_returns_to_static(uint32_t block, uint32_t automatch_ms, std::vector<f
     CHECK(w.size() == 1);
     if (w.size() != 1) return 1;
     CHECK(w[0].frames == 0 && w[0].frame == static_cast<uint64_t>(kReleaseAt));
-    CHECK(near(w[0].value, gain_of_db(kRideDb)));
+    // An offset on the static (ADR-0373): the ride's 12 dB over it.
+    CHECK(near(w[0].value, kRideDb - kStaticDb, 1e-3f));
     return 0;
 }
 
@@ -942,11 +757,14 @@ int test_latch_holds_until_stop() {
     rig.block();
     int64_t t = 2000 + 3 * kBlock;
     rig.block();
-    CHECK(holds(applied(rig, 0, t), 0.5f, "latched after the release"));
+    // The lane's -40 dB offset plus the fader's -6 dB from the static
+    // (ADR-0373), held after the release.
+    const float moved = -40.0f + 20.0f * std::log10(0.5f);
+    CHECK(holds(applied(rig, 0, t), gain_of_db(moved), "latched after the release"));
     const std::vector<AutomationWrite> w = drained(s);
     // Touch and every block since, no release mark.
     CHECK(w.size() == 3);
-    for (const AutomationWrite& x : w) CHECK(x.frames == kBlock && x.value == 0.5f);
+    for (const AutomationWrite& x : w) CHECK(x.frames == kBlock && near(x.value, moved, 1e-3f));
 
     s.stop_playback();
     rig.block();
@@ -989,7 +807,8 @@ int test_forgotten_latches_play_the_lane() {
     rig.block();
     CHECK(heap_untouched());
     const float lane = gain_of_db(-40.0f);
-    CHECK(ramps(applied(rig, 0, t), 0.5f, lane, "unlatched"));
+    CHECK(ramps(applied(rig, 0, t), gain_of_db(-40.0f + 20.0f * std::log10(0.5f)), lane,
+                "unlatched"));
     t += kBlock;
     rig.block();
     CHECK(holds(applied(rig, 0, t), lane, "the lane"));
@@ -1099,15 +918,17 @@ int test_write_writes_every_parameter_and_splits_at_the_wrap() {
     reset_heap_counts();
     rig.block();
     CHECK(heap_untouched());
-    // The fader, never the lane.
-    CHECK(near(rig.out[0][0], source_value(5, 0, 2950) * 0.25f, 1e-4f));
+    // The lane's offset where the pass began plus the fader's movement from
+    // the 0 dB static (ADR-0373): -40 + -12.04 dB.
+    const float moved = 20.0f * std::log10(0.25f);
+    CHECK(near(rig.out[0][0], source_value(5, 0, 2950) * gain_of_db(-40.0f + moved), 1e-6f));
     const std::vector<AutomationWrite> w = drained(s);
     // Volume and pan, each [2950, 3000) then [1000, 1047).
     CHECK(w.size() == 4);
     if (w.size() != 4) return 1;
     CHECK(w[0].param == kAutoVolume && w[0].frame == 2950 && w[0].frames == 50);
     CHECK(w[1].param == kAutoVolume && w[1].frame == 1000 && w[1].frames == kBlock - 50);
-    CHECK(w[0].value == 0.25f);
+    CHECK(near(w[0].value, -40.0f + moved, 1e-3f));
     CHECK(w[2].param == kAutoPan && w[2].frame == 2950 && w[3].frame == 1000);
     CHECK(w[2].value == -1.0f);
     return 0;
@@ -1134,198 +955,13 @@ int test_touch_held_across_the_wrap_splits_and_releases_after_it() {
     if (w.size() != 2) return 1;
     CHECK(w[0].param == kAutoVolume && w[0].frame == 2947 && w[0].frames == 53);
     CHECK(w[1].param == kAutoVolume && w[1].frame == 1000 && w[1].frames == kBlock - 53);
-    CHECK(w[0].value == 0.25f && w[1].value == 0.25f);
+    const float moved = -40.0f + 20.0f * std::log10(0.25f);
+    CHECK(near(w[0].value, moved, 1e-3f) && near(w[1].value, moved, 1e-3f));
     track.set_touched(kAutoVolume, false);
     rig.block();
     const std::vector<AutomationWrite> r = drained(s);
     CHECK(r.size() == 1 && r[0].frames == 0);
     if (r.size() == 1) CHECK(r[0].frame == 1000 + (kBlock - 53));
-    return 0;
-}
-
-// --- Trim (ADR-0027 §8 slice 5) ----------------------------------------------
-
-// Down 12 dB to 3000, up to +6 at 5000, a step to -3 there.
-const std::vector<PlanAutoPoint> kTrimRide = {{0, 0.0f}, {3000, -12.0f}, {5000, 6.0f},
-                                              {5000, -3.0f}};
-
-// What the grid applies for a volume lane under a trim lane: their sum in dB.
-float expected_sum(const std::vector<PlanAutoPoint>& vol, const std::vector<PlanAutoPoint>& trim,
-                   int64_t t) {
-    const auto nv = static_cast<uint32_t>(vol.size());
-    const auto nt = static_cast<uint32_t>(trim.size());
-    const auto at = [&](int64_t g) {
-        return gain_of_db(sonora::auto_lane_value(vol.data(), nv, g) +
-                          sonora::auto_lane_value(trim.data(), nt, g));
-    };
-    const int64_t g0 = t - t % kAutoGridFrames;
-    const float c0 = at(g0);
-    const float c1 = at(g0 + kAutoGridFrames);
-    return c0 + (c1 - c0) * (static_cast<float>(t - g0) / static_cast<float>(kAutoGridFrames));
-}
-
-int test_a_trim_lane_sums_with_the_volume_lane() {
-    {
-        // -6 dB under -3 dB of trim plays -9 dB.
-        Rig rig("trim_flat");
-        CHECK(rig.load({{0, -6.0f}}, {}, {{0, -3.0f}}));
-        CHECK(rig.park(2000));
-        rig.session->play();
-        rig.block();
-        rig.block();
-        CHECK(holds(applied(rig, 0, 2000 + kBlock), gain_of_db(-9.0f), "volume and trim"));
-    }
-    Rig rig("trim_ride");
-    CHECK(rig.load(kRide, {}, kTrimRide));
-    CHECK(rig.park(2500));
-    rig.session->play();
-    reset_heap_counts();
-    uint64_t t = 2500;
-    for (int b = 0; b < 40; ++b) {
-        rig.block();
-        for (uint32_t i = 0; i < kBlock; ++i, ++t) {
-            const auto f = static_cast<int64_t>(t);
-            const float want = source_value(5, 0, f) * expected_sum(kRide, kTrimRide, f);
-            if (!near(rig.out[0][i], want)) {
-                std::fprintf(stderr, "  trim ride: frame %lld plays %.7f, want %.7f\n",
-                             static_cast<long long>(f), static_cast<double>(rig.out[0][i]),
-                             static_cast<double>(want));
-                return 1;
-            }
-        }
-    }
-    CHECK(heap_untouched());
-    // However the callbacks are cut.
-    const std::vector<float> a = rolled({64}, 2500, 4000, kTrimRide);
-    const std::vector<float> b = rolled({37, 101, 256, 1, 200, 13, 128}, 2500, 4000, kTrimRide);
-    CHECK(a.size() == 4000 && b.size() == 4000);
-    for (std::size_t i = 0; i < a.size() && i < b.size(); ++i) {
-        if (a[i] != b[i]) {
-            std::fprintf(stderr, "  frame %zu: %.9f against %.9f\n", 2500 + i,
-                         static_cast<double>(a[i]), static_cast<double>(b[i]));
-            return 1;
-        }
-    }
-    return 0;
-}
-
-int test_a_trim_lane_over_the_static_fader() {
-    Rig rig("trim_static");
-    CHECK(rig.load({}, {}, {{0, -6.0f}}));
-    Session& s = *rig.session;
-    Track& track = *s.tracks()[0];
-    track.set_gain(0.5f);
-    CHECK(rig.park(2000));
-    s.play();
-    rig.block();
-    int64_t t = 2000 + kBlock;
-    rig.block();
-    CHECK(holds(applied(rig, 0, t), 0.5f * gain_of_db(-6.0f), "fader and trim"));
-    t += kBlock;
-    // The fader under a trim is heard: a move ramps over one callback.
-    track.set_gain(0.25f);
-    rig.block();
-    CHECK(ramps(applied(rig, 0, t), 0.5f * gain_of_db(-6.0f), 0.25f * gain_of_db(-6.0f),
-                "fader move under trim"));
-    t += kBlock;
-    rig.block();
-    CHECK(holds(applied(rig, 0, t), 0.25f * gain_of_db(-6.0f), "moved"));
-    t += kBlock;
-    // Off plays the static fader alone.
-    track.set_automation(Track::Automation::Off);
-    rig.block();
-    t += kBlock;
-    rig.block();
-    CHECK(holds(applied(rig, 0, t), 0.25f, "off"));
-    return 0;
-}
-
-// Touch/Trim: the fader is the trim fader. A volume touch holds nothing;
-// a trim touch plays the trim on the volume lane and writes the trim lane
-// alone; its release returns to 0 dB of trim over the AutoMatch time.
-int test_touch_trim_writes_only_the_trim_lane() {
-    Rig rig("touch_trim");
-    CHECK(rig.load({{0, -6.0f}}));
-    Session& s = *rig.session;
-    Track& track = *s.tracks()[0];
-    track.set_automation(Track::Automation::Trim);
-    CHECK(rig.park(2000));
-    s.play();
-    rig.block();
-    int64_t t = 2000 + kBlock;
-    rig.block();
-    CHECK(holds(applied(rig, 0, t), gain_of_db(-6.0f), "untouched"));
-    t += kBlock;
-
-    track.set_gain(1.0f);
-    track.set_touched(kAutoVolume, true);
-    rig.block();
-    CHECK(holds(applied(rig, 0, t), gain_of_db(-6.0f), "a volume touch in trim"));
-    t += kBlock;
-    CHECK(drained(s).empty());
-    track.set_touched(kAutoVolume, false);
-
-    const float trim = gain_of_db(-3.0f);
-    track.set_trim(trim);
-    track.set_touched(kAutoTrim, true);
-    reset_heap_counts();
-    rig.block();
-    CHECK(heap_untouched());
-    CHECK(ramps(applied(rig, 0, t), gain_of_db(-6.0f), gain_of_db(-9.0f), "trim touch"));
-    const int64_t first = t;
-    t += kBlock;
-    rig.block();
-    CHECK(holds(applied(rig, 0, t), gain_of_db(-9.0f), "trim held"));
-    t += kBlock;
-    std::vector<AutomationWrite> w = drained(s);
-    CHECK(w.size() == 2);
-    if (w.size() != 2) return 1;
-    for (std::size_t i = 0; i < 2; ++i) {
-        CHECK(w[i].param == kAutoTrim && w[i].value == trim && w[i].frames == kBlock);
-        CHECK(w[i].frame == static_cast<uint64_t>(first) + i * kBlock);
-    }
-
-    track.set_touched(kAutoTrim, false);
-    rig.block();
-    const int64_t r = t;
-    const auto len = static_cast<int64_t>(s.touch_return_frames());
-    w = drained(s);
-    CHECK(w.size() == 1 && w[0].param == kAutoTrim && w[0].frames == 0 &&
-          w[0].frame == static_cast<uint64_t>(r) && w[0].value == trim);
-    t += kBlock;
-    rig.block();
-    for (uint32_t i = 0; i < kBlock; ++i) {
-        CHECK(near(applied(rig, 0, t)[i], expected_return(-9.0f, -6.0f, r, len, t + i), 1e-4f));
-    }
-    CHECK(drained(s).empty());
-    return 0;
-}
-
-// Write/Trim: the trim fader and the pan from play to stop, never the
-// volume, whose lane plays under the trim.
-int test_write_trim_writes_the_trim_and_the_pan() {
-    Rig rig("write_trim");
-    CHECK(rig.load({{0, -6.0f}}));
-    Session& s = *rig.session;
-    Track& track = *s.tracks()[0];
-    track.set_automation(Track::Automation::WriteTrim);
-    track.set_gain(0.25f);
-    const float trim = gain_of_db(-3.0f);
-    track.set_trim(trim);
-    CHECK(rig.loop(1000, 3000));
-    CHECK(rig.park(2950));
-    s.play();
-    reset_heap_counts();
-    rig.block();
-    CHECK(heap_untouched());
-    CHECK(near(rig.out[0][0], source_value(5, 0, 2950) * gain_of_db(-9.0f), 1e-4f));
-    const std::vector<AutomationWrite> w = drained(s);
-    CHECK(w.size() == 4);
-    if (w.size() != 4) return 1;
-    CHECK(w[0].param == kAutoPan && w[0].frame == 2950 && w[1].frame == 1000);
-    CHECK(w[2].param == kAutoTrim && w[2].frame == 2950 && w[2].frames == 50);
-    CHECK(w[3].param == kAutoTrim && w[3].frame == 1000 && w[3].frames == kBlock - 50);
-    CHECK(w[2].value == trim);
     return 0;
 }
 
@@ -1386,10 +1022,6 @@ int main() {
       "test_touch_held_across_the_wrap_splits_and_releases_after_it");
     t(test_write_writes_every_parameter_and_splits_at_the_wrap,
       "test_write_writes_every_parameter_and_splits_at_the_wrap");
-    t(test_a_trim_lane_sums_with_the_volume_lane, "test_a_trim_lane_sums_with_the_volume_lane");
-    t(test_a_trim_lane_over_the_static_fader, "test_a_trim_lane_over_the_static_fader");
-    t(test_touch_trim_writes_only_the_trim_lane, "test_touch_trim_writes_only_the_trim_lane");
-    t(test_write_trim_writes_the_trim_and_the_pan, "test_write_trim_writes_the_trim_and_the_pan");
     t(test_a_full_ring_is_counted, "test_a_full_ring_is_counted");
     if (failed != 0) {
         std::fprintf(stderr, "automation: %d of %d failed (heap counter: %s)\n", failed, run,

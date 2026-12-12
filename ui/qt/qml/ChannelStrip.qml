@@ -43,12 +43,13 @@ Rectangle {
     // value comes from the model's (injectable) clock.
     property bool glideActive: false
     property int glideTick: 0
-    // The volume lane plays under this fader: the cap follows it, in the
-    // mode's colour (mix_lane_faders.cpp).
+    // The volume lane plays under this fader as an offset on it (ADR-0373):
+    // the cap stays the base, and a tick beside it with the readout shows
+    // the effective level, in the mode's colour (mix_lane_faders.cpp).
     readonly property bool laneFader: mixer !== null && track >= 0 && mixer.faderLanes[track] === true
+    readonly property real effectiveGain: laneFader ? mixer.faderLaneGains[track] : shownGain
     readonly property color laneColour: automationMode === "Read" ? Theme.automationRead : Theme.caution
     readonly property real shownGain: mixer !== null && mixer.rideTrack === track ? mixer.rideGain
-        : laneFader ? mixer.faderLaneGains[track]
         : (glideActive && glideTick >= 0 && mixer !== null && !isBus) ? mixer.glideGain(track)
         : gainDb
     Connections {
@@ -62,20 +63,9 @@ Rectangle {
             if (!strip.mixer.gliding(strip.track)) strip.glideActive = false
         }
     }
-    // In Trim and Write/Trim the fader is the trim fader (ADR-0027 §8 slice
-    // 5, as in Pro Tools' Trim modes): the cap and the readout show the
-    // trim, in the trim colour, and the volume stays where the document has
-    // it. Released in Trim with a trim lane, it is the lane that plays: the
-    // readout says so and the cap is dimmed, as it does not follow the lane.
     readonly property string automationMode: isBus || track >= session.automationModes.length
                                        ? "Read" : session.automationModes[track]
-    readonly property bool trimMode: automationMode === "Trim" || automationMode === "Write/Trim"
-    readonly property real shownTrim: mixer === null ? 0
-        : mixer.rideTrack === track ? mixer.rideGain
-        : track >= 0 && track < mixer.trims.length ? mixer.trims[track] : 0
-    readonly property bool trimLane: trimMode && mixer !== null && mixer.rideTrack !== track &&
-                                     track < mixer.trimLanes.length && mixer.trimLanes[track] === true
-    readonly property real capValue: trimMode ? shownTrim : shownGain
+    readonly property real capValue: shownGain
     property real pan: 0
     // The pan under the hand: the document is not edited while it is held,
     // so the strip shows what the hand set, from the signal, not from a list.
@@ -428,6 +418,16 @@ Rectangle {
             x: slot.x + slot.width / 2 - width / 2
             y: (1 - strip.session.faderPosition(strip.capValue)) * faderArea.travel
         }
+        // The effective level, base plus the lane's offset (ADR-0373).
+        Rectangle {
+            objectName: strip.isBus ? "" : "effectiveTick" + strip.track
+            visible: strip.laneFader
+            width: 6; height: 2
+            x: slot.x + slot.width + 3
+            y: (1 - strip.session.faderPosition(strip.effectiveGain)) * faderArea.travel
+               + faderArea.capH / 2 - 1
+            color: strip.laneColour
+        }
         FaderCaption { strip: strip; x: 2; y: meterSection.metersTop - height }
         MouseArea {
             objectName: strip.isBus ? "busFader" : "fader" + strip.track
@@ -438,9 +438,7 @@ Rectangle {
             onPressed: (m) => {
                 lastY = m.y
                 if (m.modifiers & Qt.AltModifier) {
-                    if (strip.trimMode && strip.mixer !== null) strip.mixer.resetTrim(strip.track)
-                    else if (strip.mixer === null || !strip.mixer.refuseFaderEdit(strip.track))
-                        strip.session.resetGain(strip.track, m.modifiers)
+                    strip.session.resetGain(strip.track, m.modifiers)
                 } else if (strip.mixer !== null) {
                     riding = true
                     strip.mixer.beginRide(strip.track, m.modifiers)

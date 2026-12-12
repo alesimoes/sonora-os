@@ -41,7 +41,8 @@ void PlaybackController::apply_mix(const model::Snapshot& snapshot) {
         // edit mid-pass moves the static only, and the pass's end (the next
         // apply once stopped) puts it under the audio again.
         if (rolling && (m->automation == model::AutomationMode::Latch ||
-                        m->automation == model::AutomationMode::Write)) {
+                        m->automation == model::AutomationMode::Write ||
+                        m->automation == model::AutomationMode::WriteTrim)) {
             t.set_static_gain(gain_of_db(m->gain_db));
             t.set_static_pan(pan_of(m->pan));
         } else {
@@ -190,9 +191,8 @@ void PlaybackController::touch(const model::Snapshot& snapshot, std::size_t row,
     // and the audio thread glides to it from what it last played. Stopped,
     // a ride is the static, which the client saves.
     const model::TrackMix* m = snapshot.mix.find(tracks[row]->id);
-    // The trim fader has no static value to put back. In Trim the pan
-    // returns as in Touch (session.cpp), so its static goes back too; the
-    // volume is not held there, so there is no volume release to restore.
+    // In Trim the fader rides the volume as in Touch, its movement added to
+    // the lane (ADR-0373), and both return as in Touch.
     const bool returns = m != nullptr && (m->automation == model::AutomationMode::Touch ||
                                           m->automation == model::AutomationMode::Trim);
     const bool stopped = session_.transport().state() == TransportState::Stopped;
@@ -202,7 +202,7 @@ void PlaybackController::touch(const model::Snapshot& snapshot, std::size_t row,
     uint8_t& rolled = held_rolling_[tracks[row]->id];
     const bool pass_ride = (rolled & bit) != 0;
     rolled = static_cast<uint8_t>(held && !stopped ? rolled | bit : rolled & ~bit);
-    if (held || param == kAutoTrim || !returns || (stopped && !pass_ride)) {
+    if (held || !returns || (stopped && !pass_ride)) {
         t.set_touched(param, held);
         return;
     }

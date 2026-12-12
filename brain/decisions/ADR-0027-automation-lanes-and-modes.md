@@ -11,6 +11,9 @@
 
 *Navigation only; the sections below are the decision.*
 
+**Amended by ADR-0373 for volume lanes:** a Volume lane is an offset in dB on the
+fader, VolumeTrim is folded into it, and the fader is the base in every mode.
+
 - §1: a track's automation is a list of **breakpoint lanes** on
   `TrackEdit`, one per parameter, and is **undoable**, as in Pro Tools. One
   operation, `EditAutomation`, replaces a lane's points in a frame range;

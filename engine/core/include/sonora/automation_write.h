@@ -26,9 +26,16 @@ struct AutomationWrite {
     uint64_t frame;   // timeline
     uint32_t frames;
     uint32_t track;   // engine track
-    uint8_t param;    // PlanAutoParam
-    float value;      // volume linear, as Track::gain(); pan -1 to +1
+    uint8_t param;    // PlanAutoParam, or kWriteVolumeAdd
+    // The volume's offset in dB, as its lane holds it (ADR-0373); pan -1 to
+    // +1; for kWriteVolumeAdd the dB to add to the volume lane.
+    float value;
 };
+
+// A Trim mode's volume write (ADR-0373 §7): `value` is the fader's movement
+// in dB, added to the volume lane's offsets over the span rather than
+// replacing them.
+inline constexpr uint8_t kWriteVolumeAdd = 2;
 
 static_assert(std::is_trivially_copyable<AutomationWrite>::value, "RingBuffer memsets its slots");
 // The ring asks for 2 * 512 * (tracks + 1) of these, pre-faulted, and

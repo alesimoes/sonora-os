@@ -927,15 +927,27 @@ private:
         uint32_t input = 0;
         Track::Automation automation = Track::Automation::Read;
         uint8_t touched = 0;   // Track::touched()
-        float trim = 1.0f;     // Track::trim()
         float vca = 1.0f;      // Track::vca_gain()
         uint64_t filters = 0;  // Track::filters() (ADR-0371)
+        // The stored fader, from the same source as `gain` (ADR-0373): a
+        // mix published between two reads must not pair one revision's
+        // live fader with another's static.
+        float static_gain = 1.0f;
     };
     TrackMixView mix_view(const PlaybackPlan& plan, std::size_t e) const noexcept SONORA_RT;
-    // What a released parameter p with no lane returns to: the static from
-    // the same source as mix_view(), the plan's or Track::static_gain() and
-    // static_pan(), never the ride the atomic may still hold; 0 dB for a trim.
+    // What a released parameter p with no lane returns to: the static pan
+    // from the same source as mix_view(), the plan's or Track::static_pan(),
+    // never the ride the atomic may still hold; for the volume no offset, 0.
     float static_param(const PlaybackPlan& plan, uint32_t e, uint32_t p) const noexcept SONORA_RT;
+    // The stored fader in dB, from the same source: the base a volume lane's
+    // offset plays on where a ride writes (ADR-0373).
+    float fader_db(const PlaybackPlan& plan, uint32_t e) const noexcept SONORA_RT;
+    // Engine track e's plan row, or null when the plan has none for it.
+    const PlanTrack* plan_track_of(const PlaybackPlan& plan, uint32_t e) const noexcept SONORA_RT;
+    // The volume lane's offset at t, or the return toward 0 a released ride
+    // makes, or 0 where there is neither (ADR-0373).
+    float lane_offset(const PlaybackPlan& plan, const PlanTrack* pt, uint32_t e,
+                      int64_t t) const noexcept SONORA_RT;
     // A new plan: what the audio thread keeps per engine track for live
     // writes moves with the document track the plan's owners say it is
     // (ADR-0027 §8). A track the last plan did not play starts clear.
@@ -983,19 +995,22 @@ private:
     // Parameter p's lane on engine track e at frame t, in the lane's unit,
     // leaning toward the value a released Touch parameter left while it
     // returns (ADR-0027 §3).
-    // The volume is that lane, or the static or live fader where it plays
-    // none, plus the trim in dB wherever a trim plays (ADR-0027 §8).
+    // The volume is the fader's dB plus the offset that plays: the lane's,
+    // or a held ride's (ADR-0373).
     float lane_param(const PlaybackPlan& plan, const PlanTrack& pt, uint32_t e, uint32_t p,
                      int64_t t) const noexcept SONORA_RT;
     // p's lane alone, or the static it returns to where it has none.
     float lane_or_return(const PlaybackPlan& plan, const PlanTrack& pt, std::size_t k,
                          uint32_t p, int64_t t) const noexcept SONORA_RT;
-    // Parameter p's live value on engine track e, in the ring's unit:
-    // volume and trim linear, pan -1 to +1.
-    float live_param(uint32_t e, uint32_t p) const noexcept SONORA_RT;
+    // Parameter p's live value on engine track e at t, in the lane's unit:
+    // the volume's offset (in Trim the lane's plus the ride's), the pan.
+    float live_param(const PlaybackPlan& plan, const PlanTrack* pt, uint32_t e, uint32_t p,
+                     bool trim, int64_t t) const noexcept SONORA_RT;
     // Stamps the live value of each parameter in `bits` over the frames this
-    // callback plays from `start`, one write per span between wraps.
-    void stamp_writes(uint32_t e, uint8_t bits, uint64_t start) noexcept SONORA_RT;
+    // callback plays from `start`, one write per span between wraps; in a
+    // Trim mode the volume's as the movement to add (kWriteVolumeAdd).
+    void stamp_writes(const PlaybackPlan& plan, const PlanTrack* pt, uint32_t e, uint8_t bits,
+                      uint64_t start, bool trim) noexcept SONORA_RT;
     void push_write(const AutomationWrite& w) noexcept SONORA_RT;
     // Whether every index the audio thread follows in `plan` is in bounds:
     // nodes, edges, tracks, segments, scratch buffers. Run once per plan,
@@ -1250,19 +1265,26 @@ private:
     std::unique_ptr<float[]> track_open_last_;
     std::unique_ptr<float[]> auto_level_;
     std::unique_ptr<float[]> auto_pan_;
-    // The trim (ADR-0027 §8), per engine track: the trim fader this block,
-    // linear; 1 when the volume bit of track_auto_ plays the volume lane (or
-    // its return), 0 when it plays auto_level_ under a trim; what the trim
-    // plays (kTrimNone, kTrimLane, kTrimLive) this callback and last; the
-    // live trim in dB.
-    static constexpr uint8_t kTrimNone = 0;
-    static constexpr uint8_t kTrimLane = 1;
-    static constexpr uint8_t kTrimLive = 2;
-    std::unique_ptr<float[]> track_trim_;
-    std::unique_ptr<uint8_t[]> auto_vol_lane_;
-    std::unique_ptr<uint8_t[]> auto_trim_;
-    std::unique_ptr<uint8_t[]> auto_trim_last_;
-    std::unique_ptr<float[]> auto_trim_db_;
+    // The volume (ADR-0373), per engine track: what its offset plays
+    // (kVolNone, kVolLane: the lane or its return, kVolHeld: a held ride's
+    // offset, kVolTrim: the lane plus the ride) this callback and last; the
+    // fader in dB it plays on; the ride's movement in dB, this callback
+    // before automation_targets() compares it and as it plays; the offset a
+    // held ride started from, and room for it while its tracks move.
+    static constexpr uint8_t kVolNone = 0;
+    static constexpr uint8_t kVolLane = 1;
+    static constexpr uint8_t kVolHeld = 2;
+    static constexpr uint8_t kVolTrim = 3;
+    std::unique_ptr<uint8_t[]> auto_vol_;
+    std::unique_ptr<uint8_t[]> auto_vol_last_;
+    std::unique_ptr<float[]> auto_base_db_;
+    // Each track's stored fader in dB, taken with track_level_ from one
+    // mix_view() per callback: fader_db() reads it.
+    std::unique_ptr<float[]> track_static_db_;
+    std::unique_ptr<float[]> live_delta_;
+    std::unique_ptr<float[]> auto_delta_db_;
+    std::unique_ptr<float[]> held_from_;
+    std::unique_ptr<float[]> held_moved_;
     // Where the next callback starts if it continues this one, looped, or
     // the playhead, stopped; this callback's start; whether it rolls.
     uint64_t auto_next_ = 0;

@@ -437,7 +437,11 @@ bool read_inserts(Reader& rd, const Value& track, const std::string& path, Track
 bool read_strip_inserts(Reader& rd, const Value& strip, const std::string& path,
                         std::vector<Insert>& out, MixState& mix);
 bool read_lanes(Reader& rd, const Value& strip, const std::string& path, AutomationLanes& out);
-bool read_automation(Reader& rd, const Value& track, const std::string& path, TrackEdit& t);
+bool read_automation(Reader& rd, const Value& track, const std::string& path, TrackEdit& t,
+                     TrackMix& m);
+// Below format 36, the strip's volume lanes made offsets on gain_db (ADR-0373).
+void migrate_strip_volume(Reader& rd, const std::string& path, AutomationLanes& lanes,
+                          float& gain_db, bool played);
 bool read_master_automation(Reader& rd, const Value& root, EditState& edit, MixState& mix);
 bool read_sends(Reader& rd, const Value& strip, const std::string& path,
                 std::vector<Send>& sends, MixState& mix);

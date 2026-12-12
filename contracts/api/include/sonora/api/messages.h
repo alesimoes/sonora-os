@@ -453,7 +453,15 @@ namespace sonora::api {
 //   undo window when not the default (window format 28, session format 35),
 //   and the interface commands track.hpf.toggle and track.lpf.toggle flip
 //   them. A peer of 122 or lower refuses the key, so it is refused at Hello.
-constexpr uint32_t kProtocolVersion = 123;
+// 124 (ADR-0373, volume automation relative to the fader): a Volume
+//   lane's points are an offset in dB on the strip's fader
+//   (model::kMinOffsetDb .. kMaxOffsetDb), no longer an absolute level, and
+//   no lane or EditAutomation is volume_trim. ParamId::VolumeTrim stays in
+//   the enum and is refused: a ride sends Gain in every mode, and in Touch,
+//   Latch, Write and the Trim modes the engine writes the fader's movement
+//   as an offset. Session format 36. A peer of another version is refused
+//   at Hello, so an older interface never draws offsets as levels.
+constexpr uint32_t kProtocolVersion = 124;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -495,12 +503,15 @@ enum class ParamId : uint32_t {
     // by track. Linear, 0 .. 4, as Gain.
     SendLevel = 2,
     AuxGain = 3,
-    // The track's trim fader in Trim and WriteTrim (ADR-0027 §8 slice 5):
-    // linear, 0 .. 4 as Gain, played and written within kMinTrimDb ..
-    // kMaxTrimDb. It never changes the static fader. In any other mode the
-    // value is kept and a touch holds nothing.
+    // Refused since protocol 124 (ADR-0373): the trim fader is the volume
+    // fader, whose movement Trim adds to the Volume lane. Kept so the enum
+    // stays append-only.
     VolumeTrim = 4,
 };
+
+// What an engine of protocol 124 or later answers a ParamId::VolumeTrim.
+inline constexpr const char* kVolumeTrimRefusal =
+    "the trim fader is the volume fader since protocol 124 (ADR-0373): send Gain";
 
 // Where a change sits in the operator's gesture (ADR-0027 §3). In Touch,
 // Latch and Write a parameter plays its live value instead of its lane from

@@ -326,12 +326,12 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     // moves tracks between engine tracks (ADR-0023 §4).
     sizes.track_mix = limits.engine_tracks;
     sizes.send_mix = limits.engine_tracks * kStripSendSlots;
-    // Each track's volume, pan and trim lanes (ADR-0027 §2, §8), copied
-    // whole: the plan stays one allocation the audio thread only reads.
+    // Each track's volume (an offset on its fader, ADR-0373) and pan lanes
+    // (ADR-0027 §2), copied whole: the plan stays one allocation the audio
+    // thread only reads.
     const auto lane_of = [](const model::TrackEdit& t, uint32_t k) {
         return t.lane(k == kAutoVolume ? model::AutomationParam::Volume
-                      : k == kAutoPan  ? model::AutomationParam::Pan
-                                       : model::AutomationParam::VolumeTrim);
+                                       : model::AutomationParam::Pan);
     };
     std::size_t auto_total = 0;
     for (std::size_t ti = 0; ti < tracks.size(); ++ti) {

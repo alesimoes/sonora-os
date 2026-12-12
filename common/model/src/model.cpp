@@ -1310,10 +1310,12 @@ std::string automation_points_problem(const std::vector<AutomationPoint>& points
         if (p.at < 0 || p.at >= kMaxInteger) return "must be at a frame from 0 to 2^53 - 2";
         if (i > 0 && p.at < points[i - 1].at) return "points are not sorted by frame";
         if (i > 1 && p.at == points[i - 2].at) return "at most two points share a frame";
-        if ((param == AutomationParam::Volume || param == AutomationParam::SendLevel) &&
-            !gain_in_range(p.value)) {
-            return gain_range();
+        // Written so that NaN fails it.
+        if (param == AutomationParam::Volume && !(p.value >= kMinOffsetDb && p.value <= kMaxOffsetDb)) {
+            return "a volume offset must be from " + str(static_cast<std::int64_t>(kMinOffsetDb)) +
+                   " to " + str(static_cast<std::int64_t>(kMaxOffsetDb)) + " dB";
         }
+        if (param == AutomationParam::SendLevel && !gain_in_range(p.value)) return gain_range();
         if ((param == AutomationParam::Pan || param == AutomationParam::SendPan) &&
             !(p.value >= -1.0f && p.value <= 1.0f)) {
             return "a pan point must be from -1 to 1";
@@ -1396,6 +1398,11 @@ bool strip_takes(const LaneStrip& s, AutomationParam param) {
 std::string automation_target_problem(const LaneStrip& s, AutomationParam param, Id insert,
                                       Id send, const std::string& key, PluginFormat& format) {
     if (param > AutomationParam::SendPan) return "is not a parameter this version automates";
+    // Folded into Volume (ADR-0373): only a file older than 36 holds one,
+    // and the loader converts it before this check.
+    if (param == AutomationParam::VolumeTrim) {
+        return "volume trim is part of the volume lane since format 36 (ADR-0373)";
+    }
     if (!strip_takes(s, param)) {
         return strip_name(s) + " has no " + automation_param_name(param) + " to automate";
     }

@@ -712,13 +712,6 @@ private:
     // The same by the model id of a send or aux bus ridden live (ADR-0022
     // update of 2026-10-31).
     std::map<model::Id, ClientId> send_riders_;
-    // By engine track, a live trim not yet released: its rider and the trim
-    // the track had before it, put back if the rider leaves (ADR-0296).
-    struct TrimRide {
-        ClientId rider = 0;
-        float before = 1.0f;
-    };
-    std::map<uint32_t, TrimRide> trim_rides_;
     // The pass being collected (0: none) and what it holds so far, reserved
     // when it opens; the drain buffer, sized once.
     uint64_t pass_open_ = 0;

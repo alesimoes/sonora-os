@@ -95,17 +95,14 @@ void PlaybackController::stamp_touched(PlaybackPlan& plan) const {
     // blocks before adopt_track_mix() reaches the audio thread from then.
     for (std::size_t e = 0; e < plan.track_mix_count && e < engine.size(); ++e) {
         uint8_t held = 0;
-        float trim = 1.0f;
         for (std::size_t j = 0; e < pending_order_.size() && atoms_order_ &&
                                 j < atoms_order_->size() && j < engine.size();
              ++j) {
             if ((*atoms_order_)[j] == pending_order_[e]) {
                 held = engine[j]->touched();
-                trim = engine[j]->trim();
             }
         }
         plan.track_mix[e].touched = held;
-        plan.track_mix[e].trim = trim;
     }
 }
 
@@ -114,19 +111,15 @@ void PlaybackController::adopt_track_mix(const PlaybackPlan& plan) {
     // A hold is its document track's, as its arm is: read before any
     // engine track's is overwritten, since a swap reads both ways.
     std::vector<uint8_t> held(engine.size(), 0);
-    // A track the atomics did not hold yet arrives at 0 dB of trim.
-    std::vector<float> trim(engine.size(), 1.0f);
     for (std::size_t e = 0; e < engine.size() && e < adopting_order_.size(); ++e) {
         for (std::size_t j = 0; atoms_order_ && j < atoms_order_->size() && j < engine.size(); ++j) {
             if ((*atoms_order_)[j] == adopting_order_[e]) {
                 held[e] = engine[j]->touched();
-                trim[e] = engine[j]->trim();
             }
         }
     }
     for (std::size_t e = 0; e < engine.size(); ++e) {
         engine[e]->set_touched_bits(held[e]);
-        engine[e]->set_trim(trim[e]);
     }
     for (std::size_t e = 0; e < plan.track_mix_count && e < engine.size(); ++e) {
         const PlanTrackMix& m = plan.track_mix[e];

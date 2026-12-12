@@ -388,12 +388,14 @@ Session::Session(SessionConfig cfg)
     track_open_last_.reset(new float[tracks + 1]());
     auto_level_.reset(new float[tracks + 1]());
     auto_pan_.reset(new float[tracks + 1]());
-    track_trim_.reset(new float[tracks + 1]);
-    for (std::size_t i = 0; i < static_cast<std::size_t>(tracks) + 1; ++i) track_trim_[i] = 1.0f;
-    auto_vol_lane_.reset(new uint8_t[tracks + 1]());
-    auto_trim_.reset(new uint8_t[tracks + 1]());
-    auto_trim_last_.reset(new uint8_t[tracks + 1]());
-    auto_trim_db_.reset(new float[tracks + 1]());
+    auto_vol_.reset(new uint8_t[tracks + 1]());
+    auto_vol_last_.reset(new uint8_t[tracks + 1]());
+    auto_base_db_.reset(new float[tracks + 1]());
+    track_static_db_.reset(new float[tracks + 1]());
+    live_delta_.reset(new float[tracks + 1]());
+    auto_delta_db_.reset(new float[tracks + 1]());
+    held_from_.reset(new float[tracks + 1]());
+    held_moved_.reset(new float[tracks + 1]());
     auto_live_.reset(new uint8_t[tracks + 1]());
     auto_live_last_.reset(new uint8_t[tracks + 1]());
     auto_latched_.reset(new uint8_t[tracks + 1]());
@@ -1531,8 +1533,8 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         track_open_[e] = open ? 1.0f : 0.0f;
         track_vca_[e] = v.vca;
         track_level_[e] = level;
+        track_static_db_[e] = auto_db_of_gain(v.static_gain);
         track_pan_[e] = pan;
-        track_trim_[e] = v.trim;
     }
     for (std::size_t e = 0; snap_mix_ && e < tracks_.size(); ++e) {
         if (snap_row_[e] == 0) continue;
@@ -2371,15 +2373,15 @@ Session::TrackMixView Session::mix_view(const PlaybackPlan& plan,
                            ? static_cast<Track::Automation>(m.automation)
                            : Track::Automation::Off;
         v.touched = m.touched;
-        v.trim = m.trim;
         v.vca = m.vca;
         v.filters = m.filters;
+        v.static_gain = m.gain;
         return v;
     }
     v.touched = t.touched();
-    v.trim = t.trim();
     v.filters = t.filters();
     v.gain = t.gain();
+    v.static_gain = t.static_gain();
     v.pan = t.pan();
     v.mute = t.muted();
     v.solo = t.soloed();
@@ -2421,6 +2423,7 @@ void Session::follow_track_owners(const PlaybackPlan& plan) noexcept SONORA_RT {
         // Last callback's live bits too, or the track leaving a row would
         // read as a release of the one arriving on it.
         live[e] = from < n ? auto_live_[from] : 0;
+        held_moved_[e] = from < n ? held_from_[from] : 0.0f;
         // With them the value they played, which their release returns from,
         // and a return under way: it is the track's, not the row's.
         for (uint32_t p = 0; p < kAutoParams; ++p) {
@@ -2436,6 +2439,7 @@ void Session::follow_track_owners(const PlaybackPlan& plan) noexcept SONORA_RT {
     for (uint32_t e = 0; e < n; ++e) {
         auto_latched_[e] = latched[e];
         auto_live_[e] = live[e];
+        held_from_[e] = held_moved_[e];
         for (uint32_t p = 0; p < kAutoParams; ++p) {
             const std::size_t k = e * kAutoParams + p;
             live_value_[k] = live_moved_[k];
@@ -2721,7 +2725,9 @@ void Session::send_lane_gains_fresh(const PlaybackPlan& plan, const PlanTrack& p
     float fader = sl.fader;
     float pan = sl.pan;
     if ((sl.bits & (1u << kAutoVolume)) != 0) {
-        fader = auto_gain_of_db(lane_param(plan, pt, e, kAutoVolume, t));
+        // The floor is silence, as on the track (ADR-0373 §6).
+        const float db = lane_param(plan, pt, e, kAutoVolume, t);
+        fader = db > kAutoMinGainDb ? auto_gain_of_db(db) : 0.0f;
     }
     if ((sl.bits & (1u << kAutoPan)) != 0) pan = lane_param(plan, pt, e, kAutoPan, t);
     track_pan_gains(e, pan, plan.pan_exponent, l, r);

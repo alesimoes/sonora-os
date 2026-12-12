@@ -15,7 +15,7 @@
 
 namespace sonora::ui {
 
-inline constexpr int kSyntheticLanesPerTrack = 3;
+inline constexpr int kSyntheticLanesPerTrack = 2;
 inline constexpr int kSyntheticSendsPerTrack = 2;
 inline constexpr int kSyntheticInsertsPerTrack = 4;
 

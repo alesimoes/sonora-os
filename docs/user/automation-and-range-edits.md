@@ -1,5 +1,38 @@
 # Automation Dip and range edits
 
+## Volume automation rides on the fader
+
+A track's Volume lane is an offset in dB on its fader (ADR-0373). The fader
+is the track's base level in every automation mode: move it and the whole
+ride moves with it, by the same dB. An empty lane, or a stretch with no
+points, plays the track at its fader; before the first point and after the
+last the lane holds that point's offset.
+
+- The lane is drawn with 0 dB, "at the fader", on the centre line, +12 dB at
+  the top and -24 dB just above the bottom row (below that, silence). A
+  dashed line marks where the base sits ("base -9.0 dB"). A picked point
+  reads "+2.3 dB (-6.7 dB)": the offset, then the level it plays.
+- In Read the fader cap stays where you put it; a small tick beside it, and
+  the readout, show the level the lane plays now.
+- Touch and Latch record your fader movement as an offset on the lane's
+  value where you touched; Write starts from the lane's offset where the
+  pass began rolling, not from the bare fader. A touch that does not move
+  writes no change. Trim and Write/Trim add the movement
+  to the lane that is already there, keeping its shape. There is no separate
+  Volume Trim lane any more.
+- Off ignores the lane: the track plays at its fader.
+- A fader at -inf is silence in every mode, whatever the lane says. Raise
+  it from -inf while stopped or in Read: a ride in Touch, Latch or Write
+  from -inf records nothing.
+- Pan, mute, sends and plug-in parameters are still absolute values.
+
+Sessions saved by older versions are converted when they open and sound the
+same. One case cannot: a track that played a volume lane with its fader
+at -inf gets its fader raised to the lane's loudest point; the load report
+says so, and if you later set that track to Off it plays at that level
+instead of silence. Aux returns, the Master and tracks in Off or Write keep
+their -inf fader and stay silent.
+
 ## What it is
 
 Automation Dip lowers (or raises) the volume of every track a time range
@@ -20,7 +53,6 @@ the dip is added on top of them (ADR-0363).
 | Change (dB) | -48 to 48 | -3 | negative lowers, positive raises |
 | Ramp in (ms) | 0 or more | 50 | the fall from the old level to the dip |
 | Ramp out (ms) | 0 or more | 50 | the climb back |
-| Lane | Volume, Volume Trim | Volume | which lane receives the dip |
 
 4. Apply. One Ctrl+Z puts every track back.
 
@@ -51,8 +83,8 @@ A notice stays on screen (it does not fade like the status line) when:
 - a track is in Off mode: the dip is written but will not play until the
   track's automation mode is Read or another playing mode. Sonora does not
   change the mode for you;
-- a value reached the lane's limit (-144 dB or +24 dB for Volume, -60 to
-  +12 dB for Volume Trim), so the dip is smaller there;
+- a value reached the lane's limit (an offset of -168 or +168 dB), so the
+  dip is smaller there;
 - a selected track is a MIDI track: it has no volume lane and is left alone.
 
 ## Limits and refusals
@@ -66,8 +98,8 @@ Nothing is changed, and the reason is shown, when:
 
 ## Lane scale
 
-An automation lane shows a window of values, not the whole fader. A Volume or
-Volume Trim lane opens on +-6 dB around its value at the insertion point,
+An automation lane shows a window of values, not the whole fader. A Volume
+lane opens on +-6 dB around its value at the insertion point,
 rounded to 1 dB; Pan opens on the whole range. Inside the window the lane is
 linear in dB, so one gridline is one step you can read. This is only how the
 lane is drawn: nothing is written to the session, and the window is forgotten

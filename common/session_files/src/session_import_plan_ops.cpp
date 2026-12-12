@@ -285,7 +285,18 @@ void Builder::add_automation(const model::TrackEdit& t, model::Id track,
         edit.from = 0;
         edit.to = model::kMaxInteger;
         edit.points = lane->points;
+        // A volume lane is an offset on its fader (ADR-0373). Imported
+        // without the mix the track lands at 0 dB, so the source fader is
+        // carried into the offsets and the ride keeps its level.
+        float carried = 0.0f;
+        if (!request_.mix && lane->param == model::AutomationParam::Volume) {
+            if (const model::TrackMix* m = src_.mix.find(t.id)) carried = m->gain_db;
+        }
         for (model::AutomationPoint& point : edit.points) {
+            if (carried != 0.0f) {
+                point.value =
+                    std::clamp(point.value + carried, model::kMinOffsetDb, model::kMaxOffsetDb);
+            }
             if (!shifted(point.at, point.at)) return;
             if (point.at >= model::kMaxInteger) {
                 invalid = "the offset moves an automation point past the end of the timeline";

@@ -21,20 +21,20 @@
 namespace sonora::ui {
 
 // The lanes a track discloses, top to bottom: what the model automates.
-// Volume, Pan and Volume Trim (ADR-0027 §8 slice 5). Plugin lanes are not
+// Volume (an offset on the fader, ADR-0373) and Pan. Plugin lanes are not
 // disclosed here yet.
-inline constexpr int kLaneCount = 3;
+inline constexpr int kLaneCount = 2;
 model::AutomationParam lane_param(int lane);
 const char* lane_name(model::AutomationParam p);
 
-// Where a value sits in a lane, 0 at the bottom to 1 at the top. Volume
-// follows the fader's taper, so the curve is drawn as the fader moves; so
-// does Volume Trim, kept in [kMinTrimDb, kMaxTrimDb]; pan runs left at the
-// bottom to right at the top.
+// Where a value sits in a lane, 0 at the bottom to 1 at the top. Volume is
+// an offset in dB on the fader (ADR-0373): 0 dB, the fader itself, at the
+// centre, +12 dB at the top, -24 dB near the bottom and -inf on the bottom
+// row; pan runs left at the bottom to right at the top.
 float lane_position(model::AutomationParam p, float value);
 float lane_value(model::AutomationParam p, float position);
 float clamp_lane_value(model::AutomationParam p, float value);
-// "-6.0 dB", "<30": the value as the strip says it.
+// "+2.3 dB", "<30": the value as the strip says it (an offset is signed).
 std::string lane_value_text(model::AutomationParam p, float value);
 
 // The lane's value at `at`, as the engine plays it: linear between points,

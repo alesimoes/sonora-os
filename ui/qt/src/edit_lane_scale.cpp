@@ -16,11 +16,12 @@ using namespace model;
 
 namespace {
 
-// The static value a lane with no breakpoints plays (a trim plays 0 dB).
+// What a lane with no breakpoints plays: no volume offset (the track at its
+// fader, ADR-0373), or the static pan.
 float static_value(const Snapshot& s, Id track, AutomationParam p) {
     const TrackMix* mix = s.mix.find(track);
-    if (mix == nullptr || p == AutomationParam::VolumeTrim) return 0.0f;
-    return p == AutomationParam::Volume ? mix->gain_db : mix->pan;
+    if (mix == nullptr || p != AutomationParam::Pan) return 0.0f;
+    return mix->pan;
 }
 
 }  // namespace

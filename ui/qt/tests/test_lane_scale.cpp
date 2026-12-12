@@ -48,18 +48,16 @@ static void rounding_and_range() {
     CHECK(near(LaneScale::opened(AutomationParam::Volume, -0.5f).centre, -1.0f));
     CHECK(near(LaneScale::opened(AutomationParam::Volume, -kInf).centre, 0.0f));
     CHECK(near(LaneScale::opened(AutomationParam::Volume, kNan).centre, 0.0f));
-    CHECK(near(LaneScale::opened(AutomationParam::Volume, 99.0f).centre, model::kMaxGainDb));
-    CHECK(near(LaneScale::opened(AutomationParam::VolumeTrim, -80.0f).centre, model::kMinTrimDb));
+    // An offset's range (ADR-0373).
+    CHECK(near(LaneScale::opened(AutomationParam::Volume, 999.0f).centre, model::kMaxOffsetDb));
     // +12 in a +-6 window around +10
     const LaneScale hi = LaneScale::opened(AutomationParam::Volume, 10.0f);
     CHECK(near(hi.position(12.0f), 0.5f + 2.0f / 12.0f));
     CHECK(near(hi.value(1.0f), 16.0f));
     // the top of the contract's range clamps the value
-    const LaneScale top = LaneScale::opened(AutomationParam::Volume, 24.0f);
-    CHECK(near(top.value(1.0f), model::kMaxGainDb));
-    CHECK(top.outside(31.0f) == 1 && top.outside(24.0f) == 0);
-    const LaneScale trim = LaneScale::opened(AutomationParam::VolumeTrim, 12.0f);
-    CHECK(near(trim.value(1.0f), model::kMaxTrimDb));
+    const LaneScale top = LaneScale::opened(AutomationParam::Volume, 168.0f);
+    CHECK(near(top.value(1.0f), model::kMaxOffsetDb));
+    CHECK(top.outside(175.0f) == 1 && top.outside(168.0f) == 0);
 }
 
 static void full_is_the_taper() {
@@ -154,7 +152,7 @@ static void snapping() {
     s.span = LaneSpan::Db24;
     CHECK(near(s.snap(10.6f, false), 11.0f));
     CHECK(s.snap(-kInf, false) == -kInf);
-    CHECK(near(s.snap(100.0f, false), model::kMaxGainDb));  // snapped, then kept in range
+    CHECK(near(s.snap(400.0f, false), model::kMaxOffsetDb));  // snapped, then kept in range
     LaneScale pan = LaneScale::opened(AutomationParam::Pan, 0.0f);
     pan.span = LaneSpan::Pan25;
     CHECK(near(pan.snap(0.123f, false), 0.12f) && near(pan.snap(0.123f, true), 0.123f));
@@ -181,7 +179,7 @@ static void zoom_and_scroll() {
     // scroll
     s = LaneScale::opened(AutomationParam::Volume, 0.0f).scrolled(3);
     CHECK(near(s.centre, 3.0f) && near(s.scrolled(-5).centre, -2.0f));
-    CHECK(near(LaneScale::opened(AutomationParam::Volume, 24.0f).scrolled(5).centre, 24.0f));
+    CHECK(near(LaneScale::opened(AutomationParam::Volume, 168.0f).scrolled(5).centre, 168.0f));
     LaneScale full = s;
     full.span = LaneSpan::Full;
     CHECK(near(full.scrolled(2).centre, 3.0f));
@@ -212,8 +210,8 @@ static void fitting() {
     f = fit_lane_scale(AutomationParam::Volume, {-kInf});
     CHECK(f.span == LaneSpan::Db6);
     // never wider than the range
-    f = fit_lane_scale(AutomationParam::VolumeTrim, {-60.0f, 12.0f});
-    CHECK(f.half_span() <= (model::kMaxTrimDb - model::kMinTrimDb) / 2.0f + 1e-3f);
+    f = fit_lane_scale(AutomationParam::Volume, {-160.0f, 160.0f});
+    CHECK(f.half_span() <= (model::kMaxOffsetDb - model::kMinOffsetDb) / 2.0f + 1e-3f);
     f = fit_lane_scale(AutomationParam::Pan, {-0.2f, 0.2f});
     CHECK(near(f.half_span(), 0.25f, 1e-3f));
     // the fader's silence floor is not a value to fit to or centre on

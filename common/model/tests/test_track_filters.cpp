@@ -137,7 +137,7 @@ int test_codec_and_window() {
 }
 
 std::string with_version(std::string text, int v) {
-    const std::size_t at = text.find("\"sonora_session\": 35");
+    const std::size_t at = text.find("\"sonora_session\": 36");
     if (at == std::string::npos) return {};
     text.replace(at, 20, "\"sonora_session\": " + std::to_string(v));
     return text;
@@ -158,7 +158,7 @@ int test_session_file() {
     Loaded l;
     LoadError le;
     CHECK(deserialize(file, l, le));
-    CHECK(l.file_version == 35 && kFormatVersion == 35);
+    CHECK(l.file_version == 36 && kFormatVersion == 36);
     CHECK(l.snapshot.mix.find(r.vox.track)->filters == engaged());
     std::string again;
     CHECK(serialize(l.snapshot, WriteInfo{"test", 1}, again, error) && again == file);

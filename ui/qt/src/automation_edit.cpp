@@ -12,11 +12,25 @@ using namespace model;
 
 namespace {
 
-// Volume and Volume Trim are both dB on the fader's taper: the trim fader is
-// the volume fader in a trim mode (ADR-0027 §8 slice 5), so its lane is drawn
-// as the fader shows it. Only their ranges differ (clamp_lane_value).
-bool is_volume(AutomationParam p) {
-    return p == AutomationParam::Volume || p == AutomationParam::VolumeTrim;
+bool is_volume(AutomationParam p) { return p == AutomationParam::Volume; }
+
+// The offset scale (ADR-0373): linear in dB from +12 at the top through 0 at
+// the centre to -24 just above the bottom row, which falls to -inf.
+constexpr float kOffsetTopDb = 12.0f;
+constexpr float kOffsetLowDb = -24.0f;
+constexpr float kOffsetLowPos = 0.05f;
+
+float offset_position(float db) {
+    if (db >= 0.0f) return std::min(1.0f, 0.5f + 0.5f * db / kOffsetTopDb);
+    if (db >= kOffsetLowDb) return 0.5f - (0.5f - kOffsetLowPos) * db / kOffsetLowDb;
+    const float x = (db - kMinOffsetDb) / (kOffsetLowDb - kMinOffsetDb);
+    return std::max(0.0f, kOffsetLowPos * x);
+}
+
+float offset_from_position(float p) {
+    if (p >= 0.5f) return (p - 0.5f) / 0.5f * kOffsetTopDb;
+    if (p >= kOffsetLowPos) return (0.5f - p) / (0.5f - kOffsetLowPos) * kOffsetLowDb;
+    return kMinOffsetDb + p / kOffsetLowPos * (kOffsetLowDb - kMinOffsetDb);
 }
 
 // True when `i` is one of a step's two points.
@@ -30,7 +44,6 @@ bool has_partner(const std::vector<AutomationPoint>& pts, std::size_t i) {
 AutomationParam lane_param(int lane) {
     switch (lane) {
         case 1: return AutomationParam::Pan;
-        case 2: return AutomationParam::VolumeTrim;
         default: return AutomationParam::Volume;
     }
 }
@@ -49,20 +62,19 @@ const char* lane_name(AutomationParam p) {
 }
 
 float lane_position(AutomationParam p, float value) {
-    if (is_volume(p)) return fader_position_from_db(value);
+    if (is_volume(p)) return offset_position(value);
     return std::clamp((value + 1.0f) / 2.0f, 0.0f, 1.0f);
 }
 
 float lane_value(AutomationParam p, float position) {
     position = std::clamp(position, 0.0f, 1.0f);
-    if (is_volume(p)) return clamp_lane_value(p, fader_db_from_position(position));
+    if (is_volume(p)) return clamp_lane_value(p, offset_from_position(position));
     return clamp_lane_value(p, position * 2.0f - 1.0f);
 }
 
 float clamp_lane_value(AutomationParam p, float value) {
     if (!(value == value)) return 0.0f;  // NaN
-    if (p == AutomationParam::VolumeTrim) return std::clamp(value, kMinTrimDb, kMaxTrimDb);
-    if (is_volume(p)) return std::clamp(value, kMinGainDb, kMaxGainDb);
+    if (is_volume(p)) return std::clamp(value, kMinOffsetDb, kMaxOffsetDb);
     // A plugin value is format-native; its range is the plugin's, which the
     // lane does not carry, so apply() is the one to refuse it.
     if (p == AutomationParam::Plugin) return value;
@@ -70,7 +82,10 @@ float clamp_lane_value(AutomationParam p, float value) {
 }
 
 std::string lane_value_text(AutomationParam p, float value) {
-    return is_volume(p) ? gain_text(value) + " dB" : pan_text(value);
+    if (!is_volume(p)) return pan_text(value);
+    if (value <= kMinOffsetDb) return "-inf dB";
+    const std::string t = gain_text(value);
+    return (value > 0.0f && t != "0.0" && t.front() != '+' ? "+" + t : t) + " dB";
 }
 
 namespace {

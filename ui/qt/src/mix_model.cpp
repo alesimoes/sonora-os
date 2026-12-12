@@ -39,10 +39,6 @@ MixModel::MixModel(SessionModel& session, GainSender sender, EngineTracks engine
 
 void MixModel::sessionOpened() {
     resetViews();
-    // The engine puts every trim fader back at 0 dB at a Load.
-    held_trim_db_.clear();
-    latched_db_.clear();
-    emit trimsChanged();
     refreshFaderLanes();
 }
 
@@ -51,60 +47,7 @@ namespace {
 // Closer than the readout can show is where the ride began.
 constexpr float kSameDb = 0.005f;
 
-bool is_trim(const QString& mode) {
-    return mode == QLatin1String("Trim") || mode == QLatin1String("Write/Trim");
-}
-
 }  // namespace
-
-bool MixModel::trimMode(int track) const {
-    return is_trim(session_.automationModes().value(track));
-}
-
-float MixModel::heldTrim(model::Id track) const {
-    const auto it = held_trim_db_.find(track);
-    return it == held_trim_db_.end() ? 0.0f : it->second;
-}
-
-float MixModel::trimNow(int track, bool& lane) const {
-    return trimNow(track, session_.automationModes().value(track), lane);
-}
-
-float MixModel::trimNow(int track, const QString& mode, bool& lane) const {
-    lane = false;
-    if (mode == QLatin1String("Write/Trim")) return heldTrim(session_.trackId(track));
-    const auto& tracks = session_.controller().snapshot().edit->tracks;
-    if (track < 0 || track >= static_cast<int>(tracks.size())) return 0.0f;
-    const model::AutomationLane* l =
-        tracks[static_cast<std::size_t>(track)]->lane(model::AutomationParam::VolumeTrim);
-    if (l == nullptr || l->points.empty()) return 0.0f;
-    lane = true;
-    const TransportOverlay& t = session_.transportOverlay();
-    const model::Frames at = t.rolling ? t.playhead : session_.controller().selection().insertion;
-    return clamp_lane_value(model::AutomationParam::VolumeTrim, lane_value_at(l, at, 0.0f));
-}
-
-QList<qreal> MixModel::trims() const {
-    const QStringList modes = session_.automationModes();
-    QList<qreal> out;
-    for (int i = 0; i < modes.size(); ++i) {
-        bool lane = false;
-        if (ride_trim_ && ride_track_ == i) out << ride_db_;
-        else out << (is_trim(modes[i]) ? trimNow(i, modes[i], lane) : 0.0f);
-    }
-    return out;
-}
-
-QList<bool> MixModel::trimLanes() const {
-    const QStringList modes = session_.automationModes();
-    QList<bool> out;
-    for (int i = 0; i < modes.size(); ++i) {
-        bool lane = false;
-        if (is_trim(modes[i]) && !(ride_trim_ && ride_track_ == i)) trimNow(i, modes[i], lane);
-        out << lane;
-    }
-    return out;
-}
 
 void MixModel::resetViews() {
     setShowIO(true);
@@ -119,8 +62,7 @@ void MixModel::resetViews() {
 void MixModel::documentChanged() {
     if (ride_track_ != kNoRide) rideStillHolds();
     if (pan_track_ != kNoRide) panStillHolds();
-    // A mode or a lane may have changed what the strips show.
-    emit trimsChanged();
+    // A mode, a lane or a fader may have changed the effective level.
     refreshFaderLanes();
 }
 
@@ -159,17 +101,13 @@ void MixModel::dropRide(const std::string& why) {
     // The steps went to an engine gain atomic by index, and one that
     // crossed another interface's edit may sit on whichever track is there
     // now (the header says why the engine cannot see it). Past the
-    // document's tracks the Release carries the ride's own last value, and
-    // so does a trim's: the trim has no document value to go back to.
+    // document's tracks the Release carries the ride's own last value.
     if ((sent || touched) && live(index)) {
-        const float db = !ride_trim_ && index < session_.trackCount() ? session_.stripGain(index)
-                                                                      : ride_db_held;
+        const float db = index < session_.trackCount() ? session_.stripGain(index) : ride_db_held;
         sendLive(index, db, api::Gesture::Release);
     }
-    ride_trim_ = false;
     session_.reportEdit(false, why);
     emit rideChanged();
-    emit trimsChanged();
 }
 
 QString MixModel::trackMeterCaption() const {
@@ -214,94 +152,58 @@ bool MixModel::writes(int track) const {
     if (!live(track) || !session_.transportOverlay().rolling) return false;
     const QStringList modes = session_.automationModes();
     if (track >= modes.size()) return false;
-    // The engine keeps the document's static under a ride in these modes:
-    // Touch glides back to it at the release, Latch and Write play the ride
-    // until the pass ends and then restore it (PlaybackController::apply_mix).
-    return modes[track] == QLatin1String("Touch") || modes[track] == QLatin1String("Latch") ||
-           modes[track] == QLatin1String("Write");
+    // The engine keeps the document's static under a ride in these modes
+    // and writes the ride as an offset on it (ADR-0373): Touch and Trim
+    // glide back at the release, Latch and Write play the ride until the
+    // pass ends and then restore it (PlaybackController::apply_mix).
+    const QString& m = modes[track];
+    return m == QLatin1String("Touch") || m == QLatin1String("Latch") ||
+           m == QLatin1String("Write") || m == QLatin1String("Trim") ||
+           m == QLatin1String("Write/Trim");
 }
 
 void MixModel::sendLive(int track, float db, api::Gesture gesture) {
-    const api::ParamId param = ride_trim_ ? api::ParamId::VolumeTrim : api::ParamId::Gain;
-    sender_(static_cast<uint32_t>(track), param, fader_linear_gain(db), gesture);
-    if (ride_trim_ && track < session_.trackCount()) held_trim_db_[session_.trackId(track)] = db;
+    sender_(static_cast<uint32_t>(track), api::ParamId::Gain, fader_linear_gain(db), gesture);
     if (gesture == api::Gesture::Move) ++live_steps_;
-}
-
-void MixModel::resetTrim(int track) {
-    if (!trimMode(track) || ride_track_ != kNoRide) return;
-    if (!live(track)) {
-        session_.reportEdit(false, "The engine has no track " + std::to_string(track + 1) +
-                                       ": its trim fader has nothing to reset");
-        return;
-    }
-    ride_trim_ = true;
-    sendLive(track, 0.0f, api::Gesture::Touch);
-    sendLive(track, 0.0f, api::Gesture::Release);
-    ride_trim_ = false;
-    emit trimsChanged();
 }
 
 void MixModel::beginRide(int track, int modifiers) {
     if (track < -1 || track >= session_.trackCount()) return;
     if (ride_track_ != kNoRide) dropRide("A second fader press arrived while one was held");
-    const bool trim = trimMode(track);
-    // The trim lives in the engine's atomic alone: with no live path there
-    // is nothing to ride and nothing to save it in, so the fader says so
-    // rather than moving a cap that changes nothing heard.
-    if (trim && !live(track)) {
-        session_.reportEdit(false, "The engine has no track " + std::to_string(track + 1) +
-                                       ": its trim fader cannot be ridden");
-        return;
-    }
-    if (!trim && readOwnsFader(track)) {
-        refuseFaderEdit(track);
-        return;
-    }
     ride_track_ = track;
     ride_scope_ = scopeFor(modifiers);
-    ride_trim_ = trim;
     ride_id_ = track < 0 ? 0 : session_.trackId(track);
     ride_generation_ = session_.sessionGeneration();
-    bool lane = false;
-    // Over a lane the hand lands where the level is, so nothing jumps.
-    float played = 0.0f;
-    ride_over_lane_ = !trim && live(track) &&
-                      playedGain(track, session_.automationModes().value(track), played);
-    ride_from_db_ = ride_db_ = trim              ? trimNow(track, lane)
-                               : ride_over_lane_ ? played
-                                                 : session_.stripGain(track);
+    // The hand lands on the base, which the cap shows in every mode
+    // (ADR-0373): a touch that does not move writes no change.
+    ride_from_db_ = ride_db_ = session_.stripGain(track);
     ride_sent_live_ = false;
     ride_touched_ = false;
     // Only a move made while rolling is the pass's: a press alone is not.
     ride_wrote_ = false;
     glide_track_ = kNoRide;
-    // The hand is on the fader from the press, before it moves: Touch and
-    // Latch take over at this value, so nothing jumps.
     if (live(track)) {
         sendLive(track, ride_db_, api::Gesture::Touch);
         ride_touched_ = true;
-        if (!trim && ride_scope_ == GroupScope::Linked) beginPeers(track);
+        if (ride_scope_ == GroupScope::Linked) beginPeers(track);
     }
     emit rideChanged();
-    if (trim) emit trimsChanged();
 }
 
 void MixModel::ride(int track, qreal dy, qreal travel, bool fine) {
     if (track != ride_track_ || track == kNoRide || !rideStillHolds()) return;
     float db = fader_drag(ride_db_, static_cast<float>(dy), static_cast<float>(travel), fine);
-    if (ride_trim_) db = std::clamp(db, model::kMinTrimDb, model::kMaxTrimDb);
     if (db == ride_db_) return;
     ride_db_ = db;
     if (live(track)) {
         sendLive(track, db);
         movePeers(db);
         ride_sent_live_ = true;
-        ride_wrote_ = ride_wrote_ || (!ride_trim_ && writes(track));
+        ride_wrote_ = ride_wrote_ || writes(track);
     } else {
         session_.setGain(track, db, scopeModifiers(ride_scope_));
     }
-    // The strip under the hand shows rideGain; trims need not change per step.
+    // The strip under the hand shows rideGain.
     emit rideGainChanged();
 }
 
@@ -313,43 +215,23 @@ void MixModel::endRide(int track) {
     // A ride the transport outlived (stopped before the release) is the
     // static: no lane was left to take it.
     const bool wrote = ride_wrote_ && writes(track);
-    // Over a lane with the pass over (or never begun) the engine goes back to
-    // the document, group peers too.
-    const bool restore = ride_over_lane_ && !writes(track);
-    const bool lost = restore && sent && !ride_wrote_ && std::fabs(db - ride_from_db_) > kSameDb;
-    if (ride_trim_) {
-        // The engine holds the trim and writes its lane; the document's
-        // fader is not the trim's, so nothing is saved.
-        if (touched) sendLive(track, db, api::Gesture::Release);
-        ride_track_ = kNoRide;
-        ride_id_ = 0;
-        ride_sent_live_ = false;
-        ride_touched_ = false;
-        ride_trim_ = false;
-        emit rideChanged();
-        emit trimsChanged();
-        return;
-    }
     ride_track_ = kNoRide;
     ride_id_ = 0;
     ride_sent_live_ = false;
     ride_touched_ = false;
     ride_wrote_ = false;
-    if (touched) latch(track, db);
-    if (touched) {
-        sendLive(track, restore ? session_.stripGain(track) : db, api::Gesture::Release);
-    }
-    releasePeers(restore);
-    // A Touch ride is the pass's lane; the engine glides back to
-    // the static, which the cap shows again, gliding from where the hand left it.
-    if (wrote && track >= 0 && track < session_.automationModes().size() &&
-        session_.automationModes()[track] == QLatin1String("Touch")) {
+    if (touched) sendLive(track, db, api::Gesture::Release);
+    releasePeers(false);
+    // A Touch or Trim ride is the pass's lane; the engine glides back to the
+    // base, which the cap shows again, gliding from where the hand left it.
+    const QString mode = session_.automationModes().value(track);
+    if (wrote && (mode == QLatin1String("Touch") || mode == QLatin1String("Trim"))) {
         glide_track_ = track;
         glide_from_db_ = db;
         glide_start_ns_ = nowNs();
     }
     // A ride that ended where it began changes nothing to save.
-    if (!ride_over_lane_ && sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
+    if (sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
         std::string why;
         const bool ok = session_.controller().set_gain(track, db, why, ride_scope_);
         session_.reportEdit(ok, why);
@@ -365,11 +247,9 @@ void MixModel::endRide(int track) {
     ride_peers_.clear();
     refreshFaderLanes();
     emit rideChanged();
-    if (lost) sayNotWritten(track);
 }
 
 bool MixModel::setGainText(int track, const QString& text) {
-    if (refuseFaderEdit(track)) return false;
     float db = 0.0f;
     std::string why;
     if (!parse_gain_text(text.toStdString(), db, why)) return session_.reportEdit(false, why);

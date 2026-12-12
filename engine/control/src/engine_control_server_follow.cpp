@@ -176,9 +176,7 @@ void EngineControlServer::finish_pass() {
         api::EngineEvent e;
         e.kind = api::EventKind::Notice;
         e.text = "automation: the pass on " + name + "'s " +
-                 (d.param == model::AutomationParam::Volume ? "volume"
-                  : d.param == model::AutomationParam::Pan  ? "pan"
-                                                            : "volume trim") +
+                 (d.param == model::AutomationParam::Pan ? "pan" : "volume") +
                  " lane was not kept: it would hold " + std::to_string(d.points) +
                  " points, and a lane holds at most " +
                  std::to_string(model::kMaxAutomationPoints);
@@ -264,11 +262,7 @@ void EngineControlServer::drop_pass() {
     for (const auto& t : session_.tracks()) {
         t->set_touched(kAutoVolume, false);
         t->set_touched(kAutoPan, false);
-        t->set_touched(kAutoTrim, false);
-        // The trim fader is the open session's, not a stored value.
-        t->set_trim(1.0f);
     }
-    trim_rides_.clear();
     session_.forget_latches();
 }
 

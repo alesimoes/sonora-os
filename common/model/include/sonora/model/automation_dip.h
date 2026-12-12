@@ -26,7 +26,7 @@ struct DipRequest {
     float db = 0.0f;              // negative lowers
     Frames ramp_in = 0;           // shrunk in proportion when longer than the range
     Frames ramp_out = 0;
-    AutomationParam param = AutomationParam::Volume;  // Volume or VolumeTrim only
+    AutomationParam param = AutomationParam::Volume;  // Volume only (ADR-0373)
 };
 
 struct DipPlan {
@@ -41,7 +41,7 @@ struct DipPlan {
 DipPlan plan_automation_dip(const Snapshot& session, const DipRequest& request);
 
 // The request checks that need no session (no tracks, from >= to, db outside
-// kMaxDipDb, a negative ramp, a lane other than Volume/VolumeTrim). Empty when
+// kMaxDipDb, a negative ramp, a lane other than Volume). Empty when
 // the request is well formed.
 std::string dip_request_refusal(const DipRequest& request);
 
