@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The drawing pieces the timeline scene's files share (timeline_scene.cpp,
+// timeline_waves.cpp, timeline_curves.cpp, timeline_rulers.cpp). Internal to
+// those files: nothing else includes it.
+#pragma once
+
+#include <algorithm>
+#include <cstdint>
+#include <vector>
+
+#include "theme.h"
+#include "timeline_scene.h"
+
+namespace sonora::ui::tl {
+
+constexpr float kLaneInset = 2.0f;  // between a region and its lane's edges
+
+inline void add(std::vector<SceneRect>& out, double x, double y, double w, double h, uint32_t argb) {
+    if (w <= 0 || h <= 0) return;
+    out.push_back({static_cast<float>(x), static_cast<float>(y), static_cast<float>(w),
+                   static_cast<float>(h), argb});
+}
+
+inline void outline(std::vector<SceneRect>& out, double x, double y, double w, double h, double t,
+             uint32_t argb) {
+    add(out, x, y, w, t, argb);
+    add(out, x, y + h - t, w, t, argb);
+    add(out, x, y, t, h, argb);
+    add(out, x + w - t, y, t, h, argb);
+}
+
+inline uint32_t with_alpha(uint32_t argb, uint8_t a) { return (argb & 0x00ffffffu) | (uint32_t(a) << 24); }
+
+// The area a region's waveform is drawn in, under its name band.
+inline void wave_area(double lane_y, const ViewState& v, double& wy, double& wh) {
+    const double y = lane_y + kLaneInset;
+    const double h = v.track_height - 2 * kLaneInset;
+    const double band = std::min<double>(theme::kRegionNameBand, h / 3);
+    wy = y + band + 1;
+    wh = h - band - 2;
+}
+
+// timeline_curves.cpp
+void draw_fade_curve(double fx0, double fx1, bool rising, model::FadeShape shape, double cx0,
+                     double cx1, double wy, double wh, uint32_t line, uint32_t shade,
+                     std::vector<SceneRect>& out);
+double clip_db_at(const model::Region& r, model::Frames src);
+void draw_gain_line(const model::Region& r, model::Frames offset, double x0, double cx0,
+                    double cx1, double wy, double wh, const ViewState& v, uint32_t colour,
+                    std::vector<SceneRect>& out);
+
+// timeline_waves.cpp
+void draw_wave_lane(const model::Region& r, std::size_t ch, model::Frames offset, double x0,
+                    double cx0, double cx1, double wy, double wh, const ViewState& v,
+                    uint32_t palette, uint8_t alpha, const PeakSource& peaks, Scene& out);
+void draw_live_take(const LiveTake& live, const ViewState& v, std::vector<SceneRect>& out);
+
+}  // namespace sonora::ui::tl

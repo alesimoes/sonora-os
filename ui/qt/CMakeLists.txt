@@ -125,7 +125,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
   src/take_folder_view.h src/take_folder_view.cpp
-  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
+  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_draw.h src/timeline_waves.cpp src/timeline_curves.cpp src/timeline_rulers.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
