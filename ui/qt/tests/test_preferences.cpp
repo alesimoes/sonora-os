@@ -257,12 +257,21 @@ int test_v2_round_trip() {
         CHECK(session.prefLoopFolder() == QStringLiteral("/srv/loops"));
         CHECK(!session.setPreference(QStringLiteral("nudge"), QStringLiteral("2 ms")));
         CHECK(session.prefNudge() == QStringLiteral("10 ms"));
+        // Zoom In/Out hold the centre until the operator says otherwise (ADR-0374).
+        CHECK(session.controller().zoom_anchor() == ZoomAnchor::Centre);
+        CHECK(session.setPreference(QStringLiteral("zoomanchor"),
+                                    QStringLiteral("Selection or playhead")));
+        CHECK(session.controller().zoom_anchor() == ZoomAnchor::SelectionOrPlayhead);
+        CHECK(!session.setPreference(QStringLiteral("zoomanchor"), QStringLiteral("Left")));
+        CHECK(session.prefZoomAnchor() == QStringLiteral("Selection or playhead"));
     }
     QFile f(file);
     CHECK(f.open(QIODevice::ReadOnly));
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    CHECK(o.value(QStringLiteral("version")).toInt() == 5);
+    CHECK(o.value(QStringLiteral("version")).toInt() == 6);
     CHECK(o.value(QStringLiteral("nudge")).toString() == QStringLiteral("10 ms"));
+    CHECK(o.value(QStringLiteral("zoom_anchor")).toString() ==
+          QStringLiteral("Selection or playhead"));
     CHECK(o.value(QStringLiteral("loop_folder")).toString() == QStringLiteral("/srv/loops"));
     CHECK(o.value(QStringLiteral("counter")).toString() == QStringLiteral("Samples"));
     CHECK(o.value(QStringLiteral("grid")).toString() == QStringLiteral("1/8"));
@@ -341,9 +350,9 @@ int test_refused_files() {
           file + QStringLiteral(": unknown grid \"1/3\""));
     CHECK(load("{\"version\": 2, \"click_at_start\": \"yes\"}") ==
           file + QStringLiteral(": click_at_start must be true or false"));
-    const QString future = load("{\"version\": 6}");
-    CHECK(future.contains(QStringLiteral("is version 6")) &&
-          future.contains(QStringLiteral("versions 1 to 5")));
+    const QString future = load("{\"version\": 7}");
+    CHECK(future.contains(QStringLiteral("is version 7")) &&
+          future.contains(QStringLiteral("versions 1 to 6")));
     CHECK(load("not json").contains(QStringLiteral("is not a preferences file")));
     ModelDocument doc(make_empty_session(4, kRate));
     SessionModel session(doc, peaks, true);

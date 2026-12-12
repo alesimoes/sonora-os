@@ -309,12 +309,20 @@ int test_controller() {
     OK(v.frame_at(40.0) == kRate);
     OK(v.track_at(0) == 0 && v.track_at(v.track_height + 1) == 1);
 
-    // Zooming keeps the anchor frame under the same pixel.
+    // Zooming keeps the frame at the centre of the track area under it, wherever
+    // the insertion point is (ADR-0374); the old anchor is the preference.
     c.set_insertion(2 * kRate);              // x = 80
+    const Frames mid = c.view().frame_at(500);
     c.zoom_in();
     OK(c.view().fpp == kRate / 80.0);
+    OK(std::abs(c.view().frame_at(500) - mid) <= 1);
+    c.zoom_out();
+    OK(c.view().fpp == kRate / 40.0);
+    c.set_zoom_anchor(ZoomAnchor::SelectionOrPlayhead);
+    c.zoom_in();
     OK(std::abs(c.view().x_of(2 * kRate) - 80.0) < 1e-6);
     c.zoom_out();
+    c.set_zoom_anchor(ZoomAnchor::Centre);
     OK(c.view().fpp == kRate / 40.0);
     c.zoom_by(0.5, 500);
     OK(std::abs(c.view().frame_at(500) - v.frame_at(500)) <= 1);

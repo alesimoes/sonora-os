@@ -20,6 +20,7 @@ const ShotRegistrar registrar{[] {
             auto& ctl = c.session.controller();
             std::string why;
             ctl.set_insertion(r.position + r.length / 2);
+            ctl.set_zoom_anchor(ZoomAnchor::SelectionOrPlayhead);   // keep the clip in view
             c.model.invoke(QStringLiteral("zoom.in"), -1);
             if (!ctl.select_region(r.id)) return;
             ctl.set_clip_gain(-3.0f, why);

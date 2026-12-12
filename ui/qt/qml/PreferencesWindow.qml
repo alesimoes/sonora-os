@@ -448,6 +448,12 @@ Rectangle {
                 options: ["GRID", "BAR", "1/4", "1/8", "1/16", "100 ms", "10 ms", "1 ms"]
                 current: win.session.prefNudge
             }
+            Choice {
+                objectName: "prefZoomAnchor"
+                label: "Zoom anchors on"; what: "zoomanchor"
+                options: ["Centre", "Selection or playhead"]
+                current: win.session.prefZoomAnchor
+            }
         }
         Loader {   // absent where the app does not provide the assistant (a scene, a test)
             objectName: "prefTab_assistant_page"; width: parent.width

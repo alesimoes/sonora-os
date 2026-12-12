@@ -35,6 +35,7 @@
 #include "lane_scale.h"
 #include "sonora/model/arrangement.h"
 #include "edit_automation_dip.h"
+#include "edit_view_scroll.h"
 #include "edit_clipboard.h"
 #include "group_scope.h"
 #include "hw_outputs.h"
@@ -312,12 +313,24 @@ public:
     void set_row_policy(const RowPolicy* p) { rows_ = p; }
     void zoom_in();
     void zoom_out();
-    // `x` is the pixel kept still; the insertion point when it is in view,
-    // else the centre.
+    // `x` is the pixel kept still. Zoom In/Out use the anchor policy (the
+    // centre by default, ADR-0374); Ctrl+wheel and the Zoomer pass the pointer.
     void zoom_by(double factor, double anchor_x);
+    void set_zoom_anchor(ZoomAnchor a);
+    ZoomAnchor zoom_anchor() const { return nav_.zoom_anchor; }
+    // The transport as the interface last read it: the playhead anchor and
+    // the follow's hold after a locate need it.
+    void note_transport(bool rolling, model::Frames playhead);
+    // Why the view last moved, oldest first (tests; ADR-0374).
+    const std::vector<ViewLogEntry>& view_log() const;
+    void clear_view_log();
     bool zoom_fit_session(std::string& why);
     bool zoom_fit_selection(std::string& why);
     bool zoom_toggle(std::string& why);
+    // The pixel Zoom In/Out hold still (ADR-0374).
+    double zoom_x() const;
+    // The row set_track_height holds still (rows must be refreshed).
+    int height_anchor_row() const;
     void vertical_zoom(bool in);
     void scroll_by(double dx_px, double dy_px);
     void scroll_to_frame(double left_frame);
@@ -1055,7 +1068,11 @@ private:
     // The ids of `count` tracks from `first` down.
     bool selected_ids(int first, int count, std::vector<model::Id>& out, std::string& why) const;
     model::Frames snapped(model::Frames f) const;
-    void clamp_scroll();
+    void clamp_scroll(ViewCause cause = ViewCause::Clamp);
+    // The only writers of view_.scroll and scroll_y (edit_view_scroll.cpp).
+    void set_scroll(ViewCause cause, double frame);
+    void set_scroll_y(ViewCause cause, double pixels);
+    void log_view(ViewCause cause);
     // Pages the view so `frame` is a tenth in from the left edge, when it
     // is off screen (as follow() pages).
     void reveal(model::Frames frame);
@@ -1197,6 +1214,7 @@ private:
 
     mutable ViewState view_;
     ViewState saved_view_;
+    ViewNav nav_;
     bool has_saved_view_ = false;
     EditMode mode_ = EditMode::Slip;
     bool automation_follows_edit_ = true;

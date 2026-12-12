@@ -102,6 +102,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
   src/edit_markers.cpp
+  src/edit_view_scroll.cpp src/edit_zoom_anchor.cpp
   src/edit_navigation.h src/edit_navigation.cpp
   src/clip_edges.h src/clip_edges.cpp
   src/edit_arrangement.cpp
@@ -529,6 +530,17 @@ add_executable(test_view_tools tests/test_view_tools.cpp)
 target_link_libraries(test_view_tools PRIVATE sonora_ui_edit Qt6::Gui)
 add_test(NAME test_view_tools COMMAND test_view_tools)
 set_tests_properties(test_view_tools PROPERTIES LABELS ui ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# A click never scrolls and Zoom keeps the centre (ADR-0374).
+add_executable(test_ui_edit_click_scroll tests/test_edit_click_scroll.cpp)
+target_link_libraries(test_ui_edit_click_scroll PRIVATE sonora_ui_edit Qt6::Gui)
+add_test(NAME ui_edit_click_scroll COMMAND test_ui_edit_click_scroll)
+set_tests_properties(ui_edit_click_scroll PROPERTIES LABELS ui ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+add_executable(test_ui_edit_zoom_anchor tests/test_edit_zoom_anchor.cpp)
+target_link_libraries(test_ui_edit_zoom_anchor PRIVATE sonora_ui_edit Qt6::Gui)
+add_test(NAME ui_edit_zoom_anchor COMMAND test_ui_edit_zoom_anchor)
+set_tests_properties(ui_edit_zoom_anchor PROPERTIES LABELS ui ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_strip_silence tests/test_strip_silence.cpp)
 target_link_libraries(test_ui_strip_silence PRIVATE sonora_ui_edit Qt6::Gui)
