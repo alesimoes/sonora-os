@@ -51,6 +51,7 @@ private:
 
     double fs_ = 48000.0;
     std::uint32_t ch_ = 0, n_ = 0, n_target_ = 0;
+    bool fresh_ = true;
     std::vector<double> re_[2], im_[2];
     // g2_ is what the loop uses and moves toward gt_ a step per call: a
     // harmonic that Top leaves out fades over about 10 ms instead of

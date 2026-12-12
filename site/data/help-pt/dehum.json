@@ -117,6 +117,6 @@
       "text": "Uma nota sobre um harmônico é protegida e não removida, então os harmônicos mais baixos sob um baixo são reduzidos menos; um tom puro sustentado exatamente sobre um harmônico da rede, sem outro som ao redor, é tomado como zumbido e removido. O modo Notch alcança seus 32 primeiros harmônicos e o marcador Top mostra esse alcance. Os números medidos estão na ADR-0370."
     }
   ],
-  "circuit_caption": "",
+  "circuit_caption": "Um analisador preso ao ciclo acha a frequência da rede e seus harmônicos; uma tabela do zumbido, lida na fase travada, é subtraída do sinal.",
   "family": "Utilitário"
 }

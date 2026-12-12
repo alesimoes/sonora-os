@@ -37,6 +37,7 @@ void NotchStage::reset() noexcept {
     n_ = n_target_ = 0;
     f0_ = 0.0;
     comb_.clear();
+    fresh_ = true;
 }
 
 // Poles p_n = r e^{j n w1} by repeated multiplication of the unit rotation (error under 1e-13 at
@@ -93,6 +94,16 @@ void NotchStage::render(const HumFinder& finder, const NotchSettings& s, const f
     if (f0 <= 1.0) {
         n_target_ = 0;
         std::fill(gt_.begin(), gt_.end(), 0.0);
+    }
+    if (fresh_ && n_target_ > 0) {
+        // After a reset the resonators are at rest, so the first gains can
+        // be the final ones with nothing to click: an instance reset at any
+        // time then sounds like one that has run on silence since it was made
+        // (the format drivers compare exactly that), not like one still
+        // fading its bank in.
+        for (std::uint32_t h = 0; h < dsp::kHumMaxHarmonics; ++h) g2_[h] = gt_[h];
+        n_ = n_target_;
+        fresh_ = false;
     }
     move_gains();
     const double db = frames > 0 ? (beta1 - beta0) / frames : 0.0;
