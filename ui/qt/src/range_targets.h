@@ -24,6 +24,11 @@ int visible_row(const ViewState& v, int from, int steps, int track_count);
 
 // How many visible rows lie from `from` to `to` (negative: up): the step a
 // drag from one row to the other makes.
+// The row a range or clip dragged from `from` would drop on at pointer `y`:
+// the lane under it; past the last lane the last track; above the first (the
+// rulers) no other track, so `from` itself (ADR-0375).
+int drop_row(const ViewState& v, double y, int from, int track_count);
+
 int visible_steps(const ViewState& v, int from, int to);
 
 }  // namespace sonora::ui

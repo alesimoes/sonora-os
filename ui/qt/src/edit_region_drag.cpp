@@ -61,8 +61,14 @@ std::vector<PieceSpan> covered(const std::vector<const Region*>& unit, Frames de
 
 // True when one region of `p` reaches into two spans: clearing both from the
 // same starting playlist would name it twice.
-bool straddles(const Playlist& p, const std::vector<PieceSpan>& spans) {
+// The unit's own pieces are left out: on their own playlist (a copy along
+// the row) they are what the copy lands next to, not a clip to clear twice.
+bool straddles(const Playlist& p, const std::vector<PieceSpan>& spans,
+               const std::vector<const Region*>& unit) {
     for (const Region& r : p.regions) {
+        if (std::any_of(unit.begin(), unit.end(), [&r](const Region* m) { return m->id == r.id; })) {
+            continue;
+        }
         int hits = 0;
         for (const PieceSpan& s : spans) hits += (r.position < s.b && r.end() > s.a) ? 1 : 0;
         if (hits > 1) return true;
@@ -74,7 +80,7 @@ bool straddles(const Playlist& p, const std::vector<PieceSpan>& spans) {
 
 void EditController::move_region_drag(double x, double y) {
     const int n = static_cast<int>(snapshot().edit->tracks.size());
-    drag_.row_to = std::clamp(view_.track_at(y), 0, std::max(0, n - 1));
+    drag_.row_to = drop_row(view_, y, drag_.track, n);
     drag_.copy = drag_alt_ || free_values_;
     // Shift, or a drop on another row inside the dead zone, holds the time
     // exactly: a clip sent straight down never lands a few samples off.
@@ -181,7 +187,7 @@ bool EditController::transfer_region(Id region, int dest, Frames to, bool copy, 
                                          }),
                           clip.crossfades.end());
     const std::vector<PieceSpan> spans = covered(unit, delta);
-    if (straddles(*dst, spans)) {
+    if (straddles(*dst, spans, dst == src ? unit : std::vector<const Region*>{})) {
         why = "on " + into->name + " one clip reaches into two pieces of the group; move it in two "
               "steps" + nothing;
         return false;

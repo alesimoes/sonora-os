@@ -37,4 +37,11 @@ int visible_steps(const ViewState& v, int from, int to) {
     return steps;
 }
 
+int drop_row(const ViewState& v, double y, int from, int track_count) {
+    const int row = v.track_at(y);
+    if (row >= 0) return row;
+    if (track_count <= 0 || y < v.y_of_track(0)) return from;
+    return track_count - 1;
+}
+
 }  // namespace sonora::ui

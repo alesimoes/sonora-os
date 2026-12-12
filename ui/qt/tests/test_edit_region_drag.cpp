@@ -5,11 +5,14 @@
 // holds the time, the destination is overwritten, a group or loop goes whole
 // and stays one, each gesture is one undo step and each refusal changes
 // nothing.
+#include <cmath>
 #include <cstdio>
 #include <memory>
 #include <string>
 
 #include "edit_controller.h"
+#include "theme.h"
+#include "timeline_scene_range_ghost.h"
 #include "timeline_document.h"
 
 using namespace sonora;
@@ -255,9 +258,62 @@ int test_drag_in_the_hand_names_its_row() {
     return 0;
 }
 
+int test_ghost_outlines_every_piece_on_the_row() {
+    Rig r(true);
+    const double x = r.x_mid();
+    CHECK(r.c.press(x, r.y_of(0), r.why));
+    r.c.move(x, r.y_of(kEmpty));
+    Scene s;
+    draw_region_ghost(r.doc.snapshot(), r.c.view(), r.c.drag(), s);
+    int fills = 0;
+    const double top = r.c.view().y_of_track(kEmpty), h = r.c.view().row_h(kEmpty);
+    for (const SceneRect& q : s.rects) {
+        if (q.argb != theme::kSelectionFill) continue;
+        ++fills;
+        CHECK(std::abs(q.y - top) < 0.5 && std::abs(q.h - h) < 0.5);
+    }
+    CHECK(fills == 2);   // both laps of the loop
+    return 0;
+}
+
+int test_copy_of_a_loop_along_its_row_by_less_than_a_lap() {
+    Rig r(true);
+    r.c.set_free_values(true);
+    const double x = r.x_mid();
+    const double dx = (kBar / 2) / r.c.view().fpp;
+    CHECK(r.c.press(x, r.y_of(0), r.why));
+    r.c.move(x + dx, r.y_of(0));
+    CHECK(r.c.release(x + dx, r.y_of(0), r.why));
+    CHECK(r.depth() == 1);
+    return 0;
+}
+
+int test_pointer_above_the_tracks_is_no_destination() {
+    Rig r;
+    const double x = r.x_mid();
+    CHECK(r.c.press(x, r.y_of(1), r.why));
+    r.c.move(x, r.c.view().y_of_track(0) - 5);
+    CHECK(r.c.drag().row_to == 1 && !r.c.drag().off_row());
+    CHECK(r.c.release(x, r.c.view().y_of_track(0) - 5, r.why));
+    CHECK(r.depth() == 0 && r.untouched(0) && r.untouched(1));
+    // A range drag too: the rulers are not track 0.
+    Rig g;
+    g.c.select_range(1, kBar + kBar / 2, 2 * kBar + kBar / 2, 1);
+    CHECK(g.c.press(x, g.y_of(1), g.why));
+    CHECK(g.c.drag().range);
+    g.c.move(x, g.c.view().y_of_track(0) - 5);
+    CHECK(g.c.drag().row_to == 1);
+    CHECK(g.c.release(x, g.c.view().y_of_track(0) - 5, g.why));
+    CHECK(g.depth() == 0 && g.untouched(0) && g.untouched(1));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
+    if (test_ghost_outlines_every_piece_on_the_row() != 0) return 1;
+    if (test_copy_of_a_loop_along_its_row_by_less_than_a_lap() != 0) return 1;
+    if (test_pointer_above_the_tracks_is_no_destination() != 0) return 1;
     if (test_move_keeps_the_time_and_is_one_undo() != 0) return 1;
     if (test_ctrl_or_alt_copies() != 0) return 1;
     if (test_sideways_moves_in_time_and_shift_holds_it() != 0) return 1;
