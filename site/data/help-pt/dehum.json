@@ -93,14 +93,6 @@
       "default": "off",
       "what": "Toca só o que está sendo retirado.",
       "tips": "Notes in it mean Depth or Adapt are too high."
-    },
-    {
-      "key": "bypass",
-      "label": "Bypass",
-      "range": "off, on",
-      "default": "off",
-      "what": "Passa o sinal intacto; não há latência, então o bypass é exato.",
-      "tips": ""
     }
   ],
   "technical": [

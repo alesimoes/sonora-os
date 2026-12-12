@@ -98,14 +98,6 @@
       "default": "off",
       "what": "Plays only what is being removed.",
       "tips": "Notes in it mean Depth or Adapt are too high."
-    },
-    {
-      "key": "bypass",
-      "label": "Bypass",
-      "range": "off, on",
-      "default": "off",
-      "what": "Passes the signal untouched; it adds no latency, so bypass is exact.",
-      "tips": ""
     }
   ],
   "technical": [
