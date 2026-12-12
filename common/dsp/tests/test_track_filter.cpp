@@ -6,6 +6,7 @@
 // host block size.
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -256,11 +257,14 @@ int test_silence_reaches_zero_state() {
         bank.process(planes, 1, 4800);
         CHECK(!bank.state_is_zero());
         bool reached = false;
-        for (int b = 0; b < 2000 && !reached; ++b) {   // up to 200 s of silence
+        // The slowest section (20 Hz, Q 1.31) falls to 1e-30 in about 1.4 s;
+        // left to decay it would need over ten times that to cross the
+        // double denormal range. 5 s only passes with the snap.
+        for (int b = 0; b < 50 && !reached; ++b) {
             std::fill(buf.begin(), buf.end(), 0.0f);
             bank.process(planes, 1, 4800);
             reached = bank.state_is_zero();
-            for (const float y : buf) CHECK(y == 0.0f || std::fabs(y) >= 1e-30f);
+            for (const float y : buf) CHECK(y == 0.0f || std::fabs(y) >= std::numeric_limits<float>::min());
         }
         CHECK(reached);
     }
