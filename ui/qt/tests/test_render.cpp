@@ -259,6 +259,14 @@ int main(int argc, char** argv) {
         s.controller().zoom_by(8.0, 0);
         s.setViewport(400, 100);
         CHECK(!s.sampleView());
+        // The samples' blocks load on the cache's worker; the overview shows
+        // until the first lands and redraws (an event, waited for by frames).
+        CHECK(QTest::qWaitFor([&] {
+            const QRgb got = w.grabWindow().pixel(200, under);
+            const QRgb want = region_body(palette);
+            return std::abs(qRed(got) - qRed(want)) <= 2 && std::abs(qGreen(got) - qGreen(want)) <= 2 &&
+                   std::abs(qBlue(got) - qBlue(want)) <= 2;
+        }));
         shot = w.grabWindow();
         CHECK(is(shot, 200, under, region_body(palette)));
         // Coarser than 64 frames a pixel: the overview again.

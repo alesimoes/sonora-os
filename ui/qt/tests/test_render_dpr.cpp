@@ -147,7 +147,7 @@ public:
 // A Move drag over its own origin: the copy in the hand covers the origin's
 // waveform (ADR-0377 §1, review B2). The copy lands about 30 px right;
 // where the origin plays a loud part (source 48000 on) and the copy a quiet
-// one (source 30000), so the top of the wave area there must be the copy's
+// one, so the bottom of the wave area there must be the copy's
 // body, not the ghost's loud waveform showing through it.
 int test_moved_copy_covers_its_origin() {
     const Snapshot snap = one_region();
@@ -166,7 +166,10 @@ int test_moved_copy_covers_its_origin() {
     const double lane_y = ctl.view().y_of_track(0);
     const double h = ctl.view().track_height - 4;
     const double band = std::min<double>(theme::kRegionNameBand, h / 3);
-    const auto probe_y = static_cast<float>(lane_y + 2 + band + 1 + 2);
+    // Near the bottom of the wave area: the copy's fade-in shades the top
+    // there, and its quiet waveform stays near the middle.
+    const double wy = lane_y + 2 + band + 1, wh = h - band - 2;
+    const auto probe_y = static_cast<float>(wy + wh - 2);
     const uint32_t palette = theme::region_colour(doc.snapshot().edit->tracks[0]->colour);
     // Where the copy landed (a mode may snap it): the origin is loud from x 60
     // (source 48000), the copy quiet until 40 px past its start.
