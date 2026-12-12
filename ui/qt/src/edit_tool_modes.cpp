@@ -53,9 +53,9 @@ LoopSpan loop_span(const Playlist& p, const Region& r) {
 
 bool EditController::next_tool_mode(std::string& why) {
     if (tool_ == Tool::Trim) {
-        trim_mode_ = next_mode(trim_mode_);
+        trim_mode_ = step_mode(trim_mode_);
     } else if (tool_ == Tool::Grab) {
-        grab_mode_ = next_mode(grab_mode_);
+        grab_mode_ = step_mode(grab_mode_);
     } else {
         why = std::string("the ") + tool_name(tool_) + " tool has no sub-modes; Trim and Grab do";
         return false;

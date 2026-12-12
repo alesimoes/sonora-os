@@ -34,10 +34,10 @@ inline const char* grab_mode_name(GrabMode m) {
     return "Time";
 }
 
-inline TrimMode next_mode(TrimMode m) {
+inline TrimMode step_mode(TrimMode m) {
     return static_cast<TrimMode>((static_cast<int>(m) + 1) % 3);
 }
-inline GrabMode next_mode(GrabMode m) {
+inline GrabMode step_mode(GrabMode m) {
     return static_cast<GrabMode>((static_cast<int>(m) + 1) % 3);
 }
 
