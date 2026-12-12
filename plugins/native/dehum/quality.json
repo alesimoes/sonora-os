@@ -1,0 +1,51 @@
+{
+  "processor": "org.sonora.dehum",
+  "class": "B",
+  "note": "Bars are the first measured runs' figures (48 kHz, hum -30 dBFS fundamental, depth 40 dB, guitar -40 dBFS peak, Track default settings) less 1.5 to 3 dB (ADR-0370).",
+  "dehum": {
+    "reduction": {
+      "hum60_min_db": 37,
+      "hum50_min_db": 37,
+      "hum60_quiet_min_db": 37,
+      "hum60_loud_min_db": 37,
+      "drift60_min_db": 35,
+      "drift50_min_db": 27.5,
+      "guitar60_min_db": 12,
+      "guitar60_high_db": 30.5,
+      "guitar50_min_db": 26,
+      "guitar50_high_db": 30,
+      "guitar_drift60_min_db": 27,
+      "guitar_drift60_high_db": 28.5,
+      "guitar_drift50_min_db": 25,
+      "guitar_drift50_high_db": 25,
+      "notch60_min_db": 19,
+      "notch_drift50_min_db": 14
+    },
+    "note_b2_db": 0.4,
+    "note_b3_db": 0.05,
+    "note_e4_db": 0.05,
+    "attack_residual_db": -100,
+    "null_db": -100,
+    "notch_between_db": 0.35,
+    "top_below_db": 37,
+    "top_above_db": 0.001,
+    "listen_sum_abs": 1e-06,
+    "auto_f0_error_hz": 0.02,
+    "stereo_clean_channel_db": -25,
+    "stereo_hum_channel_db": 36
+  },
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": [
+    "top",
+    "depth",
+    "width",
+    "adapt",
+    "taper"
+  ],
+  "golden_abs": 1e-06,
+  "cpu": {
+    "p999_us": 60.0,
+    "max_us": 150.0
+  }
+}

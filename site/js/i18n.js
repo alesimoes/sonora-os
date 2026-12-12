@@ -324,5 +324,9 @@ window.SONORA_PT = {
 "k322": "Fontes: Liberation (SIL Open Font License 1.1).",
 "k323": "Licença das fontes",
 "k324": "Este site não usa cookies, não tem rastreadores e não coleta dados.",
-"k325": "As imagens de interface são capturas reais, exceto o Tone Match, que é um mockup original. Os circuitos dos plugins são desenhos originais."
+"k325": "As imagens de interface são capturas reais, exceto o Tone Match e o AS De-Hum, que são mockups originais. Os circuitos dos plugins são desenhos originais.",
+"k326": "Painel do AS De-Hum, removedor de zumbido de rede.",
+"k327": "Como usar o AS De-Hum",
+"k328": "Como usar",
+"k329": "Removedor de zumbido de rede"
 };

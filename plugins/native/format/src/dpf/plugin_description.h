@@ -23,6 +23,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.chorus", "Stereo chorus: a short modulated delay that thickens a signal with a gentle detune."},
     {"org.sonora.compressor", "Clean, transparent compressor with threshold, ratio, knee, attack, release and an optional side-chain."},
     {"org.sonora.deesser", "De-esser: tames harsh sibilance on vocals, either by cutting the band or compressing the whole signal."},
+    {"org.sonora.dehum", "Mains hum remover: finds the 50 or 60 Hz hum and every harmonic up to 8 kHz in the signal and subtracts it, leaving the notes alone. Zero latency."},
     {"org.sonora.delay", "Stereo delay with feedback, tone shaping on the repeats and tempo-synced times."},
     {"org.sonora.eq", "Parametric equaliser: shelves and bells with frequency, gain and Q, plus high and low cuts."},
     {"org.sonora.fet", "Fast, aggressive compressor modelled on a solid-state FET gain stage; adds bite to drums and vocals."},
