@@ -710,6 +710,18 @@
       "tool": "edit.copy"
     },
     {
+      "id": "edit.copy_range_down",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+    },
+    {
+      "id": "edit.copy_range_up",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+    },
+    {
       "id": "edit.cursor_next_clip_boundary",
       "source": "command",
       "excluded": "view_only",
@@ -800,6 +812,18 @@
       "source": "command",
       "excluded": "view_only",
       "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "edit.move_range_down",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+    },
+    {
+      "id": "edit.move_range_up",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
     },
     {
       "id": "edit.paste",
