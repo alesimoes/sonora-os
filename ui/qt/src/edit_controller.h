@@ -1091,6 +1091,16 @@ public:
     // round to Off: the selector's order. Pro Tools' own order is unverified
     // (brain/research/protools-logic-key-bindings.md has no automation modes).
     bool step_automation_mode(int track, std::string& why);
+    // The Clear button of a lane header and Clear All Automation on Track
+    // (ADR-0372): the whole lane, whatever is selected, as one undo step.
+    // `rolling` is the transport's, read by the caller as the command runs: a
+    // writing mode (Touch, Latch, Write, Trim, Write/Trim) is refused while
+    // it rolls, because the engine's writer is feeding the lane. On success
+    // `why` says what was cleared, for the status line.
+    bool clear_automation_lane(int track, int lane, bool rolling, std::string& why);
+    bool clear_automation_track(int track, bool rolling, std::string& why);
+    // Whether the lane has a point, for the button's disabled state.
+    bool lane_has_points(int track, int lane) const;
     bool set_bus_gain(float db, std::string& why);
 
     // The end of the last region, or one minute when the session is empty.

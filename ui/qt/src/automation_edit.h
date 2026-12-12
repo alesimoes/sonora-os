@@ -108,6 +108,13 @@ bool copy_lane_range(const model::AutomationLane* lane, model::Frames a, model::
 bool clear_range_op(model::Id track, const model::AutomationLane& lane, model::Frames a,
                     model::Frames b, model::EditAutomation& out);
 
+// The whole lane cleared (ADR-0372): every point replaced by none, over the
+// full frame range, which the model applies by removing the lane, so the
+// parameter plays its static value again. Not clear_range_op: a range edit
+// keeps the lane's shape outside the range; this one ignores any selection.
+// False when the lane has no points: no edit, no undo step.
+bool clear_lane_op(model::Id track, const model::AutomationLane& lane, model::EditAutomation& out);
+
 // The breakpoints inside [a, b) thinned the way a Pencil stroke is, steps
 // kept. False when nothing would go (fewer than three points, or all needed):
 // no edit, no undo step.

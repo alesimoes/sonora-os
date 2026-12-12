@@ -110,6 +110,7 @@ Item {
             { name: "editCopy", label: "Copy", command: "edit.copy", on: true },
             { name: "editPaste", label: "Paste", command: "edit.paste", on: menu.session.canPaste },
             { name: "editClear", label: "Clear", command: "edit.clear", on: true },
+            { name: "editClearTrackAutomation", label: "Clear All Automation on Track", command: "automation.clear_track", on: true },
             { name: "editDuplicate", label: "Duplicate", command: "edit.duplicate", on: true },
             { name: "editRepeat", label: "Repeat…", command: "edit.repeat", on: true },
             { header: "Selection and time" },

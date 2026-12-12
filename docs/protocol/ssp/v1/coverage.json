@@ -525,6 +525,18 @@
       "tool": "audio.elastic"
     },
     {
+      "id": "automation.clear_lane",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty point list clears it)."
+    },
+    {
+      "id": "automation.clear_track",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty point list clears it)."
+    },
+    {
       "id": "automation.dip",
       "source": "command",
       "excluded": "view_only",

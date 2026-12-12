@@ -119,7 +119,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/strip_silence.h src/strip_silence.cpp
   src/edit_strip_silence.cpp
   src/automation_edit.h src/automation_edit.cpp
-  src/edit_automation.cpp src/edit_automation_drag.cpp src/edit_lane_scale.cpp
+  src/edit_automation.cpp src/edit_automation_clear.cpp src/edit_automation_drag.cpp src/edit_lane_scale.cpp
   src/lane_scale.h src/lane_scale.cpp
   src/edit_comping.cpp
   src/comping_demo.h src/comping_demo.cpp
@@ -216,6 +216,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
   src/session_model_commands_dip.cpp
+  src/session_model_commands_clear.cpp
   src/session_model_commands_range.cpp
   src/session_model_tool_modes.cpp
   src/session_model_commands_comping.cpp
@@ -701,6 +702,13 @@ add_executable(test_ui_automation_dip tests/test_automation_dip.cpp)
 target_link_libraries(test_ui_automation_dip PRIVATE sonora_ui_session Qt6::Test)
 add_test(NAME ui_automation_dip COMMAND test_ui_automation_dip)
 set_tests_properties(ui_automation_dip PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The Clear button of an automation lane and Clear All Automation on Track
+# (ADR-0372): whole lane, one undo step, refused while a writing mode rolls.
+add_executable(test_ui_automation_clear tests/test_automation_clear.cpp)
+target_link_libraries(test_ui_automation_clear PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_automation_clear COMMAND test_ui_automation_clear)
+set_tests_properties(ui_automation_clear PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Range nudge, drag, clip gain and cut/copy on every range target (ADR-0363
 # sections 4 to 6): one undo each, picked tracks honoured, MIDI left alone.

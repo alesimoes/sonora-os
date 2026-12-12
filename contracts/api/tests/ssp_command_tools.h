@@ -170,6 +170,12 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "Selection-driven; automation.edit takes an explicit lane and range."},
     {"automation.dip.repeat", "view_only",
      "Selection-driven; automation.edit takes an explicit lane and range."},
+    {"automation.clear_lane", "view_only",
+     "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty "
+     "point list clears it)."},
+    {"automation.clear_track", "view_only",
+     "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty "
+     "point list clears it)."},
     {"edit.move_range_down", "view_only",
      "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."},
     {"edit.move_range_up", "view_only",
@@ -354,7 +360,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "zoom.fit_session", "zoom.fit_selection", "nudge.forward", "nudge.back",
     "nudge.value.next", "edit.undo", "edit.redo", "edit.copy", "edit.paste",
     "automation.write_selection", "automation.snapshot", "automation.thin",
-    "automation.dip", "automation.dip.repeat",
+    "automation.dip", "automation.dip.repeat", "automation.clear_lane", "automation.clear_track",
     "edit.move_range_down", "edit.move_range_up", "edit.copy_range_down", "edit.copy_range_up",
     "automation.lane_zoom_in", "automation.lane_zoom_out", "automation.lane_fit",
     "automation.toggle_follows_edit", "edit.duplicate", "edit.repeat", "edit.insert_time",

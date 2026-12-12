@@ -181,6 +181,7 @@ Item {
                             // The lane's vertical scale (ADR-0364): the window of
                             // values it shows; the menu changes it.
                             SButton {
+                                id: scaleButton
                                 objectName: "autolaneScale" + laneBlock.index + "_" + laneHeader.index
                                 anchors { right: parent.right; top: parent.top; rightMargin: Theme.space2; topMargin: Theme.space1 }
                                 implicitHeight: 18
@@ -193,6 +194,21 @@ Item {
                                     const p = edit.mapFromItem(laneHeader, 0, height)
                                     laneScaleMenu.openAt(laneBlock.index, laneHeader.index, p.x + width, p.y)
                                 }
+                            }
+                            // Clears the whole lane, whatever is selected (ADR-0372);
+                            // Undo brings it back. Dimmed, still clickable, on an
+                            // empty lane so the click can say why nothing went.
+                            SButton {
+                                objectName: "autolaneClear" + laneBlock.index + "_" + laneHeader.index
+                                anchors { right: scaleButton.left; top: parent.top; rightMargin: Theme.space1; topMargin: Theme.space1 }
+                                implicitHeight: 18
+                                implicitWidth: 40
+                                bold: false
+                                fontPx: Theme.textCaption
+                                text: "Clear"
+                                available: { laneBlock.modelData; return edit.session.autolaneHasPoints(laneBlock.index, laneHeader.index) }
+                                tip: available ? "Clear this lane; Undo brings it back" : "No automation on this lane"
+                                onClicked: edit.shell.invokeWith("automation.clear_lane", laneBlock.index, "" + laneHeader.index)
                             }
                             Text {
                                 x: Theme.space3; y: Theme.space2 + 16
