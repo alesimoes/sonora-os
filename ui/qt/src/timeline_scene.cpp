@@ -465,6 +465,17 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                 drag.kind != Drag::Kind::Crossfade;
             const bool selected = sel.region == r.id;
             RegionFades fades = region_fades(*p, r);
+            if (!dragged && sel.has_object(r.id)) {
+                // The Grabber's Object mode: the picked clips, and while the
+                // drag runs, where each will land.
+                draw_region(r, r.position, r.length, r.source_offset, fades, y, v, colour_of(r),
+                            true, drag.mode == Drag::Mode::Object && drag.moved, peaks, out);
+                if (drag.mode == Drag::Mode::Object && drag.moved) {
+                    draw_region(r, r.position + (drag.start - drag.orig_start), r.length,
+                                r.source_offset, fades, y, v, colour_of(r), true, false, peaks, out);
+                }
+                continue;
+            }
             if (!dragged) {
                 // With the lanes shown, a piece swiped in says from which.
                 std::string tag;

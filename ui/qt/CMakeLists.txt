@@ -94,6 +94,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_fades.cpp
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
   src/edit_range_edits.cpp src/edit_range_transfer.cpp
+  src/tool_modes.h src/edit_tool_modes.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
@@ -216,6 +217,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands_fades.cpp
   src/session_model_commands_dip.cpp
   src/session_model_commands_range.cpp
+  src/session_model_tool_modes.cpp
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp
   src/session_model_commands_app.cpp
@@ -711,6 +713,15 @@ add_test(NAME ui_range_edits COMMAND test_ui_range_edits)
 add_executable(test_ui_range_transfer tests/test_range_transfer.cpp)
 target_link_libraries(test_ui_range_transfer PRIVATE sonora_ui_session)
 add_test(NAME ui_range_transfer COMMAND test_ui_range_transfer)
+
+# The Trim and Grabber sub-modes (ADR-0376): the seven commands, the key
+# cycle, Stretch / Loop / Separation / Object drags, persistence.
+add_executable(test_ui_tool_submodes tests/test_tool_submodes.cpp)
+target_link_libraries(test_ui_tool_submodes PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_tool_submodes COMMAND test_ui_tool_submodes)
+target_compile_definitions(test_ui_tool_submodes PRIVATE
+  SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+set_tests_properties(ui_tool_submodes PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Fades, trim and consolidate on a selection of several tracks: one undo
 # step, or a refusal that names the track (ui.editing.commands).

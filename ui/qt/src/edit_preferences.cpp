@@ -18,6 +18,8 @@ void SessionModel::applyPreferences() {
     setCounterFormat(prefs_.counter);
     ctl_.set_grid(prefs_.grid);
     ctl_.set_mode(prefs_.mode);
+    ctl_.set_trim_mode(prefs_.trim_mode);
+    ctl_.set_grab_mode(prefs_.grab_mode);
     ctl_.set_nudge_value(prefs_.nudge);
     ctl_.set_zoom_anchor(prefs_.zoom_anchor);
     applyTransportPrefs();

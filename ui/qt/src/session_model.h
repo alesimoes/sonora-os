@@ -148,6 +148,9 @@ class SessionModel : public QObject {
     Q_PROPERTY(QString editMode READ editMode NOTIFY editStateChanged)
     Q_PROPERTY(bool automationFollowsEdit READ automationFollowsEdit NOTIFY editStateChanged)
     Q_PROPERTY(QString tool READ tool NOTIFY editStateChanged)
+    // The Trim and Grabber sub-modes (ADR-0376): Standard/Stretch/Loop and Time/Separate/Object.
+    Q_PROPERTY(QString trimMode READ trimMode NOTIFY editStateChanged)
+    Q_PROPERTY(QString grabMode READ grabMode NOTIFY editStateChanged)
     Q_PROPERTY(QString gridValue READ gridValue NOTIFY editStateChanged)
     Q_PROPERTY(QString nudgeValue READ nudgeValue NOTIFY editStateChanged)
     Q_PROPERTY(QString fadeShape READ fadeShape NOTIFY editStateChanged)
@@ -604,6 +607,8 @@ public:
     QString editMode() const { return QString::fromLatin1(edit_mode_name(ctl_.mode())); }
     bool automationFollowsEdit() const { return ctl_.automation_follows_edit(); }
     QString tool() const { return QString::fromLatin1(tool_name(ctl_.tool())); }
+    QString trimMode() const { return QString::fromLatin1(trim_mode_name(ctl_.trim_mode())); }
+    QString grabMode() const { return QString::fromLatin1(grab_mode_name(ctl_.grab_mode())); }
     QString nudgeValue() const { return QString::fromLatin1(ctl_.nudge_controller().label()); }
     QString gridValue() const { return QString::fromLatin1(grid_value_name(ctl_.grid())); }
     QString fadeShape() const { return QString::fromLatin1(fade_shape_name(ctl_.fade_shape())); }
@@ -1122,6 +1127,10 @@ private:
     void installAutomationDipCommands(CommandRegistry& local, const InstallSimple& simple);
     void installRangeTransferCommands(CommandRegistry& local, const InstallSimple& simple);
     void installLaneScaleCommands(const InstallSimple& simple);
+    // tool.trim.* , tool.grab.*, tool.mode.next (session_model_tool_modes.cpp, ADR-0376).
+    void installToolModeCommands(const InstallSimple& simple);
+    // Keeps the sub-modes in the preferences file, as a Preferences choice is.
+    void rememberToolModes();
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
     void installWindowCommands(CommandRegistry& local, const InstallSimple& simple);
     void installEditCommands(CommandRegistry& local, const InstallSimple& simple);

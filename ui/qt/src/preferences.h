@@ -41,6 +41,10 @@ struct Preferences {
     bool restore_autosave = true;
     // Version 6 (ADR-0374): which pixel Zoom In/Out hold still.
     ZoomAnchor zoom_anchor = ZoomAnchor::Centre;
+    // Version 7 (ADR-0376): the Trim and Grabber sub-modes, kept as they were
+    // left. A file without them (versions 1 to 6) opens on Standard and Time.
+    TrimMode trim_mode = TrimMode::Standard;
+    GrabMode grab_mode = GrabMode::Time;
 };
 
 // $SONORA_PREFERENCES_FILE, else $XDG_CONFIG_HOME/sonora/preferences.json.

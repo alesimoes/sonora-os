@@ -74,6 +74,10 @@ bool EditController::press(double x, double y, std::string& why) {
     if (h.zone == HitZone::Automation) return press_autolane(h, x, y, why);
     if (h.zone == HitZone::TakeLane) return press_takelane(h, x, why);
     if (tool_ == Tool::Pencil && h.region != kNoId) return press_pencil(h, x, y, why);
+    // Trim Stretch and Loop, Grab Separation and Object (ADR-0376).
+    bool handled = false;
+    const bool moded = press_tool_mode(h, x, y, why, handled);
+    if (handled) return moded;
 
     Drag::Kind kind = Drag::Kind::Range;
     const bool in_region = h.region != kNoId;
@@ -187,6 +191,10 @@ void EditController::move(double x, double y) {
         return;
     }
     if (!drag_.moved) return;
+    if (drag_.mode != Drag::Mode::None) {
+        move_tool_mode(x);
+        return;
+    }
     const Frames delta = view_.frame_at(x) - drag_.press_frame;
     const Snapshot& s = snapshot();
     switch (drag_.kind) {
@@ -283,6 +291,7 @@ bool EditController::release(double x, double y, std::string& why) {
     move(x, y);
     const Drag d = drag_;
     drag_ = Drag{};
+    if (d.mode != Drag::Mode::None) return release_tool_mode(d, why);
     if (d.kind == Drag::Kind::Point || d.kind == Drag::Kind::Stroke) return release_autolane(d, why);
     if (d.kind == Drag::Kind::Swipe) return release_swipe(d, why);
     if (d.kind == Drag::Kind::Crossfade) return release_crossfade(d, why);

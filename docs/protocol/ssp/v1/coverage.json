@@ -1323,6 +1323,30 @@
       "why": "Changes how the operator looks at the session, not the session."
     },
     {
+      "id": "tool.grab.object",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.grab.separation",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.grab.time",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.mode.next",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
       "id": "tool.next",
       "source": "command",
       "excluded": "view_only",
@@ -1354,6 +1378,24 @@
     },
     {
       "id": "tool.trim",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.trim.loop",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.trim.standard",
+      "source": "command",
+      "excluded": "view_only",
+      "why": "Changes how the operator looks at the session, not the session."
+    },
+    {
+      "id": "tool.trim.tce",
       "source": "command",
       "excluded": "view_only",
       "why": "Changes how the operator looks at the session, not the session."

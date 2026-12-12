@@ -47,7 +47,7 @@ constexpr unsigned kCounterEvery = 4;
 bool same(const Selection& a, const Selection& b) {
     return a.track == b.track && a.tracks == b.tracks && a.region == b.region &&
            a.insertion == b.insertion &&
-           a.start == b.start && a.end == b.end && a.picked == b.picked;
+           a.start == b.start && a.end == b.end && a.picked == b.picked && a.objects == b.objects;
 }
 
 bool same(const LaneScale& a, const LaneScale& b) {
@@ -200,7 +200,9 @@ void SessionModel::sync() {
             emit sessionChanged();
         }
     }
-    const int m = static_cast<int>(ctl_.mode()), t = static_cast<int>(ctl_.tool()),
+    const int m = static_cast<int>(ctl_.mode()),
+              t = static_cast<int>(ctl_.tool()) + 16 * static_cast<int>(ctl_.trim_mode()) +
+                  256 * static_cast<int>(ctl_.grab_mode()),
               g = static_cast<int>(ctl_.grid());
     const int fades = static_cast<int>(ctl_.fade_shape()) * 16 +
                       static_cast<int>(ctl_.crossfade_shape());

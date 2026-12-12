@@ -44,6 +44,7 @@
 #include "sample_view.h"
 #include "strip_silence.h"
 #include "time_format.h"
+#include "tool_modes.h"
 #include "timeline_document.h"
 #include "track_row_geometry.h"
 
@@ -172,7 +173,14 @@ struct Selection {
     // when they are not one run (`track` is then the first and `tracks` 1).
     // Empty for a run; EditController::selected_tracks() reads both.
     std::vector<int> picked;
+    // The Grabber's Object mode (ADR-0376): the clips picked one by one, on
+    // any tracks, which a drag moves together. `region` stays the one under
+    // the hand.
+    std::vector<model::Id> objects;
 
+    bool has_object(model::Id id) const {
+        return std::find(objects.begin(), objects.end(), id) != objects.end();
+    }
     bool has_range() const { return end > start; }
     bool covers(int index) const { return index >= track && index < track + tracks; }
 };
@@ -225,6 +233,12 @@ struct Drag {
     enum class Kind { None, Move, TrimStart, TrimEnd, Range, FadeIn, FadeOut, Point, Stroke, Swipe,
                       Pencil, Loop, Crossfade };
     Kind kind = Kind::None;
+    // What a Trim or Grabber sub-mode makes of the kind above (ADR-0376):
+    // Stretch is a TrimEnd that sends an elastic ratio, LoopTrim a Loop that
+    // also unloops when dragged back, Separate a Range inside one clip,
+    // Object a Move of every picked clip.
+    enum class Mode { None, Stretch, LoopTrim, Separate, Object };
+    Mode mode = Mode::None;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
     // holds (-1 for a new one) and where it would be left; or the stroke
@@ -349,6 +363,27 @@ public:
     Tool tool() const { return tool_; }
     void set_tool(Tool t) { tool_ = t; }
     void next_tool();
+    // The Trim and Grabber sub-modes (edit_tool_modes.cpp, ADR-0376).
+    TrimMode trim_mode() const { return trim_mode_; }
+    GrabMode grab_mode() const { return grab_mode_; }
+    void set_trim_mode(TrimMode m) { trim_mode_ = m; }
+    void set_grab_mode(GrabMode m) { grab_mode_ = m; }
+    // Steps the current tool's sub-mode; false with `why` for a tool that has none.
+    bool next_tool_mode(std::string& why);
+    // The current tool is Trim or Grab in a sub-mode other than the first.
+    bool sub_mode_active() const {
+        return (tool_ == Tool::Trim && trim_mode_ != TrimMode::Standard) ||
+               (tool_ == Tool::Grab && grab_mode_ != GrabMode::Time);
+    }
+    // How a Stretch drag reaches the engine: audio.elastic's sender and the
+    // Hello capabilities (the shell's, set by link_transport). Without them
+    // the drag refuses rather than appear to stretch.
+    using StretchSender = std::function<void(const std::string& command, const std::string& argument)>;
+    using StretchCapabilities = std::function<const std::vector<std::string>*()>;
+    void set_stretch_link(StretchSender send, StretchCapabilities caps) {
+        stretch_sender_ = std::move(send);
+        stretch_caps_ = std::move(caps);
+    }
     GridValue grid() const { return grid_; }
     NudgeController& nudge_controller() { return nudge_; }
     const NudgeController& nudge_controller() const { return nudge_; }
@@ -1184,6 +1219,18 @@ private:
     // A body press inside `before`'s range on one of its tracks keeps that
     // range and arms a range drag (edit_range_edits.cpp); false otherwise.
     bool press_range_move(const Selection& before, const Hit& h, model::Frames at);
+    // The Trim and Grabber sub-modes (edit_tool_modes.cpp, ADR-0376). The
+    // press starts a moded drag (`drag_.mode`) and sets `handled`; false for
+    // `handled` leaves the press to the ordinary path. Move and release hand
+    // a moded drag over before their own switch.
+    bool press_tool_mode(const Hit& h, double x, double y, std::string& why, bool& handled);
+    void begin_region_drag(const Hit& h, double x, double y, Drag::Kind kind, Drag::Mode mode);
+    void move_tool_mode(double x);
+    bool release_tool_mode(const Drag& d, std::string& why);
+    bool release_stretch(const Drag& d, std::string& why);
+    bool release_loop_trim(const Drag& d, std::string& why);
+    bool release_object(const Drag& d, std::string& why);
+    bool release_separation(const Drag& d, std::string& why);
     // That drag in the hand and its drop (edit_range_transfer.cpp): another
     // row is transfer_range, the same row without Alt is shift_range.
     void move_range_drag(double x, double y);
@@ -1212,6 +1259,10 @@ private:
     std::string follow_notice_;
     DipArgs dip_last_;
     Tool tool_ = Tool::Smart;
+    TrimMode trim_mode_ = TrimMode::Standard;
+    GrabMode grab_mode_ = GrabMode::Time;
+    StretchSender stretch_sender_;
+    StretchCapabilities stretch_caps_;
     GridValue grid_ = GridValue::Beat;
     NudgeController nudge_;
     Selection sel_;

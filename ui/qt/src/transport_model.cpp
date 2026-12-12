@@ -210,6 +210,14 @@ void link_transport(ShellModel& shell, SessionModel& session, TransportModel& tr
     session.setCommandSender([&shell](const QString& command, const QString& argument) {
         shell.invokeWith(command, -1, argument);
     });
+    // A Trim Stretch drag ends as audio.elastic, as the Warp panel's does.
+    session.controller().set_stretch_link(
+        [&shell](const std::string& command, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            shell.engineAdapter().send(command, ctx);
+        },
+        [&shell]() { return &shell.engineAdapter().info().capabilities; });
     session.setConsolidateBatch([&shell]() {
         const auto& caps = shell.engineAdapter().info().capabilities;
         return std::find(caps.begin(), caps.end(), api::kCapabilityConsolidateBatch) != caps.end();
