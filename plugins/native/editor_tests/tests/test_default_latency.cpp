@@ -1,13 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Every native processor at its default settings reports 0 samples of
-// latency (owner, 2026-11-16): a new insert never moves the session's delay
+// Every native processor at its default settings, except AS Tape (ADR-0369)
+// and the three listed below, reports 0 samples of latency (owner, 2026-11-16): a new insert never moves the session's delay
 // compensation. The higher-quality modes stay available behind an explicit
 // setting and report what they cost; a saved session keeps the setting it
 // was saved with.
 //
-// AS Tape is the one other exception (ADR-0369, a decision the owner has to
-// confirm against the 2026-11-16 rule above): a new instance opens in
+// AS Tape is the exception (ADR-0369; the owner has not yet confirmed it
+// against the 2026-11-16 rule above): a new instance opens in
 // standard quality (4x oversampling) because at "off" its record
 // pre-emphasis drives the nonlinearity at the session rate and the
 // harmonics fold into the band; a session saved before it keeps the "off"

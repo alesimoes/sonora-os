@@ -32,6 +32,7 @@ constexpr std::uint32_t kPeriod = 192;
 constexpr double kChainRate = 192000.0;  // 4 x 48 kHz: 1 kHz is 192 samples
 constexpr std::uint32_t kWarmPeriods = 2;
 constexpr std::uint32_t kPeriods = kWarmPeriods + 1;
+constexpr std::uint32_t kBandLimitHarmonic = 24;  // 24 kHz at 1 kHz: the 4x chain's down filter
 constexpr std::uint32_t kSubsteps = 4;  // standard quality
 
 // One period of the processor's chain at an input peak of `a` (after drive),
@@ -84,6 +85,10 @@ public:
         double y[kPeriod];
         for (std::uint32_t i = 0; i < n; ++i) {
             one_period(p, dsp::db_to_gain(in_db[i]) * drive, y);
+            // The processor's down filter passes to about 24 kHz: a clipped
+            // tone's peak includes the ringing of that band limit, 0.76 dB
+            // over the ceiling at 30 ips, drive +24, 0 dBFS (measured).
+            band_limit_period(y, kPeriod, kBandLimitHarmonic, y);
             const auto mm = std::minmax_element(y, y + kPeriod);
             const double peak = 0.5 * (*mm.second - *mm.first) * output;
             out_db[i] = static_cast<float>(peak > 1e-12 ? 20.0 * std::log10(peak) : -120.0);

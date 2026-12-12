@@ -5,9 +5,12 @@
 //   in a band under the fundamental and fall with order: the soft
 //   saturation the voicing exists for. The Classic voicing has H2 at the
 //   numerical floor and holds that in suite.cpp.
-// - Shape: no flat top at 0 dBFS, no step at the zero crossing, a peak
-//   under full scale at drive 12 dB, and no DC (the bias leaves none).
-// - Aliasing at the quality a new instance opens in (eco), 5, 8 and 19 kHz.
+// - Shape, at eco and standard: the flat-top share (about half the samples
+//   within 3 % of the peak at drive +12 dB, Classic 39 %: reported, not a
+//   soft top), the step at the zero crossing, a peak under full scale at
+//   drive 12 dB, and no DC (the bias leaves none).
+// - Aliasing at 5, 8 and 19 kHz in eco and standard (the quality a new
+//   instance opens in), high at 19 kHz.
 // - The processor against the same chain in double at 512 substeps a
 //   sample, bias, DC blocker and ceiling included.
 // - A saved state without the parameter loads Classic, bit for bit.
@@ -127,10 +130,12 @@ void shape(Suite& s) {
     const double fs = 48000.0;
     const double flat_bar = s.bar("open.flat_top_max_fraction"), step_bar = s.bar("open.crossover_max_step");
     const double peak_bar = s.bar("open.max_abs"), dc_bar = s.bar("open.dc_max_fs");
-    // 100 Hz at 0 dBFS, drive 12 dB, eco: the hardest case of the old
-    // model (32 % of the samples within 3 % of the peak, 0.9 FS in 1/32 of
-    // a cycle at the crossing).
-    auto p = open_chain(s, fs, 1, {{"quality", 0.0f}, {"drive", 12.0f}});
+    // 100 Hz at 0 dBFS, drive 12 dB, eco and standard (the default): the
+    // hardest case of the old model (Classic: 39 % of the samples within 3 %
+    // of the peak, a 0.064 FS step through the crossing).
+    for (int q : {0, 1}) {
+    const std::string at = std::string(", ") + kQualityIds[q];
+    auto p = open_chain(s, fs, 1, {{"quality", static_cast<float>(q)}, {"drive", 12.0f}});
     const Chans y = aligned(*p, measure::sine(fs, 100.0, 0.0, 2.0, 1));
     const auto& v = y[0];
     const std::size_t from = static_cast<std::size_t>(1.0 * fs);
@@ -148,17 +153,21 @@ void shape(Suite& s) {
     for (std::size_t i = from + 1; i < v.size(); ++i)
         if (std::fabs(v[i]) < 0.1 * pk || std::fabs(v[i - 1]) < 0.1 * pk)
             step = std::fmax(step, std::fabs(static_cast<double>(v[i]) - v[i - 1]));
-    s.check_le("Open: flat-top fraction (samples within 3 % of the peak), 100 Hz, 0 dBFS, drive 12 dB",
+    // Reported as measured, not a soft top: about half the samples sit within
+    // 3 % of the peak at +12 dB (Classic 39 %), so the bar holds that
+    // figure and no more (ADR-0369).
+    s.check_le("Open: share of samples within 3 % of the peak (47 % at drive +12 dB, Classic 39 %, not a soft top), 100 Hz, 0 dBFS" + at,
                static_cast<double>(flat) / static_cast<double>(v.size() - from), flat_bar, "ratio");
-    s.check_le("Open: largest step through the zero crossing, 100 Hz, 0 dBFS, drive 12 dB", step, step_bar, "FS");
-    s.check_le("Open: |DC| after 1 s, 100 Hz, 0 dBFS, drive 12 dB", std::fabs(mean), dc_bar, "FS");
-    s.check_le("Open: peak, 100 Hz sine, 0 dBFS, drive 12 dB, output 0 dB", pk, peak_bar, "FS");
+    s.check_le("Open: largest step through the zero crossing, 100 Hz, 0 dBFS, drive 12 dB" + at, step, step_bar, "FS");
+    s.check_le("Open: |DC| after 1 s, 100 Hz, 0 dBFS, drive 12 dB" + at, std::fabs(mean), dc_bar, "FS");
+    s.check_le("Open: peak, 100 Hz sine, 0 dBFS, drive 12 dB, output 0 dB" + at, pk, peak_bar, "FS");
+    }
     // Sine and noise at 0 dBFS, both channels, drive 12 dB, output 0 dB, with
     // the head bump off, at its default and full.
     for (float bump : {0.0f, 50.0f, 100.0f}) {
         double worst = 0.0;
         for (int q : {0, 1}) {
-            if (measure::quick() && q == 1) continue;
+            if (measure::quick() && q == 0) continue;  // quick: the default, standard
             for (bool noisy : {false, true}) {
                 auto pp = open_chain(s, fs, 2, {{"quality", static_cast<float>(q)}, {"drive", 12.0f}, {"bump", bump}});
                 const Chans in = noisy ? measure::noise(fs, 0.0, 1.0, 7u, 2) : measure::sine(fs, 60.0, 0.0, 1.0, 2);

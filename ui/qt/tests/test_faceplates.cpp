@@ -378,7 +378,7 @@ int tape_panel() {
     QQuickItem* plate = named(r.root, k("faceplate_tape"));
     CHECK(r.inserts.panelFaceplate() == k("tape") && plate != nullptr);
     const QRectF panel_at = rect_in(r.root, plate);
-    for (const char* key : {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality"}) {
+    for (const char* key : {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality", "voicing"}) {
         CHECK(named(r.root, k("param_") + k(key)) == nullptr);
         QQuickItem* c = named(plate, k("face_") + k(key));
         if (c == nullptr) c = named(plate, k("faceSelector_") + k(key));

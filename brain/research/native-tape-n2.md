@@ -255,7 +255,8 @@ Noise at 0 dBFS, drive +12 dB, output 0 dB: Classic 1.466 FS (bump 50 %), Open
 0.968 (bump 0) and 0.982 (bump 50 %); bump 100 % 1.174 (the bump is behind
 the ceiling). The flat-top bar of the plan (under 8 %) cannot hold: it asks
 for a soft saturator 18 dB over its knee to have round tops, which a unity-gain
-curve cannot do; the tape's own saturation has the same 47 % there.
+curve cannot do. The same test reads 39 % for Classic (measured) and 47 % for
+Open at eco; no other tape figure was measured, and none is claimed.
 
 Non-harmonic energy of a -6 dBFS sine (dBc), drive 0 / +12 dB:
 

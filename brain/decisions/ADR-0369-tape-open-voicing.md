@@ -85,8 +85,9 @@ kHz: 19 kHz at -6 dBFS aliases at -10.8 dBc (drive 0) and -1.1 dBc (drive 12).
    default now reports the 4x oversampler's latency through the existing
    `set_latency`, where the owner's 2026-11-16 rule had every default at
    zero. This is the one default that is not zero latency
-   (`native_default_latency` says so); the owner confirms or reverts it with
-   one value (`quality` default 1 -> 3 in `tape.cpp`). A session saved before
+   (`native_default_latency` says so). This is an owner decision still
+   pending confirmation, not one the owner has taken; the owner confirms or
+   reverts it with one value (`quality` default 1 -> 3 in `tape.cpp`). A session saved before
    keeps its stored quality, off included, and its zero latency.
 8. The response model (`tape_response.cpp`: the editor's transfer curve and
    H2..H8 bars) runs the same chain per voicing; the period's mean after the
@@ -106,7 +107,18 @@ together (see Consequences).
 - The plan's flat-top target (under 8 % within 3 % of the peak at 0 dBFS drive
   +12 dB, 100 Hz) cannot hold together with H2 and H3 at -30 to -40 dBc at
   -12 dBFS drive +6 dB: 18 dB more level into a unity-gain saturator can only
-  end at the ceiling. The bar is the measured figure; the soft knee, the small
-  crossing step and the peak under full scale are held.
+  end at the ceiling. At drive +12 dB, 100 Hz, 0 dBFS, 47 % of the samples are
+  within 3 % of the peak (Classic 39 %): not a soft top, and the bar holds
+  that measured figure. What the suite holds beyond it is the crossing step
+  (0.057 FS against Classic 0.064) and the peak (0.75 FS for the sine, 0.97
+  for noise at bump 0 and 0.98 at the default 50 %). A knee softer than the
+  quartic was not adopted: a ceiling y/(1+(y/c)^p)^(1/p) has a leading
+  term of order p + 1 only, so p = 2 adds a cubic term that lands in H3 (and p = 3 is not smooth at zero),
+  which is already at -30.9 dBc in a -30 to -40 band; the first version, a tanh,
+  measured H3 -30.4 whatever the loop.
+- The editor's transfer curve reads the peak of the model's period through a
+  24 kHz brick-wall (the oversampler's down filter): a clipped tone's flat top
+  rings 0.76 dB over the ceiling at 30 ips, drive +24 dB, 0 dBFS, and the
+  unfiltered period missed it.
 - CPU: Open adds a DC blocker and a ceiling per oversampled sample (a
   multiply-add and two square roots), measured in the PR.
