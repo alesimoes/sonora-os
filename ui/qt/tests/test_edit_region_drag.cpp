@@ -11,7 +11,9 @@
 #include <string>
 
 #include "edit_controller.h"
+#include "peak_source.h"
 #include "theme.h"
+#include "timeline_scene.h"
 #include "timeline_scene_range_ghost.h"
 #include "timeline_document.h"
 
@@ -308,9 +310,33 @@ int test_pointer_above_the_tracks_is_no_destination() {
     return 0;
 }
 
+// The outline is drawn over the destination's clips, in the scene's `top`
+// layer, never under them.
+int test_ghost_lands_in_top_over_the_destination() {
+    Rig r;
+    const double x = r.x_mid();
+    CHECK(r.c.press(x, r.y_of(0), r.why));
+    r.c.move(x, r.y_of(1));   // row 1 has a clip under the landing
+    SyntheticPeakSource peaks(kRate, 120.0);
+    Scene s;
+    build_timeline_scene(r.doc.snapshot(), r.c.view(), r.c.selection(), r.c.drag(), false,
+                         GridValue{}, peaks, s);
+    const double top = r.c.view().y_of_track(1);
+    int in_top = 0, below = 0;
+    for (const SceneRect& q : s.top) {
+        if (q.argb == theme::kSelectionFill && std::abs(q.y - top) < 0.5) ++in_top;
+    }
+    for (const SceneRect& q : s.rects) {
+        if (q.argb == theme::kSelectionFill && std::abs(q.y - top) < 0.5) ++below;
+    }
+    CHECK(in_top == 1 && below == 0);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
+    if (test_ghost_lands_in_top_over_the_destination() != 0) return 1;
     if (test_ghost_outlines_every_piece_on_the_row() != 0) return 1;
     if (test_copy_of_a_loop_along_its_row_by_less_than_a_lap() != 0) return 1;
     if (test_pointer_above_the_tracks_is_no_destination() != 0) return 1;
