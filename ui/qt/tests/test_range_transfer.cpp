@@ -238,7 +238,7 @@ int test_refusals_change_nothing() {
     CHECK(refused(0, +1, "Spot"));
     r.c.set_mode(EditMode::Slip);
     CHECK(refused(0, 0, "where it already is"));
-    r.c.select_track(0);
+    r.c.select_range(0, kFrom, kFrom, 1);
     CHECK(!r.c.transfer_range(+1, 0, false, r.why) && r.why.find("time range") != std::string::npos);
 
     Rig big(true);

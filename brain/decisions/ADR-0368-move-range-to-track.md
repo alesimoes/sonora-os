@@ -57,7 +57,7 @@ the paste landed wherever the cursor was.
    inside part, as a multi-track one already did.
 8. Keys: `alt+shift+down/up` bind `edit.move_range_down/up` in
    `protools.json` and `logic.json`, `"origin": "sonora"`; the copy
-   variants are on the Edit menu and the Alt drag, unbound.
+   variants are on Edit > Clip and the Alt drag, unbound.
 
 ## Rationale
 

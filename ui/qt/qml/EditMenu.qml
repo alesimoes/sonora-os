@@ -55,7 +55,11 @@ Item {
             { name: "editGroupClips", label: "Group Clips", command: "clip.group", on: true },
             { name: "editUngroupClips", label: "Ungroup Clips", command: "clip.ungroup", on: true },
             { name: "editLoopClip", label: "Loop Clip…", command: "clip.loop", on: true },
-            { name: "editUnloopClip", label: "Unloop Clip", command: "clip.unloop", on: true }
+            { name: "editUnloopClip", label: "Unloop Clip", command: "clip.unloop", on: true },
+            { name: "editMoveRangeDown", label: "Move Range to Track Below", command: "edit.move_range_down", on: true },
+            { name: "editMoveRangeUp", label: "Move Range to Track Above", command: "edit.move_range_up", on: true },
+            { name: "editCopyRangeDown", label: "Copy Range to Track Below", command: "edit.copy_range_down", on: true },
+            { name: "editCopyRangeUp", label: "Copy Range to Track Above", command: "edit.copy_range_up", on: true }
         ],
         samples: [
             { name: "editSampleRepair", label: "Repair", command: "sample.repair", on: true },
@@ -112,10 +116,6 @@ Item {
             { name: "editSelectAll", label: "Select All", command: "edit.select_all", on: true },
             { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
             { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
-            { name: "editMoveRangeDown", label: "Move Range to Track Below", command: "edit.move_range_down", on: true },
-            { name: "editMoveRangeUp", label: "Move Range to Track Above", command: "edit.move_range_up", on: true },
-            { name: "editCopyRangeDown", label: "Copy Range to Track Below", command: "edit.copy_range_down", on: true },
-            { name: "editCopyRangeUp", label: "Copy Range to Track Above", command: "edit.copy_range_up", on: true },
             { name: "editRemoveUnusedTracks", label: "Remove Unused Tracks…", command: "edit.remove_unused_tracks", on: !menu.shell.recording },
             { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
             { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },

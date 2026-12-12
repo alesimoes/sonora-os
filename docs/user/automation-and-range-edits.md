@@ -163,7 +163,7 @@ A piece of a track can go to another track at exactly the same time
   under 6 px is ignored, past it the range also moves in time by the grid.
   Hold **Alt** to copy instead of move ("Copy" shows on the outline).
 - **Keys**: Alt+Shift+Down / Alt+Shift+Up move the range one track down or
-  up. Edit > Copy Range to Track Below / Above copies it.
+  up. Edit > Clip > Copy Range to Track Below / Above copies it.
 - **Cut, Down, Paste**: the Down and Up arrows now carry the time range to
   the next track, so Paste lands at x on the new track.
 
