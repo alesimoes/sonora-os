@@ -224,7 +224,7 @@ int test_read_shows_the_static_value_after_the_clear() {
     lane.points = {{0, -10.0f}, {48000, -20.0f}};
     CHECK(r.doc.submit(lane, why));
     r.settle();
-    CHECK(r.mixer.faderLanes()[0] && std::fabs(r.mixer.faderLaneGains()[0] + 10.0) < 1e-3);
+    CHECK(r.mixer.faderLanes()[0] && std::fabs(r.mixer.faderLaneGains()[0] + 13.0) < 1e-3);  // -3 + -10 (ADR-0373)
 
     CommandContext ctx;
     ctx.target = 0;

@@ -28,7 +28,6 @@ int whole_lane_clear_undoes_as_one_step() {
     const std::vector<AutomationPoint> vol{{0, -6.0f}, {48000, 0.0f}};
     CHECK_APPLY(h, whole(vox.track, AutomationParam::Volume, vol));
     CHECK_APPLY(h, whole(vox.track, AutomationParam::Pan, {{0, -1.0f}, {10, 1.0f}}));
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, 3.0f}}));
     const Snapshot drawn = h.current();
     const std::size_t depth = h.undo_depth();
 
@@ -42,8 +41,9 @@ int whole_lane_clear_undoes_as_one_step() {
 
     Compound all;
     all.label = "Clear Automation";
-    for (AutomationParam p :
-         {AutomationParam::Volume, AutomationParam::Pan, AutomationParam::VolumeTrim}) {
+    // Volume and Pan: the lanes a track discloses since ADR-0373 folded
+    // Volume Trim into Volume.
+    for (AutomationParam p : {AutomationParam::Volume, AutomationParam::Pan}) {
         all.ops.emplace_back(whole(vox.track, p, {}));
     }
     CHECK_APPLY(h, all);
@@ -53,8 +53,6 @@ int whole_lane_clear_undoes_as_one_step() {
     CHECK(lane_of(h.current(), AutomationParam::Volume)->points == vol);
     CHECK(lane_of(h.current(), AutomationParam::Pan)->points ==
           lane_of(drawn, AutomationParam::Pan)->points);
-    CHECK(lane_of(h.current(), AutomationParam::VolumeTrim)->points ==
-          lane_of(drawn, AutomationParam::VolumeTrim)->points);
     return 0;
 }
 

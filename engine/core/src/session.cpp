@@ -2725,7 +2725,7 @@ void Session::send_lane_gains_fresh(const PlaybackPlan& plan, const PlanTrack& p
     float fader = sl.fader;
     float pan = sl.pan;
     if ((sl.bits & (1u << kAutoVolume)) != 0) {
-        // The floor is silence, as on the track (ADR-0373 §6).
+        // The floor is silence, as on the track (ADR-0373 section 6).
         const float db = lane_param(plan, pt, e, kAutoVolume, t);
         fader = db > kAutoMinGainDb ? auto_gain_of_db(db) : 0.0f;
     }

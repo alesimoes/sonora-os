@@ -4,7 +4,7 @@ Status: Accepted (ui-engineer, 2026-12-12; plan `planning/plans/automation-clear
 
 ## Summary
 
-Each automation lane header (Volume, Pan, Volume Trim) gets a Clear button
+Each automation lane header (Volume, Pan) gets a Clear button
 that removes every breakpoint of that lane as one undoable edit, and the Edit
 menu gets Clear All Automation on Track (one Compound over the track's
 non-empty lanes). A whole-lane clear is a `model::EditAutomation` over the
@@ -28,8 +28,10 @@ so an engineer who wanted the static fader back had to select the whole lane.
 2. The button clears the whole lane and ignores any selection. Edit > Clear
    (Delete, Ctrl+B) is unchanged and still clears the selected point or range.
 3. After the clear the parameter has no lane, so by ADR-0027 section 1 it plays
-   its static value (fader, pan, static trim) in every mode, Read included. The
-   fader shows the document's static value, not the last value the lane held.
+   its static value in every mode, Read included: the pan, and for Volume the
+   track at its fader (a Volume lane is an offset on the fader since
+   ADR-0373, so no lane is 0 dB of offset). The fader shows the document's
+   static value, not the last value the lane held.
 4. No dialog: Undo is the safety net, and the status line says what went.
 5. Refused, with a held notice "stop the transport before clearing a lane that
    is being written": the track's mode is Touch, Latch, Write, Trim or
@@ -52,5 +54,7 @@ so an engineer who wanted the static fader back had to select the whole lane.
   `CONTRACTS.lock` is regenerated; the wire format is untouched.
 - Plugin, send and mute lanes are not disclosed in the header yet; the builder
   takes the lane, so they inherit it when they are.
-- A later change to lane semantics (fader-relative automation) is not
-  anticipated here.
+- Amended by ADR-0373: Volume lanes are offsets on the fader and the Volume
+  Trim lane is folded into Volume, so a track discloses two lanes (index 0
+  Volume, 1 Pan) and Clear on the Volume lane means "the track at its
+  fader".

@@ -101,8 +101,8 @@ Nothing is changed, and the reason is shown, when:
 Each lane header has a Clear button: it removes every breakpoint of that lane
 in one step, whatever is selected (Delete or Ctrl+B still clears only the
 selected point or range). Undo brings the points back. With no breakpoints the
-parameter plays its own static value again (the fader, the pan or the trim as
-the session holds them), in every mode, Read included. The button is dimmed on
+parameter plays its own static value again (the track at its fader, or the
+pan, as the session holds them), in every mode, Read included. The button is dimmed on
 an empty lane. Edit > Clear All Automation on Track clears the track's lanes
 in one step. In Touch, Latch, Write, Trim or Write/Trim a lane cannot be
 cleared while the transport rolls: stop first.
