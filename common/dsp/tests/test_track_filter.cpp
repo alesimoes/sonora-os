@@ -216,9 +216,9 @@ int test_block_size_independent() {
         while (at < total) {
             TrackFilterParams p;
             p.hp_on = at >= 4096;
-            p.hp_hz = at >= 20000 ? 400.0f : 120.0f;
+            p.hp_hz = at >= 20480 ? 400.0f : 120.0f;
             p.lp_on = true;
-            p.lp_hz = at >= 30000 ? 3000.0f : 9000.0f;
+            p.lp_hz = at >= 28672 ? 3000.0f : 9000.0f;
             p.lp_steep = true;
             bank.set_target(p);
             // A target changes only on a 4096-frame line, which every block
