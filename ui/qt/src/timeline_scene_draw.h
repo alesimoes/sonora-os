@@ -66,9 +66,8 @@ void into_top(Scene& out, Draw&& draw) {
     out.stats.peak_calls += top.stats.peak_calls;
 }
 
-// Runs `draw`, a function that draws whole regions into a Scene, so that
-// each region's body, waveform and decor land in `out.top` together, in that
-// order (ADR-0377 §1): a region a drag holds over others must cover their
+// Runs `draw`, a function that draws ONE region into a Scene, so that its
+// body, waveform and decor land in `out.top` together, in that order (ADR-0377 §1): a region a drag holds over others must cover their
 // waveforms, which the layer order alone (all bodies under all waves) would
 // let show through. Only for what is in the hand; a few regions at most.
 template <typename Draw>
