@@ -9,6 +9,7 @@
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/oversampling.h"
 #include "sonora/dsp/tape.h"
+#include "sonora/dsp/tape_voicing.h"
 #include "sonora/native/processor_base.h"
 
 namespace sonora::native {
@@ -21,6 +22,7 @@ const char* const kSpeeds[] = {"7.5 in/s", "15 in/s", "30 in/s"};
 const char* const kEqs[] = {"NAB", "IEC"};
 const char* const kOffOn[] = {"off", "on"};
 const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
+const char* const kVoicings[] = {"classic", "open"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -32,7 +34,12 @@ const ParamInfo kParams[kParamCount] = {
     {"motion", "Motion", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
     {"wow", "Wow", Unit::Percent, Taper::Linear, 0.0f, static_cast<float>(kWowMaxPercent), 0.05f, 20.0f, true, false, false, "%.3f %%", nullptr, 0},
     {"flutter", "Flutter", Unit::Percent, Taper::Linear, 0.0f, static_cast<float>(kFlutterMaxPercent), 0.03f, 20.0f, true, false, false, "%.3f %%", nullptr, 0},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 4,
+     3.0f},
+    // Appended (ADR-0369): a session saved without it was made with the
+    // Classic model and keeps it; a new instance opens in Open.
+    {"voicing", "Voicing", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kVoicings, 2,
+     0.0f},
 };
 
 const Descriptor kDesc = {"org.sonora.tape", "AS Tape", "Distortion", 1, kParams, kParamCount, 1, 2, false};
@@ -50,6 +57,8 @@ constexpr std::uint32_t kMotionMargin = 3;
 // reference bar at every tone the suite plays (brain/research/
 // native-tape-n2.md, "CPU class B").
 constexpr std::uint32_t kSubsteps[] = {1, 4, 4, 4};
+// Which of Open's three tunings ships (tape_voicing.h); ADR-0369.
+constexpr int kOpenVariant = dsp::kTapeOpenDefaultVariant;
 
 // What the editor draws (ui_hints.h): the input and output levels (the live
 // dot on the transfer curve), the static transfer curve and the harmonics
@@ -70,6 +79,7 @@ const ParamHint kHints[] = {
     {"wow", "Motion", Widget::Knob, nullptr},
     {"flutter", "Motion", Widget::Knob, nullptr},
     {"quality", "Output", Widget::Choice, nullptr},
+    {"voicing", "Record", Widget::Choice, "transfer"},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
 
@@ -88,6 +98,7 @@ protected:
         const double passband = std::fmin(0.4535, 20000.0 / sample_rate());
         if (!os_.prepare(factor_, chs, max_frames(), passband)) return false;
         const double os_rate = sample_rate() * factor_;
+        voicing_ = dsp::tape_voicing_for(std::lround(value(kVoicing)), kOpenVariant);
         for (int s = 0; s < 3; ++s) {
             const auto speed = static_cast<dsp::TapeSpeed>(s);
             lp_[s] = dsp::design_matched_one_pole(0.0, dsp::tape_head_loss_corner_hz(speed), os_rate);
@@ -98,15 +109,22 @@ protected:
             bump_bp_[s] = dsp::design_matched(bp, sample_rate());
             for (int e = 0; e < 2; ++e) {
                 const double tau = dsp::tape_eq_tau(speed, static_cast<dsp::TapeEq>(e));
-                pre_[s][e] = dsp::design_matched_one_pole(1.0 / (dsp::kTwoPi * tau), dsp::kTapePreemphasisLimitHz, os_rate);
+                pre_[s][e] = dsp::design_matched_one_pole(1.0 / (dsp::kTwoPi * tau * voicing_.emphasis_scale),
+                                                          dsp::kTapePreemphasisLimitHz, os_rate);
             }
         }
         for (auto& h : hyst_) {
-            h.set_params(dsp::JilesAthertonParams{});
+            h.set_params(voicing_.ja);
             h.set_max_substeps(kSubsteps[q]);
+            h.set_rest_field(voicing_.bias);
+            h.reset();
         }
-        // Unity small-signal gain: what a tiny input makes, divided out.
-        norm_ = 1.0 / (hyst_[0].initial_susceptibility() * kFieldScale);
+        // Unity small-signal gain: what a tiny input makes, divided out (at
+        // the working point in Open, where the slope is the biased one).
+        const double chi = voicing_.open ? hyst_[0].rest_susceptibility() : hyst_[0].initial_susceptibility();
+        norm_ = 1.0 / (chi * voicing_.field_scale);
+        rest_m_ = hyst_[0].magnetisation();
+        for (auto& d : dc_) d.design(voicing_.dc_hz > 0.0 ? voicing_.dc_hz : 1.0, os_rate);
         motion_ = value(kMotion) >= 0.5f;
         motion_delay_ = motion_ ? static_cast<std::uint32_t>(std::ceil(kMotionSwingS * sample_rate())) + kMotionMargin : 0;
         latency_ = os_.latency() + motion_delay_;
@@ -130,6 +148,7 @@ protected:
     void on_reset() noexcept override {
         os_.reset();
         for (auto& h : hyst_) h.reset();
+        for (auto& d : dc_) d.reset();
         for (auto& f : pre_state_) f.reset();
         for (auto& f : de_state_) f.reset();
         for (auto& f : lp_state_) f.reset();
@@ -158,8 +177,11 @@ protected:
                 for (std::uint32_t k = 0; k < frames; ++k) dst[k] = g;
             }
         };
-        gains(smoother(kDrive), drive_.data(), [](double v) noexcept { return dsp::db_to_gain(v) * kFieldScale; });
-        gains(smoother(kOutput), post_.data(), [this](double v) noexcept { return norm_ * dsp::db_to_gain(v); });
+        gains(smoother(kDrive), drive_.data(), [this](double v) noexcept { return dsp::db_to_gain(v) * voicing_.field_scale; });
+        // Classic scales the output by the small-signal normalisation here;
+        // Open applies it ahead of its ceiling (the ceiling is in output units).
+        const double post_norm = voicing_.open ? 1.0 : norm_;
+        gains(smoother(kOutput), post_.data(), [post_norm](double v) noexcept { return post_norm * dsp::db_to_gain(v); });
         gains(smoother(kBump), bump_.data(), [bump_gain](double v) noexcept { return bump_gain * 0.01 * v; });
         for (std::uint32_t k = 0; motion_ && k < frames; ++k) {
             // Delay in samples: the integral of the speed deviation,
@@ -186,6 +208,8 @@ protected:
         for (std::uint32_t c = 0; c < chs; ++c) {
             double* xc = x[c];
             for (std::uint32_t i = 0; i < n; ++i) xc[i] = pre_state_[c].tick(xc[i]);
+            if (voicing_.open)
+                for (std::uint32_t i = 0; i < n; ++i) xc[i] += voicing_.bias;
         }
         if (chs == 2) {
             dsp::tape_run_pair(hyst_[0], hyst_[1], x[0], x[1], n);
@@ -194,7 +218,11 @@ protected:
         }
         for (std::uint32_t c = 0; c < chs; ++c) {
             double* xc = x[c];
-            for (std::uint32_t i = 0; i < n; ++i) xc[i] = lp_state_[c].tick(de_state_[c].tick(xc[i]));
+            if (voicing_.open) {
+                open_tail(c, xc, n);
+            } else {
+                for (std::uint32_t i = 0; i < n; ++i) xc[i] = lp_state_[c].tick(de_state_[c].tick(xc[i]));
+            }
         }
         for (std::uint32_t c = 0; c < chs; ++c) {
             os_.down(c, wet_.data(), frames);
@@ -212,6 +240,19 @@ protected:
     }
 
 private:
+    // Open's way out of the loop: the rest magnetisation off, the exact
+    // de-emphasis and the head loss as in Classic, the small-signal
+    // normalisation, the ceiling, and last the DC blocker: the bias and an
+    // asymmetric ceiling both leave a mean, and only a blocker behind them
+    // takes it all (measured: 9e-3 FS with the blocker ahead of the ceiling).
+    // Per channel, state only.
+    void open_tail(std::uint32_t c, double* xc, std::uint32_t n) noexcept SONORA_RT {
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const double v = lp_state_[c].tick(de_state_[c].tick(xc[i] - rest_m_));
+            xc[i] = dc_[c].tick(dsp::tape_soft_ceiling(norm_ * v, voicing_.ceiling));
+        }
+    }
+
     // Moves the filters to a speed and an EQ standard. The states carry
     // over; the base fades the output around the change (declick).
     void select(int speed, int eq) noexcept SONORA_RT {
@@ -241,6 +282,9 @@ private:
     dsp::OnePoleZero pre_state_[2], lp_state_[2];
     dsp::OnePoleInverse de_state_[2];
     dsp::BiquadState bump_state_[2];
+    dsp::TapeDcBlocker dc_[2];
+    dsp::TapeVoicing voicing_;
+    double rest_m_ = 0.0;
     dsp::DelayLine line_[2];
     int speed_ = -1, eq_ = -1;
     bool motion_ = false;

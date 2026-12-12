@@ -136,7 +136,8 @@ inline api::PluginInfo tape() {
                   knob("bump", "Head bump", 0.0f, 100.0f, 50.0f, "%", "Tone"),
                   toggle("motion", "Motion", 0.0f, "Motion"), knob("wow", "Wow", 0.0f, 0.3f, 0.05f, "%", "Motion"),
                   knob("flutter", "Flutter", 0.0f, 0.2f, 0.03f, "%", "Motion"),
-                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"}, "Quality")},
+                  choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"}, "Quality"),
+                  choice("voicing", "Voicing", {"classic", "open"}, "Quality")},
                  false);
 }
 

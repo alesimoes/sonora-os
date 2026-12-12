@@ -62,6 +62,36 @@ void settled_sine_period(Step&& step, double a, std::uint32_t n, std::uint32_t w
     }
 }
 
+// `y` (one period of n samples) with every harmonic above `max_harmonic`
+// removed (a brick-wall in the period's own DFT, the mean kept). A model whose
+// processor ends in an oversampler's down filter reads its peak from this: a
+// clipped tone's flat top rings through the band limit (Gibbs, up to ~9 %
+// over a square wave's level), and the peak of the unfiltered period misses it.
+// O(n * max_harmonic) trigonometry, off the audio thread; `out` may be `y`.
+inline void band_limit_period(const double* y, std::uint32_t n, std::uint32_t max_harmonic, double* out) noexcept {
+    constexpr double kTwoPi = 6.28318530717958647692;
+    double re[64], im[64], mean = 0.0;
+    const std::uint32_t top = max_harmonic < 64 ? max_harmonic : 63;
+    for (std::uint32_t k = 1; k <= top; ++k) {
+        re[k] = im[k] = 0.0;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const double t = kTwoPi * double(k) * double(i) / double(n);
+            re[k] += y[i] * std::cos(t);
+            im[k] += y[i] * std::sin(t);
+        }
+    }
+    for (std::uint32_t i = 0; i < n; ++i) mean += y[i];
+    mean /= double(n);
+    for (std::uint32_t i = 0; i < n; ++i) {
+        double v = mean;
+        for (std::uint32_t k = 1; k <= top; ++k) {
+            const double t = kTwoPi * double(k) * double(i) / double(n);
+            v += 2.0 / double(n) * (re[k] * std::cos(t) + im[k] * std::sin(t));
+        }
+        out[i] = v;
+    }
+}
+
 // Harmonics 2 .. n + 1 as dB relative to `fundamental` (the output's own
 // fundamental, which the caller may have mixed with a dry path), floored.
 inline void harmonics_to_db(const double* amp_from_2, double fundamental, float* db,

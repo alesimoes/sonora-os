@@ -245,7 +245,20 @@ Chans zipper_tone(double fs, double seconds, double dbfs) {
     return x;
 }
 
-void check_zipper(Suite& s, const Config& c, const std::string& label) {
+namespace {
+void zipper_sweeps(Suite& s, const Config& c, const std::string& label, const double* tone_override,
+                   const std::vector<std::string>& only = {});
+}
+
+void check_zipper(Suite& s, const Config& c, const std::string& label) { zipper_sweeps(s, c, label, nullptr); }
+void check_zipper_at(Suite& s, const Config& c, const std::string& label, double tone_dbfs,
+                     const std::vector<std::string>& only) {
+    zipper_sweeps(s, c, label, &tone_dbfs, only);
+}
+
+namespace {
+void zipper_sweeps(Suite& s, const Config& c, const std::string& label, const double* tone_override,
+                   const std::vector<std::string>& only) {
     const json::Value* list = s.quality("zipper");
     if (list == nullptr || !list->is_array()) {
         s.fail("quality.json has no 'zipper' list");
@@ -258,6 +271,7 @@ void check_zipper(Suite& s, const Config& c, const std::string& label) {
     // must still stay as far under the tone as under the -6 dBFS one.
     double tone_db = -6.0;
     if (const json::Value* t = s.quality("zipper_tone_dbfs")) t->to_double(tone_db);
+    if (tone_override != nullptr) tone_db = *tone_override;
     const double bar = s.bar("zipper_dbfs") + (tone_db + 6.0);
     const double fs = 48000.0;
     // ADR-0011 §3.2: every automatable parameter. A list that leaves one
@@ -280,6 +294,7 @@ void check_zipper(Suite& s, const Config& c, const std::string& label) {
     const Chans in = zipper_tone(fs, 3.25, tone_db);
     for (const json::Value& item : list->items()) {
         const std::string id = item.text();
+        if (!only.empty() && std::find(only.begin(), only.end(), id) == only.end()) continue;
         auto p = prepared(s, fs, c);
         if (!p) return;
         const std::uint32_t idx = param_index(*p, id.c_str());
@@ -310,8 +325,9 @@ void check_zipper(Suite& s, const Config& c, const std::string& label) {
         s.check_le("zipper" + label + ": full-range sweep of '" + id + "', HF residue peak", to_db(worst), bar, "dBFS");
     }
 }
+}  // namespace
 
-void check_golden(Suite& s, const Config& c) {
+void check_golden(Suite& s, const Config& c, const std::string& stem) {
     const double seconds = 0.5;
     const double tol = s.bar("golden_abs");
     for (double fs : kRates) {
@@ -319,7 +335,7 @@ void check_golden(Suite& s, const Config& c) {
         if (!p) return;
         const Chans out = render(*p, golden_input(fs, seconds));
         char file[64];
-        std::snprintf(file, sizeof file, "/%s-%d.wav", s.name().c_str(), static_cast<int>(fs));
+        std::snprintf(file, sizeof file, "/%s-%d.wav", (stem.empty() ? s.name() : stem).c_str(), static_cast<int>(fs));
         const std::string path = s.args().golden_dir + file;
         if (s.args().regenerate_golden) {
             if (!write_wav_f32(path, out, fs)) s.fail("cannot write " + path);

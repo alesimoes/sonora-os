@@ -13,6 +13,7 @@
 #include "check.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/tape.h"
+#include "sonora/dsp/tape_voicing.h"
 // The integrator's internals, for test_exp_neg.
 #include "../src/tape_solve.h"
 
@@ -336,6 +337,96 @@ int test_head() {
     return 0;
 }
 
+// ADR-0369: the rest field. Zero is the model as it was, bit for bit; a
+// nonzero one rests on the anhysteretic, and the loop is no longer odd.
+int test_rest_field() {
+    JilesAthertonParams ja;
+    TapeHysteresis plain, zero;
+    plain.set_params(ja);
+    zero.set_params(ja);
+    zero.set_rest_field(0.0);
+    zero.reset();
+    plain.reset();
+    std::size_t differ = 0;
+    for (int n = 0; n < 2000; ++n) {
+        const double h = 2.0 * std::sin(kTwoPi * n / 211.0);
+        differ += plain.tick(h) != zero.tick(h) ? 1 : 0;
+    }
+    CHECK(differ == 0);
+    // Resting at 0.25 a: M is the fixed point of M = Ms L((h + alpha M) / a),
+    // stays there for any number of identical samples, and the small-signal
+    // slope there is the reversible one.
+    const TapeVoicing v = tape_open_voicing();
+    TapeHysteresis t;
+    t.set_params(v.ja);
+    t.set_rest_field(v.bias);
+    t.reset();
+    const double m0 = t.magnetisation();
+    const double fixed = v.ja.ms * langevin((v.bias + v.ja.alpha * m0) / v.ja.a);
+    CHECK_LE(std::fabs(m0 - fixed), 1e-6, "rest is the anhysteretic's fixed point");
+    for (int n = 0; n < 100; ++n) CHECK_LE(std::fabs(t.tick(v.bias) - m0), 1e-9, "rest holds");
+    double peak = 0.0;
+    t.reset();
+    for (int n = 0; n < 800; ++n) peak = std::fmax(peak, std::fabs(t.tick(v.bias + 1e-6 * std::sin(kTwoPi * n / 400.0)) - m0));
+    CHECK_LE(std::fabs(peak / 1e-6 / t.rest_susceptibility() - 1.0), 0.02, "rest susceptibility");
+    // Not odd about the working point: the second harmonic is there, a
+    // symmetric loop (bias 0) has none.
+    auto second = [&](double bias) {
+        TapeHysteresis u;
+        u.set_params(v.ja);
+        u.set_rest_field(bias);
+        u.reset();
+        const int period = 256, periods = 6;
+        double re = 0.0, im = 0.0, f1 = 0.0, f1i = 0.0;
+        for (int n = 0; n < period * periods; ++n) {
+            const double m = u.tick(bias + 0.5 * std::sin(kTwoPi * n / period));
+            if (n < period * 2) continue;
+            re += m * std::cos(2.0 * kTwoPi * n / period);
+            im += m * std::sin(2.0 * kTwoPi * n / period);
+            f1 += m * std::sin(kTwoPi * n / period);
+            f1i += m * std::cos(kTwoPi * n / period);
+        }
+        return std::hypot(re, im) / std::hypot(f1, f1i);
+    };
+    CHECK_LE(second(0.0), 1e-6, "no H2 without bias");
+    CHECK(second(v.bias) > 1e-3);
+    // Finite everywhere the clamps allow: a hot input from the rest.
+    for (int n = 0; n < 2000; ++n) CHECK(std::isfinite(t.tick(v.bias + 80.0 * std::sin(kTwoPi * n / 37.0))));
+    return 0;
+}
+
+// The Open voicing's helpers: the DC blocker removes a constant and passes
+// a tone; the ceiling is odd, monotonic, unity at zero and never reaches c.
+int test_voicing_helpers() {
+    TapeDcBlocker d;
+    d.design(3.0, 96000.0);
+    double y = 0.0;
+    for (int n = 0; n < 96000; ++n) y = d.tick(0.3);
+    CHECK_LE(std::fabs(y), 1e-3, "DC blocker removes a constant");
+    d.reset();
+    double peak = 0.0;
+    // Past the start-up (the 3 Hz pole settles in ~50 ms): the tone's own gain.
+    for (int n = 0; n < 48000 + 9600; ++n) {
+        const double y2 = d.tick(std::sin(kTwoPi * 100.0 * n / 96000.0));
+        if (n >= 48000) peak = std::fmax(peak, std::fabs(y2));
+    }
+    CHECK_LE(std::fabs(peak - 1.0), 0.01, "DC blocker passes 100 Hz");
+    const double c = 0.74;
+    double prev = -1.0;
+    for (double x = -20.0; x <= 20.0; x += 0.01) {
+        const double v = tape_soft_ceiling(x, c);
+        CHECK(v >= prev);
+        CHECK(std::fabs(v) < c);
+        CHECK(std::fabs(v + tape_soft_ceiling(-x, c)) < 1e-15);
+        prev = v;
+    }
+    CHECK_LE(std::fabs(tape_soft_ceiling(1e-4, c) / 1e-4 - 1.0), 1e-12, "ceiling: unity slope at zero");
+    // Quiet below half the ceiling: under 0.2 % of the level changes.
+    CHECK_LE(std::fabs(tape_soft_ceiling(0.5 * c, c) / (0.5 * c) - 1.0), 0.02, "ceiling is quiet below half of c");
+    CHECK(std::isfinite(tape_soft_ceiling(1e30, c)));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -350,6 +441,8 @@ int main() {
     failed += test_loop();
     failed += test_matched_pair();
     failed += test_head();
+    failed += test_rest_field();
+    failed += test_voicing_helpers();
     if (failed == 0) std::puts("test_dsp_tape: ok");
     return failed;
 }

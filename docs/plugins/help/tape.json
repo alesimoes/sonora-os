@@ -17,7 +17,8 @@
     "Raise Drive to push the tape into saturation; use Output to level-match.",
     "Set Head bump for low-end weight.",
     "Switch Motion on and set Wow and Flutter for pitch movement.",
-    "Leave Quality on off (no latency) when tracking."
+    "Leave Quality on standard (4x) when mixing; use off (no latency) when tracking, knowing it aliases more.",
+    "Choose Voicing: Open for soft saturation, Classic for the sound of older sessions."
   ],
   "controls": [
     {
@@ -88,8 +89,16 @@
       "key": "quality",
       "label": "Quality",
       "range": "eco (2x), standard (4x), high (8x), off (no latency)",
-      "default": "off (no latency)",
-      "what": "The oversampling of the nonlinearity: eco 2x, standard 4x, high 8x, or off (no latency, the default), which runs at the session rate and aliases more than eco. Each oversampled mode reports its latency. Reconfigures, so not automatable.",
+      "default": "standard (4x)",
+      "what": "The oversampling of the nonlinearity: eco 2x, standard 4x (the default for a new instance), high 8x, or off (no latency), which runs at the session rate and aliases more than eco. Each oversampled mode reports its latency. A session saved earlier keeps what it stored. Reconfigures, so not automatable.",
+      "tips": ""
+    },
+    {
+      "key": "voicing",
+      "label": "Voicing",
+      "range": "classic, open",
+      "default": "open",
+      "what": "Open (the default): soft saturation with even and odd harmonics together (H2 and H3 about 35 dB under the fundamental at -12 dBFS with Drive at +6 dB, falling with order), a narrower loop, a lighter pre-emphasis for a more open top end and a soft ceiling under 0 dBFS. Classic: the earlier model, odd harmonics only, kept so a mix already made sounds the same. Reconfigures, so not automatable.",
       "tips": ""
     }
   ],

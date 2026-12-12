@@ -1,10 +1,17 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Every native processor at its default settings reports 0 samples of
-// latency (owner, 2026-11-16): a new insert never moves the session's delay
+// Every native processor at its default settings, except AS Tape (ADR-0369)
+// and the three listed below, reports 0 samples of latency (owner, 2026-11-16): a new insert never moves the session's delay
 // compensation. The higher-quality modes stay available behind an explicit
 // setting and report what they cost; a saved session keeps the setting it
 // was saved with.
+//
+// AS Tape is the exception (ADR-0369; the owner has not yet confirmed it
+// against the 2026-11-16 rule above): a new instance opens in
+// standard quality (4x oversampling) because at "off" its record
+// pre-emphasis drives the nonlinearity at the session rate and the
+// harmonics fold into the band; a session saved before it keeps the "off"
+// it stored.
 //
 // Three processors cannot be zero, and the test says so instead of skipping
 // them: the tuner (a pitch shifter's grain reach is its latency), the amp
@@ -94,7 +101,6 @@ std::vector<Entry> zero_latency_processors() {
         {"phaser", [] { return make_phaser(); }},
         {"reverb", [] { return make_reverb(); }},
         {"saturator", [] { return make_saturator(); }},
-        {"tape", [] { return make_tape(); }},
         {"transformer", [] { return make_transformer(); }},
         {"transient", [] { return make_transient(); }},
         {"tremolo", [] { return make_tremolo(); }},
@@ -152,6 +158,7 @@ void explicit_modes_report_latency() {
         {"varimu standard (2x)", [] { return make_varimu(); }, {{"quality", 1.0f}}},
         {"saturator eco (2x)", [] { return make_saturator(); }, {{"quality", 0.0f}}},
         {"saturator standard (4x)", [] { return make_saturator(); }, {{"quality", 1.0f}}},
+        {"tape default (Open voicing, standard 4x)", [] { return make_tape(); }, {}},
         {"tape standard (4x)", [] { return make_tape(); }, {{"quality", 1.0f}}},
         {"tube standard (4x)", [] { return make_tube(); }, {{"quality", 1.0f}}},
         {"mixbus standard (4x)", [] { return make_mixbus(); }, {{"quality", 1.0f}}},
@@ -248,6 +255,20 @@ void saved_sessions_keep_their_settings() {
     expect(load_state(*sat, R"({"processor":"org.sonora.saturator","state_version":1,"params":{"quality":0}})", err),
            "saturator: load " + err);
     expect(sat->prepare(48000.0, 512, 2) && sat->latency() > 0, "saturator saved at eco (2x) keeps index 0");
+
+    // A tape session saved before ADR-0369 stored its quality ("off", index
+    // 3) and has no voicing: no latency, and the Classic model.
+    auto tape = make_tape();
+    expect(load_state(*tape, R"({"processor":"org.sonora.tape","state_version":1,"params":{"quality":3,"drive":6}})", err),
+           "tape: load " + err);
+    expect(tape->prepare(48000.0, 512, 2) && tape->latency() == 0, "tape saved at off keeps zero latency");
+    auto no_quality = make_tape();
+    expect(load_state(*no_quality, R"({"processor":"org.sonora.tape","state_version":1,"params":{"drive":6}})", err),
+           "tape: load " + err);
+    expect(no_quality->prepare(48000.0, 512, 2) && no_quality->latency() == 0,
+           "tape saved without a quality (before it existed) keeps off");
+    auto fresh_tape = make_tape();
+    expect(fresh_tape->prepare(48000.0, 512, 2) && fresh_tape->latency() > 0, "tape, a new instance: standard (4x) latency");
 
     // Saved before the Latency choice existed: it ran the true-peak chain.
     auto old = make_mastering();

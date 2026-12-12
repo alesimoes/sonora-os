@@ -143,7 +143,7 @@ std::string validate(const json::Value& cfg) {
         if (!e.empty()) return e;
     }
     for (const auto& a : cfg.find("audit")->items()) {
-        e = check_object(a, "valve_harness.audit[]", {{"quality", 'n', true}, {"drive", 'n', true}, {"alias_dbc", 'n', true}});
+        e = check_object(a, "valve_harness.audit[]", {{"quality", 'n', true}, {"drive", 'n', true}, {"alias_dbc", 'n', true}, {"voicing", 'n', false}});
         if (!e.empty()) return e;
     }
     if (const json::Value* lm = cfg.find("level_match")) {
@@ -297,8 +297,16 @@ void eco_and_audit(Suite& s, const json::Value* cfg) {
     for (const auto& a : sub(cfg, "audit")->items()) {
         const int q = static_cast<int>(num_of(sub(&a, "quality")));
         const double d = num_of(sub(&a, "drive")), want = num_of(sub(&a, "alias_dbc"));
-        const auto r = measure::measure_alias(run_for(s, cfg, 48000.0, q), static_cast<float>(d));
-        const std::string what = "audit, quality " + std::to_string(q) + ", " + drive_text(id, d) + ": alias";
+        // A row may name the voicing it was measured in (AS Tape: Classic is
+        // 0, Open 1, ADR-0369); without one it runs in the processor's default.
+        DriveRun run = run_for(s, cfg, 48000.0, q);
+        std::string voicing_text;
+        if (const json::Value* vo = sub(&a, "voicing")) {
+            run.base.emplace_back("voicing", static_cast<float>(num_of(vo)));
+            voicing_text = vo->is_number() && num_of(vo) == 0.0 ? ", classic" : ", open";
+        }
+        const auto r = measure::measure_alias(run, static_cast<float>(d));
+        const std::string what = "audit, quality " + std::to_string(q) + voicing_text + ", " + drive_text(id, d) + ": alias";
         // Under the floor the figure is the metric's own noise (a few dB
         // either way in float): barred to the floor, not to the number.
         if (want <= floor_db) {

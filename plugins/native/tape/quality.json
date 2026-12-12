@@ -6,6 +6,15 @@
   "response": {"head_db": 0.6, "unity_db": 0.1, "eq_flat_db": 0.05, "bump_db": 0.15, "bump_far_db": 0.5},
   "thd": {"nominal_min_pct": 0.607, "nominal_pct": 0.671, "drive12_min_pct": 2.20, "drive12_pct": 2.43, "h2_below_h3_db": -90.0},
   "aliasing": {"eco_dbc": -40.0, "standard_dbc": -80.0, "high_dbc": -95.0},
+  "open": {
+    "note": "AS Tape's Open voicing (ADR-0369), medium tuning, bars frozen from the first measured run (48 kHz, 1 kHz sine; the figures and the plan's targets are in the PR). H2 and H3 at -12 dBFS, drive +6 dB: measured -35.2 and -31.0 dBc, in the plan's -40 to -30 band; THD+N is a band of the measured 3.35 % +-5 %. flat_top: the share of samples within 3 % of the peak of a 100 Hz sine at 0 dBFS, drive +12 dB, measured 0.467 (Classic 0.39): the plan's under 8 % cannot hold with the harmonics above, since 18 dB more level into a unity-gain saturator ends on the ceiling. aliasing: -6 dBFS sine, drive 0 and 12 dB, per quality, each row its measured figure plus 1.5 dB (rows under -100 dBc are the metric's own noise: held to -100); eco and standard 19 kHz and eco 8 kHz at drive 12 are the weak rows, reported. High is run at 19 kHz only.",
+    "h2_min_dbc": -40.0, "h2_max_dbc": -30.0, "h3_min_dbc": -40.0, "h3_max_dbc": -30.0,
+    "h2_to_h3_min_db": -8.0, "h2_to_h3_max_db": 6.0, "h4_below_h2_db": -8.0,
+    "thd_nominal_min_pct": 3.18, "thd_nominal_pct": 3.52,
+    "flat_top_max_fraction": 0.50, "crossover_max_step": 0.0625, "max_abs": 1.0, "dc_max_fs": 1e-4,
+    "aliasing": {"eco": {"5k_drive0": -75.0, "5k_drive12": -68.0, "8k_drive0": -70.5, "8k_drive12": -51.0, "19k_drive0": -34.5, "19k_drive12": -11.0}, "standard": {"5k_drive0": -87.5, "5k_drive12": -100.0, "8k_drive0": -82.0, "8k_drive12": -93.5, "19k_drive0": -69.0, "19k_drive12": -36.5}, "high": {"19k_drive0": -82.0, "19k_drive12": -68.0}},
+    "reference": {"max_error": 1e-4, "eco_hf_max_error": 1.5e-3}
+  },
   "motion": {"deviation_tolerance": 0.05},
   "hot": {"max_abs": 3.0},
   "denormal_ratio": 1.2,
@@ -14,25 +23,25 @@
   "golden_abs": 1e-6,
   "cpu": {"p999_us": 60.0, "p999_kernels": 1.66, "max_us": 150.0, "held": ["eco"]},
   "valve_harness": {
-    "note": "Plan plugins.valve_drive slice H. ALIAS = inharmonic energy 20 Hz-20 kHz of a 5 kHz sine at -6 dBFS, 48 kHz, mono-in-stereo, 1.5 s, window read from 0.6 s. default_mode: the quality a new instance opens in (left alone); bars are the plan's PR-2 targets, never loosened; known_failing names the PR that fixes the case. eco and audit: explicit qualities, figures of the 2026-12-07 audit, which later PRs leave alone; audit rows above audit_floor_dbc are held within audit_tolerance_db, those under it to the floor. Tape eco keeps its existing -40 dBc bar (the plan sets no eco figure for it). Level match 0..+24, plan A.",
+    "note": "Plan plugins.valve_drive slice H. ALIAS = inharmonic energy 20 Hz-20 kHz of a 5 kHz sine at -6 dBFS, 48 kHz, mono-in-stereo, 1.5 s, window read from 0.6 s. default_mode: the quality a new instance opens in (left alone: standard since ADR-0369, which meets the plan's PR-2 bars; eco does not). eco and audit: explicit qualities, figures of the 2026-12-07 audit, which later PRs leave alone; audit rows above audit_floor_dbc are held within audit_tolerance_db, those under it to the floor. Tape eco keeps its existing -40 dBc bar (the plan sets no eco figure for it). Level match 0..+24, plan A.",
     "drive_param": "drive",
     "config": {},
     "default_mode": {"cases": [
-      {"drive": 0, "bar_dbc": -75, "known_failing": "PR-2"},
-      {"drive": 12, "bar_dbc": -90, "known_failing": "PR-2"}
+      {"drive": 0, "bar_dbc": -75},
+      {"drive": 12, "bar_dbc": -90}
     ]},
     "eco_dbc": -40,
     "eco_drives": [0, 12],
     "audit_tolerance_db": 1.0,
     "audit_floor_dbc": -110.0,
     "audit": [
-      {"quality": 0, "drive": 0, "alias_dbc": -65.9},
-      {"quality": 0, "drive": 12, "alias_dbc": -61.3},
-      {"quality": 1, "drive": 0, "alias_dbc": -78.6},
-      {"quality": 1, "drive": 12, "alias_dbc": -100.3},
-      {"quality": 1, "drive": 24, "alias_dbc": -48.3},
-      {"quality": 2, "drive": 24, "alias_dbc": -79.1},
-      {"quality": 3, "drive": 0, "alias_dbc": -55.6}
+      {"quality": 0, "drive": 0, "voicing": 0, "alias_dbc": -65.9},
+      {"quality": 0, "drive": 12, "voicing": 0, "alias_dbc": -61.3},
+      {"quality": 1, "drive": 0, "voicing": 0, "alias_dbc": -78.6},
+      {"quality": 1, "drive": 12, "voicing": 0, "alias_dbc": -100.3},
+      {"quality": 1, "drive": 24, "voicing": 0, "alias_dbc": -48.3},
+      {"quality": 2, "drive": 24, "voicing": 0, "alias_dbc": -79.1},
+      {"quality": 3, "drive": 0, "voicing": 0, "alias_dbc": -55.6}
     ],
     "sweep": [0, 12, 24],
     "level_match": {"drives": [0, 12, 24], "max_spread_db": 2.0, "known_failing": "PR-3"}

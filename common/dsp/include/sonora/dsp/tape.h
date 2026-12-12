@@ -246,13 +246,26 @@ public:
         sync();
     }
     const JilesAthertonParams& params() const noexcept { return p_; }
+    // The field the loop rests at after reset(): the working point of a
+    // biased record (tape_voicing.h). 0, the default, rests at M = 0 as
+    // before. Set before reset().
+    void set_rest_field(double h) noexcept { rest_h_ = h; }
     // The processor's on_reset() calls it on the audio thread.
     void reset() noexcept SONORA_RT {
         m_ = 0.0;
         h_ = 0.0;
+        if (rest_h_ != 0.0) rest_at(rest_h_);
         sync();
     }
     double magnetisation() const noexcept { return m_; }
+
+    // Small-signal dM/dH at the rest the last reset() left (the reversible
+    // part alone: Mirr sits on the anhysteretic, so the irreversible one is
+    // zero). Equals initial_susceptibility() at a rest field of 0.
+    double rest_susceptibility() const noexcept {
+        const double s = p_.c * dman_;
+        return s / (1.0 - p_.alpha * s);
+    }
 
     // Susceptibility dM/dH at M = 0, the small-signal slope the
     // processor divides out: the irreversible part is zero there
@@ -315,6 +328,24 @@ public:
 private:
     template <class V, class Bits>
     friend struct TapeSolve;
+    // The loop at rest in the field h: M on the anhysteretic, the fixed point
+    // of M = Ms L((h + alpha M) / a) (a contraction for alpha Ms L' < 1, which
+    // the clamps keep), by Newton's method on the table's own curve so that
+    // Mirr = Man to rounding.
+    void rest_at(double h) noexcept SONORA_RT {
+        double m = 0.0;
+        for (int i = 0; i < 24; ++i) {
+            double l, dl;
+            table_.eval((h + p_.alpha * m) * inv_a_, l, dl);
+            const double f = p_.ms * l - m;
+            const double df = p_.ms * inv_a_ * dl * p_.alpha - 1.0;
+            const double step = f / df;
+            m -= step;
+            if (std::fabs(step) < 1e-15) break;
+        }
+        m_ = m;
+        h_ = h;
+    }
     // The algebraic form's state from (H, M). Reached from reset() and
     // tick_with(), both real-time.
     void sync() noexcept SONORA_RT {
@@ -333,7 +364,7 @@ private:
     LangevinTable table_;
     double inv_a_ = 1.0, inv_k_ = 1.0, inv_sub_h_ = 1.0;
     std::uint32_t max_substeps_ = kMaxSubsteps;
-    double m_ = 0.0, h_ = 0.0;
+    double m_ = 0.0, h_ = 0.0, rest_h_ = 0.0;
     // The algebraic form's state: the effective field, Man, its slope and
     // Mirr there, and 1 / (1 - alpha dM/dHe) at the end of the last step
     // (dHe/dH, the next step's guess).
