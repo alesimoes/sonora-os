@@ -17,7 +17,6 @@ bool HumSynth::prepare() {
 }
 
 void HumSynth::reset() noexcept {
-    for (auto& t : table_) std::fill(t.begin(), t.end(), 0.0);
     cur_ = 0;
     nxt_ = 1;
     left_ = ramp_ = 0;
@@ -61,6 +60,9 @@ bool HumSynth::build_step() noexcept {
         return true;
     }
     stage_ = 0;
+    // The first table fades in from silence: the one it fades from is zeroed now,
+    // not at reset(), which may run on the audio thread.
+    if (!active_) std::fill(table_[cur_].begin(), table_[cur_].end(), 0.0);
     nxt_ = free_slot;
     ramp_ = pend_ramp_;
     left_ = ramp_;

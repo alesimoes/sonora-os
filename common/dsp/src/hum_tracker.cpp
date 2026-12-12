@@ -106,9 +106,11 @@ void HumTracker::reset(double nominal_hz) noexcept {
             gain_[c][n] = 0.0;
             seen_[c][n] = 0;
         }
-        std::fill(ring_x_[c].begin(), ring_x_[c].end(), 0.0f);
     }
-    std::fill(ring_ph_.begin(), ring_ph_.end(), 0.0);
+    // The rings are not cleared: nothing reads a sample the new run has not
+    // written (the first, partial cycle is dropped and a cycle is analysed
+    // only once it is whole), and a reset on the audio thread, at a Mains
+    // change, stays a few hundred stores instead of clearing about 0.5 MB.
 }
 
 double HumTracker::phase_error() const noexcept { return std::sqrt(sig2_); }

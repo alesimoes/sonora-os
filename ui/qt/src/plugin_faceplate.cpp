@@ -33,6 +33,8 @@ std::vector<Faceplate> build() {
         {"tape", "tape", "AS Tape", "AS Tape", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality", "voicing"}},
         {"echo", "delay", "AS Echo", "AS Echo",
          {"sync", "time_l", "note_l", "link", "time_r", "note_r", "tempo", "feedback", "pingpong", "hpf", "lpf", "mix"}},
+        {"dehum", "dehum", "AS De-Hum", "AS De-Hum",
+         {"mains", "top", "depth", "width", "adapt", "taper", "mode", "hold", "learn", "listen"}},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};

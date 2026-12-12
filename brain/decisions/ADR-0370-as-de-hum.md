@@ -107,6 +107,39 @@ cap (the plan's fallback of 4 kHz and Notch above was not used).
 - The loop's stability margin in the kick is narrow (above); a regression test
   holds it over job schedules, but a new tracker change must rerun it.
 
+## Deviations from the plan's bars and scope (all of them)
+
+- Guitar under the hum: the plan's bar was 30 dB at every harmonic; the worst
+  harmonic reads 14.1 dB (60 Hz) and 28.4 dB (50 Hz) with a -40 dBFS guitar,
+  the other harmonics 30 to 33 dB (above 4 kHz 30.7 to 32.6). The low
+  harmonics under notes are protected by the confidence gate on purpose.
+  Bars: see `quality.json`.
+- Loud guitar: with the guitar at -18 dBFS peak (12 dB over the hum's
+  fundamental) the 60 Hz case is worse than no removal at its worst harmonic
+  (-7.3 dB at n=11: the guitar's partial leaks into the template; median
+  7.9 dB, above 4 kHz 0.4 dB). This is the limit of the design and is reported,
+  not hidden; the bar is the measured figure (-10 / -1.5 dB). A hum 12 dB under
+  the playing is outside what Track can take out without taking the notes.
+- Pick attacks with the hum in: (output - clean guitar) over -5 to +30 ms is
+  -22.6 dB re the attack peak (plan: -50 dB). With no hum the attacks are
+  untouched to the bit.
+- Notch with no hum is not a null: -14 dB RMS of (out - in) re in (a resonator
+  bank rings on the guitar); Track's null is exact (-6000 dB, bar -100).
+- Auto removes as well as finds: median reduction over 4 to 6 s of 36.9 dB
+  (60 Hz) and 33.6 dB (50 Hz).
+- Drift: the plan asked for a 6 dB gap at most between static and drifting;
+  the gap is 1.4 dB (60 Hz) and 3.0 dB (50 Hz) hum alone, 8 to 9 dB under a
+  guitar (60 Hz: 14.1 against 30.4).
+- Notch: under 30 dB (22.2 dB static at the 32nd harmonic, 17.4 dB drifting
+  50 Hz) and capped at 32 harmonics for class B.
+- Eco and Quality tiers were not built: Track meets class B at one setting.
+- The test signal is synthetic (no hum-containing recording is in the
+  repository); `SONORA_DEHUM_WAV` reads one.
+- A Mains change resets the finder in one block; the tracker rings and the
+  synth tables are no longer cleared there (nothing reads them before they are
+  rewritten), leaving a few hundred stores.
+- No preset store exists for native plugins, so no presets are shipped.
+
 ## Unverified
 
 Faceplate editor (the lamp, 7-segment f0 readout and comb window are not

@@ -55,6 +55,7 @@ struct Case {
     const char* bar;  // quality.json key under "dehum.reduction"
     double mains;
     double t0, t1;
+    double guitar_dbfs = -40.0;
 };
 
 void report(Suite& s, const std::string& label, const Reduction& r, const std::string& bar_key, bool lower_is_ok_high) {
@@ -77,7 +78,7 @@ Reduction run_case(Suite& s, const Case& c, bool notch) {
     sp.f0_end = c.f0_end;
     sp.guitar = c.guitar;
     sp.hum_dbfs = c.hum_dbfs;
-    sp.guitar_dbfs = -40.0;
+    sp.guitar_dbfs = c.guitar_dbfs;
     sp.ramp_len = 10.0;  // the drift cases run at 0.1 Hz/s
     sp.seconds = 12.0;
     const humtest::Signal sig = humtest::make(sp);
@@ -117,7 +118,13 @@ void auto_choice(Suite& s) {
         s.check_le(label, std::fabs(est - f0), s.bar("dehum.auto_f0_error_hz"), "Hz");
         s.check_le(std::string("Auto on ") + std::to_string(static_cast<int>(f0)) + " Hz hum: lamp at 3 s is locked or locking",
                    2.0 - snap.meters[dehum::kMeterStatus], 1.0, "state (0 = searching)");
-        measure::render(*p, tail);
+        const Chans rest = measure::render(*p, tail);
+        // Auto removes, not only finds: the reduction over 4 to 6 s.
+        std::vector<float> whole(head[0].size(), 0.0f);
+        whole.insert(whole.end(), rest[0].begin(), rest[0].end());
+        const Reduction red = measure_reduction(sig, whole, kFs, 4.0, 6.0, f0);
+        std::snprintf(label, sizeof label, "Auto on %.0f Hz hum: median reduction over 4 to 6 s", f0);
+        s.check(label, red.median_db, s.bar("dehum.auto_median_db"), red.median_db >= s.bar("dehum.auto_median_db"), "dB");
     }
 }
 
@@ -161,6 +168,8 @@ void removal(Suite& s) {
         {"50 Hz under a guitar (-40 dBFS)", 50.0, 50.0, true, -30.0, "guitar50", 1.0, 7.0, 11.0},
         {"60 Hz drifting under a guitar (-40 dBFS)", 59.5, 60.5, true, -30.0, "guitar_drift60", 2.0, 5.5, 9.5},
         {"50 Hz drifting under a guitar (-40 dBFS)", 49.5, 50.5, true, -30.0, "guitar_drift50", 1.0, 5.5, 9.5},
+        // A guitar 12 dB over the hum's own level: the case the plan's bar is hardest on.
+        {"60 Hz under a loud guitar (-18 dBFS)", 60.0, 60.0, true, -30.0, "guitar18_60", 2.0, 7.0, 11.0, -18.0},
     };
     for (const Case& c : track_cases) {
         report(s, std::string("Track, ") + c.name, run_case(s, c, false), c.bar, c.guitar);

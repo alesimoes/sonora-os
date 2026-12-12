@@ -83,6 +83,36 @@ void attacks(Suite& s) {
     }
 }
 
+// The same attacks with the hum in: what the pick leaves of the guitar must
+// not be touched by the removal, measured as (output - clean guitar), which
+// holds the hum's remainder too, against the attack's peak.
+void attacks_with_hum(Suite& s) {
+    humtest::Spec sp;
+    sp.seconds = 12.0;
+    sp.guitar_dbfs = -20.0;
+    const humtest::Signal sig = humtest::make(sp);
+    auto p = make_prepared(s, {{"mains", 2.0f}, {"depth", 40.0f}});
+    const Chans y = measure::render(*p, to_chans(sig));
+    double worst = -300.0;
+    int count = 0;
+    for (double t : sig.onsets) {
+        if (t < 4.0) continue;
+        const auto a = static_cast<std::size_t>((t - 0.005) * kFs), b = static_cast<std::size_t>((t + 0.03) * kFs);
+        if (b >= sig.size()) continue;
+        double num = 0.0, pk = 0.0;
+        for (std::size_t i = a; i < b; ++i) {
+            const double d = static_cast<double>(y[0][i]) - sig.guitar[i];
+            num += d * d;
+            pk = std::max(pk, std::fabs(sig.guitar[i]));
+        }
+        worst = std::max(worst, db(std::sqrt(num / static_cast<double>(b - a)) / std::max(pk, 1e-9)));
+        ++count;
+    }
+    char note[96];
+    std::snprintf(note, sizeof note, "%d attacks with 60 Hz hum at -30 dBFS, depth 40 dB, -5..+30 ms", count);
+    s.check_le("Track, pick attacks with hum: (out - clean guitar) re attack peak", worst, s.bar("dehum.attack_hum_db"), "dB", note);
+}
+
 // No hum on the input: nothing may come out that was not put in, at the
 // default and at the deepest setting; silence stays silent to the bit; depth
 // 0 is the input.
@@ -115,6 +145,19 @@ void null_and_silence(Suite& s) {
         double worst = 0.0;
         for (const auto& ch : z) for (float v : ch) worst = std::max(worst, std::fabs(static_cast<double>(v)));
         s.check_le("Track, silence in: largest output sample", worst, 0.0, "abs");
+    }
+    for (float depth : {30.0f, 60.0f}) {
+        auto p = make_prepared(s, {{"mains", 2.0f}, {"depth", depth}, {"mode", 1.0f}});
+        const Chans y = measure::render(*p, x);
+        double num = 0.0, den = 0.0;
+        for (std::size_t i = 0; i < sig.size(); ++i) {
+            const double d = static_cast<double>(y[0][i]) - x[0][i];
+            num += d * d;
+            den += static_cast<double>(x[0][i]) * x[0][i];
+        }
+        char label[128];
+        std::snprintf(label, sizeof label, "Notch, no hum, depth %.0f dB: RMS of (out - in) re in", depth);
+        s.check_le(label, db(std::sqrt(num / den)), s.bar("dehum.notch_null_db"), "dB", "a bank of resonators is not an exact null");
     }
     {
         // Depth 0 removes nothing: the output is the input, bit for bit, hum or not.
@@ -199,6 +242,7 @@ void preservation(Suite& s) {
     zero_latency(s);
     sustained_notes(s);
     attacks(s);
+    attacks_with_hum(s);
     null_and_silence(s);
     top_and_listen(s);
 }

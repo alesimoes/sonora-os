@@ -119,7 +119,7 @@
     },
     {
       "topic": "Limits",
-      "text": "A note that sits on a harmonic is protected rather than removed, so the lowest harmonics under a bass are reduced less. Measured figures are in ADR-0370."
+      "text": "A note that sits on a harmonic is protected rather than removed, so the lowest harmonics under a bass are reduced less; a sustained pure tone exactly on a mains harmonic, with no other sound around it, is taken as hum and removed. Notch mode reaches its first 32 harmonics and the Top marker shows that reach. Measured figures are in ADR-0370."
     }
   ]
 }

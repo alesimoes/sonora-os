@@ -114,7 +114,7 @@
     },
     {
       "topic": "Limits",
-      "text": "A note that sits on a harmonic is protected rather than removed, so the lowest harmonics under a bass are reduced less. Measured figures are in ADR-0370."
+      "text": "Uma nota sobre um harmônico é protegida e não removida, então os harmônicos mais baixos sob um baixo são reduzidos menos; um tom puro sustentado exatamente sobre um harmônico da rede, sem outro som ao redor, é tomado como zumbido e removido. O modo Notch alcança seus 32 primeiros harmônicos e o marcador Top mostra esse alcance. Os números medidos estão na ADR-0370."
     }
   ],
   "circuit_caption": "",

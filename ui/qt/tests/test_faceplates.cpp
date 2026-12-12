@@ -53,6 +53,7 @@ int choosing() {
     CHECK(std::string(faceplate_for(facecat::passiveeq())->kind) == "aurea");
     CHECK(std::string(faceplate_for(facecat::tape())->kind) == "tape");
     CHECK(std::string(faceplate_for(facecat::echo())->kind) == "echo");
+    CHECK(std::string(faceplate_for(facecat::dehum())->kind) == "dehum");
     // A format whose id is not the URI: the vendor and the name decide.
     api::PluginInfo vst = facecat::fet();
     vst.id = "ABCDEF0123456789";
@@ -351,6 +352,18 @@ int panel() {
     return 0;
 }
 
+// AS De-Hum: the panel draws the lamp, the readout and the comb window.
+int dehum_panel() {
+    ClarityRig r(1, {facecat::dehum()});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    CHECK(r.inserts.panelFaceplate() == k("dehum"));
+    CHECK(named(r.root, k("faceplate_dehum")) != nullptr);
+    CHECK(named(r.root, k("dehumLamp")) != nullptr && named(r.root, k("dehumReadout")) != nullptr);
+    CHECK(named(r.root, k("dehumTop")) != nullptr && named(r.root, k("dehumLearn")) != nullptr);
+    return 0;
+}
+
 // AS Echo: the tape echo's own panel carries every parameter of the delay,
 // SYNC flips the parameter and a knob answers a drag.
 int echo_panel() {
@@ -432,7 +445,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || echo_panel() || tape_panel()) return 1;
+    if (panel() || echo_panel() || tape_panel() || dehum_panel()) return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }

@@ -158,6 +158,16 @@ inline api::PluginInfo echo() {
                  false);
 }
 
+inline api::PluginInfo dehum() {
+    return entry("dehum", "AS De-Hum",
+                 {choice("mains", "Mains", {"auto", "50 Hz", "60 Hz"}, "Mains"), knob("top", "Top", 1000.0f, 8000.0f, 8000.0f, "Hz", "Removal"),
+                  knob("depth", "Depth", 0.0f, 60.0f, 30.0f, "dB", "Removal"), knob("width", "Width", 0.5f, 8.0f, 2.0f, "Hz", "Removal"),
+                  knob("adapt", "Adapt", 0.3f, 10.0f, 2.0f, "s", "Control"), knob("taper", "Taper", 0.0f, 12.0f, 0.0f, "dB", "Removal"),
+                  choice("mode", "Mode", {"track", "notch"}, "Mains"), toggle("hold", "Hold", 0.0f, "Control"),
+                  toggle("learn", "Learn", 0.0f, "Control"), toggle("listen", "Listen", 0.0f, "Control")},
+                 false);
+}
+
 // The catalog entry of a rack faceplate's processor, from the faceplate's
 // own table: a parameter per control, of the control's kind. The ranges are
 // placeholders (0 to 1); the keys, the kinds and the choices' labels are the

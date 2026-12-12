@@ -210,6 +210,8 @@ int test_removal_to_8_khz_static_and_drifting() {
         const double red = min_reduction(s, y, fs, sp.seconds - 4.5, sp.seconds - 0.5, n);
         std::fprintf(stderr, "  hum %.1f-%.1f Hz: %d harmonics, minimum reduction %.1f dB\n", c.a, c.b, n, red);
         CHECK(red >= c.bar);
+        // The lock itself: f0 within 0.01 Hz of the mains at the end of a drift.
+        CHECK_LE(std::fabs(r.tr.f0() - s.f0[s.size() - 1]), 0.01, "f0 error at the end of the run, Hz");
     }
     return 0;
 }
