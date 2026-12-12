@@ -119,4 +119,3 @@ inline bool body_drawn(const Rig& r, double x0, double x1) {
     }
     return false;
 }
-
