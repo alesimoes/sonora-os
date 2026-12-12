@@ -8,6 +8,7 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <algorithm>
 #include <cstdio>
 
 #include "peak_source.h"
@@ -143,12 +144,14 @@ int main(int argc, char** argv) {
     CHECK(zoom.timeline_content == 1 && zoom.wave_rebuilds == 1 && zoom.ruler_content == 2);
 
     // Idle: 100 turns of the event loop rebuild nothing and draw no frame.
+    // (ensurePolished() calls updatePolish() whether or not anything is
+    // dirty, so the polish count itself is not the measure; rebuilds are.)
     polish();
     t0 = now();
     for (int i = 0; i < 100; ++i) polish();
     const Tally idle = since(t0);
     print("idle, 100 turns", idle);
-    CHECK(idle.polishes == 0 && idle.rebuilds == 0 && idle.frames == 0);
+    CHECK(idle.rebuilds == 0 && idle.wave_columns == 0 && idle.frames == 0);
 
     // A drag of ten moves: at most a rebuild a move, plus press and release;
     // the rulers never.

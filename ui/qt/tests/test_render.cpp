@@ -253,11 +253,17 @@ int main(int argc, char** argv) {
         s.peaksReady();
         shot = w.grabWindow();
         CHECK(is(shot, 200, line_y, region_body(palette)));
-        // Coarser than 4 frames a pixel: the overview again.
+        // Coarser than 4 frames a pixel, up to 64: the samples' min/max
+        // (ADR-0377 §5), a line at 0.5, not the flat overview.
         half.loaded = true;
         s.controller().zoom_by(8.0, 0);
         s.setViewport(400, 100);
         CHECK(!s.sampleView());
+        shot = w.grabWindow();
+        CHECK(is(shot, 200, under, region_body(palette)));
+        // Coarser than 64 frames a pixel: the overview again.
+        s.controller().zoom_by(16.0, 0);
+        s.setViewport(400, 100);
         shot = w.grabWindow();
         CHECK(is(shot, 200, under, region_wave(palette)));
     }
