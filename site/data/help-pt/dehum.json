@@ -1,0 +1,122 @@
+{
+  "title": "AS De-Hum removedor de zumbido de rede",
+  "tagline": "Encontra o zumbido de 50 ou 60 Hz e todos os harmônicos no sinal e o retira, sem tocar nas notas.",
+  "what": "Um removedor de zumbido para guitarras, amplificadores e gravações antigas. Ele encontra a frequência da rede no sinal, aprende a forma do zumbido (cada harmônico até 8 kHz, com nível e fase próprios) e a subtrai sem atraso. O modo Track acompanha um zumbido que varia e deixa em paz uma nota próxima de um harmônico; o modo Notch é um banco de filtros estreitos nos harmônicos.",
+  "when": [
+    "Zumbido sob uma guitarra ou baixo gravados perto de uma fonte.",
+    "Um loop de terra que soma 50 ou 60 Hz e harmônicos a uma gravação de linha.",
+    "Limpar uma transferência antiga antes do resto da cadeia."
+  ],
+  "how_to": [
+    "Deixe Mains em Auto, ou ajuste 50 ou 60 se souber a rede.",
+    "Toque a faixa; a lâmpada acende quando o zumbido é achado e o visor mostra sua frequência.",
+    "Aumente Depth até o zumbido sumir; com Listen ligado você ouve só o que é retirado.",
+    "Se o zumbido mudar, aperte Learn para reaprender rápido."
+  ],
+  "controls": [
+    {
+      "key": "mains",
+      "label": "Mains",
+      "range": "Auto, 50 Hz, 60 Hz",
+      "default": "Auto",
+      "what": "Qual família de harmônicos procurar. Auto tenta as duas e fica com a vencedora clara.",
+      "tips": "Changing it starts the search again."
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 dB to 60 dB",
+      "default": "30 dB",
+      "what": "Quanto o zumbido é reduzido.",
+      "tips": "Above about 45 dB a hum that moves quickly can leave a trace."
+    },
+    {
+      "key": "top",
+      "label": "Top",
+      "range": "1 kHz to 8 kHz",
+      "default": "8 kHz",
+      "what": "A maior frequência tocada. Harmônicos acima ficam como estão.",
+      "tips": "Notch mode works up to its first 32 harmonics."
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0.5 Hz to 8 Hz",
+      "default": "2 Hz",
+      "what": "Só no modo Notch: a largura de cada filtro.",
+      "tips": "A wider notch follows drift better and takes more of the music with it."
+    },
+    {
+      "key": "adapt",
+      "label": "Adapt",
+      "range": "0.3 s to 10 s",
+      "default": "2 s",
+      "what": "Com que rapidez o zumbido aprendido acompanha uma mudança.",
+      "tips": "Slow keeps the notes safer; fast follows a buzz that changes."
+    },
+    {
+      "key": "taper",
+      "label": "Taper",
+      "range": "0 to 12 dB per octave",
+      "default": "0",
+      "what": "Retira menos dos harmônicos acima de 2 kHz, para manter o topo do som.",
+      "tips": ""
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "Track, Notch",
+      "default": "Track",
+      "what": "Track subtrai o zumbido aprendido. Notch filtra os harmônicos.",
+      "tips": ""
+    },
+    {
+      "key": "hold",
+      "label": "Hold",
+      "range": "off, on",
+      "default": "off",
+      "what": "Para de aprender e mantém o zumbido como está.",
+      "tips": "Use it over a passage with no hum-free gaps."
+    },
+    {
+      "key": "learn",
+      "label": "Learn",
+      "range": "button",
+      "default": "off",
+      "what": "Reaprende o zumbido por três segundos, quatro vezes mais rápido.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Toca só o que está sendo retirado.",
+      "tips": "Notes in it mean Depth or Adapt are too high."
+    },
+    {
+      "key": "bypass",
+      "label": "Bypass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Passa o sinal intacto; não há latência, então o bypass é exato.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Each cycle of the mains is resampled onto a fixed phase grid and one FFT gives every harmonic's amplitude and phase. They are averaged into a template, robust against picks and notes; a Kalman filter follows the hum's phase and a table built from the template is subtracted at that phase."
+    },
+    {
+      "topic": "Latency",
+      "text": "Zero. The analysis only decides what to subtract; the audio path is one table read a sample."
+    },
+    {
+      "topic": "Limits",
+      "text": "A note that sits on a harmonic is protected rather than removed, so the lowest harmonics under a bass are reduced less. Measured figures are in ADR-0370."
+    }
+  ],
+  "circuit_caption": "",
+  "family": "Utilitário"
+}

@@ -28,6 +28,7 @@
 #include "sonora/native/chorus.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
+#include "sonora/native/dehum.h"
 #include "sonora/native/delay.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/fet.h"
@@ -80,6 +81,7 @@ std::vector<Entry> zero_latency_processors() {
         {"chorus", [] { return make_chorus(); }},
         {"compressor", [] { return make_compressor(); }},
         {"deesser", [] { return make_deesser(); }},
+        {"dehum", [] { return make_dehum(); }},
         {"delay", [] { return make_delay(); }},
         {"eq", [] { return make_eq(); }},
         {"fet", [] { return make_fet(); }},
