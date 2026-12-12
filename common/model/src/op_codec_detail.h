@@ -24,6 +24,7 @@
 #include "midi_json.h"
 #include "sonora/json/json.h"
 #include "sonora/model/op_codec.h"
+#include "track_filters_io.h"
 
 namespace sonora::model::codec {
 
@@ -514,6 +515,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    when it records from an interface other than the clock master.
 // 27 (ADR-0355, the click strip): the settings carry "click" when the strip
 //    is not the default.
-constexpr std::int64_t kWindowFormat = 27;
+// 28 (ADR-0371, strip filters): a track mix carries "filters" when its
+//    high-pass or low-pass is not the default.
+constexpr std::int64_t kWindowFormat = 28;
 
 }  // namespace sonora::model::codec

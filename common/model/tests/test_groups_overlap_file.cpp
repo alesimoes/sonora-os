@@ -53,7 +53,7 @@ std::string edit(const std::string& text, const std::string& from, const std::st
 const std::string kVersion30 = "\"sonora_session\": 30,";
 const std::string kVersion31 = "\"sonora_session\": 31,";
 // What a save writes since format 33 (ADR-0355), which adds nothing here.
-const std::string kVersion33 = "\"sonora_session\": 33,";
+const std::string kVersion33 = "\"sonora_session\": 35,";
 // Vox (Lead Vox, Piano) takes in Keys, which Keys+Bass already holds.
 const std::string kVox = "\"members\": [3, 49],";
 const std::string kVoxOverlap = "\"members\": [3, 4, 49],";
@@ -76,7 +76,7 @@ int test_v30_opens_unchanged() {
     // The writer did not change: only the version moves.
     std::string out, error;
     CHECK(serialize(l.snapshot, WriteInfo{l.written_by, l.save_generation}, out, error));
-    CHECK(kFormatVersion == 33);
+    CHECK(kFormatVersion == 35);
     CHECK(out == edit(v30, kVersion30, kVersion33));
     return 0;
 }

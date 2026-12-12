@@ -448,7 +448,12 @@ namespace sonora::api {
 // 122 (ADR-0367, inserts that widen a mono track): PluginInfo::widen, after
 //   the layout, and state layout 15, TrackFlag kTrackStereoOut. A peer of
 //   another version is refused at Hello. No session or window format change.
-constexpr uint32_t kProtocolVersion = 122;
+// 123 (ADR-0371, strip filters): a track mix carries `filters`, its
+//   high-pass and low-pass (api/track_filters.h), in SetMix, AddTrack and the
+//   undo window when not the default (window format 28, session format 35),
+//   and the interface commands track.hpf.toggle and track.lpf.toggle flip
+//   them. A peer of 122 or lower refuses the key, so it is refused at Hello.
+constexpr uint32_t kProtocolVersion = 123;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

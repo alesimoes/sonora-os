@@ -234,7 +234,7 @@ Rectangle {
     Column {
         id: top
         // The selector's list drops over the inserts below.
-        z: autoMode.open ? 100 : 0
+        z: autoMode.open || filtersRow.popoverOpen ? 100 : 0
         anchors { left: parent.left; right: parent.right; top: parent.top; topMargin: Theme.space2 }
         spacing: Theme.space2
 
@@ -372,6 +372,21 @@ Rectangle {
             mixer: strip.mixer
             track: strip.track
             mode: strip.automationMode
+        }
+        // HPF / LPF, just above the inserts (ADR-0371); knobs on a wide
+        // strip, the two switches and a right-click popover otherwise.
+        StripFilters {
+            id: filtersRow
+            visible: !strip.isBus
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * Theme.space2
+            filters: typeof trackFilters !== "undefined" ? trackFilters : null
+            track: strip.track
+            narrow: strip.width < Theme.stripWide
+        }
+        Item {
+            visible: strip.isBus && typeof trackFilters !== "undefined" && trackFilters !== null
+            width: 1; height: 36
         }
     }
 

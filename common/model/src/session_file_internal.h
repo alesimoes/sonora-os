@@ -17,6 +17,7 @@
 #include "click_bus_codec.h"
 #include "midi_json.h"
 #include "session_migrations.h"
+#include "track_filters_io.h"
 #include "sonora/json/json.h"
 #include "sonora/model/musical_map.h"
 #include "sonora/sha256.h"

@@ -155,7 +155,7 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
                                "gain_db", "pan", "mute", "solo", "solo_safe", "track_punch",
                                "active_playlist", "inserts", "sends", "output", "automation",
                                "automation_mode", "playlists"},
-                              {"record_safe", "input_unit"});
+                              {"record_safe", "input_unit", "filters"});
         } else if (midi) {
             keys_ok = rd.keys(v, p,
                               {"id", "kind", "name", "colour", "midi_input", "midi_output",
@@ -236,6 +236,19 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
             if (!m.record_safe) {
                 return rd.fail(*v.find("record_safe"), p + ".record_safe",
                                "is written only when the track is record-safe");
+            }
+        }
+        // Written only when not the default (ADR-0371), so a file has one way
+        // to say both out.
+        if (audio && v.find("filters") != nullptr) {
+            const Value& fv = *v.find("filters");
+            std::string at;
+            const std::string why = detail::read_track_filters(fv, m.filters, at);
+            if (!why.empty()) {
+                return rd.fail(fv, p + ".filters" + (at.empty() ? "" : "." + at), why);
+            }
+            if (m.filters.is_default()) {
+                return rd.fail(fv, p + ".filters", "is written only when not the default");
             }
         }
         if (!midi && !rd.choice(v, p, "automation_mode", kAutomationModes, m.automation)) {

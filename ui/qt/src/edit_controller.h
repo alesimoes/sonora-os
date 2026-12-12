@@ -1023,6 +1023,12 @@ public:
     // Record Safe (TrackMix::record_safe, ADR-0245): the engine refuses to
     // arm the track. Refused on a MIDI or instrument track.
     bool toggle_record_safe(int track, std::string& why);
+    // The strip filters (TrackMix::filters, ADR-0371, edit_track_filters.cpp):
+    // a track's values, a whole set clamped into range, one switched in or
+    // out. Refused on a MIDI or instrument track.
+    bool track_filters(int track, model::TrackFilters& out, std::string& why) const;
+    bool set_track_filters(int track, const model::TrackFilters& filters, std::string& why);
+    bool toggle_track_filter(int track, bool high_pass, std::string& why);
     // Off, Read, Touch, Latch, Write, Trim (Touch/Trim), Write/Trim and
     // round to Off: the selector's order. Pro Tools' own order is unverified
     // (brain/research/protools-logic-key-bindings.md has no automation modes).

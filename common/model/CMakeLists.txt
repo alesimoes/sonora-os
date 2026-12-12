@@ -73,6 +73,9 @@ set(SONORA_MODEL_SOURCES
   src/session_file_paths.cpp
   src/session_file_groups.cpp
   src/session_file_record_safe.cpp
+  src/session_file_filters.cpp
+  src/track_filters.cpp
+  src/track_filters_io.cpp
   src/session_file_input_unit.cpp
   src/session_file_click.cpp
   src/click_bus.cpp
@@ -170,6 +173,12 @@ add_test(NAME model_insert_key COMMAND test_model_insert_key)
 add_executable(test_model_record_safe tests/test_record_safe.cpp)
 target_link_libraries(test_model_record_safe PRIVATE sonora_model_audited)
 add_test(NAME model_record_safe COMMAND test_model_record_safe)
+# The strip filters (ADR-0371).
+add_executable(test_model_track_filters tests/test_track_filters.cpp)
+target_link_libraries(test_model_track_filters PRIVATE sonora_model_audited)
+target_compile_definitions(test_model_track_filters PRIVATE
+  SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+add_test(NAME model_track_filters COMMAND test_model_track_filters)
 # The session key and the tuners that follow it (ADR-0247).
 add_executable(test_model_session_key tests/test_session_key.cpp)
 target_link_libraries(test_model_session_key PRIVATE sonora_model_audited)

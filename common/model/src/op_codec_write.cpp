@@ -114,6 +114,7 @@ Value mix_value(const TrackMix& m) {
     v.set("automation", name_of(kAutomationModes, m.automation));
     v.set("track_punch", Value::boolean(m.track_punch));
     v.set("record_safe", Value::boolean(m.record_safe));
+    if (!m.filters.is_default()) v.set("filters", detail::track_filters_value(m.filters));
     return v;
 }
 

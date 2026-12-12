@@ -239,7 +239,8 @@ bool TrackMix::operator==(const TrackMix& o) const {
            gain_db == o.gain_db && pan == o.pan && mute == o.mute &&
            solo == o.solo && solo_safe == o.solo_safe && midi == o.midi &&
            automation == o.automation && track_punch == o.track_punch &&
-           record_safe == o.record_safe && input_unit == o.input_unit;
+           record_safe == o.record_safe && input_unit == o.input_unit &&
+           filters == o.filters;
 }
 
 const Source* SourcePool::find(Id id) const {
@@ -1262,6 +1263,20 @@ std::string mix_problem(const TrackMix& m, TrackKind kind, std::uint16_t track_c
     if (kind != TrackKind::Audio && m.record_safe) {
         where = "record_safe";
         return "only an audio track records, so only one can be record-safe";
+    }
+    // v1 filters an audio track's source (ADR-0371); an instrument's own
+    // output is a follow-up.
+    if (kind != TrackKind::Audio && !m.filters.is_default()) {
+        where = "filters";
+        return "only an audio track has the strip filters";
+    }
+    if (kind == TrackKind::Audio) {
+        std::string at;
+        why = track_filters_problem(m.filters, at);
+        if (!why.empty()) {
+            where = "filters." + at;
+            return why;
+        }
     }
     if (!m.input_unit.empty()) {
         where = "input_unit";

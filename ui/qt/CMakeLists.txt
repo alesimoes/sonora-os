@@ -97,6 +97,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
+  src/edit_track_filters.cpp
   src/edit_tracks.cpp src/edit_tracks_new.cpp src/new_tracks_spec.h src/new_tracks_spec.cpp
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
@@ -248,6 +249,7 @@ endif()
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
+  src/track_filter_model.h src/track_filter_model.cpp
   src/mix_vcas.cpp
   src/mix_groups.cpp
   src/mix_hold.cpp
@@ -393,6 +395,8 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/LedBarMeter.qml qml/loudness/LedFigure.qml qml/loudness/LoudnessHistogramView.qml
   qml/loudness/LoudnessMonitorWindow.qml qml/loudness/MonitorBinding.qml
   qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
+# The strip filters' row (ADR-0371).
+list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
@@ -1040,6 +1044,13 @@ add_executable(test_ui_widened_strip tests/test_widened_strip.cpp)
 target_link_libraries(test_ui_widened_strip PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_widened_strip COMMAND test_ui_widened_strip)
 set_tests_properties(ui_widened_strip PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The strip filters (ADR-0371): the model to the engine, the commands, and
+# StripFilters.qml's switch, knob and narrow popover.
+add_executable(test_ui_strip_filters tests/test_strip_filters.cpp)
+target_link_libraries(test_ui_strip_filters PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_strip_filters COMMAND test_ui_strip_filters)
+set_tests_properties(ui_strip_filters PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_aux_inserts tests/test_aux_inserts.cpp)
 target_link_libraries(test_ui_aux_inserts PRIVATE sonora_ui_qt Qt6::Test)

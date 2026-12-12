@@ -142,6 +142,16 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
         return ctl_.toggle_record_safe(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
     });
 
+    // TrackMix::filters (ADR-0371): the target's, or the selected track's.
+    simple("track.hpf.toggle", [this](const CommandContext& ctx, Why& why) {
+        return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.selection().track,
+                                        true, why);
+    });
+    simple("track.lpf.toggle", [this](const CommandContext& ctx, Why& why) {
+        return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.selection().track,
+                                        false, why);
+    });
+
     simple("track.step_automation_mode", [this](const CommandContext& ctx, Why& why) {
         return ctl_.step_automation_mode(ctx.has_target() ? ctx.target : ctl_.selection().track,
                                          why);

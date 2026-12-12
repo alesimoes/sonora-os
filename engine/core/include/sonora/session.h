@@ -15,6 +15,7 @@
 #include "sonora/disk_thread.h"
 #include "sonora/edge_ramp.h"
 #include "sonora/dsp/meter.h"
+#include "sonora/dsp/track_filter_bank.h"
 #include "sonora/fade_curve.h"
 #include "sonora/graph_schedule.h"
 #include "sonora/chain_runner.h"
@@ -901,8 +902,14 @@ private:
                          uint32_t n, float* const out[2]) noexcept SONORA_RT;
     void render_segment(const PlaybackPlan& plan, const PlanSegment& seg, uint64_t from,
                         uint32_t n, float* const out[2]) noexcept SONORA_RT;
-    // Steps 1-2 of the monitor-bus plan into `out`; true when it is stereo.
+    // Steps 1-2 of the monitor-bus plan into `out`, then the strip filters
+    // (ADR-0371, track_filter_hook.cpp); true when it is stereo.
     bool render_source(const PlaybackPlan& plan, const PlanNode& node,
+                       const backend::AudioBlock& block, uint32_t offset, uint32_t n,
+                       bool rolling, bool recording, uint64_t from,
+                       float* const out[2]) noexcept SONORA_RT;
+    // Steps 1-2 alone: the input or the playback, before the filters.
+    bool render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
                        const backend::AudioBlock& block, uint32_t offset, uint32_t n,
                        bool rolling, bool recording, uint64_t from,
                        float* const out[2]) noexcept SONORA_RT;
@@ -922,6 +929,7 @@ private:
         uint8_t touched = 0;   // Track::touched()
         float trim = 1.0f;     // Track::trim()
         float vca = 1.0f;      // Track::vca_gain()
+        uint64_t filters = 0;  // Track::filters() (ADR-0371)
     };
     TrackMixView mix_view(const PlaybackPlan& plan, std::size_t e) const noexcept SONORA_RT;
     // What a released parameter p with no lane returns to: the static from
@@ -1397,6 +1405,16 @@ private:
     // Per engine track, from the playing plan: a mono track whose chain an
     // insert widened (ADR-0367), panned as a stereo one (pans_stereo()).
     std::unique_ptr<uint8_t[]> track_wide_;
+    // The strip filters (ADR-0371): one bank per engine track, sized and
+    // set to the rate here, and the document track each last filtered: a
+    // row that now plays another track starts from that track's settings
+    // with clear state, never with the last one's ring.
+    std::unique_ptr<dsp::TrackFilterBank[]> track_filters_;
+    static constexpr uint64_t kNoFilterOwner = ~uint64_t{0};
+    std::unique_ptr<uint64_t[]> filter_owner_;
+    std::unique_ptr<uint8_t[]> filter_channels_;
+    void filter_source(const PlaybackPlan& plan, uint32_t e, bool stereo, float* const out[2],
+                       uint32_t n) noexcept SONORA_RT;
     uint64_t expected_playhead_ = 0;
     bool reseek_ = true;
     uint32_t block_frames_ = 0;              // the whole block, for ramps

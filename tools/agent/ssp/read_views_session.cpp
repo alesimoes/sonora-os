@@ -87,7 +87,7 @@ json::Value track_line(const json::Value& t, const Membership& who) {
     const std::int64_t channels = number_of(t.find("channels"), 0);
     if (channels > 0) out.set("layout", text(channels == 2 ? "stereo" : "mono"));
     copy_keys(t, out, {"input", "input_unit", "monitor", "mute", "solo", "solo_safe",
-                       "record_safe", "track_punch", "automation_mode"});
+                       "record_safe", "track_punch", "automation_mode", "filters"});
     if (const json::Value* o = t.find("output"))
         out.set("output", text(number_of(o) > 0 ? opaque("bus:", o) : "master"));
     const std::string pl = opaque("pl:", t.find("active_playlist"));

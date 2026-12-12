@@ -26,6 +26,7 @@
 #include "sonora/midi/notes.h"
 #include "sonora/model/click_bus.h"
 #include "sonora/model/session_key.h"
+#include "sonora/model/track_filters.h"
 
 namespace sonora::model {
 
@@ -1013,6 +1014,9 @@ struct TrackMix {
     // an Arm All or a stray arm key never records over a finished take.
     // Audio tracks only; saved and not undoable, like `track_punch`.
     bool record_safe = false;
+    // The strip's high-pass and low-pass (ADR-0371). Audio tracks only;
+    // saved and not undone, like the fader.
+    TrackFilters filters;
     bool operator==(const TrackMix& o) const;
 };
 
