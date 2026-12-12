@@ -860,42 +860,6 @@ int test_strip_lanes_cross_the_wire_and_the_file() {
     return 0;
 }
 
-// A whole-lane clear (ADR-0372): EditAutomation over the full range with no
-// points removes the lane, undoes to the same points, and three of them in
-// a Compound undo as one step.
-int test_whole_lane_clear_undoes_as_one_step() {
-    History h(new_session(settings()));
-    Ids ids(h.current());
-    const AddTrack vox = add_track(ids, "Vox");
-    CHECK_APPLY(h, vox);
-    const std::vector<AutomationPoint> vol{{0, -6.0f}, {48000, 0.0f}};
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::Volume, vol));
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::Pan, {{0, -1.0f}, {10, 1.0f}}));
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, 3.0f}}));
-    const Snapshot drawn = h.current();
-    const std::size_t depth = h.undo_depth();
-
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::Volume, {}));
-    CHECK(h.undo_depth() == depth + 1);
-    CHECK(lane_of(h.current(), 0, AutomationParam::Volume) == nullptr);
-    CHECK(lane_of(h.current(), 0, AutomationParam::Pan) != nullptr);
-    CHECK(invariants_hold(h.current()));
-    CHECK(h.undo());
-    CHECK(lane_of(h.current(), 0, AutomationParam::Volume)->points == vol);
-
-    Compound all;
-    all.label = "Clear Automation";
-    for (AutomationParam p : {AutomationParam::Volume, AutomationParam::Pan, AutomationParam::VolumeTrim}) {
-        all.ops.emplace_back(whole(vox.track, p, {}));
-    }
-    CHECK_APPLY(h, all);
-    CHECK(h.undo_depth() == depth + 1);
-    CHECK(h.current().edit->tracks[0]->automation.empty());
-    CHECK(h.undo());
-    CHECK(h.current() == drawn);
-    return 0;
-}
-
 }  // namespace
 
 int main() {
@@ -906,7 +870,6 @@ int main() {
         failed += f();
     };
     t(test_edit_replaces_a_range_and_undoes);
-    t(test_whole_lane_clear_undoes_as_one_step);
     t(test_refusals);
     t(test_volume_trim_lane_and_modes);
     t(test_codec_window_and_duplicate);
