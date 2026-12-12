@@ -83,15 +83,15 @@ struct Rig {
     void settle() {
         for (int i = 0; i < 8; ++i) shell.tick();
     }
-    model::TrackFilters replica(int t) const {
+    model::TrackFilters replica(int t) {
         const model::Snapshot& s = session.controller().snapshot();
         return s.mix.find(s.edit->tracks[static_cast<std::size_t>(t)]->id)->filters;
     }
-    model::TrackFilters engine_side(int t) const {
+    model::TrackFilters engine_side(int t) {
         const model::Snapshot& s = fake.document();
         return s.mix.find(s.edit->tracks[static_cast<std::size_t>(t)]->id)->filters;
     }
-    QVariantMap row(int t) const { return filters.tracks()[t].toMap(); }
+    QVariantMap row(int t) { return filters.tracks()[t].toMap(); }
 };
 
 QQuickItem* find(QQuickItem* it, const QString& name) {

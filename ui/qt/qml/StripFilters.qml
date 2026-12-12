@@ -29,37 +29,41 @@ Item {
     component Unit: Item {
         id: unit
         required property bool high
-        readonly property bool on: row.info !== null && (high ? row.info.hpOn : row.info.lpOn) === true
-        readonly property bool steep: row.info !== null && (high ? row.info.hpSteep : row.info.lpSteep) === true
-        readonly property real hz: row.info === null ? 0 : (high ? row.info.hpHz : row.info.lpHz)
+        // The row: an inline component does not see the file's ids.
+        required property var owner
+        readonly property bool on: unit.owner.info !== null
+                                   && (high ? unit.owner.info.hpOn : unit.owner.info.lpOn) === true
+        readonly property bool steep: unit.owner.info !== null
+                                      && (high ? unit.owner.info.hpSteep : unit.owner.info.lpSteep) === true
+        readonly property real hz: unit.owner.info === null ? 0 : (high ? unit.owner.info.hpHz : unit.owner.info.lpHz)
         width: 48
-        height: row.rowHeight
+        height: unit.owner.rowHeight
         SButton {
-            objectName: (unit.high ? "stripHpfIn" : "stripLpfIn") + row.track
+            objectName: (unit.high ? "stripHpfIn" : "stripLpfIn") + unit.owner.track
             x: 0; y: 0
             width: 26; height: 16
             fontPx: Theme.textCaption
             text: unit.high ? "HPF" : "LPF"
             active: unit.on
             tip: (unit.high ? "High-pass" : "Low-pass") + (unit.on ? " in" : " out") + ", click to switch"
-            onClicked: row.filters.toggle(row.track, unit.high)
+            onClicked: unit.owner.filters.toggle(unit.owner.track, unit.high)
         }
         SButton {
-            objectName: (unit.high ? "stripHpfSlope" : "stripLpfSlope") + row.track
+            objectName: (unit.high ? "stripHpfSlope" : "stripLpfSlope") + unit.owner.track
             x: 28; y: 0
             width: 20; height: 16
             fontPx: Theme.textCaption
             bold: false
             text: unit.steep ? "24" : "12"
             tip: "Slope, dB per octave"
-            onClicked: row.filters.setSteep(row.track, unit.high, !unit.steep)
+            onClicked: unit.owner.filters.setSteep(unit.owner.track, unit.high, !unit.steep)
         }
         StripFilterKnob {
-            objectName: (unit.high ? "stripHpfKnob" : "stripLpfKnob") + row.track
+            objectName: (unit.high ? "stripHpfKnob" : "stripLpfKnob") + unit.owner.track
             x: 0; y: 18
             implicitWidth: 18; implicitHeight: 18
-            filters: row.filters
-            track: row.track
+            filters: unit.owner.filters
+            track: unit.owner.track
             high: unit.high
             hz: unit.hz
             lit: unit.on
@@ -67,7 +71,7 @@ Item {
         Text {
             x: 21; y: 20
             width: 26
-            text: row.filters === null ? "" : row.filters.hzText(unit.hz)
+            text: unit.owner.filters === null ? "" : unit.owner.filters.hzText(unit.hz)
             color: unit.on ? Theme.textSecondary : Theme.textTertiary
             elide: Text.ElideRight
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
@@ -78,8 +82,8 @@ Item {
         visible: row.shown && !row.narrow
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 4
-        Unit { high: true }
-        Unit { high: false }
+        Unit { high: true; owner: row }
+        Unit { high: false; owner: row }
     }
 
     // Narrow: the two switches and their frequencies, a right-click for the
@@ -135,8 +139,8 @@ Item {
         Row {
             anchors.centerIn: parent
             spacing: 4
-            Unit { high: true }
-            Unit { high: false }
+            Unit { high: true; owner: row }
+            Unit { high: false; owner: row }
         }
     }
 }
