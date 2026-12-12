@@ -45,16 +45,25 @@ Standard only and the Grabber Time only. Stretch and Loop existed as parts
      so is the left half, no engine link and an engine without the stretcher.
      `ui/tce` sits above `ui/edit` in the module graph, so the controller
      applies the same limits itself and does not link it.
-   - Loop: drag a clip's end past itself; the repeats are counted from the end
-     of the loop's first clip (`loop_clip`, one Compound); dragged back inside
-     it, the loop is taken away (`unloop_clip`). One undo step each.
-   - Separate: drag over a clip; on release the clip is cut at both ends of the
-     range (`separate`, one Compound) and the middle piece is selected, ready for
-     the Time grabber. A range covering the whole clip is refused.
+   - Loop: by the drag's direction, not the pointer's place. Dragged out from
+     any grip it adds one repeat per whole length dragged (`loop_clip`);
+     dragged back it removes them only when held by the loop's end (its last
+     half lap), and with none left the loop is taken away (`unloop_clip`). A
+     nudge changes nothing. One undo step each.
+   - Separate, pressed outside the selection: drag over a clip; on release the
+     clip is cut at both ends of the range (`separate`) and the middle piece is
+     selected. A range covering the whole clip is refused.
+   - Separate, pressed inside the selection on that clip: the drag carries that
+     range's piece along the track; the drop cuts and moves it as one Compound.
+     A selection covering the whole clip just moves it. Refused in Shuffle and
+     Spot, on a frozen track, and for part of a grouped or looped clip.
    - Object: a click picks a clip, Shift-click adds or removes one on any track
-     (`Selection::objects`, drawn selected); dragging a picked clip moves all by
-     the same delta as one Compound (Automation Follows Edit honoured, a clip the
-     model refuses, a locked track, refuses the whole gesture). The set stops at
+     (`Selection::objects`, drawn selected; a group or loop is picked whole);
+     dragging a picked clip moves all by the same delta as one Compound
+     (Automation Follows Edit honoured). The model has no track lock and does
+     not itself refuse a move on a frozen playlist, so the gesture refuses it:
+     one frozen clip in the set and none moves. Leaving the Object grabber
+     drops the picks. The set stops at
      the session start. Refused in Shuffle (each track would ripple by its own
      amount) and Spot (it asks one clip at a time), held.
 5. Persistence: the sub-modes go in the preferences file (`trim_mode`,
@@ -71,8 +80,7 @@ Standard only and the Grabber Time only. Stretch and Loop existed as parts
 
 - Stretch is as good as the engine's render: the drag shows the new length, not
   the stretched waveform.
-- Object previews only the picked clips' new places; an Object drag is one
-  undo step whatever the number of clips.
-- Left for follow-ups: Separate does not move the cut-out piece with the drag
-  (it selects it); Stretch of a clip's left edge; a Trim popup entry in the
-  Edit menu.
+- An Object drag is one undo step whatever the number of clips.
+- Left for follow-ups: Stretch of a clip's left edge; a Trim popup entry in the
+  Edit menu; a Separation range across several tracks (only the pressed clip is
+  cut).

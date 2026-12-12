@@ -4,79 +4,20 @@
 // tool key pressed again stepping the mode (and a click never doing it),
 // persistence with a missing key loading as the first value, Trim Standard
 // unchanged, Stretch sending the expected audio.elastic and refusing outside
-// its limits, Loop laying and taking away repeats, Separation cutting a
-// range out of a clip and Object moving several clips as one undo step.
+// its limits and Loop laying and taking away repeats. The Grabber's drags are
+// in test_tool_grab_modes.cpp.
+#include <QFile>
 #include <QGuiApplication>
 #include <QJsonDocument>
 #include <QJsonObject>
-#include <QFile>
 #include <QTemporaryDir>
-#include <algorithm>
-#include <cstdio>
-#include <cstdlib>
-#include <string>
-#include <vector>
 
 #include "key_router.h"
-#include "peak_source.h"
 #include "qt_keys.h"
-#include "session_model.h"
-#include "sonora/api/elastic.h"
 #include "sonora/keymap.h"
-#include "timeline_document.h"
-
-using namespace sonora;
-using namespace sonora::ui;
-using namespace sonora::ui::model;
-
-#define CHECK(cond)                                                      \
-    do {                                                                 \
-        if (!(cond)) {                                                   \
-            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, \
-                         #cond);                                         \
-            return 1;                                                    \
-        }                                                                \
-    } while (0)
+#include "tool_submodes_rig.h"
 
 namespace {
-
-constexpr uint32_t kRate = 48000;
-constexpr Frames kBar = 96000;
-// 1200 frames a pixel: the region [kBar, 3 * kBar) is x 80..240.
-constexpr double kFpp = 1200.0;
-
-Region make_region(Id id, Frames at, Frames length) {
-    Region r;
-    r.id = id;
-    r.name = "R";
-    r.position = at;
-    r.length = length;
-    r.channels.push_back({100, 0});
-    return r;
-}
-
-// Tracks 0..2 each hold one clip [kBar, 3 * kBar) (ids 10, 20, 30).
-Snapshot rig_session() {
-    Snapshot s = make_empty_session(4, kRate);
-    auto pool = std::make_shared<SourcePool>();
-    Source mono;
-    mono.id = 100;
-    mono.path = "Audio Files/Mono.wav";
-    mono.length = 40 * kBar;
-    pool->sources = {mono};
-    s.sources = pool;
-    s.next_id = 2000;
-    auto edit = std::make_shared<EditState>(*s.edit);
-    for (int row = 0; row < 3; ++row) {
-        auto t = std::make_shared<TrackEdit>(*edit->tracks[static_cast<std::size_t>(row)]);
-        auto p = std::make_shared<Playlist>(*t->playlists[0]);
-        p->regions = {make_region(10 * (row + 1), kBar, 2 * kBar)};
-        t->playlists[0] = p;
-        edit->tracks[static_cast<std::size_t>(row)] = t;
-    }
-    s.edit = edit;
-    return s;
-}
 
 KeyChord chord(const std::string& spec) {
     KeyChord c;
@@ -84,38 +25,6 @@ KeyChord chord(const std::string& spec) {
     KeyMap::parse_chord(spec, c, why);
     return c;
 }
-
-struct Rig {
-    ModelDocument doc{rig_session()};
-    SyntheticPeakSource peaks{kRate, 120.0};
-    SessionModel session{doc, peaks, true};
-    EditController& c = session.controller();
-    std::string why;
-    std::vector<std::pair<std::string, std::string>> sent;
-    std::vector<std::string> caps{api::kCapabilityElastic};
-    QStringList held;
-
-    Rig() {
-        c.set_viewport(1000, 700);
-        c.set_mode(EditMode::Slip);
-        c.set_stretch_link(
-            [this](const std::string& cmd, const std::string& arg) { sent.push_back({cmd, arg}); },
-            [this]() { return &caps; });
-        QObject::connect(&session, &SessionModel::heldNotice, &session,
-                         [this](const QString& t) { held << t; });
-    }
-    std::size_t depth() const { return doc.history().undo_depth(); }
-    const Playlist& playlist(int row) const {
-        return *active_playlist(doc.snapshot().edit->tracks[static_cast<std::size_t>(row)].get());
-    }
-    double y(int row) const { return c.view().y_of_track(row) + c.view().track_height * 0.75; }
-    double x(Frames f) const { return c.view().x_of(f); }
-    bool drag(double from_x, double to_x, int row = 0) {
-        if (!c.press(from_x, y(row), why)) return false;
-        c.move(to_x, y(row));
-        return c.release(to_x, y(row), why);
-    }
-};
 
 struct Router {
     KeyMap map;
@@ -322,94 +231,34 @@ int test_stretch_without_the_engine_link_refuses() {
     return 0;
 }
 
-int test_loop_lays_and_takes_away_repeats_in_one_undo_each() {
+int test_loop_adds_by_dragging_out_and_removes_only_from_the_end() {
     Rig r;
     r.c.set_tool(Tool::Trim);
     r.c.set_trim_mode(TrimMode::Loop);
     const double end = r.x(3 * kBar);
     const double len = r.x(3 * kBar) - r.x(kBar);
-    // The end dragged past itself by about two lengths: two repeats.
+    // Dragged out about two lengths: two repeats.
     CHECK(r.drag(end - 6, end - 6 + 2.0 * len));
     CHECK(r.depth() == 1 && r.playlist(0).regions.size() == 3);
-    // Pressed on the repeat and dragged back inside the first clip: unlooped.
-    const double inside = r.x(2 * kBar);
-    CHECK(r.drag(r.x(5 * kBar) - 6, inside));
-    CHECK(r.depth() == 2 && r.playlist(0).regions.size() == 1);
+    // A nudge either way on a looped clip, and a long drag back from anywhere
+    // but the loop's end, change nothing.
+    CHECK(r.drag(r.x(2 * kBar), r.x(2 * kBar) + 4));
+    CHECK(r.drag(r.x(2 * kBar), r.x(2 * kBar) - 4));
+    CHECK(r.drag(r.x(2 * kBar), r.x(2 * kBar) - 70));
+    CHECK(r.drag(r.x(5 * kBar) - 6, r.x(kBar)));
+    CHECK(r.drag(r.x(7 * kBar) - 6, r.x(7 * kBar) - 10));
+    CHECK(r.depth() == 1 && r.playlist(0).regions.size() == 3);
+    // Held by its end, one length back takes one repeat.
+    CHECK(r.drag(r.x(7 * kBar) - 6, r.x(7 * kBar) - 6 - len));
+    CHECK(r.depth() == 2 && r.playlist(0).regions.size() == 2);
+    // And the last one: unlooped.
+    CHECK(r.drag(r.x(5 * kBar) - 6, r.x(5 * kBar) - 6 - len));
+    CHECK(r.depth() == 3 && r.playlist(0).regions.size() == 1);
     CHECK(r.playlist(0).regions[0].clip_group == 0);
-    // A drag that stays inside an unlooped clip changes nothing.
-    CHECK(r.drag(end - 6, end - 20));
-    CHECK(r.depth() == 2);
-    CHECK(r.c.undo(r.why) && r.playlist(0).regions.size() == 3);
-    return 0;
-}
-
-int test_separation_cuts_the_dragged_range_out_in_one_undo() {
-    Rig r;
-    r.c.set_tool(Tool::Grab);
-    r.c.set_grab_mode(GrabMode::Separation);
-    const double a = r.x(kBar) + 40, b = r.x(kBar) + 100;
-    CHECK(r.drag(a, b));
-    CHECK(r.depth() == 1);
-    std::vector<Region> rs = r.playlist(0).regions;
-    std::sort(rs.begin(), rs.end(),
-              [](const Region& a, const Region& b) { return a.position < b.position; });
-    CHECK(rs.size() == 3);
-    CHECK(rs[0].position == kBar && rs[2].end() == 3 * kBar);
-    CHECK(rs[0].end() == rs[1].position && rs[1].end() == rs[2].position);
-    CHECK(std::abs(rs[1].length - 60 * static_cast<Frames>(kFpp)) < 2 * static_cast<Frames>(kFpp));
-    // The cut-out piece is what is selected, ready for the Time grabber.
-    CHECK(r.c.selection().region == rs[1].id);
-    CHECK(r.c.undo(r.why) && r.playlist(0).regions.size() == 1);
-    // A range over the whole clip has nothing to separate: refused, nothing cut.
-    CHECK(!r.drag(r.x(kBar), r.x(3 * kBar) + 50));
-    CHECK(r.why.find("whole clip") != std::string::npos);
-    CHECK(r.playlist(0).regions.size() == 1 && r.depth() == 0);
-    return 0;
-}
-
-int test_object_moves_the_picked_clips_together_in_one_undo() {
-    Rig r;
-    r.c.set_tool(Tool::Grab);
-    r.c.set_grab_mode(GrabMode::Object);
-    const double px = r.x(2 * kBar);
-    // A plain click picks one; Shift adds another on a different track.
-    CHECK(r.drag(px, px, 0));
-    CHECK(r.c.selection().objects == std::vector<Id>{10});
-    r.c.set_drag_keys(false, true);
-    CHECK(r.drag(px, px + 40, 1));
-    r.c.set_drag_keys(false, false);
-    CHECK(r.depth() == 1);
-    CHECK(r.playlist(0).regions[0].position == kBar + 40 * static_cast<Frames>(kFpp));
-    CHECK(r.playlist(1).regions[0].position == kBar + 40 * static_cast<Frames>(kFpp));
-    CHECK(r.playlist(2).regions[0].position == kBar);   // not picked: stays
-    CHECK(r.c.undo(r.why));
-    CHECK(r.playlist(0).regions[0].position == kBar && r.playlist(1).regions[0].position == kBar);
-    // A Shift-click on a picked clip takes it out of the set.
-    r.c.set_drag_keys(false, true);
-    CHECK(r.drag(px, px, 0));
-    r.c.set_drag_keys(false, false);
-    CHECK(r.c.selection().objects == std::vector<Id>{20});
-    // A click on a clip outside the set picks that one alone.
-    CHECK(r.drag(px, px, 2));
-    CHECK(r.c.selection().objects == std::vector<Id>{30});
-    // Another tool forgets the set.
-    r.c.set_tool(Tool::Smart);
-    CHECK(r.c.press(px, r.y(0), r.why));
-    CHECK(r.c.selection().objects.empty());
-    return 0;
-}
-
-int test_object_refuses_in_shuffle_and_stops_at_the_session_start() {
-    Rig r;
-    r.c.set_tool(Tool::Grab);
-    r.c.set_grab_mode(GrabMode::Object);
-    r.c.set_mode(EditMode::Shuffle);
-    CHECK(!r.c.press(r.x(2 * kBar), r.y(0), r.why));
-    CHECK(r.why.find("Slip and Grid") != std::string::npos && r.depth() == 0);
-    r.c.set_mode(EditMode::Slip);
-    // Dragged far left, the set stops at the session start; nothing is refused.
-    CHECK(r.drag(r.x(2 * kBar), r.x(2 * kBar) - 500, 0));
-    CHECK(r.playlist(0).regions[0].position == 0);
+    // Out again from a looped clip adds to what is there.
+    CHECK(r.c.undo(r.why) && r.playlist(0).regions.size() == 2);
+    CHECK(r.drag(r.x(2 * kBar), r.x(2 * kBar) + len));
+    CHECK(r.playlist(0).regions.size() == 3);
     return 0;
 }
 
@@ -424,10 +273,7 @@ int main(int argc, char** argv) {
     if (test_trim_standard_is_unchanged() != 0) return 1;
     if (test_stretch_sends_the_ratio_and_refuses_outside_the_limits() != 0) return 1;
     if (test_stretch_without_the_engine_link_refuses() != 0) return 1;
-    if (test_loop_lays_and_takes_away_repeats_in_one_undo_each() != 0) return 1;
-    if (test_separation_cuts_the_dragged_range_out_in_one_undo() != 0) return 1;
-    if (test_object_moves_the_picked_clips_together_in_one_undo() != 0) return 1;
-    if (test_object_refuses_in_shuffle_and_stops_at_the_session_start() != 0) return 1;
+    if (test_loop_adds_by_dragging_out_and_removes_only_from_the_end() != 0) return 1;
     std::printf("test_tool_submodes: ok\n");
     return 0;
 }

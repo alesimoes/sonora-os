@@ -76,7 +76,7 @@ bool EditController::press(double x, double y, std::string& why) {
     if (tool_ == Tool::Pencil && h.region != kNoId) return press_pencil(h, x, y, why);
     // Trim Stretch and Loop, Grab Separation and Object (ADR-0376).
     bool handled = false;
-    const bool moded = press_tool_mode(h, x, y, why, handled);
+    const bool moded = press_tool_mode(h, before, x, y, why, handled);
     if (handled) return moded;
 
     Drag::Kind kind = Drag::Kind::Range;

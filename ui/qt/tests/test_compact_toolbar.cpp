@@ -9,6 +9,7 @@
 #include <QGuiApplication>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QSignalSpy>
 #include <QTest>
 #include <algorithm>
 #include <cstdio>
@@ -373,6 +374,28 @@ QQuickItem* row_of(QQuickItem* list, int index) {
     return index < static_cast<int>(found.size()) ? found[static_cast<std::size_t>(index)] : nullptr;
 }
 
+// A press and hold opens a tool's list; on every other button it stays a click.
+// The hold is waited on as its signal, with the interval cut to a millisecond.
+void test_hold_still_clicks() {
+    Rig r(1280);
+    if (r.root == nullptr) return;
+    QQuickItem* stop = r.item("btn:transport.stop");
+    OK(stop != nullptr);
+    if (stop == nullptr) return;
+    QQuickItem* area = named(stop, QStringLiteral("buttonArea"));
+    OK(area != nullptr && area->setProperty("pressAndHoldInterval", 1));
+    if (area == nullptr) return;
+    QSignalSpy held(area, SIGNAL(pressAndHold(QQuickMouseEvent*)));
+    OK(held.isValid());
+    r.view.grabWindow();
+    const QPoint c = stop->mapToScene(QPointF(stop->width() / 2, stop->height() / 2)).toPoint();
+    r.engine.sent.clear();
+    QTest::mousePress(&r.view, Qt::LeftButton, Qt::NoModifier, c);
+    OK(!held.isEmpty() || held.wait());
+    QTest::mouseRelease(&r.view, Qt::LeftButton, Qt::NoModifier, c);
+    OK(!r.engine.sent.empty() && r.engine.sent.back().command == "transport.stop");
+}
+
 void test_tool_submode_popup() {
     Rig r(1280);
     if (r.root == nullptr) return;
@@ -521,6 +544,7 @@ int main(int argc, char** argv) {
     test_modes_counter_and_right_cluster();
     test_one_status_line();
     test_tool_submode_popup();
+    test_hold_still_clicks();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

@@ -40,10 +40,11 @@ has rendered it.
 
 ## Loop
 
-Drag the end of a clip to the right: each whole length past the end lays one
-repeat (under half a length lays none). Press on a clip that is already looped
-and drag back inside its first clip to remove the repeats. Each is one undo
-step.
+Drag a clip to the right: each whole length dragged adds one repeat (under
+half a length adds none). To take repeats away, hold the loop by its end (the
+last half of its last repeat) and drag left, one repeat per length; with none
+left the clip is no longer looped. Dragging left from anywhere else does
+nothing. Each is one undo step.
 
 ## Separate
 
@@ -51,15 +52,20 @@ Drag across a clip: the clip is cut at both ends of the range when you let go,
 in one undo step, and the middle piece is selected. A range that covers the
 whole clip is refused.
 
+Or select a range first and drag from inside it: the piece is cut out and
+carried along the track, one undo step. Carrying works in Slip and Grid, not on
+a frozen track, and not on part of a grouped or looped clip.
+
 ## Object
 
 Click a clip to pick it; Shift-click adds or removes another, on any track.
-Picked clips are drawn selected. Dragging one moves them all by the same
-amount, as one undo step; the group stops at the session start. If the model
-refuses one of them (a locked track, say), none moves. Object works in Slip
-and Grid; in Shuffle and Spot it is refused with a notice.
+A clip group or loop is picked whole. Picked clips are drawn selected.
+Dragging one moves them all along their tracks by the same amount, as one undo
+step; they stop at the session start. If one of them is on a frozen track, none
+moves. Choosing another tool or Grabber mode drops the picks. Object works in
+Slip and Grid; in Shuffle and Spot it is refused with a notice.
 
 ## What it does not do
 
-Separate does not carry the cut-out piece with the drag; Stretch has no
-left-edge mode; Object shows only where the picked clips will land.
+Separate and Object do not move a clip to another track; Stretch has no
+left-edge mode.

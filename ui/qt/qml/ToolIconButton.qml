@@ -97,6 +97,7 @@ Item {
     }
     MouseArea {
         id: area
+        objectName: "buttonArea"
         anchors.fill: parent
         hoverEnabled: true
         acceptedButtons: Qt.LeftButton | Qt.RightButton
@@ -109,7 +110,11 @@ Item {
             if (b.command.length > 0) b.shell.invoke(b.command, -1)
             b.clicked()
         }
-        onPressAndHold: if (b.choices.length > 0) b.popupOpen = true
+        // A handled press-and-hold swallows the click: only a button with a list takes it.
+        onPressAndHold: (m) => {
+            if (b.choices.length > 0) b.popupOpen = true
+            else m.accepted = false
+        }
     }
     Rectangle {
         id: modeList

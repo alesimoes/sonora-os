@@ -722,6 +722,10 @@ add_test(NAME ui_tool_submodes COMMAND test_ui_tool_submodes)
 target_compile_definitions(test_ui_tool_submodes PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 set_tests_properties(ui_tool_submodes PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+add_executable(test_ui_tool_grab_modes tests/test_tool_grab_modes.cpp)
+target_link_libraries(test_ui_tool_grab_modes PRIVATE sonora_ui_qt)
+add_test(NAME ui_tool_grab_modes COMMAND test_ui_tool_grab_modes)
+set_tests_properties(ui_tool_grab_modes PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Fades, trim and consolidate on a selection of several tracks: one undo
 # step, or a refusal that names the track (ui.editing.commands).

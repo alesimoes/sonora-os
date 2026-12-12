@@ -361,13 +361,23 @@ public:
     void set_mode(EditMode m) { mode_ = m; }
     void next_mode();
     Tool tool() const { return tool_; }
-    void set_tool(Tool t) { tool_ = t; }
+    void set_tool(Tool t) {
+        tool_ = t;
+        forget_object_picks();
+    }
     void next_tool();
     // The Trim and Grabber sub-modes (edit_tool_modes.cpp, ADR-0376).
     TrimMode trim_mode() const { return trim_mode_; }
     GrabMode grab_mode() const { return grab_mode_; }
     void set_trim_mode(TrimMode m) { trim_mode_ = m; }
-    void set_grab_mode(GrabMode m) { grab_mode_ = m; }
+    void set_grab_mode(GrabMode m) {
+        grab_mode_ = m;
+        forget_object_picks();
+    }
+    // Picks mean something only to the Object grabber; any other tool or mode drops them.
+    void forget_object_picks() {
+        if (tool_ != Tool::Grab || grab_mode_ != GrabMode::Object) sel_.objects.clear();
+    }
     // Steps the current tool's sub-mode; false with `why` for a tool that has none.
     bool next_tool_mode(std::string& why);
     // The current tool is Trim or Grab in a sub-mode other than the first.
@@ -1223,7 +1233,10 @@ private:
     // press starts a moded drag (`drag_.mode`) and sets `handled`; false for
     // `handled` leaves the press to the ordinary path. Move and release hand
     // a moded drag over before their own switch.
-    bool press_tool_mode(const Hit& h, double x, double y, std::string& why, bool& handled);
+    bool press_tool_mode(const Hit& h, const Selection& before, double x, double y, std::string& why,
+                         bool& handled);
+    bool press_carry(const Hit& h, const Selection& before, double x, double y, std::string& why);
+    bool release_carry(const Drag& d, std::string& why);
     void begin_region_drag(const Hit& h, double x, double y, Drag::Kind kind, Drag::Mode mode);
     void move_tool_mode(double x);
     bool release_tool_mode(const Drag& d, std::string& why);
