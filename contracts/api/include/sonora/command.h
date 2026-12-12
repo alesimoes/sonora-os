@@ -417,6 +417,13 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"automation.lane_fit", CommandTarget::None,
          "Automation lane: fit the window to the lane's breakpoints (ADR-0364)",
          false, CommandDomain::Interface},
+        {"automation.clear_lane", CommandTarget::Track,
+         "Clear the whole automation lane (argument: its index, 0 Volume, 1 Pan, 2 Volume Trim) "
+         "on the track, one undo step (ADR-0372)",
+         false, CommandDomain::Interface},
+        {"automation.clear_track", CommandTarget::Track,
+         "Clear every automation lane of the track, one undo step (ADR-0372)",
+         false, CommandDomain::Interface},
         {"automation.toggle_follows_edit", CommandTarget::None,
          "Automation Follows Edit: a region moved or cleared takes its automation along",
          false, CommandDomain::Interface},

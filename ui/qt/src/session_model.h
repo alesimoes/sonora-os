@@ -485,6 +485,11 @@ public:
     // track's laneNames), ready}, for the lane's Copy to Main button.
     QVariantMap laneSelection() const;
     QStringList autolaneNames() const;
+    // Whether the lane has breakpoints: the lane header's Clear button is
+    // dimmed without them. Re-read when rowsChanged.
+    Q_INVOKABLE bool autolaneHasPoints(int track, int lane) const {
+        return ctl_.lane_has_points(track, lane);
+    }
     // The track's playlists in their order, for its selector's menu.
     Q_INVOKABLE QStringList trackPlaylists(int track) const;
     // Channels of the track: two or more makes its pan a balance.
@@ -1118,6 +1123,7 @@ private:
     void installClipCommands(CommandRegistry& local, const InstallSimple& simple);
     void installFadeCommands(CommandRegistry& local, const InstallSimple& simple);
     void installAutomationDipCommands(CommandRegistry& local, const InstallSimple& simple);
+    void installAutomationClearCommands(CommandRegistry& local, const InstallSimple& simple);
     void installRangeTransferCommands(CommandRegistry& local, const InstallSimple& simple);
     void installLaneScaleCommands(const InstallSimple& simple);
     void installCompingCommands(CommandRegistry& local, const InstallSimple& simple);
