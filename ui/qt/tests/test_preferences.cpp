@@ -268,7 +268,7 @@ int test_v2_round_trip() {
     QFile f(file);
     CHECK(f.open(QIODevice::ReadOnly));
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
-    CHECK(o.value(QStringLiteral("version")).toInt() == 6);
+    CHECK(o.value(QStringLiteral("version")).toInt() == 7);
     CHECK(o.value(QStringLiteral("nudge")).toString() == QStringLiteral("10 ms"));
     CHECK(o.value(QStringLiteral("zoom_anchor")).toString() ==
           QStringLiteral("Selection or playhead"));
@@ -350,9 +350,9 @@ int test_refused_files() {
           file + QStringLiteral(": unknown grid \"1/3\""));
     CHECK(load("{\"version\": 2, \"click_at_start\": \"yes\"}") ==
           file + QStringLiteral(": click_at_start must be true or false"));
-    const QString future = load("{\"version\": 7}");
-    CHECK(future.contains(QStringLiteral("is version 7")) &&
-          future.contains(QStringLiteral("versions 1 to 6")));
+    const QString future = load("{\"version\": 8}");
+    CHECK(future.contains(QStringLiteral("is version 8")) &&
+          future.contains(QStringLiteral("versions 1 to 7")));
     CHECK(load("not json").contains(QStringLiteral("is not a preferences file")));
     ModelDocument doc(make_empty_session(4, kRate));
     SessionModel session(doc, peaks, true);

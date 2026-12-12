@@ -47,7 +47,7 @@ constexpr unsigned kCounterEvery = 4;
 bool same(const Selection& a, const Selection& b) {
     return a.track == b.track && a.tracks == b.tracks && a.region == b.region &&
            a.insertion == b.insertion &&
-           a.start == b.start && a.end == b.end && a.picked == b.picked;
+           a.start == b.start && a.end == b.end && a.picked == b.picked && a.objects == b.objects;
 }
 
 bool same(const LaneScale& a, const LaneScale& b) {
@@ -77,7 +77,8 @@ bool same(const Drag& a, const Drag& b) {
     // preview is redrawn as it grows (ADR-0096).
     return a.kind == b.kind && a.moved == b.moved && a.start == b.start && a.end == b.end &&
            a.region == b.region && a.track_end == b.track_end && a.lane == b.lane &&
-           a.row_to == b.row_to && a.copy == b.copy && a.pencil.size() == b.pencil.size();
+           a.row_to == b.row_to && a.copy == b.copy && a.pencil.size() == b.pencil.size() &&
+           a.loops == b.loops;   // the Loop trim moves nothing else
 }
 
 }  // namespace
@@ -200,7 +201,9 @@ void SessionModel::sync() {
             emit sessionChanged();
         }
     }
-    const int m = static_cast<int>(ctl_.mode()), t = static_cast<int>(ctl_.tool()),
+    const int m = static_cast<int>(ctl_.mode()),
+              t = static_cast<int>(ctl_.tool()) + 16 * static_cast<int>(ctl_.trim_mode()) +
+                  256 * static_cast<int>(ctl_.grab_mode()),
               g = static_cast<int>(ctl_.grid());
     const int fades = static_cast<int>(ctl_.fade_shape()) * 16 +
                       static_cast<int>(ctl_.crossfade_shape());
