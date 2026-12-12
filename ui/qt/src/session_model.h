@@ -125,6 +125,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(QString prefGrid READ prefGrid NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefMode READ prefMode NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefNudge READ prefNudge NOTIFY preferencesChanged)
+    Q_PROPERTY(QString prefZoomAnchor READ prefZoomAnchor NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefClick READ prefClick NOTIFY preferencesChanged)
     Q_PROPERTY(QString prefLoopFolder READ prefLoopFolder NOTIFY preferencesChanged)
     Q_PROPERTY(bool prefCountOff READ prefCountOff NOTIFY preferencesChanged)
@@ -537,6 +538,7 @@ public:
     QString prefCounter() const { return QString::fromLatin1(time_format_name(prefs_.counter)); }
     QString prefGrid() const { return QString::fromLatin1(grid_value_name(prefs_.grid)); }
     QString prefMode() const { return QString::fromLatin1(edit_mode_name(prefs_.mode)); }
+    QString prefZoomAnchor() const { return QString::fromLatin1(zoom_anchor_name(prefs_.zoom_anchor)); }
     QString prefNudge() const { return QString::fromLatin1(nudge_value_name(prefs_.nudge)); }
     bool prefClick() const { return prefs_.click_at_start; }
     bool prefCountOff() const { return prefs_.count_off_at_start; }

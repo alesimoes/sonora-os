@@ -33,3 +33,5 @@ timeline (a view gesture on `SessionModel`).
 One new notify signal on `SessionModel`; two QML items; no change to
 `ViewState`. The bar and the pan share `scrollToFrame`/`panBy`, so keyboard,
 wheel, bar and pan always agree on one view.
+
+Amended by ADR-0374: Zoom In/Out anchor on the centre by default; the Zoomer no longer clamps at the session end.

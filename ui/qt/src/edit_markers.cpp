@@ -94,8 +94,8 @@ void EditController::apply_marker_view(Id marker) {
     if (v->recall_zoom && v->fpp > 0) {
         const double max_fpp = std::max(edit_detail::kMinFpp, snapshot().settings.sample_rate * 60.0);
         view_.fpp = std::clamp(v->fpp, edit_detail::kMinFpp, max_fpp);
-        view_.scroll = v->start;
-        clamp_scroll();
+        set_scroll(ViewCause::MarkerRecall, v->start);
+        clamp_scroll(ViewCause::MarkerRecall);
     }
     if (v->recall_tracks) {
         if (v->track_height > 0) set_track_height(v->track_height);
@@ -177,8 +177,10 @@ void EditController::reveal(Frames frame) {
     if (view_.width <= 0) return;
     const double x = view_.x_of(frame);
     if (x < 0 || x > view_.width - 16) {
-        view_.scroll = static_cast<double>(frame) - view_.width * 0.1 * view_.fpp;
-        clamp_scroll();
+        set_scroll(ViewCause::Reveal, static_cast<double>(frame) - view_.width * 0.1 * view_.fpp);
+        clamp_scroll(ViewCause::Reveal);
+        // The transport still reports the old playhead for a tick or two.
+        if (nav_.rolling) nav_.follow_hold = ViewNav::kFollowHoldTicks;
     }
 }
 

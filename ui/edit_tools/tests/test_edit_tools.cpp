@@ -19,10 +19,10 @@ int main() {
     CHECK(close_to(b.fpp, 20));
     CHECK(close_to(b.track_top, 2) && close_to(b.track_rows, 2));
 
-    // Box clamps to the session end.
+    // A box past the session end is kept where it was drawn (ADR-0374).
     View late = v; late.start_frame = 899999;
     View c = zoom_rect(900, 0, 1000, 8, late, lim);
-    CHECK(c.start_frame + c.fpp * c.width_px <= lim.session_frames + 1e-6);
+    CHECK(close_to(c.start_frame, 899999 + 900 * 100) && close_to(c.fpp, 10));
 
     // Minimum zoom.
     CHECK(close_to(zoom_rect(0, 0, 4, 8, v, lim).fpp, 0.5));
@@ -34,13 +34,19 @@ int main() {
     View z = zoom_click(v, 500, false, lim);
     CHECK(close_to(z.fpp, 50));
     CHECK(close_to(z.start_frame + 500 * z.fpp, 50000));
-    // Alt-click out, clamped at the session width.
+    // Alt-click out: no session-width limit, only max_fpp when given.
     CHECK(close_to(zoom_click(z, 500, true, lim).fpp, 100));
     View wide = zoom_click(v, 500, true, lim);
     wide = zoom_click(wide, 500, true, lim);
     wide = zoom_click(wide, 500, true, lim);
     wide = zoom_click(wide, 500, true, lim);
-    CHECK(close_to(wide.fpp, 1000) && close_to(wide.start_frame, 0));
+    CHECK(close_to(wide.fpp, 1600) && close_to(wide.start_frame, 0));
+    Limits capped = lim; capped.max_fpp = 1000;
+    CHECK(close_to(zoom_click(wide, 500, true, capped).fpp, 1000));
+    // Past the session end the frame under the pointer stays under it.
+    View end = v; end.start_frame = 990000;
+    View ez = zoom_click(end, 500, false, lim);
+    CHECK(close_to(ez.start_frame + 500 * ez.fpp, 990000 + 500 * 100));
     // Click in stops at the minimum.
     View tiny = v; tiny.fpp = 0.6;
     CHECK(close_to(zoom_click(tiny, 0, false, lim).fpp, 0.5));

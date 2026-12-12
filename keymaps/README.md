@@ -324,6 +324,8 @@ A track command bound without a target acts on the selected track there, so
 `shift+r`, `shift+s` and `shift+m` work in the window and still report that
 they failed at a tty, which has no selection.
 
+Zoom In/Out (`zoom.in`, `zoom.out`) hold the centre of the track area still; Preferences > Editing > "Zoom anchors on" can make them hold the selection or the playhead instead. Ctrl+wheel and the Zoomer hold the pointer (ADR-0374).
+
 ### Where a command goes
 
 The window sends a command where its `CommandSpec::domain` says

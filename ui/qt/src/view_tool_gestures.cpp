@@ -58,15 +58,16 @@ bool EditController::view_release(double x, double y, bool alt) {
     edit_tools::Limits lim;
     lim.session_frames = static_cast<double>(session_end());
     lim.min_fpp = edit_detail::kMinFpp;
+    lim.max_fpp = std::max(edit_detail::kMinFpp, snapshot().settings.sample_rate * 60.0);
     lim.track_count = static_cast<double>(snapshot().edit->tracks.size());
     const bool click = std::hypot(x - d.x0, y - d.y0) < edit_tools::kDeadZonePx;
     const edit_tools::View next = click
         ? edit_tools::zoom_click(to_tools(view_), x, alt, lim)
         : edit_tools::zoom_rect(d.x0, d.y0, x, y, to_tools(view_), lim);
-    view_.scroll = next.start_frame;
+    set_scroll(ViewCause::ViewTool, next.start_frame);
     view_.fpp = next.fpp;
-    view_.scroll_y = next.track_top * view_.track_height;
-    clamp_scroll();
+    set_scroll_y(ViewCause::ViewTool, next.track_top * view_.track_height);
+    clamp_scroll(ViewCause::ViewTool);
     return true;
 }
 

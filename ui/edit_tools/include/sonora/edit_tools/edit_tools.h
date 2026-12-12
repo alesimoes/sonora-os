@@ -15,7 +15,8 @@ struct View {
 };
 
 struct Limits {
-    double session_frames = 0;  // zoom never shows past this
+    double session_frames = 0;  // the end the Scrubber stops at; zoom may show past it (ADR-0374)
+  double max_fpp = 0;         // widest zoom; 0 = none
     double min_fpp = 1.0 / 16;  // deepest zoom
     double track_count = 1;
 };

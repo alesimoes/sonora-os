@@ -6,6 +6,7 @@
 #include <cstdlib>
 
 #include "edit_controller_detail.h"
+#include "edit_zoom_anchor.h"
 #include "selection_link.h"
 #include "fader_taper.h"
 #include "sonora/fade_curve.h"
@@ -194,9 +195,10 @@ void EditController::document_replaced() {
     lane_sel_ = LaneSelection{};
     if (!snapshot().edit->tracks.empty()) sel_.track = 0;
     has_saved_view_ = false;
-    view_.scroll = 0;
-    view_.scroll_y = 0;
-    clamp_scroll();
+    nav_.follow_hold = 0;
+    set_scroll(ViewCause::Reset, 0);
+    set_scroll_y(ViewCause::Reset, 0);
+    clamp_scroll(ViewCause::Reset);
 }
 
 const TrackEdit* EditController::track(int index) const {
@@ -229,11 +231,20 @@ const Region* EditController::region_at(int index, Frames frame) const {
 void EditController::set_viewport(double width, double height) {
     view_.width = std::max(0.0, width);
     view_.height = std::max(0.0, height);
-    clamp_scroll();
+    clamp_scroll(ViewCause::Resize);
 }
 
 void EditController::set_track_height(double h) {
+    // The selected row stays where it is, as vertical_zoom keeps it; without
+    // this every row slides when the heights change (ADR-0374).
+    refresh_rows();
+    const bool anchored = !view_.tops.empty() && track(sel_.track) != nullptr;
+    const double before = anchored ? view_.y_of_track(sel_.track) : 0.0;
     view_.track_height = std::clamp(h, 24.0, 400.0);
+    if (anchored) {
+        refresh_rows();
+        set_scroll_y(ViewCause::Row, view_.scroll_y + view_.y_of_track(sel_.track) - before);
+    }
     clamp_scroll();
 }
 
@@ -243,29 +254,21 @@ double EditController::max_scroll_y() const {
     return std::max(0.0, lanes - view_.height);
 }
 
-void EditController::clamp_scroll() {
-    view_.scroll = std::max(0.0, view_.scroll);
-    view_.scroll_y = std::clamp(view_.scroll_y, 0.0, max_scroll_y());
-}
-
 void EditController::zoom_by(double factor, double anchor_x) {
     if (factor <= 0) return;
     const double max_fpp = std::max(kMinFpp, snapshot().settings.sample_rate * 60.0);
     const double anchor_frame = view_.scroll + anchor_x * view_.fpp;
     view_.fpp = std::clamp(view_.fpp * factor, kMinFpp, max_fpp);
-    view_.scroll = anchor_frame - anchor_x * view_.fpp;
-    clamp_scroll();
+    set_scroll(ViewCause::Zoom, anchor_frame - anchor_x * view_.fpp);
+    clamp_scroll(ViewCause::Zoom);
 }
 
-namespace {
-double zoom_anchor(const ViewState& v, Frames insertion) {
-    const double x = v.x_of(insertion);
-    return x >= 0 && x <= v.width ? x : v.width / 2;
-}
-}  // namespace
+void EditController::zoom_in() { zoom_by(0.5, zoom_x()); }
+void EditController::zoom_out() { zoom_by(2.0, zoom_x()); }
 
-void EditController::zoom_in() { zoom_by(0.5, zoom_anchor(view_, sel_.insertion)); }
-void EditController::zoom_out() { zoom_by(2.0, zoom_anchor(view_, sel_.insertion)); }
+double EditController::zoom_x() const {
+    return zoom_anchor_x(view_, sel_, nav_.zoom_anchor, nav_.rolling, nav_.playhead);
+}
 
 bool EditController::zoom_fit_session(std::string& why) {
     if (view_.width <= 0) {
@@ -274,8 +277,8 @@ bool EditController::zoom_fit_session(std::string& why) {
     }
     const double span = static_cast<double>(session_end()) * 1.05;
     view_.fpp = std::max(kMinFpp, span / view_.width);
-    view_.scroll = 0;
-    clamp_scroll();
+    set_scroll(ViewCause::Fit, 0);
+    clamp_scroll(ViewCause::Fit);
     return true;
 }
 
@@ -291,17 +294,17 @@ bool EditController::zoom_fit_selection(std::string& why) {
     }
     const double span = static_cast<double>(b - a);
     view_.fpp = std::max(kMinFpp, span * 1.1 / view_.width);
-    view_.scroll = static_cast<double>(a) - span * 0.05;
-    clamp_scroll();
+    set_scroll(ViewCause::Fit, static_cast<double>(a) - span * 0.05);
+    clamp_scroll(ViewCause::Fit);
     return true;
 }
 
 bool EditController::zoom_toggle(std::string& why) {
     if (has_saved_view_) {
         view_.fpp = saved_view_.fpp;
-        view_.scroll = saved_view_.scroll;
+        set_scroll(ViewCause::Fit, saved_view_.scroll);
         has_saved_view_ = false;
-        clamp_scroll();
+        clamp_scroll(ViewCause::Fit);
         return true;
     }
     const ViewState before = view_;
@@ -331,37 +334,46 @@ void EditController::vertical_zoom(bool in) {
         std::clamp(ViewState::kCompLaneBaseHeight * view_.wave_scale, 32.0, 160.0);
     if (anchored) {
         refresh_rows();
-        view_.scroll_y += anchor_y() - before;
+        set_scroll_y(ViewCause::Row, view_.scroll_y + anchor_y() - before);
     }
-    clamp_scroll();
+    clamp_scroll(ViewCause::Row);
 }
 
 void EditController::scroll_by(double dx_px, double dy_px) {
-    view_.scroll += dx_px * view_.fpp;
-    view_.scroll_y += dy_px;
-    clamp_scroll();
+    set_scroll(ViewCause::Wheel, view_.scroll + dx_px * view_.fpp);
+    set_scroll_y(ViewCause::Wheel, view_.scroll_y + dy_px);
+    clamp_scroll(ViewCause::Wheel);
 }
 
 void EditController::scroll_to_row(int index) {
     refresh_rows();
     if (index < 0) return;
-    view_.scroll_y = view_.y_of_track(index) + view_.scroll_y;
-    clamp_scroll();
+    set_scroll_y(ViewCause::Row, view_.y_of_track(index) + view_.scroll_y);
+    clamp_scroll(ViewCause::Row);
 }
 
 void EditController::scroll_to_frame(double left_frame) {
-    view_.scroll = left_frame;
-    clamp_scroll();
+    set_scroll(ViewCause::Pan, left_frame);
+    clamp_scroll(ViewCause::Pan);
 }
 
 bool EditController::follow(Frames playhead) {
     if (view_.width <= 0) return false;
     const double x = view_.x_of(playhead);
-    if (x >= 0 && x <= view_.width - 16) return false;
+    if (x >= 0 && x <= view_.width - 16) {
+        nav_.follow_hold = 0;   // the playhead is where the view is: the locate arrived
+        return false;
+    }
+    // A locate just moved the view and the snapshot still names the old
+    // playhead: paging back to it would undo the click (ADR-0374).
+    if (nav_.follow_hold > 0) {
+        --nav_.follow_hold;
+        return false;
+    }
     // Page, as a console operator expects: the playhead jumps back to the
     // left a tenth in, and the view holds still until it reaches the edge.
-    view_.scroll = static_cast<double>(playhead) - view_.width * 0.1 * view_.fpp;
-    clamp_scroll();
+    set_scroll(ViewCause::Follow, static_cast<double>(playhead) - view_.width * 0.1 * view_.fpp);
+    clamp_scroll(ViewCause::Follow);
     return true;
 }
 

@@ -89,6 +89,23 @@ int test_zoom() {
     return 0;
 }
 
+// A click near or past the session end keeps the frame under the pointer
+// (ADR-0374); the old fit clamped the window to the session and moved it.
+int test_zoom_past_end() {
+    ModelDocument doc(session());
+    EditController c(doc);
+    c.set_viewport(1000, 300);
+    c.set_tool(Tool::Zoomer);
+    c.scroll_to_frame(59.0 * kSec);
+    for (const bool out : {false, true}) {
+        const Frames under = c.view().frame_at(700);
+        c.view_press(700, 20);
+        OK(c.view_release(700, 20, out));
+        OK(std::abs(c.view().frame_at(700) - under) <= 1);
+    }
+    return 0;
+}
+
 int test_scrub() {
     ModelDocument doc(session());
     EditController c(doc);
@@ -115,7 +132,7 @@ int test_scrub() {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (test_tools() || test_zoom() || test_scrub()) return 1;
+    if (test_tools() || test_zoom() || test_zoom_past_end() || test_scrub()) return 1;
     std::printf("view tools: ok\n");
     return 0;
 }
