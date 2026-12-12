@@ -35,6 +35,7 @@ const ShotRegistrar registrar{[] {
             edit.set_grid(GridValue::Beat);
             for (int i = 0; i < 2; ++i) c.model.invoke(QStringLiteral("nudge.forward"), -1);
             edit.set_insertion(change);
+            edit.set_zoom_anchor(ZoomAnchor::SelectionOrPlayhead);   // keep the nudge in view
             for (int i = 0; i < 3; ++i) c.model.invoke(QStringLiteral("zoom.in"), -1);
         } else {
             std::fprintf(stderr, "sonora-ui: nudge: no region at the tempo change\n");

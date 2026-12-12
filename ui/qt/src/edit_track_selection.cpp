@@ -149,9 +149,10 @@ bool EditController::select_next_track(int delta, std::string& why) {
     }
     // Keep the selected lane on screen.
     const double y = view_.y_of_track(next);
-    if (y < 0) view_.scroll_y += y;
-    else if (y + view_.row_h(next) > view_.height) view_.scroll_y += y + view_.row_h(next) - view_.height;
-    clamp_scroll();
+    if (y < 0) set_scroll_y(ViewCause::Row, view_.scroll_y + y);
+    else if (y + view_.row_h(next) > view_.height)
+        set_scroll_y(ViewCause::Row, view_.scroll_y + y + view_.row_h(next) - view_.height);
+    clamp_scroll(ViewCause::Row);
     return true;
 }
 

@@ -39,6 +39,8 @@ struct Preferences {
     // it as of a newer autosave. Interface preferences, not engine settings.
     bool reopen_last = true;
     bool restore_autosave = true;
+    // Version 6 (ADR-0374): which pixel Zoom In/Out hold still.
+    ZoomAnchor zoom_anchor = ZoomAnchor::Centre;
 };
 
 // $SONORA_PREFERENCES_FILE, else $XDG_CONFIG_HOME/sonora/preferences.json.

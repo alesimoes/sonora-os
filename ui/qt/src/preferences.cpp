@@ -14,7 +14,7 @@
 namespace sonora::ui {
 namespace {
 
-constexpr int kVersion = 5;   // 1 is still read: its missing keys keep the defaults
+constexpr int kVersion = 6;   // 1 is still read: its missing keys keep the defaults
 
 template <typename E, std::size_t N>
 bool pick(const QJsonObject& o, const char* key, const E (&all)[N], const char* (*name)(E), E& out,
@@ -38,6 +38,7 @@ constexpr GridValue kGrids[] = {GridValue::Bar, GridValue::Beat, GridValue::Eigh
 constexpr NudgeValue kNudges[] = {NudgeValue::FollowGrid, NudgeValue::Bar,    NudgeValue::Beat,
                                    NudgeValue::Eighth,     NudgeValue::Sixteenth, NudgeValue::Ms100,
                                    NudgeValue::Ms10,       NudgeValue::Ms1};
+constexpr ZoomAnchor kZoomAnchors[] = {ZoomAnchor::Centre, ZoomAnchor::SelectionOrPlayhead};
 constexpr EditMode kModes[] = {EditMode::Shuffle, EditMode::Slip, EditMode::Spot, EditMode::Grid};
 
 }  // namespace
@@ -76,7 +77,8 @@ bool load_preferences(const QString& file, Preferences& out, std::string& why) {
     if (!pick(o, "counter", kFormats, time_format_name, p.counter, reason) ||
         !pick(o, "grid", kGrids, grid_value_name, p.grid, reason) ||
         !pick(o, "mode", kModes, edit_mode_name, p.mode, reason) ||
-        !pick(o, "nudge", kNudges, nudge_value_name, p.nudge, reason)) {
+        !pick(o, "nudge", kNudges, nudge_value_name, p.nudge, reason) ||
+        !pick(o, "zoom_anchor", kZoomAnchors, zoom_anchor_name, p.zoom_anchor, reason)) {
         why = file.toStdString() + ": " + reason;
         return false;
     }
@@ -114,6 +116,7 @@ bool save_preferences(const QString& file, const Preferences& prefs, std::string
     o[QStringLiteral("grid")] = QString::fromLatin1(grid_value_name(prefs.grid));
     o[QStringLiteral("mode")] = QString::fromLatin1(edit_mode_name(prefs.mode));
     o[QStringLiteral("nudge")] = QString::fromLatin1(nudge_value_name(prefs.nudge));
+    o[QStringLiteral("zoom_anchor")] = QString::fromLatin1(zoom_anchor_name(prefs.zoom_anchor));
     o[QStringLiteral("click_at_start")] = prefs.click_at_start;
     o[QStringLiteral("count_off_at_start")] = prefs.count_off_at_start;
     o[QStringLiteral("reopen_last")] = prefs.reopen_last;

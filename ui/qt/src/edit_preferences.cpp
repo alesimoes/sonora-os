@@ -19,6 +19,7 @@ void SessionModel::applyPreferences() {
     ctl_.set_grid(prefs_.grid);
     ctl_.set_mode(prefs_.mode);
     ctl_.set_nudge_value(prefs_.nudge);
+    ctl_.set_zoom_anchor(prefs_.zoom_anchor);
     applyTransportPrefs();
     sync();
 }
@@ -89,6 +90,9 @@ bool SessionModel::setPreference(const QString& what, const QString& value) {
         choose(next.mode, EditMode::Shuffle, EditMode::Grid, edit_mode_name);
     } else if (what == QLatin1String("nudge")) {
         choose(next.nudge, NudgeValue::FollowGrid, NudgeValue::Ms1, nudge_value_name);
+    } else if (what == QLatin1String("zoomanchor")) {
+        choose(next.zoom_anchor, ZoomAnchor::Centre, ZoomAnchor::SelectionOrPlayhead,
+               zoom_anchor_name);
     } else if (what == QLatin1String("loopfolder")) {
         next.loop_folder = value.trimmed().toStdString();
         known = true;

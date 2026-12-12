@@ -307,6 +307,7 @@ void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {
     const auto playhead = static_cast<Frames>(t.playhead_frames);
     const bool changed = rolling != overlay_.rolling || recording != overlay_.recording ||
                          (rolling && playhead != overlay_.playhead);
+    ctl_.note_transport(rolling, playhead);
     overlay_.rolling = rolling;
     overlay_.recording = recording;
     if (rolling) overlay_.playhead = playhead;

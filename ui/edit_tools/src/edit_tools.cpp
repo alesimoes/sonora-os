@@ -8,15 +8,14 @@ namespace {
 
 double clamp(double v, double lo, double hi) { return std::min(std::max(v, lo), hi); }
 
-// Keeps the window inside [0, session_frames]; wider than the session shrinks
-// the zoom to fit, but never below min_fpp.
+// The window is floored at the session start and at min_fpp; it is NOT
+// clamped at the session end and the zoom is not shrunk to fit it (ADR-0374):
+// the wheel has no such limit (ADR-0300), and a click that ends past it moved
+// the frame off the pointer, which looked like the view jumping.
 View fit_time(View v, const Limits& lim) {
     v.fpp = std::max(v.fpp, lim.min_fpp);
-    if (lim.session_frames > 0 && v.fpp * v.width_px > lim.session_frames) {
-        v.fpp = std::max(lim.session_frames / v.width_px, lim.min_fpp);
-    }
-    const double max_start = std::max(0.0, lim.session_frames - v.fpp * v.width_px);
-    v.start_frame = clamp(v.start_frame, 0.0, max_start);
+    if (lim.max_fpp > 0) v.fpp = std::min(v.fpp, std::max(lim.max_fpp, lim.min_fpp));
+    v.start_frame = std::max(v.start_frame, 0.0);
     return v;
 }
 
