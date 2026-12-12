@@ -12,4 +12,9 @@ namespace sonora::ui {
 void draw_range_ghost(const model::Snapshot& s, const ViewState& v, const Selection& sel,
                       const Drag& drag, Scene& out);
 
+// A whole clip dragged to another track, or copied with Ctrl or Alt
+// (ADR-0375): its outline on the row it would land on, "Copy" for a copy.
+// Nothing for a move along its own row, which the clip itself shows.
+void draw_region_ghost(const ViewState& v, const Drag& drag, Scene& out);
+
 }  // namespace sonora::ui

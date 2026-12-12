@@ -267,6 +267,8 @@ struct Drag {
     // Alt makes it a copy (ADR-0368): a drop on another row is transfer_range.
     int row_to = -1;
     bool copy = false;
+    // A whole-clip drag (not a range) whose drop is another track (ADR-0375).
+    bool off_row() const { return !range && row_to >= 0 && row_to != track; }
     double last_x = 0, last_y = 0;   // where the pointer last was, for a key change
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
@@ -550,6 +552,12 @@ public:
     // automation left on the source. One Compound, one undo step; refused
     // whole with `why` and nothing changed. The selection follows the range.
     bool transfer_range(int row_offset, model::Frames time_delta, bool copy, std::string& why);
+    // --- a whole clip to another track (edit_region_drag.cpp, ADR-0375) ---
+    // `region` with its group or loop moves (or with `copy` is copied) to
+    // track `dest`, starting at `to`: the destination is overwritten under
+    // each piece, automation stays on the source. One Compound, one undo
+    // step; refused whole with `why` (MIDI, channel count, frozen, Shuffle).
+    bool transfer_region(model::Id region, int dest, model::Frames to, bool copy, std::string& why);
     // The pointer's Alt and Shift while a range drag is in the hand: Alt
     // copies, Shift holds the time (a purely vertical move).
     void set_drag_keys(bool alt, bool shift);
@@ -1261,6 +1269,10 @@ private:
     // row is transfer_range, the same row without Alt is shift_range.
     void move_range_drag(double x, double y);
     bool release_range_drag(const Drag& d, std::string& why);
+    // A whole clip in the hand (edit_region_drag.cpp): the row under the
+    // pointer, Ctrl or Alt to copy, Shift or the dead zone to hold the time.
+    void move_region_drag(double x, double y);
+    bool release_region_drag(const Drag& d, std::string& why);
     float pencil_level(const Drag& d, double y) const;
     bool release_pencil(const Drag& d, std::string& why);
     // The lane value under pixel `y` of lane `lane` of track `index`.

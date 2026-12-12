@@ -371,6 +371,8 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             switch (drag.kind) {
                 case Drag::Kind::Move:
                     hold(r, r.position, r.length, r.source_offset, fades, false, true);
+                    // Bound for another track, it is drawn there (draw_region_ghost).
+                    if (drag.off_row()) break;
                     hold(r, drag.start, r.length, r.source_offset, fades, true, false);
                     break;
                 case Drag::Kind::Loop:
@@ -437,6 +439,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             theme::kSelectionFill);
     }
     into_top(out, [&](Scene& top) { draw_range_ghost(s, v, sel, drag, top); });
+    into_top(out, [&](Scene& top) { draw_region_ghost(s, v, drag, top); });
 }
 
 void build_timeline_overlay(const ViewState& v, const Selection& sel, const TransportOverlay& t,

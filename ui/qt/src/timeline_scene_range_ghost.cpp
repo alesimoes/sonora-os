@@ -29,6 +29,39 @@ void dashed_v(Scene& out, double x, double y0, double y1) {
 
 }  // namespace
 
+namespace {
+
+void outline(Scene& out, double x0, double x1, double y0, double y1, bool copy) {
+    add(out, x0, y0, x1 - x0, y1 - y0, theme::kSelectionFill);
+    dashed_h(out, x0, x1, y0);
+    dashed_h(out, x0, x1, y1 - kLine);
+    dashed_v(out, x0, y0, y1);
+    dashed_v(out, x1 - kLine, y0, y1);
+    if (!copy) return;
+    SceneLabel l;
+    l.x = static_cast<float>(x0 + 4);
+    l.y = static_cast<float>(y0 + 2);
+    l.max_w = static_cast<float>(std::max(0.0, x1 - x0 - 8));
+    l.text = "Copy";
+    l.argb = theme::kText;
+    out.labels.push_back(std::move(l));
+}
+
+}  // namespace
+
+void draw_region_ghost(const ViewState& v, const Drag& drag, Scene& out) {
+    if (drag.kind != Drag::Kind::Move || drag.range || drag.mode != Drag::Mode::None ||
+        !drag.moved || drag.row_to < 0) {
+        return;
+    }
+    if (!drag.off_row() && !(drag.copy && drag.start != drag.orig_start)) return;
+    if (v.row_hidden(drag.row_to)) return;
+    const double x0 = std::max(0.0, v.x_of(drag.start));
+    const double x1 = std::min(v.width, v.x_of(drag.end));
+    if (x1 <= x0) return;
+    outline(out, x0, x1, v.y_of_track(drag.row_to), v.y_of_track(drag.row_to + 1), drag.copy);
+}
+
 void draw_range_ghost(const model::Snapshot& s, const ViewState& v, const Selection& sel,
                       const Drag& drag, Scene& out) {
     if (drag.kind != Drag::Kind::Move || !drag.range || !drag.moved || !sel.has_range()) return;

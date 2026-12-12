@@ -180,8 +180,10 @@ void EditController::move(double x, double y) {
         return;
     }
     const bool automation = drag_.kind == Drag::Kind::Point || drag_.kind == Drag::Kind::Stroke;
-    // A range drag also starts by a vertical move: its drop may be another row.
-    const bool vertical = automation || (drag_.kind == Drag::Kind::Move && drag_.range);
+    // A range or clip drag also starts by a vertical move: its drop may be
+    // another row (ADR-0368, ADR-0375).
+    const bool vertical =
+        automation || (drag_.kind == Drag::Kind::Move && drag_.mode == Drag::Mode::None);
     if (std::abs(x - drag_.press_x) >= kDragSlopPx ||
         (vertical && std::abs(y - drag_.press_y) >= kDragSlopPx)) {
         drag_.moved = true;
@@ -199,13 +201,8 @@ void EditController::move(double x, double y) {
     const Snapshot& s = snapshot();
     switch (drag_.kind) {
         case Drag::Kind::Move: {
-            if (drag_.range) {
-                move_range_drag(x, y);
-                break;
-            }
-            const Frames to = snapped(drag_.orig_start + delta);
-            drag_.start = to;
-            drag_.end = to + (drag_.orig_end - drag_.orig_start);
+            if (drag_.range) move_range_drag(x, y);
+            else move_region_drag(x, y);
             break;
         }
         case Drag::Kind::TrimStart:
@@ -311,11 +308,7 @@ bool EditController::release(double x, double y, std::string& why) {
             sel_.autolane = d.autolane;
             return true;
         case Drag::Kind::Move: {
-            if (d.range) return release_range_drag(d, why);
-            MoveRegion op;
-            if (!resolve_move(snapshot(), d.region, d.start, doc_.reserve_id(), op)) return true;
-            if (!submit_place(op, why)) return false;
-            break;
+            return d.range ? release_range_drag(d, why) : release_region_drag(d, why);
         }
         case Drag::Kind::TrimStart:
         case Drag::Kind::TrimEnd: {

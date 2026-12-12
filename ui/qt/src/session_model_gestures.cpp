@@ -81,8 +81,11 @@ void SessionModel::release(qreal x, qreal y) {
     const bool swipe = ctl_.drag().kind == Drag::Kind::Swipe;
     const bool crossfade = ctl_.drag().kind == Drag::Kind::Crossfade;
     const bool moded = ctl_.drag().mode != Drag::Mode::None;
+    // A clip or range dropped on a track that cannot take it (ADR-0375): the
+    // operator is told why it went back, held, not on the 2.5 s line.
+    const bool moving = ctl_.drag().kind == Drag::Kind::Move;
     const bool ok = ctl_.release(x, y, why);
-    if ((crossfade || moded) && !ok && !why.empty()) emit heldNotice(q(why));
+    if ((crossfade || moded || moving) && !ok && !why.empty()) emit heldNotice(q(why));
     // A swipe's refusal, and the note that a join stayed a cut, are held with
     // the other track refusals; the gesture is over, so the status line would
     // be gone before it could be read.

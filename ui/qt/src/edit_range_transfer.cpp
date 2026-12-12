@@ -239,6 +239,12 @@ void EditController::set_drag_keys(bool alt, bool shift) {
     if (changed && drag_.kind == Drag::Kind::Move && drag_.range && drag_.moved) {
         move_range_drag(drag_.last_x, drag_.last_y);
     }
+    // A whole clip also reads Ctrl (free_values_, set just before), whose
+    // change this call cannot see: its ghost is always brought up to date.
+    if (drag_.kind == Drag::Kind::Move && !drag_.range && drag_.mode == Drag::Mode::None &&
+        drag_.moved) {
+        move_region_drag(drag_.last_x, drag_.last_y);
+    }
 }
 
 bool EditController::release_range_drag(const Drag& d, std::string& why) {
