@@ -88,6 +88,15 @@ std::vector<FaceRack> rest_racks() {
           wheel("key", "KEY", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}),
           wheel("scale", "SCALE", {"CHROM", "MAJOR", "MINOR", "HARM", "MAJ PENT", "MIN PENT"}),
           small("reference", "A4 REF", 1), select("range", "VOICE", {"LOW", "MID", "HIGH"}, 1)}},
+        // A hum remover: a restoration-bench grey-green, the mains on a rotary
+        // switch, depth and top first. The lock lamp, the frequency readout and
+        // the comb window are not drawn yet (the processor publishes them).
+        {"dehum", "AS De-Hum", "AS De-Hum", "HUM REMOVER", 0xff3f4a44, 0xff2e3733, 0xffe6ece8, "paint", 3,
+         "knurled", false,
+         {big("depth", "DEPTH", {"0", "15", "30", "45", "60"}), big("top", "TOP"), wheel("mains", "MAINS", {"AUTO", "50 Hz", "60 Hz"}),
+          small("width", "WIDTH"), small("adapt", "ADAPT"), small("taper", "TAPER"),
+          select("mode", "MODE", {"TRACK", "NOTCH"}, 1), toggle("learn", "LEARN", 1), toggle("hold", "HOLD", 1),
+          toggle("listen", "LISTEN", 1)}},
         // The master finisher: warm graphite, the profile on a switch, a ceiling.
         {"finisher", "AS Finisher", "AS Finisher", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 4,
          "knurled", false,

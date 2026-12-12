@@ -1,0 +1,125 @@
+{
+  "schema": 1,
+  "native": "dehum",
+  "name": "AS De-Hum",
+  "product": "AS De-Hum",
+  "family": "Utility",
+  "title": "AS De-Hum mains hum remover",
+  "tagline": "Find the 50 or 60 Hz hum and every harmonic in the signal and take it out, leaving the notes alone.",
+  "what": "A hum remover for guitars, amps and old recordings. It finds the mains frequency in the signal, learns the shape of the hum (every harmonic up to 8 kHz, with its own level and phase) and subtracts it with no delay. Track mode follows a hum that drifts and leaves a note that sits near a harmonic alone; Notch mode is a bank of narrow notches on the harmonics.",
+  "when": [
+    "Hum and buzz under a guitar or bass recorded near a power supply.",
+    "A ground loop that adds 50 or 60 Hz and its harmonics to a line recording.",
+    "Cleaning an old transfer before the rest of the chain."
+  ],
+  "how_to": [
+    "Leave Mains on Auto, or set 50 or 60 if you know the grid.",
+    "Play the track; the lamp turns on when the hum is found and the readout shows its frequency.",
+    "Raise Depth until the hum is gone; switch Listen on to hear only what is being removed.",
+    "If the hum changes (another amp, another room) press Learn to relearn it quickly."
+  ],
+  "controls": [
+    {
+      "key": "mains",
+      "label": "Mains",
+      "range": "Auto, 50 Hz, 60 Hz",
+      "default": "Auto",
+      "what": "Which family of harmonics to look for. Auto tries both and takes the clear winner.",
+      "tips": "Changing it starts the search again."
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 dB to 60 dB",
+      "default": "30 dB",
+      "what": "How far the hum is taken down.",
+      "tips": "Above about 45 dB a hum that moves quickly can leave a trace."
+    },
+    {
+      "key": "top",
+      "label": "Top",
+      "range": "1 kHz to 8 kHz",
+      "default": "8 kHz",
+      "what": "The highest frequency touched. Harmonics above it are left as they are.",
+      "tips": "Notch mode works up to its first 32 harmonics."
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0.5 Hz to 8 Hz",
+      "default": "2 Hz",
+      "what": "Notch mode only: how wide each notch is.",
+      "tips": "A wider notch follows drift better and takes more of the music with it."
+    },
+    {
+      "key": "adapt",
+      "label": "Adapt",
+      "range": "0.3 s to 10 s",
+      "default": "2 s",
+      "what": "How quickly the learned hum follows a change.",
+      "tips": "Slow keeps the notes safer; fast follows a buzz that changes."
+    },
+    {
+      "key": "taper",
+      "label": "Taper",
+      "range": "0 to 12 dB per octave",
+      "default": "0",
+      "what": "Takes less off the harmonics above 2 kHz, so the top of the sound is kept.",
+      "tips": ""
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "Track, Notch",
+      "default": "Track",
+      "what": "Track subtracts the learned hum. Notch filters the harmonics.",
+      "tips": ""
+    },
+    {
+      "key": "hold",
+      "label": "Hold",
+      "range": "off, on",
+      "default": "off",
+      "what": "Stops learning and keeps the hum as it is.",
+      "tips": "Use it over a passage with no hum-free gaps."
+    },
+    {
+      "key": "learn",
+      "label": "Learn",
+      "range": "button",
+      "default": "off",
+      "what": "Relearn the hum for three seconds, four times faster.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only what is being removed.",
+      "tips": "Notes in it mean Depth or Adapt are too high."
+    },
+    {
+      "key": "bypass",
+      "label": "Bypass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Passes the signal untouched; it adds no latency, so bypass is exact.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Each cycle of the mains is resampled onto a fixed phase grid and one FFT gives every harmonic's amplitude and phase. They are averaged into a template, robust against picks and notes; a Kalman filter follows the hum's phase and a table built from the template is subtracted at that phase."
+    },
+    {
+      "topic": "Latency",
+      "text": "Zero. The analysis only decides what to subtract; the audio path is one table read a sample."
+    },
+    {
+      "topic": "Limits",
+      "text": "A note that sits on a harmonic is protected rather than removed, so the lowest harmonics under a bass are reduced less. Measured figures are in ADR-0370."
+    }
+  ]
+}
