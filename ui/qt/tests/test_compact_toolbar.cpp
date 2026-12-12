@@ -392,7 +392,11 @@ void test_hold_still_clicks() {
     r.engine.sent.clear();
     QTest::mousePress(&r.view, Qt::LeftButton, Qt::NoModifier, c);
     OK(!held.isEmpty() || held.wait());
-    QTest::mouseRelease(&r.view, Qt::LeftButton, Qt::NoModifier, c);
+    // The offscreen window can drop the hover while the loop runs; a hand
+    // that holds a button is still over it, so say so before letting go.
+    const QPoint still = c + QPoint(1, 0);
+    QTest::mouseMove(&r.view, still);
+    QTest::mouseRelease(&r.view, Qt::LeftButton, Qt::NoModifier, still);
     OK(!r.engine.sent.empty() && r.engine.sent.back().command == "transport.stop");
 }
 
