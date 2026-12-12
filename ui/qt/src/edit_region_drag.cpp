@@ -26,7 +26,7 @@ namespace {
 // before the drop moves it in time too: as a range drag (ADR-0368).
 constexpr double kClipDeadZonePx = 6.0;
 
-struct Span {
+struct PieceSpan {
     Frames a = 0, b = 0;
 };
 
@@ -47,12 +47,12 @@ std::vector<const Region*> unit_regions(const Playlist& p, const Region& r) {
 
 // The spans the pieces cover at their new place, joined where they meet, so
 // the destination is cleared under the pieces and never across a group's gap.
-std::vector<Span> covered(const std::vector<const Region*>& unit, Frames delta) {
-    std::vector<Span> spans;
+std::vector<PieceSpan> covered(const std::vector<const Region*>& unit, Frames delta) {
+    std::vector<PieceSpan> spans;
     for (const Region* r : unit) spans.push_back({r->position + delta, r->end() + delta});
-    std::sort(spans.begin(), spans.end(), [](const Span& x, const Span& y) { return x.a < y.a; });
-    std::vector<Span> out;
-    for (const Span& s : spans) {
+    std::sort(spans.begin(), spans.end(), [](const PieceSpan& x, const PieceSpan& y) { return x.a < y.a; });
+    std::vector<PieceSpan> out;
+    for (const PieceSpan& s : spans) {
         if (!out.empty() && s.a <= out.back().b) out.back().b = std::max(out.back().b, s.b);
         else out.push_back(s);
     }
@@ -61,10 +61,10 @@ std::vector<Span> covered(const std::vector<const Region*>& unit, Frames delta) 
 
 // True when one region of `p` reaches into two spans: clearing both from the
 // same starting playlist would name it twice.
-bool straddles(const Playlist& p, const std::vector<Span>& spans) {
+bool straddles(const Playlist& p, const std::vector<PieceSpan>& spans) {
     for (const Region& r : p.regions) {
         int hits = 0;
-        for (const Span& s : spans) hits += (r.position < s.b && r.end() > s.a) ? 1 : 0;
+        for (const PieceSpan& s : spans) hits += (r.position < s.b && r.end() > s.a) ? 1 : 0;
         if (hits > 1) return true;
     }
     return false;
@@ -180,7 +180,7 @@ bool EditController::transfer_region(Id region, int dest, Frames to, bool copy, 
                                              return !in_unit(x.left) || !in_unit(x.right);
                                          }),
                           clip.crossfades.end());
-    const std::vector<Span> spans = covered(unit, delta);
+    const std::vector<PieceSpan> spans = covered(unit, delta);
     if (straddles(*dst, spans)) {
         why = "on " + into->name + " one clip reaches into two pieces of the group; move it in two "
               "steps" + nothing;
@@ -191,7 +191,7 @@ bool EditController::transfer_region(Id region, int dest, Frames to, bool copy, 
     if (!copy) {
         for (const Region* m : unit) members.push_back(RemoveRegion{src->id, m->id});
     }
-    for (const Span& s : spans) clear_range(*dst, s.a, s.b, next, members);
+    for (const PieceSpan& s : spans) clear_range(*dst, s.a, s.b, next, members);
     const std::size_t mark = members.size();
     paste_clip(*dst, first + delta, clip, next, members, false);
     // paste_clip places the clip's regions in their order: the new ids, so
