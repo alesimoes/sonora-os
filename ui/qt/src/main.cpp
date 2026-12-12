@@ -96,6 +96,7 @@
 #include "update_host.h"
 #include "loop_browser_host.h"
 #include "track_view_model.h"
+#include "track_filter_model.h"
 #include "track_views.h"
 #include "session_rate_switch.h"
 #include "transport_model.h"
@@ -774,6 +775,9 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("pluginManager"), &plugin_manager);
     view.rootContext()->setContextProperty(QStringLiteral("insertShortcuts"), &insert_shortcuts);
     view.rootContext()->setContextProperty(QStringLiteral("trackViews"), &track_views);
+    // The strip filters (ADR-0371), read by every channel strip and header.
+    TrackFilterModel track_filters(session);
+    view.rootContext()->setContextProperty(QStringLiteral("trackFilters"), &track_filters);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
     view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);

@@ -353,6 +353,14 @@ commands with no default key in any shipped profile; a profile may bind them.
 The first two are in the menu only with an engine that announces
 `session.unused_media`.
 
+### Strip filters (ADR-0371)
+
+`track.hpf.toggle` and `track.lpf.toggle` switch the target's (or the
+selected track's) built-in high-pass and low-pass in or out. They are
+interface commands with no default key in any shipped profile: neither Pro
+Tools nor Logic has a key for a channel-strip filter, and none is invented
+here; a profile may bind them.
+
 ### Commands Keyboard Focus
 
 Pro Tools' single-key edit commands -- A trims the clip start, B separates, E
