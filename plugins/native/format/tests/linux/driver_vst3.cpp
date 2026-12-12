@@ -108,7 +108,7 @@ int vst3_threads(const char* path) {
 std::vector<float> vst3_render(const char* path, int blocks, const Queue* q, int at) {
     Vst3 p;
     std::vector<float> all;
-    if (!p.open(path) || !p.setup(48000.0, 128) ||
+    if (!p.open(path) || !p.setup(48000.0, 128) || !p.state_param_queues() ||
         v3_cpp_obj(p.comp)->set_active(p.comp, true) != V3_OK ||
         v3_cpp_obj(p.proc)->set_processing(p.proc, true) != V3_OK) {
         p.close();
@@ -119,10 +119,23 @@ std::vector<float> vst3_render(const char* path, int blocks, const Queue* q, int
     Queue copy{};
     if (q != nullptr) copy = *q;
     Changes params{&kChangesVt, &copy, 1};
+    // g_state_params (--state-param), for a processor whose defaults do
+    // nothing audible (the hum remover passes a signal with no hum through):
+    // handed over in the first block, before the change under test.
+    Changes state{&kChangesVt, p.queues.data(), static_cast<int32_t>(p.queues.size())};
     for (int k = 0; k < blocks; ++k) {
         for (std::size_t c = 0; c < one.in.size(); ++c)
             std::memcpy(one.in[c].data(), b.in[c].data() + 128 * k, 128 * sizeof(float));
-        one.run(p, 128, q != nullptr && k == at ? &params : nullptr);
+        const bool change = q != nullptr && k == at, hand = k == 0 && !p.queues.empty();
+        if (change && hand) {
+            // A late change in block 0 too: both queues, the state first.
+            std::vector<Queue> both = p.queues;
+            both.push_back(copy);
+            Changes joined{&kChangesVt, both.data(), static_cast<int32_t>(both.size())};
+            one.run(p, 128, &joined);
+        } else {
+            one.run(p, 128, change ? &params : (hand ? &state : nullptr));
+        }
         for (const auto& o : one.out) all.insert(all.end(), o.begin(), o.end());
     }
     p.close();
