@@ -124,7 +124,8 @@ void auto_choice(Suite& s) {
         whole.insert(whole.end(), rest[0].begin(), rest[0].end());
         const Reduction red = measure_reduction(sig, whole, kFs, 4.0, 6.0, f0);
         std::snprintf(label, sizeof label, "Auto on %.0f Hz hum: median reduction over 4 to 6 s", f0);
-        s.check(label, red.median_db, s.bar("dehum.auto_median_db"), red.median_db >= s.bar("dehum.auto_median_db"), "dB");
+        const double floor_db = s.bar(f0 < 55.0 ? "dehum.auto_median_50_db" : "dehum.auto_median_60_db");
+        s.check(label, red.median_db, floor_db, red.median_db >= floor_db, "dB");
     }
 }
 

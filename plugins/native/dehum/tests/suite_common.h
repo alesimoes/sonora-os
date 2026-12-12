@@ -60,6 +60,7 @@ inline double tone_level(const std::vector<float>& y, double hz, double fs, std:
 
 void removal(Suite& s);      // suite_removal.cpp: reduction, drift, Auto, stereo, Notch
 void preservation(Suite& s); // suite_notes.cpp: notes, attacks, null
+void control(Suite& s);      // suite_control.cpp: Mains change, Learn
 void real_stem(Suite& s);    // suite_wav.cpp: SONORA_DEHUM_WAV, off by default
 
 }  // namespace sonora::native::suites::dehum_tests

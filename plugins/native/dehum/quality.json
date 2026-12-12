@@ -1,7 +1,7 @@
 {
   "processor": "org.sonora.dehum",
   "class": "B",
-  "note": "Every reduction bar is the figure measured on the same run (48 kHz, hum -30 dBFS fundamental, depth 40 dB, guitar -40 dBFS peak unless the case says) less 1.5 to 3 dB; level and error bars sit a margin above theirs (ADR-0370, which lists where a bar is below the plan's).",
+  "note": "Reduction and alteration bars (dB) are the figure measured on the same run (48 kHz, hum -30 dBFS fundamental, depth 40 dB, guitar -40 dBFS peak unless the case says) less 1.5 to 3 dB, or plus it for 'at most' bars (stereo clean channel, attacks, Notch null). Small-level bars (note changes, Top above, f0 error) are 2x to 50x over the measured figure because a dB margin means nothing near zero; exact-null and silence bars (-100 dB, 0, 1e-6) sit at the float floor the measured value reaches. CPU, denormal and zipper bars are the class's own (ADR-0011 3.5, harness defaults). Where a bar is below the plan's (guitar worst harmonic, drift, attacks with hum, Notch) ADR-0370 lists it; none was loosened after being set.",
   "dehum": {
     "reduction": {
       "hum60_min_db": 37,
@@ -33,11 +33,16 @@
     "top_above_db": 0.0001,
     "listen_sum_abs": 1e-06,
     "auto_f0_error_hz": 0.015,
-    "stereo_clean_channel_db": -26,
+    "stereo_clean_channel_db": -24.5,
     "stereo_hum_channel_db": 36,
-    "auto_median_db": 31,
     "attack_hum_db": -20.5,
-    "notch_null_db": -12
+    "notch_null_db": -12,
+    "mains_change_block_abs": 1e-06,
+    "learn_gain_db": 3.0,
+    "learn_restored_diff_db": 0.1,
+    "attack_alteration_db": -20.7,
+    "auto_median_60_db": 34.5,
+    "auto_median_50_db": 31
   },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,

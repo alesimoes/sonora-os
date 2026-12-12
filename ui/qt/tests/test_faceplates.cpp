@@ -361,6 +361,39 @@ int dehum_panel() {
     CHECK(named(r.root, k("faceplate_dehum")) != nullptr);
     CHECK(named(r.root, k("dehumLamp")) != nullptr && named(r.root, k("dehumReadout")) != nullptr);
     CHECK(named(r.root, k("dehumTop")) != nullptr && named(r.root, k("dehumLearn")) != nullptr);
+    QQuickItem* plate = named(r.root, k("faceplate_dehum"));
+    QQuickItem* lamp = named(plate, k("dehumLamp"));
+    QQuickItem* readout = named(plate, k("dehumReadout"));
+    QQuickItem* top = named(plate, k("dehumTop"));
+    // No frame: searching, no reading, TOP at its 8 kHz (the window's right edge).
+    CHECK(readout->property("text").toString() == QString("--.--- Hz"));
+    CHECK(lamp->property("color").value<QColor>() == QColor("#5a2220"));
+    CHECK(std::fabs(top->x() - (330.0 - 1.0)) < 1.0);
+    // A frame: f0 60.010 Hz, 100 harmonics, locked: the lamp is green and the readout says so.
+    api::PluginTelemetry t;
+    t.insert = r.inserts.controller().slot(0, 0).insert;
+    t.sequence = 1;
+    t.meter_mask = 0b11111;
+    t.meters = {-20.0f, -20.0f, 60.01f, 100.0f, 2.0f};
+    r.inserts.onTelemetry(t);
+    QCoreApplication::processEvents();
+    CHECK(readout->property("text").toString() == QString("60.010 Hz"));
+    CHECK(lamp->property("color").value<QColor>() == QColor("#5be37a"));
+    // Track: TOP is where it was set. Notch: it is drawn clamped to 32 x f0 (1920 Hz at 60 Hz).
+    CHECK(std::fabs(top->x() - (330.0 - 1.0)) < 1.0);
+    click(r, named(plate, k("faceToggleArea_mode")));
+    QCoreApplication::processEvents();
+    CHECK(step(r, "mode") == 1);
+    CHECK(std::fabs(top->x() - (32.0 * 60.01 / 8000.0 * 330.0 - 1.0)) < 1.0);
+    // LEARN is momentary: held while pressed, back to 0 on release.
+    QQuickItem* learn = named(plate, k("dehumLearn"));
+    CHECK(step(r, "learn") == 0);
+    QTest::mousePress(&r.view, Qt::LeftButton, {}, centre(learn));
+    r.settle();
+    CHECK(step(r, "learn") == 1);
+    QTest::mouseRelease(&r.view, Qt::LeftButton, {}, centre(learn));
+    r.settle();
+    CHECK(step(r, "learn") == 0);
     return 0;
 }
 

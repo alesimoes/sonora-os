@@ -18,6 +18,7 @@ int dehum(const measure::Args& args) {
     Suite s("dehum", [] { return make_dehum(); }, args);
     removal(s);
     preservation(s);
+    control(s);
     real_stem(s);
     const Config golden = dehum_golden_config();
     // Track at the default and Notch, mono and stereo through the harness's

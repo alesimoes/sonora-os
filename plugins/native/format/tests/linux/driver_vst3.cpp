@@ -126,7 +126,16 @@ std::vector<float> vst3_render(const char* path, int blocks, const Queue* q, int
     for (int k = 0; k < blocks; ++k) {
         for (std::size_t c = 0; c < one.in.size(); ++c)
             std::memcpy(one.in[c].data(), b.in[c].data() + 128 * k, 128 * sizeof(float));
-        one.run(p, 128, q != nullptr && k == at ? &params : (k == 0 && !p.queues.empty() ? &state : nullptr));
+        const bool change = q != nullptr && k == at, hand = k == 0 && !p.queues.empty();
+        if (change && hand) {
+            // A late change in block 0 too: both queues, the state first.
+            std::vector<Queue> both = p.queues;
+            both.push_back(copy);
+            Changes joined{&kChangesVt, both.data(), static_cast<int32_t>(both.size())};
+            one.run(p, 128, &joined);
+        } else {
+            one.run(p, 128, change ? &params : (hand ? &state : nullptr));
+        }
         for (const auto& o : one.out) all.insert(all.end(), o.begin(), o.end());
     }
     p.close();

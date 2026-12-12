@@ -10,7 +10,7 @@ target_include_directories(sonora_native_dehum PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_dehum PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
 add_library(sonora_native_dehum_suite STATIC tests/suite.cpp tests/suite_removal.cpp tests/suite_notes.cpp
-  tests/suite_wav.cpp)
+  tests/suite_control.cpp tests/suite_wav.cpp)
 # The test signals are shared with the tracker's own unit test (common/dsp/tests).
 target_include_directories(sonora_native_dehum_suite PRIVATE tests ${CMAKE_CURRENT_SOURCE_DIR}/../../../common/dsp/tests)
 target_link_libraries(sonora_native_dehum_suite PUBLIC sonora_native_dehum sonora_dsp_measure)

@@ -91,26 +91,43 @@ void attacks_with_hum(Suite& s) {
     sp.seconds = 12.0;
     sp.guitar_dbfs = -20.0;
     const humtest::Signal sig = humtest::make(sp);
-    auto p = make_prepared(s, {{"mains", 2.0f}, {"depth", 40.0f}});
+    const Config cfg = {{"mains", 2.0f}, {"depth", 40.0f}};
+    auto p = make_prepared(s, cfg);
     const Chans y = measure::render(*p, to_chans(sig));
-    double worst = -300.0;
+    // The same hum alone: what the hum leaves in the output, so that what the
+    // guitar's own attacks lose can be told from it.
+    humtest::Spec hp = sp;
+    hp.guitar = false;
+    const humtest::Signal hum_only = humtest::make(hp);
+    auto q = make_prepared(s, cfg);
+    const Chans yh = measure::render(*q, to_chans(hum_only));
+    double worst_total = -300.0, worst_alt = -300.0, worst_hum = -300.0;
     int count = 0;
     for (double t : sig.onsets) {
         if (t < 4.0) continue;
         const auto a = static_cast<std::size_t>((t - 0.005) * kFs), b = static_cast<std::size_t>((t + 0.03) * kFs);
         if (b >= sig.size()) continue;
-        double num = 0.0, pk = 0.0;
+        double total = 0.0, alt = 0.0, rem = 0.0, pk = 0.0;
         for (std::size_t i = a; i < b; ++i) {
             const double d = static_cast<double>(y[0][i]) - sig.guitar[i];
-            num += d * d;
+            const double h = yh[0][i];
+            total += d * d;
+            alt += (d - h) * (d - h);
+            rem += h * h;
             pk = std::max(pk, std::fabs(sig.guitar[i]));
         }
-        worst = std::max(worst, db(std::sqrt(num / static_cast<double>(b - a)) / std::max(pk, 1e-9)));
+        const double n = static_cast<double>(b - a);
+        worst_total = std::max(worst_total, db(std::sqrt(total / n) / std::max(pk, 1e-9)));
+        worst_alt = std::max(worst_alt, db(std::sqrt(alt / n) / std::max(pk, 1e-9)));
+        worst_hum = std::max(worst_hum, db(std::sqrt(rem / n) / std::max(pk, 1e-9)));
         ++count;
     }
-    char note[96];
-    std::snprintf(note, sizeof note, "%d attacks with 60 Hz hum at -30 dBFS, depth 40 dB, -5..+30 ms", count);
-    s.check_le("Track, pick attacks with hum: (out - clean guitar) re attack peak", worst, s.bar("dehum.attack_hum_db"), "dB", note);
+    char note[160];
+    std::snprintf(note, sizeof note, "%d attacks with 60 Hz hum at -30 dBFS, depth 40 dB, -5..+30 ms; hum remainder alone %.1f dB", count,
+                  worst_hum);
+    s.check_le("Track, pick attacks with hum: (out - clean guitar) re attack peak", worst_total, s.bar("dehum.attack_hum_db"), "dB", note);
+    s.check_le("Track, pick attacks with hum: the guitar's own change (out - hum-only out - guitar) re attack peak", worst_alt,
+               s.bar("dehum.attack_alteration_db"), "dB", note);
 }
 
 // No hum on the input: nothing may come out that was not put in, at the

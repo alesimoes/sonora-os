@@ -36,6 +36,13 @@ void TrackStage::reset() noexcept {
 
 void TrackStage::render(const HumFinder& finder, const float* const* in, float* const* out, std::uint32_t frames,
                         std::uint32_t done, double beta0, double beta1, bool listen) noexcept {
+    // A search that restarted between two service() calls (a Mains change, a
+    // lost lock) leaves the old hum's table in the synth: pass through, not
+    // subtract a hum that is no longer this one.
+    if (finder.epoch() != epoch_) {
+        epoch_ = finder.epoch();
+        reset();
+    }
     const dsp::HumTracker* t = finder.tracker();
     const bool live = t != nullptr && synth_[0].active();
     // Digital silence in: nothing to remove from, and the output must be as
