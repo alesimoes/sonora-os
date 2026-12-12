@@ -471,8 +471,8 @@ void cpu_qualities(Suite& s, const Config& golden) {
 
 }  // namespace
 
-// The previous default (standard quality), which the bars were set at; the
-// default itself is the zero-latency one and native_default_latency holds it.
+// Standard quality (also the default of a new instance), which the bars were
+// set at; pinned so a later default change cannot move them.
 static std::unique_ptr<Processor> pinned_mixbus() {
     auto p = make_mixbus();
     p->set_param(native::mixbus::kQuality, 1.0f);
@@ -504,8 +504,8 @@ int mixbus(const measure::Args& args) {
     measure::check_latency(s, {{"eco (2x)", {{"quality", 0.0f}}},
                                {"standard (4x)", {{"quality", 1.0f}}},
                                {"high (8x)", {{"quality", 2.0f}}},
-                               {"off (default)", {{"quality", 3.0f}}},
-                               {"off (default), colour", {{"quality", 3.0f}, {"colour", 100.0f}}},
+                               {"off", {{"quality", 3.0f}}},
+                               {"off, colour", {{"quality", 3.0f}, {"colour", 100.0f}}},
                                {"eco (2x), colour", {{"quality", 0.0f}, {"colour", 100.0f}}},
                                {"high (8x), auto release, high-pass", {{"quality", 2.0f}, {"auto_release", 1.0f}, {"sc_hpf_on", 1.0f}}}});
     measure::check_nonfinite(s, golden);

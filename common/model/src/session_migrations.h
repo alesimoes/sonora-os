@@ -25,6 +25,8 @@ bool v30_to_v31(json::Value& root, std::vector<Repair>& repairs, std::string& er
 bool v31_to_v32(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 // v32 -> v33 (ADR-0355): the session may carry "click".
 bool v32_to_v33(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v33 -> v34 (ADR-0011 Amendment 5): the colour processors' absent Quality.
+bool v33_to_v34(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 // A bus's "hardware", "hardware_width" and "implicit" read into `b`: the
 // refusal, or empty, with `where` the key it names (session_file_paths.cpp).

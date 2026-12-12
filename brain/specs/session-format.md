@@ -1234,6 +1234,15 @@ and a member must be a track. Absent means none. A version 19 file cannot
 carry either key, so one that does is refused. The frozen v19 fixture loads
 through the migration and saves as `v20-current.sonora`, byte for byte.
 
+**v33→v34 (colour processors open at 4x; ADR-0011 Amendment 5):** no key is
+added. An insert's `params` holds only the values the operator moved, and the
+rest come from the plugin's defaults, so a changed default changes a saved
+mix. The migration appends Quality `off` to every tube, saturator, tape and
+mix-bus insert (tracks, aux returns, Master; LV2 `quality` = 3, VST3 its
+ParamID = 1.0) that does not mention it. From version 34 an absent Quality is
+the new default. A build that reads up to 33 refuses a version 34 file whole.
+The frozen v33 fixture loads through it and saves as `v34-current.sonora`.
+
 Worked example, the Phase 3 mixer's migration, at the next free version: `monitor_bus` becomes
 `mixer.buses[0]` named "Main" with the same `outputs`, `gain_db` and
 `pan_law_db`; each track gains `"output": <id of Main>` and empty `sends`

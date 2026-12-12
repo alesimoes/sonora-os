@@ -32,7 +32,10 @@ const ParamInfo kParams[kParamCount] = {
     {"motion", "Motion", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
     {"wow", "Wow", Unit::Percent, Taper::Linear, 0.0f, static_cast<float>(kWowMaxPercent), 0.05f, 20.0f, true, false, false, "%.3f %%", nullptr, 0},
     {"flutter", "Flutter", Unit::Percent, Taper::Linear, 0.0f, static_cast<float>(kFlutterMaxPercent), 0.03f, 20.0f, true, false, false, "%.3f %%", nullptr, 0},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
+    // New instances open at standard (4x), ADR-0011 Amendment 5. A state
+    // that does not mention it was running off, the default before that.
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 4,
+     3.0f},
 };
 
 const Descriptor kDesc = {"org.sonora.tape", "AS Tape", "Distortion", 1, kParams, kParamCount, 1, 2, false};

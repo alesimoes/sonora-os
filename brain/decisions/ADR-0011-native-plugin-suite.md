@@ -41,6 +41,8 @@ offset/limit.*
 - Amendment 1 (N0): the extra edges and the EQ modes. Amendment 2 (N1): the
   DPF patch instead of the MIT-SDK fallback, block-accurate VST3
   automation, an unrouted key input as no key.
+- Amendment 5: the colour plugins open at 4x (it supersedes Amendment 3's
+  zero-latency default for them).
 
 Sections: Context; Decision §1 to §6; Rationale; Consequences; Unverified;
 Alternatives rejected; For the owner; Amendment 1, 2026-10-13; Amendment 2,
@@ -1434,3 +1436,36 @@ the Tone Match `.nam` models (ADR-0323) and the Tone Match Drum Timbre stage,
 under the same §4.3 rules and class E. The drum Voice is a fixed trigger and
 buffer player, not a network, and stays inert until the owner's veto window
 closes.
+
+## Amendment 5, 2026-12-07: colour plugins default to 4x
+
+Supersedes Amendment 3 for colour processors (tube, saturator, tape,
+mix-bus colour; later the valve stages of vari-mu, AS-2A, AS Tube EQ when
+they land). 1. A new instance defaults to Quality `standard` (4x
+oversampling); latency 45 samples at 48 kHz, 76 at 44.1 kHz, under 1.7 ms,
+reported to the host and compensated by PDC. 2. A saved session keeps its
+explicit Quality value; only an absent value takes the new default, so no
+existing take changes sound. 3. The -90 dBc alias bar (5 kHz, -6 dBFS,
+inharmonic 20 Hz-20 kHz, 48 kHz) applies again to the DEFAULT mode at the
+default drive and at +12; eco keeps <= -70 dBc; off is reported only.
+4. Above +24 drive the UI recommends `high` (8x); drive is not limited.
+5. FET and opto stay on eco until they own a valve stage. 6. A processor
+over its CPU class at 4x follows 3.5 (eco mode that meets the class).
+Why: the owner heard aliasing as "digital distortion"; latency under 2 ms
+compensated by PDC costs less than a colour plugin that aliases.
+
+**As built, and where the text above needs reading with care.**
+
+- Item 2. Sonora's session keeps only the values the operator moved and the
+  engine fills the rest from the plugin's defaults, so an old session with an
+  untouched Quality would have moved to 4x. Session format 34
+  (brain/specs/session-format.md) writes `off` into every such insert of an
+  older file. "An absent value takes the new default" therefore means absent
+  in a version 34 or newer session. The processors' own state does the same
+  through `ParamInfo::absent_value`.
+- Item 1. 76 samples at 44.1 kHz is 1.72 ms, just over the 1.7 ms quoted;
+  both rates are under the 2 ms of the reason. The latency of plugins in
+  series adds up.
+- Item 3. Tape's default-drive bar is -75 dBc until its level work (plan
+  plugins.valve_drive, slice T1); eco on tape keeps its -40 dBc bar.
+- A build that reads up to format 33 refuses a session saved after this.

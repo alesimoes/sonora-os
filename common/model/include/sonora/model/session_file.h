@@ -107,7 +107,12 @@ namespace sonora::model {
 //    ("gain_db"), "mute" and hardware route ("hardware", "hardware_width"),
 //    only when it is not the default. A version 32 file opens with the click
 //    at 0 dB on the Master, as before; one that holds the key is refused.
-constexpr std::int64_t kFormatVersion = 33;
+// 34 (ADR-0011 Amendment 5): the native colour processors open at 4x, so an
+//    insert's absent Quality means that. Nothing is written differently. An
+//    older file opens with "off" written into each of their inserts that does
+//    not mention Quality, which is what it was running. A build of 33 or older
+//    refuses a version 34 file whole.
+constexpr std::int64_t kFormatVersion = 34;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

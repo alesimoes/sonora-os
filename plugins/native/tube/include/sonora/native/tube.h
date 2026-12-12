@@ -19,9 +19,10 @@
 // - Output, mix: after the stage. The dry signal is delayed by the
 //   oversampler's latency, so mixing never combs.
 // - Quality: the oversampling factor. Reconfigures and changes latency
-//   (ADR-0011 §1.5), so it is not automatable. "off" (the default; index 3
-//   so saved sessions keep theirs) runs at the session rate: no latency,
-//   more aliasing than eco.
+//   (ADR-0011 §1.5), so it is not automatable. A new instance opens at
+//   standard (4x), ADR-0011 Amendment 5; "off" (index 3, appended so saved
+//   indices never move) runs at the session rate: no latency, more aliasing
+//   than eco.
 //
 // The stage inverts, as every common-cathode stage does; the processor
 // inverts back, so a mix of dry and processed never cancels.

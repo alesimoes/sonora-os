@@ -59,3 +59,10 @@ target_link_libraries(test_native_default_latency PRIVATE
 target_compile_definitions(test_native_default_latency PRIVATE
   SONORA_ANY_QUALITY_JSON="${CMAKE_CURRENT_SOURCE_DIR}/../measure/tests/time_bars_quality.json")
 add_test(NAME native_default_latency COMMAND test_native_default_latency)
+
+# A state saved before the colour processors opened at 4x (ADR-0011
+# Amendment 5) renders as it did, to the bit.
+add_executable(test_native_colour_quality_compat tests/test_colour_quality_compat.cpp)
+target_link_libraries(test_native_colour_quality_compat PRIVATE
+  sonora_dsp_measure sonora_native_tube sonora_native_saturator sonora_native_tape sonora_native_mixbus)
+add_test(NAME native_colour_quality_compat COMMAND test_native_colour_quality_compat)

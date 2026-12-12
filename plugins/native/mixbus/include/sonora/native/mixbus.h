@@ -34,8 +34,9 @@
 //   (transformer.h: a driver into a Jiles-Atherton core, with the supply's
 //   sag), run oversampled after the compressor and mixed in by its amount
 //   at the oversampled rate. 0 % is the compressor's output delayed by the
-//   latency, to the bit. Quality is the oversampling factor (2, 4, 8, or off:
-//   the default, no latency, session rate) and the latency follows from it; it is a non-automatable choice, applied at
+//   latency, to the bit. Quality is the oversampling factor (2, 4 for a new
+//   instance (ADR-0011 Amendment 5), 8, or off: no latency, session rate) and
+//   the latency follows from it; it is a non-automatable choice, applied at
 //   the next prepare (ADR-0011 §1.5). The compressor's detector sees the
 //   undelayed input, so the stage adds delay and no other change.
 //

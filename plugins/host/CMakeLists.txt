@@ -810,3 +810,4 @@ if(_native)
   endif()
 endif()
 include(tests/tuner_vst3_key_table.cmake)   # ADR-0294; its own file, this one is past 500 lines
+include(tests/colour_quality_table.cmake)    # ADR-0011 Amendment 5

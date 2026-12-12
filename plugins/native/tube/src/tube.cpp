@@ -32,7 +32,10 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     // Switching it changes the level by the drive: declicked by the base.
     {"auto_level", "Auto level", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, true, false, true, "%.0f", kOffOn, 2},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
+    // New instances open at standard (4x), ADR-0011 Amendment 5. A state
+    // that does not mention it was running off, the default before that.
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 4,
+     3.0f},
     // Slice 5. 100 % is the level the circuit makes, 0 % digitally silent
     // (ADR-0011 §3.3); off by default until the owner rules on item 7.
     {"noise", "Noise", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},

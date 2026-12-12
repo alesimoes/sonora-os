@@ -963,8 +963,8 @@ void golden_output_stage(Suite& s, const Config& golden) {
 
 }  // namespace
 
-// The previous default (standard quality), which the bars were set at; the
-// default itself is the zero-latency one and native_default_latency holds it.
+// Standard quality (also the default of a new instance), which the bars were
+// set at; pinned so a later default change cannot move them.
 static std::unique_ptr<Processor> pinned_tube() {
     auto p = make_tube();
     p->set_param(native::tube::kQuality, 1.0f);
@@ -992,8 +992,8 @@ int tube(const measure::Args& args) {
     measure::check_latency(s, {{"eco (2x)", {{"quality", 0.0f}}},
                                {"standard (4x)", {{"quality", 1.0f}}},
                                {"high (8x)", {{"quality", 2.0f}}},
-                               {"off (default)", {{"quality", 3.0f}}},
-                               {"off (default), transformer", {{"quality", 3.0f}, {"transformer", 100.0f}}},
+                               {"off", {{"quality", 3.0f}}},
+                               {"off, transformer", {{"quality", 3.0f}, {"transformer", 100.0f}}},
                                {"eco (2x), transformer", {{"quality", 0.0f}, {"transformer", 100.0f}}},
                                {"high (8x), transformer", {{"quality", 2.0f}, {"transformer", 100.0f}}}});
     measure::check_nonfinite(s, golden);

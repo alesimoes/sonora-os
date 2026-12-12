@@ -112,8 +112,8 @@
       "key": "quality",
       "label": "Quality",
       "range": "eco (2x), standard (4x), high (8x), off (no latency)",
-      "default": "off (no latency)",
-      "what": "The oversampling of the colour stage: eco 2x, standard 4x, high 8x, or off (no latency). Reconfigures.",
+      "default": "standard (4x)",
+      "what": "The oversampling of the colour stage: eco 2x, standard 4x (the default of a new insert), high 8x, or off, which runs at the session rate with no latency and aliases more than eco. Each oversampled mode reports its latency and Sonora compensates it. A session saved before 4x became the default keeps the quality it played with. Reconfigures, so not automatable. The latency is there even with Colour at 0 %.",
       "tips": ""
     },
     {
@@ -152,7 +152,7 @@
     },
     {
       "topic": "Latency",
-      "text": "The oversampler round trip, reported to the host; none when Quality is off."
+      "text": "The oversampler latency (standard: 45 samples at 48 kHz, 76 at 44.1 kHz), compensated by the host; none when Quality is off."
     },
     {
       "topic": "Channels",

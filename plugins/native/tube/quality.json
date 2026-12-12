@@ -48,8 +48,8 @@
     "drive_param": "drive",
     "config": {},
     "default_mode": {"cases": [
-      {"drive": 0, "bar_dbc": -120, "known_failing": "PR-2"},
-      {"drive": 12, "bar_dbc": -110, "known_failing": "PR-2"}
+      {"drive": 0, "bar_dbc": -120},
+      {"drive": 12, "bar_dbc": -110}
     ]},
     "eco_dbc": -70,
     "eco_drives": [0, 12],
