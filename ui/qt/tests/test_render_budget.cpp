@@ -168,7 +168,7 @@ int main(int argc, char** argv) {
     const Tally drag = since(t0);
     print("drag of 10 moves", drag);
     CHECK(drag.timeline_content <= 12);
-    CHECK(drag.ruler_content <= 1);  // the drop is a new revision
+    CHECK(drag.ruler_content <= 2);  // each ruler once: the drop is a new revision
     std::printf("ui_render_budget: ok\n");
     return 0;
 }
