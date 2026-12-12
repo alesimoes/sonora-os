@@ -19,5 +19,10 @@ sonora_native_quality_test(dehum)
 
 # The LV2 and VST3 bundles (ADR-0011 N1). Telemetry: the lock lamp, the mains
 # frequency and the comb window.
+# STATE_PARAMS: at its defaults (Auto, Track) the processor passes the driver's
+# sine through until it has locked a hum, which takes about a second of hum, so
+# no parameter is heard and a burst leaves nothing to reset. Mains 60 Hz
+# (dehum::kMains = 1, value 2) and Notch mode (kMode = 7, value 1) act at once.
 sonora_native_plugin(dehum FACTORY make_dehum DISPLAY "AS De-Hum" UID SNdh MONO_UID SMdh
-  LV2_CATEGORY "lv2:UtilityPlugin" VST3_CATEGORIES "Fx|Restoration" TELEMETRY)
+  LV2_CATEGORY "lv2:UtilityPlugin" VST3_CATEGORIES "Fx|Restoration" TELEMETRY
+  STATE_PARAMS 1=2 7=1)
