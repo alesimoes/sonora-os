@@ -415,9 +415,11 @@ void EditController::select_track(int index) {
     sel_.track = index;
     sel_.tracks = 1;
     sel_.picked.clear();
+    sel_.objects.clear();
 }
 
 void EditController::set_insertion(Frames f) {
+    sel_.objects.clear();
     sel_.insertion = std::max<Frames>(0, snapped(f));
     sel_.start = sel_.end = sel_.insertion;
     sel_.region = kNoId;
@@ -431,6 +433,7 @@ bool EditController::select_region(Id region) {
     sel_.track = track_index(snapshot(), t->id);
     sel_.tracks = 1;
     sel_.picked.clear();
+    sel_.objects.clear();
     sel_.region = r->id;
     sel_.autolane = sel_.point = -1;
     sel_.start = sel_.insertion = r->position;
@@ -442,6 +445,7 @@ void EditController::select_range(int index, Frames a, Frames b, int count) {
     if (track(index) == nullptr) return;
     sel_.track = index;
     sel_.picked.clear();
+    sel_.objects.clear();
     sel_.tracks = std::clamp(count, 1, static_cast<int>(snapshot().edit->tracks.size()) - index);
     sel_.region = kNoId;
     sel_.autolane = sel_.point = -1;
@@ -479,6 +483,7 @@ void EditController::apply_timeline_range(Frames a, Frames b) {
 }
 
 void EditController::clear_selection() {
+    sel_.objects.clear();
     sel_.region = kNoId;
     sel_.autolane = sel_.point = -1;
     sel_.start = sel_.end = sel_.insertion;

@@ -84,3 +84,26 @@ Standard only and the Grabber Time only. Stretch and Loop existed as parts
 - Left for follow-ups: Stretch of a clip's left edge; a Trim popup entry in the
   Edit menu; a Separation range across several tracks (only the pressed clip is
   cut).
+
+## Update 2026-12-13: Shift- or Ctrl-click picks several clips
+
+Object mode was the only way to pick more than one clip, and the picks only
+dragged along their tracks. Decided (plan `multi-clip-selection`):
+
+- With the Grabber (Time and Object) and the Smart tool's lower half,
+  Shift-click or Ctrl-click adds or removes a clip on any track; a plain click
+  picks one. A click is a press released where it was: a Ctrl or Shift drag
+  keeps its ADR-0375 meaning (copy, hold the time) on the clip it starts on.
+  Object's Shift-drag from an unpicked clip still adds it and carries all.
+  Inside a selected range both keys keep acting on the range (ADR-0368).
+- The picks are `Selection::objects`, valid only while `region` is one of
+  them, so any other selection replaces them. They survive a switch between
+  Smart and Grab, not to another tool or Grabber mode.
+- Dragging a picked clip moves all by the same time and the same number of
+  visible tracks (Ctrl or Alt copies); one without a valid target refuses the
+  whole drag. Clear, Cut, Copy, Paste, Duplicate and Nudge act on all, one
+  Compound each. A copy of picks pastes over what lies under each clip only,
+  never the gaps between. Repeat refuses several picks; every other clip
+  command acts on the last one clicked.
+- Shuffle refuses the drag and the edits on several picks: each gap would
+  ripple separately. No protocol or format change.

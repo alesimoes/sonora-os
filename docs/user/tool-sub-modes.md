@@ -58,14 +58,34 @@ a frozen track, and not on part of a grouped or looped clip.
 
 ## Object
 
-Click a clip to pick it; Shift-click adds or removes another, on any track.
-A clip group or loop is picked whole. Picked clips are drawn selected.
-Dragging one moves them all along their tracks by the same amount, as one undo
-step; they stop at the session start. If one of them is on a frozen track, none
-moves. Choosing another tool or Grabber mode drops the picks. Object works in
-Slip and Grid; in Shuffle and Spot it is refused with a notice.
+Picks clips like the Time mode (below), except that a click keeps even a
+single clip picked, and Shift-drag from a clip not yet picked adds it and
+moves all. Choosing another Grabber mode drops the picks. Object drags work in
+Slip and Grid; in Shuffle and Spot they are refused with a notice.
+
+## Picking several clips
+
+With the Grabber (Time or Object) or on the Smart Tool's lower half,
+Shift-click or Ctrl-click adds a clip to the selection, or takes it out, on any
+track. A plain click picks one and drops the others. A clip group or loop is
+picked whole.
+
+- Drag a picked clip to move them all, in time and up or down the same number
+  of tracks, as one undo step. Ctrl or Alt copies them; Shift keeps the time.
+  If any of them has no track to land on (none there, MIDI, frozen, other
+  channel count), nothing moves and a notice says why.
+- Delete, Cut, Copy, Paste, Duplicate and Nudge act on all of them and keep
+  their places and tracks, one undo step each. A paste overwrites only what
+  lies under each clip, not the gaps between them.
+- Ctrl-drag and Shift-drag of a clip that is not picked copy it, or keep its
+  time, as before: only a click without a drag picks.
+- Repeat refuses several picks; other clip commands (rename, colour, clip
+  gain, fades) act on the last one clicked.
+- In Shuffle, moving or editing several picks is refused.
+
+There is no rubber-band box.
 
 ## What it does not do
 
-Separate and Object do not move a clip to another track; Stretch has no
+Separate does not move a piece to another track; Stretch has no
 left-edge mode.

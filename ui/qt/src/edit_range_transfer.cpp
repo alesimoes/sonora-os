@@ -245,6 +245,9 @@ void EditController::set_drag_keys(bool alt, bool shift) {
         drag_.moved) {
         move_region_drag(drag_.last_x, drag_.last_y);
     }
+    if (drag_.mode == Drag::Mode::Object && drag_.moved) {
+        move_picks_drag(drag_.last_x, drag_.last_y);
+    }
 }
 
 bool EditController::release_range_drag(const Drag& d, std::string& why) {

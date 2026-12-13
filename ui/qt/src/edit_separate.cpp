@@ -216,6 +216,7 @@ bool EditController::trim_end_to_insertion(std::string& why) {
 
 bool EditController::clear(std::string& why) {
     if (autolane_selected()) return automation_clear(why);
+    if (many_picked()) return delete_picks("Clear", "cleared", why);
     bool fade = false;
     if (!clear_fade_at_selection(fade, why)) return false;
     if (fade) return true;
@@ -371,6 +372,7 @@ bool EditController::spot_region(Frames to, std::string& why) {
 }
 
 bool EditController::nudge(int direction, std::string& why) {
+    if (many_picked()) return nudge_picks(direction, why);
     if (sel_.region == kNoId && sel_.has_range()) {
         const Frames to = nudge_.target(sel_.start, direction, grid_, snapshot().settings);
         if (to == sel_.start) {

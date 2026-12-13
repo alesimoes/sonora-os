@@ -74,8 +74,11 @@ bool EditController::press(double x, double y, std::string& why) {
     if (h.zone == HitZone::Automation) return press_autolane(h, x, y, why);
     if (h.zone == HitZone::TakeLane) return press_takelane(h, x, why);
     if (tool_ == Tool::Pencil && h.region != kNoId) return press_pencil(h, x, y, why);
-    // Trim Stretch and Loop, Grab Separation and Object (ADR-0376).
     bool handled = false;
+    // Shift or Ctrl picks more clips, and a picked one carries them all.
+    const bool taken = press_picks(h, before, x, y, why, handled);
+    if (handled) return taken;
+    // Trim Stretch and Loop, Grab Separation (ADR-0376).
     const bool moded = press_tool_mode(h, before, x, y, why, handled);
     if (handled) return moded;
 
@@ -192,6 +195,10 @@ void EditController::move(double x, double y) {
         move_autolane(x, y);
         return;
     }
+    if (drag_.mode == Drag::Mode::Object) {
+        move_picks_drag(x, y);
+        return;
+    }
     if (!drag_.moved) return;
     if (drag_.mode != Drag::Mode::None) {
         move_tool_mode(x);
@@ -288,6 +295,13 @@ bool EditController::release(double x, double y, std::string& why) {
     move(x, y);
     const Drag d = drag_;
     drag_ = Drag{};
+    // A clip let go where it was picked up is a click: it picks.
+    const bool unmoved = !d.moved || (d.mode == Drag::Mode::None && d.start == d.orig_start &&
+                                      !d.off_row());
+    if (d.click != Drag::Click::None && unmoved) {
+        release_pick_click(d);
+        return true;
+    }
     if (d.mode != Drag::Mode::None) return release_tool_mode(d, why);
     if (d.kind == Drag::Kind::Point || d.kind == Drag::Kind::Stroke) return release_autolane(d, why);
     if (d.kind == Drag::Kind::Swipe) return release_swipe(d, why);

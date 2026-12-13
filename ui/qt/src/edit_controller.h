@@ -37,6 +37,7 @@
 #include "edit_automation_dip.h"
 #include "edit_view_scroll.h"
 #include "edit_clipboard.h"
+#include "edit_selection.h"
 #include "group_scope.h"
 #include "hw_outputs.h"
 #include "nudge_controller.h"
@@ -157,37 +158,6 @@ struct ViewState {
     double content_height(std::size_t tracks) const;
 };
 
-struct Selection {
-    int track = -1;              // display index; -1 is none
-    // How many tracks the insertion point or the range covers, from `track`
-    // down, as a Selector drag across lanes or Select All leaves it (Pro
-    // Tools' Edit selection on several tracks). A selected region is on
-    // one track.
-    int tracks = 1;
-    model::Id region = kNoId;
-    model::Frames insertion = 0;   // the edit cursor
-    model::Frames start = 0, end = 0;  // a time range on those tracks; empty when equal
-    // Automation: the lane of `track` (an index into the lanes a track
-    // discloses) the range or the point belongs to, -1 for the track itself;
-    // and that lane's point selected, -1 for none.
-    int autolane = -1;
-    int point = -1;
-    // Tracks picked one by one with Ctrl-click on their names, ascending,
-    // when they are not one run (`track` is then the first and `tracks` 1).
-    // Empty for a run; EditController::selected_tracks() reads both.
-    std::vector<int> picked;
-    // The Grabber's Object mode (ADR-0376): the clips picked one by one, on
-    // any tracks, which a drag moves together. `region` stays the one under
-    // the hand.
-    std::vector<model::Id> objects;
-
-    bool has_object(model::Id id) const {
-        return std::find(objects.begin(), objects.end(), id) != objects.end();
-    }
-    bool has_range() const { return end > start; }
-    bool covers(int index) const { return index >= track && index < track + tracks; }
-};
-
 // FadeIn / FadeOut: the Smart Tool's top corners, as in Pro Tools.
 enum class HitZone {
     None, Lane, Body, Select, TrimStart, TrimEnd, FadeIn, FadeOut, Automation,
@@ -242,6 +212,13 @@ struct Drag {
     // Object a Move of every picked clip.
     enum class Mode { None, Stretch, LoopTrim, Separate, Object };
     Mode mode = Mode::None;
+    // Multi-clip picking (edit_picks.cpp): what letting go without a drag
+    // does, the picks as they were at the press, and whether the press itself
+    // added the clip (the Object grabber's Shift).
+    enum class Click { None, Toggle, Only };
+    Click click = Click::None;
+    std::vector<model::Id> base;
+    bool added = false;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
     // holds (-1 for a new one) and where it would be left; or the stroke
@@ -376,12 +353,16 @@ public:
     GrabMode grab_mode() const { return grab_mode_; }
     void set_trim_mode(TrimMode m) { trim_mode_ = m; }
     void set_grab_mode(GrabMode m) {
+        if (m != grab_mode_) sel_.objects.clear();
         grab_mode_ = m;
-        forget_object_picks();
     }
-    // Picks mean something only to the Object grabber; any other tool or mode drops them.
+    // Picks belong to the Grabber (Time, Object) and the Smart Tool; any
+    // other tool drops them.
+    bool picks_tool() const {
+        return tool_ == Tool::Smart || (tool_ == Tool::Grab && grab_mode_ != GrabMode::Separation);
+    }
     void forget_object_picks() {
-        if (tool_ != Tool::Grab || grab_mode_ != GrabMode::Object) sel_.objects.clear();
+        if (!picks_tool()) sel_.objects.clear();
     }
     // Steps the current tool's sub-mode; false with `why` for a tool that has none.
     bool next_tool_mode(std::string& why);
@@ -1263,7 +1244,25 @@ private:
     bool release_tool_mode(const Drag& d, std::string& why);
     bool release_stretch(const Drag& d, std::string& why);
     bool release_loop_trim(const Drag& d, std::string& why);
-    bool release_object(const Drag& d, std::string& why);
+    // Several picked clips: the mouse (edit_picks.cpp), their drop on other
+    // tracks (edit_picks_transfer.cpp) and the edits (edit_picks_edits.cpp).
+    // live_picks is empty once another selection has replaced the picks.
+    std::vector<model::Id> live_picks(const Selection& s) const;
+    bool many_picked() const { return live_picks(sel_).size() >= 2; }
+    bool press_picks(const Hit& h, const Selection& before, double x, double y, std::string& why,
+                     bool& handled);
+    void set_picks(const std::vector<model::Id>& ids, model::Id primary, int fallback_track);
+    void release_pick_click(const Drag& d);
+    void move_picks_drag(double x, double y);
+    bool release_picks_drag(const Drag& d, std::string& why);
+    bool transfer_picks(const Drag& d, int rows, std::string& why);
+    bool copy_picks(Clipboard& out, const char* nothing_was, std::string& why) const;
+    bool plan_clear_picks(std::vector<model::Member>& out, std::vector<std::string>& left,
+                          const char* gesture, const char* nothing_was, std::string& why);
+    bool delete_picks(const char* gesture, const char* nothing_was, std::string& why);
+    bool duplicate_picks(std::string& why);
+    bool nudge_picks(int direction, std::string& why);
+    bool shuffle_refuses_picks(const char* nothing_was, std::string& why) const;
     bool release_separation(const Drag& d, std::string& why);
     // That drag in the hand and its drop (edit_range_transfer.cpp): another
     // row is transfer_range, the same row without Alt is shift_range.

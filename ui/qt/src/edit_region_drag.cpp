@@ -22,14 +22,6 @@ using namespace edit_detail;
 
 namespace {
 
-// How far the pointer may wander sideways while a clip goes to another row
-// before the drop moves it in time too: as a range drag (ADR-0368).
-constexpr double kClipDeadZonePx = 6.0;
-
-struct PieceSpan {
-    Frames a = 0, b = 0;
-};
-
 std::string channels_name(std::uint16_t channels) {
     if (channels == 1) return "mono";
     if (channels == 2) return "stereo";
@@ -47,30 +39,24 @@ std::vector<const Region*> unit_regions(const Playlist& p, const Region& r) {
 
 // The spans the pieces cover at their new place, joined where they meet, so
 // the destination is cleared under the pieces and never across a group's gap.
-std::vector<PieceSpan> covered(const std::vector<const Region*>& unit, Frames delta) {
-    std::vector<PieceSpan> spans;
+std::vector<FrameSpan> covered(const std::vector<const Region*>& unit, Frames delta) {
+    std::vector<FrameSpan> spans;
     for (const Region* r : unit) spans.push_back({r->position + delta, r->end() + delta});
-    std::sort(spans.begin(), spans.end(), [](const PieceSpan& x, const PieceSpan& y) { return x.a < y.a; });
-    std::vector<PieceSpan> out;
-    for (const PieceSpan& s : spans) {
-        if (!out.empty() && s.a <= out.back().b) out.back().b = std::max(out.back().b, s.b);
-        else out.push_back(s);
-    }
-    return out;
+    return merged_spans(std::move(spans));
 }
 
 // True when one region of `p` reaches into two spans: clearing both from the
 // same starting playlist would name it twice.
 // The unit's own pieces are left out: on their own playlist (a copy along
 // the row) they are what the copy lands next to, not a clip to clear twice.
-bool straddles(const Playlist& p, const std::vector<PieceSpan>& spans,
+bool straddles(const Playlist& p, const std::vector<FrameSpan>& spans,
                const std::vector<const Region*>& unit) {
     for (const Region& r : p.regions) {
         if (std::any_of(unit.begin(), unit.end(), [&r](const Region* m) { return m->id == r.id; })) {
             continue;
         }
         int hits = 0;
-        for (const PieceSpan& s : spans) hits += (r.position < s.b && r.end() > s.a) ? 1 : 0;
+        for (const FrameSpan& s : spans) hits += (r.position < s.b && r.end() > s.a) ? 1 : 0;
         if (hits > 1) return true;
     }
     return false;
@@ -186,7 +172,7 @@ bool EditController::transfer_region(Id region, int dest, Frames to, bool copy, 
                                              return !in_unit(x.left) || !in_unit(x.right);
                                          }),
                           clip.crossfades.end());
-    const std::vector<PieceSpan> spans = covered(unit, delta);
+    const std::vector<FrameSpan> spans = covered(unit, delta);
     if (straddles(*dst, spans, dst == src ? unit : std::vector<const Region*>{})) {
         why = "on " + into->name + " one clip reaches into two pieces of the group; move it in two "
               "steps" + nothing;
@@ -197,7 +183,7 @@ bool EditController::transfer_region(Id region, int dest, Frames to, bool copy, 
     if (!copy) {
         for (const Region* m : unit) members.push_back(RemoveRegion{src->id, m->id});
     }
-    for (const PieceSpan& s : spans) clear_range(*dst, s.a, s.b, next, members);
+    for (const FrameSpan& s : spans) clear_range(*dst, s.a, s.b, next, members);
     const std::size_t mark = members.size();
     paste_clip(*dst, first + delta, clip, next, members, false);
     // paste_clip places the clip's regions in their order: the new ids, so

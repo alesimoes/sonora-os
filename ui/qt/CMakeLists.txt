@@ -96,6 +96,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
   src/edit_range_edits.cpp src/edit_range_transfer.cpp src/edit_region_drag.cpp
   src/tool_modes.h src/edit_tool_modes.cpp
+  src/edit_selection.h src/edit_picks.cpp src/edit_picks_transfer.cpp src/edit_picks_edits.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
@@ -745,6 +746,13 @@ add_test(NAME ui_range_transfer COMMAND test_ui_range_transfer)
 add_executable(test_ui_edit_region_drag tests/test_edit_region_drag.cpp)
 target_link_libraries(test_ui_edit_region_drag PRIVATE sonora_ui_session)
 add_test(NAME ui_edit_region_drag COMMAND test_ui_edit_region_drag)
+# Shift/Ctrl-click picks several clips; drag, delete and clipboard act on all.
+add_executable(test_ui_multi_clip_select tests/test_multi_clip_select.cpp)
+target_link_libraries(test_ui_multi_clip_select PRIVATE sonora_ui_session)
+add_test(NAME ui_multi_clip_select COMMAND test_ui_multi_clip_select)
+add_executable(test_ui_multi_clip_edits tests/test_multi_clip_edits.cpp)
+target_link_libraries(test_ui_multi_clip_edits PRIVATE sonora_ui_session)
+add_test(NAME ui_multi_clip_edits COMMAND test_ui_multi_clip_edits)
 add_executable(test_ui_track_reorder_drag tests/test_track_reorder_drag.cpp)
 target_link_libraries(test_ui_track_reorder_drag PRIVATE sonora_ui_session)
 add_test(NAME ui_track_reorder_drag COMMAND test_ui_track_reorder_drag)

@@ -336,12 +336,15 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                 continue;
             }
             if (!dragged && sel.has_object(r.id)) {
-                // The Grabber's Object mode: the picked clips, and while the
-                // drag runs, where each will land.
+                // The picked clips, and while their drag runs, where each
+                // will land.
                 if (drag.mode == Drag::Mode::Object && drag.moved) {
                     hold(r, r.position, r.length, r.source_offset, fades, true, true);
-                    hold(r, r.position + (drag.start - drag.orig_start), r.length, r.source_offset,
-                         fades, true, false);
+                    // Bound for another track, they are outlined there.
+                    if (!drag.off_row()) {
+                        hold(r, r.position + (drag.start - drag.orig_start), r.length,
+                             r.source_offset, fades, true, false);
+                    }
                 } else {
                     draw_region(r, r.position, r.length, r.source_offset, fades, y, v,
                                 colour_of(r), true, false, peaks, out);
@@ -441,7 +444,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
     // Over every clip, the destination's included (ADR-0368, ADR-0375).
     into_top(out, [&](Scene& top) {
         draw_range_ghost(s, v, sel, drag, top);
-        draw_region_ghost(s, v, drag, top);
+        draw_region_ghost(s, v, sel, drag, top);
     });
 }
 
