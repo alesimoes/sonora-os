@@ -91,6 +91,10 @@ public:
     // `armed_kept` names them so the operator is told, not left guessing.
     bool showOnly(const std::vector<int>& keep, std::string& armed_kept);
 
+    // The session may have changed under the views (another one opened, tracks
+    // moved, added or removed): emits changed() when rows() reads differently.
+    void sync();
+
     // For the window: the same, with a refusal held in `notice`.
     Q_INVOKABLE bool setHeightHeld(int index, const QString& preset);
     // Every track at once (Ctrl-click on a height), and the selected ones.
@@ -132,6 +136,10 @@ private:
     mutable QString notice_;
     mutable int header_views_ = 1;
     mutable std::string seen_session_;
+    // What changed() last announced: rows() is bound in QML, which reads it
+    // again only when told.
+    std::string announced_session_;
+    QVariantList announced_rows_;
     // active() runs on every row layout; the scan behind it is redone only
     // when the session, the track count or a view changed.
     mutable std::string cache_session_;

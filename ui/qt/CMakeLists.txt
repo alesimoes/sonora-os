@@ -188,7 +188,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/paste_bring_in.h src/paste_bring_in.cpp
   src/window_layouts.h src/window_layouts.cpp
   src/track_views.h src/track_views.cpp src/track_row_geometry.h src/track_view_heights.cpp
-  src/track_view_model.h src/track_view_model.cpp
+  src/track_view_model.h src/track_view_model.cpp src/track_views_follow.h
   src/track_selection_targets.h src/track_selection_targets.cpp
   src/preferences.h src/preferences.cpp
   src/audio_device_controls.h src/audio_device_controls.cpp
@@ -1174,13 +1174,15 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # What the interface says about its own controls, one test per area: the
 # hardware-style faceplates, the generic insert panel, a Mix strip, the track
 # heights of the Edit window, and the tooltip every one of them uses.
-foreach(_t faceplates plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names)
+foreach(_t faceplates plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names
+           track_header_geometry mix_hidden_follows)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_ui_${_t} PRIVATE src tests)
   target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)
   add_test(NAME ui_${_t} COMMAND test_ui_${_t})
   set_tests_properties(ui_${_t} PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 endforeach()
+target_link_libraries(test_ui_mix_hidden_follows PRIVATE sonora_session_files)
 # The composition root (main.cpp and what it was split into): the whole
 # process on the fake engine with the demo session, one frame saved, exit 0.
 add_test(NAME ui_app_smoke COMMAND sonora-ui --demo --fake-engine --capture-size 640x360

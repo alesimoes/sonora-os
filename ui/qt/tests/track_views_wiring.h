@@ -15,6 +15,7 @@
 #include "shell_model.h"
 #include "track_view_model.h"
 #include "track_views.h"
+#include "track_views_follow.h"
 
 namespace sonora::ui::test {
 
@@ -47,8 +48,7 @@ struct TrackViewsWiring {
                  [&session]() { return session.controller().view().height; },
                  [&session](int row) { session.controller().scroll_to_row(row); }}) {
         session.controller().set_row_policy(&model);
-        QObject::connect(&model, &TrackViewModel::changed, &session,
-                         &SessionModel::documentUpdated);
+        follow_session(model, session);
     }
 
     // Before setSource: the QML reads it as `trackViews`.

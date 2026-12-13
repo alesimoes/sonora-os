@@ -125,7 +125,14 @@ void TrackViewModel::hold(const std::string& why) {
     emit heldNotice(notice_);
 }
 
+void TrackViewModel::sync() {
+    if (src_.session_id() == announced_session_ && rows() == announced_rows_) return;
+    touched();
+}
+
 void TrackViewModel::touched() {
+    announced_session_ = src_.session_id();
+    announced_rows_ = rows();
     ++generation_;
     emit changed();
     emit headerViewsChanged();
