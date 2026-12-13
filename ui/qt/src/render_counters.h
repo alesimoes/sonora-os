@@ -25,6 +25,12 @@ struct RenderCounters {
     // The drag layer (ADR-0364 §5): one lane, rebuilt on a pointer move.
     std::atomic<uint64_t> drag_lane_rebuilds{0};
     std::atomic<uint64_t> paint_updates{0};
+    // ADR-0377 §1: what the rebuilds cost, in counts a test can bound.
+    std::atomic<uint64_t> wave_rebuilds{0};    // builds that redrew the waveforms
+    std::atomic<uint64_t> wave_columns{0};     // waveform columns computed
+    std::atomic<uint64_t> peak_calls{0};       // PeakSource::peaks asks
+    std::atomic<uint64_t> rects_uploaded{0};   // rectangles copied into vertices (6 each)
+    std::atomic<uint64_t> text_nodes{0};       // text nodes created
     // Keyed by the item's class name literal (stable per metaobject).
     std::map<const char*, ClassRebuilds> by_class;  // GUI thread only
 };

@@ -74,6 +74,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/synthetic_session.h src/synthetic_session.cpp
   src/replica_document.h src/replica_document.cpp
   src/peak_source.h src/peak_source.cpp
+  src/fine_peak_source.h src/fine_peak_source.cpp src/fine_wave_cache.h src/fine_wave_cache.cpp
   src/time_format.h src/time_format.cpp
   src/fader_taper.h src/fader_taper.cpp
 )
@@ -125,7 +126,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
   src/take_folder_view.h src/take_folder_view.cpp
-  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
+  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_draw.h src/timeline_waves.cpp src/timeline_curves.cpp src/timeline_rulers.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
@@ -499,6 +500,23 @@ add_test(NAME ui_lane_scale COMMAND test_ui_lane_scale)
 add_executable(test_ui_automation_drag_snap tests/test_automation_drag_snap.cpp)
 target_link_libraries(test_ui_automation_drag_snap PRIVATE sonora_ui_edit)
 add_test(NAME ui_automation_drag_snap COMMAND test_ui_automation_drag_snap)
+
+# ADR-0377: the waveform per device pixel, and the waves kept across a
+# selection change, without a window.
+add_executable(test_ui_render_dpr tests/test_render_dpr.cpp)
+target_link_libraries(test_ui_render_dpr PRIVATE sonora_ui_edit)
+add_test(NAME ui_render_dpr COMMAND test_ui_render_dpr)
+
+# ADR-0377 §5: the waveform from the samples between 4 and 64 frames a pixel.
+add_executable(test_ui_fine_zoom tests/test_fine_zoom.cpp)
+target_link_libraries(test_ui_fine_zoom PRIVATE sonora_ui_core)
+add_test(NAME ui_fine_zoom COMMAND test_ui_fine_zoom)
+
+# ADR-0377 §1-2: what each gesture rebuilds, counted, on 24 tracks.
+add_executable(test_ui_render_budget tests/test_render_budget.cpp)
+target_link_libraries(test_ui_render_budget PRIVATE sonora_ui_session)
+add_test(NAME ui_render_budget COMMAND test_ui_render_budget)
+set_tests_properties(ui_render_budget PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 add_executable(test_ui_timeline_drag_layer tests/test_timeline_drag_layer.cpp)
 target_link_libraries(test_ui_timeline_drag_layer PRIVATE sonora_ui_edit)

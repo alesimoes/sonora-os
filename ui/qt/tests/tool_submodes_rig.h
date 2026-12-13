@@ -114,7 +114,7 @@ inline bool body_drawn(const Rig& r, double x0, double x1) {
     Scene scene;
     build_timeline_scene(r.c.snapshot(), r.c.view(), r.c.selection(), r.c.drag(), false,
                          r.c.grid(), r.peaks, scene);
-    for (const SceneRect& q : scene.rects) {
+    for (const SceneRect& q : scene.flat()) {  // a held region is drawn in `top` (ADR-0377)
         if (std::abs(q.x - x0) < 3 && std::abs(q.x + q.w - x1) < 3 && q.h > 20) return true;
     }
     return false;

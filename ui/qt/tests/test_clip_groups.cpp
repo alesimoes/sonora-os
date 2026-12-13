@@ -273,7 +273,7 @@ int test_scene_marks_groups() {
     const auto count = [&] {
         Scene s;
         build_timeline_scene(doc.snapshot(), v, c.selection(), Drag{}, false, GridValue{}, peaks, s);
-        return std::make_pair(s.rects.size(), s.labels);
+        return std::make_pair(s.rect_count(), s.labels);
     };
     const auto flat = count();
     CHECK(c.select_region(lane(doc, 0).regions[0].id));

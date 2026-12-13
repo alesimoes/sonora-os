@@ -782,7 +782,7 @@ int test_range_across_tracks() {
         build_timeline_scene(doc.snapshot(), v, ctl.selection(), ctl.drag(), false,
                              GridValue::Beat, peaks, scene);
         int n = 0;
-        for (const SceneRect& r : scene.rects) n += r.argb == theme::kSelectionFill;
+        for (const SceneRect& r : scene.flat()) n += r.argb == theme::kSelectionFill;
         return n;
     };
 
@@ -936,7 +936,7 @@ int test_scene() {
     const ViewState& v = ctl.view();
     const auto count_colour = [&](uint32_t c) {
         int n = 0;
-        for (const SceneRect& r : scene.rects) n += r.argb == c;
+        for (const SceneRect& r : scene.flat()) n += r.argb == c;
         return n;
     };
     const auto build = [&]() {
@@ -947,7 +947,7 @@ int test_scene() {
     const int dashes = count_colour(theme::kAutomationVolume);
     OK(dashes > 20 && dashes < 200);
     // The lane's rows are painted where track 1 would otherwise start.
-    const SceneRect* bg = rect_at(scene.rects, 500, static_cast<float>(v.y_of_autolane(0, 1) + 5));
+    const SceneRect* bg = rect_at(scene, 500, static_cast<float>(v.y_of_autolane(0, 1) + 5));
     OK(bg != nullptr);
     // A curve is a column a pixel.
     OK(seed(doc, 0, AutomationParam::Volume, {{0, -20.0f}, {240000, 0.0f}}));
@@ -969,7 +969,7 @@ int test_scene() {
     OK(count_colour(theme::kPlayhead) > before);
     OK(ctl.release(310, v.autolane_y(0, 0, 0.9f), why));
     // Track 1's row starts below the lanes.
-    const SceneRect* row = rect_at(scene.rects, 500, static_cast<float>(v.y_of_track(1) + 5));
+    const SceneRect* row = rect_at(scene, 500, static_cast<float>(v.y_of_track(1) + 5));
     OK(row != nullptr && row->argb != theme::kSunken);
     return 0;
 }

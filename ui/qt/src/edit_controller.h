@@ -70,6 +70,9 @@ struct ViewState {
     double height = 0.0;
     double track_height = 72.0;
     float wave_scale = 1.0f;  // vertical zoom of the waveforms
+    // Device pixels per logical pixel (ADR-0377 §3): waveforms and curves are
+    // drawn one column per device pixel. Set by the window, never by an edit.
+    double dpr = 1.0;
     // Sources the engine cannot open (ADR-0301): their clips are drawn
     // hatched with the name struck, as they play silence. Not owned; null
     // when none is known.

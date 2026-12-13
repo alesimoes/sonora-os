@@ -35,12 +35,48 @@ struct SceneLabel {
     int px = 10;         // pixel size
 };
 
+inline bool operator==(const SceneLabel& a, const SceneLabel& b) {
+    return a.x == b.x && a.y == b.y && a.max_w == b.max_w && a.argb == b.argb && a.px == b.px &&
+           a.text == b.text;
+}
+
+// What one build did, for the render budget (ADR-0377 §1): counts, never
+// times, so a test can bound them.
+struct SceneStats {
+    uint64_t wave_columns = 0;  // min/max columns computed
+    uint64_t peak_calls = 0;    // PeakSource::peaks asks
+};
+
+// Three rectangle layers, drawn in this order, then the labels over them
+// (ADR-0377 §1). `waves` holds the waveform columns and the sample curves:
+// the costly part, which depends on the document, the view and a drag but
+// never on the selection, so a click rebuilds `rects` and `top` and leaves
+// it as it was. `rects` is what lies under a waveform (lanes, grid, region
+// bodies), `top` what lies over it (fades, gain lines, outlines, ranges).
 struct Scene {
     std::vector<SceneRect> rects;
+    std::vector<SceneRect> waves;
+    std::vector<SceneRect> top;
     std::vector<SceneLabel> labels;
+    SceneStats stats;
     void clear() {
+        clear_decor();
+        waves.clear();
+    }
+    // Everything but the waves.
+    void clear_decor() {
         rects.clear();
+        top.clear();
         labels.clear();
+        stats = {};
+    }
+    std::size_t rect_count() const { return rects.size() + waves.size() + top.size(); }
+    // The three layers in drawing order, one list. For tests.
+    std::vector<SceneRect> flat() const {
+        std::vector<SceneRect> all(rects);
+        all.insert(all.end(), waves.begin(), waves.end());
+        all.insert(all.end(), top.begin(), top.end());
+        return all;
     }
 };
 
@@ -57,7 +93,10 @@ void build_timeline_scene(const model::Snapshot& s, const ViewState& view, const
                           const SampleSource* samples = nullptr,
                           // The lane a drag is editing is left out: it is drawn
                           // alone by build_drag_lane_scene (ADR-0364 §5).
-                          bool hide_drag_lane = false);
+                          bool hide_drag_lane = false,
+                          // False: `out.waves` is kept as the last build left
+                          // it and no peak is read (a selection change).
+                          bool waves = true);
 
 struct TransportOverlay {
     model::Frames playhead = 0;
@@ -99,5 +138,7 @@ void build_conductor_ruler_scene(ConductorRuler kind, const model::SessionSettin
 
 // The topmost rectangle containing (x, y), or nullptr. For tests.
 const SceneRect* rect_at(const std::vector<SceneRect>& rects, float x, float y);
+// The same over a scene's three layers, top first.
+const SceneRect* rect_at(const Scene& scene, float x, float y);
 
 }  // namespace sonora::ui

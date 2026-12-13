@@ -8,6 +8,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
@@ -80,6 +81,40 @@ int check_file(const PeakFile& p) {
 
 }  // namespace
 
+// ADR-0377 §4: an impulse at an unaligned frame lights exactly one column,
+// within one column of where it is, at every zoom from a bucket a column up:
+// the read rounds a column's edges to bucket boundaries instead of widening
+// them by a whole bucket on each side.
+int check_impulse(const PeakFile& p) {
+    constexpr int64_t kSpike = 10000;
+    for (double fpb : {256.0, 300.0, 1000.0, 4096.0}) {
+        for (int64_t first : {int64_t{0}, int64_t{77}, int64_t{100}, int64_t{200}}) {
+            constexpr int kCount = 64;
+            float lo[kCount], hi[kCount];
+            p.read(0, first, fpb, kCount, lo, hi);
+            int lit = 0, at = -1;
+            for (int i = 0; i < kCount; ++i) {
+                if (hi[i] > 0.5f) {
+                    ++lit;
+                    at = i;
+                }
+            }
+            const int truth = static_cast<int>(std::floor((kSpike - first) / fpb));
+            if (lit != 1 || std::abs(at - truth) > 1) {
+                std::fprintf(stderr, "fpb %g first %lld: %d columns lit, at %d, true %d\n", fpb,
+                             static_cast<long long>(first), lit, at, truth);
+                return 1;
+            }
+        }
+    }
+    // Wider than the file's coarsest bucket still reads every extreme.
+    float lo[2], hi[2];
+    p.read(0, 0, 300000, 2, lo, hi);
+    // The dip at 300000 is on the column boundary: either side, but drawn.
+    CHECK(near(hi[0], 0.8f) && (near(lo[0], -0.5f) || near(lo[1], -0.5f)));
+    return 0;
+}
+
 int main() {
     const std::string path = "test_peak_file.spk";
     std::remove(path.c_str());
@@ -101,6 +136,7 @@ int main() {
     PeakFile p;
     CHECK(p.open(path, error));
     if (check_file(p) != 0) return 1;
+    if (check_impulse(p) != 0) return 1;
 
     // The same file from a WAV on disk.
     const std::string wav = "test_peak_file.wav";
