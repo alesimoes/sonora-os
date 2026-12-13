@@ -157,7 +157,7 @@ bool EditController::collect_fade_targets(std::vector<TrackFadeTarget>& out,
     for (const int index : tracks) {
         const TrackEdit* t = track(index);
         if (t == nullptr) continue;
-        if (active_playlist(t) == nullptr) {   // MIDI and Instrument tracks
+        if (t->kind == TrackKind::Midi || active_playlist(t) == nullptr) {   // Instrument too
             why = midi_refusal(*t);
             return false;
         }

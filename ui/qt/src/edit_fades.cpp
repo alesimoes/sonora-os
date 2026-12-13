@@ -34,7 +34,7 @@ bool EditController::fade_at_insertion(FadeEnd end, std::string& why) {
     std::size_t done = 0;
     for (const int index : tracks) {
         const TrackEdit* t = track(index);
-        if (t != nullptr && active(t) == nullptr) {
+        if (t != nullptr && (t->kind == TrackKind::Midi || active(t) == nullptr)) {
             why = t->name + " is a MIDI track; there are no audio fades on it. Nothing was faded.";
             return false;
         }
