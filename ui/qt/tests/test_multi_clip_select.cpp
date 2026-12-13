@@ -157,6 +157,22 @@ int test_a_sideways_shift_drag_never_picks() {
     return 0;
 }
 
+// A hand that slips a few pixels down its own row is still clicking.
+int test_a_click_that_wobbles_down_its_row_still_toggles() {
+    for (const bool ctrl : {false, true}) {
+        Rig r;
+        CHECK(r.click(kIn11, 0));
+        r.keys(ctrl, !ctrl);
+        CHECK(r.c.press(r.x(kIn10), r.y(0), r.why));
+        r.c.move(r.x(kIn10), r.y(0) + 6);
+        CHECK(r.c.release(r.x(kIn10), r.y(0) + 6, r.why));
+        r.keys(false, false);
+        CHECK((r.picks() == std::vector<Id>{10, 11}));
+        CHECK(r.depth() == 0);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -170,6 +186,7 @@ int main() {
     failed += test_a_picked_group_moves_whole_and_stays_grouped();
     failed += test_modifier_click_outside_the_body_keeps_the_picks();
     failed += test_a_sideways_shift_drag_never_picks();
+    failed += test_a_click_that_wobbles_down_its_row_still_toggles();
     if (failed != 0) return 1;
     std::printf("test_multi_clip_select: ok\n");
     return 0;

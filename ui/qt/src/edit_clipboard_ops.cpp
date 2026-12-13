@@ -93,77 +93,6 @@ void EditController::select_span(int first, int count, Frames a, Frames b) {
     sel_.end = b;
 }
 
-bool EditController::submit_compound(std::vector<Member> members, const char* gesture,
-                                     const char* nothing_was, std::string& why) {
-    const std::string too_many = over_limit(gesture, nothing_was, members.size());
-    if (!too_many.empty()) {
-        why = too_many;
-        return false;
-    }
-    return submit(Compound{std::move(members), gesture}, why);
-}
-
-bool EditController::submit_following(Member op, std::vector<EditAutomation> follow,
-                                      const char* gesture, const char* nothing_was,
-                                      std::string& why) {
-    if (follow.empty()) return submit(to_operation(op), why);
-    std::vector<Member> members{std::move(op)};
-    for (EditAutomation& f : follow) members.push_back(std::move(f));
-    return submit_compound(std::move(members), gesture, nothing_was, why);
-}
-
-bool EditController::submit_move(const MoveRegion& op, std::string& why) {
-    // A clip in a group takes its group along (ADR-0052), and with Automation
-    // Follows Edit each member's lane span goes too, in the same Compound so
-    // one undo reverts clips and lanes together (ADR-0098 follow-up c).
-    std::vector<Member> group;
-    if (group_move_ops(op, group)) {
-        std::vector<std::string> left_all;
-        const TrackEdit* t = nullptr;
-        if (automation_follows_edit_ && find_region(snapshot(), op.region, &t) != nullptr) {
-            // One track's members, so one edit a lane for all of them.
-            std::vector<LaneMove> rides;
-            for (const Member& m : group) {
-                const MoveRegion* step = get_if<MoveRegion>(&m);
-                const Region* r = step ? find_region(snapshot(), step->region) : nullptr;
-                if (r != nullptr) rides.push_back({r->position, r->end(), step->position});
-            }
-            std::vector<const AutomationLane*> left;
-            for (EditAutomation& f : follow_moves_ops(*t, std::move(rides), &left)) {
-                group.push_back(std::move(f));
-            }
-            left_all = lane_labels(*t, left);
-        }
-        if (!submit_compound(std::move(group), "Move Group", "moved", why)) return false;
-        note_left_behind("Move", left_all);
-        return true;
-    }
-    std::vector<EditAutomation> follow;
-    std::vector<std::string> left_names;
-    const TrackEdit* t = nullptr;
-    const Region* r = automation_follows_edit_ ? find_region(snapshot(), op.region, &t) : nullptr;
-    if (r != nullptr) {
-        std::vector<const AutomationLane*> left;
-        follow = follow_move_ops(*t, r->position, r->end(), op.position, &left);
-        left_names = lane_labels(*t, left);
-    }
-    if (!submit_following(op, std::move(follow), "Move", "moved", why)) return false;
-    note_left_behind("Move", left_names);
-    return true;
-}
-
-void EditController::note_left_behind(const char* gesture, const std::vector<std::string>& lanes) {
-    follow_notice_.clear();
-    if (lanes.empty()) return;
-    std::string names;
-    for (const std::string& n : lanes) names += (names.empty() ? "" : ", ") + n;
-    const bool one = lanes.size() == 1;
-    follow_notice_ = std::string("Automation did not follow the ") + gesture + ": " + names +
-                     (one ? " holds " : " hold ") + std::to_string(kMaxAutomationPoints) +
-                     " points, the most a lane holds, and " + (one ? "stays" : "stay") +
-                     " as it was";
-}
-
 void EditController::set_session_folder_source(std::function<std::string()> folder) {
     session_folder_ = std::move(folder);
 }
@@ -251,7 +180,12 @@ bool EditController::cut(std::string& why) {
     if (!edit_range(e, "cut", why) || !copy_lanes(e, clip, "cut", why)) return false;
     std::vector<Member> members;
     const std::vector<int> tracks = span_tracks(e);
+    std::vector<std::string> midi;
     for (const int i : tracks) {
+        if (active(track(i)) == nullptr) {
+            midi.push_back(track(i)->name);
+            continue;
+        }
         const std::size_t mark = members.size();
         clear_range(*active(track(i)), e.a, e.b, [this]() { return doc_.reserve_id(); }, members);
         if (mode_ == EditMode::Shuffle) shuffle_shift(*active(track(i)), e.b, -(e.b - e.a), members);
@@ -260,6 +194,7 @@ bool EditController::cut(std::string& why) {
     // The clipboard changes only with the edit: a refused Cut leaves both.
     if (!submit_compound(std::move(members), "Cut", "cut", why)) return false;
     if (mode_ == EditMode::Shuffle) note_shuffle_automation("Cut", tracks);
+    append_midi_note(follow_notice_, midi, "Cut");
     stamp_origin(clip);
     clipboard_ = std::move(clip);
     ++clipboard_serial_;
@@ -361,7 +296,9 @@ bool EditController::paste(std::string& why) {
     }
     std::vector<Id> placed;
     for (int i = 0; i < fit; ++i) {
-        const Playlist& p = *active(track(dest[static_cast<std::size_t>(i)]));
+        const Playlist* to = active(track(dest[static_cast<std::size_t>(i)]));
+        if (to == nullptr) continue;   // only an empty lane gets this far
+        const Playlist& p = *to;
         const auto next = [this]() { return doc_.reserve_id(); };
         if (shuffle && sel_.has_range()) {
             // The selection is replaced: it goes, and what follows moves by
@@ -407,7 +344,12 @@ bool EditController::duplicate(std::string& why) {
     }
     std::vector<Member> members;
     const bool shuffle = mode_ == EditMode::Shuffle;
+    std::vector<std::string> midi;
     for (int i = 0; i < e.count; ++i) {
+        if (active(track(e.first + i)) == nullptr) {
+            midi.push_back(track(e.first + i)->name);
+            continue;
+        }
         const Playlist& p = *active(track(e.first + i));
         const auto next = [this]() { return doc_.reserve_id(); };
         if (shuffle) shuffle_open(p, e.b, clip.length(), next, members);
@@ -415,6 +357,7 @@ bool EditController::duplicate(std::string& why) {
     }
     if (!submit_compound(std::move(members), "Duplicate", "duplicated", why)) return false;
     if (shuffle) note_shuffle_automation("Duplicate", e.first, e.count);
+    append_midi_note(follow_notice_, midi, "Duplicate");
     select_span(e.first, e.count, e.b, e.b + clip.length());
     return true;
 }
@@ -453,6 +396,7 @@ bool EditController::repeat(int count, std::string& why) {
     // the member limit.
     std::size_t total = 0;
     for (int i = 0; i < e.count; ++i) {
+        if (active(track(e.first + i)) == nullptr) continue;
         total += repeat_members(*active(track(e.first + i)), e.b,
                                 clip.lanes[static_cast<std::size_t>(i)],
                                 static_cast<std::size_t>(count));
@@ -466,7 +410,12 @@ bool EditController::repeat(int count, std::string& why) {
     }
     std::vector<Member> members;
     const bool shuffle = mode_ == EditMode::Shuffle;
+    std::vector<std::string> midi;
     for (int i = 0; i < e.count; ++i) {
+        if (active(track(e.first + i)) == nullptr) {
+            midi.push_back(track(e.first + i)->name);
+            continue;
+        }
         const Playlist& p = *active(track(e.first + i));
         const auto next = [this]() { return doc_.reserve_id(); };
         if (shuffle) shuffle_open(p, e.b, clip.length() * count, next, members);
@@ -475,6 +424,7 @@ bool EditController::repeat(int count, std::string& why) {
     }
     if (!submit_compound(std::move(members), "Repeat", "repeated", why)) return false;
     if (shuffle) note_shuffle_automation("Repeat", e.first, e.count);
+    append_midi_note(follow_notice_, midi, "Repeat");
     repeat_count_ = count;
     select_span(e.first, e.count, e.b, e.b + clip.length() * count);
     return true;

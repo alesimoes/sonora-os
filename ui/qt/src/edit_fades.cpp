@@ -34,7 +34,7 @@ bool EditController::fade_at_insertion(FadeEnd end, std::string& why) {
     std::size_t done = 0;
     for (const int index : tracks) {
         const TrackEdit* t = track(index);
-        if (several && t != nullptr && t->kind == TrackKind::Midi) {
+        if (t != nullptr && active(t) == nullptr) {
             why = t->name + " is a MIDI track; there are no audio fades on it. Nothing was faded.";
             return false;
         }
@@ -87,7 +87,8 @@ bool EditController::clear_fade_at_selection(bool& done, std::string& why) {
     done = false;
     const TrackEdit* t = track(sel_.track);
     // A fade is on one track; on several, Clear clears the range.
-    if (t == nullptr || sel_.region != kNoId || !sel_.has_range() || span() > 1) return true;
+    if (t == nullptr || active(t) == nullptr) return true;
+    if (sel_.region != kNoId || !sel_.has_range() || span() > 1) return true;
     const Playlist& p = *active(t);
     for (const Crossfade& x : p.crossfades) {
         const Region* r = region_on(p, x.right);

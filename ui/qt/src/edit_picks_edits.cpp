@@ -43,7 +43,8 @@ bool EditController::shuffle_refuses_picks(const char* nothing_was, std::string&
 }
 
 bool EditController::refuses_frozen(int row, const char* nothing_was, std::string& why) const {
-    if (!active(track(row))->freeze) return false;
+    const Playlist* p = active(track(row));   // none on MIDI and Instrument tracks
+    if (p == nullptr || !p->freeze) return false;
     why = track(row)->name + " is frozen; unfreeze it first. Nothing was " + nothing_was + ".";
     return true;
 }

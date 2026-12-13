@@ -88,7 +88,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_loop_handle.h src/edit_loop_handle.cpp
   src/view_tool_gestures.cpp
   src/edit_separate.cpp
-  src/edit_clipboard_ops.cpp
+  src/edit_clipboard_ops.cpp src/edit_submit.cpp
   src/edit_shuffle_submit.cpp
   src/edit_fade_plan.cpp
   src/edit_session_import.cpp
@@ -756,6 +756,11 @@ add_test(NAME ui_multi_clip_edits COMMAND test_ui_multi_clip_edits)
 add_executable(test_ui_multi_clip_move tests/test_multi_clip_move.cpp)
 target_link_libraries(test_ui_multi_clip_move PRIVATE sonora_ui_session)
 add_test(NAME ui_multi_clip_move COMMAND test_ui_multi_clip_move)
+add_executable(test_ui_midi_range_edits tests/test_midi_range_edits.cpp)
+target_link_libraries(test_ui_midi_range_edits PRIVATE sonora_ui_session)
+foreach(_case paste gap ranges only)
+  add_test(NAME ui_midi_range_${_case} COMMAND test_ui_midi_range_edits ${_case})
+endforeach()
 add_executable(test_ui_track_reorder_drag tests/test_track_reorder_drag.cpp)
 target_link_libraries(test_ui_track_reorder_drag PRIVATE sonora_ui_session)
 add_test(NAME ui_track_reorder_drag COMMAND test_ui_track_reorder_drag)

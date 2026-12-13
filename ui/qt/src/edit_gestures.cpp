@@ -11,6 +11,7 @@
 
 #include "edit_controller_detail.h"
 #include "edit_shuffle_ops.h"
+#include "range_targets.h"
 #include "theme.h"
 
 namespace sonora::ui {
@@ -177,6 +178,12 @@ bool EditController::press(double x, double y, std::string& why) {
 void EditController::move(double x, double y) {
     if (drag_.kind == Drag::Kind::None) return;
     refresh_rows();
+    if (drag_.click != Drag::Click::None &&
+        (std::abs(x - drag_.press_x) >= kDragSlopPx ||
+         drop_row(view_, y, drag_.track, static_cast<int>(snapshot().edit->tracks.size())) !=
+             drag_.track)) {
+        drag_.slid = true;
+    }
     if (drag_.kind == Drag::Kind::Pencil) {
         if (std::abs(x - drag_.press_x) >= kDragSlopPx || std::abs(y - drag_.press_y) >= kDragSlopPx) {
             drag_.moved = true;
@@ -303,7 +310,7 @@ bool EditController::release(double x, double y, std::string& why) {
         return true;
     }
     // Only a press that never left the click slop picks.
-    if (d.click != Drag::Click::None && !d.moved) {
+    if (d.click != Drag::Click::None && !d.slid) {
         release_pick_click(d);
         return true;
     }

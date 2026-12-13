@@ -34,6 +34,8 @@ struct Drag {
     Click click = Click::None;
     std::vector<model::Id> base;
     bool added = false;
+    // Such a press left the click slop, sideways or for another row.
+    bool slid = false;
     model::Id lane = 0;
     // An automation gesture: its lane (-1 for the others); the point it
     // holds (-1 for a new one) and where it would be left; or the stroke
