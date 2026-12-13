@@ -88,7 +88,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_loop_handle.h src/edit_loop_handle.cpp
   src/view_tool_gestures.cpp
   src/edit_separate.cpp
-  src/edit_clipboard_ops.cpp
+  src/edit_clipboard_ops.cpp src/edit_submit.cpp
   src/edit_shuffle_submit.cpp
   src/edit_fade_plan.cpp
   src/edit_session_import.cpp
@@ -96,6 +96,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
   src/edit_range_edits.cpp src/edit_range_transfer.cpp src/edit_region_drag.cpp
   src/tool_modes.h src/edit_tool_modes.cpp
+  src/edit_selection.h src/edit_drag.h src/edit_picks.cpp src/edit_picks_transfer.cpp src/edit_picks_edits.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
@@ -119,7 +120,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_clip_groups.cpp
   src/strip_silence.h src/strip_silence.cpp
   src/edit_strip_silence.cpp
-  src/automation_edit.h src/automation_edit.cpp
+  src/automation_edit.h src/automation_edit.cpp src/automation_follow.cpp src/automation_detail.h
   src/edit_automation.cpp src/edit_automation_clear.cpp src/edit_automation_drag.cpp src/edit_lane_scale.cpp
   src/lane_scale.h src/lane_scale.cpp
   src/edit_comping.cpp
@@ -745,6 +746,21 @@ add_test(NAME ui_range_transfer COMMAND test_ui_range_transfer)
 add_executable(test_ui_edit_region_drag tests/test_edit_region_drag.cpp)
 target_link_libraries(test_ui_edit_region_drag PRIVATE sonora_ui_session)
 add_test(NAME ui_edit_region_drag COMMAND test_ui_edit_region_drag)
+# Shift/Ctrl-click picks several clips; drag, delete and clipboard act on all.
+add_executable(test_ui_multi_clip_select tests/test_multi_clip_select.cpp)
+target_link_libraries(test_ui_multi_clip_select PRIVATE sonora_ui_session)
+add_test(NAME ui_multi_clip_select COMMAND test_ui_multi_clip_select)
+add_executable(test_ui_multi_clip_edits tests/test_multi_clip_edits.cpp)
+target_link_libraries(test_ui_multi_clip_edits PRIVATE sonora_ui_session)
+add_test(NAME ui_multi_clip_edits COMMAND test_ui_multi_clip_edits)
+add_executable(test_ui_multi_clip_move tests/test_multi_clip_move.cpp)
+target_link_libraries(test_ui_multi_clip_move PRIVATE sonora_ui_session)
+add_test(NAME ui_multi_clip_move COMMAND test_ui_multi_clip_move)
+add_executable(test_ui_midi_range_edits tests/test_midi_range_edits.cpp)
+target_link_libraries(test_ui_midi_range_edits PRIVATE sonora_ui_session)
+foreach(_case paste gap ranges only)
+  add_test(NAME ui_midi_range_${_case} COMMAND test_ui_midi_range_edits ${_case})
+endforeach()
 add_executable(test_ui_track_reorder_drag tests/test_track_reorder_drag.cpp)
 target_link_libraries(test_ui_track_reorder_drag PRIVATE sonora_ui_session)
 add_test(NAME ui_track_reorder_drag COMMAND test_ui_track_reorder_drag)

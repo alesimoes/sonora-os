@@ -216,6 +216,7 @@ bool EditController::trim_end_to_insertion(std::string& why) {
 
 bool EditController::clear(std::string& why) {
     if (autolane_selected()) return automation_clear(why);
+    if (many_picked()) return delete_picks("Clear", "cleared", why);
     bool fade = false;
     if (!clear_fade_at_selection(fade, why)) return false;
     if (fade) return true;
@@ -227,6 +228,7 @@ bool EditController::clear(std::string& why) {
             why = "the selected region is gone";
             return false;
         }
+        if (refuses_frozen(track_index(snapshot(), t->id), "cleared", why)) return false;
         if (shuffle) {
             // The gap closes: every later region moves up by the region's length.
             std::vector<Member> members{RemoveRegion{t->active_playlist, sel_.region}};
@@ -254,16 +256,24 @@ bool EditController::clear(std::string& why) {
     Span e;
     if (!edit_range(e, "cleared", why)) return false;
     std::vector<Member> members;
+    std::vector<std::string> midi;
     for (int i = 0; i < e.count; ++i) {
+        if (active(track(e.first + i)) == nullptr) {
+            midi.push_back(track(e.first + i)->name);
+            continue;
+        }
+        const std::size_t mark = members.size();
         clear_range(*active(track(e.first + i)), e.a, e.b, [this]() { return doc_.reserve_id(); },
                     members);
         if (shuffle) shuffle_shift(*active(track(e.first + i)), e.b, -(e.b - e.a), members);
+        if (members.size() != mark && refuses_frozen(e.first + i, "cleared", why)) return false;
     }
     // After the regions' members, which reserve ids in order; a lane edit
     // reserves none.
     std::vector<std::string> left_names;
     if (automation_follows_edit_ && !shuffle) {
         for (int i = 0; i < e.count; ++i) {
+            if (active(track(e.first + i)) == nullptr) continue;   // its clips stay
             std::vector<const AutomationLane*> left;
             for (EditAutomation& f : follow_clear_ops(*track(e.first + i), e.a, e.b, &left)) {
                 members.push_back(std::move(f));
@@ -286,6 +296,7 @@ bool EditController::clear(std::string& why) {
     } else {
         note_left_behind("Clear", left_names);
     }
+    append_midi_note(follow_notice_, midi, "Clear");
     return true;
 }
 
@@ -311,7 +322,12 @@ bool EditController::shift_time(bool insert, std::string& why) {
     std::vector<Member> members;
     std::vector<std::string> left_names;
     const auto next = [this]() { return doc_.reserve_id(); };
+    std::vector<std::string> midi;
     for (int i = 0; i < e.count; ++i) {
+        if (active(track(e.first + i)) == nullptr) {
+            midi.push_back(track(e.first + i)->name);
+            continue;
+        }
         const Playlist& p = *active(track(e.first + i));
         if (insert) {
             shuffle_open(p, e.a, length, next, members);
@@ -321,6 +337,7 @@ bool EditController::shift_time(bool insert, std::string& why) {
         }
     }
     for (int i = 0; i < e.count; ++i) {
+        if (active(track(e.first + i)) == nullptr) continue;
         std::vector<const AutomationLane*> left;
         for (EditAutomation& f : follow_time_ops(*track(e.first + i), e.a, delta, &left)) {
             members.push_back(std::move(f));
@@ -341,6 +358,7 @@ bool EditController::shift_time(bool insert, std::string& why) {
     if (!submit_compound(std::move(members), gesture, done, why)) return false;
     select_span(e.first, e.count, e.a, insert ? e.b : e.a);
     note_left_behind(gesture, left_names);
+    append_midi_note(follow_notice_, midi, gesture);
     return true;
 }
 
@@ -371,6 +389,7 @@ bool EditController::spot_region(Frames to, std::string& why) {
 }
 
 bool EditController::nudge(int direction, std::string& why) {
+    if (many_picked()) return nudge_picks(direction, why);
     if (sel_.region == kNoId && sel_.has_range()) {
         const Frames to = nudge_.target(sel_.start, direction, grid_, snapshot().settings);
         if (to == sel_.start) {

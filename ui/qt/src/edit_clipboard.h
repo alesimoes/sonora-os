@@ -56,6 +56,9 @@ struct Clipboard {
     // it holds. Empty/0 when the interface did not know.
     std::string origin_folder;
     std::uint32_t origin_sample_rate = 0;
+    // Copied from picked clips, not a range: a paste overwrites only what
+    // lies under each clip, never the gaps between them.
+    bool sparse = false;
 
     bool empty() const;   // no region on any lane
     model::Frames length() const { return lanes.empty() ? 0 : lanes.front().length; }
@@ -69,6 +72,25 @@ using NextId = std::function<model::Id()>;
 // none; `out` is then that empty lane, still the range's length.
 bool copy_range(const model::Snapshot& s, const model::TrackEdit& track, model::Frames a,
                 model::Frames b, Clip& out);
+
+// A stretch of one track's timeline.
+struct FrameSpan {
+    model::Frames a = 0, b = 0;
+};
+
+// Sorted, and joined where they meet or overlap.
+std::vector<FrameSpan> merged_spans(std::vector<FrameSpan> spans);
+// Where `clip`'s own regions land when it is put at `at`.
+std::vector<FrameSpan> spans_of(const Clip& clip, model::Frames at);
+// Drops the regions `keep` refuses, with their crossfades and the sources
+// only they named.
+void keep_only(Clip& clip, const std::function<bool(model::Id)>& keep);
+// The ids of the regions members[from..] place, in order.
+std::vector<model::Id> placed_ids(const std::vector<model::Member>& members, std::size_t from);
+// clear_range over every one of `spans`, a region reaching into two of them
+// included.
+void clear_spans(const model::Playlist& p, const std::vector<FrameSpan>& spans, const NextId& id,
+                 std::vector<model::Member>& out);
 
 // The members that leave [a, b) on `p` empty, appended to `out`. A region
 // cut at one end loses the fade on that edge, as model overwrite does.

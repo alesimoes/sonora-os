@@ -50,29 +50,40 @@ void outline(Scene& out, double x0, double x1, double y0, double y1, bool copy) 
 
 }  // namespace
 
-void draw_region_ghost(const model::Snapshot& s, const ViewState& v, const Drag& drag, Scene& out) {
-    if (drag.kind != Drag::Kind::Move || drag.range || drag.mode != Drag::Mode::None ||
+void draw_region_ghost(const model::Snapshot& s, const ViewState& v, const Selection& sel,
+                       const Drag& drag, Scene& out) {
+    const bool picks = drag.mode == Drag::Mode::Object;
+    if (drag.kind != Drag::Kind::Move || drag.range || (drag.mode != Drag::Mode::None && !picks) ||
         !drag.moved || drag.row_to < 0) {
         return;
     }
     if (!drag.off_row() && !(drag.copy && drag.start != drag.orig_start)) return;
-    if (v.row_hidden(drag.row_to)) return;
     const model::TrackEdit* t = nullptr;
     const model::Region* r = find_region(s, drag.region, &t);
-    const model::Playlist* p = t != nullptr ? active_playlist(t) : nullptr;
-    if (r == nullptr || p == nullptr) return;
+    if (r == nullptr) return;
     const model::Frames delta = drag.start - drag.orig_start;
-    // The row's own top and height: open lanes below it are not covered.
-    const double y0 = v.y_of_track(drag.row_to), y1 = y0 + v.row_h(drag.row_to);
+    const int rows = visible_steps(v, drag.track, drag.row_to);
+    const int n = static_cast<int>(s.edit->tracks.size());
     bool labelled = false;
-    // Every piece of the clip's group or loop goes, so every one is outlined.
-    for (const model::Region& m : p->regions) {
-        if (m.id != r->id && (r->clip_group == 0 || m.clip_group != r->clip_group)) continue;
-        const double x0 = std::max(0.0, v.x_of(m.position + delta));
-        const double x1 = std::min(v.width, v.x_of(m.end() + delta));
-        if (x1 <= x0) continue;
-        outline(out, x0, x1, y0, y1, drag.copy && !labelled);
-        labelled = labelled || drag.copy;
+    for (int i = 0; i < n; ++i) {
+        const model::TrackEdit& from = *s.edit->tracks[static_cast<std::size_t>(i)];
+        const model::Playlist* p = active_playlist(&from);
+        // Without picks, only the clip in the hand's own track has anything.
+        if (p == nullptr || (!picks && from.id != t->id)) continue;
+        const int dest = picks ? visible_row(v, i, rows, n) : drag.row_to;
+        if (dest < 0 || v.row_hidden(dest)) continue;
+        // The row's own top and height: open lanes below it are not covered.
+        const double y0 = v.y_of_track(dest), y1 = y0 + v.row_h(dest);
+        // Every piece of a clip's group or loop goes, so every one is outlined.
+        for (const model::Region& m : p->regions) {
+            const bool held = m.id == r->id || (r->clip_group != 0 && m.clip_group == r->clip_group);
+            if (!held && !(picks && sel.has_object(m.id))) continue;
+            const double x0 = std::max(0.0, v.x_of(m.position + delta));
+            const double x1 = std::min(v.width, v.x_of(m.end() + delta));
+            if (x1 <= x0) continue;
+            outline(out, x0, x1, y0, y1, drag.copy && !labelled);
+            labelled = labelled || drag.copy;
+        }
     }
 }
 

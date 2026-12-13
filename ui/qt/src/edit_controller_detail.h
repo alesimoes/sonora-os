@@ -34,6 +34,33 @@ inline std::string spoken_list(const std::vector<std::string>& names) {
 
 inline const Playlist* active(const TrackEdit* t) { return active_playlist(t); }
 
+// How far the pointer may wander sideways while a clip goes to another row
+// before the drop moves it in time too: as a range drag (ADR-0368).
+inline constexpr double kClipDeadZonePx = 6.0;
+
+// A clipboard or range edit that left the MIDI tracks of its range as they
+// were says so: they have no audio playlist to edit.
+inline void append_midi_note(std::string& notice, const std::vector<std::string>& midi,
+                             const char* gesture) {
+    if (midi.empty()) return;
+    notice += std::string(notice.empty() ? "" : ". ") + gesture + ": " + spoken_list(midi) +
+              (midi.size() == 1 ? " is a MIDI track and was" : " are MIDI tracks and were") +
+              " left alone";
+}
+
+// The clip and whatever moves with it: its group or loop (ADR-0052), or
+// itself alone.
+inline std::vector<Id> unit_of(const Snapshot& snap, Id region) {
+    const TrackEdit* t = nullptr;
+    const Region* r = find_region(snap, region, &t);
+    if (r == nullptr || r->clip_group == 0) return {region};
+    std::vector<Id> out;
+    for (const Region& m : active(t)->regions) {
+        if (m.clip_group == r->clip_group) out.push_back(m.id);
+    }
+    return out;
+}
+
 // "Gtr Volume", "Gtr Plugin threshold": a lane as a notice names it.
 inline std::vector<std::string> lane_labels(const TrackEdit& track,
                                      const std::vector<const AutomationLane*>& lanes) {

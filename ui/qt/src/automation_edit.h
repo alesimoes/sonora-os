@@ -151,6 +151,14 @@ bool paste_op(model::Id track, const AutomationClip& clip, model::Frames at,
 std::vector<model::EditAutomation> follow_move_ops(
     const model::TrackEdit& track, model::Frames from, model::Frames to, model::Frames at,
     std::vector<const model::AutomationLane*>* left_behind = nullptr);
+// Several regions of one track moved at once: one edit a lane, from the lane
+// as it was, so no clip's move undoes another's.
+struct LaneMove {
+    model::Frames from = 0, to = 0, at = 0;   // [from, to) goes to `at`
+};
+std::vector<model::EditAutomation> follow_moves_ops(
+    const model::TrackEdit& track, std::vector<LaneMove> moves,
+    std::vector<const model::AutomationLane*>* left_behind = nullptr);
 // [from, to) cleared on every lane with a point in [from, to]: it runs
 // straight from the value before `from` to the value at `to`.
 std::vector<model::EditAutomation> follow_clear_ops(

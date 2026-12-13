@@ -7,9 +7,11 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #include "edit_controller_detail.h"
 #include "edit_shuffle_ops.h"
+#include "range_targets.h"
 #include "theme.h"
 
 namespace sonora::ui {
@@ -65,6 +67,7 @@ Hit EditController::hit(double x, double y) const {
 
 bool EditController::press(double x, double y, std::string& why) {
     drag_ = Drag{};
+    keep_picks_.reset();
     lane_sel_ = LaneSelection{};
     const Hit h = hit(x, y);
     if (h.track < 0) return true;
@@ -74,8 +77,11 @@ bool EditController::press(double x, double y, std::string& why) {
     if (h.zone == HitZone::Automation) return press_autolane(h, x, y, why);
     if (h.zone == HitZone::TakeLane) return press_takelane(h, x, why);
     if (tool_ == Tool::Pencil && h.region != kNoId) return press_pencil(h, x, y, why);
-    // Trim Stretch and Loop, Grab Separation and Object (ADR-0376).
     bool handled = false;
+    // Shift or Ctrl picks more clips, and a picked one carries them all.
+    const bool taken = press_picks(h, before, x, y, why, handled);
+    if (handled) return taken;
+    // Trim Stretch and Loop, Grab Separation (ADR-0376).
     const bool moded = press_tool_mode(h, before, x, y, why, handled);
     if (handled) return moded;
 
@@ -172,6 +178,12 @@ bool EditController::press(double x, double y, std::string& why) {
 void EditController::move(double x, double y) {
     if (drag_.kind == Drag::Kind::None) return;
     refresh_rows();
+    if (drag_.click != Drag::Click::None &&
+        (std::abs(x - drag_.press_x) >= kDragSlopPx ||
+         drop_row(view_, y, drag_.track, static_cast<int>(snapshot().edit->tracks.size())) !=
+             drag_.track)) {
+        drag_.slid = true;
+    }
     if (drag_.kind == Drag::Kind::Pencil) {
         if (std::abs(x - drag_.press_x) >= kDragSlopPx || std::abs(y - drag_.press_y) >= kDragSlopPx) {
             drag_.moved = true;
@@ -190,6 +202,10 @@ void EditController::move(double x, double y) {
     }
     if (automation) {
         move_autolane(x, y);
+        return;
+    }
+    if (drag_.mode == Drag::Mode::Object) {
+        move_picks_drag(x, y);
         return;
     }
     if (!drag_.moved) return;
@@ -288,6 +304,16 @@ bool EditController::release(double x, double y, std::string& why) {
     move(x, y);
     const Drag d = drag_;
     drag_ = Drag{};
+    const std::optional<Selection> kept = std::exchange(keep_picks_, std::nullopt);
+    if (kept && !d.moved) {
+        sel_ = *kept;
+        return true;
+    }
+    // Only a press that never left the click slop picks.
+    if (d.click != Drag::Click::None && !d.slid) {
+        release_pick_click(d);
+        return true;
+    }
     if (d.mode != Drag::Mode::None) return release_tool_mode(d, why);
     if (d.kind == Drag::Kind::Point || d.kind == Drag::Kind::Stroke) return release_autolane(d, why);
     if (d.kind == Drag::Kind::Swipe) return release_swipe(d, why);

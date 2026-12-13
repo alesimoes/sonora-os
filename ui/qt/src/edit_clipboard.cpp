@@ -64,6 +64,72 @@ bool copy_range(const Snapshot& s, const TrackEdit& track, Frames a, Frames b, C
     return true;
 }
 
+std::vector<FrameSpan> merged_spans(std::vector<FrameSpan> spans) {
+    std::sort(spans.begin(), spans.end(),
+              [](const FrameSpan& x, const FrameSpan& y) { return x.a < y.a; });
+    std::vector<FrameSpan> out;
+    for (const FrameSpan& s : spans) {
+        if (!out.empty() && s.a <= out.back().b) out.back().b = std::max(out.back().b, s.b);
+        else out.push_back(s);
+    }
+    return out;
+}
+
+std::vector<FrameSpan> spans_of(const Clip& clip, Frames at) {
+    std::vector<FrameSpan> spans;
+    for (const Region& r : clip.regions) spans.push_back({at + r.position, at + r.end()});
+    return merged_spans(std::move(spans));
+}
+
+void keep_only(Clip& clip, const std::function<bool(Id)>& keep) {
+    auto& rs = clip.regions;
+    rs.erase(std::remove_if(rs.begin(), rs.end(), [&keep](const Region& r) { return !keep(r.id); }),
+             rs.end());
+    auto& xs = clip.crossfades;
+    xs.erase(std::remove_if(xs.begin(), xs.end(),
+                            [&keep](const Crossfade& x) { return !keep(x.left) || !keep(x.right); }),
+             xs.end());
+    auto& ss = clip.sources;
+    ss.erase(std::remove_if(ss.begin(), ss.end(),
+                            [&rs](const Source& s) {
+                                return std::none_of(rs.begin(), rs.end(), [&s](const Region& r) {
+                                    return std::any_of(
+                                        r.channels.begin(), r.channels.end(),
+                                        [&s](const SourceRef& c) { return c.source == s.id; });
+                                });
+                            }),
+             ss.end());
+}
+
+std::vector<Id> placed_ids(const std::vector<Member>& members, std::size_t from) {
+    std::vector<Id> out;
+    for (std::size_t i = from; i < members.size(); ++i) {
+        if (const auto* place = members[i].get_if<PlaceRegion>()) out.push_back(place->region.id);
+    }
+    return out;
+}
+
+void clear_spans(const Playlist& p, const std::vector<FrameSpan>& spans, const NextId& id,
+                 std::vector<Member>& out) {
+    // Right to left, on a copy kept as the members leave the playlist: what a
+    // span cut off the right of a region is past every span still to come.
+    Playlist left = p;
+    for (auto s = spans.rbegin(); s != spans.rend(); ++s) {
+        clear_range(left, s->a, s->b, id, out);
+        for (auto it = left.regions.begin(); it != left.regions.end();) {
+            if (it->position >= s->b || it->end() <= s->a) {
+                ++it;
+            } else if (it->position < s->a) {
+                it->length = s->a - it->position;
+                it->fade_out = Fade{};
+                ++it;
+            } else {
+                it = left.regions.erase(it);
+            }
+        }
+    }
+}
+
 void clear_range(const Playlist& p, Frames a, Frames b, const NextId& id,
                  std::vector<Member>& out) {
     if (b <= a) return;

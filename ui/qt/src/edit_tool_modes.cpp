@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Trim and Grabber sub-modes' mouse (ADR-0376): Stretch and Loop trims,
-// Separation and Object grabs. The ordinary press, move and release in
+// Separation grabs (picked clips are edit_picks.cpp's). The ordinary press, move and release in
 // edit_gestures.cpp hand a moded drag to these before their own switch.
 #include <algorithm>
 #include <cstdlib>
@@ -60,18 +60,6 @@ LoopSpan loop_span(const Playlist& p, const Region& r) {
     return s;
 }
 
-// The clip and whatever moves with it: its group or loop, or itself alone.
-std::vector<Id> unit_of(const Snapshot& snap, Id region) {
-    const TrackEdit* t = nullptr;
-    const Region* r = find_region(snap, region, &t);
-    if (r == nullptr || r->clip_group == 0) return {region};
-    std::vector<Id> out;
-    for (const Region& m : active(t)->regions) {
-        if (m.clip_group == r->clip_group) out.push_back(m.id);
-    }
-    return out;
-}
-
 std::string frozen_refusal(const TrackEdit& t) {
     return t.name + " is frozen; unfreeze it first. Nothing was moved.";
 }
@@ -116,7 +104,6 @@ void EditController::begin_region_drag(const Hit& h, double x, double y, Drag::K
 bool EditController::press_tool_mode(const Hit& h, const Selection& before, double x, double y,
                                      std::string& why, bool& handled) {
     handled = false;
-    const bool object = tool_ == Tool::Grab && grab_mode_ == GrabMode::Object;
     forget_object_picks();
     const bool in_region = h.region != kNoId;
     if (tool_ == Tool::Trim && trim_mode_ != TrimMode::Standard && in_region) {
@@ -154,38 +141,6 @@ bool EditController::press_tool_mode(const Hit& h, const Selection& before, doub
         sel_.start = sel_.end = sel_.insertion = drag_.press_frame;
         return true;
     }
-    if (!object) return true;
-    if (!in_region) {
-        if (!drag_shift_) sel_.objects.clear();
-        return true;
-    }
-    handled = true;
-    if (shuffle_or_spot(mode_)) {
-        why = std::string("Object moves clips in Slip and Grid; ") +
-              (mode_ == EditMode::Shuffle ? "Shuffle would have to ripple each track separately"
-                                          : "Spot asks where a clip starts, one clip at a time") +
-              ". Nothing was moved.";
-        drag_ = Drag{};
-        return false;
-    }
-    // A group or a loop is picked and dropped whole.
-    const std::vector<Id> unit = unit_of(snapshot(), h.region);
-    if (drag_shift_ && sel_.has_object(h.region)) {
-        for (const Id id : unit) {
-            sel_.objects.erase(std::remove(sel_.objects.begin(), sel_.objects.end(), id),
-                               sel_.objects.end());
-        }
-        drag_ = Drag{};
-        return true;
-    }
-    if (drag_shift_) {
-        for (const Id id : unit) {
-            if (!sel_.has_object(id)) sel_.objects.push_back(id);
-        }
-    } else if (!sel_.has_object(h.region)) {
-        sel_.objects = unit;
-    }
-    begin_region_drag(h, x, y, Drag::Kind::Move, Drag::Mode::Object);
     return true;
 }
 
@@ -259,16 +214,7 @@ void EditController::move_tool_mode(double x) {
             drag_.end = std::max(drag_.press_frame, f);
             break;
         }
-        case Drag::Mode::Object: {
-            Frames delta = snapped(drag_.orig_start + (at - drag_.press_frame)) - drag_.orig_start;
-            // The set stops at the session start rather than being refused.
-            for (const Id id : sel_.objects) {
-                if (const Region* o = find_region(snapshot(), id)) delta = std::max(delta, -o->position);
-            }
-            drag_.start = drag_.orig_start + delta;
-            drag_.end = drag_.orig_end + delta;
-            break;
-        }
+        case Drag::Mode::Object:   // move_picks_drag
         case Drag::Mode::None: break;
     }
 }
@@ -279,7 +225,7 @@ bool EditController::release_tool_mode(const Drag& d, std::string& why) {
         case Drag::Mode::Stretch: return release_stretch(d, why);
         case Drag::Mode::LoopTrim: return release_loop_trim(d, why);
         case Drag::Mode::Separate: return release_separation(d, why);
-        case Drag::Mode::Object: return release_object(d, why);
+        case Drag::Mode::Object: return release_picks_drag(d, why);
         case Drag::Mode::None: break;
     }
     return true;
@@ -392,64 +338,6 @@ bool EditController::release_separation(const Drag& d, std::string& why) {
     // The piece that was dragged over stays selected: the Grabber's Time mode
     // then moves it.
     if (const Region* piece = region_at(d.track, d.start)) select_region(piece->id);
-    return true;
-}
-
-bool EditController::release_object(const Drag& d, std::string& why) {
-    const Frames delta = d.start - d.orig_start;
-    if (delta == 0) return true;
-    struct Pick {
-        const TrackEdit* track;
-        const Region* region;
-    };
-    std::vector<Id> ids;
-    for (const Id id : sel_.objects) {
-        for (const Id member : unit_of(snapshot(), id)) {
-            if (std::find(ids.begin(), ids.end(), member) == ids.end()) ids.push_back(member);
-        }
-    }
-    std::vector<Pick> picked;
-    for (const Id id : ids) {
-        const TrackEdit* t = nullptr;
-        const Region* r = find_region(snapshot(), id, &t);
-        if (r == nullptr) continue;
-        if (active(t)->freeze) {   // one frozen clip refuses the whole gesture
-            why = frozen_refusal(*t);
-            return false;
-        }
-        picked.push_back({t, r});
-    }
-    // The leading clip goes first, so a clip never lands on one that has not
-    // yet moved away.
-    std::sort(picked.begin(), picked.end(), [delta](const Pick& a, const Pick& b) {
-        return delta > 0 ? a.region->position > b.region->position
-                         : a.region->position < b.region->position;
-    });
-    std::vector<Member> members;
-    std::vector<std::string> left_all;
-    for (const Pick& p : picked) {
-        const Frames to = p.region->position + delta;
-        MoveRegion op{p.track->active_playlist, p.region->id, to, kNoId};
-        // Landing inside a clip that is not moving splits it.
-        for (const Region& o : active(p.track)->regions) {
-            if (std::find(ids.begin(), ids.end(), o.id) == ids.end() && o.position < to &&
-                o.end() > to + p.region->length) {
-                op.split_right_id = doc_.reserve_id();
-            }
-        }
-        members.push_back(op);
-        if (!automation_follows_edit_) continue;
-        std::vector<const AutomationLane*> left;
-        for (EditAutomation& f :
-             follow_move_ops(*p.track, p.region->position, p.region->end(), to, &left)) {
-            members.push_back(std::move(f));
-        }
-        for (std::string& n : lane_labels(*p.track, left)) left_all.push_back(std::move(n));
-    }
-    if (members.empty()) return true;
-    // One Compound: anything the model refuses refuses the whole gesture.
-    if (!submit_compound(std::move(members), "Move Objects", "moved", why)) return false;
-    note_left_behind("Move", left_all);
     return true;
 }
 
