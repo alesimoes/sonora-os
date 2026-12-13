@@ -14,6 +14,7 @@ contract, or only a command, says so.
 | [Keys, groups and scrolling](keys-groups-scrolling.md) | Pro Tools keys, fades, Ctrl+Shift on groups, middle-button pan (ADR-0299, ADR-0300) |
 | [Track filters](track-filters.md) | a high-pass and a low-pass on every audio strip, above the inserts, off by default (ADR-0371) |
 | [Automation Dip](automation-and-range-edits.md) | lower or raise the volume of every track in a range by X dB, relative to its rides, one undo (ADR-0363); the lane scale, 1 dB grid and snap (ADR-0364) |
+| [Moving clips between tracks](clip-moves.md) | Drag a clip to another track, Ctrl or Alt to copy, Shift to keep the time; what is refused and why (ADR-0375) |
 | [Trim and Grabber sub-modes](tool-sub-modes.md) | Standard / Stretch / Loop and Time / Separate / Object: F6 and F8 again, the button list, what each drag does (ADR-0376) |
 | [Mix Assistant and the Claude option](mix-assistant.md) | native suggestions, and the opt-in Claude layer (ADR-0307, ADR-0155) |
 | [Tone Match](tone-match.md) ([pt](tone-match.pt.md)) | match a guitar chain to a reference; the neural fit, what it needs and what does not work yet (ADR-0309, ADR-0323) |

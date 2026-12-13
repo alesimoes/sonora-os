@@ -94,7 +94,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
-  src/edit_range_edits.cpp src/edit_range_transfer.cpp
+  src/edit_range_edits.cpp src/edit_range_transfer.cpp src/edit_region_drag.cpp
   src/tool_modes.h src/edit_tool_modes.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
@@ -739,6 +739,15 @@ add_test(NAME ui_range_edits COMMAND test_ui_range_edits)
 add_executable(test_ui_range_transfer tests/test_range_transfer.cpp)
 target_link_libraries(test_ui_range_transfer PRIVATE sonora_ui_session)
 add_test(NAME ui_range_transfer COMMAND test_ui_range_transfer)
+
+# A whole clip dragged or copied to another track (ADR-0375), and the track
+# reorder drop the edit and mix windows send.
+add_executable(test_ui_edit_region_drag tests/test_edit_region_drag.cpp)
+target_link_libraries(test_ui_edit_region_drag PRIVATE sonora_ui_session)
+add_test(NAME ui_edit_region_drag COMMAND test_ui_edit_region_drag)
+add_executable(test_ui_track_reorder_drag tests/test_track_reorder_drag.cpp)
+target_link_libraries(test_ui_track_reorder_drag PRIVATE sonora_ui_session)
+add_test(NAME ui_track_reorder_drag COMMAND test_ui_track_reorder_drag)
 
 # The Trim and Grabber sub-modes (ADR-0376): the seven commands, the key
 # cycle, Stretch / Loop / Separation / Object drags, persistence.

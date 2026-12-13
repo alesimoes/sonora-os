@@ -261,6 +261,9 @@ int main(int argc, char** argv) {
     const double fpp = session.controller().view().fpp;
     const double x = session.controller().view().x_of(5 * 96000);
     const double y = session.controller().view().y_of_track(14) + 50;
+    // As EditWindow.qml does on every press: the pointer's own modifiers, not
+    // the Ctrl the Ctrl+Z above left latched (Ctrl-drag copies, ADR-0375).
+    session.setPointerModifiers(false, false, false);
     session.press(x, y);
     session.drag(x + 40, y);
     session.release(x + 40, y);

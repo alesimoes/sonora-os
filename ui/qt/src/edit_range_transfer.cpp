@@ -217,7 +217,7 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
 
 void EditController::move_range_drag(double x, double y) {
     const int n = static_cast<int>(snapshot().edit->tracks.size());
-    drag_.row_to = std::clamp(view_.track_at(y), 0, std::max(0, n - 1));
+    drag_.row_to = drop_row(view_, y, drag_.track, n);
     drag_.copy = drag_alt_;
     // Inside the dead zone, or with Shift, the time is held exactly: a drag
     // meant to go straight down never lands a few samples off (ADR-0368).
@@ -238,6 +238,12 @@ void EditController::set_drag_keys(bool alt, bool shift) {
     // A key pressed or let go with the pointer still: the ghost follows it.
     if (changed && drag_.kind == Drag::Kind::Move && drag_.range && drag_.moved) {
         move_range_drag(drag_.last_x, drag_.last_y);
+    }
+    // A whole clip also reads Ctrl (free_values_, set just before), whose
+    // change this call cannot see: its ghost is always brought up to date.
+    if (drag_.kind == Drag::Kind::Move && !drag_.range && drag_.mode == Drag::Mode::None &&
+        drag_.moved) {
+        move_region_drag(drag_.last_x, drag_.last_y);
     }
 }
 

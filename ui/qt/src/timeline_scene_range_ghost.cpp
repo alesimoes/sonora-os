@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "model_access.h"
 #include "range_targets.h"
 #include "theme.h"
 
@@ -28,6 +29,52 @@ void dashed_v(Scene& out, double x, double y0, double y1) {
 }
 
 }  // namespace
+
+namespace {
+
+void outline(Scene& out, double x0, double x1, double y0, double y1, bool copy) {
+    add(out, x0, y0, x1 - x0, y1 - y0, theme::kSelectionFill);
+    dashed_h(out, x0, x1, y0);
+    dashed_h(out, x0, x1, y1 - kLine);
+    dashed_v(out, x0, y0, y1);
+    dashed_v(out, x1 - kLine, y0, y1);
+    if (!copy) return;
+    SceneLabel l;
+    l.x = static_cast<float>(x0 + 4);
+    l.y = static_cast<float>(y0 + 2);
+    l.max_w = static_cast<float>(std::max(0.0, x1 - x0 - 8));
+    l.text = "Copy";
+    l.argb = theme::kText;
+    out.labels.push_back(std::move(l));
+}
+
+}  // namespace
+
+void draw_region_ghost(const model::Snapshot& s, const ViewState& v, const Drag& drag, Scene& out) {
+    if (drag.kind != Drag::Kind::Move || drag.range || drag.mode != Drag::Mode::None ||
+        !drag.moved || drag.row_to < 0) {
+        return;
+    }
+    if (!drag.off_row() && !(drag.copy && drag.start != drag.orig_start)) return;
+    if (v.row_hidden(drag.row_to)) return;
+    const model::TrackEdit* t = nullptr;
+    const model::Region* r = find_region(s, drag.region, &t);
+    const model::Playlist* p = t != nullptr ? active_playlist(t) : nullptr;
+    if (r == nullptr || p == nullptr) return;
+    const model::Frames delta = drag.start - drag.orig_start;
+    // The row's own top and height: open lanes below it are not covered.
+    const double y0 = v.y_of_track(drag.row_to), y1 = y0 + v.row_h(drag.row_to);
+    bool labelled = false;
+    // Every piece of the clip's group or loop goes, so every one is outlined.
+    for (const model::Region& m : p->regions) {
+        if (m.id != r->id && (r->clip_group == 0 || m.clip_group != r->clip_group)) continue;
+        const double x0 = std::max(0.0, v.x_of(m.position + delta));
+        const double x1 = std::min(v.width, v.x_of(m.end() + delta));
+        if (x1 <= x0) continue;
+        outline(out, x0, x1, y0, y1, drag.copy && !labelled);
+        labelled = labelled || drag.copy;
+    }
+}
 
 void draw_range_ghost(const model::Snapshot& s, const ViewState& v, const Selection& sel,
                       const Drag& drag, Scene& out) {
