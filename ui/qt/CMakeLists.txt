@@ -96,7 +96,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
   src/edit_range_edits.cpp src/edit_range_transfer.cpp src/edit_region_drag.cpp
   src/tool_modes.h src/edit_tool_modes.cpp
-  src/edit_selection.h src/edit_picks.cpp src/edit_picks_transfer.cpp src/edit_picks_edits.cpp
+  src/edit_selection.h src/edit_drag.h src/edit_picks.cpp src/edit_picks_transfer.cpp src/edit_picks_edits.cpp
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp

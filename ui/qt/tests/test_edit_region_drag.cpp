@@ -266,7 +266,7 @@ int test_ghost_outlines_every_piece_on_the_row() {
     CHECK(r.c.press(x, r.y_of(0), r.why));
     r.c.move(x, r.y_of(kEmpty));
     Scene s;
-    draw_region_ghost(r.doc.snapshot(), r.c.view(), r.c.drag(), s);
+    draw_region_ghost(r.doc.snapshot(), r.c.view(), r.c.selection(), r.c.drag(), s);
     int fills = 0;
     const double top = r.c.view().y_of_track(kEmpty), h = r.c.view().row_h(kEmpty);
     for (const SceneRect& q : s.rects) {

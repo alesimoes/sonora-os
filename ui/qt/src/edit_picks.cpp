@@ -65,11 +65,12 @@ void EditController::set_picks(const std::vector<Id>& ids, Id primary, int fallb
     sel_.region = r->id;
     sel_.start = sel_.insertion = r->position;
     sel_.end = r->end();
-    // One clip is just the selected clip, except under the Object grabber,
-    // which keeps what was picked.
-    if (ids.size() > 1 || (tool_ == Tool::Grab && grab_mode_ == GrabMode::Object)) {
-        sel_.objects = ids;
-    }
+    // One clip, or one group, is just the selected clip, except under the
+    // Object grabber, which keeps what was picked.
+    const std::vector<Id> unit = unit_of(snapshot(), r->id);
+    const bool more = std::any_of(ids.begin(), ids.end(),
+                                  [&unit](Id id) { return !contains(unit, id); });
+    if (more || (tool_ == Tool::Grab && grab_mode_ == GrabMode::Object)) sel_.objects = ids;
 }
 
 // Pressed with the Grabber or on the lower half of a clip with the Smart
