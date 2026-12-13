@@ -29,23 +29,29 @@ Rectangle {
     readonly property bool large: height >= 96
     readonly property int views: owner.headerViews
     readonly property bool showChips: !roomy || !large || (views & 1) !== 0
-    readonly property bool showInserts: large && (views & 2) !== 0
-    readonly property bool showSends: large && (views & 4) !== 0
-    readonly property bool showFader: large && ((views & 8) !== 0 || tall)
-    readonly property int chipsY: 22
-    readonly property int controlsY: !roomy ? height - 21
-        : large ? chipsY + (showChips ? 21 : 0) : height - 21
-    readonly property int faderY: controlsY + 22
+    // Three rows of controls a pixel apart, the last one clear of the
+    // separator: under 66 px they only fit with 18 px controls.
+    readonly property int rowH: compact || height >= 66 ? 20 : 18
+    readonly property int row1Y: height >= 66 ? 2 : 1
+    readonly property int chipsY: row1Y + rowH + 1
+    readonly property int controlsY: large ? chipsY + (showChips ? rowH + 1 : 0) : height - rowH - 2
+    // A band is drawn only where the row holds it whole: one that spilled
+    // out would be painted over by the next track.
+    function fits(y, h) { return y + h <= height - 2 }
+    readonly property int faderY: controlsY + rowH + 1
+    readonly property bool showFader: large && ((views & 8) !== 0 || tall) && fits(faderY, 10)
     // The pan, under the fader, where the row is tall enough for both.
-    readonly property bool showPan: tall
-    readonly property int panY: faderY + (showFader ? 15 : 0)
+    readonly property int panY: faderY + (showFader ? 11 : 0)
+    readonly property bool showPan: tall && fits(panY, 30)
     // HPF / LPF (ADR-0371), on a tall audio header: the switches, a
     // right-click for the knobs.
     readonly property bool showFilters: tall && kind === "audio" && typeof trackFilters !== "undefined"
-                                        && trackFilters !== null
-    readonly property int filtersY: panY + (showPan ? 32 : 0)
-    readonly property int insertsY: filtersY + (showFilters ? 38 : 0)
-    readonly property int sendsY: insertsY + (showInserts ? 16 : 0)
+                                        && trackFilters !== null && fits(filtersY, 36)
+    readonly property int filtersY: panY + (showPan ? 31 : 0)
+    readonly property int insertsY: filtersY + (showFilters ? 37 : 0)
+    readonly property bool showInserts: large && (views & 2) !== 0 && fits(insertsY, 14)
+    readonly property int sendsY: insertsY + (showInserts ? 15 : 0)
+    readonly property bool showSends: large && (views & 4) !== 0 && fits(sendsY, 14)
     readonly property string kind: row.kind !== undefined ? row.kind : "audio"
     readonly property bool stereo: (row.channels || 1) >= 2
     readonly property real bandWidth: width - 2 * Theme.space3 - 8
@@ -140,7 +146,7 @@ Rectangle {
     KindBadge {
         objectName: "kindBadge" + header.index
         visible: header.roomy
-        x: Theme.space3; y: 2
+        x: Theme.space3; y: header.row1Y + Math.round((header.rowH - height) / 2)
         kind: header.kind
         stereo: header.stereo
     }
@@ -158,7 +164,8 @@ Rectangle {
         id: headerName
         objectName: "trackName" + header.index
         x: Theme.space3 + (header.roomy ? Theme.kindBadgeSize + Theme.space1 : 0)
-        y: header.compact ? Math.max(0, Math.round((header.height - height) / 2)) : header.roomy ? 2 : Theme.space2
+        y: header.compact ? Math.max(0, Math.round((header.height - height) / 2))
+                          : header.row1Y + Math.round((header.rowH - height) / 2)
         // Gives way first: the buttons after it keep their labels. From
         // Medium height it has the row to itself, up to the playlist menu.
         width: Math.max(0, (header.compact ? controlsRow.x
@@ -177,8 +184,8 @@ Rectangle {
         objectName: "takes" + header.index
         visible: (header.row.takes || 0) > 0 && !header.compact
         x: autoLanes.x - width - (visible ? Theme.space1 : 0)
-        y: Theme.space2 - 2
-        implicitWidth: visible ? 22 : 0; implicitHeight: 20
+        y: header.row1Y
+        implicitWidth: visible ? 22 : 0; implicitHeight: header.rowH
         fontPx: Theme.textCaption
         active: header.row.lanesShown === true
         text: "\u2261" + (header.row.takes || 0)
@@ -195,8 +202,8 @@ Rectangle {
         visible: header.row.canShow === true && !header.compact
         // Hidden, it gives its room to the playlist menu.
         x: parent.width - Theme.space3 - 14 - (visible ? 18 : 0)
-        y: Theme.space2 - 2
-        implicitWidth: 18; implicitHeight: 20
+        y: header.row1Y
+        implicitWidth: 18; implicitHeight: header.rowH
         fontPx: Theme.textCaption
         active: header.row.shown === true
         text: header.row.shown === true ? "▾" : "▸"
@@ -213,8 +220,8 @@ Rectangle {
         compact: true
         visible: header.showChips && !header.compact && info !== null && info.audio === true
         x: header.roomy ? Theme.space3 : outButton.x - Theme.space1 - width
-        y: header.roomy ? header.chipsY : Theme.space2 - 2
-        width: visible ? Math.min(implicitWidth, header.roomy ? 84 : 48) : 0; implicitHeight: 20
+        y: header.roomy ? header.chipsY : header.row1Y
+        width: visible ? Math.min(implicitWidth, header.roomy ? 84 : 48) : 0; implicitHeight: header.rowH
         io: owner.io
         row: header.index
         onPickRequested: (at, r) => header.inputPickRequested(at, r)
@@ -226,8 +233,8 @@ Rectangle {
         visible: header.showChips && !header.compact && info !== null && info.sends === true
         x: header.roomy ? (inButton.visible ? inButton.x + inButton.width + Theme.space1 : Theme.space3)
                         : playlistSelector.x - Theme.space1 - width
-        y: header.roomy ? header.chipsY : Theme.space2 - 2
-        width: Math.min(implicitWidth, header.roomy ? 78 : 58); implicitHeight: 20
+        y: header.roomy ? header.chipsY : header.row1Y
+        width: Math.min(implicitWidth, header.roomy ? 78 : 58); implicitHeight: header.rowH
         sends: owner.sends
         io: owner.io
         row: header.index
@@ -241,9 +248,9 @@ Rectangle {
         visible: !header.compact
         readonly property string hint: "Playlist: " + (owner.session.playlistNames[header.index] || "")
         x: takesButton.x - Theme.space1 - width
-        y: Theme.space2 - 2
+        y: header.row1Y
         implicitWidth: 16
-        implicitHeight: 20
+        implicitHeight: header.rowH
         bold: false
         fontPx: Theme.textCaption
         text: "\u25BE"
@@ -291,13 +298,13 @@ Rectangle {
         id: controlsRow
         // Compact: at the right of the one row, level with the name.
         x: header.compact ? header.width - 14 - Theme.space1 - width : Theme.space3
-        y: header.compact ? Math.max(1, Math.round((header.height - 20) / 2)) : header.controlsY
+        y: header.compact ? Math.max(1, Math.round((header.height - header.rowH) / 2)) : header.controlsY
         spacing: Theme.space1
         readonly property bool hovered: armButton.hovered || inputButton.hovered
                                         || soloButton.hovered || muteButton.hovered
         RecordArmButton {
             id: armButton
-            implicitWidth: 24; implicitHeight: 20
+            implicitWidth: 24; implicitHeight: header.rowH
             objectName: "arm" + header.index
             tip: header.grouped ? "Record enable. Ctrl+Shift: this track only" : "Record enable"
             tipDelay: header.tipDelay
@@ -312,7 +319,7 @@ Rectangle {
             id: inputButton
             tip: "Input monitor: hear the input, not the track"
             tipDelay: header.tipDelay
-            text: "I"; implicitWidth: 24; implicitHeight: 20
+            text: "I"; implicitWidth: 24; implicitHeight: header.rowH
             objectName: "editInput" + header.index
             active: owner.session.inputMonitors[header.index] === true
             activeColour: Theme.input
@@ -321,7 +328,7 @@ Rectangle {
         SoloButton {
             id: soloButton
             tipDelay: header.tipDelay
-            implicitWidth: 24; implicitHeight: 20
+            implicitWidth: 24; implicitHeight: header.rowH
             soloed: owner.session.solos[header.index] === true
             safe: owner.session.soloSafes[header.index] === true
             padlockName: "editSoloSafe" + header.index
@@ -334,7 +341,7 @@ Rectangle {
         }
         SButton {
             id: muteButton
-            text: "M"; implicitWidth: 24; implicitHeight: 20
+            text: "M"; implicitWidth: 24; implicitHeight: header.rowH
             objectName: "editMute" + header.index
             tip: "Mute" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
             tipDelay: header.tipDelay
@@ -348,7 +355,7 @@ Rectangle {
             id: headerAutoMode
             objectName: "editAutoMode" + header.index
             visible: owner.mixer !== null && !header.compact
-            width: 38; height: 20
+            width: 38; height: header.rowH
             shell: owner.shell
             mixer: owner.mixer
             track: header.index
@@ -391,6 +398,7 @@ Rectangle {
         selected: header.selected
     }
     StripFilters {
+        objectName: "headerFilters" + header.index
         visible: header.showFilters
         z: popoverOpen ? 50 : 0
         x: Theme.space3; y: header.filtersY
@@ -447,16 +455,15 @@ Rectangle {
         anchors { right: parent.right; rightMargin: Theme.space2; top: parent.top; bottom: parent.bottom; margins: Theme.space1 }
         width: 6
     }
-    // The height button, where a roomy header has the room for it, and the
-    // lower edge: drag it for any height, right-click it for the named ones.
+    // The height button, at the end of the I/O row (with that row switched off
+    // the controls take its place), and the lower edge: drag it for any
+    // height, right-click it for the named ones.
     SButton {
         objectName: "trackHeightButton" + header.index
-        visible: header.roomy && owner.trackViewModel !== null
+        visible: header.roomy && header.showChips && owner.trackViewModel !== null
         x: header.width - 14 - Theme.space1 - width
-        // Under the name row's buttons, not on top of them: they end below
-        // chipsY once the spacing is wider than 4 px.
-        y: Math.max(header.chipsY, playlistSelector.y + playlistSelector.height + 1)
-        implicitWidth: 18; implicitHeight: 18
+        y: header.chipsY
+        implicitWidth: 18; implicitHeight: header.rowH
         bold: false
         fontPx: Theme.textCaption
         text: "\u2195"
