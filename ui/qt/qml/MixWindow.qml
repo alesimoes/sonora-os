@@ -96,11 +96,12 @@ Rectangle {
     // after it close up.
     property var views: typeof trackViews !== "undefined" ? trackViews : null
     property var hiddenIds: ({})
-    // One flag per track, from the view model; re-read when its views change.
+    // One flag per track, from the view model; re-read when it announces them.
+    // An armed track is drawn whatever was hidden, as its Edit row is.
     readonly property var trackHidden: {
         const out = []
         if (views === null) return out
-        for (const r of views.rows) out.push(r.hidden === true)
+        for (const r of views.rows) out.push(r.hidden === true && r.armed !== true)
         return out
     }
     // A bus an Out pick made (ADR-0273) has no strip: it is the device

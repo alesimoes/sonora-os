@@ -90,6 +90,34 @@ int faults(ClarityRig& rig, const char* label) {
     return bad;
 }
 
+// Not overlapping is nothing if the control is gone: what a header of this
+// height owes the operator. Below 46 px only the name and R I S M; the I/O
+// chips and the height button also go when a large header has I/O switched off.
+int missing(ClarityRig& rig, const char* label, bool io_on) {
+    QQuickItem* header = named(rig.root, k("trackHeader0"));
+    const double h = header->height();
+    std::vector<const char*> must = {"trackName", "arm", "editInput", "editSolo", "editMute",
+                                     "editMeter"};
+    const auto owe = [&must](std::initializer_list<const char*> more) {
+        must.insert(must.end(), more.begin(), more.end());
+    };
+    const bool io_row = h < 96 || io_on;
+    if (h >= 46) owe({"takes", "autolanes", "playlistSelector", "editAutoMode", "headerGain"});
+    if (h >= 46 && io_row) owe({"editTrackInput", "editTrackOutput"});
+    if (h >= 60) owe({"kindBadge", "headerGroupTags"});
+    if (h >= 60 && io_row) owe({"trackHeightButton"});
+    const auto items = placed(rig, header, kItems, static_cast<int>(std::size(kItems)));
+    int bad = 0;
+    for (const char* name : must) {
+        bool there = false;
+        for (const Placed& p : items) there = there || std::string(p.name) == name;
+        if (there) continue;
+        std::fprintf(stderr, "  %s, height %.1f: %s is not shown\n", label, h, name);
+        ++bad;
+    }
+    return bad;
+}
+
 void picture(ClarityRig& rig, const QString& name) {
     const QByteArray dir = qgetenv("SONORA_SHOT_DIR");
     if (dir.isEmpty()) return;
@@ -146,6 +174,7 @@ int geometry() {
             rig.polish();
             const std::string label = std::string(b.label) + " " + size.toStdString();
             bad += faults(rig, label.c_str());
+            bad += missing(rig, label.c_str(), std::string(b.label) != "no band");
             // A band that fits at a named height is drawn, not just dropped.
             if (std::string(b.label) == "all bands" && (size == k("large") || size == k("jumbo"))) {
                 for (const char* band : {"headerFader0", "headerInserts0", "headerSends0"}) {

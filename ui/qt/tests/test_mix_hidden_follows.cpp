@@ -2,8 +2,8 @@
 //
 // What the operator hid stays hidden in the Mix window, in the real QML on
 // the offscreen platform: tracks hidden before the session arrived (a restart,
-// or another session opened and this one again), tracks moved after they were
-// hidden, a hidden bus across Edit and Mix, the closed Groups list and the
+// or another session opened and this one again), tracks moved or armed after
+// they were hidden, a hidden bus across Edit and Mix, the closed Groups list and the
 // collapsed strip sections. No wall-clock waits.
 #include <QGuiApplication>
 #include <cstdio>
@@ -134,6 +134,36 @@ int moved_track() {
     return 0;
 }
 
+// An armed track is never hidden (it would record unseen): both windows draw
+// it, and drop it again once it is disarmed.
+int armed_hidden_track() {
+    ClarityRig r(kTracks);
+    CHECK(r.open("edit"));
+    CHECK(r.views.model.setHiddenHeld(1, true));
+    r.settle();
+    const auto header_shown = [&r]() {
+        show(r, "edit");
+        QQuickItem* h = named(r.root, k("trackHeader1"));
+        return h != nullptr && h->isVisible();
+    };
+    CHECK(!header_shown());
+    CHECK((mix_set(r) == Set{0, 2, 3}));
+
+    r.shell.armClick(1, Qt::NoModifier, {});
+    r.settle();
+    CHECK(r.shell.armed().value(1));
+    CHECK((mix_set(r) == Set{0, 1, 2, 3}));
+    CHECK(header_shown());
+
+    r.shell.armClick(1, Qt::NoModifier, {});
+    r.settle();
+    CHECK(!r.shell.armed().value(1));
+    CHECK((mix_set(r) == Set{0, 2, 3}));
+    CHECK(!header_shown());
+    std::printf("  an armed hidden track shows in both windows: ok\n");
+    return 0;
+}
+
 int window_switches() {
     ClarityRig r(kTracks);
     // Wide enough for the Groups list to start open, as on the owner's screen.
@@ -174,6 +204,7 @@ int main(int argc, char** argv) {
     failed += reopened_session();
     failed += after_a_restart();
     failed += moved_track();
+    failed += armed_hidden_track();
     failed += window_switches();
     if (failed != 0) return 1;
     std::printf("ui mix hidden follows: all checks passed\n");

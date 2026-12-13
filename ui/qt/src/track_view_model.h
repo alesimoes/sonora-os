@@ -91,8 +91,9 @@ public:
     // `armed_kept` names them so the operator is told, not left guessing.
     bool showOnly(const std::vector<int>& keep, std::string& armed_kept);
 
-    // The session may have changed under the views (another one opened, tracks
-    // moved, added or removed): emits changed() when rows() reads differently.
+    // The session or the arming may have changed under the views (another one
+    // opened, tracks moved, added, removed or armed): emits changed() when
+    // rows() reads differently.
     void sync();
 
     // For the window: the same, with a refusal held in `notice`.

@@ -559,7 +559,7 @@ int main(int argc, char** argv) {
          [&session](int row) { session.controller().scroll_to_row(row); }});
     track_views.installCommands(router.local());
     session.controller().set_row_policy(&track_views);
-    follow_session(track_views, session);
+    follow_session(track_views, session, model);
     // A marker recall that ticks Track layout (ADR-0137): hide exactly the
     // stored tracks, show the rest. An armed track refuses to hide and stays.
     session.setMarkerTrackHider([&session, &track_views](const std::vector<std::uint64_t>& hidden) {

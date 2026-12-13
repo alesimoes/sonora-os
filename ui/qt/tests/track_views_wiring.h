@@ -48,7 +48,7 @@ struct TrackViewsWiring {
                  [&session]() { return session.controller().view().height; },
                  [&session](int row) { session.controller().scroll_to_row(row); }}) {
         session.controller().set_row_policy(&model);
-        follow_session(model, session);
+        follow_session(model, session, shell);
     }
 
     // Before setSource: the QML reads it as `trackViews`.
