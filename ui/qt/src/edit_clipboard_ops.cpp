@@ -118,21 +118,21 @@ bool EditController::submit_move(const MoveRegion& op, std::string& why) {
     // one undo reverts clips and lanes together (ADR-0098 follow-up c).
     std::vector<Member> group;
     if (group_move_ops(op, group)) {
-        std::vector<Member> moves = group;
         std::vector<std::string> left_all;
-        if (automation_follows_edit_) {
-            for (const Member& m : moves) {
+        const TrackEdit* t = nullptr;
+        if (automation_follows_edit_ && find_region(snapshot(), op.region, &t) != nullptr) {
+            // One track's members, so one edit a lane for all of them.
+            std::vector<LaneMove> rides;
+            for (const Member& m : group) {
                 const MoveRegion* step = get_if<MoveRegion>(&m);
-                const TrackEdit* gt = nullptr;
-                const Region* gr = step ? find_region(snapshot(), step->region, &gt) : nullptr;
-                if (gr == nullptr) continue;
-                std::vector<const AutomationLane*> left;
-                for (EditAutomation& f :
-                     follow_move_ops(*gt, gr->position, gr->end(), step->position, &left)) {
-                    group.push_back(std::move(f));
-                }
-                for (std::string& n : lane_labels(*gt, left)) left_all.push_back(std::move(n));
+                const Region* r = step ? find_region(snapshot(), step->region) : nullptr;
+                if (r != nullptr) rides.push_back({r->position, r->end(), step->position});
             }
+            std::vector<const AutomationLane*> left;
+            for (EditAutomation& f : follow_moves_ops(*t, std::move(rides), &left)) {
+                group.push_back(std::move(f));
+            }
+            left_all = lane_labels(*t, left);
         }
         if (!submit_compound(std::move(group), "Move Group", "moved", why)) return false;
         note_left_behind("Move", left_all);

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// What goes with several picked clips moved along their tracks: the
-// automation under each (Automation Follows Edit) and the crossfades between
-// them.
+// What goes with several clips moved along their tracks, picked or grouped:
+// the automation under each (Automation Follows Edit) and the crossfades
+// between picked ones.
 #include "automation_edit.h"
 #include "multi_clip_rig.h"
 
@@ -100,6 +100,39 @@ int test_a_crossfade_between_picks_moves_with_them() {
     return 0;
 }
 
+// A clip group is one move too, picked or not (submit_move's "Move Group").
+int test_automation_follows_a_group_dragged_past_its_gap() {
+    Rig r;
+    CHECK(ride(r, 3 * kBar));
+    r.c.select_range(0, kBar, 4 * kBar);
+    CHECK(r.c.group_clips(r.why));
+    CHECK(r.c.select_region(10));
+    const std::size_t before = r.depth();
+    CHECK(r.drag(kIn10, 0, kIn10 + 4 * kBar, 0));
+    CHECK(r.depth() == before + 1 && r.doc.undo_label() == "Move Group");
+    const Frames moved = r.on(0)[0].position - kBar;
+    CHECK(moved > 3 * kBar);
+    CHECK(level(r, kIn10 + moved) == -6.f && level(r, kIn11 + moved) == -12.f);
+    CHECK(level(r, kIn10) == 0.f && level(r, kIn11) == 0.f);
+    return 0;
+}
+
+int test_nudging_a_butted_group_keeps_the_seam() {
+    Rig r;
+    CHECK(move_clip(r, 11, 2 * kBar));
+    CHECK(ride(r, 2 * kBar));
+    r.c.select_range(0, kBar, 3 * kBar);
+    CHECK(r.c.group_clips(r.why));
+    CHECK(r.c.select_region(10));
+    CHECK(r.c.nudge(1, r.why));
+    const Frames moved = r.on(0)[0].position - kBar;
+    CHECK(moved > 0);
+    const Frames seam = 2 * kBar + moved;
+    CHECK(level(r, seam) == -12.f && level(r, seam - 1) == -6.f);
+    CHECK(level(r, kBar + moved) == -6.f && level(r, kBar + moved - 1) == 0.f);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -108,6 +141,8 @@ int main() {
     failed += test_automation_follows_when_one_lands_where_the_other_was();
     failed += test_nudging_adjacent_picks_keeps_the_seam();
     failed += test_a_crossfade_between_picks_moves_with_them();
+    failed += test_automation_follows_a_group_dragged_past_its_gap();
+    failed += test_nudging_a_butted_group_keeps_the_seam();
     if (failed != 0) return 1;
     std::printf("test_multi_clip_move: ok\n");
     return 0;
