@@ -6,6 +6,7 @@
 // drops them on other tracks, edit_picks_edits.cpp deletes and copies them.
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <utility>
 
 #include "edit_controller.h"
@@ -88,7 +89,12 @@ bool EditController::press_picks(const Hit& h, const Selection& before, double x
         }
         return true;
     }
-    if (tool_ == Tool::Smart && h.zone != HitZone::Body) return true;
+    if (tool_ == Tool::Smart && h.zone != HitZone::Body) {
+        // A trim, a fade or a range as ever; a click that picks nothing
+        // leaves the picks (release).
+        if (modifier && before.picking()) keep_picks_ = before;
+        return true;
+    }
     const Frames at = view_.frame_at(x);
     // Shift or Ctrl inside a selected range keep what they do to a range drag.
     if (modifier && before.region == kNoId && before.has_range() && at >= before.start &&
@@ -244,7 +250,8 @@ bool EditController::release_picks_drag(const Drag& d, std::string& why) {
                          : a.region->position < b.region->position;
     });
     std::vector<Member> members;
-    std::vector<std::string> left_all;
+    std::map<const TrackEdit*, std::vector<LaneMove>> rides;
+    std::vector<Member> joints;
     for (const Pick& p : picked) {
         const Frames to = p.region->position + delta;
         MoveRegion op{p.track->active_playlist, p.region->id, to, kNoId};
@@ -255,13 +262,25 @@ bool EditController::release_picks_drag(const Drag& d, std::string& why) {
             }
         }
         members.push_back(op);
-        if (!automation_follows_edit_) continue;
-        std::vector<const AutomationLane*> left;
-        for (EditAutomation& f :
-             follow_move_ops(*p.track, p.region->position, p.region->end(), to, &left)) {
-            members.push_back(std::move(f));
+        // A crossfade between two clips that both move breaks with the first
+        // move; it is put back once both have arrived.
+        for (const Crossfade& x : active(p.track)->crossfades) {
+            if (x.left == p.region->id && contains(ids, x.right)) {
+                joints.push_back(SetCrossfade{p.track->active_playlist, x});
+            }
         }
-        for (std::string& n : lane_labels(*p.track, left)) left_all.push_back(std::move(n));
+        rides[p.track].push_back({p.region->position, p.region->end(), to});
+    }
+    for (Member& joint : joints) members.push_back(std::move(joint));
+    std::vector<std::string> left_all;
+    if (automation_follows_edit_) {
+        for (auto& [t, moves] : rides) {
+            std::vector<const AutomationLane*> left;
+            for (EditAutomation& f : follow_moves_ops(*t, std::move(moves), &left)) {
+                members.push_back(std::move(f));
+            }
+            for (std::string& n : lane_labels(*t, left)) left_all.push_back(std::move(n));
+        }
     }
     if (members.empty()) return true;
     // One Compound: anything the model refuses refuses the whole gesture.

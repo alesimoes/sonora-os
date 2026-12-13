@@ -79,6 +79,7 @@ picked whole.
   lies under each clip, not the gaps between them.
 - Ctrl-drag and Shift-drag of a clip that is not picked copy it, or keep its
   time, as before: only a click without a drag picks.
+- One clip on a frozen track refuses the whole Delete, Cut, Paste or Duplicate.
 - Repeat refuses several picks; other clip commands (rename, colour, clip
   gain, fades) act on the last one clicked.
 - In Shuffle, moving or editing several picks is refused.

@@ -42,6 +42,12 @@ bool EditController::shuffle_refuses_picks(const char* nothing_was, std::string&
     return true;
 }
 
+bool EditController::refuses_frozen(int row, const char* nothing_was, std::string& why) const {
+    if (!active(track(row))->freeze) return false;
+    why = track(row)->name + " is frozen; unfreeze it first. Nothing was " + nothing_was + ".";
+    return true;
+}
+
 bool EditController::copy_picks(Clipboard& out, const char* nothing_was, std::string& why) const {
     const auto rows = by_row(snapshot(), live_picks(sel_));
     if (rows.empty()) {
@@ -77,6 +83,7 @@ bool EditController::delete_picks(const char* gesture, const char* nothing_was, 
     std::vector<std::string> left_all;
     Frames earliest = kMaxInteger;
     for (const auto& [row, regions] : rows) {
+        if (refuses_frozen(row, nothing_was, why)) return false;
         const TrackEdit& t = *track(row);
         std::vector<FrameSpan> spans;
         for (const Region* r : regions) {
@@ -123,7 +130,9 @@ bool EditController::duplicate_picks(std::string& why) {
     for (std::size_t i = 0; i < clip.lanes.size(); ++i) {
         const Clip& lane = clip.lanes[i];
         if (lane.empty()) continue;
-        const Playlist& p = *active(track(top + static_cast<int>(i)));
+        const int row = top + static_cast<int>(i);
+        if (refuses_frozen(row, "duplicated", why)) return false;
+        const Playlist& p = *active(track(row));
         clear_spans(p, spans_of(lane, at), next, members);
         const std::size_t mark = members.size();
         paste_clip(p, at, lane, next, members, false);

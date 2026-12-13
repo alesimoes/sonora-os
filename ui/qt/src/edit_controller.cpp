@@ -188,6 +188,7 @@ void EditController::document_replaced() {
     tempo_undo_.clear();
     tempo_redo_.clear();
     sel_ = Selection{};
+    keep_picks_.reset();
     autolanes_open_.clear();
     autolanes_closed_.clear();
     view_.lane_scales.clear();  // per-session view state (ADR-0364)

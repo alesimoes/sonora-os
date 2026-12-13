@@ -105,16 +105,45 @@ int test_shuffle_refuses_edits_on_several_picks() {
     return 0;
 }
 
+// One frozen clip in the set and none is edited.
+int test_edits_refuse_a_frozen_track_whole() {
+    Rig r(Tool::Smart, GrabMode::Time, 1);
+    CHECK(r.click(kIn10, 0) && r.click(kIn20, 1, false, true));
+    CHECK(!r.c.clear(r.why) && r.why.find("frozen") != std::string::npos);
+    CHECK(!r.c.cut(r.why) && r.why.find("frozen") != std::string::npos);
+    CHECK(r.c.clipboard().empty());
+    CHECK(!r.c.duplicate(r.why) && r.why.find("frozen") != std::string::npos);
+    CHECK(r.c.copy(r.why));   // reading is not editing
+    CHECK(!r.c.paste(r.why) && r.why.find("frozen") != std::string::npos);
+    CHECK(r.depth() == 0);
+    return 0;
+}
+
+int test_clear_refuses_a_frozen_clip_and_range() {
+    Rig r(Tool::Smart, GrabMode::Time, 1);
+    r.c.select_region(20);
+    CHECK(!r.c.clear(r.why) && r.why.find("frozen") != std::string::npos);
+    r.c.select_range(0, kBar, 2 * kBar, 2);
+    CHECK(!r.c.clear(r.why) && r.why.find("frozen") != std::string::npos);
+    CHECK(!r.c.cut(r.why) && r.why.find("frozen") != std::string::npos);
+    CHECK(r.depth() == 0 && r.at(0, 10, kBar) && r.at(1, 20, kBar));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
-    if (test_clear_removes_every_pick_in_one_undo() != 0) return 1;
-    if (test_paste_keeps_places_and_tracks_and_clears_only_under_each_clip() != 0) return 1;
-    if (test_a_paste_over_one_long_clip_cuts_it_under_both_pieces() != 0) return 1;
-    if (test_cut_removes_and_the_clipboard_holds_them() != 0) return 1;
-    if (test_duplicate_places_copies_after_the_picks_and_picks_them() != 0) return 1;
-    if (test_nudge_moves_every_pick_and_repeat_refuses() != 0) return 1;
-    if (test_shuffle_refuses_edits_on_several_picks() != 0) return 1;
+    int failed = 0;
+    failed += test_clear_removes_every_pick_in_one_undo();
+    failed += test_paste_keeps_places_and_tracks_and_clears_only_under_each_clip();
+    failed += test_a_paste_over_one_long_clip_cuts_it_under_both_pieces();
+    failed += test_cut_removes_and_the_clipboard_holds_them();
+    failed += test_duplicate_places_copies_after_the_picks_and_picks_them();
+    failed += test_nudge_moves_every_pick_and_repeat_refuses();
+    failed += test_shuffle_refuses_edits_on_several_picks();
+    failed += test_edits_refuse_a_frozen_track_whole();
+    failed += test_clear_refuses_a_frozen_clip_and_range();
+    if (failed != 0) return 1;
     std::printf("test_multi_clip_edits: ok\n");
     return 0;
 }

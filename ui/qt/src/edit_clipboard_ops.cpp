@@ -252,8 +252,10 @@ bool EditController::cut(std::string& why) {
     std::vector<Member> members;
     const std::vector<int> tracks = span_tracks(e);
     for (const int i : tracks) {
+        const std::size_t mark = members.size();
         clear_range(*active(track(i)), e.a, e.b, [this]() { return doc_.reserve_id(); }, members);
         if (mode_ == EditMode::Shuffle) shuffle_shift(*active(track(i)), e.b, -(e.b - e.a), members);
+        if (members.size() != mark && refuses_frozen(i, "cut", why)) return false;
     }
     // The clipboard changes only with the edit: a refused Cut leaves both.
     if (!submit_compound(std::move(members), "Cut", "cut", why)) return false;
@@ -317,6 +319,11 @@ bool EditController::paste(std::string& why) {
     const bool other_session = clipboard_.origin_folder != here;
     for (int i = 0; i < fit; ++i) {
         const Clip& lane = lane_for(i);
+        // A range's empty lane still clears what it covers; a pick's does not.
+        if (!(clipboard_.sparse && lane.empty()) &&
+            refuses_frozen(dest[static_cast<std::size_t>(i)], "pasted", why)) {
+            return false;
+        }
         if (lane.empty()) continue;
         any = true;
         const bool missing = sources_missing(snapshot(), lane);

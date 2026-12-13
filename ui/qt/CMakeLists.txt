@@ -120,7 +120,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_clip_groups.cpp
   src/strip_silence.h src/strip_silence.cpp
   src/edit_strip_silence.cpp
-  src/automation_edit.h src/automation_edit.cpp
+  src/automation_edit.h src/automation_edit.cpp src/automation_follow.cpp src/automation_detail.h
   src/edit_automation.cpp src/edit_automation_clear.cpp src/edit_automation_drag.cpp src/edit_lane_scale.cpp
   src/lane_scale.h src/lane_scale.cpp
   src/edit_comping.cpp
@@ -753,6 +753,9 @@ add_test(NAME ui_multi_clip_select COMMAND test_ui_multi_clip_select)
 add_executable(test_ui_multi_clip_edits tests/test_multi_clip_edits.cpp)
 target_link_libraries(test_ui_multi_clip_edits PRIVATE sonora_ui_session)
 add_test(NAME ui_multi_clip_edits COMMAND test_ui_multi_clip_edits)
+add_executable(test_ui_multi_clip_move tests/test_multi_clip_move.cpp)
+target_link_libraries(test_ui_multi_clip_move PRIVATE sonora_ui_session)
+add_test(NAME ui_multi_clip_move COMMAND test_ui_multi_clip_move)
 add_executable(test_ui_track_reorder_drag tests/test_track_reorder_drag.cpp)
 target_link_libraries(test_ui_track_reorder_drag PRIVATE sonora_ui_session)
 add_test(NAME ui_track_reorder_drag COMMAND test_ui_track_reorder_drag)

@@ -122,16 +122,55 @@ int test_a_picked_group_moves_whole_and_stays_grouped() {
     return 0;
 }
 
+// A modifier-click that picks nothing (a trim, fade or select zone of the
+// Smart Tool) leaves the picks as they were.
+int test_modifier_click_outside_the_body_keeps_the_picks() {
+    Rig r;
+    CHECK(r.click(kIn10, 0) && r.click(kIn11, 0, false, true));
+    const double top = r.c.view().y_of_track(1), h = r.c.view().track_height;
+    const std::pair<double, double> zones[] = {
+        {r.x(kIn20), top + h * 0.35},          // select
+        {r.x(kBar) + 3, top + h * 0.75},       // trim start
+        {r.x(2 * kBar) - 3, top + h * 0.75},   // trim end
+        {r.x(kBar) + 3, top + 4}};             // fade in
+    for (const auto& [px, py] : zones) {
+        for (const bool ctrl : {false, true}) {
+            r.keys(ctrl, !ctrl);
+            CHECK(r.c.press(px, py, r.why));
+            CHECK(r.c.release(px, py, r.why));
+            r.keys(false, false);
+            CHECK((r.picks() == std::vector<Id>{10, 11}));
+            CHECK(r.c.selection().has_object(10) && r.c.selection().has_object(11));
+        }
+    }
+    CHECK(r.depth() == 0);
+    return 0;
+}
+
+// A drag that left the click slop is a drag, whatever it ended up changing.
+int test_a_sideways_shift_drag_never_picks() {
+    Rig r;
+    CHECK(r.click(kIn11, 0));
+    CHECK(r.drag(kIn10, 0, kIn10 + kBar / 2, 0, false, true));   // Shift holds the time
+    CHECK(r.at(0, 10, kBar) && r.depth() == 0);
+    CHECK(r.picks() == std::vector<Id>{10});
+    return 0;
+}
+
 }  // namespace
 
 int main() {
-    if (test_shift_and_ctrl_click_add_and_remove_on_any_track() != 0) return 1;
-    if (test_another_selection_or_tool_drops_the_picks() != 0) return 1;
-    if (test_dragging_a_picked_clip_moves_them_all_in_time() != 0) return 1;
-    if (test_dragging_picks_to_other_tracks_moves_or_copies_them() != 0) return 1;
-    if (test_picks_with_no_valid_target_move_nothing() != 0) return 1;
-    if (test_ctrl_and_shift_drags_of_an_unpicked_clip_keep_their_meaning() != 0) return 1;
-    if (test_a_picked_group_moves_whole_and_stays_grouped() != 0) return 1;
+    int failed = 0;
+    failed += test_shift_and_ctrl_click_add_and_remove_on_any_track();
+    failed += test_another_selection_or_tool_drops_the_picks();
+    failed += test_dragging_a_picked_clip_moves_them_all_in_time();
+    failed += test_dragging_picks_to_other_tracks_moves_or_copies_them();
+    failed += test_picks_with_no_valid_target_move_nothing();
+    failed += test_ctrl_and_shift_drags_of_an_unpicked_clip_keep_their_meaning();
+    failed += test_a_picked_group_moves_whole_and_stays_grouped();
+    failed += test_modifier_click_outside_the_body_keeps_the_picks();
+    failed += test_a_sideways_shift_drag_never_picks();
+    if (failed != 0) return 1;
     std::printf("test_multi_clip_select: ok\n");
     return 0;
 }

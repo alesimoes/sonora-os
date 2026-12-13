@@ -228,6 +228,7 @@ bool EditController::clear(std::string& why) {
             why = "the selected region is gone";
             return false;
         }
+        if (refuses_frozen(track_index(snapshot(), t->id), "cleared", why)) return false;
         if (shuffle) {
             // The gap closes: every later region moves up by the region's length.
             std::vector<Member> members{RemoveRegion{t->active_playlist, sel_.region}};
@@ -256,9 +257,11 @@ bool EditController::clear(std::string& why) {
     if (!edit_range(e, "cleared", why)) return false;
     std::vector<Member> members;
     for (int i = 0; i < e.count; ++i) {
+        const std::size_t mark = members.size();
         clear_range(*active(track(e.first + i)), e.a, e.b, [this]() { return doc_.reserve_id(); },
                     members);
         if (shuffle) shuffle_shift(*active(track(e.first + i)), e.b, -(e.b - e.a), members);
+        if (members.size() != mark && refuses_frozen(e.first + i, "cleared", why)) return false;
     }
     // After the regions' members, which reserve ids in order; a lane edit
     // reserves none.

@@ -105,5 +105,11 @@ dragged along their tracks. Decided (plan `multi-clip-selection`):
   Compound each. A copy of picks pastes over what lies under each clip only,
   never the gaps between. Repeat refuses several picks; every other clip
   command acts on the last one clicked.
+- A Shift- or Ctrl-click in a trim, fade or select zone leaves the picks; a
+  drag that left the click slop never picks.
+- A move along the tracks carries each lane's automation as one edit (every
+  place left cleared, then every ride laid down, from the lane as it was) and
+  keeps the crossfades between picked clips. A frozen track refuses the whole
+  edit (Clear, Cut, Paste, Duplicate included).
 - Shuffle refuses the drag and the edits on several picks: each gap would
   ripple separately. No protocol or format change.

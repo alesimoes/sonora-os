@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdlib>
+#include <utility>
 
 #include "edit_controller_detail.h"
 #include "edit_shuffle_ops.h"
@@ -65,6 +66,7 @@ Hit EditController::hit(double x, double y) const {
 
 bool EditController::press(double x, double y, std::string& why) {
     drag_ = Drag{};
+    keep_picks_.reset();
     lane_sel_ = LaneSelection{};
     const Hit h = hit(x, y);
     if (h.track < 0) return true;
@@ -295,10 +297,13 @@ bool EditController::release(double x, double y, std::string& why) {
     move(x, y);
     const Drag d = drag_;
     drag_ = Drag{};
-    // A clip let go where it was picked up is a click: it picks.
-    const bool unmoved = !d.moved || (d.mode == Drag::Mode::None && d.start == d.orig_start &&
-                                      !d.off_row());
-    if (d.click != Drag::Click::None && unmoved) {
+    const std::optional<Selection> kept = std::exchange(keep_picks_, std::nullopt);
+    if (kept && !d.moved) {
+        sel_ = *kept;
+        return true;
+    }
+    // Only a press that never left the click slop picks.
+    if (d.click != Drag::Click::None && !d.moved) {
         release_pick_click(d);
         return true;
     }

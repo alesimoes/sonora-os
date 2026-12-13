@@ -26,6 +26,7 @@
 #include <functional>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <utility>
@@ -1201,6 +1202,8 @@ private:
     bool duplicate_picks(std::string& why);
     bool nudge_picks(int direction, std::string& why);
     bool shuffle_refuses_picks(const char* nothing_was, std::string& why) const;
+    // A frozen playlist is not edited: true, with `why`, for such a track.
+    bool refuses_frozen(int row, const char* nothing_was, std::string& why) const;
     bool release_separation(const Drag& d, std::string& why);
     // That drag in the hand and its drop (edit_range_transfer.cpp): another
     // row is transfer_range, the same row without Alt is shift_range.
@@ -1241,6 +1244,8 @@ private:
     GridValue grid_ = GridValue::Beat;
     NudgeController nudge_;
     Selection sel_;
+    // The picks a modifier press outside a clip's body would lose on a click.
+    std::optional<Selection> keep_picks_;
     SelectionLink* link_ = nullptr;
     struct TempoStep {
         std::vector<model::TempoEntry> before, after;

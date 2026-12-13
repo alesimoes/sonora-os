@@ -42,7 +42,8 @@ inline Region rig_region(Id id, Frames at, Frames length) {
     return r;
 }
 
-inline Snapshot rig_session() {
+// `frozen` names a track whose playlist is a Track Freeze's, -1 none.
+inline Snapshot rig_session(int frozen = -1) {
     Snapshot s = make_empty_session(4, kRate);
     auto pool = std::make_shared<SourcePool>();
     Source mono;
@@ -62,6 +63,7 @@ inline Snapshot rig_session() {
         auto t = std::make_shared<TrackEdit>(*edit->tracks[row]);
         auto p = std::make_shared<Playlist>(*t->playlists[0]);
         p->regions = rows[row];
+        if (static_cast<int>(row) == frozen) p->freeze = PlaylistFreeze{};
         t->playlists[0] = p;
         edit->tracks[row] = t;
     }
@@ -70,10 +72,11 @@ inline Snapshot rig_session() {
 }
 
 struct Rig {
-    ModelDocument doc{rig_session()};
+    ModelDocument doc;
     EditController c{doc};
     std::string why;
-    explicit Rig(Tool tool = Tool::Smart, GrabMode grab = GrabMode::Time) {
+    explicit Rig(Tool tool = Tool::Smart, GrabMode grab = GrabMode::Time, int frozen = -1)
+        : doc(rig_session(frozen)) {
         c.set_viewport(1000, 700);
         c.set_mode(EditMode::Slip);
         c.set_grab_mode(grab);
