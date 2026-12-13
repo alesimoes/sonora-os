@@ -3613,3 +3613,15 @@ Still open, by item (each names what is left; nothing below is ticked):
 - [ ] ui: clip drag to another track in Shuffle, rippling both tracks (ADR-0375).
 - [ ] ui: move the `visible_steps` comment in range_targets.h back above its declaration.
 - [ ] ui: test copying a gapped clip group along its own track by more than its gap (ADR-0375).
+
+## Follow-ups from 2026-12-13 (reviews of #1325-#1326)
+
+- [ ] ui: Groups list and Tracks list treat an armed hidden track as hidden (dimmed, counted in "N members hidden") while Edit and Mix draw it; use `hidden && !armed` there too.
+- [ ] ui: Move/Copy Range segfaults when the range includes an Instrument track and the row offset is not 0 (`transfer_range` filters only MIDI; `add_span` stores a null playlist); skip every track with no audio playlist, with a test.
+- [ ] ui: paste of a non-empty lane onto an Instrument track is dropped silently or refused with "a compound needs at least one operation"; refuse naming the track.
+- [ ] ui: Insert/Delete Time moves the MIDI clips and MIDI/Instrument automation of the tracks in the range along with the audio and markers.
+- [ ] ui: Insert/Delete Time on a MIDI-only range moves only the markers; refuse as `shift_range` does, or say the markers moved.
+- [ ] ui: a same-track clip group move keeps the crossfades between its members (read, not tested).
+- [ ] ui: frozen tracks refuse fade clearing, range Duplicate and Repeat too.
+- [ ] ui: rubber-band selection; clip gain, colour, rename and Repeat on several picked clips; Shuffle delete of several picks.
+- [ ] build: `tools/package.sh` ends with exit 2 when `dist` holds older packages (`dpkg-deb --info` globs them all); name the new version only.
