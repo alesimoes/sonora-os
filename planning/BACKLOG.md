@@ -3591,3 +3591,25 @@ Still open, by item (each names what is left; nothing below is ticked):
 - [ ] pitch editor: Redo falls through to the session's redo
 - [ ] mixer: linked group peers that have automation lanes
 - [ ] engine: re-measure CPU cost at 256 tracks
+
+## Follow-ups from 2026-12-12 (reviews of #1313-#1323)
+
+- [ ] Owner: decide AS Tape's default 4x latency and which Open variant stays (ADR-0369).
+- [ ] Owner: steps that reproduce the click jump on the kiosk build (ADR-0374).
+- [ ] dsp: AS De-Hum, isolate the -22.6 dB residual on attacks with hum (mid-note vs attack windows, per-harmonic gain/scatter under a -20 dBFS guitar) (ADR-0370).
+- [ ] engine: track filters, swap-two-rows test, mono to stereo channel-1 reset test, live-vs-bounce null, clear the filter banks at transport start (ADR-0371).
+- [ ] ui: Clear automation, model test asserts lane order after Undo, refusal order against an empty lane, keymaps/README entry, QML dim test (ADR-0372).
+- [ ] engine: re-encode the Latin-1 section-sign bytes as UTF-8 and have pre-pr.sh refuse invalid UTF-8 in changed files.
+- [ ] engine/ui: remove the dead `fader_heard` branches in the planner and applied report (ADR-0373).
+- [ ] ui: follow-playhead centred mode (ADR-0374).
+- [ ] ui: split `edit_controller.h` by domain.
+- [ ] ui: test that a session open forgets `wish_scroll_y` when `scroll_y` is already 0 (ADR-0374).
+- [ ] ui: Separation grabber carry moves the whole selected range, or says what it left behind (ADR-0376).
+- [ ] ui: Trim Stretch against the next clip and from the left edge; Smart Tool honours sub-modes; Edit menu entries (ADR-0376).
+- [ ] ui: FineWaveCache retries a failed block when the source's path or length changes (ADR-0377).
+- [ ] ui: test_render fine-zoom check waits on FineWaveCache idle, not a 5 s wall clock (ADR-0377).
+- [ ] ui: Grabber Separation carry and Object mode across tracks (ADR-0375).
+- [ ] ui: offscreen QML test of the track-name drag in the edit and mix windows (ADR-0375).
+- [ ] ui: clip drag to another track in Shuffle, rippling both tracks (ADR-0375).
+- [ ] ui: move the `visible_steps` comment in range_targets.h back above its declaration.
+- [ ] ui: test copying a gapped clip group along its own track by more than its gap (ADR-0375).
