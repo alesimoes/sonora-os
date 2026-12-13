@@ -62,7 +62,6 @@ void add_lanes(Builder& b, Id track, int index, Frames bar) {
     const Lane lanes[kSyntheticLanesPerTrack] = {
         {AutomationParam::Volume, -18.0f, -3.0f},
         {AutomationParam::Pan, -0.8f, 0.8f},
-        {AutomationParam::VolumeTrim, -6.0f, 6.0f},
     };
     const Frames end = bar * kBars;
     for (const Lane& l : lanes) {

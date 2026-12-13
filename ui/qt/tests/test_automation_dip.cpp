@@ -100,7 +100,8 @@ int test_parse() {
     DipArgs base, out;
     std::string why;
     CHECK(parse_dip_args("db=-4;in=25;out=75;lane=trim", base, out, why));
-    CHECK(out.db == -4 && out.in_ms == 25 && out.out_ms == 75 && out.param == AutomationParam::VolumeTrim);
+    // lane=trim is the volume lane since ADR-0373.
+    CHECK(out.db == -4 && out.in_ms == 25 && out.out_ms == 75 && out.param == AutomationParam::Volume);
     CHECK(parse_dip_args("db=2", base, out, why) && out.in_ms == base.in_ms);
     CHECK(!parse_dip_args("in=10", base, out, why) && why.find("db=") != std::string::npos);
     CHECK(!parse_dip_args("db=loud", base, out, why));

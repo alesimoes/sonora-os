@@ -23,10 +23,8 @@ void SessionModel::installAutomationDipCommands(CommandRegistry& /*local*/,
             int tracks = 0;
             if (!held(ctl_.dip_ready(tracks, why), why)) return false;
             const DipArgs& last = ctl_.dip_last();
-            emit automationDipRequested(
-                last.db, last.in_ms, last.out_ms,
-                QString::fromLatin1(last.param == AutomationParam::VolumeTrim ? "trim" : "volume"),
-                tracks);
+            emit automationDipRequested(last.db, last.in_ms, last.out_ms,
+                                        QStringLiteral("volume"), tracks);
             return true;
         }
         DipArgs args;

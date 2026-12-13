@@ -100,16 +100,17 @@ struct PlanSegment {
 };
 
 // The parameters a plan carries lanes for (ADR-0027 §2), in
-// PlanTrack::auto_first and auto_count. kAutoTrim is the volume trim, a
-// relative dB summed with the volume (ADR-0027 §8 slice 5).
-enum PlanAutoParam : uint32_t { kAutoVolume = 0, kAutoPan = 1, kAutoTrim = 2, kAutoParams = 3 };
+// PlanTrack::auto_first and auto_count. The volume lane is an offset in dB
+// on the track's fader (ADR-0373).
+enum PlanAutoParam : uint32_t { kAutoVolume = 0, kAutoPan = 1, kAutoParams = 2 };
 
-// model::kMinTrimDb and kMaxTrimDb; plan_builder.cpp asserts they agree.
-constexpr float kAutoMinTrimDb = -60.0f;
-constexpr float kAutoMaxTrimDb = 12.0f;
+// model::kMinOffsetDb and kMaxOffsetDb; plan_builder_convert.cpp asserts
+// they agree.
+constexpr float kAutoMinOffsetDb = -168.0f;
+constexpr float kAutoMaxOffsetDb = 168.0f;
 
-// One breakpoint, as model::AutomationPoint: volume and trim in dB, pan -1
-// to +1.
+// One breakpoint, as model::AutomationPoint: the volume's offset in dB, pan
+// -1 to +1.
 struct PlanAutoPoint {
     int64_t at = 0;
     float value = 0.0f;
@@ -138,8 +139,8 @@ struct PlanTrack {
     // and its output then play stereo (plan_track_out()).
     uint16_t out_channels = 0;
     // Each parameter's lane, in PlaybackPlan::auto_points; count 0: none.
-    uint32_t auto_first[kAutoParams] = {0, 0, 0};
-    uint32_t auto_count[kAutoParams] = {0, 0, 0};
+    uint32_t auto_first[kAutoParams] = {0, 0};
+    uint32_t auto_count[kAutoParams] = {0, 0};
 };
 
 // The graph, in topological order: per track a TrackOut, or TrackSource,
@@ -253,8 +254,6 @@ struct PlanTrackMix {
     // Track::touched() of the track that arrives here, as the publish found
     // it: the atomics still hold the departing track's (ADR-0027 §8).
     uint8_t touched = 0;
-    // Track::trim() of the same track, stamped with `touched`.
-    float trim = 1.0f;
     // Track::vca_gain() of the track that arrives here (ADR-0048).
     float vca = 1.0f;
     // The strip filters of the same track (ADR-0371), packed as
@@ -452,11 +451,6 @@ inline float auto_db_of_gain(float g) noexcept SONORA_RT {
     return db < kAutoMinGainDb ? kAutoMinGainDb : (db > kAutoMaxGainDb ? kAutoMaxGainDb : db);
 }
 
-// A trim fader's linear gain in dB, clamped to the trim lane's range.
-inline float auto_trim_db_of_gain(float g) noexcept SONORA_RT {
-    const float db = auto_db_of_gain(g);
-    return db < kAutoMinTrimDb ? kAutoMinTrimDb : (db > kAutoMaxTrimDb ? kAutoMaxTrimDb : db);
-}
 
 static_assert(std::atomic<uint32_t>::is_always_lock_free, "chunk slots");
 

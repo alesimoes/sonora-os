@@ -19,10 +19,10 @@ Item {
                                       && owner.mixer.faderLanes[miniFader.track] === true
     readonly property color laneColour: owner.session.automationModes[miniFader.track] === "Read"
                                         ? Theme.automationRead : Theme.caution
-    // The dB that plays: the hand's, the lane's, or the document's.
+    // The fader: the hand's or the document's; a volume lane is an offset
+    // on it and does not move it (ADR-0373).
     readonly property real db: owner.mixer !== null && owner.mixer.rideTrack === miniFader.track
-                               && !owner.mixer.rideTrim ? owner.mixer.rideGain
-        : laneFader ? owner.mixer.faderLaneGains[miniFader.track]
+                               ? owner.mixer.rideGain
         : owner.session.gains[miniFader.track] || 0
     readonly property real pos: Math.max(0, Math.min(1, owner.session.faderPosition(db)))
     Rectangle {
@@ -46,8 +46,7 @@ Item {
         onPressed: (m) => {
             lastX = m.x
             if (m.modifiers & Qt.AltModifier) {
-                if (owner.mixer === null || !owner.mixer.refuseFaderEdit(miniFader.track))
-                    owner.session.resetGain(miniFader.track, m.modifiers)
+                owner.session.resetGain(miniFader.track, m.modifiers)
             } else if (owner.mixer !== null) {
                 riding = true
                 owner.mixer.beginRide(miniFader.track, m.modifiers)

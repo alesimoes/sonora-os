@@ -51,7 +51,9 @@ int propose(Rig& r, Plan& plan, std::string& error, bool& ok) {
     return 0;
 }
 
-int test_read_with_volume_lane_is_skipped() {
+// A volume lane is an offset on the fader (ADR-0373): the fader is heard in
+// every mode, so a track with a lane is trimmed like any other.
+int test_read_with_volume_lane_is_trimmed() {
     Rig r("_auto_read");
     const Id lane = r.add("Lane", tone(440, 0.01));
     const Id plain = r.add("Plain", tone(660, 0.01));
@@ -63,27 +65,11 @@ int test_read_with_volume_lane_is_skipped() {
     bool ok = false;
     if (propose(r, plan, error, ok) != 0) return 1;
     CHECK(ok);
-    CHECK(!moves_fader_of(plan, lane));
-    CHECK(noted(plan, "Track Lane", "volume automated: not adjusted"));
-    CHECK(moves_fader_of(plan, plain));   // the lane-less track is still trimmed
-
-    // Trim plays the volume lane as Read: its gain_db is not heard either.
+    CHECK(moves_fader_of(plan, lane) && moves_fader_of(plan, plain));
+    CHECK(!noted(plan, "Track Lane", "volume automated"));
     if (set_mode(r, lane, AutomationMode::Trim) != 0) return 1;
     if (propose(r, plan, error, ok) != 0) return 1;
-    CHECK(ok && !moves_fader_of(plan, lane));
-    return 0;
-}
-
-int test_every_track_automated_says_why() {
-    Rig r("_auto_all");
-    const Id t = r.add("Only", tone(440, 0.01));
-    CHECK(t != 0);
-    if (add_lane(r, t, AutomationParam::Volume, 0.0f) != 0) return 1;
-    Plan plan;
-    std::string error;
-    bool ok = true;
-    if (propose(r, plan, error, ok) != 0) return 1;
-    CHECK(!ok && mentions(error, "automated volume"));
+    CHECK(ok && moves_fader_of(plan, lane));
     return 0;
 }
 
@@ -149,8 +135,7 @@ int test_write_and_off_play_the_fader() {
 }  // namespace
 
 int main() {
-    if (test_read_with_volume_lane_is_skipped() != 0) return 1;
-    if (test_every_track_automated_says_why() != 0) return 1;
+    if (test_read_with_volume_lane_is_trimmed() != 0) return 1;
     if (test_off_and_trim_without_lane_apply() != 0) return 1;
     if (test_static_mute_decides_over_a_mute_lane() != 0) return 1;
     if (test_write_and_off_play_the_fader() != 0) return 1;

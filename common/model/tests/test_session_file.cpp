@@ -285,7 +285,7 @@ std::string as_v18(const std::string& v17) {
 std::string as_v19(const std::string& v18) {
     // Versions 20 to 31 change nothing a v18 file has (ADR-0052 adds keys only
     // to a region that uses them), so the current version is written.
-    std::string s = edit(v18, "\"sonora_session\": 18,", "\"sonora_session\": 35,");
+    std::string s = edit(v18, "\"sonora_session\": 18,", "\"sonora_session\": 36,");
     s = edit(s, "    \"loop_record\": false\n  },",
              "    \"loop_record\": false,\n    \"input_only\": false,\n"
              "    \"rolls_on\": true,\n    \"quick_punch\": false\n  },");
@@ -303,7 +303,7 @@ std::string as_v19(const std::string& v18) {
 // the current number, so only a real version 19 file is changed here.
 std::string as_v20(const std::string& v19) {
     if (v19.find("\"sonora_session\": 19,") == std::string::npos) return v19;
-    return edit(v19, "\"sonora_session\": 19,", "\"sonora_session\": 35,");
+    return edit(v19, "\"sonora_session\": 19,", "\"sonora_session\": 36,");
 }
 
 // A version 4 file with no MIDI region, as this build saves it.
@@ -313,7 +313,7 @@ std::string as_current(const std::string& v4) {
 
 // The current version's frozen fixture: what this build writes. Its
 // sequence files are in fixtures/MIDI Sequences/.
-constexpr const char* kCurrent = "v35-current.sonora";
+constexpr const char* kCurrent = "v36-current.sonora";
 // The version 19 fixture: the same session before VCAs and folders.
 constexpr const char* kNoVcas = "v19-current.sonora";
 // The version 18 fixture: the same session before groups, clip gain lines and
@@ -368,8 +368,8 @@ int test_fixture_is_canonical() {
     std::string out;
     CHECK(save(l, out));
     if (out != text) {
-        std::ofstream("v35-current.out.sonora", std::ios::binary) << out;
-        std::fprintf(stderr, "  re-saved bytes differ; wrote v35-current.out.sonora\n");
+        std::ofstream("v36-current.out.sonora", std::ios::binary) << out;
+        std::fprintf(stderr, "  re-saved bytes differ; wrote v36-current.out.sonora\n");
     }
     CHECK(out == text);
     // And each sequence encodes to the bytes of the file that names it.
@@ -967,22 +967,22 @@ int test_round_trip_from_edits() {
 int test_versions() {
     const std::string text = read_fixture(kCurrent);
     const int line = line_of(text, "\"sonora_session\"");
-    CHECK(refused(edit(text, "\"sonora_session\": 35,", "\"sonora_session\": 36,"),
-                  "format version 36, newer than this program, which reads up to version 35",
+    CHECK(refused(edit(text, "\"sonora_session\": 36,", "\"sonora_session\": 37,"),
+                  "format version 37, newer than this program, which reads up to version 36",
                   "sonora_session", line));
     // A newer file is refused even when it carries keys this version does
     // not know: the version is read before anything else.
-    CHECK(refused(edit(edit(text, "\"sonora_session\": 35,", "\"sonora_session\": 36,"),
+    CHECK(refused(edit(edit(text, "\"sonora_session\": 36,", "\"sonora_session\": 37,"),
                        "\"name\": \"Vocals Friday\",", "\"mixer\": {},"),
                   "newer than this program", "sonora_session"));
     // Too large for int64 is still a newer version, not a malformed one.
-    CHECK(refused(edit(text, "\"sonora_session\": 35,",
+    CHECK(refused(edit(text, "\"sonora_session\": 36,",
                        "\"sonora_session\": 99999999999999999999,"),
                   "format version 99999999999999999999, newer than this program",
                   "sonora_session"));
-    CHECK(refused(edit(text, "\"sonora_session\": 35,", "\"sonora_session\": 0,"),
+    CHECK(refused(edit(text, "\"sonora_session\": 36,", "\"sonora_session\": 0,"),
                   "does not exist", "sonora_session"));
-    CHECK(refused(edit(text, "\"sonora_session\": 35,", "\"sonora_session\": 17.0,"),
+    CHECK(refused(edit(text, "\"sonora_session\": 36,", "\"sonora_session\": 17.0,"),
                   "integer format version", "sonora_session"));
     // A current file must have the keys versions 2 and 3 added; only the
     // migrations fill them in for an older file.
@@ -995,8 +995,8 @@ int test_versions() {
                   "must be true or false", "tracks[1].solo_safe",
                   line_of(text, "\"solo_safe\": true,")));
     // The magic must come first, unlike every other key.
-    CHECK(refused(edit(text, "  \"sonora_session\": 35,\n  \"written_by\": \"sonora-engine 0.2.0\",",
-                       "  \"written_by\": \"sonora-engine 0.2.0\",\n  \"sonora_session\": 35,"),
+    CHECK(refused(edit(text, "  \"sonora_session\": 36,\n  \"written_by\": \"sonora-engine 0.2.0\",",
+                       "  \"written_by\": \"sonora-engine 0.2.0\",\n  \"sonora_session\": 36,"),
                   "\"sonora_session\" must be the first key", ""));
     CHECK(refused("[]", "not a Sonora session", ""));
     CHECK(refused("{\"keymap\": 1}", "not a Sonora session", ""));
@@ -1614,7 +1614,7 @@ int test_v12_migrates_and_automation() {
                   nullptr));
     CHECK(refused(edit(with_lane, "[48000, -3.0]", "[48000, -3.0], [48000, 1.0]"),
                   "at most two points share a frame", nullptr));
-    CHECK(refused(edit(with_lane, "[0, -6.0]", "[0, 99.0]"), "tracks[0].automation[0]",
+    CHECK(refused(edit(with_lane, "[0, -6.0]", "[0, 199.0]"), "tracks[0].automation[0]",
                   nullptr));
     // A point at 2^53 - 1 is past every EditAutomation range: its lane
     // could never be emptied, so no file brings one in.
@@ -1765,39 +1765,25 @@ int test_v15_migrates_and_trim() {
     CHECK(refused(edit(v15, empty, write_trim),
                   "migrating from format version 15: tracks[0] is in write_trim", nullptr));
 
+    // Format 36 folds the trim lane into the volume lane (ADR-0373): a
+    // current file holding one is refused, and the same text at 35 opens
+    // with one volume lane of offsets, its mode kept.
     const std::string with_lane = edit(read_fixture(kCurrent), empty, lane);
+    CHECK(refused(with_lane, "ADR-0373", nullptr));
+    const std::string at35 = edit(with_lane, "\"sonora_session\": 36,", "\"sonora_session\": 35,");
     Loaded a;
-    if (!load(with_lane, a, e)) std::fprintf(stderr, "  %s\n", e.text().c_str());
-    CHECK(load(with_lane, a, e));
+    if (!load(at35, a, e)) std::fprintf(stderr, "  %s\n", e.text().c_str());
+    CHECK(load(at35, a, e));
     const auto& t = *a.snapshot.edit->tracks[0];
-    const AutomationLane* trim = t.lane(AutomationParam::VolumeTrim);
-    CHECK(trim != nullptr && trim->points.size() == 2 && trim->points[1].value == 12.0f);
+    CHECK(t.lane(AutomationParam::VolumeTrim) == nullptr && t.lane(AutomationParam::Volume) != nullptr);
     CHECK(a.snapshot.mix.find(t.id)->automation == AutomationMode::Trim);
-    CHECK(save(a, out));
-    if (out != with_lane) {
-        std::ofstream("v16-lane.out.sonora", std::ios::binary) << out;
-        std::fprintf(stderr, "  re-saved lane differs; wrote v16-lane.out.sonora\n");
-    }
-    CHECK(out == with_lane);
     Loaded w;
     CHECK(load(edit(read_fixture(kCurrent), empty, write_trim), w, e));
     CHECK(w.snapshot.mix.find(w.snapshot.edit->tracks[0]->id)->automation ==
           AutomationMode::WriteTrim);
-    CHECK(refused(edit(with_lane, "[48000, 12.0]", "[48000, 12.5]"),
-                  "a trim point must be from -60 to 12 dB", nullptr));
-    CHECK(refused(edit(with_lane, "[0, -3.0]", "[0, -61.0]"), "tracks[0].automation[1]", nullptr));
-    // After the volume lane, by parameter, as the model keeps them.
-    const std::string vol = "          \"param\": \"volume\",\n          \"points\": [\n"
-                            "            [0, -6.0]\n          ]\n        },\n        {\n";
-    const std::string swapped = edit(edit(with_lane, vol, ""),
-                                     "            [48000, 12.0]\n          ]\n        }\n",
-                                     "            [48000, 12.0]\n          ]\n        },\n"
-                                     "        {\n          \"param\": \"volume\",\n"
-                                     "          \"points\": [\n            [0, -6.0]\n"
-                                     "          ]\n        }\n");
-    CHECK(refused(swapped, "lanes are not sorted", nullptr));
     return 0;
 }
+
 
 // Version 17 (ADR-0029 slice 2): a state may name plugin files. A version
 // 16 file opens unchanged; one already naming files is refused, as a

@@ -102,7 +102,7 @@ int test_refusals() {
     CHECK(refused(h,
                   whole(vox.track, AutomationParam::Volume, {{5, 0.0f}, {5, 1.0f}, {5, 2.0f}}),
                   "at most two points share a frame"));
-    CHECK(refused(h, whole(vox.track, AutomationParam::Volume, {{0, 30.0f}}), "dB"));
+    CHECK(refused(h, whole(vox.track, AutomationParam::Volume, {{0, 200.0f}}), "dB"));
     CHECK(refused(h, whole(vox.track, AutomationParam::Pan, {{0, 1.5f}}), "from -1 to 1"));
     std::vector<AutomationPoint> many(kMaxAutomationPoints + 1);
     for (std::size_t i = 0; i < many.size(); ++i) many[i].at = static_cast<Frames>(i);
@@ -147,33 +147,24 @@ int test_refusals() {
     return 0;
 }
 
-// Trim (ADR-0027 §8 slice 5): a relative dB lane in [-60, +12], after the
-// other lanes; it names no insert; it crosses the codec and the undo
-// window, as do the trim modes.
+// Trim (ADR-0027 §8 slice 5, folded into Volume by ADR-0373): no new
+// VolumeTrim lane; the Volume lane holds offsets in [-168, +168]. The old
+// param still crosses the codec, so a decode names what it refuses, and the
+// trim modes cross the codec and the undo window.
 int test_volume_trim_lane_and_modes() {
     History h(new_session(settings()));
     Ids ids(h.current());
     const AddTrack vox = add_track(ids, "Vox");
     CHECK_APPLY(h, vox);
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, -3.0f}, {48000, 6.0f}}));
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::Volume, {{0, -6.0f}}));
-    const auto& lanes = h.current().edit->tracks[0]->automation;
-    CHECK(lanes.size() == 2 && lanes[0]->param == AutomationParam::Volume &&
-          lanes[1]->param == AutomationParam::VolumeTrim);
-    CHECK(lane_of(h.current(), 0, AutomationParam::VolumeTrim)->points[1].value == 6.0f);
-    CHECK(invariants_hold(h.current()));
-    CHECK_APPLY(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, -60.0f}, {10, 12.0f}}));
-    CHECK(refused(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, 12.5f}}),
-                  "a trim point must be from -60 to 12 dB"));
-    CHECK(refused(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, -61.0f}}),
-                  "a trim point must be from -60 to 12 dB"));
+    CHECK(refused(h, whole(vox.track, AutomationParam::VolumeTrim, {{0, -3.0f}}), "ADR-0373"));
+    CHECK_APPLY(h, whole(vox.track, AutomationParam::Volume, {{0, -150.0f}, {10, 160.0f}}));
+    CHECK(refused(h, whole(vox.track, AutomationParam::Volume, {{0, 168.5f}}),
+                  "a volume offset must be from -168 to 168 dB"));
     CHECK(refused(h,
-                  whole(vox.track, AutomationParam::VolumeTrim,
+                  whole(vox.track, AutomationParam::Volume,
                         {{0, std::numeric_limits<float>::quiet_NaN()}}),
-                  "a trim point must be from -60 to 12 dB"));
-    EditAutomation keyed = whole(vox.track, AutomationParam::VolumeTrim, {{0, 0.0f}});
-    keyed.insert = 42;
-    CHECK(refused(h, keyed, "names no insert and no key"));
+                  "a volume offset must be from -168 to 168 dB"));
+    CHECK(invariants_hold(h.current()));
 
     const Operation op = EditAutomation{
         vox.track, AutomationParam::VolumeTrim, 100, 5000, {{100, -0.5f}, {4000, 3.0f}}};
@@ -201,20 +192,20 @@ int test_volume_trim_lane_and_modes() {
         CHECK(encode_operation(back, again, error) && again == bytes);
     }
 
-    // The undo window (format 13) carries the trim lane and mode.
+    // The undo window (format 13) carries the trim mode.
     Document doc(new_session(settings()), 4096);
     ReplicationUpdate u;
     Ids dids(doc.current());
     const AddTrack bass = add_track(dids, "Bass");
     CHECK(doc.apply(bass, u, error));
-    CHECK(doc.apply(whole(bass.track, AutomationParam::VolumeTrim, {{0, -9.0f}}), u, error));
+    CHECK(doc.apply(whole(bass.track, AutomationParam::Volume, {{0, -9.0f}}), u, error));
     TrackMix m = *doc.current().mix.find(bass.track);
     m.automation = AutomationMode::WriteTrim;
     CHECK(doc.apply(SetMix{m}, u, error));
     Replica late;
     CHECK(doc.snapshot(u, error) && late.receive(u, error));
     CHECK(late.current() == doc.current());
-    CHECK(lane_of(late.current(), 0, AutomationParam::VolumeTrim)->points[0].value == -9.0f);
+    CHECK(lane_of(late.current(), 0, AutomationParam::Volume)->points[0].value == -9.0f);
     CHECK(late.current().mix.find(bass.track)->automation == AutomationMode::WriteTrim);
     return 0;
 }
@@ -757,16 +748,14 @@ int test_lanes_on_aux_returns_and_the_master() {
     CHECK(h.current().edit->master_automation.size() == 1);
     CHECK(h.current().edit->tracks[0]->automation.empty());
 
-    CHECK(refused(h, whole(verb.bus, AutomationParam::VolumeTrim, {{0, 0.0f}}),
-                  "has no volume trim to automate"));
+    CHECK(refused(h, whole(verb.bus, AutomationParam::VolumeTrim, {{0, 0.0f}}), "ADR-0373"));
     EditAutomation plugin = whole(verb.bus, AutomationParam::Plugin, {{0, 0.0f}});
     plugin.insert = 1;
     plugin.key = "gain";
     CHECK(refused(h, plugin, "has no plugin parameter"));
     CHECK(refused(h, send_whole(delay.bus, AutomationParam::SendLevel, s.send, {{0, 0.0f}}),
                   "is not a send on aux bus"));
-    for (const AutomationParam p : {AutomationParam::Pan, AutomationParam::Mute,
-                                    AutomationParam::VolumeTrim}) {
+    for (const AutomationParam p : {AutomationParam::Pan, AutomationParam::Mute}) {
         CHECK(refused(h, whole(kMasterOutput, p, {{0, 0.0f}}), "the Master has no"));
     }
     CHECK(refused(h, whole(9999, AutomationParam::Volume, {{0, 0.0f}}), "does not exist"));

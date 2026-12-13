@@ -115,7 +115,8 @@ int test_no_lane_keeps_the_static_fader() {
     CHECK(edits[0].param == AutomationParam::Pan && edits[1].param == AutomationParam::Volume);
     CHECK(has(edits[0].points, 0, 0.5f) && has(edits[0].points, 0, -1.0f));
     CHECK(has(edits[0].points, 500, -1.0f) && has(edits[0].points, 500, 0.5f));
-    CHECK(has(edits[1].points, 200, -3.0f) && has(edits[1].points, 400, -3.0f));
+    // No volume lane is no offset (ADR-0373): the run steps from and to 0.
+    CHECK(has(edits[1].points, 200, 0.0f) && has(edits[1].points, 400, 0.0f));
     // Unknown and MIDI tracks write nothing.
     std::vector<PassWrite> stray;
     ride(stray, 9999, AutomationParam::Volume, 0, 100, 0.0f);
@@ -368,7 +369,8 @@ int test_a_non_finite_live_value_is_dropped() {
     CHECK(!live_pass_write(a, 7, p));
     a.value = std::numeric_limits<float>::infinity();
     CHECK(!live_pass_write(a, 7, p));
-    a.param = sonora::kAutoParams;
+    // kAutoParams is kWriteVolumeAdd (ADR-0373); one past it is no lane.
+    a.param = sonora::kWriteVolumeAdd + 1;
     a.value = 0.5f;
     CHECK(!live_pass_write(a, 7, p));
 
@@ -379,49 +381,54 @@ int test_a_non_finite_live_value_is_dropped() {
     CHECK(p.track == 7 && p.param == AutomationParam::Pan && p.value == 1.0f);
     CHECK(p.frame == 640 && p.frames == 64 && !p.line);
     a.param = sonora::kAutoVolume;
-    a.value = 0.5f;
+    a.value = -6.0f;
     CHECK(live_pass_write(a, 7, p));
-    CHECK(p.param == AutomationParam::Volume && std::fabs(p.value - -6.0206f) < 1e-3f);
-    a.value = 0.0f;
-    CHECK(live_pass_write(a, 7, p) && p.value == kMinGainDb);
+    CHECK(p.param == AutomationParam::Volume && p.value == -6.0f && !p.add);
+    a.value = -500.0f;
+    CHECK(live_pass_write(a, 7, p) && p.value == kMinOffsetDb);
     return 0;
 }
 
-// The trim fader (ADR-0027 §8 slice 5): written to the VolumeTrim lane in
-// dB, clamped to [-60, +12]; a track with no trim lane plays 0 dB of trim,
-// which is what a run steps in from and out to.
-int test_a_trim_write_is_its_own_lane() {
+// Trim (ADR-0373 §7): a kWriteVolumeAdd write is the fader's movement in
+// dB, added to the volume lane under its span with the lane's shape kept.
+// A volume write is an offset in dB, clamped to the offset range.
+int test_a_trim_write_adds_to_the_volume_lane() {
     sonora::AutomationWrite a{};
     a.frame = 640;
     a.frames = 64;
-    a.param = sonora::kAutoTrim;
-    a.value = 0.5f;
+    a.param = sonora::kWriteVolumeAdd;
+    a.value = 3.0f;
     PassWrite p;
     CHECK(live_pass_write(a, 7, p));
-    CHECK(p.param == AutomationParam::VolumeTrim && std::fabs(p.value - -6.0206f) < 1e-3f);
-    a.value = 4.0f;
-    CHECK(live_pass_write(a, 7, p) && p.value == kMaxTrimDb);
-    a.value = 0.0f;
-    CHECK(live_pass_write(a, 7, p) && p.value == kMinTrimDb);
+    CHECK(p.param == AutomationParam::Volume && p.add && p.value == 3.0f);
+    a.param = sonora::kAutoVolume;
+    a.value = 500.0f;
+    CHECK(live_pass_write(a, 7, p) && !p.add && p.value == kMaxOffsetDb);
     a.value = std::nanf("");
+    CHECK(!live_pass_write(a, 7, p));
+    a.param = 3;
+    a.value = 0.0f;
     CHECK(!live_pass_write(a, 7, p));
 
     History h(new_session(settings()));
     Ids ids(h.current());
     const AddTrack vox = add_track(ids, "Vox");
     CHECK_APPLY(h, vox);
-    TrackMix m = *h.current().mix.find(vox.track);
-    m.gain_db = -3.0f;
-    CHECK_APPLY(h, SetMix{m});
+    CHECK_APPLY(h, (EditAutomation{vox.track, AutomationParam::Volume, 0, kMaxInteger,
+                                   {{0, 0.0f}, {300, -12.0f}, {600, 0.0f}}}));
     std::vector<PassWrite> w;
-    ride(w, vox.track, AutomationParam::VolumeTrim, 200, 400, 6.0f);
+    for (Frames f = 200; f < 400; f += 100) {
+        PassWrite x{vox.track, AutomationParam::Volume, f, 100, 6.0f};
+        x.add = true;
+        w.push_back(x);
+    }
     const std::vector<EditAutomation> edits = automation_pass_edits(h.current(), w, 0);
-    CHECK(edits.size() == 1 && edits[0].param == AutomationParam::VolumeTrim);
-    CHECK(has(edits[0].points, 200, 0.0f) && has(edits[0].points, 200, 6.0f));
-    CHECK(has(edits[0].points, 400, 6.0f) && has(edits[0].points, 400, 0.0f));
+    CHECK(edits.size() == 1 && edits[0].param == AutomationParam::Volume);
+    // In at the old offset, the old shape 6 dB up, out to the old offset.
+    CHECK(has(edits[0].points, 200, -8.0f) && has(edits[0].points, 200, -2.0f));
+    CHECK(has(edits[0].points, 300, -6.0f));
+    CHECK(has(edits[0].points, 400, -2.0f) && has(edits[0].points, 400, -8.0f));
     CHECK_APPLY(h, edits[0]);
-    CHECK(h.current().edit->tracks[0]->lane(AutomationParam::Volume) == nullptr);
-    CHECK(h.current().edit->tracks[0]->lane(AutomationParam::VolumeTrim) != nullptr);
     return 0;
 }
 
@@ -510,7 +517,10 @@ int test_the_audio_returns_along_the_written_lane() {
     CHECK(edits.size() == 1 && edits[0].param == AutomationParam::Volume);
     if (edits.size() != 1) return 1;
     const std::vector<AutomationPoint>& lane = edits[0].points;
-    const auto gain = [&](Frames g) { return std::pow(10.0f, value_at(lane, g) / 20.0f); };
+    // The lane is an offset on the -6 dB fader (ADR-0373).
+    const auto gain = [&](Frames g) {
+        return std::pow(10.0f, (-6.0f + value_at(lane, g)) / 20.0f);
+    };
     // From the callback after the release's, which crossfades into the
     // return from what played before it.
     for (std::size_t i = kBlock; i < heard.size(); ++i) {
@@ -549,7 +559,7 @@ int main() {
     failed += test_a_crowded_lane_is_thinned_harder();
     failed += test_a_merged_line_ends_on_its_value();
     failed += test_a_non_finite_live_value_is_dropped();
-    failed += test_a_trim_write_is_its_own_lane();
+    failed += test_a_trim_write_adds_to_the_volume_lane();
     failed += test_the_audio_returns_along_the_written_lane();
     if (failed != 0) {
         std::fprintf(stderr, "automation_writer: %d failed\n", failed);

@@ -83,6 +83,11 @@ struct Fade {
 // out of it: the ends are about 15.8 and 6.3e-8.
 inline constexpr float kMinGainDb = -144.0f;
 inline constexpr float kMaxGainDb = 24.0f;
+// A Volume lane's offset range (ADR-0373): wide enough that every absolute
+// lane a file older than 36 holds migrates exactly, whatever its fader. An
+// offset that takes fader + offset to kMinGainDb or below is silence.
+inline constexpr float kMinOffsetDb = kMinGainDb - kMaxGainDb;
+inline constexpr float kMaxOffsetDb = kMaxGainDb - kMinGainDb;
 // The monitor bus's pan law at centre, in dB: 0 (balance) down to this. A
 // positive law is a negative exponent, which is inf at a hard pan.
 inline constexpr float kMinPanLawDb = -12.0f;
@@ -784,15 +789,17 @@ struct Group {
 
 // --- automation (ADR-0027) --------------------------------------------------
 
-// What a lane drives. Volume is in dB, kMinGainDb to kMaxGainDb; pan is
-// -1 (left) to +1 (right); a plugin parameter is format-native, as
-// ParamValue's value is (ADR-0027 §5, update of 2026-11-01). VolumeTrim is
-// a relative dB, kMinTrimDb to kMaxTrimDb, summed in dB with Volume in
-// every mode but Off (ADR-0027 §8 slice 5, format 16). Appended, so the
-// lane order of a file written before it does not change. Mute is 0 or 1
-// and changes only at a step, so read linearly it is a switch; SendLevel
-// is a send's dB, SendPan its pan, both keyed by the send (ADR-0027 §9,
-// format 18).
+// What a lane drives. Volume is an offset in dB on the strip's fader,
+// kMinOffsetDb to kMaxOffsetDb: the strip plays fader dB + lane dB, clamped
+// to kMinGainDb..kMaxGainDb, and a missing lane is 0 (ADR-0373, format 36;
+// before it the lane was the absolute level). Pan is -1 (left) to +1
+// (right); a plugin parameter is format-native, as ParamValue's value is
+// (ADR-0027 §5, update of 2026-11-01). VolumeTrim is decode-only: a file
+// older than 36 may hold it and the loader folds it into Volume; nothing
+// writes one any more. Appended, so the lane order of a file written before
+// it does not change. Mute is 0 or 1 and changes only at a step, so read
+// linearly it is a switch; SendLevel is a send's absolute dB, SendPan its
+// pan, both keyed by the send (ADR-0027 §9, format 18).
 enum class AutomationParam : std::uint8_t {
     Volume,
     Pan,
@@ -803,16 +810,16 @@ enum class AutomationParam : std::uint8_t {
     SendPan
 };
 // Off plays the static fader and pan; Read, Touch and Latch play the lanes
-// until a parameter is touched; Write plays the live values and writes them
-// from play to stop (ADR-0027 §3). Trim is Pro Tools' Touch/Trim: the
-// fader writes the VolumeTrim lane from touch to release while the Volume
-// lane plays as in Read, and pan behaves as in Touch. WriteTrim writes the
-// trim lane from play to stop, pan as in Write, and falls back to Trim
-// after a pass, as Write falls back to Latch.
+// until a parameter is touched; Write writes the live values from play to
+// stop (ADR-0027 §3). A fader ride writes the Volume lane as an offset:
+// the offset at the touch plus how far the fader moved (ADR-0373 §7). Trim
+// adds the fader's movement to the Volume lane's existing offsets over the
+// touched span, pan as in Touch; WriteTrim does so from play to stop, pan as
+// in Write, and falls back to Trim after a pass, as Write falls back to Latch.
 enum class AutomationMode : std::uint8_t { Off, Read, Touch, Latch, Write, Trim, WriteTrim };
 
-// The trim lane's range. Unverified against the Pro Tools Reference Guide
-// (ADR-0027 §8): the architect's range until the researcher checks it.
+// The range a VolumeTrim lane of a file older than 36 holds (ADR-0027 §8),
+// and the taper the Volume lane's offset scale draws (ADR-0373).
 inline constexpr float kMinTrimDb = -60.0f;
 inline constexpr float kMaxTrimDb = 12.0f;
 

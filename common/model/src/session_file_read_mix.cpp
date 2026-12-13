@@ -1,5 +1,9 @@
 #include "session_file_internal.h"
 
+#include <cstdio>
+
+#include "sonora/model/automation_migrate_36.h"
+
 namespace sonora::model::sfio {
 
 bool read_inserts(Reader& rd, const Value& track, const std::string& path, TrackEdit& t,
@@ -158,8 +162,41 @@ bool read_lanes(Reader& rd, const Value& strip, const std::string& path, Automat
     return true;
 }
 
-bool read_automation(Reader& rd, const Value& track, const std::string& path, TrackEdit& t) {
+namespace {
+
+std::string db_text(float db) {
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.1f dB", static_cast<double>(db));
+    return buf;
+}
+
+}  // namespace
+
+// A file older than 36 (ADR-0373): the strip's absolute Volume lane, and a
+// track's VolumeTrim on top of it, become one offset lane on its fader. Only
+// a fader at -inf under a lane changes what the file says the fader is, and
+// in Off that track then plays at the new base: a held repair says so.
+void migrate_strip_volume(Reader& rd, const std::string& path, AutomationLanes& lanes,
+                          float& gain_db, bool played) {
+    if (rd.version() >= 36) return;
+    const float was = gain_db;
+    const VolumeOffsetMigration m = migrate_volume_lanes(lanes, gain_db, played);
+    if (!m.base_raised) return;
+    const std::string why =
+        "volume automation is now an offset on the fader (ADR-0373); a fader at -inf under a "
+        "volume lane it played is raised to the lane's loudest point so the lane still plays "
+        "as it did";
+    rd.repaired({path + ".gain_db", was <= kMinGainDb ? std::string("-inf") : db_text(was),
+                 db_text(m.base_db), why});
+}
+
+bool read_automation(Reader& rd, const Value& track, const std::string& path, TrackEdit& t,
+                     TrackMix& m) {
     if (!read_lanes(rd, track, path, t.automation)) return false;
+    // Off and Write played the fader, not the lane, before 36 (ADR-0027 §3).
+    const bool played =
+        m.automation != AutomationMode::Off && m.automation != AutomationMode::Write;
+    migrate_strip_volume(rd, path, t.automation, m.gain_db, played);
     std::string where;
     return rd.checked(detail::automation_problem(t, where), track, path, where);
 }
@@ -170,6 +207,7 @@ bool read_master_automation(Reader& rd, const Value& root, EditState& edit, MixS
     const std::string p = "monitor_bus";
     if (!read_strip_inserts(rd, v, p, edit.master_inserts, mix)) return false;
     if (!read_lanes(rd, v, p, edit.master_automation)) return false;
+    migrate_strip_volume(rd, p, edit.master_automation, mix.bus.gain_db, false);
     std::string where;
     return rd.checked(detail::lanes_problem(detail::master_strip(), edit.master_automation, where),
                       v, p, where);

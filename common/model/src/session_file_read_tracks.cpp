@@ -123,6 +123,7 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         if (!read_sends(rd, v, p, b.sends, mix)) return false;
         if (!read_strip_inserts(rd, v, p, b.inserts, mix)) return false;
         if (!read_lanes(rd, v, p, b.automation)) return false;
+        migrate_strip_volume(rd, p, b.automation, m.gain_db, false);
         if (!rd.checked(detail::lanes_problem(detail::lane_strip(b), b.automation, where), v, p,
                         where)) {
             return false;
@@ -262,7 +263,7 @@ bool read_tracks(Reader& rd, const Value& root, const SourcePool& pool, Sequence
         if (!midi && !read_inserts(rd, v, p, *t, mix)) return false;
         if (!midi && !read_sends(rd, v, p, t->sends, mix)) return false;
         if (!midi && !rd.id(v, p, "output", t->output)) return false;
-        if (!midi && !read_automation(rd, v, p, *t)) return false;
+        if (!midi && !read_automation(rd, v, p, *t, m)) return false;
         const Value* pls = nullptr;
         if (!rd.array(v, p, "playlists", pls)) return false;
         if (pls->items().empty()) {

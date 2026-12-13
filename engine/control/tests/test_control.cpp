@@ -1236,10 +1236,11 @@ void automation_write_on_the_real_engine() {
     CHECK(replica.current().mix.find(track)->automation == model::AutomationMode::Latch);
 }
 
-// ADR-0027 §8 slice 5 end to end: a track in WriteTrim with its trim fader
-// at -6 dB through ParamId::VolumeTrim, rolled and stopped. The pass
-// writes the trim lane and the pan, never the volume; the static fader is
-// untouched; the track falls back to Trim (Touch/Trim).
+// ADR-0373 end to end: a track in WriteTrim with its fader ridden 6 dB
+// below the stored static, rolled and stopped. The pass adds the -6 dB to
+// the volume lane (none before: written over 0) and writes the pan; the
+// static fader is untouched; the track falls back to Trim (Touch/Trim).
+// ParamId::VolumeTrim is refused.
 void write_trim_on_the_real_engine() {
     RealEngine real(fresh_dir("automation_write_trim"), {});
     std::string error;
@@ -1286,9 +1287,12 @@ void write_trim_on_the_real_engine() {
     trim.track = 0;
     trim.param = api::ParamId::VolumeTrim;
     trim.value = 0.5f;
+    CHECK(reply_to(real.send(trim), r) && r.result == DispatchResult::Failed);
+    CHECK(r.message.find("ADR-0373") != std::string::npos);
+    trim.param = api::ParamId::Gain;
     CHECK(reply_to(real.send(trim), r) && r.result == DispatchResult::Ok);
-    CHECK(real.session().tracks()[0]->trim() == 0.5f);
-    CHECK(real.session().tracks()[0]->gain() == 1.0f);
+    CHECK(real.session().tracks()[0]->gain() == 0.5f);
+    CHECK(real.session().tracks()[0]->static_gain() == 1.0f);
 
     api::CommandRequest play;
     play.command = "transport.play";
@@ -1300,16 +1304,15 @@ void write_trim_on_the_real_engine() {
     CHECK(until(real, in, [&]() {
         feed();
         const model::TrackEdit& t = *replica.current().edit->tracks[0];
-        return t.lane(model::AutomationParam::VolumeTrim) != nullptr &&
+        return t.lane(model::AutomationParam::Volume) != nullptr &&
                replica.current().mix.find(track)->automation == model::AutomationMode::Trim;
     }));
     const model::TrackEdit& t = *replica.current().edit->tracks[0];
-    const model::AutomationLane* lane = t.lane(model::AutomationParam::VolumeTrim);
-    CHECK(t.lane(model::AutomationParam::Volume) == nullptr);
+    const model::AutomationLane* lane = t.lane(model::AutomationParam::Volume);
     CHECK(t.lane(model::AutomationParam::Pan) != nullptr);
     CHECK(lane != nullptr);
     if (lane == nullptr) return;
-    // In at 0 dB of trim, held at -6.02 dB, out at 0 dB.
+    // In at no offset, held at -6.02 dB, out at no offset.
     bool half = false;
     for (const model::AutomationPoint& p : lane->points) {
         half = half || std::fabs(p.value - 20.0f * std::log10(0.5f)) < 1e-3f;

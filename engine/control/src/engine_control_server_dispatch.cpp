@@ -311,7 +311,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         // Written as an atomic the audio thread already reads; a NaN would
         // reach every sample of the track, so it is refused here.
         const bool pan = c.param == api::ParamId::Pan;
-        const bool trim = c.param == api::ParamId::VolumeTrim;
+        // The trim fader is the volume fader since protocol 124 (ADR-0373).
+        if (c.param == api::ParamId::VolumeTrim) {
+            reply(from, c.seq, DispatchResult::Failed, api::kVolumeTrimRefusal);
+            return;
+        }
         if (pan && !(c.value >= -1.0f && c.value <= 1.0f)) {
             reply(from, c.seq, DispatchResult::Failed, "pan must be from -1 to 1");
             return;
@@ -327,12 +331,6 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
             Track& t = *session_.tracks()[c.track];
             if (pan) {
                 t.set_pan(c.value);
-            } else if (trim) {
-                // No document holds a trim (ADR-0027): what a rider that
-                // leaves without releasing gets back is the trim before it.
-                if (trim_rides_.count(c.track) == 0) trim_rides_[c.track] = {from, t.trim()};
-                if (c.gesture == api::Gesture::Release) trim_rides_.erase(c.track);
-                t.set_trim(c.value);
             } else {
                 t.set_gain(c.value);
             }
@@ -340,7 +338,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         // A touch holds the parameter off its lane in Touch, Latch and
         // Write until its release (ADR-0027 §3), even through a move: a
         // dropped release would hold it until the client leaves.
-        const uint8_t param = pan ? kAutoPan : trim ? kAutoTrim : kAutoVolume;
+        const uint8_t param = pan ? kAutoPan : kAutoVolume;
         if (c.gesture == api::Gesture::Touch || c.gesture == api::Gesture::Release) {
             playback_->touch(document_->current(), c.track, param,
                              c.gesture == api::Gesture::Touch);

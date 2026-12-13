@@ -7,7 +7,7 @@ Item: owner request 2026-12-12 ("precisa ter um botao para limpar a automacao");
 ## 1. Goal and user experience  (architect)
 Today automation is cleared only by selecting a breakpoint or range and pressing Delete / Ctrl+B
 (`EditController::automation_clear`, `ui/qt/src/edit_automation.cpp:405`). Nothing clears a lane.
-Flow: the track shows its lanes (disclosure triangle); each lane header (Volume, Pan, Volume Trim,
+Flow: the track shows its lanes (disclosure triangle); each lane header (Volume, Pan; Volume Trim folded into Volume by ADR-0373,
 `EditWindow.qml` ~line 160) gets a small "Clear" button at the right of the name row. One click
 removes every breakpoint of that lane as ONE undoable edit (Compound of at most one op; see 4).
 No dialog: Undo (Ctrl+Z) is the safety net, and the status line says "Cleared Pan on Guitar; Undo
@@ -15,7 +15,7 @@ brings it back".
 - After the clear the lane has no points, so the lane is removed from the model (the same result
   `clear_range_op` documents: no point outside means the lane is removed). ADR-0027 section 1: a
   parameter is automated only when the mode plays lanes AND its lane has points. So the parameter
-  plays its STATIC value: `TrackMix` gain / pan (Volume, Pan), and the static trim (Volume Trim),
+  plays its STATIC value: `TrackMix` gain / pan (Volume, Pan; since ADR-0373 a Volume lane is an offset on the fader),
   in every mode including Read. Off already plays them. The fader therefore shows the document's
   static value, not the last value the lane held; this is the same as a track that never had a lane.
   UNVERIFIED: that `mix_model.cpp` shows the static value (not a stale played value) in Read after the
@@ -126,7 +126,7 @@ Integrator: none. Single PR title: "ui: Clear button on each automation lane (on
 | Button clears the range or the lane | Whole lane; Edit > Clear keeps the selection |
 | Track-level clear now or later | Now, menu command only (a Compound of the same ops) |
 | Writing mode while rolling | Refuse with a held reason; stopped is allowed |
-| Value after clear | Static fader/pan/trim of the document, in every mode |
+| Value after clear | Static fader/pan of the document, in every mode (ADR-0373) |
 | Confirmation dialog | None; Undo |
 | Key binding | None |
 | Does `automation.edit` accept empty points | Check in the coverage test; stays view_only either way |

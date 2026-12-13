@@ -41,18 +41,14 @@
 //     the engine deliberately leaves alone when a client attaches, and made
 //     this interface that track's last rider.
 //
-// The trim fader (ADR-0027 §8 slice 5). In Trim (Pro Tools' Touch/Trim)
-// and Write/Trim the volume fader is the trim fader, as in Pro Tools' Trim
-// modes: a ride sends ParamId::VolumeTrim with Touch, Move and Release, the
-// engine's Track::trim() atomic, and never Gain, and nothing is saved at
-// release. The trim is session state, not a mix field: the engine sets it
-// to 0 dB at a Load, so this interface keeps what it last sent to each
-// track and forgets it when a session opens. What the strip shows (trims,
-// trimLanes) is what plays: the ride while held; in Write/Trim the trim
-// fader, which plays until it moves again; in Touch/Trim, released, the
-// trim lane at the playhead (trimLanes says a lane plays) or 0 dB. A track
-// the engine does not have has no trim atomic: its trim ride is refused,
-// since there is no SetMix to fall back on.
+// Volume automation is an offset on the fader (ADR-0373). The fader is the
+// track's base in every mode: a ride always sends ParamId::Gain, the cap
+// shows the base, and a Volume lane never moves it. In Touch, Latch, Write
+// and the Trim modes a ride while rolling is the pass's: the engine writes
+// its movement into the lane and the release saves no static. Stopped, or
+// in Read and Off, a ride edits the base, saved at the release as one SetMix.
+// Where a lane plays (any mode but Off), faderLanes and faderLaneGains give
+// the strip the effective level, base plus the lane's offset at the playhead.
 //
 // Groups (ADR-0041). A ride on a member whose group links Volume moves the
 // other members too: each gets a ParameterChange per step, relative to
@@ -100,18 +96,12 @@ class MixModel : public QObject {
     // The strip whose fader is being ridden: a track, -1 for the monitor
     // bus, kNoRide (-2) for none. Its cap and readout show rideGain.
     Q_PROPERTY(int rideTrack READ rideTrack NOTIFY rideChanged)
-    // rideGain is the trim's dB in a trim ride (rideTrim).
     // Per step, apart from rideChanged (begin and end): only the ridden
     // strip reads it, so a step does not wake every strip's bindings.
     Q_PROPERTY(qreal rideGain READ rideGain NOTIFY rideGainChanged)
-    Q_PROPERTY(bool rideTrim READ rideTrim NOTIFY rideChanged)
-    // Per track: the trim the strip shows in a trim mode (dB, 0 elsewhere),
-    // and whether that is the trim lane playing rather than the trim fader.
-    Q_PROPERTY(QList<qreal> trims READ trims NOTIFY trimsChanged)
-    Q_PROPERTY(QList<bool> trimLanes READ trimLanes NOTIFY trimsChanged)
-    // Per track: the volume lane plays under the fader (Read, Touch or Latch
-    // with points, or a Latch ride still sounding), and the dB it plays now.
-    // The cap and readout show that, not the static (mix_lane_faders.cpp).
+    // Per track: a volume lane plays on the fader (any mode but Off, with
+    // points), and the effective level now, the fader plus the lane's offset
+    // (mix_lane_faders.cpp): the strip's tick and readout, never its cap.
     Q_PROPERTY(QList<bool> faderLanes READ faderLanes NOTIFY faderLanesChanged)
     Q_PROPERTY(QList<qreal> faderLaneGains READ faderLaneGains NOTIFY faderLanesChanged)
     // What the strips' meters read, said on the strips themselves; and the
@@ -187,14 +177,8 @@ public:
     Q_INVOKABLE bool gliding(int track) const;
     int rideTrack() const { return ride_track_; }
     qreal rideGain() const { return ride_db_; }
-    bool rideTrim() const { return ride_track_ != kNoRide && ride_trim_; }
-    QList<qreal> trims() const;
-    QList<bool> trimLanes() const;
     QList<bool> faderLanes() const { return fader_lanes_; }
     QList<qreal> faderLaneGains() const { return fader_lane_gains_; }
-    // A value set by hand (typed, Alt-click, a Read drag) on a fader whose
-    // lane plays would not be heard: true, and the reason and way out said.
-    Q_INVOKABLE bool refuseFaderEdit(int track);
     QString trackMeterCaption() const;
     QString meterPoint() const;
     // Anything but "pre" or "post" is ignored: a point nobody can name
@@ -259,11 +243,6 @@ public:
     // `dy` pixels down on a fader with `travel` pixels; `fine` is Ctrl.
     Q_INVOKABLE void ride(int track, qreal dy, qreal travel, bool fine);
     Q_INVOKABLE void endRide(int track);
-    // Alt-click on a fader in a trim mode: the trim to 0 dB, as one touch
-    // and release, leaving the volume as it is.
-    Q_INVOKABLE void resetTrim(int track);
-    // The track is in Trim or Write/Trim: its fader is the trim fader.
-    Q_INVOKABLE bool trimMode(int track) const;
 
     // The wheel: a burst of notches over one control is one hold, released
     // kWheelHoldMs after the last notch, so it commits one SetMix.
@@ -307,7 +286,6 @@ signals:
     void groupsChanged();
     void viewsChanged();
     void meterPointChanged();
-    void trimsChanged();
     void faderLanesChanged();
     void structureChanged();
 
@@ -331,20 +309,9 @@ private:
     void releasePeers(bool to_document);
     void sessionOpened();
     bool live(int track) const;
-    // Where a trim ride on `track` starts, so nothing jumps: the trim fader
-    // in Write/Trim, the trim lane at the playhead (or 0 dB) in Touch/Trim.
-    float trimNow(int track, bool& lane) const;
-    float trimNow(int track, const QString& mode, bool& lane) const;
-    float heldTrim(model::Id track) const;
-    // The dB the volume lane (or a Latch ride) plays on `track` in `mode`;
-    // false where the static is what plays.
+    // The level the volume lane plays on `track` in `mode`, the fader plus
+    // its offset; false in Off or with no lane (ADR-0373).
     bool playedGain(int track, const QString& mode, float& db) const;
-    // A drag in Read has nothing to move.
-    bool readOwnsFader(int track) const;
-    // A Latch ride released at `db` while rolling plays on until the stop.
-    void latch(int track, float db);
-    // A ride over a lane that moved with nothing writing it: not saved, said.
-    void sayNotWritten(int track);
     void refreshFaderLanes();
     // A live ride on `track` now is a Touch pass's: its lane holds it and the
     // engine returns to the static at the release.
@@ -396,7 +363,6 @@ private:
     uint64_t glide_start_ns_ = 0;
     NsClock now_ns_;
     uint64_t nowNs() const;
-    bool ride_trim_ = false;      // the ride is the trim fader's (VolumeTrim)
     struct RidePeer {
         int index;
         model::Id id;
@@ -406,14 +372,6 @@ private:
         model::VolumeMode mode;   // resolved once per ride (ADR-0287 rule 2)
     };
     std::vector<RidePeer> ride_peers_;
-    // What each track's engine trim atomic holds, as this interface last
-    // sent it; a track not here is at 0 dB. Cleared when a session opens.
-    std::map<model::Id, float> held_trim_db_;
-    std::map<model::Id, float> latched_db_;
-    // The ride began at the lane's value, not the static's. Such a value is
-    // never saved: a group follows by the difference from the static, so the
-    // peers would jump by however far the lane is from it.
-    bool ride_over_lane_ = false;
     QList<bool> fader_lanes_;
     QList<qreal> fader_lane_gains_;
     int pan_track_ = kNoRide;     // the engine track whose pan the hand holds

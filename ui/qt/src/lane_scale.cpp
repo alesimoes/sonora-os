@@ -21,7 +21,7 @@ constexpr float kPanScroll = 0.05f;
 bool is_pan(AutomationParam p) { return p == AutomationParam::Pan; }
 // Only these lanes have a dB window; the rest (plugin, mute, sends) stay Full.
 bool has_window(AutomationParam p) {
-    return p == AutomationParam::Volume || p == AutomationParam::VolumeTrim || is_pan(p);
+    return p == AutomationParam::Volume || is_pan(p);
 }
 
 float range_min(AutomationParam p) { return clamp_lane_value(p, -1.0e9f); }

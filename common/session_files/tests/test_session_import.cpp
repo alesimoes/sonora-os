@@ -332,6 +332,39 @@ int the_switches_choose_what_comes() {
 
 }  // namespace
 
+// A volume lane is an offset on its fader (ADR-0373): imported without the
+// mix the track lands at 0 dB, so the source fader rides in the offsets and
+// the lane keeps its level. With the mix the offsets arrive as they are.
+int a_volume_lane_without_the_mix_carries_the_fader() {
+    Fixture f;
+    CHECK(f.ok);
+    History src(f.src.snapshot);
+    TrackMix m = *src.current().mix.find(f.src.gtr);
+    m.gain_db = -4.0f;
+    std::string why;
+    CHECK(src.apply(SetMix{m}, why));
+    sf::SessionImportRequest r = request({f.src.gtr});
+    r.mix = false;
+    sf::ImportPlan plan;
+    sf::ImportRefusal refusal;
+    CHECK(sf::plan_session_import(f.dest, src.current(), r, plan, refusal));
+    History h(f.dest);
+    CHECK(apply_plan(plan, h));
+    const TrackEdit* gtr = track_named(h.current(), "Gtr");
+    CHECK(gtr != nullptr && h.current().mix.find(gtr->id)->gain_db == 0.0f);
+    const AutomationLane* l = gtr->lane(AutomationParam::Volume);
+    CHECK(l != nullptr && l->points[0].value == -10.0f && l->points[1].value == -4.0f);
+
+    r.mix = true;
+    CHECK(sf::plan_session_import(f.dest, src.current(), r, plan, refusal));
+    History h2(f.dest);
+    CHECK(apply_plan(plan, h2));
+    const TrackEdit* with = track_named(h2.current(), "Gtr");
+    CHECK(with != nullptr && h2.current().mix.find(with->id)->gain_db == -4.0f);
+    CHECK(with->lane(AutomationParam::Volume)->points[0].value == -6.0f);
+    return 0;
+}
+
 int main() {
     const std::vector<std::pair<const char*, std::function<int()>>> tests = {
         {"types_default_to_nothing", types_default_to_nothing},
@@ -345,6 +378,8 @@ int main() {
          past_the_member_limit_is_refused_naming_what_fits},
         {"what_is_not_imported_is_listed", what_is_not_imported_is_listed},
         {"the_switches_choose_what_comes", the_switches_choose_what_comes},
+        {"a_volume_lane_without_the_mix_carries_the_fader",
+         a_volume_lane_without_the_mix_carries_the_fader},
     };
     int failed = 0;
     for (const auto& t : tests) {

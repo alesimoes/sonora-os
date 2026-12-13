@@ -273,7 +273,7 @@ bool eventually(Rig& rig, Pred pred) {
     return false;
 }
 
-int test_forget_restores_gain_pan_trim() {
+int test_forget_restores_gain_and_pan() {
     Rig rig(temp("sonora_test_mix_only_forget"), 2, 4);
     CHECK(rig.ok);
     CHECK(rig.sync());
@@ -296,25 +296,21 @@ int test_forget_restores_gain_pan_trim() {
     };
     using sonora::api::Gesture;
     using sonora::api::ParamId;
-    for (ParamId p : {ParamId::Gain, ParamId::Pan, ParamId::VolumeTrim}) {
+    for (ParamId p : {ParamId::Gain, ParamId::Pan}) {
         CHECK(send(p, p == ParamId::Pan ? 0.0f : 1.0f, Gesture::Touch));
     }
     CHECK(send(ParamId::Gain, 0.25f, Gesture::Move));
     CHECK(send(ParamId::Pan, -0.8f, Gesture::Move));
-    CHECK(send(ParamId::VolumeTrim, 2.0f, Gesture::Move));
     const sonora::Track& t = *rig.session.tracks()[0];
-    CHECK(eventually(rig, [&] {
-        return near(t.gain(), 0.25f) && near(t.pan(), -0.8f) && near(t.trim(), 2.0f);
-    }));
+    CHECK(eventually(rig, [&] { return near(t.gain(), 0.25f) && near(t.pan(), -0.8f); }));
 
     server.detach(id);
-    CHECK(eventually(rig, [&] { return near(t.trim(), 1.0f) && t.touched() == 0; }));
+    CHECK(eventually(rig, [&] { return t.touched() == 0; }));
     const model::TrackMix& m = *rig.start.mix.find(rig.start.edit->tracks[0]->id);
-    std::printf("after the rider left: gain %g (document %g), pan %g (document %g), trim %g\n",
-                t.gain(), gain_of(m.gain_db), t.pan(), m.pan, t.trim());
+    std::printf("after the rider left: gain %g (document %g), pan %g (document %g)\n",
+                t.gain(), gain_of(m.gain_db), t.pan(), m.pan);
     CHECK(near(t.gain(), gain_of(m.gain_db)));
     CHECK(near(t.pan(), m.pan));
-    CHECK(near(t.trim(), 1.0f));
     CHECK(t.touched() == 0);
     return 0;
 }
@@ -392,7 +388,7 @@ int test_notice_once_per_fault() {
 int main() {
     int failed = 0;
     failed += test_allow_list_table();
-    failed += test_forget_restores_gain_pan_trim();
+    failed += test_forget_restores_gain_and_pan();
     failed += test_notice_once_per_fault();
     failed += test_heard_as_a_full_build();
     failed += test_mix_only_builds_no_plan();

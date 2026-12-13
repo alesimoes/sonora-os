@@ -53,8 +53,9 @@ int refuses_malformed_requests() {
     r = valid_request();
     r.param = AutomationParam::Pan;
     CHECK(refused(r));
+    // Folded into Volume (ADR-0373).
     r.param = AutomationParam::VolumeTrim;
-    CHECK(dip_request_refusal(r).empty());
+    CHECK(refused(r));
     return 0;
 }
 
@@ -111,7 +112,9 @@ double value_at(const AutomationLane& l, Frames t) {
 
 bool near(double a, double b) { return std::fabs(a - b) < 1e-4; }
 
-int seeds_from_the_fader_without_a_lane() {
+// No lane is no offset (ADR-0373): the dip starts from 0 dB whatever the
+// fader, which the lane then rides on.
+int seeds_from_zero_without_a_lane() {
     Rig r(1);
     std::string e;
     CHECK(r.h.apply(SetMix{[&] {
@@ -124,13 +127,13 @@ int seeds_from_the_fader_without_a_lane() {
     CHECK_APPLY(r.h, Operation(plan.compound));
     const AutomationLane* l = r.get(0);
     CHECK(l != nullptr);
-    CHECK(near(value_at(*l, 0), -3.0));
-    CHECK(near(value_at(*l, 1000), -3.0));
-    CHECK(near(value_at(*l, 2000), -9.0));
-    CHECK(near(value_at(*l, 4000), -9.0));
-    CHECK(near(value_at(*l, 5000), -3.0));
-    CHECK(near(value_at(*l, 9000), -3.0));
-    CHECK(near(value_at(*l, 1500), -6.0));
+    CHECK(near(value_at(*l, 0), 0.0));
+    CHECK(near(value_at(*l, 1000), 0.0));
+    CHECK(near(value_at(*l, 2000), -6.0));
+    CHECK(near(value_at(*l, 4000), -6.0));
+    CHECK(near(value_at(*l, 5000), 0.0));
+    CHECK(near(value_at(*l, 9000), 0.0));
+    CHECK(near(value_at(*l, 1500), -3.0));
     return 0;
 }
 
@@ -189,25 +192,12 @@ int zero_ramps_write_steps_at_the_edges() {
 
 int clamps_at_the_lane_floor_and_reports() {
     Rig r(2);
-    r.lane(r.tracks[0], AutomationParam::Volume, {{0, -140.0f}});
+    r.lane(r.tracks[0], AutomationParam::Volume, {{0, -160.0f}});
     const DipPlan plan = plan_automation_dip(r.h.current(), request_for(r, 1000, 3000, -20.0f, 0, 0));
     CHECK(plan.refusal.empty());
     CHECK(plan.clamped.size() == 1 && plan.clamped[0] == r.tracks[0]);
     CHECK_APPLY(r.h, Operation(plan.compound));
-    CHECK(near(value_at(*r.get(0), 2000), kMinGainDb));
-    return 0;
-}
-
-int writes_the_trim_lane_from_zero() {
-    Rig r(1);
-    DipRequest q = request_for(r, 1000, 3000, 3.0f, 0, 0);
-    q.param = AutomationParam::VolumeTrim;
-    const DipPlan plan = plan_automation_dip(r.h.current(), q);
-    CHECK(plan.refusal.empty());
-    CHECK_APPLY(r.h, Operation(plan.compound));
-    CHECK(r.get(0) == nullptr);
-    const AutomationLane* l = r.get(0, AutomationParam::VolumeTrim);
-    CHECK(l != nullptr && near(value_at(*l, 2000), 3.0) && near(value_at(*l, 0), 0.0));
+    CHECK(near(value_at(*r.get(0), 2000), kMinOffsetDb));
     return 0;
 }
 
@@ -255,12 +245,11 @@ int refuses_whole_when_too_many_tracks_or_unknown_track() {
 int main() {
     if (refuses_malformed_requests() != 0) return 1;
     if (a_refused_plan_carries_no_members() != 0) return 1;
-    if (seeds_from_the_fader_without_a_lane() != 0) return 1;
+    if (seeds_from_zero_without_a_lane() != 0) return 1;
     if (keeps_existing_rides_and_leaves_outside_alone() != 0) return 1;
     if (ramps_longer_than_the_range_shrink_in_proportion() != 0) return 1;
     if (zero_ramps_write_steps_at_the_edges() != 0) return 1;
     if (clamps_at_the_lane_floor_and_reports() != 0) return 1;
-    if (writes_the_trim_lane_from_zero() != 0) return 1;
     if (six_tracks_are_one_compound_and_one_undo() != 0) return 1;
     if (off_mode_tracks_are_reported_and_mode_kept() != 0) return 1;
     if (refuses_whole_when_too_many_tracks_or_unknown_track() != 0) return 1;

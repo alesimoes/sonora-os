@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A fader whose volume lane plays (Read, Touch or Latch with points): it
-// shows the lane at the playhead, a hand in Read is refused with the way out
-// and changes nothing, a Touch or Latch ride starts where the level is, and
-// Read is lit apart from Off. Both windows.
+// A fader under a volume lane (ADR-0373): the lane is an offset on it, so
+// the fader is the base in every mode. The strip shows the effective level
+// (base plus the lane's offset at the playhead) as a tick and a readout and
+// never moves its cap with the lane; a hand in Read edits the base and the
+// level follows; a Touch, Latch or Trim ride while rolling starts at the
+// base, sends Gain, and saves no static. Read is lit apart from Off. Both
+// windows.
 #include <QColor>
 #include <QGuiApplication>
 #include <QQuickItem>
@@ -37,7 +40,8 @@ namespace {
 
 bool near(double a, double b, double eps = 1e-3) { return std::fabs(a - b) <= eps; }
 
-// Track 0: a volume lane from -10 dB at 0 to -20 dB at one second.
+// Track 0: a volume lane from -10 dB at 0 to -20 dB at one second, offsets on
+// its 0 dB fader.
 bool add_lane(HoldRig& r) {
     model::EditAutomation lane;
     lane.track = r.doc.snapshot().edit->tracks[0]->id;
@@ -58,7 +62,7 @@ void transport(HoldRig& r, bool rolling, uint64_t playhead) {
     r.session.onTransport(t, true);
 }
 
-int read_follows_the_lane_and_refuses_the_hand() {
+int read_shows_the_level_and_the_hand_moves_the_base() {
     HoldRig r(4);
     CHECK(r.connect());
     CHECK(r.mixer.faderLanes().value(0) == false);
@@ -72,44 +76,37 @@ int read_follows_the_lane_and_refuses_the_hand() {
     transport(r, false, 24000);
     CHECK(near(r.mixer.faderLaneGains()[0], -10.0));
 
+    // Stopped in Read the hand edits the base, and the level moves with it.
     QSignalSpy said(&r.session, &SessionModel::refused);
-    const int req = r.requests;
-    r.sent.clear();
+    CHECK(r.mixer.setGainText(0, "-3"));
+    r.settle();
+    CHECK(near(r.session.stripGain(0), -3.0) && near(r.mixer.faderLaneGains()[0], -13.0));
     r.mixer.beginRide(0);
-    r.mixer.ride(0, -40, 200, false);
+    CHECK(near(r.mixer.rideGain(), -3.0));
+    r.mixer.ride(0, 40, 200, false);
     r.mixer.endRide(0);
     r.settle();
-    CHECK(r.mixer.rideTrack() == MixModel::kNoRide && said.count() == 1);
-    const QString why = said.last().at(0).toString();
-    CHECK(why.contains("automation") && why.contains("Off") && why.contains("Trim"));
-    r.mixer.wheelRide(0, -4, 200, false);
-    CHECK(!r.mixer.setGainText(0, "-3"));
-    CHECK(r.mixer.refuseFaderEdit(0));
-    r.settle();
-    CHECK(r.sent.empty() && r.requests == req && near(r.session.stripGain(0), 0.0));
-    CHECK(said.count() == 4);
+    CHECK(r.session.stripGain(0) < -3.0 && said.count() == 0);
+    CHECK(near(r.mixer.faderLaneGains()[0], r.session.stripGain(0) - 10.0));
 
-    // A track with no lane rides as ever.
-    r.mixer.beginRide(1);
-    r.mixer.ride(1, 40, 200, false);
-    r.mixer.endRide(1);
+    // A fader at its floor is silence whatever the offset (ADR-0373 §6).
+    std::string why;
+    CHECK(r.session.controller().set_gain(0, model::kMinGainDb, why));
     r.settle();
-    CHECK(r.session.stripGain(1) < 0.0 && said.count() == 4);
+    CHECK(r.mixer.faderLanes()[0] && r.mixer.faderLaneGains()[0] == model::kMinGainDb);
 
-    // Off and Trim give the fader back.
-    for (const char* m : {"Off", "Trim"}) {
-        CHECK(r.mixer.setAutomationMode(0, m));
-        r.settle();
-        CHECK(!r.mixer.faderLanes()[0] && !r.mixer.refuseFaderEdit(0));
-    }
+    // Off: the lane is not heard, so no level is shown apart from the fader.
+    CHECK(r.mixer.setAutomationMode(0, "Off"));
+    r.settle();
+    CHECK(!r.mixer.faderLanes()[0]);
     return 0;
 }
 
-int touch_and_latch_start_at_the_lane() {
+int rides_that_write_start_at_the_base() {
     HoldRig r(4);
     CHECK(r.connect());
     CHECK(add_lane(r));
-    for (const char* m : {"Touch", "Latch"}) {
+    for (const char* m : {"Touch", "Latch", "Write", "Trim", "Write/Trim"}) {
         CHECK(r.mixer.setAutomationMode(0, m));
         r.settle();
         transport(r, true, 24000);
@@ -117,67 +114,18 @@ int touch_and_latch_start_at_the_lane() {
         r.sent.clear();
         r.mixer.beginRide(0);
         CHECK(r.sent.size() == 1 && r.sent[0].gesture == Gesture::Touch &&
-              near(r.sent[0].value, fader_linear_gain(-15.0f)));
+              r.sent[0].param == ParamId::Gain && near(r.sent[0].value, fader_linear_gain(0.0f)));
         r.mixer.ride(0, -20, 200, false);
-        const qreal ridden = r.mixer.rideGain();
-        CHECK(ridden > -15.0);
+        CHECK(r.mixer.rideGain() > 0.0);
         r.mixer.endRide(0);
         r.settle();
+        // The pass writes the movement into the lane; the base stays.
         CHECK(r.requests == req && r.count(0, ParamId::Gain, Gesture::Release) == 1);
-        // Touch returns to the lane; Latch plays the ride until the stop.
-        const bool latch = QLatin1String(m) == QLatin1String("Latch");
-        CHECK(near(r.mixer.faderLaneGains()[0], latch ? ridden : -15.0));
+        CHECK(r.count(0, ParamId::VolumeTrim, Gesture::Release) == 0);
+        CHECK(near(r.session.stripGain(0), 0.0));
+        CHECK(near(r.mixer.faderLaneGains()[0], -15.0));
         transport(r, false, 24000);
-        CHECK(near(r.mixer.faderLaneGains()[0], -10.0));
     }
-    return 0;
-}
-
-// A ride that began at the lane's -10 dB must not be saved as a static: the
-// group would follow by its difference from the old static and the peer
-// would jump. Stopped, or stopped before the release, nothing is saved.
-int unwritten_ride_over_a_lane_saves_nothing() {
-    HoldRig r(4);
-    CHECK(r.connect());
-    std::string why;
-    CHECK(r.session.controller().group_tracks(0, 2, "Pair", model::kGroupVolume, why));
-    r.settle();
-    CHECK(add_lane(r));
-    CHECK(r.mixer.setAutomationMode(0, "Touch"));
-    r.settle();
-    QSignalSpy said(&r.session, &SessionModel::refused);
-    const int req = r.requests;
-    const auto last_release = [&r](uint32_t track) {
-        float value = -1.0f;
-        for (const HoldRig::Sent& s : r.sent) {
-            if (s.track == track && s.gesture == Gesture::Release) value = s.value;
-        }
-        return value;
-    };
-    const auto nothing_saved = [&r, req]() {
-        return r.requests == req && near(r.session.stripGain(0), 0.0) &&
-               near(r.session.stripGain(1), 0.0);
-    };
-
-    r.sent.clear();
-    r.mixer.beginRide(0);
-    r.mixer.ride(0, -10, 200, false);
-    r.mixer.endRide(0);
-    r.settle();
-    CHECK(nothing_saved() && said.count() == 1);
-    CHECK(said.last().at(0).toString().contains("nothing was saved"));
-    CHECK(near(last_release(0), 1.0) && near(last_release(1), 1.0));
-
-    // Written while rolling, then stopped under the hand: the lane has it.
-    transport(r, true, 24000);
-    r.sent.clear();
-    r.mixer.beginRide(0);
-    r.mixer.ride(0, -10, 200, false);
-    transport(r, false, 24000);
-    r.mixer.endRide(0);
-    r.settle();
-    CHECK(nothing_saved() && said.count() == 1);
-    CHECK(near(last_release(1), 1.0));
     return 0;
 }
 
@@ -223,27 +171,34 @@ int both_windows_say_it() {
     CHECK(caption != nullptr && caption->isVisible());
     QQuickItem* value = named(root, QStringLiteral("gainValue0"));
     CHECK(value != nullptr && value->property("text").toString() == r.session.gainText(-10.0));
-    const qreal at_start = cap->y();
+    // Playback moves the effective tick, never the cap.
+    QQuickItem* tick = named(root, QStringLiteral("effectiveTick0"));
+    CHECK(tick != nullptr && tick->isVisible());
+    const qreal cap_at = cap->y();
+    const qreal tick_at = tick->y();
     transport(r, true, 48000);
-    CHECK(cap->y() > at_start);
+    CHECK(cap->y() == cap_at && tick->y() > tick_at);
     transport(r, false, 48000);
 
+    // A drag in Read moves the base.
     QSignalSpy said(&r.session, &SessionModel::refused);
     QQuickItem* fader = named(root, QStringLiteral("fader0"));
     CHECK(fader != nullptr);
     const QPoint from =
         fader->mapToScene(QPointF(fader->width() / 2, fader->height() / 2)).toPoint();
     QTest::mousePress(&view, Qt::LeftButton, {}, from);
-    QTest::mouseMove(&view, from - QPoint(0, 30));
-    QTest::mouseRelease(&view, Qt::LeftButton, {}, from - QPoint(0, 30));
+    QTest::mouseMove(&view, from + QPoint(0, 30));
+    QTest::mouseRelease(&view, Qt::LeftButton, {}, from + QPoint(0, 30));
     r.settle();
-    CHECK(said.count() == 1 && near(r.session.stripGain(0), 0.0));
+    CHECK(said.count() == 0 && r.session.stripGain(0) < 0.0);
+    const double base = r.session.stripGain(0);
 
     r.session.setWindow(QStringLiteral("edit"));
     QQuickItem* mini = named(root, QStringLiteral("headerFader0"));
-    CHECK(mini != nullptr && near(mini->property("db").toDouble(), -10.0));
+    CHECK(mini != nullptr && near(mini->property("db").toDouble(), base));
     QQuickItem* gain = named(root, QStringLiteral("headerGain0"));
-    CHECK(gain != nullptr && gain->property("text").toString() == r.session.gainText(-10.0));
+    CHECK(gain != nullptr &&
+          gain->property("text").toString() == r.session.gainText(r.mixer.faderLaneGains()[0]));
     CHECK(gain->property("color").value<QColor>() == green);
 
     CHECK(r.mixer.setAutomationMode(0, "Off"));
@@ -261,9 +216,8 @@ int both_windows_say_it() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
-    if (read_follows_the_lane_and_refuses_the_hand() != 0) return 1;
-    if (touch_and_latch_start_at_the_lane() != 0) return 1;
-    if (unwritten_ride_over_a_lane_saves_nothing() != 0) return 1;
+    if (read_shows_the_level_and_the_hand_moves_the_base() != 0) return 1;
+    if (rides_that_write_start_at_the_base() != 0) return 1;
     if (both_windows_say_it() != 0) return 1;
     std::printf("ui mix lane fader: all checks passed\n");
     return 0;

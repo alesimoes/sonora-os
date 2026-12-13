@@ -3,7 +3,7 @@
 // Automation Dip: how many dB to take off (or put on) the volume of every
 // track the range reaches, and the ramps in and out (ADR-0363). Asked for by
 // automation.dip with no argument (Ctrl+Alt+D, the Edit menu). Apply sends the
-// command with "db=<dB>;in=<ms>;out=<ms>;lane=<volume|trim>"; a refusal keeps
+// command with "db=<dB>;in=<ms>;out=<ms>;lane=volume" (one Volume lane since ADR-0373); a refusal keeps
 // the dialog open and says why inside it. The dip is relative: the rides
 // already on the lane are kept.
 import QtQuick
@@ -159,33 +159,6 @@ Item {
                     font { family: Theme.fontFamily; pixelSize: Theme.textBody }
                 }
                 NumberBox { id: outBox; objectName: "dipOut" }
-            }
-            Row {
-                spacing: Theme.space2
-                Text {
-                    anchors.verticalCenter: parent.verticalCenter
-                    width: 90
-                    text: "Lane"
-                    color: Theme.textSecondary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                }
-                Row {
-                    spacing: 2
-                    SButton {
-                        objectName: "dipLane_volume"
-                        text: "Volume"
-                        implicitWidth: 84
-                        active: dialog.lane === "volume"
-                        onClicked: dialog.lane = "volume"
-                    }
-                    SButton {
-                        objectName: "dipLane_trim"
-                        text: "Volume Trim"
-                        implicitWidth: 96
-                        active: dialog.lane === "trim"
-                        onClicked: dialog.lane = "trim"
-                    }
-                }
             }
             Text {
                 objectName: "dipProblem"

@@ -69,8 +69,8 @@ float pan_exponent_for(float pan_law_db) {
 static_assert(kAutoMinGainDb == model::kMinGainDb && kAutoMaxGainDb == model::kMaxGainDb,
               "a lane and a fader clamp to the same range");
 
-static_assert(kAutoMinTrimDb == model::kMinTrimDb && kAutoMaxTrimDb == model::kMaxTrimDb,
-              "the engine clamps a live trim to the range a trim lane holds");
+static_assert(kAutoMinOffsetDb == model::kMinOffsetDb && kAutoMaxOffsetDb == model::kMaxOffsetDb,
+              "the engine clamps a held ride's offset to the range a volume lane holds");
 
 float gain_of_db(float db) { return auto_gain_of_db(db); }
 

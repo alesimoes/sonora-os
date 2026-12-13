@@ -28,6 +28,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_midi.cpp
   src/arrangement.cpp
   src/automation_dip.cpp
+  src/automation_migrate_36.cpp
   src/range_shift.cpp
   src/range_clip_gain.cpp
   src/gain_line_level.cpp
@@ -183,6 +184,10 @@ add_test(NAME model_track_filters COMMAND test_model_track_filters)
 add_executable(test_model_session_key tests/test_session_key.cpp)
 target_link_libraries(test_model_session_key PRIVATE sonora_model_audited)
 add_test(NAME model_session_key COMMAND test_model_session_key)
+# Session format 36: volume lanes become offsets on the fader (ADR-0373).
+add_executable(test_model_automation_migrate_36 tests/test_automation_migrate_36.cpp)
+target_link_libraries(test_model_automation_migrate_36 PRIVATE sonora_model_audited)
+add_test(NAME model_automation_migrate_36 COMMAND test_model_automation_migrate_36)
 # The click strip (ADR-0355).
 add_executable(test_model_click_bus tests/test_click_bus.cpp)
 target_link_libraries(test_model_click_bus PRIVATE sonora_model_audited)

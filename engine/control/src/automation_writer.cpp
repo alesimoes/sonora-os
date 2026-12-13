@@ -28,6 +28,7 @@ struct Painted {
     float to = 0.0f;
     Frames origin = 0;
     Frames len = 1;
+    bool add = false;
     float at(Frames t) const {
         if (!ret) return value;
         // value + (to - value) in float can miss `to` by an ulp, and the
@@ -84,6 +85,13 @@ struct Original {
     float at(Frames t) const { return lane ? lane_value(lane->points, t) : fixed; }
 };
 
+// What span p writes at t: its value, or in Trim its dB on the old lane's
+// (ADR-0373 §7), kept in the offset range a volume lane holds.
+float written(const Painted& p, const Original& o, Frames t) {
+    if (!p.add) return p.at(t);
+    return std::clamp(o.at(t) + p.at(t), model::kMinOffsetDb, model::kMaxOffsetDb);
+}
+
 void put(std::vector<AutomationPoint>& out, Frames at, float value) {
     // A step to the same value is no step.
     if (!out.empty() && out.back().at == at && out.back().value == value) return;
@@ -132,10 +140,19 @@ model::EditAutomation lane_edit(const LaneWrites& l, const Original& o, float to
         }
         if (first || start != run_end) put(run, start, o.at(start));
         first = false;
-        put(run, start, p.at(start));
+        put(run, start, written(p, o, start));
+        // Trim keeps the shape under it: the old points, raised or lowered.
+        if (p.add && o.lane) {
+            for (const AutomationPoint& q : o.lane->points) {
+                if (q.at > start && q.at < p.end) {
+                    put(run, q.at,
+                        std::clamp(q.value + p.at(q.at), model::kMinOffsetDb, model::kMaxOffsetDb));
+                }
+            }
+        }
         run_end = p.end;
-        last = p.at(p.end);
-        sloped = p.ret;
+        last = written(p, o, p.end);
+        sloped = p.ret || p.add;
     }
     close_run();
     e.to = run_end + 1;
@@ -156,10 +173,10 @@ std::size_t points_after(const Original& o, const model::EditAutomation& e) {
 void PassWrites::add(const PassWrite& w) {
     Lane* lane = nullptr;
     for (Lane& l : lanes_) {
-        if (l.track == w.track && l.param == w.param) lane = &l;
+        if (l.track == w.track && l.param == w.param && l.add == w.add) lane = &l;
     }
     if (lane == nullptr) {
-        lanes_.push_back({w.track, w.param});
+        lanes_.push_back({w.track, w.param, w.add});
         lane = &lanes_.back();
     }
     const auto start_run = [&]() {
@@ -233,24 +250,17 @@ void thin_automation(std::vector<AutomationPoint>& points, float tolerance) {
 }
 
 bool live_pass_write(const AutomationWrite& w, model::Id track, PassWrite& p) {
-    if (w.param >= kAutoParams || !std::isfinite(w.value)) return false;
+    const bool add = w.param == kWriteVolumeAdd;
+    if ((w.param >= kAutoParams && !add) || !std::isfinite(w.value)) return false;
     p = PassWrite{};
     p.track = track;
-    p.param = w.param == kAutoVolume ? AutomationParam::Volume
-              : w.param == kAutoPan  ? AutomationParam::Pan
-                                     : AutomationParam::VolumeTrim;
+    p.param = w.param == kAutoPan ? AutomationParam::Pan : AutomationParam::Volume;
+    p.add = add;
     p.frame = static_cast<Frames>(w.frame);
     p.frames = w.frames;
-    if (w.param != kAutoPan) {
-        // Linear on the ring, as the fader's atomic holds it.
-        const bool trim = w.param == kAutoTrim;
-        const double lo = trim ? model::kMinTrimDb : model::kMinGainDb;
-        const double hi = trim ? model::kMaxTrimDb : model::kMaxGainDb;
-        const double db = w.value > 0.0f ? 20.0 * std::log10(static_cast<double>(w.value)) : lo;
-        p.value = static_cast<float>(std::clamp(db, lo, hi));
-    } else {
-        p.value = std::clamp(w.value, -1.0f, 1.0f);
-    }
+    // The volume's offset in dB on the ring, as its lane holds it (ADR-0373).
+    p.value = w.param == kAutoPan ? std::clamp(w.value, -1.0f, 1.0f)
+                                  : std::clamp(w.value, model::kMinOffsetDb, model::kMaxOffsetDb);
     return true;
 }
 
@@ -268,8 +278,7 @@ std::vector<model::EditAutomation> automation_pass_edits(const model::Snapshot& 
             found = true;
             o.lane = t->lane(param);
             const model::TrackMix* mix = doc.mix.find(id);
-            // A track with no trim lane plays 0 dB of trim.
-            if (mix && param == AutomationParam::Volume) o.fixed = mix->gain_db;
+            // A track with no volume lane plays no offset (ADR-0373).
             if (mix && param == AutomationParam::Pan) o.fixed = mix->pan;
             return o;
         }
@@ -286,6 +295,7 @@ std::vector<model::EditAutomation> automation_pass_edits(const model::Snapshot& 
         }
         Painted p;
         p.value = w.value;
+        p.add = w.add;
         if (w.frames > 0) {
             p.end = w.frame + static_cast<Frames>(w.frames);
             if (w.line) {

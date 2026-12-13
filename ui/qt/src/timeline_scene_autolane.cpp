@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "automation_edit.h"
+#include "fader_taper.h"
 #include "lane_scale.h"
 #include "theme.h"
 
@@ -94,23 +95,37 @@ void draw_lane_grid(const LaneScale& scale, AutomationParam p, int i, int l, con
             scale.is_full() ? theme::kAutomationGuide : theme::kAutomationUnity);
     }
 }
+// The volume lane's 0 dB line: solid at 40 % of the lane's colour, and over
+// it the base, dashed, with the fader it stands for at the lane's left edge.
+void draw_base_line(const LaneScale& scale, const TrackMix* mix, uint32_t colour, double top,
+                    int i, int l, const ViewState& v, Scene& out) {
+    const double y = v.autolane_y(i, l, scale.position(0.0f));
+    add(out.rects, 0, y - 0.5, v.width, 1.0, (colour & 0x00ffffffu) | 0x66000000u);
+    for (double px = 0; px < v.width; px += 12) add(out.rects, px, y - 0.5, 6, 1.0, colour);
+    const float fader = mix != nullptr ? mix->gain_db : 0.0f;
+    const double ly = std::clamp(y - 14, top + 1, top + v.autolane_height - 14);
+    out.labels.push_back({4.0f, static_cast<float>(ly), 110.0f,
+                          "base " + gain_text(fader) + " dB", theme::kTextSecondary,
+                          theme::kTextCaption});
+}
 }  // namespace
 
 // One lane of automation: the curve the engine plays (lane_value_at, one
 // column a pixel), its breakpoints, the range selected on it and the value
-// of the breakpoint in the hand. A lane with no breakpoint draws the static
-// fader or pan as a dashed line, because that is what plays: a flat line
-// drawn solid would look like automation that is not there.
+// of the breakpoint in the hand. A lane with no breakpoint draws what plays,
+// no offset or the static pan, as a dashed line: a flat line drawn solid
+// would look like automation that is not there. The volume lane is an
+// offset on the fader (ADR-0373): its 0 dB centre line, faint, and the
+// dashed base line labelled with the fader say what the offsets ride on.
 void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const ViewState& v,
                    const Selection& sel, const Drag& drag, Scene& out) {
     const AutomationParam p = lane_param(l);
     const double top = v.y_of_autolane(i, l);
     const TrackMix* mix = s.mix.find(t.id);
     const bool off = mix != nullptr && mix->automation == AutomationMode::Off;
-    const uint32_t colour = off                             ? theme::kTextTertiary
-                            : p == AutomationParam::Volume     ? theme::kAutomationVolume
-                            : p == AutomationParam::VolumeTrim ? theme::kAutomationTrim
-                                                               : theme::kAutomationPan;
+    const uint32_t colour = off                         ? theme::kTextTertiary
+                            : p == AutomationParam::Volume ? theme::kAutomationVolume
+                                                           : theme::kAutomationPan;
     const double h = v.autolane_height;
 
     const LaneScale scale = v.lane_scale(t.id, l);
@@ -134,10 +149,8 @@ void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const Vi
 
     int dragged = -1;
     const std::vector<AutomationPoint> pts = lane_points_as_drawn(t, i, l, drag, dragged);
-    // A trim with no lane plays 0 dB: it has no static value.
-    const float fallback = mix == nullptr || p == AutomationParam::VolumeTrim ? 0.0f
-                           : p == AutomationParam::Volume                    ? mix->gain_db
-                                                                             : mix->pan;
+    const float fallback = mix == nullptr || p == AutomationParam::Volume ? 0.0f : mix->pan;
+    if (p == AutomationParam::Volume) draw_base_line(scale, mix, colour, top, i, l, v, out);
     if (pts.empty()) {
         const double y = v.autolane_y(i, l, scale.position(fallback));
         for (double px = 0; px < v.width; px += 9) add(out.rects, px, y - 0.75, 5, 1.5, colour);
@@ -173,9 +186,14 @@ void draw_autolane(const Snapshot& s, const TrackEdit& t, int i, int l, const Vi
         if (picked) {
             // The read-out stays inside the lane: above the pointer, or below it at the top.
             const double ly = std::clamp(y - 16, top + 1, top + h - 14);
-            out.labels.push_back({static_cast<float>(x + 9), static_cast<float>(ly), 90.0f,
-                                  lane_value_text(p, pts[k].value), theme::kText,
-                                  theme::kTextCaption});
+            // An offset, then the level it plays on this fader (ADR-0373).
+            std::string text = lane_value_text(p, pts[k].value);
+            if (p == AutomationParam::Volume && mix != nullptr) {
+                const float level = std::clamp(mix->gain_db + pts[k].value, kMinGainDb, kMaxGainDb);
+                text += " (" + gain_text(level) + " dB)";
+            }
+            out.labels.push_back({static_cast<float>(x + 9), static_cast<float>(ly), 150.0f,
+                                  std::move(text), theme::kText, theme::kTextCaption});
         }
     }
 }

@@ -2040,13 +2040,14 @@ int check_automation(Rig& rig) {
                    "a point outside its range was accepted");
             EXPECT(mentions(r.message, "outside the range"), "the refusal does not name the range");
             EXPECT(s.next_publish(rig_), "nothing published after the refusal");
+            // Protocol 124 (ADR-0373): volume trim is folded into Volume.
             EXPECT(apply(s,
                          model::EditAutomation{track, model::AutomationParam::VolumeTrim, 0,
-                                               model::kMaxInteger, {{0, 13.0f}}},
+                                               model::kMaxInteger, {{0, 3.0f}}},
                          r) &&
                        r.result == DispatchResult::Failed,
-                   "a trim point above +12 dB was accepted");
-            EXPECT(mentions(r.message, "from -60 to 12 dB"), "the refusal does not say why");
+                   "a volume trim lane was accepted");
+            EXPECT(mentions(r.message, "ADR-0373"), "the refusal does not say why");
             EXPECT(s.next_publish(rig_), "nothing published after the second refusal");
             EXPECT(s.inbox.model.size() == updates, "a refused operation sent an update");
             EXPECT(s.replica.current() == here, "a refused operation changed the replica");

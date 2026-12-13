@@ -225,19 +225,7 @@ void EngineControlServer::forget(ClientId id) {
             // its lanes for good.
             playback_->touch(document_->current(), it->first, kAutoVolume, false);
             playback_->touch(document_->current(), it->first, kAutoPan, false);
-            playback_->touch(document_->current(), it->first, kAutoTrim, false);
             it = riders_.erase(it);
-        } else {
-            ++it;
-        }
-    }
-    for (auto it = trim_rides_.begin(); it != trim_rides_.end();) {
-        if (it->second.rider == id) {
-            if (!playback_->tracks_moving() && it->first < session_.tracks().size()) {
-                session_.tracks()[it->first]->set_trim(it->second.before);
-            }
-            playback_->touch(document_->current(), it->first, kAutoTrim, false);
-            it = trim_rides_.erase(it);
         } else {
             ++it;
         }

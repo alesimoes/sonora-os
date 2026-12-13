@@ -16,7 +16,8 @@ namespace sonora {
 // from `frame`, or with `frames` 0 the frame a released Touch parameter
 // began its return to the lane from `value`. With `line` set the span is
 // a line from `value` to `to` at `frame + frames`, what PassWrites leaves
-// of thinned-out writes.
+// of thinned-out writes. With `add` set (Trim, ADR-0373 §7) `value` and
+// `to` are dB added to the volume lane the pass found, not offsets.
 struct PassWrite {
     model::Id track = 0;
     model::AutomationParam param = model::AutomationParam::Volume;
@@ -25,6 +26,7 @@ struct PassWrite {
     float value = 0.0f;
     float to = 0.0f;
     bool line = false;
+    bool add = false;
 };
 
 // A pass's writes as they are drained. A write that continues its lane's
@@ -44,6 +46,7 @@ private:
     struct Lane {
         model::Id track = 0;
         model::AutomationParam param = model::AutomationParam::Volume;
+        bool add = false;
         // The run's last kept span, which merged writes extend, and the
         // newest write after it.
         std::size_t anchor = kNone;
@@ -61,7 +64,8 @@ private:
 inline constexpr const char* kAutomationWriteLabel = "Automation Write";
 
 // The engine's live write `w` on document track `track`, in the lane's unit
-// (dB clamped to the fader's range, pan to -1..1). False for a parameter
+// (the volume's offset dB clamped to its range, pan to -1..1; a
+// kWriteVolumeAdd write as a PassWrite with `add`). False for a parameter
 // with no lane or a value that is not finite: that write is skipped, not
 // clamped, as std::clamp passes a NaN through.
 bool live_pass_write(const AutomationWrite& w, model::Id track, PassWrite& out);
@@ -78,7 +82,8 @@ struct DroppedLane {
 // lanes were first written. Where a later write covers an earlier one (a
 // loop's next turn), the later wins. Outside what was written each lane
 // keeps what it played: its old points in the gaps between runs, its old
-// value (or, with no lane, the static fader or pan) on each run's edges,
+// value (or, with no lane, no volume offset or the static pan) on each
+// run's edges; an `add` span keeps the old lane's shape with its dB added,
 // and a release ramps back to it over `return_frames`, as the audio did.
 // Writes on a track the document does not hold are dropped. A lane that
 // would pass kMaxAutomationPoints is thinned again at twice the tolerance,

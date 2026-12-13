@@ -16,6 +16,7 @@ add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
   src/track_filter_hook.cpp
+  src/automation_apply.cpp
   src/monitor_tap.cpp
   src/edge_ramp.cpp
   src/path_sink.cpp
@@ -252,6 +253,13 @@ add_test(NAME varispeed COMMAND test_varispeed)
 add_executable(test_automation tests/test_automation.cpp)
 target_link_libraries(test_automation PRIVATE sonora_core)
 add_test(NAME automation COMMAND test_automation)
+
+# Volume automation relative to the fader (ADR-0373): the fader shifts the
+# ride, empty lane = fader, ends held, Off, Touch/Trim/Write writes, and the
+# live roll nulls against a bounce in fixed blocks.
+add_executable(test_automation_relative tests/test_automation_relative.cpp)
+target_link_libraries(test_automation_relative PRIVATE sonora_core)
+add_test(NAME automation_relative COMMAND test_automation_relative)
 
 # The AutoMatch time changed while the engine runs (ADR-0233): the glide
 # length follows the accepted time, a refusal keeps the old one, no heap.

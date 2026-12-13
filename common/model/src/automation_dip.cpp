@@ -83,10 +83,8 @@ struct Limits {
     float hi;
 };
 
-Limits limits_of(AutomationParam param) {
-    return param == AutomationParam::VolumeTrim ? Limits{kMinTrimDb, kMaxTrimDb}
-                                                : Limits{kMinGainDb, kMaxGainDb};
-}
+// The Volume lane is an offset on the fader (ADR-0373).
+Limits limits_of(AutomationParam) { return Limits{kMinOffsetDb, kMaxOffsetDb}; }
 
 struct TrackPlan {
     EditAutomation edit;
@@ -99,11 +97,10 @@ public:
     TrackPlanner(const DipRequest& request, const Ramps& ramps)
         : request_(request), ramps_(ramps), limits_(limits_of(request.param)) {}
 
-    TrackPlan plan(const TrackEdit& track, const TrackMix* mix) const {
+    TrackPlan plan(const TrackEdit& track) const {
         const AutomationLane* lane = track.lane(request_.param);
-        const float seed =
-            (request_.param == AutomationParam::Volume && mix != nullptr) ? mix->gain_db : 0.0f;
-        const Curve curve(lane, seed);
+        // No lane is no offset: the track at its fader (ADR-0373).
+        const Curve curve(lane, 0.0f);
 
         TrackPlan out;
         out.edit.track = track.id;
@@ -178,8 +175,8 @@ std::string dip_request_refusal(const DipRequest& request) {
     if (request.ramp_in < 0 || request.ramp_out < 0) {
         return "Automation Dip ramps cannot be negative";
     }
-    if (request.param != AutomationParam::Volume && request.param != AutomationParam::VolumeTrim) {
-        return "Automation Dip writes the Volume or the Volume Trim lane only";
+    if (request.param != AutomationParam::Volume) {
+        return "Automation Dip writes the Volume lane only";
     }
     return {};
 }
@@ -220,7 +217,7 @@ DipPlan plan_automation_dip(const Snapshot& session, const DipRequest& request) 
             return plan;
         }
         const TrackMix* mix = session.mix.find(id);
-        TrackPlan one = planner.plan(*track, mix);
+        TrackPlan one = planner.plan(*track);
         if (one.points_after > kMaxAutomationPoints) {
             plan.refusal = "Automation Dip: track \"" + track->name + "\" would hold " +
                            std::to_string(one.points_after) + " automation points; the limit is " +

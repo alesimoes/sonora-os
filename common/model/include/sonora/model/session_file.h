@@ -113,7 +113,13 @@ namespace sonora::model {
 //    high-pass and low-pass ({"hp": {"on", "hz", "slope"}, "lp": ..}), only
 //    when not the default. An older file opens with both out; one that
 //    holds the key is refused.
-constexpr std::int64_t kFormatVersion = 35;
+// 36 (ADR-0373): a Volume lane's points are an
+//    offset in dB on the strip's fader, not an absolute level, and no lane is
+//    "volume_trim". An older file's Volume lane becomes v - fader, with its
+//    VolumeTrim lane summed in, so it plays as it did; a fader at -inf under
+//    a lane is raised to the lane's loudest point (a held repair). A file at
+//    36 that holds "volume_trim" is refused.
+constexpr std::int64_t kFormatVersion = 36;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

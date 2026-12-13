@@ -70,7 +70,8 @@ bool parse_dip_args(const std::string& text, const DipArgs& base, DipArgs& out, 
         } else if (key == "out" && number_of(value, n)) {
             a.out_ms = n;
         } else if (key == "lane" && (value == "volume" || value == "trim")) {
-            a.param = value == "trim" ? AutomationParam::VolumeTrim : AutomationParam::Volume;
+            // The trim lane is the volume lane since ADR-0373: both write it.
+            a.param = AutomationParam::Volume;
         } else {
             why = "Automation Dip takes db=<dB>;in=<ms>;out=<ms>;lane=volume|trim; \"" + part +
                   "\" is not one of them";
