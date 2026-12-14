@@ -86,17 +86,19 @@ bool click(Window& w, const char* name, Qt::MouseButton button = Qt::LeftButton)
     return true;
 }
 
-// A point of the timeline over the first region of `track`, and one over its
-// lane past the last region.
-QPoint over_region(Window& w, int track, bool past_the_end = false) {
+// A point of the timeline, as the window sees it.
+QPoint on_timeline(Window& w, double x, double y) {
+    return named(w.root(), QStringLiteral("timeline"))->mapToScene(QPointF(x, y)).toPoint();
+}
+
+// Over the first region of `track`.
+QPoint over_region(Window& w, int track) {
     const EditController& edit = w.session.controller();
     const auto& all = edit.snapshot().edit->tracks;
     const model::Playlist* p = active_playlist(all[static_cast<std::size_t>(track)].get());
     const auto& view = edit.view();
-    const double x = past_the_end ? view.width - 4
-                                  : view.x_of(p->regions.front().position) + 24;
-    const double y = view.y_of_track(track) + view.row_h(track) * 0.6;
-    return named(w.root(), QStringLiteral("timeline"))->mapToScene(QPointF(x, y)).toPoint();
+    return on_timeline(w, view.x_of(p->regions.front().position) + 24,
+                       view.y_of_track(track) + view.row_h(track) * 0.6);
 }
 
 int tuned_tracks_are_read_from_the_sources() {
@@ -122,9 +124,21 @@ int region_menu() {
     std::string held;
     auto c = panel_on(w, &available, &tuned, &held);
 
-    // Empty lane: no menu.
-    QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 0, true));
+    // Below the last track: no menu.
+    const auto& view = w.session.controller().view();
+    QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier,
+                      on_timeline(w, 40, view.y_of_track(2) + 40));
     CHECK(!shown(w.root(), "pitchMenu"));
+
+    // An automation lane keeps its own menu.
+    w.session.toggleAutolanes(0);
+    QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier,
+                      on_timeline(w, 40, view.y_of_autolane(0, 0) + view.autolane_height / 2));
+    CHECK(QTest::qWaitFor([&] { return shown(w.root(), "automationLaneScaleMenu"); }));
+    CHECK(!shown(w.root(), "pitchMenu"));
+    w.key(Qt::Key_Escape);
+    CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "automationLaneScaleMenu"); }));
+    w.session.toggleAutolanes(0);
 
     QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 1));
     CHECK(QTest::qWaitFor([&] { return shown(w.root(), "pitchMenu"); }));

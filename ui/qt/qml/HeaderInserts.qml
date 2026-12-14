@@ -19,6 +19,7 @@ Row {
     Repeater {
         model: row.owner.inserts === null ? 0 : 5
         HeaderCell {
+            id: cell
             required property int index
             width: row.cellWidth
             info: row.owner.inserts.strips[row.track] !== undefined
@@ -27,7 +28,7 @@ Row {
             label: info.present ? info.name : info.letter
             offersMenu: () => row.pitch !== null && row.pitch.offeredFor(row.track)
             onClicked: row.owner.session.setWindow("mix")
-            onMenuRequested: (x, y) => row.owner.showPitchMenu(row.track, this, x, y)
+            onMenuRequested: (x, y) => row.owner.showPitchMenu(row.track, cell, x, y)
         }
     }
     PitchMarker {
