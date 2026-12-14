@@ -137,7 +137,8 @@ int region_menu() {
                       on_timeline(w, 40, view.y_of_autolane(0, 0) + view.autolane_height / 2));
     CHECK(QTest::qWaitFor([&] { return shown(w.root(), "automationLaneScaleMenu"); }));
     CHECK(!shown(w.root(), "pitchMenu"));
-    named(w.root(), QStringLiteral("automationLaneScaleMenu"))->setVisible(false);
+    w.key(Qt::Key_Escape);
+    CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "automationLaneScaleMenu"); }));
     w.session.toggleAutolanes(0);
 
     QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 1));
@@ -156,6 +157,8 @@ int region_menu() {
     CHECK(named(w.root(), "pitchMenuWhy")->property("text").toString().contains("tuned vocal"));
     CHECK(click(w, "pitchMenuOpen"));
     CHECK(shown(w.root(), "pitchMenu") && !c->panel()->isVisible());
+    w.key(Qt::Key_Escape);
+    CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "pitchMenu"); }));
     return 0;
 }
 

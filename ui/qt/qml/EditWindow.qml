@@ -469,6 +469,7 @@ Item {
     AutomationLaneScaleMenu {
         id: laneScaleMenu
         z: 12
+        shell: edit.shell
         model: edit.session
     }
     TrackHeightMenu {

@@ -10,6 +10,10 @@ import Sonora
 Rectangle {
     id: menu
     property var model: null
+    // While open the keys are the menu's: the profile binds Escape (tool.next),
+    // which would otherwise take it and leave the menu up.
+    property var shell: null
+    onVisibleChanged: if (shell !== null) shell.setTextEntry(visible)
     property int track: -1
     property int lane: -1
     // The lane's current scale text, re-read when the menu opens.
