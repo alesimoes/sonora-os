@@ -15,7 +15,7 @@ Rectangle {
     objectName: "insertMenu"
     property int track: -1
     property int slot: -1
-    readonly property var info: mix.inserts !== null && track >= 0 && track < mix.inserts.strips.length
+    readonly property var info: mix.inserts !== null && slot >= 0 && track >= 0 && track < mix.inserts.strips.length
                                 ? mix.inserts.strips[track].slots[slot] : ({ present: false })
     property bool pitchOffered: false
     property string pitchWhy: ""
