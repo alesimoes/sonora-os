@@ -6,7 +6,7 @@
 #include <cmath>
 #include <cstdio>
 
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace sonora {
 namespace {
@@ -30,7 +30,7 @@ double bessel_i0(double x) {
 }  // namespace
 
 bool probe_audio(const std::string& path, AudioInfo& out, std::string& why) {
-    WavReader r;
+    AudioFileReader r;
     if (!r.open(path, why)) return false;
     if (r.frames() <= 0) {
         why = "the file holds no audio";
@@ -39,8 +39,9 @@ bool probe_audio(const std::string& path, AudioInfo& out, std::string& why) {
     out.channels = r.channels();
     out.sample_rate = r.sample_rate();
     out.frames = r.frames();
-    out.floating = r.encoding() == WavReader::Encoding::Float32;
+    out.floating = r.floating();
     out.time_reference = r.time_reference();
+    out.mp3 = r.kind() == AudioFileReader::Kind::Mp3;
     return true;
 }
 
@@ -135,7 +136,7 @@ bool import_audio(const std::string& src, const std::string& dest, uint32_t rate
                   std::atomic<int>* progress, const std::atomic<bool>* cancel,
                   ImportResult& out, std::string& why) {
     why.clear();
-    WavReader in;
+    AudioFileReader in;
     if (!in.open(src, why)) return false;
     const uint16_t channels = in.channels();
     const int64_t frames = in.frames();
@@ -148,7 +149,7 @@ bool import_audio(const std::string& src, const std::string& dest, uint32_t rate
         why = "the sample rate is zero";
         return false;
     }
-    const bool floating = in.encoding() == WavReader::Encoding::Float32;
+    const bool floating = in.floating();
     const bool convert = in_rate != rate;
     const auto scaled = [&](int64_t v) {
         return convert ? static_cast<int64_t>(std::llround(static_cast<long double>(v) * rate / in_rate))

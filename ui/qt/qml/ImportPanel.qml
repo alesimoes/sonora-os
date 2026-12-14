@@ -3,7 +3,7 @@
 // Import Audio: Pro Tools' File > Import > Audio as a browser the appliance
 // can draw for itself (there is no desktop to borrow a file dialog from).
 // Places on the left (the session's own audio, home, the sessions folder,
-// removable media), the folder's WAV files on the right with what each is
+// removable media), the folder's WAV and MP3 files on the right with what each is
 // and whether it will be converted. Chosen files become new tracks, one
 // undo step. A file that cannot be imported stays in the list, dimmed, with
 // the reason: it is not hidden.

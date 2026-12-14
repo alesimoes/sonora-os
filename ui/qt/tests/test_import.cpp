@@ -268,6 +268,11 @@ int the_browser_says_what_it_cannot_import() {
     QFile other(r.source.path() + "/song.flac");
     CHECK(other.open(QIODevice::WriteOnly) && other.write("fLaC") > 0);
     other.close();
+    // An MP3 that is not one (ADR-0378): listed, refused with the decoder's
+    // reason, never offered.
+    QFile fake(r.source.path() + "/zbroken.mp3");
+    CHECK(fake.open(QIODevice::WriteOnly) && fake.write(QByteArray(4096, 'x')) > 0);
+    fake.close();
     QFile text(r.source.path() + "/readme.txt");
     CHECK(text.open(QIODevice::WriteOnly));
     text.close();
@@ -283,12 +288,13 @@ int the_browser_says_what_it_cannot_import() {
         by_name[n++] = v.toMap();
         names << v.toMap()["name"].toString();
     }
-    CHECK((names == QStringList{"Drums", "mono.wav", "song.flac", "surround.wav"}));  // no readme.txt
+    CHECK((names == QStringList{"Drums", "mono.wav", "song.flac", "surround.wav", "zbroken.mp3"}));  // no readme.txt
     CHECK(by_name[0]["dir"].toBool());
     CHECK(by_name[1]["usable"].toBool());
     CHECK(by_name[1]["detail"].toString().contains("converted to 48 kHz"));
     CHECK(!by_name[2]["usable"].toBool() && by_name[2]["detail"].toString().contains("only WAV"));
     CHECK(!by_name[3]["usable"].toBool() && by_name[3]["detail"].toString().contains("6 channels"));
+    CHECK(!by_name[4]["usable"].toBool() && by_name[4]["detail"].toString().contains("Cannot import: not a WAV, BWF or MP3"));
     // A file that cannot be imported cannot be chosen, and Import with
     // nothing chosen says so, held until dismissed.
     m->toggle(by_name[3]["path"].toString());

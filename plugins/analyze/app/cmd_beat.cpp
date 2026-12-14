@@ -9,7 +9,7 @@
 
 #include "beat/classical_beat_detector.h"
 #include "commands.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace sonora::analyze::app {
 
@@ -26,7 +26,7 @@ public:
     }
 
 private:
-    WavReader reader_;
+    AudioFileReader reader_;
 };
 
 int beat_usage() {

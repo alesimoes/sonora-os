@@ -31,7 +31,7 @@
 #include "mb_searcher.h"
 #include "mb_targets.h"
 #include "sonora/analyze/mix_balance_report.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 #include "tone_audio.h"
 
 namespace {
@@ -124,7 +124,7 @@ bool read_text(const std::string& path, std::string& text, std::string& error) {
 
 // [first_s, last_s) of a WAV summed to mono; last_s <= 0 reads to the end.
 bool read_mono(const std::string& path, double first_s, double last_s, MonoBuffer& out, std::string& error) {
-    sonora::WavReader r;
+    sonora::AudioFileReader r;
     if (!r.open(path, error)) {
         error = path + ": " + error;
         return false;

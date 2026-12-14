@@ -57,7 +57,7 @@
 #include "rules_locator.h"
 #include "sonora/analyze/mastering_rules.h"
 #include "sonora/json/json.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace {
 
@@ -75,7 +75,7 @@ public:
     }
 
 private:
-    sonora::WavReader reader_;
+    sonora::AudioFileReader reader_;
 };
 
 using sonora::json::Value;

@@ -5,7 +5,7 @@
 #include <cstdint>
 
 #include "sonora/dsp/fft.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace sonora::analyze::tonematch {
 
@@ -64,7 +64,7 @@ bool normalise_rms(std::vector<float>& x, double target_db) {
 
 // Frames [first, first + count) of a WAV, summed to mono, at the file's rate.
 bool read_wav_mono(const std::string& path, double first_s, double last_s, MonoBuffer& out, std::string& error) {
-    sonora::WavReader r;
+    sonora::AudioFileReader r;
     if (!r.open(path, error)) {
         error = path + ": " + error;
         return false;

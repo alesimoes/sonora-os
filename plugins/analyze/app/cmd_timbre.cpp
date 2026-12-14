@@ -14,7 +14,7 @@
 
 #include "commands.h"
 #include "sonora/json/json.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 #include "timbre_fit.h"
 
 namespace {
@@ -33,7 +33,7 @@ public:
     }
 
 private:
-    sonora::WavReader reader_;
+    sonora::AudioFileReader reader_;
 };
 
 Value num(double v) { return Value::number_float(static_cast<float>(v)); }

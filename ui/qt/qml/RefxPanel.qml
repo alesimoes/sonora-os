@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// "From reference..." in the Mix Assistant window: a path to a local WAV or
+// "From reference..." in the Mix Assistant window: a path to a local WAV, MP3 or
 // BWF (the appliance has no file manager), the analysis with its stage and
 // Cancel, the report per stem with the grade of every row, and Apply, which
 // asks the planner for the usual diff. Every sentence and what is enabled
@@ -68,7 +68,7 @@ Column {
                 Text {
                     anchors.verticalCenter: parent.verticalCenter
                     visible: pathInput.text.length === 0
-                    text: "path to a .wav or .bwf reference"
+                    text: "path to a .wav, .bwf or .mp3 reference"
                     color: Theme.textTertiary
                     font: pathInput.font
                 }
@@ -237,7 +237,7 @@ Column {
         objectName: "refxFileDialog"
         title: "Reference audio"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Audio (*.wav *.bwf)"]
+        nameFilters: ["Audio (*.wav *.bwf *.mp3)"]
         onAccepted: panel.refx.path = selectedFile.toString().replace(/^file:\/\//, "")
     }
 }

@@ -6,6 +6,8 @@
 #include <QThread>
 #include <QVariantMap>
 
+#include "sonora/audio_file_reader.h"
+
 namespace sonora::ui {
 namespace {
 
@@ -24,7 +26,7 @@ QString rate_text(uint32_t rate) {
 // Audio the browser shows but cannot import, so it says so instead of
 // hiding a file the operator knows is there.
 bool other_audio(const QString& suffix) {
-    static const QStringList kinds = {"aif", "aiff", "aifc", "flac", "mp3", "ogg", "m4a", "wma", "caf", "w64"};
+    static const QStringList kinds = {"aif", "aiff", "aifc", "flac", "ogg", "m4a", "wma", "caf", "w64"};
     return kinds.contains(suffix.toLower());
 }
 
@@ -51,7 +53,7 @@ QString ImportModel::status() const {
 
 QString ImportModel::summary() const {
     const int n = selectedCount();
-    if (n == 0) return QStringLiteral("Choose one or more WAV files.");
+    if (n == 0) return QStringLiteral("Choose one or more WAV or MP3 files.");
     return (n == 1 ? QStringLiteral("1 file") : QStringLiteral("%1 files").arg(n)) +
            QStringLiteral(" -> ") + (n == 1 ? QStringLiteral("a new track") : QStringLiteral("%1 new tracks").arg(n)) +
            (at_insertion_ ? QStringLiteral(" at the edit cursor") : QStringLiteral(" at the session start"));
@@ -151,9 +153,7 @@ void ImportModel::list() {
     }
     for (const QFileInfo& f : dir.entryInfoList(QDir::Files, QDir::Name | QDir::IgnoreCase)) {
         const QString suffix = f.suffix();
-        const bool wav = suffix.compare("wav", Qt::CaseInsensitive) == 0 ||
-                         suffix.compare("wave", Qt::CaseInsensitive) == 0 ||
-                         suffix.compare("bwf", Qt::CaseInsensitive) == 0;
+        const bool wav = readable_audio_extension(suffix.toStdString());
         if (!wav && !other_audio(suffix)) continue;
         QVariantMap m;
         m["name"] = f.fileName();
@@ -163,7 +163,7 @@ void ImportModel::list() {
         QString detail;
         bool usable = false;
         if (!wav) {
-            detail = QStringLiteral("Cannot import yet: only WAV files");
+            detail = QStringLiteral("Cannot import yet: only WAV and MP3 files");
         } else {
             AudioInfo info;
             std::string why;
@@ -173,7 +173,8 @@ void ImportModel::list() {
                 detail = QStringLiteral("Cannot import: %1 channels; a track is mono or stereo").arg(info.channels);
             } else {
                 usable = true;
-                detail = (info.channels == 1 ? QStringLiteral("mono") : QStringLiteral("stereo")) +
+                detail = (info.mp3 ? QStringLiteral("MP3  ·  ") : QString()) +
+                         (info.channels == 1 ? QStringLiteral("mono") : QStringLiteral("stereo")) +
                          QStringLiteral("  ·  ") + rate_text(info.sample_rate) +
                          QStringLiteral("  ·  ") + duration_text(info.frames, info.sample_rate);
                 if (info.sample_rate != rate) {

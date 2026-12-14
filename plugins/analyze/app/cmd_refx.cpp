@@ -41,7 +41,7 @@
 #include "sonora/analyze/refx_report_json.h"
 #include "sonora/analyze/tone_search.h"
 #include "sonora/sha256.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace sonora::analyze::app {
 namespace fs = std::filesystem;
@@ -183,7 +183,7 @@ bool file_sha256(const std::string& path, std::string& hex, std::string& error) 
 
 bool read_wav(const std::string& path, std::vector<float>& samples, int& channels, std::int64_t& frames,
               double& rate, std::string& error) {
-    WavReader r;
+    AudioFileReader r;
     if (!r.open(path, error)) {
         error = path + ": " + error;
         return false;

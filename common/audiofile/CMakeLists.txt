@@ -1,6 +1,14 @@
 add_library(sonora_audiofile STATIC src/wav_writer.cpp src/wav_reader.cpp src/wav_recovery.cpp
   src/wrap_sidecar.cpp src/audio_export.cpp src/export_file.cpp src/flac_bits.cpp src/audio_import.cpp src/peak_file.cpp
-  src/lossy_registry.cpp)
+  src/lossy_registry.cpp src/audio_file_reader.cpp src/mp3_reader.cpp src/minimp3_impl.cpp)
+
+# MP3 decoding for import and reference files (ADR-0378): minimp3, CC0,
+# vendored unmodified under third_party/minimp3, so every build (static,
+# MSVC, the image) reads MP3 with no system library. Its warnings are its own.
+target_include_directories(sonora_audiofile PRIVATE third_party/minimp3)
+if(NOT MSVC)
+  set_source_files_properties(src/minimp3_impl.cpp PROPERTIES COMPILE_OPTIONS "-w")
+endif()
 
 # Opus and Vorbis export (ADR-0182): optional. A codec whose libraries are not
 # found is not compiled and not registered, so asking for it is refused when
@@ -120,6 +128,20 @@ add_test(NAME audio_export_rf64 COMMAND test_audio_export_rf64)
 add_executable(test_audio_import tests/test_audio_import.cpp)
 target_link_libraries(test_audio_import PRIVATE sonora_audiofile)
 add_test(NAME audio_import COMMAND test_audio_import)
+
+# MP3 through the decoding seam (ADR-0378): garbage, empty and mislabelled
+# files refused with a reason and no destination left behind, everywhere. With
+# LAME present, a tone is encoded with a LAME tag and imported back: the
+# length is the source's exactly, the best alignment lag is zero, a truncated
+# copy is refused, and a rate conversion keeps the length.
+add_executable(test_audio_import_mp3 tests/test_audio_import_mp3.cpp)
+target_link_libraries(test_audio_import_mp3 PRIVATE sonora_audiofile)
+if(SONORA_HAVE_MP3_EXPORT)
+  target_compile_definitions(test_audio_import_mp3 PRIVATE SONORA_HAVE_LAME)
+  target_link_libraries(test_audio_import_mp3 PRIVATE "${SONORA_LAME_LIBRARY}")
+  target_include_directories(test_audio_import_mp3 PRIVATE "${SONORA_LAME_INCLUDE_DIR}")
+endif()
+add_test(NAME audio_import_mp3 COMMAND test_audio_import_mp3)
 
 # The overview file beside a take: multi-resolution min/max, built off the
 # audio thread (ui.editing.waveform).

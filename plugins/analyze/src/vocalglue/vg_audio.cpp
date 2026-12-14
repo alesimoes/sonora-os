@@ -6,7 +6,7 @@
 #include <filesystem>
 #include <system_error>
 
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 #include "sonora/wav_writer.h"
 
 namespace sonora::analyze::vocalglue {
@@ -14,7 +14,7 @@ namespace sonora::analyze::vocalglue {
 namespace fs = std::filesystem;
 
 bool read_mono_file(const std::string& path, double first_s, double last_s, MonoBuffer& out, std::string& error) {
-    WavReader r;
+    AudioFileReader r;
     std::string why;
     if (!r.open(path, why)) {
         error = path + ": " + why;

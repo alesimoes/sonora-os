@@ -42,7 +42,7 @@
 #include "master_searcher.h"
 #include "rules_locator.h"
 #include "sonora/analyze/master_report.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace {
 
@@ -141,7 +141,7 @@ bool resolve_target(const Options& o, LoudnessTarget& t, std::string& why) {
 // Frames [start_s, end_s) of a WAV as two channels: a mono file is both,
 // more than two keep the first pair.
 bool read_stereo(const std::string& path, const Options* region, StereoBuffer& out, std::string& error) {
-    sonora::WavReader r;
+    sonora::AudioFileReader r;
     if (!r.open(path, error)) {
         error = path + ": " + error;
         return false;

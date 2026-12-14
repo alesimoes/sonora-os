@@ -5,7 +5,7 @@
 #include <cmath>
 #include <filesystem>
 
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace sonora::ui_tone_match {
 
@@ -43,7 +43,7 @@ ReferenceInfo probe_reference(const std::string& path) {
     ReferenceInfo info;
     info.path = path;
     info.name = std::filesystem::path(path).filename().string();
-    WavReader reader;
+    AudioFileReader reader;
     std::string error;
     if (!reader.open(path, error)) {
         info.error = error.empty() ? "This file cannot be read as audio." : error;

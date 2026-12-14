@@ -8,6 +8,7 @@ contract, or only a command, says so.
 | Page | Covers |
 |---|---|
 | [Insert panel](insert-panel.md) | cells that grow with their content, drop-downs, a panel you can widen (ADR-0304) |
+| [Importing audio](import-audio.md) | WAV, BWF and MP3 into tracks and as references; MP3 guides line up with their source (ADR-0378) |
 | [Missing audio files](missing-files.md) | a missing file plays silence; Locate and Skip (ADR-0301) |
 | [Autosave and Revert to saved](autosave-and-restore.md) | quiet autosave, five copies, coming back to the last session (ADR-0303) |
 | [Bounce Mix](bounce.md) | -9 LUFS by default; Selection, Loop and Custom ranges (ADR-0302) |

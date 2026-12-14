@@ -17,7 +17,7 @@
 #include "sonora/model/operations.h"
 #include "sonora/model/plan.h"
 #include "sonora/native/vocal_balance_analysis.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 
 namespace sonora::analyze::app {
 
@@ -65,7 +65,7 @@ bool parse_args(const std::vector<std::string>& args, Options& o) {
 
 // Stereo (or more) is summed to mono by the mean of its channels.
 bool load_mono(const std::string& path, std::vector<float>& mono, double& rate, std::string& error) {
-    WavReader r;
+    AudioFileReader r;
     if (!r.open(path, error)) return false;
     const std::size_t ch = r.channels();
     const std::int64_t total = r.frames();

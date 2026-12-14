@@ -133,7 +133,7 @@ Column {
         objectName: "mixReferenceDialog"
         title: "Reference audio"
         fileMode: FileDialog.OpenFile
-        nameFilters: ["Audio (*.wav *.bwf *.flac *.aif *.aiff *.ogg *.mp3)", "All files (*)"]
+        nameFilters: ["Audio (*.wav *.bwf *.mp3)", "All files (*)"]
         onAccepted: {
             block.mb.loadReference(selectedFile.toString())
             block.asking = false

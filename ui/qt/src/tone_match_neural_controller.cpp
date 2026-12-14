@@ -6,7 +6,7 @@
 
 #include "sonora/session_files/tonematch_assets.h"
 #include "sonora/ui_tone_match/neural_apply.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 #include "tone_match_neural_map.h"
 #include "tone_match_resolver.h"
 
@@ -124,7 +124,7 @@ void ToneMatchNeuralController::setMode(const QString& key) {
 void ToneMatchNeuralController::chooseDry(const QString& given) {
     if (!model_ || runner_) return;
     const std::string path = local_path(given).toStdString();
-    WavReader wav;
+    AudioFileReader wav;
     std::string error;
     if (!wav.open(path, error) || wav.frames() <= 0 || wav.sample_rate() == 0) {
         set_notice("The dry file cannot be read as audio" + (error.empty() ? std::string(".") : ": " + error));

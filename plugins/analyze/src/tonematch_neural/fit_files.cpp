@@ -7,7 +7,7 @@
 
 #include "sonora/json/json.h"
 #include "sonora/sha256.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 #include "sonora/wav_writer.h"
 #include "tone_audio.h"
 
@@ -15,7 +15,7 @@ namespace sonora::analyze::neural {
 
 bool read_mono_region(const std::string& path, double first_s, double last_s, bool strict, MonoBuffer& out,
                       std::string& error) {
-    sonora::WavReader r;
+    sonora::AudioFileReader r;
     if (!r.open(path, error)) {
         error = path + ": " + error;
         return false;

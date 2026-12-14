@@ -14,6 +14,8 @@ Libraries it runs on, each under its own licence:
   Rubber Band Library, when built in  GPL-2.0-or-later
   Ogg, Vorbis                          BSD-3-Clause
   Opus                                 BSD-3-Clause
+  LAME (MP3 export), when built in     LGPL-2.0-or-later
+  minimp3 (MP3 decoding, built in)     CC0-1.0
   TweetNaCl (Ed25519 verify, adapted) public domain
 
 The full list of third-party notices travels with each package.

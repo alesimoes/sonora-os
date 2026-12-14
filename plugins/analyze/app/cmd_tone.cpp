@@ -23,7 +23,7 @@
 #include "sonora/analyze/tone_match.h"
 #include "sonora/json/json.h"
 #include "sonora/sha256.h"
-#include "sonora/wav_reader.h"
+#include "sonora/audio_file_reader.h"
 #include "tone_matcher.h"
 #include "tone_measure.h"
 
@@ -60,7 +60,7 @@ public:
     }
 
 private:
-    sonora::WavReader reader_;
+    sonora::AudioFileReader reader_;
 };
 
 Value num(double v) { return Value::number_float(static_cast<float>(v)); }
