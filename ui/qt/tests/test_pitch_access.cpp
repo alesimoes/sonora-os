@@ -182,6 +182,12 @@ int insert_menu_and_marker() {
                                          Q_ARG(QVariant, 40.0), Q_ARG(QVariant, 80.0));
     };
 
+    // Opened past the bottom edge, the whole menu is still inside the window.
+    CHECK(QMetaObject::invokeMethod(menu, "show", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0),
+                                    Q_ARG(QVariant, 40.0), Q_ARG(QVariant, 5000.0)));
+    CHECK(menu->height() > 40 && menu->y() + menu->height() <= mix->height());
+    menu->setVisible(false);
+
     // No region of this track selected: there, greyed, and it says why.
     CHECK(open_slot());
     CHECK(QTest::qWaitFor([&] { return shown(w.root(), "insertMenuPitchWhy"); }));

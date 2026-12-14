@@ -29,6 +29,9 @@ Rectangle {
             return
         }
         visible = true
+        // Laid out now: until then the rows lie on top of each other and the
+        // height the clamp below reads is the last opening's.
+        menuColumn.forceLayout()
         slotMenu.x = Math.min(x, mix.width - width - Theme.space2)
         slotMenu.y = Math.min(y, mix.height - height - Theme.space2)
     }
