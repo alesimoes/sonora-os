@@ -4,13 +4,20 @@
 // region's right-click menu and the "Pitch" marker, in the real Main.qml on a
 // demo session. Each acts on its own track, says why when greyed, and leaves
 // the automation lanes' right-click alone.
+#include <QDir>
+#include <QFile>
+#include <QFileInfo>
+#include <QTemporaryDir>
 #include <cmath>
 #include <memory>
 
 #include "insert_controller.h"
 #include "menu_fixture.h"
 #include "pitch_panel_controller.h"
+#include "pitch_panel_hookup.h"
 #include "pitch_tuned_tracks.h"
+#include "sonora/api/pitch_tune.h"
+#include "sonora/pitch/tune_sidecar.h"
 
 using namespace menu_test;
 
@@ -226,6 +233,79 @@ int insert_menu_and_marker() {
     return 0;
 }
 
+// The real hookup from here on: the engine states pitch.tune, so the region
+// menu's aim and the tuned-source cache are the window's own.
+std::unique_ptr<PitchPanelController> attach(Window& w) {
+    w.engine.set_capabilities({api::kCapabilityPitchTune});
+    return attach_pitch_panel(w.root(), w.session, w.model, w.router.local());
+}
+
+const model::Region& first_region(Window& w, int track) {
+    const auto& all = w.session.controller().snapshot().edit->tracks;
+    return active_playlist(all[static_cast<std::size_t>(track)].get())->regions.front();
+}
+
+// A right-click on a region the selection already holds keeps the selection,
+// and the menu still acts on the region under the pointer.
+int right_click_keeps_the_selection() {
+    Window w(make_demo_session(2, kRate));
+    CHECK(w.open(1600, 900));
+    auto panel = attach(w);
+    CHECK(panel->available());
+    EditController& edit = w.session.controller();
+    const model::Region a = first_region(w, 0);
+
+    // A time range over both tracks.
+    edit.select_range(0, a.position, a.end(), 2);
+    const Selection range = edit.selection();
+    QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 0));
+    CHECK(QTest::qWaitFor([&] { return shown(w.root(), "pitchMenu"); }));
+    CHECK(edit.selection().region == kNoId && edit.selection().start == range.start);
+    CHECK(edit.selection().end == range.end && edit.selection().tracks == 2);
+    CHECK(!shown(w.root(), "pitchMenuWhy"));
+    w.key(Qt::Key_Escape);
+    CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "pitchMenu"); }));
+    CHECK(!panel->disabledReasonFor(0).isEmpty());  // the aim ended with the menu
+
+    // Two picked clips, the last one the primary.
+    CHECK(w.session.pickRegion(a.id));
+    QTest::mouseClick(&w.view, Qt::LeftButton, Qt::ShiftModifier, over_region(w, 1));
+    CHECK(edit.selection().objects.size() == 2 && edit.selection().region != a.id);
+    const Selection picks = edit.selection();
+    QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 0));
+    CHECK(QTest::qWaitFor([&] { return shown(w.root(), "pitchMenu"); }));
+    CHECK(edit.selection().objects == picks.objects && edit.selection().region == picks.region);
+    CHECK(!shown(w.root(), "pitchMenuWhy"));
+    return 0;
+}
+
+// The engine names a session's folder after the session has opened, and two
+// sessions have takes of the same name: the marker follows the folder.
+int marker_follows_the_folder() {
+    Window w(make_demo_session(2, kRate));
+    CHECK(w.open(1600, 900));
+    QTemporaryDir plain, tuned;
+    CHECK(plain.isValid() && tuned.isValid());
+    const model::Snapshot& s = w.session.controller().snapshot();
+    const std::string take = s.sources->find(first_region(w, 0).channels[0].source)->path;
+    const QString list = tuned.filePath(QString::fromStdString(pitch::tune_sidecar_name(take)));
+    CHECK(QDir().mkpath(QFileInfo(list).absolutePath()));
+    QFile file(list);
+    CHECK(file.open(QIODevice::WriteOnly));
+    file.close();
+
+    auto panel = attach(w);
+    w.session.setEngineFolder(plain.path());
+    CHECK(panel->tunedTracks().isEmpty());
+    emit w.session.sessionOpened();  // the old folder is still the one named
+    CHECK(panel->tunedTracks().isEmpty());
+    w.session.setEngineFolder(tuned.path());
+    CHECK(panel->tunedTracks() == QVariantList{0});
+    w.session.setEngineFolder(plain.path());
+    CHECK(panel->tunedTracks().isEmpty());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -234,6 +314,8 @@ int main(int argc, char** argv) {
     if (tuned_tracks_are_read_from_the_sources()) return 1;
     if (region_menu()) return 1;
     if (insert_menu_and_marker()) return 1;
+    if (right_click_keeps_the_selection()) return 1;
+    if (marker_follows_the_folder()) return 1;
     std::printf("ui pitch access: ok\n");
     return 0;
 }

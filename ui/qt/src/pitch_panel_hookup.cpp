@@ -41,6 +41,22 @@ const model::Region* region_by_id(const EditController& ctl, uint64_t id) {
     return nullptr;
 }
 
+// The region the editor acts on: the region menu's aim while it has one,
+// else the selected region.
+const model::Region* target_region(const EditController& ctl, uint64_t aim) {
+    return aim != kNoId ? region_by_id(ctl, aim) : selected_region(ctl);
+}
+
+// The row of the region the editor acts on, or -1.
+int target_track(const EditController& ctl, uint64_t aim) {
+    const model::Region* r = target_region(ctl, aim);
+    if (r == nullptr) return -1;
+    if (aim == kNoId) return ctl.selection().track;
+    const model::TrackEdit* track = nullptr;
+    find_region(ctl.snapshot(), r->id, &track);
+    return track != nullptr ? track_index(ctl.snapshot(), track->id) : -1;
+}
+
 // The session key (ADR-0247) wins over what the analysis would guess.
 void use_session_key(const model::SessionKey& key, pitch::AnalysisConfig& config) {
     if (!key.set) return;
@@ -54,9 +70,11 @@ void use_session_key(const model::SessionKey& key, pitch::AnalysisConfig& config
 }  // namespace
 
 std::unique_ptr<PitchPanelController> make_pitch_panel(EditController& edit, EngineAdapter& engine,
-                                                       std::function<std::string()> folder) {
-    auto capture = [&edit, folder = std::move(folder)](PitchCapture& cap, std::string& why) {
-        const model::Region* r = selected_region(edit);
+                                                       std::function<std::string()> folder,
+                                                       std::shared_ptr<const uint64_t> aim) {
+    if (!aim) aim = std::make_shared<uint64_t>(kNoId);
+    auto capture = [&edit, aim, folder = std::move(folder)](PitchCapture& cap, std::string& why) {
+        const model::Region* r = target_region(edit, *aim);
         if (r == nullptr || r->channels.empty()) {
             why = "Select a region to edit its pitch";
             return false;
@@ -93,9 +111,9 @@ std::unique_ptr<PitchPanelController> make_pitch_panel(EditController& edit, Eng
         return ui_pitch::pitch_capability(info.implemented_commands, info.capabilities);
     };
     auto panel = std::make_unique<PitchPanelController>(std::move(capture), std::move(capability));
-    panel->setHasRegion([&edit] { return selected_region(edit) != nullptr; });
-    panel->setRegionKey([&edit] {
-        const model::Region* r = selected_region(edit);
+    panel->setHasRegion([&edit, aim] { return target_region(edit, *aim) != nullptr; });
+    panel->setRegionKey([&edit, aim] {
+        const model::Region* r = target_region(edit, *aim);
         if (r == nullptr) return uint64_t{0};
         uint64_t k = static_cast<uint64_t>(r->id);
         for (const int64_t v : {static_cast<int64_t>(r->position), static_cast<int64_t>(r->length),
@@ -163,11 +181,16 @@ PitchHost window_host(SessionModel& session, ShellModel& shell) {
 }
 
 // Which sources are tuned copies. Each is asked of the disk once, so a redraw
-// of the session costs no file system pass; forgotten when a session opens and
-// when a render lands.
+// of the session costs no file system pass. Source paths are relative and two
+// sessions reuse the take names, so the answers belong to one folder; they are
+// also forgotten when a session opens and when a render lands.
 class TunedSources {
 public:
     bool has(const std::string& dir, const std::string& path) {
+        if (dir != dir_) {
+            known_.clear();
+            dir_ = dir;
+        }
         if (dir.empty()) return false;
         const auto found = known_.find(path);
         if (found != known_.end()) return found->second;
@@ -176,11 +199,13 @@ public:
     void forget() { known_.clear(); }
 
 private:
+    std::string dir_;
     std::unordered_map<std::string, bool> known_;
 };
 
 PitchTracks window_tracks(SessionModel& session, PitchPanelController* panel, QQuickItem* root,
-                          std::shared_ptr<TunedSources> sources) {
+                          std::shared_ptr<TunedSources> sources,
+                          std::shared_ptr<uint64_t> aim) {
     const TunedSource tuned = [&session, sources](const std::string& path) {
         return sources->has(session.engineFolder().toStdString(), path);
     };
@@ -190,10 +215,8 @@ PitchTracks window_tracks(SessionModel& session, PitchPanelController* panel, QQ
         return track >= 0 && track < static_cast<int>(all.size()) &&
                all[static_cast<std::size_t>(track)]->kind == model::TrackKind::Audio;
     };
-    tracks.region_track = [&session] {
-        const EditController& edit = session.controller();
-        return selected_region(edit) != nullptr ? edit.selection().track : -1;
-    };
+    tracks.region_track = [&session, aim] { return target_track(session.controller(), *aim); };
+    tracks.aim = [aim](uint64_t region) { *aim = region; };
     tracks.tuned = [&session, tuned] {
         return tuned_tracks(session.controller().snapshot(), tuned);
     };
@@ -217,8 +240,10 @@ PitchTracks window_tracks(SessionModel& session, PitchPanelController* panel, QQ
 std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, SessionModel& session,
                                                          ShellModel& shell,
                                                          CommandRegistry& local) {
+    auto aim = std::make_shared<uint64_t>(kNoId);
     auto panel = make_pitch_panel(session.controller(), shell.engineAdapter(),
-                                  [&session] { return session.engineFolder().toStdString(); });
+                                  [&session] { return session.engineFolder().toStdString(); },
+                                  aim);
     panel->setSink(std::make_unique<EngineSink>(shell.engineAdapter()));
     panel->setHost(window_host(session, shell));
     panel->setRunner([owner = panel.get()](std::function<void()> work,
@@ -226,14 +251,16 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
         run_in_a_thread(owner, std::move(work), std::move(done));
     });
     auto tuned = std::make_shared<TunedSources>();
-    panel->setTracks(window_tracks(session, panel.get(), root, tuned));
+    panel->setTracks(window_tracks(session, panel.get(), root, tuned, aim));
     QObject::connect(&session, &SessionModel::sessionOpened, panel.get(),
                      [p = panel.get(), tuned] {
                          tuned->forget();
                          p->sessionOpened();
                      });
-    QObject::connect(&session, &SessionModel::contentChanged, panel.get(),
-                     [p = panel.get()] { p->refreshTunedTracks(); });
+    for (const auto changed : {&SessionModel::contentChanged, &SessionModel::engineFolderChanged}) {
+        QObject::connect(&session, changed, panel.get(),
+                         [p = panel.get()] { p->refreshTunedTracks(); });
+    }
     // The badge and the Undo button follow the session's history.
     QObject::connect(&session, &SessionModel::contentChanged, panel.get(), [p = panel.get()] {
         if (p->panel() != nullptr && p->panel()->isVisible()) p->refresh();

@@ -63,6 +63,8 @@ struct PitchTracks {
     std::function<int()> region_track;         // of the selected region; -1: none
     std::function<std::vector<int>()> tuned;   // tracks holding pitch edits
     std::function<bool(int track)> select_tuned;  // selects the edited region
+    // The region the editor acts on instead of the selected one; 0: none.
+    std::function<void(uint64_t region)> aim;
     std::function<void()> open;                // the editor, over the window
     std::function<void(const std::string&)> notice;  // held, not the status line
 };
@@ -120,6 +122,9 @@ public:
     Q_INVOKABLE QString disabledReasonFor(int track) const;
     // The "Pitch" marker's click: the editor on the track's edited region.
     Q_INVOKABLE void reopen(int track);
+    // While the region menu is up: the region under the pointer, by decimal
+    // id, so the selection the operator made is not touched. "" ends it.
+    Q_INVOKABLE void aimAt(const QString& region);
     QVariantList tunedTracks() const { return tuned_tracks_; }
     void refreshTunedTracks();
 

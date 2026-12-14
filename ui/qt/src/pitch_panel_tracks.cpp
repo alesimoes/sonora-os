@@ -27,6 +27,10 @@ void PitchPanelController::reopen(int track) {
     if (tracks_.open) tracks_.open();
 }
 
+void PitchPanelController::aimAt(const QString& region) {
+    if (tracks_.aim) tracks_.aim(region.toULongLong());
+}
+
 void PitchPanelController::refreshTunedTracks() {
     QVariantList now;
     if (tracks_.tuned) {

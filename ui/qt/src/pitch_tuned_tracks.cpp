@@ -18,7 +18,7 @@ model::Id tuned_region(const model::Snapshot& session, int track, model::Id sele
         if (r.channels.empty()) continue;
         const model::Source* src = session.sources->find(r.channels[0].source);
         if (src == nullptr || !tuned(src->path)) continue;
-        if (r.id == selected) return r.id;
+        if (selected == kNoId || r.id == selected) return r.id;
         if (first == kNoId) first = r.id;
     }
     return first;

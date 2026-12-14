@@ -49,6 +49,14 @@ std::vector<Id> EditController::live_picks(const Selection& s) const {
     return out;
 }
 
+bool EditController::selection_holds(Id region, int track, Frames at) const {
+    if (contains(live_picks(sel_), region)) return true;
+    if (!sel_.has_range() || at < sel_.start || at >= sel_.end) return false;
+    const int n = static_cast<int>(snapshot().edit->tracks.size());
+    const std::vector<int> rows = range_targets(sel_, n);
+    return std::find(rows.begin(), rows.end(), track) != rows.end();
+}
+
 void EditController::set_picks(const std::vector<Id>& ids, Id primary, int fallback_track) {
     sel_.objects.clear();
     sel_.picked.clear();

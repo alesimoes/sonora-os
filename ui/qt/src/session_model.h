@@ -320,8 +320,11 @@ public:
     // without a name of its own is saved in the folder, under its name.
     void setEngineFolder(const QString& folder, bool untitled = false) {
         // Qt's own form, '/', whatever separator the engine reported.
-        engine_folder_ = QDir::fromNativeSeparators(folder);
+        const QString now = QDir::fromNativeSeparators(folder);
+        const bool moved = now != engine_folder_;
+        engine_folder_ = now;
         engine_untitled_ = untitled;
+        if (moved) emit engineFolderChanged();
     }
     const QString& engineFolder() const { return engine_folder_; }
     // Where Save as Template writes and New from Template lists
@@ -746,10 +749,12 @@ public:
     Q_INVOKABLE QString laneScaleText(int track, int lane) const;
     Q_INVOKABLE void setLaneSpan(int track, int lane, const QString& key);
     Q_INVOKABLE QVariantList laneAt(qreal x, qreal y) const;
-    // The Edit window's region menu: the audio track of the region under a
-    // timeline point, that region now the selected one; -1 anywhere else and
-    // during a drag. pickRegion selects one by id, false when it is gone.
-    Q_INVOKABLE int pickRegionAt(qreal x, qreal y);
+    // The Edit window's region menu: [audio track, region id as a decimal
+    // string] of the region under a timeline point; empty anywhere else and
+    // during a drag. The region is selected unless the selection already
+    // holds it, which is then kept. pickRegion selects one by id, false when
+    // it is gone.
+    Q_INVOKABLE QVariantList pickRegionAt(qreal x, qreal y);
     bool pickRegion(model::Id region);
     // Alt+wheel zooms and Shift+wheel moves the centre of the lane under the
     // pointer; false when it is not over one (the caller then scrolls).
@@ -991,6 +996,9 @@ public:
 signals:
     void windowChanged();
     void contentChanged();
+    // The engine named another session folder; after sessionOpened, not
+    // before it, so what is read from the folder is read again here.
+    void engineFolderChanged();
     void editStateChanged();
     void renderWhatChanged();
     void selectionChanged();

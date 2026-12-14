@@ -363,6 +363,9 @@ public:
     void set_insertion(model::Frames f);
     // As a click with the Grabber: the region, its track, and its bounds.
     bool select_region(model::Id region);
+    // Whether a right-click on `region` at frame `at` of row `track` is on
+    // what is already selected: a selected or picked clip, or a time range.
+    bool selection_holds(model::Id region, int track, model::Frames at) const;
     // As a Selector drag from `a` to `b` leaves it, on `count` tracks from
     // `track` down (cut to the session's last track).
     void select_range(int track, model::Frames a, model::Frames b, int count = 1);

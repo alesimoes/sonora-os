@@ -106,14 +106,15 @@ void SessionModel::doubleClick(qreal x, qreal y) {
     if (r != nullptr) emit nameRequested(-1, q(r->name));
 }
 
-int SessionModel::pickRegionAt(qreal x, qreal y) {
-    if (ctl_.drag().kind != Drag::Kind::None) return -1;
+QVariantList SessionModel::pickRegionAt(qreal x, qreal y) {
+    if (ctl_.drag().kind != Drag::Kind::None) return {};
     const Hit h = ctl_.hit(x, y);
-    if (h.region == kNoId || h.zone == HitZone::TakeLane) return -1;
+    if (h.region == kNoId || h.zone == HitZone::TakeLane) return {};
     const auto& tracks = ctl_.snapshot().edit->tracks;
-    if (tracks[static_cast<std::size_t>(h.track)]->kind != model::TrackKind::Audio) return -1;
-    const bool selected = h.region == ctl_.selection().region && h.track == ctl_.selection().track;
-    return selected || pickRegion(h.region) ? h.track : -1;
+    if (tracks[static_cast<std::size_t>(h.track)]->kind != model::TrackKind::Audio) return {};
+    const bool held = ctl_.selection_holds(h.region, h.track, ctl_.view().frame_at(x));
+    if (!held && !pickRegion(h.region)) return {};
+    return {h.track, QString::number(static_cast<qulonglong>(h.region))};
 }
 
 bool SessionModel::pickRegion(Id region) {

@@ -17,14 +17,18 @@ MenuPopup {
     property bool fromInserts: false
     signal mixRequested()
 
-    function showRegion(track, px, py) { present(track, "Edit pitch…", false, px, py) }
-    function showInsert(track, px, py) { present(track, "Pitch Editor…", true, px, py) }
-    function present(track, text, inserts, px, py) {
+    // The region menu acts on the region under the pointer, which need not be
+    // the selection's own: the controller is aimed at it while the menu is up.
+    function showRegion(track, region, px, py) { present(track, region, "Edit pitch…", false, px, py) }
+    function showInsert(track, px, py) { present(track, "", "Pitch Editor…", true, px, py) }
+    function present(track, region, text, inserts, px, py) {
         label = text
         fromInserts = inserts
+        pitchPanel.aimAt(region)
         why = pitchPanel.disabledReasonFor(track)
         show(px, py)
     }
+    onVisibleChanged: if (!visible && pitchPanel !== null) pitchPanel.aimAt("")
 
     entries: {
         const items = [{ name: "pitchMenuOpen", label: label, command: "pitch.edit", on: why.length === 0 }]
@@ -37,8 +41,9 @@ MenuPopup {
         // A greyed entry does nothing: pitch.edit would open whatever region
         // is selected, on another track.
         if (entry.on === false) return
-        close()
+        // Sent before the menu closes: closing ends the aim.
         if (entry.command === "pitch.edit") shell.invoke("pitch.edit", -1)
-        else menu.mixRequested()
+        close()
+        if (entry.command !== "pitch.edit") menu.mixRequested()
     }
 }

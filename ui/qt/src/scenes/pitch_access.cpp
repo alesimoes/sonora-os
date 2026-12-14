@@ -34,7 +34,8 @@ bool stand_in(ShotContext& c, const char* why) {
                             "  function available() { return true }\n"
                             "  function offeredFor(t) { return true }\n"
                             "  function disabledReasonFor(t) { return why }\n"
-                            "  function reopen(t) {}\n}\n"),
+                            "  function reopen(t) {}\n"
+                            "  function aimAt(r) {}\n}\n"),
                  QUrl());
     QObject* panel = comp.create();
     if (panel == nullptr) {
@@ -49,8 +50,8 @@ bool stand_in(ShotContext& c, const char* why) {
 void region_menu(ShotContext& c, const char* why) {
     if (!stand_in(c, why)) return;
     if (QQuickItem* menu = item_named(c.view.rootObject(), "pitchMenu")) {
-        QMetaObject::invokeMethod(menu, "showRegion", Q_ARG(QVariant, 0), Q_ARG(QVariant, 420.0),
-                                  Q_ARG(QVariant, 90.0));
+        QMetaObject::invokeMethod(menu, "showRegion", Q_ARG(QVariant, 0), Q_ARG(QVariant, "1"),
+                                  Q_ARG(QVariant, 420.0), Q_ARG(QVariant, 90.0));
     }
 }
 

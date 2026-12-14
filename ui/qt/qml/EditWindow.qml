@@ -350,9 +350,9 @@ Item {
                             laneScaleMenu.openAt(at[0], at[1], p.x, p.y)
                         } else if (edit.pitchPanel !== null) {
                             // Over an audio region, its menu.
-                            const t = edit.session.pickRegionAt(m.x, m.y)
+                            const r = edit.session.pickRegionAt(m.x, m.y)
                             const p = edit.mapFromItem(parent, m.x, m.y)
-                            if (t >= 0) pitchMenu.showRegion(t, p.x, p.y)
+                            if (r.length === 2) pitchMenu.showRegion(r[0], r[1], p.x, p.y)
                         }
                         return
                     }
