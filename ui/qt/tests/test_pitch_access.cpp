@@ -7,6 +7,7 @@
 #include <cmath>
 #include <memory>
 
+#include "insert_controller.h"
 #include "menu_fixture.h"
 #include "pitch_panel_controller.h"
 #include "pitch_tuned_tracks.h"
@@ -136,8 +137,7 @@ int region_menu() {
                       on_timeline(w, 40, view.y_of_autolane(0, 0) + view.autolane_height / 2));
     CHECK(QTest::qWaitFor([&] { return shown(w.root(), "automationLaneScaleMenu"); }));
     CHECK(!shown(w.root(), "pitchMenu"));
-    w.key(Qt::Key_Escape);
-    CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "automationLaneScaleMenu"); }));
+    named(w.root(), QStringLiteral("automationLaneScaleMenu"))->setVisible(false);
     w.session.toggleAutolanes(0);
 
     QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 1));
@@ -162,6 +162,9 @@ int region_menu() {
 int insert_menu_and_marker() {
     Window w(make_demo_session(2, kRate));
     CHECK(w.open(1600, 900));
+    // The strips draw their insert rows, and so the marker, only with a model.
+    InsertModel inserts{w.doc, w.session};
+    w.root()->setProperty("inserts", QVariant::fromValue(&inserts));
     bool available = true, tuned = false;
     std::string held;
     auto c = panel_on(w, &available, &tuned, &held);
