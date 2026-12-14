@@ -46,8 +46,19 @@ Item {
         anchors { left: parent.left; right: parent.right; top: parent.top }
         label: "Inserts"
         // Inserts sit before the fader: the marker the review asked for.
-        note: "pre-fader"
+        note: pitchMarker.visible ? "" : "pre-fader"
         shown: insertArea.visible
+    }
+    PitchMarker {
+        id: pitchMarker
+        readonly property var pitch: strip.dragHost !== null ? strip.dragHost.pitchPanel ?? null : null
+        objectName: strip.isBus ? "" : "pitchMarker" + strip.track
+        visible: !strip.isBus && pitch !== null && insertsHeader.shown
+                 && pitch.tunedTracks.indexOf(strip.track) >= 0
+        anchors { right: insertsHeader.right; bottom: insertsHeader.bottom }
+        height: 12
+        z: 2
+        onClicked: pitch.reopen(strip.track)
     }
 
     // --- inserts A to J, and the chain's delay ---

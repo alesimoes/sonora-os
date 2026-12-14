@@ -407,23 +407,13 @@ Rectangle {
         track: header.index
         narrow: true
     }
-    Row {
+    HeaderInserts {
         objectName: "headerInserts" + header.index
         visible: header.showInserts && owner.inserts !== null
         x: Theme.space3; y: header.insertsY
-        spacing: 2
-        Repeater {
-            model: owner.inserts === null ? 0 : 5
-            HeaderCell {
-                required property int index
-                width: (header.bandWidth - 8) / 5
-                info: owner.inserts.strips[header.index] !== undefined
-                      ? owner.inserts.strips[header.index].slots[index]
-                      : ({ present: false, letter: String.fromCharCode(65 + index) })
-                label: info.present ? info.name : info.letter
-                onClicked: owner.session.setWindow("mix")
-            }
-        }
+        owner: header.owner
+        track: header.index
+        bandWidth: header.bandWidth
     }
     Row {
         objectName: "headerSends" + header.index

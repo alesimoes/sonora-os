@@ -66,7 +66,7 @@ inline int row_count(QQuickItem* panel) {
 struct Window {
     KeyMap map;
     test::RecordingAdapter engine{2, api::testing::FakeEngine::engine_commands()};
-    ModelDocument doc{make_empty_session(2, 48000)};
+    ModelDocument doc;
     SyntheticPeakSource peaks{48000, 120.0};
     SessionModel session{doc, peaks, true};
     KeyRouter router;
@@ -80,8 +80,9 @@ struct Window {
             std::fprintf(stderr, "keymap: %s\n", err.c_str());
         return m;
     }
-    Window()
+    explicit Window(Snapshot initial = make_empty_session(2, 48000))
         : map(load()),
+          doc(std::move(initial)),
           router(map, engine.info().implemented_commands,
                  [this](const std::string& c, const CommandContext& ctx) { return engine.send(c, ctx); }),
           model(engine, router) {

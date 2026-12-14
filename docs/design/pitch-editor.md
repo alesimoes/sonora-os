@@ -5,9 +5,21 @@ The note editor for one recorded vocal. It extends the Note Pitch panel
 
 ## Opening it
 
-Select a region, then **Edit menu > Clip > Edit Vocal Pitch…**, or the track's
-playlist menu (the small arrow in the track header) > **Edit pitch…**. A key
-profile may bind `pitch.edit`.
+Select a region, then any of:
+
+- **Right-click the region** in the Edit window > **Edit pitch…**.
+- **The track's insert menu** > **Pitch Editor…**: right-click an insert slot
+  in the Mix window (empty slots included), or an insert cell of the track
+  header in the Edit window (header Inserts view). It acts on the selected
+  region of that track, is not a plug-in and takes no slot.
+- **Edit menu > Clip > Edit Vocal Pitch…**, or the track's playlist menu (the
+  small arrow in the track header) > **Edit pitch…**.
+
+A key profile may bind `pitch.edit`. A greyed entry says why.
+
+A track with pitch edits shows a **Pitch** marker beside its inserts (Mix
+strip, and the Edit header's Inserts row); a click reopens the editor on the
+edited region.
 
 ## Layout, top to bottom
 

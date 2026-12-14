@@ -18,6 +18,8 @@ Item {
     required property Item slotMenu
     id: dragLayer
     objectName: "insertDragLayer"
+    // The strips reach the Pitch editor the way they reach the slot menu.
+    readonly property var pitchPanel: mix.pitchPanel ?? null
     property bool dragging: false
     property bool copying: false
     property int fromTrack: -1

@@ -299,6 +299,8 @@ if(TARGET sonora_ui_pitch_panel)
     src/pitch_panel_view.h src/pitch_panel_view.cpp
     src/pitch_panel_controller.h src/pitch_panel_controller.cpp
     src/pitch_panel_gestures.cpp
+    src/pitch_panel_tracks.cpp
+    src/pitch_tuned_tracks.h src/pitch_tuned_tracks.cpp
     src/pitch_panel_hookup.h src/pitch_panel_hookup.cpp
     src/pitch_take_audio.h src/pitch_take_audio.cpp
   )
@@ -329,7 +331,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/AutomationLaneScaleMenu.qml qml/HeaderCell.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
+  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/AutomationLaneScaleMenu.qml qml/HeaderCell.qml qml/HeaderInserts.qml qml/PitchMarker.qml qml/PitchContextMenu.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/FaderCap.qml qml/FaderCaption.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceplateDehum.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
@@ -1659,6 +1661,13 @@ if(TARGET sonora_ui_pitchentry)
   target_link_libraries(test_ui_pitch_panel_followups PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
   add_test(NAME ui_pitch_panel_followups COMMAND test_ui_pitch_panel_followups)
   set_tests_properties(ui_pitch_panel_followups PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_access tests/test_pitch_access.cpp)
+  target_link_libraries(test_ui_pitch_access PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  target_compile_definitions(test_ui_pitch_access PRIVATE
+    SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
+  add_test(NAME ui_pitch_access COMMAND test_ui_pitch_access)
+  set_tests_properties(ui_pitch_access PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
   add_executable(test_ui_pitch_take_audio tests/test_pitch_take_audio.cpp)
   target_link_libraries(test_ui_pitch_take_audio PRIVATE sonora_ui_pitchentry)

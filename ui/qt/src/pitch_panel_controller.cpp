@@ -214,6 +214,7 @@ void PitchPanelController::sessionOpened() {
     model_.reset_session();
     refusal_.clear();
     tuned_ = false;
+    refreshTunedTracks();
     if (panel_ != nullptr && panel_->isVisible()) QMetaObject::invokeMethod(panel_, "close");
 }
 

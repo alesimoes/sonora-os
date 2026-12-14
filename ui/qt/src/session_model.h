@@ -746,6 +746,11 @@ public:
     Q_INVOKABLE QString laneScaleText(int track, int lane) const;
     Q_INVOKABLE void setLaneSpan(int track, int lane, const QString& key);
     Q_INVOKABLE QVariantList laneAt(qreal x, qreal y) const;
+    // The Edit window's region menu: the audio track of the region under a
+    // timeline point, that region now the selected one; -1 anywhere else and
+    // during a drag. pickRegion selects one by id, false when it is gone.
+    Q_INVOKABLE int pickRegionAt(qreal x, qreal y);
+    bool pickRegion(model::Id region);
     // Alt+wheel zooms and Shift+wheel moves the centre of the lane under the
     // pointer; false when it is not over one (the caller then scrolls).
     Q_INVOKABLE bool laneWheel(qreal x, qreal y, qreal dx, qreal dy, bool alt, bool shift);

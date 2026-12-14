@@ -11,6 +11,10 @@ Rectangle {
     property var info: ({ present: false })
     property string label: ""
     signal clicked()
+    // A function: whether a right-click opens a menu here now. Where it does
+    // not, the click goes on to the header under the cell.
+    property var offersMenu: null
+    signal menuRequested(real x, real y)
 
     height: 14
     radius: Theme.radiusSmall
@@ -34,7 +38,12 @@ Rectangle {
     }
     MouseArea {
         anchors.fill: parent
-        onClicked: cell.clicked()
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onPressed: (m) => {
+            if (m.button === Qt.RightButton && !(cell.offersMenu !== null && cell.offersMenu()))
+                m.accepted = false
+        }
+        onClicked: (m) => m.button === Qt.RightButton ? cell.menuRequested(m.x, m.y) : cell.clicked()
     }
     Hint { text: cell.info.present ? "Open in Mix" : "Empty: choose in Mix" }
 }

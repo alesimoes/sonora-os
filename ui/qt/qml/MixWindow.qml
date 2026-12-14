@@ -36,6 +36,7 @@ Rectangle {
         function onMeterPointChanged() { mix.syncMeterPoint() }
     }
     property InsertModel inserts: null
+    property var pitchPanel: null   // the Pitch editor's controller, or null
     property SendModel sends: null
     property IoSetupModel io: null
     // An overlay of the shell (a floating window, a dialog, a menu) is open

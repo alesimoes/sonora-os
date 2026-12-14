@@ -26,6 +26,12 @@ Item {
     // Where each track's fader feeds (SendModel); null draws no Out buttons.
     property SendModel sends: null
     property InsertModel inserts: null
+    // The Pitch editor's controller; null where the build has none.
+    property var pitchPanel: null
+    function showPitchMenu(track, from, x, y) {
+        const p = edit.mapFromItem(from, x, y)
+        pitchMenu.showInsert(track, p.x, p.y)
+    }
     // The Header chips of the track list (TrackViewModel): bits 1 I/O, 2 Inserts,
     // 4 Sends, 8 Fader; I/O alone where the model is not wired.
     readonly property int headerViews: typeof trackViews !== "undefined" && trackViews !== null
@@ -342,6 +348,11 @@ Item {
                         if (at.length === 2) {
                             const p = edit.mapFromItem(parent, m.x, m.y)
                             laneScaleMenu.openAt(at[0], at[1], p.x, p.y)
+                        } else if (edit.pitchPanel !== null) {
+                            // Over an audio region, its menu.
+                            const t = edit.session.pickRegionAt(m.x, m.y)
+                            const p = edit.mapFromItem(parent, m.x, m.y)
+                            if (t >= 0) pitchMenu.showRegion(t, p.x, p.y)
                         }
                         return
                     }
@@ -464,6 +475,15 @@ Item {
         id: heightMenu
         z: 12
         views: edit.trackViewModel
+    }
+
+    PitchContextMenu {
+        id: pitchMenu
+        anchors.fill: parent
+        z: 12
+        shell: edit.shell
+        pitchPanel: edit.pitchPanel
+        onMixRequested: edit.session.setWindow("mix")
     }
 
     // --- the wheel stops here while anything is open over the tracks ----------

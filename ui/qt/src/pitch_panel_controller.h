@@ -16,6 +16,7 @@
 #include <QObject>
 #include <QPointer>
 #include <QQuickItem>
+#include <QVariantList>
 #include <functional>
 #include <memory>
 #include <string>
@@ -55,8 +56,20 @@ struct PitchHost {
     std::function<bool(uint64_t region)> tuned;  // the region plays a tuned copy
 };
 
+// What the per-track entries (the insert menu, the region menu, the "Pitch"
+// marker) need to know about the session. Unset, none of them is offered.
+struct PitchTracks {
+    std::function<bool(int track)> audio;
+    std::function<int()> region_track;         // of the selected region; -1: none
+    std::function<std::vector<int>()> tuned;   // tracks holding pitch edits
+    std::function<bool(int track)> select_tuned;  // selects the edited region
+    std::function<void()> open;                // the editor, over the window
+    std::function<void(const std::string&)> notice;  // held, not the status line
+};
+
 class PitchPanelController : public QObject {
     Q_OBJECT
+    Q_PROPERTY(QVariantList tunedTracks READ tunedTracks NOTIFY tunedTracksChanged)
 
 public:
     // False with `why` when there is no region or its audio cannot be read.
@@ -97,6 +110,19 @@ public:
     // The tooltip of the disabled item: the first thing that is wrong.
     Q_INVOKABLE QString disabledReason() const;
 
+    // The per-track entries (pitch_panel_tracks.cpp).
+    void setTracks(PitchTracks tracks) { tracks_ = std::move(tracks); }
+    // Whether the track has a pitch entry at all: an audio track, on an engine
+    // that can save a tune.
+    Q_INVOKABLE bool offeredFor(int track) const;
+    // Why the track's entry is greyed; empty when it opens. It acts on the
+    // selected region of that track only.
+    Q_INVOKABLE QString disabledReasonFor(int track) const;
+    // The "Pitch" marker's click: the editor on the track's edited region.
+    Q_INVOKABLE void reopen(int track);
+    QVariantList tunedTracks() const { return tuned_tracks_; }
+    void refreshTunedTracks();
+
     // Where Apply goes; unset, Apply is refused by the model, loudly.
     void setSink(ui_pitch::PitchCommandSink* sink) { model_.set_sink(sink); }
     void setSink(std::unique_ptr<ui_pitch::PitchCommandSink> sink) {
@@ -123,6 +149,9 @@ public:
     void sessionOpened();
     // Draws the model again (the session's history or the badge changed).
     void refresh();
+
+signals:
+    void tunedTracksChanged();
 
 private slots:
     void onPressed(qreal x, qreal y, int modifiers);
@@ -171,6 +200,8 @@ private:
     Analyser analyser_;
     Runner runner_;
     PitchHost host_;
+    PitchTracks tracks_;
+    QVariantList tuned_tracks_;
     std::function<bool()> has_region_;
     std::function<uint64_t()> region_key_;
     struct Verdict {

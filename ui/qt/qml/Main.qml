@@ -131,6 +131,7 @@ Rectangle {
             io: root.io
             sends: root.sends
             inserts: root.inserts
+            pitchPanel: root.pitchPanel
             mixer: root.mixer
             transport: root.transport
             onTrackMenuRequested: (x, y, track) => trackMenu.showOn(x, y, track)
@@ -141,6 +142,7 @@ Rectangle {
         MixWindow {
             id: mixWindow
             objectName: "mixWindow"
+            pitchPanel: root.pitchPanel
             anchors.fill: parent
             visible: root.session.window === "mix"
             externalOverlay: root.overlayOpen

@@ -3,11 +3,13 @@
 
 #include <QPointer>
 #include <QThread>
+#include <unordered_map>
 
 #include "edit_controller.h"
 #include "engine_adapter.h"
 #include "model_access.h"
 #include "pitch_take_audio.h"
+#include "pitch_tuned_tracks.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/ui_pitch/take_source.h"
@@ -160,6 +162,56 @@ PitchHost window_host(SessionModel& session, ShellModel& shell) {
     return host;
 }
 
+// Which sources are tuned copies. Each is asked of the disk once, so a redraw
+// of the session costs no file system pass; forgotten when a session opens and
+// when a render lands.
+class TunedSources {
+public:
+    bool has(const std::string& dir, const std::string& path) {
+        if (dir.empty()) return false;
+        const auto found = known_.find(path);
+        if (found != known_.end()) return found->second;
+        return known_[path] = ui_pitch::is_tuned_source(dir, path);
+    }
+    void forget() { known_.clear(); }
+
+private:
+    std::unordered_map<std::string, bool> known_;
+};
+
+PitchTracks window_tracks(SessionModel& session, PitchPanelController* panel, QQuickItem* root,
+                          std::shared_ptr<TunedSources> sources) {
+    const TunedSource tuned = [&session, sources](const std::string& path) {
+        return sources->has(session.engineFolder().toStdString(), path);
+    };
+    PitchTracks tracks;
+    tracks.audio = [&session](int track) {
+        const auto& all = session.controller().snapshot().edit->tracks;
+        return track >= 0 && track < static_cast<int>(all.size()) &&
+               all[static_cast<std::size_t>(track)]->kind == model::TrackKind::Audio;
+    };
+    tracks.region_track = [&session] {
+        const EditController& edit = session.controller();
+        return selected_region(edit) != nullptr ? edit.selection().track : -1;
+    };
+    tracks.tuned = [&session, tuned] {
+        return tuned_tracks(session.controller().snapshot(), tuned);
+    };
+    tracks.select_tuned = [&session, tuned](int track) {
+        const EditController& edit = session.controller();
+        const model::Region* now = selected_region(edit);
+        const model::Id selected =
+            now != nullptr && edit.selection().track == track ? now->id : kNoId;
+        const model::Id id = tuned_region(edit.snapshot(), track, selected, tuned);
+        return id != kNoId && (id == selected || session.pickRegion(id));
+    };
+    tracks.open = [panel, root] { panel->open(root); };
+    tracks.notice = [&session](const std::string& why) {
+        emit session.heldNotice(QString::fromStdString(why));
+    };
+    return tracks;
+}
+
 }  // namespace
 
 std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, SessionModel& session,
@@ -173,8 +225,15 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
                                            std::function<void()> done) {
         run_in_a_thread(owner, std::move(work), std::move(done));
     });
+    auto tuned = std::make_shared<TunedSources>();
+    panel->setTracks(window_tracks(session, panel.get(), root, tuned));
     QObject::connect(&session, &SessionModel::sessionOpened, panel.get(),
-                     [p = panel.get()] { p->sessionOpened(); });
+                     [p = panel.get(), tuned] {
+                         tuned->forget();
+                         p->sessionOpened();
+                     });
+    QObject::connect(&session, &SessionModel::contentChanged, panel.get(),
+                     [p = panel.get()] { p->refreshTunedTracks(); });
     // The badge and the Undo button follow the session's history.
     QObject::connect(&session, &SessionModel::contentChanged, panel.get(), [p = panel.get()] {
         if (p->panel() != nullptr && p->panel()->isVisible()) p->refresh();
@@ -183,8 +242,12 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
     // call a freed one: the hook goes when the controller does, and a QPointer
     // covers the reply already in flight.
     QPointer<PitchPanelController> guarded(panel.get());
-    shell.setReplyHook(ui_pitch::kSampleEditCommand, [guarded](const CommandOutcome& r) {
-        if (guarded) guarded->applyReply(r.seq, r.result == DispatchResult::Ok, r.message);
+    shell.setReplyHook(ui_pitch::kSampleEditCommand, [guarded, tuned](const CommandOutcome& r) {
+        if (!guarded) return;
+        guarded->applyReply(r.seq, r.result == DispatchResult::Ok, r.message);
+        // The render may have reached the session before its edit list did.
+        tuned->forget();
+        guarded->refreshTunedTracks();
     });
     shell.setPanelCommand([guarded](const std::string& command) {
         return guarded && guarded->claimCommand(command);
@@ -204,6 +267,7 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
                       }
                       return guarded->open(root);
                   }));
+    panel->refreshTunedTracks();
     root->setProperty("pitchPanel", QVariant::fromValue(panel.get()));
     return panel;
 }
