@@ -1,0 +1,2 @@
+# Vendored minimp3 (ADR-0378) is kept byte for byte as upstream ships it.
+* -whitespace
