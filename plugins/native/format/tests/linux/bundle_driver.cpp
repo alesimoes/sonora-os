@@ -70,7 +70,7 @@
 // Linux only (dlopen); the bundles are built on Linux only. The VST3 ABI
 // comes from DPF's own travesty headers and LV2 from the vendored LV2
 // headers, so this needs nothing the sanitizer jobs do not have.
-#include "driver_common.h"
+#include "driver_block.h"
 
 // Counts every operator new while armed. The executable exports it
 // (ENABLE_EXPORTS), so the bundle, loaded later, binds to this one. It sees
