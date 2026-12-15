@@ -70,6 +70,7 @@
 #include "mix_balance_controller.h"
 #endif
 #ifdef SONORA_UI_GUITAR_REBUILD
+#include "guitar_rebuild_bounce.h"
 #include "guitar_rebuild_controller.h"
 #include "sonora/api/mix_assist.h"
 #endif
@@ -870,9 +871,12 @@ int main(int argc, char** argv) {
     // Guitar Rebuild (ADR-0379): a strip's insert menu opens it. Apply is one
     // mix.plan.apply; its reply is shared with the Mix Assistant, which asked
     // first, so each sees every answer and ignores a seq that is not its own.
-    // No analyser runner is wired yet (sonora-analyze guitar-rebuild is its own
-    // slice): the window says Analyse is not available and sends nothing.
+    // Analyse renders the guitar bus offline through the Mix Balance bounce
+    // host (one host owns mix.bounce's replies and events), then runs
+    // sonora-analyze guitar-rebuild on it with --session, so the matched
+    // render lands in this session's Audio Files for Apply.
     sonora::ui::GuitarRebuildController::Hooks guitar_hooks;
+    guitar_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
     guitar_hooks.send = [&engine](const std::string& command, const std::string& argument) {
         CommandContext ctx;
         ctx.argument = argument;
@@ -881,8 +885,19 @@ int main(int argc, char** argv) {
     guitar_hooks.recording = [&model] { return model.recording(); };
     guitar_hooks.undo_depth = [&document] { return document.history().undo_depth(); };
     guitar_hooks.undo = [&document](std::string& why) { return document.undo(why); };
-    const auto guitar_rebuild =
-        sonora::ui::attach_guitar_rebuild(view.rootObject(), inserts.controller(), std::move(guitar_hooks));
+    sonora::ui::GuitarRebuildController::RunnerFactory guitar_runner;
+#ifdef SONORA_UI_MIX_BALANCE
+    guitar_runner = [&mix_balance_bounces, &session](std::string& why)
+        -> std::unique_ptr<sonora::ui_guitar_rebuild::RebuildRunner> {
+        auto bus = mix_balance_bounces.make_bus(why);
+        if (!bus) return nullptr;
+        return sonora::ui_guitar_rebuild::make_process_runner(
+            std::make_unique<sonora::ui::GuitarBusBounce>(std::move(bus)),
+            [&session] { return session.engineFolder().toStdString(); }, std::string(), why);
+    };
+#endif
+    const auto guitar_rebuild = sonora::ui::attach_guitar_rebuild(view.rootObject(), inserts.controller(),
+                                                                  std::move(guitar_hooks), std::move(guitar_runner));
     {
         auto previous = model.replyHook(api::kCommandApplyMixPlan);
         model.setReplyHook(api::kCommandApplyMixPlan,

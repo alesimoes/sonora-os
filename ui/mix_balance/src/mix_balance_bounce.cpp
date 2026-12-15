@@ -74,7 +74,8 @@ bool BounceTrackRenderer::start(const std::vector<std::string>& track_ids, std::
 void BounceTrackRenderer::send_next() {
     std::string why;
     std::uint64_t seq = 0;
-    if (!link_.send(prefader_argument(ids_[next_]), seq, why)) {
+    const std::string argument = link_.argument ? link_.argument(ids_[next_]) : prefader_argument(ids_[next_]);
+    if (!link_.send(argument, seq, why)) {
         end(Status::Failed, kCannot + why);
         return;
     }

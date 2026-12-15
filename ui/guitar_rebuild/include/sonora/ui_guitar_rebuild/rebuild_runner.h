@@ -7,7 +7,7 @@
 // returns at once, poll() is called from the interface's timer.
 //
 // The outcome carries the proposal as the analyser wrote it (JSON,
-// schema sonora.guitar_rebuild/1); the model decodes it and shows what the
+// schema sonora.guitar_rebuild/2); the model decodes it and shows what the
 // decoder says when it refuses.
 #pragma once
 
@@ -22,6 +22,7 @@ struct RebuildRequest {
     double region_start_s = 0.0;
     double region_end_s = 0.0;
     double tolerance_db = 1.5;   // the user's, kMin..kMaxRebuildToleranceDb
+    std::string phase = "minimum";   // the match filter's: minimum (default) or linear
 };
 
 struct RunProgress {

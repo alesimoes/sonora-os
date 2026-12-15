@@ -9,6 +9,7 @@ add_library(sonora_ui_guitar_rebuild STATIC
   include/sonora/ui_guitar_rebuild/rebuild_verdict.h
   include/sonora/ui_guitar_rebuild/rebuild_rows.h
   include/sonora/ui_guitar_rebuild/rebuild_runner.h
+  include/sonora/ui_guitar_rebuild/rebuild_process_runner.h
   include/sonora/ui_guitar_rebuild/rebuild_fakes.h
   include/sonora/ui_guitar_rebuild/rebuild_model.h
   include/sonora/ui_guitar_rebuild/rebuild_apply.h
@@ -17,12 +18,14 @@ add_library(sonora_ui_guitar_rebuild STATIC
   src/rebuild_rows.cpp
   src/rebuild_model.cpp
   src/rebuild_model_view.cpp
-  src/rebuild_apply.cpp)
+  src/rebuild_apply.cpp
+  src/rebuild_process_runner.cpp)
 target_include_directories(sonora_ui_guitar_rebuild PUBLIC include)
-target_link_libraries(sonora_ui_guitar_rebuild PUBLIC sonora_ui_tone_match sonora_model sonora_api)
+target_link_libraries(sonora_ui_guitar_rebuild PUBLIC sonora_ui_tone_match sonora_model sonora_api
+  sonora_platform)
 target_compile_features(sonora_ui_guitar_rebuild PUBLIC cxx_std_17)
 
-foreach(_t states rows apply)
+foreach(_t states rows apply runner)
   add_executable(test_ui_guitar_rebuild_${_t} tests/test_rebuild_${_t}.cpp)
   target_link_libraries(test_ui_guitar_rebuild_${_t} PRIVATE sonora_ui_guitar_rebuild sonora_api_fake)
   add_test(NAME ui_guitar_rebuild_${_t} COMMAND test_ui_guitar_rebuild_${_t})

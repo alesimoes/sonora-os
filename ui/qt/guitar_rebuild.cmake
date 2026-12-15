@@ -7,8 +7,10 @@ if(NOT TARGET sonora_ui_guitar_rebuild)
 endif()
 sonora_ui_library(sonora_ui_guitarrebuild QT SOURCES
   src/guitar_rebuild_controller.h src/guitar_rebuild_controller.cpp
-  src/guitar_rebuild_view_map.h src/guitar_rebuild_view_map.cpp)
-target_link_libraries(sonora_ui_guitarrebuild PUBLIC sonora_ui_guitar_rebuild sonora_ui_tonematch sonora_ui_inserts)
+  src/guitar_rebuild_view_map.h src/guitar_rebuild_view_map.cpp
+  src/guitar_rebuild_bounce.h)
+target_link_libraries(sonora_ui_guitarrebuild PUBLIC sonora_ui_guitar_rebuild sonora_ui_tonematch sonora_ui_inserts
+  sonora_ui_mix_balance)
 target_compile_definitions(sonora_ui_guitarrebuild PUBLIC SONORA_UI_GUITAR_REBUILD=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_guitarrebuild)
 

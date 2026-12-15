@@ -36,6 +36,9 @@ struct BounceLink {
     std::function<std::string()> session_folder;  // the engine's, for a relative path
     std::function<bool()> export_running;         // a bounce of the operator's is under way
     std::function<bool(const std::string& path)> remove;  // a scratch file; null: std::remove
+    // The mix.bounce argument for one id; null: prefader_argument. Guitar
+    // Rebuild renders a whole bus this way (ADR-0379 §6).
+    std::function<std::string(const std::string& id)> argument;
 };
 
 // The mix.bounce argument of one track's pre-fader render.
