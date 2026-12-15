@@ -10,7 +10,7 @@ add_library(sonora_agent_tools_core STATIC
     ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
     ssp/read_views_time.cpp ssp/read_provider.cpp
     ssp/write_transport.cpp ssp/command_target.cpp ssp/write_mix_ops.cpp ssp/write_mix_inserts.cpp
-    ssp/write_mix_insert_add.cpp ssp/write_media.cpp
+    ssp/write_mix_insert_add.cpp ssp/write_media.cpp ssp/ui_provider.cpp
     ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
     ssp/write_auto.cpp ssp/refx_provider.cpp ssp/refx_style.cpp
     policy/session_policy.cpp

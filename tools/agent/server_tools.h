@@ -17,6 +17,7 @@
 #include "ssp/refx_provider.h"
 #include "ssp/schema_catalog.h"
 #include "ssp/session_provider.h"
+#include "ssp/ui_provider.h"
 #include "ssp/write_auto.h"
 #include "ssp/write_edit.h"
 #include "ssp/write_edit_staged.h"
@@ -53,6 +54,7 @@ private:
     ssp::ProcessRefxAnalyzer refx_analyzer_;
     ssp::SessionSpaceProposer space_proposer_;
     ssp::RefxProvider refx_tools_;
+    ssp::UiProvider ui_tools_;
 };
 
 }  // namespace sonora::agent

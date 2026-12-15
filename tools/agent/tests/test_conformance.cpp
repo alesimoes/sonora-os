@@ -17,12 +17,14 @@
 #include "../server_tools.h"
 #include "../ssp/about_provider.h"
 #include "../ssp/read_provider.h"
+#include "../ssp/refusal.h"
 #include "../ssp/registry.h"
 #include "../ssp/schema_catalog.h"
 #include "../ssp/session_provider.h"
 #include "../ssp/write_transport.h"
 #include "fakes.h"
 #include "sonora/api/agent_import_file.h"
+#include "sonora/api/agent_policy.h"
 #include "sonora/api/fake_agent_session.h"
 #include "sonora/model/history.h"
 
@@ -318,6 +320,8 @@ struct ServerRig {
     static FakeAgentSession::Config server_config() {
         FakeAgentSession::Config c = config(true);
         c.commands["session.import_audio"] = "staged: AddSource; AddTrack; PlaceRegion";
+        c.commands["zoom.fit_session"] = "sent to the interface: zoom.fit_session";
+        c.commands["edit.sync_tracks"] = "sent to the interface: edit.sync_tracks";
         return c;
     }
     Value call(const std::string& id, const std::string& args) {
@@ -342,18 +346,55 @@ int test_every_coverage_tool_is_registered() {
     Value table;
     sonora::json::Error error;
     CHECK(in && sonora::json::parse(ss.str(), table, error) && table.find("entries"));
-    int tools = 0, missing = 0;
+    int tools = 0, missing = 0, excluded = 0;
     for (const Value& e : table.find("entries")->items()) {
         const Value* tool = e.find("tool");
-        if (!tool || !tool->is_string()) continue;
+        if (!tool || !tool->is_string()) {
+            ++excluded;
+            continue;
+        }
         ++tools;
         if (rig.registry->id_of_mcp_name(ssp::mcp_tool_name(tool->text())).empty()) {
             std::fprintf(stderr, "coverage row %s: tool %s is not registered\n",
                          e.find("id")->text().c_str(), tool->text().c_str());
             ++missing;
         }
+        // ADR-0380 T2: a command row's tool may run its id, so the agent.command
+        // the tool sends is not refused as unmapped. The agent.* rows and
+        // plan.propose have wire commands of their own, not agent.command.
+        const std::string id = e.find("id")->text();
+        const bool own_wire = id.compare(0, 6, "agent.") == 0 || id == "mix.plan.propose";
+        if (e.find("source")->text() == "command" && !own_wire &&
+            !api::agent_command_mapped(tool->text(), id)) {
+            std::fprintf(stderr, "coverage row %s: tool %s may not run it\n", id.c_str(),
+                         tool->text().c_str());
+            ++missing;
+        }
     }
-    CHECK(tools > 200 && missing == 0);
+    // Appendix A of the plan: only carriers, the operator's decisions,
+    // app.quit, the features Sonora lacks and MIDI stay without a tool.
+    CHECK(tools > 330 && missing == 0 && excluded < 35);
+    return 0;
+}
+
+// ADR-0380 U2: ui.command relays a view id through agent.command and never
+// carries a document command; sync.tracks opens Sync Tracks.
+int test_ui_tools_relay() {
+    ServerRig rig;
+    CHECK(ok(rig.call("agent.begin", R"({"intent":"look","job":"general"})")));
+    const Value zoom = rig.call("ui.command", R"({"command":"zoom.fit_session","reason":"see it all"})");
+    CHECK(ok(zoom));
+    CHECK(rig.fake.ran().size() == 1);
+    if (rig.fake.ran().size() == 1) {
+        CHECK(rig.fake.ran()[0].tool == "ui.command" && rig.fake.ran()[0].command == "zoom.fit_session");
+    }
+    const Value doc = rig.call("ui.command", R"({"command":"track.delete","reason":"sneak"})");
+    CHECK(!ok(doc) && word(doc) == ssp::kWordInvalidArguments);
+    CHECK(ok(rig.call("sync.tracks", R"({"reason":"align the kit"})")));
+    CHECK(rig.fake.ran().size() == 2);
+    if (rig.fake.ran().size() == 2) {
+        CHECK(rig.fake.ran()[1].tool == "sync.tracks" && rig.fake.ran()[1].command == "edit.sync_tracks");
+    }
     return 0;
 }
 
@@ -400,6 +441,7 @@ int main() {
     failed += test_tool_list();
     failed += test_every_coverage_tool_is_registered();
     failed += test_import_file_runs_staged();
+    failed += test_ui_tools_relay();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

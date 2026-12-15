@@ -19,12 +19,13 @@ ServerTools::ServerTools(const ssp::SchemaCatalog& catalog, bridge::AgentSession
       refx_analyzer_(analyzer.empty() ? ssp::default_refx_program() : analyzer,
                      ssp::default_refx_work_dir()),
       space_proposer_(session),
-      refx_tools_(catalog, refx_analyzer_, space_proposer_) {}
+      refx_tools_(catalog, refx_analyzer_, space_proposer_),
+      ui_tools_(catalog, session) {}
 
 std::vector<ssp::ToolProvider*> ServerTools::providers() {
     return {&about_,       &session_tools_,       &command_tools_, &read_tools_,
             &transport_tools_, &edit_tools_,      &auto_tools_,    &write_session_tools_,
-            &track_tools_, &media_tools_,         &refx_tools_};
+            &track_tools_, &media_tools_,         &refx_tools_,    &ui_tools_};
 }
 
 }  // namespace sonora::agent

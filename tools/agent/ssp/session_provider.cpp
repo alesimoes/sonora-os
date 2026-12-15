@@ -80,17 +80,17 @@ ToolResult CommandProvider::call(const std::string& tool, const json::Value& arg
     const CommandSpec* c = find_command(spec->command);
     if (c && c->target == CommandTarget::Track) {
         ToolResult refusal;
-        if (!resolve_target(text_arg(args, "target"), target, refusal)) return refusal;
+        if (!resolve_track_target(session_, text_arg(args, "target"), target, refusal)) return refusal;
     }
     return session_.command(tool, spec->command, text_arg(args, "argument"),
                             text_arg(args, "reason"), target);
 }
 
 // The engine's index of the track the tool names, from the staged copy.
-bool CommandProvider::resolve_target(const std::string& text, int32_t& target,
-                                     ToolResult& refusal) {
+bool resolve_track_target(bridge::AgentSession& session, const std::string& text, int32_t& target,
+                          ToolResult& refusal) {
     std::string bytes;
-    if (!session_.read(bytes, refusal)) return false;
+    if (!session.read(bytes, refusal)) return false;
     model::Loaded loaded;
     model::LoadError error;
     std::string why;

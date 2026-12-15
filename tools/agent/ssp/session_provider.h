@@ -56,10 +56,13 @@ public:
     }
 
 private:
-    bool resolve_target(const std::string& text, int32_t& target, ToolResult& refusal);
-
     const SchemaCatalog& catalog_;
     bridge::AgentSession& session_;
 };
+
+// The engine's index of the track `text` ("trk:12") names, read from the
+// staged copy. False, `refusal` filled, otherwise.
+bool resolve_track_target(bridge::AgentSession& session, const std::string& text, int32_t& target,
+                          ToolResult& refusal);
 
 }  // namespace sonora::agent::ssp
