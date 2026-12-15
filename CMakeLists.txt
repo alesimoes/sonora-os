@@ -143,6 +143,8 @@ endif()
 # Neutral DSP for the native plugin suite and the meters (ADR-0011 §2.1),
 # layer 1 on common/base.
 add_subdirectory(common/dsp)
+# Spectral match (ADR-0379 §5): the per-bin matching filter, on common/dsp's FFT.
+add_subdirectory(common/spectral_match)
 # The native plugin suite (ADR-0011): the SDK, the format adapters, the
 # measurement harness, and every processor directory found under
 # plugins/native (see plugins/native/README.md: adding one edits no list).
@@ -239,6 +241,7 @@ if(NOT SONORA_PLATFORM STREQUAL "linux" OR SONORA_PLUGINS_ONLY)
   sonora_label_module_tests(common/update update)
   sonora_label_module_tests(common/platform platform)
   sonora_label_module_tests(common/dsp dsp)
+  sonora_label_module_tests(common/spectral_match dsp)
   sonora_label_module_tests(plugins/native native)
   return()
 endif()
@@ -332,6 +335,10 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/vocal_glue/CMakeLists.txt AND NOT TARGET sonora_ui_vocal_glue)
   add_subdirectory(ui/vocal_glue)
 endif()
+# The Guitar Rebuild window's Qt-free half (ADR-0379); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/guitar_rebuild/CMakeLists.txt AND NOT TARGET sonora_ui_guitar_rebuild)
+  add_subdirectory(ui/guitar_rebuild)
+endif()
 # The Sync Tracks window's Qt-free half (ADR-0353); ui/qt adds it first where Qt is found.
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/sync_tracks/CMakeLists.txt AND NOT TARGET sonora_ui_sync_tracks)
   add_subdirectory(ui/sync_tracks)
@@ -360,6 +367,7 @@ sonora_label_module_tests(common/version version)
 sonora_label_module_tests(common/update update)
 sonora_label_module_tests(common/platform platform)
 sonora_label_module_tests(common/dsp dsp)
+sonora_label_module_tests(common/spectral_match dsp)
 sonora_label_module_tests(plugins/native native)
 sonora_label_module_tests(common/audiofile audiofile)
 sonora_label_module_tests(common/midi midi)
@@ -405,6 +413,7 @@ sonora_label_module_tests(ui/tone_match ui)
 sonora_label_module_tests(ui/mix_balance ui)
 sonora_label_module_tests(ui/master_assistant ui)
 sonora_label_module_tests(ui/vocal_glue ui)
+sonora_label_module_tests(ui/guitar_rebuild ui)
 sonora_label_module_tests(ui/sync_tracks ui)
 sonora_label_module_tests(ui/agent ui)
 sonora_label_module_tests(ui/presets ui)

@@ -235,12 +235,44 @@ int test_refusals() {
     return 0;
 }
 
+// A bus the mix never touched has no BusMix entry; muting it in a plan must
+// still come back unmuted on undo (the Gtr Match Apply mutes the guitar bus).
+int test_bus_mute_without_entry_undoes() {
+    History made{new_session(settings())};
+    Ids ids(made.current());
+    AddBus ab;
+    ab.bus = ids();
+    ab.name = "Guitars";
+    CHECK_APPLY(made, ab);
+    // A session from an older file: the bus is there, its mix entry is not.
+    Snapshot old = made.current();
+    old.mix.buses.clear();
+    History h{old};
+    CHECK(h.current().mix.find_bus(ab.bus) == nullptr);
+    Plan plan;
+    plan.label = "Guitar Rebuild";
+    plan.base_revision = h.current().revision;
+    SetBusMix mute{BusMix{}};
+    mute.mix.bus = ab.bus;
+    mute.mix.mute = true;
+    plan.steps.push_back({mute, "Mute Guitars", "", {}});
+    PlanReceipt r;
+    std::string error;
+    CHECK(accept_plan(h, plan, Selection::all(plan), r, error));
+    CHECK(h.current().mix.find_bus(ab.bus) != nullptr && h.current().mix.find_bus(ab.bus)->mute);
+    CHECK(undo_plan(h, r, error));
+    const BusMix* after = h.current().mix.find_bus(ab.bus);
+    CHECK(after == nullptr || !after->mute);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (test_preview_matches_applied() != 0) return 1;
     if (test_one_undo_reverts_all() != 0) return 1;
     if (test_mix_only_plan_undoes() != 0) return 1;
+    if (test_bus_mute_without_entry_undoes() != 0) return 1;
     if (test_partial_acceptance() != 0) return 1;
     if (test_refusals() != 0) return 1;
     std::puts("test_model_plan OK");

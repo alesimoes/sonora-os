@@ -344,6 +344,7 @@ set(SONORA_UI_QML_FILES
   qml/InterfacesPanel.qml qml/InterfacesNotices.qml
   qml/ToneMatchWindow.qml qml/ToneMatchReference.qml qml/ToneMatchMeterRow.qml qml/ChainStepCard.qml
   qml/AiWindows.qml qml/MixBalanceWindow.qml qml/MixBalanceTarget.qml qml/MixBalanceReport.qml qml/MixBalanceCards.qml
+  qml/GuitarRebuildWindow.qml qml/GuitarRebuildReference.qml qml/GuitarRebuildResults.qml
   qml/MixBalanceChip.qml qml/MixBalanceBandRow.qml qml/MixBalanceMetricRow.qml
   qml/MasterAssistantWindow.qml qml/MasterTargetBlock.qml qml/MasterDiagnosis.qml qml/MasterCostPanel.qml
   qml/MasterChainCard.qml qml/MasterChip.qml
@@ -1759,6 +1760,7 @@ include(mix_balance.cmake)
 include(master_assistant.cmake)
 include(finisher_tips.cmake)
 include(vocal_glue.cmake)
+include(guitar_rebuild.cmake)
 include(sync_tracks.cmake)
 include(agent.cmake)
 include(click_strip.cmake)

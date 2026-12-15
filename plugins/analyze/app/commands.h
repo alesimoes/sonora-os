@@ -50,5 +50,7 @@ int run_predictor_gate_command(const std::vector<std::string>& args, const std::
 int run_reference_fx_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Align every track of a session to a reference in time: offsets, cuts and joins (ADR-0353); `sync-tracks`.
 int run_sync_tracks_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Rebuild a distorted guitar bus toward a reference: corrective EQ and parallel layers (ADR-0379); `guitar-rebuild`.
+int run_guitar_rebuild_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app

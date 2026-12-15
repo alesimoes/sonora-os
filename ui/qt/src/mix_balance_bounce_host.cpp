@@ -2,6 +2,7 @@
 #include "mix_balance_bounce_host.h"
 
 #include <algorithm>
+#include <cstdlib>
 #include <map>
 #include <utility>
 #include <vector>
@@ -75,16 +76,51 @@ ui_mix_balance::BounceLink MixBalanceBounceHost::link() {
     return l;
 }
 
+bool MixBalanceBounceHost::rendering(std::string& why) const {
+    const auto r = active_.lock();
+    if (!r || !r->busy()) return false;
+    why = "Another window is rendering through the engine; try again when it has finished.";
+    return true;
+}
+
 std::unique_ptr<TrackRenderer> MixBalanceBounceHost::make(std::string& why) {
+    if (rendering(why)) return nullptr;
     const auto& caps = engine_.info().capabilities;
     if (std::find(caps.begin(), caps.end(), api::kCapabilityBouncePreFader) == caps.end()) {
         why = "This engine cannot render a track before its fader, so Mix Balance cannot measure the tracks; "
               "update the engine.";
         return nullptr;
     }
-    auto r = std::make_shared<BounceTrackRenderer>(link());
+    return own(link());
+}
+
+std::unique_ptr<TrackRenderer> MixBalanceBounceHost::own(ui_mix_balance::BounceLink l) {
+    auto r = std::make_shared<BounceTrackRenderer>(std::move(l));
     active_ = r;
     return std::make_unique<OwnedRenderer>(std::move(r));
+}
+
+std::unique_ptr<TrackRenderer> MixBalanceBounceHost::make_bus(std::string& why) {
+    if (rendering(why)) return nullptr;
+    const auto& caps = engine_.info().capabilities;
+    if (std::find(caps.begin(), caps.end(), api::kCapabilityBounceSource) == caps.end()) {
+        why = "This engine cannot render one bus on its own; update the engine.";
+        return nullptr;
+    }
+    ui_mix_balance::BounceLink l = link();
+    l.argument = [](const std::string& bus_id) {
+        api::BounceOptions o;
+        o.source.kind = api::BounceSourceKind::Output;
+        o.source.ids = {static_cast<std::uint64_t>(std::strtoull(bus_id.c_str(), nullptr, 10))};
+        // Float, undithered, at the session's rate: the analyser measures the
+        // signal and wants 48 kHz, the session's.
+        o.file = api::BounceFile::Wav;
+        o.format = api::BounceFormat::Float32;
+        o.dither = api::BounceDither::None;
+        o.name = "Guitar Rebuild " + bus_id;
+        return api::format_bounce_argument(o);
+    };
+    return own(std::move(l));
 }
 
 }  // namespace sonora::ui

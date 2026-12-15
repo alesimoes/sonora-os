@@ -194,6 +194,12 @@ public:
     void setReplyHook(const std::string& command, ReplyHook hook) {
         reply_hooks_[command] = std::move(hook);
     }
+    // The hook now installed for `command`, to be called after one's own when
+    // two windows wait on the same command; empty when none.
+    ReplyHook replyHook(const std::string& command) const {
+        const auto it = reply_hooks_.find(command);
+        return it == reply_hooks_.end() ? ReplyHook{} : it->second;
+    }
     // The owner of a hook's target removes it before the target goes.
     void clearReplyHook(const std::string& command) { reply_hooks_.erase(command); }
     // Mix Balance's own mix.bounce requests (ADR-0315): a refusal of one is

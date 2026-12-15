@@ -210,7 +210,7 @@ int apply_is_one_undo_with_its_values() {
     const Snapshot before = r.h.current();
     const std::size_t depth = r.h.undo_depth();
     model::Compound c;
-    CHECK(service.prepare_apply(before, api::encode_mix_plan_apply(all_of(plan)), c, why));
+    CHECK(service.prepare_apply(before, r.dir.string(), api::encode_mix_plan_apply(all_of(plan)), c, why));
     CHECK(c.label == kMixAssistLabel);
     CHECK(c.ops.size() == plan.steps.size());
     CHECK(r.h.apply(model::Operation{c}, why));
@@ -251,11 +251,11 @@ int stale_and_unrevertible_are_refused() {
     apply.base_revision = r.h.current().revision - 1;
     apply.members = {bytes};
     model::Compound c;
-    CHECK(!service.prepare_apply(r.h.current(), api::encode_mix_plan_apply(apply), c, why));
+    CHECK(!service.prepare_apply(r.h.current(), r.dir.string(), api::encode_mix_plan_apply(apply), c, why));
     CHECK(why == api::kMixPlanStale);
 
     apply.base_revision = r.h.current().revision;
-    CHECK(service.prepare_apply(r.h.current(), api::encode_mix_plan_apply(apply), c, why));
+    CHECK(service.prepare_apply(r.h.current(), r.dir.string(), api::encode_mix_plan_apply(apply), c, why));
     CHECK(c.ops.size() == 1);
 
     // A setting History cannot take back, inside a plan, is refused.
@@ -263,7 +263,7 @@ int stale_and_unrevertible_are_refused() {
     CHECK(model::encode_operation(model::Operation{SetSettings{r.h.current().settings}},
                                   settings, why));
     apply.members = {bytes, settings};
-    CHECK(!service.prepare_apply(r.h.current(), api::encode_mix_plan_apply(apply), c, why));
+    CHECK(!service.prepare_apply(r.h.current(), r.dir.string(), api::encode_mix_plan_apply(apply), c, why));
     CHECK(mentions(why, "member 2") && mentions(why, "cannot take back"));
 
     // A compound inside the plan is refused too.
@@ -272,11 +272,11 @@ int stale_and_unrevertible_are_refused() {
     std::string nested_bytes;
     CHECK(model::encode_operation(model::Operation{nested}, nested_bytes, why));
     apply.members = {nested_bytes};
-    CHECK(!service.prepare_apply(r.h.current(), api::encode_mix_plan_apply(apply), c, why));
+    CHECK(!service.prepare_apply(r.h.current(), r.dir.string(), api::encode_mix_plan_apply(apply), c, why));
     CHECK(mentions(why, "compound"));
 
     apply.members = {"not json"};
-    CHECK(!service.prepare_apply(r.h.current(), api::encode_mix_plan_apply(apply), c, why));
+    CHECK(!service.prepare_apply(r.h.current(), r.dir.string(), api::encode_mix_plan_apply(apply), c, why));
     CHECK(mentions(why, "member 1"));
     return 0;
 }

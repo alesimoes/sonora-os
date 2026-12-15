@@ -32,9 +32,16 @@ public:
     // The window's RenderFactory: null, `why` set, when this engine cannot
     // render a track before its fader.
     std::unique_ptr<ui_mix_balance::TrackRenderer> make(std::string& why);
+    // A renderer of whole buses (source=output:<id>, float WAV) on the same
+    // replies and events, for Guitar Rebuild (ADR-0379 §6); null, `why` set,
+    // when this engine cannot bounce one output.
+    std::unique_ptr<ui_mix_balance::TrackRenderer> make_bus(std::string& why);
 
 private:
     ui_mix_balance::BounceLink link();
+    std::unique_ptr<ui_mix_balance::TrackRenderer> own(ui_mix_balance::BounceLink l);
+    // One renderer hears the engine at a time: a second while one renders is refused.
+    bool rendering(std::string& why) const;
 
     ControlAdapter& engine_;
     ShellModel& shell_;

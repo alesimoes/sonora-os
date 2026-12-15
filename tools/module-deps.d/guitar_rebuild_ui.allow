@@ -1,0 +1,9 @@
+# Guitar Rebuild window (ADR-0379): the Qt-free half reads the proposal
+# contract, builds model operations for one mix.plan.apply, reuses Tone
+# Match's reference probe and resolver, and spawns sonora-analyze through the
+# platform's ChildProcess. ui/qt hosts the window.
+ui/guitar_rebuild -> contracts/api
+ui/guitar_rebuild -> common/model
+ui/guitar_rebuild -> common/platform
+ui/guitar_rebuild -> ui/tone_match
+ui/qt -> ui/guitar_rebuild
