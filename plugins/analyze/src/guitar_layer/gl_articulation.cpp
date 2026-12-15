@@ -13,9 +13,16 @@ constexpr double kAttackS = 0.025;
 constexpr double kPeakSearchS = 0.1;
 constexpr double kHoldS = 0.03;        // no end before this
 constexpr double kPalmWindowS = 0.08;
-constexpr double kPalmDropDb = 4.0;
-constexpr double kPalmDarkDropDb = 2.5;
-constexpr double kPalmDarkerDb = 3.0;
+// A string ringing with T60 drops 60 / T60 dB per second, 4.8 / T60 dB in
+// the 80 ms window. An open string rings 1.5 s or more (3.2 dB), a palm-
+// muted one about 0.25 s (19 dB), and the synth damps it 5x (gl_synth). The
+// boundary is T60 = 0.5 s, 9.6 dB: on the saturated fixture open notes
+// measured 1.5-7.3 dB (the attack's own fall adds to the decay) and
+// palm-muted ones 12.6-16.2 dB. Brightness was dropped from the rule: after
+// the saturator palm-muted notes were no darker than open ones (above 2 kHz
+// -2.8..-6.6 dB against -2.1..-11.0 dB) and it only added false palms.
+constexpr double kPalmMaxT60S = 0.5;
+constexpr double kPalmDropDb = 60.0 * kPalmWindowS / kPalmMaxT60S;
 constexpr double kHighHz = 2000.0;
 
 std::int64_t frames(double s, double rate) { return static_cast<std::int64_t>(std::lround(s * rate)); }
@@ -57,9 +64,6 @@ double high_ratio_db(const Spectrum& s) {
     return all > 0.0 && hi > 0.0 ? 10.0 * std::log10(hi / all) : -200.0;
 }
 
-bool is_palm_mute(double drop_db, double high_db, double median_high_db) {
-    if (drop_db >= kPalmDropDb) return true;
-    return drop_db >= kPalmDarkDropDb && high_db < median_high_db - kPalmDarkerDb;
-}
+bool is_palm_mute(double drop_db) { return drop_db >= kPalmDropDb; }
 
 }  // namespace sonora::analyze::guitar_layer

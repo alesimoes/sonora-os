@@ -22,7 +22,7 @@ double attack_drop_db(const Envelope& env, double rate, std::int64_t onset, std:
 // Energy above 2 kHz over all of it, in dB; -200 for an empty spectrum.
 double high_ratio_db(const Spectrum& s);
 
-// `median_high_db`: the median of high_ratio_db over the part's notes.
-bool is_palm_mute(double drop_db, double high_db, double median_high_db);
+// A palm mute is a damped string: it decays faster than kPalmMaxT60S.
+bool is_palm_mute(double drop_db);
 
 }  // namespace sonora::analyze::guitar_layer
