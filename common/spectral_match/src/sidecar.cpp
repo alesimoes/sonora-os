@@ -89,7 +89,7 @@ bool parse_flat(const std::string& j, Flat& f, std::string& why) {
             char* e = nullptr;
             const double v = std::strtod(b, &e);
             if (e == b || !std::isfinite(v)) return why = "bad number for \"" + key + "\"", false;
-            f.numbers[key] = std::string(b, e);
+            f.numbers[key] = std::string(b, static_cast<const char*>(e));
             i += static_cast<std::size_t>(e - b);
         }
     }
