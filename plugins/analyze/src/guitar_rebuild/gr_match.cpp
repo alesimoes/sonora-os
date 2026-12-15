@@ -4,7 +4,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include "gr_curves.h"
 #include "gr_metrics.h"
 #include "gr_render.h"
 
@@ -40,7 +39,7 @@ bool filter_stereo(const GainCurve& g, spectral_match::Phase phase, const Stereo
 }
 
 bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>& layers,
-               const std::vector<double>& deviation_fine, const MatchSettings& s, MatchOutcome& out, bool& cancelled,
+               const std::vector<double>& deviation_bins, const MatchSettings& s, MatchOutcome& out, bool& cancelled,
                std::string& error) {
     cancelled = false;
     std::vector<double> src, target;
@@ -50,19 +49,26 @@ bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>
     }
     SignalMeasure before;
     if (!measure_signal(excerpt, before, error)) return false;
-    const std::vector<double> dev = bins_from_fine(deviation_fine, excerpt.rate);
+    if (deviation_bins.size() != src.size()) {
+        error = "guitar rebuild: the match target is not on the filter's grid";
+        return false;
+    }
     target = src;
-    for (std::size_t k = 0; k < target.size(); ++k) target[k] *= std::pow(10.0, dev[k] / 10.0);
+    for (std::size_t k = 0; k < target.size(); ++k) target[k] *= std::pow(10.0, deviation_bins[k] / 10.0);
 
     api::RebuildProposal chain;  // layers only: they hang off the filtered track
     chain.layers = layers;
     ProposalRenderer renderer;
     spectral_match::LoopSettings loop;
     loop.tolerance_db = 0.7 * s.tolerance_db;  // aim inside the tolerance the proposal is judged on
+    // Which lines carry signal is the bounce's, once: a line the filter cuts far
+    // down must not turn into "nothing to match" and freeze there.
+    const spectral_match::LineMask mask = spectral_match::match_lines(src, excerpt.rate, loop);
     GainCurve g = spectral_match::flat_curve(excerpt.rate);
     double best_err = 1e9;
     int since_progress = 0, pass = 0;
     out = MatchOutcome{};
+    out.floor_runs = spectral_match::floor_runs(mask, excerpt.rate);
     for (pass = 1; pass <= std::max(1, s.max_passes); ++pass) {
         if (s.cancel && s.cancel->load()) return cancelled = true;
         const GainCurve used = g;  // the curve that makes this pass's render
@@ -76,7 +82,7 @@ bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>
             return false;
         }
         const double delta_lu = m.lufs - before.lufs;
-        const spectral_match::PassResult r = spectral_match::update_curve(g, target, got, loop);  // moves g unless within
+        const spectral_match::PassResult r = spectral_match::update_curve(g, target, got, loop, mask);  // moves g unless within
         const bool held = std::fabs(delta_lu) <= kLoudnessHoldLu;
         const bool indices_ok = m.m.mud_index_db <= s.mud_limit_db && m.m.harsh_index_db <= s.harsh_limit_db;
         const double err = std::max({r.max_error_db, held ? 0.0 : s.tolerance_db + std::fabs(delta_lu), indices_ok ? 0.0 : s.tolerance_db + 0.1});
@@ -87,6 +93,7 @@ bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>
             out.gain = used;
             out.max_error_db = r.max_error_db;
             out.clamped = r.clamped;
+            out.capped = r.capped;
             out.result = std::move(summed);
         }
         if (r.within && held && indices_ok) {

@@ -212,11 +212,28 @@ line; N scales with the rate, 65536-1048576 allowed). G is applied as one
 FIR built by frequency sampling: minimum phase by default (no pre-ringing on
 palm mutes), linear phase as an option with its N/2 delay trimmed so the
 render stays aligned; offline overlap-save, any length, so no latency and
-no eco mode. G is regularised: limited to -24..+12 dB, outside 80 Hz-10 kHz
-faded to 0 dB over one octave, and its fine structure kept only where the
+no eco mode. G is regularised: limited to -24..+12 dB, outside 25 Hz-16 kHz
+faded to 0 dB over half an octave (Range, below), and its fine structure kept only where the
 long-term averages are stable (the analyser smooths G where the reference's
 bin-to-bin variance over time is high), because a gain at 0.37 Hz on a
 moving harmonic spectrum otherwise rings.
+
+**Range (amendment, owner 2026-12-15, full range).** Measured on the
+owner's mix, the match acted only over 80 Hz-9 kHz: the loop judged
+80 Hz-10 kHz, its target came from the contract's 80 Hz-10 kHz display
+grid (flat gain outside), the deviation was tapered to none below 90-130 Hz,
+and each fine band was clamped to the region limit of +/-6 dB (fizz asked
++14.8 and got +6). The match now has its own target on a 1/96-octave grid
+from 25 Hz to 16 kHz, untapered and unclamped, faded to 0 dB over half an
+octave outside it; the loop judges every line of that range. A band where
+the reference or the bus is more than 50 dB under its own peak, or a line
+where the bus is more than 60 dB under its peak, has nothing to match: it
+keeps flat gain and is reported. G stays -24..+12 dB; every line whose
+wanted gain lies past a limit is reported with the gain it asked for, its
+frequency and the gain it got: per line in the sidecar (schema
+`sonora.spectral_match/2`), as runs in the proposal's notes (no wire
+change). The proposal's curves and `rebuild_within_tolerance` stay on the
+80 Hz-10 kHz grid.
 
 **Closed loop.** Measure the reference and the render (and from the second
 pass on, the render plus the layers rendered through the real plugins);
@@ -231,8 +248,9 @@ synced) on a new audio track "Gtr Match" (name editable) whose output is
 the guitar bus's output; the guitar bus is muted; the aux layers of §1 are
 fed from the new track. Beside the WAV: `<name>_NN.spectral.f32` (G per
 bin, float32 LE, N/2+1 values) and `<name>_NN.spectral.json` (schema
-`sonora.spectral_match/1`: sample rate, N, phase, the bus id, the
-reference name only as echoed text, the loop's iterations and residual).
+`sonora.spectral_match/2`: sample rate, N, phase, the bus id, the
+reference name only as echoed text, the loop's iterations and residual, the
+matched range, the floor, the capped lines and the runs left flat).
 Re-opening the window on that track loads G and refines it from a fresh
 bounce of the bus: matched audio is never matched again. The proposal
 carries the file names in `RebuildRender` (contract, this amendment).
