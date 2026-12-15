@@ -5,7 +5,7 @@
 // a corrective EQ on the guitar strip plus parallel aux layers (band-pass,
 // optional notch, saturation, width) fed by sends.
 //
-// Plain data with a JSON form, schema "sonora.guitar_rebuild/1": the
+// Plain data with a JSON form, schema "sonora.guitar_rebuild/2": the
 // analyser writes it, the interface reads it and shows it. It is not an
 // engine command. Apply reuses "mix.plan.apply" (ADR-0307): the proposal is
 // turned into model operations (AddBus, AddSend, AddInsert) off the audio
@@ -24,11 +24,14 @@
 #include <string>
 #include <vector>
 
+#include "sonora/api/guitar_rebuild_curve.h"
+
 namespace sonora::api {
 
-inline constexpr const char* kGuitarRebuildSchema = "sonora.guitar_rebuild/1";
+inline constexpr const char* kGuitarRebuildSchema = "sonora.guitar_rebuild/2";
 
-// The meter regions of the window, in this order on the wire. Fizz is a
+// The summary meter regions of the window (the fine curves of
+// guitar_rebuild_curve.h carry the detail), in this order on the wire. Fizz is a
 // warning meter: its target is a ceiling, not a match.
 enum class RebuildRegion : unsigned { Low, Body, LowMid, Presence, Bite, Fizz };
 inline constexpr std::size_t kRebuildRegionCount = 6;
@@ -40,7 +43,15 @@ const char* rebuild_region_name(RebuildRegion r);   // "low", "body", ... "fizz"
 double rebuild_region_low_hz(RebuildRegion r);
 double rebuild_region_high_hz(RebuildRegion r);
 
-inline constexpr std::size_t kMaxRebuildEqBands = 6;
+// The corrective EQ is a chain of AS EQ inserts on the guitar strip. One AS
+// EQ holds a high-pass, a low-pass, a low shelf, a high shelf and 4 bells, so
+// 8 inserts hold 32 bells; 40 bands leaves room for the passes and shelves.
+inline constexpr std::size_t kMaxRebuildEqBands = 40;
+inline constexpr std::size_t kMaxRebuildEqInserts = 8;
+inline constexpr std::size_t kAsEqBellsPerInsert = 4;
+// AS EQ's bell Q range (plugins/native/eq): Q 18 is about 1/12.5 octave
+// wide, the narrowest feature the bell chain can follow (ADR-0379 §5).
+inline constexpr double kMaxRebuildEqQ = 18.0;
 inline constexpr std::size_t kMaxRebuildLayers = 4;
 inline constexpr std::size_t kMaxRebuildNotes = 16;
 inline constexpr std::size_t kMaxRebuildText = 256;
@@ -50,9 +61,11 @@ inline constexpr double kMaxRebuildWidthPct = 130.0;
 
 // What one signal measures: loudness-normalised level per region (dB,
 // relative to the signal's own integrated loudness), side minus mid per
-// region (dB), mud and harsh indices (dB, ADR-0379 §3) and crest factor.
+// region (dB), mud and harsh indices (dB, ADR-0379 §3), crest factor, and
+// the fine curve (1/96 octave or finer, never empty, ADR-0379 §5).
 struct RebuildMeasure {
     RegionValues band_db{};
+    RebuildCurve curve;
     RegionValues side_db{};
     double mud_index_db = 0.0;
     double harsh_index_db = 0.0;
@@ -60,7 +73,7 @@ struct RebuildMeasure {
 
     bool operator==(const RebuildMeasure& o) const {
         return band_db == o.band_db && side_db == o.side_db && mud_index_db == o.mud_index_db &&
-               harsh_index_db == o.harsh_index_db && crest_db == o.crest_db;
+               harsh_index_db == o.harsh_index_db && crest_db == o.crest_db && curve == o.curve;
     }
 };
 
@@ -68,7 +81,8 @@ enum class RebuildEqKind : unsigned { Bell, LowShelf, HighShelf, HighPass, LowPa
 const char* rebuild_eq_kind_name(RebuildEqKind k);   // "bell", "low_shelf", ...
 
 // One band of an AS EQ: 20 <= freq_hz <= 20000, |gain_db| <= 12 (ignored for
-// the passes), 0.1 <= q <= 10.
+// the passes), 0.1 <= q <= kMaxRebuildEqQ. Bands are packed into AS EQ inserts
+// in order (rebuild_eq_insert_count).
 struct RebuildEqBand {
     RebuildEqKind kind = RebuildEqKind::Bell;
     double freq_hz = 1000.0;
@@ -104,24 +118,38 @@ struct RebuildLayer {
     }
 };
 
-// What the offline render of the proposed chain measures, plus the two
-// criteria that are not per region (ADR-0379 §3).
+// Why the analyser's closed loop (ADR-0379 §5) stopped.
+enum class RebuildStop : unsigned { WithinTolerance, PrecisionExhausted, BandCapReached };
+const char* rebuild_stop_name(RebuildStop s);   // "within_tolerance", ...
+inline constexpr unsigned kMaxRebuildIterations = 1000;
+
+// What the last offline render of the proposed chain (through the real
+// plugins) measures, the two criteria that are not per region (ADR-0379 §3),
+// and how the closed loop ended: iterations run, 1..kMaxRebuildIterations.
 struct RebuildPrediction {
     RebuildMeasure measure;
     double loudness_delta_lu = 0.0;     // after - before, integrated
     double low_mono_correlation = 1.0;  // below 300 Hz, [-1, 1]
+    unsigned iterations = 1;
+    RebuildStop stop = RebuildStop::WithinTolerance;
 
     bool operator==(const RebuildPrediction& o) const {
         return measure == o.measure && loudness_delta_lu == o.loudness_delta_lu &&
-               low_mono_correlation == o.low_mono_correlation;
+               low_mono_correlation == o.low_mono_correlation && iterations == o.iterations &&
+               stop == o.stop;
     }
 };
 
 struct RebuildProposal {
     RebuildMeasure current;   // the guitar as it is
     RebuildMeasure target;    // from the reference, band_db within +/-kMaxRebuildTargetDb of current
-    std::vector<RebuildEqBand> corrective_eq;   // at most kMaxRebuildEqBands
+    // At most kMaxRebuildEqBands, packing into at most kMaxRebuildEqInserts;
+    // bells chosen greedily by largest fine deviation (ADR-0379 §5).
+    std::vector<RebuildEqBand> corrective_eq;
     std::vector<RebuildLayer> layers;           // at most kMaxRebuildLayers, names unique
+    // The matching-filter correction curve (ADR-0379 §5): empty until that
+    // processor exists; when present, on the same grid as target.curve.
+    RebuildCurve match_filter;
     RebuildPrediction predicted;
     // "presence cannot reach target: +2.1 dB short". Display only; at most
     // kMaxRebuildNotes, each 1..kMaxRebuildText.
@@ -129,23 +157,39 @@ struct RebuildProposal {
 
     bool operator==(const RebuildProposal& o) const {
         return current == o.current && target == o.target && corrective_eq == o.corrective_eq &&
-               layers == o.layers && predicted == o.predicted && notes == o.notes;
+               layers == o.layers && match_filter == o.match_filter && predicted == o.predicted &&
+               notes == o.notes;
     }
 };
 
-// {"schema":"sonora.guitar_rebuild/1","current":{...},"target":{...},
+// {"schema":"sonora.guitar_rebuild/2","current":{...},"target":{...},
 //  "corrective_eq":[{"kind":"bell","freq_hz":..,"gain_db":..,"q":..}],
-//  "layers":[{"name":..,"low_hz":..,...}],"predicted":{"measure":{...},
-//  "loudness_delta_lu":..,"low_mono_correlation":..},"notes":[..]}
+//  "layers":[{"name":..,"low_hz":..,...}],"match_filter":{curve},"predicted":{"measure":{...},
+//  "loudness_delta_lu":..,"low_mono_correlation":..,"iterations":..,
+//  "stop":"within_tolerance"},"notes":[..]}
 // A measure is {"band_db":[6],"side_db":[6],"mud_index_db":..,
-// "harsh_index_db":..,"crest_db":..}. Numbers as "%.17g" in the C locale,
+// "harsh_index_db":..,"crest_db":..,"curve":{"points_per_octave":96,"db":[..]}}. Numbers as "%.17g" in the C locale,
 // so a decode gives back the same doubles.
 std::string encode_rebuild_proposal(const RebuildProposal& p);
 // False, with `why`, for text that is not this schema: a missing, repeated
 // or unknown key, a wrong type, a non-finite number, more than a cap, or a
 // value outside its range.
 bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std::string& why);
-// The range checks alone, for a proposal built in memory.
+// The range checks alone, for a proposal built in memory. The three measure
+// curves share one grid.
 bool validate_rebuild_proposal(const RebuildProposal& p, std::string& why);
+
+// How many AS EQ inserts `bands` need: 4 bells per insert, and one of each
+// pass and shelf per insert.
+std::size_t rebuild_eq_insert_count(const std::vector<RebuildEqBand>& bands);
+
+// ADR-0379 §5 tolerances (owner, 2026-12-15): the result must land within.
+inline constexpr double kRebuildFineToleranceDb = 1.5;   // |target - predicted|, 150 Hz-5 kHz
+inline constexpr double kRebuildFizzLowHz = 5000.0;
+inline constexpr double kRebuildFizzHighHz = 9000.0;     // predicted never above target here
+// True when the prediction meets every tolerance; else false with the first
+// miss in `why` ("fine residual +2.3 dB at 3312 Hz"). The window enables
+// Apply on this; the analyser must not propose a chain that fails it.
+bool rebuild_within_tolerance(const RebuildProposal& p, std::string& why);
 
 }  // namespace sonora::api

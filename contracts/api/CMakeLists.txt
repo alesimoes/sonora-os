@@ -24,6 +24,8 @@ add_library(sonora_api STATIC
   src/mix_plan_ab_wire.cpp
   src/refx_style_wire.cpp
   src/guitar_rebuild_wire.cpp
+  src/guitar_rebuild_curve.cpp
+  src/guitar_rebuild_tolerance.cpp
   src/json_lite.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp
@@ -227,6 +229,9 @@ add_test(NAME api_refx_style COMMAND test_api_refx_style)
 add_executable(test_api_guitar_rebuild tests/test_guitar_rebuild_wire.cpp)
 target_link_libraries(test_api_guitar_rebuild PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_guitar_rebuild COMMAND test_api_guitar_rebuild)
+add_executable(test_api_guitar_rebuild_fine tests/test_guitar_rebuild_fine.cpp)
+target_link_libraries(test_api_guitar_rebuild_fine PRIVATE sonora_api_fake)
+add_test(NAME api_guitar_rebuild_fine COMMAND test_api_guitar_rebuild_fine)
 
 # The loudness monitor's scope ring and tap in the state block (ADR-0354,
 # layout 14), and its two commands on the wire (protocol 120).

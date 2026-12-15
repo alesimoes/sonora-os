@@ -62,7 +62,7 @@ void fake_proposal_round_trips() {
     std::string why;
     CHECK(validate_rebuild_proposal(sent, why));
     const std::string json = encode_rebuild_proposal(sent);
-    CHECK(mentions(json, "\"schema\":\"sonora.guitar_rebuild/1\""));
+    CHECK(mentions(json, "\"schema\":\"sonora.guitar_rebuild/2\""));
     RebuildProposal back;
     CHECK(decode_rebuild_proposal(json, back, why) && back == sent);
     CHECK(encode_rebuild_proposal(back) == json);
@@ -88,7 +88,7 @@ void malformed_is_refused() {
     CHECK(refused("", "unexpected end"));
     CHECK(refused("[]", "not an object"));
     CHECK(refused(good + "x", "trailing"));
-    CHECK(refused(replace(good, "sonora.guitar_rebuild/1", "sonora.guitar_rebuild/2"), "schema"));
+    CHECK(refused(replace(good, "sonora.guitar_rebuild/2", "sonora.guitar_rebuild/1"), "schema"));
     CHECK(refused(replace(good, "\"notes\":", "\"extra\":1,\"notes\":"), "unknown key"));
     CHECK(refused(replace(good, "\"schema\":", "\"notes\":[],\"schema\":"), "repeated key"));
     CHECK(refused(replace(good, "\"crest_db\":9", "\"crest\":9"), "unknown key"));

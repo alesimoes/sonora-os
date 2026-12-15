@@ -1,7 +1,28 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/api/fake_guitar_rebuild.h"
 
+#include <cmath>
+
 namespace sonora::api::testing {
+
+namespace {
+
+// A smooth tilt with one resonance, on the 1/96-octave grid: enough shape
+// for the window and the tolerance check, cheap to build.
+RebuildCurve fake_curve(double tilt_db_per_oct, double bump_hz, double bump_db) {
+    RebuildCurve c;
+    c.points_per_octave = kMinRebuildCurvePointsPerOctave;
+    const std::size_t n = rebuild_curve_points(c.points_per_octave);
+    c.db.resize(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        const double oct = std::log2(rebuild_curve_hz(c.points_per_octave, i) / 1000.0);
+        const double from_bump = std::log2(rebuild_curve_hz(c.points_per_octave, i) / bump_hz);
+        c.db[i] = tilt_db_per_oct * oct + bump_db * std::exp(-from_bump * from_bump * 200.0);
+    }
+    return c;
+}
+
+}  // namespace
 
 RebuildProposal fake_rebuild_proposal() {
     RebuildProposal p;
@@ -16,9 +37,12 @@ RebuildProposal fake_rebuild_proposal() {
     p.target.band_db = {-8.0, -5.5, -7.0, -9.5, -13.0, -24.0};
     p.target.mud_index_db = 2.0;
     p.target.crest_db = 10.5;
+    p.current.curve = fake_curve(-3.0, 330.0, 3.0);
+    p.target.curve = fake_curve(-1.5, 3300.0, 0.0);
 
     p.corrective_eq = {{RebuildEqKind::HighPass, 70.0, 0.0, 0.7},
                        {RebuildEqKind::Bell, 320.0, -2.5, 1.2},
+                       {RebuildEqKind::Bell, 3310.0, -1.0, 18.0},
                        {RebuildEqKind::HighShelf, 7500.0, -1.5, 0.7}};
 
     RebuildLayer body;
@@ -44,6 +68,12 @@ RebuildProposal fake_rebuild_proposal() {
     p.predicted.measure.band_db[3] = -10.6;   // presence 1.1 dB short
     p.predicted.loudness_delta_lu = 0.3;
     p.predicted.low_mono_correlation = 0.93;
+    // Within 1 dB of the target everywhere, and under it in the fizz band.
+    p.predicted.measure.curve = p.target.curve;
+    for (std::size_t i = 0; i < p.predicted.measure.curve.db.size(); ++i)
+        p.predicted.measure.curve.db[i] -= 0.5 + 0.4 * std::sin(0.37 * static_cast<double>(i));
+    p.predicted.iterations = 37;
+    p.predicted.stop = RebuildStop::WithinTolerance;
     p.notes = {"presence 1.1 dB under target: the reference is brighter than the layers reach"};
     return p;
 }

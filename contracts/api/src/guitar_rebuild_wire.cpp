@@ -8,6 +8,7 @@
 #include <initializer_list>
 #include <utility>
 
+#include "guitar_rebuild_curve_wire.h"
 #include "json_lite.h"
 
 namespace sonora::api {
@@ -25,6 +26,7 @@ constexpr RegionInfo kRegions[kRebuildRegionCount] = {
     {"presence", 1200, 3500},  {"bite", 3500, 5000}, {"fizz", 5000, 9000}};
 
 constexpr const char* kEqKinds[] = {"bell", "low_shelf", "high_shelf", "high_pass", "low_pass"};
+constexpr const char* kStops[] = {"within_tolerance", "precision_exhausted", "band_cap_reached"};
 
 // --- writing ---------------------------------------------------------------
 
@@ -56,6 +58,9 @@ void measure(std::string& o, const RebuildMeasure& m) {
     num(o, "harsh_index_db", m.harsh_index_db);
     o += ',';
     num(o, "crest_db", m.crest_db);
+    o += ',';
+    key(o, "curve");
+    write_rebuild_curve(o, m.curve);
     o += '}';
 }
 
@@ -120,11 +125,14 @@ bool read_values(Fields& f, const char* k, RegionValues& out) {
 
 bool read_measure(const Value& v, const char* where, RebuildMeasure& m, std::string& why) {
     Fields f(v, where, why);
+    const Value* curve = nullptr;
     return f.is_object() &&
-           f.only({"band_db", "side_db", "mud_index_db", "harsh_index_db", "crest_db"}) &&
+           f.only({"band_db", "side_db", "mud_index_db", "harsh_index_db", "crest_db", "curve"}) &&
            read_values(f, "band_db", m.band_db) && read_values(f, "side_db", m.side_db) &&
            f.number("mud_index_db", m.mud_index_db) &&
-           f.number("harsh_index_db", m.harsh_index_db) && f.number("crest_db", m.crest_db);
+           f.number("harsh_index_db", m.harsh_index_db) && f.number("crest_db", m.crest_db) &&
+           (curve = f.get("curve", Value::Type::Object)) != nullptr &&
+           read_rebuild_curve(*curve, where, m.curve, why);
 }
 
 bool read_band(const Value& v, RebuildEqBand& b, std::string& why) {
@@ -161,12 +169,28 @@ bool read_layer(const Value& v, RebuildLayer& l, std::string& why) {
 
 bool read_prediction(const Value& v, RebuildPrediction& p, std::string& why) {
     Fields f(v, "predicted", why);
-    if (!f.is_object() || !f.only({"measure", "loudness_delta_lu", "low_mono_correlation"}))
+    if (!f.is_object() || !f.only({"measure", "loudness_delta_lu", "low_mono_correlation",
+                                   "iterations", "stop"}))
         return false;
     const Value* m = f.get("measure", Value::Type::Object);
-    return m && read_measure(*m, "predicted.measure", p.measure, why) &&
-           f.number("loudness_delta_lu", p.loudness_delta_lu) &&
-           f.number("low_mono_correlation", p.low_mono_correlation);
+    double iterations = 0;
+    if (!m || !read_measure(*m, "predicted.measure", p.measure, why) ||
+        !f.number("loudness_delta_lu", p.loudness_delta_lu) ||
+        !f.number("low_mono_correlation", p.low_mono_correlation) ||
+        !f.number("iterations", iterations))
+        return false;
+    if (!(iterations >= 1 && iterations <= kMaxRebuildIterations) ||
+        iterations != std::floor(iterations))
+        return f.fail("iterations", "is outside 1..1000");
+    p.iterations = static_cast<unsigned>(iterations);
+    const Value* stop = f.get("stop", Value::Type::String);
+    if (!stop) return false;
+    for (unsigned k = 0; k < sizeof kStops / sizeof *kStops; ++k)
+        if (stop->text == kStops[k]) {
+            p.stop = static_cast<RebuildStop>(k);
+            return true;
+        }
+    return f.fail("stop", "is not a stop reason");
 }
 
 // --- ranges ----------------------------------------------------------------
@@ -213,11 +237,31 @@ const char* rebuild_region_name(RebuildRegion r) {
 double rebuild_region_low_hz(RebuildRegion r) { return kRegions[static_cast<unsigned>(r)].low; }
 double rebuild_region_high_hz(RebuildRegion r) { return kRegions[static_cast<unsigned>(r)].high; }
 const char* rebuild_eq_kind_name(RebuildEqKind k) { return kEqKinds[static_cast<unsigned>(k)]; }
+const char* rebuild_stop_name(RebuildStop s) { return kStops[static_cast<unsigned>(s)]; }
+
+std::size_t rebuild_eq_insert_count(const std::vector<RebuildEqBand>& bands) {
+    std::size_t per_kind[sizeof kEqKinds / sizeof *kEqKinds] = {};
+    for (const RebuildEqBand& b : bands) ++per_kind[static_cast<unsigned>(b.kind)];
+    std::size_t n = (per_kind[0] + kAsEqBellsPerInsert - 1) / kAsEqBellsPerInsert;
+    for (std::size_t k = 1; k < sizeof per_kind / sizeof *per_kind; ++k)
+        if (per_kind[k] > n) n = per_kind[k];
+    return n;
+}
 
 bool validate_rebuild_proposal(const RebuildProposal& p, std::string& why) {
     if (!finite_measure(p.current) || !finite_measure(p.target) ||
         !finite_measure(p.predicted.measure))
         return refuse(why, "a measure has a number that is not finite");
+    if (!validate_rebuild_curve(p.current.curve, false, "current", why) ||
+        !validate_rebuild_curve(p.target.curve, false, "target", why) ||
+        !validate_rebuild_curve(p.predicted.measure.curve, false, "predicted", why) ||
+        !validate_rebuild_curve(p.match_filter, true, "match_filter", why))
+        return false;
+    const double ppo = p.target.curve.points_per_octave;
+    if (p.current.curve.points_per_octave != ppo ||
+        p.predicted.measure.curve.points_per_octave != ppo ||
+        (!p.match_filter.db.empty() && p.match_filter.points_per_octave != ppo))
+        return refuse(why, "the curves are not on one grid");
     for (std::size_t i = 0; i < kRebuildRegionCount; ++i) {
         if (std::fabs(p.target.band_db[i] - p.current.band_db[i]) > kMaxRebuildTargetDb)
             return refuse(why, std::string("target ") + kRegions[i].name +
@@ -226,11 +270,15 @@ bool validate_rebuild_proposal(const RebuildProposal& p, std::string& why) {
     if (!in(p.predicted.loudness_delta_lu, -60, 60) ||
         !in(p.predicted.low_mono_correlation, -1, 1))
         return refuse(why, "the prediction is out of range");
-    if (p.corrective_eq.size() > kMaxRebuildEqBands) return refuse(why, "more than 6 EQ bands");
+    if (p.predicted.iterations < 1 || p.predicted.iterations > kMaxRebuildIterations)
+        return refuse(why, "predicted iterations is outside 1..1000");
+    if (p.corrective_eq.size() > kMaxRebuildEqBands) return refuse(why, "more than 40 EQ bands");
     for (const RebuildEqBand& b : p.corrective_eq) {
-        if (!in(b.freq_hz, 20, 20000) || !in(b.gain_db, -12, 12) || !in(b.q, 0.1, 10))
+        if (!in(b.freq_hz, 20, 20000) || !in(b.gain_db, -12, 12) || !in(b.q, 0.1, kMaxRebuildEqQ))
             return refuse(why, "an EQ band is out of range");
     }
+    if (rebuild_eq_insert_count(p.corrective_eq) > kMaxRebuildEqInserts)
+        return refuse(why, "the EQ bands need more than 8 AS EQ inserts");
     if (p.layers.size() > kMaxRebuildLayers) return refuse(why, "more than 4 layers");
     for (std::size_t i = 0; i < p.layers.size(); ++i) {
         if (!valid_layer(p.layers[i], why)) return false;
@@ -300,6 +348,9 @@ std::string encode_rebuild_proposal(const RebuildProposal& p) {
         o += '}';
     }
     o += "],";
+    key(o, "match_filter");
+    write_rebuild_curve(o, p.match_filter);
+    o += ',';
     key(o, "predicted");
     o += '{';
     key(o, "measure");
@@ -308,6 +359,11 @@ std::string encode_rebuild_proposal(const RebuildProposal& p) {
     num(o, "loudness_delta_lu", p.predicted.loudness_delta_lu);
     o += ',';
     num(o, "low_mono_correlation", p.predicted.low_mono_correlation);
+    o += ',';
+    num(o, "iterations", p.predicted.iterations);
+    o += ',';
+    key(o, "stop");
+    json_lite::write_string(o, rebuild_stop_name(p.predicted.stop));
     o += "},";
     key(o, "notes");
     o += '[';
@@ -324,11 +380,11 @@ bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std:
     if (!json_lite::parse(json, root, why)) return false;
     Fields f(root, "proposal", why);
     if (!f.is_object() || !f.only({"schema", "current", "target", "corrective_eq", "layers",
-                                   "predicted", "notes"}))
+                                   "match_filter", "predicted", "notes"}))
         return false;
     const Value* schema = f.get("schema", Value::Type::String);
     if (!schema) return false;
-    if (schema->text != kGuitarRebuildSchema) return f.fail("schema", "is not sonora.guitar_rebuild/1");
+    if (schema->text != kGuitarRebuildSchema) return f.fail("schema", "is not sonora.guitar_rebuild/2");
     RebuildProposal p;
     const Value* current = f.get("current", Value::Type::Object);
     const Value* target = f.get("target", Value::Type::Object);
@@ -336,13 +392,15 @@ bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std:
     const Value* layers = f.get("layers", Value::Type::Array);
     const Value* predicted = f.get("predicted", Value::Type::Object);
     const Value* notes = f.get("notes", Value::Type::Array);
-    if (!current || !target || !eq || !layers || !predicted || !notes) return false;
+    const Value* match = f.get("match_filter", Value::Type::Object);
+    if (!current || !target || !eq || !layers || !predicted || !notes || !match) return false;
+    if (!read_rebuild_curve(*match, "match_filter", p.match_filter, why)) return false;
     if (!read_measure(*current, "current", p.current, why) ||
         !read_measure(*target, "target", p.target, why) ||
         !read_prediction(*predicted, p.predicted, why))
         return false;
     // Caps before reading, so a huge array costs nothing more than the parse.
-    if (eq->items.size() > kMaxRebuildEqBands) return refuse(why, "more than 6 EQ bands");
+    if (eq->items.size() > kMaxRebuildEqBands) return refuse(why, "more than 40 EQ bands");
     if (layers->items.size() > kMaxRebuildLayers) return refuse(why, "more than 4 layers");
     if (notes->items.size() > kMaxRebuildNotes) return refuse(why, "more than 16 notes");
     for (const Value& v : eq->items) {
