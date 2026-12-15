@@ -130,6 +130,17 @@ void EngineControlServer::follow_automation() {
             // By the track the write's own plan played on its row: the
             // document read here may already hold a reorder or a removal
             // that plan had not caught up with (#262 review N1).
+            // An aux return's or the Master's ride (ADR-0027 §10), by its
+            // strip key; the Master's is 0, which no track's is.
+            if ((w.param & kWriteStripFlag) != 0) {
+                PassWrite p;
+                if (strip_pass_write(w, document_->current(), p)) {
+                    pass_writes_.add(p);
+                } else {
+                    orphan_writes_.fetch_add(1, std::memory_order_relaxed);
+                }
+                continue;
+            }
             if (w.track_id == 0) continue;
             if (!ids_current) {
                 drain_track_ids_.clear();
@@ -263,6 +274,9 @@ void EngineControlServer::drop_pass() {
         t->set_touched(kAutoVolume, false);
         t->set_touched(kAutoPan, false);
     }
+    // The returns' and the Master's touches too: a new session's bus may
+    // reuse the row (ADR-0027 §10).
+    for (uint32_t s = 0; s <= session_.master_strip(); ++s) session_.set_strip_touched(s, false);
     session_.forget_latches();
 }
 

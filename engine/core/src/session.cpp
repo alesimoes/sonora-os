@@ -417,9 +417,12 @@ Session::Session(SessionConfig cfg)
         std::max<uint64_t>(1, static_cast<uint64_t>(cfg_.sample_rate) * return_ms / 1000));
     // The control thread drains every 50 ms at the longest; 512 writes a
     // lane is a third of a second of 32-frame blocks, each wrapping.
+    // Volume and pan per track, and the volume of each aux return and the
+    // Master (ADR-0027 §10); a mute lane is not written.
     auto_writes_ = std::make_unique<RingBuffer<AutomationWrite>>(
-        static_cast<std::size_t>(kAutoParams) * 512 * (static_cast<std::size_t>(tracks) + 1));
+        std::size_t{512} * (2 * (static_cast<std::size_t>(tracks) + 1) + max_buses_ + 1));
     send_states_ = (tracks + max_buses_) * kStripSendSlots;
+    strips_ = std::make_unique<StripAutomation>(max_buses_, send_states_);
     sends_.reset(new SendState[send_states_ + 1]);
     aux_.reset(new AuxState[max_buses_ + 1]);
     send_gain_.reset(new float[2 * static_cast<std::size_t>(send_states_) + 2]());
@@ -1536,6 +1539,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         track_static_db_[e] = auto_db_of_gain(v.static_gain);
         track_pan_[e] = pan;
     }
+    mix_any_solo_ = any_solo;
     for (std::size_t e = 0; snap_mix_ && e < tracks_.size(); ++e) {
         if (snap_row_[e] == 0) continue;
         track_gain_[2 * e] = track_target_[2 * e];
@@ -1556,12 +1560,14 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     if (unlatch != auto_unlatch_seen_) {
         auto_unlatch_seen_ = unlatch;
         std::memset(auto_latched_.get(), 0, tracks_.size());
+        strips_->forget_latches();
         // The returns too: the Load's tracks may reuse the old ids.
         for (std::size_t k = 0; k < kAutoParams * tracks_.size(); ++k) return_at_[k] = kNoReturn;
         unlatch_floor_ = auto_unlatch_epoch_.load(std::memory_order_relaxed);
         unlatch_quiet_ = true;
     }
     if (plan_valid_) {
+        track_mute_lanes(*plan, rolling, playhead);
         automation_targets(*plan, rolling, playhead);
         if (unlatch_quiet_ && seen_epoch_ > unlatch_floor_) unlatch_quiet_ = false;
         // At the frame automation_targets() starts the callback's lanes at.
@@ -1571,7 +1577,10 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     }
     bus_target_ = bus_gain_.load(std::memory_order_relaxed);
     // Indices from a plan that is not in bounds are never followed.
-    if (plan_valid_) send_targets(*plan);
+    if (plan_valid_) {
+        strip_targets(*plan);
+        send_targets(*plan);
+    }
     // A track's sends moved with it: what a send state ramped from belonged
     // to the track that was on its row (ADR-0023 section 4).
     if (snap_mix_) {
@@ -2153,12 +2162,27 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 const uint32_t b = node.track;
                 const float l0 = aux_gain_[2 * b];
                 const float r0 = aux_gain_[2 * b + 1];
-                const float dl = aux_target_[2 * b] - l0;
-                const float dr = aux_target_[2 * b + 1] - r0;
-                for (uint32_t i = 0; i < n; ++i) {
-                    const float a = static_cast<float>(block_done_ + i + 1) * inv_block;
-                    L[i] = in0[i] * (l0 + dl * a);
-                    R[i] = in1[i] * (r0 + dr * a);
+                // A chain's output is its latency late: the lanes follow the
+                // audio they scale, as a track's fader's do.
+                const PlanNode& from_node = plan.nodes[src];
+                const uint32_t lag =
+                    from_node.kind == NodeKind::InsertChain ? chain_lag(plan, from_node) : 0;
+                float end_l = aux_target_[2 * b];
+                float end_r = aux_target_[2 * b + 1];
+                if (strip_fader(plan, b, in0, in1, L, R, n, from, lag, l0, r0, end_l, end_r)) {
+                    // Where the next callback's crossfade starts from.
+                    if (block_done_ + n == block_frames_) {
+                        aux_target_[2 * b] = end_l;
+                        aux_target_[2 * b + 1] = end_r;
+                    }
+                } else {
+                    const float dl = aux_target_[2 * b] - l0;
+                    const float dr = aux_target_[2 * b + 1] - r0;
+                    for (uint32_t i = 0; i < n; ++i) {
+                        const float a = static_cast<float>(block_done_ + i + 1) * inv_block;
+                        L[i] = in0[i] * (l0 + dl * a);
+                        R[i] = in1[i] * (r0 + dr * a);
+                    }
                 }
                 if (node.main_side != 0) fold_to_side(node.main_side, L, R, n);
                 // plan_in_bounds() held b below max_buses_. One AuxFader per
@@ -2200,11 +2224,20 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
         if (node.kind != NodeKind::HardwareOut) return;
 
         const float b0 = bus_applied_;
-        const float db = bus_target_ - b0;
-        for (uint32_t i = 0; i < n; ++i) {
-            const float g = b0 + db * static_cast<float>(block_done_ + i + 1) * inv_block;
-            L[i] *= g;
-            R[i] *= g;
+        float end_l = bus_target_;
+        float end_r = bus_target_;
+        // Every path is aligned to the slowest here, so the Master's lane
+        // reads the frame the compensation left it at.
+        if (strip_fader(plan, strips_->master(), L, R, L, R, n, from, plan.compensation_frames,
+                        b0, b0, end_l, end_r)) {
+            if (block_done_ + n == block_frames_) bus_target_ = end_l;
+        } else {
+            const float db = bus_target_ - b0;
+            for (uint32_t i = 0; i < n; ++i) {
+                const float g = b0 + db * static_cast<float>(block_done_ + i + 1) * inv_block;
+                L[i] *= g;
+                R[i] *= g;
+            }
         }
         master_meter_.process(out, n);
         monitor_tap_.feed(TapSource::Master, 0, out, n);
@@ -2474,6 +2507,22 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
                 pt.auto_count[k] > plan.auto_point_count - pt.auto_first[k]) {
                 return false;
             }
+        }
+    }
+    for (uint32_t si = 0; si < plan.strip_count; ++si) {
+        for (uint32_t k = 0; k < kStripParams; ++k) {
+            const PlanStrip& ps = plan.strips[si];
+            if (ps.first[k] > plan.auto_point_count ||
+                ps.count[k] > plan.auto_point_count - ps.first[k]) {
+                return false;
+            }
+        }
+    }
+    for (uint32_t li = 0; li < plan.send_lane_count; ++li) {
+        const PlanSendLane& l = plan.send_lanes[li];
+        if (l.count == 0 || l.first > plan.auto_point_count ||
+            l.count > plan.auto_point_count - l.first) {
+            return false;
         }
     }
     // Plugin lanes (ADR-0027 §5): node_params_ has room for this many beside
@@ -2885,11 +2934,14 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
     for (uint32_t b = 0; b < max_buses_; ++b) {
         const AuxState& a = aux_[b];
         const float gain = a.gain.load(std::memory_order_relaxed);
-        const float pan = a.pan.load(std::memory_order_relaxed);
-        const bool open = !a.mute.load(std::memory_order_relaxed);
+        // Its Pan and Mute lanes at the callback's start (ADR-0027 §10),
+        // through the same crossfade as the static values.
+        const float pan = strips_->pan(plan, b, a.pan.load(std::memory_order_relaxed));
+        const bool open = !strips_->mute(plan, b, a.mute.load(std::memory_order_relaxed));
         float l = 0.0f;
         float r = 0.0f;
         pan_gains(pan, true, plan.pan_exponent, l, r);
+        strips_->set_static(b, open ? l : 0.0f, open ? r : 0.0f);
         aux_open_[b] = open ? 1.0f : 0.0f;
         aux_level_[b] = gain;
         aux_pan_[b] = pan;
@@ -2934,6 +2986,7 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
             mute = s.mute.load(std::memory_order_relaxed);
             pre = s.pre.load(std::memory_order_relaxed);
         }
+        send_lane_values(plan, k, strip, follow, level, own_pan);
         float open = 0.0f;
         float fader = 0.0f;
         float strip_pan = 0.0f;

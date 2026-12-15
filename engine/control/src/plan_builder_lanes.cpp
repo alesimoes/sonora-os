@@ -28,15 +28,34 @@ std::size_t plan_points(const model::AutomationLane& l, const LaneTarget& t) {
     return n;
 }
 
-// Each track's volume (an offset on its fader, ADR-0373) and pan lanes
-// (ADR-0027 §2), copied whole: the plan stays one allocation the audio
-// thread only reads.
+// Each track's volume (an offset on its fader, ADR-0373), pan and mute
+// lanes (ADR-0027 §2, §10), copied whole: the plan stays one allocation
+// the audio thread only reads. A mute lane holding anything but 0 or 1 is
+// a broken document (the model refuses it), left out as a plugin lane with
+// a NaN is.
 const model::AutomationLane* lane_of(const model::TrackEdit& t, uint32_t k) {
+    if (k == kAutoMute) {
+        const model::AutomationLane* l = t.lane(model::AutomationParam::Mute);
+        return l != nullptr && mute_lane_plays(*l) ? l : nullptr;
+    }
     return t.lane(k == kAutoVolume ? model::AutomationParam::Volume
                                    : model::AutomationParam::Pan);
 }
 
 }  // namespace
+
+bool mute_lane_plays(const model::AutomationLane& l) {
+    return !l.points.empty() &&
+           std::all_of(l.points.begin(), l.points.end(), [](const model::AutomationPoint& p) {
+               return p.value == 0.0f || p.value == 1.0f;
+           });
+}
+
+bool finite_lane(const model::AutomationLane& l) {
+    return !l.points.empty() &&
+           std::all_of(l.points.begin(), l.points.end(),
+                       [](const model::AutomationPoint& p) { return std::isfinite(p.value); });
+}
 
 bool count_track_lanes(const Tracks& tracks, const std::vector<ChainBinding>& bindings,
                        const LaneResolver& lanes, const BuildLimits& limits, TrackLanes& out,

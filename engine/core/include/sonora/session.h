@@ -28,6 +28,7 @@
 #include "sonora/process_callback.h"
 #include "sonora/ringbuffer.h"
 #include "sonora/rt.h"
+#include "sonora/strip_automation.h"
 #include "sonora/track.h"
 #include "sonora/transport.h"
 
@@ -542,6 +543,12 @@ public:
     float send_level(uint32_t strip, uint32_t slot) const;
     float aux_gain(uint32_t bus) const;
     uint32_t max_buses() const { return max_buses_; }
+    // An aux return's or the Master's automation mode, a Track::Automation
+    // with no trim mode, and its fader touched (ADR-0027 §10). Strip b is
+    // aux bus b, master_strip() the Master. Control thread.
+    void set_strip_automation(uint32_t strip, uint8_t mode) { strips_->set_mode(strip, mode); }
+    void set_strip_touched(uint32_t strip, bool held) { strips_->set_touched(strip, held); }
+    uint32_t master_strip() const { return strips_->master(); }
 
     // Input Only Monitoring (ADR-0043), against Auto Input: with it on, an
     // armed track that is not monitor-Off is heard from its input whatever the
@@ -990,6 +997,20 @@ private:
                               int64_t t, uint8_t want) noexcept SONORA_RT;
     // Each engine track's automated parameters this callback, and whether
     // its fader crossfades from what it last applied (ADR-0027 §4).
+    // The strips' and the sends' lanes, and a track's mute lane
+    // (automation_apply_strips.cpp, ADR-0027 §10). track_mute_lanes() runs
+    // before automation_targets(), strip_targets() after it and before
+    // send_targets().
+    void track_mute_lanes(const PlaybackPlan& plan, bool rolling,
+                          uint64_t playhead) noexcept SONORA_RT;
+    void strip_targets(const PlaybackPlan& plan) noexcept SONORA_RT;
+    void send_lane_values(const PlaybackPlan& plan, uint32_t k, uint32_t strip, bool follow,
+                          float& level, float& pan) noexcept SONORA_RT;
+    // An AuxFader's or the Master's volume under its lanes, from lane frame
+    // `lag` frames behind `from`; false when the strip plays no lane.
+    bool strip_fader(const PlaybackPlan& plan, uint32_t s, const float* in0, const float* in1,
+                     float* out0, float* out1, uint32_t n, uint64_t from, uint32_t lag, float l0,
+                     float r0, float& end_l, float& end_r) noexcept SONORA_RT;
     void automation_targets(const PlaybackPlan& plan, bool rolling,
                             uint64_t playhead) noexcept SONORA_RT;
     // Parameter p's lane on engine track e at frame t, in the lane's unit,
@@ -1290,6 +1311,12 @@ private:
     uint64_t auto_next_ = 0;
     uint64_t auto_start_ = 0;
     bool auto_rolling_ = false;
+    // automation_targets()'s: a new plan or a playhead off where the last
+    // callback left it, which the strips' lanes crossfade on as well.
+    bool auto_jumped_ = false;
+    // Whether any solo holds this callback, for a mute lane's reopening.
+    bool mix_any_solo_ = false;
+    std::unique_ptr<StripAutomation> strips_;
     bool auto_new_plan_ = true;
     // The roll has wrapped from B to A since it last started or jumped, in
     // the loop it wrapped in: only then did the frames a lagged lane reads

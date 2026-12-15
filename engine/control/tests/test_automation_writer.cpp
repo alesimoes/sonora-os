@@ -369,7 +369,8 @@ int test_a_non_finite_live_value_is_dropped() {
     CHECK(!live_pass_write(a, 7, p));
     a.value = std::numeric_limits<float>::infinity();
     CHECK(!live_pass_write(a, 7, p));
-    // kAutoParams is kWriteVolumeAdd (ADR-0373); one past it is no lane.
+    // kWriteVolumeAdd (ADR-0373) shares kAutoMute's number, which no ride
+    // writes (ADR-0027 §10); one past it is no lane.
     a.param = sonora::kWriteVolumeAdd + 1;
     a.value = 0.5f;
     CHECK(!live_pass_write(a, 7, p));

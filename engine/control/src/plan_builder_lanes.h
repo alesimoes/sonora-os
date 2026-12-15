@@ -37,6 +37,11 @@ struct TrackLanes {
     std::vector<uint32_t> count;
 };
 
+// A mute lane the audio thread may play: every value 0 or 1.
+bool mute_lane_plays(const model::AutomationLane& l);
+// A lane with points, every value finite.
+bool finite_lane(const model::AutomationLane& l);
+
 // Counts every track's lanes. False, with `error`, past
 // limits.max_plugin_lanes.
 bool count_track_lanes(const Tracks& tracks, const std::vector<ChainBinding>& bindings,

@@ -70,6 +70,10 @@ public:
     Ride ride_aux(const model::Snapshot& snapshot, model::Id bus, float gain);
     // The document's level or gain back on the send or bus `id`, whichever
     // it names: a ride whose rider left ends without the rest moving.
+    // An aux return's fader touched or released (ADR-0027 §10): in Touch,
+    // Latch and Write it plays and writes the ride instead of its volume
+    // lane while held, as a track's fader does.
+    void touch_strip(const model::Snapshot& snapshot, model::Id bus, bool held);
     void restore_ride(const model::Snapshot& snapshot, model::Id id);
     // Holds or lets go `param` (a PlanAutoParam) of the document track at
     // `row` of `snapshot` (ADR-0027 §3), on the engine track whose atomics

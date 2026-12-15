@@ -19,6 +19,8 @@ using playback_mix::vca_factor;
 
 void PlaybackController::apply_mix(const model::Snapshot& snapshot) {
     session_.set_bus_gain(gain_of_db(snapshot.mix.bus.gain_db));
+    session_.set_strip_automation(session_.master_strip(),
+                                  static_cast<uint8_t>(automation_of(snapshot.mix.bus.automation)));
     // The atomics hold another track order: the plan that moves the tracks
     // carries this mix, or the next show() builds one that does.
     if (!atoms_follow(snapshot)) {
@@ -101,6 +103,8 @@ void PlaybackController::apply_sends(const model::Snapshot& snapshot, bool track
         if (m) {
             session_.set_aux(static_cast<uint32_t>(b), gain_of_db(m->gain_db), pan_of(m->pan),
                              m->mute, m->solo);
+            session_.set_strip_automation(static_cast<uint32_t>(b),
+                                          static_cast<uint8_t>(automation_of(m->automation)));
         }
         put(buses[b].sends, engine_tracks + static_cast<uint32_t>(b));
     }
@@ -157,6 +161,23 @@ PlaybackController::Ride PlaybackController::ride_aux(const model::Snapshot& sna
         return Ride::Applied;
     }
     return Ride::Missing;
+}
+
+void PlaybackController::touch_strip(const model::Snapshot& snapshot, model::Id bus, bool held) {
+    const auto& buses = snapshot.edit->buses;
+    for (std::size_t b = 0; b < buses.size() && b < session_.max_buses(); ++b) {
+        if (buses[b].id != bus) continue;
+        session_.set_strip_touched(static_cast<uint32_t>(b), held);
+        // A Touch ride lives in its lane, not in the fader (ADR-0027 §8):
+        // at the release while rolling the fader goes back to its stored
+        // value and the lane plays on from there.
+        const model::BusMix* m = snapshot.mix.find_bus(bus);
+        const bool rolling = session_.transport().state() != TransportState::Stopped;
+        if (!held && rolling && m != nullptr && m->automation == model::AutomationMode::Touch) {
+            ride_aux(snapshot, bus, gain_of_db(m->gain_db));
+        }
+        return;
+    }
 }
 
 void PlaybackController::restore_ride(const model::Snapshot& snapshot, model::Id id) {

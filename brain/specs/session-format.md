@@ -1023,6 +1023,11 @@ strip, returned to `monitor_bus`.
 `monitor_bus` carries `automation` too since version 18, after
 `pan_law_db`: the Master's lanes, `volume` only.
 
+Since version 37 (ADR-0027 §10) every bus carries `"automation_mode"` after
+`solo`, and `monitor_bus` after `pan_law_db`: `off`, `read`, `touch`,
+`latch` or `write`, as a track's; a trim mode is refused (neither strip has
+a trim lane). Mix state, not undone.
+
 ## Versioning
 
 `sonora_session` is one integer that goes up by one for **any** change to
@@ -1234,6 +1239,11 @@ the default written is refused, as is a value out of range. Nothing is
 filled in: a version 33 or 34 file opens with both filters out and plays as
 before. A file at 34 or lower that holds the key is refused by the
 migration. The current fixture is `v35-current.sonora`.
+
+**v36→v37 (strip automation modes, ADR-0027 §10):** every bus and
+`monitor_bus` gain `"automation_mode": "read"`, which is how a version 36
+session played their lanes. A file that already holds the key keeps it and
+is checked as a current one. The current fixture is `v37-current.sonora`.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,

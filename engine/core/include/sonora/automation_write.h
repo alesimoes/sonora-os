@@ -35,6 +35,7 @@ struct AutomationWrite {
 // A Trim mode's volume write (ADR-0373 §7): `value` is the fader's movement
 // in dB, added to the volume lane's offsets over the span rather than
 // replacing them.
+// The same number as kAutoMute, which no ride writes (ADR-0027 §10).
 inline constexpr uint8_t kWriteVolumeAdd = 2;
 
 static_assert(std::is_trivially_copyable<AutomationWrite>::value, "RingBuffer memsets its slots");

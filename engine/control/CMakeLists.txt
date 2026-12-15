@@ -3,6 +3,7 @@
 # ADR-0009 §4).
 add_library(sonora_control STATIC
   src/automation_writer.cpp
+  src/automation_writer_strips.cpp
   src/session_commands.cpp
   src/playback_only_commands.cpp
   src/monitor_tap_commands.cpp
@@ -34,6 +35,7 @@ add_library(sonora_control STATIC
   src/control_socket_server.cpp
   src/plan_builder.cpp
   src/plan_builder_lanes.cpp
+  src/plan_builder_strip_lanes.cpp
   src/plan_builder_convert.cpp
   src/plan_builder_regions.cpp
   src/plan_builder_width.cpp
@@ -318,6 +320,11 @@ if(UNIX)
   add_executable(test_bounce tests/test_bounce.cpp)
   target_link_libraries(test_bounce PRIVATE sonora_control Threads::Threads)
   add_test(NAME bounce COMMAND test_bounce)
+  # An aux return's volume lane offline and live, sample for sample
+  # (ADR-0027 §10).
+  add_executable(test_bounce_strip_automation tests/test_bounce_strip_automation.cpp)
+  target_link_libraries(test_bounce_strip_automation PRIVATE sonora_control)
+  add_test(NAME bounce_strip_automation COMMAND test_bounce_strip_automation)
   # Alone under `ctest -j`: its 10 s roll is driven at about 3.5 times real
   # time into a tap that holds 2 s, so a worker starved for ~0.6 s by the
   # other tests overruns it (2 of 25 runs beside the native renders).
@@ -426,6 +433,17 @@ endif()
 add_executable(test_key_edges tests/test_key_edges.cpp)
 target_link_libraries(test_key_edges PRIVATE sonora_control)
 add_test(NAME key_edges COMMAND test_key_edges)
+
+# The plan's strip and send lanes (ADR-0027 §10): counts, keys, the
+# Master's row, broken lanes left out.
+add_executable(test_plan_builder_strip_lanes tests/test_plan_builder_strip_lanes.cpp)
+target_link_libraries(test_plan_builder_strip_lanes PRIVATE sonora_control)
+add_test(NAME plan_builder_strip_lanes COMMAND test_plan_builder_strip_lanes)
+
+# A strip's rides as the pass's EditAutomation on its strip key.
+add_executable(test_strip_ride_edits tests/test_strip_rides.cpp)
+target_link_libraries(test_strip_ride_edits PRIVATE sonora_control)
+add_test(NAME strip_ride_edits COMMAND test_strip_ride_edits)
 
 # Aux and Master insert chains in the plan, the bus rows (ADR-0244).
 add_executable(test_strip_chain_plan tests/test_strip_chain_plan.cpp)

@@ -15,6 +15,7 @@
 #include "sonora/plan_demand.h"
 #include "plan_builder_lanes.h"
 #include "plan_builder_regions.h"
+#include "plan_builder_strip_lanes.h"
 #include "plan_builder_width.h"
 
 namespace sonora {
@@ -313,7 +314,11 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     if (!plan_lanes::count_track_lanes(tracks, bindings, lanes, limits, track_lanes, error)) {
         return false;
     }
-    const std::size_t auto_total = track_lanes.points;
+    plan_lanes::StripLanes strip_lanes;
+    if (!plan_lanes::count_strip_lanes(snapshot, limits, strip_lanes, error)) return false;
+    sizes.strips = plan_lanes::plan_strips(limits);
+    sizes.send_lanes = static_cast<uint32_t>(strip_lanes.send_lanes);
+    const std::size_t auto_total = track_lanes.points + strip_lanes.points;
     sizes.plugin_lanes = static_cast<uint32_t>(track_lanes.plugin.size());
     const std::size_t gain_base = auto_total;
     sizes.auto_points = static_cast<uint32_t>(auto_total + gain_points.size());
@@ -357,6 +362,7 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     }
     uint32_t auto_at = 0;
     plan_lanes::copy_track_lanes(tracks, track_lanes, *plan, auto_at);
+    plan_lanes::copy_strip_lanes(snapshot, limits, strip_lanes, *plan, auto_at);
     std::copy(gain_points.begin(), gain_points.end(), plan->auto_points + gain_base);
     layout_mix_graph(*plan, bindings.data(), mix);
     apply_chain_widths(*plan, bindings);

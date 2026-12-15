@@ -281,8 +281,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         }
         // A send's level or an aux's gain, by model id (ADR-0022 update of
         // 2026-10-31): live, as a track's fader, and saved by the
-        // SetSendMix or SetBusMix the release sends. Sends have no lanes
-        // yet, so the gesture changes nothing more.
+        // SetSendMix or SetBusMix the release sends.
         if (c.param == api::ParamId::SendLevel || c.param == api::ParamId::AuxGain) {
             const bool aux = c.param == api::ParamId::AuxGain;
             if (!(c.value >= 0.0f && c.value <= 4.0f)) {
@@ -298,6 +297,11 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 reply(from, c.seq, DispatchResult::Failed,
                       (aux ? "there is no aux bus " : "there is no send ") + std::to_string(c.id));
                 return;
+            }
+            // An aux return's gesture holds it off its volume lane in Touch,
+            // Latch and Write (ADR-0027 §10); a send has no ride writes yet.
+            if (aux && (c.gesture == api::Gesture::Touch || c.gesture == api::Gesture::Release)) {
+                playback_->touch_strip(doc, c.id, c.gesture == api::Gesture::Touch);
             }
             send_riders_[c.id] = from;
             reply(from, c.seq, DispatchResult::Ok, "");

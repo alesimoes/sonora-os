@@ -75,6 +75,10 @@ struct Rig {
     uint32_t rows = 1;
     // Planned after `rows`, with no segment: empty tracks.
     uint32_t empty_rows = 0;
+    // Row 0's mute lane, and the Master's volume lane (ADR-0027 §10): with
+    // one, the plan carries a strip table of one row, the Master's.
+    std::vector<PlanAutoPoint> track_mute;
+    std::vector<PlanAutoPoint> master_volume;
     // Run on each plan before it is published (a pending mix, say).
     std::function<void(sonora::PlaybackPlan&)> shape;
 
@@ -136,10 +140,12 @@ struct Rig {
             sp.source_slot = slot;
             specs.push_back(sp);
         }
-        const auto total = static_cast<uint32_t>(volume.size() + pan.size());
+        const auto total = static_cast<uint32_t>(volume.size() + pan.size() + track_mute.size() +
+                                                 master_volume.size());
         const auto mix = static_cast<uint32_t>(owners.size());
-        sonora::PlaybackPlan* p =
-            make_plan(s.plans().next_epoch(), rows + empty_rows, specs, kChunk, 0, mix, total);
+        const uint32_t strips = master_volume.empty() ? 0u : 1u;
+        sonora::PlaybackPlan* p = make_plan(s.plans().next_epoch(), rows + empty_rows, specs,
+                                            kChunk, 0, mix, total, strips);
         for (uint32_t e = 0; e < mix; ++e) p->track_mix[e].track = owners[e];
         uint32_t at = 0;
         p->tracks[0].auto_first[kAutoVolume] = at;
@@ -148,6 +154,14 @@ struct Rig {
         p->tracks[0].auto_first[kAutoPan] = at;
         p->tracks[0].auto_count[kAutoPan] = static_cast<uint32_t>(pan.size());
         for (const PlanAutoPoint& v : pan) p->auto_points[at++] = v;
+        p->tracks[0].auto_first[sonora::kAutoMute] = at;
+        p->tracks[0].auto_count[sonora::kAutoMute] = static_cast<uint32_t>(track_mute.size());
+        for (const PlanAutoPoint& v : track_mute) p->auto_points[at++] = v;
+        if (strips != 0) {
+            p->strips[0].first[sonora::kStripVolume] = at;
+            p->strips[0].count[sonora::kStripVolume] = static_cast<uint32_t>(master_volume.size());
+            for (const PlanAutoPoint& v : master_volume) p->auto_points[at++] = v;
+        }
         if (shape) shape(*p);
         if (!publish_plan(s, p)) return false;
         s.reader().run_pass();

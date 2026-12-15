@@ -282,6 +282,8 @@ std::vector<model::EditAutomation> automation_pass_edits(const model::Snapshot& 
             if (mix && param == AutomationParam::Pan) o.fixed = mix->pan;
             return o;
         }
+        // An aux return or the Master (ADR-0027 §10), by strip key.
+        o.lane = strip_lane(doc, id, param, found);
         return o;
     };
     for (const PassWrite& w : writes) {

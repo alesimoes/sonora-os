@@ -17,6 +17,7 @@
 
 #include "sonora/device_alignment.h"
 #include "sonora/fade_curve.h"
+#include "sonora/plan_strip_lanes.h"
 #include "sonora/rt.h"
 
 namespace sonora {
@@ -101,8 +102,9 @@ struct PlanSegment {
 
 // The parameters a plan carries lanes for (ADR-0027 §2), in
 // PlanTrack::auto_first and auto_count. The volume lane is an offset in dB
-// on the track's fader (ADR-0373).
-enum PlanAutoParam : uint32_t { kAutoVolume = 0, kAutoPan = 1, kAutoParams = 2 };
+// on the track's fader (ADR-0373); mute is 0 or 1, changing at a step
+// (ADR-0027 §10).
+enum PlanAutoParam : uint32_t { kAutoVolume = 0, kAutoPan = 1, kAutoMute = 2, kAutoParams = 3 };
 
 // model::kMinOffsetDb and kMaxOffsetDb; plan_builder_convert.cpp asserts
 // they agree.
@@ -139,8 +141,8 @@ struct PlanTrack {
     // and its output then play stereo (plan_track_out()).
     uint16_t out_channels = 0;
     // Each parameter's lane, in PlaybackPlan::auto_points; count 0: none.
-    uint32_t auto_first[kAutoParams] = {0, 0};
-    uint32_t auto_count[kAutoParams] = {0, 0};
+    uint32_t auto_first[kAutoParams] = {0, 0, 0};
+    uint32_t auto_count[kAutoParams] = {0, 0, 0};
 };
 
 // The graph, in topological order: per track a TrackOut, or TrackSource,
@@ -300,6 +302,8 @@ struct PlanSizes {
     uint32_t send_mix = 0;    // engine tracks x kStripSendSlots, or 0
     uint32_t auto_points = 0;
     uint32_t plugin_lanes = 0;
+    uint32_t strips = 0;       // bus capacity + 1 for the Master, or 0
+    uint32_t send_lanes = 0;
 };
 
 struct PlaybackPlan {
@@ -367,6 +371,12 @@ struct PlaybackPlan {
     // their points are in auto_points with the mix lanes'.
     PlanPluginLane* plugin_lanes = nullptr;
     uint32_t plugin_lane_count = 0;
+    // The aux returns' and the Master's lanes, and the sends' (ADR-0027
+    // §10, plan_strip_lanes.h); their points are in auto_points too.
+    PlanStrip* strips = nullptr;
+    uint32_t strip_count = 0;
+    PlanSendLane* send_lanes = nullptr;
+    uint32_t send_lane_count = 0;
     // The nodes by level (ADR-0063 §1): level l is nodes [level_first[l],
     // level_first[l + 1]), the levels in order and contiguous, so walking
     // them in turn is the serial walk. create_plan() sizes the array at

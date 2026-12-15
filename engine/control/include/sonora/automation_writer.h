@@ -70,6 +70,17 @@ inline constexpr const char* kAutomationWriteLabel = "Automation Write";
 // clamped, as std::clamp passes a NaN through.
 bool live_pass_write(const AutomationWrite& w, model::Id track, PassWrite& out);
 
+// A strip write (kWriteStripFlag, ADR-0027 §10) as a PassWrite on the
+// strip key it carries: an aux bus the document holds, or kMasterOutput.
+// False for a strip the document no longer holds, a parameter other than
+// the volume, or a value that is not finite (automation_writer_strips.cpp).
+bool strip_pass_write(const AutomationWrite& w, const model::Snapshot& doc, PassWrite& out);
+
+// The `param` lane of the aux return `id`, or of the Master when `id` is
+// kMasterOutput, or nullptr; `found` says whether the strip exists.
+const model::AutomationLane* strip_lane(const model::Snapshot& doc, model::Id id,
+                                        model::AutomationParam param, bool& found);
+
 // A lane whose pass is left out because, thinned at up to 16 times its
 // tolerance, it would still hold `points` points, past kMaxAutomationPoints.
 struct DroppedLane {

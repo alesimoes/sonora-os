@@ -52,6 +52,7 @@ void Session::automation_targets(const PlaybackPlan& plan, bool rolling,
     const bool jumped = new_plan || start != auto_next_;
     const bool roll_began = rolling && !auto_rolling_;
     auto_new_plan_ = false;
+    auto_jumped_ = jumped;
     // A new plan leaves the audio where it was: only a stop, a jump or a
     // new loop makes the frames behind A the timeline's again.
     if (!rolling || start != auto_next_ || loop_from_ != auto_loop_from_ ||
