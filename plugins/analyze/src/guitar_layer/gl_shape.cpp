@@ -20,7 +20,11 @@ constexpr double kPi = 3.14159265358979323846;
 constexpr std::uint32_t kFrame = 4096;
 constexpr double kPresenceHz = 3162.0, kPresenceQ = 0.7;
 constexpr double kAirShelfHz = 9000.0;
-constexpr double kFizzHz = 6708.0, kFizzQ = 1.4;
+// The fizz cut is a shelf from just under the band, not a bell: a bell
+// centred in 5-9 kHz leaves the band's edges nearly uncut, so the band's
+// power hardly moved under a dark reference's ceiling. The air shelf above
+// 9 kHz gives back what the cut takes from the top.
+constexpr double kFizzShelfHz = 4500.0;
 constexpr double kMaxShelfDb = 18.0, kMaxFizzCutDb = 30.0;
 constexpr int kPasses = 12;
 constexpr double kSettledDb = 0.25;
@@ -65,7 +69,7 @@ std::vector<float> run_chain(const std::vector<float>& x, double rate, double pr
                              double fizz_cut_db) {
     std::vector<float> y = x;
     filter_in_place(y, {peaking(kPresenceHz, kPresenceQ, presence_db, rate), high_shelf(kAirShelfHz, air_db, rate),
-                        peaking(kFizzHz, kFizzQ, -fizz_cut_db, rate)});
+                        high_shelf(kFizzShelfHz, -fizz_cut_db, rate)});
     return y;
 }
 
