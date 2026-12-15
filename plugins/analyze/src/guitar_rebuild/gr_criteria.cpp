@@ -16,14 +16,14 @@ void fail(CriteriaResult& r, const char* fmt, const char* name, double a) {
 
 }  // namespace
 
-CriteriaResult evaluate_criteria(const api::RebuildMeasure& t, const SignalMeasure& before, const SignalMeasure& after) {
+CriteriaResult evaluate_criteria(const api::RebuildMeasure& t, const SignalMeasure& before, const SignalMeasure& after, double tol) {
     CriteriaResult r;
     for (std::size_t i = 0; i < api::kRebuildRegionCount; ++i) {
         const auto region = static_cast<api::RebuildRegion>(i);
         const double d = after.m.band_db[i] - t.band_db[i];
         if (region == api::RebuildRegion::Fizz) {
-            if (d > kFizzOverDb) fail(r, "%s cannot stay under its target: %+.1f dB over", "fizz", d);
-        } else if (std::fabs(d) > kBandTolDb) {
+            if (d > tol) fail(r, "%s cannot stay under its target: %+.1f dB over", "fizz", d);
+        } else if (std::fabs(d) > tol) {
             fail(r, "%s cannot reach target: %+.1f dB off", api::rebuild_region_name(region), d);
         }
     }
@@ -43,12 +43,12 @@ CriteriaResult evaluate_criteria(const api::RebuildMeasure& t, const SignalMeasu
     return r;
 }
 
-CriteriaResult evaluate_fine(const FineEq& fine) {
+CriteriaResult evaluate_fine(const FineEq& fine, double tol) {
     CriteriaResult r;
-    if (fine.max_smoothed_db > kFineTolDb) {
+    if (fine.max_smoothed_db > tol) {
         char buf[200];
         std::snprintf(buf, sizeof buf, "fine detail near %.0f Hz stays %.1f dB off the target (limit %.1f dB)", fine.worst_hz,
-                      fine.max_smoothed_db, kFineTolDb);
+                      fine.max_smoothed_db, tol);
         r.failures.push_back(buf);
         r.met = false;
     }

@@ -17,6 +17,8 @@
 // Offline only; allocates.
 #pragma once
 
+#include <cmath>
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -33,6 +35,7 @@ constexpr std::uint32_t kFineFft = 65536;
 constexpr double kFineBinHz = kRate / double(kFineFft);
 constexpr std::size_t kFineSmoothHalf = 3;   // smoothing window: 2 * 3 + 1 bands
 constexpr double kFineTolDb = 1.5;           // the smoothed residual, every band
+constexpr double kFineDeadDb = 50.0;
 constexpr double kFineAimDb = 1.0;           // what the fit aims inside it
 constexpr std::size_t kFineMaxBells = 32;    // eight AS EQ inserts
 constexpr std::size_t kBellsPerInsert = 4;
@@ -41,6 +44,7 @@ constexpr double kFineMinFrames = 2.0 * kFineFft;
 struct FineCurve {
     std::vector<double> hz;  // band centres
     std::vector<double> db;  // level per band relative to the signal's loudness
+    std::vector<char> live;        // target only: bands with signal in both curves (the rest are left alone)
     std::vector<double> noise_db;  // standard error of each band's level
     std::size_t frames = 0;        // Welch frames averaged
     double lufs = -70.0;
@@ -53,7 +57,8 @@ double fine_hz(std::size_t i);
 bool measure_fine(const StereoBuffer& in, bool weight_side, FineCurve& out, std::string& error);
 
 // The target curve: reference level per band, clamped to +/-kMaxRebuildTargetDb
-// of the guitar's, and the guitar's own below kFineCorrectLowHz.
+// of the guitar's, and the guitar's own below kFineCorrectLowHz and where either
+// curve is more than kFineDeadDb under its own peak (no signal to match there).
 FineCurve fine_target(const FineCurve& reference, const FineCurve& current);
 
 // Peaking response, dB, of the analog prototype (Orfanidis 1997; the same as
@@ -72,9 +77,10 @@ struct FineEq {
     std::size_t inserts() const { return (bells.size() + kBellsPerInsert - 1) / kBellsPerInsert; }
 };
 
-// Greedy fit of `desired_db` (per band). Stops when every smoothed residual is
+// Greedy fit of `desired_db` (per band); bands where `live` is 0 are not fitted. Stops when every smoothed residual is
 // within `aim_db` or `max_bells` is used.
-FineEq fit_fine_eq(const std::vector<double>& desired_db, std::size_t max_bells, double aim_db);
+FineEq fit_fine_eq(const std::vector<double>& desired_db, std::size_t max_bells, double aim_db,
+                   const std::vector<char>* live = nullptr);
 
 // Fills max_smoothed_db, max_raw_db, worst_hz and the unresolved runs of
 // `r.residual_db` (the bells are left alone): the stats of a measured residual.

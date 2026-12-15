@@ -40,7 +40,7 @@ void add_kit(StereoBuffer& mix) {
     const std::size_t period = static_cast<std::size_t>(0.25 * kSynthRate), len = static_cast<std::size_t>(0.015 * kSynthRate);
     for (std::size_t start = 0; start + len < mix.frames(); start += period)
         for (std::size_t i = 0; i < len; ++i) {
-            const float v = static_cast<float>(0.25 * rng.uniform() * std::exp(-6.0 * double(i) / double(len)));
+            const float v = static_cast<float>(1.0 * rng.uniform() * std::exp(-6.0 * double(i) / double(len)));
             mix.l[start + i] += v;
             mix.r[start + i] += v;
         }
@@ -63,10 +63,10 @@ void test_hpss_side_target_matches_stem() {
         check(std::fabs(a.m.band_db[i] - b.m.band_db[i]) < 2.0,
               "region " + std::to_string(i) + " within 2 dB of the clean stem (" + std::to_string(a.m.band_db[i]) + " vs " +
                   std::to_string(b.m.band_db[i]) + ")");
-    SignalMeasure raw;
-    check(measure_reference(mix, raw, err), "mix measured without isolating");
+    SignalMeasure raw, plain;
+    check(measure_signal(mix, raw, err) && measure_signal(stem, plain, err), "mix and stem measured without isolating: " + err);
     double worst = 0.0;
-    for (std::size_t i = 1; i <= 4; ++i) worst = std::max(worst, std::fabs(raw.m.band_db[i] - b.m.band_db[i]));
+    for (std::size_t i = 1; i <= 4; ++i) worst = std::max(worst, std::fabs(raw.m.band_db[i] - plain.m.band_db[i]));
     check(worst > 2.0, "(without HPSS the kit would have spoiled it: " + std::to_string(worst) + " dB)");
 }
 

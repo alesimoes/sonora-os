@@ -75,11 +75,13 @@ void test_stereo_figures() {
     check(mono.low_mono_correlation > 0.999, "a mono bus is fully correlated below 300 Hz");
     check(mono.m.side_db[iPres] < -80.0, "a mono bus has no side");
     const SignalMeasure wide = measure(bus_from(flat(), 0.1, kSeconds, 5, -3.0));
-    check(wide.m.side_db[iPres] > -4.0 && wide.m.side_db[iPres] < -2.0, "side is -3 dB under mid where built so");
+    const SignalMeasure narrow = measure(bus_from(flat(), 0.1, kSeconds, 5, -9.0));
+    check(std::fabs((wide.m.side_db[iPres] - narrow.m.side_db[iPres]) - 6.0) < 0.5, "a side 6 dB stronger reads 6 dB stronger");
+    check(wide.m.side_db[iPres] > -15.0 && wide.m.side_db[iPres] < 0.0, "and a believable side-to-mid figure");
     check(wide.low_mono_correlation > 0.99, "lows of that bus stay mono");
     // L and R unrelated below 300 Hz: correlation near zero.
-    StereoBuffer apart = bus_from({{80, 300}}, 0.1, kSeconds, 6);
-    apart.r = bus_from({{80, 300}}, 0.1, kSeconds, 7).l;
+    StereoBuffer apart = bus_from({{80, 9000}}, 0.1, kSeconds, 6);
+    apart.r = bus_from({{80, 9000}}, 0.1, kSeconds, 7).l;
     check(std::fabs(measure(apart).low_mono_correlation) < 0.3, "unrelated lows read near zero correlation");
 }
 

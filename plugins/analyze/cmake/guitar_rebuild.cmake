@@ -23,7 +23,7 @@ target_link_libraries(sonora_analyze PUBLIC sonora_api)
 # run find them. Linux-only like the module (common/model), so not in
 # `sonora_portable`. All offline and sample-count driven: no wall clock.
 function(sonora_guitar_rebuild_test name source)
-  add_executable(dsp_guitar_rebuild_${name} tests/${source})
+  add_executable(dsp_guitar_rebuild_${name} tests/${source} ${ARGN})
   target_include_directories(dsp_guitar_rebuild_${name} PRIVATE tests)
   target_link_libraries(dsp_guitar_rebuild_${name} PRIVATE sonora_analyze sonora_audiofile sonora_json sonora_dsp sonora_api)
   add_test(NAME dsp_guitar_rebuild_${name} COMMAND dsp_guitar_rebuild_${name})

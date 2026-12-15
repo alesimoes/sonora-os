@@ -5,6 +5,7 @@
 #include <array>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 
 #include "gr_render.h"
 
@@ -99,8 +100,8 @@ struct Round {
 
 class Solver {
 public:
-    Solver(const StereoBuffer& g, const SignalMeasure& cur, const api::RebuildMeasure& t, const FineCurve& tf, const SolveOptions& o)
-        : guitar_(g), cur_(cur), t_(t), tf_(tf), opt_(o), shape_(shape_of(cur, t)) {}
+    Solver(const StereoBuffer& g, const SignalMeasure& cur, const FineCurve& cf, const api::RebuildMeasure& t, const FineCurve& tf, const SolveOptions& o)
+        : guitar_(g), cur_(cur), cf_(cf), t_(t), tf_(tf), opt_(o), shape_(shape_of(cur, t)) {}
 
     bool run(SolveResult& res, bool& cancelled, std::string& error);
     int renders() const { return renders_; }
@@ -115,6 +116,7 @@ private:
 
     const StereoBuffer& guitar_;
     const SignalMeasure& cur_;
+    const FineCurve& cf_;
     const api::RebuildMeasure& t_;
     const FineCurve& tf_;
     const SolveOptions& opt_;
@@ -214,15 +216,18 @@ bool Solver::judge(const Bells& bells, const Vec& x, Round& out, std::string& er
     out.x = x;
     if (!render_all(bells, x, out.measure, true, error)) return false;
     if (!measure_fine(out_, false, out.rendered, error)) return false;
-    out.criteria = evaluate_criteria(t_, cur_, out.measure);
+    out.criteria = evaluate_criteria(t_, cur_, out.measure, opt_.tolerance_db);
     out.fine.residual_db.resize(tf_.db.size());
-    for (std::size_t i = 0; i < tf_.db.size(); ++i) out.fine.residual_db[i] = tf_.db[i] - out.rendered.db[i];
+    for (std::size_t i = 0; i < tf_.db.size(); ++i) out.fine.residual_db[i] = tf_.live[i] ? tf_.db[i] - out.rendered.db[i] : 0.0;
     summarise_fine(out.fine);
     out.fine.bells = bells;
-    const CriteriaResult fine = evaluate_fine(out.fine);
+    const CriteriaResult fine = evaluate_fine(out.fine, opt_.tolerance_db);
     for (const auto& f : fine.failures) out.criteria.failures.push_back(f);
     out.criteria.met = out.criteria.met && fine.met;
     out.valid = true;
+    if (std::getenv("SONORA_GUITAR_REBUILD_TRACE"))
+        std::fprintf(stderr, "  trace: sends %.1f/%.1f dB, %zu bells, %zu misses, loudness %+.2f LU, fine %.2f dB\n", x[0], x[1], bells.size(),
+                     out.criteria.failures.size(), out.measure.lufs - cur_.lufs, out.fine.max_smoothed_db);
     return true;
 }
 
@@ -230,18 +235,21 @@ bool Solver::judge(const Bells& bells, const Vec& x, Round& out, std::string& er
 // the power-weighted mean removed so the fit does not change the loudness.
 Bells Solver::refit(const Bells& bells, const Round& at) const {
     const std::size_t n = tf_.db.size();
-    std::vector<double> e(n), desired(n);
+    std::vector<double> desired(n);
+    for (std::size_t i = 0; i < n; ++i) desired[i] = eq_curve_db(bells, tf_.hz[i]) + at.fine.residual_db[i];
+    // Loudness-neutral on the guitar's own spectrum: below 150 Hz the EQ does
+    // nothing, so the power-weighted mean of the rest must be zero. What the
+    // layers add is the sends' to cancel, not the EQ's.
     double wsum = 0.0, mean = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
-        e[i] = at.fine.residual_db[i];
         if (tf_.hz[i] < kFineCorrectLowHz) continue;
-        const double w = std::pow(10.0, at.rendered.db[i] / 10.0);
+        const double w = std::pow(10.0, cf_.db[i] / 10.0);
         wsum += w;
-        mean += w * e[i];
+        mean += w * desired[i];
     }
     mean = wsum > 0.0 ? mean / wsum : 0.0;
-    for (std::size_t i = 0; i < n; ++i) desired[i] = eq_curve_db(bells, tf_.hz[i]) + e[i] - mean;
-    return fit_fine_eq(desired, opt_.max_bells, kFineAimDb).bells;
+    for (std::size_t i = 0; i < n; ++i) desired[i] = tf_.hz[i] < kFineCorrectLowHz ? 0.0 : desired[i] - mean;
+    return fit_fine_eq(desired, opt_.max_bells, std::min(kFineAimDb, 0.7 * opt_.tolerance_db), &tf_.live).bells;
 }
 
 bool better(const Round& a, const Round& b) {  // a better than b
@@ -323,7 +331,7 @@ bool solve_rebuild(const StereoBuffer& guitar, const SignalMeasure& current, con
     result.fine.current = current_fine;
     result.fine.target = target_fine;
     result.fine.reference = reference_fine;
-    Solver s(guitar, current, target, target_fine, opt);
+    Solver s(guitar, current, current_fine, target, target_fine, opt);
     const bool ok = s.run(result, cancelled, error);
     result.fine.renders = s.renders();
     return ok;

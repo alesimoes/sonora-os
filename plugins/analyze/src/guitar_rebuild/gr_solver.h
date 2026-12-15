@@ -38,6 +38,10 @@ struct SolveOptions {
     int iterations = 3;               // Gauss-Newton steps on the sends per round
     int rounds = 5;                   // closed-loop rounds
     std::size_t max_bells = kFineMaxBells;
+    // The user's match tolerance (plugin setting, default 1.5 dB): every band
+    // within it, fizz no more than it over the target. The contract field comes
+    // with ADR-0379 §5; this is the seam.
+    double tolerance_db = kBandTolDb;
     const std::atomic<bool>* cancel = nullptr;
 };
 

@@ -113,9 +113,14 @@ bool measure_fine(const StereoBuffer& in, bool weight_side, FineCurve& out, std:
 FineCurve fine_target(const FineCurve& ref, const FineCurve& cur) {
     FineCurve t = ref;
     const double lim = api::kMaxRebuildTargetDb - 1e-6;
+    const double ref_top = *std::max_element(ref.db.begin(), ref.db.end());
+    const double cur_top = *std::max_element(cur.db.begin(), cur.db.end());
+    t.live.assign(t.db.size(), 1);
     for (std::size_t i = 0; i < t.db.size(); ++i) {
-        if (t.hz[i] < kFineCorrectLowHz) {
+        const bool dead = ref.db[i] < ref_top - kFineDeadDb || cur.db[i] < cur_top - kFineDeadDb;
+        if (t.hz[i] < kFineCorrectLowHz || dead) {
             t.db[i] = cur.db[i];
+            t.live[i] = 0;
             continue;
         }
         t.db[i] = std::min(cur.db[i] + lim, std::max(cur.db[i] - lim, ref.db[i]));
@@ -194,23 +199,24 @@ void summarise_fine(FineEq& r) {
     }
 }
 
-FineEq fit_fine_eq(const std::vector<double>& desired, std::size_t max_bells, double aim_db) {
+FineEq fit_fine_eq(const std::vector<double>& desired, std::size_t max_bells, double aim_db, const std::vector<char>* live) {
     const std::size_t n = desired.size();
     std::vector<double> hz(n);
     for (std::size_t i = 0; i < n; ++i) hz[i] = fine_hz(i);
     FineEq r;
     r.residual_db = desired;
+    auto fitted = [&](std::size_t i) { return hz[i] >= kFineCorrectLowHz && (!live || (*live)[i]); };
     for (std::size_t i = 0; i < n; ++i)
-        if (hz[i] < kFineCorrectLowHz) r.residual_db[i] = 0.0;
+        if (!fitted(i)) r.residual_db[i] = 0.0;
     auto recompute = [&] {
-        for (std::size_t i = 0; i < n; ++i) r.residual_db[i] = hz[i] < kFineCorrectLowHz ? 0.0 : desired[i] - eq_curve_db(r.bells, hz[i]);
+        for (std::size_t i = 0; i < n; ++i) r.residual_db[i] = !fitted(i) ? 0.0 : desired[i] - eq_curve_db(r.bells, hz[i]);
     };
     while (r.bells.size() < max_bells) {
         const std::vector<double> sm = smooth_fine(r.residual_db);
         std::size_t at = 0;
         double peak = 0.0;
         for (std::size_t i = 0; i < n; ++i)
-            if (hz[i] >= kFineCorrectLowHz && std::fabs(sm[i]) > peak) peak = std::fabs(sm[i]), at = i;
+            if (fitted(i) && std::fabs(sm[i]) > peak) peak = std::fabs(sm[i]), at = i;
         if (peak <= aim_db) break;
         // Width: out to where the deviation falls to half its peak or turns over.
         std::size_t lo = at, hi = at;
@@ -233,7 +239,7 @@ FineEq fit_fine_eq(const std::vector<double>& desired, std::size_t max_bells, do
             api::RebuildEqBand& b = r.bells[k];
             double num = 0.0, den = 0.0;
             for (std::size_t i = 0; i < n; ++i) {
-                if (hz[i] < kFineCorrectLowHz) continue;
+                if (!fitted(i)) continue;
                 const double w = std::fabs(bell_response_db(hz[i], b.freq_hz, 1.0, b.q));
                 num += w * r.residual_db[i];
                 den += w;

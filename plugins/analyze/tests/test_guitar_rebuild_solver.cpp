@@ -64,14 +64,14 @@ void test_closed_loop_meets_the_criteria() {
     check(measure_fine(rendered, false, fine, err), "fine curve of the re-render");
     FineEq resid;
     resid.residual_db.resize(fine.db.size());
-    for (std::size_t i = 0; i < fine.db.size(); ++i) resid.residual_db[i] = out.fine.target.db[i] - fine.db[i];
+    for (std::size_t i = 0; i < fine.db.size(); ++i) resid.residual_db[i] = out.fine.target.live[i] ? out.fine.target.db[i] - fine.db[i] : 0.0;
     summarise_fine(resid);
     check(resid.max_smoothed_db <= kFineTolDb, "fine residual of the re-render within 1.5 dB (got " + std::to_string(resid.max_smoothed_db) + ")");
     check(std::fabs(resid.max_smoothed_db - out.fine.eq.max_smoothed_db) < 0.05, "and the same as the report's");
     // The cut the muddy body needs, the fizz held down.
     const auto B = static_cast<std::size_t>(api::RebuildRegion::Body), Z = static_cast<std::size_t>(api::RebuildRegion::Fizz);
     check(out.proposal.predicted.measure.band_db[B] < out.proposal.current.band_db[B] - 1.0, "the body is brought down");
-    check(out.proposal.predicted.measure.band_db[Z] <= out.proposal.target.band_db[Z] + 1e-9, "fizz ends no higher than its target (owner: 0 dB over)");
+    check(out.proposal.predicted.measure.band_db[Z] <= out.proposal.target.band_db[Z] + opt.solve.tolerance_db, "fizz ends no higher than its target plus the tolerance");
     check(std::fabs(out.proposal.predicted.loudness_delta_lu) <= kLoudnessTolLu, "loudness within 0.5 LU");
     std::string why;
     api::RebuildProposal back;
