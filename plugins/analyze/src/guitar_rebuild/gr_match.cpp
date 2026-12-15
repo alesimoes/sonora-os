@@ -58,7 +58,7 @@ bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>
     chain.layers = layers;
     ProposalRenderer renderer;
     spectral_match::LoopSettings loop;
-    loop.tolerance_db = s.tolerance_db;
+    loop.tolerance_db = 0.7 * s.tolerance_db;  // aim inside the tolerance the proposal is judged on
     GainCurve g = spectral_match::flat_curve(excerpt.rate);
     double best_err = 1e9;
     int since_progress = 0, pass = 0;
