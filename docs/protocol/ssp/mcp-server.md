@@ -101,13 +101,16 @@ with `AgentVerdict::Ran` (5). It acts at once and is not part of the undo step.
 Checks, in order (`check_agent_command`):
 
 1. Careful: refused `kAgentPolicy`.
-2. `kAgentNeverCommands` in any profile: `app.quit`, `engine.rate.switch`,
-   `audio.device.select`, `audio.device.list`, `devices.set_master`.
+2. `kAgentNeverCommands` in any profile: `app.quit`. The device and rate
+   commands (`engine.rate.switch`, `audio.device.*`, `devices.*`) left the
+   list with ADR-0380: Full runs them, and step 4 refuses them while recording.
 3. The tool/command pair must be mapped: a generated tool is the catalogue id
    itself; any other pair must be a row of `kAgentCommandTools`
    (currently `session.save`->`app.save`, `session.save_as`->`app.save_as`,
    `bounce.mix`->`mix.bounce`, `session.import`->`session.import_audio`,
-   `source.import_file`->`session.import_audio`). Otherwise `kAgentPolicy`.
+   `source.import_file`->`session.import_audio`,
+   `sync.tracks`->`edit.sync_tracks`); `ui.command` runs any
+   `kAgentUiCommands` id. Otherwise `kAgentPolicy`.
 4. While recording: only `transport.stop` (`kAgentStopCommand`) runs; anything
    else refuses `kAgentRecording`.
 5. Review mode and a command in `kAgentDestructiveCommands` refuse
@@ -121,17 +124,77 @@ ADR-0380 narrows step 5 with `agent_command_held(tool, command, overwrites)`:
 
 - A `kAgentStagedCommands` pair is not run and not held: the engine builds its
   operations and stages them in the job, so the commit's one undo step takes
-  it back. Today: `source.import_file`->`session.import_audio`.
+  it back. `source.import_file`->`session.import_audio`, and the document
+  commands of slice E2 (see "Staged commands" below).
 - A `kAgentHeldFileActs` act is held only when no undo can take it back:
   `session.trash.purge` always; `mix.bounce`, `mix.stems`, `app.save_as`,
   `app.save_copy_in`, `app.save_as_template` only when their target file
   exists. The engine reads the target, never the agent's word: a bounce and
   stems always take a free name, so they run at once.
-- Any other destructive command is still held until the engine stages it
-  (plan `live-agent-full-mix`, slice E2).
+- Any other destructive command is still held: `track.commit`,
+  `edit.strip_silence`, `session.unused.remove`, `session.trash.restore`,
+  `edit.remove_unused_tracks`.
 
 A held command waits for the operator's `agent.approve` or `agent.reject`; the
 agent's own client is refused `kAgentOperatorOnly` for both.
+
+### Staged commands (ADR-0380 E2)
+
+The engine has no selection, so a staged command names what it acts on: the
+generated tool's `target` (a CommandTarget::Track id), or key=value words in
+its `argument`. `name=` takes the rest of the line, so it comes last; an id is
+the opaque form the reads issue (`trk:12`, `rgn:5`, `vca:3`, `fld:4`,
+`grp:7`) or the bare number. A bare argument without `=` is the interface's
+own (`"Lead Vox"` for `track.rename`, `"3"` for `track.colour`, `"-3"` for
+`clip.gain`, `"0"` for `automation.clear_lane`).
+
+| Ids | Targets | Operations staged |
+|---|---|---|
+| `track.new` | `count=` (1-64) `channels=` (1, 2) `name=` | AddTrack each |
+| `track.delete`, `track.duplicate`, `track.colour`, strip toggles (`track.hpf.toggle`, `track.lpf.toggle`, `track.toggle_record_safe`, `track.toggle_track_punch`, `track.step_automation_mode`) | `target` or `tracks=` (`colour=` 1-16) | RemoveTrack, DuplicateTrack, SetTrackColour, SetMix |
+| `track.move_up`, `track.move_down`, `track.rename` | `target` (`name=`) | ReorderTracks, SetTrackName |
+| `track.playlist_new`, `_duplicate`, `_choose`, `_rename`, `_delete_unused` | `target` (`name=`) | AddPlaylist / DuplicatePlaylist + SetActivePlaylist, SetPlaylistName, RemovePlaylist |
+| `vca.new`, `folder.new`, `group.new` | `tracks=` `name=` | SetVca, SetFolder, SetGroup |
+| `vca.delete`, `folder.dissolve`, `group.dissolve`, `group.toggle_suspend` | `vca=`/`name=`, `target`/`folder=`, `target`/`group=` | RemoveVca, RemoveFolder, RemoveGroup, SetGroup |
+| `marker.add` | `at=` `length=` `name=` | AddMarker |
+| `region.rename`, `region.colour`, `clip.gain_line_clear`, `clip.group`, `clip.ungroup`, `edit.fades_remove` | `regions=` (`name=`, `colour=` 1-16 or `track`) | SetRegionName, SetRegionColour, SetRegionGain, SetClipGroup, SetFade |
+| `clip.gain`, `clip.gain_up`, `clip.gain_down` | `regions=` `db=`, or `tracks=` `from=` `to=` `db=` | SetRegionGain (the range planner on a range) |
+| `edit.clear`, `edit.cut` | `tracks=` `from=` `to=` | SplitRegion at the edges, RemoveRegion |
+| `edit.delete_time`, `edit.insert_time` | `tracks=` `from=` `to=` | as clear, then ShiftRegions (regions only: automation and markers stay) |
+| `edit.separate_at_selection`, `edit.trim_start_to_insertion`, `edit.trim_end_to_insertion`, `edit.fade_to_start`, `edit.fade_to_end` | `tracks=` `at=` (separate: or `from=` `to=`) | SplitRegion, TrimRegion, SetFade |
+| `automation.clear_lane`, `automation.clear_track` | `target` (`param=` volume, pan, mute; `from=` `to=`) | EditAutomation with no points |
+| `automation.dip`, `automation.dip.repeat` | `tracks=` `from=` `to=` `db=` `ramp_in=` `ramp_out=` | the Automation Dip planner's EditAutomation |
+
+`edit.cut` stages the same removal as `edit.clear`: the agent has no
+clipboard. A command whose targets change nothing is refused
+("finds nothing to change"); one that would stage more than 256 operations
+is refused whole. The commit reply lists every RemoveTrack, RemoveInsert,
+RemoveSend, RemoveBus, RemoveRegion, RemovePlaylist, RemoveMarker, RemoveVca,
+RemoveFolder and RemoveGroup under `removed`.
+
+Not staged yet, so the engine answers NotImplemented: `edit.copy`,
+`edit.paste`, `edit.duplicate`, `edit.repeat`, `edit.spot`,
+`edit.heal_separation`, `edit.fades`, `edit.fade_selection`,
+`clip.gain_point`, `clip.gain_point_remove`, `clip.loop`, `clip.unloop`,
+`comp.new`, `comp.copy_to_main`, `track.combine_stereo`, `track.split_mono`,
+`automation.snapshot`, `automation.thin`, `automation.write_selection`,
+`edit.copy_range_*`, `edit.move_range_*`, `tempo.undo`, `tempo.redo`. The
+engine's own commands (`track.freeze`, `track.commit`, the `sample.*` edits,
+`clip.gain_render`, `edit.consolidate`, `tempo.edit`, arming) run at once
+as before.
+
+### `ui.command` and `sync.tracks` (ADR-0380 U2, protocol 126)
+
+`ui.command {command, target?, argument?, reason}` runs a view, window, tool
+or insert-cursor id (`kAgentUiCommands`: zoom, edit modes, tools, track
+heights, windows, `slot.*`, `plugin.editor.*`) on the interface. The
+selection ids (`track.select*`, `edit.select_all`), the lane zooms and
+`session.remove_unused_audio` keep their generated tools and are relayed the
+same way. The engine posts `EventKind::InterfaceCommand`
+(`api/agent_ui_relay.h`); every attached interface runs the id as its key
+would. Nothing is staged and no undo step is made; with no interface
+attached nothing happens. `sync.tracks {reason}` opens Sync Tracks: its
+planner and its Apply (one `SetPlaylistRegions`) stay the operator's.
 
 ### `source.import_file` (ADR-0380 §4)
 

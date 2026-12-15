@@ -109,11 +109,15 @@ These hold in both profiles and in both modes.
 - **What no undo takes back waits for you, in every mode.** Emptying the
   session trash, and a bounce, stem export, Save As, Save Copy In or template
   that would write over a file that is already there. A bounce to a new file
-  runs at once. Edit commands Sonora does not yet stage into the job's undo
-  step (cut, clear, delete time, strip silence, deleting a track or VCA by its
-  command, track commit, removing unused tracks or playlists) also wait for
-  you, as does a job that placed, moved or trimmed a region over existing
-  audio. The careful profile refuses them.
+  runs at once. The few edit commands Sonora does not stage into the job's
+  undo step (strip silence, track commit, removing unused tracks, moving
+  audio files to or from the session trash) also wait for you, as does a job
+  that placed, moved or trimmed a region over existing audio. The careful
+  profile refuses them.
+- **Deleting is one undo.** Deleting a track, a VCA, a folder, a group, a
+  playlist or a region, clearing or cutting a range, and deleting time are
+  staged in the job: the commit summary names each one under "Removed", and
+  one Undo brings them all back.
 - **Not held:** in the full profile, removing your own insert, send or bus,
   removing a marker, editing automation and shifting regions. In an Auto job they apply without
   asking.
@@ -151,16 +155,19 @@ full list is in the coverage table of the developer reference.
 The agent works on what you name. It does not read your on-screen selection:
 it passes an explicit range and track list.
 
+- **Your view**: the agent may zoom, change the edit mode or tool, open a
+  window, change track heights or select tracks on your screen, as a key would.
+  These change how you look at the session, never the session, so they make no
+  undo step. It can also open Sync Tracks for you; aligning the tracks there
+  stays your Apply.
+
 ## What it does not do
 
 - **MIDI** (not in Sonora's scope): no MIDI tracks, regions, editing or routing.
 - **Video, surround, binaural, AAF export** (not in Sonora's scope).
-- **View only**: zoom, the window layout, focus, track height and visibility,
-  and cursor moves change how you look at the session, not the session. They
-  are not exposed.
-- **System**: quitting Sonora, changing the sample rate, selecting or listing
-  audio devices, the clock master, and opening or closing plug-in windows are
-  the appliance's business. The agent cannot change them.
+- **System**: the agent cannot quit Sonora. It may list and select audio
+  devices, the clock master and the sample rate in the full profile, but never
+  while Sonora records.
 
 ## Set-up: the MCP config
 

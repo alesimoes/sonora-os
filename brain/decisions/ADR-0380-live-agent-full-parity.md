@@ -67,6 +67,34 @@ first asked for an in-app grant, then decided against any consent mechanism.
    PlaceRegion, which ADR-0348 still holds for review; on a new track it
    covers nothing and is not held.
 
+8. **Amendment, PR 3 (2026-12-15): parity with the command surface.**
+   - *E2*: the engine builds the document commands of
+     `kAgentStagedCommands` (tracks, playlists, VCAs, folders, groups,
+     markers, strip toggles, regions and clips, range edits, automation
+     lanes) on the job's staged copy, one file per domain
+     (`engine/control/src/agent_cmd_*.cpp`), and stages them like an
+     agent.apply. The engine has no selection, so a command reads its
+     targets from the tool's `target` or from key=value words in its
+     argument (`tracks=trk:1,trk:2 from= to= regions= at= name=`); a bare
+     argument is the interface's own. `kAgentRemovingOps` gains RemoveVca,
+     RemoveFolder and RemoveGroup. Commands whose behaviour lives only in
+     the interface's edit controller (copy/paste, comping, clip loop,
+     snapshot/thin, range move/copy) are not staged yet and answer
+     NotImplemented; they never run outside the job.
+   - *U2*: view, window, tool and selection ids (`kAgentUiCommands`) are
+     relayed, not staged: the engine posts `EventKind::InterfaceCommand`
+     (`api/agent_ui_relay.h`) and each interface runs the id on its own
+     registry, queued after the poll. They change no document state, so
+     they make no undo step. The `ui.command` tool carries any of them;
+     the wire decoder and the interface both refuse any other id.
+     Protocol 126 (a pre-126 interface would drop the event as unknown).
+   - *T2*: every catalogue id but the carriers, `agent.approve/reject`,
+     `app.quit` and `window.step_sequencer` has a tool. The device and rate
+     commands leave `kAgentNeverCommands` (plan risk "Device/rate
+     commands": admitted, refused while recording). Sync Tracks stays the
+     interface's planner: `sync.tracks` opens it and its Apply is the
+     operator's one `SetPlaylistRegions`.
+
 ## Rationale
 
 The cost later: a consent step the owner does not want gets clicked
