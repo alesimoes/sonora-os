@@ -36,12 +36,8 @@ bool write_text(const fs::path& p, const std::string& bytes, std::string& error)
     return true;
 }
 
-bool write_wav(const fs::path& p, const StereoBuffer& b, std::string& error) {
-    WavWriter w;
-    if (!w.open(p.string(), static_cast<std::uint32_t>(b.rate), 2, WavWriter::Format::Float32, 0)) {
-        error = p.string() + ": cannot create the WAV";
-        return false;
-    }
+// `w` is already open on the claimed name.
+bool write_wav(WavWriter& w, const fs::path& p, const StereoBuffer& b, std::string& error) {
     std::vector<float> block(2 * 4096);
     for (std::size_t pos = 0; pos < b.frames(); pos += 4096) {
         const std::size_t n = std::min<std::size_t>(4096, b.frames() - pos);
@@ -69,18 +65,15 @@ bool write_render(const std::string& session_dir, const std::string& bus_name, c
         return false;
     }
     const std::string base = clean_stem(bus_name) + " match";
-    // The WAV name is claimed with "wbx" (create, fail if it exists), so two runs cannot
-    // pick the same stem between a check and a write; the writer then fills the file.
+    // WavWriter creates its file exclusively (it fails if the name exists), so the open
+    // itself claims the stem: two runs cannot pick the same one between a check and a write.
     std::string stem = base;
+    WavWriter wav;
     for (int n = 2;; ++n) {
         const bool others = fs::exists(dir / (stem + ".spectral.f32")) || fs::exists(dir / (stem + ".spectral.json"));
-        if (!others) {
-            std::FILE* claim = std::fopen((dir / (stem + ".wav")).string().c_str(), "wbx");
-            if (claim) {
-                std::fclose(claim);
-                break;
-            }
-        }
+        if (!others && wav.open((dir / (stem + ".wav")).string(), static_cast<std::uint32_t>(r.matched.rate), 2,
+                                WavWriter::Format::Float32, 0))
+            break;
         if (n > 9999) {
             error = dir.string() + ": no free name for the matched file";
             return false;
@@ -112,7 +105,7 @@ bool write_render(const std::string& session_dir, const std::string& bus_name, c
     for (std::size_t i = 0; i < r.proposal.target.curve.db.size(); ++i)
         worst = std::max(worst, std::fabs(r.proposal.target.curve.db[i] - r.proposal.predicted.measure.curve.db[i]));
     sc.residual_db = worst;
-    if (!write_wav(dir / (stem + ".wav"), r.matched, error)) return false;
+    if (!write_wav(wav, dir / (stem + ".wav"), r.matched, error)) return false;
     if (!write_text(dir / (stem + ".spectral.f32"), spectral_match::encode_gain_file(r.gain), error)) return false;
     return write_text(dir / (stem + ".spectral.json"), spectral_match::encode_sidecar(sc), error);
 }
