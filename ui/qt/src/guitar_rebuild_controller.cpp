@@ -264,6 +264,8 @@ bool GuitarRebuildController::fill_bus_facts(GuitarBus& out) const {
     }
     for (std::size_t i = 0; i < used.size(); ++i)
         if (!used[i]) out.free_sends.push_back(static_cast<std::uint8_t>(i));
+    if (const model::BusMix* m = inserts_.snapshot().mix.find_bus(out.id)) out.mix = *m;
+    out.mix.bus = out.id;
     return true;
 }
 

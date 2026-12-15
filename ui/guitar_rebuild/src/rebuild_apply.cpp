@@ -159,6 +159,9 @@ bool add_render_track(const api::RebuildRender& r, const GuitarBus& bus, const s
     at.channels = bus.render_channels;
     at.playlist = reserve_id();
     at.playlist_name = r.track_name;
+    // The model wants an input per channel; the track plays a file, so which
+    // ones is immaterial.
+    for (std::uint16_t c = 0; c < bus.render_channels; ++c) at.mix.input.push_back(c);
     out.push_back(at);
 
     model::AddSource src;
@@ -183,6 +186,11 @@ bool add_render_track(const api::RebuildRender& r, const GuitarBus& bus, const s
     route.strip = track;
     route.output = bus.output;
     out.push_back(route);
+
+    model::SetBusMix mute{bus.mix};
+    mute.mix.bus = bus.id;
+    mute.mix.mute = true;
+    out.push_back(mute);
     return true;
 }
 

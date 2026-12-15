@@ -159,6 +159,9 @@ int a_render_becomes_a_new_track_feeding_the_layers() {
     CHECK(sends.size() == 2 && sends[0]->strip == tracks[0]->track && sends[1]->strip == tracks[0]->track);
     CHECK(sends[0]->slot == 0 && sends[1]->slot == 1);
     CHECK(all<model::AddInsert>(ops).size() == 5);   // layers only: no bells added over the render
+    CHECK(tracks[0]->mix.input.size() == 2);
+    const auto mutes = all<model::SetBusMix>(ops);   // the bus is kept, muted under the match
+    CHECK(mutes.size() == 1 && mutes[0]->mix.bus == few.id && mutes[0]->mix.mute);
     GuitarBus unread = bus();
     unread.render_frames = 0;   // the file could not be read: refused, never a silent missing region
     CHECK(!build_rebuild_members(p, unread, res, [&next] { return next++; }, ops, why));
