@@ -283,6 +283,12 @@ add_executable(test_api_agent_destructive_edits tests/test_agent_destructive_edi
 target_link_libraries(test_api_agent_destructive_edits PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_destructive_edits COMMAND test_api_agent_destructive_edits)
 
+# ADR-0380: Full from the first call for the launch token, held file acts,
+# the commit's removed list, MIDI never.
+add_executable(test_api_agent_full_default tests/test_agent_full_default.cpp)
+target_link_libraries(test_api_agent_full_default PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_agent_full_default COMMAND test_api_agent_full_default)
+
 # ssp/1's public schemas against their examples and the policy (ADR-0337).
 # Test only: the schemas are JSON, read with common/json.
 add_executable(test_api_ssp_schemas tests/test_ssp_schemas.cpp)

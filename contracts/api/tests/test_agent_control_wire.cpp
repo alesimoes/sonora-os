@@ -32,7 +32,7 @@ bool mentions(const std::string& text, const std::string& what) {
 }
 
 void commands_and_version() {
-    CHECK(kProtocolVersion == 124);
+    CHECK(kProtocolVersion == 125);
     CHECK(std::string(kCapabilityAgentControl) == "agent.control");
     for (const char* c : {kCommandAgentBegin, kCommandAgentRead, kCommandAgentApply,
                           kCommandAgentDiff, kCommandAgentMeasure, kCommandAgentNote,
@@ -108,20 +108,20 @@ void full_coverage_round_trips() {
           sonora::find_command(kCommandAgentCommand)->takes_argument &&
           sonora::is_engine_command(kCommandAgentCommand));
 
-    // A Careful begin is a 110 begin, byte for byte; the profile line is
-    // optional on the way in.
+    // 125 (ADR-0380): a begin that names no profile requests Full; Careful
+    // is written, so a caller that asks Careful keeps it on the wire.
     AgentBegin careful{"0123456789abcdef0123456789abcdef", "mix", AgentMode::Auto, AgentJob::Mix};
     CHECK(careful.profile == AgentProfile::Careful);
     const std::string text110 = "token\t0123456789abcdef0123456789abcdef\nintent\tmix\nmode\tauto"
                                 "\njob\tmix";
-    CHECK(encode_agent_begin(careful) == text110);
+    CHECK(encode_agent_begin(careful) == text110 + "\nprofile\tcareful");
     AgentBegin back;
-    CHECK(decode_agent_begin(text110, back, why) && back == careful);
     CHECK(decode_agent_begin(text110 + "\nprofile\tcareful", back, why) && back == careful);
     AgentBegin full = careful;
     full.profile = AgentProfile::Full;
-    CHECK(mentions(encode_agent_begin(full), "profile\tfull"));
-    CHECK(decode_agent_begin(encode_agent_begin(full), back, why) && back == full);
+    CHECK(encode_agent_begin(full) == text110);
+    CHECK(decode_agent_begin(text110, back, why) && back == full);
+    CHECK(decode_agent_begin(text110 + "\nprofile\tfull", back, why) && back == full);
     CHECK(!decode_agent_begin(text110 + "\nprofile\troot", back, why) &&
           mentions(why, "careful or full"));
     CHECK(!decode_agent_begin(text110 + "\nprofile\tfull\nprofile\tfull", back, why) &&

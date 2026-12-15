@@ -164,6 +164,7 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     staged_ = base_;
     members_.clear();
     diff_.clear();
+    removed_.clear();
     created_.clear();
     usage_ = {};
     measured_ = false;
@@ -197,8 +198,12 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
         return false;
     }
     const bool allowed = check_agent_command(profile_, mode_, c.tool, c.command, recording_, text);
-    const bool hold = !allowed && text.compare(0, std::char_traits<char>::length(kAgentDestructive),
-                                               kAgentDestructive) == 0;
+    bool hold = !allowed && text.compare(0, std::char_traits<char>::length(kAgentDestructive),
+                                         kAgentDestructive) == 0;
+    if (allowed && agent_file_act_held(c.command, cfg_.overwrites.count(c.command) != 0)) {
+        text = std::string(kAgentDestructive) + ": " + c.command + " cannot be undone";
+        hold = true;
+    }
     if (!allowed && !hold) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
@@ -325,6 +330,7 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
     std::vector<std::string> lines;
     std::set<model::Id> made;
     bool destructive = false;
+    std::vector<std::string> removing;
     for (const std::string& bytes : a.members) {
         model::Operation op;
         std::string why;
@@ -340,6 +346,7 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
         }
         work = std::move(next);
         if (agent_op_destructive(model::operation_name(op))) destructive = true;
+        if (agent_op_removes(model::operation_name(op))) removing.push_back(model::display_name(op));
         if (const model::Id id = created(op)) made.insert(id);
         lines.push_back(model::display_name(op));
         added.push_back(std::move(m));
@@ -347,6 +354,7 @@ bool FakeAgentSession::apply(const std::string& arg, std::string& text) {
     staged_ = std::move(work);
     destructive_staged_ = destructive_staged_ || destructive;
     created_.insert(made.begin(), made.end());
+    removed_.insert(removed_.end(), removing.begin(), removing.end());
     usage_.ops += static_cast<uint32_t>(added.size());
     for (auto& m : added) members_.push_back(std::move(m));
     measured_ = false;
@@ -378,6 +386,7 @@ bool FakeAgentSession::commit(const std::string& arg, std::string& text) {
         reply.changes = static_cast<uint32_t>(members_.size());
         reply.label = agent_commit_label(reply.changes);
         reply.review = true;
+        reply.removed = removed_;
         text = encode_agent_commit_reply(reply);
         return true;
     }
@@ -392,6 +401,7 @@ bool FakeAgentSession::commit_now(std::string& text) {
         reply.changes = static_cast<uint32_t>(members_.size());
         reply.label = agent_commit_label(reply.changes);
         reply.held = true;
+        reply.removed = removed_;
         text = encode_agent_commit_reply(reply);
         return true;
     }
@@ -404,6 +414,7 @@ bool FakeAgentSession::finish_commit(std::string& text) {
     AgentCommitReply reply;
     reply.changes = static_cast<uint32_t>(members_.size());
     reply.label = agent_commit_label(reply.changes);
+    reply.removed = removed_;
     if (!members_.empty()) {
         model::Compound compound;
         compound.ops = members_;
@@ -464,6 +475,7 @@ void FakeAgentSession::close() {
     held_command_ = {};
     members_.clear();
     diff_.clear();
+    removed_.clear();
     created_.clear();
 }
 

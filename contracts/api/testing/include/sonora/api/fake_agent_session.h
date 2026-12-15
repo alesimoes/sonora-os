@@ -34,9 +34,12 @@ public:
         AgentBudget budget;   // a Careful job's
         AgentBudget full_budget = agent_budget(AgentProfile::Full);
         AgentMeasure measure;   // what agent.measure answers
-        // Whether the token grants the Full profile. Never assumed (ADR-0341
-        // §1): the engine's launch configuration grants it, so a test opts in.
-        bool full_allowed = false;
+        // Whether the token grants the Full profile. ADR-0380: the launch
+        // record grants it to the token the engine issued, so a test opts out.
+        bool full_allowed = true;
+        // Catalogue ids whose target file already exists: an on_overwrite
+        // kAgentHeldFileActs act among them is held (the engine stats it).
+        std::set<std::string> overwrites;
         // agent.command's script: catalogue id -> the handler's reply
         // message. An id not here is refused as the engine refuses an
         // unknown command. Destructiveness comes from the id
@@ -114,6 +117,7 @@ private:
     model::Snapshot staged_;
     std::vector<model::Member> members_;
     std::vector<std::string> diff_;
+    std::vector<std::string> removed_;   // kAgentRemovingOps members, for the commit reply
     std::set<model::Id> created_;
     AgentUsage usage_;
     AgentState state_ = AgentState::Idle;

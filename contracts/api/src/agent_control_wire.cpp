@@ -32,13 +32,13 @@ const char* agent_profile_name(AgentProfile p) {
     return p == AgentProfile::Full ? "full" : "careful";
 }
 
-// Careful is not written, so a Careful begin is byte for byte a 110 begin.
+// Full, the default since 125 (ADR-0380), is not written.
 std::string encode_agent_begin(const AgentBegin& v) {
     Fields f{{"token", v.token},
              {"intent", v.intent},
              {"mode", agent_mode_name(v.mode)},
              {"job", agent_job_name(v.job)}};
-    if (v.profile != AgentProfile::Careful) {
+    if (v.profile != AgentProfile::Full) {
         f.emplace_back("profile", agent_profile_name(v.profile));
     }
     return join(f);
@@ -54,7 +54,7 @@ bool decode_agent_begin(const std::string& text, AgentBegin& out, std::string& w
         !k.one("intent", v.intent) || !k.one("mode", mode) || !k.one("job", job)) {
         return false;
     }
-    uint32_t m = 0, j = 0, p = 0;
+    uint32_t m = 0, j = 0, p = static_cast<uint32_t>(AgentProfile::Full);
     if (!word(mode, "auto", "review", nullptr, m)) return k.fail("mode is auto or review");
     if (!word(job, "general", "mix", "master", j)) return k.fail("job is general, mix or master");
     const std::vector<std::string> profile = k.all("profile");
@@ -212,11 +212,13 @@ bool decode_agent_commit(const std::string& text, AgentCommit& out, std::string&
 }
 
 std::string encode_agent_commit_reply(const AgentCommitReply& v) {
-    return join({{"revision", std::to_string(v.revision)},
-                 {"changes", std::to_string(v.changes)},
-                 {"label", v.label},
-                 {"held", v.held ? "1" : "0"},
-                 {"review", v.review ? "1" : "0"}});
+    Fields f{{"revision", std::to_string(v.revision)},
+             {"changes", std::to_string(v.changes)},
+             {"label", v.label},
+             {"held", v.held ? "1" : "0"},
+             {"review", v.review ? "1" : "0"}};
+    for (const std::string& r : v.removed) f.emplace_back("removed", r);
+    return join(f);
 }
 
 bool decode_agent_commit_reply(const std::string& text, AgentCommitReply& out, std::string& why) {
@@ -226,7 +228,7 @@ bool decode_agent_commit_reply(const std::string& text, AgentCommitReply& out, s
     AgentCommitReply v;
     uint32_t held = 0;
     uint32_t review = 0;
-    if (!k.only({"revision", "changes", "label", "held", "review"}) ||
+    if (!k.only({"revision", "changes", "label", "held", "review", "removed"}) ||
         !k.u64("revision", v.revision) || !k.u32("changes", v.changes) ||
         !k.one("label", v.label) || !k.u32("held", held, 1) || !k.u32("review", review, 1)) {
         return false;
@@ -237,6 +239,8 @@ bool decode_agent_commit_reply(const std::string& text, AgentCommitReply& out, s
     }
     v.held = held == 1;
     v.review = review == 1;
+    v.removed = k.all("removed");
+    if (v.removed.size() > v.changes) return k.fail("more removed lines than changes");
     out = std::move(v);
     return true;
 }

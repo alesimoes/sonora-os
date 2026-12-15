@@ -200,4 +200,18 @@ bool check_agent_commit(AgentJob job, bool measured_since_last_write, std::strin
     return false;
 }
 
+bool agent_file_act_held(const std::string& command, bool overwrites_existing_file) {
+    for (const AgentHeldFileAct& a : kAgentHeldFileActs) {
+        if (command == a.command) return !a.on_overwrite || overwrites_existing_file;
+    }
+    return false;
+}
+
+bool agent_op_removes(const std::string& op) {
+    for (const char* o : kAgentRemovingOps) {
+        if (op == o) return true;
+    }
+    return false;
+}
+
 }  // namespace sonora::api

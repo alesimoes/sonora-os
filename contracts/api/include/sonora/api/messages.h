@@ -461,7 +461,12 @@ namespace sonora::api {
 //   Latch, Write and the Trim modes the engine writes the fader's movement
 //   as an offset. Session format 36. A peer of another version is refused
 //   at Hello, so an older interface never draws offsets as levels.
-constexpr uint32_t kProtocolVersion = 124;
+// 125 (ADR-0380, live agent with full parity): agent.begin requests Full
+//   unless it says `profile careful`; a commit reply lists the job's removing
+//   members (`removed`); kAgentHeldFileActs are the agent acts held for the
+//   operator. A peer of another version is refused at Hello, so no begin
+//   crosses the change of default.
+constexpr uint32_t kProtocolVersion = 125;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

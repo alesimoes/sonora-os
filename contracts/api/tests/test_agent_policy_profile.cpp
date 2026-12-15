@@ -380,19 +380,17 @@ void approval_rechecks_the_hold() {
     CHECK(fake.ran().size() == 1);
 }
 
-// A default configuration grants no Full: the token's grant is never assumed.
-void default_config_refuses_full() {
+// ADR-0380: the launch record grants Full to the token the engine issued,
+// so a default configuration admits it; Careful stays selectable.
+void default_config_grants_full() {
     model::History live(model::new_session(model::SessionSettings{}));
     FakeAgentSession::Config c;
     c.token = kToken;
-    CHECK(!c.full_allowed);
+    CHECK(c.full_allowed);
     FakeAgentSession fake(live, c);
     Job job{fake};
     std::string text;
-    CHECK(!job.begin(kFull, AgentMode::Auto, text) && mentions(text, kAgentPolicy) &&
-          mentions(text, "careful profile"));
-    CHECK(fake.state() == AgentState::Idle);
-    CHECK(job.begin(kCareful, AgentMode::Auto, text) && fake.profile() == kCareful);
+    CHECK(job.begin(kFull, AgentMode::Auto, text) && fake.profile() == kFull);
 }
 
 void token_may_withhold_full() {
@@ -413,7 +411,7 @@ int main() {
     full_admits_all_but_never();
     commands_by_profile();
     commands_cannot_launder();
-    default_config_refuses_full();
+    default_config_grants_full();
     fake_follows_the_profile();
     review_queues_destructive_commands();
     auto_holds_destructive_until_approved();

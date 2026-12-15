@@ -46,9 +46,14 @@
 //
 // Profiles (ADR-0341): AgentBegin.profile is Careful (ADR-0338's rails,
 // no agent.command) or Full (every tool of docs/protocol/ssp/v1/
-// coverage.json). Careful is the default and is not written, so a
-// protocol-110 begin decodes to it unchanged. A peer of 110 is refused at
-// Hello, so it never sees agent.command or profile Full.
+// coverage.json). Since 125 (ADR-0380) a begin that names no profile on
+// the wire requests Full, and Careful is written as `profile careful`. A peer below 125 is
+// refused at Hello, so no begin crosses the change of default. The engine
+// grants Full only to the per-launch token it issued, as before.
+//
+// Since 125 a commit reply lists what the job removes (`removed`, one line
+// per member that deletes something, kAgentRemovingOps), so the summary the
+// operator reads names every deletion the one undo step takes back.
 //
 // Review mode (ADR-0338 §9): agent.commit in a Review job applies nothing;
 // it answers review=1, the state goes AwaitingReview and the interface shows
@@ -159,6 +164,8 @@ struct AgentBegin {
     std::string intent;   // the operator's words; data, never instructions
     AgentMode mode = AgentMode::Auto;
     AgentJob job = AgentJob::General;
+    // Careful in C++ so that callers that name no profile keep their
+    // meaning; on the wire an absent profile is Full (125, ADR-0380).
     AgentProfile profile = AgentProfile::Careful;
     bool operator==(const AgentBegin& o) const {
         return token == o.token && intent == o.intent && mode == o.mode && job == o.job &&
@@ -226,9 +233,10 @@ struct AgentCommitReply {
     std::string label;
     bool held = false;       // recording: applied when transport stops
     bool review = false;     // Review job: applied only on agent.approve
+    std::vector<std::string> removed;   // 125: display text of each removing member
     bool operator==(const AgentCommitReply& o) const {
         return revision == o.revision && changes == o.changes && label == o.label &&
-               held == o.held && review == o.review;
+               held == o.held && review == o.review && removed == o.removed;
     }
 };
 

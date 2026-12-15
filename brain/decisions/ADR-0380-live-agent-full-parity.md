@@ -1,0 +1,82 @@
+# ADR-0380: live agent with full parity from the first call
+
+- Status: Proposed (draft, travels with the contract PR of plan `live-agent-full-mix`)
+- Date: 2026-12-15
+- Amends: ADR-0341 (§1 where Full is granted, §5 destructive hold), ADR-0348 (import), ADR-0379 amendment (AddSource paired with PlaceRegion)
+
+## Summary
+
+An agent holding the launch token (`SONORA_AGENT_TOKEN`) connected to an
+already-open Sonora runs the Full profile from its first call, with no window
+or approval (owner, 2026-12-15). Full means parity with the interface and
+sonora-ctl: every catalogue id, op and wire request in `coverage.json`, minus
+carriers, the owner's own commands, `app.quit`, forged takes and features
+Sonora does not have (MIDI, AAF, surround, binaural, video). What stays is not
+a permission gate: token authentication, the audit of every command, the
+ADR-0341 Full budget, one undo step per commit with deletions listed in the
+commit summary, the recording hold, and a per-act approval only for the few
+file acts undo cannot reverse.
+
+## Context
+
+Mixing live through the installed tool server hit: no `insert.add` planner;
+Careful refuses every `agent.command` (`track.delete`, bounce); Full only when
+the engine's launch record grants it, so the owner had to relaunch;
+`region.gain` refused in Careful; `session.import_audio` needs a UI browser
+and is held; catalogue commands run outside the job's undo step. The owner
+first asked for an in-app grant, then decided against any consent mechanism.
+
+## Decision
+
+1. **Full by default**: the engine's launch record grants Full to the token
+   it issues (`AgentGrant.full = true`); `AgentBegin` without a profile and
+   the tool server's default request Full. Careful stays selectable by the
+   client. No other client without the token gets agent rights (unchanged).
+2. **Undo**: every document-editing catalogue command is translated to model
+   ops and staged in the job's Compound (pattern of
+   `agent_track_commands.h`), never run through the key router. Destructive
+   ops commit without a per-act hold and are listed under "Removed" in the
+   commit summary. Supersedes ADR-0341 §5 for undoable edits.
+3. **Held file acts** (`kAgentHeldFileActs`): `session.trash.purge`, and a
+   save-as / bounce / stems that would overwrite an existing file, stay held
+   for the existing operator-only `agent.approve`/`agent.reject`. A bounce
+   to a new file runs at once.
+4. **Media**: `source.import_file {path, track|new_track, at, name}`: the
+   engine copies/converts into the session folder off the audio thread
+   (`agent_import`), mints the source and stages AddSource (+AddTrack) +
+   PlaceRegion in the job. An agent-built AddSource stays refused.
+5. **Audit and budget**: every call audited as today; ADR-0341 Full budget.
+6. **Protocol**: one bump if the wire changes (new commands' schemas, held
+   file-act flag); number reserved by the coordinator, placeholder `PROTO_TBD`
+   (main is 124).
+
+## Rationale
+
+The cost later: a consent step the owner does not want gets clicked
+through or worked around; relaunching to change profile loses the live
+session. Staging edits instead of running commands makes "one undo per
+commit" an engine property, so the safety that remains is undo, not a gate.
+Holding the few irreversible file acts keeps "never lose a take" where undo
+cannot help.
+
+## Consequences
+
+Engine: command-to-op translators for every document command (largest work),
+import staging, default Full. Tool server lists the whole catalogue. A
+compromised token now has Full; the token stays per launch and local only.
+
+## Alternatives rejected
+
+- **Owner grant inside Sonora (dialog, duration, revoke)**: rejected by the
+  owner, 2026-12-15.
+- **Relaunch with `--profile full`**: loses the live session.
+- **Per-act approval of every destructive edit** (ADR-0341 §5 as is): dozens
+  of dialogs per mix; undo covers them.
+- **Run commands then snapshot-diff into an undo step**: races with the
+  operator's edits, hides members from the checks.
+
+## Unverified
+
+Import/convert time of long WAVs on USB-stick storage during playback
+(researcher: time `agent_import` of a 10-min 96k stereo file during playback;
+dropout counter must stay 0).

@@ -122,6 +122,28 @@ inline constexpr const char* kAgentDestructiveCommands[] = {
     "edit.remove_unused_tracks",
 };
 
+// ADR-0380: the acts outside the document that no undo takes back. Each is
+// held for the operator's agent.approve / agent.reject in every profile and
+// mode; `on_overwrite` ones only when their target file already exists (the
+// engine knows, the agent does not say), so a bounce to a new file runs at
+// once. Every other document edit is staged in the job's one undo step and
+// listed under "Removed" when it deletes (kAgentRemovingOps). Append-only.
+struct AgentHeldFileAct {
+    const char* command;
+    bool on_overwrite;
+};
+inline constexpr AgentHeldFileAct kAgentHeldFileActs[] = {
+    {"session.trash.purge", false},  {"mix.bounce", true},       {"mix.stems", true},
+    {"app.save_as", true},           {"app.save_copy_in", true}, {"app.save_as_template", true},
+};
+
+// Model operations that delete something from the document: a commit reply
+// lists each (AgentCommitReply::removed). Append-only.
+inline constexpr const char* kAgentRemovingOps[] = {
+    "RemoveTrack", "RemoveInsert", "RemoveSend", "RemoveBus", "RemoveRegion",
+    "RemovePlaylist", "RemoveMarker",
+};
+
 // Model operations that can overwrite the material next to them: a region
 // placed, moved or trimmed over another covers it on the playlist (ADR-0348,
 // slice T3b). Full admits them (kAgentForbiddenOps keeps Careful out); a job
@@ -221,6 +243,11 @@ bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint3
 // from the id, never from the caller or the tool's hint, so a tool that
 // claims to be harmless cannot carry a destructive command past approval.
 bool agent_command_destructive(const std::string& command);
+// True when `command` is in kAgentHeldFileActs and, for an on_overwrite
+// act, `overwrites_existing_file`. Taken from the id, never from a tool.
+bool agent_file_act_held(const std::string& command, bool overwrites_existing_file);
+// True when `op` (model::operation_name) is in kAgentRemovingOps.
+bool agent_op_removes(const std::string& op);
 // True when `op` (model::operation_name) is in kAgentDestructiveOps: a
 // job that staged one is held for review at commit whatever its mode.
 bool agent_op_destructive(const std::string& op);

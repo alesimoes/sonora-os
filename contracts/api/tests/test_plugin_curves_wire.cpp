@@ -36,7 +36,7 @@ PluginTelemetry with_curves(std::size_t n) {
 }
 
 void version_and_cap() {
-    CHECK(kProtocolVersion == 124);
+    CHECK(kProtocolVersion == 125);
     CHECK(wire::kMaxPluginCurves == 4);
     CHECK(wire::kMaxPluginMeters == 8);
 }
