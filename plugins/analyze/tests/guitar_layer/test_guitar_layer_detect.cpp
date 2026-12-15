@@ -59,6 +59,11 @@ void quality_gate(const Fixture& f) {
     const Report rep = score(f.truth, r.notes, f.audio.rate);
     std::printf("fixture %.1f s at %.0f Hz analysed in %.2f s; %zu notes\n", double(f.audio.size()) / f.audio.rate,
                 f.audio.rate, secs, r.notes.size());
+    // Every unmatched or muted note, so a failing gate says which kind went wrong.
+    for (const auto& n : r.notes)
+        if (n.muted || n.voices.empty())
+            std::printf("  muted at %.3f s: %zu voices, root %d, confidence %.2f\n", double(n.start) / f.audio.rate,
+                        n.voices.size(), n.voices.empty() ? 0 : n.voices[0].semitone, n.confidence);
     print("single", rep.single);
     print("power", rep.power);
     print("poly", rep.poly);
