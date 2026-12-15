@@ -79,7 +79,7 @@ int test_a_pass_becomes_the_strips_edit() {
     bool found = false;
     const model::AutomationLane* l =
         strip_lane(h.current(), kBus, model::AutomationParam::Volume, found);
-    CHECK(found && l != nullptr && l->points.front().value == -6.0f);
+    CHECK(found && l != nullptr && l->points.size() >= 2 && l->points[1].value == -6.0f);
     return 0;
 }
 
