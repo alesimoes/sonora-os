@@ -78,19 +78,41 @@ void shelves_reach_target(const Fixture& f) {
     fizz_holds(layer, f.audio.rate, t.fizz_db + a.settings.fizz_tolerance_db);
 }
 
-// A reference darker than the layer: its fizz is low, so the rule cuts.
-void dark_reference_pulls_fizz_down(const Fixture& f) {
+Mono darkened(const Fixture& f, double corner_hz, int stages) {
     Mono ref = f.audio;
-    filter_in_place(ref.samples, {lowpass(3000.0, 0.7071, ref.rate), lowpass(3000.0, 0.7071, ref.rate)});
+    for (int i = 0; i < stages; ++i) filter_in_place(ref.samples, {lowpass(corner_hz, 0.7071, ref.rate)});
+    return ref;
+}
+
+// A reference darker than the layer: its fizz is low, so the rule cuts, and
+// the written render holds the ceiling in every window.
+void dark_reference_pulls_fizz_down(const Fixture& f) {
+    const Mono ref = darkened(f, 5000.0, 1);
     api::LayerAnalysis a = truth_document(f);
     a.settings.fizz_tolerance_db = 0.5;
     LayerAudio out;
     std::string error;
     CHECK(render_layer(a, f.audio, &ref, out, error));
+    if (!error.empty()) std::fprintf(stderr, "  %s\n", error.c_str());
     const Bands ref_bands = measure_bands(ref.samples, ref.rate);
     const ShapeTarget t = layer_target(measure_bands(f.audio.samples, f.audio.rate), &ref_bands, a.settings);
+    std::printf("dark reference: fizz target %.2f dB, cut %.1f dB, air %+.1f dB\n", t.fizz_db, out.shape.fizz_cut_db,
+                out.shape.air_gain_db);
     CHECK(out.shape.fizz_cut_db > 0.0);
+    CHECK(!out.samples.empty());
     fizz_holds(out.samples, f.audio.rate, t.fizz_db + a.settings.fizz_tolerance_db);
+}
+
+// A reference with nothing left in 5-9 kHz (24 dB/octave from 3 kHz) sets a
+// ceiling no cut reaches: the render is refused, never written above it.
+void unreachable_ceiling_is_refused(const Fixture& f) {
+    const Mono ref = darkened(f, 3000.0, 2);
+    api::LayerAnalysis a = truth_document(f);
+    a.settings.fizz_tolerance_db = 0.5;
+    LayerAudio out;
+    std::string error;
+    CHECK(!render_layer(a, f.audio, &ref, out, error));
+    CHECK(error.find("ceiling") != std::string::npos);
 }
 
 // A layer that is nothing but 5-9 kHz cannot meet a dark ceiling at any cut:
@@ -152,6 +174,7 @@ void reanalysis_gives_back_the_notes(const Fixture& f) {
     for (const auto& n : a.notes)
         if (!n.muted) expect.push_back({n.start, n.end, {n.voices[0].semitone}, false, Kind::Single});
     const Report rep = score(expect, r.notes, m.rate);
+    if (rep.single.recall() < 0.98 || rep.single.precision() < 0.98) print_notes(expect, r, m.rate);
     std::printf("re-analysis: recall %.3f precision %.3f (%d of %d)\n", rep.single.recall(), rep.single.precision(),
                 rep.single.hit, rep.single.truth);
     CHECK(rep.single.recall() >= 0.98);
@@ -173,6 +196,7 @@ int main() {
     const Fixture f = make_fixture(48000.0, 1);
     shelves_reach_target(f);
     dark_reference_pulls_fizz_down(f);
+    unreachable_ceiling_is_refused(f);
     fizz_over_the_ceiling_is_refused();
     level_and_determinism(f);
     muted_notes_are_silent(f);
