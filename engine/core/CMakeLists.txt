@@ -17,6 +17,7 @@ add_library(sonora_core STATIC
   src/session.cpp
   src/track_filter_hook.cpp
   src/automation_apply.cpp
+  src/automation_fader.cpp
   src/monitor_tap.cpp
   src/edge_ramp.cpp
   src/path_sink.cpp

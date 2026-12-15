@@ -13,6 +13,7 @@
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/musical_map.h"
 #include "sonora/plan_demand.h"
+#include "plan_builder_lanes.h"
 #include "plan_builder_regions.h"
 #include "plan_builder_width.h"
 
@@ -29,24 +30,6 @@ static_assert(static_cast<uint8_t>(model::FadeShape::Linear) ==
               static_cast<uint8_t>(model::FadeShape::SCurve) ==
                   static_cast<uint8_t>(FadeCurve::SCurve),
               "the builder casts one to the other");
-
-float lane_value(float v, const LaneTarget& t) { return std::min(std::max(v, t.min), t.max); }
-
-// A lane on a stepped parameter (ADR-0027 §5, #250 review) holds each
-// point's value until the next point's frame, then steps: auto_lane_value
-// reads two points at one frame as a step, so a hold is one more point, at
-// the next point's frame with the value before it. Interpolated, a ramp
-// from choice 0 to 3 would walk the plugin through 1 and 2. Points that
-// already form a step, or keep the value, need none.
-bool needs_hold(const model::AutomationPoint& a, const model::AutomationPoint& b, const LaneTarget& t) {
-    return t.stepped && b.at > a.at && lane_value(a.value, t) != lane_value(b.value, t);
-}
-
-std::size_t plan_points(const model::AutomationLane& l, const LaneTarget& t) {
-    std::size_t n = l.points.size();
-    for (std::size_t i = 1; i < l.points.size(); ++i) n += needs_hold(l.points[i - 1], l.points[i], t) ? 1 : 0;
-    return n;
-}
 
 // An unbound strip whose last chain's host still plays (TailResolver) gets a
 // chain node all the same, with no channel: the tail.
@@ -326,62 +309,12 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
     // moves tracks between engine tracks (ADR-0023 §4).
     sizes.track_mix = limits.engine_tracks;
     sizes.send_mix = limits.engine_tracks * kStripSendSlots;
-    // Each track's volume (an offset on its fader, ADR-0373) and pan lanes
-    // (ADR-0027 §2), copied whole: the plan stays one allocation the audio
-    // thread only reads.
-    const auto lane_of = [](const model::TrackEdit& t, uint32_t k) {
-        return t.lane(k == kAutoVolume ? model::AutomationParam::Volume
-                                       : model::AutomationParam::Pan);
-    };
-    std::size_t auto_total = 0;
-    for (std::size_t ti = 0; ti < tracks.size(); ++ti) {
-        for (uint32_t k = 0; k < kAutoParams; ++k) {
-            if (const model::AutomationLane* l = lane_of(*tracks[ti], k)) {
-                auto_total += l->points.size();
-            }
-        }
-    }
-    // Plugin lanes (ADR-0027 §5), grouped by track in display order as the
-    // chain nodes are laid out. Only a chain whose node will name a store
-    // takes changes; an unbound or silent one would never play its lanes.
-    struct PluginLane {
-        LaneTarget target;
-        const model::AutomationLane* lane;
-    };
-    std::vector<PluginLane> plugin_lanes;
-    std::vector<uint32_t> lanes_first(limits.engine_tracks, 0);
-    std::vector<uint32_t> lanes_count(limits.engine_tracks, 0);
-    for (std::size_t ti = 0; lanes && ti < tracks.size(); ++ti) {
-        const ChainBinding& b = bindings[ti];
-        const bool bound = b.active && b.channel_slot != kNoChannelSlot &&
-                           b.channel_slot != kSilentChannelSlot && b.node_state != kNoNodeState &&
-                           b.param_store != kNoParamStore;
-        if (!bound) continue;
-        lanes_first[ti] = static_cast<uint32_t>(plugin_lanes.size());
-        for (const auto& lp : tracks[ti]->automation) {
-            if (lp->param != model::AutomationParam::Plugin || lp->points.empty()) continue;
-            // The model refuses non-finite values, so one here is a broken
-            // document. A NaN passes the clamp below unchanged and would
-            // reach the host as a parameter value: the lane is left out, as
-            // a key that resolves to nothing is, and the rest still plays.
-            const bool finite = std::all_of(lp->points.begin(), lp->points.end(),
-                                            [](const model::AutomationPoint& p) {
-                                                return std::isfinite(p.value);
-                                            });
-            if (!finite) continue;
-            LaneTarget target;
-            if (!lanes(*tracks[ti], lp->insert, lp->key, target)) continue;
-            plugin_lanes.push_back(PluginLane{target, lp.get()});
-            auto_total += plan_points(*lp, target);
-        }
-        lanes_count[ti] = static_cast<uint32_t>(plugin_lanes.size()) - lanes_first[ti];
-    }
-    if (plugin_lanes.size() > limits.max_plugin_lanes) {
-        error = "the plan needs " + str(plugin_lanes.size()) + " plugin lanes; the session allows " +
-                str(limits.max_plugin_lanes) + " (limit: max_plugin_lanes)";
+    plan_lanes::TrackLanes track_lanes;
+    if (!plan_lanes::count_track_lanes(tracks, bindings, lanes, limits, track_lanes, error)) {
         return false;
     }
-    sizes.plugin_lanes = static_cast<uint32_t>(plugin_lanes.size());
+    const std::size_t auto_total = track_lanes.points;
+    sizes.plugin_lanes = static_cast<uint32_t>(track_lanes.plugin.size());
     const std::size_t gain_base = auto_total;
     sizes.auto_points = static_cast<uint32_t>(auto_total + gain_points.size());
     PlaybackPlan* plan = create_plan(sizes);
@@ -423,47 +356,11 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
         }
     }
     uint32_t auto_at = 0;
-    for (std::size_t ti = 0; ti < tracks.size(); ++ti) {
-        PlanTrack& pt = plan->tracks[ti];
-        for (uint32_t k = 0; k < kAutoParams; ++k) {
-            const model::AutomationLane* l = lane_of(*tracks[ti], k);
-            if (l == nullptr) continue;
-            pt.auto_first[k] = auto_at;
-            pt.auto_count[k] = static_cast<uint32_t>(l->points.size());
-            for (const model::AutomationPoint& p : l->points) {
-                plan->auto_points[auto_at++] = PlanAutoPoint{p.at, p.value};
-            }
-        }
-    }
-    for (std::size_t li = 0; li < plugin_lanes.size(); ++li) {
-        const PluginLane& pl = plugin_lanes[li];
-        PlanPluginLane& lane = plan->plugin_lanes[li];
-        lane.instance = pl.target.instance;
-        lane.param = pl.target.param;
-        lane.first = auto_at;
-        lane.count = static_cast<uint32_t>(plan_points(*pl.lane, pl.target));
-        const auto& points = pl.lane->points;
-        for (std::size_t i = 0; i < points.size(); ++i) {
-            if (i > 0 && needs_hold(points[i - 1], points[i], pl.target)) {
-                plan->auto_points[auto_at++] = PlanAutoPoint{points[i].at, lane_value(points[i - 1].value, pl.target)};
-            }
-            plan->auto_points[auto_at++] = PlanAutoPoint{points[i].at, lane_value(points[i].value, pl.target)};
-        }
-    }
+    plan_lanes::copy_track_lanes(tracks, track_lanes, *plan, auto_at);
     std::copy(gain_points.begin(), gain_points.end(), plan->auto_points + gain_base);
     layout_mix_graph(*plan, bindings.data(), mix);
     apply_chain_widths(*plan, bindings);
-    for (uint32_t ni = 0; ni < plan->node_count; ++ni) {
-        PlanNode& n = plan->nodes[ni];
-        if (n.kind != NodeKind::InsertChain || n.strip != ChainStrip::Track ||
-            n.param_store == kNoParamStore) {
-            continue;
-        }
-        const uint32_t t = plan->tracks[n.track].engine_track;
-        if (t >= limits.engine_tracks) continue;
-        n.first_plugin_lane = lanes_first[t];
-        n.plugin_lane_count = lanes_count[t];
-    }
+    plan_lanes::bind_plugin_lanes(*plan, track_lanes, limits.engine_tracks);
     KeyEdgeResult keyed;
     if (!add_key_edges(*plan, keys, keyed, error)) {
         destroy_plan(plan);

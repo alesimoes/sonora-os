@@ -33,6 +33,7 @@ add_library(sonora_control STATIC
   src/engine_control_in_process.cpp
   src/control_socket_server.cpp
   src/plan_builder.cpp
+  src/plan_builder_lanes.cpp
   src/plan_builder_convert.cpp
   src/plan_builder_regions.cpp
   src/plan_builder_width.cpp
