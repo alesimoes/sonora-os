@@ -27,6 +27,8 @@ ui/qt -> assistant
 ui/qt -> plugins/analyze
 common/audiofile -> common/platform
 common/dsp -> common/base
+# Spectral match (ADR-0379 §5): the per-bin matching filter, neutral, on the FFT.
+common/spectral_match -> common/dsp
 common/groove -> common/model
 common/launch -> common/base
 common/model -> common/base

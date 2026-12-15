@@ -243,7 +243,8 @@ Bells Solver::refit(const Bells& bells, const Round& at) const {
     double wsum = 0.0, mean = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
         if (tf_.hz[i] < kFineCorrectLowHz) continue;
-        const double w = std::pow(10.0, cf_.db[i] / 10.0);
+        // db is the mean power per FFT line; a band holds a number of lines proportional to its frequency.
+        const double w = std::pow(10.0, cf_.db[i] / 10.0) * tf_.hz[i];
         wsum += w;
         mean += w * desired[i];
     }
