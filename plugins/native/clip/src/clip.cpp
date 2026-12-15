@@ -162,11 +162,15 @@ private:
                 const std::uint32_t i = k * factor_ + j;
                 if (linked) {
                     const double m = std::fmax(std::fabs(x[0][i]), std::fabs(x[1][i]));
-                    const double g = m > 1e-12 ? clip_curve::curve(n, m) / m : 1.0;
+                    const double rr = link_adaa_.tick(n, m);
+                    const double g = m > 1e-12 ? 1.0 + rr / m : 1.0;
                     x[0][i] *= g;
                     x[1][i] *= g;
                 } else {
-                    for (std::uint32_t c = 0; c < chs; ++c) x[c][i] = clip_curve::curve(n, x[c][i]);
+                    // ADAA of the residual at the oversampled rate too: the
+                    // knee's harmonics past the oversampled Nyquist fold back
+                    // otherwise (measured floor -47 dBc at 2x without it).
+                    for (std::uint32_t c = 0; c < chs; ++c) x[c][i] += adaa_[c].tick(n, x[c][i]);
                 }
             }
         }
