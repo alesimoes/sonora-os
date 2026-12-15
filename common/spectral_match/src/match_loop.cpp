@@ -109,10 +109,23 @@ PassResult update_curve(GainCurve& g, const std::vector<double>& target_power, c
     }
     r.within = r.max_error_db <= s.tolerance_db;
     if (r.within) return r;  // done: the curve that got here stays as it is
+    // The update moves shape, never level: its mean over the lines that can still
+    // move is taken out. Otherwise a band asking past +12 dB is "reached" by the
+    // whole curve sinking under it, the cap is never seen, and the level the
+    // caller holds (loudness) is undone every pass.
+    std::vector<double> inc(kBins, 0.0);
+    double isum = 0.0;
+    std::size_t in = 0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
         if (!mask.live[k]) continue;
-        g.gain_db[k] += static_cast<float>(s.step * (t[k] - m[k] - offset));
+        const double d = s.step * (t[k] - m[k] - offset);
+        const double moved = std::min(kMaxGainDb, std::max(kMinGainDb, double(g.gain_db[k]) + d)) - double(g.gain_db[k]);
+        inc[k] = d;
+        if (std::fabs(moved - d) < 1e-9) isum += d, ++in;
     }
+    const double shift = in > 0 ? isum / double(in) : 0.0;
+    for (std::size_t k = mask.lo; k <= mask.hi; ++k)
+        if (mask.live[k]) g.gain_db[k] += static_cast<float>(inc[k] - shift);
     r.clamped = clamp_curve(g);
     hold_unmatched(g, mask);
     return r;
