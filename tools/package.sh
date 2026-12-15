@@ -75,5 +75,7 @@ mkdir -p "$DIST"
 (cd "$BUILD" && cpack -B "$DIST")
 rm -rf "$DIST/_CPack_Packages"
 (cd "$DIST" && sha256sum sonora_*.deb sonora_*.tar.gz > SHA256SUMS && cat SHA256SUMS)
-dpkg-deb --info "$DIST"/sonora_*.deb | head -20
-echo "package: done, files in $DIST. Install: sudo apt install $DIST/sonora_*.deb"
+# Older packages stay in the dist dir; info and the install hint name the newest one only.
+NEWEST="$(cd "$DIST" && ls -t sonora_*.deb | head -1)"
+dpkg-deb --info "$DIST/$NEWEST" | head -20
+echo "package: done, files in $DIST. Install: sudo apt install $DIST/$NEWEST"
