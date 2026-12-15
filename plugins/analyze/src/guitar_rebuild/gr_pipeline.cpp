@@ -86,7 +86,6 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     // index of the curve actually asked for, never a looser one than the reference's.
     api::RebuildMeasure judged = target;
     judged.mud_index_db = std::max(target.mud_index_db, asked_mud_db(asked, cur_fine, cur.m.mud_index_db));
-    std::fprintf(stderr, "  mud: guitar %.2f reference %.2f asked-curve %.2f\n", cur.m.mud_index_db, target.mud_index_db, judged.mud_index_db);
     p.target = with_curve(judged, at_loudness_of(asked, cur_fine));
     p.tolerance_db = opt.match.tolerance_db;
 
@@ -99,7 +98,6 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     MatchSettings ms = opt.match;
     ms.mud_limit_db = judged.mud_index_db + 0.9;  // the contract allows +1
     ms.harsh_limit_db = target.harsh_index_db + 0.9;
-    ms.harsh_limit_db = target.harsh_index_db + 0.9;
     if (!run_match(excerpt, p.layers, dev, ms, match, cancelled, error)) return false;
     if (cancelled) return true;
     out.gain = match.gain;
@@ -111,7 +109,6 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     if (!measure_signal(match.result, after, error) || !measure_fine(match.result, false, after_fine, error)) return false;
     after_fine = smooth_curve(after_fine);
     p.predicted.measure = with_curve(after.m, after_fine);
-    std::fprintf(stderr, "  mud after filter %.2f (limit %.2f), harsh %.2f (target %.2f)\n", after.m.mud_index_db, judged.mud_index_db + 1.0, after.m.harsh_index_db, target.harsh_index_db);
     p.predicted.loudness_delta_lu = after.lufs - cur.lufs;
     p.predicted.low_mono_correlation = after.low_mono_correlation;
     p.predicted.iterations = static_cast<unsigned>(match.passes);
