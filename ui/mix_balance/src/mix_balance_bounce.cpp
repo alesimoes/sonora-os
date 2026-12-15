@@ -81,6 +81,7 @@ void BounceTrackRenderer::send_next() {
     }
     awaiting_ = seq;
     in_flight_ = true;
+    silent_polls_ = 0;
 }
 
 void BounceTrackRenderer::end(Status s, const std::string& error) {
@@ -91,6 +92,10 @@ void BounceTrackRenderer::end(Status s, const std::string& error) {
 }
 
 TrackRenderer::Status BounceTrackRenderer::poll(std::map<std::string, std::string>& files, std::string& error) {
+    if (status_ == Status::Running && in_flight_ && ++silent_polls_ > link_.max_silent_polls) {
+        if (link_.cancel) link_.cancel();   // a late answer is no longer anyone's
+        end(Status::Failed, std::string(kCannot) + "the engine stopped reporting the render");
+    }
     // Sent from here, not from on_bounce(): that runs inside the host's read
     // of the engine's events, which must not send while it reads.
     if (status_ == Status::Running && !in_flight_ && next_ < ids_.size()) send_next();
@@ -117,6 +122,7 @@ void BounceTrackRenderer::progress(int& done, int& total) const {
 bool BounceTrackRenderer::on_reply(std::uint64_t seq, bool ok, const std::string& message) {
     if (!in_flight_ || seq == 0 || seq != awaiting_) return false;
     awaiting_ = 0;
+    silent_polls_ = 0;
     // Refused at once (recording, another export, a muted track): no event follows.
     if (!ok) end(Status::Failed, kCannot + message);
     return true;
@@ -134,6 +140,7 @@ std::string BounceTrackRenderer::path_of(const std::string& text) const {
 
 bool BounceTrackRenderer::on_bounce(api::BounceState state, const std::string& text) {
     if (!in_flight_) return false;
+    silent_polls_ = 0;
     if (static_cast<std::uint32_t>(state) > api::kLastBounceState) return true;
     switch (state) {
         case api::BounceState::Running: return true;

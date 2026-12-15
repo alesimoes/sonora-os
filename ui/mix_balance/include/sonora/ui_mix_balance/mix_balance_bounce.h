@@ -36,6 +36,10 @@ struct BounceLink {
     std::function<std::string()> session_folder;  // the engine's, for a relative path
     std::function<bool()> export_running;         // a bounce of the operator's is under way
     std::function<bool(const std::string& path)> remove;  // a scratch file; null: std::remove
+    // Polls in a row with a render in flight and no word from the engine,
+    // after which it is taken as lost. The engine says Running every 1 %, so
+    // at the windows' 100 ms poll this is minutes of silence, not a slow render.
+    std::uint32_t max_silent_polls = 3000;
     // The mix.bounce argument for one id; null: prefader_argument. Guitar
     // Rebuild renders a whole bus this way (ADR-0379 §6).
     std::function<std::string(const std::string& id)> argument;
@@ -61,6 +65,9 @@ public:
     // A Bounce event; true when it is this renderer's (kept from the Bounce window).
     bool on_bounce(api::BounceState state, const std::string& text);
 
+    // A render is under way: started, not yet ended.
+    bool busy() const { return status_ == Status::Running && (in_flight_ || next_ < ids_.size()); }
+
     // The files rendered so far, absolute.
     const std::vector<std::string>& rendered() const { return rendered_; }
 
@@ -77,6 +84,7 @@ private:
     std::uint64_t awaiting_ = 0;
     bool in_flight_ = false;
     bool cancel_asked_ = false;
+    std::uint32_t silent_polls_ = 0;
     Status status_ = Status::Running;
     std::string error_;
 };

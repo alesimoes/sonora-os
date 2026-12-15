@@ -40,6 +40,8 @@ public:
 private:
     ui_mix_balance::BounceLink link();
     std::unique_ptr<ui_mix_balance::TrackRenderer> own(ui_mix_balance::BounceLink l);
+    // One renderer hears the engine at a time: a second while one renders is refused.
+    bool rendering(std::string& why) const;
 
     ControlAdapter& engine_;
     ShellModel& shell_;

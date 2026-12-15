@@ -76,7 +76,15 @@ ui_mix_balance::BounceLink MixBalanceBounceHost::link() {
     return l;
 }
 
+bool MixBalanceBounceHost::rendering(std::string& why) const {
+    const auto r = active_.lock();
+    if (!r || !r->busy()) return false;
+    why = "Another window is rendering through the engine; try again when it has finished.";
+    return true;
+}
+
 std::unique_ptr<TrackRenderer> MixBalanceBounceHost::make(std::string& why) {
+    if (rendering(why)) return nullptr;
     const auto& caps = engine_.info().capabilities;
     if (std::find(caps.begin(), caps.end(), api::kCapabilityBouncePreFader) == caps.end()) {
         why = "This engine cannot render a track before its fader, so Mix Balance cannot measure the tracks; "
@@ -93,6 +101,7 @@ std::unique_ptr<TrackRenderer> MixBalanceBounceHost::own(ui_mix_balance::BounceL
 }
 
 std::unique_ptr<TrackRenderer> MixBalanceBounceHost::make_bus(std::string& why) {
+    if (rendering(why)) return nullptr;
     const auto& caps = engine_.info().capabilities;
     if (std::find(caps.begin(), caps.end(), api::kCapabilityBounceSource) == caps.end()) {
         why = "This engine cannot render one bus on its own; update the engine.";

@@ -200,9 +200,30 @@ int test_the_window_counts_the_tracks() {
     return 0;
 }
 
+// An engine that goes quiet mid-render does not hold the window for ever:
+// every word from it restarts the count; silence past the bound fails the run
+// and asks the engine to stop.
+int test_a_silent_engine_ends_the_run() {
+    FakeEngine e;
+    BounceLink l = e.link();
+    l.max_silent_polls = 3;
+    BounceTrackRenderer r(l);
+    std::map<std::string, std::string> files;
+    std::string error;
+    CHECK(r.start({"3"}, error) && r.busy());
+    CHECK(r.on_reply(101, true, ""));
+    for (int i = 0; i < 3; ++i) CHECK(status(r, files, error) == TrackRenderer::Status::Running);
+    CHECK(r.on_bounce(api::BounceState::Running, ""));   // progress: the count starts again
+    for (int i = 0; i < 3; ++i) CHECK(status(r, files, error) == TrackRenderer::Status::Running);
+    CHECK(status(r, files, error) == TrackRenderer::Status::Failed);
+    CHECK(error.find("stopped reporting") != std::string::npos && e.cancels == 1 && !r.busy());
+    return 0;
+}
+
 }  // namespace
 
 int main() {
+    if (test_a_silent_engine_ends_the_run()) return 1;
     if (test_the_argument_is_one_track_before_its_fader()) return 1;
     if (test_each_track_in_turn_then_done()) return 1;
     if (test_a_refusal_ends_the_run_with_its_words()) return 1;
