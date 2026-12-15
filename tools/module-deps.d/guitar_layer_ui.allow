@@ -1,0 +1,9 @@
+# AS Guitar Layer window (ADR-0381): its Qt-free half reads the contract's
+# document, builds the placing members on common/model, runs the analyser
+# through common/platform and reuses Guitar Rebuild's bus-render seam; ui/qt
+# hosts the window.
+ui/guitar_layer -> contracts/api
+ui/guitar_layer -> common/model
+ui/guitar_layer -> common/platform
+ui/guitar_layer -> ui/guitar_rebuild
+ui/qt -> ui/guitar_layer
