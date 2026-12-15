@@ -18,6 +18,29 @@ struct Block {
     v3_audio_bus_buffers out_bus{};
     Changes out_changes{&kChangesVt, nullptr, 0};
 
+    // --burst-tone: the continuous tone drive() set up (gain 0 = the default
+    // burst). The phase moves on by a block before each run after the first.
+    float tone_gain = 0.0f;
+    double tone_phase = 0.0;
+    bool tone_fresh = false;
+    void fill_tone() {
+        constexpr double kTwoPi = 6.283185307179586;
+        for (std::size_t c = 0; c < in.size(); ++c) {
+            const float g = c & 1 ? -kOddChannel * tone_gain : tone_gain;
+            for (std::size_t i = 0; i < in[c].size(); ++i)
+                in[c][i] = g * static_cast<float>(std::sin(kTwoPi * g_burst_tone_hz * (tone_phase + static_cast<double>(i)) / 48000.0));
+        }
+    }
+    void step_tone() {
+        if (tone_gain == 0.0f) return;
+        if (tone_fresh) {
+            tone_fresh = false;
+            return;
+        }
+        tone_phase += static_cast<double>(in.empty() ? 0 : in[0].size());
+        fill_tone();
+    }
+
     // The odd channels are inverted, so a swapped or summed pair shows, and
     // at half the level, so the pair's sum is not silence: with equal levels
     // a processor that works on the sum of its channels (a mono amplifier
@@ -44,6 +67,7 @@ struct Block {
     Block(int32_t frames, const struct Vst3& p);
 
     v3_result run(Vst3& p, int32_t frames, Changes* params) {
+        step_tone();
         v3_process_data d{};
         d.process_mode = V3_REALTIME;
         d.symbolic_sample_size = V3_SAMPLE_32;
@@ -76,6 +100,14 @@ inline Block::Block(int32_t frames, const Vst3& p) : Block(frames, p.channels, p
 constexpr float kQuiet = 0.25f;
 constexpr float kLoud = 0.9f;
 inline void drive(Block& b, float gain) {
+    b.tone_gain = 0.0f;
+    if (g_burst_tone_hz > 0.0 && gain != 0.0f) {
+        b.tone_gain = gain;
+        b.tone_phase = 0.0;
+        b.tone_fresh = true;
+        b.fill_tone();
+        return;
+    }
     for (std::size_t c = 0; c < b.in.size(); ++c) {
         for (std::size_t i = 0; i < b.in[c].size(); ++i)
             b.in[c][i] = (c & 1 ? -Block::kOddChannel * gain : gain) * std::sin(0.01f * static_cast<float>(i));
@@ -110,6 +142,34 @@ inline bool carries_state(const std::vector<float>& kept, const std::vector<floa
     std::printf("%s: %zu of %zu value(s) differ from a fresh instance without a reset\n", what, differ,
                 fresh.size());
     return !kept.empty() && kept.size() == fresh.size() && differ > 0;
+}
+
+// The default burst is untouched without --burst-tone, and --burst-tone
+// carries its phase across blocks. Needs no bundle.
+inline int burst_selftest() {
+    int bad = 0;
+    Block b(256, 2, 2);
+    drive(b, kLoud);
+    for (std::size_t c = 0; c < 2; ++c)
+        for (std::size_t i = 0; i < 256; ++i) {
+            const float want = (c & 1 ? -Block::kOddChannel * kLoud : kLoud) * std::sin(0.01f * static_cast<float>(i));
+            bad += b.in[c][i] != want;
+        }
+    const std::vector<float> first = b.in[0];
+    b.step_tone();
+    b.step_tone();
+    bad += b.in[0] != first;  // the default burst is the same block every time
+    g_burst_tone_hz = 82.0;
+    drive(b, kLoud);
+    const float a255 = b.in[0][255];
+    b.step_tone();  // the first run uses the block as drive() left it
+    bad += b.in[0][255] != a255;
+    b.step_tone();
+    const double want0 = kLoud * std::sin(6.283185307179586 * 82.0 * 256.0 / 48000.0);
+    bad += std::fabs(b.in[0][0] - want0) > 1e-5;  // block 2 starts where block 1 ended
+    g_burst_tone_hz = 0.0;
+    if (bad != 0) std::fprintf(stderr, "burst selftest: %d mismatches\n", bad);
+    return bad == 0 ? 0 : 1;
 }
 
 // 128 blocks of 256 at 48 kHz, 0.68 s: longer than the delay's longest

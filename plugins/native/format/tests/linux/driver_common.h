@@ -58,6 +58,7 @@ constexpr int kBlocks = 64;
 // defined (bundle_driver.cpp).
 extern bool g_state_ports;
 extern bool g_memoryless;
+extern double g_burst_tone_hz;  // --burst-tone HZ, see drive() in driver_block.h
 extern std::string g_slot_id;
 extern bool g_slot_json;
 extern bool g_slot_nam;

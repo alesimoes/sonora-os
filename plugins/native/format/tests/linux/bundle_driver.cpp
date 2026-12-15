@@ -100,6 +100,13 @@ namespace bundle_driver {
 // output port beside the event input (DISTRHO_LV2_USE_EVENTS_OUT).
 bool g_state_ports = false;
 bool g_memoryless = false;  // --memoryless 1, see carries_state()
+// --burst-tone HZ: the burst and the signal after it are a continuous sine
+// of that frequency (phase carried from block to block, 48 kHz) instead of
+// the default sin(0.01 i) restarted in every block. Opt-in per plugin: AS
+// Sub's tracker never locks to a tone cut up every 256 frames, so its
+// bursts left no state for the reset proofs to see. 0 = the default burst,
+// bit for bit (the "burst" scenario holds that).
+double g_burst_tone_hz = 0.0;
 // --slot-id ID --slot-kind json: the file slot is a JSON shape (the Tonal
 // Trim target) rather than the cabinet's WAV; --scenario state then proves
 // it through the audio (lv2_state_json) instead of an impulse response.
@@ -150,6 +157,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i + 1 < argc; i += 2) {
         if (std::strcmp(argv[i], "--state") == 0) g_state_ports = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--memoryless") == 0) g_memoryless = std::atoi(argv[i + 1]) != 0;
+        else if (std::strcmp(argv[i], "--burst-tone") == 0) g_burst_tone_hz = std::atof(argv[i + 1]);
         else if (std::strcmp(argv[i], "--state-param") == 0) {
             char* eq = nullptr;
             const unsigned long index = std::strtoul(argv[i + 1], &eq, 10);
@@ -176,7 +184,8 @@ int main(int argc, char** argv) {
         else if (std::strcmp(argv[i], "--outputs") == 0) outputs = static_cast<uint32_t>(std::atoi(argv[i + 1]));
     }
     int r = 2;
-    if (vst3 != nullptr && scenario == "lazy") r = vst3_lazy(vst3);
+    if (scenario == "burst") r = burst_selftest();
+    else if (vst3 != nullptr && scenario == "lazy") r = vst3_lazy(vst3);
     else if (vst3 != nullptr && scenario == "oversize") r = vst3_oversize(vst3);
     else if (vst3 != nullptr && scenario == "threads") r = vst3_threads(vst3);
     else if (vst3 != nullptr && scenario == "late") r = vst3_late(vst3);
@@ -189,7 +198,7 @@ int main(int argc, char** argv) {
     else if (lv2 != nullptr && bundle != nullptr && scenario == "state")
         r = lv2_state(lv2, bundle, inputs, outputs, uri);
     else
-        std::fprintf(stderr, "usage: %s (--vst3 BINARY --scenario lazy|oversize|threads|late|nokey|wide|setup |"
+        std::fprintf(stderr, "usage: %s (--vst3 BINARY --scenario lazy|oversize|threads|late|nokey|wide|setup | --scenario burst (no bundle) |"
                              " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI --slot-id ID --slot-kind wav|json|nam --slot-file PATH])\n",
                      argv[0]);
     if (r == 0) std::printf("bundle_driver %s: pass\n", scenario.c_str());
