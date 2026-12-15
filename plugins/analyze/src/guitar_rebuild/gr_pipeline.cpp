@@ -43,6 +43,30 @@ double asked_mud_db(const FineCurve& asked, const FineCurve& cur, double cur_mud
     return cur_mud_db + mud(asked) - mud(cur);
 }
 
+// Cuts 200-500 Hz (tapering over a half octave each side) in `dev` and `asked`
+// until the asked curve's mud index is inside the reference's. Returns the cut.
+double correct_mud(FineCurve& asked, std::vector<double>& dev, const FineCurve& cur, double cur_mud_db, double ref_mud_db) {
+    auto weight = [](double hz) {
+        if (hz <= 140.0 || hz >= 710.0) return 0.0;
+        if (hz >= 200.0 && hz <= 500.0) return 1.0;
+        const double t = hz < 200.0 ? (hz - 140.0) / 60.0 : (710.0 - hz) / 210.0;
+        return t * t * (3.0 - 2.0 * t);
+    };
+    double cut = 0.0;
+    for (int it = 0; it < 8; ++it) {
+        const double excess = asked_mud_db(asked, cur, cur_mud_db) - (ref_mud_db + 0.4);
+        if (excess <= 0.0 || cut >= 12.0) break;
+        const double step = std::min(excess, 12.0 - cut);
+        for (std::size_t i = 0; i < dev.size(); ++i) {
+            const double d = step * weight(asked.hz[i]);
+            dev[i] -= d;
+            asked.db[i] -= d;
+        }
+        cut += step;
+    }
+    return cut;
+}
+
 api::RebuildMeasure with_curve(const api::RebuildMeasure& m, const FineCurve& c) {
     api::RebuildMeasure o = m;
     o.curve = to_api_curve(c);
@@ -78,15 +102,19 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     p.current = with_curve(cur.m, cur_fine);
     // The target curve is what the filter is asked for: the deviation, brought in
     // over 90-130 Hz (a step at 150 Hz is one no filter can follow), on the guitar.
-    const std::vector<double> dev = fine_deviation(target_fine, cur_fine);
+    std::vector<double> dev_mut = fine_deviation(target_fine, cur_fine);
     FineCurve asked = cur_fine;
-    for (std::size_t i = 0; i < dev.size(); ++i) asked.db[i] += dev[i];
-    // The reference's mud index is out of reach when a region target was held to 6 dB
-    // of the guitar's (a note says so); the target the match is judged on is then the
-    // index of the curve actually asked for, never a looser one than the reference's.
-    api::RebuildMeasure judged = target;
-    judged.mud_index_db = std::max(target.mud_index_db, asked_mud_db(asked, cur_fine, cur.m.mud_index_db));
-    p.target = with_curve(judged, at_loudness_of(asked, cur_fine));
+    for (std::size_t i = 0; i < dev_mut.size(); ++i) asked.db[i] += dev_mut[i];
+    // Mud stays judged against the reference (plan: mud <= reference + 1 dB). Where the
+    // asked curve would leave it higher (a region target held to 6 dB, the 90-130 Hz
+    // taper, smoothing), the solver cuts 200-500 Hz further until the curve reaches it.
+    const double mud_cut_db = correct_mud(asked, dev_mut, cur_fine, cur.m.mud_index_db, target.mud_index_db);
+    p.target = with_curve(target, at_loudness_of(asked, cur_fine));
+    if (mud_cut_db > 0.0 && p.notes.size() < api::kMaxRebuildNotes) {
+        char buf[150];
+        std::snprintf(buf, sizeof buf, "200-500 Hz is cut %.1f dB past the reference curve so the mud index stays within the reference's", mud_cut_db);
+        p.notes.push_back(buf);
+    }
     p.tolerance_db = opt.match.tolerance_db;
 
     SendSolution sends;
@@ -96,7 +124,8 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
 
     MatchOutcome match;
     MatchSettings ms = opt.match;
-    ms.mud_limit_db = judged.mud_index_db + 0.9;  // the contract allows +1
+    const std::vector<double>& dev = dev_mut;
+    ms.mud_limit_db = target.mud_index_db + 0.9;  // the contract allows +1
     ms.harsh_limit_db = target.harsh_index_db + 0.9;
     if (!run_match(excerpt, p.layers, dev, ms, match, cancelled, error)) return false;
     if (cancelled) return true;

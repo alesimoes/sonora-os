@@ -5,6 +5,7 @@
 #include <filesystem>
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
 #include <fstream>
 
 #include "sonora/spectral_match/sidecar.h"
@@ -68,9 +69,24 @@ bool write_render(const std::string& session_dir, const std::string& bus_name, c
         return false;
     }
     const std::string base = clean_stem(bus_name) + " match";
+    // The WAV name is claimed with "wbx" (create, fail if it exists), so two runs cannot
+    // pick the same stem between a check and a write; the writer then fills the file.
     std::string stem = base;
-    for (int n = 2; fs::exists(dir / (stem + ".wav")) || fs::exists(dir / (stem + ".spectral.f32")) || fs::exists(dir / (stem + ".spectral.json")); ++n)
+    for (int n = 2;; ++n) {
+        const bool others = fs::exists(dir / (stem + ".spectral.f32")) || fs::exists(dir / (stem + ".spectral.json"));
+        if (!others) {
+            std::FILE* claim = std::fopen((dir / (stem + ".wav")).string().c_str(), "wbx");
+            if (claim) {
+                std::fclose(claim);
+                break;
+            }
+        }
+        if (n > 9999) {
+            error = dir.string() + ": no free name for the matched file";
+            return false;
+        }
         stem = base + " " + std::to_string(n);
+    }
 
     api::RebuildRender& rr = r.proposal.render;
     rr.track_name = kTrackName;
