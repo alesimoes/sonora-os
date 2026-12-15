@@ -59,7 +59,12 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     const api::RebuildMeasure target = target_from_reference(ref, cur, p.notes);
     const FineCurve target_fine = fine_target(ref_fine, cur_fine);
     p.current = with_curve(cur.m, cur_fine);
-    p.target = with_curve(target, at_loudness_of(target_fine, cur_fine));
+    // The target curve is what the filter is asked for: the deviation, brought in
+    // over 90-130 Hz (a step at 150 Hz is one no filter can follow), on the guitar.
+    const std::vector<double> dev = fine_deviation(target_fine, cur_fine);
+    FineCurve asked = cur_fine;
+    for (std::size_t i = 0; i < dev.size(); ++i) asked.db[i] += dev[i];
+    p.target = with_curve(target, at_loudness_of(asked, cur_fine));
     p.tolerance_db = opt.match.tolerance_db;
 
     SendSolution sends;
@@ -68,7 +73,7 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     p.layers = sends.layers;
 
     MatchOutcome match;
-    if (!run_match(excerpt, p.layers, fine_deviation(target_fine, cur_fine), opt.match, match, cancelled, error)) return false;
+    if (!run_match(excerpt, p.layers, dev, opt.match, match, cancelled, error)) return false;
     if (cancelled) return true;
     out.gain = match.gain;
     out.phase = opt.match.phase;
