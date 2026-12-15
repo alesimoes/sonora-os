@@ -100,6 +100,8 @@ bool write_render(const std::string& session_dir, const std::string& bus_name, c
     sc.passes = static_cast<int>(r.proposal.predicted.iterations);
     sc.within_tolerance = r.proposal.predicted.stop == api::RebuildStop::WithinTolerance;
     sc.clamped_bins = r.clamped_bins;
+    sc.capped = r.capped;
+    sc.floor_runs = r.floor_runs;
     sc.sample_rate = r.matched.rate;
     double worst = 0.0;
     for (std::size_t i = 0; i < r.proposal.target.curve.db.size(); ++i)

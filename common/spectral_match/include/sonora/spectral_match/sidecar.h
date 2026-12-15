@@ -8,9 +8,12 @@
 #pragma once
 
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "sonora/spectral_match/filter_design.h"
 #include "sonora/spectral_match/gain_curve.h"
+#include "sonora/spectral_match/match_loop.h"
 
 namespace sonora::spectral_match {
 
@@ -24,15 +27,26 @@ struct Sidecar {
     std::string reference_name;   // as given, a file name
     Phase phase = Phase::Minimum;
     double tolerance_db = 1.5;
-    double residual_db = 0.0;     // largest error left, 80 Hz-10 kHz
+    double residual_db = 0.0;     // largest error left on the proposal's curve grid (80 Hz-10 kHz)
     int passes = 0;               // at most kMaxPasses
     bool within_tolerance = false;
     std::size_t clamped_bins = 0;
     double sample_rate = 48000.0;
     std::uint32_t fft_size = kFftSize;
+    // Schema 2 (owner, 2026-12-15): the range the loop matched, the floor under
+    // which a line was left flat, every line the -24..+12 dB range could not
+    // give (asked and held gain; what the source cannot give) and the runs left
+    // flat for want of signal.
+    double match_low_hz = kMatchLowHz;
+    double match_high_hz = kMatchHighHz;
+    double floor_db = kSourceFloorDb;
+    std::vector<CappedLine> capped;
+    std::vector<std::pair<double, double>> floor_runs;
 };
 
-// {"schema":"sonora.spectral_match/1", ...}, numbers as "%.17g" in the C
+// {"schema":"sonora.spectral_match/2", ...}, the per-line lists as parallel
+// number arrays ("capped_hz", "capped_requested_db", "capped_achieved_db",
+// "floor_low_hz", "floor_high_hz"), numbers as "%.17g" in the C
 // locale, strings escaped; decode is strict about keys and types.
 std::string encode_sidecar(const Sidecar& s);
 bool decode_sidecar(const std::string& json, Sidecar& out, std::string& why);

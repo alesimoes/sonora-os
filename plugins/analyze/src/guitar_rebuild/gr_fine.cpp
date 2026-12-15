@@ -64,7 +64,15 @@ std::size_t fine_bands() {
 
 double fine_hz(std::size_t i) { return kFineLowHz * std::pow(2.0, double(i) / kFinePerOctave); }
 
+std::size_t grid_bands(double low_hz, double high_hz) {
+    return static_cast<std::size_t>(std::floor(kFinePerOctave * std::log2(high_hz / low_hz))) + 1;
+}
+
 bool measure_fine(const StereoBuffer& in, bool weight_side, FineCurve& out, std::string& error) {
+    return measure_curve(in, weight_side, kFineLowHz, kFineHighHz, out, error);
+}
+
+bool measure_curve(const StereoBuffer& in, bool weight_side, double low_hz, double high_hz, FineCurve& out, std::string& error) {
     if (in.l.size() != in.r.size() || double(in.frames()) < kFineMinFrames) {
         error = "guitar rebuild: the audio is too short for the fine spectrum (needs 1.4 s)";
         return false;
@@ -80,13 +88,13 @@ bool measure_fine(const StereoBuffer& in, bool weight_side, FineCurve& out, std:
         return false;
     }
     const double ref_db = out.lufs + 0.691;
-    const std::size_t n = fine_bands();
+    const std::size_t n = grid_bands(low_hz, high_hz);
     out.hz.resize(n);
     out.db.resize(n);
     out.noise_db.resize(n);
     const double half = std::pow(2.0, 1.0 / (2.0 * kFinePerOctave));
     for (std::size_t i = 0; i < n; ++i) {
-        const double f = fine_hz(i);
+        const double f = low_hz * std::pow(2.0, double(i) / kFinePerOctave);
         out.hz[i] = f;
         const std::size_t a = static_cast<std::size_t>(std::ceil(f / half / kFineBinHz));
         const std::size_t b = static_cast<std::size_t>(std::floor(f * half / kFineBinHz));
