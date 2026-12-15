@@ -1,5 +1,5 @@
 {
   "insert": "ins:12/2",
-  "state": "pst:4",
-  "reason": "load the saved vocal chain state"
+  "state": "ins:14/0",
+  "reason": "the vocal chain state of the lead on the double"
 }

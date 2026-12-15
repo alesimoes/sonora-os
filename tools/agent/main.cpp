@@ -15,10 +15,10 @@
 //
 // The per-launch token comes from SONORA_AGENT_TOKEN, never from the
 // command line (visible to every local process) and never in a log.
-// The server asks the engine for Full unless --profile careful is given. The
-// engine grants Full only when its launch configuration says so; when it
-// refuses (kAgentPolicy) the server begins again as Careful. Pass
-// --profile careful to never ask.
+// The server asks the engine for Full unless --profile careful is given.
+// The engine grants Full to the token it issued unless it was launched with
+// SONORA_AGENT_GRANT=careful (ADR-0380); when it refuses (kAgentPolicy) the
+// server begins again as Careful. Pass --profile careful to never ask.
 #include <cstdlib>
 #include <filesystem>
 #include <iostream>
@@ -32,18 +32,9 @@
 #include "config/mcp_config.h"
 #include "mcp/server.h"
 #include "policy/session_policy.h"
-#include "ssp/about_provider.h"
-#include "ssp/read_provider.h"
-#include "ssp/refx_process.h"
-#include "ssp/refx_provider.h"
+#include "server_tools.h"
+#include "ssp/registry.h"
 #include "ssp/schema_catalog.h"
-#include "ssp/session_provider.h"
-#include "ssp/write_transport.h"
-#include "ssp/write_edit.h"
-#include "ssp/write_edit_staged.h"
-#include "ssp/write_auto.h"
-#include "ssp/write_session.h"
-#include "ssp/write_track_provider.h"
 
 namespace {
 
@@ -139,25 +130,8 @@ int main(int argc, char** argv) {
     bridge::EngineGate gate(engine, session_policy);
     bridge::AgentSession session(engine, token_from_env(), opts.want_full, session_policy);
 
-    ssp::AboutProvider about;
-    ssp::SessionProvider session_tools(catalog, session, opts.mode);
-    ssp::CommandProvider command_tools(catalog, session);
-    ssp::AgentSessionSource read_source(session);
-    ssp::ReadProvider read_tools(catalog, read_source);
-    ssp::TransportProvider transport_tools(catalog, session);
-    ssp::StagedIdSource staged_ids(session);
-    ssp::EditWriteProvider edit_tools(catalog, session, staged_ids);
-    ssp::WriteAutoProvider auto_tools(catalog, session);
-    ssp::SessionWriteProvider write_session_tools(catalog, session);
-    ssp::WriteTrackProvider track_tools(catalog, session);
-    ssp::ProcessRefxAnalyzer refx_analyzer(
-        opts.analyzer.empty() ? ssp::default_refx_program() : opts.analyzer,
-        ssp::default_refx_work_dir());
-    ssp::SessionSpaceProposer space_proposer(session);
-    ssp::RefxProvider refx_tools(catalog, refx_analyzer, space_proposer);
-    ssp::Registry registry({&about, &session_tools, &command_tools, &read_tools, &transport_tools,
-                            &edit_tools, &auto_tools, &write_session_tools, &track_tools, &refx_tools},
-                           gate);
+    ServerTools tools(catalog, session, opts.mode, opts.analyzer);
+    ssp::Registry registry(tools.providers(), gate);
     if (!registry.valid(why)) {
         std::cerr << "sonora-agent-tools: " << why << '\n';
         return 2;

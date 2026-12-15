@@ -131,7 +131,8 @@ int test_every_mixer_tool_is_served() {
     for (const char* t : {"strip.set", "bus.add", "aux.add", "bus.set", "bus.remove", "send.add",
                           "send.set", "send.remove", "route.set_output", "route.set_hardware",
                           "monitor.set", "insert.move", "insert.bypass", "insert.active",
-                          "insert.remove", "insert.key", "insert.set_params"}) {
+                          "insert.remove", "insert.key", "insert.set_params", "insert.add",
+                          "insert.replace", "insert.state"}) {
         bool found = false;
         for (const ssp::ToolSpec& s : rig.write_tools->tools()) found = found || s.name == t;
         CHECK(found);
@@ -218,6 +219,68 @@ int test_careful_cannot_remove_the_operators_insert() {
     return 0;
 }
 
+// ADR-0380 slice T1: a plug-in by its catalogue URI, in a free slot of a
+// track, a bus or the Master, with its starting values.
+int test_insert_add_by_uri() {
+    Rig rig(true);
+    CHECK(rig.begin());
+    CHECK(rig.ok("insert.add", R"({"strip":"trk:200","uri":"urn:sonora:test:comp","slot":0,)"
+                               R"("params":[{"id":"ratio","value":4}],"reason":"r"})"));
+    CHECK(rig.ok("insert.add", R"({"strip":"master","uri":"urn:sonora:test:limit","slot":0,"reason":"r"})"));
+    // The operator's EQ holds Kick's slot 2: refused, never replaced.
+    ssp::ToolResult r = rig.call("insert.add", R"({"strip":"trk:100","uri":"urn:sonora:test:comp","slot":2,"reason":"r"})");
+    CHECK(r.is_error && r.message.find("holds an insert") != std::string::npos);
+    r = rig.call("insert.add", R"({"strip":"trk:100","uri":"vst3:12AB","slot":0,"reason":"r"})");
+    CHECK(r.is_error && r.message.find("32 hex") != std::string::npos);
+    r = rig.call("insert.add", R"({"strip":"trk:100","uri":"comp","slot":0,"reason":"r"})");
+    CHECK(r.is_error);
+    r = rig.call("insert.add", R"({"strip":"trk:999","uri":"urn:sonora:test:comp","slot":0,"reason":"r"})");
+    CHECK(r.is_error);
+    CHECK(rig.commit());
+    const model::TrackEdit& snare = *rig.edit().tracks[1];
+    CHECK(snare.inserts.size() == 1);
+    if (snare.inserts.size() == 1) {
+        const model::Insert& in = snare.inserts[0];
+        CHECK(in.slot == 0 && in.plugin.format == model::PluginFormat::Lv2 &&
+              in.plugin.id == "urn:sonora:test:comp" && in.plugin.name == "comp");
+        const model::InsertMix* m = rig.mix().find_insert(in.id);
+        CHECK(m && m->params.size() == 1 && m->params[0].key == "ratio" && m->params[0].value == 4.0f);
+    }
+    CHECK(rig.edit().master_inserts.size() == 1);
+    return 0;
+}
+
+int test_insert_replace_and_state() {
+    Rig rig(true);
+    CHECK(rig.begin());
+    CHECK(rig.ok("insert.replace", R"({"insert":"ins:100/2","uri":"vst3:0123456789abcdef0123456789ABCDEF",)"
+                                   R"("name":"Other EQ","reason":"r"})"));
+    CHECK(rig.commit());
+    const model::TrackEdit& kick = *rig.edit().tracks[0];
+    CHECK(kick.inserts.size() == 1);
+    if (kick.inserts.size() == 1) {
+        const model::Insert& in = kick.inserts[0];
+        CHECK(in.slot == 2 && in.plugin.format == model::PluginFormat::Vst3 &&
+              in.plugin.id == "0123456789ABCDEF0123456789ABCDEF" && in.plugin.name == "Other EQ");
+    }
+    CHECK(rig.begin());
+    CHECK(rig.ok("insert.add", R"({"strip":"trk:200","uri":"urn:sonora:test:comp","slot":1,"reason":"r"})"));
+    CHECK(rig.commit());
+    CHECK(rig.begin());
+    // Defaults; another plug-in's state is refused.
+    CHECK(rig.ok("insert.state", R"({"insert":"ins:100/2","reason":"r"})"));
+    const ssp::ToolResult r =
+        rig.call("insert.state", R"({"insert":"ins:100/2","state":"ins:200/1","reason":"r"})");
+    CHECK(r.is_error && r.message.find("another plug-in") != std::string::npos);
+    CHECK(rig.call("agent.rollback", "{}").is_error == false);
+
+    // Careful has no ReplaceInsert.
+    Rig careful(false);
+    CHECK(careful.begin());
+    CHECK(careful.call("insert.replace", R"({"insert":"ins:100/2","uri":"urn:x:y","reason":"r"})").is_error);
+    return 0;
+}
+
 int test_track_command_carries_its_target() {
     Rig rig(true);
     CHECK(rig.begin());
@@ -252,6 +315,8 @@ int main() {
     if (int r = test_aux_send_and_routing()) return r;
     if (int r = test_insert_params_merge_and_bypass()) return r;
     if (int r = test_careful_cannot_remove_the_operators_insert()) return r;
+    if (int r = test_insert_add_by_uri()) return r;
+    if (int r = test_insert_replace_and_state()) return r;
     if (int r = test_track_command_carries_its_target()) return r;
     if (int r = test_track_index_of()) return r;
     std::puts("agent_write_mix_tools: ok");

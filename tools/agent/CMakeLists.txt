@@ -10,6 +10,7 @@ add_library(sonora_agent_tools_core STATIC
     ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
     ssp/read_views_time.cpp ssp/read_provider.cpp
     ssp/write_transport.cpp ssp/command_target.cpp ssp/write_mix_ops.cpp ssp/write_mix_inserts.cpp
+    ssp/write_mix_insert_add.cpp ssp/write_media.cpp
     ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
     ssp/write_auto.cpp ssp/refx_provider.cpp ssp/refx_style.cpp
     policy/session_policy.cpp
@@ -35,9 +36,14 @@ target_link_libraries(sonora_agent_tools_write PUBLIC sonora_agent_tools_core so
 add_library(sonora_agent_tools_refx STATIC ssp/refx_process.cpp)
 target_link_libraries(sonora_agent_tools_refx PUBLIC sonora_agent_tools_core PRIVATE sonora_platform)
 
+# Every provider the server registers (ADR-0380 slice T1): the executable
+# and the conformance test build this one list.
+add_library(sonora_agent_tools_server STATIC server_tools.cpp)
+target_link_libraries(sonora_agent_tools_server PUBLIC sonora_agent_tools_core
+                      sonora_agent_tools_edit sonora_agent_tools_write sonora_agent_tools_refx)
+
 add_executable(sonora-agent-tools main.cpp)
-target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_core sonora_agent_tools_edit
-                      sonora_agent_tools_socket sonora_agent_tools_write sonora_agent_tools_refx)
+target_link_libraries(sonora-agent-tools PRIVATE sonora_agent_tools_server sonora_agent_tools_socket)
 
 set(_ssp_dir ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
@@ -59,7 +65,7 @@ target_compile_definitions(agent_refx_test PRIVATE
 
 # The contract's FakeAgentSession behind the server, in both framings.
 add_executable(agent_conformance_test tests/test_conformance.cpp)
-target_link_libraries(agent_conformance_test PRIVATE sonora_agent_tools_core sonora_api_fake
+target_link_libraries(agent_conformance_test PRIVATE sonora_agent_tools_server sonora_api_fake
                       sonora_model)
 target_compile_definitions(agent_conformance_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_conformance COMMAND agent_conformance_test)

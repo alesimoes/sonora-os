@@ -5,14 +5,7 @@
 #include "write_mix_ops.h"
 
 namespace sonora::agent::ssp {
-namespace {
-
-using namespace mix_detail;
-
-struct Found {
-    const model::Insert* insert = nullptr;
-    model::Id owner = 0;   // a track, a bus, or kMasterOutput
-};
+namespace mix_detail {
 
 const std::vector<model::Insert>* chain_of(const model::Snapshot& s, model::Id owner,
                                            bool master) {
@@ -49,6 +42,12 @@ bool insert_arg(const PlanInput& in, Found& out, std::string& why) {
     }
     return false;
 }
+
+}  // namespace mix_detail
+
+namespace {
+
+using namespace mix_detail;
 
 TrackPlan one(model::Operation op) {
     TrackPlan p;

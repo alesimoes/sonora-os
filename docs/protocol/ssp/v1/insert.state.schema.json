@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/insert.state.schema.json",
   "title": "insert.state",
-  "description": "Set an insert's saved plug-in state (a preset or saved state the engine issued an id for), or clear it when state is absent.",
+  "description": "Give an insert the saved state of another insert of the same plug-in (state: its id, ins:12/2), or the plug-in's defaults when state is absent.",
   "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,
@@ -25,7 +25,7 @@
       "type": "string",
       "minLength": 1,
       "maxLength": 64,
-      "description": "A plug-in state id the engine issued; never a path or a digest."
+      "description": "The insert whose saved state to copy (ins:12/2)."
     },
     "reason": {
       "type": "string",

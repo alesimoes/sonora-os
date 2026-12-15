@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/source.import_file.schema.json",
+  "title": "source.import_file",
+  "description": "Import an audio file (WAV, BWF, RF64 or MP3, up to 4 GB) by its absolute path: the engine copies it into the session's Audio Files and stages the new source with its region, on a new track unless one is named, in this job's one undo step. The original is never touched.",
+  "x-ssp-kind": "file",
+  "x-ssp-runs": "session.import_audio",
+  "x-ssp-effects": [
+    "AddSource",
+    "AddTrack",
+    "PlaceRegion"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": true,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "path": {
+      "type": "string",
+      "minLength": 2,
+      "maxLength": 1024,
+      "description": "Absolute path of the audio file on this machine."
+    },
+    "track": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An audio track of the same channel count to place it on (trk:12); absent: a new track. On an existing track the commit waits for the operator's review."
+    },
+    "at": {
+      "type": "integer",
+      "minimum": 0,
+      "description": "Session frame where the region starts; 0 when absent."
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "Region and new track name; the file's name when absent."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "path",
+    "reason"
+  ],
+  "additionalProperties": false
+}

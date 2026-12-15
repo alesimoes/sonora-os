@@ -1,4 +1,5 @@
 {
   "insert": "ins:12/2",
-  "reason": "no plugin named"
+  "plugin": "plg:7",
+  "reason": "x"
 }

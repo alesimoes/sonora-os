@@ -1,5 +1,5 @@
 {
   "insert": "ins:12/2",
-  "plugin": "plg:7",
+  "uri": "urn:sonora:plugin:comp",
   "reason": "try the other compressor"
 }

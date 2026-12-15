@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/insert.replace.schema.json",
   "title": "insert.replace",
-  "description": "Another plug-in in the same slot of an insert, which keeps its slot and active state; one undo step. Values and state are the new plug-in's defaults unless given.",
+  "description": "Another plug-in, by its catalogue URI, in the same slot of an insert, which keeps its slot and active state; values are the new plug-in's defaults unless given.",
   "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,
@@ -21,11 +21,17 @@
       "maxLength": 64,
       "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
     },
-    "plugin": {
+    "uri": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 512,
+      "description": "The plug-in as the catalogue names it: an LV2 URI (urn:..., http://...) or vst3: and the class id's 32 hex digits."
+    },
+    "name": {
       "type": "string",
       "minLength": 1,
       "maxLength": 64,
-      "description": "An opaque id the engine issued (trk:12, bus:3, ins:12/2)."
+      "description": "The plug-in's display name; the URI's last part when absent."
     },
     "params": {
       "type": "array",
@@ -50,12 +56,6 @@
         "additionalProperties": false
       }
     },
-    "state": {
-      "type": "string",
-      "minLength": 1,
-      "maxLength": 64,
-      "description": "A plug-in state id the engine issued; never a path or a digest."
-    },
     "reason": {
       "type": "string",
       "minLength": 1,
@@ -65,7 +65,7 @@
   },
   "required": [
     "insert",
-    "plugin",
+    "uri",
     "reason"
   ],
   "additionalProperties": false

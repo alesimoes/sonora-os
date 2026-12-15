@@ -36,8 +36,7 @@
     {
       "id": "AddSource",
       "source": "op",
-      "excluded": "engine_only",
-      "why": "Made by a real recording or an import (transport.record, session.import_audio), never forged."
+      "tool": "source.import_file"
     },
     {
       "id": "AddTrack",

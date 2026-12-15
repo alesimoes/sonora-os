@@ -38,6 +38,10 @@ TrackPlan plan_insert_active(const PlanInput& in);
 TrackPlan plan_insert_remove(const PlanInput& in);
 TrackPlan plan_insert_key(const PlanInput& in);
 TrackPlan plan_insert_set_params(const PlanInput& in);
+// By catalogue URI (write_mix_insert_add.cpp, ADR-0380 slice T1).
+TrackPlan plan_insert_add(const PlanInput& in);
+TrackPlan plan_insert_replace(const PlanInput& in);
+TrackPlan plan_insert_state(const PlanInput& in);
 
 // Shared by both files.
 namespace mix_detail {
@@ -49,6 +53,15 @@ std::string text_of(const json::Value& args, const char* key);
 bool strip_of(const model::Snapshot& s, const std::string& text, bool master_ok, model::Id& id,
               std::string& why);
 const model::Bus* find_bus(const model::Snapshot& s, model::Id id);
+
+// The insert an "insert" argument names, "ins:12/2" or "ins:master/0".
+struct Found {
+    const model::Insert* insert = nullptr;
+    model::Id owner = 0;   // a track, a bus, or kMasterOutput
+};
+bool insert_arg(const PlanInput& in, Found& out, std::string& why);
+// The insert chain of a track or bus `owner`, or the Master's.
+const std::vector<model::Insert>* chain_of(const model::Snapshot& s, model::Id owner, bool master);
 
 }  // namespace mix_detail
 

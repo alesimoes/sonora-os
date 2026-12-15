@@ -5,13 +5,16 @@
 // both framings: MCP tools/call with underscored names, and --jsonl with
 // ssp ids. Each scenario runs once per framing and must answer the same.
 #include <cstdio>
+#include <fstream>
 #include <memory>
+#include <sstream>
 #include <string>
 
 #include "../bridge/agent_session.h"
 #include "../bridge/engine_gate.h"
 #include "../mcp/server.h"
 #include "../policy/session_policy.h"
+#include "../server_tools.h"
 #include "../ssp/about_provider.h"
 #include "../ssp/read_provider.h"
 #include "../ssp/registry.h"
@@ -19,6 +22,7 @@
 #include "../ssp/session_provider.h"
 #include "../ssp/write_transport.h"
 #include "fakes.h"
+#include "sonora/api/agent_import_file.h"
 #include "sonora/api/fake_agent_session.h"
 #include "sonora/model/history.h"
 
@@ -289,6 +293,96 @@ int test_tool_list() {
     return 0;
 }
 
+// The server as main() builds it (ServerTools), on the contract's fake.
+struct ServerRig {
+    model::History live{model::new_session(model::SessionSettings{})};
+    FakeAgentSession fake;
+    FakeAgentLink link{fake};
+    testing::StepClock clock;
+    policy::SessionPolicy policy{clock};
+    bridge::EngineGate gate{link, policy};
+    bridge::AgentSession session;
+    ssp::SchemaCatalog catalog;
+    std::unique_ptr<ServerTools> tools;
+    std::unique_ptr<ssp::Registry> registry;
+    std::unique_ptr<mcp::Server> server;
+    int next_id = 1;
+
+    ServerRig() : fake(live, server_config()), session(link, kToken, true, policy) {
+        std::string why;
+        if (!catalog.load(SSP_SCHEMA_DIR, why)) std::fprintf(stderr, "schemas: %s\n", why.c_str());
+        tools = std::make_unique<ServerTools>(catalog, session, api::AgentMode::Auto, "");
+        registry = std::make_unique<ssp::Registry>(tools->providers(), gate);
+        server = std::make_unique<mcp::Server>(*registry, mcp::Framing::Jsonl);
+    }
+    static FakeAgentSession::Config server_config() {
+        FakeAgentSession::Config c = config(true);
+        c.commands["session.import_audio"] = "staged: AddSource; AddTrack; PlaceRegion";
+        return c;
+    }
+    Value call(const std::string& id, const std::string& args) {
+        std::string reply;
+        const std::string line = R"({"id":)" + std::to_string(next_id++) + R"(,"tool":")" + id +
+                                 R"(","arguments":)" + args + "}";
+        if (!server->handle(line, reply)) return Value::null();
+        return testing::parse_or_null(reply);
+    }
+};
+
+// ADR-0380 slice T1: every coverage.json row that names a tool is served by
+// the server main() builds; a row whose tool no provider registers (as
+// insert.add was) fails here, not in the agent's first mix.
+int test_every_coverage_tool_is_registered() {
+    ServerRig rig;
+    std::string why;
+    CHECK(rig.registry->valid(why));
+    std::ifstream in(std::string(SSP_SCHEMA_DIR) + "/coverage.json", std::ios::binary);
+    std::stringstream ss;
+    ss << in.rdbuf();
+    Value table;
+    sonora::json::Error error;
+    CHECK(in && sonora::json::parse(ss.str(), table, error) && table.find("entries"));
+    int tools = 0, missing = 0;
+    for (const Value& e : table.find("entries")->items()) {
+        const Value* tool = e.find("tool");
+        if (!tool || !tool->is_string()) continue;
+        ++tools;
+        if (rig.registry->id_of_mcp_name(ssp::mcp_tool_name(tool->text())).empty()) {
+            std::fprintf(stderr, "coverage row %s: tool %s is not registered\n",
+                         e.find("id")->text().c_str(), tool->text().c_str());
+            ++missing;
+        }
+    }
+    CHECK(tools > 200 && missing == 0);
+    return 0;
+}
+
+// source.import_file is the contract's staged pair: it runs at once, never
+// held, with the argument the engine decodes.
+int test_import_file_runs_staged() {
+    ServerRig rig;
+    CHECK(ok(rig.call("agent.begin", R"({"intent":"print the drums","job":"general"})")));
+    const Value r = rig.call("source.import_file", R"({"path":"/home/me/drums.wav","track":"trk:12",)"
+                                                   R"("at":48000,"name":"Drums","reason":"print"})");
+    CHECK(ok(r) && rig.fake.state() == api::AgentState::Running);
+    CHECK(rig.fake.ran().size() == 1);
+    if (rig.fake.ran().size() == 1) {
+        const api::AgentCommand& c = rig.fake.ran()[0];
+        CHECK(c.tool == "source.import_file" && c.command == "session.import_audio");
+        api::AgentImportFile got;
+        std::string why;
+        CHECK(api::decode_agent_import_file(c.argument, got, why));
+        CHECK(got.path == "/home/me/drums.wav" && got.track == 12 && got.at == 48000 &&
+              got.name == "Drums");
+    }
+    const Value rel = rig.call("source.import_file", R"({"path":"drums.wav","reason":"x"})");
+    CHECK(!ok(rel) && word(rel) == api::kAgentPolicy);
+    const Value bad = rig.call("source.import_file", R"({"path":"/a.wav","track":"bus:3","reason":"x"})");
+    CHECK(!ok(bad) && word(bad) == api::kAgentPolicy);
+    CHECK(rig.fake.ran().size() == 1);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -304,6 +398,8 @@ int main() {
         if (failed != before) std::fprintf(stderr, "in framing %s\n", framing_name(f));
     }
     failed += test_tool_list();
+    failed += test_every_coverage_tool_is_registered();
+    failed += test_import_file_runs_staged();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

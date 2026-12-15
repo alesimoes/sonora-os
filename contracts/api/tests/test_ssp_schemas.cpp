@@ -300,8 +300,9 @@ void check_coverage(const fs::path& dir) {
         CHECK((tool == nullptr) != (excluded == nullptr));
         CHECK(excluded == nullptr || e.find("why") != nullptr);
         if (source == "command") CHECK(sonora::find_command(id) != nullptr);
-        if (listed(id, std::begin(kAgentNeverOps), std::end(kAgentNeverOps))) {
-            CHECK(source == "op" && excluded != nullptr);
+        const bool never_op = listed(id, std::begin(kAgentNeverOps), std::end(kAgentNeverOps));
+        if (never_op) {
+            CHECK(source == "op");
             ++never_ops;
         }
         if (listed(id, std::begin(kAgentNeverCommands), std::end(kAgentNeverCommands))) {
@@ -313,6 +314,12 @@ void check_coverage(const fs::path& dir) {
         if (!load(dir / (sonora::api::ssp_file_stem(tool->text()) + ".schema.json"), ts)) {
             ++failures;
             continue;
+        }
+        if (never_op) {
+            // ADR-0380 §4: a never op has a tool only when the engine mints
+            // it for a staged command (source.import_file's AddSource).
+            const Value* runs = ts.find("x-ssp-runs");
+            CHECK(runs != nullptr && agent_command_staged(tool->text(), runs->text()));
         }
         if (source == "op") {
             // A write tool stages the op (x-ssp-op); a command tool makes it

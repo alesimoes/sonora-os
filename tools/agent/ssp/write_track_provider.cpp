@@ -36,6 +36,8 @@ const Entry kTools[] = {
     {"insert.bypass", plan_insert_bypass}, {"insert.active", plan_insert_active},
     {"insert.remove", plan_insert_remove}, {"insert.key", plan_insert_key},
     {"insert.set_params", plan_insert_set_params},
+    {"insert.add", plan_insert_add},       {"insert.replace", plan_insert_replace},
+    {"insert.state", plan_insert_state},
 };
 
 const Planner* planner_of(const std::string& tool) {

@@ -77,9 +77,9 @@ int test_insert_arguments(const ssp::SchemaCatalog& c) {
     CHECK(refused(c, "insert.state", R"({"insert":"ins:1/0","file":"/x","reason":"r"})", "$"));
     CHECK(refused(c, "insert.active", R"({"insert":"ins:1/0","active":1,"reason":"r"})", "$.active"));
     CHECK(accepted(c, "insert.replace",
-                   R"({"insert":"ins:1/0","plugin":"plg:2","params":[{"id":"gain","value":-3}],"reason":"r"})"));
+                   R"({"insert":"ins:1/0","uri":"urn:sonora:test:comp","params":[{"id":"gain","value":-3}],"reason":"r"})"));
     CHECK(refused(c, "insert.replace",
-                  R"({"insert":"ins:1/0","plugin":"plg:2","params":[{"id":"gain"}],"reason":"r"})", "$.params[0]"));
+                  R"({"insert":"ins:1/0","uri":"urn:sonora:test:comp","params":[{"id":"gain"}],"reason":"r"})", "$.params[0]"));
     return 0;
 }
 
