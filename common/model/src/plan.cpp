@@ -296,11 +296,18 @@ bool accept_plan(History& history, const Plan& plan, const Selection& sel, PlanR
         } else if (const auto* s3 = get_if<SetBusMix>(&m)) {
             const BusMix* old = before.mix.find_bus(s3->mix.bus);
             const Id id = s3->mix.bus;
-            if (old != nullptr && first([&](const Member& x) {
+            // A bus from an older file may have no entry: its mix is the
+            // default one. A bus the plan itself adds goes with the undo.
+            const bool existed = std::any_of(before.edit->buses.begin(), before.edit->buses.end(),
+                                             [&](const auto& b) { return b.id == id; });
+            if (existed && first([&](const Member& x) {
                     const auto* y = get_if<SetBusMix>(&x);
                     return y != nullptr && y->mix.bus == id;
-                }))
-                r.restore.ops.push_back(SetBusMix{*old});
+                })) {
+                BusMix restore = old != nullptr ? *old : BusMix{};
+                restore.bus = id;
+                r.restore.ops.push_back(SetBusMix{restore});
+            }
         }
     }
     const Compound c = compound_of(plan, r.resolved);
