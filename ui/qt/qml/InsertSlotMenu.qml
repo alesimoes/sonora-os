@@ -91,6 +91,8 @@ Rectangle {
                   show: slotMenu.info.present && !!mix.inserts && slotMenu.track === mix.inserts.strips.length - 1 },
                 { label: "Vocal Glue...", act: "vocalglue",
                   show: slotMenu.info.present && slotMenu.track < mix.session.trackCount },
+                { label: "Guitar Rebuild...", act: "guitarrebuild",
+                  show: !!mix.inserts && slotMenu.track < mix.inserts.strips.length - 1 },
                 { label: "Remove", act: "remove", show: slotMenu.info.present }
             ]
             SButton {
@@ -114,6 +116,7 @@ Rectangle {
                     case "tonematch": mix.toneMatchRequested(t); break
                     case "master": mix.masterAssistantRequested(); break
                     case "vocalglue": mix.vocalGlueRequested(t); break
+                    case "guitarrebuild": mix.guitarRebuildRequested(t); break
                     case "remove": mix.inserts.remove(t, s); break
                     }
                 }

@@ -69,6 +69,10 @@
 #include "mix_balance_bounce_host.h"
 #include "mix_balance_controller.h"
 #endif
+#ifdef SONORA_UI_GUITAR_REBUILD
+#include "guitar_rebuild_controller.h"
+#include "sonora/api/mix_assist.h"
+#endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
 #include "master_assistant_controller.h"
 #endif
@@ -861,6 +865,32 @@ int main(int argc, char** argv) {
     const auto mix_balance = sonora::ui::attach_mix_balance(
         view.rootObject(), inserts.controller(),
         [&mix_balance_bounces](std::string& why) { return mix_balance_bounces.make(why); });
+#endif
+#ifdef SONORA_UI_GUITAR_REBUILD
+    // Guitar Rebuild (ADR-0379): a strip's insert menu opens it. Apply is one
+    // mix.plan.apply; its reply is shared with the Mix Assistant, which asked
+    // first, so each sees every answer and ignores a seq that is not its own.
+    // No analyser runner is wired yet (sonora-analyze guitar-rebuild is its own
+    // slice): the window says Analyse is not available and sends nothing.
+    sonora::ui::GuitarRebuildController::Hooks guitar_hooks;
+    guitar_hooks.send = [&engine](const std::string& command, const std::string& argument) {
+        CommandContext ctx;
+        ctx.argument = argument;
+        return engine.send(command, ctx);
+    };
+    guitar_hooks.recording = [&model] { return model.recording(); };
+    guitar_hooks.undo_depth = [&document] { return document.history().undo_depth(); };
+    guitar_hooks.undo = [&document](std::string& why) { return document.undo(why); };
+    const auto guitar_rebuild =
+        sonora::ui::attach_guitar_rebuild(view.rootObject(), inserts.controller(), std::move(guitar_hooks));
+    {
+        auto previous = model.replyHook(api::kCommandApplyMixPlan);
+        model.setReplyHook(api::kCommandApplyMixPlan,
+                           [previous, gr = guitar_rebuild.get()](const CommandOutcome& r) {
+                               if (previous) previous(r);
+                               gr->onApplyReply(r.seq, r.result == DispatchResult::Ok, r.message);
+                           });
+    }
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
     // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the

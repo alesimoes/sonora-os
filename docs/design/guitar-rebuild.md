@@ -70,7 +70,7 @@ between blocks, `Theme.space1` (4) inside a block.
 | Presence 1.2-3.5k     ...                                                |
 | Bite     3.5-5k       ...                                                |
 | Fizz     5-9k  ceiling ...                                                |
-| Mud  -0.6 dB vs ref (limit +1.0)  WITHIN     Harsh  +1.4 dB (limit +1.0) CLOSE |  24
+| Mud  -0.6 dB vs ref (limit +1.0)  WITHIN     Harsh  +1.4 dB (limit +1.0) BEYOND |  24
 +--------------------------------------------------------------------------+
 | EQ (corrective, 3 bands)                                                 |  title 16
 | Bell   240 Hz  -2.5 dB  Q 1.2   ...                                       |  list 96
@@ -156,23 +156,22 @@ value in the tooltip.
 | Now marker | 8 x 8 | hollow circle, `text` outline |
 | After marker | 8 x 8 | filled circle, verdict token (see below); absent before Analyse |
 | Readout | 232 x 16 | `now -2.1   target 0.0   after +0.3 dB`, `kTextSmall`, tabular numerals; each value is always visible, never elided |
-| Verdict chip | 72 x 20, radius 4 | `WITHIN`, `CLOSE` or `BEYOND` (`kTextCaption`, bold), text `textOnAccent` on the verdict fill |
+| Verdict chip | 72 x 20, radius 4 | `WITHIN` or `BEYOND` (`kTextCaption`, bold), text `textOnAccent` on the verdict fill |
 
 Verdict rule (on the **after** value; before Analyse the chip shows `-`):
 
-| Region | WITHIN | CLOSE | BEYOND |
-|---|---|---|---|
-| Low, Body, Low-mid, Presence, Bite | abs(after - target) <= 1.5 dB | <= 3.0 dB | > 3.0 dB |
-| Fizz (ceiling) | after <= target + 1.5 dB | <= target + 3.0 dB | > target + 3.0 dB |
+| Region | WITHIN | BEYOND |
+|---|---|---|
+| Low, Body, Low-mid, Presence, Bite | abs(after - target) <= 1.5 dB | > 1.5 dB |
+| Fizz (ceiling) | after <= target | after > target (any amount) |
 
-ADR-0379 fixes only the 1.5 dB pass criterion and the fizz ceiling; the CLOSE
-band (3.0 dB, and the fizz +3 dB edge) is this spec's default, see section 9
-question 2.
+Owner decision (2026-12-15): there is no intermediate zone. A band is WITHIN
+or BEYOND; the fizz ceiling is 0 dB over the target, not +3 dB. The contract
+needs no CLOSE value, and `toneClose` is not used in this window.
 
 Mud and harsh are not meters. They are index rows under the six meters: `Mud`
 and `Harsh`, each a value relative to the reference (dB) with its limit
-(`+1.0 dB`) and a verdict chip (`WITHIN` at or below the limit; `CLOSE` up to
-+2.0 dB; `BEYOND` above). They use the same chip size and colour as section
+(`+1.0 dB`) and a verdict chip (`WITHIN` at or below the limit; `BEYOND` above). They use the same chip size and colour as section
 2.5. Line 24 px, `kTextSmall` readouts.
 
 Meter row names read to a screen reader in full (section 6).
@@ -249,7 +248,7 @@ range | unit | taper | size px at 1x | colour token. Ranges are the contract's
 | 8 | Analyse | runs `sonora-analyze guitar-rebuild` | enabled per section 4 | - | - | 96 x 32 | `kAccent`, `textOnAccent` |
 | 9 | Band curve | `band_db` of current and target (6 values each) | -6 to +6 dB shown; plot range -12 to +12 | dB | linear | 736 x 200 | `sunken`, `text`, `kAccent`, `toneWithin` |
 | 10 | Meter bar | after minus target, per region | -6 to +6 dB shown (tolerance +/-1.5) | dB | linear | min 240 x 10 | `sunken`, verdict token |
-| 11 | Verdict chip | verdict from section 2.5 | WITHIN / CLOSE / BEYOND | word | - | 72 x 20 | verdict token |
+| 11 | Verdict chip | verdict from section 2.5 | WITHIN / BEYOND | word | - | 72 x 20 | verdict token |
 | 12 | Mud index | predicted `measure.mud_index_db` minus `target.mud_index_db` (the reference) | limit +1.0 dB vs reference | dB | linear | row 24 | verdict token |
 | 13 | Harsh index | `harsh_index_db` (predicted, relative to reference) | limit +1.0 dB | dB | linear | row 24 | verdict token |
 | 14 | EQ band rows | `corrective_eq[i]`: kind, `freq_hz`, `gain_db`, `q` | freq 20 to 20000 Hz; gain -12 to +12 dB; Q 0.1 to 10; up to 6 rows | Hz, dB, - | log for freq, linear others | 736 x 16 per row | `text`, `textSecondary` |
@@ -296,7 +295,7 @@ shown after `:` when they give one.
 | Idle, ready | reference, region and bus present | `Ready. Analysis runs offline; no network.` | Analyse | Analyse, bus, reference controls |
 | Analysing | analysis running | `Analysing: step 2 of 4, measuring the guitar bus.` | step progress (section 5.4) | Cancel |
 | Result, matched | every meter WITHIN, mud and harsh WITHIN | `Matched: every region within tolerance. The reference is approximate.` | curve, meters, layers, notes | Apply, Cancel, Analyse |
-| Result, partly matched | at least one meter CLOSE or BEYOND, or index not WITHIN | `Partly matched: 2 regions beyond tolerance. The notes say what the chain cannot reach.` | amber and red rows with notes | Apply, Cancel, Analyse |
+| Result, partly matched | at least one meter BEYOND, or an index BEYOND | `Partly matched: 2 regions beyond tolerance. The notes say what the chain cannot reach.` | red rows with notes | Apply, Cancel, Analyse |
 | Result, no proposal needed | guitar bus already within tolerance everywhere | `No change needed: the guitar bus is within tolerance of the reference.` | curve, empty EQ and layers | Analyse, Cancel |
 | Refused while recording | a take is recording on the session | `Stop the recording first. Guitar Rebuild does not change the session while a take records.` | Apply disabled, result kept | Analyse, Cancel |
 | Stale session | the session changed after the analysis (`kMixPlanStale`) | `The session changed after the analysis. Nothing was applied. Analyse again.` | result greyed to `textSecondary`, no proposal kept | Analyse, Cancel |
@@ -390,7 +389,7 @@ focus. Escape cancels an analysis while running, otherwise closes the window
 
 ## 6. Accessibility
 
-- Verdicts always show the word (`WITHIN`, `CLOSE`, `BEYOND`) with the colour.
+- Verdicts always show the word (`WITHIN`, `BEYOND`) with the colour.
   Colour is never the only cue, as in Tone Match.
 - Meter rows have one accessible name, read in full, e.g. `Presence, 1.2 to
   3.5 kilohertz, now minus 2.1 decibels, target 0.0, after plus 0.3 decibels,
@@ -411,7 +410,7 @@ focus. Escape cancels an analysis while running, otherwise closes the window
 ## 7. Colour tokens and themes
 
 Two themes: **modern** (saturated) and **classic** (muted), as Tone Match. The
-verdict tokens are the ones Tone Match defines (`toneWithin`, `toneClose`,
+verdict tokens are the ones Tone Match defines (`toneWithin`,
 `toneBeyond`, `docs/design/tone-match.md` section 7); this window reuses them
 and adds no new colour. The after series of the band curve uses `toneWithin`.
 
@@ -425,7 +424,7 @@ and adds no new colour. The after series of the band curve uses `toneWithin`.
 | `kSelectionFill` | confirmed region body |
 | `kCaution` | over-limit summary values, the `over limit` word, the NC tag if a model is ever in use |
 | `kAlarm` | banners only; not used in this window |
-| `toneWithin`, `toneClose`, `toneBeyond` | verdict chips and meter markers; the after series |
+| `toneWithin`, `toneBeyond` | verdict chips and meter markers; the after series |
 
 Colour meaning rule (as Tone Match): `toneBeyond` is a red (`#ff7a7a` modern)
 that must not look like the engine-error banner `kAlarm` in one window. An
@@ -458,7 +457,7 @@ word-for-word match.
 | Meters title | METERS | MEDIDORES |
 | Mud | Mud | Lama |
 | Harsh | Harsh | Aspereza |
-| Verdict words | WITHIN / CLOSE / BEYOND | DENTRO / PERTO / FORA |
+| Verdict words | WITHIN / BEYOND | DENTRO / FORA |
 | EQ title | EQ (corrective, {n} bands) | EQ (corretivo, {n} bandas) |
 | EQ empty | No corrective EQ: the guitar bus is already within tolerance. | Sem EQ corretivo: o barramento já está dentro da tolerância. |
 | Layers title | LAYERS (sends from the guitar bus) | CAMADAS (envios do barramento de guitarra) |
@@ -494,7 +493,7 @@ is never presented as a clean stem.
 | # | Question | Default taken here | Who decides |
 |---|---|---|---|
 | 1 | Tracks as a source, not only the bus? | Bus only in this slice; the insert menu opens with the track's bus. Plan wording "or tracks" is left for later. | architect |
-| 2 | CLOSE band for meters (3.0 dB) and the fizz edge (+3.0 dB) | Stated here as defaults; ADR-0379 fixes only the 1.5 dB pass and the fizz ceiling. | dsp-engineer, ui-engineer |
+| 2 | Intermediate CLOSE zone | Dropped by the owner (2026-12-15): WITHIN or BEYOND only; fizz ceiling 0 dB over. | owner (decided) |
 | 3 | Preview of the after chain (A/B) | No A/B in this slice; the after series of the curve and the `after` readout are the preview. Audition is a later item. | architect |
 | 4 | Mud index pairing for the readout (row 12) | predicted index minus reference index; the dsp-engineer confirms against `guitar_rebuild.h` field meanings. | dsp-engineer |
 | 5 | Undo of the Apply step | Window Undo is enabled only while the Apply step is the last one; otherwise the Edit-menu undo is used. | ui-engineer |
@@ -527,7 +526,7 @@ layout.
   tests on the view model for each state of section 4 (states, not pixels);
   layout measured at 680, 736 and 760 px; the copy table of section 8 is the
   string source for both languages.
-- `dsp-engineer`: confirm the CLOSE bands (section 2.5), the mud pairing
+- `dsp-engineer`: confirm the mud pairing
   (section 3 row 12) and the units of section 3 rows 14 to 21 against
   `guitar_rebuild.h`.
 - `plugin-engineer` and `rt-engineer` (S3): confirm that Apply maps to
