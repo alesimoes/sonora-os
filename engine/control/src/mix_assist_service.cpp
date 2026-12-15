@@ -3,11 +3,43 @@
 
 #include <utility>
 
+#include "sonora/audio_import.h"
 #include "sonora/feature_extract.h"
 #include "sonora/mix_space_plan.h"
 #include "sonora/model/op_codec.h"
+#include "sonora/model/plan_sources.h"
 
 namespace sonora {
+
+namespace {
+
+// A missing or different file fails Apply loudly, never as a silent
+// missing-media region.
+bool planned_files_match(const model::Snapshot& at, const std::string& session_dir,
+                         const std::vector<model::Member>& ops, std::string& why) {
+    for (const model::Member& m : ops) {
+        const auto* a = model::get_if<model::AddSource>(&m);
+        if (a == nullptr) continue;
+        const model::Source& s = a->source;
+        AudioInfo info;
+        std::string probe;
+        if (!probe_audio(session_dir + "/" + s.path, info, probe)) {
+            why = s.path + ": " + probe;
+            return false;
+        }
+        if (info.channels != s.channels || info.frames != s.length ||
+            info.sample_rate != at.settings.sample_rate) {
+            why = s.path + ": the file is not the planned " + std::to_string(s.channels) +
+                  " channels, " + std::to_string(s.length) + " frames at " +
+                  std::to_string(at.settings.sample_rate) + " Hz";
+            return false;
+        }
+    }
+    return true;
+}
+
+}  // namespace
+
 namespace {
 
 MixPlanKind kind_of(api::MixPlanScope scope) {
@@ -74,8 +106,9 @@ bool MixAssistService::features(const model::Snapshot& at, const std::string& se
                                  reply, why);
 }
 
-bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::string& argument,
-                                     model::Compound& out, std::string& why) {
+bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::string& session_dir,
+                                     const std::string& argument, model::Compound& out,
+                                     std::string& why) {
     api::MixPlanApply apply;
     if (!api::decode_mix_plan_apply(argument, apply, why)) return false;
     if (apply.base_revision != at.revision) {
@@ -97,13 +130,14 @@ bool MixAssistService::prepare_apply(const model::Snapshot& at, const std::strin
             return false;
         }
         // "One undo reverts it all" must stay true (plan.h).
-        if (!model::plan_revertible(member)) {
+        if (!member.holds<model::AddSource>() && !model::plan_revertible(member)) {
             why = where + "an operation the Mix Assistant cannot take back";
             return false;
         }
         out.ops.push_back(std::move(member));
     }
-    return true;
+    why = model::plan_sources_problem(at, out.ops);
+    return why.empty() && planned_files_match(at, session_dir, out.ops, why);
 }
 
 void MixAssistService::applied(const model::Snapshot& before, const model::Compound& applied,

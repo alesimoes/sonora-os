@@ -40,18 +40,20 @@ struct GuitarStrip {
     std::string name;
     const std::vector<Insert>* inserts = nullptr;
     const std::vector<Send>* sends = nullptr;
+    bool is_bus = false;
+    Id output = kMasterOutput;
 };
 
 bool find_strip(const EditState& e, Id target, GuitarStrip& out) {
     for (const auto& t : e.tracks) {
         if (t->id != target) continue;
         if (t->kind != TrackKind::Audio || t->channels == 0) return false;
-        out = {t->name, &t->inserts, &t->sends};
+        out = {t->name, &t->inserts, &t->sends, false, t->output};
         return true;
     }
     for (const Bus& b : e.buses) {
         if (b.id != target || b.implicit) continue;
-        out = {b.name, &b.inserts, &b.sends};
+        out = {b.name, &b.inserts, &b.sends, true, b.output};
         return true;
     }
     return false;
@@ -209,6 +211,11 @@ struct StepWriter {
     Plan& plan;
     Id next;
 
+    std::size_t push(Member op, std::string title, std::string reason,
+                     std::vector<std::size_t> needs = {}) {
+        plan.steps.push_back({std::move(op), std::move(title), std::move(reason), std::move(needs)});
+        return plan.steps.size() - 1;
+    }
     void insert(Id strip, std::uint8_t slot, const ProcessorSetting& p, const std::string& on,
                 std::vector<std::size_t> needs) {
         AddInsert ai;
@@ -219,28 +226,24 @@ struct StepWriter {
         ai.plugin.id = p.uri;
         ai.plugin.name = p.name;
         ai.params = p.params;
-        plan.steps.push_back({ai, "Put " + p.name + " on " + on, describe(p), std::move(needs)});
+        push(ai, "Put " + p.name + " on " + on, describe(p), std::move(needs));
     }
     std::size_t bus(const std::string& name, Id& id) {
         AddBus ab;
         ab.bus = id = next++;
         ab.name = name;
-        plan.steps.push_back({ab, "Add " + name + " bus",
-                              "Guitar Rebuild layer, fed by a send from the guitar", {}});
-        return plan.steps.size() - 1;
+        return push(ab, "Add " + name + " bus", "Guitar Rebuild layer, fed by a send", {});
     }
     void send(Id strip, const std::string& from, std::uint8_t slot, Id bus,
-              const api::RebuildLayer& l, std::size_t bus_step) {
+              const api::RebuildLayer& l, std::vector<std::size_t> needs) {
         AddSend as;
         as.strip = strip;
         as.send = next++;
         as.slot = slot;
         as.bus = bus;
         as.mix.level_db = static_cast<float>(l.send_db);
-        plan.steps.push_back({as, "Send " + from + " to " + l.name + " at " + num(l.send_db) +
-                                      " dB",
-                              "post-fader send: the layer follows the guitar's fader",
-                              {bus_step}});
+        push(as, "Send " + from + " to " + l.name + " at " + num(l.send_db) + " dB",
+             "post-fader send: the layer follows its source's fader", std::move(needs));
     }
 };
 
@@ -274,11 +277,102 @@ bool check_resolves(const std::vector<ProcessorSetting>& procs, const PluginCata
     return true;
 }
 
+// Where the layers are fed from: the guitar strip, or the match track.
+struct Feed {
+    Id strip = 0;
+    std::string name;
+    std::vector<std::uint8_t> send_slots;
+    std::vector<std::size_t> needs;
+};
+
+// The match track, its source and region, routed as the guitar strip, and
+// the guitar strip muted. Returns the feed for the layers.
+Feed add_match_track(const Snapshot& at, Id target, const GuitarStrip& strip,
+                     const api::RebuildRender& render, const RenderedFile& file, StepWriter& w) {
+    const std::string name = render.track_name.empty() ? "Gtr Match" : render.track_name;
+    AddSource src;
+    src.source.id = w.next++;
+    src.source.path = render.audio_file;
+    src.source.channels = file.channels;
+    src.source.length = file.length;
+    src.source.format = file.floating ? AudioFormat::Float32 : AudioFormat::Int24;
+    src.source.kind = SourceKind::Imported;
+    const std::size_t src_step = w.push(src, "Add the matched audio " + render.audio_file,
+           "the guitar bus rendered through the offline spectral match (ADR-0379 §6)");
+
+    AddTrack t;
+    t.track = w.next++;
+    t.playlist = w.next++;
+    t.name = name;
+    t.playlist_name = name + ".01";
+    t.channels = file.channels;
+    // The model wants an input per channel; the track plays a file, so which
+    // ones is immaterial.
+    for (std::uint16_t c = 0; c < file.channels; ++c) t.mix.input.push_back(c);
+    const std::size_t track_step = w.push(t, "Add track " + name, "plays the matched audio");
+
+    PlaceRegion pr;
+    pr.playlist = t.playlist;
+    pr.region.id = w.next++;
+    pr.region.name = name;
+    pr.region.position = file.position;
+    pr.region.length = file.length;
+    for (std::uint16_t c = 0; c < file.channels; ++c) pr.region.channels.push_back({src.source.id, c});
+    w.push(pr, "Place the matched audio on " + name, "where the render of the bus began",
+           {src_step, track_step});
+
+    if (strip.output != kMasterOutput) {
+        SetOutput o;
+        o.strip = t.track;
+        o.output = strip.output;
+        w.push(o, "Route " + name + " as " + strip.name, "the match replaces the guitar where it played",
+               {track_step});
+    }
+    if (strip.is_bus) {
+        const BusMix* m = at.mix.find_bus(target);
+        SetBusMix mute{m != nullptr ? *m : BusMix{}};
+        mute.mix.bus = target;
+        mute.mix.mute = true;
+        w.push(mute, "Mute " + strip.name, "kept as it was, under the match");
+    } else {
+        SetMix mute{*at.mix.find(target)};
+        mute.mix.mute = true;
+        w.push(mute, "Mute " + strip.name, "kept as it was, under the match");
+    }
+    Feed f;
+    f.strip = t.track;
+    f.name = name;
+    for (std::size_t i = 0; i < kSendSlots; ++i) f.send_slots.push_back(static_cast<std::uint8_t>(i));
+    f.needs = {track_step};
+    return f;
+}
+
+void add_layers(const api::RebuildProposal& p,
+                const std::vector<std::vector<ProcessorSetting>>& chains, const Feed& feed,
+                StepWriter& w) {
+    for (std::size_t i = 0; i < p.layers.size(); ++i) {
+        const api::RebuildLayer& l = p.layers[i];
+        Id bus = 0;
+        const std::size_t bus_step = w.bus(l.name, bus);
+        std::vector<std::size_t> needs = feed.needs;
+        needs.push_back(bus_step);
+        w.send(feed.strip, feed.name, feed.send_slots[i], bus, l, needs);
+        for (std::size_t s = 0; s < chains[i].size(); ++s)
+            w.insert(bus, static_cast<std::uint8_t>(s), chains[i][s], l.name, {bus_step});
+    }
+}
+
 }  // namespace
 
 bool plan_guitar_rebuild(const Snapshot& at, Id target, const api::RebuildProposal& proposal,
-                         Plan& out, std::string& why, const PluginCatalog* catalog) {
+                         Plan& out, std::string& why, const RenderedFile* file,
+                         const PluginCatalog* catalog) {
     if (!api::validate_rebuild_proposal(proposal, why)) return false;
+    const bool rendered = proposal.render.rendered();
+    if (rendered && (file == nullptr || file->length <= 0 || file->channels == 0)) {
+        why = "the rendered file " + proposal.render.audio_file + " was not read";
+        return false;
+    }
     GuitarStrip strip;
     if (!check_session(at, target, proposal, strip, why)) return false;
 
@@ -286,7 +380,9 @@ bool plan_guitar_rebuild(const Snapshot& at, Id target, const api::RebuildPropos
     plan.label = kMixAssistStepLabel;
     plan.base_revision = at.revision;
     Fitter fit{plan, strip.name};
-    const std::vector<ProcessorSetting> eqs = corrective_eqs(proposal.corrective_eq, fit);
+    // Rendered, the bell chain was only the preview of the match.
+    const std::vector<ProcessorSetting> eqs =
+        rendered ? std::vector<ProcessorSetting>{} : corrective_eqs(proposal.corrective_eq, fit);
     std::vector<std::vector<ProcessorSetting>> chains;
     for (const api::RebuildLayer& l : proposal.layers) {
         Fitter layer_fit{plan, l.name};
@@ -299,27 +395,25 @@ bool plan_guitar_rebuild(const Snapshot& at, Id target, const api::RebuildPropos
     for (const auto& c : chains)
         if (!check_resolves(c, cat, why)) return false;
 
-    const auto insert_slots = free_slots(*strip.inserts, kInsertSlots, eqs.size());
-    const auto send_slots = free_slots(*strip.sends, kSendSlots, proposal.layers.size());
-    if (insert_slots.size() < eqs.size() || send_slots.size() < proposal.layers.size()) {
-        why = strip.name + " has no free " +
-              (insert_slots.size() < eqs.size() ? "insert slot" : "send slot") +
-              " for the rebuild";
-        return false;
-    }
-
     StepWriter w{plan, at.next_id};
-    for (std::size_t i = 0; i < eqs.size(); ++i) w.insert(target, insert_slots[i], eqs[i], strip.name, {});
-    for (std::size_t i = 0; i < proposal.layers.size(); ++i) {
-        const api::RebuildLayer& l = proposal.layers[i];
-        Id bus = 0;
-        const std::size_t bus_step = w.bus(l.name, bus);
-        w.send(target, strip.name, send_slots[i], bus, l, bus_step);
-        for (std::size_t s = 0; s < chains[i].size(); ++s)
-            w.insert(bus, static_cast<std::uint8_t>(s), chains[i][s], l.name, {bus_step});
+    Feed feed;
+    if (rendered) {
+        feed = add_match_track(at, target, strip, proposal.render, *file, w);
+    } else {
+        const auto insert_slots = free_slots(*strip.inserts, kInsertSlots, eqs.size());
+        feed = {target, strip.name, free_slots(*strip.sends, kSendSlots, proposal.layers.size()), {}};
+        if (insert_slots.size() < eqs.size() || feed.send_slots.size() < proposal.layers.size()) {
+            why = strip.name + " has no free " +
+                  (insert_slots.size() < eqs.size() ? "insert slot" : "send slot") +
+                  " for the rebuild";
+            return false;
+        }
+        for (std::size_t i = 0; i < eqs.size(); ++i)
+            w.insert(target, insert_slots[i], eqs[i], strip.name, {});
     }
+    add_layers(proposal, chains, feed, w);
     if (plan.steps.empty()) {
-        why = "the proposal has no corrective EQ and no layer";
+        why = "the proposal has no corrective EQ, no render and no layer";
         return false;
     }
     for (const std::string& n : proposal.notes) plan.notes.push_back({strip.name, n});

@@ -866,6 +866,10 @@ add_executable(test_guitar_rebuild_apply tests/test_guitar_rebuild_apply.cpp)
 target_include_directories(test_guitar_rebuild_apply PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
 target_link_libraries(test_guitar_rebuild_apply PRIVATE sonora_control)
 add_test(NAME guitar_rebuild_apply COMMAND test_guitar_rebuild_apply)
+add_executable(test_guitar_rebuild_render_apply tests/test_guitar_rebuild_render_apply.cpp)
+target_include_directories(test_guitar_rebuild_render_apply PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_guitar_rebuild_render_apply PRIVATE sonora_control)
+add_test(NAME guitar_rebuild_render_apply COMMAND test_guitar_rebuild_render_apply)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.

@@ -76,9 +76,12 @@ public:
                   std::size_t track_capacity, std::string& reply, std::string& why);
     // The checked members as the one Compound to apply. Refused with
     // kMixPlanStale on another revision, and for a member that does not
-    // decode, is itself a Compound, or is one a plan cannot take back.
-    bool prepare_apply(const model::Snapshot& at, const std::string& argument,
-                       model::Compound& out, std::string& why);
+    // decode, is itself a Compound, or is one a plan cannot take back. An
+    // AddSource is taken only as plan_sources.h allows, and only when its
+    // file under `session_dir` opens with the channels and length it states
+    // at the session's rate (ADR-0307 amendment of 2026-12-15).
+    bool prepare_apply(const model::Snapshot& at, const std::string& session_dir,
+                       const std::string& argument, model::Compound& out, std::string& why);
     // After the document took `applied`: remembers how to take it back.
     // `after`, when given, is the document the apply reached: Redo sets its
     // values again.

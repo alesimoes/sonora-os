@@ -10,6 +10,7 @@
 #include <string>
 #include <vector>
 
+#include "guitar_rebuild_rig.h"
 #include "model_test.h"
 #include "sonora/guitar_rebuild_plan.h"
 #include "sonora/mix_assist_service.h"
@@ -18,57 +19,9 @@
 
 using namespace model_test;
 using namespace sonora;
+using namespace guitar_rig;
 
 namespace {
-
-class NoAnalysis : public MixAnalysisRunner {
-public:
-    void request(const model::Snapshot&, const std::string&) override {}
-    std::shared_ptr<const MeasuredMix> latest() override { return nullptr; }
-    bool running() override { return false; }
-    void reset() override {}
-};
-
-// Refuses one URI, as a host without that plugin would.
-class Without : public PluginCatalog {
-public:
-    explicit Without(std::string uri) : uri_(std::move(uri)) {}
-    bool resolves(const std::string& uri) const override { return uri != uri_; }
-
-private:
-    std::string uri_;
-};
-
-api::RebuildLayer layer(const char* name, double lo, double hi, double send_db, double width) {
-    api::RebuildLayer l;
-    l.name = name;
-    l.low_hz = lo;
-    l.high_hz = hi;
-    l.send_db = send_db;
-    l.drive_db = 9.0;
-    l.width_pct = width;
-    return l;
-}
-
-// A body layer (band within the AS EQ's reach) and a presence layer with a
-// notch and width; a corrective EQ of a high-pass and five bells, so the
-// fifth bell needs a second AS EQ.
-api::RebuildProposal proposal() {
-    api::RebuildProposal p;
-    using K = api::RebuildEqKind;
-    p.corrective_eq = {{K::HighPass, 90.0, 0.0, 0.7}, {K::Bell, 300.0, -3.0, 1.2},
-                       {K::Bell, 800.0, 1.5, 1.0},    {K::Bell, 2500.0, 2.0, 1.0},
-                       {K::Bell, 3300.0, -4.0, 4.0},  {K::Bell, 6000.0, -2.0, 2.0}};
-    p.layers.push_back(layer("Gtr Body", 110.0, 1100.0, -12.0, 100.0));
-    api::RebuildLayer presence = layer("Gtr Presence", 1200.0, 5000.0, -15.0, 120.0);
-    presence.notch = true;
-    presence.notch_hz = 3300.0;
-    presence.notch_db = -4.0;
-    presence.notch_q = 3.0;
-    p.layers.push_back(presence);
-    p.notes = {"presence cannot reach target: +0.8 dB short"};
-    return p;
-}
 
 struct Doc {
     History h{new_session(SessionSettings{})};
@@ -143,7 +96,7 @@ int apply_is_one_step_and_undo_restores() {
     NoAnalysis none;
     MixAssistService service(none);
     Compound c;
-    CHECK(service.prepare_apply(before, api::encode_mix_plan_apply(apply), c, why));
+    CHECK(service.prepare_apply(before, "", api::encode_mix_plan_apply(apply), c, why));
     const std::size_t depth = s.h.undo_depth();
     if (!s.h.apply(Operation{c}, why)) std::fprintf(stderr, "  apply: %s\n", why.c_str());
     CHECK(s.h.undo_depth() == depth + 1);
@@ -179,7 +132,7 @@ int stale_apply_refused() {
     NoAnalysis none;
     MixAssistService service(none);
     Compound c;
-    CHECK(!service.prepare_apply(s.h.current(), api::encode_mix_plan_apply(apply), c, why));
+    CHECK(!service.prepare_apply(s.h.current(), "", api::encode_mix_plan_apply(apply), c, why));
     CHECK(why == api::kMixPlanStale);
     return 0;
 }
@@ -200,7 +153,7 @@ int refuses_what_the_session_cannot_take() {
 
     Doc t;
     const Without no_imager(kImagerUri);
-    CHECK(!plan_guitar_rebuild(t.h.current(), t.guitar, proposal(), plan, why, &no_imager));
+    CHECK(!plan_guitar_rebuild(t.h.current(), t.guitar, proposal(), plan, why, nullptr, &no_imager));
     CHECK(mentions(why, "AS Imager"));
 
     api::RebuildProposal bad = proposal();

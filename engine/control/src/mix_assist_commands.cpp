@@ -66,7 +66,7 @@ bool EngineControlServer::take_mix_assist(ClientId from, const api::CommandReque
     }
     model::Compound compound;
     std::string bytes;
-    if (!mix_assist_->prepare_apply(doc, r.argument, compound, why) ||
+    if (!mix_assist_->prepare_apply(doc, dir, r.argument, compound, why) ||
         !model::encode_operation(model::Operation{compound}, bytes, why)) {
         reply(from, r.seq, DispatchResult::Failed, why);
         return true;
