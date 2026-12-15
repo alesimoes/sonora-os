@@ -300,9 +300,11 @@ Feed add_match_track(const Snapshot& at, Id target, const GuitarStrip& strip,
     const model::MatchTrackOps ops = model::match_track_ops(mf, [&w] { return w.next++; });
     const std::string& name = ops.track.name;
     const AddTrack& t = ops.track;
+    // Steps follow the builder's id order (track, source, region): the apply
+    // refuses a new id below one an earlier step already took.
+    const std::size_t track_step = w.push(t, "Add track " + name, "plays the matched audio");
     const std::size_t src_step = w.push(ops.source, "Add the matched audio " + render.audio_file,
            "the guitar bus rendered through the offline spectral match (ADR-0379 §6)");
-    const std::size_t track_step = w.push(t, "Add track " + name, "plays the matched audio");
     const PlaceRegion& pr = ops.region;
     w.push(pr, "Place the matched audio on " + name, "where the render of the bus began",
            {src_step, track_step});

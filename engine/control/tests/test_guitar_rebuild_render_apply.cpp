@@ -87,7 +87,9 @@ int one_compound_and_undo_redo() {
     std::string why;
     CHECK(plan_guitar_rebuild(r.h.current(), r.bus, rendered(), plan, why, &kFile));
     CHECK(plan_to_mix_apply(plan, apply, why));
-    CHECK(model::get_if<AddSource>(&plan.steps.at(0).op) != nullptr);
+    CHECK(model::get_if<AddTrack>(&plan.steps.at(0).op) != nullptr);
+    CHECK(model::get_if<AddSource>(&plan.steps.at(1).op) != nullptr);
+    CHECK(model::get_if<PlaceRegion>(&plan.steps.at(2).op) != nullptr);
     // No corrective EQ: rendered, the bell chain was the preview.
     for (const PlanStep& s : plan.steps) {
         const auto* ai = model::get_if<AddInsert>(&s.op);

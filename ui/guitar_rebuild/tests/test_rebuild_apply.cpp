@@ -6,6 +6,7 @@
 #include <algorithm>
 
 #include "rebuild_test_support.h"
+#include "sonora/model/match_track.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/ui_guitar_rebuild/rebuild_apply.h"
 
@@ -169,13 +170,23 @@ int a_render_becomes_a_new_track_feeding_the_layers() {
     GuitarBus late = few;
     late.render_position = 48000;
     late.render_floating = false;
-    api::RebuildProposal unnamed = p;
-    unnamed.render.track_name.clear();
     std::vector<model::Operation> late_ops;
-    CHECK(build_rebuild_members(unnamed, late, res, [&next] { return next++; }, late_ops, why));
+    CHECK(build_rebuild_members(p, late, res, [&next] { return next++; }, late_ops, why));
     CHECK(all<model::PlaceRegion>(late_ops)[0]->region.position == 48000);
     CHECK(all<model::AddSource>(late_ops)[0]->source.format == model::AudioFormat::Int24);
     CHECK(all<model::AddTrack>(late_ops)[0]->name == "Gtr Match");
+    // A rendered proposal without a track name breaks the contract
+    // (validate_rebuild_proposal) and is refused whole; the shared builder's
+    // own fallback name stays for its other callers.
+    api::RebuildProposal unnamed = p;
+    unnamed.render.track_name.clear();
+    std::vector<model::Operation> unnamed_ops;
+    CHECK(!build_rebuild_members(unnamed, late, res, [&next] { return next++; }, unnamed_ops, why));
+    CHECK(unnamed_ops.empty() && !why.empty());
+    model::MatchFile mf;
+    mf.path = "Audio Files/x.wav";
+    mf.length = 10;
+    CHECK(model::match_track_ops(mf, [&next] { return next++; }).track.name == "Gtr Match");
     GuitarBus unread = bus();
     unread.render_frames = 0;   // the file could not be read: refused, never a silent missing region
     CHECK(!build_rebuild_members(p, unread, res, [&next] { return next++; }, ops, why));
