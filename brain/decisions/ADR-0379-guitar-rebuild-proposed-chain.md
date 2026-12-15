@@ -16,7 +16,7 @@ Status: Accepted (plugin-engineer for the architect, 2026-12-15; plan
   AddInsert members as one Compound, one undo step, with the stale-revision
   refusal.
 - §3: The proposal is plain data, `contracts/api/include/sonora/api/guitar_rebuild.h`,
-  JSON schema `sonora.guitar_rebuild/1`, with the tolerances below.
+  JSON schema `sonora.guitar_rebuild/2` (§5), with the tolerances of §5.
 - §4: Alternatives rejected: a fused single plugin, the multiband plugin per
   layer, a dedicated engine command.
 - §5 (amendment, owner 2026-12-15): fine detail. Analysis at 1/96 octave or
@@ -26,7 +26,8 @@ Status: Accepted (plugin-engineer for the architect, 2026-12-15; plan
   `sonora.guitar_rebuild/2`. AS EQ's narrowest bell (Q 18, about 1/12.5
   octave) cannot follow a 1/96-octave curve, so a matching filter (FIR
   curve copy) is the stage that closes the fine residual; bells stay the
-  visible broad correction. Fizz (5-9 kHz) never ends above the target.
+  visible broad correction. Fizz (5-9 kHz) never ends more than the
+  user's tolerance (default 1.5 dB) above the target.
 - §6 (amendment, owner 2026-12-15, supersedes §1's "no DSP" and §5's
   matching-filter stage): the core is an OFFLINE spectral match. The guitar
   bus is rendered, a per-bin gain curve (FFT 131072 at 48 kHz, 0.37 Hz per
@@ -101,11 +102,12 @@ non-empty, notch -12..0 dB, drive 0..24 dB, send -60..+6 dB, width 0..130 %,
 at most 16 notes.
 
 Superseded in part by §5: the per-region numbers below are now the window's
-summary only, fizz is a 0 dB ceiling, and the decoder caps are §5's.
+summary only, fizz is a ceiling at target + the user's tolerance, and the
+decoder caps are §5's.
 
 Acceptance criteria the analyser's solver must meet after the offline render
-(S2): every region within +/-1.5 dB of target, fizz at most +3 dB over it and
-never above the reference; mud index <= reference + 1 dB; harsh index <=
+(S2): every region within +/-1.5 dB of target, fizz never above target +
+tolerance (§5); mud index <= reference + 1 dB; harsh index <=
 reference + 1 dB and no new resonance more than 4 dB above the smoothed curve
 in 2-5 kHz; integrated loudness within +/-0.5 LU of before; mono correlation
 below 300 Hz >= 0.8. Width only on the presence layer, at most 130 %.
@@ -159,13 +161,26 @@ cannot. That processor does not exist yet: it is its own item, own CPU class
 (ADR-0011), with latency reported to the host. Until it lands the loop runs
 bells only, and on real material it will usually stop at
 `precision_exhausted` with the residual shown; the window then says the
-result is outside tolerance and does not call it matched.
+result is outside tolerance and does not call it matched. (§6 replaces this
+filter by the offline match.)
+
+**Apply is never blocked by the verdict** (owner, 2026-12-15: "apply it
+anyway"). `rebuild_within_tolerance` is the reported verdict: the window
+shows within/outside, the stop reason and the residual, with a clear
+warning when outside, and Apply stays enabled. The contract refuses only a
+proposal that claims `within_tolerance` while its own prediction fails the
+check.
 
 **Tolerances** (`rebuild_within_tolerance`, owner: the result lands within):
-every fine point 150 Hz-5 kHz within +/-1.5 dB of the target; every point
-5-9 kHz at or under the target (0 dB over); mud and harsh indices at most
+the user's tolerance T (0.25-6 dB, default 1.5, `tolerance_db`) (owner, 2026-12-15:
+an exact 0 dB is not reachable, so there is a tolerance, chosen in the
+window, refused outside its range): every fine point 150 Hz-5 kHz within
++/-T of the target; every point 5-9 kHz at most T above the target (any
+distance under it is fine); mud and harsh indices at most
 1 dB over the reference's; loudness within +/-0.5 LU of before; mono
-correlation below 300 Hz at least 0.8.
+correlation below 300 Hz at least 0.8. Mud, harsh, loudness and mono keep
+fixed limits: they measure a different thing than spectral distance, and
+a loose spectral tolerance must not loosen them.
 
 **Window.** A plain spectrum view, three curves: reference (target), yours
 (current, then predicted), remaining difference; plus the six summary
@@ -207,7 +222,8 @@ moving harmonic spectrum otherwise rings.
 pass on, the render plus the layers rendered through the real plugins);
 update G by the residual on the bins; render; measure; repeat until
 `rebuild_within_tolerance` holds or 50 passes, stop reason reported. The
-tolerances of §5 hold; fizz is a 0 dB ceiling. Offline, every pass is an FFT
+tolerances of §5 hold; fizz is a ceiling at
+target + T. Offline, every pass is an FFT
 convolution of the bounce, seconds not minutes (assumption, below).
 
 **Storage.** Apply places `Audio Files/<name>_NN.wav` (exclusive create,
@@ -223,9 +239,9 @@ carries the file names in `RebuildRender` (contract, this amendment).
 
 **Apply.** One `mix.plan.apply` (§2): AddTrack, AddSource, AddRegion, mute
 the guitar bus, AddBus/AddSend/AddInsert for the layers. Refused while a
-take records. If `mix.plan.apply` cannot carry AddSource/AddTrack today,
-S3 extends its member list (an amendment of ADR-0307 asked of its owner),
-never two undo steps.
+take records. `mix.plan.apply` carries the AddSource
+paired with its PlaceRegion under ADR-0307's 2026-12-15 amendment; never
+two undo steps.
 
 **Alternatives rejected here.** A real-time per-bin plugin (the previous
 message's design): latency of N/2 (0.68 s at N=65536) needing PDC, an

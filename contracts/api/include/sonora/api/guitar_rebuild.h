@@ -58,6 +58,11 @@ inline constexpr std::size_t kMaxRebuildText = 256;
 // ADR-0379 §3: the target is clamped to this per region by the analyser.
 inline constexpr double kMaxRebuildTargetDb = 6.0;
 inline constexpr double kMaxRebuildWidthPct = 130.0;
+// The user's tolerance (owner, 2026-12-15): chosen in the window, carried
+// in RebuildProposal::tolerance_db, refused outside this range.
+inline constexpr double kMinRebuildToleranceDb = 0.25;
+inline constexpr double kMaxRebuildToleranceDb = 6.0;
+inline constexpr double kDefaultRebuildToleranceDb = 1.5;
 
 // What one signal measures: loudness-normalised level per region (dB,
 // relative to the signal's own integrated loudness), side minus mid per
@@ -181,6 +186,10 @@ struct RebuildProposal {
     // render. The full per-bin curve is render.gains_file.
     RebuildCurve match_gain;
     RebuildRender render;
+    // |target - predicted| allowed at every fine point 150 Hz-5 kHz, and the
+    // most the result may sit above the target 5-9 kHz (ADR-0379 §5);
+    // kMinRebuildToleranceDb..kMaxRebuildToleranceDb.
+    double tolerance_db = kDefaultRebuildToleranceDb;
     RebuildPrediction predicted;
     // "presence cannot reach target: +2.1 dB short". Display only; at most
     // kMaxRebuildNotes, each 1..kMaxRebuildText.
@@ -188,14 +197,15 @@ struct RebuildProposal {
 
     bool operator==(const RebuildProposal& o) const {
         return current == o.current && target == o.target && corrective_eq == o.corrective_eq &&
-               layers == o.layers && match_gain == o.match_gain && render == o.render && predicted == o.predicted &&
+               layers == o.layers && match_gain == o.match_gain && render == o.render &&
+               tolerance_db == o.tolerance_db && predicted == o.predicted &&
                notes == o.notes;
     }
 };
 
 // {"schema":"sonora.guitar_rebuild/2","current":{...},"target":{...},
 //  "corrective_eq":[{"kind":"bell","freq_hz":..,"gain_db":..,"q":..}],
-//  "layers":[{"name":..,"low_hz":..,...}],"match_gain":{curve},"render":{"track_name":..,
+//  "layers":[{"name":..,"low_hz":..,...}],"match_gain":{curve},"tolerance_db":1.5,"render":{"track_name":..,
 //  "audio_file":..,"gains_file":..,"sidecar":..,"fft_size":..,"phase":..},"predicted":{"measure":{...},
 //  "loudness_delta_lu":..,"low_mono_correlation":..,"iterations":..,
 //  "stop":"within_tolerance"},"notes":[..]}
@@ -216,12 +226,13 @@ bool validate_rebuild_proposal(const RebuildProposal& p, std::string& why);
 std::size_t rebuild_eq_insert_count(const std::vector<RebuildEqBand>& bands);
 
 // ADR-0379 §5 tolerances (owner, 2026-12-15): the result must land within.
-inline constexpr double kRebuildFineToleranceDb = 1.5;   // |target - predicted|, 150 Hz-5 kHz
 inline constexpr double kRebuildFizzLowHz = 5000.0;
-inline constexpr double kRebuildFizzHighHz = 9000.0;     // predicted never above target here
+inline constexpr double kRebuildFizzHighHz = 9000.0;   // predicted <= target + tolerance here
 // True when the prediction meets every tolerance; else false with the first
-// miss in `why` ("fine residual +2.3 dB at 3312 Hz"). The window enables
-// Apply on this; the analyser must not propose a chain that fails it.
+// miss in `why` ("fine residual +2.3 dB at 3312 Hz"). The reported verdict:
+// the window shows it and warns when false, but never disables Apply (owner,
+// 2026-12-15). validate_rebuild_proposal refuses stop == WithinTolerance when
+// this is false.
 bool rebuild_within_tolerance(const RebuildProposal& p, std::string& why);
 
 }  // namespace sonora::api

@@ -264,6 +264,13 @@ bool validate_rebuild_proposal(const RebuildProposal& p, std::string& why) {
         (!p.match_gain.db.empty() && p.match_gain.points_per_octave != ppo))
         return refuse(why, "the curves are not on one grid");
     if (!validate_rebuild_render(p.render, why)) return false;
+    if (!in(p.tolerance_db, kMinRebuildToleranceDb, kMaxRebuildToleranceDb))
+        return refuse(why, "tolerance_db is outside 0.25..6 dB");
+    if (p.predicted.stop == RebuildStop::WithinTolerance) {
+        std::string miss;
+        if (!rebuild_within_tolerance(p, miss))
+            return refuse(why, "stop is within_tolerance but the prediction misses: " + miss);
+    }
     for (std::size_t i = 0; i < kRebuildRegionCount; ++i) {
         if (std::fabs(p.target.band_db[i] - p.current.band_db[i]) > kMaxRebuildTargetDb)
             return refuse(why, std::string("target ") + kRegions[i].name +
@@ -353,6 +360,8 @@ std::string encode_rebuild_proposal(const RebuildProposal& p) {
     key(o, "match_gain");
     write_rebuild_curve(o, p.match_gain);
     o += ',';
+    num(o, "tolerance_db", p.tolerance_db);
+    o += ',';
     key(o, "render");
     write_rebuild_render(o, p.render);
     o += ',';
@@ -385,7 +394,7 @@ bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std:
     if (!json_lite::parse(json, root, why)) return false;
     Fields f(root, "proposal", why);
     if (!f.is_object() || !f.only({"schema", "current", "target", "corrective_eq", "layers",
-                                   "match_gain", "render", "predicted", "notes"}))
+                                   "match_gain", "tolerance_db", "render", "predicted", "notes"}))
         return false;
     const Value* schema = f.get("schema", Value::Type::String);
     if (!schema) return false;
@@ -400,6 +409,7 @@ bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std:
     const Value* match = f.get("match_gain", Value::Type::Object);
     if (!current || !target || !eq || !layers || !predicted || !notes || !match) return false;
     const Value* render = f.get("render", Value::Type::Object);
+    if (!f.number("tolerance_db", p.tolerance_db)) return false;
     if (!render || !read_rebuild_curve(*match, "match_gain", p.match_gain, why) ||
         !read_rebuild_render(*render, p.render, why))
         return false;

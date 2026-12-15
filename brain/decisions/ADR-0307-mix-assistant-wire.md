@@ -141,6 +141,38 @@ IPC for no gain now.
   updates, in revision order). Redo brings the structure back, not the
   values. A session load drops the receipt and the analysis.
 
+## Amendment 2026-12-15: a rendered source in a plan (ADR-0379 §6)
+
+Asked by the Guitar Rebuild engine slice: `prepare_apply` refuses AddSource
+because `leaf_is_undoable` (common/model/src/apply.cpp) keeps the source
+pool outside undo, and `plan_revertible` (common/model/src/plan.cpp) judges
+each member alone. Accepted, with three corrections to the proposal.
+
+1. A `mix.plan.apply` Compound may carry an AddSource only when the same
+   Compound also carries, after it, a PlaceRegion whose region names that
+   source; the source id is new to the pool. An unpaired AddSource is
+   refused with a reason ("step N: a source must be placed by the same
+   apply"). `plan_revertible` takes the whole Compound to see the pair.
+2. The path is relative, under `Audio Files/`, without `..`, and the file
+   exists and opens with the rate, channels and length the Source states,
+   checked in `prepare_apply` on the control thread. A missing or wrong
+   file fails Apply loudly, never a silent missing-media region.
+3. Undo restores the EditState (track and region gone); redo places them
+   again. The pool is touched by neither, exactly as the pitch render's
+   Compound (ADR-0143 §1). **Correction:** the proposal said "the next save
+   drops it"; nothing drops a pool source on save (sources are append-only,
+   ADR-0009). The file stays in the pool and on disk; it is a reference of
+   the undo/redo history (ADR-0358 §2) while that history holds it, and
+   becomes removable only through Remove Unused Audio (to the session
+   trash) after that. No take is ever at risk: the guitar bus and its
+   tracks are never written.
+
+No wire or protocol change (members are opaque op_codec bytes). Refused
+while a take records, as every apply. Test (S3): Apply then Undo gives an
+equal EditState and the pool still holds the source; Redo gives the
+applied EditState again; an unpaired AddSource and a path outside
+`Audio Files/` are refused with their reasons.
+
 ## Unverified
 
 - Real API latency and request size with a real key (FINAL-ACCEPTANCE run).

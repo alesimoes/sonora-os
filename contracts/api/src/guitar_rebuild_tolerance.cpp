@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // ADR-0379 §5: whether a proposal's prediction lands within tolerance. The
-// analyser's closed loop stops on this; the window enables Apply on it.
+// analyser's closed loop stops on this; the window shows it as the verdict
+// (it never disables Apply, owner 2026-12-15).
 #include <cmath>
 #include <cstdio>
 
@@ -28,10 +29,11 @@ bool rebuild_within_tolerance(const RebuildProposal& p, std::string& why) {
     for (std::size_t i = 0; i < residual.db.size(); ++i) {
         const double hz = rebuild_curve_hz(residual.points_per_octave, i);
         const double d = residual.db[i];
-        if (hz >= 150.0 && hz <= 5000.0 && std::fabs(d) > kRebuildFineToleranceDb)
+        if (hz >= 150.0 && hz <= 5000.0 && std::fabs(d) > p.tolerance_db)
             return miss(why, "fine residual", d, hz);
-        // Fizz is a ceiling: the result may sit under the target, never over.
-        if (hz > kRebuildFizzLowHz && hz <= kRebuildFizzHighHz && d < 0.0)
+        // Fizz is a ceiling: any distance under the target, at most the
+        // tolerance over it.
+        if (hz > kRebuildFizzLowHz && hz <= kRebuildFizzHighHz && -d > p.tolerance_db)
             return miss(why, "fizz over target", -d, hz);
     }
     if (r.measure.mud_index_db > p.target.mud_index_db + 1.0)

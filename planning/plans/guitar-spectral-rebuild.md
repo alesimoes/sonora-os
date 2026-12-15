@@ -20,11 +20,14 @@ Overrides the sections below where they disagree.
   render, the guitar bus muted (original kept), body/presence aux layers fed
   from the new track. Refused while a take records.
 - Resolution/tolerance (§5): display and tolerance curves 80 Hz-10 kHz at
-  96-288 points/octave; fine 150 Hz-5 kHz within +/-1.5 dB; 5-9 kHz at or under
+  96-288 points/octave; user tolerance T (0.25-6 dB, default 1.5, `tolerance_db`, set in the window):
+  fine 150 Hz-5 kHz within +/-T; 5-9 kHz at most T over
   target; mud/harsh <= ref + 1 dB; loudness +/-0.5 LU; low mono >= 0.8. Source:
   guitar bus only. The six regions are summary meters. Bells: preview only.
 - Window: a plain spectrum view (reference, yours, remaining difference),
-  summary meters, iterations, stop reason, Apply. No elaborate graph.
+  a tolerance control (0.25-6 dB, default 1.5) that re-runs the loop,
+  summary meters, iterations, stop reason, verdict (a warning when outside
+  tolerance), Apply always enabled. No elaborate graph.
 - Contract follow-up S1b (branch plan/guitar-rebuild-fine-detail): schema
   `sonora.guitar_rebuild/2`; `guitar_rebuild_curve.h`; `RebuildRender`;
   `match_gain`; caps; `rebuild_within_tolerance`; test `api_guitar_rebuild_fine`.
@@ -121,8 +124,7 @@ No new processor. Analysis library in `plugins/analyze` (new files, each <500 li
   resonance (default 3.3 kHz, -3 dB, Q 2). Predicts the result by rendering
   the proposed chain offline through the real plugins (sonora-analyze already
   renders chains: cmd_render_batch / cmd_tonematch).
-Criteria (tolerances in ADR-0379): every region within +/-1.5 dB of target
-(fizz within +3 dB, never above); mud index <= reference + 1 dB; harsh index
+Criteria (tolerances in ADR-0379): (superseded by the amendment above: user tolerance T); mud index <= reference + 1 dB; harsh index
 <= reference + 1 dB and no new resonance > 4 dB above the smoothed curve in
 2-5 kHz; integrated loudness of the bus within +/-0.5 LU of before (layers are
 level-matched, so Apply does not just make it louder); mono fold-down below
@@ -194,14 +196,14 @@ Grouping: S1 alone (contract PR); S1b alone (contract follow-up); S2-S6 ship tog
 | Width source | AS Imager on presence aux only, width <= 130 %, lows mono. |
 | Is HPSS-of-mix target within 2 dB of a true guitar stem on real metal mixes? | Assumption; researcher measures on 3 freely licensed multitracks with stems. |
 | Can bells reach +/-1.5 dB at 1/96 octave? | No (Q 18 max, ~1/12.5 oct); bells are a preview, the offline per-bin match is the core. |
-| Apply when the loop stops outside tolerance? | Disabled, residual shown (owner: must land within). |
+| Apply when the loop stops outside tolerance? | Enabled (owner 2026-12-15): verdict, stop reason and residual shown with a clear warning; never blocks Apply. |
 | FIR phase | Minimum phase default (no pre-ringing), linear optional, offline so no latency. |
-| Does mix.plan.apply accept AddTrack/AddSource? | S3 checks; if not, amend ADR-0307 member list, never two undo steps. |
+| Does mix.plan.apply accept AddTrack/AddSource? | Decided: ADR-0307 amendment 2026-12-15, AddSource paired with a PlaceRegion in the same Compound, path under Audio Files/ checked at prepare; S3 implements it with the apply/undo/redo test. |
 | Per-bin gain ringing at 0.37 Hz | G smoothed where the reference is unstable over time; researcher measures pre/post-echo. |
 | Region default when no region chosen | Loudest 15 s with lowest percussive ratio. |
 
-Needs owner decision: none blocking (Apply outside tolerance stays disabled by
-default; the owner may ask for an "apply anyway"). Owner confirms by ear in §8 and may
+Needs owner decision: none (Apply outside tolerance: decided, stays enabled
+with a warning). Owner confirms by ear in §8 and may
 veto the "no fused plugin" default.
 
 ## 13. Done =

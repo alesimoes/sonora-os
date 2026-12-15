@@ -2,7 +2,7 @@
 //
 // Guitar Rebuild's fine detail (ADR-0379 §5): the 1/96-octave grid, the curve
 // checks, the EQ chain caps sized for AS EQ, the closed loop's report and
-// the tolerance the window enables Apply on.
+// the tolerance verdict the window shows.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -38,6 +38,48 @@ bool refused(const RebuildProposal& p, const char* what) {
     const std::string in_memory = why;
     const bool decoded = decode_rebuild_proposal(encode_rebuild_proposal(p), out, why);
     return !valid && !decoded && mentions(in_memory, what) && mentions(why, what);
+}
+
+bool refused_text(const std::string& json, const char* what) {
+    RebuildProposal out;
+    std::string why;
+    return !decode_rebuild_proposal(json, out, why) && mentions(why, what);
+}
+
+std::string swap(std::string s, const std::string& from, const std::string& to) {
+    const std::size_t at = s.find(from);
+    if (at == std::string::npos) return "";
+    return s.replace(at, from.size(), to);
+}
+
+void verdict_cannot_be_claimed() {
+    RebuildProposal p = fake_rebuild_proposal();
+    p.predicted.loudness_delta_lu = 0.6;   // outside tolerance
+    CHECK(refused(p, "stop is within_tolerance but the prediction misses: loudness"));
+    p.predicted.stop = RebuildStop::PrecisionExhausted;   // honest: allowed, Apply stays on
+    std::string why;
+    CHECK(validate_rebuild_proposal(p, why));
+}
+
+void text_refusals() {
+    const std::string good = encode_rebuild_proposal(fake_rebuild_proposal());
+    // A 2049-point curve: the cap is checked before the points are read.
+    std::string big = "{\"points_per_octave\":96,\"db\":[0";
+    for (int i = 1; i < 2049; ++i) big += ",0";
+    big += "]}";
+    const std::size_t at = good.find("\"match_gain\":") + 13;
+    const std::size_t end = good.find('}', at) + 1;
+    CHECK(refused_text(good.substr(0, at) + big + good.substr(end), "more than 2048 points"));
+    CHECK(refused_text(swap(good, "\"iterations\":37", "\"iterations\":1.5"), "iterations"));
+    CHECK(refused_text(swap(good, "\"tolerance_db\":1.5,", ""), "tolerance_db is missing"));
+    CHECK(refused_text(swap(good, "\"iterations\":37", "\"iterations\":1001"), "iterations"));
+    CHECK(refused_text(swap(good, "\"fft_size\":131072", "\"fft_size\":65536.5"), "fft_size"));
+    CHECK(refused_text(swap(good, "\"phase\":\"minimum\"", "\"phase\":\"mixed\""), "phase"));
+    CHECK(refused_text(swap(good, "\"stop\":\"within_tolerance\"", "\"stop\":\"bored\""),
+                       "stop reason"));
+    CHECK(refused_text(swap(good, "\"phase\":\"minimum\"",
+                            "\"phase\":\"minimum\",\"phase\":\"linear\""),
+                       "repeated key"));
 }
 
 void grid_is_one_ninety_sixth_octave_or_finer() {
@@ -141,12 +183,27 @@ void tolerance_is_fine_and_fizz_never_over() {
     while (rebuild_curve_hz(96.0, at_1k) < 1000.0) ++at_1k;
     p.predicted.measure.curve.db[at_1k] = p.target.curve.db[at_1k] + 1.6;
     CHECK(!rebuild_within_tolerance(p, why) && mentions(why, "fine residual -1.6 dB"));
-    // Fizz 0.1 dB over the target is a miss: a ceiling, owner 2026-12-15.
+    // Fizz may sit up to the tolerance over the target (owner, 2026-12-15).
     p = fake_rebuild_proposal();
     std::size_t at_7k = 0;
     while (rebuild_curve_hz(96.0, at_7k) < 7000.0) ++at_7k;
-    p.predicted.measure.curve.db[at_7k] = p.target.curve.db[at_7k] + 0.1;
-    CHECK(!rebuild_within_tolerance(p, why) && mentions(why, "fizz over target"));
+    p.predicted.measure.curve.db[at_7k] = p.target.curve.db[at_7k] + 1.4;
+    CHECK(rebuild_within_tolerance(p, why));
+    p.predicted.measure.curve.db[at_7k] = p.target.curve.db[at_7k] + 1.6;
+    CHECK(!rebuild_within_tolerance(p, why) && mentions(why, "fizz over target +1.6 dB"));
+    // The user's tolerance moves both limits.
+    p.tolerance_db = 2.0;
+    CHECK(rebuild_within_tolerance(p, why));
+    p = fake_rebuild_proposal();
+    p.tolerance_db = 0.25;   // the fake sits up to 0.9 dB under the target
+    CHECK(!rebuild_within_tolerance(p, why) && mentions(why, "fine residual"));
+    p.predicted.stop = RebuildStop::PrecisionExhausted;
+    CHECK(validate_rebuild_proposal(p, why));
+    p.tolerance_db = 0.2;
+    CHECK(refused(p, "tolerance_db is outside 0.25..6 dB"));
+    p.tolerance_db = 6.5;
+    CHECK(refused(p, "tolerance_db"));
+    CHECK(fake_rebuild_proposal().tolerance_db == kDefaultRebuildToleranceDb);
     // Outside 150 Hz-5 kHz below fizz, a deviation does not count.
     p = fake_rebuild_proposal();
     p.predicted.measure.curve.db[0] = p.target.curve.db[0] + 4.0;
@@ -162,6 +219,8 @@ int main() {
     fine_proposal_round_trips();
     curves_are_checked();
     render_reference_is_checked();
+    verdict_cannot_be_claimed();
+    text_refusals();
     eq_chain_fits_as_eq();
     tolerance_is_fine_and_fizz_never_over();
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);
