@@ -18,6 +18,7 @@
 // meant for an audio callback.
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 #include <vector>
 
