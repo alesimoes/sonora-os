@@ -72,6 +72,13 @@ RebuildProposal fake_rebuild_proposal() {
     p.predicted.measure.curve = p.target.curve;
     for (std::size_t i = 0; i < p.predicted.measure.curve.db.size(); ++i)
         p.predicted.measure.curve.db[i] -= 0.5 + 0.4 * std::sin(0.37 * static_cast<double>(i));
+    p.match_gain = fake_curve(1.5, 330.0, -3.0);
+    p.render.track_name = "Gtr Match";
+    p.render.audio_file = "Audio Files/Gtr Match_01.wav";
+    p.render.gains_file = "Audio Files/Gtr Match_01.spectral.f32";
+    p.render.sidecar = "Audio Files/Gtr Match_01.spectral.json";
+    p.render.fft_size = 131072;
+    p.render.phase = SpectralPhase::Minimum;
     p.predicted.iterations = 37;
     p.predicted.stop = RebuildStop::WithinTolerance;
     p.notes = {"presence 1.1 dB under target: the reference is brighter than the layers reach"};

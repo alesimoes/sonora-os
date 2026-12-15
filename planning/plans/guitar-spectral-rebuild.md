@@ -6,6 +6,36 @@ Reserved: ADR-0379 (tentative; the coordinator confirms the number at launch,
 `tools/pre-pr.sh` checks it against main and open PRs). Protocol: the next
 minor version, reserved by the coordinator at launch.
 
+## Amendment 2026-12-15: offline spectral match, fine detail, closed loop (owner; ADR-0379 §5-§6)
+Overrides the sections below where they disagree.
+- Core: OFFLINE spectral match (ADR-0379 §6), not a plugin. The analyser
+  bounces the guitar bus (ADR-0305 offline bounce), fits a per-bin gain curve
+  G (FFT 131072 at 48 kHz, 0.37 Hz/line, -24..+12 dB, faded outside 80 Hz-10 kHz)
+  in a closed loop (measure -> update G and layers -> render through the real
+  plugins -> measure; until `rebuild_within_tolerance` or 50 passes; iterations
+  and stop reason reported), applies it as one FIR (minimum phase default,
+  linear optional), and writes `Audio Files/<name>_NN.wav` + `.spectral.f32`
+  (G) + `.spectral.json` (sidecar, re-open and refine from a fresh bounce).
+- Apply (one mix.plan.apply, one undo): new audio track "Gtr Match" with the
+  render, the guitar bus muted (original kept), body/presence aux layers fed
+  from the new track. Refused while a take records.
+- Resolution/tolerance (§5): display and tolerance curves 80 Hz-10 kHz at
+  96-288 points/octave; fine 150 Hz-5 kHz within +/-1.5 dB; 5-9 kHz at or under
+  target; mud/harsh <= ref + 1 dB; loudness +/-0.5 LU; low mono >= 0.8. Source:
+  guitar bus only. The six regions are summary meters. Bells: preview only.
+- Window: a plain spectrum view (reference, yours, remaining difference),
+  summary meters, iterations, stop reason, Apply. No elaborate graph.
+- Contract follow-up S1b (branch plan/guitar-rebuild-fine-detail): schema
+  `sonora.guitar_rebuild/2`; `guitar_rebuild_curve.h`; `RebuildRender`;
+  `match_gain`; caps; `rebuild_within_tolerance`; test `api_guitar_rebuild_fine`.
+- Slices: S2 KEEPS analysis/reference/metrics/layer solver, ADDS the bounce,
+  the loop and the render writer, and the core moves to a new neutral module
+  `common/spectral_match` (S2a, below). S3 CHANGES: its aux-layer translation
+  and the refusal while recording are reused as is; it adds AddTrack +
+  AddSource + AddRegion + bus mute to the same MixPlanApply. S5 CHANGES to
+  the plain spectrum view and the render progress; S4 shrinks accordingly.
+  S7 (real-time per-bin plugin on the same core) is a later item, not planned.
+
 ## 1. Goal and user experience  (architect)
 Owner request 2026-12-15: metal guitars are recorded already distorted (no
 clean DI), so Tone Match (ADR-0309, needs a DI) does not apply. The user wants
@@ -147,9 +177,12 @@ contract PR (S1) -> S2..S5 in parallel -> integrator -> one PR.
 | S3 engine apply (compound undo) | rt-engineer | M | high | opus | feat/guitar-rebuild/engine | S1 | engine/control/... |
 | S4 design spec | visual-designer | S | low | haiku | feat/guitar-rebuild/design | main | docs/design/guitar-rebuild.md |
 | S5 UI window | ui-engineer | M | med | sonnet | feat/guitar-rebuild/ui | S1+S4 | ui window files |
+| S1b contract follow-up: fine curves, render ref, caps, tolerance | architect | M | high | opus | plan/guitar-rebuild-fine-detail | main | contracts/api/..., ADR-0379 §5-6 |
+| S2a spectral match core (per-bin FIR, min/linear phase, sidecar codec) | dsp-engineer | M | high | opus | feat/guitar-rebuild/core | S1b | common/spectral_match/ |
 | S6 tests + user docs | tester | M | low | sonnet | feat/guitar-rebuild/tests | S2,S3 | tests, docs/user/... |
 Integrator: integrator (sonnet). Single PR title: "Guitar Rebuild: analyse a distorted guitar against a reference and apply layered parallel chain".
-Grouping: S1 alone (contract PR); S2-S6 ship together as one feature PR.
+| S7 real-time per-bin plugin on the S2a core | dsp-engineer | L | high | opus | later item | after the feature | plugins/native/spectralmatch (rt-safety-auditor review) |
+Grouping: S1 alone (contract PR); S1b alone (contract follow-up); S2-S6 ship together as one feature PR; S7 is its own later item and PR.
 
 ## 12. Risks and open questions
 | Question | Recommended default |
@@ -160,9 +193,15 @@ Grouping: S1 alone (contract PR); S2-S6 ship together as one feature PR.
 | Use the multiband plugin instead of EQ band-pass + saturator per aux? | No: aux layers match the owner's working experiment; multiband stays available manually. |
 | Width source | AS Imager on presence aux only, width <= 130 %, lows mono. |
 | Is HPSS-of-mix target within 2 dB of a true guitar stem on real metal mixes? | Assumption; researcher measures on 3 freely licensed multitracks with stems. |
+| Can bells reach +/-1.5 dB at 1/96 octave? | No (Q 18 max, ~1/12.5 oct); bells are a preview, the offline per-bin match is the core. |
+| Apply when the loop stops outside tolerance? | Disabled, residual shown (owner: must land within). |
+| FIR phase | Minimum phase default (no pre-ringing), linear optional, offline so no latency. |
+| Does mix.plan.apply accept AddTrack/AddSource? | S3 checks; if not, amend ADR-0307 member list, never two undo steps. |
+| Per-bin gain ringing at 0.37 Hz | G smoothed where the reference is unstable over time; researcher measures pre/post-echo. |
 | Region default when no region chosen | Loudest 15 s with lowest percussive ratio. |
 
-Needs owner decision: none blocking. Owner confirms by ear in §8 and may
+Needs owner decision: none blocking (Apply outside tolerance stays disabled by
+default; the owner may ask for an "apply anyway"). Owner confirms by ear in §8 and may
 veto the "no fused plugin" default.
 
 ## 13. Done =

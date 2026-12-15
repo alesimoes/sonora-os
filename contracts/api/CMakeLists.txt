@@ -26,6 +26,7 @@ add_library(sonora_api STATIC
   src/guitar_rebuild_wire.cpp
   src/guitar_rebuild_curve.cpp
   src/guitar_rebuild_tolerance.cpp
+  src/guitar_rebuild_render.cpp
   src/json_lite.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp

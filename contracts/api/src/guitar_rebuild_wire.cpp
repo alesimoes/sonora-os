@@ -9,6 +9,7 @@
 #include <utility>
 
 #include "guitar_rebuild_curve_wire.h"
+#include "guitar_rebuild_render_wire.h"
 #include "json_lite.h"
 
 namespace sonora::api {
@@ -255,13 +256,14 @@ bool validate_rebuild_proposal(const RebuildProposal& p, std::string& why) {
     if (!validate_rebuild_curve(p.current.curve, false, "current", why) ||
         !validate_rebuild_curve(p.target.curve, false, "target", why) ||
         !validate_rebuild_curve(p.predicted.measure.curve, false, "predicted", why) ||
-        !validate_rebuild_curve(p.match_filter, true, "match_filter", why))
+        !validate_rebuild_curve(p.match_gain, true, "match_gain", why))
         return false;
     const double ppo = p.target.curve.points_per_octave;
     if (p.current.curve.points_per_octave != ppo ||
         p.predicted.measure.curve.points_per_octave != ppo ||
-        (!p.match_filter.db.empty() && p.match_filter.points_per_octave != ppo))
+        (!p.match_gain.db.empty() && p.match_gain.points_per_octave != ppo))
         return refuse(why, "the curves are not on one grid");
+    if (!validate_rebuild_render(p.render, why)) return false;
     for (std::size_t i = 0; i < kRebuildRegionCount; ++i) {
         if (std::fabs(p.target.band_db[i] - p.current.band_db[i]) > kMaxRebuildTargetDb)
             return refuse(why, std::string("target ") + kRegions[i].name +
@@ -348,8 +350,11 @@ std::string encode_rebuild_proposal(const RebuildProposal& p) {
         o += '}';
     }
     o += "],";
-    key(o, "match_filter");
-    write_rebuild_curve(o, p.match_filter);
+    key(o, "match_gain");
+    write_rebuild_curve(o, p.match_gain);
+    o += ',';
+    key(o, "render");
+    write_rebuild_render(o, p.render);
     o += ',';
     key(o, "predicted");
     o += '{';
@@ -380,7 +385,7 @@ bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std:
     if (!json_lite::parse(json, root, why)) return false;
     Fields f(root, "proposal", why);
     if (!f.is_object() || !f.only({"schema", "current", "target", "corrective_eq", "layers",
-                                   "match_filter", "predicted", "notes"}))
+                                   "match_gain", "render", "predicted", "notes"}))
         return false;
     const Value* schema = f.get("schema", Value::Type::String);
     if (!schema) return false;
@@ -392,9 +397,12 @@ bool decode_rebuild_proposal(const std::string& json, RebuildProposal& out, std:
     const Value* layers = f.get("layers", Value::Type::Array);
     const Value* predicted = f.get("predicted", Value::Type::Object);
     const Value* notes = f.get("notes", Value::Type::Array);
-    const Value* match = f.get("match_filter", Value::Type::Object);
+    const Value* match = f.get("match_gain", Value::Type::Object);
     if (!current || !target || !eq || !layers || !predicted || !notes || !match) return false;
-    if (!read_rebuild_curve(*match, "match_filter", p.match_filter, why)) return false;
+    const Value* render = f.get("render", Value::Type::Object);
+    if (!render || !read_rebuild_curve(*match, "match_gain", p.match_gain, why) ||
+        !read_rebuild_render(*render, p.render, why))
+        return false;
     if (!read_measure(*current, "current", p.current, why) ||
         !read_measure(*target, "target", p.target, why) ||
         !read_prediction(*predicted, p.predicted, why))

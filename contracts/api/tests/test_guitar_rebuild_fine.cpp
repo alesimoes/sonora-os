@@ -59,7 +59,7 @@ void fine_proposal_round_trips() {
     std::string why;
     CHECK(decode_rebuild_proposal(encode_rebuild_proposal(p), back, why) && back == p);
     RebuildProposal with_filter = p;
-    with_filter.match_filter = p.target.curve;
+    with_filter.match_gain = p.target.curve;
     CHECK(decode_rebuild_proposal(encode_rebuild_proposal(with_filter), back, why) &&
           back == with_filter);
     CHECK(std::string(rebuild_stop_name(RebuildStop::PrecisionExhausted)) == "precision_exhausted");
@@ -80,11 +80,39 @@ void curves_are_checked() {
     p.current.curve.db.assign(rebuild_curve_points(192.0), 0.0);
     CHECK(refused(p, "one grid"));
     p = fake_rebuild_proposal();
-    p.match_filter.db.assign(3, 0.0);
-    CHECK(refused(p, "match_filter curve"));
+    p.match_gain.db.assign(3, 0.0);
+    CHECK(refused(p, "match_gain curve"));
     p = fake_rebuild_proposal();
     p.predicted.iterations = 0;
     CHECK(refused(p, "iterations"));
+}
+
+void render_reference_is_checked() {
+    RebuildProposal p = fake_rebuild_proposal();
+    CHECK(p.render.rendered());
+    std::string why;
+    CHECK(validate_rebuild_proposal(p, why));
+    p.render = RebuildRender{};
+    CHECK(validate_rebuild_proposal(p, why));   // a preview: nothing rendered
+    p.render.sidecar = "Audio Files/x.spectral.json";
+    CHECK(refused(p, "without an audio_file"));
+    p = fake_rebuild_proposal();
+    p.render.audio_file = "Audio Files/../take.wav";
+    CHECK(refused(p, "under Audio Files/"));
+    p = fake_rebuild_proposal();
+    p.render.gains_file = "/tmp/g.spectral.f32";
+    CHECK(refused(p, "under Audio Files/"));
+    p = fake_rebuild_proposal();
+    p.render.fft_size = 100000;
+    CHECK(refused(p, "fft_size"));
+    p = fake_rebuild_proposal();
+    p.render.fft_size = 32768;
+    CHECK(refused(p, "fft_size"));
+    p = fake_rebuild_proposal();
+    p.render.phase = SpectralPhase::Linear;
+    RebuildProposal back;
+    CHECK(decode_rebuild_proposal(encode_rebuild_proposal(p), back, why) && back == p);
+    CHECK(std::string(spectral_phase_name(SpectralPhase::Linear)) == "linear");
 }
 
 void eq_chain_fits_as_eq() {
@@ -133,6 +161,7 @@ int main() {
     grid_is_one_ninety_sixth_octave_or_finer();
     fine_proposal_round_trips();
     curves_are_checked();
+    render_reference_is_checked();
     eq_chain_fits_as_eq();
     tolerance_is_fine_and_fizz_never_over();
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);

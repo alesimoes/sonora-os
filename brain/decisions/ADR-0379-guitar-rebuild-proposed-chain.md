@@ -19,6 +19,21 @@ Status: Accepted (plugin-engineer for the architect, 2026-12-15; plan
   JSON schema `sonora.guitar_rebuild/1`, with the tolerances below.
 - §4: Alternatives rejected: a fused single plugin, the multiband plugin per
   layer, a dedicated engine command.
+- §5 (amendment, owner 2026-12-15): fine detail. Analysis at 1/96 octave or
+  finer, 80 Hz-10 kHz, guitar bus only. An automatic closed loop corrects the
+  worst deviation, renders through the real plugins, measures, and repeats
+  until within tolerance or the filter precision is exhausted. Schema
+  `sonora.guitar_rebuild/2`. AS EQ's narrowest bell (Q 18, about 1/12.5
+  octave) cannot follow a 1/96-octave curve, so a matching filter (FIR
+  curve copy) is the stage that closes the fine residual; bells stay the
+  visible broad correction. Fizz (5-9 kHz) never ends above the target.
+- §6 (amendment, owner 2026-12-15, supersedes §1's "no DSP" and §5's
+  matching-filter stage): the core is an OFFLINE spectral match. The guitar
+  bus is rendered, a per-bin gain curve (FFT 131072 at 48 kHz, 0.37 Hz per
+  line) is fitted in a closed loop and applied offline, and the result lands
+  on a new audio track, the original kept and muted, one undo step. No
+  latency, no PDC, no real-time constraint. Bells are only a preview. A
+  real-time plugin on the same core is a possible later step.
 
 ## Context
 
@@ -85,6 +100,9 @@ The decoder checks shape, caps and ranges and never clamps: the target within
 non-empty, notch -12..0 dB, drive 0..24 dB, send -60..+6 dB, width 0..130 %,
 at most 16 notes.
 
+Superseded in part by §5: the per-region numbers below are now the window's
+summary only, fizz is a 0 dB ceiling, and the decoder caps are §5's.
+
 Acceptance criteria the analyser's solver must meet after the offline render
 (S2): every region within +/-1.5 dB of target, fizz at most +3 dB over it and
 never above the reference; mud index <= reference + 1 dB; harsh index <=
@@ -105,6 +123,125 @@ The JSON reader is a small strict one private to contracts/api
   the Compound, stale check and undo of mix.plan.apply (§2) and cost a
   protocol version for nothing new.
 
+### §5 Fine detail and the closed loop (amendment, owner 2026-12-15)
+
+**Resolution.** The guitar bus (the only source) and the reference are
+measured as long-term average spectra, loudness-normalised, on a fixed
+log grid 80 Hz-10 kHz at 96 to 288 points per octave
+(`guitar_rebuild_curve.h`; 669 points at 1/96, cap 2048). A 1/96-octave
+step at 80 Hz is 0.58 Hz wide, finer than the 0.73 Hz bin of a 65536-point
+FFT at 48 kHz, so the analyser uses at least 131072 points (0.37 Hz) and
+averages long windows (Welch, 50 % overlap, over the whole chosen region).
+The six regions stay as summary meters.
+
+**Closed loop.** Measure; find the largest deviation of the fine residual
+(target minus result) or the strongest resonance; place or adjust one
+correction there; render the whole proposed chain offline through the real
+plugins; measure again. Stop when `rebuild_within_tolerance` holds
+(`within_tolerance`), when no remaining correction improves the residual by
+0.05 dB (`precision_exhausted`), or when the chain is full
+(`band_cap_reached`). The proposal reports the iteration count, the stop
+reason and the predicted curve; the residual is target minus predicted.
+
+**What the bells can do.** AS EQ (plugins/native/eq) has a high-pass, a
+low-pass, two shelves and four bells per insert; bell Q is 0.1-18. Q 18 is a
+bandwidth of about 0.08 octave (1/12.5 octave): a feature narrower than that
+on a 1/96-octave curve cannot be followed by a bell; a bell placed on it
+also moves its neighbours. Caps: 40 bands packed into at most 8 AS EQ inserts
+(32 bells), Q up to 18.
+
+**Therefore the matching filter is the default fine stage**, not only a
+fallback: after the bells take the broad shape greedily (largest deviation
+first, at most 32), a matching filter, a linear-phase FIR copying the
+remaining residual curve (`RebuildProposal::match_filter`, same grid,
++/-60 dB cap, the analyser clamps it to +/-6 dB), closes what the bells
+cannot. That processor does not exist yet: it is its own item, own CPU class
+(ADR-0011), with latency reported to the host. Until it lands the loop runs
+bells only, and on real material it will usually stop at
+`precision_exhausted` with the residual shown; the window then says the
+result is outside tolerance and does not call it matched.
+
+**Tolerances** (`rebuild_within_tolerance`, owner: the result lands within):
+every fine point 150 Hz-5 kHz within +/-1.5 dB of the target; every point
+5-9 kHz at or under the target (0 dB over); mud and harsh indices at most
+1 dB over the reference's; loudness within +/-0.5 LU of before; mono
+correlation below 300 Hz at least 0.8.
+
+**Window.** A plain spectrum view, three curves: reference (target), yours
+(current, then predicted), remaining difference; plus the six summary
+meters, the iteration count and the stop reason. No elaborate graph.
+
+Unverified: that a +/-1.5 dB fine tolerance is reachable with bells plus a
++/-6 dB FIR on real distorted guitars, and that HPSS gives a usable fine
+target from a dense mix. Measurement for the researcher: run the loop on
+three freely licensed metal multitracks with stems, target taken from the
+mix vs from the guitar stem, report the fine residual and the stop reason.
+
+### §6 The offline spectral match (amendment, owner 2026-12-15)
+
+Supersedes §1 where it says no DSP is added, and §5's real-time matching
+filter. The owner asked for a process that "reduces each line of the
+spectrum", not an EQ.
+
+**Where it runs.** Offline, like pitch editing (ADR-0143, ADR-0360: render a
+copy, keep the original, one Compound, one undo) and render in place
+(ADR-0051). The guitar bus is a bus, so it is not a region a `sample.edit`
+verb can work on: the analyser bounces the guitar bus to a file through the
+existing offline bounce (ADR-0305, stems to files ADR-0223), with every
+insert on the bus's source tracks and none after the bus.
+
+**The core (neutral module `common/spectral_match`, ADR-0008 §1).** Whole-
+file analysis of the bounce and of the reference (HPSS side-weighted, §3).
+Per-bin gain G[k] in dB on the FFT grid, N = 131072 at 48 kHz (0.37 Hz per
+line; N scales with the rate, 65536-1048576 allowed). G is applied as one
+FIR built by frequency sampling: minimum phase by default (no pre-ringing on
+palm mutes), linear phase as an option with its N/2 delay trimmed so the
+render stays aligned; offline overlap-save, any length, so no latency and
+no eco mode. G is regularised: limited to -24..+12 dB, outside 80 Hz-10 kHz
+faded to 0 dB over one octave, and its fine structure kept only where the
+long-term averages are stable (the analyser smooths G where the reference's
+bin-to-bin variance over time is high), because a gain at 0.37 Hz on a
+moving harmonic spectrum otherwise rings.
+
+**Closed loop.** Measure the reference and the render (and from the second
+pass on, the render plus the layers rendered through the real plugins);
+update G by the residual on the bins; render; measure; repeat until
+`rebuild_within_tolerance` holds or 50 passes, stop reason reported. The
+tolerances of §5 hold; fizz is a 0 dB ceiling. Offline, every pass is an FFT
+convolution of the bounce, seconds not minutes (assumption, below).
+
+**Storage.** Apply places `Audio Files/<name>_NN.wav` (exclusive create,
+synced) on a new audio track "Gtr Match" (name editable) whose output is
+the guitar bus's output; the guitar bus is muted; the aux layers of §1 are
+fed from the new track. Beside the WAV: `<name>_NN.spectral.f32` (G per
+bin, float32 LE, N/2+1 values) and `<name>_NN.spectral.json` (schema
+`sonora.spectral_match/1`: sample rate, N, phase, the bus id, the
+reference name only as echoed text, the loop's iterations and residual).
+Re-opening the window on that track loads G and refines it from a fresh
+bounce of the bus: matched audio is never matched again. The proposal
+carries the file names in `RebuildRender` (contract, this amendment).
+
+**Apply.** One `mix.plan.apply` (§2): AddTrack, AddSource, AddRegion, mute
+the guitar bus, AddBus/AddSend/AddInsert for the layers. Refused while a
+take records. If `mix.plan.apply` cannot carry AddSource/AddTrack today,
+S3 extends its member list (an amendment of ADR-0307 asked of its owner),
+never two undo steps.
+
+**Alternatives rejected here.** A real-time per-bin plugin (the previous
+message's design): latency of N/2 (0.68 s at N=65536) needing PDC, an
+eco mode and an RT audit for a result that is decided once per mix; kept as
+a later step on the same core. Process Selection through one insert
+(ADR-0087): it renders in real time through a hosted insert, which needs
+that plugin first, and works on a track region, not a bus. A bell chain as
+the core (§5): Q 18 is about 1/12.5 octave, it cannot follow per-bin detail;
+it stays a preview.
+
+Unverified (researcher): (a) loop time per pass on a 4-minute stereo bounce
+at N=131072; (b) audible ringing of minimum vs linear phase at 0.37 Hz
+resolution on palm-muted riffs, measured as pre/post-echo energy around
+transients; (c) whether the result meets the fine tolerance on three freely
+licensed metal multitracks.
+
 ## Consequences
 
 - No protocol bump for this slice. The analyser, the engine translation and
@@ -112,3 +249,9 @@ The JSON reader is a small strict one private to contracts/api
 - `fake_rebuild_proposal()` (`contracts/api/testing`)
   is the fixed proposal interface and engine tests use until the analyser exists.
 - HPSS of a dense mix is an approximation of a guitar stem; the window says so.
+- §6: a new neutral module `common/spectral_match`; the proposal gains
+  `RebuildRender` and `match_gain` (display of G); the original bus is
+  kept, muted, and comes back with Undo.
+- §5: schema /2 replaces /1 (no proposal was persisted, nothing to migrate).
+  A matching-filter processor is a new item; until it lands, fine tolerance
+  is reported, not reached, on most real material.

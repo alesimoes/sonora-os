@@ -118,6 +118,35 @@ struct RebuildLayer {
     }
 };
 
+// The offline spectral match's output (ADR-0379 §6): the guitar bus rendered
+// through the per-bin gain curve into a new audio file, placed on a new track
+// by Apply. All empty = not rendered (a preview). Paths are relative to the
+// session folder, under "Audio Files/", no "..": audio_file ends ".wav",
+// gains_file ends ".spectral.f32" (little-endian float32 gain in dB per FFT
+// bin 0..fft_size/2), sidecar ends ".spectral.json". fft_size is a power of
+// two, kMinSpectralMatchFft..kMaxSpectralMatchFft.
+enum class SpectralPhase : unsigned { Minimum, Linear };
+const char* spectral_phase_name(SpectralPhase p);   // "minimum", "linear"
+inline constexpr unsigned kMinSpectralMatchFft = 65536;
+inline constexpr unsigned kMaxSpectralMatchFft = 1048576;
+
+struct RebuildRender {
+    std::string track_name;   // "Gtr Match"; 1..kMaxRebuildText when rendered
+    std::string audio_file;
+    std::string gains_file;
+    std::string sidecar;
+    unsigned fft_size = 131072;
+    SpectralPhase phase = SpectralPhase::Minimum;
+
+    bool rendered() const { return !audio_file.empty(); }
+    bool operator==(const RebuildRender& o) const {
+        return track_name == o.track_name && audio_file == o.audio_file &&
+               gains_file == o.gains_file && sidecar == o.sidecar && fft_size == o.fft_size &&
+               phase == o.phase;
+    }
+};
+bool validate_rebuild_render(const RebuildRender& r, std::string& why);
+
 // Why the analyser's closed loop (ADR-0379 §5) stopped.
 enum class RebuildStop : unsigned { WithinTolerance, PrecisionExhausted, BandCapReached };
 const char* rebuild_stop_name(RebuildStop s);   // "within_tolerance", ...
@@ -147,9 +176,11 @@ struct RebuildProposal {
     // bells chosen greedily by largest fine deviation (ADR-0379 §5).
     std::vector<RebuildEqBand> corrective_eq;
     std::vector<RebuildLayer> layers;           // at most kMaxRebuildLayers, names unique
-    // The matching-filter correction curve (ADR-0379 §5): empty until that
-    // processor exists; when present, on the same grid as target.curve.
-    RebuildCurve match_filter;
+    // The per-bin gain the offline spectral match applied (ADR-0379 §6),
+    // shown at display resolution on target.curve's grid; empty before a
+    // render. The full per-bin curve is render.gains_file.
+    RebuildCurve match_gain;
+    RebuildRender render;
     RebuildPrediction predicted;
     // "presence cannot reach target: +2.1 dB short". Display only; at most
     // kMaxRebuildNotes, each 1..kMaxRebuildText.
@@ -157,14 +188,15 @@ struct RebuildProposal {
 
     bool operator==(const RebuildProposal& o) const {
         return current == o.current && target == o.target && corrective_eq == o.corrective_eq &&
-               layers == o.layers && match_filter == o.match_filter && predicted == o.predicted &&
+               layers == o.layers && match_gain == o.match_gain && render == o.render && predicted == o.predicted &&
                notes == o.notes;
     }
 };
 
 // {"schema":"sonora.guitar_rebuild/2","current":{...},"target":{...},
 //  "corrective_eq":[{"kind":"bell","freq_hz":..,"gain_db":..,"q":..}],
-//  "layers":[{"name":..,"low_hz":..,...}],"match_filter":{curve},"predicted":{"measure":{...},
+//  "layers":[{"name":..,"low_hz":..,...}],"match_gain":{curve},"render":{"track_name":..,
+//  "audio_file":..,"gains_file":..,"sidecar":..,"fft_size":..,"phase":..},"predicted":{"measure":{...},
 //  "loudness_delta_lu":..,"low_mono_correlation":..,"iterations":..,
 //  "stop":"within_tolerance"},"notes":[..]}
 // A measure is {"band_db":[6],"side_db":[6],"mud_index_db":..,
