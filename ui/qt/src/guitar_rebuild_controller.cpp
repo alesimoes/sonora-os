@@ -10,6 +10,7 @@
 
 #include "guitar_rebuild_view_map.h"
 #include "sonora/api/mix_assist.h"
+#include "sonora/audio_import.h"
 #include "sonora/ui_guitar_rebuild/rebuild_apply.h"
 #include "tone_match_resolver.h"
 
@@ -276,9 +277,15 @@ bool GuitarRebuildController::read_render(GuitarBus& out) const {
     if (!r.rendered()) return true;
     const std::string folder = hooks_.session_folder ? hooks_.session_folder() : std::string();
     const std::string path = folder.empty() ? r.audio_file : folder + "/" + r.audio_file;
-    const ui_tone_match::ReferenceInfo info = hooks_.probe ? hooks_.probe(path) : ui_tone_match::probe_reference(path);
-    if (info.ok && info.sample_rate > 0.0 && info.length_s > 0.0)
-        out.render_frames = static_cast<std::uint64_t>(info.length_s * info.sample_rate + 0.5);
+    AudioInfo info;
+    std::string why;
+    const bool read = hooks_.probe_render ? hooks_.probe_render(path, info, why) : probe_audio(path, info, why);
+    if (read && info.frames > 0 && info.channels > 0) {
+        out.render_frames = static_cast<std::uint64_t>(info.frames);
+        out.render_channels = info.channels;
+        out.render_position = info.time_reference;
+        out.render_floating = info.floating;
+    }
     return true;   // an unread file leaves render_frames 0: the builder refuses it with the reason
 }
 

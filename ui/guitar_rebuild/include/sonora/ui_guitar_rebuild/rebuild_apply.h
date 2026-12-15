@@ -48,6 +48,8 @@ struct GuitarBus {
     // itself: it must exist and open with these values.
     std::uint64_t render_frames = 0;
     std::uint16_t render_channels = 2;
+    std::uint64_t render_position = 0;   // the file's time reference: where the bounce began
+    bool render_floating = true;         // false: an integer file, planned as Int24
     // The bus's mix now: a rendered match mutes the bus (kept, under the
     // match), and SetBusMix replaces every value, so the rest is carried over.
     model::BusMix mix;

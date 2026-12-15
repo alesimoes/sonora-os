@@ -162,6 +162,20 @@ int a_render_becomes_a_new_track_feeding_the_layers() {
     CHECK(tracks[0]->mix.input.size() == 2);
     const auto mutes = all<model::SetBusMix>(ops);   // the bus is kept, muted under the match
     CHECK(mutes.size() == 1 && mutes[0]->mix.bus == few.id && mutes[0]->mix.mute);
+    CHECK(tracks[0]->playlist_name == "Gtr Match.01" && places[0]->region.position == 0);
+    CHECK(sources[0]->source.format == model::AudioFormat::Float32);
+    // An integer file that began at 1 s: the region starts there and the
+    // source says Int24, as the engine's proposal builds it.
+    GuitarBus late = few;
+    late.render_position = 48000;
+    late.render_floating = false;
+    api::RebuildProposal unnamed = p;
+    unnamed.render.track_name.clear();
+    std::vector<model::Operation> late_ops;
+    CHECK(build_rebuild_members(unnamed, late, res, [&next] { return next++; }, late_ops, why));
+    CHECK(all<model::PlaceRegion>(late_ops)[0]->region.position == 48000);
+    CHECK(all<model::AddSource>(late_ops)[0]->source.format == model::AudioFormat::Int24);
+    CHECK(all<model::AddTrack>(late_ops)[0]->name == "Gtr Match");
     GuitarBus unread = bus();
     unread.render_frames = 0;   // the file could not be read: refused, never a silent missing region
     CHECK(!build_rebuild_members(p, unread, res, [&next] { return next++; }, ops, why));

@@ -57,6 +57,7 @@ set(SONORA_MODEL_SOURCES
   src/op_codec_window_write.cpp
   src/op_codec_write.cpp
   src/plan.cpp
+  src/match_track.cpp
   src/plan_sources.cpp
   src/record_arm.cpp
   src/sequence_file.cpp

@@ -29,6 +29,7 @@
 #include <memory>
 
 #include "insert_controller.h"
+#include "sonora/audio_import.h"
 #include "sonora/ui_guitar_rebuild/rebuild_apply.h"
 #include "sonora/ui_guitar_rebuild/rebuild_model.h"
 
@@ -56,6 +57,8 @@ public:
         std::function<bool(std::string& why)> undo;
         // Reads a reference file; null: the real reader on a worker thread.
         std::function<ui_tone_match::ReferenceInfo(const std::string& path)> probe;
+        // Reads the rendered file's header; null: probe_audio.
+        std::function<bool(const std::string& path, sonora::AudioInfo& out, std::string& why)> probe_render;
         // Where the engine writes this session: the rendered file is read from it.
         std::function<std::string()> session_folder;
         // "pt" or "en"; empty: the system's.

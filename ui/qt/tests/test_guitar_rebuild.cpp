@@ -101,6 +101,13 @@ struct Rig {
         h.undo_depth = [this] { return depth; };
         h.undo = [this](std::string&) { ++undos; return true; };
         h.probe = [](const std::string&) { return reference(); };
+        h.probe_render = [](const std::string&, sonora::AudioInfo& out, std::string&) {
+            out.channels = 2;
+            out.sample_rate = 48000;
+            out.frames = 1920000;
+            out.floating = true;
+            return true;
+        };
         h.session_folder = [] { return std::string("/session"); };
         h.language = "en";
         c = std::make_unique<GuitarRebuildController>(

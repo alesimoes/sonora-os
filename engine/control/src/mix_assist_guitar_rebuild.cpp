@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "mix_planner_inserts.h"
+#include "sonora/model/match_track.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/operations.h"
 
@@ -289,35 +290,20 @@ struct Feed {
 // the guitar strip muted. Returns the feed for the layers.
 Feed add_match_track(const Snapshot& at, Id target, const GuitarStrip& strip,
                      const api::RebuildRender& render, const RenderedFile& file, StepWriter& w) {
-    const std::string name = render.track_name.empty() ? "Gtr Match" : render.track_name;
-    AddSource src;
-    src.source.id = w.next++;
-    src.source.path = render.audio_file;
-    src.source.channels = file.channels;
-    src.source.length = file.length;
-    src.source.format = file.floating ? AudioFormat::Float32 : AudioFormat::Int24;
-    src.source.kind = SourceKind::Imported;
-    const std::size_t src_step = w.push(src, "Add the matched audio " + render.audio_file,
+    model::MatchFile mf;
+    mf.path = render.audio_file;
+    mf.track_name = render.track_name;
+    mf.channels = file.channels;
+    mf.length = file.length;
+    mf.position = file.position;
+    mf.floating = file.floating;
+    const model::MatchTrackOps ops = model::match_track_ops(mf, [&w] { return w.next++; });
+    const std::string& name = ops.track.name;
+    const AddTrack& t = ops.track;
+    const std::size_t src_step = w.push(ops.source, "Add the matched audio " + render.audio_file,
            "the guitar bus rendered through the offline spectral match (ADR-0379 §6)");
-
-    AddTrack t;
-    t.track = w.next++;
-    t.playlist = w.next++;
-    t.name = name;
-    t.playlist_name = name + ".01";
-    t.channels = file.channels;
-    // The model wants an input per channel; the track plays a file, so which
-    // ones is immaterial.
-    for (std::uint16_t c = 0; c < file.channels; ++c) t.mix.input.push_back(c);
     const std::size_t track_step = w.push(t, "Add track " + name, "plays the matched audio");
-
-    PlaceRegion pr;
-    pr.playlist = t.playlist;
-    pr.region.id = w.next++;
-    pr.region.name = name;
-    pr.region.position = file.position;
-    pr.region.length = file.length;
-    for (std::uint16_t c = 0; c < file.channels; ++c) pr.region.channels.push_back({src.source.id, c});
+    const PlaceRegion& pr = ops.region;
     w.push(pr, "Place the matched audio on " + name, "where the render of the bus began",
            {src_step, track_step});
 

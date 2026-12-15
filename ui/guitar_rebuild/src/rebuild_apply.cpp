@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "sonora/model/match_track.h"
 #include "sonora/model/op_codec.h"
 
 namespace sonora::ui_guitar_rebuild {
@@ -153,34 +154,19 @@ bool add_render_track(const api::RebuildRender& r, const GuitarBus& bus, const s
         why = "The rendered file '" + r.audio_file + "' could not be read; nothing was applied.";
         return false;
     }
-    model::AddTrack at;
-    at.track = track = reserve_id();
-    at.name = r.track_name;
-    at.channels = bus.render_channels;
-    at.playlist = reserve_id();
-    at.playlist_name = r.track_name;
-    // The model wants an input per channel; the track plays a file, so which
-    // ones is immaterial.
-    for (std::uint16_t c = 0; c < bus.render_channels; ++c) at.mix.input.push_back(c);
-    out.push_back(at);
-
-    model::AddSource src;
-    src.source.id = reserve_id();
-    src.source.path = r.audio_file;
-    src.source.channels = bus.render_channels;
-    src.source.length = static_cast<model::Frames>(bus.render_frames);
-    src.source.format = model::AudioFormat::Float32;
-    src.source.kind = model::SourceKind::Imported;
-    out.push_back(src);
-
-    model::PlaceRegion place;   // the source and its region travel together (ADR-0307 amendment)
-    place.playlist = at.playlist;
-    place.region.id = reserve_id();
-    place.region.name = r.track_name;
-    place.region.position = 0;
-    place.region.length = src.source.length;
-    for (std::uint16_t c = 0; c < bus.render_channels; ++c) place.region.channels.push_back({src.source.id, c});
-    out.push_back(place);
+    model::MatchFile mf;
+    mf.path = r.audio_file;
+    mf.track_name = r.track_name;
+    mf.channels = bus.render_channels;
+    mf.length = static_cast<model::Frames>(bus.render_frames);
+    mf.position = static_cast<model::Frames>(bus.render_position);
+    mf.floating = bus.render_floating;
+    // The engine's proposal builds the same three ops (ADR-0379 section 6).
+    const model::MatchTrackOps m = model::match_track_ops(mf, reserve_id);
+    track = m.track.track;
+    out.push_back(m.track);
+    out.push_back(m.source);
+    out.push_back(m.region);   // the source and its region travel together (ADR-0307 amendment)
 
     model::SetOutput route;
     route.strip = track;
