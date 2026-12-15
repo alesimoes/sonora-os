@@ -52,7 +52,7 @@ void automation_lanes() {
     ride.track = track(s, 0).id;
     ride.param = model::AutomationParam::Volume;
     ride.from = 0;
-    ride.to = 96000;
+    ride.to = 96001;   // half-open: the last point must lie inside
     ride.points = {{0, 0.0f}, {48000, -6.0f}, {96000, 0.0f}};
     CHECK(apply(s, model::Operation(ride)));
     CHECK(track(s, 0).lane(model::AutomationParam::Volume) != nullptr);

@@ -112,7 +112,8 @@ void full_by_default_and_undo_restores_a_deleted_track() {
     fs::remove_all(dir, ec);
     SessionConfig cfg;
     cfg.dir = (dir / "session").string();
-    cfg.track_count = 2;
+    cfg.track_count = 4;   // room to add one: capacity is fixed at start (ADR-0271)
+    cfg.initial_tracks = 2;
     cfg.sample_rate = 48000;
     Session session(cfg);
     session.create_dirs();
@@ -175,7 +176,8 @@ void track_delete_command_and_relay() {
     fs::remove_all(dir, ec);
     SessionConfig cfg;
     cfg.dir = (dir / "session").string();
-    cfg.track_count = 2;
+    cfg.track_count = 4;   // room to add one: capacity is fixed at start (ADR-0271)
+    cfg.initial_tracks = 2;
     cfg.sample_rate = 48000;
     Session session(cfg);
     session.create_dirs();

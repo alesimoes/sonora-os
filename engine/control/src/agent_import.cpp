@@ -99,6 +99,13 @@ model::Region region_of(const Copied& c, model::Id id, model::Id source, const s
     return r;
 }
 
+// An audio track needs one capture channel per track channel; the default
+// mix has one, so a stereo import would be refused without this.
+void capture_every_channel(model::AddTrack& t) {
+    t.mix.input.clear();
+    for (std::uint16_t c = 0; c < t.channels; ++c) t.mix.input.push_back(c);
+}
+
 const model::TrackEdit* track_of(const model::Snapshot& s, model::Id id) {
     for (const auto& t : s.edit->tracks)
         if (t->id == id) return t.get();
@@ -121,6 +128,7 @@ bool agent_import_audio(const std::string& session_folder, const std::string& sr
     track.playlist = source_id + 2;
     track.name = c.stem;
     track.channels = c.got.channels;
+    capture_every_channel(track);
     model::PlaceRegion place;
     place.playlist = track.playlist;
     place.region = region_of(c, source_id + 3, source_id, track.name, 0);
@@ -167,6 +175,7 @@ bool agent_import_file(const std::string& session_folder, const api::AgentImport
         track.name = name;
         track.playlist_name = name + ".01";
         track.channels = c.got.channels;
+        capture_every_channel(track);
         place.playlist = track.playlist;
         out.ops.emplace_back(std::move(track));
     } else {

@@ -321,7 +321,7 @@ void auto_holds_destructive_until_approved() {
     std::string text, why;
     CHECK(job.begin(kFull, AgentMode::Auto, text));
     CHECK(job.run("transport.play", text) && fake.ran().size() == 1);
-    CHECK(!job.run_on("track.commit", 0, text) && mentions(text, kAgentDestructive) &&
+    CHECK(!job.run("track.commit", text) && mentions(text, kAgentDestructive) &&
           mentions(text, "track.commit"));
     CHECK(fake.state() == AgentState::AwaitingReview);
     AgentAudit held;
@@ -358,7 +358,7 @@ void approval_rechecks_the_hold() {
     Job job{fake};
     std::string text, why;
     CHECK(job.begin(kFull, AgentMode::Auto, text));
-    CHECK(!job.run_on("track.commit", 0, text) && mentions(text, kAgentDestructive));
+    CHECK(!job.run("track.commit", text) && mentions(text, kAgentDestructive));
     fake.set_recording(true);
     CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentRecording));
     AgentAudit refused;
