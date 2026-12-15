@@ -122,7 +122,7 @@ std::string capped(std::string s) {
     return s.empty() ? std::string("Guitar") : s;
 }
 
-int analyze(const Options& o, const std::atomic<bool>& cancel) {
+int run_analyze(const Options& o, const std::atomic<bool>& cancel) {
     Mono bus;
     std::string error;
     if (!read_mid(o.bus, bus, error)) return fail(error);
@@ -147,7 +147,7 @@ int analyze(const Options& o, const std::atomic<bool>& cancel) {
     return write_out(o.out, api::encode_layer_analysis(a), error) ? 0 : fail(error);
 }
 
-int render(const Options& o, const std::atomic<bool>& cancel) {
+int run_render(const Options& o, const std::atomic<bool>& cancel) {
     std::string text, error;
     if (!read_text(o.analysis, text)) return fail(o.analysis + ": cannot read");
     api::LayerAnalysis a;
@@ -180,7 +180,7 @@ int run_guitar_layer_command(const std::vector<std::string>& args, const std::at
     Options o;
     std::string why;
     if (!parse_args(args, o, why)) return usage(why.c_str());
-    return o.mode == "analyze" ? analyze(o, cancel) : render(o, cancel);
+    return o.mode == "analyze" ? run_analyze(o, cancel) : run_render(o, cancel);
 }
 
 }  // namespace sonora::analyze::app
