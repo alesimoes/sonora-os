@@ -145,6 +145,8 @@ endif()
 add_subdirectory(common/dsp)
 # Spectral match (ADR-0379 §5): the per-bin matching filter, on common/dsp's FFT.
 add_subdirectory(common/spectral_match)
+# Plucked-string synthesis (ADR-0381): AS Guitar Layer's clean layer.
+add_subdirectory(common/pluck)
 # The native plugin suite (ADR-0011): the SDK, the format adapters, the
 # measurement harness, and every processor directory found under
 # plugins/native (see plugins/native/README.md: adding one edits no list).
@@ -242,6 +244,7 @@ if(NOT SONORA_PLATFORM STREQUAL "linux" OR SONORA_PLUGINS_ONLY)
   sonora_label_module_tests(common/platform platform)
   sonora_label_module_tests(common/dsp dsp)
   sonora_label_module_tests(common/spectral_match dsp)
+  sonora_label_module_tests(common/pluck dsp)
   sonora_label_module_tests(plugins/native native)
   return()
 endif()
@@ -368,6 +371,7 @@ sonora_label_module_tests(common/update update)
 sonora_label_module_tests(common/platform platform)
 sonora_label_module_tests(common/dsp dsp)
 sonora_label_module_tests(common/spectral_match dsp)
+sonora_label_module_tests(common/pluck dsp)
 sonora_label_module_tests(plugins/native native)
 sonora_label_module_tests(common/audiofile audiofile)
 sonora_label_module_tests(common/midi midi)
