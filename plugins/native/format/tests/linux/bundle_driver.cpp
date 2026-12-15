@@ -184,7 +184,7 @@ int main(int argc, char** argv) {
         else if (std::strcmp(argv[i], "--outputs") == 0) outputs = static_cast<uint32_t>(std::atoi(argv[i + 1]));
     }
     int r = 2;
-    if (scenario == "burst") r = burst_selftest();
+    if (scenario == "burst") r = bundle_driver::burst_selftest();
     else if (vst3 != nullptr && scenario == "lazy") r = vst3_lazy(vst3);
     else if (vst3 != nullptr && scenario == "oversize") r = vst3_oversize(vst3);
     else if (vst3 != nullptr && scenario == "threads") r = vst3_threads(vst3);
