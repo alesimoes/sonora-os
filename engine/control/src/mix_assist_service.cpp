@@ -34,6 +34,12 @@ bool planned_files_match(const model::Snapshot& at, const std::string& session_d
                   std::to_string(at.settings.sample_rate) + " Hz";
             return false;
         }
+        const bool planned_float = s.format == model::AudioFormat::Float32;
+        if (info.floating != planned_float) {
+            why = s.path + ": the file is " + (info.floating ? "floating point" : "integer") +
+                  ", the plan says " + (planned_float ? "floating point" : "integer");
+            return false;
+        }
     }
     return true;
 }

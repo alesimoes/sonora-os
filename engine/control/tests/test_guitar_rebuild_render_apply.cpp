@@ -122,14 +122,14 @@ int one_compound_and_undo_redo() {
 // The members of one AddSource at `path` and, when `placed`, a track and a
 // region of it.
 api::MixPlanApply source_plan(const Snapshot& at, const std::string& path, bool placed,
-                              Frames length = kLen) {
+                              Frames length = kLen, AudioFormat format = AudioFormat::Float32) {
     Ids ids(at);
     AddSource src;
     src.source.id = ids();
     src.source.path = path;
     src.source.channels = 2;
     src.source.length = length;
-    src.source.format = AudioFormat::Float32;
+    src.source.format = format;
     src.source.kind = SourceKind::Imported;
     std::vector<Operation> ops{Operation{src}};
     if (placed) {
@@ -166,6 +166,9 @@ int refusals() {
     CHECK(mentions(why, "under Audio Files/"));
     CHECK(!r.prepare(source_plan(r.h.current(), kWav, true, kLen + 1), c, why));
     CHECK(mentions(why, "not the planned"));
+    // The file is float: a plan that calls it Int24 would read it wrong.
+    CHECK(!r.prepare(source_plan(r.h.current(), kWav, true, kLen, AudioFormat::Int24), c, why));
+    CHECK(mentions(why, "the plan says integer"));
     CHECK(!r.prepare(source_plan(r.h.current(), "Audio Files/missing.wav", true), c, why));
     CHECK(mentions(why, "missing.wav"));
     return 0;
