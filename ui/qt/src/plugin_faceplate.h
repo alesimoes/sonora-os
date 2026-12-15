@@ -45,6 +45,11 @@ struct FaceRack {
     const char* look;     // its big knobs: "pointer", "knurled" or "fluted"
     bool meter;           // a gain-reduction meter, when the plug-in publishes one
     std::vector<FaceControl> controls;
+    // A unit with no gain reduction to show (a generator) names the meters of
+    // its readout window instead: a number (a tracked frequency) and a bar
+    // (a level). The window shows only what the plug-in declares.
+    const char* readout = "";  // meter id of the number
+    const char* bar = "";      // meter id of the level bar
 };
 
 struct Faceplate {

@@ -27,6 +27,9 @@ FacePanel {
     // A meter only for a unit that says it publishes its gain reduction: a
     // dial that could never move would read as a unit that never works.
     readonly property bool metered: spec.meter === true && face.declares("gain_reduction")
+    // The readout window, for a unit that generates rather than reduces: only
+    // when the plug-in declares the meter the table names.
+    readonly property bool readout: spec.readout !== undefined && spec.readout !== "" && face.hasMeter(spec.readout)
     // Two bars (COMP and CEIL) for a unit with two gain-reduction meters,
     // when it publishes both: the master finisher (ADR-0356).
     readonly property bool twin: spec.twinGr === true && face.declares("gain_reduction") &&
@@ -34,7 +37,7 @@ FacePanel {
 
     // Where the rows of controls run, and where each row sits.
     readonly property real fieldLeft: 196
-    readonly property real fieldRight: metered ? width - earWidth - 16 - 170 - 14
+    readonly property real fieldRight: metered || readout ? width - earWidth - 16 - 170 - 14
                                        : twin ? width - earWidth - 16 - 86 - 14 : width - earWidth - 18
     readonly property var rowsUsed: {
         const seen = []
@@ -214,5 +217,17 @@ FacePanel {
         valid: gr.valid === true
         value: -gr.value
         caption: "GAIN REDUCTION"
+    }
+
+    FaceReadout {
+        objectName: "faceReadout"
+        visible: rack.readout
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height - height) / 2
+        face: rack.face
+        numberId: rack.spec.readout !== undefined ? rack.spec.readout : ""
+        barId: rack.spec.bar !== undefined ? rack.spec.bar : ""
+        caption: "FOLLOWING / SUB LEVEL"
+        ink: rack.ink
     }
 }

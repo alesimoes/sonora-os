@@ -112,6 +112,18 @@ std::vector<FaceRack> rest_racks() {
           toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
           toggle("match", "A/B MATCH"), toggle("level_match", "LEVEL MATCH"),
           select("target", "TARGET", {"PROFILE", "FILE"})}},
+        // A sub-harmonic synthesiser: charcoal and violet, a readout of the note it follows.
+        {"sub", "AS Sub", "AS Sub", "SUB HARMONIC SYNTH", 0xff23232a, 0xff191920, 0xffe9e2cf, "paint", 2, "knurled",
+         false,
+         {big("amount", "AMOUNT", {"-24", "-18", "-12", "-6", "0", "+6"}), big("lowpass", "LOW-PASS"),
+          select("range", "RANGE", {"TIGHT", "NORMAL", "WIDE"}), small("mix", "MIX"), toggle("listen", "LISTEN")},
+         "track_hz", "sub_db"},
+        // A peak clipper: black anodised, safety orange, the gain reduction on the needle.
+        {"clip", "AS Clip", "AS Clip", "PEAK CLIPPER", 0xff141414, 0xff0d0d0d, 0xfff2f2f2, "brushed", 2, "knurled",
+         true,
+         {big("input", "INPUT", {"0", "+6", "+12", "+18"}), big("ceiling", "CEILING", {"-12", "-9", "-6", "-3", "0"}),
+          big("softness", "SOFTNESS", {"0", "25", "50", "75", "100"}), small("output", "OUTPUT"),
+          select("quality", "QUALITY", {"ECO 2X", "STD 4X", "HIGH 8X", "OFF"}), toggle("link", "LINK")}},
     };
 }
 

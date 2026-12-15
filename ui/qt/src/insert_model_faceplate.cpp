@@ -26,6 +26,8 @@ QVariantMap rack_map(const FaceRack& r) {
     // The master finisher draws two gain-reduction bars, the compressor's and
     // the ceiling's, never summed (ADR-0356); it has no single meter.
     m.insert(QStringLiteral("twinGr"), std::string(r.native) == "finisher");
+    m.insert(QStringLiteral("readout"), QString::fromLatin1(r.readout));
+    m.insert(QStringLiteral("bar"), QString::fromLatin1(r.bar));
     QVariantList controls;
     QStringList covered;
     for (const FaceControl& c : r.controls) {
