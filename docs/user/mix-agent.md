@@ -54,9 +54,10 @@ faders. Commands (transport, record, arm, mute, solo, Save) show as they run.
 
 A profile says what the agent may touch. It is chosen per agent session.
 
-- **full** (the default for your own agent). The agent may use every tool
-  Sonora exposes: transport, recording, bounces, saves, imports, and the
-  destructive actions described below. It has no extra limit on fader moves;
+- **full** (the default for your own agent, from its first call: no window,
+  no relaunch). The agent may use every tool Sonora exposes: transport,
+  recording, bounces, saves, imports, inserts, deleting tracks, and the
+  actions described below. It has no extra limit on fader moves;
   the value ranges of each control still refuse what is out of range. A job
   may stage up to 256 changes in total, 5000 calls, 200 renders and run for 4
   hours.
@@ -67,9 +68,9 @@ A profile says what the agent may touch. It is chosen per agent session.
   stop the transport, record, save, bounce, import or delete anything. A job
   is capped at 256 changes, 200 calls, 30 renders and 20 minutes.
 
-The token Sonora issues for a launch says which profile is allowed. A client
-asks for `full` and is refused unless its token grants it. A client that asks
-for nothing gets `careful`.
+The token Sonora issues for a launch allows `full` unless Sonora was started
+with `SONORA_AGENT_GRANT=careful`. A client that asks for nothing gets `full`;
+a client without the token gets nothing.
 
 ## Auto and Review
 
@@ -80,17 +81,20 @@ for nothing gets `careful`.
   the same diff view you know from the rest of Sonora. You press **Approve** to
   apply them, or **Reject** to drop them. Claude cannot press either button.
 
-In both modes commands (transport, record, arm, track mute and solo, Save) act
-at once and are not in the diff. A destructive command (see below) is not run:
-Claude is told it needs your approval, and it waits in Sonora for you.
+In both modes commands (transport, record, arm, track mute and solo, Save,
+a bounce to a new file) act at once and are not in the diff. An act no undo
+takes back (see below) is not run: Claude is told it needs your approval, and
+it waits in Sonora for you.
 
 ## Safety rails
 
 These hold in both profiles and in both modes.
 
 - **Undo.** A job holds at most 256 changes in total, in both profiles, and
-  its undoable changes are one undo step. Mix changes are not undoable (see
-  above): Undo does not restore them.
+  its undoable changes are one undo step: press Undo once to take back what
+  the agent committed, a deleted track or an imported file included. When a
+  job removes something, the commit summary lists what it removed by name.
+  Mix changes are not undoable (see above): Undo does not restore them.
 - **Audit trail.** Every call the agent makes, and what Sonora answered, is
   recorded in the audit. Nothing the agent does is hidden from you.
 - **Token.** Only a process that Sonora launched with its token can open an
@@ -102,11 +106,14 @@ These hold in both profiles and in both modes.
   recording is transport stop, which keeps the take exactly as your own Stop
   does. A take in progress is never discarded, overwritten or ended by the
   agent.
-- **Destructive actions wait for you, in every mode.** Bounce, stem export, Save As and
-  Save Copy In, templates, import, cut, clear, delete time, strip silence,
-  deleting a track or VCA, track commit, removing unused tracks, playlists or
-  files, and placing, moving or trimming regions. The careful profile refuses
-  them.
+- **What no undo takes back waits for you, in every mode.** Emptying the
+  session trash, and a bounce, stem export, Save As, Save Copy In or template
+  that would write over a file that is already there. A bounce to a new file
+  runs at once. Edit commands Sonora does not yet stage into the job's undo
+  step (cut, clear, delete time, strip silence, deleting a track or VCA by its
+  command, track commit, removing unused tracks or playlists) also wait for
+  you, as does a job that placed, moved or trimmed a region over existing
+  audio. The careful profile refuses them.
 - **Not held:** in the full profile, removing your own insert, send or bus,
   removing a marker, editing automation and shifting regions. In an Auto job they apply without
   asking.
@@ -128,13 +135,16 @@ full list is in the coverage table of the developer reference.
   strip silence, elastic and pitch, comping (lanes, copy to main), playlists,
   regions placed from sources that already exist in the session.
 - **Mixer**: track and bus faders and pan, buses, auxes, sends, routing to
-  outputs, and the order, bypass and (LV2) parameters of inserts already there.
+  outputs; inserts added by the plug-in's URI, replaced, moved, bypassed and
+  removed, (LV2) parameters, and a saved state copied from another insert.
 - **Tracks, groups and folders**: new tracks, duplicate, delete, reorder,
   rename, colour, groups, VCAs, folders.
 - **Automation and time**: automation write and erase per parameter, tempo and
   meter, markers, session key.
 - **Session, files and bounce**: save, save as, save copy, templates, import
-  audio, relink missing media, bounce and stems, engine settings.
+  audio by its path (WAV, BWF, RF64 or MP3 up to 4 GB, copied into the
+  session's Audio Files, on a new track or one you name, one undo with the
+  rest of the job), relink missing media, bounce and stems, engine settings.
 - **Reads**: everything the session shows: regions, playlists, comp lanes,
   automation, markers, tempo, history, meters, bounce and autosave status.
 

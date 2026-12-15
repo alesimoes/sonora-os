@@ -54,13 +54,16 @@ what a running server exposes.
 
 `AgentProfile { Careful = 0, Full = 1 }` in `agent_control.h`.
 
-- `AgentBegin.profile` defaults to Careful. It is written on the wire only when
-  Full (`profile\tfull`), so a Careful begin is byte-identical to protocol 110.
-- The engine admits Full only when its own record for the launch grants it. The
-  record sits beside the per-launch token it issued (`SONORA_AGENT_TOKEN`). The
-  wire carries no grant: a Full request the record does not grant is refused
-  `kAgentPolicy`.
-- The fake's `Config::full_allowed` stands for that record and defaults to false.
+- Since protocol 125 (ADR-0380) a begin that names no profile on the wire
+  requests Full; Careful is written as `profile\tcareful`. In C++
+  `AgentBegin.profile` still defaults to Careful, so callers that name none
+  keep their meaning.
+- The engine admits Full when its own record for the launch grants it. The
+  record sits beside the per-launch token it issued (`SONORA_AGENT_TOKEN`) and
+  grants Full unless the launch set `SONORA_AGENT_GRANT=careful`. The wire
+  carries no grant: a Full request the record does not grant is refused
+  `kAgentPolicy`, and the server begins again as Careful.
+- The fake's `Config::full_allowed` stands for that record and defaults to true.
 
 Policy functions (`agent_policy.h`) take the profile:
 `check_agent_op(profile, op, tool)`, `check_agent_value(profile, limit, value)`,
@@ -76,7 +79,13 @@ Policy functions (`agent_policy.h`) take the profile:
 
 `kAgentNeverOps` (refused in every profile): `AddMidiSource`, `PlaceMidiRegion`,
 `EditMidi`, `SetMidiRouting`, `Compound`, `RecordTake`, `RecordLoopTake`,
-`AddSource`. The last three are made only by a real recording or import.
+`AddSource`. The last three are made only by a real recording or import: the
+engine mints `AddSource` itself for `source.import_file` from the copy it
+wrote; an `agent.apply` that carries one is still refused.
+
+Every commit reply lists, under `removed`, each staged member that deletes
+something (`kAgentRemovingOps`), with the track or bus name, so the summary
+names everything the job's one undo step takes back.
 
 4096 ops exceed `kMaxCompoundMembers` (256). R-3 result (E1): History cannot
 group several compounds as one undo, so a Full job is capped at 256 operations
@@ -97,7 +106,8 @@ Checks, in order (`check_agent_command`):
 3. The tool/command pair must be mapped: a generated tool is the catalogue id
    itself; any other pair must be a row of `kAgentCommandTools`
    (currently `session.save`->`app.save`, `session.save_as`->`app.save_as`,
-   `bounce.mix`->`mix.bounce`). Otherwise `kAgentPolicy`.
+   `bounce.mix`->`mix.bounce`, `session.import`->`session.import_audio`,
+   `source.import_file`->`session.import_audio`). Otherwise `kAgentPolicy`.
 4. While recording: only `transport.stop` (`kAgentStopCommand`) runs; anything
    else refuses `kAgentRecording`.
 5. Review mode and a command in `kAgentDestructiveCommands` refuse
@@ -107,8 +117,42 @@ Checks, in order (`check_agent_command`):
    `app.save_as`, `app.save_copy_in`, `app.save_as_template`,
    `app.new_from_template`. Append-only within `ssp/1`.
 
-In Auto with Full, destructive commands run and are audited. The operator's
-Review queue shows them for approval (U1).
+ADR-0380 narrows step 5 with `agent_command_held(tool, command, overwrites)`:
+
+- A `kAgentStagedCommands` pair is not run and not held: the engine builds its
+  operations and stages them in the job, so the commit's one undo step takes
+  it back. Today: `source.import_file`->`session.import_audio`.
+- A `kAgentHeldFileActs` act is held only when no undo can take it back:
+  `session.trash.purge` always; `mix.bounce`, `mix.stems`, `app.save_as`,
+  `app.save_copy_in`, `app.save_as_template` only when their target file
+  exists. The engine reads the target, never the agent's word: a bounce and
+  stems always take a free name, so they run at once.
+- Any other destructive command is still held until the engine stages it
+  (plan `live-agent-full-mix`, slice E2).
+
+A held command waits for the operator's `agent.approve` or `agent.reject`; the
+agent's own client is refused `kAgentOperatorOnly` for both.
+
+### `source.import_file` (ADR-0380 §4)
+
+`{path, track?, at?, name?, reason}`: an absolute path to a WAV, BWF, RF64 or
+MP3 file (ADR-0378) of at most 4 GB (`kAgentImportMaxBytes`). The engine copies
+it into the session's `Audio Files/` under a free name on the control thread,
+never on the audio or disk-writer thread, and stages `AddSource`, `AddTrack`
+(no `track` given) and `PlaceRegion` at `at` in the job. On an existing audio
+track of the same channel count the PlaceRegion may cover audio, so the commit
+waits for review (ADR-0348). The argument on the wire is
+`api/agent_import_file.h`'s. A refused import after the copy leaves the copy
+unused in the pool folder; nothing is unlinked.
+
+### Insert tools by URI
+
+`insert.add {strip, uri, slot, name?, params?}` and
+`insert.replace {insert, uri, name?, params?}` name the plug-in by the URI the
+catalogue and the session read give it: an LV2 URI, or `vst3:` and the class
+id's 32 hex digits. `insert.add` refuses an occupied slot (use
+`insert.replace` or `insert.move`). `insert.state {insert, state?}` gives an
+insert another insert's saved state of the same plug-in, or its defaults.
 
 ### Typed transport tools (`x-ssp-kind: "transport"`)
 
@@ -149,7 +193,7 @@ The first words of a `Failed` reply's text (`agent_control.h`):
 | `kAgentAwaitingReview` | `agent: waiting for the operator's review` | Review job waiting |
 | `kAgentOperatorOnly` | `agent: only the operator approves or rejects` | `agent.approve`/`reject` from a tool |
 | `kAgentUnmeasured` | `agent: measure after the last change before commit` | commit before measure |
-| `kAgentDestructive` | `agent: destructive, needs approval in review mode` | queued for the operator |
+| `kAgentDestructive` | `agent: destructive, needs approval in review mode` | held for the operator's approve or reject (ADR-0380: irreversible file acts and not-yet-staged deletions) |
 
 Refusals name the range or the field where they can (refuse, never clamp).
 
@@ -191,8 +235,9 @@ Do not reuse a removed id, and do not change the meaning of a field within
 
 ## Token
 
-- Engine launch variable `SONORA_AGENT_GRANT=full` (E1's name) grants the Full
-  profile to the launch, set beside the token; the wire never carries it.
+- The launch token grants the Full profile (ADR-0380). The engine launch
+  variable `SONORA_AGENT_GRANT=careful`, set beside the token, limits the
+  launch to Careful; the wire never carries it.
 - Environment variable `SONORA_AGENT_TOKEN` (`kAgentTokenEnv`), at least 32 bytes
   (`kAgentTokenMinBytes`). `agent.begin` without it is refused.
 - Issued per launch by the engine, which also records whether the launch grants

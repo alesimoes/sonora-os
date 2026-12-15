@@ -105,15 +105,17 @@ Environment and arguments:
 
 Profiles (ADR-0341, plan section 14.3). `AgentBegin.profile` is `full` only when
 the engine's launch configuration grants it to the token; the grant sits in the
-engine's record next to the token, the wire carries none. Without a grant the
-job is `careful`: a third-party client such as katana gets Careful by default.
+engine's record next to the token, the wire carries none. A client holding
+the launch token gets Full unless the launch limits it (below); one without
+the token gets no agent rights.
 Careful is the ADR-0338 allow-list (mix only: buses, auxes, sends, inserts,
 levels; 12 dB per job on track faders only, bus and VCA faders have just the
 -60..+6 dB range; no transport, record, save, bounce, import or delete). With `--profile full` (the default) the server asks the engine for
 Full; if the engine refuses it the job runs as Careful. Pass
-`--profile careful` to never ask. The grant is the engine's launch variable
-`SONORA_AGENT_GRANT=full`, set beside `SONORA_AGENT_TOKEN` when the engine
-starts; without it the engine refuses Full (`kAgentPolicy`).
+`--profile careful` to never ask. Since ADR-0380 the launch token grants Full;
+the engine's launch variable `SONORA_AGENT_GRANT=careful`, set beside
+`SONORA_AGENT_TOKEN` when the engine starts, limits it to Careful, and then the
+engine refuses Full (`kAgentPolicy`).
 
 Review and Auto:
 

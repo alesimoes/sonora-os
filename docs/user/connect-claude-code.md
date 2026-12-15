@@ -14,7 +14,7 @@ The application menu sets none, and nothing in the interface can turn it on.
 Close any running Sonora. In a bash terminal:
 
     export SONORA_AGENT_TOKEN="$(openssl rand -hex 32)"
-    export SONORA_AGENT_GRANT=full    # leave out for the Careful profile
+    # export SONORA_AGENT_GRANT=careful    # only to limit this launch to Careful
     cfg="$(sonora-agent-tools --print-mcp-config claude \
         --schemas /usr/share/sonora/ssp/v1 --profile full --mode review)"
     rm -f ~/sonora-mcp.json
@@ -22,7 +22,8 @@ Close any running Sonora. In a bash terminal:
         > ~/sonora-mcp.json)
     sonora
 
-For Careful, use `--profile careful` and no `SONORA_AGENT_GRANT`. The Setup
+The token grants Full by default. For Careful, use `--profile careful`, or
+start Sonora with `SONORA_AGENT_GRANT=careful`. The Setup
 menu shows **Mix Agent...** only when the engine accepted the token.
 
 ## 2. Start Claude Code
