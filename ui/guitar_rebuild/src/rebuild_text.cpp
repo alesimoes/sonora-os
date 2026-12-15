@@ -126,7 +126,7 @@ const Pair kTable[] = {
     {"measuring the guitar bus", "medindo o barramento de guitarra"},
     {"solving the layers", "resolvendo as camadas"},
     {"rendering the prediction", "renderizando a previs\xC3\xA3o"},
-    {"Analysing: iteration {n}, residual {db} dB.", "Analisando: itera\xC3\xA7\xC3\xA3o {n}, res\xC3\xADduo {db} dB."},
+    {"Analysing: iteration {n}, residual {db} dB.", "Analisando: itera\xC3\xA7\xC3\xA3o {n}, res\xC3\xAD""duo {db} dB."},
     {"Stop", "Parar"},
     {"Tolerance", "Toler\xC3\xA2ncia"},
     {"within tolerance", "dentro da toler\xC3\xA2ncia"},
