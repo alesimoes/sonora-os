@@ -37,6 +37,19 @@ token only if you start it with one; it is valid while that Sonora runs.
 Claude sees Sonora's tools as `mcp__sonora__<name>`, for example
 `mcp__sonora__send_add`. Ask it "list what you can do" to see the full list.
 
+## Watch it work in your open session
+
+Close Sonora, then start it from a terminal with the token in its environment
+(the application menu sets none), and start Claude Code from a second
+terminal: the two steps of
+[connect-claude-code.md](connect-claude-code.md#1-start-sonora-with-the-agent-on).
+Open your session in that window as usual. The agent works on the session the
+window shows.
+
+The window updates when a job is committed: at once in Auto, after you press
+**Approve** in Review. Changes the job has only staged are not shown on the
+faders. Commands (transport, record, arm, mute, solo, Save) show as they run.
+
 ## Profiles: careful and full
 
 A profile says what the agent may touch. It is chosen per agent session.

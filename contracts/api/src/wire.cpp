@@ -470,7 +470,9 @@ bool decode(std::string_view bytes, CommandReply& out, std::string& error) {
     Reader r(bytes, error);
     CommandReply m;
     if (!r.type(Type::CommandReply) || !r.u64(m.seq) ||
-        !r.enumeration(m.result, kLastDispatchResult) || !r.str(m.message) ||
+        !r.enumeration(m.result, kLastDispatchResult) ||
+        // Not the text cap: agent.read answers with a whole session file.
+        !r.str(m.message, kMaxModelBytes) ||
         !r.u64(m.restored_from_autosave_at) || !r.done()) {
         return false;
     }

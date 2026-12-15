@@ -293,6 +293,22 @@ void round_trips() {
         CHECK(!wire::decode(bytes, back, error));
     }
     {
+        // agent.read answers with a whole session file in the message.
+        CommandReply r;
+        r.seq = 9;
+        r.message = std::string(std::size_t{2} << 20, 's');
+        wire::encode(r, bytes);
+        CommandReply back;
+        CHECK(wire::decode(bytes, back, error));
+        CHECK(back.seq == 9 && back.message == r.message);
+        // Still bounded: a length past the snapshot cap is refused. It sits
+        // after the type byte, the u64 sequence and the u32 result.
+        const uint32_t over = static_cast<uint32_t>(wire::kMaxModelBytes + 1);
+        for (int i = 0; i < 4; ++i) bytes[13 + i] = static_cast<char>((over >> (8 * i)) & 0xFF);
+        CHECK(!wire::decode(bytes, back, error));
+        CHECK(mentions(error, "over the cap"));
+    }
+    {
         ModelUpdate u;
         u.kind = ModelUpdateKind::Snapshot;
         u.revision = 40;

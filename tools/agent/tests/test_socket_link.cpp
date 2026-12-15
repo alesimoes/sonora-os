@@ -65,6 +65,11 @@ std::string hello_bytes(uint32_t protocol) {
     return out;
 }
 
+// A session file is what agent.read answers with; this stands for a big one.
+const std::string kBigSession(std::size_t{2} << 20, 's');
+
+enum class Answer { Nothing, Refusal, BigSession, Garbled };
+
 struct FakeEngineProcess {
     std::string endpoint;
     std::unique_ptr<platform::ControlListener> listener;
@@ -84,14 +89,14 @@ struct FakeEngineProcess {
 
     // Says hello, then answers one request: an event and a reply to an
     // older sequence first, which the client must skip.
-    void serve(uint32_t protocol, bool answer) {
+    void serve(uint32_t protocol, Answer answer) {
         std::string error, message;
         std::unique_ptr<platform::ControlChannel> ch = listener->accept(kWaitMs, error);
         if (!ch) return;
         std::string err;
         auto region = platform::SharedRegion::create("agent-test-state", 4096, err);
         if (!region || !send_message(*ch, hello_bytes(protocol), region.get())) return;
-        if (!answer) {
+        if (answer == Answer::Nothing) {
             // Hold the connection until the client hangs up.
             ch->receive(message, api::wire::kMaxFrameBytes, nullptr, kWaitMs, error);
             return;
@@ -112,8 +117,13 @@ struct FakeEngineProcess {
         reply.seq = got.seq;
         reply.result = DispatchResult::Failed;
         reply.message = api::kAgentBusy;
+        if (answer == Answer::BigSession) {
+            reply.result = DispatchResult::Ok;
+            reply.message = kBigSession;
+        }
         bytes.clear();
         api::wire::encode(reply, bytes);
+        if (answer == Answer::Garbled) bytes.pop_back();
         served = send_message(*ch, bytes, nullptr);
         ch->receive(message, api::wire::kMaxFrameBytes, nullptr, kWaitMs, error);
     }
@@ -128,7 +138,7 @@ std::string private_endpoint() {
 int test_hello_and_request() {
     FakeEngineProcess engine(private_endpoint());
     CHECK(engine.listener);
-    std::thread t([&] { engine.serve(api::kProtocolVersion, true); });
+    std::thread t([&] { engine.serve(api::kProtocolVersion, Answer::Refusal); });
     SocketEngineLink::Options o;
     o.endpoint = engine.endpoint;
     o.hello_timeout_ms = kWaitMs;
@@ -151,10 +161,49 @@ int test_hello_and_request() {
     return 0;
 }
 
+// One agent.read against an engine that answers `answer`.
+struct Read {
+    EngineLink::Reply reply = EngineLink::Reply::Lost;
+    std::string text;
+};
+
+bool read_once(Answer answer, Read& out) {
+    FakeEngineProcess engine(private_endpoint());
+    if (!engine.listener) return false;
+    std::thread t([&] { engine.serve(api::kProtocolVersion, answer); });
+    SocketEngineLink::Options o;
+    o.endpoint = engine.endpoint;
+    o.hello_timeout_ms = kWaitMs;
+    o.reply_timeout_ms = kWaitMs;
+    {
+        SocketEngineLink link(o);
+        out.reply = link.request(api::kCommandAgentRead, "agent:1", out.text);
+    }
+    t.join();
+    return true;
+}
+
+int test_a_large_session_is_read() {
+    Read got;
+    CHECK(read_once(Answer::BigSession, got));
+    CHECK(got.reply == EngineLink::Reply::Ok);
+    CHECK(got.text == kBigSession);
+    return 0;
+}
+
+// Skipping it left the caller to wait out the deadline and blame the engine.
+int test_a_reply_that_does_not_parse_says_why() {
+    Read got;
+    CHECK(read_once(Answer::Garbled, got));
+    CHECK(got.reply == EngineLink::Reply::Lost);
+    CHECK(got.text.find("does not parse") != std::string::npos);
+    return 0;
+}
+
 int test_version_mismatch_is_refused() {
     FakeEngineProcess engine(private_endpoint());
     CHECK(engine.listener);
-    std::thread t([&] { engine.serve(api::kProtocolVersion - 1, false); });
+    std::thread t([&] { engine.serve(api::kProtocolVersion - 1, Answer::Nothing); });
     SocketEngineLink::Options o;
     o.endpoint = engine.endpoint;
     o.hello_timeout_ms = kWaitMs;
@@ -192,6 +241,8 @@ int main() {
     }
     int failed = 0;
     failed += test_hello_and_request();
+    failed += test_a_large_session_is_read();
+    failed += test_a_reply_that_does_not_parse_says_why();
     failed += test_version_mismatch_is_refused();
     failed += test_no_engine();
     if (failed) {

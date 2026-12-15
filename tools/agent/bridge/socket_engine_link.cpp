@@ -143,7 +143,13 @@ EngineLink::Reply SocketEngineLink::request(const char* command, const std::stri
         api::wire::Type type{};
         if (!api::wire::peek_type(message, type) || type != api::wire::Type::CommandReply) continue;
         api::CommandReply reply;
-        if (!api::wire::decode(message, reply, error) || reply.seq != r.seq) continue;
+        if (!api::wire::decode(message, reply, error)) {
+            // Skipped, it would look like an engine that never answered.
+            drop(std::string("the engine's reply to ") + command + " does not parse: " + error);
+            text = last_error_;
+            return Reply::Lost;
+        }
+        if (reply.seq != r.seq) continue;
         text = std::move(reply.message);
         return reply.result == DispatchResult::Ok ? Reply::Ok : Reply::Refused;
     }
