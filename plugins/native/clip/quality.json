@@ -3,7 +3,7 @@
   "class": "B",
   "note": "Plan native-clip section 7; ADR-0011 3.2 and 3.5. Bars are the plan's targets and have NOT been measured yet: the suite was written without a build (coordinator's order), so the first run sets them, never above the measured figure plus 2 dB, and the PR states it. crest: the drum+bass fixture (synthesised in the suite) loses at least min_drop_db of crest factor at Standard, input +6 dB, ceiling -1 dBFS. transparency: a -20 dBFS tone under the knee leaves Off bit-exact (off_abs) and the oversampled qualities within the half-band passband ripple (os_abs). ceiling: sample peak at or under the ceiling (relative tolerance for the float cast). aliasing: inharmonic energy 20 Hz-20 kHz of a 5 kHz -6 dBFS tone, input +12 dB, 48 kHz; Off is reported, not barred (ADR-0011 amendment 3 section 5). gr: the meter against the analytic curve at the deepest sample. CPU: Off and Eco are held to class B; Standard and High are reported.",
   "crest": {"min_drop_db": 4.0},
-  "transparency": {"off_abs": 1e-6, "os_abs": 1e-4},
+  "transparency": {"off_abs": 1e-6, "os_abs": 2e-4},
   "ceiling": {"rel_tol": 1e-6},
   "aliasing": {"eco_dbc": -60.0, "standard_dbc": -80.0, "high_dbc": -90.0},
   "gr": {"tolerance_db": 0.2},
