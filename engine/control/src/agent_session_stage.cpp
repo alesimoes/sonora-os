@@ -50,6 +50,32 @@ std::string removed_line(const model::Snapshot& before, const model::Operation& 
     return line;
 }
 
+// An EditAutomation with no points that finds points in its range on a
+// track's lane clears them (automation.clear_lane/clear_track): the commit
+// lists it under Removed. A pencil or a dip replaces points with others
+// and is an edit, not a removal.
+bool clears_automation(const model::Snapshot& before, const model::Operation& op,
+                       std::string& line) {
+    const auto* e = model::get_if<model::EditAutomation>(&op);
+    if (e == nullptr || !e->points.empty()) return false;
+    for (const auto& t : before.edit->tracks) {
+        if (t->id != e->track) continue;
+        for (const auto& lane : t->automation) {
+            if (lane->param != e->param || lane->insert != e->insert || lane->key != e->key ||
+                lane->send != e->send) {
+                continue;
+            }
+            for (const model::AutomationPoint& p : lane->points) {
+                if (p.at >= e->from && p.at < e->to) {
+                    line = model::display_name(op) + " \"" + t->name + "\"";
+                    return true;
+                }
+            }
+        }
+    }
+    return false;
+}
+
 }  // namespace
 
 bool AgentSession::check_member(const std::string& tool, const model::Operation& op,
@@ -172,7 +198,9 @@ bool AgentSession::stage(const std::string& tool, const std::string& reason,
             audit(api::AgentVerdict::Refused, tool, reason, why);
             return false;
         }
+        std::string cleared;
         if (api::agent_op_removes(kind)) removing.push_back(removed_line(work, op));
+        else if (clears_automation(work, op, cleared)) removing.push_back(cleared);
         work = std::move(next);
         if (api::agent_op_destructive(kind) && (!minted || covers)) destructive = true;
         if (const model::Id id = created(op)) made.insert(id);

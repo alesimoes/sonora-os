@@ -120,6 +120,37 @@ void commit_lists_removed_and_undoes_in_one_step() {
     CHECK(decode_agent_commit_reply(text, reply, why) && reply.removed.empty());
 }
 
+// A cleared automation range is a removal the commit names; a pencil that
+// writes points is an edit and is not listed.
+void cleared_automation_is_listed_removed() {
+    model::Id kick = 0;
+    model::History live = operator_session(kick);
+    FakeHost host(live);
+    AgentSession s(host, AgentGrant{kToken});
+    std::string text, why;
+    AgentCommitReply reply;
+    model::EditAutomation ride;
+    ride.track = kick;
+    ride.param = model::AutomationParam::Volume;
+    ride.from = 0;
+    ride.to = 96001;
+    ride.points = {{0, 0.0f}, {48000, -6.0f}, {96000, 0.0f}};
+    Job write{s};
+    CHECK(write.begin(AgentMode::Auto, AgentProfile::Full, text));
+    CHECK(write.apply("automation.edit", {model::Operation(ride)}, text));
+    CHECK(write.commit(text));
+    CHECK(decode_agent_commit_reply(text, reply, why) && reply.removed.empty());
+
+    Job clear{s};
+    CHECK(clear.begin(AgentMode::Auto, AgentProfile::Full, text));
+    model::EditAutomation wipe = ride;
+    wipe.points.clear();
+    CHECK(clear.apply("automation.edit", {model::Operation(wipe)}, text));
+    CHECK(clear.commit(text));
+    CHECK(decode_agent_commit_reply(text, reply, why) && reply.removed.size() == 1);
+    CHECK(reply.removed.size() == 1 && mentions(reply.removed[0], "Kick"));
+}
+
 void the_engine_reads_the_target() {
     CHECK(!agent_file_act_overwrites("mix.bounce", "file=wav name=Mix"));
     CHECK(!agent_file_act_overwrites("mix.stems", "by=track"));
@@ -144,6 +175,7 @@ int main() {
     new_files_run_at_once();
     overwrite_waits_for_the_operator();
     commit_lists_removed_and_undoes_in_one_step();
+    cleared_automation_is_listed_removed();
     the_engine_reads_the_target();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
