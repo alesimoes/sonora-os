@@ -32,7 +32,7 @@ bool mentions(const std::string& text, const std::string& what) {
 }
 
 void commands_and_version() {
-    CHECK(kProtocolVersion == 126);
+    CHECK(kProtocolVersion == 127);
     CHECK(std::string(kCapabilityAgentControl) == "agent.control");
     for (const char* c : {kCommandAgentBegin, kCommandAgentRead, kCommandAgentApply,
                           kCommandAgentDiff, kCommandAgentMeasure, kCommandAgentNote,

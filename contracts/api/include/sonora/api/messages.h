@@ -479,7 +479,7 @@ namespace sonora::api {
 //   do. The plan plays a bus's Volume, Pan and Mute lanes, the Master's
 //   Volume, a send's level and pan and a track's Mute. A peer of another
 //   version is refused at Hello, so an older interface never drops a mode.
-constexpr uint32_t kProtocolVersion = 126;
+constexpr uint32_t kProtocolVersion = 127;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

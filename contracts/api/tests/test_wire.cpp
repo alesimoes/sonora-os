@@ -527,7 +527,8 @@ void version_check() {
     // 124: volume lanes are offsets, VolumeTrim refused (ADR-0373).
     // 125: agent Full by default, the commit's removed list (ADR-0380).
     // 126: EventKind::InterfaceCommand, the agent's relayed views (ADR-0380 U2).
-    CHECK(kProtocolVersion == 126);
+    // 127: automation modes on aux returns and the Master (ADR-0027 §10).
+    CHECK(kProtocolVersion == 127);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // Aux return and Master automation modes on the control API (ADR-0027
-// §10): protocol 126, SetMonitorBus and SetBusMix carrying the mode
+// §10): protocol 127, SetMonitorBus and SetBusMix carrying the mode
 // through the operation codec, and the fake engine storing a mode and
 // refusing a trim mode, as the engine's document does.
 #include <cstdio>
@@ -28,7 +28,7 @@ namespace {
 
 using sonora::model::AutomationMode;
 
-void version() { CHECK(kProtocolVersion == 126); }
+void version() { CHECK(kProtocolVersion == 127); }
 
 void codec_carries_the_mode() {
     sonora::model::BusMix m;

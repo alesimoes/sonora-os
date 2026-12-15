@@ -49,7 +49,7 @@ fader, VolumeTrim is folded into it, and the fader is the base in every mode.
   format 15, protocol 41. Not played yet.
 - §10 (update, 2026-12-15): those lanes played live and offline; an
   automation mode on aux returns and the Master (no trim mode). Session
-  format 37, window format 29, protocol 126.
+  format 37, window format 29, protocol 127.
 
 ## Context
 
@@ -553,7 +553,7 @@ dB offset on that strip's fader.
 - Session format **37**: every bus and `monitor_bus` carry
   `"automation_mode"`; the migration fills `"read"`, what a version 36
   session played. Window format **29**: `"automation"` on a bus mix and the
-  monitor bus when not read. Protocol **126** (125 is ADR-0380's).
+  monitor bus when not read. Protocol **127** (125 and 126 are reserved for feat-lam-parity).
 
 ## Consequences
 

@@ -198,7 +198,7 @@ Value bus_value(const MonitorBus& b) {
     v.set("outputs", pair(b.outputs[0], b.outputs[1]));
     v.set("gain_db", Value::number_float(b.gain_db));
     v.set("pan_law_db", Value::number_float(b.pan_law_db));
-    // Only when not the default (ADR-0027 §10, protocol 126), so a window
+    // Only when not the default (ADR-0027 §10, protocol 127), so a window
     // or a SetMonitorBus of a strip that plays as every older one did reads
     // the same bytes.
     if (b.automation != AutomationMode::Read) {
