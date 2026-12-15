@@ -6,9 +6,7 @@
 #include <cstdio>
 
 #include "gr_curves.h"
-#include "gr_limits_report.h"
 #include "gr_reference.h"
-#include "gr_wide.h"
 
 namespace sonora::analyze::guitar_rebuild {
 namespace {
@@ -86,15 +84,12 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     StereoBuffer isolated;
     if (!isolate_reference(reference_region, opt.isolate, isolated, error)) return false;
     SignalMeasure ref, cur;
-    FineCurve ref_fine, cur_fine, ref_wide, cur_wide;
+    FineCurve ref_fine, cur_fine;
     if (!measure_reference(isolated, ref, error) || !measure_signal(excerpt, cur, error) ||
-        !measure_fine(isolated, true, ref_fine, error) || !measure_fine(excerpt, false, cur_fine, error) ||
-        !measure_wide(isolated, true, ref_wide, error) || !measure_wide(excerpt, false, cur_wide, error))
+        !measure_fine(isolated, true, ref_fine, error) || !measure_fine(excerpt, false, cur_fine, error))
         return false;
     ref_fine = smooth_curve(ref_fine);
     cur_fine = smooth_curve(cur_fine);
-    ref_wide = smooth_curve(ref_wide);
-    cur_wide = smooth_curve(cur_wide);
 
     api::RebuildProposal& p = out.proposal;
     p = api::RebuildProposal{};
@@ -105,17 +100,15 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     const api::RebuildMeasure target = target_from_reference(ref, cur, p.notes);
     const FineCurve target_fine = fine_target(ref_fine, cur_fine);
     p.current = with_curve(cur.m, cur_fine);
-    // The target curve is what the filter is asked for: the whole deviation from
-    // 25 Hz to 16 kHz (owner, 2026-12-15; gr_wide.h), on the guitar, unclamped.
-    const FineCurve target_wide = wide_target(ref_wide, cur_wide);
-    std::vector<double> dev_mut = wide_deviation(target_wide, cur_wide);
-    FineCurve asked_wide = cur_wide;
-    for (std::size_t i = 0; i < dev_mut.size(); ++i) asked_wide.db[i] += dev_mut[i];
+    // The target curve is what the filter is asked for: the deviation, brought in
+    // over 90-130 Hz (a step at 150 Hz is one no filter can follow), on the guitar.
+    std::vector<double> dev_mut = fine_deviation(target_fine, cur_fine);
+    FineCurve asked = cur_fine;
+    for (std::size_t i = 0; i < dev_mut.size(); ++i) asked.db[i] += dev_mut[i];
     // Mud stays judged against the reference (plan: mud <= reference + 1 dB). Where the
-    // asked curve would leave it higher (smoothing, bands under the floor), the solver
-    // cuts 200-500 Hz further until the curve reaches it.
-    const double mud_cut_db = correct_mud(asked_wide, dev_mut, cur_wide, cur.m.mud_index_db, target.mud_index_db);
-    const FineCurve asked = to_display_grid(asked_wide);
+    // asked curve would leave it higher (a region target held to 6 dB, the 90-130 Hz
+    // taper, smoothing), the solver cuts 200-500 Hz further until the curve reaches it.
+    const double mud_cut_db = correct_mud(asked, dev_mut, cur_fine, cur.m.mud_index_db, target.mud_index_db);
     p.target = with_curve(target, at_loudness_of(asked, cur_fine));
     if (mud_cut_db > 0.0 && p.notes.size() < api::kMaxRebuildNotes) {
         char buf[150];
@@ -131,7 +124,7 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
 
     MatchOutcome match;
     MatchSettings ms = opt.match;
-    const std::vector<double> dev = bins_from_curve(asked_wide.hz, dev_mut, excerpt.rate);
+    const std::vector<double>& dev = dev_mut;
     ms.mud_limit_db = target.mud_index_db + 0.9;  // the contract allows +1
     ms.harsh_limit_db = target.harsh_index_db + 0.9;
     if (!run_match(excerpt, p.layers, dev, ms, match, cancelled, error)) return false;
@@ -139,8 +132,6 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     out.gain = match.gain;
     out.phase = opt.match.phase;
     out.clamped_bins = match.clamped;
-    out.capped = match.capped;
-    out.floor_runs = merge_runs(match.floor_runs, wide_floor_runs(target_wide));
 
     SignalMeasure after;
     FineCurve after_fine;
@@ -171,8 +162,6 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
         p.notes.push_back("the match stopped before every point was within " + std::to_string(opt.match.tolerance_db).substr(0, 4) +
                           " dB: " + out.verdict);
     }
-    // What the source cannot give, in the proposal itself (the sidecar lists every line).
-    add_limit_notes(out.capped, out.floor_runs, p.notes);
     if (p.notes.size() > api::kMaxRebuildNotes) p.notes.resize(api::kMaxRebuildNotes);
 
     if (!filter_stereo(match.gain, opt.match.phase, bounce, out.matched, error)) return false;

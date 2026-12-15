@@ -13,7 +13,6 @@
 
 #include <atomic>
 #include <string>
-#include <utility>
 #include <vector>
 
 #include "gr_audio.h"
@@ -39,20 +38,15 @@ struct MatchOutcome {
     int passes = 0;                       // renders made, at least 1
     api::RebuildStop stop = api::RebuildStop::PrecisionExhausted;
     std::size_t clamped = 0;              // bins at the filter's limits in the last update
-    double max_error_db = 0.0;            // loop metric, 25 Hz-16 kHz live lines, level aligned
-    // The kept pass's lines the -24..+12 dB range could not give, with the gain
-    // each asked for, and the runs under the source floor left flat.
-    std::vector<spectral_match::CappedLine> capped;
-    std::vector<std::pair<double, double>> floor_runs;
+    double max_error_db = 0.0;            // loop metric, 80 Hz-10 kHz, level aligned
     StereoBuffer result;                  // the excerpt after filter and layers
 };
 
-// `deviation_bins`: target minus current per FFT bin of the spectral match
-// (gr_wide.h bins_from_curve), 25 Hz-16 kHz. The excerpt must be at least
-// 131072 frames. False with `error` for a failure;
+// `deviation_fine`: target minus current per fine band (fine_deviation). The
+// excerpt must be at least 131072 frames. False with `error` for a failure;
 // true with `cancelled` when the flag went up.
 bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>& layers,
-               const std::vector<double>& deviation_bins, const MatchSettings& s, MatchOutcome& out, bool& cancelled,
+               const std::vector<double>& deviation_fine, const MatchSettings& s, MatchOutcome& out, bool& cancelled,
                std::string& error);
 
 // The filter alone, on both channels, latency removed.

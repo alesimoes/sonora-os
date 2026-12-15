@@ -57,11 +57,6 @@ double fine_hz(std::size_t i);
 // `weight_side`: the reference's side-leaning weight (gr_reference.h).
 bool measure_fine(const StereoBuffer& in, bool weight_side, FineCurve& out, std::string& error);
 
-// The same measure on any 1/96-octave grid from `low_hz` (gr_wide.h measures
-// the spectral match's 25 Hz-16 kHz on it).
-std::size_t grid_bands(double low_hz, double high_hz);
-bool measure_curve(const StereoBuffer& in, bool weight_side, double low_hz, double high_hz, FineCurve& out, std::string& error);
-
 // The target curve: reference level per band, clamped to +/-kMaxRebuildTargetDb
 // of the guitar's, and the guitar's own below kFineTaperLowHz and where either
 // curve is more than kFineDeadDb under its own peak (no signal to match there).
