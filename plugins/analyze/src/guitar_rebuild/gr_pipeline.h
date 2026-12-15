@@ -12,6 +12,8 @@
 
 #include <atomic>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include "gr_match.h"
 #include "gr_solver.h"
@@ -32,6 +34,8 @@ struct PipelineResult {
     spectral_match::Phase phase = spectral_match::Phase::Minimum;
     StereoBuffer matched;             // the whole bounce through the filter (layers are the engine's)
     std::size_t clamped_bins = 0;
+    std::vector<spectral_match::CappedLine> capped;           // asked past -24..+12 dB (owner, 2026-12-15)
+    std::vector<std::pair<double, double>> floor_runs;        // left flat: no signal to match there
     std::string verdict;              // rebuild_within_tolerance's reason when it is not met
 };
 

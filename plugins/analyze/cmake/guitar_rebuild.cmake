@@ -7,13 +7,15 @@ target_sources(sonora_analyze PRIVATE
   src/guitar_rebuild/gr_audio.cpp
   src/guitar_rebuild/gr_curves.cpp
   src/guitar_rebuild/gr_fine.cpp
+  src/guitar_rebuild/gr_limits_report.cpp
   src/guitar_rebuild/gr_match.cpp
   src/guitar_rebuild/gr_metrics.cpp
   src/guitar_rebuild/gr_pipeline.cpp
   src/guitar_rebuild/gr_reference.cpp
   src/guitar_rebuild/gr_render_files.cpp
   src/guitar_rebuild/gr_render.cpp
-  src/guitar_rebuild/gr_solver.cpp)
+  src/guitar_rebuild/gr_solver.cpp
+  src/guitar_rebuild/gr_wide.cpp)
 target_include_directories(sonora_analyze PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/guitar_rebuild)
 # The proposal is the contract's type and its JSON (contracts/api, plain data
 # over common/base only; tools/module-deps.allow). A forward reference: the
@@ -34,6 +36,7 @@ sonora_guitar_rebuild_test(metrics test_guitar_rebuild_metrics.cpp)
 sonora_guitar_rebuild_test(fine test_guitar_rebuild_fine.cpp)
 sonora_guitar_rebuild_test(reference test_guitar_rebuild_reference.cpp)
 sonora_guitar_rebuild_test(solver test_guitar_rebuild_solver.cpp)
+sonora_guitar_rebuild_test(full_range test_guitar_rebuild_full_range.cpp)
 sonora_guitar_rebuild_test(command test_guitar_rebuild_command.cpp app/cmd_guitar_rebuild.cpp)
 target_include_directories(dsp_guitar_rebuild_command PRIVATE app)
 
