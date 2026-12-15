@@ -74,7 +74,7 @@ void test_loop_converges(Phase phase) {
         if (passes == 0) check(r.max_error_db > 5.0, "the first pass starts far off (" + std::to_string(r.max_error_db) + " dB)");
         if (r.within) break;
     }
-    std::fprintf(stderr, "  %s: %d passes, residual %.2f dB, clamped %zu\n", phase_name(phase), passes, r.max_error_db, r.clamped);
+    std::fprintf(stderr, "  %s: %d passes, residual %.2f dB at %.0f Hz, clamped %zu\n", phase_name(phase), passes, r.max_error_db, r.worst_hz, r.clamped);
     check(r.within && passes < kMaxPasses, std::string(phase_name(phase)) + ": within 1.5 dB inside the pass limit");
     check(g.valid(), "the curve stays inside -24..+12 dB");
 }
