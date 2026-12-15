@@ -26,6 +26,10 @@ struct MatchSettings {
     int max_passes = spectral_match::kMaxPasses;
     double tolerance_db = api::kDefaultRebuildToleranceDb;
     spectral_match::Phase phase = spectral_match::Phase::Minimum;
+    // The mud and harsh indices the result may not pass (the proposal's targets plus
+    // a margin): the loop tightens its own tolerance until they hold.
+    double mud_limit_db = 1e9;
+    double harsh_limit_db = 1e9;
     const std::atomic<bool>* cancel = nullptr;
 };
 

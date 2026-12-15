@@ -73,7 +73,10 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     p.layers = sends.layers;
 
     MatchOutcome match;
-    if (!run_match(excerpt, p.layers, dev, opt.match, match, cancelled, error)) return false;
+    MatchSettings ms = opt.match;
+    ms.mud_limit_db = target.mud_index_db + 0.9;  // the contract allows +1
+    ms.harsh_limit_db = target.harsh_index_db + 0.9;
+    if (!run_match(excerpt, p.layers, dev, ms, match, cancelled, error)) return false;
     if (cancelled) return true;
     out.gain = match.gain;
     out.phase = opt.match.phase;

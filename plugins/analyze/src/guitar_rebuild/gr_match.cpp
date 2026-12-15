@@ -78,7 +78,8 @@ bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>
         const double delta_lu = m.lufs - before.lufs;
         const spectral_match::PassResult r = spectral_match::update_curve(g, target, got, loop);  // moves g unless within
         const bool held = std::fabs(delta_lu) <= kLoudnessHoldLu;
-        const double err = std::max(r.max_error_db, held ? 0.0 : s.tolerance_db + std::fabs(delta_lu));
+        const bool indices_ok = m.m.mud_index_db <= s.mud_limit_db && m.m.harsh_index_db <= s.harsh_limit_db;
+        const double err = std::max({r.max_error_db, held ? 0.0 : s.tolerance_db + std::fabs(delta_lu), indices_ok ? 0.0 : s.tolerance_db + 0.1});
         if (err < best_err - 0.05) since_progress = 0;
         else ++since_progress;
         if (err < best_err) {
@@ -88,10 +89,11 @@ bool run_match(const StereoBuffer& excerpt, const std::vector<api::RebuildLayer>
             out.clamped = r.clamped;
             out.result = std::move(summed);
         }
-        if (r.within && held) {
+        if (r.within && held && indices_ok) {
             out.stop = api::RebuildStop::WithinTolerance;
             break;
         }
+        if (r.within && !indices_ok) loop.tolerance_db = std::max(0.15, loop.tolerance_db * 0.6);  // shape fits, mud or harsh does not
         if (!held) trim(g, -delta_lu);
         if (r.clamped > 0 && since_progress >= kStallPasses) break;  // the filter's range is spent
     }
