@@ -27,6 +27,8 @@ add_library(sonora_api STATIC
   src/guitar_rebuild_curve.cpp
   src/guitar_rebuild_tolerance.cpp
   src/guitar_rebuild_render.cpp
+  src/guitar_layer.cpp
+  src/guitar_layer_wire.cpp
   src/json_lite.cpp
   src/agent_control_wire.cpp
   src/agent_policy.cpp
@@ -240,6 +242,12 @@ add_test(NAME api_guitar_rebuild COMMAND test_api_guitar_rebuild)
 add_executable(test_api_guitar_rebuild_fine tests/test_guitar_rebuild_fine.cpp)
 target_link_libraries(test_api_guitar_rebuild_fine PRIVATE sonora_api_fake)
 add_test(NAME api_guitar_rebuild_fine COMMAND test_api_guitar_rebuild_fine)
+# AS Guitar Layer's document (ADR-0381): JSON round-trip of every field,
+# refusals, the threshold and shift rules, and the fake's render as one
+# mix.plan.apply on the fake engine.
+add_executable(test_api_guitar_layer tests/test_guitar_layer_wire.cpp)
+target_link_libraries(test_api_guitar_layer PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_guitar_layer COMMAND test_api_guitar_layer)
 
 # The loudness monitor's scope ring and tap in the state block (ADR-0354,
 # layout 14), and its two commands on the wire (protocol 120).
