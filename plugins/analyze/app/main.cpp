@@ -32,6 +32,8 @@
 //                  (app/cmd_render_batch.cpp; ADR-0310)
 //   sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--out report.json]
 //                  (app/cmd_synctracks.cpp; ADR-0353)
+//   sonora-analyze guitar-rebuild <ref.wav> --region S:E --bus guitar.wav [--out proposal.json]
+//                  (app/cmd_guitar_rebuild.cpp; ADR-0379)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -107,7 +109,8 @@ int usage() {
                "       sonora-analyze render-batch <job.json> --out rows.jsonl [--count N] [--first N]\n"
                "       sonora-analyze predictor-gate <job.json> --out rows.jsonl [--warm-start auto|<model>]\n"
                "       sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b] [--dry ROLE=FILE] ...\n"
-               "       sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--tracks ID,...] ...\n",
+               "       sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--tracks ID,...] ...\n"
+               "       sonora-analyze guitar-rebuild <ref.wav> --region S:E --bus guitar.wav [--isolate none|hpss|ml] [--out proposal.json]\n",
                stderr);
     return 2;
 }
@@ -237,6 +240,7 @@ const Command kCommands[] = {
     {"predictor-gate", sonora::analyze::app::run_predictor_gate_command},
     {"reference-fx", sonora::analyze::app::run_reference_fx_command},
     {"sync-tracks", sonora::analyze::app::run_sync_tracks_command},
+    {"guitar-rebuild", sonora::analyze::app::run_guitar_rebuild_command},
 };
 
 }  // namespace
