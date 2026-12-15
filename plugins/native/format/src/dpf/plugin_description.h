@@ -40,6 +40,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.phaser", "Phaser: a swept all-pass filter chain that adds moving notches and a swirling stereo motion."},
     {"org.sonora.reverb", "Algorithmic reverb with pre-delay, decay, damping and size, from small rooms to long halls."},
     {"org.sonora.saturator", "Saturator: adds harmonic warmth and gentle level control, from light colour to heavy drive."},
+    {"org.sonora.sub", "Sub-harmonic generator: tracks the bass note and adds a pure sine one octave below it, with range, level, low-pass and a listen solo. Zero latency."},
         {"org.sonora.tape", "Tape machine: saturation and head bump at 7.5, 15 or 30 in/s with NAB or IEC equalisation, plus optional wow and flutter."},
     {"org.sonora.tonaltrim", "Adaptive equaliser for the master: trims tonal build-ups it measures, with a level-matched A/B. Linear-phase, with reported latency."},
     {"org.sonora.tonematch", "Guitar tone match: runs a fitted neural amp model with gate, gain and cabinet stage to match a reference tone."},
