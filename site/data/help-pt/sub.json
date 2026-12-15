@@ -1,0 +1,79 @@
+{
+  "title": "AS Sub: gerador de sub-harmônicos",
+  "tagline": "Acompanha a nota do baixo e acrescenta uma senoide pura uma oitava abaixo, para dar o peso que um bumbo ou um baixo não tem sozinho.",
+  "what": "Um gerador de sub-harmônicos para baixo e bumbo. Ele escuta a faixa escolhida (Range), descobre a altura da nota pelos cruzamentos por zero e toca uma senoide limpa na metade dessa frequência, em fase com a nota e tão forte quanto ela, multiplicada pelo Amount. A senoide passa por um filtro passa-baixa e é somada ao seu sinal intacto, de modo que o original não muda e nada é atrasado. Quando a nota termina, o sub some em 20 ms e fica em silêncio exato.",
+  "when": [
+    "Um baixo ou um sintetizador de baixo que afina abaixo de 60 Hz em caixas pequenas.",
+    "Um bumbo que precisa de uma cauda grave sob o impacto.",
+    "Levantar a região de 25 a 60 Hz de uma mix sem realçar as notas acima dela."
+  ],
+  "how_to": [
+    "Escolha um Range: Tight para um bumbo ou uma nota limpa, Normal para a maioria dos baixos, Wide para um baixo que toca grave e agudo.",
+    "Toque a parte; o mostrador indica a frequência da nota que está sendo seguida e a barra mostra o nível do sub.",
+    "Aumente o Amount até o peso aparecer; cerca de -6 dB é um bom começo.",
+    "Reduza o Low-pass para manter o sub redondo e fora do caminho do resto da mix.",
+    "Ligue o Listen para ouvir só o sub e conferir se ele acompanha as notas; depois desligue."
+  ],
+  "controls": [
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "Tight 60 a 90 Hz, Normal 60 a 125 Hz, Wide 45 a 160 Hz",
+      "default": "Normal",
+      "what": "A faixa em que a altura é seguida.",
+      "tips": "Mais estreita é mais estável em uma nota só; mais larga acompanha uma linha que se move muito."
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "range": "-24 a +6 dB",
+      "default": "-6 dB",
+      "what": "Quão forte é o sub em relação à nota que ele segue.",
+      "tips": "O sub segue o nível da própria nota; uma nota fraca gera um sub fraco."
+    },
+    {
+      "key": "lowpass",
+      "label": "Low-pass",
+      "range": "30 a 120 Hz",
+      "default": "80 Hz",
+      "what": "Tira o topo do sub para que só a parte grave seja acrescentada.",
+      "tips": "Ajuste logo acima da nota mais grave que você toca."
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Quanto do sub é somado ao sinal.",
+      "tips": "Use o Amount para o volume e o Mix para entrar e sair."
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "Desligado, Ligado",
+      "default": "Desligado",
+      "what": "Toca apenas o sub gerado, sem o seu sinal.",
+      "tips": "Uma forma de checar o acompanhamento de ouvido; desligue antes de mixar."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "A entrada é limitada à faixa do Range por filtros Butterworth de quarta ordem, passa-alta e passa-baixa. O período vem dos cruzamentos por zero interpolados, com histerese; um oscilador senoidal roda na metade da frequência da faixa, travado em fase a cada segundo cruzamento e escalado pela amplitude da faixa. Uma instância estéreo segue esquerda mais direita e soma o mesmo sub aos dois lados."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma, em qualquer ajuste: o seguidor é causal e o sinal original nunca é filtrado."
+    },
+    {
+      "topic": "Silêncio e acompanhamento",
+      "text": "Abaixo de -70 dBFS na faixa, ou sem trava, o sub some em 20 ms e fica em zero exato. Um salto de oitava no período só é aceito quando dura, de modo que um segundo harmônico forte não faz o sub pular."
+    },
+    {
+      "topic": "Mostrador",
+      "text": "O número é a frequência da nota seguida, em Hz, e mostra traços quando nada está travado. As luzes mostram o nível do sub gerado de -60 a +6 dB."
+    }
+  ],
+  "circuit_caption": "A faixa da entrada é seguida para obter a altura; uma senoide uma oitava abaixo, no nível da faixa, passa pelo passa-baixa e é somada ao sinal intacto.",
+  "family": "Filtro"
+}
