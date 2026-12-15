@@ -88,10 +88,8 @@ public:
 
     ~ProcessRunner() override {
         child_.reset();   // ends a child still running before its files go
-        std::error_code ec;
-        fs::remove(proposal_, ec);
-        fs::remove(err_, ec);
-        fs::remove(out_, ec);
+        clear_scratch();
+        drop_bus_file();
     }
 
     bool start(const RebuildRequest& r, std::string& error) override {
@@ -110,6 +108,7 @@ public:
         if (child_->running()) return false;
         out = finish();
         child_.reset();
+        drop_bus_file();   // the analyser has read it; the matched render is what stays
         return true;
     }
 
@@ -144,7 +143,25 @@ private:
         return false;
     }
 
+    // A run must never read the proposal or the words of the one before it.
+    void clear_scratch() {
+        std::error_code ec;
+        fs::remove(proposal_, ec);
+        fs::remove(err_, ec);
+        fs::remove(out_, ec);
+    }
+
+    void drop_bus_file() {
+        if (bus_file_.empty()) return;
+        std::error_code ec;
+        fs::remove(bus_file_, ec);
+        bus_file_.clear();
+    }
+
     bool spawn(const std::string& bus_file, std::string& error) {
+        clear_scratch();
+        drop_bus_file();
+        bus_file_ = bus_file;
         std::vector<std::string> argv{exe_};
         const std::string folder = folder_ ? folder_() : std::string();
         for (auto& a : rebuild_args(request_, bus_file, folder, proposal_)) argv.push_back(std::move(a));
@@ -182,7 +199,7 @@ private:
 
     std::unique_ptr<BusRenderer> bounce_;
     std::function<std::string()> folder_;
-    std::string exe_, proposal_, err_, out_;
+    std::string exe_, proposal_, err_, out_, bus_file_;
     std::unique_ptr<platform::ChildProcess> child_;
     RebuildRequest request_;
     bool cancelled_ = false;
