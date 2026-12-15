@@ -24,7 +24,9 @@ double read_at(const std::vector<double>& v, double pos) {
 }  // namespace
 
 bool measure_wide(const StereoBuffer& in, bool weight_side, FineCurve& out, std::string& error) {
-    return measure_curve(in, weight_side, kWideLowHz, kWideHighHz, out, error);
+    // One band past 16 kHz so the grid's last point is at or above it: on a
+    // 1/96-octave grid from 25 Hz, 16 kHz itself falls between 15896 and 16012 Hz.
+    return measure_curve(in, weight_side, kWideLowHz, kWideHighHz * std::pow(2.0, 1.0 / kFinePerOctave), out, error);
 }
 
 FineCurve wide_target(const FineCurve& ref, const FineCurve& cur) {

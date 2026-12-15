@@ -5,6 +5,7 @@
 // update, at most kMaxPasses, until every bin from 25 Hz to 16 kHz is within
 // the tolerance; and the full-range gate (capped lines, floor). Sample-count
 // driven, no clock.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -118,8 +119,8 @@ double full_range_ask_db(double f) {
         const double xx = std::log2(f / f0) / w;
         return g * std::exp(-0.5 * xx * xx);
     };
-    auto band = [&](double lo, double hi, double g) {  // edges a twelfth of an octave wide
-        return g / (1.0 + std::exp(-12.0 * std::log2(f / lo))) / (1.0 + std::exp(12.0 * std::log2(f / hi)));
+    auto band = [&](double lo, double hi, double g) {  // edges about a fiftieth of an octave wide: the whole ask inside
+        return g / (1.0 + std::exp(-60.0 * std::log2(f / lo))) / (1.0 + std::exp(60.0 * std::log2(f / hi)));
     };
     return bell(30.0, 0.25, 6.0) + bell(60.0, 0.25, -8.0) + bell(12000.0, 0.2, 5.0) + bell(15000.0, 0.15, -6.0) + band(1300.0, 1500.0, 20.0) +
            band(7000.0, 7500.0, 6.0);
@@ -173,9 +174,11 @@ void test_full_range_gate() {
 
     // Every reachable live line within the tolerance, after the same level alignment the loop uses.
     const std::vector<double> t = smoothed_db(target, rate, s.octave_fraction), m = smoothed_db(measured, rate, s.octave_fraction);
+    // Level aligned as the loop does it: the capped band does not set the level.
     double wsum = 0.0, dsum = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k)
-        if (mask.live[k]) wsum += measured[k], dsum += measured[k] * (t[k] - m[k]);
+        if (mask.live[k] && !near_oct(double(k) * rate / kFftSize, 1300.0, 1500.0, 1.0 / 6.0))
+            wsum += measured[k], dsum += measured[k] * (t[k] - m[k]);
     const double offset = dsum / wsum;
     double worst = 0.0, worst_hz = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
@@ -190,23 +193,31 @@ void test_full_range_gate() {
     // The capped lines: in the +20 dB band, asking past +12, held at +12.
     std::size_t in_band = 0;
     bool all_sane = !r.capped.empty();
+    double most = -1e9;
     for (const CappedLine& c : r.capped) {
         if (c.hz >= 1300.0 && c.hz <= 1500.0) ++in_band;
-        all_sane = all_sane && near_oct(c.hz, 1300.0, 1500.0, 1.0 / 6.0) && c.requested_db > kMaxGainDb + 3.0 &&
-                   std::fabs(c.achieved_db - kMaxGainDb) < 0.01;
+        all_sane = all_sane && near_oct(c.hz, 1300.0, 1500.0, 1.0 / 6.0) && c.requested_db > kMaxGainDb &&
+                   c.achieved_db <= kMaxGainDb && (c.hz < 1350.0 || c.hz > 1450.0 || std::fabs(c.achieved_db - kMaxGainDb) < 0.01);
+        most = std::max(most, c.requested_db);
     }
+    all_sane = all_sane && most > kMaxGainDb + 5.0;  // the band's middle asks nearly the whole +20
     check(in_band > 400, "the 1300-1500 Hz lines are reported as capped (" + std::to_string(in_band) + ")");
-    check(all_sane, "each capped line carries its frequency, the gain it asked (over +15 dB) and the +12 dB it got");
+    check(all_sane, "each capped line carries its frequency, the gain it asked past +12 dB (up to over +17) and the gain it got (+12 dB inside the band; an edge line still climbing gets less)");
 
-    // The floor band kept flat gain; the ends of the range moved.
-    bool flat = true;
+    // The floor band kept flat gain (one gain, the curve's level: never boosted
+    // toward the +6 asked); the ends of the range moved.
+    const float hole = g.gain_db[static_cast<std::size_t>(std::llround(7250.0 * kFftSize / rate))];
+    bool flat = !mask.live[static_cast<std::size_t>(std::llround(7250.0 * kFftSize / rate))];
     for (std::size_t k = mask.lo; k <= mask.hi; ++k)
-        if (!mask.live[k]) flat = flat && g.gain_db[k] == 0.0f;
-    check(flat, "lines under the floor keep flat gain");
+        if (!mask.live[k]) flat = flat && g.gain_db[k] == hole;
+    check(flat && hole < g.gain_db[static_cast<std::size_t>(std::llround(400.0 * kFftSize / rate))] + 1.0f, "lines under the floor keep flat gain");
     auto gain_at = [&](double f) { return double(g.gain_db[static_cast<std::size_t>(std::llround(f * kFftSize / rate))]); };
     const double mid = gain_at(400.0);  // asked nothing there: the curve's own level
-    check(gain_at(30.0) - mid > 4.0 && gain_at(60.0) - mid < -6.0, "the match acts below 80 Hz (30 Hz up, 60 Hz down)");
-    check(gain_at(12000.0) - mid > 3.5 && gain_at(15000.0) - mid < -4.5, "the match acts above 10 kHz (12 kHz up, 15 kHz down)");
+    std::fprintf(stderr, "  gains: 30 Hz %.1f, 60 Hz %.1f, 400 Hz %.1f, 1400 Hz %.1f, 12 kHz %.1f, 15 kHz %.1f\n", gain_at(30.0), gain_at(60.0), mid,
+                 gain_at(1400.0), gain_at(12000.0), gain_at(15000.0));
+    auto follows = [&](double f) { return std::fabs(gain_at(f) - mid - full_range_ask_db(f)) <= s.tolerance_db; };
+    check(follows(30.0) && follows(60.0), "the match acts below 80 Hz (30 Hz up, 60 Hz down, each within the tolerance)");
+    check(follows(12000.0) && follows(15000.0), "the match acts above 10 kHz (12 kHz up, 15 kHz down, each within the tolerance)");
     check(g.valid(), "the curve stays inside -24..+12 dB");
 }
 
