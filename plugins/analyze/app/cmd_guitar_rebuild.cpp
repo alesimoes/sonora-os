@@ -32,6 +32,8 @@
 #include "tone_isolate.h"
 
 namespace fs = std::filesystem;
+namespace api = sonora::api;
+namespace spectral_match = sonora::spectral_match;
 
 namespace {
 

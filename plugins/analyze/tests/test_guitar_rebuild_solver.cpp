@@ -23,6 +23,7 @@ using namespace sonora::analyze;
 using namespace sonora::analyze::guitar_rebuild;
 using namespace sonora::analyze::test;
 namespace api = sonora::api;
+namespace spectral_match = sonora::spectral_match;
 namespace fs = std::filesystem;
 
 namespace {
