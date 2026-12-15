@@ -1,11 +1,13 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // agent.command on the engine session, as FakeAgentSession runs it
-// (ADR-0341 amended, 2026-11-21): a destructive command is held in every
-// mode and profile for the operator's agent.approve, which checks again
-// before it runs.
+// (ADR-0341 amended, 2026-11-21; ADR-0380): a command agent_command_held()
+// names is held in every mode and profile for the operator's agent.approve,
+// which checks again before it runs; a kAgentStagedCommands pair is staged
+// in the job as the operations the host builds, so undo takes it back.
 #include <string>
 #include <utility>
+#include <vector>
 
 #include "sonora/agent_session.h"
 
@@ -19,8 +21,9 @@ bool starts_with(const std::string& text, const char* word) {
 
 }  // namespace
 
-// Outside the undo step and acted at once, as the key router acts; the
-// recording hold and the destructive hold are check_agent_command()'s.
+// Outside the undo step and acted at once, as the key router acts, unless
+// staged; the recording hold is check_agent_command()'s, the operator's
+// hold agent_command_held()'s.
 bool AgentSession::run_command(const std::string& arg, std::string& text) {
     api::AgentCommand c;
     if (!api::decode_agent_command(arg, c, text) || !session_matches(c.session, text)) return false;
@@ -36,14 +39,47 @@ bool AgentSession::run_command(const std::string& arg, std::string& text) {
     }
     const bool allowed =
         api::check_agent_command(profile_, mode_, c.tool, c.command, host_.recording(), text);
-    const bool hold = !allowed && starts_with(text, api::kAgentDestructive);
-    if (!allowed && !hold) {
+    const bool destructive = !allowed && starts_with(text, api::kAgentDestructive);
+    if (!allowed && !destructive) {
         audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
     ++usage_.calls;
-    if (hold) return hold_command(std::move(c), text);
+    if (api::agent_command_staged(c.tool, c.command)) return stage_command(c, text);
+    // The engine, not the agent, says whether the act writes over a file.
+    if (destructive &&
+        api::agent_command_held(c.tool, c.command, host_.file_overwrites(c.command, c.argument))) {
+        return hold_command(std::move(c), text);
+    }
     return ran_command(c, text);
+}
+
+// The host builds the operations on the staged copy; they meet the same
+// checks as an agent.apply but the never-forged AddSource it minted. A file
+// the host copied before a refusal stays in the pool, unused.
+bool AgentSession::stage_command(const api::AgentCommand& c, std::string& text) {
+    AgentStagedOps built;
+    std::string why;
+    if (!host_.staged_command_ops(c, staged_, built, why)) {
+        text = why;
+        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    api::AgentUsage before = usage_;
+    --before.calls;   // this call was charged by run_command()
+    if (!api::check_agent_budget(budget_, before, static_cast<uint32_t>(built.ops.size()), false,
+                                 text)) {
+        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    std::vector<std::string> lines;
+    if (!stage(c.tool, c.reason, built.ops, true, built.covers, lines, text)) return false;
+    api::AgentCommandReply reply;
+    reply.seq = seq_;
+    reply.message = "staged";
+    for (std::size_t i = 0; i < lines.size(); ++i) reply.message += (i == 0 ? ": " : "; ") + lines[i];
+    text = api::encode_agent_command_reply(reply);
+    return true;
 }
 
 // Never run here: only the operator's approve does. The reply stays Failed

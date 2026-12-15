@@ -952,3 +952,15 @@ add_test(NAME agent_server COMMAND test_agent_server)
 add_executable(test_agent_import tests/test_agent_import.cpp)
 target_link_libraries(test_agent_import PRIVATE sonora_control)
 add_test(NAME agent_import COMMAND test_agent_import)
+# ADR-0380: Full from the launch token, the held file acts, the commit's
+# removed list; source.import_file staged in the job; both through the
+# whole server.
+add_executable(test_agent_held_file_acts tests/test_agent_held_file_acts.cpp)
+target_link_libraries(test_agent_held_file_acts PRIVATE sonora_control)
+add_test(NAME agent_held_file_acts COMMAND test_agent_held_file_acts)
+add_executable(test_agent_import_file tests/test_agent_import_file.cpp)
+target_link_libraries(test_agent_import_file PRIVATE sonora_control)
+add_test(NAME agent_import_file COMMAND test_agent_import_file)
+add_executable(test_agent_full_server tests/test_agent_full_server.cpp)
+target_link_libraries(test_agent_full_server PRIVATE sonora_control Threads::Threads)
+add_test(NAME agent_full_server COMMAND test_agent_full_server)

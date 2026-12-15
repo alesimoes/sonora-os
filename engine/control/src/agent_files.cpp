@@ -77,4 +77,14 @@ bool agent_trash(const std::string& session_folder, const std::string& active_fo
     return true;
 }
 
+bool agent_file_act_overwrites(const std::string& id, const std::string& argument) {
+    if (id == "mix.bounce" || id == "mix.stems") return false;
+    if (id != "app.save_as" && id != "app.save_copy_in") return true;
+    if (argument.empty() || !fs::path(argument).is_absolute()) return true;
+    std::error_code ec;
+    const fs::file_status st = fs::symlink_status(argument, ec);
+    if (ec && st.type() != fs::file_type::not_found) return true;
+    return fs::exists(st);
+}
+
 }  // namespace sonora

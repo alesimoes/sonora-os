@@ -28,4 +28,11 @@ bool agent_trash(const std::string& session_folder, const std::string& active_fo
                  const std::string& path, bool takes_in_flight, std::string& moved_to,
                  std::string& why);
 
+// ADR-0380 §3: whether catalogue command `id` run with `argument` would
+// write over a file that exists, for kAgentHeldFileActs' on_overwrite acts.
+// A bounce and stems never do: the bounce takes a free name and stems
+// refuse a folder that is there. A save-as or a copy names its file. Any
+// other id, a relative or unreadable target: true, the cautious answer.
+bool agent_file_act_overwrites(const std::string& id, const std::string& argument);
+
 }  // namespace sonora

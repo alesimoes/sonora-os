@@ -19,6 +19,7 @@
 #include "agent_session_state.h"
 #include "agent_track_commands.h"
 #include "sonora/agent_import.h"
+#include "sonora/api/agent_import_file.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
 #include "sonora/api/wire.h"
@@ -59,6 +60,9 @@ public:
         std::function<std::string()> session_dir;
         std::function<std::shared_ptr<const OfflineInsertsEnv>()> inserts;
         std::function<void(uint64_t, uint64_t, bool, const std::string&)> reply;
+        std::function<bool(const api::AgentCommand&, const model::Snapshot&, AgentStagedOps&,
+                           std::string&)>
+            staged_ops;
     };
     explicit ServerAgentHost(Deps d) : d_(std::move(d)) {}
     const model::Snapshot& document() const override { return d_.document(); }
@@ -72,6 +76,13 @@ public:
     bool run_command(const std::string& id, const std::string& argument, int32_t target,
                      std::string& message) override {
         return d_.run(id, argument, target, message);
+    }
+    bool file_overwrites(const std::string& id, const std::string& argument) const override {
+        return agent_file_act_overwrites(id, argument);
+    }
+    bool staged_command_ops(const api::AgentCommand& c, const model::Snapshot& staged,
+                            AgentStagedOps& out, std::string& why) override {
+        return d_.staged_ops(c, staged, out, why);
     }
     bool start_measure(const model::Snapshot& staged, std::string& why) override {
         return measure_.start(staged, d_.session_dir(), d_.inserts(), why);
@@ -134,6 +145,10 @@ void EngineControlServer::install_agent_commands() {
     d.inserts = [this]() { return offline_inserts_env(); };
     d.reply = [this](uint64_t client, uint64_t seq, bool ok, const std::string& text) {
         reply(client, seq, ok ? DispatchResult::Ok : DispatchResult::Failed, text);
+    };
+    d.staged_ops = [this](const api::AgentCommand& c, const model::Snapshot& staged,
+                          AgentStagedOps& out, std::string& why) {
+        return agent_staged_ops(c, staged, out, why);
     };
     agent_link_ = std::make_unique<ServerAgentHost>(std::move(d));
     agent_ = std::make_unique<AgentSession>(*agent_link_, opts_.agent);
@@ -228,6 +243,28 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
     std::string request;
     api::wire::encode(c, request);
     return agent_handle(request, message);
+}
+
+// ADR-0380 §4: the import the job stages. The copy is made here, on the
+// control thread as session.import_audio's is, never on the audio or the
+// disk-writer thread; the ops reach the document only with the commit.
+bool EngineControlServer::agent_staged_ops(const api::AgentCommand& c, const model::Snapshot& staged,
+                                           AgentStagedOps& out, std::string& why) {
+    if (c.command != "session.import_audio") {
+        why = std::string(api::kAgentPolicy) + ": " + c.command + " is not staged by this engine";
+        return false;
+    }
+    api::AgentImportFile req;
+    if (!api::decode_agent_import_file(c.argument, req, why)) {
+        why = std::string(api::kAgentPolicy) + ": " + why;
+        return false;
+    }
+    std::string written;
+    if (agent_import_file(*session_.folder(), req, staged, takes_in_flight(), out, written, why)) {
+        return true;
+    }
+    if (!written.empty()) why += " (the copy stays unused in " + written + ")";
+    return false;
 }
 
 // track.arm and track.disarm have no handler of their own: the engine's

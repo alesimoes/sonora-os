@@ -182,6 +182,7 @@ bool AgentSession::begin(ClientId from, const std::string& arg, std::string& tex
     staged_ = base_;
     members_.clear();
     diff_.clear();
+    removed_.clear();
     created_.clear();
     usage_ = {};
     measured_ = false;
@@ -253,6 +254,7 @@ void AgentSession::close() {
     destructive_staged_ = false;
     members_.clear();
     diff_.clear();
+    removed_.clear();
     created_.clear();
 }
 

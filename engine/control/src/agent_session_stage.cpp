@@ -2,8 +2,12 @@
 //
 // The agent session's staging on the scratch copy and its commit: one
 // Compound through the host's edit path, rebased once on the document as
-// it is, held while a take is in flight.
+// it is, held while a take is in flight. The reply names every member that
+// removes something (ADR-0380), so the one undo step's reach is read.
+#include <set>
+#include <string>
 #include <utility>
+#include <vector>
 
 #include "sonora/agent_param_limits.h"
 #include "sonora/agent_session.h"
@@ -29,6 +33,21 @@ model::Id created(const model::Operation& op) {
     if (const auto* o = model::get_if<model::AddSend>(&op)) return o->send;
     if (const auto* o = model::get_if<model::AddInsert>(&op)) return o->insert;
     return 0;
+}
+
+// The commit reply's line for a removing member: the op and, for a track
+// or a bus, the name the operator knows it by, read before it goes.
+std::string removed_line(const model::Snapshot& before, const model::Operation& op) {
+    std::string line = model::display_name(op);
+    if (const auto* o = model::get_if<model::RemoveTrack>(&op)) {
+        for (const auto& t : before.edit->tracks)
+            if (t->id == o->track) return line + " \"" + t->name + "\"";
+    }
+    if (const auto* o = model::get_if<model::RemoveBus>(&op)) {
+        for (const model::Bus& bus : before.edit->buses)
+            if (bus.id == o->bus) return line + " \"" + bus.name + "\"";
+    }
+    return line;
 }
 
 }  // namespace
@@ -105,27 +124,57 @@ bool AgentSession::apply(const std::string& arg, std::string& text) {
         return false;
     }
     ++usage_.calls;
-    model::Snapshot work = staged_;
-    std::vector<model::Member> added;
-    std::vector<std::string> lines;
-    std::set<model::Id> made;
-    bool destructive = false;
+    std::vector<model::Operation> ops;
+    ops.reserve(a.members.size());
     for (const std::string& bytes : a.members) {
         model::Operation op;
         std::string why;
-        const bool ok = model::decode_operation(bytes, op, why) &&
-                        check_member(a.tool, op, model::operation_name(op), why) &&
+        if (!model::decode_operation(bytes, op, why)) {
+            if (why.empty()) why = std::string(api::kAgentPolicy) + ": not one operation";
+            text = why;
+            audit(api::AgentVerdict::Refused, a.tool, a.reason, why);
+            return false;
+        }
+        ops.push_back(std::move(op));
+    }
+    std::vector<std::string> lines;
+    if (!stage(a.tool, a.reason, ops, false, false, lines, text)) return false;
+    api::AgentApplyReply reply;
+    reply.seq = seq_;
+    reply.staged = static_cast<uint32_t>(members_.size());
+    reply.diff = lines;
+    text = api::encode_agent_apply_reply(reply);
+    return true;
+}
+
+bool AgentSession::stage(const std::string& tool, const std::string& reason,
+                         const std::vector<model::Operation>& ops, bool minted, bool covers,
+                         std::vector<std::string>& lines, std::string& text) {
+    model::Snapshot work = staged_;
+    std::vector<model::Member> added;
+    std::vector<std::string> removing;
+    std::set<model::Id> made;
+    bool destructive = false;
+    lines.clear();
+    for (const model::Operation& op : ops) {
+        const std::string kind = model::operation_name(op);
+        std::string why;
+        // Only the source the engine made from the copy it wrote; an agent's
+        // own AddSource still meets kAgentNeverOps in check_member().
+        const bool engine_source = minted && kind == "AddSource";
+        const bool ok = (engine_source || check_member(tool, op, kind, why)) &&
                         check_params(work, op, why);
         model::Snapshot next;
         model::Member m;
         if (!ok || !model::apply(work, op, next, why) || !model::to_member(op, m)) {
             if (why.empty()) why = std::string(api::kAgentPolicy) + ": not one operation";
             text = why;
-            audit(api::AgentVerdict::Refused, a.tool, a.reason, why);
+            audit(api::AgentVerdict::Refused, tool, reason, why);
             return false;
         }
+        if (api::agent_op_removes(kind)) removing.push_back(removed_line(work, op));
         work = std::move(next);
-        if (api::agent_op_destructive(model::operation_name(op))) destructive = true;
+        if (api::agent_op_destructive(kind) && (!minted || covers)) destructive = true;
         if (const model::Id id = created(op)) made.insert(id);
         lines.push_back(model::display_name(op));
         added.push_back(std::move(m));
@@ -133,18 +182,14 @@ bool AgentSession::apply(const std::string& arg, std::string& text) {
     staged_ = std::move(work);
     destructive_staged_ = destructive_staged_ || destructive;
     created_.insert(made.begin(), made.end());
+    removed_.insert(removed_.end(), removing.begin(), removing.end());
     usage_.ops += static_cast<uint32_t>(added.size());
     for (auto& m : added) members_.push_back(std::move(m));
     measured_ = false;
     for (const std::string& l : lines) {
-        audit(api::AgentVerdict::Staged, a.tool, a.reason, l);
+        audit(api::AgentVerdict::Staged, tool, reason, l);
         diff_.push_back(l);
     }
-    api::AgentApplyReply reply;
-    reply.seq = seq_;
-    reply.staged = static_cast<uint32_t>(members_.size());
-    reply.diff = lines;
-    text = api::encode_agent_apply_reply(reply);
     return true;
 }
 
@@ -166,6 +211,7 @@ bool AgentSession::commit(const std::string& arg, std::string& text) {
         reply.changes = static_cast<uint32_t>(members_.size());
         reply.label = api::agent_commit_label(reply.changes);
         reply.review = true;
+        reply.removed = removed_;
         text = api::encode_agent_commit_reply(reply);
         return true;
     }
@@ -180,6 +226,7 @@ bool AgentSession::commit_now(std::string& text) {
         reply.changes = static_cast<uint32_t>(members_.size());
         reply.label = api::agent_commit_label(reply.changes);
         reply.held = true;
+        reply.removed = removed_;
         text = api::encode_agent_commit_reply(reply);
         return true;
     }
@@ -193,6 +240,7 @@ bool AgentSession::finish_commit(std::string& text) {
     api::AgentCommitReply reply;
     reply.changes = static_cast<uint32_t>(members_.size());
     reply.label = api::agent_commit_label(reply.changes);
+    reply.removed = removed_;
     if (!members_.empty()) {
         model::Compound compound;
         compound.ops = members_;

@@ -12,9 +12,15 @@
 // stages, commits and runs commands; approve and reject are refused from
 // the holder (kAgentOperatorOnly) so the agent never approves itself.
 //
-// Profile grant (ADR-0341 §1): AgentGrant is the engine's launch
-// configuration; AgentBegin.profile is only a request, refused kAgentPolicy
-// when the grant does not admit Full.
+// Profile grant (ADR-0341 §1, ADR-0380 §1): AgentGrant is the engine's
+// launch configuration and grants Full to the token it issued unless the
+// launch says careful; AgentBegin.profile is only a request, refused
+// kAgentPolicy when the grant does not admit Full.
+//
+// Holds (ADR-0380): agent.command holds only what api::agent_command_held()
+// says; a kAgentStagedCommands pair becomes the operations the host builds,
+// staged in the job like an agent.apply, and the commit reply lists every
+// removing member.
 //
 // Grouped undo (plan R-3): model::History pushes one step per Compound and
 // cannot group several, so a Full job's ops are capped at
@@ -40,7 +46,15 @@ namespace sonora {
 // Beside the per-launch token: whether it grants the Full profile.
 struct AgentGrant {
     std::string token;
-    bool full = false;
+    bool full = true;
+};
+
+// The operations a staged command stands for (ADR-0380 §4), built by the
+// host on the job's staged copy. `covers`: they may lay audio over audio
+// already on a playlist, so ADR-0348's review hold applies.
+struct AgentStagedOps {
+    std::vector<model::Operation> ops;
+    bool covers = false;
 };
 
 // What the session needs of the engine. The server implements it; tests fake it.
@@ -67,6 +81,24 @@ public:
     virtual bool start_measure(const model::Snapshot& staged, std::string& why) = 0;
     virtual MeasurePoll poll_measure(api::AgentMeasure& out, std::string& why) = 0;
     virtual void cancel_measure() = 0;
+    // Whether running `id` with `argument` writes over an existing file
+    // (kAgentHeldFileActs' on_overwrite acts). True when it cannot tell.
+    virtual bool file_overwrites(const std::string& id, const std::string& argument) const {
+        (void)id;
+        (void)argument;
+        return true;
+    }
+    // A kAgentStagedCommands pair's operations on `staged` (ids from its
+    // next_id). False, `why` starting with a kAgent* word. The engine may
+    // copy a file here (an import); never on the audio thread.
+    virtual bool staged_command_ops(const api::AgentCommand& c, const model::Snapshot& staged,
+                                    AgentStagedOps& out, std::string& why) {
+        (void)c;
+        (void)staged;
+        (void)out;
+        why = std::string(api::kAgentPolicy) + ": this engine stages no command";
+        return false;
+    }
     // Milliseconds on a steady clock: bounds a measure render.
     virtual uint64_t now_ms() const = 0;
     // The reply to a command answered later (a measure render).
@@ -126,6 +158,14 @@ private:
     bool approve_command(std::string& text);
     void discard_held(const std::string& why);
     bool ran_command(const api::AgentCommand& c, std::string& text);
+    bool stage_command(const api::AgentCommand& c, std::string& text);
+    // Checks and stages `ops` on the copy, all or none, audited under
+    // `tool`. `minted`: the engine built them (a staged command), so the
+    // AddSource it made from its own copy passes kAgentNeverOps; every other
+    // check still runs. `lines` gets each member's display text.
+    bool stage(const std::string& tool, const std::string& reason,
+               const std::vector<model::Operation>& ops, bool minted, bool covers,
+               std::vector<std::string>& lines, std::string& text);
     bool commit(const std::string& arg, std::string& text);
     bool commit_now(std::string& text);
     bool finish_commit(std::string& text);
@@ -170,6 +210,7 @@ private:
     model::Snapshot staged_;
     std::vector<model::Member> members_;
     std::vector<std::string> diff_;
+    std::vector<std::string> removed_;   // kAgentRemovingOps members, for the commit reply
     std::set<model::Id> created_;
     api::AgentUsage usage_;
     api::AgentState state_ = api::AgentState::Idle;

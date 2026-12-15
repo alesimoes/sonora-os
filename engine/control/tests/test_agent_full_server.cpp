@@ -1,0 +1,166 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+// ADR-0380 through the whole control server: a client without the launch
+// token gets nothing; the token's begin, naming no profile, is Full with no
+// grant set at launch; it adds a track, then deletes it, the commit reply
+// naming the deleted track, and one interface undo brings it back.
+#include <chrono>
+#include <cstdio>
+#include <filesystem>
+#include <string>
+#include <thread>
+
+#include "sonora/api/agent_control.h"
+#include "sonora/api/wire.h"
+#include "sonora/engine_control_in_process.h"
+#include "sonora/model/op_codec.h"
+#include "sonora/model/session_file.h"
+#include "sonora/session.h"
+
+namespace {
+
+int failures = 0;
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            ++failures;                                                          \
+        }                                                                        \
+    } while (0)
+
+namespace fs = std::filesystem;
+using namespace sonora;
+using namespace sonora::api;
+
+const std::string kToken = "0123456789abcdef0123456789abcdef";
+
+std::string bare_begin(const std::string& token) {
+    return "token\t" + token + "\nintent\tmix\nmode\tauto\njob\tgeneral";
+}
+
+// Bounded by polls, not by time.
+const CommandReply* await(InProcessEngine& engine, Inbox& in, uint64_t seq) {
+    for (int i = 0; i < 20000; ++i) {
+        engine.poll(in);
+        for (const CommandReply& r : in.replies) {
+            if (r.seq == seq) return &r;
+        }
+        std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    return nullptr;
+}
+
+struct Agent {
+    InProcessEngine& engine;
+    Inbox& in;
+    std::string session;
+    uint64_t base = 0;
+
+    const CommandReply* ask(const char* command, const std::string& arg) {
+        return await(engine, in, engine.send(agent_request(command, arg)));
+    }
+    bool begin() {
+        const CommandReply* r = ask(kCommandAgentBegin, bare_begin(kToken));
+        AgentBeginReply b;
+        std::string why;
+        if (r == nullptr || r->result != DispatchResult::Ok ||
+            !decode_agent_begin_reply(r->message, b, why)) {
+            return false;
+        }
+        session = b.session;
+        base = b.base_revision;
+        return true;
+    }
+    bool read(model::Snapshot& out) {
+        const CommandReply* r = ask(kCommandAgentRead, encode_agent_session(session));
+        model::Loaded loaded;
+        model::LoadError error;
+        if (r == nullptr || r->result != DispatchResult::Ok ||
+            !model::deserialize(r->message, loaded, error)) {
+            return false;
+        }
+        out = loaded.snapshot;
+        return true;
+    }
+    bool apply(const char* tool, const model::Operation& op) {
+        std::string bytes, why;
+        if (!model::encode_operation(op, bytes, why)) return false;
+        AgentApply a{session, tool, "because", {bytes}};
+        const CommandReply* r = ask(kCommandAgentApply, encode_agent_apply(a));
+        if (r != nullptr && r->result != DispatchResult::Ok) std::fprintf(stderr, "%s\n", r->message.c_str());
+        return r != nullptr && r->result == DispatchResult::Ok;
+    }
+    bool commit(AgentCommitReply& out) {
+        AgentCommit c{session, base, "done"};
+        const CommandReply* r = ask(kCommandAgentCommit, encode_agent_commit(c));
+        std::string why;
+        return r != nullptr && r->result == DispatchResult::Ok &&
+               decode_agent_commit_reply(r->message, out, why);
+    }
+};
+
+void full_by_default_and_undo_restores_a_deleted_track() {
+    const fs::path dir = fs::temp_directory_path() / "sonora_test_agent_full_server";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    SessionConfig cfg;
+    cfg.dir = (dir / "session").string();
+    cfg.track_count = 2;
+    cfg.sample_rate = 48000;
+    Session session(cfg);
+    session.create_dirs();
+    EngineControlServer::Options opts;
+    opts.agent.token = kToken;   // the launch says nothing of a grant
+    InProcessEngine engine(session, nullptr, opts);
+    std::string error;
+    CHECK(engine.connect(error));
+    Inbox in;
+
+    const CommandReply* r = await(engine, in,
+                                  engine.send(agent_request(kCommandAgentBegin,
+                                                            bare_begin("not-the-token-not-the-token-0000"))));
+    CHECK(r != nullptr && r->result != DispatchResult::Ok && r->message == kAgentToken);
+
+    Agent agent{engine, in};
+    CHECK(agent.begin());
+    model::Snapshot staged;
+    CHECK(agent.read(staged));
+    const std::size_t tracks = staged.edit ? staged.edit->tracks.size() : 0;
+    model::AddTrack add;
+    add.track = staged.next_id;
+    add.playlist = add.track + 1;
+    add.name = "Agent Bass";
+    add.playlist_name = "Agent Bass.01";
+    add.mix.input = {0};
+    CHECK(agent.apply("track.new", model::Operation(add)));
+    AgentCommitReply done;
+    CHECK(agent.commit(done) && done.removed.empty() && !done.review);
+
+    CHECK(agent.begin());
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == tracks + 1);
+    model::RemoveTrack remove;
+    remove.track = add.track;
+    CHECK(agent.apply("track.delete", model::Operation(remove)));
+    CHECK(agent.commit(done) && !done.review && done.removed.size() == 1);
+    CHECK(done.removed.size() == 1 && done.removed[0].find("Agent Bass") != std::string::npos);
+
+    CHECK(agent.begin());
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == tracks);
+    CHECK(agent.ask(kCommandAgentRollback, encode_agent_session(agent.session)) != nullptr);
+
+    ModelRequest undo;
+    undo.action = ModelAction::Undo;
+    r = await(engine, in, engine.submit(undo));
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    CHECK(agent.begin());
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == tracks + 1);
+    engine.shutdown();
+    fs::remove_all(dir, ec);
+}
+
+}  // namespace
+
+int main() {
+    full_by_default_and_undo_restores_a_deleted_track();
+    if (failures == 0) std::printf("agent_full_server: ok\n");
+    return failures == 0 ? 0 : 1;
+}

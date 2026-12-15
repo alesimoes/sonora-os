@@ -886,6 +886,8 @@ private:
                    std::string& message);
     bool agent_arm(const std::string& id, int32_t target, std::string& message);
     bool agent_save(const std::string& id, const std::string& argument, std::string& message);
+    bool agent_staged_ops(const api::AgentCommand& c, const model::Snapshot& staged,
+                          AgentStagedOps& out, std::string& why);
     static constexpr ClientId kAgentClient = 0;
     struct AgentReply {
         bool active = false;
