@@ -14,7 +14,7 @@ namespace {
 
 constexpr char kMagic[4] = {'S', 'M', 'G', 'C'};
 constexpr std::uint32_t kVersion = 1;
-constexpr const char* kSidecarSchema = "sonora.spectral_match/1";
+constexpr const char* kSidecarSchema = "sonora.spectral_match/2";
 
 void put32(std::string& o, std::uint32_t v) {
     for (int i = 0; i < 4; ++i) o.push_back(static_cast<char>((v >> (8 * i)) & 0xff));
@@ -41,11 +41,29 @@ std::string quoted(const std::string& s) {
     return o + "\"";
 }
 
-// A flat object of strings, numbers and booleans: what the sidecar is.
+std::string num_array(const std::vector<double>& v) {
+    std::string o = "[";
+    for (std::size_t i = 0; i < v.size(); ++i) o += (i ? "," : "") + num(v[i]);
+    return o + "]";
+}
+
+// A flat object of strings, numbers, booleans and arrays of numbers: what the sidecar is.
 struct Flat {
     std::map<std::string, std::string> strings, numbers;
     std::map<std::string, bool> bools;
+    std::map<std::string, std::vector<double>> arrays;
+    std::size_t keys() const { return strings.size() + numbers.size() + bools.size() + arrays.size(); }
 };
+
+bool parse_number(const std::string& j, std::size_t& i, std::string& text) {
+    const char* b = j.c_str() + i;
+    char* e = nullptr;
+    const double v = std::strtod(b, &e);
+    if (e == b || !std::isfinite(v)) return false;
+    text.assign(b, static_cast<const char*>(e));
+    i += static_cast<std::size_t>(e - b);
+    return true;
+}
 
 bool parse_flat(const std::string& j, Flat& f, std::string& why) {
     std::size_t i = 0;
@@ -77,20 +95,40 @@ bool parse_flat(const std::string& j, Flat& f, std::string& why) {
         ws();
         if (i >= j.size() || j[i++] != ':') return why = "expected a colon after \"" + key + "\"", false;
         ws();
-        if (f.strings.count(key) || f.numbers.count(key) || f.bools.count(key)) return why = "repeated key \"" + key + "\"", false;
+        if (f.strings.count(key) || f.numbers.count(key) || f.bools.count(key) || f.arrays.count(key))
+            return why = "repeated key \"" + key + "\"", false;
         if (i < j.size() && j[i] == '"') {
             if (!str(f.strings[key])) return why = "bad string for \"" + key + "\"", false;
         } else if (j.compare(i, 4, "true") == 0) {
             f.bools[key] = true, i += 4;
         } else if (j.compare(i, 5, "false") == 0) {
             f.bools[key] = false, i += 5;
+        } else if (i < j.size() && j[i] == '[') {
+            ++i;
+            std::vector<double>& a = f.arrays[key];
+            ws();
+            if (i < j.size() && j[i] == ']') {
+                ++i;
+                continue;
+            }
+            for (;;) {
+                ws();
+                std::string t;
+                if (!parse_number(j, i, t)) return why = "bad number in \"" + key + "\"", false;
+                a.push_back(std::strtod(t.c_str(), nullptr));
+                ws();
+                if (i < j.size() && j[i] == ',') {
+                    ++i;
+                    continue;
+                }
+                if (i < j.size() && j[i] == ']') {
+                    ++i;
+                    break;
+                }
+                return why = "bad array for \"" + key + "\"", false;
+            }
         } else {
-            const char* b = j.c_str() + i;
-            char* e = nullptr;
-            const double v = std::strtod(b, &e);
-            if (e == b || !std::isfinite(v)) return why = "bad number for \"" + key + "\"", false;
-            f.numbers[key] = std::string(b, static_cast<const char*>(e));
-            i += static_cast<std::size_t>(e - b);
+            if (!parse_number(j, i, f.numbers[key])) return why = "bad number for \"" + key + "\"", false;
         }
     }
 }
@@ -136,7 +174,13 @@ std::string encode_sidecar(const Sidecar& s) {
          ",\"reference\":" + quoted(s.reference_name) + ",\"phase\":" + quoted(phase_name(s.phase)) + ",\"tolerance_db\":" + num(s.tolerance_db) +
          ",\"residual_db\":" + num(s.residual_db) + ",\"passes\":" + std::to_string(s.passes) +
          ",\"within_tolerance\":" + (s.within_tolerance ? "true" : "false") + ",\"clamped_bins\":" + std::to_string(s.clamped_bins) +
-         ",\"sample_rate\":" + num(s.sample_rate) + ",\"fft_size\":" + std::to_string(s.fft_size) + "}";
+         ",\"sample_rate\":" + num(s.sample_rate) + ",\"fft_size\":" + std::to_string(s.fft_size);
+    std::vector<double> hz, asked, held, flo, fhi;
+    for (const CappedLine& c : s.capped) hz.push_back(c.hz), asked.push_back(c.requested_db), held.push_back(c.achieved_db);
+    for (const auto& r : s.floor_runs) flo.push_back(r.first), fhi.push_back(r.second);
+    o += ",\"match_low_hz\":" + num(s.match_low_hz) + ",\"match_high_hz\":" + num(s.match_high_hz) + ",\"floor_db\":" + num(s.floor_db) +
+         ",\"capped_hz\":" + num_array(hz) + ",\"capped_requested_db\":" + num_array(asked) + ",\"capped_achieved_db\":" + num_array(held) +
+         ",\"floor_low_hz\":" + num_array(flo) + ",\"floor_high_hz\":" + num_array(fhi) + "}";
     return o;
 }
 
@@ -168,7 +212,25 @@ bool decode_sidecar(const std::string& json, Sidecar& out, std::string& why) {
     auto wb = f.bools.find("within_tolerance");
     if (wb == f.bools.end()) return why = "missing \"within_tolerance\"", false;
     s.within_tolerance = wb->second;
-    if (f.strings.size() + f.numbers.size() + f.bools.size() != 13) return why = "unknown key", false;
+    if (!number("match_low_hz", s.match_low_hz) || !number("match_high_hz", s.match_high_hz) || !number("floor_db", s.floor_db)) return false;
+    const char* const lists[] = {"capped_hz", "capped_requested_db", "capped_achieved_db", "floor_low_hz", "floor_high_hz"};
+    for (const char* k : lists)
+        if (!f.arrays.count(k)) return why = std::string("missing array \"") + k + "\"", false;
+    if (f.keys() != 21) return why = "unknown key", false;
+    const std::vector<double>&hz = f.arrays["capped_hz"], &asked = f.arrays["capped_requested_db"], &held = f.arrays["capped_achieved_db"];
+    const std::vector<double>&flo = f.arrays["floor_low_hz"], &fhi = f.arrays["floor_high_hz"];
+    if (asked.size() != hz.size() || held.size() != hz.size() || fhi.size() != flo.size() || hz.size() > kBins)
+        return why = "the per-line lists differ in length", false;
+    if (!(s.match_low_hz > 0.0 && s.match_low_hz < s.match_high_hz) || !(s.floor_db > 0.0)) return why = "the match range is out of range", false;
+    for (std::size_t i = 0; i < hz.size(); ++i) {
+        if (!(hz[i] > 0.0) || !(held[i] >= kMinGainDb && held[i] <= kMaxGainDb) || !(asked[i] > kMaxGainDb || asked[i] < kMinGainDb))
+            return why = "a capped line is out of range", false;
+        s.capped.push_back({hz[i], asked[i], held[i]});
+    }
+    for (std::size_t i = 0; i < flo.size(); ++i) {
+        if (!(flo[i] > 0.0 && flo[i] <= fhi[i])) return why = "a floor run is out of range", false;
+        s.floor_runs.emplace_back(flo[i], fhi[i]);
+    }
     if (!parse_phase(phase, s.phase)) return why = "unknown phase " + phase, false;
     if (passes < 0 || passes > kMaxPasses || passes != std::floor(passes)) return why = "passes out of range", false;
     if (clamped < 0 || clamped > double(kBins) || clamped != std::floor(clamped)) return why = "clamped_bins out of range", false;

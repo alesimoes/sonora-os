@@ -76,8 +76,35 @@ void test_sidecar() {
     x.replace(x.find("\"fft_size\":131072"), 17, "\"fft_size\":65536");
     check(!decode_sidecar(x, back, why), "another FFT size is refused");
     x = j;
-    x.replace(x.find("sonora.spectral_match/1"), 23, "sonora.spectral_match/9");
+    x.replace(x.find("sonora.spectral_match/2"), 23, "sonora.spectral_match/9");
     check(!decode_sidecar(x, back, why) && why.find("schema") != std::string::npos, "unknown schema is refused");
+}
+
+// Schema 2 (owner, 2026-12-15): the matched range, the floor, every capped line
+// with the gain it asked for, and the runs left flat survive the round trip;
+// lists of unequal length or a "capped" line inside the limits are refused.
+void test_sidecar_capped_lines() {
+    Sidecar s;
+    s.source_wav = "a.wav", s.matched_wav = "b.wav", s.gain_file = "b.spectral.f32", s.reference_name = "r.wav";
+    s.capped = {{1239.5, 17.25, 12.0}, {1545.0, 14.0, 12.0}, {31.0, -30.5, -24.0}};
+    s.floor_runs = {{7000.0, 7500.0}};
+    const std::string j = encode_sidecar(s);
+    Sidecar back;
+    std::string why;
+    check(decode_sidecar(j, back, why), "schema 2 decodes: " + why);
+    check(back.match_low_hz == 25.0 && back.match_high_hz == 16000.0 && back.floor_db == kSourceFloorDb, "the range and floor survive");
+    check(back.capped.size() == 3 && back.capped[0].hz == 1239.5 && back.capped[0].requested_db == 17.25 && back.capped[0].achieved_db == 12.0 &&
+              back.capped[2].requested_db == -30.5,
+          "every capped line keeps its frequency, asked gain and held gain");
+    check(back.floor_runs.size() == 1 && back.floor_runs[0].first == 7000.0 && back.floor_runs[0].second == 7500.0, "the floor runs survive");
+    std::string x = j;
+    x.replace(x.find("\"capped_achieved_db\":[12,"), 25, "\"capped_achieved_db\":[");
+    check(!decode_sidecar(x, back, why), "lists of different length are refused");
+    x = j;
+    x.replace(x.find("17.25"), 5, "11.25");
+    check(!decode_sidecar(x, back, why) && why.find("capped") != std::string::npos, "a line that asked inside the limits is not a capped line");
+    Sidecar empty;
+    check(decode_sidecar(encode_sidecar(empty), back, why) && back.capped.empty() && back.floor_runs.empty(), "empty lists round-trip");
 }
 
 }  // namespace
@@ -85,6 +112,7 @@ void test_sidecar() {
 int main() {
     test_gain_file();
     test_sidecar();
+    test_sidecar_capped_lines();
     if (g_fail == 0) std::puts("dsp_spectral_match_sidecar: ok");
     return g_fail == 0 ? 0 : 1;
 }
