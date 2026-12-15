@@ -60,6 +60,11 @@ void test_closed_loop_and_files() {
     const api::RebuildProposal& p = out.proposal;
     std::fprintf(stderr, "  passes %u, stop %s, loop error %s, clamped %zu, verdict '%s', bells %zu, layers %zu\n", p.predicted.iterations,
                  api::rebuild_stop_name(p.predicted.stop), "-", out.clamped_bins, out.verdict.c_str(), p.corrective_eq.size(), p.layers.size());
+    for (double hz : {100.0, 130.0, 151.0, 170.0, 200.0, 300.0, 600.0, 1000.0, 2200.0, 3300.0, 4900.0, 6500.0}) {
+        const std::size_t i = static_cast<std::size_t>(std::llround(96.0 * std::log2(hz / 80.0)));
+        std::fprintf(stderr, "  %5.0f Hz: current %6.2f target %6.2f predicted %6.2f gain %5.2f\n", hz, p.current.curve.db[i], p.target.curve.db[i],
+                     p.predicted.measure.curve.db[i], p.match_gain.db[i]);
+    }
     check(p.predicted.iterations >= 1 && p.predicted.iterations <= spectral_match::kMaxPasses, "at most 50 passes");
     check(p.predicted.stop == api::RebuildStop::WithinTolerance, "the match ends within tolerance: " + out.verdict);
     check(p.predicted.stop != api::RebuildStop::WithinTolerance || out.verdict.empty(), "no verdict is left over when it does");
