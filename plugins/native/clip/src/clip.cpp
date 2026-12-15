@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdlib>
 #include <vector>
 
 #include "clip_curve.h"
@@ -26,7 +27,7 @@ const ParamInfo kParams[kParamCount] = {
     {"ceiling", "Ceiling", Unit::Decibel, Taper::Linear, -12.0f, 0.0f, -1.0f, 20.0f, true, false, false, "%.1f dBFS", nullptr, 0},
     {"softness", "Softness", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 40.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
-    {"link", "Link", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, false, "%.0f", kOffOn, 2},
+    {"link", "Link", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
     {"output", "Output", Unit::Decibel, Taper::Linear, -12.0f, 6.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
 };
 
@@ -69,6 +70,8 @@ protected:
             set_latency(0);
         }
         knee_.assign(max_frames(), Knee{});
+        knee_os_.assign(max_frames(), Knee{});
+        { const char* e = std::getenv("CLIP_MARGIN_DB"); margin_db_ = (e && factor_ > 1) ? std::atof(e) : 0.0; }
         for (auto* v : {&in_gain_, &out_gain_}) v->assign(max_frames(), 1.0);
         for (auto& v : proc_) v.assign(max_frames(), 0.0);
         for (auto& v : scaled_) v.assign(max_frames(), 0.0f);
@@ -125,6 +128,7 @@ private:
             const double cdb = smoother(kCeiling).next();
             const double s = smoother(kSoftness).next();
             knee_[k] = (moving || k == 0) ? clip_curve::make_knee(cdb, s) : knee_[0];
+            knee_os_[k] = (moving || k == 0) ? clip_curve::make_knee(cdb - margin_db_, s) : knee_os_[0];
         }
     }
 
@@ -153,7 +157,7 @@ private:
         double* x[kMaxCh] = {nullptr, nullptr};
         for (std::uint32_t c = 0; c < chs; ++c) x[c] = os_.up(c, scaled_[c].data(), frames);
         for (std::uint32_t k = 0; k < frames; ++k) {
-            const Knee& n = knee_[k];
+            const Knee& n = knee_os_[k];
             for (std::uint32_t j = 0; j < factor_; ++j) {
                 const std::uint32_t i = k * factor_ + j;
                 if (linked) {
@@ -196,7 +200,8 @@ private:
     clip_curve::ResidualAdaa link_adaa_;
     std::uint32_t factor_ = 1;
     double min_ratio_ = 1.0;
-    std::vector<Knee> knee_;
+    std::vector<Knee> knee_, knee_os_;
+    double margin_db_ = 0.0;
     std::vector<double> in_gain_, out_gain_, proc_[kMaxCh];
     std::vector<float> scaled_[kMaxCh];
     std::vector<float> wet_;

@@ -158,8 +158,14 @@ int sub(const measure::Args& args) {
     bass_band(s);
     silence_and_hot(s);
     const Config golden = sub_golden_config();
-    measure::check_latency(s, {{"normal", {}}, {"tight", {{"range", 0.0f}}}, {"wide", {{"range", 2.0f}}},
-                               {"listen", {{"listen", 1.0f}}}});
+    measure::check_latency(s, {{"normal", {}}, {"tight", {{"range", 0.0f}}}, {"wide", {{"range", 2.0f}}}});
+    // Listen plays the sub alone: no delayed copy of the input to correlate.
+    for (double fs : measure::kRates) {
+        auto p = s.make();
+        measure::apply(*p, {{"listen", 1.0f}});
+        p->prepare(fs, 128, 2);
+        s.check("latency, listen: reported", static_cast<double>(p->latency()), 0.0, p->latency() == 0, "samples");
+    }
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);
     measure::check_denormals(s, golden);

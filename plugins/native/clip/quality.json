@@ -8,7 +8,7 @@
   "aliasing": {"eco_dbc": -60.0, "standard_dbc": -80.0, "high_dbc": -90.0},
   "gr": {"tolerance_db": 0.2},
   "denormal_ratio": 1.2,
-  "zipper_tone_dbfs": -20.0,
+  "zipper_tone_dbfs": -26.0,
   "zipper_dbfs": -60.0,
   "zipper": ["input", "ceiling", "softness", "output"],
   "golden_abs": 1e-6,

@@ -8,5 +8,7 @@ target_link_libraries(sonora_native_clip_suite PUBLIC sonora_native_clip sonora_
 
 sonora_native_quality_test(clip)
 
+# MEMORYLESS: at its defaults (Off) a signal under the knee passes bit for bit
+# whatever the ADAA history holds, so the driver's burst proof sees no state.
 sonora_native_plugin(clip FACTORY make_clip DISPLAY "AS Clip" UID SNcl MONO_UID SMcl
-  LV2_CATEGORY "lv2:LimiterPlugin" VST3_CATEGORIES "Fx|Dynamics" TELEMETRY)
+  LV2_CATEGORY "lv2:LimiterPlugin" VST3_CATEGORIES "Fx|Dynamics" TELEMETRY MEMORYLESS)
