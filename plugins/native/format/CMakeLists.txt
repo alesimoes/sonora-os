@@ -93,6 +93,8 @@ add_executable(sonora_native_bundle_driver tests/linux/bundle_driver.cpp
 target_include_directories(sonora_native_bundle_driver SYSTEM PRIVATE ${SONORA_DPF_DIR}/distrho/src)
 target_link_libraries(sonora_native_bundle_driver PRIVATE ${CMAKE_DL_LIBS} Threads::Threads sonora_plugin_protocol)
 set_target_properties(sonora_native_bundle_driver PROPERTIES ENABLE_EXPORTS ON)
+# The default burst is unchanged for every plugin that does not opt in.
+add_test(NAME native_format_burst COMMAND sonora_native_bundle_driver --scenario burst)
 target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 
 # sonora_native_plugin(<name> FACTORY <fn> DISPLAY <name> UID <4 chars>
@@ -124,7 +126,7 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE;BURST_TONE_HZ" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
@@ -283,6 +285,11 @@ function(_sonora_native_bundle name suffix channels uid display)
   # (tests/linux/proof_file.h).
   if(P_PROOF_FILE)
     list(APPEND memoryless_args --proof-file ${P_PROOF_FILE} --slot-id ${P_SLOT_ID} --uri ${SONORA_LV2_URI})
+  endif()
+  # BURST_TONE_HZ <hz>: the reset proofs' burst is a continuous sine (see
+  # g_burst_tone_hz), for a processor that needs a tone to hold any state.
+  if(P_BURST_TONE_HZ)
+    list(APPEND memoryless_args --burst-tone ${P_BURST_TONE_HZ})
   endif()
   list(APPEND state_args ${memoryless_args})
   if(P_TELEMETRY)

@@ -189,7 +189,15 @@ inline api::PluginInfo rack_entry(const FaceRack& r) {
             case FaceControlKind::SmallKnob: params.push_back(knob(c.key, c.label, 0.0f, 1.0f, 0.5f, "", "")); break;
         }
     }
-    return entry(r.native, r.name, std::move(params), r.meter);
+    api::PluginInfo info = entry(r.native, r.name, std::move(params), r.meter);
+    // The readout window's meters, as the plug-in declares them (kind Other).
+    for (const char* id : {r.readout, r.bar}) {
+        if (id[0] == '\0') continue;
+        api::PluginMeterInfo m = meter(id, id, api::PluginMeterKind::Other, -60.0f, 200.0f);
+        m.slot = static_cast<uint32_t>(info.meters.size());
+        info.meters.push_back(std::move(m));
+    }
+    return info;
 }
 
 }  // namespace sonora::ui::facecat

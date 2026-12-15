@@ -1,0 +1,20 @@
+{
+  "processor": "org.sonora.sub",
+  "class": "A",
+  "note": "Plan native-sub section 7. An 82 Hz sine at -12 dBFS with Amount 0 dB and Low-pass 120 Hz must put -12 dBFS minus the analytic 4th-order Butterworth low-pass response at 41 Hz into the 41 Hz bin (Hann-windowed single-bin DFT after 0.5 s); the 123 Hz product stays under -50 dBc. The bass fixture is additive saw partials above 65 Hz (an ideal high-pass), so 25-60 Hz holds no fundamental; Amount -6 dB must raise 25-60 Hz by at least 10 dB and move 60-120 Hz by at most 1 dB. Latency is 0. No golden files yet: they are written by a deliberate --regenerate-golden commit once the first build has run.",
+  "sub": {
+    "level_db": 0.5,
+    "product_dbc": -50.0,
+    "band_rise_db": 10.0,
+    "upper_band_db": 1.0,
+    "hot_peak_max": 20.0
+  },
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["amount", "lowpass", "mix"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 20.0,
+    "max_us": 50.0
+  }
+}

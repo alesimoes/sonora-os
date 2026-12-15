@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "native": "sub",
+  "name": "AS Sub",
+  "product": "AS Sub",
+  "family": "Filter",
+  "title": "AS Sub sub-harmonic generator",
+  "tagline": "Follows the bass note and adds a pure sine one octave below it, for the weight a kick or a bass guitar does not have on its own.",
+  "what": "A sub-harmonic generator for bass and kick. It listens to the band you choose (Range), finds the pitch of the note by its zero crossings, and plays a clean sine at half that frequency, in step with the note and as loud as the note is, scaled by Amount. The sine is low-passed and added to your untouched signal, so the original never changes and nothing is delayed. When the note stops, the sub fades out in 20 ms and holds at exact silence.",
+  "when": [
+    "A bass guitar or a synth bass that thins out below 60 Hz on small speakers.",
+    "A kick that needs a deep tail under its thump.",
+    "Raising the 25 to 60 Hz region of a mix without boosting the notes above it."
+  ],
+  "how_to": [
+    "Pick a Range: Tight for a kick or a single clean note, Normal for most basses, Wide for a bass that plays high and low.",
+    "Play the part; the readout shows the note frequency it is following, and the bar shows the level of the sub.",
+    "Raise Amount until the weight is there; about -6 dB is a good start.",
+    "Lower Low-pass to keep the sub round and out of the way of the rest of the mix.",
+    "Switch Listen on to hear only the sub, and check it follows the notes, then switch it off."
+  ],
+  "controls": [
+    {
+      "key": "range",
+      "label": "Range",
+      "range": "Tight 60 to 90 Hz, Normal 60 to 125 Hz, Wide 45 to 160 Hz",
+      "default": "Normal",
+      "what": "The band the pitch is followed in.",
+      "tips": "Narrower is steadier on a single note; wider copes with a line that moves a lot."
+    },
+    {
+      "key": "amount",
+      "label": "Amount",
+      "range": "-24 to +6 dB",
+      "default": "-6 dB",
+      "what": "How loud the sub is against the note it follows.",
+      "tips": "The sub follows the note's own level, so a quiet note makes a quiet sub."
+    },
+    {
+      "key": "lowpass",
+      "label": "Low-pass",
+      "range": "30 to 120 Hz",
+      "default": "80 Hz",
+      "what": "Rolls the top off the sub so only the deep part is added.",
+      "tips": "Set it just above the lowest note you play."
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "How much of the sub is added to the signal.",
+      "tips": "Use Amount for loudness and Mix to bring it in and out."
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Plays only the generated sub, without your signal.",
+      "tips": "A way to check the tracking by ear; switch it off before mixing."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "The input is band-limited to the Range by fourth-order Butterworth high-pass and low-pass filters. The period comes from interpolated zero crossings with hysteresis; a sine oscillator runs at half the band frequency, locked in phase to every second crossing and scaled by the band amplitude. A stereo instance tracks left plus right and adds the same sub to both sides."
+    },
+    {
+      "topic": "Latency",
+      "text": "None, at every setting: the tracker is causal and the dry signal is never filtered."
+    },
+    {
+      "topic": "Silence and tracking",
+      "text": "Below -70 dBFS in the band, or with no lock, the sub fades out over 20 ms and holds at exact zero. An octave jump in the tracked period is accepted only when it lasts, so a strong second harmonic does not make the sub jump."
+    },
+    {
+      "topic": "Readout",
+      "text": "The number is the frequency of the note being followed, in Hz, and reads dashes when nothing is locked. The lamps show the level of the generated sub from -60 to +6 dB."
+    }
+  ],
+  "circuit_caption": "The band of the input is followed for pitch; a sine one octave lower, at the level of the band, is low-passed and added to the untouched signal.",
+  "circuit": "circuits/sub.svg"
+}

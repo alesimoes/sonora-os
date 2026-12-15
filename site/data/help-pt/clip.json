@@ -1,0 +1,87 @@
+{
+  "title": "AS Clip: clipper de picos",
+  "tagline": "Raspa os picos mais altos do master com um joelho suave e um teto firme, para que o limiter depois dele tenha menos trabalho.",
+  "what": "Um clipper de picos para o master, para ficar antes do limiter. Abaixo do joelho o sinal passa exatamente como está; acima dele a curva se dobra suavemente até o Ceiling e fica plana depois, de modo que os picos mais altos são arredondados em vez de espremidos. O Softness define a que distância abaixo do Ceiling a curva começa a dobrar. Um ponteiro mostra a redução de ganho mais profunda a cada momento, medida nas amostras que foram cortadas. A saída nunca passa do Ceiling.",
+  "when": [
+    "Reduzir o fator de crista de uma mix alta antes do limiter, para que ele bombeie menos.",
+    "Tirar os picos da bateria em um bus.",
+    "Definir um teto firme em um sinal com alguns picos soltos."
+  ],
+  "how_to": [
+    "Ajuste o Ceiling um pouco abaixo de onde o limiter seguinte trabalha.",
+    "Aumente o Input até o ponteiro oscilar de 1 a 3 dB nas batidas da bateria.",
+    "Aumente o Softness para uma curva mais redonda e suave, reduza para um corte mais duro.",
+    "Escolha uma Quality: 2x, 4x ou 8x para o resultado mais limpo em uma mix final; Off para não ter latência ao gravar ou monitorar.",
+    "Use o Link em um master estéreo se a imagem se desloca quando um lado corta."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "0 a +18 dB",
+      "default": "0 dB",
+      "what": "Ganho antes do clipper: quanto os picos são empurrados contra ele.",
+      "tips": "O ponteiro mostra quanto ele trabalha."
+    },
+    {
+      "key": "ceiling",
+      "label": "Ceiling",
+      "range": "-12 a 0 dBFS",
+      "default": "-1 dBFS",
+      "what": "O nível que os picos da saída nunca passam, medido em amostras.",
+      "tips": "A segurança de true-peak fica com o limiter seguinte."
+    },
+    {
+      "key": "softness",
+      "label": "Softness",
+      "range": "0 a 100 %",
+      "default": "40 %",
+      "what": "A que distância abaixo do Ceiling a curva começa a dobrar, até 6 dB em 100 %.",
+      "tips": "0 % é um corte duro."
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 a +6 dB",
+      "default": "0 dB",
+      "what": "Nível depois do clipper, aplicado antes da proteção do teto para que o Ceiling sempre valha.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "2x, 4x, 8x, Off",
+      "default": "Off",
+      "what": "Sobreamostragem em volta do clipper. Qualidades maiores evitam aliasing no corte e somam atraso; Off não tem atraso.",
+      "tips": "Mudá-la reconfigura o plug-in."
+    },
+    {
+      "key": "link",
+      "label": "Link",
+      "range": "Desligado, Ligado",
+      "default": "Desligado",
+      "what": "Ligado: os dois canais usam um só ganho, o do mais alto, e a imagem estéreo não se desloca.",
+      "tips": "Desligado é o clipper clássico por canal e não bombeia."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algoritmo",
+      "text": "Ganho de entrada, depois a curva, depois o Output e uma proteção de pico de amostra no Ceiling. A curva é a identidade até o início do joelho e depois uma dobra quadrática suave que chega ao Ceiling com inclinação zero e fica plana adiante."
+    },
+    {
+      "topic": "Sobreamostragem e Off",
+      "text": "Eco, Standard e High rodam a curva a 2x, 4x e 8x e informam o atraso dos filtros. Off roda na taxa da sessão com anti-aliasing por antiderivada aplicado só à parte cortada, de modo que abaixo do joelho a saída é a entrada bit a bit; ele gera mais aliasing que os modos sobreamostrados."
+    },
+    {
+      "topic": "Latência",
+      "text": "Off: nenhuma. Eco, Standard e High: a figura do próprio sobreamostrador, informada ao host."
+    },
+    {
+      "topic": "Medidor",
+      "text": "O ponteiro mostra a redução de ganho mais profunda de cada bloco em dB, medida só nas amostras acima do início do joelho. Ele fica em repouso quando nada é cortado e não mostra dados até o plug-in publicar um quadro."
+    }
+  ],
+  "circuit_caption": "O ganho de entrada alimenta uma curva de corte de joelho suave, opcionalmente entre uma sobreamostragem para cima e para baixo; Output e uma proteção no Ceiling vêm depois.",
+  "family": "Dinâmica"
+}

@@ -97,7 +97,7 @@ std::string slurp_sources(const std::string& native) {
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
 int racks() {
-    CHECK(face_racks().size() == 29);
+    CHECK(face_racks().size() == 31);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
@@ -110,6 +110,10 @@ int racks() {
         CHECK(info.params.size() == r.controls.size() + 1);
         CHECK(products.insert(r.product).second);
         CHECK(r.units >= 2 && r.units <= 4);
+        // A readout window names meters the processor itself declares.
+        for (const char* id : {r.readout, r.bar})
+            if (id[0] != '\0') CHECK(slurp_sources(r.native).find(std::string("\"") + id + "\"") != std::string::npos);
+        CHECK((r.readout[0] == '\0') == (r.bar[0] == '\0'));
         // A big knob has its scale printed, and a dial its values.
         for (const FaceControl& c : r.controls)
             if (c.kind == FaceControlKind::BigKnob || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 4);
