@@ -30,6 +30,7 @@ namespace sonora::analyze::guitar_rebuild {
 constexpr int kFinePerOctave = 96;
 constexpr double kFineLowHz = 80.0;
 constexpr double kFineHighHz = 10000.0;
+constexpr double kFineTaperLowHz = 90.0;     // the deviation comes in from here (gr_curves.h), full by 130 Hz
 constexpr double kFineCorrectLowHz = 150.0;  // below it the target is the guitar's own level
 constexpr std::uint32_t kFineFft = 65536;
 constexpr double kFineBinHz = kRate / double(kFineFft);
@@ -57,7 +58,7 @@ double fine_hz(std::size_t i);
 bool measure_fine(const StereoBuffer& in, bool weight_side, FineCurve& out, std::string& error);
 
 // The target curve: reference level per band, clamped to +/-kMaxRebuildTargetDb
-// of the guitar's, and the guitar's own below kFineCorrectLowHz and where either
+// of the guitar's, and the guitar's own below kFineTaperLowHz and where either
 // curve is more than kFineDeadDb under its own peak (no signal to match there).
 FineCurve fine_target(const FineCurve& reference, const FineCurve& current);
 

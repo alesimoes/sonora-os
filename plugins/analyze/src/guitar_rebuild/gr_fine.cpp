@@ -118,7 +118,7 @@ FineCurve fine_target(const FineCurve& ref, const FineCurve& cur) {
     t.live.assign(t.db.size(), 1);
     for (std::size_t i = 0; i < t.db.size(); ++i) {
         const bool dead = ref.db[i] < ref_top - kFineDeadDb || cur.db[i] < cur_top - kFineDeadDb;
-        if (t.hz[i] < kFineCorrectLowHz || dead) {
+        if (t.hz[i] < kFineTaperLowHz || dead) {
             t.db[i] = cur.db[i];
             t.live[i] = 0;
             continue;
