@@ -130,6 +130,7 @@ plugins/analyze -> common/pitch
 # Guitar Rebuild (ADR-0379): the proposal is the contract's plain-data type and JSON.
 plugins/analyze -> contracts/api
 plugins/analyze -> common/spectral_match
+plugins/analyze -> common/pluck
 plugins/analyze -> plugins/native
 plugins/native -> common/audiofile   # off-thread WAV loading only: cab IR file (#331), tuner eval (ADR-0077)
 plugins/native -> common/base

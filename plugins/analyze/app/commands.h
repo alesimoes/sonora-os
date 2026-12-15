@@ -52,5 +52,7 @@ int run_reference_fx_command(const std::vector<std::string>& args, const std::at
 int run_sync_tracks_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Rebuild a distorted guitar bus toward a reference: corrective EQ and parallel layers (ADR-0379); `guitar-rebuild`.
 int run_guitar_rebuild_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Detect a distorted guitar's notes and render a clean plucked layer from them (ADR-0381); `guitar-layer`.
+int run_guitar_layer_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
