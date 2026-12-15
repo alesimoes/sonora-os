@@ -8,8 +8,9 @@
 //
 // On the wire an EventKind::InterfaceCommand: `text` the command id, then
 // one '\n' and the argument when there is one; `track` the target track
-// index or -1; `insert` the agent session; `frame` and `flags` 0. Not
-// standing: an interface attached when it is posted runs it once.
+// index or -1; `insert` the agent session when the sender knows it, else
+// 0; `frame` and `flags` 0. Not standing: an interface attached when it is
+// posted runs it once.
 #pragma once
 
 #include <cstdint>

@@ -154,6 +154,12 @@ add_library(sonora_control STATIC
   src/agent_commands.cpp
   src/agent_session_state.cpp
   src/agent_track_commands.cpp
+  src/agent_cmd.cpp
+  src/agent_cmd_args.cpp
+  src/agent_cmd_tracks.cpp
+  src/agent_cmd_structure.cpp
+  src/agent_cmd_regions.cpp
+  src/agent_cmd_edit.cpp
   src/agent_import.cpp
   src/feature_extract.cpp
   src/space_measure.cpp
@@ -937,6 +943,14 @@ add_executable(test_agent_track_commands tests/test_agent_track_commands.cpp)
 target_link_libraries(test_agent_track_commands PRIVATE sonora_control)
 target_include_directories(test_agent_track_commands PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
 add_test(NAME agent_track_commands COMMAND test_agent_track_commands)
+# ADR-0380 E2: the document commands the engine stages for the agent, one
+# test per domain file, and on the agent session (staged, one undo, Removed).
+foreach(_t agent_cmd_tracks agent_cmd_regions agent_cmd_edit agent_cmd_session)
+  add_executable(test_${_t} tests/test_${_t}.cpp)
+  target_link_libraries(test_${_t} PRIVATE sonora_control)
+  target_include_directories(test_${_t} PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/src)
+  add_test(NAME ${_t} COMMAND test_${_t})
+endforeach()
 add_executable(test_agent_params tests/test_agent_params.cpp)
 target_link_libraries(test_agent_params PRIVATE sonora_control)
 add_test(NAME agent_params COMMAND test_agent_params)

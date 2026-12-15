@@ -14,6 +14,7 @@
 #include <memory>
 #include <string>
 
+#include "agent_cmd.h"
 #include "sonora/agent_files.h"
 #include "sonora/agent_measure.h"
 #include "agent_session_state.h"
@@ -22,6 +23,8 @@
 #include "sonora/api/agent_import_file.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_policy.h"
+#include "sonora/api/agent_ui_relay.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_server.h"
 #include "sonora/plugin_scanner.h"
@@ -236,6 +239,14 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
         return agent_handle(request, message);
     }
     if (id == "track.arm" || id == "track.disarm") return agent_arm(id, target, message);
+    // ADR-0380 U2: a view, window, tool or selection id is the interface's;
+    // every attached interface runs it on its own registry. Nothing here
+    // changes the document.
+    if (api::agent_command_relayed(id)) {
+        post_transient(api::interface_command_event({id, argument, target}, 0));
+        message = "sent to the interface: " + id;
+        return true;
+    }
     api::CommandRequest c;
     c.command = id;
     c.argument = argument;
@@ -245,15 +256,13 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
     return agent_handle(request, message);
 }
 
-// ADR-0380 §4: the import the job stages. The copy is made here, on the
+// ADR-0380 §4 and E2: the import and the document commands the job stages. The copy is made here, on the
 // control thread as session.import_audio's is, never on the audio or the
 // disk-writer thread; the ops reach the document only with the commit.
 bool EngineControlServer::agent_staged_ops(const api::AgentCommand& c, const model::Snapshot& staged,
                                            AgentStagedOps& out, std::string& why) {
-    if (c.command != "session.import_audio") {
-        why = std::string(api::kAgentPolicy) + ": " + c.command + " is not staged by this engine";
-        return false;
-    }
+    // ADR-0380 E2: the document commands, built on the staged copy.
+    if (c.command != "session.import_audio") return agent_cmd_ops(c, staged, out, why);
     api::AgentImportFile req;
     if (!api::decode_agent_import_file(c.argument, req, why)) {
         why = std::string(api::kAgentPolicy) + ": " + why;
