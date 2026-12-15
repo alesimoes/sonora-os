@@ -70,9 +70,7 @@
 #include "mix_balance_controller.h"
 #endif
 #ifdef SONORA_UI_GUITAR_REBUILD
-#include "guitar_rebuild_bounce.h"
-#include "guitar_rebuild_controller.h"
-#include "sonora/api/mix_assist.h"
+#include "guitar_rebuild_wiring.h"
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
 #include "master_assistant_controller.h"
@@ -868,44 +866,16 @@ int main(int argc, char** argv) {
         [&mix_balance_bounces](std::string& why) { return mix_balance_bounces.make(why); });
 #endif
 #ifdef SONORA_UI_GUITAR_REBUILD
-    // Guitar Rebuild (ADR-0379): a strip's insert menu opens it. Apply is one
-    // mix.plan.apply; its reply is shared with the Mix Assistant, which asked
-    // first, so each sees every answer and ignores a seq that is not its own.
-    // Analyse renders the guitar bus offline through the Mix Balance bounce
-    // host (one host owns mix.bounce's replies and events), then runs
-    // sonora-analyze guitar-rebuild on it with --session, so the matched
-    // render lands in this session's Audio Files for Apply.
-    sonora::ui::GuitarRebuildController::Hooks guitar_hooks;
-    guitar_hooks.session_folder = [&session] { return session.engineFolder().toStdString(); };
-    guitar_hooks.send = [&engine](const std::string& command, const std::string& argument) {
-        CommandContext ctx;
-        ctx.argument = argument;
-        return engine.send(command, ctx);
-    };
-    guitar_hooks.recording = [&model] { return model.recording(); };
-    guitar_hooks.undo_depth = [&document] { return document.history().undo_depth(); };
-    guitar_hooks.undo = [&document](std::string& why) { return document.undo(why); };
-    sonora::ui::GuitarRebuildController::RunnerFactory guitar_runner;
+    // Guitar Rebuild (ADR-0379): a strip's insert menu opens it.
+    sonora::ui::GuitarRebuildWiring guitar_wiring;
+    guitar_wiring.engine_folder = [&session] { return session.engineFolder().toStdString(); };
+    guitar_wiring.undo_depth = [&document] { return document.history().undo_depth(); };
+    guitar_wiring.undo = [&document](std::string& why) { return document.undo(why); };
 #ifdef SONORA_UI_MIX_BALANCE
-    guitar_runner = [&mix_balance_bounces, &session](std::string& why)
-        -> std::unique_ptr<sonora::ui_guitar_rebuild::RebuildRunner> {
-        auto bus = mix_balance_bounces.make_bus(why);
-        if (!bus) return nullptr;
-        return sonora::ui_guitar_rebuild::make_process_runner(
-            std::make_unique<sonora::ui::GuitarBusBounce>(std::move(bus)),
-            [&session] { return session.engineFolder().toStdString(); }, std::string(), why);
-    };
+    guitar_wiring.make_bus = [&mix_balance_bounces](std::string& why) { return mix_balance_bounces.make_bus(why); };
 #endif
-    const auto guitar_rebuild = sonora::ui::attach_guitar_rebuild(view.rootObject(), inserts.controller(),
-                                                                  std::move(guitar_hooks), std::move(guitar_runner));
-    {
-        auto previous = model.replyHook(api::kCommandApplyMixPlan);
-        model.setReplyHook(api::kCommandApplyMixPlan,
-                           [previous, gr = guitar_rebuild.get()](const CommandOutcome& r) {
-                               if (previous) previous(r);
-                               gr->onApplyReply(r.seq, r.result == DispatchResult::Ok, r.message);
-                           });
-    }
+    const auto guitar_rebuild = sonora::ui::wire_guitar_rebuild(view.rootObject(), inserts.controller(), engine,
+                                                                model, std::move(guitar_wiring));
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
     // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the
