@@ -29,10 +29,10 @@ constexpr double kSeconds = 8.0;
 StereoBuffer bus() { return mono_bus({{20, 7000}, {7500, 20000}}, 0.1, kSeconds, 61); }
 
 // The reference: the same family of noise, louder at 30 Hz, quieter at 60 Hz,
-// +20 dB across 1300-1500 Hz (past the filter), +14.8 dB across the fizz band
-// 5-7 kHz (the figure the owner's mix asked), +5 dB at 12 kHz, -6 dB at 15 kHz.
+// +20 dB across 1300-1500 Hz (past the filter), a reachable +8 dB across the
+// fizz band 5-7 kHz (so its ceiling check can fail), +5 dB at 12 kHz, -6 dB at 15 kHz.
 StereoBuffer reference() {
-    return shaped(mono_bus({{20, 1300}, {1300, 1500, 20.0}, {1500, 5000}, {5000, 7000, 14.8}, {7000, 20000}}, 0.1, kSeconds, 62),
+    return shaped(mono_bus({{20, 1300}, {1300, 1500, 20.0}, {1500, 5000}, {5000, 7000, 8.0}, {7000, 20000}}, 0.1, kSeconds, 62),
                   [](double f) { return bump_db(f, 30.0, 0.25, 6.0) + bump_db(f, 60.0, 0.25, -8.0) + bump_db(f, 12000.0, 0.2, 5.0) +
                                         bump_db(f, 15000.0, 0.15, -6.0); });
 }
@@ -46,13 +46,17 @@ void test_wide_target() {
     std::string err;
     check(measure_wide(reference(), false, r, err) && measure_wide(bus(), false, c, err), "measured: " + err);
     r = smooth_curve(r), c = smooth_curve(c);
-    check(std::fabs(c.hz.front() - 25.0) < 1e-9 && c.hz.back() <= 16000.0 && c.hz.back() > 15900.0, "the match grid spans 25 Hz-16 kHz");
+    check(std::fabs(c.hz.front() - 25.0) < 1e-9 && c.hz.back() >= 16000.0 && c.hz.back() < 16100.0, "the match grid spans 25 Hz-16 kHz");
     const FineCurve t = wide_target(r, c);
     const std::vector<double> d = wide_deviation(t, c);
-    check(t.live[band_at(t, 30.0)] && d[band_at(t, 30.0)] > 3.0, "30 Hz is asked up: no taper below 150 Hz (" + std::to_string(d[band_at(t, 30.0)]) + ")");
-    check(d[band_at(t, 6000.0)] > 10.0, "the fizz band asks what the reference has, not +6 (" + std::to_string(d[band_at(t, 6000.0)]) + ")");
-    check(d[band_at(t, 1400.0)] > 15.0, "1300-1500 Hz asks past +12 dB");
-    check(t.live[band_at(t, 15000.0)] && d[band_at(t, 15000.0)] < -3.0, "15 kHz is asked down: the range reaches past 10 kHz");
+    // Each curve is relative to its own loudness, and the reference's boosts raise
+    // its loudness: the asks are read against 400 Hz, where nothing was changed.
+    const double mid = d[band_at(t, 400.0)];
+    auto ask = [&](double hz) { return d[band_at(t, hz)] - mid; };
+    check(t.live[band_at(t, 30.0)] && ask(30.0) > 3.0, "30 Hz is asked up: no taper below 150 Hz (" + std::to_string(ask(30.0)) + ")");
+    check(ask(6000.0) > 6.5, "the fizz band asks what the reference has, not +6 (" + std::to_string(ask(6000.0)) + ")");
+    check(ask(1400.0) > 15.0, "1300-1500 Hz asks past +12 dB");
+    check(t.live[band_at(t, 15000.0)] && ask(15000.0) < -3.0, "15 kHz is asked down: the range reaches past 10 kHz");
     check(!t.live[band_at(t, 7250.0)] && d[band_at(t, 7250.0)] == 0.0, "no signal in the bus: the band is left flat");
     bool reported = false;
     for (const auto& run : wide_floor_runs(t)) reported = reported || (run.first < 7250.0 && run.second > 7250.0);
@@ -89,16 +93,16 @@ void test_closed_loop_full_range() {
     const std::vector<double> sw = sm::smoothed_db(want, b.rate, 1.0 / 96.0), sg = sm::smoothed_db(got, b.rate, 1.0 / 96.0);
     const sm::LineMask mask = sm::match_lines(src, b.rate, sm::LoopSettings{});
     double wsum = 0.0, dsum = 0.0;
-    for (std::size_t k = mask.lo; k <= mask.hi; ++k)
-        if (mask.live[k]) wsum += got[k], dsum += got[k] * (sw[k] - sg[k]);
-    const double offset = dsum / wsum;
     const double bin_hz = b.rate / double(sm::kFftSize);
-    // Unreachable: the +20 dB band, the +14.8 dB fizz band (both past +12) and the
-    // hole, each with a sixth of an octave of skirt.
+    // Unreachable: the +20 dB band (past +12) and the hole, each with a sixth of
+    // an octave of skirt. The level is aligned without them, as the loop does.
     auto excluded = [](double f) {
         const double s = std::pow(2.0, 1.0 / 6.0);
-        return (f > 1300.0 / s && f < 1500.0 * s) || (f > 5000.0 / s && f < 7500.0 * s);
+        return (f > 1300.0 / s && f < 1500.0 * s) || (f > 7000.0 / s && f < 7500.0 * s);
     };
+    for (std::size_t k = mask.lo; k <= mask.hi; ++k)
+        if (mask.live[k] && !excluded(double(k) * bin_hz)) wsum += got[k], dsum += got[k] * (sw[k] - sg[k]);
+    const double offset = dsum / wsum;
     double worst = 0.0, worst_hz = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
         const double f = double(k) * bin_hz;

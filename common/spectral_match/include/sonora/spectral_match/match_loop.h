@@ -10,8 +10,9 @@
 //
 // Range (owner, 2026-12-15): every line from 25 Hz to 16 kHz, the whole
 // guitar range. A line whose source is more than `floor_below_peak_db` under
-// the source's own peak has nothing to match: it is never moved (it keeps flat
-// gain) and is reported. A line whose wanted gain lies past -24..+12 dB is held
+// the source's own peak has nothing to match: it is never matched (it keeps the
+// curve's level, flat gain) and is reported; past the range ends the gain fades
+// to that level. Lines held at a limit do not set the level alignment. A line whose wanted gain lies past -24..+12 dB is held
 // at the limit and reported with the gain it asked for.
 #pragma once
 

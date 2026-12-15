@@ -173,9 +173,11 @@ void test_full_range_gate() {
 
     // Every reachable live line within the tolerance, after the same level alignment the loop uses.
     const std::vector<double> t = smoothed_db(target, rate, s.octave_fraction), m = smoothed_db(measured, rate, s.octave_fraction);
+    // Level aligned as the loop does it: the capped band does not set the level.
     double wsum = 0.0, dsum = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k)
-        if (mask.live[k]) wsum += measured[k], dsum += measured[k] * (t[k] - m[k]);
+        if (mask.live[k] && !near_oct(double(k) * rate / kFftSize, 1300.0, 1500.0, 1.0 / 6.0))
+            wsum += measured[k], dsum += measured[k] * (t[k] - m[k]);
     const double offset = dsum / wsum;
     double worst = 0.0, worst_hz = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
@@ -198,11 +200,13 @@ void test_full_range_gate() {
     check(in_band > 400, "the 1300-1500 Hz lines are reported as capped (" + std::to_string(in_band) + ")");
     check(all_sane, "each capped line carries its frequency, the gain it asked (over +15 dB) and the +12 dB it got");
 
-    // The floor band kept flat gain; the ends of the range moved.
-    bool flat = true;
+    // The floor band kept flat gain (one gain, the curve's level: never boosted
+    // toward the +6 asked); the ends of the range moved.
+    const float hole = g.gain_db[static_cast<std::size_t>(std::llround(7250.0 * kFftSize / rate))];
+    bool flat = !mask.live[static_cast<std::size_t>(std::llround(7250.0 * kFftSize / rate))];
     for (std::size_t k = mask.lo; k <= mask.hi; ++k)
-        if (!mask.live[k]) flat = flat && g.gain_db[k] == 0.0f;
-    check(flat, "lines under the floor keep flat gain");
+        if (!mask.live[k]) flat = flat && g.gain_db[k] == hole;
+    check(flat && hole < g.gain_db[static_cast<std::size_t>(std::llround(400.0 * kFftSize / rate))] + 1.0f, "lines under the floor keep flat gain");
     auto gain_at = [&](double f) { return double(g.gain_db[static_cast<std::size_t>(std::llround(f * kFftSize / rate))]); };
     const double mid = gain_at(400.0);  // asked nothing there: the curve's own level
     check(gain_at(30.0) - mid > 4.0 && gain_at(60.0) - mid < -6.0, "the match acts below 80 Hz (30 Hz up, 60 Hz down)");

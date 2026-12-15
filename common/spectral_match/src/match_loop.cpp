@@ -35,6 +35,40 @@ std::vector<std::pair<double, double>> floor_runs(const LineMask& m, double samp
     return runs;
 }
 
+namespace {
+
+constexpr double kEdgeFadeOctaves = 1.0 / 3.0;
+
+// Lines the loop does not match follow the curve's own level, so "flat" means
+// flat against the matched lines, not a step against them as the curve moves:
+// a line under the floor takes the level; past the range ends the edge gain
+// fades to the level over a third of an octave. Without this the gain outside
+// stayed at 0 dB while the curve inside moved, a step the 1/96-octave measure
+// at the range end reads half of (3.7 dB at 16 kHz in the full-range gate).
+void hold_unmatched(GainCurve& g, const LineMask& mask) {
+    double sum = 0.0;
+    std::size_t n = 0;
+    for (std::size_t k = mask.lo; k <= mask.hi; ++k)
+        if (mask.live[k]) sum += g.gain_db[k], ++n;
+    if (n == 0) return;
+    const double lvl = sum / double(n);
+    const double bin_hz = g.bin_hz();
+    for (std::size_t k = mask.lo; k <= mask.hi; ++k)
+        if (!mask.live[k]) g.gain_db[k] = static_cast<float>(lvl);
+    auto fade = [&](std::size_t k, std::size_t edge) {
+        const double oct = std::fabs(std::log2(double(k) / double(edge)));
+        const double x = std::min(1.0, oct / kEdgeFadeOctaves);
+        const double w = x * x * (3.0 - 2.0 * x);
+        return static_cast<float>(double(g.gain_db[edge]) * (1.0 - w) + lvl * w);
+    };
+    for (std::size_t k = 1; k < mask.lo; ++k) g.gain_db[k] = fade(k, mask.lo);
+    g.gain_db[0] = g.gain_db[mask.lo > 1 ? 1 : mask.lo];
+    for (std::size_t k = mask.hi + 1; k < kBins; ++k) g.gain_db[k] = fade(k, mask.hi);
+    clamp_curve(g);
+}
+
+}  // namespace
+
 PassResult update_curve(GainCurve& g, const std::vector<double>& target_power, const std::vector<double>& measured_power,
                         const LoopSettings& s, const LineMask& mask) {
     PassResult r;
@@ -43,15 +77,24 @@ PassResult update_curve(GainCurve& g, const std::vector<double>& target_power, c
     const std::vector<double> t = smoothed_db(target_power, g.sample_rate, s.octave_fraction);
     const std::vector<double> m = smoothed_db(measured_power, g.sample_rate, s.octave_fraction);
     const double bin_hz = g.bin_hz();
-    // Level alignment: the power-weighted mean difference is not the filter's to chase.
-    double wsum = 0.0, dsum = 0.0;
-    for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
-        if (!mask.live[k]) continue;
-        const double w = measured_power[k];
-        wsum += w;
-        dsum += w * (t[k] - m[k]);
-    }
-    const double offset = wsum > 0.0 ? dsum / wsum : 0.0;
+    // Level alignment: the power-weighted mean difference is not the filter's to
+    // chase. A line held at a limit and asking past it cannot follow, so it must
+    // not set the level: counted in, a band of capped lines (+20 dB asked over
+    // 1300-1500 Hz, with +12 dB of it given and the power that brings) pulls the
+    // whole curve down after it and leaves every other line off by the share.
+    auto level = [&](double first) {
+        double wsum = 0.0, dsum = 0.0;
+        for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
+            if (!mask.live[k]) continue;
+            const double d = t[k] - m[k];
+            const bool held = (g.gain_db[k] >= float(kMaxGainDb) && d - first > 0.0) || (g.gain_db[k] <= float(kMinGainDb) && d - first < 0.0);
+            if (held) continue;
+            wsum += measured_power[k];
+            dsum += measured_power[k] * d;
+        }
+        return wsum > 0.0 ? dsum / wsum : 0.0;
+    };
+    const double offset = level(level(0.0));
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
         if (!mask.live[k]) continue;
         const double err = t[k] - m[k] - offset;
@@ -71,6 +114,7 @@ PassResult update_curve(GainCurve& g, const std::vector<double>& target_power, c
         g.gain_db[k] += static_cast<float>(s.step * (t[k] - m[k] - offset));
     }
     r.clamped = clamp_curve(g);
+    hold_unmatched(g, mask);
     return r;
 }
 
