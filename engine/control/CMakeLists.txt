@@ -144,6 +144,7 @@ add_library(sonora_control STATIC
   src/mix_assist_plan.cpp
   src/mix_assist_service.cpp
   src/mix_assist_commands.cpp
+  src/mix_assist_guitar_rebuild.cpp
   src/agent_session.cpp
   src/agent_session_stage.cpp
   src/agent_session_hold.cpp
@@ -858,6 +859,13 @@ add_test(NAME feature_extract COMMAND test_feature_extract)
 add_executable(test_mix_assist_commands tests/test_mix_assist_commands.cpp)
 target_link_libraries(test_mix_assist_commands PRIVATE sonora_control Threads::Threads)
 add_test(NAME mix_assist_commands COMMAND test_mix_assist_commands)
+add_executable(test_mix_assist_recording tests/test_mix_assist_recording.cpp)
+target_link_libraries(test_mix_assist_recording PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME mix_assist_recording COMMAND test_mix_assist_recording)
+add_executable(test_guitar_rebuild_apply tests/test_guitar_rebuild_apply.cpp)
+target_include_directories(test_guitar_rebuild_apply PRIVATE ${CMAKE_SOURCE_DIR}/common/model/tests)
+target_link_libraries(test_guitar_rebuild_apply PRIVATE sonora_control)
+add_test(NAME guitar_rebuild_apply COMMAND test_guitar_rebuild_apply)
 
 # GetState deadlines and the one-copying-save-at-a-time queue (ADR-0151
 # sections 1 and 4) on a fake clock: no host, no sleep.

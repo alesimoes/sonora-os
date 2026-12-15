@@ -21,6 +21,10 @@
 
 namespace sonora {
 
+namespace {
+const char* const kMixAssistRecording = "the Mix Assistant applies while stopped; stop the take first";
+}  // namespace
+
 void EngineControlServer::install_mix_assist_commands() {
     mix_analysis_ = std::make_unique<ThreadedMixAnalysis>();
     mix_assist_ = std::make_unique<MixAssistService>(*mix_analysis_);
@@ -54,6 +58,12 @@ bool EngineControlServer::take_mix_assist(ClientId from, const api::CommandReque
         return true;
     }
     if (r.command != api::kCommandApplyMixPlan) return false;
+    // A plan adds buses, sends and inserts: the graph would change under the
+    // take (ADR-0379 §2), as Tone Match Apply refuses.
+    if (takes_in_flight()) {
+        reply(from, r.seq, DispatchResult::Failed, kMixAssistRecording);
+        return true;
+    }
     model::Compound compound;
     std::string bytes;
     if (!mix_assist_->prepare_apply(doc, r.argument, compound, why) ||
