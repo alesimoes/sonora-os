@@ -101,6 +101,13 @@ public:
     // shell's status line: a refusal there is the panel's held notice.
     using AgentSink = std::function<void(const api::EngineEvent& event)>;
     void setAgentSink(AgentSink sink) { agent_sink_ = std::move(sink); }
+    // Each InterfaceCommand event (ADR-0380 U2, protocol 126), raw: the
+    // agent's view, window and tool commands, for agent_ui_relay.h to run.
+    // Not among take_events()'s.
+    using InterfaceCommandSink = std::function<void(const api::EngineEvent& event)>;
+    void setInterfaceCommandSink(InterfaceCommandSink sink) {
+        interface_command_sink_ = std::move(sink);
+    }
     using AgentReplySink = std::function<void(const std::string& command, bool ok,
                                               const std::string& message)>;
     void setAgentReplySink(AgentReplySink sink) { agent_reply_sink_ = std::move(sink); }
@@ -152,6 +159,7 @@ private:
     LtcSink ltc_sink_;
     MissingMediaSink missing_media_sink_;
     AgentSink agent_sink_;
+    InterfaceCommandSink interface_command_sink_;
     AgentReplySink agent_reply_sink_;
     MonitorReplySink monitor_reply_sink_;
     BounceClaim bounce_claim_;

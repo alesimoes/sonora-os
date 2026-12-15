@@ -17,6 +17,7 @@
 #include <QVariantMap>
 #include <functional>
 
+#include "agent_ui_relay.h"
 #include "sonora/ui_agent/agent_panel_model.h"
 
 class QQmlContext;
@@ -76,5 +77,8 @@ private:
 // grant defaults to none: the launcher that issues the agent's token calls
 // setFullGranted().
 void attach_agent_panel(QQmlContext* context, AgentPanelController& panel, ControlAdapter& engine);
+// ADR-0380 U2: the engine's InterfaceCommand events run through `run` (the
+// shell's invokeWith), queued on `context`'s thread after the poll.
+void attach_agent_ui_relay(ControlAdapter& engine, QObject* context, RunInterfaceCommand run);
 
 }  // namespace sonora::ui

@@ -114,6 +114,8 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
             // The Mix Agent panel's (agent_sink_), likewise.
             case api::EventKind::AgentAudit: continue;
             case api::EventKind::AgentState: continue;
+            // The agent's relayed commands (interface_command_sink_).
+            case api::EventKind::InterfaceCommand: continue;
         }
         o.track = e.track;
         o.take = e.frame;
@@ -150,6 +152,11 @@ void ControlAdapter::poll(std::vector<CommandOutcome>& replies) {
     if (agent_sink_) {
         for (const api::EngineEvent& e : inbox_.events) {
             if (e.kind == api::EventKind::AgentAudit || e.kind == api::EventKind::AgentState) agent_sink_(e);
+        }
+    }
+    if (interface_command_sink_) {
+        for (const api::EngineEvent& e : inbox_.events) {
+            if (e.kind == api::EventKind::InterfaceCommand) interface_command_sink_(e);
         }
     }
     if (settings_sink_) {

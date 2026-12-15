@@ -145,4 +145,11 @@ void attach_agent_panel(QQmlContext* context, AgentPanelController& panel, Contr
     context->setContextProperty(QStringLiteral("mixAgent"), &panel);
 }
 
+void attach_agent_ui_relay(ControlAdapter& engine, QObject* context, RunInterfaceCommand run) {
+    engine.setInterfaceCommandSink(interface_command_sink(
+        std::move(run), [context](std::function<void()> work) {
+            QMetaObject::invokeMethod(context, std::move(work), Qt::QueuedConnection);
+        }));
+}
+
 }  // namespace sonora::ui

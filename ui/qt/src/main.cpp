@@ -787,6 +787,9 @@ int main(int argc, char** argv) {
     // The Mix Agent panel (ADR-0337): present only on an engine that announces agent.control.
     sonora::ui::AgentPanelController agent_panel;
     sonora::ui::attach_agent_panel(view.rootContext(), agent_panel, engine);
+    sonora::ui::attach_agent_ui_relay(engine, &model, [&model](const std::string& c, int t, const std::string& a) {
+        return model.invokeWith(QString::fromStdString(c), t, QString::fromStdString(a));
+    });
     assistant_ui.expose(view.rootContext());
     sonora::ui::RollDrag roll_drag;
     view.rootContext()->setContextProperty(QStringLiteral("rollDrag"), &roll_drag);
