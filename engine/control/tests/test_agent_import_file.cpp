@@ -119,10 +119,11 @@ void new_track_is_staged_and_undone_with_the_job() {
     const auto& pl = added->playlists.front();
     CHECK(pl->regions.size() == 1 && pl->regions.front().position == 96000 &&
           pl->regions.front().length == 4800);
-    // One undo takes the import back with the bus; the copy stays in the pool folder.
+    // One undo takes the track and region back with the bus. The pool is
+    // outside undo (AddSource): the source stays, unused, as the copy does.
     CHECK(live.undo());
     CHECK(live.current().edit->tracks.size() == tracks);
-    CHECK(live.current().sources->sources.size() == sources);
+    CHECK(live.current().sources->sources.size() == sources + 1);
 }
 
 void existing_track_is_held_for_review() {
