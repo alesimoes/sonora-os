@@ -90,7 +90,6 @@ QVariantMap point(const CurvePoint& p) {
     m["targetDb"] = p.target_db;
     m["afterDb"] = p.after_db;
     m["remainingDb"] = p.remaining_db;
-    m["label"] = q(p.label);
     return m;
 }
 
@@ -139,6 +138,14 @@ QVariantMap guitar_rebuild_view_map(const View& v) {
     m["greyed"] = v.greyed;
     m["applied"] = v.applied;
     m["analyseLabel"] = q(v.analyse_label);
+    m["toleranceDb"] = v.tolerance_db;
+    m["toleranceText"] = q(v.tolerance_text);
+    m["canSetTolerance"] = v.can_set_tolerance;
+    m["withinTolerance"] = v.within_tolerance;
+    m["toleranceVerdict"] = q(v.tolerance_verdict);
+    m["iterationsText"] = q(v.iterations_text);
+    m["willRenderTrack"] = v.will_render_track;
+    m["applyNote"] = q(v.apply_note);
     m["stopLabel"] = q(v.stop_label);
     m["step"] = v.step;
     m["iteration"] = v.iteration;

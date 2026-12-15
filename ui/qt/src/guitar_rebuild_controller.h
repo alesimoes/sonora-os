@@ -56,6 +56,8 @@ public:
         std::function<bool(std::string& why)> undo;
         // Reads a reference file; null: the real reader on a worker thread.
         std::function<ui_tone_match::ReferenceInfo(const std::string& path)> probe;
+        // Where the engine writes this session: the rendered file is read from it.
+        std::function<std::string()> session_folder;
         // "pt" or "en"; empty: the system's.
         std::string language;
     };
@@ -79,6 +81,7 @@ public:
     Q_INVOKABLE void dragStart(double seconds);
     Q_INVOKABLE void dragEnd(double seconds);
     Q_INVOKABLE void setBus(int index);
+    Q_INVOKABLE void setTolerance(double db);
     Q_INVOKABLE void analyse();
     Q_INVOKABLE void stop();
     Q_INVOKABLE void apply();
@@ -103,6 +106,8 @@ private:
     void set_notice(const std::string& text);
     void accept_reference(ui_tone_match::ReferenceInfo info);
     bool guitar_bus(std::size_t choice, ui_guitar_rebuild::GuitarBus& out) const;
+    bool fill_bus_facts(ui_guitar_rebuild::GuitarBus& out) const;
+    bool read_render(ui_guitar_rebuild::GuitarBus& out) const;
     ui_guitar_rebuild::Config make_config(int strip);
     ui_guitar_rebuild::Lang lang() const;
 

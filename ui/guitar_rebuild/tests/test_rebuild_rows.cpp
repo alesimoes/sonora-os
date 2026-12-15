@@ -14,17 +14,18 @@ namespace api = sonora::api;
 namespace {
 
 int verdicts() {
-    // Edges: 1.5 dB is inside, anything more is beyond; there is no third answer.
-    CHECK(region_verdict(false, -1.5, 0.0) == Verdict::Within);
-    CHECK(region_verdict(false, 1.5, 0.0) == Verdict::Within);
-    CHECK(region_verdict(false, 1.51, 0.0) == Verdict::Beyond);
-    CHECK(region_verdict(false, 2.9, 0.0) == Verdict::Beyond);   // was "close" before 2026-12-15
-    CHECK(region_verdict(false, -3.5, 0.0) == Verdict::Beyond);
-    // Fizz is a ceiling with no slack: over the target by any amount is beyond.
-    CHECK(region_verdict(true, -5.0, 0.0) == Verdict::Within);
-    CHECK(region_verdict(true, 0.0, 0.0) == Verdict::Within);
-    CHECK(region_verdict(true, 0.1, 0.0) == Verdict::Beyond);
-    CHECK(region_verdict(true, 1.4, 0.0) == Verdict::Beyond);
+    // The limit is the user's tolerance; there is no third answer.
+    CHECK(region_verdict(false, -1.5, 0.0, 1.5) == Verdict::Within);
+    CHECK(region_verdict(false, 1.5, 0.0, 1.5) == Verdict::Within);
+    CHECK(region_verdict(false, 1.51, 0.0, 1.5) == Verdict::Beyond);
+    CHECK(region_verdict(false, 2.9, 0.0, 1.5) == Verdict::Beyond);
+    CHECK(region_verdict(false, 2.9, 0.0, 3.0) == Verdict::Within);   // a wider tolerance
+    CHECK(region_verdict(false, 0.6, 0.0, 0.25) == Verdict::Beyond);  // and a tighter one
+    // Fizz is a ceiling: under the target is fine, over it by at most the tolerance.
+    CHECK(region_verdict(true, -5.0, 0.0, 1.5) == Verdict::Within);
+    CHECK(region_verdict(true, 1.5, 0.0, 1.5) == Verdict::Within);
+    CHECK(region_verdict(true, 1.6, 0.0, 1.5) == Verdict::Beyond);
+    CHECK(region_verdict(true, 0.4, 0.0, 0.25) == Verdict::Beyond);
     CHECK(index_verdict(1.0) == Verdict::Within);
     CHECK(index_verdict(1.4) == Verdict::Beyond);
     CHECK_EQ_STR(verdict_word(Lang::En, Verdict::Within), "WITHIN");
@@ -49,15 +50,20 @@ int meters_and_indices() {
     CHECK_EQ_STR(rows[3].accessible,
                  "Presence, 1.2-3.5k, now -12.0 dB, target -9.5 dB, after -10.6 dB, WITHIN");
     CHECK_EQ_STR(mud_row(in).value, "+0.0 dB");
-    CHECK(harsh_row(in).verdict == Verdict::Beyond);
+    CHECK(harsh_row(in).verdict == Verdict::Within);   // predicted equals the reference
     CHECK_EQ_STR(harsh_row(in).limit, "+1.0 dB");
+    api::RebuildProposal sharp = p;
+    sharp.predicted.measure.harsh_index_db = sharp.target.harsh_index_db + 1.4;
+    CHECK(harsh_row(ResultInput{sharp, Lang::En}).verdict == Verdict::Beyond);
     CHECK(curve_rows(in).size() == 6);
     // The plain spectrum view: reference, yours and the difference that remains.
     const auto pts = curve_points(in);
-    CHECK(pts.size() == 6 && pts[3].label == "Presence");
-    CHECK(pts[3].target_db == -9.5 && pts[3].now_db == -12.0);
-    CHECK(pts[3].remaining_db > -1.11 && pts[3].remaining_db < -1.09);
-    CHECK(pts[0].hz < pts[5].hz);
+    CHECK(pts.size() > 100 && pts.size() <= kMaxPlotPoints);   // the fine curve, thinned for drawing
+    CHECK(pts.front().hz == 80.0 && pts.back().hz > 9000.0);
+    for (const auto& c : pts) {
+        CHECK(c.remaining_db == c.target_db - c.after_db);   // the contract's residual, not recomputed differently
+        CHECK(c.remaining_db > 0.0);                          // the fake render stays under the target
+    }
     CHECK_EQ_STR(curve_rows(in)[0], "Low: now -8.0, target -8.0, after -8.0");
     return 0;
 }
@@ -66,9 +72,10 @@ int eq_layers_summary() {
     const api::RebuildProposal p = api::testing::fake_rebuild_proposal();
     const ResultInput in{p, Lang::En};
     const auto eq = eq_rows(in);
-    CHECK(eq.size() == 3);
+    CHECK(eq.size() == 4);
     CHECK_EQ_STR(eq[0], "High pass   70 Hz  -  Q 0.7");   // a pass shows no gain
     CHECK_EQ_STR(eq[1], "Bell   320 Hz  -2.5 dB  Q 1.2");
+    CHECK_EQ_STR(eq[2], "Bell   3310 Hz  -1.0 dB  Q 18.0");
     const auto cards = layer_cards(in);
     CHECK(cards.size() == 2);
     CHECK_EQ_STR(cards[0].name, "Gtr Body");
@@ -106,9 +113,10 @@ int portuguese() {
     FakeRebuildRunner r;
     r.outcome = proposal_outcome(p);
     run(m, r);
-    CHECK(m.view().status.rfind("Parcial: 1 regi", 0) == 0);
+    CHECK(m.view().state == State::ResultMatched);   // the fake is within its tolerance
+    CHECK_EQ_STR(m.view().tolerance_verdict, "Dentro da toler\xC3\xA2ncia");
     // Every key has both texts: the table matches the enum, no empty cell.
-    CHECK(text_count() == static_cast<std::size_t>(Key::Stop) + 1);
+    CHECK(text_count() == static_cast<std::size_t>(Key::LegendRemaining) + 1);
     for (std::size_t k = 0; k < text_count(); ++k)
         for (Lang l : {Lang::En, Lang::Pt}) CHECK(*text(l, static_cast<Key>(k)) != '\0');
     CHECK_EQ_STR(text(Lang::En, Key::Step4), "rendering the prediction");

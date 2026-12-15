@@ -17,17 +17,17 @@ constexpr Key kRegionKeys[] = {Key::RegionLow, Key::RegionBody, Key::RegionLowMi
 
 std::string t(Lang l, Key k) { return text(l, k); }
 
-std::string khz_or_hz(double hz, Lang l) {
-    if (hz < 1000.0) return number(hz, 0, l, false);
+std::string khz(double hz, Lang l) {
     const double k = hz / 1000.0;
-    return number(k, std::fabs(k - std::round(k)) < 0.05 ? 0 : 1, l, false) + "k";
+    return number(k, std::fabs(k - std::round(k)) < 0.05 ? 0 : 1, l, false);
 }
 
-// "80-150 Hz", "1.2-3.5k", "5-9k ceiling".
+// "80-150 Hz", "500-1.2k", "1.2-3.5k", "5-9k ceiling".
 std::string range_text(RebuildRegion r, Lang l) {
-    std::string s = khz_or_hz(api::rebuild_region_low_hz(r), l) + "-" + khz_or_hz(api::rebuild_region_high_hz(r), l);
-    if (r == RebuildRegion::Low || r == RebuildRegion::Body) return s + " Hz";
-    if (r == RebuildRegion::Fizz) return s + " " + t(l, Key::FizzCeiling);
+    const double lo = api::rebuild_region_low_hz(r), hi = api::rebuild_region_high_hz(r);
+    if (lo < 1000.0 && hi < 1000.0) return number(lo, 0, l, false) + "-" + number(hi, 0, l, false) + " Hz";
+    std::string s = (lo < 1000.0 ? number(lo, 0, l, false) : khz(lo, l)) + "-" + khz(hi, l) + "k";
+    if (r == RebuildRegion::Fizz) s += " " + t(l, Key::FizzCeiling);
     return s;
 }
 
@@ -79,7 +79,7 @@ std::vector<MeterRow> meter_rows(const ResultInput& in) {
         m.now = number(m.now_db, 1, l, true);
         m.target = number(m.target_db, 1, l, true);
         m.after = number(m.after_db, 1, l, true);
-        m.verdict = region_verdict(m.ceiling, m.after_db, m.target_db);
+        m.verdict = region_verdict(m.ceiling, m.after_db, m.target_db, in.proposal.tolerance_db);
         m.verdict_word = verdict_word(l, m.verdict);
         m.accessible = m.name + ", " + m.range + ", " + t(l, Key::RowNow) + " " + m.now + " dB, " +
                        t(l, Key::RowTarget) + " " + m.target + " dB, " + t(l, Key::RowAfter) + " " + m.after +
@@ -94,7 +94,7 @@ IndexRow mud_row(const ResultInput& in) {
 }
 
 IndexRow harsh_row(const ResultInput& in) {
-    return index_row(Key::Harsh, in.proposal.predicted.measure.harsh_index_db, in.lang);
+    return index_row(Key::Harsh, in.proposal.predicted.measure.harsh_index_db - in.proposal.target.harsh_index_db, in.lang);
 }
 
 std::vector<std::string> eq_rows(const ResultInput& in) {
@@ -151,17 +151,22 @@ std::vector<std::string> curve_rows(const ResultInput& in) {
 }
 
 std::vector<CurvePoint> curve_points(const ResultInput& in) {
+    const api::RebuildProposal& p = in.proposal;
+    const api::RebuildCurve &now = p.current.curve, &target = p.target.curve, &after = p.predicted.measure.curve;
     std::vector<CurvePoint> pts;
-    for (std::size_t i = 0; i < api::kRebuildRegionCount; ++i) {
-        const auto r = static_cast<RebuildRegion>(i);
+    const std::size_t n = target.db.size();
+    if (n == 0 || now.db.size() != n || after.db.size() != n) return pts;
+    // The plot is a few hundred pixels wide: every k-th point of the fine grid
+    // (the contract keeps the detail; nothing here changes a value).
+    const std::size_t stride = (n + kMaxPlotPoints - 1) / kMaxPlotPoints;
+    for (std::size_t i = 0; i < n; i += stride) {
         CurvePoint c;
-        c.hz = std::sqrt(api::rebuild_region_low_hz(r) * api::rebuild_region_high_hz(r));
-        c.now_db = in.proposal.current.band_db[i];
-        c.target_db = in.proposal.target.band_db[i];
-        c.after_db = in.proposal.predicted.measure.band_db[i];
-        c.remaining_db = c.after_db - c.target_db;
-        c.label = t(in.lang, kRegionKeys[i]);
-        pts.push_back(std::move(c));
+        c.hz = api::rebuild_curve_hz(target.points_per_octave, i);
+        c.now_db = now.db[i];
+        c.target_db = target.db[i];
+        c.after_db = after.db[i];
+        c.remaining_db = c.target_db - c.after_db;   // the contract's residual: positive = still under
+        pts.push_back(c);
     }
     return pts;
 }

@@ -45,7 +45,6 @@ struct LayerCardView {
 struct CurvePoint {
     double hz = 0.0;                 // the point's centre on the log axis
     double now_db = 0.0, target_db = 0.0, after_db = 0.0, remaining_db = 0.0;
-    std::string label;               // the region's name; empty for a fine point
 };
 
 struct BusChoice {
@@ -76,6 +75,15 @@ struct View {
 
     // Result.
     bool has_result = false, greyed = false, applied = false;
+    // Tolerance (dB), chosen before Analyse; the result's own is the proposal's.
+    double tolerance_db = 1.5;
+    std::string tolerance_text;      // "1.5 dB"
+    bool can_set_tolerance = true;
+    bool within_tolerance = false;   // the contract's verdict on the result
+    std::string tolerance_verdict;   // "Within tolerance" / "Outside tolerance: ... Apply is still available."
+    std::string iterations_text;     // "37 iterations, stopped: within tolerance"
+    bool will_render_track = false;  // the result carries a rendered match
+    std::string apply_note;          // what Apply does not do (the bus stays unmuted)
     std::string analyse_label;
     int step = 0;
     int iteration = 0;            // while analysing: the closed-loop pass, 0 before the first
@@ -96,9 +104,8 @@ struct View {
     std::vector<std::string> notes;
     // The band curve's text alternative: one line per region, "now, target, after".
     std::vector<std::string> curve_rows;
-    // The plain spectrum view: reference (target), yours (now) and what is left
-    // (after minus target). Today one point per region; a finer contract gives
-    // more points and nothing else here changes.
+    // The plain spectrum view: reference (target), yours (now), the render
+    // (after) and what is left (target minus after, the contract's residual).
     std::vector<CurvePoint> curve;
 };
 

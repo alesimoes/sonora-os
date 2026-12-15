@@ -47,6 +47,7 @@ QVariantMap make_labels(Lang l) {
     put("legendNow", Key::LegendNow);
     put("legendTarget", Key::LegendTarget);
     put("legendAfter", Key::LegendAfter);
+    put("legendRemaining", Key::LegendRemaining);
     put("legendAfterPending", Key::LegendAfterPending);
     put("meters", Key::MetersTitle);
     put("notes", Key::NotesTitle);
@@ -56,6 +57,7 @@ QVariantMap make_labels(Lang l) {
     put("cancel", Key::Cancel);
     put("close", Key::Close);
     put("stop", Key::Stop);
+    put("tolerance", Key::Tolerance);
     put("helpTip", Key::HelpTip);
     put("dropHint", Key::StIdleNoReference);
     return m;
@@ -192,6 +194,11 @@ void GuitarRebuildController::setBus(int index) {
     refresh();
 }
 
+void GuitarRebuildController::setTolerance(double db) {
+    model_->set_tolerance(db);
+    refresh();
+}
+
 void GuitarRebuildController::analyse() {
     RebuildRequest req;
     if (!model_->make_request(req)) return;
@@ -242,17 +249,35 @@ bool GuitarRebuildController::guitar_bus(std::size_t choice, GuitarBus& out) con
     out.name = inserts_.strip_name(strip);
     out.channels = inserts_.strip_channels(strip);
     out.free_inserts = inserts_.free_slots(strip);
+    return fill_bus_facts(out) && read_render(out);
+}
+
+bool GuitarRebuildController::fill_bus_facts(GuitarBus& out) const {
     const auto& buses = inserts_.snapshot().edit->buses;
     std::vector<bool> used(model::kSendSlots, false);
     for (const auto& b : buses) {
         out.bus_names.push_back(b.name);
         if (b.id != out.id) continue;
+        out.output = b.output;
         for (const auto& s : b.sends)
             if (s.slot < used.size()) used[s.slot] = true;
     }
     for (std::size_t i = 0; i < used.size(); ++i)
         if (!used[i]) out.free_sends.push_back(static_cast<std::uint8_t>(i));
     return true;
+}
+
+// The rendered file's length, read from the file itself: Apply must not name a
+// source that is not there or that says another length (ADR-0307 amendment).
+bool GuitarRebuildController::read_render(GuitarBus& out) const {
+    const api::RebuildRender& r = model_->proposal().render;
+    if (!r.rendered()) return true;
+    const std::string folder = hooks_.session_folder ? hooks_.session_folder() : std::string();
+    const std::string path = folder.empty() ? r.audio_file : folder + "/" + r.audio_file;
+    const ui_tone_match::ReferenceInfo info = hooks_.probe ? hooks_.probe(path) : ui_tone_match::probe_reference(path);
+    if (info.ok && info.sample_rate > 0.0 && info.length_s > 0.0)
+        out.render_frames = static_cast<std::uint64_t>(info.length_s * info.sample_rate + 0.5);
+    return true;   // an unread file leaves render_frames 0: the builder refuses it with the reason
 }
 
 void GuitarRebuildController::apply() {

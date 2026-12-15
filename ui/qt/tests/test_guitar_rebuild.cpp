@@ -59,6 +59,7 @@ ui_tone_match::ReferenceInfo reference() {
     r.name = "ref.wav";
     r.ok = true;
     r.length_s = 40.0;
+    r.sample_rate = 48000.0;
     r.block_energy.assign(400, 0.01);
     return r;
 }
@@ -100,6 +101,7 @@ struct Rig {
         h.undo_depth = [this] { return depth; };
         h.undo = [this](std::string&) { ++undos; return true; };
         h.probe = [](const std::string&) { return reference(); };
+        h.session_folder = [] { return std::string("/session"); };
         h.language = "en";
         c = std::make_unique<GuitarRebuildController>(
             inserts, h, [](std::string&) -> std::unique_ptr<gr::RebuildRunner> {
@@ -143,7 +145,8 @@ void analyse_shows_progress_then_the_proposal() {
     r.c->pollNow();   // the scripted progress: iteration 4, residual 1.5
     CHECK(r.c->view().value("status").toString() == "Analysing: iteration 4, residual 1.5 dB.");
     r.c->pollNow();
-    CHECK(r.state() == "result_partly");
+    CHECK(r.state() == "result_matched");
+    CHECK(r.c->view().value("withinTolerance").toBool() && r.c->view().value("iterationsText").toString().startsWith("37"));
     CHECK(r.c->view().value("meters").toList().size() == 6);
     CHECK(r.c->view().value("layers").toList().size() == 2);
     CHECK(r.sent.empty());   // analysing sends nothing to the engine
@@ -159,10 +162,12 @@ void apply_sends_one_plan_and_waits_for_the_engine() {
     std::string why;
     CHECK(api::decode_mix_plan_apply(r.sent[0].second, req, why));
     CHECK(req.base_revision == revision);
-    CHECK(req.members.size() == 10);   // eq, 2 x (bus, send, eq, saturator) and one imager
-    CHECK(r.state() == "result_partly");   // not applied until the engine says Ok
+    // The rendered track (track, source, region, output) and two layers: 2 x (bus, send, eq, saturator) and one
+    // imager. The bells are in the render, so no EQ goes on the guitar bus.
+    CHECK(req.members.size() == 13);
+    CHECK(r.state() == "result_matched");   // not applied until the engine says Ok
     r.c->onApplyReply(999, true, "");      // another command's answer is not ours
-    CHECK(r.state() == "result_partly");
+    CHECK(r.state() == "result_matched");
     r.c->onApplyReply(41, true, "");
     CHECK(r.state() == "applied" && r.en().value("undo").toBool());
     r.c->apply();
@@ -187,7 +192,7 @@ void undo_only_while_the_step_is_the_last() {
     q.c->onApplyReply(41, true, "");
     q.depth = 4;   // the step itself
     q.c->undo();
-    CHECK(q.undos == 1 && q.state() == "result_partly");
+    CHECK(q.undos == 1 && q.state() == "result_matched");
 }
 
 void recording_stale_and_missing_plugin_refuse() {
@@ -201,7 +206,7 @@ void recording_stale_and_missing_plugin_refuse() {
     r.c->dismissNotice();
     r.c->analyse();
     for (int i = 0; i < 100 && r.state() == "analysing"; ++i) r.c->pollNow();
-    CHECK(r.state() == "result_partly" && r.c->notice().isEmpty());
+    CHECK(r.state() == "result_matched" && r.c->notice().isEmpty());
 
     r.c->apply();
     r.c->onApplyReply(41, false, api::kMixPlanStale);
@@ -213,6 +218,23 @@ void recording_stale_and_missing_plugin_refuse() {
     m.c->apply();
     CHECK(m.sent.empty() && m.state() == "apply_refused");
     CHECK(m.c->notice().contains("imager"));
+}
+
+void tolerance_goes_to_the_analyser_and_clears_a_result() {
+    Rig r;
+    r.c->open(r.strip);
+    CHECK(r.c->view().value("toleranceDb").toDouble() == 1.5);
+    r.c->setTolerance(3.0);
+    CHECK(r.c->view().value("toleranceText").toString() == "3.00 dB");
+    r.c->loadReference("/refs/ref.wav");
+    r.c->useRegion();
+    r.c->setTolerance(99.0);   // out of the contract's range: kept as it was
+    CHECK(r.c->view().value("toleranceDb").toDouble() == 3.0);
+    r.c->analyse();
+    for (int i = 0; i < 100 && r.state() == "analysing"; ++i) r.c->pollNow();
+    CHECK(r.c->view().value("hasResult").toBool());
+    r.c->setTolerance(2.0);
+    CHECK(!r.c->view().value("hasResult").toBool());
 }
 
 void a_new_window_starts_empty() {
@@ -271,6 +293,7 @@ int main(int argc, char** argv) {
     apply_sends_one_plan_and_waits_for_the_engine();
     undo_only_while_the_step_is_the_last();
     recording_stale_and_missing_plugin_refuse();
+    tolerance_goes_to_the_analyser_and_clears_a_result();
     a_new_window_starts_empty();
     no_analyser_says_so();
     the_qml_shows_what_the_controller_says();

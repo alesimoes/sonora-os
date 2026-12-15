@@ -5,9 +5,9 @@
 
 namespace sonora::ui_guitar_rebuild {
 
-Verdict region_verdict(bool ceiling, double after_db, double target_db) {
-    if (ceiling) return after_db <= target_db ? Verdict::Within : Verdict::Beyond;
-    return std::fabs(after_db - target_db) <= kRegionToleranceDb ? Verdict::Within : Verdict::Beyond;
+Verdict region_verdict(bool ceiling, double after_db, double target_db, double tolerance_db) {
+    if (ceiling) return after_db <= target_db + tolerance_db ? Verdict::Within : Verdict::Beyond;
+    return std::fabs(after_db - target_db) <= tolerance_db ? Verdict::Within : Verdict::Beyond;
 }
 
 Verdict index_verdict(double value_db) { return value_db <= kIndexLimitDb ? Verdict::Within : Verdict::Beyond; }

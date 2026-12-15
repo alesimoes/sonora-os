@@ -33,6 +33,9 @@ enum class Key {
     RegionReadout, Step1, Step2, Step3, Step4,
     // The closed-loop run: its progress line and the button that stops it.
     StIteration, Stop,
+    // Tolerance (owner, 2026-12-15) and how the closed loop ended.
+    Tolerance, StopWithin, StopPrecision, StopCap, Iterations, WithinTolerance, OutsideTolerance,
+    EqPreview, ApplyNote, LegendRemaining,
 };
 
 const char* text(Lang lang, Key key);

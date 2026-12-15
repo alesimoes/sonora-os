@@ -70,6 +70,13 @@ void RebuildModel::set_bus(int index) {
     clear_result();   // the analysis is of one bus
 }
 
+void RebuildModel::set_tolerance(double db) {
+    if (running_ || !(db >= api::kMinRebuildToleranceDb && db <= api::kMaxRebuildToleranceDb) || db == tolerance_db_)
+        return;
+    tolerance_db_ = db;
+    clear_result();   // the analysis was made against another tolerance
+}
+
 bool RebuildModel::region_silent() const {
     return confirmed_ && ui_tone_match::region_is_silent(ref_, start_, end_s_);
 }
@@ -86,6 +93,7 @@ bool RebuildModel::make_request(RebuildRequest& out) const {
     out.reference_path = ref_.path;
     out.region_start_s = start_;
     out.region_end_s = end_s_;
+    out.tolerance_db = tolerance_db_;
     return true;
 }
 

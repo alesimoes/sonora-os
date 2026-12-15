@@ -33,7 +33,8 @@ State RebuildModel::state() const {
         if (recording_) return State::RefusedRecording;
         if (!apply_failure_.empty()) return State::ApplyRefused;
         if (nothing_to_apply()) return State::ResultNoChange;
-        return beyond_count() == 0 ? State::ResultMatched : State::ResultPartly;
+        std::string why;
+        return within_tolerance(why) ? State::ResultMatched : State::ResultPartly;
     }
     switch (end_) {
     case End::Failed: return State::Error;
@@ -48,7 +49,7 @@ int RebuildModel::beyond_count() const {
     int n = 0;
     for (std::size_t i = 0; i < api::kRebuildRegionCount; ++i)
         n += region_verdict(i == static_cast<std::size_t>(api::RebuildRegion::Fizz), proposal_.predicted.measure.band_db[i],
-                            proposal_.target.band_db[i]) == Verdict::Beyond;
+                            proposal_.target.band_db[i], proposal_.tolerance_db) == Verdict::Beyond;
     n += index_verdict(proposal_.predicted.measure.mud_index_db - proposal_.target.mud_index_db) == Verdict::Beyond;
     n += index_verdict(proposal_.predicted.measure.harsh_index_db) == Verdict::Beyond;
     return n;
@@ -73,7 +74,11 @@ std::string RebuildModel::status(State s) const {
         return subst(subst(t(K::StAnalysing), "n", std::to_string(n)), "step", t(steps[n - 1]));
     }
     case State::ResultMatched: return t(K::StMatched);
-    case State::ResultPartly: return subst(t(K::StPartly), "n", std::to_string(beyond_count()));
+    case State::ResultPartly: {
+        std::string why;
+        within_tolerance(why);
+        return subst(subst(t(K::StPartly), "why", why), "n", std::to_string(beyond_count()));
+    }
     case State::ResultNoChange: return t(K::StNoChange);
     case State::RefusedRecording: return t(K::StRecording);
     case State::Stale: return t(K::StStale);
@@ -95,13 +100,24 @@ void RebuildModel::fill_result(View& v) const {
     v.meters = meter_rows(in);
     v.mud = mud_row(in);
     v.harsh = harsh_row(in);
-    v.eq_title = subst(text(config_.lang, Key::EqTitle), "n", std::to_string(proposal_.corrective_eq.size()));
+    v.eq_title = subst(text(config_.lang, proposal_.render.rendered() ? Key::EqPreview : Key::EqTitle), "n", std::to_string(proposal_.corrective_eq.size()));
     v.eq_rows = eq_rows(in);
     v.eq_empty = text(config_.lang, Key::EqEmpty);
     v.layers_title = text(config_.lang, Key::LayersTitle);
     v.layers = layer_cards(in);
     v.layers_empty = text(config_.lang, Key::LayersEmpty);
     summary_line(in, v.summary, v.loudness_over, v.correlation_under);
+    std::string why;
+    v.within_tolerance = within_tolerance(why);
+    const Lang l = config_.lang;
+    v.tolerance_verdict = v.within_tolerance ? std::string(text(l, Key::WithinTolerance))
+                                             : subst(text(l, Key::OutsideTolerance), "why", why);
+    const api::RebuildPrediction& r = proposal_.predicted;
+    const Key stop = r.stop == api::RebuildStop::WithinTolerance ? Key::StopWithin
+                     : r.stop == api::RebuildStop::PrecisionExhausted ? Key::StopPrecision : Key::StopCap;
+    v.iterations_text = subst(subst(text(l, Key::Iterations), "n", std::to_string(r.iterations)), "why", text(l, stop));
+    v.will_render_track = proposal_.render.rendered();
+    if (v.will_render_track) v.apply_note = text(l, Key::ApplyNote);
     v.notes = proposal_.notes;
     v.curve_rows = curve_rows(in);
     v.curve = curve_points(in);
@@ -126,6 +142,9 @@ View RebuildModel::view() const {
         v.region_readout = subst(subst(subst(text(l, Key::RegionReadout), "length", number(end_s_ - start_, 1, l, false)),
                                      "start", number(start_, 1, l, false)),
                                 "end", number(end_s_, 1, l, false));
+    v.tolerance_db = tolerance_db_;
+    v.tolerance_text = number(tolerance_db_, 2, l, false) + " dB";
+    v.can_set_tolerance = !running_;
     v.analyse_label = text(l, have_result_ ? Key::AnalyseAgain : Key::Analyse);
 
     const bool busy = running_;

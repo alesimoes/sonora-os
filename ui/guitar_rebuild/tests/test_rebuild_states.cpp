@@ -151,27 +151,60 @@ int results() {
     r.outcome = proposal_outcome(api::testing::fake_rebuild_proposal());
     run(m, r);
     View v = m.view();
-    // The fake's harsh index is over its limit: partly matched, one row beyond.
-    CHECK(v.state == State::ResultPartly && v.has_result && v.can_apply);
-    CHECK_EQ_STR(v.status, "Partly matched: 1 regions beyond tolerance. The notes say what the chain cannot reach.");
+    CHECK(v.state == State::ResultMatched && v.has_result && v.can_apply && v.within_tolerance);
+    CHECK_EQ_STR(v.status, "Matched: every region within tolerance. The reference is approximate.");
     CHECK_EQ_STR(v.approximate, "The reference is a mix, so the target is approximate.");
     CHECK_EQ_STR(v.analyse_label, "Analyse again");
+    CHECK_EQ_STR(v.tolerance_verdict, "Within tolerance");
+    CHECK_EQ_STR(v.iterations_text, "37 iterations, stopped: within tolerance");
+    CHECK(v.will_render_track && !v.apply_note.empty());
+    CHECK_EQ_STR(v.eq_title.substr(0, 10), "EQ preview");   // the render holds the bells: not added
 
-    api::RebuildProposal ok = api::testing::fake_rebuild_proposal();
-    ok.predicted.measure.harsh_index_db = 0.5;
-    r.outcome = proposal_outcome(ok);
+    // Outside tolerance: the verdict and a warning, and Apply stays enabled (owner, 2026-12-15).
+    api::RebuildProposal out = api::testing::fake_rebuild_proposal();
+    out.predicted.measure.curve.db[500] -= 4.0;   // 4 dB under the target at one fine point
+    out.predicted.measure.band_db[3] = -5.0;      // and presence beyond its meter limit
+    out.predicted.stop = api::RebuildStop::PrecisionExhausted;
+    r.outcome = proposal_outcome(out);
     run(m, r);
-    CHECK(m.view().state == State::ResultMatched);
-    CHECK_EQ_STR(m.view().status, "Matched: every region within tolerance. The reference is approximate.");
+    v = m.view();
+    CHECK(v.state == State::ResultPartly && !v.within_tolerance && v.can_apply);
+    CHECK(v.tolerance_verdict.rfind("Outside tolerance: fine residual", 0) == 0);
+    CHECK(v.tolerance_verdict.find("Apply is still available") != std::string::npos);
+    CHECK(v.status.rfind("Outside tolerance: fine residual", 0) == 0);
+    CHECK_EQ_STR(v.iterations_text, "37 iterations, stopped: precision exhausted");
+    CHECK(v.meters[3].verdict == Verdict::Beyond);
 
-    api::RebuildProposal none = ok;
+    api::RebuildProposal none = api::testing::fake_rebuild_proposal();
     none.corrective_eq.clear();
     none.layers.clear();
+    none.render = api::RebuildRender{};
     r.outcome = proposal_outcome(none);
     run(m, r);
     v = m.view();
     CHECK(v.state == State::ResultNoChange && !v.can_apply && v.can_analyse);
     CHECK_EQ_STR(v.status, "No change needed: the guitar bus is within tolerance of the reference.");
+    return 0;
+}
+
+int tolerance_is_chosen_before_analyse() {
+    RebuildModel m = ready_model();
+    CHECK(m.view().tolerance_db == 1.5 && m.view().tolerance_text == "1.50 dB");
+    m.set_tolerance(0.1);    // below the contract's range: refused
+    m.set_tolerance(7.0);    // above it
+    CHECK(m.tolerance_db() == 1.5);
+    m.set_tolerance(3.0);
+    RebuildRequest req;
+    CHECK(m.make_request(req) && req.tolerance_db == 3.0);
+    FakeRebuildRunner r;
+    api::RebuildProposal p = api::testing::fake_rebuild_proposal();
+    p.tolerance_db = 3.0;
+    r.outcome = proposal_outcome(p);
+    run(m, r);
+    CHECK(m.view().has_result);
+    m.set_tolerance(2.0);    // the result was made against another tolerance
+    CHECK(!m.view().has_result);
+    CHECK(m.view().can_set_tolerance);
     return 0;
 }
 
@@ -202,7 +235,7 @@ int apply_undo_stale_recording() {
     m2.on_applied();
     CHECK(m2.request_undo(true));
     m2.on_undone();
-    CHECK(m2.view().state == State::ResultPartly && m2.view().can_apply);
+    CHECK(m2.view().state == State::ResultMatched && m2.view().can_apply);
 
     RebuildModel m3 = ready_model();
     run(m3, r);
@@ -252,6 +285,7 @@ int main() {
     if (int rc = analysing_and_cancel()) return rc;
     if (int rc = failures()) return rc;
     if (int rc = results()) return rc;
+    if (int rc = tolerance_is_chosen_before_analyse()) return rc;
     if (int rc = apply_undo_stale_recording()) return rc;
     if (int rc = a_change_clears_the_result()) return rc;
     if (int rc = analyser_missing()) return rc;

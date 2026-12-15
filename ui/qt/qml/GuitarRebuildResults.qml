@@ -17,6 +17,35 @@ Column {
     spacing: Theme.space2
     objectName: "guitarRebuildResults"
 
+    // --- the verdict: within or outside the tolerance; Apply is never disabled by it ---
+    Rectangle {
+        objectName: "guitarVerdict"
+        width: parent.width
+        height: verdictText.implicitHeight + 2 * Theme.space2
+        radius: Theme.radiusSmall
+        color: Theme.raised
+        border.color: res.v.withinTolerance ? Theme.toneWithin : Theme.caution
+        Text {
+            id: verdictText
+            anchors { fill: parent; margins: Theme.space2 }
+            wrapMode: Text.Wrap
+            text: res.v.toleranceVerdict + "   " + res.v.iterationsText
+            color: res.ink
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+            Accessible.role: Accessible.StaticText
+            Accessible.name: text
+        }
+    }
+    Text {
+        visible: res.v.applyNote.length > 0
+        objectName: "guitarApplyNote"
+        width: parent.width
+        wrapMode: Text.Wrap
+        text: res.v.applyNote
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+    }
+
     // --- the band curve: one line per series over the point list ---
     Text {
         text: res.lb.curve
@@ -71,7 +100,7 @@ Column {
         }
         Text {
             anchors { right: parent.right; top: parent.top; margins: Theme.space1 }
-            text: res.lb.legendNow + " / " + res.lb.legendTarget + " / " + res.v.curve.length + " pts"
+            text: res.lb.legendNow + " / " + res.lb.legendTarget + " / " + res.lb.legendRemaining
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }

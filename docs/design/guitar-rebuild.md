@@ -1,6 +1,7 @@
 # Guitar Rebuild window - visual and behaviour spec (ADR-0379, plan S4)
 
-Plan: `planning/plans/guitar-spectral-rebuild.md` (sections 1, 2, 6). Decision:
+Schema `sonora.guitar_rebuild/2` (fine curves, closed loop, rendered track; ADR-0379
+sections 5 and 6). Plan: `planning/plans/guitar-spectral-rebuild.md` (sections 1, 2, 6). Decision:
 `brain/decisions/ADR-0379-guitar-rebuild-proposed-chain.md`. Proposal type:
 `contracts/api/include/sonora/api/guitar_rebuild.h` (schema
 `sonora.guitar_rebuild/1`). Apply goes through `mix.plan.apply` (ADR-0307).
@@ -114,7 +115,8 @@ body, handles 24 x 96, region readout 240 x 16, Suggest 96 x 24, Use region
 |---|---|---|
 | Label | 96 x 16 | `GUITAR BUS` (`kTextOverline`, `textSecondary`) |
 | Bus combo | 240 x 28 | lists the session buses; default is the bus the window was opened from (a track's insert menu opens with that track's bus); `raised`, `text`; no bus chosen: `Choose a bus` |
-| Analyse | 96 x 32 | primary (`kAccent`, `textOnAccent`); enabled per section 4 |
+| Tolerance | 24 + 56 + 24 x 24 | a stepper, `-` value `+`, chosen before Analyse (owner, 2026-12-15): 0.25 to 6.0 dB in 0.25 steps, default 1.5 (the contract's `kMin/kMax/kDefaultRebuildToleranceDb`); it is the limit of every region meter and of the fine curve, and it also sets the fizz limit (target + tolerance, replacing the 0 dB ceiling); changing it clears the result |
+| Analyse / Stop | 96 x 32 | primary (`kAccent`, `textOnAccent`); enabled per section 4; while a run goes it reads `Stop` and shows `iteration N` and the residual beside it |
 | Status line | 736 x 16 | `kTextSmall`; carries the state sentences of section 4 |
 
 The source is a bus (the guitar bus). Tracks are not listed in this slice; a
@@ -136,11 +138,15 @@ section 1 mentions "or tracks": that is a future choice, default off here
 | Legend | 256 x 16, right-aligned | `Yours now` / `Target (reference)` / `After chain` with the same marks |
 | Axis labels | 736 x 16 | region names below each column, `kTextCaption` |
 
-The curve is a line through six region values, not a per-bin spectrum. Each
-point is the loudness-normalised level of that region (ADR-0379 section 3).
-Before any proposal, the After series is absent and the legend says `After
-chain: after Analyse`. Hover over a point shows the region name, the Hz range
-and the three values in dB.
+Schema `sonora.guitar_rebuild/2` (ADR-0379 sections 5 and 6): the curve is the
+fine curve of `guitar_rebuild_curve.h` (1/96 octave or finer, 80 Hz to 10 kHz),
+drawn plainly as three lines on a log axis: yours (`current.curve`), the
+reference (`target.curve`) and what remains (target minus the render's
+`predicted.measure.curve`, the contract's residual; above zero = still under the
+target). Nothing elaborate: the window thins the grid to at most 512 points for
+drawing and never changes a value. The legend reads `Yours now / Target
+(reference) / Remaining difference`; before any proposal there is no curve.
+The six region meters below it stay the summary.
 
 Target points are clamped to +/-6 dB of the current level per region
 (ADR-0379 section 3); a point at the plot edge is drawn with an arrow and its
@@ -165,9 +171,20 @@ Verdict rule (on the **after** value; before Analyse the chip shows `-`):
 | Low, Body, Low-mid, Presence, Bite | abs(after - target) <= 1.5 dB | > 1.5 dB |
 | Fizz (ceiling) | after <= target | after > target (any amount) |
 
-Owner decision (2026-12-15): there is no intermediate zone. A band is WITHIN
-or BEYOND; the fizz ceiling is 0 dB over the target, not +3 dB. The contract
-needs no CLOSE value, and `toneClose` is not used in this window.
+Owner decisions (2026-12-15): there is no intermediate zone, a band is WITHIN or
+BEYOND, and `toneClose` is not used. The limit is the user's tolerance T (the
+proposal's `tolerance_db`), not a fixed 1.5 dB; it also sets the fizz limit:
+`after <= target + T` (the 0 dB ceiling is gone). The fizz row of the table
+above reads `after <= target + T` / `after > target + T`, and the other rows
+`abs(after - target) <= T` / `> T`. Mud and harsh keep the contract's +1.0 dB.
+
+The result as a whole has one verdict, the contract's `rebuild_within_tolerance`
+(fine residual 150 Hz to 5 kHz, fizz, mud, harsh, loudness, mono correlation):
+`Within tolerance`, or `Outside tolerance: <first miss>. Apply is still
+available.` with the stop reason and iteration count beside it (`37 iterations,
+stopped: within tolerance`; the others are `precision exhausted` and `band cap
+reached`). **Apply is never disabled by the verdict** (owner, 2026-12-15, "apply
+anyway"): outside tolerance the window warns clearly and offers Apply.
 
 Mud and harsh are not meters. They are index rows under the six meters: `Mud`
 and `Harsh`, each a value relative to the reference (dB) with its limit
@@ -246,11 +263,11 @@ range | unit | taper | size px at 1x | colour token. Ranges are the contract's
 | 6 | Use region | - (confirms S and E) | - | - | - | 96 x 24 | `kAccent` |
 | 7 | Guitar bus | bus id of the session | one of the session buses | enum | - | 240 x 28 | `raised`, `text` |
 | 8 | Analyse | runs `sonora-analyze guitar-rebuild` | enabled per section 4 | - | - | 96 x 32 | `kAccent`, `textOnAccent` |
-| 9 | Band curve | `band_db` of current and target (6 values each) | -6 to +6 dB shown; plot range -12 to +12 | dB | linear | 736 x 200 | `sunken`, `text`, `kAccent`, `toneWithin` |
+| 9 | Band curve | `current.curve`, `target.curve`, `predicted.measure.curve` (fine grid) | -6 to +6 dB shown; plot range -12 to +12 | dB | linear | 736 x 200 | `sunken`, `text`, `kAccent`, `toneWithin` |
 | 10 | Meter bar | after minus target, per region | -6 to +6 dB shown (tolerance +/-1.5) | dB | linear | min 240 x 10 | `sunken`, verdict token |
 | 11 | Verdict chip | verdict from section 2.5 | WITHIN / BEYOND | word | - | 72 x 20 | verdict token |
 | 12 | Mud index | predicted `measure.mud_index_db` minus `target.mud_index_db` (the reference) | limit +1.0 dB vs reference | dB | linear | row 24 | verdict token |
-| 13 | Harsh index | `harsh_index_db` (predicted, relative to reference) | limit +1.0 dB | dB | linear | row 24 | verdict token |
+| 13 | Harsh index | `predicted.measure.harsh_index_db` minus `target.harsh_index_db` | limit +1.0 dB | dB | linear | row 24 | verdict token |
 | 14 | EQ band rows | `corrective_eq[i]`: kind, `freq_hz`, `gain_db`, `q` | freq 20 to 20000 Hz; gain -12 to +12 dB; Q 0.1 to 10; up to 6 rows | Hz, dB, - | log for freq, linear others | 736 x 16 per row | `text`, `textSecondary` |
 | 15 | Layer card | `layers[i]` | up to 4 cards | - | - | 176 x 152 | `raised`, `borderSubtle` |
 | 16 | Layer name | `name` | 1 to 256 characters, no control byte | text | - | 176 x 20 | `text` |
@@ -293,9 +310,9 @@ shown after `:` when they give one.
 | Idle, no region | reference loaded, no region confirmed | `Mark 5 to 30 s where the guitar is exposed.` | dashed suggestion | handles, Suggest, Use region, bus |
 | Idle, no bus | no bus chosen | `Choose the guitar bus to analyse.` | bus combo marked | bus, reference controls |
 | Idle, ready | reference, region and bus present | `Ready. Analysis runs offline; no network.` | Analyse | Analyse, bus, reference controls |
-| Analysing | analysis running | `Analysing: step 2 of 4, measuring the guitar bus.` | step progress (section 5.4) | Cancel |
+| Analysing | analysis running | `Analysing: step 2 of 4, measuring the guitar bus.`, then once the closed loop reports `Analysing: iteration 7, residual 1.2 dB.` | step, iteration and residual (section 5.4) | Stop |
 | Result, matched | every meter WITHIN, mud and harsh WITHIN | `Matched: every region within tolerance. The reference is approximate.` | curve, meters, layers, notes | Apply, Cancel, Analyse |
-| Result, partly matched | at least one meter BEYOND, or an index BEYOND | `Partly matched: 2 regions beyond tolerance. The notes say what the chain cannot reach.` | red rows with notes | Apply, Cancel, Analyse |
+| Result, outside tolerance | `rebuild_within_tolerance` is false | `Outside tolerance: fine residual +2.3 dB at 3312 Hz. 2 rows beyond. Apply is still available; the notes say what the chain cannot reach.` | red rows with notes | Apply, Cancel, Analyse |
 | Result, no proposal needed | guitar bus already within tolerance everywhere | `No change needed: the guitar bus is within tolerance of the reference.` | curve, empty EQ and layers | Analyse, Cancel |
 | Refused while recording | a take is recording on the session | `Stop the recording first. Guitar Rebuild does not change the session while a take records.` | Apply disabled, result kept | Analyse, Cancel |
 | Stale session | the session changed after the analysis (`kMixPlanStale`) | `The session changed after the analysis. Nothing was applied. Analyse again.` | result greyed to `textSecondary`, no proposal kept | Analyse, Cancel |
@@ -343,8 +360,14 @@ itself is offline and is allowed during a recording; only Apply is refused.
   bus, solving the layers, rendering the prediction. The progress line reads
   `Analysing: step N of 4, <step>.`; no percentage, no ETA, no wall-clock
   reading (the step count is the only time signal).
-- Cancel stops the run; a cancelled analysis keeps nothing and writes nothing.
-- While analysing, only Cancel is enabled, and Escape cancels.
+- The match is offline and closed-loop (ADR-0379 sections 5 and 6): it renders
+  the guitar bus through a per-bin gain, measures, and repeats. From the first
+  pass the line reads `Analysing: iteration N, residual X dB.` (the iteration
+  count is the time signal; no percentage, no ETA). The result reports how it
+  ended (within tolerance, precision exhausted, band cap reached).
+- Stop (the Analyse button while a run goes, and Escape) stops the run; a
+  stopped analysis keeps nothing and writes nothing.
+- While analysing, only Stop is enabled.
 
 ### 5.5 Result and loudness
 
@@ -363,11 +386,20 @@ itself is offline and is allowed during a recording; only Apply is refused.
 
 ### 5.7 Apply and Undo
 
-- Apply sends one `mix.plan.apply` with the proposal's members: a corrective
-  AS EQ insert on the guitar bus; per layer an aux bus, a send at `send_db`,
-  an AS EQ band-pass (with notch when set), an AS Saturator at `drive_db`, and
-  an AS Imager only when `width_pct` is not 100 %. One undo group, named
-  `Guitar Rebuild`.
+- Apply sends one `mix.plan.apply` with the proposal's members. With a
+  rendered match (`render`): a new audio track named `render.track_name` that
+  plays the rendered file (AddTrack, the AddSource paired with its PlaceRegion
+  as ADR-0307's 2026-12-15 amendment requires, SetOutput to the guitar bus's
+  own output); the layers are fed from that track. The corrective bells are
+  then a preview (the render holds them), listed under `EQ preview` and not
+  added. Without a render: the corrective AS EQ inserts on the guitar bus
+  (several, 4 bells each). Per layer an aux bus, a send at `send_db`, an AS EQ
+  band-pass (with notch when set), an AS Saturator at `drive_db`, and an AS
+  Imager only when `width_pct` is not 100 %. One undo step; the engine names
+  the group (a plan carries no label).
+- The guitar bus is not muted by Apply: muting is SetBusMix, which is not
+  undoable, so one undo step could not restore it (open question 9). The window
+  says so beside the result: mute the bus or the guitar plays twice.
 - Apply writes the values shown. No value is changed on the way.
 - After Apply the window stays open in `Applied`. Undo runs the normal undo
   of the same step; the window's Undo button is enabled only while that step
@@ -473,7 +505,11 @@ word-for-word match.
 | Idle drop hint | Drop a reference audio file here, or choose a file. | Solte aqui um arquivo de áudio de referência, ou escolha um arquivo. |
 | Approximate note (always shown on the result) | The reference is a mix, so the target is approximate. | A referência é uma mixagem, então o alvo é aproximado. |
 | Matched | Matched: every region within tolerance. The reference is approximate. | Equilibrado: todas as regiões dentro da tolerância. A referência é aproximada. |
-| Partly matched | Partly matched: {n} regions beyond tolerance. The notes say what the chain cannot reach. | Parcial: {n} regiões fora da tolerância. As notas dizem o que a cadeia não alcança. |
+| Outside tolerance | Outside tolerance: {why}. {n} rows beyond. Apply is still available; the notes say what the chain cannot reach. | Fora da tolerância: {why}. {n} linhas fora. Aplicar continua disponível; as notas dizem o que a cadeia não alcança. |
+| Tolerance | Tolerance | Tolerância |
+| Stop reasons | within tolerance / precision exhausted / band cap reached | dentro da tolerância / precisão esgotada / limite de bandas atingido |
+| Iterations | {n} iterations, stopped: {why} | {n} iterações, parou: {why} |
+| Stop (button) | Stop | Parar |
 | Recording refused | Stop the recording first. Guitar Rebuild does not change the session while a take records. | Pare a gravação primeiro. O Guitar Rebuild não altera a sessão enquanto um take grava. |
 | Stale | The session changed after the analysis. Nothing was applied. Analyse again. | A sessão mudou depois da análise. Nada foi aplicado. Analise de novo. |
 | Applied | Applied as one undo step. Undo restores the guitar bus and its sends. | Aplicado em um passo de desfazer. Desfazer restaura o barramento de guitarra e seus envios. |
@@ -493,7 +529,8 @@ is never presented as a clean stem.
 | # | Question | Default taken here | Who decides |
 |---|---|---|---|
 | 1 | Tracks as a source, not only the bus? | Bus only in this slice; the insert menu opens with the track's bus. Plan wording "or tracks" is left for later. | architect |
-| 2 | Intermediate CLOSE zone | Dropped by the owner (2026-12-15): WITHIN or BEYOND only; fizz ceiling 0 dB over. | owner (decided) |
+| 2 | Intermediate CLOSE zone | Dropped by the owner (2026-12-15): WITHIN or BEYOND only; the limit is the user's tolerance, fizz target + tolerance. | owner (decided) |
+| 9 | Muting the guitar bus on Apply | Not done: SetBusMix is not undoable (`operations.h`), so Undo would leave it muted. The window warns. An undoable bus mute (or a plan that may carry one) is the architect's to decide. | architect |
 | 3 | Preview of the after chain (A/B) | No A/B in this slice; the after series of the curve and the `after` readout are the preview. Audition is a later item. | architect |
 | 4 | Mud index pairing for the readout (row 12) | predicted index minus reference index; the dsp-engineer confirms against `guitar_rebuild.h` field meanings. | dsp-engineer |
 | 5 | Undo of the Apply step | Window Undo is enabled only while the Apply step is the last one; otherwise the Edit-menu undo is used. | ui-engineer |

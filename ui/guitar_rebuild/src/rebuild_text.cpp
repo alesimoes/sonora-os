@@ -93,8 +93,9 @@ const Pair kTable[] = {
     {"Analysing: step {n} of 4, {step}.", "Analisando: passo {n} de 4, {step}."},
     {"Matched: every region within tolerance. The reference is approximate.",
      "Equilibrado: todas as regi\xC3\xB5""es dentro da toler\xC3\xA2ncia. A refer\xC3\xAAncia \xC3\xA9 aproximada."},
-    {"Partly matched: {n} regions beyond tolerance. The notes say what the chain cannot reach.",
-     "Parcial: {n} regi\xC3\xB5""es fora da toler\xC3\xA2ncia. As notas dizem o que a cadeia n\xC3\xA3o alcan\xC3\xA7"
+    {"Outside tolerance: {why}. {n} rows beyond. Apply is still available; the notes say what the chain cannot reach.",
+     "Fora da toler\xC3\xA2ncia: {why}. {n} linhas fora. Aplicar continua dispon\xC3\xADvel; as notas dizem o que a "
+     "cadeia n\xC3\xA3o alcan\xC3\xA7"
      "a."},
     {"No change needed: the guitar bus is within tolerance of the reference.",
      "Nenhuma mudan\xC3\xA7""a necess\xC3\xA1ria: o barramento de guitarra est\xC3\xA1 dentro da toler\xC3\xA2ncia "
@@ -127,6 +128,19 @@ const Pair kTable[] = {
     {"rendering the prediction", "renderizando a previs\xC3\xA3o"},
     {"Analysing: iteration {n}, residual {db} dB.", "Analisando: itera\xC3\xA7\xC3\xA3o {n}, res\xC3\xADduo {db} dB."},
     {"Stop", "Parar"},
+    {"Tolerance", "Toler\xC3\xA2ncia"},
+    {"within tolerance", "dentro da toler\xC3\xA2ncia"},
+    {"precision exhausted", "precis\xC3\xA3o esgotada"},
+    {"band cap reached", "limite de bandas atingido"},
+    {"{n} iterations, stopped: {why}", "{n} itera\xC3\xA7\xC3\xB5""es, parou: {why}"},
+    {"Within tolerance", "Dentro da toler\xC3\xA2ncia"},
+    {"Outside tolerance: {why}. Apply is still available.",
+     "Fora da toler\xC3\xA2ncia: {why}. Aplicar continua dispon\xC3\xADvel."},
+    {"EQ preview ({n} bands, not added: the render already holds them)",
+     "Pr\xC3\xA9-visualiza\xC3\xA7\xC3\xA3o do EQ ({n} bandas, n\xC3\xA3o adicionadas: a renderiza\xC3\xA7\xC3\xA3o j\xC3\xA1 as cont\xC3\xA9m)"},
+    {"Apply adds the rendered guitar as a new track. The guitar bus is not muted: mute it, or the guitar plays twice.",
+     "Aplicar adiciona a guitarra renderizada como uma nova faixa. O barramento de guitarra n\xC3\xA3o \xC3\xA9 silenciado: silencie-o, ou a guitarra toca duas vezes."},
+    {"Remaining difference", "Diferen\xC3\xA7""a restante"},
 };
 
 }  // namespace

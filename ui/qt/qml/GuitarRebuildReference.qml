@@ -226,11 +226,50 @@ Column {
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textBody }
         }
+        Row {  // the tolerance, chosen before Analyse (owner, 2026-12-15); it also sets the fizz limit
+            id: tolRow
+            objectName: "guitarTolerance"
+            anchors { left: busBox.right; leftMargin: Theme.space3; verticalCenter: parent.verticalCenter }
+            spacing: Theme.space1
+            Text {
+                anchors.verticalCenter: parent.verticalCenter
+                text: block.lb.tolerance
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.Bold; letterSpacing: 0.6 }
+            }
+            SButton {
+                objectName: "guitarToleranceDown"
+                width: 24; height: 24
+                text: "-"
+                available: block.v.canSetTolerance && block.v.toleranceDb > 0.25
+                Accessible.name: block.lb.tolerance + " -"
+                onClicked: if (available) block.gr.setTolerance(Math.max(0.25, block.v.toleranceDb - 0.25))
+            }
+            Text {
+                objectName: "guitarToleranceValue"
+                anchors.verticalCenter: parent.verticalCenter
+                width: 56
+                horizontalAlignment: Text.AlignHCenter
+                text: block.v.toleranceText
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
+                Accessible.role: Accessible.StaticText
+                Accessible.name: block.lb.tolerance + " " + text
+            }
+            SButton {
+                objectName: "guitarToleranceUp"
+                width: 24; height: 24
+                text: "+"
+                available: block.v.canSetTolerance && block.v.toleranceDb < 6.0
+                Accessible.name: block.lb.tolerance + " +"
+                onClicked: if (available) block.gr.setTolerance(Math.min(6.0, block.v.toleranceDb + 0.25))
+            }
+        }
         Text {  // the closed loop's pass and what is left
             visible: block.v.iteration > 0
             objectName: "guitarIteration"
             anchors { right: go.left; rightMargin: Theme.space2; verticalCenter: parent.verticalCenter }
-            text: block.v.residual
+            text: block.v.iteration + "  " + block.v.residual
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
         }

@@ -9,7 +9,15 @@
 // corrective bands; per layer an AddBus, an AddSend at `send_db` from the
 // guitar bus, an AS EQ (band-pass, plus a bell for the notch), an AS Saturator
 // at `drive_db` and, only when width is not 100 %, an AS Imager. The values are
-// the proposal's own, none is changed on the way. Nothing is half applied: a
+// the proposal's own, none is changed on the way.
+//
+// With a rendered match (proposal.render, ADR-0379 section 6) the members are
+// a new audio track playing the rendered file where the guitar bus plays (an
+// AddTrack, the AddSource paired with its PlaceRegion, a SetOutput) and the
+// layers are fed from that track; the corrective bells are not added, because
+// the render already holds them (they are a preview). The guitar bus itself is
+// left as it is: muting it is SetBusMix, which is not undoable, so the window
+// says so rather than let one undo step lie. Nothing is half applied: a
 // plugin the catalog lacks, a parameter it lacks, a band the AS EQ cannot hold
 // or a strip with too few free slots refuses the whole request, saying why.
 #pragma once
@@ -35,11 +43,14 @@ struct GuitarBus {
     std::vector<std::uint8_t> free_inserts;   // empty insert slots, in order
     std::vector<std::uint8_t> free_sends;     // empty send slots, in order
     std::vector<std::string> bus_names;       // every bus in the session
+    model::Id output = model::kMasterOutput;  // where the bus plays; the render track plays there too
+    // The rendered file (ADR-0379 section 6), read by the caller from the file
+    // itself: it must exist and open with these values.
+    std::uint64_t render_frames = 0;
+    std::uint16_t render_channels = 2;
 };
 
-// AS EQ bands: one high-pass, one low-pass, one low shelf, one high shelf,
-// four bells.
-inline constexpr std::size_t kEqBells = 4;
+
 
 bool build_rebuild_members(const api::RebuildProposal& p, const GuitarBus& bus, PluginResolver& resolver,
                            const std::function<model::Id()>& reserve_id, std::vector<model::Operation>& out,

@@ -21,6 +21,7 @@ struct RebuildRequest {
     std::string reference_path;
     double region_start_s = 0.0;
     double region_end_s = 0.0;
+    double tolerance_db = 1.5;   // the user's, kMin..kMaxRebuildToleranceDb
 };
 
 struct RunProgress {

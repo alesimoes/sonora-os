@@ -45,6 +45,10 @@ public:
 
     // ---- source (5.3) ----
     void set_bus(int index);
+    // The user's tolerance in dB, before Analyse (owner, 2026-12-15); refused
+    // outside the contract's range, and a change clears the result.
+    void set_tolerance(double db);
+    double tolerance_db() const { return tolerance_db_; }
     void set_analyser_available(bool available) { analyser_ = available; }
 
     // ---- analysis (5.4) ----
@@ -80,7 +84,10 @@ private:
     bool region_silent() const;
     std::string status(State s) const;
     void fill_result(View& v) const;
-    bool nothing_to_apply() const { return proposal_.corrective_eq.empty() && proposal_.layers.empty(); }
+    bool nothing_to_apply() const {
+        return proposal_.corrective_eq.empty() && proposal_.layers.empty() && !proposal_.render.rendered();
+    }
+    bool within_tolerance(std::string& why) const { return api::rebuild_within_tolerance(proposal_, why); }
     int beyond_count() const;
 
     Config config_;
@@ -90,6 +97,7 @@ private:
     double start_ = 0.0, end_s_ = 0.0;
     bool confirmed_ = false;
     int bus_ = -1;
+    double tolerance_db_ = api::kDefaultRebuildToleranceDb;
 
     bool running_ = false;
     int step_ = 0;
