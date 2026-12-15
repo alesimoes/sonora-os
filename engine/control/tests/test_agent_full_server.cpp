@@ -41,6 +41,12 @@ bool mentions(const std::string& text, const char* what) {
     return text.find(what) != std::string::npos;
 }
 
+// The engine's two NotImplemented answers: a catalogue id with no handler
+// (dispatch_result_text) and an interface-domain id it never runs.
+bool not_implemented(const std::string& text) {
+    return mentions(text, "not implemented") || mentions(text, "the engine does not run it");
+}
+
 std::string bare_begin(const std::string& token) {
     return "token\t" + token + "\nintent\tmix\nmode\tauto\njob\tgeneral";
 }
@@ -236,14 +242,13 @@ void track_delete_command_and_relay() {
                            "edit.move_range_up", "edit.move_range_down", "edit.copy_range_up",
                            "edit.copy_range_down"}) {
         r = agent.command(id, id, "", -1);
-        if (r != nullptr && !mentions(r->message, "not implemented")) {
+        if (r != nullptr && !not_implemented(r->message)) {
             std::fprintf(stderr, "%s answered %s\n", id, r->message.c_str());
         }
-        CHECK(r != nullptr && r->result != DispatchResult::Ok &&
-              mentions(r->message, "not implemented"));
+        CHECK(r != nullptr && r->result != DispatchResult::Ok && not_implemented(r->message));
     }
     r = agent.command("comp.new", "comp.new", "", 0);
-    CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, "not implemented"));
+    CHECK(r != nullptr && r->result != DispatchResult::Ok && not_implemented(r->message));
     CHECK(agent.read(staged) && staged.revision == before && staged.edit->tracks.size() == 1);
     CHECK(agent.ask(kCommandAgentRollback, encode_agent_session(agent.session)) != nullptr);
 
