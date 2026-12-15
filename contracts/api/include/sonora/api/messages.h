@@ -466,7 +466,12 @@ namespace sonora::api {
 //   members (`removed`); kAgentHeldFileActs are the agent acts held for the
 //   operator. A peer of another version is refused at Hello, so no begin
 //   crosses the change of default.
-constexpr uint32_t kProtocolVersion = 125;
+// 126 (ADR-0380 U2, parity with the interface command surface): the engine
+//   relays the agent's view, window, tool and selection commands to the
+//   interface as EventKind::InterfaceCommand (api/agent_ui_relay.h); the
+//   agent's document commands are staged in its job. A peer of 125 or lower
+//   would drop the event as unknown, so it is refused at Hello.
+constexpr uint32_t kProtocolVersion = 126;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
@@ -844,6 +849,10 @@ enum class EventKind : uint32_t {
     // count, `flags` an AgentState, `text` the summary or held refusal. The
     // latest stands; a client that attaches later is sent it.
     AgentState = 18,
+    // ADR-0380 U2 (protocol 126): a view, window, tool or selection command
+    // the agent asked for, relayed for the interface to run on its own
+    // registry (api/agent_ui_relay.h). Not standing.
+    InterfaceCommand = 19,
 };
 
 // EngineEvent::flags of a Consolidate.

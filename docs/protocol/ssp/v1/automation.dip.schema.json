@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/automation.dip.schema.json",
+  "title": "automation.dip",
+  "description": "Automation Dip: lower or raise the volume of every selected track across the range, relative to its automation (ADR-0363).",
+  "x-ssp-kind": "command",
+  "x-ssp-command": "automation.dip",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "argument": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 512,
+      "description": "Staged in this job's one undo step. Explicit targets as key=value words: tracks=trk:1,trk:2 regions=rgn:5 from=<frame> to=<frame> at=<frame> db=<dB> colour=<1-16> param=<lane> count=<n> channels=<1|2>, and name=<text> last (it takes the rest). See docs/protocol/ssp/mcp-server.md, Staged commands."
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

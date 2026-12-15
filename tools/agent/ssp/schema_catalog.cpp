@@ -127,6 +127,9 @@ bool SchemaCatalog::apply_coverage(const Value& coverage, std::string& error) {
         const std::string tool = text_of(e, "tool");
         if (tool.empty()) continue;
         for (ToolSpec& spec : specs_) {
+            // A "ui" tool (ui.command, sync.tracks; ADR-0380 U2) names many
+            // ids or relays its own: UiProvider runs it, never as a command.
+            if (spec.kind == "ui") continue;
             // Rows with an agent.* id are the session's own wire commands
             // (agent.begin, agent.measure, ...): their tools have providers
             // of their own and never run a catalogue command.

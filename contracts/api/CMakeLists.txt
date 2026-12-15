@@ -32,6 +32,7 @@ add_library(sonora_api STATIC
   src/agent_policy.cpp
   src/agent_command_wire.cpp
   src/agent_import_file_wire.cpp
+  src/agent_ui_relay.cpp
   src/about_wire.cpp
   src/loudness_monitor_wire.cpp
 )
@@ -295,6 +296,12 @@ add_test(NAME api_agent_full_default COMMAND test_api_agent_full_default)
 add_executable(test_api_agent_import_file tests/test_agent_import_file.cpp)
 target_link_libraries(test_api_agent_import_file PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_import_file COMMAND test_api_agent_import_file)
+
+# ADR-0380 E2/U2: the staged document commands, the relayed interface
+# commands and their wire event.
+add_executable(test_api_agent_parity tests/test_agent_parity.cpp)
+target_link_libraries(test_api_agent_parity PRIVATE sonora_api)
+add_test(NAME api_agent_parity COMMAND test_api_agent_parity)
 
 # ssp/1's public schemas against their examples and the policy (ADR-0337).
 # Test only: the schemas are JSON, read with common/json.

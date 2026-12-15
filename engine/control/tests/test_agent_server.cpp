@@ -102,7 +102,7 @@ void held_destructive_through_the_server() {
         return agent_request(kCommandAgentCommand, encode_agent_command(c));
     };
 
-    r = await(agent, in, agent.send(command("track.delete")));
+    r = await(agent, in, agent.send(command("track.commit")));
     CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, kAgentDestructive));
     r = await(agent, in, agent.send(command("transport.play")));
     CHECK(r != nullptr && r->result != DispatchResult::Ok &&
@@ -120,7 +120,7 @@ void held_destructive_through_the_server() {
     CHECK(wire::split_frames(bytes, frames, error));
     for (std::string& f : frames) agent.server().deliver(op, std::move(f));
     // Run, or refused by the key router itself: either way out of the hold.
-    CHECK(await_audit(agent, in, "track.delete", AgentVerdict::Staged));
+    CHECK(await_audit(agent, in, "track.commit", AgentVerdict::Staged));
 
     r = await(agent, in, agent.send(command("transport.stop")));
     CHECK(r != nullptr && !mentions(r->message, kAgentAwaitingReview));

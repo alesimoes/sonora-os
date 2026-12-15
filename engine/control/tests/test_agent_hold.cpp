@@ -38,10 +38,10 @@ void destructive_is_held_in_every_mode() {
         Job job{s};
         std::string text;
         CHECK(job.begin(mode, AgentProfile::Full, text));
-        CHECK(!job.run("track.delete", text) && mentions(text, kAgentDestructive));
+        CHECK(!job.run("track.commit", text) && mentions(text, kAgentDestructive));
         CHECK(host.ran.empty() && s.command_held());
         CHECK(s.state() == AgentState::AwaitingReview);
-        CHECK(audited(host, AgentVerdict::Staged, "track.delete", "track.delete"));
+        CHECK(audited(host, AgentVerdict::Staged, "track.commit", "track.commit"));
         // Nothing else moves while the operator decides.
         CHECK(!job.run("transport.play", text) && text == kAgentAwaitingReview);
         CHECK(!job.apply("bus.add", {model::Operation(verb_bus(live.current().next_id))}, text) &&
@@ -51,10 +51,10 @@ void destructive_is_held_in_every_mode() {
         // The agent never approves its own hold.
         CHECK(!job.simple(kCommandAgentApprove, text) && text == kAgentOperatorOnly);
         CHECK(job.simple(kCommandAgentApprove, text, kOperator));
-        CHECK(host.ran == std::vector<std::string>{"track.delete"});
+        CHECK(host.ran == std::vector<std::string>{"track.commit"});
         AgentCommandReply r;
         std::string why;
-        CHECK(decode_agent_command_reply(text, r, why) && r.message == "ran track.delete");
+        CHECK(decode_agent_command_reply(text, r, why) && r.message == "ran track.commit");
         CHECK(!s.command_held() && s.state() == AgentState::Running);
         // Once: approving again finds nothing held.
         CHECK(!job.simple(kCommandAgentApprove, text, kOperator) && mentions(text, kAgentNoSession));
@@ -70,12 +70,12 @@ void reject_drops_only_the_command() {
     Job job{s};
     std::string text;
     CHECK(job.begin(AgentMode::Auto, AgentProfile::Full, text));
-    CHECK(!job.run("edit.clear", text) && s.command_held());
+    CHECK(!job.run("edit.strip_silence", text) && s.command_held());
     CHECK(!job.simple(kCommandAgentReject, text) && text == kAgentOperatorOnly);
     CHECK(job.simple(kCommandAgentReject, text, kOperator));
     CHECK(host.ran.empty() && !s.command_held() && s.open());
     CHECK(s.state() == AgentState::Running);
-    CHECK(audited(host, AgentVerdict::Refused, "agent.reject", "edit.clear"));
+    CHECK(audited(host, AgentVerdict::Refused, "agent.reject", "edit.strip_silence"));
     CHECK(job.apply("bus.add", {model::Operation(verb_bus(live.current().next_id))}, text));
 }
 
@@ -88,7 +88,7 @@ void approval_rechecks_the_hold() {
     Job job{s};
     std::string text, error;
     CHECK(job.begin(AgentMode::Review, AgentProfile::Full, text));
-    CHECK(!job.run("track.delete", text) && s.command_held());
+    CHECK(!job.run("track.commit", text) && s.command_held());
 
     // A take started while it waited: refused, still held.
     host.recording_now = true;
@@ -107,9 +107,9 @@ void approval_rechecks_the_hold() {
     CHECK(audited(host, AgentVerdict::Refused, "agent.approve", kAgentStale));
 
     // A fresh hold on the document as it is now runs.
-    CHECK(!job.run("track.delete", text) && s.command_held());
+    CHECK(!job.run("track.commit", text) && s.command_held());
     CHECK(job.simple(kCommandAgentApprove, text, kOperator));
-    CHECK(host.ran == std::vector<std::string>{"track.delete"});
+    CHECK(host.ran == std::vector<std::string>{"track.commit"});
 }
 
 void measure_answers_later_and_lets_a_mix_commit() {

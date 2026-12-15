@@ -56,12 +56,13 @@ void held_rule() {
     CHECK(!agent_command_staged("session.import", "session.import_audio"));
     CHECK(!agent_command_held("source.import_file", "session.import_audio", false));
     CHECK(agent_command_held("session.import", "session.import_audio", false));
-    CHECK(agent_command_held("track.delete", "track.delete", false));   // until E2 stages it
+    CHECK(!agent_command_held("track.delete", "track.delete", false));   // E2 stages it
+    CHECK(agent_command_held("edit.strip_silence", "edit.strip_silence", false));   // not staged
     CHECK(!agent_command_held("mix.bounce", "mix.bounce", false));
     CHECK(agent_command_held("mix.bounce", "mix.bounce", true));
     CHECK(agent_command_held("session.trash.purge", "session.trash.purge", false));
-    // Not staged yet (ADR-0380 §2, plan slice E2): still held.
-    CHECK(agent_command_held("edit.clear", "edit.clear", false));
+    // Staged since plan slice E2: undo takes it back, so it is not held.
+    CHECK(!agent_command_held("edit.clear", "edit.clear", false));
     CHECK(!agent_command_held("transport.play", "transport.play", true));
 }
 

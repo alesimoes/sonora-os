@@ -142,14 +142,14 @@ void commands_by_profile_and_review() {
     AgentCommandReply r;
     std::string why;
     CHECK(decode_agent_command_reply(text, r, why) && r.message == "ran transport.play");
-    CHECK(!review.run("track.delete", text) && mentions(text, kAgentDestructive));
+    CHECK(!review.run("track.commit", text) && mentions(text, kAgentDestructive));
     CHECK(host.ran.size() == 1);
     CHECK(review.simple(kCommandAgentRollback, text));
 
     // ADR-0341 amended: Auto holds a destructive command as Review does.
     Job automatic{s};
     CHECK(automatic.begin(AgentMode::Auto, AgentProfile::Full, text));
-    CHECK(!automatic.run("track.delete", text) && mentions(text, kAgentDestructive));
+    CHECK(!automatic.run("track.commit", text) && mentions(text, kAgentDestructive));
     CHECK(s.command_held() && host.ran.back() == "transport.play");
 }
 

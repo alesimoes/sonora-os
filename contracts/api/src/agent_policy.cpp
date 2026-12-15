@@ -134,8 +134,13 @@ bool check_agent_command_target(const std::string& command, int32_t target, std:
     return true;
 }
 
+bool agent_command_relayed(const std::string& command) {
+    return listed(command, std::begin(kAgentUiCommands), std::end(kAgentUiCommands));
+}
+
 bool agent_command_mapped(const std::string& tool, const std::string& command) {
     if (tool == command) return true;
+    if (tool == kAgentUiCommandTool) return agent_command_relayed(command);
     for (const AgentCommandTool& t : kAgentCommandTools) {
         if (tool == t.tool && command == t.command) return true;
     }

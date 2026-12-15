@@ -39,6 +39,12 @@ std::string quote(const std::string& s) {
 const char* const kIdText =
     "An opaque id the engine issued (trk:12, bus:3, ins:12/2).";
 
+const char* const kStagedArgText =
+    "Staged in this job's one undo step. Explicit targets as key=value words: tracks=trk:1,trk:2 "
+    "regions=rgn:5 from=<frame> to=<frame> at=<frame> db=<dB> colour=<1-16> param=<lane> "
+    "count=<n> channels=<1|2>, and name=<text> last (it takes the rest). See "
+    "docs/protocol/ssp/mcp-server.md, Staged commands.";
+
 std::vector<std::string> effects_of(const std::string& command) {
     std::vector<std::string> ops;
     for (const OpEffect& e : kOpEffects) {
@@ -80,11 +86,15 @@ std::string schema_text(const CommandSpec& c) {
         s += "    \"target\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n"
              "      \"maxLength\": 64,\n      \"description\": " + quote(kIdText) + "\n    },\n";
     }
-    if (c.takes_argument) {
+    // ADR-0380 E2: a staged id takes its explicit targets in the argument,
+    // since the engine has no selection to read them from.
+    const bool staged = agent_command_staged(id, id);
+    if (c.takes_argument || staged) {
         s += "    \"argument\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n"
              "      \"maxLength\": 512,\n      \"description\": " +
-             quote("The command's argument, as its description says; omitted when it has a "
-                   "default.") +
+             quote(staged ? kStagedArgText
+                          : "The command's argument, as its description says; omitted when it "
+                            "has a default.") +
              "\n    },\n";
     }
     s += "    \"reason\": {\n      \"type\": \"string\",\n      \"minLength\": 1,\n"

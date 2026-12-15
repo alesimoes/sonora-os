@@ -91,10 +91,11 @@ inline constexpr const char* kAgentNeverOps[] = {
 };
 
 // Catalogue ids agent.command refuses in every profile: they stop the
-// agent's own engine or change the appliance, not the session.
+// agent's own engine. The device and rate commands left this list with
+// ADR-0380 (plan risk "Device/rate commands"): admitted in Full, refused
+// while recording as every command but Stop is.
 inline constexpr const char* kAgentNeverCommands[] = {
-    "app.quit", "engine.rate.switch", "audio.device.select", "audio.device.list",
-    "devices.set_master",
+    "app.quit",
 };
 
 // The one command agent.command runs while recording: it keeps the take
@@ -142,6 +143,8 @@ inline constexpr AgentHeldFileAct kAgentHeldFileActs[] = {
 inline constexpr const char* kAgentRemovingOps[] = {
     "RemoveTrack", "RemoveInsert", "RemoveSend", "RemoveBus", "RemoveRegion",
     "RemovePlaylist", "RemoveMarker",
+    // ADR-0380 E2: vca.delete, folder.dissolve and group.dissolve staged.
+    "RemoveVca", "RemoveFolder", "RemoveGroup",
 };
 
 // Model operations that can overwrite the material next to them: a region
@@ -165,6 +168,9 @@ inline constexpr AgentCommandTool kAgentCommandTools[] = {
     {"bounce.mix", "mix.bounce"},
     {"session.import", "session.import_audio"},   // ADR-0348
     {"source.import_file", "session.import_audio"},   // ADR-0380 §4, staged
+    // ADR-0380 T2: Sync Tracks opens on the interface, whose planner makes
+    // the SetPlaylistRegions; the agent cannot forge one region by region.
+    {"sync.tracks", "edit.sync_tracks"},
 };
 
 // ADR-0380 §2 and §4: the agent.command pairs the engine turns into model
@@ -175,7 +181,98 @@ inline constexpr AgentCommandTool kAgentCommandTools[] = {
 // commands of plan slice E2 join this table as they are staged. Append-only.
 inline constexpr AgentCommandTool kAgentStagedCommands[] = {
     {"source.import_file", "session.import_audio"},
+    // Plan slice E2a (engine/control/src/agent_cmd_tracks.cpp): tracks,
+    // playlists, VCAs, folders, groups, markers and strip toggles. The
+    // generated tool is the id itself; its targets are the tool's `target`
+    // or the argument's key=value words (docs/protocol/ssp/mcp-server.md).
+    {"track.new", "track.new"},
+    {"track.delete", "track.delete"},
+    {"track.duplicate", "track.duplicate"},
+    {"track.move_up", "track.move_up"},
+    {"track.move_down", "track.move_down"},
+    {"track.rename", "track.rename"},
+    {"track.colour", "track.colour"},
+    {"track.hpf.toggle", "track.hpf.toggle"},
+    {"track.lpf.toggle", "track.lpf.toggle"},
+    {"track.toggle_record_safe", "track.toggle_record_safe"},
+    {"track.toggle_track_punch", "track.toggle_track_punch"},
+    {"track.step_automation_mode", "track.step_automation_mode"},
+    {"track.playlist_new", "track.playlist_new"},
+    {"track.playlist_duplicate", "track.playlist_duplicate"},
+    {"track.playlist_choose", "track.playlist_choose"},
+    {"track.playlist_rename", "track.playlist_rename"},
+    {"track.playlist_delete_unused", "track.playlist_delete_unused"},
+    {"vca.new", "vca.new"},
+    {"vca.delete", "vca.delete"},
+    {"folder.new", "folder.new"},
+    {"folder.dissolve", "folder.dissolve"},
+    {"group.new", "group.new"},
+    {"group.dissolve", "group.dissolve"},
+    {"group.toggle_suspend", "group.toggle_suspend"},
+    {"marker.add", "marker.add"},
+    // Plan slice E2b (agent_cmd_regions.cpp, agent_cmd_edit.cpp): regions
+    // and clips named by id, ranges on named tracks, automation lanes.
+    {"region.rename", "region.rename"},
+    {"region.colour", "region.colour"},
+    {"clip.gain", "clip.gain"},
+    {"clip.gain_up", "clip.gain_up"},
+    {"clip.gain_down", "clip.gain_down"},
+    {"clip.gain_line_clear", "clip.gain_line_clear"},
+    {"clip.group", "clip.group"},
+    {"clip.ungroup", "clip.ungroup"},
+    {"edit.fades_remove", "edit.fades_remove"},
+    {"edit.fade_to_start", "edit.fade_to_start"},
+    {"edit.fade_to_end", "edit.fade_to_end"},
+    {"edit.clear", "edit.clear"},
+    {"edit.cut", "edit.cut"},
+    {"edit.delete_time", "edit.delete_time"},
+    {"edit.insert_time", "edit.insert_time"},
+    {"edit.separate_at_selection", "edit.separate_at_selection"},
+    {"edit.trim_start_to_insertion", "edit.trim_start_to_insertion"},
+    {"edit.trim_end_to_insertion", "edit.trim_end_to_insertion"},
+    {"automation.clear_lane", "automation.clear_lane"},
+    {"automation.clear_track", "automation.clear_track"},
+    {"automation.dip", "automation.dip"},
+    {"automation.dip.repeat", "automation.dip.repeat"},
 };
+
+// ADR-0380 U2: catalogue ids that change how the operator looks at the
+// session (views, tools, windows, the selection, the insert cursor), never
+// the document. agent.command relays each to the interface as an
+// EventKind::InterfaceCommand, which runs it on its own registry; the
+// "ui.command" tool names them, and the four selection ids keep their own
+// generated tools. Nothing is staged and no undo step is made. Append-only.
+inline constexpr const char* kAgentUiCommands[] = {
+    "automation.toggle_follows_edit", "comp.toggle_lanes", "comp.toggle_quick_swipe",
+    "edit.cursor_next_clip_boundary", "edit.cursor_prev_clip_boundary",
+    "edit.mode.grid", "edit.mode.next", "edit.mode.shuffle", "edit.mode.slip", "edit.mode.spot",
+    "focus.commands", "loudness.monitor.reset", "loudness.monitor.source", "marker.recall",
+    "nudge.value.next", "pitch.edit", "plugin.editor.close", "plugin.editor.open",
+    "plugin.graph.unwatch", "plugin.graph.watch",
+    "slot.browse", "slot.bypass", "slot.compare", "slot.editor", "slot.move_down",
+    "slot.move_up", "slot.next", "slot.previous", "slot.remove", "tempo.track",
+    "tool.grab", "tool.grab.object", "tool.grab.separation", "tool.grab.time",
+    "tool.mode.next", "tool.next", "tool.pencil", "tool.scrub", "tool.select", "tool.smart",
+    "tool.trim", "tool.trim.loop", "tool.trim.standard", "tool.trim.tce", "tool.zoom",
+    "track.height", "track.height_down", "track.height_fit", "track.height_up", "track.hide",
+    "track.show_all",
+    "window.bounce", "window.config_recall", "window.config_store", "window.configurations",
+    "window.event_list", "window.groups_list", "window.latency", "window.loops",
+    "window.memory_locations", "window.preferences", "window.session_trash",
+    "window.toggle_mix_edit", "window.tracks_list", "window.transport", "window.undo_history",
+    "zoom.fit_selection", "zoom.fit_session", "zoom.in", "zoom.out", "zoom.toggle",
+    "zoom.vertical_in", "zoom.vertical_out",
+    // These keep their own generated tools. The selection is the
+    // interface's; a lane's zoom is a view; the unused-audio dialog is the
+    // operator's (its removal, session.unused.remove, is a held act).
+    "track.select", "track.select_next", "track.select_previous", "edit.select_all",
+    "automation.lane_fit", "automation.lane_zoom_in", "automation.lane_zoom_out",
+    "session.remove_unused_audio",
+    // Sync Tracks' window (the sync.tracks tool, kAgentCommandTools).
+    "edit.sync_tracks",
+};
+// The tool that relays any kAgentUiCommands id.
+inline constexpr const char* kAgentUiCommandTool = "ui.command";
 
 enum class AgentLimit : uint32_t {
     TrackFader = 0,        // dB
@@ -259,6 +356,9 @@ bool agent_command_destructive(const std::string& command);
 bool agent_file_act_held(const std::string& command, bool overwrites_existing_file);
 // True when `tool` runs `command` as a kAgentStagedCommands row.
 bool agent_command_staged(const std::string& tool, const std::string& command);
+// True when `command` is in kAgentUiCommands: the engine relays it to the
+// interface instead of running or staging it.
+bool agent_command_relayed(const std::string& command);
 // ADR-0380: whether agent.command holds `command` for the operator's
 // agent.approve. Only a destructive command that is neither staged in the
 // job nor a kAgentHeldFileActs act writing over nothing; for an act of that
@@ -278,7 +378,8 @@ bool agent_op_destructive(const std::string& op);
 // engine's check, against its session.
 bool check_agent_command_target(const std::string& command, int32_t target, std::string& why);
 // True when `tool` may run `command`: a generated tool is the catalogue id
-// itself (ADR-0341 §4); any other pair must be in kAgentCommandTools.
+// itself (ADR-0341 §4); kAgentUiCommandTool runs any kAgentUiCommands id;
+// any other pair must be in kAgentCommandTools.
 bool agent_command_mapped(const std::string& tool, const std::string& command);
 
 // Whether agent.command may run `command` for `tool` now. Refused, in this

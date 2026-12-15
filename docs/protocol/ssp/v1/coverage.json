@@ -331,8 +331,7 @@
     {
       "id": "SetPlaylistRegions",
       "source": "op",
-      "excluded": "engine_only",
-      "why": "Sync Tracks' whole-playlist edit, built by its planner from an analysis (ADR-0353), never forged region by region."
+      "tool": "sync.tracks"
     },
     {
       "id": "SetRegionColour",
@@ -408,8 +407,7 @@
     {
       "id": "about.get",
       "source": "command",
-      "excluded": "system",
-      "why": "The engine's version and build, not session state."
+      "tool": "about.get"
     },
     {
       "id": "agent.apply",
@@ -509,14 +507,12 @@
     {
       "id": "audio.device.list",
       "source": "command",
-      "excluded": "system",
-      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+      "tool": "audio.device.list"
     },
     {
       "id": "audio.device.select",
       "source": "command",
-      "excluded": "system",
-      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+      "tool": "audio.device.select"
     },
     {
       "id": "audio.elastic",
@@ -526,68 +522,57 @@
     {
       "id": "automation.clear_lane",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty point list clears it)."
+      "tool": "automation.clear_lane"
     },
     {
       "id": "automation.clear_track",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven UI gesture; automation.edit takes an explicit lane and range (an empty point list clears it)."
+      "tool": "automation.clear_track"
     },
     {
       "id": "automation.dip",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+      "tool": "automation.dip"
     },
     {
       "id": "automation.dip.repeat",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+      "tool": "automation.dip.repeat"
     },
     {
       "id": "automation.lane_fit",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes the window an automation lane shows, not the session."
+      "tool": "automation.lane_fit"
     },
     {
       "id": "automation.lane_zoom_in",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes the window an automation lane shows, not the session."
+      "tool": "automation.lane_zoom_in"
     },
     {
       "id": "automation.lane_zoom_out",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes the window an automation lane shows, not the session."
+      "tool": "automation.lane_zoom_out"
     },
     {
       "id": "automation.snapshot",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+      "tool": "automation.snapshot"
     },
     {
       "id": "automation.thin",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+      "tool": "automation.thin"
     },
     {
       "id": "automation.toggle_follows_edit",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "automation.write_selection",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; automation.edit takes an explicit lane and range."
+      "tool": "automation.write_selection"
     },
     {
       "id": "binaural",
@@ -678,32 +663,27 @@
     {
       "id": "comp.toggle_lanes",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "comp.toggle_quick_swipe",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "devices.list",
       "source": "command",
-      "excluded": "system",
-      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+      "tool": "devices.list"
     },
     {
       "id": "devices.measure_latency",
       "source": "command",
-      "excluded": "system",
-      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+      "tool": "devices.measure_latency"
     },
     {
       "id": "devices.set_master",
       "source": "command",
-      "excluded": "system",
-      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+      "tool": "devices.set_master"
     },
     {
       "id": "edit.clear",
@@ -723,26 +703,22 @@
     {
       "id": "edit.copy_range_down",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+      "tool": "edit.copy_range_down"
     },
     {
       "id": "edit.copy_range_up",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+      "tool": "edit.copy_range_up"
     },
     {
       "id": "edit.cursor_next_clip_boundary",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.cursor_prev_clip_boundary",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.cut",
@@ -797,44 +773,37 @@
     {
       "id": "edit.mode.grid",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.mode.next",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.mode.shuffle",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.mode.slip",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.mode.spot",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "edit.move_range_down",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+      "tool": "edit.move_range_down"
     },
     {
       "id": "edit.move_range_up",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Selection-driven; edit.cut and edit.paste take the explicit tracks and range."
+      "tool": "edit.move_range_up"
     },
     {
       "id": "edit.paste",
@@ -849,8 +818,7 @@
     {
       "id": "edit.remove_unused_tracks",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Deletes tracks on the operator's command in the interface; the agent deletes tracks with track.delete."
+      "tool": "edit.remove_unused_tracks"
     },
     {
       "id": "edit.repeat",
@@ -860,8 +828,7 @@
     {
       "id": "edit.select_all",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The engine has no selection; tools take an explicit range and tracks."
+      "tool": "edit.select_all"
     },
     {
       "id": "edit.separate_at_selection",
@@ -881,8 +848,7 @@
     {
       "id": "edit.sync_tracks",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Opens a window of the interface; its Apply is one undoable edit."
+      "tool": "sync.tracks"
     },
     {
       "id": "edit.trim_end_to_insertion",
@@ -902,14 +868,12 @@
     {
       "id": "engine.rate.switch",
       "source": "command",
-      "excluded": "system",
-      "why": "Appliance state, not the session: the agent never changes the device or the rate."
+      "tool": "engine.rate.switch"
     },
     {
       "id": "focus.commands",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "folder.dissolve",
@@ -964,14 +928,12 @@
     {
       "id": "loudness.monitor.reset",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Chooses which strip the operator's loudness monitor shows, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "loudness.monitor.source",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Chooses which strip the operator's loudness monitor shows, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "marker.add",
@@ -981,8 +943,7 @@
     {
       "id": "marker.recall",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "meters.reset",
@@ -1044,14 +1005,12 @@
     {
       "id": "nudge.value.next",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "pitch.edit",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "plugin.block",
@@ -1061,14 +1020,12 @@
     {
       "id": "plugin.editor.close",
       "source": "command",
-      "excluded": "system",
-      "why": "A plugin's own window or graph display, not session state."
+      "tool": "ui.command"
     },
     {
       "id": "plugin.editor.open",
       "source": "command",
-      "excluded": "system",
-      "why": "A plugin's own window or graph display, not session state."
+      "tool": "ui.command"
     },
     {
       "id": "plugin.file.get",
@@ -1083,14 +1040,12 @@
     {
       "id": "plugin.graph.unwatch",
       "source": "command",
-      "excluded": "system",
-      "why": "A plugin's own window or graph display, not session state."
+      "tool": "ui.command"
     },
     {
       "id": "plugin.graph.watch",
       "source": "command",
-      "excluded": "system",
-      "why": "A plugin's own window or graph display, not session state."
+      "tool": "ui.command"
     },
     {
       "id": "plugin.rescan",
@@ -1200,98 +1155,82 @@
     {
       "id": "session.remove_unused_audio",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Opens a dialog of the interface; its action is the operator's confirmation."
+      "tool": "session.remove_unused_audio"
     },
     {
       "id": "session.trash.list",
       "source": "command",
-      "excluded": "system",
-      "why": "Lists the session trash for the operator's trash window, not session state."
+      "tool": "session.trash.list"
     },
     {
       "id": "session.trash.purge",
       "source": "command",
-      "excluded": "system",
-      "why": "Deletes trashed audio files for good on the operator's confirmation; the agent never deletes audio."
+      "tool": "session.trash.purge"
     },
     {
       "id": "session.trash.restore",
       "source": "command",
-      "excluded": "system",
-      "why": "Moves trashed audio files back on the operator's choice; the agent never moves audio files."
+      "tool": "session.trash.restore"
     },
     {
       "id": "session.unused.page",
       "source": "command",
-      "excluded": "system",
-      "why": "Reads which session audio files no reader uses; only the operator's dialog asks it."
+      "tool": "session.unused.page"
     },
     {
       "id": "session.unused.remove",
       "source": "command",
-      "excluded": "system",
-      "why": "Moves session audio files into the session trash on the operator's confirmation; the agent never removes audio."
+      "tool": "session.unused.remove"
     },
     {
       "id": "session.unused.scan",
       "source": "command",
-      "excluded": "system",
-      "why": "Reads which session audio files no reader uses; only the operator's dialog asks it."
+      "tool": "session.unused.scan"
     },
     {
       "id": "slot.browse",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.bypass",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.compare",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.editor",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.move_down",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.move_up",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.next",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.previous",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "slot.remove",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The insert cursor and its keys: how the operator works the Mix window."
+      "tool": "ui.command"
     },
     {
       "id": "surround",
@@ -1312,110 +1251,92 @@
     {
       "id": "tempo.redo",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The interface's own tempo history; the agent undoes with agent.rollback."
+      "tool": "tempo.redo"
     },
     {
       "id": "tempo.track",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tempo.undo",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The interface's own tempo history; the agent undoes with agent.rollback."
+      "tool": "tempo.undo"
     },
     {
       "id": "tool.grab",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.grab.object",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.grab.separation",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.grab.time",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.mode.next",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.next",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.pencil",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.scrub",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.select",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.smart",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.trim",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.trim.loop",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.trim.standard",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.trim.tce",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "tool.zoom",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.arm",
@@ -1470,32 +1391,27 @@
     {
       "id": "track.height",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.height_down",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.height_fit",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.height_up",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.hide",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.hpf.toggle",
@@ -1565,26 +1481,22 @@
     {
       "id": "track.select",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The engine has no selection; tools take an explicit range and tracks."
+      "tool": "track.select"
     },
     {
       "id": "track.select_next",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The engine has no selection; tools take an explicit range and tracks."
+      "tool": "track.select_next"
     },
     {
       "id": "track.select_previous",
       "source": "command",
-      "excluded": "view_only",
-      "why": "The engine has no selection; tools take an explicit range and tracks."
+      "tool": "track.select_previous"
     },
     {
       "id": "track.show_all",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "track.split_mono",
@@ -1669,14 +1581,12 @@
     {
       "id": "transport.playback_start",
       "source": "command",
-      "excluded": "system",
-      "why": "The phone listener's play (ADR-0361); the agent rolls with transport.play."
+      "tool": "transport.playback_start"
     },
     {
       "id": "transport.playback_stop",
       "source": "command",
-      "excluded": "system",
-      "why": "The phone listener's stop (ADR-0361); the agent stops with transport.stop."
+      "tool": "transport.playback_stop"
     },
     {
       "id": "transport.punch",
@@ -1797,68 +1707,57 @@
     {
       "id": "window.bounce",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.config_recall",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.config_store",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.configurations",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.event_list",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.groups_list",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.latency",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.loops",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.memory_locations",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.preferences",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.session_trash",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.step_sequencer",
@@ -1869,26 +1768,22 @@
     {
       "id": "window.toggle_mix_edit",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.tracks_list",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.transport",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "window.undo_history",
       "source": "command",
-      "excluded": "view_only",
-      "why": "A window or window layout of the interface."
+      "tool": "ui.command"
     },
     {
       "id": "wire::CommandRequest",
@@ -1921,44 +1816,37 @@
     {
       "id": "zoom.fit_selection",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "zoom.fit_session",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "zoom.in",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "zoom.out",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "zoom.toggle",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "zoom.vertical_in",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     },
     {
       "id": "zoom.vertical_out",
       "source": "command",
-      "excluded": "view_only",
-      "why": "Changes how the operator looks at the session, not the session."
+      "tool": "ui.command"
     }
   ]
 }

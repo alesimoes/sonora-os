@@ -30,7 +30,7 @@ static int failures = 0;
 namespace {
 
 void version_and_defaults() {
-    CHECK(kProtocolVersion == 125);
+    CHECK(kProtocolVersion == 126);
     const TrackFilters d;
     CHECK(!d.hp.enabled && d.hp.freq_hz == 80.0f && d.hp.slope_db == 12);
     CHECK(!d.lp.enabled && d.lp.freq_hz == 12000.0f && d.lp.slope_db == 12);

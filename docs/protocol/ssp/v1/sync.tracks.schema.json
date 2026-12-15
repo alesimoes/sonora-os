@@ -1,0 +1,30 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/sync.tracks.schema.json",
+  "title": "sync.tracks",
+  "description": "Open Sync Tracks on the interface: it aligns every track to the reference in time with its own analysis, and its Apply is one undoable edit (SetPlaylistRegions) the operator confirms. The agent never forges that edit region by region.",
+  "x-ssp-kind": "ui",
+  "x-ssp-runs": "edit.sync_tracks",
+  "x-ssp-effects": [
+    "SetPlaylistRegions"
+  ],
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200,
+      "description": "One line: why. Goes to the audit."
+    }
+  },
+  "required": [
+    "reason"
+  ],
+  "additionalProperties": false
+}

@@ -187,7 +187,7 @@ FakeAgentSession::Config config() {
     FakeAgentSession::Config c;
     c.token = kToken;
     c.commands = {{"transport.play", "playing"}, {"transport.stop", "stopped"},
-                  {"app.save_as", "saved"}, {"track.delete", "deleted"}};
+                  {"app.save_as", "saved"}, {"track.commit", "committed"}};
     c.full_allowed = true;   // the panel's token
     return c;
 }
@@ -303,7 +303,7 @@ void review_queues_destructive_commands() {
     CHECK(job.operator_says(kCommandAgentReject, text) && fake.state() == AgentState::Running);
     CHECK(job.run("transport.play", text));
     // A destructive id under a harmless tool is refused, never run or held.
-    CHECK(!job.run_as("transport.play", "track.delete", text) && mentions(text, kAgentPolicy));
+    CHECK(!job.run_as("transport.play", "track.commit", text) && mentions(text, kAgentPolicy));
     CHECK(fake.state() == AgentState::Running);
     CHECK(!job.run_as("session.save_as", "app.save_as", text) &&
           mentions(text, kAgentDestructive));
@@ -321,12 +321,12 @@ void auto_holds_destructive_until_approved() {
     std::string text, why;
     CHECK(job.begin(kFull, AgentMode::Auto, text));
     CHECK(job.run("transport.play", text) && fake.ran().size() == 1);
-    CHECK(!job.run_on("track.delete", 0, text) && mentions(text, kAgentDestructive) &&
-          mentions(text, "track.delete"));
+    CHECK(!job.run_on("track.commit", 0, text) && mentions(text, kAgentDestructive) &&
+          mentions(text, "track.commit"));
     CHECK(fake.state() == AgentState::AwaitingReview);
     AgentAudit held;
     CHECK(agent_audit_from_event(fake.events()[fake.events().size() - 2], held, why) &&
-          held.verdict == AgentVerdict::Staged && held.op == "track.delete");
+          held.verdict == AgentVerdict::Staged && held.op == "track.commit");
     CHECK(fake.ran().size() == 1);
     // Nothing else runs while it waits, and the agent cannot approve it.
     CHECK(!job.run("transport.stop", text) && text == kAgentAwaitingReview);
@@ -338,11 +338,11 @@ void auto_holds_destructive_until_approved() {
     CHECK(fake.ran().size() == 1);
     CHECK(job.operator_says(kCommandAgentApprove, text));
     AgentCommandReply r;
-    CHECK(decode_agent_command_reply(text, r, why) && r.message == "deleted");
-    CHECK(fake.ran().size() == 2 && fake.ran()[1].command == "track.delete");
+    CHECK(decode_agent_command_reply(text, r, why) && r.message == "committed");
+    CHECK(fake.ran().size() == 2 && fake.ran()[1].command == "track.commit");
     AgentAudit ran;
     CHECK(agent_audit_from_event(fake.events()[fake.events().size() - 2], ran, why) &&
-          ran.verdict == AgentVerdict::Ran && ran.op == "track.delete");
+          ran.verdict == AgentVerdict::Ran && ran.op == "track.commit");
     CHECK(fake.state() == AgentState::Running);
     CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentNoSession));
     CHECK(fake.ran().size() == 2);
@@ -358,7 +358,7 @@ void approval_rechecks_the_hold() {
     Job job{fake};
     std::string text, why;
     CHECK(job.begin(kFull, AgentMode::Auto, text));
-    CHECK(!job.run_on("track.delete", 0, text) && mentions(text, kAgentDestructive));
+    CHECK(!job.run_on("track.commit", 0, text) && mentions(text, kAgentDestructive));
     fake.set_recording(true);
     CHECK(!job.operator_says(kCommandAgentApprove, text) && mentions(text, kAgentRecording));
     AgentAudit refused;
@@ -367,7 +367,7 @@ void approval_rechecks_the_hold() {
     CHECK(fake.state() == AgentState::AwaitingReview && fake.ran().empty());
     fake.set_recording(false);
     CHECK(job.operator_says(kCommandAgentApprove, text));
-    CHECK(fake.ran().size() == 1 && fake.ran()[0].command == "track.delete");
+    CHECK(fake.ran().size() == 1 && fake.ran()[0].command == "track.commit");
     CHECK(!job.operator_says(kCommandAgentApprove, text) && fake.ran().size() == 1);
 
     // Stale: the operator edits while it waits; approve refuses and drops it.
