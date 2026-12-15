@@ -367,14 +367,14 @@ registered. Slice "-" = works once Full is the default (E0).
 | `session.unused.remove` | command | generated command tool session.unused.remove | Full | T2 |
 | `session.unused.scan` | command | generated command tool session.unused.scan | Full | T2 |
 | `slot.browse` | command | ui.command (relayed to the interface) | Full | T2/U2 |
-| `slot.bypass` | command | ui.command (relayed to the interface) | Full | T2/U2 |
-| `slot.compare` | command | ui.command (relayed to the interface) | Full | T2/U2 |
+| `slot.bypass` | command | excluded (system): edits the insert outside the job; insert.* tools stage it | - | review |
+| `slot.compare` | command | excluded (system): edits the insert outside the job; insert.* tools stage it | - | review |
 | `slot.editor` | command | ui.command (relayed to the interface) | Full | T2/U2 |
-| `slot.move_down` | command | ui.command (relayed to the interface) | Full | T2/U2 |
-| `slot.move_up` | command | ui.command (relayed to the interface) | Full | T2/U2 |
+| `slot.move_down` | command | excluded (system): edits the insert outside the job; insert.* tools stage it | - | review |
+| `slot.move_up` | command | excluded (system): edits the insert outside the job; insert.* tools stage it | - | review |
 | `slot.next` | command | ui.command (relayed to the interface) | Full | T2/U2 |
 | `slot.previous` | command | ui.command (relayed to the interface) | Full | T2/U2 |
-| `slot.remove` | command | ui.command (relayed to the interface) | Full | T2/U2 |
+| `slot.remove` | command | excluded (system): edits the insert outside the job; insert.* tools stage it | - | review |
 | `surround` | guard | none: EXCLUDED - feature does not exist in Sonora | - | - |
 | `sync.ltc.set` | command | sync.ltc.set | Full | - |
 | `tempo.edit` | command | tempo.edit | Full | E2 |

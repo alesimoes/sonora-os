@@ -86,7 +86,15 @@ first asked for an in-app grant, then decided against any consent mechanism.
      (`api/agent_ui_relay.h`) and each interface runs the id on its own
      registry, queued after the poll. They change no document state, so
      they make no undo step. The `ui.command` tool carries any of them;
-     the wire decoder and the interface both refuse any other id.
+     the wire decoder and the interface both refuse any other id. The
+     insert-cursor ids that edit the chain (slot.remove, slot.bypass,
+     slot.move_up, slot.move_down, slot.compare) are not relayed: run by
+     the interface they would change the live document outside the job's
+     undo step and Removed list. agent.command refuses them
+     (`kAgentInterfaceDocumentCommands`); the agent stages the same edits
+     by insert id through insert.remove/bypass/move/set_params. A cleared
+     automation range (an EditAutomation that drops points) is listed
+     under Removed.
      Protocol 126 (a pre-126 interface would drop the event as unknown).
    - *T2*: every catalogue id but the carriers, `agent.approve/reject`,
      `app.quit` and `window.step_sequencer` has a tool. The device and rate

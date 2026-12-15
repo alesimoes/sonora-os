@@ -249,8 +249,7 @@ inline constexpr const char* kAgentUiCommands[] = {
     "focus.commands", "loudness.monitor.reset", "loudness.monitor.source", "marker.recall",
     "nudge.value.next", "pitch.edit", "plugin.editor.close", "plugin.editor.open",
     "plugin.graph.unwatch", "plugin.graph.watch",
-    "slot.browse", "slot.bypass", "slot.compare", "slot.editor", "slot.move_down",
-    "slot.move_up", "slot.next", "slot.previous", "slot.remove", "tempo.track",
+    "slot.browse", "slot.editor", "slot.next", "slot.previous", "tempo.track",
     "tool.grab", "tool.grab.object", "tool.grab.separation", "tool.grab.time",
     "tool.mode.next", "tool.next", "tool.pencil", "tool.scrub", "tool.select", "tool.smart",
     "tool.trim", "tool.trim.loop", "tool.trim.standard", "tool.trim.tce", "tool.zoom",
@@ -270,6 +269,14 @@ inline constexpr const char* kAgentUiCommands[] = {
     "session.remove_unused_audio",
     // Sync Tracks' window (the sync.tracks tool, kAgentCommandTools).
     "edit.sync_tracks",
+};
+// Catalogue ids the interface runs on the document at its insert cursor:
+// relayed, they would edit the live session outside the job's undo step and
+// its Removed list. agent.command refuses them in every profile; the agent
+// stages the same edits by insert id through insert.remove, insert.bypass,
+// insert.move and insert.set_params. None may be in kAgentUiCommands.
+inline constexpr const char* kAgentInterfaceDocumentCommands[] = {
+    "slot.remove", "slot.bypass", "slot.move_up", "slot.move_down", "slot.compare",
 };
 // The tool that relays any kAgentUiCommands id.
 inline constexpr const char* kAgentUiCommandTool = "ui.command";

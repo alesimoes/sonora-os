@@ -6,6 +6,7 @@
 // and rate commands run in Full but not while recording.
 #include <cstdio>
 #include <iterator>
+#include <set>
 #include <string>
 
 #include "sonora/api/agent_policy.h"
@@ -61,7 +62,8 @@ void relayed_commands_edit_nothing() {
         CHECK(agent_command_relayed(id));
         CHECK(agent_command_mapped(kAgentUiCommandTool, id));
     }
-    CHECK(n >= 80);
+    // 77 since the five insert-chain edits left the relay (ADR-0380 review).
+    CHECK(n >= 77);
     // The relay tool never carries a document command.
     CHECK(!agent_command_mapped(kAgentUiCommandTool, "track.delete"));
     CHECK(!agent_command_mapped(kAgentUiCommandTool, "transport.play"));
@@ -75,6 +77,30 @@ void relayed_commands_edit_nothing() {
                                "zoom.in", false, why) &&
           mentions(why, kAgentPolicy));
     CHECK(agent_command_mapped("sync.tracks", "edit.sync_tracks"));
+}
+
+// ADR-0380 review: a relayed id runs on the interface's live document, so
+// none may be one the job stages, holds, deletes with, or that the
+// interface runs as a document edit (kAgentInterfaceDocumentCommands).
+void no_relayed_command_edits_the_document() {
+    std::set<std::string> edits;
+    for (const char* id : kAgentInterfaceDocumentCommands) edits.insert(id);
+    for (const char* id : kAgentDestructiveCommands) edits.insert(id);
+    for (const AgentCommandTool& t : kAgentStagedCommands) edits.insert(t.command);
+    for (const AgentHeldFileAct& a : kAgentHeldFileActs) edits.insert(a.command);
+    for (const char* id : kAgentUiCommands) {
+        if (edits.count(id) != 0) std::fprintf(stderr, "relayed but edits the document: %s\n", id);
+        CHECK(edits.count(id) == 0);
+    }
+    for (const char* id : kAgentInterfaceDocumentCommands) {
+        CHECK(find_command(id) != nullptr);
+        CHECK(!agent_command_relayed(id));
+        std::string why;
+        for (const char* tool : {id, kAgentUiCommandTool}) {
+            CHECK(!check_agent_command(AgentProfile::Full, AgentMode::Auto, tool, id, false, why) &&
+                  mentions(why, kAgentPolicy) && mentions(why, "insert.remove"));
+        }
+    }
 }
 
 void devices_run_in_full() {
@@ -121,6 +147,7 @@ void relay_event_round_trips() {
 int main() {
     staged_commands_are_not_held();
     relayed_commands_edit_nothing();
+    no_relayed_command_edits_the_document();
     devices_run_in_full();
     relay_event_round_trips();
     if (failures != 0) return 1;

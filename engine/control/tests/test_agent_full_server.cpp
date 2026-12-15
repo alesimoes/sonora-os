@@ -12,6 +12,7 @@
 #include <thread>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_policy.h"
 #include "sonora/api/agent_ui_relay.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_in_process.h"
@@ -35,6 +36,10 @@ using namespace sonora;
 using namespace sonora::api;
 
 const std::string kToken = "0123456789abcdef0123456789abcdef";
+
+bool mentions(const std::string& text, const char* what) {
+    return text.find(what) != std::string::npos;
+}
 
 std::string bare_begin(const std::string& token) {
     return "token\t" + token + "\nintent\tmix\nmode\tauto\njob\tgeneral";
@@ -213,6 +218,33 @@ void track_delete_command_and_relay() {
         }
     }
     CHECK(relayed);
+    // The interface's insert-chain edits are refused, never relayed.
+    for (const char* id : {"slot.remove", "slot.bypass", "slot.move_up", "slot.move_down",
+                           "slot.compare"}) {
+        r = agent.command("ui.command", id, "", 0);
+        CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, kAgentPolicy));
+        r = agent.command(id, id, "", 0);
+        CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, kAgentPolicy));
+    }
+    // ADR-0380 §8: the edit controller's commands (copy/paste, comping,
+    // clip loop, snapshot/thin, range move/copy) are not staged yet; each
+    // answers NotImplemented and the staged copy does not move.
+    const uint64_t before = staged.revision;
+    for (const char* id : {"edit.copy", "edit.paste", "edit.duplicate", "edit.repeat",
+                           "comp.copy_to_main", "clip.loop", "automation.snapshot",
+                           "automation.thin", "automation.write_selection",
+                           "edit.move_range_up", "edit.move_range_down", "edit.copy_range_up",
+                           "edit.copy_range_down"}) {
+        r = agent.command(id, id, "", -1);
+        if (r != nullptr && !mentions(r->message, "not implemented")) {
+            std::fprintf(stderr, "%s answered %s\n", id, r->message.c_str());
+        }
+        CHECK(r != nullptr && r->result != DispatchResult::Ok &&
+              mentions(r->message, "not implemented"));
+    }
+    r = agent.command("comp.new", "comp.new", "", 0);
+    CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, "not implemented"));
+    CHECK(agent.read(staged) && staged.revision == before && staged.edit->tracks.size() == 1);
     CHECK(agent.ask(kCommandAgentRollback, encode_agent_session(agent.session)) != nullptr);
 
     ModelRequest undo;

@@ -1195,12 +1195,14 @@
     {
       "id": "slot.bypass",
       "source": "command",
-      "tool": "ui.command"
+      "excluded": "system",
+      "why": "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."
     },
     {
       "id": "slot.compare",
       "source": "command",
-      "tool": "ui.command"
+      "excluded": "system",
+      "why": "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."
     },
     {
       "id": "slot.editor",
@@ -1210,12 +1212,14 @@
     {
       "id": "slot.move_down",
       "source": "command",
-      "tool": "ui.command"
+      "excluded": "system",
+      "why": "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."
     },
     {
       "id": "slot.move_up",
       "source": "command",
-      "tool": "ui.command"
+      "excluded": "system",
+      "why": "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."
     },
     {
       "id": "slot.next",
@@ -1230,7 +1234,8 @@
     {
       "id": "slot.remove",
       "source": "command",
-      "tool": "ui.command"
+      "excluded": "system",
+      "why": "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."
     },
     {
       "id": "surround",

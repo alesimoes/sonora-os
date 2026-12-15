@@ -42,6 +42,17 @@ inline constexpr Exclusion kCommandExclusions[] = {
      "Applies the assistant's plan on the operator's approval; the agent stages its own writes."},
     {"mix.refx.register", "engine_only",
      "Carrier of analyze.reference_fx's numbers; that tool registers the style through it."},
+    // ADR-0380 review: kAgentInterfaceDocumentCommands, refused by agent.command.
+    {"slot.bypass", "system",
+     "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."},
+    {"slot.compare", "system",
+     "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."},
+    {"slot.move_down", "system",
+     "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."},
+    {"slot.move_up", "system",
+     "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."},
+    {"slot.remove", "system",
+     "Edits the insert at the interface's cursor, outside the job; the agent stages it by insert id with insert.remove, insert.bypass, insert.move or insert.set_params."},
 };
 
 // Catalogue ids a hand-written schema already serves.
@@ -94,14 +105,9 @@ inline constexpr Alias kCommandAliases[] = {
     {"plugin.graph.unwatch", "ui.command"},
     {"plugin.graph.watch", "ui.command"},
     {"slot.browse", "ui.command"},
-    {"slot.bypass", "ui.command"},
-    {"slot.compare", "ui.command"},
     {"slot.editor", "ui.command"},
-    {"slot.move_down", "ui.command"},
-    {"slot.move_up", "ui.command"},
     {"slot.next", "ui.command"},
     {"slot.previous", "ui.command"},
-    {"slot.remove", "ui.command"},
     {"tempo.track", "ui.command"},
     {"tool.grab", "ui.command"},
     {"tool.grab.object", "ui.command"},

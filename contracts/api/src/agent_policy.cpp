@@ -159,6 +159,13 @@ bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string
               " is not an agent command in any profile";
         return false;
     }
+    if (listed(command, std::begin(kAgentInterfaceDocumentCommands),
+               std::end(kAgentInterfaceDocumentCommands))) {
+        why = std::string(kAgentPolicy) + ": " + command +
+              " edits the insert at the interface's cursor, outside the job; stage it by insert "
+              "id with insert.remove, insert.bypass, insert.move or insert.set_params";
+        return false;
+    }
     if (!agent_command_mapped(tool, command)) {
         why = std::string(kAgentPolicy) + ": " + tool + " does not run " + command;
         return false;
