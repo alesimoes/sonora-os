@@ -138,8 +138,8 @@ const Pair kTable[] = {
      "Fora da toler\xC3\xA2ncia: {why}. Aplicar continua dispon\xC3\xADvel."},
     {"EQ preview ({n} bands, not added: the render already holds them)",
      "Pr\xC3\xA9-visualiza\xC3\xA7\xC3\xA3o do EQ ({n} bandas, n\xC3\xA3o adicionadas: a renderiza\xC3\xA7\xC3\xA3o j\xC3\xA1 as cont\xC3\xA9m)"},
-    {"Apply adds the rendered guitar as a new track. The guitar bus is not muted: mute it, or the guitar plays twice.",
-     "Aplicar adiciona a guitarra renderizada como uma nova faixa. O barramento de guitarra n\xC3\xA3o \xC3\xA9 silenciado: silencie-o, ou a guitarra toca duas vezes."},
+    {"Apply adds the rendered guitar as a new track and mutes the guitar bus under it. Undo unmutes the bus.",
+     "Aplicar adiciona a guitarra renderizada como uma nova faixa e silencia o barramento de guitarra sob ela. Desfazer reativa o barramento."},
     {"Remaining difference", "Diferen\xC3\xA7""a restante"},
 };
 

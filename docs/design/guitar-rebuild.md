@@ -397,9 +397,10 @@ itself is offline and is allowed during a recording; only Apply is refused.
   band-pass (with notch when set), an AS Saturator at `drive_db`, and an AS
   Imager only when `width_pct` is not 100 %. One undo step; the engine names
   the group (a plan carries no label).
-- The guitar bus is not muted by Apply: muting is SetBusMix, which is not
-  undoable, so one undo step could not restore it (open question 9). The window
-  says so beside the result: mute the bus or the guitar plays twice.
+- Apply mutes the guitar bus under 'Gtr Match' (a SetBusMix in the same
+  apply), so the guitar does not play twice. Undo of the Apply step restores
+  the bus's mix as it was, unmuted (the plan's undo carries the bus mix,
+  `common/model/src/plan.cpp`). The window says so beside the result.
 - Apply writes the values shown. No value is changed on the way.
 - After Apply the window stays open in `Applied`. Undo runs the normal undo
   of the same step; the window's Undo button is enabled only while that step
@@ -530,7 +531,7 @@ is never presented as a clean stem.
 |---|---|---|---|
 | 1 | Tracks as a source, not only the bus? | Bus only in this slice; the insert menu opens with the track's bus. Plan wording "or tracks" is left for later. | architect |
 | 2 | Intermediate CLOSE zone | Dropped by the owner (2026-12-15): WITHIN or BEYOND only; the limit is the user's tolerance, fizz target + tolerance. | owner (decided) |
-| 9 | Muting the guitar bus on Apply | Not done: SetBusMix is not undoable (`operations.h`), so Undo would leave it muted. The window warns. An undoable bus mute (or a plan that may carry one) is the architect's to decide. | architect |
+| 9 | Muting the guitar bus on Apply | Decided (2026-12-15): Apply mutes the bus under 'Gtr Match'; the plan's undo restores the bus mix, also for a bus with no mix entry. | architect (decided) |
 | 3 | Preview of the after chain (A/B) | No A/B in this slice; the after series of the curve and the `after` readout are the preview. Audition is a later item. | architect |
 | 4 | Mud index pairing for the readout (row 12) | predicted index minus reference index; the dsp-engineer confirms against `guitar_rebuild.h` field meanings. | dsp-engineer |
 | 5 | Undo of the Apply step | Window Undo is enabled only while the Apply step is the last one; otherwise the Edit-menu undo is used. | ui-engineer |

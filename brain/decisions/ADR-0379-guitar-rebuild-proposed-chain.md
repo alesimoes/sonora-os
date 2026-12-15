@@ -267,7 +267,9 @@ licensed metal multitracks.
 - HPSS of a dense mix is an approximation of a guitar stem; the window says so.
 - §6: a new neutral module `common/spectral_match`; the proposal gains
   `RebuildRender` and `match_gain` (display of G); the original bus is
-  kept, muted, and comes back with Undo.
+  kept, muted, and comes back with Undo: the plan's undo restores the
+  SetBusMix (`common/model/src/plan.cpp`), the default mix for a bus
+  without a mix entry (2026-12-15).
 - §5: schema /2 replaces /1 (no proposal was persisted, nothing to migrate).
   A matching-filter processor is a new item; until it lands, fine tolerance
   is reported, not reached, on most real material.
