@@ -16,7 +16,8 @@ namespace sonora::analyze::guitar_rebuild {
 // +/-kMaxRebuildCurveDb (a band with no signal reads -60, not -100).
 api::RebuildCurve to_api_curve(const FineCurve& c);
 
-// target minus current per fine band, 0 where the target says "leave it".
+// target minus current per fine band, 0 where the target says "leave it",
+// brought in smoothly over 90-130 Hz.
 std::vector<double> fine_deviation(const FineCurve& target, const FineCurve& current);
 
 // Per FFT bin by linear interpolation along log frequency; 0 outside the grid.

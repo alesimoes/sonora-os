@@ -17,8 +17,13 @@ api::RebuildCurve to_api_curve(const FineCurve& c) {
 
 std::vector<double> fine_deviation(const FineCurve& target, const FineCurve& current) {
     std::vector<double> d(target.db.size(), 0.0);
-    for (std::size_t i = 0; i < d.size(); ++i)
-        if (target.live[i]) d[i] = target.db[i] - current.db[i];
+    for (std::size_t i = 0; i < d.size(); ++i) {
+        if (!target.live[i]) continue;
+        // The deviation is "none" below 150 Hz and "all" from there. A filter cannot
+        // follow a step, so it comes in over 90-130 Hz, short of where it is judged.
+        const double t = std::min(1.0, std::max(0.0, (target.hz[i] - 90.0) / 40.0));
+        d[i] = (t * t * (3.0 - 2.0 * t)) * (target.db[i] - current.db[i]);
+    }
     return d;
 }
 

@@ -53,7 +53,8 @@ void test_loop_converges(Phase phase) {
         if (f <= 0.0) continue;
         const double xx = std::log2(f / 2000.0) / (1.0 / 6.0);
         double d = 8.0 * std::exp(-0.5 * xx * xx);
-        if (f > 5000.0 && f < 8000.0) d -= 10.0;
+        // A shelf-like dip over 5-8 kHz with edges a twelfth of an octave wide: a step no filter can follow.
+        d -= 10.0 / (1.0 + std::exp(-12.0 * std::log2(f / 5000.0) / 1.0)) / (1.0 + std::exp(12.0 * std::log2(f / 8000.0) / 1.0));
         want.gain_db[k] = static_cast<float>(d);
     }
     target_power = src_power;

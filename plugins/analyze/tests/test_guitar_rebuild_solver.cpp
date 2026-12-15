@@ -31,12 +31,14 @@ namespace {
 constexpr double kSeconds = 8.0;
 
 StereoBuffer muddy_harsh_guitar() {
-    return bus_from({{80, 150}, {150, 500, 5.0}, {500, 1200}, {1200, 3200, -4.0}, {3200, 3450, 4.0}, {3450, 5000, -4.0}, {5000, 9000, 3.0}},
-                    0.1, kSeconds, 41);
+    return shaped(bus_from({{80, 12000}}, 0.1, kSeconds, 41), [](double f) {
+        return bump_db(f, 300, 0.6, 5.0) + bump_db(f, 2200, 0.7, -4.0) + bump_db(f, 3300, 0.17, 4.0) + bump_db(f, 6500, 0.5, 3.0);
+    });
 }
 
 StereoBuffer reference_mix() {
-    return bus_from({{80, 150}, {150, 500}, {500, 1200}, {1200, 3500, 1.0}, {3500, 5000}, {5000, 9000, -3.0}}, 0.1, kSeconds, 42, -4.0);
+    return shaped(bus_from({{80, 12000}}, 0.1, kSeconds, 42, -4.0),
+                  [](double f) { return bump_db(f, 2200, 0.7, 1.0) + bump_db(f, 6500, 0.5, -3.0); });
 }
 
 std::string slurp(const fs::path& p) {

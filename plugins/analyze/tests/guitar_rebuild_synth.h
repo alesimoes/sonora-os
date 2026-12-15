@@ -7,10 +7,12 @@
 #pragma once
 
 #include <cmath>
+#include <functional>
 #include <vector>
 
 #include "gr_audio.h"
 #include "mixbalance_synth.h"
+#include "sonora/spectral_match/filter_design.h"
 
 namespace sonora::analyze::test {
 
@@ -39,6 +41,28 @@ inline StereoBuffer bus_from(const std::vector<Part>& parts, double rms, double 
 
 inline StereoBuffer mono_bus(const std::vector<Part>& parts, double rms, double seconds, std::uint64_t seed) {
     return bus_from(parts, rms, seconds, seed, -200.0);
+}
+
+// A smooth bump in dB: `peak_db` at f0, `width_oct` standard deviation in octaves.
+inline double bump_db(double hz, double f0, double width_oct, double peak_db) {
+    const double x = std::log2(hz / f0) / width_oct;
+    return peak_db * std::exp(-0.5 * x * x);
+}
+
+// The signal through a smooth magnitude shape (minimum phase), so a fixture's
+// spectrum has no edges a real guitar would not have.
+inline StereoBuffer shaped(const StereoBuffer& in, const std::function<double(double)>& db_at_hz) {
+    sonora::spectral_match::GainCurve g = sonora::spectral_match::flat_curve(in.rate);
+    for (std::size_t k = 1; k < g.gain_db.size(); ++k)
+        g.gain_db[k] = static_cast<float>(std::min(12.0, std::max(-24.0, db_at_hz(double(k) * g.bin_hz()))));
+    std::vector<float> ir;
+    std::string err;
+    StereoBuffer out;
+    out.rate = in.rate;
+    if (!sonora::spectral_match::design_filter(g, sonora::spectral_match::Phase::Minimum, ir, err)) return in;
+    sonora::spectral_match::apply_filter(in.l, ir, sonora::spectral_match::Phase::Minimum, out.l, err);
+    sonora::spectral_match::apply_filter(in.r, ir, sonora::spectral_match::Phase::Minimum, out.r, err);
+    return out;
 }
 
 }  // namespace sonora::analyze::test
