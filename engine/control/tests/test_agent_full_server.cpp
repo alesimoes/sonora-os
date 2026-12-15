@@ -2,7 +2,9 @@
 // ADR-0380 through the whole control server: a client without the launch
 // token gets nothing; the token's begin, naming no profile, is Full with no
 // grant set at launch; it adds a track, then deletes it, the commit reply
-// naming the deleted track, and one interface undo brings it back.
+// naming the deleted track, and one interface undo brings it back; the
+// catalogue's track.delete is staged the same way, and a view command is
+// relayed to the interfaces.
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
@@ -10,6 +12,7 @@
 #include <thread>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_ui_relay.h"
 #include "sonora/api/wire.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/model/op_codec.h"
@@ -89,6 +92,11 @@ struct Agent {
         if (r != nullptr && r->result != DispatchResult::Ok) std::fprintf(stderr, "%s\n", r->message.c_str());
         return r != nullptr && r->result == DispatchResult::Ok;
     }
+    const CommandReply* command(const char* tool, const char* id, const std::string& argument,
+                                int32_t target) {
+        AgentCommand c{session, tool, id, argument, "because", target};
+        return ask(kCommandAgentCommand, encode_agent_command(c));
+    }
     bool commit(AgentCommitReply& out) {
         AgentCommit c{session, base, "done"};
         const CommandReply* r = ask(kCommandAgentCommit, encode_agent_commit(c));
@@ -157,10 +165,68 @@ void full_by_default_and_undo_restores_a_deleted_track() {
     fs::remove_all(dir, ec);
 }
 
+// ADR-0380 E2/U2 on the wire: the catalogue's track.delete from the token
+// client is staged, not held; the commit names the track under Removed and
+// one undo brings it back. A view command reaches the interfaces as an
+// InterfaceCommand event and changes nothing.
+void track_delete_command_and_relay() {
+    const fs::path dir = fs::temp_directory_path() / "sonora_test_agent_full_server_cmd";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    SessionConfig cfg;
+    cfg.dir = (dir / "session").string();
+    cfg.track_count = 2;
+    cfg.sample_rate = 48000;
+    Session session(cfg);
+    session.create_dirs();
+    EngineControlServer::Options opts;
+    opts.agent.token = kToken;
+    InProcessEngine engine(session, nullptr, opts);
+    std::string error;
+    CHECK(engine.connect(error));
+    Inbox in;
+    Agent agent{engine, in};
+    CHECK(agent.begin());
+    model::Snapshot staged;
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == 2);
+    const std::string first = staged.edit->tracks.empty() ? "" : staged.edit->tracks[0]->name;
+
+    const CommandReply* r = agent.command("track.delete", "track.delete", "", 0);
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    AgentCommitReply done;
+    CHECK(agent.commit(done) && !done.review && done.removed.size() == 1);
+    CHECK(done.removed.size() == 1 && done.removed[0].find(first) != std::string::npos);
+    CHECK(agent.begin() && agent.read(staged) && staged.edit->tracks.size() == 1);
+
+    in.events.clear();
+    r = agent.command("ui.command", "zoom.fit_session", "", -1);
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    bool relayed = false;
+    for (int i = 0; i < 2000 && !relayed; ++i) {
+        engine.poll(in);
+        for (const EngineEvent& e : in.events) {
+            InterfaceCommand c;
+            std::string why;
+            if (read_interface_command(e, c, why) && c.command == "zoom.fit_session") relayed = true;
+        }
+    }
+    CHECK(relayed);
+    CHECK(agent.ask(kCommandAgentRollback, encode_agent_session(agent.session)) != nullptr);
+
+    ModelRequest undo;
+    undo.action = ModelAction::Undo;
+    r = await(engine, in, engine.submit(undo));
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    CHECK(agent.begin() && agent.read(staged) && staged.edit->tracks.size() == 2);
+    engine.shutdown();
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main() {
     full_by_default_and_undo_restores_a_deleted_track();
+    track_delete_command_and_relay();
     if (failures == 0) std::printf("agent_full_server: ok\n");
     return failures == 0 ? 0 : 1;
 }
