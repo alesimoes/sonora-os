@@ -342,6 +342,10 @@ endif()
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/guitar_rebuild/CMakeLists.txt AND NOT TARGET sonora_ui_guitar_rebuild)
   add_subdirectory(ui/guitar_rebuild)
 endif()
+# The AS Guitar Layer window's Qt-free half (ADR-0381); ui/qt adds it first where Qt is found.
+if(EXISTS ${CMAKE_SOURCE_DIR}/ui/guitar_layer/CMakeLists.txt AND NOT TARGET sonora_ui_guitar_layer)
+  add_subdirectory(ui/guitar_layer)
+endif()
 # The Sync Tracks window's Qt-free half (ADR-0353); ui/qt adds it first where Qt is found.
 if(EXISTS ${CMAKE_SOURCE_DIR}/ui/sync_tracks/CMakeLists.txt AND NOT TARGET sonora_ui_sync_tracks)
   add_subdirectory(ui/sync_tracks)
