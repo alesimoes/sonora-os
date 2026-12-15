@@ -471,6 +471,14 @@ namespace sonora::api {
 //   interface as EventKind::InterfaceCommand (api/agent_ui_relay.h); the
 //   agent's document commands are staged in its job. A peer of 125 or lower
 //   would drop the event as unknown, so it is refused at Hello.
+// 127 (ADR-0027 §10, strip automation modes): BusMix and MonitorBus carry
+//   `automation` when it is not read, in SetBusMix, AddBus, SetMonitorBus
+//   and the undo window (window format 29), session format 37; a trim mode
+//   on either is refused. An AuxGain ParameterChange's Touch and Release
+//   hold an aux return off its lanes in Touch, Latch and Write as a track's
+//   do. The plan plays a bus's Volume, Pan and Mute lanes, the Master's
+//   Volume, a send's level and pan and a track's Mute. A peer of another
+//   version is refused at Hello, so an older interface never drops a mode.
 constexpr uint32_t kProtocolVersion = 126;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to

@@ -328,7 +328,7 @@ const std::array<Migration, kFormatVersion - 1> kMigrations{
      v16_to_v17, v17_to_v18, v18_to_v19, v19_to_v20, carried, carried, v22_to_v23, v23_to_v24, v24_to_v25,
      v25_to_v26, v26_to_v27, detail::v27_to_v28, detail::v28_to_v29,
      detail::v29_to_v30, detail::v30_to_v31, detail::v31_to_v32, detail::v32_to_v33,
-     carried, detail::v34_to_v35, carried}};
+     carried, detail::v34_to_v35, carried, detail::v36_to_v37}};
 
 bool migrate(Value& root, std::int64_t from, std::vector<Repair>& repairs,
              std::string& error) {

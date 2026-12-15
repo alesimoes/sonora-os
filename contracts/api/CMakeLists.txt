@@ -176,6 +176,11 @@ add_executable(test_api_track_filters_wire tests/test_track_filters_wire.cpp)
 target_link_libraries(test_api_track_filters_wire PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_track_filters_wire COMMAND test_api_track_filters_wire)
 
+# Aux return and Master automation modes (ADR-0027 §10, protocol 126).
+add_executable(test_api_strip_automation_wire tests/test_strip_automation_wire.cpp)
+target_link_libraries(test_api_strip_automation_wire PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_strip_automation_wire COMMAND test_api_strip_automation_wire)
+
 # A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
 # spectrum and gain-reduction history, and the watch commands' argument.
 add_executable(test_api_plugin_graphs tests/test_plugin_graphs_wire.cpp)

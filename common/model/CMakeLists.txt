@@ -75,6 +75,8 @@ set(SONORA_MODEL_SOURCES
   src/session_file_groups.cpp
   src/session_file_record_safe.cpp
   src/session_file_filters.cpp
+  src/session_file_strip_modes.cpp
+  src/apply_strip_automation.cpp
   src/track_filters.cpp
   src/track_filters_io.cpp
   src/session_file_input_unit.cpp
@@ -180,6 +182,10 @@ target_link_libraries(test_model_track_filters PRIVATE sonora_model_audited)
 target_compile_definitions(test_model_track_filters PRIVATE
   SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME model_track_filters COMMAND test_model_track_filters)
+# Aux return and Master automation modes (ADR-0027 §10, format 37).
+add_executable(test_model_strip_automation_mode tests/test_strip_automation_mode.cpp)
+target_link_libraries(test_model_strip_automation_mode PRIVATE sonora_model_audited)
+add_test(NAME model_strip_automation_mode COMMAND test_model_strip_automation_mode)
 # The session key and the tuners that follow it (ADR-0247).
 add_executable(test_model_session_key tests/test_session_key.cpp)
 target_link_libraries(test_model_session_key PRIVATE sonora_model_audited)

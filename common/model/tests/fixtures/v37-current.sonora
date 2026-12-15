@@ -1,5 +1,5 @@
 {
-  "sonora_session": 36,
+  "sonora_session": 37,
   "written_by": "sonora-engine 0.2.0",
   "save_generation": 42,
   "name": "Vocals Friday",
@@ -38,6 +38,7 @@
     "outputs": [0, 1],
     "gain_db": 0.0,
     "pan_law_db": -3.0,
+    "automation_mode": "read",
     "automation": []
   },
   "sources": [

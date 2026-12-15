@@ -28,6 +28,9 @@ bool v32_to_v33(json::Value& root, std::vector<Repair>& repairs, std::string& er
 // v34 -> v35 (ADR-0371): an audio track may carry "filters". 34 is another
 // change's number; a file of 34 here holds nothing 33 did not.
 bool v34_to_v35(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v36 -> v37 (ADR-0027 §10): every aux bus and the monitor bus carry
+// "automation_mode" (session_file_strip_modes.cpp).
+bool v36_to_v37(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 // A bus's "hardware", "hardware_width" and "implicit" read into `b`: the
 // refusal, or empty, with `where` the key it names (session_file_paths.cpp).

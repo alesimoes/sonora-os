@@ -47,6 +47,9 @@ fader, VolumeTrim is folded into it, and the fader is the base in every mode.
 - §9 (update, 2026-11-03): mute, send level and send pan lanes, and lanes
   on aux returns and the Master, in the model. Session format 18, window
   format 15, protocol 41. Not played yet.
+- §10 (update, 2026-12-15): those lanes played live and offline; an
+  automation mode on aux returns and the Master (no trim mode). Session
+  format 37, window format 29, protocol 126.
 
 ## Context
 
@@ -506,6 +509,51 @@ available), recorded here before the code.
   Window format **15**: lanes are one table that tracks, buses and the
   Master's list index, so an unchanged bus's lanes cross once. Protocol
   **41**: a version-40 peer refuses the new params and keys.
+
+### §10 Playing mute, send and strip lanes; modes on aux returns and the Master (update, 2026-12-15)
+
+§9's "not in this slice" lines, built (#317). Extends §2, §3 and §9;
+contradicts none of them. ADR-0373 binds: a Volume lane on any strip is a
+dB offset on that strip's fader.
+
+- **Modes on strips.** `BusMix::automation` and `MonitorBus::automation`
+  (`AutomationMode`, default Read), set through the strip's existing
+  operation (`SetBusMix`, `AddBus`, `SetMonitorBus`), as a track's rides
+  `SetMix`: no new `Operation` variant. Trim and WriteTrim are refused on
+  both: neither strip has a trim lane. Off ignores the lanes; Read plays
+  them; Touch, Latch and Write yield the touched fader as on a track
+  (§3), and the written rides cross the same ride ring, keyed by strip.
+- **The plan.** `PlanAutoParam` gains `kAutoMute`: a track's mute lane in
+  `PlanTrack::auto_first/auto_count`. Per send, a `PlanSendLane` (strip,
+  send slot, level or pan, points), at most `engine_tracks + max_buses`
+  strips times `kStripSendSlots` times two. Per bus and one for the Master,
+  a `PlanStrip` with the Volume, Pan and Mute lanes (the Master's Volume
+  only). Every point lives in the plan's one allocation; nothing is
+  allocated after it is built. A lane with a non-finite point, or a mute
+  lane with a value not 0 or 1, is left out, as a plugin lane is.
+- **The audio thread.** A bus's and the Master's volume is the fader plus
+  the lane's offset, read on §2's 32-frame grid (a function of the
+  timeline frame, so a live play and a bounce at another block size give
+  the same samples), and ramped over the callback only where the strip
+  enters or leaves its lanes or jumps. A mute lane is read at the
+  callback's start and goes through the strip's existing mute ramp, so a
+  step is declicked over one callback. A send level lane replaces the
+  send's level (absolute dB, §9), a send pan lane its pan while it does not
+  follow the strip's pan, both read at the callback's start as a send's
+  other lane-driven values are.
+- **Rides.** An `AuxGain` `ParameterChange`'s Touch and Release hold the
+  bus off its Volume lane in Touch, Latch and Write. A strip write carries
+  `kWriteStripFlag` in `AutomationWrite::param`, `track` is the engine
+  strip (bus index, or `max_buses` for the Master) and `track_id` the
+  strip key (bus id, or `kMasterOutput`). A full ring counts an overrun and
+  never waits. The control thread turns the pass into `EditAutomation`
+  with the strip key. An offline bounce plays the lanes and writes nothing
+  (§8). The Master has no touch gesture on the wire yet: in Touch and Latch
+  it plays as Read until one is added; Write writes the whole pass.
+- Session format **37**: every bus and `monitor_bus` carry
+  `"automation_mode"`; the migration fills `"read"`, what a version 36
+  session played. Window format **29**: `"automation"` on a bus mix and the
+  monitor bus when not read. Protocol **126** (125 is ADR-0380's).
 
 ## Consequences
 

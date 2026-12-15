@@ -123,7 +123,8 @@ bool read_bus(Reader& rd, const Value& root, MonitorBus& b) {
     const Value& v = *root.find("monitor_bus");
     const std::string p = "monitor_bus";
     // Its "inserts" are read_master_automation's, beside its lanes.
-    if (!rd.keys(v, p, {"outputs", "gain_db", "pan_law_db", "automation"}, {"inserts"})) {
+    if (!rd.keys(v, p, {"outputs", "gain_db", "pan_law_db", "automation", "automation_mode"},
+                 {"inserts"})) {
         return false;
     }
     std::array<Frames, 2> outs{};
@@ -135,8 +136,11 @@ bool read_bus(Reader& rd, const Value& root, MonitorBus& b) {
     b.outputs = {{static_cast<std::uint16_t>(outs[0]), static_cast<std::uint16_t>(outs[1])}};
     if (!rd.real(v, p, "gain_db", b.gain_db)) return false;
     if (!rd.real(v, p, "pan_law_db", b.pan_law_db)) return false;
+    if (!rd.choice(v, p, "automation_mode", kAutomationModes, b.automation)) return false;
     std::string where;
-    return rd.checked(detail::bus_problem(b, where), v, p, where);
+    const std::string why = detail::bus_problem(b, where);
+    if (where == "automation") where = "automation_mode";
+    return rd.checked(why, v, p, where);
 }
 
 bool read_sources(Reader& rd, const Value& root, SourcePool& pool) {

@@ -1496,7 +1496,7 @@ std::string bus_problem(const MonitorBus& b, std::string& where) {
         where = "pan_law_db";
         return "must be from " + str(static_cast<std::int64_t>(kMinPanLawDb)) + " to 0";
     }
-    return {};
+    return strip_automation_problem(b.automation, where);
 }
 
 std::string settings_problem(const SessionSettings& s, std::string& where) {
@@ -1845,7 +1845,7 @@ std::string bus_mix_problem(const BusMix& m, std::string& where) {
         where = "pan";
         return "must be from -1 to 1";
     }
-    return {};
+    return strip_automation_problem(m.automation, where);
 }
 
 std::string sends_problem(const std::vector<Send>& sends, std::string& where) {

@@ -136,7 +136,7 @@ std::string old_file(std::string& error) {
     if (!h.apply(SetMix{mix}, error)) return {};
     std::string text;
     if (!serialize(h.current(), WriteInfo{"test", 1}, text, error)) return {};
-    const std::string version = "\"sonora_session\": 36";
+    const std::string version = "\"sonora_session\": 37";
     const std::string empty = "\"automation\": [],";
     // The track's, not the Master's (the Master's list ends its object).
     const std::size_t lanes = text.find(empty);
@@ -168,10 +168,10 @@ int test_a_format_35_file_migrates_and_round_trips() {
     CHECK(l.snapshot.mix.find(t.id)->gain_db == -6.0f);
     std::string saved;
     CHECK(serialize(l.snapshot, WriteInfo{"test", 1}, saved, error));
-    CHECK(mentions(saved, "\"sonora_session\": 36") && saved.find("volume_trim") == std::string::npos);
+    CHECK(mentions(saved, "\"sonora_session\": 37") && saved.find("volume_trim") == std::string::npos);
     Loaded again;
     CHECK(deserialize(saved, again, le));
-    CHECK(again.file_version == 36);
+    CHECK(again.file_version == 37);
     const AutomationLane* w = again.snapshot.edit->tracks.at(0)->lane(AutomationParam::Volume);
     CHECK(w != nullptr && w->points == v->points);
     // At 36 a volume_trim lane is not a lane this format has.
@@ -240,7 +240,7 @@ int test_an_unheard_lane_keeps_the_fader_at_the_floor() {
     const std::size_t gain = bus_text.find("\"gain_db\": 0.0", named);
     CHECK(gain != std::string::npos);
     bus_text.replace(gain, std::string("\"gain_db\": 0.0").size(), "\"gain_db\": -144.0");
-    bus_text.replace(bus_text.find("\"sonora_session\": 36"), 20, "\"sonora_session\": 35");
+    bus_text.replace(bus_text.find("\"sonora_session\": 37"), 20, "\"sonora_session\": 35");
     Loaded b;
     if (!deserialize(bus_text, b, le)) std::fprintf(stderr, "  %s\n", le.text().c_str());
     CHECK(deserialize(bus_text, b, le));

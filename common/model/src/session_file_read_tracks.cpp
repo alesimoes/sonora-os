@@ -96,7 +96,7 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         const std::string p = index_path("buses", i);
         if (!rd.keys(v, p,
                      {"id", "name", "gain_db", "pan", "mute", "solo", "output", "sends",
-                      "automation"},
+                      "automation", "automation_mode"},
                      {"hardware", "hardware_width", "implicit", "inserts"})) {
             return false;
         }
@@ -114,12 +114,15 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         if (!rd.real(v, p, "pan", m.pan)) return false;
         if (!rd.flag(v, p, "mute", m.mute)) return false;
         if (!rd.flag(v, p, "solo", m.solo)) return false;
+        if (!rd.choice(v, p, "automation_mode", kAutomationModes, m.automation)) return false;
         // Whether it names a bus is check_invariants' to say, as a send's.
         if (!rd.id(v, p, "output", b.output)) return false;
         std::string at;
         if (!rd.checked(detail::read_bus_path(v, b, at), v, p, at)) return false;
         std::string where;
-        if (!rd.checked(detail::bus_mix_problem(m, where), v, p, where)) return false;
+        const std::string why = detail::bus_mix_problem(m, where);
+        if (where == "automation") where = "automation_mode";
+        if (!rd.checked(why, v, p, where)) return false;
         if (!read_sends(rd, v, p, b.sends, mix)) return false;
         if (!read_strip_inserts(rd, v, p, b.inserts, mix)) return false;
         if (!read_lanes(rd, v, p, b.automation)) return false;

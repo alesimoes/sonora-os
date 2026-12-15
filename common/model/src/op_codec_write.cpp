@@ -198,6 +198,12 @@ Value bus_value(const MonitorBus& b) {
     v.set("outputs", pair(b.outputs[0], b.outputs[1]));
     v.set("gain_db", Value::number_float(b.gain_db));
     v.set("pan_law_db", Value::number_float(b.pan_law_db));
+    // Only when not the default (ADR-0027 §10, protocol 126), so a window
+    // or a SetMonitorBus of a strip that plays as every older one did reads
+    // the same bytes.
+    if (b.automation != AutomationMode::Read) {
+        v.set("automation", name_of(kAutomationModes, b.automation));
+    }
     return v;
 }
 
@@ -326,6 +332,9 @@ Value bus_mix_value(const BusMix& m) {
     v.set("pan", Value::number_float(m.pan));
     v.set("mute", Value::boolean(m.mute));
     v.set("solo", Value::boolean(m.solo));
+    if (m.automation != AutomationMode::Read) {
+        v.set("automation", name_of(kAutomationModes, m.automation));
+    }
     return v;
 }
 

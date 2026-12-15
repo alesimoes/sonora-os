@@ -119,7 +119,11 @@ namespace sonora::model {
 //    VolumeTrim lane summed in, so it plays as it did; a fader at -inf under
 //    a lane is raised to the lane's loudest point (a held repair). A file at
 //    36 that holds "volume_trim" is refused.
-constexpr std::int64_t kFormatVersion = 36;
+// 37 (ADR-0027 §10): every aux bus and the monitor bus carry
+//    "automation_mode" (off, read, touch, latch or write; no trim mode). An
+//    older file opens with each at "read", which is how it played; one that
+//    already holds the key keeps it, checked as a current file's.
+constexpr std::int64_t kFormatVersion = 37;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

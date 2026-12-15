@@ -65,6 +65,10 @@ std::string insert_param_count_problem(std::size_t count);
 // unique, one send per destination; not whether the destination exists.
 std::string send_mix_problem(const SendMix& m, std::string& where);
 std::string bus_mix_problem(const BusMix& m, std::string& where);
+// An aux return's or the Master's automation mode (ADR-0027 §10): any but
+// a trim mode, which needs a trim lane neither strip has. Sets `where` to
+// "automation" when it refuses (apply_strip_automation.cpp).
+std::string strip_automation_problem(AutomationMode mode, std::string& where);
 // VCA masters and folders (ADR-0048); `where` is "[i]" for the entry at fault.
 std::string vca_mix_problem(const VcaMix& m, std::string& where);
 std::string vca_problem(const EditState& e, std::string& where);

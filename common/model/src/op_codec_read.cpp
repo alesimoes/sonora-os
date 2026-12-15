@@ -298,11 +298,17 @@ bool read_mix(Reader& rd, const Value& obj, const std::string& path, TrackMix& m
 bool read_bus(Reader& rd, const Value& obj, MonitorBus& b) {
     const Value& v = *obj.find("bus");
     std::array<std::int64_t, 2> outs{};
-    if (!rd.keys(v, "bus", {"outputs", "gain_db", "pan_law_db"}) ||
+    if (!rd.keys(v, "bus", {"outputs", "gain_db", "pan_law_db"}, {"automation"}) ||
         !rd.range(v, "bus", "outputs", 0xFFFF, outs)) {
         return false;
     }
     b.outputs = {{static_cast<std::uint16_t>(outs[0]), static_cast<std::uint16_t>(outs[1])}};
+    // Absent: Read, which is what a strip of protocol 125 or lower played.
+    b.automation = AutomationMode::Read;
+    if (v.find("automation") != nullptr &&
+        !rd.choice(v, "bus", "automation", kAutomationModes, b.automation)) {
+        return false;
+    }
     return rd.real(v, "bus", "gain_db", b.gain_db) &&
            rd.real(v, "bus", "pan_law_db", b.pan_law_db);
 }
@@ -500,10 +506,13 @@ bool read_send_mix_value(Reader& rd, const Value& v, const std::string& p, SendM
 }
 
 bool read_bus_mix_value(Reader& rd, const Value& v, const std::string& p, BusMix& m) {
-    return rd.keys(v, p, {"bus", "gain_db", "pan", "mute", "solo"}) &&
+    m.automation = AutomationMode::Read;
+    return rd.keys(v, p, {"bus", "gain_db", "pan", "mute", "solo"}, {"automation"}) &&
            rd.id(v, p, "bus", m.bus) && rd.real(v, p, "gain_db", m.gain_db) &&
            rd.real(v, p, "pan", m.pan) && rd.flag(v, p, "mute", m.mute) &&
-           rd.flag(v, p, "solo", m.solo);
+           rd.flag(v, p, "solo", m.solo) &&
+           (v.find("automation") == nullptr ||
+            rd.choice(v, p, "automation", kAutomationModes, m.automation));
 }
 
 bool read_vca_mix_value(Reader& rd, const Value& v, const std::string& p, VcaMix& m) {

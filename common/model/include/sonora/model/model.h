@@ -1031,9 +1031,12 @@ struct MonitorBus {
     std::array<std::uint16_t, 2> outputs{{0, 1}};
     float gain_db = 0.0f;
     float pan_law_db = -3.0f;
+    // A strip setting, as TrackMix::automation (ADR-0027 §10, format 37).
+    // No trim mode: the Master has no trim lane.
+    AutomationMode automation = AutomationMode::Read;
     bool operator==(const MonitorBus& o) const {
         return outputs == o.outputs && gain_db == o.gain_db &&
-               pan_law_db == o.pan_law_db;
+               pan_law_db == o.pan_law_db && automation == o.automation;
     }
 };
 
@@ -1064,9 +1067,11 @@ struct BusMix {
     // Solos what feeds the bus as well (ADR-0024 §4); the return itself is
     // never muted by a solo.
     bool solo = false;
+    // As MonitorBus::automation (ADR-0027 §10): no trim mode on a return.
+    AutomationMode automation = AutomationMode::Read;
     bool operator==(const BusMix& o) const {
         return bus == o.bus && gain_db == o.gain_db && pan == o.pan && mute == o.mute &&
-               solo == o.solo;
+               solo == o.solo && automation == o.automation;
     }
 };
 

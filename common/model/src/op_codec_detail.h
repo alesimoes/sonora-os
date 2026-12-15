@@ -224,6 +224,25 @@ public:
         return true;
     }
 
+    // As keys(), and `optional` may be there too.
+    bool keys(const Value& v, const std::string& path,
+              std::initializer_list<const char*> required,
+              std::initializer_list<const char*> optional) {
+        if (!v.is_object()) return fail(path, "must be an object");
+        for (const auto& kv : v.members()) {
+            bool known = false;
+            for (const char* k : required) known = known || kv.first == k;
+            for (const char* k : optional) known = known || kv.first == k;
+            if (!known) return fail(path, "unknown key \"" + kv.first + "\"");
+        }
+        for (const char* k : required) {
+            if (v.find(k) == nullptr) {
+                return fail(path, std::string("missing required key \"") + k + "\"");
+            }
+        }
+        return true;
+    }
+
     bool integer(const Value& obj, const std::string& path, const char* key,
                  std::int64_t max, std::int64_t& out) {
         const Value& v = *obj.find(key);
@@ -517,6 +536,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    is not the default.
 // 28 (ADR-0371, strip filters): a track mix carries "filters" when its
 //    high-pass or low-pass is not the default.
-constexpr std::int64_t kWindowFormat = 28;
+// 29 (ADR-0027 §10, strip automation modes): a bus mix and the monitor bus
+//    carry "automation" when it is not read.
+constexpr std::int64_t kWindowFormat = 29;
 
 }  // namespace sonora::model::codec

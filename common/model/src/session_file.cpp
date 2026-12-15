@@ -90,6 +90,7 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
     bus.set("outputs", pair(s.mix.bus.outputs[0], s.mix.bus.outputs[1]));
     bus.set("gain_db", Value::number_float(s.mix.bus.gain_db));
     bus.set("pan_law_db", Value::number_float(s.mix.bus.pan_law_db));
+    bus.set("automation_mode", Value::string(name_of(kAutomationModes, s.mix.bus.automation)));
     bus.set("automation", lanes_value(s.edit->master_automation));
     if (!s.edit->master_inserts.empty()) {
         Value& mins = bus.set("inserts", Value::array());
@@ -193,6 +194,7 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
         bv.set("pan", Value::number_float(m.pan));
         bv.set("mute", Value::boolean(m.mute));
         bv.set("solo", Value::boolean(m.solo));
+        bv.set("automation_mode", Value::string(name_of(kAutomationModes, m.automation)));
         bv.set("output", id_value(b.output));
         detail::write_bus_path(b, bv);
         Value& sends = bv.set("sends", Value::array());

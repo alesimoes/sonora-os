@@ -124,7 +124,7 @@ std::string with_version(std::string text, std::int64_t version) {
 }
 
 int test_session_file() {
-    CHECK(kFormatVersion == 36);
+    CHECK(kFormatVersion == 37);
     Rig r;
     if (build(r) != 0) return 1;
     std::string plain, error;
