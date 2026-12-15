@@ -10,6 +10,7 @@ add_library(sonora_api_fake STATIC src/fake_engine.cpp src/fake_engine_editors.c
             src/fake_scope_writer.cpp
             src/fake_trim_plugin.cpp
             src/fake_agent_session.cpp
+            src/fake_guitar_rebuild.cpp
             src/fake_band_plugin.cpp src/fake_meter_channel_plugin.cpp)
 target_include_directories(sonora_api_fake PUBLIC include)
 target_link_libraries(sonora_api_fake PUBLIC sonora_api PRIVATE sonora_model)
