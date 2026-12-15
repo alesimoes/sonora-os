@@ -31,13 +31,15 @@ struct Block {
                 in[c][i] = g * static_cast<float>(std::sin(kTwoPi * g_burst_tone_hz * (tone_phase + static_cast<double>(i)) / 48000.0));
         }
     }
-    void step_tone() {
+    // `ran`: the frames the previous run consumed, which may be fewer than
+    // the block holds (a VST3 block sized for the larger of two setups).
+    void step_tone(std::size_t ran) {
         if (tone_gain == 0.0f) return;
         if (tone_fresh) {
             tone_fresh = false;
             return;
         }
-        tone_phase += static_cast<double>(in.empty() ? 0 : in[0].size());
+        tone_phase += static_cast<double>(ran);
         fill_tone();
     }
 
@@ -57,6 +59,14 @@ struct Block {
                     (c & 1 ? -kOddChannel * 0.25f : 0.25f) * std::sin(0.01f * static_cast<float>(i));
             ins.push_back(in[c].data());
         }
+        // With --burst-tone, drive(kQuiet) feeds the tone; a fresh instance
+        // that is never driven must hear the same, or the reset proofs
+        // compare a tone against the default burst.
+        if (g_burst_tone_hz > 0.0) {
+            tone_gain = 0.25f;
+            tone_fresh = true;
+            fill_tone();
+        }
         for (auto& o : out) outs.push_back(o.data());
         in_bus.num_channels = outputs;
         in_bus.channel_buffers_32 = ins.data();
@@ -67,7 +77,7 @@ struct Block {
     Block(int32_t frames, const struct Vst3& p);
 
     v3_result run(Vst3& p, int32_t frames, Changes* params) {
-        step_tone();
+        step_tone(static_cast<std::size_t>(frames));
         v3_process_data d{};
         d.process_mode = V3_REALTIME;
         d.symbolic_sample_size = V3_SAMPLE_32;
@@ -156,15 +166,15 @@ inline int burst_selftest() {
             bad += b.in[c][i] != want;
         }
     const std::vector<float> first = b.in[0];
-    b.step_tone();
-    b.step_tone();
+    b.step_tone(256);
+    b.step_tone(256);
     bad += b.in[0] != first;  // the default burst is the same block every time
     g_burst_tone_hz = 82.0;
     drive(b, kLoud);
     const float a255 = b.in[0][255];
-    b.step_tone();  // the first run uses the block as drive() left it
+    b.step_tone(256);  // the first run uses the block as drive() left it
     bad += b.in[0][255] != a255;
-    b.step_tone();
+    b.step_tone(256);
     const double want0 = kLoud * std::sin(6.283185307179586 * 82.0 * 256.0 / 48000.0);
     bad += std::fabs(b.in[0][0] - want0) > 1e-5;  // block 2 starts where block 1 ended
     g_burst_tone_hz = 0.0;

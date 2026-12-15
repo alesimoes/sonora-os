@@ -177,7 +177,7 @@ struct Lv2Instance {
     // block by block, to `rendered`.
     void run(int blocks, std::vector<float>* rendered) {
         for (int k = 0; k < blocks; ++k) {
-            b.step_tone();
+            b.step_tone(static_cast<std::size_t>(max_block));
             desc->run(h, static_cast<uint32_t>(max_block));
             if (rendered == nullptr) continue;
             for (const auto& c : b.out) rendered->insert(rendered->end(), c.begin(), c.end());
