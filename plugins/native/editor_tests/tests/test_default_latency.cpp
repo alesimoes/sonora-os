@@ -33,6 +33,7 @@
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
 #include "sonora/native/chorus.h"
+#include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/dehum.h"
@@ -50,6 +51,7 @@
 #include "sonora/native/phaser.h"
 #include "sonora/native/reverb.h"
 #include "sonora/native/saturator.h"
+#include "sonora/native/sub.h"
 #include "sonora/native/state.h"
 #include "sonora/native/tape.h"
 #include "sonora/native/tonaltrim.h"
@@ -86,6 +88,7 @@ struct Entry {
 std::vector<Entry> zero_latency_processors() {
     return {
         {"chorus", [] { return make_chorus(); }},
+        {"clip", [] { return make_clip(); }},
         {"compressor", [] { return make_compressor(); }},
         {"deesser", [] { return make_deesser(); }},
         {"dehum", [] { return make_dehum(); }},
@@ -103,6 +106,7 @@ std::vector<Entry> zero_latency_processors() {
         {"phaser", [] { return make_phaser(); }},
         {"reverb", [] { return make_reverb(); }},
         {"saturator", [] { return make_saturator(); }},
+        {"sub", [] { return make_sub(); }},
         {"transformer", [] { return make_transformer(); }},
         {"transient", [] { return make_transient(); }},
         {"tremolo", [] { return make_tremolo(); }},
@@ -160,6 +164,9 @@ void explicit_modes_report_latency() {
         {"varimu standard (2x)", [] { return make_varimu(); }, {{"quality", 1.0f}}},
         {"saturator eco (2x)", [] { return make_saturator(); }, {{"quality", 0.0f}}},
         {"saturator standard (4x)", [] { return make_saturator(); }, {{"quality", 1.0f}}},
+        {"clip eco (2x)", [] { return make_clip(); }, {{"quality", 0.0f}}},
+        {"clip standard (4x)", [] { return make_clip(); }, {{"quality", 1.0f}}},
+        {"clip high (8x)", [] { return make_clip(); }, {{"quality", 2.0f}}},
         {"tape default (Open voicing, standard 4x)", [] { return make_tape(); }, {}},
         {"tape standard (4x)", [] { return make_tape(); }, {{"quality", 1.0f}}},
         {"tube standard (4x)", [] { return make_tube(); }, {{"quality", 1.0f}}},

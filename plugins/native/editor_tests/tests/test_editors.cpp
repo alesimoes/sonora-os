@@ -25,10 +25,12 @@
 #include <string>
 #include <vector>
 
+#include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/dehum.h"
 #include "sonora/native/gate.h"
+#include "sonora/native/sub.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/fet.h"
 #include "sonora/native/limiter.h"
@@ -388,8 +390,67 @@ void dehum_editor() {
     CHECK(r.base->telemetry().curve_violations() == 0);
 }
 
+// AS Clip: the gain-reduction needle and the output readout read these
+// meters (slot 0 and 1, plan native-clip): no reduction in silence or under
+// the knee, a measured one once the input is driven over the ceiling, and an
+// output that never passes the ceiling.
+void clip_editor() {
+    Rig r(make_clip());
+    hints_are_coherent(*r.p, "clip");
+    plugin::TelemetrySnapshot s;
+    r.run(8, -200.0);
+    CHECK(r.read(s));
+    CHECK((s.meter_mask & 0b11u) == 0b11u);
+    CHECK(s.meters[clip::kMeterGr] < 0.01f);
+    r.set(clip::kInput, 12.0f);
+    r.run(200, -6.0);
+    CHECK(r.read(s));
+    CHECK(s.meters[clip::kMeterGr] > 3.0f && std::isfinite(s.meters[clip::kMeterGr]));
+    CHECK(s.meters[clip::kMeterOut] <= -0.5f);
+}
+
+// AS Sub: the Hz readout and the level bar read "track_hz" and "sub_db"; the
+// readout is 0 (drawn as dashes) with nothing to follow and the note's
+// frequency once the tracker has locked.
+void sub_editor() {
+    Rig r(make_sub());
+    hints_are_coherent(*r.p, "sub");
+    const UiHints* ui = r.p->ui_hints();
+    std::uint32_t track = ui->meter_count, level = ui->meter_count;
+    for (std::uint32_t i = 0; i < ui->meter_count; ++i) {
+        if (std::strcmp(ui->meters[i].id, "track_hz") == 0) track = i;
+        if (std::strcmp(ui->meters[i].id, "sub_db") == 0) level = i;
+    }
+    CHECK(track < ui->meter_count && level < ui->meter_count);
+    if (track >= ui->meter_count || level >= ui->meter_count) return;
+    plugin::TelemetrySnapshot s;
+    r.run(8, -200.0);
+    CHECK(r.read(s));
+    CHECK(s.meters[track] == 0.0f);
+    // Two seconds of an 82 Hz note at -12 dBFS.
+    float l[kBlock], o[kBlock];
+    const float* in[2] = {l, l};
+    float* out[2] = {o, o};
+    double ph = 0.0;
+    const double amp = std::pow(10.0, -12.0 / 20.0);
+    for (int b = 0; b < 375; ++b) {
+        for (std::uint32_t i = 0; i < kBlock; ++i) {
+            l[i] = static_cast<float>(amp * std::sin(ph));
+            ph += 2.0 * 3.14159265358979323846 * 82.0 / kRate;
+        }
+        AudioBuffers io{in, out, nullptr, 2, 0, kBlock};
+        r.p->process(io, nullptr, 0, Transport{});
+    }
+    CHECK(r.read(s));
+    CHECK((s.meter_mask & ((1u << track) | (1u << level))) == ((1u << track) | (1u << level)));
+    CHECK(std::fabs(s.meters[track] - 82.0f) < 2.0f);
+    CHECK(s.meters[level] > -40.0f && s.meters[level] < 6.0f);
+}
+
 int main() {
     dehum_editor();
+    clip_editor();
+    sub_editor();
     dynamics();
     more_dynamics();
     eq_curve();
