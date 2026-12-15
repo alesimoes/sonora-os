@@ -977,6 +977,11 @@ private:
     // playhead has wrapped, before the loop start on its first pass
     // (ADR-0027 §8). Stopped, the playhead's, lag frames back.
     int64_t lane_frame(uint64_t from, uint32_t lag) const noexcept SONORA_RT;
+    // lane_frame()'s rule for lane frame t, given whether the roll has
+    // wrapped: what a callback-rate lane (a mute, a pan, a send) reads at
+    // the callback's start, `lag` frames behind it.
+    int64_t lagged_frame(int64_t t, uint32_t lag, bool rolling,
+                         bool wrapped) const noexcept SONORA_RT;
     // The coefficients of engine track e at timeline frame t, L and R,
     // before mute and solo.
     void auto_gains(const PlaybackPlan& plan, const PlanTrack& pt, uint32_t e, int64_t t,
@@ -1003,6 +1008,12 @@ private:
     // send_targets().
     void track_mute_lanes(const PlaybackPlan& plan, bool rolling,
                           uint64_t playhead) noexcept SONORA_RT;
+    // Each strip's insert chain lag this plan (strip_lag_), so its
+    // callback-rate lanes are read where its faders' are. Runs first.
+    void strip_lags(const PlaybackPlan& plan) noexcept SONORA_RT;
+    // The callback-start lane frame of strip `strip` (a send's strip index:
+    // engine track, or the track count plus the engine bus).
+    int64_t strip_callback_frame(uint32_t strip) const noexcept SONORA_RT;
     void strip_targets(const PlaybackPlan& plan) noexcept SONORA_RT;
     void send_lane_values(const PlaybackPlan& plan, uint32_t k, uint32_t strip, bool follow,
                           float& level, float& pan) noexcept SONORA_RT;
@@ -1439,6 +1450,8 @@ private:
     std::unique_ptr<float[]> aux_target_;
     std::unique_ptr<uint64_t[]> aux_stamp_;
     std::unique_ptr<float[]> aux_open_;      // per bus this block, as track_open_
+    // Per strip (tracks, then buses), its chain's lag in this plan.
+    std::unique_ptr<uint32_t[]> strip_lag_;
     std::unique_ptr<float[]> aux_level_;
     std::unique_ptr<float[]> aux_pan_;
     float bus_applied_ = 1.0f;

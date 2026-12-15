@@ -449,6 +449,7 @@ Session::Session(SessionConfig cfg)
     aux_target_.reset(new float[2 * static_cast<std::size_t>(max_buses_) + 2]());
     aux_stamp_.reset(new uint64_t[max_buses_ + 1]());
     aux_open_.reset(new float[max_buses_ + 1]());
+    strip_lag_.reset(new uint32_t[static_cast<std::size_t>(tracks) + max_buses_ + 1]());
     aux_level_.reset(new float[max_buses_ + 1]());
     aux_pan_.reset(new float[max_buses_ + 1]());
     start_graph();
@@ -1567,6 +1568,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         unlatch_quiet_ = true;
     }
     if (plan_valid_) {
+        strip_lags(*plan);
         track_mute_lanes(*plan, rolling, playhead);
         automation_targets(*plan, rolling, playhead);
         if (unlatch_quiet_ && seen_epoch_ > unlatch_floor_) unlatch_quiet_ = false;
@@ -2934,10 +2936,12 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
     for (uint32_t b = 0; b < max_buses_; ++b) {
         const AuxState& a = aux_[b];
         const float gain = a.gain.load(std::memory_order_relaxed);
-        // Its Pan and Mute lanes at the callback's start (ADR-0027 §10),
-        // through the same crossfade as the static values.
-        const float pan = strips_->pan(plan, b, a.pan.load(std::memory_order_relaxed));
-        const bool open = !strips_->mute(plan, b, a.mute.load(std::memory_order_relaxed));
+        // Its Pan and Mute lanes at the callback's start, its chain's lag
+        // behind as its volume lane (ADR-0027 §10), through the same
+        // crossfade as the static values.
+        const int64_t t = strip_callback_frame(tracks_n + b);
+        const float pan = strips_->pan(plan, b, a.pan.load(std::memory_order_relaxed), t);
+        const bool open = !strips_->mute(plan, b, a.mute.load(std::memory_order_relaxed), t);
         float l = 0.0f;
         float r = 0.0f;
         pan_gains(pan, true, plan.pan_exponent, l, r);

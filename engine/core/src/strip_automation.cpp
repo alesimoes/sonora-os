@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/strip_automation.h"
 
+#include <cassert>
+
 #include "automation_gain.h"
 #include "sonora/plan_strip_lanes.h"
 #include "sonora/track.h"
@@ -93,7 +95,6 @@ void StripAutomation::begin(const PlaybackPlan& plan, const Callback& cb,
                             RingBuffer<AutomationWrite>& rides,
                             std::atomic<uint64_t>& overruns) noexcept SONORA_RT {
     if (plan.epoch != indexed_epoch_) index_sends(plan);
-    start_ = cb.start;
     const bool roll_began = cb.rolling && !rolling_last_;
     for (uint32_t s = 0; s < strips_; ++s) {
         const uint8_t mode = mode_[s].load(std::memory_order_relaxed);
@@ -142,16 +143,18 @@ float StripAutomation::volume_gain(const PlaybackPlan& plan, uint32_t s,
     return lane_gain(base_db_[s] + offset);
 }
 
-bool StripAutomation::mute(const PlaybackPlan& plan, uint32_t s, bool fixed) const noexcept SONORA_RT {
+bool StripAutomation::mute(const PlaybackPlan& plan, uint32_t s, bool fixed,
+                           int64_t t) const noexcept SONORA_RT {
     if (s >= strips_ || mode_now_[s] == kOff) return fixed;
     float v = 0.0f;
-    return lane(plan, s, kStripMute, start_, v) ? v >= 0.5f : fixed;
+    return lane(plan, s, kStripMute, t, v) ? v >= 0.5f : fixed;
 }
 
-float StripAutomation::pan(const PlaybackPlan& plan, uint32_t s, float fixed) const noexcept SONORA_RT {
+float StripAutomation::pan(const PlaybackPlan& plan, uint32_t s, float fixed,
+                           int64_t t) const noexcept SONORA_RT {
     if (s >= strips_ || mode_now_[s] == kOff) return fixed;
     float v = 0.0f;
-    if (!lane(plan, s, kStripPan, start_, v)) return fixed;
+    if (!lane(plan, s, kStripPan, t, v)) return fixed;
     return v < -1.0f ? -1.0f : (v > 1.0f ? 1.0f : v);
 }
 
@@ -179,16 +182,16 @@ void StripAutomation::index_sends(const PlaybackPlan& plan) noexcept SONORA_RT {
 }
 
 void StripAutomation::send_values(const PlaybackPlan& plan, uint32_t k, bool on, bool follow,
-                                  float& level, float& pan) noexcept SONORA_RT {
+                                  float& level, float& pan, int64_t t) noexcept SONORA_RT {
     if (!on || k >= send_states_ || plan.epoch != indexed_epoch_) return;
     if (send_level_[k] != kNoLane) {
         const PlanSendLane& l = plan.send_lanes[send_level_[k]];
-        level = lane_gain(auto_lane_value(plan.auto_points + l.first, l.count, start_));
+        level = lane_gain(auto_lane_value(plan.auto_points + l.first, l.count, t));
     }
     // A send that follows its strip's pan plays the strip's (ADR-0027 §9).
     if (!follow && send_pan_[k] != kNoLane) {
         const PlanSendLane& l = plan.send_lanes[send_pan_[k]];
-        const float v = auto_lane_value(plan.auto_points + l.first, l.count, start_);
+        const float v = auto_lane_value(plan.auto_points + l.first, l.count, t);
         pan = v < -1.0f ? -1.0f : (v > 1.0f ? 1.0f : v);
     }
 }
@@ -199,7 +202,9 @@ void StripAutomation::apply(const PlaybackPlan& plan, uint32_t s, const Run& run
     const bool rmp = ramp(s);
     const float l = s < strips_ ? static_l_[s] : 0.0f;
     const float r = s < strips_ ? static_r_[s] : 0.0f;
-    const float inv_block = 1.0f / static_cast<float>(run.block);
+    // A callback is never empty; were one, the crossfade would divide by 0.
+    assert(run.block > 0);
+    const float inv_block = run.block > 0 ? 1.0f / static_cast<float>(run.block) : 1.0f;
     constexpr float kInvGrid = 1.0f / static_cast<float>(kAutoGridFrames);
     const bool looping = run.loop_b > run.loop_a;
     int64_t t = run.t;

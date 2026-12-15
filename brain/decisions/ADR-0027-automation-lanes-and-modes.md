@@ -541,6 +541,17 @@ dB offset on that strip's fader.
   send's level (absolute dB, §9), a send pan lane its pan while it does not
   follow the strip's pan, both read at the callback's start as a send's
   other lane-driven values are.
+- **Callback-rate lanes and latency.** A mute, a bus's pan and a send's
+  lanes are read once per callback, at its start moved back by the strip's
+  insert chain lag (the frame `lane_frame()` gives its volume lane), so on
+  a return or a track behind a late chain the volume and the mute stay
+  aligned and the live play equals the bounce. They change once per
+  callback, through its crossfade: a step lands on the first callback that
+  starts at or after it, so where it lands depends on the block size (up
+  to one callback late, about 5 ms at 256 frames, and declicked over the
+  next). Reading them per 32-frame cell as the volume is would make a pan
+  law and an open/shut gain per cell on every bus and send; that is left
+  for when a block-size-exact mute is asked for.
 - **Rides.** An `AuxGain` `ParameterChange`'s Touch and Release hold the
   bus off its Volume lane in Touch, Latch and Write. A strip write carries
   `kWriteStripFlag` in `AutomationWrite::param`, `track` is the engine

@@ -134,13 +134,18 @@ void Session::apply_track_fader(const PlaybackPlan& plan, const PlanTrack& pt, b
 int64_t Session::lane_frame(uint64_t from, uint32_t lag) const noexcept SONORA_RT {
     // Stopped, every frame takes the lane at the playhead.
     const auto t = static_cast<int64_t>(auto_rolling_ ? from : auto_start_);
+    // Wrapped in an earlier callback, or earlier in this one.
+    const bool wrapped = auto_wrapped_ || auto_start_ + block_done_ >= loop_to_;
+    return lagged_frame(t, lag, auto_rolling_, wrapped);
+}
+
+int64_t Session::lagged_frame(int64_t t, uint32_t lag, bool rolling,
+                              bool wrapped) const noexcept SONORA_RT {
     const auto l = static_cast<int64_t>(lag);
     if (l == 0) return t;
     const auto loop_a = static_cast<int64_t>(loop_from_);
     const auto loop_b = static_cast<int64_t>(loop_to_);
-    // Wrapped in an earlier callback, or earlier in this one.
-    const bool wrapped = auto_wrapped_ || auto_start_ + block_done_ >= loop_to_;
-    if (auto_rolling_ && loop_b > loop_a && wrapped && t >= loop_a && t < loop_b) {
+    if (rolling && loop_b > loop_a && wrapped && t >= loop_a && t < loop_b) {
         // Back across the wrap: what plays L frames after A came from the
         // end of the loop.
         const int64_t len = loop_b - loop_a;

@@ -72,19 +72,21 @@ public:
     // ended on: a jump, the lanes starting or stopping, the fader or the
     // strip's static part moving.
     bool ramp(uint32_t s) const noexcept SONORA_RT { return s < strips_ && ramp_[s] != 0; }
-    // A bus's mute and pan as its lanes hold them at the callback's start;
-    // the static values where no lane plays.
-    bool mute(const PlaybackPlan& plan, uint32_t s, bool fixed) const noexcept SONORA_RT;
-    float pan(const PlaybackPlan& plan, uint32_t s, float fixed) const noexcept SONORA_RT;
+    // A bus's mute and pan as its lanes hold them at lane frame t, the
+    // callback's start behind the bus's chain lag; the static values where
+    // no lane plays.
+    bool mute(const PlaybackPlan& plan, uint32_t s, bool fixed, int64_t t) const noexcept SONORA_RT;
+    float pan(const PlaybackPlan& plan, uint32_t s, float fixed, int64_t t) const noexcept SONORA_RT;
     // The static part of a bus's coefficient (open x pan law), which a
     // change of crossfades. Called once a callback per bus, after begin().
     void set_static(uint32_t s, float l, float r) noexcept SONORA_RT;
 
-    // A send's lanes at the callback's start (send state k), `on` whether
+    // A send's lanes at lane frame t, the callback's start behind its
+    // strip's chain lag (send state k), `on` whether
     // its strip plays lanes: the level in dB replaces `level` (linear), the
     // pan replaces `pan` unless the send follows its strip's.
     void send_values(const PlaybackPlan& plan, uint32_t k, bool on, bool follow, float& level,
-                     float& pan) noexcept SONORA_RT;
+                     float& pan, int64_t t) noexcept SONORA_RT;
 
     // Scales in0/in1 into out0/out1 by the strip's volume at each frame
     // from lane frame `t` on the 32-frame grid (ADR-0027 §2), times the
@@ -137,7 +139,6 @@ private:
     std::unique_ptr<uint32_t[]> send_pan_;
     uint64_t indexed_epoch_ = ~uint64_t{0};
     bool rolling_last_ = false;
-    int64_t start_ = 0;   // the callback's lane frame
 };
 
 }  // namespace sonora
