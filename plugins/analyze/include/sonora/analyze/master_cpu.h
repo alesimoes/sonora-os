@@ -47,10 +47,10 @@ struct CpuClassOf {
 
 // Every processor that has a quality.json (held equal by test_master_cpu).
 constexpr CpuClassOf kNativeCpuClasses[] = {
-    {"amp", 'E'},       {"cab", 'E'},        {"chorus", 'A'},    {"compressor", 'A'},    {"deesser", 'A'}, {"dehum", 'B'},
+    {"amp", 'E'},       {"cab", 'E'},        {"chorus", 'A'},    {"clip", 'B'},  {"compressor", 'A'},    {"deesser", 'A'}, {"dehum", 'B'},
     {"delay", 'A'},     {"eq", 'A'},         {"fet", 'A'},       {"finisher", 'D'},  {"finisher_track", 'C'},       {"gate", 'A'},          {"imager", 'A'},
     {"limiter", 'C'},   {"mastering", 'D'},  {"mixbus", 'B'},    {"multiband", 'B'},     {"opto", 'A'},
-    {"passiveeq", 'A'}, {"phaser", 'A'},     {"reverb", 'C'},    {"saturator", 'B'},     {"tape", 'B'},
+    {"passiveeq", 'A'}, {"phaser", 'A'},     {"reverb", 'C'},    {"saturator", 'B'},  {"sub", 'A'},   {"tape", 'B'},
     {"tonaltrim", 'C'}, {"tonematch", 'E'}, {"tonematch_drum", 'E'}, {"transformer", 'B'}, {"transient", 'A'}, {"tremolo", 'A'},      {"tube", 'B'},
     {"tubeneural", 'E'}, {"tuner", 'C'},     {"utility", 'A'},    {"varimu", 'A'},    {"vocal_balance", 'B'}};
 
