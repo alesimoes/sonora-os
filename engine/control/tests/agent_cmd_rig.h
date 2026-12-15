@@ -10,6 +10,7 @@
 
 #include "agent_cmd.h"
 #include "sonora/model/history.h"
+#include "sonora/model/op_codec.h"
 
 inline int failures = 0;
 #define CHECK(cond)                                                              \
@@ -34,7 +35,7 @@ inline bool apply(model::Snapshot& s, const model::Operation& op) {
     model::Snapshot next;
     std::string why;
     if (!model::apply(s, op, next, why)) {
-        std::fprintf(stderr, "apply %s: %s\n", model::operation_name(op).c_str(), why.c_str());
+        std::fprintf(stderr, "apply %s: %s\n", model::operation_name(op), why.c_str());
         return false;
     }
     s = std::move(next);
