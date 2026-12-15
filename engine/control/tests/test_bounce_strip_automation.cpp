@@ -215,10 +215,44 @@ int test_bus_lane_offline_and_live() {
     return 0;
 }
 
+// Write on the return (ADR-0027 §3, §10): the bounce treats the return's
+// lane as it treats a track's in Write, so the dip on the return in Write
+// and the same dip on the track in Write give the same file.
+int test_write_mode_bus_as_track() {
+    Rig bus;
+    Rig track;
+    CHECK(make_rig(bus, "write_bus", true));
+    CHECK(make_rig(track, "write_track", false));
+    model::BusMix bm = *bus.doc->current().mix.find_bus(kBus);
+    bm.automation = model::AutomationMode::Write;
+    CHECK(apply(bus, model::SetBusMix{bm}));
+    const model::Id id = track.doc->current().edit->tracks[0]->id;
+    model::EditAutomation e;
+    e.track = id;
+    e.param = model::AutomationParam::Volume;
+    e.from = 0;
+    e.to = model::kMaxInteger;
+    e.points = kDip;
+    CHECK(apply(track, e));
+    model::TrackMix tm = *track.doc->current().mix.find(id);
+    tm.automation = model::AutomationMode::Write;
+    CHECK(apply(track, model::SetMix{tm}));
+    std::vector<float> a;
+    std::vector<float> b;
+    CHECK(bounce(bus, a));
+    CHECK(bounce(track, b));
+    CHECK(a.size() == static_cast<std::size_t>(kLength) && b.size() == a.size());
+    CHECK(rms(a, 96128, 191872) > 0.001);
+    std::printf("  write: return %.4f, track %.4f rms over [2 s, 4 s)\n", rms(a, 96128, 191872),
+                rms(b, 96128, 191872));
+    for (int64_t f = 512; f < kLength; ++f) CHECK(std::fabs(a[f] - b[f]) <= 1e-6f);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
-    if (test_bus_lane_offline_and_live() != 0) {
+    if (test_bus_lane_offline_and_live() != 0 || test_write_mode_bus_as_track() != 0) {
         std::fprintf(stderr, "bounce_strip_automation: failed\n");
         return 1;
     }

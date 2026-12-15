@@ -325,6 +325,10 @@ if(UNIX)
   add_executable(test_bounce_strip_automation tests/test_bounce_strip_automation.cpp)
   target_link_libraries(test_bounce_strip_automation PRIVATE sonora_control)
   add_test(NAME bounce_strip_automation COMMAND test_bounce_strip_automation)
+  # A late return's Mute lane is read where its Volume lane is (ADR-0027 §10).
+  add_executable(test_bounce_strip_latency tests/test_bounce_strip_latency.cpp)
+  target_link_libraries(test_bounce_strip_latency PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_strip_latency COMMAND test_bounce_strip_latency)
   # Alone under `ctest -j`: its 10 s roll is driven at about 3.5 times real
   # time into a tap that holds 2 s, so a worker starved for ~0.6 s by the
   # other tests overruns it (2 of 25 runs beside the native renders).
