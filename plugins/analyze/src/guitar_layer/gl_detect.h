@@ -25,8 +25,19 @@ struct DetectOptions {
     bool use_pyin = true;
 };
 
+// What decided each note, for the quality gate's report: notes[i]'s are
+// features[i].
+struct NoteFeatures {
+    double drop_db = 0.0;      // level drop over the first 80 ms, scaled to it
+    double high_db = -200.0;   // share above 2 kHz in the first 80 ms
+    double margin = 0.0, stability = 0.0, strength = 0.0;
+    bool power_chord = false;
+    int peeled = 0;
+};
+
 struct DetectResult {
     std::vector<api::LayerNote> notes;
+    std::vector<NoteFeatures> features;
     std::vector<std::string> messages;
 };
 

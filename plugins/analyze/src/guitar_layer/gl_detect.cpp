@@ -25,8 +25,7 @@ constexpr double kAgreeCents = 50.0;
 
 struct Candidate {
     api::LayerNote note;
-    double high_db = -200.0;
-    double drop_db = 0.0;
+    NoteFeatures f;
 };
 
 std::int64_t frames(double s, double rate) { return static_cast<std::int64_t>(std::lround(s * rate)); }
@@ -130,15 +129,14 @@ bool analyse_note(Context& cx, const Onset& on, std::int64_t next, Candidate& ou
     if (v.peeled > 0) n.confidence = std::min(n.confidence, api::kLayerPolyConfidenceCap);
     Spectrum early;
     cx.maker.make(cx.in, std::size_t(on.at), std::size_t(std::min(end, on.at + frames(0.08, rate))), early);
-    out.high_db = high_ratio_db(early);
-    out.drop_db = attack_drop_db(cx.env, rate, on.at, end);
+    out.f.high_db = high_ratio_db(early);
+    out.f.drop_db = attack_drop_db(cx.env, rate, on.at, end);
+    out.f.margin = v.margin;
+    out.f.stability = stability;
+    out.f.strength = on.strength;
+    out.f.power_chord = v.power_chord;
+    out.f.peeled = v.peeled;
     return true;
-}
-
-double median_of(std::vector<double> v) {
-    if (v.empty()) return 0.0;
-    std::nth_element(v.begin(), v.begin() + std::ptrdiff_t(v.size() / 2), v.end());
-    return v[v.size() / 2];
 }
 
 void summarise(DetectResult& r) {
@@ -180,14 +178,12 @@ bool detect_notes(const Mono& in, const DetectOptions& o, DetectResult& out, boo
         Candidate c;
         if (analyse_note(cx, onsets[i], next, c)) found.push_back(std::move(c));
     }
-    std::vector<double> highs;
-    for (const Candidate& c : found) highs.push_back(c.high_db);
-    const double median_high = median_of(highs);
     for (Candidate& c : found) {
-        c.note.articulation = is_palm_mute(c.drop_db, c.high_db, median_high) ? api::LayerArticulation::PalmMute
+        c.note.articulation = is_palm_mute(c.f.drop_db) ? api::LayerArticulation::PalmMute
                                                                             : api::LayerArticulation::Open;
         c.note.muted = c.note.confidence < o.confidence_threshold;
         out.notes.push_back(std::move(c.note));
+        out.features.push_back(c.f);
     }
     summarise(out);
     return true;

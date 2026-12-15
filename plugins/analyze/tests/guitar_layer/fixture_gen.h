@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "gl_audio.h"
+#include "gl_detect.h"
 #include "sonora/api/guitar_layer.h"
 
 namespace sonora::analyze::guitar_layer::test {
@@ -56,6 +57,11 @@ struct Report {
 // A detected sounding note matches a truth note when its root has the same
 // semitone and its start is within 30 ms. A detected note is charged to the
 // category of the truth onset nearest it.
+// Every detected note with what decided it, against the nearest truth note,
+// and every truth onset nothing was detected at: a failing gate says which
+// feature went wrong.
+void print_notes(const std::vector<TruthNote>& truth, const DetectResult& r, double rate);
+
 Report score(const std::vector<TruthNote>& truth, const std::vector<api::LayerNote>& detected, double rate);
 
 }  // namespace sonora::analyze::guitar_layer::test

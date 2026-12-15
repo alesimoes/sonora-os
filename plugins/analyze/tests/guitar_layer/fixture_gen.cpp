@@ -3,6 +3,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdio>
+#include <cstdlib>
 
 #include "gl_filters.h"
 #include "sonora/native/saturator.h"
@@ -134,6 +136,29 @@ double Report::p95_onset_ms() const {
     std::vector<double> v = onset_error_ms;
     std::sort(v.begin(), v.end());
     return v[std::min(v.size() - 1, std::size_t(0.95 * double(v.size())))];
+}
+
+void print_notes(const std::vector<TruthNote>& truth, const DetectResult& r, double rate) {
+    if (truth.empty()) return;
+    for (std::size_t i = 0; i < r.notes.size(); ++i) {
+        const api::LayerNote& n = r.notes[i];
+        const NoteFeatures& x = r.features[i];
+        std::size_t t = 0;
+        for (std::size_t k = 1; k < truth.size(); ++k)
+            if (std::llabs(truth[k].start - n.start) < std::llabs(truth[t].start - n.start)) t = k;
+        const TruthNote& tr = truth[t];
+        std::printf("  %7.3f s truth %c%c %3d | got %zu v root %3d conf %.2f%s pc %d peel %d margin %.2f stab %.2f str %.2f"
+                    " drop %5.1f high %6.1f %s\n",
+                    double(n.start) / rate, tr.kind == Kind::Single ? 'S' : tr.kind == Kind::Power ? 'P' : 'C',
+                    tr.palm ? 'm' : ' ', tr.semitones[0], n.voices.size(), n.voices.empty() ? 0 : n.voices[0].semitone,
+                    n.confidence, n.muted ? " MUTED" : "", x.power_chord ? 1 : 0, x.peeled, x.margin, x.stability,
+                    x.strength, x.drop_db, x.high_db, n.articulation == api::LayerArticulation::PalmMute ? "palm" : "open");
+    }
+    for (const TruthNote& tr : truth) {
+        bool seen = false;
+        for (const api::LayerNote& n : r.notes) seen = seen || std::llabs(n.start - tr.start) <= std::int64_t(0.03 * rate);
+        if (!seen) std::printf("  missed onset at %.3f s (truth root %d)\n", double(tr.start) / rate, tr.semitones[0]);
+    }
 }
 
 Report score(const std::vector<TruthNote>& truth, const std::vector<api::LayerNote>& detected, double rate) {

@@ -79,6 +79,68 @@ void peel(const Spectrum& s, double first_salience, double grid_base, Voicing& v
     }
 }
 
+bool near_ratio(double a, double b, double r) { return std::fabs(1200.0 * std::log2(a / (b * r))) < 60.0; }
+
+// The winner and the first peeled voice, read as one sound when they are.
+// A power chord's fifth often wins the salience (its series and the root's
+// share every other partial); the root, or its octave, is then what peels
+// first: that is the chord, root a fifth under the winner, and its
+// confidence is the template's match, the root's salience against the
+// fifth's. A winner that is the 2nd, 3rd or 4th harmonic of the peeled
+// voice (a palm-muted low string whose fundamental is weak in the window)
+// is that one note at the peeled pitch.
+void resolve_first_peel(const Spectrum& s, double winner_salience, Voicing& v) {
+    const double c = v.voices_hz[0], p = v.voices_hz[1];
+    if (near_ratio(c, p, 1.5) || near_ratio(c, p, 0.75)) {
+        const double root = c / kFifth;
+        v.voices_hz = {root, c, 2.0 * root};
+        v.power_chord = true;
+        v.peeled = 0;
+        v.margin = std::clamp(salience(s, p) / winner_salience, 0.0, 1.0);
+        return;
+    }
+    for (const double k : {2.0, 3.0, 4.0})
+        if (near_ratio(c, p, k) && p >= kLowestSingleHz) {
+            v.voices_hz = {p};
+            v.peeled = 0;
+            return;
+        }
+}
+
+// The fundamental under a winner that is its k-th harmonic: a low note
+// high-passed (the layer's low cut, a thin pickup) keeps harmonics 2-5 but
+// loses its fundamental, and a sparse upper series then outscores the full
+// one. f = c / k is the note when its partials that c's own series cannot
+// explain (h * f, h not a multiple of k) carry at least half of c's peak,
+// and its series is not a power chord's.
+double missing_fundamental(const Spectrum& s, double c) {
+    const double own = contrast(s, c, c);
+    for (const int k : {5, 4, 3, 2}) {
+        const double f = c / k;
+        if (f < kLowestSingleHz) continue;
+        double evidence = 0.0;
+        for (int h = 2; h <= 8 && h * f < kSalienceTopHz; ++h)
+            if (h % k != 0) evidence += contrast(s, h * f, f);
+        if (evidence >= 0.5 * own && ratio_147_234(s, f) >= kPowerRho) return f;
+    }
+    return c;
+}
+
+// The margin of a fundamental found under the winner: its harmonics are no
+// rivals (the winner's own margin counted the 5th harmonic as one), so the
+// best candidate outside its series and subharmonics is.
+double series_margin(const Spectrum& s, double f, double winner_salience) {
+    static const std::vector<double> g = grid();
+    double second = 0.0;
+    for (const double x : g) {
+        bool own = false;
+        for (int h = 1; h <= 8 && !own; ++h) own = near_ratio(x, f, h);
+        own = own || near_ratio(x, f, 0.5) || near_ratio(x, f, 1.0 / 3.0);
+        if (!own) second = std::max(second, salience(s, x));
+    }
+    return std::clamp((winner_salience - second) / winner_salience, 0.0, 1.0);
+}
+
 }  // namespace
 
 double salience(const Spectrum& s, double f0) {
@@ -134,9 +196,13 @@ Voicing analyse_voicing(const Spectrum& s) {
         v.power_chord = true;
         grid_base = 0.5 * c;
     } else {
-        v.voices_hz = {c};
+        const double f = missing_fundamental(s, c);
+        if (f != c) v.margin = series_margin(s, f, sal);
+        v.voices_hz = {f};
+        grid_base = f;
     }
     peel(s, sal, grid_base, v);
+    if (!v.power_chord && v.peeled > 0) resolve_first_peel(s, sal, v);
     return v;
 }
 
