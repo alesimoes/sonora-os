@@ -564,7 +564,7 @@ dB offset on that strip's fader.
 - Session format **37**: every bus and `monitor_bus` carry
   `"automation_mode"`; the migration fills `"read"`, what a version 36
   session played. Window format **29**: `"automation"` on a bus mix and the
-  monitor bus when not read. Protocol **127** (125 and 126 are reserved for feat-lam-parity).
+  monitor bus when not read. Protocol **127** (125 and 126 are ADR-0380's, merged first).
 
 ## Consequences
 
