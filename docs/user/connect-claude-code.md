@@ -84,6 +84,9 @@ You approve in the Mix Agent window.
   bypassed, removed and (LV2) set.
 - **VST3 parameters:** `insert.set_params` takes LV2 inserts only.
 - **Open a session** or discard an autosave: refused by the safety contract.
+- **Measure a large session:** a measure render has 120 s. A `mix` or `master`
+  job must measure before it commits, so on a session that takes longer to
+  render, ask Claude to work in a `general` job.
 - **Reads:** no plug-in catalogue, meters or stored analysis.
 - Quit, change the sample rate or choose audio devices: never allowed.
 

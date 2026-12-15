@@ -30,8 +30,9 @@ public:
     struct Options {
         std::string endpoint;            // empty: the platform default
         int hello_timeout_ms = 2000;
-        // agent.measure renders the mix offline; give it room.
-        int reply_timeout_ms = 120000;
+        // Past the engine's own 120 s on a measure render, so that its
+        // refusal arrives and the job survives.
+        int reply_timeout_ms = 150000;
     };
 
     explicit SocketEngineLink(Options options);

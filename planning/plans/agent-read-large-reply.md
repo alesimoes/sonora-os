@@ -17,6 +17,10 @@ Acceptance: `ctest -R 'api_wire|agent_socket_link'` passes.
 encodes it without a cap. `SocketEngineLink` skipped a reply it could not
 decode, so the size refusal showed as a 120 s timeout.
 
+Second fault, same symptom: the tool server waited exactly the engine's 120 s
+measure limit and gave up first, ending the job. It now waits 150 s.
+Out of scope: the render taking over 120 s on a large session.
+
 ## 2. Design
 N/A - no UI change.
 

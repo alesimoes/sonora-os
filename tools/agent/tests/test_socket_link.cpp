@@ -200,6 +200,14 @@ int test_a_reply_that_does_not_parse_says_why() {
     return 0;
 }
 
+// The engine gives a measure render 120 s (kAgentMeasureLimitMs, a module
+// this one may not include) and then answers, keeping the job. Giving up
+// first drops the link, and the engine ends the job with it.
+int test_the_engine_answers_before_the_link_gives_up() {
+    CHECK(SocketEngineLink::Options{}.reply_timeout_ms > 120000);
+    return 0;
+}
+
 int test_version_mismatch_is_refused() {
     FakeEngineProcess engine(private_endpoint());
     CHECK(engine.listener);
@@ -241,6 +249,7 @@ int main() {
     }
     int failed = 0;
     failed += test_hello_and_request();
+    failed += test_the_engine_answers_before_the_link_gives_up();
     failed += test_a_large_session_is_read();
     failed += test_a_reply_that_does_not_parse_says_why();
     failed += test_version_mismatch_is_refused();
