@@ -3,7 +3,6 @@
 
 #include <algorithm>
 #include <cmath>
-#include <cstdlib>
 #include <vector>
 
 #include "clip_curve.h"
@@ -45,6 +44,9 @@ const ParamHint kHints[] = {
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, nullptr, 0};
 
 constexpr std::uint32_t kMaxCh = 2;
+constexpr double kTrimAim = 0.995;   // the filtered peak is held this close under the ceiling
+constexpr double kTrimFloor = 0.25;  // -12 dB: never more, whatever the input
+constexpr double kTrimTau = 0.3;     // seconds for the trim to recover
 
 class Clip final : public ProcessorBase {
 public:
@@ -71,7 +73,8 @@ protected:
         }
         knee_.assign(max_frames(), Knee{});
         knee_os_.assign(max_frames(), Knee{});
-        { const char* e = std::getenv("CLIP_MARGIN_DB"); margin_db_ = (e && factor_ > 1) ? std::atof(e) : 0.0; }
+        trim_ = trim_target_ = 1.0;
+        release_ = std::exp(static_cast<double>(max_frames() < 128 ? max_frames() : 128) / (kTrimTau * sample_rate()));
         for (auto* v : {&in_gain_, &out_gain_}) v->assign(max_frames(), 1.0);
         for (auto& v : proc_) v.assign(max_frames(), 0.0);
         for (auto& v : scaled_) v.assign(max_frames(), 0.0f);
@@ -84,6 +87,7 @@ protected:
         os_.reset();
         for (auto& a : adaa_) a.reset();
         link_adaa_.reset();
+        trim_ = trim_target_ = 1.0;
         min_ratio_ = 1.0;
     }
 
@@ -128,8 +132,13 @@ private:
             const double cdb = smoother(kCeiling).next();
             const double s = smoother(kSoftness).next();
             knee_[k] = (moving || k == 0) ? clip_curve::make_knee(cdb, s) : knee_[0];
-            knee_os_[k] = (moving || k == 0) ? clip_curve::make_knee(cdb - margin_db_, s) : knee_os_[0];
+            // The oversampled curve sits `trim_` under the user's ceiling
+            // (a linear scale of the whole knee), ramped over the block.
+            const double t = trim_ + (trim_target_ - trim_) * static_cast<double>(k + 1) / static_cast<double>(frames);
+            const Knee& u = knee_[k];
+            knee_os_[k] = Knee{u.k * t, u.c * t, u.w * t, u.xe * t};
         }
+        trim_ = trim_target_;
     }
 
     // Off: the input plus the ADAA of the residual; exactly the input below
@@ -184,10 +193,13 @@ private:
     // ceiling, so the ceiling is a hard clamp on the final sample.
     void finish(const float* const* in, float* const* out, std::uint32_t frames, std::uint32_t chs) noexcept {
         double min_ratio = min_ratio_;
+        double pre_peak = 0.0;
         for (std::uint32_t c = 0; c < chs; ++c) {
             for (std::uint32_t k = 0; k < frames; ++k) {
                 const Knee& n = knee_[k];
-                const double y = std::fmax(-n.c, std::fmin(n.c, proc_[c][k] * out_gain_[k]));
+                const double pre = proc_[c][k] * out_gain_[k];
+                pre_peak = std::fmax(pre_peak, std::fabs(pre));
+                const double y = std::fmax(-n.c, std::fmin(n.c, pre));
                 out[c][k] = static_cast<float>(y);
                 const double xin = std::fabs(in[c][k] * in_gain_[k]);
                 // The stated curve at the input sample, not the output over
@@ -197,6 +209,22 @@ private:
             }
         }
         min_ratio_ = min_ratio;
+        if (factor_ > 1 && frames > 0) servo_trim(pre_peak, knee_[frames - 1].c);
+    }
+
+    // The downsampler rings past the oversampled curve's flat top (by 2.5 to
+    // 4 dB on a hard-clipped 5 kHz tone, measured), and a hard clamp on that
+    // ringing aliases (-37 dBc). So the oversampled curve is trimmed until the
+    // filtered peak just meets the ceiling and the clamp is a safety net:
+    // down at once when the peak is over, back up slowly (kTrimTau). Linear
+    // in the signal, so the correction is the ratio itself.
+    void servo_trim(double peak, double ceiling) noexcept {
+        const double want = kTrimAim * ceiling;
+        if (peak > want) {
+            trim_target_ = std::fmax(kTrimFloor, trim_ * want / peak);
+        } else {
+            trim_target_ = std::fmin(1.0, trim_ * release_);
+        }
     }
 
     dsp::Oversampler os_;
@@ -205,7 +233,7 @@ private:
     std::uint32_t factor_ = 1;
     double min_ratio_ = 1.0;
     std::vector<Knee> knee_, knee_os_;
-    double margin_db_ = 0.0;
+    double trim_ = 1.0, trim_target_ = 1.0, release_ = 1.0;
     std::vector<double> in_gain_, out_gain_, proc_[kMaxCh];
     std::vector<float> scaled_[kMaxCh];
     std::vector<float> wet_;
