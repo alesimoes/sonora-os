@@ -55,7 +55,9 @@ std::vector<double> smoothed_db(const std::vector<double>& power, double sample_
     const double grow = std::pow(2.0, octave_fraction / 2.0) - 1.0;
     std::vector<double> out(power.size());
     for (std::size_t k = 0; k < power.size(); ++k) {
-        const std::size_t h = static_cast<std::size_t>(std::llround(double(k) * grow));
+        // Never narrower than nine lines (3.3 Hz): one line's periodogram is noise, and
+        // a filter cannot follow noise from one pass to the next.
+        const std::size_t h = std::max<std::size_t>(4, static_cast<std::size_t>(std::llround(double(k) * grow)));
         const std::size_t a = k > h ? k - h : 0, b = std::min(power.size(), k + h + 1);
         const double mean = (cum[b] - cum[a]) / double(b - a);
         out[k] = 10.0 * std::log10(std::max(mean, 1e-20));

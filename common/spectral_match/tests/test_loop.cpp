@@ -43,7 +43,7 @@ std::vector<float> guitar_like(double seconds, double rate) {
 
 void test_loop_converges(Phase phase) {
     const double rate = 48000.0;
-    const std::vector<float> x = guitar_like(12.0, rate);
+    const std::vector<float> x = guitar_like(8.0, rate);
     std::vector<double> src_power, target_power;
     check(power_spectrum(x, src_power), "source measured");
     // The target: the source through a known curve (+8 dB at 2 kHz over 1/6 octave, -10 dB across 5-8 kHz).

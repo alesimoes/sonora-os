@@ -238,7 +238,7 @@ Bells Solver::refit(const Bells& bells, const Round& at) const {
     std::vector<double> desired(n);
     for (std::size_t i = 0; i < n; ++i) desired[i] = eq_curve_db(bells, tf_.hz[i]) + at.fine.residual_db[i];
     // Loudness-neutral on the guitar's own spectrum: below 150 Hz the EQ does
-    // nothing, so the power-weighted mean of the rest must be zero. What the
+    // nothing, so the power-weighted mean power gain of the rest must be one. What the
     // layers add is the sends' to cancel, not the EQ's.
     double wsum = 0.0, mean = 0.0;
     for (std::size_t i = 0; i < n; ++i) {
@@ -246,9 +246,10 @@ Bells Solver::refit(const Bells& bells, const Round& at) const {
         // db is the mean power per FFT line; a band holds a number of lines proportional to its frequency.
         const double w = std::pow(10.0, cf_.db[i] / 10.0) * tf_.hz[i];
         wsum += w;
-        mean += w * desired[i];
+        mean += w * std::pow(10.0, desired[i] / 10.0);
     }
-    mean = wsum > 0.0 ? mean / wsum : 0.0;
+    // Power-neutral, not dB-mean-neutral: swings up and down add power (Jensen).
+    mean = (wsum > 0.0 && mean > 0.0) ? 10.0 * std::log10(mean / wsum) : 0.0;
     for (std::size_t i = 0; i < n; ++i) desired[i] = tf_.hz[i] < kFineCorrectLowHz ? 0.0 : desired[i] - mean;
     return fit_fine_eq(desired, opt_.max_bells, std::min(kFineAimDb, 0.7 * opt_.tolerance_db), &tf_.live).bells;
 }
