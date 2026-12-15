@@ -52,6 +52,10 @@ bool pyin_contour(const Mono& in, pitch::Contour& out) {
 bool pyin_agreement(const pitch::Contour& c, std::int64_t first, std::int64_t last, double hz, double& median_hz,
                     double& agree) {
     if (c.hop == 0) return false;
+    // A note at the very start can reach back before frame 0; a negative
+    // start cast to size_t would skip the whole contour.
+    first = std::max<std::int64_t>(0, first);
+    if (last <= first) return false;
     std::vector<double> voiced;
     for (std::size_t i = std::size_t(first) / c.hop; i < c.frames.size() && std::int64_t(i * c.hop) < last; ++i)
         if (c.frames[i].voiced) voiced.push_back(pitch::cents_to_hz(c.frames[i].cents, c.a4_hz));

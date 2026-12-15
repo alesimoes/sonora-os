@@ -6,7 +6,9 @@
 // <= 10 ms and p95 <= 25 ms; 3+ voices reported, not gated. Also: the same
 // input gives the same notes, silence gives none, and a raised cancel flag
 // stops the run. SONORA_DSP_QUICK=1 plays the part once instead of twice.
+#include <algorithm>
 #include <chrono>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <string>
@@ -98,6 +100,35 @@ void silence_gives_no_notes() {
 }
 
 // QA 8.3: a raised flag stops the run and reports it.
+// A note whose 2nd harmonic is louder than its fundamental (a bridge pickup
+// through distortion does this) must still be reported at the fundamental:
+// salience sums every partial of a candidate, and the octave above owns only
+// the even ones.
+void loud_second_harmonic_is_not_an_octave_error() {
+    const double rate = 48000.0, freqs[] = {110.0, 146.83, 196.0};
+    const double amps[] = {0.3, 1.0, 0.5, 0.3, 0.2, 0.1};
+    const std::size_t note = std::size_t(rate * 0.8);
+    Mono m;
+    m.rate = rate;
+    m.samples.assign(note * 3 + std::size_t(rate * 0.2), 0.0f);
+    for (int k = 0; k < 3; ++k)
+        for (std::size_t i = 0; i < note; ++i) {
+            const double t = double(i) / rate;
+            double v = 0.0;
+            for (int h = 0; h < 6; ++h) v += amps[h] * std::sin(2.0 * 3.141592653589793 * (h + 1) * freqs[k] * t);
+            m.samples[std::size_t(k) * note + i] = float(0.15 * v * std::exp(-2.0 * t));
+        }
+    const DetectResult r = detect(m);
+    CHECK(r.notes.size() >= 3);
+    for (const auto& n : r.notes) {
+        const int k = std::min<int>(2, int(n.start / std::int64_t(note)));
+        const double off = 1200.0 * std::log2(n.voices[0].hz / freqs[k]);
+        if (std::fabs(off) >= 50.0) std::fprintf(stderr, "  note at %lld: %.1f Hz, truth %.1f Hz\n",
+                                                 static_cast<long long>(n.start), n.voices[0].hz, freqs[k]);
+        CHECK(std::fabs(off) < 50.0);
+    }
+}
+
 void cancel_stops(const Fixture& f) {
     std::atomic<bool> stop{true};
     DetectOptions o;
@@ -116,6 +147,7 @@ int main() {
     quality_gate(f);
     same_input_same_notes(f);
     silence_gives_no_notes();
+    loud_second_harmonic_is_not_an_octave_error();
     cancel_stops(f);
     // QA 8.4: the gate holds at 44.1 and 96 kHz too.
     if (!quick()) {
