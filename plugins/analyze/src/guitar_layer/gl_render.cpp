@@ -26,7 +26,7 @@ bool render_layer(const api::LayerAnalysis& a, const Mono& guitar, const Mono* r
     Bands r;
     if (reference) r = measure_bands(reference->samples, reference->rate);
     const ShapeTarget t = layer_target(g, reference ? &r : nullptr, a.settings);
-    shape_layer(out.samples, a.sample_rate, t, a.settings, out.shape);
+    if (!shape_layer(out.samples, a.sample_rate, t, a.settings, out.shape, error)) return false;
     if (!set_level(out.samples, guitar.samples, a.settings.level_db)) out.shape.notes.push_back("the guitar is silent: the layer keeps its own level");
     return true;
 }

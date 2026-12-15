@@ -68,7 +68,8 @@ void shelves_reach_target(const Fixture& f) {
     const Bands g = measure_bands(f.audio.samples, f.audio.rate);
     const ShapeTarget t = layer_target(g, nullptr, a.settings);
     ShapeResult r;
-    shape_layer(layer, f.audio.rate, t, a.settings, r);
+    std::string error;
+    CHECK(shape_layer(layer, f.audio.rate, t, a.settings, r, error));
     std::printf("target presence %.2f air %.2f fizz %.2f; after %.2f %.2f %.2f; gains %+.1f %+.1f cut %.1f\n",
                 t.presence_db, t.air_db, t.fizz_db, r.after.presence_db, r.after.air_db, r.after.fizz_db,
                 r.presence_gain_db, r.air_gain_db, r.fizz_cut_db);
@@ -90,6 +91,24 @@ void dark_reference_pulls_fizz_down(const Fixture& f) {
     const ShapeTarget t = layer_target(measure_bands(f.audio.samples, f.audio.rate), &ref_bands, a.settings);
     CHECK(out.shape.fizz_cut_db > 0.0);
     fizz_holds(out.samples, f.audio.rate, t.fizz_db + a.settings.fizz_tolerance_db);
+}
+
+// A layer that is nothing but 5-9 kHz cannot meet a dark ceiling at any cut:
+// the render is refused, never written above it.
+void fizz_over_the_ceiling_is_refused() {
+    const double rate = 48000.0;
+    std::vector<float> layer(std::size_t(rate * 2));
+    for (std::size_t i = 0; i < layer.size(); ++i)
+        layer[i] = 0.3f * float(std::sin(2.0 * 3.141592653589793 * 7000.0 * double(i) / rate));
+    ShapeTarget t;
+    t.fizz_db = -60.0;
+    api::LayerSettings s;
+    s.low_cut_hz = 250.0;
+    s.fizz_tolerance_db = 0.5;
+    ShapeResult r;
+    std::string error;
+    CHECK(!shape_layer(layer, rate, t, s, r, error));
+    CHECK(error.find("ceiling") != std::string::npos);
 }
 
 void level_and_determinism(const Fixture& f) {
@@ -154,6 +173,7 @@ int main() {
     const Fixture f = make_fixture(48000.0, 1);
     shelves_reach_target(f);
     dark_reference_pulls_fizz_down(f);
+    fizz_over_the_ceiling_is_refused();
     level_and_determinism(f);
     muted_notes_are_silent(f);
     reanalysis_gives_back_the_notes(f);

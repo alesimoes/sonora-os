@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "gl_shape.h"
 
+#include <cstdio>
+
 #include <algorithm>
 #include <cmath>
 #include <initializer_list>
@@ -110,8 +112,8 @@ ShapeTarget layer_target(const Bands& guitar, const Bands* reference, const api:
     return t;
 }
 
-void shape_layer(std::vector<float>& layer, double rate, const ShapeTarget& t, const api::LayerSettings& s,
-                 ShapeResult& out) {
+bool shape_layer(std::vector<float>& layer, double rate, const ShapeTarget& t, const api::LayerSettings& s,
+                 ShapeResult& out, std::string& error) {
     out = ShapeResult{};
     filter_in_place(layer, {highpass(s.low_cut_hz, 0.5412, rate), highpass(s.low_cut_hz, 1.3066, rate)});
     const double ceiling = t.fizz_db + s.fizz_tolerance_db;
@@ -132,14 +134,31 @@ void shape_layer(std::vector<float>& layer, double rate, const ShapeTarget& t, c
         if (over > 0.0) gf = std::min(kMaxFizzCutDb, gf + over + kFizzMarginDb);
     }
     // Out of passes: the shelves stay where they got to, but the ceiling is
-    // the rule, so the cut keeps deepening until it holds.
-    for (int guard = 0; !settled && guard < kPasses; ++guard) {
+    // the rule, so the cut keeps deepening until it holds; at the deepest cut
+    // the air shelf, which also feeds 5-9 kHz, comes down instead.
+    for (int guard = 0; !settled && guard < 2 * kPasses; ++guard) {
         y = run_chain(layer, rate, gp, ga, gf);
         out.after = measure_bands(y, rate);
         out.worst_fizz_db = worst_of(fizz_windows_db(y, rate));
         const double over = out.worst_fizz_db - (ceiling - kFizzMarginDb);
-        if (over <= 0.0 || gf >= kMaxFizzCutDb) break;
-        gf = std::min(kMaxFizzCutDb, gf + over + kFizzMarginDb);
+        if (over <= 0.0) break;
+        if (gf < kMaxFizzCutDb) {
+            gf = std::min(kMaxFizzCutDb, gf + over + kFizzMarginDb);
+        } else if (ga > -kMaxShelfDb) {
+            ga = std::max(-kMaxShelfDb, ga - over - kFizzMarginDb);
+        } else {
+            break;
+        }
+    }
+    if (out.worst_fizz_db > ceiling) {
+        // The plan's rule is never above the ceiling: no render rather than a fizzy one.
+        char msg[160];
+        std::snprintf(msg, sizeof msg,
+                      "guitar-layer: the 5-9 kHz band stays %.1f dB over its ceiling at the deepest cut; "
+                      "raise the fizz tolerance or use a brighter reference",
+                      out.worst_fizz_db - ceiling);
+        error = msg;
+        return false;
     }
     out.presence_gain_db = gp;
     out.air_gain_db = ga;
@@ -147,8 +166,8 @@ void shape_layer(std::vector<float>& layer, double rate, const ShapeTarget& t, c
     if (std::fabs(t.presence_db - out.after.presence_db) > 1.0)
         out.notes.push_back("presence could not reach its target");
     if (std::fabs(t.air_db - out.after.air_db) > 1.0) out.notes.push_back("air could not reach its target");
-    if (out.worst_fizz_db > ceiling) out.notes.push_back("the fizz band stays above its ceiling");
     layer = std::move(y);
+    return true;
 }
 
 bool set_level(std::vector<float>& layer, const std::vector<float>& guitar, double level_db) {

@@ -50,9 +50,10 @@ std::vector<double> fizz_windows_db(const std::vector<float>& x, double rate);
 
 ShapeTarget layer_target(const Bands& guitar, const Bands* reference, const api::LayerSettings& s);
 
-// Shapes `layer` in place. Its level is not touched here.
-void shape_layer(std::vector<float>& layer, double rate, const ShapeTarget& t, const api::LayerSettings& s,
-                 ShapeResult& out);
+// Shapes `layer` in place. Its level is not touched here. False, with
+// `error`, when 5-9 kHz cannot be held under its ceiling (target + tolerance).
+bool shape_layer(std::vector<float>& layer, double rate, const ShapeTarget& t, const api::LayerSettings& s,
+                 ShapeResult& out, std::string& error);
 
 // Scales `layer` so its RMS is `level_db` relative to the guitar's; false
 // (unchanged) when either is silent.
