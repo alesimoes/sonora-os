@@ -29,10 +29,10 @@ constexpr double kSeconds = 8.0;
 StereoBuffer bus() { return mono_bus({{20, 7000}, {7500, 20000}}, 0.1, kSeconds, 61); }
 
 // The reference: the same family of noise, louder at 30 Hz, quieter at 60 Hz,
-// +20 dB across 1300-1500 Hz (past the filter), +8 dB across the fizz band
-// 5-7 kHz (reachable, so the fizz ceiling is tested), +5 dB at 12 kHz, -6 dB at 15 kHz.
+// +20 dB across 1300-1500 Hz (past the filter), +14.8 dB across the fizz band
+// 5-7 kHz (the figure the owner's mix asked), +5 dB at 12 kHz, -6 dB at 15 kHz.
 StereoBuffer reference() {
-    return shaped(mono_bus({{20, 1300}, {1300, 1500, 20.0}, {1500, 5000}, {5000, 7000, 8.0}, {7000, 20000}}, 0.1, kSeconds, 62),
+    return shaped(mono_bus({{20, 1300}, {1300, 1500, 20.0}, {1500, 5000}, {5000, 7000, 14.8}, {7000, 20000}}, 0.1, kSeconds, 62),
                   [](double f) { return bump_db(f, 30.0, 0.25, 6.0) + bump_db(f, 60.0, 0.25, -8.0) + bump_db(f, 12000.0, 0.2, 5.0) +
                                         bump_db(f, 15000.0, 0.15, -6.0); });
 }
@@ -50,7 +50,7 @@ void test_wide_target() {
     const FineCurve t = wide_target(r, c);
     const std::vector<double> d = wide_deviation(t, c);
     check(t.live[band_at(t, 30.0)] && d[band_at(t, 30.0)] > 3.0, "30 Hz is asked up: no taper below 150 Hz (" + std::to_string(d[band_at(t, 30.0)]) + ")");
-    check(d[band_at(t, 6000.0)] > 7.0, "the fizz band asks what the reference has, not +6 (" + std::to_string(d[band_at(t, 6000.0)]) + ")");
+    check(d[band_at(t, 6000.0)] > 10.0, "the fizz band asks what the reference has, not +6 (" + std::to_string(d[band_at(t, 6000.0)]) + ")");
     check(d[band_at(t, 1400.0)] > 15.0, "1300-1500 Hz asks past +12 dB");
     check(t.live[band_at(t, 15000.0)] && d[band_at(t, 15000.0)] < -3.0, "15 kHz is asked down: the range reaches past 10 kHz");
     check(!t.live[band_at(t, 7250.0)] && d[band_at(t, 7250.0)] == 0.0, "no signal in the bus: the band is left flat");
@@ -93,12 +93,11 @@ void test_closed_loop_full_range() {
         if (mask.live[k]) wsum += got[k], dsum += got[k] * (sw[k] - sg[k]);
     const double offset = dsum / wsum;
     const double bin_hz = b.rate / double(sm::kFftSize);
-    // Unreachable: the +20 dB band (past +12) and the hole, each with a sixth
-    // of an octave of skirt. The +8 dB fizz band is reachable, so its ceiling
-    // check below can fail.
+    // Unreachable: the +20 dB band, the +14.8 dB fizz band (both past +12) and the
+    // hole, each with a sixth of an octave of skirt.
     auto excluded = [](double f) {
         const double s = std::pow(2.0, 1.0 / 6.0);
-        return (f > 1300.0 / s && f < 1500.0 * s) || (f > 7000.0 / s && f < 7500.0 * s);
+        return (f > 1300.0 / s && f < 1500.0 * s) || (f > 5000.0 / s && f < 7500.0 * s);
     };
     double worst = 0.0, worst_hz = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
