@@ -199,6 +199,12 @@ void summarise_fine(FineEq& r) {
     }
 }
 
+FineCurve smooth_curve(const FineCurve& c) {
+    FineCurve o = c;
+    o.db = smooth_fine(c.db);
+    return o;
+}
+
 FineEq fit_fine_eq(const std::vector<double>& desired, std::size_t max_bells, double aim_db, const std::vector<char>* live) {
     const std::size_t n = desired.size();
     std::vector<double> hz(n);
@@ -227,7 +233,7 @@ FineEq fit_fine_eq(const std::vector<double>& desired, std::size_t max_bells, do
         b.kind = api::RebuildEqKind::Bell;
         b.freq_hz = std::round(hz[at]);
         b.gain_db = std::round(std::max(-12.0, std::min(12.0, sm[at])) * 10.0) / 10.0;
-        b.q = std::round(std::max(0.7, std::min(10.0, q_for_width(bw))) * 100.0) / 100.0;  // 10: the contract's top
+        b.q = std::round(std::max(0.7, std::min(api::kMaxRebuildEqQ, q_for_width(bw))) * 100.0) / 100.0;  // the contract's top
         if (b.gain_db == 0.0) break;
         r.bells.push_back(b);
         recompute();

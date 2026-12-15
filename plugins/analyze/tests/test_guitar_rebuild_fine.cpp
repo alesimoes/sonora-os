@@ -68,7 +68,7 @@ void test_fit_follows_a_deviation() {
     check(eq.max_smoothed_db <= kFineAimDb + 0.2, "the fit lands within its aim (got " + std::to_string(eq.max_smoothed_db) + ")");
     check(!eq.bells.empty() && eq.bells.size() <= 8, "with a few bells (got " + std::to_string(eq.bells.size()) + ")");
     for (const auto& b : eq.bells) {
-        check(b.q >= 0.7 && b.q <= 10.0 && std::fabs(b.gain_db) <= 12.0 && b.freq_hz >= 150.0, "each bell is inside the contract's ranges and above 150 Hz");
+        check(b.q >= 0.7 && b.q <= api::kMaxRebuildEqQ && std::fabs(b.gain_db) <= 12.0 && b.freq_hz >= 150.0, "each bell is inside the contract's ranges and above 150 Hz");
     }
     check(eq.inserts() <= 2, "within two AS EQ inserts");
     // Below 150 Hz is the guitar's own level: the 100 Hz hump is not chased.

@@ -86,6 +86,10 @@ FineEq fit_fine_eq(const std::vector<double>& desired_db, std::size_t max_bells,
 // `r.residual_db` (the bells are left alone): the stats of a measured residual.
 void summarise_fine(FineEq& r);
 
+// A copy with every band's level smoothed over seven bands (1/14 octave), the
+// resolution the estimate can honestly claim; the live mask is kept.
+FineCurve smooth_curve(const FineCurve& c);
+
 // Per-band smoothed residual (7-band mean), for the check and the report.
 std::vector<double> smooth_fine(const std::vector<double>& v);
 

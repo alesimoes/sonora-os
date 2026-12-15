@@ -5,19 +5,20 @@
 # stub by existing.
 target_sources(sonora_analyze PRIVATE
   src/guitar_rebuild/gr_audio.cpp
-  src/guitar_rebuild/gr_criteria.cpp
+  src/guitar_rebuild/gr_curves.cpp
   src/guitar_rebuild/gr_fine.cpp
-  src/guitar_rebuild/gr_fine_report.cpp
+  src/guitar_rebuild/gr_match.cpp
   src/guitar_rebuild/gr_metrics.cpp
   src/guitar_rebuild/gr_pipeline.cpp
   src/guitar_rebuild/gr_reference.cpp
+  src/guitar_rebuild/gr_render_files.cpp
   src/guitar_rebuild/gr_render.cpp
   src/guitar_rebuild/gr_solver.cpp)
 target_include_directories(sonora_analyze PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/src/guitar_rebuild)
 # The proposal is the contract's type and its JSON (contracts/api, plain data
 # over common/base only; tools/module-deps.allow). A forward reference: the
 # root adds contracts/api after this directory.
-target_link_libraries(sonora_analyze PUBLIC sonora_api)
+target_link_libraries(sonora_analyze PUBLIC sonora_api sonora_spectral_match)
 
 # Named dsp_*: the nightly's `ctest -R 'dsp_|native_'` and the CI's SONORA_DSP_QUICK
 # run find them. Linux-only like the module (common/model), so not in

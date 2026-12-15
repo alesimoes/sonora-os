@@ -39,6 +39,7 @@ int main() {
     check(run({"ref.wav", "--region", "0:3", "--bus", "g.wav"}, no) == 2, "a 3 s region is refused");
     check(run({"ref.wav", "--region", "0:10"}, no) == 2, "the bus is required");
     check(run({"ref.wav", "--region", "0:10", "--bus", "g.wav", "--frob", "1"}, no) == 2, "an unknown option is refused");
+    check(run({"ref.wav", "--region", "0:10", "--bus", "g.wav", "--tolerance", "9"}, no) == 2, "a tolerance of 9 dB is refused");
     check(run({"nothing.wav", "--region", "0:10", "--bus", "nothing_bus.wav", "--isolate", "none"}, no) == 1, "a missing file fails");
 
     MonoBuffer ref = part_noise({{80, 150}, {150, 500}, {500, 1200}, {1200, 3500, 1.0}, {3500, 5000}, {5000, 9000, -3.0}}, 0.1, 6.0, 51, 3.0);
@@ -46,16 +47,16 @@ int main() {
     const std::string rp = (dir / "ref.wav").string(), bp = (dir / "bus.wav").string();
     check(write_wav(rp, ref) && write_wav(bp, bus), "wavs written");
     check(run({rp, "--region", "0:6", "--bus", bp, "--isolate", "none", "--out", (dir / "p.json").string()}, yes) == 130, "a raised flag is exit 130");
-    const std::string out = (dir / "p.json").string(), fine = (dir / "fine.json").string();
-    const int rc = run({rp, "--region", "0:6", "--bus", bp, "--isolate", "none", "--out", out, "--fine-out", fine}, no);
+    const std::string out = (dir / "p.json").string();
+    const int rc = run({rp, "--region", "0:6", "--bus", bp, "--isolate", "none", "--out", out, "--session", (dir / "session").string()}, no);
     check(rc == 0, "the run succeeds");
     sonora::api::RebuildProposal p;
     std::string why;
     check(sonora::api::decode_rebuild_proposal(slurp(out), p, why), "the proposal decodes: " + why);
-    const std::string f = slurp(fine);
-    check(f.find("sonora.guitar_rebuild_fine/1") != std::string::npos && f.find("\"bin_hz\"") != std::string::npos &&
-              f.find("\"noise_db_median\"") != std::string::npos && f.find("\"curve\"") != std::string::npos,
-          "the fine report carries its schema, resolution, noise and curve");
+    check(p.render.rendered() && fs::exists(dir / "session" / p.render.audio_file) && fs::exists(dir / "session" / p.render.gains_file) &&
+              fs::exists(dir / "session" / p.render.sidecar),
+          "the render's three files are under Audio Files/");
+    check(p.predicted.iterations >= 1 && p.predicted.iterations <= 50, "the passes are counted");
     check(!p.notes.empty(), "notes say what was approximate");
     fs::remove_all(dir);
     if (failures() == 0) std::puts("dsp_guitar_rebuild_command: ok");
