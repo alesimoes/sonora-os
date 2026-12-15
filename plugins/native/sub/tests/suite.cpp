@@ -164,6 +164,7 @@ int sub(const measure::Args& args) {
     measure::check_reset(s, golden);
     measure::check_denormals(s, golden);
     measure::check_zipper(s, golden, " (100 Hz tone, tracked)");
+    measure::check_golden(s, golden);
     measure::check_cpu(s, golden, "");
     return s.finish();
 }

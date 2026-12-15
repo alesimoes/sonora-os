@@ -182,8 +182,10 @@ private:
                 const double y = std::fmax(-n.c, std::fmin(n.c, proc_[c][k] * out_gain_[k]));
                 out[c][k] = static_cast<float>(y);
                 const double xin = std::fabs(in[c][k] * in_gain_[k]);
-                const double ref = xin * out_gain_[k];
-                if (xin > n.k && ref > 1e-9) min_ratio = std::fmin(min_ratio, std::fabs(y) / ref);
+                // The stated curve at the input sample, not the output over
+                // the input: the oversampler delays the output, so that ratio
+                // compares two different moments (it read 180 dB at start-up).
+                if (xin > n.k) min_ratio = std::fmin(min_ratio, clip_curve::curve(n, xin) / xin);
             }
         }
         min_ratio_ = min_ratio;
