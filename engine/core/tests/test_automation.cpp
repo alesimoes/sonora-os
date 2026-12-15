@@ -974,8 +974,10 @@ int test_a_full_ring_is_counted() {
     CHECK(rig.park(1000));
     s.play();
     reset_heap_counts();
-    // Never drained: two writes a block, more blocks than the ring holds.
-    for (int b = 0; b < 3000; ++b) rig.block();
+    // Never drained: two writes a block until the ring is full. The ring is
+    // sized from the track and aux-return counts (ADR-0027 §10), so the bound
+    // is far past any capacity rather than a count that matches one.
+    for (int b = 0; b < 200000 && s.automation_write_overruns() == 0; ++b) rig.block();
     CHECK(heap_untouched());
     CHECK(s.automation_write_overruns() > 0);
     const std::vector<AutomationWrite> w = drained(s);

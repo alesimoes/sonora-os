@@ -1485,7 +1485,8 @@ int test_v10_migrates_and_sends() {
         "\"buses\": [\n    {\n      \"id\": 60,\n      \"name\": \"Verb\",\n"
         "      \"gain_db\": -3.0,\n      \"pan\": 0.0,\n      \"mute\": false,\n"
         "      \"solo\": false,\n      \"output\": 0,\n"
-        "      \"sends\": [],\n      \"automation\": []\n    }\n  ],";
+        "      \"sends\": [],\n      \"automation\": [],\n"
+        "      \"automation_mode\": \"read\"\n    }\n  ],";
     Loaded bus;
     CHECK(load(edit(text, no_buses, one_bus), bus, e));
     CHECK(bus.snapshot.edit->buses.size() == 1);
@@ -1557,7 +1558,8 @@ int test_v11_migrates_and_outputs() {
                std::to_string(id) + "\",\n      \"gain_db\": 0.0,\n      \"pan\": 0.0,\n" +
                "      \"mute\": false,\n      \"solo\": " + (solo ? "true" : "false") +
                ",\n      \"output\": " + std::to_string(output) +
-               ",\n      \"sends\": [],\n      \"automation\": []\n    }";
+               ",\n      \"sends\": [],\n      \"automation\": [],\n" +
+               "      \"automation_mode\": \"read\"\n    }";
     };
     const std::string two = "\"buses\": [\n" + bus(60, 61, false) + ",\n" + bus(61, 0, true) +
                             "\n  ],";

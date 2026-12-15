@@ -219,7 +219,8 @@ int test_an_unheard_lane_keeps_the_fader_at_the_floor() {
     std::string text = old_file(error);
     CHECK(!text.empty());
     text.replace(text.find("\"gain_db\": -6.0"), 15, "\"gain_db\": -144.0");
-    text.replace(text.find("\"automation_mode\": \"read\""), 25, "\"automation_mode\": \"off\"");
+    // The track's mode: since format 37 the monitor bus, written first, has one too.
+    text.replace(text.rfind("\"automation_mode\": \"read\""), 25, "\"automation_mode\": \"off\"");
     Loaded l;
     LoadError le;
     if (!deserialize(text, l, le)) std::fprintf(stderr, "  %s\n", le.text().c_str());

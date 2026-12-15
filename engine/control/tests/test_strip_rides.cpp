@@ -68,7 +68,13 @@ int test_a_pass_becomes_the_strips_edit() {
     const std::vector<model::EditAutomation> edits = automation_pass_edits(doc, writes, 0);
     CHECK(edits.size() == 1);
     CHECK(edits[0].track == kBus && edits[0].param == model::AutomationParam::Volume);
-    CHECK(!edits[0].points.empty() && edits[0].points.front().value == -6.0f);
+    // A pass steps from what the lane played there (no lane: no offset) to
+    // the ride, at the same frame, as a track's does.
+    CHECK(edits[0].points.size() >= 2);
+    if (edits[0].points.size() >= 2) {
+        CHECK(edits[0].points[0].at == 0 && edits[0].points[0].value == 0.0f);
+        CHECK(edits[0].points[1].at == 0 && edits[0].points[1].value == -6.0f);
+    }
     CHECK(h.apply(edits[0], error));
     bool found = false;
     const model::AutomationLane* l =

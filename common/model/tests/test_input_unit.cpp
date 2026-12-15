@@ -197,8 +197,8 @@ int test_newer_refused_loudly() {
     Loaded l;
     LoadError le;
     CHECK(!deserialize(newer, l, le));
-    CHECK(mentions(le.text(), "format version 37, newer than this program, which reads up to "
-                              "version 36"));
+    CHECK(mentions(le.text(), "format version 38, newer than this program, which reads up to "
+                              "version 37"));
     CHECK(le.path == "sonora_session");
     return 0;
 }
