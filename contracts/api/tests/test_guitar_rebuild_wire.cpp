@@ -72,7 +72,7 @@ void awkward_values_cross_intact() {
     RebuildProposal p = fake_rebuild_proposal();
     p.layers[0].name = "Gtr \"Body\" \xc3\xa9\\";   // quote, UTF-8, backslash
     p.layers[0].send_db = -13.300000000000001;          // needs all 17 digits
-    p.current.band_db[5] = -1e-300;
+    p.current.side_db[5] = -1e-300;
     p.notes.push_back("a/b");
     RebuildProposal back;
     std::string why;
