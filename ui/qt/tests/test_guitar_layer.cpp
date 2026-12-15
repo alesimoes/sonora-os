@@ -11,6 +11,7 @@
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <cstdio>
+#include <map>
 
 #include "guitar_layer_controller.h"
 #include "insert_controller.h"
@@ -53,6 +54,7 @@ struct Rig {
     int undos = 0;
     int strip = -1;
     std::string sidecar;   // what read_text finds; empty: none
+    std::map<std::string, std::string> files;   // by path, when set: a session folder
     int runs = 0;          // the first run analyses, the later ones render
     gl::FakeLayerRunner* runner = nullptr;
     std::unique_ptr<GuitarLayerController> c;
@@ -80,7 +82,13 @@ struct Rig {
             out.time_reference = 48000;
             return true;
         };
-        h.read_text = [this](const std::string&, std::string& out) {
+        h.read_text = [this](const std::string& p, std::string& out) {
+            if (!files.empty()) {
+                const auto it = files.find(p);
+                if (it == files.end()) return false;
+                out = it->second;
+                return true;
+            }
             out = sidecar;
             return !sidecar.empty();
         };
@@ -180,6 +188,21 @@ void a_sidecar_reopens_the_review() {
     CHECK(fresh.state() == "empty" && fresh.c->notes().isEmpty());
 }
 
+// A mute made before a re-render lives only in the "Layer 2" sidecar.
+void a_mute_survives_a_rerender_and_reopen() {
+    Rig r;
+    api::LayerAnalysis first = api::testing::fake_rendered_layer();
+    for (api::LayerNote& n : first.notes) n.muted = false;
+    api::LayerAnalysis second = first;
+    second.notes[2].muted = true;
+    r.files["/session/Audio Files/Gtr Bus Layer.guitarlayer.json"] = api::encode_layer_analysis(first);
+    r.files["/session/Audio Files/Gtr Bus Layer 2.guitarlayer.json"] = api::encode_layer_analysis(second);
+    r.c->open(r.strip);
+    CHECK(r.state() == "rendered");
+    CHECK(r.c->notes().size() == 6);
+    CHECK(r.c->notes()[2].toMap().value("muted").toBool());
+}
+
 QObject* find_item(QQuickItem* it, const QString& name) {
     if (it->objectName() == name) return it;
     for (QQuickItem* c : it->childItems())
@@ -217,6 +240,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     analyze_mute_render_place();
+    a_mute_survives_a_rerender_and_reopen();
     undo_only_while_last_and_refusals();
     a_sidecar_reopens_the_review();
     the_qml_follows_the_controller();

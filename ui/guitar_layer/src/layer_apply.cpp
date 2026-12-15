@@ -29,15 +29,24 @@ bool build_layer_members(const api::LayerAnalysis& a, const PlaceTarget& t,
     return true;
 }
 
-std::string sidecar_path(const std::string& session_folder, const std::string& source_name) {
-    std::string s = source_name;
-    for (char& c : s)
-        if (static_cast<unsigned char>(c) < 0x20 || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
-            c == '"' || c == '<' || c == '>' || c == '|')
-            c = '_';
-    while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
-    if (s.size() > 80) s.resize(80);
-    return session_folder + "/Audio Files/" + (s.empty() ? std::string("Guitar") : s) + " Layer.guitarlayer.json";
+std::string sidecar_path(const std::string& session_folder, const std::string& source_name, int n) {
+    std::string stem = api::layer_file_stem(source_name);
+    if (n >= 2) stem += " " + std::to_string(n);
+    return session_folder + "/Audio Files/" + stem + api::kLayerSidecarSuffix;
+}
+
+bool read_newest_sidecar(const std::string& session_folder, const std::string& source_name,
+                         const std::function<bool(const std::string&, std::string&)>& read, std::string& text) {
+    bool found = false;
+    std::string t;
+    // Same bound as the analyser's numbering; renders are numbered without gaps
+    // because a number is taken only when both its files are free.
+    for (int n = 1; n <= 9999; ++n) {
+        if (!read(sidecar_path(session_folder, source_name, n), t)) break;
+        text = t;
+        found = true;
+    }
+    return found;
 }
 
 }  // namespace sonora::ui_guitar_layer

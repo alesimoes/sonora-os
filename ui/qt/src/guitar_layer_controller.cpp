@@ -94,8 +94,10 @@ void GuitarLayerController::open(int strip) {
     model_ = std::make_unique<LayerModel>(strip_id_ ? std::to_string(strip_id_) : std::string(), name);
     const std::string folder = hooks_.session_folder ? hooks_.session_folder() : std::string();
     std::string text, why;
-    const std::string sidecar = sidecar_path(folder, model_->document().source_name);
-    const bool found = hooks_.read_text ? hooks_.read_text(sidecar, text) : read_file(sidecar, text);
+    const auto read = [this](const std::string& p, std::string& out) {
+        return hooks_.read_text ? hooks_.read_text(p, out) : read_file(p, out);
+    };
+    const bool found = !folder.empty() && read_newest_sidecar(folder, model_->document().source_name, read, text);
     if (known && !folder.empty() && found) model_->open_sidecar(text, why);
     refresh();
 }

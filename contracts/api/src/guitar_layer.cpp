@@ -132,4 +132,15 @@ std::size_t layer_sounding_count(const LayerAnalysis& a) {
     return c;
 }
 
+std::string layer_file_stem(const std::string& source_name) {
+    std::string s = source_name;
+    for (char& c : s)
+        if (static_cast<unsigned char>(c) < 0x20 || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
+            c == '"' || c == '<' || c == '>' || c == '|')
+            c = '_';
+    while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
+    if (s.size() > 80) s.resize(80);
+    return (s.empty() ? std::string("Guitar") : s) + " Layer";
+}
+
 }  // namespace sonora::api

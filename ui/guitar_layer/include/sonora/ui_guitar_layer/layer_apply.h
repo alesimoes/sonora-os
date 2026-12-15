@@ -33,8 +33,13 @@ bool build_layer_members(const api::LayerAnalysis& rendered, const PlaceTarget& 
                          const std::function<model::Id()>& reserve_id, std::vector<model::Operation>& out,
                          std::string& why);
 
-// "Gtr Bus" -> "Gtr Bus Layer": the stem the analyser names its files with,
-// where the window looks for a sidecar to reopen.
-std::string sidecar_path(const std::string& session_folder, const std::string& source_name);
+// The sidecar of the n-th render (n = 1: "<source> Layer", n >= 2:
+// "<source> Layer n"), named with the analyser's own stem (api::layer_file_stem).
+std::string sidecar_path(const std::string& session_folder, const std::string& source_name, int n = 1);
+
+// Reads the newest render's sidecar: a re-render writes "Layer 2", "Layer 3"...
+// and the edits the user made before it live only there. False: none.
+bool read_newest_sidecar(const std::string& session_folder, const std::string& source_name,
+                         const std::function<bool(const std::string&, std::string&)>& read, std::string& text);
 
 }  // namespace sonora::ui_guitar_layer

@@ -29,7 +29,8 @@ public:
     virtual bool write_wav(const std::string& path, const std::vector<float>& mono, std::uint32_t rate,
                            std::uint64_t time_reference, std::string& error) = 0;
     virtual bool write_text(const std::string& path, const std::string& bytes, std::string& error) = 0;
-    virtual bool rename(const std::string& from, const std::string& to, std::string& error) = 0;
+    // Moves from to to; fails, moving nothing, when to already exists.
+    virtual bool publish(const std::string& from, const std::string& to, std::string& error) = 0;
     virtual void remove(const std::string& path) = 0;
 };
 

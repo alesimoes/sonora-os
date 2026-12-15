@@ -45,8 +45,9 @@ public:
         return step(p, error);
     }
     bool write_text(const std::string& p, const std::string&, std::string& error) override { return step(p, error); }
-    bool rename(const std::string& from, const std::string& to, std::string& error) override {
+    bool publish(const std::string& from, const std::string& to, std::string& error) override {
         if (!files.count(from)) return error = "no " + from, false;
+        if (files.count(to)) return error = to + ": exists", false;
         // A rename that fails moves nothing.
         if (++calls_ == fail_at_) return error = to + ": no space left on device", false;
         files.erase(from);
@@ -123,6 +124,21 @@ void real_files_and_numbering() {
     fs::remove_all(dir, ec);
 }
 
+void publish_never_replaces() {
+    std::error_code ec;
+    const fs::path dir = fs::temp_directory_path(ec) / "sonora-guitar-layer-publish-test";
+    fs::remove_all(dir, ec);
+    fs::create_directories(dir, ec);
+    { std::ofstream(dir / "a.partial") << "new"; }
+    { std::ofstream(dir / "a") << "old"; }
+    std::string error;
+    CHECK(!disk_file_ops().publish((dir / "a.partial").string(), (dir / "a").string(), error));
+    CHECK(read(dir / "a") == "old");
+    CHECK(disk_file_ops().publish((dir / "a.partial").string(), (dir / "b").string(), error));
+    CHECK(read(dir / "b") == "new" && !fs::exists(dir / "a.partial"));
+    fs::remove_all(dir, ec);
+}
+
 void stems_are_file_safe() {
     CHECK(layer_stem("Gtr/Bus: L") == "Gtr_Bus_ L Layer");
     CHECK(layer_stem("") == "Guitar Layer");
@@ -133,6 +149,7 @@ void stems_are_file_safe() {
 
 int main() {
     every_failure_leaves_nothing();
+    publish_never_replaces();
     real_files_and_numbering();
     stems_are_file_safe();
     if (failures) std::fprintf(stderr, "%d failure(s)\n", failures);

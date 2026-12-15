@@ -5,6 +5,8 @@
 // are one undo step that takes track, bus and region away again; a file that
 // is not the render, or a document not rendered, is refused before anything
 // is built; and the reopen path names the analyser's sidecar.
+#include <map>
+
 #include "layer_test_support.h"
 #include "sonora/model/history.h"
 #include "sonora/ui_guitar_layer/layer_apply.h"
@@ -96,6 +98,23 @@ int routed_where_the_guitar_plays() {
 int sidecar_named_as_the_analyser_names_it() {
     CHECK(sidecar_path("/s", "Gtr Bus") == "/s/Audio Files/Gtr Bus Layer.guitarlayer.json");
     CHECK(sidecar_path("/s", "A/B") == "/s/Audio Files/A_B Layer.guitarlayer.json");
+    CHECK(sidecar_path("/s", "Gtr Bus", 2) == "/s/Audio Files/Gtr Bus Layer 2.guitarlayer.json");
+    return 0;
+}
+
+int reopen_reads_the_newest_render() {
+    std::map<std::string, std::string> files{{sidecar_path("/s", "Gtr Bus"), "first"},
+                                             {sidecar_path("/s", "Gtr Bus", 2), "second"},
+                                             {sidecar_path("/s", "Gtr Bus", 3), "third"}};
+    const auto read = [&files](const std::string& p, std::string& out) {
+        const auto it = files.find(p);
+        if (it == files.end()) return false;
+        out = it->second;
+        return true;
+    };
+    std::string text;
+    CHECK(read_newest_sidecar("/s", "Gtr Bus", read, text) && text == "third");
+    CHECK(!read_newest_sidecar("/s", "Other", read, text));
     return 0;
 }
 
@@ -107,6 +126,7 @@ int main() {
     failed += refusals_build_nothing();
     failed += routed_where_the_guitar_plays();
     failed += sidecar_named_as_the_analyser_names_it();
+    failed += reopen_reads_the_newest_render();
     std::printf("%s\n", failed == 0 ? "PASS" : "FAIL");
     return failed;
 }

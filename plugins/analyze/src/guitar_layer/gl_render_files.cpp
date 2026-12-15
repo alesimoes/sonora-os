@@ -15,7 +15,7 @@ namespace fs = std::filesystem;
 namespace {
 
 constexpr const char kDir[] = "Audio Files";
-constexpr const char kSidecarSuffix[] = ".guitarlayer.json";
+constexpr const char* kSidecarSuffix = api::kLayerSidecarSuffix;
 constexpr std::size_t kBlock = 8192;
 
 class Disk final : public LayerFileOps {
@@ -59,11 +59,17 @@ public:
         }
         return true;
     }
-    bool rename(const std::string& from, const std::string& to, std::string& error) override {
+    // A hard link fails when the target exists, where rename would replace
+    // it: a render racing another can never overwrite a published file.
+    bool publish(const std::string& from, const std::string& to, std::string& error) override {
         std::error_code ec;
-        fs::rename(from, to, ec);
-        if (ec) error = to + ": " + ec.message();
-        return !ec;
+        fs::create_hard_link(from, to, ec);
+        if (ec) {
+            error = to + ": " + ec.message();
+            return false;
+        }
+        fs::remove(from, ec);
+        return true;
     }
     void remove(const std::string& p) override {
         std::error_code ec;
@@ -87,16 +93,7 @@ LayerFileOps& disk_file_ops() {
     return disk;
 }
 
-std::string layer_stem(const std::string& source_name) {
-    std::string s = source_name;
-    for (char& c : s)
-        if (static_cast<unsigned char>(c) < 0x20 || c == '/' || c == '\\' || c == ':' || c == '*' || c == '?' ||
-            c == '"' || c == '<' || c == '>' || c == '|')
-            c = '_';
-    while (!s.empty() && (s.back() == ' ' || s.back() == '.')) s.pop_back();
-    if (s.size() > 80) s.resize(80);
-    return (s.empty() ? std::string("Guitar") : s) + " Layer";
-}
+std::string layer_stem(const std::string& source_name) { return api::layer_file_stem(source_name); }
 
 bool write_layer_files(const std::string& session_dir, api::LayerAnalysis& a, const std::vector<float>& mono,
                        std::uint64_t time_reference, std::string& error, LayerFileOps& ops) {
@@ -122,9 +119,9 @@ bool write_layer_files(const std::string& session_dir, api::LayerAnalysis& a, co
     if (!ops.write_wav(wav + ".partial", mono, static_cast<std::uint32_t>(a.sample_rate), time_reference, error) ||
         !ops.write_text(sidecar + ".partial", api::encode_layer_analysis(done), error))
         return false;
-    if (!ops.rename(wav + ".partial", wav, error)) return false;
+    if (!ops.publish(wav + ".partial", wav, error)) return false;
     undo.paths.push_back(wav);
-    if (!ops.rename(sidecar + ".partial", sidecar, error)) return false;
+    if (!ops.publish(sidecar + ".partial", sidecar, error)) return false;
     undo.paths.clear();
     a = std::move(done);
     return true;

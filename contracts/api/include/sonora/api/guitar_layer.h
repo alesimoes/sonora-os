@@ -169,4 +169,9 @@ bool shift_layer_note(LayerNote& n, int semitones);
 // Notes the render plays.
 std::size_t layer_sounding_count(const LayerAnalysis& a);
 
+// The one file stem a render and a reopen agree on: "<source> Layer", the
+// characters a file name cannot hold as '_'. A re-render appends " N" (N >= 2).
+std::string layer_file_stem(const std::string& source_name);
+inline constexpr const char* kLayerSidecarSuffix = ".guitarlayer.json";
+
 }  // namespace sonora::api
