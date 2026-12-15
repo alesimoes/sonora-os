@@ -55,6 +55,10 @@ struct AgentGrant {
 struct AgentStagedOps {
     std::vector<model::Operation> ops;
     bool covers = false;
+    // The file the host wrote for these ops (an import's copy), or empty.
+    // The session removes it when it refuses to stage them, so a refused
+    // import leaves nothing in the session folder.
+    std::string written;
 };
 
 // What the session needs of the engine. The server implements it; tests fake it.

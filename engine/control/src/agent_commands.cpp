@@ -269,11 +269,7 @@ bool EngineControlServer::agent_staged_ops(const api::AgentCommand& c, const mod
         return false;
     }
     std::string written;
-    if (agent_import_file(*session_.folder(), req, staged, takes_in_flight(), out, written, why)) {
-        return true;
-    }
-    if (!written.empty()) why += " (the copy stays unused in " + written + ")";
-    return false;
+    return agent_import_file(*session_.folder(), req, staged, takes_in_flight(), out, written, why);
 }
 
 // track.arm and track.disarm have no handler of their own: the engine's

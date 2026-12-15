@@ -5,7 +5,9 @@
 // names is held in every mode and profile for the operator's agent.approve,
 // which checks again before it runs; a kAgentStagedCommands pair is staged
 // in the job as the operations the host builds, so undo takes it back.
+#include <filesystem>
 #include <string>
+#include <system_error>
 #include <utility>
 #include <vector>
 
@@ -17,6 +19,12 @@ namespace {
 
 bool starts_with(const std::string& text, const char* word) {
     return text.compare(0, std::char_traits<char>::length(word), word) == 0;
+}
+
+void drop_written(const std::string& path) {
+    if (path.empty()) return;
+    std::error_code ec;
+    std::filesystem::remove(path, ec);   // already gone is as good
 }
 
 }  // namespace
@@ -56,7 +64,7 @@ bool AgentSession::run_command(const std::string& arg, std::string& text) {
 
 // The host builds the operations on the staged copy; they meet the same
 // checks as an agent.apply but the never-forged AddSource it minted. A file
-// the host copied before a refusal stays in the pool, unused.
+// the host wrote for ops this refuses is removed: nothing refers to it.
 bool AgentSession::stage_command(const api::AgentCommand& c, std::string& text) {
     AgentStagedOps built;
     std::string why;
@@ -70,10 +78,14 @@ bool AgentSession::stage_command(const api::AgentCommand& c, std::string& text) 
     if (!api::check_agent_budget(budget_, before, static_cast<uint32_t>(built.ops.size()), false,
                                  text)) {
         audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
+        drop_written(built.written);
         return false;
     }
     std::vector<std::string> lines;
-    if (!stage(c.tool, c.reason, built.ops, true, built.covers, lines, text)) return false;
+    if (!stage(c.tool, c.reason, built.ops, true, built.covers, lines, text)) {
+        drop_written(built.written);
+        return false;
+    }
     api::AgentCommandReply reply;
     reply.seq = seq_;
     reply.message = "staged";

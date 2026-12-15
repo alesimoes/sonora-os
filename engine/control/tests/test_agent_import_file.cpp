@@ -138,7 +138,8 @@ void existing_track_is_held_for_review() {
     // Kick is mono: a stereo file does not go on it.
     CHECK(!import(s, job, {f.stereo.string(), kick, 0, ""}, text) && mentions(text, kAgentPolicy) &&
           mentions(text, "stereo"));
-    CHECK(s.staged_count() == 0);
+    // Refused on the probe: no copy was made.
+    CHECK(s.staged_count() == 0 && !fs::exists(f.session / "Audio Files" / "Room.wav"));
     CHECK(import(s, job, {f.mono.string(), kick, 0, ""}, text));
     CHECK(s.staged_count() == 2);   // AddSource, PlaceRegion
     CHECK(job.commit(text));
@@ -167,6 +168,11 @@ void refusals() {
     fs::resize_file(huge, kAgentImportMaxBytes + 1);
     CHECK(!import(s, job, {huge.string(), 0, 0, ""}, text) && mentions(text, "4 GB"));
     CHECK(!fs::exists(f.session / "Audio Files" / "huge.wav"));
+    // A copy whose ops the stage refuses (a region past the timeline's end)
+    // is removed, not left unused in the session folder.
+    const uint64_t past_end = (uint64_t{1} << 53) - 10;
+    CHECK(!import(s, job, {f.mono.string(), 0, past_end, ""}, text));
+    CHECK(s.staged_count() == 0 && !fs::exists(f.session / "Audio Files" / "Kick In.wav"));
     // The agent's own AddSource is still never an agent operation.
     model::AddSource forged;
     forged.source.id = live.current().next_id;

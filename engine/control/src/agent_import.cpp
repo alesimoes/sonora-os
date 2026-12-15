@@ -3,6 +3,7 @@
 
 #include <cstdint>
 #include <filesystem>
+#include <fstream>
 #include <system_error>
 #include <utility>
 
@@ -41,9 +42,11 @@ std::string free_name(const fs::path& dir, const std::string& stem) {
 
 // Probed, capped, converted into "Audio Files/" under a free name: the copy
 // both imports start from. Refused, `why` kAgentPolicy, before a byte is
-// written when the file is too big, does not probe or is not mono or stereo.
+// written when the file is too big, does not probe, is not mono or stereo,
+// or has not `want_channels` (0: any).
 bool copy_into_session(const std::string& session_folder, const std::string& src, uint32_t rate,
-                       bool takes_in_flight, Copied& out, std::string& why) {
+                       bool takes_in_flight, uint16_t want_channels, Copied& out,
+                       std::string& why) {
     if (session_folder.empty())
         return refuse(api::kAgentPolicy, "save the session before importing into it", why);
     if (!fs::path(src).is_absolute())
@@ -51,16 +54,26 @@ bool copy_into_session(const std::string& session_folder, const std::string& src
     const fs::path audio = fs::path(session_folder) / session_files::kAudioDir;
     why = agent_take_source_refusal(session_folder, (audio / "x.wav").string(), takes_in_flight);
     if (!why.empty()) return false;
-    std::error_code ec;
-    const std::uintmax_t bytes = fs::file_size(src, ec);
-    if (ec) return refuse(api::kAgentPolicy, "cannot read " + src + ": " + ec.message(), why);
-    if (bytes > api::kAgentImportMaxBytes)
+    // The cap is read from the file opened here, held open through the
+    // probe and the copy, not from a separate stat of the path.
+    std::ifstream held(src, std::ios::binary | std::ios::ate);
+    if (!held) return refuse(api::kAgentPolicy, "cannot read " + src, why);
+    const std::streamoff bytes = held.tellg();
+    if (bytes < 0) return refuse(api::kAgentPolicy, "cannot read " + src, why);
+    if (static_cast<std::uintmax_t>(bytes) > api::kAgentImportMaxBytes)
         return refuse(api::kAgentPolicy, "import takes files up to 4 GB", why);
+    std::error_code ec;
     AudioInfo info;
     std::string probe_why;
     if (!probe_audio(src, info, probe_why)) return refuse(api::kAgentPolicy, probe_why, why);
     if (info.channels < 1 || info.channels > 2)
         return refuse(api::kAgentPolicy, "import takes mono or stereo files", why);
+    if (want_channels != 0 && info.channels != want_channels)
+        return refuse(api::kAgentPolicy,
+                      "a " + std::string(info.channels == 1 ? "mono" : "stereo") +
+                          " file does not go on a track of " + std::to_string(want_channels) +
+                          " channels",
+                      why);
     fs::create_directories(audio, ec);
     if (ec) return refuse(api::kAgentPolicy, "no Audio Files folder: " + ec.message(), why);
     const std::string stem = fs::path(src).stem().string();
@@ -119,7 +132,8 @@ bool agent_import_audio(const std::string& session_folder, const std::string& sr
                         std::string& why) {
     out = AgentImport{};
     Copied c;
-    if (!copy_into_session(session_folder, src, doc.settings.sample_rate, takes_in_flight, c, why))
+    if (!copy_into_session(session_folder, src, doc.settings.sample_rate, takes_in_flight, 0, c,
+                           why))
         return false;
     out.written = c.written;
     const model::Id source_id = doc.next_id;
@@ -153,16 +167,13 @@ bool agent_import_file(const std::string& session_folder, const api::AgentImport
                           why);
     }
     Copied c;
-    if (!copy_into_session(session_folder, req.path, staged.settings.sample_rate, takes_in_flight, c,
-                           why))
+    // An existing track's width is checked on the probe, before the copy.
+    const uint16_t want = onto != nullptr ? onto->channels : 0;
+    if (!copy_into_session(session_folder, req.path, staged.settings.sample_rate, takes_in_flight,
+                           want, c, why))
         return false;
     written = c.written;
-    if (onto != nullptr && onto->channels != c.got.channels)
-        return refuse(api::kAgentPolicy,
-                      "a " + std::string(c.got.channels == 1 ? "mono" : "stereo") +
-                          " file does not go on a track of " + std::to_string(onto->channels) +
-                          " channels",
-                      why);
+    out.written = c.written;
     const std::string name = req.name.empty() ? c.stem : req.name;
     model::Id next = staged.next_id;
     const model::Id source_id = next++;
