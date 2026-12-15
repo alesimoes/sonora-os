@@ -163,8 +163,8 @@ void apply_sends_one_plan_and_waits_for_the_engine() {
     CHECK(api::decode_mix_plan_apply(r.sent[0].second, req, why));
     CHECK(req.base_revision == revision);
     // The rendered track (track, source, region, output) and two layers: 2 x (bus, send, eq, saturator) and one
-    // imager. The bells are in the render, so no EQ goes on the guitar bus.
-    CHECK(req.members.size() == 13);
+    // imager, and the guitar bus muted under the match. The bells are in the render, so no EQ goes on the bus.
+    CHECK(req.members.size() == 14);
     CHECK(r.state() == "result_matched");   // not applied until the engine says Ok
     r.c->onApplyReply(999, true, "");      // another command's answer is not ours
     CHECK(r.state() == "result_matched");
