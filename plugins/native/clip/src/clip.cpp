@@ -45,6 +45,7 @@ const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, nullp
 
 constexpr std::uint32_t kMaxCh = 2;
 constexpr double kTrimAim = 0.995;   // the filtered peak is held this close under the ceiling
+constexpr double kTrimDead = 0.97;   // below this the trim may recover; between, it holds
 constexpr double kTrimFloor = 0.25;  // -12 dB: never more, whatever the input
 constexpr double kTrimTau = 0.3;     // seconds for the trim to recover
 
@@ -222,8 +223,12 @@ private:
         const double want = kTrimAim * ceiling;
         if (peak > want) {
             trim_target_ = std::fmax(kTrimFloor, trim_ * want / peak);
-        } else {
+        } else if (peak < kTrimDead * ceiling) {
             trim_target_ = std::fmin(1.0, trim_ * release_);
+        } else {
+            // Dead band: a trim that keeps stepping modulates the output
+            // and shows as inharmonic sidebands (-51 dBc measured without).
+            trim_target_ = trim_;
         }
     }
 
