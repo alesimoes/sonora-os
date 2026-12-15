@@ -245,6 +245,7 @@ int test_write_mode_bus_as_track() {
     CHECK(rms(a, 96128, 191872) > 0.001);
     std::printf("  write: return %.4f, track %.4f rms over [2 s, 4 s)\n", rms(a, 96128, 191872),
                 rms(b, 96128, 191872));
+    // Past the first callbacks' crossfade from the fader's start.
     for (int64_t f = 512; f < kLength; ++f) CHECK(std::fabs(a[f] - b[f]) <= 1e-6f);
     return 0;
 }

@@ -28,6 +28,7 @@ void Session::strip_lags(const PlaybackPlan& plan) noexcept SONORA_RT {
 
 int64_t Session::strip_callback_frame(uint32_t strip) const noexcept SONORA_RT {
     const auto t = static_cast<int64_t>(auto_start_);
+    // The callback's first frame: lane_frame()'s block_done_ term is 0 here.
     const bool wrapped = auto_wrapped_ || auto_start_ >= loop_to_;
     const uint32_t lag = strip < tracks_.size() + max_buses_ ? strip_lag_[strip] : 0;
     return lagged_frame(t, lag, auto_rolling_, wrapped);
