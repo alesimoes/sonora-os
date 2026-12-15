@@ -52,7 +52,6 @@ void hold_unmatched(GainCurve& g, const LineMask& mask) {
         if (mask.live[k]) sum += g.gain_db[k], ++n;
     if (n == 0) return;
     const double lvl = sum / double(n);
-    const double bin_hz = g.bin_hz();
     for (std::size_t k = mask.lo; k <= mask.hi; ++k)
         if (!mask.live[k]) g.gain_db[k] = static_cast<float>(lvl);
     auto fade = [&](std::size_t k, std::size_t edge) {

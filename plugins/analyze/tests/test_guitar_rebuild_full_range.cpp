@@ -113,10 +113,11 @@ void test_closed_loop_full_range() {
     check(worst <= ms.tolerance_db, "every reachable line 25 Hz-16 kHz within 1.5 dB (worst " + std::to_string(worst) + " dB at " +
                                         std::to_string(worst_hz) + " Hz)");
     // Fizz is a ceiling: under the target is allowed, over it by the tolerance never.
+    // Every live line 5-7 kHz, short only of the smoothing half-width at the hole.
     double over = -1e9, over_hz = 0.0;
     for (std::size_t k = mask.lo; k <= mask.hi; ++k) {
         const double f = double(k) * bin_hz;
-        if (mask.live[k] && f >= 5000.0 && f <= 7000.0 / std::pow(2.0, 1.0 / 6.0) && sg[k] + offset - sw[k] > over) over = sg[k] + offset - sw[k], over_hz = f;
+        if (mask.live[k] && f >= 5000.0 && f <= 7000.0 / std::pow(2.0, 1.0 / 192.0) && sg[k] + offset - sw[k] > over) over = sg[k] + offset - sw[k], over_hz = f;
     }
     std::fprintf(stderr, "  fizz worst over target %.2f dB at %.0f Hz; worst reachable %.2f dB at %.0f Hz\n", over, over_hz, worst, worst_hz);
     check(over <= ms.tolerance_db, "fizz never above the target plus the tolerance (" + std::to_string(over) + " dB)");
