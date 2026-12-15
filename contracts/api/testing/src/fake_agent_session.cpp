@@ -197,12 +197,14 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
-    const bool allowed = check_agent_command(profile_, mode_, c.tool, c.command, recording_, text);
+    bool allowed = check_agent_command(profile_, mode_, c.tool, c.command, recording_, text);
     bool hold = !allowed && text.compare(0, std::char_traits<char>::length(kAgentDestructive),
                                          kAgentDestructive) == 0;
-    if (allowed && agent_file_act_held(c.command, cfg_.overwrites.count(c.command) != 0)) {
-        text = std::string(kAgentDestructive) + ": " + c.command + " cannot be undone";
-        hold = true;
+    // ADR-0380: a staged command, or a file act writing over nothing, runs.
+    if (hold && !agent_command_held(c.tool, c.command, cfg_.fresh.count(c.command) == 0)) {
+        hold = false;
+        allowed = true;
+        text.clear();
     }
     if (!allowed && !hold) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);

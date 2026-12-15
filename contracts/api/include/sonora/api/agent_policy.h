@@ -164,6 +164,17 @@ inline constexpr AgentCommandTool kAgentCommandTools[] = {
     {"session.save_as", "app.save_as"},
     {"bounce.mix", "mix.bounce"},
     {"session.import", "session.import_audio"},   // ADR-0348
+    {"source.import_file", "session.import_audio"},   // ADR-0380 §4, staged
+};
+
+// ADR-0380 §2 and §4: the agent.command pairs the engine turns into model
+// operations staged in the job instead of running them, so the job's one
+// undo step takes them back and the destructive hold does not apply. The
+// engine builds the operations (an import mints AddSource from the file it
+// copied into the session); the agent never sends them. The document
+// commands of plan slice E2 join this table as they are staged. Append-only.
+inline constexpr AgentCommandTool kAgentStagedCommands[] = {
+    {"source.import_file", "session.import_audio"},
 };
 
 enum class AgentLimit : uint32_t {
@@ -246,6 +257,15 @@ bool agent_command_destructive(const std::string& command);
 // True when `command` is in kAgentHeldFileActs and, for an on_overwrite
 // act, `overwrites_existing_file`. Taken from the id, never from a tool.
 bool agent_file_act_held(const std::string& command, bool overwrites_existing_file);
+// True when `tool` runs `command` as a kAgentStagedCommands row.
+bool agent_command_staged(const std::string& tool, const std::string& command);
+// ADR-0380: whether agent.command holds `command` for the operator's
+// agent.approve. Only a destructive command that is neither staged in the
+// job nor a kAgentHeldFileActs act writing over nothing; for an act of that
+// table, agent_file_act_held() decides. Asked after check_agent_command()
+// refused with kAgentDestructive, which stays the "needs a look" list.
+bool agent_command_held(const std::string& tool, const std::string& command,
+                        bool overwrites_existing_file);
 // True when `op` (model::operation_name) is in kAgentRemovingOps.
 bool agent_op_removes(const std::string& op);
 // True when `op` (model::operation_name) is in kAgentDestructiveOps: a

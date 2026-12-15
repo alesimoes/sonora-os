@@ -31,6 +31,7 @@ add_library(sonora_api STATIC
   src/agent_control_wire.cpp
   src/agent_policy.cpp
   src/agent_command_wire.cpp
+  src/agent_import_file_wire.cpp
   src/about_wire.cpp
   src/loudness_monitor_wire.cpp
 )
@@ -288,6 +289,12 @@ add_test(NAME api_agent_destructive_edits COMMAND test_api_agent_destructive_edi
 add_executable(test_api_agent_full_default tests/test_agent_full_default.cpp)
 target_link_libraries(test_api_agent_full_default PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_agent_full_default COMMAND test_api_agent_full_default)
+
+# ADR-0380 §4: source.import_file's argument; staged commands and the
+# held-command rule the engine and the fake share.
+add_executable(test_api_agent_import_file tests/test_agent_import_file.cpp)
+target_link_libraries(test_api_agent_import_file PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_agent_import_file COMMAND test_api_agent_import_file)
 
 # ssp/1's public schemas against their examples and the policy (ADR-0337).
 # Test only: the schemas are JSON, read with common/json.

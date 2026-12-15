@@ -50,6 +50,23 @@ first asked for an in-app grant, then decided against any consent mechanism.
    file-act flag); number reserved by the coordinator, placeholder `PROTO_TBD`
    (main is 124).
 
+7. **Amendment, PR 2 (2026-12-15)**: the contract carries what the
+   engine and the fake share. `kAgentStagedCommands` lists the
+   agent.command pairs the engine stages as ops instead of running
+   (`source.import_file` -> `session.import_audio`; the E2 commands join it
+   as they are staged); `agent_command_held(tool, command, overwrites)` is
+   the one hold rule: a destructive command is held unless staged, and a
+   `kAgentHeldFileActs` act only when it writes over a file. The engine
+   asks its host whether the target exists (a bounce and stems always take
+   a free name, so they never do; a save-as names its file); the fake takes
+   every target as existing unless `Config::fresh` names it.
+   `api/agent_import_file.h` is the import's argument (path, track or new,
+   at, name; a bare path still reads) and `kAgentImportMaxBytes` its 4 GiB
+   cap. No protocol bump: agent.command's text carries it, a pre-125 peer
+   is refused at Hello. An import placed on an existing track stages a
+   PlaceRegion, which ADR-0348 still holds for review; on a new track it
+   covers nothing and is not held.
+
 ## Rationale
 
 The cost later: a consent step the owner does not want gets clicked

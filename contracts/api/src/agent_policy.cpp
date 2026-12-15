@@ -207,6 +207,22 @@ bool agent_file_act_held(const std::string& command, bool overwrites_existing_fi
     return false;
 }
 
+bool agent_command_staged(const std::string& tool, const std::string& command) {
+    for (const AgentCommandTool& t : kAgentStagedCommands) {
+        if (tool == t.tool && command == t.command) return true;
+    }
+    return false;
+}
+
+bool agent_command_held(const std::string& tool, const std::string& command,
+                        bool overwrites_existing_file) {
+    if (!agent_command_destructive(command) || agent_command_staged(tool, command)) return false;
+    // A listed file act is held on its own terms; any other destructive
+    // command waits until the engine stages it (ADR-0380 §2).
+    if (agent_file_act_held(command, true)) return agent_file_act_held(command, overwrites_existing_file);
+    return true;
+}
+
 bool agent_op_removes(const std::string& op) {
     for (const char* o : kAgentRemovingOps) {
         if (op == o) return true;
