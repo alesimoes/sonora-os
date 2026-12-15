@@ -133,6 +133,11 @@ void LayerModel::on_place_failed(const std::string& why) {
     if (state_ == State::Placing) state_ = State::Reviewed;
 }
 
+void LayerModel::on_undone() {
+    if (state_ == State::Rendered) state_ = State::Reviewed;
+    notice_ = "Undone: the layer's track and bus were removed; the file stays under Audio Files/.";
+}
+
 void LayerModel::edited() {
     if (state_ == State::Rendered) state_ = State::Reviewed;
 }

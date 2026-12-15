@@ -72,6 +72,9 @@
 #ifdef SONORA_UI_GUITAR_REBUILD
 #include "guitar_rebuild_wiring.h"
 #endif
+#ifdef SONORA_UI_GUITAR_LAYER
+#include "guitar_layer_wiring.h"
+#endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
 #include "master_assistant_controller.h"
 #endif
@@ -876,6 +879,18 @@ int main(int argc, char** argv) {
 #endif
     const auto guitar_rebuild = sonora::ui::wire_guitar_rebuild(view.rootObject(), inserts.controller(), engine,
                                                                 model, std::move(guitar_wiring));
+#endif
+#ifdef SONORA_UI_GUITAR_LAYER
+    // AS Guitar Layer (ADR-0381): a strip's insert menu opens it.
+    sonora::ui::GuitarLayerWiring layer_wiring;
+    layer_wiring.engine_folder = [&session] { return session.engineFolder().toStdString(); };
+    layer_wiring.undo_depth = [&document] { return document.history().undo_depth(); };
+    layer_wiring.undo = [&document](std::string& why) { return document.undo(why); };
+#ifdef SONORA_UI_MIX_BALANCE
+    layer_wiring.make_bus = [&mix_balance_bounces](std::string& why) { return mix_balance_bounces.make_bus(why); };
+#endif
+    const auto guitar_layer = sonora::ui::wire_guitar_layer(view.rootObject(), inserts.controller(), engine, model,
+                                                            std::move(layer_wiring));
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
     // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the

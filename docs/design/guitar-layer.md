@@ -24,9 +24,9 @@ grey, cream legends, one amber accent for the fizz line.
 |  playhead line during audition                     |  Threshold (slider)|
 |                                                    |  Fizz tol. (slider)|
 |                                                    |  Reference [Pick]  |
-|                                                    |  Fizz meter 5-9k   |
 +-------------------------------------------------------------------------+
-| [Analyze] [Audition: Layer | Under] [Render]   progress bar   notice    |
+| [Analyze] [Audition] [Render] [Undo]   status line                       |
+| held notice (dismiss)                                                   |
 +-------------------------------------------------------------------------+
 ```
 
@@ -61,9 +61,10 @@ only (`Theme.*`), no hard-coded colours except the amber accent
 | Fizz tolerance | 0.25 .. 6 dB | 1.0 dB | 0.25 dB | 5-9 kHz ceiling over the target |
 | Reference | file picker | none | - | brightness target; none: +2 dB presence, +1 dB air over the guitar |
 
-Fizz meter: a horizontal bar of the layer's 5-9 kHz level after shaping,
-with the target as a cream tick and target + tolerance as the amber line;
-the render's limiter keeps the bar left of the amber line.
+The fizz rule is enforced by the render (a static cut in 5-9 kHz so every
+1 s window stays at most the tolerance over the target); a render that could
+not meet it, or could not reach the presence or air target, says so in the
+held notice. A live fizz meter needs a measured render and is a follow-up.
 
 Every knob: double-click resets to default; the value is shown under it
 in the unit of the table.
@@ -91,16 +92,17 @@ when the strip already has a "<source> Layer" render.
 | M | mute / unmute the selected notes |
 | Delete, Backspace | delete the selected notes |
 | Up / Down | selected notes one semitone up / down |
-| Space | audition start / stop |
 | Ctrl+A | select all notes |
 | Escape | clear selection; closes the window when nothing is selected |
 
 ## 6. Audition
 
-Audition renders the visible range offline (the same synth as Render, no
-file kept) and plays it through the shell's preview player: "Layer" alone,
-or "Under" the guitar bounce at the chosen level. Never a live voice on the
-audio thread.
+Planned: render the visible range offline (the same synth as Render, no file
+kept) and play it through the shell's preview player, "Layer" alone or
+"Under" the guitar, bound to Space. The shell has no preview player wired for
+analysis windows yet (Vocal Glue's Preview is off for the same reason), so
+the Audition button is shown disabled with a tip saying so; never a live
+voice on the audio thread.
 
 ## 7. Words
 

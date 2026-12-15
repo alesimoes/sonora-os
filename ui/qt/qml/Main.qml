@@ -37,6 +37,7 @@ Rectangle {
     property var toneMatch: null; property var mixBalance: null; property var masterAssistant: null
     property var syncTracks: null  // Sync Tracks controller (ADR-0353), null where not wired
     property var guitarRebuild: null  // Guitar Rebuild controller (ADR-0379), null where not wired
+    property var guitarLayer: null    // AS Guitar Layer controller (ADR-0381), null where not wired
     property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
     property var finisherTips: null  // FinisherTipsController, null where not wired
     // The Note Pitch panel (ADR-0143); null where it is not wired. The menu
@@ -162,6 +163,7 @@ Rectangle {
             onLoudnessMonitorRequested: root.openLoudnessMonitor("master", -1)
             onVocalGlueRequested: (track) => aiWindows.showVocalGlue(track)
             onGuitarRebuildRequested: (strip) => aiWindows.showGuitarRebuild(strip)
+            onGuitarLayerRequested: (strip) => aiWindows.showGuitarLayer(strip)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
@@ -1451,6 +1453,7 @@ Rectangle {
         toneMatch: root.toneMatch; mixBalance: root.mixBalance; masterAssistant: root.masterAssistant
         vocalGlue: root.vocalGlue
         guitarRebuild: root.guitarRebuild
+        guitarLayer: root.guitarLayer
         syncTracks: root.syncTracks
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }

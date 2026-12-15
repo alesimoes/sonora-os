@@ -64,6 +64,7 @@ Rectangle {
     signal loudnessMonitorRequested()
     signal vocalGlueRequested(int track)
     signal guitarRebuildRequested(int strip)
+    signal guitarLayerRequested(int strip)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)

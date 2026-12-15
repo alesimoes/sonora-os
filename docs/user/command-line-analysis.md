@@ -65,6 +65,17 @@ Master Assistant window and the bounce rule are not in yet.
 The contract is in, the command is not. Running
 `sonora-analyze mixbalance` exits 1 with "not implemented" (ADR-0315).
 
+## guitar-layer
+
+    sonora-analyze guitar-layer analyze <bus.wav> --source NAME [--strip ID] [--threshold T] [--out notes.json]
+    sonora-analyze guitar-layer render <bus.wav> --analysis notes.json --session DIR [--reference ref.wav] [--out rendered.json]
+
+`analyze` writes the notes of a guitar bounce as `sonora.guitar_layer/1`
+JSON; `render` synthesizes the sounding notes as a clean layer under
+`DIR/Audio Files/` with its `.guitarlayer.json` sidecar and prints the
+document with the file names. A failed render leaves no file. See
+[guitar-layer.md](guitar-layer.md) (ADR-0381).
+
 ## Common
 
 Exit codes: 0 report written, 1 failed, 2 usage, 130 cancelled. No network.

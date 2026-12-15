@@ -55,6 +55,10 @@ public:
     // --- placing the render (mix.plan.apply) ----------------------------------
     void on_placed();
     void on_place_failed(const std::string& why);
+    // The placing step was undone: the track and bus are gone, the file stays.
+    void on_undone();
+    // A refusal from outside the model (an undo that is no longer the last step).
+    void say(const std::string& notice) { notice_ = notice; }
 
     // --- edits ----------------------------------------------------------------
     void select(std::size_t i, bool extend);

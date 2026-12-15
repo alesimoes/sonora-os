@@ -93,6 +93,8 @@ Rectangle {
                   show: slotMenu.info.present && slotMenu.track < mix.session.trackCount },
                 { label: "Guitar Rebuild...", act: "guitarrebuild",
                   show: !!mix.inserts && slotMenu.track < mix.inserts.strips.length - 1 },
+                { label: "Guitar Layer...", act: "guitarlayer",
+                  show: !!mix.inserts && slotMenu.track < mix.inserts.strips.length - 1 },
                 { label: "Remove", act: "remove", show: slotMenu.info.present }
             ]
             SButton {
@@ -117,6 +119,7 @@ Rectangle {
                     case "master": mix.masterAssistantRequested(); break
                     case "vocalglue": mix.vocalGlueRequested(t); break
                     case "guitarrebuild": mix.guitarRebuildRequested(t); break
+                    case "guitarlayer": mix.guitarLayerRequested(t); break
                     case "remove": mix.inserts.remove(t, s); break
                     }
                 }
