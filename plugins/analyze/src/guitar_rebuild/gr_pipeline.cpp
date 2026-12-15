@@ -2,12 +2,29 @@
 #include "gr_pipeline.h"
 
 #include <algorithm>
+#include <cmath>
 
 #include "gr_curves.h"
 #include "gr_reference.h"
 
 namespace sonora::analyze::guitar_rebuild {
 namespace {
+
+// The target as a curve on the guitar's own loudness: the loop holds loudness, so
+// what it can reach is the target shape at the guitar's level, and the contract
+// judges the two curves as they are. (Power-weighted: a band holds lines in
+// proportion to its frequency.)
+FineCurve at_loudness_of(const FineCurve& target, const FineCurve& current) {
+    double a = 0.0, b = 0.0;
+    for (std::size_t i = 0; i < target.db.size(); ++i) {
+        a += target.hz[i] * std::pow(10.0, target.db[i] / 10.0);
+        b += current.hz[i] * std::pow(10.0, current.db[i] / 10.0);
+    }
+    FineCurve o = target;
+    const double off = 10.0 * std::log10(a / b);
+    for (double& v : o.db) v -= off;
+    return o;
+}
 
 api::RebuildMeasure with_curve(const api::RebuildMeasure& m, const FineCurve& c) {
     api::RebuildMeasure o = m;
@@ -42,7 +59,7 @@ bool run_guitar_rebuild(const StereoBuffer& reference_region, const StereoBuffer
     const api::RebuildMeasure target = target_from_reference(ref, cur, p.notes);
     const FineCurve target_fine = fine_target(ref_fine, cur_fine);
     p.current = with_curve(cur.m, cur_fine);
-    p.target = with_curve(target, target_fine);
+    p.target = with_curve(target, at_loudness_of(target_fine, cur_fine));
     p.tolerance_db = opt.match.tolerance_db;
 
     SendSolution sends;
