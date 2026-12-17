@@ -33,9 +33,9 @@ static void at_the_crossover() {
 static void away_from_the_crossover() {
     for (int slope : {6, 12, 18, 24}) {
         const BassMonoSettings s{90.0, slope, 0.0, 100.0};
-        // Four octaves of room: the high branch is unity, the low one nothing.
+        // Six octaves of room: the high branch is unity, the low one nothing.
         CHECK(bass_mono_side_percent(s, 90.0 * 64.0) > 99.0);
-        CHECK(bass_mono_side_percent(s, 90.0 / 64.0) < 1.0);
+        CHECK(bass_mono_side_percent(s, 90.0 / 64.0) < 2.0);  // 6 dB/oct: x/sqrt(1+x^2) is 1.6 %
     }
     // Closed forms at x = 4 and x = 1/4 for the first-order and LR2 branches.
     const BassMonoSettings a{100.0, 6, 0.0, 100.0};
