@@ -24,7 +24,7 @@ Item {
         id: curve
         objectName: "faceBassMonoCurve"
         anchors.fill: parent
-        freqPosition: win.face.now("mono_below").position
+        freqPosition: win.face.now("freq").position
         slopeStep: Math.max(0, win.face.now("slope").step)
         lowPosition: win.face.now("width_low").position
         highPosition: win.face.now("width_high").position

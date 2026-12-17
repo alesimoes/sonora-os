@@ -6,7 +6,7 @@
   "family": "Stereo and utility",
   "title": "AS Bass Mono frequency-dependent width",
   "tagline": "Fold the low end to the centre and keep the width above it.",
-  "what": "A stereo width control that depends on frequency. Below the Mono Below frequency the side signal is turned down (to nothing by default), so the bass sits in the centre and the mix stays mono-safe; above it the width is whatever you set. The change is gradual, with no hard edge and no latency, and the centre (mid) signal is never touched.",
+  "what": "A stereo width control that depends on frequency. Below the Mono Below frequency the side signal is turned down (to nothing by default), so the bass sits in the centre and the mix stays mono-safe; above it the width is whatever you set. The change is gradual, with no hard edge and no latency, and the centre (mid) signal is never touched, so left plus right is always the input's.",
   "when": [
     "Double-tracked guitars panned hard left and right, with the low end gathered in the middle.",
     "Making a bus mono-compatible below the kick and bass without narrowing the top.",
@@ -21,7 +21,7 @@
   ],
   "controls": [
     {
-      "key": "mono_below",
+      "key": "freq",
       "label": "Mono Below",
       "range": "20 to 500 Hz",
       "default": "90 Hz",
@@ -56,15 +56,15 @@
   "technical": [
     {
       "topic": "Algorithm",
-      "text": "Mid/side split. The mid signal passes untouched; the side signal goes through a complementary crossover at Mono Below and the two branches are recombined with Width Low and Width High, so the sum of left and right is the input's."
+      "text": "Mid/side split. The mid signal, (L + R) / 2 taken from the input, passes untouched; the side signal, (L - R) / 2, goes through a crossover at Mono Below and its two legs are recombined with Width Low and Width High, so left plus right is always the input's."
     },
     {
       "topic": "Phase",
-      "text": "Only the side signal sees the crossover's phase shift, and only when the two widths differ; with equal widths the crossover is skipped."
+      "text": "Only the side signal sees the crossover's phase shift (an all-pass at 12 and 24 dB/oct), and only when the two widths differ: it fades in over a 5 % difference, and with equal widths the side is only scaled. At 100 % and 100 % the signal is copied unchanged."
     },
     {
       "topic": "Latency",
-      "text": "None."
+      "text": "None: no look-ahead and no delay line; the crossover is made of recursive filters."
     },
     {
       "topic": "Channels",

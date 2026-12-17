@@ -23,6 +23,8 @@ constexpr double kBassMonoMinHz = 20.0;
 constexpr double kBassMonoMaxHz = 500.0;
 constexpr double kBassMonoMaxPct = 200.0;
 constexpr int kBassMonoSlopes = 4;
+// The width difference (as a fraction) over which the processor blends its crossover in.
+constexpr double kBassMonoBlendSpan = 0.05;
 
 // A slope from its switch step (0..3 -> 6, 12, 18, 24); out of range clamps.
 int bass_mono_slope_db(int step);
@@ -32,9 +34,10 @@ int bass_mono_slope_db(int step);
 // Width Low 0-100 % and Width High 0-200 % linear.
 BassMonoSettings bass_mono_from_positions(double freq_pos, int slope_step, double low_pos, double high_pos);
 
-// |G(f)| * 100 for a side signal, G = wL*LP + wH*HP at x = f / mono_below.
-// Flat at the one value when both widths are equal (the processor skips the
-// crossover then). Not clamped; the window clamps what it plots.
+// |G(f)| * 100 for a side signal, G = wL*LP + wH*HP at x = f / mono_below,
+// blended with the plain wH over a 5 % difference of the widths as the
+// processor does (kBassMonoBlendSpan). Flat at the one value when both widths
+// are equal. Not clamped; the window clamps what it plots.
 double bass_mono_side_percent(const BassMonoSettings& s, double hz);
 
 // The shaded transition band is a hint, the same for every width: the

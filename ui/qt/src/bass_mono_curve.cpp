@@ -15,8 +15,11 @@ struct Pair {
     Cx low, high;
 };
 
-// Low and high branches of the side crossover at s = j x (plan section 5);
-// the high branch is inverted for 12 and 18 so both sum to an all-pass.
+// Low and high legs of the side crossover at s = j x, as the processor builds
+// them (ADR-0382 section 2). 12: Linkwitz-Riley 2 with the high leg inverted,
+// both legs through a first-order all-pass; 18: third-order Butterworth, no
+// inversion; 24: Linkwitz-Riley 4. The widths sum them, so only their phase
+// relation matters to the magnitude drawn.
 Pair branches(int slope_db, double x) {
     const Cx s(0.0, x);
     const Cx one(1.0, 0.0);
@@ -24,11 +27,12 @@ Pair branches(int slope_db, double x) {
         case 6: return {one / (one + s), s / (one + s)};
         case 12: {
             const Cx d = (one + s) * (one + s);
-            return {one / d, -(s * s) / d};
+            const Cx ap = (one - s) / (one + s);
+            return {ap / d, -ap * (s * s) / d};
         }
         case 18: {
             const Cx b = s * s * s + 2.0 * s * s + 2.0 * s + one;
-            return {one / b, -(s * s * s) / b};
+            return {one / b, (s * s * s) / b};
         }
         default: {
             const Cx e = s * s + std::sqrt(2.0) * s + one;
@@ -53,9 +57,14 @@ BassMonoSettings bass_mono_from_positions(double freq_pos, int slope_step, doubl
 }
 
 double bass_mono_side_percent(const BassMonoSettings& s, double hz) {
-    if (s.width_low_pct == s.width_high_pct) return s.width_low_pct;
+    const double wl = s.width_low_pct / 100.0, wh = s.width_high_pct / 100.0;
+    // The processor blends the crossover in over a 5 % width difference, so
+    // leaving the equal-width path is continuous; the curve does the same.
+    const double d = std::fabs(wl - wh);
+    const double mix = d >= kBassMonoBlendSpan ? 1.0 : d / kBassMonoBlendSpan;
+    if (mix == 0.0) return s.width_high_pct;
     const Pair p = branches(s.slope_db, hz / s.mono_below_hz);
-    return std::abs(s.width_low_pct / 100.0 * p.low + s.width_high_pct / 100.0 * p.high) * 100.0;
+    return std::abs((1.0 - mix) * wh + mix * (wl * p.low + wh * p.high)) * 100.0;
 }
 
 double bass_mono_transition_ratio(int slope_db) {

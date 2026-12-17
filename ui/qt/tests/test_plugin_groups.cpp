@@ -103,7 +103,7 @@ const std::map<std::string, std::string>& expected() {
     static const std::map<std::string, std::string> m = {
         {"chorus", "Modulation"}, {"compressor", "Dynamics"}, {"deesser", "Dynamics"}, {"dehum", "Utility/Analysis"},
         {"delay", "Delay"}, {"eq", "EQ"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
-        {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"},
+        {"bass_mono", "Modulation"}, {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"},
         {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"},
         {"passiveeq", "EQ"}, {"phaser", "Modulation"}, {"reverb", "Reverb"},
         {"saturator", "Distortion/Saturation"}, {"tape", "Distortion/Saturation"},

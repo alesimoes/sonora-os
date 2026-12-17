@@ -381,11 +381,11 @@ int bass_mono_panel() {
         const QRectF at = rect_in(r.root, control);
         CHECK(at.left() >= panel_at.left() && at.right() <= panel_at.right() && !at.intersects(window_at));
     }
-    CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "mono_below")) < 1e-9);
-    const double before = position(r, "mono_below");
-    drag_up(r, named(rack, k("faceKnob_mono_below")), 40);
-    CHECK(position(r, "mono_below") > before + 0.05);
-    CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "mono_below")) < 1e-9);
+    CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "freq")) < 1e-9);
+    const double before = position(r, "freq");
+    drag_up(r, named(rack, k("faceKnob_freq")), 40);
+    CHECK(position(r, "freq") > before + 0.05);
+    CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "freq")) < 1e-9);
     CHECK(!curve->property("bypassed").toBool());
     click(r, named(named(r.root, k("facePower")), k("faceToggleArea_host")));
     CHECK(curve->property("bypassed").toBool());

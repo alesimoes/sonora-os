@@ -70,14 +70,16 @@ control is dragged / hovered and in the value tooltip; units are printed in the 
 
 | control | param key (id) | range | default | unit | taper | size px | readout format | colour tokens |
 |---|---|---|---|---|---|---|---|---|
-| FREQ ("Mono Below") | `freq` (1 kFreq) | 20-500 | 90 | Hz | log (norm = ln(f/20)/ln(25)) | 64 knob in 80 cell, 300 deg sweep (-150..+150) | `%.0f Hz` (>= 100), `%.1f Hz` (< 100) | knob `bm.knob`, pointer `bm.pointer`, scale `bm.legend`/`bm.legend.dim` |
+| MONO BELOW (descriptor name "Mono below") | `freq` (1 kFreq) | 20-500 | 90 | Hz | log (norm = ln(f/20)/ln(25)) | 64 knob in 80 cell, 300 deg sweep (-150..+150) | `%.0f Hz` (>= 100), `%.1f Hz` (< 100) | knob `bm.knob`, pointer `bm.pointer`, scale `bm.legend`/`bm.legend.dim` |
 | SLOPE | `slope` (2 kSlope) | enum 6/12/18/24 | 12 | dB/oct | stepped, 4 detents | 48 knob in 80 cell, detents at -67.5, -22.5, +22.5, +67.5 deg | `%d dB/oct` | same; the active number turns `bm.pointer` |
 | WIDTH LOW | `width_low` (3 kWidthLow) | 0-100 | 0 | % | linear | 40 knob in 64 cell, 270 deg sweep | `%.0f %%` | same |
 | WIDTH HIGH | `width_high` (4 kWidthHigh) | 0-200 | 100 | % | linear | 40 knob in 64 cell, 270 deg sweep | `%.0f %%` | same |
 | BYPASS | `bypass` (0 kBypass) | off/on | off | - | toggle | 72 x 40 switch + 10 px lamp | `ON` / `BYPASSED` | lamp `bm.pointer` (lit when processing active), `bm.pointer.off` when bypassed |
 
-The plan's param key names are the ui-engineer's to confirm against the descriptor
-(`kBypass..kWidthHigh`); the ids 0-4 above are fixed.
+Confirmed against the descriptor (`plugins/native/bass_mono/src/bass_mono.cpp`): the keys
+are `bypass`, `freq`, `slope`, `width_low`, `width_high` (ids 0-4). The editor binds the
+big knob to `freq` (an earlier draft used `mono_below`; the descriptor's key wins, ids and
+keys never change with a label). Bypass is the rack's IN switch, see "As built".
 
 Scales printed round the knobs (legend 9 px, tick 1 px; every label is the number
 only, unit is in the readout and in the legend under the knob):
@@ -86,8 +88,8 @@ only, unit is in the readout and in the legend under the knob):
 - SLOPE: 6, 12, 18, 24 at the detents.
 - WIDTH LOW: 0, 50, 100. WIDTH HIGH: 0, 50, 100, 150, 200 (same marks as the Imager).
 
-Legends under knobs (11 px, cream, caps): FREQ with sub-legend "MONO BELOW" (9 px
-dim), SLOPE with "dB/OCT", WIDTH LOW, WIDTH HIGH, BYPASS.
+Legends under knobs (11 px, cream, caps), as built: MONO BELOW, dB/OCT (the slope
+wheel), WIDTH LOW, WIDTH HIGH; the bypass is the rack's IN switch.
 
 ## Interaction (as the other native faceplates)
 
@@ -95,8 +97,9 @@ dim), SLOPE with "dB/OCT", WIDTH LOW, WIDTH HIGH, BYPASS.
   opens the numeric entry. Every control is automatable; automation shows the
   pointer moving, never the readout.
 - SLOPE: click on a number or drag; no in-between positions.
-- BYPASS: click toggles; while bypassed the window curve is drawn flat at 100 %
-  in `bm.legend.dim` and the knobs stay live.
+- BYPASS (the rack's IN switch): click toggles; while bypassed the window curve is
+  drawn flat at 100 % in `bm.legend.dim` and the knobs stay live. The processor copies
+  its input bit for bit when bypassed and when both widths are 100 %.
 - States per knob: normal, hover (pointer +10 % brightness), drag (readout shown in
   a 20 px pill above the knob, `bm.window` background, `bm.pointer` text), focus
   (2 px `bm.pointer` ring, keyboard arrows step 1 %, shift 0.1 %), disabled (not used
@@ -113,15 +116,24 @@ a param change (and at most at 60 Hz while dragging).
 - Y axis: side width in percent, linear, 0-200 %. Grid at 0, 100, 200 (the 100 %
   line is drawn stronger as the "unchanged" reference). Legends "0" "100" "200".
 - Curve: 2 px `bm.pointer` line, 128 points per decade (384 points), computed as
-  `|G(f)| * 100` where G is the complex side gain below (x = f / FREQ, s = jx);
-  the display uses the analytic response, not the processor.
+  `curve = |wL * LP + wH * HP| * 100` where wL = WIDTH LOW / 100, wH = WIDTH HIGH / 100
+  and LP, HP are the complex leg gains of the side crossover at s = jx, x = f / FREQ
+  (ADR-0382 section 2: the processor's legs, not the plan's). The display uses the
+  analytic response, not the processor.
   - 6 dB/oct: LP = 1/(1+s), HP = s/(1+s)
-  - 12 dB/oct (LR2, HP inverted): LP = 1/(1+s)^2, HP = -s^2/(1+s)^2
-  - 18 dB/oct (Butterworth 3, HP inverted): B = s^3 + 2s^2 + 2s + 1, LP = 1/B, HP = -s^3/B
-  - 24 dB/oct (LR4): D = s^2 + sqrt(2) s + 1, LP = 1/D^2, HP = s^4/D^2
-  - G = WIDTH_LOW/100 * LP + WIDTH_HIGH/100 * HP; sample the curve in percent and clamp to the plot.
-  - When WIDTH LOW == WIDTH HIGH the curve is flat at that value (matches the
-    processor skipping the crossover).
+  - 12 dB/oct (Linkwitz-Riley 2, high leg inverted, both legs through the first-order
+    all-pass A = (1-s)/(1+s)): LP = A / (1+s)^2, HP = -A s^2 / (1+s)^2
+  - 18 dB/oct (Butterworth 3, no inversion): B = s^3 + 2s^2 + 2s + 1, LP = 1/B, HP = s^3/B
+  - 24 dB/oct (Linkwitz-Riley 4): D = s^2 + sqrt(2) s + 1, LP = 1/D^2, HP = s^4/D^2
+  - Near equal widths the processor blends the crossover in: with d = |wL - wH| and
+    mix = min(1, d / 0.05), G = (1 - mix) * wH + mix * (wL * LP + wH * HP). Equal
+    widths give the flat line wH (the processor's S' = w S, no phase). The window
+    draws the same blend; sample the curve in percent and clamp to the plot.
+  - Magnitudes: the 12 and 18 dB/oct legs are in quadrature or in phase, so away from
+    the blend zone the closed forms are (wL + wH x^2) / (1 + x^2) (12), sqrt((wL^2 +
+    wH^2 x^6) / (1 + x^6)) (18) and (wL + wH x^4) / (1 + x^4) (24).
+  - No 0.5 dB bump at 18 dB/oct (the plan's figure): the response is monotonic
+    between the two widths.
 - Transition region: a vertical band shaded `bm.window.shade` between FREQ / 4 and
   FREQ * 4 for 6 dB/oct, FREQ / 2.5 and FREQ * 2.5 for 12, /2 and *2 for 18, /1.6
   and *1.6 for 24 (a visual hint, the same for every width setting); a 1 px dashed
@@ -155,13 +167,18 @@ a param change (and at most at 60 Hz while dragging).
    per slope vs the formulas; flat when wL == wH).
 3. Readout formats as in the table; SLOPE enum labels `6`, `12`, `18`, `24`.
 
-## For the dsp-engineer to confirm
+## Where the processor departs from the plan (ADR-0382)
 
-- The 18 dB/oct curve shows a bump of up to 0.5 dB by design; the window draws it.
-- FREQ is log 20-500 Hz, so its midpoint is 100 Hz; the display and the descriptor
-  use the same norm = ln(f/20)/ln(25).
-- Display formulas follow the plan's section 5 (HP inverted for 12 and 18). If the
-  processor's polarity or slope definitions change, the window formulas change with them.
+- 12 dB/oct: both legs carry a first-order all-pass at FREQ, so the sum is a
+  second-order all-pass and the side is not turned over above FREQ (the plan's inverted
+  high leg alone would swap left and right there). 18 dB/oct is a third-order
+  Butterworth pair with no inversion: no bump, monotonic.
+- The crossover is blended in over a 5 % difference of the two widths (leaving equal
+  widths is continuous); at exactly equal widths the side is only scaled.
+- Default response (12 dB/oct, 90 Hz, 0 % / 100 %): the side at 30 Hz is at most
+  -19.9 dB (the plan said below -20 dB).
+- FREQ is log 20-500 Hz, norm = ln(f/20)/ln(25), the display and the descriptor share it.
+- M = (L+R)/2 is never touched, so L'+R' = L+R for every setting; latency is 0.
 
 ## Unverified
 

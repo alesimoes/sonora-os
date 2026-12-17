@@ -70,7 +70,7 @@ std::vector<FaceRack> more_racks() {
         // IN is the unit's bypass (the panel's own switch), so no toggle of its own.
         {"bass_mono", "AS Bass Mono", "AS Bass Mono", "BASS MONO", 0xff34373a, 0xff232527, 0xffefe4c2, "brushed", 2,
          "pointer", false,
-         {big("mono_below", "MONO BELOW", {"20", "50", "100", "200", "500"}),
+         {big("freq", "MONO BELOW", {"20", "50", "100", "200", "500"}),
           wheel("slope", "dB/OCT", {"6", "12", "18", "24"}),
           small("width_low", "WIDTH LOW"), small("width_high", "WIDTH HIGH")},
          "", "", "bass_mono"},
