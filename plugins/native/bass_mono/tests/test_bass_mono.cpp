@@ -323,7 +323,8 @@ void test_automation() {
         const double n = static_cast<double>(f) / static_cast<double>(frames);
         ev.push_back({f, bm::kFreq, static_cast<float>(20.0 * std::pow(25.0, n < 0.5 ? 2.0 * n : 2.0 - 2.0 * n))});
     }
-    const std::uint64_t at[] = {10001, 30030, 52009, 70777, 99999, 120005};
+    // Switches 100-300 samples apart (inside one fade) and at the 20 Hz end.
+    const std::uint64_t at[] = {10001, 30030, 30130, 30330, 52009, 52100, 70777, 99999, 100100, 120005, 120200};
     std::uint32_t k = 0;
     for (std::uint64_t f : at) ev.push_back({f, bm::kSlope, static_cast<float>(k++ % 4)});
     std::sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.frame < b.frame; });
@@ -341,6 +342,77 @@ void test_automation() {
     }
     CHECK(bad == 0, "%ld non-finite or denormal samples", bad);
     CHECK(worst <= 1e-3, "click: third difference %g (-60 dBFS is 1e-3)", worst);
+}
+
+// 6b: a slope switch on a running low side tone must not leak it. A
+// crossfade of the old and the new crossover's settled outputs stays, sample
+// by sample, between the two (a convex combination); a new crossover that
+// starts from zero state on a running 40 Hz tone adds a transient of its own
+// outside that band (at 20 Hz a first-order pole has tau 8 ms, longer than
+// the 10 ms fade). The band is checked over the 100 ms after the switch,
+// with 1e-3 (-60 dBFS) of room, and the output ends at the new slope's side.
+double side_at(const Stereo& s, std::size_t i) { return 0.5 * (static_cast<double>(s.l[i]) - s.r[i]); }
+
+void test_slope_switch_leak() {
+    const std::size_t at = 24000, span = 4800;  // 100 ms
+    const Stereo in = side_tone(40.0, 0.25f, 1.5);
+    for (float f : {20.0f, 40.0f, 60.0f}) {
+        Stereo steady[4];
+        for (std::uint32_t s = 0; s < 4; ++s) {
+            auto p = make(cfg(f, s, 0.0f, 100.0f));
+            steady[s] = render(*p, in);
+        }
+        for (std::uint32_t from = 0; from < 4; ++from) {
+            for (std::uint32_t to = 0; to < 4; ++to) {
+                if (from == to) continue;
+                auto p = make(cfg(f, from, 0.0f, 100.0f));
+                const Stereo y = render(*p, in, {{at, bm::kSlope, static_cast<float>(to)}});
+                double over = 0.0;
+                for (std::size_t i = at; i < at + span; ++i) {
+                    const double o = side_at(steady[from], i), n = side_at(steady[to], i), v = side_at(y, i);
+                    over = std::max({over, v - std::max(o, n), std::min(o, n) - v});
+                }
+                CHECK(over <= 1e-3, "%g Hz, slope %u -> %u: %g outside the old/new band", static_cast<double>(f), from, to, over);
+                double tail = 0.0;
+                for (std::size_t i = in.l.size() - 4800; i < in.l.size(); ++i)
+                    tail = std::max(tail, std::fabs(side_at(y, i) - side_at(steady[to], i)));
+                CHECK(tail <= 1e-3, "%g Hz, %u -> %u: ends %g from the new slope's side", static_cast<double>(f), from, to, tail);
+            }
+        }
+    }
+}
+
+// 6c: a second slope switch less than 10 ms after the first (inside its
+// fade) must not drop the weight the old crossover still carried.
+void test_double_switch_no_step() {
+    const Stereo in = side_tone(100.0, 0.25f, 2.0);
+    const std::uint32_t pairs[][3] = {{0, 3, 2}, {3, 0, 1}, {1, 2, 0}, {2, 1, 3}};
+    for (const auto& q : pairs) {
+        for (std::uint64_t gap : {40u, 240u, 400u}) {
+            auto p = make(cfg(90.0f, q[0], 30.0f, 100.0f));
+            const std::uint64_t t0 = 30000;
+            // Several requests inside one fade: each is a step in the stream
+            // of settings, none may be a step in the audio.
+            const Stereo y = render(*p, in, {{t0, bm::kSlope, static_cast<float>(q[1])},
+                                              {t0 + gap, bm::kSlope, static_cast<float>(q[2])},
+                                              {t0 + gap + 60, bm::kSlope, static_cast<float>(q[0])},
+                                              {t0 + 2 * gap + 60, bm::kSlope, static_cast<float>(q[2])}});
+            double worst = 0.0;
+            for (const auto* ch : {&y.l, &y.r})
+                for (std::size_t i = 3; i < ch->size(); ++i) {
+                    const double d3 = static_cast<double>((*ch)[i]) - 3.0 * (*ch)[i - 1] + 3.0 * (*ch)[i - 2] - (*ch)[i - 3];
+                    worst = std::max(worst, std::fabs(d3));
+                }
+            CHECK(worst <= 1e-3, "slopes %u %u %u gap %llu: third difference %g", q[0], q[1], q[2],
+                  static_cast<unsigned long long>(gap), worst);
+            // The last request wins.
+            auto ref = make(cfg(90.0f, q[2], 30.0f, 100.0f));
+            const Stereo z = render(*ref, in);
+            const std::size_t from = in.l.size() - 9600;
+            CHECK(std::fabs(side_rms(y, from) - side_rms(z, from)) <= 0.01 * side_rms(z, from),
+                  "slopes %u %u %u: ends at %g, want %g", q[0], q[1], q[2], side_rms(y, from), side_rms(z, from));
+        }
+    }
 }
 
 // 7: no heap call in process(), with automation and slope switches.
@@ -379,6 +451,8 @@ int main() {
     test_close_widths_no_notch();
     test_defaults();
     test_automation();
+    test_slope_switch_leak();
+    test_double_switch_no_step();
     test_no_allocation();
     test_mid_untouched();
     if (g_failed != 0) {

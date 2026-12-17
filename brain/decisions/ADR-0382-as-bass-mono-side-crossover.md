@@ -71,7 +71,7 @@ All state is fixed-size members; nothing is allocated in `process`. The
 crossover always runs, so its state is warm when the widths part. FREQ and
 both widths are smoothed (20 ms); coefficients follow the smoothed FREQ every
 32 samples. A SLOPE change crossfades the old and the new crossover over
-10 ms (the new one starts cold; the output stays continuous). Mono input
+10 ms after a warm-up (Amendment 2). Mono input
 passes through. CPU class N0: at most seven one-pole or SVF sections on one
 channel.
 
@@ -115,3 +115,36 @@ Exactly 100 %/100 % stays a bit-exact copy (a phase-only difference, same
 magnitude). Regression: `test_close_widths_no_notch` (wL 90-99.9 %,
 wH 100 %, four slopes, side within the widths +-0.5 dB) and the curve test in
 `ui_bass_mono_curve`. Golden files are unchanged (widths 25 %/130 %).
+
+## Amendment 2 (2026-12-17): a slope switch warms the new crossover and never drops an old one
+
+Review of the 10 ms crossfade found two faults. (1) The new crossover started
+with zero state on a running signal. Its high leg is `x - LP(x)`, so the
+lowpass state it lacked came out as a bass transient on the side; the lower
+the corner and the higher the order the longer it rings (at 20 Hz a first-order
+pole has tau 8 ms, longer than the fade). (2) A second request inside the
+fade copied the new crossover over the old one that still weighed `1 - a`:
+a step in the output.
+
+Decision: a switch has three stages and two crossovers, the active one and the
+candidate. Warm-up: the candidate is fed the side signal and its output is
+discarded, while the output stays on the active crossover; it lasts
+`10 / (2 pi f)` seconds at the corner when the switch starts (80 ms at 20 Hz,
+a floor of the fade length), about ten time constants of the slowest pole.
+Fade: 10 ms, the output is `(1 - a) active + a candidate`; at its end the
+candidate becomes active. Both stages follow the smoothed FREQ. A request
+during the warm-up restarts the warm-up on the new slope (the output is
+unchanged), one back to the active slope cancels it, and one during the fade
+waits for the fade to end, so no weight is ever dropped. The cost is a
+switch that takes effect up to about 90 ms later, which a slope change (a
+stepped, rarely moved control) accepts. `begin_chunk` no longer sets the
+frequency twice on a switch. Not a latency: reported and measured latency
+stay 0 (the all-pass phase delay, like the imager's, is excluded from
+`default_latency`'s cross-correlation check and held by the suite).
+
+Regression tests, written to fail on the old code: `test_slope_switch_leak`
+(a 40 Hz side tone, corner 20, 40 and 60 Hz, every slope pair: for 100 ms
+after the switch the side stays within the sample-wise band of the old and
+the new settled outputs, +-1e-3), `test_double_switch_no_step` (four requests
+within 5-15 ms: third difference below 1e-3, ends at the last request), and
+`test_automation` now carries switches 100-300 samples apart.

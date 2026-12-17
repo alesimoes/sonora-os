@@ -129,9 +129,10 @@ a param change (and at most at 60 Hz while dragging).
     earlier 5 % blend of the dry side with the legs' all-pass sum notched at the corner,
     ADR-0382 amendment). Equal widths give the flat line w (the sum is an all-pass).
     Sample the curve in percent and clamp to the plot.
-  - Magnitudes: the 12 and 18 dB/oct legs are in quadrature or in phase, so away from
-    the blend zone the closed forms are (wL + wH x^2) / (1 + x^2) (12), sqrt((wL^2 +
-    wH^2 x^6) / (1 + x^6)) (18) and (wL + wH x^4) / (1 + x^4) (24).
+  - Magnitudes: the legs are in phase (12, 24) or in quadrature (6, 18), so the closed
+    forms hold at every frequency: (wL + wH x^2) / (1 + x^2) (12), (wL + wH x^4) /
+    (1 + x^4) (24), and for 18 dB/oct the square root of a ratio of squares,
+    sqrt((wL^2 + wH^2 x^6) / (1 + x^6)).
   - No 0.5 dB bump at 18 dB/oct (the plan's figure): the response is monotonic
     between the two widths.
 - Transition region: a vertical band shaded `bm.window.shade` between FREQ / 4 and

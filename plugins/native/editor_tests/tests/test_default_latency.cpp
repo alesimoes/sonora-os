@@ -41,6 +41,7 @@
 #include "sonora/native/eq.h"
 #include "sonora/native/fet.h"
 #include "sonora/native/gate.h"
+#include "sonora/native/bass_mono.h"
 #include "sonora/native/imager.h"
 #include "sonora/native/limiter.h"
 #include "sonora/native/mastering.h"
@@ -87,6 +88,7 @@ struct Entry {
 
 std::vector<Entry> zero_latency_processors() {
     return {
+        {"bass_mono", [] { return make_bass_mono(); }},
         {"chorus", [] { return make_chorus(); }},
         {"clip", [] { return make_clip(); }},
         {"compressor", [] { return make_compressor(); }},
@@ -139,7 +141,9 @@ void defaults_measure_zero() {
         // Crossover all-pass banks: the cross-correlation lag reads their
         // phase delay (1-2 samples), not buffering; their suites say so and
         // hold the figure themselves. Reported latency is 0 above.
-        if (std::string(e.name) == "imager" || std::string(e.name) == "multiband") continue;
+        if (std::string(e.name) == "imager" || std::string(e.name) == "multiband" ||
+            std::string(e.name) == "bass_mono")
+            continue;
         sonora::measure::Args args;
         args.quality_path = SONORA_ANY_QUALITY_JSON;  // the check reads no bar; Suite wants a file
         sonora::measure::Suite s(e.name, e.make, args);

@@ -39,12 +39,14 @@ protected:
         fade_len_ = static_cast<std::uint32_t>(std::lround(kSlopeFadeSeconds * sample_rate()));
         if (fade_len_ == 0) fade_len_ = 1;
         fade_left_ = 0;
+        warm_left_ = 0;
         settle();
         return true;
     }
     void on_reset() noexcept override {
-        cur_.reset();
-        old_.reset();
+        act_.reset();
+        nxt_.reset();
+        warm_left_ = 0;
         fade_left_ = 0;
     }
     void on_param(std::uint32_t index, bool jump) noexcept override {
@@ -72,29 +74,51 @@ private:
 
     // Outside playback: the active crossover takes the parameters at once.
     void settle() noexcept {
-        cur_.set_slope(wanted_slope());
-        cur_.reset();
-        old_.reset();
+        act_.set_slope(wanted_slope());
+        act_.reset();
+        nxt_.reset();
+        warm_left_ = 0;
         fade_left_ = 0;
-        cur_.set_freq(smoother(kFreq).current(), sample_rate());
+        act_.set_freq(smoother(kFreq).current(), sample_rate());
     }
 
+    // A slope switch has three stages (ADR-0382 amendment 2): the new
+    // crossover is warmed on the side signal while the active one still
+    // feeds the output (a zero-state filter on a running low tone leaks a
+    // transient), then the two are crossfaded, then the new one takes over.
+    // A request that arrives during the fade waits for its end, so the
+    // weight of the old crossover is never dropped.
     void begin_chunk(std::uint32_t m) noexcept {
         const std::uint32_t want = wanted_slope();
-        if (want != cur_.slope()) {
-            old_ = cur_;
-            cur_.set_slope(want);
-            cur_.reset();
-            cur_.set_freq(smoother(kFreq).current(), sample_rate());
-            fade_left_ = fade_len_;
+        bool fresh = false;
+        if (fade_left_ == 0) {
+            if (warm_left_ != 0 && want == act_.slope()) {
+                warm_left_ = 0;  // asked back for the active slope: drop the candidate
+            } else if (want != (warm_left_ != 0 ? nxt_.slope() : act_.slope())) {
+                nxt_.set_slope(want);
+                nxt_.reset();
+                warm_left_ = warm_len();
+                fresh = true;
+            }
         }
+        const bool both = warm_left_ != 0 || fade_left_ != 0;
         if (smoother(kFreq).moving()) {
             const double f = smoother(kFreq).advance(m);
-            cur_.set_freq(f, sample_rate());
-            if (fade_left_ != 0) old_.set_freq(f, sample_rate());
+            act_.set_freq(f, sample_rate());
+            if (both) nxt_.set_freq(f, sample_rate());
         } else {
             smoother(kFreq).advance(m);
+            if (fresh) nxt_.set_freq(smoother(kFreq).current(), sample_rate());
         }
+    }
+
+    // About ten time constants of the lowest pole at the current corner (the
+    // 20 Hz first-order pole alone has tau = 8 ms), never shorter than the fade.
+    std::uint32_t warm_len() noexcept {
+        const double hz = smoother(kFreq).current();
+        const double n = std::ceil(10.0 / (2.0 * 3.14159265358979 * (hz < 1.0 ? 1.0 : hz)) * sample_rate());
+        const std::uint32_t w = static_cast<std::uint32_t>(n);
+        return w < fade_len_ ? fade_len_ : w;
     }
 
     // Side signal after the width law, for one crossover.
@@ -113,11 +137,14 @@ private:
         const double l = in[0][k], r = in[1][k];
         const double mid = 0.5 * (l + r);
         const double side = 0.5 * (l - r);
-        double s = shaped(cur_, side, wl, wh);
+        double s = shaped(act_, side, wl, wh);
         if (fade_left_ != 0) {
             const double a = static_cast<double>(fade_len_ - fade_left_ + 1) / static_cast<double>(fade_len_);
-            s = a * s + (1.0 - a) * shaped(old_, side, wl, wh);
-            --fade_left_;
+            s = (1.0 - a) * s + a * shaped(nxt_, side, wl, wh);
+            if (--fade_left_ == 0) act_ = nxt_;
+        } else if (warm_left_ != 0) {
+            shaped(nxt_, side, wl, wh);  // warm-up only: the output stays on act_
+            if (--warm_left_ == 0) fade_left_ = fade_len_;
         }
         if (wl == 1.0 && wh == 1.0) {
             out[0][k] = in[0][k];  // bit-exact: no M/S round trip
@@ -128,7 +155,8 @@ private:
         out[1][k] = static_cast<float>(mid - s);
     }
 
-    SideCrossover cur_, old_;
+    SideCrossover act_, nxt_;
+    std::uint32_t warm_left_ = 0;
     std::uint32_t fade_len_ = 480;
     std::uint32_t fade_left_ = 0;
 };
