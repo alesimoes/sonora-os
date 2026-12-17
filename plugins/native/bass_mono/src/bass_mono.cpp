@@ -28,10 +28,6 @@ const Descriptor kDesc = {"org.sonora.bass_mono", "AS Bass Mono", "Stereo", 1, k
 constexpr std::uint32_t kControl = 32;
 // A slope switch crossfades the old and the new crossover over this long.
 constexpr double kSlopeFadeSeconds = 0.010;
-// Below this difference between the two widths the crossover's all-pass
-// phase is blended in (0 at equal widths, full at the limit), so leaving
-// the equal-width path is continuous rather than a phase step.
-constexpr double kBlendSpan = 0.05;
 
 class BassMono final : public ProcessorBase {
 public:
@@ -102,10 +98,13 @@ private:
     }
 
     // Side signal after the width law, for one crossover.
-    static double shaped(SideCrossover& x, double s, double wl, double wh, double mix) noexcept {
+    // One signal path whatever the widths: mixing the dry side with the legs'
+    // sum (an all-pass) cancelled at the corner, where that all-pass is -1
+    // (ADR-0382 amendment), so the weights go on the legs and nothing else.
+    static double shaped(SideCrossover& x, double s, double wl, double wh) noexcept {
         double lo = 0.0, hi = 0.0;
         x.tick(s, lo, hi);
-        return (1.0 - mix) * wh * s + mix * (wl * lo + wh * hi);
+        return wl * lo + wh * hi;
     }
 
     void sample(const float* const* in, float* const* out, std::uint32_t k) noexcept {
@@ -114,13 +113,10 @@ private:
         const double l = in[0][k], r = in[1][k];
         const double mid = 0.5 * (l + r);
         const double side = 0.5 * (l - r);
-        const double d = std::fabs(wl - wh);
-        const double mix = d >= kBlendSpan ? 1.0 : d / kBlendSpan;
-        // The crossover always runs, so its state is warm when the widths part.
-        double s = shaped(cur_, side, wl, wh, mix);
+        double s = shaped(cur_, side, wl, wh);
         if (fade_left_ != 0) {
             const double a = static_cast<double>(fade_len_ - fade_left_ + 1) / static_cast<double>(fade_len_);
-            s = a * s + (1.0 - a) * shaped(old_, side, wl, wh, mix);
+            s = a * s + (1.0 - a) * shaped(old_, side, wl, wh);
             --fade_left_;
         }
         if (wl == 1.0 && wh == 1.0) {

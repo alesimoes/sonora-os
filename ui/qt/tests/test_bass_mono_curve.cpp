@@ -51,16 +51,22 @@ static void both_widths_mix() {
     const BassMonoSettings s{100.0, 12, 100.0, 0.0};
     CHECK(near(bass_mono_side_percent(s, 100.0), 50.0));
     CHECK(bass_mono_side_percent(s, 10.0) > 95.0);
-    // Equal widths: a flat line, the crossover is skipped.
+    // Equal widths: a flat line (the sum of the legs is an all-pass).
     const BassMonoSettings flat{100.0, 12, 60.0, 60.0};
     for (double hz : {20.0, 100.0, 5000.0}) CHECK(near(bass_mono_side_percent(flat, hz), 60.0));
-    // Within 5 % of equal widths the crossover is blended in, as the processor
-    // does. 24 dB/oct at the corner: LP = HP = -1/2, so the full response is
-    // -(wL + wH)/2 and the blend at a 2.5 % difference (mix 1/2) is
-    // 0.5 wH + 0.5 * (-(wL + wH)/2) = 0.00625.
+    // Close widths: no blend and no notch (ADR-0382 amendment). 24 dB/oct at
+    // the corner: LP = HP = -1/2, so |G| = (wL + wH)/2, between the widths.
     const BassMonoSettings near_eq{100.0, 24, 97.5, 100.0};
-    CHECK(near(bass_mono_side_percent(near_eq, 100.0), 0.625, 1e-9));
-    // At the span the full response; just past it nothing changes.
+    CHECK(near(bass_mono_side_percent(near_eq, 100.0), 98.75, 1e-9));
+    for (int slope : {6, 12, 18, 24}) {
+        for (double wl = 90.0; wl <= 100.0; wl += 0.5) {
+            for (double x = 0.1; x < 10.0; x *= 1.1) {
+                const double g = bass_mono_side_percent({100.0, slope, wl, 100.0}, 100.0 * x);
+                CHECK(g >= wl * 0.994 && g <= 100.0 * 1.006);
+            }
+        }
+    }
+    CHECK(near(bass_mono_side_percent({100.0, 24, 95.0, 100.0}, 100.0), 97.5, 1e-9));
     CHECK(near(bass_mono_side_percent({100.0, 24, 95.0, 100.0}, 100.0), 97.5, 1e-9));
     CHECK(near(bass_mono_side_percent({100.0, 24, 90.0, 100.0}, 100.0), 95.0, 1e-9));
     // A boost above is drawn above 100 %.

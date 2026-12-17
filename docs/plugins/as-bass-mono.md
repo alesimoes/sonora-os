@@ -125,10 +125,10 @@ a param change (and at most at 60 Hz while dragging).
     all-pass A = (1-s)/(1+s)): LP = A / (1+s)^2, HP = -A s^2 / (1+s)^2
   - 18 dB/oct (Butterworth 3, no inversion): B = s^3 + 2s^2 + 2s + 1, LP = 1/B, HP = s^3/B
   - 24 dB/oct (Linkwitz-Riley 4): D = s^2 + sqrt(2) s + 1, LP = 1/D^2, HP = s^4/D^2
-  - Near equal widths the processor blends the crossover in: with d = |wL - wH| and
-    mix = min(1, d / 0.05), G = (1 - mix) * wH + mix * (wL * LP + wH * HP). Equal
-    widths give the flat line wH (the processor's S' = w S, no phase). The window
-    draws the same blend; sample the curve in percent and clamp to the plot.
+  - There is one path for every pair of widths, G = wL * LP + wH * HP (no blend: the
+    earlier 5 % blend of the dry side with the legs' all-pass sum notched at the corner,
+    ADR-0382 amendment). Equal widths give the flat line w (the sum is an all-pass).
+    Sample the curve in percent and clamp to the plot.
   - Magnitudes: the 12 and 18 dB/oct legs are in quadrature or in phase, so away from
     the blend zone the closed forms are (wL + wH x^2) / (1 + x^2) (12), sqrt((wL^2 +
     wH^2 x^6) / (1 + x^6)) (18) and (wL + wH x^4) / (1 + x^4) (24).
@@ -173,8 +173,9 @@ a param change (and at most at 60 Hz while dragging).
   second-order all-pass and the side is not turned over above FREQ (the plan's inverted
   high leg alone would swap left and right there). 18 dB/oct is a third-order
   Butterworth pair with no inversion: no bump, monotonic.
-- The crossover is blended in over a 5 % difference of the two widths (leaving equal
-  widths is continuous); at exactly equal widths the side is only scaled.
+- The crossover is always in the path (no 5 % blend); the side magnitude stays between
+  the two widths for every slope and frequency. Only exactly 100 % / 100 % is copied bit
+  for bit.
 - Default response (12 dB/oct, 90 Hz, 0 % / 100 %): the side at 30 Hz is at most
   -19.9 dB (the plan said below -20 dB).
 - FREQ is log 20-500 Hz, norm = ln(f/20)/ln(25), the display and the descriptor share it.

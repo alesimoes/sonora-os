@@ -60,7 +60,7 @@
     },
     {
       "topic": "Phase",
-      "text": "Only the side signal sees the crossover's phase shift (an all-pass at 12 and 24 dB/oct), and only when the two widths differ: it fades in over a 5 % difference, and with equal widths the side is only scaled. At 100 % and 100 % the signal is copied unchanged."
+      "text": "Only the side signal sees the crossover's phase shift (an all-pass at 12 and 24 dB/oct), and the crossover is always in the path, so a nearly equal pair of widths never notches: the side stays between the two widths at every frequency. At exactly 100 % and 100 % the signal is copied unchanged."
     },
     {
       "topic": "Latency",

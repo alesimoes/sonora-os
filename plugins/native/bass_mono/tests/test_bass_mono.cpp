@@ -201,20 +201,28 @@ void test_transparent() {
     CHECK(p->latency() == 0, "latency %u", p->latency());
 }
 
-// 3: equal widths scale the side and nothing else, with no phase.
+// 3: equal widths scale the side's magnitude at every frequency (the legs
+// sum to an all-pass; the 6 dB/oct pair sums to exactly 1, so no phase).
 void test_equal_widths() {
     const Stereo in = noise(1.0, 0.5f, 3u);
-    for (std::uint32_t slope = 0; slope < 4; ++slope) {
-        auto p = make(cfg(90.0f, slope, 50.0f, 50.0f));
-        const Stereo y = render(*p, in);
-        double worst = 0.0;
-        for (std::size_t i = 0; i < in.l.size(); ++i) {
-            const double m = 0.5 * (static_cast<double>(in.l[i]) + in.r[i]);
-            const double s = 0.5 * (static_cast<double>(in.l[i]) - in.r[i]);
-            worst = std::max(worst, std::fabs(y.l[i] - (m + 0.5 * s)));
-            worst = std::max(worst, std::fabs(y.r[i] - (m - 0.5 * s)));
+    auto p = make(cfg(90.0f, 0, 50.0f, 50.0f));
+    const Stereo y = render(*p, in);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < in.l.size(); ++i) {
+        const double m = 0.5 * (static_cast<double>(in.l[i]) + in.r[i]);
+        const double s = 0.5 * (static_cast<double>(in.l[i]) - in.r[i]);
+        worst = std::max(worst, std::fabs(y.l[i] - (m + 0.5 * s)));
+        worst = std::max(worst, std::fabs(y.r[i] - (m - 0.5 * s)));
+    }
+    CHECK(worst <= 2e-7, "6 dB/oct: |S' - 0.5 S| %g", worst);
+    for (std::uint32_t slope = 1; slope < 4; ++slope) {
+        for (double t : {0.25, 1.0, 4.0}) {
+            const Stereo tone = side_tone(90.0 * t, 0.25f, 1.2);
+            auto q = make(cfg(90.0f, slope, 50.0f, 50.0f));
+            const Stereo z = render(*q, tone);
+            const double got = db(side_rms(z, kSettle) / side_rms(tone, kSettle));
+            CHECK(std::fabs(got - db(0.5)) <= 0.1, "slope %u at %gx: %.2f dB, want -6.02", slope, t, got);
         }
-        CHECK(worst <= 2e-7, "slope %u: |S' - 0.5 S| %g", slope, worst);
     }
 }
 
@@ -260,6 +268,25 @@ void test_monotonic() {
                 if (!first) CHECK(dir * db(g / prev) >= -tol_db, "slope %u %g/%g not monotonic at %gx", slope, w.first, w.second, t);
                 prev = g;
                 first = false;
+            }
+        }
+    }
+}
+
+// 4c: regression (ADR-0382 amendment): with the widths close the side must stay
+// between them. The old 5 % blend mixed the dry side with the legs' all-pass
+// sum and notched at the corner (wL 97.5 %, wH 100 %, 24 dB/oct: ~0.6 %).
+void test_close_widths_no_notch() {
+    const double f0 = 100.0;
+    for (std::uint32_t slope = 0; slope < 4; ++slope) {
+        for (double wl : {90.0, 92.5, 95.0, 96.5, 97.5, 99.0, 99.9}) {
+            for (double t : {0.25, 0.7, 1.0, 1.4, 4.0}) {
+                const Stereo in = side_tone(f0 * t, 0.25f, 1.2);
+                auto p = make(cfg(static_cast<float>(f0), slope, static_cast<float>(wl), 100.0f));
+                const Stereo y = render(*p, in);
+                const double g = side_rms(y, kSettle) / side_rms(in, kSettle);
+                CHECK(db(g / (wl / 100.0)) >= -0.5 && db(g) <= 0.5, "slope %u wL %g at %gx: gain %g outside [%g, 1]",
+                      slope, wl, t, g, wl / 100.0);
             }
         }
     }
@@ -349,6 +376,7 @@ int main() {
     test_equal_widths();
     test_transition();
     test_monotonic();
+    test_close_widths_no_notch();
     test_defaults();
     test_automation();
     test_no_allocation();

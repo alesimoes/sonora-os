@@ -14,7 +14,8 @@ hard left and right with a solid, mono-safe low end.
 - §3: Five parameters: bypass, Mono below (20-500 Hz, default 90), Slope
   (6/12/18/24 dB/oct, default 12), Width low (0-100 %, default 0), Width high
   (0-200 %, default 100). Ids are append-only.
-- §4: Transparent at equal widths (S' = w S, no phase), bit-exact copy at
+- §4: Equal widths scale the side's magnitude at every frequency (amended, see
+  Amendment 1), bit-exact copy at
   100 %/100 % and in bypass, latency 0, no allocation in `process`.
 - §5: Alternatives rejected: a point-drawn curve (filter bank or FIR: phase
   sums and ripple, or latency), a linear-phase mode, high-passing the whole
@@ -61,10 +62,8 @@ it notches by 25 dB.
 
 Filters are topology-preserving one-poles (Zavalishin, 2012) and the imager's
 bilinear, prewarped SVF, so the all-pass identity holds in the digital pair
-exactly. Only the side sees the crossover's all-pass phase, and only when the
-widths differ. To make leaving the equal-width path continuous (without a
-phase step), the crossover output is blended in over a 5 % difference of the
-two widths; at exactly equal widths S' = w S.
+exactly. Only the side sees the crossover's all-pass phase (see Amendment 1
+for what happens as the widths approach each other).
 
 ### Real time
 
@@ -89,7 +88,30 @@ side-only tone and the golden files.
 
 ## Consequences
 
-- A 12 or 24 dB/oct crossover adds an all-pass phase to the side below and
-  above FREQ when the widths differ; with equal widths there is none.
+- A 12 or 24 dB/oct crossover adds an all-pass phase to the side, at every
+  pair of widths (Amendment 1); only exactly 100 %/100 % is a bit-exact copy.
 - A point curve, a side solo and a correlation meter are out of scope; a
   point curve can append parameters later without changing ids.
+
+## Amendment 1 (2026-12-17): no blend with the dry side
+
+The original text made leaving the equal-width path "continuous" by mixing
+S' = (1 - m) wH S + m (wL LP + wH HP), m = min(1, |wL - wH| / 0.05). The two
+terms differ by the crossover's all-pass phase, which is -1 at FREQ for the
+12 and 24 dB/oct slopes, so for 0 < m < 1 they subtract: with wL 97.5 %,
+wH 100 % (m = 1/2), 24 dB/oct the side fell to about 0.6 % at FREQ, a notch
+between two widths that are 2.5 % apart. The continuity claim held for the
+phase only, and the magnitude was wrong.
+
+Decision: the blend is removed. There is one path for every pair of widths,
+S' = wL LP(S) + wH HP(S). Its magnitude lies between min(wL, wH) and
+max(wL, wH) at every frequency and every slope (legs in phase or in exact
+quadrature, section 2), and it is continuous in wL and wH, phase included, as
+there is no switch. The price: with equal widths the side is w times the
+all-pass of the slope (a phase shift for 12, 18 and 24 dB/oct; 6 dB/oct sums
+to exactly 1, so it stays a pure scale). Phase-coherent interpolation from the
+dry side would need the zero-phase 1/(1 + x^4) leg, which is not causal.
+Exactly 100 %/100 % stays a bit-exact copy (a phase-only difference, same
+magnitude). Regression: `test_close_widths_no_notch` (wL 90-99.9 %,
+wH 100 %, four slopes, side within the widths +-0.5 dB) and the curve test in
+`ui_bass_mono_curve`. Golden files are unchanged (widths 25 %/130 %).
