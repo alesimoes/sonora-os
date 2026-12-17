@@ -12,8 +12,13 @@ sonora_native_quality_test(bass_mono)
 # slope, defaults, automation, no heap call in process(), mid untouched.
 add_executable(test_dsp_bass_mono tests/test_bass_mono.cpp)
 target_link_libraries(test_dsp_bass_mono PRIVATE sonora_native_bass_mono)
+# The counting operator new/delete pair is the test's own, as the bundle driver's.
+target_compile_options(test_dsp_bass_mono PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_bass_mono COMMAND test_dsp_bass_mono)
 
-# The LV2 and VST3 bundles (ADR-0011 N1).
+# The LV2 and VST3 bundles (ADR-0011 N1). MEMORYLESS: the mono bundle copies
+# its input (no side, nothing to filter), so the driver's "a burst left state
+# that reset() cleared" proof has nothing to see there; the stereo reset is
+# held by the suite's check_reset (native_bass_mono).
 sonora_native_plugin(bass_mono FACTORY make_bass_mono DISPLAY "AS Bass Mono" UID SNbm MONO_UID SMbm
-  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial")
+  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS)

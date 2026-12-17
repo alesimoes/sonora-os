@@ -50,7 +50,7 @@ int g_failed = 0;
     do {                                                                           \
         if (!(cond)) {                                                             \
             std::fprintf(stderr, "FAIL %s:%d: %s  ", __FILE__, __LINE__, #cond);   \
-            std::fprintf(stderr, "" __VA_ARGS__);                                  \
+            std::fprintf(stderr, " " __VA_ARGS__);                                 \
             std::fprintf(stderr, "\n");                                            \
             ++g_failed;                                                            \
         }                                                                          \
