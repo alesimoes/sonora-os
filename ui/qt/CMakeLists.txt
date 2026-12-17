@@ -77,6 +77,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/fine_peak_source.h src/fine_peak_source.cpp src/fine_wave_cache.h src/fine_wave_cache.cpp
   src/time_format.h src/time_format.cpp
   src/fader_taper.h src/fader_taper.cpp
+  src/bass_mono_curve.h src/bass_mono_curve.cpp
 )
 # FakeEngine: the engine behind the adapter when no real one is running,
 # and in the tests (control_adapter.h).
@@ -157,6 +158,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/text_focus.h src/text_focus.cpp
   src/meter_item.h src/meter_item.cpp
   src/goniometer_item.h src/goniometer_item.cpp
+  src/bass_mono_curve_item.h src/bass_mono_curve_item.cpp
   src/meter_scale_object.h src/meter_scale_object.cpp
   src/icon_item.h src/icon_item.cpp
   src/render_path.h src/render_path.cpp
@@ -334,7 +336,7 @@ set(SONORA_UI_QML_FILES
   qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/AutomationLaneScaleMenu.qml qml/HeaderCell.qml qml/HeaderInserts.qml qml/PitchMarker.qml qml/PitchContextMenu.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/FaderCap.qml qml/FaderCaption.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
-  qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceplateDehum.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceReadout.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
+  qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceplateDehum.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceReadout.qml qml/FaceBassMonoCurve.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceLoudnessBlock.qml qml/BounceModeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/AutomationDipDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/LoudnessScreen.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
@@ -499,6 +501,11 @@ add_test(NAME ui_nudge_value COMMAND test_ui_nudge_value)
 add_executable(test_ui_lane_scale tests/test_lane_scale.cpp)
 target_link_libraries(test_ui_lane_scale PRIVATE sonora_ui_edit)
 add_test(NAME ui_lane_scale COMMAND test_ui_lane_scale)
+
+# AS Bass Mono's curve window: the response against the plan's formulas.
+add_executable(test_ui_bass_mono_curve tests/test_bass_mono_curve.cpp)
+target_link_libraries(test_ui_bass_mono_curve PRIVATE sonora_ui_core)
+add_test(NAME ui_bass_mono_curve COMMAND test_ui_bass_mono_curve)
 
 # ADR-0364: a drag through EditController snaps and honours the window; the
 # dragged lane is drawn in its own layer.

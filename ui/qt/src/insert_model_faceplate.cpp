@@ -28,6 +28,7 @@ QVariantMap rack_map(const FaceRack& r) {
     m.insert(QStringLiteral("twinGr"), std::string(r.native) == "finisher");
     m.insert(QStringLiteral("readout"), QString::fromLatin1(r.readout));
     m.insert(QStringLiteral("bar"), QString::fromLatin1(r.bar));
+    m.insert(QStringLiteral("curve"), QString::fromLatin1(r.curve));
     QVariantList controls;
     QStringList covered;
     for (const FaceControl& c : r.controls) {

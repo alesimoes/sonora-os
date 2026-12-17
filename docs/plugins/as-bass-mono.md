@@ -45,11 +45,23 @@ Theme is switched by token only; geometry is identical.
 | WIDTH LOW | 684-748 | small knob |
 | WIDTH HIGH | 772-836 | small knob |
 | BYPASS | 868-940 | toggle + lamp |
-| name block | 956-1004 | rotated none; "AS Bass Mono" 14 px bold cream, "BASS MONO" 9 px dim |
 | right ear | 1004-1040 | |
 
-Name block sits above BYPASS if width is short in a narrower host: the window is
-the element that shrinks (min 280 px), controls keep their size.
+Name block (resolved by the editor): the 48 px slot at 956-1004 cannot hold
+"AS Bass Mono" at 14 px (about 100 px), so the slot is dropped. The name moves to
+the left of the strip, above the BYPASS toggle and lamp, in the left ear zone's
+column (x 40-188): "AS Bass Mono" bold cream, "BASS MONO" 10 px under it. This is
+the rack panel's own name plate, with BYPASS as its IN switch and lamp. The window
+is the element that shrinks (min 280 px), controls keep their size.
+
+As built (rack table, `ui/qt/src/plugin_face_racks_more.cpp`): the editor is the
+shared rack faceplate (design width 900, 2 units high), so the strip is: name plate
+and IN/lamp at the left, MONO BELOW (big knob) and dB/OCT (4-position wheel) on the
+top row, WIDTH LOW and WIDTH HIGH (small knobs) under them, and the curve window at
+the right, 260 x 110 design px. IN is the insert's bypass (the panel's switch, the
+same as every rack), not a toggle bound to parameter 0; the descriptor's `bypass`
+stays automatable from the generic list. The widths carry no printed scale (small
+knobs never do); their readouts give the units.
 
 ## Control table
 

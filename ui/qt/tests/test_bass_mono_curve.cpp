@@ -1,0 +1,116 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// AS Bass Mono's curve window: the response against the formulas of the
+// plan (section 5) at FREQ/4, FREQ and 4 FREQ for every slope, the flat case,
+// and the mapping from the parameters' positions. No Qt.
+#include <cmath>
+#include <cstdio>
+
+#include "bass_mono_curve.h"
+
+using namespace sonora::ui;
+
+static int failures = 0;
+#define CHECK(c) do { if (!(c)) { std::fprintf(stderr, "FAIL %s:%d %s\n", __FILE__, __LINE__, #c); ++failures; } } while (0)
+static bool near(double a, double b, double e = 1e-6) { return std::fabs(a - b) <= e; }
+
+// Hand-evaluated |G| at x = 1 (the crossover): the pair's magnitudes there.
+static void at_the_crossover() {
+    // 6: LP = 1/(1+j), HP = j/(1+j); wL = 0, wH = 1 -> |HP| = 1/sqrt2
+    BassMonoSettings s{100.0, 6, 0.0, 100.0};
+    CHECK(near(bass_mono_side_percent(s, 100.0), 100.0 / std::sqrt(2.0)));
+    // 12 (LR2): -6 dB at the crossover for each branch: |HP| = 1/2
+    s.slope_db = 12;
+    CHECK(near(bass_mono_side_percent(s, 100.0), 50.0));
+    // 24 (LR4): 1/2 as well
+    s.slope_db = 24;
+    CHECK(near(bass_mono_side_percent(s, 100.0), 50.0));
+    // 18 (Butterworth 3): -3 dB
+    s.slope_db = 18;
+    CHECK(near(bass_mono_side_percent(s, 100.0), 100.0 / std::sqrt(2.0)));
+}
+
+static void away_from_the_crossover() {
+    for (int slope : {6, 12, 18, 24}) {
+        const BassMonoSettings s{90.0, slope, 0.0, 100.0};
+        // Four octaves of room: the high branch is unity, the low one nothing.
+        CHECK(bass_mono_side_percent(s, 90.0 * 64.0) > 99.0);
+        CHECK(bass_mono_side_percent(s, 90.0 / 64.0) < 1.0);
+    }
+    // Closed forms at x = 4 and x = 1/4 for the first-order and LR2 branches.
+    const BassMonoSettings a{100.0, 6, 0.0, 100.0};
+    CHECK(near(bass_mono_side_percent(a, 400.0), 100.0 * 4.0 / std::sqrt(17.0)));
+    CHECK(near(bass_mono_side_percent(a, 25.0), 100.0 * 0.25 / std::sqrt(1.0 + 0.0625)));
+    const BassMonoSettings b{100.0, 12, 0.0, 100.0};
+    CHECK(near(bass_mono_side_percent(b, 400.0), 100.0 * 16.0 / 17.0));
+    CHECK(near(bass_mono_side_percent(b, 25.0), 100.0 * 0.0625 / 1.0625));
+}
+
+static void both_widths_mix() {
+    // wL = 100, wH = 0 mirrors it: LP at the crossover for LR2 is 1/2 too.
+    const BassMonoSettings s{100.0, 12, 100.0, 0.0};
+    CHECK(near(bass_mono_side_percent(s, 100.0), 50.0));
+    CHECK(bass_mono_side_percent(s, 10.0) > 95.0);
+    // Equal widths: a flat line, the crossover is skipped.
+    const BassMonoSettings flat{100.0, 12, 60.0, 60.0};
+    for (double hz : {20.0, 100.0, 5000.0}) CHECK(near(bass_mono_side_percent(flat, hz), 60.0));
+    // A boost above is drawn above 100 %.
+    const BassMonoSettings wide{100.0, 24, 0.0, 200.0};
+    CHECK(bass_mono_side_percent(wide, 10000.0) > 190.0);
+}
+
+// The sums have closed forms (the branches share a phase), which also show
+// the response runs monotonically between the two widths with no bump.
+static void closed_forms() {
+    for (double x : {0.1, 0.4, 1.0, 2.5, 9.0}) {
+        const double wl = 80.0, wh = 30.0, hz = 100.0 * x;
+        const BassMonoSettings s12{100.0, 12, wl, wh};
+        CHECK(near(bass_mono_side_percent(s12, hz), (wl + wh * x * x) / (1.0 + x * x), 1e-9));
+        const BassMonoSettings s18{100.0, 18, wl, wh};
+        const double x6 = std::pow(x, 6.0);
+        CHECK(near(bass_mono_side_percent(s18, hz), std::sqrt((wl * wl + wh * wh * x6) / (1.0 + x6)), 1e-9));
+        const BassMonoSettings s24{100.0, 24, wl, wh};
+        const double x4 = std::pow(x, 4.0);
+        CHECK(near(bass_mono_side_percent(s24, hz), (wl + wh * x4) / (1.0 + x4), 1e-9));
+    }
+    for (int slope : {12, 18, 24}) {
+        double last = 80.0;
+        for (double x = 0.05; x < 20.0; x *= 1.05) {
+            const double g = bass_mono_side_percent({100.0, slope, 80.0, 30.0}, 100.0 * x);
+            CHECK(g <= last + 1e-9 && g >= 30.0 - 1e-9);
+            last = g;
+        }
+    }
+}
+
+static void positions() {
+    BassMonoSettings s = bass_mono_from_positions(0.0, 0, 0.0, 0.0);
+    CHECK(near(s.mono_below_hz, 20.0) && s.slope_db == 6 && near(s.width_low_pct, 0.0) && near(s.width_high_pct, 0.0));
+    s = bass_mono_from_positions(1.0, 3, 1.0, 1.0);
+    CHECK(near(s.mono_below_hz, 500.0) && s.slope_db == 24 && near(s.width_low_pct, 100.0) && near(s.width_high_pct, 200.0));
+    // The descriptor's default 90 Hz sits at ln(4.5)/ln(25) of the knob.
+    s = bass_mono_from_positions(std::log(4.5) / std::log(25.0), 1, 0.0, 0.5);
+    CHECK(near(s.mono_below_hz, 90.0, 1e-9) && s.slope_db == 12 && near(s.width_high_pct, 100.0));
+    CHECK(bass_mono_slope_db(-3) == 6 && bass_mono_slope_db(9) == 24);
+    // Out-of-range positions clamp, never extrapolate.
+    s = bass_mono_from_positions(2.0, 1, -1.0, 3.0);
+    CHECK(near(s.mono_below_hz, 500.0) && near(s.width_low_pct, 0.0) && near(s.width_high_pct, 200.0));
+}
+
+static void words() {
+    CHECK(bass_mono_transition_ratio(6) == 4.0 && bass_mono_transition_ratio(12) == 2.5);
+    CHECK(bass_mono_transition_ratio(18) == 2.0 && bass_mono_transition_ratio(24) == 1.6);
+    CHECK(bass_mono_hz_text(90.0) == "90.0 Hz");
+    CHECK(bass_mono_hz_text(120.0) == "120 Hz");
+    CHECK(bass_mono_hz_text(1200.0) == "1.2 kHz");
+}
+
+int main() {
+    at_the_crossover();
+    away_from_the_crossover();
+    both_widths_mix();
+    closed_forms();
+    positions();
+    words();
+    return failures == 0 ? 0 : 1;
+}

@@ -50,6 +50,9 @@ struct FaceRack {
     // (a level). The window shows only what the plug-in declares.
     const char* readout = "";  // meter id of the number
     const char* bar = "";      // meter id of the level bar
+    // A unit whose controls shape a curve names the window that draws it ("bass_mono").
+    // It reads the parameters only, so it is always shown.
+    const char* curve = "";
 };
 
 struct Faceplate {

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "native": "bass_mono",
+  "name": "AS Bass Mono",
+  "product": "AS Bass Mono",
+  "family": "Stereo and utility",
+  "title": "AS Bass Mono frequency-dependent width",
+  "tagline": "Fold the low end to the centre and keep the width above it.",
+  "what": "A stereo width control that depends on frequency. Below the Mono Below frequency the side signal is turned down (to nothing by default), so the bass sits in the centre and the mix stays mono-safe; above it the width is whatever you set. The change is gradual, with no hard edge and no latency, and the centre (mid) signal is never touched.",
+  "when": [
+    "Double-tracked guitars panned hard left and right, with the low end gathered in the middle.",
+    "Making a bus mono-compatible below the kick and bass without narrowing the top.",
+    "Opening the highs of a bus while the lows stay put."
+  ],
+  "how_to": [
+    "Set Mono Below to where the low end should be centred, around 90 Hz for guitars.",
+    "Choose Slope: 6 dB/oct is the most gradual, 24 dB/oct the steepest.",
+    "Leave Width Low at 0 % for fully mono lows, or raise it to keep some side.",
+    "Set Width High above 100 % to widen what is left; 100 % leaves the top unchanged.",
+    "Read the curve window: it shows the width against frequency for these settings."
+  ],
+  "controls": [
+    {
+      "key": "mono_below",
+      "label": "Mono Below",
+      "range": "20 to 500 Hz",
+      "default": "90 Hz",
+      "what": "The frequency where the width passes from Width Low to Width High.",
+      "tips": ""
+    },
+    {
+      "key": "slope",
+      "label": "Slope",
+      "range": "6, 12, 18, 24 dB/oct",
+      "default": "12 dB/oct",
+      "what": "How steeply the width changes around Mono Below.",
+      "tips": ""
+    },
+    {
+      "key": "width_low",
+      "label": "Width Low",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "Side level below Mono Below: 0 is mono, 100 % unchanged.",
+      "tips": ""
+    },
+    {
+      "key": "width_high",
+      "label": "Width High",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Side level above Mono Below: 100 % unchanged, 200 % double the side.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Mid/side split. The mid signal passes untouched; the side signal goes through a complementary crossover at Mono Below and the two branches are recombined with Width Low and Width High, so the sum of left and right is the input's."
+    },
+    {
+      "topic": "Phase",
+      "text": "Only the side signal sees the crossover's phase shift, and only when the two widths differ; with equal widths the crossover is skipped."
+    },
+    {
+      "topic": "Latency",
+      "text": "None."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo; a mono input passes through unchanged."
+    }
+  ],
+  "circuit": "circuits/bass_mono.svg",
+  "circuit_caption": "The side signal is split at Mono Below and the two branches are recombined with their own widths; the mid signal bypasses the split."
+}
