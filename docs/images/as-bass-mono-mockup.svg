@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 120" width="1040" height="120" font-family="DejaVu Sans, Arial, sans-serif">
+<title>AS Bass Mono faceplate mockup</title>
+<defs>
+<linearGradient id="p" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#3b3e41"/><stop offset="1" stop-color="#2c2f32"/></linearGradient>
+<pattern id="b" width="3" height="120" patternUnits="userSpaceOnUse"><rect width="1" height="120" fill="#ffffff" opacity="0.035"/></pattern>
+</defs>
+<rect width="1040" height="120" fill="url(#p)"/><rect width="1040" height="120" fill="url(#b)"/>
+<rect width="36" height="120" fill="#232527"/><rect x="1004" width="36" height="120" fill="#232527"/>
+<g fill="#6b6e70"><circle cx="18" cy="20" r="6"/><circle cx="18" cy="100" r="6"/><circle cx="1022" cy="20" r="6"/><circle cx="1022" cy="100" r="6"/></g>
+<g fill="#1d1e20" stroke="#0e0e0f" stroke-width="2">
+<circle cx="92" cy="56" r="32"/><circle cx="188" cy="56" r="24"/><circle cx="716" cy="56" r="20"/><circle cx="804" cy="56" r="20"/></g>
+<g stroke="#ffb02e" stroke-width="3" stroke-linecap="round">
+<line x1="92" y1="56" x2="75" y2="33"/><line x1="188" y1="56" x2="194" y2="37"/><line x1="716" y1="56" x2="703" y2="43"/><line x1="804" y1="56" x2="804" y2="39"/></g>
+<g fill="#efe4c2" font-size="11" text-anchor="middle" font-weight="bold">
+<text x="92" y="106">FREQ</text><text x="188" y="106">SLOPE</text><text x="716" y="106">WIDTH LOW</text><text x="804" y="106">WIDTH HIGH</text><text x="904" y="106">BYPASS</text></g>
+<g fill="#b9ae8f" font-size="9" text-anchor="middle"><text x="92" y="116">MONO BELOW</text><text x="188" y="116">dB/OCT</text>
+<text x="62" y="96">20</text><text x="122" y="96">500</text><text x="150" y="82">6</text><text x="188" y="24">12</text><text x="226" y="82">24</text><text x="164" y="30">6</text><text x="212" y="30">18</text></g>
+<rect x="256" y="18" width="400" height="84" rx="4" fill="#12161a" stroke="#0a0c0e"/>
+<rect x="320" y="26" width="64" height="68" fill="#ffb02e" opacity="0.18"/>
+<g stroke="#2b343b"><line x1="264" y1="60" x2="648" y2="60" stroke="#4a545c"/><line x1="264" y1="26" x2="648" y2="26"/><line x1="264" y1="94" x2="648" y2="94"/>
+<line x1="264" y1="26" x2="264" y2="94"/><line x1="392" y1="26" x2="392" y2="94"/><line x1="520" y1="26" x2="520" y2="94"/><line x1="648" y1="26" x2="648" y2="94"/></g>
+<line x1="352" y1="26" x2="352" y2="94" stroke="#b9ae8f" stroke-dasharray="3 3"/>
+<path d="M264 94 L300 93 L330 88 L352 80 L376 68 L400 61 L440 60 L648 60 L648 94 Z" fill="#ffb02e" opacity="0.1"/>
+<path d="M264 94 L300 93 L330 88 L352 80 L376 68 L400 61 L440 60 L648 60" fill="none" stroke="#ffb02e" stroke-width="2"/>
+<g fill="#b9ae8f" font-size="9"><text x="356" y="36">90 Hz</text><text x="264" y="112" text-anchor="middle">20</text><text x="392" y="112" text-anchor="middle">100</text><text x="520" y="112" text-anchor="middle">1k</text><text x="648" y="112" text-anchor="middle">20k</text><text x="660" y="30">200</text><text x="660" y="64">100</text><text x="660" y="98">0 %</text></g>
+<rect x="868" y="36" width="72" height="40" rx="5" fill="#1d1e20" stroke="#0e0e0f" stroke-width="2"/><circle cx="904" cy="56" r="5" fill="#ffb02e"/>
+<text x="980" y="52" fill="#efe4c2" font-size="14" font-weight="bold" text-anchor="middle" transform="rotate(0)">AS Bass Mono</text>
+<text x="980" y="66" fill="#b9ae8f" font-size="9" text-anchor="middle">BASS MONO</text>
+</svg>

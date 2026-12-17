@@ -5,6 +5,7 @@
 #include <QtQml>
 
 #include "about_model.h"
+#include "bass_mono_curve_item.h"
 #include "goniometer_item.h"
 #include "insert_model.h"
 #include "click_strip_model.h"
@@ -45,6 +46,7 @@ inline void register_types() {
     qmlRegisterType<MeterItem>("Sonora", 1, 0, "Meter");
     qmlRegisterType<IconItem>("Sonora", 1, 0, "Icon");
     qmlRegisterType<GoniometerItem>("Sonora", 1, 0, "Goniometer");
+    qmlRegisterType<BassMonoCurveItem>("Sonora", 1, 0, "BassMonoCurve");
     qmlRegisterType<TimelineItem>("Sonora", 1, 0, "Timeline");
     qmlRegisterType<RulerItem>("Sonora", 1, 0, "Ruler");
     qmlRegisterType<MarkerRulerItem>("Sonora", 1, 0, "MarkerRuler");

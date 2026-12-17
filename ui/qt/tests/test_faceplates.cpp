@@ -97,7 +97,7 @@ std::string slurp_sources(const std::string& native) {
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
 int racks() {
-    CHECK(face_racks().size() == 31);
+    CHECK(face_racks().size() == 32);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
@@ -356,6 +356,42 @@ int panel() {
     return 0;
 }
 
+// AS Bass Mono: the curve window sits on the panel beside every control, and
+// follows them: a knob turned moves the curve's input, the unit's bypass
+// flattens it.
+int bass_mono_panel() {
+    const FaceRack* bm = nullptr;
+    for (const FaceRack& r : face_racks())
+        if (std::string(r.native) == "bass_mono") bm = &r;
+    CHECK(bm != nullptr && std::string(bm->curve) == "bass_mono");
+    ClarityRig r(2, {facecat::rack_entry(*bm)});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    QQuickItem* window = named(rack, k("faceBassMonoWindow"));
+    QQuickItem* curve = named(rack, k("faceBassMonoCurve"));
+    CHECK(rack != nullptr && window != nullptr && window->isVisible() && curve != nullptr);
+    // Four controls and the window: all on the panel, none over the window.
+    const QRectF panel_at = rect_in(r.root, rack), window_at = rect_in(r.root, window);
+    CHECK(window_at.left() >= panel_at.left() && window_at.right() <= panel_at.right() &&
+          window_at.top() >= panel_at.top() && window_at.bottom() <= panel_at.bottom());
+    for (const FaceControl& c : bm->controls) {
+        QQuickItem* control = named(rack, (c.kind == FaceControlKind::Dial ? k("faceSelector_") : k("face_")) + k(c.key));
+        CHECK(control != nullptr && control->isVisible());
+        const QRectF at = rect_in(r.root, control);
+        CHECK(at.left() >= panel_at.left() && at.right() <= panel_at.right() && !at.intersects(window_at));
+    }
+    CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "mono_below")) < 1e-9);
+    const double before = position(r, "mono_below");
+    drag_up(r, named(rack, k("faceKnob_mono_below")), 40);
+    CHECK(position(r, "mono_below") > before + 0.05);
+    CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "mono_below")) < 1e-9);
+    CHECK(!curve->property("bypassed").toBool());
+    click(r, named(named(r.root, k("facePower")), k("faceToggleArea_host")));
+    CHECK(curve->property("bypassed").toBool());
+    return 0;
+}
+
 // AS De-Hum: the panel draws the lamp, the readout and the comb window.
 int dehum_panel() {
     ClarityRig r(1, {facecat::dehum()});
@@ -482,7 +518,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || echo_panel() || tape_panel() || dehum_panel()) return 1;
+    if (panel() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel()) return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }

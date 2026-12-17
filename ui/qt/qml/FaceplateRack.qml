@@ -12,7 +12,7 @@
 //
 // spec: {product, line, top, bottom, ink, finish, units, look, meter,
 //        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
-//        toggle, "S" selector, "D" dial), row, marks}], covered}
+//        toggle, "S" selector, "D" dial), row, marks}], covered, curve}
 import QtQuick
 import Sonora
 
@@ -30,6 +30,9 @@ FacePanel {
     // The readout window, for a unit that generates rather than reduces: only
     // when the plug-in declares the meter the table names.
     readonly property bool readout: spec.readout !== undefined && spec.readout !== "" && face.hasMeter(spec.readout)
+    // A window that draws the unit's own curve from its controls (AS Bass Mono):
+    // it reads parameters only, so there is no meter to wait for.
+    readonly property bool curved: spec.curve === "bass_mono"
     // Two bars (COMP and CEIL) for a unit with two gain-reduction meters,
     // when it publishes both: the master finisher (ADR-0356).
     readonly property bool twin: spec.twinGr === true && face.declares("gain_reduction") &&
@@ -38,6 +41,7 @@ FacePanel {
     // Where the rows of controls run, and where each row sits.
     readonly property real fieldLeft: 196
     readonly property real fieldRight: metered || readout ? width - earWidth - 16 - 170 - 14
+                                       : curved ? width - earWidth - 16 - 260 - 14
                                        : twin ? width - earWidth - 16 - 86 - 14 : width - earWidth - 18
     readonly property var rowsUsed: {
         const seen = []
@@ -217,6 +221,16 @@ FacePanel {
         valid: gr.valid === true
         value: -gr.value
         caption: "GAIN REDUCTION"
+    }
+
+    FaceBassMonoCurve {
+        objectName: "faceBassMonoWindow"
+        visible: rack.curved
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height - height) / 2
+        face: rack.face
+        bypassed: rack.bypassed
+        ink: rack.ink
     }
 
     FaceReadout {
