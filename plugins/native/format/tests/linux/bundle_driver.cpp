@@ -100,6 +100,10 @@ namespace bundle_driver {
 // output port beside the event input (DISTRHO_LV2_USE_EVENTS_OUT).
 bool g_state_ports = false;
 bool g_memoryless = false;  // --memoryless 1, see carries_state()
+// --passthrough 1: this layout copies its input whatever the parameters say
+// (AS Bass Mono's mono bundle: no side signal, nothing to fold), so the
+// "late" scenario finds no audible parameter and that is its result.
+bool g_passthrough = false;
 // --burst-tone HZ: the burst and the signal after it are a continuous sine
 // of that frequency (phase carried from block to block, 48 kHz) instead of
 // the default sin(0.01 i) restarted in every block. Opt-in per plugin: AS
@@ -157,6 +161,7 @@ int main(int argc, char** argv) {
     for (int i = 1; i + 1 < argc; i += 2) {
         if (std::strcmp(argv[i], "--state") == 0) g_state_ports = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--memoryless") == 0) g_memoryless = std::atoi(argv[i + 1]) != 0;
+        else if (std::strcmp(argv[i], "--passthrough") == 0) g_passthrough = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--burst-tone") == 0) g_burst_tone_hz = std::atof(argv[i + 1]);
         else if (std::strcmp(argv[i], "--state-param") == 0) {
             char* eq = nullptr;

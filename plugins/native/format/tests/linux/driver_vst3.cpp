@@ -191,6 +191,10 @@ int vst3_late(const char* path) {
                     static_cast<unsigned>(q.id), kAt, kAt + 1);
         return 0;
     }
+    if (g_passthrough) {
+        std::printf("pass-through layout: no parameter changes its output, as declared\n");
+        return 0;
+    }
     std::fprintf(stderr, "no parameter of this bundle changes its output at the defaults\n");
     return 1;
 }

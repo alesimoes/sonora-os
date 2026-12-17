@@ -21,4 +21,4 @@ add_test(NAME dsp_bass_mono COMMAND test_dsp_bass_mono)
 # that reset() cleared" proof has nothing to see there; the stereo reset is
 # held by the suite's check_reset (native_bass_mono).
 sonora_native_plugin(bass_mono FACTORY make_bass_mono DISPLAY "AS Bass Mono" UID SNbm MONO_UID SMbm
-  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS)
+  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS PASSTHROUGH_MONO)
