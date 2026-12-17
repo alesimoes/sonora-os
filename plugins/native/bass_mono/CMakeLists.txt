@@ -1,0 +1,19 @@
+# AS Bass Mono: frequency-dependent side width (ADR-0382, ADR-0011 N0).
+add_library(sonora_native_bass_mono STATIC src/bass_mono.cpp src/side_crossover.cpp)
+target_include_directories(sonora_native_bass_mono PUBLIC include)
+target_link_libraries(sonora_native_bass_mono PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
+
+add_library(sonora_native_bass_mono_suite STATIC tests/suite.cpp)
+target_link_libraries(sonora_native_bass_mono_suite PUBLIC sonora_native_bass_mono sonora_dsp_measure)
+
+sonora_native_quality_test(bass_mono)
+
+# The behaviour suite (plan section 7): mono fold, transparency, response per
+# slope, defaults, automation, no heap call in process(), mid untouched.
+add_executable(test_dsp_bass_mono tests/test_bass_mono.cpp)
+target_link_libraries(test_dsp_bass_mono PRIVATE sonora_native_bass_mono)
+add_test(NAME dsp_bass_mono COMMAND test_dsp_bass_mono)
+
+# The LV2 and VST3 bundles (ADR-0011 N1).
+sonora_native_plugin(bass_mono FACTORY make_bass_mono DISPLAY "AS Bass Mono" UID SNbm MONO_UID SMbm
+  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial")
