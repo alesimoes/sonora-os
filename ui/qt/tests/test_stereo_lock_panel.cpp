@@ -212,7 +212,13 @@ int panel() {
     QQuickItem* plate = find(r.root, "faceplate_stereolock");
     CHECK(plate != nullptr && plate->isVisible());
     // The panel is as wide as every faceplate: the 1200 x 400 drawing sits inside it, scaled.
-    CHECK(plate->width() == 900 && plate->height() == 300);
+    CHECK(plate->width() == 900 && plate->height() == 332);  // 4U, as FaceplateRack's 4-unit height
+    // The whole drawing, strips and meters included, sits inside the panel.
+    const QRectF whole = rect_in(r.root, plate);
+    for (int b = 0; b < 6; ++b) {
+        const QRectF at = rect_in(r.root, find(plate, "stereoLockStrip_" + std::to_string(b)));
+        CHECK(at.left() >= whole.left() && at.right() <= whole.right() && at.top() >= whole.top() && at.bottom() <= whole.bottom());
+    }
     return controls(r, plate) || band_off(r, plate) || markers(r, plate) || meters(r, plate);
 }
 

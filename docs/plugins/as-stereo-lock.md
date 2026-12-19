@@ -11,8 +11,9 @@ No brand, logo, model number or artist name anywhere; the only printed text is t
 A rack panel in the Bass Mono / Imager family, cooler: dark slate, cream legends, teal pointers
 (a second accent, amber `sl.target`, is used only for the correlation target tick).
 
-- Size at 1x: 1200 x 400 px, scales uniformly. The plan says "2U"; six strips with four controls and
-  two meters do not fit a true 19:2U ratio (about 1200 x 221), so this is a tall panel (3:1). The
+- Size at 1x: 1200 x 400 px, scales uniformly. The panel is 4U, at the owner's request
+  (2026-12-19), not the 2U of the plan: six strips with four controls and two meters do not fit 2U. It is a tall panel (3:1;
+  the editor draws it 900 x 332, the rack framework's 4U). The
   editor may shrink the strips to a minimum of 150 px wide (width 1000) before it scales the whole
   panel. Minimum hit target 24 px.
 - Rack ears 32 px each side with two 12 px screw heads each (decoration).

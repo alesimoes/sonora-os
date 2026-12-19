@@ -6,7 +6,7 @@
 // on top (BYPASS, MIX, OUTPUT and the SPEED group), the frequency ribbon with
 // its five draggable crossover markers, and six band strips with their
 // meters. The spec is drawn at 1200 x 400; the panel is 900 wide like every
-// faceplate, so the drawing is scaled to 3/4 as one piece.
+// faceplate, so the drawing is scaled to 3/4 as one piece (300 high) inside a 4U (332) panel.
 import QtQuick
 import Sonora
 
@@ -26,7 +26,8 @@ FacePanel {
     readonly property real art: 0.75
 
     objectName: "faceplate_stereolock"
-    height: 300
+    // 4U (the rack framework's 332): the owner asked for a panel taller than 2U (2026-12-19); the 1200 x 400 drawing sits centred in it.
+    height: 332
     paintTop: "#2f3a40"
     paintBottom: "#232c31"
     ink: "#efe6c8"
@@ -38,6 +39,7 @@ FacePanel {
     Item {
         id: sheet
         width: 1200; height: 400
+        y: 16
         scale: lock.art
         transformOrigin: Item.TopLeft
 
@@ -126,7 +128,6 @@ FacePanel {
         Repeater {
             model: 5
             FaceStereoLockMarker {
-                required property int index
                 face: lock.face; math: lockMath
                 boundaryX: 48 + 184 * (index + 1) - 4
             }
