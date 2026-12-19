@@ -4,11 +4,11 @@
 // correlation correction for a bus. Six Linkwitz-Riley bands per channel;
 // each band's level imbalance is evened out with opposite, power-preserving
 // gains, and a band whose correlation is below its target has its side
-// narrowed (never widened, mid untouched). Engaged, the output is the
+// narrowed (never widened, mid untouched). The stereo output is always the
 // bands' sum plus the corrections, out = sum_b band_b + MIX * (corrected_b -
-// band_b), so each correction is in phase with the band it corrects; idle
-// by settings (no band may correct, or MIX 0) it is the input, bit for bit,
-// with no crossover phase. Zero latency. Plugin id `stereo_lock`.
+// band_b), so each correction is in phase with the band it corrects and the
+// splitter's all-pass phase never switches in or out. Bit-exact in BYPASS
+// and in the mono layout. Zero latency. Plugin id `stereo_lock`.
 #pragma once
 
 #include <memory>

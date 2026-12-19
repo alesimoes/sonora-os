@@ -8,7 +8,7 @@ namespace sonora::native::stereo_lock {
 namespace {
 constexpr double kLn10Over20 = 0.11512925464970228;
 // Closer than this to neutral, the smoothed correction snaps to exactly
-// neutral, so an idle band returns to adding exactly zero (bit-exact idle
+// neutral, so an idle band returns to adding exactly zero (the bands' sum
 // output) instead of approaching it forever.
 constexpr double kSnapDb = 1e-4;
 constexpr double kSnapK = 1e-6;

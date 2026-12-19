@@ -10,6 +10,7 @@
 // Portable and RTSan jobs as it is.
 #include <cmath>
 #include <cstring>
+#include <limits>
 
 #include "fixture.h"
 #include "sonora/native/processor_base.h"
@@ -50,18 +51,23 @@ void test_bit_exact_idle() {
     const double fs = 48000.0;
     const Stereo in = noisy(fs, 1.0, 11);
     {
-        auto p = make(all_idle(), fs);
-        // Live changes of globals and crossovers while idle stay a wire.
-        const std::vector<Ev> ev = {{4800, kXover1 + 2, 900.0f}, {9600, kWindow, 60.0f}, {14400, kMix, 30.0f}};
-        CHECK(identical(render(*p, in, ev), in), "every band idle: output is the input, bit for bit");
-    }
-    {
         auto p = make({{kBypass, 1.0f}}, fs);
         CHECK(identical(render(*p, in), in), "bypass at the defaults: bit-exact");
     }
     {
-        auto p = make({{kMix, 0.0f}}, fs);
-        CHECK(identical(render(*p, in), in), "MIX 0 at the defaults: bit-exact");
+        // Neutral (every band idle) and MIX 0 are the bands' sum, the same
+        // samples both ways: the all-pass phase, no level change.
+        auto p = make(all_idle(), fs);
+        auto q = make({{kMix, 0.0f}}, fs);
+        const Stereo a = render(*p, in), b = render(*q, in);
+        CHECK(identical(a, b), "neutral and MIX 0: both the bands' sum, bit for bit");
+        double pi = 0.0, po = 0.0;
+        for (std::size_t i = 0; i < in.size(); ++i) {
+            pi += double(in.l[i]) * in.l[i] + double(in.r[i]) * in.r[i];
+            po += double(a.l[i]) * a.l[i] + double(a.r[i]) * a.r[i];
+        }
+        std::printf("  neutral: level change %+.4f dB (all-pass)\n", db(po / pi));
+        CHECK(std::fabs(db(po / pi)) <= 0.05, "neutral: no level change");
     }
     {
         auto p = make({}, fs, 1);
@@ -74,9 +80,11 @@ void test_bit_exact_idle() {
 // R +5.8 dB over L in 12-16 kHz only, correlated: the owner's top band.
 Stereo hf_skew(double fs, double seconds, std::uint32_t seed) {
     const auto n = static_cast<std::size_t>(seconds * fs);
-    const double hf_x[5] = {150.0, 400.0, 2000.0, 12000.0, 16000.0};
+    // 13.5 - 17 kHz: clear of the plugin's 12 kHz crossover, so the skew
+    // sits inside band 6 and not on the shared skirt of band 5.
+    const double hf_x[5] = {150.0, 400.0, 2000.0, 13500.0, 17000.0};
     const std::vector<double> body = band_of(white(n, seed), fs, 2, kDefaultXovers);  // 400 Hz - 2 kHz, centred
-    const std::vector<double> hf = band_of(white(n, seed + 7), fs, 4, hf_x);        // 12 - 16 kHz
+    const std::vector<double> hf = band_of(white(n, seed + 7), fs, 4, hf_x);
     const double g = std::pow(10.0, 5.8 / 20.0);
     std::vector<double> l(n), r(n);
     for (std::size_t i = 0; i < n; ++i) {
@@ -99,23 +107,21 @@ void test_balance(double fs) {
     CHECK(std::fabs(db((b.pl + b.pr) / (a.pl + a.pr))) <= 0.1, "band power held within 0.1 dB");
     // The centred body (400 Hz - 2 kHz) keeps its level and its image.
     const BandStats x = band_stats(in, fs, 2, from, to), y = band_stats(out, fs, 2, from, to);
-    // 0.15 dB: re-splitting the output lets the next band's correction of
-    // its own skirt in (measured 0.09-0.12 dB at 44.1/48 kHz).
-    CHECK(std::fabs(db(y.pl / x.pl)) <= 0.15 && std::fabs(db(y.pr / x.pr)) <= 0.15,
+    CHECK(std::fabs(db(y.pl / x.pl)) <= 0.05 && std::fabs(db(y.pr / x.pr)) <= 0.05,
           "band 3 level untouched: L %+.3f, R %+.3f dB", db(y.pl / x.pl), db(y.pr / x.pr));
     CHECK(std::fabs(y.correlation() - x.correlation()) <= 0.01, "band 3 image untouched");
 
     // MAX bounds each side's move: 1 dB a side leaves 5.8 - 2 dB.
-    // Band 5 gets the same cap: it corrects the 12 kHz skirt the split shares.
-    auto q = make({{band_param(5, kFieldMax), 1.0f}, {band_param(4, kFieldMax), 1.0f}}, fs);
+    auto q = make({{band_param(5, kFieldMax), 1.0f}}, fs);
     const BandStats c = band_stats(render(*q, in), fs, 5, from, to);
     CHECK(std::fabs(c.balance_db() - (a.balance_db() - 2.0)) <= 0.3, "MAX 1 dB: %.2f dB left", c.balance_db());
 }
 
-// M and S band noise with correlation `rho` in band `band`.
-Stereo band_decorrelated(double fs, double seconds, std::uint32_t band, double rho, std::uint32_t seed) {
+// White M and S with correlation `rho` everywhere: every band, and the
+// skirts a re-split lets in from its neighbours, start at the same rho.
+Stereo decorrelated(double fs, double seconds, double rho, std::uint32_t seed) {
     const auto n = static_cast<std::size_t>(seconds * fs);
-    const std::vector<double> m = band_of(white(n, seed), fs, band), s = band_of(white(n, seed + 3), fs, band);
+    const std::vector<double> m = white(n, seed), s = white(n, seed + 3);
     const double ks = std::sqrt((1.0 - rho) / (1.0 + rho));
     std::vector<double> l(n), r(n);
     for (std::size_t i = 0; i < n; ++i) {
@@ -125,10 +131,11 @@ Stereo band_decorrelated(double fs, double seconds, std::uint32_t band, double r
     return to_stereo(l, r);
 }
 
-double corr_after(double target, double amount, double rho, double es_over_em) {
+// Balance is off in these cases, so the balance gains are 1 and the
+// stage-3 formula applies to the input powers directly.
+double corr_after(double target, double amount, double es_over_em) {
     const double k_want = std::sqrt((1.0 - target) / (1.0 + target) / es_over_em);
     const double k = std::fmax(1.0 - amount, std::fmin(1.0, k_want));
-    (void)rho;
     return (1.0 - k * k * es_over_em) / (1.0 + k * k * es_over_em);
 }
 
@@ -139,28 +146,24 @@ void test_correlation() {
         float target, amount;
     };
     for (const Case c : {Case{1, 0.65f, 60.0f}, Case{3, 0.5f, 30.0f}, Case{1, 0.65f, 20.0f}}) {
-        const Stereo in = band_decorrelated(fs, 3.0, c.band, 0.1, 31 + c.band);
+        const Stereo in = decorrelated(fs, 3.0, 0.1, 31 + c.band);
         Settings s = all_idle();
-        s.push_back({band_param(c.band, kFieldTarget), c.target});
-        s.push_back({band_param(c.band, kFieldAmount), c.amount});
+        for (std::uint32_t b = 0; b < kBands; ++b) {
+            s.push_back({band_param(b, kFieldTarget), c.target});
+            s.push_back({band_param(b, kFieldAmount), c.amount});
+        }
         auto p = make(s, fs);
         const Stereo out = render(*p, in);
         const std::size_t from = static_cast<std::size_t>(2.0 * fs), to = in.size();
         const BandStats a = band_stats(in, fs, c.band, from, to), b = band_stats(out, fs, c.band, from, to);
-        const double want = corr_after(c.target, c.amount * 0.01, a.correlation(), a.side() / (0.25 * (a.pl + a.pr + 2.0 * a.plr)));
+        const double want = corr_after(c.target, c.amount * 0.01, a.side() / (0.25 * (a.pl + a.pr + 2.0 * a.plr)));
         std::printf("  correlation band %u target %.2f amount %.0f: in %.3f, out %.3f, expected %.3f\n", c.band + 1,
                     c.target, c.amount, a.correlation(), b.correlation(), want);
         CHECK(b.correlation() > a.correlation(), "correlation raised");
         CHECK(b.correlation() <= c.target + 0.03, "never past the target");
-        // At least half way to where the target and AMOUNT put the band
-        // itself: the re-split adds the uncorrected neighbours' skirts.
-        CHECK(b.correlation() >= a.correlation() + 0.5 * (want - a.correlation()), "toward the target and AMOUNT");
-        // The reference is the same bank engaged with nothing to correct
-        // (balance on a balanced band, a 3 dB dead band): the bands' sum.
-        Settings rs = all_idle();
-        rs.push_back({band_param(c.band, kFieldBalance), 1.0f});
-        rs.push_back({kThreshold, 3.0f});
-        auto ref = make(rs, fs);
+        CHECK(std::fabs(b.correlation() - want) <= 0.04, "where the target and AMOUNT put it");
+        // The reference is the plugin with nothing to correct: the bands' sum.
+        auto ref = make(all_idle(), fs);
         const Stereo dry = render(*ref, in);
         double mono = 0.0;
         for (std::size_t i = 0; i < in.size(); ++i)
@@ -187,10 +190,7 @@ void test_already_good() {
     const std::size_t from = static_cast<std::size_t>(1.0 * fs);
     for (std::uint32_t band = 0; band < kBands; ++band) {
         const BandStats a = band_stats(in, fs, band, from, n), b = band_stats(out, fs, band, from, n);
-        // 0.15 dB, not the plan's 0.05: in the narrow 150-400 Hz band the
-        // 200 ms estimate of a 0.2 dB imbalance crosses the 0.5 dB dead band
-        // now and then (measured 0.10 dB).
-        CHECK(std::fabs(db(b.pl / a.pl)) <= 0.15 && std::fabs(db(b.pr / a.pr)) <= 0.15,
+        CHECK(std::fabs(db(b.pl / a.pl)) <= 0.05 && std::fabs(db(b.pr / a.pr)) <= 0.05,
               "band %u within 0.05 dB: L %.3f, R %.3f", band + 1, db(b.pl / a.pl), db(b.pr / a.pr));
     }
 }
@@ -219,6 +219,40 @@ void test_crossover_sweep(double fs) {
         peak_out = std::fmax(peak_out, std::fmax(std::fabs(out.l[i]), std::fabs(out.r[i])));
     }
     CHECK(peak_out < 3.0f * peak_in, "no burst under the sweep: peak %.3f vs %.3f", peak_out, peak_in);
+}
+
+// One NaN and one Inf sample (the base replaces them with silence; the
+// per-block guard is the last line): output finite 10 ms later and the
+// plugin still correcting.
+void test_nonfinite() {
+    const double fs = 48000.0;
+    Stereo in = hf_skew(fs, 2.0, 71);
+    in.l[48000] = std::numeric_limits<float>::quiet_NaN();
+    in.r[48001] = std::numeric_limits<float>::infinity();
+    auto p = make({}, fs);
+    const Stereo out = render(*p, in);
+    bool finite = true;
+    for (std::size_t i = 48000 + 480; i < out.size(); ++i) finite = finite && std::isfinite(out.l[i]) && std::isfinite(out.r[i]);
+    CHECK(finite, "finite 10 ms after a NaN and an Inf");
+    const BandStats b = band_stats(out, fs, 5, static_cast<std::size_t>(1.6 * fs), out.size());
+    CHECK(std::fabs(b.balance_db()) <= 0.7, "still correcting after them: %.2f dB", b.balance_db());
+}
+
+// No heap call in process() in the edge cases: one-sample blocks,
+// crossovers moved by events and by set_param, the mono layout.
+void test_allocations() {
+    const double fs = 44100.0;
+    const Stereo in = noisy(fs, 0.5, 81);
+    long count = 0;
+    auto p = make({}, fs);
+    render(*p, in, {{100, kXover1, 300.0f}, {2000, kXover1 + 4, 15000.0f}}, 1, &count);
+    p->set_param(kXover1 + 2, 1500.0f);
+    render(*p, in, {}, 64, &count);
+    CHECK(p->prepare(fs, 256, 2));
+    render(*p, in, {}, 256, &count);
+    auto m = make({}, fs, 1);
+    render(*m, Stereo{in.l, {}}, {}, 1, &count);
+    CHECK(count == 0, "no heap call in process(): %ld", count);
 }
 
 const sonora::plugin::TelemetrySnapshot& snapshot(Processor& p) {
@@ -272,6 +306,8 @@ void processor_tests() {
     test_already_good();
     test_crossover_sweep(44100.0);
     test_crossover_sweep(48000.0);
+    test_nonfinite();
+    test_allocations();
     test_silence_and_telemetry();
 }
 

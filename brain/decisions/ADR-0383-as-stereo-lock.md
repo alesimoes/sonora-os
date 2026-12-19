@@ -1,4 +1,4 @@
-# ADR-0383: AS Stereo Lock, per-band balance and correlation correction in delta form
+# ADR-0383: AS Stereo Lock, per-band balance and correlation correction on the bands' sum
 
 Status: Accepted (dsp-engineer for the architect, 2026-12-19; plan
 `planning/plans/as-stereo-lock.md`). Owner request: on the Main bus of a metal
@@ -10,14 +10,13 @@ the low-mid correlation is low (0.16-0.44 at 160-250 Hz).
 - §1: `stereo_lock` (AS Stereo Lock) measures, in six bands, the L/R level
   imbalance and the correlation, and corrects them slowly. It only evens out
   or narrows; it never widens, delays or phase-shifts anything.
-- §2: Engaged, `out = AP(in) + MIX * sum_b (corrected_b - band_b)` with
-  `AP(in) = sum_b band_b`, on a six-band `dsp::LrBank` (LR4, cascade, all-pass
-  sum, zero latency). Idle by settings (no band may correct, or MIX 0) and in
-  BYPASS the output is the input, bit for bit, with no crossover phase; the
-  switch is a 20 ms crossfade. Deviates from the plan's pure delta form
-  `in + sum(...)`, which measured the wrong way (below). `kMaxCrossoverBands` goes 4 -> 6; AS Multiband is unchanged
-  (its golden is the proof). `LrBank::retune` changes the crossovers with the
-  state kept, for live automation.
+- §2: Always, in stereo, `out = sum_b band_b + MIX * sum_b (corrected_b -
+  band_b)` on a six-band `dsp::LrBank` (LR4, cascade, all-pass sum, zero
+  latency). Neutral (no band correcting) and MIX 0 output the bands' sum: the
+  splitter's all-pass phase, no level change. Bit-exact only in BYPASS and in
+  the mono layout. `kMaxCrossoverBands` goes 4 -> 6; AS Multiband is unchanged
+  (its golden is the proof). `LrBank::retune` moves the crossovers with the
+  state kept; `LrBank::flush`/`finite` serve the per-block guard.
 - §3: Balance: half the soft-dead-banded imbalance on each side, opposite
   signs, clamped to MAX, then a power renormalisation so P_L'+P_R' = P_L+P_R.
 - §4: Correlation: feed-forward from the band's input powers, side gain
@@ -80,24 +79,19 @@ exactly 1.0 at 0 dB; BYPASS is the base's latency-compensated crossfade.
 
 Mono layout: a copy of the input (bundle `PASSTHROUGH_MONO`, as AS Bass Mono).
 
-### Why not the plan's pure delta form
+### Why not a delta form
 
-The plan asked for `out = in + MIX * sum_b (corrected_b - band_b)` always,
-for a bit-exact idle with no all-pass phase. Measured, it corrects the wrong
-way: a band's signal is not in phase with the same region of the dry input
-(the cascade's band b is LP_b times the earlier HPs and the later all-passes;
-around 12 kHz with crossovers at 8 and 12 kHz its phase is near 180 degrees),
-so `in + (g - 1) band` has the gain `1 + (g - 1) H_b(f)`, which lowers what g
-raises. On the +5.8 dB test band the first build read +9.15 dB out (44.1 kHz)
-and +8.85 dB (48 kHz), band power +0.6 dB, the correlation stage at a third of
-its target. Adding the corrections to the bands' sum puts every correction in
-phase with its band; the price is the bank's all-pass phase while engaged.
-The bit-exact idle the plan wanted is kept where it matters, by settings:
-every band with BAL off and AMOUNT 0 (and their corrections released), MIX 0,
-and BYPASS. The switch between the wire and the bands' sum is a linear
-crossfade of 20 ms; halfway through it the two cancel at the crossovers
-(the all-pass is -1 there), a dip of one fade's length, heard only when the
-last band is turned on or off or MIX crosses 0.
+The plan first asked for `out = in + MIX * sum_b (corrected_b - band_b)`, for a
+bit-exact idle with no all-pass phase. Measured, it corrects the wrong way:
+a band's signal is not in phase with the same region of the dry input (the
+cascade's band b is LP_b times the earlier HPs and the later all-passes;
+around 12 kHz its phase is near 180 degrees), so `in + (g - 1) band` has the
+gain `1 + (g - 1) H_b(f)`, which lowers what g raises: the +5.8 dB test band
+read +9.15 dB out. Adding the corrections to the bands' sum puts each in phase
+with its band. A hybrid (wire when idle, sum when engaged, crossfaded) was
+built and dropped (coordinator, 2026-12-19): halfway through the fade the
+two cancel at the crossovers, and the phase switching in and out is worse
+than a constant all-pass, which no one hears as a level change.
 
 ### Real time
 
@@ -115,8 +109,8 @@ live sweep neither clicks nor restarts the filters.
 `dsp_stereo_lock` (stand-alone, the SDK and the plugin only) and
 `native_stereo_lock` (the harness: non-finite input, reset, denormals,
 zipper on a centred and on an engaged skewed tone, goldens at 44.1/48/96 kHz,
-CPU, latency 0). The behaviour suite holds plan section 7: bit-exact idle,
-bypass and MIX 0; mono passthrough; the +5.8 dB band
+CPU, latency 0). The behaviour suite holds plan section 7: bit-exact bypass
+and mono layout; neutral and MIX 0 the bands' sum with no level change; mono passthrough; the +5.8 dB band
 corrected to +-0.7 dB at 44.1 and 48 kHz with band power held to 0.1 dB and
 MAX respected; correlation raised toward but never past the target, bounded
 by AMOUNT, mono sum unchanged; k <= 1 and the side never wider on five
@@ -132,10 +126,10 @@ a direct measurement.
   requires; the power renormalisation keeps each band's weight. Users who want
   the mono fold untouched turn BAL off per band (the correlation stage alone
   never moves it).
-- Engaged, the output carries the bank's all-pass phase (no magnitude
-  change, no latency); idle by settings it carries none. An engaged band's
-  correction is shaped by its band filter: it acts in its own region and
-  fades across the crossovers.
+- The stereo output always carries the bank's all-pass phase (no magnitude
+  change, no latency), neutral included. An engaged band's correction is
+  shaped by its band filter: it acts in its own region and fades across the
+  crossovers.
 - `kMaxCrossoverBands` = 6 grows `LrBank`'s state arrays for every user;
   AS Multiband's output is bit-identical (its golden).
 - Telemetry carries per-band readings as curves; the editor (plan slice B)

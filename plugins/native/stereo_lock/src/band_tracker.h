@@ -34,6 +34,7 @@ public:
     // stops costing and reads as silent.
     void flush() noexcept SONORA_RT;
 
+    bool finite() const noexcept { return p_.l - p_.l == 0.0 && p_.r - p_.r == 0.0 && p_.lr - p_.lr == 0.0; }
     const BandPowers& powers() const noexcept { return p_; }
     bool active() const noexcept { return p_.l > kFloor || p_.r > kFloor; }
     double balance_db() const noexcept SONORA_RT;

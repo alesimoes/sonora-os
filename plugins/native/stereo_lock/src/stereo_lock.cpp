@@ -32,7 +32,6 @@ protected:
         if (channels() > 2) return false;
         retune(true);
         window_ms_ = -1.0;
-        engage_step_ = 1.0 / std::ceil(kEngageSeconds * sample_rate());
         on_reset();
         return true;
     }
@@ -46,8 +45,6 @@ protected:
             bal_in_[b] = bal_out_[b] = 0.0f;
             corr_in_[b] = corr_out_[b] = 0.0f;
         }
-        engage_ = wants_engaged() ? 1.0 : 0.0;
-        engage_target_ = engage_;
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {
@@ -97,24 +94,13 @@ private:
         else bank_.retune(sample_rate(), hz);
     }
 
-    // Engaged while a band may correct or still does, and MIX lets it through.
-    // Idle by settings, the output is the input, bit for bit; engaged, it is
-    // the bands' sum, whose all-pass phase the corrections need (ADR-0383 §2).
-    bool wants_engaged() const noexcept {
-        if (!(value(kMix) > 0.0f)) return false;
-        for (std::uint32_t b = 0; b < kBands; ++b) {
-            if (value(band_param(b, kFieldBalance)) >= 0.5f || value(band_param(b, kFieldAmount)) > 0.0f) return true;
-            if (!fix_[b].idle()) return true;
-        }
-        return false;
-    }
-
     double block_coefficient(double ms, std::uint32_t m) const noexcept {
         const double tau = ms * 1e-3 * sample_rate();
         return tau < 1.0 ? 1.0 : 1.0 - std::exp(-static_cast<double>(m) / tau);
     }
 
     void control(std::uint32_t m) noexcept {
+        guard();
         bool moved = false;
         for (std::uint32_t i = 0; i < kCrossovers; ++i) {
             moved |= smoother(kXover1 + i).moving();
@@ -145,25 +131,24 @@ private:
             out_[b].flush();
             fix_[b].update(in_[b], s, bal, m);
         }
-        engage_target_ = wants_engaged() ? 1.0 : 0.0;
     }
 
-    double next_engage() noexcept {
-        if (engage_ < engage_target_) {
-            engage_ += engage_step_;
-            if (engage_ > engage_target_) engage_ = engage_target_;
-        } else if (engage_ > engage_target_) {
-            engage_ -= engage_step_;
-            if (engage_ < engage_target_) engage_ = engage_target_;
-        }
-        return engage_;
+    // Once a block: filter tails flushed to zero (no denormal stall in a
+    // silent tail), and a state gone non-finite starts over rather than
+    // poisoning every later sample. The base already replaces non-finite
+    // input, so this is the last line, not the first.
+    void guard() noexcept {
+        bank_.flush();
+        bool ok = bank_.finite();
+        for (std::uint32_t b = 0; b < kBands; ++b) ok = ok && in_[b].finite() && out_[b].finite();
+        if (!ok) on_reset();
     }
 
     double output_gain() noexcept {
         ParamSmoother& o = smoother(kOutput);
         if (!o.moving() && o.current() == out_db_) return out_gain_;
         out_db_ = o.next();
-        // Exactly one at 0 dB, so a neutral setting stays bit-exact.
+        // Exactly one at 0 dB: no multiply, no rounding.
         out_gain_ = out_db_ == 0.0 ? 1.0 : std::exp(out_db_ * kLn10Over20);
         return out_gain_;
     }
@@ -189,15 +174,9 @@ private:
             sum_r += dr;
         }
         const double g = output_gain();
-        const double e = next_engage();
-        // Idle: in + 0.0 is in, exactly, a wire. Engaged: the bands' sum
-        // plus the corrections, each band's correction in phase with the
-        // band it corrects.
-        double yl = l + sum_l, yr = r + sum_r;
-        if (e != 0.0) {
-            yl += e * (ap_l - l);
-            yr += e * (ap_r - r);
-        }
+        // Always the bands' sum (ADR-0383 §2): every correction is in phase
+        // with its band, and the all-pass phase never switches in or out.
+        double yl = ap_l + sum_l, yr = ap_r + sum_r;
         if (g != 1.0) {
             yl *= g;
             yr *= g;
@@ -211,7 +190,6 @@ private:
     stereo_lock::BandTracker in_[kBands], out_[kBands];
     stereo_lock::BandCorrector fix_[kBands];
     double window_ms_ = -1.0;
-    double engage_ = 0.0, engage_target_ = 0.0, engage_step_ = 1.0 / 960.0;
     double out_db_ = 0.0;
     double out_gain_ = 1.0;
     float bal_in_[kBands] = {}, bal_out_[kBands] = {};

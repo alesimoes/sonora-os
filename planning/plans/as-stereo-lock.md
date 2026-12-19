@@ -13,7 +13,7 @@ corrects by itself, slowly, with no pumping: (a) L/R level imbalance, (b) low co
 corrects or narrows, never widens (no Haas, delay or phase tricks). Flow: insert menu -> Modulation group -> AS Stereo Lock; defaults
 already do the job; the editor shows, per band, L-R balance and correlation before and after.
 Out of scope (reasons): widening / raising correlation above target by adding anything (contradicts "only corrects"); linear-phase mode
-(latency, mastering-only; the delta topology of section 5 keeps phase intact when idle); sidechain/external analysis (host has no
+(latency, mastering-only; the all-pass phase of section 5 changes no level); sidechain/external analysis (host has no
 native sidechain routing for this class). Neither is a deferral: they are not part of the product.
 Acceptance: on the owner's bounce, 8-16 kHz balance within +-0.7 dB and 160-250 Hz correlation raised toward the target, mono sum unchanged by the correlation stage.
 
@@ -41,13 +41,13 @@ N/A: no engine/model/session change; native plugins are hosted already.
 ### Algorithm (decided)
 Six bands, five crossovers (defaults 150, 400, 2000, 8000, 12000 Hz: bands 150-400 holds the owner's 160-250, 8-12 and 12+ his two HF
 bands), `dsp::LrBank` (LR4, all-pass sum, zero latency, reused; bank raised to 6 bands). Stereo: two banks, L and R, same coefficients.
-**Delta topology** (decided, instead of replacing the signal by the sum of corrected bands):
+**Band-sum topology** (amended 2026-12-19, coordinator, after measurement; the first "delta" form `out = in + sum_b (corrected_b - x_b)`
+corrected the wrong way, because a band is not in phase with the same region of the dry input: +5.8 dB read +9.15 dB out):
 
-    out = in + sum_b (corrected_b - x_b)
+    out = sum_b x_b + MIX * sum_b (corrected_b - x_b)
 
-so a band with exactly neutral gains adds exactly 0: with every band neutral, and in BYPASS, the output is bit-identical to the input and
-carries NO crossover all-pass phase; engaged bands only touch their own region. Rejected: out = sum corrected bands (all-pass phase on the whole
-signal always, no bit-exact idle). Per band b with L_b, R_b:
+always, in stereo: the output carries the splitter's all-pass phase constantly (no level change, no latency), neutral included; no mode
+switch, no crossfade. Bit-exact only in BYPASS and in the mono layout (passthrough). Per band b with L_b, R_b:
 1. Power trackers (one-pole, per sample, denormal-safe): P_L, P_R, P_LR with time constant WINDOW (default 200 ms, 50-500). Level imbalance
    d = 10*log10(P_R/P_L) dB; correlation rho = P_LR / sqrt(P_L*P_R) (0 when both below -90 dBFS: freeze, no reading).
 2. Balance: target correction c = soft_deadband(d, THRESHOLD) / 2 clamped to +-MAX_b; gL = 10^(+c/20)... L gets -c, R gets +c when R is louder
@@ -58,8 +58,8 @@ signal always, no bit-exact idle). Per band b with L_b, R_b:
    k = clamp(sqrt(E_S*/E_S), 1-AMOUNT_b, 1) when rho < t, else 1. **k <= 1 always** (never widens); M is untouched, so L'+R' = L+R in this stage.
 4. Ballistics: correction in dB (balance) and in k (corr) go through attack/release smoothers (ATTACK default 80 ms, RELEASE 800 ms; narrowing
    attacks, relaxing releases, slow). Gains are computed every 32 samples (exp/pow once per block) and interpolated per sample: no zipper.
-5. Per-band contribution = corrected L_b/R_b minus the band input; summed into the delta. Band disabled (BAL off and AMOUNT 0) skips the band.
-6. Global: out = in + MIX * delta, then OUTPUT gain (exact 1.0 when 0 dB, so neutral stays bit-exact). BYPASS short-circuits to a copy.
+5. Per-band contribution = corrected L_b/R_b minus the band input; summed into the correction. Band disabled (BAL off and AMOUNT 0) skips the band.
+6. Global: out = sum of bands + MIX * correction, then OUTPUT gain (exact 1.0 when 0 dB). BYPASS short-circuits to a copy.
 7. Mono layout (1 channel): passthrough untouched, like bass_mono. Sample-rate independent: time constants from ms, crossover clamped by
    `order_crossovers`, goldens at 44.1 and 48 kHz. Latency 0, declared 0 (add to the zero-latency list in
    `plugins/native/editor_tests/tests/test_default_latency.cpp`, as bass_mono). CPU class N1 target (12 band filters x 2 ch + trackers); measured by the timing helper.
@@ -118,7 +118,7 @@ On the owner's session bounce (Main bus): enable defaults, check per-band balanc
 null test; automate MIX; save/reopen restores. Report only.
 
 ## 9. Quality checks
-RTSan on `dsp_stereo_lock`, rt-safety-auditor on `src/*.cpp` (opus-or-pleno min pleno), code-reviewer focus: delta-topology bit-exactness, k <= 1 proof,
+RTSan on `dsp_stereo_lock`, rt-safety-auditor on `src/*.cpp` (opus-or-pleno min pleno), code-reviewer focus: band-sum topology, bypass bit-exactness, k <= 1 proof,
 telemetry thread safety, descriptor ids, crossover.h change. Docs: ADR-0383, `docs/plugins/as-stereo-lock.md`, help json, one line in `brain/INDEX.md`.
 
 ## 10. Code standards

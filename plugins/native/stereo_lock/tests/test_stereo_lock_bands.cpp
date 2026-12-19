@@ -202,9 +202,33 @@ void test_bank_sum_flat() {
     }
 }
 
+// Noise, then 10 s of silence, with flush() once per 32 samples as the
+// plugin calls it and no flush-to-zero mode on this thread: the tail ends
+// in exact zeros, never in subnormals.
+void test_bank_flush() {
+    sonora::dsp::LrBank bank;
+    bank.prepare(kFs, 6, kDefaultXovers);
+    const std::vector<double> x = white(static_cast<std::size_t>(0.5 * kFs), 101);
+    const std::size_t n = x.size() + static_cast<std::size_t>(10.0 * kFs);
+    double band[6];
+    std::size_t subnormal = 0;
+    bool zero_at_end = true;
+    for (std::size_t i = 0; i < n; ++i) {
+        if (i % kBlock == 0) bank.flush();
+        bank.process(0, i < x.size() ? x[i] : 0.0, band);
+        for (double v : band) {
+            if (v != 0.0 && std::fpclassify(v) == FP_SUBNORMAL) ++subnormal;
+            if (i + 1 == n && v != 0.0) zero_at_end = false;
+        }
+    }
+    CHECK(subnormal == 0, "no subnormal band sample in 10 s of tail: %zu", subnormal);
+    CHECK(zero_at_end && bank.finite(), "the tail ends in exact zeros");
+}
+
 }  // namespace
 
 void band_tests() {
+    test_bank_flush();
     test_deadband_shape();
     test_never_wider();
     test_no_pumping();

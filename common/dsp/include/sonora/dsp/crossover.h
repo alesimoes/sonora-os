@@ -79,6 +79,17 @@ public:
         for (auto& ch : st_) ch = ChannelState{};
     }
     std::uint32_t bands() const noexcept { return bands_; }
+    // Filter tails under 1e-30 to exact zero, once a block: on top of
+    // flush-to-zero, so a decaying tail costs nothing even where FTZ is off.
+    void flush() noexcept SONORA_RT {
+        for (auto& ch : st_) for_each(ch, [](double& v) { if (v < 1e-30 && v > -1e-30) v = 0.0; });
+    }
+    // False when any state is NaN or infinite (x - x is 0 only for finite x).
+    bool finite() const noexcept {
+        bool ok = true;
+        for (const auto& ch : st_) for_each(ch, [&ok](double v) { ok = ok && v - v == 0.0; });
+        return ok;
+    }
 
     // One sample of one channel into bands() band samples.
     void process(std::uint32_t channel, double x, double* out) noexcept SONORA_RT {
@@ -122,6 +133,20 @@ private:
         Tpt hi[kMaxCrossoverBands - 1];
         Tpt ap[kMaxCrossoverBands - 1][kMaxCrossoverBands - 1];
     };
+    // Every state variable of one channel, const or not.
+    template <class C, class F>
+    static void for_each(C& ch, F f) noexcept {
+        for (std::uint32_t s = 0; s + 1 < kMaxCrossoverBands; ++s) {
+            for (auto* t : {&ch.first[s], &ch.lo[s], &ch.hi[s]}) {
+                f(t->ic1);
+                f(t->ic2);
+            }
+            for (std::uint32_t j = 0; j + 1 < kMaxCrossoverBands; ++j) {
+                f(ch.ap[j][s].ic1);
+                f(ch.ap[j][s].ic2);
+            }
+        }
+    }
     // Zavalishin's trapezoidal state-variable filter: v1 is the band-pass,
     // v2 the low-pass; the high-pass is v0 - k v1 - v2.
     static void tick(const Coef& c, Tpt& s, double v0, double& v1, double& v2) noexcept SONORA_RT {
