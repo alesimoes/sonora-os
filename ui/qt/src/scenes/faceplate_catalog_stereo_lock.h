@@ -50,19 +50,19 @@ inline api::PluginInfo stereo_lock() {
         params.push_back(knob(keep[b][3].c_str(), "Amount", 0.0f, 100.0f, amount[b], "%", ""));
     }
     api::PluginInfo info = entry("stereo_lock", "AS Stereo Lock", std::move(params), false);
-    // Only the band readings: the telemetry slot is the 24 floats (stereo_lock_layout.h, kStereoLockFirstSlot).
+    // The band readings are one curve of 24 points (stereo_lock_layout.h): the region carries 8 meters at most.
     info.meters.clear();
-    const uint32_t first = 0;
-    static const char* const kWhat[kStereoLockFloatsPerBand] = {"balance_in", "balance_out", "corr_in", "corr_out"};
-    static std::string ids[kStereoLockBands * kStereoLockFloatsPerBand];
-    for (int b = 0; b < kStereoLockBands; ++b)
-        for (int w = 0; w < kStereoLockFloatsPerBand; ++w) {
-            std::string& id = ids[stereo_lock_slot(b, w)];
-            id = "b" + std::to_string(b) + "_" + kWhat[w];
-            const bool corr = w >= 2;
-            info.meters.push_back(meter(id.c_str(), id.c_str(), api::PluginMeterKind::Other, corr ? -1.0f : -6.0f, corr ? 1.0f : 6.0f));
-        }
-    for (uint32_t i = first; i < info.meters.size(); ++i) info.meters[i].slot = i;
+    api::PluginCurveInfo bands;
+    bands.slot = 0;
+    bands.id = kStereoLockTelemetryCurve;
+    bands.name = "Band readings";
+    bands.points = kStereoLockBands * kStereoLockFloatsPerBand;
+    bands.x_log = false;
+    bands.x_min = 0.0f;
+    bands.x_max = static_cast<float>(bands.points - 1);
+    bands.y_min = -6.0f;
+    bands.y_max = 6.0f;
+    info.curves.push_back(bands);
     return info;
 }
 

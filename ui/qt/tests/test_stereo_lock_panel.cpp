@@ -7,7 +7,7 @@
 //   - a crossover marker is dragged, stops short of its neighbour, resets on a
 //     double-click, and the strip headers follow it;
 //   - a band the processor skips is dimmed and comes back on touch;
-//   - the meters follow a fake telemetry feed: values, a NaN or unpublished
+//   - the meters follow a fake telemetry feed: values, a NaN or missing
 //     reading as "no reading", and the bypass.
 #include <QGuiApplication>
 #include <cmath>
@@ -164,15 +164,16 @@ int meters(ClarityRig& r, QQuickItem* plate) {
     api::PluginTelemetry t;
     t.insert = r.inserts.controller().slot(0, 0).insert;
     t.sequence = 1;
-    t.meters.assign(24, 0.0f);
-    t.meter_mask = (1u << 24) - 1;
+    // The 24 readings are one curve (stereo_lock_layout.h): the region carries 8 meters at most.
+    std::vector<float> bands(24, 0.0f);
     // Band 1: balance in +3.0 / out +0.5 dB, correlation in 0.36 / out 0.55 (the assumed order, 4b + 0..3).
-    t.meters[stereo_lock_slot(1, kStereoLockBalanceIn)] = 3.0f;
-    t.meters[stereo_lock_slot(1, kStereoLockBalanceOut)] = 0.5f;
-    t.meters[stereo_lock_slot(1, kStereoLockCorrIn)] = 0.36f;
-    t.meters[stereo_lock_slot(1, kStereoLockCorrOut)] = 0.55f;
+    bands[stereo_lock_slot(1, kStereoLockBalanceIn)] = 3.0f;
+    bands[stereo_lock_slot(1, kStereoLockBalanceOut)] = 0.5f;
+    bands[stereo_lock_slot(1, kStereoLockCorrIn)] = 0.36f;
+    bands[stereo_lock_slot(1, kStereoLockCorrOut)] = 0.55f;
     // Band 2: the processor froze (silence) and says NaN.
-    for (int w = 0; w < kStereoLockFloatsPerBand; ++w) t.meters[stereo_lock_slot(2, w)] = kNaN;
+    for (int w = 0; w < kStereoLockFloatsPerBand; ++w) bands[stereo_lock_slot(2, w)] = kNaN;
+    t.curves = {bands};
     r.inserts.onTelemetry(t);
     QCoreApplication::processEvents();
     CHECK(m1->property("balanceText").toString() == k("in +3.0  out +0.5"));
@@ -183,16 +184,17 @@ int meters(ClarityRig& r, QQuickItem* plate) {
     // The TARGET knob and the band's meter agree.
     CHECK(std::fabs(m1->property("target").toDouble() - 0.65) < 0.01);
 
-    // A value the frame does not publish (mask bit clear) is no reading either.
+    // A frame that carries no curve is no reading at all, not zeros.
     t.sequence = 2;
-    t.meter_mask &= ~(1u << stereo_lock_slot(1, kStereoLockCorrIn));
+    t.curves.clear();
     r.inserts.onTelemetry(t);
     QCoreApplication::processEvents();
-    CHECK(m1->property("corrText").toString() == k("--") && m1->property("balanceText").toString() != k("--"));
+    CHECK(m1->property("balanceText").toString() == k("--") && m1->property("corrText").toString() == k("--"));
     t.sequence = 3;
-    t.meter_mask |= (1u << stereo_lock_slot(1, kStereoLockCorrIn));
+    t.curves = {bands};
     r.inserts.onTelemetry(t);
     QCoreApplication::processEvents();
+    CHECK(m1->property("balanceText").toString() == k("in +3.0  out +0.5"));
 
     // Bypass (the panel's switch): the out values go, the in values stay.
     CHECK(!m1->property("bypassed").toBool());

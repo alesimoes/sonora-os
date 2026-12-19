@@ -88,7 +88,8 @@ Units are in the readout, not on the scale. Pointer sweep: 270 deg (-135..+135),
 
 ## Meters (read telemetry only, never audio)
 
-Source: the plugin's telemetry slot, 4 floats per band (plan section 5.8). Assumed order, to be
+Source: the plugin's telemetry, 4 floats per band (plan section 5.8), published as one 24-point curve
+(see "Editor as built": the region holds at most 8 meters). Assumed order, to be
 confirmed by the dsp-engineer: `[4b+0]` balance in dB, `[4b+1]` balance out dB, `[4b+2]` correlation in,
 `[4b+3]` correlation out, b = 0..5 (24 floats). Balance sign: positive = right louder (as StereoImage).
 
@@ -167,11 +168,12 @@ Sources: `ui/qt/qml/FaceplateStereoLock.qml` (panel), `FaceStereoLockStrip.qml`,
 
 - The panel is 900 x 300 like every faceplate; the 1200 x 400 drawing is scaled to 3/4 inside it. The minimum 24 px hit
   target is met by the markers and switches in the drawing's own pixels.
-- Assumptions the processor must meet, all in `stereo_lock_layout.h` and nowhere else: the telemetry slot is 24 floats,
-  band b at `4b + 0..3` = balance in, balance out, correlation in, correlation out, starting at slot 0
-  (`kStereoLockFirstSlot`); the parameter ids are `mix output threshold window attack release xover1..xover5` and
+- Assumptions the processor must meet, all in `stereo_lock_layout.h` and nowhere else: the 24 readings are ONE telemetry
+  curve of 24 points with id `bands` (the telemetry region carries at most 8 meters, `api/wire.h` `kMaxPluginMeters`, so
+  24 meters cannot be published; a curve holds up to 128 points), band b at index `4b + 0..3` = balance in, balance out,
+  correlation in, correlation out, starting at 0 (`kStereoLockFirstSlot`), NaN meaning no reading; the parameter ids are `mix output threshold window attack release xover1..xover5` and
   `b<band>_balance|max|target|amount`. Bypass is the insert's own switch, not a parameter of the panel. The
-  processor files these depend on: `plugins/native/stereo_lock/src/stereo_lock.cpp` (its parameter table and UiHints meter table).
+  processor files these depend on: `plugins/native/stereo_lock/src/stereo_lock.cpp` (its parameter table and UiHints curve table).
 - Big knobs (MIX, OUTPUT) are 40 px and sweep 270 degrees like the rest of the framework, not 300.
 - Only the classic palette is drawn; the faceplate framework has no theme switch yet.
 - Fan lines stay as drawn at the 900 px panel width (the scaled drawing is always the same shape).

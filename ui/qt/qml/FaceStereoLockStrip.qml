@@ -22,8 +22,8 @@ Item {
     readonly property bool amountZero: face.now(math.bandKey(band, "amount")).position < 0.0005
     readonly property bool skipped: !balanceOn && amountZero
     function reading(which) {
-        const v = face.meterAt(math.slot(band, which))
-        return v.valid === true && isFinite(v.value) ? v.value : NaN
+        const v = face.curveValue(math.telemetryCurve, math.slot(band, which))
+        return isFinite(v) ? v : NaN
     }
 
     objectName: "stereoLockStrip_" + band

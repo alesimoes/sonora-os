@@ -17,6 +17,8 @@ class StereoLockMath : public QObject {
     Q_PROPERTY(int balanceOut READ balanceOut CONSTANT)
     Q_PROPERTY(int corrIn READ corrIn CONSTANT)
     Q_PROPERTY(int corrOut READ corrOut CONSTANT)
+    // The id of the telemetry curve that carries the 24 readings.
+    Q_PROPERTY(QString telemetryCurve READ telemetryCurve CONSTANT)
 
 public:
     explicit StereoLockMath(QObject* parent = nullptr) : QObject(parent) {}
@@ -25,6 +27,7 @@ public:
     int balanceOut() const;
     int corrIn() const;
     int corrOut() const;
+    QString telemetryCurve() const;
     // The telemetry slot of one of a band's floats.
     Q_INVOKABLE int slot(int band, int which) const;
     // The parameter key of a band's control (balance, max, target, amount) and of a crossover marker (0..4).

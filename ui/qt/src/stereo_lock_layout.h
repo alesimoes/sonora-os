@@ -4,7 +4,7 @@
 // as-stereo-lock sections 5 and 6): what the panel assumes of the processor,
 // in one place, and the formulas its meters and crossover ribbon draw with.
 // Pure and Qt-free. Reads no audio: the meters are drawn from the floats the
-// processor publishes through its telemetry slot.
+// processor publishes through its telemetry.
 #pragma once
 
 #include <string>
@@ -15,9 +15,14 @@ namespace sonora::ui {
 constexpr int kStereoLockBands = 6;
 
 // ASSUMPTION, to be confirmed against the processor (plugins/native/stereo_lock/src/stereo_lock.cpp,
-// its UiHints meter table): band b publishes four floats at slots 4b + 0..3, in
-// this order. Change these constants here and nowhere else if the order differs.
-constexpr int kStereoLockFirstSlot = 0;   // 24 floats in all (plan section 5.8); a processor that also publishes the shared in/out meters first moves this to 2
+// its UiHints tables): band b publishes four floats at index 4b + 0..3 of ONE
+// telemetry curve, in this order. A curve and not meters because the telemetry
+// region carries at most 8 meters (api/wire.h kMaxPluginMeters) and 4 curves of up
+// to 128 points: 24 readings only fit as 24 points of a curve. Its x axis means
+// nothing; a NaN point is "no reading". Change these constants here and nowhere
+// else if the processor publishes them otherwise.
+constexpr const char* kStereoLockTelemetryCurve = "bands";  // CurveDecl::id; 24 points
+constexpr int kStereoLockFirstSlot = 0;
 constexpr int kStereoLockFloatsPerBand = 4;
 constexpr int kStereoLockBalanceIn = 0;   // dB, positive = right louder
 constexpr int kStereoLockBalanceOut = 1;  // dB
