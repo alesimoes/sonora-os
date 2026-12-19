@@ -32,7 +32,7 @@
 
 namespace sonora::dsp {
 
-constexpr std::uint32_t kMaxCrossoverBands = 4;
+constexpr std::uint32_t kMaxCrossoverBands = 6;
 constexpr std::uint32_t kMaxCrossoverChannels = 2;
 
 // Orders crossover frequencies so a band is never narrower than `ratio` and
