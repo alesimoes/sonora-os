@@ -54,6 +54,7 @@
 #include "sonora/native/saturator.h"
 #include "sonora/native/sub.h"
 #include "sonora/native/state.h"
+#include "sonora/native/stereo_lock.h"
 #include "sonora/native/tape.h"
 #include "sonora/native/tonaltrim.h"
 #include "sonora/native/transformer.h"
@@ -108,6 +109,7 @@ std::vector<Entry> zero_latency_processors() {
         {"phaser", [] { return make_phaser(); }},
         {"reverb", [] { return make_reverb(); }},
         {"saturator", [] { return make_saturator(); }},
+        {"stereo_lock", [] { return make_stereo_lock(); }},
         {"sub", [] { return make_sub(); }},
         {"transformer", [] { return make_transformer(); }},
         {"transient", [] { return make_transient(); }},
@@ -142,7 +144,7 @@ void defaults_measure_zero() {
         // phase delay (1-2 samples), not buffering; their suites say so and
         // hold the figure themselves. Reported latency is 0 above.
         if (std::string(e.name) == "imager" || std::string(e.name) == "multiband" ||
-            std::string(e.name) == "bass_mono")
+            std::string(e.name) == "bass_mono" || std::string(e.name) == "stereo_lock")
             continue;
         sonora::measure::Args args;
         args.quality_path = SONORA_ANY_QUALITY_JSON;  // the check reads no bar; Suite wants a file

@@ -57,6 +57,14 @@ public:
     // computes tan(); it allocates nothing.
     void prepare(double sample_rate, std::uint32_t bands, const double* crossover_hz) noexcept {
         bands_ = bands < 2 ? 2 : (bands > kMaxCrossoverBands ? kMaxCrossoverBands : bands);
+        retune(sample_rate, crossover_hz);
+        reset();
+    }
+    // New crossover frequencies with the state kept, for a live sweep: the
+    // trapezoidal SVF stays stable and click-free under coefficient
+    // modulation (Zavalishin, "The Art of VA Filter Design", 2nd ed., 3.10),
+    // where restarting from zero state would step. tan() per crossover.
+    void retune(double sample_rate, const double* crossover_hz) noexcept SONORA_RT {
         for (std::uint32_t s = 0; s + 1 < bands_; ++s) {
             const double f = crossover_hz[s] < 1.0 ? 1.0 : crossover_hz[s];
             const double g = std::tan(3.14159265358979323846 * f / sample_rate);
@@ -66,7 +74,6 @@ public:
             c.a2 = g * c.a1;
             c.a3 = g * c.a2;
         }
-        reset();
     }
     void reset() noexcept {
         for (auto& ch : st_) ch = ChannelState{};

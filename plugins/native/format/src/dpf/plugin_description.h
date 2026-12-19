@@ -21,6 +21,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.amp", "Guitar amplifier: preamp, tone stack and power stage with a built-in speaker cabinet."},
     {"org.sonora.cab", "Speaker cabinet and microphone simulation by impulse response, with a file loader for your own IRs."},
     {"org.sonora.bass_mono", "Bass mono: folds the low end of the stereo side toward the centre below a chosen frequency and keeps the width above it, with no latency; the sum of left and right never changes."},
+    {"org.sonora.stereo_lock", "Stereo lock: measures the left/right balance and the correlation in six bands and corrects them slowly, evening out a louder side and narrowing a band whose correlation is below its target; it never widens, adds no latency, and with every band idle the output is the input."},
     {"org.sonora.chorus", "Stereo chorus: a short modulated delay that thickens a signal with a gentle detune."},
     {"org.sonora.clip", "Peak clipper for the master, ahead of the limiter: shaves the loudest peaks with a soft knee and a ceiling, with a gain-reduction meter. Zero latency by default."},
     {"org.sonora.compressor", "Clean, transparent compressor with threshold, ratio, knee, attack, release and an optional side-chain."},
