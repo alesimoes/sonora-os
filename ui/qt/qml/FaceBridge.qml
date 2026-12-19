@@ -67,6 +67,14 @@ QtObject {
         for (let i = 0; i < list.length; ++i) if (list[i].id === id) return true
         return false
     }
+    // A published value by its slot in the plug-in's meter table ({valid, value}); a
+    // slot it does not have, or one with no frame yet, is not valid.
+    function meterAt(slot) {
+        const list = inserts !== null ? inserts.panelMeters : []
+        if (slot < 0 || slot >= list.length) return ({ valid: false, value: 0 })
+        const v = meterValues[list[slot].id]
+        return v !== undefined ? v : ({ valid: false, value: 0 })
+    }
     function meter(kind) {
         const list = inserts !== null ? inserts.panelMeters : []
         for (let i = 0; i < list.length; ++i) {

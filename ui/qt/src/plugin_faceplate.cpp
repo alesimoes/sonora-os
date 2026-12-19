@@ -3,6 +3,8 @@
 
 #include <algorithm>
 
+#include "stereo_lock_layout.h"
+
 namespace sonora::ui {
 namespace {
 
@@ -35,6 +37,8 @@ std::vector<Faceplate> build() {
          {"sync", "time_l", "note_l", "link", "time_r", "note_r", "tempo", "feedback", "pingpong", "hpf", "lpf", "mix"}},
         {"dehum", "dehum", "AS De-Hum", "AS De-Hum",
          {"mains", "top", "depth", "width", "adapt", "taper", "mode", "hold", "learn", "listen"}},
+        // The bypass is the panel's own switch; the other 35 parameters are all on it.
+        {"stereolock", "stereo_lock", "AS Stereo Lock", "AS Stereo Lock", stereo_lock_keys()},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};
