@@ -18,16 +18,17 @@ static bool near(double a, double b, double e = 1e-6) { return std::fabs(a - b) 
 static const double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 static void telemetry_and_keys() {
-    // 6 bands x 4 floats, band b at 4b + 0..3 (the assumption, in one place).
-    CHECK(stereo_lock_slot(0, kStereoLockBalanceIn) == 0);
-    CHECK(stereo_lock_slot(0, kStereoLockCorrOut) == 3);
-    CHECK(stereo_lock_slot(5, kStereoLockCorrOut) == 23);
+    // Four curves, one point a band, named as the descriptor's.
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockBalanceIn)) == "balance_in");
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockBalanceOut)) == "balance_out");
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockCorrIn)) == "corr_in");
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockCorrOut)) == "corr_out");
     // 6 + 5 + 24 = 35 controls (bypass is the panel's own switch), all different.
     const auto& keys = stereo_lock_keys();
     CHECK(keys.size() == 35);
     CHECK(std::set<std::string>(keys.begin(), keys.end()).size() == 35);
-    CHECK(stereo_lock_band_key(3, "target") == "b3_target");
-    CHECK(stereo_lock_xover_key(0) == "xover1" && stereo_lock_xover_key(4) == "xover5");
+    CHECK(stereo_lock_band_key(3, "target") == "b4_target");
+    CHECK(stereo_lock_xover_key(0) == "x1" && stereo_lock_xover_key(4) == "x5");
 }
 
 static void ribbon_mapping() {

@@ -69,7 +69,7 @@
       "tips": "Slow is the point: the correction is not meant to be heard moving."
     },
     {
-      "key": "xover1",
+      "key": "x1",
       "label": "Crossover 1",
       "range": "40 Hz to 18 kHz",
       "default": "150 Hz",
@@ -77,7 +77,7 @@
       "tips": "The crossovers keep their order; a marker stops a sixth of an octave short of its neighbour."
     },
     {
-      "key": "xover2",
+      "key": "x2",
       "label": "Crossover 2",
       "range": "40 Hz to 18 kHz",
       "default": "400 Hz",
@@ -85,7 +85,7 @@
       "tips": "The crossovers keep their order; a marker stops a sixth of an octave short of its neighbour."
     },
     {
-      "key": "xover3",
+      "key": "x3",
       "label": "Crossover 3",
       "range": "40 Hz to 18 kHz",
       "default": "2 kHz",
@@ -93,7 +93,7 @@
       "tips": "The crossovers keep their order; a marker stops a sixth of an octave short of its neighbour."
     },
     {
-      "key": "xover4",
+      "key": "x4",
       "label": "Crossover 4",
       "range": "40 Hz to 18 kHz",
       "default": "8 kHz",
@@ -101,7 +101,7 @@
       "tips": "The crossovers keep their order; a marker stops a sixth of an octave short of its neighbour."
     },
     {
-      "key": "xover5",
+      "key": "x5",
       "label": "Crossover 5",
       "range": "40 Hz to 18 kHz",
       "default": "12 kHz",
@@ -109,7 +109,7 @@
       "tips": "The crossovers keep their order; a marker stops a sixth of an octave short of its neighbour."
     },
     {
-      "key": "b0_balance",
+      "key": "b1_balance",
       "label": "Low balance",
       "range": "on or off",
       "default": "off",
@@ -117,7 +117,7 @@
       "tips": ""
     },
     {
-      "key": "b0_max",
+      "key": "b1_max",
       "label": "Low max",
       "range": "0 to 6 dB",
       "default": "3 dB",
@@ -125,7 +125,7 @@
       "tips": ""
     },
     {
-      "key": "b0_target",
+      "key": "b1_target",
       "label": "Low target",
       "range": "0 to 0.95",
       "default": "0.80",
@@ -133,7 +133,7 @@
       "tips": "Higher targets narrow the band's sides more."
     },
     {
-      "key": "b0_amount",
+      "key": "b1_amount",
       "label": "Low amount",
       "range": "0 to 100 %",
       "default": "0 %",
@@ -141,7 +141,7 @@
       "tips": "With balance off and amount 0 the band is skipped."
     },
     {
-      "key": "b1_balance",
+      "key": "b2_balance",
       "label": "Low mid balance",
       "range": "on or off",
       "default": "on",
@@ -149,7 +149,7 @@
       "tips": ""
     },
     {
-      "key": "b1_max",
+      "key": "b2_max",
       "label": "Low mid max",
       "range": "0 to 6 dB",
       "default": "3 dB",
@@ -157,7 +157,7 @@
       "tips": ""
     },
     {
-      "key": "b1_target",
+      "key": "b2_target",
       "label": "Low mid target",
       "range": "0 to 0.95",
       "default": "0.65",
@@ -165,7 +165,7 @@
       "tips": "Higher targets narrow the band's sides more."
     },
     {
-      "key": "b1_amount",
+      "key": "b2_amount",
       "label": "Low mid amount",
       "range": "0 to 100 %",
       "default": "60 %",
@@ -173,7 +173,7 @@
       "tips": "With balance off and amount 0 the band is skipped."
     },
     {
-      "key": "b2_balance",
+      "key": "b3_balance",
       "label": "Mid balance",
       "range": "on or off",
       "default": "on",
@@ -181,7 +181,7 @@
       "tips": ""
     },
     {
-      "key": "b2_max",
+      "key": "b3_max",
       "label": "Mid max",
       "range": "0 to 6 dB",
       "default": "3 dB",
@@ -189,7 +189,7 @@
       "tips": ""
     },
     {
-      "key": "b2_target",
+      "key": "b3_target",
       "label": "Mid target",
       "range": "0 to 0.95",
       "default": "0.50",
@@ -197,7 +197,7 @@
       "tips": "Higher targets narrow the band's sides more."
     },
     {
-      "key": "b2_amount",
+      "key": "b3_amount",
       "label": "Mid amount",
       "range": "0 to 100 %",
       "default": "0 %",
@@ -205,7 +205,7 @@
       "tips": "With balance off and amount 0 the band is skipped."
     },
     {
-      "key": "b3_balance",
+      "key": "b4_balance",
       "label": "Upper mid balance",
       "range": "on or off",
       "default": "on",
@@ -213,7 +213,7 @@
       "tips": ""
     },
     {
-      "key": "b3_max",
+      "key": "b4_max",
       "label": "Upper mid max",
       "range": "0 to 6 dB",
       "default": "3 dB",
@@ -221,7 +221,7 @@
       "tips": ""
     },
     {
-      "key": "b3_target",
+      "key": "b4_target",
       "label": "Upper mid target",
       "range": "0 to 0.95",
       "default": "0.50",
@@ -229,7 +229,7 @@
       "tips": "Higher targets narrow the band's sides more."
     },
     {
-      "key": "b3_amount",
+      "key": "b4_amount",
       "label": "Upper mid amount",
       "range": "0 to 100 %",
       "default": "30 %",
@@ -237,7 +237,7 @@
       "tips": "With balance off and amount 0 the band is skipped."
     },
     {
-      "key": "b4_balance",
+      "key": "b5_balance",
       "label": "Presence balance",
       "range": "on or off",
       "default": "on",
@@ -245,7 +245,7 @@
       "tips": ""
     },
     {
-      "key": "b4_max",
+      "key": "b5_max",
       "label": "Presence max",
       "range": "0 to 6 dB",
       "default": "4 dB",
@@ -253,7 +253,7 @@
       "tips": ""
     },
     {
-      "key": "b4_target",
+      "key": "b5_target",
       "label": "Presence target",
       "range": "0 to 0.95",
       "default": "0.50",
@@ -261,7 +261,7 @@
       "tips": "Higher targets narrow the band's sides more."
     },
     {
-      "key": "b4_amount",
+      "key": "b5_amount",
       "label": "Presence amount",
       "range": "0 to 100 %",
       "default": "60 %",
@@ -269,7 +269,7 @@
       "tips": "With balance off and amount 0 the band is skipped."
     },
     {
-      "key": "b5_balance",
+      "key": "b6_balance",
       "label": "Air balance",
       "range": "on or off",
       "default": "on",
@@ -277,7 +277,7 @@
       "tips": ""
     },
     {
-      "key": "b5_max",
+      "key": "b6_max",
       "label": "Air max",
       "range": "0 to 6 dB",
       "default": "6 dB",
@@ -285,7 +285,7 @@
       "tips": ""
     },
     {
-      "key": "b5_target",
+      "key": "b6_target",
       "label": "Air target",
       "range": "0 to 0.95",
       "default": "0.50",
@@ -293,7 +293,7 @@
       "tips": "Higher targets narrow the band's sides more."
     },
     {
-      "key": "b5_amount",
+      "key": "b6_amount",
       "label": "Air amount",
       "range": "0 to 100 %",
       "default": "60 %",

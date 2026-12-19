@@ -12,13 +12,11 @@ namespace sonora::ui {
 
 class StereoLockMath : public QObject {
     Q_OBJECT
-    // The `which` of slot(): the four floats of a band, in the order the processor is assumed to publish them.
+    // The `which` of curveId(): the four floats of a band, as the processor publishes them.
     Q_PROPERTY(int balanceIn READ balanceIn CONSTANT)
     Q_PROPERTY(int balanceOut READ balanceOut CONSTANT)
     Q_PROPERTY(int corrIn READ corrIn CONSTANT)
     Q_PROPERTY(int corrOut READ corrOut CONSTANT)
-    // The id of the telemetry curve that carries the 24 readings.
-    Q_PROPERTY(QString telemetryCurve READ telemetryCurve CONSTANT)
 
 public:
     explicit StereoLockMath(QObject* parent = nullptr) : QObject(parent) {}
@@ -27,9 +25,8 @@ public:
     int balanceOut() const;
     int corrIn() const;
     int corrOut() const;
-    QString telemetryCurve() const;
-    // The telemetry slot of one of a band's floats.
-    Q_INVOKABLE int slot(int band, int which) const;
+    // The id of the telemetry curve of one reading (balanceIn ...); its point `band` is that band's value.
+    Q_INVOKABLE QString curveId(int which) const;
     // The parameter key of a band's control (balance, max, target, amount) and of a crossover marker (0..4).
     Q_INVOKABLE QString bandKey(int band, const QString& what) const;
     Q_INVOKABLE QString xoverKey(int marker) const;

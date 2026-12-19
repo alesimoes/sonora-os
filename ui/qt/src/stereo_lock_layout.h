@@ -14,29 +14,24 @@ namespace sonora::ui {
 
 constexpr int kStereoLockBands = 6;
 
-// ASSUMPTION, to be confirmed against the processor (plugins/native/stereo_lock/src/stereo_lock.cpp,
-// its UiHints tables): band b publishes four floats at index 4b + 0..3 of ONE
-// telemetry curve, in this order. A curve and not meters because the telemetry
-// region carries at most 8 meters (api/wire.h kMaxPluginMeters) and 4 curves of up
-// to 128 points: 24 readings only fit as 24 points of a curve. Its x axis means
-// nothing; a NaN point is "no reading". Change these constants here and nowhere
-// else if the processor publishes them otherwise.
-constexpr const char* kStereoLockTelemetryCurve = "bands";  // CurveDecl::id; 24 points
-constexpr int kStereoLockFirstSlot = 0;
-constexpr int kStereoLockFloatsPerBand = 4;
-constexpr int kStereoLockBalanceIn = 0;   // dB, positive = right louder
+// The processor publishes its readings as four curves of six points, one point
+// per band (plugins/native/stereo_lock/src/descriptor.cpp, kCurves): the telemetry
+// region carries at most 8 meters (api/wire.h kMaxPluginMeters), too few for 24
+// readings. Curve ids, in this order; point b is band b. If the processor
+// changes them, change them here and nowhere else.
+constexpr int kStereoLockBalanceIn = 0;   // dB, positive = right louder, -6..+6
 constexpr int kStereoLockBalanceOut = 1;  // dB
 constexpr int kStereoLockCorrIn = 2;      // -1..+1
 constexpr int kStereoLockCorrOut = 3;     // -1..+1
+constexpr int kStereoLockCurves = 4;
+const char* stereo_lock_curve_id(int which);
 
-constexpr int stereo_lock_slot(int band, int which) { return kStereoLockFirstSlot + band * kStereoLockFloatsPerBand + which; }
-
-// ASSUMPTION, same file: the parameter ids the descriptor gives its 35 controls
-// (bypass is the insert's own switch). Plan section 5 fixes the numeric ids
-// and names, not the strings; the band ones are "b<band>_<what>".
+// The parameter ids of the descriptor (descriptor.cpp): mix output threshold
+// window attack release x1..x5 and, for bands 1..6, b<n>_balance|max|target|amount.
+// This file's bands count from 0; the ids from 1. Bypass is the insert's own switch.
 const std::vector<std::string>& stereo_lock_keys();
 std::string stereo_lock_band_key(int band, const char* what);  // what: balance, max, target, amount
-std::string stereo_lock_xover_key(int marker);                 // marker 0..4 -> "xover1".."xover5"
+std::string stereo_lock_xover_key(int marker);                 // marker 0..4 -> "x1".."x5"
 
 // The crossover ribbon: 20 Hz - 20 kHz, log. Marker positions are the
 // parameter's own normalised position, ln(f / 40) / ln(450) over 40 Hz - 18 kHz.

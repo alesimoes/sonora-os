@@ -22,7 +22,7 @@ Item {
     readonly property bool amountZero: face.now(math.bandKey(band, "amount")).position < 0.0005
     readonly property bool skipped: !balanceOn && amountZero
     function reading(which) {
-        const v = face.curveValue(math.telemetryCurve, math.slot(band, which))
+        const v = face.curveValue(math.curveId(which), band)
         return isFinite(v) ? v : NaN
     }
 

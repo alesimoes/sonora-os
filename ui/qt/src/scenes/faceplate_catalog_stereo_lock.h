@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The catalog entry of AS Stereo Lock as its processor will describe it (plan
-// as-stereo-lock section 5: ranges, defaults and tapers; the parameter ids are
-// stereo_lock_layout.h's assumption), with the 24 meters of its telemetry slot
-// in the order stereo_lock_layout.h assumes. A fixture: the editor's tests and
+// The catalog entry of AS Stereo Lock as its processor will describe it (plugins/native/stereo_lock/src/descriptor.cpp:
+// ranges, defaults, tapers and ids), with its four band-reading curves. A fixture: the editor's tests and
 // a picture of the panel share it; it makes no sound.
 #pragma once
 
@@ -49,20 +47,23 @@ inline api::PluginInfo stereo_lock() {
         params.push_back(knob(keep[b][2].c_str(), "Target", 0.0f, 0.95f, target[b], "", ""));
         params.push_back(knob(keep[b][3].c_str(), "Amount", 0.0f, 100.0f, amount[b], "%", ""));
     }
+    params.insert(params.begin(), toggle("bypass", "Bypass", 0.0f, ""));
     api::PluginInfo info = entry("stereo_lock", "AS Stereo Lock", std::move(params), false);
-    // The band readings are one curve of 24 points (stereo_lock_layout.h): the region carries 8 meters at most.
+    // Four curves of six points, one point a band (stereo_lock_layout.h); the region holds 8 meters at most.
     info.meters.clear();
-    api::PluginCurveInfo bands;
-    bands.slot = 0;
-    bands.id = kStereoLockTelemetryCurve;
-    bands.name = "Band readings";
-    bands.points = kStereoLockBands * kStereoLockFloatsPerBand;
-    bands.x_log = false;
-    bands.x_min = 0.0f;
-    bands.x_max = static_cast<float>(bands.points - 1);
-    bands.y_min = -6.0f;
-    bands.y_max = 6.0f;
-    info.curves.push_back(bands);
+    for (int w = 0; w < kStereoLockCurves; ++w) {
+        api::PluginCurveInfo c;
+        c.slot = static_cast<uint32_t>(w);
+        c.id = stereo_lock_curve_id(w);
+        c.name = c.id;
+        c.points = kStereoLockBands;
+        c.x_log = false;
+        c.x_min = 0.0f;
+        c.x_max = 5.0f;
+        c.y_min = w < 2 ? -6.0f : -1.0f;
+        c.y_max = w < 2 ? 6.0f : 1.0f;
+        info.curves.push_back(c);
+    }
     return info;
 }
 

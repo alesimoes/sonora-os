@@ -62,8 +62,8 @@ int choosing() {
     api::PluginInfo cut = facecat::stereo_lock();
     cut.params.pop_back();
     CHECK(faceplate_for(cut) == nullptr);
-    // Plan section 5: 36 parameters, bypass among them is the insert's own switch (35 + the bundle's enable here).
-    CHECK(facecat::stereo_lock().params.size() == 36);
+    // Plan section 5: 36 parameters, bypass among them is the insert's own switch (35, bypass and the bundle's enable here).
+    CHECK(facecat::stereo_lock().params.size() == 37);
     // The name is "AS Stereo Lock", Title Case (owner, 2026-12-07).
     CHECK(facecat::stereo_lock().name == "AS Stereo Lock");
     return 0;
@@ -84,22 +84,22 @@ int controls(ClarityRig& r, QQuickItem* plate) {
     for (int m = 0; m < 5; ++m) CHECK(find(plate, "stereoLockMarker_" + std::to_string(m)) != nullptr);
 
     // Defaults from plan section 5: band 1 on, 150-400 Hz, AMOUNT 60 %.
-    CHECK(step(r, "b1_balance") == 1 && step(r, "b0_balance") == 0);
+    CHECK(step(r, "b2_balance") == 1 && step(r, "b1_balance") == 0);
     CHECK(find(plate, "stereoLockRange_1")->property("text").toString() == k("150-400 Hz"));
     CHECK(find(plate, "stereoLockRange_0")->property("text").toString() == k("20-150 Hz"));
     CHECK(find(plate, "stereoLockRange_5")->property("text").toString() == k("12-20 kHz"));
 
     // A knob moves its parameter, a global one and a band's.
-    const double mix = position(r, "mix"), amount = position(r, "b1_amount");
-    drag_up(r, find(plate, "faceKnob_mix"), 40);
-    CHECK(position(r, "mix") != mix);
-    drag_up(r, find(plate, "faceKnob_b1_amount"), 40);
-    CHECK(position(r, "b1_amount") > amount + 0.05);
+    const double out = position(r, "output"), amount = position(r, "b2_amount");
+    drag_up(r, find(plate, "faceKnob_output"), 40);
+    CHECK(position(r, "output") > out + 0.05);
+    drag_up(r, find(plate, "faceKnob_b2_amount"), 40);
+    CHECK(position(r, "b2_amount") > amount + 0.05);
     // The BAL switch flips; Alt-click is the default.
-    click(r, find(plate, "stereoLockSwitchArea_b2_balance"));
-    CHECK(step(r, "b2_balance") == 0);
-    click(r, find(plate, "stereoLockSwitchArea_b2_balance"), Qt::AltModifier);
-    CHECK(step(r, "b2_balance") == 1);
+    click(r, find(plate, "stereoLockSwitchArea_b3_balance"));
+    CHECK(step(r, "b3_balance") == 0);
+    click(r, find(plate, "stereoLockSwitchArea_b3_balance"), Qt::AltModifier);
+    CHECK(step(r, "b3_balance") == 1);
     return 0;
 }
 
@@ -108,14 +108,14 @@ int band_off(ClarityRig& r, QQuickItem* plate) {
     QQuickItem* strip = find(plate, "stereoLockStrip_0");
     CHECK(std::fabs(strip->opacity() - 0.55) < 1e-9);
     // Its controls stay live, and touching one brings the band back at once.
-    click(r, find(plate, "stereoLockSwitchArea_b0_balance"));
-    CHECK(step(r, "b0_balance") == 1 && strip->opacity() == 1.0);
-    click(r, find(plate, "stereoLockSwitchArea_b0_balance"));
+    click(r, find(plate, "stereoLockSwitchArea_b1_balance"));
+    CHECK(step(r, "b1_balance") == 1 && strip->opacity() == 1.0);
+    click(r, find(plate, "stereoLockSwitchArea_b1_balance"));
     CHECK(strip->opacity() < 0.6);
     // BAL off with an AMOUNT above zero is not skipped.
-    click(r, find(plate, "stereoLockSwitchArea_b1_balance"));
-    CHECK(step(r, "b1_balance") == 0 && find(plate, "stereoLockStrip_1")->opacity() == 1.0);
-    click(r, find(plate, "stereoLockSwitchArea_b1_balance"));
+    click(r, find(plate, "stereoLockSwitchArea_b2_balance"));
+    CHECK(step(r, "b2_balance") == 0 && find(plate, "stereoLockStrip_1")->opacity() == 1.0);
+    click(r, find(plate, "stereoLockSwitchArea_b2_balance"));
     return 0;
 }
 
@@ -164,16 +164,16 @@ int meters(ClarityRig& r, QQuickItem* plate) {
     api::PluginTelemetry t;
     t.insert = r.inserts.controller().slot(0, 0).insert;
     t.sequence = 1;
-    // The 24 readings are one curve (stereo_lock_layout.h): the region carries 8 meters at most.
-    std::vector<float> bands(24, 0.0f);
-    // Band 1: balance in +3.0 / out +0.5 dB, correlation in 0.36 / out 0.55 (the assumed order, 4b + 0..3).
-    bands[stereo_lock_slot(1, kStereoLockBalanceIn)] = 3.0f;
-    bands[stereo_lock_slot(1, kStereoLockBalanceOut)] = 0.5f;
-    bands[stereo_lock_slot(1, kStereoLockCorrIn)] = 0.36f;
-    bands[stereo_lock_slot(1, kStereoLockCorrOut)] = 0.55f;
-    // Band 2: the processor froze (silence) and says NaN.
-    for (int w = 0; w < kStereoLockFloatsPerBand; ++w) bands[stereo_lock_slot(2, w)] = kNaN;
-    t.curves = {bands};
+    // The readings are four curves of six points, one point a band (stereo_lock_layout.h).
+    std::vector<std::vector<float>> curves(4, std::vector<float>(6, 0.0f));
+    // Band 2 (index 1): balance in +3.0 / out +0.5 dB, correlation in 0.36 / out 0.55.
+    curves[kStereoLockBalanceIn][1] = 3.0f;
+    curves[kStereoLockBalanceOut][1] = 0.5f;
+    curves[kStereoLockCorrIn][1] = 0.36f;
+    curves[kStereoLockCorrOut][1] = 0.55f;
+    // Band 3 (index 2): NaN, no reading.
+    for (int w = 0; w < kStereoLockCurves; ++w) curves[w][2] = kNaN;
+    t.curves = curves;
     r.inserts.onTelemetry(t);
     QCoreApplication::processEvents();
     CHECK(m1->property("balanceText").toString() == k("in +3.0  out +0.5"));
@@ -191,7 +191,7 @@ int meters(ClarityRig& r, QQuickItem* plate) {
     QCoreApplication::processEvents();
     CHECK(m1->property("balanceText").toString() == k("--") && m1->property("corrText").toString() == k("--"));
     t.sequence = 3;
-    t.curves = {bands};
+    t.curves = curves;
     r.inserts.onTelemetry(t);
     QCoreApplication::processEvents();
     CHECK(m1->property("balanceText").toString() == k("in +3.0  out +0.5"));

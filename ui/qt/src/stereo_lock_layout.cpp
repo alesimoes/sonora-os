@@ -26,8 +26,13 @@ std::string signed_db(double v) { return format("%+.1f", std::fabs(v) < 0.05 ? 0
 
 }  // namespace
 
-std::string stereo_lock_band_key(int band, const char* what) { return "b" + std::to_string(band) + "_" + what; }
-std::string stereo_lock_xover_key(int marker) { return "xover" + std::to_string(marker + 1); }
+const char* stereo_lock_curve_id(int which) {
+    static const char* const ids[kStereoLockCurves] = {"balance_in", "balance_out", "corr_in", "corr_out"};
+    return ids[which < 0 ? 0 : which >= kStereoLockCurves ? kStereoLockCurves - 1 : which];
+}
+
+std::string stereo_lock_band_key(int band, const char* what) { return "b" + std::to_string(band + 1) + "_" + what; }
+std::string stereo_lock_xover_key(int marker) { return "x" + std::to_string(marker + 1); }
 
 const std::vector<std::string>& stereo_lock_keys() {
     static const std::vector<std::string> keys = [] {

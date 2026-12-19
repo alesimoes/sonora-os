@@ -16,8 +16,7 @@ int StereoLockMath::balanceIn() const { return kStereoLockBalanceIn; }
 int StereoLockMath::balanceOut() const { return kStereoLockBalanceOut; }
 int StereoLockMath::corrIn() const { return kStereoLockCorrIn; }
 int StereoLockMath::corrOut() const { return kStereoLockCorrOut; }
-QString StereoLockMath::telemetryCurve() const { return QString::fromLatin1(kStereoLockTelemetryCurve); }
-int StereoLockMath::slot(int band, int which) const { return stereo_lock_slot(band, which); }
+QString StereoLockMath::curveId(int which) const { return QString::fromLatin1(stereo_lock_curve_id(which)); }
 QString StereoLockMath::bandKey(int band, const QString& what) const {
     return QString::fromStdString(stereo_lock_band_key(band, what.toStdString().c_str()));
 }
