@@ -159,12 +159,24 @@ font file is shipped). No new licence.
    test (values, clamping, no-reading, bypass dim). A marker item (own file) with a drag test.
 3. Readout formats, scales and ids exactly as above; help JSON in the shape of `bass_mono.json`.
 
-## Open for the editor
+## Editor as built
 
-- Telemetry float order (assumed above) and the SDK slot size (plan says 24 floats; dsp-engineer verifies).
-- Whether the fan lines survive a 1000 px width (they flatten; may become straight ticks).
-- Exact ARGB values for any rack-table reuse (derived from tokens, not compared on a panel).
-- Marker minimum gap shown on screen versus the DSP's `order_crossovers` clamp.
+Sources: `ui/qt/qml/FaceplateStereoLock.qml` (panel), `FaceStereoLockStrip.qml`, `FaceStereoLockMarker.qml`,
+`FaceStereoLockSwitch.qml`; `ui/qt/src/stereo_lock_meter_item.*` (the meter pair, painted from the telemetry floats),
+`stereo_lock_layout.*` (the numbers below), `stereo_lock_math.*` (the same numbers for QML).
+
+- The panel is 900 x 300 like every faceplate; the 1200 x 400 drawing is scaled to 3/4 inside it. The minimum 24 px hit
+  target is met by the markers and switches in the drawing's own pixels.
+- Assumptions the processor must meet, all in `stereo_lock_layout.h` and nowhere else: the telemetry slot is 24 floats,
+  band b at `4b + 0..3` = balance in, balance out, correlation in, correlation out, starting at slot 0
+  (`kStereoLockFirstSlot`); the parameter ids are `mix output threshold window attack release xover1..xover5` and
+  `b<band>_balance|max|target|amount`. Bypass is the insert's own switch, not a parameter of the panel. The
+  processor files these depend on: `plugins/native/stereo_lock/src/stereo_lock.cpp` (its parameter table and UiHints meter table).
+- Big knobs (MIX, OUTPUT) are 40 px and sweep 270 degrees like the rest of the framework, not 300.
+- Only the classic palette is drawn; the faceplate framework has no theme switch yet.
+- Fan lines stay as drawn at the 900 px panel width (the scaled drawing is always the same shape).
+- Not built: the Alt-click solo of a strip header's readout, and the 400 ms tooltip delay (the framework's own tip, 500 ms, is used).
+- The marker's display limit (1/6 octave short of a neighbour) is `stereo_lock_marker_hz`; a gap narrower than 1/3 octave puts the marker midway.
 
 ## Unverified
 
