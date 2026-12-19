@@ -22,5 +22,6 @@ add_test(NAME dsp_stereo_lock COMMAND test_dsp_stereo_lock)
 
 # The LV2 and VST3 bundles. MEMORYLESS and PASSTHROUGH_MONO as AS Bass Mono:
 # the mono bundle copies its input; the stereo reset is held by the suite.
+# TELEMETRY: the per-band readings and the levels reach the host's block.
 sonora_native_plugin(stereo_lock FACTORY make_stereo_lock DISPLAY "AS Stereo Lock" UID SNsl MONO_UID SMsl
-  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS PASSTHROUGH_MONO)
+  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS PASSTHROUGH_MONO TELEMETRY)

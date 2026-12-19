@@ -17,10 +17,14 @@ void BandTracker::flush() noexcept {
 }
 
 double BandTracker::balance_db() const noexcept {
-    // A side under the floor reads as the floor, so one-sided material
-    // gives a large, finite imbalance rather than +-inf.
-    const double l = p_.l > kFloor ? p_.l : kFloor;
-    const double r = p_.r > kFloor ? p_.r : kFloor;
+    // A side 60 dB under the other reads as 60 dB under, so one-sided
+    // material gives a large, finite imbalance rather than +-inf. Relative,
+    // not absolute: both sides of a decaying tail fall at the same rate, so
+    // the reading holds still until the floor freezes it.
+    const double top = p_.l > p_.r ? p_.l : p_.r;
+    const double low = top * 1e-6 > kTiny ? top * 1e-6 : kTiny;
+    const double l = p_.l > low ? p_.l : low;
+    const double r = p_.r > low ? p_.r : low;
     return 10.0 * std::log10(r / l);
 }
 

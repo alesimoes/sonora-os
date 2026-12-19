@@ -19,6 +19,8 @@ using namespace stereo_lock;
 // this many samples; the gains are interpolated in between (no zipper).
 constexpr std::uint32_t kControl = 32;
 constexpr double kLn10Over20 = 0.11512925464970228;
+// The wire <-> band-sum switch (ADR-0383 §2) crossfades this long.
+constexpr double kEngageSeconds = 0.020;
 
 class StereoLock final : public ProcessorBase {
 public:
@@ -30,6 +32,7 @@ protected:
         if (channels() > 2) return false;
         retune(true);
         window_ms_ = -1.0;
+        engage_step_ = 1.0 / std::ceil(kEngageSeconds * sample_rate());
         on_reset();
         return true;
     }
@@ -43,6 +46,8 @@ protected:
             bal_in_[b] = bal_out_[b] = 0.0f;
             corr_in_[b] = corr_out_[b] = 0.0f;
         }
+        engage_ = wants_engaged() ? 1.0 : 0.0;
+        engage_target_ = engage_;
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {
@@ -92,6 +97,18 @@ private:
         else bank_.retune(sample_rate(), hz);
     }
 
+    // Engaged while a band may correct or still does, and MIX lets it through.
+    // Idle by settings, the output is the input, bit for bit; engaged, it is
+    // the bands' sum, whose all-pass phase the corrections need (ADR-0383 §2).
+    bool wants_engaged() const noexcept {
+        if (!(value(kMix) > 0.0f)) return false;
+        for (std::uint32_t b = 0; b < kBands; ++b) {
+            if (value(band_param(b, kFieldBalance)) >= 0.5f || value(band_param(b, kFieldAmount)) > 0.0f) return true;
+            if (!fix_[b].idle()) return true;
+        }
+        return false;
+    }
+
     double block_coefficient(double ms, std::uint32_t m) const noexcept {
         const double tau = ms * 1e-3 * sample_rate();
         return tau < 1.0 ? 1.0 : 1.0 - std::exp(-static_cast<double>(m) / tau);
@@ -128,6 +145,18 @@ private:
             out_[b].flush();
             fix_[b].update(in_[b], s, bal, m);
         }
+        engage_target_ = wants_engaged() ? 1.0 : 0.0;
+    }
+
+    double next_engage() noexcept {
+        if (engage_ < engage_target_) {
+            engage_ += engage_step_;
+            if (engage_ > engage_target_) engage_ = engage_target_;
+        } else if (engage_ > engage_target_) {
+            engage_ -= engage_step_;
+            if (engage_ < engage_target_) engage_ = engage_target_;
+        }
+        return engage_;
     }
 
     double output_gain() noexcept {
@@ -146,8 +175,10 @@ private:
         bank_.process(0, l, bl);
         bank_.process(1, r, br);
         const double mix = smoother(kMix).next() * 0.01;
-        double sum_l = 0.0, sum_r = 0.0;
+        double sum_l = 0.0, sum_r = 0.0, ap_l = 0.0, ap_r = 0.0;
         for (std::uint32_t b = 0; b < kBands; ++b) {
+            ap_l += bl[b];
+            ap_r += br[b];
             in_[b].tick(bl[b], br[b]);
             double dl = 0.0, dr = 0.0;
             if (!fix_[b].idle()) fix_[b].apply(i, bl[b], br[b], dl, dr);
@@ -158,8 +189,15 @@ private:
             sum_r += dr;
         }
         const double g = output_gain();
-        // in + 0.0 is in, exactly: an idle plugin is a wire.
+        const double e = next_engage();
+        // Idle: in + 0.0 is in, exactly, a wire. Engaged: the bands' sum
+        // plus the corrections, each band's correction in phase with the
+        // band it corrects.
         double yl = l + sum_l, yr = r + sum_r;
+        if (e != 0.0) {
+            yl += e * (ap_l - l);
+            yr += e * (ap_r - r);
+        }
         if (g != 1.0) {
             yl *= g;
             yr *= g;
@@ -173,6 +211,7 @@ private:
     stereo_lock::BandTracker in_[kBands], out_[kBands];
     stereo_lock::BandCorrector fix_[kBands];
     double window_ms_ = -1.0;
+    double engage_ = 0.0, engage_target_ = 0.0, engage_step_ = 1.0 / 960.0;
     double out_db_ = 0.0;
     double out_gain_ = 1.0;
     float bal_in_[kBands] = {}, bal_out_[kBands] = {};

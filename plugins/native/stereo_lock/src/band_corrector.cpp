@@ -13,6 +13,12 @@ constexpr double kLn10Over20 = 0.11512925464970228;
 constexpr double kSnapDb = 1e-4;
 constexpr double kSnapK = 1e-6;
 constexpr double kTinyPower = 1e-20;
+// A target this close to the correction moves it at the release rate in
+// either direction: the attack is for real changes, and following the
+// estimator's own noise at the attack rate is what pumps (measured on
+// steady noise: 0.11 dB peak-to-peak at 80 ms without it).
+constexpr double kNearDb = 0.25;
+constexpr double kNearK = 0.03;  // about 0.25 dB of side gain
 }  // namespace
 
 double soft_deadband(double d, double threshold) noexcept {
@@ -88,14 +94,15 @@ double BandCorrector::side_target(const BandPowers& p, const Gains& g, const Ban
 void BandCorrector::update(const BandTracker& in, const BandSettings& s, const Ballistics& b,
                            std::uint32_t frames) noexcept {
     c_target_ = balance_target(in, s);
-    const double ca = std::fabs(c_target_) > std::fabs(c_db_) ? b.attack : b.release;
+    const bool c_grows = std::fabs(c_target_) > std::fabs(c_db_) && std::fabs(c_target_ - c_db_) > kNearDb;
+    const double ca = c_grows ? b.attack : b.release;
     c_db_ += ca * (c_target_ - c_db_);
     if (c_target_ == 0.0 && std::fabs(c_db_) < kSnapDb) c_db_ = 0.0;
 
     const BandPowers& p = in.powers();
     const Gains g = balance_gains(p);
     k_target_ = side_target(p, g, s);
-    const double ka = k_target_ < k_corr_ ? b.attack : b.release;
+    const double ka = k_target_ < k_corr_ - kNearK ? b.attack : b.release;
     k_corr_ += ka * (k_target_ - k_corr_);
     if (k_target_ == 1.0 && 1.0 - k_corr_ < kSnapK) k_corr_ = 1.0;
 
