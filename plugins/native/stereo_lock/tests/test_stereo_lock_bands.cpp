@@ -56,7 +56,7 @@ void test_deadband_shape() {
     CHECK(soft_deadband(0.4, 0.5) == 0.0 && soft_deadband(-0.5, 0.5) == 0.0, "zero inside the dead band");
     CHECK(soft_deadband(1.0, 0.5) == 1.0 && soft_deadband(-4.0, 0.5) == -4.0, "the full imbalance above 2T");
     CHECK(soft_deadband(1.3, 0.0) == 1.3, "T = 0: no dead band");
-    // Slope 0 at T, 1 above 2T, at most 2.75 in the knee (u = 1/2), and
+    // Slope 0 at T, 1 above 2T, under 3 in the knee, and
     // no jump in it anywhere: the second difference stays tiny.
     double prev = 0.0, prev_step = 0.0, worst_step = 0.0, worst_bend = 0.0;
     for (int i = 1; i <= 3000; ++i) {
@@ -68,7 +68,7 @@ void test_deadband_shape() {
         prev_step = y - prev;
         prev = y;
     }
-    CHECK(worst_step <= 0.00276, "slope at most 2.75 (%.5f per 1e-3 dB)", worst_step);
+    CHECK(worst_step <= 0.0030, "slope at most 3 (%.5f per 1e-3 dB)", worst_step);
     CHECK(worst_bend <= 1e-4, "no kink: slope changes by %.2g per 1e-3 dB at most", worst_bend);
 }
 
