@@ -1,7 +1,7 @@
 # Plan: finisher.role_rack - Role profiles with parallel paths in the existing AS Track Finisher (no new plug-in)
 
 Status: draft
-Written by: architect (2026-12-20)   Dispatched by: lead   Architect sign-off: pending (draft; approve after the coordinator confirms the ADR-0356 amendment; was ADR-0384)
+Written by: architect (2026-12-20)   Dispatched by: lead   Architect sign-off: pending (draft; approve after the coordinator confirms the ADR-0356 amendment; no new ADR number reserved)
 
 Owner order (2026-12-20, pt-BR, paraphrased): every bus split and every
 treatment the finished song used (sub, compression, reverb, parallel paths
@@ -24,6 +24,46 @@ Inputs:
   reconfiguration only, naming), ADR-0382 (AS Bass Mono), ADR-0383 (AS Stereo
   Lock), ADR-0007 (module DAG, ctest labels), ADR-0061 (micro build gate).
 
+## 000. Project rule proposed: Classic / Modern modes for native plug-ins (owner, 2026-12-20)
+
+Owner: "classic e modern versão dos plugins". General rule, not only the
+Finisher:
+
+- Any native plug-in whose sound changes materially after the owner's
+  session of 2026-12-20 (build 0.0.1+20261220112838) ships the change as a
+  **Modern** mode and keeps the old behaviour as **Classic**: same plug-in
+  id, URIs, UIDs and parameter ids (ADR-0011); new params appended; a
+  state-stored `engine` = `classic` | `modern`; states saved before the
+  change open as Classic (absent value); new instances default to Modern;
+  a visible Classic / Modern selector, switching is explicit and one undo
+  step; Classic code and data are frozen copies (security/crash fixes
+  only); a golden render test of the official session's settings for that
+  plug-in (residual <= 1e-6 / 0.01 dB) and a state-migration test from a
+  fixture saved by today's build, both written before the change.
+- "Materially": a golden residual above 1e-6 on the plug-in's existing
+  suite for any existing parameter set; bug fixes to crashes/non-finite
+  output are not material. Default: when in doubt, it is a Modern mode.
+- The section 00 merge gate (render the official session, compare with
+  `_11`) applies to every PR that touches a plug-in used in that session.
+- First users: **AS Track Finisher** (2 inserts in the session) and **AS
+  Finisher** (Master; shares the core, not inserted in the session, gets
+  the Glue stage).
+- At risk in the owner's session if they change (insert counts from
+  `brain/research/2026-12-20-uofend-mix-architecture.md`, "Sonora X"
+  counted as "AS X"): AS EQ 72, AS Compressor 18, AS Gate 13, AS Reverb
+  10, AS Saturator 7, AS Transient 6, AS De-esser 6, AS-1176 3, AS Opto 3,
+  AS Neural Tube 3, AS Echo 3, AS Bass Mono 3, AS Utility 2, AS Tube EQ 2,
+  AS Tube 2, AS Track Finisher 2, AS Stereo Lock 2, AS Passive EQ 2, AS
+  Multiband 2, AS Limiter 2, AS Chorus 2, AS-2A 1, AS Tape 1, AS Clip 1,
+  AS Bus Compressor 1. This plan reuses those kernels inside the Finisher
+  and must not change them: any kernel change it needs goes through this
+  rule for that plug-in.
+- Where it should live permanently (recommendation only, not created
+  here): a new `.claude/rules/plugin-sound-compat.md` (short imperative
+  rule with its reason) plus an addendum to ADR-0011 (plug-in contract:
+  ids, state, CPU class) for the state/`engine` mechanics. Default:
+  both; the coordinator opens them with PR0.
+
 ## 00. NON-NEGOTIABLE: the owner's current mix must not change (owner, 2026-12-20)
 
 Owner (gist): keep a previous version so the mix we have is not lost; it
@@ -35,12 +75,12 @@ plug-ins change a lot.
   It uses AS Track Finisher (2 inserts, Guit RIF L/R), the Main chain and
   many native plug-ins: it must sound the same after every change here.
 - **One plug-in id and one state, two modes.** A versioned mode param
-  `engine` (`classic` | `v2`) appended to both Finisher descriptors and
+  `engine` (`classic` | `modern`) appended to both Finisher descriptors and
   stored in state v3. `classic` = the DSP and profile data exactly as in
-  build 0.0.1+20261220112838; `v2` = role profiles, paths, Learn, Glue.
+  build 0.0.1+20261220112838; `modern` (shown as **Modern**) = role profiles, paths, Learn, Glue.
   A state saved before the change (v1/v2, no `engine` slot) loads as
-  `classic` (`absent_value` = classic); a new instance defaults to `v2`.
-  A visible Classic / v2 selector switches an instance; switching is an
+  `classic` (`absent_value` = classic); a new instance defaults to `modern`.
+  A visible Classic / Modern selector switches an instance; switching is an
   explicit, undoable act (one undo step), never automatic.
 - URIs, UIDs and parameter ids never change (ADR-0011); new params only
   appended.
@@ -49,7 +89,7 @@ plug-ins change a lot.
   in a refactor-only commit first (no feature in the same commit), edited
   afterwards only for security/crash fixes; its profile data is a **copy**
   (`data/classic/profiles_track.json`, `profiles_master.json`), never
-  shared with the v2 files. v2 lives in its own files.
+  shared with the Modern files. Modern lives in its own files.
 - Tests written FIRST (RT-bug style, before any v2 code, in PR1):
   (a) `native_finisher_classic_golden`: the protected session's Track
   Finisher and Finisher settings (extracted into a fixture) rendered on a
@@ -58,7 +98,7 @@ plug-ins change a lot.
   (b) `native_finisher_state_migration`: state blobs saved by today's build
   (v1 and v2 fixtures committed) load as `classic` with every param equal,
   and save/reload as v3;
-  (c) `native_finisher_classic_isolation`: a v2 profile data edit (test
+  (c) `native_finisher_classic_isolation`: a Modern profile data edit (test
   writes a modified v2 table) leaves Classic output bit-identical.
 - **Merge gate for every PR of this plan** (run by the tester, output in
   the PR; the PR does not merge without it): render the official session
@@ -612,7 +652,7 @@ song, per band.
 | Copying proprietary presets / artist settings | Out of scope; targets only from our own measurements; lossless references the owner uses are measured, never redistributed or named |
 
 Decisions taken by default:
-0. Section 00: one plug-in, `engine` = classic | v2 in state; old sessions load Classic, bit-identical; Classic code and data frozen copies; merge gate on the official session.
+0. Section 00: one plug-in, `engine` = classic | modern in state; old sessions load Classic, bit-identical; Classic code and data frozen copies; merge gate on the official session.
 1. No new plug-in: roles are profiles of AS Track Finisher; parallel paths are new stages inside it, built from the existing native kernels; Tonal Trim blocks stay the tonal stage and Learn's engine.
 2. The recipe idea is profile data schema 2 in the existing `profiles_*.json`, not a parallel format.
 3. Contract = ADR-0356 amendment (sections 11-14), Finisher `state_version` 3 with absent values that keep v2 sessions identical.
