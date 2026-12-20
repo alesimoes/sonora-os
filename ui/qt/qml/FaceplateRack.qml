@@ -71,7 +71,7 @@ FacePanel {
         return Math.max(34, Math.min(60, drop + 14))
     }
     // How far apart a rotary selector prints its words: more words, or longer, need a wider arc.
-    function selectorSpread(n) { return n <= 2 ? 50 : n === 3 ? 70 : n === 4 ? 124 : 80 }
+    function selectorSpread(n) { return n <= 2 ? 50 : n === 3 ? 70 : n === 4 ? 112 : 80 }
     readonly property int bigSize: spec.units === 2 ? 42 : spec.units === 4 ? 44 : 48
     readonly property int smallSize: spec.units === 2 ? 24 : 28
 
