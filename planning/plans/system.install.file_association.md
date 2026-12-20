@@ -21,7 +21,7 @@ connected already; refusing another") and no "open in running UI" IPC exists;
 building one is a follow-up (BACKLOG line), not this item.
 Autosave interaction: unchanged. "Recover newer autosave on open" is the UI's
 `--open` path; the launcher only forwards the path. Mentioned, not touched.
-Out of scope: Windows (N/A below), macOS, opening several files at once (the
+Owner 2026-12-20 ("o instalador precisa ter isso"): every installer carries the association (see 10). Out of scope: macOS, opening several files at once (the
 first `.sonora` wins, extras ignored with a stderr note), a new session type.
 Acceptance: after `apt install ./sonora.deb`, `xdg-mime query filetype X.sonora`
 prints `application/x-sonora` and `xdg-mime query default application/x-sonora`
@@ -101,12 +101,22 @@ usage, `docs/` install page one line, ADR-0290 untouched.
 ## 10. Code standards
 `.claude/rules/code-structure.md`, `testing-and-flakes.md` (no sleeps: the
 socket probe is a seam, tests give a fake), `gates-and-checks.md`.
-Windows/portable: N/A - `packaging/windows/sonora.iss` has no file
-association today and the owner asked about the Linux install; a
-`[Registry]` `.sonora` ProgId in the Inno script is a separate BACKLOG line
-(low). Portable tarball (`install.sh --prefix`): installs the same three
+Windows (owner 2026-12-20, no longer N/A): `packaging/windows/sonora.iss` gets
+`ChangesAssociations=yes`, a default-on task `associate` and `[Registry]` keys
+under HKA: `.sonora` -> ProgID `Sonora.Session` (`uninsdeletekey`), DefaultIcon
+`{app}\sonora.ico`, `shell\open\command` through `{app}\sonora-open.ps1 "%1"`.
+The Windows setup ships no Sonora application (ADR-0342), so the script starts
+`sonora-ui.exe --open` when one sits beside it and otherwise shows a notice.
+Check: `tools/test-installer-association.sh` (static, label packaging); running
+the registry change and the Explorer double-click is unverified (no Windows
+here). Bootable ISO: it does not install the .deb (binaries staged under
+`/usr/local/bin`, kiosk session, no file manager), so it gets no association;
+noted in the PR. Portable tarball (`install.sh --prefix`): installs the same
 files; MIME database refresh is `update-mime-database <prefix>/share/mime`
 only when the prefix is `/usr` or `/usr/local`, else a printed hint.
+Single-instance probe deviates from "sonora-ctl ping": the control server
+refuses a second interface, so the default probe is a bare connect (python3);
+only a refused connection counts as stale.
 
 ## 11. Dependencies and order
 One slice, one PR, no contract PR (nothing else builds on it).
@@ -133,7 +143,7 @@ Integrator: none. Single PR title: "packaging: .sonora file association (MIME ty
 | Several files selected | First wins, rest ignored with a stderr note |
 | Per-user workaround on the owner machine | Left alone; remove at QA so the package is tested |
 | `%f` vs `%F` | `%f` (one session) |
-| Windows association | N/A now; follow-up line |
+| Windows association | In this PR (owner); Inno [Registry] + sonora-open.ps1 |
 
 ## 13. Done =
 - [ ] slice A merged (single PR, no contract PR)

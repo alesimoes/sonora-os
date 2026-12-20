@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<mime-info xmlns="http://www.freedesktop.org/standards/shared-mime-info">
+  <mime-type type="application/x-sonora">
+    <comment>Sonora session</comment>
+    <comment xml:lang="pt_BR">Sessão do Sonora</comment>
+    <sub-class-of type="text/plain"/>
+    <glob pattern="*.sonora"/>
+    <icon name="application-x-sonora"/>
+  </mime-type>
+</mime-info>

@@ -45,6 +45,15 @@ if ldd /usr/bin/sonora-engine | grep -q "not found"; then
   ldd /usr/bin/sonora-engine | grep "not found" >&2
   bad "sonora-engine has unresolved libraries"
 fi
+# The .sonora file type (system.install.file_association).
+test -f /usr/share/mime/packages/org.sonora.Sonora.xml || bad "mime package missing"
+test -f /usr/share/icons/hicolor/scalable/mimetypes/application-x-sonora.svg || bad "mime icon missing"
+grep -q '^MimeType=application/x-sonora;' /usr/share/applications/org.sonora.Sonora.desktop || bad "desktop entry has no MimeType"
+grep -q '^Exec=sonora %f' /usr/share/applications/org.sonora.Sonora.desktop || bad "desktop entry Exec has no %f"
+if command -v xdg-mime >/dev/null; then
+  echo '{}' > /tmp/x.sonora
+  test "$(xdg-mime query filetype /tmp/x.sonora)" = application/x-sonora || bad "xdg-mime does not know .sonora"
+fi
 # The agent's tool server, from the installed paths. No engine runs here:
 # listing the tools needs only the schemas.
 SSP=/usr/share/sonora/ssp/v1
@@ -62,6 +71,7 @@ echo "$listed" | grep -q '"name":"agent_begin"' || bad "tools/list has no agent_
   grep -q '"command": "/usr/bin/sonora-agent-tools"' || bad "printed config names another binary"
 apt-get purge -y -qq sonora
 test ! -e "$LIM" || bad "limits file survived purge"
+test ! -e /usr/share/mime/packages/org.sonora.Sonora.xml || bad "mime package survived purge"
 test -d /home/tester || bad "purge touched /home/tester"
 id -nG tester | tr ' ' '\n' | grep -qx audio || bad "purge removed the group membership"
 exit "$fail"

@@ -15,7 +15,7 @@ Download `sonora_<version>_amd64.deb` from the release page, then:
     sudo apt install ./sonora_<version>_amd64.deb
 
 `apt` resolves the runtime dependencies. Afterwards "Sonora" appears in the
-application menu under Audio, and `sonora` runs from a terminal.
+application menu under Audio, and `sonora` runs from a terminal. Double-clicking a `.sonora` session in the file manager opens it (`sonora FILE.sonora` from a terminal); while Sonora is already running a second launch only says so.
 
 ## Option 2: the tarball and install.sh
 
