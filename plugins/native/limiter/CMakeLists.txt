@@ -21,3 +21,8 @@ if(TARGET sonora_native_format)
   target_link_libraries(test_native_limiter_host_load PRIVATE sonora_native_limiter sonora_native_format sonora_dsp)
   add_test(NAME native_limiter_host_load COMMAND test_native_limiter_host_load)
 endif()
+
+# AS Clip into AS Limiter: block-size invariance and no one-sample gain step.
+add_executable(test_native_clip_limiter_chain tests/test_clip_limiter_chain.cpp)
+target_link_libraries(test_native_clip_limiter_chain PRIVATE sonora_native_limiter sonora_native_clip sonora_dsp_measure)
+add_test(NAME native_clip_limiter_chain COMMAND test_native_clip_limiter_chain)
