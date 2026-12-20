@@ -69,11 +69,13 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     FIN_TOGGLE("low_cut", "Low cut", 1.0f),                                                         \
     FIN_PARAM("low_cut_hz", "Low cut frequency", Unit::Hertz, Taper::Log, 20.0f, 120.0f, 30.0f, "%.0f Hz")
 
-// ADR-0356 section 11, state version 3: a state without it is Classic (the
-// sound it was mixed with), a new instance Modern. Not automatable: a
-// switch is an explicit act of the operator, one undo step, never a lane.
+// ADR-0356 section 11, state version 3. Default Classic, not only
+// absent_value: a session stores insert values as port keys and a key it
+// lacks stays at the port default, so any other default would move an old
+// mix. Modern is chosen explicitly. Not automatable: a switch is an act of
+// the operator, one undo step, never a lane.
 #define FIN_ENGINE_PARAM \
-    {"engine", "Engine", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
+    {"engine", "Engine", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
      kEngineChoices, 2, 0.0f}
 
 const ParamInfo kMasterParams[kMasterCount] = {

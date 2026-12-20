@@ -126,7 +126,7 @@
       "key": "engine",
       "label": "Engine",
       "range": "Classic, Modern",
-      "default": "Modern (a session saved before it opens Classic)",
+      "default": "Classic (Modern is chosen explicitly)",
       "what": "Classic is the sound this plug-in had when your older mixes were made, kept frozen so they never change. Modern is where new role profiles arrive; today it still sounds exactly like Classic. Switching is one undo step.",
       "tips": "Leave older mixes on Classic."
     }

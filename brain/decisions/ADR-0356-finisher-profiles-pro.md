@@ -464,8 +464,14 @@ Finishers get one parameter appended after every existing one: `engine`
 `state_version` goes 2 -> **3**. Ids, URIs, UIDs and every earlier
 parameter index are unchanged.
 
-- A state with no `engine` (v1, v2) opens **Classic** (`absent_value` 0):
-  the mix sounds as it was made. A new instance is **Modern** (`def` 1).
+- `engine` defaults to **Classic** (`def` 0 and `absent_value` 0). A
+  session stores insert values as port keys (`model::ParamValue`) and a key
+  it lacks stays at the port default, so only a Classic default keeps an
+  old session, a paste, a preset or an undo of an old value list on the
+  sound it was mixed with; a state with no `engine` (v1, v2) opens Classic
+  too. Modern is chosen explicitly. Follow-up (S1): new inserts are created
+  with `engine` = Modern written explicitly by the insert-creation path;
+  until the Modern stages exist that changes no sound.
 - A v2 state saved again is written as v3 with `engine` = classic; it
   loads and renders bit-identical to the v2 state
   (`test_native_finisher_classic_state`, `_engine`).
@@ -481,6 +487,8 @@ parameter index are unchanged.
   `test_native_finisher_engine`'s placeholder-equivalence check holds that
   and fails on purpose the day the seed or a stage differs; it is then
   replaced by the Modern tests, never loosened.
+- A switch while playing glides like a profile change, even when set at
+  once (not a jump).
 - A switch is one parameter value, so its undo is one step (the states
   either side differ in `engine` alone). The undo entry itself is the
   editor's (UI slice S5); a switch is never automatic.

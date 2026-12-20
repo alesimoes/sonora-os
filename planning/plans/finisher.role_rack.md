@@ -34,7 +34,8 @@ Finisher:
   **Modern** mode and keeps the old behaviour as **Classic**: same plug-in
   id, URIs, UIDs and parameter ids (ADR-0011); new params appended; a
   state-stored `engine` = `classic` | `modern`; states saved before the
-  change open as Classic (absent value); new instances default to Modern;
+  change open as Classic (absent value and port default); new inserts are
+  created Modern explicitly (S1; ADR-0356 s.11, the port default is Classic);
   a visible Classic / Modern selector, switching is explicit and one undo
   step; Classic code and data are frozen copies (security/crash fixes
   only); a golden render test of the official session's settings for that
@@ -79,7 +80,9 @@ plug-ins change a lot.
   stored in state v3. `classic` = the DSP and profile data exactly as in
   build 0.0.1+20261220112838; `modern` (shown as **Modern**) = role profiles, paths, Learn, Glue.
   A state saved before the change (v1/v2, no `engine` slot) loads as
-  `classic` (`absent_value` = classic); a new instance defaults to `modern`.
+  `classic` (`absent_value` and port default = classic, because a session
+  key it lacks stays at the port default); a new insert is created `modern`
+  explicitly by the insert path (S1).
   A visible Classic / Modern selector switches an instance; switching is an
   explicit, undoable act (one undo step), never automatic.
 - URIs, UIDs and parameter ids never change (ADR-0011); new params only
@@ -407,7 +410,7 @@ A.7 Naming: no new name; profiles named descriptively in our words
 in ids, strings, data, docs. Plug-in ids/URIs/UIDs and param ids
 unchanged; new params appended.
 
-A.8 State: `state_version` 2 -> **3**, with the `engine` mode of section 00 (old state -> `classic`, new instance -> `v2`). New params (path macros: Body,
+A.8 State: `state_version` 2 -> **3**, with the `engine` mode of section 00 (old state or missing key -> `classic`, new insert -> `modern` set explicitly, S1). New params (path macros: Body,
 Bite, Smash, Space; `learn_*` bias slots, fixed size; `paths_on`) carry
 `absent_value`s that make a v2 state sound exactly as today (paths off,
 bias 0). Shipped profiles are immutable per version (`profile.version`);

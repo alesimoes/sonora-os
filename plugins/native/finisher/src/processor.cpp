@@ -135,7 +135,9 @@ protected:
     void on_param(std::uint32_t index, bool jump) noexcept SONORA_RT override {
         if (jump && (index == low_cut_index() || index == low_cut_index() + 1))
             low_cut_.reset(value(low_cut_index()) > 0.5f, value(low_cut_index() + 1));
-        if (!jump || (index != kProfile && index != kTarget && index != engine_index())) return;
+        // The engine is left out on purpose: a switch glides like a
+        // profile change (advance_profile), even when set at once.
+        if (!jump || (index != kProfile && index != kTarget)) return;
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
         morph_.reset(1.0);
