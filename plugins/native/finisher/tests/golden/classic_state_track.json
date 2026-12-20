@@ -1,0 +1,20 @@
+{
+  "processor": "org.sonora.finisher_track",
+  "state_version": 2,
+  "params": {
+    "bypass": 0.0,
+    "depth": 75.0,
+    "range": 3.0,
+    "speed": 2.0,
+    "low": 30.0,
+    "high": 16000.0,
+    "open": 40.0,
+    "dynamics": 70.0,
+    "match": 0.0,
+    "target": 0.0,
+    "profile": 2.0,
+    "level_match": 0.0,
+    "low_cut": 1.0,
+    "low_cut_hz": 45.0
+  }
+}

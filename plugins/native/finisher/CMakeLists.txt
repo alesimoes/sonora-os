@@ -8,29 +8,35 @@
 #          compiled in). The tips engine that reads the telemetry is in
 #          plugins/analyze (finisher_tips), where the interface may reach it;
 #   the SDK processor on top of both.
+#
+# Today's engine is the Classic one (plan finisher.role_rack, section 00):
+# its code (src/classic, include/sonora/finisher/classic) and its profile
+# data (data/classic, a copy, never shared with a later engine's files) are
+# frozen, edited only for security or crash fixes, so the mixes made with
+# it keep their sound. The headers' old paths forward to classic/.
 add_library(sonora_native_finisher_core STATIC
-  src/config.cpp
-  src/stages.cpp
-  src/ceiling.cpp
-  src/loudness_match.cpp
-  src/low_cut.cpp
-  src/core.cpp)
+  src/classic/config.cpp
+  src/classic/stages.cpp
+  src/classic/ceiling.cpp
+  src/classic/loudness_match.cpp
+  src/classic/low_cut.cpp
+  src/classic/core.cpp)
 target_include_directories(sonora_native_finisher_core PUBLIC include)
 target_link_libraries(sonora_native_finisher_core PUBLIC sonora_native_tonaltrim_core sonora_dsp)
 
-# data/*.json as byte arrays in a generated source; edited data re-runs CMake.
+# data/classic/*.json as byte arrays in a generated source; edited data re-runs CMake.
 function(_finisher_embed out_var path)
   file(READ ${path} _hex HEX)
   string(REGEX REPLACE "([0-9a-f][0-9a-f])" "0x\\1," _bytes "${_hex}")
   set(${out_var} "${_bytes}" PARENT_SCOPE)
   set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${path})
 endfunction()
-_finisher_embed(FINISHER_PROFILES_MASTER_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_master.json)
-_finisher_embed(FINISHER_PROFILES_TRACK_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_track.json)
-configure_file(src/embedded_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp @ONLY)
+_finisher_embed(FINISHER_PROFILES_MASTER_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/classic/profiles_master.json)
+_finisher_embed(FINISHER_PROFILES_TRACK_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/classic/profiles_track.json)
+configure_file(src/classic/embedded_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp @ONLY)
 
 add_library(sonora_native_finisher_data STATIC
-  src/profile.cpp
+  src/classic/profile.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp)
 target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
@@ -110,6 +116,28 @@ add_executable(test_native_finisher_target_file tests/test_target_file.cpp)
 target_include_directories(test_native_finisher_target_file PRIVATE ${_finisher_test_includes})
 target_link_libraries(test_native_finisher_target_file PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_target_file COMMAND test_native_finisher_target_file)
+
+# The Classic freeze (plan finisher.role_rack, section 00): every shipped
+# profile renders as the build before the freeze did, and its saved states
+# load as they did. The fixtures in tests/golden/ came from that build.
+foreach(_t classic_golden classic_state)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  target_compile_definitions(test_native_finisher_${_t} PRIVATE
+    FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden"
+    FINISHER_CLASSIC_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/classic_render.txt")
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
+# The Classic profiles are compiled from data/classic only, never from the
+# files a later engine reads.
+add_executable(test_native_finisher_classic_isolation tests/test_classic_isolation.cpp)
+target_include_directories(test_native_finisher_classic_isolation PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_classic_isolation PRIVATE sonora_native_finisher)
+target_compile_definitions(test_native_finisher_classic_isolation PRIVATE
+  FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME native_finisher_classic_isolation COMMAND test_native_finisher_classic_isolation)
 
 # The ADR-0011 3.5 CPU figure is a tool run by hand (wall clock); ctest only
 # keeps it building and running.

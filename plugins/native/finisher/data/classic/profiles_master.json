@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "scope": "master",
+  "profiles": [
+    {
+      "id": "balanced",
+      "name": {"en": "Balanced", "pt": "Equilibrado"},
+      "source": "Slope -1.00 dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence medium: modern-corpus target (pop and loud half of the corpus, +1.0 dB/oct owner correction), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not re-fitted (MP3 corpus); low end, side and compressor: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-14, -5, -1, 0.0, -1.0, -2.5, -3.2, -3.9, -7.5, -11.0]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -14, -12, -10, -9]},
+      "band_hz": [40, 16000],
+      "tonal": 0.8,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 6, "ratio": 2.0, "attack_ms": 30, "release_ms": 250, "max_gr_db": 3}
+    },
+    {
+      "id": "warm",
+      "name": {"en": "Warm", "pt": "Quente"},
+      "source": "Slope -2.20 dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence low: modern-corpus target (soul/jazz/blues, std 3.4 dB/oct: too wide to move, +1.0 dB/oct owner correction), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not re-fitted (MP3 corpus); low end, side and compressor: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-10, -2, 0.5, 0.0, -2.6, -6.4, -8.4, -10.3, -15.1, -19.8]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -22, -16, -14, -13, -12]},
+      "band_hz": [40, 16000],
+      "tonal": 0.85,
+      "air_max_db": 2,
+      "dynamics": {"threshold_db": 6, "ratio": 1.6, "attack_ms": 40, "release_ms": 300, "max_gr_db": 3}
+    },
+    {
+      "id": "bright",
+      "name": {"en": "Bright", "pt": "Brilhante"},
+      "source": "Slope -0.30 dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence medium: modern-corpus target (hip-hop, +1.0 dB/oct owner correction), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not re-fitted (MP3 corpus); low end, side and compressor: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-16, -7, -2, 0.0, -0.1, -0.1, -0.2, -0.2, -3.1, -5.9]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -12, -9, -7, -6]},
+      "band_hz": [40, 16000],
+      "tonal": 0.8,
+      "air_max_db": 4,
+      "dynamics": {"threshold_db": 6, "ratio": 2.2, "attack_ms": 30, "release_ms": 200, "max_gr_db": 3}
+    },
+    {
+      "id": "acoustic",
+      "name": {"en": "Acoustic", "pt": "Acústico"},
+      "source": "Slope -2.90 dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence low: modern-corpus target (folk, 6 LU quieter than the rest, +1.0 dB/oct owner correction), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not re-fitted (MP3 corpus); low end, side and compressor: ours",
+      "spectrum": {"hz": [50, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-12, -7, -2, 0.0, -3.5, -8.8, -11.4, -14.0, -19.5, -24.9]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -22, -14, -12, -11, -10]},
+      "band_hz": [50, 16000],
+      "tonal": 0.9,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 8, "ratio": 1.3, "attack_ms": 40, "release_ms": 350, "max_gr_db": 2}
+    },
+    {
+      "id": "electronic",
+      "name": {"en": "Electronic", "pt": "Eletrônico"},
+      "source": "Slope -0.60 dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence low: modern-corpus target (corpus 2.4-2.8 darker but mostly ambient, +1.0 dB/oct owner correction), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not re-fitted (MP3 corpus); low end, side and compressor: ours",
+      "spectrum": {"hz": [30, 40, 60, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-6, -2, 0.5, 0.0, -0.4, -1.1, -1.5, -1.8, -4.9, -8.1]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-36, -24, -11, -8, -6, -5]},
+      "band_hz": [30, 16000],
+      "tonal": 0.75,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 5, "ratio": 2.6, "attack_ms": 25, "release_ms": 180, "max_gr_db": 4}
+    },
+    {
+      "id": "rock",
+      "name": {"en": "Rock", "pt": "Rock"},
+      "source": "Slope -1.40 dB/oct re pink (100 Hz-10 kHz, 1/6-octave regression), confidence medium: modern-corpus target (rock, +1.0 dB/oct owner correction), brain/research/modern-master-spectral-targets.md section 6, ADR-0356 decision 8; contour split at 4 kHz after Pestana et al., AES 135 (2013) paper 8960; 8-16 kHz contour not re-fitted (MP3 corpus); low end, side and compressor: ours",
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-12, -3, 0, 0.0, -1.5, -3.8, -4.9, -6.1, -10.0, -13.9]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -13, -11, -9, -9]},
+      "band_hz": [40, 16000],
+      "tonal": 0.8,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 5, "ratio": 3.0, "attack_ms": 30, "release_ms": 220, "max_gr_db": 4}
+    }
+  ]
+}
