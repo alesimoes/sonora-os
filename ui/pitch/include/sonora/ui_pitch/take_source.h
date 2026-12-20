@@ -35,4 +35,8 @@ bool sounds_pitched(const std::vector<float>& mono, uint32_t rate, std::string& 
 // Whether an edit list sits beside this source (the badge).
 bool is_tuned_source(const std::string& session_dir, const std::string& source_path);
 
+// Name of the edit list beside a source, so a caller above ui/pitch need not
+// reach common/pitch for it.
+std::string edit_list_name(const std::string& source_path);
+
 }  // namespace sonora::ui_pitch
