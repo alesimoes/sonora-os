@@ -466,6 +466,7 @@ ADR-0007 DAG (finisher -> the native kernel libs is a new edge: listed in
 
 ### D. Delivery grouped by context
 
+- **PR0 Classic freeze** (S-1, refactor only, merged first; passes the section 00 gate).
 - **PR1 contracts**: ADR-0356 amendment + schema 2 + profile/path/learn
   headers + state v3 + fake + tests (S0), measurement report and SSP tool
   schemas (S0b).
@@ -481,7 +482,8 @@ ADR-0007 DAG (finisher -> the native kernel libs is a new edge: listed in
 
 | Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
-| S0 contract: Classic freeze (refactor-only commit moving today's code/data to `classic/`) + tests (a)(b)(c) first, then ADR-0356 amendment, `engine` mode param, profile schema 2, profile.h/json_reader/validation, path_factory.h, learn.h, params + state v3, fake, contract test | plugin-engineer | M | high (contract, shared finisher used by all sessions) | opus | `feat/finisher-roles-contract` | origin/main | `plugins/native/finisher/include,data,tests`, ADR-0356 |
+| S-1 PR0 Classic freeze (refactor only, own PR per code-structure rule): tests (a)(b)(c) first, then move today's code/data verbatim to `classic/`; no behaviour change | refactor-engineer | M | high (shared Finisher, every session) | opus | `refactor/finisher-classic-freeze` | origin/main | `plugins/native/finisher/src/classic`, `data/classic`, tests |
+| S0 contract (after PR0): ADR-0356 amendment, `engine` mode param, profile schema 2, profile.h/json_reader/validation, path_factory.h, learn.h, params + state v3, fake, contract test | plugin-engineer | M | high (contract, shared finisher used by all sessions) | opus | `feat/finisher-roles-contract` | origin/main | `plugins/native/finisher/include,data,tests`, ADR-0356 |
 | S1 path runner, macros, latency alignment, native path factory, bench | dsp-engineer | L | high (shared Finisher core, RT; v2 sessions must not change) | opus | `feat/finisher-roles/s1-paths` | PR1 | `src/paths.cpp`, `src/macros.cpp`, `src/path_factory_native.cpp` |
 | S2 role profiles from the session + extractor tool | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s2-profiles` | PR1 | `data/profiles_*.json`, `tools/session-to-profile.py` |
 | S3 Learn as adapter (layer 1 report -> bias, one undo) | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s3-learn` | PR2a | `src/learn.cpp` |
