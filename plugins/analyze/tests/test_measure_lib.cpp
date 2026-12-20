@@ -90,8 +90,11 @@ void stereo_relations() {
 
     const auto mono = measure_ok(mt::request(n, 1, kRate, "mono"), "mono");
     check(near(mono.stereo.correlation, 1.0, 1e-9) && mono.stereo.side_mid_db <= -90.0, "mono reads as no side");
-    check(near(mono.loudness.integrated_lufs, same.loudness.integrated_lufs - 3.01, 0.1),
-          "mono: one channel is 3 LU under the dual-mono pair");
+    // Mono is measured as dual-mono, so a mono strip and its stereo copy read
+    // alike: compare mono against stereo shows no false 3 dB, and level re mix
+    // of a mono raw is not 3 LU low.
+    check(near(mono.loudness.integrated_lufs, same.loudness.integrated_lufs, 0.05),
+          "mono reads as its dual-mono stereo copy");
 }
 
 void sections() {
@@ -141,7 +144,7 @@ void refusals() {
     check(!measurer.measure(mt::request(bad, 2, kRate, "x"), r, error), "Inf refused");
     const std::vector<float> three(3 * 48000, 0.1f);
     check(!measurer.measure(mt::request(three, 3, kRate, "x"), r, error), "3 channels refused");
-    const std::vector<float> tiny(2 * 100, 0.1f);
+    const std::vector<float> tiny(2 * 100, 0.1f);   // 100 frames
     check(!measurer.measure(mt::request(tiny, 2, kRate, "x"), r, error), "section too short for a spectrum refused");
 }
 
@@ -214,29 +217,55 @@ void compare_with_a_known_boost() {
           "compare: empty label refused");
 }
 
-void cut_here_is_never_boosted() {
-    // B is A through a steep high-pass: the low bands of B are empty, A has
-    // energy there, so the "gain that moves B to A" would be a huge boost.
+bool failed_at(const m::CompareVerdict& v, const std::string& what) {
+    for (const std::string& f : v.failures)
+        if (f.rfind(what, 0) == 0) return true;
+    return false;
+}
+
+// cut_here follows the reference A in compare, judge and tone alike.
+void cut_here_follows_the_reference() {
     const auto n = mt::pink(mt::noise_seconds(), kRate, 31, 0.1);
     auto hp = n;
     for (int k = 0; k < 4; ++k) hp = mt::through(hp, mt::Biquad::highpass(kRate, 4000.0, 0.707));
+    const auto full = mt::interleave(n, n), high = mt::interleave(hp, hp);
+    m::SpectralMeasurer measurer;
+    m::MeasureReport r;
+    m::CompareVerdict v;
+    std::string error;
+
+    // A has lows, B was high-passed: B's low bands are empty (the schema
+    // forbids a boost there), but B lacks what A has, so the band is judged
+    // and fails, and the tone band is not cut_here (A's sub has energy).
+    check(measurer.compare_judged(mt::request(full, 2, kRate, "a"), mt::request(high, 2, kRate, "b"), r, v, error),
+          "highpassed B: runs");
+    mt::valid(r, "highpassed B");
+    check(r.bands[6].cut_here && r.bands[6].gain_db <= 0.0, "highpassed B: report holds the schema's no-boost rule");
+    check(!r.tone[0].cut_here, "highpassed B: A's sub band has energy, not cut_here");
+    check(!v.pass && failed_at(v, "band 40.0 Hz"), "highpassed B: the empty lows FAIL per band");
+
+    // A is empty in the lows, B has energy: nothing is asked of B there.
+    check(measurer.compare_judged(mt::request(high, 2, kRate, "a"), mt::request(full, 2, kRate, "b"), r, v, error),
+          "empty A: runs");
+    mt::valid(r, "empty A");
+    check(!r.bands[6].cut_here, "empty A: B has energy there");
+    check(r.bands[6].gain_db <= 0.0, "empty A: never a boost, A holds no energy");
+    check(!failed_at(v, "band 40.0 Hz"), "empty A: the band is skipped even though B has energy");
+    check(r.tone[0].cut_here && r.tone[0].delta_db <= 0.0, "empty A: tone cut_here, no boost");
+}
+
+void short_sections_are_refused() {
+    const auto s = mt::sine(3.0, kRate, 440.0, 0.5);
+    const auto x = mt::interleave(s, s);
     m::SpectralMeasurer measurer;
     m::MeasureReport r;
     std::string error;
-    check(measurer.compare(mt::request(mt::interleave(n, n), 2, kRate, "a"),
-                           mt::request(mt::interleave(hp, hp), 2, kRate, "b"), r, error),
-          "highpass compare");
-    mt::valid(r, "highpass compare");
-    check(r.bands[6].cut_here, "high-passed B: low band is cut_here");
-    check(r.bands[6].gain_db <= 0.0, "cut_here: never a boost");
-    check(r.tone[0].cut_here == false, "A's sub band has energy: not cut_here (A is the reference)");
-    // The other way round, A is the empty one: its low broad bands are cut_here.
-    m::MeasureReport back;
-    check(measurer.compare(mt::request(mt::interleave(hp, hp), 2, kRate, "a"),
-                           mt::request(mt::interleave(n, n), 2, kRate, "b"), back, error),
-          "reverse compare");
-    mt::valid(back, "reverse compare");
-    check(back.tone[0].cut_here && back.tone[0].delta_db <= 0.0, "empty reference band: tone cut_here, no boost");
+    check(!measurer.measure(mt::request(x, 2, kRate, "x", {{1.0, 1.2}}), r, error) &&
+              error.find("shorter than 16384") != std::string::npos,
+          "0.2 s section refused with its reason");
+    check(!measurer.measure(mt::request(x, 2, kRate, "x", {{0.0, 1.0}, {2.0, 2.1}}), r, error),
+          "one short section among long ones refused");
+    check(measurer.measure(mt::request(x, 2, kRate, "x", {{1.0, 1.5}}), r, error), "0.5 s section measures");
 }
 
 }  // namespace
@@ -250,7 +279,8 @@ int main() {
     silence_is_finite();
     crest400_takes_the_louder_half();
     compare_with_a_known_boost();
-    cut_here_is_never_boosted();
+    cut_here_follows_the_reference();
+    short_sections_are_refused();
     if (mt::failures()) {
         std::fprintf(stderr, "%d check(s) failed\n", mt::failures());
         return 1;

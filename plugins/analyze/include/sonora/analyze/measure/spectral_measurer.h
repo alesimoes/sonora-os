@@ -30,6 +30,10 @@ public:
     // their integrated LUFS (matched gain). The report is B's: its bands
     // carry B's level, A's as target and A minus B as gain (never a boost
     // in a band B leaves empty); tone is B minus A at equal power.
+    // Emptiness (cut_here) of the tone bands, the gain clamp and the verdict
+    // all follow the reference A: a band is scored where A has energy, from
+    // the levels (not from the schema-clamped gain), so a B high-passed under
+    // an A with lows fails there. Every section must hold 16384 frames.
     bool compare(const MeasureRequest& a, const MeasureRequest& b, MeasureReport& out,
                  std::string& error) override;
 

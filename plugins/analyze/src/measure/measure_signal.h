@@ -19,7 +19,6 @@ struct Segment {
 
 struct PreparedSignal {
     int sample_rate = 0;
-    int channels = 2;   // of the source; the loudness meter reads a mono file as one channel (BS.1770)
     std::vector<Segment> segments;
     std::vector<SectionRecord> records;   // what the report's `sections` holds
 };

@@ -77,14 +77,14 @@ double crest400(const PreparedSignal& signal) {
 
 bool run_meter(const PreparedSignal& signal, SignalStats& out, std::string& error) {
     dsp::LoudnessMeter meter;
-    if (!meter.prepare(signal.sample_rate, static_cast<std::uint32_t>(signal.channels))) {
+    if (!meter.prepare(signal.sample_rate, 2)) {
         error = "loudness: unsupported sample rate";
         return false;
     }
     for (const Segment& s : signal.segments) {
         for (std::size_t at = 0; at < s.l.size(); at += kMeterChunk) {
             const std::size_t n = std::min(kMeterChunk, s.l.size() - at);
-            const float* ch[2] = {s.l.data() + at, s.r.data() + at};   // a mono meter reads ch[0] only
+            const float* ch[2] = {s.l.data() + at, s.r.data() + at};   // mono is fed as dual-mono: a mono strip sits centred in a stereo mix
             meter.process(ch, static_cast<std::uint32_t>(n));
         }
     }

@@ -3,8 +3,8 @@
 // The Welch spectrum on the report's 1/6-octave grid and the per-band
 // stereo sums (plan finisher.role_rack A1; research note, section 1): Hann
 // window, 50 % overlap, mean of the L and R power, integrated over the 58
-// bands. The frame is 16384 points (plan 11b) and shrinks to the largest
-// power of two the section holds, so a short Learn region still measures.
+// bands. The frame is 16384 points (plan 11b); a section shorter than one
+// frame is refused.
 #pragma once
 
 #include <array>
@@ -29,8 +29,7 @@ struct SpectrumStats {
     long long frames = 0;   // Welch frames averaged; 0 = no section was long enough
 };
 
-constexpr int kWelchSize = 16384;
-constexpr int kWelchMin = 256;
+constexpr int kWelchSize = 16384;   // every section must hold at least one frame
 
 bool compute_spectrum(const PreparedSignal& signal, SpectrumStats& out, std::string& error);
 

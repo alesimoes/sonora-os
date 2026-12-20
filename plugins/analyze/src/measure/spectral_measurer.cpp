@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/analyze/measure/spectral_measurer.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 
@@ -36,11 +37,15 @@ CompareVerdict judge(const MeasureReport& a, const MeasureReport& b, const Measu
         note(v, (n + " side_mid_db").c_str(),
              b.stereo.bands[i].side_mid_db - a.stereo.bands[i].side_mid_db, t.side_mid_db);
     }
-    for (const Band& band : cmp.bands) {
-        if (band.cut_here) continue;   // an empty band is judged by being cut, not matched
+    // Scored where the reference A has energy, from the levels themselves:
+    // the report's gain_db of a band B leaves empty is held at <= 0 by the
+    // schema, and must not hide that B lacks what A has. A band A leaves
+    // empty is skipped even if B has energy there.
+    for (std::size_t i = 0; i < a.bands.size(); ++i) {
+        if (a.bands[i].cut_here) continue;
         char name[48];
-        std::snprintf(name, sizeof name, "band %.1f Hz", band.center_hz);
-        note(v, name, band.gain_db, t.band_db);
+        std::snprintf(name, sizeof name, "band %.1f Hz", a.bands[i].center_hz);
+        note(v, name, a.bands[i].level_db - b.bands[i].level_db, t.band_db);
     }
     for (const ToneBand& tb : cmp.tone) note(v, ("tone " + tb.name).c_str(), tb.delta_db, t.tone_band_db);
     return v;
@@ -96,7 +101,13 @@ bool SpectralMeasurer::compare_judged(const MeasureRequest& a, const MeasureRequ
     cmp.source = a.source + " vs " + b.source;
     const auto la = detail::levels_db(ra);
     std::array<double, kGridBands> gain{};
-    for (int i = 0; i < kGridBands; ++i) gain[i] = la[i] - cmp.bands[i].level_db;
+    // cut_here follows the reference A, as the tone bands do: where A holds
+    // no energy B is never asked to gain (the schema also holds the gain at
+    // <= 0 wherever B is empty).
+    for (int i = 0; i < kGridBands; ++i) {
+        gain[i] = la[i] - cmp.bands[i].level_db;
+        if (rep_a.bands[i].cut_here) gain[i] = std::min(gain[i], 0.0);
+    }
     detail::set_band_gains(cmp, gain);
     detail::set_tone(cmp, ra.spectrum, rb.spectrum, false);
     verdict = judge(rep_a, rep_b, cmp);

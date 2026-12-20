@@ -104,19 +104,20 @@ void add_frame(const Segment& s, std::size_t at, Frame& f, SpectrumStats& acc) {
         for (const Weight& w : f.map[i]) acc.band_power[i] += p[w.bin] * w.w;
 }
 
-int frame_size_for(std::size_t frames) {
-    int n = kWelchSize;
-    while (n > kWelchMin && static_cast<std::size_t>(n) > frames) n /= 2;
-    return static_cast<std::size_t>(n) <= frames ? n : 0;
-}
-
 }  // namespace
 
 bool compute_spectrum(const PreparedSignal& signal, SpectrumStats& out, std::string& error) {
     SpectrumStats acc;
     for (const Segment& s : signal.segments) {
-        const int n = frame_size_for(s.l.size());
-        if (n == 0) continue;
+        const int n = kWelchSize;
+        // A shorter frame would measure the low bands with a few bins of a
+        // 256-point window: a number that looks like a measurement and is
+        // not. Refused, not shrunk.
+        if (s.l.size() < static_cast<std::size_t>(n)) {
+            error = "section: shorter than " + std::to_string(n) +
+                    " frames (the spectrum needs a full frame, 0.34 s at 48 kHz)";
+            return false;
+        }
         Frame f;
         if (!make_frame(n, signal.sample_rate, f)) {
             error = "spectrum: cannot prepare the transform";
