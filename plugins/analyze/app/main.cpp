@@ -36,6 +36,8 @@
 //                  (app/cmd_guitar_rebuild.cpp; ADR-0379)
 //   sonora-analyze guitar-layer analyze|render <bus.wav> ...
 //                  (app/cmd_guitar_layer.cpp; ADR-0381)
+//   sonora-analyze measure FILE | compare A B | role-profile --role ID --raw R --finished F --mix M
+//                  (app/cmd_measure.cpp, cmd_compare.cpp, cmd_role_profile.cpp; plan finisher.role_rack A1)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -245,6 +247,9 @@ const Command kCommands[] = {
     {"sync-tracks", sonora::analyze::app::run_sync_tracks_command},
     {"guitar-rebuild", sonora::analyze::app::run_guitar_rebuild_command},
     {"guitar-layer", sonora::analyze::app::run_guitar_layer_command},
+    {"measure", sonora::analyze::app::run_measure_command},
+    {"compare", sonora::analyze::app::run_compare_command},
+    {"role-profile", sonora::analyze::app::run_role_profile_command},
 };
 
 }  // namespace
