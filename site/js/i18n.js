@@ -460,7 +460,7 @@ window.SONORA_PT = {
 "k458": "Checksums para verificar os arquivos",
 "k459": "Baixar",
 "k460": "Os passos de instalação estão em docs/install-desktop.md na árvore de código.",
-"k461": "Esta prévia foi compilada em 2026-12-13 (commit f1b0e6e77). O restante deste site descreve a árvore de código mais nova, então o AS Sub, o AS Clip, o AS Bass Mono, o AS Stereo Lock e mudanças posteriores ainda não estão neste download; existe um pacote mais novo, mas ele não foi publicado.",
+"k461": "Esta prévia foi compilada em 2026-12-20 (commit 97d68a362) na máquina do dono, não pelo CI, e traz todos os 39 processadores, exceto o Tonal Trim e o Tone Match de bateria. Não tem assinatura; os checksums estão em SHA256SUMS.",
 "k462": "Um programa de instalação: plugins VST3, o Stick Writer (grava a imagem em um pen-drive) e uma prévia opcional em WSL. Não instala o gravador.",
 "k463": "Instalador",
 "k464": "Em breve",
