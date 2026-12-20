@@ -1,7 +1,7 @@
-# Plan: finisher.role_rack - AS Role Finisher: the mix's per-role bus know-how as one plug-in per strip
+# Plan: finisher.role_rack - Role profiles with parallel paths in the existing AS Track Finisher (no new plug-in)
 
 Status: draft
-Written by: architect (2026-12-20)   Dispatched by: lead   Architect sign-off: pending (draft; approve after the coordinator confirms ADR-0384)
+Written by: architect (2026-12-20)   Dispatched by: lead   Architect sign-off: pending (draft; approve after the coordinator confirms the ADR-0356 amendment; was ADR-0384)
 
 Owner order (2026-12-20, pt-BR, paraphrased): every bus split and every
 treatment the finished song used (sub, compression, reverb, parallel paths
@@ -24,235 +24,337 @@ Inputs:
   reconfiguration only, naming), ADR-0382 (AS Bass Mono), ADR-0383 (AS Stereo
   Lock), ADR-0007 (module DAG, ctest labels), ADR-0061 (micro build gate).
 
+## 00. NON-NEGOTIABLE: the owner's current mix must not change (owner, 2026-12-20)
+
+Owner (gist): keep a previous version so the mix we have is not lost; it
+can be "AS Track Finisher v2"; the current session must not be lost if the
+plug-ins change a lot.
+
+- Protected session: `/mnt/dados/gravacoes/uofend-oficial/uofend-oficial.sonora`
+  (frozen copy: `Session File Backups/uofend-oficial_CONGELADA_2026-12-20_antes-do-finisher-v2.sonora`).
+  It uses AS Track Finisher (2 inserts, Guit RIF L/R), the Main chain and
+  many native plug-ins: it must sound the same after every change here.
+- **One plug-in id and one state, two modes.** A versioned mode param
+  `engine` (`classic` | `v2`) appended to both Finisher descriptors and
+  stored in state v3. `classic` = the DSP and profile data exactly as in
+  build 0.0.1+20261220112838; `v2` = role profiles, paths, Learn, Glue.
+  A state saved before the change (v1/v2, no `engine` slot) loads as
+  `classic` (`absent_value` = classic); a new instance defaults to `v2`.
+  A visible Classic / v2 selector switches an instance; switching is an
+  explicit, undoable act (one undo step), never automatic.
+- URIs, UIDs and parameter ids never change (ADR-0011); new params only
+  appended.
+- **Classic is frozen**: its code moves verbatim into
+  `plugins/native/finisher/src/classic/` (and `include/.../finisher/classic/`)
+  in a refactor-only commit first (no feature in the same commit), edited
+  afterwards only for security/crash fixes; its profile data is a **copy**
+  (`data/classic/profiles_track.json`, `profiles_master.json`), never
+  shared with the v2 files. v2 lives in its own files.
+- Tests written FIRST (RT-bug style, before any v2 code, in PR1):
+  (a) `native_finisher_classic_golden`: the protected session's Track
+  Finisher and Finisher settings (extracted into a fixture) rendered on a
+  deterministic signal with today's build -> golden; after the change
+  residual <= 1e-6 abs (0.01 dB level);
+  (b) `native_finisher_state_migration`: state blobs saved by today's build
+  (v1 and v2 fixtures committed) load as `classic` with every param equal,
+  and save/reload as v3;
+  (c) `native_finisher_classic_isolation`: a v2 profile data edit (test
+  writes a modified v2 table) leaves Classic output bit-identical.
+- **Merge gate for every PR of this plan** (run by the tester, output in
+  the PR; the PR does not merge without it): render the official session
+  offline (staged copy, via `measure.render`/`bounce.mix` on a copy, never
+  the original file) with the new build and compare with
+  `Bounced Files/...-03m33s802_11` using `sonora-analyze compare` (or the
+  scratch scripts until PR2a lands): 1/6-octave spectrum per band
+  <= 0.1 dB (bands > 16 kHz excluded: MP3 codec), LUFS +-0.05 LU, LRA
+  +-0.1 LU, TP +-0.1 dB. Stricter, preferred: a WAV bounce of the same
+  range by today's build as the baseline, compared at <= 1e-6 / 0.01 dB.
+  Outside tolerance = the PR does not merge.
+
+## 0. GOAL and end-to-end acceptance (owner, 2026-12-20; overrides everything below)
+
+Owner (verbatim): "O goal dessa tarefa é pegar o backup cru da gravação do
+uofend jogar em uma nova sessão na pasta gravações só com as tracks e com
+isso chegar no resultado que chegamos agora só usando os plugins e sem
+vários eqs, vários buses..."
+
+The task is done when this test passes, not when the slices merge:
+
+1. **Raw material**: `/home/alexandre/uofend-sonora-os-0547_sessao-original_backup-2026-12-16.zip`,
+   read-only, extracted to a scratch dir. The original session folder
+   `/home/alexandre/Sessions/uofend-sonora-os -0547/` is never opened for
+   writing, never used as output.
+2. **New session** `/mnt/dados/gravacoes/uofend-rack/` (fails if it exists;
+   suffix `-2`, `-3`... for reruns): only the raw audio tracks as plain
+   tracks, the same regions/edits as the backup (see 6), no inserts, no
+   sends, no EQ/compressor chains. Buses: Main, plus **one** shared `Sala`
+   return (section A.4 keeps it; one AS Reverb on it, from the `room`
+   recipe, is the only non-rack plug-in, and the only send per strip is the
+   recipe's room send). Bus-roles (`drum_bus`, `guitar_bus`, `vocal_bus`)
+   need a summing bus each: at most 3 group buses + Sala; strict minimum
+   recorded in the count below.
+3. **Processing**: only AS Track Finisher instances, one per kept strip,
+   one per group bus, `mix_bus` on Main; role chosen per strip; Learn run
+   once per instance over the whole song (or the region the tool picks);
+   then nothing hand-tuned. Any manual touch is listed in the result.
+4. **Acceptance** - bounce of `uofend-rack` (same range 00:04.465-03:33.802)
+   versus the hand-made bounce
+   `/mnt/dados/gravacoes/uofend-oficial/Bounced Files/uofend-sonora-os -0547 Bounce 00m04s465-03m33s802_11.mp3`
+   (MP3: comparison done on both decoded to 48 k float; the MP3's codec
+   loss above ~16 kHz is excluded: bands > 16 kHz not scored). The
+   official session is the structural reference. Measured with layer 1
+   (`sonora-analyze compare`), tolerances (defaults; tightened by the
+   researcher's role-profile file, never loosened without the owner):
+   | Measure | Tolerance |
+   |---|---|
+   | 1/6-octave spectrum (LUFS-normalised), 40 Hz-16 kHz | mean abs distance <= 1.5 dB; no band > 3 dB |
+   | Integrated LUFS | +-0.5 LU |
+   | LRA | +-1.0 LU |
+   | True peak | <= -1.0 dBTP and within +-0.5 dB of the hand bounce |
+   | Per-section loudness (intro, verses, choruses, slow part 100.5-129.5 s, end) | each +-1.0 LU |
+   | Mono-sum loss (per band <150, 150-400, 0.4-2k, 2-8k, >8k) | each +-1.0 dB |
+   | L/R balance per band | each +-0.5 dB |
+   | Crest (whole and per section) | +-1.0 dB |
+   **Simplification metric** (reported, not graded): hand-made 39 tracks,
+   22 buses, 169 inserts, N sends, 1,150 regions vs rack session counts
+   (target: tracks = kept raw tracks, buses <= 5 incl. Main, inserts =
+   one per strip/bus + 1 reverb, sends <= one per strip).
+   **Final word: the owner's listening.** Passing the numbers is reported
+   as "within tolerance", never "same" or "perfect".
+5. **Role assignment**: by default the tool assigns from the track name
+   and group (`CX*` -> snare/snare layer, `BMB*` -> kick, `T1-3` -> toms,
+   `CH` -> hats, `OVERS` -> overheads, `Baixo*` -> bass, `Gtr Base*` ->
+   guitar_base, `*RIF*`/`Rif` -> guitar_double, `Solo` -> guitar_lead,
+   `Clean` -> guitar_clean, `Voz` -> vocal_lead, `Voz Harm*`, `Voz 2/4/6`
+   -> vocal_backs, `Voz3/voz5` -> vocal_texture, `Teclado*` -> keys) from a
+   mapping file `roles.json` the tool writes first; analysis (layer 1
+   spectral class) only flags a name it does not know or a mismatch; the
+   owner may edit `roles.json` and rerun. No silent guess: an unmapped
+   track stops the tool with its name.
+6. **What the plug-in alone cannot reproduce, and how it is handled**:
+   | Part of the hand mix | Handling |
+   |---|---|
+   | Region edits, comping, fades, clip gain (owner's edit work) | Not a mix job: copied as they are from the backup's edit (the tool keeps the playlists). If the backup predates those edits, the gap is listed and the edited session's regions are copied instead (read-only) - owner decides which, default: the official session's regions |
+   | Muted tracks (Guit R/L/R2/L2, BaixoM, Caixa Estalo path) and reference strips (guia, Mix) | Not imported (muted) / path disabled by default; counted in the metric |
+   | Fader and plug-in automation rides (Voz 5 lanes, Gtr Base Match 10 lanes, riffs, drums) | Recipes do not carry rides. The tool copies the **volume** lanes as they are (performance, not processing; they stay manual); plug-in-parameter lanes are dropped and their effect is measured in the per-section loudness. If a section fails by > 1 LU, the first fix is a rack macro lane (Amount/Body) written by the agent, recorded as a manual touch |
+   | Static fader balance between strips | Not copied: comes from each recipe's level-re-mix target and Learn. This is the main risk to the LUFS/per-section numbers |
+   | Pans | Copied (arrangement, not processing) |
+   | Track-specific resonance notches (Q 16-18) | Dropped by design (A.1); their absence shows in the spectrum score, listed per band |
+   | Snare layer tracks CX/CXVerb/CX.dup2 | Imported as tracks with `snare` role, Layer paths per A.5 catalogue |
+7. **Slice G4 - acceptance session builder** (`tools/build-rack-session`,
+   via the agent/apply path of 11b layer 3, never by writing the session
+   file by hand): unzip backup to scratch -> create the session -> import
+   raw tracks, regions, pans, volume lanes -> write `roles.json` -> insert
+   the racks (`finisher.apply` with Learn) -> create Sala + room sends ->
+   bounce -> run `sonora-analyze compare` against the hand bounce ->
+   print the table of 4 and the simplification counts. Agent: tester with
+   plugin-engineer; **L / med / sonnet** (writes only a new session folder;
+   a mistake breaks this test, not Sonora). Starts after PR2 and PR4 (needs
+   `finisher.apply`, `render.*`); until PR4, a fallback through existing
+   `insert.add` / `insert.set_params` / `send.add` / `bounce.mix` tools is
+   allowed. Its output goes in PR2's description when available, and the
+   owner's listening is requested by the coordinator with the bounce path.
+
 ## 1. Goal and user experience  (architect)
 
-The user drops **AS Role Finisher** on a raw strip (track or bus), picks the
-role (Snare, Kick, Toms, Hats, Overheads, Drum Bus, Bass, Guitar Base,
-Guitar Double, Guitar Lead, Guitar Clean, Vocal Lead, Vocal Texture, Vocal
-Backs, Keys, Mix Bus), presses **Learn** while the song plays (or on a
-selected region, offline), and hears the finished role: the same parallel
-paths the hand mix built with buses (body / presence / sub / punch / grit /
-smash / verb), already balanced, with a handful of macros (Amount, Body,
-Bite, Smash, Space, Width, Output) and level match on by default.
+Owner correction (2026-12-20, verbatim): "nós já temos o plugin que é o AS
+Track Finisher, não crie novos plugins repetidos que fazem quase a mesma
+coisa, vamos trabalhar no que temos". **No new plug-in.** The roles become
+profiles of the existing **AS Track Finisher** (`plugins/native/finisher`,
+track variant, `org.sonora.finisher_track`); the Main chain becomes what
+the existing **AS Finisher** (Master) can do within ADR-0356 plus a small
+explicit amendment.
 
-Flows:
-1. Insert -> role chosen -> sound is the recipe as made for this song
-   ("as mixed"), level-matched.
-2. Learn (8-30 s of material, non-RT) -> the recipe's broad EQ, input gain,
-   thresholds and gate are biased toward the role target from the raw
-   track's measurement (spectral shape, level, crest, width). The result is
-   shown as a short "what I moved" list (like the Mix Assistant's applied
-   report).
-3. Macros trim the result; every macro is automatable; role is not.
-4. Space: each role has an internal short space only where the hand mix had
-   one on the strip's own path (snare verb, drum smash verb, solo echo);
-   the shared room ("Sala") is a **send**, never internal (see A.4).
-5. Session level, optional (second feature, PR3): **Mix Template** builds the
-   shared room return, puts one Role Finisher per strip by name/group
-   heuristics, sets the sends and the Mix Bus role on Main, as ONE undo
-   step through the Mix Assistant apply path.
+The user drops AS Track Finisher on a raw strip, picks the profile (new
+role profiles: Snare, Kick, Toms, Hats, Overheads, Drum Bus, Bass, Guitar
+Base, Guitar Riff, Guitar Lead, Guitar Clean, Vocal Lead, Vocal Texture,
+Vocal Backs, Vocal Bus, Guitar Bus, Keys, next to today's seven), runs
+**Learn** once, and hears the finished role: the existing spectral finish
+plus the parallel paths the hand mix built with buses (body / presence /
+sub / punch / grit / smash / verb) as new stages inside the plug-in, with
+level match on. On Main, AS Finisher with a profile and its (amended) glue
+stage. A shared Sala return stays the one reverb outside.
 
 Out of scope: copying any proprietary preset or any artist's or brand's
-settings; reproducing the song's automation (performance, not recipe); the
-song's narrow resonance notches (Q 16-18, -10..-21 dB on Voz, Guit, Gtr
-Sub...) as fixed values: they belong to those recordings; the Learn stage
-finds the new track's own resonances or leaves them alone. Stem separation;
-mastering (AS Finisher keeps that job).
+settings; the song's automation (performance); the song's narrow
+resonance notches (Q 16-18) as fixed values; stem separation.
 
-Acceptance: section 7/8 measurements; nothing is called "perfect" or "done
-as the owner's sound" until the owner has listened (section 8, E3).
+### A0. Audit: what AS Track Finisher already does (2026-12-20, main)
 
-### A. Architecture decision (ADR-0384, travels with the contract PR)
+| Area | Today |
+|---|---|
+| Profiles | track: vocal, guitar_electric, guitar_acoustic, bass, drums, keys, strings (`data/profiles_track.json`, schema 1: spectrum target points, band limits, tonal, air_max_db, dynamics {threshold, ratio, attack, release, max_gr}); master: balanced, warm, bright, acoustic, electronic, rock |
+| Stages | Tonal Trim's blocks (fixed hop grid, 24 ERB bands, decider, linear-phase FIR) as a feed-forward spectral finish; WidthStage, AirStage, BalanceStage (Master: Mid/Side; Track: one curve); Dynamics (gentle compressor); loudness match (`level_match`, ADR-0356 s.4); true-peak ceiling `ceiling_dbtp` (s.5); Low Cut on by default (s.10); no boost under 60 Hz anywhere (s.9) |
+| Params | depth, range, speed, low, high, open, dynamics, match, target (Profile or a loaded File), profile, level_match, low_cut, low_cut_hz, ceiling |
+| State | `state_version` 2 (ADR-0356 s.3; `absent_value` carries old sessions) |
+| CPU | class C (ADR-0011 3.5), p99.9 53 us/instance stereo (quality.json, 2026-11-29) |
+| Tests | finisher suite: contract, determinism, dynamics, level, low cut, nonfinite, open, profile distinction/slopes/validation, rt, spectral, stereo, sub guard, target file; finisher_track golden suite |
+| Editor | Finisher faceplate with Profile selector (editor_tests) |
 
-Options weighed (cost later, not elegance):
+What the hand mix did that it does not (the gap):
+1. **Parallel paths** with their own processing and level (sub, body,
+   presence, punch, grit, smash, snare verb): none today; the Finisher is
+   one serial chain.
+2. **Character processing**: saturation (Saturator, Neural Tube, Tube),
+   transient shaping, FET/opto/hard compression (ratios 4-12 with makeup
+   +8..+17 on the smash/verb paths), gate, de-esser, limiter-as-shaper on
+   the snare, multiband sub control, Bass Mono, short room/plate reverbs,
+   echo. Today: one gentle compressor (max_gr 3-5 dB).
+3. **Per-piece drum roles** (kick, snare, toms, hats, overheads, drum bus):
+   today one `drums` profile.
+4. **Boosts under 60 Hz**: bass bus 44 Hz +12, Main 42.5 Hz +8.3, kick
+   62 Hz +2. ADR-0356 s.9 forbids any boost under 60 Hz. See A.9.
+5. **Level re mix** (each role's balance in the mix): today level match
+   keeps in = out; a role's target level re mix is new (an optional output
+   trim from the profile, off when level match is on).
+6. **Main polish** (tape, bus compressor 60 % mix, clip into limiter,
+   stacked EQs): AS Finisher Master is "rumble and headroom, never polish"
+   (s.9 consequence). See A.9.
 
-1. **One native plug-in, role-selected, data-defined recipe graph**
-   (recommended core). A recipe is data: parallel paths, each a chain of
-   existing native processors (EQ, Compressor, FET, Opto, Saturator, Neural
-   Tube, Tube, Transient, Gate, Multiband, Bass Mono, Stereo Lock, Utility,
-   Reverb, Echo, De-esser, Limiter, Clip, Tape), path levels, macro
-   bindings, adaptation targets. The rack instantiates the existing
-   `sonora::native::*` processors (each is already a static library behind
-   the SDK `Processor` interface) at `prepare()`; nothing is reimplemented.
-   + Works on one strip, in any host (VST3/LV2), saves with the strip,
-     survives copy/paste between sessions; one PDC number per instance.
-   + Reuses tested kernels; the new code is the graph runner and the data.
-   - A strip sees only itself: no shared room, no summing of a stereo pair
-     before processing unless placed on the bus.
-2. **Session-level Mix Template only** (builds the buses, sends and
-   inserts in the session). + Exactly reproduces the hand topology.
-   - Not a plug-in (owner asked for a plug-in on a raw snare); does not
-     travel to other hosts; 20 buses per song is the clutter the owner
-     wants to remove; every new song re-tunes 169 inserts by hand.
-3. **Hybrid** (recommended): option 1 is the product; option 2 is a thin
-   session macro on top that only places Role Finishers, the shared room
-   return and its sends, and the Mix Bus role. **Chosen: 3, delivered as
-   option 1 first (PR2), template second (PR3).**
+### A. Architecture decision (ADR-0356 amendment, travels with the contract PR)
 
-Rejected also: ten separate plug-ins (one per role). Ten ids/UIDs/URIs,
-ten packaging entries, ten faceplates to keep in step, and a role change
-means a plug-in swap that loses state. One plug-in with a non-automatable
-role selector and factory presets named per role ("Snare", "Guitar Base")
-gives the same browser experience. Rejected: folding the roles into AS
-Track Finisher's profiles: Track Finisher is one serial chain with a
-spectral target (ADR-0356); parallel paths, saturation and internal spaces
-would turn its contract into this one and break its sessions' sound.
-Rejected: putting the song's Main chain into AS Finisher (Master) as a
-profile: ADR-0356 section 9 fixes the master as "rumble and headroom, never
-polish", and this chain is polish (42.5 Hz +8.3 dB, tape, bus compressor,
-stereo lock, clip into limiter). It becomes the `mix_bus` role of the rack.
+Options (cost later, not elegance):
+1. **Extend AS Track Finisher** (chosen, owner order): role profiles in the
+   existing profile data, parallel-path stages added to the Finisher core,
+   built from the existing native kernels (`sonora_native_compressor`,
+   `_saturator`, `_tubeneural`, `_transient`, `_gate`, `_deesser`,
+   `_multiband`, `_bass_mono`, `_reverb`, `_delay`, `_eq` libraries) behind
+   the SDK `Processor` interface, created at `prepare()`; Tonal Trim's
+   blocks stay the tonal stage and Learn's engine. + One plug-in id, one
+   editor, sessions and tests carry over. - The Finisher core grows; must
+   be split into files and kept within the CPU class.
+2. New plug-in "AS Track Finisher": **rejected by the owner** (duplicates
+   Track Finisher).
+3. Session-level Mix Template only (buses/sends/inserts): rejected as the
+   product (it rebuilds the 22-bus clutter the goal removes); kept only as
+   the thin acceptance-session builder of section 0 (G4) that places
+   Track Finishers, the Sala return and sends.
+Also rejected: a parallel recipe mechanism (separate JSON graph format):
+the recipe idea survives only as an **extension of `profiles_track.json`
+/ `profiles_master.json`** (schema 1 -> 2: a `paths` block per profile).
 
-A.1 Adapting vs reproducing. The values were tuned to these recordings.
-The recipe therefore holds two kinds of parameter: **fixed** (topology,
-ratios, attack/release, saturation drive, path EQ crossovers, verb
-character) and **relative** (EQ broad gains, input gain, compressor and
-gate thresholds, path send levels), each relative one written against a
-measured reference of the original raw track (e.g. threshold = raw RMS
--6 dB, not -32 dBFS). With Learn off, relative values resolve against the
-reference measurement stored in the recipe, so the original stems give the
-hand mix ("as mixed" mode, the reproduction test). Learn measures the new
-track and resolves them against it, plus a bounded tonal bias (max +-6 dB
-per broad band, Q <= 1.5, same analysis as Tonal Trim / Tone Match). The
-bias never adds narrow notches.
+A.1 Adapting vs reproducing. Path params are **fixed** (topology, ratios,
+attack/release, drive, crossovers, verb character) or **relative**
+(thresholds, input gains, path levels, broad EQ), each relative value
+written against the profile's stored `reference` measurement of the raw
+strip it came from. "As mixed" resolves against the reference (the
+reproduction test); **Learn** measures the new track (layer 1, 11b) and
+resolves against it; the tonal stage keeps doing what Tonal Trim does,
+toward the role's spectrum target. Learn never adds narrow notches.
 
-A.2 Real-time. Graph built and every sub-processor prepared in `prepare()`
-(non-RT); fixed path count, fixed scratch buffers sized to `max_frames`;
-`process()` runs paths in order, sums with smoothed levels, no alloc, lock,
-throw, log, file. Macro and Learn results reach the audio thread as a
-precomputed parameter set through a preallocated double buffer with an
-atomic index (the SDK's existing param event path for automatable macros).
-Learn analysis runs on the host's non-RT side (editor/worker), never in
-`process()`. A recipe that fails validation fails `prepare()` (loud: the
-host shows the plug-in as failed) - never a silent pass-through while
-recording. Recording is pre-insert (ADR-0011), so a failed rack cannot lose
-a take.
+A.2 Real-time. Path processors and buffers created and prepared in
+`prepare()` (non-RT), fixed maxima (<= 6 paths, <= 6 stages per path);
+`process()` runs them in order and sums with smoothed levels; no alloc,
+lock, throw, log, file. Learn results reach the audio thread as a
+precomputed parameter set through a preallocated double buffer and an
+atomic index. Invalid profile data fails `prepare()` (loud) and is caught
+earlier by the build-time profile validation test.
 
-A.3 Latency / PDC. Each path's latency is the sum of its chain's
-`latency()`; the rack delays shorter paths to the longest (delay lines
-allocated in `prepare()`) and reports the maximum. Role change and eco
-toggle are non-RT reconfigurations (ADR-0011: latency changes only there).
-Linear-phase Multiband (`phase: 1` in Baixo Sub / Gtr Presence) and
-limiter lookahead are the known contributors; the bench reports per-role
-latency (unverified until S1 measures; target <= 10 ms at 48 kHz per role).
+A.3 Latency / PDC. The tonal stage's linear-phase FIR already sets the
+Finisher's latency; paths are delayed to the longest (delay lines from
+`prepare()`), reported latency = max. Profile change is a non-RT
+reconfiguration (ADR-0011). Multiband linear phase and limiter lookahead
+in paths are the new contributors; measured in S1 (unverified now).
 
-A.4 Shared space. The room ("Sala", AS Reverb mix 100, decay 1.2, size 55,
-predelay 22, low cut 220, high cut 7500) was fed by 15 strips. Inside each
-plug-in it would cost 15 reverbs and lose the common space. It stays a
-**shared return**: the recipe carries `shared_send {bus: "room", level_db}`
-as metadata; the Mix Template (PR3) creates the return and the send; on
-its own the plug-in shows "room send suggested: -16 dB" and does nothing.
-Internal spaces stay where the hand mix had a dedicated path: Caixa Verb,
-Bateria Smash verb, Gtr Presence verb, echoes on Voz/Solo.
+A.4 Shared space: the Sala room stays a shared return (one AS Reverb on a
+bus); the profile carries a suggested `room_send_db`; internal short
+spaces only where the hand mix had a dedicated path (snare verb, drum
+smash verb, guitar presence verb, vocal/solo echo).
 
-A.5 Stereo and multi-strip roles. A plug-in processes the channels it is
-given. Roles whose hand processing ran on a summed bus (Guit bus over the
-Rif L/R doubles, Vozes bus over the vocals, Bateria over the kit, Baixo
-over BaixoL) are split in two: a **per-strip role** and a **bus role**
-(Guitar Double + Guitar Bus, Vocal Lead + Vocal Bus, kit pieces + Drum Bus,
-Bass covers both since the bass is one track). Bass Mono and Stereo Lock
-work on stereo input; on a mono strip they are skipped (validated per
-recipe: `requires_stereo` stages).
+A.5 Stereo and groups: bus-processed groups get bus profiles (Drum Bus,
+Guitar Bus, Vocal Bus) on a summing bus; Bass Mono and Width stages only
+on stereo input (validated).
 
-A.6 CPU class and eco (ADR-0011 3.5). The heaviest roles (Snare: 9-12
-stages incl. reverb and limiter; Guitar Base: 5 paths incl. Neural Tube,
-Multiband, Reverb) may exceed one class. Each recipe declares an `eco`
-variant (drop oversampling, swap Neural Tube for Saturator, internal verb
--> shared send). A role over its class ships only with eco meeting it, or
-is gated off until it does. Unverified: per-role CPU, measured by S1's bench.
+A.6 CPU class and eco (ADR-0011 3.5). Track Finisher is class C at 53 us.
+Paths add cost; each heavy profile declares an `eco` variant (no
+oversampling, Saturator instead of Neural Tube, internal verb off ->
+room send). A profile over class C ships only with eco meeting it, or is
+gated off. Unverified: measured by S1's bench.
 
-A.7 Naming and faceplate. Product name **AS Role Finisher** (Title Case,
-`AS <Name>`, `.claude/rules/design-faceplates.md`); role names are ours and
-descriptive; no brand, artist, song or band name in ids, strings, recipes
-or docs (the song is referred to as "the 2026-12 reference session").
-Plugin id/URI/UID fixed at the contract PR and never change.
+A.7 Naming: no new name; profiles named descriptively in our words
+(en/pt like today's `name` blocks); no brand, artist, band or song name
+in ids, strings, data, docs. Plug-in ids/URIs/UIDs and param ids
+unchanged; new params appended.
 
-A.8 State and versioning. Plug-in state v1: role id, recipe id@version,
-mode (as-mixed | learned), learned bias vector (fixed size), macro values,
-eco flag, level match, output. Shipped recipes are immutable per version;
-a change ships a new version and keeps the old one embedded, so an old
-session sounds the same. Unknown recipe version on load: the editor shows
-the error and the instance falls back to the latest version of the role
-**only on user confirmation**; until then it fails `prepare()` (loud).
+A.8 State: `state_version` 2 -> **3**, with the `engine` mode of section 00 (old state -> `classic`, new instance -> `v2`). New params (path macros: Body,
+Bite, Smash, Space; `learn_*` bias slots, fixed size; `paths_on`) carry
+`absent_value`s that make a v2 state sound exactly as today (paths off,
+bias 0). Shipped profiles are immutable per version (`profile.version`);
+a change ships a new id version and the old one stays embedded.
+
+A.9 Amendment of ADR-0356 sections 9 and Master role (explicit
+decisions):
+- s.9 "no boost under 60 Hz" stays for the **tonal stage** (the automatic
+  correction, the owner's 2026-12-08 complaint). Path stages may shape
+  under 60 Hz only through the role's **sub path** (band-limited,
+  compressed, saturated, mono), never with a broadband EQ boost; this is
+  how the bass 44 Hz / kick weight is approached. **Waits on the owner**:
+  whether that reading of s.9 is acceptable; default until answered:
+  sub-path allowed, EQ boost under 60 Hz still forbidden, and the
+  acceptance's 40-60 Hz bands are reported, not scored.
+- Master stays "rumble and headroom". Default amendment kept small: AS
+  Finisher (Master) gains one optional **Glue** stage (the existing bus
+  compressor kernel at mix 60 % + the existing tape kernel, off by
+  default, on in a new master profile `dense`), and its existing true-peak
+  ceiling replaces Clip + Limiter (input drive via the existing `target`
+  loudness). Stays outside the Finisher, in the acceptance session as
+  documented gaps: the six stacked Main EQs' narrow and sub-60 Hz moves
+  (folded into the `dense` spectrum target only as far as s.9 allows) and
+  Stereo Lock (its amounts were 0 on Main: inert as saved).
 
 ## 2. Design  (visual-designer)
 
-One faceplate frame (console-module look, our own: rack of path strips
-with a level fader each, a role selector, Learn button with progress, the
-7 macros as large knobs, level-match and eco toggles, a "what Learn moved"
-list, latency readout, room-send suggestion). Role pages differ only in
-path names and colour accents. Skill `faceplate-design`.
-Deliverables / paths: `docs/plugins/as-role-finisher.md` (spec + help),
-faceplate spec section in it; no committed screenshots.
-Acceptance: spec lists every control with range and the param id it binds;
-reviewed by ui-engineer before S5 starts.
+The existing Finisher faceplate gains: the new profiles in its Profile
+selector (grouped Drums / Bass / Guitars / Vocals / Keys / Bus), a Paths
+row (one small level fader + on per path, names from the profile), the
+four macros, Learn button with progress and a "what Learn moved" list,
+latency readout, room-send hint; Master: Glue on/amount. Skill
+`faceplate-design`. Deliverables: `docs/plugins/` Finisher page section;
+no committed screenshots.
+Acceptance: every new control listed with range and param id; reviewed by
+ui-engineer before S5.
 
 ## 3. Contracts and integrations  (architect + plugin-engineer)
 
-Contract PR (PR1, small, merged first): ADR-0384 + headers + recipe
-schema + reader/validator + fake + tests. No DSP, no UI.
-
-Deliverables / paths (new module `plugins/native/role_rack/`, depends only
-on `common/json`, `plugins/native/sdk`; DAG entry in
-`tools/module-deps.allow`):
-- `include/sonora/role_rack/recipe.h` - plain data, no platform headers:
-  `Recipe {schema, id, version, role, channels (mono|stereo|any),
-  paths[<=8] {name, level_db, enabled, chain[<=12] {kind, params[]
-  {id, value, rel (none|level|threshold|tonal), ref}, requires_stereo}},
-  macros[<=8] {id, name, min, max, default, bindings[] {path, stage,
-  param, curve (linear|db|log), amount}}, adapt {spectrum {hz[], db[]},
-  level_re_mix_db, crest_db, width, max_bias_db}, shared_send {bus, level_db},
-  eco {replacements[]}, reference {rms_db, crest_db, spectrum}, provenance}`.
-  Fixed maxima so the runtime never grows a container.
-- `include/sonora/role_rack/recipe_reader.h` - `parse_recipe(json) ->
-  Result<Recipe, std::vector<RecipeError>>` (non-RT).
-- `include/sonora/role_rack/recipe_validator.h` - kind exists, param ids
-  exist in that processor's descriptor, values in range, path/stage
-  bounds, macro bindings resolve, stereo stages only on stereo roles.
-- `include/sonora/role_rack/processor_factory.h` - interface
-  `ProcessorFactory::create(kind) -> std::unique_ptr<native::Processor>`
-  and `descriptor(kind)` (DI: the real one links the native libs, tests
-  use the fake).
-- `include/sonora/role_rack/learn.h` - `Measurement {rms_db, crest_db,
-  spectrum_third_oct[31], width}`, `Bias resolve(const Recipe&, const
-  Measurement&)` - pure function, the contract of the adaptation stage.
-- `include/sonora/role_rack/state.h` - state v1 layout (A.8).
-- `tests/fake_processor_factory.h` - records the chain built, fixed
-  latency per kind.
-- `data/recipes/schema.md` - the format, one example recipe (Snare, from
-  section C).
-Reserved numbers: **ADR-0384** (`brain/decisions/ADR-0384-role-finisher-recipe-rack.md`;
-last on main is ADR-0383 - coordinator to confirm against open PRs); plug-in
-state version 1 (new plug-in); no engine protocol or session format
-change (the plug-in state is opaque to the session).
-Acceptance: `native_role_rack_contract` test: the example recipe parses
-and validates against the fake factory; 12 malformed recipes (unknown kind,
-unknown param, out of range, too many paths, unresolved macro, stereo
-stage on mono role, missing reference...) each fail with the named error;
-`resolve()` with the reference measurement returns a zero bias (as-mixed
-identity); state v1 round-trips. Runs under 2 s.
-
-### B. Recipe format rules (decided)
-
-- JSON under `plugins/native/role_rack/data/recipes/<role>.v<N>.json`,
-  embedded at build time like `finisher/data` (`embedded_data.cpp.in`).
-- Kind = the stable native plug-in id (never the display name, so renames
-  like "Sonora EQ" -> "AS EQ" do not touch recipes).
-- Every shipped recipe is validated by a ctest at build time (fail the
-  build, not the session).
-- Macros map to stage params through bindings with a curve and amount;
-  a macro at default resolves to the recipe value exactly.
-- Learn bias = recipe value + clamp(target - measured, +-max_bias_db) for
-  `tonal` params; `level`/`threshold` params = measured reference offset.
-  The bias is stored in state; Learn is never re-run silently.
-- `provenance` names the source ("2026-12 reference session, strip X"),
-  never an artist/brand.
+Contract PR (PR1): **amendment of ADR-0356** (new sections 11 "Role
+profiles and parallel paths", 12 "Glue on Master", 13 "Learn", 14
+"Measurement report and agent tools"), asked of its owner (plugin-engineer
+for the Finisher); no new ADR unless the coordinator rules the agent-tool
+part needs its own (then ADR-0384, last on main ADR-0383).
+Deliverables / paths (all inside the existing module):
+- `plugins/native/finisher/data/profiles_track.json`,
+  `profiles_master.json`: **schema 2** = schema 1 + optional `version`,
+  `paths[] {id, name, level_db, rel, enabled, stages[] {kind (stable
+  native plug-in id), params {id: value | {rel, ref}}, requires_stereo}}`,
+  `macros[] {id, bindings[] {path, stage, param, curve, amount}}`,
+  `reference {rms_db, crest_db, spectrum}`, `level_re_mix_db`,
+  `room_send_db`, `eco`, `provenance`. Schema-1 files stay valid.
+- `include/sonora/finisher/profile.h` extended (fixed-size `PathSpec`
+  arrays); `json_reader.h` reads schema 2; validator in
+  `profile_validation` extended (kind exists, param ids in the kind's
+  descriptor, ranges, maxima, macro bindings resolve, stereo stages).
+- new `include/sonora/finisher/path_factory.h` - interface
+  `PathFactory::create(kind)` (DI; real one links the native libs;
+  `tests/fake_path_factory.h` records what was built).
+- new `include/sonora/finisher/learn.h` - `Bias resolve(const Profile&,
+  const MeasureReport&)` pure function on the layer-1 report (11b).
+- params appended + `state_version` 3 with `absent_value`s (A.8);
+  descriptor table in `param_tables.cpp`.
+- layer-1 and agent-tool contracts (11b S0b) in the same PR.
+Reserved numbers: ADR-0356 amendment (no new number by default); Finisher
+`state_version` 3 (both descriptors); profile data schema 2; SSP v1 new
+tool schemas (coordinator reserves a protocol bump only if SSP needs one).
+Acceptance: existing finisher tests unchanged and green (v2 state and
+schema-1 data sound identical: golden residual <= 1e-6); new
+`native_finisher_role_contract`: one example role profile (snare)
+parses and validates against the fake factory; 12 malformed profiles fail
+with named errors; `resolve()` on the reference report = zero bias; state
+v2 -> v3 round trip. Under 2 s.
 
 ## 4. DAW core  (rt-engineer)
 
-N/A - no engine, model or session change: the rack is a native plug-in and
-its state is an opaque blob. PR3's Mix Template uses existing model
-operations (bus, send, insert) through the Mix Assistant apply path; if one
-is missing it is an amendment asked of the model owner, not a side edit.
+N/A for the plug-in (state is an opaque blob). The engine side of
+`render.subset` / `render.solo` is slice G1 (11b).
 
 ## 5. Plugins, DSP, host  (dsp-engineer, plugin-engineer)
 
@@ -286,142 +388,113 @@ specific) and listed for Learn.
 | shared return `room` | Sala | Reverb (100 %, decay 1.2, predelay 22, size 55, low cut 220, high cut 7.5k, width 100). Not a role: created by the Mix Template (PR3), sends from recipes' `shared_send`. |
 | not recipes | Guit R/L/R2/L2, BaixoM (muted), guia/Mix (reference outputs), automation lanes | Excluded: muted or reference only; automation is performance. |
 
-Deliverables / paths:
-- `plugins/native/role_rack/src/` - graph runner (`rack.cpp`: build from
-  recipe via factory, path buffers, latency alignment, path sum with
-  smoothed levels), `macros.cpp`, `level_match.cpp` (reuse
-  `finisher/loudness_match` through its header, no copy), `learn.cpp`
-  (measurement with `common/dsp` meters/FFT, non-RT), `processor.cpp`
-  (SDK `Processor`, params: role, mode, 7 macros, level match, eco,
-  output, path enables), `real_factory.cpp` (links the native libs).
-- `plugins/native/role_rack/data/recipes/*.json` (section C).
-- `tools/session-to-recipe.py` (S2): reads a session, emits the draft
-  recipe of a strip + its send buses, marks narrow notches, computes the
-  reference measurement from a render of the raw strip. Reproducible, so
-  recipes are regenerated, not typed.
-- Packaging: VST3 and LV2 entries following `plugins/native/finisher_track`
-  exactly; target in `sonora_portable`; add to the Portable job target list.
-- CPU class: declared per role in `quality.json` after S1's bench; eco
-  variant per heavy role.
+Deliverables / paths (existing module `plugins/native/finisher/`, files
+split so none passes ~500 lines; `stages.cpp` is not grown):
+- `src/paths.cpp` (path runner: build via factory, buffers, latency
+  alignment, sum), `src/macros.cpp`, `src/learn.cpp` (bias resolve +
+  applying the layer-1 report), `src/glue.cpp` (Master glue stage),
+  `src/path_factory_native.cpp` (links the native kernel libs; module
+  DAG entry in `tools/module-deps.allow`).
+- the role profiles in `data/profiles_track.json` (schema 2), `dense` in
+  `profiles_master.json`.
+- `tools/session-to-profile.py`: reads a session, emits the draft role
+  profile of a strip + its send buses, flags narrow notches, computes the
+  `reference` from a render of the raw strip (reproducible, not typed).
+- No packaging change (same plug-in ids); `sonora_portable` already
+  reaches the finisher; new test targets named `native_finisher_*`.
+- `quality.json` per profile CPU, eco variants.
 Acceptance: section 7.
 
 ## 6. UI  (ui-engineer)
 
-Editor for AS Role Finisher bound to the processor params and `UiHints`
-(section 2 spec): role selector (non-RT reconfigure, confirmation when it
-discards a Learn), Learn button driving `learn.h` on the editor's worker
-with progress, "what Learn moved" list, path faders, macros, latency and
-CPU-class readout, room-send hint. PR3: Mix Template action in the Mix
-Assistant panel: a plan (step list) shown first, applied as one undo step
-through `ui/qt/mix_assistant` apply path; undo restores the session
-exactly (test).
-Deliverables / paths: `plugins/native/role_rack/ui/` (or the editor dir
-pattern the other native editors use), `ui/qt/mix_assistant/mix_template_*` (PR3).
-Acceptance: editor test drives every control and asserts the param value;
-PR3: apply -> undo -> session state byte-equal to before.
+The existing Finisher editor (track and master) gains section 2's
+controls bound to the new params; Learn runs layer 1 on the editor's
+worker over a chosen region and writes visible params as **one undo step**
+(`insert.set_params` group); Role Analysis view in the Mix Assistant
+(R1, 11b).
+Acceptance: editor test drives every new control and asserts the param;
+Learn -> undo restores the previous params exactly.
 
 ## 7. Tests  (tester)
 
-All suites `SONORA_DSP_QUICK=1`, Release under ~60 s each, names `native_role_rack_*`,
-reachable from `sonora_portable`, ctest label of the module (ADR-0007 s.7,
-wired in the root label function).
-- `native_role_rack_contract` (PR1): section 3.
-- `native_role_rack_rt`: RTSan + allocation counter around `process()` for
-  every shipped role, with macro and Learn-result swaps mid-stream.
-- `native_role_rack_latency`: impulse through every role: reported latency
-  equals measured; all paths aligned (sum of an impulse is one impulse
-  shape, no comb: null test of a recipe with two identical paths).
-- `native_role_rack_recipes`: every shipped recipe validates against the
-  real factory; macros at default = recipe values exactly; as-mixed
-  `resolve()` = zero bias.
-- `native_role_rack_golden`: per role, short synthetic signal (noise burst
-  + decaying tone, deterministic) -> output matches a golden within -90 dB
-  residual (catches accidental sound changes; regenerated only with a
-  recipe version bump).
-- `native_role_rack_level`: level match on: integrated loudness out within
-  +-0.5 LU of in for every role; true peak out <= max(in TP, -1 dBTP) for
-  roles ending in a limiter/clip, no new overs otherwise.
-- `native_role_rack_learn`: a pink-noise track tilted +-6 dB -> after
-  Learn the 1/3-octave distance to the role target falls >= 50 %; bias
-  never exceeds `max_bias_db`; no notch with Q > 1.5 produced.
-- `native_role_rack_nonfinite`, `native_role_rack_reprepare` (copy the
-  finisher suite pattern).
-- Measurement on real material (E, offline tool, not in the PR gate:
-  stems are the owner's and not in the repo): `tools/role-rack-compare.sh`
-  renders the raw stems of the reference session through the rack
-  (as-mixed mode) and compares with the hand mix's per-role render (strip
-  + its send buses soloed, room excluded). Tolerances (defaults until the
-  researcher's file lands): 1/3-octave spectrum within +-2 dB from 60 Hz to
-  12 kHz, +-3 dB outside; level within +-0.5 LU; crest within +-1 dB;
-  width (side/mid) within +-10 %. Output pasted in the PR.
-Deliverables / paths: `plugins/native/role_rack/tests/`, `tools/role-rack-compare.sh`.
-Acceptance: all suites green in the micro build; compare script output in PR2.
+`SONORA_DSP_QUICK=1`, each suite < 60 s Release, names `native_finisher_*`,
+label of the finisher module (ADR-0007 s.7).
+- `native_finisher_role_contract` (PR1, section 3).
+- existing finisher suites: unchanged and green (no sound change for
+  v2/schema-1).
+- `native_finisher_paths_rt`: RTSan + allocation counter over every role
+  profile with macro and Learn swaps mid-stream.
+- `native_finisher_paths_latency`: reported = measured; two identical
+  paths null-test aligned.
+- `native_finisher_roles_golden`: per role, deterministic synthetic
+  signal, residual <= -90 dB vs golden.
+- `native_finisher_roles_level`: level match +-0.5 LU; true peak <= the
+  ceiling.
+- `native_finisher_learn`: tilted pink noise -> distance to the role
+  target down >= 50 %; bias within limits; no notch Q > 1.5; no tonal
+  boost under 60 Hz (s.9 test extended to every role).
+- `native_finisher_glue`: Master glue off = identical to today; on: GR
+  and mix as set.
+- Real material: section 0 acceptance via G4 (not in the gate).
+Deliverables: `plugins/native/finisher/tests/`.
 
 ## 8. QA  (tester)
 
-- Insert on each role in a session, play, switch role, Learn, undo, save,
-  reload: sound identical after reload (null against a bounce).
-- E1: reference session, raw stems with racks in as-mixed mode + room
-  return, compared with the hand mix bounce: per role and summed.
-- E2: a second song's raw tracks (one the owner supplies, see waits): Learn
-  on each role; report spectral distance to role targets before/after.
-- E3: **owner listening session** on E1 and E2. No "perfect", "finished"
-  or "owner sound" claim in PR text, release notes or site until the owner
-  has listened and said so; the measurement only says "within tolerance".
-- Bounce under load: no xrun added at 128 frames with 16 instances (CPU).
+- Each role on a strip: play, switch profile, Learn, undo, save, reload
+  -> null against a bounce.
+- Old sessions with Track Finisher (state v2) open and bounce identical.
+- Section 0 acceptance session (G4); E2 on a second song when the owner
+  gives one; E3 owner listening is the final word.
 
 ## 9. Quality checks
 
-RTSan on the rack (RT path), rt-safety-auditor review of `rack.cpp`,
-`macros.cpp`, `processor.cpp` (pleno, at least the author's tier); bench
-per role -> CPU class in `quality.json`, eco variants for over-class roles
-or the role gated off; every file < 500 lines (graph runner, macros,
-learn, level, processor are separate files); code-reviewer focus: no
-copy of finisher/tonaltrim code (link, do not duplicate), fixed maxima
-respected, failure at `prepare()` is loud. Docs: `docs/plugins/as-role-finisher.md`,
-`.claude/context/` entry for the plug-in area, ADR-0384.
+RTSan on the Finisher, rt-safety-auditor on `paths.cpp`, `macros.cpp`,
+`learn.cpp` (opus: shared finisher core used by every session today);
+CPU per profile in `quality.json`, eco or gate-off; files < 500 lines;
+code-review: no duplicate of Tonal Trim or kernel code (link), v2
+identity. Docs: Finisher plug-in page, ADR-0356 amendment,
+`.claude/context/` finisher entry.
 
 ## 10. Code standards
 
 `.claude/rules/code-structure.md`, `testing-and-flakes.md`,
-`gates-and-checks.md`, `design-faceplates.md`; ADR-0008 s.1 (neutral
-module: no platform header; the factory and recipes are neutral); ADR-0007
-DAG (role_rack -> sdk, json, dsp, the native processor libs; nothing
-depends on role_rack except packaging and the editor).
+`gates-and-checks.md`, `design-faceplates.md`; ADR-0008 s.1 (neutral);
+ADR-0007 DAG (finisher -> the native kernel libs is a new edge: listed in
+`tools/module-deps.allow` in PR1).
 
 ## 11. Dependencies and order
 
-### D. Delivery grouped by context (3 PRs, not one per item)
+### D. Delivery grouped by context
 
-- **PR1 contract** (plugins/native/role_rack headers + ADR-0384): S0.
-- **PR2 feature "AS Role Finisher"** (one context: plugins/native/role_rack
-  + its editor + docs): S1-S5, S7, S8 merged by the integrator into one
-  branch. Ships end to end with the four roles the owner named first
-  (snare, guitar_base, bass, vocal_lead) plus mix_bus; the other recipes
-  are data on the same branch if they validate and pass the compare, else
-  a recipes-only follow-up PR (data + golden only, cheap gate).
-- **PR3 feature "Mix Template"** (ui/qt mix assistant + room return): S6,
-  after PR2 merges.
+- **PR1 contracts**: ADR-0356 amendment + schema 2 + profile/path/learn
+  headers + state v3 + fake + tests (S0), measurement report and SSP tool
+  schemas (S0b).
+- **PR2a analyze** (layer 1: A1-A3).
+- **PR2 "AS Track Finisher: role profiles with parallel paths and Learn"**
+  (finisher context: S1, S2, S3, S4, S5, S7; S8 Master glue in the same
+  PR, same module). First roles: snare, kick, bass, guitar_base,
+  vocal_lead + Master `dense`; the rest in the same branch if they pass,
+  else one data-only follow-up PR.
+- **PR3** Role Analysis view (R1, Mix Assistant context).
+- **PR4** agent tools (G1-G3), after PR2a; **G4** acceptance session
+  after PR2 (+PR4 or the fallback tools).
 
 | Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
-| S0 contract: ADR-0384, recipe/reader/validator/factory/learn/state headers, fake, contract test, schema doc | plugin-engineer | M | high (contract) | opus | `feat/role-rack-contract` | origin/main | `plugins/native/role_rack/include,tests,data/recipes/schema.md`, `brain/decisions/ADR-0384-*` |
-| S1 graph runner: rack, latency alignment, macros, level match, processor, real factory, bench | dsp-engineer | L | med (one plug-in) | sonnet | `feat/role-rack/s1-runner` | PR1 merged | `plugins/native/role_rack/src` |
-| S2 recipes from the session: extractor tool, recipes for snare, guitar_base, bass, vocal_lead, mix_bus, then the rest | dsp-engineer | M | med | sonnet | `feat/role-rack/s2-recipes` | PR1 merged | `tools/session-to-recipe.py`, `data/recipes/*.json` |
-| S3 Learn: see section 11b (adapter on the analyze library) | dsp-engineer | M | med | sonnet | `feat/role-rack/s3-learn` | PR2a merged | `src/learn.cpp` |
-| S4 faceplate spec + help | visual-designer | S | low | haiku | `feat/role-rack/s4-spec` | PR1 merged | `docs/plugins/as-role-finisher.md` |
-| S5 editor | ui-engineer | M | med | sonnet | `feat/role-rack/s5-editor` | S4 + S1 | editor dir |
-| S7 suites + compare tool + QA E1 | tester | M | med | sonnet | `feat/role-rack/s7-tests` | S1 + S2 | `tests/`, `tools/role-rack-compare.sh` |
-| S8 packaging VST3/LV2, sonora_portable, Portable job target list | plugin-engineer | S | high (build/CI) | opus | `feat/role-rack/s8-pack` | S1 | `plugins/native/role_rack/CMakeLists.txt`, packaging, `.github/workflows/ci.yml` target list |
-| S6 Mix Template (PR3) | ui-engineer | L | med | sonnet | `feat/mix-template` | PR2 merged | `ui/qt/mix_assistant/mix_template_*` |
+| S0 contract: Classic freeze (refactor-only commit moving today's code/data to `classic/`) + tests (a)(b)(c) first, then ADR-0356 amendment, `engine` mode param, profile schema 2, profile.h/json_reader/validation, path_factory.h, learn.h, params + state v3, fake, contract test | plugin-engineer | M | high (contract, shared finisher used by all sessions) | opus | `feat/finisher-roles-contract` | origin/main | `plugins/native/finisher/include,data,tests`, ADR-0356 |
+| S1 path runner, macros, latency alignment, native path factory, bench | dsp-engineer | L | high (shared Finisher core, RT; v2 sessions must not change) | opus | `feat/finisher-roles/s1-paths` | PR1 | `src/paths.cpp`, `src/macros.cpp`, `src/path_factory_native.cpp` |
+| S2 role profiles from the session + extractor tool | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s2-profiles` | PR1 | `data/profiles_*.json`, `tools/session-to-profile.py` |
+| S3 Learn as adapter (layer 1 report -> bias, one undo) | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s3-learn` | PR2a | `src/learn.cpp` |
+| S4 faceplate spec additions | visual-designer | S | low | haiku | `feat/finisher-roles/s4-spec` | PR1 | `docs/plugins/` |
+| S5 editor additions | ui-engineer | M | med | sonnet | `feat/finisher-roles/s5-editor` | S4 + S1 | finisher editor |
+| S7 role suites | tester | M | med | sonnet | `feat/finisher-roles/s7-tests` | S1 + S2 | `tests/` |
+| S8 Master Glue stage + `dense` profile | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s8-glue` | PR1 | `src/glue.cpp`, `profiles_master.json` |
+| G4 acceptance session builder (section 0) | tester + plugin-engineer | L | med | sonnet | `feat/finisher-roles-acceptance` | PR2 (+PR4 or fallback) | `tools/build-rack-session` |
 
-Reviews: code-reviewer sonnet (opus for S0 and S8), rt-safety-auditor
-sonnet on S1. Order: S0 -> {S1, S2, S3, S4} in parallel -> {S5, S7, S8}
--> integrator -> PR2 -> S6 -> PR3.
-Integrator: `integrator` agent (sonnet), branch `feat/role-rack`.
-Single PR titles: PR1 "role rack: recipe contract (ADR-0384)"; PR2 "AS
-Role Finisher: per-role parallel-path finisher with Learn"; PR3 "Mix
-Template: role finishers, room return and sends in one undo step".
+Reviews: code-reviewer opus on S0/S1, sonnet elsewhere; rt-safety-auditor
+opus on S1. Order: PR1 -> {PR2a, S1, S2, S4, S8} -> {S3, S5, S7} ->
+integrator -> PR2 -> {PR3, G4}; PR4 after PR2a.
+Integrator: `integrator` (sonnet), branch `feat/finisher-roles`.
 
 ## 11b. Analysis layer and agent tooling  (owner amendment, 2026-12-20)
 
@@ -486,13 +559,13 @@ balance), `mix.stems`, `bounce.mix`, `mix.plan.ab`, `analyze.run`,
   `--section`, returns the JSON report.
 - `measure.compare` - A/B per band between two renders.
 - `role.profile` - role target and distance for a strip.
-- `recipe.apply` - insert/replace an AS Role Finisher with a role, run
+- `finisher.apply` - insert/replace an AS Track Finisher with a role, run
   Learn on a region or apply given params; inside the agent's commit.
-All read-only tools allowed in Careful; `recipe.apply` needs Full or a
+All read-only tools allowed in Careful; `finisher.apply` needs Full or a
 Careful confirm, like other writes.
 
 Delivery (grouped by context): the layer-1 and layer-3 contracts ride in
-PR1 with the recipe contract (one contract PR, one ADR-0384 with three
+PR1 with the profile contract (one contract PR, the ADR-0356 amendment with its
 sections); layer 1 is PR2a (analyze context) and lands before PR2 (the
 rack's Learn links it); layer 3 is PR4 (agent/engine context) after PR2a;
 the Role Analysis view joins PR3 (Mix Assistant context) with the Mix
@@ -500,19 +573,19 @@ Template.
 
 | Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
 |---|---|---|---|---|---|---|---|
-| S0b contract: `measure_report.h` (JSON schema, version 1), `measure.h` API, `role_profile.h`; new SSP v1 tool schemas (`render.subset`, `render.solo`, `measure.file`, `measure.stem`, `measure.compare`, `role.profile`, `recipe.apply`) with fake handlers and a schema test | plugin-engineer | M | high (contract, agent wire) | opus | `feat/role-rack-contract` (same PR as S0) | origin/main | `plugins/analyze/include/sonora/analyze/measure/`, SSP schema dir |
+| S0b contract: `measure_report.h` (JSON schema, version 1), `measure.h` API, `role_profile.h`; new SSP v1 tool schemas (`render.subset`, `render.solo`, `measure.file`, `measure.stem`, `measure.compare`, `role.profile`, `finisher.apply`) with fake handlers and a schema test | plugin-engineer | M | high (contract, agent wire) | opus | `feat/role-rack-contract` (same PR as S0) | origin/main | `plugins/analyze/include/sonora/analyze/measure/`, SSP schema dir |
 | A1 measurement library + `measure`, `compare`, `role-profile` subcommands | dsp-engineer | L | med | sonnet | `feat/analyze-measure` | PR1 merged | `plugins/analyze/src/measure/`, `app/cmd_measure.cpp`, `cmd_compare.cpp`, `cmd_role_profile.cpp` |
 | A2 extensions: `mixbalance --bands/--stems`, `tonematch-drum` hit balance, `guitar-rebuild` layer report, `--section` everywhere, `refx` A/B shared with `compare` | dsp-engineer | M | med | sonnet | `feat/analyze-measure/a2` | A1 | existing cmd files + their src |
 | A3 tests: golden reports on synthetic signals (pink noise with known tilt, correlated/anti-correlated stereo, known LUFS/TP per EBU test vectors), `dsp_measure_*`, <60 s quick | tester | M | med | sonnet | `feat/analyze-measure/a3` | A1 | `plugins/analyze/tests/measure/` |
 | S3 (replaces the S3 above) Learn as adapter: layer 1 on a region, writes visible params, one undo step | dsp-engineer | M | med | sonnet | `feat/role-rack/s3-learn` | PR2a merged | `plugins/native/role_rack/src/learn.cpp` |
 | R1 Role Analysis view in the Mix Assistant (PR3) | ui-engineer | M | med | sonnet | `feat/mix-template/r1` | PR2 merged | `ui/qt/mix_assistant/role_analysis_*` |
 | G1 engine/host side of `render.subset` / `render.solo` (staged offline render, no session change) | rt-engineer | M | high (engine render path, session safety) | opus | `feat/agent-measure/g1` | PR1 merged | engine bounce/render + control handler |
-| G2 agent tool handlers: measure.*, role.profile, recipe.apply in `sonora-agent-tools`, audit, profile gating, one undo per commit | ui-engineer | M | med | sonnet | `feat/agent-measure/g2` | G1 + PR2a | agent tools dir |
-| G3 agent loop e2e test: begin -> recipe.apply -> render.solo -> measure.compare -> commit -> undo restores | tester | M | med | sonnet | `feat/agent-measure/g3` | G2 | agent tests |
+| G2 agent tool handlers: measure.*, role.profile, finisher.apply in `sonora-agent-tools`, audit, profile gating, one undo per commit | ui-engineer | M | med | sonnet | `feat/agent-measure/g2` | G1 + PR2a | agent tools dir |
+| G3 agent loop e2e test: begin -> finisher.apply -> render.solo -> measure.compare -> commit -> undo restores | tester | M | med | sonnet | `feat/agent-measure/g3` | G2 | agent tests |
 
 PR4 title: "agent tools: offline subset/solo render, measurement and
 recipe apply". Acceptance: the e2e loop of G3 passes in the micro build;
-read-only tools refused nothing in Careful; `recipe.apply` without Full
+read-only tools refused nothing in Careful; `finisher.apply` without Full
 asks; every call has an audit line; undo after commit restores the
 session byte-equal.
 
@@ -526,36 +599,37 @@ song, per band.
 
 | Question | Recommended default |
 |---|---|
-| Recipe reproduces the reference song but sounds wrong on other recordings | Relative params + Learn (A.1); E2 on a second song before any claim; owner listens (E3) |
-| CPU per role over class (snare, guitar_base) | Measure in S1 bench (unverified now); eco variant; gate role off until it meets class |
-| Latency of linear-phase Multiband and limiter lookahead too high for tracking | Report it; tracking-safe "low latency" eco swaps to min-phase; Recording is pre-insert so takes are unaffected |
-| The hand mix's narrow notches were structural (e.g. Gtr Sub 589 +10.6 Q7.4) | Dropped by default; kept only where the researcher's role-profile file shows them in the target |
-| Hand values depend on the reference gain staging (faders -9..-15 dB) | Level re mix target, not fixed gains; level match on |
-| Snare layers CX/CXVerb/CX.dup2 are a production choice, not a role | Disabled-by-default "Layer" paths in `snare` |
-| Stacked EQs on Main (6 EQs) | Folded into one tonal target for `mix_bus` |
-| ADR number collision | ADR-0384 proposed (last on main ADR-0383); coordinator confirms |
-| Disk / PipeWire assumptions | None: offline and in-plug-in only. CPU and latency are the unverified numbers, measured by S1's bench and handed to the researcher if the bench disagrees with the class |
-| Copying proprietary presets / artist settings | Out of scope; targets come only from our own measurement of our own session and of lossless references the owner already uses as measured targets, never redistributed, never named |
+| Paths change today's Track Finisher sound or CPU for existing sessions | Paths off for v2 state and schema-1 profiles; identity golden test; CPU measured per profile |
+| Track Finisher core grows into a god file | New files per domain (paths, macros, learn, glue); `stages.cpp` not grown |
+| CPU over class C with paths | Eco variant or profile gated off (ADR-0011 3.5); measured in S1, unverified now |
+| s.9 blocks the hand mix's sub-60 Hz weight | Sub path only, no EQ boost under 60 Hz; 40-60 Hz reported not scored; waits on the owner |
+| Main polish beyond "rumble and headroom" | Small Glue stage, off by default; stacked EQs stay outside (documented gap) |
+| Profiles tuned to one song | Relative params + Learn; E2 on a second song; owner listens |
+| Narrow notches were structural | Dropped by default; kept only if the researcher's role-profile file shows them in the target |
+| Static fader balance not reproduced | `level_re_mix_db` per role; first fix a macro, recorded as a manual touch |
+| Copying proprietary presets / artist settings | Out of scope; targets only from our own measurements; lossless references the owner uses are measured, never redistributed or named |
 
 Decisions taken by default:
-1. Hybrid architecture: one plug-in **AS Role Finisher** with role selector (PR2), session Mix Template on top (PR3).
-2. Recipe = versioned, immutable, embedded JSON of existing native processors; kind = stable plug-in id; validated at build and at `prepare()`; failure is loud.
-3. Room ("Sala") stays a shared return; internal spaces only where the hand mix had a dedicated path.
-4. Main chain becomes the `mix_bus` role of the rack, not an AS Finisher profile (ADR-0356 s.9).
-5. Narrow notches dropped from recipes; Learn handles the new track's resonances with broad, bounded moves only.
-6. Bus-processed groups split into per-strip role + bus role.
-7. First roles shipped: snare, guitar_base, bass, vocal_lead, mix_bus.
-8. ADR-0384 for the contract (recipe, measurement report, agent tool schemas in one contract PR).
-9. Three layers (section 11b): measurement library in `sonora-analyze` (new `measure`, `compare`, `role-profile`; extended `mixbalance`, `tonematch-drum`, `guitar-rebuild`, `refx`), the rack's Learn as the adapter plus a Role Analysis view (no analysis-only plug-in), agent tools on the existing SSP channel.
-10. Delivery: PR1 contracts -> PR2a analyze -> PR2 rack -> PR3 Mix Template + Role Analysis view; PR4 agent tools after PR2a.
+0. Section 00: one plug-in, `engine` = classic | v2 in state; old sessions load Classic, bit-identical; Classic code and data frozen copies; merge gate on the official session.
+1. No new plug-in: roles are profiles of AS Track Finisher; parallel paths are new stages inside it, built from the existing native kernels; Tonal Trim blocks stay the tonal stage and Learn's engine.
+2. The recipe idea is profile data schema 2 in the existing `profiles_*.json`, not a parallel format.
+3. Contract = ADR-0356 amendment (sections 11-14), Finisher `state_version` 3 with absent values that keep v2 sessions identical.
+4. ADR-0356 s.9 kept for the tonal stage; sub weight only through the band-limited sub path (owner to confirm).
+5. Master: small optional Glue stage + `dense` profile; Clip+Limiter replaced by the existing true-peak ceiling; stacked EQs and Stereo Lock stay outside.
+6. Sala stays a shared return (one AS Reverb) in the acceptance session.
+7. Three layers kept (11b); `finisher.apply` becomes `finisher.apply` (profile + Learn).
+8. Acceptance session `/mnt/dados/gravacoes/uofend-rack/`, roles from names via `roles.json`.
 
 Waits on the owner:
-1. A second song's raw multitrack for E2 (the adaptation test); without it, PR2 ships with "as-mixed verified, adaptation measured on synthetic material only" in its title-free description.
-2. The listening verdict (E3) before anything is called finished.
-3. Permission to keep the reference session's raw stems as a local, non-committed test fixture path for `tools/role-rack-compare.sh`.
+1. Whether the sub path may add weight under 60 Hz (reading of ADR-0356 s.9).
+2. Whether Master may get the Glue stage (amendment of the "never polish" rule).
+3. A second song's raw multitrack for E2.
+4. The listening verdict; nothing is called "perfect" before it.
+5. Backup vs official session regions if the backup predates the edits (default: official session's regions, read-only).
 
 ## 13. Done =
-- [ ] contract PR merged (ADR-0384)
+- [ ] contract PR merged (ADR-0356 amendment, Classic tests (a)(b)(c) green)
+- [ ] protected-session merge gate (section 00) passed on every PR
 - [ ] every slice merged into `feat/role-rack` by the integrator
 - [ ] tests of section 7 pass (commands and output in the PR)
 - [ ] QA scenarios of section 8 done (E3 owner listening recorded separately)
