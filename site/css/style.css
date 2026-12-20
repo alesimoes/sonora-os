@@ -85,7 +85,7 @@ footer a{color:var(--dim)}footer a:hover{color:var(--txt)}
 @media(max-width:560px){.gallery{grid-template-columns:1fr}.hero{padding-top:64px}section{padding:60px 0}body{font-size:16px}}
 @media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
 img[src$="compressor.png"],img[src$="eq.png"]{max-height:560px;width:auto;max-width:100%;margin:0 auto}
-.gallery img[src$="compressor.png"],.gallery img[src$="eq.png"]{max-height:100%}
+.gallery img[src*="panel-"]{max-height:100%}
 .help{color:var(--dim);padding-left:20px;margin:0 0 18px}.help li{margin:8px 0}
 
 .pgrid{display:grid;grid-template-columns:repeat(2,1fr);gap:22px}
