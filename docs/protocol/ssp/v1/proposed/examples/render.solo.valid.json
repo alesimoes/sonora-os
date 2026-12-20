@@ -1,0 +1,8 @@
+{
+  "strip": "trk:4",
+  "range": {
+    "start_s": 0,
+    "end_s": 30
+  },
+  "include_room": false
+}

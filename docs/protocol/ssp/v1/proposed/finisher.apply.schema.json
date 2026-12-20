@@ -1,0 +1,74 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/proposed/finisher.apply.schema.json",
+  "title": "finisher.apply",
+  "description": "Insert or replace an AS Track Finisher with a role on a strip, then run Learn on a region or apply given parameters; inside the agent's commit, one undo step. Full profile, or Careful with a confirm.",
+  "x-ssp-kind": "write",
+  "x-ssp-status": "proposed",
+  "annotations": {
+    "readOnlyHint": false,
+    "destructiveHint": false,
+    "idempotentHint": false,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "strip": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "An opaque id the engine issued (trk:12, bus:3)."
+    },
+    "role": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32,
+      "pattern": "^[a-z][a-z0-9_]*$",
+      "description": "A role id of the Finisher's role catalogue."
+    },
+    "mode": {
+      "type": "string",
+      "enum": [
+        "learn",
+        "params"
+      ]
+    },
+    "region": {
+      "type": "object",
+      "properties": {
+        "start_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s"
+      ],
+      "additionalProperties": false
+    },
+    "params": {
+      "type": "object",
+      "maxProperties": 64,
+      "additionalProperties": {
+        "type": "number"
+      }
+    },
+    "reason": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 200
+    }
+  },
+  "required": [
+    "strip",
+    "role",
+    "mode",
+    "reason"
+  ],
+  "additionalProperties": false
+}

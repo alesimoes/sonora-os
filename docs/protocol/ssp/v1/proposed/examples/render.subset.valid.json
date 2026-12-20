@@ -1,0 +1,10 @@
+{
+  "strips": [
+    "trk:1",
+    "trk:2"
+  ],
+  "range": {
+    "start_s": 115,
+    "end_s": 170
+  }
+}

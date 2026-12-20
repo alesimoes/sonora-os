@@ -122,7 +122,8 @@ add_test(NAME agent_tools_stdio
 install(TARGETS sonora-agent-tools RUNTIME DESTINATION bin)
 install(DIRECTORY ${_ssp_dir}/ DESTINATION share/sonora/ssp/v1
         FILES_MATCHING PATTERN "*.schema.json" PATTERN "coverage.json"
-        PATTERN "examples" EXCLUDE)
+        PATTERN "examples" EXCLUDE
+        PATTERN "proposed" EXCLUDE)
 install(FILES ${CMAKE_SOURCE_DIR}/docs/user/connect-claude-code.md
         DESTINATION share/doc/sonora)
 add_test(NAME agent_install_layout

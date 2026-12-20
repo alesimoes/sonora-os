@@ -1,0 +1,10 @@
+{
+  "strip": "trk:5",
+  "role": "guitar_base",
+  "mode": "learn",
+  "region": {
+    "start_s": 115,
+    "end_s": 170
+  },
+  "reason": "match the role target"
+}

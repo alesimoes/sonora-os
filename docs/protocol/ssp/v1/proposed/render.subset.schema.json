@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/proposed/render.subset.schema.json",
+  "title": "render.subset",
+  "description": "Render a set of strips over a time range offline into the scratch area; staged copy, session untouched. Returns a render id.",
+  "x-ssp-kind": "action",
+  "x-ssp-status": "proposed",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "strips": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 128,
+      "items": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 64,
+        "description": "An opaque id the engine issued (trk:12, bus:3)."
+      }
+    },
+    "range": {
+      "type": "object",
+      "properties": {
+        "start_s": {
+          "type": "number",
+          "minimum": 0
+        },
+        "end_s": {
+          "type": "number",
+          "exclusiveMinimum": 0
+        }
+      },
+      "required": [
+        "start_s",
+        "end_s"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "strips",
+    "range"
+  ],
+  "additionalProperties": false
+}
