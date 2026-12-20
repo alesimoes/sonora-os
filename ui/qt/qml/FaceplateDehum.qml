@@ -153,12 +153,12 @@ FacePanel {
     // Small levers: the full-size ones are taller than this 2U panel, so their names ran off its edge.
     FaceToggle { face: hum.face; param: "mode"; mini: true; x: 692 - width / 2; y: 80; upLabel: "NOTCH"; downLabel: "TRACK"; ink: hum.ink; labelPx: 8 }
     FaceToggle { face: hum.face; param: "hold"; mini: true; x: 744 - width / 2; y: 91; downLabel: "HOLD"; ink: hum.ink; labelPx: 9 }
-    FaceToggle { face: hum.face; param: "listen"; mini: true; x: 790 - width / 2; y: 91; downLabel: "LISTEN"; ink: hum.ink; labelPx: 9 }
+    FaceToggle { face: hum.face; param: "listen"; mini: true; x: 787 - width / 2; y: 91; downLabel: "LISTEN"; ink: hum.ink; labelPx: 9 }
     // LEARN: held for as long as it is pressed; the processor starts three
     // seconds of fast learning on the press and the value is not saved.
     Rectangle {
         objectName: "dehumLearn"
-        x: 810; y: 112; width: 30; height: 22; radius: 3
+        x: 810; y: 112; width: 28; height: 22; radius: 3
         color: learnArea.pressed ? "#f0c24a" : "#2c3531"; border.color: "#1c2220"
         Text { anchors.centerIn: parent; text: "LEARN"; color: learnArea.pressed ? "#26282a" : hum.ink
                font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold } }
@@ -171,7 +171,7 @@ FacePanel {
     }
     FaceToggle {
         objectName: "facePower"; face: hum.face
-        mini: true; x: 858 - width / 2; y: 68; up: hum.bypassed; downLabel: "BYPASS"; ink: hum.ink; labelPx: 8
+        mini: true; x: 862 - width / 2; y: 68; up: hum.bypassed; downLabel: "BYPASS"; ink: hum.ink; labelPx: 8
         hint: hum.bypassed ? "Bypassed. Click to process" : "Processing. Click to bypass"
         onFlipped: hum.bypassClicked()
     }
