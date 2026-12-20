@@ -155,10 +155,19 @@ The task is done when this test passes, not when the slices merge:
    | Mono-sum loss (per band <150, 150-400, 0.4-2k, 2-8k, >8k) | each +-1.0 dB |
    | L/R balance per band | each +-0.5 dB |
    | Crest (whole and per section) | +-1.0 dB |
-   **Simplification metric** (reported, not graded): hand-made 39 tracks,
-   22 buses, 169 inserts, N sends, 1,150 regions vs rack session counts
-   (target: tracks = kept raw tracks, buses <= 5 incl. Main, inserts =
-   one per strip/bus + 1 reverb, sends <= one per strip).
+   **Simplification goal (graded; owner, 2026-12-20: "a ideia é que o
+   plugin modern consiga eliminar grande parte dos buses e dos EQs
+   empilhados")**: Modern replaces most of the hand-made buses and stacked
+   EQs. Graded at acceptance (G4 prints both columns):
+   | Count | Hand-made | Rack session target | Gate (>= 70 % fewer) |
+   |---|---|---|---|
+   | Buses (incl. Main and Out 1) | 22 | **5**: Main, Sala (shared return), Drum Bus, Guitar Bus, Vocal Bus (-77 %) | <= 6 |
+   | AS EQ inserts | 72 | **0** (all folded into profiles, section C2) (-100 %) | <= 21 |
+   | All inserts | 169 | one Track Finisher per kept strip/bus + Finisher on Main + 1 reverb on Sala (about 35) | reported |
+   | Sends | as saved | <= 1 per strip (room) | reported |
+   | Tracks / regions | 39 / 1,150 | kept raw tracks / same regions | reported |
+   No EQ insert after Track Finisher Modern: an EQ the owner adds later
+   for taste is the owner's, never part of the acceptance.
    **Final word: the owner's listening.** Passing the numbers is reported
    as "within tolerance", never "same" or "perfect".
 5. **Role assignment**: by default the tool assigns from the track name
@@ -337,10 +346,10 @@ decisions):
   compressor kernel at mix 60 % + the existing tape kernel, off by
   default, on in a new master profile `dense`), and its existing true-peak
   ceiling replaces Clip + Limiter (input drive via the existing `target`
-  loudness). Stays outside the Finisher, in the acceptance session as
-  documented gaps: the six stacked Main EQs' narrow and sub-60 Hz moves
-  (folded into the `dense` spectrum target only as far as s.9 allows) and
-  Stereo Lock (its amounts were 0 on Main: inert as saved).
+  loudness). The six stacked Main EQs are **folded** into the
+  `dense` profile's tonal stage (section C2); only their sub-60 Hz boosts
+  (s.9) and the owner's taste moves stay out, as reported gaps. Stereo
+  Lock stays out (its amounts were 0 on Main: inert as saved).
 
 ## 2. Design  (visual-designer)
 
@@ -427,6 +436,51 @@ specific) and listed for Learn.
 | `mix_bus` | Main | EQ (HPF 20, LPF 17k, LS 35 +0.55, 40 -1.1, 79 -3.9, 252 -2.3, 504 -3.5, HS 2.5k +1.8, out +2) -> Tape (speed 2, bump 40, wow 0.2, flutter 0.1, drive -0.5) -> Bus Comp (thr -11.9 rel, attack 0.3, release 50, SC HPF 120, mix 60 %, colour 34, sag 50) -> EQ (LS 120 -0.7, 42.5 +8.3 Q2.5, 126 -1.8, 1k -3.8, 3k +3, HS 7k +1.2, out +3.5) -> EQ (100 +0.8, 440 +2.6, 6.35k +1.2, 10.2k -4.8, LS 25 +2.9, HS 14k -3.3) -> EQ (63 +2.9, 170 +2.6, 635 -1.2, 2k +2, LPF 18.8k) -> Stereo Lock (attack 40, release 300; band targets 0.55-0.7, amounts 0 = metering only as saved) -> EQ (2.31k -2.1, 4.64k -1.7, 6.31k +0.4, 16.3k -0.9) -> Clip (in 0.8, ceiling -10.2, soft 70, link) -> Limiter (in +7.5, ceiling -1 dBTP, la 3, rel 4.5). Learn here folds the six EQs' broad moves into one tonal target; the stacked EQs are not reproduced as six stages. Stays separate from AS Finisher (A). |
 | shared return `room` | Sala | Reverb (100 %, decay 1.2, predelay 22, size 55, low cut 220, high cut 7.5k, width 100). Not a role: created by the Mix Template (PR3), sends from recipes' `shared_send`. |
 | not recipes | Guit R/L/R2/L2, BaixoM (muted), guia/Mix (reference outputs), automation lanes | Excluded: muted or reference only; automation is performance. |
+
+### C2. Folding the stacked EQs and removing the buses (owner, 2026-12-20)
+
+Tonal stage of a Modern role profile = the Tonal Trim blocks (24 ERB
+bands, toward the role's spectrum target, which absorbs the broad moves)
+**plus a small fixed set of role bells** (<= 4, Q <= 2, each with a
+relative gain resolved by Learn). The profile's target and bells are
+computed by S2's extractor from the summed response of every EQ on the
+strip and its buses (measured, not typed). Rule per move:
+- **Folded into the profile**: broad moves (Q <= 2, or shelves, HPF/LPF)
+  that recur on the role or shape its band split; they become the
+  spectrum target, a role bell, or a path's band limits.
+- **Not in the profile (owner's taste / recording-specific)**: narrow
+  notches (Q >= 4 with |gain| >= 4 dB), moves that cancel each other
+  across stacked EQs (net < 1 dB), automated bands, and sub-60 Hz boosts
+  (ADR-0356 s.9). Learn finds the new track's own resonances only as
+  broad moves; anything else the owner adds by hand after.
+
+| Role | Today (EQ inserts on strip + its buses) | Folded into the profile | Left out (taste / recording) |
+|---|---|---|---|
+| snare | 3 on CX.Tratada + Caixa Punch 1 + Caixa Verb 1 + Estalo 1 + Bateria bus share | 200 Hz body +6, 400 +2..3, 1.6 k +1.7..2.5, 4 k +4, HS 9 k +4, HS 5 k -2 -> target + bells 200/400/4k; punch path HPF 64 + 200 boost -> path band; verb path 1 k / 7.6 k pre-emphasis -> path bells | 800 -2.2 (cancels part of 400), Estalo path (muted) |
+| kick | 2 active + 1 bypassed + Bateria Punch 1 | HPF 30, 62 +2 (above 60), 578/1.09 k -2.5, 3.9 k +1.5, HS 5.5 k +2, LPF 16 k; punch path HPF 40 / 65 +2 | 42 -3.3 / 31 -2.5 / 84 -7 stack (kept as cuts in the target only if the role-profile file shows them; default folded as a broad 30-90 Hz dip), bypassed EQ |
+| toms | 1 each | HPF 50-70, 72-105 Hz dip -3.5 (relative to measured fundamental) | T3 283 -6 |
+| hats / overheads | 1 each | all (broad shelves, HPF/LPF) | none |
+| drum_bus | Bateria 1 + Smash 1 | HPF 30, LS 99 +4, 1.2 k +2, HS 3.3 k +6; smash path HPF 45, 103 +2, 3.5 k +4 | none |
+| bass | BaixoL 2 + Baixo bus 1 + Grit 1 | HPF 21, LPF 4.5 k, 900 +6, 2.5 k -5, 80 -1.5, 226 +6 (as Q 2 bell); grit path 400-2.5 k band, 1 k +3 | 44 Hz +12 (s.9: replaced by the sub path), 223.8 +4 Q18 |
+| guitar_base | Gtr Base Match 4 + Gtr Body 1 + Gtr Presence 1 + Gtr Sub 2 | 200/340/800 lift, 126/112 dip, 1.3 k +2.5, 2.5-4 k -2..-2.8, 3.1 k +3.1, LPF 11.7 k; body path 110-1 k; presence path 1.6-5.2 k, 2.55 k -3; sub path LS 94 +5.6, 125 +8.3, LPF 1 k | 3.16 k -10.7 Q18, 527 -19, 589 +10.6 Q7.4, 364 +9.3 Q18 |
+| guitar_double / guitar_bus | Rif 4 each (+ Track Finisher) + Guit bus 4 + Corpo/Presenca 1 each | Passive-EQ tilt, HPF 89, LPF 5.8-9.4 k, 225 +5, 600 +3.5, 1.65 k -7 (Q1.2), 3.1 k +3.1, bus 98/110 low lift, 959 +4.7, 1.14 k -4.8, 1.48 k +2.9; body/presence path bands | three Q18 notches on Guit bus, 523/880 Q6 cuts, automated 200 Hz/low-shelf lanes |
+| guitar_lead / guitar_clean | 2 / 1 | HPF/LPF, 1.98 k +5.8 as Q 2 bell, 283 -5.3 / 1.12 k -2.8 | 2.08 k -4.6 Q4.3, 3.37 k -8.8 Q5 |
+| vocal_lead + vocal_bus | Voz 2 + Vozes 2 + Voz Smash 1 | HPF 98-144, LPF 10-12 k, 259/285 -3.5..-5.4, HS 3 k +5, 4.2 k +3.5, 2.25 k -2.5, 5.8 k/9 k -2; smash path HPF 180, 3.2 k +2 | Q18 notches (2.2 k -20, 4.4 k -21, 7 k -14, 6.75 k -16), 520 -9 / 1 k -8.5 Q4 on the bus, automated bands |
+| vocal_backs / vocal_texture | 1-3 each | HPF 112-216, LPF 2.7-8 k, 3.2-3.5 k -2.5..-4, HS 5-7 k -2..-5, 994 +6.9 (texture) | 2.31 k -21 Q18 (voz5), 5.56 k -10 Q5.9 |
+| keys | Teclado bus 1 + 5 tracks 1 each | HPF 166-198, LPF 6.6-6.9 k, 520 -2 | per-track Q1-6 cuts at 231 Hz-3.3 k (recording-specific) |
+| mix_bus (`dense`, AS Finisher Main) | 6 on Main | net summed curve of the six (broad part): 170-440 lift, 252/504 dips, 1 k -3.8, 2-3 k +2..+3, 10 k -4.8, HS 14 k -3.3, LPF 17-18.8 k | 42.5 +8.3, 25-63 Hz boosts (s.9), 2.31 k/4.64 k pair cancelling 2.31 k/4.64 k on Vozes |
+
+Buses that disappear (their processing lives in the Modern stages of
+the strip's Track Finisher): Gtr Body, Gtr Presence, Gtr Sub, Gtr Punch,
+Guit Corpo, Guit Presenca, Caixa Punch, Caixa Estalo, Caixa Verb,
+Bateria Punch, Bateria Smash, Voz Smash, Baixo Sub, Baixo Grit, Baixo
+(bass is one track), Teclado (keys role on each track; summing not
+needed), Out 1 (reference outputs only) = 17.
+Buses that remain (5): **Main** (AS Finisher `dense`), **Sala** (shared
+room return, one AS Reverb), **Drum Bus** (ex Bateria: `drum_bus` role,
+smash path inside), **Guitar Bus** (ex Guit: `guitar_bus` role over the
+riff doubles), **Vocal Bus** (ex Vozes: `vocal_bus` role, smash path
+inside).
 
 Deliverables / paths (existing module `plugins/native/finisher/`, files
 split so none passes ~500 lines; `stages.cpp` is not grown):
@@ -645,7 +699,7 @@ song, per band.
 | Track Finisher core grows into a god file | New files per domain (paths, macros, learn, glue); `stages.cpp` not grown |
 | CPU over class C with paths | Eco variant or profile gated off (ADR-0011 3.5); measured in S1, unverified now |
 | s.9 blocks the hand mix's sub-60 Hz weight | Sub path only, no EQ boost under 60 Hz; 40-60 Hz reported not scored; waits on the owner |
-| Main polish beyond "rumble and headroom" | Small Glue stage, off by default; stacked EQs stay outside (documented gap) |
+| Main polish beyond "rumble and headroom" | Small Glue stage, off by default; stacked EQs folded into the `dense` tonal stage (C2), only sub-60 Hz boosts and taste moves left out |
 | Profiles tuned to one song | Relative params + Learn; E2 on a second song; owner listens |
 | Narrow notches were structural | Dropped by default; kept only if the researcher's role-profile file shows them in the target |
 | Static fader balance not reproduced | `level_re_mix_db` per role; first fix a macro, recorded as a manual touch |
@@ -657,7 +711,7 @@ Decisions taken by default:
 2. The recipe idea is profile data schema 2 in the existing `profiles_*.json`, not a parallel format.
 3. Contract = ADR-0356 amendment (sections 11-14), Finisher `state_version` 3 with absent values that keep v2 sessions identical.
 4. ADR-0356 s.9 kept for the tonal stage; sub weight only through the band-limited sub path (owner to confirm).
-5. Master: small optional Glue stage + `dense` profile; Clip+Limiter replaced by the existing true-peak ceiling; stacked EQs and Stereo Lock stay outside.
+5. Master: small optional Glue stage + `dense` profile; Clip+Limiter replaced by the existing true-peak ceiling; stacked EQs folded into the tonal stage (C2); Stereo Lock stays outside.
 6. Sala stays a shared return (one AS Reverb) in the acceptance session.
 7. Three layers kept (11b); `finisher.apply` becomes `finisher.apply` (profile + Learn).
 8. Acceptance session `/mnt/dados/gravacoes/uofend-rack/`, roles from names via `roles.json`.
