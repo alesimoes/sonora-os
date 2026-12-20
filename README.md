@@ -13,10 +13,16 @@ Progress: see [`planning/PROGRESS.md`](planning/PROGRESS.md), regenerated on
 
 The engine is written from scratch in C++17 (ADR-0001).
 
-> **Status: early. Nothing here has been booted or compiled yet.**
-> The engine code and the image configuration are written; the owner machine
-> cannot run either build at the moment. Treat every claim about behaviour as
-> unverified until CI is green. See [`planning/STATUS.md`](planning/STATUS.md).
+> **Status: early, a preview.** The engine, the Qt and terminal interfaces and
+> the 39 native plug-ins are written, built and covered by automated tests on
+> CI, and a Linux preview package (`.deb`, Ubuntu 26.04 or newer) is on the
+> [Download page](https://sonoraos.web.app/download.html). What has not been
+> done: booting the image on physical machines, a recording on a real audio
+> interface, and listening checks of the processors. Treat every claim about
+> behaviour as unverified until those are ticked in
+> [`planning/FINAL-ACCEPTANCE.md`](planning/FINAL-ACCEPTANCE.md); the state is
+> in [`planning/STATUS.md`](planning/STATUS.md). The public site lists every
+> claim with its source in its own `SITE-CLAIMS.md`.
 
 ## On Pro Tools and Logic Pro
 
@@ -34,20 +40,55 @@ published specification, so we do not claim Logic project import.
 
 ## What works today
 
-The engine captures multitrack audio to Broadcast Wave with the timecode origin
-in a `bext` chunk, so takes land at the right place when imported elsewhere.
-Architecture:
+Each line links to its page in [`docs/user/`](docs/user/README.md), which says
+what the feature does, how to use it and what it does not do.
 
-- Lock-free single-producer / single-consumer ring buffer per track.
-- An audio callback that never allocates, locks or blocks.
-- Disk I/O on its own thread, with overruns counted rather than hidden.
-- A terminal display showing meters, xruns and overruns separately — they have
-  different causes and conflating them sends you after the wrong bug.
-- The engine is a headless process. Every interface — the Qt UI, the
-  terminal interface `sonora-tui`, the script client `sonora-ctl` — connects
-  to its control socket (`$XDG_RUNTIME_DIR/sonora/engine.sock`) and reads the
-  meters and transport from a shared state block it can only read. An
-  interface that crashes mid-take leaves the take recording.
+**Recording and session.** The engine captures multitrack audio to Broadcast
+Wave with the timecode origin in a `bext` chunk. A lock-free ring buffer per
+track, an audio callback that never allocates, locks or blocks, and disk I/O on
+its own thread with overruns counted, not hidden. The engine is a headless
+process; the Qt UI, the terminal interface `sonora-tui` and the script client
+`sonora-ctl` connect to its control socket, so an interface that crashes
+mid-take leaves the take recording. Quiet
+[autosave and Revert to saved](docs/user/autosave-and-restore.md) (five copies),
+[missing files](docs/user/missing-files.md) that play silence with Locate or
+Skip, [audio import](docs/user/import-audio.md) (WAV, BWF, MP3), a
+[click](docs/user/click.md) with its own strip,
+[Bounce Mix](docs/user/bounce.md) (-9 LUFS by default), and removal of unused
+audio to a session trash (ADR-0358).
+
+**Edit and mix.** Edit modes, the Smart Tool, playlists and comping, three
+swappable [key maps](keymaps/README.md) that refuse to load on an unknown
+command, [Trim and Grabber sub-modes](docs/user/tool-sub-modes.md),
+[clip moves between tracks](docs/user/clip-moves.md),
+[track high-pass and low-pass filters](docs/user/track-filters.md), a mixer
+with buses, VCAs, sends and inserts, and automation whose Volume lane is a dB
+offset on the fader, also on aux returns, the Master, sends and mutes
+([Automation Dip](docs/user/automation-and-range-edits.md) across a range, one
+undo step). Plug-in delay compensation is still in progress.
+
+**Assistants and analysis.**
+[Mix Assistant](docs/user/mix-assistant.md) (native steps, optional Claude
+layer, one undo step), [Tone Match](docs/user/tone-match.md) and the
+[tone library](docs/user/tone-library.md), Guitar Rebuild (ADR-0379, a proposed
+chain of ordinary inserts and aux layers), [AS Guitar Layer](docs/user/guitar-layer.md),
+[Sync Tracks](docs/user/sync-tracks.md), the vocal pitch editor (ADR-0360), and
+the [live agent channel](docs/user/connect-claude-code.md) (ADR-0380): your own
+Claude Code works the open session through Sonora's tools, off unless launched
+with a token. [AS Loudness](docs/user/loudness-monitor.md) (written, not yet
+built on a real machine) and [Listen on Phone](docs/user/listen-on-phone.md).
+
+**Plug-ins** (`plugins/native/`, VST3 and LV2, their editors drawn from
+scratch with our own names): dynamics (AS-2A, AS-1176, AS-436 vari-mu, AS Compressor,
+AS Bus Compressor, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
+AS Tube EQ, Tonal Trim), colour (AS Tape, tube, AS Neural Tube, saturator,
+transformer, amp and cab), time and modulation (AS Echo, reverb, chorus,
+phaser, tremolo), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
+utility, vocal balance, AS De-Hum, AS Sub), mastering (mastering console,
+Finisher, Finisher Track), and pitch and tone (tuner, Tone Match,
+drum Tone Match). Tonal Trim and the drum Tone Match are not in the current
+Linux package. Per-plug-in help with every control is in
+[`docs/plugins/help/`](docs/plugins/help).
 
 ## Run it on a desktop (Linux or WSL)
 
