@@ -5,10 +5,13 @@
 // tests/golden/classic_state_{track,master}.json were written by that build
 // with the values below. For each variant:
 //   1. the state loads, and every parameter holds the value it was saved with;
-//   2. saving it again gives the same bytes;
+//   2. it loads as the Classic engine, and saving it again gives the state
+//      version 3 form of the same values (tests/golden/classic_state_*_v3.json,
+//      written from the loaded v2 fixture; ADR-0356 section 11);
 //   3. the restored instance renders bit-identical to one set by hand.
 //
-//   test_native_finisher_classic_state --write DIR   write the fixtures to DIR
+//   test_native_finisher_classic_state --write DIR   write the v3 fixtures,
+//   from the committed v2 ones, to DIR (the v2 ones are never rewritten)
 #include <cstdio>
 #include <cstring>
 #include <fstream>
@@ -49,6 +52,10 @@ std::string fixture_path(const std::string& dir, fin::Variant v) {
     return dir + (v == fin::Variant::Track ? "/classic_state_track.json" : "/classic_state_master.json");
 }
 
+std::string v3_path(const std::string& dir, fin::Variant v) {
+    return dir + (v == fin::Variant::Track ? "/classic_state_track_v3.json" : "/classic_state_master_v3.json");
+}
+
 std::string read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     std::ostringstream s;
@@ -63,9 +70,13 @@ int check_variant(fin::Variant v, const Values& values) {
     std::string err;
     CHECK(sonora::native::load_state(*loaded, saved, err));
     for (const auto& [i, x] : values) CHECK(loaded->param(i) == x);
-    CHECK(sonora::native::save_state(*loaded) == saved);
+    const std::uint32_t engine = v == fin::Variant::Track ? kTrackEngine : kMasterEngine;
+    CHECK(loaded->param(engine) == static_cast<float>(Engine::Classic));
+    const std::string v3 = read_file(v3_path(FINISHER_GOLDEN_DIR, v));
+    CHECK(!v3.empty() && sonora::native::save_state(*loaded) == v3);
 
     auto by_hand = make_set(v, values);
+    by_hand->set_param(engine, static_cast<float>(Engine::Classic));
     const auto n = static_cast<std::size_t>(1.0 * kRate);
     for (std::uint32_t channels : {2u, 1u}) {
         const Planar x = make_signal(Signal::Transients, channels, n);
@@ -77,8 +88,10 @@ int check_variant(fin::Variant v, const Values& values) {
 
 int write_fixtures(const std::string& dir) {
     for (fin::Variant v : {fin::Variant::Track, fin::Variant::Master}) {
-        const auto p = make_set(v, v == fin::Variant::Track ? kTrackValues : kMasterValues);
-        std::ofstream f(fixture_path(dir, v), std::ios::binary);
+        auto p = fin::make_processor(v);
+        std::string err;
+        if (!sonora::native::load_state(*p, read_file(fixture_path(FINISHER_GOLDEN_DIR, v)), err)) return 1;
+        std::ofstream f(v3_path(dir, v), std::ios::binary);
         f << sonora::native::save_state(*p);
         if (!f) return 1;
     }

@@ -24,6 +24,12 @@ dead `side` field of track profiles, and the state version that carries old
 sessions across unchanged. The sound changes are the later slices'; this
 slice changes no processing.
 
+Amended 2026-12-20 (plan finisher.role_rack, sections 11-14): one plug-in
+id, two engines. `engine` = Classic | Modern in state version 3; Classic is
+the frozen build of 2026-12-20 and every older state opens on it; Modern
+gets role profiles, paths, Learn and Glue, and lifts section 9's sub-60 Hz
+ban under measured limits. Profile data schema 2.
+
 ## Decision
 
 1. **`level_match`** (toggle, both variants, default on). The Finisher
@@ -449,3 +455,95 @@ to the balance controls (Master) and after the limits (Track).
 `test_native_finisher_low_cut` holds the response (-3.01 dB at the corner,
 <= -23 dB an octave under it, flat three octaves above, at 20-120 Hz and
 44.1/48/96 kHz), the identity when off and the no-click bar.
+
+## 11. Classic and Modern engines; role profiles and paths (owner, 2026-12-20)
+
+Owner: keep the current mix ("classic e modern versão dos plugins"). Both
+Finishers get one parameter appended after every existing one: `engine`
+(choice Classic | Modern, not automatable, not reconfiguring), and
+`state_version` goes 2 -> **3**. Ids, URIs, UIDs and every earlier
+parameter index are unchanged.
+
+- `engine` defaults to **Classic** (`def` 0 and `absent_value` 0). A
+  session stores insert values as port keys (`model::ParamValue`) and a key
+  it lacks stays at the port default, so only a Classic default keeps an
+  old session, a paste, a preset or an undo of an old value list on the
+  sound it was mixed with; a state with no `engine` (v1, v2) opens Classic
+  too. Modern is chosen explicitly. Follow-up (S1): new inserts are created
+  with `engine` = Modern written explicitly by the insert-creation path;
+  until the Modern stages exist that changes no sound.
+- A v2 state saved again is written as v3 with `engine` = classic; it
+  loads and renders bit-identical to the v2 state
+  (`test_native_finisher_classic_state`, `_engine`).
+- A version-2 build (before this) refuses a v3 state with "state version 3
+  is newer than this processor's 2" (the SDK rule): a session saved after
+  the change does not open half-read on an old build; the operator sees
+  the refusal.
+- Classic is frozen: `src/classic`, `include/sonora/finisher/classic`,
+  `data/classic` (copy), security and crash fixes only. Modern reads its
+  own seed, `data/profiles_*.json`, compiled into its own byte arrays.
+- Until the Modern stages ship, Modern runs the same core over the seed,
+  which equals the Classic copy: Modern renders bit-identical to Classic.
+  `test_native_finisher_engine`'s placeholder-equivalence check holds that
+  and fails on purpose the day the seed or a stage differs; it is then
+  replaced by the Modern tests, never loosened.
+- A switch while playing glides like a profile change, even when set at
+  once (not a jump).
+- A switch is one parameter value, so its undo is one step (the states
+  either side differ in `engine` alone). The undo entry itself is the
+  editor's (UI slice S5); a switch is never automatic.
+- Role profiles and parallel paths (Modern only): stages are built from
+  the existing native kernels by an injected `PathFactory`
+  (`include/sonora/finisher/path_factory.h`; a stage's `kind` is a native
+  plug-in id), at `prepare()`, fixed maxima (6 paths x 6 stages), summed
+  with smoothed levels, delayed to the longest path; reported latency =
+  max. Defined by slice S1; nothing runs them yet.
+
+### 11.1 Section 9 amended for Modern only
+
+Classic keeps section 9 unchanged. Modern may boost under 60 Hz (owner:
+"os boosts abaixo de 60hz continuam, nada fica fora") under measured
+limits, checked by the schema-2 validator, not a ban:
+1. a boost under 60 Hz requires the stage's high-pass (`hpf_hz`) at or
+   below half its frequency;
+2. the boosts under 60 Hz of a profile sum to at most `low_boost_max_db`
+   (default: the largest hand-made value + 1 dB), counted inside the level
+   match so the output loudness does not move;
+3. the true-peak ceiling stays last; 4. a test per role asserts 1-3 (S2).
+Until the Modern stages ship the core's section 9 guard still runs in both
+engines, so nothing under 60 Hz is boosted yet.
+
+### 11.2 Profile data schema 2
+
+Schema 1 plus, per profile, an optional `version` and a `modern` block
+(`include/sonora/finisher/modern/profile_schema2.h`): `low_boost_max_db`,
+`hpf_hz`, `cut[] {lo_hz, hi_hz}` (bands the profile stores as filter
+corners, never gains) and `taste[]` (at most 12; `kind` bell | notch |
+low_shelf | high_shelf, `hz`, `gain_db`, `q`, `origin` generic | recording,
+optional automation `lane`). Rules: no gain above 0 dB inside a `cut`
+band (target points or taste), the sub rules of 11.1, finite values,
+`q` > 0. `generic` entries always apply; `recording` ones are re-measured
+by Learn on another song. The `paths`, `macros`, `reference`,
+`level_re_mix_db`, `room_send_db`, `eco` and `provenance` fields of the
+plan arrive with S1/S2. Schema-1 files stay valid. Classic's data copy is
+never schema 2.
+
+## 12. Glue on Master (Modern)
+
+Reserved for slice S4: one optional stage, the existing bus-compressor
+kernel at 60 % mix plus the existing tape kernel, off by default, on in a
+new master profile `dense`; the true-peak ceiling stays last.
+
+## 13. Learn (Modern)
+
+Reserved for slice S3: `learn.h`, a pure `resolve(profile, report)` on the
+layer-1 measurement report; results reach the audio thread as a
+preallocated parameter set behind an atomic index. Deferred from S0
+because it depends on the measurement report contract (PR #1331).
+
+## 14. Measurement report and agent tools
+
+The layer-1 report and the SSP agent tools (`render.subset`,
+`render.solo`, `measure.file`, `measure.stem`, `measure.compare`,
+`role.profile`, `finisher.apply`) are slice S0b's contract (PR #1331), not
+this one; schema 2's validator does not read them.
