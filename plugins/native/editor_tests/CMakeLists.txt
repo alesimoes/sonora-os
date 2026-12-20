@@ -10,6 +10,12 @@ target_link_libraries(test_native_editors PRIVATE
   sonora_native_clip sonora_native_sub)
 add_test(NAME native_editors COMMAND test_native_editors)
 
+# AS Stereo Lock's editor against the real descriptor and its telemetry
+# (keys, four curves of six points, the no-reading sentinel; ADR-0383).
+add_executable(test_native_editors_stereo_lock tests/test_editors_stereo_lock.cpp)
+target_link_libraries(test_native_editors_stereo_lock PRIVATE sonora_native_stereo_lock)
+add_test(NAME native_editors_stereo_lock COMMAND test_native_editors_stereo_lock)
+
 # ADR-0272: each processor's analytic response against what the harness
 # measures (frequency within 0.5 dB, transfer within 0.5 dB). The FET and
 # opto cases settle for seconds of audio; the whole run is well under a
