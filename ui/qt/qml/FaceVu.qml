@@ -125,7 +125,7 @@ Item {
         Text {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 13 }
             text: vu.wordmark; color: "#2a2c2e"
-            font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; italic: true; letterSpacing: 0.6 }
+            font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold; italic: true; letterSpacing: 0.3 }
         }
         Text {
             objectName: "faceVuState"

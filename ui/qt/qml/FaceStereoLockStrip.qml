@@ -28,7 +28,7 @@ Item {
     }
 
     objectName: "stereoLockStrip_" + band
-    width: 176; height: 274
+    width: 176; height: 280
     opacity: skipped ? 0.55 : 1
 
     Rectangle { anchors.fill: parent; radius: 3; color: "#1b2328"; border.color: "#171d21" }
@@ -51,8 +51,8 @@ Item {
     Repeater {
         model: [
             { what: "max", label: "MAX", cx: 132, cy: 52, marks: ["0", "3", "6"] },
-            { what: "target", label: "TARGET", cx: 44, cy: 129, marks: ["0", "0.5", "0.95"] },
-            { what: "amount", label: "AMOUNT", cx: 132, cy: 129, marks: ["0", "50", "100"] }
+            { what: "target", label: "TARGET", cx: 44, cy: 133, marks: ["0", "0.5", "0.95"] },
+            { what: "amount", label: "AMOUNT", cx: 132, cy: 133, marks: ["0", "50", "100"] }
         ]
         Item {
             required property var modelData
@@ -63,7 +63,7 @@ Item {
                 marks: parent.modelData.marks; markPx: 11; markRadius: size / 2 + 8; ink: "#b3ab92"
             }
             Text {
-                x: parent.modelData.cx - width / 2; y: parent.modelData.cy + 27
+                x: parent.modelData.cx - width / 2; y: parent.modelData.cy + 31
                 text: parent.modelData.label; color: strip.ink
                 font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 0.6 }
             }
@@ -73,7 +73,7 @@ Item {
     StereoLockMeter {
         id: meter
         objectName: "stereoLockMeter_" + strip.band
-        y: 174
+        y: 180
         width: 176; height: 100
         balanceIn: strip.reading(strip.math.balanceIn)
         balanceOut: strip.reading(strip.math.balanceOut)

@@ -261,11 +261,12 @@ FacePanel {
         x: 685; y: 70; text: "SONORA ENGINEERING"; color: tape.cream; opacity: 0.6
         font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
     }
-    Lamp { objectName: "faceLamp"; x: 685; y: 90; lit: !tape.bypassed; glow: "#e8402f"; label: "" }
+    Lamp { objectName: "faceLamp"; x: 685; y: 96; lit: !tape.bypassed; glow: "#e8402f"; label: "" }
     FaceToggle {
         objectName: "facePower"
         face: tape.face
-        x: 710 - width / 2; y: 122
+        mini: true
+        x: 712 - width / 2; y: 86
         up: !tape.bypassed
         upLabel: "IN"; downLabel: "OUT"; ink: tape.cream; labelPx: 9
         hint: tape.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"
@@ -273,11 +274,11 @@ FacePanel {
     }
     FaceSelector {
         face: tape.face; param: "quality"
-        size: 34; x: 810 - size / 2; y: 152 - size / 2
-        marks: ["ECO", "STD", "HIGH", "OFF"]; spread: 72; ink: tape.cream; markPx: 8
+        size: 34; x: 816 - size / 2; y: 190 - size / 2
+        marks: ["ECO", "STD", "HIGH", "OFF"]; spread: 110; ink: tape.cream; markPx: 8
     }
     Text {
-        x: 810 - width / 2; y: 186; text: "OVERSAMPLING"; color: tape.cream
+        x: 816 - width / 2; y: 214; text: "OVERSAMPLING"; color: tape.cream
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.2 }
     }
 
@@ -285,11 +286,11 @@ FacePanel {
     // (ADR-0369); Open is the default of a new instance.
     FaceSelector {
         face: tape.face; param: "voicing"
-        size: 30; x: 740 - size / 2; y: 168 - size / 2
+        size: 30; x: 766 - size / 2; y: 130 - size / 2
         marks: ["CLASSIC", "OPEN"]; spread: 45; ink: tape.cream; markPx: 8
     }
     Text {
-        x: 740 - width / 2; y: 186; text: "VOICING"; color: tape.cream
+        x: 766 - width / 2; y: 156; text: "VOICING"; color: tape.cream
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.2 }
     }
 

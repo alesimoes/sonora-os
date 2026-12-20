@@ -85,13 +85,13 @@ FacePanel {
                     marks: parent.modelData.marks; markPx: 11; markRadius: size / 2 + 8; ink: "#b3ab92"
                 }
                 Text {
-                    x: parent.modelData.cx - width / 2; y: 66
+                    x: parent.modelData.cx - width / 2; y: 70
                     text: parent.modelData.label; color: lock.ink
                     font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 1 }
                 }
                 Text {
                     objectName: "stereoLockReadout_" + parent.modelData.key
-                    x: parent.modelData.cx - width / 2; y: 81
+                    x: parent.modelData.cx - width / 2; y: 85
                     text: lock.face.now(parent.modelData.key).text; color: "#b3ab92"
                     font { family: Theme.fontFamily; pixelSize: 11 }
                 }

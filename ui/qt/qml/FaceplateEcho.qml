@@ -41,7 +41,7 @@ FacePanel {
         x: cx - width / 2
         opacity: fade
         color: echo.ink
-        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 1.4 }
+        font { family: Theme.fontFamily; pixelSize: 10; weight: Font.DemiBold; letterSpacing: 0.8 }
     }
     component Group: Item {
         property string title: ""
@@ -219,7 +219,7 @@ FacePanel {
     Repeater {
         model: [
             { time: "time_l", note: "note_l", side: "LEFT", tx: 150, nx: 240, right: false },
-            { time: "time_r", note: "note_r", side: "RIGHT", tx: 372, nx: 462, right: true }
+            { time: "time_r", note: "note_r", side: "RIGHT", tx: 376, nx: 466, right: true }
         ]
         Item {
             id: side
@@ -253,8 +253,8 @@ FacePanel {
     }
     FaceToggle {
         face: echo.face; param: "link"
-        x: 306 - width / 2; y: 222
-        downLabel: "LINK R = L"; ink: echo.ink; labelPx: 10
+        x: 306 - width / 2; y: 216
+        downLabel: "LINK\nR = L"; ink: echo.ink; labelPx: 10
     }
 
     // REPEATS AND TONE: the repeats, the echo volume and the loop's filters.
