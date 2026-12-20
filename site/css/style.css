@@ -128,3 +128,7 @@ img[src$="compressor.png"],img[src$="eq.png"]{max-height:560px;width:auto;max-wi
 #helpdlg p{margin:6px 0;max-width:none}
 #helpdlg .tagline{margin:14px 0 0}
 #helpdlg .note{margin:8px 0 0}
+.capgroup{margin:44px 0 16px;font-size:20px;color:var(--teal)}.capgroup:first-of-type{margin-top:0}
+.capgrid{grid-template-columns:repeat(auto-fit,minmax(340px,1fr))}
+.cap p{margin:0 0 10px}.cap p strong{color:var(--text,#e8eaed);font-weight:600}
+@media(max-width:760px){.capgrid{grid-template-columns:1fr}}
