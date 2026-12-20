@@ -67,7 +67,7 @@ Finisher:
 ## 00. NON-NEGOTIABLE: the owner's current mix must not change (owner, 2026-12-20)
 
 Owner (gist): keep a previous version so the mix we have is not lost; it
-can be "AS Track Finisher v2"; the current session must not be lost if the
+can be a second version (later: "classic e modern versão dos plugins": modes Classic and Modern, "v2" never user-visible); the current session must not be lost if the
 plug-ins change a lot.
 
 - Protected session: `/mnt/dados/gravacoes/uofend-oficial/uofend-oficial.sonora`
@@ -90,7 +90,7 @@ plug-ins change a lot.
   afterwards only for security/crash fixes; its profile data is a **copy**
   (`data/classic/profiles_track.json`, `profiles_master.json`), never
   shared with the Modern files. Modern lives in its own files.
-- Tests written FIRST (RT-bug style, before any v2 code, in PR1):
+- Tests written FIRST (RT-bug style, before any Modern code, in PR1):
   (a) `native_finisher_classic_golden`: the protected session's Track
   Finisher and Finisher settings (extracted into a fixture) rendered on a
   deterministic signal with today's build -> golden; after the change
@@ -99,7 +99,7 @@ plug-ins change a lot.
   (v1 and v2 fixtures committed) load as `classic` with every param equal,
   and save/reload as v3;
   (c) `native_finisher_classic_isolation`: a Modern profile data edit (test
-  writes a modified v2 table) leaves Classic output bit-identical.
+  writes a modified Modern table) leaves Classic output bit-identical.
 - **Merge gate for every PR of this plan** (run by the tester, output in
   the PR; the PR does not merge without it): render the official session
   offline (staged copy, via `measure.render`/`bounce.mix` on a copy, never
