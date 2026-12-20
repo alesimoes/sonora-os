@@ -23,6 +23,8 @@
 #include "scene_item.h"
 #include "send_model.h"
 #include "session_model.h"
+#include "stereo_lock_math.h"
+#include "stereo_lock_meter_item.h"
 #include "shell_model.h"
 #include "step_sequencer_model.h"
 #include "theme_object.h"
@@ -47,6 +49,8 @@ inline void register_types() {
     qmlRegisterType<IconItem>("Sonora", 1, 0, "Icon");
     qmlRegisterType<GoniometerItem>("Sonora", 1, 0, "Goniometer");
     qmlRegisterType<BassMonoCurveItem>("Sonora", 1, 0, "BassMonoCurve");
+    qmlRegisterType<StereoLockMeterItem>("Sonora", 1, 0, "StereoLockMeter");
+    qmlRegisterType<StereoLockMath>("Sonora", 1, 0, "StereoLockMath");
     qmlRegisterType<TimelineItem>("Sonora", 1, 0, "Timeline");
     qmlRegisterType<RulerItem>("Sonora", 1, 0, "Ruler");
     qmlRegisterType<MarkerRulerItem>("Sonora", 1, 0, "MarkerRuler");

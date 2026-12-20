@@ -67,6 +67,12 @@ QtObject {
         for (let i = 0; i < list.length; ++i) if (list[i].id === id) return true
         return false
     }
+    // One point of a published curve, or NaN: no such curve, no frame yet, or a
+    // point the plug-in marks as no reading.
+    function curveValue(id, index) {
+        const data = inserts !== null ? inserts.panelCurveData[id] : undefined
+        return data !== undefined && index >= 0 && index < data.length ? data[index] : NaN
+    }
     function meter(kind) {
         const list = inserts !== null ? inserts.panelMeters : []
         for (let i = 0; i < list.length; ++i) {
