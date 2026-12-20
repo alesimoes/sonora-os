@@ -54,5 +54,9 @@ int run_sync_tracks_command(const std::vector<std::string>& args, const std::ato
 int run_guitar_rebuild_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Detect a distorted guitar's notes and render a clean plucked layer from them (ADR-0381); `guitar-layer`.
 int run_guitar_layer_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Measurement reports, schema v1 (plan finisher.role_rack, A1): `measure`, `compare`, `role-profile`.
+int run_measure_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+int run_compare_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+int run_role_profile_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
