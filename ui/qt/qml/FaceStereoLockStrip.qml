@@ -28,31 +28,31 @@ Item {
     }
 
     objectName: "stereoLockStrip_" + band
-    width: 176; height: 248
+    width: 176; height: 274
     opacity: skipped ? 0.55 : 1
 
     Rectangle { anchors.fill: parent; radius: 3; color: "#1b2328"; border.color: "#171d21" }
     Text {
-        x: 8; y: 4; text: strip.names[strip.band]; color: strip.ink
-        font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1 }
+        x: 8; y: 3; text: strip.names[strip.band]; color: strip.ink
+        font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 1 }
     }
     Text {
         objectName: "stereoLockRange_" + strip.band
         anchors { right: parent.right; rightMargin: 8 }
-        y: 4; text: strip.math.rangeText(strip.lowHz, strip.highHz); color: "#b3ab92"
-        font { family: Theme.fontFamily; pixelSize: 9 }
+        y: 3; text: strip.math.rangeText(strip.lowHz, strip.highHz); color: "#b3ab92"
+        font { family: Theme.fontFamily; pixelSize: 11 }
     }
 
     FaceStereoLockSwitch {
         face: strip.face; param: strip.math.bandKey(strip.band, "balance")
-        x: 44 - width / 2; y: 52 - height / 2
+        x: 52 - width / 2; y: 56 - height / 2
         textOn: "BAL ON"; textOff: "BAL OFF"; ink: strip.ink
     }
     Repeater {
         model: [
             { what: "max", label: "MAX", cx: 132, cy: 52, marks: ["0", "3", "6"] },
-            { what: "target", label: "TARGET", cx: 44, cy: 118, marks: ["0", "0.5", "0.95"] },
-            { what: "amount", label: "AMOUNT", cx: 132, cy: 118, marks: ["0", "50", "100"] }
+            { what: "target", label: "TARGET", cx: 44, cy: 129, marks: ["0", "0.5", "0.95"] },
+            { what: "amount", label: "AMOUNT", cx: 132, cy: 129, marks: ["0", "50", "100"] }
         ]
         Item {
             required property var modelData
@@ -60,12 +60,12 @@ Item {
                 face: strip.face; param: strip.math.bandKey(strip.band, parent.modelData.what)
                 size: 36; look: "pointer"; pointerColour: "#3fd0c4"
                 x: parent.modelData.cx - size / 2; y: parent.modelData.cy - size / 2
-                marks: parent.modelData.marks; markPx: 9; markRadius: size / 2 + 10; ink: "#b3ab92"
+                marks: parent.modelData.marks; markPx: 11; markRadius: size / 2 + 8; ink: "#b3ab92"
             }
             Text {
-                x: parent.modelData.cx - width / 2; y: parent.modelData.cy + 31
+                x: parent.modelData.cx - width / 2; y: parent.modelData.cy + 27
                 text: parent.modelData.label; color: strip.ink
-                font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1 }
+                font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 0.6 }
             }
         }
     }
@@ -73,8 +73,8 @@ Item {
     StereoLockMeter {
         id: meter
         objectName: "stereoLockMeter_" + strip.band
-        y: 152
-        width: 176; height: 96
+        y: 174
+        width: 176; height: 100
         balanceIn: strip.reading(strip.math.balanceIn)
         balanceOut: strip.reading(strip.math.balanceOut)
         corrIn: strip.reading(strip.math.corrIn)

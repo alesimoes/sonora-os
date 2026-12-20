@@ -132,7 +132,7 @@ Item {
             anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 3 }
             text: vu.off ? "OFF" : !vu.valid ? "NO DATA" : vu.caption
             color: !vu.valid && !vu.off ? "#a3211d" : "#2a2c2e"
-            font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold; letterSpacing: 0.8 }
+            font { family: Theme.fontFamily; pixelSize: 8; weight: Font.Bold; letterSpacing: 0.3 }
         }
         Rectangle {
             id: needle

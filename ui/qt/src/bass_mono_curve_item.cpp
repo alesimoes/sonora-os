@@ -93,9 +93,15 @@ void BassMonoCurveItem::paint(QPainter* p) {
         QPen dash(with_alpha(ink_, 0.6), 1, Qt::DashLine);
         p->setPen(dash);
         p->drawLine(QPointF(xc, r.top()), QPointF(xc, r.bottom()));
+        // Beside the dashed line on a plate of the plot's own colour, never across it, and clear
+        // of the 200 % gridline and the axis numbers: a number drawn over a line cannot be read.
+        const QString hz_text = QString::fromStdString(bass_mono_hz_text(s.mono_below_hz));
+        const double w = p->fontMetrics().horizontalAdvance(hz_text) + 8;
+        const bool room_right = xc + 3 + w <= r.right();
+        const QRectF plate(room_right ? xc + 3 : xc - 3 - w, r.top() + 3, w, 13);
+        p->fillRect(plate, QColor(0x12, 0x16, 0x1a));
         p->setPen(line_);
-        label(*p, QPointF(std::clamp(xc, r.left() + 30, r.right() - 30), r.top() - 1),
-              QString::fromStdString(bass_mono_hz_text(s.mono_below_hz)));
+        p->drawText(plate, Qt::AlignCenter, hz_text);
     }
 
     QPainterPath curve;

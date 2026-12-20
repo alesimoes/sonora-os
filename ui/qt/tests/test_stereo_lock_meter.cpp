@@ -29,15 +29,15 @@ const double kNaN = std::numeric_limits<double>::quiet_NaN();
 const QColor kInk(0xef, 0xe6, 0xc8), kDim(0xb3, 0xab, 0x92), kPointer(0x3f, 0xd0, 0xc4);
 
 QImage draw(StereoLockMeterItem& m) {
-    QImage img(176, 96, QImage::Format_ARGB32);
+    QImage img(176, 100, QImage::Format_ARGB32);
     img.fill(QColor(0x23, 0x2c, 0x31));
     QPainter p(&img);
     m.paint(&p);
     return img;
 }
-// The cursor's row: the middle of the balance trough (y 12..24) and of the correlation one (y 56..68).
-QColor balance_at(const QImage& i, int x) { return i.pixelColor(x, 18); }
-QColor corr_at(const QImage& i, int x) { return i.pixelColor(x, 62); }
+// The cursor's row: the middle of the balance trough (y 14..26) and of the correlation one (y 62..74).
+QColor balance_at(const QImage& i, int x) { return i.pixelColor(x, 20); }
+QColor corr_at(const QImage& i, int x) { return i.pixelColor(x, 68); }
 
 int no_reading() {
     StereoLockMeterItem m;
@@ -88,10 +88,10 @@ int clamps_and_target() {
     // The target tick follows its knob: a triangle on the correlation bar's top edge.
     m.setTarget(0.5);
     img = draw(m);
-    CHECK(img.pixelColor(128, 52) == QColor(0xff, 0xd3, 0x6b));
+    CHECK(img.pixelColor(128, 58) == QColor(0xff, 0xd3, 0x6b));
     m.setTarget(0.0);
     img = draw(m);
-    CHECK(img.pixelColor(128, 52) != QColor(0xff, 0xd3, 0x6b) && img.pixelColor(88, 52) == QColor(0xff, 0xd3, 0x6b));
+    CHECK(img.pixelColor(128, 58) != QColor(0xff, 0xd3, 0x6b) && img.pixelColor(88, 58) == QColor(0xff, 0xd3, 0x6b));
     return 0;
 }
 

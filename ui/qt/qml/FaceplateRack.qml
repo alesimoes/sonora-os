@@ -51,7 +51,10 @@ FacePanel {
     }
     function rowY(row) {
         const n = rowsUsed.length, at = rowsUsed.indexOf(row)
-        const marks = [[0.5], [0.34, 0.77], [0.25, 0.57, 0.84], [0.17, 0.43, 0.64, 0.86]][Math.max(0, Math.min(3, n - 1))]
+        // Two rows in a 2U panel: the lower row's switch scales rise 28 px above its hub and the
+        // upper row's names hang 47 px under their hub, so the rows are 82 px apart or they overlap.
+        const two = spec.units === 2 ? [0.285, 0.775] : [0.34, 0.77]
+        const marks = [[0.5], two, [0.25, 0.57, 0.84], [0.17, 0.43, 0.64, 0.86]][Math.max(0, Math.min(3, n - 1))]
         return height * marks[Math.max(0, Math.min(marks.length - 1, at))]
     }
     function inRow(row) { return controls.filter(c => c.row === row) }
@@ -59,6 +62,16 @@ FacePanel {
         const n = Math.max(1, inRow(row).length)
         return fieldLeft + (index + 0.5) * (fieldRight - fieldLeft) / n
     }
+    // Where a dial's name sits: under the lowest of its radial words, never closer than a plain knob's.
+    function dialLabelY(marks, spread) {
+        if (marks.length > 8) return 50
+        let longest = 0
+        for (let i = 0; i < marks.length; ++i) longest = Math.max(longest, String(marks[i]).length)
+        const drop = Math.max(0, -Math.cos(spread * Math.PI / 180)) * (28 + longest * 5)
+        return Math.max(34, Math.min(60, drop + 14))
+    }
+    // How far apart a rotary selector prints its words: more words, or longer, need a wider arc.
+    function selectorSpread(n) { return n <= 2 ? 50 : n === 3 ? 70 : n === 4 ? 118 : 80 }
     readonly property int bigSize: spec.units === 2 ? 42 : spec.units === 4 ? 44 : 48
     readonly property int smallSize: spec.units === 2 ? 24 : 28
 
@@ -172,7 +185,7 @@ FacePanel {
                         ink: rack.ink; markPx: 8
                     }
                     Text {
-                        x: -width / 2; y: slot.modelData.marks.length > 8 ? 50 : 60
+                        x: -width / 2; y: rack.dialLabelY(slot.modelData.marks, 115)
                         text: slot.modelData.label
                         color: rack.ink
                         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2; weight: Font.Bold }
@@ -186,7 +199,7 @@ FacePanel {
                         face: rack.face; param: slot.modelData.key
                         size: 30
                         x: -size / 2; y: -size / 2 + 4
-                        marks: slot.modelData.marks; spread: slot.modelData.marks.length > 4 ? 80 : 50; ink: rack.ink
+                        marks: slot.modelData.marks; spread: rack.selectorSpread(slot.modelData.marks.length); ink: rack.ink
                         markPx: slot.modelData.marks.length > 4 ? 8 : 9
                     }
                     Text {

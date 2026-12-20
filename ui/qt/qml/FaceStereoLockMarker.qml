@@ -19,7 +19,7 @@ Item {
     readonly property bool hot: area.containsMouse || area.pressed || activeFocus
     // Where the strip boundary this marker fans out to sits, in panel pixels.
     property real boundaryX: 0
-    property real ribbonTop: 90
+    property real ribbonTop: 100
     readonly property real centreX: math.xOfHz(hz)
 
     function neighbour(i) { return i < 0 || i > 4 ? 0 : math.hzOfPosition(face.now(math.xoverKey(i)).position) }
@@ -43,7 +43,7 @@ Item {
     // The fan line: from the marker's foot to the gap between the strips.
     Rectangle {
         readonly property real dx: mk.boundaryX - mk.centreX
-        readonly property real dy: 144 - (mk.y + mk.height)
+        readonly property real dy: 146 - (mk.y + mk.height)
         x: mk.width / 2; y: mk.height
         width: Math.sqrt(dx * dx + dy * dy); height: 1
         transformOrigin: Item.TopLeft

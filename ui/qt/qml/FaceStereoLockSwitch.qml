@@ -25,7 +25,7 @@ Item {
     }
 
     objectName: "stereoLockSwitch_" + (param !== "" ? param : "host")
-    width: 60; height: 24
+    width: 88; height: 26
     visible: param === "" || face.has(param)
     activeFocusOnTab: true
     Keys.onSpacePressed: flip(false)
@@ -52,7 +52,7 @@ Item {
         verticalAlignment: Text.AlignVCenter
         text: sw.lit ? sw.textOn : sw.textOff
         color: sw.ink
-        font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 0.8 }
+        font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 0.8 }
     }
     MouseArea {
         id: area

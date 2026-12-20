@@ -15,9 +15,9 @@ constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 constexpr double kBarWidth = 160.0;
 constexpr double kBarHeight = 12.0;
 constexpr double kBarLeft = 8.0;
-// Rows of the item (its height is 96): label and readout, trough, scale.
+// Rows of the item (its height is 100): label and readout, trough, scale.
 constexpr double kBalanceRow = 0.0;
-constexpr double kCorrRow = 44.0;
+constexpr double kCorrRow = 48.0;
 
 const QColor kTrough(0x10, 0x16, 0x1a);
 const QColor kGrid(0x27, 0x32, 0x3a);
@@ -43,7 +43,7 @@ StereoLockMeterItem::StereoLockMeterItem(QQuickItem* parent)
       shown_bal_in_(kNaN), shown_bal_out_(kNaN), shown_corr_in_(kNaN), shown_corr_out_(kNaN) {
     setAntialiasing(true);
     setImplicitWidth(176);
-    setImplicitHeight(96);
+    setImplicitHeight(100);
 }
 
 void StereoLockMeterItem::touch() {
@@ -90,7 +90,8 @@ void StereoLockMeterItem::advance(double ms) {
 void StereoLockMeterItem::paint(QPainter* p) {
     p->setRenderHint(QPainter::Antialiasing, true);
     QFont f = p->font();
-    f.setPixelSize(9);
+    // 11 px in a drawing shown at 3/4: 8 px on the panel, the least that reads.
+    f.setPixelSize(11);
     p->setFont(f);
     const QColor legend = ink_;
     const QColor cursor = bypassed_ ? kDim : ink_;
@@ -109,13 +110,13 @@ void StereoLockMeterItem::paint(QPainter* p) {
          stereo_lock_corr_fraction(shown_corr_out_), corr_out_shown()},
     };
     for (const Row& r : rows) {
-        const double trough_y = r.top + 12;
+        const double trough_y = r.top + 14;
         const double mid = kBarLeft + kBarWidth / 2;
         const double half = kBarWidth / 2;
         p->setPen(kDim);
-        p->drawText(QRectF(kBarLeft, r.top, 70, 10), Qt::AlignLeft | Qt::AlignVCenter, r.label);
+        p->drawText(QRectF(kBarLeft, r.top, 60, 13), Qt::AlignLeft | Qt::AlignVCenter, r.label);
         p->setPen(legend);
-        p->drawText(QRectF(kBarLeft + 60, r.top, kBarWidth - 60, 10), Qt::AlignRight | Qt::AlignVCenter, r.text);
+        p->drawText(QRectF(kBarLeft + 56, r.top, kBarWidth - 56, 13), Qt::AlignRight | Qt::AlignVCenter, r.text);
 
         p->fillRect(QRectF(kBarLeft, trough_y, kBarWidth, kBarHeight), kTrough);
         p->setPen(QPen(kGrid, 1));
@@ -141,18 +142,18 @@ void StereoLockMeterItem::paint(QPainter* p) {
 
     // The target: a downward triangle on the correlation bar's top edge, live with its knob.
     const double tx = kBarLeft + kBarWidth / 2 + kBarWidth / 2 * stereo_lock_corr_fraction(target_);
-    const double ty = kCorrRow + 12;
+    const double ty = kCorrRow + 14;
     p->setPen(Qt::NoPen);
     p->setBrush(kTarget);
     p->drawPolygon(QPolygonF({QPointF(tx - 4, ty - 5), QPointF(tx + 4, ty - 5), QPointF(tx, ty)}));
 
     p->setPen(kDim);
-    f.setPixelSize(8);
+    f.setPixelSize(11);
     p->setFont(f);
-    const double sy = kCorrRow + 12 + kBarHeight + 1;
-    p->drawText(QRectF(kBarLeft - 2, sy, 24, 10), Qt::AlignLeft, "-1");
-    p->drawText(QRectF(kBarLeft + kBarWidth / 2 - 12, sy, 24, 10), Qt::AlignHCenter, "0");
-    p->drawText(QRectF(kBarLeft + kBarWidth - 22, sy, 24, 10), Qt::AlignRight, "+1");
+    const double sy = kCorrRow + 14 + kBarHeight + 1;
+    p->drawText(QRectF(kBarLeft - 2, sy, 24, 13), Qt::AlignLeft, "-1");
+    p->drawText(QRectF(kBarLeft + kBarWidth / 2 - 12, sy, 24, 13), Qt::AlignHCenter, "0");
+    p->drawText(QRectF(kBarLeft + kBarWidth - 22, sy, 24, 13), Qt::AlignRight, "+1");
 }
 
 }  // namespace sonora::ui
