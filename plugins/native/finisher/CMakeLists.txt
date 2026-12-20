@@ -111,6 +111,19 @@ target_include_directories(test_native_finisher_target_file PRIVATE ${_finisher_
 target_link_libraries(test_native_finisher_target_file PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_target_file COMMAND test_native_finisher_target_file)
 
+# The Classic freeze (plan finisher.role_rack, section 00): every shipped
+# profile renders as the build before the freeze did, and its saved states
+# load as they did. The fixtures in tests/golden/ came from that build.
+foreach(_t classic_golden classic_state)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  target_compile_definitions(test_native_finisher_${_t} PRIVATE
+    FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden"
+    FINISHER_CLASSIC_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/classic_render.txt")
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
 # The ADR-0011 3.5 CPU figure is a tool run by hand (wall clock); ctest only
 # keeps it building and running.
 add_executable(bench_native_finisher tests/bench_finisher.cpp)
