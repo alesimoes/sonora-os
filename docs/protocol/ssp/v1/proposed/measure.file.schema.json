@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/proposed/measure.file.schema.json",
+  "title": "measure.file",
+  "description": "Measure a rendered file; returns a sonora.measure_report v1 (kind measure).",
+  "x-ssp-kind": "action",
+  "x-ssp-status": "proposed",
+  "annotations": {
+    "readOnlyHint": true,
+    "destructiveHint": false,
+    "idempotentHint": true,
+    "openWorldHint": false
+  },
+  "type": "object",
+  "properties": {
+    "render": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "description": "A render id a render.* call returned."
+    },
+    "sections": {
+      "type": "array",
+      "minItems": 1,
+      "maxItems": 16,
+      "description": "Windows in seconds; end_s > start_s >= 0. Omitted = the whole render.",
+      "items": {
+        "type": "object",
+        "properties": {
+          "start_s": {
+            "type": "number",
+            "minimum": 0
+          },
+          "end_s": {
+            "type": "number",
+            "exclusiveMinimum": 0
+          }
+        },
+        "required": [
+          "start_s",
+          "end_s"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "render"
+  ],
+  "additionalProperties": false
+}

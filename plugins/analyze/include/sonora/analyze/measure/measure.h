@@ -14,12 +14,6 @@
 
 namespace sonora::analyze::measure {
 
-// A time window in seconds; end <= start means "to the end".
-struct Section {
-    double start_s = 0.0;
-    double end_s = 0.0;
-};
-
 // Interleaved audio the caller already has (a live capture, a clip read
 // offline). The measurer never opens a file of its own choosing.
 struct AudioView {
@@ -32,7 +26,10 @@ struct AudioView {
 struct MeasureRequest {
     std::string source;              // label copied into the report
     AudioView audio;
-    std::vector<Section> sections;   // empty = whole signal
+    // Empty = the whole signal, recorded as one section [0, length]. A
+    // negative or inverted window is refused (record_section), never
+    // read as "to the end".
+    std::vector<Section> sections;
 };
 
 class Measurer {
