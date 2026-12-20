@@ -48,9 +48,7 @@ Launcher (`packaging/linux/sonora`): in the option loop a non-option argument
 before any `--` args; a second positional or a nonexistent path => exit 2 with
 a message; `--help` text updated. Single-instance check runs after parsing and
 before the rtcheck/engine start: socket `$runtime/sonora/engine.sock` exists
-AND answers (`SONORA_PROBE` seam, default `sonora-ctl` ping or `bash /dev/tcp`
-free `socat -u OPEN:/dev/null UNIX-CONNECT:`-less test: a connect attempt via
-the same helper the launcher already trusts); a stale socket file is removed
+AND answers (a connect probe behind a `SONORA_PROBE` seam so tests inject a fake; default `sonora-ctl` ping); a stale socket file is removed
 and startup continues.
 Acceptance: `desktop-file-validate`, `xmllint --noout` + `update-mime-database`
 on a temp dir succeed; launcher test below.
