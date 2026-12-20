@@ -47,8 +47,8 @@ crossovers 150, 400, 2000, 8000, 12000 Hz by default, ordered by
 `order_crossovers` (ratio 1.25, at most 0.45 fs). Per band, per sample, two
 one-pole trackers of P_L, P_R and P_LR (WINDOW, 50-500 ms): one on the band
 input (it drives the correction), one on the corrected band (the meters'
-"out"). Below -90 dBFS on both sides there is no reading: targets and meters
-hold.
+"out"). Below -90 dBFS on both sides there is no reading: targets hold, and
+the meters publish the no-reading sentinel (Amendment 1).
 
 Every 32 samples, per band:
 1. `d = 10 log10(P_R / P_L)` (positive: right louder, `StereoImage`'s sign).
@@ -135,3 +135,16 @@ a direct measurement.
 - Telemetry carries per-band readings as curves; the editor (plan slice B)
   reads `balance_in`, `balance_out`, `corr_in`, `corr_out`, six points each,
   low band first.
+
+## Amendment 1 (2026-12-19): the meters' no reading
+
+The panel's spec shows `--` for a band with no signal, and the DSP froze its
+readings below -90 dBFS. A NaN cannot carry "no reading": the telemetry block
+(`contracts/plugin` `set_curve`) writes a non-finite point as 0 and counts it
+in `rejected`, and 0 reads as a balanced band. So a point with no reading is
+the finite sentinel `kNoReading` = -1000 (`stereo_lock.h`), far outside every
+curve's range, also before the first audio. The editor treats any point at or
+under -500 (and NaN) as no reading (`stereo_lock_layout.h`
+`kStereoLockNoReading`). The correction targets still hold under the floor;
+only the meters changed. Test: `test_silence_and_telemetry` (sentinel under
+the floor, no point rejected).

@@ -42,6 +42,11 @@ constexpr std::uint32_t band_param(std::uint32_t band, std::uint32_t field) {
 }
 // Telemetry curves, one point per band (low band first).
 enum : std::uint32_t { kCurveBalanceIn = 0, kCurveBalanceOut, kCurveCorrIn, kCurveCorrOut, kCurveCount };
+// A point with no reading (its band below -90 dBFS on both sides, or no audio
+// yet). Finite and far outside every curve's range: the telemetry block turns a
+// NaN into 0 and counts it as a fault (contracts/plugin telemetry.h set_curve),
+// and 0 would read as a perfectly balanced, uncorrelated band.
+constexpr float kNoReading = -1000.0f;
 }  // namespace stereo_lock
 
 }  // namespace sonora::native

@@ -3,7 +3,7 @@
 // AS Stereo Lock (ADR-0383), plan section 7, one band at a time: the soft
 // dead band's shape, k <= 1 and a side never wider than it came in on
 // random and adversarial material, correlation never lowered, no pumping on
-// steady material, the attack and release times, and the six-band bank's
+// steady material, MAX on the applied gain, the attack and release times, and the six-band bank's
 // sum flat at 44.1, 48 and 96 kHz.
 #include <cmath>
 #include <algorithm>
@@ -148,6 +148,38 @@ void test_no_pumping() {
     CHECK(k_hi - k_lo < 0.1, "side gain ripple under 0.1 dB");
 }
 
+// MAX on the gain the band's corrector applies, not on a re-split of the
+// output (that counts the neighbour band's skirt correction in). R +5.8 dB
+// over L, correlated: half of it, 2.9 dB a side, is asked; MAX 1 caps each
+// side's move at 1 dB (2 dB between them), MAX 6 lets the 2.9 dB through.
+void max_case(double max_db, double expect_db) {
+    const std::size_t n = static_cast<std::size_t>(3.0 * kFs);
+    const std::vector<double> m = white(n, 91);
+    const double g = std::pow(10.0, 5.8 / 20.0);
+    std::vector<double> l(n), r(n);
+    for (std::size_t i = 0; i < n; ++i) l[i] = 0.3 * m[i], r[i] = 0.3 * g * m[i];
+    Rig rig(200.0, 80.0, 800.0);
+    rig.s = BandSettings{true, max_db, 0.5, 0.0, 0.5};
+    double c_hi = 0.0, split_hi = 0.0;
+    rig.run(l, r,
+            [&](std::size_t) {
+                c_hi = std::fmax(c_hi, std::fabs(rig.fix.correction_db()));
+                split_hi = std::fmax(split_hi, std::fabs(20.0 * std::log10(rig.fix.gains().l / rig.fix.gains().r)));
+            },
+            [](std::size_t, double, double, double, double) {});
+    const double c = rig.fix.correction_db();
+    std::printf("  MAX %.0f dB: correction %.3f dB a side (peak %.3f), L/R gain split peak %.3f dB\n", max_db, c,
+                c_hi, split_hi);
+    CHECK(c_hi <= max_db + 1e-9, "MAX %.0f: no side ever moves more than MAX (%.4f dB)", max_db, c_hi);
+    CHECK(split_hi <= 2.0 * max_db + 1e-9, "MAX %.0f: L/R gain split within 2 MAX (%.4f dB)", max_db, split_hi);
+    CHECK(std::fabs(c - expect_db) <= 0.3, "MAX %.0f: settles at %.2f dB a side (%.3f)", max_db, expect_db, c);
+}
+
+void test_max_bound() {
+    max_case(1.0, 1.0);
+    max_case(6.0, 2.9);
+}
+
 // The time from a step to 63 % of the correction's move.
 void test_ballistics() {
     const double attack = 300.0, release = 1000.0;
@@ -232,6 +264,7 @@ void band_tests() {
     test_deadband_shape();
     test_never_wider();
     test_no_pumping();
+    test_max_bound();
     test_ballistics();
     test_bank_sum_flat();
 }

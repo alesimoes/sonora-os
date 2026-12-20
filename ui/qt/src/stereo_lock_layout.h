@@ -48,7 +48,11 @@ std::string stereo_lock_range_text(double low_hz, double high_hz);  // "150-400 
 // The meters.
 constexpr double kStereoLockBalanceSpanDb = 6.0;
 constexpr double kStereoLockSmoothMs = 100.0;
-// -1..+1 across the trough, clamped; NaN stays NaN (no reading).
+// A point the processor publishes for "no reading" (band under -90 dBFS, or no
+// audio yet): stereo_lock.h kNoReading. Finite, because the telemetry block
+// turns a NaN into 0; anything at or below half of it is no reading.
+constexpr double kStereoLockNoReading = -1000.0;
+// -1..+1 across the trough, clamped; no reading (NaN, Inf, the sentinel) is NaN.
 double stereo_lock_balance_fraction(double db);
 double stereo_lock_corr_fraction(double rho);
 bool stereo_lock_has_reading(double v);

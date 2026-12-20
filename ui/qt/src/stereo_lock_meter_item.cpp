@@ -53,6 +53,7 @@ void StereoLockMeterItem::touch() {
 
 #define SONORA_SL_SETTER(Name, field, shown)                       \
     void StereoLockMeterItem::Name(double v) {                     \
+        if (!stereo_lock_has_reading(v)) v = kNaN; /* sentinel */  \
         if (same(field, v)) return;                                \
         field = v;                                                 \
         /* a reading that goes away is hidden at once */           \

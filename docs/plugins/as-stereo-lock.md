@@ -103,8 +103,8 @@ confirmed by the dsp-engineer: `[4b+0]` balance in dB, `[4b+1]` balance out dB, 
   cursor. In cursor and out tick as above. The target is a downward triangle (8 x 5 px, `sl.target`) on
   the top edge at the band's TARGET value, moved live with the knob. Readout: `in %.2f  out %.2f`.
   Left label `CORR`; scale numbers `-1  0  +1` under it (8 px dim).
-- No reading (band below -90 dBFS, telemetry frozen): cursors hidden, readouts `--`. A NaN from
-  telemetry counts as no reading.
+- No reading (band below -90 dBFS on both sides, or no audio yet): the processor publishes the
+  sentinel -1000 (`kNoReading`); cursors hidden, readouts `--`. A NaN counts as no reading too.
 - Smoothing at UI rate only: one-pole, 100 ms, so cursors move calmly; at most 30 Hz repaint. Not
   smoothed in the processor's sense: the display never feeds back to a parameter.
 - While BYPASS is on, the "out" ticks are hidden and the cursors dim (`sl.legend.dim`): the processor
@@ -172,8 +172,9 @@ Sources: `ui/qt/qml/FaceplateStereoLock.qml` (panel), `FaceStereoLockStrip.qml`,
 - Telemetry and ids, as the processor's `plugins/native/stereo_lock/src/descriptor.cpp` has them, all kept in
   `stereo_lock_layout.h` only: four curves of six points, one point a band (`balance_in`, `balance_out`, `corr_in`,
   `corr_out`; the telemetry region carries at most 8 meters, so 24 readings cannot be meters); a curve point that is not
-  a number, or a frame with no curve, is no reading. The processor freezes its readings below -90 dBFS rather than
-  publishing NaN, so a silent band shows its last reading. Parameter ids: `mix output threshold window attack release
+  a number, a point at or under -500 (the processor's `kNoReading` sentinel, -1000), or a frame with no curve, is no
+  reading. The processor publishes the sentinel below -90 dBFS rather than NaN (the telemetry block would turn a NaN into 0
+  and count it rejected), so a silent band shows `--`, not a stale value. Parameter ids: `mix output threshold window attack release
   x1..x5` and `b1..b6` with `_balance _max _target _amount`. Bypass is the insert's own switch.
 - Big knobs (MIX, OUTPUT) are 40 px and sweep 270 degrees like the rest of the framework, not 300.
 - Only the classic palette is drawn; the faceplate framework has no theme switch yet.

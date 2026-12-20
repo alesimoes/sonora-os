@@ -49,7 +49,7 @@ corrected the wrong way, because a band is not in phase with the same region of 
 always, in stereo: the output carries the splitter's all-pass phase constantly (no level change, no latency), neutral included; no mode
 switch, no crossfade. Bit-exact only in BYPASS and in the mono layout (passthrough). Per band b with L_b, R_b:
 1. Power trackers (one-pole, per sample, denormal-safe): P_L, P_R, P_LR with time constant WINDOW (default 200 ms, 50-500). Level imbalance
-   d = 10*log10(P_R/P_L) dB; correlation rho = P_LR / sqrt(P_L*P_R) (0 when both below -90 dBFS: freeze, no reading).
+   d = 10*log10(P_R/P_L) dB; correlation rho = P_LR / sqrt(P_L*P_R) (below -90 dBFS on both sides: targets hold, meters publish the kNoReading sentinel, ADR-0383 Amendment 1).
 2. Balance: target correction c = soft_deadband(d, THRESHOLD) / 2 clamped to +-MAX_b; gL = 10^(+c/20)... L gets -c, R gets +c when R is louder
    (opposite gains, sum of dB is zero), then renormalise so P_L'+P_R' = P_L+P_R (power preserved, so band weight in the mono image stays).
    Soft deadband: zero below THRESHOLD (default 0.5 dB), smooth-knee ramp above (no kink).
@@ -107,7 +107,7 @@ Acceptance: editor test renders, knobs and markers move params, meters follow a 
 5. No pumping: steady noise -> gain ripple < 0.1 dB after settling; program step -> attack/release times within 20 % of the set values.
 6. Already-good material (balance 0.2 dB, rho 0.6) -> output within 0.05 dB of input (deadband holds).
 7. Crossover sum: engaged band at unity leaves the sum flat (+-0.05 dB) at 44.1/48/96 kHz; crossover automation sweep -> no NaN/denormal, no click > -60 dBFS.
-8. Silence and denormal tails: no NaN, no drift; correlation freezes below -90 dBFS.
+8. Silence and denormal tails: no NaN, no drift; no reading (sentinel) below -90 dBFS.
 9. Goldens `tests/golden/stereo_lock-{44100,48000}.wav`; RT no-allocation fixture (RTSan in micro build); telemetry values match direct measurement +-0.2 dB / 0.02.
 10. Latency 0 declared; default-latency test lists it. Multiband golden unchanged after the 6-band constant change.
 Acceptance: `ctest -R 'dsp_stereo_lock|multiband'` output and time pasted in the PR.

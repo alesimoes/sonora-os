@@ -74,6 +74,9 @@ static void fractions() {
     CHECK(std::isnan(stereo_lock_balance_fraction(kNaN)) && std::isnan(stereo_lock_corr_fraction(kNaN)));
     CHECK(!stereo_lock_has_reading(kNaN) && !stereo_lock_has_reading(std::numeric_limits<double>::infinity()) &&
           stereo_lock_has_reading(0.0));
+    // The processor's no-reading sentinel (stereo_lock.h kNoReading) is no reading.
+    CHECK(!stereo_lock_has_reading(kStereoLockNoReading) && stereo_lock_balance_text(-1000.0, 0.3, true) == "--" &&
+          std::isnan(stereo_lock_corr_fraction(-1000.0)) && std::isnan(stereo_lock_smooth(0.2, -1000.0, 33.0)));
 }
 
 static void smoothing() {

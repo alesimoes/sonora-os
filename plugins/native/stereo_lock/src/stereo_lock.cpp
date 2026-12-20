@@ -42,8 +42,8 @@ protected:
             in_[b].reset();
             out_[b].reset();
             fix_[b].reset();
-            bal_in_[b] = bal_out_[b] = 0.0f;
-            corr_in_[b] = corr_out_[b] = 0.0f;
+            bal_in_[b] = bal_out_[b] = kNoReading;
+            corr_in_[b] = corr_out_[b] = kNoReading;
         }
     }
 
@@ -67,15 +67,13 @@ protected:
     void on_publish(Telemetry& t) noexcept override {
         if (channels() != 2) return;
         for (std::uint32_t b = 0; b < kBands; ++b) {
-            // Below the floor the readings freeze (ADR-0383 step 1).
-            if (in_[b].active()) {
-                bal_in_[b] = static_cast<float>(in_[b].balance_db());
-                corr_in_[b] = static_cast<float>(in_[b].correlation());
-            }
-            if (out_[b].active()) {
-                bal_out_[b] = static_cast<float>(out_[b].balance_db());
-                corr_out_[b] = static_cast<float>(out_[b].correlation());
-            }
+            // Below the floor there is no reading (ADR-0383 step 1, Amendment
+            // 1): the panel shows "--", never a stale value as if live.
+            const bool in_on = in_[b].active(), out_on = out_[b].active();
+            bal_in_[b] = in_on ? static_cast<float>(in_[b].balance_db()) : kNoReading;
+            corr_in_[b] = in_on ? static_cast<float>(in_[b].correlation()) : kNoReading;
+            bal_out_[b] = out_on ? static_cast<float>(out_[b].balance_db()) : kNoReading;
+            corr_out_[b] = out_on ? static_cast<float>(out_[b].correlation()) : kNoReading;
         }
         t.curve(kCurveBalanceIn, bal_in_, kBands);
         t.curve(kCurveBalanceOut, bal_out_, kBands);

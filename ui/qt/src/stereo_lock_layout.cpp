@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <limits>
 #include <cstdio>
 
 namespace sonora::ui {
@@ -71,13 +72,14 @@ std::string stereo_lock_range_text(double low_hz, double high_hz) {
     return format2("%.0f Hz-%.3g kHz", low_hz, high_hz / 1000.0);
 }
 
-bool stereo_lock_has_reading(double v) { return std::isfinite(v); }
+bool stereo_lock_has_reading(double v) { return std::isfinite(v) && v > 0.5 * kStereoLockNoReading; }
 
 double stereo_lock_balance_fraction(double db) {
-    return stereo_lock_has_reading(db) ? std::clamp(db / kStereoLockBalanceSpanDb, -1.0, 1.0) : db;
+    return stereo_lock_has_reading(db) ? std::clamp(db / kStereoLockBalanceSpanDb, -1.0, 1.0)
+                                     : std::numeric_limits<double>::quiet_NaN();
 }
 double stereo_lock_corr_fraction(double rho) {
-    return stereo_lock_has_reading(rho) ? std::clamp(rho, -1.0, 1.0) : rho;
+    return stereo_lock_has_reading(rho) ? std::clamp(rho, -1.0, 1.0) : std::numeric_limits<double>::quiet_NaN();
 }
 
 std::string stereo_lock_balance_text(double in, double out, bool show_out) {
@@ -95,7 +97,7 @@ std::string stereo_lock_corr_text(double in, double out, bool show_out) {
 }
 
 double stereo_lock_smooth(double shown, double target, double dt_ms) {
-    if (!stereo_lock_has_reading(target)) return target;
+    if (!stereo_lock_has_reading(target)) return std::numeric_limits<double>::quiet_NaN();
     if (!stereo_lock_has_reading(shown)) return target;
     const double alpha = 1.0 - std::exp(-std::max(dt_ms, 0.0) / kStereoLockSmoothMs);
     return shown + (target - shown) * alpha;

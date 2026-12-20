@@ -106,6 +106,10 @@ int missing_values_hide() {
     CHECK(std::isnan(m.shownBalanceIn()) && m.balanceText() == "--");
     CHECK(balance_at(draw(m), 115) != kInk);
     CHECK(m.corrText() != "--");
+    m.setBalanceIn(2.0);
+    m.advance(33);
+    m.setBalanceIn(-1000.0);  // the processor's sentinel under -90 dBFS: same as a NaN
+    CHECK(std::isnan(m.shownBalanceIn()) && m.balanceText() == "--");
     m.setBalanceIn(-3.0);
     m.advance(33);  // back: it appears at -3, not swept in from +2
     CHECK(m.shownBalanceIn() == -3.0);

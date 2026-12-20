@@ -23,7 +23,8 @@ Item {
     readonly property bool skipped: !balanceOn && amountZero
     function reading(which) {
         const v = face.curveValue(math.curveId(which), band)
-        return isFinite(v) ? v : NaN
+        // NaN, or the processor's no-reading sentinel (stereo_lock_layout.h)
+        return isFinite(v) && v > -500 ? v : NaN
     }
 
     objectName: "stereoLockStrip_" + band

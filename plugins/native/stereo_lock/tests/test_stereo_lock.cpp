@@ -2,7 +2,7 @@
 //
 // AS Stereo Lock (ADR-0383), plan section 7, through the processor: the
 // bit-exact idle and bypass, the mono passthrough, the balance fix at 44.1
-// and 48 kHz with MAX and the band's power held, the correlation fix
+// and 48 kHz with the band's power held, the correlation fix
 // bounded by its target and AMOUNT with the mono sum untouched,
 // already-good material left alone, a live crossover sweep, silence and
 // tails, telemetry against a direct measurement, and no heap call in
@@ -111,16 +111,8 @@ void test_balance(double fs) {
           "band 3 level untouched: L %+.3f, R %+.3f dB", db(y.pl / x.pl), db(y.pr / x.pr));
     CHECK(std::fabs(y.correlation() - x.correlation()) <= 0.01, "band 3 image untouched");
 
-    // MAX bounds each side's move: at 1 dB a side the band keeps at least
-    // 5.8 - 2 dB (0.3 dB for the estimate), and is clearly less corrected
-    // than at MAX 6. An upper bound on what is left is not a MAX property:
-    // the re-split counts the neighbour's skirt in (measured 3.3 to 4.1 dB
-    // left depending on band 5's settings).
-    auto q = make({{band_param(5, kFieldMax), 1.0f}}, fs);
-    const BandStats c = band_stats(render(*q, in), fs, 5, from, to);
-    std::printf("  MAX 1 dB: %.2f dB left (bound %.2f)\n", c.balance_db(), a.balance_db() - 2.3);
-    CHECK(c.balance_db() >= a.balance_db() - 2.3, "MAX 1 dB never over-corrects: %.2f dB left", c.balance_db());
-    CHECK(c.balance_db() >= b.balance_db() + 1.5, "MAX 1 dB corrects less than MAX 6");
+    // MAX is checked on the corrector's applied gain (test_max_bound): a
+    // re-split of the output counts the neighbour's skirt correction in.
 }
 
 // White M and S with correlation `rho` everywhere: every band, and the
@@ -196,13 +188,13 @@ void test_already_good() {
     const std::size_t from = static_cast<std::size_t>(1.0 * fs);
     for (std::uint32_t band = 0; band < kBands; ++band) {
         const BandStats a = band_stats(in, fs, band, from, n), b = band_stats(out, fs, band, from, n);
-        // Band 2 (150-400 Hz) only: 0.12 dB. Its 200 ms estimate of a 0.2 dB
-        // imbalance has a spread that crosses the 0.5 dB dead band (measured
-        // 0.106 / -0.103 dB); every other band holds the plan's 0.05 dB.
+        // Band 2 (150-400 Hz) only: 0.12 dB, measured +0.106 / -0.103 dB: a
+        // 200 ms estimate in a narrow band crosses the 0.5 dB dead band.
+        // Every other band holds the plan's 0.05 dB.
         const double lim = band == 1 ? 0.12 : 0.05;
         std::printf("  already good, band %u: L %+.3f, R %+.3f dB\n", band + 1, db(b.pl / a.pl), db(b.pr / a.pr));
         CHECK(std::fabs(db(b.pl / a.pl)) <= lim && std::fabs(db(b.pr / a.pr)) <= lim,
-              "band %u within 0.05 dB: L %.3f, R %.3f", band + 1, db(b.pl / a.pl), db(b.pr / a.pr));
+              "band %u within %.2f dB: L %.3f, R %.3f", band + 1, lim, db(b.pl / a.pl), db(b.pr / a.pr));
     }
 }
 
@@ -290,21 +282,26 @@ void test_silence_and_telemetry() {
     CHECK(std::fabs(before.curves[kCurveCorrOut][5] - b.correlation()) <= 0.02, "correlation out reads true");
 
     // Silence after it: no NaN, no subnormal; the top band's readings hold
-    // through the decay (both sides fall together), and once under the
-    // floor nothing moves at all.
-    Stereo quiet{std::vector<float>(static_cast<std::size_t>(5.0 * fs)), {}};
+    // through the decay (both sides fall together).
+    // 1 s of it: about 22 dB down at the 200 ms window, still over the floor.
+    Stereo quiet{std::vector<float>(static_cast<std::size_t>(1.0 * fs)), {}};
     quiet.r = quiet.l;
     CHECK(all_finite_normal(render(*p, quiet)), "silent tail: finite, no subnormal");
     const sonora::plugin::TelemetrySnapshot after = snapshot(*p);
     CHECK(std::fabs(after.curves[kCurveBalanceIn][5] - before.curves[kCurveBalanceIn][5]) <= 0.2f,
           "balance in held through the decay: %.2f -> %.2f", before.curves[kCurveBalanceIn][5],
           after.curves[kCurveBalanceIn][5]);
+    quiet.l.assign(static_cast<std::size_t>(8.0 * fs), 0.0f);
+    quiet.r = quiet.l;
     CHECK(all_finite_normal(render(*p, quiet)), "longer silent tail: finite, no subnormal");
+    // Under the floor every point is the no-reading sentinel: finite (the
+    // block rejects nothing) and never a stale value shown as live.
     const sonora::plugin::TelemetrySnapshot later = snapshot(*p);
     for (std::uint32_t c = 0; c < kCurveCount; ++c)
         for (std::uint32_t band = 0; band < kBands; ++band)
-            CHECK(std::isfinite(later.curves[c][band]) && later.curves[c][band] == after.curves[c][band],
-                  "curve %u band %u frozen under the floor", c, band + 1);
+            CHECK(later.curves[c][band] == kNoReading, "curve %u band %u: no reading under the floor (%.2f)", c,
+                  band + 1, later.curves[c][band]);
+    CHECK(dynamic_cast<ProcessorBase&>(*p).telemetry().block().rejected.load() == 0, "no point rejected");
 }
 
 }  // namespace
