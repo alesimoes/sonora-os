@@ -1,0 +1,321 @@
+# Architecture of the finished mix (uofend-sonora-os -0547), as saved 2026-12-20 16:41
+
+Extracted from the official session file by script; every value is what the file holds, nothing interpreted.
+Purpose: the starting data for the plan of a role-based "finisher" (raw tracks in, finished sound out).
+
+Counts: 39 audio tracks, 22 buses (2 implicit: `Out 1`, `Main`), 169 inserts (107 on tracks, 62 on buses), 1,150 regions, 48 kHz / 24-bit.
+
+Reading guide: `gain` is the fader in dB; `out` is where the strip feeds; sends are post-fader unless marked pre; `params` are the plug-in parameters as saved (key: value).
+
+## Main (the mix bus)
+
+- **Main** (bus) gain +0.0 dB, pan 0.0, out `None`
+  - insert 0: AS EQ: `{"low_shelf_freq": 35.0, "low_shelf_gain": 0.55, "bell1_freq": 40.0, "bell1_gain": -1.1, "bell1_q": 4.0, "bell2_freq": 79.0, "bell2_gain": -3.9, "bell2_q": 4.0, "high_shelf_freq": 2500.0, "high_shelf_gain": 1.76, "output": 2.03, "hpf_slope": 1.0, "hpf_on": 1.0, "lpf_on": 1.0, "hpf_freq": 20.0, "low_shelf_on": 1.0, "high_shelf_on": 1.0, "bell4_on": 1.0, "bell3_on": 1.0, "lpf_freq": 17011.83, "bell4_freq": 504.0, "bell4_gain": -3.5, "bell4_q": 4.0, "bell3_freq": 252.0, "bell3_gain": -2.31, "bell3_q": 4.0, "low_shelf_q": 0.7, "high_shelf_q": 0.7, "bell1_on": 1.0, "bell2_on": 1.0}`
+  - insert 1: AS Tape: `{"speed": 2.0, "eq": 1.0, "drive": -0.5, "output": -0.8, "motion": 1.0, "lv2_enabled": 1.0, "quality": 1.0, "bump": 40.0, "wow": 0.2, "flutter": 0.1, "voicing": 1.0}`
+  - insert 2: AS Bus Compressor: `{"threshold": -11.9, "ratio": 1.0, "knee": 0.0, "attack": 0.3, "release": 50.0, "auto_release": 0.0, "sc_hpf_on": 1.0, "sc_hpf_freq": 120.0, "makeup": 0.93, "mix": 60.0, "colour": 34.32, "width": 98.38, "sag": 50.29}`
+  - insert 3: AS EQ: `{"low_shelf_on": 1.0, "low_shelf_freq": 120.0, "low_shelf_gain": -0.7, "low_shelf_q": 0.7, "high_shelf_on": 1.0, "high_shelf_freq": 7000.0, "high_shelf_gain": 1.2, "high_shelf_q": 0.7, "bell1_on": 1.0, "bell1_freq": 42.5, "bell1_gain": 8.3, "bell1_q": 2.5, "bell2_on": 1.0, "bell2_freq": 126.0, "bell2_gain": -1.8, "bell2_q": 4.0, "bell3_on": 1.0, "bell3_freq": 1008.0, "bell3_gain": -3.8, "bell3_q": 2.2, "bell4_on": 1.0, "bell4_freq": 3000.0, "bell4_gain": 3.0, "bell4_q": 2.0, "output": 3.5}`
+  - insert 4: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 100.0, "bell1_gain": 0.8, "bell1_q": 4.0, "bell2_on": 1.0, "bell2_freq": 440.0, "bell2_gain": 2.6, "bell2_q": 4.0, "bell3_on": 1.0, "bell3_freq": 6350.0, "bell3_gain": 1.2, "bell3_q": 2.5, "bell4_on": 1.0, "bell4_freq": 10159.0, "bell4_gain": -4.8, "bell4_q": 2.0, "low_shelf_gain": 2.88, "high_shelf_gain": -3.3, "low_shelf_on": 1.0, "low_shelf_freq": 25.0, "low_shelf_q": 1.0, "high_shelf_on": 1.0, "high_shelf_freq": 14000.0, "high_shelf_q": 0.7}`
+  - insert 5: AS EQ: `{"hpf_freq": 20.0, "hpf_slope": 1.0, "hpf_on": 1.0, "lpf_freq": 18800.06, "high_shelf_freq": 11000.0, "high_shelf_gain": 0.04, "bell4_gain": 2.0, "low_shelf_gain": -0.45, "low_shelf_freq": 250.0, "bell3_gain": -1.17, "bell4_freq": 2016.0, "lpf_slope": 1.0, "lpf_on": 1.0, "bell2_gain": 2.6, "low_shelf_q": 0.7, "high_shelf_on": 1.0, "bell4_on": 1.0, "bell3_on": 1.0, "bell2_on": 1.0, "high_shelf_q": 0.7, "low_shelf_on": 1.0, "bell1_on": 1.0, "bell1_freq": 63.0, "bell1_gain": 2.9, "bell1_q": 4.0, "bell2_freq": 170.0, "bell2_q": 3.0, "bell3_freq": 635.0, "bell3_q": 4.0, "bell4_q": 4.0}`
+  - insert 6: AS Stereo Lock: `{"b1_balance": 0.0, "b1_amount": 0.0, "b2_balance": 0.0, "b2_max": 3.0, "b2_target": 0.7, "b2_amount": 0.0, "b3_balance": 0.0, "b3_max": 3.0, "b3_target": 0.55, "b3_amount": 0.0, "b4_balance": 1.0, "b4_max": 3.0, "b4_target": 0.6, "b4_amount": 0.0, "b5_balance": 1.0, "b5_max": 4.0, "b5_target": 0.7, "b5_amount": 0.0, "b6_balance": 1.0, "b6_max": 6.0, "b6_target": 0.65, "b6_amount": 0.0, "attack": 40.0, "release": 300.0, "window": 100.0, "threshold": 0.2}`
+  - insert 7: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 2309.0, "bell1_gain": -2.1, "bell1_q": 1.64, "bell2_on": 1.0, "bell2_freq": 4643.0, "bell2_gain": -1.7, "bell2_q": 3.6, "bell3_on": 1.0, "bell3_freq": 6310.0, "bell3_gain": 0.4, "bell3_q": 3.45, "bell4_on": 1.0, "bell4_freq": 16300.0, "bell4_gain": -0.9, "bell4_q": 6.0}`
+  - insert 8: AS Clip: `{"input": 0.8, "ceiling": -10.2, "softness": 70.0, "quality": 3.0, "link": 1.0}`
+  - insert 9: AS Limiter: `{"lookahead": 3.0, "release": 4.5, "input": 7.5, "true_peak": 1.0, "ceiling": -1.0}`
+  - **Bateria** (bus) gain -4.4 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"lpf_slope": 5.0, "high_shelf_gain": 6.0, "high_shelf_freq": 3268.21, "hpf_slope": 5.0, "hpf_on": 1.0, "hpf_freq": 30.0, "bell4_gain": 1.0, "bell1_freq": 1204.74, "bell1_gain": 2.03, "low_shelf_gain": 4.05, "bell2_gain": -0.27, "bell3_gain": 1.15, "low_shelf_freq": 99.08}`
+    - send to Sala at -16.0 dB
+    - send to Bateria Smash at +0.0 dB
+    - **Caixa Punch** (bus) gain +0.0 dB, pan 0.0, out `Bateria`
+      - insert 0: AS Compressor: `{"threshold": -32.0, "ratio": 5.0, "knee": 6.0, "attack": 25.0, "release": 100.0, "makeup": 8.0, "mix": 100.0}`
+      - insert 1: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 200.0, "bell1_gain": 8.85, "bell1_q": 1.0, "low_shelf_gain": 7.41, "hpf_freq": 63.73, "hpf_slope": 5.0, "hpf_on": 1.0}`
+    - **Bateria Punch** (bus) gain -8.5 dB, pan 0.0, out `Bateria`
+      - insert 0: AS Compressor: `{"threshold": -35.0, "ratio": 8.0, "attack": 20.0, "release": 60.0, "makeup": 6.0}`
+      - insert 1: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 100.0, "bell1_gain": 0.0, "bell1_q": 1.2, "bell2_on": 1.0, "bell2_freq": 65.0, "bell2_gain": 2.0, "bell2_q": 1.4, "hpf_on": 1.0, "hpf_freq": 40.0}`
+    - **Caixa Estalo** (bus) gain -9.6 dB, pan 0.0, out `Bateria` MUTED
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 132.47, "bell1_on": 1.0, "bell1_freq": 8608.73, "bell1_gain": 8.34, "bell1_q": 1.0, "high_shelf_on": 1.0, "high_shelf_freq": 6000.0, "high_shelf_gain": 2.0, "bell3_freq": 282.52, "bell3_gain": 5.69}`
+      - insert 1: AS Compressor: `{"attack": 0.58, "release": 51.11, "makeup": -0.81, "threshold": -32.38, "ratio": 4.45}`
+      - insert 2: AS Transient: `{"attack": -9.02, "sustain": -5.59, "speed": 0.29}`
+      - insert 3: AS Reverb: `{"mix": 54.68, "decay": 2.17, "low_cut": 55.56, "diffusion": 50.95, "predelay": 10.77}`
+    - **BMB.dup1** (track) gain -15.5 dB, pan 0.0, out `Bateria`
+      - insert 0: AS Gate: `{"threshold": -14.0, "release": 150.0, "hysteresis": 3.0, "attack": 0.05, "key_hpf_on": 1.0, "ratio": 4.0, "knee": 6.0, "key_hpf_freq": 82.58, "key_lpf_freq": 20000.0, "mode": 1.0, "key_lpf_on": 0.0, "hold": 120.0, "listen": 0.0}`
+      - insert 1: AS Compressor: `{"ratio": 4.0, "attack": 6.0, "threshold": -14.06, "release": 80.0, "knee": 8.33, "makeup": 2.98}`
+      - insert 2: Sonora EQ: `{"hpf_freq": 30.0, "hpf_on": 1.0, "low_shelf_freq": 92.39, "low_shelf_gain": 0.0, "lpf_slope": 1.0, "hpf_slope": 3.0, "bell4_gain": -2.5, "bell3_gain": 1.5, "bell3_freq": 3879.51, "bell2_freq": 1090.17, "bell2_gain": -2.5, "high_shelf_gain": 2.0, "lpf_freq": 16000.0, "lpf_on": 1.0, "high_shelf_freq": 5500.0, "bell4_freq": 578.19, "bell1_on": 1.0, "bell1_gain": 2.0, "bell1_freq": 62.0, "bell1_q": 2.0, "low_shelf_q": 0.73, "bell2_on": 1.0, "bell3_q": 2.66, "bell3_on": 1.0, "bell2_q": 2.03, "bell4_on": 1.0, "high_shelf_on": 1.0}`
+      - insert 3: AS EQ (BYPASSED): `{"bell1_freq": 2965.0, "bell1_gain": -5.7, "bell1_q": 1.15, "bell2_freq": 6555.0, "bell2_gain": -4.2, "bell2_q": 4.33, "bell3_freq": 407.0, "bell3_gain": -5.1, "bell3_q": 3.26}`
+      - insert 4: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 42.0, "bell1_gain": -3.3, "bell1_q": 1.3, "bell2_on": 1.0, "bell2_freq": 84.0, "bell2_gain": -7.0, "bell2_q": 2.0, "bell3_on": 1.0, "bell3_freq": 31.0, "bell3_gain": -2.5, "bell3_q": 4.0}`
+      - send to Bateria Punch at +0.0 dB
+    - **CX** (track) gain -14.7 dB, pan -1.0, out `Bateria`
+      - insert 0: AS Gate: `{"threshold": -7.43, "release": 68.4, "hysteresis": 0.66, "attack": 0.01, "key_hpf_on": 0.0, "ratio": 3.0, "knee": 0.0, "key_hpf_freq": 82.58, "key_lpf_freq": 20000.0, "mode": 1.0, "key_lpf_on": 1.0, "hold": 233.13, "listen": 0.0}`
+      - insert 1: Sonora Tube EQ: `{"hf_atten": 19.08, "hf_boost": 9.3, "hf_freq": 3.0, "lf_freq": 3.0, "lf_boost": 0.0, "hf_q": 1.44, "lf_atten": 5.85}`
+      - insert 2: Sonora Saturator: `{"drive": 14.96, "shape": 0.0}`
+      - insert 3: Sonora Reverb: `{"predelay": 39.07, "decay": 1.72, "low_ratio": 1.15, "low_freq": 206.96, "low_cut": 104.85, "high_cut": 4192.01, "mix": 22.47, "size": 16.32, "diffusion": 12.26, "high_freq": 4044.53, "high_ratio": 0.49, "width": 61.69}`
+      - insert 4: AS Chorus: `{"rate": 0.17, "depth": 7.51, "delay": 16.04, "voices": 3.0, "feedback": -11.24, "spread": 36.69, "shape": 0.0}`
+      - insert 5: AS EQ: `{"bell1_freq": 3732.0, "bell1_gain": -2.5, "bell1_q": 1.22, "bell2_freq": 5863.0, "bell2_gain": -4.1, "bell2_q": 2.51, "bell3_freq": 2639.0, "bell3_gain": -3.7, "bell3_q": 1.14}`
+      - insert 6: Sonora Opto: `{"gain": 4.77, "emphasis": 7.58, "external_sc": 0.0}`
+    - **CXVerb** (track) gain -14.6 dB, pan 1.0, out `Bateria`
+      - insert 0: AS Gate: `{"threshold": -7.43, "release": 68.4, "hysteresis": 0.66, "attack": 0.01, "key_hpf_on": 0.0, "ratio": 3.0, "knee": 0.0, "key_hpf_freq": 82.58, "key_lpf_freq": 20000.0, "mode": 1.0, "key_lpf_on": 1.0, "hold": 233.13, "listen": 0.0}`
+      - insert 1: AS Tube EQ: `{"hf_atten": 19.08, "hf_boost": 9.3, "hf_freq": 3.0, "lf_freq": 3.0, "lf_boost": 0.0, "hf_q": 1.44, "lf_atten": 5.85}`
+      - insert 2: AS Saturator: `{"drive": 14.96, "shape": 0.0}`
+      - insert 3: AS Reverb: `{"predelay": 39.07, "decay": 2.07, "low_ratio": 1.15, "low_freq": 206.96, "low_cut": 104.85, "high_cut": 4192.01, "mix": 20.86, "size": 16.32, "diffusion": 12.26, "high_freq": 4044.53, "high_ratio": 0.49, "width": 61.69}`
+      - insert 4: AS Chorus: `{"rate": 0.71, "depth": 5.06, "delay": 7.87, "voices": 3.0, "feedback": -11.24, "spread": 36.69}`
+      - insert 5: AS EQ: `{"bell1_freq": 3732.0, "bell1_gain": -6.0, "bell1_q": 1.02}`
+      - insert 6: Sonora Opto: `{"gain": 3.63, "peak_reduction": 80.54}`
+    - **CX.dup2** (track) gain -9.1 dB, pan 0.07171469, out `Bateria`
+      - insert 0: Sonora Gate: `{"threshold": -7.43, "release": 97.75, "hysteresis": 0.66, "attack": 0.25, "key_hpf_on": 0.0, "ratio": 3.0, "knee": 0.0, "key_hpf_freq": 82.58, "key_lpf_freq": 20000.0, "mode": 1.0, "key_lpf_on": 1.0, "hold": 0.0, "listen": 0.0}`
+      - insert 1: AS EQ: `{"bell3_gain": 6.7, "bell3_freq": 3150.1, "bell4_gain": 0.68, "bell2_gain": 2.72, "bell1_q": 3.89, "bell1_gain": 11.85, "bell1_freq": 316.9, "hpf_slope": 5.0, "hpf_on": 1.0, "hpf_freq": 73.63, "lpf_on": 1.0, "lpf_freq": 10578.84, "bell1_on": 1.0, "low_shelf_gain": -1.02, "lpf_slope": 2.0}`
+      - insert 2: AS-1176: `{"input": 11.21, "output": -3.48, "ratio": 0.0, "attack": 1.25, "release": 100.46}`
+      - insert 3: Sonora Opto: `{"peak_reduction": 66.07, "gain": 9.3, "emphasis": 0.0}`
+      - insert 4: AS Reverb (BYPASSED): `{"predelay": 49.14, "decay": 2.03, "low_ratio": 1.15, "low_freq": 206.96, "low_cut": 249.79, "high_cut": 4192.01, "mix": 32.23, "size": 16.32, "diffusion": 13.99, "high_freq": 4044.53, "high_ratio": 0.49, "width": 61.69}`
+    - **CX.Tratada** (track) gain -13.0 dB, pan 0.0, out `Bateria`
+      - insert 0: AS EQ: `{"high_shelf_freq": 5000.0, "high_shelf_gain": -2.0, "bell2_on": 1.0, "bell2_freq": 200.0, "bell2_gain": 6.0, "bell2_q": 1.5}`
+      - insert 1: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 200.0, "bell1_gain": 0.58, "bell1_q": 0.9, "bell2_on": 1.0, "bell2_freq": 400.0, "bell2_gain": 3.07, "bell2_q": 1.1, "bell3_on": 1.0, "bell3_freq": 2500.0, "bell3_gain": 0.0, "bell3_q": 0.9, "bell4_on": 1.0, "bell4_freq": 1600.0, "bell4_gain": 1.73, "bell4_q": 1.0, "high_shelf_freq": 9000.0, "high_shelf_gain": 4.0}`
+      - insert 2: AS Transient: `{"attack": 5.0, "sustain": 3.0}`
+      - insert 3: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 400.0, "bell1_gain": 2.0, "bell1_q": 1.2, "bell2_on": 1.0, "bell2_freq": 800.0, "bell2_gain": -2.2, "bell2_q": 1.0, "bell3_on": 1.0, "bell3_freq": 1600.0, "bell3_gain": 2.5, "bell3_q": 1.5, "bell4_on": 1.0, "low_shelf_on": 0.0, "high_shelf_on": 0.0, "bell4_freq": 4000.0, "bell4_gain": 4.0, "bell4_q": 1.0}`
+      - insert 4: AS Compressor: `{"threshold": -20.0, "ratio": 4.0, "attack": 20.0, "release": 100.0, "makeup": 3.0}`
+      - insert 5: AS Limiter: `{"input": 0.0, "ceiling": -11.0, "release": 5.0, "lookahead": 1.0}`
+      - insert 6: AS Compressor: `{"attack": 0.13, "release": 493.79, "makeup": 1.81}`
+      - send to Caixa Punch at -7.0 dB
+      - send to Sala at -4.0 dB
+      - send to Caixa Verb at -8.0 dB
+      - send to Caixa Estalo at -8.6 dB
+      - automation lanes: 1 (volume)
+    - **T1** (track) gain -13.2 dB, pan 1.0, out `Bateria`
+      - insert 0: Sonora Gate: `{"threshold": -20.58, "attack": 1.7, "release": 1.0, "mode": 1.0, "ratio": 4.42}`
+      - insert 1: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 70.0, "hpf_slope": 1.0, "bell2_on": 1.0, "bell2_freq": 105.0, "bell2_gain": -3.5, "bell2_q": 1.2}`
+      - send to Bateria Punch at +0.0 dB
+      - automation lanes: 1 (volume)
+    - **T2** (track) gain -12.8 dB, pan 0.0, out `Bateria`
+      - insert 0: AS Gate: `{"threshold": -20.58, "attack": 1.7, "release": 1.0, "mode": 1.0, "ratio": 4.42}`
+      - insert 1: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 65.0, "hpf_slope": 1.0, "bell2_on": 1.0, "bell2_freq": 94.0, "bell2_gain": -3.5, "bell2_q": 1.2}`
+      - send to Bateria Punch at +0.0 dB
+      - automation lanes: 1 (volume)
+    - **T3** (track) gain -13.0 dB, pan -1.0, out `Bateria`
+      - insert 0: AS Gate: `{"threshold": -20.58, "attack": 1.7, "release": 1.0, "mode": 1.0, "ratio": 4.42}`
+      - insert 1: AS EQ: `{"bell1_freq": 283.0, "bell1_gain": -6.0, "bell1_q": 1.59, "hpf_on": 1.0, "hpf_freq": 50.0, "hpf_slope": 1.0, "bell2_on": 1.0, "bell2_freq": 72.0, "bell2_gain": -3.5, "bell2_q": 1.2}`
+      - send to Bateria Punch at +0.0 dB
+      - automation lanes: 1 (volume)
+    - **CH** (track) gain -28.8 dB, pan -0.034355037, out `Bateria`
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_slope": 4.0, "hpf_freq": 338.76, "lpf_slope": 3.0, "lpf_freq": 14000.0, "lpf_on": 1.0, "low_shelf_gain": -2.66, "low_shelf_freq": 92.28, "bell2_freq": 1213.28, "bell1_gain": -6.41}`
+      - insert 1: Sonora Reverb: `{"predelay": 58.39, "decay": 2.26, "mix": 54.39, "low_cut": 171.11, "high_ratio": 0.58, "diffusion": 62.15, "high_cut": 9239.02}`
+      - automation lanes: 1 (volume)
+    - **OVERS** (track) gain -18.1 dB, pan -0.25, out `Bateria`
+      - insert 0: AS EQ: `{"hpf_freq": 68.67, "hpf_slope": 5.0, "hpf_on": 1.0, "lpf_slope": 1.0, "lpf_freq": 20000.0, "mode": 1.0, "lpf_on": 1.0, "high_shelf_gain": 6.5, "low_shelf_gain": 5.59, "low_shelf_freq": 116.24, "bell1_gain": 7.41, "bell4_gain": -4.0, "bell3_gain": 3.52, "bell2_gain": -3.73, "bell3_freq": 2196.04, "high_shelf_freq": 9500.0, "bell4_freq": 6500.0, "bell4_q": 1.0}`
+      - insert 1: AS Utility: `{"width": 55.0}`
+      - automation lanes: 1 (volume)
+  - **Guit** (bus) gain -12.2 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"lpf_slope": 5.0, "lpf_freq": 9354.44, "lpf_on": 1.0, "high_shelf_gain": 4.0, "bell4_gain": -2.0, "bell4_freq": 1996.87, "bell2_gain": 4.7, "bell2_freq": 958.98, "hpf_on": 1.0, "hpf_freq": 50.0, "hpf_slope": 2.0, "bell3_freq": 1144.74, "bell3_gain": -4.84, "low_shelf_gain": 0.5, "low_shelf_freq": 161.29, "high_shelf_freq": 11357.35, "bell1_gain": 2.26, "bell4_on": 1.0, "low_shelf_on": 1.0, "bell3_on": 1.0, "bell2_q": 2.9, "bell4_q": 3.85, "bell3_q": 2.12, "bell2_on": 1.0, "bell1_freq": 376.45}`
+    - insert 1: AS EQ: `{"bell3_freq": 5135.68, "bell3_q": 18.0, "bell3_gain": -7.54, "bell2_q": 18.0, "bell2_freq": 3686.3, "bell2_gain": -5.89, "bell1_q": 18.0, "bell1_freq": 2228.35, "bell1_gain": -9.33, "bell2_on": 1.0, "lpf_slope": 5.0, "lpf_on": 1.0, "lpf_freq": 9000.0}`
+    - insert 2: AS EQ: `{"bell1_freq": 98.0, "bell1_gain": 6.5, "bell1_q": 3.5, "bell2_freq": 208.0, "bell2_gain": 1.0, "bell2_q": 3.5, "bell3_freq": 523.0, "bell3_gain": -7.3, "bell3_q": 6.0, "bell4_freq": 880.0, "bell4_gain": -4.0, "bell4_q": 6.0, "low_shelf_on": 1.0, "low_shelf_freq": 110.0, "low_shelf_gain": 5.0}`
+    - insert 3: AS EQ: `{"bell1_freq": 1480.0, "bell1_gain": 2.9, "bell1_q": 6.0, "bell2_freq": 2960.0, "bell2_gain": -2.8, "bell2_q": 6.0, "bell3_freq": 4699.0, "bell3_gain": -2.6, "bell3_q": 3.5, "bell4_freq": 1800.0, "bell4_gain": 2.0, "bell4_q": 0.7, "high_shelf_freq": 5000.0, "high_shelf_gain": -1.0}`
+    - insert 4: AS Bass Mono: `{"freq": 110.0, "slope": 1.0, "width_low": 15.0, "width_high": 100.0}`
+    - send to Sala at -15.0 dB
+    - send to Guit Corpo at -10.0 dB
+    - send to Guit Presenca at -16.0 dB
+    - **Guit R** (track) gain +0.0 dB, pan 1.0, out `Guit` MUTED
+      - strip filters: `{"hp": {"on": false, "hz": 80.0, "slope": 12}, "lp": {"on": true, "hz": 12000.0, "slope": 12}}`
+      - send to Baixo Sub at +0.0 dB (muted)
+    - **Guit L** (track) gain +0.4 dB, pan -1.0, out `Guit` MUTED
+      - strip filters: `{"hp": {"on": false, "hz": 80.0, "slope": 12}, "lp": {"on": true, "hz": 12000.0, "slope": 12}}`
+      - send to Baixo Sub at +0.0 dB (muted)
+    - **Guit R 2** (track) gain -10.7 dB, pan 1.0, out `Guit` MUTED
+      - strip filters: `{"hp": {"on": false, "hz": 80.0, "slope": 12}, "lp": {"on": true, "hz": 12000.0, "slope": 12}}`
+      - send to Baixo Sub at +0.0 dB (muted)
+    - **Guit L 2** (track) gain -10.5 dB, pan -1.0, out `Guit` MUTED
+      - strip filters: `{"hp": {"on": false, "hz": 80.0, "slope": 12}, "lp": {"on": true, "hz": 12000.0, "slope": 12}}`
+      - send to Baixo Sub at +0.0 dB (muted)
+    - **Guit RIF L** (track) gain +7.2 dB, pan -0.6549478, out `Guit`
+      - insert 0: Sonora Passive EQ: `{"hf_atten": 16.24, "output": 3.37, "lf_atten": 10.65}`
+      - insert 1: AS EQ: `{"lpf_freq": 5823.63, "lpf_on": 1.0, "hpf_on": 1.0, "hpf_slope": 5.0, "bell3_q": 1.51, "bell4_q": 1.73, "high_shelf_q": 0.84, "high_shelf_gain": -10.37, "bell3_gain": -7.24, "bell3_freq": 3148.52, "lpf_slope": 3.0, "hpf_freq": 88.54, "bell1_gain": -5.8, "bell1_freq": 419.26, "bell1_q": 2.93}`
+      - insert 2: AS Compressor: `{"threshold": -14.74, "makeup": -1.59, "ratio": 4.07, "attack": 0.26, "release": 51.77}`
+      - insert 3: AS Track Finisher: `{"profile": 1.0, "low_cut_hz": 49.47}`
+      - insert 4: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 200.0, "bell1_q": 4.0, "bell1_gain": 0.0, "low_shelf_on": 1.0, "low_shelf_freq": 180.0, "low_shelf_gain": 0.0, "bell2_on": 1.0, "bell2_freq": 3100.0, "bell2_q": 0.9, "bell2_gain": 3.1, "bell3_on": 1.0, "bell3_freq": 224.0, "bell3_q": 4.0, "bell3_gain": 0.0}`
+      - insert 5: AS EQ: `{"high_shelf_on": 1.0, "high_shelf_freq": 3000.0, "high_shelf_gain": -0.5, "bell1_on": 1.0, "bell1_freq": 225.0, "bell1_gain": 5.0, "bell1_q": 2.0, "bell2_on": 1.0, "bell2_freq": 600.0, "bell2_gain": 3.5, "bell2_q": 1.2, "bell3_on": 1.0, "bell3_freq": 1650.0, "bell3_gain": -7.0, "bell3_q": 1.2, "bell4_on": 1.0, "bell4_freq": 400.0, "bell4_gain": -6.5, "bell4_q": 2.5, "lpf_on": 1.0, "lpf_freq": 8844.77, "lpf_slope": 5.0}`
+      - insert 6: AS Transient: `{"attack": -2.0, "sustain": 0.0}`
+      - send to Sala at -23.1 dB
+      - automation lanes: 3 (plugin/bell1_gain, plugin/low_shelf_gain, volume)
+    - **Guit Rif R** (track) gain +8.7 dB, pan 0.6499401, out `Guit`
+      - insert 0: Sonora Passive EQ: `{"hf_atten": 16.24, "output": 3.37, "lf_atten": 10.65}`
+      - insert 1: AS EQ: `{"lpf_freq": 5823.63, "lpf_on": 1.0, "hpf_on": 1.0, "hpf_slope": 5.0, "bell3_q": 1.51, "bell4_q": 1.73, "high_shelf_q": 0.84, "high_shelf_gain": -10.37, "bell3_gain": -7.24, "bell3_freq": 3148.52, "lpf_slope": 3.0, "hpf_freq": 88.54, "bell1_gain": -5.8, "bell1_freq": 419.26, "bell1_q": 2.93, "low_shelf_on": 1.0, "low_shelf_freq": 250.0, "low_shelf_gain": 2.0, "bell2_on": 1.0, "bell2_freq": 2800.0, "bell2_gain": -1.3, "bell2_q": 0.8}`
+      - insert 2: AS Compressor: `{"threshold": -14.74, "makeup": -1.59, "ratio": 4.07, "attack": 0.26, "release": 51.77}`
+      - insert 3: AS Track Finisher: `{"profile": 1.0, "low_cut_hz": 49.47}`
+      - insert 4: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 200.0, "bell1_q": 4.0, "bell1_gain": 0.0, "low_shelf_on": 1.0, "low_shelf_freq": 180.0, "low_shelf_gain": 0.0, "bell2_on": 1.0, "bell2_freq": 3100.0, "bell2_q": 0.9, "bell2_gain": 3.1, "bell3_on": 1.0, "bell3_freq": 224.0, "bell3_q": 4.0, "bell3_gain": 0.0}`
+      - insert 5: AS EQ: `{"high_shelf_on": 1.0, "high_shelf_freq": 3000.0, "high_shelf_gain": -0.5, "bell1_on": 1.0, "bell1_freq": 225.0, "bell1_gain": 5.0, "bell1_q": 2.0, "bell2_on": 1.0, "bell2_freq": 600.0, "bell2_gain": 3.5, "bell2_q": 1.2, "bell3_on": 1.0, "bell3_freq": 1650.0, "bell3_gain": -7.0, "bell3_q": 1.2, "bell4_on": 1.0, "bell4_freq": 400.0, "bell4_gain": -6.5, "bell4_q": 2.5, "low_shelf_on": 1.0, "lpf_slope": 5.0, "lpf_freq": 8327.87, "lpf_on": 1.0}`
+      - insert 6: AS Transient: `{"attack": -2.0, "sustain": 0.0}`
+      - send to Sala at -23.1 dB
+      - automation lanes: 3 (plugin/bell1_gain, plugin/low_shelf_gain, volume)
+    - **Guit Clean** (track) gain -3.7 dB, pan 0.0, out `Guit`
+      - insert 0: AS Gate: `{"threshold": -29.34, "attack": 0.02, "release": 5.01}`
+      - insert 1: AS EQ: `{"hpf_slope": 5.0, "hpf_on": 1.0, "hpf_freq": 182.66, "bell3_gain": -8.8, "bell3_q": 5.25, "bell3_freq": 3365.1}`
+    - **Guitar Clean 2** (track) gain -1.7 dB, pan 0.0, out `Guit`
+      - automation lanes: 1 (volume)
+    - **Guitar Solo** (track) gain +12.0 dB, pan 0.0, out `Guit`
+      - insert 0: AS Gate: `{"attack": 9.08, "range": -37.87, "release": 72.71, "threshold": -19.03, "mode": 1.0, "hold": 37.14, "ratio": 1.45, "knee": 5.25, "hysteresis": 5.16}`
+      - insert 1: AS EQ: `{"hpf_slope": 5.0, "hpf_freq": 108.56, "hpf_on": 1.0, "lpf_slope": 5.0, "lpf_freq": 5033.91, "lpf_on": 1.0, "bell3_freq": 1981.19, "bell4_freq": 3023.33, "bell3_gain": 5.78, "bell3_on": 1.0, "bell4_on": 1.0, "bell3_q": 5.38}`
+      - insert 2: AS Echo: `{"feedback": 6.66, "mix": 19.86, "note_l": 12.0, "note_r": 11.0, "sync": 1.0, "tempo": 106.56}`
+      - insert 3: AS Compressor: `{"makeup": -5.52}`
+      - insert 4: AS EQ: `{"bell1_freq": 2084.0, "bell1_gain": -4.6, "bell1_q": 4.34, "bell2_freq": 283.0, "bell2_gain": -5.3, "bell2_q": 1.99, "bell3_freq": 1121.0, "bell3_gain": -2.8, "bell3_q": 1.48}`
+      - automation lanes: 1 (volume)
+  - **Teclado** (bus) gain -8.5 dB, pan 0.0, out `Main`
+    - insert 0: Sonora EQ: `{"hpf_slope": 5.0, "hpf_freq": 197.72, "hpf_on": 1.0, "lpf_freq": 6648.43, "lpf_on": 1.0, "lpf_slope": 4.0, "bell2_gain": -2.0, "bell2_freq": 520.0, "bell2_q": 3.0}`
+    - send to Sala at -14.0 dB
+    - automation lanes: 1 (volume)
+    - **Teclado 1.dup1.L** (track) gain -5.2 dB, pan 0.0, out `Teclado`
+      - insert 0: AS EQ: `{"lpf_freq": 6933.2, "lpf_on": 1.0, "lpf_slope": 4.0, "bell3_q": 5.29, "bell3_gain": -9.23, "bell3_freq": 2254.87, "hpf_slope": 5.0, "hpf_freq": 165.62, "hpf_on": 1.0}`
+      - insert 1: AS Reverb: `{"mix": 14.08, "decay": 0.93, "diffusion": 22.58}`
+      - automation lanes: 1 (volume)
+    - **Teclado2.dup1.L** (track) gain -1.5 dB, pan 0.0, out `Teclado`
+      - insert 0: AS EQ: `{"bell1_freq": 3328.0, "bell1_gain": -4.4, "bell1_q": 1.22, "bell2_freq": 749.0, "bell2_gain": -5.8, "bell2_q": 1.0, "bell3_freq": 2639.0, "bell3_gain": -2.2, "bell3_q": 5.57}`
+      - automation lanes: 1 (volume)
+    - **Teclado2.dup1.R** (track) gain -1.5 dB, pan 0.0, out `Teclado`
+      - insert 0: AS EQ: `{"bell1_freq": 407.0, "bell1_gain": -5.5, "bell1_q": 1.42, "bell2_freq": 1446.0, "bell2_gain": -4.5, "bell2_q": 1.0, "bell3_freq": 2965.0, "bell3_gain": -4.4, "bell3_q": 1.27}`
+      - automation lanes: 1 (volume)
+    - **Teclado distL.L** (track) gain -1.5 dB, pan 0.0, out `Teclado`
+      - insert 0: AS EQ: `{"bell1_freq": 2639.0, "bell1_gain": -6.0, "bell1_q": 6.0, "bell2_freq": 1446.0, "bell2_gain": -6.0, "bell2_q": 4.5}`
+      - automation lanes: 2 (pan, volume)
+    - **Teclado Disto R.R** (track) gain -1.5 dB, pan 0.0, out `Teclado`
+      - insert 0: AS EQ: `{"bell1_freq": 649.0, "bell1_gain": -4.1, "bell1_q": 1.39, "bell2_freq": 984.0, "bell2_gain": -2.9, "bell2_q": 1.09, "bell3_freq": 231.0, "bell3_gain": -3.6, "bell3_q": 3.14}`
+      - automation lanes: 2 (pan, volume)
+  - **Vozes** (bus) gain -7.7 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 520.0, "bell1_gain": -9.0, "bell1_q": 4.0, "bell2_on": 1.0, "bell2_freq": 1008.0, "bell2_gain": -8.5, "bell2_q": 4.0, "bell3_on": 1.0, "bell3_freq": 285.0, "bell3_gain": -3.5, "bell3_q": 1.5, "high_shelf_on": 1.0, "high_shelf_freq": 3000.0, "high_shelf_gain": 5.0, "bell4_on": 1.0, "bell4_freq": 4200.0, "bell4_gain": 3.5, "bell4_q": 1.0, "hpf_on": 1.0, "hpf_freq": 97.52, "hpf_slope": 3.0}`
+    - insert 1: AS De-esser: `{"threshold": -27.0, "frequency": 7013.33, "attack": 0.39}`
+    - insert 2: AS-1176: `{"ratio": 1.0, "input": 4.29, "attack": 0.21, "release": 137.01, "output": 0.05}`
+    - insert 3: AS Neural Tube: `{"input": 1.0}`
+    - insert 4: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 2540.0, "bell1_gain": -3.0, "bell1_q": 4.0, "bell2_on": 1.0, "bell2_freq": 6400.0, "bell2_gain": 1.5, "bell2_q": 3.0, "bell3_on": 1.0, "bell3_freq": 2309.0, "bell3_gain": 2.1, "bell3_q": 1.64, "bell4_on": 1.0, "bell4_freq": 4643.0, "bell4_gain": 1.7, "bell4_q": 3.6}`
+    - send to Sala at -15.0 dB
+    - send to Voz Smash at +0.0 dB
+    - automation lanes: 1 (volume)
+    - **Voz** (track) gain +0.2 dB, pan 0.0, out `Vozes`
+      - insert 0: AS Gate: `{"threshold": -26.96, "attack": 1.07, "release": 134.03, "hold": 40.0, "mode": 1.0, "ratio": 3.08}`
+      - insert 1: AS EQ: `{"bell4_q": 18.0, "bell4_freq": 7045.76, "bell4_gain": -13.84, "bell3_freq": 2223.86, "hpf_slope": 5.0, "hpf_on": 1.0, "hpf_freq": 143.91, "bell1_gain": -5.4, "bell1_q": 3.35, "lpf_slope": 5.0, "lpf_freq": 12392.63, "lpf_on": 1.0, "bell1_freq": 258.86, "bell3_gain": -20.49, "bell3_q": 18.0, "high_shelf_q": 0.86, "high_shelf_gain": -0.11, "bell2_freq": 4405.31, "bell2_q": 18.0, "bell2_gain": -21.42, "bell4_on": 1.0}`
+      - insert 2: AS-2A: `{"peak_reduction": 55.33, "gain": -1.07}`
+      - insert 3: AS-1176: `{"attack": 0.35, "release": 109.54, "ratio": 1.0, "input": 1.09, "output": 0.0}`
+      - insert 4: AS De-esser: `{"frequency": 4474.9, "threshold": -27.48, "ratio": 6.22, "range": 11.45, "attack": 0.2, "release": 45.11, "knee": 12.25}`
+      - insert 5: AS Echo: `{"feedback": 0.0, "tempo": 106.64, "mix": 7.21, "hpf": 155.39, "lpf": 2229.1, "note_l": 11.0, "note_r": 8.0}`
+      - insert 6: AS EQ: `{"bell4_gain": -15.75, "bell4_freq": 6746.7, "bell4_q": 16.81, "lpf_freq": 10044.5, "lpf_on": 1.0, "hpf_on": 1.0, "high_shelf_on": 1.0, "high_shelf_freq": 5000.0, "high_shelf_gain": 0.0, "bell1_on": 1.0, "bell1_freq": 2250.0, "bell1_gain": -2.5, "bell1_q": 2.0, "bell2_on": 1.0, "bell2_freq": 5800.0, "bell2_gain": -2.0, "bell2_q": 1.2, "bell3_on": 1.0, "bell3_freq": 9000.0, "bell3_gain": -2.0, "bell3_q": 1.5}`
+      - send to Sala at -9.6 dB
+      - automation lanes: 5 (plugin/bell2_gain, plugin/high_shelf_gain, plugin/range, plugin/threshold, volume)
+    - **Voz Harm terca acima** (track) gain -14.3 dB, pan 0.4, out `Vozes`
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 180.0, "bell1_on": 1.0, "bell1_freq": 3500.0, "bell1_gain": -2.5, "bell1_q": 1.2, "high_shelf_on": 1.0, "high_shelf_freq": 7000.0, "high_shelf_gain": -2.0}`
+      - insert 1: AS De-esser: `{"frequency": 7000.0, "threshold": -30.0, "ratio": 6.0, "range": 10.0}`
+      - insert 2: AS Compressor: `{"threshold": -24.0, "ratio": 3.0, "attack": 25.0, "release": 120.0, "makeup": 0.0}`
+      - send to Sala at -12.0 dB
+      - automation lanes: 3 (plugin/high_shelf_gain, plugin/threshold, volume)
+    - **Voz Harm sexta abaixo** (track) gain -13.5 dB, pan -0.4, out `Vozes`
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 180.0, "bell1_on": 1.0, "bell1_freq": 3500.0, "bell1_gain": -2.5, "bell1_q": 1.2, "high_shelf_on": 1.0, "high_shelf_freq": 7000.0, "high_shelf_gain": -2.0}`
+      - insert 1: AS De-esser: `{"frequency": 7000.0, "threshold": -30.0, "ratio": 6.0, "range": 10.0}`
+      - insert 2: AS Compressor: `{"threshold": -24.0, "ratio": 3.0, "attack": 25.0, "release": 120.0, "makeup": 0.0}`
+      - send to Sala at -12.0 dB
+      - automation lanes: 3 (plugin/high_shelf_gain, plugin/threshold, volume)
+    - **Voz 2** (track) gain -33.3 dB, pan -0.44200724, out `Vozes`
+      - insert 0: AS Gate: `{"threshold": -25.32, "attack": 0.97, "release": 134.03, "hold": 0.0, "mode": 1.0, "ratio": 3.08}`
+      - insert 1: AS EQ: `{"lpf_freq": 2880.1, "lpf_on": 1.0, "lpf_slope": 2.0, "hpf_slope": 5.0, "hpf_on": 1.0, "hpf_freq": 112.64, "high_shelf_on": 1.0, "high_shelf_freq": 5000.0, "high_shelf_gain": 0.0}`
+      - send to Sala at -7.0 dB
+      - automation lanes: 2 (plugin/high_shelf_gain, volume)
+    - **Voz3** (track) gain -0.3 dB, pan -0.013221193, out `Vozes`
+      - strip filters: `{"hp": {"on": true, "hz": 80.0, "slope": 12}, "lp": {"on": false, "hz": 12000.0, "slope": 12}}`
+      - insert 0: AS Gate: `{"mode": 1.0, "threshold": -36.36, "ratio": 5.02, "attack": 3.0, "hold": 40.0}`
+      - insert 1: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 3200.0, "bell1_q": 1.5, "bell1_gain": -4.0}`
+      - insert 2: AS Tube: `{"drive": 14.05}`
+      - insert 3: AS EQ: `{"bell4_gain": -3.89, "hpf_slope": 4.0, "hpf_freq": 141.52, "hpf_on": 1.0, "bell4_freq": 5743.25, "lpf_slope": 4.0, "lpf_freq": 5751.18, "lpf_on": 1.0, "bell3_gain": 4.67, "bell1_gain": -3.22, "high_shelf_on": 1.0, "high_shelf_freq": 5000.0, "high_shelf_gain": -5.24, "bell2_freq": 993.98, "bell2_gain": 6.92}`
+      - insert 4: AS De-esser: `{"threshold": -15.12, "frequency": 6883.14, "listen": 0.0, "ratio": 4.45, "range": 11.63, "attack": 0.35, "mode": 0.0}`
+      - insert 5: AS Compressor: `{"threshold": -20.87, "ratio": 4.18, "attack": 0.21, "release": 939.91, "knee": 9.77}`
+      - insert 6: AS Echo: `{"feedback": 0.0, "hpf": 146.26, "lpf": 7216.26, "note_r": 12.0, "sync": 1.0, "mix": 11.48, "note_l": 14.0}`
+      - send to Sala at -3.8 dB
+      - automation lanes: 4 (plugin/bell4_gain, plugin/high_shelf_gain, plugin/threshold, volume)
+    - **Voz 4** (track) gain -18.1 dB, pan 0.070212334, out `Vozes`
+      - insert 0: AS Gate: `{"mode": 1.0, "threshold": -32.97, "ratio": 5.02, "attack": 0.6}`
+      - insert 1: AS EQ: `{"hpf_freq": 165.59, "hpf_slope": 5.0, "hpf_on": 1.0, "lpf_freq": 8015.87, "lpf_on": 1.0, "lpf_slope": 4.0, "low_shelf_gain": -5.75, "bell4_q": 5.85, "bell4_gain": -10.05, "bell4_freq": 5555.26, "low_shelf_freq": 146.59, "bell1_freq": 359.21, "bell1_gain": -7.41, "bell1_q": 1.21, "high_shelf_on": 1.0, "high_shelf_freq": 5000.0, "high_shelf_gain": 0.0}`
+      - insert 2: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 3200.0, "bell1_q": 1.5, "bell1_gain": -4.0}`
+      - send to Sala at -7.0 dB
+      - automation lanes: 2 (plugin/high_shelf_gain, volume)
+    - **voz5** (track) gain +0.2 dB, pan -0.017027289, out `Vozes`
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 161.64, "hpf_slope": 5.0, "lpf_on": 1.0, "lpf_slope": 5.0, "lpf_freq": 2676.87, "bell3_on": 1.0, "bell3_freq": 2313.8, "bell3_q": 18.0, "bell3_gain": -21.0}`
+      - insert 1: AS Tube: `{"drive": 30.14, "output": -3.92}`
+      - send to Sala at -7.5 dB
+      - automation lanes: 1 (volume)
+    - **Voz6** (track) gain -21.2 dB, pan 0.50060093, out `Vozes`
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 216.07, "hpf_slope": 4.0, "lpf_slope": 5.0, "lpf_freq": 5964.94, "lpf_on": 1.0, "high_shelf_on": 1.0, "high_shelf_freq": 5000.0, "high_shelf_gain": 0.0}`
+      - insert 1: AS De-esser: `{"threshold": -49.17, "frequency": 3172.9, "listen": 0.0}`
+      - send to Sala at -12.0 dB
+      - automation lanes: 2 (plugin/high_shelf_gain, volume)
+  - **Baixo** (bus) gain +5.8 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 25.0, "hpf_slope": 1.0, "bell1_on": 1.0, "bell1_freq": 44.0, "bell1_gain": 12.0, "bell1_q": 2.5, "bell2_on": 1.0, "bell2_freq": 80.0, "bell2_gain": -1.2, "bell2_q": 3.0, "bell3_on": 1.0, "bell3_freq": 226.0, "bell3_q": 7.0, "bell3_gain": 6.0}`
+    - **BaixoL** (track) gain -15.9 dB, pan 0.0, out `Baixo`
+      - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 20.71, "lpf_on": 1.0, "lpf_freq": 4500.0, "bell2_freq": 900.0, "bell2_gain": 6.0, "bell2_q": 0.9, "bell3_freq": 2500.0, "bell3_gain": -5.0, "bell3_q": 1.5, "bell1_on": 1.0, "bell1_freq": 80.0, "bell1_gain": -1.5, "bell1_q": 3.0}`
+      - insert 1: AS Compressor: `{"threshold": -24.0, "ratio": 3.5, "attack": 25.0, "release": 150.0, "makeup": 3.0}`
+      - insert 2: AS Transient: `{"attack": -5.0, "sustain": 2.0}`
+      - insert 3: AS EQ: `{"bell1_freq": 223.81, "bell1_q": 18.0, "bell1_gain": 3.96}`
+      - send to Baixo Sub at +0.0 dB
+      - send to Baixo Grit at +0.0 dB
+      - automation lanes: 1 (volume)
+    - **BaixoM** (track) gain -35.6 dB, pan -0.0, out `Baixo` MUTED
+  - **Sala** (bus) gain +0.0 dB, pan 0.0, out `Main`
+    - insert 0: AS Reverb: `{"mix": 100.0, "decay": 1.2, "predelay": 22.0, "size": 55.0, "low_cut": 220.0, "high_cut": 7500.0, "width": 100.0}`
+  - **Guit Corpo** (bus) gain +0.0 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"mode": 1.0, "hpf_on": 1.0, "lpf_on": 1.0, "high_shelf_gain": 0.0, "low_shelf_gain": 0.0, "bell1_gain": 0.0, "bell2_gain": 0.0, "bell3_gain": 0.0, "bell4_gain": 0.0, "hpf_freq": 110.0, "hpf_slope": 3.0, "lpf_freq": 950.0, "lpf_slope": 3.0}`
+    - insert 1: AS Saturator: `{"drive": 8.0, "shape": 0.0}`
+  - **Guit Presenca** (bus) gain +0.0 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"mode": 1.0, "hpf_on": 1.0, "lpf_on": 1.0, "high_shelf_gain": 0.0, "low_shelf_gain": 0.0, "bell1_gain": 0.0, "bell2_gain": 0.0, "bell3_gain": -3.0, "bell4_gain": 0.0, "hpf_freq": 1600.0, "hpf_slope": 3.0, "lpf_freq": 4300.0, "lpf_slope": 3.0, "bell3_freq": 3300.0}`
+    - insert 1: AS Saturator: `{"drive": 5.0, "shape": 0.0}`
+  - **Baixo Sub** (bus) gain -7.5 dB, pan 0.0, out `Main`
+    - insert 0: AS Utility: `{"mono": 1.0}`
+    - insert 1: AS Multiband: `{"x1": 140.0, "b1_solo": 1.0, "phase": 1.0, "b1_threshold": -30.0, "b1_ratio": 3.0, "b1_attack": 30.0, "b1_release": 300.0, "b1_makeup": 4.0}`
+    - insert 2: AS Saturator: `{"drive": 4.0}`
+  - **Gtr Body** (bus) gain +0.0 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 110.0, "lpf_on": 1.0, "lpf_freq": 1000.0}`
+  - **Gtr Presence** (bus) gain +0.0 dB, pan 0.0, out `Main`
+    - insert 0: AS Multiband: `{"x1": 90.0, "b1_solo": 0.0, "b1_threshold": -41.08, "b1_ratio": 3.0, "b1_attack": 30.0, "b1_release": 300.0, "b1_makeup": 4.0, "phase": 1.0, "b4_solo": 0.0, "b3_threshold": -34.35, "b4_threshold": -50.8, "b2_solo": 0.0, "b3_solo": 1.0, "x3": 6447.54, "x2": 821.36, "b3_release": 197.9}`
+    - insert 1: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 1600.0, "lpf_on": 1.0, "lpf_freq": 5200.0, "bell1_on": 1.0, "bell1_freq": 2554.0, "bell1_gain": -3.15, "bell1_q": 2.0, "lpf_slope": 1.0, "bell2_gain": -10.7, "bell4_gain": 4.32, "bell3_gain": -2.5, "bell2_on": 1.0, "bell2_freq": 3157.89, "bell2_q": 18.0}`
+    - insert 2: AS Reverb: `{"predelay": 33.45, "mix": 37.43, "decay": 1.36, "high_cut": 5894.45}`
+  - **Gtr Sub** (bus) gain +1.9 dB, pan 0.0, out `Main`
+    - insert 0: AS Saturator: `{"drive": 7.0, "x1": 90.0}`
+    - insert 1: AS EQ: `{"low_shelf_gain": 5.58, "low_shelf_freq": 94.48, "bell1_freq": 124.75, "bell1_gain": 8.34, "lpf_freq": 1000.0, "lpf_on": 1.0, "lpf_slope": 5.0, "hpf_slope": 0.0, "hpf_on": 1.0, "hpf_freq": 81.24, "high_shelf_freq": 1000.0, "bell4_freq": 527.49, "high_shelf_gain": -24.0, "bell4_gain": -19.04, "bell3_gain": -3.82, "bell3_freq": 161.58, "bell1_q": 0.75}`
+    - insert 2: AS EQ: `{"bell2_freq": 588.41, "bell2_gain": 10.6, "bell2_q": 7.4, "bell2_on": 1.0, "bell1_q": 18.0, "bell1_freq": 363.77, "bell1_gain": 9.32}`
+    - insert 3: AS Compressor: `{"threshold": -21.23, "attack": 0.91, "release": 121.54, "makeup": 4.07, "ratio": 4.36, "knee": 12.36, "sc_hpf_freq": 57.85}`
+    - insert 4: AS Bass Mono: `{"freq": 110.0, "slope": 1.0, "width_low": 15.0, "width_high": 100.0}`
+    - automation lanes: 1 (volume)
+  - **Gtr Punch** (bus) gain -8.0 dB, pan 0.0, out `Main`
+    - insert 0: AS Neural Tube: `{"mix": 100.0, "input": 0.13, "output": -5.62}`
+    - insert 1: AS Transient: `{"attack": 9.0, "sustain": -6.0}`
+  - **Bateria Smash** (bus) gain -17.6 dB, pan 0.0, out `Main`
+    - insert 0: AS Compressor: `{"threshold": -35.0, "ratio": 10.0, "attack": 15.0, "release": 80.0, "makeup": 8.0}`
+    - insert 1: AS Saturator: `{"drive": 2.5}`
+    - insert 2: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 103.41, "bell1_gain": 2.13, "bell1_q": 1.0, "bell2_on": 1.0, "bell2_freq": 3500.0, "bell2_gain": 3.91, "bell2_q": 1.0, "hpf_on": 1.0, "hpf_freq": 45.0}`
+    - insert 3: AS Reverb: `{"predelay": 0.0, "decay": 1.62, "high_ratio": 0.44, "low_cut": 247.54, "high_cut": 12842.62, "mix": 39.86, "high_freq": 16000.0, "low_ratio": 0.5, "size": 0.0, "diffusion": 24.74, "width": 49.83}`
+    - send to Sala at -16.1 dB
+  - **Caixa Verb** (bus) gain -9.6 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"bell4_gain": 13.25, "bell2_gain": 13.11, "bell1_gain": 0.14, "hpf_on": 1.0, "hpf_slope": 4.0, "bell2_freq": 1055.53, "bell4_freq": 7590.54, "bell1_freq": 393.03, "high_shelf_gain": 0.68, "high_shelf_freq": 4750.82, "bell4_q": 2.16}`
+    - insert 1: AS Compressor: `{"attack": 0.06, "release": 15.57, "makeup": 16.72, "ratio": 12.78}`
+    - insert 2: AS Reverb: `{"predelay": 0.0, "decay": 1.21, "high_ratio": 0.44, "low_cut": 247.54, "high_cut": 12842.62, "mix": 100.0, "high_freq": 16000.0, "low_ratio": 0.5, "size": 0.0, "diffusion": 42.33, "width": 49.83}`
+  - **Baixo Grit** (bus) gain +0.5 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 400.0, "lpf_on": 1.0, "lpf_freq": 2500.0, "bell2_freq": 1000.0, "bell2_gain": 3.0, "bell2_q": 0.8}`
+    - insert 1: AS Neural Tube: `{"input": 9.0, "output": -6.0, "mix": 100.0}`
+    - insert 2: AS Compressor: `{"threshold": -28.0, "ratio": 6.0, "attack": 10.0, "release": 100.0, "makeup": 6.0}`
+  - **Voz Smash** (bus) gain -8.0 dB, pan 0.0, out `Main`
+    - insert 0: AS Compressor: `{"threshold": -34.0, "ratio": 8.0, "attack": 5.0, "release": 90.0, "makeup": 8.0}`
+    - insert 1: AS EQ: `{"hpf_on": 1.0, "hpf_freq": 180.0, "bell3_freq": 3200.0, "bell3_gain": 2.0, "bell3_q": 1.0}`
+  - **Gtr Base Match** (track) gain -15.3 dB, pan 0.0, out `Main`
+    - insert 0: AS EQ: `{"hpf_on": 0.0, "hpf_freq": 45.0, "bell2_on": 1.0, "bell2_freq": 340.0, "bell2_gain": 3.0, "bell2_q": 0.8, "bell1_on": 1.0, "bell1_freq": 200.0, "bell1_gain": 1.5, "bell1_q": 0.9, "bell3_on": 1.0, "bell3_freq": 800.0, "bell3_gain": 1.0, "bell3_q": 4.0, "bell4_on": 1.0, "bell4_freq": 126.0, "bell4_gain": -2.5, "bell4_q": 1.5}`
+    - insert 1: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 2500.0, "bell1_gain": -2.0, "bell1_q": 1.0, "bell2_on": 1.0, "bell2_freq": 3200.0, "bell2_gain": -0.5, "bell2_q": 1.3, "bell3_on": 1.0, "bell3_freq": 4000.0, "bell3_gain": -2.8, "bell3_q": 1.0, "bell4_on": 1.0, "bell4_freq": 1300.0, "bell4_gain": 2.5, "bell4_q": 1.8}`
+    - insert 2: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 160.0, "bell1_gain": 0.0, "bell1_q": 1.7, "bell2_on": 1.0, "bell2_freq": 112.0, "bell2_gain": -6.0, "bell2_q": 1.6, "bell3_on": 1.0, "bell3_freq": 5000.0, "bell3_gain": 1.0, "bell3_q": 1.2, "lpf_slope": 5.0, "lpf_freq": 11728.43, "lpf_on": 1.0}`
+    - insert 3: AS Bass Mono: `{"freq": 110.0, "slope": 1.0, "width_low": 15.0, "width_high": 100.0}`
+    - insert 4: AS EQ: `{"bell1_on": 1.0, "bell1_freq": 150.0, "bell1_q": 1.5, "bell1_gain": 0.0, "bell2_on": 1.0, "bell2_freq": 220.0, "bell2_q": 1.0, "bell2_gain": 1.5, "bell3_on": 1.0, "bell3_freq": 3100.0, "bell3_q": 0.9, "bell3_gain": 3.1, "bell4_on": 1.0, "bell4_freq": 224.0, "bell4_q": 4.0, "bell4_gain": 0.0}`
+    - insert 5: AS Stereo Lock: `{"b1_balance": 0.0, "b1_amount": 0.0, "b2_balance": 1.0, "b2_amount": 0.0, "b3_balance": 1.0, "b3_amount": 0.0, "b3_max": 3.0, "b4_balance": 1.0, "b4_amount": 0.0, "b4_max": 3.0, "b5_balance": 1.0, "b5_amount": 0.0, "b5_max": 4.0, "b6_balance": 0.0, "b6_amount": 0.0, "b6_max": 6.0, "attack": 7.77, "release": 258.61, "window": 100.0, "threshold": 0.2, "b2_max": 2.0}`
+    - send to Sala at -15.0 dB
+    - send to Gtr Body at -9.0 dB
+    - send to Gtr Presence at -8.0 dB
+    - send to Gtr Sub at +0.0 dB
+    - send to Gtr Punch at +0.0 dB
+    - automation lanes: 10 (plugin/b2_balance, plugin/b2_max, plugin/b3_balance, plugin/b3_max, plugin/b4_balance, plugin/b4_max, plugin/b5_balance, plugin/b5_max, plugin/bell1_gain, volume)
+
+## Strips that feed the reference outputs only
+
+- **guia** (track) gain +0.0 dB, pan 0.0, out `Out 1` MUTED
+- **Mix** (track) gain +0.0 dB, pan 0.0, out `Out 1` MUTED
+
+## Groups (edit/mix grouping of tracks)
+
+- Guitarras: Guit R, Guit L, Guit R 2, Guit L 2, Gtr Base Match, Guit RIF L, Guit Rif R, Guit Clean, Guitar Clean 2, Guitar Solo
+- Baixo: BaixoL, BaixoM
+- Bateria: BMB.dup1, CX, CXVerb, CX.dup2, T1, T2, T3, CH, OVERS, CX.Tratada
+- Teclado: Teclado 1.dup1.L, Teclado2.dup1.L, Teclado2.dup1.R, Teclado distL.L, Teclado Disto R.R
+- Bateria completa: BMB.dup1, CX, CXVerb, CX.dup2, T1, T2, T3, CH, OVERS, CX.Tratada
+- Vozes: Voz, Voz 2, Voz3, Voz 4, voz5, Voz6

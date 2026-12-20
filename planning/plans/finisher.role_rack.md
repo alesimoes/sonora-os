@@ -1,6 +1,6 @@
 # Plan: finisher.role_rack - Role profiles with parallel paths in the existing AS Track Finisher (no new plug-in)
 
-Status: draft
+Status: approved (owner, 2026-12-20: "Pode sim"; defaults taken for the two open questions: sub path may boost below 60 Hz in Modern only, Main Glue stage allowed, off by default)
 Written by: architect (2026-12-20)   Dispatched by: lead   Architect sign-off: pending (draft; approve after the coordinator confirms the ADR-0356 amendment; no new ADR number reserved)
 
 Owner order (2026-12-20, pt-BR, paraphrased): every bus split and every
