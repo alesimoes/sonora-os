@@ -241,21 +241,48 @@ void test_nonfinite() {
     CHECK(std::fabs(b.balance_db()) <= 0.7, "still correcting after them: %.2f dB", b.balance_db());
 }
 
-// No heap call in process() in the edge cases: one-sample blocks,
-// crossovers moved by events and by set_param, the mono layout.
+// No heap call in process() in the edge cases: blocks of 1, 32 (one control
+// block) and 37 (not a multiple of it), crossovers moved by events and by
+// set_param, the mono layout, and with a telemetry block attached: on_publish
+// runs inside process() (ProcessorBase::process ends with it), so the counted
+// window covers it; the frame count proves it ran.
 void test_allocations() {
     const double fs = 44100.0;
     const Stereo in = noisy(fs, 0.5, 81);
-    long count = 0;
-    auto p = make({}, fs);
-    render(*p, in, {{100, kXover1, 300.0f}, {2000, kXover1 + 4, 15000.0f}}, 1, &count);
-    p->set_param(kXover1 + 2, 1500.0f);
-    render(*p, in, {}, 64, &count);
-    CHECK(p->prepare(fs, 256, 2));
-    render(*p, in, {}, 256, &count);
-    auto m = make({}, fs, 1);
-    render(*m, Stereo{in.l, {}}, {}, 1, &count);
-    CHECK(count == 0, "no heap call in process(): %ld", count);
+    static sonora::plugin::TelemetryBlock block{};
+    for (std::uint32_t blk : {1u, 32u, 37u}) {
+        long count = 0;
+        auto p = make({}, fs);
+        auto& tel = dynamic_cast<ProcessorBase&>(*p).telemetry();
+        tel.bind(&block);
+        const std::uint32_t frames_before = block.seq.load() / 2;
+        render(*p, in, {{100, kXover1, 300.0f}, {2000, kXover1 + 4, 15000.0f}}, blk, &count);
+        p->set_param(kXover1 + 2, 1500.0f);
+        render(*p, in, {}, blk, &count);
+        const std::uint32_t frames = block.seq.load() / 2 - frames_before;
+        tel.bind(nullptr);
+        auto m = make({}, fs, 1);
+        render(*m, Stereo{in.l, {}}, {}, blk, &count);
+        std::printf("  allocations, block %u: %ld (telemetry frames %u)\n", blk, count, frames);
+        CHECK(count == 0, "no heap call in process(), block %u: %ld", blk, count);
+        CHECK(frames == 2 * ((in.size() + blk - 1) / blk), "on_publish ran every block (%u frames)", frames);
+    }
+}
+
+// Every crossover at its top (18 kHz) at 44.1 kHz: order_crossovers keeps
+// them under 0.45 fs and 1.25 apart, so tan(pi f / fs) stays finite and the
+// output is finite and bounded.
+void test_crossovers_at_max() {
+    const double fs = 44100.0;
+    Settings s;
+    for (std::uint32_t i = 0; i < kCrossovers; ++i) s.push_back({kXover1 + i, 18000.0f});
+    auto p = make(s, fs);
+    const Stereo in = noisy(fs, 1.0, 91);
+    const Stereo out = render(*p, in);
+    double peak = 0.0;
+    for (std::size_t i = 0; i < out.size(); ++i) peak = std::fmax(peak, std::fmax(std::fabs(out.l[i]), std::fabs(out.r[i])));
+    std::printf("  crossovers at 18 kHz, 44.1 kHz: output peak %.3f\n", peak);
+    CHECK(all_finite_normal(out) && peak < 4.0, "all crossovers at the top: finite, bounded (%.3f)", peak);
 }
 
 const sonora::plugin::TelemetrySnapshot& snapshot(Processor& p) {
@@ -316,6 +343,7 @@ void processor_tests() {
     test_crossover_sweep(48000.0);
     test_nonfinite();
     test_allocations();
+    test_crossovers_at_max();
     test_silence_and_telemetry();
 }
 

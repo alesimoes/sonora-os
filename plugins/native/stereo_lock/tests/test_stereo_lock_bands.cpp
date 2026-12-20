@@ -148,10 +148,15 @@ void test_no_pumping() {
     CHECK(k_hi - k_lo < 0.1, "side gain ripple under 0.1 dB");
 }
 
-// MAX on the gain the band's corrector applies, not on a re-split of the
-// output (that counts the neighbour band's skirt correction in). R +5.8 dB
-// over L, correlated: half of it, 2.9 dB a side, is asked; MAX 1 caps each
-// side's move at 1 dB (2 dB between them), MAX 6 lets the 2.9 dB through.
+// MAX on the gains the band's corrector applies to each side (gains().l
+// and .r, after the power renormalisation), not on a re-split of the output
+// (that counts the neighbour band's skirt correction in). ADR-0383 step 2:
+// c = soft_deadband(d) / 2 is clamped to +-MAX, then both sides are scaled
+// so P_L' + P_R' = P_L + P_R. A side's applied gain is c plus that common
+// renormalisation: bounded by 2 MAX (the renormalisation never exceeds the
+// clamped split), and the L/R split is exactly 2c, so at most 2 MAX.
+// R +5.8 dB over L, correlated: 2.9 dB a side is asked; MAX 1 caps it at
+// 1 dB, MAX 6 lets it through.
 void max_case(double max_db, double expect_db) {
     const std::size_t n = static_cast<std::size_t>(3.0 * kFs);
     const std::vector<double> m = white(n, 91);
@@ -160,19 +165,25 @@ void max_case(double max_db, double expect_db) {
     for (std::size_t i = 0; i < n; ++i) l[i] = 0.3 * m[i], r[i] = 0.3 * g * m[i];
     Rig rig(200.0, 80.0, 800.0);
     rig.s = BandSettings{true, max_db, 0.5, 0.0, 0.5};
-    double c_hi = 0.0, split_hi = 0.0;
+    double gl_hi = 0.0, gr_hi = 0.0, split_hi = 0.0;
     rig.run(l, r,
             [&](std::size_t) {
-                c_hi = std::fmax(c_hi, std::fabs(rig.fix.correction_db()));
-                split_hi = std::fmax(split_hi, std::fabs(20.0 * std::log10(rig.fix.gains().l / rig.fix.gains().r)));
+                const double gl = 20.0 * std::log10(rig.fix.gains().l), gr = 20.0 * std::log10(rig.fix.gains().r);
+                gl_hi = std::fmax(gl_hi, std::fabs(gl));
+                gr_hi = std::fmax(gr_hi, std::fabs(gr));
+                split_hi = std::fmax(split_hi, std::fabs(gl - gr));
             },
             [](std::size_t, double, double, double, double) {});
-    const double c = rig.fix.correction_db();
-    std::printf("  MAX %.0f dB: correction %.3f dB a side (peak %.3f), L/R gain split peak %.3f dB\n", max_db, c,
-                c_hi, split_hi);
-    CHECK(c_hi <= max_db + 1e-9, "MAX %.0f: no side ever moves more than MAX (%.4f dB)", max_db, c_hi);
-    CHECK(split_hi <= 2.0 * max_db + 1e-9, "MAX %.0f: L/R gain split within 2 MAX (%.4f dB)", max_db, split_hi);
-    CHECK(std::fabs(c - expect_db) <= 0.3, "MAX %.0f: settles at %.2f dB a side (%.3f)", max_db, expect_db, c);
+    const double gl = 20.0 * std::log10(rig.fix.gains().l), gr = 20.0 * std::log10(rig.fix.gains().r);
+    std::printf("  MAX %.0f dB: applied L %+.3f R %+.3f dB (peaks %.3f / %.3f), split peak %.3f dB\n", max_db, gl,
+                gr, gl_hi, gr_hi, split_hi);
+    CHECK(gl_hi <= 2.0 * max_db + 1e-9 && gr_hi <= 2.0 * max_db + 1e-9,
+          "MAX %.0f: each side's applied gain within 2 MAX (L %.4f, R %.4f dB)", max_db, gl_hi, gr_hi);
+    CHECK(split_hi <= 2.0 * max_db + 1e-9, "MAX %.0f: applied L/R split within 2 MAX (%.4f dB)", max_db, split_hi);
+    // Left up, right down, and the split settles at 2 x the clamped c.
+    CHECK(gl > 0.0 && gr < 0.0, "MAX %.0f: left raised, right lowered (L %+.3f, R %+.3f)", max_db, gl, gr);
+    CHECK(std::fabs((gl - gr) - 2.0 * expect_db) <= 0.6, "MAX %.0f: applied split settles at %.2f dB (%.3f)",
+          max_db, 2.0 * expect_db, gl - gr);
 }
 
 void test_max_bound() {

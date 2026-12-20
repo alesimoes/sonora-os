@@ -70,8 +70,8 @@ the string keys are the dsp-engineer's, this spec uses the ids and constant name
 | control | param id (constant) | range | default | unit | taper | size px | readout format | colour tokens |
 |---|---|---|---|---|---|---|---|---|
 | BYPASS | 0 (kBypass) | off/on | off | - | toggle | 72 x 34 switch + 10 px lamp | `ON` / `BYPASSED` | lamp `sl.pointer` lit when processing, else `sl.pointer.off` |
-| MIX | 1 (kMix) | 0-100 | 100 | % | linear | 40 knob, 300 deg | `%.0f %%` | knob `sl.knob`, pointer `sl.pointer` |
-| OUTPUT | 2 (kOutput) | -12..+12 | 0 | dB | linear dB | 40 knob, 300 deg | `%+.1f dB` (`0.0 dB` at zero) | same |
+| MIX | 1 (kMix) | 0-100 | 100 | % | linear | 40 knob, 270 deg | `%.0f %%` | knob `sl.knob`, pointer `sl.pointer` |
+| OUTPUT | 2 (kOutput) | -12..+12 | 0 | dB | linear dB | 40 knob, 270 deg | `%+.1f dB` (`0.0 dB` at zero) | same |
 | THRESHOLD | 3 (kThreshold) | 0-3 | 0.5 | dB | linear | 36 knob, 270 deg | `%.1f dB` | same |
 | WINDOW | 4 (kWindow) | 50-500 | 200 | ms | log (norm = ln(v/50)/ln(10)) | 36 knob, 270 deg | `%.0f ms` | same |
 | ATTACK | 5 (kAttack) | 5-500 | 80 | ms | log (norm = ln(v/5)/ln(100)) | 36 knob, 270 deg | `%.0f ms` (< 10: `%.1f ms`) | same |
@@ -85,7 +85,7 @@ the string keys are the dsp-engineer's, this spec uses the ids and constant name
 Band ids: b0 12-15, b1 16-19, b2 20-23, b3 24-27, b4 28-31, b5 32-35. kParamCount = 36.
 Scales printed round the knobs (9 px, numbers only): MIX 0 50 100; OUTPUT -12 0 +12; THRESHOLD 0 1 2 3;
 WINDOW 50 100 200 500; ATTACK 5 50 500; RELEASE 50 500 5000; MAX 0 3 6; TARGET 0 0.5 0.95; AMOUNT 0 50 100.
-Units are in the readout, not on the scale. Pointer sweep: 270 deg (-135..+135), 300 deg for the two big knobs.
+Units are in the readout, not on the scale. Pointer sweep: 270 deg (-135..+135) for every knob, the big ones too (the framework's sweep).
 
 ## Meters (read telemetry only, never audio)
 
@@ -167,7 +167,7 @@ Sources: `ui/qt/qml/FaceplateStereoLock.qml` (panel), `FaceStereoLockStrip.qml`,
 `FaceStereoLockSwitch.qml`; `ui/qt/src/stereo_lock_meter_item.*` (the meter pair, painted from the telemetry floats),
 `stereo_lock_layout.*` (the numbers below), `stereo_lock_math.*` (the same numbers for QML).
 
-- The panel is 900 x 300 like every faceplate; the 1200 x 400 drawing is scaled to 3/4 inside it. The minimum 24 px hit
+- The panel is 4U, 900 x 332 (the rack framework's 4U); the 1200 x 400 drawing is scaled to 3/4 (300 high) and centred inside it. The minimum 24 px hit
   target is met by the markers and switches in the drawing's own pixels.
 - Telemetry and ids, as the processor's `plugins/native/stereo_lock/src/descriptor.cpp` has them, all kept in
   `stereo_lock_layout.h` only: four curves of six points, one point a band (`balance_in`, `balance_out`, `corr_in`,

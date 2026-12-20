@@ -19,8 +19,6 @@ using namespace stereo_lock;
 // this many samples; the gains are interpolated in between (no zipper).
 constexpr std::uint32_t kControl = 32;
 constexpr double kLn10Over20 = 0.11512925464970228;
-// The wire <-> band-sum switch (ADR-0383 §2) crossfades this long.
-constexpr double kEngageSeconds = 0.020;
 
 class StereoLock final : public ProcessorBase {
 public:

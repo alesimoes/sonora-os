@@ -18,7 +18,7 @@ native sidechain routing for this class). Neither is a deferral: they are not pa
 Acceptance: on the owner's bounce, 8-16 kHz balance within +-0.7 dB and 160-250 Hz correlation raised toward the target, mono sum unchanged by the correlation stage.
 
 ## 2. Design  (visual-designer)
-Faceplate "AS Stereo Lock": 2U rack panel, dark slate with cream legends and teal pointer knobs (own mood, no brand/logo/model number; ADR-0011).
+Faceplate "AS Stereo Lock": 4U rack panel (owner, 2026-12-19; 2U does not fit six strips), dark slate with cream legends and teal pointer knobs (own mood, no brand/logo/model number; ADR-0011).
 Layout: top strip globals (BYPASS lamp, MIX, OUTPUT, SPEED group: ATTACK, RELEASE, WINDOW, THRESHOLD). Centre: six vertical band
 strips side by side separated by five draggable crossover markers (drag on the frequency axis = crossover param). Each strip: BAL switch
 + MAX dB knob, CORR TARGET knob, AMOUNT knob, and a meter pair: L-R balance bar (centre zero, +-6 dB, in/out ticks) and a correlation
