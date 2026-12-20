@@ -17,6 +17,7 @@ namespace ui = finisher_ui;
 
 const char* const kTargetChoices[] = {"Profile", "File"};
 const char* const kQualityChoices[] = {"Live", "High"};
+const char* const kEngineChoices[] = {"Classic", "Modern"};
 
 // The `profile` choices. The names are the data files' English names and
 // the ids below are their ids, in the files' order: the choice index is the
@@ -68,6 +69,13 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     FIN_TOGGLE("low_cut", "Low cut", 1.0f),                                                         \
     FIN_PARAM("low_cut_hz", "Low cut frequency", Unit::Hertz, Taper::Log, 20.0f, 120.0f, 30.0f, "%.0f Hz")
 
+// ADR-0356 section 11, state version 3: a state without it is Classic (the
+// sound it was mixed with), a new instance Modern. Not automatable: a
+// switch is an explicit act of the operator, one undo step, never a lane.
+#define FIN_ENGINE_PARAM \
+    {"engine", "Engine", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
+     kEngineChoices, 2, 0.0f}
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -84,17 +92,19 @@ const ParamInfo kMasterParams[kMasterCount] = {
     {"ceiling_dbtp", "True-peak ceiling", Unit::Decibel, Taper::Linear, -3.0f, 0.0f, -1.0f, 50.0f, true, false,
      false, "%.1f dBTP", nullptr, 0, std::numeric_limits<float>::quiet_NaN(), "ceiling"},
     FIN_LOW_CUT_PARAMS,
+    FIN_ENGINE_PARAM,
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
     FIN_COMMON(kTrackProfiles, kTrackProfileCount),
     FIN_LEVEL_MATCH_PARAM,
     FIN_LOW_CUT_PARAMS,
+    FIN_ENGINE_PARAM,
 };
 
-const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 2,
+const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
                                 kMasterParams,         kMasterCount,      1,          2, false};
-const Descriptor kTrackDesc = {"org.sonora.finisher_track", "AS Track Finisher", "EQ", 2,
+const Descriptor kTrackDesc = {"org.sonora.finisher_track", "AS Track Finisher", "EQ", 3,
                                kTrackParams,                kTrackCount,             1,    2, false};
 
 const ParamHint kMasterHints[] = {
@@ -108,6 +118,7 @@ const ParamHint kMasterHints[] = {
     {"low_cut", "balance", Widget::Switch, nullptr}, {"low_cut_hz", "balance", Widget::Knob, nullptr},
     {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
     {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
+    {"engine", "target", Widget::Choice, nullptr},
 };
 
 const ParamHint kTrackHints[] = {
@@ -118,6 +129,7 @@ const ParamHint kTrackHints[] = {
     {"target", "target", Widget::Choice, nullptr},  {"match", "ab", Widget::Switch, nullptr},
     {"level_match", "ab", Widget::Switch, nullptr},
     {"low_cut", "balance", Widget::Switch, nullptr}, {"low_cut_hz", "balance", Widget::Knob, nullptr},
+    {"engine", "target", Widget::Choice, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output

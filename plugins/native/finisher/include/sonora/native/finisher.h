@@ -72,12 +72,20 @@ enum : std::uint32_t {
     // 30 Hz): the owner wants the cut in every mix, old ones included.
     kLowCut,                // toggle: the Low Cut (default on)
     kLowCutHz,              // Hz: its corner, 20-120 (default 30)
+    // Appended by ADR-0356 section 11 (state version 3): which engine runs.
+    // A state saved before it opens Classic, so a finished mix keeps its
+    // sound; a new instance is Modern.
+    kMasterEngine,          // choice: Classic, Modern
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
     kTrackLowCut,                     // Track only: the same `low_cut`
     kTrackLowCutHz,                   // Track only: the same `low_cut_hz`
+    kTrackEngine,                     // Track only: the same `engine`
     kTrackCount,
 };
+
+// The `engine` choice's values (ADR-0356 section 11).
+enum class Engine : std::uint32_t { Classic = 0, Modern = 1 };
 }  // namespace finisher_params
 
 }  // namespace sonora::native

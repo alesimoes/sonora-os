@@ -34,10 +34,17 @@ endfunction()
 _finisher_embed(FINISHER_PROFILES_MASTER_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/classic/profiles_master.json)
 _finisher_embed(FINISHER_PROFILES_TRACK_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/classic/profiles_track.json)
 configure_file(src/classic/embedded_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp @ONLY)
+# The Modern seed: data/*.json, its own copy (ADR-0356 section 11).
+_finisher_embed(FINISHER_SEED_MASTER_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_master.json)
+_finisher_embed(FINISHER_SEED_TRACK_BYTES ${CMAKE_CURRENT_SOURCE_DIR}/data/profiles_track.json)
+configure_file(src/modern/seed_data.cpp.in ${CMAKE_CURRENT_BINARY_DIR}/seed_data.cpp @ONLY)
 
 add_library(sonora_native_finisher_data STATIC
   src/classic/profile.cpp
-  ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp)
+  ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp
+  src/modern/seed.cpp
+  ${CMAKE_CURRENT_BINARY_DIR}/seed_data.cpp
+  src/modern/profile_schema2.cpp)
 target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
 
@@ -138,6 +145,19 @@ target_link_libraries(test_native_finisher_classic_isolation PRIVATE sonora_nati
 target_compile_definitions(test_native_finisher_classic_isolation PRIVATE
   FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
 add_test(NAME native_finisher_classic_isolation COMMAND test_native_finisher_classic_isolation)
+
+# ADR-0356 sections 11-14 (plan finisher.role_rack, S0): the engine
+# selector and state v3, Modern-as-Classic until its stages ship, the
+# schema-2 profile rules and the path factory's fake.
+foreach(_t engine profile_schema2)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  target_compile_definitions(test_native_finisher_${_t} PRIVATE
+    FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data"
+    FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
 
 # The ADR-0011 3.5 CPU figure is a tool run by hand (wall clock); ctest only
 # keeps it building and running.

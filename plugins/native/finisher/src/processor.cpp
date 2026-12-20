@@ -13,6 +13,7 @@
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
 #include "sonora/finisher/low_cut.h"
+#include "sonora/finisher/modern/seed.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/finisher/profile.h"
 #include "sonora/native/finisher.h"
@@ -72,9 +73,9 @@ public:
         publish_levels(ui::kMeterIn, ui::kMeterOut);
         // Control thread, once: the data file is parsed here, so render()
         // only ever copies finished values.
-        const auto& set = finisher::factory_profiles(variant);
-        profile_count_ = static_cast<std::uint32_t>(std::min(set.size(), profiles_.size()));
-        for (std::uint32_t i = 0; i < profile_count_; ++i) profiles_[i] = set[i].rt;
+        // Each engine reads only its own data (ADR-0356 section 11).
+        load_table(finisher::factory_profiles(variant), classic_);
+        load_table(finisher::modern::seed_profiles(variant), modern_);
     }
 
     const UiHints* ui_hints() const noexcept override { return &finisher_tables::ui_hints(variant_); }
@@ -134,7 +135,7 @@ protected:
     void on_param(std::uint32_t index, bool jump) noexcept SONORA_RT override {
         if (jump && (index == low_cut_index() || index == low_cut_index() + 1))
             low_cut_.reset(value(low_cut_index()) > 0.5f, value(low_cut_index() + 1));
-        if (!jump || (index != kProfile && index != kTarget)) return;
+        if (!jump || (index != kProfile && index != kTarget && index != engine_index())) return;
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
         morph_.reset(1.0);
@@ -191,13 +192,31 @@ protected:
 
 private:
     bool master() const noexcept { return variant_ == Variant::Master; }
+    std::uint32_t engine_index() const noexcept { return master() ? kMasterEngine : kTrackEngine; }
+
+    struct Table {
+        std::array<ProfileRt, finisher::kMaxProfiles> profiles{};
+        std::uint32_t count = 0;
+    };
+
+    static void load_table(const std::vector<finisher::Profile>& set, Table& t) {
+        t.count = static_cast<std::uint32_t>(std::min(set.size(), t.profiles.size()));
+        for (std::uint32_t i = 0; i < t.count; ++i) t.profiles[i] = set[i].rt;
+    }
+
+    // Modern has no stages of its own yet: it differs from Classic only by
+    // the table it reads. A switch glides like a profile change.
+    const Table& table() const noexcept {
+        return value(engine_index()) > 0.5f ? modern_ : classic_;
+    }
 
     // The profile the controls ask for now. A target file being published
     // at this instant is read next block: `keep` stands in.
     ProfileRt wanted_profile(const ProfileRt& keep) const noexcept {
-        if (profile_count_ == 0) return ProfileRt{};
-        const auto index = std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), profile_count_ - 1);
-        ProfileRt p = profiles_[index];
+        const Table& t = table();
+        if (t.count == 0) return ProfileRt{};
+        const auto index = std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), t.count - 1);
+        ProfileRt p = t.profiles[index];
         // Target on File with no file loaded steers to the profile, not to
         // the slot's neutral (pink) shape: a session saved on File with an
         // empty slot sounded unlike its profile (owner report, 2026-12-08).
@@ -325,8 +344,7 @@ private:
 
     tonaltrim::TargetSlot target_slot_;
     std::atomic<bool> has_file_{false};  // set by load() (control thread), read in render()
-    std::array<ProfileRt, finisher::kMaxProfiles> profiles_{};
-    std::uint32_t profile_count_ = 0;
+    Table classic_, modern_;
     ProfileRt from_, goal_, cur_;
     dsp::LinearSmoother morph_;
 };

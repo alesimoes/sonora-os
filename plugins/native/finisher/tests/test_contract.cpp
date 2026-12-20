@@ -63,7 +63,8 @@ int test_ids_and_defaults() {
     CHECK(m->param(kCeilingDbtp) == -1.0f);
     // The existing controls keep their defaults: a new instance sounds as it did.
     CHECK(m->param(kMatch) == 0.0f && m->param(kGuard) == 1.0f && m->param(kCeiling) == -0.3f);
-    CHECK(m->descriptor().state_version == 2 && t->descriptor().state_version == 2);
+    // State version 3 since ADR-0356 section 11 (the `engine` selector).
+    CHECK(m->descriptor().state_version == 3 && t->descriptor().state_version == 3);
     return 0;
 }
 
@@ -75,7 +76,8 @@ int test_low_cut() {
     std::string err;
     auto m = fin::make_processor(fin::Variant::Master);
     auto t = fin::make_processor(fin::Variant::Track);
-    CHECK(kLowCut == kCeilingDbtp + 1 && kLowCutHz == kLowCut + 1 && kMasterCount == kLowCutHz + 1);
+    CHECK(kLowCut == kCeilingDbtp + 1 && kLowCutHz == kLowCut + 1 && kMasterEngine == kLowCutHz + 1 &&
+          kMasterCount == kMasterEngine + 1);
     CHECK(kTrackLowCut == kTrackLevelMatch + 1 && kTrackLowCutHz == kTrackLowCut + 1);
     CHECK(index_of(*m, "low_cut") == static_cast<int>(kLowCut));
     CHECK(index_of(*m, "low_cut_hz") == static_cast<int>(kLowCutHz));
@@ -128,7 +130,7 @@ int test_old_state_loads_with_level_match_off() {
                      err));
     CHECK(n->param(kLevelMatch) == 1.0f && n->param(kCeilingDbtp) == -2.0f);
     // A newer state is still refused.
-    CHECK(!load_state(*n, R"({"processor": "org.sonora.finisher", "state_version": 3, "params": {}})", err));
+    CHECK(!load_state(*n, R"({"processor": "org.sonora.finisher", "state_version": 4, "params": {}})", err));
     return 0;
 }
 
@@ -140,8 +142,8 @@ int test_state_round_trip() {
         CHECK(a->set_param(lm, 0.0f));
         if (v == fin::Variant::Master) CHECK(a->set_param(kCeilingDbtp, -2.5f));
         const std::string text = save_state(*a);
-        CHECK(text.find("\"state_version\":2") != std::string::npos ||
-              text.find("\"state_version\": 2") != std::string::npos);
+        CHECK(text.find("\"state_version\":3") != std::string::npos ||
+              text.find("\"state_version\": 3") != std::string::npos);
         auto b = fin::make_processor(v);
         CHECK(load_state(*b, text, err));
         CHECK(b->param(lm) == 0.0f);
