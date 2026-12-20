@@ -4,6 +4,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -13,6 +14,8 @@
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
 #include "sonora/finisher/low_cut.h"
+#include "sonora/finisher/modern/path_bank.h"
+#include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/seed.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/finisher/profile.h"
@@ -122,6 +125,14 @@ protected:
         from_ = cur_ = goal_;
         morph_.reset(1.0);
         core_.set_params(current_params());
+        // Every Modern profile's paths, aligned to the core's latency, so
+        // the reported latency is the same in both engines (path_runner.h).
+        // A recipe that cannot be built fails prepare() with the reason.
+        std::string error;
+        if (!paths_.prepare(finisher::modern::seed_paths(variant_), *path_factory_, sample_rate(), max_frames(),
+                            channels(), core_.latency(), error))
+            return false;
+        paths_.land(path_profile(), modern(), macros_now());
         set_latency(latency);
         return true;
     }
@@ -148,6 +159,7 @@ protected:
         low_cut_.reset(value(low_cut_index()) > 0.5f, smoother(low_cut_index() + 1).current());
         match_.reset();
         level_.reset();
+        paths_.reset(path_profile(), modern(), macros_now());
         if (master()) guard_.reset();
         guard_gr_db_ = 0.0;
     }
@@ -187,6 +199,9 @@ protected:
         low_cut_.process(in, cut, frames);
         core_.set_params(current_params());
         core_.process(cut, out, frames);
+        // Modern's parallel paths, summed before the level match so it
+        // counts them (ADR-0356 section 11.1). Classic: nothing runs.
+        paths_.process(cut, out, frames, path_profile(), modern(), advance_macros(frames));
         apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
         if (master()) apply_guard(out, frames);
@@ -195,6 +210,27 @@ protected:
 private:
     bool master() const noexcept { return variant_ == Variant::Master; }
     std::uint32_t engine_index() const noexcept { return master() ? kMasterEngine : kTrackEngine; }
+    bool modern() const noexcept { return value(engine_index()) > 0.5f; }
+
+    std::size_t path_profile() const noexcept {
+        const std::size_t n = modern_.count == 0 ? 1 : modern_.count;
+        return std::min<std::size_t>(static_cast<std::size_t>(value(kProfile) + 0.5f), n - 1);
+    }
+
+    // The macros (Track only; the Master has no paths and no macros).
+    finisher::modern::MacroValues macros_now() noexcept {
+        finisher::modern::MacroValues m{};
+        if (!master())
+            for (std::uint32_t i = 0; i < m.size(); ++i) m[i] = static_cast<float>(smoother(kTrackBody + i).current());
+        return m;
+    }
+    finisher::modern::MacroValues advance_macros(std::uint32_t frames) noexcept {
+        finisher::modern::MacroValues m{};
+        if (!master())
+            for (std::uint32_t i = 0; i < m.size(); ++i)
+                m[i] = static_cast<float>(smoother(kTrackBody + i).advance(frames));
+        return m;
+    }
 
     struct Table {
         std::array<ProfileRt, finisher::kMaxProfiles> profiles{};
@@ -342,6 +378,8 @@ private:
     finisher::LoudnessMatch level_;
     double level_mix_ = 0.0;
     finisher::LowCut low_cut_;
+    std::unique_ptr<finisher::PathFactory> path_factory_ = finisher::modern::make_native_path_factory();
+    finisher::modern::PathBank paths_;
     std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;

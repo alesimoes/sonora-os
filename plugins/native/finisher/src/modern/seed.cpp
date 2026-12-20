@@ -25,4 +25,10 @@ const std::vector<Profile>& seed_profiles(Variant scope) {
     return scope == Variant::Track ? track : master;
 }
 
+const std::vector<PathSet>& seed_paths(Variant scope) {
+    static const std::vector<PathSet> master(seed_profiles(Variant::Master).size());
+    static const std::vector<PathSet> track(seed_profiles(Variant::Track).size());
+    return scope == Variant::Track ? track : master;
+}
+
 }  // namespace sonora::finisher::modern

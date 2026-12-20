@@ -16,6 +16,10 @@
     "level_match": 0.0,
     "low_cut": 1.0,
     "low_cut_hz": 45.0,
-    "engine": 0.0
+    "engine": 0.0,
+    "body": 0.0,
+    "bite": 0.0,
+    "smash": 0.0,
+    "space": 0.0
   }
 }

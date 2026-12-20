@@ -20,5 +20,6 @@ sonora_native_plugin(finisher_track FACTORY make_finisher_track DISPLAY "AS Trac
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
   STATE_PARAMS "1=100" "9=1"
   # Tonal Trim's libraries: see ../finisher/CMakeLists.txt.
-  LINK sonora_native_finisher sonora_native_finisher_core sonora_native_finisher_data
+  LINK sonora_native_finisher sonora_native_finisher_core sonora_native_finisher_data sonora_native_finisher_paths
+       sonora_native_finisher_paths_native
   TELEMETRY)

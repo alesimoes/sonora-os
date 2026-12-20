@@ -78,6 +78,13 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {"engine", "Engine", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
      kEngineChoices, 2, 0.0f}
 
+// Plan finisher.role_rack S1: the Modern path macros (macros.h). Default
+// 100 % (the paths as the profile has them) for a new instance; absent
+// from a state, 0 %, so a state saved before them sounds as it did.
+#define FIN_MACRO_PARAM(id, name) \
+    {id, name, Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, 50.0f, true, false, false, "%.0f %%", \
+     nullptr, 0, 0.0f}
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -102,6 +109,10 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_LEVEL_MATCH_PARAM,
     FIN_LOW_CUT_PARAMS,
     FIN_ENGINE_PARAM,
+    FIN_MACRO_PARAM("body", "Body"),
+    FIN_MACRO_PARAM("bite", "Bite"),
+    FIN_MACRO_PARAM("smash", "Smash"),
+    FIN_MACRO_PARAM("space", "Space"),
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
@@ -132,6 +143,8 @@ const ParamHint kTrackHints[] = {
     {"level_match", "ab", Widget::Switch, nullptr},
     {"low_cut", "balance", Widget::Switch, nullptr}, {"low_cut_hz", "balance", Widget::Knob, nullptr},
     {"engine", "target", Widget::Choice, nullptr},
+    {"body", "paths", Widget::Knob, nullptr},      {"bite", "paths", Widget::Knob, nullptr},
+    {"smash", "paths", Widget::Knob, nullptr},     {"space", "paths", Widget::Knob, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output
