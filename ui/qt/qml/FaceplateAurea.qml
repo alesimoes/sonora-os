@@ -77,8 +77,8 @@ FacePanel {
 
     // The top row: BOOST and ATTEN of the low section, then of the high.
     Repeater {
-        model: [{ key: "lf_boost", name: "BOOST", cx: 283 }, { key: "lf_atten", name: "ATTEN", cx: 400 },
-                { key: "hf_boost", name: "BOOST", cx: 553 }, { key: "hf_atten", name: "ATTEN", cx: 662 }]
+        model: [{ key: "lf_boost", name: "BOOST", cx: 275 }, { key: "lf_atten", name: "ATTEN", cx: 405 },
+                { key: "hf_boost", name: "BOOST", cx: 540 }, { key: "hf_atten", name: "ATTEN", cx: 675 }]
         Item {
             id: slot
             required property var modelData
@@ -98,12 +98,12 @@ FacePanel {
     }
     // Which section each pair belongs to, under the pair.
     Text {
-        x: 341 - width / 2; y: 122
+        x: 340 - width / 2; y: 118
         text: "CPS"; color: aurea.cream
         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.4 }
     }
     Text {
-        x: 607 - width / 2; y: 116
+        x: 607 - width / 2; y: 118
         text: "KCS"; color: aurea.cream
         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.4 }
     }
@@ -131,13 +131,13 @@ FacePanel {
     }
     FaceToggle {
         face: aurea.face; param: "iron"; mini: true
-        x: 181 - width / 2; y: 136
+        x: 172 - width / 2; y: 134
         upLabel: "IRON"; ink: aurea.cream; labelPx: 10
     }
     FaceToggle {
         objectName: "facePower"
         face: aurea.face
-        x: 230 - width / 2; y: 132
+        x: 232 - width / 2; y: 134
         up: !aurea.bypassed
         upLabel: "IN"; ink: aurea.cream; labelPx: 10
         hint: aurea.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"
@@ -162,12 +162,12 @@ FacePanel {
         markPx: 11; markRadius: 43; ink: aurea.cream
     }
     Text {
-        x: 425 - width / 2; y: 222
+        x: 415 - width / 2; y: 214
         text: "SHARP"; color: aurea.cream
         font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1 }
     }
     Text {
-        x: 529 - width / 2; y: 222
+        x: 539 - width / 2; y: 214
         text: "BROAD"; color: aurea.cream
         font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1 }
     }

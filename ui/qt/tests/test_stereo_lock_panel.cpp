@@ -20,6 +20,7 @@
 #include <QQuickItem>
 
 #include "clarity_rig.h"
+#include "faceplate_words.h"
 #include "plugin_faceplate.h"
 #include "scenes/faceplate_catalog_stereo_lock.h"
 #include "stereo_lock_layout.h"
@@ -209,40 +210,9 @@ int meters(ClarityRig& r, QQuickItem* plate) {
     return 0;
 }
 
-// Every printed word, as the ink it covers on the panel: a Text item's box is its content,
-// placed by its alignment inside the width it was given.
-void words_under(QQuickItem* root, QQuickItem* item, std::vector<QRectF>& out, std::vector<QString>& names) {
-    if (!item->isVisible() || item->opacity() <= 0.0) return;
-    if (std::strcmp(item->metaObject()->className(), "QQuickText") == 0 && !item->property("text").toString().isEmpty()) {
-        const double cw = item->property("contentWidth").toDouble(), ch = item->property("contentHeight").toDouble();
-        const int align = item->property("horizontalAlignment").toInt();
-        const double dx = align == Qt::AlignHCenter ? (item->width() - cw) / 2 : align == Qt::AlignRight ? item->width() - cw : 0;
-        const QRectF at = rect_in(root, item);
-        const double s = at.width() / std::max(1.0, item->width());
-        out.push_back(QRectF(at.left() + dx * s, at.top(), cw * s, ch * s));
-        names.push_back(item->property("text").toString());
-    }
-    for (QQuickItem* child : item->childItems()) words_under(root, child, out, names);
-}
-
 // No two printed words of the panel overlap: a label drawn over a scale is unreadable (the
 // MAX, TARGET and AMOUNT names ran into the marks of the knobs beside them).
-int words_do_not_overlap(ClarityRig& r, QQuickItem* plate) {
-    std::vector<QRectF> boxes;
-    std::vector<QString> names;
-    words_under(r.root, plate, boxes, names);
-    CHECK(boxes.size() > 100);
-    for (size_t a = 0; a < boxes.size(); ++a) {
-        for (size_t b = a + 1; b < boxes.size(); ++b) {
-            const QRectF in = boxes[a].intersected(boxes[b]);
-            if (in.width() > 0.5 && in.height() > 0.5) {
-                std::fprintf(stderr, "words overlap: '%s' and '%s'\n", names[a].toUtf8().constData(), names[b].toUtf8().constData());
-                return 1;
-            }
-        }
-    }
-    return 0;
-}
+int words_do_not_overlap(ClarityRig& r, QQuickItem* plate) { return overlapping_words(r.root, plate, "stereo lock") == 0 ? 0 : 1; }
 
 int panel() {
     ClarityRig r(1, {facecat::stereo_lock()});

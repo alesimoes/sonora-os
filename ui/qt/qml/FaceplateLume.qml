@@ -129,7 +129,7 @@ FacePanel {
         x: 345; y: 160; width: 150; height: 76
         FaceToggle {
             face: lume.face; param: "external_sc"; mini: true
-            x: 38 - width / 2; y: 4
+            x: 38 - width / 2; y: 11
             upLabel: "EXT KEY"; ink: lume.ink; labelPx: 9
         }
         FaceKnob {
@@ -159,14 +159,14 @@ FacePanel {
     // Right edge: what the meter reads, POWER and the pilot lamp.
     FaceMeterSelect {
         face: lume.face
-        x: 794 - 26; y: 52 - 26
-        labels: ["OUTPUT +10", "GAIN REDUCTION", "OUTPUT +4"]
+        x: 770 - 26; y: 56 - 26
+        labels: ["OUTPUT\n+10", "GAIN REDUCTION", "OUTPUT\n+4"]
         // Printed left to right; the meter's views are 0 GR, 1 +10, 2 +4.
         current: lume.meterView === 0 ? 1 : lume.meterView === 1 ? 0 : 2
         ink: lume.ink
         onPicked: (index) => lume.meterView = index === 1 ? 0 : index === 0 ? 1 : 2
     }
-    Caption { cx: 794; y: 92; text: "METER" }
+    Caption { cx: 770; y: 92; text: "METER" }
     FaceToggle {
         objectName: "facePower"
         face: lume.face

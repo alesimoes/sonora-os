@@ -21,6 +21,7 @@
 #include <sstream>
 
 #include "clarity_rig.h"
+#include "faceplate_words.h"
 #include "plugin_faceplate.h"
 #include "scenes/faceplate_catalog.h"
 
@@ -356,6 +357,26 @@ int panel() {
     return 0;
 }
 
+// No two printed words overlap on any rack faceplate nor on the two drawn ones that carry a
+// lot of lettering (AS-2A and AS Tube EQ): the whole panel is checked, every pair, all reported.
+int words_clear() {
+    std::vector<api::PluginInfo> entries = {facecat::opto(), facecat::passiveeq()};
+    for (const FaceRack& f : face_racks()) entries.push_back(facecat::rack_entry(f));
+    ClarityRig r(2, entries);
+    CHECK(r.open("mix", 1600, 900));
+    int bad = 0;
+    for (size_t i = 0; i < entries.size(); ++i) {
+        r.show_panel(static_cast<int>(i));
+        QQuickItem* plate = named(r.root, k("faceplateView"));
+        CHECK(plate != nullptr);
+        bad += overlapping_words(r.root, plate, entries[i].name.c_str());
+        r.inserts.closePanel();
+        r.polish();
+    }
+    CHECK(bad == 0);
+    return 0;
+}
+
 // AS Bass Mono: the curve window sits on the panel beside every control, and
 // follows them: a knob turned moves the curve's input, the unit's bypass
 // flattens it.
@@ -518,7 +539,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel()) return 1;
+    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel()) return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }
