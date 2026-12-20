@@ -59,7 +59,7 @@ Value loudness_json(const Loudness& l) {
 Value stereo_json(const Stereo& s) {
     Value o = Value::object();
     o.set("correlation", num(s.correlation));
-    o.set("mid_side_db", num(s.mid_side_db));
+    o.set("side_mid_db", num(s.side_mid_db));
     Value bands = Value::array();
     for (const StereoBand& b : s.bands) {
         Value e = Value::object();
@@ -77,6 +77,7 @@ Value tolerances_json(const Tolerances& t) {
     o.set("lufs", num(t.lufs));
     o.set("lra_lu", num(t.lra_lu));
     o.set("crest_db", num(t.crest_db));
+    o.set("crest400_db", num(t.crest400_db));
     o.set("correlation", num(t.correlation));
     o.set("band_db", num(t.band_db));
     o.set("tone_band_db", num(t.tone_band_db));
@@ -106,6 +107,7 @@ Value tone_json(const MeasureReport& r) {
         o.set("name", Value::string(t.name));
         o.set("delta_db", num(t.delta_db));
         o.set("target_db", num(t.target_db));
+        o.set("cut_here", Value::boolean(t.cut_here));
         arr.push(std::move(o));
     }
     return arr;

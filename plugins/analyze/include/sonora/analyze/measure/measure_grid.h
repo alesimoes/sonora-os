@@ -34,6 +34,9 @@ struct BroadBand {
     double hi_hz;
 };
 
+// The air band is nominally 6-16 kHz, but it is integrated from the
+// spectrum grid, whose last band (centre 14.5 kHz) ends at about 15.3 kHz:
+// content above that is not in any report.
 inline constexpr BroadBand kToneBands[] = {
     {"sub", 20.0, 60.0},      {"bass", 60.0, 150.0},  {"lowmid", 150.0, 400.0},
     {"mid", 400.0, 2000.0},   {"pres", 2000.0, 6000.0}, {"air", 6000.0, 16000.0},

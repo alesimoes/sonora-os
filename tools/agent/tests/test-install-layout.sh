@@ -20,6 +20,7 @@ ssp="$stage/share/sonora/ssp/v1"
 test -x "$server"
 test -f "$ssp/coverage.json"
 test ! -e "$ssp/examples"
+test ! -e "$ssp/proposed"
 test -f "$stage/share/doc/sonora/connect-claude-code.md"
 
 listed="$(printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \

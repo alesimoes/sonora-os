@@ -14,13 +14,13 @@
 //     "sections": [{"start_s","end_s","duration_s","frames"}, ...]   >= 1
 //     "loudness": {"integrated_lufs","lra_lu","true_peak_dbtp","crest_db",
 //                  "crest400_db","level_re_mix_lu" (number or null)},
-//     "stereo": {"correlation","mid_side_db",
+//     "stereo": {"correlation","side_mid_db",
 //                "bands": [{"name","correlation","side_mid_db"} x 5]},
-//     "tolerances": {"lufs","lra_lu","crest_db","correlation","band_db",
+//     "tolerances": {"lufs","lra_lu","crest_db","crest400_db","correlation","band_db",
 //                    "tone_band_db","side_mid_db","level_re_mix_lu"},
 //     "cut_here_rule": {"below_strongest_db","reference_db"},
 //     "bands": [{"center_hz","level_db","target_db","gain_db","cut_here"} x 58],
-//     "tone":  [{"name","delta_db","target_db"} x 6]       compare, role_profile
+//     "tone":  [{"name","delta_db","target_db","cut_here"} x 6]       compare, role_profile
 //     "role_targets": {"level_re_mix_lu","crest400_db","lra_lu","correlation":
 //                      {"raw","finished","target"}}         role_profile only
 //     "paths": [{"name","stem_drop_lu","level_re_stem_db","priority",
@@ -28,6 +28,10 @@
 //   }
 //
 // Meanings:
+//   - side_mid_db (whole and per stereo band): side power minus mid power
+//     in dB, one sign everywhere: more negative = narrower.
+//   - tone[].cut_here: the raw broad band is empty; a boost there
+//     (delta_db or target_db > 0) is refused like a spectrum cut_here band.
 //   - crest400_db: median over the louder half of the 400 ms blocks of each
 //     block's peak-to-RMS, in dB (a time window, not a frequency).
 //   - level_db per band: the measured signal (for role_profile, the raw
@@ -93,15 +97,17 @@ struct StereoBand {
 
 struct Stereo {
     double correlation = 1.0;
-    double mid_side_db = 0.0;
+    double side_mid_db = 0.0;   // side minus mid power, dB (as per band)
     std::vector<StereoBand> bands;
 };
 
+// Defaults are the plan's acceptance tolerances (finisher.role_rack, 0b).
 struct Tolerances {
     double lufs = 1.0;
-    double lra_lu = 2.0;
-    double crest_db = 1.5;
-    double correlation = 0.1;
+    double lra_lu = 1.0;
+    double crest_db = 1.0;
+    double crest400_db = 1.0;
+    double correlation = 0.05;
     double band_db = 1.5;
     double tone_band_db = 1.5;
     double side_mid_db = 1.5;
@@ -125,6 +131,9 @@ struct ToneBand {
     std::string name;   // kToneBands order
     double delta_db = 0.0;
     double target_db = 0.0;
+    // The raw band holds no energy (more than below_strongest_db under the
+    // raw's loudest broad band): scored only for being cut, never as a gain.
+    bool cut_here = false;
 };
 
 struct ScalarTarget {

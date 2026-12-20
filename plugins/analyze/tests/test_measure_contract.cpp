@@ -119,6 +119,12 @@ static void test_body_refusals() {
     expect_refused("stereo.bands[2].name", m, [](Value& d) {
         *d.find("stereo")->find("bands")->items()[2].find("name") = Value::string("mid");
     });
+    expect_refused("tolerances.crest400_db", m, [](Value& d) { erase_key(*d.find("tolerances"), "crest400_db"); });
+    expect_refused("stereo.side_mid_db", m, [](Value& d) { erase_key(*d.find("stereo"), "side_mid_db"); });
+    expect_refused("tone[2].cut_here", r, [](Value& d) { erase_key(d.find("tone")->items()[2], "cut_here"); });
+    expect_refused("tone[5].target_db", r, [](Value& d) {
+        *d.find("tone")->items()[5].find("target_db") = Value::number_lexeme("1");
+    });
     expect_refused("tolerances.side_mid_db", m, [](Value& d) { erase_key(*d.find("tolerances"), "side_mid_db"); });
     expect_refused("tolerances.level_re_mix_lu", m, [](Value& d) {
         *d.find("tolerances")->find("level_re_mix_lu") = Value::integer(-1);
@@ -157,6 +163,13 @@ static void test_body_refusals() {
     std::string out;
     CHECK(!write_report(bad, out, e) && out.empty());
     CHECK(!read_report("{", bad, e));
+}
+
+// The defaults are the plan's acceptance tolerances (finisher.role_rack 0b).
+static void test_tolerance_defaults() {
+    const Tolerances t;
+    CHECK(t.level_re_mix_lu == 1.0 && t.tone_band_db == 1.5 && t.crest400_db == 1.0);
+    CHECK(t.lra_lu == 1.0 && t.correlation == 0.05 && t.side_mid_db == 1.5);
 }
 
 static void test_sections() {
@@ -219,6 +232,7 @@ int main() {
     test_header_refusals();
     test_body_refusals();
     test_sections();
+    test_tolerance_defaults();
     test_fakes();
     if (failures) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

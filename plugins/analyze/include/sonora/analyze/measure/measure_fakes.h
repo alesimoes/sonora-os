@@ -40,7 +40,7 @@ inline MeasureReport canned_report(ReportKind kind, const std::string& source) {
     r.sections.push_back(SectionRecord{0.0, 60.0, 60.0, 2880000});
     r.loudness = {-18.0, 6.0, -1.0, 14.0, 12.0, false, 0.0};
     r.stereo.correlation = 0.8;
-    r.stereo.mid_side_db = 6.0;
+    r.stereo.side_mid_db = -6.0;
     for (const BroadBand& b : kStereoBands) r.stereo.bands.push_back({b.name, 0.8, -6.0});
     for (int i = 0; i < kGridBands; ++i) {
         Band b;
@@ -48,7 +48,7 @@ inline MeasureReport canned_report(ReportKind kind, const std::string& source) {
         r.bands.push_back(b);
     }
     if (kind != ReportKind::Measure)
-        for (const BroadBand& b : kToneBands) r.tone.push_back({b.name, 0.0, 0.0});
+        for (const BroadBand& b : kToneBands) r.tone.push_back({b.name, 0.0, 0.0, false});
     apply_cut_here_rule(r);
     return r;
 }
@@ -111,6 +111,9 @@ public:
         r.bands[1].target_db = 1.0;
         r.tone[0].delta_db = 6.8;
         r.tone[0].target_db = 6.8;
+        r.tone[5].delta_db = -8.0;   // an empty raw air band: cut only
+        r.tone[5].target_db = -8.0;
+        r.tone[5].cut_here = true;
         r.role_targets = {{-6.3, -5.7, -6.0}, {12.4, 12.1, 12.1}, {8.3, 6.2, 6.2}, {0.0, 0.27, 0.27}};
         r.paths.push_back({"path 1", 1.0, -6.7, PathPriority::Essential, true});
         r.paths.push_back({"path 2", 0.1, -14.0, PathPriority::Cosmetic, true});

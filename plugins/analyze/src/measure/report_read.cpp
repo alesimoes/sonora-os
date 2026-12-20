@@ -109,9 +109,9 @@ bool read_stereo(const Value& doc, Stereo& s, std::string& error) {
     const Value* o = member(doc, "stereo", Value::Type::Object, "", error);
     if (!o) return false;
     const std::string w = "stereo.";
-    if (!closed(*o, {"correlation", "mid_side_db", "bands"}, w, error) ||
+    if (!closed(*o, {"correlation", "side_mid_db", "bands"}, w, error) ||
         !number(*o, "correlation", w, -1, 1, s.correlation, error) ||
-        !number(*o, "mid_side_db", w, -200, 200, s.mid_side_db, error))
+        !number(*o, "side_mid_db", w, -200, 200, s.side_mid_db, error))
         return false;
     const Value* arr = member(*o, "bands", Value::Type::Array, w, error);
     if (!arr) return false;
@@ -136,11 +136,12 @@ bool read_tolerances(const Value& doc, Tolerances& t, std::string& error) {
     const Value* o = member(doc, "tolerances", Value::Type::Object, "", error);
     if (!o) return false;
     const std::string w = "tolerances.";
-    return closed(*o, {"lufs", "lra_lu", "crest_db", "correlation", "band_db", "tone_band_db",
+    return closed(*o, {"lufs", "lra_lu", "crest_db", "crest400_db", "correlation", "band_db", "tone_band_db",
                        "side_mid_db", "level_re_mix_lu"}, w, error) &&
            number(*o, "lufs", w, 0, 60, t.lufs, error) &&
            number(*o, "lra_lu", w, 0, 60, t.lra_lu, error) &&
            number(*o, "crest_db", w, 0, 60, t.crest_db, error) &&
+           number(*o, "crest400_db", w, 0, 60, t.crest400_db, error) &&
            number(*o, "correlation", w, 0, 2, t.correlation, error) &&
            number(*o, "band_db", w, 0, 60, t.band_db, error) &&
            number(*o, "tone_band_db", w, 0, 60, t.tone_band_db, error) &&
@@ -204,12 +205,17 @@ bool read_tone(const Value& doc, MeasureReport& r, std::string& error) {
         const std::string w = "tone[" + std::to_string(i) + "].";
         if (!b.is_object()) return fail(error, w + ": not an object");
         ToneBand t;
-        if (!closed(b, {"name", "delta_db", "target_db"}, w, error) ||
+        if (!closed(b, {"name", "delta_db", "target_db", "cut_here"}, w, error) ||
             !text(b, "name", w, t.name, error) ||
             !number(b, "delta_db", w, -200, 200, t.delta_db, error) ||
             !number(b, "target_db", w, -200, 200, t.target_db, error))
             return false;
         if (t.name != kToneBands[i].name) return fail(error, w + "name: not the grid's band");
+        const Value* cut = member(b, "cut_here", Value::Type::Bool, w, error);
+        if (!cut) return false;
+        t.cut_here = cut->as_bool();
+        if (t.cut_here && (t.delta_db > 0.0 || t.target_db > 0.0))
+            return fail(error, w + "target_db: boost in a cut_here band");
         r.tone.push_back(t);
     }
     return true;
