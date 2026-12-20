@@ -261,12 +261,12 @@ FacePanel {
         x: 685; y: 70; text: "SONORA ENGINEERING"; color: tape.cream; opacity: 0.6
         font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.6 }
     }
-    Lamp { objectName: "faceLamp"; x: 685; y: 96; lit: !tape.bypassed; glow: "#e8402f"; label: "" }
+    Lamp { objectName: "faceLamp"; x: 685; y: 90; lit: !tape.bypassed; glow: "#e8402f"; label: "" }
     FaceToggle {
         objectName: "facePower"
         face: tape.face
         mini: true
-        x: 712 - width / 2; y: 86
+        x: 712 - width / 2; y: 110
         up: !tape.bypassed
         upLabel: "IN"; downLabel: "OUT"; ink: tape.cream; labelPx: 9
         hint: tape.bypassed ? "Out of circuit (bypassed). Click to put it in" : "In circuit. Click to bypass"

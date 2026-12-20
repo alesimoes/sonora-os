@@ -171,7 +171,7 @@ FacePanel {
     }
     FaceToggle {
         objectName: "facePower"; face: hum.face
-        mini: true; x: 862 - width / 2; y: 84; up: hum.bypassed; downLabel: "BYPASS"; ink: hum.ink; labelPx: 8
+        mini: true; x: 858 - width / 2; y: 68; up: hum.bypassed; downLabel: "BYPASS"; ink: hum.ink; labelPx: 8
         hint: hum.bypassed ? "Bypassed. Click to process" : "Processing. Click to bypass"
         onFlipped: hum.bypassClicked()
     }

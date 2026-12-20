@@ -91,6 +91,9 @@ FacePanel {
         Text {
             objectName: "faceRackProduct"
             text: rack.spec.product
+            // A long name shrinks to the plate rather than run into the first knob's scale.
+            width: 148; elide: Text.ElideNone
+            fontSizeMode: Text.HorizontalFit; minimumPixelSize: 11
             color: rack.ink
             font { family: Theme.fontFamily; pixelSize: 17; weight: Font.Black; letterSpacing: 1.6 }
         }
