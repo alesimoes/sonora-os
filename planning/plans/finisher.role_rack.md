@@ -354,7 +354,19 @@ decisions):
   `dense` profile's tonal stage (section C2), sub-60 Hz boosts included
   (amended s.9 for Modern); narrow and taste moves go to its Session
   taste layer (C3). Nothing stays out. Stereo
-  Lock had amounts 0 on Main (inert as saved): nothing to reproduce.
+  Lock on Main is **not** inert: amounts are 0 (no narrowing) but the
+  per-band L/R **balance** is on in bands 4-6 (2-8 k, 8-12 k, > 12 k;
+  threshold 0.2 dB, attack 40 / release 300 / window 100 ms; measured 1-2
+  dB per channel above 2 kHz, peaks 3.5 dB). Decision: reproduced by a
+  **Stereo Balance stage** in the Modern Finisher built from the existing
+  AS Stereo Lock kernel (`sonora_native_stereo_lock`, ADR-0383; no new
+  DSP), configured per band from the profile data, in `dense` (bands
+  4-6, as saved) and in `guitar_base` (bands 2-5, max 2/3/3/4 dB, attack
+  7.8 / release 259 ms; the riff-entry `bN_max`/`bN_balance` lanes move
+  onto the stage's params). Rejected: keeping AS Stereo Lock as an insert
+  on Main (one more insert, and the guitar_base one would need a second
+  insert, against the 0-extra-insert goal). Acceptance counts unchanged:
+  no insert besides Track Finisher / Finisher and the Sala reverb.
 
 ## 2. Design  (visual-designer)
 
@@ -428,7 +440,7 @@ profile's Session taste layer (C3), flagged recording-specific.
 | `overheads` | OVERS | EQ (HPF 69, LS 116 +5.6, bell +7.4, 2.2k +3.5, HS 9.5k +6.5, 6.5k -4) -> Utility width 55 %. |
 | `drum_bus` | Bateria bus (+ Bateria Smash 0, Sala -16) | **main**: EQ (HPF 30, LS 99 +4, 1.2k +2, HS 3.27k +6). **smash** (bus -17.6): Comp (-35 rel, 10:1, 15/80, +8) -> Saturator 2.5 -> EQ (HPF 45, 103 +2.1, 3.5k +3.9) -> Reverb (40 %, decay 1.62, size 0). Room send -16. |
 | `bass` | BaixoL + Baixo bus (+ Baixo Sub 0, Baixo Grit 0) | **main**: EQ (HPF 21, LPF 4.5k, 80 -1.5, 900 +6, 2.5k -5) -> Comp (-24 rel, 3.5:1, 25/150, +3) -> Transient (-5/+2) -> [bus] EQ (HPF 25, 44 +12 Q2.5, 80 -1.2, 226 +6 Q7 -> broad Q kept, value rel). (223.8 +4 Q18 -> taste layer.) **sub** (-7.5): Utility mono -> Multiband (x 140, band 1 solo, -30 rel, 3:1, 30/300, +4, linear phase) -> Saturator 4. **grit** (+0.5): EQ (HPF 400, LPF 2.5k, 1k +3) -> Neural Tube (in 9, out -6) -> Comp (-28 rel, 6:1, 10/100, +6). Bus +5.8 dB -> level re mix target, not a fixed gain. |
-| `guitar_base` | Gtr Base Match (+ Gtr Body -9, Gtr Presence -8, Gtr Sub 0, Gtr Punch 0, Sala -15) | **main**: EQ (200 +1.5, 340 +3, 800 +1, 126 -2.5) -> EQ (1.3k +2.5, 2.5k -2, 4k -2.8) -> EQ (112 -6, 5k +1, LPF 11.7k) -> Bass Mono (110 Hz, low width 15 %) -> EQ (220 +1.5, 3.1k +3.1) -> Stereo Lock (attack 7.8, release 259, bands 2-5 max 2-4 dB). **body** (-9): EQ (HPF 110, LPF 1k). **presence** (-8): Multiband (x 90/821/6448, band 3 solo, linear phase) -> EQ (HPF 1.6k, LPF 5.2k, 2.55k -3.2; 3.16k -10.7 Q18 -> taste layer) -> Reverb (predelay 33, 37 %, decay 1.36, high cut 5.9k). **sub** (+1.9): Saturator 7 (x1 90) -> EQ (LS 94 +5.6, 125 +8.3, LPF 1k, HS 1k -24; 527 -19 -> taste layer) -> EQ (589 +10.6 Q7.4, 364 +9.3 Q18: kept only if the researcher's role file shows them structural, else -> taste layer) -> Comp (-21 rel, 4.4:1, 0.9/122, +4) -> Bass Mono 110. **punch** (-8): Neural Tube (in 0.13, out -5.6) -> Transient (+9/-6). Stereo role. |
+| `guitar_base` | Gtr Base Match (+ Gtr Body -9, Gtr Presence -8, Gtr Sub 0, Gtr Punch 0, Sala -15) | **main**: EQ (200 +1.5, 340 +3, 800 +1, 126 -2.5) -> EQ (1.3k +2.5, 2.5k -2, 4k -2.8) -> EQ (112 -6, 5k +1, LPF 11.7k) -> Bass Mono (110 Hz, low width 15 %) -> EQ (220 +1.5, 3.1k +3.1) -> Stereo Lock (balance on in bands 2-5, max 2/3/3/4 dB, attack 7.8, release 259; automated max/balance lanes) -> Modern Stereo Balance stage (A.9). **body** (-9): EQ (HPF 110, LPF 1k). **presence** (-8): Multiband (x 90/821/6448, band 3 solo, linear phase) -> EQ (HPF 1.6k, LPF 5.2k, 2.55k -3.2; 3.16k -10.7 Q18 -> taste layer) -> Reverb (predelay 33, 37 %, decay 1.36, high cut 5.9k). **sub** (+1.9): Saturator 7 (x1 90) -> EQ (LS 94 +5.6, 125 +8.3, LPF 1k, HS 1k -24; 527 -19 -> taste layer) -> EQ (589 +10.6 Q7.4, 364 +9.3 Q18: kept only if the researcher's role file shows them structural, else -> taste layer) -> Comp (-21 rel, 4.4:1, 0.9/122, +4) -> Bass Mono 110. **punch** (-8): Neural Tube (in 0.13, out -5.6) -> Transient (+9/-6). Stereo role. |
 | `guitar_double` | Guit RIF L / Guit Rif R | Passive EQ (HF atten 16, LF atten 10.6, out +3.4) -> EQ (HPF 89 /30, LPF 5.8k, 419 -5.8, 3.15k -7.2, HS -10.4) -> Comp (-14.7 rel, 4:1, 0.26/52) -> AS Track Finisher (profile guitar, low cut 49.5) -> EQ (3.1k +3.1) -> EQ (225 +5, 600 +3.5, 1.65k -7, 400 -6.5, LPF 8.8k) -> Transient (-2). Mono per side; pan is the user's. |
 | `guitar_bus` | Guit bus (+ Guit Corpo -10, Guit Presenca -16, Sala -15) | **main**: EQ (HPF 50, LPF 9.35k, 376 +2.3, 959 +4.7, 1.14k -4.8, 2k -2, HS +4) -> EQ (three Q18 notches -> taste layer, LPF 9k) -> EQ (98 +6.5, LS 110 +5, 523 -7.3 Q6, 880 -4 Q6) -> EQ (1.48k +2.9, 2.96k -2.8, 4.7k -2.6, 1.8k +2) -> Bass Mono 110. **body** (-10): EQ (110-950 band) -> Saturator 8. **presence** (-16): EQ (1.6k-4.3k band, 3.3k -3) -> Saturator 5. Stereo role. |
 | `guitar_lead` | Guitar Solo | Gate (thr -19 rel, range -38) -> EQ (HPF 109, LPF 5k, 1.98k +5.8 Q5.4) -> Echo (sync, 19.9 %, fb 6.7) -> Comp (makeup -5.5) -> EQ (2.08k -4.6, 283 -5.3, 1.12k -2.8). Level re mix high (+12 fader). |
@@ -438,7 +450,7 @@ profile's Session taste layer (C3), flagged recording-specific.
 | `vocal_texture` | Voz3 / voz5 (driven, band-limited doubles) | Gate -> EQ (3.2k -4) -> Tube (drive 14-30) -> EQ (HPF 142, LPF 5.75k, 994 +6.9, HS 5k -5.2) -> De-esser (6.9k) -> Comp (-21 rel, 4.2:1, 0.2/940) -> Echo (11.5 %). |
 | `vocal_backs` | Voz Harm (terça / sexta), Voz 2, Voz 4, Voz6 | EQ (HPF 180, 3.5k -2.5, HS 7k -2) -> De-esser (7k, -30 rel, 6:1, range 10) -> Comp (-24 rel, 3:1, 25/120). Room send -12 (wetter than lead). |
 | `keys` | Teclado bus + its tracks | EQ (HPF 166-198 /30, LPF 6.6-6.9k, 520 -2 Q3) -> Reverb (14 %, decay 0.93) on the main layer. Track bells (Q1-1.4 cuts at 407-3.3k, -2..-6) are recording-specific -> Learn. Room send -14. |
-| `mix_bus` | Main | EQ (HPF 20, LPF 17k, LS 35 +0.55, 40 -1.1, 79 -3.9, 252 -2.3, 504 -3.5, HS 2.5k +1.8, out +2) -> Tape (speed 2, bump 40, wow 0.2, flutter 0.1, drive -0.5) -> Bus Comp (thr -11.9 rel, attack 0.3, release 50, SC HPF 120, mix 60 %, colour 34, sag 50) -> EQ (LS 120 -0.7, 42.5 +8.3 Q2.5, 126 -1.8, 1k -3.8, 3k +3, HS 7k +1.2, out +3.5) -> EQ (100 +0.8, 440 +2.6, 6.35k +1.2, 10.2k -4.8, LS 25 +2.9, HS 14k -3.3) -> EQ (63 +2.9, 170 +2.6, 635 -1.2, 2k +2, LPF 18.8k) -> Stereo Lock (attack 40, release 300; band targets 0.55-0.7, amounts 0 = metering only as saved) -> EQ (2.31k -2.1, 4.64k -1.7, 6.31k +0.4, 16.3k -0.9) -> Clip (in 0.8, ceiling -10.2, soft 70, link) -> Limiter (in +7.5, ceiling -1 dBTP, la 3, rel 4.5). Learn here folds the six EQs' broad moves into one tonal target; the stacked EQs are not reproduced as six stages. Stays separate from AS Finisher (A). |
+| `mix_bus` | Main | EQ (HPF 20, LPF 17k, LS 35 +0.55, 40 -1.1, 79 -3.9, 252 -2.3, 504 -3.5, HS 2.5k +1.8, out +2) -> Tape (speed 2, bump 40, wow 0.2, flutter 0.1, drive -0.5) -> Bus Comp (thr -11.9 rel, attack 0.3, release 50, SC HPF 120, mix 60 %, colour 34, sag 50) -> EQ (LS 120 -0.7, 42.5 +8.3 Q2.5, 126 -1.8, 1k -3.8, 3k +3, HS 7k +1.2, out +3.5) -> EQ (100 +0.8, 440 +2.6, 6.35k +1.2, 10.2k -4.8, LS 25 +2.9, HS 14k -3.3) -> EQ (63 +2.9, 170 +2.6, 635 -1.2, 2k +2, LPF 18.8k) -> Stereo Lock (attack 40, release 300, window 100, threshold 0.2; amounts 0 = no narrowing, balance ON in bands 4-6 above 2 kHz: acts 1-2 dB, peaks 3.5 dB) -> Modern Stereo Balance stage (A.9) -> EQ (2.31k -2.1, 4.64k -1.7, 6.31k +0.4, 16.3k -0.9) -> Clip (in 0.8, ceiling -10.2, soft 70, link) -> Limiter (in +7.5, ceiling -1 dBTP, la 3, rel 4.5). Learn here folds the six EQs' broad moves into one tonal target; the stacked EQs are not reproduced as six stages. Stays separate from AS Finisher (A). |
 | shared return `room` | Sala | Reverb (100 %, decay 1.2, predelay 22, size 55, low cut 220, high cut 7.5k, width 100). Not a role: created by the Mix Template (PR3), sends from recipes' `shared_send`. |
 | not recipes | Guit R/L/R2/L2, BaixoM (muted), guia/Mix (reference outputs), automation lanes | Excluded: muted or reference only; automation is performance. |
 
@@ -741,7 +753,7 @@ Decisions taken by default:
 2. The recipe idea is profile data schema 2 in the existing `profiles_*.json`, not a parallel format.
 3. Contract = ADR-0356 amendment (sections 11-14), Finisher `state_version` 3 with absent values that keep v2 sessions identical.
 4. ADR-0356 s.9 amended for Modern only (boosts under 60 Hz reproduced, with measured rails); Classic keeps the ban (owner, 2026-12-20).
-5. Master: small optional Glue stage + `dense` profile; Clip+Limiter replaced by the existing true-peak ceiling; stacked EQs folded into the tonal stage (C2); Stereo Lock stays outside.
+5. Master: small optional Glue stage + `dense` profile; Clip+Limiter replaced by the existing true-peak ceiling; stacked EQs folded into the tonal stage (C2); Stereo Lock's per-band balance reproduced by the Modern Stereo Balance stage (existing kernel) on Main and guitar_base.
 6. Sala stays a shared return (one AS Reverb) in the acceptance session.
 7. Three layers kept (11b); `finisher.apply` becomes `finisher.apply` (profile + Learn).
 8. Acceptance session `/mnt/dados/gravacoes/uofend-rack/`, roles from names via `roles.json`.
