@@ -54,6 +54,7 @@ bool prepare_signal(const MeasureRequest& request, PreparedSignal& out, std::str
 
     PreparedSignal p;
     p.sample_rate = a.sample_rate;
+    p.channels = a.channels;
     for (const Section& s : sections) {
         SectionRecord rec;
         if (!record_section(s, a.sample_rate, length_s, rec, error)) return false;

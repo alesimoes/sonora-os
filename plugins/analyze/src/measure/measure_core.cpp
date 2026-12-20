@@ -67,7 +67,8 @@ void fill_measure(const Analysis& a, const std::string& source, MeasureReport& r
     for (int i = 0; i < kGridBands; ++i) {
         Band b;
         b.center_hz = grid_center_hz(i);
-        b.level_db = b.target_db = lv[i];
+        b.level_db = lv[i];
+        b.target_db = std::max(lv[i], -200.0);   // the target's range is narrower than the level's
         r.bands.push_back(b);
     }
     apply_cut_here_rule(r);
