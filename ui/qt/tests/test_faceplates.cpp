@@ -362,16 +362,14 @@ int panel() {
 int words_clear() {
     std::vector<api::PluginInfo> entries = {facecat::opto(), facecat::passiveeq()};
     for (const FaceRack& f : face_racks()) entries.push_back(facecat::rack_entry(f));
-    ClarityRig r(2, entries);
-    CHECK(r.open("mix", 1600, 900));
     int bad = 0;
-    for (size_t i = 0; i < entries.size(); ++i) {
-        r.show_panel(static_cast<int>(i));
+    for (const api::PluginInfo& entry : entries) {
+        ClarityRig r(2, {entry});
+        CHECK(r.open("mix", 1600, 900));
+        r.show_panel(0);
         QQuickItem* plate = named(r.root, k("faceplateView"));
         CHECK(plate != nullptr);
-        bad += overlapping_words(r.root, plate, entries[i].name.c_str());
-        r.inserts.closePanel();
-        r.polish();
+        bad += overlapping_words(r.root, plate, entry.name.c_str());
     }
     CHECK(bad == 0);
     return 0;
