@@ -19,6 +19,7 @@
 
 #include "sonora/measure/measure.h"
 #include "sonora/native/clip.h"
+#include "sonora/native/format/bridge.h"
 #include "sonora/native/limiter.h"
 
 namespace {
@@ -64,8 +65,10 @@ Chans programme(std::uint32_t seed) {
 }
 
 struct Setting {
+    float clip_input;
     float clip_ceiling;
     float clip_softness;
+    float clip_quality;  // clip::kFactors index: 0 2x, 1 4x, 2 8x, 3 off
     float lim_input;
     float lim_ceiling;
 };
@@ -77,12 +80,14 @@ struct Chain {
 
 Chain make_chain(const Setting& st, std::uint32_t block) {
     Chain c;
-    c.clip->set_param(native::clip::kQuality, 3.0f);  // off: no latency
+    c.clip->set_param(native::clip::kInput, st.clip_input);
+    c.clip->set_param(native::clip::kQuality, st.clip_quality);
+    c.clip->set_param(native::clip::kLink, 1.0f);
     c.clip->set_param(native::clip::kCeiling, st.clip_ceiling);
     c.clip->set_param(native::clip::kSoftness, st.clip_softness);
     c.lim->set_param(native::limiter::kInput, st.lim_input);
     c.lim->set_param(native::limiter::kCeiling, st.lim_ceiling);
-    c.lim->set_param(native::limiter::kRelease, 4.5f);
+    c.lim->set_param(native::limiter::kRelease, 4.5008f);
     c.lim->set_param(native::limiter::kLookahead, 3.0f);
     c.lim->set_param(native::limiter::kTruePeak, 1.0f);
     c.clip->prepare(kRate, block, 2);
@@ -95,7 +100,7 @@ Chain make_chain(const Setting& st, std::uint32_t block) {
 std::vector<Event> clip_moves() {
     std::vector<Event> ev;
     for (std::uint64_t f = 7001, k = 0; f < kFrames; f += 9973, ++k) {
-        ev.push_back({f, native::clip::kInput, (k % 2) ? 6.0f : 4.5f});
+        ev.push_back({f, native::clip::kInput, (k % 2) ? 2.0f : 0.8f});
     }
     return ev;
 }
@@ -104,6 +109,7 @@ struct Run {
     Chans mid;  // the clip's output: the limiter's input
     Chans out;
     std::uint32_t latency = 0;
+    std::uint32_t chain_latency = 0;
 };
 
 Run render(const Setting& st, std::uint32_t block, const Chans& x, const std::vector<Event>& ev) {
@@ -111,6 +117,7 @@ Run render(const Setting& st, std::uint32_t block, const Chans& x, const std::ve
     measure::RenderOptions o;
     o.block = block;
     Run r;
+    r.chain_latency = c.clip->latency() + c.lim->latency();
     r.mid = measure::render(*c.clip, x, ev, o);
     r.out = measure::render(*c.lim, r.mid, {}, o);
     r.latency = c.lim->latency();
@@ -149,15 +156,42 @@ double worst_step_db(const Run& r, float input_db, std::size_t* at) {
     return worst;
 }
 
+// The saved Main bus chain loaded the way the bounce's host loads it
+// (engine/control/src/render_hosting.cpp asks for kLoadReactivate): the
+// instance is activated at its defaults, the session's values arrive in the
+// first block, then it is re-activated. Without that last step the look-ahead
+// would wait and the limiter would run instant, whose gain drops in one
+// sample by design (limiter_instant.h).
+void loaded_like_the_bounce() {
+    using native::format::Bridge;
+    Bridge b(native::make_limiter(), 2);
+    b.activate(kRate, 512);
+    b.set_value(native::limiter::kInput, 7.5f);
+    b.set_value(native::limiter::kCeiling, -0.998785f);
+    b.set_value(native::limiter::kRelease, 4.5008f);
+    b.set_value(native::limiter::kLookahead, 3.0f);
+    b.set_value(native::limiter::kTruePeak, 1.0f);
+    std::vector<float> l(512, 0.0f), r(512, 0.0f);
+    float* io[2] = {l.data(), r.data()};
+    const float* in[2] = {io[0], io[1]};
+    b.run(in, io, 512, native::Transport{});
+    const std::uint32_t before = b.latency();
+    b.activate(kRate, 512);
+    std::printf("bridge load: latency %u after the first block, %u after re-activation\n", before, b.latency());
+    check(before == 0, "a look-ahead set while running waits for activate (bridge.h)");
+    check(b.latency() > 144, "re-activated limiter is not the look-ahead one");
+}
+
 }  // namespace
 
 int main() {
-    const Setting settings[] = {
-        {-1.0f, 40.0f, 0.0f, -1.0f},  // clip output sits on the limiter's ceiling
-        {-1.0f, 0.0f, 0.0f, -1.0f},   // hard clip, flat tops at the ceiling
-        {-1.0f, 0.0f, 2.0f, -1.0f},   // flat tops 2 dB into the limiter
-        {-3.0f, 20.0f, 4.0f, -1.0f},
-    };
+    // The saved session: clip {input 0.8, ceiling -10.2, softness 70, link},
+    // limiter {input 7.5, ceiling -0.998785, release 4.5008, look-ahead 3,
+    // true peak}; the clip's quality as saved (3 = off) and every other mode.
+    std::vector<Setting> settings;
+    for (float q : {3.0f, 2.0f, 1.0f, 0.0f}) settings.push_back({0.8f, -10.2f, 70.0f, q, 7.5f, -0.998785f});
+    settings.push_back({0.8f, -1.0f, 0.0f, 3.0f, 0.0f, -1.0f});  // flat tops on the limiter's ceiling
+    settings.push_back({0.8f, -3.0f, 20.0f, 3.0f, 4.0f, -1.0f});
     const std::uint32_t blocks[] = {32, 64, 100, 128, 256, 512, 1000, 1024, 4096};
     const Chans x = programme(12345u);
     const std::vector<Event> ev = clip_moves();
@@ -165,21 +199,25 @@ int main() {
         const Run ref = render(st, 128, x, ev);
         const Run again = render(st, 128, x, ev);
         const double d_again = max_diff(ref.out, again.out);
-        std::printf("clip %.1f/%.0f%% lim in %+.1f ceil %.1f: same blocks twice, max diff %.3g\n",
-                    st.clip_ceiling, st.clip_softness, st.lim_input, st.lim_ceiling, d_again);
+        std::printf("clip in %.1f ceil %.1f soft %.0f%% q %.0f / lim in %+.1f ceil %.4f: twice, max diff %.3g\n",
+                    st.clip_input, st.clip_ceiling, st.clip_softness, st.clip_quality, st.lim_input,
+                    st.lim_ceiling, d_again);
         check(d_again == 0.0, "the same render twice differs");
         for (std::uint32_t b : blocks) {
             const Run r = render(st, b, x, ev);
             std::size_t at = 0;
             const double step = worst_step_db(r, st.lim_input, &at);
             const double d = max_diff(ref.out, r.out);
-            std::printf("  block %4u: latency %u, worst gain step %.3f dB at %zu, max diff vs 128 %.3g\n", b,
-                        r.latency, step, at, d);
-            check(r.latency == ref.latency, "latency depends on the block size");
+            std::printf("  block %4u: chain latency %u, worst gain step %.3f dB at %zu, max diff vs 128 %.3g\n", b,
+                        r.chain_latency, step, at, d);
+            check(r.chain_latency == ref.chain_latency, "latency depends on the block size");
             check(step <= kMaxStepDb, "one-sample gain step");
-            check(d <= 1e-6, "output depends on the block size");
+            // The oversampled clip's servo trim steps once per block by
+            // design (clip.cpp servo_trim), so only "off" is held to it.
+            if (st.clip_quality == 3.0f) check(d <= 1e-6, "output depends on the block size");
         }
     }
+    loaded_like_the_bounce();
     std::printf("%s (%d failures)\n", failures == 0 ? "PASS" : "FAIL", failures);
     return failures == 0 ? 0 : 1;
 }
