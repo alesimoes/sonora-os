@@ -12,8 +12,8 @@ finisher."
 Inputs:
 - `brain/research/2026-12-20-uofend-mix-architecture.md` (ground truth: routing,
   every insert and parameter, sends).
-- `brain/research/2026-12-20-role-profiles-from-the-mix.md` (researcher, lands
-  later: per-role spectral delta, level re mix, crest, width). This plan does
+- `brain/research/2026-12-20-role-profiles-from-the-mix.md` (researcher, landed
+  2026-12-20, used in section 0b: per-role spectral delta, level re mix, crest, width). This plan does
   not depend on its numbers; they fill the `adapt` targets of section 3 and
   the tolerances of section 7. Until it lands, targets are measured by slice
   S2 itself from the same renders.
@@ -203,6 +203,88 @@ The task is done when this test passes, not when the slices merge:
    `insert.add` / `insert.set_params` / `send.add` / `bounce.mix` tools is
    allowed. Its output goes in PR2's description when available, and the
    owner's listening is requested by the coordinator with the bounce path.
+
+## 0b. Measured role targets, path priority and caveats (from `brain/research/2026-12-20-role-profiles-from-the-mix.md` / `.json`)
+
+Source of every number below: the researcher's file (window 115-170 s
+music time, plus verse 30-75 s and toms 5-75 s). The full 1/6-octave
+curves live in the `.json`; S2's extractor reads them from there, the plan
+only fixes targets and tolerances.
+
+### Per-role targets (role level re full mix in LU, linear chain; tone = finished minus raw at equal power, Main active, dB per band sub/bass/lowmid/mid/pres/air; crest400 and LRA raw -> finished; L/R corr)
+
+| Role | Level re mix | Tone delta (sub, 60-150, 150-400, 0.4-2k, 2-6k, 6-16k) | Dynamics | Width |
+|---|---|---|---|---|
+| snare | -5.1 | +4.7, +5.2, +3.4, -3.0, +4.1, +4.8 | crest 24.3 -> 17.0, LRA ~ | corr 0.99 -> 0.94 |
+| kick | -12.5 | -1.0, +0.5, +6.6, +6.3, +8.2, +10.2 | crest 13.8 -> 14.9 | mono |
+| toms | -35..-40 (estimated) | -8.1, +0.5, -0.8, +1.5, -5.3, -7.4 (5-75 s) | LRA 11.5 -> 5.0 (gate) | 0.45 -> 0.34 |
+| overheads | -11.4 (section crescendo is performance) | -17.3 (cut), -0.5, +2.5, -4.6, +0.1, -1.6 | untouched | corr 0.27 -> 0.66, S/M -4 dB |
+| drum_bus (drums whole) | -5.8 | -2.4, -0.9, +5.0, -1.3, +3.8, +0.2 | crest 15.2 -> 14.0 | S/M 2-8k -6 dB |
+| bass | -11.1 | +14.5, -0.7, +2.7, +8.7, -0.1, -7.9 | LRA 5.8 -> 2.5 | mono |
+| guitar_base | -6.3 | +6.8, -0.6, +3.4, -0.9, -0.4, -1.0 | LRA 8.3 -> 6.2 | corr 0.00 -> 0.27, S/M <150 -8.9 |
+| guitar_double (riffs) | -4.0 | (sub +5.6 = empty band, not a target), +10.6, +9.4, +0.6, -3.5, -8.1 | crest 12.6 -> 11.4 | S/M <150 -10.6 |
+| guitar_lead (solo) | -4.7 | (sub unreliable), +1.9, +2.1, -1.1, +1.4, -13.6 | LRA 15.4 -> 13.8 | mono -> corr 0.94 (echo) |
+| guitar_clean | -16.1 (finished only) | not measured | - | - |
+| vocal_lead | -3.0 (S3; -2.2 window) | -4.0, (60-150 cut by HPF), +1.0, -2.5, +9.8, +4.9 | LRA 15.5 -> 10.0 | mono -> 0.94 |
+| vocal_backs | -19.6 | -7.4, -16.6 (HPF), 0.0, -3.1, +7.8, +3.8 | LRA 25.6 -> 20.4 | corr 0.92 -> 0.99 (narrower) |
+| keys | -3.2 (sections -2.7 / -7.0 by automation) | HPF ~198, +5.5, +0.6, +3.3, +1.3; 8-13 kHz cut | crest 9.4 -> 11.1 | mono |
+
+Acceptance tolerances per role (G4 renders each role's stem in the rack
+session and the hand session, same window, same method as the
+researcher): level re mix +-1.0 LU (toms: reported only, estimated
+target); broad-band tone delta +-1.5 dB per band, scored only where the
+raw band holds energy (a band more than 30 dB under the raw stem's
+loudest band is "cut here" and only checked for being cut, never as a
+gain); crest400 +-1.0 dB; LRA +-1.0 LU; corr +-0.05 and side/mid +-1.5 dB
+per band. Whole-mix tolerances of section 0 unchanged.
+
+### Parallel-path priority (measured; nothing is dropped)
+
+Owner rule stands: every path of the hand mix exists in Modern; priority
+only orders the work and sets default amounts.
+
+| Priority | Paths (measured effect) | Default amount in the profile | Built in |
+|---|---|---|---|
+| Essential | Voz Smash (lead -3.1 LU without it, backs -5.6 LU), Baixo Sub (-1.6..-1.9 LU), Gtr Sub (the guitar base's only low end, +9 dB 20-60 Hz), Gtr Punch (-1.0..-1.1 LU), Baixo Grit (tone: +7.6 dB at 0.4-2k) | as mixed | S1 first stage set, S2 first profiles: vocal_lead, vocal_backs, bass, guitar_base |
+| Medium | Caixa Punch (0.3-0.4 LU), Bateria Smash (0.5-0.6 LU), Gtr Presence (0.4-0.5 LU) | as mixed | second: snare, drum_bus, guitar_base presence |
+| Cosmetic | Caixa Verb (0.1-0.2 LU), Gtr Body (0.1 LU), Sala sends (0-0.3 LU per role) | as mixed in the acceptance (reproduction), low in a fresh instance on a new song (path level -6 dB under the hand value, macro Space raises it) | third |
+| Unmeasured | Guit Corpo / Presenca (Guit bus sends), Caixa Estalo (muted), Baixo bus EQ alone | as mixed (Estalo off, as saved) | with their role |
+
+Order of slices follows: S1 builds the path runner with the essential
+stage kinds first (compressor, multiband sub, saturation / Neural Tube,
+transient, mono), then medium (reverb inside a path), then cosmetic; S2
+writes profiles in the order vocal_lead, vocal_backs, bass, guitar_base,
+then snare, drum_bus, kick, guitar_double/guitar_bus, then the rest.
+
+### Generic vs recording split (C2/C3 checked against the file)
+
+- Confirmed **generic** (measured as role-level, large and consistent
+  across windows): bass sub +14.5 dB (the 44 Hz bell, A.9) and +8.7 dB
+  mid from the grit path; vocal presence +8..+10 dB at 2-6 kHz (both
+  windows); riff low-mid lift +9..+11 dB at 60-400 Hz; kick click
+  +6..+10 dB above 150 Hz and the sub scoop under 40 Hz; overheads and
+  drum highs narrowed 4-6 dB side/mid; snare 64 Hz and 160-200 Hz +8 dB.
+- Moved to **recording** (taste layer, Learn re-measures): the riff
+  sections' extra 4 dB of low-mid in the full section (automation lanes),
+  keys' section level drop (automation), the vocal +15 dB at 3.2 kHz
+  peak beyond the +8..+10 generic part (large because the raw vocal is
+  quiet there), all Q16-18 notches (as before).
+- **Never a boost**: "cut here" bands (riffs +21..+23 dB at 20-32 Hz, solo
+  sub, vocal 60-150 Hz under the HPF, overheads sub, keys above 8 kHz):
+  the profile stores them as filter corners, not gains; a validator rule
+  in S0 rejects a target gain in a band marked `cut`.
+
+### Caveats and BACKLOG-style notes (for the coordinator's chore PR; this plan does not edit BACKLOG.md)
+
+- [ ] Main chain is non-linear (bus comp, clip at -10.2, limiter +7.5 dB in): role stems do not sum to the mix and Main-active stem levels differ 0-2 LU from linear ones; targets above use the linear chain for level and Main-active for tone; G4 compares stems by the same method, never by summing.
+- [ ] Toms level re mix is an estimate (-35..-40 LU from faders); a joint toms+full-mix window render is needed before toms are graded (researcher).
+- [ ] Measurements cover 115-170 s plus 30-75 s and 5-75 s only; G4 must render the whole song and the five sections before the per-section tolerances are final (researcher).
+- [ ] Guitar clean has no raw/finished pair; measure before its profile ships (researcher).
+- [ ] Path-level figures are incoherent-subtraction estimates; Baixo Grit's negative loudness effect (phase / Main interaction) is unresolved: S2 checks the grit path's polarity/latency alignment against the hand render (dsp-engineer).
+- [ ] Engine bug check: a session whose strip filters are all `on=false` (edited in JSON) loads and bounces silence; with `on=true` and moved corner it plays. Route to rt-engineer with the bisection note in the research file, regression test first.
+- [ ] Engine bug check: the first offline bounce after loading a session with plug-ins is nearly silent (peak 0.0019 vs 0.237); G4 and the section 00 gate do a warm-up bounce until fixed; route to rt-engineer, regression test first.
+- [ ] `sonora-ui --open <file>` refused on a headless engine that already loaded the folder session: tooling note for G1 (`render.subset`).
+- [ ] Nothing was listened to; the large deltas (riff low-mids, bass 40 Hz, vocal 3 kHz) are confirmed only by the owner's listening (E3).
 
 ## 1. Goal and user experience  (architect)
 
