@@ -17,7 +17,7 @@
 #include "pitch_panel_hookup.h"
 #include "pitch_tuned_tracks.h"
 #include "sonora/api/pitch_tune.h"
-#include "sonora/pitch/tune_sidecar.h"
+#include "sonora/ui_pitch/take_source.h"
 
 using namespace menu_test;
 
@@ -288,7 +288,7 @@ int marker_follows_the_folder() {
     CHECK(plain.isValid() && tuned.isValid());
     const model::Snapshot& s = w.session.controller().snapshot();
     const std::string take = s.sources->find(first_region(w, 0).channels[0].source)->path;
-    const QString list = tuned.filePath(QString::fromStdString(pitch::tune_sidecar_name(take)));
+    const QString list = tuned.filePath(QString::fromStdString(ui_pitch::edit_list_name(take)));
     CHECK(QDir().mkpath(QFileInfo(list).absolutePath()));
     QFile file(list);
     CHECK(file.open(QIODevice::WriteOnly));

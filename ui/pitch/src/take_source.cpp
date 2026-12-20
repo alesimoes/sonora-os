@@ -58,6 +58,10 @@ bool sounds_pitched(const std::vector<float>& mono, uint32_t rate, std::string& 
     return yin.track(mono, rate, contour, why) && pitch::segment_notes(contour, notes, why);
 }
 
+std::string edit_list_name(const std::string& source_path) {
+    return pitch::tune_sidecar_name(source_path);
+}
+
 bool is_tuned_source(const std::string& session_dir, const std::string& source_path) {
     std::error_code ec;
     return std::filesystem::exists(beside(session_dir, pitch::tune_sidecar_name(source_path)), ec);
