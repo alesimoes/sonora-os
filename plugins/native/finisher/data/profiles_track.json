@@ -501,7 +501,7 @@
         ]
       },
       "paths": [{"kind": "voice_smash", "level_db": -8}],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "gated", "bench_us": 0}
     },
     {
       "id": "role_reverb_return",

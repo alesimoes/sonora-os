@@ -143,7 +143,9 @@ int test_cpu_gate() {
             CHECK(set.paths.size() == r.role_paths.size() && !has_tube(set));
             break;
         case m::PathMode::Gated:
-            CHECK(r.bench_us > 150.0 && set.paths.empty());
+            // 0 = not benched yet on a quiet machine (S2c: load > 1.0 when it
+            // was written): unmeasured stays gated (ADR-0011 3.5).
+            CHECK((r.bench_us > 150.0 || r.bench_us == 0.0) && set.paths.empty());
             break;
         }
     }
@@ -155,6 +157,13 @@ int test_cpu_gate() {
     // 296.4 / 292.8 -> gated.
     CHECK(role_entry(2)->mode == m::PathMode::Eco && role_entry(3)->mode == m::PathMode::Gated);
     CHECK(role_entry(4)->mode == m::PathMode::On && role_entry(6)->mode == m::PathMode::On);
+    // S2c: the new roles are tonal-only (no path to gate) except the vocal
+    // bus, whose smash path is unmeasured and so gated.
+    for (std::size_t i = 8; i < kRoles; ++i) {
+        const bool bus = std::string(kRoleIds[i]) == "role_vocal_bus";
+        CHECK(role_entry(i)->mode == (bus ? m::PathMode::Gated : m::PathMode::On));
+        CHECK(bus ? role_entry(i)->role_paths.size() == 1 : role_entry(i)->role_paths.empty());
+    }
     return 0;
 }
 
