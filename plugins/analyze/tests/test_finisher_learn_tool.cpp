@@ -1,0 +1,313 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// `sonora-analyze finisher-learn`'s library (plan finisher.role_rack, L1) on
+// synthetic stems built here (seeded pink noise through known filters; no
+// recorded audio):
+//   1. a stem equal to the profile's target gives zeros and at_target;
+//   2. a known tone error gives a bias of its sign, within the 6 dB limit,
+//      and an absurd error is clamped to exactly +-6;
+//   3. the sub boost needs hpf <= 17.3 Hz and stays within low_boost_max_db;
+//   4. an empty band is never boosted (cut_here);
+//   5. learning twice from the same stems is the same bytes, and the output
+//      schema is closed and stable, `before` passed through untouched;
+//   6. Classic, Master, generic and unknown roles, an unreadable stem and a
+//      bad section are refused by name, as are malformed manifests;
+//   7. write_new_file never overwrites.
+#include <cmath>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <map>
+
+#include "measure_synth.h"
+#include "sonora/analyze/finisher_learn_tool.h"
+#include "sonora/analyze/measure/spectral_measurer.h"
+#include "sonora/finisher/modern/seed.h"
+#include "sonora/json/json.h"
+
+namespace a = sonora::analyze;
+namespace mod = sonora::finisher::modern;
+using mt::check;
+
+namespace {
+
+constexpr int kRate = 48000;
+
+class MemoryStems final : public a::StemLoader {
+public:
+    std::map<std::string, std::vector<float>> files;
+    bool load(const std::string& path, a::StemAudio& out, std::string& error) override {
+        const auto it = files.find(path);
+        if (it == files.end()) return error = "no such stem", false;
+        out.samples = it->second;
+        out.channels = 1;
+        out.sample_rate = kRate;
+        return true;
+    }
+};
+
+std::vector<float> base_pink() { return mt::pink(mt::noise_seconds(), kRate, 7, 0.1); }
+
+std::vector<float> one_pole_low(std::vector<float> x, double hz, int passes) {
+    const double k = std::exp(-2.0 * M_PI * hz / kRate);
+    for (int p = 0; p < passes; ++p) {
+        double y = 0.0;
+        for (float& v : x) v = static_cast<float>(y = (1.0 - k) * v + k * y);
+    }
+    return x;
+}
+
+std::vector<float> hp(std::vector<float> x, double hz) {
+    return mt::through(mt::through(std::move(x), mt::Biquad::highpass(kRate, hz, 0.7)),
+                       mt::Biquad::highpass(kRate, hz, 0.7));
+}
+
+// A role whose target is the base stem's own measured shape: the pink stem is
+// "at target" by construction, every other stem differs by what was done to it.
+mod::SeedProfile role_of_pink(double hpf_hz, double low_boost_max_db) {
+    const std::vector<float> x = base_pink();
+    a::measure::SpectralMeasurer m;
+    a::measure::MeasureReport r;
+    std::string error;
+    check(m.measure(mt::request(x, 1, kRate, "t"), r, error), "target measures " + error);
+    mod::SeedProfile p;
+    p.role = true;
+    p.profile.id = "role_test";
+    p.tonal.hpf_hz = hpf_hz;
+    p.tonal.low_boost_max_db = low_boost_max_db;
+    for (const auto& b : r.bands) p.tonal.target.push_back({b.center_hz, b.level_db});
+    return p;
+}
+
+a::LearnManifestEntry entry(const std::string& id, const std::string& stem) {
+    a::LearnManifestEntry e;
+    e.insert_id = id;
+    e.role = "test";
+    e.engine = "modern";
+    e.variant = "track";
+    e.stem = stem;
+    e.before = {0.5f, -1.0f, 0.0f, 2.0f, 0.0f, -0.5f};
+    return e;
+}
+
+bool run(const std::vector<a::LearnManifestEntry>& m, const std::vector<mod::SeedProfile>& roles,
+         MemoryStems& stems, std::string& json, std::string& error, const a::LearnToolOptions& o = {}) {
+    return a::run_finisher_learn(m, roles, stems, o, json, error);
+}
+
+// learn_* of one insert from the output text.
+std::array<double, 6> learned(const std::string& text, const std::string& id) {
+    sonora::json::Value doc;
+    sonora::json::Error err;
+    std::array<double, 6> v{};
+    check(sonora::json::parse(text, doc, err), "output parses");
+    const auto* ins = doc.find("inserts");
+    const auto* one = ins ? ins->find(id) : nullptr;
+    const auto* l = one ? one->find("learn") : nullptr;
+    check(l != nullptr, "insert " + id + " has learn");
+    if (!l) return v;
+    for (std::size_t i = 0; i < 6; ++i) l->find(a::kLearnParamIds[i])->to_double(v[i]);
+    return v;
+}
+
+std::array<double, 6> learn_stem(const std::vector<float>& stem, const mod::SeedProfile& role,
+                                 const std::string& what) {
+    MemoryStems stems;
+    stems.files["s"] = stem;
+    std::string json, error;
+    const bool ok = run({entry("i", "s")}, {role}, stems, json, error);
+    check(ok, what + ": learns (" + error + ")");
+    return ok ? learned(json, "i") : std::array<double, 6>{};
+}
+
+void test_at_target_and_bias() {
+    const mod::SeedProfile role = role_of_pink(15.0, 4.0);
+    const auto at = learn_stem(base_pink(), role, "at target");
+    for (double v : at) check(v == 0.0, "at target: every learn_* is zero");
+
+    const auto cut8 = learn_stem(mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, -8)), role, "mid cut 8");
+    check(cut8[3] >= 3.0 && cut8[3] <= 6.0, "mid cut: boost of the mid band, <= 6 dB");
+    check(cut8[0] == 0.0 && cut8[5] == 0.0, "mid cut: sub and air untouched");
+
+    const auto cut4 = learn_stem(mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, -4)), role, "mid cut 4");
+    check(cut4[3] > 0.0 && cut4[3] < cut8[3], "a smaller error asks for a smaller move");
+
+    const auto big = learn_stem(mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, -24)), role, "mid cut 24");
+    check(big[3] == 6.0, "an absurd error is clamped to exactly +6");
+    const auto up = learn_stem(mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, 24)), role, "mid boost 24");
+    check(up[3] == -6.0, "an absurd excess is clamped to exactly -6");
+    for (double v : up) check(std::fabs(v) <= 6.0, "no value beyond 6 dB");
+}
+
+void test_sub_rule() {
+    const std::vector<float> thin = hp(base_pink(), 60.0);
+    const auto allowed = learn_stem(thin, role_of_pink(15.0, 4.0), "sub allowed");
+    check(allowed[0] == 4.0, "sub boost: hpf 15 Hz, capped by low_boost_max_db");
+    const auto high_hpf = learn_stem(thin, role_of_pink(20.0, 4.0), "sub hpf 20");
+    check(high_hpf[0] == 0.0, "sub boost refused: hpf above 17.3 Hz");
+    const auto no_budget = learn_stem(thin, role_of_pink(15.0, 0.0), "sub no budget");
+    check(no_budget[0] == 0.0, "sub boost refused: no low_boost_max_db");
+}
+
+void test_cut_here_never_boosts() {
+    const auto r = learn_stem(one_pole_low(base_pink(), 1000.0, 6), role_of_pink(15.0, 4.0), "empty air");
+    check(r[5] == 0.0, "an empty band is never boosted");
+}
+
+void test_idempotent_and_schema() {
+    const mod::SeedProfile role = role_of_pink(15.0, 4.0);
+    const std::vector<float> stem = mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, -8));
+    MemoryStems stems;
+    stems.files["a"] = stem;
+    stems.files["b"] = base_pink();
+    const std::vector<a::LearnManifestEntry> m = {entry("first", "a"), entry("second", "b")};
+    std::string one, two, error;
+    check(run(m, {role}, stems, one, error), "first run " + error);
+    check(run(m, {role}, stems, two, error), "second run " + error);
+    check(!one.empty() && one == two, "learn twice from the same stems is the same bytes");
+
+    sonora::json::Value doc;
+    sonora::json::Error err;
+    check(sonora::json::parse(one, doc, err), "output is JSON");
+    check(doc.members().size() == 3 && doc.find("schema") && doc.find("schema")->text() == a::kLearnOutputSchema &&
+              doc.find("version") && doc.find("inserts"),
+          "top level: schema, version, inserts");
+    const auto& ins = doc.find("inserts")->members();
+    check(ins.size() == 2 && ins[0].first == "first" && ins[1].first == "second", "inserts keep manifest order");
+    const char* keys[] = {"role", "at_target", "learn", "before", "moves", "taste"};
+    for (const auto& i : ins) {
+        check(i.second.members().size() == 6, "insert has exactly six keys");
+        for (std::size_t k = 0; k < 6; ++k)
+            check(i.second.members()[k].first == keys[k], std::string("insert key order: ") + keys[k]);
+        const auto& l = i.second.find("learn")->members();
+        check(l.size() == 6, "six learn values");
+        for (std::size_t k = 0; k < 6; ++k) check(l[k].first == a::kLearnParamIds[k], "learn key order");
+    }
+    double v = 0.0;
+    ins[0].second.find("before")->find("learn_mid")->to_double(v);
+    check(v == 2.0, "before values pass through unchanged");
+    check(ins[1].second.find("at_target")->as_bool(), "the at-target stem says so");
+    check(!ins[0].second.find("at_target")->as_bool(), "the off-target stem says so");
+}
+
+void test_real_profiles_run() {
+    const auto& roles = mod::seed_entries(sonora::finisher::Variant::Track);
+    check(!roles.empty(), "built-in profiles present");
+    MemoryStems stems;
+    stems.files["s"] = base_pink();
+    a::LearnManifestEntry e = entry("g", "s");
+    e.role = "guitar_base";
+    std::string one, two, error;
+    check(run({e}, roles, stems, one, error), "a real role profile learns " + error);
+    check(run({e}, roles, stems, two, error) && one == two, "deterministic on the built-in profile");
+    e.role = "vocal";   // a generic profile: no role knowledge
+    check(!run({e}, roles, stems, one, error) && error.find("'g'") != std::string::npos, "generic profile refused by insert");
+}
+
+void test_refusals() {
+    const mod::SeedProfile role = role_of_pink(15.0, 4.0);
+    MemoryStems stems;
+    stems.files["s"] = base_pink();
+    std::string json, error;
+    a::LearnManifestEntry e = entry("c1", "s");
+    e.engine = "classic";
+    check(!run({e}, {role}, stems, json, error) && error.find("c1") != std::string::npos &&
+              error.find("classic") != std::string::npos, "Classic refused by name");
+    e = entry("m1", "s");
+    e.variant = "master";
+    check(!run({e}, {role}, stems, json, error) && error.find("m1") != std::string::npos, "Master refused by name");
+    e = entry("n1", "s");
+    e.role = "nonexistent";
+    check(!run({e}, {role}, stems, json, error) && error.find("n1") != std::string::npos, "unknown role refused");
+    e = entry("x1", "missing.wav");
+    check(!run({e}, {role}, stems, json, error) && error.find("x1") != std::string::npos &&
+              error.find("missing.wav") != std::string::npos, "unreadable stem refused by name");
+    check(json.empty(), "no output on a refusal");
+    // One refused entry refuses the run: no partial answer.
+    e = entry("ok", "s");
+    a::LearnManifestEntry bad = entry("bad", "s");
+    bad.engine = "classic";
+    json.clear();
+    check(!run({e, bad}, {role}, stems, json, error) && json.empty(), "a mixed manifest is refused whole");
+    a::LearnToolOptions inverted;
+    inverted.has_section = true;
+    inverted.start_s = 5.0;
+    inverted.end_s = 2.0;
+    check(!run({e}, {role}, stems, json, error, inverted), "an inverted section is refused");
+    check(!run({}, {role}, stems, json, error), "an empty manifest is refused");
+}
+
+std::string manifest_text(const std::string& inserts, const std::string& schema = "sonora.finisher_learn_manifest",
+                          const std::string& version = "1") {
+    return "{\"schema\":\"" + schema + "\",\"version\":" + version + ",\"inserts\":" + inserts + "}";
+}
+
+const char* kBefore = "{\"learn_sub\":0,\"learn_bass\":0,\"learn_lowmid\":0,\"learn_mid\":0,\"learn_pres\":0,\"learn_air\":0}";
+
+std::string one_insert(const std::string& extra_key = "", const std::string& before = kBefore) {
+    return std::string("[{\"insert_id\":\"i\",\"role\":\"bass\",\"engine\":\"modern\",\"variant\":\"track\",") +
+           "\"stem\":\"s.wav\",\"before\":" + before + extra_key + "}]";
+}
+
+void test_manifest() {
+    std::vector<a::LearnManifestEntry> out;
+    std::string error;
+    check(a::parse_learn_manifest(manifest_text(one_insert()), out, error) && out.size() == 1 &&
+              out[0].insert_id == "i" && out[0].stem == "s.wav", "a good manifest parses " + error);
+    const auto bad = [&](const std::string& text, const std::string& what) {
+        std::vector<a::LearnManifestEntry> o;
+        std::string e;
+        check(!a::parse_learn_manifest(text, o, e) && !e.empty() && o.empty(), "rejected: " + what);
+    };
+    bad("not json", "not JSON");
+    bad("[]", "not an object");
+    bad(manifest_text(one_insert(), "other.schema"), "wrong schema");
+    bad(manifest_text(one_insert(), "sonora.finisher_learn_manifest", "2"), "unknown version");
+    bad(manifest_text("[]"), "no inserts");
+    bad(manifest_text("{}"), "inserts not an array");
+    bad(manifest_text(one_insert(",\"extra\":1")), "unknown key");
+    bad(manifest_text("[{\"insert_id\":\"i\"}]"), "missing keys");
+    bad(manifest_text(one_insert("", "{\"learn_sub\":0}")), "before missing keys");
+    bad(manifest_text(one_insert("", "{\"learn_sub\":9,\"learn_bass\":0,\"learn_lowmid\":0,\"learn_mid\":0,"
+                                      "\"learn_pres\":0,\"learn_air\":0}")), "before beyond 6 dB");
+    bad(manifest_text(one_insert("", "{\"learn_sub\":\"0\",\"learn_bass\":0,\"learn_lowmid\":0,\"learn_mid\":0,"
+                                      "\"learn_pres\":0,\"learn_air\":0}")), "before not a number");
+    std::string two = one_insert();
+    two.pop_back();
+    two += "," + one_insert().substr(1);
+    bad(manifest_text(two), "duplicate insert_id");
+    bad(manifest_text("[{\"insert_id\":\"\",\"role\":\"bass\",\"engine\":\"modern\",\"variant\":\"track\",\"stem\":\"s\","
+                      "\"before\":" + std::string(kBefore) + "}]"), "empty insert_id");
+}
+
+void test_no_overwrite() {
+    const std::filesystem::path p = std::filesystem::temp_directory_path() / "sonora_finisher_learn_tool_test.json";
+    std::filesystem::remove(p);
+    std::string error;
+    check(a::write_new_file(p.string(), "first", error), "creates a new file " + error);
+    check(!a::write_new_file(p.string(), "second", error) && !error.empty(), "refuses to overwrite");
+    std::ifstream f(p, std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    check(text == "first", "the existing file is untouched");
+    f.close();
+    std::filesystem::remove(p);
+}
+
+}  // namespace
+
+int main() {
+    test_manifest();
+    test_no_overwrite();
+    test_at_target_and_bias();
+    test_sub_rule();
+    test_cut_here_never_boosts();
+    test_idempotent_and_schema();
+    test_real_profiles_run();
+    test_refusals();
+    if (mt::failures() != 0) {
+        std::fprintf(stderr, "%d check(s) failed\n", mt::failures());
+        return 1;
+    }
+    std::puts("finisher-learn tool: ok");
+    return 0;
+}

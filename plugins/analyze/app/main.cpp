@@ -38,6 +38,8 @@
 //                  (app/cmd_guitar_layer.cpp; ADR-0381)
 //   sonora-analyze measure FILE | compare A B | role-profile --role ID --raw R --finished F --mix M
 //                  (app/cmd_measure.cpp, cmd_compare.cpp, cmd_role_profile.cpp; plan finisher.role_rack A1)
+//   sonora-analyze finisher-learn --manifest M.json --out learn.json [--profiles F]
+//                  (app/cmd_finisher_learn.cpp; plan finisher.role_rack L1)
 //
 // The mastering pass measures the bounce (mix_analysis.h), applies the mastering rules
 // (mastering_rules.h) and writes a JSON report: the measurements, the
@@ -115,7 +117,8 @@ int usage() {
                "       sonora-analyze reference-fx <wav> [--out report.json] [--roles a,b] [--dry ROLE=FILE] ...\n"
                "       sonora-analyze sync-tracks --session S [--reference auto|grid|TRACK] [--tracks ID,...] ...\n"
                "       sonora-analyze guitar-rebuild <ref.wav> --region S:E --bus guitar.wav [--isolate none|hpss|ml] [--out proposal.json]\n"
-               "       sonora-analyze guitar-layer analyze|render <bus.wav> ...\n",
+               "       sonora-analyze guitar-layer analyze|render <bus.wav> ...\n"
+               "       sonora-analyze finisher-learn --manifest M.json --out learn.json [--profiles F] ...\n",
                stderr);
     return 2;
 }
@@ -250,6 +253,7 @@ const Command kCommands[] = {
     {"measure", sonora::analyze::app::run_measure_command},
     {"compare", sonora::analyze::app::run_compare_command},
     {"role-profile", sonora::analyze::app::run_role_profile_command},
+    {"finisher-learn", sonora::analyze::app::run_finisher_learn_command},
 };
 
 }  // namespace

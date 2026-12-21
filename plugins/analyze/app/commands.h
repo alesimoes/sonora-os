@@ -58,5 +58,7 @@ int run_guitar_layer_command(const std::vector<std::string>& args, const std::at
 int run_measure_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 int run_compare_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 int run_role_profile_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Learn as a tool step: role stems + manifest -> learn_* values per insert (plan finisher.role_rack, L1); `finisher-learn`.
+int run_finisher_learn_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app
