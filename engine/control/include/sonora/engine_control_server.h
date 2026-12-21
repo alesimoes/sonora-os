@@ -880,6 +880,7 @@ private:
     // kAgentClient, whose reply is captured into agent_reply_ instead of
     // sent, so they meet every check an interface's meet.
     void install_agent_commands();
+    void install_subset_render_command();   // engine_control_server_subset_render.cpp
     bool take_agent(ClientId from, const api::CommandRequest& r);
     bool agent_handle(const std::string& request, std::string& message);
     bool agent_run(const std::string& id, const std::string& argument, int32_t target,

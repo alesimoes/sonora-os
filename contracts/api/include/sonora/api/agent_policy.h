@@ -171,6 +171,10 @@ inline constexpr AgentCommandTool kAgentCommandTools[] = {
     // ADR-0380 T2: Sync Tracks opens on the interface, whose planner makes
     // the SetPlaylistRegions; the agent cannot forge one region by region.
     {"sync.tracks", "edit.sync_tracks"},
+    // Plan finisher.role_rack G1: both render offline through one command
+    // (api/subset_render.h); the document is never changed.
+    {"render.subset", "mix.render_subset"},
+    {"render.solo", "mix.render_subset"},
 };
 
 // ADR-0380 §2 and §4: the agent.command pairs the engine turns into model

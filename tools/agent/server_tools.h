@@ -15,6 +15,7 @@
 #include "ssp/read_provider.h"
 #include "ssp/refx_process.h"
 #include "ssp/refx_provider.h"
+#include "ssp/render_provider.h"
 #include "ssp/schema_catalog.h"
 #include "ssp/session_provider.h"
 #include "ssp/ui_provider.h"
@@ -49,6 +50,7 @@ private:
     ssp::EditWriteProvider edit_tools_;
     ssp::WriteAutoProvider auto_tools_;
     ssp::SessionWriteProvider write_session_tools_;
+    ssp::RenderProvider render_tools_;
     ssp::WriteTrackProvider track_tools_;
     ssp::MediaProvider media_tools_;
     ssp::ProcessRefxAnalyzer refx_analyzer_;

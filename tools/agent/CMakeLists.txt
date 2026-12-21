@@ -29,7 +29,7 @@ target_link_libraries(sonora_agent_tools_socket PUBLIC sonora_agent_tools_core P
 
 # Slice T3f: session, file, import and bounce tools. Their edits are op_codec
 # bytes, so this library, unlike the core, needs the model.
-add_library(sonora_agent_tools_write STATIC ssp/write_session.cpp)
+add_library(sonora_agent_tools_write STATIC ssp/write_session.cpp ssp/render_provider.cpp)
 target_link_libraries(sonora_agent_tools_write PUBLIC sonora_agent_tools_core sonora_model)
 
 # The reference analyser as a child process (ADR-0339, ADR-0349).
@@ -105,6 +105,13 @@ add_executable(agent_write_session_test tests/test_write_session.cpp)
 target_link_libraries(agent_write_session_test PRIVATE sonora_agent_tools_write sonora_api_fake)
 target_compile_definitions(agent_write_session_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_write_session COMMAND agent_write_session_test)
+
+# render.subset and render.solo (plan finisher.role_rack G1): the argument
+# each sends, the render id it answers, the contract's command it runs.
+add_executable(agent_render_tools_test tests/test_render_tools.cpp)
+target_link_libraries(agent_render_tools_test PRIVATE sonora_agent_tools_write sonora_api_fake)
+target_compile_definitions(agent_render_tools_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_render_tools COMMAND agent_render_tools_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

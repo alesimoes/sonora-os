@@ -482,7 +482,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
         "transport.toggle_quick_punch", "transport.varispeed",
         "click.set_level", "click.toggle_mute", "click.set_output",
-        "mix.bounce", "mix.bounce_cancel", "mix.stems", "track.freeze", "track.commit", "track.process_selection",
+        "mix.bounce", "mix.bounce_cancel", "mix.stems", "mix.render_subset", "track.freeze", "track.commit", "track.process_selection",
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",

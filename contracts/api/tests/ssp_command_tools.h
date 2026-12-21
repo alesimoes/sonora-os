@@ -68,6 +68,7 @@ inline constexpr Alias kCommandAliases[] = {
     {"agent.rollback", "agent.rollback"},
     {"agent.read", "session.read"},
     {"agent.measure", "measure.render"},
+    {"mix.render_subset", "render.subset"},
     {"mix.plan.propose", "plan.propose"},
     // Slice T3a: typed transport tools (x-ssp-kind "transport"), whose
     // fields the server turns into the argument text and checks first.
@@ -257,7 +258,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     // file stays on disk (undoable, like insert.replace).
     "about.get", "plugin.file.get", "plugin.file.set",
     // Protocol 114: an A/B listen at matched loudness; the plan is not applied.
-    "mix.plan.ab",
+    "mix.plan.ab", "mix.render_subset",
     // Protocol 121: the unused-audio preview and the trash's listing.
     "session.unused.scan", "session.unused.page", "session.trash.list",
     "session.remove_unused_audio", "window.session_trash",

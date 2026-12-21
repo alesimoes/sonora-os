@@ -643,6 +643,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_loop_preview_commands();
     install_mix_assist_commands();
     install_agent_commands();
+    install_subset_render_command();
     install_plugin_file_commands();
     install_rate_commands();
     install_about_command();

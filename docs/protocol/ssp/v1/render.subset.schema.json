@@ -1,10 +1,10 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ssp/1/proposed/render.subset.schema.json",
+  "$id": "ssp/1/render.subset.schema.json",
   "title": "render.subset",
   "description": "Render a set of strips over a time range offline into the scratch area; staged copy, session untouched. Returns a render id.",
   "x-ssp-kind": "action",
-  "x-ssp-status": "proposed",
+  "x-ssp-runs": "mix.render_subset",
   "annotations": {
     "readOnlyHint": true,
     "destructiveHint": false,
@@ -33,7 +33,7 @@
         },
         "end_s": {
           "type": "number",
-          "exclusiveMinimum": 0
+          "minimum": 0
         }
       },
       "required": [
