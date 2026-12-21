@@ -48,12 +48,35 @@ add_library(sonora_native_finisher_data STATIC
 target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
 
+# The Modern parallel paths (ADR-0356 section 11; plan finisher.role_rack
+# S1): the runner, the per-profile bank, the macros and the catalogue of
+# path kinds. Neutral and kernel-free: tested against the fake factory.
+add_library(sonora_native_finisher_paths STATIC
+  src/modern/path_runner.cpp
+  src/modern/path_bank.cpp
+  src/modern/macros.cpp
+  src/modern/path_kinds.cpp)
+target_include_directories(sonora_native_finisher_paths PUBLIC include)
+target_link_libraries(sonora_native_finisher_paths PUBLIC sonora_native_sdk sonora_dsp)
+
+# The real factory, the one place that links the existing kernels (no new
+# DSP). Directories after this one define some of them; CMake resolves the
+# names at generation.
+add_library(sonora_native_finisher_paths_native STATIC src/modern/path_factory_native.cpp)
+target_include_directories(sonora_native_finisher_paths_native PUBLIC include)
+target_link_libraries(sonora_native_finisher_paths_native
+  PUBLIC sonora_native_finisher_paths
+  PRIVATE sonora_native_compressor sonora_native_eq sonora_native_saturator sonora_native_transient
+          sonora_native_gate sonora_native_deesser sonora_native_reverb sonora_native_bass_mono
+          sonora_native_stereo_lock sonora_native_multiband sonora_native_utility sonora_native_tubeneural)
+
 # Both variants' processor class and tables. The file slot and the level
 # match are Tonal Trim's.
 add_library(sonora_native_finisher STATIC src/processor.cpp src/param_tables.cpp)
 target_include_directories(sonora_native_finisher PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher
   PUBLIC sonora_native_sdk sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_target
+         sonora_native_finisher_paths_native
   PRIVATE sonora_dsp)
 
 # One executable per behaviour area; labelled `native` by the root's
@@ -159,6 +182,32 @@ foreach(_t engine profile_schema2)
   add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
 endforeach()
 
+# The Modern path runner against the fake factory (alignment to the
+# sample, no comb, silence = the base, mono/stereo, block size, non-finite),
+# the bank's engine and macro gating, and the macros' state.
+foreach(_t paths path_bank path_macros)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  target_compile_definitions(test_native_finisher_${_t} PRIVATE
+    FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
+# Every path kind built from the real kernels: every value lands on a
+# parameter the kernel has, the latency fits the base's, the output is
+# finite, and the sum with the base has no notch at 50-400 Hz.
+add_executable(test_native_finisher_path_kinds tests/test_path_kinds.cpp)
+target_include_directories(test_native_finisher_path_kinds PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_path_kinds PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_path_kinds COMMAND test_native_finisher_path_kinds)
+
+# The paths' CPU per kind (ADR-0011 3.5), a tool like the core's bench.
+add_executable(bench_native_finisher_paths tests/bench_paths.cpp)
+target_include_directories(bench_native_finisher_paths PRIVATE ${_finisher_test_includes})
+target_link_libraries(bench_native_finisher_paths PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_paths_bench_smoke COMMAND bench_native_finisher_paths --smoke)
+
 # The ADR-0011 3.5 CPU figure is a tool run by hand (wall clock); ctest only
 # keeps it building and running.
 add_executable(bench_native_finisher tests/bench_finisher.cpp)
@@ -183,5 +232,6 @@ sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "AS Finisher" UID SN
   # Tonal Trim's libraries are linked in too, but its directory comes later
   # (alphabetical) and LINK needs existing targets; its own
   # sonora_native_plugin() call makes them position-independent.
-  LINK sonora_native_finisher_core sonora_native_finisher_data
+  LINK sonora_native_finisher_core sonora_native_finisher_data sonora_native_finisher_paths
+       sonora_native_finisher_paths_native
   TELEMETRY)

@@ -81,6 +81,14 @@ enum : std::uint32_t {
     kTrackLowCut,                     // Track only: the same `low_cut`
     kTrackLowCutHz,                   // Track only: the same `low_cut_hz`
     kTrackEngine,                     // Track only: the same `engine`
+    // Appended by plan finisher.role_rack S1 (still state version 3): the
+    // Modern path macros, 0-200 %, 100 = the profile's paths as mixed. A
+    // state without them reads 0 (paths silent: as it sounded when saved).
+    // Classic ignores them. Track only: the Master has no paths.
+    kTrackBody,                       // percent: the low paths (sub, body)
+    kTrackBite,                       // percent: punch, grit, presence
+    kTrackSmash,                      // percent: the crushed parallel paths
+    kTrackSpace,                      // percent: the internal short spaces
     kTrackCount,
 };
 
