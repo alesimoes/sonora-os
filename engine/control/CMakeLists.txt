@@ -117,6 +117,7 @@ add_library(sonora_control STATIC
   src/bounce_lossy.cpp
   src/bounce_job.cpp
   src/bounce_source.cpp
+  src/subset_render.cpp
   src/bounce_offline_inserts.cpp
   src/bounce_render.cpp
   src/render_chain_runner.cpp
@@ -403,6 +404,14 @@ if(UNIX)
   target_link_libraries(test_bounce_filters PRIVATE sonora_control Threads::Threads)
   add_test(NAME bounce_filters COMMAND test_bounce_filters)
   set_tests_properties(bounce_filters PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
+  # The subset and solo render copies (plan finisher.role_rack G1): every
+  # track selected is the mix bit for bit. Offline passes: serial and
+  # `timing`, as bounce_filters.
+  add_executable(test_subset_render tests/test_subset_render.cpp)
+  target_link_libraries(test_subset_render PRIVATE sonora_control Threads::Threads)
+  add_test(NAME subset_render COMMAND test_subset_render)
+  set_tests_properties(subset_render PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
   # Real time ignores a snapshot's solo flags (ADR-0263): why a source is
   # offline only. Drives a live session, so serial and `timing`, as bounce.
