@@ -139,15 +139,15 @@
         "cut": [],
         "taste": [
           {"kind": "bell", "hz": 44, "gain_db": 12, "q": 2.5, "origin": "generic"},
-          {"kind": "bell", "hz": 80, "gain_db": -1.5, "q": 1.5, "origin": "generic"},
-          {"kind": "bell", "hz": 226, "gain_db": 6, "q": 2, "origin": "generic"},
+          {"kind": "bell", "hz": 80, "gain_db": -1.2, "q": 3, "origin": "generic"},
+          {"kind": "bell", "hz": 226, "gain_db": 6, "q": 7, "origin": "generic"},
           {"kind": "bell", "hz": 900, "gain_db": 6, "q": 1.5, "origin": "generic"},
           {"kind": "bell", "hz": 2500, "gain_db": -5, "q": 1.5, "origin": "generic"},
           {"kind": "bell", "hz": 223.8, "gain_db": 4, "q": 18, "origin": "recording"}
         ]
       },
       "paths": [{"kind": "bass_sub"}, {"kind": "bass_grit"}],
-      "cpu": {"mode": "eco", "bench_us": 181, "eco_us": 115}
+      "cpu": {"mode": "gated", "bench_us": 181}
     },
     {
       "id": "role_guitar_base",

@@ -226,6 +226,10 @@ if(Python3_Interpreter_FOUND)
            COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_session_to_profile.py
                    ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/session-to-profile.py
                    ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/synthetic_session.json)
+else()
+  # Reported as "Not Run (Disabled)", not silently absent.
+  add_test(NAME native_finisher_session_to_profile COMMAND ${CMAKE_COMMAND} -E true)
+  set_tests_properties(native_finisher_session_to_profile PROPERTIES DISABLED TRUE)
 endif()
 
 # The paths' CPU per kind (ADR-0011 3.5), a tool like the core's bench.

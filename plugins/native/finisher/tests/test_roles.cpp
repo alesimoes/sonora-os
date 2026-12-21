@@ -146,7 +146,10 @@ int test_cpu_gate() {
     }
     // The measured table of the report: which role is in which mode.
     CHECK(role_entry(0)->mode == m::PathMode::On && role_entry(1)->mode == m::PathMode::On);
-    CHECK(role_entry(2)->mode == m::PathMode::Eco && role_entry(3)->mode == m::PathMode::Gated);
+    // Bass was eco on S1's 115 us, measured before S2 changed the grit
+// high-pass; the shipped recipe is unmeasured, so it is gated until a
+// quiet-machine re-bench (ADR-0011 3.5). Guitar base is over even in eco.
+    CHECK(role_entry(2)->mode == m::PathMode::Gated && role_entry(3)->mode == m::PathMode::Gated);
     CHECK(role_entry(4)->mode == m::PathMode::On && role_entry(6)->mode == m::PathMode::On);
     return 0;
 }
