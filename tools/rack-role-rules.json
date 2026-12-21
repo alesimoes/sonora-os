@@ -1,0 +1,22 @@
+{
+  "comment": "Default track-name rules for tools/build-rack-session.py (plan finisher.role_rack section 0 item 5). Ordered, first match wins, case-insensitive regex on the whole track name. 'skip' entries are strips the hand-made mix muted or an alternate take (not imported until the owner decides). Abbreviations only: the owner edits the roles.json the tool writes, never this file, for one session.",
+  "rules": [
+    ["^cx.*", "snare"],
+    ["^bmb.*", "kick"],
+    ["^t[1-3]$", "toms"],
+    ["^ch$", "hats"],
+    ["^overs?$", "overheads"],
+    ["^baixo ?m$", "skip"],
+    ["^baixo.*", "bass"],
+    ["^gtr base.*", "guitar_base"],
+    ["^guit [lr]( 2)?$", "skip"],
+    [".*rif.*", "guitar_double"],
+    ["^.*solo$", "guitar_lead"],
+    ["^.*clean( \\d+)?$", "guitar_clean"],
+    ["^voz harm.*", "vocal_backs"],
+    ["^voz ?[246]$", "vocal_backs"],
+    ["^voz ?[35]$", "vocal_texture"],
+    ["^voz$", "vocal_lead"],
+    ["^teclado.*", "keys"]
+  ]
+}

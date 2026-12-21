@@ -165,7 +165,7 @@ The task is done when this test passes, not when the slices merge:
    | Count | Hand-made | Rack session target | Gate (>= 70 % fewer) |
    |---|---|---|---|
    | Buses (incl. Main and Out 1) | 22 | **5**: Main, Sala (shared return), Drum Bus, Guitar Bus, Vocal Bus (-77 %) | <= 6 |
-   | AS EQ inserts | 72 | **0** (all folded into profiles, section C2) (-100 %) | <= 21 |
+   | AS EQ inserts | 72 | **0** (all folded into profiles, section C2) (-100 %) | fails above 20 (21 EQ inserts) |
    | All inserts | 169 | one Track Finisher per kept strip/bus + Finisher on Main + 1 reverb on Sala (about 35) | reported |
    | Sends | as saved | <= 1 per strip (room) | reported |
    | Tracks / regions | 39 / 1,150 | kept raw tracks / same regions | reported |
