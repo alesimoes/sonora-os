@@ -63,7 +63,7 @@ int test_seed_order_and_choice() {
         CHECK(r->profile.name_en == info.choices[i + 1]);
     }
     const auto& pon = p->descriptor().params[kTrackPathsOn];
-    CHECK(std::string(pon.id) == "paths_on" && pon.def == 1.0f && pon.absent_value == 0.0f && pon.automatable);
+    CHECK(std::string(pon.id) == "paths_on" && pon.def == 1.0f && pon.absent_value == 0.0f && !pon.automatable);
     // The Master has no role, no paths: its seed is generic only.
     CHECK(m::seed_generic_count(fin::Variant::Master) == m::seed_entries(fin::Variant::Master).size());
     return 0;

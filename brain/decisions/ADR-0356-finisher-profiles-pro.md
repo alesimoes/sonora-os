@@ -540,8 +540,14 @@ path's own filters rotate its phase against the dry signal, so the sum is
 **measured, not assumed**: `test_native_finisher_path_kinds` sums each
 essential path with the base at 0 dB path level (the worst case: the hand
 levels are 0 to -8 dB) and requires no notch deeper than 3 dB at 200-400 Hz,
-and 6 dB at 50-150 Hz at the mixed level. Figures: see the PR (machine,
-settings, per tone).
+and 6 dB at 50-150 Hz at the mixed level. Measured 2026-12-20 (48 kHz, stereo, i7-11800H; worst tone of
+200/250/300/350/400 Hz at 0 dB path level, dB re the base): voice smash
++1.5, bass sub +0.2, guitar sub -0.3, guitar punch +3.8, bass grit -1.1.
+Before S2 the grit's session high-pass (12 dB/oct at 400 Hz) summed to
+-3.9 dB at 200 Hz (S1 had seen -3.9 at 150-200 Hz): it is now 48 dB/oct, so
+its 200-300 Hz leakage no longer cancels the dry bass. Bass sub at its mixed
+level still sums to -2.3 dB at 100 Hz and -1.7 dB at 150 Hz (inside the 6 dB
+bar; its multiband's own phase), printed by the test, not hidden.
 
 The `guitar_sub` finding (owner, 2026-12-20, brain/research/2026-12-20-gtr-
 sub-delay.md): in the hand mix the Gtr Sub bus carried 150-800 Hz through a
@@ -554,7 +560,10 @@ after the saturator so its harmonics land in the stop band; the hand EQ's
 narrow 364/527/589 Hz moves are the profile's taste layer. Tests: the path
 alone is at least 30 dB under its 80 Hz level from 400 Hz up, and the sum with
 the dry path has no notch deeper than 1 dB across 200-420 Hz at 0 dB path
-level.
+level. Measured: the path alone is -77 dB at 400 Hz and under -105 dB from
+600 Hz, re its 80 Hz level; the sum with the dry guitar is -0.32 dB at 200 Hz
+and within 0.1 dB from 220 to 420 Hz (the hand mix: -1.0 to -1.4 dB at
+300-420 Hz).
 
 ### 11.4 Role profiles, the `role` and `paths_on` parameters, the CPU gate (S2)
 
