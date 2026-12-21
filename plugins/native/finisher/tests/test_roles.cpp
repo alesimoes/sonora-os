@@ -38,9 +38,12 @@ using sonora::native::Processor;
 
 namespace {
 
-constexpr std::size_t kRoles = 8;
-const char* const kRoleIds[kRoles] = {"role_vocal_lead", "role_vocal_backs", "role_bass",     "role_guitar_base",
-                                      "role_snare",      "role_kick",        "role_drum_bus", "role_guitar_riff"};
+constexpr std::size_t kRoles = 18;
+const char* const kRoleIds[kRoles] = {"role_vocal_lead",   "role_vocal_backs", "role_bass",         "role_guitar_base",
+                                      "role_snare",        "role_kick",        "role_drum_bus",     "role_guitar_riff",
+                                      "role_toms",         "role_hats",        "role_overheads",    "role_keys",
+                                      "role_vocal_texture", "role_guitar_lead", "role_guitar_clean", "role_guitar_bus",
+                                      "role_vocal_bus",    "role_reverb_return"};
 
 const m::SeedProfile* role_entry(std::size_t i) {
     const auto& e = m::seed_entries(fin::Variant::Track);
@@ -64,8 +67,8 @@ int test_seed_order_and_choice() {
     }
     const auto& pon = p->descriptor().params[kTrackPathsOn];
     CHECK(std::string(pon.id) == "paths_on" && pon.def == 1.0f && pon.absent_value == 0.0f && !pon.automatable);
-    // The Master has no role, no paths: its seed is generic only.
-    CHECK(m::seed_generic_count(fin::Variant::Master) == m::seed_entries(fin::Variant::Master).size());
+    // The Master has one role (Dense, plan S8), no paths: after the six generic profiles.
+    CHECK(m::seed_generic_count(fin::Variant::Master) + 1 == m::seed_entries(fin::Variant::Master).size());
     return 0;
 }
 

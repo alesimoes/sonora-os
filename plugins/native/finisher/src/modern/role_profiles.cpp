@@ -4,6 +4,7 @@
 #include <algorithm>
 
 #include "sonora/finisher/classic/json_reader.h"
+#include "sonora/finisher/modern/glue.h"
 
 namespace sonora::finisher::modern {
 
@@ -11,7 +12,7 @@ namespace {
 
 using detail::Reader;
 
-constexpr const char* kExtraKeys[] = {"version", "modern", "paths", "cpu"};
+constexpr const char* kExtraKeys[] = {"version", "modern", "paths", "cpu", "glue"};
 
 bool parse_paths(Reader& r, const json::Value& v, std::vector<RolePath>& out) {
     if (!v.is_array()) return r.fail("\"paths\" is not an array");
@@ -79,6 +80,10 @@ bool parse_extras(const json::Value& v, SeedProfile& s, std::string& error) {
         return false;
     }
     s.version = static_cast<int>(version);
+    // Optional: the Master's glue stage (glue.h). Not a Track key.
+    if (const json::Value* g = v.find("glue")) {
+        if (!parse_glue_block(*g, s.glue, error)) return error = r.what + ": " + error, false;
+    }
     read_target(v, s.tonal);
     if (!validate(s.tonal, error)) return error = r.what + ": " + error, false;
     return true;

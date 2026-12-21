@@ -14,6 +14,7 @@
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
 #include "sonora/finisher/low_cut.h"
+#include "sonora/finisher/modern/glue.h"
 #include "sonora/finisher/modern/learn.h"
 #include "sonora/finisher/modern/path_bank.h"
 #include "sonora/finisher/modern/path_factory_native.h"
@@ -85,6 +86,8 @@ public:
         load_table(finisher::modern::seed_profiles(variant), modern_);
         modern_generic_ = static_cast<std::uint32_t>(finisher::modern::seed_generic_count(variant));
         build_tonal_designs();
+        for (const auto& e : finisher::modern::seed_entries(variant))
+            if (e.glue.present && glue_spec_.stages.empty()) glue_spec_ = e.glue;
     }
 
     const UiHints* ui_hints() const noexcept override { return &finisher_tables::ui_hints(variant_); }
@@ -142,6 +145,11 @@ protected:
         // Zero latency (IIR): the reported figure does not move.
         if (!tonal_.prepare(tonal_designs_, sample_rate(), channels())) return false;
         tonal_.snap(tonal_key());
+        // The Master's glue stage: built for the one profile that has it, so
+        // the reported latency is the same with it on or off (zero, held by
+        // GlueStage::prepare).
+        if (master() && !glue_.prepare(glue_spec_, *path_factory_, sample_rate(), max_frames(), channels(), error))
+            return false;
         set_latency(latency);
         return true;
     }
@@ -157,8 +165,8 @@ protected:
             low_cut_.reset(value(low_cut_index()) > 0.5f, value(low_cut_index() + 1));
         // The engine is left out on purpose: a switch glides like a
         // profile change (advance_profile), even when set at once.
-        const bool role_moved = !master() && index == kTrackRole;
-        if (jump && !master() && (index == kTrackRole || index == kTrackLearnTaste)) tonal_.snap(tonal_key());
+        const bool role_moved = index == (master() ? kMasterRole : kTrackRole);
+        if (jump && (role_moved || (!master() && index == kTrackLearnTaste))) tonal_.snap(tonal_key());
         if (!jump || (index != kProfile && index != kTarget && !role_moved)) return;
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
@@ -172,6 +180,7 @@ protected:
         level_.reset();
         paths_.reset(path_profile(), paths_active(), macros_now());
         tonal_.snap(tonal_key());
+        if (master()) glue_.reset();
         if (master()) guard_.reset();
         guard_gr_db_ = 0.0;
     }
@@ -200,7 +209,7 @@ protected:
         // the chunk's end and takes it at its next hop boundary.
         for (std::uint32_t i : {kDepth, kRange, kSpeed, kLow, kHigh, kOpen, kDynamics}) smoother(i).advance(frames);
         if (master())
-            for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeilingDbtp}) smoother(i).advance(frames);
+            for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeilingDbtp, kMasterGlue}) smoother(i).advance(frames);
         advance_profile(frames);
         // The Low Cut first, so the corrector never learns from what it
         // removes, and the level match compares against the cut input: the
@@ -219,6 +228,9 @@ protected:
         // Modern's parallel paths, summed before the level match so it
         // counts them (ADR-0356 section 11.1). Classic: nothing runs.
         paths_.process(cut, out, frames, path_profile(), paths_active(), advance_macros(frames));
+        // The Master's glue (Modern, role Dense): after the base and its
+        // tonal stage, before the level match and the true-peak ceiling.
+        if (master()) glue_.process(out, frames, glue_amount());
         apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
         if (master()) apply_guard(out, frames);
@@ -234,19 +246,27 @@ private:
     // Classic never reads this: its table is the frozen copy.
     std::uint32_t modern_index() const noexcept {
         const std::uint32_t n = modern_.count == 0 ? 1 : modern_.count;
-        const auto role = master() ? 0u : static_cast<std::uint32_t>(value(kTrackRole) + 0.5f);
+        const auto role = static_cast<std::uint32_t>(value(master() ? kMasterRole : kTrackRole) + 0.5f);
         if (role > 0 && modern_generic_ + role <= modern_.count) return modern_generic_ + role - 1;
         return std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), n - 1);
     }
     std::size_t path_profile() const noexcept { return modern_index(); }
+    // 0..1: the glue stage's amount; only Modern, Master, role Dense.
+    float glue_amount() const noexcept {
+        if (!master() || !modern() || value(kMasterRole) < 0.5f) return 0.0f;
+        return std::clamp(static_cast<float>(smoother(kMasterGlue).current()) * 0.01f, 0.0f, 1.0f);
+    }
     // The paths run only in Modern and, on a Track, only with `paths_on`.
     bool paths_active() const noexcept { return modern() && (master() || value(kTrackPathsOn) > 0.5f); }
 
-    // The tonal stage's row: 0 = none (Classic, the Master, no role); then
+    // The tonal stage's row: 0 = none (Classic, no role); then
     // two per Modern profile, the recording taste entries off and on.
     std::size_t tonal_key() const noexcept {
-        if (master() || !modern() || static_cast<std::uint32_t>(value(kTrackRole) + 0.5f) == 0) return 0;
-        return 1 + 2 * static_cast<std::size_t>(modern_index()) + (value(kTrackLearnTaste) > 0.5f ? 1 : 0);
+        const std::uint32_t role = static_cast<std::uint32_t>(value(master() ? kMasterRole : kTrackRole) + 0.5f);
+        if (!modern() || role == 0) return 0;
+        // The Master has no recording entries to switch (dense is all generic).
+        const bool taste = !master() && value(kTrackLearnTaste) > 0.5f;
+        return 1 + 2 * static_cast<std::size_t>(modern_index()) + (taste ? 1 : 0);
     }
 
     // Control thread, once: every Modern profile's design, both ways.
@@ -439,6 +459,8 @@ private:
     finisher::modern::PathBank paths_;
     std::vector<finisher::modern::TonalDesign> tonal_designs_;
     finisher::modern::TasteLayer tonal_;
+    finisher::modern::GlueStage glue_;
+    finisher::modern::GlueSpec glue_spec_;
     std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;
