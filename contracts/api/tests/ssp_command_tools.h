@@ -261,6 +261,8 @@ inline constexpr const char* kHarmlessCommands[] = {
     // Protocol 121: the unused-audio preview and the trash's listing.
     "session.unused.scan", "session.unused.page", "session.trash.list",
     "session.remove_unused_audio", "window.session_trash",
+    // Protocol 128: a status read, and a Learn that revert=1 takes back.
+    "finisher.status", "finisher.learn",
 };
 
 struct GeneratedFile {

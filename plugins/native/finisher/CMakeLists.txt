@@ -194,6 +194,13 @@ foreach(_t paths path_bank path_macros)
   add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
 endforeach()
 
+# ADR-0356 section 15 (plan finisher.role_rack C1): the status block's
+# lock-free channel, never torn while the audio side publishes.
+add_executable(test_native_finisher_status tests/test_status.cpp)
+target_include_directories(test_native_finisher_status PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_status PRIVATE sonora_native_finisher Threads::Threads)
+add_test(NAME native_finisher_status COMMAND test_native_finisher_status)
+
 # Every path kind built from the real kernels: every value lands on a
 # parameter the kernel has, the latency fits the base's, the output is
 # finite, and the sum with the base has no notch at 50-400 Hz.

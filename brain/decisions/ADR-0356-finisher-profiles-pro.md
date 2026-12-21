@@ -28,7 +28,9 @@ Amended 2026-12-20 (plan finisher.role_rack, sections 11-14): one plug-in
 id, two engines. `engine` = Classic | Modern in state version 3; Classic is
 the frozen build of 2026-12-20 and every older state opens on it; Modern
 gets role profiles, paths, Learn and Glue, and lifts section 9's sub-60 Hz
-ban under measured limits. Profile data schema 2.
+ban under measured limits. Profile data schema 2. Section 15 (C1):
+the status block and the `finisher.status` / `finisher.learn` commands,
+protocol 128.
 
 ## Decision
 
@@ -547,3 +549,40 @@ The layer-1 report and the SSP agent tools (`render.subset`,
 `render.solo`, `measure.file`, `measure.stem`, `measure.compare`,
 `role.profile`, `finisher.apply`) are slice S0b's contract (PR #1331), not
 this one; schema 2's validator does not read them.
+
+## 15. Status block and the Learn command (plan finisher.role_rack C1, protocol 128)
+
+- **Status block** (`plugins/native/finisher/include/sonora/finisher/modern/status.h`):
+  per path {id, peak and RMS dB, eco, gated off, latency in samples}, the
+  total latency, the role and the Learn state. The audio thread fills a
+  fixed, trivially copyable snapshot and publishes it through a triple
+  buffer with one lock-free atomic index; the control thread reads the
+  latest whole snapshot. Not a seqlock: a seqlock copies plain data while
+  it may be written, a data race by the language's rules. Neither side
+  waits; no allocation, no lock. A Classic instance publishes nothing and
+  its snapshot is the default: engine Classic, no paths.
+- **`finisher.status`** (argument `insert=<id>`) answers the block as text
+  (`contracts/api/include/sonora/api/finisher_control.h`): a first line
+  `engine= role= learn= latency= paths=`, then one `path` line per path.
+  The latency is shown because a number the engine knows and does not show
+  is found mid-session.
+- **`finisher.learn`** (argument `insert=<id>|all [start_s= end_s=]
+  [revert=1]`) runs the `plugins/analyze` Learn adapter (S3, PR #1337) off
+  the audio thread and writes the `learn_*` parameters of every Modern
+  Finisher named in ONE atomic batched parameter write (a single
+  `SetInsertParams`). The reply lists every parameter's before and after.
+  `SetInsertParams` is outside the undo history by design
+  (`common/model/src/apply.cpp`), so Learn is not an undo step: the way
+  back is `revert=1`, one more atomic write of the last Learn's before
+  values. Whether Learn joins the undo history is a separate owner and
+  architect decision, not this contract's. A Classic instance is refused
+  by name, never skipped silently; `all` skips the Classic ones and says
+  how many. The results reach the audio thread as section 13 says
+  (preallocated set, atomic index).
+- **Protocol 128**: the status reply is a new text; a peer of 127 is
+  refused at Hello. Both commands are catalogue ids with generated ssp/1
+  tools, harmless (Learn is taken back by `revert=1`).
+- **Fake**: `contracts/api/testing/include/sonora/api/fake_finisher_control.h`
+  behind the `FinisherControl` interface, so the editor (S5b) and the
+  acceptance tool (G4) test against the contract before the engine handler
+  lands; until then the engine answers NotImplemented.

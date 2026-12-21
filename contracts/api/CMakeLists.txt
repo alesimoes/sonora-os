@@ -183,6 +183,12 @@ add_executable(test_api_strip_automation_wire tests/test_strip_automation_wire.c
 target_link_libraries(test_api_strip_automation_wire PRIVATE sonora_api_fake sonora_model)
 add_test(NAME api_strip_automation_wire COMMAND test_api_strip_automation_wire)
 
+# The AS Track Finisher's status and Learn (ADR-0356 section 15, protocol
+# 128): the texts, the fake, the catalogue.
+add_executable(test_api_finisher_control tests/test_finisher_control_wire.cpp)
+target_link_libraries(test_api_finisher_control PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_finisher_control COMMAND test_api_finisher_control)
+
 # A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
 # spectrum and gain-reduction history, and the watch commands' argument.
 add_executable(test_api_plugin_graphs tests/test_plugin_graphs_wire.cpp)

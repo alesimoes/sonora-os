@@ -479,7 +479,11 @@ namespace sonora::api {
 //   do. The plan plays a bus's Volume, Pan and Mute lanes, the Master's
 //   Volume, a send's level and pan and a track's Mute. A peer of another
 //   version is refused at Hello, so an older interface never drops a mode.
-constexpr uint32_t kProtocolVersion = 127;
+// 128 (ADR-0356 section 15, plan finisher.role_rack C1): finisher.status
+//   answers the AS Track Finisher's status block as text and finisher.learn
+//   runs Learn as one atomic parameter write (api/finisher_control.h). A peer of 127
+//   would not read the status reply, so it is refused at Hello.
+constexpr uint32_t kProtocolVersion = 128;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
