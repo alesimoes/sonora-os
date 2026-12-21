@@ -22,6 +22,12 @@
     "smash": 0.0,
     "space": 0.0,
     "role": 0.0,
-    "paths_on": 0.0
+    "paths_on": 0.0,
+    "learn_sub": 0.0,
+    "learn_bass": 0.0,
+    "learn_lowmid": 0.0,
+    "learn_mid": 0.0,
+    "learn_pres": 0.0,
+    "learn_air": 0.0
   }
 }
