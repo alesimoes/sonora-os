@@ -1,0 +1,181 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""tools/build-rack-session.py and tools/rack-acceptance.py (plan
+finisher.role_rack G4) on a synthetic 3-track backup made here: no audio or
+name from a real session. Usage: test_rack_session.py BUILD_TOOL ACCEPT_TOOL
+"""
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import zipfile
+
+build_tool, accept_tool = sys.argv[1], sys.argv[2]
+
+
+def check(cond, what):
+    if not cond:
+        print("FAIL: " + what)
+        sys.exit(1)
+
+
+def run(tool, *args):
+    p = subprocess.run([sys.executable, "-I", tool, *args], capture_output=True)
+    return p.returncode, p.stdout.decode(), p.stderr.decode()
+
+
+def region(rid, src):
+    return {"id": rid, "name": "r", "position": 0, "length": 100, "source": [{"id": src, "channel": 0}],
+            "source_offset": 0, "gain_db": 0.0, "mute": False,
+            "fade_in": {"length": 0, "shape": "linear"}, "fade_out": {"length": 0, "shape": "linear"}}
+
+
+def track(tid, name, ch, mute, src, pan):
+    eq = {"id": tid + 500, "slot": 0, "plugin": {"format": "lv2", "id": "urn:sonora:native:eq", "name": "EQ",
+          "version": "1.0"}, "active": True, "bypass": False, "params": []}
+    return {"id": tid, "kind": "audio", "name": name, "colour": 0, "channels": ch, "input": [0], "monitor": "auto",
+            "gain_db": -3.5, "pan": pan, "mute": mute, "solo": False, "solo_safe": False, "track_punch": True,
+            "filters": {"hp": {"on": True, "hz": 80.0, "slope": 12}}, "active_playlist": tid + 1,
+            "inserts": [eq], "sends": [{"id": tid + 600, "slot": 0, "bus": 9000, "level_db": 0.0}],
+            "output": 9000, "automation_mode": "read",
+            "automation": [{"param": "volume", "points": [[0, 0.0]]}, {"param": "plugin", "points": [[0, 1.0]]}],
+            "playlists": [{"id": tid + 1, "name": "Main", "regions": [region(tid + 2, src)]}]}
+
+
+def source(sid, path):
+    return {"id": sid, "path": path, "channels": 1, "length": 100, "format": "int24", "time_reference": 0,
+            "umid": "0" * 64, "kind": "imported"}
+
+
+def make_backup(path):
+    doc = {"sonora_session": 37, "written_by": "t", "save_generation": 9, "name": "fixture", "sample_rate": 48000,
+           "audio_format": "int24", "timecode": {"origin": 0, "fps": "30"},
+           "tempo": [{"at": 0, "bpm": 120.0, "meter": [4, 4]}], "transport": {},
+           "monitor_bus": {"outputs": [0, 1], "gain_db": 0.0, "inserts": [{"id": 1}]},
+           "sources": [source(1, "Audio Files/a.wav"), source(2, "Audio Files/b.wav"),
+                       source(3, "Audio Files/c.wav"), source(4, "Audio Files/ref.wav")],
+           "midi_sources": [],
+           "tracks": [track(100, "Trk A", 1, False, 1, -0.5), track(200, "Trk B", 1, False, 2, 0.5),
+                      track(300, "Trk C", 2, False, 3, 0.0), track(400, "Ref", 2, True, 4, 0.0)],
+           "buses": [{"id": 9000, "name": "Hand Bus", "inserts": [{"id": 7}]}], "groups": [{"id": 1}],
+           "folders": [], "markers": [], "session_id": "x", "left_takes": [], "click": {"mute": True}}
+    with zipfile.ZipFile(path, "w") as z:
+        z.writestr("fx/", "")
+        z.writestr("fx/fx.sonora", json.dumps(doc))
+        z.writestr("fx/Session File Backups/fx.old.sonora", "{}")
+        for n in ("a", "b", "c", "ref"):
+            z.writestr("fx/Audio Files/%s.wav" % n, n.encode() * 10)
+
+
+def make_data(d):
+    os.makedirs(d)
+    ids = ["role_kick", "role_snare", "role_vocal_lead", "role_drum_bus", "role_guitar_bus", "role_vocal_bus"]
+    json.dump({"profiles": [{"id": i} for i in ids]}, open(os.path.join(d, "profiles_track.json"), "w"))
+    json.dump({"profiles": [{"id": "balanced"}, {"id": "dense"}]}, open(os.path.join(d, "profiles_master.json"), "w"))
+
+
+def sha(path):
+    return hashlib.sha256(open(path, "rb").read()).hexdigest()
+
+
+def tree(root):
+    return sorted((os.path.relpath(os.path.join(d, f), root), sha(os.path.join(d, f)))
+                  for d, _, fs in os.walk(root) for f in fs)
+
+
+with tempfile.TemporaryDirectory() as tmp:
+    zp, data = os.path.join(tmp, "b.zip"), os.path.join(tmp, "data")
+    make_backup(zp)
+    make_data(data)
+    zsha = sha(zp)
+    roles = os.path.join(tmp, "roles.json")
+    json.dump({"Trk A": "kick", "Trk B": "snare", "Trk C": "vocal_lead"}, open(roles, "w"))
+    base = ["--backup", zp, "--roles", roles, "--data", data]
+
+    o1, o2 = os.path.join(tmp, "one", "s"), os.path.join(tmp, "two", "s")
+    os.makedirs(os.path.dirname(o1))
+    os.makedirs(os.path.dirname(o2))
+    rc, _, err = run(build_tool, *base, "--out", o1)
+    check(rc == 0, "build ok: " + err)
+    check(run(build_tool, *base, "--out", o2)[0] == 0, "second build ok")
+    check(tree(o1) == tree(o2), "same input, same bytes (session file and audio)")
+    check(sha(zp) == zsha, "backup zip untouched")
+
+    s = json.load(open(os.path.join(o1, "s.sonora")))
+    check([t["name"] for t in s["tracks"]] == ["Trk A", "Trk B", "Trk C"], "muted reference not imported")
+    check([b["name"] for b in s["buses"]] == ["Main", "Sala", "Drum Bus", "Vocal Bus"], "buses: Main, Sala, groups used")
+    kinds = [i["plugin"]["id"] for t in s["tracks"] for i in t["inserts"]]
+    check(kinds == ["urn:sonora:native:finisher_track-mono"] * 2 + ["urn:sonora:native:finisher_track"], "one Track Finisher each")
+    p = {x["key"]: x["value"] for x in s["tracks"][0]["inserts"][0]["params"]}
+    check(p == {"engine": 1.0, "role": 1.0, "learn_taste": 0.0}, "Modern, role index, learn_taste off: %r" % p)
+    master = [i for b in s["buses"] if b["name"] == "Main" for i in b["inserts"]]
+    check(len(master) == 1 and {x["key"]: x["value"] for x in master[0]["params"]}["profile"] == 1.0, "Main Finisher dense")
+    check(s["tracks"][0]["gain_db"] == -3.5 and s["tracks"][0]["pan"] == -0.5, "gain and pan from the backup")
+    check([a["param"] for a in s["tracks"][0]["automation"]] == ["volume"], "only volume lanes copied")
+    check("filters" not in s["tracks"][0], "backup strip filters not carried")
+    check(len(s["sources"]) == 3 and os.path.isfile(os.path.join(o1, "Audio Files", "a.wav")), "raw audio copied")
+    check("Hand Bus" not in json.dumps(s) and s["groups"] == [], "hand-made buses and groups dropped")
+    flat = []
+
+    def walk(o):
+        if isinstance(o, dict):
+            if isinstance(o.get("id"), int) and ("slot" in o or "name" in o):
+                flat.append(o["id"])
+            [walk(v) for v in o.values()]
+        elif isinstance(o, list):
+            [walk(v) for v in o]
+    walk(s)
+    check(len(flat) == len(set(flat)), "ids unique %r" % sorted(flat))
+
+    rc, out, _ = run(build_tool, "--check", o1)
+    check(rc == 0 and "gate ok" in out, "check passes on the rack session")
+    # Check counts EQ inserts and buses and fails above the gate.
+    bad = dict(s, buses=[dict(s["buses"][0], name="b%d" % i) for i in range(7)])
+    bp = os.path.join(tmp, "bad.sonora")
+    json.dump(bad, open(bp, "w"))
+    rc, out, _ = run(build_tool, "--check", bp)
+    check(rc == 1 and "buses 7 > 6" in out, "7 buses fail the gate")
+    eq = {"plugin": {"id": "urn:sonora:native:eq-mono", "name": "AS EQ"}}
+    bad = dict(s, tracks=[dict(s["tracks"][0], inserts=[eq] * 21)])
+    json.dump(bad, open(bp, "w"))
+    rc, out, _ = run(build_tool, "--check", bp)
+    check(rc == 1 and "EQ inserts 21 > 20" in out, "21 EQ inserts fail the gate")
+
+    before = tree(o1)
+    rc, _, err = run(build_tool, *base, "--out", o1)
+    check(rc == 2 and "already holds" in err and tree(o1) == before, "refuses an existing session folder")
+
+    # Roles errors: unmapped, unknown, and the generated map written for editing.
+    json.dump({"Trk A": "kick", "Trk B": "snare"}, open(roles, "w"))
+    rc, _, err = run(build_tool, "--backup", zp, "--roles", roles, "--data", data, "--out", os.path.join(tmp, "o3"))
+    check(rc == 2 and "Trk C" in err and not os.path.exists(os.path.join(tmp, "o3")), "unmapped track stops, nothing written")
+    json.dump({"Trk A": "kick", "Trk B": "nope", "Trk C": "skip"}, open(roles, "w"))
+    rc, _, err = run(build_tool, "--backup", zp, "--roles", roles, "--data", data, "--out", os.path.join(tmp, "o4"))
+    check(rc == 2 and "nope" in err and not os.path.exists(os.path.join(tmp, "o4")), "unknown role stops")
+    json.dump({"Trk A": "kick", "Trk B": "snare", "Trk C": "skip"}, open(roles, "w"))
+    o5 = os.path.join(tmp, "o5")
+    check(run(build_tool, "--backup", zp, "--roles", roles, "--data", data, "--out", o5)[0] == 0, "skip leaves a track out")
+    check(len(json.load(open(os.path.join(o5, "o5.sonora")))["tracks"]) == 2, "skipped track absent")
+
+    gen = os.path.join(tmp, "o6", "roles.json")
+    rc, _, err = run(build_tool, "--backup", zp, "--roles", gen, "--data", data, "--out", os.path.join(tmp, "o6"))
+    check(rc == 2 and json.load(open(gen)) == {"Trk A": None, "Trk B": None, "Trk C": None},
+          "generated roles.json lists unmapped names (null) and stops")
+    rc, _, err = run(build_tool, "--backup", zp, "--roles", gen, "--data", data, "--out", os.path.join(tmp, "o6"))
+    check(rc == 2 and "no role" in err, "rerun reads the roles file, still stops until edited")
+    json.dump({"Trk A": "kick", "Trk B": "snare", "Trk C": "vocal_lead"}, open(gen, "w"))
+    check(run(build_tool, "--backup", zp, "--roles", gen, "--data", data, "--out", os.path.join(tmp, "o6"))[0] == 0,
+          "edited roles.json inside the new folder is accepted")
+
+    # Acceptance script: prints, writes only on request, never overwrites.
+    rep = os.path.join(tmp, "report.md")
+    rc, out, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--roles", roles)
+    check(rc == 0 and "finisher.learn" in out and "mix.render_subset --role kick" in out
+          and "sonora-analyze compare" in out and "mix.bounce" in out and not os.path.exists(rep),
+          "prints the commands, writes nothing")
+    rc, _, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep)
+    check(rc == 0 and "+-0.5 LU" in open(rep).read(), "report skeleton written on request")
+    rc, _, err = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep)
+    check(rc == 2 and "not overwritten" in err, "report never overwritten")
+print("ok")
