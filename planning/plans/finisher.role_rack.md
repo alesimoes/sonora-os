@@ -830,9 +830,10 @@ Gap: Modern with the S2 profiles changes only the paths; the tonal stage ignores
 | S2c remaining role profiles (toms, overheads, keys, vocal_harmony, solo, clean, reverb_return) | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s2c-roles` | S2b | `data/profiles_track.json`, `tests/` |
 | S8 Master Glue + `mix_bus`/`dense` profile | dsp-engineer | M | med (Master, Modern only; Classic frozen) | sonnet | `feat/finisher-roles/s8-glue` | S2b | `src/modern/glue.cpp`, `data/profiles_master.json` |
 | H1 host rule: a NEW insert is Modern explicitly; engine switch snap on load | plugin-engineer + ui-engineer | M | high (every session load; protected mix) | opus | `feat/finisher-new-insert-modern` | main | engine insert creation, `finisher` state load, UI insert menu, tests |
-| S5b editor: Learn button, path meters, ECO/gated flags, latency readout | ui-engineer | M | med | sonnet | `feat/finisher-roles/s5b-editor` | C1 merged | finisher editor |
+| L1 Learn as a tool step: `sonora-analyze finisher-learn` (offline, files in, JSON params out) | plugin-engineer | M | med (one tool; writes params only through the existing command) | sonnet | `feat/finisher-roles/l1-learn-tool` | main | `plugins/analyze/src/cli/finisher_learn_cmd.{h,cpp}` (reuses `FinisherLearn` + `RoleProfiler`), `plugins/analyze/tests/finisher_learn_cli_*`, G4 wiring |
+| S5b editor: Learn button, path meters, ECO/gated flags, latency readout - DEFERRED until after the owner's listening (needs a plugin status channel, S1 option below) | ui-engineer | M | med | sonnet | `feat/finisher-roles/s5b-editor` | status channel decision | finisher editor |
 | N1 review follow-ups (one per-track follow-ups PR) | per finding | S | low-med | haiku/sonnet | `chore/finisher-roles-followups` | main | as listed by reviews |
-| G4 acceptance session builder + compare | tester + plugin-engineer | L | med (writes only owner-approved folder) | sonnet | `feat/finisher-roles-acceptance` | S2b, S2c, S8, C1, H1 | `tools/build-rack-session.py`, `tools/rack-acceptance.sh`, `tests/tools/` |
+| G4 acceptance session builder + compare | tester + plugin-engineer | L | med (writes only owner-approved folder) | sonnet | `feat/finisher-roles-acceptance` | S2b, S2c, S8, L1, H1 (C1 contract merged #1342, not needed by G4) | `tools/build-rack-session.py`, `tools/rack-acceptance.sh`, `tests/tools/` |
 
 ### S2b details (ADR-0356 s.11-14; no new ADR)
 - Modern tonal stage reads from the active profile: `hpf` (freq, slope), wide bells (<= 6, Q <= 1.5), taste layer (<= 12 entries, `scope` generic|recording; recording entries active only when Learn or loading a session with them enables them, else bypassed), sub boost under 60 Hz capped by `low_boost_max_db` and the A.9 rails (HPF mandatory under any sub-60 boost, level_match + true-peak ceiling).
@@ -846,6 +847,14 @@ Gap: Modern with the S2 profiles changes only the paths; the tonal stage ignores
 - Client command `finisher.learn` (insert id, optional range): runs the `plugins/analyze` Learn adapter off the audio thread, applies `learn_*` as one undo step; `finisher.status` query.
 - ADR: amendment section 15 of ADR-0356 (no new ADR number). Protocol: needs ONE new protocol minor version reserved by the coordinator at launch. Fake + contract test (round-trip, undo restores, status of a Classic instance = empty paths).
 
+### L1 / status decision (architect, 2026-12-21; coordinator takes this default)
+Facts: C1's contract merged (#1342: `finisher_control.h`, `FakeFinisherControl`, ADR-0356 s.15) and the Learn library merged (#1337), but the engine handler cannot call it: `tools/module-deps.allow` forbids `engine/control`/`engine/app` -> `plugins/analyze`/`plugins/native` (ADR-0007), and the Finisher runs out of process (LV2 in `plugins/host`) with no channel in `contracts/plugin` for its status; `processor.cpp` publishes none.
+- **Learn = option A, a tool-side step.** `sonora-analyze finisher-learn --stem <role>=<wav>... --session-map <json> [--start-s --end-s] --out learn.json`: reads stems already rendered by the existing `mix.render_subset` command, runs `RoleProfiler` + `FinisherLearn`, writes one JSON object `{insert_id: {learn_*: value}}` with before/after when `--current` is given. G4 (Python) applies it with the existing parameter write (one `SetInsertParams` batch per insert) through `sonora-cli`, keeping the before values in `learn-before.json` for revert. No new DAG edge, no engine change, no protocol version (none reserved). Learn stays outside undo, as s.15 already says.
+- Rejected B (new `engine -> plugins/analyze` edge): breaks the ADR-0007 layering for one offline feature and pulls the analysis libraries into the engine binary that boots every session; revisitable later with its own ADR if Learn must be one click in the UI. Rejected C (engine spawns `sonora-analyze`): a subprocess from the engine is a process-lifetime and failure surface on the appliance (hung child mid-session) for something an operator tool does as well.
+- **Status = option S2, deferred.** G4 does not read status; the owner's goal (listen to the rack session) does not need it. `finisher.status` and `finisher.learn` stay in the contract answering NotImplemented (the fake keeps the editor testable). S1 (a `contracts/plugin` amendment so the host reads a status block from the plugin, plugin-engineer + rt-engineer, protocol bump then) is planned after the owner's listening, together with S5b's meters and its Learn button.
+- Tests (L1): synthetic 2-role fixture (pink noise shaped by known bells) -> learn.json within +-0.5 dB of the known bias; same input twice -> byte-identical JSON; a Classic insert in the map is refused by name. Acceptance: G4 dry run on the synthetic 3-track fixture writes params and reads them back equal.
+- Unverified: that `mix.render_subset` stems with Main active give Learn the same picture as the per-role measurements of 0b (researcher compares one role, guitar_base, both ways before the real G4 run).
+
 ### H1 details
 - Inserting a new AS Track Finisher creates `engine=modern` explicitly in the state; loading a session never changes the engine (absent = Classic, ADR section 00). The engine switch snaps on load (no crossfade from a default) and on user toggle crossfades. Test: protected session loads bit-identical; a new insert's saved state reads `modern`.
 
@@ -854,13 +863,13 @@ Gap: Modern with the S2 profiles changes only the paths; the tonal stage ignores
 - Commands:
   `tools/build-rack-session.py --backup /home/alexandre/uofend-sonora-os-0547_sessao-original_backup-2026-12-16.zip --roles /mnt/dados/gravacoes/uofend-rack/roles.json --out /mnt/dados/gravacoes/uofend-rack/`
   (raw tracks only, roles by name, one AS Track Finisher Modern per track, Master Finisher `dense`, <= 5 buses, no EQ insert, Sala as one shared AS Reverb return; refuses to overwrite an existing session)
-  then `sonora-cli finisher.learn --all` (once), `sonora-cli mix.bounce --out rack.wav` and `mix.render_subset` per role,
+  then Learn once as the L1 tool step (`mix.render_subset` per role -> `sonora-analyze finisher-learn` -> one `SetInsertParams` batch per insert via `sonora-cli`; not `finisher.learn`, which stays NotImplemented), `sonora-cli mix.bounce --out rack.wav` and `mix.render_subset` per role,
   then `sonora-analyze compare rack.wav <_11 bounce> --targets brain/research/2026-12-20-role-profiles-from-the-mix.json` and per-role compares; pass = section 0b tolerances; report written to `planning/reviews/role-rack-acceptance.md`.
 
 ### Critical path and parallelism
-1. In parallel now: S2b (opus), C1 (opus), H1 (opus), N1 (haiku/sonnet), researcher bench re-measure.
-2. After S2b: S2c and S8 in parallel. After C1: S5b.
-3. G4 after S2b+S2c+S8+C1+H1 merged; then owner listening (E3).
+1. In parallel now: S2b (opus), H1 (opus), L1 (sonnet), N1 (haiku/sonnet), researcher bench re-measure. C1 contract merged (#1342).
+2. After S2b: S2c and S8 in parallel.
+3. G4 after S2b+S2c+S8+L1+H1 merged; then owner listening (E3). After the listening: status channel (S1 option) + S5b.
 Critical path: S2b -> S2c/S8 -> G4 -> owner listening. One PR per feature: S2b+S2c+S8 ship as one finisher-context PR if done together, else S2b first.
 
 ## 12. Risks and open questions
@@ -896,6 +905,7 @@ Waits on the owner:
 5. Backup vs official session regions if the backup predates the edits (default: official session's regions, read-only).
 6. Approval for the G4 real run to write `/mnt/dados/gravacoes/uofend-rack/` (default: tester runs it, folder already named by the owner).
 7. Whether Modern tonal tolerance +-0.5 dB per role is the bar (default yes) and whether profiles over class C may ship eco-only (default yes).
+8. Whether Learn must become a one-click engine command (default: no; tool step L1 now, engine edge only with its own ADR later) and when the status channel + S5b meters land (default: after the listening).
 
 ## 13. Done =
 - [ ] contract PR merged (ADR-0356 amendment, Classic tests (a)(b)(c) green)

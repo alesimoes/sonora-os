@@ -655,3 +655,12 @@ this one; schema 2's validator does not read them.
   behind the `FinisherControl` interface, so the editor (S5b) and the
   acceptance tool (G4) test against the contract before the engine handler
   lands; until then the engine answers NotImplemented.
+- **Amendment (2026-12-21, plan finisher.role_rack L1):** the engine
+  handler for both commands is deferred. The engine may not depend on
+  `plugins/analyze` (ADR-0007) and the out-of-process Finisher has no
+  status channel in `contracts/plugin`. Learn is delivered as a tool step
+  (`sonora-analyze finisher-learn` on stems from `mix.render_subset`,
+  applied through the existing `SetInsertParams`); the status channel
+  waits for its own `contracts/plugin` amendment after the owner's
+  listening. Both commands answer NotImplemented until then; no new
+  protocol version.
