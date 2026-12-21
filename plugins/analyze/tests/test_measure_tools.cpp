@@ -43,6 +43,7 @@ static bool load(const std::string& path, Value& out) {
 static bool known_keywords(const Value& s) {
     static const char* const kKnown[] = {
         "$schema", "$id", "title", "description", "x-ssp-kind", "x-ssp-status", "annotations",
+        "x-ssp-runs",
         "type", "properties", "required", "additionalProperties", "enum", "minLength",
         "maxLength", "minItems", "maxItems", "items", "minimum", "exclusiveMinimum",
         "pattern", "maxProperties"};
