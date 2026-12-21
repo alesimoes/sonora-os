@@ -31,6 +31,12 @@ struct FaceControl {
     int row;            // 0 the big knobs, 1 to 3 under them
     // A big knob: its printed scale, least first. A selector: its positions.
     std::vector<std::string> marks;
+    // Live only while the parameter `enabled_key` stands at step `enabled_step`
+    // (a Modern-only knob while the Classic engine runs). Empty: always live.
+    // A control that does not apply is greyed, never removed, so the operator
+    // sees what the other mode offers.
+    const char* enabled_key = "";
+    int enabled_step = 0;
 };
 
 // A rack faceplate, as a table.

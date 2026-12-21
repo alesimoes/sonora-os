@@ -127,8 +127,40 @@
       "label": "Engine",
       "range": "Classic, Modern",
       "default": "Classic (Modern is chosen explicitly)",
-      "what": "Classic is the sound this plug-in had when your older mixes were made, kept frozen so they never change. Modern is where new role profiles arrive; today it still sounds exactly like Classic. Switching is one undo step.",
+      "what": "Classic is the sound this plug-in had when your older mixes were made, kept frozen so they never change. Modern is where new role profiles arrive; today it still sounds exactly like Classic.",
       "tips": "Leave older mixes on Classic."
+    },
+    {
+      "key": "body",
+      "label": "Body",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Scales the low and body paths of the Modern engine; 100 % is the profile as it stands, 0 % takes them out, 200 % doubles them.",
+      "tips": "Greyed while the Classic engine runs: it answers to Modern only."
+    },
+    {
+      "key": "bite",
+      "label": "Bite",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Scales the punch and presence paths of the Modern engine; 100 % is the profile as it stands.",
+      "tips": "Greyed while the Classic engine runs: it answers to Modern only."
+    },
+    {
+      "key": "smash",
+      "label": "Smash",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Scales the compression paths of the Modern engine; 100 % is the profile as it stands.",
+      "tips": "Greyed while the Classic engine runs: it answers to Modern only."
+    },
+    {
+      "key": "space",
+      "label": "Space",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Scales the ambience and width paths of the Modern engine; 100 % is the profile as it stands.",
+      "tips": "Greyed while the Classic engine runs: it answers to Modern only."
     }
   ],
   "technical": [

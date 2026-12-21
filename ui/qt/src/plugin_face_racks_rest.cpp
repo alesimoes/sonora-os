@@ -111,7 +111,13 @@ std::vector<FaceRack> rest_racks() {
           small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"),
           toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
           toggle("match", "A/B MATCH"), toggle("level_match", "LEVEL MATCH"),
-          select("target", "TARGET", {"PROFILE", "FILE"})}},
+          select("target", "TARGET", {"PROFILE", "FILE"}),
+          // The engine, always printed: Classic is the frozen sound (an old session, the
+          // port default), Modern the parallel paths. The four macros answer to Modern
+          // only, so they stay on the panel greyed while Classic runs (0 to 200 %).
+          select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
+          only_when(small("body", "BODY", 2), "engine", 1), only_when(small("bite", "BITE", 2), "engine", 1),
+          only_when(small("smash", "SMASH", 2), "engine", 1), only_when(small("space", "SPACE", 2), "engine", 1)}},
         // A sub-harmonic synthesiser: charcoal and violet, a readout of the note it follows.
         {"sub", "AS Sub", "AS Sub", "SUB HARMONIC SYNTH", 0xff23232a, 0xff191920, 0xffe9e2cf, "paint", 2, "knurled",
          false,

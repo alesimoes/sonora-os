@@ -12,7 +12,7 @@
 //
 // spec: {product, line, top, bottom, ink, finish, units, look, meter,
 //        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
-//        toggle, "S" selector, "D" dial), row, marks}], covered, curve}
+//        toggle, "S" selector, "D" dial), row, marks, enabledKey, enabledStep}], covered, curve}
 import QtQuick
 import Sonora
 
@@ -139,6 +139,12 @@ FacePanel {
             required property int index
             readonly property int place: rack.inRow(modelData.row).findIndex(c => c.key === modelData.key)
             readonly property bool big: modelData.kind === "K"
+            // A control gated on another (a Modern-only knob on Classic) is greyed and takes
+            // no click, wheel or focus; it is not removed. The face decides, QML only binds.
+            readonly property bool live: modelData.enabledKey === undefined || modelData.enabledKey === "" ||
+                                         rack.face.now(modelData.enabledKey).step === modelData.enabledStep
+            enabled: live
+            opacity: live ? 1 : 0.5
             x: rack.slotX(modelData.row, place)
             y: rack.rowY(modelData.row)
             Loader {
