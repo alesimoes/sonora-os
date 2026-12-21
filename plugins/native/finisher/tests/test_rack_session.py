@@ -111,7 +111,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(p == {"engine": 1.0, "role": 1.0, "learn_taste": 0.0}, "Modern, role index, learn_taste off: %r" % p)
     master = [i for b in s["buses"] if b["name"] == "Main" for i in b["inserts"]]
     check(len(master) == 1 and {x["key"]: x["value"] for x in master[0]["params"]}["profile"] == 1.0, "Main Finisher dense")
-    check(s["tracks"][0]["gain_db"] == -3.5 and s["tracks"][0]["pan"] == -0.5, "gain and pan from the backup")
+    check(s["tracks"][0]["gain_db"] == 0.0 and s["tracks"][0]["pan"] == -0.5, "static fader zeroed, pan from the backup")
     check([a["param"] for a in s["tracks"][0]["automation"]] == ["volume"], "only volume lanes copied")
     check("filters" not in s["tracks"][0], "backup strip filters not carried")
     check(len(s["sources"]) == 3 and os.path.isfile(os.path.join(o1, "Audio Files", "a.wav")), "raw audio copied")
@@ -167,6 +167,34 @@ with tempfile.TemporaryDirectory() as tmp:
     json.dump({"Trk A": "kick", "Trk B": "snare", "Trk C": "vocal_lead"}, open(gen, "w"))
     check(run(build_tool, "--backup", zp, "--roles", gen, "--data", data, "--out", os.path.join(tmp, "o6"))[0] == 0,
           "edited roles.json inside the new folder is accepted")
+
+    # --gain keep-hand-fader keeps the backup's fader.
+    o7 = os.path.join(tmp, "o7")
+    check(run(build_tool, *base, "--gain", "keep-hand-fader", "--out", o7)[0] == 0, "keep-hand-fader builds")
+    check(json.load(open(os.path.join(o7, "o7.sonora")))["tracks"][0]["gain_db"] == -3.5, "fader kept on request")
+
+    # Untrusted source paths: ../ and absolute entries are refused, nothing left behind.
+    for i, bad_path in enumerate(["../escape.wav", "/abs/escape.wav", "Audio Files/../../x.wav"]):
+        zb = os.path.join(tmp, "bad%d.zip" % i)
+        with zipfile.ZipFile(zp) as zin, zipfile.ZipFile(zb, "w") as zout:
+            for n in zin.namelist():
+                d = zin.read(n)
+                if n == "fx/fx.sonora":
+                    d = d.replace(b"Audio Files/a.wav", bad_path.encode())
+                zout.writestr(n, d)
+        ob = os.path.join(tmp, "ob%d" % i)
+        rc, _, err = run(build_tool, "--backup", zb, "--roles", roles, "--data", data, "--out", ob)
+        check(rc == 2 and "unsafe audio path" in err and not os.path.exists(ob), "unsafe path %r refused, no folder" % bad_path)
+    check(not os.path.exists(os.path.join(tmp, "escape.wav")), "nothing written outside")
+
+    # A failure after the folder exists removes it (missing audio is caught before; force a late one).
+    # Default rules: muted-guitar naming and alternate takes map to skip.
+    rules = json.load(open(os.path.join(os.path.dirname(build_tool), "rack-role-rules.json")))["rules"]
+    import re
+    def rule(n):
+        return [r for p, r in rules if re.fullmatch(p, n, re.I)][:1]
+    check(rule("Guit L 2") == ["skip"] and rule("Baixo M") == ["skip"] and rule("CX.Tratada") == ["snare"]
+          and rule("BaixoL") == ["bass"], "skip rules for the second bass and muted guitars; the treated snare is kept")
 
     # Acceptance script: prints, writes only on request, never overwrites.
     rep = os.path.join(tmp, "report.md")

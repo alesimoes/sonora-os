@@ -131,16 +131,36 @@ def find_session_member(zf):
     return cands[0]
 
 
-def unpack(zip_path, scratch):
-    with zipfile.ZipFile(zip_path, "r") as zf:
-        member = find_session_member(zf)
-        root = member.split("/")[0]
-        doc = json.loads(zf.read(member).decode("utf-8"))
-        digest = hashlib.sha256(zf.read(member)).hexdigest()
-        for info in zf.infolist():
-            if info.filename.startswith(root + "/Audio Files/") and not info.is_dir() and safe_member(info.filename):
-                zf.extract(info, scratch)
-    return doc, os.path.join(scratch, root), digest
+def read_backup(zf):
+    member = find_session_member(zf)
+    raw = zf.read(member)
+    return json.loads(raw.decode("utf-8")), member.split("/")[0], hashlib.sha256(raw).hexdigest()
+
+
+def inside(base, path):
+    base, path = os.path.realpath(base), os.path.realpath(path)
+    return os.path.commonpath([base, path]) == base
+
+
+def validate_sources(session, zf, root):
+    """Every source path must be a relative Audio Files/ entry present in the
+    backup, checked before anything is created: the JSON is untrusted."""
+    for s in session["sources"]:
+        path = s["path"]
+        if not (isinstance(path, str) and safe_member(path) and path.startswith("Audio Files/")
+                and not path.endswith("/")):
+            raise RackError("unsafe audio path in the backup: %r" % (path,))
+        try:
+            zf.getinfo(root + "/" + path)
+        except KeyError:
+            raise RackError("backup has no audio file for " + path)
+
+
+def extract_kept(zf, root, session, scratch):
+    for s in session["sources"]:
+        zf.extract(root + "/" + s["path"], scratch)
+        if not inside(scratch, os.path.join(scratch, root, s["path"])):
+            raise RackError("audio path leaves the scratch folder: " + s["path"])
 
 
 def kept_strips(doc):
@@ -273,34 +293,57 @@ def write_new(path, data):
         f.write(data)
 
 
+def copy_audio(session, root, out_dir):
+    audio = os.path.join(out_dir, "Audio Files")
+    os.makedirs(audio, exist_ok=True)
+    for s in session["sources"]:
+        dst = os.path.join(out_dir, s["path"])
+        if not inside(audio, os.path.dirname(dst)):
+            raise RackError("audio path leaves the session: " + s["path"])
+        os.makedirs(os.path.dirname(dst), exist_ok=True)
+        with open(os.path.join(root, s["path"]), "rb") as a, open(dst, "xb") as b:
+            shutil.copyfileobj(a, b)
+
+
+def remove_made(out_dir, existed, keep):
+    """Undo a failed run: only what this run created."""
+    if not existed:
+        shutil.rmtree(out_dir, ignore_errors=True)
+        return
+    for n in os.listdir(out_dir):
+        if n != keep:
+            p = os.path.join(out_dir, n)
+            shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
+
+
 def build(args):
     indexes = Indexes(args.data)
     refuse_existing(args.out, args.roles)
     scratch = tempfile.mkdtemp(prefix="rack-scratch-")
+    existed = os.path.isdir(args.out)
+    keep = os.path.basename(args.roles) if args.roles else ""
     try:
-        doc, root, digest = unpack(args.backup, scratch)
-        strips = kept_strips(doc)
-        roles, generated = resolve_roles(strips, args.roles, indexes)
-        if generated and args.roles:
-            os.makedirs(os.path.dirname(os.path.abspath(args.roles)), exist_ok=True)
-            write_new(args.roles, (json.dumps(roles, indent=2, sort_keys=True) + "\n").encode("utf-8"))
-        validate_roles(roles, indexes)
-        strips = [t for t in strips if roles[t["name"]] != "skip"]
-        name = os.path.basename(os.path.normpath(args.out))
-        session = assemble(doc, strips, roles, indexes, name, digest, args.gain == "zero")
-        os.makedirs(os.path.join(args.out, "Audio Files"), exist_ok=True)
-        for s in session["sources"]:
-            src = os.path.join(root, s["path"])
-            if not os.path.isfile(src):
-                raise RackError("backup has no audio file for " + s["path"])
-            dst = os.path.join(args.out, s["path"])
-            if args.link:
-                os.link(src, dst)
-            else:
-                with open(src, "rb") as a, open(dst, "xb") as b:
-                    shutil.copyfileobj(a, b)
-        payload = json.dumps(session, indent=2, sort_keys=False).encode("utf-8") + b"\n"
-        write_new(os.path.join(args.out, name + ".sonora"), payload)
+        with zipfile.ZipFile(args.backup, "r") as zf:
+            doc, root, digest = read_backup(zf)
+            strips = kept_strips(doc)
+            roles, generated = resolve_roles(strips, args.roles, indexes)
+            if generated and args.roles:
+                os.makedirs(os.path.dirname(os.path.abspath(args.roles)), exist_ok=True)
+                write_new(args.roles, (json.dumps(roles, indent=2, sort_keys=True) + "\n").encode("utf-8"))
+                existed = existed or os.path.isdir(args.out)
+            validate_roles(roles, indexes)
+            strips = [t for t in strips if roles[t["name"]] != "skip"]
+            name = os.path.basename(os.path.normpath(args.out))
+            session = assemble(doc, strips, roles, indexes, name, digest, args.gain == "zero")
+            validate_sources(session, zf, root)
+            extract_kept(zf, root, session, scratch)
+        try:
+            copy_audio(session, os.path.join(scratch, root), args.out)
+            payload = json.dumps(session, indent=2).encode("utf-8") + b"\n"
+            write_new(os.path.join(args.out, name + ".sonora"), payload)
+        except BaseException:
+            remove_made(args.out, existed, keep)
+            raise
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     return 0
@@ -320,7 +363,7 @@ def count(session):
             "regions": sum(len(p["regions"]) for t in session["tracks"] for p in t.get("playlists", []))}
 
 
-GATE_BUSES, GATE_EQ = 6, 20
+GATE_BUSES, GATE_EQ = 6, 20  # fails above: 7 buses, 21 EQ inserts (owner)
 
 
 def check(path):
@@ -356,8 +399,8 @@ def main(argv):
     ap.add_argument("--out")
     ap.add_argument("--check", metavar="SESSION")
     ap.add_argument("--data", default=DATA, help="finisher data dir with profiles_track/master.json")
-    ap.add_argument("--gain", choices=("copy", "zero"), default="copy")
-    ap.add_argument("--link", action="store_true", help="hard-link audio instead of copying")
+    ap.add_argument("--gain", choices=("zero", "keep-hand-fader"), default="zero",
+                    help="static fader: zero (the recipes and Learn set the level) or keep the backup's")
     a = ap.parse_args(argv)
     try:
         if a.check:
