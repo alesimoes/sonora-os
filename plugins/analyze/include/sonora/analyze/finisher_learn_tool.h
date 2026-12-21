@@ -68,6 +68,10 @@ struct LearnToolOptions {
     bool has_section = false;
     double start_s = 0.0;
     double end_s = 0.0;
+    // Every manifest `stem` is a relative path under this directory; an
+    // absolute path or a `..` component is refused. Empty = the path as given
+    // to the loader (tests with in-memory stems).
+    std::string stems_root;
 };
 
 // `roles`: the seed entries (finisher::modern::parse_seed or seed_entries).
@@ -75,7 +79,8 @@ bool run_finisher_learn(const std::vector<LearnManifestEntry>& manifest,
                         const std::vector<finisher::modern::SeedProfile>& roles, StemLoader& stems,
                         const LearnToolOptions& options, std::string& json_out, std::string& error);
 
-// Creates `path` and writes `text`; refuses (false) when the file exists.
+// Creates `path` and writes `text`; refuses (false) when the file exists. A
+// failed write removes the partial file this call created.
 bool write_new_file(const std::string& path, const std::string& text, std::string& error);
 
 }  // namespace sonora::analyze

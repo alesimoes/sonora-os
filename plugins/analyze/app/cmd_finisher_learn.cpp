@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // sonora-analyze finisher-learn --manifest M.json --out learn.json
-//                               [--profiles profiles_track.json] [--start-s N --end-s N]
+//                               [--profiles profiles_track.json] [--stems-root DIR]
+//                               [--start-s N --end-s N]
 //                                                   (plan finisher.role_rack, L1)
 //
 // Learn as a tool step: the role stems mix.render_subset produced, listed in
 // the manifest (finisher_learn_tool.h), measured against each role profile's
 // stored target. learn.json names the six learn_* values per insert and the
 // `before` values the manifest gave, for a revert. It never writes to a
-// session or an engine, and refuses to overwrite an existing --out. Classic,
+// session or an engine, reads stems only under --stems-root (default: the
+// manifest's directory; no absolute path, no `..`), and refuses to overwrite an existing --out. Classic,
 // Master and role-less entries are refused whole (nothing is written).
 // Exit: 0 written, 1 refused or failed, 2 usage, 130 cancelled.
 #include <cstdio>
 #include <cstdlib>
+#include <filesystem>
 #include <fstream>
 #include <sstream>
 
@@ -27,7 +30,7 @@ namespace {
 
 constexpr const char* kUsage =
     "sonora-analyze finisher-learn --manifest M.json --out learn.json "
-    "[--profiles profiles_track.json] [--start-s N --end-s N]";
+    "[--profiles profiles_track.json] [--stems-root DIR] [--start-s N --end-s N]";
 
 class FileStems final : public StemLoader {
 public:
@@ -73,6 +76,7 @@ bool parse(const std::vector<std::string>& args, Options& o, std::string& why) {
         if (a == "--manifest") o.manifest = v;
         else if (a == "--out") o.out = v;
         else if (a == "--profiles") o.profiles = v;
+        else if (a == "--stems-root") o.tool.stems_root = v;
         else if (a == "--start-s") {
             if (!number_arg(v, o.tool.start_s)) return why = "--start-s wants a number", false;
             o.has_start = true;
@@ -111,6 +115,10 @@ int run_finisher_learn_command(const std::vector<std::string>& args, const std::
     std::string error, text, json;
     if (!parse(args, o, error)) return usage_error(kUsage, error);
     if (cancel.load()) return 130;
+    if (o.tool.stems_root.empty()) {
+        const std::string parent = std::filesystem::path(o.manifest).parent_path().string();
+        o.tool.stems_root = parent.empty() ? "." : parent;
+    }
     std::vector<LearnManifestEntry> manifest;
     std::vector<finisher::modern::SeedProfile> roles;
     FileStems stems;

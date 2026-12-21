@@ -16,6 +16,7 @@ using namespace measure;
 
 constexpr double kFloor = 1e-30;
 constexpr double kGainLimitDb = 60.0;
+constexpr double kSilentLufs = -150.0;
 
 double db_of(double power) { return 10.0 * std::log10(std::max(power, kFloor)); }
 
@@ -64,6 +65,13 @@ bool StoredTargetProfiler::profile(const RoleProfileRequest& request, MeasureRep
     SpectralMeasurer measurer;
     MeasureReport r;
     if (!measurer.measure(request.raw, r, error)) return false;
+    // Digital silence (or a failed render) has a flat spectrum that the
+    // equal-power comparison would turn into a bias: refuse it, as
+    // MixRoleProfiler does.
+    if (r.loudness.integrated_lufs <= kSilentLufs) {
+        error = "role_profile: the stem is silent (nothing passes the loudness gate)";
+        return false;
+    }
     if (r.bands.size() != static_cast<std::size_t>(kGridBands)) {
         error = "role_profile: unexpected band count";
         return false;

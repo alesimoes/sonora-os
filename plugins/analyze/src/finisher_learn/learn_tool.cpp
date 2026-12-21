@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include <cstdio>
+#include <filesystem>
 
 #include "sonora/analyze/finisher_learn.h"
 #include "sonora/analyze/finisher_learn_tool.h"
@@ -42,6 +43,27 @@ bool admit(const LearnManifestEntry& e, const std::vector<mod::SeedProfile>& rol
     return true;
 }
 
+// A stem names a file under the stems root and nothing else: a manifest is
+// data from another tool, never a way to read arbitrary files.
+bool stem_path(const LearnManifestEntry& e, const std::string& root, std::string& out, std::string& error) {
+    if (root.empty()) {
+        out = e.stem;
+        return true;
+    }
+    std::string s = e.stem;
+    for (char& c : s)
+        if (c == '\\') c = '/';
+    const std::filesystem::path p(s);
+    bool up = false;
+    for (const auto& part : p) up = up || part == "..";
+    if (p.is_absolute() || p.has_root_name() || p.has_root_directory() || up) {
+        error = "insert '" + e.insert_id + "': stem '" + e.stem + "' leaves the stems root";
+        return false;
+    }
+    out = (std::filesystem::path(root) / p).string();
+    return true;
+}
+
 Value number(double v) { return Value::number_float(static_cast<float>(v)); }
 
 Value learn_object(const std::array<float, 6>& v) {
@@ -78,12 +100,12 @@ Value taste_json(const mod::LearnResult& r) {
     return a;
 }
 
-bool learn_one(const LearnManifestEntry& e, const mod::SeedProfile& role, StemLoader& stems,
+bool learn_one(const LearnManifestEntry& e, const std::string& file, const mod::SeedProfile& role, StemLoader& stems,
                const LearnToolOptions& opt, Value& out, std::string& error) {
     const std::string who = "insert '" + e.insert_id + "': ";
     StemAudio audio;
     std::string why;
-    if (!stems.load(e.stem, audio, why) || audio.channels <= 0 || audio.sample_rate <= 0 ||
+    if (!stems.load(file, audio, why) || audio.channels <= 0 || audio.sample_rate <= 0 ||
         audio.samples.empty()) {
         error = who + "cannot read stem '" + e.stem + "'" + (why.empty() ? "" : ": " + why);
         return false;
@@ -129,15 +151,18 @@ bool run_finisher_learn(const std::vector<LearnManifestEntry>& manifest,
     }
     // Admit every entry before reading any audio: a refusal costs nothing.
     std::vector<const mod::SeedProfile*> picked;
+    std::vector<std::string> files;
     for (const LearnManifestEntry& e : manifest) {
         const mod::SeedProfile* role = nullptr;
         if (!admit(e, roles, role, error)) return false;
         picked.push_back(role);
+        files.emplace_back();
+        if (!stem_path(e, options.stems_root, files.back(), error)) return false;
     }
     Value inserts = Value::object();
     for (std::size_t i = 0; i < manifest.size(); ++i) {
         Value one;
-        if (!learn_one(manifest[i], *picked[i], stems, options, one, error)) return false;
+        if (!learn_one(manifest[i], files[i], *picked[i], stems, options, one, error)) return false;
         inserts.set(manifest[i].insert_id, std::move(one));
     }
     Value doc = Value::object();
@@ -157,6 +182,7 @@ bool write_new_file(const std::string& path, const std::string& text, std::strin
     const bool ok = std::fwrite(text.data(), 1, text.size(), f) == text.size();
     const bool closed = std::fclose(f) == 0;
     if (!ok || !closed) {
+        std::remove(path.c_str());   // only the file this call just created
         error = "cannot write " + path;
         return false;
     }

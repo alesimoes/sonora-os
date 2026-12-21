@@ -238,6 +238,61 @@ void test_refusals() {
     check(!run({}, {role}, stems, json, error), "an empty manifest is refused");
 }
 
+void test_signal_edge_cases() {
+    const mod::SeedProfile role = role_of_pink(15.0, 4.0);
+    MemoryStems stems;
+    std::string json, error;
+    stems.files["silent"] = std::vector<float>(static_cast<std::size_t>(kRate) * 4, 0.0f);
+    check(!run({entry("quiet", "silent")}, {role}, stems, json, error) && error.find("quiet") != std::string::npos &&
+              error.find("silent") != std::string::npos && json.empty(), "a silent stem is refused by insert");
+    stems.files["short"] = std::vector<float>(1000, 0.1f);
+    check(!run({entry("brief", "short")}, {role}, stems, json, error) && error.find("brief") != std::string::npos,
+          "a stem shorter than the measurable window is refused");
+    // Another sample rate is measured on the same Hz grids, so it is handled
+    // (the loader in this test always says 48 kHz, so use a rate-aware one).
+    struct Rate44 final : a::StemLoader {
+        std::vector<float> x = mt::pink(mt::noise_seconds(), 44100, 7, 0.1);
+        bool load(const std::string&, a::StemAudio& o, std::string&) override {
+            o.samples = x;
+            o.channels = 1;
+            o.sample_rate = 44100;
+            return true;
+        }
+    } r44;
+    check(a::run_finisher_learn({entry("r", "x")}, {role}, r44, {}, json, error), "44.1 kHz stem learns " + error);
+    const auto v = learned(json, "r");
+    check(v[3] == 0.0, "44.1 kHz pink: mid on target");
+    for (double d : v) check(std::fabs(d) <= 6.0, "44.1 kHz: within the limit");
+    // Stereo (identical channels) reads like the mono it came from.
+    struct Stereo final : a::StemLoader {
+        std::vector<float> m = base_pink();
+        bool load(const std::string&, a::StemAudio& o, std::string&) override {
+            o.samples = mt::interleave(m, m);
+            o.channels = 2;
+            o.sample_rate = kRate;
+            return true;
+        }
+    } st;
+    check(a::run_finisher_learn({entry("s", "x")}, {role}, st, {}, json, error), "stereo stem learns " + error);
+    for (double d : learned(json, "s")) check(d == 0.0, "stereo at target: zeros");
+}
+
+void test_stems_root() {
+    const mod::SeedProfile role = role_of_pink(15.0, 4.0);
+    MemoryStems stems;
+    stems.files["root/ok.wav"] = base_pink();
+    a::LearnToolOptions o;
+    o.stems_root = "root";
+    std::string json, error;
+    check(run({entry("i", "ok.wav")}, {role}, stems, json, error, o), "a stem under the root reads " + error);
+    for (const char* bad : {"../x.wav", "sub/../../x.wav", "/etc/passwd", "..\\x.wav"}) {
+        stems.files[bad] = base_pink();
+        json.clear();
+        check(!run({entry("e", bad)}, {role}, stems, json, error, o) && error.find("stems root") != std::string::npos &&
+                  json.empty(), std::string("refused outside the root: ") + bad);
+    }
+}
+
 std::string manifest_text(const std::string& inserts, const std::string& schema = "sonora.finisher_learn_manifest",
                           const std::string& version = "1") {
     return "{\"schema\":\"" + schema + "\",\"version\":" + version + ",\"inserts\":" + inserts + "}";
@@ -299,6 +354,8 @@ void test_no_overwrite() {
 int main() {
     test_manifest();
     test_no_overwrite();
+    test_signal_edge_cases();
+    test_stems_root();
     test_at_target_and_bias();
     test_sub_rule();
     test_cut_here_never_boosts();
