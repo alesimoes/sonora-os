@@ -49,6 +49,13 @@ inline FaceControl toggle(const char* key, const char* label, int row = 1) {
 inline FaceControl select(const char* key, const char* label, Marks positions, int row = 1) {
     return {key, label, FaceControlKind::Selector, row, std::move(positions)};
 }
+// `c`, live only while parameter `key` stands at `step` (FaceControl::enabled_key).
+inline FaceControl only_when(FaceControl c, const char* key, int step) {
+    c.enabled_key = key;
+    c.enabled_step = step;
+    return c;
+}
+
 // A rotary switch of many positions, its values printed along the radius.
 inline FaceControl notes(const char* key, const char* label, int row = 0) {
     return {key, label, FaceControlKind::Dial, row, note_values()};

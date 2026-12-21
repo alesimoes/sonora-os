@@ -411,6 +411,66 @@ int bass_mono_panel() {
     return 0;
 }
 
+// AS Track Finisher: the engine is always printed and explicit; the macros
+// answer to Modern only, so on Classic they are greyed (not removed) and take
+// no input, and follow the engine the moment it changes.
+int finisher_track_panel() {
+    const FaceRack* ft = nullptr;
+    for (const FaceRack& r : face_racks())
+        if (std::string(r.native) == "finisher_track") ft = &r;
+    CHECK(ft != nullptr);
+    const std::string source = slurp_sources("finisher_track");
+    const FaceControl* engine = nullptr;
+    int gated = 0;
+    for (const FaceControl& c : ft->controls) {
+        if (std::string(c.key) == "engine") engine = &c;
+        if (c.enabled_key[0] == '\0') continue;
+        ++gated;
+        // Gated on a parameter that is itself on the panel, ungated, and a choice that has that step.
+        CHECK(std::string(c.enabled_key) == "engine" && c.enabled_step == 1);
+        CHECK(source.find(std::string("FIN_MACRO_PARAM(\"") + c.key + "\"") != std::string::npos);
+    }
+    CHECK(gated == 4);
+    CHECK(engine != nullptr && engine->kind == FaceControlKind::Selector && engine->enabled_key[0] == '\0');
+    CHECK(engine->marks.size() == 2 && engine->marks[0] == "CLASSIC" && engine->marks[1] == "MODERN");
+    for (const char* id : {"body", "bite", "smash", "space"}) {
+        bool found = false;
+        for (const FaceControl& c : ft->controls) found = found || std::string(c.key) == id;
+        CHECK(found);
+    }
+
+    ClarityRig r(2, {facecat::rack_entry(*ft)});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    CHECK(rack != nullptr && rack->isVisible());
+    // A session that never stored the engine reads Classic, the first step.
+    CHECK(step(r, "engine") == 0);
+    QQuickItem* body = named(rack, k("faceKnob_body"));
+    QQuickItem* depth = named(rack, k("faceKnob_depth"));
+    CHECK(body != nullptr && body->isVisible() && !body->isEnabled());
+    // What Classic shows is live as it was.
+    CHECK(depth != nullptr && depth->isEnabled());
+    CHECK(named(rack, k("faceSelector_engine"))->isEnabled());
+    // A greyed knob takes no drag.
+    const double before = position(r, "body");
+    drag_up(r, body, 40);
+    CHECK(position(r, "body") == before);
+
+    r.inserts.paramStep(k("engine"), 1);
+    r.settle();
+    CHECK(step(r, "engine") == 1);
+    for (const char* id : {"body", "bite", "smash", "space"})
+        CHECK(named(rack, k("faceKnob_") + k(id))->isEnabled());
+    drag_up(r, body, 40);
+    CHECK(position(r, "body") > before + 0.05);
+
+    r.inserts.paramStep(k("engine"), 0);
+    r.settle();
+    CHECK(!body->isEnabled() && body->isVisible());
+    return 0;
+}
+
 // AS De-Hum: the panel draws the lamp, the readout and the comb window.
 int dehum_panel() {
     ClarityRig r(1, {facecat::dehum()});
@@ -537,7 +597,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel()) return 1;
+    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel()) return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }
