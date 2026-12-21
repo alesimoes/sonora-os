@@ -11,6 +11,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -19,7 +20,9 @@
 #include "sonora/finisher/modern/macros.h"
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/path_kinds.h"
+#include "sonora/finisher/modern/seed.h"
 #include "sonora/finisher/processor.h"
+#include "sonora/native/finisher.h"
 
 using namespace path_test;
 namespace m = sonora::finisher::modern;
@@ -60,10 +63,78 @@ struct Profile {
     std::vector<m::PathKind> kinds;
 };
 
+// --roles: the plan's bench policy (finisher.role_rack S2b): per role the
+// whole Track Finisher in Modern with the role's tonal stage (recording
+// entries on: the costliest), plus the role's paths as mixed and eco, at
+// 48 kHz and 128 frames (q128, ADR-0011 section 4; 64 informative), 1000 warm-up blocks then 10000 measured; p50, p99,
+// p99.9. The gate is p99.9 against class C (150 us). Run it on a quiet
+// machine (load < 1.0 before and after, checked by the operator).
+int bench_roles(bool smoke, std::uint32_t frames) {
+    namespace nf = sonora::native::finisher_params;
+    const std::size_t warm = smoke ? 10 : 1000, blocks = smoke ? 50 : 10000;
+    Planar x = noise(2, (warm + blocks) * frames, 0.3);
+    for (std::size_t i = 0; i < x[0].size(); ++i)
+        if ((i / 12000) % 3 == 0) x[0][i] *= 2.5f, x[1][i] *= 2.5f;
+    const auto& seed = m::seed_entries(fin::Variant::Track);
+    const std::size_t first = m::seed_generic_count(fin::Variant::Track);
+    auto factory = m::make_native_path_factory();
+    const sonora::native::Transport tr;
+    std::printf("roles, 48 kHz, %u frames, stereo, %zu blocks after %zu warm-up (class C: p99.9 <= 150 us)\n",
+                frames, blocks, warm);
+    for (std::size_t r = first; r < seed.size(); ++r) {
+        for (bool eco : {false, true}) {
+            auto track = fin::make_processor(fin::Variant::Track);
+            track->set_param(nf::kTrackEngine, 1.0f);
+            track->set_param(nf::kTrackRole, static_cast<float>(r - first + 1));
+            track->set_param(nf::kTrackLearnTaste, 1.0f);
+            track->set_param(nf::kTrackPathsOn, 0.0f);  // the runner below runs them, even when gated
+            if (!track->prepare(kRate, frames, 2)) return 1;
+            m::PathSet set;
+            for (const m::RolePath& rp : seed[r].role_paths) {
+                m::PathSpec spec = m::make_path(rp.kind, m::PathUse::AsMixed, eco);
+                if (rp.has_level) spec.level_db = rp.level_db;
+                set.paths.push_back(std::move(spec));
+            }
+            m::PathRunner runner;
+            std::string err;
+            if (!runner.prepare(set, *factory, kRate, frames, 2, track->latency(), err)) {
+                std::fprintf(stderr, "%s\n", err.c_str());
+                return 1;
+            }
+            const m::MacroValues as_mixed = {100.0f, 100.0f, 100.0f, 100.0f};
+            for (std::size_t p = 0; p < set.paths.size(); ++p) runner.set_gain(p, m::path_gain(set.paths[p], as_mixed));
+            runner.land_gains();
+            Planar y = zeros(2, x[0].size());
+            std::vector<double> us;
+            us.reserve(blocks);
+            for (std::size_t b = 0; b < warm + blocks; ++b) {
+                const std::size_t at = b * frames;
+                const float* in[2] = {x[0].data() + at, x[1].data() + at};
+                float* out[2] = {y[0].data() + at, y[1].data() + at};
+                const auto t0 = std::chrono::steady_clock::now();
+                track->process(sonora::native::AudioBuffers{in, out, nullptr, 2, 0, frames}, nullptr, 0, tr);
+                runner.process(in, out, frames);
+                const auto t1 = std::chrono::steady_clock::now();
+                if (b >= warm) us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+            }
+            std::sort(us.begin(), us.end());
+            const auto q = [&us](double p) { return us[static_cast<std::size_t>(p * static_cast<double>(us.size() - 1))]; };
+            std::printf("  %-18s %-9s p50 %6.1f  p99 %6.1f  p99.9 %6.1f  max %6.1f us  %s\n",
+                        seed[r].profile.id.c_str(), eco ? "eco" : "as mixed", q(0.5), q(0.99), q(0.999), us.back(),
+                        q(0.999) <= 150.0 ? "fits C" : "OVER C");
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const bool smoke = argc > 1 && std::strcmp(argv[1], "--smoke") == 0;
+    // --roles [frames]: 128 by default, ADR-0011's q128 (the gate); 64 informative.
+    if (argc > 1 && std::strcmp(argv[1], "--roles") == 0)
+        return bench_roles(false, argc > 2 ? static_cast<std::uint32_t>(std::atoi(argv[2])) : 128u);
+    if (smoke && bench_roles(true, 64) != 0) return 1;
     const auto n = static_cast<std::size_t>((smoke ? 0.3 : 20.0) * kRate);
     // Noise with level steps every 250 ms: the compressors and the gates of
     // the paths move, the saturators see both quiet and loud input.

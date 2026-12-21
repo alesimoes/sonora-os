@@ -146,10 +146,11 @@ int test_cpu_gate() {
     }
     // The measured table of the report: which role is in which mode.
     CHECK(role_entry(0)->mode == m::PathMode::On && role_entry(1)->mode == m::PathMode::On);
-    // Bass was eco on S1's 115 us, measured before S2 changed the grit
-// high-pass; the shipped recipe is unmeasured, so it is gated until a
-// quiet-machine re-bench (ADR-0011 3.5). Guitar base is over even in eco.
-    CHECK(role_entry(2)->mode == m::PathMode::Gated && role_entry(3)->mode == m::PathMode::Gated);
+    // Re-benched in S2b at q128 (ADR-0011 section 4) on a quiet machine
+    // (load < 1.0 before and after; 48 kHz, 10000 blocks, p99.9, tonal stage
+    // included): bass 179.3 us as mixed, 123.7 eco -> eco; guitar base
+    // 296.4 / 292.8 -> gated.
+    CHECK(role_entry(2)->mode == m::PathMode::Eco && role_entry(3)->mode == m::PathMode::Gated);
     CHECK(role_entry(4)->mode == m::PathMode::On && role_entry(6)->mode == m::PathMode::On);
     return 0;
 }
@@ -195,7 +196,7 @@ int test_paths_on_and_gate() {
         p->set_param(kTrackPathsOn, paths_on);
         return render(*p, x);
     };
-    for (std::uint32_t role : {1u, 2u, 3u, 5u, 7u}) {  // vocal lead, vocal backs..: on or eco
+    for (std::uint32_t role : {1u, 2u, 3u, 4u, 5u, 7u}) {  // vocal lead, vocal backs..: on or eco
         const std::size_t i = role - 1;
         if (role_entry(i)->role_paths.empty()) continue;
         if (role_entry(i)->mode == m::PathMode::Gated) continue;

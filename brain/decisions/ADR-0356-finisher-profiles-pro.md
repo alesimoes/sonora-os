@@ -599,6 +599,81 @@ guard still runs in both engines, so the data is validated and carried but
 not heard. The `reference` measurement, Learn and the stereo balance stage
 arrive with S3 and S8.
 
+### 11.5 The Modern tonal stage applies the role (S2b)
+
+Decision (dsp-engineer, 2026-12-21; plan finisher.role_rack S2b). The
+paragraph "Not done in S2" above is closed by this section.
+- **Where**: on the Finisher core's output, before the parallel paths are
+  summed and before the level match, so the level match counts its boosts
+  (11.1 rail 2). Track only, Modern only, and only with a `role`: Classic,
+  the Master and Modern with role None leave the bank idle, and an idle bank
+  does not touch the signal (Classic golden, `_engine`'s equivalence and the
+  S1 Modern render hold bit-identical).
+- **What**: a fixed bank of 13 sections (`modern/tonal_profile.h`,
+  `taste_layer.h`): slot 0 the HPF `hpf_hz` (second-order Butterworth,
+  12 dB/oct: the schema has no slope, and the hand HPFs folded into the
+  roles were 12 dB/oct or gentler), slots 1-12 the taste entries in file
+  order (bell and notch as cookbook bells with their gain and Q, shelves as
+  cookbook shelves), each a matched design (Vicanek 2016) run on the
+  trapezoidal SVF. Zero latency: the reported figure is unchanged.
+- **Recording entries**: off unless the new Track parameter `learn_taste`
+  (toggle, appended after `paths_on`, default and `absent_value` 0, not
+  automatable, still state version 3) is on. Learn writes it (section 13);
+  a session saved with it on restores it. One switch for the whole layer;
+  per-entry acceptance is a follow-up of Learn.
+- **Rails, again at design time** (a rail only the loader checks is one
+  bad file away): a boost centred under 60 Hz without an HPF at or below
+  half its frequency is dropped; the centred sub boosts are scaled to
+  `low_boost_max_db`; a boost centred in a `cut` band is dropped. The
+  true-peak ceiling stays last (Master). The core's section 9 guard still
+  limits the core's own spectral target in both engines; the 44 Hz bell is
+  the tonal stage's, behind its HPF.
+- **Change**: every design is turned into coefficients in `prepare()` (control
+  thread); a role, `learn_taste` or engine change ramps each section's SVF
+  coefficients over 20 ms per sample (a section that appears or leaves keeps
+  its poles and ramps only its output mix: a crossfade with the input). A
+  change asked mid-ramp waits for its end. No allocation, lock or log in
+  `process()`.
+- **Data**: `role_bass`'s 226 Hz +6 dB Q7 bell is `recording` (C3 rule:
+  Q >= 4 with |gain| >= 4 dB, the rule `tools/session-to-profile.py`
+  applies), not `generic`. Profile version unchanged: no session heard the
+  taste layer before this stage existed.
+- **Measured** (`test_native_finisher_modern_tonal_response`, periodic pink
+  noise, 1/3-octave bands, 48 kHz): every role, with and without the
+  recording entries, within +-0.5 dB of the analog curve of its sections
+  from 40 Hz to 16 kHz and +-1 dB outside; no cut band shows a boost.
+  `_switch`: role and recording-entry changes under a 200 Hz tone depart
+  from the 20 ms crossfade reference by less than -60 dBFS above 2 kHz,
+  where the same change without the ramp is over that bar. The figures and
+  the CPU bench are in the PR that carries this section.
+- **CPU gate re-measured at q128** (ADR-0011 section 4: p99.9 at 128
+  frames, 48 kHz, stereo; it wins over the plan's first "64 frames").
+  `bench_native_finisher_paths --roles 128`: the Track Finisher in Modern
+  with the role, recording entries on, plus the role's paths; 1000 warm-up
+  then 10000 blocks, Release, i7-11800H, load 0.83 before and 0.87 after (a
+  run ending at 1.06 was discarded); p99.9 in us, as mixed / eco: vocal lead
+  69.7 / 80.6, vocal backs 68.3 / 68.9, bass 179.3 / 123.7, guitar base
+  296.4 / 292.8, snare 120.0 / 117.2, kick 55.6, drum bus 93.0, guitar riff
+  55.8. So bass is `eco` (the cheapest variant that fits) and guitar base
+  stays `gated` (over even in eco); the rest are `on`. The data records
+  these as `bench_us` / `eco_us` and the 64-frame run (informative,
+  `q64_us` / `q64_eco_us`; bass 120.2 / 80.7, guitar base 187.9 / 138.1).
+  11.4's figures are superseded.
+- **Cut-band rail, measured**: rail 3 also measures the whole design across
+  each `cut` band (log grid, edges included) and scales the boosts that lift
+  it until it is at most 0 dB. On the shipped data it trims the drum bus's
+  99 Hz low shelf, which lifted the 28 Hz edge of its 20-28 Hz band by about
+  0.25 dB over its 30 Hz HPF.
+- **Target curve**: the profile's schema-1 `spectrum` is the core's
+  spectral target for the whole programme (what the adaptive corrector
+  steers toward), not an EQ curve for this stage, so the stage's response is
+  held to the analog curve of its own sections; a role "tonal curve" to
+  compare against does not exist in the data (follow-up if wanted).
+- **Not gated**: rail 2 counts boosts *centred* under 60 Hz, as 11.1 and
+  the validator do; a shelf or bell above 60 Hz spills below it (drum bus
+  low shelf 99 Hz, guitar riff 98 Hz bell). The test prints the largest band
+  under 60 Hz per role; whether rail 2 should be measured is a follow-up.
+
 ## 12. Glue on Master (Modern)
 
 Reserved for slice S4: one optional stage, the existing bus-compressor

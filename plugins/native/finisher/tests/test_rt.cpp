@@ -322,6 +322,30 @@ int test_nonfinite() {
     return 0;
 }
 
+// Modern with the roles' tonal stage (plan finisher.role_rack S2b): roles
+// and the recording taste entries switched while playing, non-finite input
+// inside a ramp. No allocation, finite output, the latency unmoved.
+int test_modern_tonal_roles() {
+    for (std::uint32_t ch : {2u, 1u}) {
+        auto p = fin::make_processor(fin::Variant::Track);
+        CHECK(p->prepare(kFs, kBlock, ch));
+        const std::uint32_t latency = p->latency();
+        p->set_param(kTrackEngine, 1.0f);
+        Chans x = programme(3.0, ch);
+        for (std::size_t i = 40000; i < 40200; ++i) x[0][i] = std::numeric_limits<float>::quiet_NaN();
+        const std::uint32_t roles = p->descriptor().params[kTrackRole].choice_count;
+        const Driven d = drive(*p, x, [&](std::size_t block, std::vector<ParamEvent>& ev) {
+            if (block % 40 == 0) ev.push_back({0, kTrackRole, static_cast<float>((block / 40) % roles)});
+            if (block % 55 == 0) ev.push_back({8, kTrackLearnTaste, static_cast<float>((block / 55) % 2)});
+        });
+        CHECK(d.allocations == 0);
+        for (const auto& c : d.y)
+            for (float s : c) CHECK(std::isfinite(s));
+        CHECK(p->latency() == latency);
+    }
+    return 0;
+}
+
 int test_latency() {
     auto live = make_finisher();
     CHECK(live->prepare(kFs, kBlock, 2));
@@ -425,6 +449,7 @@ int main() {
     r = r != 0 ? r : test_ceiling_meter_worst_case();
     r = r != 0 ? r : test_meter_split();
     r = r != 0 ? r : test_nonfinite();
+    r = r != 0 ? r : test_modern_tonal_roles();
     r = r != 0 ? r : test_latency();
     r = r != 0 ? r : test_descriptor(fin::Variant::Master);
     r = r != 0 ? r : test_descriptor(fin::Variant::Track);

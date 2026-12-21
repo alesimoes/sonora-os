@@ -32,10 +32,13 @@ bool parse_paths(Reader& r, const json::Value& v, std::vector<RolePath>& out) {
 }
 
 bool parse_cpu(Reader& r, const json::Value& v, SeedProfile& s) {
-    if (!v.is_object() || !r.only(v, {"mode", "bench_us", "eco_us"}, "cpu")) return false;
+    if (!v.is_object() || !r.only(v, {"mode", "bench_us", "eco_us", "q64_us", "q64_eco_us"}, "cpu")) return false;
     std::string mode;
     if (!r.text(v, "mode", mode) || !r.number(v, "bench_us", s.bench_us)) return false;
     if (v.find("eco_us") != nullptr && !r.number(v, "eco_us", s.eco_us)) return false;
+    // Secondary, informative: the same bench at 64 frames (the gate is q128).
+    if (v.find("q64_us") != nullptr && !r.number(v, "q64_us", s.q64_us)) return false;
+    if (v.find("q64_eco_us") != nullptr && !r.number(v, "q64_eco_us", s.q64_eco_us)) return false;
     if (mode == "on") s.mode = PathMode::On;
     else if (mode == "eco") s.mode = PathMode::Eco;
     else if (mode == "gated") s.mode = PathMode::Gated;

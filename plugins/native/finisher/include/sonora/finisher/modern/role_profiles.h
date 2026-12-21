@@ -11,8 +11,9 @@
 //   "cpu":     {"mode": "eco", "bench_us": 181.0, "eco_us": 115.0}
 //
 // `paths` name kinds of the catalogue (path_kinds.h). `cpu` is the ADR-0011
-// section 3.5 gate, from tests/bench_paths.cpp (class C: p99.9 <= 150 us,
-// Track Finisher + paths, 128 frames at 48 kHz, stereo):
+// section 3.5 gate, from tests/bench_paths.cpp --roles 128 (class C: p99.9
+// <= 150 us at q128, ADR-0011 section 4; Track Finisher + paths, 48 kHz,
+// stereo). Optional `q64_us` / `q64_eco_us`: the 64-frame run, informative:
 //   on     the paths as mixed fit the class;
 //   eco    only the eco variant fits (Neural Tube -> Saturator): the profile
 //          ships with its paths built eco, nothing more costly is reachable;
@@ -51,6 +52,9 @@ struct SeedProfile {
     PathMode mode = PathMode::On;
     double bench_us = 0.0;
     double eco_us = 0.0;  // 0 = not applicable
+    // The 64-frame figures, informative only (plan S2b); the gate reads the
+    // q128 ones above (ADR-0011 section 4).
+    double q64_us = 0.0, q64_eco_us = 0.0;
 };
 
 // The paths this profile runs: empty when gated; eco kinds when `eco`.

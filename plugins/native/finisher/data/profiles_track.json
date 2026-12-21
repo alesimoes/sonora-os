@@ -98,7 +98,7 @@
         ]
       },
       "paths": [{"kind": "voice_smash"}],
-      "cpu": {"mode": "on", "bench_us": 70}
+      "cpu": {"mode": "on", "bench_us": 69.7, "eco_us": 80.6, "q64_us": 55.0, "q64_eco_us": 57.2}
     },
     {
       "id": "role_vocal_backs",
@@ -121,7 +121,7 @@
         ]
       },
       "paths": [{"kind": "voice_smash"}],
-      "cpu": {"mode": "on", "bench_us": 70}
+      "cpu": {"mode": "on", "bench_us": 68.3, "eco_us": 68.9, "q64_us": 71.1, "q64_eco_us": 50.7}
     },
     {
       "id": "role_bass",
@@ -140,14 +140,14 @@
         "taste": [
           {"kind": "bell", "hz": 44, "gain_db": 12, "q": 2.5, "origin": "generic"},
           {"kind": "bell", "hz": 80, "gain_db": -1.2, "q": 3, "origin": "generic"},
-          {"kind": "bell", "hz": 226, "gain_db": 6, "q": 7, "origin": "generic"},
+          {"kind": "bell", "hz": 226, "gain_db": 6, "q": 7, "origin": "recording"},
           {"kind": "bell", "hz": 900, "gain_db": 6, "q": 1.5, "origin": "generic"},
           {"kind": "bell", "hz": 2500, "gain_db": -5, "q": 1.5, "origin": "generic"},
           {"kind": "bell", "hz": 223.8, "gain_db": 4, "q": 18, "origin": "recording"}
         ]
       },
       "paths": [{"kind": "bass_sub"}, {"kind": "bass_grit"}],
-      "cpu": {"mode": "gated", "bench_us": 181}
+      "cpu": {"mode": "eco", "bench_us": 179.3, "eco_us": 123.7, "q64_us": 120.2, "q64_eco_us": 80.7}
     },
     {
       "id": "role_guitar_base",
@@ -179,7 +179,7 @@
         ]
       },
       "paths": [{"kind": "guitar_sub"}, {"kind": "guitar_punch"}, {"kind": "guitar_presence"}, {"kind": "guitar_body"}],
-      "cpu": {"mode": "gated", "bench_us": 173}
+      "cpu": {"mode": "gated", "bench_us": 296.4, "eco_us": 292.8, "q64_us": 187.9, "q64_eco_us": 138.1}
     },
     {
       "id": "role_snare",
@@ -206,7 +206,7 @@
         ]
       },
       "paths": [{"kind": "snare_punch"}, {"kind": "snare_verb"}],
-      "cpu": {"mode": "on", "bench_us": 111}
+      "cpu": {"mode": "on", "bench_us": 120.0, "eco_us": 117.2, "q64_us": 79.2}
     },
     {
       "id": "role_kick",
@@ -234,7 +234,7 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.6, "q64_us": 47.1}
     },
     {
       "id": "role_drum_bus",
@@ -257,7 +257,7 @@
         ]
       },
       "paths": [{"kind": "drum_smash"}],
-      "cpu": {"mode": "on", "bench_us": 95}
+      "cpu": {"mode": "on", "bench_us": 93.0, "q64_us": 67.2}
     },
     {
       "id": "role_guitar_riff",
@@ -287,7 +287,7 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8, "q64_us": 47.4}
     }
   ]
 }

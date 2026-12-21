@@ -105,6 +105,11 @@ enum : std::uint32_t {
     kTrackLearnMid,
     kTrackLearnPresence,
     kTrackLearnAir,
+    // Appended by plan finisher.role_rack S2b (still state version 3), Track
+    // only, Modern's: the role's `recording` taste entries (C3). Off for a
+    // new instance and absent from a state; Learn, or a session saved with
+    // it on, turns it on. A switch crossfades over 20 ms.
+    kTrackLearnTaste,                 // toggle: the recording taste entries
     kTrackCount,
 };
 

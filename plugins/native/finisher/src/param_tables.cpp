@@ -108,6 +108,14 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {id, name, Unit::Decibel, Taper::Linear, -6.0f, 6.0f, 0.0f, 50.0f, true, false, false, "%+.1f dB", \
      nullptr, 0, 0.0f}
 
+// Plan finisher.role_rack S2b: the role's `recording` taste entries. Off by
+// default and when absent: they belong to the recording the role was
+// measured on, so only Learn (which writes it) or a session saved with it on
+// applies them. Not automatable: the bank crossfades a switch itself.
+#define FIN_LEARN_TASTE_PARAM \
+    {"learn_taste", "Recording taste", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, \
+     "%.0f", nullptr, 0, 0.0f}
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -144,6 +152,7 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_LEARN_PARAM("learn_mid", "Learn mid"),
     FIN_LEARN_PARAM("learn_pres", "Learn presence"),
     FIN_LEARN_PARAM("learn_air", "Learn air"),
+    FIN_LEARN_TASTE_PARAM,
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
@@ -180,6 +189,7 @@ const ParamHint kTrackHints[] = {
     {"learn_sub", "learn", Widget::Knob, nullptr}, {"learn_bass", "learn", Widget::Knob, nullptr},
     {"learn_lowmid", "learn", Widget::Knob, nullptr}, {"learn_mid", "learn", Widget::Knob, nullptr},
     {"learn_pres", "learn", Widget::Knob, nullptr}, {"learn_air", "learn", Widget::Knob, nullptr},
+    {"learn_taste", "target", Widget::Switch, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output
