@@ -198,6 +198,10 @@ int test_processor() {
     // Dense is a profile; glue changes it unless the profile is gated (its
     // CPU is unbenched: ADR-0011 3.5), then the stage is not built at all.
     CHECK(a != b);
+    // S8b: benched at q128 (p99.9, 48 kHz, quiet machine): tonal 287 us, with
+    // the glue 324 us: over class C (150 us), under class D (400 us). The
+    // plan's bar is 150 us, so Dense stays gated until it is faster.
+    CHECK(dense()->mode == m::PathMode::Gated && dense()->bench_us > 150.0);
     if (dense()->mode == m::PathMode::Gated) CHECK(b == c);
     else CHECK(b != c);
     // Classic ignores role and glue.

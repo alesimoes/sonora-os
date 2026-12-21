@@ -158,10 +158,12 @@ int test_cpu_gate() {
     CHECK(role_entry(2)->mode == m::PathMode::Eco && role_entry(3)->mode == m::PathMode::Gated);
     CHECK(role_entry(4)->mode == m::PathMode::On && role_entry(6)->mode == m::PathMode::On);
     // S2c: the new roles are tonal-only (no path to gate) except the vocal
-    // bus, whose smash path is unmeasured and so gated.
+    // bus (smash path). S8b: benched at q128 on a quiet machine, 48 kHz,
+    // 10000 blocks, p99.9, tonal stage included: 77.9 us as mixed, 78.1 eco
+    // (class C, 150 us) -> on.
     for (std::size_t i = 8; i < kRoles; ++i) {
         const bool bus = std::string(kRoleIds[i]) == "role_vocal_bus";
-        CHECK(role_entry(i)->mode == (bus ? m::PathMode::Gated : m::PathMode::On));
+        CHECK(role_entry(i)->mode == m::PathMode::On);
         CHECK(bus ? role_entry(i)->role_paths.size() == 1 : role_entry(i)->role_paths.empty());
     }
     return 0;
