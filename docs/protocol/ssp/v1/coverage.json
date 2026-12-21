@@ -871,6 +871,16 @@
       "tool": "engine.rate.switch"
     },
     {
+      "id": "finisher.learn",
+      "source": "command",
+      "tool": "finisher.learn"
+    },
+    {
+      "id": "finisher.status",
+      "source": "command",
+      "tool": "finisher.status"
+    },
+    {
       "id": "focus.commands",
       "source": "command",
       "tool": "ui.command"

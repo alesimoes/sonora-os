@@ -182,6 +182,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // api/stems.h's; progress and the end are Bounce events.
         {"mix.stems", CommandTarget::None,
          "Export stems: one file per track or per output in Bounced Files, offline", true},
+        // Protocol 128 (ADR-0356 section 15). The arguments and the status
+        // replies are api/finisher_control.h's; Learn is one atomic write.
+        {"finisher.status", CommandTarget::None,
+         "Read an AS Track Finisher's engine, role, Learn state, latency and per-path status", true},
+        {"finisher.learn", CommandTarget::None,
+         "Learn an AS Track Finisher Modern (or all of them) in one parameter write; revert=1 restores", true},
         // Protocol 56 (ADR-0051). The argument is api/render.h's: the track's
         // model id, and for Process Selection its range. The reply says only
         // whether the render started; progress and the end are Render events.
