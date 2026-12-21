@@ -252,7 +252,7 @@ private:
     }
     std::size_t path_profile() const noexcept { return modern_index(); }
     // 0..1: the glue stage's amount; only Modern, Master, role Dense.
-    float glue_amount() const noexcept {
+    float glue_amount() noexcept {
         if (!master() || !modern() || value(kMasterRole) < 0.5f) return 0.0f;
         return std::clamp(static_cast<float>(smoother(kMasterGlue).current()) * 0.01f, 0.0f, 1.0f);
     }
