@@ -258,7 +258,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     // file stays on disk (undoable, like insert.replace).
     "about.get", "plugin.file.get", "plugin.file.set",
     // Protocol 114: an A/B listen at matched loudness; the plan is not applied.
-    "mix.plan.ab",
+    "mix.plan.ab", "mix.render_subset",
     // Protocol 121: the unused-audio preview and the trash's listing.
     "session.unused.scan", "session.unused.page", "session.trash.list",
     "session.remove_unused_audio", "window.session_trash",
