@@ -87,7 +87,9 @@ public:
         modern_generic_ = static_cast<std::uint32_t>(finisher::modern::seed_generic_count(variant));
         build_tonal_designs();
         for (const auto& e : finisher::modern::seed_entries(variant))
-            if (e.glue.present && glue_spec_.stages.empty()) glue_spec_ = e.glue;
+            // A gated profile (unmeasured CPU, ADR-0011 3.5) builds no glue.
+            if (e.glue.present && e.mode != finisher::modern::PathMode::Gated && glue_spec_.stages.empty())
+                glue_spec_ = e.glue;
     }
 
     const UiHints* ui_hints() const noexcept override { return &finisher_tables::ui_hints(variant_); }

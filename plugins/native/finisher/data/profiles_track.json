@@ -292,7 +292,7 @@
     {
       "id": "role_toms",
       "name": {"en": "Toms", "pt": "Tons"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0, 0, 0, 0, 0, 0, 0, 0]},
       "band_hz": [65, 16000],
@@ -309,12 +309,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_hats",
       "name": {"en": "Hi-hat", "pt": "Chimbal"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0, 0, 0, 0, 0, 0, 0, 0]},
       "band_hz": [338.76, 14000],
@@ -331,12 +331,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_overheads",
       "name": {"en": "Overheads", "pt": "Overheads"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [-0.02, -0.071, -0.305, -2.858, 2.016, 0.391, 0.105, 0.02]},
       "band_hz": [68.67, 16000],
@@ -355,12 +355,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_keys",
       "name": {"en": "Keys", "pt": "Teclas"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0, 0, 0, 0, 0, 0, 0, 0]},
       "band_hz": [197.72, 6648.43],
@@ -376,12 +376,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_vocal_texture",
       "name": {"en": "Vocal texture", "pt": "Voz de textura"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0, 0.002, 0.006, 0.075, 0.667, 0, 0, 0]},
       "band_hz": [141.52, 5751.18],
@@ -401,12 +401,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_guitar_lead",
       "name": {"en": "Guitar lead", "pt": "Guitarra solo"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0, 0, 0, 0, 0, 0, 0, 0]},
       "band_hz": [108.56, 5033.91],
@@ -425,12 +425,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_guitar_clean",
       "name": {"en": "Guitar clean", "pt": "Guitarra limpa"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0, 0, 0, 0, 0, 0, 0, 0]},
       "band_hz": [182.66, 16000],
@@ -446,12 +446,12 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_guitar_bus",
       "name": {"en": "Guitar bus", "pt": "Bus de guitarras"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [0.596, 0.859, 2.033, 0.468, -2.961, -1.118, 0, 0]},
       "band_hz": [50, 9000],
@@ -475,7 +475,7 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     },
     {
       "id": "role_vocal_bus",
@@ -506,7 +506,7 @@
     {
       "id": "role_reverb_return",
       "name": {"en": "Reverb return", "pt": "Retorno de reverb"},
-      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve",
+      "source": "Ours: a starting shape drafted by tools/session-to-profile.py from the folded EQ chain of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md; plan finisher.role_rack C2, C3); the stacked moves are the taste layer, not this curve CPU: tonal-only, no path; the tonal bank is fixed-size, so the cost equals the measured tonal-only role_guitar_riff (p99.9 55.8 us at q128, 48 kHz stereo, S2b bench).",
       "version": 1,
       "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [-6, -3, 0, 0, -1, -2, -4, -8]},
       "band_hz": [180, 9000],
@@ -522,7 +522,7 @@
         ]
       },
       "paths": [],
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "on", "bench_us": 55.8}
     }
   ]
 }

@@ -90,6 +90,15 @@ int test_every_role_exists() {
     // Muted tracks are skipped, not mapped.
     const json::Value* skip = root.find("skip");
     CHECK(skip != nullptr && skip->find("muted") != nullptr && skip->find("muted")->is_bool());
+    // Skip patterns name words, never a role; the treated snare reaches snare.
+    const json::Value* pats = skip->find("patterns");
+    CHECK(pats != nullptr && pats->is_array() && !pats->items().empty());
+    for (const json::Value& pat : pats->items()) CHECK(pat.find("all_words") != nullptr && pat.find("role") == nullptr);
+    bool treated = false;
+    for (const auto& r : rules)
+        if (r.first == "snare")
+            for (const std::string& w : r.second) treated = treated || w == "tratada" || w == "treated";
+    CHECK(treated);
     const json::Value* master = root.find("master");
     CHECK(master != nullptr && master->find("profile") != nullptr);
     CHECK(has_role(fin::Variant::Master, master->find("profile")->text()));

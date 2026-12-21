@@ -192,7 +192,11 @@ int test_processor() {
     CHECK(none->latency() == on->latency() && off->latency() == on->latency());
     const Planar a = render(*none, x), b = render(*off, x), c = render(*on, x);
     CHECK(all_finite(a) && all_finite(b) && all_finite(c));
-    CHECK(a != b && b != c);  // dense is a profile; glue changes it
+    // Dense is a profile; glue changes it unless the profile is gated (its
+    // CPU is unbenched: ADR-0011 3.5), then the stage is not built at all.
+    CHECK(a != b);
+    if (dense()->mode == m::PathMode::Gated) CHECK(b == c);
+    else CHECK(b != c);
     // Classic ignores role and glue.
     auto ref = fin::make_processor(fin::Variant::Master);
     auto cl = make(1, 100, 0.0f);

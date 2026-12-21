@@ -95,7 +95,7 @@
           {"kind": "org.sonora.tape", "params": {"speed": 2, "eq": 1, "drive": -0.5, "output": -0.8, "bump": 40, "motion": 0, "quality": 3, "voicing": 1}},
           {"kind": "org.sonora.mixbus", "params": {"ratio": 1, "knee": 0, "attack": 0.3, "release": 50, "auto_release": 0, "sc_hpf_on": 1, "sc_hpf_freq": 120, "makeup": 0.93, "mix": 60, "width": 100, "quality": 3, "colour": 34.32, "sag": 50.29}}
         ]},
-      "cpu": {"mode": "on", "bench_us": 0}
+      "cpu": {"mode": "gated", "bench_us": 0}
     }
   ]
 }

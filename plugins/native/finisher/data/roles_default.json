@@ -23,7 +23,7 @@
     {"role": "vocal_bus", "words": ["vocals", "vocal bus", "vozes"]},
     {"role": "reverb_return", "words": ["room", "reverb", "sala"]}
   ],
-  "skip": {"muted": true, "note": "a muted track (a spare take, an unused double) is never imported and needs no role"},
+  "skip": {"muted": true, "patterns": [{"all_words": ["guit", "dup1"]}, {"all_words": ["gtr", "dup1"]}], "note": "a muted track (a spare take, an unused double) is never imported and needs no role; a duplicate-suffixed guitar track (dup1) is skipped by default, while a kick or snare layer with the same suffix is kept"},
   "master": {"role": "mix_bus", "profile": "dense"},
   "aliases": {
     "snare_layer": "snare",
