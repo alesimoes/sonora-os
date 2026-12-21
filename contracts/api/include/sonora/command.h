@@ -188,6 +188,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
          "Read an AS Track Finisher's engine, role, Learn state, latency and per-path status", true},
         {"finisher.learn", CommandTarget::None,
          "Learn an AS Track Finisher Modern (or all of them) in one parameter write; revert=1 restores", true},
+        // Plan finisher.role_rack G1, no protocol bump: the argument is
+        // api/subset_render.h's; progress and the end are Bounce events.
+        {"mix.render_subset", CommandTarget::None,
+         "Render chosen strips, or one strip with its sends, offline to a file in Bounced Files", true},
         // Protocol 56 (ADR-0051). The argument is api/render.h's: the track's
         // model id, and for Process Selection its range. The reply says only
         // whether the render started; progress and the end are Render events.

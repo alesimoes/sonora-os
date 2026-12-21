@@ -109,7 +109,8 @@ Checks, in order (`check_agent_command`):
    (currently `session.save`->`app.save`, `session.save_as`->`app.save_as`,
    `bounce.mix`->`mix.bounce`, `session.import`->`session.import_audio`,
    `source.import_file`->`session.import_audio`,
-   `sync.tracks`->`edit.sync_tracks`); `ui.command` runs any
+   `sync.tracks`->`edit.sync_tracks`, `render.subset` and `render.solo`->
+   `mix.render_subset`); `ui.command` runs any
    `kAgentUiCommands` id. Otherwise `kAgentPolicy`.
 4. While recording: only `transport.stop` (`kAgentStopCommand`) runs; anything
    else refuses `kAgentRecording`.

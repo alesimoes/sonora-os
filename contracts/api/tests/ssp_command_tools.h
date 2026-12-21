@@ -68,6 +68,7 @@ inline constexpr Alias kCommandAliases[] = {
     {"agent.rollback", "agent.rollback"},
     {"agent.read", "session.read"},
     {"agent.measure", "measure.render"},
+    {"mix.render_subset", "render.subset"},
     {"mix.plan.propose", "plan.propose"},
     // Slice T3a: typed transport tools (x-ssp-kind "transport"), whose
     // fields the server turns into the argument text and checks first.
