@@ -76,6 +76,10 @@ enum : std::uint32_t {
     // Default Classic, so a session or state without it keeps its sound;
     // Modern is set explicitly (new inserts: slice S1).
     kMasterEngine,          // choice: Classic, Modern
+    // Appended by plan finisher.role_rack S8 (still state version 3), the
+    // Modern Master only: the `dense` mix-bus profile and its glue stage.
+    kMasterRole,            // choice: None, Dense
+    kMasterGlue,            // percent: the glue stage (default 100, absent 0)
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
     kTrackLowCut,                     // Track only: the same `low_cut`

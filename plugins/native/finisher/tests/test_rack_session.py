@@ -72,7 +72,7 @@ def make_data(d):
     os.makedirs(d)
     ids = ["role_kick", "role_snare", "role_vocal_lead", "role_drum_bus", "role_guitar_bus", "role_vocal_bus"]
     json.dump({"profiles": [{"id": i} for i in ids]}, open(os.path.join(d, "profiles_track.json"), "w"))
-    json.dump({"profiles": [{"id": "balanced"}, {"id": "dense"}]}, open(os.path.join(d, "profiles_master.json"), "w"))
+    json.dump({"profiles": [{"id": "balanced"}, {"id": "dense", "modern": {}}]}, open(os.path.join(d, "profiles_master.json"), "w"))
 
 
 def sha(path):
@@ -110,7 +110,8 @@ with tempfile.TemporaryDirectory() as tmp:
     p = {x["key"]: x["value"] for x in s["tracks"][0]["inserts"][0]["params"]}
     check(p == {"engine": 1.0, "role": 1.0, "learn_taste": 0.0}, "Modern, role index, learn_taste off: %r" % p)
     master = [i for b in s["buses"] if b["name"] == "Main" for i in b["inserts"]]
-    check(len(master) == 1 and {x["key"]: x["value"] for x in master[0]["params"]}["profile"] == 1.0, "Main Finisher dense")
+    check(len(master) == 1 and {x["key"]: x["value"] for x in master[0]["params"]}.get("role") == 1.0
+          and "profile" not in {x["key"] for x in master[0]["params"]}, "Main Finisher role Dense, profile left at its default")
     check(s["tracks"][0]["gain_db"] == 0.0 and s["tracks"][0]["pan"] == -0.5, "static fader zeroed, pan from the backup")
     check([a["param"] for a in s["tracks"][0]["automation"]] == ["volume"], "only volume lanes copied")
     check("filters" not in s["tracks"][0], "backup strip filters not carried")
@@ -195,6 +196,19 @@ with tempfile.TemporaryDirectory() as tmp:
         return [r for p, r in rules if re.fullmatch(p, n, re.I)][:1]
     check(rule("Guit L 2") == ["skip"] and rule("Baixo M") == ["skip"] and rule("CX.Tratada") == ["snare"]
           and rule("BaixoL") == ["bass"], "skip rules for the second bass and muted guitars; the treated snare is kept")
+
+    check(rule("Guit L.dup1") == ["skip"] and rule("BMB.dup1") == ["kick"], "dup1 guitars skipped, a kick dup kept")
+    # Every role the rules emit exists in the real profile data once aliases
+    # are resolved through roles_default.json (a rule naming an alias or a
+    # role without a profile made the builder stop with a RackError).
+    real = os.path.join(os.path.dirname(build_tool), "..", "plugins", "native", "finisher", "data")
+    track_ids = {p["id"][5:] for p in json.load(open(os.path.join(real, "profiles_track.json")))["profiles"]
+                 if p["id"].startswith("role_")}
+    alias = json.load(open(os.path.join(real, "roles_default.json")))["aliases"]
+    emitted = {r for _, r in rules if r != "skip"}
+    check(all(alias.get(r, r) in track_ids for r in emitted), "every emitted role exists: %r" %
+          sorted(r for r in emitted if alias.get(r, r) not in track_ids))
+    check(not (set(alias) & track_ids), "an alias is never a role of its own")
 
     # Acceptance script: prints, writes only on request, never overwrites.
     rep = os.path.join(tmp, "report.md")

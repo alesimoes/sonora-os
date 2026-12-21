@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "sonora/finisher/modern/glue.h"
 #include "sonora/finisher/modern/path_kinds.h"
 #include "sonora/finisher/modern/profile_schema2.h"
 #include "sonora/finisher/profile.h"
@@ -44,6 +45,7 @@ struct RolePath {
 };
 
 struct SeedProfile {
+    GlueSpec glue;  // the Master's glue stage (glue.h); not present = none
     Profile profile;
     bool role = false;  // carries a `modern` block
     int version = 1;

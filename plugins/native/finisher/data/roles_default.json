@@ -1,0 +1,33 @@
+{
+  "schema": 1,
+  "note": "Default track-name to role map for the role rack (plan finisher.role_rack, section 0 item 5): generic instrument words in English and Portuguese, matched case-insensitively and accent-folded as whole words of a track name (digits and punctuation split words). Role ids are the profile ids without the role_ prefix (data/profiles_track.json). A name no rule matches is never guessed: the builder stops and asks for roles.json. Names that belong to one recording go in that session's roles.json, never here.",
+  "rules": [
+    {"role": "snare", "words": ["snare", "caixa", "treated", "tratada"]},
+    {"role": "kick", "words": ["kick", "bumbo", "bombo"]},
+    {"role": "toms", "words": ["tom", "toms", "tons"]},
+    {"role": "hats", "words": ["hat", "hats", "hihat", "chimbal"]},
+    {"role": "overheads", "words": ["overhead", "overheads"]},
+    {"role": "bass", "words": ["bass", "baixo"]},
+    {"role": "guitar_base", "words": ["rhythm", "base"]},
+    {"role": "guitar_riff", "words": ["riff", "rif"]},
+    {"role": "guitar_lead", "words": ["solo", "lead guitar"]},
+    {"role": "guitar_clean", "words": ["clean", "limpa"]},
+    {"role": "vocal_lead", "words": ["vocal", "voz", "voice", "lead vox"]},
+    {"role": "vocal_backs", "words": ["backing", "harmony", "harm", "harmonia", "backs"]},
+    {"role": "vocal_texture", "words": ["texture", "textura"]},
+    {"role": "keys", "words": ["keys", "keyboard", "piano", "teclado", "teclas"]}
+  ],
+  "bus_roles": [
+    {"role": "drum_bus", "words": ["drums", "drum bus", "bateria"]},
+    {"role": "guitar_bus", "words": ["guitars", "guitar bus", "guitarras"]},
+    {"role": "vocal_bus", "words": ["vocals", "vocal bus", "vozes"]},
+    {"role": "reverb_return", "words": ["room", "reverb", "sala"]}
+  ],
+  "skip": {"muted": true, "patterns": [{"all_words": ["guit", "dup1"]}, {"all_words": ["gtr", "dup1"]}], "note": "a muted track (a spare take, an unused double) is never imported and needs no role; a duplicate-suffixed guitar track (dup1) is skipped by default, while a kick or snare layer with the same suffix is kept"},
+  "master": {"role": "mix_bus", "profile": "dense"},
+  "aliases": {
+    "snare_layer": "snare",
+    "guitar_double": "guitar_riff",
+    "vocal_harmony": "vocal_backs"
+  }
+}

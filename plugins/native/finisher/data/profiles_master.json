@@ -67,6 +67,35 @@
       "tonal": 0.8,
       "air_max_db": 3,
       "dynamics": {"threshold_db": 5, "ratio": 3.0, "attack_ms": 30, "release_ms": 220, "max_gr_db": 4}
+    },
+    {
+      "id": "dense",
+      "name": {"en": "Dense", "pt": "Denso"},
+      "source": "Ours: the balanced shape moved by the net curve of the five stacked EQs of one hand-made mix bus, folded by tools/session-to-profile.py (plan finisher.role_rack C2, S8; brain/research/2026-12-20-role-profiles-from-the-mix.md); the glue stage is the existing tape and bus-compressor kernels, a starting shape to check by listening",
+      "version": 1,
+      "spectrum": {"hz": [40, 60, 80, 100, 250, 1000, 2000, 4000, 8000, 16000], "db": [-14, -5, -1, -0.09, -1.45, -2.63, -1.26, -0.67, -4.59, -11.16]},
+      "side": {"hz": [30, 120, 300, 1000, 4000, 12000], "db": [-30, -20, -14, -12, -10, -9]},
+      "band_hz": [40, 16000],
+      "tonal": 0.8,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 6, "ratio": 2, "attack_ms": 30, "release_ms": 250, "max_gr_db": 3},
+      "modern": {
+        "low_boost_max_db": 12.73,
+        "hpf_hz": 20,
+        "cut": [],
+        "taste": [
+          {"kind": "bell", "hz": 42.207, "gain_db": 7.2, "q": 2.5, "origin": "generic"},
+          {"kind": "bell", "hz": 10159, "gain_db": -4.8, "q": 2, "origin": "generic"},
+          {"kind": "bell", "hz": 79, "gain_db": -3.9, "q": 4, "origin": "generic"},
+          {"kind": "bell", "hz": 1008, "gain_db": -3.8, "q": 2.2, "origin": "generic"}
+        ]
+      },
+      "paths": [],
+      "glue": {"threshold_rel_db": 4, "stages": [
+          {"kind": "org.sonora.tape", "params": {"speed": 2, "eq": 1, "drive": -0.5, "output": -0.8, "bump": 40, "motion": 0, "quality": 3, "voicing": 1}},
+          {"kind": "org.sonora.mixbus", "params": {"ratio": 1, "knee": 0, "attack": 0.3, "release": 50, "auto_release": 0, "sc_hpf_on": 1, "sc_hpf_freq": 120, "makeup": 0.93, "mix": 60, "width": 100, "quality": 3, "colour": 34.32, "sag": 50.29}}
+        ]},
+      "cpu": {"mode": "gated", "bench_us": 0}
     }
   ]
 }

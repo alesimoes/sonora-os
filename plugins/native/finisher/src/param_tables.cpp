@@ -21,8 +21,14 @@ const char* const kEngineChoices[] = {"Classic", "Modern"};
 // The `role` choices (Track, Modern): "None" and then the role profiles in
 // the order of data/profiles_track.json (test_native_finisher_roles checks
 // both against the data). Appended only; a saved session stores the index.
-const char* const kRoleChoices[] = {"None",       "Vocal lead", "Vocal backs", "Bass",       "Guitar base",
-                                    "Snare",      "Kick",       "Drum bus",    "Guitar riff"};
+const char* const kRoleChoices[] = {"None",       "Vocal lead", "Vocal backs", "Bass",          "Guitar base",
+                                    "Snare",      "Kick",       "Drum bus",    "Guitar riff",   "Toms",
+                                    "Hi-hat",     "Overheads",  "Keys",        "Vocal texture", "Guitar lead",
+                                    "Guitar clean", "Guitar bus", "Vocal bus",   "Reverb return"};
+constexpr std::uint32_t kRoleChoiceCount = sizeof(kRoleChoices) / sizeof(kRoleChoices[0]);
+// The Master's `role` (plan finisher.role_rack S8): None is the `profile`
+// choice alone, Dense is the mix-bus profile of the Modern seed.
+const char* const kMasterRoleChoices[] = {"None", "Dense"};
 
 // The `profile` choices. The names are the data files' English names and
 // the ids below are their ids, in the files' order: the choice index is the
@@ -95,8 +101,19 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
 // is default on for a new instance and off for a state that predates it;
 // not automatable either: the bank fades the paths over 50 ms itself.
 #define FIN_ROLE_PARAM \
-    {"role", "Role", Unit::Choice, Taper::Stepped, 0.0f, 8.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
-     kRoleChoices, 9, 0.0f}
+    {"role", "Role", Unit::Choice, Taper::Stepped, 0.0f, static_cast<float>(kRoleChoiceCount - 1), 0.0f, 0.0f, \
+     false, false, false, "%.0f", kRoleChoices, kRoleChoiceCount, 0.0f}
+// Plan finisher.role_rack S8, Master only, Modern's: `role` Dense picks the
+// mix-bus profile; `glue` scales its glue stage (tape and bus compressor,
+// glue.h), 100 % as the profile has it, 0 % = off. Absent = None / 0: a
+// state that predates them sounds as it did. Neither is automatable: the
+// stage crossfades a change itself.
+#define FIN_MASTER_ROLE_PARAM \
+    {"role", "Role", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
+     kMasterRoleChoices, 2, 0.0f}
+#define FIN_GLUE_PARAM \
+    {"glue", "Glue", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 50.0f, true, false, false, "%.0f %%", \
+     nullptr, 0, 0.0f}
 #define FIN_PATHS_ON_PARAM \
     {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
      nullptr, 0, 0.0f}
@@ -133,6 +150,8 @@ const ParamInfo kMasterParams[kMasterCount] = {
      false, "%.1f dBTP", nullptr, 0, std::numeric_limits<float>::quiet_NaN(), "ceiling"},
     FIN_LOW_CUT_PARAMS,
     FIN_ENGINE_PARAM,
+    FIN_MASTER_ROLE_PARAM,
+    FIN_GLUE_PARAM,
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
@@ -171,7 +190,8 @@ const ParamHint kMasterHints[] = {
     {"low_cut", "balance", Widget::Switch, nullptr}, {"low_cut_hz", "balance", Widget::Knob, nullptr},
     {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
     {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
-    {"engine", "target", Widget::Choice, nullptr},
+    {"engine", "target", Widget::Choice, nullptr},  {"role", "target", Widget::Choice, nullptr},
+    {"glue", "dynamics", Widget::Knob, nullptr},
 };
 
 const ParamHint kTrackHints[] = {

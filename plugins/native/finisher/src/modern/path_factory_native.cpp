@@ -8,10 +8,12 @@
 #include "sonora/native/deesser.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/gate.h"
+#include "sonora/native/mixbus.h"
 #include "sonora/native/multiband.h"
 #include "sonora/native/reverb.h"
 #include "sonora/native/saturator.h"
 #include "sonora/native/stereo_lock.h"
+#include "sonora/native/tape.h"
 #include "sonora/native/transient.h"
 #include "sonora/native/tubeneural.h"
 #include "sonora/native/utility.h"
@@ -31,7 +33,7 @@ std::unique_ptr<native::Processor> make_tube() { return native::make_tubeneural(
 
 // The kernels plan A lists for the paths. Ids are the plug-ins' own
 // descriptor ids, so a profile names a stage exactly as a session does.
-const std::array<Entry, 12> kKernels = {{
+const std::array<Entry, 14> kKernels = {{
     {"org.sonora.compressor", &native::make_compressor},
     {"org.sonora.eq", &native::make_eq},
     {"org.sonora.saturator", &native::make_saturator},
@@ -44,6 +46,9 @@ const std::array<Entry, 12> kKernels = {{
     {"org.sonora.multiband", &native::make_multiband},
     {"org.sonora.utility", &native::make_utility},
     {"org.sonora.tubeneural", &make_tube},
+    // The Master's glue stage (glue.h).
+    {"org.sonora.tape", &native::make_tape},
+    {"org.sonora.mixbus", &native::make_mixbus},
 }};
 
 class NativePathFactory final : public PathFactory {

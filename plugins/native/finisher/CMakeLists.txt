@@ -59,9 +59,10 @@ add_library(sonora_native_finisher_paths STATIC
   src/modern/path_runner.cpp
   src/modern/path_bank.cpp
   src/modern/macros.cpp
-  src/modern/path_kinds.cpp)
+  src/modern/path_kinds.cpp
+  src/modern/glue.cpp)
 target_include_directories(sonora_native_finisher_paths PUBLIC include)
-target_link_libraries(sonora_native_finisher_paths PUBLIC sonora_native_sdk sonora_dsp)
+target_link_libraries(sonora_native_finisher_paths PUBLIC sonora_native_sdk sonora_dsp sonora_json)
 
 # Learn (plan finisher.role_rack S3): the bias resolve and the parameter
 # writes, neutral and report-free (plugins/analyze reduces a report to its
@@ -87,7 +88,8 @@ target_link_libraries(sonora_native_finisher_paths_native
   PUBLIC sonora_native_finisher_paths
   PRIVATE sonora_native_compressor sonora_native_eq sonora_native_saturator sonora_native_transient
           sonora_native_gate sonora_native_deesser sonora_native_reverb sonora_native_bass_mono
-          sonora_native_stereo_lock sonora_native_multiband sonora_native_utility sonora_native_tubeneural)
+          sonora_native_stereo_lock sonora_native_multiband sonora_native_utility sonora_native_tubeneural
+          sonora_native_tape sonora_native_mixbus)
 
 # Both variants' processor class and tables. The file slot and the level
 # match are Tonal Trim's.
@@ -254,6 +256,24 @@ foreach(_t modern_tonal_response modern_tonal_switch)
   target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
   add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
 endforeach()
+
+# The default track-name to role map (data/roles_default.json) against the
+# seed: every role it names exists, every role has a way in (plan S2c, G4).
+add_executable(test_native_finisher_role_map tests/test_role_map.cpp)
+target_include_directories(test_native_finisher_role_map PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_role_map PRIVATE sonora_native_finisher)
+target_compile_definitions(test_native_finisher_role_map PRIVATE
+  FINISHER_DATA_DIR="${CMAKE_CURRENT_SOURCE_DIR}/data")
+add_test(NAME native_finisher_role_map COMMAND test_native_finisher_role_map)
+
+# The Master's glue stage and `dense` profile (plan S8): off = identical,
+# zero latency, no click on a change, aliasing, Classic untouched.
+add_executable(test_native_finisher_glue tests/test_glue.cpp)
+target_include_directories(test_native_finisher_glue PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_glue PRIVATE sonora_native_finisher)
+target_compile_definitions(test_native_finisher_glue PRIVATE
+  FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+add_test(NAME native_finisher_glue COMMAND test_native_finisher_glue)
 
 # tools/session-to-profile.py on a small synthetic session (the owner's
 # session is never copied into the repository). Python is optional: the

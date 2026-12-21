@@ -39,7 +39,7 @@ REVERB = ("urn:sonora:native:reverb", "AS Reverb")
 BUS_ROLE = {"drums": ("Drum Bus", "drum_bus"), "guitars": ("Guitar Bus", "guitar_bus"),
             "vocals": ("Vocal Bus", "vocal_bus")}
 GROUP_OF = {"kick": "drums", "snare": "drums", "toms": "drums", "hats": "drums", "overheads": "drums",
-            "guitar_base": "guitars", "guitar_double": "guitars", "guitar_lead": "guitars",
+            "guitar_base": "guitars", "guitar_riff": "guitars", "guitar_lead": "guitars",
             "guitar_clean": "guitars", "vocal_lead": "vocals", "vocal_backs": "vocals",
             "vocal_texture": "vocals"}
 # The recipes' room send per strip or bus (catalogue C); a role absent here sends nothing.
@@ -74,6 +74,7 @@ def choice_index(path, wanted, prefix=""):
 
 class Indexes:
     def __init__(self, data_dir):
+        self.data_dir = data_dir
         self.track = os.path.join(data_dir, "profiles_track.json")
         self.master = os.path.join(data_dir, "profiles_master.json")
 
@@ -82,6 +83,22 @@ class Indexes:
 
     def master_profile(self, name):
         return choice_index(self.master, name)
+
+    def master_role(self, name):
+        """The Master's `role` choice (0 = None): 1 + the position among the
+        master file's role profiles (those with a `modern` block), the same
+        append-only rule as the Track's; `profile` stays the generic default."""
+        ps = [p for p in load_json(self.master)["profiles"] if "modern" in p]
+        ids = [p["id"] for p in ps]
+        if name not in ids:
+            raise RackError("master role '%s' is not in %s (the slice that adds it is not merged)" % (name, self.master))
+        return ids.index(name) + 1
+
+    def aliases(self):
+        """role_alias -> role id, from roles_default.json next to the data
+        (absent file: none)."""
+        path = os.path.join(self.data_dir, "roles_default.json")
+        return load_json(path).get("aliases", {}) if os.path.exists(path) else {}
 
 
 def default_roles(names):
@@ -100,7 +117,9 @@ def resolve_roles(strips, roles_path, indexes):
     names = [t["name"] for t in strips]
     generated = not (roles_path and os.path.exists(roles_path))
     given = default_roles(names) if generated else load_json(roles_path)
-    return {n: given.get(n) for n in names}, generated
+    alias = indexes.aliases()
+    # An alias is a name for a role, never a role of its own (roles_default.json).
+    return {n: alias.get(given.get(n), given.get(n)) for n in names}, generated
 
 
 def validate_roles(roles, indexes):
@@ -213,7 +232,7 @@ def strip_copy(t):
 
 def assemble(doc, strips, roles, indexes, out_name, digest, gain_zero):
     ids = Ids(max(_all_ids(doc)))
-    master_idx = indexes.master_profile("dense")
+    master_role = indexes.master_role("dense")
     used_groups = sorted({GROUP_OF[roles[t["name"]]] for t in strips if roles[t["name"]] in GROUP_OF})
     main_id = ids.next()
     sala_id = ids.next()
@@ -235,7 +254,8 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain_zero):
         group_bus[g] = gid
         buses.append(b)
     master_ins = finisher_insert(ids, FIN_MASTER, False,
-                                 [{"key": "engine", "value": 1.0}, {"key": "profile", "value": float(master_idx)}])
+                                 [{"key": "engine", "value": 1.0}, {"key": "role", "value": float(master_role)},
+                                  {"key": "glue", "value": 100.0}])
     main = {"id": main_id, "name": "Main", "gain_db": 0.0, "pan": 0.0, "mute": False, "solo": False,
             "automation_mode": "read", "output": 0, "sends": [], "automation": [], "inserts": [master_ins]}
     tracks, sources = [], {}
