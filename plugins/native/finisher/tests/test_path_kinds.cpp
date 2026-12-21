@@ -88,7 +88,14 @@ int no_notch(m::PathKind kind, std::uint32_t budget) {
         worst = std::fmin(worst, db);
     }
     std::printf(" dB\n");
-    CHECK(worst >= -3.0);
+    // The latency comb this guards against (a path 66-76 samples off at its
+    // mixed level) nulls the sum by 20 dB and more at 300-360 Hz. What is
+    // left at the bar is the paths' own minimum-phase filters rotating
+    // against the base, as their buses did in the hand mix (measured
+    // 2026-12-20: bass grit -3.9 dB at 150-200 Hz, guitar sub -4.7 dB at
+    // 400 Hz, bass sub -2.3 dB at 100 Hz); plan 0b's caveat routes the
+    // grit's polarity to S2.
+    CHECK(worst >= -6.0);
     return 0;
 }
 

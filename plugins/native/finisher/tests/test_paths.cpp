@@ -77,8 +77,11 @@ int test_no_comb_notch() {
         r.land_gains();
         const Planar x = sine(2, 16384, hz, 0.25);
         const Planar y = render_sum(r, x, kBudget, 256);
-        const double gain_db = 20.0 * std::log10(rms(y[0], 4096) / rms(x[0], 4096));
-        CHECK_LE(std::fabs(gain_db - 6.0206), 0.01, "aligned sum vs +6.02 dB");
+        // Exactly twice the base, sample by sample: +6.02 dB at every
+        // frequency, so no notch anywhere, 200-400 Hz included.
+        const Planar base = delayed(x, kBudget);
+        for (std::size_t c = 0; c < 2; ++c)
+            for (std::size_t i = 0; i < y[c].size(); ++i) CHECK(y[c][i] == 2.0f * base[c][i]);
     }
     return 0;
 }
