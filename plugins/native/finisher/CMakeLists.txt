@@ -44,9 +44,13 @@ add_library(sonora_native_finisher_data STATIC
   ${CMAKE_CURRENT_BINARY_DIR}/embedded_data.cpp
   src/modern/seed.cpp
   ${CMAKE_CURRENT_BINARY_DIR}/seed_data.cpp
-  src/modern/profile_schema2.cpp)
+  src/modern/profile_schema2.cpp
+  src/modern/role_profiles.cpp)
 target_include_directories(sonora_native_finisher_data PUBLIC include PRIVATE src)
-target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_json)
+# The role profiles name path kinds (path_kinds.h), which live in _paths; the
+# directory defines it below, CMake resolves the name at generation.
+target_link_libraries(sonora_native_finisher_data PUBLIC sonora_native_finisher_core sonora_native_finisher_paths
+                      sonora_json)
 
 # The Modern parallel paths (ADR-0356 section 11; plan finisher.role_rack
 # S1): the runner, the per-profile bank, the macros and the catalogue of
@@ -201,6 +205,28 @@ add_executable(test_native_finisher_path_kinds tests/test_path_kinds.cpp)
 target_include_directories(test_native_finisher_path_kinds PRIVATE ${_finisher_test_includes})
 target_link_libraries(test_native_finisher_path_kinds PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_path_kinds COMMAND test_native_finisher_path_kinds)
+
+# The first role profiles (plan finisher.role_rack S2): the seed's order and
+# the `role` choice, the schema-2 and sub-60 Hz rules per role, the CPU gate
+# (on / eco / gated), prepare() for every role, and Classic never seeing any
+# of it.
+add_executable(test_native_finisher_roles tests/test_roles.cpp)
+target_include_directories(test_native_finisher_roles PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_roles PRIVATE sonora_native_finisher)
+target_compile_definitions(test_native_finisher_roles PRIVATE
+  FINISHER_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
+add_test(NAME native_finisher_roles COMMAND test_native_finisher_roles)
+
+# tools/session-to-profile.py on a small synthetic session (the owner's
+# session is never copied into the repository). Python is optional: the
+# Portable job without it skips the test, it is not a build requirement.
+find_package(Python3 QUIET COMPONENTS Interpreter)
+if(Python3_Interpreter_FOUND)
+  add_test(NAME native_finisher_session_to_profile
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_session_to_profile.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/session-to-profile.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/synthetic_session.json)
+endif()
 
 # The paths' CPU per kind (ADR-0011 3.5), a tool like the core's bench.
 add_executable(bench_native_finisher_paths tests/bench_paths.cpp)

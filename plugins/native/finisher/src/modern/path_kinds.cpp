@@ -12,7 +12,11 @@
 //     exceed the base's latency without moving Classic's (path_runner.h).
 //     The sum with the base is checked for a notch at 50-400 Hz instead;
 //   - the guitar sub's narrow EQ moves are the profile's taste layer
-//     (path_kinds.h), not the kind's.
+//     (path_kinds.h), not the kind's, and its band ends at 150 Hz (below).
+// Minimum phase stays for the multiband stages of bass_sub and
+// guitar_presence too (ADR-0356 section 11.3): both are band-limited or
+// stay inside the budget, and the summed result with the dry path is
+// measured at 50-400 Hz by test_native_finisher_path_kinds.
 #include "sonora/finisher/modern/path_kinds.h"
 
 #include <algorithm>
@@ -66,14 +70,26 @@ PathSpec bass_sub() {
 }
 
 // Gtr Sub: the guitar base's only low end (+9 dB at 20-60 Hz measured).
+// Band-limited to 20-150 Hz BY CONSTRUCTION (owner finding, 2026-12-20,
+// brain/research/2026-12-20-gtr-sub-delay.md): the hand mix's bus carried
+// 150-800 Hz through a minimum-phase EQ whose group delay (186 samples at
+// 100 Hz, 21 at 420 Hz) made it cancel part of the dry guitar (-1.0 to
+// -1.4 dB at 300-420 Hz, 2-5 dB more mono loss at 159-317 Hz). The AS EQ's
+// low-pass starts at 1 kHz, so the limit is two cascaded Linkwitz-Riley
+// 4th-order low-passes (the multiband kernel's band 1 soloed, x1 130 Hz):
+// 48 dB/oct, -33 dB at 200 Hz, -52 dB at 400 Hz (Linkwitz, 1976). The
+// saturator comes first so the harmonics it makes land in the stop band;
+// the 124.75 Hz bell and the low shelf are inside the band. The narrow
+// moves of the hand EQ (364 Hz Q18 +9.3, 589 Hz Q7.4 +10.6, 527 Hz -19)
+// are the profile's taste layer, not the kind's.
 PathSpec guitar_sub() {
     return path(PathKind::GuitarSub, 1.9, Macro::Body, Priority::Essential,
                 {stage(kSaturator, {{"drive", 7.0f}}),
+                 stage(kMultiband, {{"x1", 130.0f}, {"b1_solo", 1.0f}, {"b1_ratio", 1.0f}, {"b1_makeup", 0.0f}, {"phase", 0.0f}}),
+                 stage(kMultiband, {{"x1", 130.0f}, {"b1_solo", 1.0f}, {"b1_ratio", 1.0f}, {"b1_makeup", 0.0f}, {"phase", 0.0f}}),
                  stage(kEq, {{"low_shelf_gain", 5.58f}, {"low_shelf_freq", 94.48f}, {"bell1_freq", 124.75f},
-                             {"bell1_gain", 8.34f}, {"bell1_q", 0.75f}, {"lpf_on", 1.0f}, {"lpf_freq", 1000.0f},
-                             {"lpf_slope", 5.0f}, {"hpf_on", 1.0f}, {"hpf_slope", 0.0f}, {"hpf_freq", 81.24f},
-                             {"high_shelf_freq", 1000.0f}, {"high_shelf_gain", -24.0f},
-                             {"bell3_freq", 161.58f}, {"bell3_gain", -3.82f}}),
+                             {"bell1_gain", 8.34f}, {"bell1_q", 0.75f}, {"hpf_on", 1.0f}, {"hpf_slope", 0.0f},
+                             {"hpf_freq", 81.24f}, {"bell3_freq", 161.58f}, {"bell3_gain", -3.82f}}),
                  stage(kCompressor, {{"threshold", -21.23f}, {"attack", 0.91f}, {"release", 121.54f},
                                      {"makeup", 4.07f}, {"ratio", 4.36f}, {"knee", 12.36f},
                                      {"sc_hpf_freq", 57.85f}}),

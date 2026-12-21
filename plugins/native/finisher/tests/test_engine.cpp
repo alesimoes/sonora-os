@@ -56,8 +56,8 @@ int test_descriptor(fin::Variant v) {
     auto p = fin::make_processor(v);
     const auto& d = p->descriptor();
     const std::uint32_t e = engine_of(v);
-    // The Track's macros (plan finisher.role_rack S1) follow the engine.
-    CHECK(d.state_version == 3 && (v == fin::Variant::Track ? kTrackSpace : e) + 1 == d.param_count);
+    // The Track's macros (S1), role and paths_on (S2) follow the engine.
+    CHECK(d.state_version == 3 && (v == fin::Variant::Track ? kTrackPathsOn : e) + 1 == d.param_count);
     CHECK(v == fin::Variant::Track ? kTrackEngine == kTrackLowCutHz + 1 : kMasterEngine == kLowCutHz + 1);
     const auto& info = d.params[e];
     CHECK(std::string(info.id) == "engine" && info.choice_count == 2);
@@ -121,7 +121,9 @@ int test_each_engine_reads_its_own_data(fin::Variant v) {
 
 int test_placeholder_modern_equals_classic(fin::Variant v) {
     const std::uint32_t profiles = static_cast<std::uint32_t>(fin::factory_profiles(v).size());
-    CHECK(profiles == fin::modern::seed_profiles(v).size());
+    // The generic profiles come first and equal Classic's; the role profiles
+    // (Track, plan finisher.role_rack S2) follow and are Modern's alone.
+    CHECK(profiles == fin::modern::seed_generic_count(v) && profiles <= fin::modern::seed_profiles(v).size());
     const Planar x = make_signal(Signal::Noise, 2, static_cast<std::size_t>(0.5 * kRate));
     for (std::uint32_t i = 0; i < profiles; ++i) {
         auto c = fin::make_processor(v), m = fin::make_processor(v);

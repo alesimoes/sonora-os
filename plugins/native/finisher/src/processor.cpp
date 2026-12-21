@@ -79,6 +79,7 @@ public:
         // Each engine reads only its own data (ADR-0356 section 11).
         load_table(finisher::factory_profiles(variant), classic_);
         load_table(finisher::modern::seed_profiles(variant), modern_);
+        modern_generic_ = static_cast<std::uint32_t>(finisher::modern::seed_generic_count(variant));
     }
 
     const UiHints* ui_hints() const noexcept override { return &finisher_tables::ui_hints(variant_); }
@@ -132,7 +133,7 @@ protected:
         if (!paths_.prepare(finisher::modern::seed_paths(variant_), *path_factory_, sample_rate(), max_frames(),
                             channels(), core_.latency(), error))
             return false;
-        paths_.land(path_profile(), modern(), macros_now());
+        paths_.land(path_profile(), paths_active(), macros_now());
         set_latency(latency);
         return true;
     }
@@ -148,7 +149,8 @@ protected:
             low_cut_.reset(value(low_cut_index()) > 0.5f, value(low_cut_index() + 1));
         // The engine is left out on purpose: a switch glides like a
         // profile change (advance_profile), even when set at once.
-        if (!jump || (index != kProfile && index != kTarget)) return;
+        const bool role_moved = !master() && index == kTrackRole;
+        if (!jump || (index != kProfile && index != kTarget && !role_moved)) return;
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
         morph_.reset(1.0);
@@ -159,7 +161,7 @@ protected:
         low_cut_.reset(value(low_cut_index()) > 0.5f, smoother(low_cut_index() + 1).current());
         match_.reset();
         level_.reset();
-        paths_.reset(path_profile(), modern(), macros_now());
+        paths_.reset(path_profile(), paths_active(), macros_now());
         if (master()) guard_.reset();
         guard_gr_db_ = 0.0;
     }
@@ -201,7 +203,7 @@ protected:
         core_.process(cut, out, frames);
         // Modern's parallel paths, summed before the level match so it
         // counts them (ADR-0356 section 11.1). Classic: nothing runs.
-        paths_.process(cut, out, frames, path_profile(), modern(), advance_macros(frames));
+        paths_.process(cut, out, frames, path_profile(), paths_active(), advance_macros(frames));
         apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
         if (master()) apply_guard(out, frames);
@@ -212,10 +214,18 @@ private:
     std::uint32_t engine_index() const noexcept { return master() ? kMasterEngine : kTrackEngine; }
     bool modern() const noexcept { return value(engine_index()) > 0.5f; }
 
-    std::size_t path_profile() const noexcept {
-        const std::size_t n = modern_.count == 0 ? 1 : modern_.count;
-        return std::min<std::size_t>(static_cast<std::size_t>(value(kProfile) + 0.5f), n - 1);
+    // The Modern table's entry the controls ask for: a role (Track, Modern)
+    // picks one after the generic profiles; None leaves `profile` alone.
+    // Classic never reads this: its table is the frozen copy.
+    std::uint32_t modern_index() const noexcept {
+        const std::uint32_t n = modern_.count == 0 ? 1 : modern_.count;
+        const auto role = master() ? 0u : static_cast<std::uint32_t>(value(kTrackRole) + 0.5f);
+        if (role > 0 && modern_generic_ + role <= modern_.count) return modern_generic_ + role - 1;
+        return std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), n - 1);
     }
+    std::size_t path_profile() const noexcept { return modern_index(); }
+    // The paths run only in Modern and, on a Track, only with `paths_on`.
+    bool paths_active() const noexcept { return modern() && (master() || value(kTrackPathsOn) > 0.5f); }
 
     // The macros (Track only; the Master has no paths and no macros).
     finisher::modern::MacroValues macros_now() noexcept {
@@ -253,7 +263,8 @@ private:
     ProfileRt wanted_profile(const ProfileRt& keep) const noexcept {
         const Table& t = table();
         if (t.count == 0) return ProfileRt{};
-        const auto index = std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), t.count - 1);
+        const auto index = modern() ? modern_index()
+                                    : std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), t.count - 1);
         ProfileRt p = t.profiles[index];
         // Target on File with no file loaded steers to the profile, not to
         // the slot's neutral (pink) shape: a session saved on File with an
@@ -385,6 +396,7 @@ private:
     tonaltrim::TargetSlot target_slot_;
     std::atomic<bool> has_file_{false};  // set by load() (control thread), read in render()
     Table classic_, modern_;
+    std::uint32_t modern_generic_ = 0;
     ProfileRt from_, goal_, cur_;
     dsp::LinearSmoother morph_;
 };

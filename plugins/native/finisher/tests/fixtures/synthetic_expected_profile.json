@@ -1,0 +1,90 @@
+{
+  "id": "role_synthetic",
+  "name": {
+    "en": "role_synthetic",
+    "pt": "role_synthetic"
+  },
+  "source": "Ours: drafted by tools/session-to-profile.py from one hand-made strip; a starting shape to check by listening",
+  "version": 1,
+  "spectrum": {
+    "hz": [
+      80,
+      150,
+      300,
+      1000,
+      3000,
+      6000,
+      10000,
+      16000
+    ],
+    "db": [
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0,
+      0.0
+    ]
+  },
+  "band_hz": [
+    20.0,
+    20000.0
+  ],
+  "tonal": 0.8,
+  "air_max_db": 3.0,
+  "dynamics": {
+    "threshold_db": 4.0,
+    "ratio": 4.0,
+    "attack_ms": 6.0,
+    "release_ms": 80.0,
+    "max_gr_db": 6.0
+  },
+  "modern": {
+    "low_boost_max_db": 7.0,
+    "hpf_hz": 20.0,
+    "cut": [],
+    "taste": [
+      {
+        "kind": "bell",
+        "hz": 44.0,
+        "gain_db": 6.0,
+        "q": 2.5,
+        "origin": "generic"
+      },
+      {
+        "kind": "high_shelf",
+        "hz": 8000.0,
+        "gain_db": -2.0,
+        "q": 0.707,
+        "origin": "generic"
+      },
+      {
+        "kind": "bell",
+        "hz": 208.571,
+        "gain_db": 1.0,
+        "q": 1.0,
+        "origin": "generic"
+      },
+      {
+        "kind": "notch",
+        "hz": 3000.0,
+        "gain_db": -12.0,
+        "q": 12.0,
+        "origin": "recording",
+        "lane": "taste_1"
+      }
+    ]
+  },
+  "paths": [
+    {
+      "kind": "voice_smash",
+      "level_db": -8.0
+    }
+  ],
+  "cpu": {
+    "mode": "gated",
+    "bench_us": 0.0
+  }
+}

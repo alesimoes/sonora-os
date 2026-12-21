@@ -1,5 +1,5 @@
 {
-  "schema": 1,
+  "schema": 2,
   "scope": "track",
   "profiles": [
     {
@@ -71,6 +71,223 @@
       "tonal": 0.9,
       "air_max_db": 2,
       "dynamics": {"threshold_db": 8, "ratio": 1.3, "attack_ms": 40, "release_ms": 350, "max_gr_db": 2}
+    },
+    {
+      "id": "role_vocal_lead",
+      "name": {"en": "Vocal lead", "pt": "Voz principal"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [-8, -3, -0.5, -1.5, 2.5, 0.5, -3, -9]},
+      "band_hz": [144, 12400],
+      "tonal": 0.8,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 4, "ratio": 3, "attack_ms": 15, "release_ms": 150, "max_gr_db": 6},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 144.0,
+        "cut": [{"lo_hz": 20, "hi_hz": 120}],
+        "taste": [
+          {"kind": "bell", "hz": 259, "gain_db": -5.4, "q": 1.4, "origin": "generic"},
+          {"kind": "bell", "hz": 2250, "gain_db": -2.5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 5800, "gain_db": -2, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 9000, "gain_db": -2, "q": 1.5, "origin": "generic"},
+          {"kind": "notch", "hz": 2200, "gain_db": -20, "q": 18, "origin": "recording"},
+          {"kind": "notch", "hz": 4400, "gain_db": -21, "q": 18, "origin": "recording"},
+          {"kind": "notch", "hz": 7000, "gain_db": -14, "q": 18, "origin": "recording"},
+          {"kind": "notch", "hz": 6750, "gain_db": -16, "q": 18, "origin": "recording"}
+        ]
+      },
+      "paths": [{"kind": "voice_smash"}],
+      "cpu": {"mode": "on", "bench_us": 70}
+    },
+    {
+      "id": "role_vocal_backs",
+      "name": {"en": "Vocal backs", "pt": "Vozes de apoio"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [80, 150, 300, 1000, 3000, 6000, 10000, 16000], "db": [-10, -4, -0.5, -1, 2, 0, -3, -9]},
+      "band_hz": [180, 8000],
+      "tonal": 0.8,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 4, "ratio": 3, "attack_ms": 25, "release_ms": 120, "max_gr_db": 6},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 180.0,
+        "cut": [{"lo_hz": 20, "hi_hz": 150}],
+        "taste": [
+          {"kind": "bell", "hz": 3500, "gain_db": -2.5, "q": 1.2, "origin": "generic"},
+          {"kind": "high_shelf", "hz": 7000, "gain_db": -2, "q": 0.7, "origin": "generic"},
+          {"kind": "notch", "hz": 5560, "gain_db": -10, "q": 5.9, "origin": "recording"}
+        ]
+      },
+      "paths": [{"kind": "voice_smash"}],
+      "cpu": {"mode": "on", "bench_us": 70}
+    },
+    {
+      "id": "role_bass",
+      "name": {"en": "Bass", "pt": "Baixo"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [30, 50, 100, 250, 500, 1000, 2500, 5000], "db": [-3, 0, 1, -2, -5, -6, -12, -20]},
+      "band_hz": [30, 4500],
+      "tonal": 0.85,
+      "air_max_db": 0,
+      "dynamics": {"threshold_db": 3, "ratio": 3.5, "attack_ms": 25, "release_ms": 150, "max_gr_db": 7},
+      "modern": {
+        "low_boost_max_db": 13.0,
+        "hpf_hz": 21.0,
+        "cut": [],
+        "taste": [
+          {"kind": "bell", "hz": 44, "gain_db": 12, "q": 2.5, "origin": "generic"},
+          {"kind": "bell", "hz": 80, "gain_db": -1.5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 226, "gain_db": 6, "q": 2, "origin": "generic"},
+          {"kind": "bell", "hz": 900, "gain_db": 6, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 2500, "gain_db": -5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 223.8, "gain_db": 4, "q": 18, "origin": "recording"}
+        ]
+      },
+      "paths": [{"kind": "bass_sub"}, {"kind": "bass_grit"}],
+      "cpu": {"mode": "eco", "bench_us": 181, "eco_us": 115}
+    },
+    {
+      "id": "role_guitar_base",
+      "name": {"en": "Guitar base", "pt": "Guitarra base"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [80, 150, 400, 1000, 2500, 5000, 8000, 10000], "db": [-5, 0.5, 2, 0, 0.5, -3, -10, -16]},
+      "band_hz": [80, 11700],
+      "tonal": 0.8,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 5, "ratio": 1.8, "attack_ms": 25, "release_ms": 200, "max_gr_db": 3.5},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 0.0,
+        "cut": [],
+        "taste": [
+          {"kind": "bell", "hz": 200, "gain_db": 1.5, "q": 1.2, "origin": "generic"},
+          {"kind": "bell", "hz": 340, "gain_db": 3, "q": 1.2, "origin": "generic"},
+          {"kind": "bell", "hz": 115, "gain_db": -7, "q": 1.2, "origin": "generic"},
+          {"kind": "bell", "hz": 800, "gain_db": 1, "q": 1.2, "origin": "generic"},
+          {"kind": "bell", "hz": 1300, "gain_db": 2.5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 2500, "gain_db": -2, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 4000, "gain_db": -2.8, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 3100, "gain_db": 3.1, "q": 1.5, "origin": "generic"},
+          {"kind": "notch", "hz": 3160, "gain_db": -10.7, "q": 18, "origin": "recording"},
+          {"kind": "bell", "hz": 527, "gain_db": -19, "q": 1, "origin": "recording"},
+          {"kind": "bell", "hz": 589, "gain_db": 10.6, "q": 7.4, "origin": "recording"},
+          {"kind": "bell", "hz": 364, "gain_db": 9.3, "q": 18, "origin": "recording"}
+        ]
+      },
+      "paths": [{"kind": "guitar_sub"}, {"kind": "guitar_punch"}, {"kind": "guitar_presence"}, {"kind": "guitar_body"}],
+      "cpu": {"mode": "gated", "bench_us": 173}
+    },
+    {
+      "id": "role_snare",
+      "name": {"en": "Snare", "pt": "Caixa"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [60, 120, 200, 400, 1000, 4000, 8000, 16000], "db": [-4, 1, 2.5, -1, -3, 1.5, 1.5, -3]},
+      "band_hz": [60, 16000],
+      "tonal": 0.85,
+      "air_max_db": 3,
+      "dynamics": {"threshold_db": 8, "ratio": 2.5, "attack_ms": 8, "release_ms": 100, "max_gr_db": 6},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 0.0,
+        "cut": [],
+        "taste": [
+          {"kind": "bell", "hz": 200, "gain_db": 6, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 400, "gain_db": 3.1, "q": 1.6, "origin": "generic"},
+          {"kind": "bell", "hz": 1600, "gain_db": 2.5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 4000, "gain_db": 4, "q": 1.5, "origin": "generic"},
+          {"kind": "high_shelf", "hz": 9000, "gain_db": 4, "q": 0.7, "origin": "generic"},
+          {"kind": "high_shelf", "hz": 5000, "gain_db": -2, "q": 0.7, "origin": "generic"},
+          {"kind": "bell", "hz": 800, "gain_db": -2.2, "q": 1.5, "origin": "recording"}
+        ]
+      },
+      "paths": [{"kind": "snare_punch"}, {"kind": "snare_verb"}],
+      "cpu": {"mode": "on", "bench_us": 111}
+    },
+    {
+      "id": "role_kick",
+      "name": {"en": "Kick", "pt": "Bumbo"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [30, 60, 120, 400, 1000, 4000, 8000, 16000], "db": [-4, 1, 0, -3, -2, 1, 2, -3]},
+      "band_hz": [30, 16000],
+      "tonal": 0.9,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 8, "ratio": 2, "attack_ms": 6, "release_ms": 80, "max_gr_db": 4},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 30.0,
+        "cut": [{"lo_hz": 20, "hi_hz": 28}],
+        "taste": [
+          {"kind": "bell", "hz": 62, "gain_db": 2, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 578, "gain_db": -2.5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 1090, "gain_db": -2.5, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 3900, "gain_db": 1.5, "q": 1.5, "origin": "generic"},
+          {"kind": "high_shelf", "hz": 5500, "gain_db": 2, "q": 0.7, "origin": "generic"},
+          {"kind": "bell", "hz": 42, "gain_db": -3.3, "q": 1.3, "origin": "recording"},
+          {"kind": "bell", "hz": 84, "gain_db": -7, "q": 2, "origin": "recording"},
+          {"kind": "notch", "hz": 31, "gain_db": -2.5, "q": 4, "origin": "recording"}
+        ]
+      },
+      "paths": [],
+      "cpu": {"mode": "on", "bench_us": 0}
+    },
+    {
+      "id": "role_drum_bus",
+      "name": {"en": "Drum bus", "pt": "Bus de bateria"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [30, 60, 120, 400, 1000, 4000, 8000, 16000], "db": [-6, 1, 0.5, -1, -2, 1.5, 0, -4]},
+      "band_hz": [30, 16000],
+      "tonal": 0.9,
+      "air_max_db": 2.5,
+      "dynamics": {"threshold_db": 8, "ratio": 1.8, "attack_ms": 30, "release_ms": 150, "max_gr_db": 4},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 30.0,
+        "cut": [{"lo_hz": 20, "hi_hz": 28}],
+        "taste": [
+          {"kind": "low_shelf", "hz": 99, "gain_db": 4, "q": 0.7, "origin": "generic"},
+          {"kind": "bell", "hz": 1200, "gain_db": 2, "q": 1.5, "origin": "generic"},
+          {"kind": "high_shelf", "hz": 3270, "gain_db": 6, "q": 0.7, "origin": "generic"}
+        ]
+      },
+      "paths": [{"kind": "drum_smash"}],
+      "cpu": {"mode": "on", "bench_us": 95}
+    },
+    {
+      "id": "role_guitar_riff",
+      "name": {"en": "Guitar riff", "pt": "Guitarra de riff"},
+      "source": "Ours: a starting shape from the generic profile of the family moved toward the measured tone delta of one hand-made mix (brain/research/2026-12-20-role-profiles-from-the-mix.md), kept inside the trim's range; the stacked EQ moves are the taste layer, not this curve",
+      "version": 1,
+      "spectrum": {"hz": [80, 150, 400, 1000, 2500, 5000, 8000, 10000], "db": [-3, 2, 2, 0, -1, -4, -12, -18]},
+      "band_hz": [50, 9350],
+      "tonal": 0.8,
+      "air_max_db": 2,
+      "dynamics": {"threshold_db": 6, "ratio": 1.6, "attack_ms": 25, "release_ms": 200, "max_gr_db": 3},
+      "modern": {
+        "low_boost_max_db": 0.0,
+        "hpf_hz": 50.0,
+        "cut": [{"lo_hz": 20, "hi_hz": 32}],
+        "taste": [
+          {"kind": "bell", "hz": 98, "gain_db": 6.5, "q": 1.5, "origin": "generic"},
+          {"kind": "low_shelf", "hz": 110, "gain_db": 5, "q": 0.7, "origin": "generic"},
+          {"kind": "bell", "hz": 376, "gain_db": 2.3, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 959, "gain_db": 4.7, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 1140, "gain_db": -4.8, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 1480, "gain_db": 2.9, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 2960, "gain_db": -2.8, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 4700, "gain_db": -2.6, "q": 1.5, "origin": "generic"},
+          {"kind": "bell", "hz": 523, "gain_db": -7.3, "q": 6, "origin": "recording"},
+          {"kind": "bell", "hz": 880, "gain_db": -4, "q": 6, "origin": "recording"}
+        ]
+      },
+      "paths": [],
+      "cpu": {"mode": "on", "bench_us": 0}
     }
   ]
 }
