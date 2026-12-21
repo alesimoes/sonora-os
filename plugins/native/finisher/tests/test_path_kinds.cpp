@@ -6,11 +6,15 @@
 //     on one that does not), as mixed, fresh and eco;
 //   - each path's latency fits the Track Finisher's (the budget): printed;
 //   - noise, transients and silence give finite output, mono and stereo;
-//   - the essential paths summed with the base at their mixed level leave
-//     no notch at 50-400 Hz (the comb the hand mix's misaligned buses made):
-//     printed per tone, bar -3 dB;
+//   - the essential paths summed with the base leave no notch: at 0 dB
+//     path level 200-400 Hz stays within -3 dB, at the mixed level 50-150 Hz
+//     within -6 dB (the comb the hand mix's misaligned buses made); printed
+//     per tone;
+//   - the guitar sub is band-limited to 20-150 Hz: >= 30 dB under its 80 Hz
+//     level from 400 Hz, and no notch deeper than 1 dB in the sum at 200-420 Hz;
 //   - eco has no Neural Tube; a fresh cosmetic path is 6 dB under its mix.
 #include <cmath>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 
@@ -69,33 +73,97 @@ int build_and_run(m::PathKind kind, bool eco, double rate, std::uint32_t budget)
     return 0;
 }
 
-int no_notch(m::PathKind kind, std::uint32_t budget) {
+// One tone through base + a single path at `gain` (linear, 1.0 = 0 dB):
+// the sum's level re the base's.
+double sum_db(m::PathKind kind, float gain, double hz, std::uint32_t budget) {
     auto factory = m::make_native_path_factory();
     m::PathSet set;
     set.paths.push_back(m::make_path(kind));
-    std::printf("  %-16s sum re base:", std::string(m::path_kind_id(kind)).c_str());
-    double worst = 0.0;
+    m::PathRunner r;
+    std::string err;
+    if (!r.prepare(set, *factory, kRate, kBlock, 2, budget, err)) return -999.0;
+    r.set_gain(0, gain);
+    r.land_gains();
+    const Planar x = sine(2, 24000, hz, 0.1);
+    const Planar y = render_sum(r, x, budget, kBlock);
+    return 20.0 * std::log10(rms(y[0], 12000) / rms(x[0], 12000));
+}
+
+// The path alone (a zero base), one tone: its output level.
+double path_only_rms(m::PathKind kind, double hz, std::uint32_t budget) {
+    auto factory = m::make_native_path_factory();
+    m::PathSet set;
+    set.paths.push_back(m::make_path(kind));
+    m::PathRunner r;
+    std::string err;
+    if (!r.prepare(set, *factory, kRate, kBlock, 2, budget, err)) return -999.0;
+    r.set_gain(0, 1.0f);
+    r.land_gains();
+    const Planar x = sine(2, 24000, hz, 0.1);
+    Planar y = zeros(2, x[0].size());
+    for (std::size_t at = 0; at < x[0].size(); at += kBlock) {
+        const auto n = static_cast<std::uint32_t>(std::min<std::size_t>(kBlock, x[0].size() - at));
+        const float* in[2] = {x[0].data() + at, x[1].data() + at};
+        float* out[2] = {y[0].data() + at, y[1].data() + at};
+        r.process(in, out, n);
+    }
+    return rms(y[0], 12000);
+}
+
+// The sum with the base, each essential path at 0 dB (the worst case: the
+// hand-made levels are 0 to -8 dB, and the bar must hold wherever a profile
+// puts the level) and at its mixed level.
+//   - 200-400 Hz, 0 dB: no notch deeper than 3 dB, every essential path
+//     (plan S2, the S1 review: a bar at -8 dB was too weak);
+//   - 50-150 Hz, mixed level: the paths' own minimum-phase filters rotating
+//     against the base, as their buses did in the hand mix; bar -6 dB.
+// The latency comb this guards against (a path 66-76 samples off) nulls the
+// sum by 20 dB and more at 300-360 Hz.
+int no_notch(m::PathKind kind, std::uint32_t budget) {
+    const std::string id(m::path_kind_id(kind));
+    const float mixed = m::path_gain(m::make_path(kind), kAsMixed);
+    std::printf("  %-16s sum re base, 0 dB path:", id.c_str());
+    double worst_mid = 0.0, worst_low = 0.0;
+    for (double hz : {200.0, 250.0, 300.0, 350.0, 400.0}) {
+        const double db = sum_db(kind, 1.0f, hz, budget);
+        std::printf(" %.0f Hz %+.2f", hz, db);
+        worst_mid = std::fmin(worst_mid, db);
+    }
+    std::printf(" dB; mixed level:");
     for (double hz : {50.0, 100.0, 150.0, 200.0, 300.0, 400.0}) {
-        m::PathRunner r;
-        std::string err;
-        CHECK(r.prepare(set, *factory, kRate, kBlock, 2, budget, err));
-        r.set_gain(0, m::path_gain(set.paths[0], kAsMixed));
-        r.land_gains();
-        const Planar x = sine(2, 24000, hz, 0.1);
-        const Planar y = render_sum(r, x, budget, kBlock);
-        const double db = 20.0 * std::log10(rms(y[0], 12000) / rms(x[0], 12000));
+        const double db = sum_db(kind, mixed, hz, budget);
+        std::printf(" %.0f Hz %+.2f", hz, db);
+        if (hz <= 150.0) worst_low = std::fmin(worst_low, db);
+    }
+    std::printf(" dB\n");
+    CHECK(worst_mid >= -3.0);
+    CHECK(worst_low >= -6.0);
+    return 0;
+}
+
+// Owner finding, 2026-12-20 (brain/research/2026-12-20-gtr-sub-delay.md): the
+// guitar sub is band-limited to 20-150 Hz by construction. Tones: the path
+// alone is >= 30 dB under its level at 80 Hz from 400 Hz up, and its sum
+// with the dry guitar has no notch deeper than 1 dB across 200-420 Hz at
+// 0 dB path level (the hand mix's bus lost 1.0-1.4 dB there).
+int guitar_sub_band_limit(std::uint32_t budget) {
+    const double ref = path_only_rms(m::PathKind::GuitarSub, 80.0, budget);
+    CHECK(ref > 1e-4);
+    std::printf("  guitar_sub alone re 80 Hz:");
+    for (double hz : {400.0, 600.0, 1000.0, 2000.0, 5000.0}) {
+        const double db = 20.0 * std::log10(std::fmax(path_only_rms(m::PathKind::GuitarSub, hz, budget), 1e-9) / ref);
+        std::printf(" %.0f Hz %+.1f", hz, db);
+        CHECK(db <= -30.0);
+    }
+    std::printf(" dB\n  guitar_sub + dry, 0 dB path:");
+    double worst = 0.0;
+    for (double hz : {200.0, 220.0, 250.0, 300.0, 350.0, 420.0}) {
+        const double db = sum_db(m::PathKind::GuitarSub, 1.0f, hz, budget);
         std::printf(" %.0f Hz %+.2f", hz, db);
         worst = std::fmin(worst, db);
     }
     std::printf(" dB\n");
-    // The latency comb this guards against (a path 66-76 samples off at its
-    // mixed level) nulls the sum by 20 dB and more at 300-360 Hz. What is
-    // left at the bar is the paths' own minimum-phase filters rotating
-    // against the base, as their buses did in the hand mix (measured
-    // 2026-12-20: bass grit -3.9 dB at 150-200 Hz, guitar sub -4.7 dB at
-    // 400 Hz, bass sub -2.3 dB at 100 Hz); plan 0b's caveat routes the
-    // grit's polarity to S2.
-    CHECK(worst >= -6.0);
+    CHECK(worst >= -1.0);
     return 0;
 }
 
@@ -137,6 +205,7 @@ int main() {
     const std::uint32_t budget = track_latency(kRate);
     for (std::size_t i = 0; i < m::kPathKindCount; ++i)
         if (essential(static_cast<m::PathKind>(i))) failed += no_notch(static_cast<m::PathKind>(i), budget);
+    failed += guitar_sub_band_limit(budget);
     if (failed == 0) std::printf("test_native_finisher_path_kinds: pass\n");
     return failed == 0 ? 0 : 1;
 }

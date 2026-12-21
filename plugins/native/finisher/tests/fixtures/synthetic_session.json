@@ -1,0 +1,674 @@
+{
+ "version": 40,
+ "tracks": [
+  {
+   "id": 1,
+   "name": "Strip A",
+   "gain_db": 0.0,
+   "mute": false,
+   "output": 9,
+   "inserts": [
+    {
+     "id": 101,
+     "slot": 0,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-eq",
+      "name": "AS EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "hpf_on",
+       "value": 1
+      },
+      {
+       "key": "hpf_freq",
+       "value": 20
+      },
+      {
+       "key": "hpf_slope",
+       "value": 1
+      },
+      {
+       "key": "bell1_on",
+       "value": 1
+      },
+      {
+       "key": "bell1_freq",
+       "value": 200
+      },
+      {
+       "key": "bell1_gain",
+       "value": 4
+      },
+      {
+       "key": "bell1_q",
+       "value": 1
+      },
+      {
+       "key": "bell2_on",
+       "value": 1
+      },
+      {
+       "key": "bell2_freq",
+       "value": 3000
+      },
+      {
+       "key": "bell2_gain",
+       "value": -12
+      },
+      {
+       "key": "bell2_q",
+       "value": 12
+      },
+      {
+       "key": "bell3_on",
+       "value": 1
+      },
+      {
+       "key": "bell3_freq",
+       "value": 220
+      },
+      {
+       "key": "bell3_gain",
+       "value": -3
+      },
+      {
+       "key": "bell3_q",
+       "value": 1
+      },
+      {
+       "key": "bell4_on",
+       "value": 1
+      },
+      {
+       "key": "bell4_freq",
+       "value": 44
+      },
+      {
+       "key": "bell4_gain",
+       "value": 6
+      },
+      {
+       "key": "bell4_q",
+       "value": 2.5
+      }
+     ]
+    },
+    {
+     "id": 102,
+     "slot": 1,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-compressor",
+      "name": "AS Compressor",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "threshold",
+       "value": -14
+      },
+      {
+       "key": "ratio",
+       "value": 4
+      },
+      {
+       "key": "attack",
+       "value": 6
+      },
+      {
+       "key": "release",
+       "value": 80
+      },
+      {
+       "key": "makeup",
+       "value": 3
+      }
+     ]
+    },
+    {
+     "id": 103,
+     "slot": 2,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-eq",
+      "name": "AS EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": true,
+     "params": [
+      {
+       "key": "bell1_on",
+       "value": 0
+      },
+      {
+       "key": "bell1_gain",
+       "value": 5
+      }
+     ]
+    }
+   ],
+   "sends": [
+    {
+     "id": 201,
+     "slot": 0,
+     "bus": 10,
+     "level_db": 0.0,
+     "mute": false,
+     "pre": false
+    },
+    {
+     "id": 202,
+     "slot": 1,
+     "bus": 11,
+     "level_db": -3.0,
+     "mute": false,
+     "pre": false
+    },
+    {
+     "id": 203,
+     "slot": 2,
+     "bus": 12,
+     "level_db": -6.0,
+     "mute": false,
+     "pre": false
+    }
+   ],
+   "automation": [
+    {
+     "param": "plugin",
+     "insert": 101,
+     "key": "bell2_gain",
+     "points": []
+    }
+   ]
+  },
+  {
+   "id": 2,
+   "name": "Strip B",
+   "gain_db": 0.0,
+   "mute": false,
+   "output": 9,
+   "inserts": [
+    {
+     "id": 300,
+     "slot": 0,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:sonora-eq",
+      "name": "Sonora EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "bell1_on",
+       "value": 1
+      },
+      {
+       "key": "bell1_freq",
+       "value": 100.0
+      },
+      {
+       "key": "bell1_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell1_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell2_on",
+       "value": 1
+      },
+      {
+       "key": "bell2_freq",
+       "value": 151.6
+      },
+      {
+       "key": "bell2_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell2_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell3_on",
+       "value": 1
+      },
+      {
+       "key": "bell3_freq",
+       "value": 229.7
+      },
+      {
+       "key": "bell3_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell3_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell4_on",
+       "value": 1
+      },
+      {
+       "key": "bell4_freq",
+       "value": 348.2
+      },
+      {
+       "key": "bell4_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell4_q",
+       "value": 10.0
+      }
+     ]
+    },
+    {
+     "id": 301,
+     "slot": 1,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:sonora-eq",
+      "name": "Sonora EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "bell1_on",
+       "value": 1
+      },
+      {
+       "key": "bell1_freq",
+       "value": 527.8
+      },
+      {
+       "key": "bell1_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell1_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell2_on",
+       "value": 1
+      },
+      {
+       "key": "bell2_freq",
+       "value": 800.0
+      },
+      {
+       "key": "bell2_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell2_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell3_on",
+       "value": 1
+      },
+      {
+       "key": "bell3_freq",
+       "value": 1212.6
+      },
+      {
+       "key": "bell3_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell3_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell4_on",
+       "value": 1
+      },
+      {
+       "key": "bell4_freq",
+       "value": 1837.9
+      },
+      {
+       "key": "bell4_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell4_q",
+       "value": 10.0
+      }
+     ]
+    },
+    {
+     "id": 302,
+     "slot": 2,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:sonora-eq",
+      "name": "Sonora EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "bell1_on",
+       "value": 1
+      },
+      {
+       "key": "bell1_freq",
+       "value": 2785.8
+      },
+      {
+       "key": "bell1_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell1_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell2_on",
+       "value": 1
+      },
+      {
+       "key": "bell2_freq",
+       "value": 4222.4
+      },
+      {
+       "key": "bell2_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell2_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell3_on",
+       "value": 1
+      },
+      {
+       "key": "bell3_freq",
+       "value": 6400.0
+      },
+      {
+       "key": "bell3_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell3_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell4_on",
+       "value": 1
+      },
+      {
+       "key": "bell4_freq",
+       "value": 9700.6
+      },
+      {
+       "key": "bell4_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell4_q",
+       "value": 10.0
+      }
+     ]
+    },
+    {
+     "id": 303,
+     "slot": 3,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:sonora-eq",
+      "name": "Sonora EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "bell1_on",
+       "value": 1
+      },
+      {
+       "key": "bell1_freq",
+       "value": 14703.3
+      },
+      {
+       "key": "bell1_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell1_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell2_on",
+       "value": 1
+      },
+      {
+       "key": "bell2_freq",
+       "value": 22286.1
+      },
+      {
+       "key": "bell2_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell2_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell3_on",
+       "value": 1
+      },
+      {
+       "key": "bell3_freq",
+       "value": 33779.4
+      },
+      {
+       "key": "bell3_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell3_q",
+       "value": 10.0
+      },
+      {
+       "key": "bell4_on",
+       "value": 1
+      },
+      {
+       "key": "bell4_freq",
+       "value": 51200.0
+      },
+      {
+       "key": "bell4_gain",
+       "value": -6.0
+      },
+      {
+       "key": "bell4_q",
+       "value": 10.0
+      }
+     ]
+    }
+   ],
+   "sends": [],
+   "automation": []
+  }
+ ],
+ "buses": [
+  {
+   "id": 10,
+   "name": "Send X",
+   "gain_db": -8.0,
+   "mute": false,
+   "inserts": [
+    {
+     "id": 401,
+     "slot": 0,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-compressor",
+      "name": "AS Compressor",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "threshold",
+       "value": -34
+      },
+      {
+       "key": "ratio",
+       "value": 8
+      },
+      {
+       "key": "attack",
+       "value": 5
+      },
+      {
+       "key": "release",
+       "value": 90
+      },
+      {
+       "key": "makeup",
+       "value": 8
+      }
+     ]
+    },
+    {
+     "id": 402,
+     "slot": 1,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-eq",
+      "name": "AS EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "hpf_on",
+       "value": 1
+      },
+      {
+       "key": "hpf_freq",
+       "value": 180
+      },
+      {
+       "key": "bell3_on",
+       "value": 1
+      },
+      {
+       "key": "bell3_freq",
+       "value": 3200
+      },
+      {
+       "key": "bell3_gain",
+       "value": 2
+      },
+      {
+       "key": "bell3_q",
+       "value": 1
+      }
+     ]
+    }
+   ],
+   "sends": []
+  },
+  {
+   "id": 11,
+   "name": "Send Y",
+   "gain_db": 0.0,
+   "mute": true,
+   "inserts": [],
+   "sends": []
+  },
+  {
+   "id": 12,
+   "name": "Send Z",
+   "gain_db": 0.0,
+   "mute": false,
+   "inserts": [
+    {
+     "id": 403,
+     "slot": 0,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-chorus",
+      "name": "AS Chorus",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "rate",
+       "value": 0.2
+      }
+     ]
+    }
+   ],
+   "sends": []
+  },
+  {
+   "id": 9,
+   "name": "Role Bus",
+   "gain_db": 0.0,
+   "mute": false,
+   "inserts": [
+    {
+     "id": 404,
+     "slot": 0,
+     "plugin": {
+      "format": "lv2",
+      "id": "urn:test:as-eq",
+      "name": "AS EQ",
+      "version": "1"
+     },
+     "active": true,
+     "bypass": false,
+     "params": [
+      {
+       "key": "high_shelf_on",
+       "value": 1
+      },
+      {
+       "key": "high_shelf_freq",
+       "value": 8000
+      },
+      {
+       "key": "high_shelf_gain",
+       "value": -2
+      },
+      {
+       "key": "high_shelf_q",
+       "value": 0.7071
+      }
+     ]
+    }
+   ],
+   "sends": []
+  }
+ ]
+}

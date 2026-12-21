@@ -20,6 +20,8 @@
     "body": 0.0,
     "bite": 0.0,
     "smash": 0.0,
-    "space": 0.0
+    "space": 0.0,
+    "role": 0.0,
+    "paths_on": 0.0
   }
 }

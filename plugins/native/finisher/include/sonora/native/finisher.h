@@ -89,6 +89,12 @@ enum : std::uint32_t {
     kTrackBite,                       // percent: punch, grit, presence
     kTrackSmash,                      // percent: the crushed parallel paths
     kTrackSpace,                      // percent: the internal short spaces
+    // Appended by plan finisher.role_rack S2 (still state version 3), Track
+    // only, both Modern's: `role` picks a role profile (0 = none: the
+    // `profile` choice alone, as before), `paths_on` switches the parallel
+    // paths. A state without them reads role None and paths off.
+    kTrackRole,                       // choice: None, then the roles in the seed's order
+    kTrackPathsOn,                    // toggle: the parallel paths (default on)
     kTrackCount,
 };
 

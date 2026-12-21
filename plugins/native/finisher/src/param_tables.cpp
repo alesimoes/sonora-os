@@ -18,6 +18,11 @@ namespace ui = finisher_ui;
 const char* const kTargetChoices[] = {"Profile", "File"};
 const char* const kQualityChoices[] = {"Live", "High"};
 const char* const kEngineChoices[] = {"Classic", "Modern"};
+// The `role` choices (Track, Modern): "None" and then the role profiles in
+// the order of data/profiles_track.json (test_native_finisher_roles checks
+// both against the data). Appended only; a saved session stores the index.
+const char* const kRoleChoices[] = {"None",       "Vocal lead", "Vocal backs", "Bass",       "Guitar base",
+                                    "Snare",      "Kick",       "Drum bus",    "Guitar riff"};
 
 // The `profile` choices. The names are the data files' English names and
 // the ids below are their ids, in the files' order: the choice index is the
@@ -85,6 +90,17 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {id, name, Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, 50.0f, true, false, false, "%.0f %%", \
      nullptr, 0, 0.0f}
 
+// Plan finisher.role_rack S2. `role` is not automatable (a different
+// profile is a different sound, like `engine`); absent = None. `paths_on`
+// is default on for a new instance and off for a state that predates it;
+// not automatable either: the bank fades the paths over 50 ms itself.
+#define FIN_ROLE_PARAM \
+    {"role", "Role", Unit::Choice, Taper::Stepped, 0.0f, 8.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
+     kRoleChoices, 9, 0.0f}
+#define FIN_PATHS_ON_PARAM \
+    {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
+     nullptr, 0, 0.0f}
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -113,6 +129,8 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_MACRO_PARAM("bite", "Bite"),
     FIN_MACRO_PARAM("smash", "Smash"),
     FIN_MACRO_PARAM("space", "Space"),
+    FIN_ROLE_PARAM,
+    FIN_PATHS_ON_PARAM,
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
@@ -145,6 +163,7 @@ const ParamHint kTrackHints[] = {
     {"engine", "target", Widget::Choice, nullptr},
     {"body", "paths", Widget::Knob, nullptr},      {"bite", "paths", Widget::Knob, nullptr},
     {"smash", "paths", Widget::Knob, nullptr},     {"space", "paths", Widget::Knob, nullptr},
+    {"role", "target", Widget::Choice, nullptr},   {"paths_on", "paths", Widget::Switch, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output
