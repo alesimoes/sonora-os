@@ -70,6 +70,14 @@ add_library(sonora_native_finisher_learn STATIC src/modern/learn.cpp)
 target_include_directories(sonora_native_finisher_learn PUBLIC include)
 target_link_libraries(sonora_native_finisher_learn PUBLIC sonora_native_sdk sonora_native_finisher_data sonora_dsp)
 
+# The Modern tonal stage (plan finisher.role_rack S2b): a role profile's HPF
+# and taste sections, designed per profile on the control thread and run by
+# a fixed bank on the audio thread. Neutral; the schema-2 header reaches
+# sonora_json's header only.
+add_library(sonora_native_finisher_tonal STATIC src/modern/tonal_profile.cpp src/modern/taste_layer.cpp)
+target_include_directories(sonora_native_finisher_tonal PUBLIC include)
+target_link_libraries(sonora_native_finisher_tonal PUBLIC sonora_dsp sonora_json)
+
 # The real factory, the one place that links the existing kernels (no new
 # DSP). Directories after this one define some of them; CMake resolves the
 # names at generation.
@@ -87,7 +95,7 @@ add_library(sonora_native_finisher STATIC src/processor.cpp src/param_tables.cpp
 target_include_directories(sonora_native_finisher PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher
   PUBLIC sonora_native_sdk sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_target
-         sonora_native_finisher_paths_native sonora_native_finisher_learn
+         sonora_native_finisher_paths_native sonora_native_finisher_learn sonora_native_finisher_tonal
   PRIVATE sonora_dsp)
 
 # One executable per behaviour area; labelled `native` by the root's
@@ -237,6 +245,16 @@ target_compile_definitions(test_native_finisher_roles PRIVATE
   FINISHER_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME native_finisher_roles COMMAND test_native_finisher_roles)
 
+# The Modern tonal stage (plan finisher.role_rack S2b): per role the
+# measured response against the profile's curve and the A.9 rails; role and
+# recording-entry changes without a click, Classic and role None untouched.
+foreach(_t modern_tonal_response modern_tonal_switch)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
 # tools/session-to-profile.py on a small synthetic session (the owner's
 # session is never copied into the repository). Python is optional: the
 # Portable job without it skips the test, it is not a build requirement.
@@ -283,5 +301,5 @@ sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "AS Finisher" UID SN
   # (alphabetical) and LINK needs existing targets; its own
   # sonora_native_plugin() call makes them position-independent.
   LINK sonora_native_finisher_core sonora_native_finisher_data sonora_native_finisher_paths
-       sonora_native_finisher_paths_native sonora_native_finisher_learn
+       sonora_native_finisher_paths_native sonora_native_finisher_learn sonora_native_finisher_tonal
   TELEMETRY)

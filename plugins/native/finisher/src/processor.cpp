@@ -18,6 +18,8 @@
 #include "sonora/finisher/modern/path_bank.h"
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/seed.h"
+#include "sonora/finisher/modern/taste_layer.h"
+#include "sonora/finisher/modern/tonal_profile.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/finisher/profile.h"
 #include "sonora/native/finisher.h"
@@ -82,6 +84,7 @@ public:
         load_table(finisher::factory_profiles(variant), classic_);
         load_table(finisher::modern::seed_profiles(variant), modern_);
         modern_generic_ = static_cast<std::uint32_t>(finisher::modern::seed_generic_count(variant));
+        build_tonal_designs();
     }
 
     const UiHints* ui_hints() const noexcept override { return &finisher_tables::ui_hints(variant_); }
@@ -136,6 +139,9 @@ protected:
                             channels(), core_.latency(), error))
             return false;
         paths_.land(path_profile(), paths_active(), macros_now());
+        // Zero latency (IIR): the reported figure does not move.
+        if (!tonal_.prepare(tonal_designs_, sample_rate(), channels())) return false;
+        tonal_.snap(tonal_key());
         set_latency(latency);
         return true;
     }
@@ -152,6 +158,7 @@ protected:
         // The engine is left out on purpose: a switch glides like a
         // profile change (advance_profile), even when set at once.
         const bool role_moved = !master() && index == kTrackRole;
+        if (jump && !master() && (index == kTrackRole || index == kTrackLearnTaste)) tonal_.snap(tonal_key());
         if (!jump || (index != kProfile && index != kTarget && !role_moved)) return;
         goal_ = wanted_profile(goal_);
         from_ = cur_ = goal_;
@@ -164,6 +171,7 @@ protected:
         match_.reset();
         level_.reset();
         paths_.reset(path_profile(), paths_active(), macros_now());
+        tonal_.snap(tonal_key());
         if (master()) guard_.reset();
         guard_gr_db_ = 0.0;
     }
@@ -203,6 +211,11 @@ protected:
         low_cut_.process(in, cut, frames);
         core_.set_params(current_params());
         core_.process(cut, out, frames);
+        // Modern's tonal stage (plan S2b): the role's HPF and taste sections
+        // on the corrected base, before the paths join and before the level
+        // match, which so counts its boosts (A.9 rail 2).
+        tonal_.select(tonal_key());
+        tonal_.process(out, frames);
         // Modern's parallel paths, summed before the level match so it
         // counts them (ADR-0356 section 11.1). Classic: nothing runs.
         paths_.process(cut, out, frames, path_profile(), paths_active(), advance_macros(frames));
@@ -228,6 +241,24 @@ private:
     std::size_t path_profile() const noexcept { return modern_index(); }
     // The paths run only in Modern and, on a Track, only with `paths_on`.
     bool paths_active() const noexcept { return modern() && (master() || value(kTrackPathsOn) > 0.5f); }
+
+    // The tonal stage's row: 0 = none (Classic, the Master, no role); then
+    // two per Modern profile, the recording taste entries off and on.
+    std::size_t tonal_key() const noexcept {
+        if (master() || !modern() || static_cast<std::uint32_t>(value(kTrackRole) + 0.5f) == 0) return 0;
+        return 1 + 2 * static_cast<std::size_t>(modern_index()) + (value(kTrackLearnTaste) > 0.5f ? 1 : 0);
+    }
+
+    // Control thread, once: every Modern profile's design, both ways.
+    void build_tonal_designs() {
+        namespace m = finisher::modern;
+        tonal_designs_.assign(1, m::TonalDesign{});
+        const auto& entries = m::seed_entries(variant_);
+        for (std::uint32_t i = 0; i < modern_.count && i < entries.size(); ++i)
+            for (bool recording : {false, true})
+                tonal_designs_.push_back(entries[i].role ? m::design_tonal(entries[i].tonal, recording)
+                                                         : m::TonalDesign{});
+    }
 
     // The macros (Track only; the Master has no paths and no macros).
     finisher::modern::MacroValues macros_now() noexcept {
@@ -406,6 +437,8 @@ private:
     finisher::LowCut low_cut_;
     std::unique_ptr<finisher::PathFactory> path_factory_ = finisher::modern::make_native_path_factory();
     finisher::modern::PathBank paths_;
+    std::vector<finisher::modern::TonalDesign> tonal_designs_;
+    finisher::modern::TasteLayer tonal_;
     std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;
