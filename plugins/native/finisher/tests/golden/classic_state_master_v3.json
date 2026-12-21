@@ -23,6 +23,8 @@
     "ceiling_dbtp": -1.5,
     "low_cut": 0.0,
     "low_cut_hz": 30.0,
-    "engine": 0.0
+    "engine": 0.0,
+    "role": 0.0,
+    "glue": 0.0
   }
 }

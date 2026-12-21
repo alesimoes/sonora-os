@@ -57,8 +57,8 @@ int test_descriptor(fin::Variant v) {
     const auto& d = p->descriptor();
     const std::uint32_t e = engine_of(v);
     // The Track's macros (S1), role and paths_on (S2), learn_* (S3) and
-    // learn_taste (S2b) follow the engine.
-    CHECK(d.state_version == 3 && (v == fin::Variant::Track ? kTrackLearnTaste : e) + 1 == d.param_count);
+    // learn_taste (S2b) follow the engine; the Master's role and glue (S8) too.
+    CHECK(d.state_version == 3 && (v == fin::Variant::Track ? kTrackLearnTaste : kMasterGlue) + 1 == d.param_count && kMasterRole == e + 1);
     CHECK(v == fin::Variant::Track ? kTrackEngine == kTrackLowCutHz + 1 : kMasterEngine == kLowCutHz + 1);
     const auto& info = d.params[e];
     CHECK(std::string(info.id) == "engine" && info.choice_count == 2);
