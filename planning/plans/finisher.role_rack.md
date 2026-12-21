@@ -818,6 +818,51 @@ Welch with N=16384 is stable enough on 8 s Learn regions for kick/bass
 variance over 10 random 8 s windows of the reference stems vs the whole
 song, per band.
 
+## 11c. Remaining slices to the owner's goal (architect amendment, 2026-12-20, after S0-S3, A1, G1)
+
+Landed or in review: S0 contract + state v3 (engine default Classic); S1 path runner + 10 path kinds (#1336); S2 8 role profiles, schema 2, `tools/session-to-profile.py`, `role`/`paths_on` (#1340, review); S3 Learn adapter in `plugins/analyze`, `learn_*` ids, no client command (#1337); A1 measurement library (#1334); G1 subset/solo render (#1339); file association (#1335).
+Gap: Modern with the S2 profiles changes only the paths; the tonal stage ignores the profile, nothing triggers Learn from the client, the acceptance roles and the Master are missing. The slices below own it.
+
+| Slice | Agent | Diff. | Risk | Tier | Branch | Starts from | Files |
+|---|---|---|---|---|---|---|---|
+| S2b tonal stage applies the profile (hpf, wide bells, taste layer, sub boost rails) | dsp-engineer | L | high (shared Finisher core, RT) | opus | `feat/finisher-roles/s2b-tonal` | main after #1340 | `plugins/native/finisher/src/modern/tonal_profile.{h,cpp}`, `taste_layer.{h,cpp}`, `tests/modern_tonal_*` |
+| C1 status + Learn contract (own small PR) | plugin-engineer | M | high (contract) | opus | `feat/finisher-status-contract` | main | `plugins/native/finisher/include/.../status.h`, protocol command, fake, contract test, ADR-0356 s.15 |
+| S2c remaining role profiles (toms, overheads, keys, vocal_harmony, solo, clean, reverb_return) | dsp-engineer | M | med | sonnet | `feat/finisher-roles/s2c-roles` | S2b | `data/profiles_track.json`, `tests/` |
+| S8 Master Glue + `mix_bus`/`dense` profile | dsp-engineer | M | med (Master, Modern only; Classic frozen) | sonnet | `feat/finisher-roles/s8-glue` | S2b | `src/modern/glue.cpp`, `data/profiles_master.json` |
+| H1 host rule: a NEW insert is Modern explicitly; engine switch snap on load | plugin-engineer + ui-engineer | M | high (every session load; protected mix) | opus | `feat/finisher-new-insert-modern` | main | engine insert creation, `finisher` state load, UI insert menu, tests |
+| S5b editor: Learn button, path meters, ECO/gated flags, latency readout | ui-engineer | M | med | sonnet | `feat/finisher-roles/s5b-editor` | C1 merged | finisher editor |
+| N1 review follow-ups (one per-track follow-ups PR) | per finding | S | low-med | haiku/sonnet | `chore/finisher-roles-followups` | main | as listed by reviews |
+| G4 acceptance session builder + compare | tester + plugin-engineer | L | med (writes only owner-approved folder) | sonnet | `feat/finisher-roles-acceptance` | S2b, S2c, S8, C1, H1 | `tools/build-rack-session.py`, `tools/rack-acceptance.sh`, `tests/tools/` |
+
+### S2b details (ADR-0356 s.11-14; no new ADR)
+- Modern tonal stage reads from the active profile: `hpf` (freq, slope), wide bells (<= 6, Q <= 1.5), taste layer (<= 12 entries, `scope` generic|recording; recording entries active only when Learn or loading a session with them enables them, else bypassed), sub boost under 60 Hz capped by `low_boost_max_db` and the A.9 rails (HPF mandatory under any sub-60 boost, level_match + true-peak ceiling).
+- Coefficients computed off the audio thread when role/profile changes; handed over by the existing double-buffer swap; per-sample crossfade of 20 ms (no click). Zero allocation/lock in `process()`; RTSan on the new targets.
+- Classic: no source under `src/classic` or `data/classic` touched; tests (a)(b)(c) of section 00 rerun bit-identical; Modern with `role` unset = S1 output bit-identical (golden).
+- Tests: per role, the measured magnitude response of the tonal stage (pink noise, 1/3 oct) matches the profile's curve within +-0.5 dB 40 Hz-16 kHz, +-1 dB elsewhere; role change under signal: no sample step above -60 dBFS residual vs crossfade reference; taste recording entries off without Learn.
+- Bench policy (also re-measures the S2 bass eco gate): `tools/build-slot.sh` Release, machine load < 1.0 (checked with `uptime` before and after, run discarded otherwise), 48 kHz/64 frames, 10 000 blocks after 1 000 warm-up, report p50/p99/p99.9 per profile; gate = p99.9 against the class C budget (ADR-0011 3.5). Profiles over it ship an eco variant (fewer bells, paths in eco) or are gated off. The S2 figure (p50 198 us at load 8.6 vs 115 us in S1) is UNVERIFIED until re-run this way; researcher re-measures it first.
+
+### C1 details (contract first, own small PR, merged before S5b and G4)
+- Read-only status block, published by the audio thread to a lock-free snapshot (seqlock/triple buffer) read by the control thread: per path {level_db peak/RMS, eco, gated_off, latency_samples}, total latency, active role, learn state.
+- Client command `finisher.learn` (insert id, optional range): runs the `plugins/analyze` Learn adapter off the audio thread, applies `learn_*` as one undo step; `finisher.status` query.
+- ADR: amendment section 15 of ADR-0356 (no new ADR number). Protocol: needs ONE new protocol minor version reserved by the coordinator at launch. Fake + contract test (round-trip, undo restores, status of a Classic instance = empty paths).
+
+### H1 details
+- Inserting a new AS Track Finisher creates `engine=modern` explicitly in the state; loading a session never changes the engine (absent = Classic, ADR section 00). The engine switch snaps on load (no crossfade from a default) and on user toggle crossfades. Test: protected session loads bit-identical; a new insert's saved state reads `modern`.
+
+### G4 details (who and how)
+- Tool written by the agent with tests on a synthetic 3-track fixture; the REAL run touches `/mnt/dados/gravacoes` (owner-approved folder only), done by the `tester` agent named by the lead, never by an implementer. The backup zip is read-only, extracted into the scratch dir.
+- Commands:
+  `tools/build-rack-session.py --backup /home/alexandre/uofend-sonora-os-0547_sessao-original_backup-2026-12-16.zip --roles /mnt/dados/gravacoes/uofend-rack/roles.json --out /mnt/dados/gravacoes/uofend-rack/`
+  (raw tracks only, roles by name, one AS Track Finisher Modern per track, Master Finisher `dense`, <= 5 buses, no EQ insert, Sala as one shared AS Reverb return; refuses to overwrite an existing session)
+  then `sonora-cli finisher.learn --all` (once), `sonora-cli mix.bounce --out rack.wav` and `mix.render_subset` per role,
+  then `sonora-analyze compare rack.wav <_11 bounce> --targets brain/research/2026-12-20-role-profiles-from-the-mix.json` and per-role compares; pass = section 0b tolerances; report written to `planning/reviews/role-rack-acceptance.md`.
+
+### Critical path and parallelism
+1. In parallel now: S2b (opus), C1 (opus), H1 (opus), N1 (haiku/sonnet), researcher bench re-measure.
+2. After S2b: S2c and S8 in parallel. After C1: S5b.
+3. G4 after S2b+S2c+S8+C1+H1 merged; then owner listening (E3).
+Critical path: S2b -> S2c/S8 -> G4 -> owner listening. One PR per feature: S2b+S2c+S8 ship as one finisher-context PR if done together, else S2b first.
+
 ## 12. Risks and open questions
 
 | Question | Recommended default |
@@ -849,6 +894,8 @@ Waits on the owner:
 3. A second song's raw multitrack for E2.
 4. The listening verdict; nothing is called "perfect" before it.
 5. Backup vs official session regions if the backup predates the edits (default: official session's regions, read-only).
+6. Approval for the G4 real run to write `/mnt/dados/gravacoes/uofend-rack/` (default: tester runs it, folder already named by the owner).
+7. Whether Modern tonal tolerance +-0.5 dB per role is the bar (default yes) and whether profiles over class C may ship eco-only (default yes).
 
 ## 13. Done =
 - [ ] contract PR merged (ADR-0356 amendment, Classic tests (a)(b)(c) green)
