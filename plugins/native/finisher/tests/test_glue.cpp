@@ -15,6 +15,8 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <fstream>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -24,6 +26,7 @@
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/seed.h"
 #include "sonora/native/finisher.h"
+#include "sonora/native/state.h"
 
 using namespace classic_test;
 using namespace sonora::native::finisher_params;
@@ -204,11 +207,36 @@ int test_processor() {
     return 0;
 }
 
+std::string read_file(const std::string& path) {
+    std::ifstream f(path, std::ios::binary);
+    std::ostringstream o;
+    o << f.rdbuf();
+    return o.str();
+}
+
+// A Master state saved before S8 has no `role` and no `glue`: it loads as the
+// state with both at 0 (None, glue off) and renders the same.
+int test_pre_s8_state() {
+    const std::string old = read_file(std::string(FINISHER_GOLDEN_DIR) + "/classic_state_master_v3_pre_s8.json");
+    const std::string zeros = read_file(std::string(FINISHER_GOLDEN_DIR) + "/classic_state_master_v3.json");
+    CHECK(!old.empty() && old.find("\"glue\"") == std::string::npos && zeros.find("\"glue\"") != std::string::npos);
+    auto a = fin::make_processor(fin::Variant::Master);
+    auto b = fin::make_processor(fin::Variant::Master);
+    std::string err;
+    CHECK(sonora::native::load_state(*a, old, err) && sonora::native::load_state(*b, zeros, err));
+    for (std::uint32_t i = 0; i < a->descriptor().param_count; ++i) CHECK(a->param(i) == b->param(i));
+    CHECK(a->param(kMasterRole) == 0.0f && a->param(kMasterGlue) == 0.0f);
+    const Planar x = make_signal(Signal::Transients, 2, static_cast<std::size_t>(0.5 * kRate));
+    CHECK(render(*a, x) == render(*b, x));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     const int failed = test_seed() + test_off_is_identical_and_on_changes() + test_no_click() +
-                       test_threshold_follows_the_programme() + test_aliasing_is_measured() + test_processor();
+                       test_threshold_follows_the_programme() + test_aliasing_is_measured() + test_processor() +
+                       test_pre_s8_state();
     if (failed == 0) std::printf("test_native_finisher_glue: pass\n");
     return failed == 0 ? 0 : 1;
 }

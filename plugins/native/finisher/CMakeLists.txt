@@ -271,6 +271,8 @@ add_test(NAME native_finisher_role_map COMMAND test_native_finisher_role_map)
 add_executable(test_native_finisher_glue tests/test_glue.cpp)
 target_include_directories(test_native_finisher_glue PRIVATE ${_finisher_test_includes})
 target_link_libraries(test_native_finisher_glue PRIVATE sonora_native_finisher)
+target_compile_definitions(test_native_finisher_glue PRIVATE
+  FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
 add_test(NAME native_finisher_glue COMMAND test_native_finisher_glue)
 
 # tools/session-to-profile.py on a small synthetic session (the owner's
