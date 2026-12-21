@@ -14,6 +14,7 @@
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
 #include "sonora/finisher/low_cut.h"
+#include "sonora/finisher/modern/learn.h"
 #include "sonora/finisher/modern/path_bank.h"
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/seed.h"
@@ -23,6 +24,7 @@
 #include "sonora/native/finisher_telemetry.h"
 #include "sonora/native/processor_base.h"
 #include "sonora/tonaltrim/level_match.h"
+#include "sonora/tonaltrim/bands.h"
 #include "sonora/tonaltrim/target_slot.h"
 
 namespace sonora::native {
@@ -266,6 +268,7 @@ private:
         const auto index = modern() ? modern_index()
                                     : std::min<std::uint32_t>(static_cast<std::uint32_t>(value(kProfile) + 0.5f), t.count - 1);
         ProfileRt p = t.profiles[index];
+        add_learn_bias(p);
         // Target on File with no file loaded steers to the profile, not to
         // the slot's neutral (pink) shape: a session saved on File with an
         // empty slot sounded unlike its profile (owner report, 2026-12-08).
@@ -275,6 +278,18 @@ private:
             else p.target_db = keep.target_db;
         }
         return p;
+    }
+
+    // Learn's bias (Modern, Track): added to the profile's target before the
+    // glide, so a change of a slot is as gentle as a change of profile. Zero
+    // slots add exactly 0.0, and Classic never reads them.
+    void add_learn_bias(ProfileRt& p) const noexcept {
+        if (master() || !modern()) return;
+        std::array<float, finisher::modern::kLearnBands> bias{};
+        for (std::uint32_t i = 0; i < bias.size(); ++i) bias[i] = value(kTrackLearnSub + i);
+        std::array<double, finisher::kBands> db{};
+        finisher::modern::bias_to_bands(bias, band_centres_, db);
+        for (std::uint32_t b = 0; b < finisher::kBands; ++b) p.target_db[b] += db[b];
     }
 
     static bool same(const ProfileRt& a, const ProfileRt& b) noexcept {
@@ -397,6 +412,7 @@ private:
     std::atomic<bool> has_file_{false};  // set by load() (control thread), read in render()
     Table classic_, modern_;
     std::uint32_t modern_generic_ = 0;
+    std::array<double, finisher::kBands> band_centres_ = tonaltrim::band_centres();
     ProfileRt from_, goal_, cur_;
     dsp::LinearSmoother morph_;
 };

@@ -101,6 +101,13 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
      nullptr, 0, 0.0f}
 
+// Plan finisher.role_rack S3: Learn's bias per tone band. Visible, so the
+// operator edits and automates it like any knob; 0 by default and when
+// absent (a state without them sounds as it did).
+#define FIN_LEARN_PARAM(id, name) \
+    {id, name, Unit::Decibel, Taper::Linear, -6.0f, 6.0f, 0.0f, 50.0f, true, false, false, "%+.1f dB", \
+     nullptr, 0, 0.0f}
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -131,6 +138,12 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_MACRO_PARAM("space", "Space"),
     FIN_ROLE_PARAM,
     FIN_PATHS_ON_PARAM,
+    FIN_LEARN_PARAM("learn_sub", "Learn sub"),
+    FIN_LEARN_PARAM("learn_bass", "Learn bass"),
+    FIN_LEARN_PARAM("learn_lowmid", "Learn low mid"),
+    FIN_LEARN_PARAM("learn_mid", "Learn mid"),
+    FIN_LEARN_PARAM("learn_pres", "Learn presence"),
+    FIN_LEARN_PARAM("learn_air", "Learn air"),
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
@@ -164,6 +177,9 @@ const ParamHint kTrackHints[] = {
     {"body", "paths", Widget::Knob, nullptr},      {"bite", "paths", Widget::Knob, nullptr},
     {"smash", "paths", Widget::Knob, nullptr},     {"space", "paths", Widget::Knob, nullptr},
     {"role", "target", Widget::Choice, nullptr},   {"paths_on", "paths", Widget::Switch, nullptr},
+    {"learn_sub", "learn", Widget::Knob, nullptr}, {"learn_bass", "learn", Widget::Knob, nullptr},
+    {"learn_lowmid", "learn", Widget::Knob, nullptr}, {"learn_mid", "learn", Widget::Knob, nullptr},
+    {"learn_pres", "learn", Widget::Knob, nullptr}, {"learn_air", "learn", Widget::Knob, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output

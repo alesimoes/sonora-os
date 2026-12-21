@@ -95,6 +95,16 @@ enum : std::uint32_t {
     // paths. A state without them reads role None and paths off.
     kTrackRole,                       // choice: None, then the roles in the seed's order
     kTrackPathsOn,                    // toggle: the parallel paths (default on)
+    // Appended by plan finisher.role_rack S3 (still state version 3): Learn's
+    // bias, dB added to the Modern profile's target in one tone band
+    // (sub, bass, low mid, mid, presence, air). 0 is no bias; a state without
+    // them reads 0. Classic ignores them. Track only.
+    kTrackLearnSub,
+    kTrackLearnBass,
+    kTrackLearnLowMid,
+    kTrackLearnMid,
+    kTrackLearnPresence,
+    kTrackLearnAir,
     kTrackCount,
 };
 

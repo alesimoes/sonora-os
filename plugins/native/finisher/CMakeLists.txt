@@ -63,6 +63,13 @@ add_library(sonora_native_finisher_paths STATIC
 target_include_directories(sonora_native_finisher_paths PUBLIC include)
 target_link_libraries(sonora_native_finisher_paths PUBLIC sonora_native_sdk sonora_dsp)
 
+# Learn (plan finisher.role_rack S3): the bias resolve and the parameter
+# writes, neutral and report-free (plugins/analyze reduces a report to its
+# input; the dependency runs analyze -> native, never back).
+add_library(sonora_native_finisher_learn STATIC src/modern/learn.cpp)
+target_include_directories(sonora_native_finisher_learn PUBLIC include)
+target_link_libraries(sonora_native_finisher_learn PUBLIC sonora_native_finisher_data sonora_dsp)
+
 # The real factory, the one place that links the existing kernels (no new
 # DSP). Directories after this one define some of them; CMake resolves the
 # names at generation.
@@ -80,7 +87,7 @@ add_library(sonora_native_finisher STATIC src/processor.cpp src/param_tables.cpp
 target_include_directories(sonora_native_finisher PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher
   PUBLIC sonora_native_sdk sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_target
-         sonora_native_finisher_paths_native
+         sonora_native_finisher_paths_native sonora_native_finisher_learn
   PRIVATE sonora_dsp)
 
 # One executable per behaviour area; labelled `native` by the root's
@@ -204,6 +211,12 @@ add_executable(test_native_finisher_status tests/test_status.cpp)
 target_include_directories(test_native_finisher_status PRIVATE ${_finisher_test_includes})
 target_link_libraries(test_native_finisher_status PRIVATE sonora_native_finisher Threads::Threads)
 add_test(NAME native_finisher_status COMMAND test_native_finisher_status)
+# Learn: bias limits, notch exclusion, recording vs generic taste, idempotence,
+# at-target = no write, Classic refuses, and the processor's use of the slots.
+add_executable(test_native_finisher_learn tests/test_learn.cpp)
+target_include_directories(test_native_finisher_learn PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_learn PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_learn COMMAND test_native_finisher_learn)
 
 # Every path kind built from the real kernels: every value lands on a
 # parameter the kernel has, the latency fits the base's, the output is
@@ -270,5 +283,5 @@ sonora_native_plugin(finisher FACTORY make_finisher DISPLAY "AS Finisher" UID SN
   # (alphabetical) and LINK needs existing targets; its own
   # sonora_native_plugin() call makes them position-independent.
   LINK sonora_native_finisher_core sonora_native_finisher_data sonora_native_finisher_paths
-       sonora_native_finisher_paths_native
+       sonora_native_finisher_paths_native sonora_native_finisher_learn
   TELEMETRY)
