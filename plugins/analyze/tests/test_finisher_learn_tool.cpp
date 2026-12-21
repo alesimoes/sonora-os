@@ -17,6 +17,7 @@
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
+#include <algorithm>
 #include <map>
 
 #include "measure_synth.h"
@@ -245,6 +246,31 @@ void test_signal_edge_cases() {
     stems.files["silent"] = std::vector<float>(static_cast<std::size_t>(kRate) * 4, 0.0f);
     check(!run({entry("quiet", "silent")}, {role}, stems, json, error) && error.find("quiet") != std::string::npos &&
               error.find("silent") != std::string::npos && json.empty(), "a silent stem is refused by insert");
+    // Which layer refuses: the measurer accepts digital silence (it reports
+    // -200 LUFS), so the refusal above can only come from the profiler's guard.
+    {
+        a::measure::SpectralMeasurer m;
+        a::measure::MeasureReport r;
+        std::string why;
+        check(m.measure(mt::request(stems.files["silent"], 1, kRate, "z"), r, why) &&
+                  r.loudness.integrated_lufs <= -150.0, "the measurer itself accepts silence (our guard refuses it)");
+    }
+    // Silent only inside the analysed window: the loud part is outside it.
+    std::vector<float> half = base_pink();
+    std::fill(half.begin() + static_cast<long>(half.size() / 2), half.end(), 0.0f);
+    stems.files["half"] = half;
+    a::LearnToolOptions tail;
+    tail.has_section = true;
+    tail.start_s = mt::noise_seconds() * 0.6;
+    tail.end_s = mt::noise_seconds() * 0.95;
+    check(!run({entry("tail", "half")}, {role}, stems, json, error, tail) && error.find("silent") != std::string::npos,
+          "a stem silent inside the window is refused");
+    check(run({entry("head", "half")}, {role}, stems, json, error), "the same stem over its loud part learns " + error);
+    std::vector<float> nan = base_pink();
+    nan[1000] = std::nanf("");
+    stems.files["nan"] = nan;
+    check(!run({entry("bad", "nan")}, {role}, stems, json, error) && error.find("bad") != std::string::npos,
+          "a NaN sample is refused (by the measurer's finite check)");
     stems.files["short"] = std::vector<float>(1000, 0.1f);
     check(!run({entry("brief", "short")}, {role}, stems, json, error) && error.find("brief") != std::string::npos,
           "a stem shorter than the measurable window is refused");
@@ -263,6 +289,16 @@ void test_signal_edge_cases() {
     const auto v = learned(json, "r");
     check(v[3] == 0.0, "44.1 kHz pink: mid on target");
     for (double d : v) check(std::fabs(d) <= 6.0, "44.1 kHz: within the limit");
+    // The bands are Hz: a 1 kHz tone lands in the same grid band at 44.1 and 48 kHz.
+    for (int rate : {44100, 48000}) {
+        const std::vector<float> tone = mt::sine(2.0, rate, 1000.0, 0.1);
+        a::measure::SpectralMeasurer m;
+        a::measure::MeasureReport r;
+        std::string why;
+        check(m.measure(mt::request(tone, 1, rate, "t"), r, why), "tone measures " + why);
+        const double c = r.bands[mt::strongest_band(r)].center_hz;
+        check(std::fabs(std::log2(c / 1000.0)) < 1.0 / 12.0, "1 kHz tone sits in the 1 kHz band at " + std::to_string(rate));
+    }
     // Stereo (identical channels) reads like the mono it came from.
     struct Stereo final : a::StemLoader {
         std::vector<float> m = base_pink();
@@ -285,6 +321,23 @@ void test_stems_root() {
     o.stems_root = "root";
     std::string json, error;
     check(run({entry("i", "ok.wav")}, {role}, stems, json, error, o), "a stem under the root reads " + error);
+    // A symlink inside the root that points outside it.
+    const auto dir = std::filesystem::temp_directory_path() / "sonora_learn_root_test";
+    std::filesystem::remove_all(dir);
+    std::filesystem::create_directories(dir / "root");
+    std::filesystem::create_directories(dir / "outside");
+    std::error_code ec;
+    std::filesystem::create_directory_symlink(dir / "outside", dir / "root" / "link", ec);
+    if (!ec) {
+        a::LearnToolOptions lo;
+        lo.stems_root = (dir / "root").string();
+        stems.files[(dir / "root" / "link" / "x.wav").string()] = base_pink();
+        check(!run({entry("l", "link/x.wav")}, {role}, stems, json, error, lo) &&
+                  error.find("stems root") != std::string::npos, "a symlink out of the root is refused");
+        stems.files[(dir / "root" / "plain.wav").string()] = base_pink();
+        check(run({entry("p", "plain.wav")}, {role}, stems, json, error, lo), "a plain file under a real root reads " + error);
+    }
+    std::filesystem::remove_all(dir);
     for (const char* bad : {"../x.wav", "sub/../../x.wav", "/etc/passwd", "..\\x.wav"}) {
         stems.files[bad] = base_pink();
         json.clear();

@@ -68,13 +68,20 @@ bool StoredTargetProfiler::profile(const RoleProfileRequest& request, MeasureRep
     // Digital silence (or a failed render) has a flat spectrum that the
     // equal-power comparison would turn into a bias: refuse it, as
     // MixRoleProfiler does.
-    if (r.loudness.integrated_lufs <= kSilentLufs) {
+    // (!(x > floor) also catches NaN, which every comparison lets through.)
+    if (!std::isfinite(r.loudness.integrated_lufs) || !(r.loudness.integrated_lufs > kSilentLufs)) {
         error = "role_profile: the stem is silent (nothing passes the loudness gate)";
         return false;
     }
     if (r.bands.size() != static_cast<std::size_t>(kGridBands)) {
         error = "role_profile: unexpected band count";
         return false;
+    }
+    for (const Band& b : r.bands) {
+        if (!std::isfinite(b.level_db)) {
+            error = "role_profile: the measurement is not finite";
+            return false;
+        }
     }
     std::array<double, kGridBands> have{}, want{};
     double sum_have = 0.0, sum_want = 0.0;

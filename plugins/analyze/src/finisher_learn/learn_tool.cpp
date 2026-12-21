@@ -60,6 +60,18 @@ bool stem_path(const LearnManifestEntry& e, const std::string& root, std::string
         error = "insert '" + e.insert_id + "': stem '" + e.stem + "' leaves the stems root";
         return false;
     }
+    // The lexical checks do not see a symlink inside the root that points
+    // outside it: compare the resolved paths too.
+    std::error_code ec;
+    const std::filesystem::path base = std::filesystem::weakly_canonical(root, ec);
+    const std::filesystem::path full = ec ? std::filesystem::path() : std::filesystem::weakly_canonical(std::filesystem::path(root) / p, ec);
+    const auto rel = ec ? std::filesystem::path("..") : full.lexically_relative(base);
+    bool outside = rel.empty() || rel.is_absolute();
+    for (const auto& part : rel) outside = outside || part == "..";
+    if (outside) {
+        error = "insert '" + e.insert_id + "': stem '" + e.stem + "' leaves the stems root";
+        return false;
+    }
     out = (std::filesystem::path(root) / p).string();
     return true;
 }
