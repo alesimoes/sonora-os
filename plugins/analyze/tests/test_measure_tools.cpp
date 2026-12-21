@@ -124,9 +124,20 @@ static bool valid(const Value& s, const Value& v) {
     return true;
 }
 
-static void check_tool(const std::string& dir, const char* tool, FakeMeasureTools& fakes) {
+static bool exists(const std::string& path) {
+    std::ifstream f(path);
+    return f.good();
+}
+
+// A tool still proposed is read from `proposed_dir`; one promoted into the
+// live catalog (render.subset, render.solo: #1339) from `live_dir`, where it
+// no longer carries x-ssp-status "proposed".
+static void check_tool(const std::string& proposed_dir, const std::string& live_dir, const char* tool,
+                       FakeMeasureTools& fakes) {
     Value schema, good, bad;
     const std::string t = tool;
+    const bool promoted = !exists(proposed_dir + "/" + t + ".schema.json");
+    const std::string& dir = promoted ? live_dir : proposed_dir;
     if (!load(dir + "/" + t + ".schema.json", schema) ||
         !load(dir + "/examples/" + t + ".valid.json", good) ||
         !load(dir + "/examples/" + t + ".invalid.json", bad)) {
@@ -136,7 +147,8 @@ static void check_tool(const std::string& dir, const char* tool, FakeMeasureTool
     }
     CHECK(known_keywords(schema));
     CHECK(schema.find("title") && schema.find("title")->text() == t);
-    CHECK(schema.find("x-ssp-status") && schema.find("x-ssp-status")->text() == "proposed");
+    if (promoted) CHECK(!schema.find("x-ssp-status"));
+    else CHECK(schema.find("x-ssp-status") && schema.find("x-ssp-status")->text() == "proposed");
     const Value* ann = schema.find("annotations");
     CHECK(ann && ann->find("readOnlyHint"));
     const bool writes = t == "finisher.apply";
@@ -170,12 +182,12 @@ static void check_tool(const std::string& dir, const char* tool, FakeMeasureTool
 }
 
 int main(int argc, char** argv) {
-    if (argc != 2) {
-        std::fprintf(stderr, "usage: test_analyze_measure_tools <docs/protocol/ssp/v1/proposed>\n");
+    if (argc != 3) {
+        std::fprintf(stderr, "usage: test_analyze_measure_tools <ssp/v1/proposed> <ssp/v1>\n");
         return 2;
     }
     FakeMeasureTools fakes;
-    for (const char* tool : FakeMeasureTools::kTools) check_tool(argv[1], tool, fakes);
+    for (const char* tool : FakeMeasureTools::kTools) check_tool(argv[1], argv[2], tool, fakes);
     Value out;
     std::string e;
     CHECK(!fakes.call("mix.guess", Value::object(), out, e));

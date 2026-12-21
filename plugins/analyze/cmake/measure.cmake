@@ -30,7 +30,7 @@ add_test(NAME analyze_measure_contract COMMAND test_analyze_measure_contract)
 add_executable(test_analyze_measure_tools tests/test_measure_tools.cpp)
 target_link_libraries(test_analyze_measure_tools PRIVATE sonora_analyze_measure)
 add_test(NAME analyze_measure_tools
-         COMMAND test_analyze_measure_tools ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1/proposed)
+         COMMAND test_analyze_measure_tools ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1/proposed ${CMAKE_SOURCE_DIR}/docs/protocol/ssp/v1)
 
 # The real measurer on synthetic signals (pink noise, a sine at a band centre,
 # correlated and anti-correlated stereo, a known-LUFS tone, an EQ-boosted pair,
