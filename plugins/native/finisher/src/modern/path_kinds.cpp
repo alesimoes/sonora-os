@@ -104,10 +104,14 @@ PathSpec guitar_punch() {
 }
 
 // Baixo Grit: the 0.4-2.5 kHz band driven (+7.6 dB at 0.4-2 k measured).
+// The high-pass is 48 dB/oct, not the session's 12: at 12 dB/oct the path's
+// 200-300 Hz leakage, phase-rotated by its own filter, cancelled the dry
+// bass (-3.9 dB at 200 Hz at 0 dB path level, measured in S2; the hand mix
+// had the same effect: plan 0b's "grit lowers the stem 0.3-0.5 LU").
 PathSpec bass_grit() {
     return path(PathKind::BassGrit, 0.5, Macro::Bite, Priority::Essential,
-                {stage(kEq, {{"hpf_on", 1.0f}, {"hpf_freq", 400.0f}, {"lpf_on", 1.0f}, {"lpf_freq", 2500.0f},
-                             {"bell2_freq", 1000.0f}, {"bell2_gain", 3.0f}, {"bell2_q", 0.8f}}),
+                {stage(kEq, {{"hpf_on", 1.0f}, {"hpf_freq", 400.0f}, {"hpf_slope", 5.0f}, {"lpf_on", 1.0f},
+                             {"lpf_freq", 2500.0f}, {"bell2_freq", 1000.0f}, {"bell2_gain", 3.0f}, {"bell2_q", 0.8f}}),
                  stage(kTube, {{"input", 9.0f}, {"output", -6.0f}, {"mix", 100.0f}}),
                  stage(kCompressor, {{"threshold", -28.0f}, {"ratio", 6.0f}, {"attack", 10.0f},
                                      {"release", 100.0f}, {"makeup", 6.0f}})});

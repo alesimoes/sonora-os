@@ -525,8 +525,68 @@ band (target points or taste), the sub rules of 11.1, finite values,
 `q` > 0. `generic` entries always apply; `recording` ones are re-measured
 by Learn on another song. The `paths`, `macros`, `reference`,
 `level_re_mix_db`, `room_send_db`, `eco` and `provenance` fields of the
-plan arrive with S1/S2. Schema-1 files stay valid. Classic's data copy is
+plan arrive with S1/S2 (`paths` and `cpu` in 11.4). Schema-1 files stay valid. Classic's data copy is
 never schema 2.
+
+### 11.3 Path phase: minimum phase, and the guitar sub's band (S2, amendment)
+
+Decision (dsp-engineer, 2026-12-20): the multiband stages of `bass_sub`
+and `guitar_presence` stay **minimum phase**, not the session's linear
+phase. A linear-phase crossover costs 1024 samples at 48 kHz, four times the
+Track Finisher's whole latency (256), and a path may not exceed the base's
+latency without moving Classic's (path_runner.h); the alternative, delaying
+the base, changes the reported latency in both engines. The price is that a
+path's own filters rotate its phase against the dry signal, so the sum is
+**measured, not assumed**: `test_native_finisher_path_kinds` sums each
+essential path with the base at 0 dB path level (the worst case: the hand
+levels are 0 to -8 dB) and requires no notch deeper than 3 dB at 200-400 Hz,
+and 6 dB at 50-150 Hz at the mixed level. Figures: see the PR (machine,
+settings, per tone).
+
+The `guitar_sub` finding (owner, 2026-12-20, brain/research/2026-12-20-gtr-
+sub-delay.md): in the hand mix the Gtr Sub bus carried 150-800 Hz through a
+minimum-phase EQ (group delay 186 samples at 100 Hz falling to 21 at 420 Hz),
+which cancelled part of the dry guitar (-1.0 to -1.4 dB at 300-420 Hz, 2-5 dB
+of extra mono loss at 159-317 Hz). The Modern kind is band-limited to
+20-150 Hz **by construction**: two cascaded Linkwitz-Riley 4th-order
+low-passes (the multiband kernel's band 1 soloed, crossover 130 Hz; 48 dB/oct),
+after the saturator so its harmonics land in the stop band; the hand EQ's
+narrow 364/527/589 Hz moves are the profile's taste layer. Tests: the path
+alone is at least 30 dB under its 80 Hz level from 400 Hz up, and the sum with
+the dry path has no notch deeper than 1 dB across 200-420 Hz at 0 dB path
+level.
+
+### 11.4 Role profiles, the `role` and `paths_on` parameters, the CPU gate (S2)
+
+Role profiles are Modern's: `data/profiles_track.json` (schema 2) holds the
+seven generic profiles, then the roles, each with `version`, `modern`
+(11.2), `paths` (catalogue kinds, optional `level_db`) and `cpu`. The
+Classic parser stays frozen and strict: the Modern reader
+(`role_profiles.h`) strips those keys from a copy before it reads the base
+fields, so `data/classic` can never carry them. Two parameters are appended
+to the Track (still state version 3, `absent_value` 0): `role` (choice None +
+the roles in the file's order; the shared `profile` choice is left alone,
+because Classic's golden render iterates it) and `paths_on` (toggle, default
+on; absent = off, as the macros). Classic ignores both.
+
+CPU gate (ADR-0011 section 3.5; class C, p99.9 <= 150 us with the Track
+Finisher under it, `bench_native_finisher_paths`, S1's figures): `on` =
+vocal lead 70 us, vocal backs 70, snare 111, drum bus 95; `eco` = bass (181
+as mixed, 115 eco): its paths are built eco (Saturator for the Neural Tube)
+and nothing costlier is reachable; `gated` = guitar base (173 us, over even
+in eco): its paths are not built until a cheaper variant meets the class.
+The gate lives in the Modern seed (`resolve_paths`): Classic never reads the
+seed, and `test_native_finisher_roles` proves a Classic render is bit-identical
+with any `role`, `paths_on` and macro values, and that a gated role renders
+the same with `paths_on` on or off. Kick and guitar riff have no paths: the
+catalogue has no kind for the kick punch or the guitar bus body/presence
+sends yet (follow-up).
+
+Not done in S2 (data only): the tonal stage does not apply `hpf_hz`, the
+taste bank or the 44 Hz sub bell yet; until it does the core's section 9
+guard still runs in both engines, so the data is validated and carried but
+not heard. The `reference` measurement, Learn and the stereo balance stage
+arrive with S3 and S8.
 
 ## 12. Glue on Master (Modern)
 

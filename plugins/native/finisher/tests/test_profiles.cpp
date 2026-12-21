@@ -32,7 +32,7 @@ std::string slurp(const std::string& path) {
 }
 
 int test_embedded(Variant scope, const char* file) {
-    const std::string disk = slurp(std::string(FINISHER_DATA_DIR) + "/" + file);
+    const std::string disk = slurp(std::string(FINISHER_DATA_DIR) + "/classic/" + file);
     CHECK(!disk.empty());
     CHECK(disk == std::string(embedded_profiles_json(scope)));
     const auto& set = factory_profiles(scope);

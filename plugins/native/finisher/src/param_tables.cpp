@@ -92,12 +92,13 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
 
 // Plan finisher.role_rack S2. `role` is not automatable (a different
 // profile is a different sound, like `engine`); absent = None. `paths_on`
-// is default on for a new instance and off for a state that predates it.
+// is default on for a new instance and off for a state that predates it;
+// not automatable either: the bank fades the paths over 50 ms itself.
 #define FIN_ROLE_PARAM \
     {"role", "Role", Unit::Choice, Taper::Stepped, 0.0f, 8.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
      kRoleChoices, 9, 0.0f}
 #define FIN_PATHS_ON_PARAM \
-    {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 50.0f, true, false, false, "%.0f", \
+    {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
      nullptr, 0, 0.0f}
 
 const ParamInfo kMasterParams[kMasterCount] = {
