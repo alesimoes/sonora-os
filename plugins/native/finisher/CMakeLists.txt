@@ -68,7 +68,7 @@ target_link_libraries(sonora_native_finisher_paths PUBLIC sonora_native_sdk sono
 # input; the dependency runs analyze -> native, never back).
 add_library(sonora_native_finisher_learn STATIC src/modern/learn.cpp)
 target_include_directories(sonora_native_finisher_learn PUBLIC include)
-target_link_libraries(sonora_native_finisher_learn PUBLIC sonora_native_finisher_data sonora_dsp)
+target_link_libraries(sonora_native_finisher_learn PUBLIC sonora_native_sdk sonora_native_finisher_data sonora_dsp)
 
 # The real factory, the one place that links the existing kernels (no new
 # DSP). Directories after this one define some of them; CMake resolves the
