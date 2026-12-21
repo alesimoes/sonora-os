@@ -135,7 +135,8 @@ void test_at_target_and_bias() {
     const auto big = learn_stem(mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, -24)), role, "mid cut 24");
     check(big[3] == 6.0, "an absurd error is clamped to exactly +6");
     const auto up = learn_stem(mt::through(base_pink(), mt::Biquad::peaking(kRate, 900, 0.7, 24)), role, "mid boost 24");
-    check(up[3] == -6.0, "an absurd excess is clamped to exactly -6");
+    // The goal share of the mid band bounds how far it can be too loud (about -5.5 dB).
+    check(up[3] <= -4.5 && up[3] >= -6.0, "an absurd excess asks for a cut, never beyond -6");
     for (double v : up) check(std::fabs(v) <= 6.0, "no value beyond 6 dB");
 }
 
