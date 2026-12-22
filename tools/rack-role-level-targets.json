@@ -1,0 +1,104 @@
+{
+  "schema": 1,
+  "window_s": [
+    115,
+    170
+  ],
+  "domain": "nomain",
+  "comment": "Per-role level re the mix (LU) the rack tools balance to: roles.<key>.all.level_re_mix_nomain_lu of brain/research/2026-12-20-role-profiles-from-the-mix.json (115-170 s, Main bypassed). main_lu is level_re_mix_main_lu, used for --domain main and the informational render. Read only from here, never from a hand mix at run time. toms, hats and vocal_texture have no target: reported, not scored. guitar_clean is a finished-only measurement.",
+  "unscored": [
+    "toms",
+    "hats",
+    "vocal_texture"
+  ],
+  "roles": {
+    "snare": {
+      "lu": -5.1,
+      "json_path": "roles.snare.all.level_re_mix_nomain_lu",
+      "main_lu": -6.5,
+      "main_json_path": "roles.snare.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "kick": {
+      "lu": -12.5,
+      "json_path": "roles.kick.all.level_re_mix_nomain_lu",
+      "main_lu": -10.9,
+      "main_json_path": "roles.kick.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "overheads": {
+      "lu": -11.4,
+      "json_path": "roles.oh.all.level_re_mix_nomain_lu",
+      "main_lu": -10.8,
+      "main_json_path": "roles.oh.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "bass": {
+      "lu": -11.1,
+      "json_path": "roles.bass.all.level_re_mix_nomain_lu",
+      "main_lu": -11.9,
+      "main_json_path": "roles.bass.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "guitar_base": {
+      "lu": -6.3,
+      "json_path": "roles.gbase.all.level_re_mix_nomain_lu",
+      "main_lu": -5.7,
+      "main_json_path": "roles.gbase.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "guitar_riff": {
+      "lu": -4.0,
+      "json_path": "roles.riffs.all.level_re_mix_nomain_lu",
+      "main_lu": -3.1,
+      "main_json_path": "roles.riffs.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "guitar_lead": {
+      "lu": -5.1,
+      "json_path": "roles.solo.all.level_re_mix_nomain_lu",
+      "main_lu": -4.2,
+      "main_json_path": "roles.solo.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "guitar_clean": {
+      "lu": -16.1,
+      "json_path": "roles.clean.all.level_re_mix_nomain_lu",
+      "main_lu": -15.6,
+      "main_json_path": "roles.clean.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "finished-only"
+    },
+    "vocal_lead": {
+      "lu": -2.2,
+      "json_path": "roles.vlead.all.level_re_mix_nomain_lu",
+      "main_lu": -2.3,
+      "main_json_path": "roles.vlead.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "vocal_backs": {
+      "lu": -18.8,
+      "json_path": "roles.vback.all.level_re_mix_nomain_lu",
+      "main_lu": -18.4,
+      "main_json_path": "roles.vback.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    },
+    "keys": {
+      "lu": -3.2,
+      "json_path": "roles.keys.all.level_re_mix_nomain_lu",
+      "main_lu": -4.5,
+      "main_json_path": "roles.keys.all.level_re_mix_main_lu",
+      "tolerance_lu": 1.0,
+      "kind": "hand-mix"
+    }
+  }
+}

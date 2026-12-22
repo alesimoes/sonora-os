@@ -1,0 +1,287 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Pure core of tools/rack-role-levels.py (plan finisher.role_rack section 11f):
+closed-loop per-role level balance of the generated rack session.
+
+Nothing here touches an engine, a file or a clock: the targets file is the only
+I/O, and rendering, measuring and writing faders arrive as callables on `Env`,
+so the whole loop runs on fakes. The engine side (jobs, bypass, restore) is
+tools/rack_levels_engine.py.
+
+Level re mix m_r = L_stem_r - L_mix. A constant gain moves a stem's gated
+integrated loudness by exactly that gain, so one offset per role lands it on
+target; what the mix does in response (every stem moved, so the mix moved by D)
+is the common error M, reported and never chased: chasing it would run away
+by D per pass. Pass 2 corrects only the spread around M.
+"""
+import hashlib
+import json
+import math
+import os
+from dataclasses import dataclass, field
+
+from rack_gain import GAIN_MAX_DB, GAIN_MIN_DB
+
+TARGETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rack-role-level-targets.json")
+SILENT_LUFS = -70.0   # BS.1770 absolute gate: a stem below this has nothing to measure
+TOL_LU = 1.0          # criterion of THIS step (not the final tolerance table)
+ROUND_DB = 2
+
+
+class LevelsError(Exception):
+    pass
+
+
+@dataclass
+class Env:
+    """Everything the loop needs from the outside.
+
+    render_stem(strip_ids, start_s, end_s) -> path; measure(path) -> LUFS;
+    read_faders() -> {strip: dB} of every track; write_faders({strip: dB}, why)
+    commits one batch; mix_strips are the strips of the reference render."""
+    render_stem: object
+    measure: object
+    read_faders: object
+    write_faders: object
+    mix_strips: list = field(default_factory=list)
+
+
+def load_targets(path=TARGETS):
+    with open(path, "r", encoding="utf-8") as f:
+        t = json.load(f)
+    if t.get("schema") != 1 or not isinstance(t.get("roles"), dict):
+        raise LevelsError("%s is not a schema 1 targets file" % path)
+    return t
+
+
+def targets_sha(path=TARGETS):
+    with open(path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
+def target_of(targets, role, domain):
+    row = targets["roles"].get(role)
+    if row is None:
+        return None
+    return float(row["main_lu"] if domain == "main" else row["lu"])
+
+
+def finite(x):
+    return isinstance(x, (int, float)) and math.isfinite(x)
+
+
+def clamp_db(x):
+    return max(GAIN_MIN_DB, min(GAIN_MAX_DB, x))
+
+
+def mean(xs):
+    return sum(xs) / len(xs) if xs else 0.0
+
+
+def measure_level(env, strips, window, what):
+    lufs = env.measure(env.render_stem(list(strips), window[0], window[1]))
+    if not finite(lufs) or lufs < SILENT_LUFS:
+        raise LevelsError("the %s render is silent or not measurable (%r LUFS); nothing was written for it" % (what, lufs))
+    return float(lufs)
+
+
+def measure_round(env, groups, window):
+    """(L_mix, {role: L_stem}) for one set of faders; the mix first."""
+    l_mix = measure_level(env, env.mix_strips, window, "mix")
+    stems = {r: measure_level(env, groups[r], window, "stem of '%s'" % r) for r in sorted(groups)}
+    return l_mix, stems
+
+
+def split_roles(groups, targets, domain):
+    """(scored groups, skipped role names). A role with a target and no strip
+    is a refusal: it would be scored on nothing."""
+    scored, skipped = {}, []
+    for r in sorted(groups):
+        if target_of(targets, r, domain) is None:
+            skipped.append(r)
+        elif not groups[r]:
+            raise LevelsError("role '%s' has a target but no strips in the session" % r)
+        else:
+            scored[r] = list(groups[r])
+    return scored, skipped
+
+
+def residuals(levels, l_mix, targets, scored, domain):
+    return {r: (levels[r] - l_mix) - target_of(targets, r, domain) for r in scored}
+
+
+def common_and_spread(res, held):
+    """M = mean residual of the roles still free to move; spread = residual - M."""
+    free = [r for r in res if r not in held]
+    big_m = mean([res[r] for r in free])
+    return big_m, {r: res[r] - big_m for r in res}
+
+
+def apply_offsets(faders, scored, offsets):
+    """New absolute faders for every strip of the roles in `offsets`, clamped
+    to the model range. Returns (new, roles that hit the limit)."""
+    new, hit = {}, set()
+    for r, o in offsets.items():
+        for s in scored[r]:
+            want = faders[s] + o
+            got = clamp_db(want)
+            if abs(got - want) > 1e-9:
+                hit.add(r)
+            new[s] = round(got, ROUND_DB) + 0.0
+    return new, hit
+
+
+def constant_shift(faders, c):
+    """c reduced for all strips equally if it would push one out of range, so
+    relative levels are preserved; (c_used, reduced?)."""
+    if not faders:
+        return 0.0, False
+    over = max(f + c - GAIN_MAX_DB for f in faders.values())
+    under = max(GAIN_MIN_DB - (f + c) for f in faders.values())
+    used = c - over if over > 0 else (c + under if under > 0 else c)
+    used = round(used, ROUND_DB) + 0.0
+    return used, abs(used - c) > 1e-9
+
+
+@dataclass
+class Result:
+    rows: list
+    big_m: float
+    l_mix0: float
+    l_mix_final: float
+    l_mix_measured: bool
+    c: float
+    c_total: float
+    c_reduced: bool
+    passes: int
+    rounds: int
+    skipped: list
+    clamped: list
+    faders: dict
+    gains_db: dict
+    domain: str
+    window: tuple
+    ok: bool
+    floor: float
+
+
+def solve(env, groups, targets, domain="nomain", window=(115, 170), prev=None, passes=2, confirm_level=False):
+    """Baseline, pass 1 (offsets to target), passes 2..N (spread only), the
+    level-neutral constant, in that order. `groups` is {role: [strip ids]};
+    `prev` is a previous run's gains file (its l_mix0 and c are kept). A re-run
+    starts from a session that already carries M, so its first pass is spread-only
+    too: chasing M again would move the scored roles and leave the unscored ones,
+    drifting them by M every run."""
+    scored, skipped = split_roles(groups, targets, domain)
+    if not scored:
+        raise LevelsError("no role of the session has a target; nothing to balance")
+    faders0 = dict(env.read_faders())
+    missing = sorted(s for r in scored for s in scored[r] if s not in faders0)
+    if missing:
+        raise LevelsError("strip(s) %s of the roles file are not in the session" % ", ".join(missing))
+    l_mix, levels = measure_round(env, scored, window)
+    rounds = 1
+    l_mix0 = float(prev["l_mix0"]) if prev else l_mix
+    faders, held = dict(faders0), set()
+    for n in range(1, max(1, passes) + 1):
+        res = residuals(levels, l_mix, targets, scored, domain)
+        if n == 1 and prev is None:
+            offsets = {r: -res[r] for r in scored}
+        else:
+            _, spread = common_and_spread(res, held)
+            offsets = {r: -spread[r] for r in scored if r not in held}
+        new, hit = apply_offsets(faders, scored, offsets)
+        held |= hit
+        env.write_faders(new, "rack-role-levels pass %d" % n)
+        faders.update(new)
+        l_mix, levels = measure_round(env, scored, window)
+        rounds += 1
+    return finish(env, groups, scored, skipped, targets, domain, window, prev, faders0, faders, held, l_mix, levels,
+                  l_mix0, rounds, passes, confirm_level)
+
+
+def finish(env, groups, scored, skipped, targets, domain, window, prev, faders0, faders, held, l_mix, levels,
+           l_mix0, rounds, passes, confirm_level):
+    res = residuals(levels, l_mix, targets, scored, domain)
+    big_m, spread = common_and_spread(res, held)
+    c_used, reduced = constant_shift(faders, round(l_mix0 - l_mix, ROUND_DB) + 0.0)
+    pre = faders
+    if abs(c_used) > 0.0:
+        faders = {s: round(f + c_used, ROUND_DB) + 0.0 for s, f in faders.items()}
+        env.write_faders(faders, "rack-role-levels level-neutral constant")
+    l_final, measured = l_mix + c_used, False
+    if confirm_level:
+        l_final, measured = measure_level(env, env.mix_strips, window, "mix (confirm)"), True
+        rounds += 1
+    rows = [row(r, scored[r], targets, domain, levels, l_mix, res, spread, faders0, pre, faders, held) for r in sorted(scored)]
+    ok = not held and abs(big_m) <= TOL_LU and all(abs(x["residual"]) <= x["tolerance"] for x in rows)
+    floor = max([abs(spread[r]) for r in scored if r not in held] or [0.0])
+    gains = {}
+    for r, strips in groups.items():
+        have = [faders[s] for s in strips if s in faders]
+        if have:
+            gains[r] = round(mean(have), ROUND_DB) + 0.0
+    return Result(rows, big_m, l_mix0, l_final, measured, c_used,
+                  round((prev or {}).get("c", 0.0) + c_used, ROUND_DB) + 0.0, reduced, passes, rounds, skipped,
+                  sorted(held), faders, gains, domain, tuple(window), ok, floor)
+
+
+def row(role, strips, targets, domain, levels, l_mix, res, spread, faders0, pre, faders, held):
+    return {"role": role, "strips": list(strips), "target": target_of(targets, role, domain),
+            "measured": levels[role] - l_mix, "residual": res[role], "spread": spread[role],
+            "offset": mean([pre[s] - faders0[s] for s in strips]), "fader": mean([faders[s] for s in strips]),
+            "clamped": role in held, "tolerance": float(targets["roles"][role].get("tolerance_lu", TOL_LU))}
+
+
+def gains_file(result, tsha, passes_run=None):
+    """The record --gain measured reads: absolute faders per role (c included)
+    from a zero base, plus what a re-run needs to stay referenced to the
+    original l_mix0."""
+    return {"schema": 1, "gains_db": result.gains_db, "l_mix0": round(result.l_mix0, 3), "c": result.c_total,
+            "window_s": list(result.window), "targets_sha": tsha, "pass": passes_run or result.passes,
+            "domain": result.domain, "clamped": result.clamped}
+
+
+def table(result):
+    out = ["role            strips  target  measured  residual  spread  offset   fader  clamped"]
+    for x in result.rows:
+        out.append("%-15s %6d  %+6.1f  %+8.2f  %+8.2f  %+6.2f  %+6.2f  %+6.2f  %s"
+                   % (x["role"], len(x["strips"]), x["target"], x["measured"], x["residual"], x["spread"],
+                      x["offset"], x["fader"], "CLAMPED" if x["clamped"] else "no"))
+    return "\n".join(out)
+
+
+def info_table(rows, main_levels, l_mix_main, targets):
+    """Informational render with the Master active: level re mix against the
+    main_lu targets. Not scored."""
+    out = ["with the Master active (informational, not scored):", "role            main_lu  measured  delta"]
+    for r in sorted(main_levels):
+        want = target_of(targets, r, "main")
+        m = main_levels[r] - l_mix_main
+        out.append("%-15s %+7.1f  %+8.2f  %+5.2f" % (r, want, m, m - want))
+    return "\n".join(out)
+
+
+CRITERION = ("level balance within +-%.0f LU per role is the criterion of THIS step, not the final tolerance table; "
+             "tone, crest, LRA, width and the whole-mix compare --check are measured elsewhere and may still fail." % TOL_LU)
+
+
+def report(result):
+    lines = [table(result), "",
+             "M (common error, reported, never chased): %+.2f LU" % result.big_m,
+             "L_mix0 %.2f LUFS; L_mix_final %.2f LUFS (%s); constant c %+.2f dB%s"
+             % (result.l_mix0, result.l_mix_final, "measured" if result.l_mix_measured else "linear prediction",
+                result.c, " (reduced to keep every strip in range)" if result.c_reduced else "")]
+    if result.skipped:
+        lines.append("skipped (no target, offset 0): " + ", ".join(result.skipped))
+    for x in result.rows:
+        if x["clamped"]:
+            lines.append("CLAMPED %s: held at the fader limit, residual %+.2f LU" % (x["role"], x["residual"]))
+    if result.domain == "main":
+        lines.append("domain main: the Master is nonlinear; spread floor after the passes %.2f LU (never claimed 0)"
+                     % result.floor)
+    elif result.floor > TOL_LU:
+        lines.append("spread %.2f LU after pass %d is above %.1f LU: stopped, not chased" % (result.floor, result.passes, TOL_LU))
+    lines.append("balance: " + ("every scored role within +-%.1f LU of its target" % TOL_LU if result.ok
+                               else "NOT within +-%.1f LU for every role (or clamped, or |M| > %.1f)" % (TOL_LU, TOL_LU)))
+    lines.append(CRITERION)
+    return "\n".join(lines)

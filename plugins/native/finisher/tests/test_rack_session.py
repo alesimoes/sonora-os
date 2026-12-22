@@ -304,6 +304,62 @@ with tempfile.TemporaryDirectory() as tmp:
     check(all(t["gain_db"] == 0.0 for t in json.load(open(os.path.join(g0, "g0.sonora")))["tracks"]),
           "--gain zero unchanged")
 
+    # The session `name` is the marker tools/rack-role-levels.py requires; the file name stays the basename.
+    check(json.load(open(os.path.join(o1, "s.sonora")))["name"] == "rack-s", "name marker rack-<basename>")
+    check(json.load(open(os.path.join(g0, "g0.sonora")))["name"] == "rack-g0", "marker on every mode")
+    orack = os.path.join(tmp, "rack-already")
+    check(run(build_tool, *base, "--out", orack)[0] == 0
+          and json.load(open(os.path.join(orack, "rack-already.sonora")))["name"] == "rack-already",
+          "a basename that already starts with rack- is unchanged")
+
+    # The other three modes are byte-identical to the builder before --gain measured, up to the marker:
+    # hashes of the session file with its top-level name put back, taken from that builder.
+    def norm_sha(folder, basename):
+        doc = json.load(open(os.path.join(folder, basename + ".sonora")))
+        doc["name"] = basename
+        return hashlib.sha256((json.dumps(doc, indent=2) + "\n").encode("utf-8")).hexdigest()
+    got = {"zero": norm_sha(o1, "s"), "keep": norm_sha(o7, "o7"), "role-level": norm_sha(g1, "g1")}
+    gold = {"zero": "9d2865d7e0a81b64e9105e25e25bf0071c147e9eac377bf02b8227f2f2d7576b",
+            "keep": "c2871690b525aea0c9680c018902b3a4beef8892bed12f2bca5ffaf7bff2e576",
+            "role-level": "f6a80577a3cb95cc315e0d6f62c047dba4b3a4ae4629865c98cd751e5e270cd0"}
+    check(got == gold, "zero, keep-hand-fader and role-level sessions unchanged: %r" % got)
+
+    # --gain measured: one value per role from the gains file, applied to every strip of the role.
+    def gfile(name, **doc):
+        path = os.path.join(tmp, name)
+        body = {"schema": 1, "gains_db": {}, "l_mix0": -20.0, "c": 0.0, "window_s": [115, 170], "targets_sha": "x", "pass": 2}
+        body.update(doc)
+        open(path, "w").write(json.dumps(body))
+        return path
+    gm = gfile("gm.json", gains_db={"snare": 8.0, "vocal_lead": -2.25, "guitar_riff": 1.04})
+    m1 = os.path.join(tmp, "m1")
+    rc, _, err = run(build_tool, *gbase, "--gain", "measured", "--gains-file", gm, "--out", m1)
+    check(rc == 0, "measured builds: " + err)
+    ms = json.load(open(os.path.join(m1, "m1.sonora")))
+    mg = {t["name"]: t["gain_db"] for t in ms["tracks"]}
+    check(mg["CX.Tratada"] == 8.0 and mg["Voz"] == -2.2 and mg["Riff A"] == 1.0 and mg["Guit L"] == 0.0,
+          "gains applied per role, absent role 0.0, rounded 0.1: %r" % mg)
+    check(ms["name"] == "rack-m1" and run(build_tool, "--check", m1)[0] == 0, "measured session keeps the marker and the gate")
+    m2 = os.path.join(tmp, "m2")
+    gm2 = gfile("gm2.json", gains_db={"snare": 7.0})
+    run(build_tool, *gbase, "--gain", "measured", "--gains-file", gm2, "--out", m2)
+    check(json.load(open(os.path.join(m1, "m1.sonora")))["session_id"] != json.load(open(os.path.join(m2, "m2.sonora")))["session_id"],
+          "the digest changes with the file")
+    for what, kw, want in (("unknown role", {"gains_db": {"theremin": 1.0}}, "unknown role"),
+                           ("outside the range", {"gains_db": {"snare": 24.5}}, "outside"),
+                           ("below the range", {"gains_db": {"snare": -61.0}}, "outside"),
+                           ("non-finite", {"gains_db": {"snare": float("nan")}}, "finite"),
+                           ("string", {"gains_db": {"snare": "3"}}, "finite")):
+        bad = gfile("bad.json", **kw)
+        rc, _, err = run(build_tool, *gbase, "--gain", "measured", "--gains-file", bad, "--out", os.path.join(tmp, "mb"))
+        check(rc == 2 and want in err and not os.path.exists(os.path.join(tmp, "mb")), "refuses %s: %s" % (what, err))
+    for what, args_, want in (("a missing file", ["--gain", "measured", "--gains-file", os.path.join(tmp, "nope.json")], "cannot read"),
+                              ("no file", ["--gain", "measured"], "needs --gains-file"),
+                              ("another mode", ["--gain", "zero", "--gains-file", gm], "needs --gain measured"),
+                              ("an offset", ["--gain", "measured", "--gains-file", gm, "--gain-offset-db", "1"], "role-level")):
+        rc, _, err = run(build_tool, *gbase, *args_, "--out", os.path.join(tmp, "mb"))
+        check(rc == 2 and want in err and not os.path.exists(os.path.join(tmp, "mb")), "refuses %s: %s" % (what, err))
+
     # --write-report --compare with a real-shaped `sonora-analyze compare` JSON (no "status").
     cmp_json = {"schema": "sonora.measure_report", "version": 1, "kind": "compare",
                 "source": "A:hand.wav vs B:rack.wav", "sample_rate": 48000,
@@ -353,10 +409,11 @@ with tempfile.TemporaryDirectory() as tmp:
     rep = os.path.join(tmp, "report.md")
     rc, out, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--roles", roles)
     check(rc == 0 and "finisher-learn" in out and "render.subset" in out and "stem for kick" in out
-          and "sonora-analyze compare" in out and "bounce.mix" in out and "rack-loud-solve.py" in out and not os.path.exists(rep),
+          and "sonora-analyze compare" in out and "bounce.mix" in out and "rack-loud-solve.py" in out and "rack-role-levels.py" in out and not os.path.exists(rep),
           "prints the commands, writes nothing")
     rc, _, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep)
-    check(rc == 0 and "+-0.5 LU" in open(rep).read(), "report skeleton written on request")
+    check(rc == 0 and "+-0.5 LU" in open(rep).read() and "Level balance (tools/rack-role-levels.py)" in open(rep).read(),
+          "report skeleton written on request, with the level-balance line")
     rc, _, err = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep)
     check(rc == 2 and "not overwritten" in err, "report never overwritten")
 print("ok")
