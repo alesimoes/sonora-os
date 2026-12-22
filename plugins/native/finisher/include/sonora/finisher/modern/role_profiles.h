@@ -29,6 +29,7 @@
 #include <string_view>
 #include <vector>
 
+#include "sonora/finisher/classic/config.h"
 #include "sonora/finisher/modern/glue.h"
 #include "sonora/finisher/modern/path_kinds.h"
 #include "sonora/finisher/modern/profile_schema2.h"
@@ -37,6 +38,14 @@
 namespace sonora::finisher::modern {
 
 enum class PathMode { On, Eco, Gated };
+
+// The CPU bar a profile is gated against is its plugin's class, not one
+// shared figure (ADR-0011 3.5, p99.9 at q128, 48 kHz, stereo): the Track is
+// class C (150 us), the Master is the whole mastering console, class D
+// (400 us). The Track bar is never loosened for the Master or the reverse.
+constexpr double kTrackCpuBarUs = 150.0;
+constexpr double kMasterCpuBarUs = 400.0;
+constexpr double cpu_bar_us(Variant v) { return v == Variant::Master ? kMasterCpuBarUs : kTrackCpuBarUs; }
 
 struct RolePath {
     PathKind kind = PathKind::VoiceSmash;

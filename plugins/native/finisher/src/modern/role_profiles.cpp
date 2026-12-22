@@ -32,7 +32,7 @@ bool parse_paths(Reader& r, const json::Value& v, std::vector<RolePath>& out) {
     return true;
 }
 
-bool parse_cpu(Reader& r, const json::Value& v, SeedProfile& s) {
+bool parse_cpu(Reader& r, const json::Value& v, SeedProfile& s, double bar_us) {
     if (!v.is_object() || !r.only(v, {"mode", "bench_us", "eco_us", "q64_us", "q64_eco_us"}, "cpu")) return false;
     std::string mode;
     if (!r.text(v, "mode", mode) || !r.number(v, "bench_us", s.bench_us)) return false;
@@ -44,8 +44,8 @@ bool parse_cpu(Reader& r, const json::Value& v, SeedProfile& s) {
     else if (mode == "eco") s.mode = PathMode::Eco;
     else if (mode == "gated") s.mode = PathMode::Gated;
     else return r.fail("cpu mode \"" + mode + "\" is not on, eco or gated");
-    if (s.mode == PathMode::Eco && !(s.eco_us > 0.0 && s.eco_us <= 150.0))
-        return r.fail("an eco profile needs eco_us in (0, 150]: class C (ADR-0011 3.5)");
+    if (s.mode == PathMode::Eco && !(s.eco_us > 0.0 && s.eco_us <= bar_us))
+        return r.fail("an eco profile needs eco_us in (0, the plugin's class bar] (ADR-0011 3.5)");
     return true;
 }
 
@@ -61,7 +61,7 @@ void read_target(const json::Value& profile, ModernTonal& t) {
     }
 }
 
-bool parse_extras(const json::Value& v, SeedProfile& s, std::string& error) {
+bool parse_extras(const json::Value& v, SeedProfile& s, std::string& error, double bar_us) {
     Reader r("profile \"" + s.profile.id + "\"");
     const json::Value* modern_block = v.find("modern");
     s.role = modern_block != nullptr;
@@ -74,7 +74,7 @@ bool parse_extras(const json::Value& v, SeedProfile& s, std::string& error) {
         if (v.find(k) == nullptr) return error = r.what + ": a role profile needs \"" + k + "\"", false;
     double version = 1.0;
     const bool ok = r.number(v, "version", version) && parse_modern_block(*modern_block, s.tonal, error) &&
-                    parse_paths(r, *v.find("paths"), s.role_paths) && parse_cpu(r, *v.find("cpu"), s);
+                    parse_paths(r, *v.find("paths"), s.role_paths) && parse_cpu(r, *v.find("cpu"), s, bar_us);
     if (!ok) {
         if (error.empty()) error = r.error;
         return false;
@@ -129,6 +129,11 @@ bool parse_seed(std::string_view text, std::vector<SeedProfile>& out, std::strin
                 m.end());
     }
     std::string flat;
+    // The document's scope picks the class bar; an absent or other scope is the Track's.
+    const json::Value* scope = root.find("scope");
+    std::string scope_text;
+    if (scope != nullptr && scope->is_string()) scope_text = scope->text();
+    const double bar_us = scope_text == "master" ? kMasterCpuBarUs : kTrackCpuBarUs;
     if (!json::write(stripped, flat, error)) return false;
     std::vector<Profile> base;
     if (!parse_profiles(flat, base, error)) return false;
@@ -139,7 +144,7 @@ bool parse_seed(std::string_view text, std::vector<SeedProfile>& out, std::strin
     for (std::size_t i = 0; i < base.size(); ++i) {
         SeedProfile s;
         s.profile = std::move(base[i]);
-        if (!parse_extras(list->items()[i], s, error)) return out.clear(), false;
+        if (!parse_extras(list->items()[i], s, error, bar_us)) return out.clear(), false;
         out.push_back(std::move(s));
     }
     // The roles come after the generic profiles: a profile index below the
