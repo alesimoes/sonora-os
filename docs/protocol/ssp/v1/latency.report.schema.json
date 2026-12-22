@@ -3,7 +3,8 @@
   "$id": "ssp/1/latency.report.schema.json",
   "title": "latency.report",
   "description": "The playing plan's delay compensation by the numbers: compensation, shortfall, the Master's latency and every insert's latency per strip. Read-only; answers with a JSON object (resource.latency_report): sample_rate, compensation_frames (the playing plan's delay compensation), compensation_shortfall_frames, master_latency_frames and strips (tracks, then buses, then master), each with kind, id, name, shortfall_frames and its present inserts (slot, plugin, latency_frames, bypassed). Values are the engine's published numbers, the same the interface draws; they describe the plan that is playing, which a document edit not yet republished does not change. The reply is the text of the answer in the message field.",
-  "x-ssp-kind": "read",
+  "x-ssp-kind": "action",
+  "x-ssp-runs": "latency.report",
   "annotations": {
     "readOnlyHint": true,
     "destructiveHint": false,

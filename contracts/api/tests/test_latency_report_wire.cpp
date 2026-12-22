@@ -215,7 +215,7 @@ void examples(const fs::path& dir) {
     Value request;
     CHECK(load(dir / "latency.report.schema.json", request));
     const Value* kind = request.find("x-ssp-kind");
-    CHECK(kind && kind->text() == "read");
+    CHECK(kind && kind->text() == "action");
 }
 
 }  // namespace
