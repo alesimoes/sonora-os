@@ -175,6 +175,36 @@ txt = rl.report(res)
 check(res.floor > 0.01 and "never claimed 0" in txt, "domain main reports a spread floor: %.3f" % res.floor)
 check("not the final tolerance table" in txt and "within tolerance" not in txt, "the report never claims the rack is within tolerance")
 
+# 13. Target group (G4 round 3): vocal_lead's target is the group lead + texture. The stem carries both roles' strips,
+# every strip of the group moves by the same dB, the texture role has no target and no row, and a lead alone far
+# below the group is not driven to the clamp.
+GT = fake_targets(vocal_lead=-3.0, kick=-9.0)
+GT["roles"]["vocal_lead"]["stem_roles"] = ["vocal_lead", "vocal_texture"]
+vraw = {"v1": -40.0, "t1": -18.0, "t2": -18.0, "k1": -20.0}
+vroles = {"v1": "vocal_lead", "t1": "vocal_texture", "t2": "vocal_texture", "k1": "kick"}
+w = World(vraw, vroles)
+w.faders.update({"v1": 0.0, "t1": 2.0, "t2": 2.0})
+f0 = dict(w.faders)
+res = rl.solve(w.env(), groups_of(w), GT)
+check(any(set(r[0]) == {"v1", "t1", "t2"} for r in w.renders), "the vocal_lead stem carries the texture strips")
+check(not any(set(r[0]) == {"v1"} for r in w.renders), "the lead alone is never rendered as the stem")
+offs = {s: round(w.writes[0][0][s] - f0[s], 2) for s in ("v1", "t1", "t2")}
+check(near(offs["v1"], offs["t1"], 0.011) and near(offs["t1"], offs["t2"], 0.011), "same OFFSET on the group, not the same value: %r" % offs)
+check(w.writes[0][0]["t1"] - w.writes[0][0]["v1"] == f0["t1"] - f0["v1"], "unequal starts keep their difference")
+vl = [x for x in res.rows if x["role"] == "vocal_lead"][0]
+check(len(vl["strips"]) == 3 and not vl["clamped"] and not res.clamped and abs(w.faders["v1"]) < 20.0, "group on target, no clamp: %r" % vl)
+check("vocal_texture" not in [x["role"] for x in res.rows] and "vocal_texture" in res.skipped, "texture is not scored, listed as skipped")
+check(near(res.gains_db["vocal_texture"] - res.gains_db["vocal_lead"], 2.0, 0.011), "the gains file carries the texture's fader: %r" % res.gains_db)
+check(near(vl["residual"], res.big_m), "group residual is the common error")
+# other roles are unchanged: kick has no stem_roles and its stem is its own strips.
+check(any(set(r[0]) == {"k1"} for r in w.renders), "a role without stem_roles keeps its own stem")
+# without the group the same lead alone would be asked to reach the group's level: the defect this test pins.
+w = World(vraw, vroles)
+w.faders.update({"v1": 0.0, "t1": 2.0, "t2": 2.0})
+bad = fake_targets(vocal_lead=-3.0, kick=-9.0)
+rl.solve(w.env(), groups_of(w), bad)
+check(w.faders["v1"] > 15.0, "no group: the lead alone is driven far up (%.1f dB)" % w.faders["v1"])
+
 # Targets file: every row equals the research JSON at its own json_path; the rule of decision 4.
 tfile = rl.load_targets()
 research = json.load(open(os.path.join(os.path.dirname(tool), "..", "brain", "research",
@@ -199,3 +229,7 @@ check({r: v["lu"] for r, v in tfile["roles"].items()} == want, "the 0b rows of t
 check(tfile["window_s"] == [115, 170] and not {"toms", "hats", "vocal_texture"} & set(tfile["roles"]), "window and unscored roles")
 check(rl.target_of(tfile, "snare", "main") == -6.5 and rl.target_of(tfile, "hats", "nomain") is None, "target_of")
 print("ok")
+tv = tfile["roles"]["vocal_lead"]
+check(tv["stem_roles"] == ["vocal_lead", "vocal_texture"] and all("stem_roles" not in v for r, v in tfile["roles"].items() if r != "vocal_lead"),
+      "only vocal_lead lists stem_roles; the file's roles are all roles the builder knows")
+check(all(x in ("vocal_lead", "vocal_texture") for x in tv["stem_roles"]) and tv["stem_roles"][0] == "vocal_lead", "own role first")

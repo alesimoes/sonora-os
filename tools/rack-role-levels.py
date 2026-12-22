@@ -177,7 +177,7 @@ def left_on_report(run, ids, why):
 def main_active_levels(run, listing, groups, result, targets):
     """Informational render with the Master active (not scored)."""
     env = run.env(listing)
-    scored = {x["role"]: groups[x["role"]] for x in result.rows}
+    scored = {x["role"]: x["strips"] for x in result.rows}
     l_mix, levels = core.measure_round(env, scored, result.window)
     return core.info_table(result.rows, levels, l_mix, targets)
 
