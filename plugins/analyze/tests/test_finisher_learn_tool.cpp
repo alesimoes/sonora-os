@@ -402,6 +402,84 @@ void test_no_overwrite() {
     std::filesystem::remove(p);
 }
 
+std::vector<std::string> note_params(const sonora::json::Value& doc, const std::string& id) {
+    std::vector<std::string> out;
+    const auto* notes = doc.find("inserts")->find(id)->find("notes");
+    if (notes == nullptr) return out;
+    for (const auto& n : notes->items()) {
+        out.push_back(n.find("param")->text());
+        check(n.find("reason")->text() == "band inside profile cut", "the reason says 'band inside profile cut'");
+    }
+    return out;
+}
+
+// Lever 4: a band behind the role's own HPF is not boosted, and the output
+// says why (optional "notes", version unchanged). A role has no low-pass: air
+// is never dropped for the profile.
+void test_profile_cut_bands() {
+    const std::vector<float> weak = mt::through(
+        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.5, -8)), mt::Biquad::peaking(kRate, 10000, 0.5, -8));
+    const auto o = learn_stem(weak, role_of_pink(15.0, 4.0), "weak bass and air, open role");
+    check(o[1] > 0.0 && o[5] > 0.0, "without a cut the weak bands are boosted");
+
+    MemoryStems stems;
+    stems.files["s"] = weak;
+    std::string json, error;
+    check(run({entry("i", "s")}, {role_of_pink(120.0, 4.0)}, stems, json, error), "filtered role learns " + error);
+    const auto f = learned(json, "i");
+    check(f[1] == 0.0 && f[5] > 0.0, "bass behind the HPF is not boosted, air still is");
+    sonora::json::Value doc;
+    sonora::json::Error err;
+    check(sonora::json::parse(json, doc, err), "output parses");
+    const auto n = note_params(doc, "i");
+    check(n.size() == 1 && n[0] == "learn_bass", "one note: learn_bass");
+    std::int64_t ver = 0;
+    check(doc.find("version")->to_int64(ver) && ver == 1, "schema version unchanged");
+}
+
+// The built-in roles (profiles_track.json): no low-pass exists, so learn_air
+// is never noted. Roles whose HPF/cut covers 60-150 Hz (keys, hats,
+// guitar_clean, vocal_backs) must drop a boost of learn_bass and say so; the
+// note exists only when the measured bass delta was above tolerance, so it
+// proves the drop was exercised. bass and guitar_riff do not cover the bass
+// band; guitar_riff's HPF 50 + cut 20-32 covers 83 % of the sub band, so
+// learn_sub may be noted for it and is the only note allowed.
+void test_real_roles_cut_bands() {
+    const auto& roles = mod::seed_entries(sonora::finisher::Variant::Track);
+    // A wide -22 dB hole at the bass (vocal_backs' own target is already low
+    // there, so a shallower one is within tolerance) and -15 dB at the air;
+    // not an empty band (that would be cut_here by the 30 dB rule).
+    const std::vector<float> weak = mt::through(
+        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.3, -22)), mt::Biquad::peaking(kRate, 10000, 0.3, -15));
+    const char* covered[] = {"keys", "hats", "guitar_clean", "vocal_backs"};
+    for (const char* role : {"keys", "hats", "guitar_clean", "vocal_backs", "bass", "guitar_riff"}) {
+        MemoryStems stems;
+        stems.files["s"] = weak;
+        a::LearnManifestEntry e = entry("r", "s");
+        e.role = role;
+        std::string json, error;
+        check(run({e}, roles, stems, json, error), std::string(role) + " learns " + error);
+        sonora::json::Value doc;
+        sonora::json::Error err;
+        check(sonora::json::parse(json, doc, err), "output parses");
+        const auto notes = note_params(doc, "r");
+        const auto v = learned(json, "r");
+        for (const auto& n : notes) check(n != "learn_air", std::string(role) + ": learn_air is never noted");
+        bool is_covered = false;
+        for (const char* c : covered) is_covered = is_covered || std::string(c) == role;
+        if (is_covered) {
+            check(std::find(notes.begin(), notes.end(), "learn_bass") != notes.end(),
+                  std::string(role) + ": learn_bass is noted");
+            check(v[1] == 0.0, std::string(role) + ": learn_bass is 0 behind the HPF/cut");
+        } else {
+            for (const auto& n : notes)
+                check(n == "learn_sub" && std::string(role) == "guitar_riff",
+                      std::string(role) + ": unexpected note " + n);
+            check(v[1] >= 0.0, std::string(role) + ": bass not cut");
+        }
+    }
+}
+
 }  // namespace
 
 int main() {
@@ -412,6 +490,8 @@ int main() {
     test_at_target_and_bias();
     test_sub_rule();
     test_cut_here_never_boosts();
+    test_profile_cut_bands();
+    test_real_roles_cut_bands();
     test_idempotent_and_schema();
     test_real_profiles_run();
     test_refusals();

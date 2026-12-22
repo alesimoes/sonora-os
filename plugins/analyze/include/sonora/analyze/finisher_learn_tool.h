@@ -17,7 +17,12 @@
 // Output:
 //   {"schema": "sonora.finisher_learn", "version": 1,
 //    "inserts": {"i1": {"role", "at_target", "learn": {learn_*}, "before": {learn_*},
-//                       "moves": [...], "taste": [...]}}}
+//                       "moves": [...], "taste": [...],
+//                       "notes": [{"param", "reason"}]}}}
+// `notes` is optional and append-only (version stays 1; a reader that ignores
+// unknown keys keeps working): one entry per learn_* value whose boost was
+// dropped because its band lies inside the role profile's own HPF/cut band,
+// reason "band inside profile cut".
 // Inserts keep the manifest's order. The whole run is refused on the first
 // entry that is Classic, Master, role-less or unreadable: no partial answer.
 // Deterministic: the same stems, manifest and profiles give the same bytes.

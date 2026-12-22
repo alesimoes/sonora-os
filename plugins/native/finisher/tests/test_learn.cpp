@@ -231,6 +231,56 @@ int test_processor_reads_slots_in_modern_only() {
     return 0;
 }
 
+// Lever 4 (research 2026-12-22): a band the profile itself removes is never
+// boosted, and the result says why.
+int test_band_inside_profile_cut() {
+    std::string err;
+    mod::LearnResult r;
+    const double want[6] = {0, 6.0, 0, 0, 0, 6.0};   // a stem lacking bass and air
+    // hpf 120 Hz: 60-150 Hz is 76 % removed (log), so learn_bass stays 0.
+    mod::ModernTonal hp = profile();
+    hp.hpf_hz = 120.0;
+    CHECK(mod::resolve(hp, input(want), r, err));
+    CHECK(r.bias_db[1] == 0.0f && r.inside_profile_cut[1]);
+    CHECK(std::string(mod::kInsideProfileCut) == "band inside profile cut");
+    CHECK(r.bias_db[5] == 6.0f && !r.inside_profile_cut[5]);   // air: no low-pass in role data
+
+    // No high-pass: the old behaviour, +6 on the rail.
+    mod::ModernTonal none = profile();
+    none.hpf_hz = 0.0;
+    CHECK(mod::resolve(none, input(want), r, err));
+    CHECK(r.bias_db[1] == 6.0f && !r.inside_profile_cut[1]);
+
+    // Boundary: hpf 90 Hz removes ln(1.5)/ln(2.5) = 44 % of 60-150 Hz, and
+    // the centre (94.9 Hz) is passed at -3 dB: still boosted. At 100 Hz it is 56 %.
+    mod::ModernTonal half = profile();
+    half.hpf_hz = 90.0;
+    CHECK(mod::resolve(half, input(want), r, err) && r.bias_db[1] == 6.0f);
+    half.hpf_hz = 100.0;
+    CHECK(mod::resolve(half, input(want), r, err) && r.bias_db[1] == 0.0f && r.inside_profile_cut[1]);
+
+    // No low-pass exists in role data: air is never dropped for the profile.
+    CHECK(mod::resolve(hp, input(want), r, err) && r.bias_db[5] == 6.0f);
+
+    // A fixed cut band in the role data counts the same.
+    mod::ModernTonal cut = profile();
+    cut.cut.push_back({20.0, 158.0});
+    CHECK(mod::resolve(cut, input(want), r, err) && r.bias_db[1] == 0.0f && r.inside_profile_cut[1]);
+
+    // A cut still goes through: only boosts are dropped.
+    const double neg[6] = {0, -4.0, 0, 0, 0, -3.0};
+    CHECK(mod::resolve(hp, input(neg), r, err));
+    CHECK(r.bias_db[1] == -4.0f && !r.inside_profile_cut[1]);
+
+    // The sub rule is unchanged: hpf 25 Hz is not "mostly cut" for 20-60 Hz,
+    // and the boost stays bounded by the budget.
+    mod::ModernTonal sub = profile();
+    sub.hpf_hz = 15.0;
+    const double s6[6] = {6.0, 0, 0, 0, 0, 0};
+    CHECK(mod::resolve(sub, input(s6), r, err) && r.bias_db[0] == 4.0f && !r.inside_profile_cut[0]);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -241,6 +291,7 @@ int main() {
     failed += test_idempotent_and_at_target();
     failed += test_classic_and_master_refuse();
     failed += test_bad_input_rejected();
+    failed += test_band_inside_profile_cut();
     failed += test_processor_reads_slots_in_modern_only();
     if (failed == 0) std::printf("test_native_finisher_learn: pass\n");
     return failed == 0 ? 0 : 1;

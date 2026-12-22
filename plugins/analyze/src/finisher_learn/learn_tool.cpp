@@ -97,6 +97,20 @@ Value moves_json(const mod::LearnResult& r) {
     return a;
 }
 
+// Append-only (schema version 1 is unchanged): the key exists only when Learn
+// dropped a boost for a reason the reader should see.
+Value notes_json(const mod::LearnResult& r) {
+    Value a = Value::array();
+    for (std::size_t i = 0; i < r.inside_profile_cut.size(); ++i) {
+        if (!r.inside_profile_cut[i]) continue;
+        Value o = Value::object();
+        o.set("param", Value::string(kLearnParamIds[i]));
+        o.set("reason", Value::string(mod::kInsideProfileCut));
+        a.push(std::move(o));
+    }
+    return a;
+}
+
 Value taste_json(const mod::LearnResult& r) {
     Value a = Value::array();
     for (const mod::TasteVerdict& t : r.taste) {
@@ -144,6 +158,8 @@ bool learn_one(const LearnManifestEntry& e, const std::string& file, const mod::
     o.set("before", learn_object(e.before));
     o.set("moves", moves_json(result));
     o.set("taste", taste_json(result));
+    Value notes = notes_json(result);
+    if (!notes.items().empty()) o.set("notes", std::move(notes));
     out = std::move(o);
     return true;
 }
