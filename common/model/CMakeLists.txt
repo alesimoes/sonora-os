@@ -372,3 +372,14 @@ add_test(NAME model_range_clip_gain COMMAND test_model_range_clip_gain)
 add_executable(test_model_input_unit tests/test_input_unit.cpp)
 target_link_libraries(test_model_input_unit PRIVATE sonora_model_audited)
 add_test(NAME model_input_unit COMMAND test_model_input_unit)
+# The rack session builder's output opens with the real loader (G4 finding:
+# monitor_bus.inserts = [] was refused). Needs python3; skipped without it.
+find_package(Python3 COMPONENTS Interpreter QUIET)
+if(Python3_FOUND)
+  add_executable(session_load_check tests/session_load_check.cpp)
+  target_link_libraries(session_load_check PRIVATE sonora_model_audited)
+  add_test(NAME model_rack_session_open
+           COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/rack_session_open.py
+                   $<TARGET_FILE:session_load_check>
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/v37-current.sonora)
+endif()

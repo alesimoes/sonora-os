@@ -1,13 +1,20 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: GPL-3.0-or-later
-"""Print the acceptance commands for a rack session and, only with
---write-report, the report skeleton (plan finisher.role_rack section 0,
-"G4 details"). This tool runs nothing: the tester runs the printed commands
-once the session is built, then fills the report.
+"""Print the acceptance commands for a rack session; with --check the bus/EQ
+gate (the counting of build-rack-session.py --check); with --write-report the
+report (plan finisher.role_rack section 0, "G4 details"). This tool runs no
+bounce and no compare: the tester runs the printed commands once the session
+is built. Given --compare RESULT.json, --write-report writes the measured
+table; without it, a skeleton.
 
   rack-acceptance.py SESSION_DIR --reference HAND_BOUNCE [--roles roles.json]
-                     [--write-report [--report PATH]]
+                     [--check] [--write-report [--report PATH] [--compare RESULT.json]
+                      [--overwrite]]
+
+RESULT.json: {"status": "within tolerance" | "NOT within tolerance",
+ "rows": [{"measure": ..., "result": ...}], "findings": [...], "notes": [...]}
 """
+import importlib.util
 import argparse
 import json
 import os
@@ -28,6 +35,24 @@ TOLERANCES = [
     ("L/R balance per band", "each +-0.5 dB"),
     ("Crest, whole and per section", "+-1.0 dB"),
 ]
+
+
+def load_builder():
+    """build-rack-session.py has a hyphen, so it is loaded by path: its count()
+    is the one counting the gate uses, not a second copy."""
+    spec = importlib.util.spec_from_file_location("build_rack_session", os.path.join(HERE, "build-rack-session.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def session_gate(session):
+    builder = load_builder()
+    try:
+        return builder.check(session)
+    except builder.RackError as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 2
 
 
 def roles_in(path):
@@ -66,6 +91,20 @@ def skeleton(session, reference, cmds):
         "## Owner listening", "", "Requested with the bounce path.", ""])
 
 
+def measured(session, reference, cmds, result):
+    rows = "\n".join("| %s | %s |" % (r["measure"], r["result"]) for r in result.get("rows", []))
+    out = ["# Role rack acceptance report", "",
+           "Session: `%s`" % session, "Reference bounce: `%s`" % reference, "",
+           "Result: %s. Pass is reported as \"within tolerance\", never \"same\"." % result["status"], "",
+           "## Commands", "", "```", *cmds, "```", "",
+           "## Measures (`sonora-analyze compare`)", "",
+           "| Measure | Result |", "|---|---|", rows, ""]
+    if result.get("findings"):
+        out += ["## Findings", ""] + ["- " + x for x in result["findings"]] + [""]
+    out += ["## Manual touches", ""] + (["- " + x for x in result.get("notes", [])] or ["None recorded."]) + [""]
+    return "\n".join(out)
+
+
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("session")
@@ -73,17 +112,27 @@ def main(argv):
     ap.add_argument("--roles")
     ap.add_argument("--write-report", action="store_true")
     ap.add_argument("--report", default=REPORT)
+    ap.add_argument("--check", action="store_true", help="the bus/EQ gate on SESSION")
+    ap.add_argument("--compare", help="RESULT.json: the measured table for --write-report")
+    ap.add_argument("--overwrite", action="store_true", help="replace an existing report")
     a = ap.parse_args(argv)
+    if a.check:
+        return session_gate(a.session)
     cmds = commands(a.session, a.reference, roles_in(a.roles))
     print("\n".join(cmds))
     if a.write_report:
+        if a.compare:
+            with open(a.compare, "r", encoding="utf-8") as f:
+                text = measured(a.session, a.reference, cmds, json.load(f))
+        else:
+            text = skeleton(a.session, a.reference, cmds)
         try:
-            with open(a.report, "x", encoding="utf-8") as f:
-                f.write(skeleton(a.session, a.reference, cmds))
+            with open(a.report, "w" if a.overwrite else "x", encoding="utf-8") as f:
+                f.write(text)
         except FileExistsError:
             print("error: %s exists; not overwritten" % a.report, file=sys.stderr)
             return 2
-        print("report skeleton: " + a.report)
+        print("report: " + a.report)
     return 0
 
 
