@@ -739,3 +739,45 @@ this one; schema 2's validator does not read them.
   waits for its own `contracts/plugin` amendment after the owner's
   listening. Both commands answer NotImplemented until then; no new
   protocol version.
+
+## 16. Master Loudness stage (Modern only; plan finisher.role_rack 11d)
+
+Found by the G4 acceptance run: the rack session bounced -11.5 LUFS and
+crest400 11.6 dB against the hand mix's -9.45 and 8.68. The hand mix gets
+both from a soft clip followed by +7.5 dB into a true-peak limiter; the
+Master had no stage that may add level.
+
+- **Decision: option (a), a stage inside the Master.** One parameter is
+  appended after `engine` on the Master only (state stays 3, `absent_value`
+  0): `loud` ("Loudness", percent 0..200, step 1, default **0.0f**,
+  **automatable = false**). It is a new macro like the existing
+  `FIN_MACRO_PARAM` ones but with default 0 (those default 100 and are
+  automatable). 0 = the stage is not built and not run: Classic ignores it,
+  and Modern with `loud` 0 or absent renders bit-identical to today.
+- **Chain**, as `processor.cpp` runs it: core -> paths -> `apply_level_match`
+  -> `apply_match` -> **Loudness** -> `apply_guard` (the Ceiling stage). Both
+  `level_match` and the A/B `match` measure the signal before the stage, so
+  neither undoes it: the Loudness stage is the only place the Finisher may
+  raise loudness, and only when `loud` > 0 asks. With the guard (Ceiling)
+  off, the default, the stage is still allowed; the clip bounds the peaks and
+  the acceptance report notes that no true-peak ceiling was active.
+- **Stage**: the native Clip kernel (`org.sonora.clip`, built by the
+  `PathFactory`; quality off, no oversampling, no latency) with a separate
+  make-up gain in `loudness.cpp` (the kernel's Output only spans -12..+6 dB).
+- **Macro, three numbers** at `loud` = 100 %: input pre-gain 0 dB, clip
+  ceiling -4.7 dB (input-referred), make-up +2.0 dB; each linear in `loud`
+  from 0, softness 70 %, 20 ms smoothing, data in the Modern master seed
+  `loud_curve`. This is a starting calibration fitted by the dsp-engineer on
+  synthetic and public programme material (pink noise with transients), not
+  a spec.
+- **CPU gate (ADR-0011 s.4)**: the AS Finisher Master is class D, p99.9 <=
+  400 us and max <= 800 us (150 us is the Track's class C bar). The stage is
+  `gated` (not built, `loud` ignored) until `bench_native_finisher_paths`
+  with the stage on, q128, 48 kHz stereo, same harness as section 5 (2026-12-06),
+  meets both, and the stage's own delta (loud 100 minus loud 0, Dense off)
+  is reported. Dense stays gated off independently.
+- **Who sets it**: Learn does not (it is per track). The G4 builder solves
+  `loud` for the measured target LUFS with one `SetInsertParams`. Meeting its
+  own LUFS target is a fit, not a proof: "within tolerance" is claimed only
+  after a second programme (per-role stems) also lands in tolerance.
+- Stays inside "only AS Track Finisher and AS Finisher Master": yes.

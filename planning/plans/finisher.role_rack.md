@@ -872,6 +872,30 @@ Facts: C1's contract merged (#1342: `finisher_control.h`, `FakeFinisherControl`,
 3. G4 after S2b+S2c+S8+L1+H1 merged; then owner listening (E3). After the listening: status channel (S1 option) + S5b.
 Critical path: S2b -> S2c/S8 -> G4 -> owner listening. One PR per feature: S2b+S2c+S8 ship as one finisher-context PR if done together, else S2b first.
 
+## 11d. Master Loudness stage (architect amendment, 2026-12-21, after the G4 run; revised after review of PR #1352)
+
+Evidence: rack -11.52 LUFS / crest400 11.60 vs hand -9.45 / 8.68 (PR #1350 report); the hand Main chain ends in Clip and Limiter (PR #1351, section 4c); offline plausibility (B -5.5 dB, hard clip, +7.5 dB) gives -9.6 LUFS, whole-file crest 9.9 (hand 10.3).
+
+**Decision: (a), recommended default taken.** A Modern-only Loudness stage inside the AS Finisher Master, ADR-0356 section 16. Rejected: (b) Dense (glue, gated off by CPU, density not peak shaping); (c) a separate Clip/Limiter on the master (breaks "only Track + Master Finishers"); (d) loosening `level_match` globally (the Track keeps its no-loudness guarantee); a target-LUFS param (no cheap RT loudness meter; output would depend on history).
+
+- **Param**: `loud` ("Loudness", 0-200 %, default 0.0f, automatable=false, appended after `engine`, Master only, state v3, absent = 0 = stage not built = bit-identical to today). A new macro like `FIN_MACRO_PARAM` but default 0 and not automatable (the existing macros default 100 and are automatable).
+- **Chain** (processor.cpp ~205-238): core -> paths -> `apply_level_match` -> `apply_match` -> **Loudness** -> `apply_guard`. `level_match` and `match` both measure before the stage. Guard (Ceiling) off, the default: allowed; the clip bounds peaks and the report notes it.
+- **Stage and macro (three numbers)**: native Clip kernel (`org.sonora.clip`, quality off, no oversampling, no latency) plus a separate make-up gain in `loudness.cpp` (clip.h Output spans only -12..+6 dB). At loud 100: input pre-gain 0 dB, clip ceiling -4.7 dB (input-referred), make-up +2.0 dB; all linear in `loud` from 0; softness 70 %; 20 ms smoothing. This is a starting calibration fitted by the dsp-engineer on synthetic and public programme material (pink noise with transients), monotone and continuous at 0; not a spec. Unverified: true peak at 200 % (M2 prints it).
+- **CPU gate (ADR-0011 s.4)**: Master is class D: p99.9 <= 400 us, max <= 800 us, with the stage on, q128, 48 kHz stereo, same harness as ADR-0356 section 5 (2026-12-06). Also report the stage delta (loud 100 minus loud 0, Dense off). `gated` = stage not built until the bench shows the class. M2 re-measures the Master baseline first.
+- **Builder (G4)**: after Learn, closed loop on the Master only: bounce, integrated LUFS via `sonora-analyze`, secant on `loud` from 100 % to the target LUFS in the targets json (max 4 iterations, clamp 0-200 %, stop within 0.3 LU), one `SetInsertParams`. Meeting the same programme's LUFS target is a fit, so "within tolerance" is claimed only after a second programme (per-role stems) lands too. G4 reports LUFS, crest400 and LRA, not only whole-file crest.
+- **Tests**: (1) render: pink-plus-transient fixture, `loud` 100 raises integrated LUFS >= 1.5 LU and lowers crest400 >= 1.5 dB vs 0, with `level_match` = 1 (default) and `match` = 1 still +1.5 LU; (2) LUFS monotone in `loud` 0..200; (3) Classic golden unchanged, Classic with any `loud` bit-identical; (4) Modern `loud` 0 bit-identical to today's golden; (5) state round-trip: v3 without `loud` loads 0, saved v3 with `loud` reloads equal; Track descriptor and state unchanged; descriptor golden for the Master updated; (6) RTSan on process(); (7) gated stage renders the same with `loud` set; (8) A/B match interaction; (9) click bound: a `loud` step under signal shows no sample step above the 20 ms-smoothing reference; (10) guard off and guard on; (11) mono and stereo.
+- **Unverified**: crest400 (not only whole-file crest) within 1.0 dB: the plausibility run did not measure crest400 (M2 runs the chain and reports crest400 and LRA); the clip kernel CPU cost; true peak at 200 %.
+- Within "only AS Track Finisher / AS Finisher Master": yes.
+
+| Slice | Agent | Diff. | Risk | Tier | Branch | Files |
+|---|---|---|---|---|---|---|
+| M1 `loud` param, stage, seed curve, gate, tests 1-11, ADR s.16 | dsp-engineer | L | high (shared Finisher core, RT, state) | opus | `feat/finisher-roles/m1-loudness` | `finisher.h` (`kMasterLoud` after `kMasterEngine`, before `kMasterCount`), `processor.cpp`, `path_factory_native.cpp` (add `org.sonora.clip`), `plugins/native/finisher/CMakeLists.txt` (link `sonora_native_clip`), `src/modern/loudness.{h,cpp}`, `profile_schema2.cpp` and `seed.cpp` (`loud_curve`), `data/profiles_master.json`, `param_tables.cpp` (param row and `kMasterHints`), descriptor golden tests, `tests/modern_loudness_*` |
+| M2 Master baseline re-measure, bench with stage (loud 0 and 100: p50, p99.9, max; Dense off), max true-peak gain reduction at 200 %, crest400 and LRA of the plausibility chain | researcher | S | low | sonnet | none, notes under `brain/research/` | bench output |
+| M3 editor: Loudness knob on the Master faceplate | ui-engineer | S | low | haiku | same PR as M1 | Master editor |
+| M4 G4 closed-loop `loud` solve in `tools/rack-acceptance.py`, crest400 and LRA in the report, second-programme check | tester + plugin-engineer | M | med | sonnet | `feat/finisher-roles-acceptance` follow-up | tools, `tests/tools/` |
+
+Delivery: M1 + M3 ship as one finisher-context PR (M2's numbers set the gate before merge, else the stage merges `gated`); M4 is the acceptance PR after it; the G4 re-run follows. No protocol version: the param rides the existing parameter commands.
+
 ## 12. Risks and open questions
 
 | Question | Recommended default |
