@@ -1,0 +1,18 @@
+{
+  "sample_rate": 48000,
+  "compensation_frames": 2048,
+  "compensation_shortfall_frames": 0,
+  "master_latency_frames": 64,
+  "strips": [
+    {
+      "kind": "track",
+      "id": "t1",
+      "name": "Bass",
+      "shortfall_frames": 0,
+      "inserts": [
+        { "slot": 0, "plugin": "AS Track Finisher", "latency_frames": 2048, "bypassed": false }
+      ]
+    },
+    { "kind": "master", "id": "master", "name": "Master", "shortfall_frames": 0, "inserts": [] }
+  ]
+}

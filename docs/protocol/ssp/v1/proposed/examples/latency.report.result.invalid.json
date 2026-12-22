@@ -1,0 +1,7 @@
+{
+  "sample_rate": 48000,
+  "compensation_frames": -1,
+  "compensation_shortfall_frames": 0,
+  "master_latency_frames": 0,
+  "strips": []
+}

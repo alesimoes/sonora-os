@@ -483,7 +483,11 @@ namespace sonora::api {
 //   answers the AS Track Finisher's status block as text and finisher.learn
 //   runs Learn as one atomic parameter write (api/finisher_control.h). A peer of 127
 //   would not read the status reply, so it is refused at Hello.
-constexpr uint32_t kProtocolVersion = 128;
+// 129 (plan engine.bounce_realtime_lead, B1): latency.report reads the
+//   playing plan's delay compensation, its shortfall, the Master's latency
+//   and every insert's latency per strip (api/latency_report.h). A peer of
+//   128 does not know the read, so it is refused at Hello.
+constexpr uint32_t kProtocolVersion = 129;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.
