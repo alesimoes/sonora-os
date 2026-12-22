@@ -25,7 +25,7 @@ def near(a, b, tol=0.05):
 
 
 def fake_targets(**lu):
-    return {"schema": 1, "roles": {r: {"lu": v, "main_lu": v, "tolerance_lu": 1.0} for r, v in lu.items()}}
+    return {"schema": 1, "clock_offset_s": 4.465, "window_s": [115, 170], "roles": {r: {"lu": v, "main_lu": v, "tolerance_lu": 1.0} for r, v in lu.items()}}
 
 
 class World:
@@ -205,7 +205,90 @@ bad = fake_targets(vocal_lead=-3.0, kick=-9.0)
 rl.solve(w.env(), groups_of(w), bad)
 check(w.faders["v1"] > 15.0, "no group: the lead alone is driven far up (%.1f dB)" % w.faders["v1"])
 
-# Targets file: every row equals the research JSON at its own json_path; the rule of decision 4.
+# 14. Clock and per-role windows (G4 round 3). Research windows are bounce time; renders get session time
+# = bounce + clock_offset_s. A role with window_bounce_s is measured, stem and mix, over its own window.
+check(rl.default_window(fake_targets(snare=-5.0)) == (119.465, 174.465), "default window is 115-170 + 4.465, rounded")
+w = world()
+rl.solve(w.env(), groups_of(w), TARGETS)
+check(all((r[1], r[2]) == (119.465, 174.465) for r in w.renders), "no override: every render is 119.465-174.465 session time")
+w = world()
+rl.solve(w.env(), groups_of(w), TARGETS, window=(10.0, 20.0))
+check(all((r[1], r[2]) == (10.0, 20.0) for r in w.renders), "--window stays an override in session time")
+
+
+class SparseWorld(World):
+    """A vocal that only sings in the session window `sing` (bleed elsewhere):
+    its stem level depends on the window; the mix is held at `fixed_mix` so the
+    loop's arithmetic is exact (the mix's own response is the world test above)."""
+
+    def __init__(self, sing, bleed_db=-60.0, **kw):
+        World.__init__(self, {"v1": -30.0, "k1": -20.0, "b1": -25.0}, {"v1": "vocal_lead", "k1": "kick", "b1": "bass"}, **kw)
+        self.sing, self.bleed_db = sing, bleed_db
+
+    def level_in(self, strips, a, b):
+        p = 0.0
+        for s in strips:
+            raw = self.raw[s] + self.faders[s]
+            if s == "v1" and not (a >= self.sing[0] and b <= self.sing[1]):
+                raw = self.bleed_db + self.faders[s]  # gap + bleed over any window that is not the singing one
+            p += 10 ** (raw / 10)
+        return 10 * math.log10(p)
+
+    def env(self, mix_strips=None):
+        def render(strips, a, b):
+            self.renders.append((tuple(strips), a, b))
+            return (tuple(strips), a, b)
+        def measure(tok):
+            if set(tok[0]) == set(self.raw) and self.fixed_mix is not None:
+                return self.fixed_mix
+            return self.level_in(list(tok[0]), tok[1], tok[2])
+        return rl.Env(render, measure, lambda: dict(self.faders),
+                      lambda values, why: (self.writes.append((dict(values), why)), self.faders.update(values)),
+                      list(self.raw))
+
+
+VT = fake_targets(vocal_lead=-3.0, kick=-9.0, bass=-8.0)
+VT["roles"]["vocal_lead"]["window_bounce_s"] = [150, 170]
+w = SparseWorld(sing=(154.465, 174.465), fixed_mix=-20.0)
+res = rl.solve(w.env(), groups_of(w), VT)
+vl = [x for x in res.rows if x["role"] == "vocal_lead"][0]
+check(vl["window"] == (154.465, 174.465) and res.role_windows == {"vocal_lead": (154.465, 174.465)}, "the row names its own window: %r" % (vl["window"],))
+check([x["window"] for x in res.rows if x["role"] != "vocal_lead"] == [(119.465, 174.465)] * 2, "other roles keep the default window")
+mix_wins = {(r[1], r[2]) for r in w.renders if set(r[0]) == set(w.raw)}
+check(mix_wins == {(119.465, 174.465), (154.465, 174.465)}, "the mix is measured over the default window and over the role window: %r" % mix_wins)
+check(any(set(r[0]) == {"v1"} and (r[1], r[2]) == (154.465, 174.465) for r in w.renders)
+      and not any(set(r[0]) == {"v1"} and (r[1], r[2]) == (119.465, 174.465) for r in w.renders),
+      "the vocal stem is rendered only over its own window")
+check(w.faders["v1"] < 20.0 and not vl["clamped"] and not res.clamped, "no chase to the fader limit: %.1f dB" % w.faders["v1"])
+check(near(vl["residual"], res.big_m, 0.1), "level re mix over the role window lands on the section target: %r" % vl)
+# the same vocal measured over the default window is bleed: the failure this fixes (fader chased far up).
+w = SparseWorld(sing=(154.465, 174.465), fixed_mix=-20.0)
+plain = fake_targets(vocal_lead=-3.0, kick=-9.0, bass=-8.0)
+rl.solve(w.env(), groups_of(w), plain)
+check(w.faders["v1"] > 20.0, "without its own window the bleed is chased: %.1f dB" % w.faders["v1"])
+# Idempotence is kept with a role window.
+w = SparseWorld(sing=(154.465, 174.465), fixed_mix=-20.0)
+first = rl.solve(w.env(), groups_of(w), VT)
+w2 = SparseWorld(sing=(154.465, 174.465), fixed_mix=-20.0)
+w2.faders.update(w.faders)
+second = rl.solve(w2.env(), groups_of(w2), VT, prev={"l_mix0": first.l_mix0, "c": first.c_total})
+check(all(near(w2.faders[s], w.faders[s], 0.1) for s in w.faders), "same faders on a re-run with a role window")
+check(rl.gains_file(first, "sha")["role_windows_s"] == {"vocal_lead": [154.465, 174.465]}, "the gains file records the role window")
+# (d) A silent role window is refused with the window named, nothing written.
+w = SparseWorld(sing=(0.0, 1.0), bleed_db=-90.0, fixed_mix=-20.0)
+try:
+    rl.solve(w.env(), groups_of(w), VT)
+    check(False, "a silent role window must refuse")
+except rl.LevelsError as e:
+    msg = str(e)
+    check("vocal_lead" in msg and "154.465-174.465" in msg and "silent" in msg and not w.writes, "refused, window named, nothing written: %s" % msg)
+check("154.465-174.465" in rl.report(first) and "119.465-174.465" in rl.table(first), "the table shows the window of every row")
+# the informational Main-active round reads the same rows
+tbl = rl.info_table(first.rows, {x["role"]: -1.0 for x in first.rows}, VT)
+check("vocal_lead" in tbl, "info table takes level re mix per role")
+
+# Targets file: every row equals the research JSON at its own json_path (the all value, or the section named by the
+# row's own window); the rule of decision 4 as amended by 11f.4 (2026-12-22, long vocal gaps).
 tfile = rl.load_targets()
 research = json.load(open(os.path.join(os.path.dirname(tool), "..", "brain", "research",
                                        "2026-12-20-role-profiles-from-the-mix.json")))
@@ -218,18 +301,32 @@ def at(path):
     return node
 
 
+SECTIONS = {"s1": [115, 130], "s2": [132, 148], "s3": [150, 170]}  # the research JSON's _readme, bounce clock
 for role, row in tfile["roles"].items():
-    check(row["lu"] == at(row["json_path"]) and row["json_path"].endswith(".all.level_re_mix_nomain_lu"),
+    parts = row["json_path"].split(".")
+    own = row.get("window_bounce_s")
+    key = "all" if own is None else "s3"
+    check(row["lu"] == at(row["json_path"]) and row["json_path"].endswith("." + key + ".level_re_mix_nomain_lu"),
           "%s lu matches %s" % (role, row["json_path"]))
-    check(row["main_lu"] == at(row["main_json_path"]) and row["main_json_path"].endswith(".all.level_re_mix_main_lu"),
+    check(row["main_lu"] == at(row["main_json_path"]) and row["main_json_path"].endswith("." + key + ".level_re_mix_main_lu"),
           "%s main_lu matches" % role)
+    check(own is None or own == SECTIONS[parts[2]], "%s window is the research section %s" % (role, parts[2]))
+check([r for r, v in tfile["roles"].items() if "window_bounce_s" in v] == ["vocal_lead"], "only vocal_lead carries its own window")
+for sec, span in SECTIONS.items():
+    check("[%d, %d]" % tuple(span) in research["_readme"].replace("-", ", ") or "%d-%d" % tuple(span) in research["_readme"],
+          "the section windows are those of the research _readme: %s" % sec)
+check(research["roles"]["vlead"]["s1"].get("level_re_mix_nomain_lu") is None and research["roles"]["vlead"]["s2"].get("level_re_mix_nomain_lu") is None,
+      "the research has no vlead level in s1 and s2 (silent): the reason for the override")
 want = {"snare": -5.1, "kick": -12.5, "overheads": -11.4, "bass": -11.1, "guitar_base": -6.3, "guitar_riff": -4.0,
-        "guitar_lead": -5.1, "guitar_clean": -16.1, "vocal_lead": -2.2, "vocal_backs": -18.8, "keys": -3.2}
-check({r: v["lu"] for r, v in tfile["roles"].items()} == want, "the 0b rows of the plan, window 'all'")
-check(tfile["window_s"] == [115, 170] and not {"toms", "hats", "vocal_texture"} & set(tfile["roles"]), "window and unscored roles")
+        "guitar_lead": -5.1, "guitar_clean": -16.1, "vocal_lead": -3.0, "vocal_backs": -18.8, "keys": -3.2}
+check({r: v["lu"] for r, v in tfile["roles"].items()} == want, "the 0b rows of the plan: window 'all', vocal_lead on s3")
+check(tfile["window_s"] == [115, 170] and tfile["clock_offset_s"] == 4.465, "research window and the clock offset")
+check(rl.default_window(tfile) == (119.465, 174.465), "the default window in session time")
+check(not {"toms", "hats", "vocal_texture"} & set(tfile["roles"]), "unscored roles")
 check(rl.target_of(tfile, "snare", "main") == -6.5 and rl.target_of(tfile, "hats", "nomain") is None, "target_of")
-print("ok")
+check(rl.target_of(tfile, "vocal_lead", "main") == -3.3, "vocal_lead main target is the s3 value")
 tv = tfile["roles"]["vocal_lead"]
 check(tv["stem_roles"] == ["vocal_lead", "vocal_texture"] and all("stem_roles" not in v for r, v in tfile["roles"].items() if r != "vocal_lead"),
       "only vocal_lead lists stem_roles; the file's roles are all roles the builder knows")
 check(all(x in ("vocal_lead", "vocal_texture") for x in tv["stem_roles"]) and tv["stem_roles"][0] == "vocal_lead", "own role first")
+print("ok")
