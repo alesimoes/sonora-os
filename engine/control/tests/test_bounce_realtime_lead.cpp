@@ -21,6 +21,7 @@
 #include <vector>
 
 #include "sonora/bounce.h"
+#include "sonora/closed_take.h"
 #include "sonora/master_tap.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/replication.h"
