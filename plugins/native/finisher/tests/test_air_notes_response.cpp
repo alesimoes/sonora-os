@@ -138,8 +138,9 @@ int test_notes() {
             } else {
                 a.notes[0] = limits[k];
             }
+            // A Q 12 bell at 40 Hz rings for seconds: 4 x the IR so its tail is gone.
             const std::vector<float> ir =
-                settled_ir([&](float* const* io, std::uint32_t n, std::size_t) { s.process(io, n, a); }, kIr, kSettle,
+                settled_ir([&](float* const* io, std::uint32_t n, std::size_t) { s.process(io, n, a); }, 4 * kIr, kSettle,
                            {1.0f})[0];
             const double w = worst_db(ir, rate, [&](double f) {
                 std::complex<double> h = 1.0;
@@ -147,6 +148,7 @@ int test_notes() {
                     if (n.db != 0.0f) h *= matched({dsp::Shape::Peak, n.hz, n.q, n.db}, f, rate);
                 return h;
             });
+            if (w > kTolDb) std::printf("  notes case %d at %.0f Hz: %.4f dB\n", k, rate, w);
             CHECK_LE(w, kTolDb, "notes vs matched bells, dB");
             for (const m::NoteAsk& n : a.notes)
                 if (n.db != 0.0f && k >= 0)
