@@ -33,6 +33,14 @@ if(EXISTS "${_sonora_pkg_dir}/org.sonora.Sonora.svg")
           DESTINATION share/icons/hicolor/scalable/apps)
 endif()
 
+# The .sonora file type (system.install.file_association): the MIME package,
+# and its icon (a copy of the application icon, not a new drawing).
+if(EXISTS "${_sonora_pkg_dir}/org.sonora.Sonora.xml")
+  install(FILES "${_sonora_pkg_dir}/org.sonora.Sonora.xml" DESTINATION share/mime/packages)
+  install(FILES "${_sonora_pkg_dir}/application-x-sonora.svg"
+          DESTINATION share/icons/hicolor/scalable/mimetypes)
+endif()
+
 # Copyright file (Debian policy) and, when the build links libaaf or
 # libptformat, those libraries themselves. They are not Debian packages, and
 # sonora-ui links them by name (NEEDED), so without them the package installs

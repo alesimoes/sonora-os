@@ -65,8 +65,27 @@ copy_tree() {
     if cmp -s "$manifest.tmp" "$manifest"; then rm -f "$manifest.tmp"; else mv -f "$manifest.tmp" "$manifest"; fi
 }
 
+# The system MIME database and desktop cache are refreshed only for the system
+# prefixes; under any other prefix the desktop does not look there, so print how.
+refresh_desktop_caches() {
+    case "$prefix" in
+        /usr|/usr/local)
+            if command -v update-mime-database >/dev/null 2>&1; then
+                update-mime-database "$dest/share/mime" >/dev/null 2>&1 || true
+            fi
+            if command -v update-desktop-database >/dev/null 2>&1; then
+                update-desktop-database -q "$dest/share/applications" >/dev/null 2>&1 || true
+            fi
+            ;;
+        *)
+            echo "sonora: to associate .sonora files, add $prefix/share to XDG_DATA_DIRS and run: update-mime-database $prefix/share/mime"
+            ;;
+    esac
+}
+
 do_install() {
     copy_tree
+    refresh_desktop_caches
     sonora_limits_install "$dest/share/sonora/audio-stack/limits-audio.conf" || true
     sonora_groups_setup
     print_deps_hint
@@ -82,6 +101,7 @@ do_uninstall() {
         done < "$manifest"
         rm -f "$manifest"
         rmdir "$dest/share/sonora" 2>/dev/null || true
+        refresh_desktop_caches
     else
         echo "install.sh: no install manifest under $prefix; nothing removed" >&2
     fi

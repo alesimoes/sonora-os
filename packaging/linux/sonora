@@ -9,6 +9,11 @@
 #   sonora --backend NAME   # auto (default), jack, alsa, multi or fake
 #   sonora --backend fake   # no audio server
 #   sonora -- --demo        # anything after -- goes to the UI
+#   sonora [options] FILE.sonora   # open that session (a session folder works too)
+#
+# One instance: while an engine answers on the control socket a second launch
+# starts nothing and exits 0 (the engine accepts one interface; opening a file
+# in the running UI needs an IPC that does not exist yet).
 set -euo pipefail
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -23,15 +28,49 @@ UI="${SONORA_UI:-$BIN/sonora-ui}"
 backend=auto
 no_memlock=0
 ui_args=()
+open_path=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
     --backend) [[ $# -ge 2 ]] || { echo "sonora: --backend needs a value (see --help)" >&2; exit 2; }; backend="$2"; shift 2 ;;
     --no-memlock) no_memlock=1; shift ;;
     --) shift; ui_args=("$@"); break ;;
-    -h|--help) sed -n '2,11p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    *) echo "sonora: unknown option $1 (see --help)" >&2; exit 2 ;;
+    -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
+    -*) echo "sonora: unknown option $1 (see --help)" >&2; exit 2 ;;
+    *)
+      [[ -z "$open_path" ]] || { echo "sonora: only one session can be opened (got $open_path and $1)" >&2; exit 2; }
+      [[ -e "$1" ]] || { echo "sonora: no such session: $1" >&2; exit 2; }
+      open_path="$(readlink -f -- "$1")"; shift ;;
   esac
 done
+# The path goes before the arguments after --, which stay the user's.
+if [[ -n "$open_path" ]]; then ui_args=(--open "$open_path" "${ui_args[@]}"); fi
+
+runtime="${XDG_RUNTIME_DIR:-/tmp/sonora-$(id -u)}"
+sock="$runtime/sonora/engine.sock"
+
+# Exit 0 = something listens on the socket. Only a refused connection counts as
+# stale: when in doubt (no python3) the socket is left alone.
+probe_socket() {
+  if [[ -n "${SONORA_PROBE:-}" ]]; then "$SONORA_PROBE" "$1"; return; fi
+  command -v python3 >/dev/null || return 0
+  python3 -I -c 'import socket,sys
+s=socket.socket(socket.AF_UNIX)
+try:
+    s.connect(sys.argv[1])
+except (ConnectionRefusedError, FileNotFoundError):
+    sys.exit(1)
+except OSError:
+    pass' "$1"
+}
+if [[ -S "$sock" ]]; then
+  if probe_socket "$sock"; then
+    msg="Sonora is already running; close it or open the session from File > Open"
+    echo "sonora: $msg" >&2
+    if command -v notify-send >/dev/null; then notify-send "Sonora" "$msg" || true; fi
+    exit 0
+  fi
+  rm -f "$sock"
+fi
 
 # shellcheck source=packaging/linux/lib/rtcheck.sh
 source "$LIB"
@@ -53,9 +92,6 @@ if [[ "$backend" == auto ]]; then
 fi
 
 export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$PREFIX/share/sonora/keymaps}"
-runtime="${XDG_RUNTIME_DIR:-/tmp/sonora-$(id -u)}"
-sock="$runtime/sonora/engine.sock"
-
 engine_cmd=("$ENGINE" --backend "$backend" --headless --sessions "$HOME/Sessions"
             --control-socket "$sock")
 if (( no_memlock )); then engine_cmd+=(--no-memlock); fi

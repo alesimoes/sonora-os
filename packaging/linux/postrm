@@ -20,9 +20,20 @@ purge_limits() {
     rmdir "$(dirname "$stamp")" 2>/dev/null || true
 }
 
+# Best effort, as in postinst: drop the .sonora type from the caches.
+refresh_desktop_caches() {
+    if command -v update-mime-database >/dev/null 2>&1; then
+        update-mime-database "${SONORA_ROOT:-}/usr/share/mime" >/dev/null 2>&1 || true
+    fi
+    if command -v update-desktop-database >/dev/null 2>&1; then
+        update-desktop-database -q "${SONORA_ROOT:-}/usr/share/applications" >/dev/null 2>&1 || true
+    fi
+}
+
 case "$1" in
-    purge) purge_limits ;;
-    remove|upgrade|failed-upgrade|abort-install|abort-upgrade|disappear) ;;
+    purge) purge_limits; refresh_desktop_caches ;;
+    remove) refresh_desktop_caches ;;
+    upgrade|failed-upgrade|abort-install|abort-upgrade|disappear) ;;
     *)
         echo "postrm called with unknown argument '$1'" >&2
         exit 1

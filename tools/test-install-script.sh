@@ -135,12 +135,21 @@ mkdir -p "$TB/usr/bin" "$TB/usr/lib/sonora" "$TB/usr/share/sonora/lib" "$TB/usr/
 cp "$PK/install.sh" "$TB/"
 cp "$PK/lib/limits.sh" "$PK/lib/groups.sh" "$TB/usr/share/sonora/lib/"
 cp "$ROOT/audio-stack/limits-audio.conf" "$TB/usr/share/sonora/audio-stack/"
+# The .sonora file type files, as CPack lays them out.
+mkdir -p "$TB/usr/share/mime/packages" "$TB/usr/share/applications" "$TB/usr/share/icons/hicolor/scalable/mimetypes"
+cp "$PK/org.sonora.Sonora.xml" "$TB/usr/share/mime/packages/"
+cp "$PK/org.sonora.Sonora.desktop" "$TB/usr/share/applications/"
+cp "$PK/application-x-sonora.svg" "$TB/usr/share/icons/hicolor/scalable/mimetypes/"
 printf '#!/bin/sh\n' > "$TB/usr/bin/sonora"; chmod +x "$TB/usr/bin/sonora"
 IR="$T/iroot"; mkdir -p "$IR"
 SUDO_USER=alice SONORA_ROOT="$IR" sh "$TB/install.sh" --prefix /opt/s > "$T/out" 2>&1
 check "install.sh copies the launcher" test -x "$IR/opt/s/bin/sonora"
 check "install.sh writes limits, byte-equal" cmp -s "$IR/$LIMITS_REL" "$ROOT/audio-stack/limits-audio.conf"
 check "install.sh adds alice" grep -qx -- "-aG audio alice" "$T/usermod.log"
+check "install.sh: mime package under the prefix" test -f "$IR/opt/s/share/mime/packages/org.sonora.Sonora.xml"
+check "install.sh: desktop entry under the prefix" contains "$IR/opt/s/share/applications/org.sonora.Sonora.desktop" "Exec=sonora %f"
+check "install.sh: mimetype icon under the prefix" test -f "$IR/opt/s/share/icons/hicolor/scalable/mimetypes/application-x-sonora.svg"
+check "install.sh: other prefix prints the hint" contains "$T/out" "update-mime-database /opt/s/share/mime"
 check "install.sh writes a manifest" test -s "$IR/opt/s/share/sonora/install-manifest"
 check "install.sh prints the deps hint" contains "$T/out" "sudo apt install"
 : > "$T/usermod.log"
@@ -151,6 +160,36 @@ check "uninstall removes the launcher" test ! -e "$IR/opt/s/bin/sonora"
 check "uninstall keeps the limits file" test -f "$IR/$LIMITS_REL"
 SONORA_ROOT="$IR" sh "$TB/install.sh" --prefix /opt/s --uninstall --purge > "$T/out" 2>&1
 check "uninstall --purge removes unchanged limits" test ! -e "$IR/$LIMITS_REL"
+check "uninstall removes the mime package" test ! -e "$IR/opt/s/share/mime/packages/org.sonora.Sonora.xml"
 check "install.sh rejects relative prefix" refuses sh "$TB/install.sh" --prefix rel
+
+# --- cache hooks: fake update-mime-database / update-desktop-database record calls
+HB="$T/hookbin"; mkdir -p "$HB"
+for tool in update-mime-database update-desktop-database; do
+  # shellcheck disable=SC2016 # the fake's own variables expand when it runs
+  printf '#!/bin/sh\necho "%s $*" >> "%s/hooks.log"\nexit "${FAKE_HOOK_RC:-0}"\n' "$tool" "$T" > "$HB/$tool"
+  chmod +x "$HB/$tool"
+done
+reset_users
+R="$(stage_root r6)"; : > "$T/hooks.log"
+PATH="$HB:$PATH" SUDO_USER=alice run "$R" postinst configure
+check "postinst refreshes the mime database" contains "$T/hooks.log" "update-mime-database $R/usr/share/mime"
+check "postinst refreshes the desktop database" contains "$T/hooks.log" "update-desktop-database -q $R/usr/share/applications"
+: > "$T/hooks.log"
+PATH="$HB:$PATH" run "$R" postrm remove
+check "postrm remove refreshes the mime database" contains "$T/hooks.log" "update-mime-database"
+: > "$T/hooks.log"
+PATH="$HB:$PATH" run "$R" postrm purge
+check "postrm purge refreshes the mime database" contains "$T/hooks.log" "update-mime-database"
+check "failing hook tools: postinst still exits 0" env PATH="$HB:$PATH" FAKE_HOOK_RC=1 SUDO_USER=alice SONORA_ROOT="$R" sh "$PK/postinst" configure
+# A minimal image has neither tool: the scripts still exit 0. The fakes of id
+# and friends plus the coreutils the scripts use, nothing else.
+NOHOOK="$T/nohook"; mkdir -p "$NOHOOK"
+for t in id usermod loginctl; do ln -sf "$T/bin/$t" "$NOHOOK/$t"; done
+for t in cat cut sha256sum sort awk sed rm rmdir mkdir cmp cp dirname install chmod mv tr grep head tail date; do
+  src="$(command -v "$t" || true)"; if [ -n "$src" ]; then ln -sf "$src" "$NOHOOK/$t"; fi
+done
+check "missing hook tools: postinst exits 0" env PATH="$NOHOOK" SUDO_USER=alice SONORA_ROOT="$R" /bin/sh "$PK/postinst" configure
+check "missing hook tools: postrm exits 0" env PATH="$NOHOOK" SONORA_ROOT="$R" /bin/sh "$PK/postrm" remove
 
 finish

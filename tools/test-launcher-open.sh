@@ -1,0 +1,118 @@
+#!/usr/bin/env bash
+# Pure test of the launcher's FILE.sonora argument and single-instance guard
+# (packaging/linux/sonora): fake engine and UI, a fake socket probe, no sudo.
+# Label: packaging (ctest -L packaging).
+set -euo pipefail
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=tools/lib-packaging-fakes.sh
+source "$ROOT/tools/lib-packaging-fakes.sh"
+
+if ! command -v python3 >/dev/null; then
+  echo "test-launcher-open: python3 missing, cannot fake the engine socket; skipped"
+  exit 77
+fi
+
+T="$(mktemp -d)"
+trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/bin" "$T/run/sonora" "$T/home"
+
+cat > "$T/engine" <<FAKE
+#!/bin/sh
+echo "\$*" > "$T/engine.args"
+while [ \$# -gt 0 ]; do
+  [ "\$1" = --control-socket ] && sock=\$2
+  shift
+done
+mkdir -p "\$(dirname "\$sock")"
+exec python3 -I -c 'import socket,sys,time
+s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1); time.sleep(60)' "\$sock"
+FAKE
+cat > "$T/ui" <<FAKE
+#!/bin/sh
+echo "\$*" > "$T/ui.args"
+exit 0
+FAKE
+# The probe stands in for a connect: PROBE_LIVE=1 answers, else the socket is stale.
+cat > "$T/probe" <<'FAKE'
+#!/bin/sh
+[ "${PROBE_LIVE:-0}" = 1 ]
+FAKE
+cat > "$T/bin/notify-send" <<FAKE
+#!/bin/sh
+echo "\$*" >> "$T/notify.log"
+FAKE
+chmod +x "$T/engine" "$T/ui" "$T/probe" "$T/bin/notify-send"
+
+export SONORA_ENGINE="$T/engine" SONORA_UI="$T/ui" SONORA_PROBE="$T/probe"
+export SONORA_LIMITS_PROBE="$T/limprobe"
+# shellcheck disable=SC2016 # the fake expands its own arguments
+printf '#!/bin/sh\ncase "$1" in memlock) echo unlimited;; rtprio) echo 95;; groups) echo "t audio";; user) echo t;; esac\n' > "$T/limprobe"
+chmod +x "$T/limprobe"
+printf '@audio - rtprio 95\n@audio - memlock unlimited\n' > "$T/limits.conf"
+export SONORA_LIMITS_FILE="$T/limits.conf"
+export XDG_RUNTIME_DIR="$T/run" HOME="$T/home" TMPDIR="$T"
+export PATH="$T/bin:$PATH"
+LAUNCHER="$ROOT/packaging/linux/sonora"
+SOCK="$T/run/sonora/engine.sock"
+
+echo '{}' > "$T/X.sonora"
+mkdir "$T/Folder.sonora"
+
+launch() { # launch ARGS...; rc in $rc, output in $T/out
+  rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log" "$SOCK"
+  rc=0
+  (cd "$T" && timeout 60 "$LAUNCHER" "$@") > "$T/out" 2>&1 < /dev/null || rc=$?
+}
+
+launch --backend fake X.sonora
+check "file: exit 0" test "$rc" -eq 0
+check "file: UI gets --open with the absolute path" contains "$T/ui.args" "--open $T/X.sonora"
+check "file: engine started" test -f "$T/engine.args"
+
+launch --backend fake Folder.sonora
+check "folder: UI gets --open" contains "$T/ui.args" "--open $T/Folder.sonora"
+
+launch --backend fake X.sonora -- --demo
+check "file before --: --open then the UI args" contains "$T/ui.args" "--open $T/X.sonora --demo"
+
+launch --backend fake -- --demo X.sonora
+check "after --: exit 0" test "$rc" -eq 0
+check "after --: untouched, no --open" test "$(cat "$T/ui.args")" = "--engine-socket $SOCK --demo X.sonora"
+
+launch --backend fake
+check "no file: no --open" lacks "$T/ui.args" "--open"
+
+launch --backend fake X.sonora Folder.sonora
+check "two positionals: exit 2" test "$rc" -eq 2
+check "two positionals: nothing started" test ! -e "$T/engine.args"
+
+launch --backend fake missing.sonora
+check "missing file: exit 2" test "$rc" -eq 2
+check "missing file: named" contains "$T/out" "no such session: missing.sonora"
+
+launch --bogus
+check "unknown option: exit 2" test "$rc" -eq 2
+
+# --- single instance: a live socket means no second engine
+rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log"
+mkdir -p "$(dirname "$SOCK")"
+python3 -I -c 'import socket,sys
+s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1])' "$SOCK"   # a socket file, nobody listening
+rc=0
+PROBE_LIVE=1 "$LAUNCHER" --backend fake "$T/X.sonora" > "$T/out" 2>&1 < /dev/null || rc=$?
+check "live socket: exit 0" test "$rc" -eq 0
+check "live socket: engine not started" test ! -e "$T/engine.args"
+check "live socket: UI not started" test ! -e "$T/ui.args"
+check "live socket: message printed" contains "$T/out" "Sonora is already running"
+check "live socket: notice sent" contains "$T/notify.log" "already running"
+check "live socket: socket left alone" test -S "$SOCK"
+
+# --- stale socket: removed, startup continues
+rm -f "$T/engine.args" "$T/ui.args"
+rc=0
+PROBE_LIVE=0 "$LAUNCHER" --backend fake "$T/X.sonora" > "$T/out" 2>&1 < /dev/null || rc=$?
+check "stale socket: exit 0" test "$rc" -eq 0
+check "stale socket: engine started" test -f "$T/engine.args"
+check "stale socket: UI started" test -f "$T/ui.args"
+
+finish
