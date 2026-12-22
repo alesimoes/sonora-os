@@ -338,6 +338,17 @@ else()
   set_tests_properties(native_finisher_rack_session PROPERTIES DISABLED TRUE)
 endif()
 
+# tools/rack_mix_reference.py through build-rack-session.py --mix-reference
+# (plan 11g): pan, folded volume lanes, extra tracks; synthetic sessions only.
+if(Python3_Interpreter_FOUND)
+  add_test(NAME native_finisher_rack_mix_reference
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rack_mix_reference.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/build-rack-session.py)
+else()
+  add_test(NAME native_finisher_rack_mix_reference COMMAND ${CMAKE_COMMAND} -E true)
+  set_tests_properties(native_finisher_rack_mix_reference PROPERTIES DISABLED TRUE)
+endif()
+
 # tools/rack-loud-solve.py (plan 11d M4): secant step, clamp, stop rule, table
 # and verdict on fake LUFS(loud) curves; no engine.
 if(Python3_Interpreter_FOUND)
