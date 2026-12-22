@@ -149,8 +149,8 @@ enum : std::uint32_t {
     kTrackHicutSlope,                 // choice: 12, 24, 48 dB/oct (default 48)
     kTrackMonoHz,                     // Hz 20-250: the side is mono below (20 = off)
     kTrackWidthHz,                    // Hz 100-2000: the width split
-    kTrackWidthLow,                   // percent 0-200: side gain, mono_hz..width_hz
-    kTrackWidthHigh,                  // percent 0-200: side gain above width_hz
+    kTrackWidthLow,                   // percent 0-300: side gain, mono_hz..width_hz
+    kTrackWidthHigh,                  // percent 0-300: side gain above width_hz
     kTrackCount,
 };
 

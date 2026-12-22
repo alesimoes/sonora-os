@@ -219,8 +219,8 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_S19_HICUT(2.0f),
     FIN_S19_PARAM("mono_hz", "Mono below", Unit::Hertz, Taper::Log, 20.0f, 250.0f, 20.0f, "%.0f Hz"),
     FIN_S19_PARAM("width_hz", "Width split", Unit::Hertz, Taper::Log, 100.0f, 2000.0f, 400.0f, "%.0f Hz"),
-    FIN_S19_PARAM("width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, "%.0f %%"),
-    FIN_S19_PARAM("width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, "%.0f %%"),
+    FIN_S19_PARAM("width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 300.0f, 100.0f, "%.0f %%"),
+    FIN_S19_PARAM("width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 300.0f, 100.0f, "%.0f %%"),
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,

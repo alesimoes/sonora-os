@@ -81,8 +81,8 @@ const Pin kTrackPins[] = {
     {kTrackHicutSlope, "hicut_slope", "Slope", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 2.0f, 0.0f},
     {kTrackMonoHz, "mono_hz", "Mono below", Unit::Hertz, Taper::Log, 20.0f, 250.0f, 20.0f, 110.0f},
     {kTrackWidthHz, "width_hz", "Width split", Unit::Hertz, Taper::Log, 100.0f, 2000.0f, 400.0f, 1000.0f},
-    {kTrackWidthLow, "width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, 130.0f},
-    {kTrackWidthHigh, "width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, 0.0f},
+    {kTrackWidthLow, "width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 300.0f, 100.0f, 130.0f},
+    {kTrackWidthHigh, "width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 300.0f, 100.0f, 0.0f},
 };
 
 template <std::size_t N>

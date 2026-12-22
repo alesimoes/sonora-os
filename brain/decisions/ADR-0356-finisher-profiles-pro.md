@@ -984,7 +984,9 @@ why none of it serves.
     `noteN_q` (log, 0.5-12, default 2).
   - Track, after `learn_taste`: `hicut_hz` (as the Master's), `hicut_slope`
     (default 48), `mono_hz` (Hz, log, 20-250, 20 = off), `width_hz` (Hz, log,
-    100-2000, default 400), `width_low` and `width_high` (%, 0-200, default 100).
+    100-2000, default 400), `width_low` and `width_high` (%, 0-300, default 100; research R2: the
+    guitar bus fit asks about 205 % at width_hz 400 and 235 % at 300, past
+    the planned 200 % cap). The side crossovers are LR4, 24 dB/oct.
   - Every one: `absent_value` = default, so a v3 state saved before them
     loads unchanged; not automatable (the rack tools set them once; each
     stage ramps a change over 20 ms itself); no reconfigure, no declick.
@@ -1012,6 +1014,9 @@ why none of it serves.
   fixtures `classic_state_*_v3.json` gain the new keys at their defaults
   (the save form of the same Classic values); the states saved before keep
   loading from `classic_state_*_v3_pre_air.json`; no render golden changes.
+- **Follow-up.** A third side band above about 2 kHz, if the 2-8 kHz band
+  cannot be held with `width_high` alone (in R2's fit the correlation above
+  8 kHz stays 0.08 off).
 - **Not decided here.** The "Off" readout at the top of `hicut_hz` and the
   bottom of `mono_hz` is the editor's (PR C); the CPU class is measured in
   PR C (expected unchanged; if not, Notes are cut in eco, ADR-0011 3.5).

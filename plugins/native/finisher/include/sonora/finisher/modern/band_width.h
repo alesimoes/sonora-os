@@ -6,7 +6,8 @@
 // two complementary side crossovers (AS Bass Mono's kernel, ADR-0382):
 // below `mono_hz` (20-250 Hz, 20 = off) the side is 0; up to `width_hz`
 // (100-2000 Hz, default 400) it is scaled by `width_low` %, above by
-// `width_high` % (0-200, default 100). The mid is untouched.
+// `width_high` % (0-300, default 100). Each crossover is
+// Linkwitz-Riley 24 dB/oct (4th order) on the side, IIR, latency 0. The mid is untouched.
 //
 // Contract slice (PR B): inert, process() touches nothing for any value. PR
 // C builds the crossovers, ramps the side gains over 20 ms, and keeps the
