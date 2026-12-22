@@ -96,7 +96,7 @@ enum : std::uint32_t {
     kMasterAirHz,           // Hz 4k-16k: its corner
     kMasterHicutHz,         // Hz 4k-22k: the high cut (22k = off)
     kMasterHicutSlope,      // choice: 12, 24, 48 dB/oct
-    kMasterNote1Hz,         // Hz 40-16k, then gain (dB -12..+6) and Q (0.5-12), per note
+    kMasterNote1Hz,         // Hz 40-16k, then gain (dB -12..+9) and Q (0.5-12), per note
     kMasterNote1Db,
     kMasterNote1Q,
     kMasterNote2Hz,

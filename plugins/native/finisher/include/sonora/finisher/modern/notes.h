@@ -3,7 +3,7 @@
 // The Master's Notes stage (ADR-0356 section 19; plan finisher.role_rack
 // 11h, 5.3), Modern only, after Air and before Trim: four peaking bells,
 // per instance, that the rack tools fit to a measured residual. Per note n:
-// `noteN_hz` 40-16k, `noteN_db` -12..+6 (default 0), `noteN_q` 0.5-12
+// `noteN_hz` 40-16k, `noteN_db` -12..+9 (default 0), `noteN_q` 0.5-12
 // (default 2). Default centres 125, 500, 1000, 4000 Hz.
 //
 // Contract slice (PR B): inert, process() touches nothing for any value. PR

@@ -965,7 +965,8 @@ trackers outside `src/classic`, with the seams removed.
 
 G4 round 3 (`brain/research/2026-12-21-rack-vs-handmix-gap.md`) left three
 gaps between the rack bounce and the hand mix that no existing control can
-close per instance: the top octave (air and the guitars' low-passes), the
+close per instance (the gap measured with the rack at `tilt` -100 %): the top
+octave (air and the guitars' low-passes), the
 stereo width per band of the guitar bed, and a few narrow tonal residuals
 (127 Hz, 508 Hz, ripples). Section 3.3 of the plan audits what exists
 (Classic `width`, the parallel `bass_mono` path, the taste layer, Tone) and
@@ -977,7 +978,9 @@ why none of it serves.
     `air_hz` (Hz, log, 4-16 kHz, default 12 kHz), `hicut_hz` (Hz, log,
     4-22 kHz, default 22 kHz = off), `hicut_slope` (choice 12/24/48 dB/oct,
     default 24), then per note n = 1..4 `noteN_hz` (Hz, log, 40-16 kHz;
-    defaults 125, 500, 1000, 4000), `noteN_db` (dB, -12..+6, default 0),
+    defaults 125, 500, 1000, 4000), `noteN_db` (dB, -12..+9, default 0; +9, not +6, because research
+    R1's best air fit needs a +6 dB bell near 9.9 kHz, Q about 2.5, at the
+    old limit: capped at +3 dB the fit error is 0.94 dB against 0.5),
     `noteN_q` (log, 0.5-12, default 2).
   - Track, after `learn_taste`: `hicut_hz` (as the Master's), `hicut_slope`
     (default 48), `mono_hz` (Hz, log, 20-250, 20 = off), `width_hz` (Hz, log,

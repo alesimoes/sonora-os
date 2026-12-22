@@ -164,7 +164,7 @@ const char* const kSlopeChoices[] = {"12 dB/oct", "24 dB/oct", "48 dB/oct"};
      "%.0f", kSlopeChoices, 3, slope_def}
 #define FIN_S19_NOTE(n, hz)                                                                                       \
     FIN_S19_PARAM("note" #n "_hz", "Note " #n, Unit::Hertz, Taper::Log, 40.0f, 16000.0f, hz, "%.0f Hz"),          \
-    FIN_S19_PARAM("note" #n "_db", "Note " #n " gain", Unit::Decibel, Taper::Linear, -12.0f, 6.0f, 0.0f, "%+.1f dB"), \
+    FIN_S19_PARAM("note" #n "_db", "Note " #n " gain", Unit::Decibel, Taper::Linear, -12.0f, 9.0f, 0.0f, "%+.1f dB"), \
     FIN_S19_PARAM("note" #n "_q", "Note " #n " Q", Unit::Q, Taper::Log, 0.5f, 12.0f, 2.0f, "%.2f")
 
 const ParamInfo kMasterParams[kMasterCount] = {
