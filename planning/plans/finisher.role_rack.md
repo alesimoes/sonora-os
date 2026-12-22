@@ -872,6 +872,30 @@ Facts: C1's contract merged (#1342: `finisher_control.h`, `FakeFinisherControl`,
 3. G4 after S2b+S2c+S8+L1+H1 merged; then owner listening (E3). After the listening: status channel (S1 option) + S5b.
 Critical path: S2b -> S2c/S8 -> G4 -> owner listening. One PR per feature: S2b+S2c+S8 ship as one finisher-context PR if done together, else S2b first.
 
+## 11d. Master Loudness stage (architect amendment, 2026-12-21, after the G4 run)
+
+Evidence: rack -11.52 LUFS / crest400 11.60 vs hand -9.45 / 8.68 (PR #1350 report); the hand Main chain ends in Clip (ceiling -10.2 dBFS, softness 70 %, input +0.8) and Limiter (+7.5, -1 dBTP) (PR #1351, section 4c); offline plausibility B -5.5 dB, hard clip -10.2, +7.5 dB gives -9.6 LUFS, whole-file crest 9.9 (hand 10.3).
+
+**Decision: (a), recommended default taken.** A Modern-only Loudness stage inside the AS Finisher Master, ADR-0356 section 16. Rejected: (b) Dense: it is glue (bus compressor 60 % mix plus tape), gated off by CPU, and `level_match` would cancel any gain; it gives density, not the clip's peak shaping that carries the crest. (c) a separate AS Clip/Limiter on the master bus: breaks the "only Track + Master Finishers" acceptance and the one-plugin Master; (d) loosening `level_match` globally: the Track must keep its no-loudness guarantee.
+
+- **Param**: `loud` ("Loudness", 0-200 %, default 0, not automatable, appended after `engine`, Master only, state v3, absent = 0 = stage not built = bit-identical to today). One macro, no target-LUFS param: the plugin has no loudness meter on the audio path (BS.1770 gating is not RT-cheap) and a target would make output depend on program history.
+- **Chain**: glue -> level_match -> Loudness (native Clip kernel via `PathFactory`, quality off, then make-up) -> true-peak ceiling. Clip ceiling -4.7 dB x loud/100 (input-referred), softness 70 %, make-up +2.0 dB x loud/100; curve is Modern-seed data, 20 ms smoothing; at 100 % this is the plausibility test. No oversampling, no latency (hand mix uses quality off; the ceiling stage bounds overs). Unverified: that this leaves true peak under -1 dBTP at 200 % without the ceiling working hard.
+- **level_match**: compensation measured before the stage; Loudness is the one explicit place level may rise.
+- **CPU**: stage `gated` until `bench_native_finisher_paths` (section S2b bench policy) shows the Master with the stage p99.9 <= 150 us (q128, class C). Researcher measures; the clip kernel is expected cheap (assumption).
+- **Builder (G4)**: after the Learn step, closed loop on the Master only: bounce, measure integrated LUFS with `sonora-analyze`, secant on `loud` from 100 % toward the target LUFS in the targets json (max 4 iterations, clamp 0-200 %, stop within 0.3 LU), write one `SetInsertParams`, record the iterations in the report. If crest400 is still out of tolerance the report says so (it is not tuned further by hand).
+- **Tests**: (1) render: pink-plus-transient fixture, `loud` 100 raises integrated LUFS >= 1.5 LU and lowers crest400 >= 1.5 dB vs `loud` 0, true peak <= ceiling; (2) monotone: LUFS non-decreasing in `loud` 0..200 in steps; (3) Classic golden unchanged, and Classic with any `loud` bit-identical; (4) Modern `loud` 0 bit-identical to today's golden; (5) state round-trip: v3 state without `loud` loads 0, saved v3 with `loud` reloads equal, v2 refuses nothing new; (6) no allocation or lock in process with RTSan; (7) gated stage renders the same with `loud` set.
+- **Unverified**: crest400 (not only whole-file crest) lands within 1.0 dB: the plausibility run measured whole-file crest 9.9 vs 10.3, crest400 not measured (researcher: run the same chain, report crest400 and LRA). If crest400 stays >1 dB high at the target LUFS, the next lever is softness and the clip ceiling curve, still inside the stage.
+- Within "only AS Track Finisher / AS Finisher Master": yes.
+
+| Slice | Agent | Diff. | Risk | Tier | Branch | Files |
+|---|---|---|---|---|---|---|
+| M1 `loud` param, stage, seed curve, gate, tests 1-7, ADR s.16 | dsp-engineer | M | high (shared Finisher core, RT, state) | opus | `feat/finisher-roles/m1-loudness` | `plugins/native/finisher/src/modern/loudness.{h,cpp}`, `param_tables.cpp`, `data/profiles_master.json`, `tests/modern_loudness_*` |
+| M2 bench of the Master with the stage (Dense off) and the crest400 plausibility run | researcher | S | low | haiku/sonnet (pleno) | none, notes under `brain/research/` | bench output, crest400 table |
+| M3 editor: Loudness knob on the Master faceplate | ui-engineer | S | low | haiku | same PR as M1 | Master editor |
+| M4 G4 closed-loop `loud` solve in `tools/rack-acceptance.py` and re-run | tester + plugin-engineer | M | med | sonnet | `feat/finisher-roles-acceptance` follow-up | tools, `tests/tools/` |
+
+Delivery: M1 + M3 ship as one finisher-context PR (M2's number sets the gate constant before merge, else the stage merges `gated`); M4 is the acceptance PR after it; the rerun of G4 follows M4. No protocol version: the param rides the existing parameter commands.
+
 ## 12. Risks and open questions
 
 | Question | Recommended default |

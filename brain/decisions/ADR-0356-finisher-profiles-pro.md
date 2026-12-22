@@ -739,3 +739,41 @@ this one; schema 2's validator does not read them.
   waits for its own `contracts/plugin` amendment after the owner's
   listening. Both commands answer NotImplemented until then; no new
   protocol version.
+
+## 16. Master Loudness stage (Modern only; plan finisher.role_rack 11d)
+
+Found by the G4 acceptance run: the rack session bounced -11.5 LUFS and
+crest400 11.6 dB against the hand mix's -9.45 and 8.68. The hand mix gets
+both from a soft clip (ceiling -10.2 dBFS, softness 70 %) followed by +7.5 dB
+into a true-peak limiter; the Master had no stage that may add level.
+
+- **Decision: option (a), a stage inside the Master.** One parameter is
+  appended after `engine` on the Master only (state stays 3, `absent_value`
+  0): `loud` ("Loudness", percent 0..200, step 1, default 0, not
+  automatable, like `engine`). 0 = the stage is not built and not run:
+  Classic ignores it and Modern with `loud` 0 or absent renders
+  bit-identical to today.
+- **Chain**: ... glue -> `level_match` compensation -> **Loudness** (soft
+  clip, then make-up) -> true-peak ceiling (last, unchanged). The clip is the
+  native Clip kernel built by the `PathFactory` (no new DSP), quality off
+  (no oversampling, no added latency; the ceiling stage downstream bounds
+  the overs, as in the hand mix).
+- **`level_match` semantics**: its compensation measures the signal before
+  the Loudness stage, so it never undoes it. The Loudness stage is the only
+  place the Finisher may raise loudness, and only because `loud` > 0 asks.
+  Nothing else changes: the Track Finisher has no such stage.
+- **Macro**: input-referred clip ceiling `-4.7 dB x loud/100`, softness 70 %,
+  make-up `+2.0 dB x loud/100` (100 % reproduces the plausibility test's
+  -5.5 dB / clip -10.2 / +7.5 dB, peaks leaving at -2.7 dBFS). The curve is
+  data in the Modern master seed (`loud_curve`), fitted by the dsp-engineer
+  to be monotone and continuous at 0; the numbers above are the starting
+  point, not a spec. Smoothed over 20 ms.
+- **CPU gate (ADR-0011 s.3.5, class C, p99.9 <= 150 us)**: the stage is
+  `gated` (not built, `loud` ignored) until `bench_native_finisher_paths`
+  shows the Master with the stage under the class. Dense stays gated off by
+  CPU independently; the stage does not depend on it.
+- **Who sets it**: Learn does not (it is per track). The G4 builder solves
+  `loud` for the measured target (closed loop, section 11d of the plan),
+  writing it with one `SetInsertParams`; no value is copied from the hand
+  mix, only the measured target LUFS.
+- Stays inside "only AS Track Finisher and AS Finisher Master": yes.
