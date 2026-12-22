@@ -34,6 +34,8 @@ inline constexpr int kProfileSchema2 = 2;
 inline constexpr std::size_t kMaxTaste = 12;
 // Under this, a boost is "sub" (ADR-0356 section 9's line, kept).
 inline constexpr double kSubHz = 60.0;
+// A `band_hz` high edge at or above this is no low-pass (the top tone edge).
+inline constexpr double kLpfTopHz = 16000.0;
 
 enum class BandKind { Bell, Notch, LowShelf, HighShelf };
 // generic: role knowledge, always applied. recording: belongs to the
@@ -62,6 +64,11 @@ struct TargetPoint {
 struct ModernTonal {
     double low_boost_max_db = 0.0;
     double hpf_hz = 0.0;
+    // The role's own low-pass corner: the high edge of the profile's `band_hz`
+    // when it is under the top tone edge (16 kHz), else 0 = none. Filled by the
+    // caller like `target`, not read from the `modern` block. Learn reads it so
+    // it does not ask for a boost above the role's own roll-off.
+    double lpf_hz = 0.0;
     std::vector<CutBand> cut;
     std::vector<TasteEntry> taste;
     // The profile's target as (hz, dB) points, filled by the caller from

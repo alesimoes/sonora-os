@@ -17,6 +17,9 @@
 // range) and spread over a whole tone band, so no move is narrower than
 // Q 1.5; Learn never adds a notch; a `recording` taste entry is re-measured
 // and only suggested; a `generic` one is reported as applied (it always is).
+// A band that the profile itself removes (>= half of it, in log frequency, under
+// the hpf, over the lpf or in a cut band, or the profile's filters attenuate its
+// centre by more than 12 dB) is treated as cut_here: never boosted.
 // resolve() is a pure function of its inputs, and the bias is absolute (it
 // replaces, never adds to, the slots), so running it twice gives the same
 // parameters and the second apply() changes nothing.
@@ -37,6 +40,7 @@ namespace sonora::finisher::modern {
 inline constexpr std::size_t kLearnBands = 6;      // sub, bass, lowmid, mid, pres, air
 inline constexpr double kLearnMaxDb = 6.0;         // bias limit, either way
 inline constexpr double kLearnMaxQ = 1.5;          // no learned move is narrower
+inline constexpr const char* kInsideProfileCut = "band inside profile cut";
 inline constexpr double kLearnWindowOct = 1.0 / 6.0;  // "found" window of a taste entry
 
 struct LearnTone {
@@ -78,6 +82,10 @@ struct LearnResult {
     std::array<float, kLearnBands> bias_db{};
     std::vector<LearnMove> moves;
     std::vector<TasteVerdict> taste;
+    // A boost the measurement asked for was dropped because the band lies inside
+    // the profile's own high-pass, low-pass or cut: it would fight the profile
+    // and waste rail ("band inside profile cut").
+    std::array<bool, kLearnBands> inside_profile_cut{};
     // Every band within tolerance: nothing to write, nothing to undo.
     bool at_target = true;
 };

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <utility>
 
 #include "sonora/native/finisher.h"
 
@@ -50,10 +51,51 @@ double sub_boost_allowed(const ModernTonal& p) {
     return std::max(0.0, p.low_boost_max_db - sub_boost_spent(p));
 }
 
+constexpr double kMostlyCut = 0.5;           // share of the band the profile removes
+constexpr double kCutAttenuationPow = 0.0630957344480193;  // -12 dB as a power ratio
+
+// Share of the band (log frequency) lying in a region the profile removes:
+// below hpf_hz, above lpf_hz, or in a cut band. Log, because a tone band is
+// an octave-wide idea.
+double removed_share(const ModernTonal& p, const LearnTone& t) {
+    std::vector<std::pair<double, double>> r;
+    if (p.hpf_hz > 0.0) r.push_back({0.0, p.hpf_hz});
+    if (p.lpf_hz > 0.0) r.push_back({p.lpf_hz, 1e12});
+    for (const CutBand& c : p.cut)
+        if (c.hi_hz > c.lo_hz) r.push_back({c.lo_hz, c.hi_hz});
+    std::sort(r.begin(), r.end());
+    double covered = 0.0, reach = t.lo_hz;
+    for (const auto& iv : r) {
+        const double lo = std::max(iv.first, reach), hi = std::min(iv.second, t.hi_hz);
+        if (hi > lo) {
+            covered += std::log(hi / lo);
+            reach = hi;
+        }
+    }
+    return covered / std::log(t.hi_hz / t.lo_hz);
+}
+
+// Power of the profile's own filters (2nd-order Butterworth high-pass; the
+// low-pass edge is taken as the same order) at the band's geometric centre.
+double filter_power(const ModernTonal& p, const LearnTone& t) {
+    const double f = geo_centre(t);
+    double pw = 1.0;
+    if (p.hpf_hz > 0.0) {
+        const double x4 = std::pow(f / p.hpf_hz, 4.0);
+        pw *= x4 / (1.0 + x4);
+    }
+    if (p.lpf_hz > 0.0) pw /= 1.0 + std::pow(f / p.lpf_hz, 4.0);
+    return pw;
+}
+
+bool inside_profile_cut(const ModernTonal& p, const LearnTone& t) {
+    return removed_share(p, t) >= kMostlyCut || filter_power(p, t) < kCutAttenuationPow;
+}
+
 double tone_bias(const ModernTonal& p, const LearnInput& in, std::size_t i) {
     const LearnTone& t = in.tone[i];
     double d = t.delta_db;
-    if (t.cut_here && d > 0.0) d = 0.0;   // an empty band is never boosted
+    if ((t.cut_here || inside_profile_cut(p, t)) && d > 0.0) d = 0.0;   // an empty or filtered band is never boosted
     if (std::fabs(d) <= in.tolerance_db) return 0.0;
     d = std::clamp(d, -kLearnMaxDb, kLearnMaxDb);
     if (i == 0 && d > 0.0) d = std::min(d, sub_boost_allowed(p));
@@ -90,6 +132,8 @@ bool resolve(const ModernTonal& profile, const LearnInput& input, LearnResult& o
     if (!finite_input(input, error)) return false;
     out = LearnResult{};
     for (std::size_t i = 0; i < kLearnBands; ++i) {
+        const LearnTone& band = input.tone[i];
+        out.inside_profile_cut[i] = band.delta_db > input.tolerance_db && inside_profile_cut(profile, band);
         const double b = tone_bias(profile, input, i);
         out.bias_db[i] = static_cast<float>(b);
         if (b == 0.0) continue;

@@ -402,6 +402,38 @@ void test_no_overwrite() {
     std::filesystem::remove(p);
 }
 
+// Lever 4: a band behind the role's own HPF/LPF is not boosted, and the
+// output says why (optional "notes", version unchanged).
+void test_profile_cut_bands() {
+    const std::vector<float> weak = mt::through(
+        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.5, -8)), mt::Biquad::peaking(kRate, 10000, 0.5, -8));
+    const mod::SeedProfile open = role_of_pink(15.0, 4.0);
+    const auto o = learn_stem(weak, open, "weak bass and air, open role");
+    check(o[1] > 0.0 && o[5] > 0.0, "without a cut the weak bands are boosted");
+
+    mod::SeedProfile filtered = role_of_pink(120.0, 4.0);
+    filtered.tonal.lpf_hz = 6648.0;
+    MemoryStems stems;
+    stems.files["s"] = weak;
+    std::string json, error;
+    check(run({entry("i", "s")}, {filtered}, stems, json, error), "filtered role learns " + error);
+    const auto f = learned(json, "i");
+    check(f[1] == 0.0 && f[5] == 0.0, "bands inside the role's HPF/LPF are not boosted");
+    sonora::json::Value doc;
+    sonora::json::Error err;
+    check(sonora::json::parse(json, doc, err), "output parses");
+    const auto* notes = doc.find("inserts")->find("i")->find("notes");
+    check(notes != nullptr && notes->items().size() == 2, "two notes: bass and air");
+    if (notes != nullptr && notes->items().size() == 2) {
+        check(notes->items()[0].find("param")->text() == "learn_bass" &&
+                  notes->items()[0].find("reason")->text() == "band inside profile cut",
+              "the note names the band and says 'band inside profile cut'");
+        check(notes->items()[1].find("param")->text() == "learn_air", "air note");
+    }
+    std::int64_t ver = 0;
+    check(doc.find("version")->to_int64(ver) && ver == 1, "schema version unchanged");
+}
+
 }  // namespace
 
 int main() {
@@ -412,6 +444,7 @@ int main() {
     test_at_target_and_bias();
     test_sub_rule();
     test_cut_here_never_boosts();
+    test_profile_cut_bands();
     test_idempotent_and_schema();
     test_real_profiles_run();
     test_refusals();
