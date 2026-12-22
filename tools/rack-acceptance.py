@@ -66,10 +66,12 @@ def commands(session, reference, roles):
     q = shlex.quote
     s = session.rstrip("/")
     cmds = ["tools/build-rack-session.py --check " + q(s),
-            "sonora-cli finisher.learn --all",
-            "sonora-cli mix.bounce --out " + q(s + "/rack.wav")]
+            "# Learn: sonora-analyze finisher-learn, then insert.set_params per insert (MCP tool of sonora-agent-tools)",
+            "# bounce: bounce.mix (MCP tool of sonora-agent-tools); the engine writes SESSION/Bounced Files/<name>.wav; copy it to " + q(s + "/rack.wav"),
+            "tools/rack-loud-solve.py %s --endpoint ENGINE_SOCKET --master-insert ins:master/N" % q(s)]
     for r in roles:
-        cmds.append("sonora-cli mix.render_subset --role %s --out %s" % (q(r), q("%s/subset_%s.wav" % (s, r))))
+        cmds.append("# stem for %s: render.subset / render.solo (MCP tool of sonora-agent-tools) -> %s"
+                    % (r, q("%s/subset_%s.wav" % (s, r))))
     cmds.append("sonora-analyze compare %s %s --targets %s --check" % (q(s + "/rack.wav"), q(reference), TARGETS))
     for r in roles:
         cmds.append("sonora-analyze compare %s %s --check   # per-role: reference stem for %s"

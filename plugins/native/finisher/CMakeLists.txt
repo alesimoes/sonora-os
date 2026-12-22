@@ -319,6 +319,17 @@ else()
   set_tests_properties(native_finisher_rack_session PROPERTIES DISABLED TRUE)
 endif()
 
+# tools/rack-loud-solve.py (plan 11d M4): secant step, clamp, stop rule, table
+# and verdict on fake LUFS(loud) curves; no engine.
+if(Python3_Interpreter_FOUND)
+  add_test(NAME native_finisher_rack_loud_solve
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rack_loud_solve.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/rack-loud-solve.py)
+else()
+  add_test(NAME native_finisher_rack_loud_solve COMMAND ${CMAKE_COMMAND} -E true)
+  set_tests_properties(native_finisher_rack_loud_solve PROPERTIES DISABLED TRUE)
+endif()
+
 # The paths' CPU per kind (ADR-0011 3.5), a tool like the core's bench.
 add_executable(bench_native_finisher_paths tests/bench_paths.cpp)
 target_include_directories(bench_native_finisher_paths PRIVATE ${_finisher_test_includes})

@@ -213,8 +213,8 @@ with tempfile.TemporaryDirectory() as tmp:
     # Acceptance script: prints, writes only on request, never overwrites.
     rep = os.path.join(tmp, "report.md")
     rc, out, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--roles", roles)
-    check(rc == 0 and "finisher.learn" in out and "mix.render_subset --role kick" in out
-          and "sonora-analyze compare" in out and "mix.bounce" in out and not os.path.exists(rep),
+    check(rc == 0 and "finisher-learn" in out and "render.subset" in out and "stem for kick" in out
+          and "sonora-analyze compare" in out and "bounce.mix" in out and "rack-loud-solve.py" in out and not os.path.exists(rep),
           "prints the commands, writes nothing")
     rc, _, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep)
     check(rc == 0 and "+-0.5 LU" in open(rep).read(), "report skeleton written on request")
