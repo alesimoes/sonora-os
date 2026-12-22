@@ -278,7 +278,7 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain_zero):
     out["name"] = out_name
     out["session_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "sonora-rack:" + digest + ":" + json.dumps(roles, sort_keys=True)))
     out["save_generation"] = 1
-    out["monitor_bus"] = dict(doc["monitor_bus"], inserts=[])
+    out["monitor_bus"] = {k: v for k, v in doc["monitor_bus"].items() if k != "inserts"}
     out["sources"] = [sources[k] for k in sorted(sources)]
     out["midi_sources"] = []
     out["tracks"] = tracks
