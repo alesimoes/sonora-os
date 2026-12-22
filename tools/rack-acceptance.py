@@ -50,7 +50,7 @@ def session_gate(session):
     builder = load_builder()
     try:
         return builder.check(session)
-    except builder.RackError as e:
+    except (builder.RackError, OSError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
 
