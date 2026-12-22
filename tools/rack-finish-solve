@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""Fit the Finisher's Air, high cut, notes and guitar width of a generated rack
+session from a measured compare against the reference mix (plan finisher.role_rack
+section 11h, 5.6). Run it AFTER rack-loud-solve, then run rack-role-levels and
+rack-loud-solve once more (the new stages move level).
+
+  rack-finish-solve SESSION_DIR --endpoint PATH --roles ROLES.json --reference MIX.wav
+                    --out report.json [--role-ref ROLE=STEM.wav ...] [--dry-run]
+                    [--max-renders N] [--window START END] [--schemas DIR]
+                    [--agent sonora-agent-tools] [--analyze sonora-analyze]
+
+Transport and rules are those of rack-role-levels.py: MCP stdio through
+sonora-agent-tools, the token ONLY in SONORA_AGENT_TOKEN, no default endpoint,
+the loaded session must be SESSION_DIR's and its name must start with `rack-`;
+the Main strip must hold only the Finisher. Needs the Full agent profile.
+Writes insert.set_params only on the Main Finisher (air, high cut, notes 1-3;
+note 4 is the Air bell) and on the guitar roles' Track Finishers (high cut,
+mono, width). Every value changed is recorded first and put back if the run
+fails, is interrupted, or the baseline measure looks wrong (nothing is written
+then). --dry-run measures once and prints the writes it would make.
+
+Exit codes: 0 every gate met; 1 error or refusal; 2 usage; 3 gates not met
+(report written, values kept).
+"""
+import argparse
+import importlib.util
+import json
+import os
+import signal
+import sys
+import time
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # -I drops the script dir
+import rack_finish_engine as fe  # noqa: E402
+import rack_finish_solve as fs  # noqa: E402
+import rack_levels as core  # noqa: E402
+import rack_levels_engine as eng  # noqa: E402
+
+
+class Interrupted(BaseException):
+    pass
+
+
+def load_tool(name):
+    spec = importlib.util.spec_from_file_location(name.replace("-", "_"), os.path.join(HERE, name + ".py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def parser():
+    ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
+    ap.add_argument("session", metavar="SESSION_DIR")
+    ap.add_argument("--endpoint", required=True, help="the engine's control socket; no default")
+    ap.add_argument("--roles", required=True, help="roles.json: track name -> role")
+    ap.add_argument("--reference", required=True, help="the reference mix bounce (WAV)")
+    ap.add_argument("--role-ref", action="append", default=[], metavar="ROLE=WAV", help="a reference stem per role")
+    ap.add_argument("--out", required=True, help="the JSON report (never overwritten)")
+    ap.add_argument("--dry-run", action="store_true")
+    ap.add_argument("--max-renders", type=int, default=20)
+    ap.add_argument("--window", nargs=2, type=float, default=None, metavar=("START_S", "END_S"))
+    ap.add_argument("--data", default=os.path.join(HERE, "..", "plugins", "native", "finisher", "data"))
+    ap.add_argument("--schemas", default="/usr/share/sonora/ssp/v1")
+    ap.add_argument("--agent", default="sonora-agent-tools")
+    ap.add_argument("--analyze", default="sonora-analyze")
+    return ap
+
+
+def make_client(rl, ls, intent):
+    base = rl.make_client_class(ls)
+
+    class FinishClient(base):
+        def begin(self):
+            self.call("agent.begin", {"intent": intent, "mode": "auto", "job": "general"})
+            self.job_open = True
+    return FinishClient
+
+
+def parse_refs(a):
+    refs = {"mix": a.reference}
+    for item in a.role_ref:
+        role, _, path = item.partition("=")
+        if not role or not path:
+            raise fe.FinishError("--role-ref wants ROLE=WAV, got '%s'" % item)
+        refs[role] = path
+    for p in refs.values():
+        if not os.path.isfile(p):
+            raise fe.FinishError("reference file %s does not exist" % p)
+    return refs
+
+
+def prepare(a, agent, ls, rl, sid, sleep):
+    eng.check_session(agent, sid)
+    listing = eng.Listing(eng.read_all_strips(agent))
+    eng.check_main(listing, False)
+    groups = rl.role_groups(listing, a.roles, a.data)
+    eng.probe_full_profile(agent, listing.tracks[0]["id"])
+    window = tuple(a.window) if a.window else core.default_window(core.load_targets())
+    return fe.EngineEnv(agent, ls, listing, groups, parse_refs(a), a.analyze, a.session, window, sleep, fe.marker_of(a.out))
+
+
+def run(a, agent, ls, rl, sid, sleep):
+    env = None
+    handlers = {}
+    for s in (signal.SIGINT, signal.SIGTERM):
+        def on_signal(n, _f):
+            raise Interrupted(signal.Signals(n).name)
+        handlers[s] = signal.signal(s, on_signal)
+    try:
+        env = prepare(a, agent, ls, rl, sid, sleep)
+        return fs.solve(env, a.max_renders, a.dry_run)
+    finally:
+        for s, h in handlers.items():
+            signal.signal(s, h)
+        if env is not None and env.bypassed:  # solve restores its own writes; a bypass left on is put back here
+            try:
+                env.set_main_bypass(False, "rack-finish-solve: restore Main")
+            except Exception as e:
+                print("MAIN BYPASS LEFT ON: %s" % e, file=sys.stderr)
+        elif env is None and agent.job_open:
+            try:
+                agent.rollback()
+            except Exception:
+                pass
+
+
+def main(argv, client_class=None, sleep=time.sleep):
+    a = parser().parse_args(argv)
+    if os.path.exists(a.out):
+        print("error: %s exists; not overwritten" % a.out, file=sys.stderr)
+        return 2
+    if client_class is None and not os.environ.get("SONORA_AGENT_TOKEN"):
+        print("error: SONORA_AGENT_TOKEN is not set", file=sys.stderr)
+        return 1
+    ls, rl = load_tool("rack-loud-solve"), load_tool("rack-role-levels")
+    try:
+        sid = ls.session_id_of(a.session)
+        intent = "rack-finish-solve: %s" % fe.marker_of(a.out)
+        agent = (client_class or make_client(rl, ls, intent))(
+            [a.agent, "--schemas", a.schemas, "--mode", "auto", "--endpoint", a.endpoint], dict(os.environ))
+    except (ls.RackError, OSError, ValueError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
+    try:
+        report = run(a, agent, ls, rl, sid, sleep)
+    except Interrupted as e:
+        print("interrupted by %s; the written values were restored" % e, file=sys.stderr)
+        return 1
+    except (fe.FinishError, core.LevelsError, eng.EngineError, ls.RackError, OSError, ValueError, KeyError) as e:
+        print("error: %s" % e, file=sys.stderr)
+        return 1
+    finally:
+        agent.close()
+    print(fs.text(report))
+    fd = os.open(a.out, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    with os.fdopen(fd, "w", encoding="utf-8") as f:
+        json.dump(report, f, indent=2)
+        f.write("\n")
+    return 3 if report["out_of_tolerance"] else 0
+
+
+if __name__ == "__main__":
+    sys.exit(main(sys.argv[1:]))
