@@ -9,10 +9,19 @@ table; without it, a skeleton.
 
   rack-acceptance.py SESSION_DIR --reference HAND_BOUNCE [--roles roles.json]
                      [--check] [--write-report [--report PATH] [--compare RESULT.json]
-                      [--overwrite]]
+                      [--a-is hand|rack] [--overwrite]]
 
-RESULT.json: {"status": "within tolerance" | "NOT within tolerance",
- "rows": [{"measure": ..., "result": ...}], "findings": [...], "notes": [...]}
+RESULT.json is either the stdout of `sonora-analyze compare HAND RACK` (schema
+"sonora.measure_report", kind "compare"), or the hand-written shape
+{"status": "within tolerance" | "NOT within tolerance",
+ "rows": [{"measure": ..., "result": ...}], "findings": [...], "notes": [...]}.
+
+Sign: `sonora-analyze compare A B` reports B against the target A. The per-band
+gain_db (and the "off" in its stderr) is A minus B; the tone delta_db is B minus
+A, the opposite. The commands below put the HAND bounce first (A = hand), so band
+deltas are hand minus rack (positive = rack weaker) and tone deltas rack minus
+hand (positive = rack stronger). --a-is rack flips both labels for a compare run
+rack first. Loudness and stereo are those of B.
 """
 import importlib.util
 import argparse
@@ -23,7 +32,6 @@ import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPORT = os.path.join(HERE, "..", "planning", "reviews", "role-rack-acceptance.md")
-TARGETS = "brain/research/2026-12-20-role-profiles-from-the-mix.json"
 # Plan section 0 item 4: defaults, tightened by the role-profile file, never loosened.
 TOLERANCES = [
     ("1/6-octave spectrum, 40 Hz-16 kHz, LUFS-normalised", "mean abs distance <= 1.5 dB; no band > 3 dB"),
@@ -72,10 +80,11 @@ def commands(session, reference, roles):
     for r in roles:
         cmds.append("# stem for %s: render.subset / render.solo (MCP tool of sonora-agent-tools) -> %s"
                     % (r, q("%s/subset_%s.wav" % (s, r))))
-    cmds.append("sonora-analyze compare %s %s --targets %s --check" % (q(s + "/rack.wav"), q(reference), TARGETS))
+    # Hand first: compare's A is the target, B the measured file (cmd_compare.cpp).
+    cmds.append("sonora-analyze compare %s %s --check > %s   # A = hand: band deltas hand minus rack, tone deltas rack minus hand" % (q(reference), q(s + "/rack.wav"), q(s + "/compare.json")))
     for r in roles:
-        cmds.append("sonora-analyze compare %s %s --check   # per-role: reference stem for %s"
-                    % (q("%s/subset_%s.wav" % (s, r)), q("<hand-made stem for %s>" % r), r))
+        cmds.append("sonora-analyze compare %s %s --check   # per-role: reference stem for %s, A = hand"
+                    % (q("<hand-made stem for %s>" % r), q("%s/subset_%s.wav" % (s, r)), r))
     return cmds
 
 
@@ -93,11 +102,82 @@ def skeleton(session, reference, cmds):
         "## Owner listening", "", "Requested with the bounce path.", ""])
 
 
-def measured(session, reference, cmds, result):
+def _fmt(x, nd=2):
+    return "n/a" if x is None else ("%+.*f" % (nd, x))
+
+
+def delta_labels(a_is):
+    """(band label, tone label) for the file order. compare's per-band
+    gain_db is A minus B (spectral_measurer.cpp judge()/compare_judged), but
+    the tone delta_db is B minus A (measure_core.cpp set_tone(reference=A,
+    other=B)): the two have opposite signs for the same pair of files."""
+    if a_is == "rack":
+        return ("rack minus hand (positive = rack stronger)", "hand minus rack (positive = rack weaker)")
+    return ("hand minus rack (positive = rack weaker)", "rack minus hand (positive = rack stronger)")
+
+
+def rows_from_compare(d, a_is="hand"):
+    """Measure rows and the partial verdict from a real `sonora-analyze
+    compare` JSON. The report has no status field; the verdict here covers
+    the spectrum bands and tone bands only, recomputed from the report's own
+    tolerances and skipping cut_here entries as judge() does. Loudness, crest
+    and stereo are B's own values, never judged here."""
+    tol, lo, st = d.get("tolerances", {}), d.get("loudness", {}), d.get("stereo", {})
+    band_label, tone_label = delta_labels(a_is)
+    b_name = "rack" if a_is == "hand" else "hand"
+    rows = [("Compared (A = %s target, B = %s)" % (a_is, b_name), d.get("source", "")),
+            ("Integrated LUFS (B = %s, not a delta)" % b_name, _fmt(lo.get("integrated_lufs"), 1)),
+            ("LRA (B, not a delta)", _fmt(lo.get("lra_lu"), 1)),
+            ("True peak dBTP (B, not a delta)", _fmt(lo.get("true_peak_dbtp"), 1)),
+            ("Crest dB (B, not a delta)", _fmt(lo.get("crest_db"), 1)),
+            ("Stereo correlation (B)", _fmt(st.get("correlation"))),
+            ("Side/mid dB (B)", _fmt(st.get("side_mid_db"), 1))]
+    rows += [("Stereo %s: correlation / side-mid dB (B)" % b["name"],
+              "%s / %s" % (_fmt(b.get("correlation")), _fmt(b.get("side_mid_db"), 1))) for b in st.get("bands", [])]
+    bands = [b for b in d.get("bands", []) if not b.get("cut_here")]
+    bad = []
+    if bands:
+        worst = max(bands, key=lambda b: abs(b["gain_db"]))
+        mean = sum(abs(b["gain_db"]) for b in bands) / len(bands)
+        rows += [("Spectrum, mean abs delta (%d bands)" % len(bands), "%.2f dB" % mean),
+                 ("Spectrum, worst band, " + band_label,
+                  "%s dB at %.0f Hz" % (_fmt(worst["gain_db"]), worst["center_hz"]))]
+        limit = tol.get("band_db")
+        bad += ["band %.0f Hz: %s dB (%s)" % (b["center_hz"], _fmt(b["gain_db"]), band_label.split(" (")[0])
+                for b in bands if limit is not None and abs(b["gain_db"]) > limit]
+    for t in d.get("tone", []):
+        if t.get("cut_here"):
+            continue
+        rows.append(("Tone %s, %s" % (t["name"], tone_label), "%s dB" % _fmt(t["delta_db"])))
+        limit = tol.get("tone_band_db")
+        if limit is not None and abs(t["delta_db"]) > limit:
+            bad.append("tone %s: %s dB (%s)" % (t["name"], _fmt(t["delta_db"]), tone_label.split(" (")[0]))
+    status = ("NOT within tolerance (spectrum bands and tone bands)" if bad else
+              "no spectrum or tone band out of tolerance; the whole is NOT judged here")
+    return {"status": status, "band_label": band_label, "tone_label": tone_label,
+            "rows": [{"measure": m, "result": r} for m, r in rows],
+            "findings": bad[:12] + (["... and %d more out of tolerance" % (len(bad) - 12)] if len(bad) > 12 else [])}
+
+
+def normalise_result(d, a_is="hand"):
+    if "status" in d:
+        return d
+    if d.get("schema") == "sonora.measure_report":
+        return rows_from_compare(d, a_is)
+    raise ValueError("RESULT.json is neither a report with a status nor a sonora.measure_report")
+
+
+def measured(session, reference, cmds, result, a_is="hand"):
+    result = normalise_result(result, a_is)
     rows = "\n".join("| %s | %s |" % (r["measure"], r["result"]) for r in result.get("rows", []))
+    band_label, tone_label = result.get("band_label"), result.get("tone_label")
+    sign = (["Sign: band deltas are " + band_label + "; tone deltas are " + tone_label + ".", ""]
+            if band_label else [])
     out = ["# Role rack acceptance report", "",
-           "Session: `%s`" % session, "Reference bounce: `%s`" % reference, "",
+           "Session: `%s`" % session, "Reference bounce: `%s`" % reference, "", *sign,
            "Result: %s. Pass is reported as \"within tolerance\", never \"same\"." % result["status"], "",
+           "Loudness, LRA, crest, true peak and stereo are not judged here: take that verdict from "
+           "`sonora-analyze compare --check` (exit 3 = out of tolerance).", "",
            "## Commands", "", "```", *cmds, "```", "",
            "## Measures (`sonora-analyze compare`)", "",
            "| Measure | Result |", "|---|---|", rows, ""]
@@ -116,6 +196,9 @@ def main(argv):
     ap.add_argument("--report", default=REPORT)
     ap.add_argument("--check", action="store_true", help="the bus/EQ gate on SESSION")
     ap.add_argument("--compare", help="RESULT.json: the measured table for --write-report")
+    ap.add_argument("--a-is", choices=("hand", "rack"), default="hand",
+                    help="which bounce was A (first) in the compare run behind --compare; default hand, "
+                         "the order of the printed commands")
     ap.add_argument("--overwrite", action="store_true", help="replace an existing report")
     a = ap.parse_args(argv)
     if a.check:
@@ -124,8 +207,12 @@ def main(argv):
     print("\n".join(cmds))
     if a.write_report:
         if a.compare:
-            with open(a.compare, "r", encoding="utf-8") as f:
-                text = measured(a.session, a.reference, cmds, json.load(f))
+            try:
+                with open(a.compare, "r", encoding="utf-8") as f:
+                    text = measured(a.session, a.reference, cmds, json.load(f), a.a_is)
+            except (ValueError, OSError) as e:
+                print("error: %s: %s" % (a.compare, e), file=sys.stderr)
+                return 2
         else:
             text = skeleton(a.session, a.reference, cmds)
         try:

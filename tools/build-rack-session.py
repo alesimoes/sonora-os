@@ -30,9 +30,11 @@ import uuid
 import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+sys.path.insert(0, HERE)  # -I drops the script dir; rack_gain.py lives beside this tool
+from rack_gain import (GAINS, describe_gains, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
+                       role_raw_levels)
 DATA = os.path.join(HERE, "..", "plugins", "native", "finisher", "data")
 RULES = os.path.join(HERE, "rack-role-rules.json")
-GAINS = os.path.join(HERE, "rack-role-gain.json")
 
 FIN_TRACK = ("urn:sonora:native:finisher_track", "AS Track Finisher")
 FIN_MASTER = ("urn:sonora:native:finisher", "AS Finisher")
@@ -100,28 +102,6 @@ class Indexes:
         (absent file: none)."""
         path = os.path.join(self.data_dir, "roles_default.json")
         return load_json(path).get("aliases", {}) if os.path.exists(path) else {}
-
-
-def role_gain_table(path=GAINS):
-    """role -> (db, source), every value a proposal (rack-role-gain.json).
-    Derived rows are the plan's per-role level-re-mix target relative to the
-    lead vocal minus the rack's current relative level, rounded to 0.5 dB."""
-    t = load_json(path)
-    ref = t["derived"][t["reference_role"]]["plan_level_re_mix_lu"]
-    out = {}
-    for role, r in t["derived"].items():
-        db = (r["plan_level_re_mix_lu"] - ref) - r["rack_now_rel_vocal_lu"]
-        out[role] = (round(db * 2.0) / 2.0 + 0.0, r["source"])
-    for role, r in t["fixed"].items():
-        out[role] = (float(r["db"]), r["source"])
-    return out
-
-
-def describe_gains(table):
-    lines = ["role-level gain (PROPOSALS, plain gain-staging per role; not the hand mix's faders):"]
-    for role in sorted(table):
-        lines.append("  %-14s %+6.1f dB  <- %s" % (role, table[role][0], table[role][1]))
-    return lines
 
 
 def default_roles(names):
@@ -253,7 +233,7 @@ def strip_copy(t):
     return keep
 
 
-def assemble(doc, strips, roles, indexes, out_name, digest, gain):
+def assemble(doc, strips, roles, indexes, out_name, digest, gain, offset_db=0.0):
     ids = Ids(max(_all_ids(doc)))
     gain_table = role_gain_table() if gain == "role-level" else {}
     master_role = indexes.master_role("dense")
@@ -290,7 +270,7 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain):
         if gain == "zero":
             c["gain_db"] = 0.0
         elif gain == "role-level":
-            c["gain_db"] = gain_table.get(role, (0.0, ""))[0]
+            c["gain_db"] = round(gain_table.get(role, (0.0, ""))[0] - offset_db, 1) + 0.0
         c["inserts"] = [finisher_insert(ids, FIN_TRACK, t["channels"] == 1, track_params(indexes.role(role)))]
         c["sends"] = [room_send(ids, sala_id, ROOM_SEND_DB[role])] if role in ROOM_SEND_DB else []
         c["output"] = group_bus.get(GROUP_OF.get(role), main_id)
@@ -303,7 +283,7 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain):
                                                        "monitor_bus", "midi_sources", "left_takes")}
     out["name"] = out_name
     out["session_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "sonora-rack:" + digest + ":" + json.dumps(roles, sort_keys=True)
-                                                + (":" + gain if gain == "role-level" else "")))
+                                                + (":%s:%.1f" % (gain, offset_db) if gain == "role-level" else "")))
     out["save_generation"] = 1
     out["monitor_bus"] = {k: v for k, v in doc["monitor_bus"].items() if k != "inserts"}
     out["sources"] = [sources[k] for k in sorted(sources)]
@@ -363,6 +343,16 @@ def remove_made(out_dir, existed, keep):
             shutil.rmtree(p, ignore_errors=True) if os.path.isdir(p) else os.remove(p)
 
 
+def gain_offset(args, strips, roles):
+    """The dB subtracted from every role-level gain: --gain-offset-db, else
+    the level-neutral value for these strips; 0 for the other --gain modes."""
+    if args.gain != "role-level":
+        return 0.0
+    if args.gain_offset_db is not None:
+        return float(args.gain_offset_db)
+    return level_neutral_offset_db([roles[t["name"]] for t in strips], role_gain_table(), role_raw_levels())
+
+
 def build(args):
     indexes = Indexes(args.data)
     refuse_existing(args.out, args.roles)
@@ -381,7 +371,8 @@ def build(args):
             validate_roles(roles, indexes)
             strips = [t for t in strips if roles[t["name"]] != "skip"]
             name = os.path.basename(os.path.normpath(args.out))
-            session = assemble(doc, strips, roles, indexes, name, digest, args.gain)
+            offset_db = gain_offset(args, strips, roles)
+            session = assemble(doc, strips, roles, indexes, name, digest, args.gain, offset_db)
             validate_sources(session, zf, root)
             extract_kept(zf, root, session, scratch)
         try:
@@ -389,7 +380,7 @@ def build(args):
             payload = json.dumps(session, indent=2).encode("utf-8") + b"\n"
             write_new(os.path.join(args.out, name + ".sonora"), payload)
             if args.gain == "role-level":
-                print("\n".join(describe_gains(role_gain_table())))
+                print("\n".join(describe_gains(role_gain_table(), offset_db)))
         except BaseException:
             remove_made(args.out, existed, keep)
             raise
@@ -453,7 +444,17 @@ def main(argv):
                          "role-level (opt-in: one proposed trim per role from the plan's level-re-mix "
                          "targets, tools/rack-role-gain.json, printed after the build; plain gain-staging, "
                          "not the hand mix's faders; G4 must be re-run with it and the Master loud stage "
-                         "before any claim); keep-hand-fader (A/B diagnostic: the backup's fader)")
+                         "before any claim); keep-hand-fader (A/B diagnostic: the backup's fader). "
+                         "role-level is level-neutral: a constant is subtracted from every gain so the "
+                         "mix keeps the zero-gain mix's level (see --gain-offset-db)")
+    ap.add_argument("--gain-offset-db", type=float, default=None, metavar="DB",
+                    help="role-level only: dB SUBTRACTED from every role gain. Default: derived from the data, "
+                         "off = 10 log10(sum P_i 10^(g_i/10) / sum P_i) over the strips, P_i = 10^(L_role/10), "
+                         "L_role = the role's measured raw level (rack_now_rel_vocal_lu in "
+                         "tools/rack-role-gain.json); roles without a measurement are not in the sums but get "
+                         "the offset. 0 gives the raw proposals. The derived offset (about +1.6 dB with one strip "
+                         "per role) UNDER-corrects the 3.7-5.8 LU excess measured in G4 round 2: it ignores "
+                         "strip counts and bus gain; --gain-offset-db is the manual trim until G4 is re-run")
     a = ap.parse_args(argv)
     try:
         if a.check:

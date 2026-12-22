@@ -15,6 +15,19 @@ The gap that G4 measured (B vs A): integrated -11.52 vs -9.45 LUFS, crest400 11.
 above), spectrum 25-57 Hz +4..+8.5 dB too strong in B, 100-400 Hz -2..-5, 0.64-2.6 kHz -2..-5, 4.5-7.2 kHz
 +4..+7.4.
 
+**Sign convention (checked 2026-12-22, replaces any other reading).** `sonora-analyze compare A B` prints every
+per-band spectrum delta (the `off` on stderr and `gain_db` in the JSON) as A minus B (the six tone-band `delta_db` are the opposite, B minus A: `measure_core.cpp` `set_tone`) [src:
+`plugins/analyze/src/measure/spectral_measurer.cpp` `judge()`, `gain[i] = la[i] - ...`; `cmd_compare.cpp`: "A is the
+target, loudness and stereo are B's"]. Round 1 ran `compare rack.wav HAND_BOUNCE` (A = rack, B = hand, as
+`planning/reviews/role-rack-acceptance.md` records), so positive = rack STRONGER, and the numbers above are read
+correctly as written ("too strong in B" at 25-57 Hz and 4.5-7.2 kHz). A later claim that these were read backwards
+assumed hand-first order and is not supported by the recorded command. [file][src] Not re-measured here: the
+bounces are the owner's files and were not touched; the band levels are loudness-matched by the tool, so the
+2 LU gap does not enter them. Round 2 (rack 3.7 LU louder, positive again = rack stronger at 63-113 Hz and
+4.5-14.5 kHz) is consistent with a level problem, not a missing low end or air. The rest of this note stands.
+The tool now prints which file is A in its report and the acceptance commands put the HAND bounce first, so
+future deltas read hand minus rack (positive = rack weaker); always read the `source` line.
+
 Evidence labels used below: **[file]** read from a JSON session, **[src]** read from our source tree,
 **[meas]** measured here (ffmpeg 6.x `ebur128` / `astats` / `volumedetect` on the named files, this
 workstation, no audio interface involved), **[inf]** inferred, not measured.
