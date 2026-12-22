@@ -6,7 +6,7 @@ role's strip faders so its level re mix lands on the target of
 tools/rack-role-level-targets.json, spread-correct once, then restore the level.
 
   rack-role-levels.py SESSION_DIR --endpoint PATH --roles ROLES.json --out gains.json
-                      [--gains-file prev.json] [--domain nomain|main] [--window 115 170]
+                      [--gains-file prev.json] [--domain nomain|main] [--window START END]
                       [--no-learn-ok] [--main-was-bypassed] [--confirm-level]
                       [--schemas DIR] [--agent sonora-agent-tools] [--analyze sonora-analyze]
 
@@ -137,7 +137,7 @@ class Run:
             self.recorded = {i["id"]: i["bypass"] for i in listing.main_inserts}
             self.armed = True  # before the write: a commit that succeeds and a read back that fails still needs the restore
             eng.set_bypass(self.agent, sorted(self.recorded), {i: True for i in self.recorded}, "rack-role-levels: Main bypass")
-        return core.solve(env, groups, targets, a.domain, tuple(a.window), prev, confirm_level=a.confirm_level), env
+        return core.solve(env, groups, targets, a.domain, a.window, prev, confirm_level=a.confirm_level), env
 
     def prepare(self, sid, targets, prev):
         eng.check_session(self.agent, sid)
@@ -178,8 +178,9 @@ def main_active_levels(run, listing, groups, result, targets):
     """Informational render with the Master active (not scored)."""
     env = run.env(listing)
     scored = {x["role"]: x["strips"] for x in result.rows}
-    l_mix, levels = core.measure_round(env, scored, result.window)
-    return core.info_table(result.rows, levels, l_mix, targets)
+    windows = {x["role"]: x["window"] for x in result.rows}
+    _l_mix, levels = core.measure_round(env, scored, result.window, windows)
+    return core.info_table(result.rows, levels, targets)
 
 
 def execute(run, sid, targets, prev):
@@ -234,7 +235,9 @@ def parser():
     ap.add_argument("--out", required=True, help="gains file written (never overwritten)")
     ap.add_argument("--gains-file", help="a previous run's gains file: keeps its l_mix0 and c")
     ap.add_argument("--domain", choices=("nomain", "main"), default="nomain")
-    ap.add_argument("--window", nargs=2, type=float, default=[115.0, 170.0], metavar=("START_S", "END_S"))
+    ap.add_argument("--window", nargs=2, type=float, default=None, metavar=("START_S", "END_S"),
+                    help="default window in SESSION time (not the research clock); default: the targets file's "
+                         "window shifted by its clock_offset_s. A role with its own window keeps it")
     ap.add_argument("--no-learn-ok", action="store_true", help="run although every learn_* bias is 0")
     ap.add_argument("--main-was-bypassed", action="store_true",
                     help="a Main insert is bypassed on purpose: run, and restore to bypassed")
@@ -259,6 +262,7 @@ def main(argv, client_class=None, measure=None, sleep=time.sleep):
         sid = ls.session_id_of(a.session)
         prev = load_prev(a.gains_file)
         targets = core.load_targets()
+        a.window = tuple(a.window) if a.window else core.default_window(targets)
         agent = (client_class or make_client_class(ls))(
             [a.agent, "--schemas", a.schemas, "--mode", "auto", "--endpoint", a.endpoint], dict(os.environ))
     except (ls.RackError, core.LevelsError, OSError, ValueError) as e:

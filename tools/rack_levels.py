@@ -12,6 +12,12 @@ integrated loudness by exactly that gain, so one offset per role lands it on
 target; what the mix does in response (every stem moved, so the mix moved by D)
 is the common error M, reported and never chased: chasing it would run away
 by D per pass. Pass 2 corrects only the spread around M.
+
+Clocks: the research targets are on the BOUNCE clock; the bounce starts
+`clock_offset_s` into the session, so every window sent to render.subset is
+bounce time + that offset (session time). A role whose group is silent over the
+default window (a vocal that sings in one section) carries its own window in the
+targets file; its stem and the mix are both measured over it.
 """
 import hashlib
 import json
@@ -50,6 +56,8 @@ def load_targets(path=TARGETS):
         t = json.load(f)
     if t.get("schema") != 1 or not isinstance(t.get("roles"), dict):
         raise LevelsError("%s is not a schema 1 targets file" % path)
+    if not finite(t.get("clock_offset_s")):
+        raise LevelsError("%s has no numeric clock_offset_s (bounce time to session time)" % path)
     return t
 
 
@@ -77,18 +85,57 @@ def mean(xs):
     return sum(xs) / len(xs) if xs else 0.0
 
 
+def to_session(targets, bounce_window):
+    """A research-clock window on the session clock; rounded so 115 + 4.465
+    prints as 119.465, not 119.46499999999999."""
+    off = float(targets["clock_offset_s"])
+    return (round(bounce_window[0] + off, 3), round(bounce_window[1] + off, 3))
+
+
+def default_window(targets):
+    return to_session(targets, targets["window_s"])
+
+
+def role_windows(targets, scored, window):
+    """{role: session window}: the role's own `window_bounce_s` when its row has
+    one, else `window` (the default, or the operator's --window)."""
+    out = {}
+    for r in scored:
+        own = targets["roles"][r].get("window_bounce_s")
+        out[r] = to_session(targets, own) if own else tuple(window)
+    return out
+
+
+def fmt_window(w):
+    return "%g-%g" % (w[0], w[1])
+
+
 def measure_level(env, strips, window, what):
     lufs = env.measure(env.render_stem(list(strips), window[0], window[1]))
     if not finite(lufs) or lufs < SILENT_LUFS:
-        raise LevelsError("the %s render is silent or not measurable (%r LUFS); nothing was written for it" % (what, lufs))
+        raise LevelsError("the %s render over %s s (session time) is silent or not measurable (%r LUFS, gate %.0f): "
+                          "there is nothing to balance in that window; nothing was written for it"
+                          % (what, fmt_window(window), lufs, SILENT_LUFS))
     return float(lufs)
 
 
-def measure_round(env, groups, window):
-    """(L_mix, {role: L_stem}) for one set of faders; the mix first."""
-    l_mix = measure_level(env, env.mix_strips, window, "mix")
-    stems = {r: measure_level(env, groups[r], window, "stem of '%s'" % r) for r in sorted(groups)}
-    return l_mix, stems
+def measure_round(env, groups, window, windows=None):
+    """(L_mix over `window`, {role: level re mix}) for one set of faders. A role
+    in `windows` is measured over its own window against the mix over that same
+    window; each distinct window's mix is rendered once."""
+    windows = windows or {}
+    mixes = {}
+
+    def mix_over(w):
+        if w not in mixes:
+            mixes[w] = measure_level(env, env.mix_strips, w, "mix")
+        return mixes[w]
+    l_mix = mix_over(tuple(window))
+    rel = {}
+    for r in sorted(groups):
+        w = tuple(windows.get(r, window))
+        rel[r] = measure_level(env, groups[r], w, "stem of '%s'" % r) - mix_over(w)
+    return l_mix, rel
 
 
 def stem_strips(groups, targets, role):
@@ -116,8 +163,8 @@ def split_roles(groups, targets, domain):
     return scored, skipped
 
 
-def residuals(levels, l_mix, targets, scored, domain):
-    return {r: (levels[r] - l_mix) - target_of(targets, r, domain) for r in scored}
+def residuals(rel, targets, scored, domain):
+    return {r: rel[r] - target_of(targets, r, domain) for r in scored}
 
 
 def common_and_spread(res, held):
@@ -173,28 +220,32 @@ class Result:
     window: tuple
     ok: bool
     floor: float
+    role_windows: dict = field(default_factory=dict)
 
 
-def solve(env, groups, targets, domain="nomain", window=(115, 170), prev=None, passes=2, confirm_level=False):
+def solve(env, groups, targets, domain="nomain", window=None, prev=None, passes=2, confirm_level=False):
     """Baseline, pass 1 (offsets to target), passes 2..N (spread only), the
     level-neutral constant, in that order. `groups` is {role: [strip ids]};
     `prev` is a previous run's gains file (its l_mix0 and c are kept). A re-run
     starts from a session that already carries M, so its first pass is spread-only
     too: chasing M again would move the scored roles and leave the unscored ones,
-    drifting them by M every run."""
+    drifting them by M every run. `window` is the default window in session
+    time (None: the targets file's, shifted by its clock offset)."""
+    window = tuple(window) if window else default_window(targets)
     scored, skipped = split_roles(groups, targets, domain)
+    windows = role_windows(targets, scored, window)
     if not scored:
         raise LevelsError("no role of the session has a target; nothing to balance")
     faders0 = dict(env.read_faders())
     missing = sorted(s for r in scored for s in scored[r] if s not in faders0)
     if missing:
         raise LevelsError("strip(s) %s of the roles file are not in the session" % ", ".join(missing))
-    l_mix, levels = measure_round(env, scored, window)
+    l_mix, levels = measure_round(env, scored, window, windows)
     rounds = 1
     l_mix0 = float(prev["l_mix0"]) if prev else l_mix
     faders, held = dict(faders0), set()
     for n in range(1, max(1, passes) + 1):
-        res = residuals(levels, l_mix, targets, scored, domain)
+        res = residuals(levels, targets, scored, domain)
         if n == 1 and prev is None:
             offsets = {r: -res[r] for r in scored}
         else:
@@ -204,15 +255,16 @@ def solve(env, groups, targets, domain="nomain", window=(115, 170), prev=None, p
         held |= hit
         env.write_faders(new, "rack-role-levels pass %d" % n)
         faders.update(new)
-        l_mix, levels = measure_round(env, scored, window)
+        l_mix, levels = measure_round(env, scored, window, windows)
         rounds += 1
-    return finish(env, groups, scored, skipped, targets, domain, window, prev, faders0, faders, held, l_mix, levels,
-                  l_mix0, rounds, passes, confirm_level)
+    return finish(env, groups, scored, skipped, targets, domain, (window, windows), prev, faders0, faders, held, l_mix,
+                  levels, l_mix0, rounds, passes, confirm_level)
 
 
-def finish(env, groups, scored, skipped, targets, domain, window, prev, faders0, faders, held, l_mix, levels,
+def finish(env, groups, scored, skipped, targets, domain, windows, prev, faders0, faders, held, l_mix, levels,
            l_mix0, rounds, passes, confirm_level):
-    res = residuals(levels, l_mix, targets, scored, domain)
+    window, role_win = windows
+    res = residuals(levels, targets, scored, domain)
     big_m, spread = common_and_spread(res, held)
     c_used, reduced = constant_shift(faders, round(l_mix0 - l_mix, ROUND_DB) + 0.0)
     pre = faders
@@ -223,7 +275,8 @@ def finish(env, groups, scored, skipped, targets, domain, window, prev, faders0,
     if confirm_level:
         l_final, measured = measure_level(env, env.mix_strips, window, "mix (confirm)"), True
         rounds += 1
-    rows = [row(r, scored[r], targets, domain, levels, l_mix, res, spread, faders0, pre, faders, held) for r in sorted(scored)]
+    rows = [row(r, scored[r], targets, domain, levels, role_win[r], res, spread, faders0, pre, faders, held)
+            for r in sorted(scored)]
     ok = not held and abs(big_m) <= TOL_LU and all(abs(x["residual"]) <= x["tolerance"] for x in rows)
     floor = max([abs(spread[r]) for r in scored if r not in held] or [0.0])
     gains = {}
@@ -233,12 +286,13 @@ def finish(env, groups, scored, skipped, targets, domain, window, prev, faders0,
             gains[r] = round(mean(have), ROUND_DB) + 0.0
     return Result(rows, big_m, l_mix0, l_final, measured, c_used,
                   round((prev or {}).get("c", 0.0) + c_used, ROUND_DB) + 0.0, reduced, passes, rounds, skipped,
-                  sorted(held), faders, gains, domain, tuple(window), ok, floor)
+                  sorted(held), faders, gains, domain, tuple(window), ok, floor,
+                  {r: w for r, w in role_win.items() if tuple(w) != tuple(window)})
 
 
-def row(role, strips, targets, domain, levels, l_mix, res, spread, faders0, pre, faders, held):
-    return {"role": role, "strips": list(strips), "target": target_of(targets, role, domain),
-            "measured": levels[role] - l_mix, "residual": res[role], "spread": spread[role],
+def row(role, strips, targets, domain, levels, window, res, spread, faders0, pre, faders, held):
+    return {"role": role, "strips": list(strips), "target": target_of(targets, role, domain), "window": tuple(window),
+            "measured": levels[role], "residual": res[role], "spread": spread[role],
             "offset": mean([pre[s] - faders0[s] for s in strips]), "fader": mean([faders[s] for s in strips]),
             "clamped": role in held, "tolerance": float(targets["roles"][role].get("tolerance_lu", TOL_LU))}
 
@@ -248,26 +302,27 @@ def gains_file(result, tsha, passes_run=None):
     from a zero base, plus what a re-run needs to stay referenced to the
     original l_mix0."""
     return {"schema": 1, "gains_db": result.gains_db, "l_mix0": round(result.l_mix0, 3), "c": result.c_total,
-            "window_s": list(result.window), "targets_sha": tsha, "pass": passes_run or result.passes,
+            "window_s": list(result.window), "role_windows_s": {r: list(w) for r, w in result.role_windows.items()},
+            "targets_sha": tsha, "pass": passes_run or result.passes,
             "domain": result.domain, "clamped": result.clamped}
 
 
 def table(result):
-    out = ["role            strips  target  measured  residual  spread  offset   fader  clamped"]
+    out = ["role            strips  target  measured  residual  spread  offset   fader  clamped  window (s, session time)"]
     for x in result.rows:
-        out.append("%-15s %6d  %+6.1f  %+8.2f  %+8.2f  %+6.2f  %+6.2f  %+6.2f  %s"
+        out.append("%-15s %6d  %+6.1f  %+8.2f  %+8.2f  %+6.2f  %+6.2f  %+6.2f  %-7s  %s"
                    % (x["role"], len(x["strips"]), x["target"], x["measured"], x["residual"], x["spread"],
-                      x["offset"], x["fader"], "CLAMPED" if x["clamped"] else "no"))
+                      x["offset"], x["fader"], "CLAMPED" if x["clamped"] else "no", fmt_window(x["window"])))
     return "\n".join(out)
 
 
-def info_table(rows, main_levels, l_mix_main, targets):
-    """Informational render with the Master active: level re mix against the
-    main_lu targets. Not scored."""
+def info_table(rows, main_levels, targets):
+    """Informational render with the Master active: level re mix (already
+    against the mix over each role's window) against the main_lu targets. Not scored."""
     out = ["with the Master active (informational, not scored):", "role            main_lu  measured  delta"]
     for r in sorted(main_levels):
         want = target_of(targets, r, "main")
-        m = main_levels[r] - l_mix_main
+        m = main_levels[r]
         out.append("%-15s %+7.1f  %+8.2f  %+5.2f" % (r, want, m, m - want))
     return "\n".join(out)
 
@@ -278,6 +333,8 @@ CRITERION = ("level balance within +-%.0f LU per role is the criterion of THIS s
 
 def report(result):
     lines = [table(result), "",
+             "default window %s s session time (research clock + the targets file's clock offset); a role with its own "
+             "window is measured against the mix over that same window" % fmt_window(result.window),
              "M (common error, reported, never chased): %+.2f LU" % result.big_m,
              "L_mix0 %.2f LUFS; L_mix_final %.2f LUFS (%s); constant c %+.2f dB%s"
              % (result.l_mix0, result.l_mix_final, "measured" if result.l_mix_measured else "linear prediction",

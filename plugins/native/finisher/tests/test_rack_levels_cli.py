@@ -237,8 +237,11 @@ with tempfile.TemporaryDirectory() as tmp:
     check(first[0] == "session.info", "first read is session.info (the begin is the client's)")
     names = {c[0] for c in en.calls}
     check({"strip.set", "insert.bypass", "insert.get", "mixer.read", "render.subset"} <= names, "tools used: %s" % sorted(names))
-    check(all(r["range"] == {"start_s": 115.0, "end_s": 170.0} for r in en.renders[1:]) and en.renders[0]["range"]["end_s"] == 1.0,
-          "the window is 115-170 s, the probe 1 s")
+    check(all(r["range"] == {"start_s": 119.465, "end_s": 174.465} for r in en.renders[1:]) and en.renders[0]["range"]["end_s"] == 1.0,
+          "the default window is the research 115-170 s plus the 4.465 s clock offset, the probe 1 s")
+    check("119.465-174.465" in out, "the table shows each row's window")
+    code, out, err, en2, _ = run(tmp, extra_args=["--window", "10", "20"])
+    check(all(r["range"] == {"start_s": 10.0, "end_s": 20.0} for r in en2.renders[1:]), "--window overrides in session time")
 
     # --domain main: no bypass at all, the _main_ targets.
     code, out, err, en, _ = run(tmp, extra_args=["--domain", "main"])
