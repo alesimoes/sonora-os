@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "side_crossover.h"
+#include "sonora/native/side_crossover.h"
 
 #include <cmath>
 

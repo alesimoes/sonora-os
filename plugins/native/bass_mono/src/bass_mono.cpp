@@ -3,7 +3,7 @@
 
 #include <cmath>
 
-#include "side_crossover.h"
+#include "sonora/native/side_crossover.h"
 #include "sonora/native/processor_base.h"
 
 namespace sonora::native {
