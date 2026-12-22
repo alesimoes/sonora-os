@@ -28,6 +28,22 @@
     "glue": 0.0,
     "loud": 0.0,
     "trim": 0.0,
-    "tilt": 0.0
+    "tilt": 0.0,
+    "air": 0.0,
+    "air_hz": 12000.0,
+    "hicut_hz": 22000.0,
+    "hicut_slope": 1.0,
+    "note1_hz": 125.0,
+    "note1_db": 0.0,
+    "note1_q": 2.0,
+    "note2_hz": 500.0,
+    "note2_db": 0.0,
+    "note2_q": 2.0,
+    "note3_hz": 1000.0,
+    "note3_db": 0.0,
+    "note3_q": 2.0,
+    "note4_hz": 4000.0,
+    "note4_db": 0.0,
+    "note4_q": 2.0
   }
 }

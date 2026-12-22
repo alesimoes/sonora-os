@@ -78,7 +78,8 @@ target_link_libraries(sonora_native_finisher_learn PUBLIC sonora_native_sdk sono
 # The Master's Tone and Trim (ADR-0356 section 17) are here too: two matched
 # sections and a gain, nothing but sonora_dsp.
 add_library(sonora_native_finisher_tonal STATIC src/modern/tonal_profile.cpp src/modern/taste_layer.cpp
-  src/modern/tone.cpp src/modern/trim.cpp)
+  src/modern/tone.cpp src/modern/trim.cpp src/modern/high_cut.cpp src/modern/air.cpp src/modern/notes.cpp
+  src/modern/band_width.cpp)
 target_include_directories(sonora_native_finisher_tonal PUBLIC include)
 target_link_libraries(sonora_native_finisher_tonal PUBLIC sonora_dsp sonora_json)
 
@@ -310,6 +311,17 @@ foreach(_t modern_loudness_stage modern_loudness_render modern_tone_stage modern
     FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
   add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
 endforeach()
+
+# ADR-0356 section 19 (plan finisher.role_rack 11h, PR B): the Air, high
+# cut, Notes and Width params pinned (ids, indices, ranges, defaults, absent
+# values, not automatable), states saved before them, Classic and Modern at
+# their defaults to the bit, the latency unchanged for every role.
+add_executable(test_native_finisher_air_width_contract tests/test_air_width_contract.cpp)
+target_include_directories(test_native_finisher_air_width_contract PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_air_width_contract PRIVATE sonora_native_finisher)
+target_compile_definitions(test_native_finisher_air_width_contract PRIVATE
+  FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+add_test(NAME native_finisher_air_width_contract COMMAND test_native_finisher_air_width_contract)
 
 # tools/session-to-profile.py on a small synthetic session (the owner's
 # session is never copied into the repository). Python is optional: the

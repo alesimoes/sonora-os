@@ -89,6 +89,25 @@ enum : std::uint32_t {
     // Loudness. Default 0 and absent 0: neither stage runs, nothing changes.
     kMasterTrim,            // dB -12..+6: the Level trim
     kMasterTilt,            // percent -100..+100: the Tone tilt (negative = darker)
+    // Appended by ADR-0356 section 19 (still state version 3), Master only,
+    // Modern's: the Air shelf and high cut after Tone, then four bells
+    // (Notes). Absent = default = neutral: no stage runs, nothing changes.
+    kMasterAir,             // dB -12..+6: the air shelf's gain
+    kMasterAirHz,           // Hz 4k-16k: its corner
+    kMasterHicutHz,         // Hz 4k-22k: the high cut (22k = off)
+    kMasterHicutSlope,      // choice: 12, 24, 48 dB/oct
+    kMasterNote1Hz,         // Hz 40-16k, then gain (dB -12..+9) and Q (0.5-12), per note
+    kMasterNote1Db,
+    kMasterNote1Q,
+    kMasterNote2Hz,
+    kMasterNote2Db,
+    kMasterNote2Q,
+    kMasterNote3Hz,
+    kMasterNote3Db,
+    kMasterNote3Q,
+    kMasterNote4Hz,
+    kMasterNote4Db,
+    kMasterNote4Q,
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
     kTrackLowCut,                     // Track only: the same `low_cut`
@@ -123,6 +142,15 @@ enum : std::uint32_t {
     // new instance and absent from a state; Learn, or a session saved with
     // it on, turns it on. A switch crossfades over 20 ms.
     kTrackLearnTaste,                 // toggle: the recording taste entries
+    // Appended by ADR-0356 section 19 (still state version 3), Track only,
+    // Modern's: the band Width stage, then a high cut. Absent = default =
+    // neutral: no stage runs, nothing changes.
+    kTrackHicutHz,                    // Hz 4k-22k: the high cut (22k = off)
+    kTrackHicutSlope,                 // choice: 12, 24, 48 dB/oct (default 48)
+    kTrackMonoHz,                     // Hz 20-250: the side is mono below (20 = off)
+    kTrackWidthHz,                    // Hz 100-2000: the width split
+    kTrackWidthLow,                   // percent 0-300: side gain, mono_hz..width_hz
+    kTrackWidthHigh,                  // percent 0-300: side gain above width_hz
     kTrackCount,
 };
 

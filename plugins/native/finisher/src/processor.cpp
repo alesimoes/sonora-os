@@ -8,8 +8,8 @@
 #include <string>
 #include <vector>
 
-#include "master_tail.h"
 #include "param_tables.h"
+#include "tail_asks.h"
 #include "sonora/dsp/smoothing.h"
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
@@ -110,6 +110,8 @@ public:
     std::string path(std::uint32_t) const override { return target_slot_.path(); }
 
 protected:
+    // Before its users: a deduced return type is usable only once defined.
+    auto value_fn() const noexcept { return [this](std::uint32_t i) noexcept { return value(i); }; }
     bool on_prepare() override {
         const auto quality = master() && value(kQuality) > 0.5f ? finisher::Quality::High : finisher::Quality::Live;
         if (!core_.prepare(sample_rate(), channels(), quality, variant_)) return false;
@@ -149,7 +151,7 @@ protected:
                                finisher::modern::seed_tone_curve(variant_), *path_factory_, error))
                 return false;
             latency += tail_.latency();
-        }
+        } else if (!track_tail_.prepare(sample_rate(), channels())) return false;  // IIR (s.19): no latency
         set_latency(latency);
         return true;
     }
@@ -180,7 +182,7 @@ protected:
         level_.reset();
         paths_.reset(path_profile(), paths_active(), macros_now());
         tonal_.snap(tonal_key());
-        if (master()) tail_.reset();
+        if (master()) tail_.reset(); else track_tail_.reset();
     }
 
     // Once per process() call, after render(): fixed arrays, no allocation.
@@ -231,9 +233,10 @@ protected:
         if (master()) tail_.glue(out, frames, glue_amount());
         apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
-        // Tone, Trim, Loudness (Modern Master), then the ceiling: after both
-        // matches measured, so neither gives them back. Classic asks 0.
+        // After both matches measured, so neither gives them back (Classic asks
+        // neutral): the Master's Tone..ceiling, the Track's Width, high cut.
         if (master()) tail_.finish(out, frames, tail_asks());
+        else track_tail_.finish(out, frames, finisher::read_track_s19(modern(), value_fn()));
     }
 
 private:
@@ -430,11 +433,7 @@ private:
     }
 
     finisher::MasterTail::Asks tail_asks() noexcept {
-        finisher::MasterTail::Asks a;
-        if (modern()) a.tilt = value(kMasterTilt), a.trim_db = value(kMasterTrim), a.loud = value(kMasterLoud);
-        a.guard_on = value(kGuard) > 0.5f;
-        a.ceiling_db = smoother(kCeilingDbtp).current();
-        return a;
+        return finisher::read_master_asks(modern(), value_fn(), smoother(kCeilingDbtp).current());
     }
 
     static double mean_square(const float* const* x, std::uint32_t i, std::uint32_t chs) noexcept {
@@ -457,6 +456,7 @@ private:
     finisher::modern::TasteLayer tonal_;
     finisher::modern::GlueSpec glue_spec_;
     finisher::MasterTail tail_;
+    finisher::TrackTail track_tail_;
     std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;

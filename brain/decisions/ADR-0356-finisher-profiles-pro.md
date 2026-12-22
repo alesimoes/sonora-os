@@ -31,6 +31,9 @@ gets role profiles, paths, Learn and Glue, and lifts section 9's sub-60 Hz
 ban under measured limits. Profile data schema 2. Section 15 (C1):
 the status block and the `finisher.status` / `finisher.learn` commands,
 protocol 128.
+Sections 16-19 append Modern-only stages to state v3 (Loudness; Tone and
+Level; Classic seams; section 19: Air, high cut and Notes on the Master,
+band Width and high cut on the Track).
 
 ## Decision
 
@@ -957,3 +960,63 @@ unchanged).
 
 The owner may ask instead for option (b): Modern-owned copies of the three
 trackers outside `src/classic`, with the seams removed.
+
+## 19. Air, high cut, notes and band width, Modern only (plan finisher.role_rack 11h, 2026-12-22)
+
+G4 round 3 (`brain/research/2026-12-21-rack-vs-handmix-gap.md`) left three
+gaps between the rack bounce and the hand mix that no existing control can
+close per instance (the gap measured with the rack at `tilt` -100 %): the top
+octave (air and the guitars' low-passes), the
+stereo width per band of the guitar bed, and a few narrow tonal residuals
+(127 Hz, 508 Hz, ripples). Section 3.3 of the plan audits what exists
+(Classic `width`, the parallel `bass_mono` path, the taste layer, Tone) and
+why none of it serves.
+
+- **Decision.** Finisher-local parameters appended to state v3 like sections
+  16-17; no new ADR number, protocol stays 128, no `contracts/` change.
+  - Master, after `tilt`, in this order: `air` (dB, -12..+6, default 0),
+    `air_hz` (Hz, log, 4-16 kHz, default 12 kHz), `hicut_hz` (Hz, log,
+    4-22 kHz, default 22 kHz = off), `hicut_slope` (choice 12/24/48 dB/oct,
+    default 24), then per note n = 1..4 `noteN_hz` (Hz, log, 40-16 kHz;
+    defaults 125, 500, 1000, 4000), `noteN_db` (dB, -12..+9, default 0; +9, not +6, because research
+    R1's best air fit needs a +6 dB bell near 9.9 kHz, Q about 2.5, at the
+    old limit: capped at +3 dB the fit error is 0.94 dB against 0.5),
+    `noteN_q` (log, 0.5-12, default 2).
+  - Track, after `learn_taste`: `hicut_hz` (as the Master's), `hicut_slope`
+    (default 48), `mono_hz` (Hz, log, 20-250, 20 = off), `width_hz` (Hz, log,
+    100-2000, default 400), `width_low` and `width_high` (%, 0-300, default 100; research R2: the
+    guitar bus fit asks about 205 % at width_hz 400 and 235 % at 300, past
+    the planned 200 % cap). The side crossovers are LR4, 24 dB/oct.
+  - Every one: `absent_value` = default, so a v3 state saved before them
+    loads unchanged; not automatable (the rack tools set them once; each
+    stage ramps a change over 20 ms itself); no reconfigure, no declick.
+- **Chain** (Modern only; Classic asks neutral and never runs them):
+  Master core -> tonal -> paths -> glue -> level_match -> match -> Tone ->
+  **Air** (shelf, then high cut) -> **Notes** -> Trim -> Loudness -> ceiling;
+  Track core -> tonal -> paths -> level_match -> match -> **Width** ->
+  **high cut**. The matches measure before them, so neither gives back what
+  the operator set. With the guard off, a boost in Air or Notes has no
+  true-peak bound and the acceptance report says so (as section 17).
+- **Neutral = not run.** Each stage leaves the buffer untouched when its
+  ask is neutral and its ramp has settled: Air at 0 dB with the cut off,
+  every note at 0 dB, Width with mono off and both widths at 100 %. So
+  Classic, and Modern with every section 19 parameter at its default, render
+  bit-identical to the build before (per role, Master and Track).
+- **Latency 0.** Every stage is IIR (matched SVF shelf and bells,
+  Butterworth SVF cascade, AS Bass Mono's complementary side crossover,
+  ADR-0382); `latency()` does not depend on any of these values, for any
+  role (no path-dependent latency; PDC stays exact).
+- **Delivery.** The contract (PR B: parameters, inert stages `air.h`,
+  `high_cut.h`, `notes.h`, `band_width.h`, the Track tail, and
+  `test_native_finisher_air_width_contract` pinning ids, indices, ranges,
+  defaults, absent values, state, bit-identity and latency) lands first; the
+  DSP, the editor rows and `rack-finish-solve` follow (PR C). The v3 state
+  fixtures `classic_state_*_v3.json` gain the new keys at their defaults
+  (the save form of the same Classic values); the states saved before keep
+  loading from `classic_state_*_v3_pre_air.json`; no render golden changes.
+- **Follow-up.** A third side band above about 2 kHz, if the 2-8 kHz band
+  cannot be held with `width_high` alone (in R2's fit the correlation above
+  8 kHz stays 0.08 off).
+- **Not decided here.** The "Off" readout at the top of `hicut_hz` and the
+  bottom of `mono_hz` is the editor's (PR C); the CPU class is measured in
+  PR C (expected unchanged; if not, Notes are cut in eco, ADR-0011 3.5).

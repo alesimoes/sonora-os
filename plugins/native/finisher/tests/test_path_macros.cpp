@@ -37,7 +37,7 @@ int test_descriptor() {
     auto p = fin::make_processor(fin::Variant::Track);
     const auto& d = p->descriptor();
     CHECK(d.param_count == kTrackCount && kTrackBody == kTrackEngine + 1 && kTrackSpace + 1 == kTrackRole &&
-          kTrackRole + 2 == kTrackLearnSub && kTrackLearnAir + 1 == kTrackLearnTaste && kTrackLearnTaste + 1 == kTrackCount);
+          kTrackRole + 2 == kTrackLearnSub && kTrackLearnAir + 1 == kTrackLearnTaste && kTrackLearnTaste + 1 == kTrackHicutHz);
     for (int i = 0; i < 4; ++i) {
         const auto& info = d.params[kMacros[i]];
         CHECK(std::string(info.id) == kIds[i]);

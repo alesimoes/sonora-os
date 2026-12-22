@@ -59,7 +59,7 @@ int test_descriptor(fin::Variant v) {
     // The Track's macros (S1), role and paths_on (S2), learn_* (S3) and
     // learn_taste (S2b) follow the engine; the Master's role and glue (S8)
     // and loud, trim, tilt (ADR-0356 sections 16, 17) too.
-    CHECK(d.state_version == 3 && (v == fin::Variant::Track ? kTrackLearnTaste : kMasterTilt) + 1 == d.param_count &&
+    CHECK(d.state_version == 3 && (v == fin::Variant::Track ? kTrackWidthHigh : kMasterNote4Q) + 1 == d.param_count &&
           (v == fin::Variant::Track || kMasterRole == e + 1));
     CHECK(v == fin::Variant::Track ? kTrackEngine == kTrackLowCutHz + 1 : kMasterEngine == kLowCutHz + 1);
     const auto& info = d.params[e];

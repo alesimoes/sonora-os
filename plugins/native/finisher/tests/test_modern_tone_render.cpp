@@ -36,7 +36,7 @@ namespace {
 int test_descriptor() {
     auto p = fin::make_processor(fin::Variant::Master);
     const auto& d = p->descriptor();
-    CHECK(kMasterTrim == kMasterLoud + 1 && kMasterTilt == kMasterTrim + 1 && kMasterCount == kMasterTilt + 1);
+    CHECK(kMasterTrim == kMasterLoud + 1 && kMasterTilt == kMasterTrim + 1 && kMasterAir == kMasterTilt + 1);
     CHECK(d.param_count == kMasterCount && d.state_version == 3);
     const auto& trim = d.params[kMasterTrim];
     const auto& tilt = d.params[kMasterTilt];
