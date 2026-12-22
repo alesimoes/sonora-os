@@ -373,6 +373,17 @@ else()
   set_tests_properties(native_finisher_rack_mix_reference PROPERTIES DISABLED TRUE)
 endif()
 
+# tools/rack-finish-solve (plan finisher.role_rack 11h, 5.6): fits Air, high cut,
+# notes and guitar width from a measured compare; fakes only, no engine.
+if(Python3_Interpreter_FOUND)
+  add_test(NAME native_finisher_rack_finish_solve
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rack_finish_solve.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools)
+else()
+  add_test(NAME native_finisher_rack_finish_solve COMMAND ${CMAKE_COMMAND} -E true)
+  set_tests_properties(native_finisher_rack_finish_solve PROPERTIES DISABLED TRUE)
+endif()
+
 # tools/rack-loud-solve.py (plan 11d M4): secant step, clamp, stop rule, table
 # and verdict on fake LUFS(loud) curves; no engine.
 if(Python3_Interpreter_FOUND)
