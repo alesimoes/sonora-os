@@ -797,3 +797,71 @@ Master had no stage that may add level.
   a 0 dBFS ceiling is not the identity above its -4.2 dBFS knee).
   The parameter is appended after `glue` (ids and indices are append-only);
   "after `engine`" above means in the order of the Master's appended rows.
+
+## 17. Master Tone and Level trim (Modern only; plan finisher.role_rack 11e)
+
+Found by G4 round 2 (`brain/research/2026-12-22-g4-round2-spectral-gap.md`,
+`planning/reviews/role-rack-acceptance.md`): at `loud` 0 the rack bounce is
+3.7 LU louder than the hand bounce and `loud` (section 16) can only raise
+level, so the loudness solve could not reach its target from above; after
+loudness normalisation the rack is 5-9 dB too strong at 5-12.6 kHz and 4-6 dB
+short at 63-100 Hz. The Master has no level trim and no broad tone control.
+Both are measurements of the rack's wavs; the model that says a -4 dB shelf
+takes the rms spectrum error from 2.7 to 1.7 dB is a linear model of the
+stems, not a measurement of the engine.
+
+- **Decision.** Two parameters are appended after `loud` on the Master only
+  (state stays 3, `absent_value` 0, neither automatable, ids and indices
+  append-only): `trim` ("Level", dB, -12..+6, step 0.1, default 0) and `tilt`
+  ("Tilt", percent, -100..+100, step 1, default 0, negative = darker). 0 = the
+  stage is not run: Classic ignores both and Modern with either at 0 or
+  absent renders bit-identical to today.
+- **Chain**: core -> tonal -> paths -> glue -> `apply_level_match` ->
+  `apply_match` -> **Tone** -> **Trim** -> Loudness (section 16) ->
+  `apply_guard`. `level_match` and `match` measure before Tone and Trim, as
+  they do before Loudness, so neither gives back what the operator asked for;
+  the Ceiling stays last and holds the true-peak ceiling when on. With the
+  guard off, a Trim above 0 dB with `loud` 0 has no clip behind it: no
+  true-peak bound, and the acceptance report must say so.
+- **Tone**: a minimum-phase, zero-latency pair of matched biquads per
+  channel, as the tonal stage and the paths (section 11.3), not a
+  linear-phase FIR (latency to align every path to, kernel cost in the class
+  D budget, no audible gain for a broad move). Shape from the seed's
+  `tone_curve` data: a high shelf at 4.5 kHz, Q 0.707, 0.06 dB per percent
+  (+-6 dB), and a low-side bell at 80 Hz, Q 0.8, -0.015 dB per percent
+  (+1.5 dB at -100 %), linear in `tilt`, monotone, exactly 0 dB at 0. The low
+  side is a bell and not a low shelf so nothing is boosted under 60 Hz beyond
+  section 11.1's rails (Dense already carries +7.2 dB at 42 Hz); the response
+  at 40 Hz stays <= +1.0 dB at -100 %. A change is a 20 ms wet/dry fade
+  (the device of `loudness.cpp`). These are starting numbers for the
+  dsp-engineer to confirm, not a spec.
+- **Trim**: a gain, 20 ms ramp, the same on every channel, no latency, placed
+  before the clip so Loudness sees the trimmed signal. Separate from `loud`:
+  a signed `loud` was rejected (one knob for "clip less" and "attenuate", a
+  range change to an existing parameter is not append-only, and 0 would stop
+  meaning "stage off").
+- **CPU gate (ADR-0011 s.4)**: class D, p99.9 <= 400 us and max <= 800 us at
+  q128, 48 kHz stereo, `bench_native_finisher_paths` with the stages on over
+  the section 16 baseline. `gated` (not built, `tilt` ignored) until measured:
+  `tone_curve.cpu` carries the figures and `on` is refused unless both hold.
+  Unmeasured now.
+- **Who sets them**: no profile default (the HF excess is a property of the
+  rack's role balance; the level of the roles is a builder item and comes
+  first). The acceptance tool sets `tilt` once from the excess of the rack's
+  own bounce over the targets json at 4.5-14.5 kHz (level-normalised;
+  `g = clamp(-e/0.8, -6, 6) dB`, 0.8 an assumed mean response, checked on the
+  re-bounce; no second iteration), then solves integrated LUFS with at most
+  one of {`trim` (target below), `loud` (target above)} so the solution is
+  unique.
+- **What this does not prove.** Matching the target's loudness and its
+  4.5-14.5 kHz excess is a fit to one programme. "Within tolerance" is claimed
+  only when `sonora-analyze compare --check` passes on every measure (LUFS,
+  LRA, crest, crest400, correlation, side/mid, spectrum bands), a second
+  programme passes, and the owner has listened. Width, correlation and crest
+  are not moved by these controls.
+- Rejected: a signed `loud`; a low shelf below 120 Hz; a linear-phase FIR;
+  Tone before `level_match` (it would be partly undone); Tone default in
+  Dense (fits one mix); Master Learn (a per-target curve match, out of scope
+  here and refused today).
+- Stays inside "only AS Track Finisher and AS Finisher Master": yes. No
+  protocol version.
