@@ -27,7 +27,7 @@ accident. The tool refuses unless session.info's session_id equals the
 session_id in the .sonora file of SESSION_DIR (the engine reports no folder
 path; the id is what identifies the loaded session), and if that cannot be
 verified it refuses. It also refuses an insert that is not on the master
-(ins:master/N) or that has no `loud` param (a Track insert), and writes
+(ins:<main bus>/<slot>) or that has no `loud` param (a Track insert), and writes
 nothing then. The original `loud` is restored if the solve fails after a write. A `loud`
 absent from insert.get (stored overrides only) reads as the descriptor default
 0 %; the param shape ({key, value}) and the bounce file naming are G4 live checks.
@@ -56,6 +56,7 @@ LOUD_MIN, LOUD_MAX, LOUD_START = 0.0, 200.0, 100.0
 LUFS_TOL = 0.3       # LU, stop rule
 MAX_ITER = 4         # bounces, the warm-up not counted
 ASSUMED_SLOPE = 0.03  # LU per % until two points exist (plan 11d test 1: +1.5 LU at 100 %)
+MIN_CALL_GAP = 0.06  # s: under the engine's 20 tool calls a second
 FLAT_SLOPE = 1e-4     # LU per %: below this the curve gives no information
 CREST_TOL, LRA_TOL = 1.0, 1.0
 
@@ -173,20 +174,28 @@ class AgentClient:
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                   stderr=subprocess.DEVNULL, text=True, env=env)
         self.n = 0
-        self._rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                 "clientInfo": {"name": "rack-loud-solve", "version": "1"}})
-        self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
-        self.begin()
+        self.last_call = 0.0
+        try:
+            self._rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
+                                     "clientInfo": {"name": "rack-loud-solve", "version": "1"}})
+            self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+            self.begin()
+        except BaseException:
+            self.close()  # no orphaned sonora-agent-tools child
+            raise
 
     def begin(self):
         # Writes stage on an agent job's copy; without a job every tool is refused.
         self.call("agent.begin", {"intent": "rack-loud-solve: loud trials on the Master Finisher",
                                   "mode": "auto", "job": "general"})
 
+    def commit(self):
+        self.call("agent.commit", {"summary": "rack-loud-solve: loud"})
+
     def checkpoint(self):
         """Apply the staged writes to the live mix (bounce.mix plays the live
         mix, not the job's copy), then open the next job."""
-        self.call("agent.commit", {"summary": "rack-loud-solve: loud trial"})
+        self.commit()
         self.begin()
 
     def _send(self, msg):
@@ -207,6 +216,11 @@ class AgentClient:
                 return r.get("result") or {}
 
     def call(self, name, args=None):
+        # The engine allows 20 tool calls a second per job.
+        wait = MIN_CALL_GAP - (time.monotonic() - self.last_call)
+        if wait > 0:
+            time.sleep(wait)
+        self.last_call = time.monotonic()
         # The MCP tool name is the ssp id with '.' replaced by '_' (ssp README).
         r = self._rpc("tools/call", {"name": name.replace(".", "_"), "arguments": args or {}})
         text = "".join(c.get("text", "") for c in r.get("content", []))
@@ -253,6 +267,22 @@ def find_loud(insert):
     return None
 
 
+def is_master_bus(agent, strip):
+    """The Main bus is the one bus whose output is not another bus (the group
+    buses and the room return all feed it). Read from mixer.read, paged."""
+    if not strip.startswith("bus:"):
+        return False
+    offset = 0
+    while offset is not None:
+        page = agent.call("mixer.read", {"offset": offset})
+        data = page.get("data", page)
+        for item in data.get("items", []):
+            if item.get("id") == strip:
+                return not str(item.get("output", "")).startswith(("bus:", "trk:"))
+        offset = data.get("next_offset")
+    return False
+
+
 def verify(agent, folder, insert_id):
     """Refuse unless the engine holds SESSION_DIR's session and the insert is
     a master insert with a `loud` param. Returns the original loud."""
@@ -266,8 +296,9 @@ def verify(agent, folder, insert_id):
     ins = agent.call("insert.get", {"insert": insert_id})
     ins = ins.get("data", ins)  # the engine wraps the reply in {"ok", "data"}
     plugin_id = str((ins.get("plugin") or {}).get("id", ""))
-    on_bus = str(ins.get("strip", "")).startswith("bus:") and plugin_id.endswith(":finisher")
-    if not (insert_id.startswith("ins:master/") or on_bus):
+    on_master = (plugin_id.endswith(":finisher")
+                 and (insert_id.startswith("ins:master/") or is_master_bus(agent, str(ins.get("strip", "")))))
+    if not on_master:
         raise RackError("%s is not the Master Finisher (urn:sonora:native:finisher); refusing" % insert_id)
     loud = find_loud(ins)
     if loud is None:
@@ -349,7 +380,7 @@ def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("session")
     ap.add_argument("--endpoint", required=True, help="the engine's control socket; no default")
-    ap.add_argument("--master-insert", required=True, help="ins:master/N, the Master Finisher")
+    ap.add_argument("--master-insert", required=True, help="the Master Finisher insert id (ins:<main bus>/<slot>, e.g. ins:3764/0, or ins:master/N); refused on any other bus")
     ap.add_argument("--targets", default=os.path.join(HERE, "..", "brain", "research",
                                                       "2026-12-20-role-profiles-from-the-mix.json"))
     ap.add_argument("--target-key", default="full_mix.main.all")
@@ -373,10 +404,12 @@ def main(argv):
     if a.dry_run:
         print("transport: MCP stdio, SONORA_AGENT_TOKEN from the environment: " + " ".join(cmd))
         for step in ("session.info (session_id must equal %s's .sonora)" % a.session,
+                     "agent.begin (writes need a job), mixer.read (the insert must sit on the Main bus)",
                      "insert.get {insert: %s} (must have `loud`)" % a.master_insert,
                      "bounce.mix {mode: offline, file: wav, name: ...} (warm-up, discarded)",
-                     "per trial: insert.set_params {insert, params:[{id: loud, value}]}, bounce.mix, "
-                     "wait for Bounced Files/<name>_NN.wav, %s measure FILE" % a.analyze):
+                     "per trial: insert.set_params {insert, params:[{id: loud, value}]}, agent.commit + agent.begin, bounce.mix, "
+                     "wait for Bounced Files/<name>_NN.wav, %s measure FILE" % a.analyze,
+                     "end: insert.set_params (best or original), agent.commit"):
             print(step)
         print("target LUFS %.2f; start %.0f %%, %d bounces max, stop within %.1f LU" % (target, LOUD_START, MAX_ITER, LUFS_TOL))
         return 0
@@ -400,14 +433,17 @@ def main(argv):
         text, best = verdict(rows, reason, target, ref)
         if rows[-1]["loud"] != best["loud"]:
             set_loud(agent, a.master_insert, best["loud"], "rack-loud-solve: best measured")
+        agent.commit()  # the best value must reach the live mix, not stay staged
     except (RackError, OSError, ValueError, KeyError) as e:
         print("error: %s" % e, file=sys.stderr)
         if agent is not None and original is not None and wrote:
             try:
                 set_loud(agent, a.master_insert, original, "rack-loud-solve: restore")
+                agent.commit()
                 print("restored loud %.1f %%" % original, file=sys.stderr)
             except (RackError, OSError, ValueError) as e2:
-                print("could not restore loud %.1f %%: %s" % (original, e2), file=sys.stderr)
+                print("could not restore loud %.1f %%: %s (the live Master may hold the last trial)"
+                      % (original, e2), file=sys.stderr)
         return 1
     finally:
         if agent is not None:
