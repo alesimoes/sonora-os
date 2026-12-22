@@ -32,6 +32,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 DATA = os.path.join(HERE, "..", "plugins", "native", "finisher", "data")
 RULES = os.path.join(HERE, "rack-role-rules.json")
+GAINS = os.path.join(HERE, "rack-role-gain.json")
 
 FIN_TRACK = ("urn:sonora:native:finisher_track", "AS Track Finisher")
 FIN_MASTER = ("urn:sonora:native:finisher", "AS Finisher")
@@ -99,6 +100,28 @@ class Indexes:
         (absent file: none)."""
         path = os.path.join(self.data_dir, "roles_default.json")
         return load_json(path).get("aliases", {}) if os.path.exists(path) else {}
+
+
+def role_gain_table(path=GAINS):
+    """role -> (db, source), every value a proposal (rack-role-gain.json).
+    Derived rows are the plan's per-role level-re-mix target relative to the
+    lead vocal minus the rack's current relative level, rounded to 0.5 dB."""
+    t = load_json(path)
+    ref = t["derived"][t["reference_role"]]["plan_level_re_mix_lu"]
+    out = {}
+    for role, r in t["derived"].items():
+        db = (r["plan_level_re_mix_lu"] - ref) - r["rack_now_rel_vocal_lu"]
+        out[role] = (round(db * 2.0) / 2.0 + 0.0, r["source"])
+    for role, r in t["fixed"].items():
+        out[role] = (float(r["db"]), r["source"])
+    return out
+
+
+def describe_gains(table):
+    lines = ["role-level gain (PROPOSALS, plain gain-staging per role; not the hand mix's faders):"]
+    for role in sorted(table):
+        lines.append("  %-14s %+6.1f dB  <- %s" % (role, table[role][0], table[role][1]))
+    return lines
 
 
 def default_roles(names):
@@ -230,8 +253,9 @@ def strip_copy(t):
     return keep
 
 
-def assemble(doc, strips, roles, indexes, out_name, digest, gain_zero):
+def assemble(doc, strips, roles, indexes, out_name, digest, gain):
     ids = Ids(max(_all_ids(doc)))
+    gain_table = role_gain_table() if gain == "role-level" else {}
     master_role = indexes.master_role("dense")
     used_groups = sorted({GROUP_OF[roles[t["name"]]] for t in strips if roles[t["name"]] in GROUP_OF})
     main_id = ids.next()
@@ -263,8 +287,10 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain_zero):
     for t in strips:
         role = roles[t["name"]]
         c = strip_copy(t)
-        if gain_zero:
+        if gain == "zero":
             c["gain_db"] = 0.0
+        elif gain == "role-level":
+            c["gain_db"] = gain_table.get(role, (0.0, ""))[0]
         c["inserts"] = [finisher_insert(ids, FIN_TRACK, t["channels"] == 1, track_params(indexes.role(role)))]
         c["sends"] = [room_send(ids, sala_id, ROOM_SEND_DB[role])] if role in ROOM_SEND_DB else []
         c["output"] = group_bus.get(GROUP_OF.get(role), main_id)
@@ -276,7 +302,8 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain_zero):
     out = {k: v for k, v in doc.items() if k not in ("sources", "tracks", "buses", "groups", "folders",
                                                        "monitor_bus", "midi_sources", "left_takes")}
     out["name"] = out_name
-    out["session_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "sonora-rack:" + digest + ":" + json.dumps(roles, sort_keys=True)))
+    out["session_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "sonora-rack:" + digest + ":" + json.dumps(roles, sort_keys=True)
+                                                + (":" + gain if gain == "role-level" else "")))
     out["save_generation"] = 1
     out["monitor_bus"] = {k: v for k, v in doc["monitor_bus"].items() if k != "inserts"}
     out["sources"] = [sources[k] for k in sorted(sources)]
@@ -354,13 +381,15 @@ def build(args):
             validate_roles(roles, indexes)
             strips = [t for t in strips if roles[t["name"]] != "skip"]
             name = os.path.basename(os.path.normpath(args.out))
-            session = assemble(doc, strips, roles, indexes, name, digest, args.gain == "zero")
+            session = assemble(doc, strips, roles, indexes, name, digest, args.gain)
             validate_sources(session, zf, root)
             extract_kept(zf, root, session, scratch)
         try:
             copy_audio(session, os.path.join(scratch, root), args.out)
             payload = json.dumps(session, indent=2).encode("utf-8") + b"\n"
             write_new(os.path.join(args.out, name + ".sonora"), payload)
+            if args.gain == "role-level":
+                print("\n".join(describe_gains(role_gain_table())))
         except BaseException:
             remove_made(args.out, existed, keep)
             raise
@@ -419,8 +448,12 @@ def main(argv):
     ap.add_argument("--out")
     ap.add_argument("--check", metavar="SESSION")
     ap.add_argument("--data", default=DATA, help="finisher data dir with profiles_track/master.json")
-    ap.add_argument("--gain", choices=("zero", "keep-hand-fader"), default="zero",
-                    help="static fader: zero (the recipes and Learn set the level) or keep the backup's")
+    ap.add_argument("--gain", choices=("zero", "role-level", "keep-hand-fader"), default="zero",
+                    help="static strip fader: zero (default; the recipes and Learn set the level); "
+                         "role-level (opt-in: one proposed trim per role from the plan's level-re-mix "
+                         "targets, tools/rack-role-gain.json, printed after the build; plain gain-staging, "
+                         "not the hand mix's faders; G4 must be re-run with it and the Master loud stage "
+                         "before any claim); keep-hand-fader (A/B diagnostic: the backup's fader)")
     a = ap.parse_args(argv)
     try:
         if a.check:
