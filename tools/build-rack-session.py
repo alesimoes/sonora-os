@@ -381,12 +381,10 @@ def build(args):
     try:
         with zipfile.ZipFile(args.backup, "r") as zf:
             doc, root, digest = read_backup(zf)
-            if mixref:
-                mixref.add_extras(doc, zf, root)
+            mixref and mixref.add_extras(doc, zf, root)
             strips = kept_strips(doc)
             roles, generated = resolve_roles(strips, args.roles, indexes)
-            if mixref:
-                mixref.fill_roles(roles)
+            mixref and mixref.fill_roles(roles)
             if generated and args.roles:
                 os.makedirs(os.path.dirname(os.path.abspath(args.roles)), exist_ok=True)
                 write_new(args.roles, (json.dumps(roles, indent=2, sort_keys=True) + "\n").encode("utf-8"))
@@ -396,8 +394,7 @@ def build(args):
             name = os.path.basename(os.path.normpath(args.out))
             offset_db = gain_offset(args, strips, roles)
             session = assemble(doc, strips, roles, indexes, name, digest, args.gain, offset_db, measured)
-            if mixref:
-                mixref.apply(session, roles)
+            mixref and mixref.apply(session, roles)
             validate_sources(session, zf, root)
             extract_kept(zf, root, session, scratch)
         try:
