@@ -155,7 +155,7 @@ Reading:
   at 5-6.6 kHz), and the whole kick set (sub -6, lowmid / mid / pres / air +6). A rail value means the strip's
   measured tone is more than 6 dB from the role's target in that band; it does not say the mix needs that boost.
 
-### What A's chain does for the same roles  [measured from `uofend-oficial_bounce11_16h42.sonora`, 39 tracks, 22 buses]
+### What A's chain does for the same roles  [measured from the frozen session of the `_11` bounce, 39 tracks, 22 buses]
 
 No exciter or HF lift sits on the master path. Measured items, by what reaches the 4.5-14 kHz band:
 
