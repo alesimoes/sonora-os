@@ -253,8 +253,10 @@ int test_no_allocation_layouts_nonfinite() {
         m::ToneStage s;
         CHECK(s.prepare(curve_on(), kRate, ch));
         Planar x = sine(500.0, 0.5, 48000, kRate, ch);
-        for (std::size_t i = 100; i < 200; ++i) x[0][i] = std::numeric_limits<float>::quiet_NaN();
-        x[0][300] = std::numeric_limits<float>::infinity();
+        // In blocks 1 and 2, where the stage runs (block 0 asks 0: it does
+        // not touch the buffer at all, non-finite samples included).
+        for (std::size_t i = 300; i < 400; ++i) x[0][i] = std::numeric_limits<float>::quiet_NaN();
+        x[0][520] = std::numeric_limits<float>::infinity();
         std::vector<float> tilts;
         for (int b = 0; b < 188; ++b) tilts.push_back(b % 7 == 0 ? 0.0f : static_cast<float>((b * 37) % 201 - 100));
         tilts[50] = std::numeric_limits<float>::quiet_NaN();

@@ -69,7 +69,7 @@ int test_stage() {
     Planar y = x;
     run_in_place(s, y, {0.0f});
     for (std::size_t c = 0; c < 2; ++c) CHECK(std::memcmp(y[c].data(), x[c].data(), x[c].size() * 4) == 0);
-    x[0][3] = 0.0f;
+    x = sine(300.0, 0.5, 1.0);
     y = x;
     std::vector<float> trims(188, 0.0f);
     for (std::size_t b = 10; b < 40; ++b) trims[b] = b < 25 ? -12.0f : 6.0f;
