@@ -31,7 +31,7 @@ int failures = 0;
         }                                                                        \
     } while (0)
 
-void version() { CHECK(kProtocolVersion == 128); }
+void version() { CHECK(kProtocolVersion == 129); }
 
 FinisherStatus modern_status() {
     FinisherStatus s;

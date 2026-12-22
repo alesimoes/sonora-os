@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "ssp/1/proposed/latency.report.result.schema.json",
+  "title": "latency.report.result",
+  "description": "latency.report's answer (contracts/api/include/sonora/api/latency_report.h). Values are what the state block publishes (ADR-0012 section 7.3); strips are named by id and name as mixer.read names them.",
+  "type": "object",
+  "properties": {
+    "sample_rate": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "compensation_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "compensation_shortfall_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "master_latency_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+    "strips": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "kind": { "type": "string", "enum": ["track", "bus", "master"] },
+          "id": { "type": "string", "maxLength": 128 },
+          "name": { "type": "string", "maxLength": 512 },
+          "shortfall_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "inserts": {
+            "type": "array",
+            "maxItems": 10,
+            "items": {
+              "type": "object",
+              "properties": {
+                "slot": { "type": "integer", "minimum": 0, "maximum": 9 },
+                "plugin": { "type": "string", "maxLength": 512 },
+                "latency_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+                "bypassed": { "type": "boolean" }
+              },
+              "required": ["slot", "plugin", "latency_frames", "bypassed"],
+              "additionalProperties": false
+            }
+          }
+        },
+        "required": ["kind", "id", "name", "shortfall_frames", "inserts"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["sample_rate", "compensation_frames", "compensation_shortfall_frames",
+               "master_latency_frames", "strips"],
+  "additionalProperties": false
+}
