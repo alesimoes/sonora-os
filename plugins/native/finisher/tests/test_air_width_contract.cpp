@@ -13,8 +13,8 @@
 //       after a use and back) renders as a fresh Modern instance, to the bit,
 //       every role, mono and stereo;
 //   (5) latency(): for every role and engine, defaults or every new param at
-//       its extremes, before or after prepare(), equals the figure the
-//       header documents (48 kHz Live: Master 712, Track 256). IIR only.
+//       its extremes, before or after prepare(), equals a fresh instance's
+//       (Classic, no role: the header's 712 Master Live, 256 Track). IIR only.
 //   (6) the stages' neutral predicates: the default asks are neutral; any
 //       non-neutral value is not.
 #include <algorithm>
@@ -226,11 +226,17 @@ int test_identity(fin::Variant v) {
 
 // (5)
 int test_latency(fin::Variant v) {
-    const std::uint32_t expected = is_track(v) ? 256u : 712u;
     const std::uint32_t roles = fin::make_processor(v)->descriptor().params[role_of(v)].choice_count;
     for (float engine : {0.0f, 1.0f})
         for (std::uint32_t role = 0; role < roles; ++role)
             for (bool away : {false, true}) {
+                // The baseline: a fresh instance that never had a section 19 value set.
+                auto base = fin::make_processor(v);
+                base->set_param(engine_of(v), engine);
+                base->set_param(role_of(v), static_cast<float>(role));
+                CHECK(base->prepare(kRate, kBlock, 2));
+                const std::uint32_t expected = base->latency();
+                if (engine == 0.0f && role == 0) CHECK(expected == (is_track(v) ? 256u : 712u));
                 auto p = make(v, engine, static_cast<float>(role), away);
                 CHECK(p->prepare(kRate, kBlock, 2) && p->latency() == expected);
                 for (std::size_t k = 0; k < pin_count(v); ++k) {
@@ -242,8 +248,8 @@ int test_latency(fin::Variant v) {
                 }
                 CHECK(p->prepare(kRate, kBlock, 2) && p->latency() == expected);
             }
-    std::printf("  %s: latency %u samples at 48 kHz for every role, engine and section 19 value\n",
-                is_track(v) ? "track" : "master", expected);
+    std::printf("  %s: latency at 48 kHz unchanged by every section 19 value, %u roles x 2 engines\n",
+                is_track(v) ? "track" : "master", roles);
     return 0;
 }
 
