@@ -2,6 +2,7 @@
 """Per-role static gain of the rack session (tools/rack-role-gain.json) and
 the level-neutral offset; split out of build-rack-session.py, which re-exports
 these names."""
+import hashlib
 import json
 import math
 import os
@@ -66,3 +67,44 @@ def describe_gains(table, offset_db=0.0):
     for role in sorted(table):
         lines.append("  %-14s %+6.1f dB  <- %s" % (role, table[role][0] - offset_db, table[role][1]))
     return lines
+
+
+# The model's own fader range for a strip we write by hand; the engine's wider
+# -144..+24 is not a reason to accept a typo like -600.
+GAIN_MIN_DB, GAIN_MAX_DB = -60.0, 24.0
+
+
+class GainsError(Exception):
+    pass
+
+
+def validate_gains(gains, known_roles=None):
+    """role -> dB, every value finite and inside GAIN_MIN_DB..GAIN_MAX_DB, every
+    role one the builder knows (known_roles; None skips that check). Shared by
+    the builder (--gains-file) and tools/rack-role-levels.py (its output)."""
+    if not isinstance(gains, dict):
+        raise GainsError("gains_db must be an object role -> dB")
+    for role, v in gains.items():
+        if known_roles is not None and role not in known_roles:
+            raise GainsError("unknown role '%s' in the gains file" % role)
+        if isinstance(v, bool) or not isinstance(v, (int, float)) or not math.isfinite(v):
+            raise GainsError("gain for '%s' is not a finite number: %r" % (role, v))
+        if not GAIN_MIN_DB <= v <= GAIN_MAX_DB:
+            raise GainsError("gain for '%s' is %.2f dB, outside %.0f..%+.0f dB" % (role, v, GAIN_MIN_DB, GAIN_MAX_DB))
+    return {r: float(v) for r, v in gains.items()}
+
+
+def load_gains_file(path, known_roles=None):
+    """(gains_db, sha256 of the file bytes). Refuses a missing or malformed file."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+    except OSError as e:
+        raise GainsError("cannot read the gains file %s: %s" % (path, e.strerror or e))
+    try:
+        doc = json.loads(raw.decode("utf-8"))
+    except ValueError:
+        raise GainsError("the gains file %s is not JSON" % path)
+    if not isinstance(doc, dict) or doc.get("schema") != 1 or "gains_db" not in doc:
+        raise GainsError("the gains file %s is not {schema: 1, gains_db: {...}}" % path)
+    return validate_gains(doc["gains_db"], known_roles), hashlib.sha256(raw).hexdigest()

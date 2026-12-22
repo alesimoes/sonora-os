@@ -70,12 +70,14 @@ def roles_in(path):
         return sorted({r for r in json.load(f).values() if r and r != "skip"})
 
 
-def commands(session, reference, roles):
+def commands(session, reference, roles, roles_path=None):
     q = shlex.quote
     s = session.rstrip("/")
     cmds = ["tools/build-rack-session.py --check " + q(s),
             "# Learn: sonora-analyze finisher-learn, then insert.set_params per insert (MCP tool of sonora-agent-tools)",
             "# bounce: bounce.mix (MCP tool of sonora-agent-tools); the engine writes SESSION/Bounced Files/<name>.wav; copy it to " + q(s + "/rack.wav"),
+            "tools/rack-role-levels.py %s --endpoint ENGINE_SOCKET --roles %s --out %s   # per-role level balance, after Learn, before the loud solve"
+            % (q(s), q(roles_path or "ROLES.json"), q(s + "/role-gains.json")),
             "tools/rack-loud-solve.py %s --endpoint ENGINE_SOCKET --master-insert ins:master/N" % q(s)]
     for r in roles:
         cmds.append("# stem for %s: render.subset / render.solo (MCP tool of sonora-agent-tools) -> %s"
@@ -97,6 +99,8 @@ def skeleton(session, reference, cmds):
         "## Commands", "", "```", *cmds, "```", "",
         "## Measures (layer 1, `sonora-analyze compare`)", "",
         "| Measure | Tolerance | Result |", "|---|---|---|", rows, "",
+        "## Level balance (tools/rack-role-levels.py)", "",
+        "Not run. Within +-1 LU per role is the criterion of that step, not the final tolerance table.", "",
         "## Simplification", "", "Output of `tools/build-rack-session.py --check`:", "", "```", "```", "",
         "## Manual touches", "", "None recorded.", "",
         "## Owner listening", "", "Requested with the bounce path.", ""])
@@ -203,7 +207,7 @@ def main(argv):
     a = ap.parse_args(argv)
     if a.check:
         return session_gate(a.session)
-    cmds = commands(a.session, a.reference, roles_in(a.roles))
+    cmds = commands(a.session, a.reference, roles_in(a.roles), a.roles)
     print("\n".join(cmds))
     if a.write_report:
         if a.compare:

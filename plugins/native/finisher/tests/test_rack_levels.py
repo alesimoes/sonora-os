@@ -1,0 +1,201 @@
+# SPDX-License-Identifier: GPL-3.0-or-later
+"""tools/rack_levels.py (plan finisher.role_rack 11f): the pure loop on a fake
+world, no engine and no sonora-analyze. Usage: test_rack_levels.py RACK_LEVELS_PY"""
+import importlib.util
+import json
+import math
+import os
+import sys
+
+tool = os.path.abspath(sys.argv[1])
+sys.path.insert(0, os.path.dirname(tool))
+spec = importlib.util.spec_from_file_location("rack_levels", tool)
+rl = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(rl)
+
+
+def check(cond, what):
+    if not cond:
+        print("FAIL: " + what)
+        sys.exit(1)
+
+
+def near(a, b, tol=0.05):
+    return abs(a - b) <= tol
+
+
+def fake_targets(**lu):
+    return {"schema": 1, "roles": {r: {"lu": v, "main_lu": v, "tolerance_lu": 1.0} for r, v in lu.items()}}
+
+
+class World:
+    """Stem level = power sum of its strips (raw level + fader); the mix is the
+    power sum of every strip; `slope` < 1 is a compressive Master (domain main).
+    `fixed_mix` freezes the mix level for the clamp test."""
+
+    def __init__(self, raw, roles, slope=1.0, fixed_mix=None):
+        self.raw, self.roles, self.slope, self.fixed_mix = raw, roles, slope, fixed_mix
+        self.faders = {s: 0.0 for s in raw}
+        self.renders, self.writes = [], []
+
+    def level(self, strips):
+        p = sum(10 ** ((self.raw[s] + self.slope * self.faders[s]) / 10) for s in strips)
+        return 10 * math.log10(p)
+
+    def env(self, mix_strips=None):
+        def render(strips, a, b):
+            self.renders.append((tuple(strips), a, b))
+            return ("mix",) if set(strips) == set(self.raw) else tuple(strips)
+
+        def measure(token):
+            if token == ("mix",) and self.fixed_mix is not None:
+                return self.fixed_mix
+            return self.level(list(self.raw) if token == ("mix",) else token)
+
+        def write(values, why):
+            self.writes.append((dict(values), why))
+            self.faders.update(values)
+        return rl.Env(render, measure, lambda: dict(self.faders), write, list(self.raw))
+
+
+def groups_of(w):
+    g = {}
+    for s, r in w.roles.items():
+        g.setdefault(r, []).append(s)
+    return g
+
+
+TARGETS = fake_targets(snare=-6.0, kick=-9.0, bass=-8.0, keys=-7.0)
+
+
+def world(**kw):
+    raw = {"s1": -30.0, "s2": -31.0, "s3": -29.0, "k1": -20.0, "b1": -22.0, "e1": -26.0, "h1": -35.0}
+    roles = {"s1": "snare", "s2": "snare", "s3": "snare", "k1": "kick", "b1": "bass", "e1": "keys", "h1": "hats"}
+    return World(raw, roles, **kw)
+
+
+# 1. Convergence: after pass 1 every role sits at target plus the common error; pass 2 offsets are 0.
+w = world()
+res = rl.solve(w.env(), groups_of(w), TARGETS, passes=2)
+p1, p2 = w.writes[0][0], w.writes[1][0]
+check(all(near(p2[s], p1[s]) for s in p1), "pass 2 offsets are 0 in the linear model: %r %r" % (p1, p2))
+check(all(near(x["residual"], res.big_m) for x in res.rows), "every role at target + M: %r M=%.2f" % (res.rows, res.big_m))
+check(all(near(x["spread"], 0.0) for x in res.rows), "spread 0 after the passes")
+check(res.rounds == 3, "three render rounds, not more: %d" % res.rounds)
+check(len(w.renders) == 3 * (1 + 4), "mix + 4 role stems per round (hats skipped): %d" % len(w.renders))
+
+# 1b. A model whose targets add up to a louder mix reports M and does not run away over 5 forced passes.
+m_targets = fake_targets(snare=-7.3, kick=-7.3, bass=-7.3)
+w = World({"a": -20.0, "b": -22.0, "c": -25.0}, {"a": "snare", "b": "kick", "c": "bass"})
+res = rl.solve(w.env(), groups_of(w), m_targets, passes=5)
+check(near(res.big_m, 2.5, 0.1), "M reported: %.2f" % res.big_m)
+pass_batches = [b for b, why in w.writes if "pass" in why]
+check(len(pass_batches) == 5 and all(near(pass_batches[4][s], pass_batches[1][s], 0.1) for s in pass_batches[1]),
+      "faders stop moving after pass 2 (no run away): %r" % pass_batches)
+check(not res.ok, "|M| 2.5 > 1: not within")
+
+# 2. Reachability: +8 needs no shift and no clamp; +30 is held at +24, flagged, residual listed, later passes keep it.
+w = World({"a": -20.0, "b": -30.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0)
+t = fake_targets(snare=0.0, kick=-2.0)  # a: m=0 -> 0, needs 0; b: m=-10 -> -2, needs +8
+res = rl.solve(w.env(), groups_of(w), t)
+check(near(w.faders["b"], 8.0, 0.01) and not [x for x in res.rows if x["role"] == "kick"][0]["clamped"], "+8 reached, no clamp")
+w = World({"a": -20.0, "b": -60.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0)
+res = rl.solve(w.env(), groups_of(w), fake_targets(snare=0.0, kick=-10.0))  # b needs +30 -> held at +24
+kick = [x for x in res.rows if x["role"] == "kick"][0]
+check(w.faders["b"] == 24.0 and kick["clamped"] and res.clamped == ["kick"] and not res.ok, "held at the limit: %r" % kick)
+check(near(kick["residual"], -6.0, 0.01), "residual listed: %.2f" % kick["residual"])
+check(all(b.get("b", 24.0) == 24.0 for b, _ in w.writes[1:]), "a later pass does not move it")
+used, reduced = rl.constant_shift({"x": 23.0, "y": 0.0}, 3.0)
+check(used == 1.0 and reduced, "the constant is cut for everyone by the excess: %r" % ((used, reduced),))
+used, reduced = rl.constant_shift({"x": -59.0, "y": 0.0}, -3.0)
+check(used == -1.0 and reduced, "and from below")
+
+# 3. A silent stem, or a role with a target and no strips: refused, names the role, no strip fader written.
+w = World({"a": -20.0, "b": -90.0}, {"a": "snare", "b": "kick"})
+try:
+    rl.solve(w.env(), groups_of(w), fake_targets(snare=-5.0, kick=-10.0))
+    check(False, "silent stem must refuse")
+except rl.LevelsError as e:
+    check("kick" in str(e) and not w.writes, "silent stem named, nothing written: %s" % e)
+w = world()
+g = groups_of(w)
+g["kick"] = []
+try:
+    rl.solve(w.env(), g, TARGETS)
+    check(False, "empty role must refuse")
+except rl.LevelsError as e:
+    check("kick" in str(e) and not w.writes, "empty role named, nothing written: %s" % e)
+
+# 4/5. hats has no target: skipped, listed, offset 0; the three snare strips move by the same dB, one value per role.
+w = world()
+res = rl.solve(w.env(), groups_of(w), TARGETS)
+check(res.skipped == ["hats"] and "hats" not in [x["role"] for x in res.rows], "hats skipped and listed")
+snare = [x for x in res.rows if x["role"] == "snare"][0]
+check(len(snare["strips"]) == 3 and any(set(r[0]) == {"s1", "s2", "s3"} for r in w.renders), "the stem carries all three snare strips")
+d = {s: w.faders[s] for s in ("s1", "s2", "s3")}
+check(near(d["s1"] - d["s2"], 0.0, 0.011) and near(d["s2"] - d["s3"], 0.0, 0.011), "same dB for the three strips: %r" % d)
+check(set(res.gains_db) == {"snare", "kick", "bass", "keys", "hats"}, "one value per role, hats included: %r" % res.gains_db)
+check(near(res.gains_db["snare"], d["s1"], 0.011), "the role value is the strips' fader")
+check(near(w.faders["h1"] - 0.0, res.c, 0.011), "the unscored strip only gets the constant")
+
+# 6. Idempotence: a run on a session already at the solution writes the same faders and offsets 0.
+w2 = world()
+w2.faders.update(w.faders)
+res2 = rl.solve(w2.env(), groups_of(w2), TARGETS, prev={"l_mix0": res.l_mix0, "c": res.c_total})
+check(all(near(w2.faders[s], w.faders[s], 0.1) for s in w.faders), "same faders: %r vs %r" % (w2.faders, w.faders))
+check(all(near(x["offset"], 0.0, 0.1) for x in res2.rows), "offsets 0: %r" % [x["offset"] for x in res2.rows])
+
+# 7/12. Level-neutral constant referenced to the first l_mix0: the final mix is l_mix0 within 0.05, over 3 runs, with no drift.
+w = world()
+start = w.level(list(w.raw))
+res = rl.solve(w.env(), groups_of(w), TARGETS)
+check(near(res.l_mix0, start, 0.001), "l_mix0 is the level before any write")
+check(near(w.level(list(w.raw)), start, 0.05), "final mix within 0.05 dB of l_mix0: %.3f vs %.3f" % (w.level(list(w.raw)), start))
+check(near(res.l_mix_final, start, 0.05) and not res.l_mix_measured, "the report's L_mix_final is the linear prediction")
+check("level-neutral" in w.writes[-1][1] and w.writes[-1][1] != w.writes[1][1], "the constant is the last committed batch")
+prev = {"l_mix0": res.l_mix0, "c": res.c_total}
+for n in range(3):
+    r = rl.solve(w.env(), groups_of(w), TARGETS, prev=prev)
+    check(near(r.l_mix0, start, 0.001) and near(w.level(list(w.raw)), start, 0.05), "run %d keeps the original l_mix0: %.3f" % (n, w.level(list(w.raw))))
+    prev = {"l_mix0": r.l_mix0, "c": r.c_total}
+f = rl.gains_file(r, "sha")
+check(f["l_mix0"] == round(start, 3) and f["c"] == r.c_total and f["schema"] == 1 and f["gains_db"] == r.gains_db,
+      "the gains file carries l_mix0 and c: %r" % f)
+w = world()
+rl.solve(w.env(), groups_of(w), TARGETS)
+n_plain = len(w.renders)
+w = world()
+res = rl.solve(w.env(), groups_of(w), TARGETS, confirm_level=True)
+check(len(w.renders) == n_plain + 1 and res.l_mix_measured and near(res.l_mix_final, start, 0.05), "--confirm-level adds one mix render")
+
+# 9. A compressive Master: the no-Main loop converges (the world is linear there); domain main reports a floor, never 0.
+w = world(slope=0.7)
+res = rl.solve(w.env(), groups_of(w), TARGETS, domain="main")
+txt = rl.report(res)
+check(res.floor > 0.01 and "never claimed 0" in txt, "domain main reports a spread floor: %.3f" % res.floor)
+check("not the final tolerance table" in txt and "within tolerance" not in txt, "the report never claims the rack is within tolerance")
+
+# Targets file: every row equals the research JSON at its own json_path; the rule of decision 4.
+tfile = rl.load_targets()
+research = json.load(open(os.path.join(os.path.dirname(tool), "..", "brain", "research",
+                                       "2026-12-20-role-profiles-from-the-mix.json")))
+
+
+def at(path):
+    node = research
+    for part in path.split("."):
+        node = node[part]
+    return node
+
+
+for role, row in tfile["roles"].items():
+    check(row["lu"] == at(row["json_path"]) and row["json_path"].endswith(".all.level_re_mix_nomain_lu"),
+          "%s lu matches %s" % (role, row["json_path"]))
+    check(row["main_lu"] == at(row["main_json_path"]) and row["main_json_path"].endswith(".all.level_re_mix_main_lu"),
+          "%s main_lu matches" % role)
+want = {"snare": -5.1, "kick": -12.5, "overheads": -11.4, "bass": -11.1, "guitar_base": -6.3, "guitar_riff": -4.0,
+        "guitar_lead": -5.1, "guitar_clean": -16.1, "vocal_lead": -2.2, "vocal_backs": -18.8, "keys": -3.2}
+check({r: v["lu"] for r, v in tfile["roles"].items()} == want, "the 0b rows of the plan, window 'all'")
+check(tfile["window_s"] == [115, 170] and not {"toms", "hats", "vocal_texture"} & set(tfile["roles"]), "window and unscored roles")
+check(rl.target_of(tfile, "snare", "main") == -6.5 and rl.target_of(tfile, "hats", "nomain") is None, "target_of")
+print("ok")

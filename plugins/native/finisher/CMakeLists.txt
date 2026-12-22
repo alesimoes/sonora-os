@@ -330,6 +330,22 @@ else()
   set_tests_properties(native_finisher_rack_loud_solve PROPERTIES DISABLED TRUE)
 endif()
 
+# tools/rack_levels.py (plan 11f): the closed-loop per-role level balance on a
+# fake world; tools/rack-role-levels.py and its engine side on a fake engine.
+if(Python3_Interpreter_FOUND)
+  add_test(NAME native_finisher_rack_levels
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rack_levels.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/rack_levels.py)
+  add_test(NAME native_finisher_rack_levels_cli
+           COMMAND ${Python3_EXECUTABLE} -I ${CMAKE_CURRENT_SOURCE_DIR}/tests/test_rack_levels_cli.py
+                   ${CMAKE_CURRENT_SOURCE_DIR}/../../../tools/rack-role-levels.py)
+else()
+  foreach(_t native_finisher_rack_levels native_finisher_rack_levels_cli)
+    add_test(NAME ${_t} COMMAND ${CMAKE_COMMAND} -E true)
+    set_tests_properties(${_t} PROPERTIES DISABLED TRUE)
+  endforeach()
+endif()
+
 # The paths' CPU per kind (ADR-0011 3.5), a tool like the core's bench.
 add_executable(bench_native_finisher_paths tests/bench_paths.cpp)
 target_include_directories(bench_native_finisher_paths PRIVATE ${_finisher_test_includes})

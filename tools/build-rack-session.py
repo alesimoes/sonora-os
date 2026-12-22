@@ -31,10 +31,11 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # -I drops the script dir; rack_gain.py lives beside this tool
-from rack_gain import (GAINS, describe_gains, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
+from rack_gain import (GAINS, GainsError, describe_gains, load_gains_file, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
                        role_raw_levels)
 DATA = os.path.join(HERE, "..", "plugins", "native", "finisher", "data")
 RULES = os.path.join(HERE, "rack-role-rules.json")
+MARKER = "rack-"
 
 FIN_TRACK = ("urn:sonora:native:finisher_track", "AS Track Finisher")
 FIN_MASTER = ("urn:sonora:native:finisher", "AS Finisher")
@@ -86,6 +87,9 @@ class Indexes:
 
     def master_profile(self, name):
         return choice_index(self.master, name)
+
+    def role_ids(self):
+        return {p["id"][len("role_"):] for p in load_json(self.track)["profiles"] if p["id"].startswith("role_")}
 
     def master_role(self, name):
         """The Master's `role` choice (0 = None): 1 + the position among the
@@ -233,7 +237,7 @@ def strip_copy(t):
     return keep
 
 
-def assemble(doc, strips, roles, indexes, out_name, digest, gain, offset_db=0.0):
+def assemble(doc, strips, roles, indexes, out_name, digest, gain, offset_db=0.0, measured=None):
     ids = Ids(max(_all_ids(doc)))
     gain_table = role_gain_table() if gain == "role-level" else {}
     master_role = indexes.master_role("dense")
@@ -271,6 +275,8 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain, offset_db=0.0)
             c["gain_db"] = 0.0
         elif gain == "role-level":
             c["gain_db"] = round(gain_table.get(role, (0.0, ""))[0] - offset_db, 1) + 0.0
+        elif gain == "measured":
+            c["gain_db"] = round(measured[0].get(role, 0.0), 1) + 0.0
         c["inserts"] = [finisher_insert(ids, FIN_TRACK, t["channels"] == 1, track_params(indexes.role(role)))]
         c["sends"] = [room_send(ids, sala_id, ROOM_SEND_DB[role])] if role in ROOM_SEND_DB else []
         c["output"] = group_bus.get(GROUP_OF.get(role), main_id)
@@ -281,9 +287,12 @@ def assemble(doc, strips, roles, indexes, out_name, digest, gain, offset_db=0.0)
                     sources[s["id"]] = by_id[s["id"]]
     out = {k: v for k, v in doc.items() if k not in ("sources", "tracks", "buses", "groups", "folders",
                                                        "monitor_bus", "midi_sources", "left_takes")}
-    out["name"] = out_name
+    # tools/rack-role-levels.py refuses a session without this prefix: it
+    # commits a Main bypass, which must never land on a real session by accident.
+    out["name"] = out_name if out_name.startswith(MARKER) else MARKER + out_name
+    suffix = ":%s:%.1f" % (gain, offset_db) if gain == "role-level" else (":measured:" + measured[1] if gain == "measured" else "")
     out["session_id"] = str(uuid.uuid5(uuid.NAMESPACE_URL, "sonora-rack:" + digest + ":" + json.dumps(roles, sort_keys=True)
-                                                + (":%s:%.1f" % (gain, offset_db) if gain == "role-level" else "")))
+                                                + suffix))
     out["save_generation"] = 1
     out["monitor_bus"] = {k: v for k, v in doc["monitor_bus"].items() if k != "inserts"}
     out["sources"] = [sources[k] for k in sorted(sources)]
@@ -353,8 +362,26 @@ def gain_offset(args, strips, roles):
     return level_neutral_offset_db([roles[t["name"]] for t in strips], role_gain_table(), role_raw_levels())
 
 
+def measured_gains(args, indexes):
+    """(gains_db, sha) for --gain measured, None otherwise; refuses the flag
+    combinations that would silently ignore a file or an offset."""
+    if args.gain != "measured":
+        if args.gains_file:
+            raise RackError("--gains-file needs --gain measured")
+        return None
+    if not args.gains_file:
+        raise RackError("--gain measured needs --gains-file (the output of tools/rack-role-levels.py)")
+    if args.gain_offset_db is not None:
+        raise RackError("--gain-offset-db is for role-level; a measured file already carries its constant")
+    try:
+        return load_gains_file(args.gains_file, indexes.role_ids())
+    except GainsError as e:
+        raise RackError(str(e))
+
+
 def build(args):
     indexes = Indexes(args.data)
+    measured = measured_gains(args, indexes)
     refuse_existing(args.out, args.roles)
     scratch = tempfile.mkdtemp(prefix="rack-scratch-")
     existed = os.path.isdir(args.out)
@@ -372,7 +399,7 @@ def build(args):
             strips = [t for t in strips if roles[t["name"]] != "skip"]
             name = os.path.basename(os.path.normpath(args.out))
             offset_db = gain_offset(args, strips, roles)
-            session = assemble(doc, strips, roles, indexes, name, digest, args.gain, offset_db)
+            session = assemble(doc, strips, roles, indexes, name, digest, args.gain, offset_db, measured)
             validate_sources(session, zf, root)
             extract_kept(zf, root, session, scratch)
         try:
@@ -439,14 +466,17 @@ def main(argv):
     ap.add_argument("--out")
     ap.add_argument("--check", metavar="SESSION")
     ap.add_argument("--data", default=DATA, help="finisher data dir with profiles_track/master.json")
-    ap.add_argument("--gain", choices=("zero", "role-level", "keep-hand-fader"), default="zero",
+    ap.add_argument("--gain", choices=("zero", "role-level", "keep-hand-fader", "measured"), default="zero",
                     help="static strip fader: zero (default; the recipes and Learn set the level); "
                          "role-level (opt-in: one proposed trim per role from the plan's level-re-mix "
                          "targets, tools/rack-role-gain.json, printed after the build; plain gain-staging, "
                          "not the hand mix's faders; G4 must be re-run with it and the Master loud stage "
                          "before any claim); keep-hand-fader (A/B diagnostic: the backup's fader). "
                          "role-level is level-neutral: a constant is subtracted from every gain so the "
-                         "mix keeps the zero-gain mix's level (see --gain-offset-db)")
+                         "mix keeps the zero-gain mix's level (see --gain-offset-db); "
+                         "measured (the gains file of tools/rack-role-levels.py, needs --gains-file; "
+                         "re-run Learn after building: a rebuilt session has no learn_* bias)")
+    ap.add_argument("--gains-file", metavar="FILE", help="measured only: {schema: 1, gains_db: {role: dB}, ...}")
     ap.add_argument("--gain-offset-db", type=float, default=None, metavar="DB",
                     help="role-level only: dB SUBTRACTED from every role gain. Default: derived from the data, "
                          "off = 10 log10(sum P_i 10^(g_i/10) / sum P_i) over the strips, P_i = 10^(L_role/10), "
