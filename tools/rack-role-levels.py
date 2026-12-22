@@ -21,6 +21,13 @@ refuses while a Main insert is bypassed (--main-was-bypassed overrides). Faders 
 written absolute through strip.set and stay: this is the balance, not a trial.
 The tool refuses any session whose name does not start with `rack-`.
 
+There is no informational Main-active table: a role stem rendered alone through
+the Main measures how the Main reacts to a stem alone (onset artifacts), not the
+stem inside the mix; --domain main scores against the main_lu targets instead.
+
+Before any fader write a role whose stem over its own window is bleed (< -50 LUFS)
+or more than 30 LU from its target is refused, naming the role and window.
+
 Exit codes: 0 every scored role within +-1 LU and |M| <= 1; 1 error or refusal;
 2 usage; 3 not within (table printed, gains file written, strips committed).
 """
@@ -174,15 +181,6 @@ def left_on_report(run, ids, why):
     return "\n".join(lines)
 
 
-def main_active_levels(run, listing, groups, result, targets):
-    """Informational render with the Master active (not scored)."""
-    env = run.env(listing)
-    scored = {x["role"]: x["strips"] for x in result.rows}
-    windows = {x["role"]: x["window"] for x in result.rows}
-    _l_mix, levels = core.measure_round(env, scored, result.window, windows)
-    return core.info_table(result.rows, levels, targets)
-
-
 def execute(run, sid, targets, prev):
     """Returns (exit code, result, text, listing, groups); the restore has run."""
     result = listing = groups = err = None
@@ -214,13 +212,8 @@ def execute(run, sid, targets, prev):
     return 0, result, "", listing, groups
 
 
-def finish(run, a, targets, result, listing, groups):
+def finish(a, result):
     text = core.report(result)
-    if a.domain == "nomain":
-        try:
-            text += "\n\n" + main_active_levels(run, listing, groups, result, targets)
-        except (core.LevelsError, eng.EngineError, run.ls.RackError, OSError) as e:
-            text += "\n\nthe informational Main-active render failed: %s" % e
     write_new(a.out, core.gains_file(result, core.targets_sha()))
     print(text)
     print("gains file: %s (build with --gain measured --gains-file; re-run Learn after a rebuild)" % a.out)
@@ -272,7 +265,7 @@ def main(argv, client_class=None, measure=None, sleep=time.sleep):
     run = Run(a, agent, ls, measure, sleep)
     try:
         code, result, _t, listing, groups = execute(run, sid, targets, prev)
-        return finish(run, a, targets, result, listing, groups) if code == 0 else code
+        return finish(a, result) if code == 0 else code
     finally:
         agent.close()
 

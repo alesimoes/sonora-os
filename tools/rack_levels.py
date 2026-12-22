@@ -16,7 +16,7 @@ by D per pass. Pass 2 corrects only the spread around M.
 Clocks: the research targets are on the BOUNCE clock; the bounce starts
 `clock_offset_s` into the session, so every window sent to render.subset is
 bounce time + that offset (session time). A role whose group is silent over the
-default window (a vocal that sings in one section) carries its own window in the
+default window (a vocal with long gaps) carries its own window in the
 targets file; its stem and the mix are both measured over it.
 """
 import hashlib
@@ -29,6 +29,8 @@ from rack_gain import GAIN_MAX_DB, GAIN_MIN_DB
 
 TARGETS = os.path.join(os.path.dirname(os.path.abspath(__file__)), "rack-role-level-targets.json")
 SILENT_LUFS = -70.0   # BS.1770 absolute gate: a stem below this has nothing to measure
+BLEED_LUFS = -50.0    # a role stem this quiet over its window is bleed or an onset, not a level to chase
+MAX_BASELINE_LU = 30.0  # a baseline this far from the target is a wrong window, not a fader to set
 TOL_LU = 1.0          # criterion of THIS step (not the final tolerance table)
 ROUND_DB = 2
 
@@ -119,10 +121,11 @@ def measure_level(env, strips, window, what):
     return float(lufs)
 
 
-def measure_round(env, groups, window, windows=None):
+def measure_round(env, groups, window, windows=None, absolute=None):
     """(L_mix over `window`, {role: level re mix}) for one set of faders. A role
     in `windows` is measured over its own window against the mix over that same
-    window; each distinct window's mix is rendered once."""
+    window; each distinct window's mix is rendered once. `absolute`, when given,
+    is filled with each role's stem LUFS (the pre-write guard reads it)."""
     windows = windows or {}
     mixes = {}
 
@@ -134,8 +137,25 @@ def measure_round(env, groups, window, windows=None):
     rel = {}
     for r in sorted(groups):
         w = tuple(windows.get(r, window))
-        rel[r] = measure_level(env, groups[r], w, "stem of '%s'" % r) - mix_over(w)
+        stem = measure_level(env, groups[r], w, "stem of '%s'" % r)
+        if absolute is not None:
+            absolute[r] = stem
+        rel[r] = stem - mix_over(w)
     return l_mix, rel
+
+
+def check_baseline(absolute, levels, targets, windows, domain):
+    """Refuse before any fader write when a role's baseline stem over its own
+    window is bleed (< BLEED_LUFS) or needs more than MAX_BASELINE_LU to reach
+    its target: the window holds no real signal of that role (11f.4: a stretch
+    where the vocal is silent made the loop chase an onset by +11.6 dB)."""
+    for r in sorted(levels):
+        need = target_of(targets, r, domain) - levels[r]
+        if absolute[r] < BLEED_LUFS or abs(need) > MAX_BASELINE_LU:
+            raise LevelsError("role '%s': its stem over %s s (session time) is %.1f LUFS and %+.1f LU from its target; the "
+                              "window holds bleed or an onset, not the role: give the role a window where it plays "
+                              "(window_bounce_s in the targets file); nothing was written"
+                              % (r, fmt_window(windows.get(r, ())), absolute[r], need))
 
 
 def stem_strips(groups, targets, role):
@@ -240,7 +260,9 @@ def solve(env, groups, targets, domain="nomain", window=None, prev=None, passes=
     missing = sorted(s for r in scored for s in scored[r] if s not in faders0)
     if missing:
         raise LevelsError("strip(s) %s of the roles file are not in the session" % ", ".join(missing))
-    l_mix, levels = measure_round(env, scored, window, windows)
+    absolute = {}
+    l_mix, levels = measure_round(env, scored, window, windows, absolute)
+    check_baseline(absolute, levels, targets, {r: windows.get(r, window) for r in scored}, domain)
     rounds = 1
     l_mix0 = float(prev["l_mix0"]) if prev else l_mix
     faders, held = dict(faders0), set()
@@ -313,17 +335,6 @@ def table(result):
         out.append("%-15s %6d  %+6.1f  %+8.2f  %+8.2f  %+6.2f  %+6.2f  %+6.2f  %-7s  %s"
                    % (x["role"], len(x["strips"]), x["target"], x["measured"], x["residual"], x["spread"],
                       x["offset"], x["fader"], "CLAMPED" if x["clamped"] else "no", fmt_window(x["window"])))
-    return "\n".join(out)
-
-
-def info_table(rows, main_levels, targets):
-    """Informational render with the Master active: level re mix (already
-    against the mix over each role's window) against the main_lu targets. Not scored."""
-    out = ["with the Master active (informational, not scored):", "role            main_lu  measured  delta"]
-    for r in sorted(main_levels):
-        want = target_of(targets, r, "main")
-        m = main_levels[r]
-        out.append("%-15s %+7.1f  %+8.2f  %+5.2f" % (r, want, m, m - want))
     return "\n".join(out)
 
 
