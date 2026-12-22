@@ -1,0 +1,22 @@
+{
+  "comment": "Proposed static gain trim per role for tools/build-rack-session.py --gain role-level (opt-in; the default stays zero). EVERY value is a PROPOSAL for the acceptance run, plain gain-staging, not a copy of any hand-made fader. Derived rows: db = round_to_0.5((plan_level_re_mix_lu - vocal_lead_level_re_mix_lu) - rack_now_rel_vocal_lu), where plan_level_re_mix_lu is the per-role 'Level re mix' column of planning/plans/finisher.role_rack.md (role level re the full mix, LU) and rack_now_rel_vocal_lu is the rack session's current level relative to the lead vocal with zero faders (brain/research/2026-12-21-rack-vs-handmix-gap.md section 5.1, gated LUFS of the largest raw source per strip, approximate). Fixed rows have no plan target: 'db' is the research note's section 5.2 estimate and is graded only by measuring. A role with no row gets 0.",
+  "reference_role": "vocal_lead",
+  "derived": {
+    "vocal_lead":   {"plan_level_re_mix_lu": -3.0,  "rack_now_rel_vocal_lu": 0.0,   "source": "plan row vocal_lead (reference)"},
+    "snare":        {"plan_level_re_mix_lu": -5.1,  "rack_now_rel_vocal_lu": -10.1, "source": "plan row snare"},
+    "kick":         {"plan_level_re_mix_lu": -12.5, "rack_now_rel_vocal_lu": -4.1,  "source": "plan row kick"},
+    "overheads":    {"plan_level_re_mix_lu": -11.4, "rack_now_rel_vocal_lu": -5.8,  "source": "plan row overheads"},
+    "bass":         {"plan_level_re_mix_lu": -11.1, "rack_now_rel_vocal_lu": -7.3,  "source": "plan row bass"},
+    "guitar_riff":  {"plan_level_re_mix_lu": -4.0,  "rack_now_rel_vocal_lu": -4.8,  "source": "plan row guitar_double (riffs)"},
+    "guitar_lead":  {"plan_level_re_mix_lu": -4.7,  "rack_now_rel_vocal_lu": -8.3,  "source": "plan row guitar_lead (solo)"},
+    "guitar_clean": {"plan_level_re_mix_lu": -16.1, "rack_now_rel_vocal_lu": -9.9,  "source": "plan row guitar_clean (finished only, not graded)"},
+    "vocal_backs":  {"plan_level_re_mix_lu": -19.6, "rack_now_rel_vocal_lu": -10.3, "source": "plan row vocal_backs"},
+    "keys":         {"plan_level_re_mix_lu": -3.2,  "rack_now_rel_vocal_lu": -2.8,  "source": "plan row keys"}
+  },
+  "fixed": {
+    "vocal_texture": {"db": -0.5,  "source": "research note 5.2 estimate, no plan row"},
+    "toms":          {"db": -15.0, "source": "research note 5.2 estimate; plan toms target (-35..-40) is itself an estimate, reported only"},
+    "hats":          {"db": -25.0, "source": "research note 5.2 estimate, no plan value"},
+    "guitar_base":   {"db": 0.0,   "source": "no plan-to-rack measurement of the raw base strips yet; left at zero until measured"}
+  }
+}

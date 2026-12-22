@@ -22,30 +22,38 @@ def main(checker, fixture):
     with open(fixture, "r", encoding="utf-8") as f:
         doc = json.load(f)
     kept = [t for t in doc["tracks"] if t["kind"] == "audio" and not t["mute"]]
-    roles = {t["name"]: "vocal_lead" for t in kept}
+    # The fixture has one kept audio track: guitar_base for the default run (the base strips the
+    # rules now import), snare for role-level so a non-zero fader (+8 dB) reaches the loader.
+    runs = (("zero", "guitar_base", 0.0), ("role-level", "snare", 8.0))
     with tempfile.TemporaryDirectory() as tmp:
         backup = os.path.join(tmp, "backup.zip")
         with zipfile.ZipFile(backup, "w") as zf:
             zf.writestr("Song/Song.sonora", json.dumps(doc))
             for s in doc["sources"]:
                 zf.writestr("Song/" + s["path"], b"RIFF")
-        roles_path = os.path.join(tmp, "roles.json")
-        with open(roles_path, "w", encoding="utf-8") as f:
-            json.dump(roles, f)
-        out = os.path.join(tmp, "rack")
-        r = subprocess.run([sys.executable, BUILDER, "--backup", backup, "--roles", roles_path, "--out", out],
-                           capture_output=True, text=True)
-        if r.returncode != 0:
-            print("builder failed: " + r.stderr, file=sys.stderr)
-            return 1
-        built = os.path.join(out, "rack.sonora")
-        with open(built, "r", encoding="utf-8") as f:
-            if "inserts" in json.load(f)["monitor_bus"]:
+        for gain, role, want_db in runs:
+            roles_path = os.path.join(tmp, "roles-%s.json" % gain)
+            with open(roles_path, "w", encoding="utf-8") as f:
+                json.dump({t["name"]: role for t in kept}, f)
+            out = os.path.join(tmp, "rack-" + gain)
+            r = subprocess.run([sys.executable, BUILDER, "--backup", backup, "--roles", roles_path, "--out", out,
+                                "--gain", gain], capture_output=True, text=True)
+            if r.returncode != 0:
+                print("builder failed (%s): %s" % (gain, r.stderr), file=sys.stderr)
+                return 1
+            built = os.path.join(out, "rack-%s.sonora" % gain)
+            with open(built, "r", encoding="utf-8") as f:
+                session = json.load(f)
+            if "inserts" in session["monitor_bus"]:
                 print("monitor_bus.inserts written while empty", file=sys.stderr)
-        r = subprocess.run([checker, built], capture_output=True, text=True)
-        if r.returncode != 0:
-            print("loader: " + r.stderr, file=sys.stderr)
-            return 1
+            gains = {t["gain_db"] for t in session["tracks"]}
+            if gains != {want_db}:
+                print("gain %s wrote faders %r, wanted %r" % (gain, sorted(gains), want_db), file=sys.stderr)
+                return 1
+            r = subprocess.run([checker, built], capture_output=True, text=True)
+            if r.returncode != 0:
+                print("loader (%s): %s" % (gain, r.stderr), file=sys.stderr)
+                return 1
     return 0
 
 

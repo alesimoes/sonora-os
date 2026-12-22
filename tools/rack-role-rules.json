@@ -1,5 +1,5 @@
 {
-  "comment": "Default track-name rules for tools/build-rack-session.py (plan finisher.role_rack section 0 item 5). Ordered, first match wins, case-insensitive regex on the whole track name. 'skip' entries are strips the hand-made mix muted or an alternate take (not imported until the owner decides). Abbreviations only: the owner edits the roles.json the tool writes, never this file, for one session.",
+  "comment": "Default track-name rules for tools/build-rack-session.py (plan finisher.role_rack section 0 item 5). Ordered, first match wins, case-insensitive regex on the whole track name. 'skip' entries are alternate takes (the .dup1 guitar copies) and the muted second bass. The four raw hard-panned base guitar strips are guitar_base (the base is wide; research note 2026-12-21 section 5.3 item 1). Abbreviations only: the owner edits the roles.json the tool writes, never this file, for one session.",
   "rules": [
     ["^cx.*", "snare"],
     ["^bmb.*", "kick"],
@@ -10,7 +10,7 @@
     ["^baixo.*", "bass"],
     ["^(guit|gtr).*dup1$", "skip"],
     ["^gtr base.*", "guitar_base"],
-    ["^guit [lr]( 2)?$", "skip"],
+    ["^guit [lr]( 2)?$", "guitar_base"],
     [".*rif.*", "guitar_riff"],
     ["^.*solo$", "guitar_lead"],
     ["^.*clean( \\d+)?$", "guitar_clean"],

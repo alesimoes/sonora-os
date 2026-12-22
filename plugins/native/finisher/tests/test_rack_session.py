@@ -194,10 +194,76 @@ with tempfile.TemporaryDirectory() as tmp:
     import re
     def rule(n):
         return [r for p, r in rules if re.fullmatch(p, n, re.I)][:1]
-    check(rule("Guit L 2") == ["skip"] and rule("Baixo M") == ["skip"] and rule("CX.Tratada") == ["snare"]
-          and rule("BaixoL") == ["bass"], "skip rules for the second bass and muted guitars; the treated snare is kept")
+    check(rule("Baixo M") == ["skip"] and rule("CX.Tratada") == ["snare"] and rule("BaixoL") == ["bass"],
+          "skip rule for the muted second bass; the treated snare is kept")
+    check(all(rule(n) == ["guitar_base"] for n in ("Guit L", "Guit L 2", "Guit R", "Guit R 2")),
+          "the four raw base guitar strips are guitar_base, not skip")
+    check(rule("Guit R.dup1") == ["skip"] and rule("Guit R 2.dup1") == ["skip"] and rule("Gtr X dup1") == ["skip"]
+          and rule("Riff A") == ["guitar_riff"], "dup1 guitar copies stay skipped, riffs stay riffs")
 
     check(rule("Guit L.dup1") == ["skip"] and rule("BMB.dup1") == ["kick"], "dup1 guitars skipped, a kick dup kept")
+
+    # Default rules end to end: guitar_base strips imported (pan kept, on the Guitar Bus), dup1/muted-bass skipped.
+    gdata = os.path.join(tmp, "gdata")
+    os.makedirs(gdata)
+    gids = ["role_kick", "role_snare", "role_guitar_base", "role_guitar_riff", "role_vocal_lead", "role_bass",
+            "role_guitar_bus", "role_drum_bus", "role_vocal_bus"]
+    json.dump({"profiles": [{"id": i} for i in gids]}, open(os.path.join(gdata, "profiles_track.json"), "w"))
+    json.dump({"profiles": [{"id": "balanced"}, {"id": "dense", "modern": {}}]}, open(os.path.join(gdata, "profiles_master.json"), "w"))
+    gz = os.path.join(tmp, "g.zip")
+    gnames = [("Guit L", -1.0), ("Guit L 2", -1.0), ("Guit R", 1.0), ("Guit R 2", 1.0), ("Guit R.dup1", 1.0),
+              ("Guit R 2.dup1", 1.0), ("BaixoM", 0.0), ("CX.Tratada", 0.0), ("Riff A", 0.0), ("Voz", 0.0)]
+    with zipfile.ZipFile(zp) as zin:
+        gdoc = json.loads(zin.read("fx/fx.sonora"))
+    gdoc["tracks"] = [track(100 + 100 * i, n, 1, False, 1, pan) for i, (n, pan) in enumerate(gnames)]
+    with zipfile.ZipFile(gz, "w") as z:
+        z.writestr("fx/fx.sonora", json.dumps(gdoc))
+        for n in ("a", "b", "c", "ref"):
+            z.writestr("fx/Audio Files/%s.wav" % n, n.encode() * 10)
+    gbase = ["--backup", gz, "--data", gdata]
+    g0 = os.path.join(tmp, "g0")
+    rc, _, err = run(build_tool, *gbase, "--out", g0)
+    check(rc == 0, "default rules build: " + err)
+    gs = json.load(open(os.path.join(g0, "g0.sonora")))
+    names = [t["name"] for t in gs["tracks"]]
+    check(names == ["Guit L", "Guit L 2", "Guit R", "Guit R 2", "CX.Tratada", "Riff A", "Voz"],
+          "guitar_base strips present, dup1 and muted bass absent: %r" % names)
+    base_role = float(gids.index("role_guitar_base") + 1)
+    check([t["pan"] for t in gs["tracks"][:4]] == [-1.0, -1.0, 1.0, 1.0], "base guitar pans kept hard L/R")
+    check(all({x["key"]: x["value"] for x in t["inserts"][0]["params"]}["role"] == base_role for t in gs["tracks"][:4]),
+          "base strips carry the guitar_base role")
+    gbus = {b["name"]: b["id"] for b in gs["buses"]}
+    check(all(t["output"] == gbus["Guitar Bus"] for t in gs["tracks"][:4] + gs["tracks"][5:6]), "base and riff on the Guitar Bus")
+    check(all(t["gain_db"] == 0.0 for t in gs["tracks"]), "default gain stays zero")
+    rc, out, _ = run(build_tool, "--check", g0)
+    check(rc == 0 and "gate ok" in out and len(gs["buses"]) <= 5
+          and not any("eq" in i["plugin"]["id"].split(":")[-1] for t in gs["tracks"] for i in t["inserts"]),
+          "bus/EQ gate passes with the guitar base (<= 5 buses, no EQ)")
+
+    # --gain role-level: one proposed trim per role, from the plan's level-re-mix targets; opt-in only.
+    g1 = os.path.join(tmp, "g1")
+    rc, out, err = run(build_tool, *gbase, "--gain", "role-level", "--out", g1)
+    check(rc == 0 and "PROPOSALS" in out and "plan row snare" in out, "role-level builds and labels its proposals: " + err)
+    gl = {t["name"]: t["gain_db"] for t in json.load(open(os.path.join(g1, "g1.sonora")))["tracks"]}
+    check(gl["CX.Tratada"] == 8.0 and gl["Riff A"] == 4.0 and gl["Voz"] == 0.0 and gl["Guit L"] == 0.0,
+          "role-level trims: snare +8, riff +4, lead vocal 0, base 0: %r" % gl)
+    check(set(gl) == set(names), "role-level changes gain only")
+    sj = json.load(open(os.path.join(g1, "g1.sonora")))
+    check(sj["session_id"] != gs["session_id"], "role-level session differs from the zero one")
+    sys.path.insert(0, os.path.dirname(build_tool))
+    import importlib.util
+    spec = importlib.util.spec_from_file_location("brs", build_tool)
+    brs = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(brs)
+    tab = brs.role_gain_table()
+    want = {"snare": 8.0, "kick": -5.5, "guitar_riff": 4.0, "guitar_lead": 6.5, "guitar_clean": -3.0, "bass": -1.0,
+            "overheads": -2.5, "vocal_backs": -6.5, "keys": 2.5, "vocal_lead": 0.0, "hats": -25.0}
+    check(all(tab[r][0] == v for r, v in want.items()), "gain table recomputed from the plan rows: %r" % tab)
+    gain_json = json.load(open(brs.GAINS))
+    check(all(r["source"] for r in list(gain_json["derived"].values()) + list(gain_json["fixed"].values())),
+          "every gain row names its source")
+    emitted_roles = {r for _, r in rules if r != "skip"}
+    check(emitted_roles <= set(tab), "every role the rules emit has a gain row (maybe zero): %r" % sorted(emitted_roles - set(tab)))
     # Every role the rules emit exists in the real profile data once aliases
     # are resolved through roles_default.json (a rule naming an alias or a
     # role without a profile made the builder stop with a RackError).
