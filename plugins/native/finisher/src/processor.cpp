@@ -17,6 +17,7 @@
 #include "sonora/finisher/modern/learn.h"
 #include "sonora/finisher/modern/path_bank.h"
 #include "sonora/finisher/modern/path_factory_native.h"
+#include "sonora/finisher/modern/quiet_floor.h"
 #include "sonora/finisher/modern/seed.h"
 #include "sonora/finisher/modern/taste_layer.h"
 #include "sonora/finisher/modern/tonal_profile.h"
@@ -214,6 +215,7 @@ protected:
         low_cut_.set(value(lc) > 0.5f, smoother(lc + 1).advance(frames), frames);
         float* cut[2] = {cut_[0].data(), cut_[channels() > 1 ? 1 : 0].data()};
         low_cut_.process(in, cut, frames);
+        finisher::modern::apply_quiet_floor(tonal_key() != 0, core_, level_);  // a role: bleed is not learnt
         core_.set_params(current_params());
         core_.process(cut, out, frames);
         // Modern's tonal stage (plan S2b): the role's HPF and taste sections

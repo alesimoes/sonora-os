@@ -212,7 +212,7 @@ void Dynamics::set(const DynamicsSpec& spec, double amount) noexcept SONORA_RT {
 void Dynamics::decide() noexcept SONORA_RT {
     lin_ = lin_goal_;  // the ramp ends exactly where it aimed
     double reduce = 0.0;
-    if (env_ > kFreezePower && env_ < kProgrammeMaxPower) {
+    if (env_ > freeze_power_ && env_ < kProgrammeMaxPower) {
         // The first 3 s are a plain running mean, so a fade-in is not read
         // as a burst over an empty history.
         const double a = std::max(prog_alpha_, 1.0 / (static_cast<double>(warm_) + 1.0));

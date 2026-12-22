@@ -159,6 +159,12 @@ void FinisherCore::decide() noexcept SONORA_RT {
     // A frame beyond +120 dB re full scale is a fault upstream (the SDK base
     // silences it first): skipped whole, so no average learns from it.
     if (!(total < 1e12)) return;
+    if (total < quiet_floor_) {
+        // Modern only (0 in Classic): a stem's bleed is held as silence, so
+        // the phrase after it is not corrected for the bleed's shape.
+        linked.fill(0.0);
+        total = 0.0;
+    }
     const bool silent = !(total >= tonaltrim::kSilencePower);
     decider_.update(linked.data());
     if (plan_.mid_side) width_.update(power_[0].data(), power_[1].data(), params_, silent);

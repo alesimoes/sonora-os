@@ -113,6 +113,9 @@ public:
     void set(const DynamicsSpec& spec, double amount) noexcept SONORA_RT;
     // In place, channel-major rows of n samples.
     void process(double* const* ch, std::uint32_t n) noexcept SONORA_RT;
+    // The mean power under which the state is held. Classic keeps
+    // kFreezePower; Modern raises it (FinisherCore::set_quiet_floor).
+    void set_freeze_power(double power) noexcept SONORA_RT { freeze_power_ = power; }
     // Gain reduction now, dB >= 0; and the deepest since the last take.
     double reduction_db() const noexcept { return -g_db_; }
     double take_peak_reduction_db() noexcept SONORA_RT {
@@ -137,6 +140,7 @@ private:
     double peak_gr_ = 0.0;
     std::uint32_t tick_ = 0;
     std::uint32_t warm_ = 0;  // decisions taken on signal, for the running mean
+    double freeze_power_ = kFreezePower;
 };
 
 }  // namespace sonora::finisher
