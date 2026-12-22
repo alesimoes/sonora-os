@@ -446,10 +446,11 @@ void test_profile_cut_bands() {
 // learn_sub may be noted for it and is the only note allowed.
 void test_real_roles_cut_bands() {
     const auto& roles = mod::seed_entries(sonora::finisher::Variant::Track);
-    // A wide -15 dB hole at the bass and at the air, not an empty band (that
-    // would be cut_here by the 30 dB rule, not by the profile).
+    // A wide -22 dB hole at the bass (vocal_backs' own target is already low
+    // there, so a shallower one is within tolerance) and -15 dB at the air;
+    // not an empty band (that would be cut_here by the 30 dB rule).
     const std::vector<float> weak = mt::through(
-        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.3, -15)), mt::Biquad::peaking(kRate, 10000, 0.3, -15));
+        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.3, -22)), mt::Biquad::peaking(kRate, 10000, 0.3, -15));
     const char* covered[] = {"keys", "hats", "guitar_clean", "vocal_backs"};
     for (const char* role : {"keys", "hats", "guitar_clean", "vocal_backs", "bass", "guitar_riff"}) {
         MemoryStems stems;
