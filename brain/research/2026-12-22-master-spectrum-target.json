@@ -1,0 +1,314 @@
+{
+ "_header": {
+  "schema_note": "Target Master spectrum for tools/rack-loud-solve.py --spectrum-target FILE --spectrum-key reference_a. Node reference_a.bands is a list of {center_hz, level_db, cut_here} exactly as the `bands` of `sonora-analyze measure` (1/6-octave centres, 20 Hz to 14.48 kHz, 58 entries). level_db is LUFS-normalised by the tool, so only the shape counts, not the absolute level. tools/rack_tilt.py reads center_hz, level_db and skips entries with cut_here true; the tilt step uses only 4.5-14.5 kHz.",
+  "key": "reference_a (use: --spectrum-target brain/research/2026-12-22-master-spectrum-target.json --spectrum-key reference_a)",
+  "source": "the reference mix: the hand-made mix bounce of the session, referred to as reference A. Delivered as MP3 (lossy), decoded to 32-bit float WAV with ffmpeg before measuring. The file itself is not in the repo.",
+  "validity": "reference A, MP3, valid up to 16 kHz only. The MP3 lowpass makes levels above 16 kHz unusable; the tilt step reads only 4.5-14.5 kHz, inside the valid range. Bands above 14.5 kHz are not present in this report.",
+  "measurement": {
+   "commands": [
+    "ffmpeg -v error -y -i <reference-mix>.mp3 -c:a pcm_f32le ref.wav",
+    "sonora-analyze measure ref.wav"
+   ],
+   "tool": "sonora-analyze measure (build of the t3 tilt tree; the system /usr/bin/sonora-analyze of 2026-12-20 has no `measure`)",
+   "window": "whole file, no --section: 0 to 209.376 s (10050048 frames at 48000 Hz)",
+   "integrated_lufs": -9.447213497102043,
+   "lra_lu": 3.759999999999998,
+   "true_peak_dbtp": -2.1422744812127847,
+   "date": "2026-12-22"
+  }
+ },
+ "reference_a": {
+  "bands": [
+   {
+    "center_hz": 20,
+    "level_db": -53.903361586323385,
+    "cut_here": true
+   },
+   {
+    "center_hz": 22.44924096618746,
+    "level_db": -51.12040874441175,
+    "cut_here": true
+   },
+   {
+    "center_hz": 25.198420997897465,
+    "level_db": -45.0343289696499,
+    "cut_here": false
+   },
+   {
+    "center_hz": 28.284271247461902,
+    "level_db": -38.6699216726259,
+    "cut_here": false
+   },
+   {
+    "center_hz": 31.748021039363987,
+    "level_db": -33.761356868866315,
+    "cut_here": false
+   },
+   {
+    "center_hz": 35.635948725613574,
+    "level_db": -29.922379114171648,
+    "cut_here": false
+   },
+   {
+    "center_hz": 40,
+    "level_db": -25.804707551453028,
+    "cut_here": false
+   },
+   {
+    "center_hz": 44.89848193237492,
+    "level_db": -22.143737179573826,
+    "cut_here": false
+   },
+   {
+    "center_hz": 50.39684199579493,
+    "level_db": -22.080459074501242,
+    "cut_here": false
+   },
+   {
+    "center_hz": 56.568542494923804,
+    "level_db": -21.70694010653714,
+    "cut_here": false
+   },
+   {
+    "center_hz": 63.49604207872798,
+    "level_db": -18.977849728562965,
+    "cut_here": false
+   },
+   {
+    "center_hz": 71.27189745122715,
+    "level_db": -21.229794246330712,
+    "cut_here": false
+   },
+   {
+    "center_hz": 80,
+    "level_db": -19.95418590031639,
+    "cut_here": false
+   },
+   {
+    "center_hz": 89.79696386474983,
+    "level_db": -17.1087726832815,
+    "cut_here": false
+   },
+   {
+    "center_hz": 100.79368399158986,
+    "level_db": -15.248361610785489,
+    "cut_here": false
+   },
+   {
+    "center_hz": 113.13708498984761,
+    "level_db": -17.161648106226423,
+    "cut_here": false
+   },
+   {
+    "center_hz": 126.99208415745595,
+    "level_db": -15.723846422675221,
+    "cut_here": false
+   },
+   {
+    "center_hz": 142.5437949024543,
+    "level_db": -20.311262267000757,
+    "cut_here": false
+   },
+   {
+    "center_hz": 160,
+    "level_db": -18.547913428323973,
+    "cut_here": false
+   },
+   {
+    "center_hz": 179.59392772949965,
+    "level_db": -18.262604770232407,
+    "cut_here": false
+   },
+   {
+    "center_hz": 201.58736798317972,
+    "level_db": -16.456034010505334,
+    "cut_here": false
+   },
+   {
+    "center_hz": 226.27416997969522,
+    "level_db": -22.300177276272052,
+    "cut_here": false
+   },
+   {
+    "center_hz": 253.9841683149119,
+    "level_db": -17.97187660929704,
+    "cut_here": false
+   },
+   {
+    "center_hz": 285.0875898049086,
+    "level_db": -21.581122564786483,
+    "cut_here": false
+   },
+   {
+    "center_hz": 320,
+    "level_db": -17.459594763531754,
+    "cut_here": false
+   },
+   {
+    "center_hz": 359.1878554589994,
+    "level_db": -22.586869545399665,
+    "cut_here": false
+   },
+   {
+    "center_hz": 403.1747359663593,
+    "level_db": -19.308604117496657,
+    "cut_here": false
+   },
+   {
+    "center_hz": 452.54833995939043,
+    "level_db": -22.976405874348814,
+    "cut_here": false
+   },
+   {
+    "center_hz": 507.96833662982397,
+    "level_db": -20.086025991059394,
+    "cut_here": false
+   },
+   {
+    "center_hz": 570.1751796098171,
+    "level_db": -21.16013044398644,
+    "cut_here": false
+   },
+   {
+    "center_hz": 640,
+    "level_db": -19.05237600592413,
+    "cut_here": false
+   },
+   {
+    "center_hz": 718.3757109179988,
+    "level_db": -18.398807297731693,
+    "cut_here": false
+   },
+   {
+    "center_hz": 806.3494719327186,
+    "level_db": -19.327319445078416,
+    "cut_here": false
+   },
+   {
+    "center_hz": 905.0966799187809,
+    "level_db": -21.951154114794726,
+    "cut_here": false
+   },
+   {
+    "center_hz": 1015.9366732596479,
+    "level_db": -20.67864384299901,
+    "cut_here": false
+   },
+   {
+    "center_hz": 1140.3503592196341,
+    "level_db": -22.828467922130685,
+    "cut_here": false
+   },
+   {
+    "center_hz": 1280,
+    "level_db": -20.04493911502626,
+    "cut_here": false
+   },
+   {
+    "center_hz": 1436.7514218359977,
+    "level_db": -20.35917992765453,
+    "cut_here": false
+   },
+   {
+    "center_hz": 1612.6989438654373,
+    "level_db": -18.817106101588074,
+    "cut_here": false
+   },
+   {
+    "center_hz": 1810.1933598375617,
+    "level_db": -20.369550718083914,
+    "cut_here": false
+   },
+   {
+    "center_hz": 2031.8733465192959,
+    "level_db": -19.1727707434276,
+    "cut_here": false
+   },
+   {
+    "center_hz": 2280.7007184392683,
+    "level_db": -20.093612144800332,
+    "cut_here": false
+   },
+   {
+    "center_hz": 2560,
+    "level_db": -18.733082027394964,
+    "cut_here": false
+   },
+   {
+    "center_hz": 2873.5028436719954,
+    "level_db": -21.111122110904347,
+    "cut_here": false
+   },
+   {
+    "center_hz": 3225.3978877308746,
+    "level_db": -20.206170015023595,
+    "cut_here": false
+   },
+   {
+    "center_hz": 3620.3867196751235,
+    "level_db": -21.537050668256896,
+    "cut_here": false
+   },
+   {
+    "center_hz": 4063.7466930385917,
+    "level_db": -21.393973252749014,
+    "cut_here": false
+   },
+   {
+    "center_hz": 4561.4014368785365,
+    "level_db": -24.447926956884828,
+    "cut_here": false
+   },
+   {
+    "center_hz": 5120,
+    "level_db": -24.516933136396553,
+    "cut_here": false
+   },
+   {
+    "center_hz": 5747.005687343988,
+    "level_db": -24.762646086819743,
+    "cut_here": false
+   },
+   {
+    "center_hz": 6450.795775461753,
+    "level_db": -26.764349868164473,
+    "cut_here": false
+   },
+   {
+    "center_hz": 7240.773439350247,
+    "level_db": -29.517523090535157,
+    "cut_here": false
+   },
+   {
+    "center_hz": 8127.493386077178,
+    "level_db": -28.766482781400732,
+    "cut_here": false
+   },
+   {
+    "center_hz": 9122.802873757078,
+    "level_db": -30.099921685349017,
+    "cut_here": false
+   },
+   {
+    "center_hz": 10240,
+    "level_db": -32.8254515185232,
+    "cut_here": false
+   },
+   {
+    "center_hz": 11494.011374687976,
+    "level_db": -35.946452643030725,
+    "cut_here": false
+   },
+   {
+    "center_hz": 12901.591550923506,
+    "level_db": -38.06022377923526,
+    "cut_here": false
+   },
+   {
+    "center_hz": 14481.546878700494,
+    "level_db": -40.649150854784146,
+    "cut_here": false
+   }
+  ]
+ }
+}
