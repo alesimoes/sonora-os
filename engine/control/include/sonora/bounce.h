@@ -113,6 +113,7 @@ private:
     void release_tap();
     void sample_dropouts();
     void end_report(BounceResult& out, std::string& error);
+    void check_lead();
 
     Session& session_;
     PlaybackController& playback_;
@@ -120,6 +121,7 @@ private:
     std::unique_ptr<Run> run_;
     BounceDropoutCollector dropouts_;
     bool stopped_for_dropout_ = false;
+    bool lead_changed_ = false;
     std::thread worker_;
     std::atomic<bool> cancel_{false};
     std::atomic<bool> finished_{false};

@@ -2,6 +2,7 @@
 #include "sonora/bounce.h"
 
 #include <chrono>
+#include <cstdint>
 #include <cstdio>
 #include <filesystem>
 #include <memory>
@@ -27,6 +28,9 @@ struct RealTimeBounce::Run {
     api::BounceOptions opts;
     uint64_t start = 0;
     uint64_t total = 0;
+    // The plan's delay compensation when the roll started (ADR-0384): the
+    // master at playhead p holds the timeline's p - lead.
+    uint32_t lead = 0;
     // The warm-up the tap holds back, which the worker sees as no audio.
     double warmup_seconds = 0.0;
     BounceResult result;
@@ -86,19 +90,30 @@ bool RealTimeBounce::start(const model::Snapshot& snapshot, const std::string& s
         run->sink.abandon();
         return false;
     }
+    // After the settle: the plan that rolls. ADR-0384: the file's frame
+    // start leaves the master at playhead start + lead, and its last frame
+    // at end + lead - 1, as offline renders it (ADR-0305).
+    const uint32_t lead = playback_.playing_report().compensation_frames;
+    if (end > UINT64_MAX - lead) {
+        error = "the range ends past the last frame the engine can roll to";
+        run->sink.abandon();
+        return false;
+    }
+    run->lead = lead;
     // After the locate: what the settle cost is not the bounce's.
     dropouts_.begin();
     stopped_for_dropout_ = false;
+    lead_changed_ = false;
     run_ = std::move(run);
     tap_ = std::make_unique<MasterTap>(static_cast<std::size_t>(rate) * 2);
-    tap_->start_at(start);
+    tap_->start_at(start + lead, lead);
     cancel_.store(false);
     finished_.store(false);
     progress_.store(0.0);
     session_.set_master_tap(tap_.get());
     playback_.play();
     // After play(), which clears it.
-    session_.set_roll_end(end);
+    session_.set_roll_end(end + lead);
     worker_ = std::thread([this] { work(); });
     return true;
 }
@@ -186,6 +201,15 @@ void RealTimeBounce::release_tap() {
 
 void RealTimeBounce::cancel() { cancel_.store(true); }
 
+// ADR-0384: a plan published mid-roll with another compensation shifts
+// every frame after it in the file; no re-gating, the bounce fails.
+void RealTimeBounce::check_lead() {
+    if (!run_ || lead_changed_) return;
+    if (playback_.playing_report().compensation_frames == run_->lead) return;
+    lead_changed_ = true;
+    cancel_.store(true);
+}
+
 void RealTimeBounce::sample_dropouts() {
     if (!tap_ || !run_) return;
     dropouts_.sample(tap_->marks(), tap_->reached());
@@ -199,6 +223,12 @@ void RealTimeBounce::end_report(BounceResult& out, std::string& error) {
     Run& r = *run_;
     const bool written = r.error.empty() && !r.cancelled;
     const std::string file = r.session_dir + "/" + r.result.relative_path;
+    if (lead_changed_) {
+        if (written) std::remove(file.c_str());
+        out = BounceResult{};
+        error = "the delay compensation changed during the bounce; nothing was kept";
+        return;
+    }
     if (stopped_for_dropout_ || (r.opts.stop_on_dropout && dropouts_.count() != 0)) {
         if (written) std::remove(file.c_str());
         std::string text;
@@ -218,6 +248,7 @@ void RealTimeBounce::end_report(BounceResult& out, std::string& error) {
 
 bool RealTimeBounce::poll(BounceResult& out, std::string& error, bool& cancelled) {
     if (!worker_.joinable()) return false;
+    check_lead();
     sample_dropouts();
     if (!finished_.load(std::memory_order_acquire)) return false;
     worker_.join();
@@ -225,7 +256,7 @@ bool RealTimeBounce::poll(BounceResult& out, std::string& error, bool& cancelled
     sample_dropouts();
     release_tap();
     end_report(out, error);
-    cancelled = run_->cancelled && !stopped_for_dropout_;
+    cancelled = run_->cancelled && !stopped_for_dropout_ && !lead_changed_;
     run_.reset();
     return true;
 }

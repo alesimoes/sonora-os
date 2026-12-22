@@ -356,6 +356,13 @@ if(UNIX)
   add_test(NAME bounce_range COMMAND test_bounce_range)
   set_tests_properties(bounce_range PROPERTIES RUN_SERIAL TRUE LABELS timing)
 
+  # Plan engine.bounce_realtime_lead (ADR-0384): a real-time bounce under
+  # delay compensation lands every frame where offline does, tail included.
+  add_executable(test_bounce_realtime_lead tests/test_bounce_realtime_lead.cpp)
+  target_link_libraries(test_bounce_realtime_lead PRIVATE sonora_control Threads::Threads)
+  add_test(NAME bounce_realtime_lead COMMAND test_bounce_realtime_lead)
+  set_tests_properties(bounce_realtime_lead PROPERTIES RUN_SERIAL TRUE LABELS timing)
+
   # Offline bounce of a session left in Loop Playback (2026-11-22 hang).
   add_executable(test_bounce_loop tests/test_bounce_loop.cpp)
   target_link_libraries(test_bounce_loop PRIVATE sonora_control Threads::Threads)
