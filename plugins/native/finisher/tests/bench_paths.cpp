@@ -18,6 +18,7 @@
 
 #include "path_fixture.h"
 #include "sonora/finisher/modern/glue.h"
+#include "sonora/finisher/modern/loudness.h"
 #include "sonora/finisher/modern/macros.h"
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/path_kinds.h"
@@ -181,16 +182,81 @@ int bench_master_dense(bool smoke, std::uint32_t frames) {
     return 0;
 }
 
+// The Master's Loudness stage (ADR-0356 section 16): the Modern Master,
+// role None (Dense off: the stage's own delta) and role Dense (the costliest
+// Master), at `loud` 0 and 100, class D (p99.9 <= 400 us,
+// max <= 800 us at q128). While the seed's curve is gated the processor
+// builds no stage, so it runs beside it here forced on; once it is on the
+// processor runs it. The delta (100 minus 0) is the stage's own cost.
+int bench_master_loud(bool smoke, std::uint32_t frames) {
+    namespace nf = sonora::native::finisher_params;
+    const std::size_t warm = smoke ? 10 : 1000, blocks = smoke ? 50 : 10000;
+    Planar x = noise(2, (warm + blocks) * frames, 0.3);
+    for (std::size_t i = 0; i < x[0].size(); ++i)
+        if ((i / 12000) % 3 == 0) x[0][i] *= 2.5f, x[1][i] *= 2.5f;
+    const m::LoudCurve& seed = m::seed_loud_curve(fin::Variant::Master);
+    m::LoudCurve forced = seed;
+    forced.gated = false;
+    auto factory = m::make_native_path_factory();
+    const sonora::native::Transport tr;
+    std::printf("master loudness, 48 kHz, %u frames, stereo, %zu blocks after %zu warm-up (class D: p99.9 <= 400, "
+                "max <= 800 us), seed %s\n", frames, blocks, warm, seed.gated ? "gated" : "on");
+    for (int role : {0, 1}) {
+        double p999[2] = {0.0, 0.0};
+        for (int loud : {0, 100}) {
+            auto master = fin::make_processor(fin::Variant::Master);
+            master->set_param(nf::kMasterEngine, 1.0f);
+            master->set_param(nf::kMasterRole, static_cast<float>(role));
+            master->set_param(nf::kMasterLoud, static_cast<float>(loud));
+            if (!master->prepare(kRate, frames, 2)) return 1;
+            m::LoudnessStage extra;
+            const bool beside = loud > 0 && seed.gated;
+            std::string err;
+            if (beside && !extra.prepare(forced, *factory, kRate, frames, 2, err)) {
+                std::fprintf(stderr, "%s\n", err.c_str());
+                return 1;
+            }
+            Planar y = zeros(2, x[0].size());
+            std::vector<double> us;
+            us.reserve(blocks);
+            for (std::size_t b = 0; b < warm + blocks; ++b) {
+                const std::size_t at = b * frames;
+                const float* in[2] = {x[0].data() + at, x[1].data() + at};
+                float* out[2] = {y[0].data() + at, y[1].data() + at};
+                const auto t0 = std::chrono::steady_clock::now();
+                master->process(sonora::native::AudioBuffers{in, out, nullptr, 2, 0, frames}, nullptr, 0, tr);
+                if (beside) extra.process(out, frames, static_cast<float>(loud));
+                const auto t1 = std::chrono::steady_clock::now();
+                if (b >= warm) us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+            }
+            std::sort(us.begin(), us.end());
+            const auto q = [&us](double p) { return us[static_cast<std::size_t>(p * static_cast<double>(us.size() - 1))]; };
+            p999[loud > 0 ? 1 : 0] = q(0.999);
+            std::printf("  master %-5s loud %3d %%  p50 %6.1f  p99 %6.1f  p99.9 %6.1f  max %6.1f us  %s\n",
+                        role ? "dense" : "none", loud, q(0.5),
+                        q(0.99), q(0.999), us.back(), q(0.999) <= 400.0 && us.back() <= 800.0 ? "fits D" : "OVER D");
+        }
+        std::printf("  %s: loudness stage delta (p99.9, loud 100 - loud 0): %+.1f us\n", role ? "dense" : "none",
+                    p999[1] - p999[0]);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     const bool smoke = argc > 1 && std::strcmp(argv[1], "--smoke") == 0;
     // --roles [frames]: 128 by default, ADR-0011's q128 (the gate); 64 informative.
+    if (argc > 1 && std::strcmp(argv[1], "--master-loud") == 0) {
+        const std::uint32_t frames = argc > 2 ? static_cast<std::uint32_t>(std::atoi(argv[2])) : 128u;
+        return bench_master_loud(false, frames);
+    }
     if (argc > 1 && std::strcmp(argv[1], "--roles") == 0) {
         const std::uint32_t frames = argc > 2 ? static_cast<std::uint32_t>(std::atoi(argv[2])) : 128u;
         return bench_roles(false, frames) != 0 ? 1 : bench_master_dense(false, frames);
     }
-    if (smoke && (bench_roles(true, 64) != 0 || bench_master_dense(true, 64) != 0)) return 1;
+    if (smoke && (bench_roles(true, 64) != 0 || bench_master_dense(true, 64) != 0 || bench_master_loud(true, 64) != 0))
+        return 1;
     const auto n = static_cast<std::size_t>((smoke ? 0.3 : 20.0) * kRate);
     // Noise with level steps every 250 ms: the compressors and the gates of
     // the paths move, the saturators see both quiet and loud input.

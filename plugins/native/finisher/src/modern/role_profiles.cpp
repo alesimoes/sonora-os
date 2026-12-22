@@ -107,7 +107,7 @@ bool parse_seed(std::string_view text, std::vector<SeedProfile>& out, std::strin
     Reader r("seed");
     json::Value root;
     const json::Value* list = nullptr;
-    if (!r.parse(text, root) || !r.only(root, {"schema", "scope", "profiles"}, "document") ||
+    if (!r.parse(text, root) || !r.only(root, {"schema", "scope", "profiles", "loud_curve"}, "document") ||
         (list = r.array(root, "profiles")) == nullptr) {
         error = r.error;
         return false;
@@ -116,6 +116,10 @@ bool parse_seed(std::string_view text, std::vector<SeedProfile>& out, std::strin
     // document as schema 1: it stays the one strict reader of the base fields.
     json::Value stripped = root;
     *stripped.find("schema") = json::Value::integer(kProfileSchema);
+    // The Master's `loud_curve` is Modern's alone (seed.h reads it).
+    auto& top = stripped.members();
+    top.erase(std::remove_if(top.begin(), top.end(), [](const auto& kv) { return kv.first == "loud_curve"; }),
+              top.end());
     json::Value* plist = stripped.find("profiles");
     for (json::Value& p : plist->items()) {
         if (!p.is_object()) continue;

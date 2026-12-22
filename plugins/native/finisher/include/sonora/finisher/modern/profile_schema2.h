@@ -75,4 +75,34 @@ bool parse_modern_block(const json::Value& block, ModernTonal& out, std::string&
 
 bool validate(const ModernTonal& t, std::string& error);
 
+// The Master's Loudness stage calibration (ADR-0356 section 16; plan
+// finisher.role_rack 11d): a top-level `loud_curve` block of the Modern
+// Master seed, the three numbers at `loud` = 100 %, each linear in `loud`
+// from 0:
+//
+//   "loud_curve": {"input_db": 0.0, "ceiling_db": -4.7, "makeup_db": 2.0,
+//                  "softness": 70, "smoothing_ms": 20,
+//                  "cpu": {"mode": "gated", "p999_us": 0, "max_us": 0, "delta_us": 0}}
+//
+// A starting calibration fitted on synthetic programme material, not a spec.
+// `cpu` is the ADR-0011 section 3.5 gate for class D (the Master): `on` only
+// with the measured p99.9 <= 400 us and max <= 800 us, stage on, q128;
+// `gated` builds no stage. Absent block = no stage (the Track seed).
+inline constexpr double kClassDP999Us = 400.0;
+inline constexpr double kClassDMaxUs = 800.0;
+
+struct LoudCurve {
+    bool present = false;
+    bool gated = true;
+    double input_db = 0.0;     // pre-gain at 100 %, into the clip (its Input: 0..+18 dB)
+    double ceiling_db = 0.0;   // clip ceiling at 100 %, input-referred (its Ceiling: -12..0 dB)
+    double makeup_db = 0.0;    // gain after the clip at 100 %
+    double softness = 70.0;    // the clip's knee, percent, fixed
+    double smoothing_ms = 20.0;
+    double p999_us = 0.0, max_us = 0.0, delta_us = 0.0;  // the bench that set `cpu.mode`
+};
+
+// Reads and checks a `loud_curve` block (strict; each error names the rule).
+bool parse_loud_curve(const json::Value& block, LoudCurve& out, std::string& error);
+
 }  // namespace sonora::finisher::modern

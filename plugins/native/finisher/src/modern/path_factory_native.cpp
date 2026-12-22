@@ -4,6 +4,7 @@
 #include <array>
 
 #include "sonora/native/bass_mono.h"
+#include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/eq.h"
@@ -33,7 +34,7 @@ std::unique_ptr<native::Processor> make_tube() { return native::make_tubeneural(
 
 // The kernels plan A lists for the paths. Ids are the plug-ins' own
 // descriptor ids, so a profile names a stage exactly as a session does.
-const std::array<Entry, 14> kKernels = {{
+const std::array<Entry, 15> kKernels = {{
     {"org.sonora.compressor", &native::make_compressor},
     {"org.sonora.eq", &native::make_eq},
     {"org.sonora.saturator", &native::make_saturator},
@@ -49,6 +50,8 @@ const std::array<Entry, 14> kKernels = {{
     // The Master's glue stage (glue.h).
     {"org.sonora.tape", &native::make_tape},
     {"org.sonora.mixbus", &native::make_mixbus},
+    // The Master's Loudness stage (loudness.h).
+    {"org.sonora.clip", &native::make_clip},
 }};
 
 class NativePathFactory final : public PathFactory {

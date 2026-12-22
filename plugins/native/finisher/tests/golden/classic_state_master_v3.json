@@ -25,6 +25,7 @@
     "low_cut_hz": 30.0,
     "engine": 0.0,
     "role": 0.0,
-    "glue": 0.0
+    "glue": 0.0,
+    "loud": 0.0
   }
 }

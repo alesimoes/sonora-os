@@ -97,5 +97,7 @@
         ]},
       "cpu": {"mode": "on", "bench_us": 324.4}
     }
-  ]
+  ],
+  "loud_curve": {"input_db": 0.0, "ceiling_db": -4.7, "makeup_db": 2.0, "softness": 70, "smoothing_ms": 20,
+    "cpu": {"mode": "on", "p999_us": 242.3, "max_us": 249.1, "delta_us": 7.6}}
 }

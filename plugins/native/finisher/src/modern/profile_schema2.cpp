@@ -100,6 +100,49 @@ bool parse_modern_block(const json::Value& block, ModernTonal& out, std::string&
     return error.empty();
 }
 
+namespace {
+
+bool parse_loud_cpu(Reader& r, const json::Value& v, LoudCurve& out) {
+    if (!v.is_object() || !r.only(v, {"mode", "p999_us", "max_us", "delta_us"}, "loud_curve cpu")) return false;
+    std::string mode;
+    if (!r.text(v, "mode", mode) || !r.number(v, "p999_us", out.p999_us) || !r.number(v, "max_us", out.max_us) ||
+        !r.number(v, "delta_us", out.delta_us))
+        return false;
+    if (mode == "gated") out.gated = true;
+    else if (mode == "on") out.gated = false;
+    else return r.fail("cpu mode \"" + mode + "\" is not on or gated");
+    // On only with the measured figure inside class D (ADR-0011 3.5).
+    if (!out.gated && !(out.p999_us > 0.0 && out.p999_us <= kClassDP999Us && out.max_us > 0.0 &&
+                        out.max_us <= kClassDMaxUs))
+        return r.fail("cpu mode on needs p999_us <= 400 and max_us <= 800 (class D, ADR-0011 3.5)");
+    return true;
+}
+
+}  // namespace
+
+bool parse_loud_curve(const json::Value& block, LoudCurve& out, std::string& error) {
+    Reader r("loud_curve");
+    out = LoudCurve{};
+    bool ok = block.is_object() || r.fail("the block is not an object");
+    ok = ok && r.only(block, {"input_db", "ceiling_db", "makeup_db", "softness", "smoothing_ms", "cpu"},
+                      "the loud_curve block");
+    ok = ok && r.number(block, "input_db", out.input_db) && r.number(block, "ceiling_db", out.ceiling_db) &&
+         r.number(block, "makeup_db", out.makeup_db) && r.number(block, "softness", out.softness) &&
+         r.number(block, "smoothing_ms", out.smoothing_ms);
+    const json::Value* cpu = ok ? block.find("cpu") : nullptr;
+    ok = ok && (cpu != nullptr || r.fail("\"cpu\" is missing")) && parse_loud_cpu(r, *cpu, out);
+    // `loud` reaches 200 %: the numbers at 100 % must keep the clip's ranges there.
+    if (ok && !(out.input_db >= 0.0 && out.input_db <= 9.0)) ok = r.fail("input_db: not within 0..+9 dB");
+    if (ok && !(out.ceiling_db <= 0.0 && out.ceiling_db >= -6.0)) ok = r.fail("ceiling_db: not within -6..0 dB");
+    if (ok && !(out.makeup_db >= 0.0 && out.makeup_db <= 6.0)) ok = r.fail("makeup_db: not within 0..+6 dB");
+    if (ok && !(out.softness >= 0.0 && out.softness <= 100.0)) ok = r.fail("softness: not within 0..100 %");
+    if (ok && !(out.smoothing_ms >= 1.0 && out.smoothing_ms <= 200.0))
+        ok = r.fail("smoothing_ms: not within 1..200 ms");
+    error = r.error;
+    out.present = ok;
+    return ok;
+}
+
 bool validate(const ModernTonal& t, std::string& error) {
     if (!std::isfinite(t.low_boost_max_db) || t.low_boost_max_db < 0.0) {
         error = "low_boost_max_db: not a finite value >= 0";

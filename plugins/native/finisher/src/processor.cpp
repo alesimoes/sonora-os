@@ -16,6 +16,7 @@
 #include "sonora/finisher/low_cut.h"
 #include "sonora/finisher/modern/glue.h"
 #include "sonora/finisher/modern/learn.h"
+#include "sonora/finisher/modern/loudness.h"
 #include "sonora/finisher/modern/path_bank.h"
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/seed.h"
@@ -152,6 +153,10 @@ protected:
         // GlueStage::prepare).
         if (master() && !glue_.prepare(glue_spec_, *path_factory_, sample_rate(), max_frames(), channels(), error))
             return false;
+        // The Loudness stage (ADR-0356 s.16): zero latency too; not built while gated.
+        if (master() && !loud_.prepare(finisher::modern::seed_loud_curve(variant_), *path_factory_, sample_rate(),
+                                       max_frames(), channels(), error))
+            return false;
         set_latency(latency);
         return true;
     }
@@ -182,7 +187,7 @@ protected:
         level_.reset();
         paths_.reset(path_profile(), paths_active(), macros_now());
         tonal_.snap(tonal_key());
-        if (master()) glue_.reset();
+        if (master()) glue_.reset(), loud_.reset();
         if (master()) guard_.reset();
         guard_gr_db_ = 0.0;
     }
@@ -235,6 +240,9 @@ protected:
         if (master()) glue_.process(out, frames, glue_amount());
         apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
+        // The Loudness stage (Modern Master): after both matches measured,
+        // before the ceiling. Classic asks 0, so it never runs there.
+        if (master()) loud_.process(out, frames, modern() ? value(kMasterLoud) : 0.0f);
         if (master()) apply_guard(out, frames);
     }
 
@@ -463,6 +471,7 @@ private:
     finisher::modern::TasteLayer tonal_;
     finisher::modern::GlueStage glue_;
     finisher::modern::GlueSpec glue_spec_;
+    finisher::modern::LoudnessStage loud_;
     std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;

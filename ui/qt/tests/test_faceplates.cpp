@@ -411,6 +411,26 @@ int bass_mono_panel() {
     return 0;
 }
 
+// AS Finisher (Master): the Loudness knob (ADR-0356 section 16) is on the
+// panel, gated on the engine's Modern step like the Track's macros, and the
+// engine it answers to is printed ungated.
+int finisher_master_panel() {
+    const FaceRack* fm = nullptr;
+    for (const FaceRack& r : face_racks())
+        if (std::string(r.native) == "finisher") fm = &r;
+    CHECK(fm != nullptr);
+    const FaceControl* loud = nullptr;
+    const FaceControl* engine = nullptr;
+    for (const FaceControl& c : fm->controls) {
+        if (std::string(c.key) == "loud") loud = &c;
+        if (std::string(c.key) == "engine") engine = &c;
+    }
+    CHECK(loud != nullptr && std::string(loud->enabled_key) == "engine" && loud->enabled_step == 1);
+    CHECK(engine != nullptr && engine->kind == FaceControlKind::Selector && engine->enabled_key[0] == '\0');
+    CHECK(slurp_sources("finisher").find("{\"loud\", \"Loudness\"") != std::string::npos);
+    return 0;
+}
+
 // AS Track Finisher: the engine is always printed and explicit; the macros
 // answer to Modern only, so on Classic they are greyed (not removed) and take
 // no input, and follow the engine the moment it changes.
@@ -597,7 +617,9 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel()) return 1;
+    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel() ||
+        finisher_master_panel())
+        return 1;
     std::printf("faceplates: ok\n");
     return 0;
 }

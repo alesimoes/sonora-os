@@ -33,4 +33,9 @@ const std::vector<PathSet>& seed_paths(Variant scope);
 // roles follow, and the Track `role` parameter indexes them.
 std::size_t seed_generic_count(Variant scope);
 
+// The Master's Loudness stage calibration, the seed's top-level `loud_curve`
+// (ADR-0356 section 16). Not `present` for the Track, and for a block that
+// fails its rules (test_native_finisher_modern_loudness_* names the rule).
+const LoudCurve& seed_loud_curve(Variant scope);
+
 }  // namespace sonora::finisher::modern
