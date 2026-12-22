@@ -79,6 +79,7 @@ public:
     // The loudness under which the gain is held. Classic keeps kGateLufs;
     // Modern raises it (modern/quiet_floor.h).
     void set_gate_lufs(double lufs) noexcept SONORA_RT { gate_lufs_ = lufs; }
+    double gate_lufs() const noexcept { return gate_lufs_; }
     // Where the gain is heading and where it is now, in dB.
     double target_db() const noexcept { return target_db_; }
     double gain_db() const noexcept { return gain_db_; }

@@ -116,6 +116,7 @@ public:
     // The mean power under which the state is held. Classic keeps
     // kFreezePower; Modern raises it (FinisherCore::set_quiet_floor).
     void set_freeze_power(double power) noexcept SONORA_RT { freeze_power_ = power; }
+    double freeze_power() const noexcept { return freeze_power_; }
     // Gain reduction now, dB >= 0; and the deepest since the last take.
     double reduction_db() const noexcept { return -g_db_; }
     double take_peak_reduction_db() noexcept SONORA_RT {

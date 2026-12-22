@@ -242,6 +242,13 @@ target_include_directories(test_native_finisher_onset_after_bleed PRIVATE ${_fin
 target_link_libraries(test_native_finisher_onset_after_bleed PRIVATE sonora_native_finisher sonora_dsp)
 add_test(NAME native_finisher_onset_after_bleed COMMAND test_native_finisher_onset_after_bleed)
 
+# ADR-0356 section 18: the Classic seams' defaults pinned to the frozen
+# constants, the quiet floor set and restored, no allocation through it.
+add_executable(test_native_finisher_quiet_floor tests/test_quiet_floor.cpp)
+target_include_directories(test_native_finisher_quiet_floor PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_quiet_floor PRIVATE sonora_native_finisher sonora_dsp)
+add_test(NAME native_finisher_quiet_floor COMMAND test_native_finisher_quiet_floor)
+
 # Every path kind built from the real kernels: every value lands on a
 # parameter the kernel has, the latency fits the base's, the output is
 # finite, and the sum with the base has no notch at 50-400 Hz.

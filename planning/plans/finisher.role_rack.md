@@ -38,7 +38,7 @@ Finisher:
   created Modern explicitly (S1; ADR-0356 s.11, the port default is Classic);
   a visible Classic / Modern selector, switching is explicit and one undo
   step; Classic code and data are frozen copies (security/crash fixes
-  only); a golden render test of the official session's settings for that
+  only; behaviour-neutral seams per ADR-0356 s.18); a golden render test of the official session's settings for that
   plug-in (residual <= 1e-6 / 0.01 dB) and a state-migration test from a
   fixture saved by today's build, both written before the change.
 - "Materially": a golden residual above 1e-6 on the plug-in's existing
@@ -90,7 +90,9 @@ plug-ins change a lot.
 - **Classic is frozen**: its code moves verbatim into
   `plugins/native/finisher/src/classic/` (and `include/.../finisher/classic/`)
   in a refactor-only commit first (no feature in the same commit), edited
-  afterwards only for security/crash fixes; its profile data is a **copy**
+  afterwards only for security/crash fixes (and the behaviour-neutral
+  seams of ADR-0356 s.18: setters whose default is the frozen constant,
+  Classic proven bit-identical); its profile data is a **copy**
   (`data/classic/profiles_track.json`, `profiles_master.json`), never
   shared with the Modern files. Modern lives in its own files.
 - Tests written FIRST (RT-bug style, before any Modern code, in PR1):
@@ -840,7 +842,7 @@ Gap: Modern with the S2 profiles changes only the paths; the tonal stage ignores
 ### S2b details (ADR-0356 s.11-14; no new ADR)
 - Modern tonal stage reads from the active profile: `hpf` (freq, slope), wide bells (<= 6, Q <= 1.5), taste layer (<= 12 entries, `scope` generic|recording; recording entries active only when Learn or loading a session with them enables them, else bypassed), sub boost under 60 Hz capped by `low_boost_max_db` and the A.9 rails (HPF mandatory under any sub-60 boost, level_match + true-peak ceiling).
 - Coefficients computed off the audio thread when role/profile changes; handed over by the existing double-buffer swap; per-sample crossfade of 20 ms (no click). Zero allocation/lock in `process()`; RTSan on the new targets.
-- Classic: no source under `src/classic` or `data/classic` touched; tests (a)(b)(c) of section 00 rerun bit-identical; Modern with `role` unset = S1 output bit-identical (golden).
+- Classic: no behaviour change under `src/classic` or `data/classic` (only ADR-0356 s.18 seams, defaults pinned); tests (a)(b)(c) of section 00 rerun bit-identical; Modern with `role` unset = S1 output bit-identical (golden).
 - Tests: per role, the measured magnitude response of the tonal stage (pink noise, 1/3 oct) matches the profile's curve within +-0.5 dB 40 Hz-16 kHz, +-1 dB elsewhere; role change under signal: no sample step above -60 dBFS residual vs crossfade reference; taste recording entries off without Learn.
 - Bench policy (also re-measures the S2 bass eco gate): `tools/build-slot.sh` Release, machine load < 1.0 (checked with `uptime` before and after, run discarded otherwise), 48 kHz/128 frames (q128, ADR-0011 s.4; a 64-frame run is informative only), 10 000 blocks after 1 000 warm-up, report p50/p99/p99.9 per profile; gate = p99.9 against the class C budget (ADR-0011 3.5). Profiles over it ship an eco variant (fewer bells, paths in eco) or are gated off. The S2 figure (p50 198 us at load 8.6 vs 115 us in S1) is UNVERIFIED until re-run this way; researcher re-measures it first.
 

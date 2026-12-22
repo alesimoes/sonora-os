@@ -52,6 +52,7 @@ public:
         quiet_floor_ = power;
         dynamics_.set_freeze_power(std::max(power, Dynamics::kFreezePower));
     }
+    double quiet_floor() const noexcept { return quiet_floor_; }
 
     const Plan& plan() const noexcept { return plan_; }
     // Exact, in samples (the PDC the processor declares).
