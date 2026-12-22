@@ -78,7 +78,8 @@ def commands(session, reference, roles, roles_path=None):
             "# bounce: bounce.mix (MCP tool of sonora-agent-tools); the engine writes SESSION/Bounced Files/<name>.wav; copy it to " + q(s + "/rack.wav"),
             "tools/rack-role-levels.py %s --endpoint ENGINE_SOCKET --roles %s --out %s   # per-role level balance, after Learn, before the loud solve"
             % (q(s), q(roles_path or "ROLES.json"), q(s + "/role-gains.json")),
-            "tools/rack-loud-solve.py %s --endpoint ENGINE_SOCKET --master-insert ins:master/N" % q(s)]
+            "tools/rack-loud-solve.py %s --endpoint ENGINE_SOCKET --master-insert ins:master/N --spectrum-target %s   # tilt once, then trim (above target) or loud (below); the spectrum file is measured from the hand mix earlier, never the hand bounce itself"
+            % (q(s), q(s + "/target-spectrum.json"))]
     for r in roles:
         cmds.append("# stem for %s: render.subset / render.solo (MCP tool of sonora-agent-tools) -> %s"
                     % (r, q("%s/subset_%s.wav" % (s, r))))
@@ -101,6 +102,10 @@ def skeleton(session, reference, cmds):
         "| Measure | Tolerance | Result |", "|---|---|---|", rows, "",
         "## Level balance (tools/rack-role-levels.py)", "",
         "Not run. Within +-1 LU per role is the criterion of that step, not the final tolerance table.", "",
+        "## Master fit (tools/rack-loud-solve.py)", "",
+        "Not run. Lists the set `tilt`, `trim`, `loud`; they are fitted to this one programme. The 0.8 mean "
+        "shelf response behind `tilt` is an assumption (the residual excess is its check). With the guard off "
+        "and trim > 0 or tilt != 0 at loud 0 the report says: no true-peak ceiling active.", "",
         "## Simplification", "", "Output of `tools/build-rack-session.py --check`:", "", "```", "```", "",
         "## Manual touches", "", "None recorded.", "",
         "## Owner listening", "", "Requested with the bounce path.", ""])

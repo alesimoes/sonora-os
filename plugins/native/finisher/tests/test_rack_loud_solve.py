@@ -187,10 +187,11 @@ def sets_then_commit(calls, value):
     return False
 
 
-# (1) success path: trials 100 -> -14, 200 -> -9.0, 180 -> -8.0: best (200 %) is not the last trial.
+# (1) trials at the built loud 40 -> -14 (below target: loud branch), 173.333 -> -9.0, 146.7 -> -8.0:
+# the best (173.333) is not the last trial.
 rc, calls, err = drive([-14.0, -9.0, -8.0])
 check(rc == 3, "decreasing stops with exit 3: %s" % rc)
-check(sets_then_commit(calls, 200.0), "best write (200 pct) is followed by a commit: %s" % calls)
+check(sets_then_commit(calls, 173.333), "best write (173.333 pct) is followed by a commit: %s" % calls)
 check(calls[-1][0] == "agent.commit", "the run ends on a commit")
 # (2) the solve fails after a write: the original loud (40) is written back and committed, then 'restored'.
 rc, calls, err = drive([rls.RackError("measure failed")])
@@ -244,4 +245,100 @@ for name in ("t_3", "t_never"):
         check(False, "loud error: " + name)
     except rls.RackError:
         pass
+
+# ---- plan 11e: tilt once, then trim (above target) or loud (below) ----
+import rack_tilt as rt
+# Sign and rounding: rack stronger (e > 0) -> negative tilt (darker); g = -e/0.8, tilt = round(g/0.06).
+t, g, sat = rt.tilt_for(2.4)
+check(t == -50 and near(g, -3.0) and not sat, "tilt for +2.4 dB: %s %s" % (t, g))
+check(rt.tilt_for(-2.4)[0] == 50, "tilt sign: rack too dark -> positive")
+check(rt.tilt_for(0.05)[0] == -1 and rt.tilt_for(0.0)[0] == 0, "rounding to whole percent")
+t, g, sat = rt.tilt_for(10.0)
+check(t == -100 and near(g, -6.0) and sat, "clamp at -6 dB / -100 %%, saturated: %s %s" % (t, sat))
+t, g, sat = rt.tilt_for(-9.0)
+check(t == 100 and near(g, 6.0) and sat, "clamp at +6 dB / +100 %")
+rack_b = [(1000.0, 5.0), (4000.0, 9.0), (5000.0, 3.0), (10000.0, 1.0), (14000.0, 2.0), (16000.0, 9.0)]
+targ_b = [(1000.0, 5.0), (4000.0, 0.0), (5000.0, 1.0), (10000.0, -1.0), (14100.0, 0.0), (16000.0, 0.0)]
+e, n = rt.high_excess(rack_b, targ_b)
+check(n == 3 and near(e, 2.0), "mean of rack minus target over 4.5-14.5 kHz only: %s %s" % (e, n))
+check(rt.high_excess(rack_b, [(100.0, 0.0)]) == (None, 0), "no matching band: no value")
+check(rt.no_ceiling(False, 0.0, -10, 0.0) and not rt.no_ceiling(True, 0.0, -10, 0.0)
+      and rt.no_ceiling(False, 2.0, 0, 50.0) and not rt.no_ceiling(False, 0.0, -10, 20.0)
+      and not rt.no_ceiling(False, -3.0, 0, 0.0), "no-ceiling rule")
+
+hand_path = os.path.join(d, "HAND-BOUNCE-NEVER-READ.wav")
+spec_path = os.path.join(d, "target-spectrum.json")
+CENTERS = [5000.0, 8000.0, 11000.0, 14000.0]
+with open(spec_path, "w") as f:
+    json.dump({"bands": [{"center_hz": c, "level_db": -20.0} for c in CENTERS]}, f)
+
+
+def meas(lufs, excess):
+    return {"lufs": lufs, "crest400": 8.0, "lra": 3.0, "bands": [(c, -20.0 + excess) for c in CENTERS]}
+
+
+def drive2(measures, params, spectrum=True):
+    fake = Fake("S1", params)
+    fake.close = lambda: None
+    seq, seen = list(measures), []
+
+    def measure(_analyze, path):
+        seen.append(path)
+        m = seq.pop(0)
+        if isinstance(m, Exception):
+            raise m
+        return m
+
+    saved = (rls.AgentClient, rls.bounce_to, rls.measure_file)
+    rls.AgentClient = lambda cmd, env: fake
+    rls.bounce_to = lambda agent, folder, name: "bounce.wav"
+    rls.measure_file = measure
+    os.environ["SONORA_AGENT_TOKEN"] = "t" * 40
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = rls.main([d, "--endpoint", "e", "--master-insert", "ins:9/0", "--target-lufs", "-10",
+                           "--targets", os.path.join(d, "none.json"), *(["--spectrum-target", spec_path] if spectrum else [])])
+    finally:
+        rls.AgentClient, rls.bounce_to, rls.measure_file = saved
+    writes = [(c[1]["params"][0]["id"], c[1]["params"][0]["value"]) for c in fake.calls if c[0] == "insert.set_params"]
+    return rc, writes, out.getvalue(), err.getvalue(), seen
+
+
+P0 = [{"key": "loud", "value": 0.0}, {"key": "guard", "value": 0.0}]
+# Above target: excess +2.4 -> tilt -50 written once; re-bounce excess +0.4 (residual printed, no
+# second tilt); LUFS -7.5 is above -10 -> trim by the secant on trim (1 LU/dB): -2.5 -> -10.0.
+rc, writes, out, err, seen = drive2([meas(-7.0, 2.4), meas(-7.5, 0.4), meas(-10.0, 0.4)], P0)
+check(rc == 0, "converged: %s %s" % (rc, err))
+check(writes == [("tilt", -50.0), ("trim", -2.5)], "tilt once then trim only; loud held: %s" % writes)
+check("residual excess after the one tilt step: +0.40 dB" in out and "0.8 mean shelf response is an assumption" in out, out)
+check("no true-peak ceiling active" in out and "tilt -50 %, trim -2.5 dB, loud 0.0 %" in out, "ceiling + set values: " + out)
+check(seen == ["bounce.wav"] * 3 and hand_path not in seen, "only the rack's own bounces were measured")
+check(sum(1 for w in writes if w[0] == "tilt") == 1, "tilt written exactly once")
+# Below target: loud branch (trim never written); excess within a hair: tilt 0 writes nothing.
+rc, writes, out, err, _ = drive2([meas(-12.0, 0.0), meas(-9.9, 0.0)], P0)
+check(rc == 0 and [w[0] for w in writes] == ["loud"] and writes[0][1] > 0, "below target solves loud: %s %s" % (writes, err))
+check("trim +0.0 dB" in out and "tilt +0 %" in out and "tilt not set" not in out, "values listed: " + out)
+# Already inside the stop width after tilt: nothing but the tilt is written.
+rc, writes, out, err, _ = drive2([meas(-7.0, 2.4), meas(-10.1, 0.0)], P0)
+check(rc == 0 and writes == [("tilt", -50.0)], "inside the stop width after tilt: %s" % writes)
+# Saturation names the role balance; guard on (the descriptor default) prints no 'no ceiling'.
+rc, writes, out, err, _ = drive2([meas(-10.0, 9.0), meas(-10.0, 4.0)], [{"key": "loud", "value": 0.0}])
+check(writes == [("tilt", -100.0)] and "the residual is the role balance, not the Master" in out, out)
+check("no true-peak ceiling active" not in out, "guard on: no such line")
+# Trim bottoms out: the report says the target is still above.
+rc, writes, out, err, _ = drive2([meas(5.0, 0.0), meas(2.0, 0.0), meas(2.0, 0.0), meas(2.0, 0.0)], P0)
+check(rc == 3 and "still above at trim -12 dB" in out, "trim limit reported: %s %s" % (rc, out))
+# Without --spectrum-target tilt stays 0 and the report says why.
+rc, writes, out, err, _ = drive2([meas(-12.0, 3.0), meas(-10.0, 3.0)], P0, spectrum=False)
+check(rc == 0 and all(w[0] != "tilt" for w in writes) and "tilt not set (0): no --spectrum-target" in out, out)
+saved_spec = spec_path
+spec_path = os.path.join(d, "missing.json")
+rc, writes, out, err, _ = drive2([], P0)
+check(rc == 2 and writes == [], "an unreadable spectrum target is a usage error before any write")
+# An original tilt or trim is restored after a failure.
+spec_path = saved_spec
+rc, writes, out, err, _ = drive2([meas(-7.0, 2.4), rls.RackError("measure failed")],
+                                 P0 + [{"key": "tilt", "value": 30.0}, {"key": "trim", "value": -1.0}])
+check(rc == 1 and ("tilt", 30.0) in writes and ("trim", -1.0) in writes and writes[-1] == ("loud", 0.0), "restored: %s" % writes)
 print("ok")
