@@ -19,6 +19,7 @@
 // Topology-preserving one-poles (V. Zavalishin, "The Art of VA Filter
 // Design", 2012) and the SVF the imager uses, so coefficients can move per
 // control block without clicks. Fixed-size, no allocation.
+// Public so the Finisher reuses the same kernel (plan finisher.role_rack.11h).
 #pragma once
 
 #include <cstdint>

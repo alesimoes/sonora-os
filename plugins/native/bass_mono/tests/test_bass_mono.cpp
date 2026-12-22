@@ -150,7 +150,7 @@ Settings cfg(float freq, std::uint32_t slope, float wl, float wh) {
     return {{bm::kFreq, freq}, {bm::kSlope, static_cast<float>(slope)}, {bm::kWidthLow, wl}, {bm::kWidthHigh, wh}};
 }
 
-// |wL LP + wH HP| of the documented legs (side_crossover.h), t = f / f0.
+// |wL LP + wH HP| of the documented legs (sonora/native/side_crossover.h), t = f / f0.
 double analytic(std::uint32_t slope, double wl, double wh, double t) {
     using C = std::complex<double>;
     const C s(0.0, t);

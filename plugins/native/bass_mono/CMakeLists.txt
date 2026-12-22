@@ -1,7 +1,7 @@
 # AS Bass Mono: frequency-dependent side width (ADR-0382, ADR-0011 N0).
 add_library(sonora_native_bass_mono STATIC src/bass_mono.cpp src/side_crossover.cpp)
 target_include_directories(sonora_native_bass_mono PUBLIC include)
-target_link_libraries(sonora_native_bass_mono PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
+target_link_libraries(sonora_native_bass_mono PUBLIC sonora_native_sdk sonora_dsp)
 
 add_library(sonora_native_bass_mono_suite STATIC tests/suite.cpp)
 target_link_libraries(sonora_native_bass_mono_suite PUBLIC sonora_native_bass_mono sonora_dsp_measure)
@@ -15,6 +15,11 @@ target_link_libraries(test_dsp_bass_mono PRIVATE sonora_native_bass_mono)
 # The counting operator new/delete pair is the test's own, as the bundle driver's.
 target_compile_options(test_dsp_bass_mono PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_bass_mono COMMAND test_dsp_bass_mono)
+
+# The public side crossover header the Finisher reuses.
+add_executable(test_dsp_bass_mono_side_crossover tests/test_side_crossover_api.cpp)
+target_link_libraries(test_dsp_bass_mono_side_crossover PRIVATE sonora_native_bass_mono)
+add_test(NAME dsp_bass_mono_side_crossover COMMAND test_dsp_bass_mono_side_crossover)
 
 # The LV2 and VST3 bundles (ADR-0011 N1). MEMORYLESS: the mono bundle copies
 # its input (no side, nothing to filter), so the driver's "a burst left state
