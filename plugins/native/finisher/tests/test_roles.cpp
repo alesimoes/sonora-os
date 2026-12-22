@@ -136,19 +136,21 @@ int test_cpu_gate() {
         const m::PathSet& set = paths[g + i];
         switch (r.mode) {
         case m::PathMode::On:
-            CHECK(r.bench_us <= 150.0 && set.paths.size() == r.role_paths.size());
+            CHECK(r.bench_us <= m::kTrackCpuBarUs && set.paths.size() == r.role_paths.size());
             break;
         case m::PathMode::Eco:
-            CHECK(r.bench_us > 150.0 && r.eco_us > 0.0 && r.eco_us <= 150.0);
+            CHECK(r.bench_us > m::kTrackCpuBarUs && r.eco_us > 0.0 && r.eco_us <= m::kTrackCpuBarUs);
             CHECK(set.paths.size() == r.role_paths.size() && !has_tube(set));
             break;
         case m::PathMode::Gated:
             // 0 = not benched yet on a quiet machine (S2c: load > 1.0 when it
             // was written): unmeasured stays gated (ADR-0011 3.5).
-            CHECK((r.bench_us > 150.0 || r.bench_us == 0.0) && set.paths.empty());
+            CHECK((r.bench_us > m::kTrackCpuBarUs || r.bench_us == 0.0) && set.paths.empty());
             break;
         }
     }
+    // The Track's bar is class C, never the Master's class D.
+    CHECK(m::kTrackCpuBarUs == 150.0 && m::cpu_bar_us(fin::Variant::Track) == 150.0);
     // The measured table of the report: which role is in which mode.
     CHECK(role_entry(0)->mode == m::PathMode::On && role_entry(1)->mode == m::PathMode::On);
     // Re-benched in S2b at q128 (ADR-0011 section 4) on a quiet machine
@@ -271,6 +273,42 @@ int test_extractor_output_validates() {
     return 0;
 }
 
+// The Master is class D (ADR-0011 3.5, 400 us p99.9 at q128): a profile is
+// `on` only inside it, gated otherwise, and its glue is built when on.
+int test_master_cpu_gate() {
+    CHECK(m::kMasterCpuBarUs == 400.0 && m::cpu_bar_us(fin::Variant::Master) == 400.0);
+    for (const m::SeedProfile& e : m::seed_entries(fin::Variant::Master)) {
+        if (!e.role) continue;
+        if (e.mode == m::PathMode::On) CHECK(e.bench_us > 0.0 && e.bench_us <= m::kMasterCpuBarUs);
+        else CHECK(e.bench_us > m::kMasterCpuBarUs || e.bench_us == 0.0);
+    }
+    // Dense, tonal + glue: 324.4 us (S8b), inside class D, so it is on.
+    const auto& e = m::seed_entries(fin::Variant::Master);
+    CHECK(e.back().profile.id == "dense" && e.back().mode == m::PathMode::On && e.back().bench_us == 324.4);
+    // The reader applies the plugin's bar to eco_us: 300 us is class D, not
+    // class C. Master: the shipped data with Dense edited to eco; Track: the
+    // fixture the same way.
+    auto parses = [](std::string text, const std::string& from, const std::string& to) {
+        const auto at = text.find(from);
+        if (at == std::string::npos) return false;
+        text.replace(at, from.size(), to);
+        std::vector<m::SeedProfile> out;
+        std::string error;
+        return m::parse_seed(text, out, error);
+    };
+    const std::string master(m::seed_profiles_json(fin::Variant::Master));
+    const std::string dense_cpu = "\"mode\": \"on\"";
+    CHECK(parses(master, dense_cpu, "\"mode\": \"eco\", \"eco_us\": 300"));
+    CHECK(!parses(master, dense_cpu, "\"mode\": \"eco\", \"eco_us\": 450"));
+    std::ifstream f(std::string(FINISHER_FIXTURE_DIR) + "/synthetic_expected_profile.json", std::ios::binary);
+    std::ostringstream body;
+    body << f.rdbuf();
+    const std::string track = R"({"schema": 2, "scope": "track", "profiles": [)" + body.str() + "]}";
+    CHECK(parses(track, "\"mode\": \"gated\"", "\"mode\": \"eco\", \"eco_us\": 140"));
+    CHECK(!parses(track, "\"mode\": \"gated\"", "\"mode\": \"eco\", \"eco_us\": 300"));
+    return 0;
+}
+
 // The rules refuse what they name (the validator's own tests are
 // test_profile_schema2; here the seed reader's).
 int test_seed_reader_refuses() {
@@ -301,7 +339,7 @@ int test_seed_reader_refuses() {
 int main() {
     int failed = test_seed_order_and_choice() + test_tonal_rules() + test_cut_bands_are_corners() + test_cpu_gate() +
                  test_every_role_loads_in_prepare() + test_paths_on_and_gate() + test_classic_never_sees_roles() +
-                 test_old_state_reads_none() + test_extractor_output_validates() + test_seed_reader_refuses();
+                 test_old_state_reads_none() + test_extractor_output_validates() + test_seed_reader_refuses() + test_master_cpu_gate();
     if (failed == 0) std::printf("test_native_finisher_roles: pass\n");
     return failed == 0 ? 0 : 1;
 }
