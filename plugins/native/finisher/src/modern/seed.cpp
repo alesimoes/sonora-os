@@ -30,22 +30,34 @@ std::vector<PathSet> paths_of(const std::vector<SeedProfile>& entries) {
     return out;
 }
 
-LoudCurve loud_curve_of(Variant scope) {
-    LoudCurve out;
+// A top-level curve block of the seed, or the absent curve when it is
+// missing or breaks its rules.
+template <typename Curve, typename Parse>
+Curve curve_of(Variant scope, const char* key, Parse parse) {
+    Curve out;
     json::Value root;
     json::Error parse_error;
     std::string error;
     if (!json::parse(seed_profiles_json(scope), root, parse_error) || !root.is_object()) return out;
-    const json::Value* block = root.find("loud_curve");
-    if (block == nullptr || !parse_loud_curve(*block, out, error)) out = LoudCurve{};
+    const json::Value* block = root.find(key);
+    if (block == nullptr || !parse(*block, out, error)) out = Curve{};
     return out;
 }
+
+LoudCurve loud_curve_of(Variant scope) { return curve_of<LoudCurve>(scope, "loud_curve", parse_loud_curve); }
+ToneCurve tone_curve_of(Variant scope) { return curve_of<ToneCurve>(scope, "tone_curve", parse_tone_curve); }
 
 }  // namespace
 
 const LoudCurve& seed_loud_curve(Variant scope) {
     static const LoudCurve master = loud_curve_of(Variant::Master);
     static const LoudCurve track = loud_curve_of(Variant::Track);
+    return scope == Variant::Track ? track : master;
+}
+
+const ToneCurve& seed_tone_curve(Variant scope) {
+    static const ToneCurve master = tone_curve_of(Variant::Master);
+    static const ToneCurve track = tone_curve_of(Variant::Track);
     return scope == Variant::Track ? track : master;
 }
 

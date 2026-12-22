@@ -105,4 +105,27 @@ struct LoudCurve {
 // Reads and checks a `loud_curve` block (strict; each error names the rule).
 bool parse_loud_curve(const json::Value& block, LoudCurve& out, std::string& error);
 
+// The Master's Tone stage (ADR-0356 section 17; plan finisher.role_rack
+// 11e): a top-level `tone_curve` block of the Modern Master seed, the map
+// from the `tilt` knob to two minimum-phase sections, each gain linear in
+// `tilt` and exactly 0 dB at 0:
+//
+//   "tone_curve": {"shelf_hz": 4500, "shelf_q": 0.707, "shelf_db_per_pct": 0.06,
+//                  "bell_hz": 80, "bell_q": 0.8, "bell_db_per_pct": -0.015,
+//                  "smoothing_ms": 20,
+//                  "cpu": {"mode": "gated", "p999_us": 0, "max_us": 0, "delta_us": 0}}
+//
+// The same class D gate as `loud_curve`. Absent block = no stage.
+struct ToneCurve {
+    bool present = false;
+    bool gated = true;
+    double shelf_hz = 4500.0, shelf_q = 0.707, shelf_db_per_pct = 0.06;
+    double bell_hz = 80.0, bell_q = 0.8, bell_db_per_pct = -0.015;
+    double smoothing_ms = 20.0;
+    double p999_us = 0.0, max_us = 0.0, delta_us = 0.0;
+};
+
+// Reads and checks a `tone_curve` block (strict; each error names the rule).
+bool parse_tone_curve(const json::Value& block, ToneCurve& out, std::string& error);
+
 }  // namespace sonora::finisher::modern

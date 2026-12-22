@@ -187,6 +187,22 @@
       "default": "0 % (off: the output is exactly as before)",
       "what": "Modern engine only. A soft clip followed by make-up gain, after the level match and before the true-peak ceiling: it shaves the highest peaks and raises the level, so the mix gets louder and denser. At 100 % the clip sits 4.7 dB under the input and the make-up adds 2 dB; everything scales with the knob. A change glides over 20 ms. Classic ignores it.",
       "tips": "Raise it until the mix reaches the loudness you want, listening for flattened drums; keep the ceiling on for delivery."
+    },
+    {
+      "key": "tilt",
+      "label": "Tilt",
+      "range": "-100 to +100 %",
+      "default": "0 % (off: the output is exactly as before)",
+      "what": "Modern engine only. A broad tone tilt after the level match: a high shelf at 4.5 kHz (6 dB at full turn) with a gentle 80 Hz bell the other way (1.5 dB at full turn). Negative is darker with a little more low end, positive is brighter and a little leaner. Zero latency; a change glides over 20 ms. The level match does not compensate it. Classic ignores it.",
+      "tips": "Use it for a mix that is too bright or too dull as a whole; fix the balance of single instruments on their own tracks first. With the ceiling off, a tilt can raise the peaks."
+    },
+    {
+      "key": "trim",
+      "label": "Level",
+      "range": "-12 to +6 dB",
+      "default": "0 dB (off: the output is exactly as before)",
+      "what": "Modern engine only. A plain output level trim after the tone tilt and before the Loudness stage, the same on both channels. The level match does not give it back, and Loudness sees the trimmed signal. A change glides over 20 ms. Classic ignores it.",
+      "tips": "Turn it down when the mix is louder than you want; turn Loudness up when it is quieter. Above 0 dB, keep the ceiling on: without it nothing stops the peaks."
     }
   ],
   "technical": [

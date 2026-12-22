@@ -346,6 +346,33 @@ int test_modern_tonal_roles() {
     return 0;
 }
 
+// The Master's own stages moving (ADR-0356 sections 16, 17): Modern, role
+// Dense, `tilt`, `trim` and `loud` stepped while playing, the engine flipped,
+// non-finite input inside a glide. No allocation, finite, latency unmoved.
+int test_master_tail_moving() {
+    for (std::uint32_t ch : {2u, 1u}) {
+        auto p = make_finisher();
+        CHECK(p->prepare(kFs, kBlock, ch));
+        const std::uint32_t latency = p->latency();
+        p->set_param(kMasterEngine, 1.0f);
+        p->set_param(kMasterRole, 1.0f);
+        Chans x = programme(3.0, ch);
+        for (std::size_t i = 50000; i < 50300; ++i) x[0][i] = std::numeric_limits<float>::quiet_NaN();
+        const Driven d = drive(*p, x, [](std::size_t block, std::vector<ParamEvent>& ev) {
+            if (block % 9 == 0) ev.push_back({0, kMasterTilt, static_cast<float>((block * 53) % 201) - 100.0f});
+            if (block % 13 == 0) ev.push_back({17, kMasterTrim, static_cast<float>((block * 7) % 19) - 12.0f});
+            if (block % 31 == 0) ev.push_back({5, kMasterLoud, static_cast<float>((block * 11) % 201)});
+            if (block % 101 == 0) ev.push_back({64, kMasterEngine, static_cast<float>((block / 101) % 2 == 0)});
+        });
+        std::printf("Finisher, %u ch, tilt/trim/loud moving: %ld allocations\n", ch, d.allocations);
+        CHECK(d.allocations == 0);
+        for (const auto& c : d.y)
+            for (float v : c) CHECK(std::isfinite(v));
+        CHECK(p->latency() == latency);
+    }
+    return 0;
+}
+
 int test_latency() {
     auto live = make_finisher();
     CHECK(live->prepare(kFs, kBlock, 2));
@@ -450,6 +477,7 @@ int main() {
     r = r != 0 ? r : test_meter_split();
     r = r != 0 ? r : test_nonfinite();
     r = r != 0 ? r : test_modern_tonal_roles();
+    r = r != 0 ? r : test_master_tail_moving();
     r = r != 0 ? r : test_latency();
     r = r != 0 ? r : test_descriptor(fin::Variant::Master);
     r = r != 0 ? r : test_descriptor(fin::Variant::Track);

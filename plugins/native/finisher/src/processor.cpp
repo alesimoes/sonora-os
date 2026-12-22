@@ -8,15 +8,13 @@
 #include <string>
 #include <vector>
 
+#include "master_tail.h"
 #include "param_tables.h"
 #include "sonora/dsp/smoothing.h"
-#include "sonora/finisher/ceiling.h"
 #include "sonora/finisher/core.h"
 #include "sonora/finisher/loudness_match.h"
 #include "sonora/finisher/low_cut.h"
-#include "sonora/finisher/modern/glue.h"
 #include "sonora/finisher/modern/learn.h"
-#include "sonora/finisher/modern/loudness.h"
 #include "sonora/finisher/modern/path_bank.h"
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/seed.h"
@@ -47,9 +45,6 @@ constexpr double kProfileGlideMs = 250.0;
 // a corner at audio rates and adds 72 samples at 48 kHz.
 constexpr double kGuardLookaheadSeconds = 0.0015;
 constexpr double kGuardReleaseSeconds = 0.10;
-// Guard off keeps the delay line (the latency never changes while playing):
-// a ceiling no sample reaches.
-constexpr double kGuardOffCeiling = 1.0e6;
 // The compressor (6 dB at most) and the trim together stay inside this. The
 // A/B match is the only reader: the level match has its own +-6 dB clamp.
 constexpr double kMatchMaxGain = 2.5119;  // 8 dB
@@ -118,11 +113,6 @@ protected:
         const auto quality = master() && value(kQuality) > 0.5f ? finisher::Quality::High : finisher::Quality::Live;
         if (!core_.prepare(sample_rate(), channels(), quality, variant_)) return false;
         std::uint32_t latency = core_.latency();
-        if (master()) {
-            const auto ahead = static_cast<std::uint32_t>(std::lround(kGuardLookaheadSeconds * sample_rate()));
-            if (!guard_.prepare(sample_rate(), channels(), ahead, kGuardReleaseSeconds)) return false;
-            latency += guard_.latency();
-        }
         match_.prepare(sample_rate(), kMatchMaxGain);
         match_mix_ = smoother(kMatch).current();
         // The dry is delayed by the core's latency alone: the ceiling after
@@ -148,15 +138,17 @@ protected:
         // Zero latency (IIR): the reported figure does not move.
         if (!tonal_.prepare(tonal_designs_, sample_rate(), channels())) return false;
         tonal_.snap(tonal_key());
-        // The Master's glue stage: built for the one profile that has it, so
-        // the reported latency is the same with it on or off (zero, held by
-        // GlueStage::prepare).
-        if (master() && !glue_.prepare(glue_spec_, *path_factory_, sample_rate(), max_frames(), channels(), error))
-            return false;
-        // The Loudness stage (ADR-0356 s.16): zero latency too; not built while gated.
-        if (master() && !loud_.prepare(finisher::modern::seed_loud_curve(variant_), *path_factory_, sample_rate(),
-                                       max_frames(), channels(), error))
-            return false;
+        // The Master's own stages (master_tail.h): the ceiling's look-ahead
+        // is the only latency they add; glue, Tone, Trim and Loudness add none.
+        if (master()) {
+            const finisher::MasterTail::Setup setup = {
+                sample_rate(), max_frames(), channels(),
+                static_cast<std::uint32_t>(std::lround(kGuardLookaheadSeconds * sample_rate())), kGuardReleaseSeconds};
+            if (!tail_.prepare(setup, glue_spec_, finisher::modern::seed_loud_curve(variant_),
+                               finisher::modern::seed_tone_curve(variant_), *path_factory_, error))
+                return false;
+            latency += tail_.latency();
+        }
         set_latency(latency);
         return true;
     }
@@ -187,9 +179,7 @@ protected:
         level_.reset();
         paths_.reset(path_profile(), paths_active(), macros_now());
         tonal_.snap(tonal_key());
-        if (master()) glue_.reset(), loud_.reset();
-        if (master()) guard_.reset();
-        guard_gr_db_ = 0.0;
+        if (master()) tail_.reset();
     }
 
     // Once per process() call, after render(): fixed arrays, no allocation.
@@ -205,9 +195,8 @@ protected:
         t.meter(ui::kMeterBalance, frame_.balance_db);
         t.meter(ui::kMeterWidth, frame_.width_db);
         t.meter(ui::kMeterOpen, frame_.open_db);
-        t.meter(ui::kMeterGrCeiling, ui::finite_or_zero(guard_gr_db_));
+        t.meter(ui::kMeterGrCeiling, ui::finite_or_zero(master() ? tail_.take_guard_gr_db() : 0.0));
         t.meter(ui::kMeterTrimRms, frame_.trim_rms_db);
-        guard_gr_db_ = 0.0;
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
@@ -237,13 +226,12 @@ protected:
         paths_.process(cut, out, frames, path_profile(), paths_active(), advance_macros(frames));
         // The Master's glue (Modern, role Dense): after the base and its
         // tonal stage, before the level match and the true-peak ceiling.
-        if (master()) glue_.process(out, frames, glue_amount());
+        if (master()) tail_.glue(out, frames, glue_amount());
         apply_level_match(cut, out, frames);
         apply_match(in, out, frames);
-        // The Loudness stage (Modern Master): after both matches measured,
-        // before the ceiling. Classic asks 0, so it never runs there.
-        if (master()) loud_.process(out, frames, modern() ? value(kMasterLoud) : 0.0f);
-        if (master()) apply_guard(out, frames);
+        // Tone, Trim, Loudness (Modern Master), then the ceiling: after both
+        // matches measured, so neither gives them back. Classic asks 0.
+        if (master()) tail_.finish(out, frames, tail_asks());
     }
 
 private:
@@ -439,14 +427,12 @@ private:
         }
     }
 
-    // Last in the chain: whatever the stages above lifted, nothing leaves
-    // over the ceiling in dBTP (true peak, 4x; ceiling.h).
-    void apply_guard(float* const* out, std::uint32_t frames) noexcept {
-        const bool on = value(kGuard) > 0.5f;
-        const double ceiling_db = smoother(kCeilingDbtp).current();
-        guard_.set_ceiling(on ? std::pow(10.0, ceiling_db / 20.0) : kGuardOffCeiling);
-        guard_.process(out, frames);
-        guard_gr_db_ = std::max(guard_gr_db_, guard_.take_reduction_db());
+    finisher::MasterTail::Asks tail_asks() noexcept {
+        finisher::MasterTail::Asks a;
+        if (modern()) a.tilt = value(kMasterTilt), a.trim_db = value(kMasterTrim), a.loud = value(kMasterLoud);
+        a.guard_on = value(kGuard) > 0.5f;
+        a.ceiling_db = smoother(kCeilingDbtp).current();
+        return a;
     }
 
     static double mean_square(const float* const* x, std::uint32_t i, std::uint32_t chs) noexcept {
@@ -457,8 +443,6 @@ private:
 
     const Variant variant_;
     finisher::FinisherCore core_;
-    finisher::Ceiling guard_;
-    double guard_gr_db_ = 0.0;
     ui::Frame frame_;
     LevelMatch match_;
     double match_mix_ = 0.0;
@@ -469,9 +453,8 @@ private:
     finisher::modern::PathBank paths_;
     std::vector<finisher::modern::TonalDesign> tonal_designs_;
     finisher::modern::TasteLayer tonal_;
-    finisher::modern::GlueStage glue_;
     finisher::modern::GlueSpec glue_spec_;
-    finisher::modern::LoudnessStage loud_;
+    finisher::MasterTail tail_;
     std::array<std::vector<float>, 2> cut_;  // the cut input, max_frames each
 
     tonaltrim::TargetSlot target_slot_;

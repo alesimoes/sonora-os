@@ -121,6 +121,16 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
 #define FIN_LOUD_PARAM \
     {"loud", "Loudness", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 0.0f, 20.0f, false, false, false, "%.0f %%", \
      nullptr, 0, 0.0f}
+// ADR-0356 section 17, Master only, Modern's: the Level trim and the Tone
+// tilt (modern/trim.h, modern/tone.h). Default 0 and absent 0 (neither stage
+// runs), not automatable (the acceptance builder sets them once; each stage
+// ramps a change over 20 ms itself).
+#define FIN_TRIM_PARAM \
+    {"trim", "Level", Unit::Decibel, Taper::Linear, -12.0f, 6.0f, 0.0f, 20.0f, false, false, false, "%+.1f dB", \
+     nullptr, 0, 0.0f}
+#define FIN_TILT_PARAM \
+    {"tilt", "Tilt", Unit::Percent, Taper::Linear, -100.0f, 100.0f, 0.0f, 20.0f, false, false, false, "%+.0f %%", \
+     nullptr, 0, 0.0f}
 #define FIN_PATHS_ON_PARAM \
     {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
      nullptr, 0, 0.0f}
@@ -160,6 +170,8 @@ const ParamInfo kMasterParams[kMasterCount] = {
     FIN_MASTER_ROLE_PARAM,
     FIN_GLUE_PARAM,
     FIN_LOUD_PARAM,
+    FIN_TRIM_PARAM,
+    FIN_TILT_PARAM,
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
@@ -200,6 +212,7 @@ const ParamHint kMasterHints[] = {
     {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
     {"engine", "target", Widget::Choice, nullptr},  {"role", "target", Widget::Choice, nullptr},
     {"glue", "dynamics", Widget::Knob, nullptr},    {"loud", "dynamics", Widget::Knob, nullptr},
+    {"trim", "dynamics", Widget::Knob, nullptr},    {"tilt", "target", Widget::Knob, nullptr},
 };
 
 const ParamHint kTrackHints[] = {

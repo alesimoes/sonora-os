@@ -75,7 +75,10 @@ target_link_libraries(sonora_native_finisher_learn PUBLIC sonora_native_sdk sono
 # and taste sections, designed per profile on the control thread and run by
 # a fixed bank on the audio thread. Neutral; the schema-2 header reaches
 # sonora_json's header only.
-add_library(sonora_native_finisher_tonal STATIC src/modern/tonal_profile.cpp src/modern/taste_layer.cpp)
+# The Master's Tone and Trim (ADR-0356 section 17) are here too: two matched
+# sections and a gain, nothing but sonora_dsp.
+add_library(sonora_native_finisher_tonal STATIC src/modern/tonal_profile.cpp src/modern/taste_layer.cpp
+  src/modern/tone.cpp src/modern/trim.cpp)
 target_include_directories(sonora_native_finisher_tonal PUBLIC include)
 target_link_libraries(sonora_native_finisher_tonal PUBLIC sonora_dsp sonora_json)
 
@@ -96,7 +99,7 @@ target_link_libraries(sonora_native_finisher_paths_native
 
 # Both variants' processor class and tables. The file slot and the level
 # match are Tonal Trim's.
-add_library(sonora_native_finisher STATIC src/processor.cpp src/param_tables.cpp)
+add_library(sonora_native_finisher STATIC src/processor.cpp src/master_tail.cpp src/param_tables.cpp)
 target_include_directories(sonora_native_finisher PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_finisher
   PUBLIC sonora_native_sdk sonora_native_finisher_core sonora_native_finisher_data sonora_native_tonaltrim_target
@@ -282,8 +285,9 @@ add_test(NAME native_finisher_glue COMMAND test_native_finisher_glue)
 # the real clip kernel (identity at 0, gated, no allocation, no click, mono
 # and stereo, the curve's rules) and the processor around it (louder and
 # denser through the whole chain, monotone, Classic and Modern-at-0 to the
-# bit, state).
-foreach(_t modern_loudness_stage modern_loudness_render)
+# bit, state). And ADR-0356 section 17: the Tone stage alone (response,
+# glides, gate, curve rules) and the Tone and Trim through the processor.
+foreach(_t modern_loudness_stage modern_loudness_render modern_tone_stage modern_tone_render modern_trim)
   add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
   target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)

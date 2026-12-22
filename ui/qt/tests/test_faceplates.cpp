@@ -411,9 +411,9 @@ int bass_mono_panel() {
     return 0;
 }
 
-// AS Finisher (Master): the Loudness knob (ADR-0356 section 16) is on the
-// panel, gated on the engine's Modern step like the Track's macros, and the
-// engine it answers to is printed ungated.
+// AS Finisher (Master): the Loudness, Tilt and Level knobs (ADR-0356
+// sections 16, 17) are on the panel, gated on the engine's Modern step like
+// the Track's macros, and the engine they answer to is printed ungated.
 int finisher_master_panel() {
     const FaceRack* fm = nullptr;
     for (const FaceRack& r : face_racks())
@@ -426,6 +426,16 @@ int finisher_master_panel() {
         if (std::string(c.key) == "engine") engine = &c;
     }
     CHECK(loud != nullptr && std::string(loud->enabled_key) == "engine" && loud->enabled_step == 1);
+    // Tilt and Level (ADR-0356 section 17), gated on Modern like LOUDNESS.
+    for (const char* key : {"tilt", "trim"}) {
+        const FaceControl* k = nullptr;
+        for (const FaceControl& c : fm->controls)
+            if (std::string(c.key) == key) k = &c;
+        CHECK(k != nullptr && k->kind == FaceControlKind::SmallKnob && std::string(k->enabled_key) == "engine" &&
+              k->enabled_step == 1);
+    }
+    CHECK(slurp_sources("finisher").find("{\"tilt\", \"Tilt\"") != std::string::npos);
+    CHECK(slurp_sources("finisher").find("{\"trim\", \"Level\"") != std::string::npos);
     CHECK(engine != nullptr && engine->kind == FaceControlKind::Selector && engine->enabled_key[0] == '\0');
     CHECK(slurp_sources("finisher").find("{\"loud\", \"Loudness\"") != std::string::npos);
     return 0;
