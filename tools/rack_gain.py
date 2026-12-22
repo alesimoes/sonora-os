@@ -108,3 +108,18 @@ def load_gains_file(path, known_roles=None):
     if not isinstance(doc, dict) or doc.get("schema") != 1 or "gains_db" not in doc:
         raise GainsError("the gains file %s is not {schema: 1, gains_db: {...}}" % path)
     return validate_gains(doc["gains_db"], known_roles), hashlib.sha256(raw).hexdigest()
+
+
+def gains_for_mode(mode, path, offset_db, known_roles):
+    """(gains_db, sha) for --gain measured, None for the other modes; refuses the
+    flag combinations that would silently ignore a file or an offset.
+    known_roles is a callable (the builder reads its data only when needed)."""
+    if mode != "measured":
+        if path:
+            raise GainsError("--gains-file needs --gain measured")
+        return None
+    if not path:
+        raise GainsError("--gain measured needs --gains-file (the output of tools/rack-role-levels.py)")
+    if offset_db is not None:
+        raise GainsError("--gain-offset-db is for role-level; a measured file already carries its constant")
+    return load_gains_file(path, known_roles())

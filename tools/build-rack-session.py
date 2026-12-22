@@ -31,7 +31,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # -I drops the script dir; rack_gain.py lives beside this tool
-from rack_gain import (GAINS, GainsError, describe_gains, load_gains_file, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
+from rack_gain import (GAINS, GainsError, describe_gains, gains_for_mode, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
                        role_raw_levels)
 DATA = os.path.join(HERE, "..", "plugins", "native", "finisher", "data")
 RULES = os.path.join(HERE, "rack-role-rules.json")
@@ -363,18 +363,8 @@ def gain_offset(args, strips, roles):
 
 
 def measured_gains(args, indexes):
-    """(gains_db, sha) for --gain measured, None otherwise; refuses the flag
-    combinations that would silently ignore a file or an offset."""
-    if args.gain != "measured":
-        if args.gains_file:
-            raise RackError("--gains-file needs --gain measured")
-        return None
-    if not args.gains_file:
-        raise RackError("--gain measured needs --gains-file (the output of tools/rack-role-levels.py)")
-    if args.gain_offset_db is not None:
-        raise RackError("--gain-offset-db is for role-level; a measured file already carries its constant")
     try:
-        return load_gains_file(args.gains_file, indexes.role_ids())
+        return gains_for_mode(args.gain, args.gains_file, args.gain_offset_db, indexes.role_ids)
     except GainsError as e:
         raise RackError(str(e))
 
