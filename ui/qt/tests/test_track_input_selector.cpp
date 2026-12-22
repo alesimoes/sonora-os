@@ -8,6 +8,7 @@
 // change in one window reads in the other.
 #include <QGuiApplication>
 #include <QQmlComponent>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
@@ -19,6 +20,7 @@
 #include <vector>
 
 #include "io_names.h"
+#include "interfaces_model.h"
 #include "io_setup_model.h"
 #include "peak_source.h"
 #include "send_model.h"
@@ -283,14 +285,21 @@ int compact_labels_fit_and_say_it_in_the_hint() {
 // A QML TypeError in the picker's delegates reaches the message handler as a
 // warning; the list must follow the inputs without one.
 int g_qml_warnings = 0;
-void count_warning(QtMsgType type, const QMessageLogContext&, const QString&) {
-    if (type == QtWarningMsg || type == QtCriticalMsg) ++g_qml_warnings;
+void count_warning(QtMsgType type, const QMessageLogContext&, const QString& text) {
+    if ((type == QtWarningMsg || type == QtCriticalMsg) && text.contains(QStringLiteral("InputPicker.qml"))) {
+        ++g_qml_warnings;
+        std::fprintf(stderr, "%s\n", qPrintable(text));
+    }
 }
 
 int the_list_follows_inputs_that_change_without_a_type_error() {
     Rig r;
     QQmlEngine engine;
     engine.addImportPath(QStringLiteral("qrc:/"));
+    // As main() wires it: the headings come from a model of their own, so the
+    // groups and the entries are two bindings over the same inputs.
+    InterfacesModel interfaces;
+    engine.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     int inputs = 0;
     r.io.setEngine([&inputs]() { return inputs; }, []() { return 2; }, []() { return false; },
                    [](int) { return false; });
@@ -307,12 +316,12 @@ int the_list_follows_inputs_that_change_without_a_type_error() {
         r.io.refresh();
         for (int i = 0; i < 24; ++i) {
             const bool there = named(picker, QStringLiteral("ioPick%1").arg(i)) != nullptr;
-            if (there != (i < n)) rc = 1;
+            if (there != (i < n)) { rc = 1; std::fprintf(stderr, "n=%d i=%d there=%d\n", n, i, there); }
         }
     }
     // A stereo row lists pairs: half as many entries as the singles it came from.
     if (rc == 0) {
-        QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QVariant()), Q_ARG(QVariant, 2),
+        QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QVariant::fromValue(picker)), Q_ARG(QVariant, 2),
                                   Q_ARG(QVariant, -1), Q_ARG(QVariant, QStringLiteral("Stereo")));
         if (named(picker, QStringLiteral("ioPick0")) == nullptr || named(picker, QStringLiteral("ioPick1")) != nullptr)
             rc = 1;

@@ -24,7 +24,9 @@ Item {
         // A row's pairs are one list: the interfaces' headings number single inputs.
         if (forRow || typeof interfaces === "undefined") return [{ name: "", first: 0, count: entries.length }]
         const known = interfaces.multiple
-        return interfaces.inputGroups(io.inputs.length)
+        // Counted over `entries`, not io.inputs: both change with the inputs,
+        // and a count that runs ahead of the list makes delegates read past it.
+        return interfaces.inputGroups(entries.length)
     }
     readonly property var info: row >= 0 && row < io.tracks.length ? io.tracks[row] : null
     // openFor(): the channels of the row being picked for (0: a track's row),
@@ -154,11 +156,17 @@ Item {
                         columns: 3
                         spacing: Theme.space1
                         Repeater {
-                            model: group.modelData.count
+                            // Never past the list, whatever the groups say while the inputs change.
+                            model: Math.max(0, Math.min(group.modelData.count,
+                                                        picker.entries.length - group.modelData.first))
                             SButton {
                                 required property int index
+                                // A stand-in while a delegate outlives its entry: no TypeError, no button.
                                 readonly property var input: picker.entries[group.modelData.first + index]
-                                objectName: "ioPick" + (input.number - 1)
+                                                             || ({ number: 0, name: "", renamed: false })
+                                readonly property bool present: input.number > 0
+                                visible: present
+                                objectName: present ? "ioPick" + (input.number - 1) : ""
                                 width: 120
                                 implicitHeight: 22
                                 alignLeft: true
