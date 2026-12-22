@@ -105,7 +105,7 @@ constexpr std::size_t kSkip = 48000;  // the first second: the level match settl
 int test_descriptor() {
     auto p = fin::make_processor(fin::Variant::Master);
     const auto& d = p->descriptor();
-    CHECK(kMasterLoud == kMasterGlue + 1 && kMasterCount == kMasterLoud + 1 && d.param_count == kMasterCount);
+    CHECK(kMasterLoud == kMasterGlue + 1 && kMasterTrim == kMasterLoud + 1 && d.param_count == kMasterCount);
     const auto& info = d.params[kMasterLoud];
     CHECK(std::string(info.id) == "loud" && std::string(info.name) == "Loudness");
     CHECK(info.min == 0.0f && info.max == 200.0f && info.def == 0.0f && info.absent_value == 0.0f);

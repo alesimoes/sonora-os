@@ -26,6 +26,8 @@
     "engine": 0.0,
     "role": 0.0,
     "glue": 0.0,
-    "loud": 0.0
+    "loud": 0.0,
+    "trim": 0.0,
+    "tilt": 0.0
   }
 }

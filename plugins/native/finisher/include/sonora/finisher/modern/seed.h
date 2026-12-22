@@ -38,4 +38,9 @@ std::size_t seed_generic_count(Variant scope);
 // fails its rules (test_native_finisher_modern_loudness_* names the rule).
 const LoudCurve& seed_loud_curve(Variant scope);
 
+// The Master's Tone stage map, the seed's top-level `tone_curve` (ADR-0356
+// section 17). Not `present` for the Track or for a block that breaks its
+// rules (test_native_finisher_modern_tone_stage names the rule).
+const ToneCurve& seed_tone_curve(Variant scope);
+
 }  // namespace sonora::finisher::modern

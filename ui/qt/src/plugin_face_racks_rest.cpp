@@ -105,7 +105,10 @@ std::vector<FaceRack> rest_racks() {
           // The engine, and the Loudness stage that answers to Modern only
           // (ADR-0356 section 16): greyed on Classic, 0 to 200 %.
           select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
-          only_when(small("loud", "LOUDNESS", 2), "engine", 1)}},
+          only_when(small("loud", "LOUDNESS", 2), "engine", 1),
+          // The broad tone tilt (signed, 0 at the top) and the level trim,
+          // Modern only too (ADR-0356 section 17): greyed on Classic.
+          only_when(small("tilt", "TILT", 2), "engine", 1), only_when(small("trim", "LEVEL", 2), "engine", 1)}},
         // The track finisher: the same hand on a single track.
         {"finisher_track", "AS Track Finisher", "AS Track Finisher", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
          "grain", 3, "knurled", false,

@@ -813,16 +813,20 @@ stems, not a measurement of the engine.
 - **Decision.** Two parameters are appended after `loud` on the Master only
   (state stays 3, `absent_value` 0, neither automatable, ids and indices
   append-only): `trim` ("Level", dB, -12..+6, step 0.1, default 0) and `tilt`
-  ("Tilt", percent, -100..+100, step 1, default 0, negative = darker). 0 = the
-  stage is not run: Classic ignores both and Modern with either at 0 or
-  absent renders bit-identical to today.
+  ("Tilt", percent, -100..+100, step 1, default 0, negative = darker). Each
+  stage is not run at its own 0 (a settled `tilt` 0 runs no Tone, a settled
+  `trim` 0 runs no Trim); Classic ignores both, and Modern with **both** at 0
+  or absent renders bit-identical to today (one at 0 removes only its own
+  stage).
 - **Chain**: core -> tonal -> paths -> glue -> `apply_level_match` ->
   `apply_match` -> **Tone** -> **Trim** -> Loudness (section 16) ->
   `apply_guard`. `level_match` and `match` measure before Tone and Trim, as
   they do before Loudness, so neither gives back what the operator asked for;
   the Ceiling stays last and holds the true-peak ceiling when on. With the
-  guard off, a Trim above 0 dB with `loud` 0 has no clip behind it: no
-  true-peak bound, and the acceptance report must say so.
+  guard off and `loud` 0, a Trim above 0 dB **or a `tilt` other than 0** (a
+  shelf or bell boost, or the phase of a cut) can raise peaks with no clip
+  behind them: no true-peak bound, and the acceptance report must say "no
+  true-peak ceiling active".
 - **Tone**: a minimum-phase, zero-latency pair of matched biquads per
   channel, as the tonal stage and the paths (section 11.3), not a
   linear-phase FIR (latency to align every path to, kernel cost in the class
@@ -830,10 +834,12 @@ stems, not a measurement of the engine.
   `tone_curve` data: a high shelf at 4.5 kHz, Q 0.707, 0.06 dB per percent
   (+-6 dB), and a low-side bell at 80 Hz, Q 0.8, -0.015 dB per percent
   (+1.5 dB at -100 %), linear in `tilt`, monotone, exactly 0 dB at 0. The low
-  side is a bell and not a low shelf so nothing is boosted under 60 Hz beyond
-  section 11.1's rails (Dense already carries +7.2 dB at 42 Hz); the response
-  at 40 Hz stays <= +1.0 dB at -100 %. A change is a 20 ms wet/dry fade
-  (the device of `loudness.cpp`). These are starting numbers for the
+  side is a bell and not a low shelf so little is boosted under 60 Hz
+  (Dense already carries +7.2 dB at 42 Hz): the bell's skirt is a bounded
+  spill, not counted in `low_boost_max_db`, measured <= +1.0 dB at 30, 40
+  and 50 Hz at -100 %. A change, on, off or from one tilt to another, is a
+  20 ms glide of the sections' coefficients (below; a wet/dry fade of one
+  filter set can only switch on and off). These are starting numbers for the
   dsp-engineer to confirm, not a spec.
 - **Trim**: a gain, 20 ms ramp, the same on every channel, no latency, placed
   before the clip so Loudness sees the trimmed signal. Separate from `loud`:
@@ -844,7 +850,6 @@ stems, not a measurement of the engine.
   q128, 48 kHz stereo, `bench_native_finisher_paths` with the stages on over
   the section 16 baseline. `gated` (not built, `tilt` ignored) until measured:
   `tone_curve.cpu` carries the figures and `on` is refused unless both hold.
-  Unmeasured now.
 - **Who sets them**: no profile default (the HF excess is a property of the
   rack's role balance; the level of the roles is a builder item and comes
   first). The acceptance tool sets `tilt` once from the excess of the rack's
@@ -865,3 +870,55 @@ stems, not a measurement of the engine.
   here and refused today).
 - Stays inside "only AS Track Finisher and AS Finisher Master": yes. No
   protocol version.
+- **Built (T1, 2026-12-22)**: `modern/tone.{h,cpp}`, `modern/trim.{h,cpp}`,
+  the seed's top-level `tone_curve`, and the Master-only stages moved out of
+  `processor.cpp` into `src/master_tail.{h,cpp}` (glue, Tone, Trim, Loudness,
+  Ceiling; behaviour preserving, the Classic goldens and the s.16 tests
+  unchanged). Settled on the plan's review notes:
+  (a) as the Decision bullet now says: each stage sleeps at its own settled
+  0, and only both at 0 (or absent) is the bit-identical Modern of before.
+  (b) Tone transitions: both sections run as trapezoidal SVFs (Simper 2013)
+  holding matched designs (Vicanek 2016); a new `tilt` designs the target
+  coefficients once and `dsp::SvfRamp` moves g, k, m0, m1, m2 linearly to
+  them over 20 ms. Every intermediate is a stable filter and the state keeps
+  its meaning, so on, off and tilt-to-tilt are one device. The 0 dB design is
+  the exact identity (m0 = 1, m1 = m2 = 0 with the poles kept), so waking
+  and sleeping are seamless. Click bound (test_modern_tone_stage, 90 Hz +
+  7 kHz, steps 0->+100, +100->0, 0->-100, -100->+100, +100->-100,
+  +50->-50, -100->-20): the largest sample step of (out - in) around the
+  change stays at or under the steadier end's (worst 0.246798 against
+  0.246794), bound 2x; the same through the whole Master
+  (test_modern_tone_render). Trim: a dB-linear 20 ms ramp.
+  (c) the report note and test_modern_tone_render cover `tilt` != 0 with the
+  ceiling off (no bound claimed, the peak printed) and on (held at -1 dBTP
+  with `trim` +6 alone: -0.94 dBTP on the 16x reference meter; with `tilt`
+  -100 and `trim` +6: -1.02 dBTP). Finding: with `tilt` +100 and `trim` +6
+  the ceiling lets -0.79 dBTP through on the broadband-click fixture, 0.21
+  dB over: its 4x detector is specified inside 0.1 dB on band-limited
+  material, and +12 dB near Nyquist on clicks is outside that. The test
+  pins today's figure (bound 0.3 dB) and the Classic ceiling is not touched
+  here; a tighter guard for the Modern Master is a follow-up.
+  (d) measured on the stage at 44.1, 48 and 96 kHz, `tilt` -100: 30 Hz
+  +0.34, 40 Hz +0.62, 50 Hz +0.93, 100 Hz +1.33, 1 kHz 0.00, 10 kHz -5.75,
+  16 kHz -5.96 dB; +100 mirrored (100 Hz -1.33, 10 kHz +5.75). Through the
+  Modern Master (level_match on, ceiling off) the same within 0.01 dB.
+  (e) the Modern bit-identical baseline is a stage-off self-compare, as in
+  s.16: a fresh Modern Master that never had `tilt` or `trim` set against
+  one with both 0, Dense on and off, mono and stereo, and the same after a
+  use once back at 0; the stages alone are checked not to write the buffer
+  at 0 (a NaN in the input stays the same NaN). No golden render is added.
+  (f) `tilt` saturating at -100 with the HF excess still there leaves a
+  residual that is the role balance's to fix (lever 1), not the Master's:
+  the acceptance tool reports it and does not widen the range.
+  CPU, `bench_native_finisher_paths --master-tone 128` (Modern Master,
+  `loud` 100, 48 kHz stereo, 10000 blocks after 1000 warm-up, i7-11800H,
+  load average 6.3-7.9 from other builds, so the figures are pessimistic):
+  role None tilt 0 / trim 0 p99.9 254.7 / max 267.6 us, tilt +100 / trim +3
+  258.4 / 263.1 us (delta +3.7 us); role Dense tilt 0 295.7 / 311.9 us,
+  tilt -100 / trim -3 290.6 / 313.3, tilt +100 / trim +3 294.9 / 363.3 us.
+  Inside class D. Re-run with the processor building the stage (seed on,
+  load 9.1-11.5): role None tilt 0 261.8 / 319.0, tilt +100 / trim +3
+  265.3 / 270.9 us (delta +3.5 us); role Dense tilt 0 305.8 / 339.7,
+  tilt -100 / trim -3 304.5 / 312.7, tilt +100 / trim +3 305.9 / 397.7 us.
+  The seed ships `tone_curve.cpu` `on` with that worst pair (305.9 / 397.7
+  us, delta 3.5 us). A re-bench on a quiet machine (load < 1) is T2's.

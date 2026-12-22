@@ -23,6 +23,7 @@
 #include "sonora/finisher/modern/path_factory_native.h"
 #include "sonora/finisher/modern/path_kinds.h"
 #include "sonora/finisher/modern/seed.h"
+#include "sonora/finisher/modern/tone.h"
 #include "sonora/finisher/processor.h"
 #include "sonora/native/finisher.h"
 
@@ -242,6 +243,61 @@ int bench_master_loud(bool smoke, std::uint32_t frames) {
     return 0;
 }
 
+// The Master's Tone and Trim (ADR-0356 section 17), the same way: Modern
+// Master, role None and Dense, `loud` 100 (the s.16 baseline's costliest),
+// tilt 0 / trim 0 against tilt -100 / trim -3 and tilt +100 / trim +3. While
+// the seed's `tone_curve` is gated the processor builds no Tone, so the stage
+// runs beside it forced on; the Trim is never gated, the processor runs it.
+int bench_master_tone(bool smoke, std::uint32_t frames) {
+    namespace nf = sonora::native::finisher_params;
+    const std::size_t warm = smoke ? 10 : 1000, blocks = smoke ? 50 : 10000;
+    Planar x = noise(2, (warm + blocks) * frames, 0.3);
+    for (std::size_t i = 0; i < x[0].size(); ++i)
+        if ((i / 12000) % 3 == 0) x[0][i] *= 2.5f, x[1][i] *= 2.5f;
+    const m::ToneCurve& seed = m::seed_tone_curve(fin::Variant::Master);
+    m::ToneCurve forced = seed;
+    forced.gated = false;
+    const sonora::native::Transport tr;
+    std::printf("master tone + trim, 48 kHz, %u frames, stereo, loud 100, %zu blocks after %zu warm-up (class D: "
+                "p99.9 <= 400, max <= 800 us), seed %s\n", frames, blocks, warm, seed.gated ? "gated" : "on");
+    const std::pair<float, float> cases[] = {{0.0f, 0.0f}, {-100.0f, -3.0f}, {100.0f, 3.0f}};
+    for (int role : {0, 1}) {
+        double base = 0.0;
+        for (const auto& [tilt, trim] : cases) {
+            auto master = fin::make_processor(fin::Variant::Master);
+            master->set_param(nf::kMasterEngine, 1.0f);
+            master->set_param(nf::kMasterRole, static_cast<float>(role));
+            master->set_param(nf::kMasterLoud, 100.0f);
+            master->set_param(nf::kMasterTilt, tilt);
+            master->set_param(nf::kMasterTrim, trim);
+            if (!master->prepare(kRate, frames, 2)) return 1;
+            const bool beside = tilt != 0.0f && seed.gated;
+            m::ToneStage tone;
+            if (beside && !tone.prepare(forced, kRate, 2)) return 1;
+            Planar y = zeros(2, x[0].size());
+            std::vector<double> us;
+            us.reserve(blocks);
+            for (std::size_t b = 0; b < warm + blocks; ++b) {
+                const std::size_t at = b * frames;
+                const float* in[2] = {x[0].data() + at, x[1].data() + at};
+                float* out[2] = {y[0].data() + at, y[1].data() + at};
+                const auto t0 = std::chrono::steady_clock::now();
+                master->process(sonora::native::AudioBuffers{in, out, nullptr, 2, 0, frames}, nullptr, 0, tr);
+                if (beside) tone.process(out, frames, tilt);
+                const auto t1 = std::chrono::steady_clock::now();
+                if (b >= warm) us.push_back(std::chrono::duration<double, std::micro>(t1 - t0).count());
+            }
+            std::sort(us.begin(), us.end());
+            const auto q = [&us](double p) { return us[static_cast<std::size_t>(p * static_cast<double>(us.size() - 1))]; };
+            if (tilt == 0.0f) base = q(0.999);
+            std::printf("  master %-5s tilt %+4.0f trim %+2.0f  p50 %6.1f  p99 %6.1f  p99.9 %6.1f  max %6.1f us  %s"
+                        "  (delta p99.9 %+.1f)\n", role ? "dense" : "none", tilt, trim, q(0.5), q(0.99), q(0.999),
+                        us.back(), q(0.999) <= 400.0 && us.back() <= 800.0 ? "fits D" : "OVER D", q(0.999) - base);
+        }
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -251,11 +307,16 @@ int main(int argc, char** argv) {
         const std::uint32_t frames = argc > 2 ? static_cast<std::uint32_t>(std::atoi(argv[2])) : 128u;
         return bench_master_loud(false, frames);
     }
+    if (argc > 1 && std::strcmp(argv[1], "--master-tone") == 0) {
+        const std::uint32_t frames = argc > 2 ? static_cast<std::uint32_t>(std::atoi(argv[2])) : 128u;
+        return bench_master_tone(false, frames);
+    }
     if (argc > 1 && std::strcmp(argv[1], "--roles") == 0) {
         const std::uint32_t frames = argc > 2 ? static_cast<std::uint32_t>(std::atoi(argv[2])) : 128u;
         return bench_roles(false, frames) != 0 ? 1 : bench_master_dense(false, frames);
     }
-    if (smoke && (bench_roles(true, 64) != 0 || bench_master_dense(true, 64) != 0 || bench_master_loud(true, 64) != 0))
+    if (smoke && (bench_roles(true, 64) != 0 || bench_master_dense(true, 64) != 0 || bench_master_loud(true, 64) != 0 ||
+                  bench_master_tone(true, 64) != 0))
         return 1;
     const auto n = static_cast<std::size_t>((smoke ? 0.3 : 20.0) * kRate);
     // Noise with level steps every 250 ms: the compressors and the gates of

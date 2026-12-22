@@ -99,5 +99,8 @@
     }
   ],
   "loud_curve": {"input_db": 0.0, "ceiling_db": -4.7, "makeup_db": 2.0, "softness": 70, "smoothing_ms": 20,
-    "cpu": {"mode": "on", "p999_us": 242.3, "max_us": 249.1, "delta_us": 7.6}}
+    "cpu": {"mode": "on", "p999_us": 242.3, "max_us": 249.1, "delta_us": 7.6}},
+  "tone_curve": {"shelf_hz": 4500, "shelf_q": 0.707, "shelf_db_per_pct": 0.06,
+    "bell_hz": 80, "bell_q": 0.8, "bell_db_per_pct": -0.015, "smoothing_ms": 20,
+    "cpu": {"mode": "on", "p999_us": 305.9, "max_us": 397.7, "delta_us": 3.5}}
 }

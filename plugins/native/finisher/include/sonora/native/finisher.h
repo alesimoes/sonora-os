@@ -84,6 +84,11 @@ enum : std::uint32_t {
     // Modern's: the Loudness stage (clip + make-up, after the level match).
     // Default 0 and absent 0: the stage is not run, nothing changes.
     kMasterLoud,            // percent 0-200: the Loudness macro
+    // Appended by ADR-0356 section 17 (still state version 3), Master only,
+    // Modern's: a level trim and a broad tone tilt after the matches, before
+    // Loudness. Default 0 and absent 0: neither stage runs, nothing changes.
+    kMasterTrim,            // dB -12..+6: the Level trim
+    kMasterTilt,            // percent -100..+100: the Tone tilt (negative = darker)
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
     kTrackLowCut,                     // Track only: the same `low_cut`

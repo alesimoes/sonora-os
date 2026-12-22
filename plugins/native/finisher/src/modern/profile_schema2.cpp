@@ -102,8 +102,10 @@ bool parse_modern_block(const json::Value& block, ModernTonal& out, std::string&
 
 namespace {
 
-bool parse_loud_cpu(Reader& r, const json::Value& v, LoudCurve& out) {
-    if (!v.is_object() || !r.only(v, {"mode", "p999_us", "max_us", "delta_us"}, "loud_curve cpu")) return false;
+// The class D gate both Master curves carry (ADR-0011 3.5).
+template <typename Curve>
+bool parse_cpu_gate(Reader& r, const json::Value& v, Curve& out, const char* what) {
+    if (!v.is_object() || !r.only(v, {"mode", "p999_us", "max_us", "delta_us"}, what)) return false;
     std::string mode;
     if (!r.text(v, "mode", mode) || !r.number(v, "p999_us", out.p999_us) || !r.number(v, "max_us", out.max_us) ||
         !r.number(v, "delta_us", out.delta_us))
@@ -116,6 +118,10 @@ bool parse_loud_cpu(Reader& r, const json::Value& v, LoudCurve& out) {
                         out.max_us <= kClassDMaxUs))
         return r.fail("cpu mode on needs p999_us <= 400 and max_us <= 800 (class D, ADR-0011 3.5)");
     return true;
+}
+
+bool parse_loud_cpu(Reader& r, const json::Value& v, LoudCurve& out) {
+    return parse_cpu_gate(r, v, out, "loud_curve cpu");
 }
 
 }  // namespace
@@ -177,6 +183,34 @@ bool validate(const ModernTonal& t, std::string& error) {
         return false;
     }
     return true;
+}
+
+bool parse_tone_curve(const json::Value& block, ToneCurve& out, std::string& error) {
+    Reader r("tone_curve");
+    out = ToneCurve{};
+    bool ok = block.is_object() || r.fail("the block is not an object");
+    ok = ok && r.only(block, {"shelf_hz", "shelf_q", "shelf_db_per_pct", "bell_hz", "bell_q", "bell_db_per_pct",
+                              "smoothing_ms", "cpu"},
+                      "the tone_curve block");
+    ok = ok && r.number(block, "shelf_hz", out.shelf_hz) && r.number(block, "shelf_q", out.shelf_q) &&
+         r.number(block, "shelf_db_per_pct", out.shelf_db_per_pct) && r.number(block, "bell_hz", out.bell_hz) &&
+         r.number(block, "bell_q", out.bell_q) && r.number(block, "bell_db_per_pct", out.bell_db_per_pct) &&
+         r.number(block, "smoothing_ms", out.smoothing_ms);
+    const json::Value* cpu = ok ? block.find("cpu") : nullptr;
+    ok = ok && (cpu != nullptr || r.fail("\"cpu\" is missing")) && parse_cpu_gate(r, *cpu, out, "tone_curve cpu");
+    // Broad moves only: +-100 % may not ask more than the 6 dB the plan allows
+    // per section, and the corners stay where a matched design holds at 44.1 kHz.
+    if (ok && !(out.shelf_hz >= 1000.0 && out.shelf_hz <= 12000.0)) ok = r.fail("shelf_hz: not within 1..12 kHz");
+    if (ok && !(out.bell_hz >= 40.0 && out.bell_hz <= 400.0)) ok = r.fail("bell_hz: not within 40..400 Hz");
+    if (ok && !(out.shelf_q >= 0.3 && out.shelf_q <= 2.0)) ok = r.fail("shelf_q: not within 0.3..2");
+    if (ok && !(out.bell_q >= 0.3 && out.bell_q <= 4.0)) ok = r.fail("bell_q: not within 0.3..4");
+    if (ok && !(std::fabs(out.shelf_db_per_pct) <= 0.06)) ok = r.fail("shelf_db_per_pct: more than 6 dB at 100 %");
+    if (ok && !(std::fabs(out.bell_db_per_pct) <= 0.06)) ok = r.fail("bell_db_per_pct: more than 6 dB at 100 %");
+    if (ok && !(out.smoothing_ms >= 1.0 && out.smoothing_ms <= 200.0))
+        ok = r.fail("smoothing_ms: not within 1..200 ms");
+    error = r.error;
+    out.present = ok;
+    return ok;
 }
 
 }  // namespace sonora::finisher::modern
