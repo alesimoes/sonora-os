@@ -69,6 +69,7 @@ inline constexpr Alias kCommandAliases[] = {
     {"agent.read", "session.read"},
     {"agent.measure", "measure.render"},
     {"mix.render_subset", "render.subset"},
+    {"latency.report", "latency.report"},   // a read answering the report, LatencyProvider
     {"mix.plan.propose", "plan.propose"},
     // Slice T3a: typed transport tools (x-ssp-kind "transport"), whose
     // fields the server turns into the argument text and checks first.

@@ -72,7 +72,7 @@ bool valid(const Value& s, const Value& v) {
     static const char* const kKnown[] = {"$schema", "$id", "title", "description", "type",
                                          "properties", "required", "additionalProperties",
                                          "enum", "minimum", "maximum", "maxLength", "items",
-                                         "maxItems", "x-ssp-kind", "x-ssp-status", "annotations"};
+                                         "maxItems", "x-ssp-kind", "x-ssp-runs", "x-ssp-status", "annotations"};
     for (const auto& kv : s.members()) {
         if (std::none_of(std::begin(kKnown), std::end(kKnown),
                          [&](const char* k) { return kv.first == k; })) {
