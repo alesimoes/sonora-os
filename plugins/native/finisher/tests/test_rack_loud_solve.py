@@ -81,12 +81,23 @@ check("not judged" in rls.verdict(rows, why, -10.0, {})[0], "missing target not 
 class Fake:
     def __init__(self, sid, params):
         self.sid, self.params, self.calls = sid, params, []
+        self.commit_fails = False
+
+    def commit(self):
+        self.calls.append(("agent.commit", None))
+        if self.commit_fails:
+            raise rls.RackError("agent.commit refused")
 
     def call(self, name, args=None):
         self.calls.append((name, args))
         if name == "session.info":
-            return {"session_id": self.sid}
-        return {"params": self.params, "plugin": {"id": "urn:sonora:native:finisher"}}
+            return {"ok": True, "data": {"session_id": self.sid}}
+        if name == "mixer.read":
+            return {"ok": True, "data": {"items": [
+                {"id": "bus:9", "output": "master"}, {"id": "bus:8", "output": "bus:9"}, {"id": "bus:7"}], "next_offset": None}}
+        strip = "bus:8" if (args or {}).get("insert") == "ins:8/0" else "bus:9"
+        plugin = "urn:sonora:native:finisher"
+        return {"ok": True, "data": {"params": self.params, "plugin": {"id": plugin}, "strip": strip}}
 
 
 import json, os, tempfile
@@ -94,23 +105,105 @@ d = tempfile.mkdtemp()
 with open(os.path.join(d, "x.sonora"), "w") as f:
     json.dump({"session_id": "S1"}, f)
 ok = Fake("S1", [{"key": "loud", "value": 40.0}])
-check(rls.verify(ok, d, "ins:master/3") == 40.0, "verify returns the original loud")
-for fake_c, ins, what in ((Fake("S2", [{"key": "loud"}]), "ins:master/3", "other session"),
-                          (Fake(None, [{"key": "loud"}]), "ins:master/3", "unverifiable"),
-                          (Fake("S1", [{"key": "loud"}]), "ins:12/2", "track insert id"),
-                          (Fake("S1", None), "ins:master/3", "no params listed at all")):
+check(rls.verify(ok, d, "ins:9/0") == 40.0, "verify returns the original loud")
+for fake_c, ins, what in ((Fake("S2", [{"key": "loud"}]), "ins:9/0", "other session"),
+                          (Fake(None, [{"key": "loud"}]), "ins:9/0", "unverifiable"),
+                          (Fake("S1", [{"key": "loud"}]), "ins:8/0", "a group bus insert"),
+                          (Fake("S1", None), "ins:9/0", "no params listed at all")):
     try:
         rls.verify(fake_c, d, ins)
         check(False, "refuses: " + what)
     except rls.RackError:
         pass
     check(all(c[0] != "insert.set_params" for c in fake_c.calls), "nothing written: " + what)
-check(rls.verify(Fake("S1", [{"key": "glue", "value": 3}]), d, "ins:master/3") == 0.0,
+check(rls.verify(Fake("S1", [{"key": "glue", "value": 3}]), d, "ins:9/0") == 0.0,
       "loud absent: descriptor default 0")
 check(rls.find_loud({"params": [{"id": "loud", "value": 7}]}) == 7.0, "id fallback")
-rls.set_loud(ok, "ins:master/3", 87.123456)
-check(ok.calls[-1] == ("insert.set_params", {"insert": "ins:master/3", "params": [{"id": "loud", "value": 87.123}],
+rls.set_loud(ok, "ins:9/0", 87.123456)
+check(any(c[0] == "mixer.read" for c in ok.calls), "master identified through mixer.read")
+check(ok.calls[-1] == ("insert.set_params", {"insert": "ins:9/0", "params": [{"id": "loud", "value": 87.123}],
                                               "reason": "rack-loud-solve trial"}), "set payload")
+# The real client: MCP names use '_', the job begins on connect, the Fake never saw that.
+import subprocess
+sent = []
+class FakeProc:
+    def __init__(self, *a, **k):
+        self.stdin = self; self.stdout = self; self.buf = []
+    def write(self, line):
+        m = json.loads(line); sent.append(m)
+        if "id" in m:
+            self.buf.append(json.dumps({"jsonrpc": "2.0", "id": m["id"], "result": {"content": [{"text": "{\"ok\": true}"}]}}) + "\n")
+    def flush(self): pass
+    def readline(self): return self.buf.pop(0)
+    def close(self): pass
+    def wait(self, timeout=None): pass
+    def kill(self): pass
+real_popen, rls.subprocess.Popen = rls.subprocess.Popen, FakeProc
+rls.MIN_CALL_GAP = 0
+cl = rls.AgentClient(["x"], {})
+cl.call("insert.set_params", {})
+cl.commit()
+rls.subprocess.Popen = real_popen
+names = [m["params"]["name"] for m in sent if m.get("method") == "tools/call"]
+check(names == ["agent_begin", "insert_set_params", "agent_commit"], "underscore names, begin on connect: %s" % names)
+
+# main() driven end to end with a fake client and stubbed bounce/measure.
+import io, contextlib
+
+
+def drive(measures, commit_fails=False):
+    fake = Fake("S1", [{"key": "loud", "value": 40.0}])
+    fake.commit_fails = commit_fails
+    fake.close = lambda: None
+    seq = list(measures)
+
+    def measure(_analyze, _path):
+        m = seq.pop(0)
+        if isinstance(m, Exception):
+            raise m
+        return {"lufs": m, "crest400": 8.0, "lra": 3.0}
+
+    saved = (rls.AgentClient, rls.bounce_to, rls.measure_file)
+    rls.AgentClient = lambda cmd, env: fake
+    rls.bounce_to = lambda agent, folder, name: "x.wav"
+    rls.measure_file = measure
+    os.environ["SONORA_AGENT_TOKEN"] = "t" * 40
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = rls.main([d, "--endpoint", "e", "--master-insert", "ins:9/0", "--target-lufs", "-10",
+                           "--targets", os.path.join(d, "none.json")])
+    finally:
+        rls.AgentClient, rls.bounce_to, rls.measure_file = saved
+    return rc, fake.calls, err.getvalue()
+
+
+def sets_then_commit(calls, value):
+    names = [(c[0], (c[1] or {}).get("params", [{}])[0].get("value") if c[0] == "insert.set_params" else None)
+             for c in calls]
+    for i, n in enumerate(names[:-1]):
+        if n == ("insert.set_params", value) and names[i + 1][0] == "agent.commit":
+            return True
+    return False
+
+
+# (1) success path: trials 100 -> -14, 200 -> -9.0, 180 -> -8.0: best (200 %) is not the last trial.
+rc, calls, err = drive([-14.0, -9.0, -8.0])
+check(rc == 3, "decreasing stops with exit 3: %s" % rc)
+check(sets_then_commit(calls, 200.0), "best write (200 pct) is followed by a commit: %s" % calls)
+check(calls[-1][0] == "agent.commit", "the run ends on a commit")
+# (2) the solve fails after a write: the original loud (40) is written back and committed, then 'restored'.
+rc, calls, err = drive([rls.RackError("measure failed")])
+check(rc == 1 and sets_then_commit(calls, 40.0), "restore write followed by commit: %s" % calls)
+check("restored loud 40.0" in err, "restored is printed: " + err)
+# (3) the restore commit is refused: exit 1, 'could not restore', never 'restored'.
+rc, calls, err = drive([rls.RackError("measure failed")], commit_fails=True)
+check(rc == 1 and "could not restore loud" in err and "restored loud" not in err.replace("could not restore", ""),
+      "refused restore commit reported: " + err)
+
+# is_master_bus with the engine's values: "master" is Main, "bus:N" a group bus, no output is refused.
+check(rls.is_master_bus(Fake("S1", []), "bus:9") and not rls.is_master_bus(Fake("S1", []), "bus:8")
+      and not rls.is_master_bus(Fake("S1", []), "bus:7"), "only the Main bus; no output field refused")
 check(rls.parse_measure('{"loudness":{"integrated_lufs":-9.5,"crest400_db":8.0,"lra_lu":3.0}}')["lufs"] == -9.5, "parse")
 
 # Bounce file logic on a temp dir: placeholder, _02, never appearing.
