@@ -8,10 +8,10 @@
 // `air` -12..+6 dB (default 0), `air_hz` 4-16 kHz (default 12 kHz); the high
 // cut is high_cut.h's, owned here.
 //
-// Contract slice (PR B): inert, process() touches nothing for any value. PR
-// C designs the matched shelf (Vicanek 2016, dsp/biquad.h) run as a
-// trapezoidal SVF (Simper 2013) as tone.h does, ramped over 20 ms, and keeps
-// the rule fixed here: a settled neutral ask (air 0 and the cut off) runs
+// The shelf is a matched design (Vicanek 2016, dsp/biquad.h), so a 12 kHz
+// shelf at 44.1 kHz does not cramp, run as a trapezoidal SVF (Simper 2013)
+// and ramped over 20 ms (ramped_svf.h), as tone.h does. The corner is
+// clamped to 0.45 fs. A settled neutral ask (air 0 and the cut off) runs
 // nothing, bit-identical. IIR only: latency 0 for every value.
 //
 // Real time: nothing allocates after prepare().
@@ -40,10 +40,16 @@ public:
     bool prepare(double sample_rate, std::uint32_t channels) noexcept;
     void reset() noexcept SONORA_RT;
     void process(float* const* io, std::uint32_t frames, const AirAsk& ask) noexcept SONORA_RT;
+    // The shelf and the cut settled at the identity.
+    bool idle() const noexcept { return shelf_.idle() && cut_.idle(); }
 
 private:
+    void aim(float db, float hz) noexcept SONORA_RT;
+
     double rate_ = 0.0;
-    std::uint32_t channels_ = 0;
+    std::uint32_t channels_ = 0, ramp_ = 0;
+    float aimed_db_ = 0.0f, aimed_hz_ = kAirDefaultHz;
+    RampedSvf shelf_;
     HighCutStage cut_;
 };
 

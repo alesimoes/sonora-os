@@ -81,7 +81,9 @@ add_library(sonora_native_finisher_tonal STATIC src/modern/tonal_profile.cpp src
   src/modern/tone.cpp src/modern/trim.cpp src/modern/high_cut.cpp src/modern/air.cpp src/modern/notes.cpp
   src/modern/band_width.cpp)
 target_include_directories(sonora_native_finisher_tonal PUBLIC include)
-target_link_libraries(sonora_native_finisher_tonal PUBLIC sonora_dsp sonora_json)
+# The Track's band Width (ADR-0356 s.19) runs AS Bass Mono's side crossover
+# (side_crossover.h, public for this reuse).
+target_link_libraries(sonora_native_finisher_tonal PUBLIC sonora_dsp sonora_json sonora_native_bass_mono)
 
 # The real factory, the one place that links the existing kernels (no new
 # DSP). Directories after this one define some of them; CMake resolves the
@@ -323,6 +325,16 @@ target_compile_definitions(test_native_finisher_air_width_contract PRIVATE
   FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
 add_test(NAME native_finisher_air_width_contract COMMAND test_native_finisher_air_width_contract)
 
+# ADR-0356 section 19 (plan 11h, PR C): the stages' DSP. Responses against
+# the matched / LR4 formulas within 0.05 dB at 44.1, 48 and 96 kHz, slopes,
+# limits, glides, bypass to the bit, faults; and through the processors.
+foreach(_t air_notes_response band_width air_width_render)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
+
 # tools/session-to-profile.py on a small synthetic session (the owner's
 # session is never copied into the repository). Python is optional: the
 # Portable job without it skips the test, it is not a build requirement.
@@ -398,7 +410,8 @@ add_test(NAME native_finisher_paths_bench_smoke COMMAND bench_native_finisher_pa
 # keeps it building and running.
 add_executable(bench_native_finisher tests/bench_finisher.cpp)
 target_include_directories(bench_native_finisher PRIVATE ${_finisher_test_includes})
-target_link_libraries(bench_native_finisher PRIVATE sonora_native_finisher_core sonora_native_tonaltrim_core)
+target_link_libraries(bench_native_finisher PRIVATE sonora_native_finisher_core sonora_native_tonaltrim_core
+                      sonora_native_finisher_tonal)
 add_test(NAME native_finisher_bench_smoke COMMAND bench_native_finisher --smoke)
 
 add_library(sonora_native_finisher_suite STATIC tests/suite.cpp)

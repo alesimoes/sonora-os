@@ -15,6 +15,9 @@
 #include <vector>
 
 #include "fin_signals.h"
+#include "sonora/finisher/modern/air.h"
+#include "sonora/finisher/modern/band_width.h"
+#include "sonora/finisher/modern/notes.h"
 #include "sonora/tonaltrim/core.h"
 
 using namespace fin_test;
@@ -107,6 +110,36 @@ int main(int argc, char** argv) {
         print(c.name, measure(in, 128, [&](const float* const* i, float* const* o, std::uint32_t n) { core.process(i, o, n); }),
               c.bar);
     }
+    // ADR-0356 s.19 (plan 11h 5.5): the Modern tail stages, every section on,
+    // the cost added to the core's figure above (copy included).
+    namespace fm = fin::modern;
+    const auto copy = [](const float* const* i, float* const* o, std::uint32_t n) {
+        std::memcpy(o[0], i[0], n * sizeof(float));
+        std::memcpy(o[1], i[1], n * sizeof(float));
+    };
+    fm::AirStage air;
+    fm::NotesStage notes;
+    fm::BandWidthStage width;
+    fm::HighCutStage cut;
+    if (!air.prepare(kFs, 2) || !notes.prepare(kFs, 2) || !width.prepare(kFs, 2) || !cut.prepare(kFs, 2)) return 1;
+    fm::AirAsk aa;
+    aa.db = 3.0f, aa.cut = {17500.0f, fm::HighCutSlope::Db48};
+    fm::NotesAsk na;
+    for (auto& n : na.notes) n.db = -3.0f;
+    print("Air+Notes all on, stereo", measure(in, 128, [&](const float* const* i, float* const* o, std::uint32_t n) {
+              copy(i, o, n);
+              air.process(o, n, aa);
+              notes.process(o, n, na);
+          }),
+          "s.19 Master tail, on top of the core");
+    const fm::WidthAsk wa{110.0f, 400.0f, 130.0f, 95.0f};
+    const fm::HighCutAsk ca{9000.0f, fm::HighCutSlope::Db48};
+    print("Width+HighCut on, stereo", measure(in, 128, [&](const float* const* i, float* const* o, std::uint32_t n) {
+              copy(i, o, n);
+              width.process(o, n, wa);
+              cut.process(o, n, ca);
+          }),
+          "s.19 Track tail, on top of the core");
     sonora::tonaltrim::TonalTrimCore yard;
     if (!yard.prepare(kFs, 2, sonora::tonaltrim::Quality::Live)) return 1;
     sonora::tonaltrim::Params tp;
