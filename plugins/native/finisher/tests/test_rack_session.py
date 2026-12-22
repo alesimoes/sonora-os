@@ -242,7 +242,7 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # --gain role-level: one proposed trim per role, from the plan's level-re-mix targets; opt-in only.
     g1 = os.path.join(tmp, "g1")
-    rc, out, err = run(build_tool, *gbase, "--gain", "role-level", "--out", g1)
+    rc, out, err = run(build_tool, *gbase, "--gain", "role-level", "--gain-offset-db", "0", "--out", g1)
     check(rc == 0 and "PROPOSALS" in out and "plan row snare" in out, "role-level builds and labels its proposals: " + err)
     gl = {t["name"]: t["gain_db"] for t in json.load(open(os.path.join(g1, "g1.sonora")))["tracks"]}
     check(gl["CX.Tratada"] == 8.0 and gl["Riff A"] == 4.0 and gl["Voz"] == 0.0 and gl["Guit L"] == 0.0,
@@ -275,6 +275,61 @@ with tempfile.TemporaryDirectory() as tmp:
     check(all(alias.get(r, r) in track_ids for r in emitted), "every emitted role exists: %r" %
           sorted(r for r in emitted if alias.get(r, r) not in track_ids))
     check(not (set(alias) & track_ids), "an alias is never a role of its own")
+
+    # Level-neutral role-level: the default offset keeps the zero-gain power sum.
+    import math
+    raw = brs.role_raw_levels()
+    check(raw["vocal_lead"] == 0.0 and "toms" not in raw, "raw levels come from the derived rows only")
+    off = brs.level_neutral_offset_db(["vocal_lead", "snare"], tab, raw)
+    p_v, p_s = 10 ** (raw["vocal_lead"] / 10), 10 ** (raw["snare"] / 10)
+    want_off = 10 * math.log10((p_v * 10 ** (tab["vocal_lead"][0] / 10) + p_s * 10 ** (tab["snare"][0] / 10)) / (p_v + p_s))
+    check(abs(off - want_off) <= 0.05 and off > 0, "offset math: %r vs %r" % (off, want_off))
+    after = [tab[r][0] - off for r in ("vocal_lead", "snare")]
+    power = p_v * 10 ** (after[0] / 10) + p_s * 10 ** (after[1] / 10)
+    check(abs(10 * math.log10(power / (p_v + p_s))) <= 0.06, "gains minus the offset keep the zero-gain power")
+    check(brs.level_neutral_offset_db(["hats", "toms"], tab, raw) == 0.0, "no measured role: offset 0")
+    check(brs.level_neutral_offset_db(["bass", "kick"], {"bass": (0.0, ""), "kick": (0.0, "")}, raw) == 0.0,
+          "zero gains: offset 0")
+    g2, g3 = os.path.join(tmp, "g2"), os.path.join(tmp, "g3")
+    rc, out, err = run(build_tool, *gbase, "--gain", "role-level", "--out", g2)
+    check(rc == 0 and "level-neutral offset" in out, "default role-level prints its offset: " + err)
+    gd = {t["name"]: t["gain_db"] for t in json.load(open(os.path.join(g2, "g2.sonora")))["tracks"]}
+    off_s = brs.level_neutral_offset_db(["snare", "guitar_riff", "vocal_lead"]
+                                        + ["guitar_base"] * 4, tab, raw)
+    check(gd["CX.Tratada"] == round(8.0 - off_s, 1) and gd["Guit L"] == round(0.0 - off_s, 1) and off_s > 0,
+          "built gains = proposal - offset: %r %r" % (gd, off_s))
+    rc, out, err = run(build_tool, *gbase, "--gain", "role-level", "--gain-offset-db", "2.5", "--out", g3)
+    gd3 = {t["name"]: t["gain_db"] for t in json.load(open(os.path.join(g3, "g3.sonora")))["tracks"]}
+    check(rc == 0 and gd3["CX.Tratada"] == 5.5 and gd3["Voz"] == -2.5, "--gain-offset-db overrides: %r" % gd3)
+    check(all(t["gain_db"] == 0.0 for t in json.load(open(os.path.join(g0, "g0.sonora")))["tracks"]),
+          "--gain zero unchanged")
+
+    # --write-report --compare with a real-shaped `sonora-analyze compare` JSON (no "status").
+    cmp_json = {"schema": "sonora.measure_report", "version": 1, "kind": "compare",
+                "source": "A:hand.wav vs B:rack.wav", "sample_rate": 48000,
+                "sections": [{"start_s": 0, "end_s": 6, "duration_s": 6, "frames": 288000}],
+                "loudness": {"integrated_lufs": -11.5, "lra_lu": 3.7, "true_peak_dbtp": -1.7, "crest_db": 12.8,
+                             "crest400_db": 11.6, "level_re_mix_lu": None},
+                "stereo": {"correlation": 0.88, "side_mid_db": -12.0,
+                           "bands": [{"name": "<150", "correlation": 0.9, "side_mid_db": -14.0}]},
+                "tolerances": {"lufs": 1, "band_db": 1.5, "tone_band_db": 1.5},
+                "cut_here_rule": {"below_strongest_db": 30, "reference_db": -2.5},
+                "bands": [{"center_hz": 40.0, "level_db": -20.0, "target_db": -16.0, "gain_db": 4.0, "cut_here": False},
+                          {"center_hz": 1000.0, "level_db": -20.0, "target_db": -20.5, "gain_db": -0.5, "cut_here": False}],
+                "tone": [{"name": "sub", "delta_db": 4.0, "target_db": 0, "cut_here": False}]}
+    cj, rep2 = os.path.join(tmp, "cmp.json"), os.path.join(tmp, "report2.md")
+    json.dump(cmp_json, open(cj, "w"))
+    rc, _, err = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep2, "--compare", cj)
+    txt = open(rep2).read() if os.path.exists(rep2) else ""
+    check(rc == 0 and "NOT within tolerance" in txt and "hand minus rack" in txt and "40 Hz" in txt
+          and "-11.5" in txt, "real-shaped compare JSON gives a labelled report: " + err)
+    cmp_json["source"] = "A:rack.wav vs B:hand.wav"
+    json.dump(cmp_json, open(cj, "w"))
+    rc, _, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep2, "--compare", cj,
+                   "--overwrite")
+    check(rc == 0 and "rack minus hand" in open(rep2).read(), "A = rack flips the label")
+    rc, out, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3")
+    check("compare /ref/hand.mp3 " in out and "--targets" not in out, "hand bounce is A in the printed compare")
 
     # Acceptance script: prints, writes only on request, never overwrites.
     rep = os.path.join(tmp, "report.md")
