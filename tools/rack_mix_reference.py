@@ -17,8 +17,23 @@ import json
 import os
 import re
 
+
+class MixReferenceError(Exception):
+    """A reference the tool cannot use; the builder prints it as 'error:'."""
+
+
+def _guard(fn):
+    """A malformed reference is an operator error, not a traceback."""
+    def wrapped(*a, **k):
+        try:
+            return fn(*a, **k)
+        except (KeyError, TypeError, ValueError, IndexError, AttributeError) as e:
+            raise MixReferenceError("malformed mix reference (%s: %s)" % (type(e).__name__, e))
+    return wrapped
+
 GUITAR_LANE_TRACK = "Gtr Base Match"  # the reference's guitar-lane track
 GUITAR_ROLE = "guitar_base"
+DB_MIN, DB_MAX = -144.0, 24.0  # the session format's volume range
 LANE_CAP = 256
 THIN_DB = 0.05
 # Extra tracks need a role the builder knows; anything else is not added.
@@ -29,19 +44,25 @@ def add_args(ap):
     ap.add_argument("--mix-reference", metavar="SESSION",
                     help="read-only finished session (file or folder) whose pan, volume lanes (folded "
                          "from the buses they feed) and extra tracks are copied as session data; mute "
-                         "and solo are not. Off by default: the rack then shows only what the plug-ins do")
+                         "and solo are not; static gain_db of tracks and buses is not copied, only lanes. Off by default: the rack then shows only what the plug-ins do")
     ap.add_argument("--mix-reference-lanes", choices=("copy", "none"), default="copy",
                     help="with --mix-reference: copy the volume lanes (default) or pan only")
 
 
 def read_reference(path):
-    if os.path.isdir(path):
-        files = sorted(f for f in os.listdir(path) if f.endswith(".sonora"))
-        if len(files) != 1:
-            raise ValueError("expected one .sonora in the mix reference folder")
-        path = os.path.join(path, files[0])
-    with open(path, "rb") as f:  # read-only, never written
-        return json.loads(f.read().decode("utf-8"))
+    try:
+        if os.path.isdir(path):
+            files = sorted(f for f in os.listdir(path) if f.endswith(".sonora"))
+            if len(files) != 1:
+                raise MixReferenceError("expected one .sonora in the mix reference folder")
+            path = os.path.join(path, files[0])
+        with open(path, "rb") as f:  # read-only, never written
+            ref = json.loads(f.read().decode("utf-8"))
+        if not isinstance(ref, dict) or not isinstance(ref.get("tracks"), list):
+            raise MixReferenceError("the mix reference is not a session (no tracks)")
+        return ref
+    except (OSError, ValueError) as e:
+        raise MixReferenceError("cannot read the mix reference (%s)" % type(e).__name__)
 
 
 def _ids(o):
@@ -62,25 +83,40 @@ def volume_lane(owner):
     return []
 
 
-def value_at(points, t):
-    """Linear in dB between points, held flat outside them."""
-    if t <= points[0][0]:
+def value_at(points, t, side="right"):
+    """Linear in dB between points, held flat outside them. At a frame holding
+    a step (several points at one time) `side` picks the value just before
+    ("left", the first point there) or just after ("right", the last)."""
+    if t <= points[0][0] and (side == "left" or t < points[0][0]):
         return points[0][1]
-    if t >= points[-1][0]:
+    if t >= points[-1][0] and (side == "right" or t > points[-1][0]):
         return points[-1][1]
-    for (t0, v0), (t1, v1) in zip(points, points[1:]):
-        if t0 <= t <= t1:
-            return v0 if t1 == t0 else v0 + (v1 - v0) * (t - t0) / (t1 - t0)
-    return points[-1][1]
+    here = [p for p in points if p[0] == t]
+    if here:
+        return here[0][1] if side == "left" else here[-1][1]
+    a = max((p for p in points if p[0] < t), key=lambda p: p[0])
+    b = min((p for p in points if p[0] > t), key=lambda p: p[0])
+    return a[1] + (b[1] - a[1]) * (t - a[0]) / (b[0] - a[0])
+
+
+def clamp_db(v):
+    return min(DB_MAX, max(DB_MIN, v))
 
 
 def fold(lanes):
-    """Point-wise dB sum on the union of the lanes' times."""
+    """Point-wise dB sum on the union of the lanes' times. A frame where any
+    lane steps keeps both sides of the step (the sum before and after).
+    Returns (points, clamped): every sum is clamped to the format range and
+    `clamped` counts the points that had to be."""
     lanes = [l for l in lanes if l]
-    if not lanes:
-        return []
-    times = sorted({p[0] for l in lanes for p in l})
-    return [[t, round(sum(value_at(l, t) for l in lanes), 6)] for t in times]
+    out, clamped = [], 0
+    for t in sorted({p[0] for l in lanes for p in l}):
+        sides = [sum(value_at(l, t, s) for l in lanes) for s in ("left", "right")]
+        for v in ([sides[0]] if abs(sides[0] - sides[1]) < 1e-9 else sides):
+            c = clamp_db(v)
+            clamped += c != v
+            out.append([t, round(c, 6)])
+    return out, clamped
 
 
 def _deviation(points, i):
@@ -90,18 +126,32 @@ def _deviation(points, i):
     return abs(v - line)
 
 
+def _least(pts):
+    cand = [(_deviation(pts, k), k) for k in range(1, len(pts) - 1)
+            if pts[k][0] != pts[k - 1][0] and pts[k][0] != pts[k + 1][0]]
+    return min(cand) if cand else (None, None)
+
+
 def thin(points, tol=THIN_DB, cap=LANE_CAP):
-    """Drop the interior point whose removal changes the curve least, while
-    that change is under `tol` or the lane is over `cap` (endpoints kept).
-    Returns (points, forced_db): forced_db > 0 is the worst change a removal
-    beyond the tolerance cost, so the cap is reported, never silent."""
+    """Only a lane over `cap` is touched: first drop every interior point
+    whose removal changes the curve by less than `tol`, then, if still over
+    `cap`, the least important ones (endpoints and both points of a step are
+    kept). Returns (points, forced_db): forced_db > 0 is the worst change a
+    removal beyond the tolerance cost, so the cap is reported, never silent."""
     pts = [list(p) for p in points]
     forced = 0.0
+    if len(pts) <= cap:
+        return pts, forced
     while len(pts) > 2:
-        dev, i = min((_deviation(pts, k), k) for k in range(1, len(pts) - 1))
-        if dev >= tol and len(pts) <= cap:
+        dev, i = _least(pts)
+        if dev is None or dev >= tol:
             break
-        forced = max(forced, dev if dev >= tol else 0.0)
+        del pts[i]
+    while len(pts) > cap:
+        dev, i = _least(pts)
+        if dev is None:
+            break
+        forced = max(forced, dev)
         del pts[i]
     return pts, forced
 
@@ -113,11 +163,13 @@ class MixReference:
         self.buses = {b["id"]: b for b in ref.get("buses", [])}
         names = [t["name"] for t in ref["tracks"]]
         self.tracks = {t["name"]: t for t in ref["tracks"] if names.count(t["name"]) == 1}
+        self.dups = sorted({n for n in names if names.count(n) > 1})
         self.scale = 1.0
         self.extras = {}  # name -> role
         self.report = {"pan": [], "lanes": [], "mutes": [], "skipped": [], "added": [], "notes": [],
-                       "rack_only": [], "ref_only": []}
+                       "rack_only": [], "ref_only": [], "clamped": []}
 
+    @_guard
     def add_extras(self, doc, zf, root):
         """Append tracks that are unmuted in the reference and absent from the
         backup, only when their audio is in the backup zip. The audio is never
@@ -129,6 +181,9 @@ class MixReference:
         zip_names = set(zf.namelist())
         for t in self.ref["tracks"]:
             if t["name"] in have or t.get("mute") or t.get("kind") != "audio":
+                continue
+            if t["name"] in self.dups:
+                self.report["skipped"].append("duplicate name: %s" % t["name"])
                 continue
             role = next((r for p, r in EXTRA_ROLES if p.fullmatch(t["name"])), None)
             pl = [p for p in t.get("playlists", []) if p["id"] == t.get("active_playlist")]
@@ -153,6 +208,9 @@ class MixReference:
         for sid, path in sorted(paths.items()):
             if path not in by_path:
                 s = copy.deepcopy(src_by_id[sid])
+                for k in ("length", "time_reference"):  # frames at the reference's rate
+                    if k in s:
+                        s[k] = self._frames(s[k])
                 s["id"] = nxt
                 nxt += 1
                 doc["sources"].append(s)
@@ -167,10 +225,22 @@ class MixReference:
         for r in c["playlists"][0]["regions"]:
             r["id"] = nxt
             nxt += 1
+            self._rescale_region(r)
             for s in r["source"]:
                 s["id"] = remap[s["id"]]
         doc["tracks"].append(c)
         return nxt
+
+    def _frames(self, n):
+        return int(round(n * self.scale))
+
+    def _rescale_region(self, r):
+        """Frame fields follow the backup's rate when the two rates differ."""
+        for k in ("position", "length", "source_offset"):
+            r[k] = self._frames(r[k])
+        for k in ("fade_in", "fade_out"):
+            if isinstance(r.get(k), dict) and "length" in r[k]:
+                r[k]["length"] = self._frames(r[k]["length"])
 
     def fill_roles(self, roles):
         for n, r in self.extras.items():
@@ -183,13 +253,20 @@ class MixReference:
             seen.add(bus["id"])
             lanes.append(volume_lane(bus))
             bus = self.buses.get(bus.get("output"))
-        return fold(lanes)
+        pts, clamped = fold(lanes)
+        return self._scaled(pts), clamped
 
     def _scaled(self, pts):
-        return [[int(round(t * self.scale)), v] for t, v in pts]
+        return [[self._frames(t), v] for t, v in pts]
 
+    @_guard
     def apply(self, session, roles):
-        guitar = self._chain_lanes(self.tracks[GUITAR_LANE_TRACK]) if GUITAR_LANE_TRACK in self.tracks else []
+        guitar, g_clamped = self._chain_lanes(self.tracks[GUITAR_LANE_TRACK]) if GUITAR_LANE_TRACK in self.tracks else ([], 0)
+        for n in self.dups:
+            self.report["notes"].append("duplicate name in the reference, not matched: %s" % n)
+        for t in session["tracks"]:
+            if roles.get(t["name"]) == GUITAR_ROLE and t["name"] not in self.tracks:
+                self.report["notes"].append("guitar_base track %s is not in the reference: it keeps its own lane" % t["name"])
         rack = {t["name"] for t in session["tracks"]}
         if self.lanes == "copy" and not guitar:
             self.report["notes"].append("no %s lane in the reference: the guitar lanes stay as built" % GUITAR_LANE_TRACK)
@@ -203,14 +280,19 @@ class MixReference:
             if r.get("mute") or r.get("solo"):
                 self.report["mutes"].append(t["name"] + (" (solo)" if r.get("solo") and not r.get("mute") else ""))
             if self.lanes == "copy":
-                lane = guitar if roles.get(t["name"]) == GUITAR_ROLE and guitar else self._chain_lanes(r)
-                self._write_lane(t, lane)
+                if roles.get(t["name"]) == GUITAR_ROLE and guitar:
+                    lane, clamped = guitar, g_clamped
+                else:
+                    lane, clamped = self._chain_lanes(r)
+                self._write_lane(t, lane, clamped)
         self.report["ref_only"] = [n for n in sorted(self.tracks) if n not in rack]
 
-    def _write_lane(self, t, lane):
+    def _write_lane(self, t, lane, clamped):
         if not lane:
             return
-        pts, forced = thin(self._scaled(lane))
+        if clamped:
+            self.report["clamped"].append("%s=%d" % (t["name"], clamped))
+        pts, forced = thin(lane)
         if forced:
             self.report["notes"].append("%s: lane over %d points, thinned past %.2f dB (worst %.2f dB)"
                                         % (t["name"], LANE_CAP, THIN_DB, forced))
@@ -222,11 +304,13 @@ class MixReference:
         r = self.report
         out = ["mix reference: pan %d tracks, lanes %d tracks" % (len(r["pan"]), len(r["lanes"]))]
         out += ["  lane points: " + ", ".join("%s=%d" % x for x in r["lanes"])] if r["lanes"] else []
+        out += ["  points clamped to %g..%g dB: " % (DB_MIN, DB_MAX) + ", ".join(r["clamped"])] if r["clamped"] else []
         out += ["  tracks added: " + ", ".join(r["added"])] if r["added"] else []
         out += ["  skipped: " + ", ".join(r["skipped"])] if r["skipped"] else []
         out += ["  reference mutes ignored: " + ", ".join(r["mutes"])] if r["mutes"] else []
         out += ["  only in the rack (untouched): " + ", ".join(r["rack_only"])] if r["rack_only"] else []
         out += ["  only in the reference (not added): " + ", ".join(r["ref_only"])] if r["ref_only"] else []
+        out.append("  static gain_db of tracks and buses is not copied, only lanes; mute and solo are not copied")
         return out + ["  note: " + n for n in r["notes"]]
 
 
@@ -235,6 +319,7 @@ def _in_zip(path, root, zip_names):
             and (root + "/" + path) in zip_names)
 
 
+@_guard
 def open_reference(args):
     if not getattr(args, "mix_reference", None):
         return None

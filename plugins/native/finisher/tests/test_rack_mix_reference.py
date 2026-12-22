@@ -43,12 +43,13 @@ def region(rid, src):
             "fade_in": {"length": 0, "shape": "linear"}, "fade_out": {"length": 0, "shape": "linear"}}
 
 
-def track(tid, name, pan, src, mute=False, solo=False, lane=None, out=9000):
+def track(tid, name, pan, src, mute=False, solo=False, lane=None, out=9000, reg=None):
     auto = [{"param": "volume", "points": lane}] if lane else []
     return {"id": tid, "kind": "audio", "name": name, "colour": 0, "channels": 1, "input": [0], "monitor": "auto",
             "gain_db": -3.5, "pan": pan, "mute": mute, "solo": solo, "solo_safe": False, "track_punch": True,
             "active_playlist": tid + 1, "inserts": [], "sends": [], "output": out, "automation_mode": "read",
-            "automation": auto, "playlists": [{"id": tid + 1, "name": "Main", "regions": [region(tid + 2, src)]}]}
+            "automation": auto,
+            "playlists": [{"id": tid + 1, "name": "Main", "regions": [dict(region(tid + 2, src), **(reg or {}))]}]}
 
 
 def source(sid, path):
@@ -69,7 +70,7 @@ def session(tracks, sources, buses, rate=48000):
             "session_id": "x", "left_takes": [], "click": {}}
 
 
-FILES = ("gl", "gr", "va", "vb", "harm")
+FILES = ("gl", "gr", "va", "vb", "harm", "tr")
 
 
 def make_backup(path):
@@ -83,23 +84,24 @@ def make_backup(path):
             z.writestr("fx/Audio Files/%s.wav" % n, n.encode() * 10)
 
 
-def make_reference(path, guitar_lane=True, lane_pts=None):
+def make_reference(path, guitar_lane=True, lane_pts=None, rate=48000, harm_reg=None, extra=(), own=None):
     tr = [track(10, "Guit L", -1.0, 1, mute=True, out=50), track(11, "Guit R", 1.0, 2, mute=True, out=50),
-          track(12, "Voz A", 0.25, 3, lane=[[0, 0.0], [48000, 2.0]], out=60),
+          track(12, "Voz A", 0.25, 3, lane=own or [[0, 0.0], [48000, 2.0]], out=60),
           track(13, "Voz B", -0.25, 4, solo=True, out=60),
-          track(14, "Voz Harm up", 0.4, 5, out=60), track(15, "Voz Harm down", -0.4, 6, out=60),
+          track(14, "Voz Harm up", 0.4, 5, out=60, reg=harm_reg), track(15, "Voz Harm down", -0.4, 6, out=60),
           track(16, "Only Ref", 0.0, 7, mute=True, out=60)]
+    tr += list(extra)
     if guitar_lane:
         tr.append(track(17, "Gtr Base Match", 0.0, 8, lane=[[0, 1.0], [96000, 3.0]], out=70))
     srcs = [source(i, "Audio Files/%s.wav" % n) for i, n in
-            [(1, "gl"), (2, "gr"), (3, "va"), (4, "vb"), (5, "harm"), (6, "missing"), (7, "x"), (8, "gtr")]]
+            [(1, "gl"), (2, "gr"), (3, "va"), (4, "vb"), (5, "harm"), (6, "missing"), (7, "x"), (8, "gtr"), (9, "tr")]]
     bs = [bus(50, "Guit", 70), bus(60, "Vozes", 70, lane_pts or [[24000, 1.0], [96000, 3.0]]), bus(70, "Main", 0)]
-    json.dump(session(tr, srcs, bs), open(path, "w"))
+    json.dump(session(tr, srcs, bs, rate), open(path, "w"))
 
 
 def make_data(d):
     os.makedirs(d)
-    ids = ["role_guitar_base", "role_vocal_lead", "role_vocal_backs", "role_guitar_bus", "role_vocal_bus"]
+    ids = ["role_guitar_base", "role_vocal_lead", "role_vocal_backs", "role_guitar_bus", "role_vocal_bus", "role_snare", "role_drum_bus"]
     json.dump({"profiles": [{"id": i} for i in ids]}, open(os.path.join(d, "profiles_track.json"), "w"))
     json.dump({"profiles": [{"id": "balanced"}, {"id": "dense", "modern": {}}]}, open(os.path.join(d, "profiles_master.json"), "w"))
 
@@ -194,6 +196,54 @@ with tempfile.TemporaryDirectory() as tmp:
     check(points({t["name"]: t for t in g["tracks"]}["Guit L"]) == [[[0, -9.0]]] and "no Gtr Base Match lane" in out2,
           "guitar lane kept when absent: " + out2)
 
+    # Different sample rates (ref 96000, backup 48000): lanes and the extra's regions follow the backup's rate.
+    ref96 = os.path.join(tmp, "ref96.sonora")
+    make_reference(ref96, rate=96000, harm_reg={"position": 2000, "length": 200, "source_offset": 40,
+                                                "fade_in": {"length": 10, "shape": "linear"}})
+    r96, _, _ = build("rate", "--mix-reference", ref96)
+    R96 = {t["name"]: t for t in r96["tracks"]}
+    check([p[0] for p in points(R96["Voz A"])[0]] == [0, 12000, 24000, 48000], "lane times rescaled to the backup rate: %r" % points(R96["Voz A"]))
+    hr = R96["Voz Harm up"]["playlists"][0]["regions"][0]
+    check((hr["position"], hr["length"], hr["source_offset"], hr["fade_in"]["length"]) == (1000, 100, 20, 5), "extra region rescaled: %r" % hr)
+
+    # CX.Tratada is a snare extra when its audio is in the backup.
+    snare_ref = os.path.join(tmp, "snare.sonora")
+    make_reference(snare_ref, extra=[track(20, "CX.Tratada", 0.0, 9, out=60)])
+    sn, _, _ = build("snare", "--mix-reference", snare_ref)
+    cx = {t["name"]: t for t in sn["tracks"]}["CX.Tratada"]
+    check({x["key"]: x["value"] for x in cx["inserts"][0]["params"]}["role"] == 6.0, "CX.Tratada gets the snare role")
+
+    # Steps survive the fold; values are clamped to the format and counted per track.
+    step = [[0, 0.0], [100, 0.0], [100, 6.0], [200, 6.0]]
+    ref_step = os.path.join(tmp, "step.sonora")
+    make_reference(ref_step, own=[[0, -165.0], [100, 0.0], [100, 25.0], [200, 25.0]], lane_pts=[[0, 0.0]])
+    st, so, _ = build("step", "--mix-reference", ref_step)
+    pv = points({t["name"]: t for t in st["tracks"]}["Voz A"])[0]
+    check(pv == [[0, -144.0], [100, 0.0], [100, 24.0], [200, 24.0]], "step kept and clamped: %r" % pv)
+    check("clamped to -144..24 dB: Voz A=3" in so, "clamped count reported per track: " + so)
+    check("static gain_db" in so and "static gain_db" in run("--help")[1], "gain_db not copied is said in the report and --help")
+
+    # A malformed reference is an error line, not a traceback; duplicate names and a missing guitar track are reported.
+    bad = os.path.join(tmp, "bad.sonora")
+    open(bad, "w").write("{not json")
+    rc, _, err = run(*base, "--out", os.path.join(tmp, "badout"), "--mix-reference", bad)
+    check(rc == 2 and err.startswith("error:") and "Traceback" not in err, "malformed reference: error line: " + err)
+    json.dump({"tracks": [{"name": "Voz A", "kind": "audio"}], "buses": []}, open(bad, "w"))
+    rc, _, err = run(*base, "--out", os.path.join(tmp, "badout2"), "--mix-reference", bad)
+    check(rc == 2 and err.startswith("error:") and "Traceback" not in err, "reference missing fields: error line: " + err)
+    dref = os.path.join(tmp, "dup.sonora")
+    make_reference(dref, extra=[track(30, "Voz B", 0.9, 4, out=60)])
+    dd, dout, _ = build("dup", "--mix-reference", dref)
+    check("duplicate name in the reference, not matched: Voz B" in dout, "duplicate names reported: " + dout)
+    check({t["name"]: t for t in dd["tracks"]}["Voz B"]["pan"] == 0.0, "a duplicate-named track is not matched")
+    gref = os.path.join(tmp, "gref.sonora")
+    make_reference(gref)
+    d = json.load(open(gref))
+    d["tracks"] = [t for t in d["tracks"] if t["name"] != "Guit R"]
+    json.dump(d, open(gref, "w"))
+    gg, gout, _ = build("gmiss", "--mix-reference", gref)
+    check("guitar_base track Guit R is not in the reference: it keeps its own lane" in gout, "missing guitar track reported: " + gout)
+
     # Folder reference works the same and is read through its one .sonora.
     fold_dir = os.path.join(tmp, "refdir")
     os.makedirs(fold_dir)
@@ -212,4 +262,15 @@ pts, forced = rmr.thin(zig)
 check(len(pts) == 256 and forced >= 0.05 and pts[0] == zig[0] and pts[-1] == zig[-1], "cap 256 reported: %d %r" % (len(pts), forced))
 mid = [[i * 10, 0.0 if i % 2 else 0.04] for i in range(300)]  # 0.04 dB wiggle: all under tolerance
 check(len(rmr.thin(mid)[0]) < 256 and rmr.thin(mid)[1] == 0.0, "wiggle under 0.05 dB removed first")
+# Unit: a step keeps both points through the fold and through thinning; under the cap nothing is thinned.
+fs, cl = rmr.fold([[[0, 0.0], [100, 0.0], [100, 6.0], [200, 6.0]]])
+check(fs == [[0, 0.0], [100, 0.0], [100, 6.0], [200, 6.0]] and cl == 0, "fold keeps a step: %r" % fs)
+fs, _ = rmr.fold([[[0, 0.0], [100, 0.0], [100, 6.0]], [[50, 1.0], [150, 3.0]]])
+check([p for p in fs if p[0] == 100] == [[100, 2.0], [100, 8.0]], "both sides of a step under another lane: %r" % fs)
+three = [[0, 0.0], [1, 0.0], [2, 0.0]]
+check(rmr.thin(three)[0] == three, "under the cap nothing is thinned, not even collinear points")
+stepped = [[i * 10, 0.0] for i in range(300)] + [[3000, 0.0], [3000, 5.0]] + [[3010 + i, 5.0] for i in range(10)]
+tp, _ = rmr.thin(stepped)
+check([3000, 0.0] in tp and [3000, 5.0] in tp and len(tp) < 256, "thinning keeps both points of a step")
+check(rmr.fold([[[0, -165.467], [10, 25.0]]]) == ([[0, -144.0], [10, 24.0]], 2), "fold clamps to -144..24 and counts")
 print("ok")

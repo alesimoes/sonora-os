@@ -32,6 +32,7 @@ import zipfile
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # -I drops the script dir; rack_gain.py lives beside this tool
 import rack_mix_reference  # noqa: E402
+from rack_gate import GATE_BUSES, GATE_EQ, RackError, check, count, is_eq, load_json  # noqa: E402,F401
 from rack_gain import (GAINS, GainsError, describe_gains, gains_for_mode, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
                        role_raw_levels)
 DATA = os.path.join(HERE, "..", "plugins", "native", "finisher", "data")
@@ -52,15 +53,6 @@ ROOM_SEND_DB = {"snare": -4.0, "vocal_lead": -9.6, "vocal_backs": -12.0, "keys":
                 "drum_bus": -16.0, "guitar_bus": -15.0, "vocal_bus": -15.0}
 ROOM_PARAMS = [("mix", 100.0), ("decay", 1.2), ("predelay", 22.0), ("size", 55.0),
                ("low_cut", 220.0), ("high_cut", 7500.0), ("width", 100.0)]
-
-
-class RackError(Exception):
-    pass
-
-
-def load_json(path):
-    with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
 
 
 def choice_index(path, wanted, prefix=""):
@@ -413,49 +405,6 @@ def build(args):
     return 0
 
 
-def is_eq(insert):
-    last = insert["plugin"]["id"].split(":")[-1].replace("-mono", "")
-    return last == "eq" or last.endswith("eq") or bool(re.search(r"\beq\b", insert["plugin"].get("name", ""), re.I))
-
-
-def count(session):
-    strips = session["tracks"] + session["buses"] + [session.get("monitor_bus", {})]
-    inserts = [i for s in strips for i in s.get("inserts", [])]
-    return {"buses": len(session["buses"]), "eq_inserts": sum(1 for i in inserts if is_eq(i)),
-            "inserts": len(inserts), "sends": sum(len(s.get("sends", [])) for s in strips),
-            "tracks": len(session["tracks"]),
-            "regions": sum(len(p["regions"]) for t in session["tracks"] for p in t.get("playlists", []))}
-
-
-GATE_BUSES, GATE_EQ = 6, 20  # fails above: 7 buses, 21 EQ inserts (owner)
-
-
-def check(path):
-    if os.path.isdir(path):
-        files = sorted(f for f in os.listdir(path) if f.endswith(".sonora"))
-        if len(files) != 1:
-            raise RackError("expected one .sonora in %s" % path)
-        path = os.path.join(path, files[0])
-    c = count(load_json(path))
-    print("%-12s %10s %10s %10s" % ("", "hand-made", "target", "this"))
-    print("%-12s %10d %10d %10d" % ("buses", 22, 5, c["buses"]))
-    print("%-12s %10d %10d %10d" % ("EQ inserts", 72, 0, c["eq_inserts"]))
-    print("%-12s %10d %10s %10d" % ("inserts", 169, "~35", c["inserts"]))
-    print("%-12s %10s %10s %10d" % ("sends", "-", "<=1/strip", c["sends"]))
-    print("%-12s %10d %10s %10d" % ("tracks", 39, "-", c["tracks"]))
-    print("%-12s %10d %10s %10d" % ("regions", 1150, "-", c["regions"]))
-    bad = []
-    if c["buses"] > GATE_BUSES:
-        bad.append("buses %d > %d" % (c["buses"], GATE_BUSES))
-    if c["eq_inserts"] > GATE_EQ:
-        bad.append("EQ inserts %d > %d" % (c["eq_inserts"], GATE_EQ))
-    if bad:
-        print("GATE FAILED: " + "; ".join(bad))
-        return 1
-    print("gate ok (buses <= %d, EQ inserts <= %d)" % (GATE_BUSES, GATE_EQ))
-    return 0
-
-
 def main(argv):
     ap = argparse.ArgumentParser(description=__doc__.split("\n")[0])
     ap.add_argument("--backup")
@@ -490,7 +439,7 @@ def main(argv):
         if not (a.backup and a.out):
             ap.error("--backup and --out are required")
         return build(a)
-    except RackError as e:
+    except (RackError, rack_mix_reference.MixReferenceError) as e:
         print("error: %s" % e, file=sys.stderr)
         return 2
     except FileExistsError as e:
