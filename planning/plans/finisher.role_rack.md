@@ -1110,6 +1110,10 @@ No contract and no ADR: N/A, because it is an offline tool option that writes th
 - Should the guitar lane replace the four raw lanes? Default yes, only if the reference lane exists.
 - Mute/solo copy? Default no.
 
+## 11h. Air, high cut, notes and band width (architect amendment, 2026-12-22)
+
+Plan in `planning/plans/finisher.role_rack.11h.md` (approved): Modern-only params appended to state v3 under ADR-0356 section 19 (no new ADR number, protocol stays 128): Master `air`, `air_hz`, `hicut_hz`, `hicut_slope`, four `note*` bells; Track `hicut_hz`, `hicut_slope`, `mono_hz`, `width_hz`, `width_low`, `width_high`. All IIR, latency 0, not automatable, default = not run (Classic and Modern-at-default bit-identical). Three PRs: bass_mono side-crossover refactor, contract, feature + `rack-finish-solve`; then G4 round 4.
+
 ## 12. Risks and open questions
 
 | Question | Recommended default |
