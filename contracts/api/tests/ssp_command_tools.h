@@ -237,7 +237,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "edit.cursor_next_clip_boundary", "edit.cursor_prev_clip_boundary", "comp.toggle_lanes",
     "comp.toggle_quick_swipe", "comp.copy_to_main", "comp.new", "session.place_recovered",
     "session.leave_recovered", "session.consolidate", "session.consolidate_cancel",
-    "latency.measure", "latency.cancel", "latency.set", "sync.ltc.set", "plugin.rescan",
+    "latency.measure", "latency.cancel", "latency.set", "latency.report", "sync.ltc.set", "plugin.rescan",
     "plugin.block", "plugin.unblock", "plugin.editor.open", "plugin.editor.close",
     "audio.device.list", "audio.device.select", "devices.list", "devices.set_master",
     "devices.measure_latency", "loop.preview.start", "loop.preview.stop", "engine.rate.switch",
