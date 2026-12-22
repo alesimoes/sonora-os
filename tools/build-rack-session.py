@@ -31,6 +31,7 @@ import zipfile
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)  # -I drops the script dir; rack_gain.py lives beside this tool
+import rack_mix_reference  # noqa: E402
 from rack_gain import (GAINS, GainsError, describe_gains, gains_for_mode, level_neutral_offset_db, role_gain_table,  # noqa: E402,F401
                        role_raw_levels)
 DATA = os.path.join(HERE, "..", "plugins", "native", "finisher", "data")
@@ -372,6 +373,7 @@ def measured_gains(args, indexes):
 def build(args):
     indexes = Indexes(args.data)
     measured = measured_gains(args, indexes)
+    mixref = rack_mix_reference.open_reference(args)
     refuse_existing(args.out, args.roles)
     scratch = tempfile.mkdtemp(prefix="rack-scratch-")
     existed = os.path.isdir(args.out)
@@ -379,8 +381,12 @@ def build(args):
     try:
         with zipfile.ZipFile(args.backup, "r") as zf:
             doc, root, digest = read_backup(zf)
+            if mixref:
+                mixref.add_extras(doc, zf, root)
             strips = kept_strips(doc)
             roles, generated = resolve_roles(strips, args.roles, indexes)
+            if mixref:
+                mixref.fill_roles(roles)
             if generated and args.roles:
                 os.makedirs(os.path.dirname(os.path.abspath(args.roles)), exist_ok=True)
                 write_new(args.roles, (json.dumps(roles, indent=2, sort_keys=True) + "\n").encode("utf-8"))
@@ -390,6 +396,8 @@ def build(args):
             name = os.path.basename(os.path.normpath(args.out))
             offset_db = gain_offset(args, strips, roles)
             session = assemble(doc, strips, roles, indexes, name, digest, args.gain, offset_db, measured)
+            if mixref:
+                mixref.apply(session, roles)
             validate_sources(session, zf, root)
             extract_kept(zf, root, session, scratch)
         try:
@@ -398,6 +406,8 @@ def build(args):
             write_new(os.path.join(args.out, name + ".sonora"), payload)
             if args.gain == "role-level":
                 print("\n".join(describe_gains(role_gain_table(), offset_db)))
+            if mixref:
+                print("\n".join(mixref.lines()))
         except BaseException:
             remove_made(args.out, existed, keep)
             raise
@@ -475,6 +485,7 @@ def main(argv):
                          "the offset. 0 gives the raw proposals. The derived offset (about +1.6 dB with one strip "
                          "per role) UNDER-corrects the 3.7-5.8 LU excess measured in G4 round 2: it ignores "
                          "strip counts and bus gain; --gain-offset-db is the manual trim until G4 is re-run")
+    rack_mix_reference.add_args(ap)
     a = ap.parse_args(argv)
     try:
         if a.check:
