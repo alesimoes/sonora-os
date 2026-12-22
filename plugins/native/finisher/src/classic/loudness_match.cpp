@@ -82,7 +82,7 @@ void LoudnessMatch::reset() noexcept SONORA_RT {
 
 void LoudnessMatch::on_grid() noexcept SONORA_RT {
     const double d = dry_.lufs(), w = wet_.lufs();
-    if (d > kGateLufs && w > kGateLufs) target_db_ = std::clamp(d - w, -kMaxDb, kMaxDb);
+    if (d > gate_lufs_ && w > gate_lufs_) target_db_ = std::clamp(d - w, -kMaxDb, kMaxDb);
     const double move = std::clamp(target_db_ - gain_db_, -slew_per_grid_, slew_per_grid_);
     gain_db_ = std::fabs(target_db_ - gain_db_) < 1e-9 ? target_db_ : gain_db_ + move;
     lin_goal_ = gain_db_ == 0.0 ? 1.0 : std::pow(10.0, gain_db_ / 20.0);

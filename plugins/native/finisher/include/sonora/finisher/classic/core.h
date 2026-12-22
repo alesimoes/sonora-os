@@ -21,6 +21,7 @@
 // hop boundary.
 #pragma once
 
+#include <algorithm>
 #include <array>
 #include <cstdint>
 #include <vector>
@@ -43,6 +44,15 @@ public:
     void set_params(const Params& p) noexcept SONORA_RT;
     // in may alias out; any number of frames.
     void process(const float* const* in, float* const* out, std::uint32_t frames) noexcept SONORA_RT;
+    // Modern's quiet floor (modern/quiet_floor.h), a mean power: an analysis
+    // frame under it is not learnt (the corrector reads it as silence) and
+    // the compressor's programme level holds under it. 0, Classic's, leaves
+    // the frozen behaviour to the bit.
+    void set_quiet_floor(double power) noexcept SONORA_RT {
+        quiet_floor_ = power;
+        dynamics_.set_freeze_power(std::max(power, Dynamics::kFreezePower));
+    }
+    double quiet_floor() const noexcept { return quiet_floor_; }
 
     const Plan& plan() const noexcept { return plan_; }
     // Exact, in samples (the PDC the processor declares).
@@ -98,6 +108,7 @@ private:
     // Exact-zero input samples in a row, capped at the history length: at
     // the cap the history is all zero and nothing before it can be heard.
     std::uint32_t silent_run_ = 0;
+    double quiet_floor_ = 0.0;
 };
 
 }  // namespace sonora::finisher

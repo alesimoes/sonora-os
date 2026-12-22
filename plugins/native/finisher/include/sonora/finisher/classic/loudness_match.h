@@ -76,6 +76,10 @@ public:
     // gain for each of the frames (frames <= max_frames).
     void process(const float* const* dry, const float* const* wet, std::uint32_t frames) noexcept SONORA_RT;
     const float* gains() const noexcept { return gain_.data(); }
+    // The loudness under which the gain is held. Classic keeps kGateLufs;
+    // Modern raises it (modern/quiet_floor.h).
+    void set_gate_lufs(double lufs) noexcept SONORA_RT { gate_lufs_ = lufs; }
+    double gate_lufs() const noexcept { return gate_lufs_; }
     // Where the gain is heading and where it is now, in dB.
     double target_db() const noexcept { return target_db_; }
     double gain_db() const noexcept { return gain_db_; }
@@ -91,6 +95,7 @@ private:
     std::vector<float> gain_;
     std::uint32_t tick_ = 0;
     double target_db_ = 0.0, gain_db_ = 0.0;
+    double gate_lufs_ = kGateLufs;
     double lin_ = 1.0, lin_goal_ = 1.0, step_ = 0.0;
 };
 

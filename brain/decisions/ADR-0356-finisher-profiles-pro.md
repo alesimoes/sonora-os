@@ -482,7 +482,8 @@ parameter index are unchanged.
   the change does not open half-read on an old build; the operator sees
   the refusal.
 - Classic is frozen: `src/classic`, `include/sonora/finisher/classic`,
-  `data/classic` (copy), security and crash fixes only. Modern reads its
+  `data/classic` (copy), security and crash fixes only, and the
+  behaviour-neutral seams of section 18. Modern reads its
   own seed, `data/profiles_*.json`, compiled into its own byte arrays.
 - Until the Modern stages ship, Modern runs the same core over the seed,
   which equals the Classic copy: Modern renders bit-identical to Classic.
@@ -922,3 +923,37 @@ stems, not a measurement of the engine.
   tilt -100 / trim -3 304.5 / 312.7, tilt +100 / trim +3 305.9 / 397.7 us.
   The seed ships `tone_curve.cpu` `on` with that worst pair (305.9 / 397.7
   us, delta 3.5 us). A re-bench on a quiet machine (load < 1) is T2's.
+
+## 18. Behaviour-neutral seams in Classic; Modern's quiet floor (amendment, 2026-12-22)
+
+Classic stays frozen for **behaviour**: its output, constants and data do
+not change except for security and crash fixes. A **seam** is allowed in its
+code: a setter, or a constructor-injected value, whose default is exactly
+the frozen constant, so that Modern can run a Classic block with another
+value. A seam is admitted only with proof that Classic, and Modern without a
+role, are bit-identical: the Classic goldens (`classic_render.txt`, the
+`classic_state` fixtures, the WAV goldens) and the tests that hold Modern
+without a role equal to Classic (`test_engine`, `test_learn`,
+`test_path_macros`) pass unchanged, and a test pins each default
+(`test_native_finisher_classic_defaults`). Any change to a Classic
+constant, a default or data stays forbidden.
+
+Seams added 2026-12-22 (PR "hold the trackers through a stem's bleed"):
+- `FinisherCore::set_quiet_floor(power)`, default 0: an analysis frame
+  under it is not learnt by the corrector;
+- `Dynamics::set_freeze_power(power)`, default `kFreezePower` (1e-6);
+- `LoudnessMatch::set_gate_lufs(lufs)`, default `kGateLufs` (-60).
+
+Their one user is Modern with a role (`modern/quiet_floor.h`): -45 dBFS
+mean power / -45 LUFS short-term, so a stem's bleed (-52 to -62 dBFS) is
+held, not learnt, and the phrase after it is not pulled down (measured:
+bleed + 5 s, -8.30 LU before, -2.00 after;
+`test_native_finisher_onset_after_bleed`). It applies to the Master with a
+role (Dense) too, intended for the mix bus: a fade-in or a quiet passage
+under -45 LUFS keeps the level match's previous target rather than
+steering to it, and the start of a programme between -45 and -60 settles
+later (pink at -42 LUFS over 30 s: +0.57 -> +1.15 LU; steady state
+unchanged).
+
+The owner may ask instead for option (b): Modern-owned copies of the three
+trackers outside `src/classic`, with the seams removed.
