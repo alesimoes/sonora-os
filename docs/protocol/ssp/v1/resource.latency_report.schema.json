@@ -1,8 +1,9 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "ssp/1/proposed/latency.report.result.schema.json",
-  "title": "latency.report.result",
-  "description": "latency.report's answer (contracts/api/include/sonora/api/latency_report.h). Values are what the state block publishes (ADR-0012 section 7.3); strips are named by id and name as mixer.read names them.",
+  "$id": "ssp/1/resource.latency_report.schema.json",
+  "title": "resource.latency_report",
+  "description": "latency.report's answer (contracts/api/include/sonora/api/latency_report.h). Values are what the state block publishes (ADR-0012 section 7.3); strips are named by id and name as mixer.read names them. strips[].shortfall_frames is reported for TRACKS only: the state block flags a short track and publishes one header shortfall, so a short track carries compensation_shortfall_frames (an upper bound, not its own figure) and a bus or the master reports 0, which there means unknown and not \"no shortfall\".",
+  "x-ssp-kind": "resource",
   "type": "object",
   "properties": {
     "sample_rate": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
@@ -17,7 +18,7 @@
           "kind": { "type": "string", "enum": ["track", "bus", "master"] },
           "id": { "type": "string", "maxLength": 128 },
           "name": { "type": "string", "maxLength": 512 },
-          "shortfall_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295 },
+          "shortfall_frames": { "type": "integer", "minimum": 0, "maximum": 4294967295, "description": "Tracks only: the header shortfall (an upper bound) when the track is short. 0 on a bus or the master means unknown, not no shortfall." },
           "inserts": {
             "type": "array",
             "maxItems": 10,

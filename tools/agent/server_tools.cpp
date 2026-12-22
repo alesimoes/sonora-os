@@ -15,6 +15,7 @@ ServerTools::ServerTools(const ssp::SchemaCatalog& catalog, bridge::AgentSession
       auto_tools_(catalog, session),
       write_session_tools_(catalog, session),
       render_tools_(catalog, session),
+      latency_tools_(catalog, session),
       track_tools_(catalog, session),
       media_tools_(catalog, session),
       refx_analyzer_(analyzer.empty() ? ssp::default_refx_program() : analyzer,
@@ -26,6 +27,7 @@ ServerTools::ServerTools(const ssp::SchemaCatalog& catalog, bridge::AgentSession
 std::vector<ssp::ToolProvider*> ServerTools::providers() {
     return {&about_,       &session_tools_,       &command_tools_, &read_tools_,
             &transport_tools_, &edit_tools_,      &auto_tools_,    &write_session_tools_, &render_tools_,
+            &latency_tools_,
             &track_tools_, &media_tools_,         &refx_tools_,    &ui_tools_};
 }
 

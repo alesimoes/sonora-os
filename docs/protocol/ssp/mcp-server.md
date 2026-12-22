@@ -111,7 +111,9 @@ Checks, in order (`check_agent_command`):
    `source.import_file`->`session.import_audio`,
    `sync.tracks`->`edit.sync_tracks`, `render.subset` and `render.solo`->
    `mix.render_subset`); `ui.command` runs any
-   `kAgentUiCommands` id. Otherwise `kAgentPolicy`.
+   `kAgentUiCommands` id. `latency.report` is the catalogue id itself (a
+   read of the engine's state block, no document change; `READS.md`).
+   Otherwise `kAgentPolicy`.
 4. While recording: only `transport.stop` (`kAgentStopCommand`) runs; anything
    else refuses `kAgentRecording`.
 5. Review mode and a command in `kAgentDestructiveCommands` refuse

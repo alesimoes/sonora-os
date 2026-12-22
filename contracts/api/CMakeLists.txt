@@ -190,11 +190,11 @@ target_link_libraries(test_api_finisher_control PRIVATE sonora_api_fake sonora_m
 add_test(NAME api_finisher_control COMMAND test_api_finisher_control)
 
 # latency.report (protocol 129, plan engine.bounce_realtime_lead B1): a fake
-# state block's numbers in the report, its JSON against the proposed schema.
+# state block's numbers in the report, its JSON against the schema in ssp/v1.
 add_executable(test_api_latency_report tests/test_latency_report_wire.cpp)
 target_link_libraries(test_api_latency_report PRIVATE sonora_api_fake sonora_json)
 add_test(NAME api_latency_report
-         COMMAND test_api_latency_report ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1/proposed)
+         COMMAND test_api_latency_report ${PROJECT_SOURCE_DIR}/docs/protocol/ssp/v1)
 
 # A plugin editor's live graphs (ADR-0272, protocol 95): PluginTelemetry's
 # spectrum and gain-reduction history, and the watch commands' argument.

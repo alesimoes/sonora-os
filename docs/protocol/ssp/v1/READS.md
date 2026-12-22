@@ -20,6 +20,23 @@ session`) and costs one engine request. Server code: `tools/agent/ssp/read_*`.
 | `transport.read` | `ssp://transport` | saved loop, punch, rolls, count-off, record modes |
 | `timeline.read` | `ssp://timeline` | tempo map and markers |
 
+| `latency.report` | | the playing plan's delay compensation and shortfall, the Master's latency and each present insert's latency per strip |
+
+`latency.report` is the one read that is not a view of the session document:
+the numbers are the engine's published state block (the ones the interface
+draws), so the tool runs the engine's `latency.report` command through
+`agent.command` (Full profile; Careful runs no command) and answers the
+parsed report, `resource.latency_report.schema.json`. Strips are tracks, then
+buses, then the Master, named `trk:N`, `bus:N`, `master` as `mixer.read`
+names them; a strip's inserts are the present slots (`slot` 0 is A) with
+`plugin`, `latency_frames` and `bypassed`. `compensation_frames` is what
+every track is delayed by to line up with the slowest; a track's
+`shortfall_frames` is how early it still arrives because compensation fell
+short. `shortfall_frames` is reported for tracks only (it is the header's
+`compensation_shortfall_frames`, an upper bound): on a bus or the Master 0
+means unknown, not "no shortfall". The report describes the plan that is
+playing, so an edit not yet republished is not in it.
+
 All carry `readOnlyHint: true`. The agent job's staged diff is `agent.diff`
 (session provider), not repeated here.
 

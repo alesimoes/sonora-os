@@ -661,6 +661,11 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Protocol 112 (ADR-0343, api/about.h): only an engine announcing
         // "about" runs it; the reply's message is the about.info text.
         {"about.get", CommandTarget::None, "Say which version and build the engine runs"},
+        // Protocol 129 (api/latency_report.h): a read; the reply's message is
+        // the report's JSON, the playing plan's compensation and each
+        // insert's latency as the state block publishes them.
+        {"latency.report", CommandTarget::None,
+         "Say the delay compensation and each insert's latency by number"},
         // Protocol 113 (ADR-0345, api/plugin_files.h): only an engine
         // announcing "plugin.files" runs them; the argument and the reply are
         // the texts that header defines.

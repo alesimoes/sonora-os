@@ -647,6 +647,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_plugin_file_commands();
     install_rate_commands();
     install_about_command();
+    install_latency_report_command();
     install_unused_media_commands();
     install_ltc_sync();
     install_device_set();
