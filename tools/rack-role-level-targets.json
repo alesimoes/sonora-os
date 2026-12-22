@@ -6,7 +6,7 @@
   ],
   "clock_offset_s": 4.465,
   "domain": "nomain",
-  "comment": "Clocks: window_s and every window_bounce_s are on the research BOUNCE clock (seconds from the bounce start, sample 214320 at 48 kHz); the bounce starts clock_offset_s into the session, so session time = bounce time + clock_offset_s and the tool sends session time to render.subset. Per-role window: a role with window_bounce_s is measured, stem and mix, over that window, and its target is the research value of that window (json_path), because the song has long vocal gaps: vlead sings only in section s3 (150-170 s), silent in s1 and s2, so over the whole window its stem is bleed and a gap. Level re the mix (LU) the rack tools balance to: roles.<key>.all.level_re_mix_nomain_lu of brain/research/2026-12-20-role-profiles-from-the-mix.json (115-170 s, Main bypassed; a row with window_bounce_s: the value of its own window, here roles.vlead.s3). main_lu is level_re_mix_main_lu, used for --domain main and the informational render. Read only from here, never from a hand mix at run time. toms, hats and vocal_texture have no target of their own: reported, not scored. vocal_lead's target is the research group vlead (lead + two texture tracks), so its stem_roles list the strips measured and moved together. guitar_clean is a finished-only measurement.",
+  "comment": "Clocks: window_s and every window_bounce_s are on the research BOUNCE clock (seconds from the bounce start, sample 214320 at 48 kHz); the bounce starts clock_offset_s into the session, so session time = bounce time + clock_offset_s and the tool sends session time to render.subset. Per-role window: a role with window_bounce_s is measured, stem and mix, over that window, and its target is the research value of that window (json_path), because the song has long vocal gaps: the lead sings from about 5 s to about 100 s of session time, is silent from about 136 s to about 172.5 s (so the default window and the old s3 window 150-170 hold bleed or one onset after silence, never a level), and returns at about 172.5 s; vocal_lead is measured over the verse, 20-90 s bounce clock (24.465-94.465 session), where it sings with short phrase gaps only (-3.4 LU, halves -3.24 and -3.58). Level re the mix (LU) the rack tools balance to: roles.<key>.all.level_re_mix_nomain_lu of brain/research/2026-12-20-role-profiles-from-the-mix.json (115-170 s, Main bypassed; a row with window_bounce_s: the value of its own window, here roles.vlead.verse). main_lu is level_re_mix_main_lu, used for --domain main only (the informational Main-active render was dropped: a stem alone through the Main measures how the Main reacts to a stem alone, not the stem inside the mix). Read only from here, never from a hand mix at run time. toms, hats and vocal_texture have no target of their own: reported, not scored. vocal_lead's target is the research group vlead (lead + two texture tracks), so its stem_roles list the strips measured and moved together. guitar_clean is a finished-only measurement.",
   "unscored": [
     "toms",
     "hats",
@@ -78,18 +78,18 @@
       "kind": "finished-only"
     },
     "vocal_lead": {
-      "lu": -3.0,
-      "json_path": "roles.vlead.s3.level_re_mix_nomain_lu",
+      "lu": -3.4,
+      "json_path": "roles.vlead.verse.level_re_mix_nomain_lu",
       "window_bounce_s": [
-        150,
-        170
+        20,
+        90
       ],
       "stem_roles": [
         "vocal_lead",
         "vocal_texture"
       ],
-      "main_lu": -3.3,
-      "main_json_path": "roles.vlead.s3.level_re_mix_main_lu",
+      "main_lu": -3.6,
+      "main_json_path": "roles.vlead.verse.level_re_mix_main_lu",
       "tolerance_lu": 1.0,
       "kind": "hand-mix"
     },

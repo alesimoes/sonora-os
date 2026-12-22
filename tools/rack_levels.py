@@ -16,7 +16,7 @@ by D per pass. Pass 2 corrects only the spread around M.
 Clocks: the research targets are on the BOUNCE clock; the bounce starts
 `clock_offset_s` into the session, so every window sent to render.subset is
 bounce time + that offset (session time). A role whose group is silent over the
-default window (a vocal that sings in one section) carries its own window in the
+default window (a vocal with long gaps) carries its own window in the
 targets file; its stem and the mix are both measured over it.
 """
 import hashlib
@@ -313,17 +313,6 @@ def table(result):
         out.append("%-15s %6d  %+6.1f  %+8.2f  %+8.2f  %+6.2f  %+6.2f  %+6.2f  %-7s  %s"
                    % (x["role"], len(x["strips"]), x["target"], x["measured"], x["residual"], x["spread"],
                       x["offset"], x["fader"], "CLAMPED" if x["clamped"] else "no", fmt_window(x["window"])))
-    return "\n".join(out)
-
-
-def info_table(rows, main_levels, targets):
-    """Informational render with the Master active: level re mix (already
-    against the mix over each role's window) against the main_lu targets. Not scored."""
-    out = ["with the Master active (informational, not scored):", "role            main_lu  measured  delta"]
-    for r in sorted(main_levels):
-        want = target_of(targets, r, "main")
-        m = main_levels[r]
-        out.append("%-15s %+7.1f  %+8.2f  %+5.2f" % (r, want, m, m - want))
     return "\n".join(out)
 
 

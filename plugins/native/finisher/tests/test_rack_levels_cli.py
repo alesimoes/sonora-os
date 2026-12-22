@@ -221,14 +221,13 @@ with tempfile.TemporaryDirectory() as tmp:
     # the Main insert ends where it started, the strips keep the new faders, the gains file is written.
     code, out, err, en, gains = run(tmp)
     check(code in (0, 3), "happy path exits 0 or 3: %d %s" % (code, err))
-    check(len(en.renders) == 1 + 3 * 5 + 5 and not en.renders[0]["bypassed"], "probe, three measured rounds, one informational: %d" % len(en.renders))
-    check(all(r["bypassed"] for r in en.renders[1:-5]), "every measured render followed the committed bypass")
-    check(not any(r["bypassed"] for r in en.renders[-5:]), "the informational round runs with Main active")
+    check(len(en.renders) == 1 + 3 * 5 and not en.renders[0]["bypassed"], "probe and three measured rounds, no Main-active round: %d" % len(en.renders))
+    check(all(r["bypassed"] for r in en.renders[1:]), "every measured render followed the committed bypass")
     check(not en.job and en.byp["ins:10/0"] is False, "no job left open, Main bypass restored to the recorded state")
     check(any(abs(v) > 0.1 for v in en.gain.values()) and os.path.exists(gains), "faders committed, gains file written")
     check("level balance within +-1 LU per role is the criterion of THIS step" in out and "within tolerance" not in out,
           "the report states the criterion and never says within tolerance")
-    check("role" in out and "M (common error" in out and "with the Master active" in out, "table, M and the informational table")
+    check("role" in out and "M (common error" in out and "with the Master active" not in out, "table and M; no Main-active table")
     doc = json.load(open(gains))
     check(doc["schema"] == 1 and set(doc["gains_db"]) == {"kick", "snare", "bass", "keys", "hats"} and "l_mix0" in doc, "gains file shape")
     check(doc["gains_db"]["snare"] == en.gain["trk:2"] == en.gain["trk:3"], "one value per role = the strips' fader")
