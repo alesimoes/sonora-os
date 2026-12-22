@@ -198,13 +198,36 @@ with tempfile.TemporaryDirectory() as tmp:
 
     # Different sample rates (ref 96000, backup 48000): lanes and the extra's regions follow the backup's rate.
     ref96 = os.path.join(tmp, "ref96.sonora")
-    make_reference(ref96, rate=96000, harm_reg={"position": 2000, "length": 200, "source_offset": 40,
+    make_reference(ref96, rate=96000, harm_reg={"position": 2000, "length": 60, "source_offset": 40,
                                                 "fade_in": {"length": 10, "shape": "linear"}})
     r96, _, _ = build("rate", "--mix-reference", ref96)
     R96 = {t["name"]: t for t in r96["tracks"]}
     check([p[0] for p in points(R96["Voz A"])[0]] == [0, 12000, 24000, 48000], "lane times rescaled to the backup rate: %r" % points(R96["Voz A"]))
     hr = R96["Voz Harm up"]["playlists"][0]["regions"][0]
-    check((hr["position"], hr["length"], hr["source_offset"], hr["fade_in"]["length"]) == (1000, 100, 20, 5), "extra region rescaled: %r" % hr)
+    check((hr["position"], hr["length"], hr["source_offset"], hr["fade_in"]["length"]) == (1000, 30, 20, 5), "extra region rescaled: %r" % hr)
+
+    # Non-integer ratio (44100 reference, 48000 backup): the region ends inside the rescaled source.
+    ref44 = os.path.join(tmp, "ref44.sonora")
+    reg = {"source_offset": 6, "length": 6, "position": 7, "fade_in": {"length": 3, "shape": "linear"},
+           "fade_out": {"length": 3, "shape": "linear"}}
+    make_reference(ref44, rate=44100, harm_reg=reg)
+    d44 = json.load(open(ref44))
+    for sc in d44["sources"]:
+        sc["length"] = 12  # the region plays to the end of its source
+    json.dump(d44, open(ref44, "w"))
+    r44, _, _ = build("rate44", "--mix-reference", ref44)
+    slen = {x["id"]: x["length"] for x in r44["sources"]}
+    for r in {t["name"]: t for t in r44["tracks"]}["Voz Harm up"]["playlists"][0]["regions"]:
+        sl = min(slen[x["id"]] for x in r["source"])
+        check(r["source_offset"] + r["length"] <= sl, "region inside its source after rescale: %r (source %d)" % (r, sl))
+        check(r["fade_in"]["length"] + r["fade_out"]["length"] <= r["length"], "fades fit the region: %r" % r)
+    check(slen[[x["id"] for x in r44["sources"] if x["path"].endswith("harm.wav")][0]] == 13, "source length rescaled (12 -> 13)")
+
+    # A reference without a usable sample rate is an error line.
+    d44["sample_rate"] = 0
+    json.dump(d44, open(ref44, "w"))
+    rc, _, err = run(*base, "--out", os.path.join(tmp, "badrate"), "--mix-reference", ref44)
+    check(rc == 2 and err.startswith("error:") and "Traceback" not in err, "sample_rate 0: error line: " + err)
 
     # CX.Tratada is a snare extra when its audio is in the backup.
     snare_ref = os.path.join(tmp, "snare.sonora")

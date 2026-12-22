@@ -174,7 +174,10 @@ class MixReference:
         """Append tracks that are unmuted in the reference and absent from the
         backup, only when their audio is in the backup zip. The audio is never
         taken from the reference's own folder."""
-        self.scale = doc["sample_rate"] / float(self.ref.get("sample_rate", doc["sample_rate"]))
+        ref_rate = self.ref.get("sample_rate", doc["sample_rate"])
+        if not isinstance(ref_rate, (int, float)) or ref_rate <= 0:
+            raise MixReferenceError("malformed mix reference (sample_rate %r)" % (ref_rate,))
+        self.scale = doc["sample_rate"] / float(ref_rate)
         have = {t["name"] for t in doc["tracks"]}
         nxt = max(list(_ids(doc)) + list(_ids(self.ref))) + 1
         src_by_id = {s["id"]: s for s in self.ref.get("sources", [])}
@@ -225,22 +228,32 @@ class MixReference:
         for r in c["playlists"][0]["regions"]:
             r["id"] = nxt
             nxt += 1
-            self._rescale_region(r)
             for s in r["source"]:
                 s["id"] = remap[s["id"]]
+            self._rescale_region(r, {x["id"]: x.get("length") for x in doc["sources"]})
         doc["tracks"].append(c)
         return nxt
 
     def _frames(self, n):
         return int(round(n * self.scale))
 
-    def _rescale_region(self, r):
-        """Frame fields follow the backup's rate when the two rates differ."""
-        for k in ("position", "length", "source_offset"):
-            r[k] = self._frames(r[k])
+    def _rescale_region(self, r, src_len):
+        """Frame fields follow the backup's rate. The END is rounded, not the
+        length, and clamped to the source, so offset + length never passes the
+        source's end after rounding (the model rejects that); the fades are
+        clamped so that together they fit in the region."""
+        r["position"] = self._frames(r["position"])
+        start = self._frames(r["source_offset"])
+        end = self._frames(r["source_offset"] + r["length"])
+        lens = [src_len[x["id"]] for x in r["source"] if isinstance(src_len.get(x["id"]), int)]
+        if lens:
+            end = min(end, min(lens))
+        r["source_offset"], r["length"] = start, max(0, end - start)
+        room = r["length"]
         for k in ("fade_in", "fade_out"):
             if isinstance(r.get(k), dict) and "length" in r[k]:
-                r[k]["length"] = self._frames(r[k]["length"])
+                r[k]["length"] = min(self._frames(r[k]["length"]), room)
+                room -= r[k]["length"]
 
     def fill_roles(self, roles):
         for n, r in self.extras.items():
