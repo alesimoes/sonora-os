@@ -437,13 +437,21 @@ void test_profile_cut_bands() {
     check(doc.find("version")->to_int64(ver) && ver == 1, "schema version unchanged");
 }
 
-// The built-in roles: no low-pass exists, so learn_air is never noted; a role
-// with a high HPF drops learn_bass with the note.
+// The built-in roles (profiles_track.json): no low-pass exists, so learn_air
+// is never noted. Roles whose HPF/cut covers 60-150 Hz (keys, hats,
+// guitar_clean, vocal_backs) must drop a boost of learn_bass and say so; the
+// note exists only when the measured bass delta was above tolerance, so it
+// proves the drop was exercised. bass and guitar_riff do not cover the bass
+// band; guitar_riff's HPF 50 + cut 20-32 covers 83 % of the sub band, so
+// learn_sub may be noted for it and is the only note allowed.
 void test_real_roles_cut_bands() {
     const auto& roles = mod::seed_entries(sonora::finisher::Variant::Track);
+    // A wide -15 dB hole at the bass and at the air, not an empty band (that
+    // would be cut_here by the 30 dB rule, not by the profile).
     const std::vector<float> weak = mt::through(
-        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.5, -8)), mt::Biquad::peaking(kRate, 10000, 0.5, -8));
-    for (const char* role : {"bass", "vocal_backs", "guitar_riff", "keys", "hats", "guitar_clean"}) {
+        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.3, -15)), mt::Biquad::peaking(kRate, 10000, 0.3, -15));
+    const char* covered[] = {"keys", "hats", "guitar_clean", "vocal_backs"};
+    for (const char* role : {"keys", "hats", "guitar_clean", "vocal_backs", "bass", "guitar_riff"}) {
         MemoryStems stems;
         stems.files["s"] = weak;
         a::LearnManifestEntry e = entry("r", "s");
@@ -453,13 +461,21 @@ void test_real_roles_cut_bands() {
         sonora::json::Value doc;
         sonora::json::Error err;
         check(sonora::json::parse(json, doc, err), "output parses");
-        for (const auto& p : note_params(doc, "r"))
-            check(p == "learn_bass", std::string(role) + ": only the bass band is ever noted, got " + p);
+        const auto notes = note_params(doc, "r");
         const auto v = learned(json, "r");
-        const bool high_hpf = std::string(role) == "keys" || std::string(role) == "hats" ||
-                              std::string(role) == "guitar_clean";
-        if (high_hpf) check(v[1] == 0.0, std::string(role) + ": learn_bass is 0 behind a high HPF");
-        else check(note_params(doc, "r").empty(), std::string(role) + ": nothing to note");
+        for (const auto& n : notes) check(n != "learn_air", std::string(role) + ": learn_air is never noted");
+        bool is_covered = false;
+        for (const char* c : covered) is_covered = is_covered || std::string(c) == role;
+        if (is_covered) {
+            check(std::find(notes.begin(), notes.end(), "learn_bass") != notes.end(),
+                  std::string(role) + ": learn_bass is noted");
+            check(v[1] == 0.0, std::string(role) + ": learn_bass is 0 behind the HPF/cut");
+        } else {
+            for (const auto& n : notes)
+                check(n == "learn_sub" && std::string(role) == "guitar_riff",
+                      std::string(role) + ": unexpected note " + n);
+            check(v[1] >= 0.0, std::string(role) + ": bass not cut");
+        }
     }
 }
 

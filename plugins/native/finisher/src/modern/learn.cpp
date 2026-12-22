@@ -76,7 +76,7 @@ double removed_share(const ModernTonal& p, const LearnTone& t) {
 // Why only the overlap: the tonal stage's high-pass is a second-order
 // Butterworth (12 dB/oct; tonal_profile.cpp design_tonal), and for it the
 // "more than 12 dB at the band centre" test is implied by the overlap one
-// (that needs hpf > 2 x centre, which already removes the whole band), so it
+// (that needs hpf > 2 x centre, which already removes at least half the band), so it
 // is not coded separately. There is no low-pass in a role's data: `band_hz`
 // is only where the tonal match acts (classic in_limits), not a filter, and
 // Learn's bias is added to the target before that match, so a band outside it
