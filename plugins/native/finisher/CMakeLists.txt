@@ -234,6 +234,14 @@ target_include_directories(test_native_finisher_learn PRIVATE ${_finisher_test_i
 target_link_libraries(test_native_finisher_learn PRIVATE sonora_native_finisher)
 add_test(NAME native_finisher_learn COMMAND test_native_finisher_learn)
 
+# A phrase after a long stretch of bleed is not pulled down (the level match
+# and the core's analysis hold through near-silence), and steady pink keeps
+# its loudness.
+add_executable(test_native_finisher_onset_after_bleed tests/test_onset_after_bleed.cpp)
+target_include_directories(test_native_finisher_onset_after_bleed PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_onset_after_bleed PRIVATE sonora_native_finisher sonora_dsp)
+add_test(NAME native_finisher_onset_after_bleed COMMAND test_native_finisher_onset_after_bleed)
+
 # Every path kind built from the real kernels: every value lands on a
 # parameter the kernel has, the latency fits the base's, the output is
 # finite, and the sum with the base has no notch at 50-400 Hz.
