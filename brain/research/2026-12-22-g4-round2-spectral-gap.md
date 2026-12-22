@@ -2,8 +2,7 @@
 
 Date 2026-12-22. Analysis only; nothing in the session or the code was changed.
 A = the hand mix, the `_11` bounce (MP3, decoded to 48 kHz float). B = the rack
-bounce of round 2 (`uofend-rack/rack.wav`, session `uofend-rack.sonora`). R1 = round 1
-(`uofend-rack_tentativa1`). Companion of `2026-12-21-rack-vs-handmix-gap.md` (round 1,
+bounce of round 2 (`rack.wav` of the rack session). R1 = round 1 (the first attempt's `rack.wav`). Companion of `2026-12-21-rack-vs-handmix-gap.md` (round 1,
 level / pan / width) and `planning/reviews/role-rack-acceptance.md` (round 2 numbers).
 
 ## 0. The premise of the question is half wrong (read this first)
@@ -16,13 +15,19 @@ with my own numpy 1/3-octave analysis (section 1), independent of `sonora-analyz
 | 63-100 Hz | -4 to -6 dB (B weaker) | real: missing low end |
 | 126-630 Hz | -2 to +2 dB | in line |
 | 0.8-2.5 kHz | -1.6 to -3.4 dB (B weaker) | B is slightly *under*, not dominant |
-| 4-16 kHz | +2 to +9 dB (B stronger), 10 % of B's power vs 1.8 % of A's | B has too much air, not too little |
+| 4-16 kHz | +2 to +9 dB (B stronger); the 6-16 kHz share is 10 % of B's power vs 1.8 % of A's | B has too much air, not too little |
 
 The same holds under unweighted RMS normalisation and in R1 (section 1), and in every 20 s
 window of the song (section 1.3), so it is not a limiter artefact of a few loud passages. The
-`compare` output agrees once its sign is read per measure type (scalars print hand minus rack for
-`compare A=hand B=rack`; spectrum bands print A.level minus B.level, so `band 5120 Hz: -5.47` means
-B 5.5 dB stronger). The "mid dominance" is real but it is a *composition* effect (the snare
+`compare` output agrees once its signs are read with one convention (code: `spectral_measurer.cpp`
+`judge()`, `measure_core.cpp`): scalar notes (LUFS, LRA, crest, correlation, side/mid) are B minus A;
+per-band notes and `gain_db` are A minus B (the move that takes B to A); the tone `delta_db` is B minus A.
+Order of the round 2 run: no saved compare JSON exists in the rack session or the render folder, so the
+order is not proven by a file. The tool that prints the commands, `tools/rack-acceptance.py` (line 75),
+writes `compare rack.wav REFERENCE`, i.e. A = rack, B = hand, and the round 2 review's "lufs -3.73 off"
+is B minus A = hand minus rack = -9.45 - (-5.72), which fits that order. My own runs used A = hand,
+B = rack (scalars then print +3.73 and `band 5120 Hz` prints -5.47 = hand minus rack, B stronger). None
+of my conclusions depends on `compare`: they rest on my own numpy per-band levels (section 1). The "mid dominance" is real but it is a *composition* effect (the snare
 dominates 200 Hz-16 kHz, section 2), not a shortage of low or high content in the mid roles.
 
 ## 1. (a) Spectrum shape with the 3.7 LU offset removed  [measured]
@@ -91,8 +96,8 @@ gap is smallest in the slow part at 100-120 s.)
 
 ## 2. (b) Which roles carry which band in B  [measured]
 
-Stems: `/home/alexandre/Sessions/_claude_render/rack-g5/Bounced Files/c_*.wav`, rendered with
-`mix.render_subset` from the rack session. Checks: `d_mix_01.wav` equals `rack.wav` to numerical
+Stems: one `c_<role>_01.wav` per role plus the three bus stems and `d_mix_01.wav`, rendered with
+`mix.render_subset` into the render folder of the rack session. Checks: `d_mix_01.wav` equals `rack.wav` to numerical
 zero (difference -240 dBFS), so the stems are of the round 2 mix; the sum of the 14 role stems has RMS -9.69 dBFS
 vs the mix -9.77, per-band -2.3 to +1.0 dB (largest at 50 Hz and 5-8 kHz), so stems are additive to about
 1 dB and band shares below are valid to that. The stems were rendered with the Main chain active
@@ -142,7 +147,7 @@ Reading:
 - **Low end (63-113 Hz)** in B is carried by guitar_base 32 %, bass 24 %, kick 20 %, riffs 16 % (guitars
   = 48 %). The bass is 7 LU under the hand level; the hand mix has `Baixo` bus +5.8 dB plus the `Baixo Sub` path
   and `Gtr Sub` bus at +1.9 dB (measured in the frozen session). Part of the hole is Master Dense's own
-  79 Hz -3.9 dB Q4 bell, but the hand Main EQ chain has the same cut (net -3.5 dB at 79 Hz, computed from the six saved
+  79 Hz -3.9 dB Q4 bell, but the hand Main EQ chain has the same cut (net -3.5 dB at 79 Hz, computed from saved parameters, not measured; the six saved
   EQs), so it is not the difference.
 - **Learn rails (session values)**: the values on the +-6 rail are `learn_bass` +6 on the snare strips, hats, vocal lead /
   backs / texture and the Drum and Vocal buses (the 60-150 Hz band of roles that the plan says are high-passed
@@ -154,7 +159,7 @@ Reading:
 
 No exciter or HF lift sits on the master path. Measured items, by what reaches the 4.5-14 kHz band:
 
-- Main (hand): the six `AS EQ` fold to a net -2.3 dB at 10 kHz (bell 10159 Hz -4.8 Q2, high shelf 14 kHz -3.3) and LPF 17-18.8 kHz,
+- Main (hand): the six `AS EQ` fold to a net -2.3 dB at 10 kHz (computed from saved parameters with RBJ biquads, not measured) (bell 10159 Hz -4.8 Q2, high shelf 14 kHz -3.3) and LPF 17-18.8 kHz,
   with the only lifts at 2-8 kHz (+1 to +3 dB: bell 3 kHz +3, shelf 7 kHz +1.2, shelf 2.5 kHz +1.76, bell 6350 +1.2). Then
   Tape, Bus Compressor (mix 60 %), Clip (-10.2 dB ceiling) and Limiter (+7.5 dB input).
 - Saturators: `CX`/`CXVerb` (Tube EQ + Saturator), `Bateria Smash`, `Guit Corpo`, `Guit Presenca`, `Baixo Sub`; Neural Tube on `Vozes`,
@@ -219,6 +224,11 @@ would only add boost to roles that do not own that band. The rail is not the lim
 | 4 | Learn: treat bands inside the profile's own high-pass / low-pass as `cut_here` regardless of the 30 dB rule, so `learn_bass` +6 stops on vocals/snare/hats and `learn_air` +6 on LPF'd keys/clean/lead | no direct spectral effect measured (those boosts hit bands the profile filters); frees the rail and would free roughly 20 of the 27 rail values (my count of the saved values, not run) |
 | 5 | After 1-3, more bass: `bass` +3, `kick` +2 on top of the 0b level (a lever for the sub path / `bass_sub` default amount) | 63 Hz error -2.6 -> -0.9 dB, 79 Hz becomes +2.0 (needs tuning, a trade-off) |
 | 6 | Master loudness: with the levels above the sum is about 1.2 dB hotter in the model; B is 3.7 LU over A at `loud` 0 so the loud stage needs a way down (a negative trim or a pre-gain) to hit -9.45 LUFS | LUFS and crest400 (6.92 vs 8.68) are driven by the same hot snare/drum dominance; not quantified here |
+
+Model limits for the whole table: the 0b hand figures are a 115-170 s window on a linear chain (up to 2 LU
+method error against B's whole-song, Main-active stems); A is an MP3, unusable above 16 kHz, and its 12.6 kHz
+band may be 1-2 dB off. "3.7 LU over at `loud` 0" here is against the hand mix (-9.45 LUFS); the "4.3 LU" in
+the loud-solve report is against the solve target (-10.00 LUFS): two references, same bounce.
 
 ## 6. Uncertainty and what was not determined
 
