@@ -114,6 +114,13 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
 #define FIN_GLUE_PARAM \
     {"glue", "Glue", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 50.0f, true, false, false, "%.0f %%", \
      nullptr, 0, 0.0f}
+// ADR-0356 section 16, Master only, Modern's: the Loudness stage's macro
+// (modern/loudness.h). Unlike FIN_MACRO_PARAM, default 0 (a new instance is
+// as loud as before) and not automatable (the G4 builder sets it once; the
+// stage ramps a change over 20 ms itself). Absent = 0.
+#define FIN_LOUD_PARAM \
+    {"loud", "Loudness", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 0.0f, 20.0f, false, false, false, "%.0f %%", \
+     nullptr, 0, 0.0f}
 #define FIN_PATHS_ON_PARAM \
     {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
      nullptr, 0, 0.0f}
@@ -152,6 +159,7 @@ const ParamInfo kMasterParams[kMasterCount] = {
     FIN_ENGINE_PARAM,
     FIN_MASTER_ROLE_PARAM,
     FIN_GLUE_PARAM,
+    FIN_LOUD_PARAM,
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
@@ -191,7 +199,7 @@ const ParamHint kMasterHints[] = {
     {"profile", "target", Widget::Choice, nullptr}, {"target", "target", Widget::Choice, nullptr},
     {"match", "ab", Widget::Switch, nullptr},       {"quality", "ab", Widget::Choice, nullptr},
     {"engine", "target", Widget::Choice, nullptr},  {"role", "target", Widget::Choice, nullptr},
-    {"glue", "dynamics", Widget::Knob, nullptr},
+    {"glue", "dynamics", Widget::Knob, nullptr},    {"loud", "dynamics", Widget::Knob, nullptr},
 };
 
 const ParamHint kTrackHints[] = {

@@ -82,14 +82,17 @@ target_link_libraries(sonora_native_finisher_tonal PUBLIC sonora_dsp sonora_json
 # The real factory, the one place that links the existing kernels (no new
 # DSP). Directories after this one define some of them; CMake resolves the
 # names at generation.
-add_library(sonora_native_finisher_paths_native STATIC src/modern/path_factory_native.cpp)
+# The Master's Loudness stage (loudness.h) is here too: it builds the clip
+# kernel through the factory and reads the clip's parameter indices.
+add_library(sonora_native_finisher_paths_native STATIC src/modern/path_factory_native.cpp src/modern/loudness.cpp)
 target_include_directories(sonora_native_finisher_paths_native PUBLIC include)
 target_link_libraries(sonora_native_finisher_paths_native
   PUBLIC sonora_native_finisher_paths
   PRIVATE sonora_native_compressor sonora_native_eq sonora_native_saturator sonora_native_transient
           sonora_native_gate sonora_native_deesser sonora_native_reverb sonora_native_bass_mono
           sonora_native_stereo_lock sonora_native_multiband sonora_native_utility sonora_native_tubeneural
-          sonora_native_tape sonora_native_mixbus)
+          sonora_native_tape sonora_native_mixbus
+  PUBLIC sonora_native_clip)
 
 # Both variants' processor class and tables. The file slot and the level
 # match are Tonal Trim's.
@@ -274,6 +277,20 @@ target_link_libraries(test_native_finisher_glue PRIVATE sonora_native_finisher)
 target_compile_definitions(test_native_finisher_glue PRIVATE
   FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
 add_test(NAME native_finisher_glue COMMAND test_native_finisher_glue)
+
+# The Master's Loudness stage (ADR-0356 section 16; plan 11d): the stage on
+# the real clip kernel (identity at 0, gated, no allocation, no click, mono
+# and stereo, the curve's rules) and the processor around it (louder and
+# denser through the whole chain, monotone, Classic and Modern-at-0 to the
+# bit, state).
+foreach(_t modern_loudness_stage modern_loudness_render)
+  add_executable(test_native_finisher_${_t} tests/test_${_t}.cpp)
+  target_include_directories(test_native_finisher_${_t} PRIVATE ${_finisher_test_includes})
+  target_link_libraries(test_native_finisher_${_t} PRIVATE sonora_native_finisher)
+  target_compile_definitions(test_native_finisher_${_t} PRIVATE
+    FINISHER_GOLDEN_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden")
+  add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
+endforeach()
 
 # tools/session-to-profile.py on a small synthetic session (the owner's
 # session is never copied into the repository). Python is optional: the

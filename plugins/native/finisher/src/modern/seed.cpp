@@ -3,6 +3,8 @@
 
 #include <string>
 
+#include "sonora/json/json.h"
+
 namespace sonora::finisher::modern {
 
 namespace {
@@ -28,7 +30,24 @@ std::vector<PathSet> paths_of(const std::vector<SeedProfile>& entries) {
     return out;
 }
 
+LoudCurve loud_curve_of(Variant scope) {
+    LoudCurve out;
+    json::Value root;
+    json::Error parse_error;
+    std::string error;
+    if (!json::parse(seed_profiles_json(scope), root, parse_error) || !root.is_object()) return out;
+    const json::Value* block = root.find("loud_curve");
+    if (block == nullptr || !parse_loud_curve(*block, out, error)) out = LoudCurve{};
+    return out;
+}
+
 }  // namespace
+
+const LoudCurve& seed_loud_curve(Variant scope) {
+    static const LoudCurve master = loud_curve_of(Variant::Master);
+    static const LoudCurve track = loud_curve_of(Variant::Track);
+    return scope == Variant::Track ? track : master;
+}
 
 const std::vector<SeedProfile>& seed_entries(Variant scope) {
     static const std::vector<SeedProfile> master = parse_or_empty(Variant::Master);

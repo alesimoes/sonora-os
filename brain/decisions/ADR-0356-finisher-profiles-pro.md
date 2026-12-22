@@ -781,3 +781,19 @@ Master had no stage that may add level.
   own LUFS target is a fit, not a proof: "within tolerance" is claimed only
   after a second programme (per-role stems) also lands in tolerance.
 - Stays inside "only AS Track Finisher and AS Finisher Master": yes.
+- **Built (M1, 2026-12-21)**: `modern/loudness.{h,cpp}`, the seed's
+  top-level `loud_curve` block (the three numbers, softness, smoothing and
+  the `cpu` gate; `on` is refused unless p99.9 <= 400 and max <= 800 us).
+  Measured with `bench_native_finisher_paths --master-loud 128` (Modern
+  Master, role None, 48 kHz stereo, 10000 blocks after 1000 warm-up,
+  i7-11800H, load 0.28-0.34): loud 0 p99.9 234.7 / max 237.1 us, loud 100
+  p99.9 242.3 / max 249.1 us, stage delta +7.6 us (a first run: +6.2 us).
+  Inside class D, so the seed ships it `on` (those figures are in
+  `loud_curve.cpu`). Re-run with the processor building it (seed on, load
+  1.22-1.24): role None loud 0 p99.9 235.4 / max 241.5, loud 100 247.8 /
+  280.5 us (delta +12.4 us); role Dense loud 0 276.8 / 282.5, loud 100
+  283.4 / 320.1 us (delta +6.6 us). The wet/dry fade inside the
+  stage keeps `loud` 0 bit-identical and a change a 20 ms ramp (the clip at
+  a 0 dBFS ceiling is not the identity above its -4.2 dBFS knee).
+  The parameter is appended after `glue` (ids and indices are append-only);
+  "after `engine`" above means in the order of the Master's appended rows.

@@ -179,6 +179,14 @@
       "default": "Classic (Modern is chosen explicitly)",
       "what": "Classic is the sound this plug-in had when your older mixes were made, kept frozen so they never change. Modern is where new role profiles arrive; today it still sounds exactly like Classic. Switching is one undo step.",
       "tips": "Leave older mixes on Classic."
+    },
+    {
+      "key": "loud",
+      "label": "Loudness",
+      "range": "0 to 200 %",
+      "default": "0 % (off: the output is exactly as before)",
+      "what": "Modern engine only. A soft clip followed by make-up gain, after the level match and before the true-peak ceiling: it shaves the highest peaks and raises the level, so the mix gets louder and denser. At 100 % the clip sits 4.7 dB under the input and the make-up adds 2 dB; everything scales with the knob. A change glides over 20 ms. Classic ignores it.",
+      "tips": "Raise it until the mix reaches the loudness you want, listening for flattened drums; keep the ceiling on for delivery."
     }
   ],
   "technical": [

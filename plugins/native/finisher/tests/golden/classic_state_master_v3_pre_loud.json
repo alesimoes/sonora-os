@@ -1,0 +1,30 @@
+{
+  "processor": "org.sonora.finisher",
+  "state_version": 3,
+  "params": {
+    "bypass": 0.0,
+    "depth": 80.0,
+    "range": 5.0,
+    "speed": 1.0,
+    "low": 30.0,
+    "high": 16000.0,
+    "open": 50.0,
+    "dynamics": 30.0,
+    "match": 0.0,
+    "target": 0.0,
+    "profile": 1.0,
+    "width": 60.0,
+    "ambience": 0.0,
+    "balance": 30.0,
+    "guard": 1.0,
+    "ceiling": -1.0,
+    "quality": 0.0,
+    "level_match": 1.0,
+    "ceiling_dbtp": -1.5,
+    "low_cut": 0.0,
+    "low_cut_hz": 30.0,
+    "engine": 0.0,
+    "role": 0.0,
+    "glue": 0.0
+  }
+}

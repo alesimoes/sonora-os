@@ -101,7 +101,11 @@ std::vector<FaceRack> rest_racks() {
           // and the running one. The ceiling reads in dBTP, true peak.
           toggle("match", "A/B MATCH", 2), toggle("level_match", "LEVEL MATCH", 2),
           toggle("guard", "CEILING ON", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
-          select("target", "TARGET", {"PROFILE", "FILE"}, 2)}},
+          select("target", "TARGET", {"PROFILE", "FILE"}, 2),
+          // The engine, and the Loudness stage that answers to Modern only
+          // (ADR-0356 section 16): greyed on Classic, 0 to 200 %.
+          select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
+          only_when(small("loud", "LOUDNESS", 2), "engine", 1)}},
         // The track finisher: the same hand on a single track.
         {"finisher_track", "AS Track Finisher", "AS Track Finisher", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
          "grain", 3, "knurled", false,

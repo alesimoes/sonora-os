@@ -80,6 +80,10 @@ enum : std::uint32_t {
     // Modern Master only: the `dense` mix-bus profile and its glue stage.
     kMasterRole,            // choice: None, Dense
     kMasterGlue,            // percent: the glue stage (default 100, absent 0)
+    // Appended by ADR-0356 section 16 (still state version 3), Master only,
+    // Modern's: the Loudness stage (clip + make-up, after the level match).
+    // Default 0 and absent 0: the stage is not run, nothing changes.
+    kMasterLoud,            // percent 0-200: the Loudness macro
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
     kTrackLowCut,                     // Track only: the same `low_cut`
