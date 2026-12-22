@@ -206,13 +206,13 @@ with tempfile.TemporaryDirectory() as tmp:
     # Default rules end to end: guitar_base strips imported (pan kept, on the Guitar Bus), dup1/muted-bass skipped.
     gdata = os.path.join(tmp, "gdata")
     os.makedirs(gdata)
-    gids = ["role_kick", "role_snare", "role_guitar_base", "role_guitar_riff", "role_vocal_lead", "role_bass",
+    gids = ["role_kick", "role_snare", "role_guitar_base", "role_guitar_riff", "role_vocal_lead", "role_vocal_texture", "role_bass",
             "role_guitar_bus", "role_drum_bus", "role_vocal_bus"]
     json.dump({"profiles": [{"id": i} for i in gids]}, open(os.path.join(gdata, "profiles_track.json"), "w"))
     json.dump({"profiles": [{"id": "balanced"}, {"id": "dense", "modern": {}}]}, open(os.path.join(gdata, "profiles_master.json"), "w"))
     gz = os.path.join(tmp, "g.zip")
     gnames = [("Guit L", -1.0), ("Guit L 2", -1.0), ("Guit R", 1.0), ("Guit R 2", 1.0), ("Guit R.dup1", 1.0),
-              ("Guit R 2.dup1", 1.0), ("BaixoM", 0.0), ("CX.Tratada", 0.0), ("Riff A", 0.0), ("Voz", 0.0)]
+              ("Guit R 2.dup1", 1.0), ("BaixoM", 0.0), ("CX.Tratada", 0.0), ("Riff A", 0.0), ("Voz", 0.0), ("Voz3", 0.0)]
     with zipfile.ZipFile(zp) as zin:
         gdoc = json.loads(zin.read("fx/fx.sonora"))
     gdoc["tracks"] = [track(100 + 100 * i, n, 1, False, 1, pan) for i, (n, pan) in enumerate(gnames)]
@@ -226,7 +226,7 @@ with tempfile.TemporaryDirectory() as tmp:
     check(rc == 0, "default rules build: " + err)
     gs = json.load(open(os.path.join(g0, "g0.sonora")))
     names = [t["name"] for t in gs["tracks"]]
-    check(names == ["Guit L", "Guit L 2", "Guit R", "Guit R 2", "CX.Tratada", "Riff A", "Voz"],
+    check(names == ["Guit L", "Guit L 2", "Guit R", "Guit R 2", "CX.Tratada", "Riff A", "Voz", "Voz3"],
           "guitar_base strips present, dup1 and muted bass absent: %r" % names)
     base_role = float(gids.index("role_guitar_base") + 1)
     check([t["pan"] for t in gs["tracks"][:4]] == [-1.0, -1.0, 1.0, 1.0], "base guitar pans kept hard L/R")
@@ -321,7 +321,7 @@ with tempfile.TemporaryDirectory() as tmp:
     got = {"zero": norm_sha(o1, "s"), "keep": norm_sha(o7, "o7"), "role-level": norm_sha(g1, "g1")}
     gold = {"zero": "9d2865d7e0a81b64e9105e25e25bf0071c147e9eac377bf02b8227f2f2d7576b",
             "keep": "c2871690b525aea0c9680c018902b3a4beef8892bed12f2bca5ffaf7bff2e576",
-            "role-level": "f6a80577a3cb95cc315e0d6f62c047dba4b3a4ae4629865c98cd751e5e270cd0"}
+            "role-level": "8f49c7769a7012515fd51f9122e6c9e39ddd77f193980ecd861291938a0a2321"}
     check(got == gold, "zero, keep-hand-fader and role-level sessions unchanged: %r" % got)
 
     # --gain measured: one value per role from the gains file, applied to every strip of the role.
@@ -331,13 +331,13 @@ with tempfile.TemporaryDirectory() as tmp:
         body.update(doc)
         open(path, "w").write(json.dumps(body))
         return path
-    gm = gfile("gm.json", gains_db={"snare": 8.0, "vocal_lead": -2.25, "guitar_riff": 1.04})
+    gm = gfile("gm.json", gains_db={"snare": 8.0, "vocal_lead": -2.25, "vocal_texture": -1.04, "guitar_riff": 1.04})
     m1 = os.path.join(tmp, "m1")
     rc, _, err = run(build_tool, *gbase, "--gain", "measured", "--gains-file", gm, "--out", m1)
     check(rc == 0, "measured builds: " + err)
     ms = json.load(open(os.path.join(m1, "m1.sonora")))
     mg = {t["name"]: t["gain_db"] for t in ms["tracks"]}
-    check(mg["CX.Tratada"] == 8.0 and mg["Voz"] == -2.2 and mg["Riff A"] == 1.0 and mg["Guit L"] == 0.0,
+    check(mg["CX.Tratada"] == 8.0 and mg["Voz"] == -2.2 and mg["Riff A"] == 1.0 and mg["Guit L"] == 0.0 and mg["Voz3"] == -1.0,
           "gains applied per role, absent role 0.0, rounded 0.1: %r" % mg)
     check(ms["name"] == "rack-m1" and run(build_tool, "--check", m1)[0] == 0, "measured session keeps the marker and the gate")
     m2 = os.path.join(tmp, "m2")

@@ -91,6 +91,17 @@ def measure_round(env, groups, window):
     return l_mix, stems
 
 
+def stem_strips(groups, targets, role):
+    """The strips of a scored role's stem: its own plus those of the roles its
+    target row lists in `stem_roles`. A target can belong to a group the builder
+    splits in two roles (the lead vocal's level is the lead plus its texture
+    tracks'); the extra roles move by the same dB and have no target of their own."""
+    strips = list(groups[role])
+    for extra in targets["roles"][role].get("stem_roles", []):
+        strips += [s for s in groups.get(extra, []) if s not in strips]
+    return strips
+
+
 def split_roles(groups, targets, domain):
     """(scored groups, skipped role names). A role with a target and no strip
     is a refusal: it would be scored on nothing."""
@@ -101,7 +112,7 @@ def split_roles(groups, targets, domain):
         elif not groups[r]:
             raise LevelsError("role '%s' has a target but no strips in the session" % r)
         else:
-            scored[r] = list(groups[r])
+            scored[r] = stem_strips(groups, targets, r)
     return scored, skipped
 
 
@@ -272,7 +283,7 @@ def report(result):
              % (result.l_mix0, result.l_mix_final, "measured" if result.l_mix_measured else "linear prediction",
                 result.c, " (reduced to keep every strip in range)" if result.c_reduced else "")]
     if result.skipped:
-        lines.append("skipped (no target, offset 0): " + ", ".join(result.skipped))
+        lines.append("skipped (no target of their own; a role in a target group moves with it): " + ", ".join(result.skipped))
     for x in result.rows:
         if x["clamped"]:
             lines.append("CLAMPED %s: held at the fader limit, residual %+.2f LU" % (x["role"], x["residual"]))

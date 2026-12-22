@@ -5,7 +5,7 @@
     170
   ],
   "domain": "nomain",
-  "comment": "Per-role level re the mix (LU) the rack tools balance to: roles.<key>.all.level_re_mix_nomain_lu of brain/research/2026-12-20-role-profiles-from-the-mix.json (115-170 s, Main bypassed). main_lu is level_re_mix_main_lu, used for --domain main and the informational render. Read only from here, never from a hand mix at run time. toms, hats and vocal_texture have no target: reported, not scored. guitar_clean is a finished-only measurement.",
+  "comment": "Per-role level re the mix (LU) the rack tools balance to: roles.<key>.all.level_re_mix_nomain_lu of brain/research/2026-12-20-role-profiles-from-the-mix.json (115-170 s, Main bypassed). main_lu is level_re_mix_main_lu, used for --domain main and the informational render. Read only from here, never from a hand mix at run time. toms, hats and vocal_texture have no target of their own: reported, not scored. vocal_lead's target is the research group vlead (lead + two texture tracks), so its stem_roles list the strips measured and moved together. guitar_clean is a finished-only measurement.",
   "unscored": [
     "toms",
     "hats",
@@ -79,6 +79,10 @@
     "vocal_lead": {
       "lu": -2.2,
       "json_path": "roles.vlead.all.level_re_mix_nomain_lu",
+      "stem_roles": [
+        "vocal_lead",
+        "vocal_texture"
+      ],
       "main_lu": -2.3,
       "main_json_path": "roles.vlead.all.level_re_mix_main_lu",
       "tolerance_lu": 1.0,
