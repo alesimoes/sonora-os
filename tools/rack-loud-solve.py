@@ -17,7 +17,8 @@ Transport: the MCP stdio server `sonora-agent-tools --schemas DIR --mode auto
 SONORA_AGENT_TOKEN. Tools used: session.info (identity check), insert.get
 (read the Master insert), insert.set_params (payload {insert, params:[{id,
 value}], reason}; outside undo by design) and bounce.mix (mode offline, file
-wav; the engine writes `Bounced Files/<name>.wav` in the session folder
+wav; the engine writes `Bounced Files/<name>_NN.wav` in the session folder
+(a 0-byte placeholder first)
 ASYNCHRONOUSLY, so the tool waits for the file to exist and stop growing, with
 a bounded number of polls, before it measures). sonora-ctl has no such calls.
 
@@ -27,7 +28,9 @@ session_id in the .sonora file of SESSION_DIR (the engine reports no folder
 path; the id is what identifies the loaded session), and if that cannot be
 verified it refuses. It also refuses an insert that is not on the master
 (ins:master/N) or that has no `loud` param (a Track insert), and writes
-nothing then. The original `loud` is restored if the solve fails midway.
+nothing then. The original `loud` is restored if the solve fails after a write. A `loud`
+absent from insert.get (stored overrides only) reads as the descriptor default
+0 %; the param shape ({key, value}) and the bounce file naming are G4 live checks.
 
 The target is the acceptance target of the targets json (key "I"), never a
 value taken from the owner's bounce. A LUFS fit on one programme is not an
@@ -42,11 +45,13 @@ the original `loud` restored), 2 no target LUFS / usage, 3 not converged
 import argparse
 import json
 import os
+import re
 import subprocess
 import time
 import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
+LOUD_DEFAULT = 0.0  # descriptor default of the Master `loud` (not 100)
 LOUD_MIN, LOUD_MAX, LOUD_START = 0.0, 200.0, 100.0
 LUFS_TOL = 0.3       # LU, stop rule
 MAX_ITER = 4         # bounces, the warm-up not counted
@@ -219,9 +224,19 @@ def session_id_of(folder):
 
 
 def find_loud(insert):
-    for p in insert.get("params", []):
-        if p.get("id") == "loud":
-            return p
+    """The session file writes params as {"key", "value"} (`id` accepted as a
+    fallback). The model stores overrides only, so a `loud` still at its
+    default is absent from the list: for a Finisher on the master that means
+    the descriptor default, 0 % (param_tables.cpp). G4 live check."""
+    params = insert.get("params")
+    if params is None:
+        return None
+    for p in params:
+        if p.get("key", p.get("id")) == "loud":
+            return float(p.get("value", 0.0))
+    plugin = insert.get("plugin") or {}
+    if "finisher" in str(plugin.get("id", "")).lower():
+        return LOUD_DEFAULT
     return None
 
 
@@ -237,10 +252,10 @@ def verify(agent, folder, insert_id):
     if not insert_id.startswith("ins:master/"):
         raise RackError("%s is not a master insert (ins:master/N); refusing" % insert_id)
     ins = agent.call("insert.get", {"insert": insert_id})
-    p = find_loud(ins)
-    if p is None:
-        raise RackError("%s has no `loud` param (a Track insert?); nothing written" % insert_id)
-    return float(p.get("value", 0.0))
+    loud = find_loud(ins)
+    if loud is None:
+        raise RackError("%s is not a Finisher with a `loud` param (a Track insert?); nothing written" % insert_id)
+    return loud
 
 
 def set_loud(agent, insert_id, loud, why="rack-loud-solve trial"):
@@ -248,24 +263,61 @@ def set_loud(agent, insert_id, loud, why="rack-loud-solve trial"):
                                      "reason": why})
 
 
-def wait_for_file(path, polls=600, pause=0.5, sleep=time.sleep):
-    """The bounce is asynchronous: wait for the file, then for two equal sizes
-    in a row. Bounded by a poll count, not by the clock."""
-    last = -1
+def wav_complete(path):
+    """RIFF size and the data chunk both agree with the file size (the sink
+    renders to a .render file and a 0-byte placeholder sits at the final name
+    until it is done; a half-written WAV has a short data chunk)."""
+    with open(path, "rb") as f:
+        raw = f.read(12)
+        if len(raw) < 12 or raw[:4] != b"RIFF" or raw[8:12] != b"WAVE":
+            return False
+        total = os.path.getsize(path)
+        if int.from_bytes(raw[4:8], "little") + 8 != total:
+            return False
+        pos = 12
+        while pos + 8 <= total:
+            f.seek(pos)
+            hdr = f.read(8)
+            size = int.from_bytes(hdr[4:8], "little")
+            if hdr[:4] == b"data":
+                return pos + 8 + size <= total
+            pos += 8 + size + (size & 1)
+    return False
+
+
+def bounce_candidates(folder, name):
+    """The engine names the file <name>_NN.wav (bounce_sink.cpp: NN is the
+    first free number, so _02 when _01 exists)."""
+    d = os.path.join(folder, "Bounced Files")
+    if not os.path.isdir(d):
+        return []
+    pat = re.compile(r"^%s_(\d{2,})\.wav$" % re.escape(name))
+    return sorted(os.path.join(d, f) for f in os.listdir(d) if pat.match(f))
+
+
+def wait_for_bounce(folder, name, before=(), polls=600, pause=0.5, sleep=time.sleep):
+    """Lowest new <name>_NN.wav, once its size is > 44 and equal over two polls
+    and its WAV header is consistent. Bounded by polls, not by the clock."""
+    last = {}
     for _ in range(polls):
-        size = os.path.getsize(path) if os.path.exists(path) else -1
-        if size > 44 and size == last:
-            return
-        last = size
+        for path in bounce_candidates(folder, name):
+            if path in before:
+                continue
+            size = os.path.getsize(path)
+            if size > 44 and last.get(path) == size and wav_complete(path):
+                return path
+            last[path] = size
+            break  # the lowest new match is the one that counts
         sleep(pause)
-    raise RackError("the bounce %s did not appear / settle" % path)
+    raise RackError("the bounce %s_NN.wav in %s/Bounced Files did not appear or finish" % (name, folder))
 
 
 def bounce_to(agent, folder, name):
-    agent.call("bounce.mix", {"mode": "offline", "file": "wav", "name": name, "reason": "rack-loud-solve trial"})
-    path = os.path.join(folder, "Bounced Files", name + ".wav")
-    wait_for_file(path)
-    return path
+    before = set(bounce_candidates(folder, name))
+    r = agent.call("bounce.mix", {"mode": "offline", "file": "wav", "name": name, "reason": "rack-loud-solve trial"})
+    if r.get("ok") is False or r.get("error"):
+        raise RackError("bounce.mix refused: %s" % (r.get("error") or r)[:300])
+    return wait_for_bounce(folder, name, before)
 
 
 def measure_file(analyze, path):
@@ -306,14 +358,14 @@ def main(argv):
                      "insert.get {insert: %s} (must have `loud`)" % a.master_insert,
                      "bounce.mix {mode: offline, file: wav, name: ...} (warm-up, discarded)",
                      "per trial: insert.set_params {insert, params:[{id: loud, value}]}, bounce.mix, "
-                     "wait for Bounced Files/<name>.wav, %s measure FILE" % a.analyze):
+                     "wait for Bounced Files/<name>_NN.wav, %s measure FILE" % a.analyze):
             print(step)
         print("target LUFS %.2f; start %.0f %%, %d bounces max, stop within %.1f LU" % (target, LOUD_START, MAX_ITER, LUFS_TOL))
         return 0
     if not os.environ.get("SONORA_AGENT_TOKEN"):
         print("error: SONORA_AGENT_TOKEN is not set", file=sys.stderr)
         return 1
-    agent, original, rows = None, None, []
+    agent, original, rows, wrote = None, None, [], []
     try:
         agent = AgentClient(cmd, dict(os.environ))
         original = verify(agent, a.session, a.master_insert)
@@ -321,6 +373,7 @@ def main(argv):
         bounce_to(agent, a.session, tag + "_warmup")  # the first bounce after a load can be nearly silent
 
         def measure_at(loud):
+            wrote.append(loud)
             set_loud(agent, a.master_insert, loud)
             return measure_file(a.analyze, bounce_to(agent, a.session, "%s_%d" % (tag, len(done) + 1)))
 
@@ -331,7 +384,7 @@ def main(argv):
             set_loud(agent, a.master_insert, best["loud"], "rack-loud-solve: best measured")
     except (RackError, OSError, ValueError, KeyError) as e:
         print("error: %s" % e, file=sys.stderr)
-        if agent is not None and original is not None and rows is not None:
+        if agent is not None and original is not None and wrote:
             try:
                 set_loud(agent, a.master_insert, original, "rack-loud-solve: restore")
                 print("restored loud %.1f %%" % original, file=sys.stderr)

@@ -86,27 +86,69 @@ class Fake:
         self.calls.append((name, args))
         if name == "session.info":
             return {"session_id": self.sid}
-        return {"params": self.params}
+        return {"params": self.params, "plugin": {"id": "urn:sonora:native:finisher"}}
 
 
 import json, os, tempfile
 d = tempfile.mkdtemp()
 with open(os.path.join(d, "x.sonora"), "w") as f:
     json.dump({"session_id": "S1"}, f)
-ok = Fake("S1", [{"id": "loud", "value": 40.0}])
+ok = Fake("S1", [{"key": "loud", "value": 40.0}])
 check(rls.verify(ok, d, "ins:master/3") == 40.0, "verify returns the original loud")
-for fake_c, ins, what in ((Fake("S2", [{"id": "loud"}]), "ins:master/3", "other session"),
-                          (Fake(None, [{"id": "loud"}]), "ins:master/3", "unverifiable"),
-                          (Fake("S1", [{"id": "loud"}]), "ins:12/2", "track insert id"),
-                          (Fake("S1", [{"id": "glue"}]), "ins:master/3", "no loud param")):
+for fake_c, ins, what in ((Fake("S2", [{"key": "loud"}]), "ins:master/3", "other session"),
+                          (Fake(None, [{"key": "loud"}]), "ins:master/3", "unverifiable"),
+                          (Fake("S1", [{"key": "loud"}]), "ins:12/2", "track insert id"),
+                          (Fake("S1", None), "ins:master/3", "no params listed at all")):
     try:
         rls.verify(fake_c, d, ins)
         check(False, "refuses: " + what)
     except rls.RackError:
         pass
     check(all(c[0] != "insert.set_params" for c in fake_c.calls), "nothing written: " + what)
+check(rls.verify(Fake("S1", [{"key": "glue", "value": 3}]), d, "ins:master/3") == 0.0,
+      "loud absent: descriptor default 0")
+check(rls.find_loud({"params": [{"id": "loud", "value": 7}]}) == 7.0, "id fallback")
 rls.set_loud(ok, "ins:master/3", 87.123456)
 check(ok.calls[-1] == ("insert.set_params", {"insert": "ins:master/3", "params": [{"id": "loud", "value": 87.123}],
                                               "reason": "rack-loud-solve trial"}), "set payload")
 check(rls.parse_measure('{"loudness":{"integrated_lufs":-9.5,"crest400_db":8.0,"lra_lu":3.0}}')["lufs"] == -9.5, "parse")
+
+# Bounce file logic on a temp dir: placeholder, _02, never appearing.
+import struct
+bd = os.path.join(d, "Bounced Files")
+os.makedirs(bd)
+
+
+def wav(path, frames=100, cut=0):
+    data = b"\0" * (frames * 8)
+    blob = b"RIFF" + struct.pack("<I", 36 + len(data)) + b"WAVEfmt " + struct.pack("<IHHIIHH", 16, 3, 2, 48000, 384000, 8, 32) \
+        + b"data" + struct.pack("<I", len(data)) + data
+    with open(path, "wb") as f:
+        f.write(blob[:len(blob) - cut])
+
+
+ph = os.path.join(bd, "t_1_01.wav")
+open(ph, "wb").close()
+polls = []
+
+
+def fake_sleep(_):
+    polls.append(1)
+    if len(polls) == 2:
+        wav(ph)  # the sink finishes the render
+
+
+got = rls.wait_for_bounce(d, "t_1", polls=20, sleep=fake_sleep)
+check(got == ph and len(polls) >= 3, "placeholder 0 bytes then final: %s %d" % (got, len(polls)))
+before = set(rls.bounce_candidates(d, "t_1"))
+wav(os.path.join(bd, "t_1_02.wav"))
+check(rls.wait_for_bounce(d, "t_1", before=before, polls=5, sleep=lambda _: None).endswith("t_1_02.wav"), "_02")
+check(rls.bounce_candidates(d, "t_1x") == [], "other names do not match")
+wav(os.path.join(bd, "t_3_01.wav"), cut=40)  # truncated: never complete
+for name in ("t_3", "t_never"):
+    try:
+        rls.wait_for_bounce(d, name, polls=4, sleep=lambda _: None)
+        check(False, "loud error: " + name)
+    except rls.RackError:
+        pass
 print("ok")
