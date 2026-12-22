@@ -120,6 +120,10 @@ struct Target {
     // reference is the cabinet with nothing loaded and the file is not
     // compared.
     bool golden_file = true;
+    // The golden file's stem when it is not the processor's name: a processor
+    // with voicings commits one file per voicing (tape-classic-44100.wav),
+    // and the host renders the default one.
+    const char* golden_stem = nullptr;
 };
 
 // One entry per processor, from plugins/native/<name>/tests/host_fixture.inc
@@ -381,7 +385,8 @@ int write_case(const Target& t, const std::string& dir, const std::string& golde
     // committed golden file, not only to whatever the Processor does today.
     if (!golden_dir.empty() && t.golden_file && !vst3 && std::strcmp(k.name, "golden") == 0) {
         char file[64];
-        std::snprintf(file, sizeof file, "/%s-%d.wav", t.name, static_cast<int>(k.fs));
+        std::snprintf(file, sizeof file, "/%s-%d.wav", t.golden_stem != nullptr ? t.golden_stem : t.name,
+                      static_cast<int>(k.fs));
         Chans ref;
         double rfs = 0.0;
         std::string err;
