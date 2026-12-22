@@ -232,7 +232,7 @@ int test_learn_taste_param() {
     auto p = fin::make_processor(fin::Variant::Track);
     const auto& info = p->descriptor().params[kTrackLearnTaste];
     CHECK(std::string(info.id) == "learn_taste" && info.def == 0.0f && info.absent_value == 0.0f);
-    CHECK(!info.automatable && !info.reconfigures && kTrackLearnTaste + 1 == kTrackCount);
+    CHECK(!info.automatable && !info.reconfigures && kTrackLearnTaste + 1 == kTrackHicutHz);
     return 0;
 }
 

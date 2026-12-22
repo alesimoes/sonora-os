@@ -78,7 +78,7 @@ int test_low_cut() {
     auto t = fin::make_processor(fin::Variant::Track);
     CHECK(kLowCut == kCeilingDbtp + 1 && kLowCutHz == kLowCut + 1 && kMasterEngine == kLowCutHz + 1 &&
           kMasterRole == kMasterEngine + 1 && kMasterGlue == kMasterRole + 1 && kMasterLoud == kMasterGlue + 1 &&
-          kMasterTrim == kMasterLoud + 1 && kMasterTilt == kMasterTrim + 1 && kMasterCount == kMasterTilt + 1);
+          kMasterTrim == kMasterLoud + 1 && kMasterTilt == kMasterTrim + 1 && kMasterAir == kMasterTilt + 1);
     CHECK(kTrackLowCut == kTrackLevelMatch + 1 && kTrackLowCutHz == kTrackLowCut + 1);
     CHECK(index_of(*m, "low_cut") == static_cast<int>(kLowCut));
     CHECK(index_of(*m, "low_cut_hz") == static_cast<int>(kLowCutHz));

@@ -150,6 +150,23 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {"learn_taste", "Recording taste", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, \
      "%.0f", nullptr, 0, 0.0f}
 
+// ADR-0356 section 19 (plan finisher.role_rack 11h), Modern's: the Master's
+// Air, high cut and Notes, the Track's Width and high cut. Default = absent =
+// neutral (the stage is not run), so a state saved before them, and a new
+// instance, sound as before. Not automatable: the rack tools set them once
+// and each stage ramps a change over 20 ms itself.
+const char* const kSlopeChoices[] = {"12 dB/oct", "24 dB/oct", "48 dB/oct"};
+#define FIN_S19_PARAM(id, name, unit, taper, lo, hi, def, fmt) \
+    {id, name, unit, taper, lo, hi, def, 20.0f, false, false, false, fmt, nullptr, 0, def}
+#define FIN_S19_HICUT(slope_def)                                                                            \
+    FIN_S19_PARAM("hicut_hz", "High cut", Unit::Hertz, Taper::Log, 4000.0f, 22000.0f, 22000.0f, "%.0f Hz"), \
+    {"hicut_slope", "Slope", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, slope_def, 0.0f, false, false, false,   \
+     "%.0f", kSlopeChoices, 3, slope_def}
+#define FIN_S19_NOTE(n, hz)                                                                                       \
+    FIN_S19_PARAM("note" #n "_hz", "Note " #n, Unit::Hertz, Taper::Log, 40.0f, 16000.0f, hz, "%.0f Hz"),          \
+    FIN_S19_PARAM("note" #n "_db", "Note " #n " gain", Unit::Decibel, Taper::Linear, -12.0f, 6.0f, 0.0f, "%+.1f dB"), \
+    FIN_S19_PARAM("note" #n "_q", "Note " #n " Q", Unit::Q, Taper::Log, 0.5f, 12.0f, 2.0f, "%.2f")
+
 const ParamInfo kMasterParams[kMasterCount] = {
     FIN_COMMON(kMasterProfiles, kMasterProfileCount),
     FIN_PARAM("width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, "%.0f %%"),
@@ -172,6 +189,13 @@ const ParamInfo kMasterParams[kMasterCount] = {
     FIN_LOUD_PARAM,
     FIN_TRIM_PARAM,
     FIN_TILT_PARAM,
+    FIN_S19_PARAM("air", "Air", Unit::Decibel, Taper::Linear, -12.0f, 6.0f, 0.0f, "%+.1f dB"),
+    FIN_S19_PARAM("air_hz", "Air freq", Unit::Hertz, Taper::Log, 4000.0f, 16000.0f, 12000.0f, "%.0f Hz"),
+    FIN_S19_HICUT(1.0f),
+    FIN_S19_NOTE(1, 125.0f),
+    FIN_S19_NOTE(2, 500.0f),
+    FIN_S19_NOTE(3, 1000.0f),
+    FIN_S19_NOTE(4, 4000.0f),
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
@@ -192,6 +216,11 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_LEARN_PARAM("learn_pres", "Learn presence"),
     FIN_LEARN_PARAM("learn_air", "Learn air"),
     FIN_LEARN_TASTE_PARAM,
+    FIN_S19_HICUT(2.0f),
+    FIN_S19_PARAM("mono_hz", "Mono below", Unit::Hertz, Taper::Log, 20.0f, 250.0f, 20.0f, "%.0f Hz"),
+    FIN_S19_PARAM("width_hz", "Width split", Unit::Hertz, Taper::Log, 100.0f, 2000.0f, 400.0f, "%.0f Hz"),
+    FIN_S19_PARAM("width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, "%.0f %%"),
+    FIN_S19_PARAM("width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, "%.0f %%"),
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
@@ -213,6 +242,14 @@ const ParamHint kMasterHints[] = {
     {"engine", "target", Widget::Choice, nullptr},  {"role", "target", Widget::Choice, nullptr},
     {"glue", "dynamics", Widget::Knob, nullptr},    {"loud", "dynamics", Widget::Knob, nullptr},
     {"trim", "dynamics", Widget::Knob, nullptr},    {"tilt", "target", Widget::Knob, nullptr},
+    {"air", "air", Widget::Knob, nullptr},          {"air_hz", "air", Widget::Knob, nullptr},
+    {"hicut_hz", "air", Widget::Knob, nullptr},     {"hicut_slope", "air", Widget::Choice, nullptr},
+    {"note1_hz", "notes", Widget::Knob, nullptr},   {"note1_db", "notes", Widget::Knob, nullptr},
+    {"note1_q", "notes", Widget::Knob, nullptr},    {"note2_hz", "notes", Widget::Knob, nullptr},
+    {"note2_db", "notes", Widget::Knob, nullptr},   {"note2_q", "notes", Widget::Knob, nullptr},
+    {"note3_hz", "notes", Widget::Knob, nullptr},   {"note3_db", "notes", Widget::Knob, nullptr},
+    {"note3_q", "notes", Widget::Knob, nullptr},    {"note4_hz", "notes", Widget::Knob, nullptr},
+    {"note4_db", "notes", Widget::Knob, nullptr},   {"note4_q", "notes", Widget::Knob, nullptr},
 };
 
 const ParamHint kTrackHints[] = {
@@ -231,6 +268,9 @@ const ParamHint kTrackHints[] = {
     {"learn_lowmid", "learn", Widget::Knob, nullptr}, {"learn_mid", "learn", Widget::Knob, nullptr},
     {"learn_pres", "learn", Widget::Knob, nullptr}, {"learn_air", "learn", Widget::Knob, nullptr},
     {"learn_taste", "target", Widget::Switch, nullptr},
+    {"hicut_hz", "air", Widget::Knob, nullptr},     {"hicut_slope", "air", Widget::Choice, nullptr},
+    {"mono_hz", "stereo", Widget::Knob, nullptr},   {"width_hz", "stereo", Widget::Knob, nullptr},
+    {"width_low", "stereo", Widget::Knob, nullptr}, {"width_high", "stereo", Widget::Knob, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output

@@ -4,10 +4,12 @@
 // (behaviour preserving, ADR-0356 sections 16-17): the glue (role Dense)
 // before the level match, and after the matches, in this order,
 //
-//   Tone (tilt) -> Trim (level) -> Loudness (loud) -> true-peak ceiling
+//   Tone (tilt) -> Air (air, high cut) -> Notes -> Trim (level)
+//   -> Loudness (loud) -> true-peak ceiling
 //
-// Tone, Trim and Loudness are Modern's: the processor asks 0 for each in
-// Classic, and at 0 none of them touches the buffer. The ceiling is last
+// Tone, Air, Notes (ADR-0356 section 19), Trim and Loudness are Modern's:
+// the processor asks neutral for each in Classic, and a neutral stage does
+// not touch the buffer. The ceiling is last
 // whatever the engine and holds the true-peak ceiling when on; with it off
 // and `loud` 0, a tilt != 0 or a trim > 0 can raise peaks with nothing behind.
 //
@@ -19,8 +21,10 @@
 #include <string>
 
 #include "sonora/finisher/ceiling.h"
+#include "sonora/finisher/modern/air.h"
 #include "sonora/finisher/modern/glue.h"
 #include "sonora/finisher/modern/loudness.h"
+#include "sonora/finisher/modern/notes.h"
 #include "sonora/finisher/modern/tone.h"
 #include "sonora/finisher/modern/trim.h"
 #include "sonora/finisher/path_factory.h"
@@ -39,6 +43,8 @@ public:
     // What the controls ask after the matches. Classic asks 0 for the first three.
     struct Asks {
         float tilt = 0.0f, trim_db = 0.0f, loud = 0.0f;
+        modern::AirAsk air;      // neutral by default (section 19)
+        modern::NotesAsk notes;  // all four bells at 0 dB
         bool guard_on = false;
         double ceiling_db = 0.0;
     };
@@ -53,7 +59,7 @@ public:
     void glue(float* const* io, std::uint32_t frames, float amount) noexcept SONORA_RT {
         glue_.process(io, frames, amount);
     }
-    // After both matches: Tone, Trim, Loudness, then the ceiling.
+    // After both matches: Tone, Air, Notes, Trim, Loudness, then the ceiling.
     void finish(float* const* io, std::uint32_t frames, const Asks& asks) noexcept SONORA_RT;
     // The ceiling's largest reduction since the last take (the meter).
     double take_guard_gr_db() noexcept SONORA_RT;
@@ -61,6 +67,8 @@ public:
 private:
     modern::GlueStage glue_;
     modern::ToneStage tone_;
+    modern::AirStage air_;
+    modern::NotesStage notes_;
     modern::TrimStage trim_;
     modern::LoudnessStage loud_;
     Ceiling guard_;

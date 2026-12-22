@@ -27,6 +27,11 @@ bool MasterTail::prepare(const Setup& s, const modern::GlueSpec& glue, const mod
         return false;
     }
     trim_.prepare(s.sample_rate, s.channels);
+    // Air and Notes (s.19): IIR, zero latency.
+    if (!air_.prepare(s.sample_rate, s.channels) || !notes_.prepare(s.sample_rate, s.channels)) {
+        error = "air/notes: no channels or no sample rate";
+        return false;
+    }
     // The Loudness stage (ADR-0356 s.16): zero latency too; not built while gated.
     return loud_.prepare(loud, factory, s.sample_rate, s.max_frames, s.channels, error);
 }
@@ -34,6 +39,8 @@ bool MasterTail::prepare(const Setup& s, const modern::GlueSpec& glue, const mod
 void MasterTail::reset() noexcept {
     glue_.reset();
     tone_.reset();
+    air_.reset();
+    notes_.reset();
     trim_.reset();
     loud_.reset();
     guard_.reset();
@@ -42,6 +49,8 @@ void MasterTail::reset() noexcept {
 
 void MasterTail::finish(float* const* io, std::uint32_t frames, const Asks& a) noexcept {
     tone_.process(io, frames, a.tilt);
+    air_.process(io, frames, a.air);
+    notes_.process(io, frames, a.notes);
     trim_.process(io, frames, a.trim_db);
     loud_.process(io, frames, a.loud);
     // Last in the chain: whatever the stages above lifted, nothing leaves
