@@ -285,7 +285,6 @@ int test_master_cpu_gate() {
     // Dense, tonal + glue: 324.4 us (S8b), inside class D, so it is on.
     const auto& e = m::seed_entries(fin::Variant::Master);
     CHECK(e.back().profile.id == "dense" && e.back().mode == m::PathMode::On && e.back().bench_us == 324.4);
-    // The reader applies the plugin's bar to eco_us: 300 us is class D, not class C.
     // The reader applies the plugin's bar to eco_us: 300 us is class D, not
     // class C. Master: the shipped data with Dense edited to eco; Track: the
     // fixture the same way.
