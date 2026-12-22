@@ -9,9 +9,20 @@
 // `width_high` % (0-300, default 100). Each crossover is
 // Linkwitz-Riley 24 dB/oct (4th order) on the side, IIR, latency 0. The mid is untouched.
 //
-// Contract slice (PR B): inert, process() touches nothing for any value. PR
-// C builds the crossovers, ramps the side gains over 20 ms, and keeps the
-// rule fixed here: mono off and both widths at 100 % (settled) runs nothing,
+// The side, per sample, with S = (L - R) / 2 and M = (L + R) / 2:
+//
+//   x  = g_mono * LR4low(mono_hz)(S) + LR4high(mono_hz)(S)
+//   S' = w_low  * LR4low(width_hz)(x) + w_high * LR4high(width_hz)(x)
+//   L' = M + S'', R' = M - S'',  S'' = S + fade * (S' - S)
+//
+// g_mono is 0 with mono on, 1 off. LR4 legs are in phase and sum to an
+// all-pass (ADR-0382), so equal gains scale the side at every frequency in
+// magnitude and the bands meet without a notch. With mono off both crossovers
+// still run: x is the first one's all-pass, so the topology never switches.
+// Every gain (g_mono, w_low, w_high) moves linearly over 20 ms; corners
+// glide geometrically over 20 ms in 32-sample steps. The all-pass is not the
+// identity, so the stage wakes and sleeps through `fade` (dry -> processed
+// side, 20 ms): mono off and both widths at 100 % (settled) runs nothing,
 // bit-identical; a mono instance is never touched. Latency 0.
 //
 // Real time: nothing allocates after prepare().
@@ -19,6 +30,7 @@
 
 #include <cstdint>
 
+#include "sonora/native/side_crossover.h"
 #include "sonora/rt.h"
 
 namespace sonora::finisher::modern {
@@ -41,10 +53,35 @@ public:
     bool prepare(double sample_rate, std::uint32_t channels) noexcept;
     void reset() noexcept SONORA_RT;
     void process(float* const* io, std::uint32_t frames, const WidthAsk& ask) noexcept SONORA_RT;
+    // Faded out and settled: process() leaves the buffer untouched.
+    bool idle() const noexcept { return asleep_; }
+
+    // A value moved linearly to its target over a number of samples.
+    struct Ramp {
+        double cur = 0.0, inc = 0.0, target = 0.0;
+        std::uint32_t left = 0;
+        void set(double v) noexcept { cur = target = v, inc = 0.0, left = 0; }
+        void to(double v, std::uint32_t n) noexcept;
+        double next() noexcept;
+    };
 
 private:
+    struct Targets {
+        double mono, low, high, fade, mono_log, split_log;  // corners in log2(Hz)
+    };
+    Targets targets_of(const WidthAsk& ask) const noexcept SONORA_RT;
+    void wake(const Targets& t) noexcept SONORA_RT;
+    void aim(const Targets& t) noexcept SONORA_RT;
+    void glide_corners() noexcept SONORA_RT;
+    void run(float* l, float* r, std::uint32_t frames) noexcept SONORA_RT;
+
     double rate_ = 0.0;
-    std::uint32_t channels_ = 0;
+    std::uint32_t channels_ = 0, ramp_ = 0;
+    bool asleep_ = true;
+    Ramp mono_, low_, high_, fade_;
+    // Corners in log2(Hz), stepped once per 32 samples.
+    Ramp mono_log_, split_log_;
+    native::bass_mono::SideCrossover first_, second_;
 };
 
 }  // namespace sonora::finisher::modern

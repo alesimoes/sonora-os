@@ -10,8 +10,8 @@
 //   (3) Classic with every new param away from neutral renders as Classic
 //       without them, to the bit (Classic asks neutral; it never runs them);
 //   (4) Modern with the new params at their defaults (set explicitly, and
-//       after a use and back) renders as a fresh Modern instance, to the bit,
-//       every role, mono and stereo;
+//       after a use and back, once the 20 ms glides are over) renders as a
+//       fresh Modern instance, to the bit, every role, mono and stereo;
 //   (5) latency(): for every role and engine, defaults or every new param at
 //       its extremes, before or after prepare(), equals a fresh instance's
 //       with the same engine and role (printed). IIR only.
@@ -215,10 +215,14 @@ int test_identity(fin::Variant v) {
             const Planar m = render(*fresh, x);
             auto set = make(v, 1.0f, static_cast<float>(role), false);
             CHECK(!m.empty() && m == render(*set, x));
-            // Inert stages (PR B): even the used instance is bit-identical.
-            // PR C relaxes this to "after the 20 ms ramps" (as test_modern_tone_render).
+            // Used between blocks 4 and 12, then back at the defaults: once
+            // the 20 ms glides are over (block 16), the untouched output
+            // again (PR C, as test_modern_tone_render).
             auto used = make(v, 1.0f, static_cast<float>(role), false);
-            CHECK(m == render_used(*used, v, x));
+            const Planar u = render_used(*used, v, x);
+            const auto from = static_cast<long>(20 * kBlock);
+            for (std::size_t c = 0; c < u.size(); ++c)
+                CHECK(std::equal(u[c].begin() + from, u[c].end(), m[c].begin() + from));
         }
     }
     return 0;
