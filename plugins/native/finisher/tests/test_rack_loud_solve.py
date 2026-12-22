@@ -94,7 +94,7 @@ class Fake:
             return {"ok": True, "data": {"session_id": self.sid}}
         if name == "mixer.read":
             return {"ok": True, "data": {"items": [
-                {"id": "bus:9", "output": "hw:0"}, {"id": "bus:8", "output": "bus:9"}], "next_offset": None}}
+                {"id": "bus:9", "output": "master"}, {"id": "bus:8", "output": "bus:9"}, {"id": "bus:7"}], "next_offset": None}}
         strip = "bus:8" if (args or {}).get("insert") == "ins:8/0" else "bus:9"
         plugin = "urn:sonora:native:finisher"
         return {"ok": True, "data": {"params": self.params, "plugin": {"id": plugin}, "strip": strip}}
@@ -147,10 +147,63 @@ rls.subprocess.Popen = real_popen
 names = [m["params"]["name"] for m in sent if m.get("method") == "tools/call"]
 check(names == ["agent_begin", "insert_set_params", "agent_commit"], "underscore names, begin on connect: %s" % names)
 
-# End of run: best and restore are committed; a refused commit is "could not restore".
-src = open(sys.argv[1]).read()
-check(src.count("agent.commit()") >= 2, "main commits after the best and the restore writes")
-check(rls.is_master_bus(Fake("S1", []), "bus:9") and not rls.is_master_bus(Fake("S1", []), "bus:8"), "only the Main bus")
+# main() driven end to end with a fake client and stubbed bounce/measure.
+import io, contextlib
+
+
+def drive(measures, commit_fails=False):
+    fake = Fake("S1", [{"key": "loud", "value": 40.0}])
+    fake.commit_fails = commit_fails
+    fake.close = lambda: None
+    seq = list(measures)
+
+    def measure(_analyze, _path):
+        m = seq.pop(0)
+        if isinstance(m, Exception):
+            raise m
+        return {"lufs": m, "crest400": 8.0, "lra": 3.0}
+
+    saved = (rls.AgentClient, rls.bounce_to, rls.measure_file)
+    rls.AgentClient = lambda cmd, env: fake
+    rls.bounce_to = lambda agent, folder, name: "x.wav"
+    rls.measure_file = measure
+    os.environ["SONORA_AGENT_TOKEN"] = "t" * 40
+    out, err = io.StringIO(), io.StringIO()
+    try:
+        with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            rc = rls.main([d, "--endpoint", "e", "--master-insert", "ins:9/0", "--target-lufs", "-10",
+                           "--targets", os.path.join(d, "none.json")])
+    finally:
+        rls.AgentClient, rls.bounce_to, rls.measure_file = saved
+    return rc, fake.calls, err.getvalue()
+
+
+def sets_then_commit(calls, value):
+    names = [(c[0], (c[1] or {}).get("params", [{}])[0].get("value") if c[0] == "insert.set_params" else None)
+             for c in calls]
+    for i, n in enumerate(names[:-1]):
+        if n == ("insert.set_params", value) and names[i + 1][0] == "agent.commit":
+            return True
+    return False
+
+
+# (1) success path: trials 100 -> -14, 200 -> -9.0, 180 -> -8.0: best (200 %) is not the last trial.
+rc, calls, err = drive([-14.0, -9.0, -8.0])
+check(rc == 3, "decreasing stops with exit 3: %s" % rc)
+check(sets_then_commit(calls, 200.0), "best write (200 pct) is followed by a commit: %s" % calls)
+check(calls[-1][0] == "agent.commit", "the run ends on a commit")
+# (2) the solve fails after a write: the original loud (40) is written back and committed, then 'restored'.
+rc, calls, err = drive([rls.RackError("measure failed")])
+check(rc == 1 and sets_then_commit(calls, 40.0), "restore write followed by commit: %s" % calls)
+check("restored loud 40.0" in err, "restored is printed: " + err)
+# (3) the restore commit is refused: exit 1, 'could not restore', never 'restored'.
+rc, calls, err = drive([rls.RackError("measure failed")], commit_fails=True)
+check(rc == 1 and "could not restore loud" in err and "restored loud" not in err.replace("could not restore", ""),
+      "refused restore commit reported: " + err)
+
+# is_master_bus with the engine's values: "master" is Main, "bus:N" a group bus, no output is refused.
+check(rls.is_master_bus(Fake("S1", []), "bus:9") and not rls.is_master_bus(Fake("S1", []), "bus:8")
+      and not rls.is_master_bus(Fake("S1", []), "bus:7"), "only the Main bus; no output field refused")
 check(rls.parse_measure('{"loudness":{"integrated_lufs":-9.5,"crest400_db":8.0,"lra_lu":3.0}}')["lufs"] == -9.5, "parse")
 
 # Bounce file logic on a temp dir: placeholder, _02, never appearing.

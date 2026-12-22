@@ -268,8 +268,9 @@ def find_loud(insert):
 
 
 def is_master_bus(agent, strip):
-    """The Main bus is the one bus whose output is not another bus (the group
-    buses and the room return all feed it). Read from mixer.read, paged."""
+    """The Main bus is the strip mixer.read gives output "master" (the group
+    buses and the room return say "bus:N"). A strip with no output field is not
+    accepted. Read from mixer.read, paged."""
     if not strip.startswith("bus:"):
         return False
     offset = 0
@@ -278,7 +279,7 @@ def is_master_bus(agent, strip):
         data = page.get("data", page)
         for item in data.get("items", []):
             if item.get("id") == strip:
-                return not str(item.get("output", "")).startswith(("bus:", "trk:"))
+                return item.get("output") == "master"
         offset = data.get("next_offset")
     return False
 
