@@ -1219,7 +1219,6 @@ int widen_loop(const Args& a, const std::vector<std::string>& chain, uint32_t wi
     o.out_channels = 2;
     o.widening = widening;
     if (int r = start_ready(host, a, clock, chain, o)) return r;
-    if (bypass) host.h->bypass[widening - 1].store(1.0f);
     Signal sig(1);
     std::vector<std::vector<float>> obuf(2, std::vector<float>(kMaxFrames));
     float* const out[2] = {obuf[0].data(), obuf[1].data()};
@@ -1227,6 +1226,9 @@ int widen_loop(const Args& a, const std::vector<std::string>& chain, uint32_t wi
     std::vector<std::vector<float>> sent(total, std::vector<float>(kBlock));
     uint64_t collected = 0, wrong = 0;
     const LoopStats st = run_periodic(clock, total, [&](uint64_t i) {
+        // Through the ring, as the engine does: the host applies bypass from
+        // a queued change, not from the last-value table it reads at start.
+        if (i == 0 && bypass) host.send(widening - 1, plugin::kBypassParam, 0, 1.f);
         sig.sine(i, 997.0, 0.1f);
         std::copy(sig.buf[0].begin(), sig.buf[0].begin() + kBlock, sent[i].begin());
         const int64_t from = host.run(sig.in.data(), out, kBlock, i);
@@ -1916,12 +1918,14 @@ int scenario_incompatible(const Args& a) {
     const std::vector<Case> cases = {
         {"channel layout version 0 (the draft): exit 3, nothing written",
          [](plugin::ChannelHeader& h) { h.layout_version = 0; }, {}, plugin::kHostExitIncompatible},
-        {"channel layout version 2: exit 3, nothing written",
-         [](plugin::ChannelHeader& h) { h.layout_version = 2; }, {}, plugin::kHostExitIncompatible},
+        // One past the host's own: a literal would turn compatible at the next layout bump.
+        {"channel layout version from the future: exit 3, nothing written",
+         [](plugin::ChannelHeader& h) { h.layout_version = plugin::kLayoutVersion + 1; }, {},
+         plugin::kHostExitIncompatible},
         {"channel header of another size: exit 3, nothing written",
          [](plugin::ChannelHeader& h) { h.header_bytes -= 64; }, {}, plugin::kHostExitIncompatible},
         {"clock layout version 2: exit 3, nothing written", {},
-         [](plugin::ClockHeader& c) { c.layout_version = 2; }, plugin::kHostExitIncompatible},
+         [](plugin::ClockHeader& c) { c.layout_version = plugin::kClockLayoutVersion + 1; }, plugin::kHostExitIncompatible},
         {"not a channel (magic): exit 2, nothing written",
          [](plugin::ChannelHeader& h) { h.magic ^= 1; }, {}, plugin::kHostExitUsage},
         {"channel block_frames other than the clock's: exit 2, nothing written",
