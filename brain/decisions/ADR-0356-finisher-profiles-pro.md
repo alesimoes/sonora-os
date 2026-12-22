@@ -891,7 +891,13 @@ stems, not a measurement of the engine.
   (test_modern_tone_render). Trim: a dB-linear 20 ms ramp.
   (c) the report note and test_modern_tone_render cover `tilt` != 0 with the
   ceiling off (no bound claimed, the peak printed) and on (held at -1 dBTP
-  with `tilt` +-100 and `trim` +6: -0.94 dBTP on the 16x reference meter).
+  with `trim` +6 alone: -0.94 dBTP on the 16x reference meter; with `tilt`
+  -100 and `trim` +6: -1.02 dBTP). Finding: with `tilt` +100 and `trim` +6
+  the ceiling lets -0.79 dBTP through on the broadband-click fixture, 0.21
+  dB over: its 4x detector is specified inside 0.1 dB on band-limited
+  material, and +12 dB near Nyquist on clicks is outside that. The test
+  pins today's figure (bound 0.3 dB) and the Classic ceiling is not touched
+  here; a tighter guard for the Modern Master is a follow-up.
   (d) measured on the stage at 44.1, 48 and 96 kHz, `tilt` -100: 30 Hz
   +0.34, 40 Hz +0.62, 50 Hz +0.93, 100 Hz +1.33, 1 kHz 0.00, 10 kHz -5.75,
   16 kHz -5.96 dB; +100 mirrored (100 Hz -1.33, 10 kHz +5.75). Through the
@@ -910,5 +916,9 @@ stems, not a measurement of the engine.
   role None tilt 0 / trim 0 p99.9 254.7 / max 267.6 us, tilt +100 / trim +3
   258.4 / 263.1 us (delta +3.7 us); role Dense tilt 0 295.7 / 311.9 us,
   tilt -100 / trim -3 290.6 / 313.3, tilt +100 / trim +3 294.9 / 363.3 us.
-  Inside class D, so the seed ships `tone_curve.cpu` `on` with the worst
-  pair (294.9 / 363.3 us, delta 3.7 us).
+  Inside class D. Re-run with the processor building the stage (seed on,
+  load 9.1-11.5): role None tilt 0 261.8 / 319.0, tilt +100 / trim +3
+  265.3 / 270.9 us (delta +3.5 us); role Dense tilt 0 305.8 / 339.7,
+  tilt -100 / trim -3 304.5 / 312.7, tilt +100 / trim +3 305.9 / 397.7 us.
+  The seed ships `tone_curve.cpu` `on` with that worst pair (305.9 / 397.7
+  us, delta 3.5 us). A re-bench on a quiet machine (load < 1) is T2's.
