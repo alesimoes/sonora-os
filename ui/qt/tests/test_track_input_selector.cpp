@@ -8,9 +8,11 @@
 // change in one window reads in the other.
 #include <QGuiApplication>
 #include <QQmlComponent>
+#include <QQmlContext>
 #include <QQmlEngine>
 #include <QQuickItem>
 #include <QQuickWindow>
+#include <QtLogging>
 #include <QTemporaryDir>
 #include <QVariantMap>
 #include <cstdio>
@@ -18,6 +20,7 @@
 #include <vector>
 
 #include "io_names.h"
+#include "interfaces_model.h"
 #include "io_setup_model.h"
 #include "peak_source.h"
 #include "send_model.h"
@@ -279,6 +282,62 @@ int compact_labels_fit_and_say_it_in_the_hint() {
 
 }  // namespace
 
+// A QML TypeError in the picker's delegates reaches the message handler as a
+// warning; the list must follow the inputs without one.
+int g_qml_warnings = 0;
+void count_warning(QtMsgType type, const QMessageLogContext&, const QString& text) {
+    if ((type == QtWarningMsg || type == QtCriticalMsg) && text.contains(QStringLiteral("InputPicker.qml"))) {
+        ++g_qml_warnings;
+        std::fprintf(stderr, "%s\n", qPrintable(text));
+    }
+}
+
+int the_list_follows_inputs_that_change_without_a_type_error() {
+    Rig r;
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    // As main() wires it: the headings come from a model of their own, so the
+    // groups and the entries are two bindings over the same inputs.
+    InterfacesModel interfaces;
+    engine.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
+    int inputs = 0;
+    r.io.setEngine([&inputs]() { return inputs; }, []() { return 2; }, []() { return false; },
+                   [](int) { return false; });
+    g_qml_warnings = 0;
+    const QtMessageHandler previous = qInstallMessageHandler(count_warning);
+    QQuickItem* picker = make(engine, "InputPicker.qml",
+                              {{"io", QVariant::fromValue(static_cast<QObject*>(&r.io))}, {"notice", true},
+                               {"width", 800}, {"height", 600}});
+    int rc = picker == nullptr ? 1 : 0;
+    // None, then 18 (a report that arrives late), then fewer, then none again.
+    for (int n : {0, 18, 6, 0, 18}) {
+        if (rc != 0) break;
+        inputs = n;
+        r.io.refresh();
+        for (int i = 0; i < 24; ++i) {
+            const bool there = named(picker, QStringLiteral("ioPick%1").arg(i)) != nullptr;
+            if (there != (i < n)) { rc = 1; std::fprintf(stderr, "n=%d i=%d there=%d\n", n, i, there); }
+        }
+    }
+    // A stereo row lists pairs: half as many entries as the singles it came from.
+    if (rc == 0) {
+        QMetaObject::invokeMethod(picker, "openFor", Q_ARG(QVariant, QVariant::fromValue(picker)), Q_ARG(QVariant, 2),
+                                  Q_ARG(QVariant, -1), Q_ARG(QVariant, QStringLiteral("Stereo")));
+        if (named(picker, QStringLiteral("ioPick0")) == nullptr || named(picker, QStringLiteral("ioPick1")) != nullptr)
+            rc = 1;
+        inputs = 4;
+        r.io.refresh();
+        if (named(picker, QStringLiteral("ioPick2")) == nullptr || named(picker, QStringLiteral("ioPick4")) != nullptr)
+            rc = 1;
+        QMetaObject::invokeMethod(picker, "close");
+    }
+    qInstallMessageHandler(previous);
+    delete picker;
+    CHECK(rc == 0);
+    CHECK(g_qml_warnings == 0);
+    return 0;
+}
+
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
@@ -287,6 +346,7 @@ int main(int argc, char** argv) {
     if (a_take_in_progress_refuses_and_the_notice_holds() != 0) return 1;
     if (the_output_button_reads_the_route_and_opens_the_chooser() != 0) return 1;
     if (compact_labels_fit_and_say_it_in_the_hint() != 0) return 1;
+    if (the_list_follows_inputs_that_change_without_a_type_error() != 0) return 1;
     std::printf("test_track_input_selector: all passed\n");
     return 0;
 }
