@@ -864,7 +864,7 @@ Facts: C1's contract merged (#1342: `finisher_control.h`, `FakeFinisherControl`,
   `tools/build-rack-session.py --backup /home/alexandre/uofend-sonora-os-0547_sessao-original_backup-2026-12-16.zip --roles /mnt/dados/gravacoes/uofend-rack/roles.json --out /mnt/dados/gravacoes/uofend-rack/`
   (raw tracks only, roles by name, one AS Track Finisher Modern per track, Master Finisher `dense`, <= 5 buses, no EQ insert, Sala as one shared AS Reverb return; refuses to overwrite an existing session)
   then Learn once as the L1 tool step (`mix.render_subset` per role -> `sonora-analyze finisher-learn` -> one `SetInsertParams` batch per insert via `sonora-cli`; not `finisher.learn`, which stays NotImplemented), `sonora-cli mix.bounce --out rack.wav` and `mix.render_subset` per role,
-  then `sonora-analyze compare rack.wav <_11 bounce> --targets brain/research/2026-12-20-role-profiles-from-the-mix.json` and per-role compares; pass = section 0b tolerances; report written to `planning/reviews/role-rack-acceptance.md`.
+  then `sonora-analyze compare <_11 bounce> rack.wav --check` (A = hand target, B = rack; band deltas hand minus rack, tone deltas rack minus hand) and per-role compares; pass = section 0b tolerances; report written to `planning/reviews/role-rack-acceptance.md`.
 
 ### Critical path and parallelism
 1. In parallel now: S2b (opus), H1 (opus), L1 (sonnet), N1 (haiku/sonnet), researcher bench re-measure. C1 contract merged (#1342).

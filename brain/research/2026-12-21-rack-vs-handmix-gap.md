@@ -16,7 +16,7 @@ above), spectrum 25-57 Hz +4..+8.5 dB too strong in B, 100-400 Hz -2..-5, 0.64-2
 +4..+7.4.
 
 **Sign convention (checked 2026-12-22, replaces any other reading).** `sonora-analyze compare A B` prints every
-per-band spectrum delta (the `off` on stderr and `gain_db` in the JSON) as A minus B [src:
+per-band spectrum delta (the `off` on stderr and `gain_db` in the JSON) as A minus B (the six tone-band `delta_db` are the opposite, B minus A: `measure_core.cpp` `set_tone`) [src:
 `plugins/analyze/src/measure/spectral_measurer.cpp` `judge()`, `gain[i] = la[i] - ...`; `cmd_compare.cpp`: "A is the
 target, loudness and stereo are B's"]. Round 1 ran `compare rack.wav HAND_BOUNCE` (A = rack, B = hand, as
 `planning/reviews/role-rack-acceptance.md` records), so positive = rack STRONGER, and the numbers above are read

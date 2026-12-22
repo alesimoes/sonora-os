@@ -315,19 +315,37 @@ with tempfile.TemporaryDirectory() as tmp:
                 "tolerances": {"lufs": 1, "band_db": 1.5, "tone_band_db": 1.5},
                 "cut_here_rule": {"below_strongest_db": 30, "reference_db": -2.5},
                 "bands": [{"center_hz": 40.0, "level_db": -20.0, "target_db": -16.0, "gain_db": 4.0, "cut_here": False},
-                          {"center_hz": 1000.0, "level_db": -20.0, "target_db": -20.5, "gain_db": -0.5, "cut_here": False}],
-                "tone": [{"name": "sub", "delta_db": 4.0, "target_db": 0, "cut_here": False}]}
+                          {"center_hz": 1000.0, "level_db": -20.0, "target_db": -20.5, "gain_db": -0.5, "cut_here": False},
+                          {"center_hz": 63.0, "level_db": -90.0, "target_db": -70.0, "gain_db": 20.0, "cut_here": True}],
+                "tone": [{"name": "sub", "delta_db": 3.0, "target_db": 0, "cut_here": False},
+                         {"name": "air", "delta_db": 9.0, "target_db": 0, "cut_here": True}]}
     cj, rep2 = os.path.join(tmp, "cmp.json"), os.path.join(tmp, "report2.md")
     json.dump(cmp_json, open(cj, "w"))
-    rc, _, err = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep2, "--compare", cj)
-    txt = open(rep2).read() if os.path.exists(rep2) else ""
-    check(rc == 0 and "NOT within tolerance" in txt and "hand minus rack" in txt and "40 Hz" in txt
-          and "-11.5" in txt, "real-shaped compare JSON gives a labelled report: " + err)
-    cmp_json["source"] = "A:rack.wav vs B:hand.wav"
+
+    def report(*extra):
+        rc, _, err = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep2,
+                         "--compare", cj, "--overwrite", *extra)
+        check(rc == 0, "compare report written: " + err)
+        return open(rep2).read()
+    # A = hand (default): band gain_db is A-B = hand minus rack; tone delta_db is B-A = rack minus hand.
+    txt = report()
+    check("- band 40 Hz: +4.00 dB (hand minus rack)" in txt and "- tone sub: +3.00 dB (rack minus hand)" in txt,
+          "A = hand: band hand-minus-rack, tone rack-minus-hand: " + txt)
+    check("NOT within tolerance" in txt and "-11.5" in txt and "A = hand target, B = rack" in txt
+          and "not judged here" in txt and "63 Hz" not in txt and "tone air" not in txt and "air" not in txt.split("Tone sub")[1],
+          "cut_here entries skipped, scalars not judged, order row follows the flag: " + txt)
+    check("| Spectrum, mean abs delta (2 bands) | 2.25 dB |" in txt, "mean over the two judged bands only: " + txt)
+    # A = rack: both labels flip.
+    txt = report("--a-is", "rack")
+    check("- band 40 Hz: +4.00 dB (rack minus hand)" in txt and "- tone sub: +3.00 dB (hand minus rack)" in txt
+          and "A = rack target, B = hand" in txt, "A = rack flips both labels: " + txt)
+    cmp_json["bands"][0]["gain_db"] = 0.5
+    cmp_json["tone"][0]["delta_db"] = 0.5
     json.dump(cmp_json, open(cj, "w"))
-    rc, _, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3", "--write-report", "--report", rep2, "--compare", cj,
-                   "--overwrite")
-    check(rc == 0 and "rack minus hand" in open(rep2).read(), "A = rack flips the label")
+    txt = report()
+    check("Result: no spectrum or tone band out of tolerance; the whole is NOT judged here" in txt
+          and "within tolerance\"" not in txt.split("Result:")[1].split("\n")[0].replace('Pass is reported as "within tolerance", never "same"', ""),
+          "never prints a pass for the whole: " + txt)
     rc, out, _ = run(accept_tool, o1, "--reference", "/ref/hand.mp3")
     check("compare /ref/hand.mp3 " in out and "--targets" not in out, "hand bounce is A in the printed compare")
 
