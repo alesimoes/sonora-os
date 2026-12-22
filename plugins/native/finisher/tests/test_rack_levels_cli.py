@@ -313,6 +313,18 @@ with tempfile.TemporaryDirectory() as tmp:
     check(code == 1 and "snare" in err and not [c for c in en.calls if c[0] == "strip.set"] and en.byp["ins:10/0"] is False,
           "silent stem refused, nothing written, restored: %s" % err)
 
+    # Bleed (not silent: above the -70 LUFS gate, under the -50 guard): refused by the pre-write guard with the role and
+    # window named, no strip fader written, the Main bypass restored.
+    en = Engine(tempfile.mkdtemp(dir=tmp))
+    TRACKS_SAVE = list(TRACKS)
+    for i in (1, 2, 3):
+        TRACKS[i] = (TRACKS[i][0], -62.0, "snare")
+    code, out, err, en, _ = run(tmp, engine=en)
+    TRACKS[:] = TRACKS_SAVE
+    check(code == 1 and "snare" in err and "bleed" in err and "119.465-174.465" in err
+          and not [c for c in en.calls if c[0] == "strip.set"] and en.byp["ins:10/0"] is False,
+          "bleed stem refused before any write, window named, restored: %s" % err)
+
     # Render file: from the answer, `_NN` fallback, bounded wait.
     code, out, err, en, _ = run(tmp, name_suffix=True)
     check(code in (0, 3), "the _NN file is found through bounce_candidates: %s" % err)

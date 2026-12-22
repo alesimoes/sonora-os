@@ -25,6 +25,9 @@ There is no informational Main-active table: a role stem rendered alone through
 the Main measures how the Main reacts to a stem alone (onset artifacts), not the
 stem inside the mix; --domain main scores against the main_lu targets instead.
 
+Before any fader write a role whose stem over its own window is bleed (< -50 LUFS)
+or more than 30 LU from its target is refused, naming the role and window.
+
 Exit codes: 0 every scored role within +-1 LU and |M| <= 1; 1 error or refusal;
 2 usage; 3 not within (table printed, gains file written, strips committed).
 """

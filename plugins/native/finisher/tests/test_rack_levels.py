@@ -58,6 +58,15 @@ class World:
         return rl.Env(render, measure, lambda: dict(self.faders), write, list(self.raw))
 
 
+def refused_before_write(w, targets, role, what):
+    """The pre-write guard: the role named, no strip fader written."""
+    try:
+        rl.solve(w.env(), groups_of(w), targets)
+        check(False, what + ": must refuse")
+    except rl.LevelsError as e:
+        check(role in str(e) and "nothing was written" in str(e) and not w.writes, "%s, nothing written: %s" % (what, e))
+
+
 def groups_of(w):
     g = {}
     for s, r in w.roles.items():
@@ -99,16 +108,25 @@ w = World({"a": -20.0, "b": -30.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0
 t = fake_targets(snare=0.0, kick=-2.0)  # a: m=0 -> 0, needs 0; b: m=-10 -> -2, needs +8
 res = rl.solve(w.env(), groups_of(w), t)
 check(near(w.faders["b"], 8.0, 0.01) and not [x for x in res.rows if x["role"] == "kick"][0]["clamped"], "+8 reached, no clamp")
-w = World({"a": -20.0, "b": -60.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0)
-res = rl.solve(w.env(), groups_of(w), fake_targets(snare=0.0, kick=-10.0))  # b needs +30 -> held at +24
+w = World({"a": -20.0, "b": -49.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0)
+res = rl.solve(w.env(), groups_of(w), fake_targets(snare=0.0, kick=-1.0))  # b needs +28 (the guard allows 30) -> held at +24
 kick = [x for x in res.rows if x["role"] == "kick"][0]
 check(w.faders["b"] == 24.0 and kick["clamped"] and res.clamped == ["kick"] and not res.ok, "held at the limit: %r" % kick)
-check(near(kick["residual"], -6.0, 0.01), "residual listed: %.2f" % kick["residual"])
+check(near(kick["residual"], -4.0, 0.01), "residual listed: %.2f" % kick["residual"])
 check(all(b.get("b", 24.0) == 24.0 for b, _ in w.writes[1:]), "a later pass does not move it")
 used, reduced = rl.constant_shift({"x": 23.0, "y": 0.0}, 3.0)
 check(used == 1.0 and reduced, "the constant is cut for everyone by the excess: %r" % ((used, reduced),))
 used, reduced = rl.constant_shift({"x": -59.0, "y": 0.0}, -3.0)
 check(used == -1.0 and reduced, "and from below")
+
+# 2b. Pre-write guard: a baseline stem under -50 LUFS, or more than 30 LU from its target, is refused with the role
+# and window named before any write; 28 LU away is still chased (clamp test above).
+refused_before_write(World({"a": -20.0, "b": -55.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0),
+                     fake_targets(snare=0.0, kick=-30.0), "kick", "a stem under -50 LUFS")
+refused_before_write(World({"a": -20.0, "b": -45.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0),
+                     fake_targets(snare=0.0, kick=6.0), "kick", "a baseline 31 LU from its target")
+refused_before_write(World({"a": -20.0, "b": -45.0}, {"a": "snare", "b": "kick"}, fixed_mix=-20.0),
+                     fake_targets(snare=0.0, kick=-60.0), "kick", "a baseline 35 LU below its target")
 
 # 3. A silent stem, or a role with a target and no strips: refused, names the role, no strip fader written.
 w = World({"a": -20.0, "b": -90.0}, {"a": "snare", "b": "kick"})
@@ -221,15 +239,15 @@ class SparseWorld(World):
     its stem level depends on the window; the mix is held at `fixed_mix` so the
     loop's arithmetic is exact (the mix's own response is the world test above)."""
 
-    def __init__(self, sing, bleed_db=-60.0, **kw):
-        World.__init__(self, {"v1": -30.0, "k1": -20.0, "b1": -25.0}, {"v1": "vocal_lead", "k1": "kick", "b1": "bass"}, **kw)
-        self.sing, self.bleed_db = sing, bleed_db
+    def __init__(self, sing, bleed_db=-60.0, sparse="v1", role="vocal_lead", **kw):
+        World.__init__(self, {sparse: -30.0, "k1": -20.0, "b1": -25.0}, {sparse: role, "k1": "kick", "b1": "bass"}, **kw)
+        self.sing, self.bleed_db, self.sparse = sing, bleed_db, sparse
 
     def level_in(self, strips, a, b):
         p = 0.0
         for s in strips:
             raw = self.raw[s] + self.faders[s]
-            if s == "v1" and not (a >= self.sing[0] and b <= self.sing[1]):
+            if s == self.sparse and not (a >= self.sing[0] and b <= self.sing[1]):
                 raw = self.bleed_db + self.faders[s]  # gap + bleed over any window that is not the singing one
             p += 10 ** (raw / 10)
         return 10 * math.log10(p)
@@ -264,8 +282,7 @@ check(near(vl["residual"], res.big_m, 0.1), "level re mix over the role window l
 # the same vocal measured over the default window is bleed: the failure this fixes (fader chased far up).
 w = SparseWorld(sing=(24.465, 94.465), fixed_mix=-20.0)
 plain = fake_targets(vocal_lead=-3.0, kick=-9.0, bass=-8.0)
-rl.solve(w.env(), groups_of(w), plain)
-check(w.faders["v1"] > 20.0, "without its own window the bleed is chased: %.1f dB" % w.faders["v1"])
+refused_before_write(w, plain, "vocal_lead", "without its own window the bleed is refused")
 # Idempotence is kept with a role window.
 w = SparseWorld(sing=(24.465, 94.465), fixed_mix=-20.0)
 first = rl.solve(w.env(), groups_of(w), VT)
@@ -301,8 +318,18 @@ check(all(not (set(r[0]) == {"v1"} and r[2] > 100.0) for r in w.renders), "the v
 w = SparseWorld(sing=(24.465, 94.465), fixed_mix=-20.0)
 OLD = fake_targets(vocal_lead=-3.0, kick=-9.0, bass=-8.0)
 OLD["roles"]["vocal_lead"]["window_bounce_s"] = [150, 170]
-rl.solve(w.env(), groups_of(w), OLD)
-check(w.faders["v1"] > 20.0, "the old s3 window chases bleed: %.1f dB" % w.faders["v1"])
+refused_before_write(w, OLD, "vocal_lead", "the old s3 window is refused")
+# The backs sing in the same stretches: with their own window they are chased and not clamped; over the default
+# window (bleed) they are refused before any write, and the Main-bypass restore of the CLI still runs (CLI test).
+BT = fake_targets(vocal_backs=-21.2, kick=-9.0, bass=-8.0)
+BT["roles"]["vocal_backs"]["window_bounce_s"] = rl.load_targets()["roles"]["vocal_backs"]["window_bounce_s"]
+w = SparseWorld(sing=(24.465, 94.465), sparse="vb1", role="vocal_backs", fixed_mix=-20.0)
+res = rl.solve(w.env(), groups_of(w), BT)
+vb = [x for x in res.rows if x["role"] == "vocal_backs"][0]
+check(vb["window"] == (24.465, 94.465) and not vb["clamped"] and not res.clamped and w.faders["vb1"] < 20.0,
+      "the backs' verse window is chased, not clamped: %r %.1f dB" % (vb["window"], w.faders["vb1"]))
+refused_before_write(SparseWorld(sing=(24.465, 94.465), sparse="vb1", role="vocal_backs", fixed_mix=-20.0),
+                     fake_targets(vocal_backs=-21.2, kick=-9.0, bass=-8.0), "vocal_backs", "the backs over the default window are refused")
 
 # Targets file: every row equals the research JSON at its own json_path (the all value, or the section named by the
 # row's own window); the rule of decision 4 as amended by 11f.4 (2026-12-22, long vocal gaps).
@@ -327,22 +354,24 @@ for role, row in tfile["roles"].items():
           "%s lu matches %s" % (role, row["json_path"]))
     check(row["main_lu"] == at(row["main_json_path"]) and row["main_json_path"].endswith("." + key + ".level_re_mix_main_lu"),
           "%s main_lu matches" % role)
-    check(own is None or own == research["roles"]["vlead"][parts[2]]["window_bounce_s"], "%s window is the research window %s" % (role, parts[2]))
-check([r for r, v in tfile["roles"].items() if "window_bounce_s" in v] == ["vocal_lead"], "only vocal_lead carries its own window")
+    check(own is None or own == research["roles"][parts[1]][parts[2]]["window_bounce_s"], "%s window is the research window %s" % (role, parts[2]))
+check(sorted(r for r, v in tfile["roles"].items() if "window_bounce_s" in v) == ["vocal_backs", "vocal_lead"], "only the two vocals carry their own window")
 for sec, span in SECTIONS.items():
     check("[%d, %d]" % tuple(span) in research["_readme"].replace("-", ", ") or "%d-%d" % tuple(span) in research["_readme"],
           "the section windows are those of the research _readme: %s" % sec)
 check(research["roles"]["vlead"]["s1"].get("level_re_mix_nomain_lu") is None and research["roles"]["vlead"]["s2"].get("level_re_mix_nomain_lu") is None,
       "the research has no vlead level in s1 and s2 (silent): the reason for the override")
 want = {"snare": -5.1, "kick": -12.5, "overheads": -11.4, "bass": -11.1, "guitar_base": -6.3, "guitar_riff": -4.0,
-        "guitar_lead": -5.1, "guitar_clean": -16.1, "vocal_lead": -3.4, "vocal_backs": -18.8, "keys": -3.2}
+        "guitar_lead": -5.1, "guitar_clean": -16.1, "vocal_lead": -3.4, "vocal_backs": -21.2, "keys": -3.2}
 check({r: v["lu"] for r, v in tfile["roles"].items()} == want, "the 0b rows of the plan: window 'all', vocal_lead on the verse window")
 vw = tfile["roles"]["vocal_lead"]["window_bounce_s"]
 check(vw == [20, 90] and (vw[1] - vw[0]) >= 40, "vocal_lead window is 20-90 s bounce clock (>= 40 s of singing)")
 sess = rl.to_session(tfile, vw)
 check(sess[0] >= 5.0 and sess[1] <= 100.0, "the window lies where the lead sings (about 5-100 s session), not in the 136-172.5 s gap: %r" % (sess,))
-sub = research["roles"]["vlead"]["verse"]["sub_windows_nomain_lu"]
-check(all(abs(v - tfile["roles"]["vocal_lead"]["lu"]) <= 1.0 for v in sub.values()), "the two half windows agree with the target within 1 LU: %r" % sub)
+for key, role in (("vlead", "vocal_lead"), ("vback", "vocal_backs")):
+    sub = research["roles"][key]["verse"]["sub_windows_nomain_lu"]
+    check(all(abs(v - tfile["roles"][role]["lu"]) <= 1.0 for v in sub.values()), "%s: the two half windows agree with the target within 1 LU: %r" % (role, sub))
+    check(tfile["roles"][role]["window_bounce_s"] == [20, 90], "%s window is 20-90 s bounce clock" % role)
 check(tfile["window_s"] == [115, 170] and tfile["clock_offset_s"] == 4.465, "research window and the clock offset")
 check(rl.default_window(tfile) == (119.465, 174.465), "the default window in session time")
 check(not {"toms", "hats", "vocal_texture"} & set(tfile["roles"]), "unscored roles")
