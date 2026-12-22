@@ -50,3 +50,9 @@ Many Learn values sit on the +-6 dB rail.
 ## Owner listening
 
 Requested with the bounce path.
+
+## Round 2 (reference A/B; Master Dense on, role-level gain, Learn via MCP, loud solve)
+
+Measured, rack vs hand bounce (rack / hand): LUFS -5.72 / -9.45; LRA 5.84 / 3.76; crest 8.06 / 10.30; crest400 6.92 / 8.68; correlation 0.81 / 0.66; side/mid -9.8 / -6.96 dB; true peak -1.68 / -2.14 dBTP. NOT within tolerance (LUFS, LRA, crest, crest400, correlation, side/mid, 35 spectrum bands). The loud solve could not reach the target: loud 0 % is already 4.3 LU above it (loud only raises). Counts: 5 buses, 0 EQ inserts, 35 inserts (gate ok). Round 1 for comparison: LUFS -11.52, crest400 11.60, corr 0.88, side/mid -12.0.
+Convention: sonora-analyze compare prints "off" as hand minus rack (LUFS -3.73 off = rack louder); the round 1 spectrum note read the sign the other way.
+Manual touches: none to the session file; learn_* through insert.set_params and agent.commit; rack-loud-solve.py needed a fix (underscore tool names, agent.begin/commit, real master insert id).

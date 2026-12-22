@@ -176,6 +176,18 @@ class AgentClient:
         self._rpc("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
                                  "clientInfo": {"name": "rack-loud-solve", "version": "1"}})
         self._send({"jsonrpc": "2.0", "method": "notifications/initialized"})
+        self.begin()
+
+    def begin(self):
+        # Writes stage on an agent job's copy; without a job every tool is refused.
+        self.call("agent.begin", {"intent": "rack-loud-solve: loud trials on the Master Finisher",
+                                  "mode": "auto", "job": "general"})
+
+    def checkpoint(self):
+        """Apply the staged writes to the live mix (bounce.mix plays the live
+        mix, not the job's copy), then open the next job."""
+        self.call("agent.commit", {"summary": "rack-loud-solve: loud trial"})
+        self.begin()
 
     def _send(self, msg):
         self.p.stdin.write(json.dumps(msg) + "\n")
@@ -195,7 +207,8 @@ class AgentClient:
                 return r.get("result") or {}
 
     def call(self, name, args=None):
-        r = self._rpc("tools/call", {"name": name, "arguments": args or {}})
+        # The MCP tool name is the ssp id with '.' replaced by '_' (ssp README).
+        r = self._rpc("tools/call", {"name": name.replace(".", "_"), "arguments": args or {}})
         text = "".join(c.get("text", "") for c in r.get("content", []))
         if r.get("isError"):
             raise RackError("%s refused: %s" % (name, text[:300]))
@@ -244,14 +257,18 @@ def verify(agent, folder, insert_id):
     """Refuse unless the engine holds SESSION_DIR's session and the insert is
     a master insert with a `loud` param. Returns the original loud."""
     want = session_id_of(folder)
-    got = agent.call("session.info").get("session_id")
+    info = agent.call("session.info")
+    got = info.get("session_id") or (info.get("data") or {}).get("session_id")
     if not got:
         raise RackError("session.info gave no session_id: cannot verify the loaded session; refusing")
     if got != want:
         raise RackError("the engine holds another session (id %s), not %s; refusing" % (got, folder))
-    if not insert_id.startswith("ins:master/"):
-        raise RackError("%s is not a master insert (ins:master/N); refusing" % insert_id)
     ins = agent.call("insert.get", {"insert": insert_id})
+    ins = ins.get("data", ins)  # the engine wraps the reply in {"ok", "data"}
+    plugin_id = str((ins.get("plugin") or {}).get("id", ""))
+    on_bus = str(ins.get("strip", "")).startswith("bus:") and plugin_id.endswith(":finisher")
+    if not (insert_id.startswith("ins:master/") or on_bus):
+        raise RackError("%s is not the Master Finisher (urn:sonora:native:finisher); refusing" % insert_id)
     loud = find_loud(ins)
     if loud is None:
         raise RackError("%s is not a Finisher with a `loud` param (a Track insert?); nothing written" % insert_id)
@@ -314,6 +331,7 @@ def wait_for_bounce(folder, name, before=(), polls=600, pause=0.5, sleep=time.sl
 
 def bounce_to(agent, folder, name):
     before = set(bounce_candidates(folder, name))
+    getattr(agent, "checkpoint", lambda: None)()
     r = agent.call("bounce.mix", {"mode": "offline", "file": "wav", "name": name, "reason": "rack-loud-solve trial"})
     if r.get("ok") is False or r.get("error"):
         raise RackError("bounce.mix refused: %s" % (r.get("error") or r)[:300])
