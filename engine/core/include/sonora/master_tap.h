@@ -24,7 +24,14 @@ public:
     // Control thread, before the tap is installed: frames of the timeline
     // before `frame` are not taken (ADR-0302), so a roll that starts with a
     // warm-up records from `frame` exactly. 0 takes every rolled frame.
-    void start_at(uint64_t frame) { start_at_.store(frame, std::memory_order_release); }
+    // `lead` (ADR-0384): under delay compensation the master at playhead p
+    // holds the timeline's p - lead, so `frame` is start + lead; a disk
+    // miss is marked at the playhead that read it, whose audio reaches the
+    // file lead frames later.
+    void start_at(uint64_t frame, uint64_t lead = 0) {
+        mark_lead_.store(lead <= frame ? lead : frame, std::memory_order_relaxed);
+        start_at_.store(frame, std::memory_order_release);
+    }
 
     // Audio thread. Only while the transport rolls, so the file starts at
     // the first rolled frame; `from` is the timeline frame of l[0] and r[0].
@@ -43,7 +50,8 @@ public:
     // Audio thread: the block from `from` was not served whole (ADR-0306).
     // Before the gate it is not in the file and is not a dropout of it.
     void mark(uint64_t from, uint8_t kind) noexcept SONORA_RT {
-        const uint64_t gate = start_at_.load(std::memory_order_acquire);
+        const uint64_t gate = start_at_.load(std::memory_order_acquire) -
+                              mark_lead_.load(std::memory_order_relaxed);
         if (from < gate) return;
         marks_.push(from - gate, kind);
     }
@@ -82,6 +90,7 @@ private:
     RingBuffer<float> ring_;
     std::atomic<uint64_t> lost_{0};
     std::atomic<uint64_t> start_at_{0};
+    std::atomic<uint64_t> mark_lead_{0};
     std::atomic<uint64_t> reached_{0};
     DropoutRing marks_;
 };

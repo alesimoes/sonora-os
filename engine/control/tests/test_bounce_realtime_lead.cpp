@@ -316,12 +316,27 @@ int a_lead_change_mid_bounce_fails_and_keeps_nothing() {
     return 0;
 }
 
+// A disk miss is marked at the playhead that read the chunk; its silence
+// reaches the file `lead` frames later, at playhead - start.
+int a_disk_mark_lands_where_its_silence_does() {
+    MasterTap tap(4096);
+    tap.start_at(kStart + 300, 300);
+    tap.mark(kStart - 1, kDropoutDisk);   // warm-up: not in the file
+    tap.mark(kStart + 10, kDropoutDisk);
+    DropoutRing::Mark m;
+    CHECK(tap.marks().pop(m));
+    CHECK(m.frame == 10);
+    CHECK(!tap.marks().pop(m));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     int failures = 0;
     failures += click_and_tail_land_where_offline_puts_them();
     failures += a_lead_change_mid_bounce_fails_and_keeps_nothing();
+    failures += a_disk_mark_lands_where_its_silence_does();
     if (failures != 0) {
         std::fprintf(stderr, "bounce_realtime_lead: %d failed\n", failures);
         return 1;
