@@ -1049,6 +1049,63 @@ PR-B (T3: `rack-loud-solve.py`, `rack-acceptance.py`, `test_rack_loud_solve.py`,
 5. That Learn is level-independent and writes a non-zero `learn_*` bias somewhere on a real recording (`learn_tool.cpp` emits `bias_db` per band within +-6 dB; a run whose Learn is all zero would trip the guard, which is the intended loud failure); that the 115-170 s window transfers to the whole song (keys and the vocal vary by automation, up to 2 LU).
 6. `tools/rack-role-gain.json` stays as the `role-level` diagnostic; retiring it is a later cleanup.
 
+## 11g. Mix reference for the rack builder (architect amendment, 2026-12-22)
+
+Subject: `tools/build-rack-session.py` (494 lines in the builder's own branch; it is not on main at the time of writing, so the implementer rebases on whatever has landed). New code goes in a NEW module (suggested `tools/rack_mix_reference.py`, imported by the builder), never into the builder: the file limit is about 500 lines.
+
+### Why
+Measured 0b gaps that the Finishers cannot close, because they are session data, not plugin work:
+- Pan. The raw backup has Guit L +1, Guit L 2 -1, Guit R -1, Guit R 2 +1. L and L 2 are the same part (correlation 0.93); L vs R is about 0. Each side therefore carries both parts and the rack mix is too narrow: side/mid -12.63 dB vs -6.96 dB, correlation 0.897 vs 0.66, 150-400 Hz correlation 0.88 vs 0.36 in the hand mix. The reference mix has L and L 2 at -1, R and R 2 at +1.
+- Volume lanes. The reference lifts CX.Tratada, T1-T3, CH, OVERS, all keys, Voz, Voz 2, Voz 4, Voz 6 by +1.5..+2.2 dB over bounce time 100-160 s; Guitar Solo up to +4.0; the Teclado bus adds +2.0; the Vozes bus has 168 points (-1 dB in the breakdown, +6.5 dB in the outro). The rack has none of it. Rack minus hand short-term loudness is -3.8..-4.6 dB over 100-170 s, which explains LRA 9.4 vs 3.76.
+
+### Option: `--mix-reference SESSION`
+Optional. Without it the builder output is byte-identical to today (regression test). The reference is a read-only session file: opened for reading, never written, never copied into the repo, never listed in a report with its path. The owner's paths are never committed; tests use synthetic sessions only.
+
+Matching: tracks that exist in both by name, plus the `Name.dupN` aliases the builder already resolves. A track in only one of them is untouched and listed in the report.
+
+1. Pan (always copied when `--mix-reference` is given). Value and units are the session's own (-1 left .. +1 right); copied as is to the matching rack track. Acceptance: guitar bed width and the 0b stereo metrics (side/mid, correlation, 150-400 Hz correlation) move toward the hand mix; the G4 compare reports them.
+2. Volume lanes. Default recommended = copy; `--mix-reference-lanes {copy,none}`, default `copy` when a reference is given.
+   - Units dB, points as `(time_s, gain_db)` with time in session seconds, as the reference stores them (convert from samples if the file stores samples, using the reference's own sample rate). Sign preserved (+ = louder).
+   - Interpolation: linear in dB between points, held flat before the first and after the last point. A track's lane = its own lane plus the lanes of the buses it feeds, summed point-wise in dB on the UNION of the points' times (each lane evaluated by that interpolation at every union time). The rack has no such buses (<= 5 only, none from the reference), so bus lanes are folded into member tracks this way and the bus itself is not created.
+   - The four guitar tracks: their own lanes are replaced by the reference's guitar lane (the Gtr Base Match lane) only if that lane exists in the reference; else the builder's current lanes stay and the report says so.
+   - Cap: at most 256 points per track after folding. Over the cap, drop points whose removal changes the curve by less than 0.05 dB (Ramer-style thinning, endpoints kept), then, if still over, report and keep the first 256 by that thinning order. The Vozes bus (168 points) folded into 4 vocal tracks stays under the cap in the normal case.
+   - `automation_mode` stays `read`. Nothing is written in touch/latch; no engine change.
+3. Mute and solo are NOT copied. The reference mutes the four raw guitars because it plays a processed print that the rack cannot rebuild with plugins; copying the mute would silence the guitar bed. The report lists reference mutes it ignored.
+4. Extra tracks. Tracks present and unmuted in the reference but absent in the rack (two Voz Harm tracks panned +-0.4, CX.Tratada): add one only if its audio file exists in the backup zip's session folder (the builder checks the zip listing). Roles: Voz Harm -> `vocal_backs`; the treated snare stays `snare` (owner decision). If the file is not in the zip: skip and report ("not in backup: <name>"). Never copy audio from the reference session's folder. An added track gets pan and lane by the rules above, one AS Track Finisher Modern, no other insert.
+5. Gate and reproducibility.
+   - The output session carries only tracks + Finishers; reference pans and lanes are session data, not plugins. Buses stay 5 (<= 6), EQ inserts 0 (<= 20). `build-rack-session.py --check` and `rack-acceptance.py --check` keep enforcing these and keep reporting 5 buses / 0 EQ; a reference adds no bus and no insert.
+   - Same inputs -> byte-identical output (stable ordering by track name, no timestamps).
+   - New test `tools/tests/` (name by the builder's test convention) with a synthetic reference session: pans of L/L 2/R/R 2 copied; a bus lane folded point-wise into two members (check values at a union time and between points); guitar lane replaced when present and kept when absent; mute/solo not copied; an extra track added only when its file is in a synthetic zip and skipped otherwise; point cap; read-only (reference file hash unchanged); no `--mix-reference` -> output byte-identical to the baseline; `--check` still passes with 5 buses / 0 EQ.
+
+### The philosophical cost (stated, not hidden)
+Pan and lane copying brings the owner's mix decisions into the rack while the Finishers do the processing. The rack then no longer shows what the plugins alone achieve; part of the 0b gap is closed by session data. This is why the option is explicit and off by default, documented in the builder's `--help` and in the acceptance report header ("mix reference: pan N tracks, lanes M tracks"). The owner can reverse it by rebuilding without the flag; G4 should run once without and once with it so the two results are both on record.
+
+### Delivery, grades, who
+One feature, one PR, one context (tools/ + tests), landing after the builder is on main.
+| Slice | Difficulty | Risk | Tier | Who |
+|---|---|---|---|---|
+| M1 `rack_mix_reference.py` (read reference, match names/aliases, pan, lanes fold/interp/cap, extra tracks check) + hook in the builder (flag only) + synthetic test | M | low | pleno | one implementer (tools/python) |
+| T1 tester runs the new test and the builder `--check` | S | low | pleno | tester |
+| R1 review of the diff | S | low | pleno | code-reviewer |
+No contract and no ADR: N/A, because it is an offline tool option that writes the existing session format (pan, volume lane, automation mode `read` already exist) and changes no header, wire, engine or plugin state. The only contract-like fact is the `--check` limits, unchanged.
+
+### G4 re-run after this lands (tester; the real run touches only `/mnt/dados/gravacoes`)
+1. Rebuild the session into a new folder (the builder refuses to overwrite): `tools/build-rack-session.py --backup <backup zip> --roles <roles.json> --mix-reference <reference session, read-only> --gain zero --out /mnt/dados/gravacoes/uofend-rack-mixref/`.
+2. Learn once as the L1 tool step (render_subset per role -> `sonora-analyze finisher-learn` -> one SetInsertParams batch per insert).
+3. `rack-role-levels` (per-role levels), then `rack-loud-solve` (level solve against the targets).
+4. `sonora-cli mix.bounce --out rack.wav`; `sonora-analyze compare rack.wav <_11 bounce> --targets brain/research/2026-12-20-role-profiles-from-the-mix.json` and per-role compares.
+5. Compare with the no-reference run: side/mid, correlation (full and 150-400 Hz), short-term loudness over 100-170 s, LRA (target near 3.76), per-role tonal tolerance +-0.5 dB. Write both columns to `planning/reviews/role-rack-acceptance.md`.
+
+### Unverified
+- That pan copy alone moves side/mid and correlation as far as the hand mix (the hand mix may also use widening that is not pan); measure after step 5.
+- That the reference stores lane times in the unit assumed above; the implementer reads the real session format from the builder's existing parser and states the units in the test.
+- That the Voz Harm and CX.Tratada files exist in the backup zip (checked by the builder at run time).
+
+### Open questions (defaults)
+- Lanes on by default when a reference is given? Default yes (`copy`); `none` keeps pan only.
+- Should the guitar lane replace the four raw lanes? Default yes, only if the reference lane exists.
+- Mute/solo copy? Default no.
+
 ## 12. Risks and open questions
 
 | Question | Recommended default |
