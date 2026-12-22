@@ -243,7 +243,7 @@ int test_band_inside_profile_cut() {
     CHECK(mod::resolve(hp, input(want), r, err));
     CHECK(r.bias_db[1] == 0.0f && r.inside_profile_cut[1]);
     CHECK(std::string(mod::kInsideProfileCut) == "band inside profile cut");
-    CHECK(r.bias_db[5] == 6.0f && !r.inside_profile_cut[5]);   // air has no lpf here
+    CHECK(r.bias_db[5] == 6.0f && !r.inside_profile_cut[5]);   // air: no low-pass in role data
 
     // No high-pass: the old behaviour, +6 on the rail.
     mod::ModernTonal none = profile();
@@ -259,17 +259,8 @@ int test_band_inside_profile_cut() {
     half.hpf_hz = 100.0;
     CHECK(mod::resolve(half, input(want), r, err) && r.bias_db[1] == 0.0f && r.inside_profile_cut[1]);
 
-    // A filter that attenuates the centre by more than 12 dB counts even if
-    // less than half the band is removed: lpf 3 kHz on 6-16 kHz is already
-    // removed, so use a lpf inside the band: 6 kHz centre of air is 9.8 kHz.
-    mod::ModernTonal lp = profile();
-    lp.lpf_hz = 6648.0;   // keys: air 6-16 kHz is 90 % above it
-    CHECK(mod::resolve(lp, input(want), r, err));
-    CHECK(r.bias_db[5] == 0.0f && r.inside_profile_cut[5] && r.bias_db[1] == 6.0f);
-    lp.lpf_hz = 12000.0;  // 28 % above, centre -2.7 dB: still boosted
-    CHECK(mod::resolve(lp, input(want), r, err) && r.bias_db[5] == 6.0f);
-    lp.lpf_hz = 4000.0;   // 6-16 kHz: fully removed, and the centre is -22 dB
-    CHECK(mod::resolve(lp, input(want), r, err) && r.bias_db[5] == 0.0f);
+    // No low-pass exists in role data: air is never dropped for the profile.
+    CHECK(mod::resolve(hp, input(want), r, err) && r.bias_db[5] == 6.0f);
 
     // A fixed cut band in the role data counts the same.
     mod::ModernTonal cut = profile();

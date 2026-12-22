@@ -18,8 +18,7 @@
 // Q 1.5; Learn never adds a notch; a `recording` taste entry is re-measured
 // and only suggested; a `generic` one is reported as applied (it always is).
 // A band that the profile itself removes (>= half of it, in log frequency, under
-// the hpf, over the lpf or in a cut band, or the profile's filters attenuate its
-// centre by more than 12 dB) is treated as cut_here: never boosted.
+// the hpf or in a cut band) is treated as cut_here: never boosted.
 // resolve() is a pure function of its inputs, and the bias is absolute (it
 // replaces, never adds to, the slots), so running it twice gives the same
 // parameters and the second apply() changes nothing.
@@ -83,7 +82,7 @@ struct LearnResult {
     std::vector<LearnMove> moves;
     std::vector<TasteVerdict> taste;
     // A boost the measurement asked for was dropped because the band lies inside
-    // the profile's own high-pass, low-pass or cut: it would fight the profile
+    // the profile's own high-pass or cut band: it would fight the profile
     // and waste rail ("band inside profile cut").
     std::array<bool, kLearnBands> inside_profile_cut{};
     // Every band within tolerance: nothing to write, nothing to undo.

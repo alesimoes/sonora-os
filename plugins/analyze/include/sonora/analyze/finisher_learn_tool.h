@@ -21,7 +21,7 @@
 //                       "notes": [{"param", "reason"}]}}}
 // `notes` is optional and append-only (version stays 1; a reader that ignores
 // unknown keys keeps working): one entry per learn_* value whose boost was
-// dropped because its band lies inside the role profile's own HPF/LPF/cut,
+// dropped because its band lies inside the role profile's own HPF/cut band,
 // reason "band inside profile cut".
 // Inserts keep the manifest's order. The whole run is refused on the first
 // entry that is Classic, Master, role-less or unreadable: no partial answer.

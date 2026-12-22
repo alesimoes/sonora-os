@@ -402,36 +402,65 @@ void test_no_overwrite() {
     std::filesystem::remove(p);
 }
 
-// Lever 4: a band behind the role's own HPF/LPF is not boosted, and the
-// output says why (optional "notes", version unchanged).
+std::vector<std::string> note_params(const sonora::json::Value& doc, const std::string& id) {
+    std::vector<std::string> out;
+    const auto* notes = doc.find("inserts")->find(id)->find("notes");
+    if (notes == nullptr) return out;
+    for (const auto& n : notes->items()) {
+        out.push_back(n.find("param")->text());
+        check(n.find("reason")->text() == "band inside profile cut", "the reason says 'band inside profile cut'");
+    }
+    return out;
+}
+
+// Lever 4: a band behind the role's own HPF is not boosted, and the output
+// says why (optional "notes", version unchanged). A role has no low-pass: air
+// is never dropped for the profile.
 void test_profile_cut_bands() {
     const std::vector<float> weak = mt::through(
         mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.5, -8)), mt::Biquad::peaking(kRate, 10000, 0.5, -8));
-    const mod::SeedProfile open = role_of_pink(15.0, 4.0);
-    const auto o = learn_stem(weak, open, "weak bass and air, open role");
+    const auto o = learn_stem(weak, role_of_pink(15.0, 4.0), "weak bass and air, open role");
     check(o[1] > 0.0 && o[5] > 0.0, "without a cut the weak bands are boosted");
 
-    mod::SeedProfile filtered = role_of_pink(120.0, 4.0);
-    filtered.tonal.lpf_hz = 6648.0;
     MemoryStems stems;
     stems.files["s"] = weak;
     std::string json, error;
-    check(run({entry("i", "s")}, {filtered}, stems, json, error), "filtered role learns " + error);
+    check(run({entry("i", "s")}, {role_of_pink(120.0, 4.0)}, stems, json, error), "filtered role learns " + error);
     const auto f = learned(json, "i");
-    check(f[1] == 0.0 && f[5] == 0.0, "bands inside the role's HPF/LPF are not boosted");
+    check(f[1] == 0.0 && f[5] > 0.0, "bass behind the HPF is not boosted, air still is");
     sonora::json::Value doc;
     sonora::json::Error err;
     check(sonora::json::parse(json, doc, err), "output parses");
-    const auto* notes = doc.find("inserts")->find("i")->find("notes");
-    check(notes != nullptr && notes->items().size() == 2, "two notes: bass and air");
-    if (notes != nullptr && notes->items().size() == 2) {
-        check(notes->items()[0].find("param")->text() == "learn_bass" &&
-                  notes->items()[0].find("reason")->text() == "band inside profile cut",
-              "the note names the band and says 'band inside profile cut'");
-        check(notes->items()[1].find("param")->text() == "learn_air", "air note");
-    }
+    const auto n = note_params(doc, "i");
+    check(n.size() == 1 && n[0] == "learn_bass", "one note: learn_bass");
     std::int64_t ver = 0;
     check(doc.find("version")->to_int64(ver) && ver == 1, "schema version unchanged");
+}
+
+// The built-in roles: no low-pass exists, so learn_air is never noted; a role
+// with a high HPF drops learn_bass with the note.
+void test_real_roles_cut_bands() {
+    const auto& roles = mod::seed_entries(sonora::finisher::Variant::Track);
+    const std::vector<float> weak = mt::through(
+        mt::through(base_pink(), mt::Biquad::peaking(kRate, 90, 0.5, -8)), mt::Biquad::peaking(kRate, 10000, 0.5, -8));
+    for (const char* role : {"bass", "vocal_backs", "guitar_riff", "keys", "hats", "guitar_clean"}) {
+        MemoryStems stems;
+        stems.files["s"] = weak;
+        a::LearnManifestEntry e = entry("r", "s");
+        e.role = role;
+        std::string json, error;
+        check(run({e}, roles, stems, json, error), std::string(role) + " learns " + error);
+        sonora::json::Value doc;
+        sonora::json::Error err;
+        check(sonora::json::parse(json, doc, err), "output parses");
+        for (const auto& p : note_params(doc, "r"))
+            check(p == "learn_bass", std::string(role) + ": only the bass band is ever noted, got " + p);
+        const auto v = learned(json, "r");
+        const bool high_hpf = std::string(role) == "keys" || std::string(role) == "hats" ||
+                              std::string(role) == "guitar_clean";
+        if (high_hpf) check(v[1] == 0.0, std::string(role) + ": learn_bass is 0 behind a high HPF");
+        else check(note_params(doc, "r").empty(), std::string(role) + ": nothing to note");
+    }
 }
 
 }  // namespace
@@ -445,6 +474,7 @@ int main() {
     test_sub_rule();
     test_cut_here_never_boosts();
     test_profile_cut_bands();
+    test_real_roles_cut_bands();
     test_idempotent_and_schema();
     test_real_profiles_run();
     test_refusals();

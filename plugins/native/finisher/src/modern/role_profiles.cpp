@@ -61,15 +61,6 @@ void read_target(const json::Value& profile, ModernTonal& t) {
     }
 }
 
-// The role's high edge is its low-pass (research 2026-12-22, lever 4): under the
-// top tone edge it is a real roll-off, at 16 kHz it is the whole range.
-void read_lpf(const json::Value& profile, ModernTonal& t) {
-    const json::Value* b = profile.find("band_hz");
-    double hi = 0.0;
-    if (b == nullptr || !b->is_array() || b->items().size() != 2 || !b->items()[1].to_double(hi)) return;
-    if (hi > 0.0 && hi < kLpfTopHz) t.lpf_hz = hi;
-}
-
 bool parse_extras(const json::Value& v, SeedProfile& s, std::string& error, double bar_us) {
     Reader r("profile \"" + s.profile.id + "\"");
     const json::Value* modern_block = v.find("modern");
@@ -94,7 +85,6 @@ bool parse_extras(const json::Value& v, SeedProfile& s, std::string& error, doub
         if (!parse_glue_block(*g, s.glue, error)) return error = r.what + ": " + error, false;
     }
     read_target(v, s.tonal);
-    read_lpf(v, s.tonal);
     if (!validate(s.tonal, error)) return error = r.what + ": " + error, false;
     return true;
 }

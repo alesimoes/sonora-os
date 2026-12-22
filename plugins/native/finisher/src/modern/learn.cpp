@@ -52,15 +52,13 @@ double sub_boost_allowed(const ModernTonal& p) {
 }
 
 constexpr double kMostlyCut = 0.5;           // share of the band the profile removes
-constexpr double kCutAttenuationPow = 0.0630957344480193;  // -12 dB as a power ratio
 
 // Share of the band (log frequency) lying in a region the profile removes:
-// below hpf_hz, above lpf_hz, or in a cut band. Log, because a tone band is
+// below hpf_hz or in a cut band. Log, because a tone band is
 // an octave-wide idea.
 double removed_share(const ModernTonal& p, const LearnTone& t) {
     std::vector<std::pair<double, double>> r;
     if (p.hpf_hz > 0.0) r.push_back({0.0, p.hpf_hz});
-    if (p.lpf_hz > 0.0) r.push_back({p.lpf_hz, 1e12});
     for (const CutBand& c : p.cut)
         if (c.hi_hz > c.lo_hz) r.push_back({c.lo_hz, c.hi_hz});
     std::sort(r.begin(), r.end());
@@ -75,21 +73,16 @@ double removed_share(const ModernTonal& p, const LearnTone& t) {
     return covered / std::log(t.hi_hz / t.lo_hz);
 }
 
-// Power of the profile's own filters (2nd-order Butterworth high-pass; the
-// low-pass edge is taken as the same order) at the band's geometric centre.
-double filter_power(const ModernTonal& p, const LearnTone& t) {
-    const double f = geo_centre(t);
-    double pw = 1.0;
-    if (p.hpf_hz > 0.0) {
-        const double x4 = std::pow(f / p.hpf_hz, 4.0);
-        pw *= x4 / (1.0 + x4);
-    }
-    if (p.lpf_hz > 0.0) pw /= 1.0 + std::pow(f / p.lpf_hz, 4.0);
-    return pw;
-}
-
+// Why only the overlap: the tonal stage's high-pass is a second-order
+// Butterworth (12 dB/oct; tonal_profile.cpp design_tonal), and for it the
+// "more than 12 dB at the band centre" test is implied by the overlap one
+// (that needs hpf > 2 x centre, which already removes the whole band), so it
+// is not coded separately. There is no low-pass in a role's data: `band_hz`
+// is only where the tonal match acts (classic in_limits), not a filter, and
+// Learn's bias is added to the target before that match, so a band outside it
+// has no audible slot effect; that is not treated as a cut here.
 bool inside_profile_cut(const ModernTonal& p, const LearnTone& t) {
-    return removed_share(p, t) >= kMostlyCut || filter_power(p, t) < kCutAttenuationPow;
+    return removed_share(p, t) >= kMostlyCut;
 }
 
 double tone_bias(const ModernTonal& p, const LearnInput& in, std::size_t i) {
