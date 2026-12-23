@@ -9,6 +9,7 @@ namespace sonora::native::bass_mono {
 
 namespace {
 
+constexpr std::uint32_t kClean = 4;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kButterworthQ = 0.7071067811865476;
 // The second section of a third-order Butterworth (s^2 + s + 1).
@@ -22,7 +23,7 @@ void SideCrossover::set_freq(double hz, double sample_rate) noexcept {
     // Prewarped at the corner, so the analog corner lands exactly.
     const double g = std::tan(kPi * f / sample_rate);
     big_g_ = g / (1.0 + g);
-    if (slope_ < 2) return;
+    if (slope_ < 2 || slope_ == kClean) return;
     // Bilinear, prewarped: the digital pair is the analog pair at a warped
     // frequency, so LP + HP keeps its analog all-pass identity exactly.
     const double q = slope_ == 2 ? kButterworth3Q : kButterworthQ;
@@ -59,6 +60,14 @@ void SideCrossover::tick(double x, double& low, double& high) noexcept {
         low = pole_[0].lp(big_g_, lp_s_[0].tick(lp_d_, x));
         const double hb = hp_s_[0].tick(hp_d_, x);
         high = hb - pole_[1].lp(big_g_, hb);
+        break;
+    }
+    case kClean: {
+        // Two cascaded one-poles, high = x - low: the legs sum to exactly 1, so
+        // there is no all-pass phase (ADR-0382 amendment 3).
+        const double a1 = pole_[0].lp(big_g_, x);
+        low = pole_[1].lp(big_g_, a1);
+        high = x - low;
         break;
     }
     default: {

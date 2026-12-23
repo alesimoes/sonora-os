@@ -160,6 +160,7 @@ double analytic(std::uint32_t slope, double wl, double wh, double t) {
     case 0: h = (wl + wh * s) / (1.0 + s); break;
     case 1: h = (1.0 - s) / ((1.0 + s) * (1.0 + s) * (1.0 + s)) * (wl - wh * s * s); break;
     case 2: h = (wl + wh * s * s * s) / ((1.0 + s) * (1.0 + s + s * s)); break;
+    case 4: h = wh + (wl - wh) / ((1.0 + s) * (1.0 + s)); break;  // Clean, amendment 3
     default: h = (wl + wh * s * s * s * s) / ((1.0 + r2 * s + s * s) * (1.0 + r2 * s + s * s)); break;
     }
     return std::abs(h);
@@ -168,7 +169,7 @@ double analytic(std::uint32_t slope, double wl, double wh, double t) {
 // 1: L'+R' == L+R for every setting, through odd-sized blocks.
 void test_mono_fold() {
     const Stereo in = noise(1.5, 0.5f, 7u);
-    for (std::uint32_t slope = 0; slope < 4; ++slope) {
+    for (std::uint32_t slope = 0; slope < 5; ++slope) {
         for (const auto& w : {std::pair<float, float>{0, 100}, {30, 170}, {100, 20}, {0, 0}, {60, 200}}) {
             auto p = make(cfg(120.0f, slope, w.first, w.second));
             const Stereo y = render(*p, in);
@@ -183,7 +184,7 @@ void test_mono_fold() {
 // 2: 100 % / 100 % and bypass copy the input bit for bit.
 void test_transparent() {
     const Stereo in = noise(1.0, 0.8f, 11u);
-    for (std::uint32_t slope = 0; slope < 4; ++slope) {
+    for (std::uint32_t slope = 0; slope < 5; ++slope) {
         auto p = make(cfg(250.0f, slope, 100.0f, 100.0f));
         const Stereo y = render(*p, in);
         CHECK(std::memcmp(y.l.data(), in.l.data(), in.l.size() * sizeof(float)) == 0 &&
@@ -215,7 +216,7 @@ void test_equal_widths() {
         worst = std::max(worst, std::fabs(y.r[i] - (m - 0.5 * s)));
     }
     CHECK(worst <= 2e-7, "6 dB/oct: |S' - 0.5 S| %g", worst);
-    for (std::uint32_t slope = 1; slope < 4; ++slope) {
+    for (std::uint32_t slope = 1; slope < 5; ++slope) {
         for (double t : {0.25, 1.0, 4.0}) {
             const Stereo tone = side_tone(90.0 * t, 0.25f, 1.2);
             auto q = make(cfg(90.0f, slope, 50.0f, 50.0f));
@@ -229,7 +230,7 @@ void test_equal_widths() {
 // 4: the side gain at f0/4, f0 and 4 f0 against the analytic curve, +-0.5 dB.
 void test_transition() {
     const double f0 = 100.0;
-    for (std::uint32_t slope = 0; slope < 4; ++slope) {
+    for (std::uint32_t slope = 0; slope < 5; ++slope) {
         for (const auto& w : {std::pair<double, double>{0.0, 1.0}, {0.5, 1.0}, {0.25, 1.5}, {1.0, 0.3}}) {
             for (double t : {0.25, 1.0, 4.0}) {
                 const Stereo in = side_tone(f0 * t, 0.25f, 1.2);
@@ -278,7 +279,7 @@ void test_monotonic() {
 // sum and notched at the corner (wL 97.5 %, wH 100 %, 24 dB/oct: ~0.6 %).
 void test_close_widths_no_notch() {
     const double f0 = 100.0;
-    for (std::uint32_t slope = 0; slope < 4; ++slope) {
+    for (std::uint32_t slope = 0; slope < 5; ++slope) {
         for (double wl : {90.0, 92.5, 95.0, 96.5, 97.5, 99.0, 99.9}) {
             for (double t : {0.25, 0.7, 1.0, 1.4, 4.0}) {
                 const Stereo in = side_tone(f0 * t, 0.25f, 1.2);
@@ -326,7 +327,7 @@ void test_automation() {
     // Switches 100-300 samples apart (inside one fade) and at the 20 Hz end.
     const std::uint64_t at[] = {10001, 30030, 30130, 30330, 52009, 52100, 70777, 99999, 100100, 120005, 120200};
     std::uint32_t k = 0;
-    for (std::uint64_t f : at) ev.push_back({f, bm::kSlope, static_cast<float>(k++ % 4)});
+    for (std::uint64_t f : at) ev.push_back({f, bm::kSlope, static_cast<float>(k++ % 5)});
     std::sort(ev.begin(), ev.end(), [](const Ev& a, const Ev& b) { return a.frame < b.frame; });
     auto p = make(cfg(20.0f, 1, 0.0f, 100.0f));
     const Stereo y = render(*p, in, ev);
@@ -357,13 +358,13 @@ void test_slope_switch_leak() {
     const std::size_t at = 24000, span = 4800;  // 100 ms
     const Stereo in = side_tone(40.0, 0.25f, 1.5);
     for (float f : {20.0f, 40.0f, 60.0f}) {
-        Stereo steady[4];
-        for (std::uint32_t s = 0; s < 4; ++s) {
+        Stereo steady[5];
+        for (std::uint32_t s = 0; s < 5; ++s) {
             auto p = make(cfg(f, s, 0.0f, 100.0f));
             steady[s] = render(*p, in);
         }
-        for (std::uint32_t from = 0; from < 4; ++from) {
-            for (std::uint32_t to = 0; to < 4; ++to) {
+        for (std::uint32_t from = 0; from < 5; ++from) {
+            for (std::uint32_t to = 0; to < 5; ++to) {
                 if (from == to) continue;
                 auto p = make(cfg(f, from, 0.0f, 100.0f));
                 const Stereo y = render(*p, in, {{at, bm::kSlope, static_cast<float>(to)}});
@@ -386,7 +387,7 @@ void test_slope_switch_leak() {
 // fade) must not drop the weight the old crossover still carried.
 void test_double_switch_no_step() {
     const Stereo in = side_tone(100.0, 0.25f, 2.0);
-    const std::uint32_t pairs[][3] = {{0, 3, 2}, {3, 0, 1}, {1, 2, 0}, {2, 1, 3}};
+    const std::uint32_t pairs[][3] = {{0, 3, 2}, {3, 0, 1}, {1, 2, 0}, {2, 1, 3}, {4, 1, 0}, {2, 4, 3}};
     for (const auto& q : pairs) {
         for (std::uint64_t gap : {40u, 240u, 400u}) {
             auto p = make(cfg(90.0f, q[0], 30.0f, 100.0f));
@@ -430,7 +431,7 @@ void test_no_allocation() {
 void test_mid_untouched() {
     Stereo in = noise(1.0, 0.5f, 9u);
     in.r = in.l;
-    for (std::uint32_t slope = 0; slope < 4; ++slope) {
+    for (std::uint32_t slope = 0; slope < 5; ++slope) {
         auto p = make(cfg(200.0f, slope, 0.0f, 200.0f));
         const Stereo y = render(*p, in);
         double worst = 0.0;

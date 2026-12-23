@@ -12,12 +12,12 @@ namespace {
 
 using namespace bass_mono;
 
-const char* const kSlopes[kSlopeCount] = {"6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct"};
+const char* const kSlopes[kSlopeCount] = {"6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "Clean"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     {"freq", "Mono below", Unit::Hertz, Taper::Log, 20.0f, 500.0f, 90.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
-    {"slope", "Slope", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 1.0f, 0.0f, true, false, false, "%.0f", kSlopes, kSlopeCount},
+    {"slope", "Slope", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 1.0f, 0.0f, true, false, false, "%.0f", kSlopes, kSlopeCount},
     {"width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 200.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
@@ -69,7 +69,7 @@ protected:
 private:
     std::uint32_t wanted_slope() const noexcept {
         const float v = value(kSlope);
-        return v <= 0.0f ? 0u : (v >= 3.0f ? 3u : static_cast<std::uint32_t>(v + 0.5f));
+        return v <= 0.0f ? 0u : (v >= 4.0f ? 4u : static_cast<std::uint32_t>(v + 0.5f));
     }
 
     // Outside playback: the active crossover takes the parameters at once.

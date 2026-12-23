@@ -15,6 +15,10 @@
 //   18         third-order Butterworth: legs in quadrature, LP + HP has
 //              magnitude 1 and +1 at both ends, no inversion, no bump.
 //   24         Linkwitz-Riley fourth order: legs in phase, sum all-pass.
+//   4 (Clean) low = (one-pole at the corner)^2, high = x - low: the legs sum
+//              to exactly 1, so the side keeps the mid's phase (1.3 deg at
+//              4 corners, analytic) at the price of a 6 dB/oct fold, -4.3 dB
+//              at corner/3 (ADR-0382 amendment 3). Slopes 0-3 are unchanged.
 // The 12 and 24 legs are -6 dB at the set frequency, the 6 and 18 legs -3 dB.
 // Topology-preserving one-poles (V. Zavalishin, "The Art of VA Filter
 // Design", 2012) and the SVF the imager uses, so coefficients can move per

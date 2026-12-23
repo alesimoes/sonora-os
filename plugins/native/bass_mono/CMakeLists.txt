@@ -16,6 +16,11 @@ target_link_libraries(test_dsp_bass_mono PRIVATE sonora_native_bass_mono)
 target_compile_options(test_dsp_bass_mono PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_bass_mono COMMAND test_dsp_bass_mono)
 
+# Slope 4 "Clean": phase, leak, no notch, descriptor (ADR-0382 amendment 3).
+add_executable(test_dsp_bass_mono_phase tests/test_bass_mono_phase.cpp)
+target_link_libraries(test_dsp_bass_mono_phase PRIVATE sonora_native_bass_mono)
+add_test(NAME dsp_bass_mono_phase COMMAND test_dsp_bass_mono_phase)
+
 # The public side crossover header the Finisher reuses.
 add_executable(test_dsp_bass_mono_side_crossover tests/test_side_crossover_api.cpp)
 target_link_libraries(test_dsp_bass_mono_side_crossover PRIVATE sonora_native_bass_mono)

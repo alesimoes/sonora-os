@@ -16,7 +16,7 @@ struct Pair {
 };
 
 // Low and high legs of the side crossover at s = j x, as the processor builds
-// them (ADR-0382 section 2). 12: Linkwitz-Riley 2 with the high leg inverted,
+// them (ADR-0382 section 2). Clean: amendment 3. 12: Linkwitz-Riley 2 with the high leg inverted,
 // both legs through a first-order all-pass; 18: third-order Butterworth, no
 // inversion; 24: Linkwitz-Riley 4. The widths sum them, so only their phase
 // relation matters to the magnitude drawn.
@@ -24,6 +24,11 @@ Pair branches(int slope_db, double x) {
     const Cx s(0.0, x);
     const Cx one(1.0, 0.0);
     switch (slope_db) {
+        case kBassMonoClean: {
+            // Two one-poles, high = 1 - low: the legs sum to 1, no all-pass.
+            const Cx low = one / ((one + s) * (one + s));
+            return {low, one - low};
+        }
         case 6: return {one / (one + s), s / (one + s)};
         case 12: {
             const Cx d = (one + s) * (one + s);
@@ -44,7 +49,10 @@ Pair branches(int slope_db, double x) {
 
 }  // namespace
 
-int bass_mono_slope_db(int step) { return 6 * (std::clamp(step, 0, kBassMonoSlopes - 1) + 1); }
+int bass_mono_slope_db(int step) {
+    const int k = std::clamp(step, 0, kBassMonoSlopes - 1);
+    return k == kBassMonoSlopes - 1 ? kBassMonoClean : 6 * (k + 1);
+}
 
 BassMonoSettings bass_mono_from_positions(double freq_pos, int slope_step, double low_pos, double high_pos) {
     BassMonoSettings s;
@@ -64,7 +72,8 @@ double bass_mono_side_percent(const BassMonoSettings& s, double hz) {
 
 double bass_mono_transition_ratio(int slope_db) {
     switch (slope_db) {
-        case 6: return 4.0;
+        case 6:
+        case kBassMonoClean: return 4.0;
         case 12: return 2.5;
         case 18: return 2.0;
         default: return 1.6;
