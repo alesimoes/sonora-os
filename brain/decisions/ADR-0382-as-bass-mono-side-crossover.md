@@ -148,3 +148,20 @@ after the switch the side stays within the sample-wise band of the old and
 the new settled outputs, +-1e-3), `test_double_switch_no_step` (four requests
 within 5-15 ms: third difference below 1e-3, ends at the last request), and
 `test_automation` now carries switches 100-300 samples apart.
+
+## Amendment 3 (2026-12-23): a phase-true slope
+
+The crossover legs of slopes 6-24 sum to an all-pass, so the side S' leads the untouched mid by 56 deg
+at 4 FREQ (12 dB/oct, wL 15 %) and a hard-panned source leaks into the other channel at -6 dB at 400 Hz
+(FREQ 110 Hz), -17 dB at 1.5 kHz. Magnitude is flat; the phase is not, and the ear hears the mids move.
+No causal zero-latency S' = wL L + wH H with a fold steeper than 6 dB/oct keeps the high band in phase
+with the mid: a zero of order m >= 2 at DC leaves H - 1 ~ 1/s at high frequency (a lead of ~1/x rad) which
+only extra lead, never lag, can follow. A mid all-pass (L'+R' = L+R lost) and a linear-phase split
+(latency) were rejected. Decision: slope choice 4, "Clean": low = (one-pole at FREQ)^2, high = S - low,
+S' = wH S + (wL - wH) low. Legs sum to exactly 1: no all-pass, no cancellation, S' in phase with M within
+1.3 deg at 4 FREQ and 0.1 deg at 10 FREQ for every width pair; the magnitude lies between the widths
+except a peak of at most 1.25 dB x (1 - wL/wH) near 1.4 FREQ. The fold is 6 dB/oct below FREQ, so the
+default-style attenuation of slopes 12-24 (-20 dB at FREQ/3) is not offered here. Parameter ids, the
+range's lower bound and slopes 0-3 are unchanged; the `slope` range grows to 0..4 and the default stays 1,
+so saved sessions load and sound as before. L'+R' = L+R, latency 0, 100 %/100 % bit-exact copy hold.
+The Finisher's LR4 use of the kernel keeps the all-pass lead; its fix is a separate item.

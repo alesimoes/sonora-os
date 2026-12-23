@@ -71,7 +71,7 @@ control is dragged / hovered and in the value tooltip; units are printed in the 
 | control | param key (id) | range | default | unit | taper | size px | readout format | colour tokens |
 |---|---|---|---|---|---|---|---|---|
 | MONO BELOW (descriptor name "Mono below") | `freq` (1 kFreq) | 20-500 | 90 | Hz | log (norm = ln(f/20)/ln(25)) | 64 knob in 80 cell, 300 deg sweep (-150..+150) | `%.0f Hz` (>= 100), `%.1f Hz` (< 100) | knob `bm.knob`, pointer `bm.pointer`, scale `bm.legend`/`bm.legend.dim` |
-| SLOPE | `slope` (2 kSlope) | enum 6/12/18/24 | 12 | dB/oct | stepped, 4 detents | 48 knob in 80 cell, detents at -67.5, -22.5, +22.5, +67.5 deg | `%d dB/oct` | same; the active number turns `bm.pointer` |
+| SLOPE | `slope` (2 kSlope) | enum 6/12/18/24/Clean | 12 | dB/oct | stepped, 5 detents | 48 knob in 80 cell, detents at -67.5, -22.5, +22.5, +67.5 deg | `%d dB/oct` | same; the active number turns `bm.pointer` |
 | WIDTH LOW | `width_low` (3 kWidthLow) | 0-100 | 0 | % | linear | 40 knob in 64 cell, 270 deg sweep | `%.0f %%` | same |
 | WIDTH HIGH | `width_high` (4 kWidthHigh) | 0-200 | 100 | % | linear | 40 knob in 64 cell, 270 deg sweep | `%.0f %%` | same |
 | BYPASS | `bypass` (0 kBypass) | off/on | off | - | toggle | 72 x 40 switch + 10 px lamp | `ON` / `BYPASSED` | lamp `bm.pointer` (lit when processing active), `bm.pointer.off` when bypassed |
@@ -85,7 +85,7 @@ Scales printed round the knobs (legend 9 px, tick 1 px; every label is the numbe
 only, unit is in the readout and in the legend under the knob):
 
 - FREQ: 20, 50, 100, 200, 500 at their log positions.
-- SLOPE: 6, 12, 18, 24 at the detents.
+- SLOPE: 6, 12, 18, 24, CLEAN at the detents. Clean (ADR-0382 amendment 3) folds at 6 dB/oct but keeps the side in phase with the mid; 6-24 fold deeper but the side leads the mid above the corner (up to 56 deg at 12 dB/oct).
 - WIDTH LOW: 0, 50, 100. WIDTH HIGH: 0, 50, 100, 150, 200 (same marks as the Imager).
 
 Legends under knobs (11 px, cream, caps), as built: MONO BELOW, dB/OCT (the slope

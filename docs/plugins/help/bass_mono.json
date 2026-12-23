@@ -14,7 +14,7 @@
   ],
   "how_to": [
     "Set Mono Below to where the low end should be centred, around 90 Hz for guitars.",
-    "Choose Slope: 6 dB/oct is the most gradual, 24 dB/oct the steepest.",
+    "Choose Slope: 6 dB/oct is the most gradual of the steep family, 24 dB/oct the steepest; pick Clean when the mids of hard-panned guitars must not move.",
     "Leave Width Low at 0 % for fully mono lows, or raise it to keep some side.",
     "Set Width High above 100 % to widen what is left; 100 % leaves the top unchanged.",
     "Read the curve window: it shows the width against frequency for these settings."
@@ -31,9 +31,9 @@
     {
       "key": "slope",
       "label": "Slope",
-      "range": "6, 12, 18, 24 dB/oct",
+      "range": "6, 12, 18, 24 dB/oct, Clean",
       "default": "12 dB/oct",
-      "what": "How steeply the width changes around Mono Below.",
+      "what": "How steeply the width changes around Mono Below. 6 to 24 dB/oct fold the low end deeply, but above Mono Below the side leads the centre by up to about 56 degrees (12 dB/oct), so a hard-panned guitar leaks into the other channel and its mids move. Clean folds gently (6 dB/oct) and keeps the side in phase with the centre.",
       "tips": ""
     },
     {
@@ -60,7 +60,7 @@
     },
     {
       "topic": "Phase",
-      "text": "Only the side signal sees the crossover's phase shift (an all-pass at 12 and 24 dB/oct), and the crossover is always in the path, so a nearly equal pair of widths never notches: the side stays between the two widths at every frequency. At exactly 100 % and 100 % the signal is copied unchanged."
+      "text": "Only the side signal sees the crossover's phase shift (an all-pass at 12 and 24 dB/oct), and the crossover is always in the path, so a nearly equal pair of widths never notches: the side stays between the two widths at every frequency. At exactly 100 % and 100 % the signal is copied unchanged. Slope Clean has no all-pass at all: its legs sum to exactly one, so the side stays in phase with the centre within 1.3 degrees at four times Mono Below."
     },
     {
       "topic": "Latency",

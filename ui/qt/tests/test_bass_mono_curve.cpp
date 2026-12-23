@@ -4,6 +4,7 @@
 // plan (section 5) at FREQ/4, FREQ and 4 FREQ for every slope, the flat case,
 // and the mapping from the parameters' positions. No Qt.
 #include <cmath>
+#include <complex>
 #include <cstdio>
 
 #include "bass_mono_curve.h"
@@ -98,6 +99,22 @@ static void closed_forms() {
     }
 }
 
+// Clean (ADR-0382 amendment 3): |wH + (wL - wH) / (1 + jx)^2| at ten points,
+// and between the widths within the 1.25 dB peak the amendment states.
+static void clean_law() {
+    using Cx = std::complex<double>;
+    const BassMonoSettings s{100.0, kBassMonoClean, 15.0, 100.0};
+    for (double x : {0.05, 0.1, 0.25, 0.5, 0.8, 1.0, 1.4, 2.0, 4.0, 10.0}) {
+        const Cx one(1.0, 0.0), d = one + Cx(0.0, x);
+        const double want = std::abs(1.0 + (0.15 - 1.0) / (d * d)) * 100.0;
+        CHECK(near(bass_mono_side_percent(s, 100.0 * x), want, 1e-9));
+        const double g = bass_mono_side_percent(s, 100.0 * x);
+        CHECK(g >= 15.0 - 1e-9 && g <= 100.0 * std::pow(10.0, 1.25 / 20.0) + 1e-9);
+    }
+    // wL = 0 at the corner: |1 - 1/(1+j)^2| = |1 + 0.5j|.
+    CHECK(near(bass_mono_side_percent({100.0, kBassMonoClean, 0.0, 100.0}, 100.0), 100.0 * std::sqrt(1.25), 1e-9));
+}
+
 static void positions() {
     BassMonoSettings s = bass_mono_from_positions(0.0, 0, 0.0, 0.0);
     CHECK(near(s.mono_below_hz, 20.0) && s.slope_db == 6 && near(s.width_low_pct, 0.0) && near(s.width_high_pct, 0.0));
@@ -106,7 +123,7 @@ static void positions() {
     // The descriptor's default 90 Hz sits at ln(4.5)/ln(25) of the knob.
     s = bass_mono_from_positions(std::log(4.5) / std::log(25.0), 1, 0.0, 0.5);
     CHECK(near(s.mono_below_hz, 90.0, 1e-9) && s.slope_db == 12 && near(s.width_high_pct, 100.0));
-    CHECK(bass_mono_slope_db(-3) == 6 && bass_mono_slope_db(9) == 24);
+    CHECK(bass_mono_slope_db(-3) == 6 && bass_mono_slope_db(9) == kBassMonoClean && bass_mono_slope_db(3) == 24);
     // Out-of-range positions clamp, never extrapolate.
     s = bass_mono_from_positions(2.0, 1, -1.0, 3.0);
     CHECK(near(s.mono_below_hz, 500.0) && near(s.width_low_pct, 0.0) && near(s.width_high_pct, 200.0));
@@ -115,6 +132,7 @@ static void positions() {
 static void words() {
     CHECK(bass_mono_transition_ratio(6) == 4.0 && bass_mono_transition_ratio(12) == 2.5);
     CHECK(bass_mono_transition_ratio(18) == 2.0 && bass_mono_transition_ratio(24) == 1.6);
+    CHECK(bass_mono_transition_ratio(kBassMonoClean) == 4.0);
     CHECK(bass_mono_hz_text(90.0) == "90.0 Hz");
     CHECK(bass_mono_hz_text(120.0) == "120 Hz");
     CHECK(bass_mono_hz_text(1200.0) == "1.2 kHz");
@@ -125,6 +143,7 @@ int main() {
     away_from_the_crossover();
     both_widths_mix();
     closed_forms();
+    clean_law();
     positions();
     words();
     return failures == 0 ? 0 : 1;

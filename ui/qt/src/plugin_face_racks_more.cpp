@@ -71,7 +71,7 @@ std::vector<FaceRack> more_racks() {
         {"bass_mono", "AS Bass Mono", "AS Bass Mono", "BASS MONO", 0xff34373a, 0xff232527, 0xffefe4c2, "brushed", 2,
          "pointer", false,
          {big("freq", "MONO BELOW", {"20", "50", "100", "200", "500"}),
-          wheel("slope", "dB/OCT", {"6", "12", "18", "24"}),
+          wheel("slope", "dB/OCT", {"6", "12", "18", "24", "CLEAN"}),
           small("width_low", "WIDTH LOW"), small("width_high", "WIDTH HIGH")},
          "", "", "bass_mono"},
         // A utility strip: plain grey, gain and balance, switches for the rest.

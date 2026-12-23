@@ -23,12 +23,12 @@ namespace bass_mono {
 enum : std::uint32_t {
     kBypass = 0,
     kFreq,       // "Mono below", 20-500 Hz, log
-    kSlope,      // choice: 6 / 12 / 18 / 24 dB per octave
+    kSlope,      // choice: 6 / 12 / 18 / 24 dB per octave, 4 = Clean (phase-true)
     kWidthLow,   // % of the side kept below the frequency
     kWidthHigh,  // % of the side kept above it
     kParamCount,
 };
-enum : std::uint32_t { kSlope6 = 0, kSlope12, kSlope18, kSlope24, kSlopeCount };
+enum : std::uint32_t { kSlope6 = 0, kSlope12, kSlope18, kSlope24, kSlopeClean, kSlopeCount };
 }  // namespace bass_mono
 
 }  // namespace sonora::native

@@ -47,7 +47,7 @@ int main() {
     x.set_slope(4);
     check(x.slope() == 4, "set_slope is read back");
 
-    for (std::uint32_t slope = 1; slope <= 4; ++slope)
+    for (std::uint32_t slope = 0; slope <= 4; ++slope)
         for (const double hz : {60.0, 300.0, 2000.0}) {
             const double g = sum_gain(slope, hz, 48000.0);
             check(std::fabs(g - 1.0) < 0.01, "legs sum to unity magnitude");
