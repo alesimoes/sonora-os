@@ -12,6 +12,7 @@
 
 #include "bridge/agent_session.h"
 #include "ssp/about_provider.h"
+#include "ssp/latency_provider.h"
 #include "ssp/read_provider.h"
 #include "ssp/refx_process.h"
 #include "ssp/refx_provider.h"
@@ -51,6 +52,7 @@ private:
     ssp::WriteAutoProvider auto_tools_;
     ssp::SessionWriteProvider write_session_tools_;
     ssp::RenderProvider render_tools_;
+    ssp::LatencyProvider latency_tools_;
     ssp::WriteTrackProvider track_tools_;
     ssp::MediaProvider media_tools_;
     ssp::ProcessRefxAnalyzer refx_analyzer_;

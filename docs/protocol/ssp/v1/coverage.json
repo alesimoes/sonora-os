@@ -921,6 +921,11 @@
       "tool": "latency.measure"
     },
     {
+      "id": "latency.report",
+      "source": "command",
+      "tool": "latency.report"
+    },
+    {
       "id": "latency.set",
       "source": "command",
       "tool": "latency.set"

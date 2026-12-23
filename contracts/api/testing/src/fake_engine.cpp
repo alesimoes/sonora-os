@@ -474,7 +474,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.toggle_play", "transport.toggle_record", "transport.toggle_click",
         "transport.playback_start", "transport.playback_stop",
         "transport.toggle_count_off", "session.place_recovered", "session.leave_recovered",
-        "transport.toggle_loop", "latency.measure", "latency.cancel", "latency.set",
+        "transport.toggle_loop", "latency.measure", "latency.cancel", "latency.set", "latency.report",
         "transport.toggle_loop_record", "transport.toggle_cycle",
         "transport.cycle_selection", "transport.punch_selection", "transport.clear_punch",
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",

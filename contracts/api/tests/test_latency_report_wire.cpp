@@ -4,7 +4,7 @@
 // fake state block published with known numbers comes back in the report
 // as those numbers, a short track carries the header's shortfall, and the
 // report's JSON, the schema's examples and the request are checked against
-// docs/protocol/ssp/v1/proposed.
+// docs/protocol/ssp/v1.
 #include <algorithm>
 #include <cstdio>
 #include <filesystem>
@@ -72,7 +72,7 @@ bool valid(const Value& s, const Value& v) {
     static const char* const kKnown[] = {"$schema", "$id", "title", "description", "type",
                                          "properties", "required", "additionalProperties",
                                          "enum", "minimum", "maximum", "maxLength", "items",
-                                         "maxItems", "x-ssp-kind", "x-ssp-status", "annotations"};
+                                         "maxItems", "x-ssp-kind", "x-ssp-runs", "x-ssp-status", "annotations"};
     for (const auto& kv : s.members()) {
         if (std::none_of(std::begin(kKnown), std::end(kKnown),
                          [&](const char* k) { return kv.first == k; })) {
@@ -187,7 +187,7 @@ void numbers_come_back() {
 
 void json_matches_schema(const fs::path& dir) {
     Value schema, doc;
-    CHECK(load(dir / "latency.report.result.schema.json", schema));
+    CHECK(load(dir / "resource.latency_report.schema.json", schema));
     const std::string text = latency_report_json(known_report());
     CHECK(parse_text(text, doc));
     CHECK(valid(schema, doc));
@@ -204,7 +204,7 @@ void json_matches_schema(const fs::path& dir) {
 }
 
 void examples(const fs::path& dir) {
-    for (const char* stem : {"latency.report", "latency.report.result"}) {
+    for (const char* stem : {"latency.report", "resource.latency_report"}) {
         Value schema, good, bad;
         CHECK(load(dir / (std::string(stem) + ".schema.json"), schema));
         CHECK(load(dir / "examples" / (std::string(stem) + ".valid.json"), good));
@@ -215,14 +215,14 @@ void examples(const fs::path& dir) {
     Value request;
     CHECK(load(dir / "latency.report.schema.json", request));
     const Value* kind = request.find("x-ssp-kind");
-    CHECK(kind && kind->text() == "read");
+    CHECK(kind && kind->text() == "action");
 }
 
 }  // namespace
 
 int main(int argc, char** argv) {
     if (argc != 2) {
-        std::fprintf(stderr, "usage: test_api_latency_report <docs/protocol/ssp/v1/proposed>\n");
+        std::fprintf(stderr, "usage: test_api_latency_report <docs/protocol/ssp/v1>\n");
         return 2;
     }
     const fs::path dir = argv[1];

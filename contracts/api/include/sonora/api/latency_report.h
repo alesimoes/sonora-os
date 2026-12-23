@@ -10,10 +10,12 @@
 // state block carries only indices, so the caller pairs each index with its
 // identity (LatencyStripIdentity) from the document it read.
 //
-// The answer's JSON is docs/protocol/ssp/v1/proposed/latency.report.result.schema.json;
-// the request takes no argument (proposed/latency.report.schema.json).
+// The answer's JSON is docs/protocol/ssp/v1/resource.latency_report.schema.json;
+// the request takes no argument (latency.report.schema.json). Served as the
+// engine command "latency.report" (engine/control/src/latency_report_command.cpp).
 #pragma once
 
+#include <array>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -48,7 +50,8 @@ struct LatencyStrip {
     std::string name;
     // How early this strip reaches the bus because compensation fell short.
     // The block flags a short track and publishes one header shortfall, so a
-    // short track reports that (an upper bound) and every other strip 0.
+    // short TRACK reports that (an upper bound). A bus or the Master reports
+    // 0, which means unknown there, never "no shortfall".
     uint32_t shortfall_frames = 0;
     std::vector<LatencyInsert> inserts;   // present slots only, slot order
 };

@@ -8,7 +8,7 @@ add_library(sonora_agent_tools_core STATIC
     mcp/json_line.cpp mcp/line_reader.cpp mcp/server.cpp mcp/jsonl.cpp
     ssp/schema.cpp ssp/registry.cpp ssp/schema_catalog.cpp ssp/session_provider.cpp
     ssp/read_common.cpp ssp/read_strips.cpp ssp/read_views_session.cpp ssp/read_views_mix.cpp
-    ssp/read_views_time.cpp ssp/read_provider.cpp
+    ssp/read_views_time.cpp ssp/read_provider.cpp ssp/latency_provider.cpp
     ssp/write_transport.cpp ssp/command_target.cpp ssp/write_mix_ops.cpp ssp/write_mix_inserts.cpp
     ssp/write_mix_insert_add.cpp ssp/write_media.cpp ssp/ui_provider.cpp
     ssp/track_plan.cpp ssp/structure_plan.cpp ssp/write_track_provider.cpp
@@ -112,6 +112,14 @@ add_executable(agent_render_tools_test tests/test_render_tools.cpp)
 target_link_libraries(agent_render_tools_test PRIVATE sonora_agent_tools_write sonora_api_fake)
 target_compile_definitions(agent_render_tools_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
 add_test(NAME agent_render_tools COMMAND agent_render_tools_test)
+
+# latency.report (plan engine.bounce_realtime_lead B2): the tool maps to the
+# engine's command and answers the parsed report.
+add_executable(agent_latency_tools_test tests/test_latency_tools.cpp)
+target_link_libraries(agent_latency_tools_test PRIVATE sonora_agent_tools_core sonora_api_fake
+                      sonora_model)
+target_compile_definitions(agent_latency_tools_test PRIVATE SSP_SCHEMA_DIR="${_ssp_dir}")
+add_test(NAME agent_latency_tools COMMAND agent_latency_tools_test)
 
 # The control-socket client against a listener in the test: hello, version
 # gate, request and reply by sequence.

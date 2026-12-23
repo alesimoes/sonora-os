@@ -870,6 +870,10 @@ private:
     // registry, whose Ok carries no message.
     void install_about_command();
     bool take_about(ClientId from, const api::CommandRequest& r);
+    // latency.report (latency_report_command.cpp, protocol 129): a read of
+    // the published state block, answered before the registry too.
+    void install_latency_report_command();
+    bool take_latency_report(ClientId from, const api::CommandRequest& r);
     // Remove Unused Audio and the session trash (ADR-0358,
     // engine_control_server_media.cpp), answered before the registry too.
     void install_unused_media_commands();

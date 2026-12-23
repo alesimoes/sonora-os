@@ -69,6 +69,7 @@ inline constexpr Alias kCommandAliases[] = {
     {"agent.read", "session.read"},
     {"agent.measure", "measure.render"},
     {"mix.render_subset", "render.subset"},
+    {"latency.report", "latency.report"},   // a read answering the report, LatencyProvider
     {"mix.plan.propose", "plan.propose"},
     // Slice T3a: typed transport tools (x-ssp-kind "transport"), whose
     // fields the server turns into the argument text and checks first.
@@ -237,7 +238,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "edit.cursor_next_clip_boundary", "edit.cursor_prev_clip_boundary", "comp.toggle_lanes",
     "comp.toggle_quick_swipe", "comp.copy_to_main", "comp.new", "session.place_recovered",
     "session.leave_recovered", "session.consolidate", "session.consolidate_cancel",
-    "latency.measure", "latency.cancel", "latency.set", "sync.ltc.set", "plugin.rescan",
+    "latency.measure", "latency.cancel", "latency.set", "latency.report", "sync.ltc.set", "plugin.rescan",
     "plugin.block", "plugin.unblock", "plugin.editor.open", "plugin.editor.close",
     "audio.device.list", "audio.device.select", "devices.list", "devices.set_master",
     "devices.measure_latency", "loop.preview.start", "loop.preview.stop", "engine.rate.switch",

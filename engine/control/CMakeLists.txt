@@ -99,6 +99,7 @@ add_library(sonora_control STATIC
   src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
   src/about_command.cpp
+  src/latency_report_command.cpp
   src/stereo_commands.cpp
   src/plugin_graph_commands.cpp
   src/plugin_retry_command.cpp
@@ -237,6 +238,11 @@ add_test(NAME loop_preview COMMAND test_loop_preview)
 add_executable(test_about_command tests/test_about_command.cpp)
 target_link_libraries(test_about_command PRIVATE sonora_control sonora_version Threads::Threads)
 add_test(NAME about_command COMMAND test_about_command)
+
+# latency.report on the control server (protocol 129).
+add_executable(test_latency_report_command tests/test_latency_report_command.cpp)
+target_link_libraries(test_latency_report_command PRIVATE sonora_control sonora_json Threads::Threads)
+add_test(NAME latency_report_command COMMAND test_latency_report_command)
 
 # mix.render_subset on the control server (plan finisher.role_rack G1).
 add_executable(test_subset_render_command tests/test_subset_render_command.cpp)
