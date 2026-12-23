@@ -132,9 +132,25 @@ void names_strips_by_document_id() {
     CHECK(who[2].kind == api::LatencyStripKind::Master && who[2].id == "master");
 }
 
+// A block nothing was published into reads as one stale frame of zeros; the
+// report must refuse it, not answer a plan with no latency.
+void refuses_a_block_nothing_was_published_into() {
+    std::string json, why;
+    const std::vector<api::LatencyStripIdentity> none;
+    CHECK(!build_latency_report(nullptr, 0, 48000, none, json, why) && !why.empty());
+    api::StateBlockMemory memory(2, 0);
+    api::StateWriter writer;
+    CHECK(writer.init(memory.data(), memory.bytes(), 2, 2, 10'000'000, 0));
+    json.clear();
+    why.clear();
+    CHECK(!build_latency_report(memory.data(), memory.bytes(), 48000, none, json, why));
+    CHECK(why == "the engine state is not published yet" && json.empty());
+}
+
 }  // namespace
 
 int main() {
+    refuses_a_block_nothing_was_published_into();
     answers_with_the_published_numbers();
     names_strips_by_document_id();
     if (failures == 0) std::printf("latency_report_command: all passed\n");

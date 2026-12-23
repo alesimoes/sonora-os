@@ -68,11 +68,11 @@ std::string report_text() {
     return api::latency_report_json(r);
 }
 
-FakeAgentSession::Config config(bool full) {
+FakeAgentSession::Config config(bool full, bool scripted) {
     FakeAgentSession::Config c;
     c.token = kToken;
     c.full_allowed = full;
-    c.commands["latency.report"] = report_text();
+    if (scripted) c.commands["latency.report"] = report_text();
     return c;
 }
 
@@ -90,7 +90,7 @@ struct Rig {
     std::unique_ptr<ssp::Registry> registry;
     std::unique_ptr<mcp::Server> server;
 
-    explicit Rig(bool full = true) : fake(live, config(full)), session(link, kToken, full, policy) {
+    explicit Rig(bool full = true, bool scripted = true) : fake(live, config(full, scripted)), session(link, kToken, full, policy) {
         std::string why;
         if (!catalog.load(SSP_SCHEMA_DIR, why)) std::fprintf(stderr, "schemas: %s\n", why.c_str());
         session_tools = std::make_unique<ssp::SessionProvider>(catalog, session, api::AgentMode::Auto);
@@ -170,6 +170,16 @@ int test_careful_runs_nothing() {
     return 0;
 }
 
+// The engine failing the command (no state published yet) is an error to the
+// caller, never a report of zeros.
+int test_engine_refusal_is_an_error() {
+    Rig rig(true, false);
+    CHECK(ok(rig.call("agent.begin", R"({"intent":"read latency","job":"general"})")));
+    const Value r = rig.call("latency.report", "{}");
+    CHECK(!ok(r) && r.find("data") == nullptr);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -178,6 +188,7 @@ int main() {
     failed += test_full_answers_the_numbers();
     failed += test_reply_that_is_not_a_report();
     failed += test_careful_runs_nothing();
+    failed += test_engine_refusal_is_an_error();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

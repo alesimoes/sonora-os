@@ -19,8 +19,7 @@ session`) and costs one engine request. Server code: `tools/agent/ssp/read_*`.
 | `automation.read` | | one strip's lanes and their first points |
 | `transport.read` | `ssp://transport` | saved loop, punch, rolls, count-off, record modes |
 | `timeline.read` | `ssp://timeline` | tempo map and markers |
-
-| `latency.report` | | the playing plan's delay compensation and shortfall, the Master's latency and each present insert's latency per strip |
+| `latency.report` | none | the playing plan's delay compensation and shortfall, the Master's latency and each present insert's latency per strip |
 
 `latency.report` is the one read that is not a view of the session document:
 the numbers are the engine's published state block (the ones the interface
@@ -35,7 +34,7 @@ every track is delayed by to line up with the slowest; a track's
 short. `shortfall_frames` is reported for tracks only (it is the header's
 `compensation_shortfall_frames`, an upper bound): on a bus or the Master 0
 means unknown, not "no shortfall". The report describes the plan that is
-playing, so an edit not yet republished is not in it.
+playing, so an edit not yet republished is not in it. Refused while recording (every agent.command is), and refused with `latency.report: the engine state is not published yet` before the engine has published its state, never answered with zeros.
 
 All carry `readOnlyHint: true`. The agent job's staged diff is `agent.diff`
 (session provider), not repeated here.

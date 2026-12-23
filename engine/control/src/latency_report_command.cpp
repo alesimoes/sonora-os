@@ -54,6 +54,25 @@ std::vector<api::LatencyStripIdentity> latency_identities(const model::Snapshot&
     return out;
 }
 
+bool build_latency_report(const void* block, std::size_t bytes, uint32_t sample_rate,
+                          const std::vector<api::LatencyStripIdentity>& who, std::string& json,
+                          std::string& why) {
+    api::StateView view;
+    if (block == nullptr || !view.attach(block, bytes, why)) {
+        why = "no state block to read";
+        return false;
+    }
+    api::StateFrame frame;
+    view.frame(frame);
+    // A stale frame is all zeros: it must not pass for a plan without latency.
+    if (frame.transport.stale) {
+        why = "the engine state is not published yet";
+        return false;
+    }
+    json = api::latency_report_json(api::make_latency_report(frame, sample_rate, who));
+    return true;
+}
+
 void EngineControlServer::install_latency_report_command() {
     // In the registry only so Hello lists it; take_latency_report() answers.
     registry_.install("latency.report",
@@ -69,17 +88,13 @@ bool EngineControlServer::take_latency_report(ClientId from, const api::CommandR
         reply(from, r.seq, DispatchResult::Failed, "latency.report takes no argument");
         return true;
     }
-    api::StateView view;
-    std::string why;
-    if (block_ == nullptr || !view.attach(block_, block_bytes_, why)) {
-        reply(from, r.seq, DispatchResult::Failed, "latency.report: no state block to read");
+    std::string json, why;
+    if (!build_latency_report(block_, block_bytes_, session_.config().sample_rate,
+                              latency_identities(document_->current()), json, why)) {
+        reply(from, r.seq, DispatchResult::Failed, "latency.report: " + why);
         return true;
     }
-    api::StateFrame frame;
-    view.frame(frame);
-    const api::LatencyReport report = api::make_latency_report(
-        frame, session_.config().sample_rate, latency_identities(document_->current()));
-    reply(from, r.seq, DispatchResult::Ok, api::latency_report_json(report));
+    reply(from, r.seq, DispatchResult::Ok, json);
     return true;
 }
 
