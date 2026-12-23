@@ -358,7 +358,7 @@ void test_slope_switch_leak() {
     const std::size_t at = 24000, span = 4800;  // 100 ms
     const Stereo in = side_tone(40.0, 0.25f, 1.5);
     for (float f : {20.0f, 40.0f, 60.0f}) {
-        Stereo steady[4];
+        Stereo steady[5];
         for (std::uint32_t s = 0; s < 5; ++s) {
             auto p = make(cfg(f, s, 0.0f, 100.0f));
             steady[s] = render(*p, in);
