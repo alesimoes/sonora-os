@@ -64,8 +64,9 @@ bool build_latency_report(const void* block, std::size_t bytes, uint32_t sample_
     }
     api::StateFrame frame;
     view.frame(frame);
-    // A stale frame is all zeros: it must not pass for a plan without latency.
-    if (frame.transport.stale) {
+    // A stale frame, and a block never published into (heartbeat 0), are all
+    // zeros: neither may pass for a plan without latency.
+    if (frame.transport.stale || frame.transport.heartbeat == 0) {
         why = "the engine state is not published yet";
         return false;
     }
