@@ -1,0 +1,56 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Hand-over of a Match target from a control thread to the audio thread, the
+// same seqlock over lock-free atomic doubles as target_slot.h but sized for
+// the match grid (up to kMatchMaxGridPoints points, db and weight). The
+// writer never waits for the audio thread, the reader never waits for the
+// writer (a torn read is reported and retried next block), neither allocates
+// in the read. A file that cannot be read or parsed changes nothing.
+#pragma once
+
+#include <array>
+#include <atomic>
+#include <cstdint>
+#include <mutex>
+#include <string>
+#include <vector>
+
+#include "sonora/rt.h"
+#include "sonora/tonaltrim/match_geometry.h"
+
+namespace sonora::tonaltrim {
+
+class MatchTargetSlot {
+public:
+    static_assert(std::atomic<double>::is_always_lock_free, "the audio thread must never take a lock to read a target");
+
+    // A grid of a few thousand points at 20 bytes each: the file is capped so
+    // a recording picked by mistake is never slurped into memory.
+    static constexpr std::size_t kMaxFileBytes = 2 * 1024 * 1024;
+
+    // Control thread, once, before any load: the grid the files are resampled to.
+    void set_grid(const std::vector<double>& grid_hz);
+
+    // Control threads. An empty path clears the target (no target: 0 dB).
+    bool load(const std::string& path, std::string& error);
+    std::string path() const;
+
+    // Audio thread. Changes after every publish; 0 until the first.
+    std::uint32_t generation() const noexcept SONORA_RT { return seq_.load(std::memory_order_acquire) >> 1; }
+    // Audio thread. True with the first `count` values copied; `present` says
+    // whether a target is set. False when a load was publishing right then.
+    bool read(double* db, double* weight, std::uint32_t count, bool& present) const noexcept SONORA_RT;
+
+private:
+    void publish(const double* db, const double* weight, bool present) noexcept;
+
+    mutable std::mutex mutex_;  // control threads only
+    std::string path_;
+    std::vector<double> grid_hz_;
+    std::atomic<std::uint32_t> seq_{0};
+    std::atomic<bool> present_{false};
+    std::array<std::atomic<double>, kMatchMaxGridPoints> db_{};
+    std::array<std::atomic<double>, kMatchMaxGridPoints> weight_{};
+};
+
+}  // namespace sonora::tonaltrim

@@ -18,6 +18,19 @@
 // dry one's, by the ratio of their 3 s mean powers, so that the louder of
 // the two does not win the comparison; it only ever acts on the wet path.
 //
+// Match mode (plan tonaltrim.match_mode). `mode` = Match swaps the adaptive
+// correctors for a static timbre match: the long-term spectrum is steered to
+// the File target point by point (about 600 points over 80 Hz .. 6 kHz at
+// 1/96 octave, smoothing max(1/48 octave, 10 Hz)) at equal loudness, by one
+// fixed linear-phase FIR of 8192 taps or more (sonora/tonaltrim/match_engine.h).
+// The latency becomes taps / 2 (4096 samples at 44.1 and 48 kHz), declared
+// exactly like the adaptive mode's, at the next prepare() (`mode` is a
+// reconfiguring parameter). `depth` scales the correction, `match_range` caps
+// any point (0.5 .. 12 dB), `match_average` is the average's time constant.
+// The same "target" file slot feeds both modes; Match also reads the optional
+// per-point "weight" array and files of up to 16384 points. Adaptive mode, its
+// parameters and its output are untouched.
+//
 // Target. `target` picks the shape the correctors steer to: Neutral (pink
 // noise), two factory tilts, or File, the shape in the "target" file slot
 // (JSON, sonora/tonaltrim/target.h; the Master Assistant and a reference
@@ -48,6 +61,10 @@ enum : std::uint32_t {
     kStereo,  // choice: linked, mid/side
     kMatch,   // toggle: level-matched A/B
     kTarget,  // choice: Neutral, Warm, Open, File (the "target" file slot)
+    // Appended for the Match mode (plan tonaltrim.match_mode); ids never move.
+    kMode,          // choice: Adaptive (all of the above), Match; read at prepare()
+    kMatchRange,    // dB: Match mode, the ceiling of any point's correction
+    kMatchAverage,  // seconds: Match mode, the long-term average's time constant
     kParamCount,
 };
 }  // namespace tonaltrim_params

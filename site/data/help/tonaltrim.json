@@ -90,6 +90,30 @@
       "default": "16 kHz",
       "what": "Bands above this frequency are left alone.",
       "tips": ""
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "Adaptive, Match",
+      "default": "Adaptive",
+      "what": "Adaptive is the +/-3 dB tonal trim. Match steers the track's long-term spectrum to the target point by point, at equal loudness, with one fixed linear-phase filter (about 600 points over 80 Hz to 6 kHz, 8192 taps, 85 ms of declared latency at 48 kHz). Applied when the plugin is prepared.",
+      "tips": "Load a target made from reference recordings; the optional weight array in the file tells Match which points to trust."
+    },
+    {
+      "key": "match_range",
+      "label": "Match range",
+      "range": "0.5 to 12 dB",
+      "default": "6 dB",
+      "what": "Match mode only: the most any single point is moved.",
+      "tips": ""
+    },
+    {
+      "key": "match_average",
+      "label": "Match average",
+      "range": "1 s to 10 min",
+      "default": "30 s",
+      "what": "Match mode only: the time constant of the long-term average the match is computed from; the filter freezes on silence.",
+      "tips": ""
     }
   ],
   "technical": [
@@ -112,6 +136,10 @@
     {
       "topic": "Channels",
       "text": "Stereo."
+    },
+    {
+      "topic": "Match mode",
+      "text": "Per point: gain = clamp((target - measured) x weight x depth, +/- range) on a 1/96 octave grid, measured over max(1/48 octave, 10 Hz), level matched over the band, fading to 0 dB beyond the band edges; the FIR is redesigned every couple of seconds and crossfaded."
     }
   ],
   "circuit": "circuits/tonaltrim.svg",

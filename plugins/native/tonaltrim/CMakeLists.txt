@@ -10,7 +10,9 @@ add_library(sonora_native_tonaltrim_core STATIC
   src/decider.cpp
   src/fir_applier.cpp
   src/fir_low_guard.cpp
-  src/core.cpp)
+  src/core.cpp
+  src/match_geometry.cpp
+  src/match_engine.cpp)
 target_include_directories(sonora_native_tonaltrim_core PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim_core PUBLIC sonora_dsp)
 
@@ -32,7 +34,8 @@ add_test(NAME native_tonaltrim_bench_smoke COMMAND bench_native_tonaltrim --smok
 # reference spectrum, factory tilts) and the file slot's hand-over to the
 # audio thread (target_slot). Offline code, kept apart from the audio-thread
 # core; the processor copies the finished 24 values into Params.
-add_library(sonora_native_tonaltrim_target STATIC src/target.cpp src/target_slot.cpp)
+add_library(sonora_native_tonaltrim_target STATIC src/target.cpp src/target_slot.cpp src/match_target.cpp
+  src/match_target_slot.cpp)
 target_include_directories(sonora_native_tonaltrim_target PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim_target PUBLIC sonora_native_tonaltrim_core sonora_json)
 
@@ -67,3 +70,14 @@ add_test(NAME native_tonaltrim_wire COMMAND test_native_tonaltrim_wire)
 add_executable(test_native_tonaltrim_ui tests/test_ui.cpp)
 target_link_libraries(test_native_tonaltrim_ui PRIVATE sonora_native_tonaltrim sonora_json)
 add_test(NAME native_tonaltrim_ui COMMAND test_native_tonaltrim_ui)
+
+# Match mode (plan tonaltrim.match_mode): the engine without the host (static
+# match, notes not copied, exact latency, silence, block independence), the
+# target file with weights, and the mode wired into the processor.
+foreach(_t match_engine match_target match_wire)
+  add_executable(test_native_tonaltrim_${_t} tests/test_${_t}.cpp)
+  add_test(NAME native_tonaltrim_${_t} COMMAND test_native_tonaltrim_${_t})
+endforeach()
+target_link_libraries(test_native_tonaltrim_match_engine PRIVATE sonora_native_tonaltrim_core)
+target_link_libraries(test_native_tonaltrim_match_target PRIVATE sonora_native_tonaltrim_target)
+target_link_libraries(test_native_tonaltrim_match_wire PRIVATE sonora_native_tonaltrim sonora_json)

@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
+#include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdint>
+#include <mutex>
 #include <string>
+#include <vector>
 
 #include "sonora/native/processor_base.h"
 #include "sonora/native/tonaltrim.h"
@@ -10,6 +14,8 @@
 #include "sonora/dsp/smoothing.h"
 #include "sonora/tonaltrim/core.h"
 #include "sonora/tonaltrim/level_match.h"
+#include "sonora/tonaltrim/match_engine.h"
+#include "sonora/tonaltrim/match_target_slot.h"
 #include "sonora/tonaltrim/target.h"
 #include "sonora/tonaltrim/target_slot.h"
 
@@ -22,6 +28,7 @@ using namespace tonaltrim_params;
 const char* const kStereoChoices[] = {"Linked", "Mid/Side"};
 const char* const kTargetChoices[] = {"Neutral", "Warm", "Open", "File"};
 enum TargetChoice : int { kNeutral = 0, kWarm, kOpen, kFile };
+const char* const kModeChoices[] = {"Adaptive", "Match"};
 
 // A change of target is a morph between two finished shapes: the decider's
 // own smoothing then only sees a slow drift of its excess, so a switch is
@@ -52,6 +59,11 @@ const ParamInfo kParams[kParamCount] = {
      nullptr, 0},
     {"target", "Target", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 0.0f, 0.0f, true, false, false, "%.0f",
      kTargetChoices, 4},
+    // Match mode (appended ids). `mode` takes effect at the next prepare():
+    // it changes the latency (ADR-0011 1.5).
+    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kModeChoices, 2},
+    TT_PARAM("match_range", "Match range", Unit::Decibel, Taper::Linear, 0.5f, 12.0f, 6.0f, "%.1f dB"),
+    TT_PARAM("match_average", "Match average", Unit::Seconds, Taper::Log, 1.0f, 600.0f, 30.0f, "%.0f s"),
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
@@ -67,6 +79,9 @@ const ParamHint kHints[] = {
     {"low", "limits", Widget::Knob, nullptr},   {"high", "limits", Widget::Knob, nullptr},
     {"stereo", "limits", Widget::Choice, nullptr}, {"match", "ab", Widget::Switch, nullptr},
     {"target", "target", Widget::Choice, nullptr},
+    {"mode", "target", Widget::Choice, nullptr},
+    {"match_range", "target", Widget::Knob, nullptr},
+    {"match_average", "target", Widget::Knob, nullptr},
 };
 
 // In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
@@ -100,6 +115,8 @@ public:
         tonaltrim::TargetShape s;
         if (tonaltrim::factory_target("warm", s)) warm_ = s.db;
         if (tonaltrim::factory_target("open", s)) open_ = s.db;
+        tonaltrim::build_match_grid(tonaltrim::kGuitarMatchGrid, match_grid_);
+        match_slot_.set_grid(match_grid_);
     }
 
     const UiHints* ui_hints() const noexcept override { return &kUi; }
@@ -112,12 +129,27 @@ public:
             error = "no such file slot";
             return false;
         }
-        return target_slot_.load(path, error);
+        // One file, two readers: the adaptive mode's 24 values and the Match
+        // mode's dense target with weights. Either one taking it is a load; a
+        // file neither takes is refused with the adaptive reader's reason.
+        std::string match_error;
+        const bool adaptive = target_slot_.load(path, error);
+        const bool match = match_slot_.load(path, match_error);
+        if (!adaptive && !match) return false;
+        error.clear();
+        std::lock_guard<std::mutex> lock(path_mutex_);
+        path_ = path;
+        return true;
     }
-    std::string path(std::uint32_t) const override { return target_slot_.path(); }
+    std::string path(std::uint32_t) const override {
+        std::lock_guard<std::mutex> lock(path_mutex_);
+        return path_;
+    }
 
 protected:
     bool on_prepare() override {
+        match_mode_ = value(kMode) > 0.5f;
+        if (match_mode_) return prepare_match();
         if (!core_.prepare(sample_rate(), channels(), tonaltrim::Quality::Live)) return false;
         match_.prepare(sample_rate());
         match_mix_ = smoother(kMatch).current();
@@ -131,14 +163,16 @@ protected:
     }
 
     void on_reset() noexcept override {
-        core_.reset();
+        if (match_mode_) match_engine_.reset();
+        else core_.reset();
         match_.reset();
     }
 
     // Once per process() call, after render(): fixed arrays, no allocation.
     // Curves are published even when unchanged: 24 relaxed stores each.
     void on_publish(Telemetry& t) noexcept override {
-        ui::make_frame(core_, smoother(kRange).current(), frame_);
+        if (match_mode_) publish_match_frame();
+        else ui::make_frame(core_, smoother(kRange).current(), frame_);
         t.curve(ui::kCurveApplied, frame_.applied.data(), ui::kPoints);
         t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
         t.meter(ui::kMeterSat, frame_.sat_percent);
@@ -148,6 +182,10 @@ protected:
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                 std::uint32_t frames) noexcept override {
+        if (match_mode_) {
+            render_match(in, out, frames);
+            return;
+        }
         // The smoothers advance by the chunk, so the core sees the value at
         // the chunk's end and takes it at its next hop boundary.
         advance(frames);
@@ -158,6 +196,76 @@ protected:
     }
 
 private:
+    // Match mode: its own engine, geometry and latency (match_engine.h); the
+    // adaptive core stays unprepared and untouched.
+    bool prepare_match() {
+        if (!match_engine_.prepare(sample_rate(), channels(), tonaltrim::kGuitarMatchGrid)) return false;
+        match_.prepare(sample_rate());
+        match_mix_ = smoother(kMatch).current();
+        match_db_.assign(match_engine_.grid_size(), 0.0);
+        match_w_.assign(match_engine_.grid_size(), 1.0);
+        match_file_ = false;
+        seen_generation_ = 0xFFFFFFFFu;
+        match_engine_.set_params(match_params());
+        set_latency(match_engine_.latency());
+        return true;
+    }
+
+    tonaltrim::MatchParams match_params() noexcept {
+        tonaltrim::MatchParams p;
+        p.depth = smoother(kDepth).current() * 0.01;
+        p.range_db = smoother(kMatchRange).current();
+        p.average_seconds = smoother(kMatchAverage).current();
+        return p;
+    }
+
+    // Only the File target means anything to Match (Neutral, Warm and Open
+    // are 24-band tilts): without one the engine holds 0 dB. A load that is
+    // publishing right now is read next block.
+    void sync_match_target() noexcept {
+        const bool file = static_cast<int>(value(kTarget) + 0.5f) == kFile;
+        const std::uint32_t gen = match_slot_.generation();
+        if (file == match_file_ && gen == seen_generation_) return;
+        bool present = false;
+        if (file && !match_slot_.read(match_db_.data(), match_w_.data(), match_engine_.grid_size(), present)) return;
+        if (file && present) match_engine_.set_target(match_db_.data(), match_w_.data());
+        else match_engine_.clear_target();
+        match_file_ = file;
+        seen_generation_ = gen;
+    }
+
+    void render_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
+        for (std::uint32_t i : {kDepth, kMatchRange, kMatchAverage}) smoother(i).advance(frames);
+        sync_match_target();
+        match_engine_.set_params(match_params());
+        match_engine_.process(in, out, frames);
+        apply_match(in, out, frames);
+    }
+
+    // What the editor draws for Match: the applied gain at the 24 band
+    // centres that fall inside the match band, 0 elsewhere.
+    void publish_match_frame() noexcept {
+        const auto& hz = match_engine_.grid_hz();
+        const auto& gain = match_engine_.applied_db();
+        const auto centres = tonaltrim::band_centres();
+        const double range = smoother(kMatchRange).current();
+        double sum2 = 0.0;
+        std::uint32_t pinned = 0;
+        for (std::uint32_t b = 0; b < ui::kPoints; ++b) {
+            float g = 0.0f;
+            if (centres[b] >= hz.front() && centres[b] <= hz.back()) {
+                const auto it = std::lower_bound(hz.begin(), hz.end(), centres[b]);
+                g = ui::finite_or_zero(gain[static_cast<std::size_t>(it - hz.begin())]);
+            }
+            frame_.applied[b] = g;
+            frame_.excess[b] = 0.0f;
+            sum2 += static_cast<double>(g) * g;
+            if (std::fabs(static_cast<double>(g)) >= range - ui::kSatMarginDb) ++pinned;
+        }
+        frame_.sat_percent = 100.0f * static_cast<float>(pinned) / static_cast<float>(ui::kPoints);
+        frame_.trim_rms_db = static_cast<float>(std::sqrt(sum2 / ui::kPoints));
+    }
+
     void advance(std::uint32_t frames) noexcept {
         for (std::uint32_t i : {kDepth, kRange, kSpeed, kTonal, kLow, kHigh}) smoother(i).advance(frames);
     }
@@ -232,6 +340,14 @@ private:
     }
 
     tonaltrim::TonalTrimCore core_;
+    bool match_mode_ = false;
+    tonaltrim::MatchEngine match_engine_;
+    tonaltrim::MatchTargetSlot match_slot_;
+    std::vector<double> match_grid_, match_db_, match_w_;
+    bool match_file_ = false;
+    std::uint32_t seen_generation_ = 0xFFFFFFFFu;
+    mutable std::mutex path_mutex_;  // control threads
+    std::string path_;
     ui::Frame frame_;
     LevelMatch match_;
     double match_mix_ = 0.0;

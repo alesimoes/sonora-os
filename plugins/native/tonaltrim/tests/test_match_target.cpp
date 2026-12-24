@@ -1,0 +1,138 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The Match target file (plan tonaltrim.match_mode): any number of points up
+// to 16384, an optional per-point weight, resampled onto the match grid in
+// log frequency; and its hand-over to the audio thread. The adaptive reader
+// is unchanged: it still refuses the weight key and more than 128 points.
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstdlib>
+#include <filesystem>
+#include <fstream>
+#include <string>
+#include <vector>
+
+#include "check.h"
+#include "sonora/tonaltrim/match_geometry.h"
+#include "sonora/tonaltrim/match_target.h"
+#include "sonora/tonaltrim/match_target_slot.h"
+#include "sonora/tonaltrim/target.h"
+
+using namespace sonora::tonaltrim;
+namespace fs = std::filesystem;
+
+namespace {
+
+std::string number(double v) {
+    char b[48];
+    std::snprintf(b, sizeof b, "%.9g", v);
+    return b;
+}
+
+// points log-spaced from lo to hi; db is a straight line in log f (3 dB per
+// octave about 1 kHz); weight (when w >= 0) constant.
+std::string file_text(std::size_t points, double lo, double hi, double w, const char* extra = "") {
+    std::string hz = "[", db = "[", wt = "[";
+    for (std::size_t i = 0; i < points; ++i) {
+        const double f = lo * std::pow(hi / lo, static_cast<double>(i) / (points - 1));
+        const char* sep = i ? "," : "";
+        hz += sep + number(f);
+        db += sep + number(3.0 * std::log2(f / 1000.0));
+        wt += sep + number(w);
+    }
+    std::string s = "{\"bands_hz\":" + hz + "],\"db\":" + db + "]";
+    if (w >= 0.0) s += ",\"weight\":" + wt + "]";
+    return s + extra + "}";
+}
+
+int parsing() {
+    std::vector<double> grid;
+    CHECK(build_match_grid(kGuitarMatchGrid, grid));
+    CHECK(grid.size() >= 590 && grid.size() <= 610);
+    CHECK(std::fabs(grid.front() - 80.0) < 1e-9 && std::fabs(grid.back() - 6000.0) < 1e-6);
+
+    MatchTarget t;
+    std::string err;
+    CHECK(parse_match_target_json(file_text(700, 40.0, 12000.0, 0.5), grid, t, err));
+    CHECK(t.db.size() == grid.size() && t.weight.size() == grid.size());
+    for (std::size_t i = 0; i < grid.size(); ++i) {
+        CHECK(std::fabs(t.db[i] - 3.0 * std::log2(grid[i] / 1000.0)) < 0.01);  // exact on a straight line in log f
+        CHECK(std::fabs(t.weight[i] - 0.5) < 1e-6);
+    }
+    // Missing weight is 1; a file narrower than the grid holds its end values.
+    CHECK(parse_match_target_json(file_text(40, 200.0, 3000.0, -1.0), grid, t, err));
+    CHECK(t.weight.front() == 1.0 && t.weight.back() == 1.0);
+    CHECK(std::fabs(t.db.front() - 3.0 * std::log2(0.2)) < 1e-6);
+    CHECK(std::fabs(t.db.back() - 3.0 * std::log2(3.0)) < 1e-6);
+    // A mix-sized file.
+    CHECK(parse_match_target_json(file_text(5200, 20.0, 20000.0, 1.0), grid, t, err));
+
+    for (const std::string& bad : {
+             std::string("this is not json"),
+             file_text(700, 40.0, 12000.0, 0.5, ",\"x\":1"),   // unknown key
+             file_text(4, 100.0, 1000.0, 1.0),                  // too few points
+             file_text(100, 100.0, 1000.0, 1.5),                // weight over 1
+             file_text(100, 100.0, 1000.0, -1.0, ",\"weight\":[1]"),  // weight of another length
+             std::string("{\"bands_hz\":[1,2,3,4,5,6,7,8],\"db\":[0,0,0,0,0,0,0]}"),
+             std::string("{\"bands_hz\":[8,7,6,5,4,3,2,1],\"db\":[0,0,0,0,0,0,0,0]}"),
+         }) {
+        err.clear();
+        CHECK(!parse_match_target_json(bad, grid, t, err));
+        CHECK(!err.empty());
+    }
+    // The adaptive reader is unchanged: no weight key, at most 128 points.
+    TargetShape s;
+    CHECK(!parse_target_json(file_text(40, 100.0, 8000.0, 0.5), s, err));
+    CHECK(!parse_target_json(file_text(200, 100.0, 8000.0, -1.0), s, err));
+    CHECK(parse_target_json(file_text(40, 100.0, 8000.0, -1.0), s, err));
+    return 0;
+}
+
+int slot(const fs::path& dir) {
+    std::vector<double> grid;
+    CHECK(build_match_grid(kGuitarMatchGrid, grid));
+    MatchTargetSlot slot;
+    slot.set_grid(grid);
+    const auto write = [&](const char* name, const std::string& text) {
+        const fs::path p = dir / name;
+        std::ofstream(p, std::ios::binary) << text;
+        return p.string();
+    };
+    std::vector<double> db(grid.size()), w(grid.size());
+    bool present = true;
+    CHECK(slot.generation() == 0);
+    CHECK(slot.read(db.data(), w.data(), static_cast<std::uint32_t>(grid.size()), present) && !present);
+
+    std::string err;
+    const std::string good = write("good.json", file_text(300, 60.0, 9000.0, 0.25));
+    CHECK(slot.load(good, err));
+    const std::uint32_t gen = slot.generation();
+    CHECK(gen != 0 && slot.path() == good);
+    CHECK(slot.read(db.data(), w.data(), static_cast<std::uint32_t>(grid.size()), present) && present);
+    CHECK(std::fabs(db[100] - 3.0 * std::log2(grid[100] / 1000.0)) < 0.01 && std::fabs(w[100] - 0.25) < 1e-6);
+
+    // A bad file changes nothing: not the values, the path or the generation.
+    CHECK(!slot.load(write("bad.json", "{"), err) && !err.empty());
+    CHECK(!slot.load((dir / "missing.json").string(), err));
+    CHECK(slot.generation() == gen && slot.path() == good);
+
+    CHECK(slot.load("", err));
+    CHECK(slot.generation() != gen && slot.path().empty());
+    CHECK(slot.read(db.data(), w.data(), static_cast<std::uint32_t>(grid.size()), present) && !present);
+    return 0;
+}
+
+}  // namespace
+
+int main() {
+    const fs::path dir = fs::temp_directory_path() / ("sonora_tonaltrim_match_target_" + std::to_string(std::rand()) + "_" +
+                                                       std::to_string(reinterpret_cast<std::uintptr_t>(&dir)));
+    fs::create_directories(dir);
+    int r = parsing();
+    r = r != 0 ? r : slot(dir);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    if (r == 0) std::printf("test_native_tonaltrim_match_target: pass\n");
+    return r;
+}
