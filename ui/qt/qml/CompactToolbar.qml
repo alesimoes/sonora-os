@@ -370,7 +370,12 @@ Rectangle {
         Text {
             objectName: "healthText"
             anchors.verticalCenter: parent.verticalCenter
-            visible: bar.shell.healthText.length > 0
+            // Same room rule as takeText: on a narrow bar this right-anchored
+            // text grew leftwards over the edit-mode and grid controls. The
+            // standing alert chip (NotificationIndicators) carries the same
+            // condition there, so nothing is lost.
+            visible: bar.shell.healthText.length > 0 && !bar.compact
+                     && !(bar.frameless && bar.width < 1600)
             width: Math.min(implicitWidth, 200)
             elide: Text.ElideLeft
             text: bar.shell.healthText
