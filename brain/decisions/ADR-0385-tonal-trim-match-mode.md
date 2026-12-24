@@ -44,3 +44,7 @@ output or golden.
   samples; the ADR-0011 3.5 figure is a measurement to take on the target machine
   (bench_tonaltrim does not cover Match yet), and the 4096-sample latency is not live-monitoring
   material: it is a mixing and mastering mode.
+- `depth` is shared with the adaptive mode and defaults to 50 %: Match at the default applies
+  half the correction. Changing the shared default would move the adaptive mode's default
+  output and goldens, so it is not changed here; set Depth to 100 % for a full match (a
+  Match-only default is a follow-up if the owner wants it).

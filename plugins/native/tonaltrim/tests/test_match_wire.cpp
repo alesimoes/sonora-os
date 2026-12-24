@@ -18,6 +18,7 @@
 #include <vector>
 
 #include "check.h"
+#include "signals.h"
 #include "sonora/native/tonaltrim.h"
 
 using namespace sonora::native;
@@ -84,17 +85,17 @@ Chans pink(double seconds, std::uint32_t seed) {
     return x;
 }
 
-// Power of the first difference over the power of a 16-sample mean: higher is brighter.
-double brightness_db(const std::vector<float>& y, std::size_t from) {
-    double hf = 0.0, lf = 0.0;
-    for (std::size_t i = from + 16; i < y.size(); ++i) {
-        const double d = static_cast<double>(y[i]) - y[i - 1];
-        double m = 0.0;
-        for (int k = 0; k < 16; ++k) m += y[i - static_cast<std::size_t>(k)];
-        hf += d * d;
-        lf += (m / 16.0) * (m / 16.0);
+// Power in dB of a band-pass (Q 1.4) around hz over the samples from `from`. The
+// first-difference brightness below is dominated by 10-20 kHz, which Match
+// leaves alone (it fades to 0 dB beyond 8.4 kHz), so it cannot see a match.
+double band_db(const std::vector<float>& y, std::size_t from, double hz) {
+    tt_test::BandPass bp(hz, 1.4, kFs);
+    double s = 0.0;
+    for (std::size_t i = 0; i < y.size(); ++i) {
+        const double v = bp.next(y[i]);
+        if (i >= from) s += v * v;
     }
-    return 10.0 * std::log10(hf / lf);
+    return 10.0 * std::log10(s / static_cast<double>(y.size() - from));
 }
 
 std::string write_file(const fs::path& dir, const std::string& name, const std::string& text) {
@@ -185,9 +186,12 @@ int test_file_steers_and_no_alloc(const fs::path& dir) {
     double worst = 0.0;
     for (std::size_t i = from; i < x[0].size(); ++i) worst = std::max(worst, static_cast<double>(std::fabs(yf[0][i] - x[0][i - lat])));
     CHECK_LE(worst, 1e-4, "Match without a File target against the delayed input");
-    const double bf = brightness_db(yf[0], from), bs = brightness_db(ys[0], from);
-    std::printf("Match, File target: brightness %.2f -> %.2f dB\n", bf, bs);
-    CHECK(bs > bf + 3.0);
+    // The target rises 6 dB/octave against the pink input, capped at +-6 dB:
+    // 4.5 kHz goes up and 150 Hz down, about 12 dB apart before smoothing.
+    const double tf = band_db(yf[0], from, 4500.0) - band_db(yf[0], from, 150.0);
+    const double ts = band_db(ys[0], from, 4500.0) - band_db(ys[0], from, 150.0);
+    std::printf("Match, File target: 4.5 kHz minus 150 Hz %.2f -> %.2f dB\n", tf, ts);
+    CHECK(ts > tf + 6.0);
     for (std::size_t c = 0; c < 2; ++c)
         for (float v : ys[c]) CHECK(std::isfinite(v));
     return 0;
