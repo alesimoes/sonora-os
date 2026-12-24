@@ -28,8 +28,10 @@
 // reconfiguring parameter). `match_depth` scales the correction (100 % by
 // default; `depth` is the adaptive mode's and Match ignores it), `match_range`
 // caps any point (0.5 .. 18 dB, 12 by default), `match_average` is how much
-// signal is learned before the measurement is held (never under 8 s; nothing
-// is corrected before 8 s have been heard). The held measurement is saved
+// signal is learned before the measurement counts as settled (never under
+// 8 s; nothing is corrected before 8 s have been heard). Match goes on
+// learning after that, from everything it hears, so the filter does not
+// depend on where the listening started. The settled measurement is saved
 // with the state (state_data.h); moving `match_average` learns again.
 // The same "target" file slot feeds both modes; Match also reads the optional
 // per-point "weight" array and files of up to 16384 points. Adaptive mode, its

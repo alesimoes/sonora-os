@@ -19,7 +19,7 @@ namespace {
 
 // A design whose gains moved less than this (and no setting changed) is not
 // installed: it would swap an identical FIR.
-constexpr double kApplyEpsilonDb = 0.005;
+constexpr double kApplyEpsilonDb = 0.005;  // kMatchSettledStepDb once settled
 constexpr double kPowerFloor = 1e-20;
 constexpr double kLn10Over20 = 0.11512925464970229;
 // Per step: bins of the average update, points of the guard, bins of the
@@ -78,13 +78,18 @@ void MatchEngine::ana_pack() noexcept SONORA_RT {
         return;
     }
     if (frames_ != 0 && ms * kMatchGateRatio > ref_ms_) {
-        // Everything measured so far was that far under this frame: it was
-        // the rest before the music. Start over, flat, from this frame.
+        // Everything heard so far was that far under this frame: it was the
+        // rest before the music. What was heard is dropped; a restored
+        // measurement stays, and without one the FIR goes back to flat.
         std::fill(avg_.begin(), avg_.end(), 0.0);
-        std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
         frames_ = 0;
         hops_since_design_ = 0;
-        flat_pending_ = true;
+        if (prior_frames_ == 0) {
+            std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
+            if (held_) ++learn_gen_;
+            held_ = false;
+            flat_pending_ = true;
+        }
     }
     ref_ms_ = std::max(ref_ms_, ms);
     ana_sf_.begin();
@@ -126,10 +131,12 @@ void MatchEngine::ana_post() noexcept SONORA_RT {
     // learned (a pending change of setting waits with it); the design that
     // reaches the hold is the last one from the signal.
     idx_ = 0;
-    const bool due = frames_ >= first_frames_ && (dirty_ || hops_since_design_ >= update_hops_);
+    const std::uint64_t total = prior_frames_ + frames_;
+    const bool due = total >= first_frames_ && (dirty_ || hops_since_design_ >= update_hops_);
     if (due) {
-        hold_next_ = frames_ >= hold_frames_;
-        const double measured = static_cast<double>(frames_) * geo_.hop / geo_.rate;
+        hold_next_ = total >= hold_frames_;
+        learned_frames_ = total;
+        const double measured = static_cast<double>(total) * geo_.hop / geo_.rate;
         guard_mix_ = std::clamp((kMatchGuardOffSeconds - measured) / (kMatchGuardOffSeconds - kMatchGuardFullSeconds), 0.0, 1.0);
     }
     phase_ = due ? Phase::GainPrefix : Phase::Idle;
@@ -145,6 +152,15 @@ void MatchEngine::gain_points() noexcept SONORA_RT {
     for (std::uint32_t i = 0; i < n_; ++i) {
         const double cnt = static_cast<double>(bin_hi_[i] - bin_lo_[i] + 1);
         meas_lin_[i] = (prefix_[bin_hi_[i] + 1] - prefix_[bin_lo_[i]]) / cnt;
+    }
+    if (prior_frames_ != 0) {
+        // A restored measurement and what was heard since, each by its
+        // frames; the restored shape at the level of what was heard.
+        double level = 0.0;
+        for (std::uint32_t i = 0; i < n_; ++i) level += meas_lin_[i];
+        level /= n_;
+        const double a = static_cast<double>(prior_frames_) / static_cast<double>(prior_frames_ + frames_);
+        for (std::uint32_t i = 0; i < n_; ++i) meas_lin_[i] = a * prior_lin_[i] * level + (1.0 - a) * meas_lin_[i];
     }
     point_prefix_[0] = 0.0;
     for (std::uint32_t i = 0; i < n_; ++i) point_prefix_[i + 1] = point_prefix_[i] + meas_lin_[i];
@@ -202,7 +218,7 @@ void MatchEngine::gain_finish() noexcept SONORA_RT {
     dirty_ = false;
     double moved = 0.0;
     for (std::uint32_t i = 0; i < n_; ++i) moved = std::max(moved, std::fabs(gain_db_[i] - applied_db_[i]));
-    if (!forced && moved < kApplyEpsilonDb) {
+    if (!forced && moved < (held_ ? kMatchSettledStepDb : kApplyEpsilonDb)) {
         hops_since_design_ = 0;
         phase_ = Phase::Idle;
         return;

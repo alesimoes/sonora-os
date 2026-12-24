@@ -77,6 +77,9 @@ inline constexpr double kMatchGuardOffSeconds = 11.0;
 // or a bounce that starts mid-song is never worse than no plugin. Less than
 // this measures the riff being played, not the instrument.
 inline constexpr double kMatchLearnMinSeconds = 8.0;
+// Once settled, a new FIR only for a gain that has drifted this far: the mean
+// of ever more signal moves ever less, and a 0.1 dB step is not worth a swap.
+inline constexpr double kMatchSettledStepDb = 0.1;
 // A frame this far under the loudest frame measured so far is a rest, hiss
 // or a tail, and is not learned from (the absolute floor, kSilencePower,
 // still applies): -25 dB in power. A frame this far OVER everything before it

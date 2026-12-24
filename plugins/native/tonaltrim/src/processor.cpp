@@ -114,11 +114,13 @@ const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "a
 const UiHints kUi = {kHints, sizeof(kHints) / sizeof(kHints[0]), kMeters, ui::kMeterCount,
                      kCurves, ui::kCurveCount, nullptr, &kTrimLayout};
 
-// The held Match measurement as text: "match-learned 1 <count>" then one
-// integer per grid point, in thousandths of a dB. Integers only, so that no
-// locale's decimal comma can change what is written or read.
-const char kLearnedTag[] = "match-learned 1 ";
-constexpr long kLearnedLimit = 400000;  // +-400 dB, the engine's own clamp
+// The settled Match measurement as text: "match-learned 2 <count> <frames>"
+// (the analysis frames it is the mean of: its weight against what is heard
+// next), then one integer per grid point, in thousandths of a dB. Integers
+// only, so that no locale's decimal comma can change what is written or read.
+const char kLearnedTag[] = "match-learned 2 ";
+constexpr long kLearnedLimit = 400000;        // +-400 dB, the engine's own clamp
+constexpr long kLearnedMaxFrames = 100000000;  // months of signal: a sanity bound
 
 class TonalTrim final : public ProcessorBase, public FileSlots, public StateData {
 public:
@@ -171,10 +173,11 @@ public:
         std::vector<double> db(n, 0.0);
         const tonaltrim::MatchLearnedSlot& from = learned_out_.generation() != 0 ? learned_out_ : learned_in_;
         bool present = false;
+        std::uint64_t frames = 0;
         // A write is a few hundred stores: a read that met one meets none the next time.
-        for (int tries = 0; tries < 1000 && !from.read(db.data(), n, present); ++tries) present = false;
+        for (int tries = 0; tries < 1000 && !from.read(db.data(), n, present, frames); ++tries) present = false;
         if (!present) return {};
-        std::string text = kLearnedTag + std::to_string(n);
+        std::string text = kLearnedTag + std::to_string(n) + ' ' + std::to_string(frames);
         for (const double v : db) text += ' ' + std::to_string(std::lround(v * 1000.0));
         return text;
     }
@@ -182,6 +185,7 @@ public:
     bool load_data(const std::string& text, std::string& error) override {
         const auto n = static_cast<std::uint32_t>(match_grid_.size());
         std::vector<double> db;
+        long frames = 0;
         if (!text.empty()) {
             const std::size_t tag = sizeof(kLearnedTag) - 1;
             if (text.compare(0, tag, kLearnedTag) != 0) {
@@ -193,6 +197,12 @@ public:
             const long count = std::strtol(at, &end, 10);
             if (end == at || count != static_cast<long>(n)) {
                 error = "the Match measurement is for another grid";
+                return false;
+            }
+            at = end;
+            frames = std::strtol(at, &end, 10);
+            if (end == at || frames < 1 || frames > kLearnedMaxFrames) {
+                error = "the Match measurement does not say how much signal it is from";
                 return false;
             }
             db.reserve(n);
@@ -211,7 +221,7 @@ public:
             }
         }
         std::lock_guard<std::mutex> lock(learned_mutex_);
-        learned_in_.write(db.data(), n, !db.empty());
+        learned_in_.write(db.data(), n, !db.empty(), static_cast<std::uint64_t>(frames));
         return true;
     }
 
@@ -289,23 +299,27 @@ private:
         learned_buf_.assign(n, 0.0);
         std::lock_guard<std::mutex> lock(learned_mutex_);
         bool present = false;
+        std::uint64_t frames = 0;
         const bool pending = learned_in_.generation() != seen_learned_in_;
-        if (!pending && learned_out_.generation() != 0 && learned_out_.read(learned_buf_.data(), n, present))
-            learned_in_.write(learned_buf_.data(), n, present);
+        if (!pending && learned_out_.generation() != 0 && learned_out_.read(learned_buf_.data(), n, present, frames))
+            learned_in_.write(learned_buf_.data(), n, present, frames);
         present = false;
-        if (learned_in_.read(learned_buf_.data(), n, present) && present) match_engine_.set_learned(learned_buf_.data());
+        if (learned_in_.read(learned_buf_.data(), n, present, frames) && present)
+            match_engine_.set_learned(learned_buf_.data(), frames);
         seen_learned_in_ = learned_in_.generation();
         seen_learn_gen_ = match_engine_.learn_generation();
     }
 
-    // Audio thread: a measurement a state load put in is held from here on;
-    // a load without one learns again. Two integer compares when idle.
+    // Audio thread: a measurement a state load put in is what the learning
+    // goes on from; a load without one learns again. Two integer compares
+    // when idle.
     void sync_learned() noexcept {
         const std::uint32_t gen = learned_in_.generation();
         if (gen == seen_learned_in_) return;
         bool present = false;
-        if (!learned_in_.read(learned_buf_.data(), match_engine_.grid_size(), present)) return;
-        if (present) match_engine_.set_learned(learned_buf_.data());
+        std::uint64_t frames = 0;
+        if (!learned_in_.read(learned_buf_.data(), match_engine_.grid_size(), present, frames)) return;
+        if (present) match_engine_.set_learned(learned_buf_.data(), frames);
         else match_engine_.restart_learn();
         seen_learned_in_ = gen;
     }
@@ -314,7 +328,8 @@ private:
     void publish_learned() noexcept {
         const std::uint32_t gen = match_engine_.learn_generation();
         if (gen == seen_learn_gen_) return;
-        learned_out_.write(match_engine_.learned_db().data(), match_engine_.grid_size(), match_engine_.held());
+        learned_out_.write(match_engine_.learned_db().data(), match_engine_.grid_size(), match_engine_.held(),
+                           match_engine_.learned_frames());
         seen_learn_gen_ = gen;
     }
 

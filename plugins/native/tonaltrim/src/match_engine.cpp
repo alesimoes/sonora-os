@@ -139,6 +139,8 @@ bool MatchEngine::prepare(double rate, std::uint32_t channels, const MatchGridSp
     // A new configuration holds nothing: the owner of a saved measurement
     // hands it back with set_learned().
     held_ = hold_next_ = false;
+    prior_lin_.assign(n_, 1.0);
+    forget_measurement();
     reset();
     return true;
 }
@@ -149,14 +151,14 @@ void MatchEngine::reset() noexcept SONORA_RT {
     std::fill(ring_.begin(), ring_.end(), 0.0);
     ring_pos_ = ring_count_ = hop_count_ = chunk_fill_ = 0;
     frozen_ = false;
-    if (held_) {
-        // The held measurement is not signal state, and the FIR in use was
-        // designed from it: both stay. A design cut short here is done again.
-        if (phase_ != Phase::Idle) dirty_ = true;
-        phase_ = Phase::Idle;
-        return;
+    // What was learned is not signal state, and the FIR in use was designed
+    // from it: both stay. A job cut short here is done again: the design when
+    // one can be made, the flat FIR otherwise.
+    if (phase_ != Phase::Idle) {
+        if (prior_frames_ + frames_ >= first_frames_) dirty_ = true;
+        else flat_pending_ = true;
     }
-    forget_measurement();
+    phase_ = Phase::Idle;
 }
 
 // The measurement so far, and the gains with it: flat at the next chunk (a
@@ -167,6 +169,7 @@ void MatchEngine::forget_measurement() noexcept SONORA_RT {
     std::fill(meas_db_.begin(), meas_db_.end(), 0.0);
     hops_since_design_ = 0;
     frames_ = 0;
+    prior_frames_ = learned_frames_ = 0;
     ref_ms_ = 0.0;
     held_ = hold_next_ = false;
     phase_ = Phase::Idle;
@@ -179,11 +182,22 @@ void MatchEngine::restart_learn() noexcept SONORA_RT {
     ++learn_gen_;
 }
 
-void MatchEngine::set_learned(const double* db) noexcept SONORA_RT {
-    for (std::uint32_t i = 0; i < n_; ++i) meas_db_[i] = std::isfinite(db[i]) ? std::clamp(db[i], -400.0, 400.0) : 0.0;
+void MatchEngine::set_learned(const double* db, std::uint64_t frames) noexcept SONORA_RT {
+    double mean = 0.0;
+    for (std::uint32_t i = 0; i < n_; ++i) {
+        meas_db_[i] = std::isfinite(db[i]) ? std::clamp(db[i], -400.0, 400.0) : 0.0;
+        prior_lin_[i] = std::pow(10.0, meas_db_[i] / 10.0);
+        mean += prior_lin_[i];
+    }
+    // Mean 1 over the grid, whatever was handed in: only the shape is taken.
+    mean = mean > 0.0 ? mean / n_ : 1.0;
+    for (double& v : prior_lin_) v /= mean;
+    // Never so light that a design could not be made from it alone.
+    prior_frames_ = learned_frames_ = std::max(frames, first_frames_);
+    std::fill(avg_.begin(), avg_.end(), 0.0);
+    frames_ = 0;
     held_ = true;
     hold_next_ = false;
-    frames_ = hold_frames_;
     hops_since_design_ = 0;
     phase_ = Phase::Idle;
     flat_pending_ = false;
@@ -286,8 +300,9 @@ void MatchEngine::render_chunk(const float* const* in, float* const* out, std::u
 void MatchEngine::step() noexcept SONORA_RT {
     if (phase_ == Phase::Idle) {
         if (held_ && dirty_) {
-            // Held: the gains again from the held measurement (a new target,
-            // depth or range, or a restore), without any analysis.
+            // Settled: the gains again from the measurement as it stands (a
+            // new target, depth or range, or a restore), at once and without
+            // waiting for signal.
             flat_pending_ = false;
             idx_ = 0;
             phase_ = Phase::GainFinish;
@@ -297,7 +312,7 @@ void MatchEngine::step() noexcept SONORA_RT {
             phase_ = Phase::FirSpec;
         } else if (hop_count_ >= geo_.hop) {
             hop_count_ -= geo_.hop;
-            if (!held_ && ring_count_ >= geo_.analysis_n) {
+            if (ring_count_ >= geo_.analysis_n) {
                 // The frame is the newest analysis_n samples as of now: the
                 // first slice (below) reads from the oldest, before the ring
                 // overwrites any of it.

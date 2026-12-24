@@ -377,8 +377,10 @@ int t2_not_a_moving_eq(const fs::path& dir, float average, double seconds) {
     const Chans y2 = render(*p, x2);
     const std::string held_now = save_state(*p);
     y[0].insert(y[0].end(), y2[0].begin(), y2[0].end());
-    CHECK(held_then.find("\"data\"") != std::string::npos);  // held, and in the state
-    CHECK(held_then == held_now);                             // and it no longer moves
+    // Settled, and in the state, then and now (it goes on learning, so the
+    // two need not be the same text: test_match_profile.cpp bounds the drift).
+    CHECK(held_then.find("\"data\"") != std::string::npos);
+    CHECK(held_now.find("\"data\"") != std::string::npos);
     char what[48];
     std::snprintf(what, sizeof what, "T2 average %.0f s", static_cast<double>(average));
     // Windows of one low second and one mid second: the same spectrum in each.
@@ -430,7 +432,7 @@ int t3_state_starts_converged(const T1Run& t1) {
     CHECK(none.smooth_mean >= 2.0);
     // A measurement for another grid, or a mangled one, is refused whole.
     std::string wrong = t1.state;
-    wrong.replace(wrong.find("match-learned 1 598"), 19, "match-learned 1 597");
+    wrong.replace(wrong.find("match-learned 2 598"), 19, "match-learned 2 597");
     CHECK(!load_state(*cleared, wrong, err) && !err.empty());
     return 0;
 }

@@ -112,8 +112,8 @@
       "label": "Match average",
       "range": "1 s to 10 min",
       "default": "30 s",
-      "what": "Match mode only: how much signal is learned before the measurement is held (never less than 8 s; nothing is corrected before 8 s have been heard). Rests and hiss are not learned from. Once held, one filter stays; move this control to learn again.",
-      "tips": "The held measurement is saved with the plugin's state."
+      "what": "Match mode only: how much signal is learned before the measurement counts as settled (never less than 8 s; nothing is corrected before 8 s have been heard). Match keeps learning from everything it hears, rests and hiss aside, so the filter settles on the whole performance and not on the section where it started. Move this control to forget and learn again.",
+      "tips": "Play the whole song through once; the settled measurement is saved with the plugin's state."
     },
     {
       "key": "match_depth",
@@ -147,7 +147,7 @@
     },
     {
       "topic": "Match mode",
-      "text": "Per point: gain = clamp((target - measured) x weight x match depth, +/- match range) on a 1/96 octave grid, measured over max(1/48 octave, 20 Hz), level matched over the band (equal mean power), fading to 0 dB beyond the band edges. Learn, then hold: flat until 8 s of signal have been measured, a new FIR every couple of seconds while learning, one held FIR once Match average is reached."
+      "text": "Per point: gain = clamp((target - measured) x weight x match depth, +/- match range) on a 1/96 octave grid, measured over max(1/48 octave, 20 Hz), level matched over the band (equal mean power), fading to 0 dB beyond the band edges. The measurement is the mean of everything heard: flat until 8 s of signal, a new FIR every couple of seconds while it still moves, then only when a gain has drifted 0.1 dB."
     }
   ],
   "circuit": "circuits/tonaltrim.svg",

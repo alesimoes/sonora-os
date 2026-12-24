@@ -112,7 +112,7 @@ int static_ripple() {
 // measured +0.3 / -1.15 dB in the offline model, and below 650 Hz a window of
 // an octave holds fewer than ten partials, so the guard's own reference is
 // uneven there). The guard is whole on a measurement of under 9 s, which is
-// what this is (held at 8 s): on a long one the notes have moved by themselves
+// what this is: on a long one the notes have moved by themselves
 // and the guard is off, so that the track's own narrow features are matched
 // (test_match_converge.cpp, T1).
 int notes_not_copied() {
@@ -124,7 +124,9 @@ int notes_not_copied() {
     std::vector<double> flat(n, 0.0);
     e.set_target(flat.data(), nullptr);
     const std::vector<float> loop = harmonic_series(1u << 20, 1419, 91, 0.1);
-    run_mono(e, loop, kSeconds, 480);
+    // 8.9 s: the first design (8.2 s) and nothing measured past 9 s, where
+    // the guard starts to fade.
+    run_mono(e, loop, 8.9, 480);
     hold_design(e, p);
     std::vector<double> probe;
     for (double f = 650.0; f <= 5500.0; f *= 1.01) probe.push_back(f);

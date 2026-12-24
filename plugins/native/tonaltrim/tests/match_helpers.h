@@ -9,6 +9,7 @@
 #include <cmath>
 #include <complex>
 #include <cstdint>
+#include <functional>
 #include <vector>
 
 #include "signals.h"
@@ -38,6 +39,34 @@ inline std::vector<float> pink_multisine(std::uint32_t period, double rms, std::
     std::vector<float> y(period);
     for (std::uint32_t i = 0; i < period; ++i) y[i] = static_cast<float>(x[i] * k);
     return y;
+}
+
+// One period of a multisine whose power at f Hz is power(f) over 20 Hz ..
+// 20 kHz, random phases from a seeded generator, scaled by `scale` (the
+// caller's: two signals that must keep their level against each other take
+// the same one). Periodic, so its long-term spectrum is exactly known.
+inline std::vector<float> shaped_multisine(std::uint32_t period, double rate, const std::function<double(double)>& power,
+                                           double scale, std::uint64_t seed) {
+    sonora::dsp::RealFft fft;
+    fft.prepare(period);
+    std::vector<std::complex<double>> spec(period / 2 + 1);
+    tt_test::Rng rng(seed);
+    for (std::uint32_t k = 1; k < period / 2; ++k) {
+        const double f = k * rate / period;
+        const double phase = 2.0 * tt_test::kPi * rng.uniform();
+        if (f >= 20.0 && f <= 20000.0) spec[k] = std::polar(std::sqrt(power(f)), phase);
+    }
+    std::vector<double> x(period);
+    fft.inverse(spec.data(), x.data());
+    std::vector<float> y(period);
+    for (std::uint32_t i = 0; i < period; ++i) y[i] = static_cast<float>(x[i] * scale);
+    return y;
+}
+
+inline double rms_of(const std::vector<float>& x) {
+    double sum2 = 0.0;
+    for (const float v : x) sum2 += static_cast<double>(v) * v;
+    return std::sqrt(sum2 / static_cast<double>(x.size()));
 }
 
 // Equal-amplitude partials at multiples of `spacing_bins` bins of a

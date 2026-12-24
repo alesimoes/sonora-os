@@ -25,7 +25,8 @@ public:
     static_assert(std::atomic<double>::is_always_lock_free, "the audio thread must never take a lock here");
 
     // The one writer. `present` false: nothing is held (db is not read).
-    void write(const double* db, std::uint32_t count, bool present) noexcept SONORA_RT {
+    // `frames`: how much signal the measurement is the mean of.
+    void write(const double* db, std::uint32_t count, bool present, std::uint64_t frames) noexcept SONORA_RT {
         const std::uint32_t s = seq_.load(std::memory_order_relaxed);
         seq_.store(s + 1, std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_release);
@@ -34,6 +35,7 @@ public:
             for (std::uint32_t i = 0; i < count; ++i) db_[i].store(db[i], std::memory_order_relaxed);
         }
         count_.store(ok ? count : 0, std::memory_order_relaxed);
+        frames_.store(ok ? static_cast<double>(frames) : 0.0, std::memory_order_relaxed);
         seq_.store(s + 2, std::memory_order_release);
     }
 
@@ -42,8 +44,8 @@ public:
 
     // False when a write was under way: nothing is to be trusted, read again.
     // Otherwise `present` says whether a measurement of exactly `count`
-    // points is held, and db has it.
-    bool read(double* db, std::uint32_t count, bool& present) const noexcept SONORA_RT {
+    // points is held, and db and frames have it.
+    bool read(double* db, std::uint32_t count, bool& present, std::uint64_t& frames) const noexcept SONORA_RT {
         const std::uint32_t s1 = seq_.load(std::memory_order_acquire);
         if ((s1 & 1u) != 0u) return false;
         const std::uint32_t have = count_.load(std::memory_order_relaxed);
@@ -51,15 +53,20 @@ public:
         if (p) {
             for (std::uint32_t i = 0; i < count; ++i) db[i] = db_[i].load(std::memory_order_relaxed);
         }
+        const double f = frames_.load(std::memory_order_relaxed);
         std::atomic_thread_fence(std::memory_order_acquire);
         if (seq_.load(std::memory_order_relaxed) != s1) return false;
         present = p;
+        frames = p ? static_cast<std::uint64_t>(f) : 0;
         return true;
     }
 
 private:
     std::atomic<std::uint32_t> seq_{0};
     std::atomic<std::uint32_t> count_{0};
+    // A double, like the values: lock free wherever they are, which a 64-bit
+    // integer is not on every target; exact far beyond any session's length.
+    std::atomic<double> frames_{0.0};
     std::array<std::atomic<double>, kMatchMaxGridPoints> db_{};
 };
 

@@ -18,20 +18,27 @@
 //   g_i  clamp((t_i - m_i) * weight_i * depth, +-range), then a short moving
 //        average (points / 60), and fading to 0 dB over about half an octave
 //        beyond the band edges (no cliff).
-// Learn, then hold (ADR-0385, amendment 1). The long-term average is the
-// running mean of the STFT's bin powers over the signal measured so far
-// (rests and hiss are not measured: kSilencePower, kMatchGateRatio):
+// Learn, and settle (ADR-0385, amendments 1 and 2). The long-term average
+// is the mean of the STFT's bin powers over EVERYTHING measured since the
+// learning started (rests and hiss are not measured: kSilencePower,
+// kMatchGateRatio), every frame with the same weight:
 //   - under kMatchLearnMinSeconds of signal the FIR stays flat;
 //   - from then on a FIR is designed every `update_seconds` from the mean so
 //     far, each from more signal than the last;
-//   - at `average_seconds` of signal (never under the minimum) the
-//     measurement is HELD: the analysis stops and one FIR stays, redesigned
-//     only when the target, the depth or the range changes.
-// The held measurement is state, not signal: reset() keeps it,
-// set_learned() restores one (a saved session, a bounce), and a change of
-// `average_seconds`, or restart_learn(), learns again. Before this the FIR
-// followed a moving average and never settled: with a short average it was
-// a moving EQ that chased the riff.
+//   - from `average_seconds` of signal on (never under the minimum) the
+//     measurement is SETTLED: it is what a state save keeps, and a new FIR
+//     is installed only when a gain has drifted kMatchSettledStepDb, which
+//     the mean of ever more signal does ever more rarely.
+// It never stops learning. Amendment 1 froze the measurement at
+// `average_seconds`: a bounce that started in a section with little low end
+// then held that section's balance over the whole song (the owner's session:
+// the mids 5 dB down, where 1 dB was asked). The mean of everything heard
+// does not depend on where the listening started.
+// The measurement is state, not signal: reset() keeps it, set_learned()
+// restores one (a saved session, a bounce) with the weight of the signal it
+// came from and the learning goes on from it; a change of `average_seconds`,
+// or restart_learn(), forgets it. Before amendment 1 the FIR followed a
+// short moving average and never settled: a moving EQ that chased the riff.
 //
 // The FIR is designed by frequency sampling, Hann-windowed and
 // delayed by taps / 2 (A. V. Oppenheim and R. W. Schafer, Discrete-Time
@@ -73,7 +80,7 @@ namespace sonora::tonaltrim {
 struct MatchParams {
     double depth = 1.0;                                    // 0 .. 1
     double range_db = kMatchDefaultRangeDb;                // per-point ceiling
-    double average_seconds = kMatchDefaultAverageSeconds;  // signal learned before the hold
+    double average_seconds = kMatchDefaultAverageSeconds;  // signal learned before it counts as settled
     double update_seconds = kMatchDefaultUpdateSeconds;    // FIR redesign period while learning
 };
 
@@ -86,23 +93,25 @@ public:
     // same FIR on both: the image never moves). Allocates; false for an
     // unsupported rate, layout or grid.
     bool prepare(double rate, std::uint32_t channels, const MatchGridSpec& spec = kGuitarMatchGrid);
-    // Signal state only (history, convolvers). A held measurement and its FIR
-    // are kept; one still being learned starts again and the gains return to
-    // 0 dB at the next design chunk. The target and the parameters are kept.
+    // Signal state only (history, convolvers). The measurement, the FIR, the
+    // target and the parameters are kept: what was learned is not signal.
     void reset() noexcept SONORA_RT;
 
     // A change of average_seconds starts the learning again.
     void set_params(const MatchParams& p) noexcept SONORA_RT;
-    // True once the measurement is held (learned, or restored).
+    // True once the measurement is settled (learned long enough, or restored).
     bool held() const noexcept SONORA_RT { return held_; }
-    // Moves whenever what learned_db() means changes: a hold, a restore, a
-    // new learning.
+    // Moves whenever learned_db() changes: every design once settled, a
+    // restore, a new learning.
     std::uint32_t learn_generation() const noexcept SONORA_RT { return learn_gen_; }
-    // The held measurement, level matched, grid_size() values in dB.
+    // The settled measurement, level matched, grid_size() values in dB, and
+    // how many analysis frames it is the mean of.
     const std::vector<double>& learned_db() const noexcept { return meas_db_; }
-    // Holds `db` (grid_size() values, as learned_db() gave them) as if it had
-    // just been learned: the FIR follows at the next design chunk.
-    void set_learned(const double* db) noexcept SONORA_RT;
+    std::uint64_t learned_frames() const noexcept SONORA_RT { return learned_frames_; }
+    // Takes `db` (grid_size() values, as learned_db() gave them) as what
+    // `frames` frames of signal measured: the FIR follows at the next design
+    // chunk, and what is heard from now on is averaged into it.
+    void set_learned(const double* db, std::uint64_t frames) noexcept SONORA_RT;
     // Forgets the measurement: flat, then learns from the next signal on.
     void restart_learn() noexcept SONORA_RT;
 
@@ -169,6 +178,10 @@ private:
     std::uint64_t first_frames_ = 1, hold_frames_ = 1;
     bool held_ = false, hold_next_ = false;
     std::uint32_t learn_gen_ = 0;
+    // A restored measurement: its shape (linear, mean 1 over the grid) and the
+    // frames it stands for; the frames heard since are averaged in with it.
+    std::vector<double> prior_lin_;
+    std::uint64_t prior_frames_ = 0, learned_frames_ = 0;
     double ref_ms_ = 0.0;     // the loudest frame learned from so far (mean square)
     double guard_mix_ = 1.0;  // the tonal guard's share in the design under way
 

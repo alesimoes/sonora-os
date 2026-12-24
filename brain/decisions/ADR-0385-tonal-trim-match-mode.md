@@ -138,3 +138,47 @@ Also not done: `mode` set on a running instance applies only at the next activat
 CPU: nothing is added per block (four integer compares in the processor). A design costs
 what it did; once held there is no analysis at all, so the steady state is two partitioned
 convolutions per channel. Not measured after this change.
+
+## Amendment 2: it never stops learning (2026-12-24)
+
+Amendment 1 passed every synthetic test and failed on the owner's session. Bounce from 110 s,
+`match_average` 30 s, scored over 150-190 s: error to the target 2.39 dB smoothed in bypass,
+3.70 dB with the plugin. The plugin moved 80-160 Hz by +0.3 dB and everything from 160 Hz to
+6 kHz by -1.7 to -5.3 dB, where the track needed +0.6 / -1.0 / -0.8 / -1.4 / -1.2 / -0.5 / +2.8 dB.
+
+Cause, read from the code and those figures (not measured again):
+
+- There is no peak or unity normalisation of the FIR: the magnitudes are 10^(gain / 20) as
+  designed, and the level match is the script's (mean power over the same 598 points). The
+  range clamp and the weights cannot make that pattern either.
+  `native_tonaltrim_match_profile` (1) pins this: a loud low band and the owner's seven-band
+  profile come out band by band within 0.5 dB.
+- The measurement was held after 30 s, so it was the balance of 110-140 s, kept for the rest
+  of the song. Mean power over 80 Hz - 6 kHz is carried by the low band (about half of it sits
+  in 80-160 Hz for a pink-like guitar). A section whose low band is 6 dB weaker than the
+  long run therefore reads, once level matched, as "lows 2 dB short, everything else 4 dB
+  over": exactly the shape seen. The same test file reproduces it: (2) fails on amendment 1
+  with the two filters 4 dB apart.
+
+Decision: the measurement is the mean of everything heard since the learning started, every
+frame with the same weight, and it never stops. What stays from amendment 1: flat under 8 s,
+the rest and hiss gate, the guard fading out between 9 and 11 s, `match_average` as the
+control that forgets. What changes:
+
+- `match_average` is now when the measurement counts as **settled**: from then on it is what
+  the state keeps, and a new FIR is installed only when a gain has drifted 0.1 dB
+  (`kMatchSettledStepDb`), which the mean of ever more signal does ever more rarely. Checks
+  stay every 2 s; nothing is "held".
+- The state carries the weight of the measurement (`match-learned 2 <points> <frames> ...`).
+  A restored measurement is a prior of that many frames; what is heard next is averaged into
+  it. `reset()` keeps the measurement.
+- Consequence for a bounce that starts mid-song without a saved measurement: the first 8 s
+  are flat, and the filter then follows the mean of what the bounce has played so far, so
+  early sections still colour it until enough has been heard. Only a state saved after a
+  full pass makes an offline render equal to playback, and the plugin host does not carry
+  that state yet (amendment 1, OPEN).
+- If the insert is not the last on its bus, Match matches its own input, not the bus output:
+  anything after it moves the result away from the target by exactly its own response.
+
+CPU: the analysis runs for good again (as before amendment 1, where the bench measured
+p99.9 about 110 us); a restored prior costs 598 multiply-adds per design. Not measured.
