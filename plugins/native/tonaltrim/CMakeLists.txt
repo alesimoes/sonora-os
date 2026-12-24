@@ -30,6 +30,10 @@ add_executable(bench_native_tonaltrim tests/bench_tonaltrim.cpp)
 target_link_libraries(bench_native_tonaltrim PRIVATE sonora_native_tonaltrim_core)
 add_test(NAME native_tonaltrim_bench_smoke COMMAND bench_native_tonaltrim --smoke)
 
+add_executable(bench_native_tonaltrim_match tests/bench_tonaltrim_match.cpp)
+target_link_libraries(bench_native_tonaltrim_match PRIVATE sonora_native_tonaltrim sonora_json)
+add_test(NAME native_tonaltrim_match_bench_smoke COMMAND bench_native_tonaltrim_match --smoke)
+
 # Slice C: the target sources (JSON shape, Master Assistant report,
 # reference spectrum, factory tilts) and the file slot's hand-over to the
 # audio thread (target_slot). Offline code, kept apart from the audio-thread
