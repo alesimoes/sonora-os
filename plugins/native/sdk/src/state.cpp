@@ -251,6 +251,10 @@ std::string save_state(const Processor& p) {
         }
         if (any) root.set("files", std::move(paths));
     }
+    if (const StateData* data = p.state_data()) {
+        std::string text = data->save_data();
+        if (!text.empty()) root.set("data", Value::string(std::move(text)));
+    }
     return written(root);
 }
 
@@ -345,10 +349,27 @@ bool load_state(Processor& p, const std::string& text, std::string& error) {
             wanted[idx] = kv.second.text();
         }
     }
+    // What the processor learned (state_data.h): absent means none, like a
+    // file slot. Checked before the files are touched, applied after them.
+    std::string learned;
+    if (const Value* data = root.find("data")) {
+        if (!data->is_string()) {
+            error = "state 'data' is not a string";
+            return false;
+        }
+        learned = data->text();
+    }
     for (std::uint32_t i = 0; i < slot_count; ++i) {
         std::string why;
         if (!files->load(i, wanted[i], why)) {
             error = std::string("file slot '") + files->slot(i).id + "': " + why;
+            return false;
+        }
+    }
+    if (StateData* data = p.state_data()) {
+        std::string why;
+        if (!data->load_data(learned, why)) {
+            error = "state 'data': " + why;
             return false;
         }
     }

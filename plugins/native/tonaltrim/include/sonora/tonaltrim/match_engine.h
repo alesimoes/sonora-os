@@ -10,18 +10,30 @@
 //
 // Per grid point i (the maths of tools/timbre_match.py):
 //   m_i  the long-term average of the input's power, smoothed over
-//        max(1/48 octave, 10 Hz), then level matched: m_i - 10 log10(mean
-//        power over the grid), so only the shape counts; a point that
-//        stands far off the octave's mean level (a held note's partial)
-//        counts for less, kMatchTonalGuardDb;
+//        max(1/48 octave, 20 Hz), then level matched: m_i - 10 log10(mean
+//        power over the grid), so only the shape counts; on a short
+//        measurement a point that stands far off the octave's mean level (a
+//        held note's partial) counts for less, kMatchTonalGuardDb;
 //   t_i  the target, the same level match;
 //   g_i  clamp((t_i - m_i) * weight_i * depth, +-range), then a short moving
 //        average (points / 60), and fading to 0 dB over about half an octave
 //        beyond the band edges (no cliff).
-// The long-term average is an exponential mean of the STFT's bin powers with
-// a time constant of `average_seconds` (a running mean at the start, so the
-// first seconds are not biased to zero); it freezes on silence, and so do
-// the gains. The FIR is designed by frequency sampling, Hann-windowed and
+// Learn, then hold (ADR-0385, amendment 1). The long-term average is the
+// running mean of the STFT's bin powers over the signal measured so far
+// (rests and hiss are not measured: kSilencePower, kMatchGateRatio):
+//   - under kMatchLearnMinSeconds of signal the FIR stays flat;
+//   - from then on a FIR is designed every `update_seconds` from the mean so
+//     far, each from more signal than the last;
+//   - at `average_seconds` of signal (never under the minimum) the
+//     measurement is HELD: the analysis stops and one FIR stays, redesigned
+//     only when the target, the depth or the range changes.
+// The held measurement is state, not signal: reset() keeps it,
+// set_learned() restores one (a saved session, a bounce), and a change of
+// `average_seconds`, or restart_learn(), learns again. Before this the FIR
+// followed a moving average and never settled: with a short average it was
+// a moving EQ that chased the riff.
+//
+// The FIR is designed by frequency sampling, Hann-windowed and
 // delayed by taps / 2 (A. V. Oppenheim and R. W. Schafer, Discrete-Time
 // Signal Processing, 3rd ed., §7.5), and run by the zero-delay partitioned
 // convolver (dsp/convolver.h, W. G. Gardner, JAES 43(3), 1995), so the
@@ -61,8 +73,8 @@ namespace sonora::tonaltrim {
 struct MatchParams {
     double depth = 1.0;                                    // 0 .. 1
     double range_db = kMatchDefaultRangeDb;                // per-point ceiling
-    double average_seconds = kMatchDefaultAverageSeconds;  // long-term time constant
-    double update_seconds = kMatchDefaultUpdateSeconds;    // FIR redesign period
+    double average_seconds = kMatchDefaultAverageSeconds;  // signal learned before the hold
+    double update_seconds = kMatchDefaultUpdateSeconds;    // FIR redesign period while learning
 };
 
 // Clamps every field into its range, a non-finite one to the default.
@@ -74,11 +86,26 @@ public:
     // same FIR on both: the image never moves). Allocates; false for an
     // unsupported rate, layout or grid.
     bool prepare(double rate, std::uint32_t channels, const MatchGridSpec& spec = kGuitarMatchGrid);
-    // Signal state only (history, averages, convolvers); the gains return to
+    // Signal state only (history, convolvers). A held measurement and its FIR
+    // are kept; one still being learned starts again and the gains return to
     // 0 dB at the next design chunk. The target and the parameters are kept.
     void reset() noexcept SONORA_RT;
 
+    // A change of average_seconds starts the learning again.
     void set_params(const MatchParams& p) noexcept SONORA_RT;
+    // True once the measurement is held (learned, or restored).
+    bool held() const noexcept SONORA_RT { return held_; }
+    // Moves whenever what learned_db() means changes: a hold, a restore, a
+    // new learning.
+    std::uint32_t learn_generation() const noexcept SONORA_RT { return learn_gen_; }
+    // The held measurement, level matched, grid_size() values in dB.
+    const std::vector<double>& learned_db() const noexcept { return meas_db_; }
+    // Holds `db` (grid_size() values, as learned_db() gave them) as if it had
+    // just been learned: the FIR follows at the next design chunk.
+    void set_learned(const double* db) noexcept SONORA_RT;
+    // Forgets the measurement: flat, then learns from the next signal on.
+    void restart_learn() noexcept SONORA_RT;
+
     // The target on the grid, grid_size() values; weight (0..1 per point,
     // null = all 1). Any absolute level: the shape counts. Non-finite
     // values read as a point to leave alone (weight 0).
@@ -127,6 +154,7 @@ private:
     void kernel_parts() noexcept SONORA_RT;
     // prepare(): the flat design, whole, then into both kernels.
     void design_flat() noexcept;
+    void forget_measurement() noexcept SONORA_RT;
     void render_chunk(const float* const* in, float* const* out, std::uint32_t len) noexcept SONORA_RT;
     bool build_tables(const MatchGridSpec& spec);
 
@@ -137,7 +165,12 @@ private:
     std::vector<double> grid_hz_;
     MatchParams params_;
     std::uint32_t update_hops_ = 1;
-    double avg_alpha_ = 0.0;
+    // Learn, then hold: frames before the first design, frames at the hold.
+    std::uint64_t first_frames_ = 1, hold_frames_ = 1;
+    bool held_ = false, hold_next_ = false;
+    std::uint32_t learn_gen_ = 0;
+    double ref_ms_ = 0.0;     // the loudest frame learned from so far (mean square)
+    double guard_mix_ = 1.0;  // the tonal guard's share in the design under way
 
     // Analysis.
     SlicedFft ana_sf_;  // a real FFT of analysis_n as a complex one of half

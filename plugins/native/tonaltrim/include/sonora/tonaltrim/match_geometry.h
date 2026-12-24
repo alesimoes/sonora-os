@@ -7,8 +7,8 @@
 // linear-phase FIR of 8192 taps or more: the timbre moves, the notes do not.
 //
 // Measured design (the finisher point-resolution study): the match band is
-// 80 Hz .. 6 kHz; the effective smoothing is max(1/48 octave, 10 Hz), about
-// 215 independent points; the control grid is 1/96 octave, 598 points; the
+// 80 Hz .. 6 kHz; the effective smoothing is max(1/48 octave, 20 Hz), about
+// 165 independent points; the control grid is 1/96 octave, 598 points; the
 // FIR resolves rate / taps = 5.9 Hz at 48 kHz. A mix-level variant needs a
 // grid of 5000 points or more over 20 Hz .. 20 kHz: the grid is a MatchGridSpec,
 // not a literal, so that variant is a different spec, not different code.
@@ -35,12 +35,14 @@ inline constexpr MatchGridSpec kMixMatchGrid = {20.0, 20000.0, 512};
 // The most points any grid may have (the target slot's capacity).
 inline constexpr std::uint32_t kMatchMaxGridPoints = 6144;
 
-// Smoothing of the measured spectrum: a window of max(1/48 octave, 10 Hz)
-// around every grid point (timbre, not pitch: a single note's partials are
-// narrower than the window at the points that matter, and the long-term
-// average spreads them over many notes).
+// Smoothing of the measured spectrum: a window of max(1/48 octave, 20 Hz)
+// around every grid point. The same two numbers as width() in
+// tools/timbre_match.py, which writes the target: change both or neither.
+// 20 Hz (owner, 2026-12-24; it was 10) is still far below the 65 Hz spacing
+// of the harmonics of a drop-C guitar's lowest note, so a point reads timbre,
+// not pitch, while the long-term average spreads the notes themselves.
 inline constexpr double kMatchSmoothOctaves = 1.0 / 48.0;
-inline constexpr double kMatchSmoothMinHz = 10.0;
+inline constexpr double kMatchSmoothMinHz = 20.0;
 // Outside the band the gain fades to 0 dB over this many octaves, starting
 // at the band edge divided (or multiplied) by this ratio: no cliff.
 inline constexpr double kMatchFadeRatio = 1.4;
@@ -61,17 +63,39 @@ inline constexpr double kMatchTonalGuardDb = 2.5;
 inline constexpr int kMatchTonalGuardPower = 6;
 // The reference window, in octaves, centred on the point.
 inline constexpr double kMatchTonalGuardOctaves = 1.0;
+// The guard is for a short measurement only (ADR-0385, amendment 1). On a
+// long one the notes have moved and what still stands off the octave's mean
+// is the track's own timbre (a cabinet's notch, a resonance), which is the
+// thing to match: with the guard always on, nothing narrower than an octave
+// and deeper than about 3 dB was ever corrected. Full up to the first time,
+// fading to none at the second (seconds of measured signal).
+inline constexpr double kMatchGuardFullSeconds = 9.0;
+inline constexpr double kMatchGuardOffSeconds = 11.0;
+
+// Learn, then hold (ADR-0385, amendment 1). Nothing is designed before this
+// much signal has been measured: until then the FIR is flat, so a short clip
+// or a bounce that starts mid-song is never worse than no plugin. Less than
+// this measures the riff being played, not the instrument.
+inline constexpr double kMatchLearnMinSeconds = 8.0;
+// A frame this far under the loudest frame measured so far is a rest, hiss
+// or a tail, and is not learned from (the absolute floor, kSilencePower,
+// still applies): -25 dB in power. A frame this far OVER everything before it
+// says that everything before it was such a rest: the learning starts again.
+inline constexpr double kMatchGateRatio = 0.0031622776601683794;
 
 // Work units (butterflies, bins, ...) one step() of the engine may spend; the
 // engine steps once per half convolver block (128 samples at 256).
 inline constexpr std::uint32_t kMatchSliceUnits = 4096;
 
 inline constexpr double kMatchMinRangeDb = 0.5;
-inline constexpr double kMatchMaxRangeDb = 12.0;
-inline constexpr double kMatchDefaultRangeDb = 6.0;
+// Owner, 2026-12-24: up to 18 dB, 12 by default (it was 12 and 6). The range
+// is the only ceiling on a point's gain; there is no second one.
+inline constexpr double kMatchMaxRangeDb = 18.0;
+inline constexpr double kMatchDefaultRangeDb = 12.0;
 inline constexpr double kMatchMinAverageSeconds = 1.0;
 inline constexpr double kMatchMaxAverageSeconds = 600.0;
-// Minutes-scale on a song: a few seconds of a loud chord must not move it.
+// How much signal is learned before the measurement is held (never less
+// than kMatchLearnMinSeconds): a few seconds of a loud chord must not set it.
 inline constexpr double kMatchDefaultAverageSeconds = 30.0;
 inline constexpr double kMatchMinUpdateSeconds = 0.25;
 inline constexpr double kMatchMaxUpdateSeconds = 30.0;

@@ -3,6 +3,7 @@
 #include <array>
 #include <cmath>
 #include <cstdint>
+#include <cstdlib>
 #include <mutex>
 #include <string>
 #include <vector>
@@ -15,6 +16,7 @@
 #include "sonora/tonaltrim/core.h"
 #include "sonora/tonaltrim/level_match.h"
 #include "sonora/tonaltrim/match_engine.h"
+#include "sonora/tonaltrim/match_learned_slot.h"
 #include "sonora/tonaltrim/match_target_slot.h"
 #include "sonora/tonaltrim/target.h"
 #include "sonora/tonaltrim/target_slot.h"
@@ -62,8 +64,13 @@ const ParamInfo kParams[kParamCount] = {
     // Match mode (appended ids). `mode` takes effect at the next prepare():
     // it changes the latency (ADR-0011 1.5).
     {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kModeChoices, 2},
-    TT_PARAM("match_range", "Match range", Unit::Decibel, Taper::Linear, 0.5f, 12.0f, 6.0f, "%.1f dB"),
+    // 0.5 .. 18 dB, 12 by default (owner, 2026-12-24): the only ceiling on a
+    // point's gain in Match.
+    TT_PARAM("match_range", "Match range", Unit::Decibel, Taper::Linear, 0.5f, 18.0f, 12.0f, "%.1f dB"),
     TT_PARAM("match_average", "Match average", Unit::Seconds, Taper::Log, 1.0f, 600.0f, 30.0f, "%.0f s"),
+    // Match has its own depth, 100 % by default (a match is meant whole),
+    // so that `depth` keeps the adaptive mode's 50 % and its goldens.
+    TT_PARAM("match_depth", "Match depth", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, "%.0f %%"),
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
@@ -82,6 +89,7 @@ const ParamHint kHints[] = {
     {"mode", "target", Widget::Choice, nullptr},
     {"match_range", "target", Widget::Knob, nullptr},
     {"match_average", "target", Widget::Knob, nullptr},
+    {"match_depth", "target", Widget::Knob, nullptr},
 };
 
 // In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
@@ -106,7 +114,13 @@ const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "a
 const UiHints kUi = {kHints, sizeof(kHints) / sizeof(kHints[0]), kMeters, ui::kMeterCount,
                      kCurves, ui::kCurveCount, nullptr, &kTrimLayout};
 
-class TonalTrim final : public ProcessorBase, public FileSlots {
+// The held Match measurement as text: "match-learned 1 <count>" then one
+// integer per grid point, in thousandths of a dB. Integers only, so that no
+// locale's decimal comma can change what is written or read.
+const char kLearnedTag[] = "match-learned 1 ";
+constexpr long kLearnedLimit = 400000;  // +-400 dB, the engine's own clamp
+
+class TonalTrim final : public ProcessorBase, public FileSlots, public StateData {
 public:
     TonalTrim() : ProcessorBase(kDesc) {
         publish_levels(ui::kMeterIn, ui::kMeterOut);
@@ -144,6 +158,61 @@ public:
     std::string path(std::uint32_t) const override {
         std::lock_guard<std::mutex> lock(path_mutex_);
         return path_;
+    }
+
+    StateData* state_data() noexcept override { return this; }
+    const StateData* state_data() const noexcept override { return this; }
+
+    // What Match holds now: what the audio thread last published, or, before
+    // it ever ran, what a state load put in.
+    std::string save_data() const override {
+        std::lock_guard<std::mutex> lock(learned_mutex_);
+        const auto n = static_cast<std::uint32_t>(match_grid_.size());
+        std::vector<double> db(n, 0.0);
+        const tonaltrim::MatchLearnedSlot& from = learned_out_.generation() != 0 ? learned_out_ : learned_in_;
+        bool present = false;
+        // A write is a few hundred stores: a read that met one meets none the next time.
+        for (int tries = 0; tries < 1000 && !from.read(db.data(), n, present); ++tries) present = false;
+        if (!present) return {};
+        std::string text = kLearnedTag + std::to_string(n);
+        for (const double v : db) text += ' ' + std::to_string(std::lround(v * 1000.0));
+        return text;
+    }
+
+    bool load_data(const std::string& text, std::string& error) override {
+        const auto n = static_cast<std::uint32_t>(match_grid_.size());
+        std::vector<double> db;
+        if (!text.empty()) {
+            const std::size_t tag = sizeof(kLearnedTag) - 1;
+            if (text.compare(0, tag, kLearnedTag) != 0) {
+                error = "not a Match measurement";
+                return false;
+            }
+            const char* at = text.c_str() + tag;
+            char* end = nullptr;
+            const long count = std::strtol(at, &end, 10);
+            if (end == at || count != static_cast<long>(n)) {
+                error = "the Match measurement is for another grid";
+                return false;
+            }
+            db.reserve(n);
+            for (std::uint32_t i = 0; i < n; ++i) {
+                at = end;
+                const long v = std::strtol(at, &end, 10);
+                if (end == at || v < -kLearnedLimit || v > kLearnedLimit) {
+                    error = "the Match measurement is cut short or out of range";
+                    return false;
+                }
+                db.push_back(static_cast<double>(v) / 1000.0);
+            }
+            if (*end != '\0') {
+                error = "the Match measurement has more values than its grid";
+                return false;
+            }
+        }
+        std::lock_guard<std::mutex> lock(learned_mutex_);
+        learned_in_.write(db.data(), n, !db.empty());
+        return true;
     }
 
 protected:
@@ -207,13 +276,51 @@ private:
         match_file_ = false;
         seen_generation_ = 0xFFFFFFFFu;
         match_engine_.set_params(match_params());
+        restore_learned();
         set_latency(match_engine_.latency());
         return true;
     }
 
+    // prepare(): the engine starts with nothing learned, so what was held
+    // goes back in. What this instance learned while it ran wins over an
+    // older state load; a load nobody has taken yet wins over both.
+    void restore_learned() {
+        const std::uint32_t n = match_engine_.grid_size();
+        learned_buf_.assign(n, 0.0);
+        std::lock_guard<std::mutex> lock(learned_mutex_);
+        bool present = false;
+        const bool pending = learned_in_.generation() != seen_learned_in_;
+        if (!pending && learned_out_.generation() != 0 && learned_out_.read(learned_buf_.data(), n, present))
+            learned_in_.write(learned_buf_.data(), n, present);
+        present = false;
+        if (learned_in_.read(learned_buf_.data(), n, present) && present) match_engine_.set_learned(learned_buf_.data());
+        seen_learned_in_ = learned_in_.generation();
+        seen_learn_gen_ = match_engine_.learn_generation();
+    }
+
+    // Audio thread: a measurement a state load put in is held from here on;
+    // a load without one learns again. Two integer compares when idle.
+    void sync_learned() noexcept {
+        const std::uint32_t gen = learned_in_.generation();
+        if (gen == seen_learned_in_) return;
+        bool present = false;
+        if (!learned_in_.read(learned_buf_.data(), match_engine_.grid_size(), present)) return;
+        if (present) match_engine_.set_learned(learned_buf_.data());
+        else match_engine_.restart_learn();
+        seen_learned_in_ = gen;
+    }
+
+    // Audio thread: what the engine holds now, for the next state save.
+    void publish_learned() noexcept {
+        const std::uint32_t gen = match_engine_.learn_generation();
+        if (gen == seen_learn_gen_) return;
+        learned_out_.write(match_engine_.learned_db().data(), match_engine_.grid_size(), match_engine_.held());
+        seen_learn_gen_ = gen;
+    }
+
     tonaltrim::MatchParams match_params() noexcept {
         tonaltrim::MatchParams p;
-        p.depth = smoother(kDepth).current() * 0.01;
+        p.depth = smoother(kMatchDepth).current() * 0.01;
         p.range_db = smoother(kMatchRange).current();
         p.average_seconds = smoother(kMatchAverage).current();
         return p;
@@ -235,10 +342,14 @@ private:
     }
 
     void render_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
-        for (std::uint32_t i : {kDepth, kMatchRange, kMatchAverage}) smoother(i).advance(frames);
-        sync_match_target();
+        for (std::uint32_t i : {kMatchDepth, kMatchRange, kMatchAverage}) smoother(i).advance(frames);
+        // The settings first: a change of the average learns again, and a
+        // restored measurement must come after that, not be undone by it.
         match_engine_.set_params(match_params());
+        sync_match_target();
+        sync_learned();
         match_engine_.process(in, out, frames);
+        publish_learned();
         apply_match(in, out, frames);
     }
 
@@ -346,6 +457,12 @@ private:
     std::vector<double> match_grid_, match_db_, match_w_;
     bool match_file_ = false;
     std::uint32_t seen_generation_ = 0xFFFFFFFFu;
+    // The held measurement across threads (match_learned_slot.h): in from a
+    // state load, out to a state save.
+    tonaltrim::MatchLearnedSlot learned_in_, learned_out_;
+    mutable std::mutex learned_mutex_;  // control threads
+    std::vector<double> learned_buf_;
+    std::uint32_t seen_learned_in_ = 0, seen_learn_gen_ = 0;
     mutable std::mutex path_mutex_;  // control threads
     std::string path_;
     ui::Frame frame_;

@@ -11,6 +11,7 @@
 #include "sonora/native/files.h"
 #include "sonora/native/param.h"
 #include "sonora/native/response.h"
+#include "sonora/native/state_data.h"
 #include "sonora/native/ui_hints.h"
 #include "sonora/rt.h"
 
@@ -92,6 +93,11 @@ public:
 
     virtual FileSlots* files() noexcept { return nullptr; }
     virtual const FileSlots* files() const noexcept { return nullptr; }
+
+    // What the processor learned from the signal and keeps in its state, or
+    // null (nearly every processor): see state_data.h. Control threads.
+    virtual StateData* state_data() noexcept { return nullptr; }
+    virtual const StateData* state_data() const noexcept { return nullptr; }
 };
 
 }  // namespace sonora::native

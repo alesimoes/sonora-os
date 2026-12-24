@@ -21,12 +21,16 @@
 // Match mode (plan tonaltrim.match_mode). `mode` = Match swaps the adaptive
 // correctors for a static timbre match: the long-term spectrum is steered to
 // the File target point by point (about 600 points over 80 Hz .. 6 kHz at
-// 1/96 octave, smoothing max(1/48 octave, 10 Hz)) at equal loudness, by one
+// 1/96 octave, smoothing max(1/48 octave, 20 Hz)) at equal loudness, by one
 // fixed linear-phase FIR of 8192 taps or more (sonora/tonaltrim/match_engine.h).
 // The latency becomes taps / 2 (4096 samples at 44.1 and 48 kHz), declared
 // exactly like the adaptive mode's, at the next prepare() (`mode` is a
-// reconfiguring parameter). `depth` scales the correction, `match_range` caps
-// any point (0.5 .. 12 dB), `match_average` is the average's time constant.
+// reconfiguring parameter). `match_depth` scales the correction (100 % by
+// default; `depth` is the adaptive mode's and Match ignores it), `match_range`
+// caps any point (0.5 .. 18 dB, 12 by default), `match_average` is how much
+// signal is learned before the measurement is held (never under 8 s; nothing
+// is corrected before 8 s have been heard). The held measurement is saved
+// with the state (state_data.h); moving `match_average` learns again.
 // The same "target" file slot feeds both modes; Match also reads the optional
 // per-point "weight" array and files of up to 16384 points. Adaptive mode, its
 // parameters and its output are untouched.
@@ -64,7 +68,8 @@ enum : std::uint32_t {
     // Appended for the Match mode (plan tonaltrim.match_mode); ids never move.
     kMode,          // choice: Adaptive (all of the above), Match; read at prepare()
     kMatchRange,    // dB: Match mode, the ceiling of any point's correction
-    kMatchAverage,  // seconds: Match mode, the long-term average's time constant
+    kMatchAverage,  // seconds: Match mode, the signal learned before the hold
+    kMatchDepth,    // percent: Match mode, how much of the match is applied
     kParamCount,
 };
 }  // namespace tonaltrim_params

@@ -62,8 +62,10 @@ int main(int argc, char** argv) {
 
     auto p = make_tonaltrim();
     p->set_param(kMode, 1.0f);
-    p->set_param(kDepth, 100.0f);
-    p->set_param(kMatchAverage, 1.0f);
+    p->set_param(kMatchDepth, 100.0f);
+    // The longest learning: the measurement is never held within the run, so
+    // every block carries the analysis and, from 8 s on, a redesign every 2 s.
+    p->set_param(kMatchAverage, 600.0f);
     p->set_param(kTarget, 3.0f);
     std::string err;
     if (!p->files()->load(0, file, err)) {

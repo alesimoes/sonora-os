@@ -1,16 +1,25 @@
 #!/usr/bin/env python3
 """Timbre match: per-point gain between our guitar and the reference guitar band, as a linear-phase FIR.
-Resolution: smoothing = max(1/48 oct, 10 Hz) over 80 Hz-6 kHz, dense 1/96 oct grid, gain per point weighted by
-cross-song consistency and capped at +-6 dB, fading to 0 dB outside the band. FIR 8192 taps @ 48 kHz."""
+Resolution: smoothing = max(1/48 oct, 20 Hz) over 80 Hz-6 kHz, dense 1/96 oct grid, gain per point weighted by
+cross-song consistency and capped at +-12 dB, fading to 0 dB outside the band. FIR 8192 taps @ 48 kHz.
+This is the offline model of AS Tonal Trim's Match mode (plugins/native/tonaltrim, match_geometry.h): the grid, the
+smoothing width, the level normalisation and the cap are the same numbers there; change both or neither."""
 import sys, json, glob, subprocess, numpy as np
 from scipy.signal import welch
 from scipy.interpolate import interp1d
-SR=48000; NP=32768; LO,HI=80.0,6000.0; CAP=6.0; TAPS=8192
+SR=48000; NP=32768; LO,HI=80.0,6000.0; CAP=12.0; TAPS=8192   # CAP = the plugin's default match_range
 GRID=np.geomspace(LO,HI,int(np.log2(HI/LO)*96)+1)             # 1/96 oct, ~600 points
 def load(p):
     raw=subprocess.run(["ffmpeg","-v","error","-i",p,"-ar",str(SR),"-ac","1","-f","f32le","-"],capture_output=True,check=True).stdout
     return np.frombuffer(raw,dtype=np.float32).astype(np.float64)
-def width(c): return max(c*(2**(1/96)-2**(-1/96)), 10.0)       # smoothing bandwidth in Hz: max(1/48 oct, 10 Hz)
+# Smoothing bandwidth in Hz: max(1/48 oct, 20 Hz), the plugin's kMatchSmoothOctaves / kMatchSmoothMinHz. 20 Hz (it was
+# 10) is still far below the 65 Hz spacing of the harmonics of a drop-C guitar's lowest note: timbre, not pitch.
+def width(c): return max(c*(2**(1/96)-2**(-1/96)), 20.0)
+# How much a point is trusted, from the spread (std, dB) of the references there: 1 where they agree within 3 dB
+# (songs differ 2-3 dB between themselves anyway), falling off only above that, 0.5 at 5 dB. It was
+# 1/(1+(spread/2)^2), whose mean over the grid was 0.35: no filter could then bring the mean error under about 2 dB.
+AGREE_DB=3.0
+def weight(spread): return 1/(1+(np.maximum(spread-AGREE_DB,0.0)/2.0)**2)
 def ltas(x):
     f,P=welch(x,SR,nperseg=NP); out=np.empty(len(GRID))
     for i,c in enumerate(GRID):
@@ -34,7 +43,7 @@ def fir_from_gain(g_db):
 def design(ours_wav, tgt, spread, name):
     x,sr=__import__("soundfile").read(ours_wav,dtype="float64",always_2d=True); m=x.mean(axis=1)
     o=normalise(ltas(m)); diff=tgt-o
-    w=1/(1+(spread/2.0)**2)                                     # consistent points (small spread) count fully
+    w=weight(spread)                                            # consistent points (spread <= 3 dB) count fully
     g=np.clip(diff*w,-CAP,CAP)
     k=max(3,int(len(GRID)/60)|1); g=np.convolve(np.pad(g,(k//2,k//2),mode="edge"),np.ones(k)/k,mode="valid")   # light extra smoothing
     h=fir_from_gain(g)
@@ -45,9 +54,10 @@ if __name__=="__main__":
     ref_glob,quiet_json,out_json=sys.argv[1:4]
     tgt,spread=target(quiet_json,ref_glob)
     # The AS Tonal Trim Match target file (match_target.h): the grid, the level in dB and the weight of
-    # each point (the same 1/(1+(spread/2)^2) used by design() below: a point on which the references
-    # disagree counts for less; plain 1 where they agree).
-    json.dump({"bands_hz":GRID.tolist(),"db":tgt.tolist(),"weight":(1/(1+(spread/2.0)**2)).tolist()},open(out_json,"w"))
+    # each point (weight() above, the one design() uses: a point on which the references disagree by more
+    # than 3 dB counts for less; plain 1 where they agree).
+    w=weight(spread); print(f"weight: mean {w.mean():.2f} min {w.min():.2f} max {w.max():.2f} | points at 1.0: {(w>=1).sum()}/{len(w)}")
+    json.dump({"bands_hz":GRID.tolist(),"db":tgt.tolist(),"weight":w.tolist()},open(out_json,"w"))
     for name,wav in (("base","../gtrwork/gtr-base/Bounced Files/gtr-base-164_01.wav"),("riff","../gtrwork/gtr-riff/Bounced Files/gtr-riff-164_01.wav")):
         o,g,h=design(wav,tgt,spread,name); sf.write(f"ir_{name}.wav",h.astype(np.float32),SR,subtype="FLOAT")
         x,_=sf.read(wav,dtype="float64",always_2d=True); y=np.stack([np.convolve(x[:,c],h,mode="same") for c in range(2)],1)

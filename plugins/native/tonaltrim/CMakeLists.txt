@@ -80,10 +80,14 @@ add_test(NAME native_tonaltrim_ui COMMAND test_native_tonaltrim_ui)
 # Match mode (plan tonaltrim.match_mode): the engine without the host (static
 # match, notes not copied, exact latency, silence, block independence), the
 # target file with weights, and the mode wired into the processor.
-foreach(_t match_engine match_target match_wire)
+# match_converge: end to end through the processor, scored with the metric of
+# tools/timbre_match.py (ADR-0385 amendment 1): the target is reached, never
+# worse than the unprocessed track, held, and restored from the state.
+foreach(_t match_engine match_target match_wire match_converge)
   add_executable(test_native_tonaltrim_${_t} tests/test_${_t}.cpp)
   add_test(NAME native_tonaltrim_${_t} COMMAND test_native_tonaltrim_${_t})
 endforeach()
 target_link_libraries(test_native_tonaltrim_match_engine PRIVATE sonora_native_tonaltrim_core)
 target_link_libraries(test_native_tonaltrim_match_target PRIVATE sonora_native_tonaltrim_target)
 target_link_libraries(test_native_tonaltrim_match_wire PRIVATE sonora_native_tonaltrim sonora_json)
+target_link_libraries(test_native_tonaltrim_match_converge PRIVATE sonora_native_tonaltrim sonora_json sonora_dsp)

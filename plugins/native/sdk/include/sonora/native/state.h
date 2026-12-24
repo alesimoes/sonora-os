@@ -45,6 +45,8 @@ std::string descriptor_json(const Descriptor& d, const FormatSymbol* symbols = n
 // "files": {"<slot id>": "<path>"}, only for a slot not at its default. What
 // a path means across machines is the host's business (ADR-0029 §6); the
 // state carries it as the format gave it.
+// A processor that keeps what it learned (state_data.h) saves it under
+// "data", one opaque string; a state without it clears what was learned.
 std::string save_state(const Processor& p);
 // On failure the processor is unchanged and `error` says why. A file that
 // cannot be read is such a failure, found before any value is applied; with

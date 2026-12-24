@@ -35,7 +35,7 @@ MatchParams sanitize_match(const MatchParams& p) noexcept SONORA_RT {
 
 bool MatchEngine::build_tables(const MatchGridSpec& spec) {
     // Smoothing window per grid point, in analysis bins: [c - w, c + w) with
-    // 2 w = max(c * (2^(1/96) - 2^(-1/96)), 10 Hz), at least the nearest bin.
+    // 2 w = max(c * (2^(1/96) - 2^(-1/96)), 20 Hz), at least the nearest bin.
     const double bin_hz = geo_.rate / geo_.analysis_n;
     const std::uint32_t last = geo_.analysis_n / 2;
     bin_lo_.assign(n_, 0);
@@ -136,6 +136,9 @@ bool MatchEngine::prepare(double rate, std::uint32_t channels, const MatchGridSp
     for (auto& k : kernels_) k.set(design_h_.data(), geo_.taps);
     mix_ = 0.0;
     goal_ = 0;
+    // A new configuration holds nothing: the owner of a saved measurement
+    // hands it back with set_learned().
+    held_ = hold_next_ = false;
     reset();
     return true;
 }
@@ -144,24 +147,60 @@ void MatchEngine::reset() noexcept SONORA_RT {
     for (auto& per_kernel : conv_)
         for (auto& c : per_kernel) c.reset();
     std::fill(ring_.begin(), ring_.end(), 0.0);
+    ring_pos_ = ring_count_ = hop_count_ = chunk_fill_ = 0;
+    frozen_ = false;
+    if (held_) {
+        // The held measurement is not signal state, and the FIR in use was
+        // designed from it: both stay. A design cut short here is done again.
+        if (phase_ != Phase::Idle) dirty_ = true;
+        phase_ = Phase::Idle;
+        return;
+    }
+    forget_measurement();
+}
+
+// The measurement so far, and the gains with it: flat at the next chunk (a
+// flat design replaces the FIR in use there, not here on the caller's call).
+void MatchEngine::forget_measurement() noexcept SONORA_RT {
     std::fill(avg_.begin(), avg_.end(), 0.0);
     std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
     std::fill(meas_db_.begin(), meas_db_.end(), 0.0);
-    ring_pos_ = ring_count_ = hop_count_ = chunk_fill_ = hops_since_design_ = 0;
+    hops_since_design_ = 0;
     frames_ = 0;
-    frozen_ = false;
+    ref_ms_ = 0.0;
+    held_ = hold_next_ = false;
     phase_ = Phase::Idle;
     dirty_ = false;
-    // The FIR in use may hold the old gains: a flat design replaces it at the
-    // next chunk instead of redesigning here, on the caller's call.
     flat_pending_ = true;
+}
+
+void MatchEngine::restart_learn() noexcept SONORA_RT {
+    forget_measurement();
+    ++learn_gen_;
+}
+
+void MatchEngine::set_learned(const double* db) noexcept SONORA_RT {
+    for (std::uint32_t i = 0; i < n_; ++i) meas_db_[i] = std::isfinite(db[i]) ? std::clamp(db[i], -400.0, 400.0) : 0.0;
+    held_ = true;
+    hold_next_ = false;
+    frames_ = hold_frames_;
+    hops_since_design_ = 0;
+    phase_ = Phase::Idle;
+    flat_pending_ = false;
+    dirty_ = true;
+    ++learn_gen_;
 }
 
 void MatchEngine::set_params(const MatchParams& p) noexcept SONORA_RT {
     const MatchParams s = sanitize_match(p);
     if (s.depth != params_.depth || s.range_db != params_.range_db) dirty_ = true;
+    const bool relearn = s.average_seconds != params_.average_seconds;
     params_ = s;
-    avg_alpha_ = geo_.hop / (params_.average_seconds * geo_.rate);
+    const double per_second = geo_.rate / geo_.hop;
+    first_frames_ = static_cast<std::uint64_t>(std::ceil(kMatchLearnMinSeconds * per_second));
+    hold_frames_ = std::max(first_frames_, static_cast<std::uint64_t>(std::ceil(params_.average_seconds * per_second)));
+    // The one control that says "measure again": how much to learn changed.
+    if (relearn && n_ != 0 && (held_ || frames_ != 0)) restart_learn();
     const double hops = std::round(params_.update_seconds * geo_.rate / geo_.hop);
     update_hops_ = static_cast<std::uint32_t>(std::max(1.0, hops));
 }
@@ -246,13 +285,19 @@ void MatchEngine::render_chunk(const float* const* in, float* const* out, std::u
 
 void MatchEngine::step() noexcept SONORA_RT {
     if (phase_ == Phase::Idle) {
-        if (flat_pending_) {
+        if (held_ && dirty_) {
+            // Held: the gains again from the held measurement (a new target,
+            // depth or range, or a restore), without any analysis.
+            flat_pending_ = false;
+            idx_ = 0;
+            phase_ = Phase::GainFinish;
+        } else if (flat_pending_) {
             flat_pending_ = false;
             idx_ = 0;
             phase_ = Phase::FirSpec;
         } else if (hop_count_ >= geo_.hop) {
             hop_count_ -= geo_.hop;
-            if (ring_count_ >= geo_.analysis_n) {
+            if (!held_ && ring_count_ >= geo_.analysis_n) {
                 // The frame is the newest analysis_n samples as of now: the
                 // first slice (below) reads from the oldest, before the ring
                 // overwrites any of it.

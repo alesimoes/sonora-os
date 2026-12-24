@@ -69,11 +69,24 @@ void MatchEngine::ana_pack() noexcept SONORA_RT {
     }
     idx_ = end;
     if (end < m) return;
-    frozen_ = ms_ / an < kSilencePower;
+    // Not learned from: silence, and a frame far under the loudest so far (a
+    // rest, hiss, a tail), which would otherwise count toward the hold.
+    const double ms = ms_ / an;
+    frozen_ = ms < kSilencePower || ms < ref_ms_ * kMatchGateRatio;
     if (frozen_) {
         phase_ = Phase::Idle;
         return;
     }
+    if (frames_ != 0 && ms * kMatchGateRatio > ref_ms_) {
+        // Everything measured so far was that far under this frame: it was
+        // the rest before the music. Start over, flat, from this frame.
+        std::fill(avg_.begin(), avg_.end(), 0.0);
+        std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
+        frames_ = 0;
+        hops_since_design_ = 0;
+        flat_pending_ = true;
+    }
+    ref_ms_ = std::max(ref_ms_, ms);
     ana_sf_.begin();
     phase_ = Phase::AnaFft;
 }
@@ -81,9 +94,10 @@ void MatchEngine::ana_pack() noexcept SONORA_RT {
 void MatchEngine::ana_fft() noexcept SONORA_RT {
     if (!ana_sf_.step(ana_z_.data(), slice_)) return;
     idx_ = 0;
-    // A running mean until the frame count reaches the time constant, then the
-    // exponential one: the first frames are not pulled toward zero.
-    ana_alpha_ = std::max(avg_alpha_, 1.0 / static_cast<double>(frames_ + 1));
+    // The running mean of every frame learned from: the hold comes before
+    // any frame would have to be forgotten, so no frame weighs more than
+    // another and a short `average_seconds` does not mean a short memory.
+    ana_alpha_ = 1.0 / static_cast<double>(frames_ + 1);
     phase_ = Phase::AnaPost;
 }
 
@@ -107,10 +121,18 @@ void MatchEngine::ana_post() noexcept SONORA_RT {
     if (end <= m) return;
     ++frames_;
     ++hops_since_design_;
-    // Frozen frames never get here: on silence no new design is due unless a
-    // setting changed.
+    // Frozen frames never get here: on silence nothing is learned and no
+    // design is due. Nothing is designed either before the minimum has been
+    // learned (a pending change of setting waits with it); the design that
+    // reaches the hold is the last one from the signal.
     idx_ = 0;
-    phase_ = (dirty_ || hops_since_design_ >= update_hops_) ? Phase::GainPrefix : Phase::Idle;
+    const bool due = frames_ >= first_frames_ && (dirty_ || hops_since_design_ >= update_hops_);
+    if (due) {
+        hold_next_ = frames_ >= hold_frames_;
+        const double measured = static_cast<double>(frames_) * geo_.hop / geo_.rate;
+        guard_mix_ = std::clamp((kMatchGuardOffSeconds - measured) / (kMatchGuardOffSeconds - kMatchGuardFullSeconds), 0.0, 1.0);
+    }
+    phase_ = due ? Phase::GainPrefix : Phase::Idle;
 }
 
 void MatchEngine::gain_prefix() noexcept SONORA_RT {
@@ -132,7 +154,9 @@ void MatchEngine::gain_points() noexcept SONORA_RT {
 }
 
 // The tonal guard (match_geometry.h): against the mean level of the octave
-// around the point.
+// around the point, for its share guard_mix_ (none on a long measurement:
+// the point is then its own level, as tools/timbre_match.py takes it). Then
+// the level match, the script's normalise(): mean POWER over the grid = 0 dB.
 void MatchEngine::gain_guard() noexcept SONORA_RT {
     const std::uint32_t end = slice_end(idx_, slice_ / kGuardDiv + 1, n_);
     for (std::uint32_t i = idx_; i < end; ++i) {
@@ -141,16 +165,24 @@ void MatchEngine::gain_guard() noexcept SONORA_RT {
         const double coarse = power_db((point_prefix_[b] - point_prefix_[a]) / (b - a));
         const double dist = power_db(meas_lin_[i]) - coarse;
         const double keep = 1.0 / (1.0 + std::pow(std::fabs(dist) / kMatchTonalGuardDb, kMatchTonalGuardPower));
-        meas_db_[i] = coarse + dist * keep;
+        meas_db_[i] = coarse + dist * (1.0 - guard_mix_ * (1.0 - keep));
         used_mean_ += std::pow(10.0, meas_db_[i] / 10.0);
     }
     idx_ = end;
-    if (end == n_) phase_ = Phase::GainFinish;
-}
-
-void MatchEngine::gain_finish() noexcept SONORA_RT {
+    if (end < n_) return;
     const double off = power_db(used_mean_ / n_);
     for (std::uint32_t i = 0; i < n_; ++i) meas_db_[i] -= off;
+    if (hold_next_) {
+        hold_next_ = false;
+        held_ = true;
+        ++learn_gen_;
+    }
+    phase_ = Phase::GainFinish;
+}
+
+// From the level-matched measurement alone, so that a held one is designed
+// from again whenever a setting changes.
+void MatchEngine::gain_finish() noexcept SONORA_RT {
     for (std::uint32_t i = 0; i < n_; ++i) {
         const double d = has_target_ ? (target_db_[i] - meas_db_[i]) * target_w_[i] * params_.depth : 0.0;
         raw_db_[i] = std::clamp(d, -params_.range_db, params_.range_db);

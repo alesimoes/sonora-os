@@ -125,8 +125,8 @@ std::string dense_tilt_json(double tilt) {
 std::unique_ptr<Processor> make(float mode, const std::string& file = "", float target = 3.0f) {
     auto p = make_tonaltrim();
     p->set_param(kMode, mode);
-    p->set_param(kDepth, 100.0f);
-    p->set_param(kMatchAverage, 1.0f);
+    p->set_param(kMatchDepth, 100.0f);
+    p->set_param(kMatchAverage, 1.0f);  // the least: the engine still learns 8 s, then holds
     p->set_param(kTarget, target);
     std::string err;
     if (!file.empty() && !p->files()->load(0, file, err)) {
@@ -171,11 +171,12 @@ int test_latency_and_default() {
 }
 
 int test_file_steers_and_no_alloc(const fs::path& dir) {
-    const Chans x = pink(dsp_quick() ? 10.0 : 14.0, 7);
+    // Nothing is designed from under 8 s of signal; the filter is in by 9 s.
+    const Chans x = pink(dsp_quick() ? 13.0 : 16.0, 7);
     const std::string file = write_file(dir, "tilt.json", dense_tilt_json(6.0));  // 6 dB/oct above the pink input
     auto flat = make(1.0f, "", 0.0f);  // no File target: Match holds 0 dB
     auto steered = make(1.0f, file);
-    const std::size_t from = x[0].size() * 2 / 3;
+    const auto from = static_cast<std::size_t>(9.5 * kFs);
     const std::uint32_t lat = steered->latency();
     g_allocations.store(0);
     const Chans yf = render(*flat, x);
@@ -186,8 +187,8 @@ int test_file_steers_and_no_alloc(const fs::path& dir) {
     double worst = 0.0;
     for (std::size_t i = from; i < x[0].size(); ++i) worst = std::max(worst, static_cast<double>(std::fabs(yf[0][i] - x[0][i - lat])));
     CHECK_LE(worst, 1e-4, "Match without a File target against the delayed input");
-    // The target rises 6 dB/octave against the pink input, capped at +-6 dB:
-    // 4.5 kHz goes up and 150 Hz down, about 12 dB apart before smoothing.
+    // The target rises 6 dB/octave against the pink input, capped at the
+    // default match_range (+-12 dB): 4.5 kHz goes up and 150 Hz down.
     const double tf = band_db(yf[0], from, 4500.0) - band_db(yf[0], from, 150.0);
     const double ts = band_db(ys[0], from, 4500.0) - band_db(ys[0], from, 150.0);
     std::printf("Match, File target: 4.5 kHz minus 150 Hz %.2f -> %.2f dB\n", tf, ts);

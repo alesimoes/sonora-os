@@ -23,7 +23,9 @@ using namespace mt_test;
 namespace {
 
 constexpr double kRate = 48000.0;
-// 12 s of a stationary signal: the running mean of the frames needs no longer.
+// 12 s of a stationary signal: with average_seconds = 4 the engine learns
+// its minimum, 8 s, and holds (ADR-0385 amendment 1); the rest shows that
+// nothing moves afterwards.
 constexpr double kSeconds = 12.0;
 
 MatchParams params(double range_db) {
@@ -109,7 +111,10 @@ int static_ripple() {
 // bar is 1.5 dB over 650 Hz .. 5.5 kHz (the plan said 1 dB; the tonal guard
 // measured +0.3 / -1.15 dB in the offline model, and below 650 Hz a window of
 // an octave holds fewer than ten partials, so the guard's own reference is
-// uneven there).
+// uneven there). The guard is whole on a measurement of under 9 s, which is
+// what this is (held at 8 s): on a long one the notes have moved by themselves
+// and the guard is off, so that the track's own narrow features are matched
+// (test_match_converge.cpp, T1).
 int notes_not_copied() {
     MatchEngine e;
     CHECK(e.prepare(kRate, 1));
@@ -216,7 +221,8 @@ int silence_keeps_gains() {
     CHECK(e.frames_measured() == 0);  // nothing measured from silence
     for (double g : e.gains_db()) CHECK(g == 0.0);
 
-    run_mono(e, pink_multisine(1u << 16, 0.1, 5), 6.0, 480);
+    // Past the 8 s the engine learns before its first design.
+    run_mono(e, pink_multisine(1u << 16, 0.1, 5), 10.0, 480);
     // The signal's tail leaves the analysis ring, then everything is frozen.
     run_silence(e, 3.0 * e.geometry().analysis_n / kRate);
     const std::vector<double> gains = e.gains_db(), applied = e.applied_db();
@@ -234,7 +240,9 @@ int silence_keeps_gains() {
 }
 
 // 6. The output is a function of the stream, not of the host's block; stereo
-// with equal channels is the mono result on both.
+// with equal channels is the mono result on both. Long enough to hold the
+// first design and its crossfade (8.2 s, then about 0.3 s).
+constexpr double kBlockSeconds = 9.5;
 int block_independence() {
     const std::vector<float> loop = pink_multisine(1u << 16, 0.1, 9);
     std::vector<float> ref;
@@ -243,7 +251,7 @@ int block_independence() {
         CHECK(e.prepare(kRate, 1));
         e.set_params(params(6.0));
         set_ripple_target(e);
-        run_mono(e, loop, 3.0, 128, &ref);
+        run_mono(e, loop, kBlockSeconds, 128, &ref);
     }
     for (std::uint32_t block : {1u, 37u, 480u, 4096u}) {
         MatchEngine e;
@@ -251,7 +259,7 @@ int block_independence() {
         e.set_params(params(6.0));
         set_ripple_target(e);
         std::vector<float> y;
-        run_mono(e, loop, 3.0, block, &y);
+        run_mono(e, loop, kBlockSeconds, block, &y);
         CHECK(y == ref);
     }
     MatchEngine s;
