@@ -12,7 +12,9 @@ add_library(sonora_native_tonaltrim_core STATIC
   src/fir_low_guard.cpp
   src/core.cpp
   src/match_geometry.cpp
-  src/match_engine.cpp)
+  src/match_engine.cpp
+  src/match_phases.cpp
+  src/sliced_fft.cpp)
 target_include_directories(sonora_native_tonaltrim_core PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim_core PUBLIC sonora_dsp)
 

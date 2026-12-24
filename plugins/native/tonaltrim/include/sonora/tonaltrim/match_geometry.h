@@ -62,6 +62,10 @@ inline constexpr int kMatchTonalGuardPower = 6;
 // The reference window, in octaves, centred on the point.
 inline constexpr double kMatchTonalGuardOctaves = 1.0;
 
+// Work units (butterflies, bins, ...) one step() of the engine may spend; the
+// engine steps once per half convolver block (128 samples at 256).
+inline constexpr std::uint32_t kMatchSliceUnits = 4096;
+
 inline constexpr double kMatchMinRangeDb = 0.5;
 inline constexpr double kMatchMaxRangeDb = 12.0;
 inline constexpr double kMatchDefaultRangeDb = 6.0;

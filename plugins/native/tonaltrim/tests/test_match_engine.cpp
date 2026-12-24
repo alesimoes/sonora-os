@@ -14,6 +14,8 @@
 
 #include "check.h"
 #include "match_helpers.h"
+#include "sonora/dsp/fft.h"
+#include "sonora/tonaltrim/sliced_fft.h"
 
 using namespace sonora::tonaltrim;
 using namespace mt_test;
@@ -317,10 +319,33 @@ int mix_grid() {
     return 0;
 }
 
+// 0. The sliced FFT is the plain FFT whatever the slice size: the Match
+// engine's transforms depend on it.
+int sliced_fft_matches() {
+    for (std::uint32_t m : {2u, 8u, 1024u, 8192u}) {
+        sonora::dsp::Fft ref;
+        SlicedFft sliced;
+        CHECK(ref.prepare(m) && sliced.prepare(m));
+        tt_test::Rng rng(m);
+        std::vector<std::complex<double>> a(m), b;
+        for (auto& v : a) v = {rng.white(), rng.white()};
+        b = a;
+        ref.forward(a.data());
+        sliced.begin();
+        std::uint32_t calls = 0;
+        while (!sliced.step(b.data(), 777)) CHECK(++calls < 100000);
+        double worst = 0.0;
+        for (std::uint32_t i = 0; i < m; ++i) worst = std::max(worst, std::abs(a[i] - b[i]));
+        CHECK_LE(worst, 1e-9, "sliced FFT against dsp::Fft: worst bin difference");
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     int rc = 0;
+    rc |= sliced_fft_matches();
     rc |= latency();
     rc |= static_ripple();
     rc |= notes_not_copied();

@@ -42,6 +42,12 @@ bool ConvolutionKernel::prepare(std::uint32_t partition, std::uint32_t max_taps)
 }
 
 bool ConvolutionKernel::set(const double* h, std::uint32_t taps) noexcept {
+    if (!begin_set(h, taps)) return false;
+    for (std::uint32_t i = 0; i < parts_; ++i) set_partition(h, i);
+    return true;
+}
+
+bool ConvolutionKernel::begin_set(const double* h, std::uint32_t taps) noexcept {
     if (p_ == 0 || taps == 0 || taps > max_taps_ || h == nullptr) return false;
     for (std::uint32_t i = 0; i < taps; ++i) {
         if (!is_finite(h[i]) || h[i] > kMaxTap || h[i] < -kMaxTap) return false;
@@ -52,21 +58,23 @@ bool ConvolutionKernel::set(const double* h, std::uint32_t taps) noexcept {
         const std::uint32_t tap = p_ - 1 - j;
         head_[j] = tap < taps ? h[tap] : 0.0;
     }
-    for (std::uint32_t i = 0; i < parts_; ++i) {
-        const std::uint32_t first = p_ + i * p_;
-        for (std::uint32_t j = 0; j < 2 * p_; ++j) {
-            const std::uint32_t tap = first + j;
-            block_[j] = j < p_ && tap < taps ? h[tap] : 0.0;
-        }
-        fft_.forward(block_.data(), spectrum_.data());
-        double* re = re_.data() + static_cast<std::size_t>(i) * (p_ + 1);
-        double* im = im_.data() + static_cast<std::size_t>(i) * (p_ + 1);
-        for (std::uint32_t k = 0; k <= p_; ++k) {
-            re[k] = spectrum_[k].real();
-            im[k] = spectrum_[k].imag();
-        }
-    }
     return true;
+}
+
+void ConvolutionKernel::set_partition(const double* h, std::uint32_t i) noexcept {
+    if (i >= parts_) return;
+    const std::uint32_t first = p_ + i * p_;
+    for (std::uint32_t j = 0; j < 2 * p_; ++j) {
+        const std::uint32_t tap = first + j;
+        block_[j] = j < p_ && tap < taps_ ? h[tap] : 0.0;
+    }
+    fft_.forward(block_.data(), spectrum_.data());
+    double* re = re_.data() + static_cast<std::size_t>(i) * (p_ + 1);
+    double* im = im_.data() + static_cast<std::size_t>(i) * (p_ + 1);
+    for (std::uint32_t k = 0; k <= p_; ++k) {
+        re[k] = spectrum_[k].real();
+        im[k] = spectrum_[k].imag();
+    }
 }
 
 bool Convolver::prepare(std::uint32_t partition, std::uint32_t max_taps) {

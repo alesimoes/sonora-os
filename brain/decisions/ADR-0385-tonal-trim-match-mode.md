@@ -48,3 +48,25 @@ output or golden.
   half the correction. Changing the shared default would move the adaptive mode's default
   output and goldens, so it is not changed here; set Depth to 100 % for a full match (a
   Match-only default is a follow-up if the owner wants it).
+
+## CPU class: measured, and the fix (2026-12-24)
+
+`bench_native_tonaltrim_match` on an i7-11800H, 60 s, 22500 blocks of 128 at 48 kHz, first
+version: mean 57.6 us, p99.9 261.2 us, max 458.2 us, against class C's 150 and 300 us
+(quality.json). The mean was fine; the top 0.1% of blocks were the FIR redesign (30 in 60 s).
+Fix, all inside the engine so the sound is unchanged:
+
+- Every transform and long loop became a slice: `SlicedFft` (a pausable radix-2 FFT, tested
+  against `dsp::Fft`), the real-FFT packing written out, the gains in pieces, the magnitude
+  exponentials in pieces; one slice of at most `kMatchSliceUnits` (4096) work units per step.
+- One step per 128 samples, on the half of the convolver's 256-sample block that its own block
+  transforms do not use.
+- The kernel is written a few partitions per step (`ConvolutionKernel::begin_set` /
+  `set_partition`, `set()` is exactly the two) into the kernel whose crossfade weight is 0; the
+  4096-sample crossfade and the exact latency taps / 2 are unchanged.
+- A job takes about 55 steps (7000 samples) against 64 steps per analysis hop.
+
+Expected, not measured: no block carries more than a slice (an estimated 15-25 us) over the
+convolver's own cost, so p99.9 and max should fall to the mean's neighbourhood. If the re-run of
+the bench still misses the class, Match has to be gated off (a compile-time switch hiding
+`mode` = Match) until an eco setting meets it; none is added now.

@@ -66,6 +66,17 @@ public:
     // the partition spectra, whose bins sum P taps). After prepare() the kernel is a unit impulse.
     bool set(const double* h, std::uint32_t taps) noexcept;
 
+    // set() in slices, for a caller that must not spend a whole kernel's
+    // transforms in one audio block (AS Tonal Trim Match: 32 partitions of
+    // 512 points would be a CPU spike). begin_set() validates h (as set()
+    // does, the kernel unchanged on refusal) and takes the length and the
+    // head; then set_partition(h, i) for i = 0 .. tail_partitions() - 1, in
+    // any order, h unchanged and alive throughout. Until the last partition
+    // the kernel is a mix of the old and the new response: only for a kernel
+    // no convolver output is being used from. set() is exactly the two in a loop.
+    bool begin_set(const double* h, std::uint32_t taps) noexcept;
+    void set_partition(const double* h, std::uint32_t i) noexcept;
+
     std::uint32_t partition() const noexcept { return p_; }
     std::uint32_t taps() const noexcept { return taps_; }
     std::uint32_t max_taps() const noexcept { return max_taps_; }

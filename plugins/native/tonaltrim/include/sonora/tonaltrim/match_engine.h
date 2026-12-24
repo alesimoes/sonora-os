@@ -27,6 +27,14 @@
 // convolver (dsp/convolver.h, W. G. Gardner, JAES 43(3), 1995), so the
 // declared latency is exactly taps / 2.
 //
+// CPU class (ADR-0011 3.5): every transform and every long loop is sliced
+// (sliced_fft.h, a few thousand butterflies or a few hundred points per
+// slice), one slice per 128 samples, on the half of the convolver's 256
+// block that its own transforms do not use; the kernel is installed a few
+// partitions at a time (ConvolutionKernel::begin_set / set_partition) into the
+// kernel nobody is listening to. Measured before this: p99.9 261 us and max
+// 458 us per 128-sample block against the class's 150 and 300.
+//
 // A new FIR is installed into the idle one of two kernels and crossfaded
 // over half an analysis hop; both convolvers always see the input, so a
 // fade needs no warm-up. The work is spread over successive 256-sample
@@ -46,6 +54,7 @@
 #include "sonora/dsp/fft.h"
 #include "sonora/rt.h"
 #include "sonora/tonaltrim/match_geometry.h"
+#include "sonora/tonaltrim/sliced_fft.h"
 
 namespace sonora::tonaltrim {
 
@@ -93,14 +102,31 @@ public:
     std::uint64_t designs() const noexcept { return designs_; }
 
 private:
-    enum class Stage : std::uint8_t { Idle, Gains, Design, Install };
+    // One job at a time, a slice per step(): analysis (pack, FFT, post),
+    // gains (prefix, points, guard, finish), FIR (spec, pre, FFT, unpack),
+    // kernel (begin, parts). match_phases.cpp.
+    enum class Phase : std::uint8_t {
+        Idle, AnaPack, AnaFft, AnaPost, GainPrefix, GainPoints, GainGuard, GainFinish,
+        FirSpec, FirPre, FirFft, FirUnpack, KernelBegin, KernelParts
+    };
 
     void step() noexcept SONORA_RT;
-    void on_hop() noexcept SONORA_RT;
-    void analyse() noexcept SONORA_RT;
-    void design_gains() noexcept SONORA_RT;
-    void design_fir() noexcept SONORA_RT;
-    void install() noexcept SONORA_RT;
+    void run_phase() noexcept SONORA_RT;
+    void ana_pack() noexcept SONORA_RT;
+    void ana_fft() noexcept SONORA_RT;
+    void ana_post() noexcept SONORA_RT;
+    void gain_prefix() noexcept SONORA_RT;
+    void gain_points() noexcept SONORA_RT;
+    void gain_guard() noexcept SONORA_RT;
+    void gain_finish() noexcept SONORA_RT;
+    void fir_spec() noexcept SONORA_RT;
+    void fir_pre() noexcept SONORA_RT;
+    void fir_fft() noexcept SONORA_RT;
+    void fir_unpack() noexcept SONORA_RT;
+    void kernel_begin() noexcept SONORA_RT;
+    void kernel_parts() noexcept SONORA_RT;
+    // prepare(): the flat design, whole, then into both kernels.
+    void design_flat() noexcept;
     void render_chunk(const float* const* in, float* const* out, std::uint32_t len) noexcept SONORA_RT;
     bool build_tables(const MatchGridSpec& spec);
 
@@ -114,10 +140,12 @@ private:
     double avg_alpha_ = 0.0;
 
     // Analysis.
-    dsp::RealFft ana_fft_;
-    std::vector<double> ana_window_, ana_buf_, ring_, avg_, prefix_;
-    std::vector<std::complex<double>> ana_spec_;
+    SlicedFft ana_sf_;  // a real FFT of analysis_n as a complex one of half
+    std::vector<double> ana_window_, ring_, avg_, prefix_;
+    std::vector<std::complex<double>> ana_z_, ana_tw_;
     double ana_scale_ = 0.0;
+    double ana_alpha_ = 0.0, ms_ = 0.0, used_mean_ = 0.0;
+    std::uint32_t frame_start_ = 0;
     std::vector<std::uint32_t> bin_lo_, bin_hi_;  // per grid point, inclusive
     std::uint32_t ring_pos_ = 0, ring_count_ = 0, hop_count_ = 0;
     std::uint64_t frames_ = 0;
@@ -130,9 +158,9 @@ private:
     std::uint32_t guard_half_ = 1;  // points either side of the tonal guard's window
 
     // FIR design.
-    dsp::RealFft design_fft_;
-    std::vector<double> window_, design_imp_, design_h_;
-    std::vector<std::complex<double>> design_spec_;
+    SlicedFft des_sf_;  // the inverse real FFT of taps, as a forward complex one of half
+    std::vector<double> window_, design_mag_, design_imp_, design_h_;
+    std::vector<std::complex<double>> des_z_, des_tw_;
     std::vector<std::uint32_t> bin_seg_;
     std::vector<double> bin_t_, bin_fade_;
 
@@ -147,7 +175,9 @@ private:
     std::uint32_t fade_len_ = 1;
 
     // Scheduling.
-    Stage stage_ = Stage::Idle;
+    Phase phase_ = Phase::Idle;
+    std::uint32_t idx_ = 0;         // progress inside the phase
+    std::uint32_t slice_ = 4096;    // work units per step
     std::uint32_t chunk_fill_ = 0;
     std::uint32_t hops_since_design_ = 0;
     bool dirty_ = false;
