@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // BOUNCE SOURCE (ADR-0263): what the file holds. Main (the mix, as before),
-// one row per bus the unmuted tracks go out on, or the selected tracks; and
+// one entry per bus the unmuted tracks go out on, or the selected tracks; and
 // whether a bus or track list is one summed file or one file each. The state
 // lives on the window (`owner`). Offered only when the engine announced
 // "mix.bounce.source": without it the window bounces the main mix alone and
@@ -23,32 +23,55 @@ Column {
     }
 
     Overline { text: "BOUNCE SOURCE" }
-    Flow {
+    BounceChoice {
         objectName: "bounceSources"
-        width: parent.width
-        spacing: Theme.space2
-        SButton {
-            objectName: "bounceSrcMain"
-            text: "Main (Master)"; implicitWidth: 120
-            active: owner.sourceKind === "main"
-            onClicked: owner.setSource("main")
+        key: "bounceSource"
+        owner: block.owner
+        options: {
+            const list = [{ value: "main", label: "Main (Master)", name: "bounceSrcMain" }]
+            if (!block.sourced) return list
+            for (const o of block.owner.outputs) {
+                list.push({ value: "out:" + o.id, label: o.name, name: "bounceSrcOut_" + o.id })
+            }
+            list.push({ value: "tracks", label: "Selected tracks", name: "bounceSrcTracks" })
+            return list
         }
-        Repeater {
-            model: block.sourced ? owner.outputs : []
-            SButton {
-                required property var modelData
-                objectName: "bounceSrcOut_" + modelData.id
-                text: modelData.name; implicitWidth: 120
-                active: owner.sourceKind === "output" && owner.outputsOn.indexOf(modelData.id) >= 0
-                onClicked: owner.pickOutput(modelData.id)
+        value: block.owner.sourceKind !== "output" ? block.owner.sourceKind
+                                                  : "out:" + block.owner.outputsOn[0]
+        shownText: block.owner.sourceKind !== "output" ? ""
+                   : block.owner.outputsOn.length === 0 ? "Choose a bus"
+                   : block.owner.outputsOn.length > 1 ? block.owner.outputsOn.length + " outputs" : ""
+        onChosen: (v) => {
+            if (!v.startsWith("out:")) {
+                block.owner.setSource(v)
+                return
+            }
+            // With one file each pickOutput toggles, which the list below does:
+            // choosing a bus that is already in must not take it out.
+            const id = v.slice(4)
+            if (block.owner.sourceKind !== "output" || block.owner.outputsOn.indexOf(id) < 0) {
+                block.owner.pickOutput(id)
             }
         }
-        SButton {
-            objectName: "bounceSrcTracks"
-            visible: block.sourced
-            text: "Selected tracks"; implicitWidth: 120
-            active: owner.sourceKind === "tracks"
-            onClicked: owner.setSource("tracks")
+    }
+
+    // One file per output takes several buses: they are ticked here.
+    Flow {
+        objectName: "bounceSrcOutList"
+        visible: block.sourced && owner.sourceKind === "output" && owner.each
+        width: parent.width
+        spacing: Theme.space2
+        Repeater {
+            model: owner.outputs
+            SButton {
+                required property var modelData
+                objectName: "bounceSrcOutTick_" + modelData.id
+                text: modelData.name
+                width: (block.width - Theme.space2) / 2
+                alignLeft: true
+                active: owner.outputsOn.indexOf(modelData.id) >= 0
+                onClicked: owner.pickOutput(modelData.id)
+            }
         }
     }
 

@@ -49,70 +49,38 @@ Column {
     }
 
     Overline { text: "RANGE" }
-    // A Flow: five choices do not fit the window's width on one row.
-    Flow {
-        width: parent.width
-        spacing: Theme.space2
-        SButton {
-            objectName: "bounceRangeWhole"
-            text: "Whole session"; implicitWidth: 104
-            active: owner.rangeKind === "whole"
-            onClicked: owner.setRangeKind("whole")
-        }
-        SButton {
-            objectName: "bounceRangeSelection"
-            text: owner.range.selectionAvailable ? "Selection" : "No selection"
-            implicitWidth: 104
-            available: owner.range.selectionAvailable
-            active: owner.rangeKind === "selection"
-            onClicked: owner.setRangeKind("selection")
-        }
-        SButton {
-            objectName: "bounceRangeLoop"
-            text: owner.range.loopAvailable ? "Loop range" : "No loop range"
-            implicitWidth: 104
-            available: owner.range.loopAvailable
-            active: owner.rangeKind === "loop"
-            onClicked: owner.setRangeKind("loop")
-        }
-        SButton {
-            objectName: "bounceRangeCustom"
-            text: "Custom"; implicitWidth: 72
-            active: owner.rangeKind === "custom"
-            onClicked: owner.setRangeKind("custom")
-        }
-        SButton {
-            objectName: "bounceRangeMarker"
-            text: owner.range.markersAvailable ? "Marker" : "No markers"
-            implicitWidth: 88
-            available: owner.range.markersAvailable
-            active: owner.rangeKind === "marker"
-            onClicked: owner.setRangeKind("marker")
-        }
+    BounceChoice {
+        objectName: "bounceRange"
+        key: "bounceRange"
+        owner: block.owner
+        options: [
+            { value: "whole", label: "Whole session", name: "bounceRangeWhole" },
+            { value: "selection", name: "bounceRangeSelection",
+              label: owner.range.selectionAvailable ? "Selection" : "No selection",
+              available: owner.range.selectionAvailable },
+            { value: "loop", name: "bounceRangeLoop",
+              label: owner.range.loopAvailable ? "Loop range" : "No loop range",
+              available: owner.range.loopAvailable },
+            { value: "custom", label: "Custom", name: "bounceRangeCustom" },
+            { value: "marker", name: "bounceRangeMarker",
+              label: owner.range.markersAvailable ? "Marker" : "No markers",
+              available: owner.range.markersAvailable }
+        ]
+        value: owner.rangeKind
+        onChosen: (v) => owner.setRangeKind(v)
     }
     // The picker: every marker with the range it gives, a point marker
     // running to the next one (bounce_range_markers.h).
-    Column {
+    BounceChoice {
         objectName: "bounceMarkerPicker"
+        key: "bounceMarker"
+        owner: block.owner
         visible: owner.rangeKind === "marker" && owner.markers.length > 0
-        width: parent.width
-        spacing: 2
-        Repeater {
-            model: owner.markers
-            SButton {
-                required property var modelData
-                required property int index
-                objectName: "bounceMarkerPick" + index
-                width: parent.width
-                implicitHeight: 22
-                alignLeft: true
-                bold: false
-                text: modelData.name + "   " + modelData.text
-                      + (modelData.range ? "" : "   (to the next marker)")
-                active: owner.markerId === modelData.id
-                onClicked: owner.setMarker(modelData.id)
-            }
-        }
+        options: owner.markers.map((m, i) => ({
+            value: m.id, name: "bounceMarkerPick" + i,
+            label: m.name + "   " + m.text + (m.range ? "" : "   (to the next marker)") }))
+        value: owner.markerId
+        onChosen: (v) => owner.setMarker(v)
     }
     Row {
         visible: owner.rangeKind === "custom"

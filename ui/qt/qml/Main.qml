@@ -401,6 +401,7 @@ Rectangle {
             session: root.session
             assistant: root.masterAssistant
             mover: bounceLoader
+            maxHeight: body.height - 2 * Theme.space6
         }
     }
 
@@ -615,6 +616,7 @@ Rectangle {
         session: root.session
         toolbar: transport
         bottomEdge: footer.y
+        keepClear: root.session.bounceOpen ? bounceLoader : null
     }
 
     // --- Open: the start dashboard ----------------------------------------------
