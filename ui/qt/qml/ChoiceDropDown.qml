@@ -15,6 +15,16 @@ Item {
     // Where the list is drawn: an item that is not clipped. Without one, here.
     property Item popupParent: null
     property bool open: false
+    // Per-row objectName; a missing entry is "choiceitem_<key>_<index>".
+    property var itemNames: []
+    // Rows drawn dimmed and skipped by the arrow keys. A click still picks one,
+    // as an unavailable SButton does, so the owner can say why not.
+    property var unavailable: []
+    // The field's words when they are not just the current label.
+    property string shownText: ""
+    // Off inside a scrolling panel: the wheel scrolls, it does not change values.
+    property bool wheelSteps: true
+    property bool altResets: true
     signal picked(int index)
     signal reset()
 
@@ -24,8 +34,17 @@ Item {
     Accessible.name: key
 
     function step(by) {
-        const next = Math.max(0, Math.min(labels.length - 1, current + by))
-        if (next !== current) picked(next)
+        for (let next = current + by; next >= 0 && next < labels.length; next += by) {
+            if (unavailable[next] !== true) {
+                picked(next)
+                return
+            }
+        }
+    }
+    function choose(index, modifiers) {
+        open = false
+        if (altResets && (modifiers & Qt.AltModifier)) reset()
+        else picked(index)
     }
     function place() {
         const p = dd.mapToItem(layer, 0, 0)
@@ -55,7 +74,8 @@ Item {
             objectName: "choicebox_label_" + dd.key
             anchors { left: parent.left; leftMargin: Theme.space2; right: chevron.left; verticalCenter: parent.verticalCenter }
             elide: Text.ElideRight
-            text: dd.current >= 0 && dd.current < dd.labels.length ? dd.labels[dd.current] : ""
+            text: dd.shownText !== "" ? dd.shownText
+                  : dd.current >= 0 && dd.current < dd.labels.length ? dd.labels[dd.current] : ""
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
@@ -73,10 +93,13 @@ Item {
         hoverEnabled: true
         onClicked: (m) => {
             dd.forceActiveFocus()
-            if (m.modifiers & Qt.AltModifier) dd.reset()
+            if (dd.altResets && (m.modifiers & Qt.AltModifier)) dd.reset()
             else dd.open = !dd.open
         }
-        onWheel: (w) => dd.step(w.angleDelta.y > 0 ? -1 : 1)
+        onWheel: (w) => {
+            if (dd.wheelSteps) dd.step(w.angleDelta.y > 0 ? -1 : 1)
+            else w.accepted = false
+        }
     }
 
     Item {
@@ -108,7 +131,13 @@ Item {
                             id: row
                             required property int index
                             required property string modelData
-                            objectName: "choiceitem_" + dd.key + "_" + index
+                            objectName: dd.itemNames[index] || "choiceitem_" + dd.key + "_" + index
+                            readonly property string text: modelData
+                            readonly property bool available: dd.unavailable[index] !== true
+                            readonly property bool active: dd.current === index
+                            signal clicked(var mouse)
+                            onClicked: (mouse) => dd.choose(index, mouse ? mouse.modifiers : 0)
+                            opacity: available ? 1.0 : 0.45
                             width: rows.width
                             height: 24
                             color: dd.current === index ? Theme.accent : rowArea.containsMouse ? Theme.hover : "transparent"
@@ -123,11 +152,7 @@ Item {
                                 id: rowArea
                                 anchors.fill: parent
                                 hoverEnabled: true
-                                onClicked: (m) => {
-                                    dd.open = false
-                                    if (m.modifiers & Qt.AltModifier) dd.reset()
-                                    else dd.picked(row.index)
-                                }
+                                onClicked: (m) => row.clicked(m)
                             }
                         }
                     }

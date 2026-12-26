@@ -159,7 +159,14 @@ Item {
     readonly property int ownToastCount: repairsRepeater.count
         + (trackRefusalToast.visible ? 1 : 0) + (routingRefusalToast.visible ? 1 : 0)
         + (consolidateToast.visible ? 1 : 0) + (renderToast.visible ? 1 : 0)
-    readonly property real toastRight: width - Theme.space4
+    // A floating window the toasts stand beside, not over: its buttons sit at
+    // its foot, where the stack grows.
+    property Item keepClear: null
+    readonly property real toastRight: {
+        const right = width - Theme.space4
+        if (!keepClear || keepClear.x >= right || keepClear.x + keepClear.width <= right - 360) return right
+        return Math.max(360 + Theme.space4, keepClear.x - Theme.space3)
+    }
 
     Item {
         id: floor

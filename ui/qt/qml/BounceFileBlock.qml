@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The FILE, depth, SAMPLE RATE and DITHER choices of the Bounce window. The
+// The FILE, BIT DEPTH, SAMPLE RATE and DITHER drop-downs of the Bounce window. The
 // state stays on the window (`owner`) so a scene, a test and Export Stems
 // read one place.
 import QtQuick
@@ -18,97 +18,58 @@ Column {
     }
 
     Overline { text: "FILE" }
-    Row {
-        spacing: Theme.space2
-        Repeater {
-            model: [["bwf", "BWF"], ["wav", "WAV"], ["aiff", "AIFF"], ["flac", "FLAC"]]
-            SButton {
-                required property var modelData
-                objectName: "bounceFile_" + modelData[0]
-                text: modelData[1]; implicitWidth: 90
-                active: owner.file === modelData[0]
-                onClicked: owner.setFile(modelData[0])
-            }
-        }
+    BounceChoice {
+        objectName: "bounceFileFormat"
+        key: "bounceFile"
+        owner: block.owner
+        options: [["bwf", "BWF"], ["wav", "WAV"], ["aiff", "AIFF"], ["flac", "FLAC"],
+                  ["opus", "Opus"], ["ogg", "Ogg Vorbis"], ["mp3", "MP3"]]
+                 .map(f => ({ value: f[0], label: f[1], name: "bounceFile_" + f[0] }))
+        value: owner.file
+        onChosen: (v) => owner.setFile(v)
     }
-    Row {
-        spacing: Theme.space2
-        Repeater {
-            model: [["opus", "Opus"], ["ogg", "Ogg Vorbis"], ["mp3", "MP3"]]
-            SButton {
-                required property var modelData
-                objectName: "bounceFile_" + modelData[0]
-                text: modelData[1]; implicitWidth: 90
-                active: owner.file === modelData[0]
-                onClicked: owner.setFile(modelData[0])
-            }
-        }
-    }
-    Row {
+    BounceChoice {
         objectName: "bounceBitrate"
+        key: "bounceKbps"
+        owner: block.owner
         visible: owner.lossy && owner.file !== "mp3"
-        spacing: Theme.space2
-        Repeater {
-            model: [64, 96, 128, 192, 256]
-            SButton {
-                required property int modelData
-                objectName: "bounceKbps_" + modelData
-                text: modelData + "k"; implicitWidth: 72
-                active: owner.kbps === modelData
-                onClicked: owner.kbps = modelData
-            }
-        }
+        options: [64, 96, 128, 192, 256]
+                 .map(k => ({ value: k, label: k + "k", name: "bounceKbps_" + k }))
+        value: owner.kbps
+        onChosen: (v) => owner.kbps = v
     }
     // MP3 (ADR-0263): constant bitrate or LAME's variable quality; 320k is
     // the default.
-    Row {
+    BounceChoice {
         objectName: "bounceMp3Rates"
+        key: "bounceMp3"
+        owner: block.owner
         visible: owner.file === "mp3"
-        spacing: Theme.space2
-        Repeater {
-            model: [320, 256, 192]
-            SButton {
-                required property int modelData
-                objectName: "bounceMp3Kbps_" + modelData
-                text: modelData + "k CBR"; implicitWidth: 72
-                active: owner.mp3Vbr < 0 && owner.mp3Kbps === modelData
-                onClicked: { owner.mp3Kbps = modelData; owner.mp3Vbr = -1 }
-            }
-        }
-        Repeater {
-            model: [0, 2]
-            SButton {
-                required property int modelData
-                objectName: "bounceMp3Vbr_" + modelData
-                text: "VBR V" + modelData; implicitWidth: 66
-                active: owner.mp3Vbr === modelData
-                onClicked: owner.mp3Vbr = modelData
-            }
+        options: [320, 256, 192]
+                 .map(k => ({ value: "cbr" + k, label: k + "k CBR", name: "bounceMp3Kbps_" + k }))
+                 .concat([0, 2].map(q => ({ value: "vbr" + q, label: "VBR V" + q, name: "bounceMp3Vbr_" + q })))
+        value: owner.mp3Vbr < 0 ? "cbr" + owner.mp3Kbps : "vbr" + owner.mp3Vbr
+        onChosen: (v) => {
+            const n = Number(v.slice(3))
+            if (v.startsWith("cbr")) { owner.mp3Kbps = n; owner.mp3Vbr = -1 }
+            else owner.mp3Vbr = n
         }
     }
-    Row {
+    Overline { text: "BIT DEPTH"; visible: !owner.lossy }
+    BounceChoice {
         objectName: "bounceDepth"
+        key: "bounceDepth"
+        owner: block.owner
         visible: !owner.lossy
-        spacing: Theme.space2
-        SButton {
-            objectName: "bounceInt16"
-            text: "16-bit"; implicitWidth: 90
-            active: owner.bits === 16
-            onClicked: owner.bits = 16
-        }
-        SButton {
-            objectName: "bounceInt24"
-            text: "24-bit"; implicitWidth: 90
-            active: owner.bits === 24
-            onClicked: owner.bits = 24
-        }
-        SButton {
-            objectName: "bounceFloat32"
-            text: "32-bit float"; implicitWidth: 120
-            available: owner.file === "bwf" || owner.file === "wav"
-            active: owner.bits === 32
-            onClicked: owner.bits = 32
-        }
+        readonly property bool floatAllowed: block.owner.file === "bwf" || block.owner.file === "wav"
+        options: [
+            { value: 16, label: "16-bit", name: "bounceInt16" },
+            { value: 24, label: "24-bit", name: "bounceInt24" },
+            { value: 32, label: "32-bit float", name: "bounceFloat32", available: floatAllowed }
+        ]
+        value: owner.bits
+        // A depth the file cannot hold is never taken: setFile() keeps it so.
+        onChosen: (v) => { if (v !== 32 || floatAllowed) owner.bits = v }
     }
     Text {
         objectName: "bounceFloat32Why"
@@ -136,36 +97,29 @@ Column {
     }
 
     Overline { text: "SAMPLE RATE"; visible: !owner.lossy }
-    Row {
+    BounceChoice {
+        objectName: "bounceSampleRate"
+        key: "bounceRate"
+        owner: block.owner
         visible: !owner.lossy
-        spacing: Theme.space2
-        Repeater {
-            model: [[0, "Session"], [44100, "44.1k"], [48000, "48k"], [88200, "88.2k"], [96000, "96k"]]
-            SButton {
-                required property var modelData
-                objectName: "bounceRate_" + modelData[0]
-                text: modelData[1]; implicitWidth: 72
-                active: owner.rate === modelData[0]
-                onClicked: owner.rate = modelData[0]
-            }
-        }
+        options: [[0, "Session"], [44100, "44.1k"], [48000, "48k"], [88200, "88.2k"], [96000, "96k"]]
+                 .map(r => ({ value: r[0], label: r[1], name: "bounceRate_" + r[0] }))
+        value: owner.rate
+        onChosen: (v) => owner.rate = v
     }
 
     Overline { text: "DITHER"; visible: !owner.lossy }
-    Row {
+    BounceChoice {
+        objectName: "bounceDitherChoice"
+        key: "bounceDither"
+        owner: block.owner
         visible: !owner.lossy
-        spacing: Theme.space2
-        Repeater {
-            model: [["auto", "Auto"], ["none", "Off"], ["tpdf", "TPDF"], ["shaped", "Shaped"]]
-            SButton {
-                required property var modelData
-                objectName: "bounceDither_" + modelData[0]
-                text: modelData[1]; implicitWidth: 90
-                available: owner.bits !== 32
-                active: owner.dither === modelData[0]
-                onClicked: owner.dither = modelData[0]
-            }
-        }
+        enabled: owner.bits !== 32
+        options: [["auto", "Auto"], ["none", "Off"], ["tpdf", "TPDF"], ["shaped", "Shaped"]]
+                 .map(d => ({ value: d[0], label: d[1], name: "bounceDither_" + d[0],
+                              available: owner.bits !== 32 }))
+        value: owner.dither
+        onChosen: (v) => owner.dither = v
     }
     Text {
         visible: !owner.lossy

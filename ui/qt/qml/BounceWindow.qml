@@ -262,8 +262,16 @@ Rectangle {
         if (bits === 32 && f !== "bwf" && f !== "wav") bits = 24
     }
 
+    // The room the host has; a shorter window scrolls its scroller.
+    property real maxHeight: Number.POSITIVE_INFINITY
+    function showEnd() { scroller.contentY = Math.max(0, scroller.contentHeight - scroller.height) }
+
     width: 420
-    height: column.implicitHeight + 2 * Theme.space3
+    height: Math.min(maxHeight, header.height + column.implicitHeight + actions.implicitHeight
+                                + 2 * Theme.space3 + 2 * Theme.space2)
+    // Growing (a result, a refusal) after a drag must not push the actions off.
+    onHeightChanged: if (mover.parent && mover.y + height > mover.parent.height)
+                         mover.y = Math.max(0, mover.parent.height - height)
     radius: Theme.radius
     color: Theme.panel
     border.color: Theme.borderStrong
@@ -282,6 +290,7 @@ Rectangle {
         refreshSource()
         resetLoudness()
         applyStartSource()
+        scroller.contentY = 0
     }
     // Track > Bounce Tracks: the Tracks source with the selected tracks ticked,
     // only on an engine that has sources (else the menu item is off).
@@ -309,187 +318,130 @@ Rectangle {
         font { family: Theme.fontFamily; pixelSize: Theme.textOverline; letterSpacing: 0.6 }
     }
 
-    Column {
-        id: column
+    Item {
+        id: header
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
-        spacing: Theme.space2
-
-        Item {
-            width: parent.width
-            height: 22
-            MouseArea {
-                anchors.fill: parent
-                property point grab
-                onPressed: (m) => grab = Qt.point(m.x, m.y)
-                onPositionChanged: (m) => {
-                    const room = win.mover.parent
-                    win.mover.x = Math.max(0, Math.min(room.width - win.width, win.mover.x + m.x - grab.x))
-                    win.mover.y = Math.max(0, Math.min(room.height - win.height, win.mover.y + m.y - grab.y))
-                }
-            }
-            Text {
-                anchors { left: parent.left; verticalCenter: parent.verticalCenter }
-                objectName: "bounceTitle"
-                text: "Bounce Mix – " + win.rangeLabel
-                color: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
-            SButton {
-                objectName: "bounceClose"
-                anchors { right: parent.right; verticalCenter: parent.verticalCenter }
-                text: "×"; implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textBody
-                onClicked: win.shell.invoke("window.bounce", -1)
-            }
-        }
-
-        BounceSourceBlock { owner: win }
-
-        BounceRangeBlock { owner: win }
-
-        BounceModeBlock { owner: win }
-
-        BounceFileBlock { owner: win }
-        Overline { text: "SAVE TO" }
-        Text {
-            objectName: "bounceDestination"
-            width: parent.width
-            wrapMode: Text.Wrap
-            text: "This session's Bounced Files folder. The file is not added to the session's tracks."
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-
-        Rectangle {
-            width: parent.width
-            height: 24
-            radius: Theme.radiusSmall
-            color: Theme.window
-            border.color: nameInput.activeFocus ? Theme.accent : Theme.borderStrong
-            TextInput {
-                id: nameInput
-                objectName: "bounceName"
-                anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
-                verticalAlignment: TextInput.AlignVCenter
-                clip: true
-                color: Theme.text
-                selectionColor: Theme.selectionFill
-                selectedTextColor: Theme.text
-                font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                onActiveFocusChanged: win.shell.setTextEntry(activeFocus)
-                Keys.onEscapePressed: focus = false
-                Keys.onReturnPressed: startButton.clicked(null)
-                Keys.onEnterPressed: startButton.clicked(null)
-                Text {
-                    anchors.fill: parent
-                    verticalAlignment: Text.AlignVCenter
-                    visible: nameInput.text.length === 0 && !nameInput.activeFocus
-                    text: "File name (default: the session's name and Bounce)"
-                    color: Theme.textTertiary
-                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
-                }
-            }
-        }
-
-        BounceLoudnessBlock { owner: win }
-
-        BounceStemsBlock { owner: win }
-
-        // --- progress ---
-        Rectangle {
-            objectName: "bounceProgress"
-            visible: win.shell.bounceState === 0
-            width: parent.width
-            height: 8
-            radius: 4
-            color: Theme.sunken
-            border.color: Theme.borderSubtle
-            Rectangle {
-                width: Math.max(0, parent.width * win.shell.bounceProgress)
-                height: parent.height
-                radius: 4
-                color: Theme.accent
+        height: 22
+        MouseArea {
+            anchors.fill: parent
+            property point grab
+            onPressed: (m) => grab = Qt.point(m.x, m.y)
+            onPositionChanged: (m) => {
+                const room = win.mover.parent
+                win.mover.x = Math.max(0, Math.min(room.width - win.width, win.mover.x + m.x - grab.x))
+                win.mover.y = Math.max(0, Math.min(room.height - win.height, win.mover.y + m.y - grab.y))
             }
         }
         Text {
-            objectName: "bounceSpeed"
-            visible: win.shell.bounceState === 0 && text.length > 0
-            width: parent.width
-            horizontalAlignment: Text.AlignRight
-            text: win.speedText()
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
+            anchors { left: parent.left; verticalCenter: parent.verticalCenter }
+            objectName: "bounceTitle"
+            text: "Bounce Mix – " + win.rangeLabel
+            color: Theme.text
+            font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
         }
-
-        Row {
-            spacing: Theme.space2
-            SButton {
-                id: startButton
-                objectName: "bounceStart"
-                text: win.realTime ? "Bounce in real time" : "Bounce"
-                implicitWidth: win.realTime ? 160 : 96
-                available: win.shell.bounceAvailable && !win.shell.bounceRunning && win.sourceReady()
-                           && win.range.ok && (win.realTime || win.offlineAllowed)
-                onClicked: {
-                    if (win.sourced) {
-                        win.shell.startBounceFrom(win.realTime, win.file, win.bits, win.rate,
-                                                  win.dither, win.normalise && !win.eachOn,
-                                                  win.targetLufs, nameInput.text,
-                                                  win.file === "mp3" ? win.mp3Kbps : win.kbps,
-                                                  win.file === "mp3" ? win.mp3Vbr : -1,
-                                                  win.sourceKind, win.sourceIds(), win.each,
-                                                  win.range.start, win.range.end, win.range.preroll)
-                    } else {
-                        win.shell.startBounce(win.realTime, win.file, win.bits, win.rate,
-                                              win.dither, win.normalise, win.targetLufs,
-                                              nameInput.text, win.kbps, win.range.start,
-                                              win.range.end, win.range.preroll)
-                    }
-                    nameInput.focus = false
-                }
-            }
-            SButton {
-                objectName: "bounceCancel"
-                text: "Cancel"; implicitWidth: 80
-                available: win.shell.bounceRunning
-                onClicked: win.shell.cancelBounce()
-            }
-            SButton {
-                objectName: "bounceDismiss"
-                text: "Dismiss"; implicitWidth: 80
-                visible: win.shell.bounceResult.length > 0
-                onClicked: win.shell.dismissBounce()
-            }
-        }
-
-        // How the last one ended (also a held notice in the footer): its path,
-        // Open folder, Copy, and a dropout list (ADR-0306).
-        BounceResult { owner: win }
-        Text {
-            objectName: "bounceRefusal"
-            width: parent.width
-            visible: text.length > 0
-            wrapMode: Text.Wrap
-            text: win.shell.bounceRefusal
-            color: Theme.alarm
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-        }
-        // A bounce is refused while a clip it renders is silent (ADR-0301):
-        // the engine names the files; this opens the list that locates them.
         SButton {
-            objectName: "bounceLocateMissing"
-            visible: win.shell.bounceRefusal.length > 0 && typeof missingMedia !== "undefined"
-                     && missingMedia.count > 0
-            text: "Locate missing audio..."
-            implicitHeight: 24
-            onClicked: missingMedia.listOpen = true
+            objectName: "bounceClose"
+            anchors { right: parent.right; verticalCenter: parent.verticalCenter }
+            text: "×"; implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textBody
+            onClicked: win.shell.invoke("window.bounce", -1)
         }
-        Text {
-            width: parent.width
-            visible: !win.shell.bounceAvailable
-            wrapMode: Text.Wrap
-            text: "This engine cannot bounce."
-            color: Theme.alarm
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+    }
+
+    // Everything but the title and the actions scrolls, so Bounce stays on
+    // screen however short the window is.
+    Flickable {
+        id: scroller
+        objectName: "bounceOptions"
+        anchors { left: parent.left; right: parent.right; top: header.bottom; bottom: actions.top
+                  leftMargin: Theme.space3; rightMargin: Theme.space3
+                  topMargin: Theme.space2; bottomMargin: Theme.space2 }
+        contentWidth: width
+        contentHeight: column.implicitHeight
+        boundsBehavior: Flickable.StopAtBounds
+        interactive: contentHeight > height
+        clip: true
+
+        Column {
+            id: column
+            width: scroller.width
+            spacing: Theme.space2
+
+            BounceSourceBlock { owner: win }
+
+            BounceRangeBlock { owner: win }
+
+            BounceModeBlock { owner: win }
+
+            BounceFileBlock { owner: win }
+            Overline { text: "SAVE TO" }
+            Text {
+                objectName: "bounceDestination"
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "This session's Bounced Files folder. The file is not added to the session's tracks."
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+
+            Rectangle {
+                width: parent.width
+                height: 24
+                radius: Theme.radiusSmall
+                color: Theme.window
+                border.color: nameInput.activeFocus ? Theme.accent : Theme.borderStrong
+                TextInput {
+                    id: nameInput
+                    objectName: "bounceName"
+                    anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true
+                    color: Theme.text
+                    selectionColor: Theme.selectionFill
+                    selectedTextColor: Theme.text
+                    font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    onActiveFocusChanged: win.shell.setTextEntry(activeFocus)
+                    Keys.onEscapePressed: focus = false
+                    Keys.onReturnPressed: actions.start()
+                    Keys.onEnterPressed: actions.start()
+                    Text {
+                        anchors.fill: parent
+                        verticalAlignment: Text.AlignVCenter
+                        visible: nameInput.text.length === 0 && !nameInput.activeFocus
+                        text: "File name (default: the session's name and Bounce)"
+                        color: Theme.textTertiary
+                        font { family: Theme.fontFamily; pixelSize: Theme.textBody }
+                    }
+                }
+            }
+
+            BounceLoudnessBlock { owner: win }
+
+            BounceStemsBlock { owner: win }
+
+            // How the last one ended (also a held notice in the footer): its path,
+            // Open folder, Copy, and a dropout list (ADR-0306).
+            BounceResult {
+                owner: win
+                // The result is last: bring it into view when it arrives.
+                onHeightChanged: if (visible) Qt.callLater(win.showEnd)
+            }
         }
+    }
+
+    Rectangle {
+        objectName: "bounceScrollThumb"
+        visible: scroller.contentHeight > scroller.height
+        x: win.width - width - 3
+        y: scroller.y + scroller.visibleArea.yPosition * scroller.height
+        width: 4
+        height: scroller.visibleArea.heightRatio * scroller.height
+        radius: 2
+        color: Theme.borderStrong
+    }
+
+    BounceActions {
+        id: actions
+        owner: win
+        anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: Theme.space3 }
     }
 }

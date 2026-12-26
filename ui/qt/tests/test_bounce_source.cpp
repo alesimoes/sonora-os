@@ -69,6 +69,11 @@ bool shown(QQuickItem* win, const char* name) {
     return item != nullptr && item->isVisible();
 }
 
+// A row of a drop-down: it exists when the list offers it, visible or not.
+bool listed(QQuickItem* win, const char* name) {
+    return named(win, QString::fromLatin1(name)) != nullptr;
+}
+
 QString text_of(QQuickItem* win, const char* name) {
     QQuickItem* item = named(win, QString::fromLatin1(name));
     return item != nullptr ? item->property("text").toString() : QStringLiteral("<none>");
@@ -162,8 +167,8 @@ int source_rows_and_arguments() {
     QQuickItem* win = r.open();
     CHECK(win != nullptr);
     const std::string bus_name = "bounceSrcOut_" + std::to_string(bus.bus);
-    CHECK(shown(win, "bounceSrcMain") && shown(win, "bounceSrcTracks"));
-    CHECK(shown(win, bus_name.c_str()));
+    CHECK(listed(win, "bounceSrcMain") && listed(win, "bounceSrcTracks"));
+    CHECK(listed(win, bus_name.c_str()));
     CHECK(named(win, QString::fromStdString(bus_name))->property("text").toString() ==
           QStringLiteral("Bus 1 - Verb"));
     CHECK(text_of(win, "bounceSourceHelp").startsWith(QStringLiteral("One file: the main mix")));
@@ -196,8 +201,20 @@ int source_rows_and_arguments() {
     r.settle();
     press(win, "bounceDismiss");
 
+    // One file per output: the buses are ticked in a list of their own, and
+    // choosing a ticked bus again in the drop-down does not take it out.
+    press(win, bus_name.c_str());
+    press(win, "bounceEach");
+    CHECK(shown(win, "bounceSrcOutList"));
+    press(win, bus_name.c_str());
+    CHECK(win->property("outputsOn").toList().size() == 1);
+    press(win, ("bounceSrcOutTick_" + std::to_string(bus.bus)).c_str());
+    CHECK(win->property("outputsOn").toList().isEmpty());
+    CHECK(!named(win, QStringLiteral("bounceStart"))->property("available").toBool());
+
     // Selected tracks, summed: all ticked ones, one file.
     press(win, "bounceSrcTracks");
+    press(win, "bounceSummed");
     CHECK(shown(win, "bounceSrcTrackList") && shown(win, "bounceEachChoice"));
     press(win, "bounceSrcTrack_0");
     press(win, "bounceSrcTrack_1");
@@ -243,11 +260,11 @@ int mp3_rows() {
     CHECK(r.start());
     QQuickItem* win = r.open();
     CHECK(win != nullptr);
-    CHECK(shown(win, "bounceFile_mp3") && !shown(win, "bounceMp3Rates"));
+    CHECK(listed(win, "bounceFile_mp3") && !shown(win, "bounceMp3Rates"));
     press(win, "bounceFile_mp3");
     CHECK(shown(win, "bounceMp3Rates") && !shown(win, "bounceBitrate") && !shown(win, "bounceDepth"));
-    CHECK(shown(win, "bounceMp3Kbps_320") && shown(win, "bounceMp3Kbps_256") &&
-          shown(win, "bounceMp3Kbps_192") && shown(win, "bounceMp3Vbr_0") && shown(win, "bounceMp3Vbr_2"));
+    CHECK(listed(win, "bounceMp3Kbps_320") && listed(win, "bounceMp3Kbps_256") &&
+          listed(win, "bounceMp3Kbps_192") && listed(win, "bounceMp3Vbr_0") && listed(win, "bounceMp3Vbr_2"));
     CHECK(named(win, QStringLiteral("bounceMp3Kbps_320"))->property("active").toBool());
     CHECK(text_of(win, "bounceFileHelp").contains(QStringLiteral("above that the engine refuses it")));
     std::string err;
@@ -368,7 +385,7 @@ int without_the_capability() {
     CHECK(!r.shell.bounceSourceAvailable());
     QQuickItem* win = r.open();
     CHECK(win != nullptr);
-    CHECK(shown(win, "bounceSrcMain") && !shown(win, "bounceSrcTracks") && !shown(win, "bounceEachChoice"));
+    CHECK(listed(win, "bounceSrcMain") && !listed(win, "bounceSrcTracks") && !shown(win, "bounceEachChoice"));
     CHECK(text_of(win, "bounceSourceHelp").startsWith(QStringLiteral("This engine bounces the main mix only")));
     // The old Export Stems section stays for it.
     CHECK(shown(win, "stemsStart"));
