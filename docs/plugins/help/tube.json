@@ -64,7 +64,7 @@
       "label": "Noise",
       "range": "0 to 100 %",
       "default": "0 %",
-      "what": "The stage thermal and shot noise at its modelled level at 100 %, silent at 0 %.",
+      "what": "The stage thermal and shot noise. Silent at 0 %, the modelled circuit level at 10 % (about -117 dBFS, below hearing), rising to about -57 dBFS at 100 %.",
       "tips": ""
     },
     {
@@ -72,7 +72,7 @@
       "label": "Hum",
       "range": "0 to 100 %",
       "default": "0 %",
-      "what": "The supply ripple at the output at its modelled level at 100 %, silent at 0 %.",
+      "what": "The supply ripple at the output. Silent at 0 %, the modelled circuit level at 10 % (about -131 dBFS, below hearing), rising to about -51 dBFS at 100 %.",
       "tips": ""
     },
     {

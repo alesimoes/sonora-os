@@ -69,10 +69,15 @@ bool AmpImpl::build_slot(const CaptureSource& src, double session_rate, std::uin
         message = over_budget(cost, budget_);
         return false;
     }
+    // After the timing, which leaves the chain reset: the constant it idles at.
+    const double idle = src.remove_idle ? idle_output(*chain) : 0.0;
     slot.chain = std::move(chain);
+    slot.idle = idle;
     const double trim_db = trim_db_of(src);
     slot.trim = static_cast<float>(dsp::db_to_gain(trim_db));
     status = Status{};
+    status.builtin = src.builtin;
+    status.idle = idle;
     status.loaded = true;
     status.has_loudness = src.has_loudness;
     status.trim_db = trim_db;
@@ -81,6 +86,18 @@ bool AmpImpl::build_slot(const CaptureSource& src, double session_rate, std::uin
     status.max_us = cost.max_us;
     status.cpu_timed = cost.cpu_timed;
     return true;
+}
+
+CaptureSource AmpImpl::builtin_source() const {
+    CaptureSource src;
+    const std::shared_ptr<const ampcab::NamModel> model = builtin_;
+    src.make = [model](std::string* error) { return make_neural_model(*model, error); };
+    src.rate = model->sample_rate;
+    src.has_loudness = model->has_loudness;
+    src.loudness_db = model->loudness_db;
+    src.remove_idle = true;
+    src.builtin = true;
+    return src;
 }
 
 Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message) {
@@ -93,12 +110,14 @@ Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message
         Status st;
         if (!build_slot(source, source.rate, kTimedBlock, probe, st, message)) {
             notice_ = message;
+            notice_is_builtin_ = false;
             return LoadResult::Refused;
         }
         source_ = std::move(source);
         has_source_ = true;
         status_ = st;
         notice_.clear();
+        notice_is_builtin_ = false;
         return LoadResult::Ok;
     }
     // The idle slot first: without it the audio thread may still read both.
@@ -109,6 +128,7 @@ Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message
     if (!build_slot(source, sample_rate(), max_frames(), fresh, st, message)) {
         idle_.store(s, std::memory_order_release);
         notice_ = message;
+        notice_is_builtin_ = false;
         return LoadResult::Refused;
     }
     if (fresh.chain->latency() != latency()) {
@@ -121,6 +141,7 @@ Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message
         // status() describes what plays; this capture plays after prepare(),
         // which sets it.
         notice_.clear();
+        notice_is_builtin_ = false;
         return LoadResult::Deferred;
     }
     // The old chain in the idle slot is freed here, on this thread.
@@ -130,6 +151,7 @@ Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message
     has_source_ = true;
     status_ = st;
     notice_.clear();
+    notice_is_builtin_ = false;
     return LoadResult::Ok;
 }
 
@@ -144,6 +166,25 @@ Amp::LoadResult AmpImpl::load_nam(const ampcab::NamModel& model, std::string& me
 }
 
 Amp::LoadResult AmpImpl::clear_capture() {
+    if (builtin_) {
+        {
+            // Before prepare() there is nothing to hand over: prepare()
+            // starts with the built-in capture when none is held.
+            std::lock_guard<std::mutex> lock(load_mutex_);
+            if (!prepared_) {
+                source_ = CaptureSource{};
+                has_source_ = false;
+                status_ = Status{};
+                notice_.clear();
+                notice_is_builtin_ = false;
+                return LoadResult::Ok;
+            }
+        }
+        // Running: the built-in capture is handed over like any other (the
+        // fade, the class-E timing, Deferred when the latency differs).
+        std::string message;
+        return load_capture(builtin_source(), message);
+    }
     std::lock_guard<std::mutex> lock(load_mutex_);
     if (prepared_) {
         Slot* s = idle_.exchange(nullptr, std::memory_order_acquire);
@@ -188,7 +229,8 @@ bool AmpImpl::load(std::uint32_t index, const std::string& path, std::string& er
         return false;
     }
     if (r == LoadResult::Refused) {
-        error = message;
+        // Clearing to the built-in capture has no message of its own.
+        error = message.empty() ? notice() : message;
         return false;
     }
     path_ = path;
@@ -226,6 +268,14 @@ void AmpImpl::size_buffers(std::uint32_t latency) {
     hold_len_ = latency + fade_len_;
 }
 
+bool AmpImpl::start_with(const CaptureSource& src, std::uint32_t& latency, std::string& message) {
+    Status st;
+    if (!build_slot(src, sample_rate(), max_frames(), slots_[0], st, message)) return false;
+    latency = slots_[0].chain->latency();
+    status_ = st;
+    return true;
+}
+
 bool AmpImpl::on_prepare() {
     std::lock_guard<std::mutex> lock(load_mutex_);
     slots_[0] = Slot{};
@@ -236,22 +286,40 @@ bool AmpImpl::on_prepare() {
     idle_.store(&slots_[1], std::memory_order_relaxed);
     phase_ = Phase::Steady;
     fpos_ = 0;
-    std::uint32_t latency = default_latency();
-    if (has_source_) {
-        Status st;
-        std::string message;
-        if (build_slot(source_, sample_rate(), max_frames(), slots_[0], st, message)) {
-            latency = slots_[0].chain->latency();
-            status_ = st;
-        } else {
-            // Refused here (a slower rate pair, a busier machine): the amp
-            // passes the input through and the operator is told why.
+    std::uint32_t latency = 0;
+    bool playing = false;
+    std::string message;
+    if (has_source_ && !source_.builtin) {
+        playing = start_with(source_, latency, message);
+        if (!playing) {
+            // Refused here (a slower rate pair, a busier machine): the
+            // operator is told why, and the built-in capture, when there
+            // is one, is what plays instead of the bare input.
             notice_ = message;
-            source_ = CaptureSource{};
-            has_source_ = false;
-            status_ = Status{};
-            latency = default_latency();
+            notice_is_builtin_ = false;
         }
+    }
+    if (!playing && builtin_) {
+        const CaptureSource builtin = builtin_source();
+        playing = start_with(builtin, latency, message);
+        if (playing) {
+            source_ = builtin;
+            has_source_ = true;
+            // Its own refusal at an earlier prepare() is over; another
+            // capture's refusal above stays held.
+            if (notice_is_builtin_) notice_.clear();
+            notice_is_builtin_ = false;
+        } else if (notice_.empty() || notice_is_builtin_) {
+            notice_ = message;
+            notice_is_builtin_ = true;
+        }
+    }
+    if (!playing) {
+        // The amp passes the input through, delayed as a 48 kHz capture's.
+        source_ = CaptureSource{};
+        has_source_ = false;
+        status_ = Status{};
+        latency = default_latency();
     }
     size_buffers(latency);
     set_latency(latency);

@@ -9,6 +9,17 @@
 //   (optional, off by default) -> 4-band trim EQ -> output, mix
 //
 // Mono at heart like an amplifier; the result goes to every output channel.
+// That is the model's doing, so it holds only while a model is heard. With
+// no model (none installed, or both variants refused) there is no amplifier
+// to sum into and each channel keeps its own signal:
+//
+//   each channel -> gate -> input gain -> (the latency a model would cost)
+//   -> 4-band trim EQ -> output, mix
+//
+// so a stereo track stays stereo, and with the controls at their defaults
+// the output is the input, delayed by the latency. (Until 2026-12-27 the
+// no-model output was the mono sum on every channel.) A model arriving or
+// leaving while the audio runs moves between the two over amp::kFadeMs.
 //
 // Nothing is copied from the amp: the network, its class-E timing at load,
 // the resampler pair for a capture at another rate and the click-free hand
@@ -20,9 +31,10 @@
 // thread): the model is tried first, unless the "model_variant" control
 // asks for the eco variant; when the class E budget (ADR-0011 §3.5) refuses
 // it the eco variant is tried; when both are refused, or no model is given,
-// the network stage passes the input through (delayed by the latency a
+// each channel's input passes under the controls (delayed by the latency a
 // 48 kHz capture would need, so PDC never moves) and status() says
-// "no model installed" or why. The audio thread only reads a pointer.
+// "no model installed" or why. The audio thread only reads a pointer and a
+// flag.
 //
 // The model is a session asset (sonora/tonematch/asset_store.h): the state
 // carries its sha256 and session-relative path, never the weights. The

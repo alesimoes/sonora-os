@@ -53,7 +53,7 @@ int test_rows_are_the_library_items_of_the_slot_kind_with_search() {
 
     const std::vector<PickerSlot> amp_slots = {{"model", "Amp capture", {"nam"}, ""}};
     PickerView v = build_picker(shelf, kAmp, amp_slots, "");
-    CHECK(v.title == "AMP CAPTURE" && v.slot_id == "model" && v.current == "None" && !v.current_in_library);
+    CHECK(v.title == "AMP CAPTURE" && v.slot_id == "model" && v.current == "Built-in" && !v.current_in_library);
     CHECK(v.rows.size() == 2 && v.rows[0].name == "crunch" && v.rows[1].name == "lead");
     CHECK(v.rows[0].present && !v.rows[0].current && !v.rows[0].licence.empty() && v.empty_text.empty());
     v = build_picker(shelf, kAmp, amp_slots, "LEA");

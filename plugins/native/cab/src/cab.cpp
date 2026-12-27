@@ -86,7 +86,15 @@ constexpr int kBusyWaitMs = 5;
 
 class CabImpl final : public Cab, public FileSlots {
 public:
-    CabImpl() : Cab(kDesc) {}
+    // `builtin`: hold the built-in response while nothing is loaded (cab.h).
+    explicit CabImpl(bool builtin) : Cab(kDesc) {
+        if (builtin) builtin_ir_ = cab::builtin_response();
+    }
+
+    bool builtin() const override {
+        std::lock_guard<std::mutex> lock(load_mutex_);
+        return !builtin_ir_.empty() && source_.empty();
+    }
 
     void set_ir_reader(IrReader reader) override { reader_ = reader; }
     FileSlots* files() noexcept override { return reader_ != nullptr ? this : nullptr; }
@@ -136,8 +144,8 @@ public:
     }
 
 protected:
-    // The response of a cab with nothing loaded: a unit impulse at the
-    // session rate (resampling one would change its gain).
+    // The response of a cab with nothing loaded: the built-in one, or a unit
+    // impulse at the session rate (resampling one would change its gain).
     LoadResult clear_ir() {
         std::lock_guard<std::mutex> lock(load_mutex_);
         if (!prepared_) {
@@ -145,10 +153,13 @@ protected:
             return LoadResult::Ok;
         }
         const float one = 1.0f;
-        const LoadResult r = load_locked(&one, 1, sample_rate());
-        // Not kept as the source: a later prepare() at another rate would
-        // resample it, and a resampled impulse is not a unit one.
-        if (r == LoadResult::Ok) source_.clear();
+        const LoadResult r = builtin_ir_.empty() ? load_locked(&one, 1, sample_rate())
+                                                 : load_locked(builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate);
+        // Not kept as the source. The unit impulse: a later prepare() at
+        // another rate would resample it, and a resampled impulse is not a
+        // unit one. The built-in response: an empty source is what says it
+        // is the one held, and prepare() builds it again.
+        if (r == LoadResult::Ok || r == LoadResult::Truncated) source_.clear();
         return r;
     }
 
@@ -198,9 +209,14 @@ protected:
         idle_.store(kernels_[1].get(), std::memory_order_relaxed);
         phase_ = Phase::Steady;
         fpos_ = 0;
+        bool cut = false;
         if (!source_.empty()) {
-            bool cut = false;
             if (!build(*cur_, source_.data(), source_.size(), source_rate_, cut)) return false;
+        } else if (!builtin_ir_.empty()) {
+            // A session rate the resampler cannot reach from 96 kHz leaves
+            // the kernel as prepare() made it, the unit impulse: the cabinet
+            // still starts, as the one with nothing built in does.
+            (void)build(*cur_, builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate, cut);
         }
         prepared_ = true;
         set_latency(dsp::Convolver::latency());
@@ -308,9 +324,10 @@ private:
     IrReader reader_ = nullptr;
     mutable std::mutex file_mutex_;  // control threads only; held across a whole file load
     std::string path_;
-    std::mutex load_mutex_;  // control threads only; never taken by render()
+    mutable std::mutex load_mutex_;  // control threads only; never taken by render()
     bool prepared_ = false;
-    std::vector<float> source_;
+    std::vector<float> builtin_ir_;  // at kBuiltinRate; empty for make_cab()
+    std::vector<float> source_;      // what was loaded, as given; empty: the default
     double source_rate_ = 0.0;
     std::uint32_t max_taps_ = 0;
     dsp::IrPrepare prep_;  // as of the last prepare(); load_mutex_
@@ -329,6 +346,7 @@ private:
 
 }  // namespace
 
-std::unique_ptr<Cab> make_cab() { return std::make_unique<CabImpl>(); }
+std::unique_ptr<Cab> make_cab() { return std::make_unique<CabImpl>(false); }
+std::unique_ptr<Cab> make_cab_builtin() { return std::make_unique<CabImpl>(true); }
 
 }  // namespace sonora::native

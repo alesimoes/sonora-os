@@ -68,4 +68,11 @@ struct ChainCost {
 ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us,
                      TimingClock& clock);
 
+// What the chain gives for silence, from its reset state: the mean of the
+// fourth 128-sample block of zeros (the network's idle output, through the
+// second resampler stage when there is one; reset() leaves both there, so
+// the blocks before it are the same constant). Not real-time; leaves the
+// chain reset.
+double idle_output(ModelChain& chain);
+
 }  // namespace sonora::native::amp

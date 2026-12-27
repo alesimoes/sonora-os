@@ -31,9 +31,18 @@
 //
 // - Noise, hum (slice 5): the stage's own thermal and shot noise and the
 //   supply's ripple at its output, each from the circuit (common/dsp
-//   triode.h, small_signal_noise; supply.h), at the modelled level at
-//   100 % and digitally silent at 0 %, the default until the owner rules
-//   on ADR-0011 "For the owner" item 7. The noise is added after the drive
+//   triode.h, small_signal_noise; supply.h), digitally silent at 0 %, the
+//   default until the owner rules on ADR-0011 "For the owner" item 7, and
+//   at the modelled circuit's level at tube::kModelledLevelPercent (10 %).
+//   Above that the control exaggerates them, to +60 dB (noise) and +80 dB
+//   (hum) at 100 %: one quiet stage's own noise is about -117 dBFS and its
+//   hum -131 dBFS, which nobody hears, and until 2026-12-27 that was the
+//   top of the control (the audit: "inaudible at 100 %"). 100 % is now
+//   about -57 dBFS of noise and -51 dBFS of hum, the floor of a hot chain
+//   of old stages. The law is a power of the control (tube::noise_gain,
+//   tube::hum_gain), so the lower half stays fine. A session saved with
+//   either above 0 % plays it louder than before; none was audible.
+//   The noise is added after the drive
 //   gain, at the stage's input, so the drive does not scale it but the
 //   stage's response and auto level act on it as on the signal; the hum enters at the load. Both are in the processed
 //   path, so mix scales them. Mains (50 or 60 Hz) sets the ripple's
@@ -91,6 +100,14 @@ enum : std::uint32_t {
 };
 // Oversampling factor of each quality choice.
 constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
+
+// Noise and hum: the control at which each is at the modelled circuit's
+// level, and the linear gain on that level for a control position p in
+// 0..1 (percent / 100). 1 at p = 0.1; 1000 (+60 dB) and 10000 (+80 dB) at
+// p = 1.
+constexpr float kModelledLevelPercent = 10.0f;
+constexpr double noise_gain(double p) noexcept { return 1000.0 * p * p * p; }
+constexpr double hum_gain(double p) noexcept { return 10000.0 * (p * p) * (p * p); }
 }  // namespace tube
 
 }  // namespace sonora::native

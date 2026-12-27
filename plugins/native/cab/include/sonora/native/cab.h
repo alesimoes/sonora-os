@@ -24,14 +24,15 @@
 //   click and the old tail is not carried into the new response.
 // - Responses longer than kMaxSeconds are cut and faded over their last
 //   10 ms (LoadResult::Truncated). Before any response is loaded the
-//   cabinet is a unit impulse.
+//   cabinet from make_cab() is a unit impulse.
 //
 // The response is also the cabinet's one file slot, "ir" (native/files.h,
 // ADR-0029 §6): a plugin state carries its path, the host places the file,
 // and files()->load() reads it on a control thread through the reader that
 // make_cab_plugin() (cab_file.h) installs. A cab from make_cab() has no
 // reader and so no slot: the neutral build has no WAV reader. Loading an
-// empty path puts the unit impulse back.
+// empty path puts the default back: the built-in response, or the unit
+// impulse of a cabinet made without it.
 //
 // "Trim" and "Normalise" (state version 2, both off by default) condition
 // the loaded response with dsp/ir_prepare.h: Trim drops the leading and
@@ -40,11 +41,22 @@
 // cab keeps, so they take effect at the next prepare() (`reconfigures`: the
 // plugin bridge re-prepares) and need no file read. A version 1 state has
 // neither key: both load as off, so an old session sounds exactly as it did.
+//
+// The plugin's cabinet, make_cab_plugin(), is never a unit impulse: with no
+// file in the slot it plays the built-in response (cab_builtin.cpp, a
+// loudspeaker model synthesised in the source: no file, no recording), so
+// the insert is a cabinet the moment it is added. make_cab_builtin() is the
+// same without the file reader, for the neutral build. A state that names a
+// file plays that file, as before; an empty path goes back to the built-in
+// response, and builtin() says which is heard. Trim and Normalise act on it
+// as on a file. make_cab() keeps the unit impulse, for a processor that owns
+// a cabinet and brings its own response (Tone Match).
 #pragma once
 
 #include <cstddef>
 #include <memory>
 #include <string>
+#include <vector>
 
 #include "sonora/native/processor_base.h"
 
@@ -61,6 +73,10 @@ enum : std::uint32_t {
 };
 constexpr double kMaxSeconds = 1.0;
 constexpr double kFadeMs = 4.0;
+// The built-in response (cab_builtin.cpp): mono, at kBuiltinRate, 0 dB at
+// 1 kHz. Not real-time: it allocates and designs six filters.
+constexpr double kBuiltinRate = 96000.0;
+std::vector<float> builtin_response();
 }  // namespace cab
 
 class Cab : public ProcessorBase {
@@ -82,15 +98,21 @@ public:
     // Turns the file slot on. Before the cab is shared with another thread.
     virtual void set_ir_reader(IrReader reader) = 0;
 
+    // True while the built-in response is the one held (nothing loaded into a
+    // cabinet made with it). Control threads.
+    virtual bool builtin() const = 0;
+
 protected:
     Cab(const Descriptor& d) : ProcessorBase(d) {}
 };
 
 std::unique_ptr<Cab> make_cab();
+// A cabinet that plays the built-in response until one is loaded.
+std::unique_ptr<Cab> make_cab_builtin();
 
-// A cabinet with its "ir" file slot on: files()->load() reads a WAV through
-// load_cab_ir_wav(). The factory of the LV2 and VST3 bundles, whose state
-// carries the response's path. Defined in sonora_native_cab_file (cab_file.cpp),
+// make_cab_builtin() with its "ir" file slot on: files()->load() reads a WAV
+// through load_cab_ir_wav(). The factory of the LV2 and VST3 bundles, whose
+// state carries the response's path. Defined in sonora_native_cab_file (cab_file.cpp),
 // not in this library, which has no WAV reader.
 std::unique_ptr<Cab> make_cab_plugin();
 

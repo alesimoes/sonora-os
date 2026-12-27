@@ -37,6 +37,7 @@
 #include "sonora/measure/spice.h"
 #include "sonora/measure/spice_noise.h"
 #include "sonora/native/tube.h"
+#include "suite_levels.h"
 
 namespace sonora::native::suites {
 
@@ -511,7 +512,8 @@ void noise_processor(Suite& s, const NoiseSpiceReference& ref) {
     json::Value rows = json::Value::array();
     for (double fs : rates) {
         auto p = s.make();
-        measure::apply(*p, {{"drive", 0.0f}, {"noise", 100.0f}, {"mix", 100.0f}});
+        // The modelled level (tube.h): what ngspice's figures are for.
+        measure::apply(*p, {{"drive", 0.0f}, {"noise", tube::kModelledLevelPercent}, {"mix", 100.0f}});
         p->prepare(fs, 128, 1);
         const Chans y = measure::render(*p, measure::silence(fs, secs, 1));
         const std::uint32_t size = fs > 50000.0 ? 32768u : 16384u;
@@ -587,7 +589,8 @@ void hum_processor(Suite& s, const NoiseSpiceReference& ref) {
         for (double fs : measure::kRates) {
             if (measure::quick() && fs != 48000.0) continue;
             auto p = s.make();
-            measure::apply(*p, {{"drive", 0.0f}, {"hum", 100.0f}, {"mains", static_cast<float>(m)}, {"mix", 100.0f}});
+            measure::apply(*p, {{"drive", 0.0f}, {"hum", tube::kModelledLevelPercent}, {"mains", static_cast<float>(m)},
+                                {"mix", 100.0f}});
             p->prepare(fs, 128, 1);
             const Chans y = measure::render(*p, measure::silence(fs, 1.5, 1));
             const std::vector<double> yd(y[0].begin(), y[0].end());
@@ -601,13 +604,13 @@ void hum_processor(Suite& s, const NoiseSpiceReference& ref) {
                 worst = std::fmax(worst, std::fabs(db(std::abs(got[k]) / std::abs(want[k]))));
                 ++held;
             }
-            s.check_le("hum 100 %, " + mains_name(mains) + ", " + hz(fs) + ": ripple harmonics at the output, worst "
+            s.check_le("hum at the modelled level (10 %), " + mains_name(mains) + ", " + hz(fs) + ": ripple harmonics at the output, worst "
                            "|processor - SPICE| (" + std::to_string(held) + " held)",
                        worst, s.bar("hum.processor_db"), "dB",
                        fmt("H1 %.1f dBFS at %.0f Hz", db(std::abs(got[0])),
                            2.0 * mains));
             const double rms = measure::rms(y[0], from);
-            s.info("hum 100 %, " + mains_name(mains) + ", drive 0 dB, " + hz(fs) + ": level", db(rms * std::sqrt(2.0)),
+            s.info("hum at the modelled level (10 %), " + mains_name(mains) + ", drive 0 dB, " + hz(fs) + ": level", db(rms * std::sqrt(2.0)),
                    "dBFS", "the instance's contribution, rms against a full-scale sine");
         }
     }
@@ -708,6 +711,8 @@ void noise_hum(Suite& s) {
     noise_hum_spice(s, ref);
     noise_processor(s, ref);
     hum_processor(s, ref);
+    tube_levels::audible(s);
+    tube_levels::step_is_a_ramp(s);
     noise_hum_silence_and_determinism(s);
 }
 
@@ -1007,7 +1012,11 @@ int tube(const measure::Args& args) {
     xfmr.push_back({"transformer", 100.0f});
     measure::check_nonfinite(s, xfmr);
     measure::check_denormals(s, xfmr);
-    measure::check_zipper(s, {{"mix", 60.0f}, {"transformer", 100.0f}}, "");
+    // Every parameter but the noise and hum levels, at the suite's tone:
+    // their own output is energy above 5 kHz, which this sweep reads as a
+    // step. Their smoothing is held by tube_levels::step_is_a_ramp().
+    measure::check_zipper_at(s, {{"mix", 60.0f}, {"transformer", 100.0f}}, "", s.bar("zipper_tone_dbfs"),
+                             {"drive", "output", "mix", "auto_level", "transformer", "sag"});
     measure::check_golden(s, golden);
     golden_output_stage(s, golden);
     cpu_qualities(s, golden);

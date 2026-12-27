@@ -65,7 +65,9 @@ PickerView build_picker(const SharedShelf& shelf, const std::string& plugin_id,
     v.slot_id = slot_id;
     v.title = nam ? "AMP CAPTURE" : "CABINET RESPONSE";
     const std::string held = sha_of_slot_path(slot->path);
-    v.current = slot->path.empty() ? "None" : base_name(slot->path);
+    // An empty slot is not silence: the amp plays its built-in capture and the
+    // cabinet its built-in response (plugins/native amp.h, cab.h).
+    v.current = slot->path.empty() ? kBuiltIn : base_name(slot->path);
     for (const ShelfRow& r : shelf.rows(kind, query, {})) {
         PickerRow row;
         row.sha256 = r.sha256;

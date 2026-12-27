@@ -33,7 +33,17 @@ const Descriptor kDesc = {"org.sonora.amp", "AS Amp", "Amp", 1, kParams, kParamC
 
 namespace amp {
 
-AmpImpl::AmpImpl() : Amp(kDesc) {}
+AmpImpl::AmpImpl(bool builtin) : Amp(kDesc) {
+    if (!builtin) return;
+    auto model = std::make_shared<ampcab::NamModel>();
+    std::string error;
+    if (ampcab::parse_nam(default_capture_bytes(), model.get(), &error)) {
+        builtin_ = std::move(model);
+    } else {
+        // Never met with the committed file (native_amp holds it); said, not hidden.
+        notice_ = "the built-in capture cannot be read: " + error;
+    }
+}
 
 double AmpImpl::phase_gain(std::uint32_t i) const noexcept {
     switch (phase_) {
@@ -104,6 +114,9 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
             smoother(kInput).advance(seg);
         }
         const float trim = value(kNormalise) >= 0.5f ? cur_->trim : 1.0f;
+        // 0 unless the capture asked for its idle output to be taken off;
+        // x - 0.0 is x, so every other capture's samples are untouched.
+        const double idle = cur_->idle;
 
         for (std::uint32_t i = 0; i < seg; ++i) {
             const double g = phase_gain(i);
@@ -116,7 +129,7 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
                 line[dry_pos_] = in[c][k];
                 const double dry = line[read];
                 // No capture: the wet path is the input, as late as a capture's.
-                const double wet = chain != nullptr ? static_cast<double>(wet_[i]) * trim : dry;
+                const double wet = chain != nullptr ? (static_cast<double>(wet_[i]) - idle) * trim : dry;
                 out[c][k] = static_cast<float>(og * ((1.0 - mx) * dry + mx * g * wet));
             }
             dry_pos_ = read;
@@ -128,6 +141,7 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
 
 }  // namespace amp
 
-std::unique_ptr<Amp> make_amp() { return std::make_unique<amp::AmpImpl>(); }
+std::unique_ptr<Amp> make_amp() { return std::make_unique<amp::AmpImpl>(false); }
+std::unique_ptr<Amp> make_amp_plugin() { return std::make_unique<amp::AmpImpl>(true); }
 
 }  // namespace sonora::native

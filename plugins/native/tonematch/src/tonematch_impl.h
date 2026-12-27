@@ -61,8 +61,11 @@ private:
     bool load_model_slot(const std::string& path, std::string& error);
     bool load_companion_slot(std::uint32_t index, const std::string& path, std::string& error);
     void size_buffers(std::uint32_t latency);
-    // tonematch.cpp: the EQ at its controls' targets, no ramp.
+    // tonematch.cpp: the EQs at their controls' targets, no ramp.
     void jump_eq() noexcept SONORA_RT;
+    // loader.cpp; load_mutex_ held. Which network is heard, and whether any
+    // is, for the audio thread (heard_).
+    void set_playing(Variant v);
 
     // The network and its hand-over, and the cabinet: owned, prepared mono,
     // driven with their own controls at unity (tonematch.h).
@@ -81,6 +84,7 @@ private:
     Budget budget_;
 
     std::atomic<bool> has_ir_{false};  // loader -> audio
+    std::atomic<bool> heard_{false};   // loader -> audio: a network is (about to be) heard
 
     // Audio thread.
     GateStage gate_;
@@ -88,6 +92,18 @@ private:
     std::vector<float> mono_, cabbed_;  // [max_frames]
     std::vector<float> dry_;            // [channel][dry_len_], the input delayed by the latency
     std::uint32_t dry_len_ = 1, dry_pos_ = 0;
+
+    // With no model there is no amplifier to sum the input into, so each
+    // channel keeps its own signal: its own gate, the input gain, the
+    // latency a model would cost, its own trim EQ (tonematch.h). `pass_` is
+    // how much of that path is heard, 1 with no model and 0 with one, moved
+    // over kFadeMs when a model arrives or leaves.
+    static constexpr std::uint32_t kMaxChannels = 2;
+    GateStage pass_gate_[kMaxChannels];
+    TrimEq pass_eq_[kMaxChannels];
+    std::vector<float> pass_in_;    // [channel][max_frames], gated and gained
+    std::vector<float> pass_line_;  // [channel][dry_len_], that, delayed by the latency
+    double pass_ = 1.0, pass_step_ = 1.0;
 };
 
 }  // namespace sonora::native::tonematch

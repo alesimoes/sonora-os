@@ -10,6 +10,18 @@ output (black-box cloning, ADR-0004). The one exception is a network trained
 on renders of OUR OWN processor, `source: trained_by_sonora` with a `training`
 block on its card (ADR-0321, ADR-0322): `sonora-tube-drive.nam` is the first.
 
+## What the plug-ins play with nothing loaded
+
+Both are ours, so nothing third-party ships by default:
+
+- AS Amp plays `sonora-tube-drive.nam` (card `brain/models/sonora-tube-drive.md`,
+  `trained_by_sonora`), compiled into the plug-in by
+  `plugins/native/amp/CMakeLists.txt`, as AS Neural Tube does.
+- AS Cab plays a loudspeaker response computed in the source
+  (`plugins/native/cab/src/cab_builtin.cpp`): a model from the literature, not
+  a recording or a file, so it has no card and no manifest entry. Its licence
+  is the code's.
+
 ## Adding one
 
 1. Record it following the capture rig procedure in `brain/specs/`.

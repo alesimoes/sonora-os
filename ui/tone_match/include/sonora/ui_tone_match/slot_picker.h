@@ -37,11 +37,16 @@ struct PickerRow {
     bool current = false;  // the slot holds this item
 };
 
+// What an empty slot holds: the capture or response compiled into the plug-in,
+// which is what plays until a file is chosen. The panel shows it as
+// "Loaded: Built-in", and its button of the same name goes back to it.
+constexpr const char* kBuiltIn = "Built-in";
+
 struct PickerView {
     bool visible = false;      // the plug-in is an amp or a cabinet with such a slot
     std::string slot_id;
     std::string title;         // "AMP CAPTURE" / "CABINET RESPONSE"
-    std::string current;       // the item's library name, a file's own name, or "None"
+    std::string current;       // the item's library name, a file's own name, or kBuiltIn
     bool current_in_library = false;
     std::vector<PickerRow> rows;
     std::string empty_text;    // why the list is empty, and where to import

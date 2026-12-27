@@ -6,7 +6,7 @@
   "family": "Distortion",
   "title": "AS Neural Tube tube drive (neural)",
   "tagline": "A network trained on our own triode stage: one fixed tube sound, no files to load.",
-  "what": "The network we trained on our own triode stage (the Tube Drive at +12 dB drive), as a processor of its own. The capture is compiled into the plug-in, so adding the insert is enough. It is mono at heart: a stereo input is summed and the output goes to every channel.",
+  "what": "The network we trained on our own triode stage (the Tube Drive at +12 dB drive), as a processor of its own. The capture is compiled into the plug-in, so adding the insert is enough. Each channel runs its own copy of the network, so a stereo track stays stereo, and silence in is silence out: the network's small resting offset is measured at load and removed.",
   "when": [
     "A ready-made tube-drive sound with no setup.",
     "Fattening a bass or a guitar DI.",
@@ -46,7 +46,7 @@
   "technical": [
     {
       "topic": "Algorithm",
-      "text": "Input summed to mono, input gain, network (a NAM-format capture), output and mix."
+      "text": "Per channel: input gain, network (a NAM-format capture), its resting offset removed, output and mix."
     },
     {
       "topic": "Network",
@@ -58,7 +58,7 @@
     },
     {
       "topic": "Channels",
-      "text": "Mono processing; the result is sent to every output channel."
+      "text": "One network per channel; a stereo instance costs twice a mono one."
     }
   ],
   "circuit": "circuits/tubeneural.svg",

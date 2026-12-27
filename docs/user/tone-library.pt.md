@@ -54,13 +54,18 @@ terminal e a aba Library continuam fazendo tudo, menos a escolha.
 
 1. Ponha o **AS Amp** ou o **AS Cab** numa pista e abra o insert.
 2. No alto do painel está **AMP CAPTURE** (ou **CABINET RESPONSE**). Ali
-   aparece o que está carregado: no começo, "Loaded: None".
+   aparece o que está carregado: no começo, "Loaded: Built-in". É a captura (ou
+   a resposta de caixa) que já vem dentro do plugin e toca até você escolher
+   outra.
 3. A lista mostra as capturas da sua biblioteca (no amp) ou as respostas (na
    caixa), com o formato e a licença que você anotou. Digite em **Search by
    name** para filtrar.
 4. Clique num item. Enquanto o plugin carrega, a linha diz "Loading..."; depois
    diz "Loaded:" e o nome do item, que fica contornado.
-5. **None** descarrega. O amp ou a caixa passam o sinal sem alteração.
+5. **Built-in** descarrega. O amp ou a caixa voltam ao som que vem dentro do
+   plugin: no amp um estágio valvulado de drive, na caixa a resposta de um
+   falante tipo 4x12 fechado. Para passar o sinal sem alteração, use o bypass
+   do insert.
 
 Se a lista estiver vazia, o painel avisa e diz onde importar: Tone Match, aba
 **Library**. Item acinzentado é item com o arquivo ausente: refaça o vínculo

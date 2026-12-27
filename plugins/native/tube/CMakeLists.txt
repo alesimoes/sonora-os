@@ -4,7 +4,7 @@ add_library(sonora_native_tube STATIC src/tube.cpp src/tube_response.cpp)
 target_include_directories(sonora_native_tube PUBLIC include)
 target_link_libraries(sonora_native_tube PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
-add_library(sonora_native_tube_suite STATIC tests/suite.cpp)
+add_library(sonora_native_tube_suite STATIC tests/suite.cpp tests/suite_levels.cpp)
 target_link_libraries(sonora_native_tube_suite PUBLIC sonora_native_tube sonora_dsp_measure)
 
 sonora_native_quality_test(tube TIMING)

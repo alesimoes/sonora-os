@@ -143,9 +143,8 @@ inline bool same_render(const std::vector<float>& got, const std::vector<float>&
 // comparison with a fresh instance proves nothing about reset().
 inline bool carries_state(const std::vector<float>& kept, const std::vector<float>& fresh, const char* what) {
     // --memoryless 1: the bundle's default sound has no signal memory (the
-    // cabinet with no response loaded is a unit impulse), so a burst leaves
-    // nothing for a reset to clear and the comparison cannot show one. The
-    // processor's own suite tests reset() with a response loaded.
+    // utility's gain and routing), so a burst leaves nothing for a reset to
+    // clear and the comparison cannot show one.
     if (g_memoryless) return !kept.empty() && kept.size() == fresh.size();
     std::size_t differ = 0;
     for (std::size_t i = 0; i < kept.size() && i < fresh.size(); ++i) differ += kept[i] != fresh[i];

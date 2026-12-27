@@ -103,6 +103,55 @@ void response_equals_loaded(Suite& s) {
     }
 }
 
+// The plugin's cabinet with nothing loaded (cab.h, make_cab_builtin): the
+// audit of 2026-12-27 measured AS Cab's output equal to its input as
+// installed (null -222 dB). Held here at every session rate: the built-in
+// loudspeaker response against the model it is made from (cab_builtin.cpp;
+// the figures are the analog cascade's, 1 kHz the 0 dB reference: +1.2 dB at
+// 100 Hz, -14.0 at 40 Hz, +5.2 at 2.6 kHz, -17.6 at 10 kHz), with zero
+// latency, and that a loaded response replaces it.
+void builtin_response(Suite& s) {
+    double at_1k[3] = {0.0, 0.0, 0.0};
+    int r = 0;
+    for (double fs : measure::kRates) {
+        const std::string n = std::to_string(static_cast<int>(fs)) + " Hz";
+        auto p = make_cab_builtin();
+        p->prepare(fs, 128, 2);
+        s.check("built-in response: held with nothing loaded, latency 0, " + n, p->builtin() ? 0.0 : 1.0, 0.0,
+                p->builtin() && p->latency() == 0, "");
+        Chans x = measure::silence(fs, 0.25);
+        x[0][0] = x[1][0] = 1.0f;
+        const Chans y = measure::render(*p, x);
+        const auto db = [&](double f) { return measure::response_db_deg(y[0], f, fs).first; };
+        at_1k[r++] = db(1000.0);
+        s.check_le("built-in response: |gain at 1 kHz|, " + n, std::fabs(db(1000.0)), 0.5, "dB", "the reference");
+        s.check_le("built-in response: |gain at 100 Hz - 1.2|, the box resonance, " + n, std::fabs(db(100.0) - 1.2),
+                   1.5, "dB", std::to_string(db(100.0)) + " dB");
+        s.check_le("built-in response: gain at 40 Hz, under the box, " + n, db(40.0), -10.0, "dB");
+        s.check_le("built-in response: |gain at 2.6 kHz - 5.2|, the cone's break-up, " + n,
+                   std::fabs(db(2600.0) - 5.2), 1.5, "dB", std::to_string(db(2600.0)) + " dB");
+        s.check_le("built-in response: gain at 10 kHz, above the cone's range, " + n, db(10000.0), -14.0, "dB");
+        // Not the input: the impulse is spread, its first sample nearly nothing.
+        s.check_le("built-in response: the first sample of an impulse, " + n, std::fabs(y[0][0]), 0.5, "linear",
+                   "1 for the unit impulse it was");
+        double d = 0.0;
+        for (std::size_t i = 0; i < y[0].size(); ++i) d = std::max(d, static_cast<double>(std::fabs(y[0][i] - y[1][i])));
+        s.check_le("built-in response: both channels the same, " + n, d, 0.0, "linear");
+    }
+    const double spread = std::max({at_1k[0], at_1k[1], at_1k[2]}) - std::min({at_1k[0], at_1k[1], at_1k[2]});
+    s.check_le("built-in response: 1 kHz gain, spread across 44.1, 48 and 96 kHz", spread, 0.2, "dB");
+
+    auto p = make_cab_builtin();
+    p->prepare(48000.0, 128, 1);
+    const auto h = make_ir(ir_at, kIrRate, kIrSeconds);
+    const Cab::LoadResult loaded = p->load_ir(h.data(), h.size(), kIrRate);
+    s.check("a loaded response replaces the built-in one", p->builtin() ? 1.0 : 0.0, 0.0,
+            loaded == Cab::LoadResult::Ok && !p->builtin(), "");
+    auto bare = make_cab();
+    bare->prepare(48000.0, 128, 1);
+    s.check("make_cab(): nothing built in", bare->builtin() ? 1.0 : 0.0, 0.0, !bare->builtin(), "");
+}
+
 // The longest the processor takes at the highest rate, and one past it.
 void length_limit(Suite& s) {
     const double fs = 96000.0;
@@ -308,6 +357,7 @@ measure::Config cab_golden_config() { return {{"output", -2.0f}, {"mix", 85.0f}}
 int cab(const measure::Args& args) {
     Suite s("cab", [] { return std::unique_ptr<Processor>(cab_with(ir_at)); }, args);
     response_equals_loaded(s);
+    builtin_response(s);
     length_limit(s);
     change_of_response(s);
     concurrent_loads(s);

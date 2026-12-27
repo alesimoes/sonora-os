@@ -61,6 +61,17 @@ inline std::vector<float> run(sonora::native::Processor& p, const std::vector<fl
     return out;
 }
 
+// `l` and `r` on the two channels of a stereo instance, in kBlock blocks;
+// both come back in place.
+inline void run_stereo(sonora::native::Processor& p, std::vector<float>& l, std::vector<float>& r) {
+    for (std::size_t pos = 0; pos + kBlock <= l.size() && pos + kBlock <= r.size(); pos += kBlock) {
+        const float* ins[2] = {l.data() + pos, r.data() + pos};
+        float* outs[2] = {l.data() + pos, r.data() + pos};
+        p.process(sonora::native::AudioBuffers{ins, outs, nullptr, 2, 0, kBlock}, nullptr, 0,
+                  sonora::native::Transport{});
+    }
+}
+
 inline double largest_difference(const std::vector<float>& x, const std::vector<float>& y) {
     double w = 0.0;
     for (std::size_t i = 0; i < x.size() && i < y.size(); ++i)
