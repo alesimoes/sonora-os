@@ -144,12 +144,70 @@ bool toggle_mix(const AgentCmdInput& in, AgentStagedOps& out, std::string& why, 
     return true;
 }
 
+// The strip's values (ADR-0387). A frozen track plays past them, so a
+// change would do nothing until it is unfrozen.
+template <typename Change>
+bool set_strip(const AgentCmdInput& in, AgentStagedOps& out, std::string& why, Change change) {
+    std::vector<const model::TrackEdit*> tracks;
+    if (!agent_cmd_tracks(in, tracks, why)) return false;
+    for (const model::TrackEdit* t : tracks) {
+        if (model::frozen_playlist(*t) == nullptr) continue;
+        why = agent_cmd_refusal(t->name + " is frozen, with its trim, phase and filters printed; "
+                                          "unfreeze it first");
+        return false;
+    }
+    return toggle_mix(in, out, why, change);
+}
+
 bool toggle_hpf(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
-    return toggle_mix(in, out, why, [](model::TrackMix& m) { m.filters.hp.enabled = !m.filters.hp.enabled; });
+    return set_strip(in, out, why, [](model::TrackMix& m) { m.filters.hp.enabled = !m.filters.hp.enabled; });
 }
 
 bool toggle_lpf(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
-    return toggle_mix(in, out, why, [](model::TrackMix& m) { m.filters.lp.enabled = !m.filters.lp.enabled; });
+    return set_strip(in, out, why, [](model::TrackMix& m) { m.filters.lp.enabled = !m.filters.lp.enabled; });
+}
+
+bool toggle_polarity(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
+    return set_strip(in, out, why,
+                     [](model::TrackMix& m) { m.input_stage.invert = !m.input_stage.invert; });
+}
+
+bool set_trim(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
+    double db = 0.0;
+    if (!in.args.number("db", db, why)) return false;
+    if (!model::input_stage_problem({static_cast<float>(db), false}).empty()) {
+        why = agent_cmd_refusal("the input trim is -24 to 24 dB");
+        return false;
+    }
+    return set_strip(in, out, why, [db](model::TrackMix& m) {
+        m.input_stage.trim_db = static_cast<float>(db);
+        m.input_stage = model::clamp_input_stage(m.input_stage);
+    });
+}
+
+bool set_filter(const AgentCmdInput& in, AgentStagedOps& out, std::string& why, bool high) {
+    const double lo = high ? model::kHpfMinHz : model::kLpfMinHz;
+    const double hi = high ? model::kHpfMaxHz : model::kLpfMaxHz;
+    double hz = 0.0;
+    if (!in.args.number("hz", hz, why)) return false;
+    if (hz < lo || hz > hi) {
+        why = agent_cmd_refusal(high ? "the high-pass is 20 to 2000 Hz"
+                                     : "the low-pass is 1000 to 20000 Hz");
+        return false;
+    }
+    return set_strip(in, out, why, [hz, high](model::TrackMix& m) {
+        model::TrackFilter& f = high ? m.filters.hp : m.filters.lp;
+        f.freq_hz = static_cast<float>(hz);
+        f.enabled = true;
+    });
+}
+
+bool set_hpf(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
+    return set_filter(in, out, why, true);
+}
+
+bool set_lpf(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
+    return set_filter(in, out, why, false);
 }
 
 bool toggle_record_safe(const AgentCmdInput& in, AgentStagedOps& out, std::string& why) {
@@ -261,6 +319,10 @@ const std::vector<AgentCmdEntry>& agent_track_cmds() {
             {"track.colour", colour_tracks, "colour"},
             {"track.hpf.toggle", toggle_hpf},
             {"track.lpf.toggle", toggle_lpf},
+            {"track.hpf.set", set_hpf, "hz"},
+            {"track.lpf.set", set_lpf, "hz"},
+            {"track.polarity.toggle", toggle_polarity},
+            {"track.trim", set_trim, "db"},
             {"track.toggle_record_safe", toggle_record_safe},
             {"track.toggle_track_punch", toggle_track_punch},
             {"track.step_automation_mode", step_automation_mode},

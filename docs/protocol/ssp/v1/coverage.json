@@ -1445,9 +1445,19 @@
       "tool": "ui.command"
     },
     {
+      "id": "track.hpf.set",
+      "source": "command",
+      "tool": "track.hpf.set"
+    },
+    {
       "id": "track.hpf.toggle",
       "source": "command",
       "tool": "track.hpf.toggle"
+    },
+    {
+      "id": "track.lpf.set",
+      "source": "command",
+      "tool": "track.lpf.set"
     },
     {
       "id": "track.lpf.toggle",
@@ -1493,6 +1503,11 @@
       "id": "track.playlist_rename",
       "source": "command",
       "tool": "track.playlist_rename"
+    },
+    {
+      "id": "track.polarity.toggle",
+      "source": "command",
+      "tool": "track.polarity.toggle"
     },
     {
       "id": "track.process_selection",
@@ -1568,6 +1583,11 @@
       "id": "track.toggle_track_punch",
       "source": "command",
       "tool": "track.toggle_track_punch"
+    },
+    {
+      "id": "track.trim",
+      "source": "command",
+      "tool": "track.trim"
     },
     {
       "id": "track.unfreeze",
@@ -1734,6 +1754,11 @@
       "source": "guard",
       "excluded": "out_of_scope_owner",
       "why": "Out of scope (owner); listed so a later id cannot arrive unlisted."
+    },
+    {
+      "id": "view.clip_gain_line",
+      "source": "command",
+      "tool": "ui.command"
     },
     {
       "id": "window.bounce",

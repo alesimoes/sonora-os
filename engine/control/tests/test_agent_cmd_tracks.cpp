@@ -52,6 +52,25 @@ void order_name_colour_strip() {
     CHECK(!run(s, "track.rename", "nick=x", 0, why) && mentions(why, "nick"));
 }
 
+// ADR-0387: the console strip's trim, phase and filter frequencies.
+void strip_values() {
+    model::Snapshot s = session(2);
+    const model::Id id = track(s, 0).id;
+    std::string why;
+    CHECK(run(s, "track.trim", "4.5", 0, why) && s.mix.find(id)->input_stage.trim_db == 4.5f);
+    CHECK(run(s, "track.polarity.toggle", "", 0, why) && s.mix.find(id)->input_stage.invert);
+    CHECK(run(s, "track.trim", "db=-3", 0, why) && s.mix.find(id)->input_stage.trim_db == -3.0f);
+    CHECK(s.mix.find(id)->input_stage.invert);
+    CHECK(!run(s, "track.trim", "30", 0, why) && mentions(why, "-24 to 24"));
+    CHECK(!run(s, "track.trim", "", 0, why) && mentions(why, "db"));
+    CHECK(run(s, "track.hpf.set", "120", 0, why));
+    CHECK(s.mix.find(id)->filters.hp.enabled && s.mix.find(id)->filters.hp.freq_hz == 120.0f);
+    const std::string both = "tracks=" + trk(s, 0) + "," + trk(s, 1);
+    CHECK(run(s, "track.lpf.set", both + " hz=9000", -1, why));
+    CHECK(s.mix.find(track(s, 1).id)->filters.lp.freq_hz == 9000.0f);
+    CHECK(!run(s, "track.lpf.set", "hz=500", 0, why) && mentions(why, "20000"));
+}
+
 void playlists() {
     model::Snapshot s = session(1);
     std::string why;
@@ -103,6 +122,7 @@ void vcas_folders_groups_markers() {
 int main() {
     new_delete_duplicate();
     order_name_colour_strip();
+    strip_values();
     playlists();
     vcas_folders_groups_markers();
     if (failures != 0) return 1;

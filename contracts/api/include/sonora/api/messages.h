@@ -489,8 +489,12 @@ namespace sonora::api {
 //   128 does not know the read, so it is refused at Hello.
 // 131 (bus groups and colours): operation SetBusColour, a bus's "colour" in
 //   the undo window (window format 30), bus ids among a SetGroup's members,
-//   session format 38. 130 belongs to the channel-strip change.
-constexpr uint32_t kProtocolVersion = 131;
+//   session format 38. 130 was never used.
+// 132 (ADR-0387, console strip): a track mix carries "input_stage" (trim and
+//   phase) when it is not the default (session format 39, window format 31);
+//   the interface commands track.trim, track.polarity.toggle, track.hpf.set,
+//   track.lpf.set and view.clip_gain_line.
+constexpr uint32_t kProtocolVersion = 132;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

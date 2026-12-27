@@ -227,6 +227,20 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"track.lpf.toggle", CommandTarget::Track,
          "Toggle a track's built-in low-pass filter in or out", false,
          CommandDomain::Interface},
+        // Protocol 132 (ADR-0387): the console strip's top. The argument is
+        // the number alone; the interface makes one SetMix of it.
+        {"track.hpf.set", CommandTarget::Track,
+         "Set a track's high-pass frequency in Hz (20 to 2000) and put the filter in", true,
+         CommandDomain::Interface},
+        {"track.lpf.set", CommandTarget::Track,
+         "Set a track's low-pass frequency in Hz (1000 to 20000) and put the filter in", true,
+         CommandDomain::Interface},
+        {"track.polarity.toggle", CommandTarget::Track,
+         "Invert a track's phase (polarity) at its input, or put it back", false,
+         CommandDomain::Interface},
+        {"track.trim", CommandTarget::Track,
+         "Set a track's input trim in dB (-24 to 24), before its filters and inserts", true,
+         CommandDomain::Interface},
         {"track.step_automation_mode", CommandTarget::Track,
          "Step a track's automation mode: Off, Read, Touch, Latch, Write"},
         {"track.select", CommandTarget::Track, "Make a track the selected track"},
@@ -294,6 +308,9 @@ inline const std::vector<CommandSpec>& command_catalog() {
          CommandDomain::Interface},
         {"tempo.track", CommandTarget::None, "Show or hide the tempo track", false,
          CommandDomain::Interface},
+        // Protocol 132 (ADR-0387): how the Edit window draws clips.
+        {"view.clip_gain_line", CommandTarget::None,
+         "Show or hide the clip gain line on the clips", false, CommandDomain::Interface},
         // The session key (ADR-0247), in the interface: a SetSettings with
         // every AS Tuner's Key and Scale moved to it. Takes "A minor",
         // "Bb major" or "none" and asks without one.

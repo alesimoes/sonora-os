@@ -30,7 +30,7 @@ static int failures = 0;
 namespace {
 
 void version_and_defaults() {
-    CHECK(kProtocolVersion == 131);
+    CHECK(kProtocolVersion == 132);
     const TrackFilters d;
     CHECK(!d.hp.enabled && d.hp.freq_hz == 80.0f && d.hp.slope_db == 12);
     CHECK(!d.lp.enabled && d.lp.freq_hz == 12000.0f && d.lp.slope_db == 12);
@@ -49,7 +49,8 @@ void version_and_defaults() {
 }
 
 void commands_are_the_interfaces() {
-    for (const char* id : {"track.hpf.toggle", "track.lpf.toggle"}) {
+    for (const char* id : {"track.hpf.toggle", "track.lpf.toggle", "track.hpf.set", "track.lpf.set",
+                           "track.polarity.toggle", "track.trim"}) {
         const sonora::CommandSpec* spec = sonora::find_command(id);
         CHECK(spec != nullptr);
         if (spec == nullptr) continue;
@@ -103,6 +104,11 @@ void fake_engine_stores_and_echoes() {
     CHECK(rig.apply(with_filters(rig.mix(0), f)) == DispatchResult::Ok);
     CHECK(rig.mix(0).filters == f);
     CHECK(rig.mix(1).filters.is_default());
+    // The input trim and phase travel the same way (ADR-0387).
+    sonora::model::TrackMix flipped = rig.mix(0);
+    flipped.input_stage = {-3.5f, true};
+    CHECK(rig.apply(flipped) == DispatchResult::Ok);
+    CHECK(rig.mix(0).input_stage == flipped.input_stage && rig.mix(0).filters == f);
     // Unclamped, out of range: the document refuses, as the engine's does.
     sonora::model::TrackMix bad = rig.mix(1);
     bad.filters.lp.freq_hz = 500.0f;

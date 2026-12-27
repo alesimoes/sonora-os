@@ -155,6 +155,7 @@ own (`"Lead Vox"` for `track.rename`, `"3"` for `track.colour`, `"-3"` for
 |---|---|---|
 | `track.new` | `count=` (1-64) `channels=` (1, 2) `name=` | AddTrack each |
 | `track.delete`, `track.duplicate`, `track.colour`, strip toggles (`track.hpf.toggle`, `track.lpf.toggle`, `track.toggle_record_safe`, `track.toggle_track_punch`, `track.step_automation_mode`) | `target` or `tracks=` (`colour=` 1-16) | RemoveTrack, DuplicateTrack, SetTrackColour, SetMix |
+| `track.trim`, `track.hpf.set`, `track.lpf.set`, `track.polarity.toggle` | `target` or `tracks=` (`db=` -24 to 24; `hz=`, which also puts the filter in; a bare number is either) | SetMix |
 | `track.move_up`, `track.move_down`, `track.rename` | `target` (`name=`) | ReorderTracks, SetTrackName |
 | `track.playlist_new`, `_duplicate`, `_choose`, `_rename`, `_delete_unused` | `target` (`name=`) | AddPlaylist / DuplicatePlaylist + SetActivePlaylist, SetPlaylistName, RemovePlaylist |
 | `vca.new`, `folder.new`, `group.new` | `tracks=` `name=` | SetVca, SetFolder, SetGroup |
