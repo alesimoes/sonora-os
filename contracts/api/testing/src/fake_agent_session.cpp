@@ -247,7 +247,8 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
-    if (!check_agent_save(c.command, members_.size(), text)) {
+    // A held save is the operator's to decide, never refused in its place.
+    if (!hold && !check_agent_save(c.command, members_.size(), text)) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
@@ -258,7 +259,10 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
         return false;
     }
     ++usage_.calls;
-    if (hold) return hold_command(std::move(c), text);
+    if (hold) {
+        note_held_save(c, members_.size());
+        return hold_command(std::move(c), text);
+    }
     return ran_command(std::move(c), script->second, text);
 }
 

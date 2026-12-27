@@ -122,7 +122,9 @@ first asked for an in-app grant, then decided against any consent mechanism.
      commit, only while the document is as that commit left it (equal
      revision) and nothing is staged. The history is the operator's.
    - *Save*: a save while changes are staged is refused with their count: the
-     document does not hold them, and "saved" would be read as done.
+     document does not hold them, and "saved" would be read as done. A save
+     that overwrites a file is still held, never refused instead: the hold is
+     the operator's, and its reason names the count it leaves out.
    - *Ids and pages*: reads issue the ids writes take (`rgn:`, `mrk:`,
      `src:`; `reg:` and `mk:` stay accepted), `sources.list` lists the
      sources, and a list resource takes `?offset=N&limit=N`.

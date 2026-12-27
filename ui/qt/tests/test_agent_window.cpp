@@ -7,6 +7,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <cstdio>
 
 #include "agent_panel_controller.h"
@@ -143,6 +144,11 @@ void a_job_that_waits_is_seen_with_the_window_closed() {
     if (pill == nullptr) std::fprintf(stderr, "%s\n", qPrintable(waiting.errorString()));
     CHECK(o != nullptr && pill != nullptr);
     if (o == nullptr || pill == nullptr) return;
+    // An item without a parent never turns visible again once hidden.
+    QQuickWindow shell;
+    shell.resize(900, 700);
+    qobject_cast<QQuickItem*>(o)->setParentItem(shell.contentItem());
+    qobject_cast<QQuickItem*>(pill)->setParentItem(shell.contentItem());
     CHECK(!pill->property("visible").toBool());
     r.review_job();
     CHECK(pill->property("visible").toBool());

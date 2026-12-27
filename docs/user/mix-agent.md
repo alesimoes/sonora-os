@@ -108,6 +108,8 @@ These hold in both profiles and in both modes.
   session after it; it never steps back over your edits.
 - **Save.** Claude cannot save while it has changes that are not applied yet:
   the file would miss them. It is told to apply them first.
+  A save over an existing file still waits for your approval, and the request
+  says how many changes the file would miss.
 - **Audit trail.** Every call the agent makes, and what Sonora answered, is
   recorded in the audit. Nothing the agent does is hidden from you.
 - **Token.** Only a process that Sonora launched with its token can open an

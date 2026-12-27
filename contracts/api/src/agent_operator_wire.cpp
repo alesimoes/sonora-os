@@ -7,6 +7,7 @@
 #include <utility>
 
 #include "agent_text.h"
+#include "sonora/api/agent_policy.h"
 
 namespace sonora::api {
 
@@ -91,6 +92,14 @@ std::string agent_held_line(const AgentCommand& c) {
         if (ch == '\n' || ch == '\r' || ch == '\t') ch = ' ';
     }
     return kAgentHeldLine + line;
+}
+
+void note_held_save(AgentCommand& c, std::size_t staged) {
+    std::string ignored;
+    if (check_agent_save(c.command, staged, ignored)) return;
+    if (!c.reason.empty()) c.reason += "; ";
+    c.reason += "leaves out this job's " + std::to_string(staged) +
+                (staged == 1 ? " staged change" : " staged changes");
 }
 
 }  // namespace sonora::api

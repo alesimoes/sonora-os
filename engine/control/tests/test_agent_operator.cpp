@@ -3,8 +3,8 @@
 // is named in agent.diff; a job whose agent left while it waited ends when
 // the operator settles it, so it blocks no later job; a busy refusal says
 // what waits; agent.choice sets how the next jobs run and is never the
-// agent's; a save that would miss the staged work is refused before it is
-// held.
+// agent's; a save that would miss the staged work is refused, or, when it
+// writes over a file, held with what it leaves out named.
 #include "agent_session_rig.h"
 
 #include "sonora/api/agent_operator.h"
@@ -140,10 +140,16 @@ void the_agent_never_makes_the_choice() {
     CHECK(!asked(careful).full_granted && asked(careful).profile == AgentProfile::Careful);
 }
 
+// Every save here takes a free name, so none is held.
+struct FreeNameHost : FakeHost {
+    using FakeHost::FakeHost;
+    bool file_overwrites(const std::string&, const std::string&) const override { return false; }
+};
+
 void a_save_that_misses_the_staged_work_is_refused() {
     model::Id kick = 0;
     model::History live = operator_session(kick);
-    FakeHost host(live);
+    FreeNameHost host(live);
     AgentSession s(host, AgentGrant{kToken, true});
     Job job{s};
     std::string text;
@@ -161,6 +167,25 @@ void a_save_that_misses_the_staged_work_is_refused() {
     CHECK(job.run("app.save", text) && host.ran.size() == 2);
 }
 
+// Writing over a file waits for the operator with staged work or without it.
+void an_overwriting_save_is_held_and_names_the_staged_work() {
+    model::Id kick = 0;
+    model::History live = operator_session(kick);
+    FakeHost host(live);   // every file act overwrites
+    AgentSession s(host, AgentGrant{kToken, true});
+    Job job{s};
+    std::string text;
+    CHECK(job.begin(AgentMode::Auto, AgentProfile::Full, text));
+    CHECK(job.apply("bus.add", {model::Operation(verb_bus(live.current().next_id))}, text));
+    CHECK(!job.run("app.save_as", text) && mentions(text, kAgentDestructive));
+    CHECK(s.command_held() && s.state() == AgentState::AwaitingReview && host.ran.empty());
+    CHECK(job.simple(kCommandAgentDiff, text, kOperator));
+    CHECK(mentions(text, "leaves out this job's 1 staged change"));
+    CHECK(job.simple(kCommandAgentReject, text, kOperator));
+    CHECK(s.state() == AgentState::Running && host.ran.empty());
+    CHECK(job.commit(text) && host.edits == 1);   // the staged work was kept
+}
+
 }  // namespace
 
 int main() {
@@ -170,6 +195,7 @@ int main() {
     the_operators_choice_decides_mode_and_profile();
     the_agent_never_makes_the_choice();
     a_save_that_misses_the_staged_work_is_refused();
+    an_overwriting_save_is_held_and_names_the_staged_work();
     if (failures == 0) std::printf("agent_operator: ok\n");
     return failures == 0 ? 0 : 1;
 }

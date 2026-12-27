@@ -75,6 +75,21 @@ void a_save_with_staged_members_is_refused() {
           why.find("2 staged changes") != std::string::npos && why.find(kAgentPolicy) == 0);
 }
 
+void a_held_save_names_what_it_leaves_out() {
+    AgentCommand c;
+    c.tool = c.command = "app.save_as";
+    c.reason = "keep a copy";
+    note_held_save(c, 0);
+    CHECK(c.reason == "keep a copy");
+    note_held_save(c, 2);
+    CHECK(agent_held_line(c) ==
+          "held\tapp.save_as: keep a copy; leaves out this job's 2 staged changes");
+    AgentCommand other;
+    other.tool = other.command = "track.commit";
+    note_held_save(other, 2);
+    CHECK(other.reason.empty());
+}
+
 void the_fake_answers_the_choice() {
     model::History live(model::new_session(model::SessionSettings{}));
     FakeAgentSession::Config cfg;
@@ -104,6 +119,7 @@ int main() {
     the_state_round_trips();
     the_held_line_is_one_line();
     a_save_with_staged_members_is_refused();
+    a_held_save_names_what_it_leaves_out();
     the_fake_answers_the_choice();
     if (failures == 0) std::printf("agent_operator: ok\n");
     return failures == 0 ? 0 : 1;

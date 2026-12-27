@@ -23,6 +23,7 @@
 // operator, so a window opened after the hold can say what it approves.
 #pragma once
 
+#include <cstddef>
 #include <optional>
 #include <string>
 
@@ -63,5 +64,9 @@ bool decode_agent_choice_state(const std::string& text, AgentChoiceState& out, s
 // "held\t<tool>: <reason> (<argument>)".
 inline constexpr const char* kAgentHeldLine = "held\t";
 std::string agent_held_line(const AgentCommand& c);
+// Adds to a held save's reason that it leaves out the job's `staged` changes,
+// so the audit and the held line tell the operator before the approval. Any
+// other command, or a save with nothing staged, is left as it is.
+void note_held_save(AgentCommand& c, std::size_t staged);
 
 }  // namespace sonora::api

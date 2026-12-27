@@ -150,7 +150,9 @@ agent's own client is refused `kAgentOperatorOnly` for both.
 - `session.save`, `app.save_as`, `app.save_copy_in` and
   `app.save_as_template` are refused `kAgentPolicy` while the job has staged
   changes: they are not in the session until `agent.commit`. Commit, begin
-  again, then save.
+  again, then save. One that writes over an existing file is held for the
+  operator as always, and its held line says how many staged changes it
+  leaves out.
 
 ### Staged commands (ADR-0380 E2)
 
