@@ -71,9 +71,9 @@ void expect(bool ok, const std::string& what) {
 }
 
 const std::map<std::string, Make> kProcessors = {
-    {"amp", [] { return make_amp(); }},
+    {"amp", [] { return make_amp_plugin(); }},
     {"bass_mono", [] { return make_bass_mono(); }},
-    {"cab", [] { return make_cab(); }},
+    {"cab", [] { return make_cab_builtin(); }},
     {"chorus", [] { return make_chorus(); }},
     {"clip", [] { return make_clip(); }},
     {"compressor", [] { return make_compressor(); }},
@@ -193,7 +193,7 @@ int main() {
         check_file(dir.path().filename().string(), bytes.str());
         ++files;
     }
-    expect(files >= 21, "found " + std::to_string(files) + " preset files, want the 21 shipped with ADR-0393");
+    expect(files >= 23, "found " + std::to_string(files) + " preset files, want the 23 shipped (ADR-0393)");
     if (failed != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", failed);
         return 1;

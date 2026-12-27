@@ -12,7 +12,7 @@ goes to its default; an id the plug-in lacks is ignored; bypass, quality, the
 external key and momentary buttons are never touched. Loading is one
 undo step that restores the values (`model::PresetSteps`), an exception to
 "plug-in values never undo" next to ADR-0366's. No protocol, session or plug-in
-format changes. The first 114 presets (21 plug-ins) are starting points that
+format changes. The first 135 presets (23 plug-ins) are starting points that
 nobody has listened to or level-checked yet.
 
 ## Context
@@ -57,7 +57,8 @@ for a preset load, was open. A state blob also carries what a preset must not
 
 - `native_factory_presets` checks every file against the real parameter tables,
   so renaming an id, or narrowing a range, fails until its presets follow.
-- The plug-ins being rebuilt now ship no file yet: amp, cab, de-esser, tube EQ,
+- AS Amp and AS Cab have theirs since the circuit voices (ADR-0392); the other
+  rebuilt plug-ins ship no file yet: de-esser, tube EQ,
   stereo lock, bass mono, mastering, multiband, reverb, delay, chorus.
 - The research note asks for a listening pass and a level check (output within
   1 dB) before a preset ships. That has not been done; the values need it.

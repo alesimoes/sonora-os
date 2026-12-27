@@ -1,0 +1,26 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "cab",
+  "presets": [
+    {"name": "Open 1x12 Close", "group": "Clean guitar",
+     "params": {"cabinet": 1, "mic": 0, "position": 1, "low_cut": 70, "high_cut": 12000}},
+    {"name": "Open 2x12 Smooth", "group": "Clean guitar",
+     "params": {"cabinet": 2, "mic": 1, "position": 1, "low_cut": 70, "high_cut": 11000}},
+    {"name": "Open 4x10 Chime", "group": "Clean guitar",
+     "params": {"cabinet": 3, "mic": 0, "position": 0, "low_cut": 80, "high_cut": 12000}},
+    {"name": "Vintage 4x12 Edge", "group": "Crunch guitar",
+     "params": {"cabinet": 4, "mic": 0, "position": 1, "low_cut": 80, "high_cut": 10000}},
+    {"name": "Vintage 4x12 Ribbon", "group": "Crunch guitar",
+     "params": {"cabinet": 4, "mic": 1, "position": 1, "low_cut": 75, "high_cut": 11000}},
+    {"name": "Modern 4x12 Tight", "group": "Heavy guitar",
+     "params": {"cabinet": 5, "mic": 0, "position": 1, "low_cut": 100, "high_cut": 9000}},
+    {"name": "Modern 4x12 Dark", "group": "Heavy guitar",
+     "params": {"cabinet": 5, "mic": 1, "position": 2, "low_cut": 95, "high_cut": 8500}},
+    {"name": "Vintage 4x12 Cap", "group": "Lead guitar",
+     "params": {"cabinet": 4, "mic": 0, "position": 0, "low_cut": 100, "high_cut": 9000}},
+    {"name": "Bass 8x10 Round", "group": "Bass",
+     "params": {"cabinet": 6, "mic": 2, "position": 2, "low_cut": 35, "high_cut": 5000}},
+    {"name": "Bass 8x10 Grind", "group": "Bass",
+     "params": {"cabinet": 6, "mic": 2, "position": 1, "low_cut": 40, "high_cut": 7000}}
+  ]
+}
