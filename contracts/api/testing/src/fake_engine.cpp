@@ -21,6 +21,7 @@
 #include "sonora/api/varispeed.h"
 #include "sonora/api/wire.h"
 #include "sonora/frame_text.h"
+#include "sonora/model/preset_step.h"
 #include "sonora/model/click_strip_edit.h"
 #include "sonora/model/op_codec.h"
 #include "sonora/model/record_arm.h"
@@ -1880,7 +1881,7 @@ void FakeEngine::handle(const std::string& bytes) {
                     return insert_refusal(at, cfg_.plugins, member);
                 };
                 ok = document_->apply(op, u, why, check);
-                if (ok) preset_steps_.applied(op, document_->current().revision);
+                if (ok) preset_steps_->applied(op, document_->current().revision);
                 if (ok) note_relinks(op);
                 break;
             }
@@ -1892,7 +1893,7 @@ void FakeEngine::handle(const std::string& bytes) {
                 // As engine/control's step_history(): the step, then a
                 // preset's values.
                 const std::optional<model::Operation> values =
-                    preset_steps_.values(document_->history(), undo);
+                    preset_steps_->values(document_->history(), undo);
                 ok = undo ? document_->undo(u, why) : document_->redo(u, why);
                 if (ok && values) {
                     broadcast(u);
@@ -1917,7 +1918,7 @@ void FakeEngine::handle(const std::string& bytes) {
                 }
                 if (ok) {
                     note_opened();
-                    preset_steps_.reset();
+                    preset_steps_->reset();
                 }
                 if (!ok) restored_at = 0;
                 load_parts_.reset();

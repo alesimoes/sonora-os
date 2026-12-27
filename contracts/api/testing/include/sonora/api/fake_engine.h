@@ -87,11 +87,11 @@
 #include "sonora/api/state_view.h"
 #include "sonora/api/telemetry_throttle.h"
 #include "sonora/api/wire.h"
-#include "sonora/model/preset_step.h"
 
 namespace sonora::model {
 class Document;
 class LoadParts;
+class PresetSteps;
 struct ReplicationUpdate;
 struct EditState;
 struct Snapshot;
@@ -558,7 +558,7 @@ private:
     StateWriter writer_;
     StateView view_;
     std::unique_ptr<model::Document> document_;
-    model::PresetSteps preset_steps_;  // ADR-0393
+    std::unique_ptr<model::PresetSteps> preset_steps_;  // ADR-0393
     // A Load in parts (protocol 10): the parts so far, and why one was
     // refused, which the Load that follows is refused with.
     std::unique_ptr<model::LoadParts> load_parts_;
