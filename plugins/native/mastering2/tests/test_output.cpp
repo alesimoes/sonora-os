@@ -3,9 +3,12 @@
 // The two ends of the console (ADR-0389 sections 1 and 6; plan section 7, rows
 // 6, 10 and 25): the input check, the A/B, the delta, the listening checks,
 // and that none of them is heard offline.
+#include <cstring>
+
 #include "audition.h"
 #include "input_check.h"
 #include "m2_test.h"
+#include "routes.h"
 #include "sonora/dsp/loudness.h"
 #include "sonora/native/mastering2.h"
 
@@ -112,6 +115,23 @@ void auditions() {
     }
 }
 
+// Glue with its automatic make-up is glue, not level.
+void glue_keeps_the_loudness() {
+    const Chans x = programme(16.0, 11u);
+    const auto make = [&](float on) {
+        auto p = make_mastering2();
+        p->set_param(m2::stage_on(m2::kStageGlue), on);
+        for (std::uint32_t i = 0; i < m2::kRouteCount; ++i) {
+            if (std::strcmp(m2::kRoutes[i].id, "s07_threshold") == 0) p->set_param(m2::kRouteBase + i, -30.0f);
+        }
+        CHECK(p->prepare(kFs, 128, 2));
+        return p;
+    };
+    const auto from = static_cast<std::size_t>(8.0 * kFs);
+    const double moved = lufs(render(*make(1.0f), x), from) - lufs(render(*make(0.0f), x), from);
+    CHECK(std::fabs(moved) < 0.5, "the glue stage moves the loudness by %.2f LU", moved);
+}
+
 // The target and the ceiling follow the destination.
 void destinations() {
     const Chans x = programme(4.0, 7u);
@@ -134,6 +154,7 @@ void destinations() {
 int main() {
     input_check();
     auditions();
+    glue_keeps_the_loudness();
     destinations();
     return finish("mastering2 output");
 }

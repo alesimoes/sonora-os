@@ -8,13 +8,13 @@
 #include "sonora/native/deesser.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/imager.h"
-#include "sonora/native/limiter.h"
 #include "sonora/native/mixbus.h"
 #include "sonora/native/multiband.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/saturator.h"
 #include "sonora/native/transient.h"
 #include "sonora/native/utility.h"
+#include "two_band_limiter.h"
 
 namespace sonora::native::mastering2 {
 
@@ -127,8 +127,9 @@ const Route kRoutes[] = {
     {"s12_ceiling", "Clip ceiling", kStageClip, clip::kCeiling, kAuto, kKeep},
     {"s12_softness", "Clip softness", kStageClip, clip::kSoftness, kAuto, kKeep},
     {"s12_output", "Clip output", kStageClip, clip::kOutput, kAuto, kKeep},
-    {"s13_drive", "Limiter drive", kStageLimiter, limiter::kInput, kAuto, 0.0f, kMacroLoud, 6.0f},
-    {"s13_release", "Limiter release", kStageLimiter, limiter::kRelease, 100.0f, kKeep},
+    {"s13_drive", "Limiter drive", kStageLimiter, two_band::kDrive, kAuto, 0.0f, kMacroLoud, 6.0f},
+    {"s13_release", "Limiter release", kStageLimiter, two_band::kRelease, kAuto, kKeep},
+    {"s13_low_first", "Limiter lows give way first", kStageLimiter, two_band::kLowFirst, kAuto, kKeep},
 };
 const std::uint32_t kRouteCount = sizeof kRoutes / sizeof kRoutes[0];
 
@@ -151,7 +152,7 @@ std::unique_ptr<Processor> make_stage_processor(std::uint32_t stage) {
         case kStageTransient: return make_transient();
         case kStageImage: return make_imager();
         case kStageClip: return make_clip();
-        case kStageLimiter: return make_limiter();
+        case kStageLimiter: return make_two_band_limiter();
         default: return nullptr;
     }
 }
@@ -179,11 +180,6 @@ void configure_stage(std::uint32_t stage, Processor& p, bool high) {
         case kStageClip:
             p.set_param(clip::kQuality, high ? 1.0f : 0.0f);
             p.set_param(clip::kLink, 1.0f);
-            break;
-        case kStageLimiter:
-            p.set_param(limiter::kLookahead, 5.0f);
-            p.set_param(limiter::kTruePeak, 1.0f);
-            p.set_param(limiter::kLink, 1.0f);
             break;
         default: break;
     }

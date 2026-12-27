@@ -8,14 +8,14 @@ set(_m2_stages
 
 add_library(sonora_native_mastering2 STATIC
   src/audition.cpp src/console.cpp src/hit_weight.cpp src/input_check.cpp src/leveller.cpp src/low_end.cpp
-  src/profile.cpp src/routes.cpp src/stage.cpp src/table.cpp)
+  src/profile.cpp src/routes.cpp src/stage.cpp src/table.cpp src/two_band_limiter.cpp)
 target_include_directories(sonora_native_mastering2 PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_mastering2 PUBLIC sonora_native_sdk sonora_dsp
   PRIVATE sonora_json ${_m2_stages})
 
 # One executable per behaviour area, reaching src/ for the routes; labelled
 # `native` by the root's sonora_label_module_tests.
-foreach(_t contract console output low_end)
+foreach(_t contract console output low_end limiter)
   add_executable(test_native_mastering2_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_native_mastering2_${_t} PRIVATE src tests)
   target_link_libraries(test_native_mastering2_${_t} PRIVATE sonora_native_mastering2 sonora_dsp ${_m2_stages})

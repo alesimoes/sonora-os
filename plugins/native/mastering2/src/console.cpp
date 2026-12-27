@@ -14,7 +14,6 @@
 #include "sonora/dsp/math.h"
 #include "sonora/mastering2/profile.h"
 #include "sonora/mastering2/stage.h"
-#include "sonora/native/limiter.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/processor_base.h"
 
@@ -199,7 +198,7 @@ private:
                                                          r.sub == passiveeq::kHfAttenFreq));
         }
         if (selector && !jump) nudge_tonal();
-        if (s == kStageLimiter) stage.set(limiter::kCeiling, preset().ceiling_dbtp, jump);
+        if (s == kStageLimiter) stage.set(two_band::kCeiling, preset().ceiling_dbtp, jump);
         if (s == kStageGlue) stage.set_level_match(value(kGlueAuto) >= 0.5f);
     }
 

@@ -139,6 +139,12 @@ input exactly. On a peak the low band gives way first, by at most `s13_low_first
 0 dB is AS Limiter with a longer delay. The release lengthens up to four times
 while the reduction is sustained and returns to the set value for single peaks.
 
+An offline prototype (one release, sample peaks) with a kick 4 dB over the
+ceiling and a 1 kHz tone: the tone moves 1.4 dB, against 3.9 dB with one band,
+8.8 dB less. At 5 dB over the difference is 6.4 dB, so the plan's 6 dB holds up
+to about there with 3 dB on `s13_low_first`. The built limiter has not been
+measured.
+
 ### 9. Budget and status
 
 Class D (400 us p99.9, 800 us max per 128 samples) with the stages a Master run
