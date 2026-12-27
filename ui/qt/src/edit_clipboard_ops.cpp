@@ -185,6 +185,7 @@ bool EditController::copy(std::string& why) {
     } else if (!edit_range(e, "copied", why) || !copy_lanes(e, clip, "copied", why)) {
         return false;
     }
+    clip.automation_left = lanes_under_selection();
     stamp_origin(clip);
     clipboard_ = std::move(clip);
     ++clipboard_serial_;
@@ -195,8 +196,11 @@ bool EditController::cut(std::string& why) {
     if (autolane_selected()) return automation_copy(true, why);
     Span e;
     Clipboard clip;
+    // Read before the edit empties them.
+    const std::vector<std::string> lanes = lanes_under_selection();
     if (picks_apart()) {
         if (!copy_picks(clip, "cut", why, true) || !delete_picks("Cut", "cut", why)) return false;
+        clip.automation_left = lanes;
         stamp_origin(clip);
         clipboard_ = std::move(clip);
         ++clipboard_serial_;
@@ -216,10 +220,17 @@ bool EditController::cut(std::string& why) {
         if (mode_ == EditMode::Shuffle) shuffle_shift(*active(track(i)), e.b, -(e.b - e.a), members);
         if (members.size() != mark && refuses_frozen(i, "cut", why)) return false;
     }
+    // As Clear does: with Automation Follows Edit the lanes under the clips
+    // go with them.
+    const bool shuffle = mode_ == EditMode::Shuffle;
+    std::vector<std::string> left_names;
+    if (automation_follows_edit_ && !shuffle) follow_clears(tracks, e.a, e.b, members, left_names);
     // The clipboard changes only with the edit: a refused Cut leaves both.
     if (!submit_compound(std::move(members), "Cut", "cut", why)) return false;
-    if (mode_ == EditMode::Shuffle) note_shuffle_automation("Cut", tracks);
+    if (shuffle) note_shuffle_automation("Cut", tracks);
+    else note_left_behind("Cut", left_names);
     append_midi_note(follow_notice_, midi, "Cut");
+    clip.automation_left = lanes;
     stamp_origin(clip);
     clipboard_ = std::move(clip);
     ++clipboard_serial_;
@@ -350,6 +361,8 @@ bool EditController::paste(std::string& why) {
     }
     if (!submit_compound(std::move(members), "Paste", "pasted", why)) return false;
     if (shuffle) note_shuffle_automation("Paste", dest);
+    else follow_notice_.clear();
+    note_not_carried("Paste", clipboard_.automation_left);
     // Picked tracks that are not a run stay picked; a run is selected again.
     // Picked clips come back picked, so they can be dragged on.
     if (src->sparse) {
@@ -391,8 +404,11 @@ bool EditController::duplicate(std::string& why) {
         if (shuffle) shuffle_open(p, e.b, clip.length(), next, members);
         paste_clip(p, e.b, clip.lanes[i], next, members, !shuffle);
     }
+    const std::vector<std::string> lanes = lanes_under_selection();
     if (!submit_compound(std::move(members), "Duplicate", "duplicated", why)) return false;
     if (shuffle) note_shuffle_automation("Duplicate", rows);
+    else follow_notice_.clear();
+    if (!shuffle) note_not_carried("Duplicate", lanes);
     append_midi_note(follow_notice_, midi, "Duplicate");
     reselect(e, e.b, e.b + clip.length());
     return true;
@@ -459,8 +475,11 @@ bool EditController::repeat(int count, std::string& why) {
         repeat_clip(p, e.b, clip.lanes[i], count, next, members,
                     !shuffle);
     }
+    const std::vector<std::string> lanes = lanes_under_selection();
     if (!submit_compound(std::move(members), "Repeat", "repeated", why)) return false;
     if (shuffle) note_shuffle_automation("Repeat", rows);
+    else follow_notice_.clear();
+    if (!shuffle) note_not_carried("Repeat", lanes);
     append_midi_note(follow_notice_, midi, "Repeat");
     repeat_count_ = count;
     reselect(e, e.b, e.b + clip.length() * count);

@@ -173,9 +173,35 @@ Column {
             width: parent.width - Theme.trackHeaderWidth
             height: parent.height
             session: edit.session
+            // A click recalls the marker, a drag moves it in time.
             MouseArea {
+                id: markerMouse
+                property var grabbed: ({})
+                property real pressX: 0
+                property bool dragging: false
+                function landing(x) { return grabbed.x + x - pressX }
                 anchors.fill: parent
-                onClicked: (m) => edit.session.markerRulerClick(m.x, (m.modifiers & Qt.AltModifier) !== 0)
+                onPressed: (m) => {
+                    grabbed = edit.session.markerAt(m.x)
+                    pressX = m.x
+                    dragging = false
+                }
+                onPositionChanged: (m) => {
+                    if (pressed && grabbed.id !== undefined && Math.abs(m.x - pressX) >= 4) dragging = true
+                }
+                onCanceled: dragging = false
+                onReleased: (m) => { if (dragging) edit.session.dropMarker(grabbed.id, landing(m.x)) }
+                onClicked: (m) => {
+                    if (!dragging) edit.session.markerRulerClick(m.x, (m.modifiers & Qt.AltModifier) !== 0)
+                }
+                Rectangle {
+                    objectName: "markerDragLine"
+                    visible: markerMouse.pressed && markerMouse.dragging
+                    x: visible ? markerMouse.landing(markerMouse.mouseX) : 0
+                    width: 2
+                    height: parent.height
+                    color: Theme.accent
+                }
             }
         }
     }

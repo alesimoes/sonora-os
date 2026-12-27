@@ -42,6 +42,8 @@ bool EditController::apply_fades(const FadeSettings& s, std::string& why) {
             align = s.align == Align::Centre && len < 2 ? Align::Post : s.align;
             // Before the start of the session there is nothing to crossfade into.
             if (align == Align::Pre) len = std::min(len, f.edge);
+        } else if (f.kind == FadeTarget::Kind::Both) {
+            fade_shape_ = s.shape;
         } else {
             fade_shape_ = s.shape;
             if (f.kind == FadeTarget::Kind::FadeOut) len = std::min(len, f.edge);
@@ -68,6 +70,10 @@ bool EditController::remove_fades(std::string& why) {
             plan.members.push_back(RemoveCrossfade{t.playlist, f.left, f.right});
             continue;
         }
+        if (f.kind == FadeTarget::Kind::Both) {
+            plan_clip_unfade(t, plan);
+            continue;
+        }
         std::string reason;
         const FadeEnd end = f.kind == FadeTarget::Kind::FadeIn ? FadeEnd::In : FadeEnd::Out;
         if (!plan_region_fade(f.left, end, 0, nullptr, plan, reason)) {
@@ -78,7 +84,10 @@ bool EditController::remove_fades(std::string& why) {
     }
     if (found == 0) {
         const FadeTarget& f = targets.front().target;
-        if (targets.size() > 1) {
+        if (f.kind == FadeTarget::Kind::Both) {
+            why = targets.size() > 1 ? "none of the selected clips has a fade to remove"
+                                     : "the selected clip has no fade to remove";
+        } else if (targets.size() > 1) {
             why = "there is no fade or crossfade in the selection to remove";
         } else if (f.kind == FadeTarget::Kind::Crossfade) {
             why = "there is no crossfade at this cut";

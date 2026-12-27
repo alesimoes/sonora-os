@@ -51,6 +51,14 @@
     },
 
     "cmd+z": "edit.undo",
+    "cmd+g": {
+      "command": "edit.toggle_snap",
+      "comment": "Snap to Grid, Command-G."
+    },
+    "ctrl+m": {
+      "command": "clip.toggle_mute",
+      "comment": "Mute Regions, Control-M."
+    },
     "cmd+shift+z": "edit.redo",
     "cmd+x": "edit.cut",
     "cmd+c": "edit.copy",

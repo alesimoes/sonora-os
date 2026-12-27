@@ -191,7 +191,8 @@ RemoveFolder and RemoveGroup under `removed`.
 
 Not staged yet, so the engine answers NotImplemented: `edit.copy`,
 `edit.paste`, `edit.duplicate`, `edit.repeat`, `edit.spot`,
-`edit.heal_separation`, `edit.fades`, `edit.fade_selection`,
+`edit.heal_separation`, `edit.trim_to_selection`, `edit.insert_silence`,
+`clip.toggle_mute`, `edit.fades`, `edit.fade_selection`,
 `clip.gain_point`, `clip.gain_point_remove`, `clip.loop`, `clip.unloop`,
 `comp.new`, `comp.copy_to_main`, `track.combine_stereo`, `track.split_mono`,
 `automation.snapshot`, `automation.thin`, `automation.write_selection`,

@@ -158,7 +158,13 @@ bool EditController::edit_tempo(const std::string& raw, std::string& why) {
     if (text == "detect" || text.rfind("detect ", 0) == 0) return beat_command(*this, text, why);
 #endif
 #ifdef SONORA_UI_ELASTIC
-    if (text.rfind("elastic", 0) == 0) return elastic_command(*this, text, why);
+    if (text.rfind("elastic", 0) == 0) {
+        if (!stretch_sender_) return elastic_command(*this, text, why);
+        ElasticDeps deps;
+        deps.send = stretch_sender_;
+        deps.capabilities = stretch_caps_ ? stretch_caps_() : nullptr;
+        return elastic_command(*this, deps, text, why);
+    }
 #endif
     if (number_of(text, a)) return set_tempo(where, static_cast<float>(a), why);
     const std::size_t gt = text.find('>');

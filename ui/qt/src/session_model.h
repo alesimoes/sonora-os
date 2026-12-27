@@ -19,6 +19,7 @@
 #include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
+#include <array>
 #include <functional>
 #include <map>
 #include <optional>
@@ -31,6 +32,7 @@
 #include "edit_controller.h"
 #include "engine_adapter.h"
 #include "group_modifier.h"
+#include "half_speed_play.h"
 #include "peak_source.h"
 #include "preferences.h"
 #include "session_files.h"
@@ -55,6 +57,7 @@ namespace sonora::ui {
 class FineWaveCache;
 
 class SceneItem;
+class WarpController;
 
 class SessionModel : public QObject {
     Q_OBJECT
@@ -158,6 +161,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(bool tempoTrackShown READ tempoTrackShown NOTIFY tempoTrackChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY editStateChanged)
     Q_PROPERTY(QString editMode READ editMode NOTIFY editStateChanged)
+    Q_PROPERTY(bool snapOn READ snapOn NOTIFY editStateChanged)
     Q_PROPERTY(bool automationFollowsEdit READ automationFollowsEdit NOTIFY editStateChanged)
     Q_PROPERTY(QString tool READ tool NOTIFY editStateChanged)
     // The Trim and Grabber sub-modes (ADR-0376): Standard/Stretch/Loop and Time/Separate/Object.
@@ -626,8 +630,15 @@ public:
     // clears it, as Pro Tools' Option-click does; elsewhere it places the
     // insertion point, as the other rulers do.
     Q_INVOKABLE void markerRulerClick(qreal x, bool alt);
+    // The marker under the pointer as {id, x}, empty over none, and its drop.
+    Q_INVOKABLE QVariantMap markerAt(qreal x) const;
+    Q_INVOKABLE void dropMarker(const QString& id, qreal x);
+    // The Qt::CursorShape for the lanes: what a press at the point would do.
+    Q_INVOKABLE int cursorAt(qreal x, qreal y) const;
     bool canPaste() const { return !ctl_.clipboard().empty(); }
     QString editMode() const { return QString::fromLatin1(edit_mode_name(ctl_.mode())); }
+    // Snap to Grid in Slip, Shuffle and Spot (edit.toggle_snap).
+    bool snapOn() const { return ctl_.snap(); }
     bool automationFollowsEdit() const { return ctl_.automation_follows_edit(); }
     QString tool() const { return QString::fromLatin1(tool_name(ctl_.tool())); }
     QString trimMode() const { return QString::fromLatin1(trim_mode_name(ctl_.trim_mode())); }
@@ -896,6 +907,8 @@ public:
     // and marker.add takes the last tick's onTransport() reading.
     using ReadTransport = std::function<bool(TransportSnapshot& out)>;
     void setTransportReader(ReadTransport read) { read_transport_ = std::move(read); }
+    // The varispeed ratio the shell last sent, for Play at half speed.
+    void setSpeedReader(std::function<double()> speed) { read_speed_ = std::move(speed); }
     Q_INVOKABLE void setWindow(const QString& w);
 
     // --- File ---
@@ -943,6 +956,8 @@ public:
     Q_INVOKABLE bool newFromTemplate(const QString& file, const QString& name, bool discard);
     // The Import Audio browser's model (import_model.h), made on first use.
     Q_INVOKABLE QObject* importer();
+    // The Warp panel's controller (clip.warp).
+    Q_INVOKABLE QObject* warp();
     // Import Session Data (ADR-0123): the panel's model, made on first use.
     Q_INVOKABLE QObject* sessionImporter();
     // File > Import > Session: a foreign session (.ptx, .aaf, .omf, .mid)
@@ -1083,6 +1098,7 @@ signals:
     void clipGainLineChanged();
     // tempo.edit without a text: the dialog opens offering the tempo in
     // force at the range start or the insertion point.
+    void warpRequested();
     void tempoRequested(const QString& current);
     // session.key without a text: the dialog opens offering the key ("none").
     void sessionKeyRequested(const QString& current);
@@ -1197,6 +1213,11 @@ private:
     void installAutomationClearCommands(CommandRegistry& local, const InstallSimple& simple);
     void installRangeTransferCommands(CommandRegistry& local, const InstallSimple& simple);
     void installLaneScaleCommands(const InstallSimple& simple);
+    // session_model_commands_timeline.cpp
+    void installTimelineCommands(const InstallSimple& simple);
+    void installTransportMoves(const InstallSimple& simple);
+    bool moveOrigin(model::Frames& from, std::string& why) const;
+    bool zoomPreset(const std::string& argument, std::string& why);
     // tool.trim.* , tool.grab.*, tool.mode.next (session_model_tool_modes.cpp, ADR-0376).
     void installToolModeCommands(const InstallSimple& simple);
     // Keeps the sub-modes in the preferences file, as a Preferences choice is.
@@ -1397,6 +1418,17 @@ private:
     SendCommand send_command_;
     std::function<bool()> consolidate_batch_;
     ReadTransport read_transport_;
+    std::function<double()> read_speed_;
+    HalfSpeedPlay half_speed_{
+        [this](const char* command, const std::string& argument) {
+            if (send_command_) {
+                send_command_(QString::fromLatin1(command), QString::fromStdString(argument));
+            }
+        },
+        [this]() { return read_speed_ ? read_speed_() : 0.0; }};
+    // Seconds a pixel, wide to close: a song, a section, a bar, a hit, its edge.
+    std::array<double, 5> zoom_presets_{0.1, 0.025, 0.005, 0.0005, 0.00005};
+    WarpController* warp_ = nullptr;
 
     TransportOverlay overlay_;
     // Per session: cleared when one opens, so a take never lands on

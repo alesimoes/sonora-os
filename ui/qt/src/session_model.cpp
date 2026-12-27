@@ -33,6 +33,7 @@
 #include "sonora/model/session_template.h"
 #include "transport_model.h"
 #include "session_model_support.h"
+#include "warp_controller.h"
 
 namespace sonora::ui {
 
@@ -139,6 +140,11 @@ QObject* SessionModel::importer() {
     return import_;
 }
 
+QObject* SessionModel::warp() {
+    if (warp_ == nullptr) warp_ = new WarpController(ctl_, peaks_, this);
+    return warp_;
+}
+
 QObject* SessionModel::sessionImporter() {
     if (session_import_ == nullptr) {
         session_planner_ = std::make_unique<DiskImportPlanner>(ctl_);
@@ -215,7 +221,7 @@ void SessionModel::sync() {
     const int m = static_cast<int>(ctl_.mode()),
               t = static_cast<int>(ctl_.tool()) + 16 * static_cast<int>(ctl_.trim_mode()) +
                   256 * static_cast<int>(ctl_.grab_mode()),
-              g = static_cast<int>(ctl_.grid());
+              g = static_cast<int>(ctl_.grid()) + (ctl_.snap() ? 256 : 0);
     const int fades = static_cast<int>(ctl_.fade_shape()) * 16 +
                       static_cast<int>(ctl_.crossfade_shape());
     const uint64_t clip = ctl_.clipboard_serial();
@@ -323,6 +329,7 @@ void SessionModel::onTransport(const TransportSnapshot& t, bool alive) {
     // insertion point while the Transport window keeps the playhead.
     if (alive && t.stale) return;
     noteEngineToggles(t, alive);
+    if (alive) half_speed_.on_transport(t.state);
     const bool rolling = alive && t.state != TransportMode::Stopped;
     const bool recording = rolling && t.state == TransportMode::Recording;
     const auto playhead = static_cast<Frames>(t.playhead_frames);

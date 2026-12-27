@@ -225,9 +225,15 @@ int main(int argc, char** argv) {
 
     // An unimplemented command is said out loud without reaching the engine.
     const std::size_t before = engine.sent.size();
-    key(view, Qt::Key_Return, Qt::AltModifier);  // transport.go_to_end
-    CHECK(engine.sent.size() == before);
-    CHECK(model.statusText().contains(QStringLiteral("not implemented")));
+    std::string missing;
+    for (const CommandSpec& c : command_catalog()) {
+        if (!model.implemented(QString::fromLatin1(c.id))) missing = c.id;
+    }
+    if (!missing.empty()) {
+        model.invoke(QString::fromStdString(missing), -1);
+        CHECK(engine.sent.size() == before);
+        CHECK(model.statusText().contains(QStringLiteral("not implemented")));
+    }
     // Undo is the interface's own now, and says why it did nothing.
     key(view, Qt::Key_Z, Qt::ControlModifier);
     CHECK(engine.sent.size() == before);

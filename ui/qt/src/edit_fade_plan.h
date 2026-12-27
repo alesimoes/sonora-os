@@ -23,6 +23,8 @@ struct TrackFadeTarget {
 struct FadePlan {
     std::vector<model::Member> members;
     std::string note;         // a crossfade shortened to its handles
+    bool clips = false;       // whole clips faded: they stay selected
+    int shortened = 0;        // clips too short for the length asked
     model::Frames from = 0, to = 0;   // the range to show afterwards
     // Crossfades this plan sets again (left, right): they are not in the way
     // of the ones planned beside them.

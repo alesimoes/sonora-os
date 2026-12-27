@@ -10,7 +10,7 @@ import Sonora
 Item {
     id: preview
     property var session: null
-    property string kind: "crossfade"      // fade_in, fade_out or crossfade
+    property string kind: "crossfade"      // fade_in, fade_out, fade_both or crossfade
     property string shape: "equal_power"
     property string align: "centre"
     implicitHeight: 96
@@ -40,13 +40,14 @@ Item {
             const w = width, h = height, pad = 8
             const steps = 48
             const yOf = g => h - pad - g * (h - 2 * pad)
-            const trace = (rising, colour) => {
+            const trace = (rising, colour, from = 0, to = 1) => {
                 ctx.beginPath()
                 for (let i = 0; i <= steps; ++i) {
                     const x = i / steps
                     const g = preview.session.fadeGain(preview.shape, rising ? x : 1 - x)
-                    if (i === 0) ctx.moveTo(pad, yOf(g))
-                    else ctx.lineTo(pad + x * (w - 2 * pad), yOf(g))
+                    const px = pad + (from + x * (to - from)) * (w - 2 * pad)
+                    if (i === 0) ctx.moveTo(px, yOf(g))
+                    else ctx.lineTo(px, yOf(g))
                 }
                 ctx.strokeStyle = colour
                 ctx.lineWidth = 2
@@ -65,6 +66,10 @@ Item {
                 ctx.setLineDash([])
                 trace(false, Theme.textSecondary)
                 trace(true, Theme.accent)
+            } else if (preview.kind === "fade_both") {
+                // Each picked clip: in at its start, out at its end.
+                trace(true, Theme.accent, 0, 0.4)
+                trace(false, Theme.accent, 0.6, 1)
             } else {
                 trace(preview.kind === "fade_in", Theme.accent)
             }

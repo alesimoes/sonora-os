@@ -121,6 +121,8 @@ inline constexpr const char* kAgentDestructiveCommands[] = {
     // delete every unused track at once.
     "session.unused.remove", "session.trash.restore", "session.trash.purge",
     "edit.remove_unused_tracks",
+    // Both take audio off the timeline.
+    "edit.insert_silence", "edit.trim_to_selection",
 };
 
 // ADR-0380: the acts outside the document that no undo takes back. Each is
@@ -279,6 +281,10 @@ inline constexpr const char* kAgentUiCommands[] = {
     // Sync Tracks' window (the sync.tracks tool, kAgentCommandTools).
     "edit.sync_tracks",
     "view.clip_gain_line",
+    // The selection's ends, snapping and the zoom presets; clip.warp opens a
+    // panel, whose Apply is the operator's.
+    "edit.extend_next_clip_boundary", "edit.extend_prev_clip_boundary", "edit.extend_to_start",
+    "edit.extend_to_end", "edit.toggle_snap", "zoom.preset", "clip.warp",
 };
 // Catalogue ids the interface runs on the document at its insert cursor:
 // relayed, they would edit the live session outside the job's undo step and

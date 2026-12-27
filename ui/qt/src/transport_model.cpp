@@ -230,6 +230,7 @@ void link_marker_locate(ShellModel& shell, SessionModel& session) {
     });
     session.setTransportReader(
         [&shell](TransportSnapshot& out) { return shell.readTransport(out); });
+    session.setSpeedReader([&shell]() { return shell.varispeed(); });
 }
 
 QString TransportModel::positionSource() const {

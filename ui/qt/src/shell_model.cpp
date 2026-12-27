@@ -7,11 +7,15 @@
 #include <QQuickWindow>
 #include <algorithm>
 #include <chrono>
+#include <set>
+#include <string>
+#include <utility>
 
 #include "bounce_request.h"
 #include "group_modifier.h"
 #include "sonora/api/bounce.h"
 #include "sonora/api/render.h"
+#include "sonora/api/varispeed.h"
 
 #include "meter_item.h"
 #include "meter_model.h"
@@ -125,6 +129,7 @@ void ShellModel::addNotice(const QString& n) {
     // a second refusal is a second thing that happened, and is kept.
     if (n.startsWith(QStringLiteral("Autosave")) && notices_.contains(n)) return;
     notices_ << n;
+    held_now_ = n;
     emit noticesChanged();
 }
 
@@ -611,12 +616,33 @@ void ShellModel::report(const RouteResult& r) {
         seen_focus_ = router_.commandsFocus();
         emit keymapChanged();
     }
-    if (!r.message.empty()) {
-        say(QString::fromStdString(r.message));
+    if (r.kind == RouteResult::Kind::Sent && r.command == api::kVarispeedCommand) {
+        followVarispeed(r.ctx.argument);
+    }
+    // These hold their refusal as a notice; the same words on the status line
+    // read as a second refusal. The others keep both: their dialogs read the
+    // status line.
+    static const std::set<std::string> kSaidOnce = {
+        "edit.fades",         "edit.fade_selection", "edit.trim_to_selection",
+        "edit.insert_silence", "clip.toggle_mute",    "clip.warp"};
+    const QString held = std::exchange(held_now_, QString());
+    const QString message = QString::fromStdString(r.message);
+    if (kSaidOnce.count(r.command) != 0 && !held.isEmpty() && message.endsWith(held)) {
+        say(QString());
+    } else if (!r.message.empty()) {
+        say(message);
     } else if (r.kind == RouteResult::Kind::Local) {
         say(QString());
     }
     // A Sent command reports when its reply arrives, in tick().
+}
+
+void ShellModel::followVarispeed(const std::string& argument) {
+    double ratio = 1.0;
+    std::string why;
+    if (!api::parse_varispeed(argument, ratio, why) || ratio == varispeed_) return;
+    varispeed_ = ratio;
+    emit varispeedChanged();
 }
 
 void ShellModel::say(const QString& message) {

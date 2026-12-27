@@ -120,9 +120,8 @@ Rectangle {
         Row {
             spacing: Theme.space1
             TransportKey { shell: win.shell; text: "|◀"; command: "transport.return_to_zero" }
-            // Rewind, fast forward and go to end are drawn only when the engine runs them.
-            // No engine has yet (the commands are in the table and the key maps since #62,
-            // BACKLOG Track 1), and a key that only dims was a button with no function.
+            // Rewind, fast forward and go to end are the window's own until an engine
+            // runs them (session_model_commands_timeline.cpp); not drawn where neither does.
             TransportKey { shell: win.shell; text: "◀◀"; command: "transport.rewind"; visible: available }
             TransportKey { shell: win.shell; text: "■"; command: "transport.stop"; fontPx: Theme.textTitle }
             TransportKey {

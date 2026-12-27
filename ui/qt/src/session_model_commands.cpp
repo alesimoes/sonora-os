@@ -51,6 +51,7 @@ void SessionModel::installCommands(CommandRegistry& local) {
     installAutomationClearCommands(local, simple);
     installRangeTransferCommands(local, simple);
     installLaneScaleCommands(simple);
+    installTimelineCommands(simple);
     installCompingCommands(local, simple);
     installWindowCommands(local, simple);
     installEditCommands(local, simple);

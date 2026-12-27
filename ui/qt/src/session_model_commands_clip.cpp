@@ -29,6 +29,7 @@
 #include "sonora/model/session_template.h"
 #include "transport_model.h"
 #include "session_model_support.h"
+#include "warp_controller.h"
 
 namespace sonora::ui {
 
@@ -164,6 +165,16 @@ void SessionModel::installClipCommands(CommandRegistry& /*local*/, const Install
         Operation op;
         if (!session_key_operation(ctl_.snapshot(), next, op, why)) return false;
         return ctl_.document().submit(op, why);
+    });
+    // Warp and Quantize (ADR-0136): the panel on the selected clip, or why not.
+    simple("clip.warp", [this](const CommandContext&, Why& why) {
+        warp();
+        if (!warp_->open(why)) {
+            if (!why.empty()) emit heldNotice(q(why));
+            return false;
+        }
+        emit warpRequested();
+        return true;
     });
     // --- clip groups and loops (ADR-0052) ---
     simple("clip.group", [this](const CommandContext&, Why& why) { return ctl_.group_clips(why); });

@@ -177,9 +177,10 @@ struct FadePlan;
 // What the selection would fade: across one cut a crossfade, over a region's
 // start or end a fade. `edge` is the cut or the region's end that is faded;
 // `length` and `align` read off the selection; `existing` says one is already
-// there (its shape in `shape`), which the dialog may change or remove.
+// there (its shape in `shape`), which the dialog may change or remove. Both is
+// a whole clip, faded in and out.
 struct FadeTarget {
-    enum class Kind { None, FadeIn, FadeOut, Crossfade };
+    enum class Kind { None, FadeIn, FadeOut, Crossfade, Both };
     Kind kind = Kind::None;
     model::Id left = 0, right = 0;  // a fade's region is `left`
     model::Frames edge = 0, length = 0;
@@ -322,6 +323,8 @@ public:
         stretch_sender_ = std::move(send);
         stretch_caps_ = std::move(caps);
     }
+    // Whether the engine behind that link has the stretcher; `why` when not.
+    bool can_stretch(std::string& why) const;
     GridValue grid() const { return grid_; }
     NudgeController& nudge_controller() { return nudge_; }
     const NudgeController& nudge_controller() const { return nudge_; }
@@ -329,7 +332,11 @@ public:
     // How far Nudge moves (ADR-0149); FollowGrid is the grid's step.
     void set_nudge_value(NudgeValue v) { nudge_.set(v); }
     NudgeValue nudge_value() const { return nudge_.value(); }
-    bool grid_lines() const { return mode_ == EditMode::Grid; }
+    bool grid_lines() const { return mode_ == EditMode::Grid || snap_; }
+    // Snap outside Grid mode (edit.toggle_snap): Slip, Shuffle and Spot place
+    // on the grid too. Refused in Grid, which always snaps.
+    bool snap() const { return snap_; }
+    bool toggle_snap(std::string& why);
     // Pro Tools' Automation Follows Edit (Options menu), on by default as
     // there: a region moved or cleared takes the automation under it along
     // (ADR-0027 §7). How the operator works, so kept when a session opens.
@@ -443,6 +450,15 @@ public:
     bool strip_silence(const PeakSource& peaks, const StripParams& params, std::string& why);
     bool trim_start_to_insertion(std::string& why);
     bool trim_end_to_insertion(std::string& why);
+    // Every clip under the selected range is cut back to it, on every
+    // selected track (edit_range_clean.cpp).
+    bool trim_to_selection(std::string& why);
+    // The selected range left silent; in Shuffle, that much silence opened
+    // at its start and what follows moved later.
+    bool insert_silence(std::string& why);
+    // The selected clips, or those the range covers whole, muted; unmuted
+    // when all of them were (edit_clip_mute.cpp).
+    bool toggle_clip_mute(std::string& why);
     // A region selected, or a time range on the selected track: removes
     // what the range covers, leaving the gap (Slip, Spot and Grid). A range
     // that is exactly one fade or crossfade removes that instead.
@@ -678,6 +694,8 @@ public:
     // `name` trimmed; an empty one is next_marker_name().
     bool add_marker(const std::string& name, MarkerPlace at, std::string& why);
     bool remove_marker(model::Id marker, std::string& why);
+    // The marker dropped at pixel `x` of its ruler, snapped as a clip is.
+    bool drag_marker(model::Id marker, double x, std::string& why);
     // A marker: the insertion point moves to it; a selection marker: its
     // range is selected, on the selected tracks (the first track when none
     // is). The view scrolls to it when it is off screen. Nothing is snapped
@@ -693,6 +711,11 @@ public:
     // last boundary nothing moves and `why` says so (edit_navigation.cpp).
     bool go_next_clip_boundary(std::string& why);
     bool go_prev_clip_boundary(std::string& why);
+    // Shift+Tab and its kin: the range grows to the next or previous clip
+    // boundary of the selected tracks, or to the session's start or end. The
+    // playhead stays where it is (edit_selection_extend.cpp).
+    bool extend_to_clip_boundary(bool forward, std::string& why);
+    bool extend_to_session(bool to_end, std::string& why);
     // Counter entry: the insertion point moves to `frame` exactly (typed,
     // so never snapped to the grid), the view pages to it, and the playhead
     // follows through the locator, as a marker recall does.
@@ -792,6 +815,9 @@ public:
     // is none. Never the one under the insertion point, which the operator
     // did not pick.
     const model::Region* selected_region(std::string& why) const;
+    // The picked or selected clips with their groups, else those the range
+    // covers whole.
+    std::vector<model::Id> clips_in_hand() const;
     bool rename_region(const std::string& name, std::string& why);
     // A palette index, or model::kTrackColour for the track's.
     bool set_region_colour(int colour, std::string& why);
@@ -841,8 +867,8 @@ public:
     // The line's level (dB, 0 with none) at a timeline frame of `r`.
     static float clip_line_db_at(const model::Region& r, model::Frames timeline_frame);
     // --- clip groups, loops and sample edits (edit_clip_groups.cpp; ADR-0052) ---
-    // Group joins the clips the range selection touches on the selected track
-    // (two or more, none already grouped); Ungroup frees the selected clip's
+    // Group joins the clips the range selection touches on the selected track,
+    // or the clips picked on it (two or more, none already grouped); Ungroup frees the selected clip's
     // group. Loop lays `count` repeats after the selected clip, or after its
     // group, taking out the repeats an earlier Loop laid; Unloop takes them
     // out. A group moves as one (Move, Nudge): the same distance for every
@@ -1127,6 +1153,11 @@ private:
     // cut (edit_fade_plan.cpp), then submitted as one undo step or not at all.
     bool fade_tracks(std::vector<int>& out, std::string& why) const;
     bool collect_fade_targets(std::vector<TrackFadeTarget>& out, std::string& why) const;
+    // Whole clips selected: each gets a fade in and a fade out.
+    bool collect_clip_fades(std::vector<TrackFadeTarget>& out, std::string& why) const;
+    bool plan_clip_fades(model::Id region, model::Frames length, const model::FadeShape* shape,
+                         FadePlan& plan, std::string& why) const;
+    void plan_clip_unfade(const TrackFadeTarget& t, FadePlan& plan) const;
     bool collect_track_fades(const model::TrackEdit& t, bool several,
                              std::vector<TrackFadeTarget>& out, std::string& why) const;
     bool plan_region_fade(model::Id region, model::FadeEnd end, model::Frames length,
@@ -1160,8 +1191,15 @@ private:
     void select_span(int first, int count, model::Frames a, model::Frames b);
     void reselect(const Span& e, model::Frames a, model::Frames b);
     bool shift_time(bool insert, std::string& why);
+    bool extend_range(model::Frames a, model::Frames b, model::Frames show, std::string& why);
+    void follow_clears(const std::vector<int>& rows, model::Frames a, model::Frames b,
+                       std::vector<model::Member>& members,
+                       std::vector<std::string>& left_names) const;
+    std::vector<std::string> lanes_under_selection() const;
+    void note_not_carried(const char* gesture, const std::vector<std::string>& lanes);
     // Shuffle's trim, move and spot: one compound with the ripple
     // (edit_shuffle_ops.h). A grouped clip is refused: its group would not ripple.
+    bool group_picks(std::string& why);
     bool plan_shuffle_trim(const model::TrimRegion& op, std::vector<model::Member>& out, int& at,
                            std::string& why) const;
     bool plan_shuffle_move(const model::MoveRegion& op, std::vector<model::Member>& out,
@@ -1345,6 +1383,7 @@ private:
     ViewNav nav_;
     bool has_saved_view_ = false;
     EditMode mode_ = EditMode::Slip;
+    bool snap_ = false;
     bool automation_follows_edit_ = true;
     bool drag_alt_ = false, drag_shift_ = false;   // set_drag_keys
     std::string follow_notice_;

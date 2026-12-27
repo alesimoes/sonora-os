@@ -223,6 +223,26 @@ void tempo_edit_entry_refuses() {
     CHECK(rig.log().empty() && rig.replies.empty());
 }
 
+// With the shell's link, tempo.edit runs the words: the Warp panel's Apply.
+void tempo_edit_entry_sends() {
+    Rig rig(true);
+    CHECK(rig.ec->select_region(rig.first));
+    rig.ec->set_stretch_link(rig.deps.send, [&rig]() { return rig.deps.capabilities; });
+    std::string why;
+    CHECK(rig.ec->can_stretch(why));
+    CHECK(rig.ec->edit_tempo("elastic warp 1000:1500,48000:48000 rhythmic", why));
+    CHECK(rig.log().size() == 1);
+    if (rig.log().size() == 1) CHECK(rig.log()[0].mode == api::ElasticMode::Warp);
+    CHECK(!rig.ec->edit_tempo("elastic ratio 9", why) && mentions(why, "outside 0.25..4"));
+
+    Rig bare(false);
+    CHECK(bare.ec->select_region(bare.first));
+    bare.ec->set_stretch_link(bare.deps.send, [&bare]() { return bare.deps.capabilities; });
+    CHECK(!bare.ec->can_stretch(why));
+    CHECK(!bare.ec->edit_tempo("elastic ratio 2", why) && mentions(why, "not available"));
+    CHECK(bare.replies.empty());
+}
+
 // The panel's marker model makes words the engine takes as they were placed.
 void marker_model_to_engine() {
     Rig rig(true);
@@ -254,6 +274,7 @@ int main() {
     refusals_send_nothing();
     capability_absent();
     tempo_edit_entry_refuses();
+    tempo_edit_entry_sends();
     marker_model_to_engine();
     panel_text();
     if (failures == 0) std::printf("ui_elastic: all passed\n");
