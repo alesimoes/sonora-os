@@ -25,6 +25,17 @@ std::vector<FaceRack> more_racks() {
           only_when(small("low_cut", "LOW CUT"), "voicing", 1),
           select("voices", "VOICES", {"1", "2", "3", "4"}), select("shape", "WAVE", {"SINE", "TRI"}),
           select("voicing", "VOICING", {"CLASSIC", "WIDE"})}},
+        // A dual detune: a studio rack's midnight blue. The two voices are the big knobs, the
+        // stereo and tone work under them.
+        {"micro_pitch", "AS Micro Pitch", "AS Micro Pitch", "DUAL DETUNE", 0xff27304a, 0xff1b2236, 0xffdfe6f4, "brushed", 3,
+         "knurled", false,
+         {big("detune_a", "UP CENTS", {"0", "10", "20", "30", "40", "50"}),
+          big("detune_b", "DOWN CENTS", {"0", "10", "20", "30", "40", "50"}),
+          big("delay_a", "DELAY UP", {"10", "20", "30", "40", "50", "60"}),
+          big("delay_b", "DELAY DN", {"10", "20", "30", "40", "50", "60"}), big("mix", "MIX"),
+          small("width", "WIDTH"), small("mono_safety", "MONO SAFE"),
+          toggle("low_cut_on", "CUT IN"), only_when(small("low_cut", "LOW CUT"), "low_cut_on", 1),
+          select("mode", "MODE", {"DETUNE", "DOUBLER"})}},
         // A phase shifter: stomp-box orange, the sweep first.
         {"phaser", "AS Phaser", "AS Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff2a1a0a, "hammer", 2,
          "knurled", false,
