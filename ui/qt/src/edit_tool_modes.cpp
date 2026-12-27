@@ -204,7 +204,7 @@ void EditController::move_tool_mode(double x) {
         case Drag::Mode::Separate: {
             if (drag_.kind == Drag::Kind::Move) {
                 const Frames to =
-                    std::max<Frames>(0, snapped(drag_.orig_start + (at - drag_.press_frame)));
+                    std::max<Frames>(0, placed(drag_.orig_start + (at - drag_.press_frame)));
                 drag_.start = to;
                 drag_.end = to + (drag_.orig_end - drag_.orig_start);
                 break;

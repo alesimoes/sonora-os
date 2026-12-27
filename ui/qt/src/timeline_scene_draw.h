@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <vector>
 
+#include "clip_gain_geometry.h"
 #include "theme.h"
 #include "timeline_scene.h"
 
@@ -102,6 +103,14 @@ double clip_db_at(const model::Region& r, model::Frames src);
 void draw_gain_line(const model::Region& r, model::Frames offset, double x0, double cx0,
                     double cx1, double wy, double wh, const ViewState& v, uint32_t colour,
                     std::vector<SceneRect>& out);
+
+// timeline_scene_gain.cpp: the line's value at the clip's left end, and the
+// line where a drag would leave it, with the value beside the pointer.
+void draw_gain_value(const model::Region& r, model::Frames offset, double x0, double cx0,
+                     double cx1, const ClipGainArea& area, const ViewState& v,
+                     std::vector<SceneLabel>& out);
+void draw_gain_drag(const model::Snapshot& s, const ViewState& v, const Selection& sel,
+                    const Drag& drag, Scene& out);
 
 // timeline_waves.cpp
 void draw_wave_lane(const model::Region& r, std::size_t ch, model::Frames offset, double x0,

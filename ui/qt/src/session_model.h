@@ -17,6 +17,7 @@
 #include <QString>
 #include <QStringList>
 #include <QVariantList>
+#include <QVariantMap>
 #include <functional>
 #include <map>
 #include <optional>
@@ -147,6 +148,12 @@ class SessionModel : public QObject {
     Q_PROPERTY(QVariantList windowConfigs READ windowConfigs NOTIFY windowConfigsChanged)
     Q_PROPERTY(bool windowConfigsOpen READ windowConfigsOpen NOTIFY windowConfigsOpenChanged)
     // The tempo track under the Tempo and Meter rulers (tempo.track).
+    // The marked point and a moved clip's lines, for TimelineGuides.qml:
+    // {markOn, markX, startOn, startX, startText, heldOn, heldX, caughtStart,
+    // caughtHeld}, x in timeline pixels (session_model_guides.cpp).
+    Q_PROPERTY(QVariantMap guides READ guides NOTIFY guidesChanged)
+    // The clip gain line on every clip (view.clip_gain_line).
+    Q_PROPERTY(bool clipGainLine READ clipGainLine NOTIFY clipGainLineChanged)
     Q_PROPERTY(bool tempoTrackShown READ tempoTrackShown NOTIFY tempoTrackChanged)
     Q_PROPERTY(bool canPaste READ canPaste NOTIFY editStateChanged)
     Q_PROPERTY(QString editMode READ editMode NOTIFY editStateChanged)
@@ -538,6 +545,9 @@ public:
     Q_INVOKABLE bool eventEdit(int row, const QString& time, const QString& value);
     Q_INVOKABLE bool eventDelete(int row);
     bool latencyOpen() const { return latency_open_; }
+    QVariantMap guides() const;
+    bool clipGainLine() const { return ctl_.view().gain_lines; }
+    void setClipGainLine(bool on);
     bool tempoTrackShown() const { return tempo_track_; }
     bool bounceOpen() const { return bounce_open_; }
     QString bounceStartSource() const { return bounce_start_source_; }
@@ -1052,6 +1062,8 @@ signals:
     // windowPlace() again for each.
     void windowPlacesRecalled();
     void tempoTrackChanged();
+    void guidesChanged();
+    void clipGainLineChanged();
     // tempo.edit without a text: the dialog opens offering the tempo in
     // force at the range start or the insertion point.
     void tempoRequested(const QString& current);
@@ -1322,6 +1334,9 @@ private:
     bool markerViewsEdit(int row, const std::function<bool(model::Id, std::string&)>& act);
     std::function<void(bool)> transport_open_hook_;
     bool tempo_track_ = false;
+    QVariantMap seen_guides_;
+    void syncGuides();
+    void markPress(Drag::Kind before);
 
     QVariantList repairs_;
     void setRepairs(QVariantList r);

@@ -89,9 +89,15 @@ void draw_region(const Region& r, Frames pos, Frames len, Frames offset, const R
                             wh, line, shade, out.top, v.dpr);
         }
     }
-    // The clip gain line, on a region that has one or a level of its own.
-    if (!r.mute && !ghost && (r.gain_db != 0.0f || !r.gain_line.empty())) {
-        draw_gain_line(r, offset, x0, cx0, cx1, wy, wh, v, theme::kGainLine, out.top);
+    // The clip gain line: on every clip in the view that shows them, else on
+    // a region that has one or a level of its own.
+    const bool changed = r.gain_db != 0.0f || !r.gain_line.empty();
+    if (!r.mute && !ghost && (v.gain_lines || changed)) {
+        draw_gain_line(r, offset, x0, cx0, cx1, wy, wh, v,
+                       changed ? theme::kGainLine : with_alpha(theme::kGainLine, 150), out.top);
+        if (v.gain_lines) {
+            draw_gain_value(r, offset, x0, cx0, cx1, ClipGainArea{wy, wh}, v, out.labels);
+        }
     }
     if (r.clip_group != 0) {
         add(out.top, cx0, y + h - 3, cx1 - cx0, 3,
@@ -166,6 +172,7 @@ void draw_take_lanes(const TrackEdit& t, int i, const ViewState& v, const Drag& 
     const std::vector<Id> lanes = take_lanes_of(t);
     ViewState lv = v;
     lv.track_height = v.comp_lane_height;
+    lv.gain_lines = false;   // a take has no grip: its gain is set on the comp
     std::vector<Id> origins;
     if (main != nullptr) {
         for (const Region& m : main->regions) origins.push_back(comp_origin(t, m, t.active_playlist));
@@ -314,7 +321,8 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
             // The Pencil leaves its clip where it is; its stroke is drawn over it.
             const bool dragged =
                 drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil &&
-                drag.kind != Drag::Kind::Crossfade && drag.mode != Drag::Mode::Separate;
+                drag.kind != Drag::Kind::Crossfade && drag.kind != Drag::Kind::ClipGain &&
+                drag.mode != Drag::Mode::Separate;
             const bool selected = sel.region == r.id;
             RegionFades fades = region_fades(*p, r);
             if (drag.moved && drag.mode == Drag::Mode::Separate && drag.kind == Drag::Kind::Move &&
@@ -445,6 +453,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
     into_top(out, [&](Scene& top) {
         draw_range_ghost(s, v, sel, drag, top);
         draw_region_ghost(s, v, sel, drag, top);
+        draw_gain_drag(s, v, sel, drag, top);
     });
 }
 

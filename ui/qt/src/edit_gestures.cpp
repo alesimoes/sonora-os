@@ -77,6 +77,7 @@ bool EditController::press(double x, double y, std::string& why) {
     if (h.zone == HitZone::Automation) return press_autolane(h, x, y, why);
     if (h.zone == HitZone::TakeLane) return press_takelane(h, x, why);
     if (tool_ == Tool::Pencil && h.region != kNoId) return press_pencil(h, x, y, why);
+    if (press_gain_line(h, before, x, y)) return true;
     bool handled = false;
     // Shift or Ctrl picks more clips, and a picked one carries them all.
     const bool taken = press_picks(h, before, x, y, why, handled);
@@ -178,6 +179,10 @@ bool EditController::press(double x, double y, std::string& why) {
 void EditController::move(double x, double y) {
     if (drag_.kind == Drag::Kind::None) return;
     refresh_rows();
+    if (drag_.kind == Drag::Kind::ClipGain) {
+        move_clip_gain(x, y);
+        return;
+    }
     if (drag_.click != Drag::Click::None &&
         (std::abs(x - drag_.press_x) >= kDragSlopPx ||
          drop_row(view_, y, drag_.track, static_cast<int>(snapshot().edit->tracks.size())) !=
@@ -296,6 +301,7 @@ void EditController::move(double x, double y) {
         case Drag::Kind::Point:
         case Drag::Kind::Stroke:
         case Drag::Kind::Pencil:
+        case Drag::Kind::ClipGain:
         case Drag::Kind::None: break;
     }
 }
@@ -305,6 +311,7 @@ bool EditController::release(double x, double y, std::string& why) {
     const Drag d = drag_;
     drag_ = Drag{};
     const std::optional<Selection> kept = std::exchange(keep_picks_, std::nullopt);
+    if (d.kind == Drag::Kind::ClipGain) return release_clip_gain(d, why);
     if (kept && !d.moved) {
         sel_ = *kept;
         return true;
@@ -366,6 +373,7 @@ bool EditController::release(double x, double y, std::string& why) {
         case Drag::Kind::Point:
         case Drag::Kind::Stroke:
         case Drag::Kind::Pencil:
+        case Drag::Kind::ClipGain:
         case Drag::Kind::None: break;
     }
     if (const Region* r = find_region(snapshot(), d.region)) {

@@ -146,6 +146,10 @@ void SessionModel::installClipCommands(CommandRegistry& /*local*/, const Install
         emit tempoTrackChanged();
         return true;
     });
+    simple("view.clip_gain_line", [this](const CommandContext&, Why&) {
+        setClipGainLine(!clipGainLine());
+        return true;
+    });
     // The session key (ADR-0247): one operation sets it and moves every
     // AS Tuner's Key and Scale, which reach the plugin as any parameter.
     simple("session.key", [this](const CommandContext& ctx, Why& why) {

@@ -70,7 +70,8 @@ bool same(const ViewState& a, const ViewState& b) {
     return same_scales(a, b) && a.fpp == b.fpp && a.scroll == b.scroll && a.scroll_y == b.scroll_y &&
            a.width == b.width && a.height == b.height && a.track_height == b.track_height &&
            a.wave_scale == b.wave_scale && a.open == b.open && a.tops == b.tops &&
-           a.lanes == b.lanes && a.comp_lane_height == b.comp_lane_height;
+           a.lanes == b.lanes && a.comp_lane_height == b.comp_lane_height &&
+           a.gain_lines == b.gain_lines;
 }
 
 bool same(const Drag& a, const Drag& b) {
@@ -79,6 +80,7 @@ bool same(const Drag& a, const Drag& b) {
     return a.kind == b.kind && a.moved == b.moved && a.start == b.start && a.end == b.end &&
            a.region == b.region && a.track_end == b.track_end && a.lane == b.lane &&
            a.row_to == b.row_to && a.copy == b.copy && a.pencil.size() == b.pencil.size() &&
+           a.gain_db == b.gain_db && a.caught == b.caught &&
            a.loops == b.loops;   // the Loop trim moves nothing else
 }
 
@@ -95,6 +97,7 @@ SessionModel::SessionModel(TimelineDocument& doc, const PeakSource& peaks, bool 
       saved_revision_(doc.revision()),
       ctl_(doc) {
     ctl_.set_marker_views(&marker_views_, {});
+    ctl_.set_gain_lines(true);
     // A block landing redraws the waveforms, on this thread.
     fine_waves_ = std::make_shared<FineWaveCache>([this] {
         QMetaObject::invokeMethod(this, [this] { peaksReady(); }, Qt::QueuedConnection);
@@ -280,6 +283,7 @@ void SessionModel::sync() {
         if (content != 0) item->markDirty(content);
         if (overlay) item->markOverlayDirty();
     }
+    syncGuides();
 }
 
 

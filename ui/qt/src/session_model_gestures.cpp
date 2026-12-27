@@ -55,6 +55,7 @@ void SessionModel::viewportResized(qreal width, qreal height) {
 void SessionModel::press(qreal x, qreal y) {
     std::string why;
     const bool ok = ctl_.press(x, y, why);
+    markPress(Drag::Kind::None);
     if (ctl_.drag().kind == Drag::Kind::Swipe) setTrackRefusal(QString());
     // A sub-mode's refusal (Stretch on a clip's left half, Object in Shuffle)
     // is held: the 2.5 s status line is gone before the hand is off the mouse.
@@ -71,8 +72,19 @@ bool SessionModel::askSpot() {
     return true;
 }
 
+// A press that begins a time selection marks its point (ADR-0387 section 7);
+// one that picks up a clip leaves the mark where it was.
+void SessionModel::markPress(Drag::Kind before) {
+    const Drag& d = ctl_.drag();
+    if (d.kind == Drag::Kind::Range && before != Drag::Kind::Range && d.mode == Drag::Mode::None) {
+        ctl_.set_mark(d.press_frame);
+    }
+}
+
 void SessionModel::drag(qreal x, qreal y) {
+    const Drag::Kind before = ctl_.drag().kind;
     ctl_.move(x, y);
+    markPress(before);
     sync();
 }
 
@@ -84,7 +96,12 @@ void SessionModel::release(qreal x, qreal y) {
     // A clip or range dropped on a track that cannot take it (ADR-0375): the
     // operator is told why it went back, held, not on the 2.5 s line.
     const bool moving = ctl_.drag().kind == Drag::Kind::Move;
+    // A click on the gain line is a click under it (edit_clip_gain_drag.cpp).
+    const bool line_click = ctl_.drag().kind == Drag::Kind::ClipGain && !ctl_.drag().moved;
     const bool ok = ctl_.release(x, y, why);
+    if (line_click && ctl_.selection().region == kNoId && !ctl_.selection().has_range()) {
+        ctl_.set_mark(ctl_.selection().insertion);
+    }
     if ((crossfade || moded || moving) && !ok && !why.empty()) emit heldNotice(q(why));
     // A swipe's refusal, and the note that a join stayed a cut, are held with
     // the other track refusals; the gesture is over, so the status line would
@@ -136,6 +153,7 @@ void SessionModel::wheel(qreal x, qreal dx, qreal dy, bool shift, bool ctrl) {
 
 void SessionModel::rulerClick(qreal x) {
     ctl_.set_insertion(ctl_.view().frame_at(x));
+    ctl_.set_mark(ctl_.selection().insertion);
     sync();
 }
 
@@ -288,6 +306,7 @@ bool SessionModel::enterCounter(const QString& text) {
         return run(false, why);
     }
     ctl_.locate_to(at);
+    ctl_.set_mark(ctl_.selection().insertion);
     return run(true, why);
 }
 

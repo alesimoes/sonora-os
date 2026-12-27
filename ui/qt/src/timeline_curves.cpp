@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "clip_gain_geometry.h"
 #include "timeline_scene_draw.h"
 
 namespace sonora::ui::tl {
@@ -53,14 +54,9 @@ double clip_db_at(const Region& r, Frames src) {
     return r.gain_db + 20.0 * std::log10(ga + x * (gb - ga));
 }
 
-// The clip gain scale: +12 dB at the top of the waveform area, -36 dB at the
-// bottom.
+// The clip gain scale (clip_gain_geometry.h).
 namespace {
-constexpr double kGainTopDb = 12.0, kGainBottomDb = -36.0;
-double gain_y(double db, double wy, double wh) {
-    const double c = std::clamp(db, kGainBottomDb, kGainTopDb);
-    return wy + (kGainTopDb - c) / (kGainTopDb - kGainBottomDb) * wh;
-}
+double gain_y(double db, double wy, double wh) { return ClipGainArea{wy, wh}.y_of(db); }
 }  // namespace
 
 // The gain line over pixels [cx0, cx1) of a region drawn from x0, one column a
@@ -69,6 +65,10 @@ double gain_y(double db, double wy, double wh) {
 void draw_gain_line(const Region& r, Frames offset, double x0, double cx0, double cx1, double wy,
                     double wh, const ViewState& v, uint32_t colour, std::vector<SceneRect>& out) {
     if (wh <= 8) return;
+    if (r.gain_line.empty()) {   // level: one rectangle, not one a column
+        add(out, cx0, gain_y(r.gain_db, wy, wh) - 0.5, cx1 - cx0, 1.0, colour);
+        return;
+    }
     const double dpr = device_ratio(v);
     long first = 0;
     int count = 0;
