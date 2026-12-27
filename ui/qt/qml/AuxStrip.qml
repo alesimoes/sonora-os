@@ -363,6 +363,14 @@ Rectangle {
                 lastY = m.y
             }
         }
+        PeakReadout {
+            objectName: "auxPeak" + aux.bus
+            anchors { right: parent.right; rightMargin: 1 }
+            y: faderArea.travel + 19
+            shell: aux.shell
+            kind: 1
+            index: aux.bus
+        }
     }
 
     // The return's left and right after its fader (state layout 10); with

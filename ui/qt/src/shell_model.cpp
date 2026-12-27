@@ -288,6 +288,7 @@ void ShellModel::setMeterPoint(MeterPoint p) {
     for (MeterItem* m : meters_) {
         if (m->busSide() < 0 && m->auxBus() < 0) m->reset();
     }
+    strip_peaks_.clearTracks();
 }
 
 void ShellModel::hideMeters() {
@@ -736,6 +737,7 @@ void ShellModel::tick() {
     }
     feed_.begin_tick();
     for (MeterItem* m : meters_) feedMeter(m, alive, dt);
+    if (alive) strip_peaks_.take(feed_, engine_, meter_point_);
     // One frame of the state block per tick at most, shared by the sink
     // and the refresh, so both draw the same publish.
     // A new format refreshes at once: the arm buttons and the clock are

@@ -160,6 +160,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/qt_keys.h src/qt_keys.cpp
   src/text_focus.h src/text_focus.cpp
   src/meter_item.h src/meter_item.cpp
+  src/strip_peaks.h src/strip_peaks.cpp
   src/goniometer_item.h src/goniometer_item.cpp
   src/bass_mono_curve_item.h src/bass_mono_curve_item.cpp
   src/stereo_lock_meter_item.h src/stereo_lock_meter_item.cpp src/stereo_lock_math.h src/stereo_lock_math.cpp
@@ -261,6 +262,7 @@ endif()
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
+  src/strip_peaks_follow.h
   src/track_filter_model.h src/track_filter_model.cpp
   src/mix_vcas.cpp
   src/mix_groups.cpp
@@ -413,7 +415,7 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
 # The strip filters' row (ADR-0371).
 list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml/StripInputStage.qml
-  qml/HeaderConsole.qml qml/TimelineGuides.qml)
+  qml/HeaderConsole.qml qml/TimelineGuides.qml qml/PeakReadout.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)

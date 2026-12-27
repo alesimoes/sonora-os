@@ -31,6 +31,7 @@
 #include "engine_adapter.h"
 #include "hw_outputs.h"
 #include "meter_feed.h"
+#include "strip_peaks.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
 
@@ -152,6 +153,8 @@ class ShellModel : public QObject {
     Q_PROPERTY(bool softwareRendering READ softwareRendering NOTIFY renderPathChanged)
     Q_PROPERTY(bool metersAvailable READ metersAvailable NOTIFY renderPathChanged)
     Q_PROPERTY(int meterHz READ meterHz NOTIFY renderPathChanged)
+    // The strips' highest levels in numbers (strip_peaks.h).
+    Q_PROPERTY(sonora::ui::StripPeaks* stripPeaks READ stripPeaks CONSTANT)
 
 public:
     ShellModel(EngineAdapter& engine, KeyRouter& router, QObject* parent = nullptr);
@@ -221,6 +224,7 @@ public:
         setMeterPoint(post ? MeterPoint::Post : MeterPoint::Pre);
     }
     MeterPoint meterPoint() const { return meter_point_; }
+    StripPeaks* stripPeaks() { return &strip_peaks_; }
     int attachedMeters() const { return static_cast<int>(meters_.size()); }
     // For --no-meters, the baseline a measurement subtracts.
     void hideMeters();
@@ -613,6 +617,7 @@ private:
     unsigned tick_count_ = 0;
     std::vector<MeterItem*> meters_;
     MeterFeed feed_;
+    StripPeaks strip_peaks_;
     // Pre until the mixer exposes the choice: the existing shell tests read
     // input peaks through their fake, which has no post-fader data.
     MeterPoint meter_point_ = MeterPoint::Pre;

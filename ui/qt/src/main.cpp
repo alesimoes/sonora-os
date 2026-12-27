@@ -56,6 +56,7 @@
 #include "session_model.h"
 #include "session_restore.h"
 #include "stem_split_controller.h"
+#include "strip_peaks_follow.h"
 #ifdef SONORA_UI_TONE_MATCH
 #include "tone_match_controller.h"
 #include "tone_slots_hookup.h"
@@ -486,6 +487,7 @@ int main(int argc, char** argv) {
 
     register_types();
     ShellModel model(engine, router);
+    follow_strip_peaks(session, model);
     a.model = &model;
     router.setRecordPunchesSelection([&session, &transport, &model]() {
         TransportSnapshot t;
