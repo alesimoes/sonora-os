@@ -28,6 +28,10 @@ std::vector<std::string> master_args(const MasterRequest& r, const std::string& 
         a.push_back("--curve");
         a.push_back(r.curve_path);
     }
+    if (!r.low_end.empty()) {
+        a.push_back("--low-end");
+        a.push_back(r.low_end);
+    }
     if (r.have_region) {
         std::snprintf(num, sizeof num, "%.3f:%.3f", r.region_start_s, r.region_end_s);
         a.push_back("--region");

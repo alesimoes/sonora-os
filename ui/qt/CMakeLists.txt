@@ -361,7 +361,7 @@ set(SONORA_UI_QML_FILES
   qml/AiWindows.qml qml/MixBalanceWindow.qml qml/MixBalanceTarget.qml qml/MixBalanceReport.qml qml/MixBalanceCards.qml
   qml/GuitarRebuildWindow.qml qml/GuitarRebuildReference.qml qml/GuitarRebuildResults.qml
   qml/GuitarLayerWindow.qml qml/GuitarLayerLane.qml qml/GuitarLayerShape.qml
-  qml/MixBalanceChip.qml qml/MixBalanceBandRow.qml qml/MixBalanceMetricRow.qml
+  qml/MixBalanceLevels.qml qml/MixBalanceChip.qml qml/MixBalanceBandRow.qml qml/MixBalanceMetricRow.qml
   qml/MasterAssistantWindow.qml qml/MasterTargetBlock.qml qml/MasterDiagnosis.qml qml/MasterCostPanel.qml
   qml/MasterChainCard.qml qml/MasterChip.qml
   qml/VocalGlueWindow.qml qml/VocalGlueSeat.qml qml/VocalGlueHarmony.qml qml/VocalGlueFeatureRow.qml

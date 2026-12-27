@@ -110,6 +110,7 @@ QVariantMap master_assistant_view_map(const View& v) {
     m["scopeRegion"] = v.scope_region;
     m["regionText"] = q(v.region_text);
     m["curveReference"] = v.curve_reference;
+    m["lowEnd"] = q(v.low_end);
     m["curveText"] = q(v.curve_text);
     m["showProgress"] = v.show_progress;
     m["phase"] = v.phase;

@@ -98,6 +98,7 @@ void MasterModel::fill_target(View& v) const {
                         ? fmt("%.1f - %.1f s", region_start_, region_end_)
                         : std::string("no region");
     v.curve_reference = curve_reference_;
+    v.low_end = analyze::master_low_end_name(low_end());
     v.curve_text = curve_reference_ && have_ref_ && ref_.ok ? "Curve: reference, " + ref_.name : "Curve: Sonora";
 }
 

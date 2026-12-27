@@ -66,6 +66,10 @@ public:
     void set_region(double start_s, double end_s);
     void set_curve_reference(bool reference);
     void set_reference(ui_tone_match::ReferenceInfo info);
+    // What the chain may do to the bass. Until it is set: kept on the Sonora
+    // curve, following the curve on a reference.
+    void set_low_end(analyze::MasterLowEnd low_end);
+    analyze::MasterLowEnd low_end() const;
 
     // --- running ---
     bool can_analyse() const;
@@ -112,6 +116,7 @@ private:
     bool curve_reference_ = false;
     ui_tone_match::ReferenceInfo ref_;
     bool have_ref_ = false;
+    std::optional<analyze::MasterLowEnd> low_end_;
     std::string held_text_;  // a refused input, held until the next valid one
 
     bool running_ = false;

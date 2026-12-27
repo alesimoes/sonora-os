@@ -35,6 +35,8 @@ bool all_green(const analyze::MixBalanceProposal& p) {
 MixBalanceModel::MixBalanceModel(Config config) : cfg_(std::move(config)) {
     for (const auto& t : cfg_.tracks) rows_.push_back({t.id, t.name, "Other", true, false});
     region_end_ = cfg_.session_length_s;
+    genre_ = cfg_.start_target;
+    reference_mode_ = genre_.empty();
 }
 
 // --- scope -----------------------------------------------------------------
@@ -43,6 +45,7 @@ void MixBalanceModel::drop_result() {
     result_.reset();
     proposal_ = {};
     edited_.clear();
+    left_.clear();
     fold_override_.clear();
     applied_ = false;
     ab_with_ = false;
@@ -178,6 +181,8 @@ State MixBalanceModel::input_state() const {
         if (!have_ref_) return State::NoReference;
         if (!ref_.ok) return State::RefInvalid;
         if (ref_.length_s < kMinRegionSeconds) return State::RefTooShort;
+    } else if (genre_.empty()) {
+        return State::NoReference;
     }
     if (!cfg_.render_available) return State::NoRender;
     return State::Ready;
@@ -197,6 +202,16 @@ bool MixBalanceModel::make_request(MixRequest& out) const {
     r.region_end_s = region_end_;
     out = std::move(r);
     return true;
+}
+
+void MixBalanceModel::update_gains(const std::vector<TrackInfo>& now) {
+    if (running_) return;
+    for (auto& t : cfg_.tracks)
+        for (const auto& n : now)
+            if (n.id == t.id) {
+                t.gain_db = n.gain_db;
+                t.fader_db = n.fader_db;
+            }
 }
 
 void MixBalanceModel::begin_run() {
@@ -228,6 +243,7 @@ void MixBalanceModel::finish(const RunOutcome& outcome) {
     result_ = outcome;
     proposal_ = {};
     edited_.clear();
+    left_.clear();
     if (outcome.kind == RunOutcome::Kind::Report) proposal_ = outcome.report.proposal;
 }
 
@@ -253,6 +269,34 @@ bool MixBalanceModel::edit_param(const std::string& key, double value) {
             p.value = clamp_param(s.plugin_id, id, is_bus_key(strip), cfg_.limits, value);
             edited_.insert(cell_key(strip, step, id));
             ++result_serial_;
+            return true;
+        }
+    return false;
+}
+
+bool MixBalanceModel::accept_level(const std::string& id, bool accept) {
+    if (!result_ || applied_) return false;
+    for (const auto& m : proposal_.levels)
+        if (m.track_id == id) {
+            if (accept ? left_.erase(id) > 0 : left_.insert(id).second) ++result_serial_;
+            return true;
+        }
+    return false;
+}
+
+std::vector<analyze::LevelMove> MixBalanceModel::accepted_levels() const {
+    std::vector<analyze::LevelMove> out;
+    if (!scope_moves_faders(scope_)) return out;
+    for (const auto& m : proposal_.levels)
+        if (left_.count(m.track_id) == 0) out.push_back(m);
+    return out;
+}
+
+bool MixBalanceModel::fader_read(const std::string& id, std::string& name, double& fader_db) const {
+    for (const auto& t : cfg_.tracks)
+        if (t.id == id) {
+            name = t.name;
+            fader_db = t.fader_db;
             return true;
         }
     return false;
@@ -301,7 +345,7 @@ State MixBalanceModel::result_state() const {
     if (!proposal_.empty() && loud && loud->verdict != analyze::Verdict::Green) return State::LoudnessNotHeld;
     if (proposal_.empty() && all_green(proposal_)) return State::Nothing;
     if (cfg_.strips && !slots_shortfall(proposal_, scope_, cfg_.strips).empty()) return State::NotEnoughSlots;
-    if (!edited_.empty()) return State::Edited;
+    if (!edited_.empty() || !left_.empty()) return State::Edited;
     if (o.report.stopped_at_budget) return State::Budget;
     if (!proposal_.empty() && all_green(proposal_) && not_within_count() == 0) return State::Balanced;
     if (!out_of_reach_text().empty()) return State::LimitStop;

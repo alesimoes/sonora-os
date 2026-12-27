@@ -19,7 +19,9 @@
 // target is the excerpt's result moved by what the mix itself differs by
 // (whole-song loudness and spectral deviation minus the untreated excerpt's),
 // so "target" means the whole song. The pipeline verifies on the whole song
-// afterwards (master_pipeline.h). The search is deterministic for the
+// afterwards (master_pipeline.h). A search that has stopped improving ends there
+// (kPlateauGenerations), and the steps that turn out to do nothing are taken out
+// by rendering the chain without each (within the budget). The search is deterministic for the
 // request's seed; a small pull toward the seed (0.05 x mean displacement)
 // prefers the gentler of two equally good chains.
 //
@@ -46,7 +48,17 @@ constexpr double kSeedPull = 0.05;
 // Gain calibration before CMA-ES: loudness is nearly linear in the console's
 // gain until the limiter bites, so a few corrections land it.
 constexpr int kCalibrationSteps = 3;
-constexpr int kMaxWorkers = 8;
+// One worker per candidate of a generation: with 8, a generation of 12 took two
+// rounds and the second left half the threads idle.
+constexpr int kMaxWorkers = kSearchPopulation;
+// The search stops when this many generations in a row have not lowered the
+// best cost by kPlateauGain (a fiftieth of one tolerance). Measured 2026-12-27:
+// a 20 s mix found its best chain at evaluation 61 and rendered 239 more.
+constexpr int kPlateauGenerations = 6;
+constexpr double kPlateauGain = 0.02;
+// The steps the search left in the chain that can go for at most this much more
+// cost, all together, do: the operator is not handed inserts that do nothing.
+constexpr double kIdleStepCost = 0.1;
 // The two first guesses (analytic, ADR-0046's table) race when at least this
 // many generations are left: each gets kRaceGenerations, the one with the
 // better best chain continues. With less budget (QUICK) the one whose

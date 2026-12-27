@@ -48,11 +48,15 @@ mastering console) for a loudness target (ADR-0318).
 
     sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N]
         [--destination sonora|streaming|album|broadcast|custom]
-        [--curve sonora|<ref.wav>] [--region S:E] [--quick] [--out report.json]
+        [--curve sonora|<ref.wav>] [--low-end keep|more|curve] [--region S:E]
+        [--quick] [--out report.json]
 
 Destinations: `sonora` -12 LUFS / -2 dBTP (the default), `streaming` -14 / -1,
 `album` -16 / -1, `broadcast` -23 / -1. A figure given by hand makes it
 custom. `--curve` can be a reference file: only its spectrum is used.
+`--low-end keep` (the default without a reference) does not cut bass your mix
+already has, `more` adds weight, `curve` follows the curve up and down (the
+default with a reference).
 
 Limits: it reads a WAV, not a session, and writes a report with a proposed
 chain. Nothing is applied. When the mix has a problem the master cannot fix
@@ -62,8 +66,17 @@ Master Assistant window and the bounce rule are not in yet.
 
 ## mixbalance
 
-The contract is in, the command is not. Running
-`sonora-analyze mixbalance` exits 1 with "not implemented" (ADR-0315).
+Compares a mix with your reference, or a genre curve, and proposes fader moves
+and EQ/multiband settings per track and on the bus (ADR-0315).
+
+    sonora-analyze mixbalance --tracks <manifest.json>
+        [--reference <mix.wav> | --target GENRE] [--region S:E] [--out report.json]
+
+Give it a reference song of the same style whenever you can: the genre curves
+are provisional and move a fader by at most 4 dB. Without either, the genre is
+guessed from the spectrum, the report says so and no fader move is proposed.
+Nothing is applied: it writes a report. In the Mix Balance window you accept or
+leave each fader move.
 
 ## guitar-layer
 

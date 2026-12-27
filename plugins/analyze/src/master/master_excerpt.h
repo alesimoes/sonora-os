@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The part of the song the search renders (plan §1 step 1): the loudest 30 s
+// The part of the song the search renders (plan §1 step 1): the loudest 15 s
 // by short-term loudness, so the limiter is tuned on the chorus, and the
 // quietest 10 s that is still above -40 LUFS, rendered apart so the chain's
 // gain reduction on quiet material (pumping) is measured on its own. A song
@@ -16,7 +16,9 @@
 
 namespace sonora::analyze::master {
 
-constexpr double kLoudExcerptS = 30.0;
+// Every candidate renders these seconds, so they are the search's cost: 15 s is
+// a chorus (it was 30), and the verification hears the whole song.
+constexpr double kLoudExcerptS = 15.0;
 constexpr double kQuietExcerptS = 10.0;
 // Quiet material below this short-term loudness is silence, not a quiet part.
 constexpr double kQuietFloorLufs = -40.0;

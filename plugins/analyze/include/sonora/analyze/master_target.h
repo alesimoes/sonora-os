@@ -107,6 +107,34 @@ struct SpectralTarget {
     std::array<double, kThirdOctaveBands> band_db{};
 };
 
+// What the chain may do to the low end (ADR-0318, amendment 2026-12-27).
+// Curve: bring it to the target curve, up or down. Keep: the mix's own bass,
+// where it is above the curve, is the operator's choice and is not cut (up to
+// kLowKeepMaxDb over the curve; past that it is a fault). More: that, and
+// kLowMoreDb of weight on top.
+enum class MasterLowEnd { Curve, Keep, More };
+
+constexpr double kLowKeepMaxDb = 4.0;
+constexpr double kLowMoreDb = 2.0;
+
+inline const char* master_low_end_name(MasterLowEnd l) noexcept {
+    switch (l) {
+    case MasterLowEnd::Curve: return "curve";
+    case MasterLowEnd::Keep: return "keep";
+    case MasterLowEnd::More: return "more";
+    }
+    return "curve";
+}
+
+inline bool parse_master_low_end(std::string_view s, MasterLowEnd& out) noexcept {
+    for (MasterLowEnd l : {MasterLowEnd::Curve, MasterLowEnd::Keep, MasterLowEnd::More})
+        if (s == master_low_end_name(l)) {
+            out = l;
+            return true;
+        }
+    return false;
+}
+
 // Green thresholds, ADR-0318 §3. Crest loss is a hard constraint of the
 // search, not a weight (master_search.h).
 struct MasterTolerances {

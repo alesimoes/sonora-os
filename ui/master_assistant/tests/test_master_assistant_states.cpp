@@ -113,6 +113,12 @@ int reference_curve() {
     v = m.view();
     CHECK(v.state == State::Empty && v.curve_reference);
     CHECK_EQ_STR(v.curve_text, "Curve: reference, ref.wav");
+    // The bass follows a reference; on the Sonora curve it is kept, unless told.
+    CHECK_EQ_STR(v.low_end, "curve");
+    MasterModel own{Config{}};
+    CHECK_EQ_STR(own.view().low_end, "keep");
+    own.set_low_end(sonora::analyze::MasterLowEnd::More);
+    CHECK_EQ_STR(own.view().low_end, "more");
     MasterRequest r;
     CHECK(m.make_request(r) && r.curve_path == "/mix/ref.wav");  // the name goes through verbatim
     m.set_curve_reference(false);

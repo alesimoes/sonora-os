@@ -37,6 +37,7 @@ QVariantMap enabled_map(const Enabled& e) {
     m["close"] = e.close;
     m["loudest"] = e.loudest;
     m["help"] = e.help;
+    m["levels"] = e.levels;
     return m;
 }
 
@@ -156,6 +157,19 @@ QVariantMap mix_balance_view_map(const View& v) {
     m["showProgress"] = v.show_progress;
     m["progressText"] = q(v.progress_text);
     m["hasReport"] = v.has_report;
+    QVariantList levels;
+    for (const auto& l : v.levels) {
+        QVariantMap r;
+        r["id"] = q(l.id);
+        r["name"] = q(l.name);
+        r["from"] = q(l.from);
+        r["to"] = q(l.to);
+        r["change"] = q(l.change);
+        r["reason"] = q(l.reason);
+        r["accepted"] = l.accepted;
+        levels << r;
+    }
+    m["levels"] = levels;
     QVariantList bands, metrics, pairs, limits, cards;
     for (const auto& b : v.bands) bands << band_map(b);
     for (const auto& r : v.metrics) metrics << metric_map(r);

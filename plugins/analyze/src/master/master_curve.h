@@ -37,4 +37,8 @@ SpectralTarget sonora_curve();
 // to the Sonora curve (re-anchored), so the result is always complete.
 bool reference_curve(const StereoBuffer& reference, const std::string& name, SpectralTarget& out, std::string& error);
 
+// `curve` raised below 125 Hz to what `low_end` asks of this mix, and the mix's
+// deviations restated against it. Curve changes nothing.
+void set_low_end(MasterLowEnd low_end, SpectralTarget& curve, MasterDiagnosis& mix);
+
 }  // namespace sonora::analyze::master

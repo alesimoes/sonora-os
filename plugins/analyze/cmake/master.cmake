@@ -44,6 +44,8 @@ foreach(_case space rules_seed fake_seed fake_race wide work dense_apply)
   add_test(NAME analyze_master_search_bar_${_case} COMMAND test_analyze_master_search_bar ${_case})
   set_tests_properties(analyze_master_search_bar_${_case} PROPERTIES LABELS analyze)
 endforeach()
+# When the search ends, what it prunes, and the low end (a fake world, no audio).
+sonora_tonematch_test(master_search_stop test_master_search_stop.cpp)
 # The Master CPU table equals the processors' quality.json (master_cpu.h).
 sonora_tonematch_test(master_cpu test_master_cpu.cpp)
 target_compile_definitions(test_analyze_master_cpu PRIVATE NATIVE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../native")

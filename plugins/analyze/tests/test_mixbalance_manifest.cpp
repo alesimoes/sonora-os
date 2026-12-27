@@ -43,7 +43,8 @@ void roles_from_names() {
         {"BaixoL", "bass"},        {"Bass DI", "bass"},        {"BMB.dup1", "kick"},  {"Kick In", "kick"},
         {"Bass Drum", "kick"},     {"CX", "snare"},            {"CXVerb", "snare"},   {"Snare Top", "snare"},
         {"Guit R 2.dup1", "guitar"}, {"Lead Guitar", "guitar"}, {"Guitar Solo", "guitar"},
-        {"Teclado2.dup1.L", "keys"}, {"Piano", "keys"},        {"T1", "other"},       {"OVERS", "other"},
+        {"Teclado2.dup1.L", "keys"}, {"Piano", "keys"},        {"T1", "other"},       {"OVERS", "cymbals"},
+        {"Tom 1", "toms"},         {"OH L", "cymbals"},        {"Hi-Hat", "cymbals"}, {"Pratos", "cymbals"},
         {"Audio 3", "other"},      {"", "other"},
     };
     for (const auto& c : cases)

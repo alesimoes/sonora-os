@@ -55,4 +55,17 @@ bool reference_curve(const StereoBuffer& reference, const std::string& name, Spe
     return true;
 }
 
+void set_low_end(MasterLowEnd low_end, SpectralTarget& curve, MasterDiagnosis& mix) {
+    if (low_end == MasterLowEnd::Curve) return;
+    for (int b = 0; b < kThirdOctaveBands && kThirdOctaveHz[b] <= 125.0; ++b) {
+        if (!mix.band_valid[b]) continue;
+        // The extra weight tapers off above 80 Hz: it is the bottom, not the mud.
+        const double taper = kThirdOctaveHz[b] <= 80.0 ? 1.0 : kThirdOctaveHz[b] <= 100.0 ? 0.75 : 0.5;
+        double raise = std::fmin(kLowKeepMaxDb, std::fmax(0.0, mix.deviation_db[b]));
+        if (low_end == MasterLowEnd::More) raise += kLowMoreDb * taper;
+        curve.band_db[b] += raise;
+        mix.deviation_db[b] -= raise;
+    }
+}
+
 }  // namespace sonora::analyze::master

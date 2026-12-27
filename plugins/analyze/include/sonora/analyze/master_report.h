@@ -50,6 +50,9 @@ inline double turn_down_at(double target_lufs, double destination_lufs) noexcept
 struct MasterReport {
     LoudnessTarget target;
     CurveSource curve = CurveSource::Sonora;
+    // What the chain was asked to do with the low end. Optional in the JSON,
+    // written when it is not "curve".
+    MasterLowEnd low_end = MasterLowEnd::Curve;
     MasterDiagnosis before;
     MasterDiagnosis after;
     // Steps on the Master (StepTarget::Track = the strip the window serves);
@@ -142,6 +145,7 @@ inline bool master_report_to_json(const MasterReport& r, std::string& out, std::
     o.set("fix_in_mix_reason", json::Value::string(r.fix_in_mix_reason));
     o.set("evaluations", json::Value::integer(r.evaluations));
     o.set("stopped_at_budget", json::Value::boolean(r.stopped_at_budget));
+    if (r.low_end != MasterLowEnd::Curve) o.set("low_end", json::Value::string(master_low_end_name(r.low_end)));
     if (r.dense_mix) o.set("dense_mix", json::Value::boolean(true));
     if (!r.seed_used.empty()) o.set("seed", json::Value::string(r.seed_used));
     return json::write(o, out, error);
@@ -159,7 +163,8 @@ inline bool parse_master_report(std::string_view text, MasterReport& out, std::s
     std::string curve;
     MasterReport r;
     if (!tj::keys_ok(root, {"schema", "target", "curve", "before", "after", "proposal", "cost", "matched_ab_gain_db",
-                            "fix_in_mix", "fix_in_mix_reason", "evaluations", "stopped_at_budget", "dense_mix", "seed"},
+                            "fix_in_mix", "fix_in_mix_reason", "evaluations", "stopped_at_budget", "dense_mix", "seed",
+                            "low_end"},
                      keys, kDoc, error) ||
         !tj::read_int(root, "schema", schema, kDoc, error))
         return false;
@@ -167,6 +172,12 @@ inline bool parse_master_report(std::string_view text, MasterReport& out, std::s
     if ((root.find("dense_mix") && !tj::read_bool(root, "dense_mix", r.dense_mix, kDoc, error)) ||
         (root.find("seed") && !tj::read_string(root, "seed", r.seed_used, kDoc, error)))
         return false;
+    std::string low_end;
+    if (root.find("low_end") &&
+        (!tj::read_string(root, "low_end", low_end, kDoc, error) || !parse_master_low_end(low_end, r.low_end))) {
+        if (error.empty()) error = "master report: unknown low end '" + low_end + "'";
+        return false;
+    }
     if (schema != kMasterReportSchema) {
         error = "master report: schema " + std::to_string(schema) + " is not supported";
         return false;

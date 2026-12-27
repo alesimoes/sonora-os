@@ -58,7 +58,7 @@ struct MasterSearchRequest {
     LoudnessTarget target;
     SpectralTarget curve;
     MasterTolerances tolerances;
-    StereoBuffer excerpt;      // the loudest 30 s
+    StereoBuffer excerpt;      // the loudest 15 s
     // The quietest 10 s above -40 LUFS, rendered apart so the chain's gain
     // reduction on quiet material is measured on its own. Empty: none (a
     // song no longer than the excerpt). Additive to the PR-A contract (PR-B).
@@ -71,6 +71,8 @@ struct MasterSearchRequest {
     ChainProposal alt_seed;
     int budget = kMasterSearchBudget;
     std::uint64_t rng_seed = kMasterSearchSeed;
+    // The console's low shelf may lift, never cut (MasterLowEnd::Keep and More).
+    bool keep_low_end = false;
 };
 
 struct MasterSearchResult {

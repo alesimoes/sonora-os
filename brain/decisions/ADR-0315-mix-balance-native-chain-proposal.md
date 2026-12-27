@@ -262,3 +262,30 @@ tracks are multi-instrument: two or more heard tracks with at least one
 instrument role (bass, kick, snare, guitar, keys), or five or more heard
 tracks that are not vocals. Speech asked by name is still given, and a mix of
 voices may still be matched to it.
+
+## Amendment (2026-12-27): fader moves, and a target that is chosen
+
+The usability review of 2026-12-27 found that the window proposed EQ for what
+was a level fault, and that `auto` guessed a wrong genre.
+
+- **Levels.** The proposal carries an optional `levels` array (`track_id`,
+  `gain_db`, `reason`; `mix_balance_level.h`), at most 9 dB per track and 4 dB
+  against a provisional curve. `mb_levels` fits one gain per unit (the tracks of
+  one role on one bus; the lead and unnamed roles alone) so that the power sum
+  of the tracks takes the target's shape: ridge least squares on the ERB bands
+  of the reference, or the eight mix bands of a genre curve. Moves are in 0.5 dB,
+  none under 1.5 dB, and none at all unless they bring the mix 0.3 dB (RMS)
+  closer. The inserts are then searched on the rebalanced mix.
+- **What it cannot do.** Two instruments with the same spectrum are not told
+  apart, and an arrangement the reference does not have is read as a level.
+  The operator accepts or leaves each move.
+- **Applying.** An accepted move is a `SetMix` with only the gain changed, in the
+  same compound as the inserts. No region, take or clip gain is touched. Faders
+  are not Edit > Undo steps (ADR-0009 §3), so the window keeps what it moved and
+  offers "Put faders back"; a fader moved by hand since is left. A fader moved
+  between the analysis and Apply refuses the whole Apply.
+- **Target.** The window asks for a reference or a genre and never guesses.
+  `auto` stays on the command line; its report says the target was guessed, and
+  it moves no fader.
+- **Roles.** `toms` and `cymbals` are roles, read from track names.
+- Not measured on a real session: the fit was tuned on synthetic spectra.

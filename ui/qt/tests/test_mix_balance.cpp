@@ -124,6 +124,12 @@ struct Rig {
         return r;
     }
 
+    // A window opens without a target: the operator picks one.
+    void open() {
+        c->open();
+        CHECK(!c->view().value("enabled").toMap().value("analyse").toBool());
+        c->setGenre("rock");
+    }
     QString state() const { return c->view().value("state").toString(); }
     bool run_to_end() {
         for (int i = 0; i < 1000 && state() == "analysing"; ++i) c->pollNow();
@@ -135,7 +141,7 @@ struct Rig {
 
 void the_window_walks_from_analyse_to_a_result() {
     Rig r;
-    r.c->open();
+    r.open();
     CHECK(r.state() == "ready");
     CHECK(r.c->view().value("tracks").toList().size() == 2);
     r.c->analyse();
@@ -150,7 +156,7 @@ void the_window_walks_from_analyse_to_a_result() {
 
 void apply_all_is_one_undo_step_and_undo_restores_every_strip() {
     Rig r;
-    r.c->open();
+    r.open();
     r.c->analyse();
     r.run_to_end();
     CHECK(r.track_inserts() == 0 && r.master_inserts() == 0);
@@ -165,7 +171,7 @@ void apply_all_is_one_undo_step_and_undo_restores_every_strip() {
 
 void a_scope_writes_only_its_strips() {
     Rig r;
-    r.c->open();
+    r.open();
     r.c->analyse();
     r.run_to_end();
     r.c->setApplyScope("tracks");
@@ -175,7 +181,7 @@ void a_scope_writes_only_its_strips() {
 
 void an_edit_is_held_at_its_limit_and_is_what_apply_writes() {
     Rig r;
-    r.c->open();
+    r.open();
     r.c->analyse();
     r.run_to_end();
     const QString key = QStringLiteral("bus#0:bell2_gain");
@@ -199,7 +205,7 @@ void too_few_slots_refuses_and_changes_nothing() {
     Rig r;
     std::string why;
     for (int s = 0; s < 10; ++s) CHECK(r.inserts.add(0, s, 0, why));  // every slot of the track taken
-    r.c->open();
+    r.open();
     r.c->analyse();
     r.run_to_end();
     CHECK(r.state() == "not_enough_slots");
@@ -213,7 +219,7 @@ void too_few_slots_refuses_and_changes_nothing() {
 
 void a_missing_plugin_refuses_the_whole_apply() {
     Rig r(false);  // no eq in the catalog
-    r.c->open();
+    r.open();
     r.c->analyse();
     r.run_to_end();
     r.c->apply();
@@ -224,7 +230,7 @@ void a_missing_plugin_refuses_the_whole_apply() {
 
 void without_a_render_path_analyse_is_off_and_says_so() {
     Rig r(true, false);
-    r.c->open();
+    r.open();
     CHECK(r.state() == "no_render");
     CHECK(!r.c->view().value("enabled").toMap().value("analyse").toBool());
     r.c->analyse();
@@ -235,7 +241,7 @@ void without_a_render_path_analyse_is_off_and_says_so() {
 void a_failed_render_is_an_error_and_keeps_nothing() {
     Rig r;
     r.render_fails = true;
-    r.c->open();
+    r.open();
     r.c->analyse();
     CHECK(r.run_to_end());
     CHECK(r.state() == "error");
@@ -245,7 +251,7 @@ void a_failed_render_is_an_error_and_keeps_nothing() {
 
 void stop_then_the_window_keeps_nothing() {
     Rig r;
-    r.c->open();
+    r.open();
     r.c->analyse();
     r.c->stop();
     CHECK(r.run_to_end());
@@ -255,14 +261,44 @@ void stop_then_the_window_keeps_nothing() {
 
 void a_new_session_of_the_window_starts_fresh() {
     Rig r;
-    r.c->open();
+    r.open();
     r.c->toggleLeader(r.c->view().value("tracks").toList()[0].toMap().value("id").toString());
     r.c->analyse();
     r.run_to_end();
-    r.c->open();
+    r.open();
     CHECK(r.state() == "ready");
     CHECK(r.c->notice().isEmpty() && r.c->panelValues().isEmpty());
     CHECK(r.c->model().leader().empty());
+}
+
+float fader(const Rig& r, int track) {
+    const auto& snap = r.doc.snapshot();
+    const model::TrackMix* m = snap.mix.find(snap.edit->tracks[size_t(track)]->id);
+    return m ? m->gain_db : -999.0f;
+}
+
+void accepted_faders_move_and_go_back() {
+    Rig r;
+    const std::string a = std::to_string(r.doc.snapshot().edit->tracks[0]->id);
+    const std::string b = std::to_string(r.doc.snapshot().edit->tracks[1]->id);
+    r.outcome->report.proposal.levels = {{a, 3.0, "too quiet around 80 Hz against the reference"},
+                                         {b, -2.0, "too loud around 400 Hz against the reference"}};
+    const float a0 = fader(r, 0), b0 = fader(r, 1);
+    r.open();
+    r.c->analyse();
+    r.run_to_end();
+    CHECK(r.c->view().value("levels").toList().size() == 2);
+    r.c->acceptLevel(QString::fromStdString(b), false);
+    r.c->setApplyScope("levels");
+    r.c->apply();
+    CHECK(r.state() == "applied");
+    CHECK(fader(r, 0) == a0 + 3.0f && fader(r, 1) == b0);  // the one accepted
+    CHECK(r.track_inserts() == 0 && r.master_inserts() == 0);
+    CHECK(!r.c->view().value("insertsApplied").toBool());
+    CHECK(r.c->view().value("canRestoreFaders").toBool());
+    r.c->restoreFaders();
+    CHECK(fader(r, 0) == a0 && !r.c->view().value("canRestoreFaders").toBool());
+    CHECK(r.c->notice().contains("back where they were"));
 }
 
 // Visual children, so Repeater delegates and Flickable contents are reached.
@@ -291,6 +327,8 @@ void the_qml_shows_what_the_controller_says() {
     QMetaObject::invokeMethod(o, "show");
     QObject* status = find(o, "mixStatus");
     CHECK(status != nullptr);
+    if (status) CHECK(status->property("text").toString() == "Choose a reference file, or pick a genre.");
+    r.c->setGenre("rock");
     if (status) CHECK(status->property("text").toString() == "Ready. Analysis runs offline; no network.");
     CHECK(find(o, "mixProvisional") != nullptr && find(o, "mixAnalyse") != nullptr);
     r.c->analyse();
@@ -318,6 +356,7 @@ int main(int argc, char** argv) {
     a_failed_render_is_an_error_and_keeps_nothing();
     stop_then_the_window_keeps_nothing();
     a_new_session_of_the_window_starts_fresh();
+    accepted_faders_move_and_go_back();
     the_qml_shows_what_the_controller_says();
     if (failures == 0) std::printf("test_ui_mix_balance: all passed\n");
     return failures == 0 ? 0 : 1;

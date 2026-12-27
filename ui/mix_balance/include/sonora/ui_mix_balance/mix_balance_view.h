@@ -42,7 +42,8 @@ enum class State {
 
 const char* state_name(State s) noexcept;
 
-enum class Scope { All, Bus, Tracks };
+// Levels: the fader moves alone. All and Tracks carry them too.
+enum class Scope { All, Bus, Tracks, Levels };
 const char* scope_name(Scope s) noexcept;
 
 struct ScopeRow {
@@ -104,6 +105,16 @@ struct StepView {
     std::vector<CellSection> sections;
 };
 
+// One proposed fader move; the operator accepts or leaves each.
+struct LevelRowView {
+    std::string id;
+    std::string name;
+    std::string from, to;  // the fader now and after, "-6.0 dB"
+    std::string change;    // "+3.0 dB"
+    std::string reason;
+    bool accepted = true;
+};
+
 struct CardView {
     std::string key;    // "bus" or the track id
     std::string label;  // "Bus", "Track"
@@ -127,6 +138,7 @@ struct Enabled {
     bool open_insert_panel = false;
     bool close = false;
     bool loudest = false;
+    bool levels = false;  // accepting or leaving a fader move
     bool help = true;
 };
 
@@ -169,6 +181,7 @@ struct View {
     // proposal
     std::string proposal_title;  // "PROPOSAL" / "PROPOSAL  none"
     std::vector<LimitChipView> limits;
+    std::vector<LevelRowView> levels;
     std::vector<CardView> cards;
     int folded_more = 0;  // cards past the eighth start folded: "Show n more"
 

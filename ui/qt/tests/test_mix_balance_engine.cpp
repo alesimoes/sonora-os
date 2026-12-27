@@ -122,6 +122,7 @@ struct Rig {
     QString state() const { return c->view().value("state").toString(); }
     void analysed() {
         c->open();
+        c->setGenre("rock");  // a window opens without a target
         c->analyse();
         for (int i = 0; i < 1000 && state() == "analysing"; ++i) c->pollNow();
     }

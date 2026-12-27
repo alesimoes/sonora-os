@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "sonora/analyze/chain_proposal.h"
+#include "sonora/analyze/mix_balance_level.h"
 #include "sonora/analyze/mix_balance_target.h"
 
 namespace sonora::analyze {
@@ -42,13 +43,16 @@ struct TrackChain {
 struct MixBalanceProposal {
     std::string leader;            // the starred track, never cut for masking; empty = none
     std::vector<TrackChain> tracks;  // only tracks that receive something
+    // Fader moves, each accepted or left by the operator. The inserts were found
+    // with these moves in place.
+    std::vector<LevelMove> levels;
     ChainProposal bus;             // the mix bus's chain, before the master slots
     std::vector<FeatureResidual> residuals;
     std::vector<std::string> diff;  // one human line per change, the window's diff list
 
     // Mix already within tolerance: nothing to apply.
     bool empty() const {
-        if (!bus.steps.empty()) return false;
+        if (!bus.steps.empty() || !levels.empty()) return false;
         for (const auto& t : tracks)
             if (!t.chain.steps.empty()) return false;
         return true;
@@ -114,6 +118,7 @@ inline bool chain_within_limits(const ChainProposal& c, bool bus, const MixLimit
 // leader that receives no cut, consistent residuals of known families.
 inline bool mix_proposal_valid(const MixBalanceProposal& p, const MixLimits& lim, std::string& error) {
     using namespace mix_proposal_detail;
+    if (!level_moves_valid(p.levels, error)) return false;
     if (!proposal_valid(p.bus, mix_balance_plugins(), error) || !chain_within_limits(p.bus, true, lim, "bus", error))
         return false;
     for (std::size_t i = 0; i < p.tracks.size(); ++i) {
@@ -177,6 +182,7 @@ inline json::Value mix_balance_proposal_json(const MixBalanceProposal& p) {
     root.set("schema", Value::integer(kMixBalanceProposalSchema));
     root.set("leader", Value::string(p.leader));
     root.set("tracks", std::move(tracks));
+    if (!p.levels.empty()) root.set("levels", level_moves_json(p.levels));
     root.set("bus", std::move(bus_steps));
     root.set("residuals", std::move(residuals));
     root.set("diff", std::move(diff));
@@ -205,7 +211,7 @@ inline bool parse_mix_balance_proposal(const json::Value& root, const MixLimits&
     using namespace mix_proposal_detail;
     std::int64_t schema = 0;
     MixBalanceProposal p;
-    if (!tj::keys_ok(root, {"schema", "leader", "tracks", "bus", "residuals", "diff"},
+    if (!tj::keys_ok(root, {"schema", "leader", "tracks", "levels", "bus", "residuals", "diff"},
                      {"schema", "leader", "tracks", "bus", "residuals", "diff"}, kDoc, error) ||
         !tj::read_int(root, "schema", schema, kDoc, error) || !tj::read_string(root, "leader", p.leader, kDoc, error))
         return false;
@@ -220,6 +226,8 @@ inline bool parse_mix_balance_proposal(const json::Value& root, const MixLimits&
         error = "mix proposal: 'tracks', 'residuals' and 'diff' must be arrays";
         return false;
     }
+    // Optional: a proposal that moves no fader does not carry the key.
+    if (const json::Value* levels = root.find("levels"); levels && !parse_level_moves(*levels, p.levels, error)) return false;
     if (!read_steps(*root.find("bus"), p.bus, error)) return false;
     for (const auto& o : tracks->items()) {
         TrackChain t;

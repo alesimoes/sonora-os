@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The target and scope blocks of the Mix Balance window
-// (docs/design/mix-balance-window.md 2.2): Auto / genre / reference, the
+// (docs/design/mix-balance-window.md 2.2): reference / genre (chosen, never guessed), the
 // provisional-curve line, the track list with role chips and the leader
 // star, the region, Analyse, Stop and the status line. It draws the
 // controller's view and sends gestures back; what is enabled, and every
@@ -16,8 +16,8 @@ Column {
     property Item popupParent: null
     readonly property var v: mb.view
     readonly property var en: v.enabled
-    readonly property var words: ["auto", "rock", "pop", "acoustic", "electronic", "hip-hop", "jazz", "speech", "flat"]
-    readonly property var labels: ["Auto (nearest)", "Rock", "Pop", "Acoustic", "Electronic", "Hip-hop", "Jazz",
+    readonly property var words: ["rock", "pop", "acoustic", "electronic", "hip-hop", "jazz", "speech", "flat"]
+    readonly property var labels: ["Rock", "Pop", "Acoustic", "Electronic", "Hip-hop", "Jazz",
                                    "Speech", "Flat"]
     property bool asking: false
     spacing: Theme.space2

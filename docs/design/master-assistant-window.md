@@ -340,9 +340,9 @@ more than 6 dB off). Words always go with colour.
   automation). The whole-song figures are then shown as `whole song, for
   information` in the cost panel, and the verification is on the region. See
   section 9, Q1.
-- The search always uses an excerpt (default: the loudest 30 s by short-term
+- The search always uses an excerpt (default: the loudest 15 s by short-term
   LUFS plus the quietest 10 s above -40 LUFS). The excerpt is not shown as a
-  control; the cost panel says `Search: loudest 30 s + quiet 10 s`.
+  control; the cost panel says `Search: loudest 15 s + quiet 10 s`.
 
 ### 5.2 Analyse
 

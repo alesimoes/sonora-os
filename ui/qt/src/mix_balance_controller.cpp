@@ -126,7 +126,8 @@ Config MixBalanceController::make_config() const {
         if (t->kind != model::TrackKind::Audio || !heard_gain(snap, *t, gain_db)) continue;
         // The sub-bus it feeds: no cut is proposed between two tracks on one.
         const std::string bus = t->output == model::kMasterOutput ? std::string() : std::to_string(t->output);
-        c.tracks.push_back({std::to_string(t->id), t->name, gain_db, bus});
+        const model::TrackMix* tm = snap.mix.find(t->id);
+        c.tracks.push_back({std::to_string(t->id), t->name, gain_db, tm ? double(tm->gain_db) : 0.0, bus});
         c.session_length_s = std::max(c.session_length_s, length_of(*t, snap.settings.sample_rate));
     }
     // Each track's pre-fader render is the engine's offline bounce
@@ -135,6 +136,7 @@ Config MixBalanceController::make_config() const {
     c.render_available = static_cast<bool>(render_factory_);
     c.preview_available = false;
     c.loudest_start_s = -1.0;
+    c.start_target.clear();  // a reference or a genre is chosen, never guessed
     c.strips = [this](const std::string& k, StripSlots& s) { return strip_slots(k, s); };
     if (targets_.loaded) {
         c.table_provisional = targets_.provisional;
@@ -145,11 +147,12 @@ Config MixBalanceController::make_config() const {
 
 QString MixBalanceController::helpText() const {
     return QStringLiteral(
-        "Mix Balance measures your tracks and the mix bus offline and proposes equaliser and multiband "
-        "settings as ordinary inserts, placed after each strip's own chain. It moves the bus toward a genre "
-        "curve or toward your reference. It works inside hard limits that are shown on screen, and it never "
-        "goes past them. It does not change gain, pan, sends, reverb, the master chain or the loudness target. "
-        "Every value is a normal insert parameter you can edit. Apply is one undo step; Cancel writes nothing.");
+        "Mix Balance measures your tracks and the mix bus offline and proposes fader levels per track, each "
+        "yours to accept or leave, and equaliser and multiband settings as ordinary inserts, placed after each "
+        "strip's own chain. It moves the mix toward your reference, or toward the genre you pick. It works inside hard limits that are shown on screen, and it never "
+        "goes past them. It does not change takes, regions, clip gain, pan, sends, reverb, the master chain or the loudness target. "
+        "Every value is a normal insert parameter you can edit. Undo takes the inserts back in one step and "
+        "Put faders back the faders; Cancel writes nothing.");
 }
 
 void MixBalanceController::open() {
@@ -158,6 +161,7 @@ void MixBalanceController::open() {
     ++model_epoch_;
     session_length_ = model_->config().session_length_s;
     applied_track_ = applied_slot_ = -1;
+    moved_faders_.clear();
     notice_.clear();
     collapsed_.clear();
     refresh();
@@ -199,13 +203,16 @@ void MixBalanceController::setPairsAll(bool all) { model_->set_pairs_all(all); r
 
 void MixBalanceController::setApplyScope(const QString& scope) {
     model_->set_apply_scope(scope == QLatin1String("bus") ? Scope::Bus
-                            : scope == QLatin1String("tracks") ? Scope::Tracks : Scope::All);
+                            : scope == QLatin1String("tracks") ? Scope::Tracks
+                            : scope == QLatin1String("levels") ? Scope::Levels : Scope::All);
     refresh();
 }
 
 void MixBalanceController::analyse() {
     MixRequest req;
-    if (runner_ || renderer_ || !model_->make_request(req) || !render_factory_) return;
+    if (runner_ || renderer_) return;
+    model_->update_gains(make_config().tracks);
+    if (!model_->make_request(req) || !render_factory_) return;
     std::string why;
     std::unique_ptr<TrackRenderer> r = render_factory_(why);
     std::vector<std::string> ids;
@@ -302,19 +309,31 @@ void MixBalanceController::apply() {
     InsertResolver resolver(inserts_);
     model::Compound compound;
     std::string why;
+    SentApply sent_apply;
     const StripLookup lookup = [this](const std::string& k, StripSlots& s) { return strip_slots(k, s); };
-    if (!build_mix_apply(model_->proposal(), v.apply_scope, apply_label(model_->apply_target()), resolver, lookup,
+    if (scope_has_steps(model_->proposal(), v.apply_scope) &&
+        !build_mix_apply(model_->proposal(), v.apply_scope, apply_label(model_->apply_target()), resolver, lookup,
                          [this] { return inserts_.reserve_id(); }, compound, why)) {
         set_notice(why);
         return;
     }
+    if (!compound.ops.empty())
+        if (const auto* add = compound.ops.front().get_if<model::AddInsert>()) {
+            sent_apply.track = first_written_strip(*add);
+            sent_apply.slot = add->slot;
+        }
+    if (!append_level_ops(
+            model_->accepted_levels(),
+            [this](const std::string& id, std::string& name, double& db) { return model_->fader_read(id, name, db); },
+            [this](const std::string& id, model::TrackMix& m) { return strip_mix(id, m); }, compound,
+            sent_apply.faders, why)) {
+        set_notice(why);
+        return;
+    }
+    compound.label = apply_label(model_->apply_target());
     // "Applied" is the engine's word, not ours: a replica shows the edit at
     // once and takes it back if the engine refuses, so the window waits for
     // the answer and a refusal stays on it as a held notice.
-    SentApply sent_apply;
-    sent_apply.track = first_written_strip(compound);
-    const auto* first_add = compound.ops.front().get_if<model::AddInsert>();
-    sent_apply.slot = first_add != nullptr ? first_add->slot : -1;
     sent_apply.generation = inserts_.session_generation();
     sent_apply.proposal = proposal_id();
     applying_ = true;
@@ -352,8 +371,11 @@ void MixBalanceController::finish_apply(TimelineDocument::EditAck ack, const std
             set_notice(kUnsure);
             break;
         case Ack::Ok:
+            if (!sent.faders.empty()) moved_faders_ = sent.faders;
             if (!current) {
-                set_notice("The earlier Mix Balance was applied; its inserts are on the strips.");
+                set_notice(sent.faders.empty()
+                               ? "The earlier Mix Balance was applied; its inserts are on the strips."
+                               : "The earlier Mix Balance was applied, its fader moves included.");
                 break;
             }
             applied_track_ = sent.track;
@@ -365,12 +387,66 @@ void MixBalanceController::finish_apply(TimelineDocument::EditAck ack, const std
     refresh();
 }
 
-int MixBalanceController::first_written_strip(const model::Compound& compound) const {
-    const auto* add = compound.ops.front().get_if<model::AddInsert>();
-    if (add == nullptr) return -1;
-    if (add->track == model::kMasterOutput) return inserts_.strip_count() - 1;
+void MixBalanceController::acceptLevel(const QString& id, bool accept) {
+    model_->accept_level(id.toStdString(), accept);
+    refresh();
+}
+
+bool MixBalanceController::strip_mix(const std::string& id, model::TrackMix& out) const {
+    const model::Snapshot& snap = inserts_.snapshot();
+    for (const auto& t : snap.edit->tracks) {
+        if (std::to_string(t->id) != id) continue;
+        const model::TrackMix* tm = snap.mix.find(t->id);
+        if (tm) out = *tm;
+        return tm != nullptr;
+    }
+    return false;
+}
+
+void MixBalanceController::restoreFaders() {
+    if (applying_ || moved_faders_.empty()) return;
+    int kept = 0;
+    const model::Compound back = restore_fader_ops(
+        moved_faders_, [this](const std::string& id, model::TrackMix& m) { return strip_mix(id, m); }, kept);
+    if (back.ops.empty()) {
+        moved_faders_.clear();
+        set_notice("The faders were moved by hand since; none was changed.");
+        return;
+    }
+    std::string why;
+    applying_ = true;
+    const bool sent = inserts_.submit_acked(
+        model::Operation(back),
+        [self = QPointer<MixBalanceController>(this), generation = inserts_.session_generation(),
+         kept](TimelineDocument::EditAck ack, const std::string& message) {
+            if (!self) return;
+            self.data()->applying_ = false;
+            if (generation == self.data()->inserts_.session_generation()) self.data()->finish_restore(ack, message, kept);
+        },
+        why);
+    if (!sent) {
+        applying_ = false;
+        set_notice(why);
+    }
+}
+
+void MixBalanceController::finish_restore(TimelineDocument::EditAck ack, const std::string& message, int kept) {
+    if (ack != TimelineDocument::EditAck::Ok) {
+        set_notice(ack == TimelineDocument::EditAck::Refused
+                       ? "The engine refused to put the faders back: " + message
+                       : std::string("The connection to the engine was lost; look at the faders."));
+        return;
+    }
+    moved_faders_.clear();
+    set_notice(kept == 0 ? std::string("The faders are back where they were.")
+                         : "The faders are back where they were, except " + std::to_string(kept) +
+                               " you have moved since.");
+}
+
+int MixBalanceController::first_written_strip(const model::AddInsert& add) const {
+    if (add.track == model::kMasterOutput) return inserts_.strip_count() - 1;
     for (int i = 0; i < inserts_.track_count(); ++i)
-        if (inserts_.track_op_id(i) == add->track) return i;
+        if (inserts_.track_op_id(i) == add.track) return i;
     return -1;
 }
 
@@ -409,6 +485,9 @@ void MixBalanceController::paramReset(const QString& key) {
 void MixBalanceController::refresh() {
     const View v = model_->view();
     view_ = mix_balance_view_map(v);
+    view_["canRestoreFaders"] = !moved_faders_.empty() && !v.enabled.stop;
+    // Only faders were moved: there is no insert panel to open.
+    view_["insertsApplied"] = v.enabled.open_insert_panel && applied_track_ >= 0;
     if (probe_.valid()) {
         view_["status"] = QStringLiteral("Reading the file...");
         view_["held"] = false;

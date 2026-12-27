@@ -29,7 +29,7 @@ std::vector<std::string> words_of(const std::string& name) {
 bool starts(const std::string& w, const char* prefix) { return w.rfind(prefix, 0) == 0; }
 
 bool role_ok(const std::string& r) {
-    for (const char* k : {"vocal", "bass", "kick", "snare", "guitar", "keys", "other"})
+    for (const char* k : {"vocal", "bass", "kick", "snare", "toms", "cymbals", "guitar", "keys", "other"})
         if (r == k) return true;
     return false;
 }
@@ -75,6 +75,12 @@ std::string role_from_name(const std::string& name) {
                 if (starts(x, p)) return true;
         return false;
     };
+    auto exact = [&w](std::initializer_list<const char*> words) {
+        for (const std::string& x : w)
+            for (const char* p : words)
+                if (x == p) return true;
+        return false;
+    };
     for (std::size_t i = 0; i + 1 < w.size(); ++i)
         if (w[i] == "bass" && w[i + 1] == "drum") return "kick";
     if (any({"kick", "bumbo", "bmb", "bassdrum"}) ||
@@ -88,6 +94,9 @@ std::string role_from_name(const std::string& name) {
     if (any({"bass", "baixo"})) return "bass";
     if (any({"guit", "gtr", "violao"})) return "guitar";
     if (any({"key", "tecl", "piano", "synth", "organ", "orgao", "rhodes", "pad"})) return "keys";
+    if (any({"hihat", "overhead", "cymbal", "prato", "chimbal", "crash"}) || exact({"hat", "hats", "hh", "oh", "ohs", "overs", "ride", "splash", "china"}))
+        return "cymbals";
+    if (any({"surdo"}) || exact({"tom", "toms", "tom1", "tom2", "tom3", "tom4"})) return "toms";
     return "other";
 }
 

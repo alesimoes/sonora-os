@@ -5,7 +5,9 @@
 //
 // Measures the operator's tracks and their sum, compares the sum with a target
 // (our own provisional genre curve, or the operator's reference mix) and
-// proposes ordinary `eq` and `multiband` inserts per track and on the mix bus.
+// proposes fader moves per track, then ordinary `eq` and `multiband` inserts per
+// track and on the mix bus, found with those moves in place. `auto` guesses the
+// genre from the spectrum, says so, and moves no fader on the guess.
 // Settings come out, never audio (ADR-0011 §4.1). No network, no model; the
 // reference is read and closed, only its measures are kept. The manifest format
 // is in src/mix_balance/mb_manifest.h; the report's in mix_balance_report.h.
@@ -27,6 +29,7 @@
 #include "chain_renderer.h"
 #include "commands.h"
 #include "mb_extractor.h"
+#include "mb_levels.h"
 #include "mb_manifest.h"
 #include "mb_searcher.h"
 #include "mb_targets.h"
@@ -230,7 +233,7 @@ private:
 
 // What the report tells the operator when nothing is proposed or something is
 // unsaid by the numbers.
-std::string message_for(const MixSearchResult& r, const std::string& leader_note) {
+std::string message_for(const MixSearchResult& r, const std::vector<std::string>& notes) {
     std::string m;
     if (r.proposal.empty()) {
         bool within = true;
@@ -239,7 +242,8 @@ std::string message_for(const MixSearchResult& r, const std::string& leader_note
         m = within ? "mix already within tolerance" : "nothing to apply: no setting within the limits improves the mix";
     }
     if (r.stopped_at_budget) m += (m.empty() ? "" : "; ") + std::string("stopped at the time budget");
-    if (!leader_note.empty()) m += (m.empty() ? "" : "; ") + leader_note;
+    for (const std::string& n : notes)
+        if (!n.empty()) m += (m.empty() ? "" : "; ") + n;
     return m;
 }
 
@@ -276,12 +280,14 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
 
     MixSearchRequest req;
     MixBalanceReport report;
+    LevelGoal goal;
+    bool chosen = true;  // false: the target is a guess
     if (!o.reference.empty()) {
         MonoBuffer raw, ref48;
         if (!read_mono(o.reference, 0.0, kMaxReferenceSeconds, raw, error) || !tonematch::resample_mono(raw, kRate, ref48, error))
             return fail(error);
         const std::string name = fs::path(o.reference).filename().string();
-        if (!reference_target(ref48, name, req.target, error)) return fail(error);
+        if (!reference_target(ref48, name, req.target, error) || !level_goal_of_reference(ref48, goal, error)) return fail(error);
         report.target = "reference";
         report.target_provisional = false;  // the operator's own mix is data, not a placeholder
         report.reference = name;
@@ -299,28 +305,51 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
             return fail(error);
         report.target = mix_genre_name(req.target.curve.genre);
         report.target_provisional = table.provisional;
+        chosen = genre != MixGenre::Auto;
+        goal = level_goal_of_curve(req.target);
     }
 
     req.tracks = std::move(tracks);
     std::string note;
     req.leader = choose_leader(manifest, req.tracks, note);
     req.masking = mask_rule(manifest, req.leader);
+    std::string guess_note;
+    if (!chosen) guess_note = "target guessed from the spectrum: " + report.target + "; pick a reference or a genre";
+
+    // Faders first, then the inserts on the mix those faders make: an EQ found
+    // on the unbalanced mix would correct the same fault a second time.
+    std::vector<LevelMove> levels;
+    if (chosen) levels = propose_levels(manifest, req.tracks, req.leader, goal);
+    if (cancel.load()) return 130;
+    NativeMixFeatureExtractor extractor;
+    MixFeatures heard;
+    if (!levels.empty()) {
+        std::vector<MonoBuffer> as_heard;
+        for (const auto& t : req.tracks) as_heard.push_back(t.audio);
+        if (!extractor.extract(req.tracks, as_heard, sum_of(req.tracks), heard, error)) return fail(error);
+        apply_levels(levels, req.tracks);
+    }
     req.budget_seconds = quick_mode() ? kMixSearchBudgetSecondsQuick : kMixSearchBudgetSeconds;
 
     tonematch::NativeChainRenderer strip;
     ChainMixRenderer renderer(strip);
-    NativeMixFeatureExtractor extractor;
     NativeMixBalanceSearcher searcher;
     CommandProgress progress(cancel);
     MixSearchResult result;
     if (!searcher.search(req, renderer, extractor, progress, result, error)) return fail(error);
     if (result.cancelled || cancel.load()) return 130;
 
+    // "Before" is the mix the operator hears now, faders included.
+    if (!levels.empty()) {
+        result.before = heard;
+        result.proposal.levels = levels;
+    }
+
     report.region_start_s = o.have_region ? o.start_s : 0.0;
     report.region_end_s = report.region_start_s + region_s;
     report.evaluations = result.evaluations;
     report.stopped_at_budget = result.stopped_at_budget;
-    report.message = message_for(result, note);
+    report.message = message_for(result, {guess_note, note});
     report.before = result.before;
     report.after = result.after;
     report.proposal = result.proposal;

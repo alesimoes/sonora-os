@@ -367,6 +367,13 @@ ChainProposal prune_neutral(const ChainProposal& chain) {
     return out;
 }
 
+ChainProposal without_low_cut(const ChainProposal& chain) {
+    ChainProposal c = chain;
+    if (ProposalStep* con = find_step(c, "mastering"))
+        if (ProposalParam* low = find_param(*con, "low_gain")) low->value = std::max(0.0, low->value);
+    return c;
+}
+
 ChainProposal with_gain_delta(const ChainProposal& chain, double delta_db) {
     ChainProposal c = chain;
     c.residuals.clear();
