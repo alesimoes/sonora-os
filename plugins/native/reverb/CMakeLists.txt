@@ -3,7 +3,7 @@ add_library(sonora_native_reverb STATIC src/reverb.cpp src/reverb_response.cpp)
 target_include_directories(sonora_native_reverb PUBLIC include)
 target_link_libraries(sonora_native_reverb PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
-add_library(sonora_native_reverb_suite STATIC tests/suite.cpp)
+add_library(sonora_native_reverb_suite STATIC tests/suite.cpp tests/stereo_image.cpp)
 target_link_libraries(sonora_native_reverb_suite PUBLIC sonora_native_reverb sonora_dsp_measure)
 
 sonora_native_quality_test(reverb TIMING)
