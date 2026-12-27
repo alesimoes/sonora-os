@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "spring",
+  "presets": [
+    {"name": "Combo Tank", "group": "Guitar",
+     "params": {"tank": 1, "decay": 2.0, "low_cut": 150, "mix": 25}},
+    {"name": "Deep Drip", "group": "Guitar",
+     "params": {"tank": 1, "decay": 3.0, "low_cut": 220, "treble": 3, "mix": 40}},
+    {"name": "Lead Halo", "group": "Guitar",
+     "params": {"decay": 2.6, "predelay": 60, "low_cut": 250, "treble": -2, "mix": 22}},
+    {"name": "Snare Splash", "group": "Snare",
+     "params": {"decay": 1.5, "low_cut": 250, "treble": 2, "mix": 100}},
+    {"name": "Vocal Send", "group": "Vocals",
+     "params": {"decay": 2.0, "predelay": 40, "low_cut": 200, "bass": -3, "treble": -3, "mix": 100}},
+    {"name": "Dub Throw", "group": "Effects",
+     "params": {"decay": 4.2, "predelay": 20, "low_cut": 300, "bass": 3, "mix": 100, "width": 100}}
+  ]
+}
