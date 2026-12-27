@@ -270,18 +270,7 @@ bool EditController::clear(std::string& why) {
     // After the regions' members, which reserve ids in order; a lane edit
     // reserves none.
     std::vector<std::string> left_names;
-    if (automation_follows_edit_ && !shuffle) {
-        for (const int i : rows) {
-            if (active(track(i)) == nullptr) continue;   // its clips stay
-            std::vector<const AutomationLane*> left;
-            for (EditAutomation& f : follow_clear_ops(*track(i), e.a, e.b, &left)) {
-                members.push_back(std::move(f));
-            }
-            for (std::string& n : lane_labels(*track(i), left)) {
-                left_names.push_back(std::move(n));
-            }
-        }
-    }
+    if (automation_follows_edit_ && !shuffle) follow_clears(rows, e.a, e.b, members, left_names);
     if (members.empty()) {
         why = rows.size() == 1 ? "there is no region in the selection on " + track(e.first)->name
                            : "there is no region in the selection on any of its " +
@@ -398,9 +387,20 @@ bool EditController::nudge(int direction, std::string& why) {
         }
         return shift_range(to - sel_.start, "Nudge", why);
     }
-    const Region* r = sel_.region != kNoId ? find_region(snapshot(), sel_.region) : nullptr;
+    if (sel_.region == kNoId) {
+        // Only the cursor: it moves, and Play starts from it.
+        const Frames to = nudge_.target(sel_.insertion, direction, grid_, snapshot().settings);
+        if (to == sel_.insertion) {
+            why = "the insertion point is already at the session start";
+            return false;
+        }
+        sel_.insertion = sel_.start = sel_.end = to;
+        reveal(to);
+        return true;
+    }
+    const Region* r = find_region(snapshot(), sel_.region);
     if (r == nullptr) {
-        why = "select a region to nudge";
+        why = "the selected region is gone; select one to nudge";
         return false;
     }
     MoveRegion op;

@@ -10,6 +10,8 @@ endif()
 target_sources(sonora_ui_edit PRIVATE
   ${CMAKE_CURRENT_SOURCE_DIR}/include/sonora/ui_elastic/elastic_command.h
   ${CMAKE_CURRENT_SOURCE_DIR}/include/sonora/ui_elastic/warp_markers.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/include/sonora/ui_elastic/timing_proposals.h
+  ${CMAKE_CURRENT_SOURCE_DIR}/src/timing_proposals.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/elastic_command.cpp
   ${CMAKE_CURRENT_SOURCE_DIR}/src/warp_markers.cpp
 )
@@ -41,4 +43,7 @@ add_test(NAME ui_elastic COMMAND test_ui_elastic)
 add_executable(test_ui_elastic_markers tests/test_warp_markers.cpp)
 target_link_libraries(test_ui_elastic_markers PRIVATE sonora_ui_edit)
 add_test(NAME ui_elastic_markers COMMAND test_ui_elastic_markers)
-set_tests_properties(ui_elastic ui_elastic_markers PROPERTIES LABELS ui)
+add_executable(test_ui_elastic_proposals tests/test_timing_proposals.cpp)
+target_link_libraries(test_ui_elastic_proposals PRIVATE sonora_ui_edit)
+add_test(NAME ui_elastic_proposals COMMAND test_ui_elastic_proposals)
+set_tests_properties(ui_elastic ui_elastic_markers ui_elastic_proposals PROPERTIES LABELS ui)

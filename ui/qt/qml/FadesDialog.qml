@@ -26,6 +26,7 @@ Item {
                                    ["s_curve", "S-curve"]]
     readonly property var aligns: [["pre", "Pre"], ["centre", "Centre"], ["post", "Post"]]
     readonly property string title: kind === "crossfade" ? "Crossfade at the cut"
+                                  : kind === "fade_both" ? "Fade in and out"
                                   : kind === "fade_in" ? "Fade in" : "Fade out"
 
     function show(kind, shape, ms, align, existing) {

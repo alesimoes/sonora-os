@@ -2,7 +2,7 @@
 //
 // Elastic Audio (ADR-0136). The Warp panel is open over the snare region the
 // demo selects: "edit-elastic" with three warp markers from the editor's
-// marker model, "edit-elastic-quantize" on the Quantize page, and
+// marker model, "edit-elastic-quantize" on the Follow page, and
 // "edit-elastic-unavailable" as an engine built without the stretcher shows
 // it, the reason and nothing to press. The first two picture the panel as
 // on an engine announcing audio.elastic; the demo's fake engine does not,
@@ -127,8 +127,20 @@ const ShotRegistrar quantize_scene{[] {
             QVariantMap props = region_props(c, *r);
             props.insert(QStringLiteral("mode"), 2);
             props.insert(QStringLiteral("algorithm"), 1);
-            props.insert(QStringLiteral("grid"), 2);
+            props.insert(QStringLiteral("references"), QStringList{QStringLiteral("Kick")});
             props.insert(QStringLiteral("strength"), 75);
+            const auto move = [](const char* at, const char* offset, bool doubled) {
+                return QVariantMap{{QStringLiteral("at"), QString::fromLatin1(at)},
+                                   {QStringLiteral("offset"), QString::fromLatin1(offset)},
+                                   {QStringLiteral("accepted"), !doubled},
+                                   {QStringLiteral("doubled"), doubled}};
+            };
+            props.insert(QStringLiteral("proposals"),
+                         QVariantList{move("0.512 s", "18.4 ms earlier", false),
+                                      move("1.984 s", "14.0 ms later", false),
+                                      move("2.046 s", "31.5 ms earlier", true)});
+            props.insert(QStringLiteral("summary"),
+                         QStringLiteral("3 off, 9 on time, 1 with nothing to follow"));
             open_panel(c, props);
         });
     };

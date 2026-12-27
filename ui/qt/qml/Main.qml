@@ -1587,6 +1587,7 @@ Rectangle {
     NewGroupDialog { id: newGroupDialog; shell: root.shell; session: root.session }
     EditGroupDialog { id: editGroupDialog; objectName: "editGroupDialogHost"; shell: root.shell; session: root.session }
     TempoPanel { id: tempoPanel; shell: root.shell }
+    WarpPanelHost { id: warpHost; shell: root.shell; session: root.session }
     SessionKeyPanel { id: sessionKeyPanel; shell: root.shell }
 
     // --- Rename Track, Rename Region -----------------------------------------------
@@ -2315,6 +2316,7 @@ Rectangle {
         function onAutomationDipRequested(db, inMs, outMs, lane, tracks) {
             dipDialog.show(db, inMs, outMs, lane, tracks)
         }
+        function onWarpRequested() { warpHost.show() }
         function onTempoRequested(current) { tempoPanel.show(current) }
         function onSessionKeyRequested(current) { sessionKeyPanel.show(current) }
         function onMarkerRequested(name, what, range) { markerPanel.show(name, what, range) }

@@ -328,6 +328,12 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Ungroup frees the selected clip's group. Loop repeats the selected
         // clip or group the number of times in the argument (the last count
         // without one); Unloop removes the repeats.
+        {"clip.toggle_mute", CommandTarget::None, "Mute or unmute the selected clips"},
+        // Opens the panel only: its Apply is tempo.edit's "elastic" words, on
+        // the moves the operator accepted there.
+        {"clip.warp", CommandTarget::None,
+         "Open the Warp panel on the selected clip: ratio, warp markers, or follow another track",
+         false, CommandDomain::Interface},
         {"clip.group", CommandTarget::None, "Group the clips in the selected range"},
         {"clip.ungroup", CommandTarget::None, "Ungroup the selected clip's group"},
         {"clip.loop", CommandTarget::None,
@@ -435,6 +441,9 @@ inline const std::vector<CommandSpec>& command_catalog() {
          false, CommandDomain::Interface},
         {"zoom.fit_selection", CommandTarget::None, "Fit the selection in the window",
          false, CommandDomain::Interface},
+        {"zoom.preset", CommandTarget::None,
+         "Go to a zoom preset (argument: 1 to 5; \"2 store\" keeps the zoom shown as preset 2)",
+         true, CommandDomain::Interface},
 
         // --- nudge ---
         {"nudge.forward", CommandTarget::None, "Nudge forward by the nudge value"},
@@ -510,6 +519,10 @@ inline const std::vector<CommandSpec>& command_catalog() {
          "Trim the region start to the insertion point"},
         {"edit.trim_end_to_insertion", CommandTarget::None,
          "Trim the region end to the insertion point"},
+        {"edit.trim_to_selection", CommandTarget::None,
+         "Trim the clips under the selected range to it, removing what is outside"},
+        {"edit.insert_silence", CommandTarget::None,
+         "Silence the selected range; in Shuffle, open it as silence"},
         {"edit.separate_at_selection", CommandTarget::None,
          "Separate the region at the selection"},
         {"edit.heal_separation", CommandTarget::None, "Heal a separation"},
@@ -557,6 +570,17 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"edit.cursor_prev_clip_boundary", CommandTarget::None,
          "Move the edit cursor to the previous clip start or end", false,
          CommandDomain::Interface},
+        {"edit.extend_next_clip_boundary", CommandTarget::None,
+         "Extend the selection to the next clip start or end", false, CommandDomain::Interface},
+        {"edit.extend_prev_clip_boundary", CommandTarget::None,
+         "Extend the selection back to the previous clip start or end", false,
+         CommandDomain::Interface},
+        {"edit.extend_to_start", CommandTarget::None,
+         "Extend the selection back to the session start", false, CommandDomain::Interface},
+        {"edit.extend_to_end", CommandTarget::None, "Extend the selection to the session end",
+         false, CommandDomain::Interface},
+        {"edit.toggle_snap", CommandTarget::None,
+         "Snap drags to the grid outside Grid mode as well", false, CommandDomain::Interface},
 
         // --- take lanes and comping (ADR-0031, ADR-0049) ---
         // Showing the lanes is how the operator looks at a track, so it is the

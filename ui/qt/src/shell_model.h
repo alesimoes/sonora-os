@@ -247,6 +247,8 @@ public:
     // the last tick's reading is up to a tick and a period behind. False when
     // the engine is not alive or the read is stale; `out` then says nothing.
     bool readTransport(TransportSnapshot& out);
+    // The varispeed ratio last sent, by a key, the field or half speed.
+    double varispeed() const { return varispeed_; }
 
     // The insert slots' view of the engine (ADR-0012 §8), each a C++ call
     // from the tick: a new plugin catalog when one arrives; a PluginFault,
@@ -550,6 +552,7 @@ signals:
     // Ctrl, Alt or Shift pressed or let go (ADR-0368): a drag in the hand
     // follows the keys even while the pointer is still.
     void keyModifiersChanged(bool ctrl, bool alt, bool shift);
+    void varispeedChanged();
     // The engine's SessionFolder (ADR-0018 §4): where the open session's
     // takes are written, an absolute path; `untitled`: kFolderUntitled.
     void sessionFolder(const QString& path, bool untitled);
@@ -580,6 +583,7 @@ protected:
 
 private:
     void report(const RouteResult& r);
+    void followVarispeed(const std::string& argument);
     // A latency.* command, its refusal held in the window.
     void latencyCommand(const char* command, const QString& argument);
     void holdLatencyRefusal(const QString& why);
@@ -664,6 +668,8 @@ private:
     // As at the tty: long enough to read, short enough not to be furniture.
     int64_t status_hold_ns_ = 2'500'000'000;
     QStringList notices_;
+    QString held_now_;   // the notice added since the last report()
+    double varispeed_ = 1.0;
     QString open_notice_;
     QString fatal_;
     QString take_failed_;

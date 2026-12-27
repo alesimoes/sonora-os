@@ -19,6 +19,16 @@
       "comment": "Avid's own guide disagrees with itself: the Transport keypad table calls keypad 3 Record Enable, the Recording table lists it under Start record. This profile assumes Transport keypad mode, so it follows the first: the transport goes record-ready, Record blinks, and Play starts the take (ADR-0009 update of 2026-11-01). Command+Space and F12 are the Recording table's Start record, a take at once."
     },
     "numpad_4": "transport.toggle_loop",
+    "numpad_5": {
+      "command": "transport.toggle_loop_record",
+      "verified": false,
+      "comment": "Keypad 5, Loop Record in Transport keypad mode. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "numpad_6": {
+      "command": "transport.toggle_quick_punch",
+      "verified": false,
+      "comment": "Keypad 6, QuickPunch in Transport keypad mode. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
     "ctrl+shift+l": "transport.toggle_loop",
     "alt+k": {
       "command": "transport.toggle_input_only",
@@ -66,6 +76,10 @@
     "f2": "edit.mode.slip",
     "f3": "edit.mode.spot",
     "f4": "edit.mode.grid",
+    "shift+f4": {
+      "command": "edit.toggle_snap",
+      "comment": "Snap to Grid while in another mode, Shift+F4."
+    },
     "grave": "edit.mode.next",
 
     "f5": "tool.zoom",
@@ -111,6 +125,71 @@
       "focus": "commands",
       "comment": "Commands Keyboard Focus (Avid, Shortcuts Guide ch. 3). The focus-free form, Mac Control+E / Windows Start+E, needs a modifier this schema cannot spell."
     },
+    "1": {
+      "command": "zoom.preset",
+      "argument": "1",
+      "focus": "commands",
+      "verified": false,
+      "comment": "Zoom preset 1, with Commands Keyboard Focus. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "2": {
+      "command": "zoom.preset",
+      "argument": "2",
+      "focus": "commands",
+      "verified": false,
+      "comment": "Zoom preset 2, with Commands Keyboard Focus. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "3": {
+      "command": "zoom.preset",
+      "argument": "3",
+      "focus": "commands",
+      "verified": false,
+      "comment": "Zoom preset 3, with Commands Keyboard Focus. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "4": {
+      "command": "zoom.preset",
+      "argument": "4",
+      "focus": "commands",
+      "verified": false,
+      "comment": "Zoom preset 4, with Commands Keyboard Focus. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "5": {
+      "command": "zoom.preset",
+      "argument": "5",
+      "focus": "commands",
+      "verified": false,
+      "comment": "Zoom preset 5, with Commands Keyboard Focus. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+shift+f1": {
+      "command": "zoom.preset",
+      "argument": "1 store",
+      "origin": "sonora",
+      "comment": "Ours: keep the zoom shown now as preset 1."
+    },
+    "ctrl+shift+f2": {
+      "command": "zoom.preset",
+      "argument": "2 store",
+      "origin": "sonora",
+      "comment": "Ours: keep the zoom shown now as preset 2."
+    },
+    "ctrl+shift+f3": {
+      "command": "zoom.preset",
+      "argument": "3 store",
+      "origin": "sonora",
+      "comment": "Ours: keep the zoom shown now as preset 3."
+    },
+    "ctrl+shift+f4": {
+      "command": "zoom.preset",
+      "argument": "4 store",
+      "origin": "sonora",
+      "comment": "Ours: keep the zoom shown now as preset 4."
+    },
+    "ctrl+shift+f5": {
+      "command": "zoom.preset",
+      "argument": "5 store",
+      "origin": "sonora",
+      "comment": "Ours: keep the zoom shown now as preset 5."
+    },
     "alt+f": "zoom.fit_selection",
     "alt+a": "zoom.fit_session",
 
@@ -135,6 +214,38 @@
       "command": "edit.cursor_prev_clip_boundary",
       "verified": false,
       "comment": "Ctrl+Tab: move the edit cursor to the previous clip start or end. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "shift+tab": {
+      "command": "edit.extend_next_clip_boundary",
+      "verified": false,
+      "comment": "Shift+Tab: extend the selection to the next clip start or end. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+shift+tab": {
+      "command": "edit.extend_prev_clip_boundary",
+      "verified": false,
+      "comment": "Ctrl+Shift+Tab: extend the selection back to the previous clip start or end. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "shift+return": {
+      "command": "edit.extend_to_start",
+      "verified": false,
+      "comment": "Shift+Return: extend the selection back to the session start. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "alt+shift+return": {
+      "command": "edit.extend_to_end",
+      "verified": false,
+      "comment": "Option+Shift+Return: extend the selection to the session end. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+t": {
+      "command": "edit.trim_to_selection",
+      "comment": "Trim Clip to Selection, Command+T. Refused in Shuffle."
+    },
+    "ctrl+shift+e": {
+      "command": "edit.insert_silence",
+      "comment": "Insert Silence, Command+Shift+E."
+    },
+    "ctrl+m": {
+      "command": "clip.toggle_mute",
+      "comment": "Mute/Unmute Clip, Command+M."
     },
     "ctrl+s": "app.save",
     "ctrl+shift+s": {
@@ -483,14 +594,14 @@
       "comment": "Nudge the selected clip's gain down 1 dB (Clip Gain)."
     },
     "ctrl+alt+g": {
+      "command": "clip.group",
+      "verified": false,
+      "comment": "Group Clips, Command+Option+G (ADR-0052). Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
+    },
+    "ctrl+alt+j": {
       "command": "clip.gain",
       "origin": "sonora",
       "comment": "Clip Gain: opens the dialog to type the selected clip's gain in dB."
-    },
-    "ctrl+alt+j": {
-      "command": "clip.group",
-      "origin": "sonora",
-      "comment": "Group the clips in the selected range (ADR-0052). Pro Tools' Group Clips is Command+Option+G, which Clip Gain holds here, so this chord is ours."
     },
     "ctrl+alt+shift+g": {
       "command": "clip.ungroup",

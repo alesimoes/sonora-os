@@ -13,6 +13,19 @@ Under the Pro Tools key map (`keymaps/protools.json`).
 | F | fade the selection |
 | D | fade to start: from the insertion point back to the region start |
 | G | fade to end: from the insertion point to the region end |
+| Tab / Ctrl+Tab | cursor to the next / previous clip start or end |
+| Shift+Tab / Ctrl+Shift+Tab | extend the selection to it |
+| Shift+Enter / Alt+Shift+Enter | extend the selection to the session start / end |
+| Ctrl+M | mute or unmute the selected clips |
+| Ctrl+T | trim the clips to the selected range |
+| Ctrl+Shift+E | insert silence over the range (Shuffle: open it) |
+| Shift+F4 | snap to the grid in every mode; the toolbar's GRID reads SNAP |
+| Ctrl+Alt+G / Ctrl+Alt+J | Group Clips / Clip Gain |
+| Keypad 1, 2 | back / forward one bar |
+| Keypad 5, 6 | Loop Record, QuickPunch |
+| Alt+Enter | go to the end of the last clip |
+| Shift+Space | play at half speed; the speed is back when it stops |
+| 1 to 5 (Keyboard Focus) | zoom presets; Ctrl+Shift+F1 to F5 store them |
 
 F, D and G work with **Commands Keyboard Focus**, which you turn on and off
 with Ctrl+Alt+1. Without it they do nothing and the status line says so.
@@ -29,6 +42,11 @@ with Ctrl+Alt+1. Without it they do nothing and the status line says so.
   line tells you.
 - **Fades dialog**: shape (Linear, Equal power, S-curve), length in ms, and for
   a crossfade the alignment (Pre, Centre, Post). Remove takes the fade away.
+  With whole clips selected, one or several, it fades each in and out.
+- **Cut, Paste, Duplicate and Repeat** do not carry automation; when there is
+  some, the message says so. Cut clears it with the clips, as Clear does, when
+  Automation Follows Edit is on.
+- **Nudge** with nothing selected moves the cursor.
 - D and G need the insertion point inside a region.
 
 ## Selecting and reaching
@@ -46,7 +64,25 @@ with Ctrl+Alt+1. Without it they do nothing and the status line says so.
   click to zoom in, Alt-click to zoom out.
 - **Right-click a clip** for its menu: clipboard, Separate, Fades, Clip Gain,
   Group, Loop, Consolidate, Rename, Colour and Pitch.
+- **Pointer**: with the Smart Tool it shows what a press would do: select,
+  trim, fade or move.
+- **Markers**: drag one on the Markers ruler to move it, click to recall it.
 - The Scrubber is not in this build; F9 says so.
+
+## Warp and Follow
+
+Right-click a clip, **Warp and Follow…**. It needs an engine with Elastic Audio.
+
+- **Follow** compares the clip's hits with another track's, or with the grid.
+  Choose the track that was played right, what counts as on time and how far to
+  move, then **Find hits**. Every hit that is off is listed with its distance.
+  Click a line to leave that hit as played. Hits on time never move, and
+  neither does the clip's end.
+- Two hits on the same reference hit are marked **doubled hit** and start
+  unticked: listen before you tick one.
+- **Markers** warps by hand: put the cursor on a hit, Add at cursor, then move
+  it in milliseconds. **Ratio** stretches the whole clip.
+- Apply renders a new file. The take is kept, and one Undo goes back.
 
 ## Groups: Ctrl+Shift
 

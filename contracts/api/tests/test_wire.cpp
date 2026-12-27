@@ -751,6 +751,8 @@ void domains() {
                                id == "marker.recall" ||
                                id == "edit.cursor_next_clip_boundary" ||
                                id == "edit.cursor_prev_clip_boundary" ||
+                               id.rfind("edit.extend_", 0) == 0 || id == "edit.toggle_snap" ||
+                               id == "clip.warp" ||
                                id.rfind("slot.", 0) == 0;
         if (interface != (spec.domain == CommandDomain::Interface)) {
             std::fprintf(stderr, "FAIL %s is in the wrong domain\n", spec.id);

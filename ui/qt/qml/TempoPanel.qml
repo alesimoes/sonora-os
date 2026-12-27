@@ -85,7 +85,8 @@ Item {
                 wrapMode: Text.Wrap
                 text: "96 sets the tempo here.  120>90 ramps over the selection.  x2 doubles " +
                       "it over the selection.  3/4 starts a 3/4 bar.  remove deletes the " +
-                      "change nearest the cursor."
+                      "change nearest the cursor.  groove moves clips to a groove, " +
+                      "detect reads the tempo from a clip."
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }

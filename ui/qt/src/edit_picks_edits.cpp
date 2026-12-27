@@ -143,7 +143,10 @@ bool EditController::duplicate_picks(std::string& why) {
             set.push_back(placed[k]);
         }
     }
+    const std::vector<std::string> lanes = lanes_under_selection();
     if (!submit_compound(std::move(members), "Duplicate", "duplicated", why)) return false;
+    follow_notice_.clear();
+    note_not_carried("Duplicate", lanes);
     set_picks(set, primary, top);
     return true;
 }

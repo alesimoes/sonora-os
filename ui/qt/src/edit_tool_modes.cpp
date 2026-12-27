@@ -231,6 +231,18 @@ bool EditController::release_tool_mode(const Drag& d, std::string& why) {
     return true;
 }
 
+bool EditController::can_stretch(std::string& why) const {
+#ifdef SONORA_UI_ELASTIC
+    ElasticDeps deps;
+    deps.send = stretch_sender_;
+    deps.capabilities = stretch_caps_ ? stretch_caps_() : nullptr;
+    return elastic_available(deps, why);
+#else
+    why = "this build has no Elastic Audio";
+    return false;
+#endif
+}
+
 bool EditController::release_stretch(const Drag& d, std::string& why) {
     const Region* r = find_region(snapshot(), d.region);
     if (r == nullptr) return true;

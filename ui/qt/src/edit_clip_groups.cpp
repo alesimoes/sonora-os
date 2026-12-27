@@ -42,7 +42,47 @@ std::string sample_edit_text(const std::string& verb, Id region, Frames from, Fr
 
 }  // namespace
 
+// The clips picked with Shift or Ctrl. They must follow one another on one
+// track: a group moves whole, and would overwrite a clip left out between two.
+bool EditController::group_picks(std::string& why) {
+    const std::vector<Id> picks = live_picks(sel_);
+    const TrackEdit* t = nullptr;
+    const Region* first = find_region(snapshot(), picks.front(), &t);
+    const Playlist* p = active_playlist(t);
+    Frames from = first->position, to = first->end();
+    SetClipGroup op;
+    op.playlist = p->id;
+    for (const Id id : picks) {
+        const TrackEdit* on = nullptr;
+        const Region* r = find_region(snapshot(), id, &on);
+        if (on != t) {
+            why = "a clip group is on one track; clips are picked on " + t->name + " and " +
+                  on->name + ". Nothing was grouped.";
+            return false;
+        }
+        from = std::min(from, r->position);
+        to = std::max(to, r->end());
+    }
+    for (const Region& r : p->regions) {
+        if (r.position >= to || r.end() <= from) continue;
+        if (r.clip_group != 0) {
+            why = quoted(r) + " is already in a clip group; ungroup it first. Nothing was grouped.";
+            return false;
+        }
+        if (std::find(picks.begin(), picks.end(), r.id) == picks.end()) {
+            why = quoted(r) + " lies between the picked clips; pick it too. Nothing was grouped.";
+            return false;
+        }
+        op.members.push_back({r.id, 0});
+    }
+    op.group = op.members.front().region;
+    if (!submit(op, why)) return false;
+    select_region(op.group);
+    return true;
+}
+
 bool EditController::group_clips(std::string& why) {
+    if (many_picked()) return group_picks(why);
     if (sel_.track < 0 || !sel_.has_range()) {
         why = "drag the Selector across the clips to group, then group them; nothing was grouped";
         return false;

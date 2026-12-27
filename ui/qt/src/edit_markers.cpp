@@ -68,6 +68,16 @@ bool EditController::remove_marker(Id marker, std::string& why) {
     return submit(RemoveMarker{marker}, why);
 }
 
+bool EditController::drag_marker(Id marker, double x, std::string& why) {
+    const Marker* m = find_marker(markers(), marker);
+    if (m == nullptr) {
+        why = "that marker is no longer in the session";
+        return false;
+    }
+    const Frames to = std::max<Frames>(0, snapped(view_.frame_at(x)));
+    return to == m->position || submit(MoveMarker{marker, to}, why);
+}
+
 bool EditController::recall_marker(Id marker, std::string& why) {
     const Marker* m = find_marker(markers(), marker);
     if (m == nullptr) {

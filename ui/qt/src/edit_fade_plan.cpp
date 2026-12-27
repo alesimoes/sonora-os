@@ -148,6 +148,7 @@ bool EditController::collect_fade_targets(std::vector<TrackFadeTarget>& out,
     out.clear();
     std::vector<int> tracks;
     if (!fade_tracks(tracks, why)) return false;
+    if (sel_.region != kNoId) return collect_clip_fades(out, why);
     if (!sel_.has_range()) {
         why = kAskRange;
         return false;
@@ -314,6 +315,7 @@ bool EditController::plan_fade_target(const TrackFadeTarget& tt, Frames length, 
                                       const FadeShape* shape, FadePlan& plan,
                                       std::string& why) const {
     const FadeTarget& f = tt.target;
+    if (f.kind == FadeTarget::Kind::Both) return plan_clip_fades(f.left, length, shape, plan, why);
     if (f.kind == FadeTarget::Kind::Crossfade) return plan_crossfade(tt, length, align, shape, plan, why);
     const bool in = f.kind == FadeTarget::Kind::FadeIn;
     plan.from = in ? f.edge : f.edge - length;
@@ -323,12 +325,23 @@ bool EditController::plan_fade_target(const TrackFadeTarget& tt, Frames length, 
 
 bool EditController::submit_fade_plan(FadePlan& plan, std::size_t targets, std::string& why) {
     if (!plan.members.empty()) {
+        const bool fades = plan.clips || targets > 1;
         const bool ok = plan.members.size() == 1
                             ? submit(to_operation(plan.members.front()), why)
                             : submit_compound(std::move(plan.members),
-                                              targets > 1 ? "Fades" : "Crossfade",
-                                              targets > 1 ? "faded" : "crossfaded", why);
+                                              fades ? "Fades" : "Crossfade",
+                                              fades ? "faded" : "crossfaded", why);
         if (!ok) return false;
+    }
+    if (plan.clips) {
+        why.clear();
+        if (plan.shortened > 0) {
+            why = std::to_string(plan.shortened) +
+                  (plan.shortened == 1 ? " clip is too short for that length; its fades were "
+                                       : " clips are too short for that length; their fades were ") +
+                  "shortened to fit";
+        }
+        return true;
     }
     if (targets > 0) {
         sel_.region = kNoId;

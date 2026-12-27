@@ -658,6 +658,11 @@
       "tool": "clip.loop"
     },
     {
+      "id": "clip.toggle_mute",
+      "source": "command",
+      "tool": "clip.toggle_mute"
+    },
+    {
       "id": "clip.ungroup",
       "source": "command",
       "tool": "clip.ungroup"
@@ -666,6 +671,11 @@
       "id": "clip.unloop",
       "source": "command",
       "tool": "clip.unloop"
+    },
+    {
+      "id": "clip.warp",
+      "source": "command",
+      "tool": "ui.command"
     },
     {
       "id": "comp.copy_to_main",
@@ -753,6 +763,26 @@
       "tool": "edit.duplicate"
     },
     {
+      "id": "edit.extend_next_clip_boundary",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
+      "id": "edit.extend_prev_clip_boundary",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
+      "id": "edit.extend_to_end",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
+      "id": "edit.extend_to_start",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
       "id": "edit.fade_selection",
       "source": "command",
       "tool": "edit.fade_selection"
@@ -781,6 +811,11 @@
       "id": "edit.heal_separation",
       "source": "command",
       "tool": "edit.heal_separation"
+    },
+    {
+      "id": "edit.insert_silence",
+      "source": "command",
+      "tool": "edit.insert_silence"
     },
     {
       "id": "edit.insert_time",
@@ -868,6 +903,11 @@
       "tool": "sync.tracks"
     },
     {
+      "id": "edit.toggle_snap",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
       "id": "edit.trim_end_to_insertion",
       "source": "command",
       "tool": "edit.trim_end_to_insertion"
@@ -876,6 +916,11 @@
       "id": "edit.trim_start_to_insertion",
       "source": "command",
       "tool": "edit.trim_start_to_insertion"
+    },
+    {
+      "id": "edit.trim_to_selection",
+      "source": "command",
+      "tool": "edit.trim_to_selection"
     },
     {
       "id": "edit.undo",
@@ -1897,6 +1942,11 @@
     },
     {
       "id": "zoom.out",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
+      "id": "zoom.preset",
       "source": "command",
       "tool": "ui.command"
     },

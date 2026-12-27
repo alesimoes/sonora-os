@@ -362,9 +362,14 @@ Item {
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 // The Pencil at sample zoom draws samples: a precise cross,
                 // where the overview's arrow would hide the point it writes.
+                // Else what a press would do there: trim, fade, move, select.
+                property int hoverShape: Qt.ArrowCursor
+                readonly property string toolInHand: edit.session.tool
+                onToolInHandChanged: if (containsMouse) hoverShape = edit.session.cursorAt(mouseX, mouseY)
+                hoverEnabled: true
                 cursorShape: edit.session.tool === "Zoomer" ||
                              (edit.session.tool === "Pencil" && edit.session.sampleView)
-                             ? Qt.CrossCursor : Qt.ArrowCursor
+                             ? Qt.CrossCursor : hoverShape
                 onPressed: (m) => {
                     pressX = m.x
                     if (m.button === Qt.RightButton) {
@@ -389,6 +394,7 @@ Item {
                     edit.session.press(m.x, m.y)
                 }
                 onPositionChanged: (m) => {
+                    if (!pressed) hoverShape = edit.session.cursorAt(m.x, m.y)
                     if (!pressed || pressedButtons !== Qt.LeftButton) return
                     edit.session.setPointerModifiers((m.modifiers & Qt.ControlModifier) !== 0,
                                                      (m.modifiers & Qt.AltModifier) !== 0,

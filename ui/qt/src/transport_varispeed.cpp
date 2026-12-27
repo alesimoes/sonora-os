@@ -27,8 +27,18 @@ QString ratio_text(double percent) {
 
 void TransportVarispeed::setShell(ShellModel* shell) {
     if (shell_ == shell) return;
+    if (shell_) disconnect(shell_, nullptr, this, nullptr);
     shell_ = shell;
     if (shell_) {
+        // A key, or Play at half speed, changes it too: the field shows what runs.
+        const auto follow = [this, shell]() {
+            const double percent = std::round(shell->varispeed() * 1e6) / 1e4;
+            if (percent == percent_) return;
+            percent_ = percent;
+            emit changed();
+        };
+        connect(shell, &ShellModel::varispeedChanged, this, follow);
+        follow();
         send_ = [shell](const QString& ratio) {
             shell->invokeWith(QString::fromLatin1(api::kVarispeedCommand), -1, ratio);
             return true;

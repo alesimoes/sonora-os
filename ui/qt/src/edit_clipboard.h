@@ -59,6 +59,9 @@ struct Clipboard {
     // Copied from picked clips, not a range: a paste overwrites only what
     // lies under each clip, never the gaps between them.
     bool sparse = false;
+    // The lanes, as a notice names them, that had points where it was copied:
+    // the clipboard holds clips only, and a paste says what it did not bring.
+    std::vector<std::string> automation_left;
 
     bool empty() const;   // no region on any lane
     model::Frames length() const { return lanes.empty() ? 0 : lanes.front().length; }

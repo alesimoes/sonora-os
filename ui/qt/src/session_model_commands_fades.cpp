@@ -51,6 +51,7 @@ const char* kind_token(FadeTarget::Kind k) {
         case FadeTarget::Kind::FadeIn: return "fade_in";
         case FadeTarget::Kind::FadeOut: return "fade_out";
         case FadeTarget::Kind::Crossfade: return "crossfade";
+        case FadeTarget::Kind::Both: return "fade_both";
         case FadeTarget::Kind::None: break;
     }
     return "";

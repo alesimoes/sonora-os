@@ -322,13 +322,14 @@ Rectangle {
             }
         }
         Sep {}
-        // 7 Grid and Nudge: pick from the list.
+        // 7 Grid and Nudge: pick from the list. SNAP: drags snap to it
+        // outside Grid mode as well (edit.toggle_snap).
         Row {
             anchors.verticalCenter: parent.verticalCenter
             spacing: 4
             ToolbarDropdown {
                 objectName: "gridDropdown"
-                implicitWidth: bar.tight ? 50 : 62; caption: "GRID"; value: bar.session.gridValue; values: bar.session.gridValues()
+                implicitWidth: bar.tight ? 50 : 62; caption: bar.session.snapOn ? "SNAP" : "GRID"; value: bar.session.gridValue; values: bar.session.gridValues()
                 onPicked: (v) => bar.session.setGridValue(v)
             }
             ToolbarDropdown {

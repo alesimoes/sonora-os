@@ -148,6 +148,13 @@ inline constexpr Alias kCommandAliases[] = {
     {"window.session_trash", "ui.command"},
     {"window.toggle_mix_edit", "ui.command"},
     {"window.tracks_list", "ui.command"},
+    {"clip.warp", "ui.command"},
+    {"edit.extend_next_clip_boundary", "ui.command"},
+    {"edit.extend_prev_clip_boundary", "ui.command"},
+    {"edit.extend_to_end", "ui.command"},
+    {"edit.extend_to_start", "ui.command"},
+    {"edit.toggle_snap", "ui.command"},
+    {"zoom.preset", "ui.command"},
     {"window.transport", "ui.command"},
     {"window.undo_history", "ui.command"},
     {"zoom.fit_selection", "ui.command"},
@@ -271,6 +278,10 @@ inline constexpr const char* kHarmlessCommands[] = {
     "session.remove_unused_audio", "window.session_trash",
     // Protocol 128: a status read, and a Learn that revert=1 takes back.
     "finisher.status", "finisher.learn",
+    // The keyboard's reach on the timeline, and a mute that a press undoes.
+    "clip.toggle_mute", "clip.warp", "edit.extend_next_clip_boundary",
+    "edit.extend_prev_clip_boundary", "edit.extend_to_start", "edit.extend_to_end",
+    "edit.toggle_snap", "zoom.preset",
 };
 
 struct GeneratedFile {

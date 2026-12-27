@@ -401,8 +401,17 @@ void EditController::next_tool() {
 }
 
 Frames EditController::snapped(Frames f) const {
-    if (mode_ == EditMode::Grid) return snap_to_grid(f, grid_, snapshot().settings);
+    if (mode_ == EditMode::Grid || snap_) return snap_to_grid(f, grid_, snapshot().settings);
     return std::max<Frames>(0, f);
+}
+
+bool EditController::toggle_snap(std::string& why) {
+    if (mode_ == EditMode::Grid) {
+        why = "Grid mode always snaps; Snap to Grid is for Slip, Shuffle and Spot";
+        return false;
+    }
+    snap_ = !snap_;
+    return true;
 }
 
 // --- selection ---

@@ -45,9 +45,21 @@ Item {
     onVisibleChanged: shell.setTextEntry(visible)
 
     readonly property var submenus: ({
+        selection: [
+            { name: "editTrimToSelection", label: "Trim to Selection", command: "edit.trim_to_selection", on: true },
+            { name: "editInsertSilence", label: "Insert Silence", command: "edit.insert_silence", on: true },
+            { name: "editToggleSnap", label: menu.session.snapOn ? "Snap to Grid: On" : "Snap to Grid: Off", command: "edit.toggle_snap", on: true },
+            { header: "Extend selection" },
+            { name: "editExtendNext", label: "To Next Clip Boundary", command: "edit.extend_next_clip_boundary", on: true },
+            { name: "editExtendPrev", label: "To Previous Clip Boundary", command: "edit.extend_prev_clip_boundary", on: true },
+            { name: "editExtendStart", label: "To Session Start", command: "edit.extend_to_start", on: true },
+            { name: "editExtendEnd", label: "To Session End", command: "edit.extend_to_end", on: true }
+        ],
         clip: [
             { name: "editRenameRegion", label: "Rename Region…", command: "region.rename", on: true },
             { name: "editRegionColour", label: "Region Colour…", command: "region.colour", on: true },
+            { name: "editMuteClip", label: "Mute Clip", command: "clip.toggle_mute", on: true },
+            { name: "editWarp", label: "Warp and Follow…", command: "clip.warp", on: true },
             { name: "editFades", label: "Fades…", command: "edit.fades", on: true },
             { name: "editClipGain", label: "Clip Gain…", command: "clip.gain", on: true },
             { name: "editClipGainLine", label: "Clip Gain Line on Clips", command: "view.clip_gain_line", on: true },
@@ -116,6 +128,7 @@ Item {
             { name: "editRepeat", label: "Repeat…", command: "edit.repeat", on: true },
             { header: "Selection and time" },
             { name: "editSelectAll", label: "Select All", command: "edit.select_all", on: true },
+            { name: "editSelectionMenu", label: "Selection", submenu: "selection" },
             { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
             { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
             { name: "editRemoveUnusedTracks", label: "Remove Unused Tracks…", command: "edit.remove_unused_tracks", on: !menu.shell.recording },
