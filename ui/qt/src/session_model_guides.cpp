@@ -31,15 +31,18 @@ QVariantMap SessionModel::guides() const {
                   held = QStringLiteral("held");
     if (ctl_.mark()) line(mark, *ctl_.mark());
     else off(mark);
+    // A range drag's start is the range's, not the pressed clip's.
+    const model::Frames begins =
+        d.start + (d.range ? ctl_.selection().start - d.orig_start : 0);
     const bool moving = d.kind == Drag::Kind::Move && d.moved;
     if (moving) {
-        line(start, d.start);
+        line(start, begins);
         line(held, d.press_frame + (d.start - d.orig_start));
     } else {
         off(start);
         off(held);
     }
-    out.insert(QStringLiteral("startText"), moving ? time(d.start) : QString());
+    out.insert(QStringLiteral("startText"), moving ? time(begins) : QString());
     out.insert(QStringLiteral("caughtStart"), moving && d.caught == Drag::Caught::Start);
     out.insert(QStringLiteral("caughtHeld"), moving && d.caught == Drag::Caught::Grab);
     return out;

@@ -192,6 +192,17 @@ int the_mark_catches_a_clip() {
     CHECK(f.regions(0).size() == 1 && f.regions(0)[0].position != mark);
     CHECK(std::fabs(static_cast<double>(mark - f.regions(0)[0].position) - 5 * reach) <= 2 * reach);
 
+    // A range by its own start, not that of the clip it was pressed on.
+    Rig s;
+    s.c.set_mark(mark);
+    const Frames a = kBar + kBar / 2;
+    s.c.select_range(0, a, 2 * kBar + kBar / 2, 1);
+    dx = s.x(mark) - s.x(a) - 5;
+    CHECK(s.c.press(at, s.body(0), s.why));
+    s.c.move(at + dx, s.body(0));
+    CHECK(s.c.drag().range && s.c.drag().caught == Drag::Caught::Start);
+    CHECK(s.c.release(at + dx, s.body(0), s.why) && s.c.selection().start == mark);
+
     // Another session has no mark.
     f.c.document_replaced();
     CHECK(!f.c.mark());

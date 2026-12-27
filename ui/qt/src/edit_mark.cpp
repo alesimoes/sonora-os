@@ -25,10 +25,13 @@ Frames EditController::placed(Frames start) {
     if (mark_ && mode_ != EditMode::Shuffle && mode_ != EditMode::Spot) {
         const auto reach = static_cast<Frames>(kMagnetPx * view_.fpp);
         const auto by_mark = [&](Frames f) { return std::llabs(f - *mark_) <= reach; };
-        // A clip already on the mark is being taken off it.
-        if (by_mark(start) && drag_.orig_start != *mark_) {
+        // A range drag holds the clip it was pressed on; what lands on the
+        // mark is the range's own start.
+        const Frames lead = drag_.range ? sel_.start - drag_.orig_start : 0;
+        // What is already on the mark is being taken off it.
+        if (by_mark(start + lead) && drag_.orig_start + lead != *mark_) {
             drag_.caught = Drag::Caught::Start;
-            return *mark_;
+            return *mark_ - lead;
         }
         // By the grab point outside Grid only, where the start belongs to the
         // grid; and not when the clip was grabbed at the mark itself.
