@@ -15,6 +15,7 @@ file(GLOB _sonora_core_graph_sources CONFIGURE_DEPENDS src/graph_*.cpp)
 add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
+  src/session_capture.cpp
   src/track_filter_hook.cpp
   src/automation_apply.cpp
   src/automation_fader.cpp
