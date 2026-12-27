@@ -54,7 +54,7 @@ int cards_summarise_the_steps_and_prune_the_rest() {
     CHECK_EQ_STR(cards[1].lines[0], "3 bands");
     CHECK_EQ_STR(cards[1].lines[1], "ratio up to 1.8:1");
     CHECK_EQ_STR(cards[2].lines[0], "low width 30 %");
-    CHECK_EQ_STR(cards[3].name, "AS Mastering");
+    CHECK_EQ_STR(cards[3].name, "AS Mastering Console");
     CHECK_EQ_STR(cards[3].lines[0], "gain +6.0 dB");
     CHECK_EQ_STR(cards[3].lines[1], "ceiling -2.0 dBTP");
     CHECK(cards[3].step == 3 && !cards[3].pruned);

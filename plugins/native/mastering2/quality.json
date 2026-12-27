@@ -1,0 +1,15 @@
+{
+  "processor": "org.sonora.mastering2",
+  "class": "D",
+  "note": "ADR-0389. The bars are the plan's (native-mastering-v2 section 7), written before the first measured run: none has been held yet, and tests/golden is empty until the first build renders it. The console's own behaviour is in the native_mastering2_* tests; this suite runs the checks every processor runs, plus the ceiling on the 16x reference. CPU: class D with the stages a Master run typically turns on (the golden configuration); every stage on is reported against 1.5 x D. The zipper list is every automatable parameter; the tone is -40 dBFS, as the older console's, so a full drive sweep is read as steps and not as harmonics.",
+  "ceiling": {"max_dbtp": 0.0},
+  "denormal_ratio": 1.2,
+  "zipper_tone_dbfs": -40.0,
+  "zipper_dbfs": -60.0,
+  "zipper": ["m_bass", "m_bright", "m_width", "m_loud", "ceiling_dbtp", "s01_trim", "s01_balance", "s01_polarity_l", "s01_polarity_r", "s01_swap", "s01_dc_block", "s03_hpf_on", "s03_hpf_freq", "s03_lpf_on", "s03_lpf_freq", "s03_low_freq", "s03_low_gain", "s03_high_freq", "s03_high_gain", "s03_bell1_freq", "s03_bell1_gain", "s03_bell1_q", "s03_bell2_freq", "s03_bell2_gain", "s03_bell2_q", "s03_bell3_freq", "s03_bell3_gain", "s03_bell3_q", "s03_bell4_freq", "s03_bell4_gain", "s03_bell4_q", "s04_freq", "s04_q", "s04_threshold", "s04_ratio", "s04_knee", "s04_range", "s04_attack", "s04_release", "s05_mono_freq", "s05_mono_slope", "s05_mono_width", "s06_lf_boost", "s06_lf_cut", "s06_hf_boost", "s06_hf_q", "s06_hf_cut", "s06_output", "s07_threshold", "s07_ratio", "s07_knee", "s07_attack", "s07_release", "s07_auto_release", "s07_hpf_on", "s07_hpf_freq", "s07_makeup", "s07_mix", "s08_knee", "s08_link", "s08_b1_threshold", "s08_b1_ratio", "s08_b1_attack", "s08_b1_release", "s08_b1_makeup", "s08_b2_threshold", "s08_b2_ratio", "s08_b2_attack", "s08_b2_release", "s08_b2_makeup", "s08_b3_threshold", "s08_b3_ratio", "s08_b3_attack", "s08_b3_release", "s08_b3_makeup", "s08_b4_threshold", "s08_b4_ratio", "s08_b4_attack", "s08_b4_release", "s08_b4_makeup", "s09_drive", "s09_focus", "s09_tone", "s09_mix", "s09_output", "s10_attack", "s10_sustain", "s10_speed", "s10_gain", "s11_low_xover", "s11_high_xover", "s11_width_low", "s11_width_mid", "s11_width_high", "s12_drive", "s12_ceiling", "s12_softness", "s12_output", "s13_drive", "s13_release"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 400.0,
+    "max_us": 800.0
+  }
+}
