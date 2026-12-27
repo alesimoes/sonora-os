@@ -65,7 +65,7 @@ void zipper_engaged(Suite& s, const measure::Config& config, const char* label, 
         const Chans out = measure::render(*p, in, ev);
         double worst = 0.0;
         for (const auto& ch : out) worst = std::fmax(worst, measure::hf_residue_peak(ch, fs, start));
-        s.check_le(std::string("zipper, ") + label + " skewed tone: full-range sweep of '") + id + "', HF residue peak",
+        s.check_le(std::string("zipper, ") + label + " skewed tone: full-range sweep of '" + id + "', HF residue peak",
                    measure::to_db(worst), s.bar("zipper_dbfs"), "dBFS");
     }
 }

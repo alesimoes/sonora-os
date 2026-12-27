@@ -200,11 +200,11 @@ void test_meters() {
     auto& tel = dynamic_cast<ProcessorBase&>(*p).telemetry();
     static sonora::plugin::TelemetrySnapshot s;
     render(*p, tone(30.0, 0.0, 0.0, 0.1));
-    CHECK(tel.read(s));
+    CHECK(tel.block().read(s));
     CHECK(s.meters[bm::kMeterCorrIn] == bm::kNoReading && s.meters[bm::kMeterSideOut] == bm::kNoReading, "silence: no reading");
     // The left twice the right at 30 Hz: nearly all of the side is removed.
     render(*p, tone(30.0, 0.5, 0.5 * 0.5, 4.0));
-    CHECK(tel.read(s));
+    CHECK(tel.block().read(s));
     CHECK(s.meters[bm::kMeterCorrIn] > 0.99f, "one tone, both sides: %f", static_cast<double>(s.meters[bm::kMeterCorrIn]));
     const double removed = s.meters[bm::kMeterSideIn] - s.meters[bm::kMeterSideOut];
     CHECK(removed > 30.0, "24 dB/oct at a third of the dial removes over 30 dB: %.1f", removed);
