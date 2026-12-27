@@ -15,8 +15,8 @@
 namespace sonora::ui {
 
 // `ref` is `plugin` as the document names it. The session key for a tuner
-// (ADR-0294), the current law for AS Stereo Lock and AS Bass Mono; empty for
-// the rest, and for an installed version without the parameter.
+// (ADR-0294), the current law for AS Stereo Lock and AS Bass Mono, AS Reverb's
+// early pattern; empty for the rest, and for an installed version without the parameter.
 std::vector<model::ParamValue> new_insert_params(const api::PluginInfo& plugin, const model::PluginRef& ref,
                                                  const model::SessionKey& key);
 

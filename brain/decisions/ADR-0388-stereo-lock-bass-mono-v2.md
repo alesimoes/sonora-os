@@ -5,19 +5,20 @@ Status: Accepted (dsp-engineer for the architect, 2026-12-27; plan
 
 ## Summary
 
-- §1: A session stores only the parameter values that were moved, and the
+- Section 1: A session stores only the parameter values that were moved, and the
   engine restores them by port. `native::load_state` is not on that path, so
   `ParamInfo::absent_value` protects nothing there. A parameter that would
   change an old session's sound has the old behaviour as its port default.
-- §2: A new insert is written with the new behaviour by the DAW:
+- Section 1: A new insert is written with the new behaviour by the DAW:
   `ui/qt/src/new_insert_params`. A copy keeps its source's values.
-- §3: Stereo Lock `law`: 0 the old law, bit for bit (its goldens are not
+- Section 2: Stereo Lock `law`: 0 the old law, bit for bit (its goldens are not
   regenerated), 1 the proportional law. Strength, per-band depth, range and
   timing act under law 1; solo, monitor and compression under both.
-- §4: Bass Mono `clean_law`: 0 the old Clean, 1 Clean with its -6 dB point on
+- Section 3: Bass Mono `clean_law`: 0 the old Clean, 1 Clean with its -6 dB point on
   the dial. New inserts start on Clean, law 1: no slope of a new insert turns
   the side over. The copy at 100 % / 100 % is faded, not switched.
-- §5: Telemetry stays at four curves; the Lock's hold several series each.
+- Section 4: AS Reverb's early reflections get a level and follow Size, by the same rule.
+- Section 2: Telemetry stays at four curves; the Lock's hold several series each.
 
 ## 1. How a session comes back
 
@@ -70,6 +71,27 @@ convert button copies them, and AMOUNT as MAX NARROW, before it sets the law.
   the inversion, and 24 dB/oct has it, so the default for a new insert is Clean.
 - `ui/qt` may not depend on `common/dsp` (`tools/module-deps.allow`), so the
   curve window keeps its own formulas; both sides are tested against one table.
+
+## 4. AS Reverb's early reflections, under the same rule
+
+The spread stage (PR #1389) added seven taps a side of the undiffused input at
+fixed times. The reference-gear study
+(`brain/research/2026-12-27-reference-gear-per-plugin.md`, section 4) quotes a
+classic digital reverb's manual against that: one tap pattern colours every
+instrument the same way. Checked with a numeric port of the signal path
+(no build; the damping shelves left out) on an impulse and a synthetic snare:
+- At the default size the taps carry as much energy in the first 50 ms as the
+  network does (0.104 with them, 0.051 without), at the same times at any size.
+- At mix 25 % they raise the third-octave ripple of an impulse from about 0.05
+  to 0.18 dB. Read from the diffused input instead, 0.08 dB. The snare moves
+  the same way at sizes 70 and 100 %, and by less than its own spread at small
+  ones. On the wet alone there is no consistent difference.
+
+So the colour is real, small at the default mix, and constant. `early` sets the
+level (default 100, what it was); `early_pattern` 0 is the fixed pattern and
+the port default, 1 takes the taps from the diffused input and scales their
+times with Size, and new inserts are seeded with it. Nobody has listened to
+either on a recorded snare yet.
 
 ## Consequences
 

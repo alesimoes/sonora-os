@@ -64,6 +64,9 @@ int seeded() {
     CHECK((r.params(0) == Values{{"law", 1.0f}}));
     CHECK(r.inserts.replace(0, 0, mono, why));
     CHECK((r.params(0) == Values{{"slope", 4.0f}, {"clean_law", 1.0f}}));
+    const int reverb = r.offer("urn:sonora:native:reverb-mono", {"mix", "early_pattern"});
+    CHECK(r.inserts.add(0, 1, reverb, why));
+    CHECK((r.params(1) == Values{{"early_pattern", 1.0f}}));
     return 0;
 }
 

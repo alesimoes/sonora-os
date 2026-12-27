@@ -638,6 +638,7 @@ int reverb(const measure::Args& args) {
     // The golden configuration leaves the spread stage out; its allpasses
     // must recover from a non-finite input as the network does.
     measure::check_nonfinite(s, {{"mix", 100.0f}, {"spread", 100.0f}});
+    measure::check_nonfinite(s, {{"mix", 100.0f}, {"spread", 100.0f}, {"early_pattern", 1.0f}});
     return s.finish();
 }
 

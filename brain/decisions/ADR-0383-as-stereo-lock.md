@@ -148,3 +148,9 @@ under -500 (and NaN) as no reading (`stereo_lock_layout.h`
 `kStereoLockNoReading`). The correction targets still hold under the floor;
 only the meters changed. Test: `test_silence_and_telemetry` (sentinel under
 the floor, no point rejected).
+
+## Amendment (2026-12-27): v2
+
+`law` 0 is the algorithm above, kept bit for bit for saved sessions. New inserts run `law` 1
+(proportional narrowing, per-band timing, mid/side compression, solo and monitor), and the telemetry
+curves are regrouped by unit: `balance`, `correlation`, `width`, `reduction`. See ADR-0388.

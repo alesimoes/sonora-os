@@ -6,8 +6,8 @@
 //   input -> pre-delay -> 4 series Schroeder allpasses (diffusion)
 //         -> 16-line FDN, Hadamard matrix, three-band T60 per line
 //         -> spread (stereo only: two allpasses per output, of different
-//            lengths on each side, and early reflections off the
-//            pre-delay lines that keep the side the input came from)
+//            lengths on each side, and early reflections that keep the
+//            side the input came from)
 //         -> width (mid/side) -> low cut, high cut -> mix with the dry
 //
 // What the parameters mean, measured by tests/suite.cpp:
@@ -32,14 +32,20 @@
 //   input first on its own side. 0 % is the network alone (the sound
 //   before the stage existed, which the golden files pin); 100 % is the
 //   default. The mono build has no spread.
+// - Early: the level of the early reflections, 100 % as they were built.
+// - Early pattern: "fixed" is seven taps of the undiffused input at times
+//   that never change, the port default because sessions saved without the
+//   parameter sound that way (ADR-0388). "follows size" takes them from the
+//   diffused input and scales their times with the network's lines: a
+//   cluster, not the same comb on every instrument at every size. New
+//   inserts start on it.
 //
 // Size and pre-delay are not ramped: a change crossfades the old and the
 // new taps over 30 ms (raised cosine), like the delay's times, so neither
 // a pitch sweep nor a click is heard. Everything else is smoothed.
 //
 // Not yet (ADR-0011 N2 follow-ups, planning/BACKLOG.md): line modulation,
-// early reflections that follow the size, and calibration against
-// measured rooms.
+// and calibration against measured rooms.
 #pragma once
 
 #include <memory>
@@ -71,8 +77,11 @@ enum : std::uint32_t {
     kFreeze,
     kMix,
     kSpread,  // appended: indices and ids before it never move
+    kEarly,
+    kEarlyPattern,
     kParamCount,
 };
+enum EarlyPattern : std::uint32_t { kEarlyFixed = 0, kEarlyFollowsSize, kEarlyPatternCount };
 constexpr double kMaxPredelayMs = 250.0;
 // The allpass coefficient at 0 % and 100 % diffusion. Never 0: at g = 0 a
 // Schroeder allpass is a plain delay, which would move the onset.

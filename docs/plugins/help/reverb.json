@@ -131,12 +131,32 @@
       "default": "100 %",
       "what": "The stereo stage after the network: the two sides get different arrival times and early reflections that answer each input first on its own side. 0 % is the network alone.",
       "tips": "Stereo only. Width narrows the result afterwards; at Width 0 % the wet signal is mono whatever Spread is."
+    },
+    {
+      "key": "early",
+      "label": "Early reflections",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Level of the first reflections, before the tail builds. 0 % leaves only the network's own.",
+      "tips": "Stereo only, and part of Spread: at Spread 0 % there are none. Turn it down when a snare or a pick attack picks up a boxy edge."
+    },
+    {
+      "key": "early_pattern",
+      "label": "Early pattern",
+      "range": "fixed, follows size",
+      "default": "follows size on a new insert; fixed in sessions saved before it",
+      "what": "Fixed plays seven clean echoes at the same times at any Size. Follows size takes them from the diffused signal and scales their times with Size, so they are a cluster that belongs to the room.",
+      "tips": "Prefer follows size: a fixed pattern colours every instrument the same way."
     }
   ],
   "technical": [
     {
       "topic": "Algorithm",
       "text": "Input, pre-delay, four series Schroeder allpasses, 16-line FDN with a Hadamard matrix and a three-band T60 per line, width, low and high cut, mix (common/dsp fdn.h)."
+    },
+    {
+      "topic": "Early reflections",
+      "text": "Four taps from the input's own side and three from the other. In follows size they are read after the four diffusion allpasses and scaled as the network's lines are, from 0.2x at Size 0 % to 1.34x at 100 %; a change crossfades over 30 ms."
     },
     {
       "topic": "Decay model",
@@ -160,7 +180,7 @@
     },
     {
       "topic": "Not yet",
-      "text": "Line modulation and a separate early-reflection stage."
+      "text": "Line modulation."
     }
   ],
   "circuit": "circuits/reverb.svg",

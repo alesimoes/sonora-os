@@ -16,11 +16,13 @@ struct Seed {
 };
 
 // AS Stereo Lock: the proportional law. AS Bass Mono: the slope that never
-// turns the side over (Clean, choice 4), tuned to the dial.
+// turns the side over (Clean, choice 4), tuned to the dial. AS Reverb: early
+// reflections that follow Size.
 constexpr Seed kSeeds[] = {
     {"stereo_lock", "law", 1.0f},
     {"bass_mono", "slope", 4.0f},
     {"bass_mono", "clean_law", 1.0f},
+    {"reverb", "early_pattern", 1.0f},
 };
 
 bool has_all(const api::PluginInfo& p, const std::string& native) {
