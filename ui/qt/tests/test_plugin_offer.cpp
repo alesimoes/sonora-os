@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // What the chooser and the plug-in manager offer (plugin_offer.h): no LV2
-// example and no host-test plug-in, one entry for an LV2 + VST3 pair, and a
+// example, no host-test plug-in and no retired one, one entry for an LV2 + VST3 pair, and a
 // saved insert's id still resolved for every entry left out.
 #include <QCoreApplication>
 #include <cstdio>
@@ -53,6 +53,9 @@ api::PluginCatalog catalog() {
         entry(F::Lv2, "urn:sonora:test#crash", "Crash", "Delay"),
         entry(F::Lv2, "urn:sonora:native:eq", "AS EQ", "EQ"),
         entry(F::Vst3, "2046504473616C6371654E536", "AS EQ", "EQ"),
+        entry(F::Lv2, "urn:sonora:native:finisher", "AS Finisher", "Mastering"),
+        entry(F::Vst3, "2046504473616C6366534E53", "AS Finisher", "Mastering"),
+        entry(F::Lv2, "urn:sonora:native:finisher_track-mono", "AS Track Finisher (mono)", "Mastering"),
     };
     return c;
 }
@@ -68,6 +71,15 @@ int rule() {
     CHECK(!is_example_plugin(c.plugins[2]));
     const std::vector<bool> w = withheld_plugins(c.plugins);
     CHECK(w[0] && w[1] && !w[2] && w[3]);
+    CHECK(w[4] && w[5] && w[6]);
+    // The name alone retires nothing: another maker's plug-in is offered.
+    api::PluginInfo other = c.plugins[5];
+    other.vendor = "Someone else";
+    CHECK(!is_retired_plugin(other));
+    api::PluginInfo trim = c.plugins[4];
+    trim.id = "urn:sonora:native:tonaltrim";
+    trim.name = "AS Tonal Trim";
+    CHECK(!is_retired_plugin(trim));
     return 0;
 }
 
@@ -85,6 +97,9 @@ int chooser_offers_one_eq_and_resolves_the_rest() {
     // A session saved with an example, or with the VST3 twin, still finds it.
     CHECK(inserts.find_plugin({model::PluginFormat::Lv2, kEgAmp, {}, {}}) != nullptr);
     CHECK(inserts.find_plugin({model::PluginFormat::Vst3, "2046504473616C6371654E536", {}, {}}) != nullptr);
+    // So does one saved with a finisher, in either format.
+    CHECK(inserts.find_plugin({model::PluginFormat::Lv2, "urn:sonora:native:finisher", {}, {}}) != nullptr);
+    CHECK(inserts.find_plugin({model::PluginFormat::Vst3, "2046504473616C6366534E53", {}, {}}) != nullptr);
     return 0;
 }
 

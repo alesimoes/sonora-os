@@ -6,7 +6,7 @@
   "family": "Mastering",
   "title": "AS Track Finisher per-instrument finisher",
   "tagline": "The Finisher engine for one track, with a profile per instrument.",
-  "what": "The Finisher for one instrument. The operator picks the profile (Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads). It is lighter than the master: one analysis of the channel sum, one curve for both channels, a decision every fourth hop, no output ceiling.",
+  "what": "The Finisher for one instrument. The operator picks the profile (Vocal, Electric guitar, Acoustic guitar, Bass, Drums, Keys, Strings and pads). It is lighter than the master: one analysis of the channel sum, one curve for both channels, a decision every fourth hop, no output ceiling. Retired: it is no longer in the plug-in list, and a session that has it opens and sounds as before. For new work use AS Tonal Trim.",
   "when": [
     "Per-track polish on a vocal or guitar.",
     "Feeding the Finisher tips from each track.",

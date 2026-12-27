@@ -75,7 +75,7 @@ void PluginManagerModel::rebuild() {
         if (yields[i]) has_twin.insert(format_twin_key(catalog_.plugins[i]));
     }
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
-        if (yields[i] || is_example_plugin(catalog_.plugins[i])) continue;
+        if (yields[i] || is_never_offered(catalog_.plugins[i])) continue;
         const api::PluginInfo& p = catalog_.plugins[i];
         Row r;
         r.key = plugin_key(p.format, p.id);
@@ -128,7 +128,7 @@ QVariantList PluginManagerModel::rows() const {
 QStringList PluginManagerModel::categories() const {
     std::set<std::string> all;
     for (const api::PluginInfo& p : catalog_.plugins) {
-        if (is_example_plugin(p)) continue;
+        if (is_never_offered(p)) continue;
         for (const std::string& c : shown_categories(p)) all.insert(c);
     }
     QStringList out;

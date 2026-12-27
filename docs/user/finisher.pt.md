@@ -2,6 +2,10 @@
 
 In English: [finisher.md](finisher.md).
 
+> Aposentados (2026-12-27): nenhum dos dois aparece mais na lista de plugins. Uma
+> sessão que já usa um deles abre e soa como antes. Para trabalho novo use o AS
+> Tonal Trim nas pistas e o AS Mastering na Master.
+
 ## O que são
 
 O AS Finisher é o último insert da Master. Ele ouve a mix em 24 bandas e

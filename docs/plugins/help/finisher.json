@@ -6,7 +6,7 @@
   "family": "Mastering",
   "title": "AS Finisher master finisher",
   "tagline": "The last insert of the master: it keeps the spectrum on target, opens a muffled mix, fixes width and balance, holds peaks and ends in a ceiling.",
-  "what": "The Finisher keeps the spectrum on a target, opens a muffled mix, corrects the Side against the Mid per band and the L/R balance, holds peaks that stand over the programme and ends in a look-ahead ceiling, so what it lifts cannot leave the level the limiter set.",
+  "what": "The Finisher keeps the spectrum on a target, opens a muffled mix, corrects the Side against the Mid per band and the L/R balance, holds peaks that stand over the programme and ends in a look-ahead ceiling, so what it lifts cannot leave the level the limiter set. Retired: it is no longer in the plug-in list, and a session that has it opens and sounds as before. For new work use AS Tonal Trim and AS Mastering.",
   "when": [
     "Last insert on the master.",
     "A final automatic polish.",
