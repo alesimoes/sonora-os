@@ -110,6 +110,28 @@ inline api::PluginInfo fet() {
                  true);
 }
 
+inline api::PluginInfo console_eq() {
+    return entry("console_eq", "AS Console EQ",
+                 {knob("drive", "Drive", -20.0f, 10.0f, 0.0f, "dB", "Input"),
+                  choice("high_freq", "High frequency", {"8 kHz", "10 kHz", "12 kHz", "16 kHz"}, "High"),
+                  knob("high_q", "High Q", 0.5f, 2.5f, 0.71f, "", "High"),
+                  choice("high_bell", "High shape", {"shelf", "bell"}, "High"),
+                  knob("high_gain", "High gain", -16.0f, 16.0f, 0.0f, "dB", "High"),
+                  choice("mid_freq", "Mid frequency",
+                         {"off", "360 Hz", "700 Hz", "1.6 kHz", "3.2 kHz", "4.8 kHz", "7.2 kHz"}, "Mid"),
+                  knob("mid_gain", "Mid gain", -18.0f, 18.0f, 0.0f, "dB", "Mid"),
+                  knob("mid_q", "Mid Q", 0.5f, 2.5f, 0.9f, "", "Mid"),
+                  knob("low_q", "Low Q", 0.5f, 2.5f, 0.71f, "", "Low"),
+                  choice("low_bell", "Low shape", {"shelf", "bell"}, "Low"),
+                  choice("low_freq", "Low frequency", {"off", "35 Hz", "60 Hz", "110 Hz", "220 Hz"}, "Low"),
+                  knob("low_gain", "Low gain", -16.0f, 16.0f, 0.0f, "dB", "Low"),
+                  choice("hpf_freq", "High pass", {"off", "50 Hz", "80 Hz", "160 Hz", "300 Hz"}, "High pass"),
+                  knob("hpf_q", "High pass Q", 0.5f, 2.5f, 1.0f, "", "High pass"),
+                  toggle("eq_in", "EQ in", 1.0f, "Output"), toggle("phase", "Phase invert", 0.0f, "Output"),
+                  knob("output", "Output", -18.0f, 18.0f, 0.0f, "dB", "Output")},
+                 false);
+}
+
 inline api::PluginInfo passiveeq() {
     return entry("passiveeq", "AS Tube EQ",
                  {knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f, "dB", "Low"),

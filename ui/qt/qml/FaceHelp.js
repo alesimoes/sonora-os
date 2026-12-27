@@ -92,6 +92,25 @@ const words = {
 // Units whose words differ from the shared ones: a key here wins. A band's
 // key (b3_depth) is looked up without its band.
 const own = {
+    console_eq: {
+        drive: "How hard the input transformer is driven. The level stays the same: up adds iron colour, mostly in the bass.",
+        high_freq: "Where the high band works: 8, 10, 12 or 16 kHz.",
+        high_q: "On the shelf, its resonance: above 0.7 a bump at the corner. On the bell, its width.",
+        high_bell: "Turns the high band from a shelf into a bell.",
+        high_gain: "Boost or cut of the high band.",
+        mid_freq: "Where the mid bell works, 360 Hz to 7.2 kHz. OFF takes it out.",
+        mid_gain: "Boost or cut of the mid bell.",
+        mid_q: "Width of the mid bell: low is wide, high is narrow. The centre gain does not change.",
+        low_freq: "Where the low band works: 35, 60, 110 or 220 Hz. OFF takes it out.",
+        low_q: "On the shelf, its resonance: above 0.7 a bump at the corner. On the bell, its width.",
+        low_bell: "Turns the low band from a shelf into a bell.",
+        low_gain: "Boost or cut of the low band.",
+        hpf_freq: "High-pass filter, 18 dB an octave, at 50, 80, 160 or 300 Hz. OFF takes it out.",
+        hpf_q: "The bump at the high pass's corner: 1.0 is flat, higher boosts just above the corner.",
+        eq_in: "Puts the filter and the three bands in circuit or takes them out. The transformer stays.",
+        phase: "Flips the polarity. Use it on the second microphone of a drum when the bass thins out.",
+        output: "Level after the EQ."
+    },
     stereo_lock: {
         strength: "How much of every band's correction is applied: 0 corrects nothing, 100 is what the bands ask for.",
         mix: "Blend of the corrected sound with the original. 0 is the original through the band filters.",
@@ -134,7 +153,7 @@ const own = {
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
-    return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
+    return has("high_bell") ? "console_eq" : has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 

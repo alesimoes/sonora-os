@@ -108,7 +108,7 @@ struct FaceRack {
 };
 
 struct Faceplate {
-    std::string kind;      // what InsertModel::panelFaceplate says: "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "rack"
+    std::string kind;      // what InsertModel::panelFaceplate says: "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "consoleeq", "rack"
     std::string native;
     std::string name;
     std::string product;
