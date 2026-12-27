@@ -172,6 +172,16 @@ inline const std::vector<CommandSpec>& command_catalog() {
          "Choose the strip the loudness monitor watches", true},
         {"loudness.monitor.reset", CommandTarget::None,
          "Restart the loudness monitor's integrated, range and true-peak readings"},
+        // Protocol 133 (ADR-0394): what the operator hears, never what is
+        // bounced or recorded. State in the TransportFlags; saved nowhere.
+        {"monitor.toggle_mute", CommandTarget::None,
+         "Mute the monitor outputs"},
+        {"monitor.toggle_dim", CommandTarget::None,
+         "Turn the monitor outputs down by 20 dB, or back"},
+        {"monitor.toggle_mono", CommandTarget::None,
+         "Hear the monitor outputs in mono, or in stereo"},
+        {"monitor.toggle_low_latency", CommandTarget::None,
+         "Hear monitored inputs directly, past inserts and delay compensation"},
         // Protocol 49. The argument is api/bounce.h's. The reply says only
         // whether the render started; progress and the end are Bounce events.
         {"mix.bounce", CommandTarget::None,
