@@ -52,6 +52,7 @@
 #include "sonora/native/phaser.h"
 #include "sonora/native/resonance.h"
 #include "sonora/native/reverb.h"
+#include "sonora/native/rotary.h"
 #include "sonora/native/saturator.h"
 #include "sonora/native/sub.h"
 #include "sonora/native/state.h"
@@ -114,6 +115,7 @@ std::vector<Entry> zero_latency_processors() {
         {"sub", [] { return make_sub(); }},
         {"transformer", [] { return make_transformer(); }},
         {"transient", [] { return make_transient(); }},
+        {"rotary", [] { return make_rotary(); }},
         {"tremolo", [] { return make_tremolo(); }},
         {"tube", [] { return make_tube(); }},
         {"utility", [] { return make_utility(); }},
