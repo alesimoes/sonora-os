@@ -18,6 +18,7 @@
 #include "sonora/session_files/session_folder.h"
 #include "sonora/wav_reader.h"
 #include "sonora/wav_writer.h"
+#include "sonora/session.h"
 
 namespace sonora {
 

@@ -15,6 +15,7 @@
 #include "sonora/consolidate_batch.h"
 #include "sonora/engine_control_server.h"
 #include "sonora/platform/file.h"
+#include "sonora/session.h"
 
 namespace sonora {
 

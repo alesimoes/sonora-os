@@ -2,6 +2,7 @@
 #include "sonora/bounce_job.h"
 
 #include "sonora/bounce_offline_inserts.h"
+#include "sonora/session.h"
 
 #include <chrono>
 #include <cstdio>
