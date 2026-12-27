@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "native": "rotary",
+  "name": "AS Rotary",
+  "product": "AS Rotary",
+  "family": "Modulation",
+  "title": "AS Rotary rotating speaker",
+  "tagline": "A horn and a drum turning in a cabinet, with the spin-up and the brake.",
+  "what": "The sound is split at 800 Hz. The top plays through a turning horn and the bottom through a turning drum, each with its own motor, heard by virtual microphones: pitch, level and tone move as the rotors turn.",
+  "when": [
+    "Organ and keys.",
+    "Guitar swirl, clean or driven.",
+    "A moving vocal effect, mixed low."
+  ],
+  "how_to": [
+    "Choose Speed: slow or fast; change it while playing to hear the rotors spin up or down.",
+    "Set Mic distance and Mic width.",
+    "Lower Mix to keep some of the dry sound."
+  ],
+  "controls": [
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "slow, fast, brake",
+      "default": "slow",
+      "what": "Rotor speed: horn about 48 or 400 rpm, drum about 40 or 340. Brake stops them.",
+      "tips": "The horn gets there in about a second, the drum takes several."
+    },
+    {
+      "key": "ramp",
+      "label": "Ramp time",
+      "range": "25 to 400 %",
+      "default": "100 %",
+      "what": "Scales how long the motors take to change speed.",
+      "tips": ""
+    },
+    {
+      "key": "balance",
+      "label": "Horn / drum",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Level of the horn against the drum.",
+      "tips": ""
+    },
+    {
+      "key": "distance",
+      "label": "Mic distance",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "Farther microphones hear less level and tone movement.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Mic width",
+      "range": "0 to 100 %",
+      "default": "80 %",
+      "what": "Difference between left and right. The mono sum is the same at any value.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Blend with the dry sound. 0 % is the input, bit-exact.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to +12 dB",
+      "default": "0 dB",
+      "what": "Level after everything.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Crossover",
+      "text": "Fourth-order Linkwitz-Riley at 800 Hz, after folding the input to mono."
+    },
+    {
+      "topic": "Rotors",
+      "text": "Each microphone hears a delay and a level that follow the cosine of the rotor's angle; the horn also loses top as it turns away. Geometry and motor times are our own choice, not measured on a cabinet."
+    },
+    {
+      "topic": "Stereo",
+      "text": "L = m + w s, R = m - w s: a front microphone m and the difference s of two side ones."
+    },
+    {
+      "topic": "Latency",
+      "text": "None reported: the short delay is the effect. Bypass is the input."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/rotary.svg",
+  "circuit_caption": "A crossover feeds two rotors; three virtual microphones hear them."
+}

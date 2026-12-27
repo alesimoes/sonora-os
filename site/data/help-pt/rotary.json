@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "native": "rotary",
+  "name": "AS Rotary",
+  "product": "AS Rotary",
+  "family": "Modulation",
+  "title": "AS Rotary: alto-falante rotativo",
+  "tagline": "Uma corneta e um tambor girando em um gabinete, com aceleração e freio.",
+  "what": "O som é dividido em 800 Hz. Os agudos tocam em uma corneta giratória e os graves em um tambor giratório, cada um com seu motor, ouvidos por microfones virtuais: afinação, nível e timbre se movem com os rotores.",
+  "when": [
+    "Órgão e teclados.",
+    "Guitarra girando, limpa ou com drive.",
+    "Efeito de movimento na voz, com pouco mix."
+  ],
+  "how_to": [
+    "Escolha Speed: slow ou fast; troque enquanto toca para ouvir os rotores acelerarem ou frearem.",
+    "Ajuste Mic distance e Mic width.",
+    "Reduza Mix para manter parte do som direto."
+  ],
+  "controls": [
+    {
+      "key": "speed",
+      "label": "Speed",
+      "range": "slow, fast, brake",
+      "default": "slow",
+      "what": "Velocidade dos rotores: corneta cerca de 48 ou 400 rpm, tambor cerca de 40 ou 340. Brake os para.",
+      "tips": "A corneta chega em cerca de um segundo, o tambor leva vários."
+    },
+    {
+      "key": "ramp",
+      "label": "Ramp time",
+      "range": "25 to 400 %",
+      "default": "100 %",
+      "what": "Escala o tempo que os motores levam para mudar de velocidade.",
+      "tips": ""
+    },
+    {
+      "key": "balance",
+      "label": "Horn / drum",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Nível da corneta em relação ao tambor.",
+      "tips": ""
+    },
+    {
+      "key": "distance",
+      "label": "Mic distance",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "Microfones mais distantes ouvem menos movimento de nível e timbre.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Mic width",
+      "range": "0 to 100 %",
+      "default": "80 %",
+      "what": "Diferença entre esquerda e direita. A soma mono é a mesma em qualquer valor.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Mistura com o som direto. 0 % é a entrada, bit a bit.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to +12 dB",
+      "default": "0 dB",
+      "what": "Nível final.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Crossover",
+      "text": "Linkwitz-Riley de quarta ordem em 800 Hz, depois de somar a entrada em mono."
+    },
+    {
+      "topic": "Rotores",
+      "text": "Cada microfone ouve um atraso e um nível que seguem o cosseno do ângulo do rotor; a corneta também perde agudos ao virar. Geometria e tempos dos motores são escolha nossa, não medidos em um gabinete."
+    },
+    {
+      "topic": "Estéreo",
+      "text": "L = m + w s, R = m - w s: um microfone frontal m e a diferença s de dois laterais."
+    },
+    {
+      "topic": "Latência",
+      "text": "Nenhuma informada: o atraso curto é o efeito. Bypass é a entrada."
+    },
+    {
+      "topic": "Canais",
+      "text": "Mono ou estéreo."
+    }
+  ],
+  "circuit": "circuits/rotary.svg",
+  "circuit_caption": "Um crossover alimenta dois rotores; três microfones virtuais os ouvem."
+}
