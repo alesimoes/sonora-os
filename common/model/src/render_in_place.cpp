@@ -80,6 +80,20 @@ bool render_insert_valid(const Snapshot& s, Id track, Id insert, std::string& wh
     return true;
 }
 
+namespace {
+
+// Every print passes the strip's trim, phase and filters, which must act on
+// it only once (ADR-0387 §5). A frozen track plays past them and a Commit
+// sets them to neutral; a Process prints part of a track, and the rest still
+// needs them.
+bool strip_top_neutral(const Snapshot& s, Id track) {
+    const TrackMix* m = s.mix.find(track);
+    return m == nullptr ||
+           (m->input_stage.is_default() && !m->filters.hp.enabled && !m->filters.lp.enabled);
+}
+
+}  // namespace
+
 bool render_range_of(const Snapshot& s, Id track, RenderKind kind, Frames sel_start,
                      Frames sel_end, RenderRange& out, std::string& why) {
     out = RenderRange{};
@@ -105,6 +119,11 @@ bool render_range_of(const Snapshot& s, Id track, RenderKind kind, Frames sel_st
     const Playlist* p = find_playlist(*t, t->active_playlist);
     if (p == nullptr || p->regions.empty()) {
         why = t->name + " holds no audio to " + what;
+        return false;
+    }
+    if (kind == RenderKind::Process && !strip_top_neutral(s, track)) {
+        why = t->name + " has its input trim, phase or filters in, which the processed part would "
+              "play through twice; set them to neutral first, or commit or freeze the track";
         return false;
     }
     if (kind == RenderKind::Process) {
@@ -209,6 +228,12 @@ bool render_members(const Snapshot& s, const RenderPlacement& pl,
     out.push_back(PlaceRegion{playlist, std::move(r), next_id()});
     out.push_back(SetActivePlaylist{pl.track, playlist});
     for (const Id i : inserts) out.push_back(SetInsertActive{i, false});
+    if (pl.kind == RenderKind::Commit && !strip_top_neutral(s, pl.track)) {
+        TrackMix mix = *s.mix.find(pl.track);
+        mix.input_stage = InputStage{};
+        mix.filters = TrackFilters{};
+        out.push_back(SetMix{std::move(mix)});
+    }
     return true;
 }
 

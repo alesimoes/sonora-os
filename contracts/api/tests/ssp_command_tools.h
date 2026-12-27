@@ -134,6 +134,7 @@ inline constexpr Alias kCommandAliases[] = {
     {"track.height_up", "ui.command"},
     {"track.hide", "ui.command"},
     {"track.show_all", "ui.command"},
+    {"view.clip_gain_line", "ui.command"},
     {"window.bounce", "ui.command"},
     {"window.config_recall", "ui.command"},
     {"window.config_store", "ui.command"},
@@ -210,6 +211,9 @@ inline constexpr const char* kHarmlessCommands[] = {
     "track.toggle_mute", "track.toggle_solo", "track.toggle_input_monitor",
     "track.toggle_track_punch", "track.toggle_record_safe", "track.hpf.toggle",
     "track.lpf.toggle", "track.step_automation_mode",
+    // Protocol 132 (ADR-0387): strip values, staged; a view toggle.
+    "track.hpf.set", "track.lpf.set", "track.polarity.toggle", "track.trim",
+    "view.clip_gain_line",
     "track.select", "track.select_next", "track.select_previous", "track.new",
     "track.combine_stereo", "track.split_mono", "track.duplicate", "track.move_up",
     "track.move_down", "track.rename", "track.colour", "vca.new", "folder.new",

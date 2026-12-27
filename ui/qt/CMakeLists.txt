@@ -103,7 +103,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
-  src/edit_track_filters.cpp
+  src/edit_track_filters.cpp src/edit_input_stage.cpp
   src/edit_tracks.cpp src/edit_tracks_new.cpp src/new_tracks_spec.h src/new_tracks_spec.cpp
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
@@ -119,7 +119,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_bus_groups.cpp
   src/edit_track_selection.cpp
   src/edit_tracks_multi.cpp
-  src/edit_clip_gain.cpp
+  src/edit_clip_gain.cpp src/clip_gain_geometry.h src/edit_clip_gain_drag.cpp src/edit_mark.cpp
   src/edit_tempo.cpp
   src/edit_clip_groups.cpp
   src/strip_silence.h src/strip_silence.cpp
@@ -131,7 +131,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/comping_demo.h src/comping_demo.cpp
   src/live_take.h src/live_take.cpp
   src/take_folder_view.h src/take_folder_view.cpp
-  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_draw.h src/timeline_waves.cpp src/timeline_curves.cpp src/timeline_rulers.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
+  src/timeline_scene.h src/timeline_scene.cpp src/timeline_scene_draw.h src/timeline_waves.cpp src/timeline_curves.cpp src/timeline_scene_gain.cpp src/timeline_rulers.cpp src/timeline_scene_autolane.h src/timeline_scene_autolane.cpp src/timeline_scene_range_ghost.h src/timeline_scene_range_ghost.cpp src/missing_hatch.h src/missing_hatch.cpp
   src/audio_importer.h src/audio_importer.cpp
 )
 if(NOT TARGET sonora_ui_edit_tools)
@@ -238,7 +238,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_state.cpp
   src/implicit_solo.h src/implicit_solo.cpp
   src/session_model_gestures.cpp
-  src/session_model_lane_scale.cpp
+  src/session_model_lane_scale.cpp src/session_model_guides.cpp
   src/session_model_hscroll.cpp
   src/session_model_save.cpp
   src/session_model_open.cpp
@@ -412,7 +412,8 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/LoudnessMonitorWindow.qml qml/loudness/MonitorBinding.qml
   qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
 # The strip filters' row (ADR-0371).
-list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml)
+list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml/StripInputStage.qml
+  qml/HeaderConsole.qml qml/TimelineGuides.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
@@ -816,6 +817,13 @@ target_compile_definitions(test_ui_clip_gain PRIVATE
   SONORA_KEYMAP_DIR="${PROJECT_SOURCE_DIR}/keymaps")
 add_test(NAME ui_clip_gain COMMAND test_ui_clip_gain)
 set_tests_properties(ui_clip_gain PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+# The clip gain line in the hand and the marked point (ADR-0387): the drags,
+# their undo steps, the magnet, free placement, and SessionModel's guides.
+add_executable(test_ui_mark_and_gain tests/test_mark_and_gain.cpp)
+target_link_libraries(test_ui_mark_and_gain PRIVATE sonora_ui_session)
+add_test(NAME ui_mark_and_gain COMMAND test_ui_mark_and_gain)
+set_tests_properties(ui_mark_and_gain PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # Tempo editing (ADR-0050): set, ramp, scale, meter and remove as SetSettings,
 # Undo Tempo on its own stack, the tempo.edit text, the tempo track scene.

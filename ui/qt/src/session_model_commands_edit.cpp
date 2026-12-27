@@ -12,6 +12,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
+#include <cstdlib>
 #include <memory>
 
 #include "fader_taper.h"
@@ -151,6 +152,39 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
         return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.selection().track,
                                         false, why);
     });
+
+    // TrackMix::input_stage (ADR-0387), and a filter's frequency typed.
+    const auto number = [](const CommandContext& ctx, const char* unit, const char* example,
+                           float& out, Why& why) {
+        char* end = nullptr;
+        const double v = std::strtod(ctx.argument.c_str(), &end);
+        std::string rest(end);
+        rest.erase(0, std::min(rest.find_first_not_of(' '), rest.size()));
+        if (end == ctx.argument.c_str() || !std::isfinite(v) || !(rest.empty() || rest == unit)) {
+            why = std::string("type a number of ") + unit + ", such as " + example +
+                  ". Nothing was changed.";
+            return false;
+        }
+        out = static_cast<float>(v);
+        return true;
+    };
+    simple("track.polarity.toggle", [this](const CommandContext& ctx, Why& why) {
+        return ctl_.toggle_polarity(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+    });
+    simple("track.trim", [this, number](const CommandContext& ctx, Why& why) {
+        float db = 0.0f;
+        return number(ctx, "dB", "6 or -3.5", db, why) &&
+               ctl_.set_input_trim(ctx.has_target() ? ctx.target : ctl_.selection().track, db, why);
+    });
+    for (const bool high : {true, false}) {
+        simple(high ? "track.hpf.set" : "track.lpf.set",
+               [this, number, high](const CommandContext& ctx, Why& why) {
+            float hz = 0.0f;
+            return number(ctx, "Hz", high ? "90" : "9000", hz, why) &&
+                   ctl_.set_filter_hz(ctx.has_target() ? ctx.target : ctl_.selection().track, high,
+                                      hz, why);
+        });
+    }
 
     simple("track.step_automation_mode", [this](const CommandContext& ctx, Why& why) {
         return ctl_.step_automation_mode(ctx.has_target() ? ctx.target : ctl_.selection().track,

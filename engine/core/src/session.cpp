@@ -379,10 +379,12 @@ Session::Session(SessionConfig cfg)
     snap_row_.reset(new uint8_t[tracks + 1]());
     track_wide_.reset(new uint8_t[tracks + 1]());
     track_filters_.reset(new dsp::TrackFilterBank[tracks + 1]);
+    track_inputs_.reset(new dsp::TrackInputStage[tracks + 1]);
     filter_owner_.reset(new uint64_t[tracks + 1]);
     filter_channels_.reset(new uint8_t[tracks + 1]());
     for (std::size_t i = 0; i < static_cast<std::size_t>(tracks) + 1; ++i) {
         track_filters_[i].set_sample_rate(cfg_.sample_rate);
+        track_inputs_[i].set_sample_rate(cfg_.sample_rate);
         filter_owner_[i] = kNoFilterOwner;
     }
     track_open_last_.reset(new float[tracks + 1]());

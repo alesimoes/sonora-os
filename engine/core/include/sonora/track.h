@@ -78,7 +78,8 @@ public:
     void set_punch_enabled(bool v) { punch_enabled_.store(v, std::memory_order_relaxed); }
     // The strip's high-pass and low-pass (ADR-0371), as
     // dsp::pack_track_filters() packs them: one word, so the audio thread
-    // never reads a frequency without its switch. 0: both out.
+    // never reads a frequency without its switch. 0: both out. Its top bits
+    // are the input trim and phase (dsp::pack_track_input(), ADR-0387).
     uint64_t filters() const { return filters_.load(std::memory_order_relaxed); }
     void set_filters(uint64_t word) { filters_.store(word, std::memory_order_relaxed); }
     // Whether this track records in the running punch take: fixed by

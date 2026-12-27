@@ -82,6 +82,8 @@ set(SONORA_MODEL_SOURCES
   src/apply_strip_automation.cpp
   src/track_filters.cpp
   src/track_filters_io.cpp
+  src/input_stage.cpp
+  src/input_stage_io.cpp
   src/session_file_input_unit.cpp
   src/session_file_click.cpp
   src/click_bus.cpp
@@ -185,6 +187,10 @@ target_link_libraries(test_model_track_filters PRIVATE sonora_model_audited)
 target_compile_definitions(test_model_track_filters PRIVATE
   SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME model_track_filters COMMAND test_model_track_filters)
+# The strip's input trim and phase switch (ADR-0387).
+add_executable(test_model_input_stage tests/test_input_stage.cpp)
+target_link_libraries(test_model_input_stage PRIVATE sonora_model_audited)
+add_test(NAME model_input_stage COMMAND test_model_input_stage)
 # Aux return and Master automation modes (ADR-0027 §10, format 37).
 add_executable(test_model_strip_automation_mode tests/test_strip_automation_mode.cpp)
 target_link_libraries(test_model_strip_automation_mode PRIVATE sonora_model_audited)
@@ -390,5 +396,5 @@ if(Python3_FOUND)
   add_test(NAME model_rack_session_open
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/rack_session_open.py
                    $<TARGET_FILE:session_load_check>
-                   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/v38-current.sonora)
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/v39-current.sonora)
 endif()

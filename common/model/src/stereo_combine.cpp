@@ -101,6 +101,11 @@ void right_strip_dropped(const Snapshot& s, const TrackEdit& r, const TrackMix& 
     if (rm != nullptr && rm->gain_db != kept.gain_db) {
         dropped.push_back("R fader " + db_text(rm->gain_db));
     }
+    // A side inverted on its own is what a combine would undo in silence.
+    if (rm != nullptr && rm->input_stage != kept.input_stage) {
+        dropped.emplace_back("R input trim and phase");
+    }
+    if (rm != nullptr && rm->filters != kept.filters) dropped.emplace_back("R strip filters");
     if (!r.inserts.empty()) {
         std::string names;
         for (const Insert& i : r.inserts) names += (names.empty() ? "" : ", ") + i.plugin.name;

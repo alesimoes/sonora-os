@@ -127,7 +127,11 @@ namespace sonora::model {
 //    only when set, and a group's "members" may name an explicit aux bus. A
 //    version 37 file opens unchanged; one that holds the colour key is
 //    refused.
-constexpr std::int64_t kFormatVersion = 38;
+// 39 (ADR-0387, input trim and phase): an audio track may carry
+//    "input_stage" ({"trim_db", "invert"}), only when not the default. An
+//    older file opens at unity, not inverted; one that holds the key is
+//    refused.
+constexpr std::int64_t kFormatVersion = 39;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

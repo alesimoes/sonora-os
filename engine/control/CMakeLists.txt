@@ -654,6 +654,10 @@ add_test(NAME missing_media_server COMMAND test_missing_media_server)
 add_executable(test_mix_only_revision tests/test_mix_only_revision.cpp)
 target_link_libraries(test_mix_only_revision PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME mix_only_revision COMMAND test_mix_only_revision)
+# The strip's trim, phase and filters move with their track (ADR-0387).
+add_executable(test_strip_top_moves tests/test_strip_top_moves.cpp)
+target_link_libraries(test_strip_top_moves PRIVATE sonora_control sonora_backend_fake)
+add_test(NAME strip_top_moves COMMAND test_strip_top_moves)
 
 # The bus fader and the bus meter, by send and by output routing (plan
 # mixer.bus_fader_vu, slice A1).

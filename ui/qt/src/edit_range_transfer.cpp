@@ -218,12 +218,13 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
 void EditController::move_range_drag(double x, double y) {
     const int n = static_cast<int>(snapshot().edit->tracks.size());
     drag_.row_to = drop_row(view_, y, drag_.track, n);
-    drag_.copy = drag_alt_;
+    drag_.copy = drag_alt_ && !free_values_;
+    drag_.caught = Drag::Caught::None;
     // Inside the dead zone, or with Shift, the time is held exactly: a drag
     // meant to go straight down never lands a few samples off (ADR-0368).
     Frames to = drag_.orig_start;
     if (!drag_shift_ && std::abs(x - drag_.press_x) >= kRangeDeadZonePx) {
-        to = snapped(drag_.orig_start + (view_.frame_at(x) - drag_.press_frame));
+        to = placed(drag_.orig_start + (view_.frame_at(x) - drag_.press_frame));
     }
     drag_.start = to;
     drag_.end = to + (drag_.orig_end - drag_.orig_start);
@@ -232,15 +233,14 @@ void EditController::move_range_drag(double x, double y) {
 }
 
 void EditController::set_drag_keys(bool alt, bool shift) {
-    const bool changed = alt != drag_alt_ || shift != drag_shift_;
     drag_alt_ = alt;
     drag_shift_ = shift;
     // A key pressed or let go with the pointer still: the ghost follows it.
-    if (changed && drag_.kind == Drag::Kind::Move && drag_.range && drag_.moved) {
+    // Always, as Ctrl (free_values_, set just before) is read too and its
+    // change cannot be seen here.
+    if (drag_.kind == Drag::Kind::Move && drag_.range && drag_.moved) {
         move_range_drag(drag_.last_x, drag_.last_y);
     }
-    // A whole clip also reads Ctrl (free_values_, set just before), whose
-    // change this call cannot see: its ghost is always brought up to date.
     if (drag_.kind == Drag::Kind::Move && !drag_.range && drag_.mode == Drag::Mode::None &&
         drag_.moved) {
         move_region_drag(drag_.last_x, drag_.last_y);

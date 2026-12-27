@@ -238,6 +238,11 @@ inline constexpr AgentCommandTool kAgentStagedCommands[] = {
     {"automation.clear_track", "automation.clear_track"},
     {"automation.dip", "automation.dip"},
     {"automation.dip.repeat", "automation.dip.repeat"},
+    // ADR-0387: the strip values a mix agent sets.
+    {"track.hpf.set", "track.hpf.set"},
+    {"track.lpf.set", "track.lpf.set"},
+    {"track.polarity.toggle", "track.polarity.toggle"},
+    {"track.trim", "track.trim"},
 };
 
 // ADR-0380 U2: catalogue ids that change how the operator looks at the
@@ -273,6 +278,7 @@ inline constexpr const char* kAgentUiCommands[] = {
     "session.remove_unused_audio",
     // Sync Tracks' window (the sync.tracks tool, kAgentCommandTools).
     "edit.sync_tracks",
+    "view.clip_gain_line",
 };
 // Catalogue ids the interface runs on the document at its insert cursor:
 // relayed, they would edit the live session outside the job's undo step and

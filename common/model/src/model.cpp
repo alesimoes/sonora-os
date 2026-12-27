@@ -240,7 +240,7 @@ bool TrackMix::operator==(const TrackMix& o) const {
            solo == o.solo && solo_safe == o.solo_safe && midi == o.midi &&
            automation == o.automation && track_punch == o.track_punch &&
            record_safe == o.record_safe && input_unit == o.input_unit &&
-           filters == o.filters;
+           filters == o.filters && input_stage == o.input_stage;
 }
 
 const Source* SourcePool::find(Id id) const {
@@ -1269,6 +1269,15 @@ std::string mix_problem(const TrackMix& m, TrackKind kind, std::uint16_t track_c
     if (kind != TrackKind::Audio && !m.filters.is_default()) {
         where = "filters";
         return "only an audio track has the strip filters";
+    }
+    if (kind != TrackKind::Audio && !m.input_stage.is_default()) {
+        where = "input_stage";
+        return "only an audio track has the input trim and phase switch";
+    }
+    why = input_stage_problem(m.input_stage);
+    if (!why.empty()) {
+        where = "input_stage.trim_db";
+        return why;
     }
     if (kind == TrackKind::Audio) {
         std::string at;

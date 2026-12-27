@@ -38,15 +38,20 @@ Rectangle {
     // A band is drawn only where the row holds it whole: one that spilled
     // out would be painted over by the next track.
     function fits(y, h) { return y + h <= height - 2 }
-    readonly property int faderY: controlsY + rowH + 1
+    readonly property int faderY: controlsY + rowH + 1 + (consoleOwnRow ? 17 : 0)
     readonly property bool showFader: large && ((views & 8) !== 0 || tall) && fits(faderY, 10)
     // The pan, under the fader, where the row is tall enough for both.
     readonly property int panY: faderY + (showFader ? 11 : 0)
     readonly property bool showPan: tall && fits(panY, 30)
-    // HPF / LPF (ADR-0371), on a tall audio header: the switches, a
-    // right-click for the knobs.
-    readonly property bool showFilters: tall && kind === "audio" && typeof trackFilters !== "undefined"
-                                        && trackFilters !== null && fits(filtersY, 36)
+    // The console strip's top (ADR-0387): trim, phase, HPF and LPF in one
+    // row on a tall audio header; the switches alone, a right-click for the
+    // rest, from Medium up: beside the I/O chips, or on a row of their own
+    // where those are off.
+    readonly property bool hasConsole: kind === "audio" && typeof trackFilters !== "undefined"
+                                       && trackFilters !== null
+    readonly property bool showFilters: tall && hasConsole && fits(filtersY, 36)
+    readonly property bool showSwitches: roomy && !tall && hasConsole
+    readonly property bool consoleOwnRow: showSwitches && !showChips
     readonly property int filtersY: panY + (showPan ? 31 : 0)
     readonly property int insertsY: filtersY + (showFilters ? 37 : 0)
     readonly property bool showInserts: large && (views & 2) !== 0 && fits(insertsY, 14)
@@ -65,7 +70,7 @@ Rectangle {
     visible: row.hidden !== true && y + height >= 0 && y <= parent.height
     color: selected ? Theme.raised : Theme.panel
     // Over the rows below while a list or a tooltip of its own drops there.
-    z: headerAutoMode.open ? 100 : controlsRow.hovered || takesButton.hovered || autoLanes.hovered ? 1 : 0
+    z: headerAutoMode.open || headerSwitches.popoverOpen ? 100 : controlsRow.hovered || headerSwitches.hovered || takesButton.hovered || autoLanes.hovered ? 1 : 0
     // The one-letter buttons say what they are to a pointer that rests on them.
     readonly property int tipDelay: 700
 
@@ -221,7 +226,7 @@ Rectangle {
         visible: header.showChips && !header.compact && info !== null && info.audio === true
         x: header.roomy ? Theme.space3 : outButton.x - Theme.space1 - width
         y: header.roomy ? header.chipsY : header.row1Y
-        width: visible ? Math.min(implicitWidth, header.roomy ? 84 : 48) : 0; implicitHeight: header.rowH
+        width: visible ? Math.min(implicitWidth, header.showSwitches ? 48 : header.roomy ? 84 : 48) : 0; implicitHeight: header.rowH
         io: owner.io
         row: header.index
         onPickRequested: (at, r) => header.inputPickRequested(at, r)
@@ -234,7 +239,7 @@ Rectangle {
         x: header.roomy ? (inButton.visible ? inButton.x + inButton.width + Theme.space1 : Theme.space3)
                         : playlistSelector.x - Theme.space1 - width
         y: header.roomy ? header.chipsY : header.row1Y
-        width: Math.min(implicitWidth, header.roomy ? 78 : 58); implicitHeight: header.rowH
+        width: Math.min(implicitWidth, header.showSwitches ? 48 : header.roomy ? 78 : 58); implicitHeight: header.rowH
         sends: owner.sends
         io: owner.io
         row: header.index
@@ -405,7 +410,19 @@ Rectangle {
         width: header.bandWidth
         filters: header.showFilters ? trackFilters : null
         track: header.index
-        narrow: true
+        oneRow: true
+    }
+    HeaderConsole {
+        id: headerSwitches
+        objectName: "headerConsole" + header.index
+        visible: header.showSwitches
+        z: popoverOpen ? 50 : 0
+        x: header.consoleOwnRow ? Theme.space3 : header.width - 14 - 2 * Theme.space1 - 18 - width
+        y: header.consoleOwnRow ? header.controlsY + header.rowH + 1 : header.chipsY
+        width: implicitWidth
+        height: header.consoleOwnRow ? 16 : header.rowH
+        filters: header.hasConsole ? trackFilters : null
+        track: header.index
     }
     HeaderInserts {
         objectName: "headerInserts" + header.index

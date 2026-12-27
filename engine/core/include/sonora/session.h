@@ -16,6 +16,7 @@
 #include "sonora/edge_ramp.h"
 #include "sonora/dsp/meter.h"
 #include "sonora/dsp/track_filter_bank.h"
+#include "sonora/dsp/track_input_stage.h"
 #include "sonora/fade_curve.h"
 #include "sonora/graph_schedule.h"
 #include "sonora/chain_runner.h"
@@ -1481,6 +1482,8 @@ private:
     // row that now plays another track starts from that track's settings
     // with clear state, never with the last one's ring.
     std::unique_ptr<dsp::TrackFilterBank[]> track_filters_;
+    // The input trim and phase before them (ADR-0387), same rows and owners.
+    std::unique_ptr<dsp::TrackInputStage[]> track_inputs_;
     static constexpr uint64_t kNoFilterOwner = ~uint64_t{0};
     std::unique_ptr<uint64_t[]> filter_owner_;
     std::unique_ptr<uint8_t[]> filter_channels_;

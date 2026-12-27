@@ -15,6 +15,7 @@
 
 #include "checks.h"
 #include "click_bus_codec.h"
+#include "input_stage_io.h"
 #include "midi_json.h"
 #include "session_migrations.h"
 #include "track_filters_io.h"

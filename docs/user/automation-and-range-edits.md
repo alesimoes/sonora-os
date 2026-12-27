@@ -175,6 +175,15 @@ selected track at once, as one step that one Ctrl+Z takes back.
 - MIDI tracks in the selection are left alone; a notice that stays on
   screen names them.
 
+### The clip gain line
+
+Every clip shows its gain as a line with the value in dB. With the Smart Tool
+or the Grabber, drag the line up or down: the whole clip changes, or every
+picked clip. With a time range selected, a drag inside it changes that part
+alone. **Ctrl** is finer, and one drag is one undo step. Tracks lower than
+about 60 px draw the line but have no room to drag it. **Edit > Clip > Clip
+Gain Line on Clips** hides it.
+
 ### Clip gain on a range
 
 - Clip gain up and down (and the Clip Gain dialog) change only what lies

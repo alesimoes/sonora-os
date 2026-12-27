@@ -23,7 +23,7 @@ class SessionModel;
 class TrackFilterModel : public QObject {
     Q_OBJECT
     // Per display track: {audio, hpOn, hpHz, hpSteep, hpText, lpOn, lpHz,
-    // lpSteep, lpText}. A MIDI or instrument track has audio false and no
+    // lpSteep, lpText, trimDb, trimText, inverted, frozen}. A MIDI or instrument track has audio false and no
     // row on its strip (v1 filters an audio track's source).
     Q_PROPERTY(QVariantList tracks READ tracks NOTIFY changed)
 
@@ -39,6 +39,11 @@ public:
     Q_INVOKABLE bool setSteep(int track, bool high, bool steep);
     // Alt-click on a knob: back to 80 Hz or 12 kHz.
     Q_INVOKABLE bool resetHz(int track, bool high);
+
+    // The input trim, clamped to its range and step, and the phase switch
+    // (ADR-0387).
+    Q_INVOKABLE bool setTrim(int track, qreal db);
+    Q_INVOKABLE bool togglePolarity(int track);
 
     Q_INVOKABLE qreal norm(bool high, qreal hz) const;
     Q_INVOKABLE qreal hzAt(bool high, qreal norm) const;

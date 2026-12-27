@@ -23,7 +23,9 @@ enum class RenderKind {
     // The track's playlist through its active inserts, on a new playlist the
     // track then plays, the inserts made inactive. Undone by Unfreeze.
     Freeze,
-    // The same, kept: the new playlist carries no record of the freeze.
+    // The same, kept: the new playlist carries no record of the freeze. The
+    // strip's trim, phase and filters are in the print and go to neutral; as
+    // every mix value, Undo does not bring them back (ADR-0009 section 3).
     Commit,
     // [start, end) of the active playlist through the inserts, on a copy of
     // it that the track then plays; the inserts are made inactive because

@@ -67,13 +67,14 @@ bool straddles(const Playlist& p, const std::vector<FrameSpan>& spans,
 void EditController::move_region_drag(double x, double y) {
     const int n = static_cast<int>(snapshot().edit->tracks.size());
     drag_.row_to = drop_row(view_, y, drag_.track, n);
-    drag_.copy = drag_alt_ || free_values_;
+    drag_.copy = drag_alt_ != free_values_;   // both: placed freely, not copied
     // Shift, or a drop on another row inside the dead zone, holds the time
     // exactly: a clip sent straight down never lands a few samples off.
     const bool hold = drag_shift_ ||
                       (drag_.off_row() && std::abs(x - drag_.press_x) < kClipDeadZonePx);
+    drag_.caught = Drag::Caught::None;
     Frames to = drag_.orig_start;
-    if (!hold) to = snapped(drag_.orig_start + (view_.frame_at(x) - drag_.press_frame));
+    if (!hold) to = placed(drag_.orig_start + (view_.frame_at(x) - drag_.press_frame));
     drag_.start = to;
     drag_.end = to + (drag_.orig_end - drag_.orig_start);
     drag_.last_x = x;

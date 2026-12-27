@@ -183,6 +183,7 @@ EditController::EditController(TimelineDocument& doc) : doc_(doc) {
 
 void EditController::document_replaced() {
     drag_ = Drag{};
+    mark_.reset();
     follow_notice_.clear();
     dip_last_ = DipArgs{};
     tempo_undo_.clear();

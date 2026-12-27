@@ -14,7 +14,8 @@ namespace {
 
 const char* const kKeys[] = {"tracks", "regions", "from",  "to",       "at",    "db",
                              "colour", "param",   "count", "channels", "group", "folder",
-                             "vca",    "ramp_in", "ramp_out", "length", "name"};
+                             "vca",    "ramp_in", "ramp_out", "length", "hz",
+                             "name"};
 
 bool known(const std::string& key) {
     for (const char* k : kKeys) {

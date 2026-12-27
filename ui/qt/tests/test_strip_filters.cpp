@@ -142,6 +142,41 @@ int model_reaches_the_engine() {
     return 0;
 }
 
+int trim_and_phase_reach_the_engine() {
+    Rig r;
+    CHECK(r.connect());
+    const auto stage = [&r](int t) {
+        const model::Snapshot& s = r.fake.document();
+        return s.mix.find(s.edit->tracks[static_cast<std::size_t>(t)]->id)->input_stage;
+    };
+    CHECK(r.row(0)[QStringLiteral("trimText")].toString() == QStringLiteral("0.0 dB"));
+    const std::size_t depth = r.session.controller().document().history().undo_depth();
+    CHECK(r.filters.setTrim(0, 6.0) && r.filters.togglePolarity(0));
+    r.settle();
+    CHECK(stage(0).trim_db == 6.0f && stage(0).invert && stage(1).is_default());
+    CHECK(r.row(0)[QStringLiteral("trimText")].toString() == QStringLiteral("+6.0 dB"));
+    CHECK(r.row(0)[QStringLiteral("inverted")].toBool());
+    CHECK(r.filters.setTrim(0, 90.0));   // past the end: clamped
+    r.settle();
+    CHECK(stage(0).trim_db == model::kTrimMaxDb);
+    CHECK(r.session.controller().document().history().undo_depth() == depth);
+
+    CommandContext ctx;
+    ctx.target = 1;
+    CHECK(r.router.invoke("track.polarity.toggle", ctx).result == DispatchResult::Ok);
+    ctx.argument = "-4.5 dB";
+    CHECK(r.router.invoke("track.trim", ctx).result == DispatchResult::Ok);
+    ctx.argument = "120";
+    CHECK(r.router.invoke("track.hpf.set", ctx).result == DispatchResult::Ok);
+    r.settle();
+    CHECK(stage(1).invert && std::fabs(stage(1).trim_db + 4.5f) < 1e-3f);
+    CHECK(r.engine_side(1).hp.enabled && r.engine_side(1).hp.freq_hz == 120.0f);
+    ctx.argument = "loud";
+    CHECK(r.router.invoke("track.trim", ctx).result != DispatchResult::Ok);
+    std::printf("  trim and phase reach the engine: ok\n");
+    return 0;
+}
+
 int commands_act_on_their_target() {
     Rig r;
     CHECK(r.connect());
@@ -181,7 +216,7 @@ int the_row_in_qml() {
     row->setProperty("track", 0);
     window.show();
     CHECK(QTest::qWaitForWindowExposed(&window));
-    CHECK(row->isVisible() && row->implicitHeight() == 36);
+    CHECK(row->isVisible() && row->implicitHeight() == 52);
 
     // Wide: In switches the high-pass in.
     QQuickItem* in = find(row, QStringLiteral("stripHpfIn0"));
@@ -189,6 +224,20 @@ int the_row_in_qml() {
     QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centre(in));
     r.settle();
     CHECK(r.engine_side(0).hp.enabled);
+
+    // Over them, the input trim and the phase switch.
+    QQuickItem* flip = find(row, QStringLiteral("stripPolarity0"));
+    QQuickItem* trim = find(row, QStringLiteral("stripTrim0"));
+    CHECK(flip != nullptr && trim != nullptr && flip->isVisible() && trim->isVisible());
+    QTest::mouseClick(&window, Qt::LeftButton, Qt::NoModifier, centre(flip));
+    const QPoint level = centre(trim);
+    QTest::mousePress(&window, Qt::LeftButton, Qt::NoModifier, level);
+    QTest::mouseMove(&window, level - QPoint(0, 10));
+    QTest::mouseMove(&window, level - QPoint(0, 20));
+    QTest::mouseRelease(&window, Qt::LeftButton, Qt::NoModifier, level - QPoint(0, 20));
+    r.settle();
+    CHECK(r.row(0)[QStringLiteral("inverted")].toBool());
+    CHECK(r.row(0)[QStringLiteral("trimDb")].toDouble() > 0.0);
 
     // A drag up raises the frequency; the engine has each step.
     QQuickItem* knob = find(row, QStringLiteral("stripHpfKnob0"));
@@ -230,6 +279,7 @@ int main(int argc, char** argv) {
     register_types();
     int failed = 0;
     failed += model_reaches_the_engine();
+    failed += trim_and_phase_reach_the_engine();
     failed += commands_act_on_their_target();
     failed += the_row_in_qml();
     if (failed != 0) {

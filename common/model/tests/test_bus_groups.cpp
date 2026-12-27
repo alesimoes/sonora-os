@@ -77,7 +77,7 @@ int test_colour_and_file() {
     CHECK(loaded.snapshot.edit->buses[0].colour == 5);
     CHECK(loaded.snapshot.edit->groups == r.h.current().edit->groups);
     std::string old = file;
-    const std::size_t at = old.find("\"sonora_session\": 38");
+    const std::size_t at = old.find("\"sonora_session\": 39");
     CHECK(at != std::string::npos);
     old.replace(at, 20, "\"sonora_session\": 37");
     CHECK(!deserialize(old, loaded, le));

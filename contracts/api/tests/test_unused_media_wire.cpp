@@ -73,7 +73,7 @@ bool read_all(const UnusedMediaReport& r, UnusedMediaReport& out, std::size_t& p
     return true;
 }
 
-void version() { CHECK(kProtocolVersion == 131); }
+void version() { CHECK(kProtocolVersion == 132); }
 
 void round_trips() {
     std::string why;

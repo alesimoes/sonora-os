@@ -200,14 +200,15 @@ void EditController::move_picks_drag(double x, double y) {
     drag_.row_to = drop_row(view_, y, drag_.track, n);
     if (drag_.off_row()) drag_.moved = true;
     if (!drag_.moved) return;
-    drag_.copy = drag_alt_ || free_values_;
+    drag_.copy = drag_alt_ != free_values_;
     // Shift holds the time, but not when it was the Shift that picked the
     // clip; so does a drop on another row inside the dead zone.
     const bool hold = (drag_shift_ && !drag_.added) ||
                       (drag_.off_row() && std::abs(x - drag_.press_x) < kClipDeadZonePx);
+    drag_.caught = Drag::Caught::None;
     Frames delta = 0;
     if (!hold) {
-        delta = snapped(drag_.orig_start + (view_.frame_at(x) - drag_.press_frame)) -
+        delta = placed(drag_.orig_start + (view_.frame_at(x) - drag_.press_frame)) -
                 drag_.orig_start;
     }
     // The set stops at the session start rather than being refused.

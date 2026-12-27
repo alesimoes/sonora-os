@@ -393,6 +393,18 @@ Item {
         }
     }
 
+    // The marked point and the lines of a clip being moved, over the rulers
+    // and the tracks; the mouse goes through.
+    TimelineGuides {
+        objectName: "timelineGuides"
+        z: 4
+        x: Theme.trackHeaderWidth
+        width: parent.width - Theme.trackHeaderWidth
+        anchors { top: rulers.top; bottom: tracks.bottom }
+        rulersHeight: rulers.height
+        session: edit.session
+    }
+
     // Where the view sits in the session (ADR-0300), under the timeline only:
     // the header column does not scroll sideways.
     EditHScrollBar {

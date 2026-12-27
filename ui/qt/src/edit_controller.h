@@ -91,6 +91,9 @@ struct ViewState {
     // the controller seeds and changes it, a lane not in it reads as the
     // default window around 0.
     std::map<std::pair<model::Id, int>, LaneScale> lane_scales;
+    // The clip gain line, its value and its grip on every clip (ADR-0387);
+    // off, only a clip whose gain was changed shows its line.
+    bool gain_lines = false;
     LaneScale lane_scale(model::Id track, int lane) const {
         const auto it = lane_scales.find({track, lane});
         return it != lane_scales.end() ? it->second : LaneScale::opened(lane_param(lane), 0.0f);
@@ -361,6 +364,11 @@ public:
     bool move_tracks(std::vector<int> moved, int before, std::string& why);
     bool select_next_track(int delta, std::string& why);
     void set_insertion(model::Frames f);
+    // The marked point (edit_mark.cpp, ADR-0387): the last click in time,
+    // kept while clips are picked and moved, until another click or session.
+    const std::optional<model::Frames>& mark() const { return mark_; }
+    void set_mark(model::Frames f) { mark_ = f < 0 ? 0 : f; }
+    void set_gain_lines(bool on) { view_.gain_lines = on; }
     // As a click with the Grabber: the region, its track, and its bounds.
     bool select_region(model::Id region);
     // Whether a right-click on `region` at frame `at` of row `track` is on
@@ -1028,6 +1036,14 @@ public:
     // out. Refused on a MIDI or instrument track.
     bool track_filters(int track, model::TrackFilters& out, std::string& why) const;
     bool set_track_filters(int track, const model::TrackFilters& filters, std::string& why);
+    // The input trim and phase before them (TrackMix::input_stage, ADR-0387,
+    // edit_input_stage.cpp), the same way; set_filter_hz() also puts the
+    // filter in. All refused on a frozen track, which has them printed.
+    model::InputStage input_stage(int track) const;
+    bool set_input_stage(int track, const model::InputStage& stage, std::string& why);
+    bool set_input_trim(int track, float db, std::string& why);
+    bool toggle_polarity(int track, std::string& why);
+    bool set_filter_hz(int track, bool high_pass, float hz, std::string& why);
     bool toggle_track_filter(int track, bool high_pass, std::string& why);
     // Off, Read, Touch, Latch, Write, Trim (Touch/Trim), Write/Trim and
     // round to Off: the selector's order. Pro Tools' own order is unverified
@@ -1220,6 +1236,16 @@ private:
     // row is transfer_range, the same row without Alt is shift_range.
     void move_range_drag(double x, double y);
     bool release_range_drag(const Drag& d, std::string& why);
+    // Where a moved clip or range starts when its pointer asks for `start`:
+    // the marked point when near, else snapped(). Ctrl and Alt together
+    // place it freely, so together they do not copy.
+    model::Frames placed(model::Frames start);
+    bool drag_free() const { return drag_alt_ && free_values_; }
+    // The clip gain line (edit_clip_gain_drag.cpp).
+    bool press_gain_line(const Hit& h, const Selection& before, double x, double y);
+    void move_clip_gain(double x, double y);
+    bool release_clip_gain(const Drag& d, std::string& why);
+    std::vector<model::Id> gain_drag_clips(const Drag& d) const;
     // A whole clip in the hand (edit_region_drag.cpp): the row under the
     // pointer, Ctrl or Alt to copy, Shift or the dead zone to hold the time.
     void move_region_drag(double x, double y);
@@ -1236,6 +1262,9 @@ private:
     bool lane_target(int& track, int& lane) const;
     bool change_lane_scale(int track, int lane, const LaneScale& to);
     bool free_values_ = false;
+    std::optional<model::Frames> mark_;
+    // A press on the gain line that turned out to be another gesture's.
+    bool gain_line_passed_ = false;
     LaneSpan default_lane_span_ = LaneSpan::Db6;
 
     mutable ViewState view_;

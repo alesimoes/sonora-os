@@ -6,6 +6,7 @@
 
 #include "sonora/missing_source.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/render_in_place.h"
 #include "sonora/session.h"
 
 namespace sonora {
@@ -190,6 +191,8 @@ bool PlaybackController::show(const model::Snapshot& snapshot, std::string& erro
     std::vector<model::Id> order = model::track_order(*snapshot.edit);
     for (uint32_t e = 0; e < plan->track_mix_count; ++e) {
         plan->track_mix[e].track = e < order.size() ? order[e] : 0;
+        plan->track_mix[e].frozen =
+            e < order.size() && model::frozen_playlist(*snapshot.edit->tracks[e]) != nullptr;
     }
     // While a published plan's mix waits to be adopted, the atomics are
     // about to change order: a plan matching them now may still be held

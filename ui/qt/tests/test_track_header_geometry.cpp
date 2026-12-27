@@ -34,7 +34,7 @@ const char* const kItems[] = {
     "kindBadge", "trackName", "takes", "autolanes", "playlistSelector", "headerGroupTags",
     "editTrackInput", "editTrackOutput", "arm", "editInput", "editSolo", "editMute",
     "editAutoMode", "headerGain", "trackHeightButton", "editMeter", "headerFader", "headerPan",
-    "headerFilters", "headerInserts", "headerSends"};
+    "headerFilters", "headerConsole", "headerInserts", "headerSends"};
 // Flat decorations on the leading edge: beside everything, but never on the separator.
 const char* const kEdge[] = {"trackColour", "headerGroupBar"};
 
@@ -106,6 +106,8 @@ int missing(ClarityRig& rig, const char* label, bool io_on) {
     if (h >= 46 && io_row) owe({"editTrackInput", "editTrackOutput"});
     if (h >= 60) owe({"kindBadge", "headerGroupTags"});
     if (h >= 60 && io_row) owe({"trackHeightButton"});
+    // Phase, HP and LP from Medium up; a tall one has the whole console row.
+    if (h >= 60) owe({h >= 170 ? "headerFilters" : "headerConsole"});
     const auto items = placed(rig, header, kItems, static_cast<int>(std::size(kItems)));
     int bad = 0;
     for (const char* name : must) {

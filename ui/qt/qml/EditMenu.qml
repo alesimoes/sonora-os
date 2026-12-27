@@ -50,6 +50,7 @@ Item {
             { name: "editRegionColour", label: "Region Colour…", command: "region.colour", on: true },
             { name: "editFades", label: "Fades…", command: "edit.fades", on: true },
             { name: "editClipGain", label: "Clip Gain…", command: "clip.gain", on: true },
+            { name: "editClipGainLine", label: "Clip Gain Line on Clips", command: "view.clip_gain_line", on: true },
             { name: "editVocalPitch", label: "Edit Vocal Pitch…", command: "pitch.edit", on: true },
             { header: "Group and loop" },
             { name: "editGroupClips", label: "Group Clips", command: "clip.group", on: true },

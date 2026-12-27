@@ -62,6 +62,7 @@
         "track.height_up",
         "track.hide",
         "track.show_all",
+        "view.clip_gain_line",
         "window.bounce",
         "window.config_recall",
         "window.config_store",

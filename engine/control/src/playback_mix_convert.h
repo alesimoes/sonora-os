@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "sonora/dsp/track_filter_bank.h"
+#include "sonora/dsp/track_input_stage.h"
 #include "sonora/model/operations.h"
 #include "sonora/plan_builder.h"
 #include "sonora/session.h"
@@ -52,8 +53,10 @@ inline float vca_factor(const model::Snapshot& snapshot, model::Id track) {
     return gain_of_db(db);
 }
 
-// The strip filters as the audio thread reads them (ADR-0371): one word.
-inline uint64_t filters_word(const model::TrackFilters& f) {
+// The strip's input trim, phase (ADR-0387) and filters (ADR-0371) as the
+// audio thread reads them: one word.
+inline uint64_t strip_word(const model::TrackMix& m) {
+    const model::TrackFilters& f = m.filters;
     dsp::TrackFilterParams p;
     p.hp_on = f.hp.enabled;
     p.hp_steep = f.hp.slope_db == model::kFilterSlopeSteep;
@@ -61,7 +64,8 @@ inline uint64_t filters_word(const model::TrackFilters& f) {
     p.lp_on = f.lp.enabled;
     p.lp_steep = f.lp.slope_db == model::kFilterSlopeSteep;
     p.lp_hz = f.lp.freq_hz;
-    return dsp::pack_track_filters(p);
+    return dsp::pack_track_filters(p) |
+           dsp::pack_track_input({m.input_stage.trim_db, m.input_stage.invert});
 }
 
 }  // namespace sonora::playback_mix

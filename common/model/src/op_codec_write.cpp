@@ -115,6 +115,7 @@ Value mix_value(const TrackMix& m) {
     v.set("track_punch", Value::boolean(m.track_punch));
     v.set("record_safe", Value::boolean(m.record_safe));
     if (!m.filters.is_default()) v.set("filters", detail::track_filters_value(m.filters));
+    if (!m.input_stage.is_default()) v.set("input_stage", detail::input_stage_value(m.input_stage));
     return v;
 }
 

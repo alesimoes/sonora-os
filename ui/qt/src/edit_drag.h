@@ -16,10 +16,11 @@ namespace sonora::ui {
 // release turns it into one operation (timeline-model.md).
 struct Drag {
     // Point: a breakpoint added or moved; Stroke: the Pencil's line.
+    // ClipGain: the clip gain line, up or down (edit_clip_gain_drag.cpp).
     // Swipe: a range dragged across a take lane (`lane` its playlist).
     // Pencil: the Pencil on a clip's waveform at sample zoom (ADR-0096).
     enum class Kind { None, Move, TrimStart, TrimEnd, Range, FadeIn, FadeOut, Point, Stroke, Swipe,
-                      Pencil, Loop, Crossfade };
+                      Pencil, Loop, Crossfade, ClipGain };
     Kind kind = Kind::None;
     // What a Trim or Grabber sub-mode makes of the kind above (ADR-0376):
     // Stretch is a TrimEnd that sends an elastic ratio, LoopTrim a Loop that
@@ -66,6 +67,13 @@ struct Drag {
     double last_x = 0, last_y = 0;   // where the pointer last was, for a key change
     // A fade drag's length as the drop would set it; 0 removes the fade.
     model::Frames fade = 0;
+    // A ClipGain drag: what the drop would add, in dB; `range` then says it
+    // is the selected range's alone.
+    float gain_db = 0.0f;
+    // A move held by the marked point (edit_mark.cpp): by the clip's start, or
+    // by the point it was grabbed at.
+    enum class Caught { None, Start, Grab };
+    Caught caught = Caught::None;
     // A Loop drag: the whole repeats the drop would lay (0 lays none).
     int loops = 0;
     // A trim's playlist as the drop would leave it, neighbours overwritten;

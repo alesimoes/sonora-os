@@ -162,6 +162,10 @@ add_test(NAME widened_track COMMAND test_widened_track)
 add_executable(test_track_filters tests/test_track_filters.cpp)
 target_link_libraries(test_track_filters PRIVATE sonora_core)
 add_test(NAME track_filters COMMAND test_track_filters)
+# The input trim and phase before them (ADR-0387).
+add_executable(test_track_input_stage tests/test_track_input_stage.cpp)
+target_link_libraries(test_track_input_stage PRIVATE sonora_core)
+add_test(NAME track_input_stage COMMAND test_track_input_stage)
 
 add_executable(test_chain_end tests/test_chain_end.cpp)
 target_link_libraries(test_chain_end PRIVATE sonora_core)
