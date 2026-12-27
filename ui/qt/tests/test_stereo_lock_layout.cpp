@@ -18,17 +18,30 @@ static bool near(double a, double b, double e = 1e-6) { return std::fabs(a - b) 
 static const double kNaN = std::numeric_limits<double>::quiet_NaN();
 
 static void telemetry_and_keys() {
-    // Four curves, one point a band, named as the descriptor's.
-    CHECK(std::string(stereo_lock_curve_id(kStereoLockBalanceIn)) == "balance_in");
-    CHECK(std::string(stereo_lock_curve_id(kStereoLockBalanceOut)) == "balance_out");
-    CHECK(std::string(stereo_lock_curve_id(kStereoLockCorrIn)) == "corr_in");
-    CHECK(std::string(stereo_lock_curve_id(kStereoLockCorrOut)) == "corr_out");
-    // 6 + 5 + 24 = 35 controls (bypass is the panel's own switch), all different.
+    // Four curves, one a unit, named as the descriptor's; six points a series.
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockBalance)) == "balance");
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockCorrelation)) == "correlation");
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockWidth)) == "width");
+    CHECK(std::string(stereo_lock_curve_id(kStereoLockReduction)) == "reduction");
+    CHECK(stereo_lock_point(kStereoLockOut, 2) == 8 && stereo_lock_series(kStereoLockWidth) == 3 &&
+          stereo_lock_series(kStereoLockReduction) == 2);
+    // 9 + 5 + 96 = 110 controls (bypass is the panel's own switch), all different.
     const auto& keys = stereo_lock_keys();
-    CHECK(keys.size() == 35);
-    CHECK(std::set<std::string>(keys.begin(), keys.end()).size() == 35);
+    CHECK(keys.size() == 110);
+    CHECK(std::set<std::string>(keys.begin(), keys.end()).size() == 110);
     CHECK(stereo_lock_band_key(3, "target") == "b4_target");
     CHECK(stereo_lock_xover_key(0) == "x1" && stereo_lock_xover_key(4) == "x5");
+}
+
+// "Convert to the new law": the same times and the same bound, on the new ranges.
+static void conversion() {
+    const auto log_value = [](double lo, double hi, double pos) { return lo * std::pow(hi / lo, pos); };
+    const double attack = std::log(80.0 / 5.0) / std::log(100.0), release = std::log(800.0 / 50.0) / std::log(100.0);
+    CHECK(near(log_value(10.0, 5000.0, stereo_lock_converted_attack(attack)), 80.0, 1e-6));
+    CHECK(near(log_value(50.0, 10000.0, stereo_lock_converted_release(release)), 800.0, 1e-6));
+    CHECK(stereo_lock_converted_attack(0.0) == 0.0);  // 5 ms is under the new range: its least, 10 ms
+    CHECK(near(18.0 * stereo_lock_converted_range(0.6), -20.0 * std::log10(0.4), 1e-9));
+    CHECK(stereo_lock_converted_range(0.0) == 0.0 && stereo_lock_converted_range(1.0) == 1.0);
 }
 
 static void ribbon_mapping() {
@@ -65,12 +78,17 @@ static void texts() {
     // No input reading: "--", whatever the out says; a missing out is just left off.
     CHECK(stereo_lock_balance_text(kNaN, 0.3, true) == "--" && stereo_lock_corr_text(kNaN, kNaN, true) == "--");
     CHECK(stereo_lock_corr_text(0.36, kNaN, true) == "in 0.36");
+    CHECK(stereo_lock_width_text(-12.0, -15.06, true) == "in -12.0  out -15.1");
+    CHECK(stereo_lock_reduction_text(3.24, 0.0) == "M -3.2  S -0.0" && stereo_lock_reduction_text(kNaN, 1.0) == "--");
 }
 
 static void fractions() {
     CHECK(near(stereo_lock_balance_fraction(3.0), 0.5) && near(stereo_lock_balance_fraction(-6.0), -1.0));
     CHECK(near(stereo_lock_balance_fraction(40.0), 1.0) && near(stereo_lock_balance_fraction(-40.0), -1.0));
     CHECK(near(stereo_lock_corr_fraction(0.25), 0.25) && near(stereo_lock_corr_fraction(7.0), 1.0));
+    CHECK(near(stereo_lock_width_fraction(-30.0), 0.0) && near(stereo_lock_width_fraction(-12.0), 0.5) &&
+          near(stereo_lock_width_fraction(60.0), 1.0) && std::isnan(stereo_lock_width_fraction(-1000.0)));
+    CHECK(near(stereo_lock_reduction_fraction(6.0), 0.5) && near(stereo_lock_reduction_fraction(24.0), 1.0));
     CHECK(std::isnan(stereo_lock_balance_fraction(kNaN)) && std::isnan(stereo_lock_corr_fraction(kNaN)));
     CHECK(!stereo_lock_has_reading(kNaN) && !stereo_lock_has_reading(std::numeric_limits<double>::infinity()) &&
           stereo_lock_has_reading(0.0));
@@ -93,6 +111,7 @@ static void smoothing() {
 
 int main() {
     telemetry_and_keys();
+    conversion();
     ribbon_mapping();
     marker_limits();
     texts();

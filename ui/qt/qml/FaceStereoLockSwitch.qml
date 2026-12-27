@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS Stereo Lock's two-state switch with its lamp (BAL on a band, BYPASS on
-// the panel): lit while the thing is working. Bound to a two-step parameter
+// AS Stereo Lock's two-state switch with its lamp (CENTRE and SOLO on a band,
+// BYPASS and LINK BANDS on the panel): lit while the thing is working. Bound to a two-step parameter
 // (`param`), or, with none, to `on` and `flipped` for a switch of the host's.
 // Space and Return flip it; Alt-click is the default, as on every control.
 import QtQuick
@@ -17,6 +17,7 @@ Item {
     property string textOff: "OFF"
     property string name: param !== "" ? face.spec(param).name : "Bypass"
     property string hint: ""
+    property string hostId: "host"  // which one of the panel's own switches, with no parameter
     property color ink: "#efe6c8"
     function flip(alt) {
         if (param === "") flipped()
@@ -24,7 +25,7 @@ Item {
         else face.pick(param, lit ? 0 : 1)
     }
 
-    objectName: "stereoLockSwitch_" + (param !== "" ? param : "host")
+    objectName: "stereoLockSwitch_" + (param !== "" ? param : hostId)
     width: 88; height: 26
     visible: param === "" || face.has(param)
     activeFocusOnTab: true
@@ -56,7 +57,7 @@ Item {
     }
     MouseArea {
         id: area
-        objectName: "stereoLockSwitchArea_" + (sw.param !== "" ? sw.param : "host")
+        objectName: "stereoLockSwitchArea_" + (sw.param !== "" ? sw.param : sw.hostId)
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
@@ -65,7 +66,7 @@ Item {
     Tip {
         scale: 1 / sw.face.drawScale
         transformOrigin: Item.Top
-        text: sw.param !== "" ? sw.name + ": " + (sw.lit ? sw.textOn : sw.textOff) : sw.hint
+        text: sw.param !== "" ? sw.name + ": " + sw.face.now(sw.param).text + "\n" + sw.face.help(sw.param) : sw.hint
         shown: area.containsMouse
         delay: 500
     }

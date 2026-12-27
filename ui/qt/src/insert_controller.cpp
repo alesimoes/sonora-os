@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_controller.h"
-#include "insert_start_values.h"
+#include "new_insert_params.h"
 #include "plugin_groups.h"
 
 #include <iterator>
@@ -362,11 +362,9 @@ bool InsertController::add(int t, int s, int plugin, std::string& why) {
     op.track = strip_id(t);
     op.insert = doc_.reserve_id();
     op.slot = static_cast<uint8_t>(s);
-    op.plugin = ref_of(catalog_.plugins[static_cast<std::size_t>(plugin)]);
-    // A new tuner starts on the session key (ADR-0294), a processor that opens
-    // another way than its port defaults on that (ADR-0390); empty otherwise.
-    op.params = new_insert_params(catalog_.plugins[static_cast<std::size_t>(plugin)], op.plugin,
-                                  doc_.snapshot().settings.key);
+    const api::PluginInfo& info = catalog_.plugins[static_cast<std::size_t>(plugin)];
+    op.plugin = ref_of(info);
+    op.params = new_insert_params(info, op.plugin, doc_.snapshot().settings.key);
     return doc_.submit(op, why);
 }
 
@@ -381,9 +379,9 @@ bool InsertController::replace(int t, int s, int plugin, std::string& why) {
     ReplaceInsert op;
     op.insert = in->id;
     op.replacement = doc_.reserve_id();
-    op.plugin = ref_of(catalog_.plugins[static_cast<std::size_t>(plugin)]);
-    op.params = new_insert_params(catalog_.plugins[static_cast<std::size_t>(plugin)], op.plugin,
-                                  doc_.snapshot().settings.key);
+    const api::PluginInfo& info = catalog_.plugins[static_cast<std::size_t>(plugin)];
+    op.plugin = ref_of(info);
+    op.params = new_insert_params(info, op.plugin, doc_.snapshot().settings.key);
     return doc_.submit(op, why);
 }
 

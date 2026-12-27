@@ -2,7 +2,7 @@
 //
 // What AS Stereo Lock's editor (ui/qt/src/stereo_lock_layout.h) assumes of the
 // processor, against the real descriptor: every parameter key it binds, the
-// four curves of six points it draws, a reading on signal and the no-reading
+// four curves it draws, a reading on signal and the no-reading
 // sentinel (ADR-0383 Amendment 1) on silence, nothing rejected by the
 // telemetry block, and no heap call in process(). Its own file and target so
 // test_editors.cpp stays under the 500-line guideline.
@@ -52,10 +52,12 @@ constexpr double kRate = 48000.0;
 // The editor's keys (stereo_lock_layout.cpp stereo_lock_keys()), written out
 // here because the native tests do not link the Qt module.
 std::vector<std::string> editor_keys() {
-    std::vector<std::string> k = {"mix", "output", "threshold", "window", "attack", "release"};
+    std::vector<std::string> k = {"mix", "output", "threshold", "window", "attack", "release",
+                                  "law", "strength", "monitor"};
     for (int i = 1; i <= 5; ++i) k.push_back("x" + std::to_string(i));
     for (int b = 1; b <= 6; ++b)
-        for (const char* what : {"balance", "max", "target", "amount"})
+        for (const char* what : {"balance", "max", "target", "amount", "bal_depth", "depth", "range", "attack", "release",
+                                 "solo", "comp", "comp_thr", "comp_ratio", "comp_att", "comp_rel", "comp_gain"})
             k.push_back("b" + std::to_string(b) + "_" + what);
     return k;
 }
@@ -71,12 +73,13 @@ void keys_and_curves(Processor& p) {
     const UiHints* ui = p.ui_hints();
     CHECK(ui != nullptr);
     if (ui == nullptr) return;
-    // stereo_lock_layout.h: curve ids 0..3 in this order, six points each.
-    const char* const want[] = {"balance_in", "balance_out", "corr_in", "corr_out"};
+    // stereo_lock_layout.h: curve ids 0..3 in this order, six points a series.
+    const char* const want[] = {"balance", "correlation", "width", "reduction"};
+    const std::uint32_t series[] = {3, 2, 3, 2};
     CHECK(ui->curve_count == 4);
     for (std::uint32_t c = 0; c < 4 && c < ui->curve_count; ++c) {
         CHECK(std::strcmp(ui->curves[c].id, want[c]) == 0);
-        CHECK(ui->curves[c].points == stereo_lock::kBands);
+        CHECK(ui->curves[c].points == series[c] * stereo_lock::kBands);
     }
 }
 
@@ -111,24 +114,28 @@ void readings() {
     run(*p, 2, 0.0, 0.0, seed);
     CHECK(base->telemetry().read(s));
     for (std::uint32_t c = 0; c < stereo_lock::kCurveCount; ++c)
-        for (std::uint32_t b = 0; b < stereo_lock::kBands; ++b) CHECK(s.curves[c][b] == stereo_lock::kNoReading);
+        for (std::uint32_t i = 0; i < s.curve_points[c]; ++i) CHECK(s.curves[c][i] == stereo_lock::kNoReading);
 
     // Two seconds of broadband noise, right 4 dB up: every band reads it.
     const long before = g_allocations.load();
     run(*p, 375, 0.3, 4.0, seed);
     CHECK(g_allocations.load() == before);
     CHECK(base->telemetry().read(s));
-    for (std::uint32_t b = 0; b < stereo_lock::kBands; ++b) {
-        CHECK(s.curves[stereo_lock::kCurveBalanceIn][b] > 3.0f && s.curves[stereo_lock::kCurveBalanceIn][b] < 5.0f);
-        CHECK(s.curves[stereo_lock::kCurveCorrIn][b] > 0.95f);
-        CHECK(std::fabs(s.curves[stereo_lock::kCurveBalanceOut][b]) < 6.0f);
+    using namespace stereo_lock;
+    for (std::uint32_t b = 0; b < kBands; ++b) {
+        const float in = s.curves[kCurveBalance][curve_point(kSeriesIn, b)];
+        CHECK(in > 3.0f && in < 5.0f);
+        CHECK(s.curves[kCurveCorrelation][curve_point(kSeriesIn, b)] > 0.95f);
+        CHECK(std::fabs(s.curves[kCurveBalance][curve_point(kSeriesOut, b)]) < 6.0f);
+        CHECK(s.curves[kCurveWidth][curve_point(kSeriesIn, b)] < -6.0f);  // correlated: narrow
+        CHECK(s.curves[kCurveReduction][curve_point(kSeriesMid, b)] == 0.0f);
     }
 
     // Ten seconds of silence: back to no reading, and nothing rejected.
     run(*p, 1875, 0.0, 0.0, seed);
     CHECK(base->telemetry().read(s));
     for (std::uint32_t c = 0; c < stereo_lock::kCurveCount; ++c)
-        for (std::uint32_t b = 0; b < stereo_lock::kBands; ++b) CHECK(s.curves[c][b] == stereo_lock::kNoReading);
+        for (std::uint32_t i = 0; i < s.curve_points[c]; ++i) CHECK(s.curves[c][i] == stereo_lock::kNoReading);
     CHECK(base->telemetry().block().rejected.load() == 0);
 }
 

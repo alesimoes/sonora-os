@@ -63,28 +63,37 @@ QQuickItem* find(QQuickItem* root, const std::string& name) { return named(root,
 int choosing() {
     const Faceplate* f = faceplate_for(facecat::stereo_lock());
     CHECK(f != nullptr && f->kind == "stereolock" && f->native == "stereo_lock" && f->product == "AS Stereo Lock");
-    CHECK(f->required.size() == 35);
+    CHECK(f->required.size() == 110);
     // Every key the panel carries is a parameter of the entry; one missing, and it falls back to the generic panel.
     api::PluginInfo cut = facecat::stereo_lock();
     cut.params.pop_back();
     CHECK(faceplate_for(cut) == nullptr);
-    // Plan section 5: 36 parameters, bypass among them is the insert's own switch (35, bypass and the bundle's enable here).
-    CHECK(facecat::stereo_lock().params.size() == 37);
+    // The 110 of the panel, bypass (the insert's own switch) and the bundle's enable.
+    CHECK(facecat::stereo_lock().params.size() == 112);
     // The name is "AS Stereo Lock", Title Case (owner, 2026-12-07).
     CHECK(facecat::stereo_lock().name == "AS Stereo Lock");
     return 0;
 }
 
 int controls(ClarityRig& r, QQuickItem* plate) {
-    for (const char* key : {"mix", "output", "attack", "release", "window", "threshold"}) {
+    for (const char* key : {"mix", "output", "strength", "window", "threshold"}) {
         QQuickItem* knob = find(plate, std::string("faceKnob_") + key);
         CHECK(knob != nullptr && knob->isVisible());
     }
+    // A new insert is on the new law, which does not read these two.
+    CHECK(step(r, "law") == 1 && !find(plate, "faceKnob_attack")->isVisible() && !find(plate, "faceKnob_release")->isVisible());
     for (int b = 0; b < 6; ++b) {
         CHECK(find(plate, "stereoLockStrip_" + std::to_string(b)) != nullptr);
         CHECK(find(plate, "stereoLockMeter_" + std::to_string(b)) != nullptr);
-        for (const char* what : {"max", "target", "amount"})
-            CHECK(find(plate, "faceKnob_" + stereo_lock_band_key(b, what)) != nullptr);
+        CHECK(find(plate, "stereoLockSwitchArea_" + stereo_lock_band_key(b, "solo")) != nullptr);
+        // Picked, a band has its controls in the row below.
+        click(r, find(plate, "stereoLockPick_" + std::to_string(b)));
+        CHECK(find(plate, "stereoLockStrip_" + std::to_string(b))->property("selected").toBool());
+        for (const char* what : {"bal_depth", "max", "target", "depth", "range", "attack", "release", "comp_thr", "comp_ratio",
+                                 "comp_att", "comp_rel", "comp_gain"}) {
+            QQuickItem* knob = find(plate, "faceKnob_" + stereo_lock_band_key(b, what));
+            CHECK(knob != nullptr && knob->isVisible());
+        }
         CHECK(find(plate, "stereoLockSwitchArea_" + stereo_lock_band_key(b, "balance")) != nullptr);
     }
     for (int m = 0; m < 5; ++m) CHECK(find(plate, "stereoLockMarker_" + std::to_string(m)) != nullptr);
@@ -96,29 +105,79 @@ int controls(ClarityRig& r, QQuickItem* plate) {
     CHECK(find(plate, "stereoLockRange_5")->property("text").toString() == k("12-20 kHz"));
 
     // A knob moves its parameter, a global one and a band's.
-    const double out = position(r, "output"), amount = position(r, "b2_amount");
+    click(r, find(plate, "stereoLockPick_1"));
+    const double out = position(r, "output"), depth = position(r, "b2_depth");
     drag_up(r, find(plate, "faceKnob_output"), 40);
     CHECK(position(r, "output") > out + 0.05);
-    drag_up(r, find(plate, "faceKnob_b2_amount"), 40);
-    CHECK(position(r, "b2_amount") > amount + 0.05);
-    // The BAL switch flips; Alt-click is the default.
+    drag_up(r, find(plate, "faceKnob_b2_depth"), 40);
+    CHECK(position(r, "b2_depth") > depth + 0.05);
+    // The CENTRE switch flips; Alt-click is the default.
+    click(r, find(plate, "stereoLockPick_2"));
     click(r, find(plate, "stereoLockSwitchArea_b3_balance"));
     CHECK(step(r, "b3_balance") == 0);
     click(r, find(plate, "stereoLockSwitchArea_b3_balance"), Qt::AltModifier);
     CHECK(step(r, "b3_balance") == 1);
+    // MONITOR and COMPRESS: one click, the choice printed there.
+    click(r, find(plate, "stereoLockChoiceArea_monitor_3"));
+    CHECK(step(r, "monitor") == 3);
+    click(r, find(plate, "stereoLockChoiceArea_monitor_0"));
+    click(r, find(plate, "stereoLockChoiceArea_b3_comp_2"));
+    CHECK(step(r, "b3_comp") == 2 && step(r, "b2_comp") == 0);
+    click(r, find(plate, "stereoLockChoiceArea_b3_comp_0"));
+    return 0;
+}
+
+// LINK BANDS: one gesture moves the six bands, and one undo takes them back.
+int linked(ClarityRig& r, QQuickItem* plate) {
+    const double before = position(r, "b5_range");
+    click(r, find(plate, "stereoLockPick_2"));
+    click(r, find(plate, "stereoLockSwitchArea_link"));
+    drag_up(r, find(plate, "faceKnob_b3_range"), 40);
+    const double moved = position(r, "b3_range");
+    CHECK(moved > before + 0.05);
+    for (int b = 0; b < 6; ++b) CHECK(std::fabs(position(r, stereo_lock_band_key(b, "range")) - moved) < 1e-6);
+    click(r, find(plate, "stereoLockChoiceArea_b3_comp_3"));
+    for (int b = 0; b < 6; ++b) CHECK(step(r, stereo_lock_band_key(b, "comp")) == 3);
+    click(r, find(plate, "stereoLockChoiceArea_b3_comp_0"));
+    click(r, find(plate, "stereoLockSwitchArea_b3_solo"));
+    CHECK(step(r, "b3_solo") == 1 && step(r, "b2_solo") == 0);
+    click(r, find(plate, "stereoLockSwitchArea_b3_solo"));
+    click(r, find(plate, "stereoLockSwitchArea_link"));
+    drag_up(r, find(plate, "faceKnob_b3_range"), -40);
+    CHECK(position(r, "b3_range") < moved - 0.05 && std::fabs(position(r, "b5_range") - moved) < 1e-6);
+    return 0;
+}
+
+// An insert of an old session: the controls its law reads, and the button.
+int old_law(ClarityRig& r, QQuickItem* plate) {
+    r.inserts.paramStep(k("law"), 0);
+    r.settle();
+    r.polish();
+    CHECK(find(plate, "faceKnob_attack")->isVisible() && !find(plate, "faceKnob_strength")->isVisible());
+    click(r, find(plate, "stereoLockPick_1"));
+    CHECK(find(plate, "faceKnob_b2_amount") != nullptr && find(plate, "faceKnob_b2_amount")->isVisible());
+    CHECK(overlapping_words(r.root, plate, "stereo lock, old law") == 0);
+    click(r, find(plate, "stereoLockConvert"));
+    CHECK(step(r, "law") == 1);
+    for (int b = 0; b < 6; ++b)
+        CHECK(std::fabs(position(r, stereo_lock_band_key(b, "attack")) - stereo_lock_converted_attack(position(r, "attack"))) < 1e-4);
+    CHECK(std::fabs(position(r, "b2_range") - stereo_lock_converted_range(0.6)) < 1e-4 && position(r, "b3_depth") == 0.0);
+    CHECK(find(plate, "faceKnob_strength")->isVisible());
     return 0;
 }
 
 int band_off(ClarityRig& r, QQuickItem* plate) {
-    // Band 0 ships with BAL off and AMOUNT 0: the processor skips it, the strip is drawn at 55 %.
+    // Band 0 ships with CENTRE off and DEPTH 0: the processor skips it, the strip is drawn at 55 %.
     QQuickItem* strip = find(plate, "stereoLockStrip_0");
     CHECK(std::fabs(strip->opacity() - 0.55) < 1e-9);
+    click(r, find(plate, "stereoLockPick_0"));
     // Its controls stay live, and touching one brings the band back at once.
     click(r, find(plate, "stereoLockSwitchArea_b1_balance"));
     CHECK(step(r, "b1_balance") == 1 && strip->opacity() == 1.0);
     click(r, find(plate, "stereoLockSwitchArea_b1_balance"));
     CHECK(strip->opacity() < 0.6);
-    // BAL off with an AMOUNT above zero is not skipped.
+    // CENTRE off with a DEPTH above zero is not skipped.
+    click(r, find(plate, "stereoLockPick_1"));
     click(r, find(plate, "stereoLockSwitchArea_b2_balance"));
     CHECK(step(r, "b2_balance") == 0 && find(plate, "stereoLockStrip_1")->opacity() == 1.0);
     click(r, find(plate, "stereoLockSwitchArea_b2_balance"));
@@ -170,20 +229,29 @@ int meters(ClarityRig& r, QQuickItem* plate) {
     api::PluginTelemetry t;
     t.insert = r.inserts.controller().slot(0, 0).insert;
     t.sequence = 1;
-    // The readings are four curves of six points, one point a band (stereo_lock_layout.h).
-    std::vector<std::vector<float>> curves(4, std::vector<float>(6, 0.0f));
+    // The readings are four curves, six points a series (stereo_lock_layout.h).
+    std::vector<std::vector<float>> curves;
+    for (int w = 0; w < kStereoLockCurves; ++w)
+        curves.emplace_back(static_cast<std::size_t>(stereo_lock_series(w) * kStereoLockBands), 0.0f);
+    const auto at = [&](int which, int series, int band) -> float& {
+        return curves[static_cast<std::size_t>(which)][static_cast<std::size_t>(stereo_lock_point(series, band))];
+    };
     // Band 2 (index 1): balance in +3.0 / out +0.5 dB, correlation in 0.36 / out 0.55.
-    curves[kStereoLockBalanceIn][1] = 3.0f;
-    curves[kStereoLockBalanceOut][1] = 0.5f;
-    curves[kStereoLockCorrIn][1] = 0.36f;
-    curves[kStereoLockCorrOut][1] = 0.55f;
+    at(kStereoLockBalance, kStereoLockIn, 1) = 3.0f;
+    at(kStereoLockBalance, kStereoLockOut, 1) = 0.5f;
+    at(kStereoLockCorrelation, kStereoLockIn, 1) = 0.36f;
+    at(kStereoLockCorrelation, kStereoLockOut, 1) = 0.55f;
+    at(kStereoLockWidth, kStereoLockIn, 1) = -3.0f;
+    at(kStereoLockWidth, kStereoLockOut, 1) = -5.5f;
     // Band 3 (index 2): NaN, no reading.
-    for (int w = 0; w < kStereoLockCurves; ++w) curves[w][2] = kNaN;
+    for (int w = 0; w < kStereoLockCurves; ++w)
+        for (int s = 0; s < stereo_lock_series(w); ++s) at(w, s, 2) = kNaN;
     t.curves = curves;
     r.inserts.onTelemetry(t);
     QCoreApplication::processEvents();
     CHECK(m1->property("balanceText").toString() == k("in +3.0  out +0.5"));
     CHECK(m1->property("corrText").toString() == k("in 0.36  out 0.55"));
+    CHECK(m1->property("widthText").toString() == k("in -3.0  out -5.5"));
     CHECK(m2->property("balanceText").toString() == k("--") && m2->property("corrText").toString() == k("--"));
     QMetaObject::invokeMethod(m1, "advance", Q_ARG(double, 1000.0));
     CHECK(std::fabs(m1->property("shownBalanceIn").toDouble() - 3.0) < 1e-6);
@@ -211,7 +279,7 @@ int meters(ClarityRig& r, QQuickItem* plate) {
 }
 
 // No two printed words of the panel overlap: a label drawn over a scale is unreadable (the
-// MAX, TARGET and AMOUNT names ran into the marks of the knobs beside them).
+// names of the band knobs ran into the marks of the knobs beside them).
 int words_do_not_overlap(ClarityRig& r, QQuickItem* plate) { return overlapping_words(r.root, plate, "stereo lock") == 0 ? 0 : 1; }
 
 int panel() {
@@ -221,15 +289,15 @@ int panel() {
     CHECK(r.inserts.panelFaceplate() == k("stereolock"));
     QQuickItem* plate = find(r.root, "faceplate_stereolock");
     CHECK(plate != nullptr && plate->isVisible());
-    // The panel is as wide as every faceplate: the 1200 x 400 drawing sits inside it, scaled.
-    CHECK(plate->width() == 900 && plate->height() == 332);  // 4U, as FaceplateRack's 4-unit height
+    // The panel is as wide as every faceplate: the 1200 x 532 drawing sits inside it, scaled.
+    CHECK(plate->width() == 900 && plate->height() == 415);  // 5U
     // The whole drawing, strips and meters included, sits inside the panel.
     const QRectF whole = rect_in(r.root, plate);
     for (int b = 0; b < 6; ++b) {
         const QRectF at = rect_in(r.root, find(plate, "stereoLockStrip_" + std::to_string(b)));
         CHECK(at.left() >= whole.left() && at.right() <= whole.right() && at.top() >= whole.top() && at.bottom() <= whole.bottom());
     }
-    return words_do_not_overlap(r, plate) || controls(r, plate) || band_off(r, plate) || markers(r, plate) || meters(r, plate);
+    return words_do_not_overlap(r, plate) || controls(r, plate) || band_off(r, plate) || linked(r, plate) || markers(r, plate) || meters(r, plate) || old_law(r, plate);
 }
 
 }  // namespace

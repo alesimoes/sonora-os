@@ -4,8 +4,6 @@
 #include <algorithm>
 #include <string>
 
-#include "sonora/model/insert_start.h"
-
 namespace sonora::ui {
 namespace {
 
@@ -44,13 +42,6 @@ std::vector<model::ParamValue> insert_start_values(const api::PluginInfo& plugin
         if (at == plugin.params.end()) continue;
         out.push_back({at->key, at->min + (at->max - at->min) * static_cast<float>(s.step) / static_cast<float>(s.last)});
     }
-    return out;
-}
-
-std::vector<model::ParamValue> new_insert_params(const api::PluginInfo& plugin, const model::PluginRef& ref,
-                                                 const model::SessionKey& key) {
-    std::vector<model::ParamValue> out = insert_start_values(plugin);
-    for (model::ParamValue& v : model::new_insert_params(ref, key)) out.push_back(std::move(v));
     return out;
 }
 

@@ -30,7 +30,7 @@ QtObject {
     function now(key) { return values[key] !== undefined ? values[key] : ({ text: "", position: 0, step: -1 }) }
     function spec(key) { return specs[key] !== undefined ? specs[key] : ({ name: key, origin: 0, defaultPosition: 0, labels: [] }) }
     // What the control does, in words; empty for a parameter nobody wrote one for.
-    function help(key) { return Words.help(key, has("scale") ? "tuner" : "") }
+    function help(key) { return Words.help(key, has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono" : "") }
     function hint(key) {
         const m = spec(key)
         const parts = [m.name + ": " + now(key).text]
@@ -41,11 +41,42 @@ QtObject {
         return parts.join("\n")
     }
 
+    // Keys that move with a key (AS Stereo Lock's LINK BANDS), as a function
+    // of it; null: none. All of them in the gesture of the one, so one undo.
+    property var companions: null
+    function followers(key) { return companions !== null ? companions(key) : [] }
+
     function begin() { inserts.paramBegin() }
-    function move(key, position) { inserts.paramPosition(key, position) }
+    function move(key, position) {
+        inserts.paramPosition(key, position)
+        for (const other of followers(key)) inserts.paramPosition(other, position)
+    }
     function end() { inserts.paramEnd() }
-    function reset(key) { inserts.paramReset(key) }
-    function pick(key, step) { inserts.paramStep(key, step) }
+    function reset(key) {
+        const others = followers(key)
+        if (others.length === 0) { inserts.paramReset(key); return }
+        begin()
+        for (const each of [key].concat(others)) inserts.paramPosition(each, spec(each).defaultPosition)
+        end()
+    }
+    function pick(key, step) {
+        if (followers(key).length === 0) { inserts.paramStep(key, step); return }
+        const last = Math.max(1, spec(key).labels.length - 1)
+        begin()
+        move(key, step / last)
+        end()
+    }
+    // A typed value; the followers take the position it was accepted at.
+    function typed(key, text) {
+        if (inserts.paramSetText(key, text) !== true) return false
+        const others = followers(key)
+        if (others.length > 0) {
+            begin()
+            for (const other of others) inserts.paramPosition(other, now(key).position)
+            end()
+        }
+        return true
+    }
 
     // The first meter of a kind ("gain_reduction", "input", "output"):
     // {valid, value}; no such meter, or no frame yet, is not valid.

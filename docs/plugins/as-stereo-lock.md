@@ -6,6 +6,31 @@ Mockup: `docs/images/as-stereo-lock-mockup.svg` (original vector written for thi
 licence GPL-3.0-or-later; a layout guide, not a render of the editor; no screenshots are committed).
 No brand, logo, model number or artist name anywhere; the only printed text is the legends below.
 
+## v2 (2026-12-27, ADR-0388): what the panel is now
+
+This section wins over the ones below it, which describe the first panel and
+stay for the look, the colours and the interaction rules.
+
+- 900 x 415 (5U); the drawing is 1200 x 532 at 3/4.
+- Top row: name, BYPASS, MIX, OUTPUT, STRENGTH, IGNORE BELOW (`threshold`), LISTEN TIME (`window`),
+  MONITOR (`monitor`: STEREO, MID, SIDE, REMOVED).
+- The ribbon with its five markers, unchanged.
+- Six strips: name and range, SOLO, and four meters: balance, correlation, width (sides over middle,
+  -30 to +6 dB) and compression (0 to 12 dB, middle above, sides below). A click selects the band.
+- The selected band's controls, in signal order: CENTRE (switch, DEPTH, MAX SHIFT), NARROW (KEEP ABOVE,
+  DEPTH, MAX CUT), SPEED (ATTACK, RELEASE), COMPRESS (OFF / MID / SIDE / BOTH, THRESHOLD, RATIO, ATTACK,
+  RELEASE, MAKE-UP). Every knob prints its value with its unit. LINK BANDS moves the same control in all
+  six bands, as one undo step.
+- An insert on the old law shows the old ATTACK, RELEASE and AMOUNT instead, and CONVERT TO NEW: one undo
+  step that copies attack and release to the bands, turns AMOUNT into MAX CUT, sets the depths to 100 %
+  (0 % where AMOUNT was 0) and then the law.
+- A band nothing works on (centring, narrowing and compression all off) is drawn at 55 %.
+- Telemetry: curves `balance` and `width` hold in, out and applied; `correlation` in and out; `reduction`
+  mid and side; six points a series (`stereo_lock_layout.h`).
+
+What the narrowing does, measured by `dsp_stereo_lock_v2` (written, not yet run): DEPTH 25, 50, 75 and
+100 % give that share, in dB, of the narrowing the band needs, within 0.3 dB.
+
 ## Look
 
 A rack panel in the Bass Mono / Imager family, cooler: dark slate, cream legends, teal pointers

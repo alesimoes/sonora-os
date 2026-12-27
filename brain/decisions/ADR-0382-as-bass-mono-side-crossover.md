@@ -165,3 +165,9 @@ default-style attenuation of slopes 12-24 (-20 dB at FREQ/3) is not offered here
 range's lower bound and slopes 0-3 are unchanged; the `slope` range grows to 0..4 and the default stays 1,
 so saved sessions load and sound as before. L'+R' = L+R, latency 0, 100 %/100 % bit-exact copy hold.
 The Finisher's LR4 use of the kernel keeps the all-pass lead; its fix is a separate item.
+
+## Amendment (2026-12-27): v2
+
+`clean_law` 1 puts Clean's -6 dB point on the dial and is where a new insert starts; the copy at
+100 % / 100 % is faded in and out; `monitor` plays what is removed; low-end meters. Slopes 0-4 and the
+port defaults are unchanged. See ADR-0388.

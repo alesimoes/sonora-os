@@ -1,9 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// One band of AS Stereo Lock: its name and live range, the BAL switch and the
-// MAX, TARGET and AMOUNT knobs, and the balance and correlation meters under
-// them (docs/plugins/as-stereo-lock.md). A band the processor skips (BAL off
-// and AMOUNT 0) is drawn at 55 % but stays live: touching a control brings it back.
+// One band of AS Stereo Lock: its name and live range, SOLO, and its meters
+// (balance, correlation, width, compression), before and after
+// (docs/plugins/as-stereo-lock.md). A click on it brings its controls up in
+// the row below. A band nothing works on is drawn at 55 %.
 import QtQuick
 import Sonora
 
@@ -12,82 +12,90 @@ Item {
     required property FaceBridge face
     required property StereoLockMath math
     required property int band
+    required property bool oldLaw
     property bool bypassed: false
+    property bool selected: false
     property color ink: "#efe6c8"
-    readonly property var names: ["LOW", "LOW MID", "MID", "UPPER MID", "PRESENCE", "AIR"]
-    function hzAt(marker) { return math.hzOfPosition(face.now(math.xoverKey(marker)).position) }
-    readonly property real lowHz: band === 0 ? 20 : hzAt(band - 1)
-    readonly property real highHz: band === 5 ? 20000 : hzAt(band)
-    readonly property bool balanceOn: face.now(math.bandKey(band, "balance")).step === 1
-    readonly property bool amountZero: face.now(math.bandKey(band, "amount")).position < 0.0005
-    readonly property bool skipped: !balanceOn && amountZero
-    function reading(which) {
-        const v = face.curveValue(math.curveId(which), band)
+    signal picked()
+    required property string name
+    required property string range
+    function above0(what) { return face.now(math.bandKey(band, what)).position >= 0.0005 }
+    // STRENGTH is the new law's only.
+    readonly property bool strong: oldLaw || face.now("strength").position >= 0.0005
+    readonly property bool balanceOn: face.now(math.bandKey(band, "balance")).step === 1 && strong && (oldLaw || above0("bal_depth"))
+    readonly property bool narrowOn: strong && above0(oldLaw ? "amount" : "depth")
+    readonly property bool compOn: face.now(math.bandKey(band, "comp")).step > 0
+    readonly property bool skipped: !balanceOn && !narrowOn && !compOn
+    function reading(which, series) {
+        const v = face.curveValue(math.curveId(which), math.point(series, band))
         // NaN, or the processor's no-reading sentinel (stereo_lock_layout.h)
         return isFinite(v) && v > -500 ? v : NaN
     }
 
     objectName: "stereoLockStrip_" + band
-    width: 176; height: 280
+    width: 176; height: 236
     opacity: skipped ? 0.55 : 1
+    activeFocusOnTab: true
+    Keys.onSpacePressed: picked()
+    Keys.onReturnPressed: picked()
+    Accessible.role: Accessible.RadioButton
+    Accessible.name: "Band " + (band + 1) + ", " + name + ", " + range
+    Accessible.checked: selected
 
-    Rectangle { anchors.fill: parent; radius: 3; color: "#1b2328"; border.color: "#171d21" }
+    Rectangle {
+        anchors.fill: parent; radius: 3; color: "#1b2328"
+        border.color: strip.selected || strip.activeFocus ? "#3fd0c4" : "#171d21"
+        border.width: strip.selected ? 2 : 1
+    }
+    MouseArea {
+        objectName: "stereoLockPick_" + strip.band
+        anchors.fill: parent
+        cursorShape: Qt.PointingHandCursor
+        onClicked: { strip.forceActiveFocus(); strip.picked() }
+    }
     Text {
-        x: 8; y: 3; text: strip.names[strip.band]; color: strip.ink
+        x: 8; y: 5; text: strip.name; color: strip.ink
         font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 1 }
     }
     Text {
         objectName: "stereoLockRange_" + strip.band
         anchors { right: parent.right; rightMargin: 8 }
-        y: 3; text: strip.math.rangeText(strip.lowHz, strip.highHz); color: "#b3ab92"
+        y: 5; text: strip.range; color: "#b3ab92"
         font { family: Theme.fontFamily; pixelSize: 11 }
     }
-
-    FaceStereoLockSwitch {
-        face: strip.face; param: strip.math.bandKey(strip.band, "balance")
-        x: 52 - width / 2; y: 56 - height / 2
-        textOn: "BAL ON"; textOff: "BAL OFF"; ink: strip.ink
+    Text {
+        x: 8; y: 30; text: strip.selected ? "SELECTED" : "CLICK TO EDIT"
+        color: strip.selected ? "#3fd0c4" : "#b3ab92"
+        font { family: Theme.fontFamily; pixelSize: 11 }
     }
-    Repeater {
-        model: [
-            { what: "max", label: "MAX", cx: 132, cy: 52, marks: ["0", "3", "6"] },
-            { what: "target", label: "TARGET", cx: 44, cy: 133, marks: ["0", "0.5", "0.95"] },
-            { what: "amount", label: "AMOUNT", cx: 132, cy: 133, marks: ["0", "50", "100"] }
-        ]
-        Item {
-            required property var modelData
-            FaceKnob {
-                face: strip.face; param: strip.math.bandKey(strip.band, parent.modelData.what)
-                size: 36; look: "pointer"; pointerColour: "#3fd0c4"
-                x: parent.modelData.cx - size / 2; y: parent.modelData.cy - size / 2
-                marks: parent.modelData.marks; markPx: 11; markRadius: size / 2 + 8; ink: "#b3ab92"
-            }
-            Text {
-                x: parent.modelData.cx - width / 2; y: parent.modelData.cy + 31
-                text: parent.modelData.label; color: strip.ink
-                font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 0.6 }
-            }
-        }
+    FaceStereoLockSwitch {
+        face: strip.face; param: strip.math.bandKey(strip.band, "solo")
+        x: 106; y: 26; width: 62; height: 22
+        textOn: "SOLO"; textOff: "SOLO"; ink: strip.ink
     }
 
     StereoLockMeter {
         id: meter
         objectName: "stereoLockMeter_" + strip.band
-        y: 180
-        width: 176; height: 100
-        balanceIn: strip.reading(strip.math.balanceIn)
-        balanceOut: strip.reading(strip.math.balanceOut)
-        corrIn: strip.reading(strip.math.corrIn)
-        corrOut: strip.reading(strip.math.corrOut)
+        y: 56
+        width: 176; height: 178
+        balanceIn: strip.reading(strip.math.balance, 0)
+        balanceOut: strip.reading(strip.math.balance, 1)
+        corrIn: strip.reading(strip.math.correlation, 0)
+        corrOut: strip.reading(strip.math.correlation, 1)
+        widthIn: strip.reading(strip.math.width, 0)
+        widthOut: strip.reading(strip.math.width, 1)
+        reductionMid: strip.reading(strip.math.reduction, 0)
+        reductionSide: strip.reading(strip.math.reduction, 1)
         target: strip.face.now(strip.math.bandKey(strip.band, "target")).position * 0.95
         bypassed: strip.bypassed
         balanceActive: strip.balanceOn
-        // The correlation stage works when AMOUNT is above zero.
-        corrActive: !strip.amountZero
+        corrActive: strip.narrowOn
+        compActive: strip.compOn
         ink: strip.ink
         Accessible.role: Accessible.Indicator
-        Accessible.name: "Band " + (strip.band + 1) + " balance and correlation"
-        Accessible.description: balanceText + "; " + corrText
+        Accessible.name: "Band " + (strip.band + 1) + " balance, correlation, width and compression"
+        Accessible.description: balanceText + "; " + corrText + "; " + widthText + "; " + reductionText
     }
     // At most 30 repaints a second, and none while the panel is hidden.
     Timer {

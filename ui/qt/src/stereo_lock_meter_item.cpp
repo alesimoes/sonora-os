@@ -15,9 +15,11 @@ constexpr double kNaN = std::numeric_limits<double>::quiet_NaN();
 constexpr double kBarWidth = 160.0;
 constexpr double kBarHeight = 12.0;
 constexpr double kBarLeft = 8.0;
-// Rows of the item (its height is 100): label and readout, trough, scale.
+// Rows of the item (its height is 178): label and readout, trough, scale.
 constexpr double kBalanceRow = 0.0;
 constexpr double kCorrRow = 48.0;
+constexpr double kWidthRow = 98.0;
+constexpr double kReductionRow = 146.0;
 
 const QColor kTrough(0x10, 0x16, 0x1a);
 const QColor kGrid(0x27, 0x32, 0x3a);
@@ -40,10 +42,12 @@ void set_if(double& field, double v, bool& moved) {
 StereoLockMeterItem::StereoLockMeterItem(QQuickItem* parent)
     : QQuickPaintedItem(parent),
       bal_in_(kNaN), bal_out_(kNaN), corr_in_(kNaN), corr_out_(kNaN),
-      shown_bal_in_(kNaN), shown_bal_out_(kNaN), shown_corr_in_(kNaN), shown_corr_out_(kNaN) {
+      shown_bal_in_(kNaN), shown_bal_out_(kNaN), shown_corr_in_(kNaN), shown_corr_out_(kNaN),
+      width_in_(kNaN), width_out_(kNaN), red_mid_(kNaN), red_side_(kNaN),
+      shown_width_in_(kNaN), shown_width_out_(kNaN), shown_red_mid_(kNaN), shown_red_side_(kNaN) {
     setAntialiasing(true);
     setImplicitWidth(176);
-    setImplicitHeight(100);
+    setImplicitHeight(178);
 }
 
 void StereoLockMeterItem::touch() {
@@ -64,17 +68,29 @@ SONORA_SL_SETTER(setBalanceIn, bal_in_, shown_bal_in_)
 SONORA_SL_SETTER(setBalanceOut, bal_out_, shown_bal_out_)
 SONORA_SL_SETTER(setCorrIn, corr_in_, shown_corr_in_)
 SONORA_SL_SETTER(setCorrOut, corr_out_, shown_corr_out_)
+SONORA_SL_SETTER(setWidthIn, width_in_, shown_width_in_)
+SONORA_SL_SETTER(setWidthOut, width_out_, shown_width_out_)
+SONORA_SL_SETTER(setReductionMid, red_mid_, shown_red_mid_)
+SONORA_SL_SETTER(setReductionSide, red_side_, shown_red_side_)
 #undef SONORA_SL_SETTER
 
 void StereoLockMeterItem::setTarget(double v) { if (target_ != v) { target_ = v; touch(); } }
 void StereoLockMeterItem::setBypassed(bool v) { if (bypassed_ != v) { bypassed_ = v; touch(); } }
 void StereoLockMeterItem::setBalanceActive(bool v) { if (bal_active_ != v) { bal_active_ = v; touch(); } }
 void StereoLockMeterItem::setCorrActive(bool v) { if (corr_active_ != v) { corr_active_ = v; touch(); } }
+void StereoLockMeterItem::setCompActive(bool v) { if (comp_active_ != v) { comp_active_ = v; touch(); } }
 void StereoLockMeterItem::setInk(const QColor& c) { if (ink_ != c) { ink_ = c; touch(); } }
 
 bool StereoLockMeterItem::balance_out_shown() const { return !bypassed_ && bal_active_; }
 bool StereoLockMeterItem::corr_out_shown() const { return !bypassed_ && corr_active_; }
+// The width moves with the narrowing and with the compressor of one part.
+bool StereoLockMeterItem::width_out_shown() const { return !bypassed_ && (corr_active_ || comp_active_); }
 
+QString StereoLockMeterItem::widthText() const { return q(stereo_lock_width_text(width_in_, width_out_, width_out_shown())); }
+QString StereoLockMeterItem::reductionText() const {
+    if (!comp_active_) return QStringLiteral("off");
+    return bypassed_ ? QStringLiteral("--") : q(stereo_lock_reduction_text(red_mid_, red_side_));
+}
 QString StereoLockMeterItem::balanceText() const { return q(stereo_lock_balance_text(bal_in_, bal_out_, balance_out_shown())); }
 QString StereoLockMeterItem::corrText() const { return q(stereo_lock_corr_text(corr_in_, corr_out_, corr_out_shown())); }
 
@@ -84,7 +100,60 @@ void StereoLockMeterItem::advance(double ms) {
     set_if(shown_bal_out_, stereo_lock_smooth(shown_bal_out_, bal_out_, ms), moved);
     set_if(shown_corr_in_, stereo_lock_smooth(shown_corr_in_, corr_in_, ms), moved);
     set_if(shown_corr_out_, stereo_lock_smooth(shown_corr_out_, corr_out_, ms), moved);
+    set_if(shown_width_in_, stereo_lock_smooth(shown_width_in_, width_in_, ms), moved);
+    set_if(shown_width_out_, stereo_lock_smooth(shown_width_out_, width_out_, ms), moved);
+    set_if(shown_red_mid_, stereo_lock_smooth(shown_red_mid_, red_mid_, ms), moved);
+    set_if(shown_red_side_, stereo_lock_smooth(shown_red_side_, red_side_, ms), moved);
     if (moved) touch();
+}
+
+namespace {
+
+// A row's name, its readout and its empty trough.
+void row_frame(QPainter* p, double top, const char* name, const QString& text, const QColor& ink) {
+    p->setPen(kDim);
+    p->drawText(QRectF(kBarLeft, top, 60, 13), Qt::AlignLeft | Qt::AlignVCenter, name);
+    p->setPen(ink);
+    p->drawText(QRectF(kBarLeft + 44, top, kBarWidth - 44, 13), Qt::AlignRight | Qt::AlignVCenter, text);
+    p->fillRect(QRectF(kBarLeft, top + 14, kBarWidth, kBarHeight), kTrough);
+    p->setPen(QPen(kGrid, 1));
+    p->setBrush(Qt::NoBrush);
+    p->drawRect(QRectF(kBarLeft, top + 14, kBarWidth, kBarHeight));
+}
+
+}  // namespace
+
+void StereoLockMeterItem::paint_width(QPainter* p) const {
+    row_frame(p, kWidthRow, "WIDTH", widthText(), ink_);
+    const double y = kWidthRow + 14;
+    // 0 dB: as much side as mid.
+    const double zero = kBarLeft + kBarWidth * stereo_lock_width_fraction(0.0);
+    p->setPen(QPen(kDim, 1));
+    p->drawLine(QPointF(zero, y + 1), QPointF(zero, y + kBarHeight - 1));
+    const double in = stereo_lock_width_fraction(shown_width_in_), out = stereo_lock_width_fraction(shown_width_out_);
+    if (stereo_lock_has_reading(in)) {
+        QColor fill = kPointer;
+        fill.setAlphaF(bypassed_ ? 0.2 : 0.45);
+        p->fillRect(QRectF(kBarLeft, y + 1, kBarWidth * in, kBarHeight - 2), fill);
+        p->fillRect(QRectF(kBarLeft + kBarWidth * in - 1.5, y, 3, kBarHeight), bypassed_ ? kDim : ink_);
+    }
+    if (width_out_shown() && stereo_lock_has_reading(out))
+        p->fillRect(QRectF(kBarLeft + kBarWidth * out - 1, y + 2, 2, 9), kPointer);
+    p->setPen(kDim);
+    const double sy = y + kBarHeight + 1;
+    p->drawText(QRectF(kBarLeft - 2, sy, 60, 13), Qt::AlignLeft, "mono");
+    p->drawText(QRectF(zero - 12, sy, 24, 13), Qt::AlignHCenter, "0");
+}
+
+// From the left, how far each part is turned down: the mid above, the side below.
+void StereoLockMeterItem::paint_reduction(QPainter* p) const {
+    row_frame(p, kReductionRow, "COMP", reductionText(), ink_);
+    if (!comp_active_ || bypassed_) return;
+    const double y = kReductionRow + 14;
+    const double parts[2] = {stereo_lock_reduction_fraction(shown_red_mid_), stereo_lock_reduction_fraction(shown_red_side_)};
+    for (int i = 0; i < 2; ++i)
+        if (stereo_lock_has_reading(parts[i]))
+            p->fillRect(QRectF(kBarLeft + 1, y + 1 + 5.5 * i, (kBarWidth - 2) * parts[i], 4.5), i == 0 ? kTarget : kPointer);
 }
 
 void StereoLockMeterItem::paint(QPainter* p) {
@@ -154,6 +223,8 @@ void StereoLockMeterItem::paint(QPainter* p) {
     p->drawText(QRectF(kBarLeft - 2, sy, 24, 13), Qt::AlignLeft, "-1");
     p->drawText(QRectF(kBarLeft + kBarWidth / 2 - 12, sy, 24, 13), Qt::AlignHCenter, "0");
     p->drawText(QRectF(kBarLeft + kBarWidth - 22, sy, 24, 13), Qt::AlignRight, "+1");
+    paint_width(p);
+    paint_reduction(p);
 }
 
 }  // namespace sonora::ui

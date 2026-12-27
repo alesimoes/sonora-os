@@ -18,6 +18,7 @@ namespace {
 using namespace reverb;
 
 const char* const kOffOn[] = {"off", "on"};
+const char* const kPatterns[kEarlyPatternCount] = {"fixed", "follows size"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -39,6 +40,10 @@ const ParamInfo kParams[kParamCount] = {
     // Appended, never inserted: a session saved before it has no value for
     // it and takes the default, the spread stage fully in (reverb.h).
     {"spread", "Spread", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    // Both defaults are the sound before the parameters existed (reverb.h).
+    {"early", "Early reflections", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    // Not automatable: a choice of algorithm, faded when changed by hand.
+    {"early_pattern", "Early pattern", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", kPatterns, kEarlyPatternCount, 0.0f},
 };
 
 const Descriptor kDesc = {"org.sonora.reverb", "AS Reverb", "Reverb", 1, kParams, kParamCount, 1, 2, false};
@@ -68,7 +73,7 @@ constexpr std::uint32_t kSpreadAllpasses = 2;
 constexpr double kSpreadMs[2][kSpreadAllpasses] = {{6.13, 10.37}, {7.61, 12.49}};
 constexpr double kSpreadG = 0.5;
 
-// Early reflections, read from the pre-delay lines. Each output takes four
+// Early reflections, read from the pre-delay lines ("fixed"). Each output takes four
 // from its own input and three, later and softer, from the other input
 // (the far wall), at times that differ between the sides: a source on the
 // left is answered first and loudest on the left, and a centred one gets
@@ -78,6 +83,13 @@ constexpr double kSpreadG = 0.5;
 // about 0.1 for the tail at the shortest measured decay) stays under the
 // tail in the T30 measurement. All of it ends before 35 ms, ahead of the
 // tail-correlation window. Not derived from a measured room.
+//
+// "follows size" reads the same table from the diffusers' outputs, with the
+// times scaled as the network's lines are (1 at the default size). The fixed
+// pattern puts one comb on every source at every size, and at small sizes
+// lasts longer than the room; a diffused cluster is what a classic digital
+// hall uses for that reason. An allpass after the sum would not do: it
+// leaves the comb's magnitude as it is.
 struct EarlyTap {
     double ms, gain;
 };
@@ -90,6 +102,9 @@ constexpr EarlyTap kEarlySameTaps[2][kEarlySame] = {
 constexpr EarlyTap kEarlyCrossTaps[2][kEarlyCross] = {
     {{13.1, 0.055}, {21.1, -0.045}, {30.7, 0.035}},
     {{14.3, 0.055}, {22.7, -0.045}, {33.1, 0.035}}};
+
+constexpr double kEarlyDefaultSize = 0.70;
+double size_scale(double size) noexcept { return dsp::Fdn::kMinScale + (1.0 - dsp::Fdn::kMinScale) * size; }
 
 // A pre-delay tap and, while a change is under way, the one it crossfades
 // from (as the delay's taps do). Read after the push: read(0) is this
@@ -129,6 +144,8 @@ const ParamHint kHints[] = {
     {"freeze", "Space", Widget::Switch, "decay"},
     {"mix", "Output", Widget::Knob, nullptr},
     {"spread", "Output", Widget::Knob, nullptr},
+    {"early", "Space", Widget::Knob, nullptr},
+    {"early_pattern", "Space", Widget::Switch, nullptr},
 };
 const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
@@ -153,8 +170,10 @@ protected:
         // The early reflections read behind the pre-delay tap.
         const auto pre = static_cast<std::uint32_t>(std::ceil(kMaxPredelayMs * 1e-3 * fs)) + 1 +
                          static_cast<std::uint32_t>(std::ceil(kEarlyMaxMs * 1e-3 * fs)) + 1;
+        const double longest_early = kEarlyMaxMs * size_scale(1.0) / size_scale(kEarlyDefaultSize);
         for (int c = 0; c < 2; ++c) {
             pre_[c].prepare(pre);
+            diffused_[c].prepare(static_cast<std::uint32_t>(std::ceil(longest_early * 1e-3 * fs)) + 1);
             for (std::uint32_t a = 0; a < kAllpasses; ++a) {
                 ap_[c][a].prepare(static_cast<std::uint32_t>(std::lround(kDiffuserMs[c][a] * 1e-3 * fs)));
             }
@@ -166,6 +185,7 @@ protected:
         }
         fade_len_ = static_cast<std::uint32_t>(std::lround(kFadeSeconds * fs));
         freeze_.set_ramp_samples(static_cast<std::uint32_t>(std::lround(kFreezeSeconds * fs)));
+        follow_.set_ramp_samples(fade_len_);
         prepared_ = true;
         return true;
     }
@@ -176,6 +196,7 @@ protected:
         fdn_.reset();
         for (int c = 0; c < 2; ++c) {
             pre_[c].reset();
+            diffused_[c].reset();
             for (auto& a : ap_[c]) a.reset();
             for (auto& a : spread_[c]) a.reset();
             hp_[c].reset();
@@ -185,6 +206,8 @@ protected:
         }
         update_filters(0, true);
         freeze_.reset(value(kFreeze) >= 0.5f ? 1.0 : 0.0);
+        follow_.reset(value(kEarlyPattern) >= 0.5f ? 1.0 : 0.0);
+        jump_cluster();
         ctl_left_ = 0;
     }
 
@@ -195,6 +218,12 @@ protected:
             else freeze_.set_target(f);
             return;
         }
+        if (index == kEarlyPattern) {
+            const double f = value(kEarlyPattern) >= 0.5f ? 1.0 : 0.0;
+            if (jump) follow_.reset(f);
+            else follow_.set_target(f);
+            return;
+        }
         // Outside playback a value takes effect at once; before prepare()
         // there is nothing to apply it to, and on_reset() will.
         if (!jump || !prepared_) return;
@@ -202,6 +231,7 @@ protected:
             index == kHighRatio || index == kHighFreq) {
             fdn_.set_lengths(size_lengths(), 0, true);
             fdn_.set_decay(decay_spec(false), 0);
+            if (index == kSize) jump_cluster();
         } else if (index == kLowCut || index == kHighCut) {
             update_filters(0, true);
         } else if (index == kPredelay) {
@@ -226,6 +256,8 @@ protected:
             const double width = 0.01 * smoother(kWidth).next();
             const double mix = 0.01 * smoother(kMix).next();
             const double spread = 0.01 * smoother(kSpread).next();
+            const double early_level = 0.01 * smoother(kEarly).next();
+            const double follow = follow_.next();
             const double frz = freeze_.next();
             const dsp::SvfState::Derived& dh = hp_ramp_.next();
             const dsp::SvfState::Derived& dl = lp_ramp_.next();
@@ -236,6 +268,7 @@ protected:
                 double v = tap_[c].read(pre_[c], fade_len_);
                 for (auto& a : ap_[c]) v = a.tick(v, g);
                 x[c] = v;
+                diffused_[c].push(static_cast<float>(v));
             }
             double wl, wr;
             fdn_.tick(x[0], x[1], frz, wl, wr);
@@ -247,9 +280,9 @@ protected:
                 for (auto& a : spread_[0]) sl = a.tick(sl, kSpreadG);
                 for (auto& a : spread_[1]) sr = a.tick(sr, kSpreadG);
                 // Freeze shuts the input, the early reflections with it.
-                const double early = spread * (1.0 - frz);
-                wl += spread * (sl - wl) + early * early_sum(0);
-                wr += spread * (sr - wr) + early * early_sum(1);
+                const double early = spread * (1.0 - frz) * early_level;
+                wl += spread * (sl - wl) + early * early_field(0, follow);
+                wr += spread * (sr - wr) + early * early_field(1, follow);
                 const double m = 0.5 * (wl + wr), s = 0.5 * width * (wl - wr);
                 wl = m + s;
                 wr = m - s;
@@ -257,6 +290,7 @@ protected:
             for (std::uint32_t c = 0; c < chs; ++c) {
                 if (tap_[c].fade < fade_len_) ++tap_[c].fade;
             }
+            if (cluster_fade_ < fade_len_) ++cluster_fade_;
             const double wet[2] = {wl, wr};
             for (std::uint32_t c = 0; c < chs; ++c) {
                 const double w = lp_[c].tick(dl, hp_[c].tick(dh, wet[c]));
@@ -285,10 +319,56 @@ private:
         return e;
     }
 
+    // The cluster's taps for one size, for both outputs.
+    struct Cluster {
+        std::uint32_t same[2][kEarlySame] = {};
+        std::uint32_t cross[2][kEarlyCross] = {};
+    };
+
+    double early_field(int c, double follow) const noexcept {
+        if (follow == 0.0) return early_sum(c);
+        const double cluster = cluster_sum(c);
+        return follow == 1.0 ? cluster : (1.0 - follow) * early_sum(c) + follow * cluster;
+    }
+
+    double cluster_at(const Cluster& t, int c) const noexcept {
+        double e = 0.0;
+        for (std::uint32_t k = 0; k < kEarlySame; ++k) e += kEarlySameTaps[c][k].gain * diffused_[c].read(t.same[c][k]);
+        for (std::uint32_t k = 0; k < kEarlyCross; ++k) e += kEarlyCrossTaps[c][k].gain * diffused_[1 - c].read(t.cross[c][k]);
+        return e;
+    }
+
+    // A size change crossfades the taps, as it does the network's lines.
+    double cluster_sum(int c) const noexcept {
+        if (cluster_fade_ >= fade_len_) return cluster_at(cluster_, c);
+        const double w = 0.5 - 0.5 * std::cos(dsp::kPi * (static_cast<double>(cluster_fade_) / fade_len_));
+        return (1.0 - w) * cluster_at(cluster_old_, c) + w * cluster_at(cluster_, c);
+    }
+
+    void design_cluster(long size) noexcept {
+        const double scale = size_scale(0.01 * static_cast<double>(size)) / size_scale(kEarlyDefaultSize);
+        for (int c = 0; c < 2; ++c) {
+            for (std::uint32_t k = 0; k < kEarlySame; ++k)
+                cluster_.same[c][k] = early_samples(kEarlySameTaps[c][k].ms * scale, sample_rate());
+            for (std::uint32_t k = 0; k < kEarlyCross; ++k)
+                cluster_.cross[c][k] = early_samples(kEarlyCrossTaps[c][k].ms * scale, sample_rate());
+        }
+        cluster_size_ = size;
+    }
+
+    void jump_cluster() noexcept {
+        design_cluster(size_percent());
+        cluster_old_ = cluster_;
+        cluster_fade_ = fade_len_;
+    }
+
+    long size_percent() const noexcept {
+        const long s = std::lround(value(kSize));
+        return s < 0 ? 0 : (s > 100 ? 100 : s);
+    }
+
     const std::uint32_t* size_lengths() const noexcept {
-        long s = std::lround(value(kSize));
-        s = s < 0 ? 0 : (s > 100 ? 100 : s);
-        return &table_[static_cast<std::size_t>(s) * dsp::Fdn::kLines];
+        return &table_[static_cast<std::size_t>(size_percent()) * dsp::Fdn::kLines];
     }
 
     std::uint32_t predelay_samples() const noexcept {
@@ -331,6 +411,11 @@ private:
                 redesign = true;  // absorption follows each line's length
             }
         }
+        if (cluster_size_ != size_percent() && cluster_fade_ >= fade_len_) {
+            cluster_old_ = cluster_;
+            design_cluster(size_percent());
+            cluster_fade_ = 0;
+        }
         const std::uint32_t want_pre = predelay_samples();
         for (auto& t : tap_) {
             if (want_pre != t.cur && t.fade >= fade_len_) {
@@ -372,7 +457,12 @@ private:
     std::uint32_t early_cross_[2][kEarlyCross] = {};
     dsp::SvfRamp hp_ramp_, lp_ramp_;
     dsp::SvfState hp_[2], lp_[2];
+    dsp::DelayLine diffused_[2];
+    Cluster cluster_, cluster_old_;
+    long cluster_size_ = -1;
+    std::uint32_t cluster_fade_ = 0;
     dsp::LinearSmoother freeze_;
+    dsp::LinearSmoother follow_;  // the early pattern, 0 fixed to 1 following the size
     std::uint32_t fade_len_ = 1;
     std::uint32_t ctl_left_ = 0;
 };

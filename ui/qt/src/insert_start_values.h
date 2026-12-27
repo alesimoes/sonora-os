@@ -5,7 +5,7 @@
 // and one it lacks opens at the port default; so when a processor learns a
 // better way to work, the default has to stay the old way or old mixes would
 // change. The better way is written into the insert as it is made, where the
-// session keeps it.
+// session keeps it. One part of new_insert_params.h, which the controller asks.
 #pragma once
 
 #include <vector>
@@ -19,10 +19,5 @@ namespace sonora::ui {
 // plug-in that opens at its defaults. A parameter the entry does not have (an
 // older build of the plug-in) is left out.
 std::vector<model::ParamValue> insert_start_values(const api::PluginInfo& plugin);
-
-// Those, and what the model gives a new insert: the other processors' start
-// values and the session's key for a tuner (model::new_insert_params).
-std::vector<model::ParamValue> new_insert_params(const api::PluginInfo& plugin, const model::PluginRef& ref,
-                                                 const model::SessionKey& key);
 
 }  // namespace sonora::ui

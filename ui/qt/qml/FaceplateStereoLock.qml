@@ -3,10 +3,11 @@
 // AS Stereo Lock: the faceplate of our per-band balance and correlation
 // corrector (plugins/native/stereo_lock), docs/plugins/as-stereo-lock.md.
 // A dark slate panel with cream legends and teal pointers: the global strip
-// on top (BYPASS, MIX, OUTPUT and the SPEED group), the frequency ribbon with
-// its five draggable crossover markers, and six band strips with their
-// meters. The spec is drawn at 1200 x 400; the panel is 900 wide like every
-// faceplate, so the drawing is scaled to 3/4 as one piece (300 high) inside a 4U (332) panel.
+// on top, the frequency ribbon with its five draggable crossover markers, six
+// band strips with their meters, and the controls of the band picked. The
+// drawing is 1200 x 532, scaled to 3/4 as one piece inside a 900 wide, 5U
+// (415) panel. An insert on the old law (ADR-0388) shows the controls that
+// law reads and the button that converts it.
 import QtQuick
 import Sonora
 
@@ -15,19 +16,17 @@ FacePanel {
     required property FaceBridge face
     property bool bypassed: false
     signal bypassClicked()
-    readonly property var covered: ["mix", "output", "threshold", "window", "attack", "release",
-                                    "xover1", "xover2", "xover3", "xover4", "xover5"].concat(bandKeys())
-    function bandKeys() {
-        const out = []
-        for (let b = 0; b < 6; ++b)
-            for (const w of ["balance", "max", "target", "amount"]) out.push(lockMath.bandKey(b, w))
-        return out
-    }
+    readonly property var covered: lockMath.keys()
+    readonly property bool oldLaw: face.now("law").step !== 1
+    readonly property var names: ["LOW", "LOW MID", "MID", "UPPER MID", "PRESENCE", "AIR"]
+    function hzAt(marker) { return lockMath.hzOfPosition(face.now(lockMath.xoverKey(marker)).position) }
+    function rangeOf(band) { return lockMath.rangeText(band === 0 ? 20 : hzAt(band - 1), band === 5 ? 20000 : hzAt(band)) }
+    property int selected: 1
+    property bool linked: false
     readonly property real art: 0.75
 
     objectName: "faceplate_stereolock"
-    // 4U (the rack framework's 332): the owner asked for a panel taller than 2U (2026-12-19); the 1200 x 400 drawing sits centred in it.
-    height: 332
+    height: 415
     paintTop: "#2f3a40"
     paintBottom: "#232c31"
     ink: "#efe6c8"
@@ -35,10 +34,14 @@ FacePanel {
     screws: []
 
     StereoLockMath { id: lockMath }
+    // LINK BANDS: a band control moves with the same control of the others.
+    // The bridge outlives this panel (FaceplateView), so it is handed back.
+    onLinkedChanged: face.companions = linked ? function (key) { return lockMath.otherBands(key) } : null
+    Component.onDestruction: face.companions = null
 
     Item {
         id: sheet
-        width: 1200; height: 400
+        width: 1200; height: 532
         y: 8
         scale: lock.art
         transformOrigin: Item.TopLeft
@@ -66,44 +69,37 @@ FacePanel {
             font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 1 }
         }
 
-        // MIX and OUTPUT, then the SPEED group.
         Repeater {
             model: [
-                { key: "mix", label: "MIX", cx: 372, size: 40, marks: ["0", "50", "100"] },
-                { key: "output", label: "OUTPUT", cx: 452, size: 40, marks: ["-12", "0", "+12"] },
-                { key: "attack", label: "ATTACK", cx: 600, size: 36, marks: ["5", "50", "500"] },
-                { key: "release", label: "RELEASE", cx: 740, size: 36, marks: ["50", "500", "5000"] },
-                { key: "window", label: "WINDOW", cx: 880, size: 36, marks: ["50", "100", "200", "500"] },
-                { key: "threshold", label: "THRESHOLD", cx: 1020, size: 36, marks: ["0", "1", "2", "3"] }
+                { key: "mix", label: "MIX", cx: 372, marks: ["0", "50", "100"], law: 2 },
+                { key: "output", label: "OUTPUT", cx: 452, marks: ["-12", "0", "+12"], law: 2 },
+                { key: "strength", label: "STRENGTH", cx: 580, marks: ["0", "50", "100"], law: 1 },
+                { key: "attack", label: "ATTACK", cx: 560, marks: ["5", "50", "500"], law: 0 },
+                { key: "release", label: "RELEASE", cx: 640, marks: ["50", "500", "5k"], law: 0 },
+                { key: "threshold", label: "IGNORE BELOW", cx: 740, marks: ["0", "1", "2", "3"], law: 2 },
+                { key: "window", label: "LISTEN TIME", cx: 850, marks: ["50", "160", "500"], law: 2 }
             ]
-            Item {
+            FaceStereoLockKnob {
                 required property var modelData
-                FaceKnob {
-                    face: lock.face; param: parent.modelData.key
-                    size: parent.modelData.size; look: "pointer"; pointerColour: "#3fd0c4"
-                    x: parent.modelData.cx - size / 2; y: 38 - size / 2
-                    marks: parent.modelData.marks; markPx: 11; markRadius: size / 2 + 8; ink: "#b3ab92"
-                }
-                Text {
-                    x: parent.modelData.cx - width / 2; y: 70
-                    text: parent.modelData.label; color: lock.ink
-                    font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 1 }
-                }
-                Text {
-                    objectName: "stereoLockReadout_" + parent.modelData.key
-                    x: parent.modelData.cx - width / 2; y: 85
-                    text: lock.face.now(parent.modelData.key).text; color: "#b3ab92"
-                    font { family: Theme.fontFamily; pixelSize: 11 }
-                }
+                face: lock.face; param: modelData.key; label: modelData.label
+                cx: modelData.cx; y: 18; marks: modelData.marks; ink: lock.ink
+                // 2: read by both laws.
+                visible: modelData.law === 2 || (modelData.law === 0) === lock.oldLaw
             }
         }
         Rectangle {
-            x: 520; y: 4; width: 636; height: 92; radius: 4
+            x: 504; y: 4; width: 404; height: 92; radius: 4
             color: "transparent"; border.color: "#171d21"
         }
+        FaceStereoLockChoice {
+            face: lock.face; param: "monitor"
+            x: 914; y: 29; width: 244
+            words: ["STEREO", "MID", "SIDE", "REMOVED"]; ink: lock.ink
+        }
         Text {
-            x: 528; y: 7; text: "SPEED"; color: "#b3ab92"
-            font { family: Theme.fontFamily; pixelSize: 11; letterSpacing: 2 }
+            x: 914; y: 66; width: 244; horizontalAlignment: Text.AlignHCenter
+            text: "MONITOR"; color: lock.ink
+            font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold; letterSpacing: 1 }
         }
 
         // The frequency axis ribbon: 20 Hz - 20 kHz, log.
@@ -139,7 +135,18 @@ FacePanel {
                 face: lock.face; math: lockMath; band: index
                 x: 48 + 184 * index; y: 146
                 bypassed: lock.bypassed; ink: lock.ink
+                name: lock.names[index]; range: lock.rangeOf(index)
+                oldLaw: lock.oldLaw
+                selected: lock.selected === index
+                onPicked: lock.selected = index
             }
+        }
+        FaceStereoLockEditor {
+            face: lock.face; math: lockMath; band: lock.selected
+            x: 48; y: 390
+            title: lock.names[lock.selected] + "\n" + lock.rangeOf(lock.selected)
+            oldLaw: lock.oldLaw; linked: lock.linked; ink: lock.ink
+            onLinkClicked: lock.linked = !lock.linked
         }
     }
 }

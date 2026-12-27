@@ -11,6 +11,9 @@ namespace {
 
 using Cx = std::complex<double>;
 
+// The pole of Clean on the dial, over the dial (bass_mono/include, side_crossover.h).
+constexpr double kCleanDialRatio = 3.7697616;
+
 struct Pair {
     Cx low, high;
 };
@@ -54,20 +57,58 @@ int bass_mono_slope_db(int step) {
     return k == kBassMonoSlopes - 1 ? kBassMonoClean : 6 * (k + 1);
 }
 
-BassMonoSettings bass_mono_from_positions(double freq_pos, int slope_step, double low_pos, double high_pos) {
+BassMonoSettings bass_mono_from_positions(double freq_pos, int slope_step, double low_pos, double high_pos,
+                                          bool clean_on_dial) {
     BassMonoSettings s;
     const double f = std::clamp(freq_pos, 0.0, 1.0);
     s.mono_below_hz = kBassMonoMinHz * std::pow(kBassMonoMaxHz / kBassMonoMinHz, f);
     s.slope_db = bass_mono_slope_db(slope_step);
     s.width_low_pct = std::clamp(low_pos, 0.0, 1.0) * 100.0;
     s.width_high_pct = std::clamp(high_pos, 0.0, 1.0) * kBassMonoMaxPct;
+    s.clean_on_dial = clean_on_dial;
     return s;
 }
 
-double bass_mono_side_percent(const BassMonoSettings& s, double hz) {
+namespace {
+
+Cx side_gain(const BassMonoSettings& s, double hz) {
     const double wl = s.width_low_pct / 100.0, wh = s.width_high_pct / 100.0;
-    const Pair p = branches(s.slope_db, hz / s.mono_below_hz);
-    return std::abs(wl * p.low + wh * p.high) * 100.0;
+    const bool on_dial = s.slope_db == kBassMonoClean && s.clean_on_dial;
+    const Pair p = branches(s.slope_db, hz / (s.mono_below_hz * (on_dial ? kCleanDialRatio : 1.0)));
+    return wl * p.low + wh * p.high;
+}
+
+}  // namespace
+
+double bass_mono_side_percent(const BassMonoSettings& s, double hz) { return std::abs(side_gain(s, hz)) * 100.0; }
+
+double bass_mono_side_db(const BassMonoSettings& s, double hz) {
+    return 20.0 * std::log10(std::max(std::abs(side_gain(s, hz)), 1e-6));
+}
+
+double bass_mono_side_degrees(const BassMonoSettings& s, double hz) {
+    return std::arg(side_gain(s, hz)) * 180.0 / 3.14159265358979323846;
+}
+
+double bass_mono_fold_hz(const BassMonoSettings& s) {
+    const double half = 0.5011872336272722 * s.width_high_pct;  // -6 dB
+    if (!(half > 0.0)) return 0.0;
+    // Down from the top, a 48th of an octave at a time, to the first crossing.
+    constexpr double kStep = 1.0145453349375237;  // 2^(1/48)
+    double above = 20000.0;
+    for (double hz = above; hz >= 1.0; hz /= kStep) {
+        if (bass_mono_side_percent(s, hz) > half) {
+            above = hz;
+            continue;
+        }
+        double below = hz;
+        for (int i = 0; i < 30; ++i) {
+            const double mid = std::sqrt(above * below);
+            (bass_mono_side_percent(s, mid) > half ? above : below) = mid;
+        }
+        return std::sqrt(above * below);
+    }
+    return 0.0;
 }
 
 double bass_mono_transition_ratio(int slope_db) {

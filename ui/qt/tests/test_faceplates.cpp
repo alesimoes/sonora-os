@@ -449,12 +449,15 @@ int bass_mono_panel() {
     QQuickItem* window = named(rack, k("faceBassMonoWindow"));
     QQuickItem* curve = named(rack, k("faceBassMonoCurve"));
     CHECK(rack != nullptr && window != nullptr && window->isVisible() && curve != nullptr);
-    // Four controls and the window: all on the panel, none over the window.
+    // The controls and the window: all on the panel, none over the window.
     const QRectF panel_at = rect_in(r.root, rack), window_at = rect_in(r.root, window);
     CHECK(window_at.left() >= panel_at.left() && window_at.right() <= panel_at.right() &&
           window_at.top() >= panel_at.top() && window_at.bottom() <= panel_at.bottom());
     for (const FaceControl& c : bm->controls) {
-        QQuickItem* control = named(rack, (c.kind == FaceControlKind::Dial ? k("faceSelector_") : k("face_")) + k(c.key));
+        QQuickItem* control = named(rack, (c.kind == FaceControlKind::Dial     ? k("faceSelector_")
+                                           : c.kind == FaceControlKind::Toggle ? k("faceToggle_")
+                                                                               : k("face_")) +
+                                              k(c.key));
         CHECK(control != nullptr && control->isVisible());
         const QRectF at = rect_in(r.root, control);
         CHECK(at.left() >= panel_at.left() && at.right() <= panel_at.right() && !at.intersects(window_at));
@@ -464,6 +467,13 @@ int bass_mono_panel() {
     drag_up(r, named(rack, k("faceKnob_freq")), 40);
     CHECK(position(r, "freq") > before + 0.05);
     CHECK(std::fabs(curve->property("freqPosition").toDouble() - position(r, "freq")) < 1e-9);
+    // A new insert is on Clean, folded at the dial (ADR-0388), and the window follows the switch.
+    CHECK(curve->property("slopeStep").toInt() == 4 && curve->property("cleanOnDial").toBool());
+    const QString at_dial = curve->property("foldText").toString();
+    click(r, named(rack, k("faceToggleArea_clean_law")));
+    CHECK(!curve->property("cleanOnDial").toBool() && curve->property("foldText").toString() != at_dial);
+    // No frame yet: no reading, never a zero.
+    CHECK(named(rack, k("faceBassMonoCorr"))->property("text").toString() == k("low-end correlation  -- in, -- out"));
     CHECK(!curve->property("bypassed").toBool());
     click(r, named(named(r.root, k("facePower")), k("faceToggleArea_host")));
     CHECK(curve->property("bypassed").toBool());

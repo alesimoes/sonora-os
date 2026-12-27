@@ -8,6 +8,7 @@
 // test_stereo_lock.cpp and test_stereo_lock_bands.cpp.
 #include <cmath>
 #include <string>
+#include <vector>
 
 #include "sonora/measure/measure.h"
 #include "sonora/native/stereo_lock.h"
@@ -33,7 +34,14 @@ measure::Config engaged() {
     return {{"window", 50.0f}, {"attack", 5.0f}, {"release", 50.0f}, {"threshold", 0.0f}};
 }
 
-void zipper_engaged(Suite& s) {
+measure::Config engaged_v2() {
+    return {{"window", 50.0f},         {"threshold", 0.0f},      {"law", 1.0f},          {"b3_target", 0.9f},
+            {"b3_bal_depth", 100.0f},  {"b3_depth", 100.0f},     {"b3_range", 12.0f},    {"b3_attack", 10.0f},
+            {"b3_release", 50.0f},     {"b3_comp", 3.0f},        {"b3_comp_thr", -30.0f}, {"b3_comp_ratio", 4.0f}};
+}
+
+// Full-range sweeps of `ids` on a tone that every stage of band 3 works on.
+void zipper_engaged(Suite& s, const measure::Config& config, const char* label, const std::vector<const char*>& ids) {
     const double fs = 48000.0;
     // 1 kHz sits in band 3 at the defaults and crosses x3 and x4 while they sweep.
     Chans in = skewed_tone(fs, 1000.0, -6.0, 3.25);
@@ -41,10 +49,9 @@ void zipper_engaged(Suite& s) {
     for (auto& ch : in) {
         for (std::size_t i = 0; i < fade; ++i) ch[i] *= static_cast<float>(0.5 - 0.5 * std::cos(3.14159265358979 * i / fade));
     }
-    for (const char* id : {"mix", "output", "x2", "x3", "x4", "b3_amount", "b3_target", "b3_max"}) {
+    for (const char* id : ids) {
         auto p = s.make();
-        measure::apply(*p, engaged());
-        measure::apply(*p, {{"b3_amount", 100.0f}, {"b3_target", 0.9f}});
+        measure::apply(*p, config);
         p->prepare(fs, 128, 2);
         const std::uint32_t idx = measure::param_index(*p, id);
         const native::ParamInfo& info = p->descriptor().params[idx];
@@ -58,7 +65,7 @@ void zipper_engaged(Suite& s) {
         const Chans out = measure::render(*p, in, ev);
         double worst = 0.0;
         for (const auto& ch : out) worst = std::fmax(worst, measure::hf_residue_peak(ch, fs, start));
-        s.check_le(std::string("zipper, engaged skewed tone: full-range sweep of '") + id + "', HF residue peak",
+        s.check_le(std::string("zipper, ") + label + " skewed tone: full-range sweep of '" + id + "', HF residue peak",
                    measure::to_db(worst), s.bar("zipper_dbfs"), "dBFS");
     }
 }
@@ -75,7 +82,13 @@ measure::Config stereo_lock_golden_config() {
 
 int stereo_lock(const measure::Args& args) {
     Suite s("stereo_lock", [] { return make_stereo_lock(); }, args);
-    zipper_engaged(s);
+    measure::Config old_law = engaged();
+    old_law.push_back({"b3_amount", 100.0f});
+    old_law.push_back({"b3_target", 0.9f});
+    zipper_engaged(s, old_law, "engaged", {"mix", "output", "x2", "x3", "x4", "b3_amount", "b3_target", "b3_max"});
+    zipper_engaged(s, engaged_v2(), "engaged, v2",
+                   {"strength", "monitor", "b3_bal_depth", "b3_depth", "b3_range", "b3_solo", "b3_comp", "b3_comp_thr",
+                    "b3_comp_ratio", "b3_comp_gain"});
     for (double fs : measure::kRates) {
         auto p = s.make();
         p->prepare(fs, 128, 2);

@@ -12,10 +12,28 @@ constexpr double kPxPerDecade = 368.0;
 constexpr double kRibbonMinHz = 20.0;
 }  // namespace
 
-int StereoLockMath::balanceIn() const { return kStereoLockBalanceIn; }
-int StereoLockMath::balanceOut() const { return kStereoLockBalanceOut; }
-int StereoLockMath::corrIn() const { return kStereoLockCorrIn; }
-int StereoLockMath::corrOut() const { return kStereoLockCorrOut; }
+int StereoLockMath::balance() const { return kStereoLockBalance; }
+int StereoLockMath::correlation() const { return kStereoLockCorrelation; }
+int StereoLockMath::width() const { return kStereoLockWidth; }
+int StereoLockMath::reduction() const { return kStereoLockReduction; }
+int StereoLockMath::point(int series, int band) const { return stereo_lock_point(series, band); }
+QStringList StereoLockMath::keys() const {
+    QStringList out;
+    for (const std::string& key : stereo_lock_keys()) out.push_back(QString::fromStdString(key));
+    return out;
+}
+QStringList StereoLockMath::otherBands(const QString& key) const {
+    QStringList out;
+    const int band = key.size() > 3 && key[0] == QLatin1Char('b') && key[2] == QLatin1Char('_') ? key[1].digitValue() : 0;
+    // SOLO is a choice of bands: linked, it would say nothing.
+    if (band < 1 || band > kStereoLockBands || key.endsWith(QLatin1String("_solo"))) return out;
+    for (int b = 1; b <= kStereoLockBands; ++b)
+        if (b != band) out.push_back(QStringLiteral("b%1").arg(b) + key.mid(2));
+    return out;
+}
+double StereoLockMath::convertedAttack(double position) const { return stereo_lock_converted_attack(position); }
+double StereoLockMath::convertedRelease(double position) const { return stereo_lock_converted_release(position); }
+double StereoLockMath::convertedRange(double position) const { return stereo_lock_converted_range(position); }
 QString StereoLockMath::curveId(int which) const { return QString::fromLatin1(stereo_lock_curve_id(which)); }
 QString StereoLockMath::bandKey(int band, const QString& what) const {
     return QString::fromStdString(stereo_lock_band_key(band, what.toStdString().c_str()));

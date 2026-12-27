@@ -19,6 +19,10 @@
 //              to exactly 1, so the side keeps the mid's phase (1.3 deg at
 //              4 corners, analytic) at the price of a 6 dB/oct fold, -4.3 dB
 //              at corner/3 (ADR-0382 amendment 3). Slopes 0-3 are unchanged.
+//   5 (Clean, on the dial) the same with the pole at 3.769 x the corner, where
+//              the side with wL = 0 is -6 dB at the corner itself: |1 - LP^2|^2
+//              = (x^4 + 4 x^2) / (1 + x^2)^2 = 1/4 at 3 x^4 + 14 x^2 - 1 = 0,
+//              x = 0.26527 (ADR-0388). Slopes 0-4 are unchanged.
 // The 12 and 24 legs are -6 dB at the set frequency, the 6 and 18 legs -3 dB.
 // Topology-preserving one-poles (V. Zavalishin, "The Art of VA Filter
 // Design", 2012) and the SVF the imager uses, so coefficients can move per
@@ -31,6 +35,9 @@
 #include "sonora/dsp/biquad.h"
 
 namespace sonora::native::bass_mono {
+
+constexpr std::uint32_t kCrossoverClean = 4;
+constexpr std::uint32_t kCrossoverCleanDial = 5;
 
 class SideCrossover {
 public:

@@ -5,6 +5,29 @@ Slice B (designer part) of `planning/plans/as-bass-mono.md`. Plugin id `bass_mon
 Mockup: `docs/images/as-bass-mono-mockup.svg` (original vector, drawn for this spec;
 a layout guide, not a render of the finished editor; no screenshots are committed).
 
+## v2 (2026-12-27, ADR-0388): what the panel is now
+
+This section wins over the ones below it.
+
+- 3 rack units. Top row: MONO BELOW, FOLD dB/OCT (6, 12, 18, 24, CLEAN), CLEAN ON DIAL (`clean_law`, live
+  with Clean only). Second row: LOW WIDTH, HIGH WIDTH, LISTEN REMOVED (`monitor`).
+- The window (260 x 204): the level of the sides in dB, +6 to -36, against 20 Hz to 2 kHz; a dashed line at
+  MONO BELOW; a dot where the sides are 6 dB down, with its frequency in words; a dotted line for how far
+  the sides lead the middle, 0 to 180 degrees on the right-hand scale. Under it the measured low-end
+  correlation and side level, in and out.
+- A new insert starts on Clean, on the dial. Sessions saved before keep their slope and the old Clean.
+
+Computed from the formulas (90 Hz, LOW WIDTH 0 %, HIGH WIDTH 100 %):
+
+| Fold | Sides at 30 Hz | at 90 Hz | Lead at 90 Hz | Sides change places |
+|---|---|---|---|---|
+| 6 dB/oct | -10.0 dB | -3.0 dB | 45 deg | no |
+| 12 dB/oct | -20.0 dB | -6.0 dB | 180 deg | yes |
+| 18 dB/oct | -28.6 dB | -3.0 dB | 135 deg | yes |
+| 24 dB/oct | -38.3 dB | -6.0 dB | 180 deg | yes |
+| Clean, old | -4.3 dB | +1.0 dB | 27 deg | no |
+| Clean, on the dial | -15.1 dB | -6.0 dB | 68 deg | no |
+
 ## Look
 
 A low 1U-style rack strip in the Imager family (slate rack, same knob family), but
