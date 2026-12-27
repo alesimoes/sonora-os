@@ -23,7 +23,8 @@ int open_engine_link(const Options& opt, EngineLink& link, const std::function<i
         std::unique_ptr<client::SocketEngine> s;
         EngineWaiter waiter(QString::fromStdString(endpoint),
                             [&endpoint]() { return platform::endpoint_live(endpoint); },
-                            socket_attacher(endpoint, 200, s));
+                            socket_attacher(endpoint,
+                                            opt.kiosk ? client::kKioskConnectTimeoutMs : 200, s));
         QQuickView wait_view;
         const EngineWaiter::Step got = waiter.run(500, [&]() {
             std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
