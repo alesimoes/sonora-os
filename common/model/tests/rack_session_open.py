@@ -37,7 +37,8 @@ def main(checker, fixture):
                 json.dump({t["name"]: role for t in kept}, f)
             out = os.path.join(tmp, "rack-" + gain)
             r = subprocess.run([sys.executable, BUILDER, "--backup", backup, "--roles", roles_path, "--out", out,
-                                "--gain", gain], capture_output=True, text=True)
+                                "--gain", gain] + (["--gain-offset-db", "0"] if gain == "role-level" else []),
+                               capture_output=True, text=True)
             if r.returncode != 0:
                 print("builder failed (%s): %s" % (gain, r.stderr), file=sys.stderr)
                 return 1
