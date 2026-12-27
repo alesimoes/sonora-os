@@ -3,6 +3,9 @@
 // One band's handle on FrequencyResponseView (docs/design/response-graphs.md
 // section 3): a 12 px circle with a 24 x 24 px hit area. The view places it;
 // it reports what the operator did and never changes a parameter itself.
+// It keeps its press (preventStealing): the panel it sits in scrolls, and a
+// drag up or down, which is the band's gain, was taken by the scroll after a
+// few pixels and the node let go.
 //   drag          frequency and gain (Shift: a tenth of the travel)
 //   wheel         Q
 //   double-click  bypass the band
@@ -35,7 +38,9 @@ Item {
     activeFocusOnTab: !readOnly
     opacity: readOnly ? 0.5 : 1
     Accessible.role: Accessible.Slider
-    Accessible.name: "Band " + band.number
+    // What it is lettered with: the band's own tag (HP, LS, B1), else its number.
+    readonly property string tag: band.label !== undefined && band.label !== "" ? band.label : "" + band.number
+    Accessible.name: band.name !== undefined && band.name !== "" ? band.name : "Band " + band.number
     Accessible.description: Math.round(band.freq) + " Hz, " + (band.hasGain ? band.gain.toFixed(1) + " dB" : "no gain")
                             + (band.hasQ ? ", Q " + band.q.toFixed(1) : "") + (band.bypassed ? ", bypassed" : "")
 
@@ -84,9 +89,10 @@ Item {
             ctx.stroke()
         }
     }
-    // The band's number, clear of the curve: above a boost, below a cut.
+    // The band's tag, clear of the curve: above a boost, below a cut.
     Text {
-        text: node.band.number
+        objectName: "graphNodeTag"
+        text: node.tag
         anchors.horizontalCenter: parent.horizontalCenter
         y: node.band.gain >= 0 ? -12 : parent.height + 8
         color: Theme.graphText
@@ -95,7 +101,9 @@ Item {
 
     MouseArea {
         id: area
+        objectName: "graphNodeArea"
         anchors.fill: parent
+        preventStealing: true
         hoverEnabled: !node.readOnly
         enabled: !node.readOnly
         cursorShape: Qt.SizeAllCursor

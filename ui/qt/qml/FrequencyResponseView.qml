@@ -178,6 +178,9 @@ Item {
             selected: view.selected === modelData.number
             readOnly: view.readOnly
             visible: view.curve.length > 1
+            // The held node, then the selected one, lie over the rest: two bands at the
+            // same frequency and gain stack, and the one under was out of reach.
+            z: view.heldBand === modelData.number ? 2 : view.selected === modelData.number ? 1 : 0
             x: view.xOf(view.shownHz(modelData)) - width / 2
             y: view.yOf(view.shownDb(modelData)) - height / 2
             onPicked: view.selected = modelData.number

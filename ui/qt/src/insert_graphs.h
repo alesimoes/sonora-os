@@ -57,6 +57,12 @@ struct GraphBand {
 // a frequency; a band with no frequency has nothing to drag.
 std::vector<GraphBand> graph_bands(const api::PluginInfo& plugin, const std::string& curve_id);
 
+// What a band's node is lettered with on the graph: the initials of its name
+// ("High-pass" HP, "Low shelf" LS, "Bell 2" B2), at most three characters, so
+// the point on the curve names its band instead of a running number that is
+// not the band's own (Bell 1 was node 5). A name with nothing to print: the number.
+std::string band_tag(const std::string& name, int number);
+
 // True when the band's switch parameters say "bypassed".
 bool band_bypassed(const GraphBand& band, float on_value, float bypass_value);
 

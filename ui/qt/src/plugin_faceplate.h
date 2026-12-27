@@ -37,6 +37,13 @@ struct FaceControl {
     // sees what the other mode offers.
     const char* enabled_key = "";
     int enabled_step = 0;
+    // The band it belongs to, 1-based, 0 none: every control of one band is
+    // lettered in that band's colour (the graph's node colour of the same
+    // number), so a gain and its frequency read as one band.
+    int band = 0;
+    // Stands under the row-0 control of this index instead of taking the next
+    // even slot of its row, so a band's knobs make one column. -1: even slots.
+    int column = -1;
 };
 
 // A rack faceplate, as a table.

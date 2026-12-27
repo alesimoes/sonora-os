@@ -39,6 +39,8 @@ QVariantMap rack_map(const FaceRack& r) {
         one.insert(QStringLiteral("row"), c.row);
         one.insert(QStringLiteral("enabledKey"), QString::fromLatin1(c.enabled_key));
         one.insert(QStringLiteral("enabledStep"), c.enabled_step);
+        one.insert(QStringLiteral("band"), c.band);
+        one.insert(QStringLiteral("column"), c.column);
         QStringList marks;
         for (const std::string& mark : c.marks) marks.append(QString::fromStdString(mark));
         one.insert(QStringLiteral("marks"), marks);

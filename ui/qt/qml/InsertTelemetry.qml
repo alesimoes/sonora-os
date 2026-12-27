@@ -69,8 +69,16 @@ Column {
         yAxis: "gain (dB)"
         note: "shaded: spectrum before and after"
         FrequencyResponseView {
+            id: response
             objectName: "frequencyResponse"
             visible: telemetry.graphKind === "frequency"
+            // As tall as the widest gain of any band: at a fixed 18 dB a band that
+            // goes to 24 could not be dragged, or seen, over its last 6 dB.
+            dbRange: {
+                let most = 18
+                for (const b of telemetry.graphNodes) if (b.hasGain) most = Math.max(most, b.gMax, -b.gMin)
+                return Math.ceil(most / 6) * 6
+            }
             width: parent.width
             height: visible ? Math.max(160, Math.min(240, Math.round(width * 0.43))) : 0
             curve: telemetry.graphCurve
@@ -83,6 +91,48 @@ Column {
             onNodeWheel: (n, steps) => telemetry.inserts.graphNodeWheel(n, steps)
             onNodeToggled: (n) => telemetry.inserts.graphNodeToggle(n)
             onNodeReset: (n) => telemetry.inserts.graphNodeReset(n)
+        }
+        // A key per band, in its node's colour: a click picks the band (its node comes
+        // to the front, so one lying under another is reachable), a double-click
+        // switches it in or out. It names every band, the filters too.
+        Flow {
+            id: bandKeys
+            objectName: "frequencyBandKeys"
+            visible: response.visible && telemetry.hasCurve && telemetry.graphNodes.length > 0
+            y: response.height + (visible ? 4 : 0)
+            width: parent.width
+            height: visible ? implicitHeight : 0
+            spacing: 4
+            Repeater {
+                model: bandKeys.visible ? telemetry.graphNodes : []
+                Rectangle {
+                    id: key
+                    required property var modelData
+                    readonly property color tint: response.bandColour(modelData.number)
+                    readonly property bool picked: response.selected === modelData.number
+                    objectName: "frequencyBandKey_" + modelData.number
+                    width: keyText.implicitWidth + 14
+                    height: 20
+                    radius: Theme.radiusSmall
+                    color: picked ? Qt.rgba(tint.r, tint.g, tint.b, 0.30) : "transparent"
+                    border { width: picked ? 1.5 : 1; color: tint }
+                    opacity: modelData.bypassed ? 0.55 : 1
+                    Accessible.role: Accessible.Button
+                    Accessible.name: modelData.name + (modelData.bypassed ? ", out" : "")
+                    Text {
+                        id: keyText
+                        anchors.centerIn: parent
+                        text: modelData.label + "  " + modelData.name + (modelData.bypassed ? " (out)" : "")
+                        color: Theme.graphText
+                        font { family: Theme.fontFamily; pixelSize: 10; strikeout: false }
+                    }
+                    MouseArea {
+                        anchors.fill: parent
+                        onClicked: response.selected = key.modelData.number
+                        onDoubleClicked: if (key.modelData.hasOn) telemetry.inserts.graphNodeToggle(key.modelData.number)
+                    }
+                }
+            }
         }
     }
     GraphFrame {

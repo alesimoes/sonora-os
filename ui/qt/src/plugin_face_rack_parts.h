@@ -56,6 +56,17 @@ inline FaceControl only_when(FaceControl c, const char* key, int step) {
     return c;
 }
 
+// `c`, lettered in band `band`'s colour (FaceControl::band).
+inline FaceControl banded(int band, FaceControl c) {
+    c.band = band;
+    return c;
+}
+// `c`, standing under the row-0 control of index `column` (FaceControl::column).
+inline FaceControl under(int column, FaceControl c) {
+    c.column = column;
+    return c;
+}
+
 // A rotary switch of many positions, its values printed along the radius.
 inline FaceControl notes(const char* key, const char* label, int row = 0) {
     return {key, label, FaceControlKind::Dial, row, note_values()};

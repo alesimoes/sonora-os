@@ -146,6 +146,11 @@ int bands_and_nodes() {
     CHECK(near(r.node(2)[k("freq")].toReal(), 400) && near(r.node(2)[k("gain")].toReal(), -4) &&
           near(r.node(2)[k("q")].toReal(), 1.2));
     CHECK(!r.node(2)[k("bypassed")].toBool() && r.node(2)[k("hasOn")].toBool());
+    // A node is lettered with its band's own tag, not a running number.
+    CHECK(r.node(1)[k("label")].toString() == k("LS") && r.node(2)[k("label")].toString() == k("B1"));
+    CHECK(band_tag("High-pass", 1) == "HP" && band_tag("Low-pass", 2) == "LP" && band_tag("High shelf", 4) == "HS");
+    CHECK(band_tag("Bell 4", 8) == "B4" && band_tag("Low-mid frequency band", 3) == "LMF");
+    CHECK(band_tag("", 7) == "7" && band_tag("--", 3) == "3");
     // The compressor is a transfer graph with no bands.
     r.inserts.openPanel(0, 1);
     CHECK(r.inserts.panelGraphKind() == k("transfer") && r.inserts.panelNodes().isEmpty());
@@ -437,6 +442,22 @@ int qml() {
     QCoreApplication::processEvents();
     QQuickItem* n2 = node_item(fr, 2);
     CHECK(n2 != nullptr && n2->isVisible());
+    // The node keeps its press: the panel scrolls, and a vertical drag (the gain)
+    // must not be taken by the scroll. It is lettered with the band's tag.
+    QQuickItem* area = named(n2, k("graphNodeArea"));
+    CHECK(area != nullptr && area->property("preventStealing").toBool());
+    QQuickItem* tag = named(n2, k("graphNodeTag"));
+    CHECK(tag != nullptr && tag->property("text").toString() == k("B1"));
+    // The plot is as tall as the bands' gain goes (24 dB here), not a fixed 18.
+    CHECK(near(fr->property("dbRange").toReal(), 24));
+    // A key per band under the plot; the picked band's node lies over the others.
+    QQuickItem* key1 = named(root, k("frequencyBandKey_1"));
+    CHECK(key1 != nullptr && key1->isVisible() && named(root, k("frequencyBandKey_4")) != nullptr);
+    CHECK(node_item(fr, 1)->z() == 0);
+    fr->setProperty("selected", 1);
+    QCoreApplication::processEvents();
+    CHECK(node_item(fr, 1)->z() == 1 && n2->z() == 0);
+    fr->setProperty("selected", 0);
 
     // A mouse drag of node 2 in the real panel moves its band.
     const QPointF from = n2->mapToScene(QPointF(12, 12));

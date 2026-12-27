@@ -19,18 +19,24 @@ std::vector<FaceRack> rest_racks() {
     const Marks thr60 = {"-60", "-40", "-20", "0"};
     const Marks profiles_master = {"BALANCED", "WARM", "BRIGHT", "ACOUSTIC", "ELECTRONIC", "ROCK"};
     return {
-        // The mastering console: four units, the tone row over the dynamics and the limiter.
+        // The mastering console: four units. A column a band: each tone band is named
+        // with where it works (the shelves' fixed corners, the mids' sweep under
+        // their own gain) and lettered in one colour, so no two knobs read alike.
+        // The two mid frequencies used to be two knobs both called FREQ, spread
+        // along a row that did not line up with the bands above it.
         {"mastering", "AS Mastering", "AS Mastering", "MASTERING CONSOLE", 0xff2c3138, 0xff1f2328, 0xffe6e8ea,
          "brushed", 4, "knurled", false,
-         {big("low_gain", "LOW", db9), big("lowmid_gain", "LOW-MID", db9), big("highmid_gain", "HIGH-MID", db9),
-          big("high_gain", "HIGH", db9), big("comp_threshold", "THRESHOLD", {"-40", "-30", "-20", "-10", "0"}),
+         {banded(1, big("low_gain", "LOW 100 Hz", db9)), banded(2, big("lowmid_gain", "LOW-MID", db9)),
+          banded(3, big("highmid_gain", "HIGH-MID", db9)), banded(4, big("high_gain", "HIGH 10 kHz", db9)),
+          big("comp_threshold", "THRESHOLD", {"-40", "-30", "-20", "-10", "0"}),
           big("ceiling", "CEILING", {"-6", "-4", "-2", "0"}),
-          small("lowmid_freq", "FREQ"), small("highmid_freq", "FREQ"), small("comp_ratio", "RATIO"),
-          small("comp_attack", "ATTACK"), small("comp_release", "RELEASE"), small("comp_mix", "COMP MIX"),
-          small("sat_drive", "DRIVE"), small("sat_mix", "SATURATION"),
-          small("width", "WIDTH", 2), small("gain", "GAIN", 2), small("limit_release", "LIM REL", 2),
-          small("target_lufs", "TARGET", 2), toggle("auto_level", "AUTO LEVEL", 2),
-          select("latency", "LATENCY", {"ZERO", "TRUE PEAK"}, 2)}},
+          under(1, banded(2, small("lowmid_freq", "80 Hz - 1 kHz"))),
+          under(2, banded(3, small("highmid_freq", "1 - 8 kHz"))),
+          under(4, small("comp_ratio", "RATIO")), under(5, small("limit_release", "LIM REL")),
+          small("comp_attack", "ATTACK", 2), small("comp_release", "RELEASE", 2), small("comp_mix", "COMP MIX", 2),
+          small("sat_drive", "DRIVE", 2), small("sat_mix", "SATURATION", 2),
+          small("width", "WIDTH", 2), small("gain", "GAIN", 2), small("target_lufs", "TARGET", 2),
+          toggle("auto_level", "AUTO LEVEL", 3), select("latency", "LATENCY", {"ZERO", "TRUE PEAK"}, 3)}},
         // A four-band dynamics unit: a column a band, threshold over ratio, timing and solo.
         {"multiband", "AS Multiband", "AS Multiband", "MULTIBAND DYNAMICS", 0xff343b33, 0xff262c25, 0xffe6ece4,
          "paint", 4, "knurled", false,
