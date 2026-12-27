@@ -23,7 +23,7 @@ while read -r line; do
   ret="$(f retrieved)"; bsrc="$(f bpm_source)"
   bpm="$(printf '%s\n' "$line" | grep -o '"bpm": *[0-9.]*' || true)"
   [ -n "$id" ] || bad "pack $n has no id"
-  printf '%s\n' "$allow" | grep -qx -- "$spdx" || bad "pack $id: spdx '$spdx' is not on the allow-list"
+  grep -qx -- "$spdx" <<< "$allow" || bad "pack $id: spdx '$spdx' is not on the allow-list"
   printf '%s\n' "$sha" | grep -Eq '^[0-9a-f]{64}$' || bad "pack $id: missing or malformed sha256"
   printf '%s\n' "$src" | grep -Eq '^https://' || bad "pack $id: source is not an https URL"
   printf '%s\n' "$ret" | grep -Eq '^[0-9]{4}-[0-9]{2}-[0-9]{2}$' || bad "pack $id: missing or malformed retrieved date"

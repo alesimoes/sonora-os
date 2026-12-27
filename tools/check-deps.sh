@@ -95,16 +95,18 @@ check() {
         printf 'forbidden vendor include:\n%s\n' "$vendor"
         bad=1
     fi
+    # Here-strings, not `printf | grep -q`: bash's printf writes a line at a time,
+    # grep -q leaves at its match, and under pipefail the SIGPIPE read as "no match".
     while IFS= read -r line; do
         [ -n "$line" ] || continue
-        if printf '%s\n' "$allow" | grep -qxF -- "$line"; then continue; fi
-        if printf '%s\n' "$known" | grep -qxF -- "$line"; then continue; fi
+        if grep -qxF -- "$line" <<< "$allow"; then continue; fi
+        if grep -qxF -- "$line" <<< "$known"; then continue; fi
         echo "forbidden edge (ADR-0007 §1): $line"
         bad=1
     done <<< "$edges"
     while IFS= read -r line; do
         [ -n "$line" ] || continue
-        if ! printf '%s\n' "$edges" | grep -qxF -- "$line"; then
+        if ! grep -qxF -- "$line" <<< "$edges"; then
             echo "stale entry in $(basename "$KNOWN"), delete it: $line"
             bad=1
         fi

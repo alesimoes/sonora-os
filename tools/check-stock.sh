@@ -24,18 +24,18 @@ listed="$(grep -vE '^[[:space:]]*(#|$)' "$LIST" | tr -d ' \r' | sort)"
 
 while read -r p; do
   [ -n "$p" ] || continue
-  printf '%s\n' "$listed" | grep -qx -- "$p" || bad "manifest package $p is missing from the list"
+  grep -qx -- "$p" <<< "$listed" || bad "manifest package $p is missing from the list"
 done <<< "$pkgs"
 while read -r p; do
   [ -n "$p" ] || continue
-  printf '%s\n' "$pkgs" | grep -qx -- "$p" || bad "list package $p is not in the manifest"
+  grep -qx -- "$p" <<< "$pkgs" || bad "list package $p is not in the manifest"
 done <<< "$listed"
 
 # Each spdx identifier of each entry must be allowed; "AND"/"OR" only join them.
 while read -r expr; do
   [ -n "$expr" ] || continue
   for id in $(printf '%s\n' "$expr" | sed -E 's/ (AND|OR) / /g; s/[()]//g'); do
-    printf '%s\n' "$allow" | grep -qx -- "$id" || bad "spdx $id is not on the allow-list"
+    grep -qx -- "$id" <<< "$allow" || bad "spdx $id is not on the allow-list"
   done
 done <<< "$(grep -o '"spdx": *"[^"]*"' "$MAN" | sed 's/.*: *"\(.*\)"/\1/')"
 
