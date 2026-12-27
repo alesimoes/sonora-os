@@ -185,6 +185,7 @@ void EditController::document_replaced() {
     drag_ = Drag{};
     mark_.reset();
     follow_notice_.clear();
+    link_notice_.clear();
     dip_last_ = DipArgs{};
     tempo_undo_.clear();
     tempo_redo_.clear();
@@ -416,16 +417,20 @@ void EditController::select_track(int index) {
     }
     sel_.track = index;
     sel_.tracks = 1;
+    sel_.lead = -1;
     sel_.picked.clear();
     sel_.objects.clear();
 }
 
 void EditController::set_insertion(Frames f) {
+    const bool linked = linked_only();
     sel_.objects.clear();
     sel_.insertion = std::max<Frames>(0, snapped(f));
     sel_.start = sel_.end = sel_.insertion;
     sel_.region = kNoId;
     sel_.autolane = sel_.point = -1;
+    // From linked clips to a point in time: still on every member.
+    if (linked) link_rows(sel_.track);
 }
 
 bool EditController::select_region(Id region) {
@@ -440,6 +445,7 @@ bool EditController::select_region(Id region) {
     sel_.autolane = sel_.point = -1;
     sel_.start = sel_.insertion = r->position;
     sel_.end = r->end();
+    link_picks();
     return true;
 }
 
@@ -453,6 +459,7 @@ void EditController::select_range(int index, Frames a, Frames b, int count) {
     sel_.autolane = sel_.point = -1;
     sel_.start = sel_.insertion = std::max<Frames>(0, std::min(a, b));
     sel_.end = std::max<Frames>(0, std::max(a, b));
+    link_rows(index);
     if (link_) link_->range_for_timeline(sel_.start, sel_.end);
 }
 

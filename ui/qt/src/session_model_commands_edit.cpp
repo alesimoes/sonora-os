@@ -120,36 +120,36 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
                                  -1, why);
     });
     simple("group.dissolve", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.dissolve_group(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+        return ctl_.dissolve_group(ctx.has_target() ? ctx.target : ctl_.lead_track(), why);
     });
     simple("group.toggle_suspend", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_group_suspend(ctx.has_target() ? ctx.target : ctl_.selection().track,
+        return ctl_.toggle_group_suspend(ctx.has_target() ? ctx.target : ctl_.lead_track(),
                                          why);
     });
     // The interface's, as mute and solo are: Input mode is the document's
     // (TrackMix::monitor), saved with the session, and the engine follows
     // it through the mix it applies (PlaybackController::apply_monitoring).
     simple("track.toggle_input_monitor", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_input_monitor(ctx.has_target() ? ctx.target : ctl_.selection().track,
+        return ctl_.toggle_input_monitor(ctx.has_target() ? ctx.target : ctl_.lead_track(),
                                          why);
     });
 
     // TrackMix::track_punch, saved with the session and no undo step.
     simple("track.toggle_track_punch", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_track_punch(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+        return ctl_.toggle_track_punch(ctx.has_target() ? ctx.target : ctl_.lead_track(), why);
     });
     // TrackMix::record_safe, the same: the engine reads it when asked to arm.
     simple("track.toggle_record_safe", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_record_safe(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+        return ctl_.toggle_record_safe(ctx.has_target() ? ctx.target : ctl_.lead_track(), why);
     });
 
     // TrackMix::filters (ADR-0371): the target's, or the selected track's.
     simple("track.hpf.toggle", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.selection().track,
+        return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.lead_track(),
                                         true, why);
     });
     simple("track.lpf.toggle", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.selection().track,
+        return ctl_.toggle_track_filter(ctx.has_target() ? ctx.target : ctl_.lead_track(),
                                         false, why);
     });
 
@@ -169,25 +169,25 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
         return true;
     };
     simple("track.polarity.toggle", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.toggle_polarity(ctx.has_target() ? ctx.target : ctl_.selection().track, why);
+        return ctl_.toggle_polarity(ctx.has_target() ? ctx.target : ctl_.lead_track(), why);
     });
     simple("track.trim", [this, number](const CommandContext& ctx, Why& why) {
         float db = 0.0f;
         return number(ctx, "dB", "6 or -3.5", db, why) &&
-               ctl_.set_input_trim(ctx.has_target() ? ctx.target : ctl_.selection().track, db, why);
+               ctl_.set_input_trim(ctx.has_target() ? ctx.target : ctl_.lead_track(), db, why);
     });
     for (const bool high : {true, false}) {
         simple(high ? "track.hpf.set" : "track.lpf.set",
                [this, number, high](const CommandContext& ctx, Why& why) {
             float hz = 0.0f;
             return number(ctx, "Hz", high ? "90" : "9000", hz, why) &&
-                   ctl_.set_filter_hz(ctx.has_target() ? ctx.target : ctl_.selection().track, high,
+                   ctl_.set_filter_hz(ctx.has_target() ? ctx.target : ctl_.lead_track(), high,
                                       hz, why);
         });
     }
 
     simple("track.step_automation_mode", [this](const CommandContext& ctx, Why& why) {
-        return ctl_.step_automation_mode(ctx.has_target() ? ctx.target : ctl_.selection().track,
+        return ctl_.step_automation_mode(ctx.has_target() ? ctx.target : ctl_.lead_track(),
                                          why);
     });
 }

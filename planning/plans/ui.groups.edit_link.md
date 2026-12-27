@@ -1,6 +1,6 @@
 # Plan: ui.groups.edit_link - An Edit group links edits on the timeline
 
-Status: draft
+Status: implemented on feat/edit-groups, not yet built or tested
 Written by: ui-engineer (from `planning/reviews/2026-12-27-usability-editing.md`, item 2)   Dispatched by: lead   Architect sign-off: pending
 
 ## 1. Goal and user experience
@@ -16,6 +16,7 @@ Acceptance: section 7.
 ## 2. Design
 The selection band and the drag ghost are drawn on every member. No new control;
 the note in `NewGroupDialog.qml` (`newGroupEditNote`) goes when this lands.
+Ctrl+Shift+G suspends and resumes the selected track's group.
 
 ## 3. Contracts and integrations
 No wire or format change: `kGroupEdit` is stored already. Amends ADR-0287

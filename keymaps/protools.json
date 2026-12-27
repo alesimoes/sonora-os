@@ -341,6 +341,11 @@
       "verified": false,
       "comment": "Group the selected tracks, Control+G. Not yet checked against Avid's guide in brain/research/protools-logic-key-bindings.md."
     },
+    "ctrl+shift+g": {
+      "command": "group.toggle_suspend",
+      "origin": "sonora",
+      "comment": "Suspend or resume the selected track's group, so that one member can be edited or mixed alone."
+    },
     "shift+s": "track.toggle_solo",
     "shift+m": "track.toggle_mute",
     "shift+i": "track.toggle_input_monitor",

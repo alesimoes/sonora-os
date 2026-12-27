@@ -126,6 +126,7 @@ bool EditController::press_tool_mode(const Hit& h, const Selection& before, doub
     if (tool_ == Tool::Grab && grab_mode_ == GrabMode::Separation && in_region) {
         handled = true;
         const Frames at = view_.frame_at(x);
+        if (press_linked_carry(h, before, x, y)) return true;
         // Inside the selection already on this clip's track: that range is the
         // piece, and the drag carries it.
         if (before.has_range() && before.autolane < 0 && before.covers(h.track) &&
@@ -139,6 +140,7 @@ bool EditController::press_tool_mode(const Hit& h, const Selection& before, doub
         drag_.start = drag_.end = drag_.press_frame;
         sel_.region = kNoId;
         sel_.start = sel_.end = sel_.insertion = drag_.press_frame;
+        drag_.rows = linked_rows({h.track});
         return true;
     }
     return true;
@@ -334,6 +336,7 @@ bool EditController::release_separation(const Drag& d, std::string& why) {
         return false;
     }
     select_span(d.track, 1, d.start, d.end);
+    link_rows(d.track);
     if (!separate(why)) return false;
     // The piece that was dragged over stays selected: the Grabber's Time mode
     // then moves it.

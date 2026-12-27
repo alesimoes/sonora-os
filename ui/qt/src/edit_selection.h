@@ -29,6 +29,10 @@ struct Selection {
     // when they are not one run (`track` is then the first and `tracks` 1).
     // Empty for a run; EditController::selected_tracks() reads both.
     std::vector<int> picked;
+    // The track the selection was made on when its Edit group spread it over
+    // others (`track` is the topmost); -1, or not a selected track, for none.
+    // EditController::lead_track() reads it.
+    int lead = -1;
     // Clips picked one by one with Shift or Ctrl (and by the Object grabber,
     // ADR-0376), on any tracks; a drag and the edits act on all of them.
     // `region` is one of them: the set lapses when anything else is selected.

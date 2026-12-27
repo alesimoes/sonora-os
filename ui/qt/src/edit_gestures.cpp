@@ -132,6 +132,7 @@ bool EditController::press(double x, double y, std::string& why) {
         set_insertion(drag_.press_frame);
         drag_.press_frame = sel_.insertion;
         drag_.start = drag_.end = sel_.insertion;
+        link_rows(h.track);
         return true;
     }
     if (kind == Drag::Kind::FadeIn || kind == Drag::Kind::FadeOut) {
@@ -150,10 +151,12 @@ bool EditController::press(double x, double y, std::string& why) {
         drag_.orig_start = drag_.start = r->position;
         drag_.orig_end = drag_.end = r->end();
         drag_.fade = in ? f.in : f.out;
+        drag_.linked = linked_regions(r->id);
         sel_.region = r->id;
         sel_.start = r->position;
         sel_.end = r->end();
         sel_.insertion = r->position;
+        link_picks();
         return true;
     }
     if (kind == Drag::Kind::Move && mode_ == EditMode::Spot) {
@@ -164,6 +167,7 @@ bool EditController::press(double x, double y, std::string& why) {
         sel_.start = r->position;
         sel_.end = r->end();
         sel_.insertion = r->position;
+        link_picks();
         spot_request_ = r->id;
         drag_ = Drag{};
         return true;
@@ -172,10 +176,14 @@ bool EditController::press(double x, double y, std::string& why) {
     drag_.region = h.region;
     drag_.orig_start = drag_.start = r->position;
     drag_.orig_end = drag_.end = r->end();
+    if (kind == Drag::Kind::TrimStart || kind == Drag::Kind::TrimEnd) {
+        drag_.linked = linked_regions(r->id);
+    }
     sel_.region = r->id;
     sel_.start = r->position;
     sel_.end = r->end();
     sel_.insertion = r->position;
+    link_picks();
     return true;
 }
 
@@ -221,8 +229,6 @@ void EditController::move(double x, double y) {
         move_tool_mode(x);
         return;
     }
-    const Frames delta = view_.frame_at(x) - drag_.press_frame;
-    const Snapshot& s = snapshot();
     switch (drag_.kind) {
         case Drag::Kind::Move: {
             if (drag_.range) move_range_drag(x, y);
@@ -230,36 +236,7 @@ void EditController::move(double x, double y) {
             break;
         }
         case Drag::Kind::TrimStart:
-        case Drag::Kind::TrimEnd: {
-            const bool start = drag_.kind == Drag::Kind::TrimStart;
-            TrimRegion t;
-            const Frames want = snapped((start ? drag_.orig_start : drag_.orig_end) + delta);
-            drag_.start = drag_.orig_start;
-            drag_.end = drag_.orig_end;
-            drag_.preview.reset();
-            const TrackEdit* owner = nullptr;
-            const Region* now = find_region(s, drag_.region, &owner);
-            const bool shuffle = mode_ == EditMode::Shuffle;
-            if (resolve_trim(s, drag_.region, start ? Edge::Start : Edge::End, want, t) &&
-                (!shuffle || shuffle_limit_trim(*active(owner), *now, t))) {
-                (start ? drag_.start : drag_.end) = t.to;
-                // Shuffle ripples what follows: the overwrite preview below
-                // would draw neighbours that are not lost.
-                if (shuffle) break;
-                // What the drop will do to the neighbours, drawn while the
-                // edge is still in the hand: apply() is pure, so the preview
-                // is the edit itself, applied to a copy nobody else sees.
-                Snapshot after;
-                std::string ignored;
-                const TrackEdit* track = nullptr;
-                if (apply(s, t, after, ignored) && find_region(after, drag_.region, &track)) {
-                    for (const auto& p : track->playlists) {
-                        if (p->id == track->active_playlist) drag_.preview = p;
-                    }
-                }
-            }
-            break;
-        }
+        case Drag::Kind::TrimEnd: move_trim(x); break;
         case Drag::Kind::Loop: {
             drag_.loops = loop_handle_repeats(drag_.orig_end - drag_.orig_start,
                                               view_.frame_at(x) - drag_.orig_end);
@@ -268,32 +245,25 @@ void EditController::move(double x, double y) {
         case Drag::Kind::Range: {
             // Above or below the lanes is the first or the last track, so
             // a drag past the edge still reaches it.
-            const int n = static_cast<int>(s.edit->tracks.size());
+            const int n = static_cast<int>(snapshot().edit->tracks.size());
             // On an automation lane too: the range then covers the same
             // lane on each track it reaches.
             drag_.track_end = std::clamp(view_.track_at(y), 0, std::max(0, n - 1));
             const Frames f = snapped(view_.frame_at(x));
             drag_.start = std::min(drag_.press_frame, f);
             drag_.end = std::max(drag_.press_frame, f);
-            break;
-        }
-        case Drag::Kind::FadeIn:
-        case Drag::Kind::FadeOut: {
-            const TrackEdit* t = nullptr;
-            const Region* r = find_region(s, drag_.region, &t);
-            if (r == nullptr) break;
-            const RegionFades f = region_fades(*active(t), *r);
-            const Frames at = snapped(view_.frame_at(x));
-            // Up to the other end's fade, never through it: the model refuses
-            // fades that overlap, and a drag stops at the limit rather than
-            // ending in a refusal.
-            if (drag_.kind == Drag::Kind::FadeIn) {
-                drag_.fade = std::clamp<Frames>(at - r->position, 0, r->length - taken_at_end(*r, f));
-            } else {
-                drag_.fade = std::clamp<Frames>(r->end() - at, 0, r->length - taken_at_start(*r, f));
+            drag_.rows.clear();
+            if (drag_.autolane < 0) {
+                for (int i = std::min(drag_.track, drag_.track_end);
+                     i <= std::max(drag_.track, drag_.track_end); ++i) {
+                    drag_.rows.push_back(i);
+                }
+                drag_.rows = linked_rows(std::move(drag_.rows));
             }
             break;
         }
+        case Drag::Kind::FadeIn:
+        case Drag::Kind::FadeOut: move_fade(x); break;
         case Drag::Kind::Crossfade: move_crossfade(x); break;
         case Drag::Kind::Swipe: {
             const Frames f = snapped(view_.frame_at(x));
@@ -331,8 +301,10 @@ bool EditController::release(double x, double y, std::string& why) {
     // A click without a move still draws: one sample, where it was put.
     if (d.kind == Drag::Kind::Pencil) return release_pencil(d, why);
     // A click on a clip inside a one-track range picks the clip, as before
-    // ADR-0368; on several tracks it keeps the range (ADR-0363).
-    if (d.kind == Drag::Kind::Move && d.range && !d.moved && selected_tracks().size() == 1) {
+    // ADR-0368; on several tracks it keeps the range (ADR-0363), unless they
+    // are one track and its Edit group, whose clips the click picks alike.
+    if (d.kind == Drag::Kind::Move && d.range && !d.moved &&
+        (selected_tracks().size() == 1 || selected_tracks() == linked_rows({d.track}))) {
         select_region(d.region);
         return true;
     }
@@ -342,21 +314,15 @@ bool EditController::release(double x, double y, std::string& why) {
             select_span(std::min(d.track, d.track_end), std::abs(d.track_end - d.track) + 1,
                         d.start, d.end);
             sel_.autolane = d.autolane;
+            link_rows(d.track);
             return true;
         case Drag::Kind::Move: {
             return d.range ? release_range_drag(d, why) : release_region_drag(d, why);
         }
         case Drag::Kind::TrimStart:
-        case Drag::Kind::TrimEnd: {
-            const bool start = d.kind == Drag::Kind::TrimStart;
-            TrimRegion op;
-            if (!resolve_trim(snapshot(), d.region, start ? Edge::Start : Edge::End,
-                              start ? d.start : d.end, op)) {
-                return true;
-            }
-            if (!submit_trim(op, why)) return false;
+        case Drag::Kind::TrimEnd:
+            if (!release_trim(d, why)) return false;
             break;
-        }
         case Drag::Kind::Loop:
             // One Compound, one undo step; a drop short of one repeat is a click.
             if (d.loops < 1) return true;
@@ -365,11 +331,7 @@ bool EditController::release(double x, double y, std::string& why) {
             return true;
         case Drag::Kind::FadeIn:
         case Drag::Kind::FadeOut:
-            if (!set_region_fade(d.region,
-                                 d.kind == Drag::Kind::FadeIn ? FadeEnd::In : FadeEnd::Out,
-                                 d.fade, why)) {
-                return false;
-            }
+            if (!release_fade(d, why)) return false;
             break;
         case Drag::Kind::Crossfade:
         case Drag::Kind::Swipe:
@@ -484,7 +446,9 @@ bool EditController::release_pencil(const Drag& d, std::string& why) {
 // --- edit commands ---
 
 bool EditController::submit(const Operation& op, std::string& why) {
+    const std::string note = link_note(op);
     if (!doc_.submit(op, why)) return false;
+    if (!note.empty()) link_notice_ = note;
     if (sel_.region != kNoId && find_region(snapshot(), sel_.region) == nullptr) {
         sel_.region = kNoId;
         sel_.start = sel_.end = sel_.insertion;

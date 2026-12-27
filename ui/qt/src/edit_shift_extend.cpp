@@ -13,8 +13,10 @@ namespace sonora::ui {
 using namespace model;
 
 bool EditController::press_extend(const Selection& before, const Hit& h, double x) {
-    const std::vector<int> rows =
+    std::vector<int> rows =
         range_targets(before, static_cast<int>(snapshot().edit->tracks.size()));
+    const bool clips = linked_only(before);
+    if (clips) rows = linked_rows(std::move(rows));
     if (rows.empty() || before.autolane >= 0) return false;
     const Frames at = snapped(view_.frame_at(x));
     // The end that stays: the far one, or inside the range the further one.
@@ -23,7 +25,10 @@ bool EditController::press_extend(const Selection& before, const Hit& h, double 
         anchor = std::llabs(at - before.start) < std::llabs(at - before.end) ? before.end
                                                                              : before.start;
     }
+    // A track and its Edit group: a drag from here is one from that track.
+    const bool linked = rows == linked_rows({h.track});
     sel_ = before;
+    if (clips) set_rows(rows);
     sel_.region = kNoId;
     sel_.point = -1;
     sel_.objects.clear();
@@ -36,9 +41,10 @@ bool EditController::press_extend(const Selection& before, const Hit& h, double 
     }
     sel_.start = sel_.insertion = std::min(anchor, at);
     sel_.end = std::max(anchor, at);
+    link_rows(h.track);
     // Dragged on, it is a range drag from the anchor.
     drag_.kind = Drag::Kind::Range;
-    drag_.track = h.track <= rows.front() ? last : first;
+    drag_.track = linked ? h.track : h.track <= rows.front() ? last : first;
     drag_.track_end = h.track;
     drag_.press_frame = anchor;
     drag_.start = sel_.start;

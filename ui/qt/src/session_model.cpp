@@ -48,7 +48,8 @@ constexpr unsigned kCounterEvery = 4;
 bool same(const Selection& a, const Selection& b) {
     return a.track == b.track && a.tracks == b.tracks && a.region == b.region &&
            a.insertion == b.insertion &&
-           a.start == b.start && a.end == b.end && a.picked == b.picked && a.objects == b.objects;
+           a.start == b.start && a.end == b.end && a.picked == b.picked && a.lead == b.lead &&
+           a.objects == b.objects;
 }
 
 bool same(const LaneScale& a, const LaneScale& b) {

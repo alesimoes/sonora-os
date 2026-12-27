@@ -54,7 +54,7 @@ bool EditController::press_gain_line(const Hit& h, const Selection& before, doub
 
 std::vector<Id> EditController::gain_drag_clips(const Drag& d) const {
     std::vector<Id> ids = live_picks(sel_);
-    if (std::find(ids.begin(), ids.end(), d.region) == ids.end()) ids = {d.region};
+    if (std::find(ids.begin(), ids.end(), d.region) == ids.end()) ids = linked_regions(d.region);
     return ids;
 }
 
@@ -62,7 +62,9 @@ void EditController::move_clip_gain(double x, double y) {
     if (!drag_.moved) {
         if (std::abs(y - drag_.press_y) >= kDragSlopPx) {
             drag_.moved = true;
-            if (!drag_.range && gain_drag_clips(drag_).size() < 2) select_region(drag_.region);
+            const std::vector<Id> held = live_picks(sel_);
+            const bool picked = std::find(held.begin(), held.end(), drag_.region) != held.end();
+            if (!drag_.range && !(picked && held.size() > 1)) select_region(drag_.region);
         } else if (std::abs(x - drag_.press_x) >= kDragSlopPx) {
             const Drag was = drag_;
             std::string ignored;   // nothing in these zones refuses a press

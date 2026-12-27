@@ -47,7 +47,7 @@ bool EditController::group_clips(std::string& why) {
         why = "drag the Selector across the clips to group, then group them; nothing was grouped";
         return false;
     }
-    const TrackEdit* t = track(sel_.track);
+    const TrackEdit* t = track(lead_track());
     const Playlist* p = t != nullptr ? active_playlist(t) : nullptr;
     if (p == nullptr) {
         why = "that track has no audio clips to group";
@@ -242,7 +242,7 @@ bool EditController::sample_edit_argument(const std::string& verb, const std::st
               "nothing was edited";
         return false;
     }
-    const TrackEdit* t = track(sel_.track);
+    const TrackEdit* t = track(lead_track());
     const Playlist* p = t != nullptr ? active_playlist(t) : nullptr;
     const Region* in = nullptr;
     if (p != nullptr) {

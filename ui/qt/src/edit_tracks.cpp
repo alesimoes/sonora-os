@@ -110,7 +110,18 @@ bool EditController::move_track(int index, int delta, std::string& why) {
     std::vector<Id> order = track_order(*snapshot().edit);
     std::swap(order[static_cast<std::size_t>(index)], order[static_cast<std::size_t>(to)]);
     const bool selected = sel_.track == index;
+    // Several selected tracks (an Edit group's, say) are kept by who they are.
+    std::vector<Id> ids;
+    for (const int i : selected_tracks()) ids.push_back(track(i)->id);
     if (!submit(ReorderTracks{std::move(order)}, why)) return false;
+    if (ids.size() > 1) {
+        std::vector<int> rows;
+        for (const Id id : ids) rows.push_back(track_index(snapshot(), id));
+        std::sort(rows.begin(), rows.end());
+        set_rows(rows);
+        sel_.lead = to;
+        return true;
+    }
     if (selected) sel_.track = to;
     return true;
 }

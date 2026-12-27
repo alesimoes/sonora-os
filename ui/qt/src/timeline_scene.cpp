@@ -299,13 +299,13 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         // A trim in the hand: the playlist as the drop will leave it, so a
         // neighbour the edge runs into is seen to be overwritten before the
         // button comes up.
-        if (drag.moved && drag.preview && drag.preview->id == p->id) {
-            for (const Region& r : drag.preview->regions) {
+        if (const Playlist* preview = drag.moved ? drag.preview_of(p->id) : nullptr) {
+            for (const Region& r : preview->regions) {
                 draw_region(r, r.position, r.length, r.source_offset,
-                            region_fades(*drag.preview, r), y, v, colour_of(r), r.id == drag.region,
+                            region_fades(*preview, r), y, v, colour_of(r), drag.holds(r.id),
                             false, peaks, out);
             }
-            draw_crossfades(*drag.preview, y, v, out);
+            draw_crossfades(*preview, y, v, out);
             continue;
         }
         // What the hand holds is drawn over everything else on the lane, each
@@ -321,7 +321,7 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         for (const Region& r : p->regions) {
             // The Pencil leaves its clip where it is; its stroke is drawn over it.
             const bool dragged =
-                drag.moved && drag.region == r.id && drag.kind != Drag::Kind::Pencil &&
+                drag.moved && drag.holds(r.id) && drag.kind != Drag::Kind::Pencil &&
                 drag.kind != Drag::Kind::Crossfade && drag.kind != Drag::Kind::ClipGain &&
                 drag.mode != Drag::Mode::Separate;
             const bool selected = sel.region == r.id;
@@ -453,9 +453,13 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
         };
         // One band over a run: the range is one selection, not one per track.
         // Tracks picked apart get a band each, so what is lit is what is edited.
-        const std::vector<int> rows = range_targets(sel, static_cast<int>(tracks.size()));
-        if (!dragged_out && !sel.picked.empty() && rows.size() > 1) {
+        const std::vector<int> rows =
+            dragged_out ? drag.rows : range_targets(sel, static_cast<int>(tracks.size()));
+        const int count = static_cast<int>(rows.size());
+        if (count > 1 && rows.back() - rows.front() + 1 != count) {
             for (const int row : rows) band(row, 1);
+        } else if (count > 0) {
+            band(rows.front(), count);
         } else {
             band(rt, rn);
         }

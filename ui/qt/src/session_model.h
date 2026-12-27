@@ -460,7 +460,7 @@ public:
     // The interface's editing commands, installed before KeyRouter::prepare().
     void installCommands(CommandRegistry& local);
     // The track a target-less track command acts on: the selection.
-    int selectedTrackForCommands() const { return ctl_.selection().track; }
+    int selectedTrackForCommands() const { return ctl_.lead_track(); }
 
     // An edit made beside the Edit controller (an insert slot) went to the
     // document: re-publish what changed, and say `why` when it was refused.
@@ -637,7 +637,7 @@ public:
     QString crossfadeShape() const {
         return QString::fromLatin1(fade_shape_name(ctl_.crossfade_shape()));
     }
-    int selectedTrack() const { return ctl_.selection().track; }
+    int selectedTrack() const { return ctl_.lead_track(); }
     QList<int> selectedTracks() const;
     QString selectionStart() const;
     QString selectionEnd() const;

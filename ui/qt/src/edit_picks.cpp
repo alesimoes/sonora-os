@@ -75,7 +75,8 @@ void EditController::set_picks(const std::vector<Id>& ids, Id primary, int fallb
     sel_.start = sel_.insertion = r->position;
     sel_.end = r->end();
     // One clip, or one group, is just the selected clip, except under the
-    // Object grabber, which keeps what was picked.
+    // Object grabber, which keeps what was picked. An Edit group's clips are
+    // more than one, and are lit and edited as picks.
     const std::vector<Id> unit = unit_of(snapshot(), r->id);
     const bool more = std::any_of(ids.begin(), ids.end(),
                                   [&unit](Id id) { return !contains(unit, id); });
@@ -100,19 +101,24 @@ bool EditController::press_picks(const Hit& h, const Selection& before, double x
     if (tool_ == Tool::Smart && h.zone != HitZone::Body) {
         // A trim, a fade or a range as ever; a click that picks nothing
         // leaves the picks (release).
-        if (modifier && before.picking()) keep_picks_ = before;
+        // An Edit group's clips are one selection, which Shift extends.
+        if (modifier && before.picking() && !linked_only(before)) keep_picks_ = before;
         return true;
     }
     const Frames at = view_.frame_at(x);
-    // Shift or Ctrl inside a selected range keep what they do to a range drag.
-    if (modifier && before.region == kNoId && before.has_range() && at >= before.start &&
-        at < before.end) {
+    bool in_range = before.region == kNoId && before.has_range() && at >= before.start &&
+                    at < before.end;
+    if (in_range) {
         const int n = static_cast<int>(snapshot().edit->tracks.size());
         const std::vector<int> rows = range_targets(before, n);
-        if (std::find(rows.begin(), rows.end(), h.track) != rows.end()) return true;
+        in_range = std::find(rows.begin(), rows.end(), h.track) != rows.end();
     }
+    // Shift or Ctrl inside a selected range keep what they do to a range drag.
+    if (modifier && in_range) return true;
     const std::vector<Id> base = live_picks(before);
-    const std::vector<Id> unit = unit_of(snapshot(), h.region);
+    // With what its Edit group links: they are picked and dropped together.
+    const std::vector<Id> unit = linked_unit(h.region);
+    const bool linked = unit.size() > unit_of(snapshot(), h.region).size();
     const bool picked = contains(base, h.region);
     const bool others = std::any_of(base.begin(), base.end(),
                                     [&unit](Id id) { return !contains(unit, id); });
@@ -139,6 +145,10 @@ bool EditController::press_picks(const Hit& h, const Selection& before, double x
             carry(picked && before.picking() ? base : unit, Drag::Click::Only);
         } else if (picked && others && mode_ != EditMode::Spot) {
             carry(base, Drag::Click::Only);
+        } else if (linked && mode_ != EditMode::Spot &&
+                   !(in_range && mode_ != EditMode::Shuffle)) {
+            // Inside a range the press drags the range, except in Shuffle.
+            carry(unit, Drag::Click::Only);
         }
         return true;
     }
@@ -160,6 +170,8 @@ bool EditController::press_picks(const Hit& h, const Selection& before, double x
         drag_.added = true;
     } else if (picked && others) {
         carry(base, Drag::Click::Toggle);
+    } else if (linked) {
+        carry(unit, Drag::Click::Toggle);
     } else {
         // One clip in the hand: the ordinary move (Ctrl copies, Shift holds
         // the time, ADR-0375). Only a click without a drag picks.
@@ -178,7 +190,7 @@ bool EditController::press_picks(const Hit& h, const Selection& before, double x
 }
 
 void EditController::release_pick_click(const Drag& d) {
-    const std::vector<Id> unit = unit_of(snapshot(), d.region);
+    const std::vector<Id> unit = linked_unit(d.region);
     if (d.click == Drag::Click::Only) {
         set_picks(unit, d.region, d.track);
         return;
@@ -226,7 +238,11 @@ bool EditController::release_picks_drag(const Drag& d, std::string& why) {
     const Frames delta = d.start - d.orig_start;
     const int rows = d.row_to < 0 ? 0 : visible_steps(view_, d.track, d.row_to);
     if (rows == 0 && delta == 0) return true;
-    if (shuffle_or_spot(mode_)) {
+    // One clip and its Edit group's move as the clip alone would: Shuffle
+    // ripples each track, and Spot places them where it was asked to.
+    const bool as_one = linked_only() && rows == 0 && !d.copy;
+    if (as_one && mode_ == EditMode::Shuffle) return shuffle_linked_move(d, why);
+    if (shuffle_or_spot(mode_) && !as_one) {
         why = std::string("picked clips move together in Slip and Grid, not in ") +
               (mode_ == EditMode::Shuffle ? "Shuffle" : "Spot") + ". Nothing was moved.";
         return false;

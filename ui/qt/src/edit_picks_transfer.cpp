@@ -124,6 +124,8 @@ bool EditController::transfer_picks(const Drag& d, int rows, std::string& why) {
     }
     const char* gesture = copy ? "Copy Clips" : "Move Clips";
     if (!submit_compound(std::move(members), gesture, copy ? "copied" : "moved", why)) return false;
+    // The clips stay where they were on every member: none is out of step.
+    if (copy && rows != 0) link_notice_.clear();
     std::vector<Id> set;
     for (const Id id : ids) {
         if (renamed.count(id) != 0) set.push_back(renamed[id]);

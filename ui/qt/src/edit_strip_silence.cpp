@@ -20,7 +20,7 @@ bool EditController::strip_silence(const PeakSource& peaks, const StripParams& p
     // range covers whole.
     std::vector<std::pair<Id, const Region*>> targets;  // playlist, region
     if (many_picked()) {
-        if (shuffle_refuses_picks("stripped", why)) return false;
+        if (!linked_only() && shuffle_refuses_picks("stripped", why)) return false;
         for (const Id id : live_picks(sel_)) {
             const TrackEdit* t = nullptr;
             const Region* r = find_region(snapshot(), id, &t);

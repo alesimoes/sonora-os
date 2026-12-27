@@ -66,7 +66,8 @@ bool EditController::submit_trims(const std::vector<TrimRegion>& ops, std::strin
     return true;
 }
 
-bool EditController::submit_shuffle_move(const MoveRegion& op, std::string& why) {
+bool EditController::plan_shuffle_move(const MoveRegion& op, std::vector<Member>& out,
+                                       std::string& why) {
     const TrackEdit* t = nullptr;
     const Region* r = find_region(snapshot(), op.region, &t);
     if (r == nullptr) {
@@ -79,8 +80,16 @@ bool EditController::submit_shuffle_move(const MoveRegion& op, std::string& why)
         return false;
     }
     if (op.position == r->position) return true;
+    shuffle_move(*active(t), *r, op.position, [this]() { return doc_.reserve_id(); }, out);
+    return true;
+}
+
+bool EditController::submit_shuffle_move(const MoveRegion& op, std::string& why) {
     std::vector<Member> members;
-    shuffle_move(*active(t), *r, op.position, [this]() { return doc_.reserve_id(); }, members);
+    if (!plan_shuffle_move(op, members, why)) return false;
+    if (members.empty()) return true;
+    const TrackEdit* t = nullptr;
+    find_region(snapshot(), op.region, &t);
     const int at = track_index(snapshot(), t->id);
     if (!submit_compound(std::move(members), "Move", "moved", why)) return false;
     note_shuffle_automation("Move", at, 1);

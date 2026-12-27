@@ -36,6 +36,7 @@ bool EditController::separate(std::string& why) {
         for (Frames f : at) {
             const Region* r = region_at(row, f);
             if (r == nullptr || f <= r->position) continue;
+            if (rows.size() > 1 && refuses_frozen(row, "separated", why)) return false;
             members.push_back(SplitRegion{track(row)->active_playlist, r->id, f, doc_.reserve_id()});
         }
     }
@@ -92,13 +93,12 @@ bool EditController::heal_separation(std::string& why) {
     std::vector<int> rows = selected_tracks();
     Frames a = sel_.insertion, b = sel_.insertion;
     if (sel_.region != kNoId) {
-        const TrackEdit* t = nullptr;
-        const Region* r = find_region(snapshot(), sel_.region, &t);
+        const Region* r = find_region(snapshot(), sel_.region);
         if (r == nullptr) {
             why = "the selected region is gone; nothing was healed";
             return false;
         }
-        rows = {track_index(snapshot(), t->id)};
+        rows = selected_region_rows();
         a = r->position;
         b = r->end();
     } else if (sel_.has_range()) {
@@ -169,8 +169,8 @@ bool EditController::heal_separation(std::string& why) {
 // Every selected track with a region under the insertion point is trimmed,
 // as one undo step; a MIDI track or a refusing one leaves all as they were.
 bool EditController::trim_to_insertion(Edge edge, std::string& why) {
-    std::vector<int> tracks;
-    if (sel_.region == kNoId) tracks = selected_tracks();
+    const std::vector<int> tracks =
+        sel_.region == kNoId ? selected_tracks() : selected_region_rows();
     if (tracks.size() <= 1) {
         int index = -1;
         const Region* r = target_region(index);
@@ -193,6 +193,7 @@ bool EditController::trim_to_insertion(Edge edge, std::string& why) {
         const Region* r = region_at(index, sel_.insertion);
         TrimRegion op;
         if (r != nullptr && resolve_trim(snapshot(), r->id, edge, sel_.insertion, op)) {
+            if (refuses_frozen(index, "trimmed", why)) return false;
             ops.push_back(op);
         }
     }
@@ -214,12 +215,13 @@ bool EditController::trim_end_to_insertion(std::string& why) {
 
 bool EditController::clear(std::string& why) {
     if (autolane_selected()) return automation_clear(why);
-    if (many_picked()) return delete_picks("Clear", "cleared", why);
+    if (picks_apart()) return delete_picks("Clear", "cleared", why);
     bool fade = false;
     if (!clear_fade_at_selection(fade, why)) return false;
     if (fade) return true;
     const bool shuffle = mode_ == EditMode::Shuffle;
-    if (sel_.region != kNoId) {
+    // Linked clips under Shuffle go as the range they share, below.
+    if (sel_.region != kNoId && !many_picked()) {
         const TrackEdit* t = nullptr;
         const Region* r = find_region(snapshot(), sel_.region, &t);
         if (r == nullptr) {
@@ -374,6 +376,14 @@ bool EditController::spot_region(Frames to, std::string& why) {
     }
     const Id id = r->id;
     if (to == r->position) return true;
+    if (linked_only()) {
+        Drag d;
+        d.track = sel_.track;
+        d.region = id;
+        d.orig_start = r->position;
+        d.start = to;
+        return release_picks_drag(d, why);
+    }
     MoveRegion op;
     if (!resolve_move(snapshot(), id, to, doc_.reserve_id(), op)) {
         why = "the region cannot be placed there";
