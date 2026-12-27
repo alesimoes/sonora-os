@@ -1033,6 +1033,10 @@ Since version 37 (ADR-0027 §10) every bus carries `"automation_mode"` after
 `latch` or `write`, as a track's; a trim mode is refused (neither strip has
 a trim lane). Mix state, not undone.
 
+Since version 38 a bus may carry `"colour"` (0 to 15), written only when the
+operator set one, and a group's `"members"` may name an explicit aux bus as
+well as a track.
+
 ## Versioning
 
 `sonora_session` is one integer that goes up by one for **any** change to
@@ -1248,7 +1252,11 @@ migration. The current fixture is `v35-current.sonora`.
 **v36→v37 (strip automation modes, ADR-0027 §10):** every bus and
 `monitor_bus` gain `"automation_mode": "read"`, which is how a version 36
 session played their lanes. A file that already holds the key keeps it and
-is checked as a current one. The current fixture is `v37-current.sonora`.
+is checked as a current one.
+
+**v37→v38 (bus colours and bus group members, ADR-0041 §6):** nothing is
+filled in. A file at 37 or lower that holds a bus `"colour"` is refused. The
+current fixture is `v38-current.sonora`.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,

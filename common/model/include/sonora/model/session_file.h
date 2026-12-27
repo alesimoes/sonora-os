@@ -123,7 +123,11 @@ namespace sonora::model {
 //    "automation_mode" (off, read, touch, latch or write; no trim mode). An
 //    older file opens with each at "read", which is how it played; one that
 //    already holds the key keeps it, checked as a current file's.
-constexpr std::int64_t kFormatVersion = 37;
+// 38 (bus colours and bus group members): an aux bus may carry "colour",
+//    only when set, and a group's "members" may name an explicit aux bus. A
+//    version 37 file opens unchanged; one that holds the colour key is
+//    refused.
+constexpr std::int64_t kFormatVersion = 38;
 
 // The version a session file declares, read without migrating or checking
 // anything else: what a saver needs to know whether the file it is about to

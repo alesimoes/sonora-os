@@ -2,6 +2,8 @@
 //
 // apply() for the family MixOp (ADR-0059):
 // the mixer: faders, buses, sends, outputs and automation.
+#include <algorithm>
+
 #include "apply_detail.h"
 
 namespace sonora::model::apply_detail {
@@ -79,6 +81,13 @@ bool Applier::operator()(const RemoveBus& op) {
     }
     auto edit = std::make_shared<EditState>(*before_.edit);
     edit->buses.erase(edit->buses.begin() + static_cast<std::ptrdiff_t>(b));
+    // As RemoveTrack: it leaves its groups, and a group of one goes.
+    for (Group& g : edit->groups) {
+        g.members.erase(std::remove(g.members.begin(), g.members.end(), op.bus), g.members.end());
+    }
+    edit->groups.erase(std::remove_if(edit->groups.begin(), edit->groups.end(),
+                                      [](const Group& g) { return g.members.size() < 2; }),
+                       edit->groups.end());
     clear_keys(*edit, op.bus);
     prune_implicit_paths(*edit, before_.mix);
     after_ = before_;

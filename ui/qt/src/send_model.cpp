@@ -4,6 +4,7 @@
 
 #include "fader_taper.h"
 #include "session_model.h"
+#include "sonora/model/groups.h"
 
 namespace sonora::ui {
 
@@ -115,6 +116,7 @@ void SendModel::refresh() {
         m.insert(QStringLiteral("panText"), q(pan_text(v.pan)));
         m.insert(QStringLiteral("mute"), v.mute);
         m.insert(QStringLiteral("solo"), v.solo);
+        m.insert(QStringLiteral("colour"), v.colour);
         m.insert(QStringLiteral("implicitSolo"), implicit.buses[static_cast<std::size_t>(b)]);
         const OutputRoute route = ctl_.output_route(ctl_.track_count() + b);
         m.insert(QStringLiteral("output"), q(route.label));
@@ -353,6 +355,10 @@ void SendModel::beginLevelRide() {
 void SendModel::beginAuxRide(int bus) {
     if (!sender_ || bus < 0 || bus >= ctl_.bus_count()) return;
     if (ride_ != Ride::None) finishRide(true);
+    // A bus whose volume a group links moves its peers too, which the one
+    // live value cannot carry: each step goes through the document instead.
+    const model::EditState& e = *ctl_.snapshot().edit;
+    if (!model::linking_groups(e, ctl_.aux(bus).id, model::kGroupVolume).empty()) return;
     ride_ = Ride::Aux;
     ride_id_ = ctl_.aux(bus).id;
     ride_db_ = ctl_.aux(bus).gain_db;

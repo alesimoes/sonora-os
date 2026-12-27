@@ -708,6 +708,12 @@
   "track": 2,
   "colour": 13
 }
+=== SetBusColour 55
+{
+  "op": "SetBusColour",
+  "bus": 10,
+  "colour": 5
+}
 === SetRegionName 83
 {
   "op": "SetRegionName",

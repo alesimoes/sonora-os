@@ -435,6 +435,8 @@ int main(int argc, char** argv) {
         if (aux) engine.send_aux_gain(id, linear);
         else engine.send_send_level(id, linear);
     });
+    mixer.setBusSender(
+        [&engine](sonora::model::Id id, float linear) { engine.send_aux_gain(id, linear); });
     inserts.controller().set_param_sender(
         [&engine](sonora::model::Id insert, const std::string& key, float value) {
             engine.send_plugin_parameter(insert, key, value);

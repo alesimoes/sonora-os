@@ -544,7 +544,8 @@ bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b
     // Its "automation" is table indices, which read_edits resolves.
     // Its "inserts" are the window reader's (window format 22).
     if (!rd.keys(v, p, {"id", "name", "sends", "output", "automation", "hardware",
-                        "hardware_width", "implicit", "inserts"}) ||
+                        "hardware_width", "implicit", "inserts"},
+                 {"colour"}) ||
         !rd.id(v, p, "id", b.id) ||
         !rd.text(v, p, "name", b.name) || !rd.array(v, p, "sends", sends) ||
         !rd.id(v, p, "output", b.output)) {
@@ -569,7 +570,7 @@ bool read_aux_bus_value(Reader& rd, const Value& v, const std::string& p, Bus& b
     }
     b.hardware = first;
     b.hardware_width = width;
-    return true;
+    return v.find("colour") == nullptr || read_colour(rd, v, p, false, b.colour);
 }
 
 bool read_group_value(Reader& rd, const Value& v, const std::string& p, bool with_op, Group& g) {

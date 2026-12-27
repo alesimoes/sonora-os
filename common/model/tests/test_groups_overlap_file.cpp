@@ -54,7 +54,7 @@ const std::string kVersion30 = "\"sonora_session\": 30,";
 const std::string kVersion31 = "\"sonora_session\": 31,";
 // What a save writes since format 37: the version, and the monitor bus's
 // automation mode after its pan law (ADR-0027 §10).
-const std::string kVersion37 = "\"sonora_session\": 37,";
+const std::string kVersion37 = "\"sonora_session\": 38,";
 const std::string kPanLaw = "\"pan_law_db\": -3.0,";
 const std::string kPanLawMode = "\"pan_law_db\": -3.0,\n    \"automation_mode\": \"read\",";
 // Vox (Lead Vox, Piano) takes in Keys, which Keys+Bass already holds.
@@ -79,7 +79,7 @@ int test_v30_opens_unchanged() {
     // The writer did not change: only the version moves.
     std::string out, error;
     CHECK(serialize(l.snapshot, WriteInfo{l.written_by, l.save_generation}, out, error));
-    CHECK(kFormatVersion == 37);
+    CHECK(kFormatVersion == 38);
     CHECK(out == edit(edit(v30, kVersion30, kVersion37), kPanLaw, kPanLawMode));
     return 0;
 }

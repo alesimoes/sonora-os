@@ -231,7 +231,10 @@ void MixModel::endRide(int track) {
         glide_start_ns_ = nowNs();
     }
     // A ride that ended where it began changes nothing to save.
-    if (sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb) {
+    const bool saves = sent && !wrote && std::fabs(db - ride_from_db_) > kSameDb;
+    // Not saved: the buses the ride moved go back to what the document holds.
+    if (!saves) restoreBusPeers();
+    if (saves) {
         std::string why;
         const bool ok = session_.controller().set_gain(track, db, why, ride_scope_);
         session_.reportEdit(ok, why);
@@ -245,6 +248,7 @@ void MixModel::endRide(int track) {
         }
     }
     ride_peers_.clear();
+    bus_peers_.clear();
     refreshFaderLanes();
     emit rideChanged();
 }

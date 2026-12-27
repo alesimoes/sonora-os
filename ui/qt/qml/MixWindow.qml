@@ -114,7 +114,14 @@ Rectangle {
     }
     function isHidden(key) {
         if (key[0] === "t") return trackHidden[parseInt(key.substring(1))] === true
-        return hiddenIds[key] === true || (key[0] === "a" && isImplicitAux(parseInt(key.substring(1))))
+        if (hiddenIds[key] === true) return true
+        const i = parseInt(key.substring(1))
+        return key[0] === "a" && (isImplicitAux(i) || groupHidden.indexOf(i) >= 0)
+    }
+    // Buses a group's eye hid, in either window.
+    readonly property var groupHidden: {
+        session.groupList
+        return Array.from(session.groupHiddenBuses)
     }
     // A track key goes to the view model (a refusal, an armed track, is held
     // there); a bus or VCA key is this window's own.
@@ -124,6 +131,7 @@ Rectangle {
             if (views !== null) views.setHiddenHeld(parseInt(key.substring(1)), hidden)
             return
         }
+        if (key[0] === "a" && !hidden) session.setBusesHidden([parseInt(key.substring(1))], false)
         const h = Object.assign({}, hiddenIds)
         if (hidden) h[key] = true; else delete h[key]
         hiddenIds = h
@@ -132,7 +140,10 @@ Rectangle {
         const n = kind === "t" ? session.trackCount : kind === "a" ? auxCount : vcaCount
         for (let i = 0; i < n; ++i) setStripHidden(kind + i, hidden)
     }
-    function showAllLocal() { hiddenIds = ({}) }
+    function showAllLocal() {
+        hiddenIds = ({})
+        session.showAllBuses()
+    }
     function showAll() {
         showAllLocal()
         if (views !== null && views.hiddenCount > 0) views.showAllHeld()
@@ -170,11 +181,13 @@ Rectangle {
             out.push(k[0] === "a" ? slotCount + i : slotCount + auxCount + i)
         }
         for (let a = 0; a < auxCount; ++a) {
-            if (isImplicitAux(a) && hiddenIds["a" + a] !== true) out.push(slotCount + a)
+            if ((isImplicitAux(a) || groupHidden.indexOf(a) >= 0) && hiddenIds["a" + a] !== true)
+                out.push(slotCount + a)
         }
         return out
     }
     readonly property int hiddenCount: Object.keys(hiddenIds).length + trackHidden.filter(h => h).length
+        + groupHidden.filter(a => hiddenIds["a" + a] !== true).length
     // The column of the card at `slot`: the hidden cards before it close up.
     function column(slot) { return order.column(slot) }
     // Strips drawn beside the bus they feed (MixViewBar, MixOrder).
@@ -339,6 +352,8 @@ Rectangle {
                 inserts: mix.inserts
                 dragHost: dragLayer
                 bus: index
+                onGroupClicked: (g) => mix.groupClicked(g)
+                onGroupMenuRequested: (g, at) => mix.groupMenuRequested(g, at)
                 info: index < mix.sends.auxes.length ? mix.sends.auxes[index]
                                                      : ({ name: "", gainDb: 0, gainText: "0.0", pan: 0, panText: "C", mute: false })
             }

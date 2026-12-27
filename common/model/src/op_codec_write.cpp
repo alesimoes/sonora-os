@@ -367,6 +367,8 @@ Value aux_bus_value(const Bus& b) {
     v.set("hardware", integer(b.hardware));
     v.set("hardware_width", integer(b.hardware_width));
     v.set("implicit", Value::boolean(b.implicit));
+    // Window format 30: present only when the bus was coloured.
+    if (b.colour != kNoBusColour) v.set("colour", integer(b.colour));
     return v;
 }
 

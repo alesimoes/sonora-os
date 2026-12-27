@@ -8,7 +8,7 @@
 #include <algorithm>
 
 #include "edit_controller.h"
-#include "fader_taper.h"
+#include "group_mix.h"
 #include "sonora/model/groups.h"
 
 namespace sonora::ui {
@@ -37,19 +37,11 @@ int EditController::group_index(int index) const {
 bool EditController::submit_mix(const TrackMix& m, GroupScope scope, std::string& why) {
     if (scope == GroupScope::Alone) return submit(SetMix{m}, why);
     std::vector<TrackMix> followers = group_follow(snapshot(), m);
-    if (followers.empty()) return submit(SetMix{m}, why);
-    // The fader's own range, not the model's wider one: a relative move
-    // must not push a peer past the end its fader can reach.
-    for (TrackMix& f : followers) {
-        const TrackMix* now = snapshot().mix.find(f.track);
-        if (now == nullptr) continue;
-        f.gain_db = std::clamp(f.gain_db, std::min(kFaderSilenceDb, now->gain_db),
-                               std::max(kFaderMaxDb, now->gain_db));
-    }
-    std::vector<Member> members;
-    members.push_back(SetMix{m});
-    for (const TrackMix& f : followers) members.push_back(SetMix{f});
-    return submit_compound(std::move(members), "Group Mix", "changed", why);
+    std::vector<BusMix> buses = group_follow_buses(snapshot(), m);
+    if (followers.empty() && buses.empty()) return submit(SetMix{m}, why);
+    return submit_compound(
+        group_mix_members(snapshot(), SetMix{m}, std::move(followers), std::move(buses)),
+        "Group Mix", "changed", why);
 }
 
 bool EditController::group_tracks(int first, int count, const std::string& name_in,

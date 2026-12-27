@@ -241,6 +241,11 @@ target_compile_definitions(test_model_groups PRIVATE
   SONORA_MODEL_FIXTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME model_groups COMMAND test_model_groups)
 
+# Aux buses in groups, and bus colours (format 38).
+add_executable(test_model_bus_groups tests/test_bus_groups.cpp)
+target_link_libraries(test_model_bus_groups PRIVATE sonora_model_audited)
+add_test(NAME model_bus_groups COMMAND test_model_bus_groups)
+
 add_executable(test_model_groups_overlap tests/test_groups_overlap.cpp)
 target_link_libraries(test_model_groups_overlap PRIVATE sonora_model_audited)
 add_test(NAME model_groups_overlap COMMAND test_model_groups_overlap)
@@ -385,5 +390,5 @@ if(Python3_FOUND)
   add_test(NAME model_rack_session_open
            COMMAND ${Python3_EXECUTABLE} ${CMAKE_CURRENT_SOURCE_DIR}/tests/rack_session_open.py
                    $<TARGET_FILE:session_load_check>
-                   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/v37-current.sonora)
+                   ${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/v38-current.sonora)
 endif()

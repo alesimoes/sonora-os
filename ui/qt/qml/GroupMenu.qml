@@ -50,7 +50,7 @@ Item {
                 model: menu.row === null ? [] : [
                     { name: "groupEdit", label: "Edit Group…" },
                     { name: "groupSelect", label: "Select Members" },
-                    { name: "groupShowHide", label: menu.list.membersHiddenNow(menu.row.members) ? "Show Members" : "Hide Members" },
+                    { name: "groupShowHide", label: menu.list.membersHiddenNow(menu.row) ? "Show Members" : "Hide Members" },
                     { name: "groupShowOnly", label: "Show Only" },
                     { name: "groupRename", label: "Rename…" },
                     { name: "groupSend", label: "Create Send to New Aux" },
@@ -72,11 +72,11 @@ Item {
                         menu.close()
                         switch (modelData.name) {
                         case "groupSelect": menu.list.selectMembers(g); break
-                        case "groupShowOnly": menu.list.showOnly(menu.list.groups[g].members); break
+                        case "groupShowOnly": menu.list.showRowOnly(menu.list.groups[g]); break
                         case "groupEdit": menu.editRequested(g); break
                         case "groupShowHide":
-                            menu.list.setHidden(menu.list.groups[g].members,
-                                                !menu.list.membersHiddenNow(menu.list.groups[g].members))
+                            menu.list.setRowHidden(menu.list.groups[g],
+                                                !menu.list.membersHiddenNow(menu.list.groups[g]))
                             break
                         case "groupRename": menu.renameRequested(g, at); break
                         case "groupSend": s.routeGroup(g, false); break
@@ -84,6 +84,29 @@ Item {
                         case "groupDelete": s.deleteGroup(g); break
                         }
                     }
+                }
+            }
+            Text {
+                visible: busRows.count > 0
+                text: "Buses in the group"
+                leftPadding: Theme.space2
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
+            }
+            Repeater {
+                id: busRows
+                model: menu.row === null || menu.list.session === null
+                       ? [] : menu.list.session.busChoices(menu.group)
+                SButton {
+                    required property var modelData
+                    objectName: "groupBus" + modelData.bus
+                    width: items.width
+                    implicitHeight: 22
+                    alignLeft: true
+                    bold: false
+                    text: (modelData.member ? "☑  " : "☐  ") + modelData.name
+                    onClicked: menu.list.session.setBusInGroup(menu.group, modelData.bus,
+                                                               !modelData.member)
                 }
             }
             Text {

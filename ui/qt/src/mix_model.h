@@ -258,6 +258,11 @@ public:
 
     // --- typed values: the readouts are fields (Return sets, Escape leaves) ---
     // False, with the reason on the status line, for text that is not one.
+    // Hears the aux buses a ridden track's group links; main wires it to the
+    // engine's AuxGain.
+    void setBusSender(std::function<void(model::Id, float)> sender) {
+        bus_sender_ = std::move(sender);
+    }
     Q_INVOKABLE bool setGainText(int track, const QString& text);
     Q_INVOKABLE bool setPanText(int track, const QString& text);
     // Ctrl-drag is a tenth of the motion, as on the fader. The hand landing
@@ -307,6 +312,15 @@ private:
     // Each peer's Release: at its last ridden value, or (`to_document`) at
     // what the document holds, for a ride that was dropped.
     void releasePeers(bool to_document);
+    // Buses that moved live and were not saved go back to the document.
+    void restoreBusPeers();
+    struct BusRidePeer {
+        model::Id id = 0;
+        float from_db = 0.0f;
+        model::VolumeMode mode = model::VolumeMode::Relative;
+    };
+    std::vector<BusRidePeer> bus_peers_;
+    std::function<void(model::Id, float)> bus_sender_;
     void sessionOpened();
     bool live(int track) const;
     // The level the volume lane plays on `track` in `mode`, the fader plus

@@ -487,7 +487,10 @@ namespace sonora::api {
 //   playing plan's delay compensation, its shortfall, the Master's latency
 //   and every insert's latency per strip (api/latency_report.h). A peer of
 //   128 does not know the read, so it is refused at Hello.
-constexpr uint32_t kProtocolVersion = 129;
+// 131 (bus groups and colours): operation SetBusColour, a bus's "colour" in
+//   the undo window (window format 30), bus ids among a SetGroup's members,
+//   session format 38. 130 belongs to the channel-strip change.
+constexpr uint32_t kProtocolVersion = 131;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

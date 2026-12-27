@@ -35,4 +35,17 @@ bool v30_to_v31(json::Value& root, std::vector<Repair>&, std::string& error) {
     return true;
 }
 
+bool v37_to_v38(json::Value& root, std::vector<Repair>&, std::string& error) {
+    const json::Value* list = root.is_object() ? root.find("buses") : nullptr;
+    if (list == nullptr || !list->is_array()) return true;
+    for (std::size_t i = 0; i < list->items().size(); ++i) {
+        const json::Value& b = list->items()[i];
+        if (b.is_object() && b.find("colour") != nullptr) {
+            error = "buses[" + std::to_string(i) + "] has \"colour\", which version 37 does not define";
+            return false;
+        }
+    }
+    return true;
+}
+
 }  // namespace sonora::model::detail

@@ -24,6 +24,16 @@ Rectangle {
     property InsertModel inserts: null
     property Item dragHost: null
     property int bus: 0
+    // A group chip on the strip, as ChannelStrip's.
+    signal groupClicked(int group)
+    signal groupMenuRequested(int group, Item at)
+    readonly property var groupTags: {
+        session.groupList
+        return session.groupsOfBus(bus)
+    }
+    // The set colour, or the one derived from the bus's place.
+    readonly property color busColour: Theme.paletteColour(
+        info.colour !== undefined && info.colour >= 0 ? info.colour : (bus * 3 + 1) % Theme.paletteSize)
     property var info: ({ name: "", gainDb: 0, gainText: "0.0", pan: 0, panText: "C", mute: false })
     readonly property int strip: sends.trackCount + bus
     readonly property var stripInfo: strip < sends.strips.length ? sends.strips[strip] : null
@@ -183,7 +193,20 @@ Rectangle {
                 onClicked: aux.sends.toggleAuxSolo(aux.bus)
             }
         }
-        Item { width: 1; height: 16 }
+        // The height of ChannelStrip's automation selector: its group chips.
+        Item {
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width
+            height: 16
+            GroupTags {
+                objectName: "auxGroups" + aux.bus
+                anchors.centerIn: parent
+                visible: aux.groupTags.length > 0
+                groups: aux.groupTags
+                onGroupClicked: (g) => aux.groupClicked(g)
+                onMenuRequested: (g, at) => aux.groupMenuRequested(g, at)
+            }
+        }
     }
 
     SectionHeader {
@@ -389,7 +412,7 @@ Rectangle {
             visible: !aux.isPath
             anchors { left: parent.left; right: parent.right; top: parent.top }
             height: 4
-            color: Theme.paletteColour((aux.bus * 3 + 1) % Theme.paletteSize)
+            color: aux.busColour
         }
         Text {
             id: nameText
@@ -402,9 +425,11 @@ Rectangle {
             color: Theme.text
             visible: !nameEdit.visible
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-            // Double-click to rename.
+            // Double-click to rename, right-click for colour and groups.
             MouseArea {
                 anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                onClicked: (mouse) => { if (mouse.button === Qt.RightButton) busMenu.show(nameplate) }
                 onDoubleClicked: { nameEdit.text = aux.info.name; nameEdit.visible = true; nameEdit.forceActiveFocus(); nameEdit.selectAll() }
             }
         }
@@ -431,5 +456,12 @@ Rectangle {
             text: "×"; implicitWidth: 16; implicitHeight: 16; fontPx: Theme.textCaption; bold: false
             onClicked: aux.sends.removeBus(aux.bus)
         }
+    }
+    BusMenu {
+        id: busMenu
+        objectName: "busMenu" + aux.bus
+        owner: aux
+        session: aux.session
+        bus: aux.bus
     }
 }

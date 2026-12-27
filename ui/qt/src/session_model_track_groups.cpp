@@ -6,6 +6,7 @@
 // edit_group_list.cpp); a refusal here is held, because each of these is a
 // deliberate act whose failure the operator must not miss.
 #include <QVariantMap>
+#include <algorithm>
 #include <utility>
 
 #include "model_access.h"
@@ -56,6 +57,10 @@ namespace {
 int group_colour(const EditController& c, int group) {
     for (const int i : c.group_members(group)) {
         return c.snapshot().edit->tracks[static_cast<std::size_t>(i)]->colour;
+    }
+    for (const int b : c.group_bus_members(group)) {
+        const std::uint8_t colour = c.snapshot().edit->buses[static_cast<std::size_t>(b)].colour;
+        if (colour != kNoBusColour) return colour;
     }
     return 0;
 }
@@ -113,13 +118,12 @@ QVariantList SessionModel::groupList() const {
         row[QStringLiteral("active")] = group.active;
         row[QStringLiteral("kind")] = kind_of(group.attrs);
         QVariantList members;
-        int colour = -1;
-        for (const int i : ctl_.group_members(static_cast<int>(g))) {
-            members << i;
-            if (colour < 0) colour = e.tracks[static_cast<std::size_t>(i)]->colour;
-        }
+        for (const int i : ctl_.group_members(static_cast<int>(g))) members << i;
+        QVariantList buses;
+        for (const int b : ctl_.group_bus_members(static_cast<int>(g))) buses << b;
         row[QStringLiteral("members")] = members;
-        row[QStringLiteral("colour")] = colour < 0 ? 0 : colour;
+        row[QStringLiteral("buses")] = buses;
+        row[QStringLiteral("colour")] = group_colour(ctl_, static_cast<int>(g));
         out << row;
     }
     return out;
@@ -174,6 +178,82 @@ bool SessionModel::selectGroup(int group) {
     const bool ok = ctl_.select_tracks(ctl_.group_members(group));
     sync();
     return ok;
+}
+
+QVariantList SessionModel::groupsOfBus(int bus) const {
+    QVariantList out;
+    const auto& groups = ctl_.snapshot().edit->groups;
+    for (const int g : ctl_.groups_of_bus(bus)) {
+        const Group& group = groups[static_cast<std::size_t>(g)];
+        QVariantMap tag;
+        tag[QStringLiteral("group")] = g;
+        tag[QStringLiteral("name")] = QString::fromStdString(group.name);
+        tag[QStringLiteral("colour")] = group_colour(ctl_, g);
+        tag[QStringLiteral("active")] = group.active;
+        out << tag;
+    }
+    return out;
+}
+
+QVariantList SessionModel::busChoices(int group) const {
+    QVariantList out;
+    const EditState& e = *ctl_.snapshot().edit;
+    const std::vector<int> in = ctl_.group_bus_members(group);
+    for (std::size_t b = 0; b < e.buses.size(); ++b) {
+        if (e.buses[b].implicit) continue;
+        QVariantMap row;
+        row[QStringLiteral("bus")] = static_cast<int>(b);
+        row[QStringLiteral("name")] = QString::fromStdString(e.buses[b].name);
+        row[QStringLiteral("member")] =
+            std::find(in.begin(), in.end(), static_cast<int>(b)) != in.end();
+        out << row;
+    }
+    return out;
+}
+
+bool SessionModel::setBusInGroup(int group, int bus, bool in) {
+    std::string why;
+    return held(ctl_.set_bus_in_group(group, bus, in, why), why);
+}
+
+bool SessionModel::setBusColour(int bus, int colour) {
+    std::string why;
+    return held(ctl_.set_bus_colour(bus, colour, why), why);
+}
+
+bool SessionModel::editGroupStrips(int group, const QString& name, const QList<int>& tracks,
+                                   const QList<int>& buses) {
+    std::string why;
+    const std::vector<int> bus_list(buses.begin(), buses.end());
+    return held(ctl_.edit_group(group, name.toStdString(),
+                                std::vector<int>(tracks.begin(), tracks.end()), why, &bus_list),
+                why);
+}
+
+QList<int> SessionModel::groupHiddenBuses() const {
+    QList<int> out;
+    const auto& buses = ctl_.snapshot().edit->buses;
+    for (std::size_t b = 0; b < buses.size(); ++b) {
+        if (hidden_buses_.count(buses[b].id) != 0) out << static_cast<int>(b);
+    }
+    return out;
+}
+
+void SessionModel::setBusesHidden(const QList<int>& indices, bool hidden) {
+    const auto& buses = ctl_.snapshot().edit->buses;
+    bool changed = false;
+    for (const int b : indices) {
+        if (b < 0 || b >= static_cast<int>(buses.size())) continue;
+        const Id id = buses[static_cast<std::size_t>(b)].id;
+        changed |= hidden ? hidden_buses_.insert(id).second : hidden_buses_.erase(id) != 0;
+    }
+    if (changed) emit groupHiddenBusesChanged();
+}
+
+void SessionModel::showAllBuses() {
+    if (hidden_buses_.empty()) return;
+    hidden_buses_.clear();
+    emit groupHiddenBusesChanged();
 }
 
 QList<int> SessionModel::groupMembers(int group) const {

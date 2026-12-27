@@ -162,7 +162,7 @@ bool same_lanes(const AutomationLanes& a, const AutomationLanes& b) {
 bool Bus::operator==(const Bus& o) const {
     return id == o.id && name == o.name && sends == o.sends && output == o.output &&
            hardware == o.hardware && hardware_width == o.hardware_width &&
-           implicit == o.implicit && same_lanes(automation, o.automation) &&
+           colour == o.colour && implicit == o.implicit && same_lanes(automation, o.automation) &&
            inserts == o.inserts;
 }
 
@@ -1745,9 +1745,13 @@ std::string group_problem(const EditState& e, std::string& where) {
     if (e.groups.size() > kMaxGroups) {
         return "a session holds at most " + std::to_string(kMaxGroups) + " groups";
     }
-    std::unordered_set<Id> tracks;
-    for (const auto& t : e.tracks) tracks.insert(t->id);
-    // A track may be in several groups (ADR-0287); only one group may not
+    std::unordered_set<Id> strips;
+    for (const auto& t : e.tracks) strips.insert(t->id);
+    // An implicit path bus has no strip and comes and goes with its routes.
+    for (const Bus& b : e.buses) {
+        if (!b.implicit) strips.insert(b.id);
+    }
+    // A strip may be in several groups (ADR-0287); only one group may not
     // name it twice.
     std::unordered_set<Id> taken;
     for (std::size_t g = 0; g < e.groups.size(); ++g) {
@@ -1755,14 +1759,14 @@ std::string group_problem(const EditState& e, std::string& where) {
         const Group& grp = e.groups[g];
         where = "[" + std::to_string(g) + "]";
         if (!valid_text(grp.name)) return "the name is not valid UTF-8";
-        if (grp.members.size() < 2) return "a group needs at least two tracks";
+        if (grp.members.size() < 2) return "a group needs at least two tracks or buses";
         if (grp.attrs == 0 || (grp.attrs & ~kGroupAllAttributes) != 0) {
             return "attrs must be a non-empty set of the six group attributes";
         }
         for (const Id m : grp.members) {
-            if (tracks.count(m) == 0) return "track " + std::to_string(m) + " does not exist";
+            if (strips.count(m) == 0) return "track or bus " + std::to_string(m) + " does not exist";
             if (!taken.insert(m).second) {
-                return "track " + std::to_string(m) + " is listed twice";
+                return "track or bus " + std::to_string(m) + " is listed twice";
             }
         }
     }

@@ -43,14 +43,17 @@ Rectangle {
         }
     }
 
-    function membersHiddenNow(members) {
-        if (views === null || members.length === 0) return false
+    // Every track and bus of the group `row` (of `groups`) is hidden.
+    function membersHiddenNow(row) {
+        const count = row.members.length + row.buses.length
+        if (views === null || count === 0) return false
         const rows = views.rows
-        for (const m of members) {
+        for (const m of row.members) {
             const r = rows[m]
             if (r === undefined || r.hidden !== true) return false
         }
-        return true
+        const hiddenBuses = Array.from(session.groupHiddenBuses)
+        return row.buses.every(b => hiddenBuses.indexOf(b) >= 0)
     }
     // Hides or shows `members` in the Edit and Mix windows, which both read
     // the view model. A track it refuses to hide (record-armed) stays shown.
@@ -58,10 +61,21 @@ Rectangle {
         if (views === null) return
         for (const m of members) views.setHiddenHeld(m, hidden)
     }
-    // Show Only: the members shown, every other track hidden. Tracks only:
-    // buses, aux and VCA strips keep their state. Armed tracks stay visible.
+    // Show Only: the members shown, every other track hidden. Other buses,
+    // aux and VCA strips keep their state. Armed tracks stay visible.
     function showOnly(members) {
         if (views !== null) views.showOnlyHeld(members)
+    }
+    // The same for a group row, whose buses the Mix window hides and shows.
+    function setRowHidden(row, hidden) {
+        if (views === null) return
+        setHidden(row.members, hidden)
+        session.setBusesHidden(row.buses, hidden)
+    }
+    function showRowOnly(row) {
+        if (views === null) return
+        showOnly(row.members)
+        session.setBusesHidden(row.buses, false)
     }
     // Select Members; hidden members stay hidden and the status line says how many.
     function selectMembers(group) {
@@ -140,7 +154,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 objectName: "groupRow" + index
-                readonly property bool hidden: list.membersHiddenNow(modelData.members)
+                readonly property bool hidden: list.membersHiddenNow(modelData)
                 width: parent.width; height: 24
                 color: rowArea.containsMouse ? Theme.hover : "transparent"
                 MouseArea {
@@ -188,7 +202,7 @@ Rectangle {
                     iconOn: "group-eye"; iconOff: "group-eye-off"
                     tip: "Show/Hide tracks"
                     on: !row.hidden
-                    onClicked: list.setHidden(row.modelData.members, !row.hidden)
+                    onClicked: list.setRowHidden(row.modelData, !row.hidden)
                 }
                 SButton {
                     id: more

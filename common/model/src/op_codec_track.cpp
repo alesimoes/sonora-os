@@ -48,6 +48,12 @@ struct Encoder {
         v.set("colour", integer(o.colour));
         return v;
     }
+    Value operator()(const SetBusColour& o) const {
+        Value v = with_kind("SetBusColour");
+        v.set("bus", id_value(o.bus));
+        v.set("colour", integer(o.colour));
+        return v;
+    }
     Value operator()(const ReorderTracks& o) const {
         Value v = with_kind("ReorderTracks");
         Value& order = v.set("order", Value::array());
@@ -102,6 +108,16 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, TrackOp& out,
         if (!rd.keys(v, "", {"op", "track", "colour"}) || !rd.id(v, "", "track", o.track) ||
             !read_colour(rd, v, "", false, o.colour)) {
             return false;
+        }
+        out = o;
+    } else if (kind == "SetBusColour") {
+        SetBusColour o;
+        if (!rd.keys(v, "", {"op", "bus", "colour"}) || !rd.id(v, "", "bus", o.bus) ||
+            !rd.small(v, "", "colour", o.colour)) {
+            return false;
+        }
+        if (o.colour >= kColours && o.colour != kNoBusColour) {
+            return rd.fail("colour", detail::track_colour_problem());
         }
         out = o;
     } else if (kind == "ReorderTracks") {

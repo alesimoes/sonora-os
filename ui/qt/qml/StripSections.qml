@@ -209,7 +209,9 @@ Item {
         readonly property int busIndex: info === null ? -1
             : strip.sends.auxes.findIndex(a => a.name === info.output && a.implicit !== true)
         kindColour: busIndex < 0 ? "transparent"
-                                 : Theme.paletteColour((busIndex * 3 + 1) % Theme.paletteSize)
+                                 : Theme.paletteColour(strip.sends.auxes[busIndex].colour >= 0
+                                     ? strip.sends.auxes[busIndex].colour
+                                     : (busIndex * 3 + 1) % Theme.paletteSize)
         Rectangle {
             objectName: strip.isBus ? "" : "outputBusBar" + strip.track
             visible: outputButton.busIndex >= 0

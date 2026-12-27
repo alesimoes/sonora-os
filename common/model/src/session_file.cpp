@@ -197,6 +197,7 @@ bool serialize(const Snapshot& s, const WriteInfo& info, std::string& out,
         bv.set("automation_mode", Value::string(name_of(kAutomationModes, m.automation)));
         bv.set("output", id_value(b.output));
         detail::write_bus_path(b, bv);
+        if (b.colour != kNoBusColour) bv.set("colour", integer(b.colour));
         Value& sends = bv.set("sends", Value::array());
         for (const Send& sd : b.sends) sends.push(send_value(sd, *s.mix.find_send(sd.id)));
         bv.set("automation", lanes_value(b.automation));

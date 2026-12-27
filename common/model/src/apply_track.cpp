@@ -219,6 +219,19 @@ bool Applier::operator()(const SetTrackColour& op) {
     });
 }
 
+bool Applier::operator()(const SetBusColour& op) {
+    if (op.colour >= kColours && op.colour != kNoBusColour) {
+        return fail(detail::track_colour_problem());
+    }
+    const std::size_t b = bus_index(op.bus);
+    if (b == kNone) return fail("bus " + str(op.bus) + " is not an aux bus");
+    auto edit = std::make_shared<EditState>(*before_.edit);
+    edit->buses[b].colour = op.colour;
+    after_ = before_;
+    after_.edit = std::move(edit);
+    return true;
+}
+
 bool Applier::operator()(const ReorderTracks& op) {
     const auto& tracks = before_.edit->tracks;
     if (op.order.size() != tracks.size()) {
