@@ -65,6 +65,18 @@ Item {
         }
         Column {
             spacing: 4
+            Text { text: " "; font { family: Theme.fontFamily; pixelSize: Theme.textOverline } }
+            SButton {
+                objectName: "pitchFoundKey"
+                text: "Found key"
+                tip: "Back to the session's key, or the one heard in the take"
+                implicitWidth: 76
+                available: pitchPanel.canEdit
+                onClicked: if (available) pitchPanel.foundKeyClicked()
+            }
+        }
+        Column {
+            spacing: 4
             Text { text: "AMOUNT  " + Math.round(pitchPanel.amount) + "%"; color: Theme.textTertiary; font { family: Theme.fontFamily; pixelSize: Theme.textOverline; weight: Font.DemiBold; letterSpacing: 1 } }
             Item {
                 id: amountBar
@@ -100,7 +112,7 @@ Item {
             SButton {
                 objectName: "pitchCorrect"
                 text: "Correct to key"
-                tip: "Every note to the key; half the drift and all the vibrato kept"
+                tip: "The selected notes, or all, to the key; half the drift and all the vibrato kept"
                 active: pitchPanel.canEdit
                 available: pitchPanel.canEdit
                 implicitWidth: 112

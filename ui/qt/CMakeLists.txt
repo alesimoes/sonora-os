@@ -306,6 +306,8 @@ if(TARGET sonora_ui_pitch_panel)
     src/pitch_panel_view.h src/pitch_panel_view.cpp
     src/pitch_panel_controller.h src/pitch_panel_controller.cpp
     src/pitch_panel_gestures.cpp
+    src/pitch_panel_timing.cpp
+    src/pitch_align_sources.h src/pitch_align_sources.cpp
     src/pitch_panel_tracks.cpp
     src/pitch_tuned_tracks.h src/pitch_tuned_tracks.cpp
     src/pitch_panel_hookup.h src/pitch_panel_hookup.cpp
@@ -1698,6 +1700,15 @@ if(TARGET sonora_ui_pitchentry)
   target_link_libraries(test_ui_pitch_panel_followups PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
   add_test(NAME ui_pitch_panel_followups COMMAND test_ui_pitch_panel_followups)
   set_tests_properties(ui_pitch_panel_followups PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_panel_timing tests/test_pitch_panel_timing.cpp)
+  target_link_libraries(test_ui_pitch_panel_timing PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)
+  add_test(NAME ui_pitch_panel_timing COMMAND test_ui_pitch_panel_timing)
+  set_tests_properties(ui_pitch_panel_timing PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
+  add_executable(test_ui_pitch_align_sources tests/test_pitch_align_sources.cpp)
+  target_link_libraries(test_ui_pitch_align_sources PRIVATE sonora_ui_pitchentry)
+  add_test(NAME ui_pitch_align_sources COMMAND test_ui_pitch_align_sources)
 
   add_executable(test_ui_pitch_access tests/test_pitch_access.cpp)
   target_link_libraries(test_ui_pitch_access PRIVATE sonora_ui_pitchentry sonora_ui_qt Qt6::Test)

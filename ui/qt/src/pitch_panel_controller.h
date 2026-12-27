@@ -22,6 +22,7 @@
 #include <string>
 #include <vector>
 
+#include "pitch_align_sources.h"
 #include "sonora/ui_pitch/pitch_editor_model.h"
 #include "sonora/ui_pitch/pitch_engine.h"
 #include "sonora/ui_pitch/pitch_view.h"
@@ -54,6 +55,13 @@ struct PitchHost {
     std::function<std::string()> undo_text;
     std::function<bool()> can_undo;
     std::function<bool(uint64_t region)> tuned;  // the region plays a tuned copy
+    // What this region's notes can be aligned to, and the beats drawn behind
+    // them, in frames from its start (ADR-0398).
+    std::function<std::vector<AlignChoice>(const ui_pitch::PitchRegion&)> align;
+    std::function<std::vector<uint64_t>(const ui_pitch::PitchRegion&)> beats;
+    // Plays a rendered phrase on its own, before Apply.
+    std::function<bool(const std::vector<float>& mono, uint32_t rate, std::string& why)> listen;
+    std::function<void()> hush;  // stops that phrase, and only it
 };
 
 // What the per-track entries (the insert menu, the region menu, the "Pitch"
@@ -137,6 +145,10 @@ public:
     // The engine's answer to the render Apply sent (seq as the sink returned
     // it). Unknown seqs are the model's to ignore.
     void applyReply(uint64_t seq, bool ok, const std::string& message);
+    // The link to the engine is down: a render on its way will not answer.
+    void engineLost();
+    // The engine would not play the phrase; held like every refusal.
+    void listenRefused(const std::string& why);
 
     // Builds and shows the panel over `parent`. False when it is not offered
     // (nothing is shown); an analysis refusal still shows, with its notice.
@@ -186,13 +198,26 @@ private slots:
     void onReset();
     void onNoticeDismissed();
     void onClosed();
+    // The timing row and the audition (pitch_panel_timing.cpp).
+    void onAlignChosen(int index);
+    void onAlign();
+    void onProposalToggled(int note);
+    void onAcceptTiming();
+    void onDropProposals();
+    void onTimingAmount(qreal percent);
+    void onListen(bool sung);
+    void onFoundKey();
+    void onRedoEdit();
 
 private:
     struct Job;
     bool build(QQuickItem* parent);
     void connectPanel();
+    void connectTiming();
+    void readAlignChoices();
+    void showTiming();
     void analyse(PitchCapture capture);
-    void analysed(const Job& job, uint64_t generation);
+    void analysed(Job& job, uint64_t generation);
     ui_pitch::PitchViewport viewport() const;
     // Runs a model edit, keeps its refusal on screen and redraws.
     void edit(const std::function<bool(std::string&)>& change);
@@ -225,12 +250,21 @@ private:
     QPointer<QQuickItem> panel_;
     ui_pitch::PitchViewport drag_view_;  // the roll as it was when the drag began
     bool drag_moved_ = false;
+    // A press goes up and down or sideways, whichever it did first.
+    enum class DragAxis { None, Pitch, Time };
+    DragAxis drag_axis_ = DragAxis::None;
+    ui_pitch::NotePart drag_part_ = ui_pitch::NotePart::Body;
     qreal press_x_ = 0.0, press_y_ = 0.0;
     int collapse_to_ = -1;  // a click on one of several selects it alone
     bool boxing_ = false;   // dragging a box from empty roll
     ui_pitch::NoteSelection box_base_;
     std::size_t split_frame_ = 0;  // where the roll was last pressed
     bool tuned_ = false;
+    std::vector<AlignChoice> aligns_;
+    int align_index_ = 0;
+    std::vector<uint64_t> beats_;
+    std::shared_ptr<const std::vector<float>> mono_;  // the analysed take, to listen to
+    uint64_t listen_ticket_ = 0;
     uint64_t generation_ = 0;  // an analysis of an earlier opening is dropped
     std::string refusal_;      // a capture refusal, shown until dismissed
 };

@@ -20,21 +20,36 @@ Item {
     property string notice: ""
     property bool tunedBefore: false
     property string warning: ""
-    // note_blobs(): { index, x, y, w, h, originY, moved, edited, selected, label }
+    // note_blobs(): { index, x, y, w, h, originX, originY, originW, moved, edited,
+    // selected, label }
     property var notes: []
     // Polylines, each [x0, y0, x1, y1, ...].
     property var sungCurves: []
     property var resultCurves: []
     // ruler_rows(): { y, h, name, black }
     property var rows: []
-    // The selection, or { none: true }: { count, name, found, shift,
+    // The selection, or every note without one, or { none: true } before there
+    // are notes: { all, count, name, found, shift,
     // shiftMixed, centre, drift, vibrato, transition, formant, gain, added,
-    // vibratoCount, rate, depth, delay, attack, mixed } with each dial's value
+    // vibratoCount, rate, depth, delay, attack, sungRate, sungDepth, moved,
+    // timing, mixed } with each dial's value
     // (the primary note's) in its own unit and mixed[dial] where they differ.
     property var inspector: ({ none: true })
     // The box being dragged over the notes: { x, y, w, h }, or empty.
     property var selectionBox: ({})
     property bool canUndoEdit: false
+    property bool canRedoEdit: false
+    // Notes in time (ADR-0398). proposal_marks(): { note, x, y, w, h,
+    // accepted, label }.
+    property bool canTime: false
+    property var alignNames: []
+    property int alignIndex: 0
+    property real timingAmount: 100
+    property var proposals: []
+    property int proposalCount: 0
+    property int acceptedCount: 0
+    property var beatLines: []
+    property bool canListen: false
     property var keyNames: []
     property var scaleNames: []
     property int snapMode: 2    // 0 off, 1 semitone, 2 scale
@@ -47,7 +62,7 @@ Item {
     property string undoText: ""
     property bool canUndo: false
     readonly property int canvasWidth: 780
-    readonly property int canvasHeight: 450
+    readonly property int canvasHeight: 410
 
     signal pressedAt(real x, real y, int modifiers)
     signal draggedBy(real dx, real dy)
@@ -57,6 +72,15 @@ Item {
     signal gestureEnded()
     signal selectAllClicked()
     signal undoEditClicked()
+    signal redoEditClicked()
+    signal alignChosen(int index)
+    signal alignClicked()
+    signal proposalToggled(int note)
+    signal acceptTimingClicked()
+    signal dropProposalsClicked()
+    signal timingAmountMoved(real percent)
+    signal listenClicked(bool sung)
+    signal foundKeyClicked()
     signal addVibratoClicked()
     signal nudged(int semitones)
     signal splitClicked()
@@ -161,7 +185,7 @@ Item {
                 visible: pitchPanel.available
                 width: parent.width
                 text: pitchPanel.warning.length > 0 ? pitchPanel.warning
-                    : "Drag a note up or down. All, Ctrl-click or a dragged box selects several to edit at once. Apply makes a tuned copy to listen to; your take is never changed."
+                    : "Drag a note up or down for pitch, sideways for time, by an edge for length. With none selected the controls act on every note. Your take is never changed."
                 color: pitchPanel.warning.length > 0 ? Theme.caution : Theme.textTertiary
                 elide: Text.ElideRight
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
@@ -233,6 +257,8 @@ Item {
             }
 
             //#include "PitchScaleBar.qml"
+
+            //#include "PitchTiming.qml"
 
             //#include "PitchActions.qml"
         }

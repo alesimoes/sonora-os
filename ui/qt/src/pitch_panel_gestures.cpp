@@ -2,6 +2,7 @@
 //
 // The Pitch panel's signals turned into model calls.
 #include <QVariantMap>
+#include <algorithm>
 #include <cmath>
 
 #include "pitch_panel_controller.h"
@@ -44,6 +45,7 @@ void PitchPanelController::connectPanel() {
     connect(p, SIGNAL(resetClicked()), this, SLOT(onReset()));
     connect(p, SIGNAL(noticeDismissed()), this, SLOT(onNoticeDismissed()));
     connect(p, SIGNAL(closed()), this, SLOT(onClosed()));
+    connectTiming();
 }
 
 void PitchPanelController::edit(const std::function<bool(std::string&)>& change) {
@@ -60,10 +62,17 @@ void PitchPanelController::onPressed(qreal x, qreal y, int modifiers) {
     press_y_ = y;
     collapse_to_ = -1;
     boxing_ = false;
+    drag_axis_ = DragAxis::None;
     const bool ctrl = (modifiers & Qt::ControlModifier) != 0;
     const bool shift = (modifiers & Qt::ShiftModifier) != 0;
-    const int hit = ui_pitch::hit_test(ui_pitch::note_blobs(model_, drag_view_), x, y);
-    split_frame_ = std::size_t(std::fmax(0.0, ui_pitch::frame_of_x(drag_view_, x)));
+    const std::vector<ui_pitch::NoteBlob> blobs = ui_pitch::note_blobs(model_, drag_view_);
+    const int hit = ui_pitch::hit_test(blobs, x, y);
+    for (const ui_pitch::NoteBlob& b : blobs) {
+        if (b.index == hit) drag_part_ = ui_pitch::part_at(b, x);
+    }
+    // Notes are cut in the take's time, wherever they are heard.
+    split_frame_ = std::size_t(
+        std::fmax(0.0, model_.time_map().sung_at(ui_pitch::frame_of_x(drag_view_, x))));
     edit([&](std::string& why) {
         if (hit < 0) {
             if (!ctrl && !shift) model_.select(-1);
@@ -80,11 +89,19 @@ void PitchPanelController::onPressed(qreal x, qreal y, int modifiers) {
 
 void PitchPanelController::onDragged(qreal dx, qreal dy) {
     if (panel_ == nullptr || (!model_.dragging() && !boxing_)) return;
-    const double moved = boxing_ ? std::hypot(dx, dy) : std::fabs(dy);
+    const double moved = std::hypot(dx, dy);
     if (!drag_moved_ && moved < kDragThresholdPixels) return;
     drag_moved_ = true;
     if (!boxing_) {
+        if (drag_axis_ == DragAxis::None) {
+            drag_axis_ = std::fabs(dx) > std::fabs(dy) ? DragAxis::Time : DragAxis::Pitch;
+        }
         edit([&](std::string& why) {
+            if (drag_axis_ == DragAxis::Time) {
+                const double frames =
+                    ui_pitch::frame_of_x(drag_view_, dx) - ui_pitch::frame_of_x(drag_view_, 0.0);
+                return model_.drag_time_to(std::llround(frames), drag_part_, why);
+            }
             return model_.drag_to(ui_pitch::cents_of_dy(drag_view_, dy), why);
         });
         return;
@@ -159,6 +176,10 @@ bool PitchPanelController::claimCommand(const std::string& command) {
 }
 
 void PitchPanelController::onValue(const QString& name, qreal value) {
+    if (name == QLatin1String("timing")) {
+        edit([&](std::string& why) { return model_.set_timing(value, why); });
+        return;
+    }
     ui_pitch::NoteField field;
     if (!ui_pitch::note_field(name.toStdString(), field)) return;
     edit([&](std::string& why) { return model_.set_value(field, value, why); });
@@ -222,10 +243,18 @@ void PitchPanelController::onScrolled(qreal fraction) {
 }
 
 void PitchPanelController::onPlay() {
-    if (host_.play && model_.region().id != 0) host_.play(model_.region().position);
+    if (!host_.play || model_.region().id == 0) return;
+    // From the selected notes, else from the start of what the roll shows.
+    const bool some = model_.selection().size() > 0;
+    const int64_t at =
+        some ? api::tune_heard_start(
+                   model_.note(std::size_t(model_.selection().indices().front())).tune)
+             : int64_t(time_.from());
+    host_.play(model_.region().position + uint64_t(std::max<int64_t>(0, at)));
 }
 
 void PitchPanelController::onStop() {
+    ++listen_ticket_;  // a phrase still being rendered is not played after it
     if (host_.stop) host_.stop();
 }
 
@@ -252,6 +281,9 @@ void PitchPanelController::onClosed() {
     model_.end_drag();
     dropPress();
     refusal_.clear();
+    // The session may be playing on purpose: only the phrase ends here.
+    ++listen_ticket_;
+    if (host_.hush) host_.hush();
 }
 
 }  // namespace sonora::ui

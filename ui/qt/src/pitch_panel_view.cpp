@@ -21,10 +21,28 @@ QVariantList note_list(const std::vector<ui_pitch::NoteBlob>& blobs) {
         m.insert(QStringLiteral("w"), b.w);
         m.insert(QStringLiteral("h"), b.h);
         m.insert(QStringLiteral("originY"), b.origin_y);
+        m.insert(QStringLiteral("originX"), b.origin_x);
+        m.insert(QStringLiteral("originW"), b.origin_w);
         m.insert(QStringLiteral("moved"), b.moved);
         m.insert(QStringLiteral("edited"), b.edited);
         m.insert(QStringLiteral("selected"), b.selected);
         m.insert(QStringLiteral("label"), QString::fromStdString(b.label));
+        out.push_back(m);
+    }
+    return out;
+}
+
+QVariantList proposal_list(const std::vector<ui_pitch::ProposalMark>& marks) {
+    QVariantList out;
+    for (const ui_pitch::ProposalMark& p : marks) {
+        QVariantMap m;
+        m.insert(QStringLiteral("note"), p.note);
+        m.insert(QStringLiteral("x"), p.x);
+        m.insert(QStringLiteral("y"), p.y);
+        m.insert(QStringLiteral("w"), p.w);
+        m.insert(QStringLiteral("h"), p.h);
+        m.insert(QStringLiteral("accepted"), p.accepted);
+        m.insert(QStringLiteral("label"), QString::fromStdString(p.label));
         out.push_back(m);
     }
     return out;
@@ -55,25 +73,36 @@ QVariantList row_list(const std::vector<ui_pitch::RulerRow>& rows) {
 
 QVariantMap inspector(const PitchEditorModel& m) {
     QVariantMap out;
-    if (m.selected() < 0) {
+    if (m.shown_note() < 0) {
         out.insert(QStringLiteral("none"), true);
         return out;
     }
-    const ui_pitch::EditNote& n = m.note(std::size_t(m.selected()));
+    const ui_pitch::EditNote& n = m.note(std::size_t(m.shown_note()));
     const api::TuneNote& t = n.tune;
     const auto named = [](double cents) {
         return QString::fromStdString(ui_pitch::note_name(cents) + " " + ui_pitch::cents_off_label(cents));
     };
-    const int count = int(m.selection().size());
+    const std::vector<int> scope = m.targets();
+    const int count = int(scope.size());
+    const bool all = m.selected() < 0;
+    out.insert(QStringLiteral("all"), all);
     out.insert(QStringLiteral("count"), count);
-    out.insert(QStringLiteral("name"), count > 1 ? QStringLiteral("%1 notes").arg(count)
+    out.insert(QStringLiteral("name"), all ? QStringLiteral("All notes")
+                                         : count > 1 ? QStringLiteral("%1 notes").arg(count)
                                                  : named(ui_pitch::sounding_cents(n)));
     out.insert(QStringLiteral("found"), named(n.sung_cents));
     const double shift = ui_pitch::sounding_cents(n) - n.sung_cents;
     out.insert(QStringLiteral("shift"), shift);
     bool shift_mixed = false;
-    for (const int i : m.selection().indices()) {
+    bool any_moved = false, timing_mixed = false;
+    int timing = 0;
+    for (const int i : scope) {
         const ui_pitch::EditNote& other = m.note(std::size_t(i));
+        if (m.was_moved(std::size_t(i))) {
+            timing_mixed = timing_mixed || (any_moved && other.timing_pct != timing);
+            timing = other.timing_pct;
+            any_moved = true;
+        }
         shift_mixed = shift_mixed ||
                       std::fabs(ui_pitch::sounding_cents(other) - other.sung_cents - shift) >= 0.5;
     }
@@ -84,7 +113,12 @@ QVariantMap inspector(const PitchEditorModel& m) {
         ui_pitch::NoteField field;
         if (ui_pitch::note_field(dial, field)) mixed.insert(QLatin1String(dial), m.mixed(field));
     }
+    mixed.insert(QStringLiteral("timing"), timing_mixed);
     out.insert(QStringLiteral("mixed"), mixed);
+    out.insert(QStringLiteral("moved"), any_moved);
+    out.insert(QStringLiteral("timing"), timing);
+    out.insert(QStringLiteral("sungRate"), n.sung_rate_hz);
+    out.insert(QStringLiteral("sungDepth"), n.sung_depth_cents);
     out.insert(QStringLiteral("centre"), t.correction_pct);
     out.insert(QStringLiteral("drift"), t.drift_pct);
     out.insert(QStringLiteral("vibrato"), t.vibrato_pct);
@@ -108,6 +142,12 @@ QString warning(const PitchEditorModel& m) {
         if (std::fabs(ui_pitch::sounding_cents(m.note(i)) - m.note(i).sung_cents) >
             ui_pitch::kWarnShiftCents) {
             return QStringLiteral("A shift of more than 500 cents can sound unnatural.");
+        }
+        const api::TuneNote& t = m.note(i).tune;
+        const double stretch = double(api::tune_heard_end(t) - api::tune_heard_start(t)) /
+                               double(t.end - t.start);
+        if (stretch > ui_pitch::kWarnStretch || stretch < 1.0 / ui_pitch::kWarnStretch) {
+            return QStringLiteral("A note more than half as long again, or a third shorter, can sound unnatural.");
         }
     }
     return QString();
@@ -143,7 +183,13 @@ void show_pitch_model(QQuickItem* panel, const PitchEditorModel& m,
     panel->setProperty("amount", m.amount());
     panel->setProperty("canEdit", can_edit);
     panel->setProperty("canUndoEdit", m.can_undo_edit());
-    panel->setProperty("canApply", can_edit && m.capability().available && m.edited());
+    panel->setProperty("canRedoEdit", m.can_redo_edit());
+    panel->setProperty("canApply", m.can_apply() && m.capability().available);
+    panel->setProperty("canTime", m.capability().timing);
+    panel->setProperty("proposals", proposal_list(ui_pitch::proposal_marks(m, v)));
+    panel->setProperty("proposalCount", int(m.proposals().size()));
+    panel->setProperty("acceptedCount", int(m.accepted_proposals()));
+    panel->setProperty("timingAmount", m.timing_amount());
 }
 
 }  // namespace sonora::ui
