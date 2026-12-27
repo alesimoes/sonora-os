@@ -145,7 +145,7 @@ bool SessionModel::createGroup(const QString& name, const QString& kind, const Q
     if (kind != QLatin1String("mix")) bits |= kGroupEdit;
     std::string why;
     // The dialog says why inside itself and stays open.
-    return run(ctl_.group_track_list(ctl_.selected_tracks(), name.toStdString(), bits, colour, why),
+    return run(ctl_.group_track_list(ctl_.chosen_tracks(), name.toStdString(), bits, colour, why),
                 why);
 }
 

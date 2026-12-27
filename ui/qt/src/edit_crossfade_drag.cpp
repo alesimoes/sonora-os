@@ -43,6 +43,18 @@ bool EditController::cut_zone(int row, const Region& r, double x, double x0, dou
     return false;
 }
 
+std::vector<int> EditController::rows_with_cut(int row, Frames cut) const {
+    std::vector<int> rows = linked_rows({row});
+    rows.erase(std::remove_if(rows.begin(), rows.end(),
+                              [&](int i) {
+                                  const Playlist* p = active(track(i));
+                                  return i != row && (p == nullptr || !ending_at(*p, cut) ||
+                                                      !starting_at(*p, cut));
+                              }),
+               rows.end());
+    return rows;
+}
+
 bool EditController::press_crossfade(const Hit& h, double x) {
     const TrackEdit* t = nullptr;
     const Region* r = find_region(snapshot(), h.region, &t);
@@ -58,6 +70,7 @@ bool EditController::press_crossfade(const Hit& h, double x) {
     drag_.press_frame = cut;
     drag_.region = left->id;
     drag_.orig_start = drag_.start = drag_.end = cut;
+    drag_.rows = rows_with_cut(h.track, cut);
     return true;
 }
 
@@ -87,12 +100,22 @@ bool EditController::release_crossfade(const Drag& d, std::string& why) {
             Frames before = 0, after = 0;
             crossfade_extent(x, before, after);
             select_span(d.track, 1, cut - before, cut + after);
+            // The same crossfade on the other members goes with it.
+            std::vector<int> rows = d.rows;
+            rows.erase(std::remove_if(rows.begin(), rows.end(),
+                                      [this](int i) { return !exact_fade(i); }),
+                       rows.end());
+            set_rows(rows);
+            keep_choice({d.track});
             return true;
         }
         select_span(d.track, 1, cut, cut);
+        link_rows(d.track);
         return true;
     }
     select_span(d.track, 1, d.start, d.end);
+    set_rows(d.rows);
+    keep_choice({d.track});
     return fade_selection(why);
 }
 

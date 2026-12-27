@@ -399,10 +399,10 @@ int test_controller() {
     c.move(a_end2 + 140, lower);
     // While the edge is in the hand, the preview shows B cut back and the
     // document still has B whole: only the drop is an operation.
-    OK(c.drag().preview != nullptr);
+    OK(c.drag().previews.size() == 1);
     OK(c.drag().end == 4 * kBar + kBeat);
-    OK(c.drag().preview->regions.back().id == 11 &&
-       c.drag().preview->regions.back().position == 4 * kBar + kBeat);
+    OK(c.drag().previews[0]->regions.back().id == 11 &&
+       c.drag().previews[0]->regions.back().position == 4 * kBar + kBeat);
     OK(region(doc.snapshot(), 11)->position == 4 * kBar);
     OK(c.release(a_end2 + 140, lower, why));
     OK(region(doc.snapshot(), 10)->end() == 4 * kBar + kBeat);

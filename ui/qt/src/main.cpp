@@ -599,7 +599,7 @@ int main(int argc, char** argv) {
              const QList<bool> armed = model.armed();
              return model.engineAlive() && i >= 0 && i < armed.size() && armed[i];
          },
-         [&session]() { return session.controller().selected_tracks(); },
+         [&session]() { return session.controller().chosen_tracks(); },
          [&session]() { return session.controller().view().track_height; },
          [&session]() { return session.controller().view().height; },
          [&session](int row) { session.controller().scroll_to_row(row); }});

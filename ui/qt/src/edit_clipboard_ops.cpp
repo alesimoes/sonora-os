@@ -39,6 +39,8 @@ bool EditController::edit_range(Span& out, const char* nothing_was, std::string&
             return false;
         }
         out = Span{track_index(snapshot(), t->id), 1, r->position, r->end()};
+        std::vector<int> rows = selected_region_rows();
+        if (rows.size() > 1) out.tracks = std::move(rows);
         return true;
     }
     if (track(sel_.track) == nullptr) {
@@ -70,6 +72,7 @@ bool EditController::copy_lanes(const Span& e, Clipboard& out, const char* nothi
     for (const int i : tracks) {
         Clip lane;
         any = copy_range(snapshot(), *track(i), e.a, e.b, lane) || any;
+        lane.length = e.b - e.a;   // a track without audio leaves it 0
         clip.lanes.push_back(std::move(lane));
     }
     if (!any) {
@@ -86,6 +89,9 @@ bool EditController::copy_lanes(const Span& e, Clipboard& out, const char* nothi
 void EditController::select_span(int first, int count, Frames a, Frames b) {
     sel_.track = first;
     sel_.tracks = count;
+    sel_.lead = -1;
+    sel_.chosen.clear();
+    sel_.picked.clear();
     sel_.objects.clear();
     sel_.region = kNoId;
     sel_.autolane = sel_.point = -1;
@@ -95,10 +101,19 @@ void EditController::select_span(int first, int count, Frames a, Frames b) {
 
 // Picked tracks stay picked, with the range moved; a run is selected again.
 void EditController::reselect(const Span& e, Frames a, Frames b) {
+    // The same tracks keep which of them the operator chose.
+    const bool same = span_tracks(e) == selected_tracks();
+    const int lead = same ? sel_.lead : -1;
+    const std::vector<int> chosen = same ? sel_.chosen : std::vector<int>{};
     if (e.tracks.empty()) {
         select_span(e.first, e.count, a, b);
-        return;
+    } else {
+        sel_.objects.clear();
+        sel_.region = kNoId;
+        set_rows(e.tracks);
     }
+    sel_.lead = lead;
+    sel_.chosen = chosen;
     sel_.start = sel_.insertion = a;
     sel_.end = b;
 }
@@ -165,8 +180,8 @@ bool EditController::copy(std::string& why) {
     if (autolane_selected()) return automation_copy(false, why);
     Span e;
     Clipboard clip;
-    if (many_picked()) {
-        if (!copy_picks(clip, "copied", why)) return false;
+    if (picks_apart()) {
+        if (!copy_picks(clip, "copied", why, true)) return false;
     } else if (!edit_range(e, "copied", why) || !copy_lanes(e, clip, "copied", why)) {
         return false;
     }
@@ -180,8 +195,8 @@ bool EditController::cut(std::string& why) {
     if (autolane_selected()) return automation_copy(true, why);
     Span e;
     Clipboard clip;
-    if (many_picked()) {
-        if (!copy_picks(clip, "cut", why) || !delete_picks("Cut", "cut", why)) return false;
+    if (picks_apart()) {
+        if (!copy_picks(clip, "cut", why, true) || !delete_picks("Cut", "cut", why)) return false;
         stamp_origin(clip);
         clipboard_ = std::move(clip);
         ++clipboard_serial_;
@@ -240,6 +255,8 @@ bool EditController::paste(std::string& why) {
             anchor = std::min(anchor, track_index(snapshot(), t->id));
             at = std::min(at, r->position);
         }
+        // Lanes copied from an Edit group start at its top track (copy_picks).
+        if (lanes > 1 && linked_only()) anchor = linked_rows({sel_.track}).front();
     }
     // One track's material pasted into a selection on several tracks fills
     // every one of them, as Pro Tools does; a clipboard of several lanes
@@ -247,15 +264,23 @@ bool EditController::paste(std::string& why) {
     // Picked tracks (range_targets) are filled even when they are not a run.
     const std::vector<int> picked = selected_tracks();
     const int targets = lanes == 1 && sel_.region == kNoId ? static_cast<int>(picked.size()) : 1;
+    // As many lanes as tracks selected, which may lie apart: a lane each, in
+    // order. Linked clips stand for every track of their Edit group.
+    const std::vector<int> onto = linked_only() ? linked_rows({sel_.track}) : picked;
+    // Whose tracks those are, for the selection the paste leaves.
+    const std::vector<int> mine =
+        linked_only() ? std::vector<int>{sel_.track} : chosen_tracks();
+    const bool each = lanes > 1 && !clipboard_.sparse && onto.size() == clipboard_.lanes.size();
     Clipboard brought;   // the clipboard with another session's audio mapped in
     const Clipboard* src = &clipboard_;
     const auto lane_for = [&src, targets](int i) -> const Clip& {
         return src->lanes[targets > 1 ? 0 : static_cast<std::size_t>(i)];
     };
-    const int fit = targets > 1 ? targets : std::min(lanes, n - anchor);
+    const int fit = targets > 1 ? targets : each ? lanes : std::min(lanes, n - anchor);
     std::vector<int> dest;
     for (int i = 0; i < fit; ++i) {
-        dest.push_back(targets > 1 ? picked[static_cast<std::size_t>(i)] : anchor + i);
+        const std::size_t k = static_cast<std::size_t>(i);
+        dest.push_back(targets > 1 ? picked[k] : each ? onto[k] : anchor + i);
     }
     bool any = false;
     bool foreign = false;   // audio of another session, to bring in
@@ -335,6 +360,7 @@ bool EditController::paste(std::string& why) {
         sel_.start = sel_.insertion = at;
         sel_.end = at + clipboard_.length();
     }
+    if (!src->sparse && dest == onto) keep_choice(mine);
     why.clear();
     if (!left_out.empty()) {
         why = "Pasted " + std::to_string(fit) + " of the clipboard's " + std::to_string(lanes) +
@@ -345,7 +371,7 @@ bool EditController::paste(std::string& why) {
 }
 
 bool EditController::duplicate(std::string& why) {
-    if (many_picked()) return duplicate_picks(why);
+    if (picks_apart()) return duplicate_picks(why);
     Span e;
     Clipboard clip;
     if (!edit_range(e, "duplicated", why) || !copy_lanes(e, clip, "duplicated", why)) {
@@ -373,7 +399,7 @@ bool EditController::duplicate(std::string& why) {
 }
 
 bool EditController::can_repeat(std::string& why, std::string* track_out, Frames* length) const {
-    if (many_picked()) {
+    if (many_picked() && !linked_only()) {
         why = "Repeat works on one clip or a time range, not on several picked clips; nothing was "
               "repeated";
         return false;

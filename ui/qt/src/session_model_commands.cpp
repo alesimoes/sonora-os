@@ -61,7 +61,7 @@ void SessionModel::installCommands(CommandRegistry& local) {
 // A track command acts on the track given, or the selected one (the
 // router fills the target from the selection).
 int SessionModel::commandRow(const CommandContext& ctx) const {
-    return ctx.has_target() ? ctx.target : ctl_.selection().track;
+    return ctx.has_target() ? ctx.target : ctl_.lead_track();
 }
 
 void SessionModel::installEditStateCommands(CommandRegistry& local, const InstallSimple& simple) {

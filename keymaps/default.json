@@ -13,6 +13,7 @@
     "8": { "command": "track.toggle_arm", "target": 8 },
     "a": "track.arm_all",
     "ctrl+g": "group.new",
+    "ctrl+shift+g": { "command": "group.toggle_suspend", "origin": "sonora" },
     "ctrl+shift+pageup": { "command": "track.move_up", "origin": "sonora" },
     "ctrl+alt+shift+up": { "command": "track.move_up", "origin": "sonora" },
     "ctrl+shift+pagedown": { "command": "track.move_down", "origin": "sonora" },

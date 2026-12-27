@@ -3,6 +3,7 @@
 // The Edit window's gesture in progress.
 #pragma once
 
+#include <algorithm>
 #include <cstdint>
 #include <memory>
 #include <vector>
@@ -77,8 +78,23 @@ struct Drag {
     // A Loop drag: the whole repeats the drop would lay (0 lays none).
     int loops = 0;
     // A trim's playlist as the drop would leave it, neighbours overwritten;
-    // null when there is nothing to show beyond start and end.
-    std::shared_ptr<const model::Playlist> preview;
+    // none when there is nothing to show beyond start and end.
+    // One for each track the trim reaches (`linked`).
+    std::vector<std::shared_ptr<const model::Playlist>> previews;
+    const model::Playlist* preview_of(model::Id playlist) const {
+        for (const auto& p : previews) {
+            if (p->id == playlist) return p.get();
+        }
+        return nullptr;
+    }
+    // A trim or a fade: every clip it changes, `region` first and the ones its
+    // Edit group links after it (edit_group_link.cpp).
+    std::vector<model::Id> linked;
+    bool holds(model::Id id) const {
+        return id == region || std::find(linked.begin(), linked.end(), id) != linked.end();
+    }
+    // A Range or Crossfade drag: the tracks the drop will select.
+    std::vector<int> rows;
     // A Pencil stroke on `region`: the pointer positions so far, the preview,
     // and the region channel it draws (from 0; the lane it was pressed on).
     std::vector<PencilPosition> pencil;

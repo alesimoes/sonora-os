@@ -75,6 +75,7 @@ bool EditController::delete_track_rows(std::vector<int> rows, std::string& why) 
     sel_.region = kNoId;
     sel_.start = sel_.end = sel_.insertion;
     sel_.tracks = 1;
+    sel_.chosen.clear();
     sel_.picked.clear();
     sel_.track = n > 0 ? std::min(rows.front(), n - 1) : -1;
     return true;
@@ -110,7 +111,24 @@ bool EditController::move_track(int index, int delta, std::string& why) {
     std::vector<Id> order = track_order(*snapshot().edit);
     std::swap(order[static_cast<std::size_t>(index)], order[static_cast<std::size_t>(to)]);
     const bool selected = sel_.track == index;
+    // Several selected tracks (an Edit group's, say) are kept by who they are.
+    std::vector<Id> ids;
+    for (const int i : selected_tracks()) ids.push_back(track(i)->id);
+    std::vector<Id> chosen;
+    for (const int i : chosen_tracks()) chosen.push_back(track(i)->id);
     if (!submit(ReorderTracks{std::move(order)}, why)) return false;
+    if (ids.size() > 1) {
+        const auto rows_now = [this](const std::vector<Id>& of) {
+            std::vector<int> rows;
+            for (const Id id : of) rows.push_back(track_index(snapshot(), id));
+            std::sort(rows.begin(), rows.end());
+            return rows;
+        };
+        set_rows(rows_now(ids));
+        keep_choice(rows_now(chosen));
+        sel_.lead = to;
+        return true;
+    }
     if (selected) sel_.track = to;
     return true;
 }

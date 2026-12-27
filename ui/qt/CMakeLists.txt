@@ -88,7 +88,7 @@ target_link_libraries(sonora_ui_core PUBLIC sonora_base sonora_keymap sonora_mod
 
 sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_controller.h src/edit_controller.cpp src/edit_controller_detail.h
-  src/edit_gestures.cpp
+  src/edit_gestures.cpp src/edit_group_link.cpp src/edit_group_gestures.cpp
   src/edit_loop_handle.h src/edit_loop_handle.cpp
   src/view_tool_gestures.cpp
   src/edit_separate.cpp
@@ -800,6 +800,10 @@ add_test(NAME ui_multi_clip_edits COMMAND test_ui_multi_clip_edits)
 add_executable(test_ui_picked_track_edits tests/test_picked_track_edits.cpp)
 target_link_libraries(test_ui_picked_track_edits PRIVATE sonora_ui_session)
 add_test(NAME ui_picked_track_edits COMMAND test_ui_picked_track_edits)
+# An Edit group links edits on the timeline (ADR-0287 section 2).
+add_executable(test_ui_group_edit_link tests/test_group_edit_link.cpp)
+target_link_libraries(test_ui_group_edit_link PRIVATE sonora_ui_session)
+add_test(NAME ui_group_edit_link COMMAND test_ui_group_edit_link)
 # Shift-click extends, a drag past the edge scrolls, the Zoomer zooms.
 add_executable(test_ui_timeline_reach tests/test_timeline_reach.cpp)
 target_link_libraries(test_ui_timeline_reach PRIVATE sonora_ui_session)

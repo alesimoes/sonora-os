@@ -260,6 +260,7 @@ bool EditController::automation_paste(std::string& why) {
     if (!submit_lane_ops(std::move(ops), "Paste Automation", "pasted", why)) return false;
     sel_.start = sel_.insertion = at;
     sel_.end = at + length;
+    sel_.chosen.clear();
     sel_.tracks = std::clamp(static_cast<int>(auto_clips_.size()), 1, n - sel_.track);
     sel_.point = -1;
     follow_notice_.clear();
@@ -387,7 +388,7 @@ bool EditController::snapshot_automation(std::string& why) {
     }
     const AutomationParam p = lane_param(event_lane_);
     std::vector<EditAutomation> ops;
-    for (const int i : selected_tracks()) {
+    for (const int i : chosen_tracks()) {
         const TrackEdit* ti = track(i);
         if (ti == nullptr) continue;
         const TrackMix* m = snapshot().mix.find(ti->id);

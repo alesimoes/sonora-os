@@ -60,6 +60,34 @@ int delete_non_contiguous() {
     return 0;
 }
 
+// An Edit group links edits on the timeline, never a track command: a range on
+// one member covers both, and Delete takes the member it was made on.
+int commands_stay_off_linked_tracks() {
+    TrackMenuRig r(4, true);
+    EditController& c = r.session.controller();
+    std::string why;
+    CHECK(c.group_track_list({0, 1}, "Kit", model::kGroupEdit, -1, why));
+    c.select_range(1, 0, 48000);
+    CHECK((c.selected_tracks() == std::vector<int>{0, 1}));
+    CHECK(r.session.selectedTracks() == QList<int>({1}));
+    r.shell.invoke(QStringLiteral("track.toggle_mute"), -1);
+    CHECK(r.mix(1).mute && !r.mix(0).mute);
+    r.shell.invoke(QStringLiteral("track.hide"), -1);
+    CHECK(r.views.hiddenCount() == 1);
+    CHECK(r.views.showAllHeld());
+
+    const std::uint64_t keep = r.track_id(0), gone = r.track_id(1);
+    c.select_range(1, 0, 48000);
+    r.shell.invoke(QStringLiteral("track.delete"), -1);
+    CHECK(r.track_count() == 3 && r.track_id(0) == keep && r.track_id(1) != gone);
+    CHECK(c.undo(why) && r.track_count() == 4);
+    // Both picked by hand: both go.
+    r.select({0, 1});
+    r.shell.invoke(QStringLiteral("track.delete"), -1);
+    CHECK(r.track_count() == 2 && r.track_id(0) != keep);
+    return 0;
+}
+
 int mute_and_solo() {
     TrackMenuRig r(4, true);
     // Track 2 is muted, track 0 is not: mixed states.
@@ -150,7 +178,8 @@ int arm_and_bounce_from_the_menu() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
-    if (colour_and_duplicate() || delete_non_contiguous() || mute_and_solo() ||
+    if (colour_and_duplicate() || delete_non_contiguous() || commands_stay_off_linked_tracks() ||
+        mute_and_solo() ||
         hide_with_armed_track() || arm_and_bounce_from_the_menu()) {
         return 1;
     }

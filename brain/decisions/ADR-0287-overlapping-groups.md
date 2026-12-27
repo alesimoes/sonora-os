@@ -53,8 +53,14 @@ deduplicated, in session track order.
    - Mute, Solo: the leader's new state (a union; idempotent).
    - Arm: the engine arms the union of peers with the leader's state,
      skipping a peer that may not record (ADR-0041 §4 otherwise unchanged).
-   - Selection, Edit (stored, not yet honoured): the union of the linking
-     groups' members, one hop.
+   - Selection, Edit: the union of the linking groups' members, one hop.
+     Edit is honoured by the interface since 2026-12-27
+     (`ui.groups.edit_link`): a time selection on a member covers the audio
+     members, a selected clip selects the members' clips with the same start
+     and end, and each edit is one Compound of existing operations. A member
+     with no such clip is left alone and named in a held notice; a frozen
+     member refuses the whole edit. Nothing on the wire or in the file
+     changed.
 3. **Deterministic.** Peers are ordered by session position and the
    per-peer rule is order-free, so two replicas expanding one move build
    byte-identical Compounds.

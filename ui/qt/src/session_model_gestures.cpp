@@ -108,11 +108,13 @@ void SessionModel::release(qreal x, qreal y) {
     const bool moving = ctl_.drag().kind == Drag::Kind::Move;
     // A click on the gain line is a click under it (edit_clip_gain_drag.cpp).
     const bool line_click = ctl_.drag().kind == Drag::Kind::ClipGain && !ctl_.drag().moved;
+    // One member that cannot take the group's trim or fade refuses them all.
+    const bool linked = ctl_.drag().linked.size() > 1;
     const bool ok = ctl_.release(x, y, why);
     if (line_click && ctl_.selection().region == kNoId && !ctl_.selection().has_range()) {
         ctl_.set_mark(ctl_.selection().insertion);
     }
-    if ((crossfade || moded || moving) && !ok && !why.empty()) emit heldNotice(q(why));
+    if ((crossfade || moded || moving || linked) && !ok && !why.empty()) emit heldNotice(q(why));
     // A swipe's refusal, and the note that a join stayed a cut, are held with
     // the other track refusals; the gesture is over, so the status line would
     // be gone before it could be read.
@@ -176,7 +178,7 @@ void SessionModel::selectTrack(int index) {
 
 QList<int> SessionModel::selectedTracks() const {
     QList<int> out;
-    for (const int i : ctl_.selected_tracks()) out << i;
+    for (const int i : ctl_.chosen_tracks()) out << i;
     return out;
 }
 

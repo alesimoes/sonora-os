@@ -27,10 +27,11 @@ std::string midi_refusal(const TrackEdit& t) {
 }  // namespace
 
 bool EditController::fade_tracks(std::vector<int>& out, std::string& why) const {
-    // A selected region lies on one track whatever the range says.
+    // A selected region lies on its track, and its linked clips on theirs,
+    // whatever the range says.
     out.clear();
     if (sel_.region != kNoId) {
-        out.push_back(sel_.track);
+        out = selected_region_rows();
     } else {
         out = selected_tracks();
     }
@@ -161,6 +162,7 @@ bool EditController::collect_fade_targets(std::vector<TrackFadeTarget>& out,
             why = midi_refusal(*t);
             return false;
         }
+        if (several && refuses_frozen(index, "faded", why)) return false;
         const std::size_t before = out.size();
         std::string reason;
         if (!collect_track_fades(*t, several, out, reason)) {

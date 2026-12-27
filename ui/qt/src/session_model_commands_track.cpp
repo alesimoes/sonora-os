@@ -60,7 +60,7 @@ void SessionModel::installTrackMenuCommands(CommandRegistry& /*local*/, const In
     });
     // What a command on tracks acts on: the one rule (track_selection_targets.h).
     const auto rows_of = [this, row](const CommandContext& ctx) {
-        std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        std::vector<int> rows = targets_for(ctx, ctl_.chosen_tracks());
         if (rows.empty()) rows.push_back(row(ctx));
         return rows;
     };
@@ -161,8 +161,8 @@ void SessionModel::installNameCommands(CommandRegistry& /*local*/, const Install
         return ok;
     };
     simple("vca.new", [this, held](const CommandContext& ctx, Why& why) {
-        const auto& sel = ctl_.selection();
-        return held(ctl_.vca_new(sel.track, sel.tracks, ctx.argument, why), why);
+        const auto run = ctl_.chosen_run();
+        return held(ctl_.vca_new(run.first, run.count, ctx.argument, why), why);
     });
     simple("vca.delete", [this, held](const CommandContext& ctx, Why& why) {
         const auto& vcas = ctl_.snapshot().edit->vcas;
@@ -176,8 +176,8 @@ void SessionModel::installNameCommands(CommandRegistry& /*local*/, const Install
         return held(false, why);
     });
     simple("folder.new", [this, held](const CommandContext& ctx, Why& why) {
-        const auto& sel = ctl_.selection();
-        return held(ctl_.folder_new(sel.track, sel.tracks, ctx.argument, why), why);
+        const auto run = ctl_.chosen_run();
+        return held(ctl_.folder_new(run.first, run.count, ctx.argument, why), why);
     });
     simple("folder.dissolve", [this, row, held](const CommandContext& ctx, Why& why) {
         return held(ctl_.folder_dissolve(row(ctx), why), why);
@@ -220,7 +220,7 @@ void SessionModel::installNameCommands(CommandRegistry& /*local*/, const Install
         }
         // Every selected track, as Pro Tools' palette does; a track outside
         // the selection alone (track_selection_targets.h).
-        std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        std::vector<int> rows = targets_for(ctx, ctl_.chosen_tracks());
         if (rows.empty()) rows.push_back(i);
         return ctl_.set_tracks_colour(rows, colour, why);
     });

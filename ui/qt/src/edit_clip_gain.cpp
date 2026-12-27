@@ -33,6 +33,7 @@ float EditController::clip_line_db_at(const Region& r, Frames timeline_frame) {
 // Every picked clip at `db`, or `db` louder, as one undo step. A clip at the
 // limit stays there; with all of them there the command refuses.
 bool EditController::picks_clip_gain(float db, bool absolute, std::string& why) {
+    if (linked_only() && refuses_frozen_clips(live_picks(sel_), "changed", why)) return false;
     std::vector<Member> members;
     for (const Id id : live_picks(sel_)) {
         const TrackEdit* t = nullptr;

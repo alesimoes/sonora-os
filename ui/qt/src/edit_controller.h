@@ -304,9 +304,8 @@ public:
     bool picks_tool() const {
         return tool_ == Tool::Smart || (tool_ == Tool::Grab && grab_mode_ != GrabMode::Separation);
     }
-    void forget_object_picks() {
-        if (!picks_tool()) sel_.objects.clear();
-    }
+    // The clips an Edit group selected together stay so under any tool.
+    void forget_object_picks();
     // Steps the current tool's sub-mode; false with `why` for a tool that has none.
     bool next_tool_mode(std::string& why);
     // The current tool is Trim or Grab in a sub-mode other than the first.
@@ -342,7 +341,8 @@ public:
     // and the tracks a lane range covered but whose lanes are hidden, or a
     // paste had no track for. Shown held, not on the status line. Empty
     // once taken, and when nothing was left out.
-    std::string take_follow_notice() { return std::exchange(follow_notice_, std::string()); }
+    // The Edit group members an edit left alone are named here too.
+    std::string take_follow_notice();
 
     // --- selection ---
     const Selection& selection() const { return sel_; }
@@ -355,6 +355,20 @@ public:
     // The selected tracks, display indices ascending: the picked ones, or
     // the run from selection().track.
     std::vector<int> selected_tracks() const;
+    // The one track a command for a single track acts on: the one the
+    // operator selected on, when its Edit group spread the selection.
+    int lead_track() const;
+    // The tracks a track command (Delete, Duplicate, Mute...) acts on: those
+    // the operator selected, without the ones an Edit group added, which it
+    // links for edits on the timeline only.
+    std::vector<int> chosen_tracks() const;
+    // The same as a first row and a count, for what takes one run; tracks
+    // that are not one run give the first alone.
+    struct TrackRun {
+        int first = -1;
+        int count = 1;
+    };
+    TrackRun chosen_run() const;
     // Exactly `indices` selected (a group's members); false when none exist.
     bool select_tracks(std::vector<int> indices);
     // A drag of track names, as Pro Tools': `moved` (display indices) go
@@ -1100,6 +1114,9 @@ private:
                          std::string& why);
     // Clear on a range that is exactly one fade or crossfade removes it.
     bool clear_fade_at_selection(bool& done, std::string& why);
+    // The edit that removes the fade or crossfade on track `row` whose extent
+    // is exactly the selected range; nothing when there is none.
+    std::optional<model::Member> exact_fade(int row) const;
     // The Smart Tool's crossfade drag (edit_crossfade_drag.cpp), from a cut
     // between butted clips: the press, the move and the release that makes it.
     bool cut_zone(int row, const model::Region& r, double x, double x0, double x1) const;
@@ -1147,6 +1164,8 @@ private:
     // (edit_shuffle_ops.h). A grouped clip is refused: its group would not ripple.
     bool plan_shuffle_trim(const model::TrimRegion& op, std::vector<model::Member>& out, int& at,
                            std::string& why) const;
+    bool plan_shuffle_move(const model::MoveRegion& op, std::vector<model::Member>& out,
+                           std::string& why);
     bool submit_shuffle_move(const model::MoveRegion& op, std::string& why);
     // Trim / move through the mode: Shuffle ripples, the others send the one op.
     bool submit_trim(const model::TrimRegion& op, std::string& why);
@@ -1214,6 +1233,47 @@ private:
     bool press_carry(const Hit& h, const Selection& before, double x, double y, std::string& why);
     bool release_carry(const Drag& d, std::string& why);
     void begin_region_drag(const Hit& h, double x, double y, Drag::Kind kind, Drag::Mode mode);
+
+    // --- Edit groups (edit_group_link.cpp, ADR-0287 section 2) ---
+    // `rows` and the audio tracks their active Edit groups link, ascending.
+    std::vector<int> linked_rows(std::vector<int> rows) const;
+    // `region`, then the clip with its start and end on each linked track.
+    std::vector<model::Id> linked_regions(model::Id region) const;
+    // Those, each whole with its clip group or loop.
+    std::vector<model::Id> linked_unit(model::Id region) const;
+    // The picked clips are one clip and what its Edit group links to it.
+    bool linked_only(const Selection& s) const;
+    bool linked_only() const { return linked_only(sel_); }
+    // Several picks to edit one by one. Linked clips under Shuffle are not:
+    // they share one span, which ripples on each track as a range does.
+    bool picks_apart() const {
+        return many_picked() && !(mode_ == EditMode::Shuffle && linked_only());
+    }
+    // The tracks an edit of the selected region reaches.
+    std::vector<int> selected_region_rows() const;
+    // The selected region's linked clips join it; the selected tracks' do
+    // (`lead` the one selected on). Nothing changes without an Edit group.
+    void link_picks();
+    void link_rows(int lead);
+    // Exactly `rows` (ascending) selected, the time selection kept.
+    void set_rows(const std::vector<int>& rows);
+    // Of the tracks now selected the operator chose `rows` only.
+    void keep_choice(const std::vector<int>& rows);
+    // The members `op` leaves alone, and the hidden ones it edits, by name.
+    std::string link_note(const model::Operation& op) const;
+    // The gestures on linked clips (edit_group_gestures.cpp).
+    bool plan_linked_trims(const std::vector<model::Id>& ids, model::Edge edge, model::Frames to,
+                           std::vector<model::TrimRegion>& out) const;
+    void move_trim(double x);
+    bool release_trim(const Drag& d, std::string& why);
+    void move_fade(double x);
+    bool release_fade(const Drag& d, std::string& why);
+    bool shuffle_linked_move(const Drag& d, std::string& why);
+    bool press_linked_carry(const Hit& h, const Selection& before, double x, double y);
+    bool refuses_frozen_clips(const std::vector<model::Id>& ids, const char* nothing_was,
+                              std::string& why) const;
+    // The linked tracks with two clips that meet at `cut` too (edit_crossfade_drag.cpp).
+    std::vector<int> rows_with_cut(int row, model::Frames cut) const;
     void move_tool_mode(double x);
     bool release_tool_mode(const Drag& d, std::string& why);
     bool release_stretch(const Drag& d, std::string& why);
@@ -1233,7 +1293,8 @@ private:
     bool press_extend(const Selection& before, const Hit& h, double x);
     bool release_picks_drag(const Drag& d, std::string& why);
     bool transfer_picks(const Drag& d, int rows, std::string& why);
-    bool copy_picks(Clipboard& out, const char* nothing_was, std::string& why) const;
+    bool copy_picks(Clipboard& out, const char* nothing_was, std::string& why,
+                    bool whole_group = false) const;
     bool plan_clear_picks(std::vector<model::Member>& out, std::vector<std::string>& left,
                           const char* gesture, const char* nothing_was, std::string& why);
     bool delete_picks(const char* gesture, const char* nothing_was, std::string& why);
@@ -1287,6 +1348,7 @@ private:
     bool automation_follows_edit_ = true;
     bool drag_alt_ = false, drag_shift_ = false;   // set_drag_keys
     std::string follow_notice_;
+    std::string link_notice_;   // link_note of the last edit
     DipArgs dip_last_;
     Tool tool_ = Tool::Smart;
     TrimMode trim_mode_ = TrimMode::Standard;

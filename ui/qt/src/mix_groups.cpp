@@ -62,7 +62,7 @@ bool MixModel::groupSelected(const QString& name) {
     EditController& c = session_.controller();
     return session_.reportEdit(
         c.group_track_list(
-            c.selected_tracks(), name.toStdString(),
+            c.chosen_tracks(), name.toStdString(),
             model::kGroupVolume | model::kGroupMute | model::kGroupSolo | model::kGroupArm, -1, why),
         why);
 }

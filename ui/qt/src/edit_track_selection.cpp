@@ -41,7 +41,7 @@ bool EditController::select_tracks(std::vector<int> indices) {
 void EditController::click_track(int index, bool shift, bool ctrl) {
     if (track(index) == nullptr) return;
     if (ctrl) {
-        std::vector<int> now = selected_tracks();
+        std::vector<int> now = chosen_tracks();
         const auto it = std::find(now.begin(), now.end(), index);
         if (it != now.end()) {
             now.erase(it);
@@ -57,7 +57,7 @@ void EditController::click_track(int index, bool shift, bool ctrl) {
         return;
     }
     if (shift && sel_.track >= 0) {
-        const std::vector<int> now = selected_tracks();
+        const std::vector<int> now = chosen_tracks();
         const int from = std::min(index, now.empty() ? index : now.front());
         const int to = std::max(index, now.empty() ? index : now.back());
         std::vector<int> run;
@@ -132,10 +132,17 @@ bool EditController::select_next_track(int delta, std::string& why) {
         why = "the session has no tracks";
         return false;
     }
-    int next = sel_.track < 0 ? 0 : std::clamp(sel_.track + delta, 0, n - 1);
+    // Past the tracks an Edit group selects with this one, or it would never leave.
+    const int from = lead_track();
+    const std::vector<int> rows = selected_tracks();
+    const bool linked = rows.size() > 1 && rows == linked_rows({from});
+    const auto held = [&](int i) {
+        return linked && std::find(rows.begin(), rows.end(), i) != rows.end();
+    };
+    int next = from < 0 ? 0 : std::clamp(from + delta, 0, n - 1);
     // A hidden track is not on screen to land on (ADR-0106).
     const int step = delta < 0 ? -1 : 1;
-    while (next >= 0 && next < n && view_.row_hidden(next)) next += step;
+    while (next >= 0 && next < n && (view_.row_hidden(next) || held(next))) next += step;
     if (next < 0 || next >= n) {
         why = "no visible track that way";
         return false;
@@ -147,6 +154,7 @@ bool EditController::select_next_track(int delta, std::string& why) {
         sel_.start = sel_.insertion = was.start;
         sel_.end = was.end;
     }
+    link_rows(next);
     // Keep the selected lane on screen.
     const double y = view_.y_of_track(next);
     if (y < 0) set_scroll_y(ViewCause::Row, view_.scroll_y + y);

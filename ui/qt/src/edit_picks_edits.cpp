@@ -49,7 +49,8 @@ bool EditController::refuses_frozen(int row, const char* nothing_was, std::strin
     return true;
 }
 
-bool EditController::copy_picks(Clipboard& out, const char* nothing_was, std::string& why) const {
+bool EditController::copy_picks(Clipboard& out, const char* nothing_was, std::string& why,
+                                bool whole_group) const {
     const auto rows = by_row(snapshot(), live_picks(sel_));
     if (rows.empty()) {
         why = std::string("the picked clips are gone; nothing was ") + nothing_was;
@@ -65,9 +66,17 @@ bool EditController::copy_picks(Clipboard& out, const char* nothing_was, std::st
         }
     }
     const auto picked = [&ids](Id id) { return std::find(ids.begin(), ids.end(), id) != ids.end(); };
+    // An Edit group's clips keep a lane for every member, the ones with no
+    // such clip included: a paste on the group starts at its top track.
+    int top = rows.begin()->first, bottom = rows.rbegin()->first;
+    if (whole_group && linked_only()) {
+        const std::vector<int> members = linked_rows({sel_.track});
+        top = std::min(top, members.front());
+        bottom = std::max(bottom, members.back());
+    }
     Clipboard clip;
     clip.sparse = true;
-    for (int row = rows.begin()->first; row <= rows.rbegin()->first; ++row) {
+    for (int row = top; row <= bottom; ++row) {
         Clip lane;
         copy_range(snapshot(), *track(row), a, b, lane);
         keep_only(lane, picked);
@@ -105,11 +114,13 @@ bool EditController::delete_picks(const char* gesture, const char* nothing_was, 
         why = std::string("the picked clips are gone; nothing was ") + nothing_was;
         return false;
     }
-    const int top = rows.begin()->first;
+    const int top = rows.begin()->first, lead = sel_.track;
+    const bool linked = linked_only();
     if (!submit_compound(std::move(members), gesture, nothing_was, why)) return false;
     note_left_behind(gesture, left_all);
     sel_.insertion = earliest;
-    set_picks({}, kNoId, top);
+    set_picks({}, kNoId, linked ? lead : top);
+    if (linked) link_rows(lead);   // a paste comes back on the whole group
     return true;
 }
 

@@ -48,6 +48,30 @@ with Ctrl+Alt+1. Without it they do nothing and the status line says so.
   Group, Loop, Consolidate, Rename, Colour and Pitch.
 - The Scrubber is not in this build; F9 says so.
 
+## Edit groups
+
+A group of type **Edit** or **Edit/Mix** (Ctrl+G) links edits on the timeline.
+Work on one member and the others follow, as one undo step.
+
+- **A range or a click in time** on one member covers all of them: Separate,
+  Clear, Cut, Copy, Paste, Duplicate, Fades, Trim to the insertion point,
+  Insert Time and Delete Time act on every one.
+- **A clip** selected on one member selects the clips on the others that start
+  and end exactly with it. Move, Nudge, Trim, Fade, Clip Gain, Clear, Cut and
+  Duplicate change them together, in Shuffle and Spot too. A trim or a fade
+  stops where the first of them runs out of room.
+- A member whose clip starts or ends elsewhere is left alone, and a notice
+  names it. A hidden member is edited, and the notice says so. A frozen member
+  refuses the whole edit.
+- **To edit one member alone**, suspend the group: the dot in the Groups list,
+  or Ctrl+Shift+G on a selected member. Then select again: what is already lit
+  stays selected. The same key links the group again.
+- **Track commands do not follow an Edit group.** Delete, Duplicate, Mute, Hide,
+  Colour and the rest of the Track menu act on the tracks you selected yourself,
+  the ones whose names are lit. (Mute, Solo and Arm follow a Mix group.)
+- Loop, Consolidate, Stretch, clip gain points, sample edits, take lanes and
+  automation lanes still change one track at a time.
+
 ## Groups: Ctrl+Shift
 
 Hold **Ctrl+Shift** while you change a control on a grouped track and only

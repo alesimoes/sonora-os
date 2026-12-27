@@ -132,7 +132,7 @@ void SessionModel::setEventListOpen(bool on) {
 }
 
 QString SessionModel::eventListTitle() const {
-    const int t = ctl_.selection().track;
+    const int t = ctl_.lead_track();
     if (t < 0 || t >= static_cast<int>(ctl_.snapshot().edit->tracks.size())) {
         return QStringLiteral("No track selected");
     }
@@ -445,7 +445,7 @@ bool SessionModel::setRollText(bool pre, const QString& text) {
 }
 
 bool SessionModel::selectedTrackFrozen() const {
-    const int i = ctl_.selection().track;
+    const int i = ctl_.lead_track();
     const auto& tracks = ctl_.snapshot().edit->tracks;
     return i >= 0 && i < static_cast<int>(tracks.size()) &&
            model::frozen_playlist(*tracks[static_cast<std::size_t>(i)]) != nullptr;
@@ -458,7 +458,7 @@ bool SessionModel::rangeOnSelectedTrack() const {
 
 QVariantList SessionModel::selectedTrackInserts() const {
     QVariantList out;
-    const int i = ctl_.selection().track;
+    const int i = ctl_.lead_track();
     const model::Snapshot& s = ctl_.snapshot();
     if (i < 0 || i >= static_cast<int>(s.edit->tracks.size())) return out;
     const model::TrackEdit& t = *s.edit->tracks[static_cast<std::size_t>(i)];
@@ -489,7 +489,7 @@ bool SessionModel::renderInPlace(const QString& what, const QString& insert) {
         emit heldNotice(q(why));
         return false;
     };
-    const int i = ctl_.selection().track;
+    const int i = ctl_.lead_track();
     const auto& tracks = ctl_.snapshot().edit->tracks;
     if (i < 0 || i >= static_cast<int>(tracks.size())) return refuse("select a track first");
     if (!send_command_) return refuse("no engine to render with");

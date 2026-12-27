@@ -166,15 +166,15 @@ bool MixModel::vcaResult(bool ok, const std::string& why) {
 }
 
 bool MixModel::newVca(const QString& name) {
-    const Selection& s = session_.controller().selection();
+    const auto run = session_.controller().chosen_run();
     std::string why;
-    return vcaResult(session_.controller().vca_new(s.track, s.tracks, name.toStdString(), why), why);
+    return vcaResult(session_.controller().vca_new(run.first, run.count, name.toStdString(), why), why);
 }
 
 bool MixModel::assignVca(int vca) {
-    const Selection& s = session_.controller().selection();
+    const auto run = session_.controller().chosen_run();
     std::string why;
-    return vcaResult(session_.controller().vca_assign(vca, s.track, s.tracks, why), why);
+    return vcaResult(session_.controller().vca_assign(vca, run.first, run.count, why), why);
 }
 
 bool MixModel::removeVca(int vca) {
@@ -209,9 +209,9 @@ bool MixModel::toggleVcaMute(int vca) {
 }
 
 bool MixModel::newFolder(const QString& name) {
-    const Selection& s = session_.controller().selection();
+    const auto run = session_.controller().chosen_run();
     std::string why;
-    return vcaResult(session_.controller().folder_new(s.track, s.tracks, name.toStdString(), why),
+    return vcaResult(session_.controller().folder_new(run.first, run.count, name.toStdString(), why),
                      why);
 }
 
