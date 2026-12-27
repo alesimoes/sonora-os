@@ -12,7 +12,7 @@
 //
 // spec: {product, line, top, bottom, ink, finish, units, look, meter,
 //        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
-//        toggle, "S" selector, "D" dial), row, marks, enabledKey, enabledStep}], covered, curve}
+//        toggle, "S" selector, "D" dial), row, marks, enabledKey, enabledStep, band, column}], covered, curve}
 import QtQuick
 import Sonora
 
@@ -57,10 +57,16 @@ FacePanel {
         const marks = [[0.5], two, [0.25, 0.57, 0.84], [0.17, 0.43, 0.64, 0.86]][Math.max(0, Math.min(3, n - 1))]
         return height * marks[Math.max(0, Math.min(marks.length - 1, at))]
     }
-    function inRow(row) { return controls.filter(c => c.row === row) }
+    // A control pinned under a row-0 control (column) takes that one's place, not a slot of its row.
+    function pinned(c) { return c.column !== undefined && c.column >= 0 }
+    function inRow(row) { return controls.filter(c => c.row === row && !pinned(c)) }
     function slotX(row, index) {
         const n = Math.max(1, inRow(row).length)
         return fieldLeft + (index + 0.5) * (fieldRight - fieldLeft) / n
+    }
+    // A band's lettering: the colour its node has on a response graph. No band: the panel's ink.
+    function bandInk(c) {
+        return c.band !== undefined && c.band > 0 ? Theme["graphBand" + ((c.band - 1) % 8)] : rack.ink
     }
     // Where a dial's name sits: under the lowest of its radial words, never closer than a plain knob's.
     function dialLabelY(marks, spread) {
@@ -145,7 +151,8 @@ FacePanel {
                                          rack.face.now(modelData.enabledKey).step === modelData.enabledStep
             enabled: live
             opacity: live ? 1 : 0.5
-            x: rack.slotX(modelData.row, place)
+            readonly property color lettering: rack.bandInk(modelData)
+            x: rack.pinned(modelData) ? rack.slotX(0, modelData.column) : rack.slotX(modelData.row, place)
             y: rack.rowY(modelData.row)
             Loader {
                 sourceComponent: slot.modelData.kind === "T" ? toggle : slot.modelData.kind === "S" ? selector
@@ -167,8 +174,9 @@ FacePanel {
                     Text {
                         x: -width / 2
                         y: (slot.big ? rack.bigSize / 2 + 14 : rack.smallSize / 2 + 3)
+                        objectName: "faceLabel_" + slot.modelData.key
                         text: slot.modelData.label
-                        color: rack.ink
+                        color: slot.lettering
                         font { family: Theme.fontFamily; pixelSize: slot.big ? 10 : 9; letterSpacing: 1.2
                                weight: slot.big ? Font.Bold : Font.DemiBold }
                     }
@@ -180,7 +188,7 @@ FacePanel {
                     face: rack.face; param: slot.modelData.key
                     x: -width / 2; y: -height / 2
                     mini: true
-                    downLabel: slot.modelData.label; ink: rack.ink; labelPx: 9
+                    downLabel: slot.modelData.label; ink: slot.lettering; labelPx: 9
                 }
             }
             Component {
@@ -214,7 +222,7 @@ FacePanel {
                     Text {
                         x: -width / 2; y: 24
                         text: slot.modelData.label
-                        color: rack.ink
+                        color: slot.lettering
                         font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.2; weight: Font.DemiBold }
                     }
                 }

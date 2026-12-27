@@ -19,6 +19,10 @@ namespace {
 
 using namespace rackparts;
 
+// The equalizer's bands as its response graph numbers them: the order the
+// processor's parameter table first names each (plugins/native/eq/src/eq.cpp).
+constexpr int kEqHpf = 1, kEqLpf = 2, kEqLow = 3, kEqHigh = 4, kEqBell1 = 5;
+
 std::vector<FaceRack> core_racks() {
     return {
         // A bus compressor: charcoal panel, a meter, a row of stepped-looking knobs.
@@ -34,18 +38,26 @@ std::vector<FaceRack> core_racks() {
         // columns with their slope switches, output and mode in the Q row's ends.
         {"eq", "AS EQ", "AS EQ", "PARAMETRIC EQUALIZER", 0xff2f3a48, 0xff232c38, 0xffe6e8ea, "paint", 4,
          "pointer", false,
-         {big("hpf_freq", "HIGH-PASS"), big("low_shelf_gain", "LOW", gain24()), big("bell1_gain", "BELL 1", gain24()),
-          big("bell2_gain", "BELL 2", gain24()), big("bell3_gain", "BELL 3", gain24()), big("bell4_gain", "BELL 4", gain24()),
-          big("high_shelf_gain", "HIGH", gain24()), big("lpf_freq", "LOW-PASS"),
-          select("hpf_slope", "dB / OCT", slopes()), small("low_shelf_freq", "FREQ"), small("bell1_freq", "FREQ"),
-          small("bell2_freq", "FREQ"), small("bell3_freq", "FREQ"), small("bell4_freq", "FREQ"),
-          small("high_shelf_freq", "FREQ"), select("lpf_slope", "dB / OCT", slopes()),
-          small("output", "OUTPUT", 2), small("low_shelf_q", "Q", 2), small("bell1_q", "Q", 2), small("bell2_q", "Q", 2),
-          small("bell3_q", "Q", 2), small("bell4_q", "Q", 2), small("high_shelf_q", "Q", 2),
+         // Every control of a band is lettered in the colour of that band's node on
+         // the response graph (kEq*: the node numbers, the order the processor lists
+         // its bands in), so a column and its point on the curve read as one.
+         {banded(kEqHpf, big("hpf_freq", "HIGH-PASS")), banded(kEqLow, big("low_shelf_gain", "LOW", gain24())),
+          banded(kEqBell1, big("bell1_gain", "BELL 1", gain24())), banded(kEqBell1 + 1, big("bell2_gain", "BELL 2", gain24())),
+          banded(kEqBell1 + 2, big("bell3_gain", "BELL 3", gain24())), banded(kEqBell1 + 3, big("bell4_gain", "BELL 4", gain24())),
+          banded(kEqHigh, big("high_shelf_gain", "HIGH", gain24())), banded(kEqLpf, big("lpf_freq", "LOW-PASS")),
+          banded(kEqHpf, select("hpf_slope", "dB / OCT", slopes())), banded(kEqLow, small("low_shelf_freq", "FREQ")),
+          banded(kEqBell1, small("bell1_freq", "FREQ")), banded(kEqBell1 + 1, small("bell2_freq", "FREQ")),
+          banded(kEqBell1 + 2, small("bell3_freq", "FREQ")), banded(kEqBell1 + 3, small("bell4_freq", "FREQ")),
+          banded(kEqHigh, small("high_shelf_freq", "FREQ")), banded(kEqLpf, select("lpf_slope", "dB / OCT", slopes())),
+          small("output", "OUTPUT", 2), banded(kEqLow, small("low_shelf_q", "Q", 2)),
+          banded(kEqBell1, small("bell1_q", "Q", 2)), banded(kEqBell1 + 1, small("bell2_q", "Q", 2)),
+          banded(kEqBell1 + 2, small("bell3_q", "Q", 2)), banded(kEqBell1 + 3, small("bell4_q", "Q", 2)),
+          banded(kEqHigh, small("high_shelf_q", "Q", 2)),
           select("mode", "MODE", {"ZERO LAT", "ANALOG"}, 2),
-          toggle("hpf_on", "IN", 3), toggle("low_shelf_on", "IN", 3), toggle("bell1_on", "IN", 3),
-          toggle("bell2_on", "IN", 3), toggle("bell3_on", "IN", 3), toggle("bell4_on", "IN", 3),
-          toggle("high_shelf_on", "IN", 3), toggle("lpf_on", "IN", 3)}},
+          banded(kEqHpf, toggle("hpf_on", "IN", 3)), banded(kEqLow, toggle("low_shelf_on", "IN", 3)),
+          banded(kEqBell1, toggle("bell1_on", "IN", 3)), banded(kEqBell1 + 1, toggle("bell2_on", "IN", 3)),
+          banded(kEqBell1 + 2, toggle("bell3_on", "IN", 3)), banded(kEqBell1 + 3, toggle("bell4_on", "IN", 3)),
+          banded(kEqHigh, toggle("high_shelf_on", "IN", 3)), banded(kEqLpf, toggle("lpf_on", "IN", 3))}},
         // A plate: a pale cream panel, big decay, the colour of the tail below.
         {"reverb", "AS Reverb", "AS Reverb", "PLATE & CHAMBER", 0xffd9d3c2, 0xffc7c0ad, 0xff2a2c2e, "grain", 3,
          "fluted", false,

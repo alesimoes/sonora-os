@@ -114,6 +114,25 @@ std::vector<GraphBand> graph_bands(const api::PluginInfo& plugin, const std::str
     return bands;
 }
 
+std::string band_tag(const std::string& name, int number) {
+    std::string tag;
+    bool word_start = true;
+    for (const char raw : name) {
+        const unsigned char c = static_cast<unsigned char>(raw);
+        if (std::isdigit(c)) {
+            tag.push_back(raw);
+            word_start = true;
+        } else if (std::isalpha(c)) {
+            if (word_start) tag.push_back(static_cast<char>(std::toupper(c)));
+            word_start = false;
+        } else {
+            word_start = true;
+        }
+    }
+    if (tag.size() > 3) tag.resize(3);
+    return tag.empty() ? std::to_string(number) : tag;
+}
+
 bool band_bypassed(const GraphBand& band, float on_value, float bypass_value) {
     if (band.from_wire) return !band.active;
     if (band.on != nullptr && on_value <= midpoint(*band.on)) return true;

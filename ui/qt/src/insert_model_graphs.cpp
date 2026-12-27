@@ -105,6 +105,7 @@ void InsertModel::refreshGraphs() {
             QVariantMap n;
             n.insert(QStringLiteral("number"), b.number);
             n.insert(QStringLiteral("name"), q(b.name));
+            n.insert(QStringLiteral("label"), q(band_tag(b.name, b.number)));
             n.insert(QStringLiteral("freq"), static_cast<qreal>(ctl_.value(panel_insert_, *b.freq)));
             n.insert(QStringLiteral("fMin"), static_cast<qreal>(b.freq->min));
             n.insert(QStringLiteral("fMax"), static_cast<qreal>(b.freq->max));

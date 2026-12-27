@@ -19,6 +19,8 @@
 #include <fstream>
 #include <set>
 #include <sstream>
+#include <string>
+#include <utility>
 
 #include "clarity_rig.h"
 #include "faceplate_words.h"
@@ -97,6 +99,58 @@ std::string slurp_sources(const std::string& native) {
 // puts under the hand is a parameter id in that processor's own source: a
 // table that drifted from the processor would fall back to the generic panel
 // for ever, silently.
+// A band's controls are one colour and one column, and no two controls of the
+// mastering console carry the same name (it had two knobs called FREQ).
+int bands_named() {
+    const FaceRack* eq = nullptr;
+    const FaceRack* master = nullptr;
+    for (const FaceRack& r : face_racks()) {
+        if (std::string(r.native) == "eq") eq = &r;
+        if (std::string(r.native) == "mastering") master = &r;
+    }
+    CHECK(eq != nullptr && master != nullptr);
+    const auto find = [](const FaceRack& r, const std::string& key) -> const FaceControl* {
+        for (const FaceControl& c : r.controls)
+            if (key == c.key) return &c;
+        return nullptr;
+    };
+    // The equalizer: the node numbers of its response graph, band by band.
+    const std::pair<const char*, int> eq_bands[] = {{"hpf", 1},   {"lpf", 2},   {"low_shelf", 3}, {"high_shelf", 4},
+                                                    {"bell1", 5}, {"bell2", 6}, {"bell3", 7},     {"bell4", 8}};
+    for (const auto& [prefix, band] : eq_bands) {
+        int found = 0;
+        for (const FaceControl& c : eq->controls) {
+            if (std::string(c.key).rfind(std::string(prefix) + "_", 0) != 0) continue;
+            CHECK(c.band == band);
+            ++found;
+        }
+        CHECK(found >= 3);
+    }
+    CHECK(find(*eq, "output")->band == 0 && find(*eq, "mode")->band == 0);
+    // The mastering console: four tone bands, each mid's frequency under its gain.
+    const char* gains[] = {"low_gain", "lowmid_gain", "highmid_gain", "high_gain"};
+    for (int i = 0; i < 4; ++i) {
+        CHECK(find(*master, gains[i]) != nullptr && find(*master, gains[i])->band == i + 1);
+        CHECK(std::string(master->controls[static_cast<std::size_t>(i)].key) == gains[i]);
+    }
+    const FaceControl* lm = find(*master, "lowmid_freq");
+    const FaceControl* hm = find(*master, "highmid_freq");
+    CHECK(lm != nullptr && lm->band == 2 && lm->column == 1 && hm != nullptr && hm->band == 3 && hm->column == 2);
+    std::set<std::string> labels;
+    int row0 = 0;
+    for (const FaceControl& c : master->controls) {
+        CHECK(labels.insert(c.label).second);
+        if (c.row == 0) ++row0;
+    }
+    // A pinned control stands under a row-0 control that exists, in a row of pinned ones only.
+    for (const FaceControl& c : master->controls) {
+        if (c.column < 0) continue;
+        CHECK(c.column < row0 && c.row == 1);
+    }
+    for (const FaceControl& c : master->controls) CHECK(c.row != 1 || c.column >= 0);
+    return 0;
+}
+
 int racks() {
     CHECK(face_racks().size() == 32);
     std::set<std::string> products;
@@ -618,7 +672,7 @@ int tape_panel() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
-    if (choosing() || racks()) return 1;
+    if (choosing() || racks() || bands_named()) return 1;
     std::printf("  choosing: ok\n");
     if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel() ||
         finisher_master_panel())
