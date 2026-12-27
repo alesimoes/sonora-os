@@ -29,12 +29,18 @@ Config dynamic_bell(float range, float threshold, float attack, float release) {
             {"bell2_threshold", threshold}, {"bell2_attack", attack}, {"bell2_release", release}};
 }
 
-Chans rendered(Suite& s, const Config& c, const Chans& in, std::uint32_t block = 128) {
+// common/model/src/audition_params.cpp keeps Listen out of the session file by
+// VST3 ParamID, which is these indices plus one.
+static_assert(eq::band_ext(0, eq::kBandListen) == 39 && eq::band_ext(5, eq::kBandListen) == 74 &&
+              eq::kHpfListen == 76 && eq::kLpfListen == 78);
+
+Chans rendered(Suite& s, const Config& c, const Chans& in, std::uint32_t block = 128, bool offline = false) {
     auto p = s.make();
     measure::apply(*p, c);
     p->prepare(kFs, block, 2);
     measure::RenderOptions opt;
     opt.block = block;
+    opt.transport.offline = offline;
     return measure::render(*p, in, {}, opt);
 }
 
@@ -193,6 +199,23 @@ void listen(Suite& s) {
     s.check_le("listen, high-pass at 100 Hz: 2 kHz", gain_at(hpf, 2000.0), -40.0, "dB");
 }
 
+// A Listen left on is not in a bounce: sample for sample what the same EQ
+// plays with it off, a dynamic band included, whose region runs either way.
+void listen_not_printed(Suite& s) {
+    const Chans in = measure::sine(kFs, 900.0, -12.0, 0.5);
+    const Config off = {{"mode", 0.0f},        {"hpf_on", 1.0f},          {"bell1_gain", 6.0f}, {"bell2_freq", 1000.0f},
+                        {"bell2_range", -9.0f}, {"bell2_threshold", -30.0f}};
+    Config on = off;
+    for (const char* id : {"hpf_listen", "lpf_listen", "low_shelf_listen", "high_shelf_listen", "bell1_listen",
+                           "bell2_listen", "bell3_listen", "bell4_listen"}) {
+        on.push_back({id, 1.0f});
+    }
+    s.check_le("listen, offline: difference from Listen off",
+               worst_difference(rendered(s, on, in, 128, true), rendered(s, off, in, 128, true)), 0.0, "");
+    const double live = worst_difference(rendered(s, on, in), rendered(s, off, in));
+    s.check("listen, live: difference from Listen off", live, 0.01, live >= 0.01, "");
+}
+
 }  // namespace
 
 void eq_bands(Suite& s) {
@@ -202,6 +225,7 @@ void eq_bands(Suite& s) {
     dynamic_times(s);
     dynamic_block_size(s);
     listen(s);
+    listen_not_printed(s);
 
     // Everything new at once: the common checks run on the golden, static curve.
     const Config moving = {{"mode", 1.0f},         {"bell1_freq", 100.0f},

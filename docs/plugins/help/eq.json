@@ -336,7 +336,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only the part of the incoming sound the band works on.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "high_shelf_type",
@@ -392,7 +392,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only the part of the incoming sound the band works on.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "bell1_type",
@@ -448,7 +448,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only the part of the incoming sound the band works on.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "bell2_type",
@@ -504,7 +504,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only the part of the incoming sound the band works on.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "bell3_type",
@@ -560,7 +560,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only the part of the incoming sound the band works on.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "bell4_type",
@@ -616,7 +616,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only the part of the incoming sound the band works on.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "hpf_place",
@@ -632,7 +632,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only what lies below the filter's frequency: what it takes out.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     },
     {
       "key": "lpf_place",
@@ -648,7 +648,7 @@
       "range": "off, on",
       "default": "off",
       "what": "Plays only what lies above the filter's frequency: what it takes out.",
-      "tips": "Turn it off before a bounce."
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     }
   ],
   "technical": [
@@ -678,7 +678,7 @@
     },
     {
       "topic": "Listen",
-      "text": "Plays the band's region of the incoming sound, before the EQ, through the output gain: what the band works on, and for the filters what they take out. It is part of the plug-in's sound, so it is in a bounce as well."
+      "text": "Plays the band's region of the incoming sound, before the EQ, through the output gain: what the band works on, and for the filters what they take out. It is for the ears only: a bounce plays the EQ as if it were off, and it is not saved with the session."
     },
     {
       "topic": "The graph",

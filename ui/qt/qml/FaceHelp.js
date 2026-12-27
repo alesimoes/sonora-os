@@ -77,7 +77,7 @@ const bandWords = {
     _threshold: "The level of the band's own region above which its gain starts to move.",
     _attack: "How fast the band moves when its region gets louder than the threshold.",
     _release: "How fast the band goes back to its set gain.",
-    _listen: "Plays only the part of the incoming sound this band works on. Turn it off again: it is in the bounce too."
+    _listen: "Plays only the part of the incoming sound this band works on. It is never in a bounce and is not saved with the session."
 };
 
 function help(key, plugin) {

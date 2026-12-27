@@ -13,7 +13,7 @@ listed what a current parametric EQ has and ours lacked).
 - Section 3: a dynamic band adds an offset to its gain, at most Range, 1 dB for
   every dB its own region is over Threshold.
 - Section 4: Listen plays the band's region of the EQ's input, the signal the
-  detector hears.
+  detector hears. It is never in a bounce and never saved.
 - Section 5: the panel gets a second unit that shows one band at a time.
 - Section 6: figures were not measured when this was written; the bars are in
   `plugins/native/eq/quality.json` and the suite holds them.
@@ -64,10 +64,15 @@ band-pass (cheaper, but its curve is not the band's at every gain).
 
 It takes the input, so a sweep finds a problem without boosting it first, and what
 is heard is what the detector reacts to. For the filters it is what they take out.
-Several listened bands add up. It is part of the plug-in's sound, as the solo of
-AS Multiband is, so it is saved and it is in a bounce: the panel says so whichever
-band is picked, and the fix for all plug-ins at once would be a monitor-only state
-in the host, out of scope here.
+Several listened bands add up, and the panel says so whichever band is picked.
+
+Listen is never printed. While the host writes to a file (`Transport::offline`,
+ADR-0389 section 6: an offline bounce, or a real-time one while it records) its
+weight is 0, so the output is the one with Listen off, sample for sample. It is
+not saved either: the value lives in the document, so every window shows it, but
+the session file, the autosave and a template leave it out
+(`common/model/audition_params.h`), and a session opens with it off. A host other
+than ours does not say it is writing to a file, and there Listen is heard.
 
 ## 5. The panel
 

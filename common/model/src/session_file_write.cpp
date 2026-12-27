@@ -1,5 +1,7 @@
 #include "session_file_internal.h"
 
+#include "sonora/model/audition_params.h"
+
 namespace sonora::model::sfio {
 
 // --- writing ----------------------------------------------------------------
@@ -139,6 +141,7 @@ Value insert_value(const Insert& in, const InsertMix& m) {
     v.set("bypass", Value::boolean(m.bypass));
     Value& params = v.set("params", Value::array());
     for (const ParamValue& pv : m.params) {
+        if (is_audition_param(in.plugin, pv.key)) continue;
         Value& e = params.push(Value::object());
         e.set("key", Value::string(pv.key));
         e.set("value", Value::number_float(pv.value));

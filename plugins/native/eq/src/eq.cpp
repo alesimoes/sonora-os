@@ -174,6 +174,9 @@ private:
         ParamSmoother& s = smoother(listen_index(g));
         listen_from_[g] = s.current();
         listen_to_[g] = jump ? listen_from_[g] : s.advance(m);
+        // Written to a file, not played to somebody: a Listen left on is not
+        // printed.
+        if (transport().offline) listen_from_[g] = listen_to_[g] = 0.0;
         return listen_from_[g] > 0.0 || listen_to_[g] > 0.0;
     }
 

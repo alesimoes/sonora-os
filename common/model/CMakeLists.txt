@@ -27,6 +27,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_group.cpp
   src/apply_midi.cpp
   src/arrangement.cpp
+  src/audition_params.cpp
   src/automation_dip.cpp
   src/automation_migrate_36.cpp
   src/range_shift.cpp
@@ -212,6 +213,10 @@ add_executable(test_model_key_follow_vst3 tests/test_key_follow_vst3.cpp)
 target_include_directories(test_model_key_follow_vst3 PRIVATE src)
 target_link_libraries(test_model_key_follow_vst3 PRIVATE sonora_model_audited)
 add_test(NAME model_session_key_vst3 COMMAND test_model_key_follow_vst3)
+# What a plug-in plays only for whoever listens is not saved (ADR-0396).
+add_executable(test_model_audition_params tests/test_audition_params.cpp)
+target_link_libraries(test_model_audition_params PRIVATE sonora_model_audited)
+add_test(NAME model_audition_params COMMAND test_model_audition_params)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)
