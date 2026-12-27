@@ -245,6 +245,8 @@ Column {
             // The LFO's phase is the dot of the shape graph, not a bar; the
             // gain reduction of a transfer curve is its bar.
             visible: telemetry.anyValid && telemetry.groupedIds.indexOf(modelData.id) < 0
+                     // The trim panel says in words what these two mean.
+                     && modelData.id !== "ref_low" && modelData.id !== "ref_high"
                      && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                      && !(telemetry.graphKind === "shape" && modelData.id === "phase")
             height: visible ? implicitHeight : 0

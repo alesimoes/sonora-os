@@ -17,8 +17,15 @@
 
 #include "sonora/rt.h"
 #include "sonora/tonaltrim/match_geometry.h"
+#include "sonora/tonaltrim/match_target.h"
 
 namespace sonora::tonaltrim {
+
+// What a target covers of the band (match_target.h, MatchTarget::cover_*).
+struct MatchTargetCover {
+    std::uint32_t first = 0, last = 0;
+    double low_hz = 0.0, high_hz = 0.0;
+};
 
 class MatchTargetSlot {
 public:
@@ -28,8 +35,9 @@ public:
     // a recording picked by mistake is never slurped into memory.
     static constexpr std::size_t kMaxFileBytes = 2 * 1024 * 1024;
 
-    // Control thread, once, before any load: the grid the files are resampled to.
-    void set_grid(const std::vector<double>& grid_hz);
+    // Control thread, before any load: the grid the files are resampled to.
+    // Another one later (a change of role) resamples what is loaded.
+    void set_grid(const std::vector<double>& grid_hz, const MatchGridSpec& spec = kGuitarMatchGrid);
 
     // Control threads. An empty path clears the target (no target: 0 dB).
     bool load(const std::string& path, std::string& error);
@@ -43,16 +51,23 @@ public:
     std::uint32_t generation() const noexcept SONORA_RT { return seq_.load(std::memory_order_acquire) >> 1; }
     // Audio thread. True with the first `count` values copied; `present` says
     // whether a target is set. False when a load was publishing right then.
-    bool read(double* db, double* weight, std::uint32_t count, bool& present) const noexcept SONORA_RT;
+    bool read(double* db, double* weight, std::uint32_t count, bool& present,
+              MatchTargetCover* cover = nullptr) const noexcept SONORA_RT;
 
 private:
-    void publish(const double* db, const double* weight, bool present) noexcept;
+    // The points on the grid, checked. False leaves everything as it was.
+    bool resample(const MatchPoints& points, MatchTarget& out, std::string& error) const;
+    void publish(const MatchTarget* target) noexcept;  // null: none
 
     mutable std::mutex mutex_;  // control threads only
     std::string path_;
     std::vector<double> grid_hz_;
+    MatchGridSpec spec_ = kGuitarMatchGrid;
+    MatchPoints points_;  // what is loaded, as its file had it; empty: nothing
     std::atomic<std::uint32_t> seq_{0};
     std::atomic<bool> present_{false};
+    std::atomic<std::uint32_t> cover_first_{0}, cover_last_{0};
+    std::atomic<double> cover_low_hz_{0.0}, cover_high_hz_{0.0};
     std::array<std::atomic<double>, kMatchMaxGridPoints> db_{};
     std::array<std::atomic<double>, kMatchMaxGridPoints> weight_{};
 };

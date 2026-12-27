@@ -151,7 +151,7 @@ sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_graphs.h src/insert_graphs.cpp
   src/send_controller.h src/send_controller.cpp
   # Here, not in the mixer: sonora_ui_finishertips needs it too.
-  src/trim_text.h src/trim_text.cpp
+  src/trim_text.h src/trim_text.cpp src/trim_role.h src/trim_role.cpp
 )
 target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core)
 

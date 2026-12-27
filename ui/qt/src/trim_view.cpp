@@ -10,6 +10,7 @@
 
 #include "sonora/api/plugin_band_layout.h"
 #include "sonora/api/plugin_trim_layout.h"
+#include "trim_role.h"
 
 namespace sonora::ui {
 
@@ -67,6 +68,34 @@ QVariantList floats(const std::vector<float>* v, std::size_t bars) {
         out << static_cast<double>(std::isfinite(y) ? y : 0.0f);
     }
     return out;
+}
+
+// The step a choice reads now, 0 for one it cannot tell.
+int step_of(const api::PluginParam& p, const TrimValueOf& value_of) {
+    if (!value_of || p.labels.size() < 2) return 0;
+    const double span = static_cast<double>(p.max) - static_cast<double>(p.min);
+    const double step = span > 0.0 ? span / static_cast<double>(p.labels.size() - 1) : 1.0;
+    return static_cast<int>((static_cast<double>(value_of(p)) - static_cast<double>(p.min)) / step + 0.5);
+}
+
+// What the track is, for a plug-in with a choice called "role": the one in
+// force, and the one the track's name suggests while none is.
+QVariantMap role_view(const api::PluginInfo& p, const TrimInputs& in) {
+    QVariantMap v;
+    const api::PluginParam* role = find_param(p, "role");
+    const bool usable = role != nullptr && role->labels.size() > 1;
+    v.insert(k("visible"), usable);
+    if (!usable) return v;
+    const int step = step_of(*role, in.value_of);
+    QStringList labels;
+    for (const std::string& each : role->labels) labels << q(each);
+    const int suggested = step == 0 ? trim_role_for(in.track_name, role->labels) : -1;
+    v.insert(k("key"), q(role->key));
+    v.insert(k("step"), step);
+    v.insert(k("labels"), labels);
+    v.insert(k("suggested"), suggested);
+    v.insert(k("suggestedName"), suggested > 0 ? labels[suggested] : QString());
+    return v;
 }
 
 // Sat above this share of the bands lights the lamp at once; the warning
@@ -161,6 +190,17 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     warning.insert(k("on"), held >= kTrimWarnBands);
     warning.insert(k("text"), held >= kTrimWarnBands ? q(trim_warning_text(held, bars, can_raise)) : QString());
     out.insert(k("warning"), warning);
+
+    out.insert(k("role"), role_view(p, in));
+    const api::PluginParam* match = find_param(p, "match");
+    out.insert(k("levelMatched"), match != nullptr && in.value_of && in.value_of(*match) > 0.5f);
+
+    // Not a passing state: the text stands as long as the reference does.
+    const QVariantMap low = meter_of(find_meter(p, "ref_low"), in.frame);
+    const QVariantMap high = meter_of(find_meter(p, "ref_high"), in.frame);
+    const bool told = low.value(k("valid")).toBool() && high.value(k("valid")).toBool();
+    out.insert(k("coverText"),
+               told ? q(trim_cover_text(low.value(k("value")).toDouble(), high.value(k("value")).toDouble())) : QString());
 
     QVariantMap file;
     file.insert(k("visible"), in.file != nullptr);

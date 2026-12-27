@@ -15,6 +15,13 @@ std::string fixed1(double v) {
     return buf;
 }
 
+std::string hz_text(double hz) {
+    char buf[32];
+    if (hz >= 1000.0) std::snprintf(buf, sizeof buf, "%.1f kHz", hz / 1000.0);
+    else std::snprintf(buf, sizeof buf, "%.0f Hz", hz);
+    return buf;
+}
+
 }  // namespace
 
 void TrimSatHistory::push(const std::vector<float>& applied, double range_db) {
@@ -82,6 +89,15 @@ std::string trim_rms_text(double db) { return "trim " + fixed1(std::fabs(db)) + 
 std::string trim_ab_text(double db) {
     if (!(std::fabs(db) >= 0.05)) return std::string();
     return "A/B " + trim_db_text(db);
+}
+
+std::string trim_cover_text(double low_hz, double high_hz) {
+    if (!(high_hz > 0.0)) return std::string();
+    if (!(high_hz > low_hz))
+        return "Wrong band: this reference shares less than an octave with the band being matched. Match stays flat. "
+               "Choose another reference or another role";
+    return "This reference covers only " + hz_text(low_hz) + " to " + hz_text(high_hz) +
+           " of the band. Match works there and leaves the rest alone";
 }
 
 }  // namespace sonora::ui

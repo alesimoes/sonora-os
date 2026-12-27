@@ -11,6 +11,7 @@
 #include "sonora/audio_file_reader.h"
 #include "sonora/native/tonaltrim.h"
 #include "sonora/tonaltrim/match_engine.h"
+#include "sonora/tonaltrim/match_roles.h"
 
 namespace sonora::native {
 
@@ -32,6 +33,7 @@ constexpr std::int64_t kFade = 1024;
 // The engine's background job advances once per convolver block; none lasts
 // this many blocks.
 constexpr std::uint32_t kMaxFlushBlocks = 8192;
+constexpr double kEdgeGap = 0.0036;  // half a point of a 1/96 octave grid
 
 // The state path is untrusted (the same floor as the cabinet's reader,
 // cab_file.cpp): bounded, no NUL, no URL, no "..", and a regular file that is
@@ -60,11 +62,53 @@ bool path_is_acceptable(const std::string& path, std::string& error) {
     return true;
 }
 
+// The recording is measured twice: on the guitar grid, whose points are the
+// ones this reader always gave, and over the whole audible band for the roles
+// that reach further (match_roles.h).
+struct Listeners {
+    tonaltrim::MatchEngine band, wide;
+};
+
 // Feeds `count` mono frames to the engine; its output is not wanted.
 void feed(tonaltrim::MatchEngine& engine, const float* mono, float* scratch, std::uint32_t count) {
     const float* in[1] = {mono};
     float* out[1] = {scratch};
     engine.process(in, out, count);
+}
+
+void feed(Listeners& l, const float* mono, float* scratch, std::uint32_t count) {
+    feed(l.band, mono, scratch, count);
+    feed(l.wide, mono, scratch, count);
+}
+
+// The band's points as they are, and beyond its edges the wide measurement at
+// the band's level: the mean difference over what both have.
+void join(const Listeners& l, std::vector<double>& hz, std::vector<double>& db) {
+    const auto &bh = l.band.grid_hz(), &bd = l.band.measured_db(), &wh = l.wide.grid_hz(), &wd = l.wide.measured_db();
+    double sum = 0.0;
+    std::size_t common = 0, at = 0;
+    for (std::size_t i = 0; i < wh.size(); ++i) {
+        if (wh[i] < bh.front() || wh[i] > bh.back()) continue;
+        while (at + 1 < bh.size() && bh[at + 1] <= wh[i]) ++at;
+        sum += bd[at] - wd[i];
+        ++common;
+    }
+    const double level = common != 0 ? sum / static_cast<double>(common) : 0.0;
+    // Not closer to the edge than half a point: the frequencies must rise.
+    const double low = bh.front() * (1.0 - kEdgeGap), high = bh.back() * (1.0 + kEdgeGap);
+    hz.clear();
+    db.clear();
+    for (std::size_t i = 0; i < wh.size() && wh[i] < low; ++i) {
+        hz.push_back(wh[i]);
+        db.push_back(wd[i] + level);
+    }
+    hz.insert(hz.end(), bh.begin(), bh.end());
+    db.insert(db.end(), bd.begin(), bd.end());
+    for (std::size_t i = 0; i < wh.size(); ++i) {
+        if (wh[i] <= high) continue;
+        hz.push_back(wh[i]);
+        db.push_back(wd[i] + level);
+    }
 }
 
 }  // namespace
@@ -86,8 +130,10 @@ bool read_tonaltrim_reference(const std::string& path, std::vector<double>& hz, 
             error = "shorter than 10 s: too little to tell a timbre from the notes played";
             return false;
         }
-        tonaltrim::MatchEngine engine;
-        if (!engine.prepare(static_cast<double>(rate), 1, tonaltrim::kGuitarMatchGrid)) {
+        Listeners engine;
+        const auto wide = tonaltrim::fitted_to_rate(tonaltrim::match_role_spec(tonaltrim::MatchRole::Mix), rate);
+        if (!engine.band.prepare(static_cast<double>(rate), 1, tonaltrim::kGuitarMatchGrid) ||
+            !engine.wide.prepare(static_cast<double>(rate), 1, wide)) {
             error = "its sample rate is not one the match can measure";
             return false;
         }
@@ -127,16 +173,15 @@ bool read_tonaltrim_reference(const std::string& path, std::vector<double>& hz, 
         // blocks that follow: silence is fed (it is not learned from) until
         // no job is half done.
         std::fill(mono.begin(), mono.end(), 0.0f);
-        const std::uint32_t block = std::min(engine.geometry().partition, static_cast<std::uint32_t>(kChunk));
+        const std::uint32_t block = std::min(engine.band.geometry().partition, static_cast<std::uint32_t>(kChunk));
         feed(engine, mono.data(), scratch.data(), block);
-        for (std::uint32_t i = 0; i < kMaxFlushBlocks && !engine.idle(); ++i)
+        for (std::uint32_t i = 0; i < kMaxFlushBlocks && !(engine.band.idle() && engine.wide.idle()); ++i)
             feed(engine, mono.data(), scratch.data(), block);
-        if (engine.learned_frames() == 0 || !engine.idle()) {
+        if (engine.band.learned_frames() == 0 || !engine.band.idle() || !engine.wide.idle()) {
             error = "too quiet, or fewer than 8 s of it are above its own noise";
             return false;
         }
-        hz = engine.grid_hz();
-        db = engine.measured_db();
+        join(engine, hz, db);
         for (const double v : db)
             if (!std::isfinite(v)) {
                 error = "its spectrum could not be measured";

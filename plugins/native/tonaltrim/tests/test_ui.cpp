@@ -4,7 +4,7 @@
 //   1. the frame is a function of the core's state: applied == gains(0),
 //      excess == excess(0) (clamped), sat and trim_rms recomputed apart;
 //   2. the processor publishes it once per block through the telemetry block
-//      (curves 0/1 of 24 points, meters in/out/sat/trim_rms/ab_comp) and what
+//      (curves 0/1 of 24 points, meters in/out/sat/trim_rms/ab_comp/ref_low/ref_high) and what
 //      it publishes is consistent with itself and with the Range control;
 //   3. publishing allocates nothing on the audio thread (operator new
 //      counted around process());
@@ -179,6 +179,7 @@ int test_published(const Chans& x) {
     CHECK(std::fabs(s.meters[ui::kMeterTrimRms] - std::sqrt(sum2 / ui::kPoints)) < 1e-5);
     CHECK(std::fabs(s.meters[ui::kMeterSat] - 100.0 * pinned / ui::kPoints) < 1e-4);
     CHECK(s.meters[ui::kMeterAbComp] == 0.0f);  // match is off
+    CHECK(s.meters[ui::kMeterRefLow] == 0.0f && s.meters[ui::kMeterRefHigh] == 0.0f);
     CHECK(s.meters[ui::kMeterIn] > -60.0f && s.meters[ui::kMeterIn] < 6.0f);
     CHECK(s.meters[ui::kMeterOut] > -60.0f && s.meters[ui::kMeterOut] < 6.0f);
     return 0;
@@ -228,10 +229,10 @@ int test_descriptor() {
     CHECK(has_id(d.find("files"), layout->find("target_slot")->text()));
     std::int64_t bars = 0;
     CHECK(layout->find("bars")->to_int64(bars) && bars == ui::kPoints);
-    // Slots are the order of the tables: in, out, sat, trim_rms, ab_comp.
+    // Slots are the order of the tables.
     const auto& m = d.find("meters")->items();
     CHECK(m.size() == ui::kMeterCount);
-    const char* ids[] = {"in", "out", "sat", "trim_rms", "ab_comp"};
+    const char* ids[] = {"in", "out", "sat", "trim_rms", "ab_comp", "ref_low", "ref_high"};
     for (std::uint32_t i = 0; i < ui::kMeterCount; ++i) CHECK(m[i].find("id")->text() == ids[i]);
     const auto& c = d.find("curves")->items();
     CHECK(c.size() == ui::kCurveCount && c[0].find("id")->text() == "applied" && c[1].find("id")->text() == "excess");

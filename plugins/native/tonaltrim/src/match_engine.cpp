@@ -4,7 +4,9 @@
 #include <algorithm>
 #include <cmath>
 
+#include "sonora/dsp/biquad.h"
 #include "sonora/dsp/denormals.h"
+#include "sonora/dsp/loudness.h"
 #include "sonora/tonaltrim/config.h"
 
 namespace sonora::tonaltrim {
@@ -14,6 +16,10 @@ namespace {
 constexpr double kPi = 3.14159265358979323846;
 // Under this a bin's power is a floor, not a measurement (-200 dB).
 constexpr double kPowerFloor = 1e-20;
+// The K-weighting is the standard's own 48 kHz filter pair at every rate, read
+// under its Nyquist; what is summed for the loudness lies in 20 Hz .. 20 kHz.
+constexpr double kLevelRate = 48000.0, kLevelMaxHz = 22000.0;
+constexpr double kLevelLowHz = 20.0, kLevelHighHz = 20000.0;
 
 double clamp_or(double v, double lo, double hi, double fallback) noexcept SONORA_RT {
     return std::isfinite(v) ? std::clamp(v, lo, hi) : fallback;
@@ -35,14 +41,16 @@ MatchParams sanitize_match(const MatchParams& p) noexcept SONORA_RT {
 
 bool MatchEngine::build_tables(const MatchGridSpec& spec) {
     // Smoothing window per grid point, in analysis bins: [c - w, c + w) with
-    // 2 w = max(c * (2^(1/96) - 2^(-1/96)), 20 Hz), at least the nearest bin.
+    // 2 w = max(c * (2^(s/2) - 2^(-s/2)), 20 Hz), s the grid's smoothing in
+    // octaves there, at least the nearest bin.
     const double bin_hz = geo_.rate / geo_.analysis_n;
     const std::uint32_t last = geo_.analysis_n / 2;
     bin_lo_.assign(n_, 0);
     bin_hi_.assign(n_, 0);
-    const double half_rel = std::pow(2.0, 0.5 * kMatchSmoothOctaves) - std::pow(2.0, -0.5 * kMatchSmoothOctaves);
     for (std::uint32_t i = 0; i < n_; ++i) {
         const double c = grid_hz_[i];
+        const double oct = c < spec.smooth_corner_hz ? spec.smooth_low_octaves : spec.smooth_octaves;
+        const double half_rel = std::pow(2.0, 0.5 * oct) - std::pow(2.0, -0.5 * oct);
         const double w = 0.5 * std::max(c * half_rel, kMatchSmoothMinHz);
         auto lo = static_cast<std::int64_t>(std::ceil((c - w) / bin_hz));
         auto hi = static_cast<std::int64_t>(std::ceil((c + w) / bin_hz)) - 1;
@@ -82,7 +90,41 @@ bool MatchEngine::build_tables(const MatchGridSpec& spec) {
     window_.assign(geo_.taps, 0.0);
     for (std::uint32_t m = 0; m < geo_.taps; ++m)
         window_[m] = 0.5 + 0.5 * std::cos(2.0 * kPi * (static_cast<double>(m) - half) / geo_.taps);
+    build_level_tables(spec);
     return true;
+}
+
+// What the loudness is summed from: every grid point's share of the spectrum,
+// and the bins beyond the grid in runs of a sixth of an octave, which the
+// K-weighting is flat over within a fraction of a dB.
+void MatchEngine::build_level_tables(const MatchGridSpec& spec) {
+    dsp::BiquadCoeffs s1, s2;
+    dsp::k_weighting(kLevelRate, s1, s2);
+    const auto k_power = [&](double f) {
+        const double at = std::min(f, kLevelMaxHz);
+        return std::norm(dsp::response(s1, at, kLevelRate)) * std::norm(dsp::response(s2, at, kLevelRate));
+    };
+    const double bin_hz = geo_.rate / geo_.analysis_n;
+    level_w_.assign(n_, 0.0);
+    const double octaves = std::log2(spec.high_hz / spec.low_hz) / (n_ - 1);
+    for (std::uint32_t i = 0; i < n_; ++i)
+        level_w_[i] = grid_hz_[i] * std::log(2.0) * octaves / bin_hz * k_power(grid_hz_[i]);
+    outside_bands_.clear();
+    const auto last = static_cast<double>(geo_.analysis_n / 2);
+    const auto add = [&](double from, double to, std::uint32_t zone) {
+        const double top = std::min(to, last * bin_hz);
+        for (double f = from; f < top;) {
+            const double next = std::min(top, f * std::pow(2.0, 1.0 / 6.0));
+            const auto lo = static_cast<std::uint32_t>(std::max(1.0, std::ceil(f / bin_hz)));
+            const double end = std::ceil(next / bin_hz) - 1.0;
+            if (end >= lo) outside_bands_.push_back({lo, static_cast<std::uint32_t>(end), zone, k_power(std::sqrt(f * next))});
+            f = next;
+        }
+    };
+    add(std::min(kLevelLowHz, spec.low_hz / kMatchFadeRatio), spec.low_hz / kMatchFadeRatio, 0);
+    add(spec.low_hz / kMatchFadeRatio, spec.low_hz, 1);
+    add(spec.high_hz, spec.high_hz * kMatchFadeRatio, 2);
+    add(spec.high_hz * kMatchFadeRatio, kLevelHighHz, 3);
 }
 
 bool MatchEngine::prepare(double rate, std::uint32_t channels, const MatchGridSpec& spec) {
@@ -118,6 +160,12 @@ bool MatchEngine::prepare(double rate, std::uint32_t channels, const MatchGridSp
     point_prefix_.assign(n_ + 1, 0.0);
     guard_half_ = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(0.5 * kMatchTonalGuardOctaves * spec.points_per_octave));
     has_target_ = false;
+    cover_first_ = 0;
+    cover_last_ = n_ - 1;
+    cut_only_ = 0;
+    while (cut_only_ < n_ && grid_hz_[cut_only_] < spec.cut_only_below_hz) ++cut_only_;
+    makeup_db_ = applied_makeup_db_ = 0.0;
+    prior_outside_ = {};
     smooth_points_ = std::max<std::uint32_t>(3, (n_ / kMatchSmoothPointsDivisor) | 1u);
     for (auto& k : kernels_)
         if (!k.prepare(geo_.partition, geo_.taps)) return false;
@@ -167,6 +215,8 @@ void MatchEngine::forget_measurement() noexcept SONORA_RT {
     std::fill(avg_.begin(), avg_.end(), 0.0);
     std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
     std::fill(meas_db_.begin(), meas_db_.end(), 0.0);
+    outside_ = {};
+    makeup_db_ = 0.0;
     hops_since_design_ = 0;
     frames_ = 0;
     prior_frames_ = learned_frames_ = 0;
@@ -182,8 +232,12 @@ void MatchEngine::restart_learn() noexcept SONORA_RT {
     ++learn_gen_;
 }
 
-void MatchEngine::set_learned(const double* db, std::uint64_t frames) noexcept SONORA_RT {
+void MatchEngine::set_learned(const double* db, std::uint64_t frames, const double* outside) noexcept SONORA_RT {
     double mean = 0.0;
+    for (std::uint32_t z = 0; z < kMatchOutsideZones; ++z) {
+        const double v = outside != nullptr ? outside[z] : 0.0;
+        outside_[z] = prior_outside_[z] = std::isfinite(v) ? std::clamp(v, 0.0, kMatchMaxOutside) : 0.0;
+    }
     for (std::uint32_t i = 0; i < n_; ++i) {
         meas_db_[i] = std::isfinite(db[i]) ? std::clamp(db[i], -400.0, 400.0) : 0.0;
         prior_lin_[i] = std::pow(10.0, meas_db_[i] / 10.0);
@@ -219,17 +273,26 @@ void MatchEngine::set_params(const MatchParams& p) noexcept SONORA_RT {
     update_hops_ = static_cast<std::uint32_t>(std::max(1.0, hops));
 }
 
-void MatchEngine::set_target(const double* db, const double* weight) noexcept SONORA_RT {
+void MatchEngine::set_level_neutral(bool on) noexcept SONORA_RT {
+    if (on == level_neutral_) return;
+    level_neutral_ = on;
+    dirty_ = true;
+}
+
+void MatchEngine::set_target(const double* db, const double* weight, MatchCover cover) noexcept SONORA_RT {
     double mean = 0.0;
+    cover_last_ = std::min(cover.last, n_ - 1);
+    cover_first_ = std::min(cover.first, cover_last_);
     for (std::uint32_t i = 0; i < n_; ++i) {
         const double w = weight != nullptr ? weight[i] : 1.0;
         const bool ok = std::isfinite(db[i]) && std::isfinite(w);
         target_db_[i] = ok ? std::clamp(db[i], -400.0, 400.0) : 0.0;
         target_w_[i] = ok ? std::clamp(w, 0.0, 1.0) : 0.0;
-        mean += std::pow(10.0, target_db_[i] / 10.0);
+        if (i >= cover_first_ && i <= cover_last_) mean += std::pow(10.0, target_db_[i] / 10.0);
     }
-    // The same level match as the measurement: equal mean power over the grid.
-    const double off = power_db(mean / n_);
+    // The same level match as the measurement: equal mean power over the grid
+    // (over what the target covers, which gain_finish() does to the other).
+    const double off = power_db(mean / (cover_last_ - cover_first_ + 1));
     for (double& t : target_db_) t -= off;
     has_target_ = true;
     dirty_ = true;
@@ -308,6 +371,7 @@ void MatchEngine::step() noexcept SONORA_RT {
             phase_ = Phase::GainFinish;
         } else if (flat_pending_) {
             flat_pending_ = false;
+            makeup_db_ = 0.0;
             idx_ = 0;
             phase_ = Phase::FirSpec;
         } else if (hop_count_ >= geo_.hop) {

@@ -110,7 +110,9 @@ add_test(NAME native_tonaltrim_ui COMMAND test_native_tonaltrim_ui)
 # match_profile: the engine alone against the owner's session (ADR-0385
 # amendment 2): a small per-band profile with a loud low band is applied as
 # asked, and the measurement does not depend on where the listening started.
-foreach(_t match_engine match_target match_wire match_converge match_profile)
+# match_level: level neutrality by design, a reference that covers part of the
+# band, and the roles (plan native-finishers-v2).
+foreach(_t match_engine match_target match_wire match_converge match_profile match_level)
   add_executable(test_native_tonaltrim_${_t} tests/test_${_t}.cpp)
   add_test(NAME native_tonaltrim_${_t} COMMAND test_native_tonaltrim_${_t})
 endforeach()
@@ -119,3 +121,4 @@ target_link_libraries(test_native_tonaltrim_match_profile PRIVATE sonora_native_
 target_link_libraries(test_native_tonaltrim_match_target PRIVATE sonora_native_tonaltrim_target)
 target_link_libraries(test_native_tonaltrim_match_wire PRIVATE sonora_native_tonaltrim sonora_json)
 target_link_libraries(test_native_tonaltrim_match_converge PRIVATE sonora_native_tonaltrim sonora_json sonora_dsp)
+target_link_libraries(test_native_tonaltrim_match_level PRIVATE sonora_native_tonaltrim sonora_dsp)

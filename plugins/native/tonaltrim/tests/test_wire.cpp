@@ -161,6 +161,7 @@ std::unique_ptr<Processor> strong(float target, const std::string& file = "") {
     auto p = make_tonaltrim();
     p->set_param(kDepth, 100.0f);
     p->set_param(kTonal, 100.0f);
+    p->set_param(kMatch, 0.0f);  // on by default; an old state, compared below, has it off
     p->set_param(kTarget, target);
     std::string err;
     if (!file.empty() && !p->files()->load(0, file, err)) std::abort();
@@ -238,6 +239,9 @@ int test_pre_target_state(const Chans& x) {
     std::string err;
     CHECK(load_state(*p, old_state, err));
     CHECK(p->param(kTarget) == 0.0f);
+    // What came later holds what that session was doing.
+    CHECK(p->param(kMatch) == 0.0f && p->param(kRole) == 0.0f && p->param(kMatchLevel) == 0.0f);
+    CHECK(make_tonaltrim()->param(kMatch) == 1.0f && make_tonaltrim()->param(kMatchLevel) == 1.0f);
     CHECK(p->files()->path(0).empty());
     CHECK(p->prepare(kFs, kBlock, 2));
     auto fresh = strong(0.0f);

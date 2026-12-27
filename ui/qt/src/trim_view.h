@@ -45,6 +45,8 @@ struct TrimInputs {
     bool file_busy = false;
     // Why the last file chosen was refused; empty when none was.
     std::string file_error;
+    // The strip the insert is on, for the role its name suggests.
+    std::string track_name;
 };
 
 // {active: false} for a plug-in with no usable layout, else

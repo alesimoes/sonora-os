@@ -16,7 +16,20 @@
 // A/B. `bypass` (every processor's, latency-compensated and crossfaded by
 // the base) is the A/B switch. `match` moves the wet signal's level to the
 // dry one's, by the ratio of their 3 s mean powers, so that the louder of
-// the two does not win the comparison; it only ever acts on the wet path.
+// the two does not win the comparison; it only ever acts on the wet path. On
+// for a new insert. In Match mode the level is kept by the filter's own design
+// instead (K-weighted, match_engine.h), so that it does not jump when the
+// first filter comes in and nothing rides the programme; `match_level` 0, which
+// a state saved before it holds, keeps the running gain.
+//
+// Role. `role` says what the track is and picks the band Match works on, from
+// 80 Hz .. 6 kHz (None, Guitar) to 20 Hz .. 20 kHz (Mix); read at prepare(),
+// same latency for every one. A measurement belongs to its role: another role
+// learns again.
+//
+// Coverage. A reference that covers only part of that band is matched where it
+// does, and nowhere under an octave of it; ref_low and ref_high tell the
+// editor.
 //
 // Match mode (plan tonaltrim.match_mode). `mode` = Match swaps the adaptive
 // correctors for a static timbre match: the long-term spectrum is steered to
@@ -99,6 +112,8 @@ enum : std::uint32_t {
     kMatchRange,    // dB: Match mode, the ceiling of any point's correction
     kMatchAverage,  // seconds: Match mode, the signal learned before the hold
     kMatchDepth,    // percent: Match mode, how much of the match is applied
+    kRole,          // choice: Match mode, the band to match (match_roles.h); read at prepare()
+    kMatchLevel,    // toggle: Match mode, `match` acts in the filter's design (0: old sessions)
     kParamCount,
 };
 }  // namespace tonaltrim_params

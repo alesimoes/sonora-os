@@ -15,7 +15,7 @@
   "how_to": [
     "Choose a Target: Neutral, Warm, Open or File.",
     "Set Depth and Range; keep Range at 3 dB or below.",
-    "Compare with the A/B bypass and turn Level match on.",
+    "Compare with Before and After: Level match is on, so both play at the same loudness.",
     "Use Mid/Side to limit the side channel."
   ],
   "controls": [
@@ -31,8 +31,8 @@
       "key": "match",
       "label": "Level match",
       "range": "off, on",
-      "default": "off",
-      "what": "Moves the wet level to the dry one.",
+      "default": "on",
+      "what": "Keeps the loudness, so that louder does not win the comparison. In Adaptive the wet level follows the dry one; in Match the filter itself is designed to keep it, so the level does not jump when it comes in.",
       "tips": ""
     },
     {
@@ -41,7 +41,7 @@
       "range": "Neutral, Warm, Open, File",
       "default": "Neutral",
       "what": "Neutral (pink noise), Warm, Open, or File (a JSON shape of 24 values).",
-      "tips": ""
+      "tips": "With a reference that covers only part of the band, Match works on that part and the panel says so; under an octave of it, nothing is matched."
     },
     {
       "key": "depth",
@@ -98,6 +98,14 @@
       "default": "Adaptive",
       "what": "Adaptive is the +/-3 dB tonal trim. Match steers the track's long-term spectrum to the target point by point, at equal loudness, with one fixed linear-phase filter (about 600 points over 80 Hz to 6 kHz, 8192 taps, 85 ms of declared latency at 48 kHz). Applied when the plugin is prepared.",
       "tips": "Load a target made from reference recordings, or a reference recording itself (WAV or MP3, at least 10 s; AIFF and FLAC are not read, convert them to WAV): its long-term spectrum is measured when it is loaded and both modes steer to it. The optional weight array in a JSON target tells Match which points to trust. A dense Match target also steers Adaptive, averaged onto its 24 bands."
+    },
+    {
+      "key": "role",
+      "label": "Role",
+      "range": "None, Guitar, Bass, Kick, Snare, Toms, Overheads, Vocal, Keys, Mix",
+      "default": "None",
+      "what": "Match mode only: what the track is. It picks the band that is matched and how finely: 80 Hz to 6 kHz for None and Guitar, 30 Hz to 5 kHz for Bass, up to 20 Hz to 20 kHz for Mix. Applied when the plugin is prepared.",
+      "tips": "The panel suggests a role from the track's name. A new role learns the track again."
     },
     {
       "key": "match_range",

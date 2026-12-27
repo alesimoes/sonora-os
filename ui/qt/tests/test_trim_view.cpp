@@ -8,6 +8,7 @@
 #include <QVariantList>
 
 #include "trim_rig.h"
+#include "trim_role.h"
 #include "trim_view.h"
 
 using namespace sonora;
@@ -188,6 +189,63 @@ int file_in_use_follows_the_choice() {
     return 0;
 }
 
+// The role in force, and the one the track's name suggests while none is.
+int role_and_its_suggestion() {
+    api::PluginInfo p = trim_rig::plugin();
+    TrimInputs in;
+    in.value_of = values(6.0f);
+    in.track_name = "Caixa 01";
+    CHECK(!trim_view(p, in).value("role").toMap().value("visible").toBool());
+    CHECK(!trim_view(p, in).value("levelMatched").toBool());
+    api::PluginParam role;
+    role.index = static_cast<uint32_t>(p.params.size());
+    role.key = "role";
+    role.name = "Role";
+    role.min = 0.0f;
+    role.max = 3.0f;
+    role.steps = 4;
+    role.labels = {"None", "Guitar", "Kick", "Snare"};
+    p.params.push_back(role);
+    QVariantMap r = trim_view(p, in).value("role").toMap();
+    CHECK(r.value("visible").toBool() && r.value("step").toInt() == 0 && r.value("suggested").toInt() == 3);
+    CHECK(r.value("suggestedName").toString() == "Snare");
+    in.value_of = [](const api::PluginParam& each) { return each.key == "role" ? 2.0f : each.default_value; };
+    r = trim_view(p, in).value("role").toMap();
+    CHECK(r.value("step").toInt() == 2 && r.value("suggested").toInt() == -1);  // chosen: nothing to offer
+    const std::vector<std::string>& labels = role.labels;
+    CHECK(trim_role_for("KICK_in", labels) == 2 && trim_role_for("Gtr L", labels) == 1);
+    CHECK(trim_role_for("Audio 7", labels) == -1 && trim_role_for("Kicker", labels) == -1);
+    CHECK(trim_role_for("Kick + Snare", labels) == -1);  // two roles: no guess
+    CHECK(trim_role_for("Bass", labels) == -1);          // a role this plug-in has not
+    return 0;
+}
+
+// A reference of the wrong band is said, and only then.
+int reference_cover() {
+    api::PluginInfo p = trim_rig::plugin();
+    api::PluginMeterInfo low = p.meters[0];
+    low.id = "ref_low";
+    low.slot = 4;
+    api::PluginMeterInfo high = low;
+    high.id = "ref_high";
+    high.slot = 5;
+    p.meters.push_back(low);
+    p.meters.push_back(high);
+    api::PluginTelemetry f = trim_rig::frame(trim_rig::flat(0.0f), trim_rig::flat(0.0f), 0.0f, 0.0f, 0x3F);
+    TrimInputs in;
+    in.value_of = values(6.0f);
+    in.frame = &f;
+    f.meters = {-12.0f, -12.0f, 0.0f, 0.0f, 0.0f, 0.0f};
+    CHECK(trim_view(p, in).value("coverText").toString().isEmpty());
+    f.meters[4] = 80.0f;
+    f.meters[5] = 1000.0f;
+    CHECK(trim_view(p, in).value("coverText").toString().contains("80 Hz to 1.0 kHz"));
+    f.meters[4] = 1000.0f;
+    CHECK(trim_view(p, in).value("coverText").toString().contains("Match stays flat"));
+    CHECK(trim_view(trim_rig::plugin(), in).value("coverText").toString().isEmpty());
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -200,5 +258,7 @@ int main() {
     if (int r = not_a_trim_plugin()) return r;
     if (int r = file_follows_the_slot()) return r;
     if (int r = file_in_use_follows_the_choice()) return r;
+    if (int r = role_and_its_suggestion()) return r;
+    if (int r = reference_cover()) return r;
     return 0;
 }

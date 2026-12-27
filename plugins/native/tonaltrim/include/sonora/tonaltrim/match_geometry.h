@@ -21,10 +21,26 @@
 
 namespace sonora::tonaltrim {
 
+// Smoothing of the measured spectrum: a window of max(1/48 octave, 20 Hz)
+// around every grid point. The same two numbers as width() in
+// tools/timbre_match.py, which writes the target: change both or neither.
+// 20 Hz (owner, 2026-12-24; it was 10) is still far below the 65 Hz spacing
+// of the harmonics of a drop-C guitar's lowest note, so a point reads timbre,
+// not pitch, while the long-term average spreads the notes themselves.
+inline constexpr double kMatchSmoothOctaves = 1.0 / 48.0;
+inline constexpr double kMatchSmoothMinHz = 20.0;
+
 struct MatchGridSpec {
     double low_hz;
     double high_hz;
     std::uint32_t points_per_octave;
+    // The smoothing in octaves, never under kMatchSmoothMinHz: one width under
+    // `smooth_corner_hz` (0: none), another from there up.
+    double smooth_corner_hz = 0.0;
+    double smooth_low_octaves = kMatchSmoothOctaves;
+    double smooth_octaves = kMatchSmoothOctaves;
+    // Points under this are only ever cut (0: none).
+    double cut_only_below_hz = 0.0;
 };
 
 // The guitar-track grid: 80 Hz .. 6 kHz, 1/96 octave.
@@ -35,14 +51,6 @@ inline constexpr MatchGridSpec kMixMatchGrid = {20.0, 20000.0, 512};
 // The most points any grid may have (the target slot's capacity).
 inline constexpr std::uint32_t kMatchMaxGridPoints = 6144;
 
-// Smoothing of the measured spectrum: a window of max(1/48 octave, 20 Hz)
-// around every grid point. The same two numbers as width() in
-// tools/timbre_match.py, which writes the target: change both or neither.
-// 20 Hz (owner, 2026-12-24; it was 10) is still far below the 65 Hz spacing
-// of the harmonics of a drop-C guitar's lowest note, so a point reads timbre,
-// not pitch, while the long-term average spreads the notes themselves.
-inline constexpr double kMatchSmoothOctaves = 1.0 / 48.0;
-inline constexpr double kMatchSmoothMinHz = 20.0;
 // Outside the band the gain fades to 0 dB over this many octaves, starting
 // at the band edge divided (or multiplied) by this ratio: no cliff.
 inline constexpr double kMatchFadeRatio = 1.4;
@@ -85,6 +93,20 @@ inline constexpr double kMatchSettledStepDb = 0.1;
 // still applies): -25 dB in power. A frame this far OVER everything before it
 // says that everything before it was such a rest: the learning starts again.
 inline constexpr double kMatchGateRatio = 0.0031622776601683794;
+
+// Level (plan native-finishers-v2, 5.1). The loudness the curve must keep is
+// not all inside the band, so what the signal holds outside it is measured in
+// these zones: far below, the fade below, the fade above, far above. In a fade
+// the gain is on average half the edge's.
+inline constexpr std::uint32_t kMatchOutsideZones = 4;
+// The most a zone may hold against the band (a power ratio, 40 dB).
+inline constexpr double kMatchMaxOutside = 10000.0;
+// A reference is taken to reach a band edge it misses by less than this.
+inline constexpr double kMatchCoverSlackOctaves = 1.0 / 12.0;
+// Inside the edge of what a reference covers, the match comes in over this.
+inline constexpr double kMatchCoverFadeOctaves = 0.25;
+// Less than this in common with the band says nothing of a timbre: no match.
+inline constexpr double kMatchMinCoverOctaves = 1.0;
 
 // Work units (butterflies, bins, ...) one step() of the engine may spend; the
 // engine steps once per half convolver block (128 samples at 256).

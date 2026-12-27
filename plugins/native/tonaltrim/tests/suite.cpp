@@ -64,7 +64,7 @@ double worst_band_gain(const Chans& x, const Chans& y, std::size_t from, double*
 // depth 0 is a flat linear-phase FIR: the input, delayed by the latency.
 void identity(Suite& s) {
     const Chans x = measure::noise(kFs, -6.0, 2.0, 3);
-    const Chans y = run(s, {{"depth", 0.0f}}, x);
+    const Chans y = run(s, {{"depth", 0.0f}, {"match", 0.0f}}, x);
     const auto lat = static_cast<std::size_t>(kLiveLatency);
     double worst = 0.0;
     for (std::size_t c = 0; c < 2; ++c) {
@@ -74,7 +74,7 @@ void identity(Suite& s) {
     }
     s.check_le("depth 0: |out - input delayed by 256|, stereo", worst, s.bar("identity_abs"), "abs");
     const Chans xm = measure::noise(kFs, -6.0, 2.0, 3, 1);
-    const Chans ym = run(s, {{"depth", 0.0f}}, xm);
+    const Chans ym = run(s, {{"depth", 0.0f}, {"match", 0.0f}}, xm);
     double wm = 0.0;
     for (std::size_t i = lat; i < xm[0].size(); ++i) {
         wm = std::fmax(wm, std::fabs(static_cast<double>(ym[0][i]) - xm[0][i - lat]));
@@ -89,7 +89,7 @@ void ceiling(Suite& s) {
     double largest = 0.0;
     const std::size_t from = x[0].size() / 2;
     for (double range : {3.0, 1.5}) {
-        const Chans y = run(s, {{"depth", 100.0f}, {"tonal", 100.0f}, {"range", static_cast<float>(range)}}, x);
+        const Chans y = run(s, {{"depth", 100.0f}, {"tonal", 100.0f}, {"range", static_cast<float>(range)}, {"match", 0.0f}}, x);
         const double worst = worst_band_gain(x, y, from, &largest);
         s.check_le("range " + std::to_string(range) + " dB on white noise: worst octave-band |gain| - range",
                    worst - range, s.bar("ceiling_excess_db"), "dB", "worst band " + std::to_string(worst) + " dB");
@@ -104,7 +104,7 @@ void ceiling(Suite& s) {
 void side_ceiling(Suite& s) {
     Chans x = measure::noise(kFs, -12.0, quick_seconds(), 9);
     for (std::size_t i = 0; i < x[0].size(); ++i) x[1][i] = -x[0][i];
-    const Chans y = run(s, {{"depth", 100.0f}, {"tonal", 100.0f}, {"range", 3.0f}, {"stereo", 1.0f}}, x);
+    const Chans y = run(s, {{"depth", 100.0f}, {"tonal", 100.0f}, {"range", 3.0f}, {"stereo", 1.0f}, {"match", 0.0f}}, x);
     const double worst = worst_band_gain(x, y, x[0].size() / 2);
     s.check_le("M/S, pure side, range 3 dB: worst octave-band |gain| - 1.5 dB", worst - 1.5, s.bar("ceiling_excess_db"),
                "dB", "worst band " + std::to_string(worst) + " dB");
@@ -133,7 +133,7 @@ void level_match(Suite& s) {
     const double seconds = quick_seconds() + 4.0;
     const Chans x = measure::noise(kFs, -12.0, seconds, 13);
     const std::size_t from = x[0].size() - static_cast<std::size_t>(3.0 * kFs);
-    const Config base = {{"depth", 100.0f}, {"tonal", 100.0f}};
+    const Config base = {{"depth", 100.0f}, {"tonal", 100.0f}, {"match", 0.0f}};
     const double dry = power_db(x[0], from);
     Config on = base;
     on.push_back({"match", 1.0f});
@@ -149,7 +149,7 @@ void level_match(Suite& s) {
 void one_channel(Suite& s) {
     const Chans x = measure::noise(kFs, -12.0, quick_seconds(), 17, 1);
     auto p = s.make();
-    measure::apply(*p, {{"depth", 100.0f}, {"tonal", 100.0f}});
+    measure::apply(*p, {{"depth", 100.0f}, {"tonal", 100.0f}, {"match", 0.0f}});
     p->prepare(kFs, 128, 1);
     s.check("mono: latency equals the stereo figure", static_cast<double>(p->latency()), kLiveLatency,
             p->latency() == static_cast<std::uint32_t>(kLiveLatency), "samples");
@@ -161,7 +161,9 @@ void one_channel(Suite& s) {
 }  // namespace
 
 measure::Config tonaltrim_golden_config() {
-    return {{"depth", 100.0f}, {"tonal", 70.0f}, {"speed", 2.0f}};
+    // Level match by name: it is on by default since 2026-12-27, and the
+    // golden files were made without it.
+    return {{"depth", 100.0f}, {"tonal", 70.0f}, {"speed", 2.0f}, {"match", 0.0f}};
 }
 
 int tonaltrim(const measure::Args& args) {

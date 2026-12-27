@@ -61,11 +61,27 @@ int parsing() {
         CHECK(std::fabs(t.db[i] - 3.0 * std::log2(grid[i] / 1000.0)) < 0.01);  // exact on a straight line in log f
         CHECK(std::fabs(t.weight[i] - 0.5) < 1e-6);
     }
-    // Missing weight is 1; a file narrower than the grid holds its end values.
+    // Reaching both edges, the file covers the whole grid and says nothing.
+    CHECK(t.cover_first == 0 && t.cover_last == grid.size() - 1 && t.cover_low_hz == 0.0 && t.cover_high_hz == 0.0);
+    // Missing weight is 1; a file narrower than the grid holds its end values,
+    // with no weight beyond them, and says what it covers.
     CHECK(parse_match_target_json(file_text(40, 200.0, 3000.0, -1.0), grid, t, err));
-    CHECK(t.weight.front() == 1.0 && t.weight.back() == 1.0);
+    CHECK(t.weight.front() == 0.0 && t.weight.back() == 0.0);
+    CHECK(t.weight[grid.size() / 2] == 1.0);  // 690 Hz
+    CHECK(std::fabs(t.cover_low_hz - 200.0) < 1e-6 && std::fabs(t.cover_high_hz - 3000.0) < 1e-3);
+    CHECK(grid[t.cover_first] >= 199.9 && grid[t.cover_first - 1] < 200.0);
+    CHECK(grid[t.cover_last] <= 3000.1 && grid[t.cover_last + 1] > 3000.0);
     CHECK(std::fabs(t.db.front() - 3.0 * std::log2(0.2)) < 1e-6);
     CHECK(std::fabs(t.db.back() - 3.0 * std::log2(3.0)) < 1e-6);
+    // Under an octave in common with the band: taken, and matched nowhere.
+    CHECK(parse_match_target_json(file_text(40, 5000.0, 12000.0, 1.0), grid, t, err));
+    for (const double w : t.weight) CHECK(w == 0.0);
+    CHECK(t.cover_low_hz > 0.0 && t.cover_low_hz == t.cover_high_hz);
+    CHECK(parse_match_target_json(file_text(40, 9000.0, 16000.0, 1.0), grid, t, err));
+    CHECK(t.weight.back() == 0.0 && t.cover_low_hz == t.cover_high_hz && t.cover_low_hz <= 6000.0 + 1e-6);
+    // An edge missed by less than a twelfth of an octave is reached.
+    CHECK(parse_match_target_json(file_text(40, 82.0, 5800.0, -1.0), grid, t, err));
+    CHECK(t.weight.front() == 1.0 && t.weight.back() == 1.0 && t.cover_high_hz == 0.0);
     // A mix-sized file.
     CHECK(parse_match_target_json(file_text(5200, 20.0, 20000.0, 1.0), grid, t, err));
 

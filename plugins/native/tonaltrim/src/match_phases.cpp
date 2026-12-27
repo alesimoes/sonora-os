@@ -45,6 +45,7 @@ void MatchEngine::run_phase() noexcept SONORA_RT {
         case Phase::GainPoints: gain_points(); break;
         case Phase::GainGuard: gain_guard(); break;
         case Phase::GainFinish: gain_finish(); break;
+        case Phase::GainLevel: gain_level(); break;
         case Phase::FirSpec: fir_spec(); break;
         case Phase::FirPre: fir_pre(); break;
         case Phase::FirFft: fir_fft(); break;
@@ -86,6 +87,7 @@ void MatchEngine::ana_pack() noexcept SONORA_RT {
         hops_since_design_ = 0;
         if (prior_frames_ == 0) {
             std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
+            makeup_db_ = 0.0;
             if (held_) ++learn_gen_;
             held_ = false;
             flat_pending_ = true;
@@ -148,11 +150,26 @@ void MatchEngine::gain_prefix() noexcept SONORA_RT {
     phase_ = Phase::GainPoints;
 }
 
+// The K-weighted power outside the grid, zone by zone, against that inside it:
+// from the bins heard, then with a restored measurement by its frames.
+void MatchEngine::measure_outside() noexcept SONORA_RT {
+    double inside = 0.0;
+    for (std::uint32_t i = 0; i < n_; ++i) inside += meas_lin_[i] * level_w_[i];
+    Outside heard{};
+    for (const OutsideBand& b : outside_bands_) heard[b.zone] += (prefix_[b.hi + 1] - prefix_[b.lo]) * b.k;
+    const double a = static_cast<double>(prior_frames_) / static_cast<double>(prior_frames_ + frames_);
+    for (std::uint32_t z = 0; z < kMatchOutsideZones; ++z) {
+        const double r = inside > 0.0 ? std::clamp(heard[z] / inside, 0.0, kMatchMaxOutside) : 0.0;
+        outside_[z] = a * prior_outside_[z] + (1.0 - a) * r;
+    }
+}
+
 void MatchEngine::gain_points() noexcept SONORA_RT {
     for (std::uint32_t i = 0; i < n_; ++i) {
         const double cnt = static_cast<double>(bin_hi_[i] - bin_lo_[i] + 1);
         meas_lin_[i] = (prefix_[bin_hi_[i] + 1] - prefix_[bin_lo_[i]]) / cnt;
     }
+    measure_outside();
     if (prior_frames_ != 0) {
         // A restored measurement and what was heard since, each by its
         // frames; the restored shape at the level of what was heard.
@@ -199,9 +216,18 @@ void MatchEngine::gain_guard() noexcept SONORA_RT {
 // From the level-matched measurement alone, so that a held one is designed
 // from again whenever a setting changes.
 void MatchEngine::gain_finish() noexcept SONORA_RT {
+    // A target that covers part of the band is level matched on that part:
+    // over the whole band, what the track has elsewhere became a cut of every
+    // point (review 2026-12-27: 8 to 12 dB with a reference up to 1 kHz).
+    double shift = 0.0;
+    if (has_target_ && (cover_first_ != 0 || cover_last_ != n_ - 1)) {
+        double sum = 0.0;
+        for (std::uint32_t i = cover_first_; i <= cover_last_; ++i) sum += std::pow(10.0, meas_db_[i] / 10.0);
+        shift = power_db(sum / (cover_last_ - cover_first_ + 1));
+    }
     for (std::uint32_t i = 0; i < n_; ++i) {
-        const double d = has_target_ ? (target_db_[i] - meas_db_[i]) * target_w_[i] * params_.depth : 0.0;
-        raw_db_[i] = std::clamp(d, -params_.range_db, params_.range_db);
+        const double d = has_target_ ? (target_db_[i] - (meas_db_[i] - shift)) * target_w_[i] * params_.depth : 0.0;
+        raw_db_[i] = std::clamp(d, -params_.range_db, i < cut_only_ ? 0.0 : params_.range_db);
     }
     // The short moving average of the offline design (edge values held).
     const std::int64_t h = smooth_points_ / 2;
@@ -210,7 +236,10 @@ void MatchEngine::gain_finish() noexcept SONORA_RT {
         double acc = 0.0;
         for (std::int64_t j = -h; j <= h; ++j) acc += raw_db_[static_cast<std::size_t>(std::clamp<std::int64_t>(i + j, 0, last))];
         const double g = acc / smooth_points_;
-        gain_db_[static_cast<std::size_t>(i)] = std::isfinite(g) ? g : 0.0;
+        const double safe = std::isfinite(g) ? g : 0.0;
+        // Again after the average, which reaches over the edge of the band
+        // that is only cut.
+        gain_db_[static_cast<std::size_t>(i)] = i < static_cast<std::int64_t>(cut_only_) ? std::min(safe, 0.0) : safe;
     }
     // The request is consumed here: a setting changed while the job runs sets
     // it again and gets its own design.
@@ -224,6 +253,32 @@ void MatchEngine::gain_finish() noexcept SONORA_RT {
         return;
     }
     idx_ = 0;
+    makeup_db_ = 0.0;
+    level_in_ = level_out_ = 0.0;
+    phase_ = level_neutral_ ? Phase::GainLevel : Phase::FirSpec;
+}
+
+// The gain that gives back what the curve takes, or takes what it adds: the
+// measured spectrum's K-weighted power with and without it. In a fade the
+// curve is on average half its edge; beyond, it does nothing.
+void MatchEngine::gain_level() noexcept SONORA_RT {
+    const std::uint32_t end = slice_end(idx_, slice_ / kGuardDiv + 1, n_);
+    for (std::uint32_t i = idx_; i < end; ++i) {
+        const double p = std::pow(10.0, meas_db_[i] / 10.0) * level_w_[i];
+        level_in_ += p;
+        level_out_ += p * std::exp(2.0 * kLn10Over20 * gain_db_[i]);
+    }
+    idx_ = end;
+    if (end < n_) return;
+    const double edge[kMatchOutsideZones] = {0.0, 0.5 * gain_db_[0], 0.5 * gain_db_[n_ - 1], 0.0};
+    const double inside = level_in_;
+    for (std::uint32_t z = 0; z < kMatchOutsideZones; ++z) {
+        level_in_ += inside * outside_[z];
+        level_out_ += inside * outside_[z] * std::exp(2.0 * kLn10Over20 * edge[z]);
+    }
+    const double db = level_in_ > 0.0 && level_out_ > 0.0 ? 10.0 * std::log10(level_in_ / level_out_) : 0.0;
+    makeup_db_ = std::isfinite(db) ? std::clamp(db, -kMatchMaxRangeDb, kMatchMaxRangeDb) : 0.0;
+    idx_ = 0;
     phase_ = Phase::FirSpec;
 }
 
@@ -236,7 +291,7 @@ void MatchEngine::fir_spec() noexcept SONORA_RT {
         const std::uint32_t s = bin_seg_[k];
         const double t = bin_t_[k];
         const double g = (gain_db_[s] * (1.0 - t) + gain_db_[s + 1] * t) * bin_fade_[k];
-        design_mag_[k] = std::exp(g * kLn10Over20);
+        design_mag_[k] = std::exp((g + makeup_db_) * kLn10Over20);
     }
     idx_ = end;
     if (end > half) phase_ = Phase::FirPre;
@@ -295,6 +350,7 @@ void MatchEngine::kernel_parts() noexcept SONORA_RT {
     idx_ = end;
     if (end < parts) return;
     applied_db_ = gain_db_;  // same size: no allocation
+    applied_makeup_db_ = makeup_db_;
     goal_ = idle;
     fade_hold_ = geo_.partition;
     ++designs_;
