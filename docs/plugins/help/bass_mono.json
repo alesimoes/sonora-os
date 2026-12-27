@@ -6,18 +6,18 @@
   "family": "Stereo and utility",
   "title": "AS Bass Mono frequency-dependent width",
   "tagline": "Fold the low end to the centre and keep the width above it.",
-  "what": "A stereo width control that depends on frequency. Below the Mono Below frequency the side signal is turned down (to nothing by default), so the bass sits in the centre and the mix stays mono-safe; above it the width is whatever you set. The change is gradual, with no hard edge and no latency, and the centre (mid) signal is never touched, so left plus right is always the input's.",
+  "what": "Folds the low end to the centre. Below MONO BELOW the sides are turned down (to nothing by default), so the bass sits in the middle and the mix stays safe in mono; above it the width is whatever you set. The middle is never touched, so left plus right is always the input's. The window shows what happens to the sides at each frequency, and under it what is measured in the low end before and after.",
   "when": [
     "Double-tracked guitars panned hard left and right, with the low end gathered in the middle.",
     "Making a bus mono-compatible below the kick and bass without narrowing the top.",
     "Opening the highs of a bus while the lows stay put."
   ],
   "how_to": [
-    "Set Mono Below to where the low end should be centred, around 90 Hz for guitars.",
-    "Choose Slope: 6 dB/oct is the most gradual of the steep family, 24 dB/oct the steepest; pick Clean when the mids of hard-panned guitars must not move.",
-    "Leave Width Low at 0 % for fully mono lows, or raise it to keep some side.",
-    "Set Width High above 100 % to widen what is left; 100 % leaves the top unchanged.",
-    "Read the curve window: it shows the width against frequency for these settings."
+    "Set MONO BELOW to where the low end should be centred, around 90 Hz for guitars.",
+    "Leave the fold on Clean unless you need the lows gone sooner: it is gentle and keeps panned parts on their side.",
+    "For a deeper fold choose 24 dB/oct. Around MONO BELOW it turns the sides over, so a hard-panned low note can jump to the other speaker.",
+    "Leave LOW WIDTH at 0 % for mono lows, or raise it to keep some side. HIGH WIDTH at 100 % leaves the top unchanged.",
+    "Turn LISTEN REMOVED on to hear only what is being folded away."
   ],
   "controls": [
     {
@@ -25,32 +25,48 @@
       "label": "Mono Below",
       "range": "20 to 500 Hz",
       "default": "90 Hz",
-      "what": "The frequency where the width passes from Width Low to Width High.",
-      "tips": ""
+      "what": "Where the low end folds to the centre. With LOW WIDTH at 0 % the sides are 6 dB down here with Clean on the dial, 12 and 24 dB/oct, and 3 dB down with 6 and 18.",
+      "tips": "The dot in the window marks the point 6 dB down."
     },
     {
       "key": "slope",
-      "label": "Slope",
+      "label": "Fold slope",
       "range": "6, 12, 18, 24 dB/oct, Clean",
-      "default": "12 dB/oct",
-      "what": "How steeply the width changes around Mono Below. 6 to 24 dB/oct fold the low end deeply, but above Mono Below the side leads the centre by up to about 56 degrees (12 dB/oct), so a hard-panned guitar leaks into the other channel and its mids move. Clean folds gently (6 dB/oct) and keeps the side in phase with the centre.",
-      "tips": ""
+      "default": "Clean on a new insert, 12 dB/oct in sessions saved before it",
+      "what": "How steeply the sides fall below MONO BELOW. 12, 18 and 24 dB/oct go deeper but turn the sides over around the dial. 6 dB/oct and Clean never do; Clean moves the middle frequencies least.",
+      "tips": "The dotted line in the window is how far the sides lead the middle: at 180 degrees left and right have changed places."
+    },
+    {
+      "key": "clean_law",
+      "label": "Clean on dial",
+      "range": "on or off",
+      "default": "on for a new insert, off in sessions saved before it",
+      "what": "Where Clean folds. On: the sides are 6 dB down at MONO BELOW. Off: about four times lower, as those sessions had it.",
+      "tips": "Used by Clean only."
     },
     {
       "key": "width_low",
-      "label": "Width Low",
+      "label": "Low Width",
       "range": "0 to 100 %",
       "default": "0 %",
-      "what": "Side level below Mono Below: 0 is mono, 100 % unchanged.",
+      "what": "How much of the sides is left below MONO BELOW: 0 % is mono, 100 % is unchanged.",
       "tips": ""
     },
     {
       "key": "width_high",
-      "label": "Width High",
+      "label": "High Width",
       "range": "0 to 200 %",
       "default": "100 %",
-      "what": "Side level above Mono Below: 100 % unchanged, 200 % double the side.",
+      "what": "How much of the sides is left above MONO BELOW: 100 % is unchanged, 200 % is double.",
       "tips": ""
+    },
+    {
+      "key": "monitor",
+      "label": "Listen removed",
+      "range": "on or off",
+      "default": "off",
+      "what": "Plays only what is being taken out, the input minus the output.",
+      "tips": "It changes the output: turn it off before you bounce."
     }
   ],
   "technical": [
@@ -60,7 +76,15 @@
     },
     {
       "topic": "Phase",
-      "text": "Only the side signal sees the crossover's phase shift (an all-pass at 12 and 24 dB/oct), and the crossover is always in the path, so a nearly equal pair of widths never notches: the side stays between the two widths at every frequency. At exactly 100 % and 100 % the signal is copied unchanged. Slope Clean has no all-pass at all: its legs sum to exactly one, so the side stays in phase with the centre within 1.3 degrees at four times Mono Below."
+      "text": "Only the sides see the crossover's phase. At the dial, 12 dB/oct has them fully inverted, so a hard-left tone comes out louder on the right; Clean on the dial has them 68 degrees ahead there and 25 degrees at four times the frequency, which never swaps the sides. At exactly 100 % and 100 % the input is copied, and the copy is faded in and out over 10 ms."
+    },
+    {
+      "topic": "Clean",
+      "text": "Two one-pole filters, with the high leg made by subtraction, so equal widths change nothing. The sides rise by up to 1.25 dB above the fold and are 15 dB down at a third of the dial."
+    },
+    {
+      "topic": "Meters",
+      "text": "Low-end correlation and side level, before and after, over 400 ms, below MONO BELOW. No reading is shown while the low end is under -90 dBFS."
     },
     {
       "topic": "Latency",
