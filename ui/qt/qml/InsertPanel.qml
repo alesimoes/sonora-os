@@ -45,6 +45,9 @@ Item {
     id: panelRoot
     required property ShellModel shell
     property InsertModel inserts: null
+    // AS Root's note map (ADR-0413), null where not wired.
+    property var rootMap: null
+    signal rootMapRequested(int track, int slot)
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
     readonly property bool banded: inserts !== null && inserts.panelBands.active === true
@@ -418,6 +421,12 @@ Item {
                         panelRoot.inserts.remove(panelRoot.inserts.panelTrack, panelRoot.inserts.panelSlot)
                     }
                 }
+            }
+            RootMapStrip {
+                width: parent.width
+                rootMap: panelRoot.rootMap
+                inserts: panelRoot.inserts
+                onMapRequested: (track, slot) => panelRoot.rootMapRequested(track, slot)
             }
             // Faceplate or the plain controls, for a plug-in that has both; and,
             // with the faceplate, the one setting no faceplate carries: quality.

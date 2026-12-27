@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The analysis windows that sit over the shell (Tone Match, ADR-0309; Mix
-// Balance, ADR-0315; Master Assistant, ADR-0318; Vocal Glue, ADR-0312/0313; Guitar Rebuild, ADR-0379; AS Guitar Layer, ADR-0381; Sync Tracks, ADR-0353), each loaded only where its controller is wired. Kept
+// Balance, ADR-0315; Master Assistant, ADR-0318; Vocal Glue, ADR-0312/0313; Guitar Rebuild, ADR-0379; AS Guitar Layer, ADR-0381; AS Root's note map, ADR-0413; Sync Tracks, ADR-0353), each loaded only where its controller is wired. Kept
 // out of Main.qml, which is long enough: the shell asks to show one and
 // hears when a window wants the insert panel opened.
 import QtQuick
@@ -15,6 +15,7 @@ Item {
     property var vocalGlue: null
     property var guitarRebuild: null
     property var guitarLayer: null
+    property var rootMap: null
     property var syncTracks: null
     signal insertPanelRequested(int track, int slot)
 
@@ -24,6 +25,7 @@ Item {
     function showVocalGlue(track) { if (vocalGlueLoader.item) vocalGlueLoader.item.show(track) }
     function showGuitarRebuild(strip) { if (guitarRebuildLoader.item) guitarRebuildLoader.item.show(strip) }
     function showGuitarLayer(strip) { if (guitarLayerLoader.item) guitarLayerLoader.item.show(strip) }
+    function showRootMap(track, slot) { if (rootMapLoader.item) rootMapLoader.item.show(track, slot) }
     function showSyncTracks() { if (syncTracksLoader.item) syncTracksLoader.item.show() }
 
     Loader {
@@ -87,6 +89,14 @@ Item {
         z: 12
         active: ai.guitarLayer !== null
         sourceComponent: GuitarLayerWindow { controller: ai.guitarLayer }
+    }
+    Loader {
+        id: rootMapLoader
+        objectName: "rootMapLoader"
+        anchors.fill: parent
+        z: 12
+        active: ai.rootMap !== null
+        sourceComponent: RootMapWindow { controller: ai.rootMap }
     }
     Loader {
         id: syncTracksLoader

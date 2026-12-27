@@ -79,6 +79,9 @@
 #ifdef SONORA_UI_GUITAR_LAYER
 #include "guitar_layer_wiring.h"
 #endif
+#ifdef SONORA_UI_ROOT_MAP
+#include "root_map_controller.h"
+#endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
 #include "master_assistant_controller.h"
 #endif
@@ -937,6 +940,11 @@ int main(int argc, char** argv) {
 #endif
     const auto guitar_layer = sonora::ui::wire_guitar_layer(view.rootObject(), inserts.controller(), engine, model,
                                                             std::move(layer_wiring));
+#endif
+#ifdef SONORA_UI_ROOT_MAP
+    // AS Root's note map (ADR-0413): the plug-in's panel and its slot's menu open it.
+    const auto root_map = sonora::ui::attach_root_map(view.rootObject(), inserts.controller(),
+                                                      [&session] { return session.engineFolder().toStdString(); });
 #endif
 #ifdef SONORA_UI_MASTER_ASSISTANT
     // Master Assistant (ADR-0318): the Master strip's insert menu opens it; the

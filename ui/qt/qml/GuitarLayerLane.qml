@@ -59,6 +59,11 @@ Rectangle {
         MouseArea {
             anchors.fill: parent
             onClicked: lane.gl.clearSelection()
+            // Only a controller that takes new notes (AS Root's note map).
+            onDoubleClicked: (m) => {
+                if (lane.gl.addNote !== undefined)
+                    lane.gl.addNote(m.x / lane.pxPerS, lane.high - Math.floor(m.y / lane.rowH))
+            }
             onWheel: (w) => {
                 if (!(w.modifiers & Qt.ControlModifier)) { w.accepted = false; return }
                 lane.pxPerS = Math.max(20, Math.min(2000, lane.pxPerS * (w.angleDelta.y > 0 ? 1.25 : 0.8)))

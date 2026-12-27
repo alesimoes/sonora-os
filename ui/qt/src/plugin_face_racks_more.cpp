@@ -103,6 +103,18 @@ std::vector<FaceRack> more_racks() {
           select("mode", "STEREO", {"LINK", "M/S", "MID", "SIDE"}, 2), select("listen", "LISTEN", {"OFF", "DELTA"}, 2),
           small("mix", "MIX", 2), small("output", "OUTPUT", 2)},
          "", "", "resonance"},
+        // A root booster: deep green with cream lettering, a readout of the note it raises.
+        // Three rows: the boost, how it moves and is held back, then what is made and heard.
+        {"root", "AS Root", "AS Root", "ROOT NOTE BOOST", 0xff24382c, 0xff1a2a21, 0xffece6d0, "paint", 4,
+         "knurled", false,
+         {big("note", "NOTE", {"0", "125", "250", "375", "500"}),
+          only_when(big("boost", "BOOST", {"0", "3", "6", "9", "12"}), "mode", 0), only_when(big("focus", "FOCUS"), "mode", 0),
+          only_when(big("level", "TONE", {"-36", "-24", "-12", "0"}), "mode", 1),
+          only_when(small("tail", "TAIL"), "tail_mode", 1), only_when(small("tail_amount", "TAIL AMT"), "tail_mode", 1),
+          small("limit", "LIMIT"), small("duck", "DUCK"), small("duck_threshold", "DUCK AT"),
+          select("tail_mode", "BOOST MODE", {"NO TAIL", "TAIL"}, 2), select("mode", "SOURCE", {"BOOST", "TONE"}, 2),
+          small("glide", "GLIDE", 2), select("listen", "LISTEN", {"OFF", "ADDED"}, 2)},
+         "note_hz", "added"},
         // A vocal balancer: warm plum, depth and threshold, the bands on a switch.
         {"vocal_balance", "AS Vocal Balance", "AS Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
          "pointer", false,
