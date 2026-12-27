@@ -185,6 +185,19 @@ std::vector<FaceRack> rest_racks() {
           big("softness", "SOFTNESS", {"0", "25", "50", "75", "100"}), small("output", "OUTPUT"),
           select("quality", "QUALITY", {"ECO 2X", "STD 4X", "HIGH 8X", "OFF"}), toggle("link", "LINK"),
           toggle("match", "MATCH"), toggle("delta", "DELTA")}},
+        // A fixed-band equaliser with an air shelf: midnight blue, one knob a band
+        // across the top, under them the two Q laws, the output and, under AIR,
+        // the switch that picks its corner. A Q knob is drawn only on Manual.
+        {"air", "AS Air", "AS Air", "AIR BAND EQUALISER", 0xff1f3158, 0xff15213d, 0xffeef2f8, "brushed", 3,
+         "knurled", false,
+         {big("g10", "10 Hz", {"-4.5", "0", "+5", "+10", "+15"}), big("g40", "40 Hz", {"-4.5", "0", "+5", "+10", "+15"}),
+          big("g160", "160 Hz", {"-4.5", "0", "+5", "+10", "+15"}),
+          big("g650", "650 Hz", {"-4.5", "0", "+5", "+10", "+15"}),
+          big("g2k5", "2.5 kHz", {"-4.5", "0", "+5", "+10", "+15"}), big("g_air", "AIR", {"0", "+5", "+10", "+15"}),
+          select("low_q_law", "LOW Q LAW", {"CLASSIC", "MANUAL"}), only_when(small("low_q", "LOW Q"), "low_q_law", 1),
+          small("output", "OUTPUT"), select("high_q_law", "HIGH Q LAW", {"CLASSIC", "MANUAL"}),
+          only_when(small("high_q", "HIGH Q"), "high_q_law", 1),
+          wheel("air_freq", "AIR FREQ", {"2.5k", "5k", "10k", "15k", "20k", "40k"}, 1)}},
     };
 }
 

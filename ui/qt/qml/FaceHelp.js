@@ -125,6 +125,19 @@ const own = {
         clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
         monitor: "Hear only what is being taken out."
     },
+    air: {
+        g10: "A very wide bell at 10 Hz: its skirt is what is heard, as weight under the lowest notes.",
+        g40: "Wide bell at 40 Hz: depth of a kick or a bass.",
+        g160: "Wide bell at 160 Hz: warmth. Cut to clear a muddy sound.",
+        g650: "Wide bell at 650 Hz: the middle. A small cut takes boxiness out.",
+        g2k5: "Shelf from 2.5 kHz up: presence and definition.",
+        g_air: "Boost-only shelf at the frequency AIR FREQ picks: open top without harshness.",
+        air_freq: "Where the air shelf is half way up. At 20 or 40 kHz only its gentle foot is in the audible range.",
+        low_q_law: "Classic keeps each low band at its own broad width. Manual hands the width of all four to LOW Q.",
+        low_q: "Width of the 10, 40, 160 and 650 Hz bands: low is wide, high is narrow.",
+        high_q_law: "Classic keeps both shelves gentle. Manual hands their slope to HIGH Q.",
+        high_q: "Slope of the two shelves: above 0.7 they dip before they rise."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -135,7 +148,7 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("air_freq") ? "air" : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").
