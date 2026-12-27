@@ -28,6 +28,7 @@
 #include "sonora/plugin_editors.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/session.h"
+#include "sonora/switchable_backend.h"
 
 namespace sonora {
 
