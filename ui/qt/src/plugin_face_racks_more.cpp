@@ -25,6 +25,12 @@ std::vector<FaceRack> more_racks() {
           only_when(small("low_cut", "LOW CUT"), "voicing", 1),
           select("voices", "VOICES", {"1", "2", "3", "4"}), select("shape", "WAVE", {"SINE", "TRI"}),
           select("voicing", "VOICING", {"CLASSIC", "WIDE"})}},
+        // A rotating-speaker cabinet: dark walnut, the rotor switch first under the knobs.
+        {"rotary", "AS Rotary", "AS Rotary", "ROTATING SPEAKER", 0xff5a3a22, 0xff432a18, 0xfff2e4c4, "grain", 3,
+         "fluted", false,
+         {big("balance", "HORN / DRUM", db12), big("distance", "MIC DISTANCE"), big("width", "MIC WIDTH"),
+          big("mix", "MIX"), select("speed", "ROTOR", {"SLOW", "FAST", "BRAKE"}), small("ramp", "RAMP TIME"),
+          small("output", "OUTPUT")}},
         // A phase shifter: stomp-box orange, the sweep first.
         {"phaser", "AS Phaser", "AS Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff2a1a0a, "hammer", 2,
          "knurled", false,

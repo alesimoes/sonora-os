@@ -125,6 +125,13 @@ const own = {
         clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
         monitor: "Hear only what is being taken out."
     },
+    rotary: {
+        speed: "Slow turns both rotors lazily, fast spins them up, brake lets them coast to a stop. Every change takes the time a motor takes.",
+        ramp: "How long the rotors take to reach a new speed: 100 % is the usual motor, lower is quicker.",
+        balance: "Plus favours the horn (above 800 Hz), minus the drum (below).",
+        distance: "Close microphones hear a deeper swing in level and top; far ones a gentler one.",
+        width: "How different left and right are. Summed to mono nothing cancels, at any setting."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",

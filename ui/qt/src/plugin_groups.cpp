@@ -28,7 +28,7 @@ const Rule kRules[] = {
     {"reverb", "Reverb"},
     {"delay", "Delay"}, {"echo", "Delay"},
     {"modulator", "Modulation"}, {"chorus", "Modulation"}, {"flanger", "Modulation"},
-    {"phaser", "Modulation"}, {"tremolo", "Modulation"}, {"pitch", "Modulation"},
+    {"phaser", "Modulation"}, {"tremolo", "Modulation"}, {"rotary", "Modulation"}, {"pitch", "Modulation"},
     {"modulation", "Modulation"}, {"pitch shift", "Modulation"}, {"spatial", "Modulation"},
     {"utility", "Utility/Analysis"}, {"tools", "Utility/Analysis"},
     {"analyzer", "Utility/Analysis"}, {"analyser", "Utility/Analysis"},
