@@ -49,7 +49,7 @@ Capability `mix.bounce.dropouts`. Contract: `contracts/api/include/sonora/api/bo
    `FakeDeviceSet::inject_xrun()` (contracts/backend) already injects a
    backend xrun for the engine tests.
 
-7. **Measure** (2026-12-27, protocol 132, unreleased). The second line may add
+7. **Measure** (2026-12-27, protocol 133). The second line may add
    `lufs= true_peak= gain= [short_by=]` before `path=`, whole hundredths of a
    dB: integrated loudness, true peak, the Normalise gain, and how far under
    its target the peak ceiling left the file. The ceiling, -1, is now of the
