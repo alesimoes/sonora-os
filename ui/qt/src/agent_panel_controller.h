@@ -8,8 +8,8 @@
 // thread and never touches the audio thread.
 //
 // A refusal the operator must see is `view.notice`, held until dismissed or
-// the state changes, never the shell's 2.5 s status line. Opening the window
-// starts from a fresh model.
+// the state changes, never the shell's 2.5 s status line. The model follows the
+// engine whether the window is open or not: closing it only hides it.
 #pragma once
 
 #include <QObject>
@@ -45,6 +45,8 @@ public:
     void setStopper(ui_agent::AgentPanelModel::Stopper s) { model_.set_stopper(std::move(s)); }
     // Whether this engine's launch configuration grants the Full profile.
     void setFullGranted(bool granted);
+    // Whether the engine has agent.choice, then asks it for the one in force.
+    void setChoiceSupported(bool supported);
     ui_agent::AgentLaunch launch() const { return model_.launch(); }
 
     void onEvent(const api::EngineEvent& e);
@@ -73,9 +75,8 @@ private:
 // Wires the controller to the engine link and, only where the engine
 // announces "agent.control", puts it in the QML context as `mixAgent` (the
 // Setup menu and AiWindows read it there, so Main.qml is not touched; an
-// engine without the capability gets no entry that would lie). The Full
-// grant defaults to none: the launcher that issues the agent's token calls
-// setFullGranted().
+// engine without the capability gets no entry that would lie). Whether
+// the launch grants Full comes with the engine's answer to agent.choice.
 void attach_agent_panel(QQmlContext* context, AgentPanelController& panel, ControlAdapter& engine);
 // ADR-0380 U2: the engine's InterfaceCommand events run through `run` (the
 // shell's invokeWith), queued on `context`'s thread after the poll.

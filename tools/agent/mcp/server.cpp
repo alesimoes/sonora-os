@@ -97,6 +97,7 @@ Value Server::dispatch(const std::string& method, const Value* params,
     }
     if (method == "tools/list") return list_tools();
     if (method == "resources/list") return list_resources();
+    if (method == "resources/templates/list") return list_resource_templates();
     if (method == "tools/call") return call_tool(params, code, message);
     if (method == "resources/read") return read_resource(params, code, message);
     code = kMethodNotFound;
@@ -164,6 +165,23 @@ Value Server::list_resources() const {
     }
     Value r = Value::object();
     r.set("resources", std::move(list));
+    return r;
+}
+
+Value Server::list_resource_templates() const {
+    Value list = Value::array();
+    for (const auto& res : registry_.resources()) {
+        if (!res.paged) continue;
+        Value item = Value::object();
+        item.set("uriTemplate", Value::string(res.uri + "{?offset,limit}"));
+        item.set("name", Value::string(res.name + " page"));
+        item.set("description", Value::string("A page of " + res.uri +
+                                              ": offset is the previous page's next_offset"));
+        item.set("mimeType", Value::string(res.mime_type));
+        list.push(std::move(item));
+    }
+    Value r = Value::object();
+    r.set("resourceTemplates", std::move(list));
     return r;
 }
 

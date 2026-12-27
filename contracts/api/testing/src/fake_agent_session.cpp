@@ -43,7 +43,9 @@ FakeAgentSession::FakeAgentSession(model::History& live, Config config)
     : live_(live), cfg_(std::move(config)) {}
 
 bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
-    if (r.command == kCommandAgentApprove || r.command == kCommandAgentReject) {
+    if (r.command == kCommandAgentChoice && r.argument.empty()) return choose("", text);
+    if (r.command == kCommandAgentApprove || r.command == kCommandAgentReject ||
+        r.command == kCommandAgentChoice) {
         text = kAgentOperatorOnly;
         return false;
     }
@@ -78,6 +80,7 @@ bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
     if (r.command == kCommandAgentDiff) {
         text.clear();
         for (const std::string& d : diff_) text += (text.empty() ? "" : "\n") + ("diff\t" + d);
+        if (command_held_) text += (text.empty() ? "" : "\n") + agent_held_line(held_command_);
         return true;
     }
     if (r.command == kCommandAgentMeasure) {
@@ -100,6 +103,7 @@ bool FakeAgentSession::command(const CommandRequest& r, std::string& text) {
 }
 
 bool FakeAgentSession::operator_command(const CommandRequest& r, std::string& text) {
+    if (r.command == kCommandAgentChoice) return choose(r.argument, text);
     std::string session;
     if (!decode_agent_session(r.argument, session, text) || !session_matches(session, text)) {
         return false;
@@ -132,6 +136,35 @@ bool FakeAgentSession::operator_command(const CommandRequest& r, std::string& te
     return false;
 }
 
+bool FakeAgentSession::choose(const std::string& arg, std::string& text) {
+    if (!arg.empty()) {
+        AgentChoice c;
+        if (!decode_agent_choice(arg, c, text)) return false;
+        if (open_) {
+            text = std::string(kAgentPolicy) + ": the choice cannot change while a job is open";
+            return false;
+        }
+        if (c.profile == AgentProfile::Full && !cfg_.full_allowed) {
+            text = std::string(kAgentPolicy) + ": this launch grants the careful profile";
+            return false;
+        }
+        if (c.mode) choice_.mode = c.mode;
+        if (c.profile) choice_.profile = c.profile;
+    }
+    AgentChoiceState s;
+    s.mode = choice_.mode;
+    s.profile = choice_.profile.value_or(cfg_.full_allowed ? AgentProfile::Full
+                                                           : AgentProfile::Careful);
+    s.full_granted = cfg_.full_allowed;
+    if (open_) {
+        s.session = session();
+        s.job_mode = mode_;
+        s.job_profile = profile_;
+    }
+    text = encode_agent_choice_state(s);
+    return true;
+}
+
 bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     AgentBegin b;
     if (!decode_agent_begin(arg, b, text)) return false;
@@ -141,6 +174,10 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     }
     if (b.profile == AgentProfile::Full && !cfg_.full_allowed) {
         text = std::string(kAgentPolicy) + ": this token grants the careful profile";
+        return false;
+    }
+    if (b.profile == AgentProfile::Full && choice_.profile == AgentProfile::Careful) {
+        text = std::string(kAgentPolicy) + ": the operator chose the careful profile";
         return false;
     }
     if (open_) {
@@ -154,7 +191,7 @@ bool FakeAgentSession::begin(const std::string& arg, std::string& text) {
     open_ = true;
     ++number_;
     job_ = b.job;
-    mode_ = b.mode;
+    mode_ = choice_.mode.value_or(b.mode);
     profile_ = b.profile;
     ran_.clear();
     awaiting_review_ = false;
@@ -207,6 +244,10 @@ bool FakeAgentSession::run_command(const std::string& arg, std::string& text) {
         text.clear();
     }
     if (!allowed && !hold) {
+        audit(AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    if (!check_agent_save(c.command, members_.size(), text)) {
         audit(AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }

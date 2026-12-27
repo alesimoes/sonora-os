@@ -206,6 +206,18 @@ bool check_agent_budget(const AgentBudget& budget, const AgentUsage& used, uint3
     return false;
 }
 
+bool check_agent_save(const std::string& command, std::size_t staged, std::string& why) {
+    if (staged == 0) return true;
+    for (const char* c : kAgentSaveCommands) {
+        if (command != c) continue;
+        why = std::string(kAgentPolicy) + ": " + command + " would leave out this job's " +
+              std::to_string(staged) + (staged == 1 ? " staged change" : " staged changes") +
+              ", which are not in the session yet; call agent.commit, then agent.begin and save";
+        return false;
+    }
+    return true;
+}
+
 bool check_agent_commit(AgentJob job, bool measured_since_last_write, std::string& why) {
     if (job == AgentJob::General || measured_since_last_write) return true;
     why = std::string(kAgentUnmeasured) + " (" + agent_job_name(job) + " job)";

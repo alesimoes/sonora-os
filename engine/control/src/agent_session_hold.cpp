@@ -52,7 +52,14 @@ bool AgentSession::run_command(const std::string& arg, std::string& text) {
         audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
+    // Before any hold: approving a save that misses the job's own work would
+    // only spread the mistake.
+    if (!api::check_agent_save(c.command, members_.size(), text)) {
+        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
     ++usage_.calls;
+    if (c.command == "edit.undo" || c.command == "edit.redo") return step_command(c, text);
     if (api::agent_command_staged(c.tool, c.command)) return stage_command(c, text);
     // The engine, not the agent, says whether the act writes over a file.
     if (destructive &&

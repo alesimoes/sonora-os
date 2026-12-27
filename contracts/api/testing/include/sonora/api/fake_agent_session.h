@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_operator.h"
 #include "sonora/api/agent_policy.h"
 #include "sonora/api/messages.h"
 #include "sonora/model/history.h"
@@ -54,9 +55,10 @@ public:
     // Any agent.* command. True: `text` is the reply's message. False:
     // `text` is the refusal, starting with a kAgent* word.
     bool command(const CommandRequest& r, std::string& text);
-    // The operator's agent.approve and agent.reject (the interface's
-    // client). command() refuses both with kAgentOperatorOnly, as the
-    // engine does for the client holding agent rights.
+    // The operator's agent.approve, agent.reject and agent.choice (the
+    // interface's client). command() refuses all three with
+    // kAgentOperatorOnly, as the engine does for the client holding agent
+    // rights, but for a choice that only asks.
     bool operator_command(const CommandRequest& r, std::string& text);
 
     // Transport: begin is refused while recording, and a commit asked while
@@ -76,6 +78,7 @@ public:
 
 private:
     bool begin(const std::string& arg, std::string& text);
+    bool choose(const std::string& arg, std::string& text);
     bool run_command(const std::string& arg, std::string& text);
     bool hold_command(AgentCommand c, std::string& text);
     bool approve_command(std::string& text);
@@ -108,6 +111,7 @@ private:
     bool command_held_ = false;
     AgentCommand held_command_;
     uint64_t held_revision_ = 0;   // the live document when it was held
+    AgentChoice choice_;   // the operator's, for every job until changed
     AgentMode mode_ = AgentMode::Auto;
     AgentProfile profile_ = AgentProfile::Careful;
     std::vector<AgentCommand> ran_;

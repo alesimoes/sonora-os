@@ -48,6 +48,7 @@ bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::str
         text = api::kAgentToken;
         return false;
     }
+    if (r.command == api::kCommandAgentChoice) return choose(from, r.argument, text);
     if (r.command == api::kCommandAgentApprove || r.command == api::kCommandAgentReject) {
         // The holder is the agent: it never approves its own job.
         if (open_ && from == holder_) {
@@ -102,6 +103,9 @@ bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::str
     if (r.command == api::kCommandAgentDiff) {
         text.clear();
         for (const std::string& d : diff_) text += (text.empty() ? "" : "\n") + ("diff\t" + d);
+        if (command_held_) {
+            text += (text.empty() ? "" : "\n") + api::agent_held_line(held_command_);
+        }
         return true;
     }
     if (r.command == api::kCommandAgentMeasure) {
@@ -122,6 +126,16 @@ bool AgentSession::command(ClientId from, const api::CommandRequest& r, std::str
 }
 
 bool AgentSession::operator_command(const api::CommandRequest& r, std::string& text) {
+    const bool ok = settle(r, text);
+    end_orphan();
+    return ok;
+}
+
+void AgentSession::end_orphan() {
+    if (open_ && holder_gone_ && !held_ && !waits_for_operator()) kill("the agent left");
+}
+
+bool AgentSession::settle(const api::CommandRequest& r, std::string& text) {
     std::string session;
     if (!api::decode_agent_session(r.argument, session, text) || !session_matches(session, text)) {
         return false;
@@ -161,17 +175,24 @@ bool AgentSession::begin(ClientId from, const std::string& arg, std::string& tex
     }
     if (open_) {
         text = api::kAgentBusy;
+        if (waits_for_operator()) {
+            text += ": agent:" + std::to_string(number_) + " waits for the operator's approval (" +
+                    (command_held_ ? held_command_.tool : summary_) +
+                    "); it is approved or rejected in the Mix Agent window";
+        }
         return false;
     }
+    if (!choice_admits(from, b, text)) return false;
     if (host_.recording()) {
         text = api::kAgentRecording;
         return false;
     }
     open_ = true;
     holder_ = from;
+    holder_gone_ = false;
     ++number_;
     job_ = b.job;
-    mode_ = b.mode;
+    mode_ = choice_.mode.value_or(b.mode);
     profile_ = b.profile;
     budget_ = engine_agent_budget(profile_);
     awaiting_review_ = false;
@@ -180,6 +201,7 @@ bool AgentSession::begin(ClientId from, const std::string& arg, std::string& tex
     held_command_ = {};
     base_ = host_.document();
     staged_ = base_;
+    begin_revision_ = base_.revision;
     members_.clear();
     diff_.clear();
     removed_.clear();
@@ -202,6 +224,7 @@ void AgentSession::follow() {
     held_ = false;
     std::string ignored;
     finish_commit(ignored);
+    end_orphan();
 }
 
 void AgentSession::kill(const std::string& why) {
@@ -212,9 +235,9 @@ void AgentSession::kill(const std::string& why) {
 }
 
 void AgentSession::client_gone(ClientId id) {
-    if (open_ && id == holder_ && !held_ && !awaiting_review_ && !command_held_) {
-        kill("the agent left");
-    }
+    if (!open_ || id != holder_) return;
+    holder_gone_ = true;
+    end_orphan();
 }
 
 bool AgentSession::session_matches(const std::string& session, std::string& text) const {
@@ -250,6 +273,7 @@ void AgentSession::close() {
     open_ = false;
     held_ = false;
     holder_ = 0;
+    holder_gone_ = false;
     awaiting_review_ = false;
     destructive_staged_ = false;
     members_.clear();

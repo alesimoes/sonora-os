@@ -95,7 +95,8 @@ Registry::CallStatus Registry::call(const std::string& tool, const json::Value& 
 }
 
 bool Registry::read(const std::string& uri, json::Value& out, std::string& error) {
-    const auto owner = resource_owner_.find(uri);
+    // A query names a page of the same resource; its owner reads it.
+    const auto owner = resource_owner_.find(uri.substr(0, uri.find('?')));
     if (owner == resource_owner_.end()) {
         error = "unknown resource";
         return false;

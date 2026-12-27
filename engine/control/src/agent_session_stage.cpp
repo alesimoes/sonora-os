@@ -224,7 +224,7 @@ bool AgentSession::stage(const std::string& tool, const std::string& reason,
 bool AgentSession::commit(const std::string& arg, std::string& text) {
     api::AgentCommit c;
     if (!api::decode_agent_commit(arg, c, text) || !session_matches(c.session, text)) return false;
-    if (c.base_revision != base_.revision) {
+    if (c.base_revision != begin_revision_) {
         text = api::kAgentStale;
         return false;
     }
@@ -274,12 +274,15 @@ bool AgentSession::finish_commit(std::string& text) {
         compound.ops = members_;
         compound.label = reply.label;
         std::string why;
-        if (!host_.apply_edit(model::Operation(std::move(compound)), why)) {
+        const model::Operation op(std::move(compound));
+        const bool undoable = model::is_undoable(op);
+        if (!host_.apply_edit(op, why)) {
             text = std::string(api::kAgentStale) + ": " + why;
             audit(api::AgentVerdict::Refused, "agent.commit", summary_, text);
             set_state(api::AgentState::Stale, text);
             return false;
         }
+        committed(undoable);
     }
     reply.revision = host_.document().revision;
     audit(api::AgentVerdict::Committed, "agent.commit", summary_, reply.label);

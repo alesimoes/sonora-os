@@ -8,8 +8,11 @@
 #include <chrono>
 #include <cstdio>
 #include <filesystem>
+#include <memory>
+#include <mutex>
 #include <string>
 #include <thread>
+#include <utility>
 #include <vector>
 
 #include "sonora/api/agent_control.h"
@@ -67,6 +70,36 @@ bool await_audit(InProcessEngine& engine, Inbox& in, const std::string& tool, Ag
     return false;
 }
 
+// What a client attached late is sent, from the control thread.
+class Greeted {
+public:
+    void take(EngineControlServer::Frame f) {
+        const std::lock_guard<std::mutex> hold(lock_);
+        frames_.push_back(std::move(f));
+    }
+    // Whether an AgentState AwaitingReview is among it.
+    bool told_of_the_wait() {
+        const std::lock_guard<std::mutex> hold(lock_);
+        wire::Reassembler reassembler;
+        for (const EngineControlServer::Frame& f : frames_) {
+            std::string message, error;
+            wire::Type type{};
+            EngineEvent e;
+            if (reassembler.add(*f, message, error) == wire::Reassembler::Result::Complete &&
+                wire::peek_type(message, type) && type == wire::Type::EngineEvent &&
+                wire::decode(message, e, error) && e.kind == EventKind::AgentState &&
+                e.flags == static_cast<uint32_t>(AgentState::AwaitingReview)) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+private:
+    std::mutex lock_;
+    std::vector<EngineControlServer::Frame> frames_;
+};
+
 void held_destructive_through_the_server() {
     const fs::path dir = fs::temp_directory_path() / "sonora_test_agent_server";
     std::error_code ec;
@@ -107,6 +140,19 @@ void held_destructive_through_the_server() {
     r = await(agent, in, agent.send(command("transport.play")));
     CHECK(r != nullptr && r->result != DispatchResult::Ok &&
           mentions(r->message, kAgentAwaitingReview));
+
+    // ADR-0380 item 9: an interface that attaches now is told that the job
+    // waits, or its Approve button would never appear.
+    const auto late = std::make_shared<Greeted>();
+    agent.server().attach([late](EngineControlServer::Frame f) { late->take(std::move(f)); }, {});
+    bool told = false;
+    for (int i = 0; i < 20000 && !told; ++i) {
+        agent.poll(in);
+        told = late->told_of_the_wait();
+        if (!told) std::this_thread::sleep_for(std::chrono::milliseconds(1));
+    }
+    CHECK(told);
+
     const CommandRequest approve =
         agent_request(kCommandAgentApprove, encode_agent_session(begun.session));
     r = await(agent, in, agent.send(approve));

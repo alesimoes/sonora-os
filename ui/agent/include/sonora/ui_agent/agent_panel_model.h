@@ -3,13 +3,16 @@
 // The Mix Agent panel's state machine (ai.agent_protocol, slice U1). It reads
 // EngineEvent AgentState / AgentAudit and the replies to the commands it
 // sends, and it sends only the operator's own: agent.diff, agent.approve,
-// agent.reject and agent.rollback. It never begins a job: the launcher (the
+// agent.reject, agent.rollback and agent.choice. It never begins a job: the launcher (the
 // Claude engine, ADR-0332) reads launch() for what the operator asked.
 //
-// Profile: the engine grants Full from its launch configuration; the panel
-// only requests it. request_profile(Full) without the grant is refused with
-// a held notice and the request stays Careful, so the chooser never shows a
-// profile the engine will not give. Nothing here is on the audio thread.
+// Mode and profile are the engine's (agent.choice, api/agent_operator.h):
+// set_review() and request_profile() ask it, and the chooser shows what it
+// answered, never what was only pressed. The engine grants Full from its
+// launch configuration: without the grant request_profile(Full) is refused
+// with a held notice. A job that was already waiting when the interface
+// started is shown from the engine's standing AgentState and agent.diff.
+// Nothing here is on the audio thread.
 #pragma once
 
 #include <cstdint>
@@ -18,6 +21,7 @@
 #include <vector>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_operator.h"
 #include "sonora/api/messages.h"
 #include "sonora/ui_agent/agent_view.h"
 
@@ -47,9 +51,16 @@ public:
     // Whether this engine's launch configuration grants Full.
     void set_full_granted(bool granted);
 
-    // A new window session: nothing of a previous one stays (the choices
-    // go back to Auto and Careful).
+    // Whether this engine has agent.choice; without it the choosers cannot
+    // act and say so.
+    void set_choice_supported(bool supported) { choice_supported_ = supported; }
+
+    // A new interface: nothing of a previous one stays. Not for a window
+    // opened again: the job it shows goes on meanwhile, and the engine does
+    // not repeat its events.
     void open();
+    // Asks the engine for the choice in force; the reply sets the choosers.
+    void query_choice();
 
     // Mode and profile for the next job. Refused while a job is open.
     void set_review(bool review);
@@ -77,11 +88,14 @@ private:
     void request_diff();
     void begin_session(uint64_t number);
     void send(const char* command);
+    void send_choice(const api::AgentChoice& c);
+    void adopt_choice(const std::string& text);
     void parse_diff(const std::string& text);
     std::string budget_text() const;
 
     AgentLink* link_ = nullptr;
     Stopper stopper_;
+    bool choice_supported_ = true;
     bool full_granted_ = false;
     bool review_ = false;
     api::AgentProfile profile_ = api::AgentProfile::Careful;

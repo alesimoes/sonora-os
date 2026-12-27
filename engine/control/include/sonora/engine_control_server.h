@@ -735,6 +735,7 @@ private:
     std::string inputs_missing_;
     std::string take_failed_;
     std::string fatal_;
+    std::string agent_state_;   // the last AgentState (ADR-0380 item 9)
     // The takes on disk the open session does not name (orphan_offer.h),
     // offered as one standing RecoveryOffer until placed or left. Found at
     // start and at every session open, never during a take (a Load is

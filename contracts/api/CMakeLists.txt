@@ -33,6 +33,7 @@ add_library(sonora_api STATIC
   src/agent_control_wire.cpp
   src/agent_policy.cpp
   src/agent_command_wire.cpp
+  src/agent_operator_wire.cpp
   src/agent_import_file_wire.cpp
   src/agent_ui_relay.cpp
   src/about_wire.cpp
@@ -292,6 +293,12 @@ add_test(NAME api_meter_channel COMMAND test_api_meter_channel)
 add_executable(test_api_agent_control_wire tests/test_agent_control_wire.cpp)
 target_link_libraries(test_api_agent_control_wire PRIVATE sonora_api)
 add_test(NAME api_agent_control_wire COMMAND test_api_agent_control_wire)
+
+# agent.choice and the held command's agent.diff line (ADR-0380 item 9): the
+# texts, the fake that answers them, and its save refusal.
+add_executable(test_api_agent_operator tests/test_agent_operator.cpp)
+target_link_libraries(test_api_agent_operator PRIVATE sonora_api_fake sonora_model)
+add_test(NAME api_agent_operator COMMAND test_api_agent_operator)
 
 # The agent session's fake: staging, refusals, one-undo commit, rebase or
 # kAgentStale, recording hold (ADR-0337, ADR-0338).

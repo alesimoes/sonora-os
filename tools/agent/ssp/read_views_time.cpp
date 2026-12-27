@@ -28,7 +28,7 @@ ToolResult timeline_read(const json::Value& doc, const json::Value& args) {
                            [](const json::Value& v) { return v; }));
     out.set("markers", paged(pointers(array_of(doc, "markers")), page, [](const json::Value& m) {
                 json::Value line = json::Value::object();
-                line.set("id", text(opaque("mk:", m.find("id"))));
+                line.set("id", text(opaque("mrk:", m.find("id"))));
                 copy_keys(m, line, {"position", "length", "name"});
                 return line;
             }));

@@ -404,6 +404,15 @@ bool agent_command_mapped(const std::string& tool, const std::string& command);
 bool check_agent_command(AgentProfile profile, AgentMode mode, const std::string& tool,
                          const std::string& command, bool recording, std::string& why);
 
+// Whether `command` may run with `staged` members not committed yet. A save
+// (kAgentSaveCommands) writes the document, which does not hold them, so it
+// is refused (kAgentPolicy, with the count and what to call) rather than
+// reported as saved without the job's work.
+inline constexpr const char* kAgentSaveCommands[] = {
+    "app.save", "app.save_as", "app.save_copy_in", "app.save_as_template",
+};
+bool check_agent_save(const std::string& command, std::size_t staged, std::string& why);
+
 // The commit gate: Mix and Master jobs must have measured after their last
 // write. Recording is not a refusal here: the commit is held (AgentState).
 bool check_agent_commit(AgentJob job, bool measured_since_last_write, std::string& why);

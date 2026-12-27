@@ -24,6 +24,7 @@
 #include "../ssp/write_transport.h"
 #include "fakes.h"
 #include "sonora/api/agent_import_file.h"
+#include "sonora/api/agent_operator.h"
 #include "sonora/api/agent_policy.h"
 #include "sonora/api/fake_agent_session.h"
 #include "sonora/model/history.h"
@@ -275,6 +276,45 @@ int test_reads(mcp::Framing f) {
     std::string error;
     CHECK(rig.registry->read("ssp://mixer", resource, error));
     CHECK(resource.find("items") != nullptr);
+    CHECK(rig.registry->read("ssp://mixer?offset=0&limit=1", resource, error));
+    CHECK(resource.find("items")->items().size() == 1);
+    CHECK(!rig.registry->read("ssp://mixer?first", resource, error));
+    if (f == mcp::Framing::Mcp) {
+        const Value r = rig.send(R"({"jsonrpc":"2.0","id":98,"method":"resources/templates/list"})");
+        const Value* list = r.find("result") ? r.find("result")->find("resourceTemplates") : nullptr;
+        CHECK(list && list->items().size() == 6);
+    }
+    return 0;
+}
+
+// The operator settled the job in Sonora: the agent's next begin is not told
+// that its old one is still open.
+int test_begin_after_the_operator_settled(mcp::Framing f) {
+    for (const char* answer : {api::kCommandAgentApprove, api::kCommandAgentReject}) {
+        Rig rig(f, true);
+        CHECK(ok(rig.call("agent.begin", R"({"intent":"x","mode":"review","job":"general"})")));
+        CHECK(ok(rig.call("agent.commit", R"({"summary":"s"})")));
+        CHECK(!ok(rig.call("agent.begin", R"({"intent":"y","job":"general"})")));
+        std::string text;
+        CHECK(rig.fake.operator_command(
+            api::agent_request(answer, api::encode_agent_session(rig.fake.session())), text));
+        CHECK(ok(rig.call("agent.begin", R"({"intent":"y","job":"general"})")));
+        CHECK(rig.policy.in_job());
+    }
+    return 0;
+}
+
+// The operator chose Review: an Auto begin answers the mode it really got.
+int test_begin_reports_the_operators_mode(mcp::Framing f) {
+    Rig rig(f, true);
+    std::string text;
+    CHECK(rig.fake.operator_command(
+        api::agent_request(api::kCommandAgentChoice,
+                           api::encode_agent_choice({api::AgentMode::Review, std::nullopt})),
+        text));
+    const Value begun = rig.call("agent.begin", R"({"intent":"x","mode":"auto","job":"general"})");
+    CHECK(ok(begun) && data_text(begun, "mode") == "review");
+    CHECK(rig.policy.job().mode == api::AgentMode::Review);
     return 0;
 }
 
@@ -398,6 +438,59 @@ int test_ui_tools_relay() {
     return 0;
 }
 
+// What a read names, a write takes: the ids go from one to the other as they
+// are, with nothing rewritten on the way.
+int test_read_ids_feed_the_writes() {
+    ServerRig rig;
+    model::Id next = rig.live.current().next_id;
+    model::AddTrack track;
+    track.track = next++;
+    track.playlist = next++;
+    track.name = "Kick";
+    track.playlist_name = "Kick.01";
+    track.mix.input = {0};
+    model::AddSource source;
+    source.source.id = next++;
+    source.source.path = "audio/kick.wav";
+    source.source.length = 960000;
+    model::PlaceRegion place;
+    place.playlist = track.playlist;
+    place.region.id = next++;
+    place.region.name = "take";
+    place.region.length = 48000;
+    place.region.channels = {model::SourceRef{source.source.id, 0}};
+    place.split_right_id = next + 10;
+    std::string error;
+    CHECK(rig.live.apply(model::Operation(track), error));
+    CHECK(rig.live.apply(model::Operation(source), error));
+    CHECK(rig.live.apply(model::Operation(place), error));
+
+    CHECK(ok(rig.call("agent.begin", R"({"intent":"edit","job":"general"})")));
+    const std::string ref = "trk:" + std::to_string(track.track);
+    const Value read = rig.call("regions.list", R"({"track":")" + ref + "\"}");
+    CHECK(ok(read));
+    if (!ok(read)) return 1;
+    const Value* data = read.find("data");
+    const std::string playlist = data->find("playlist")->text();
+    const Value& region = data->find("regions")->find("items")->items()[0];
+    const std::string id = region.find("id")->text();
+    std::string channels, why;
+    CHECK(sonora::json::write(*region.find("channels"), channels, why));
+    CHECK(ok(rig.call("region.move", R"({"playlist":")" + playlist + R"(","region":")" + id +
+                                         R"(","position":96000,"reason":"later"})")));
+    CHECK(ok(rig.call("region.place", R"({"playlist":")" + playlist +
+                                          R"(","position":0,"length":48000,"channels":)" + channels +
+                                          R"(,"reason":"again"})")));
+    const Value files = rig.call("sources.list", "{}");
+    CHECK(ok(files) && files.find("data")->find("items")->items()[0].find("id")->text() ==
+                           region.find("channels")->items()[0].find("source")->text());
+    // The form the reads gave before is still taken.
+    CHECK(ok(rig.call("region.move", R"({"playlist":")" + playlist + R"(","region":"reg:)" +
+                                         std::to_string(place.region.id) +
+                                         R"(","position":192000,"reason":"later"})")));
+    return 0;
+}
+
 // source.import_file is the contract's staged pair: it runs at once, never
 // held, with the argument the engine decodes.
 int test_import_file_runs_staged() {
@@ -436,12 +529,15 @@ int main() {
         failed += test_review_mode(f);
         failed += test_without_token_nothing_is_sent(f);
         failed += test_reads(f);
+        failed += test_begin_after_the_operator_settled(f);
+        failed += test_begin_reports_the_operators_mode(f);
         if (failed != before) std::fprintf(stderr, "in framing %s\n", framing_name(f));
     }
     failed += test_tool_list();
     failed += test_every_coverage_tool_is_registered();
     failed += test_import_file_runs_staged();
     failed += test_ui_tools_relay();
+    failed += test_read_ids_feed_the_writes();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

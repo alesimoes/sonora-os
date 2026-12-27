@@ -16,7 +16,9 @@
 //   Command "agent.apply"    encode_agent_apply(): one tool call, its
 //                            members as op_codec bytes, all or none staged
 //                            on the scratch copy. Ok: encode_agent_apply_reply().
-//   Command "agent.diff"     encode_agent_session(). Ok: "diff\t<line>" lines.
+//   Command "agent.diff"     encode_agent_session(). Ok: "diff\t<line>" lines and,
+//                            while a command is held for the operator, one
+//                            kAgentHeldLine line (api/agent_operator.h).
 //   Command "agent.measure"  encode_agent_session(). Ok: encode_agent_measure().
 //   Command "agent.note"     encode_agent_note(): a one-line reason, audited.
 //   Command "agent.commit"   encode_agent_commit(). Ok: encode_agent_commit_reply(),
@@ -43,6 +45,12 @@
 //                            which checks again: recording keeps it held
 //                            (kAgentRecording), a moved document drops it
 //                            (kAgentStale).
+//   Command "agent.choice"   the operator's: api/agent_operator.h.
+//
+// An engine sends the last AgentState again to a client that attaches later,
+// so a job that waits for the operator is seen by an interface that starts
+// after it. The hold outlives the agent: when its client is gone, settling
+// what waits ends the job.
 //
 // Profiles (ADR-0341): AgentBegin.profile is Careful (ADR-0338's rails,
 // no agent.command) or Full (every tool of docs/protocol/ssp/v1/

@@ -114,6 +114,12 @@ Value make_track(int id) {
             region.set("name", Value::string("take"));
             region.set("position", Value::integer(r * 48000));
             region.set("length", Value::integer(48000));
+            Value refs = Value::array();
+            Value ref = Value::object();
+            ref.set("id", Value::integer(7));
+            ref.set("channel", Value::integer(0));
+            refs.push(std::move(ref));
+            region.set("source", std::move(refs));
             regions.push(std::move(region));
         }
         pl.set("regions", std::move(regions));
@@ -196,6 +202,19 @@ Value make_session() {
     m.set("length", Value::integer(0));
     markers.push(std::move(m));
     doc.set("markers", std::move(markers));
+    Value sources = Value::array();
+    for (int i = 1; i <= 60; ++i) {
+        Value s = Value::object();
+        s.set("id", Value::integer(i));
+        s.set("path", Value::string("Audio Files/Audio " + std::to_string(i) + ".wav"));
+        s.set("channels", Value::integer(1));
+        s.set("length", Value::integer(2880000));
+        s.set("kind", Value::string("recorded"));
+        s.set("take", Value::integer(2));
+        s.set("recorded_on_track", Value::integer(3));
+        sources.push(std::move(s));
+    }
+    doc.set("sources", std::move(sources));
     return doc;
 }
 
@@ -244,7 +263,7 @@ const Value* items_of(const ssp::ToolResult& r) {
 int test_tools_and_resources() {
     Rig rig;
     const auto tools = rig.provider.tools();
-    CHECK(tools.size() == 11);
+    CHECK(tools.size() == 12);
     for (const auto& t : tools) {
         CHECK(t.kind == "read");
         const Value* ro = t.annotations.find("readOnlyHint");
@@ -252,7 +271,7 @@ int test_tools_and_resources() {
         std::string why;
         CHECK(ssp::check_schema(t.input_schema, why));
     }
-    CHECK(rig.provider.resources().size() == 6);
+    CHECK(rig.provider.resources().size() == 7);
     return 0;
 }
 
@@ -325,7 +344,9 @@ int test_track_get_and_regions() {
     CHECK(!r.is_error && r.data.find("playlist")->text() == "pl:5007");
     const Value* regions = r.data.find("regions");
     CHECK(regions->find("items")->items().size() == 2 && regions->find("next_offset")->text() == "2");
-    CHECK(regions->find("items")->items()[0].find("id")->text() == "reg:50070");
+    CHECK(regions->find("items")->items()[0].find("id")->text() == "rgn:50070");
+    const Value& channel = regions->find("items")->items()[0].find("channels")->items()[0];
+    CHECK(channel.find("source")->text() == "src:7" && channel.find("channel")->text() == "0");
     const ssp::ToolResult other = rig.call("regions.list", R"({"track":"trk:7","playlist":"pl:6007"})");
     CHECK(!other.is_error && other.data.find("playlist")->text() == "pl:6007");
     CHECK(rig.call("regions.list", R"({"track":"trk:7","playlist":"pl:1"})").is_error);
@@ -392,13 +413,44 @@ int test_session_transport_timeline_groups() {
     const ssp::ToolResult tl = rig.call("timeline.read", R"({"limit":2})");
     CHECK(tl.data.find("tempo")->find("items")->items().size() == 2);
     CHECK(tl.data.find("tempo")->find("next_offset")->text() == "2");
-    CHECK(tl.data.find("markers")->find("items")->items()[0].find("id")->text() == "mk:40");
+    CHECK(tl.data.find("markers")->find("items")->items()[0].find("id")->text() == "mrk:40");
 
     const ssp::ToolResult groups = rig.call("groups.list", "{}");
     const auto& lines = items_of(groups)->items();
     CHECK(lines.size() == 3 && lines[0].find("kind")->text() == "group");
     CHECK(lines[1].find("kind")->text() == "vca" && lines[2].find("kind")->text() == "folder");
     CHECK(lines[0].find("members")->items()[0].text() == "trk:1");
+    return 0;
+}
+
+int test_sources() {
+    Rig rig;
+    const ssp::ToolResult r = rig.call("sources.list", R"({"offset":6,"limit":2})");
+    CHECK(!r.is_error && r.data.find("total")->text() == "60");
+    CHECK(items_of(r)->items().size() == 2);
+    const Value& s = items_of(r)->items()[0];
+    CHECK(s.find("id")->text() == "src:7" && s.find("path")->text() == "Audio Files/Audio 7.wav");
+    CHECK(s.find("recorded_on_track")->text() == "trk:3" && s.find("length")->text() == "2880000");
+    return 0;
+}
+
+// A resource is not only its first page: the address names the page the
+// tool's arguments would.
+int test_resources_page_by_their_address() {
+    Rig rig;
+    Value out;
+    std::string error;
+    CHECK(rig.provider.read("ssp://tracks?offset=50&limit=20", out, error));
+    CHECK(out == rig.call("tracks.list", R"({"offset":50,"limit":20})").data);
+    CHECK(out.find("next_offset")->text() == "70");
+    CHECK(rig.provider.read("ssp://sources?offset=50", out, error));
+    CHECK(out.find("items")->items().size() == 10 && out.find("next_offset")->is_null());
+    for (const char* bad : {"ssp://tracks?page=2", "ssp://tracks?offset=-1", "ssp://tracks?offset",
+                            "ssp://tracks?offset=1&offset=2", "ssp://transport?offset=1"}) {
+        error.clear();
+        CHECK(!rig.provider.read(bad, out, error) && !error.empty());
+    }
+    for (const auto& r : rig.provider.resources()) CHECK(r.paged == (r.uri != "ssp://transport"));
     return 0;
 }
 
@@ -430,6 +482,8 @@ int main() {
     failed += test_mixer_is_bounded_and_insert_get_is_complete();
     failed += test_automation();
     failed += test_session_transport_timeline_groups();
+    failed += test_sources();
+    failed += test_resources_page_by_their_address();
     failed += test_refusal_passes_through_and_resources();
     if (failed) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);

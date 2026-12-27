@@ -117,11 +117,27 @@ std::string text_arg(const json::Value& args, const char* key) {
     return v && v->is_string() ? v->text() : std::string();
 }
 
+// What each channel plays, in region.place's own shape, so a region read can
+// be placed again as it is.
+json::Value region_channels(const json::Value& refs) {
+    json::Value out = json::Value::array();
+    for (const json::Value& ref : refs.items()) {
+        const std::string id = opaque("src:", ref.find("id"));
+        if (id.empty()) continue;
+        json::Value c = json::Value::object();
+        c.set("source", text(id));
+        c.set("channel", integer(number_of(ref.find("channel"), 0)));
+        out.push(std::move(c));
+    }
+    return out;
+}
+
 json::Value region_line(const json::Value& r) {
     json::Value out = json::Value::object();
-    out.set("id", text(opaque("reg:", r.find("id"))));
+    out.set("id", text(opaque("rgn:", r.find("id"))));
     copy_keys(r, out, {"name", "colour", "position", "length", "source_offset", "gain_db", "mute",
                        "fade_in", "fade_out", "position_ticks", "length_ticks", "source"});
+    if (const json::Value* refs = array_of(r, "source")) out.set("channels", region_channels(*refs));
     return out;
 }
 
@@ -132,6 +148,15 @@ json::Value playlist_line(const json::Value& p, bool active) {
     out.set("active", json::Value::boolean(active));
     out.set("region_count", integer(static_cast<std::int64_t>(size_of(p, "regions"))));
     out.set("crossfade_count", integer(static_cast<std::int64_t>(size_of(p, "crossfades"))));
+    return out;
+}
+
+json::Value source_line(const json::Value& s) {
+    json::Value out = json::Value::object();
+    out.set("id", text(opaque("src:", s.find("id"))));
+    copy_keys(s, out, {"path", "channels", "length", "format", "time_reference", "kind", "take"});
+    const std::string track = opaque("trk:", s.find("recorded_on_track"));
+    if (!track.empty()) out.set("recorded_on_track", text(track));
     return out;
 }
 
@@ -215,6 +240,10 @@ ToolResult regions_list(const json::Value& doc, const json::Value& args) {
     copy_keys(*chosen, out, {"name"});
     out.set("regions", paged(pointers(array_of(*chosen, "regions")), page_of(args), region_line));
     return ok(std::move(out));
+}
+
+ToolResult sources_list(const json::Value& doc, const json::Value& args) {
+    return ok(paged(pointers(array_of(doc, "sources")), page_of(args), source_line));
 }
 
 ToolResult groups_list(const json::Value& doc, const json::Value& args) {

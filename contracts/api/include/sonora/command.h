@@ -656,6 +656,8 @@ inline const std::vector<CommandSpec>& command_catalog() {
         {"agent.rollback", CommandTarget::None, "Discard the mix agent's changes", true},
         {"agent.approve", CommandTarget::None, "Apply the mix agent's reviewed changes", true},
         {"agent.reject", CommandTarget::None, "Discard the mix agent's reviewed changes", true},
+        // ADR-0380 item 9 (api/agent_operator.h): how the next jobs run.
+        {"agent.choice", CommandTarget::None, "Choose how the mix agent's next jobs run", true},
         // Protocol 111 (ADR-0341): a non-document command the agent runs.
         {"agent.command", CommandTarget::None, "Run a command for the mix agent", true},
         // Protocol 112 (ADR-0343, api/about.h): only an engine announcing

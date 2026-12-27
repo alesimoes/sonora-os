@@ -150,7 +150,8 @@ bool automation_edit(const Value& args, std::string& member, std::string& why) {
 bool marker_member(const std::string& tool, const Value& args, std::string& member,
                    std::string& why) {
     std::int64_t id = 0;
-    if (!id_of(text_of(args, "marker"), "mrk", id)) {
+    if (!id_of(text_of(args, "marker"), "mrk,mk", id)) {
+        // "mk" is what timeline.read called them before it gave this form.
         why = "marker must be a mrk:N id the engine issued";
         return false;
     }

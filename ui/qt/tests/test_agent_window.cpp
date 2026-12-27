@@ -61,7 +61,8 @@ struct Rig {
             std::string text;
             const api::CommandRequest r = api::agent_request(command.c_str(), argument);
             const bool operator_only =
-                command == api::kCommandAgentApprove || command == api::kCommandAgentReject;
+                command == api::kCommandAgentApprove || command == api::kCommandAgentReject ||
+                command == api::kCommandAgentChoice;
             const bool ok = operator_only ? fake.operator_command(r, text) : fake.command(r, text);
             drain();
             panel.onReply(command, ok, text);
@@ -125,6 +126,40 @@ void the_window_shows_the_status_and_hides_full_unless_granted() {
     delete o;
 }
 
+// The job came to wait with the window closed: the pill says so, and opening
+// the window shows the Approve button, however often it is closed.
+void a_job_that_waits_is_seen_with_the_window_closed() {
+    Rig r;
+    r.panel.toggleOpen();
+    CHECK(!r.panel.isOpen());
+    QQmlEngine engine;
+    engine.addImportPath(QStringLiteral("qrc:/"));
+    QVariantMap props;
+    props.insert("controller", QVariant::fromValue(static_cast<QObject*>(&r.panel)));
+    QQmlComponent window(&engine, QUrl(QStringLiteral("qrc:/sonora/qml/AgentWindow.qml")));
+    QQmlComponent waiting(&engine, QUrl(QStringLiteral("qrc:/sonora/qml/AgentWaitingPill.qml")));
+    QObject* o = window.createWithInitialProperties(props);
+    QObject* pill = waiting.createWithInitialProperties(props);
+    if (pill == nullptr) std::fprintf(stderr, "%s\n", qPrintable(waiting.errorString()));
+    CHECK(o != nullptr && pill != nullptr);
+    if (o == nullptr || pill == nullptr) return;
+    CHECK(!pill->property("visible").toBool());
+    r.review_job();
+    CHECK(pill->property("visible").toBool());
+    for (int i = 0; i < 2; ++i) {
+        r.panel.toggleOpen();
+        CHECK(r.panel.isOpen() && !pill->property("visible").toBool());
+        CHECK(find(o, "agentReviewBox")->property("visible").toBool());
+        CHECK(find(o, "agentDiff0") != nullptr);
+        if (i == 0) r.panel.toggleOpen();
+    }
+    r.panel.approve(false);
+    CHECK(find(o, "agentResult")->property("text").toString() == "Mix agent applied 1 change: done");
+    CHECK(!pill->property("visible").toBool());
+    delete pill;
+    delete o;
+}
+
 void a_refusal_is_a_held_notice_not_a_timed_line() {
     Rig r;
     r.panel.onReply(api::kCommandAgentApprove, false, api::kAgentOperatorOnly);
@@ -149,6 +184,7 @@ int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
     the_window_shows_the_status_and_hides_full_unless_granted();
+    a_job_that_waits_is_seen_with_the_window_closed();
     a_refusal_is_a_held_notice_not_a_timed_line();
     with_no_engine_the_panel_says_so();
     if (failures == 0) std::printf("test_ui_agent_window: all passed\n");

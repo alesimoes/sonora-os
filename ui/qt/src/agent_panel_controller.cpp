@@ -82,6 +82,12 @@ void AgentPanelController::setFullGranted(bool granted) {
     emit changed();
 }
 
+void AgentPanelController::setChoiceSupported(bool supported) {
+    model_.set_choice_supported(supported);
+    model_.query_choice();
+    emit changed();
+}
+
 void AgentPanelController::onEvent(const api::EngineEvent& e) {
     model_.on_event(e);
     emit changed();
@@ -94,7 +100,6 @@ void AgentPanelController::onReply(const std::string& command, bool ok, const st
 
 void AgentPanelController::toggleOpen() {
     open_ = !open_;
-    if (open_) model_.open();   // a new window session starts fresh
     emit openChanged();
     emit changed();
 }
@@ -142,6 +147,9 @@ void attach_agent_panel(QQmlContext* context, AgentPanelController& panel, Contr
     engine.setAgentReplySink([&panel](const std::string& command, bool ok, const std::string& message) {
         panel.onReply(command, ok, message);
     });
+    const auto& implemented = engine.info().implemented_commands;
+    panel.setChoiceSupported(std::find(implemented.begin(), implemented.end(),
+                                       api::kCommandAgentChoice) != implemented.end());
     context->setContextProperty(QStringLiteral("mixAgent"), &panel);
 }
 

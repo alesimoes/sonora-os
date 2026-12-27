@@ -105,4 +105,11 @@ Item {
         active: typeof mixAgent !== "undefined"
         sourceComponent: AgentWindow { controller: mixAgent }
     }
+    Loader {
+        objectName: "agentWaitingLoader"
+        // Above the footer, between the Finisher's tips and the toasts.
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
+        active: typeof mixAgent !== "undefined"
+        sourceComponent: AgentWaitingPill { controller: mixAgent }
+    }
 }

@@ -18,7 +18,7 @@
     "source": {
       "type": "integer",
       "minimum": 1,
-      "description": "The source's model id."
+      "description": "The number of the source's id: 7 for src:7 of sources.list."
     },
     "path": {
       "type": "string",

@@ -23,6 +23,7 @@
 #include "sonora/api/agent_import_file.h"
 #include "sonora/agent_session.h"
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_operator.h"
 #include "sonora/api/agent_policy.h"
 #include "sonora/api/agent_ui_relay.h"
 #include "sonora/api/wire.h"
@@ -41,7 +42,7 @@ const char* const kAgentCommands[] = {
     api::kCommandAgentBegin,   api::kCommandAgentRead,    api::kCommandAgentApply,
     api::kCommandAgentDiff,    api::kCommandAgentMeasure, api::kCommandAgentNote,
     api::kCommandAgentCommit,  api::kCommandAgentRollback, api::kCommandAgentApprove,
-    api::kCommandAgentReject,  api::kCommandAgentCommand,
+    api::kCommandAgentReject,  api::kCommandAgentCommand,  api::kCommandAgentChoice,
 };
 
 bool is_agent_command(const std::string& id) {
@@ -199,6 +200,14 @@ bool EngineControlServer::agent_run(const std::string& id, const std::string& ar
     if (is_agent_command(id)) {
         message = std::string(api::kAgentPolicy) + ": " + id + " is not a session command";
         return false;
+    }
+    // The interface sends its undo as a ModelRequest, not as the command.
+    if (id == "edit.undo" || id == "edit.redo") {
+        api::ModelRequest m;
+        m.action = id == "edit.undo" ? api::ModelAction::Undo : api::ModelAction::Redo;
+        std::string request;
+        api::wire::encode(m, request);
+        return agent_handle(request, message);
     }
     if (id == "app.save" || id == "app.save_as" || id == "app.save_copy_in") {
         return agent_save(id, argument, message);

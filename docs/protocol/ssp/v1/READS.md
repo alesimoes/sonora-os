@@ -12,7 +12,8 @@ session`) and costs one engine request. Server code: `tools/agent/ssp/read_*`.
 | `session.read` | `ssp://session` | info and one line per strip (role, fader, pan, mute, solo) |
 | `tracks.list` | `ssp://tracks` | kind, mono/stereo, inputs, monitor, folder, groups, VCAs, counts |
 | `track.get` | | one track and its playlists |
-| `regions.list` | | regions of a playlist: position, length, offset, gain, fades |
+| `regions.list` | | regions of a playlist: position, length, offset, gain, fades, and `channels` as `region.place` takes them |
+| `sources.list` | `ssp://sources` | the audio files: `src:` id, path, channels, length, take, track |
 | `groups.list` | `ssp://groups` | groups, VCAs, folders with members |
 | `mixer.read` | `ssp://mixer` | per strip: fader, pan, sends, output, inserts with plug-in identity and the first parameters |
 | `insert.get` | | one insert with every parameter value |
@@ -40,8 +41,9 @@ All carry `readOnlyHint: true`. The agent job's staged diff is `agent.diff`
 (session provider), not repeated here.
 
 Ids are opaque (ADR-0337): `trk:12`, `bus:60`, `vca:7`, `grp:3`, `fld:2`,
-`pl:11` (playlist), `reg:21`, `mk:40`, `master`, and `ins:<strip number or
-master>/<slot>` for an insert.
+`pl:11` (playlist), `rgn:21`, `src:7`, `mrk:40`, `master`, and `ins:<strip number or
+master>/<slot>` for an insert. The write tools take them as they are read; `reg:21`
+and `mk:40`, the form of the reads before 2026-12-27, are still accepted.
 
 ## Bounds
 
@@ -49,6 +51,7 @@ A list answers `{"total", "offset", "next_offset", "items"}`; `next_offset`
 is null on the last page. `limit` is at most 200 (100 for `mixer.read` and
 `automation.read`); a page also stops at 48 KiB of JSON, so a page of
 heavy items is shorter than `limit` and `next_offset` says where to go on.
+A resource address takes the same page: `ssp://tracks?offset=50&limit=20`.
 A 120-track session is three `tracks.list` pages. `mixer.read` shows 8
 parameters per insert (`param_count`, `params_truncated`); `insert.get`
 shows up to 512. `automation.read` returns `points` points per lane

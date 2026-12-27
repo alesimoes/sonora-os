@@ -102,6 +102,30 @@ first asked for an in-app grant, then decided against any consent mechanism.
      commands": admitted, refused while recording). Sync Tracks stays the
      interface's planner: `sync.tracks` opens it and its Apply is the
      operator's one `SetPlaylistRegions`.
+9. **Amendment 2026-12-27: the operator's side works end to end** (audit of
+   the mix agent). What waits for approval is unchanged (ADR-0348 §2 and the
+   held acts above); this makes it visible, answerable and settled.
+   - *Standing state*: the last `AgentState` is sent again to a client that
+     attaches later, and `agent.diff` adds one `held` line naming a held
+     command. A window opened after the hold shows Approve; closing the
+     window no longer forgets the job.
+   - *Orphans*: a job whose agent left while it waited stays for the
+     operator and ends once settled. `agent: another agent session is open`
+     names what waits.
+   - *`agent.choice`* (`api/agent_operator.h`): the operator's mode replaces
+     the one a begin asks for; the operator's profile is a ceiling. Refused
+     to the holder, and a client that chose is refused a begin, so the agent
+     never drops its own review. Clients have no identity on the wire
+     (ADR-0341), so this has the strength of the `agent.approve` gate, no
+     more. No protocol bump: a new command, announced in Hello.
+   - *Undo*: `edit.undo`/`edit.redo` step over the agent's own last undoable
+     commit, only while the document is as that commit left it (equal
+     revision) and nothing is staged. The history is the operator's.
+   - *Save*: a save while changes are staged is refused with their count: the
+     document does not hold them, and "saved" would be read as done.
+   - *Ids and pages*: reads issue the ids writes take (`rgn:`, `mrk:`,
+     `src:`; `reg:` and `mk:` stay accepted), `sources.list` lists the
+     sources, and a list resource takes `?offset=N&limit=N`.
 
 ## Rationale
 

@@ -36,6 +36,7 @@
 #include <vector>
 
 #include "sonora/api/agent_control.h"
+#include "sonora/api/agent_operator.h"
 #include "sonora/api/agent_policy.h"
 #include "sonora/api/messages.h"
 #include "sonora/model/operations.h"
@@ -136,10 +137,14 @@ public:
     // The kill switch: the open job is discarded, held or awaiting review
     // included; nothing reaches the document.
     void kill(const std::string& why);
-    // The holder went away: a running job ends as a kill.
+    // The holder went away: a running job ends as a kill; one that waits for
+    // the operator stays and ends when what waits is settled.
     void client_gone(ClientId id);
     // A session was opened: no job of the old one carries over.
-    void session_opened() { kill("the session was closed"); }
+    void session_opened() {
+        kill("the session was closed");
+        forget_steps();
+    }
 
     api::AgentState state() const { return state_; }
     bool command_held() const { return command_held_; }
@@ -152,7 +157,15 @@ public:
 
 private:
     bool begin(ClientId from, const std::string& arg, std::string& text);
+    // agent.choice (agent_session_choice.cpp).
+    bool choose(ClientId from, const std::string& arg, std::string& text);
+    bool choice_admits(ClientId from, const api::AgentBegin& b, std::string& text) const;
     bool operator_command(const api::CommandRequest& r, std::string& text);
+    bool settle(const api::CommandRequest& r, std::string& text);
+    bool waits_for_operator() const { return awaiting_review_ || command_held_; }
+    // Ends a job nobody can continue: its agent left while it waited, and
+    // what waited is settled. Left open it would refuse every new job.
+    void end_orphan();
     bool run_command(const std::string& arg, std::string& text);
     bool apply(const std::string& arg, std::string& text);
     bool start_measure(const api::CommandRequest& r, ClientId from, std::string& text);
@@ -161,6 +174,10 @@ private:
     bool hold_command(api::AgentCommand c, std::string& text);
     bool approve_command(std::string& text);
     void discard_held(const std::string& why);
+    // edit.undo and edit.redo (agent_session_history.cpp).
+    bool step_command(const api::AgentCommand& c, std::string& text);
+    void committed(bool undoable);
+    void forget_steps();
     bool ran_command(const api::AgentCommand& c, std::string& text);
     bool stage_command(const api::AgentCommand& c, std::string& text);
     // Checks and stages `ops` on the copy, all or none, audited under
@@ -185,6 +202,10 @@ private:
 
     AgentHost& host_;
     AgentGrant grant_;
+    // The operator's, for every job until changed, and the client it came from.
+    api::AgentChoice choice_;
+    bool choice_made_ = false;
+    ClientId choice_from_ = 0;
     bool open_ = false;
     bool held_ = false;
     bool measured_ = false;
@@ -203,6 +224,14 @@ private:
     uint64_t measure_seq_ = 0;
     uint64_t measure_started_ms_ = 0;
     ClientId holder_ = 0;
+    bool holder_gone_ = false;
+    // The revision agent.begin gave: agent.commit names it, and an undo in
+    // the job moves base_ but not what the agent was told.
+    uint64_t begin_revision_ = 0;
+    // The document right after the agent's last undoable commit, and after
+    // its undo of one; 0 when there is none.
+    uint64_t undo_revision_ = 0;
+    uint64_t redo_revision_ = 0;
     api::AgentMode mode_ = api::AgentMode::Auto;
     api::AgentJob job_ = api::AgentJob::General;
     api::AgentProfile profile_ = api::AgentProfile::Careful;

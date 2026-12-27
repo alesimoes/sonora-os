@@ -24,5 +24,6 @@ const char* profile_explanation(api::AgentProfile p);
 extern const char* const kTrashText;
 extern const char* const kFullNotGranted;
 extern const char* const kRecordingHold;
+extern const char* const kChoiceUnsupported;
 
 }  // namespace sonora::ui_agent

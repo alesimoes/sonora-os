@@ -81,6 +81,15 @@ a client without the token gets nothing.
   the same diff view you know from the rest of Sonora. You press **Approve** to
   apply them, or **Reject** to drop them. Claude cannot press either button.
 
+Choose in the Mix Agent window (Setup, Mix Agent) before a job starts. Your
+choice holds for every job until you change it, whatever Claude asks for. Until
+you choose, each job runs in the mode Claude asks for. **Careful** there keeps
+every job careful; **Full** lets a job be full, it does not make it so.
+
+When a job waits for you, a line at the bottom of the Sonora window says so,
+with a **Review** button. The job waits even if Claude has gone, or if you
+close the Mix Agent window; approving or rejecting it ends that wait.
+
 In both modes commands (transport, record, arm, track mute and solo, Save,
 a bounce to a new file) act at once and are not in the diff. An act no undo
 takes back (see below) is not run: Claude is told it needs your approval, and
@@ -95,6 +104,10 @@ These hold in both profiles and in both modes.
   the agent committed, a deleted track or an imported file included. When a
   job removes something, the commit summary lists what it removed by name.
   Mix changes are not undoable (see above): Undo does not restore them.
+  Claude can undo only its own last commit, and only while nobody edited the
+  session after it; it never steps back over your edits.
+- **Save.** Claude cannot save while it has changes that are not applied yet:
+  the file would miss them. It is told to apply them first.
 - **Audit trail.** Every call the agent makes, and what Sonora answered, is
   recorded in the audit. Nothing the agent does is hidden from you.
 - **Token.** Only a process that Sonora launched with its token can open an
@@ -225,4 +238,6 @@ are in [docs/protocol/ssp/clients.md](../protocol/ssp/clients.md).
 - **"agent: job budget spent"**. The job used its calls, renders or time. Start a
   new job for the rest.
 - **"agent: another agent session is open"**. One agent session runs at a time.
-  Wait for the current one to finish or roll back.
+  Wait for the current one to finish or roll back. When the message says a job
+  waits for the operator's approval, approve or reject it in the Mix Agent
+  window.
