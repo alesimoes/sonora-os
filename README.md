@@ -80,7 +80,7 @@ built on a real machine) and [Listen on Phone](docs/user/listen-on-phone.md).
 
 **Plug-ins** (`plugins/native/`, VST3 and LV2, their editors drawn from
 scratch with our own names): dynamics (AS-2A, AS-1176, AS-436 vari-mu, AS Compressor,
-AS Bus Compressor, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
+AS Bus Compressor, AS Punch, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
 AS Tube EQ, Tonal Trim, AS Resonance), colour (AS Tape, tube, AS Neural Tube, saturator,
 transformer, amp and cab), time and modulation (AS Echo, reverb, chorus,
 phaser, tremolo), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
