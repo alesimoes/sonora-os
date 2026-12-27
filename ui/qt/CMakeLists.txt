@@ -269,6 +269,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_hold.cpp
   src/mix_lane_faders.cpp
   src/send_model.h src/send_model.cpp
+  src/strip_solo.h src/strip_solo.cpp
   src/pdc_text.h src/pdc_text.cpp
   src/insert_shortcuts.h src/insert_shortcuts.cpp
   src/insert_model.h src/insert_model.cpp src/insert_model_detail.h src/insert_model_panel.cpp src/insert_model_telemetry.cpp src/insert_model_browser.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp

@@ -11,6 +11,7 @@
 #include "automation_edit.h"
 #include "fader_taper.h"
 #include "session_model.h"
+#include "strip_solo.h"
 
 namespace sonora::ui {
 
@@ -337,6 +338,12 @@ bool MixModel::soloClick(int track, int modifiers) {
         const QList<bool> solos = session_.solos();
         if (track < 0 || track >= solos.size()) return true;
         setAll(true, !solos[track]);
+        return true;
+    }
+    if (modifiers & Qt::ShiftModifier) {
+        std::string why;
+        session_.reportEdit(
+            solo_only(session_.controller().document(), session_.trackId(track), why), why);
         return true;
     }
     return false;

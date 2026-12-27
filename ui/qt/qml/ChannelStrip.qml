@@ -319,7 +319,7 @@ Rectangle {
             SoloButton {
                 id: soloButton
                 objectName: "solo" + strip.track
-                tip: "Solo. Alt: every track. Ctrl: solo safe"
+                tip: "Solo. Shift: only this one. Alt: every track. Ctrl: solo safe"
                      + (strip.groupIndex >= 0 ? ". Ctrl+Shift: this track only" : "")
                 tipDelay: strip.tipDelay
                 implicitWidth: strip.stateButton; implicitHeight: strip.stateHeight; fontPx: Theme.textCaption
