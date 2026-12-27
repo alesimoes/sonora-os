@@ -49,7 +49,10 @@ std::vector<FaceRack> more_racks() {
         {"tube", "AS Tube", "AS Tube", "TUBE DRIVE", 0xffb0722a, 0xff8f5b1f, 0xff1f1408, "hammer", 3,
          "pointer", false,
          {big("drive", "DRIVE", {"-12", "0", "+12", "+24", "+36"}), big("output", "OUTPUT", out24), big("mix", "MIX"),
-          small("sag", "SAG"), small("transformer", "IRON"), small("noise", "NOISE"), small("hum", "HUM"),
+          // Sag is the output stage's supply sag: with IRON at 0 that stage is not run
+          // (tube.cpp, level_active(kTransformer)) and the knob moves nothing, so it is
+          // drawn only once IRON is off its stop.
+          only_from(small("sag", "SAG"), "transformer", 0.0001), small("transformer", "IRON"), small("noise", "NOISE"), small("hum", "HUM"),
           toggle("auto_level", "AUTO LEVEL"), select("mains", "MAINS", {"50 Hz", "60 Hz"})}},
         // A variable-mu compressor: cream, a meter, the time constants on a switch.
         {"varimu", "AS-436", "AS-436", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,

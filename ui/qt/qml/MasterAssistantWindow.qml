@@ -176,6 +176,8 @@ Item {
                             objectName: "masterOpenMixBalance"
                             height: 32; width: 136
                             text: "Open Mix Balance"
+                            // Drawn only where the window can open Mix Balance (en.openMixBalance).
+                            visible: win.en.openMixBalance
                             available: win.en.openMixBalance
                             tip: win.v.mixBalanceTip
                             onClicked: win.mixBalanceRequested()
@@ -257,10 +259,11 @@ Item {
                 id: abRow
                 anchors.verticalCenter: parent.verticalCenter
                 visible: win.v.cards.length > 0 && !win.v.showFix
-                SButton { objectName: "masterAbBefore"; width: 96; height: 28; text: "Before"
+                // Before/After are drawn only when a loudness-matched preview exists (en.ab).
+                SButton { objectName: "masterAbBefore"; width: 96; height: 28; text: "Before"; visible: win.en.ab
                           active: !win.v.abAfter; available: win.en.ab; tip: win.v.abNote
                           onClicked: if (available) win.ma.setAbAfter(false) }
-                SButton { objectName: "masterAbAfter"; width: 96; height: 28; text: "After"
+                SButton { objectName: "masterAbAfter"; width: 96; height: 28; text: "After"; visible: win.en.ab
                           active: win.v.abAfter; available: win.en.ab; tip: win.v.abNote
                           onClicked: if (available) win.ma.setAbAfter(true) }
                 MasterChip { objectName: "masterMatched"; word: win.v.matchedBadge ? "Matched" : ""; tone: "within"

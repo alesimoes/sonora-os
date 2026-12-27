@@ -55,10 +55,8 @@ QVariantMap rack_map(const FaceRack& r) {
     }
     // The title strip's menu carries it (InsertPanel.qml), not the list under the panel.
     covered.append(QStringLiteral("quality"));
-    // The master finisher's retired sample-peak ceiling: the id stays for old
-    // states, nothing reads it (plugins/native/finisher, finisher.h), so it is
-    // not listed as a knob that does nothing. CEILING dBTP is the ceiling.
-    if (std::string(r.native) == "finisher") covered.append(QStringLiteral("ceiling"));
+    // Retired ids (FaceRack::retired) are not listed as knobs that do nothing.
+    for (const char* key : r.retired) covered.append(QString::fromLatin1(key));
     m.insert(QStringLiteral("controls"), controls);
     m.insert(QStringLiteral("covered"), covered);
     return m;

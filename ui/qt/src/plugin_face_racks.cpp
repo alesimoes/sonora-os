@@ -79,7 +79,8 @@ std::vector<FaceRack> core_racks() {
           big("release", "RELEASE"), small("lookahead", "LOOK-AHEAD"),
           // True-peak detection needs the detector's delay: with the look-ahead under
           // 0.5 ms (a tenth of its 0 to 5 ms travel) the limiter is the instant one,
-          // which has none, and the switch does nothing (limiter.cpp, kMinLookaheadMs).
+          // which has none, and the switch does nothing (limiter.cpp, kMinLookaheadMs):
+          // it is drawn only from there up.
           only_from(toggle("true_peak", "TRUE PEAK"), "lookahead", 0.0999),
           select("link", "CHANNELS", {"DUAL", "LINK"})}},
         // A console gate: black, a meter, timing below.

@@ -33,8 +33,9 @@ struct FaceControl {
     std::vector<std::string> marks;
     // Live only while the parameter `enabled_key` stands at step `enabled_step`
     // (a Modern-only knob while the Classic engine runs). Empty: always live.
-    // A control that does not apply is greyed, never removed, so the operator
-    // sees what the other mode offers.
+    // A control that does not apply is not drawn (it was greyed until
+    // 2026-12-27; the owner read a greyed knob as a broken one). Its slot is
+    // kept, so the rest of the panel does not move.
     const char* enabled_key = "";
     int enabled_step = 0;
     // The band it belongs to, 1-based, 0 none: every control of one band is
@@ -44,7 +45,7 @@ struct FaceControl {
     // Stands under the row-0 control of this index instead of taking the next
     // even slot of its row, so a band's knobs make one column. -1: even slots.
     int column = -1;
-    // Two more conditions, each on top of `enabled_key` and greyed the same
+    // Two more conditions, each on top of `enabled_key` and hidden the same
     // way. Live only while the choice `among_key` stands at one of `among`
     // (a macro that only some roles have a path for). Empty: no condition.
     const char* among_key = "";
@@ -75,6 +76,10 @@ struct FaceRack {
     // A unit whose controls shape a curve names the window that draws it ("bass_mono").
     // It reads the parameters only, so it is always shown.
     const char* curve = "";
+    // Parameters the processor keeps only so an old session loads (a retired
+    // id: nothing reads it while running). No control on the panel and no row
+    // in the list under it; the id, its state and its automation are untouched.
+    std::vector<const char*> retired;
 };
 
 struct Faceplate {

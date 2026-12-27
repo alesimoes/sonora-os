@@ -273,8 +273,9 @@ Column {
                 text: "ML stem model"
                 active: block.v.backendMl
                 activeColour: block.v.backendMarked ? Theme.caution : Theme.accent
-                available: block.en.backend && block.v.isolationOn && block.v.mlAvailable
-                tip: block.v.mlAvailable ? "" : "The ML stem model is not installed."
+                // Offered only where the ML stem model is installed; no build installs it yet.
+                visible: block.v.mlAvailable
+                available: block.en.backend && block.v.isolationOn
                 onClicked: if (available) block.tm.setBackendMl(true)
             }
         }
@@ -297,16 +298,9 @@ Column {
             id: diRow
             anchors.right: parent.right
             spacing: Theme.space2
-            SButton {
-                objectName: "toneRecordDi"
-                height: 32
-                width: 120
-                text: "Record DI"
-                visible: !block.tm.drumMode
-                available: block.en.recordDi
-                tip: block.en.recordDi ? "" : "Record a take with the transport, then Choose DI file."
-                onClicked: {}
-            }
+            // No "Record DI" button: it never had a handler (the window cannot record the
+            // DI itself, tone_match_controller.cpp). The DI is a take recorded with the
+            // transport, then chosen here.
             SButton {
                 objectName: "toneChooseDi"
                 height: 32

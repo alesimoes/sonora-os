@@ -489,8 +489,8 @@ int finisher_master_panel() {
 }
 
 // AS Track Finisher: the engine is always printed and explicit; the macros
-// answer to Modern only, so on Classic they are greyed (not removed) and take
-// no input, and follow the engine the moment it changes.
+// answer to Modern only, so on Classic they are not drawn (the id and its value
+// stay), take no input, and follow the engine the moment it changes.
 int finisher_track_panel() {
     const FaceRack* ft = nullptr;
     for (const FaceRack& r : face_racks())
@@ -525,11 +525,11 @@ int finisher_track_panel() {
     CHECK(step(r, "engine") == 0);
     QQuickItem* body = named(rack, k("faceKnob_body"));
     QQuickItem* depth = named(rack, k("faceKnob_depth"));
-    CHECK(body != nullptr && body->isVisible() && !body->isEnabled());
+    CHECK(body != nullptr && !body->isVisible() && !body->isEnabled());
     // What Classic shows is live as it was.
     CHECK(depth != nullptr && depth->isEnabled());
     CHECK(named(rack, k("faceSelector_engine"))->isEnabled());
-    // A greyed knob takes no drag.
+    // A knob that is not drawn takes no drag.
     const double before = position(r, "body");
     drag_up(r, body, 40);
     CHECK(position(r, "body") == before);
@@ -537,14 +537,18 @@ int finisher_track_panel() {
     r.inserts.paramStep(k("engine"), 1);
     r.settle();
     CHECK(step(r, "engine") == 1);
-    for (const char* id : {"body", "bite", "smash", "space"})
+    for (const char* id : {"body", "bite", "smash", "space"}) {
+        CHECK(named(rack, k("faceKnob_") + k(id))->isVisible());
         CHECK(named(rack, k("faceKnob_") + k(id))->isEnabled());
+    }
     drag_up(r, body, 40);
     CHECK(position(r, "body") > before + 0.05);
 
     r.inserts.paramStep(k("engine"), 0);
     r.settle();
-    CHECK(!body->isEnabled() && body->isVisible());
+    CHECK(!body->isEnabled() && !body->isVisible());
+    // The value set on Modern is kept while the knob is away.
+    CHECK(position(r, "body") > before + 0.05);
     return 0;
 }
 
@@ -554,8 +558,8 @@ const FaceRack* rack_of(const char* native) {
     return nullptr;
 }
 
-// AS Track Finisher on Modern: a macro is live only on a role that has a path
-// for it, greyed on every other and with no role (plugins/native/finisher's
+// AS Track Finisher on Modern: a macro is drawn only on a role that has a path
+// for it, and on no other nor with no role (plugins/native/finisher's
 // test_controls_answer holds the same table against the processor's data).
 int finisher_track_roles() {
     const FaceRack* ft = rack_of("finisher_track");
@@ -577,29 +581,37 @@ int finisher_track_roles() {
     CHECK(rack != nullptr);
     r.inserts.paramStep(k("engine"), 1);
     r.settle();
-    const auto live = [&](const char* id) { return named(rack, k("faceKnob_") + k(id))->isEnabled(); };
+    // Drawn and taking input, or neither: never a greyed knob.
+    const auto live = [&](const char* id) {
+        const QQuickItem* knob = named(rack, k("faceKnob_") + k(id));
+        return knob->isVisible() && knob->isEnabled();
+    };
+    const auto gone = [&](const char* id) {
+        const QQuickItem* knob = named(rack, k("faceKnob_") + k(id));
+        return !knob->isVisible() && !knob->isEnabled();
+    };
     for (const char* id : {"body", "bite", "smash", "space"}) CHECK(named(rack, k("faceKnob_") + k(id)) != nullptr);
     CHECK(step(r, "role") == 0);
-    CHECK(!live("body") && !live("bite") && !live("smash") && !live("space"));
+    CHECK(gone("body") && gone("bite") && gone("smash") && gone("space"));
     r.inserts.paramStep(k("role"), 3);  // Bass
     r.settle();
-    CHECK(live("body") && live("bite") && !live("smash") && !live("space"));
+    CHECK(live("body") && live("bite") && gone("smash") && gone("space"));
     r.inserts.paramStep(k("role"), 5);  // Snare
     r.settle();
-    CHECK(!live("body") && live("bite") && !live("smash") && live("space"));
+    CHECK(gone("body") && live("bite") && gone("smash") && live("space"));
     r.inserts.paramStep(k("role"), 1);  // Vocal lead
     r.settle();
-    CHECK(!live("body") && !live("bite") && live("smash") && !live("space"));
-    // Classic greys them whatever the role.
+    CHECK(gone("body") && gone("bite") && live("smash") && gone("space"));
+    // Classic takes them away whatever the role.
     r.inserts.paramStep(k("engine"), 0);
     r.settle();
-    CHECK(!live("smash"));
+    CHECK(gone("smash"));
     return 0;
 }
 
-// AS Limiter: TRUE PEAK is live only with the look-ahead on (0.5 ms and up, a
+// AS Limiter: TRUE PEAK is drawn only with the look-ahead on (0.5 ms and up, a
 // tenth of the knob's travel); under it the limiter is the instant one and
-// the switch does nothing, so it is greyed.
+// the switch does nothing, so it is not on the panel.
 int limiter_true_peak() {
     const FaceRack* lim = rack_of("limiter");
     CHECK(lim != nullptr);
@@ -613,7 +625,7 @@ int limiter_true_peak() {
     QQuickItem* rack = named(r.root, k("faceplate_rack"));
     CHECK(rack != nullptr);
     QQuickItem* sw = named(rack, k("faceToggle_true_peak"));
-    CHECK(sw != nullptr && sw->isVisible());
+    CHECK(sw != nullptr);
     const auto look = [&](double position) {
         r.inserts.paramBegin();
         r.inserts.paramPosition(k("lookahead"), position);
@@ -621,11 +633,62 @@ int limiter_true_peak() {
         r.settle();
     };
     look(0.5);
-    CHECK(sw->isEnabled());
+    CHECK(sw->isVisible() && sw->isEnabled());
     look(0.0);
-    CHECK(!sw->isEnabled() && sw->isVisible());
+    CHECK(!sw->isVisible() && !sw->isEnabled());
     look(0.2);
-    CHECK(sw->isEnabled());
+    CHECK(sw->isVisible() && sw->isEnabled());
+    return 0;
+}
+
+// AS Tube: SAG belongs to the output stage, which is not run with IRON at 0;
+// the knob is drawn only once IRON is off its stop.
+int tube_sag() {
+    const FaceRack* tube = rack_of("tube");
+    CHECK(tube != nullptr);
+    const FaceControl* sag = nullptr;
+    for (const FaceControl& each : tube->controls) sag = std::string(each.key) == "sag" ? &each : sag;
+    CHECK(sag != nullptr && std::string(sag->from_key) == "transformer" && sag->from_position > 0.0 &&
+          sag->from_position < 0.01);
+    ClarityRig r(2, {facecat::rack_entry(*tube)});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    CHECK(rack != nullptr);
+    QQuickItem* knob = named(rack, k("faceKnob_sag"));
+    CHECK(knob != nullptr);
+    const auto iron = [&](double position) {
+        r.inserts.paramBegin();
+        r.inserts.paramPosition(k("transformer"), position);
+        r.inserts.paramEnd();
+        r.settle();
+    };
+    iron(0.0);
+    CHECK(!knob->isVisible() && !knob->isEnabled());
+    iron(0.3);
+    CHECK(knob->isVisible() && knob->isEnabled());
+    return 0;
+}
+
+// A retired parameter (AS Finisher's sample-peak `ceiling`) has no control on
+// the panel and is in the panel's covered list, so the list under the panel
+// does not show it either; no other rack retires anything.
+int retired_not_listed() {
+    for (const FaceRack& each : face_racks()) {
+        const bool finisher = std::string(each.native) == "finisher";
+        CHECK(each.retired.size() == (finisher ? 1u : 0u));
+        for (const char* key : each.retired)
+            for (const FaceControl& c : each.controls) CHECK(std::string(c.key) != key);
+    }
+    const FaceRack* fm = rack_of("finisher");
+    CHECK(fm != nullptr && std::string(fm->retired[0]) == "ceiling");
+    // The processor still declares the id: an old session's value has somewhere to load.
+    CHECK(slurp_sources("finisher").find("\"ceiling\"") != std::string::npos);
+    ClarityRig r(2, {facecat::rack_entry(*fm)});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    const QStringList covered = r.inserts.panelFaceSpec().value(k("covered")).toStringList();
+    CHECK(covered.contains(k("ceiling")) && covered.contains(k("ceiling_dbtp")));
     return 0;
 }
 
@@ -756,7 +819,7 @@ int main(int argc, char** argv) {
     if (choosing() || racks() || bands_named()) return 1;
     std::printf("  choosing: ok\n");
     if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel() ||
-        finisher_master_panel() || finisher_track_roles() || limiter_true_peak())
+        finisher_master_panel() || finisher_track_roles() || limiter_true_peak() || tube_sag() || retired_not_listed())
         return 1;
     std::printf("faceplates: ok\n");
     return 0;

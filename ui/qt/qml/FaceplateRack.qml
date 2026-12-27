@@ -61,7 +61,7 @@ FacePanel {
     // A control pinned under a row-0 control (column) takes that one's place, not a slot of its row.
     function pinned(c) { return c.column !== undefined && c.column >= 0 }
     // The two further conditions of a control (FaceControl::among_key, from_key). A
-    // parameter the insert does not report (step -1) greys nothing.
+    // parameter the insert does not report (step -1) hides nothing.
     function alsoLive(c) {
         if (c.amongKey !== undefined && c.amongKey !== "") {
             const step = rack.face.now(c.amongKey).step
@@ -157,13 +157,16 @@ FacePanel {
             required property int index
             readonly property int place: rack.inRow(modelData.row).findIndex(c => c.key === modelData.key)
             readonly property bool big: modelData.kind === "K"
-            // A control gated on another (a Modern-only knob on Classic) is greyed and takes
-            // no click, wheel or focus; it is not removed. The face decides, QML only binds.
+            // A control gated on another (a Modern-only knob on Classic, a macro on a role with
+            // no path for it, true peak without the look-ahead) is not drawn while its condition
+            // does not hold: a greyed knob read as a control that is broken (owner, 2026-12-27).
+            // Its slot stays its own, so the others do not move when it comes and goes. The
+            // face decides, QML only binds.
             readonly property bool live: (modelData.enabledKey === undefined || modelData.enabledKey === "" ||
                                           rack.face.now(modelData.enabledKey).step === modelData.enabledStep) &&
                                          rack.alsoLive(modelData)
             enabled: live
-            opacity: live ? 1 : 0.5
+            visible: live
             readonly property color lettering: rack.bandInk(modelData)
             x: rack.pinned(modelData) ? rack.slotX(0, modelData.column) : rack.slotX(modelData.row, place)
             y: rack.rowY(modelData.row)

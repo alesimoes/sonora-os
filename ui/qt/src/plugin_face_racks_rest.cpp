@@ -109,12 +109,16 @@ std::vector<FaceRack> rest_racks() {
           toggle("guard", "CEILING ON", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
           select("target", "TARGET", {"PROFILE", "FILE"}, 2),
           // The engine, and the Loudness stage that answers to Modern only
-          // (ADR-0356 section 16): greyed on Classic, 0 to 200 %.
+          // (ADR-0356 section 16): not drawn on Classic, 0 to 200 %.
           select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
           only_when(small("loud", "LOUDNESS", 2), "engine", 1),
           // The broad tone tilt (signed, 0 at the top) and the level trim,
-          // Modern only too (ADR-0356 section 17): greyed on Classic.
-          only_when(small("tilt", "TILT", 2), "engine", 1), only_when(small("trim", "LEVEL", 2), "engine", 1)}},
+          // Modern only too (ADR-0356 section 17): not drawn on Classic.
+          only_when(small("tilt", "TILT", 2), "engine", 1), only_when(small("trim", "LEVEL", 2), "engine", 1)},
+         "", "", "",
+         // The sample-peak ceiling CEILING dBTP replaced (ADR-0356 decision 12): the id
+         // stays for old states and nothing reads it (plugins/native/finisher, finisher.h).
+         {"ceiling"}},
         // The track finisher: the same hand on a single track.
         {"finisher_track", "AS Track Finisher", "AS Track Finisher", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
          "grain", 3, "knurled", false,
@@ -127,9 +131,9 @@ std::vector<FaceRack> rest_racks() {
           select("target", "TARGET", {"PROFILE", "FILE"}),
           // The engine, always printed: Classic is the frozen sound (an old session, the
           // port default), Modern the parallel paths. The four macros answer to Modern
-          // only, so they stay on the panel greyed while Classic runs (0 to 200 %).
+          // only, so the panel draws them only while Modern runs (0 to 200 %).
           select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
-          // A macro scales the parallel paths of the role in use, so it is live only
+          // A macro scales the parallel paths of the role in use, so it is drawn only
           // on a role that has a path for it (steps of `role`: 1 Vocal lead, 2 Vocal
           // backs, 3 Bass, 5 Snare, 7 Drum bus, 17 Vocal bus). The processor's own test
           // holds this table against its data (finisher/tests/test_controls_answer.cpp).
