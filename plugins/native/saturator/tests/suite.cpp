@@ -307,6 +307,28 @@ void exciter(Suite& s) {
     }
 }
 
+// ---- level match --------------------------------------------------------------------
+
+// Drive without level match takes 5 to 15 dB off a loud track; with it the level
+// stays, and the exciter's harmonics are loud enough to hear.
+void level_match(Suite& s) {
+    for (float drive : {6.0f, 24.0f, 36.0f}) {
+        if (measure::quick() && drive == 24.0f) continue;
+        measure::check_level_matched(s, {{"drive", drive}, {"level_match", 1.0f}}, fmt("drive %.0f dB, level match", drive));
+    }
+    // 5 kHz against a split at 3 kHz: kExciterAimDb + drive / 2 = -12 dB under the
+    // highs, which are 2.7 dB under the tone there.
+    const double fs = 48000.0;
+    double off = 0.0, on = 0.0;
+    for (float match : {0.0f, 1.0f}) {
+        auto p = measuring(s, fs, 1, {{"mode", 1.0f}, {"drive", 12.0f}, {"quality", 1.0f}, {"level_match", match}});
+        const Chans y = aligned(*p, measure::sine(fs, 5000.0, -18.0, 2.0, 1));
+        (match > 0.0f ? on : off) = measure::thdn_db(y[0], 48000, fs, 5000.0);
+    }
+    s.check("exciter, level match, drive 12 dB: what it adds to 5 kHz at -18 dBFS", on, -14.7, std::fabs(on + 14.7) <= 1.5,
+            "dB", fmt("without %.1f dB", off));
+}
+
 // ---- tone -------------------------------------------------------------------------
 
 void tone(Suite& s) {
@@ -498,6 +520,7 @@ int saturator(const measure::Args& args) {
     small_signal(s);
     harmonics(s);
     exciter(s);
+    level_match(s);
     tone(s);
     aliasing(s);
     hot_input(s);

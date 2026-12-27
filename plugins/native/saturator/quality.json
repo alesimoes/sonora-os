@@ -13,10 +13,11 @@
     "hard": {"eco_dbc": -20.0, "standard_dbc": -44.0, "high_dbc": -63.0}
   },
   "hot": {"max_abs": 1.5},
+  "level_match": {"lowest_db": -1.0, "highest_db": 1.0},
   "denormal_ratio": 1.2,
   "zipper_tone_dbfs": -40.0,
   "zipper_dbfs": -60.0,
-  "zipper": ["drive", "focus", "tone", "mix", "output"],
+  "zipper": ["drive", "focus", "tone", "mix", "output", "level_match"],
   "golden_abs": 1e-6,
   "cpu": {"p999_us": 60.0, "max_us": 150.0, "held": ["eco"]},
   "valve_harness": {

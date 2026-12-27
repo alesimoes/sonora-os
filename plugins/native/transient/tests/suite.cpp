@@ -115,6 +115,20 @@ void speed(Suite& s) {
     s.check("speed: attack boost at 30-40 ms, 4x less than 0.5x by", slow - fast, s.bar("speed_db"), slow - fast >= s.bar("speed_db"), "dB");
 }
 
+// Level match: what the shaping adds in level is taken back and no hit leaves
+// louder than it came, on the attack side and on the sustain side, whose boost
+// must not reach the next hit.
+void level_matched(Suite& s) {
+    measure::check_level_matched(s, {{"attack", 6.0f}, {"level_match", 1.0f}}, "attack +6, level match");
+    measure::check_level_matched(s, {{"sustain", 6.0f}, {"level_match", 1.0f}}, "sustain +6, level match");
+    // It is still a shaper: against the body of the note the front stands out.
+    const Chans x = burst(-20.0, 0.6, [](double) { return 1.0; });
+    const Chans y = run(s, {{"attack", 12.0f}, {"level_match", 1.0f}}, x);
+    const double front = window_db(y, x, 0.005, 0.015, false) - window_db(y, x, 0.3, 0.39, false);
+    s.check("attack +12 dB, level match: the front against the body", front, s.bar("attack_min_db"),
+            front >= s.bar("attack_min_db"), "dB");
+}
+
 }  // namespace
 
 measure::Config transient_golden_config() {
@@ -128,6 +142,7 @@ int transient(const measure::Args& args) {
     attack_phase(s);
     sustain_phase(s);
     speed(s);
+    level_matched(s);
     measure::check_common(s, transient_golden_config(), {{"extreme", {{"attack", 15.0f}, {"sustain", -15.0f}}}});
     return s.finish();
 }

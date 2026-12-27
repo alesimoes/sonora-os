@@ -24,13 +24,11 @@
 //   about 11 dB of reduction at 20:1) its t63 runs from about 15 us to
 //   about 270 us across the travel ([M]: 20 to 800 us). tests/suite.cpp,
 //   attack().
-// - Release: the release network's time constant, (R57 + R56) C22, 59 ms
-//   to 1.16 s ([M]: 50 ms to 1.1 s). The gate follows C22 half at once and
-//   half through C9 over about a second (the LN circuit's coupling), so
-//   the reduction recovers in two stages, and the second, which this
-//   control does not set, dominates at depth: from 11 dB at the fastest
-//   setting the reduction halves in about 0.36 s. As the published values
-//   give it; Unverified against hardware (the research note).
+// - Release: the time the reduction takes to come back 63 %, 59 ms to
+//   1.16 s ([M]: 50 ms to 1.1 s), within about 20 % at 11 dB of reduction and
+//   a little faster from less. The published circuit's second stage (the gate
+//   through C9, about a second at every setting) is not run: it made the
+//   recovery up to nine times the knob (fet_circuit.h).
 // - Ratio: the switch, 4, 8, 12, 20 or all buttons in. Each position
 //   moves the side chain's tap and the rectifiers' bias, so a higher ratio
 //   also sets a higher threshold [M]. The ratios are the circuit's, from

@@ -137,7 +137,7 @@
       "label": "External key",
       "range": "off, on",
       "default": "off",
-      "what": "Use the key input instead of the signal.",
+      "what": "The gate listens to the track chosen as key instead of its own signal. With no key chosen it keeps listening to its own signal; with a key chosen, it stays closed while that track is silent.",
       "tips": ""
     },
     {

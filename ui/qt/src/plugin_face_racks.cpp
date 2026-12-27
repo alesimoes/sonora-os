@@ -8,11 +8,12 @@
 // drawn from scratch with the parts the three designed faceplates use. The
 // names are ours; no brand, no model.
 //
-// A knob's printed scale is the parameter's own numbers only where the
-// parameter is linear, so that what is printed is true at every mark; a
-// parameter with a logarithmic taper gets the plain 0 to 10 of a hardware
-// scale, and its value, with its unit, is printed under the knob
-// (FaceplateRack.qml, faceValue_).
+// A knob's printed scale is the parameter's own numbers, true at every mark.
+// A table writes the marks of a linear range; a knob it writes none for (every
+// logarithmic one: attack, release, ratio, a frequency) gets the values its
+// travel really passes through, worked out from the plug-in's own range and
+// taper (plugin_face_marks.h). The value it stands at, with its unit, is
+// printed beside every knob (FaceplateRack.qml, faceValue_).
 #include "plugin_face_rack_parts.h"
 
 namespace sonora::ui {
@@ -27,7 +28,7 @@ constexpr int kEqHpf = 1, kEqLpf = 2, kEqLow = 3, kEqHigh = 4, kEqBell1 = 5;
 std::vector<FaceRack> core_racks() {
     return {
         // A bus compressor: charcoal panel, a meter, a row of stepped-looking knobs.
-        {"compressor", "AS Compressor", "AS Compressor", "BUS COMPRESSOR", 0xff3a3d42, 0xff2a2c30, 0xffe6e8ea, "brushed",
+        {"compressor", "AS Compressor", "AS Compressor", "COMPRESSOR", 0xff3a3d42, 0xff2a2c30, 0xffe6e8ea, "brushed",
          2, "knurled", true,
          {big("threshold", "THRESHOLD", {"-60", "-40", "-20", "0"}), big("ratio", "RATIO"), big("attack", "ATTACK"),
           big("release", "RELEASE"), big("makeup", "MAKE-UP", {"-12", "0", "+12", "+24"}),
@@ -68,28 +69,32 @@ std::vector<FaceRack> core_racks() {
           small("high_cut", "HIGH CUT"), small("width", "WIDTH"), small("spread", "SPREAD"),
           toggle("freeze", "FREEZE")}},
         // A valve line stage: wrinkle black, cream pointers, two rotary switches.
-        {"saturator", "AS Saturator", "AS Saturator", "VALVE SATURATOR", 0xff2b2523, 0xff1d1918, 0xfff0e3c4, "hammer",
+        {"saturator", "AS Saturator", "AS Saturator", "SATURATOR / EXCITER", 0xff2b2523, 0xff1d1918, 0xfff0e3c4, "hammer",
          2, "pointer", false,
          {big("drive", "DRIVE"), big("tone", "TONE", {"-12", "-6", "0", "+6", "+12"}), big("mix", "MIX"),
-          big("output", "OUTPUT", {"-24", "-12", "0", "+12"}), small("focus", "FOCUS"),
+          big("output", "OUTPUT", {"-24", "-12", "0", "+12"}),
+          // The split frequency exists only in the exciter.
+          only_when(small("focus", "FOCUS"), "mode", 1), toggle("level_match", "LEVEL MATCH"),
           select("shape", "SHAPE", {"SOFT", "WARM", "HARD"}), select("mode", "MODE", {"SAT", "EXC"})}},
         // A mastering limiter: silver, a meter, three knobs.
         {"limiter", "AS Limiter", "AS Limiter", "PEAK LIMITER", 0xffd2d4d7, 0xffb9bcc0, 0xff26282a, "brushed", 2,
          "knurled", true,
          {big("input", "INPUT", {"0", "+6", "+12", "+18", "+24"}), big("ceiling", "CEILING", {"-12", "-9", "-6", "-3", "0"}),
           big("release", "RELEASE"), small("lookahead", "LOOK-AHEAD"),
-          // True-peak detection needs the detector's delay: with the look-ahead under
-          // 0.5 ms (a tenth of its 0 to 5 ms travel) the limiter is the instant one,
-          // which has none, and the switch does nothing (limiter.cpp, kMinLookaheadMs):
-          // it is drawn only from there up.
-          only_from(toggle("true_peak", "TRUE PEAK"), "lookahead", 0.0999),
+          // Acts with and without the look-ahead since the instant limiter listens
+          // between the samples too (limiter_instant.h).
+          toggle("true_peak", "TRUE PEAK"),
           select("link", "CHANNELS", {"DUAL", "LINK"})}},
         // A console gate: black, a meter, timing below.
         {"gate", "AS Gate", "AS Gate", "NOISE GATE", 0xff24272b, 0xff17191c, 0xffe6e8ea, "paint", 3, "knurled",
          true,
          {big("threshold", "THRESHOLD", {"-80", "-60", "-40", "-20", "0"}), big("range", "RANGE", {"-80", "-60", "-40", "-20", "0"}),
-          big("attack", "ATTACK"), big("hold", "HOLD"), big("release", "RELEASE"), small("ratio", "RATIO"),
-          small("knee", "KNEE"), small("hysteresis", "HYST"), small("key_hpf_freq", "KEY HPF"),
+          big("attack", "ATTACK"),
+          // Hold and hysteresis belong to the gate, ratio and knee to the expander
+          // (gate.cpp): each pair is drawn only in the mode that reads it.
+          only_when(big("hold", "HOLD"), "mode", 0), big("release", "RELEASE"),
+          only_when(small("ratio", "RATIO"), "mode", 1), only_when(small("knee", "KNEE"), "mode", 1),
+          only_when(small("hysteresis", "HYST"), "mode", 0), small("key_hpf_freq", "KEY HPF"),
           small("key_lpf_freq", "KEY LPF"), small("link", "LINK"),
           toggle("key_hpf_on", "HPF", 2), toggle("key_lpf_on", "LPF", 2), toggle("external_sc", "EXT KEY", 2),
           toggle("listen", "LISTEN", 2), select("mode", "MODE", {"GATE", "EXP"}, 2)}},

@@ -40,7 +40,7 @@
       "label": "Release",
       "range": "1 to 1000 ms",
       "default": "50 ms",
-      "what": "How fast the gain recovers.",
+      "what": "How fast the gain recovers. At look-ahead 0 it starts 12 ms after the last peak, so a low note is turned down and not distorted.",
       "tips": ""
     },
     {
@@ -55,8 +55,8 @@
       "key": "true_peak",
       "label": "True peak",
       "range": "off, on",
-      "default": "off",
-      "what": "True-peak or sample-peak detection (no effect at look-ahead 0).",
+      "default": "off (on in a new insert)",
+      "what": "Also watches the peaks between the samples. With look-ahead none passes the ceiling; at look-ahead 0 the first one of a sound can, the ones that follow are held.",
       "tips": ""
     },
     {

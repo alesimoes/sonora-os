@@ -19,9 +19,17 @@ using namespace transformer;
 // saturation flux Lc Ms, and the low-field inductance. The shape ratios are
 // those of common/dsp's output stage default (Ms / a = 4000, k / Ms = 7.5e-5,
 // c = 0.3, alpha = 2e-5), whose behaviour test_transformer holds.
-inline dsp::CoreParams core_params(const CoreSpec& spec, double r_parallel) {
+//
+// Soft: a gapped core. The gap's reluctance in series is linear, so it divides
+// the ratio of the slopes at the origin and past the knee: Ms / a falls from
+// 4000 to 20 with the low-field inductance and the saturation flux held. The
+// coercive field follows the lower permeability: k / Ms = 0.02. The two figures
+// are ours, chosen for a distortion that climbs over some 20 dB of drive
+// (transformer.h has the numbers), not a particular part's.
+inline dsp::CoreParams core_params(const CoreSpec& spec, double r_parallel, bool soft) {
     dsp::CoreParams p;
-    const double chi = 4000.0 / 3.0;  // Ms / 3a, the anhysteretic slope at the origin
+    const double shape = soft ? 20.0 : 4000.0;
+    const double chi = shape / 3.0;  // Ms / 3a, the anhysteretic slope at the origin
     // The reversible part moves on a demagnetised core below the coercive
     // field: the low-field slope is c times the anhysteretic one, with the
     // domain coupling's feedback.
@@ -29,8 +37,8 @@ inline dsp::CoreParams core_params(const CoreSpec& spec, double r_parallel) {
     const double l_low = r_parallel / (dsp::kTwoPi * spec.corner_hz);
     p.l_core = l_low / (1.0 + chi_low);
     p.m_sat = spec.flux_vs / p.l_core;
-    p.a = p.m_sat / 4000.0;
-    p.k = 7.5e-5 * p.m_sat;
+    p.a = p.m_sat / shape;
+    p.k = (soft ? 0.02 : 7.5e-5) * p.m_sat;
     return p;
 }
 

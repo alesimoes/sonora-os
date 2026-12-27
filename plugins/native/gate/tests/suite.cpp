@@ -117,6 +117,29 @@ void expander_curve(Suite& s) {
     s.check_le("expander static curve vs formula, range-limited, 41 levels", worst, s.bar("gate.static_db"), "dB");
 }
 
+// External key with nothing connected (no key buffers): the gate listens to its
+// own signal, so switching the key on before routing one does not mute the
+// track. A key that is connected and silent does close it (ADR-0058).
+void key_not_connected(Suite& s) {
+    const double fs = 48000.0;
+    const Chans x = dc(fs, {{0.3, -20.0}, {0.5, -60.0}, {0.3, -20.0}});
+    const Chans silent(x.size(), std::vector<float>(x[0].size(), 0.0f));
+    Chans out[3];
+    for (int i = 0; i < 3; ++i) {
+        auto p = s.make();
+        measure::apply(*p, {{"threshold", -40.0f}, {"external_sc", i == 0 ? 0.0f : 1.0f}});
+        p->prepare(fs, 128, 2);
+        measure::RenderOptions opt;
+        if (i == 2) opt.sidechain = &silent;
+        out[i] = measure::render(*p, x, {}, opt);
+    }
+    double worst = 0.0;
+    for (std::size_t k = 0; k < x[0].size(); ++k) worst = std::fmax(worst, std::fabs(out[1][0][k] - out[0][0][k]));
+    s.check("external key on, none connected: the same as the gate's own signal", worst, 0.0, worst == 0.0, "abs");
+    const double muted = gain_db(out[2], x, static_cast<std::size_t>(0.29 * fs));
+    s.check_le("external key connected and silent: the gate stays closed", muted, -79.0, "dB");
+}
+
 }  // namespace
 
 // The golden configuration, shared with the host tests (sonora-dsp-measure
@@ -131,6 +154,7 @@ int gate(const measure::Args& args) {
     gate_timing(s);
     hysteresis(s);
     expander_curve(s);
+    key_not_connected(s);
     const Config golden = gate_golden_config();
     // Closed on the -6 dBFS tone with 20 dB of range, so the tone is
     // audible, range moves it, and a threshold sweep opens the gate; a

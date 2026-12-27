@@ -4,7 +4,8 @@
 // modulation, tone, dynamics and utility processors that had only the generic
 // panel. Same rules: our own names, each taking after a kind of hardware in
 // panel colour, finish and knob style, drawn from the shared parts. A
-// parameter's printed scale is its own numbers only where it is linear.
+// knob with no marks here is printed with its parameter's own values
+// (plugin_face_marks.h).
 #include "plugin_face_rack_parts.h"
 
 namespace sonora::ui {
@@ -38,13 +39,15 @@ std::vector<FaceRack> more_racks() {
         {"transformer", "AS Transformer", "AS Transformer", "IRON TRANSFORMER", 0xff4b5f7a, 0xff3a4b61, 0xffeef1f6, "brushed", 2,
          "knurled", false,
          {big("drive", "DRIVE", {"0", "6", "12", "18", "24"}), big("output", "OUTPUT", db12),
-          select("core", "CORE", {"SMALL", "LINE", "LARGE"})}},
+          big("mix", "MIX"), select("core", "CORE", {"SMALL", "LINE", "LARGE"}),
+          select("knee", "SATURATION", {"HARD", "SOFT"})}},
         // A transient designer: black with a red sustain.
         {"transient", "AS Transient", "AS Transient", "TRANSIENT SHAPER", 0xff2b2b2e, 0xff1b1b1d, 0xfff0d9d4, "paint", 2,
          "knurled", false,
          {big("attack", "ATTACK", {"-15", "-10", "-5", "0", "+5", "+10", "+15"}),
           big("sustain", "SUSTAIN", {"-15", "-10", "-5", "0", "+5", "+10", "+15"}), big("gain", "OUTPUT", db12),
-          small("speed", "SPEED"), small("link", "LINK")}},
+          small("speed", "SPEED"), small("link", "LINK"),
+          toggle("level_match", "LEVEL MATCH")}},
         // A tube drive: amber, the glass's own noises on small knobs.
         {"tube", "AS Tube", "AS Tube", "TUBE DRIVE", 0xffb0722a, 0xff8f5b1f, 0xff1f1408, "hammer", 3,
          "pointer", false,
@@ -53,7 +56,7 @@ std::vector<FaceRack> more_racks() {
           // (tube.cpp, level_active(kTransformer)) and the knob moves nothing, so it is
           // drawn only once IRON is off its stop.
           only_from(small("sag", "SAG"), "transformer", 0.0001), small("transformer", "IRON"), small("noise", "NOISE"), small("hum", "HUM"),
-          toggle("auto_level", "AUTO LEVEL"), select("mains", "MAINS", {"50 Hz", "60 Hz"})}},
+          toggle("level_match", "LEVEL MATCH"), toggle("auto_level", "AUTO LEVEL"), select("mains", "MAINS", {"50 Hz", "60 Hz"})}},
         // A variable-mu compressor: cream, a meter, the time constants on a switch.
         {"varimu", "AS-436", "AS-436", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,
          "knurled", true,

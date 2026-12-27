@@ -15,7 +15,15 @@
 // - Drive: 0 to 36 dB ahead of the curve, divided out again after it, so
 //   the small-signal gain is unity at every drive and drive only moves
 //   where the curve bends. A loud signal therefore comes out quieter as
-//   drive rises (it clips at 1 / drive); Output makes it up.
+//   drive rises (it clips at 1 / drive): Level match is what undoes that.
+// - Level match: the wet signal is brought back to the level its input has, as
+//   measured (common/dsp level_match.h) and never over the input's peak, so
+//   drive thickens and does not turn the track down. In exciter mode it sets
+//   how loud the added harmonics are: what the curve makes of the highs, less
+//   the highs themselves, at kExciterAimDb + drive / 2 under them. Without it
+//   they are divided by drive and lie some 85 dB down at the default drive.
+//   Off by default, so a session that never heard of it plays as it did; a new
+//   insert starts with it on (common/model insert_start.h).
 // - Shape: soft (tanh, odd harmonics, smooth), warm (tanh around a bias of
 //   0.25, so the even harmonics lead at low level; its DC is removed), hard
 //   (u - u^3/3 up to 1, flat beyond: the strongest high harmonics).
@@ -58,6 +66,7 @@ enum : std::uint32_t {
     kMix,
     kOutput,
     kQuality,
+    kLevelMatch,
     kParamCount,
 };
 constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
@@ -65,6 +74,8 @@ constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
 // which computes the expected response and harmonics from them.
 constexpr double kToneHz = 1200.0;
 constexpr double kWarmBias = 0.25;
+// The exciter's harmonics under the highs they are made from, at drive 0 dB.
+constexpr double kExciterAimDb = -18.0;
 // The DC blocker after the curve (Hz).
 constexpr double kDcHz = 5.0;
 }  // namespace saturator

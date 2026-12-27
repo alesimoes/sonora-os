@@ -31,7 +31,7 @@
       "key": "threshold",
       "label": "Threshold",
       "range": "-50 to 0 dB",
-      "default": "-20 dB",
+      "default": "-20 dB (-6 dB in a new insert)",
       "what": "The rectified peak level at which the cell has given 2 dB of reduction.",
       "tips": ""
     },
@@ -71,7 +71,7 @@
       "key": "output",
       "label": "Output",
       "range": "-12 to +24 dB",
-      "default": "0 dB",
+      "default": "0 dB (+1.5 dB in a new insert)",
       "what": "Output gain after the cell.",
       "tips": ""
     },

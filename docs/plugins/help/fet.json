@@ -24,7 +24,7 @@
       "key": "input",
       "label": "Input",
       "range": "-24 to +24 dB",
-      "default": "0 dB",
+      "default": "0 dB (-12 dB in a new insert)",
       "what": "Level into the divider: sets how far over the threshold the signal sits. It raises the output as well; Output makes it up.",
       "tips": ""
     },
@@ -32,7 +32,7 @@
       "key": "output",
       "label": "Output",
       "range": "-24 to +24 dB",
-      "default": "0 dB",
+      "default": "0 dB (+12 dB in a new insert)",
       "what": "Level after the preamplifier. 0 dB in and out is unity below the threshold.",
       "tips": ""
     },
@@ -49,7 +49,7 @@
       "label": "Release",
       "range": "59.4 to 1159.4 ms",
       "default": "250 ms",
-      "what": "The release network time constant, about 59 ms to 1.16 s. Reduction recovers in two stages; the second, which this control does not set, dominates at depth.",
+      "what": "About how long the gain reduction takes to recover by two thirds, 59 ms to 1.16 s. A deeper reduction takes somewhat longer.",
       "tips": ""
     },
     {
@@ -100,7 +100,7 @@
     },
     {
       "topic": "Timing",
-      "text": "Release recovers in two stages: C22 follows half at once and half through C9 over about a second. From 11 dB of reduction at the fastest setting, the reduction halves in about 0.36 s. Unverified against hardware."
+      "text": "The control is the reduction's recovery, 63 % of it: C22 discharges with C9, which slows it in depth. Computed from the circuit's equations. Unverified against hardware."
     },
     {
       "topic": "Quality",

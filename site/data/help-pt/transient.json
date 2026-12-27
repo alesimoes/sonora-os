@@ -52,6 +52,14 @@
       "default": "0 dB",
       "what": "Ganho de saída, +-12 dB.",
       "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off (on em um insert novo)",
+      "what": "O nível que o plug-in tirou ou acrescentou é medido e devolvido, então o que se ouve é o som, não o volume. Nunca leva os picos acima dos picos da entrada. O ganho de saída atua por cima.",
+      "tips": ""
     }
   ],
   "technical": [

@@ -19,7 +19,7 @@
       "key": "threshold",
       "label": "Threshold",
       "range": "-60 a 0 dB",
-      "default": "-20 dB",
+      "default": "-20 dB (-10 dB em um insert novo)",
       "what": "Nível acima do qual a gain reduction começa.",
       "tips": ""
     },
@@ -27,7 +27,7 @@
       "key": "ratio",
       "label": "Ratio",
       "range": "1:1 a 20:1",
-      "default": "4:1",
+      "default": "4:1 (2:1 em um insert novo)",
       "what": "Variação na entrada por variação na saída acima do threshold: 1:1 (nenhuma) a 20:1.",
       "tips": ""
     },
@@ -67,8 +67,8 @@
       "key": "auto_makeup",
       "label": "Auto make-up",
       "range": "off, on",
-      "default": "off",
-      "what": "Calcula o make-up a partir do threshold e do ratio.",
+      "default": "off (on em um insert novo)",
+      "what": "Mede o nível que a compressão tira e o devolve, até 24 dB, sem levar os picos acima dos picos da entrada. Make-up soma por cima.",
       "tips": ""
     },
     {

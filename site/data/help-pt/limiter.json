@@ -35,7 +35,7 @@
       "label": "Release",
       "range": "1 a 1000 ms",
       "default": "50 ms",
-      "what": "Com que rapidez o ganho se recupera.",
+      "what": "Com que rapidez o ganho se recupera. Com look-ahead 0 começa 12 ms depois do último pico, então uma nota grave é abaixada, não distorcida.",
       "tips": ""
     },
     {
@@ -50,8 +50,8 @@
       "key": "true_peak",
       "label": "True peak",
       "range": "off, on",
-      "default": "off",
-      "what": "Detecção true-peak ou sample-peak (sem efeito com look-ahead 0).",
+      "default": "off (on em um insert novo)",
+      "what": "Vigia também os picos entre as amostras. Com look-ahead nenhum passa do ceiling; com look-ahead 0 o primeiro de um som pode passar, os seguintes são contidos.",
       "tips": ""
     },
     {

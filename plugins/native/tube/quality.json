@@ -28,10 +28,11 @@
   },
   "small_signal_db": 0.05,
   "max_iterations": 11,
+  "level_match": {"lowest_db": -2.0, "highest_db": 1.0},
   "denormal_ratio": 1.2,
   "zipper_tone_dbfs": -40.0,
   "zipper_dbfs": -60.0,
-  "zipper": ["drive", "output", "mix", "auto_level", "noise", "hum", "transformer", "sag"],
+  "zipper": ["drive", "output", "mix", "auto_level", "noise", "hum", "transformer", "sag", "level_match"],
   "transformer": {
     "mid_added_db": -55.0,
     "lf_over_mid_db": 10.0,

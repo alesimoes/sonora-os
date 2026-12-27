@@ -43,7 +43,15 @@
       "label": "Auto level",
       "range": "off, on",
       "default": "on",
-      "what": "Divide a saída pelo drive para que um sinal limpo saia no mesmo nível em que entrou.",
+      "what": "Divide a saída pelo drive para que um sinal limpo saia no mesmo nível em que entrou. Um sinal saturado ainda sai mais baixo; Level match corrige isso.",
+      "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off (on em um insert novo)",
+      "what": "O nível que o plug-in tirou ou acrescentou é medido e devolvido, então o que se ouve é o som, não o volume. Nunca leva os picos acima dos picos da entrada. O ganho de saída atua por cima.",
       "tips": ""
     },
     {

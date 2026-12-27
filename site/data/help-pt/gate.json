@@ -132,7 +132,7 @@
       "label": "External key",
       "range": "off, on",
       "default": "off",
-      "what": "Usa a entrada key em vez do sinal.",
+      "what": "O gate escuta a pista escolhida como key em vez do próprio sinal. Sem key escolhida, continua escutando o próprio sinal; com uma key escolhida, fica fechado enquanto aquela pista está em silêncio.",
       "tips": ""
     },
     {

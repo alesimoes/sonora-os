@@ -991,6 +991,13 @@ int tube(const measure::Args& args) {
     solver_bound(s);
     output_stage(s);
     hot_input(s);
+    // Auto level divides by the drive and so turned a loud track down by up to
+    // 20 dB; level match holds it, with the drive as a gain too.
+    measure::check_level_matched(s, {{"drive", 6.0f}, {"level_match", 1.0f}}, "drive 6 dB, level match");
+    measure::check_level_matched(s, {{"drive", 24.0f}, {"level_match", 1.0f}}, "drive 24 dB, level match");
+    if (!measure::quick())
+        measure::check_level_matched(s, {{"drive", 12.0f}, {"auto_level", 0.0f}, {"level_match", 1.0f}},
+                                     "drive 12 dB, auto level off, level match");
     const Config golden = tube_golden_config();
     // check_common() without its CPU check, which holds the golden
     // (standard) quality to the class bar: cpu_qualities() instead.
@@ -1016,7 +1023,7 @@ int tube(const measure::Args& args) {
     // their own output is energy above 5 kHz, which this sweep reads as a
     // step. Their smoothing is held by tube_levels::step_is_a_ramp().
     measure::check_zipper_at(s, {{"mix", 60.0f}, {"transformer", 100.0f}}, "", s.bar("zipper_tone_dbfs"),
-                             {"drive", "output", "mix", "auto_level", "transformer", "sag"});
+                             {"drive", "output", "mix", "auto_level", "transformer", "sag", "level_match"});
     measure::check_golden(s, golden);
     golden_output_stage(s, golden);
     cpu_qualities(s, golden);

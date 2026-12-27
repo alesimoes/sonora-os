@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_controller.h"
 #include "plugin_groups.h"
-#include "sonora/model/key_follow.h"
+#include "sonora/model/insert_start.h"
 
 #include <iterator>
 
@@ -363,9 +363,9 @@ bool InsertController::add(int t, int s, int plugin, std::string& why) {
     op.insert = doc_.reserve_id();
     op.slot = static_cast<uint8_t>(s);
     op.plugin = ref_of(catalog_.plugins[static_cast<std::size_t>(plugin)]);
-    // A new tuner starts on the session key (ADR-0294); empty for any other
-    // plugin or when no key is set.
-    op.params = tuner_key_params(op.plugin, doc_.snapshot().settings.key);
+    // A new tuner starts on the session key (ADR-0294), and a few native
+    // processors at values better than their defaults (insert_start.h).
+    op.params = new_insert_params(op.plugin, doc_.snapshot().settings.key);
     return doc_.submit(op, why);
 }
 
@@ -381,7 +381,7 @@ bool InsertController::replace(int t, int s, int plugin, std::string& why) {
     op.insert = in->id;
     op.replacement = doc_.reserve_id();
     op.plugin = ref_of(catalog_.plugins[static_cast<std::size_t>(plugin)]);
-    op.params = tuner_key_params(op.plugin, doc_.snapshot().settings.key);
+    op.params = new_insert_params(op.plugin, doc_.snapshot().settings.key);
     return doc_.submit(op, why);
 }
 

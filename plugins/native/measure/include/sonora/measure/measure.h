@@ -279,6 +279,12 @@ Chans cpu_programme(double fs, double seconds, double gain_db);
 // machine: their ratio scales the CPU bars under --cpu-calibrate.
 double reference_kernel_us(double seconds);
 double reference_kernel_reference_us();
+// Two hits a second, 60 Hz, 12 dB of crest, on both channels.
+Chans hits(double fs, double dbfs_peak, double seconds);
+// A processor configured to match levels (common/dsp level_match.h), on hits and
+// on noise: the level out against the level in within [level_match.lowest_db,
+// level_match.highest_db] of quality.json, and no peak above the input's.
+void check_level_matched(Suite& s, const Config& c, const std::string& what);
 // Runs all of the above. The zipper sweeps run on `zipper` when given (a
 // configuration where every swept parameter is audible), else on golden.
 void check_common(Suite& s, const Config& golden,

@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The compressor's static transfer curve: the gain computer of Giannoulis et al. (JAES 2012, eq. 4)
-// with its make-up, auto make-up and mix (ADR-0272): a pure function of a copy of the
-// parameter values, at the settled detector (response_dynamics.h).
+// with its make-up and mix (ADR-0272): a pure function of a copy of the
+// parameter values, at the settled detector (response_dynamics.h). Auto
+// make-up is not in it: it is measured on the programme (compressor.cpp), so no
+// one gain can be drawn for it.
 #include <cmath>
 
 #include "sonora/dsp/dynamics.h"
@@ -23,12 +25,10 @@ public:
         const double thr = p.get(kThreshold, -20.0f), knee = p.get(kKnee, 6.0f);
         const double ratio = std::fmax(1.0, p.get(kRatio, 4.0f));
         const double makeup = p.get(kMakeup, 0.0f), mix = p.get(kMix, 100.0f) * 0.01;
-        // Make-up for a 0 dBFS input, halved (the processor's rule).
-        const double auto_db = p.get(kAutoMakeup, 0.0f) >= 0.5f ? -0.5 * dsp::compressor_curve_db(0.0, thr, ratio, knee) : 0.0;
         for (std::uint32_t i = 0; i < n; ++i) {
             const double x = in_db[i];
             const double red = x - dsp::compressor_curve_db(x, thr, ratio, knee);
-            out_db[i] = static_cast<float>(x + mixed_db(makeup + auto_db - red, mix));
+            out_db[i] = static_cast<float>(x + mixed_db(makeup - red, mix));
         }
     }
 

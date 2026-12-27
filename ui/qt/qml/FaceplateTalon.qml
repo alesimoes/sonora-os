@@ -35,6 +35,16 @@ FacePanel {
     finish: "brushed"
     screws: [[43, 14], [43, 152], [476, 14], [476, 152]]
 
+    // What a knob stands at, with its unit: the 1 to 7 of the timing scales does not say
+    // how many ms, nor the level scales how many dB between two marks.
+    component Value: Text {
+        required property string param
+        objectName: "faceValue_" + param
+        text: talon.face.now(param).text
+        color: talon.ink
+        font { family: Theme.fontFamily; pixelSize: 9; features: { "tnum": 1 } }
+    }
+
     // The engraved outlines of the two sections on the silver.
     Rectangle { x: 56; y: 8; width: 262; height: 150; radius: 3; color: "transparent"; border.color: "#8d9093" }
     Rectangle { x: 326; y: 8; width: 142; height: 150; radius: 3; color: "transparent"; border.color: "#8d9093" }
@@ -61,6 +71,7 @@ FacePanel {
         text: "INPUT"; color: talon.ink
         font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 2.2 }
     }
+    Value { param: "input"; x: 112 - width / 2; y: 128 }
     // The single pilot hole between the two.
     Rectangle { x: 180; y: 84; width: 4; height: 4; radius: 2; color: "#3a3d40" }
     FaceKnob {
@@ -76,6 +87,8 @@ FacePanel {
         font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold; letterSpacing: 2.2 }
     }
 
+    Value { param: "output"; x: 252 - width / 2; y: 128 }
+
     Text {
         x: 372 - width / 2; y: 11
         text: "ATTACK"; color: talon.ink
@@ -88,6 +101,7 @@ FacePanel {
         marks: ["1", "2", "3", "4", "5", "6", "7"]
         markPx: 9; markRadius: 25; ink: talon.ink
     }
+    Value { param: "attack"; x: 372 - width / 2; y: 72 }
     Text {
         x: 372 - width / 2; y: 85
         text: "RELEASE"; color: talon.ink
@@ -100,6 +114,8 @@ FacePanel {
         marks: ["1", "2", "3", "4", "5", "6", "7"]
         markPx: 9; markRadius: 25; ink: talon.ink
     }
+
+    Value { param: "release"; x: 372 - width / 2; y: 144 }
 
     Text {
         x: 432; y: 13
@@ -207,6 +223,7 @@ FacePanel {
         x: 836 - size / 2; y: 116 - size / 2
         look: "knurled"; size: 22; ticks: false
     }
+    Value { param: "mix"; x: 836 - width / 2; y: 129; color: talon.white }
     Text {
         x: 836 - width / 2; y: 141
         text: "MIX"; color: talon.white

@@ -24,6 +24,7 @@
 
 #include "clarity_rig.h"
 #include "faceplate_words.h"
+#include "plugin_face_marks.h"
 #include "plugin_faceplate.h"
 #include "scenes/faceplate_catalog.h"
 
@@ -169,9 +170,13 @@ int racks() {
         for (const char* id : {r.readout, r.bar})
             if (id[0] != '\0') CHECK(slurp_sources(r.native).find(std::string("\"") + id + "\"") != std::string::npos);
         CHECK((r.readout[0] == '\0') == (r.bar[0] == '\0'));
-        // A big knob has its scale printed, and a dial its values.
-        for (const FaceControl& c : r.controls)
-            if (c.kind == FaceControlKind::BigKnob || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 4);
+        // A big knob has its scale printed, the table's or the parameter's own values
+        // (plugin_face_marks.h; test_face_values holds those), and a dial its values.
+        for (const FaceControl& c : r.controls) {
+            const std::size_t own = c.kind == FaceControlKind::BigKnob && c.marks.empty()
+                                        ? face_marks(info, c.key).size() : c.marks.size();
+            if (c.kind == FaceControlKind::BigKnob || c.kind == FaceControlKind::Dial) CHECK(own >= 4);
+        }
         // A selector prints one position per step of its choice.
         for (const FaceControl& c : r.controls)
             if (c.kind == FaceControlKind::Selector || c.kind == FaceControlKind::Dial) CHECK(c.marks.size() >= 2);
@@ -609,16 +614,15 @@ int finisher_track_roles() {
     return 0;
 }
 
-// AS Limiter: TRUE PEAK is drawn only with the look-ahead on (0.5 ms and up, a
-// tenth of the knob's travel); under it the limiter is the instant one and
-// the switch does nothing, so it is not on the panel.
+// AS Limiter: TRUE PEAK acts at every look-ahead, 0 included (the instant limiter
+// listens between the samples, limiter_instant.h), so it is always on the panel.
+// It was hidden at 0 while the switch did nothing there.
 int limiter_true_peak() {
     const FaceRack* lim = rack_of("limiter");
     CHECK(lim != nullptr);
     const FaceControl* tp = nullptr;
     for (const FaceControl& each : lim->controls) tp = std::string(each.key) == "true_peak" ? &each : tp;
-    CHECK(tp != nullptr && std::string(tp->from_key) == "lookahead" && tp->from_position > 0.09 &&
-          tp->from_position <= 0.1);
+    CHECK(tp != nullptr && tp->from_key[0] == '\0' && tp->enabled_key[0] == '\0');
     ClarityRig r(2, {facecat::rack_entry(*lim)});
     CHECK(r.open("mix", 1600, 900));
     r.show_panel(0);
@@ -635,7 +639,7 @@ int limiter_true_peak() {
     look(0.5);
     CHECK(sw->isVisible() && sw->isEnabled());
     look(0.0);
-    CHECK(!sw->isVisible() && !sw->isEnabled());
+    CHECK(sw->isVisible() && sw->isEnabled());
     look(0.2);
     CHECK(sw->isVisible() && sw->isEnabled());
     return 0;

@@ -6,13 +6,14 @@
 #include <QColor>
 
 #include "insert_model.h"
+#include "plugin_face_marks.h"
 #include "plugin_faceplate.h"
 
 namespace sonora::ui {
 
 namespace {
 
-QVariantMap rack_map(const FaceRack& r) {
+QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     QVariantMap m;
     m.insert(QStringLiteral("product"), QString::fromLatin1(r.product));
     m.insert(QStringLiteral("line"), QString::fromLatin1(r.line));
@@ -48,7 +49,9 @@ QVariantMap rack_map(const FaceRack& r) {
         one.insert(QStringLiteral("band"), c.band);
         one.insert(QStringLiteral("column"), c.column);
         QStringList marks;
-        for (const std::string& mark : c.marks) marks.append(QString::fromStdString(mark));
+        const bool own = c.marks.empty() && c.kind == FaceControlKind::BigKnob;
+        for (const std::string& mark : own ? face_marks(plugin, c.key) : c.marks)
+            marks.append(QString::fromStdString(mark));
         one.insert(QStringLiteral("marks"), marks);
         controls.append(one);
         covered.append(QString::fromLatin1(c.key));
@@ -68,7 +71,7 @@ void InsertModel::refreshFaceplate(const api::PluginInfo* plugin) {
     const Faceplate* face = plugin != nullptr ? faceplate_for(*plugin) : nullptr;
     panel_faceplate_ = face != nullptr ? QString::fromStdString(face->kind) : QString();
     panel_native_ = face != nullptr ? QString::fromStdString(face->native) : QString();
-    panel_face_spec_ = face != nullptr && face->rack != nullptr ? rack_map(*face->rack) : QVariantMap();
+    panel_face_spec_ = face != nullptr && face->rack != nullptr ? rack_map(*face->rack, *plugin) : QVariantMap();
 }
 
 }  // namespace sonora::ui

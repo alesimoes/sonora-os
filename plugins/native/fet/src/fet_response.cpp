@@ -5,8 +5,8 @@
 // the reduction at which the side chain's charge balances its leak is the
 // root of a nonlinear loop. So the graph interpolates the circuit model's
 // own settled reduction, one row per ratio button, measured by
-// `native_response_match --fet-table` (a 1 kHz tone held for 6 s so the
-// release network's second stage has settled, 48 kHz, eco quality, default
+// `native_response_match --fet-table` (a 1 kHz tone held until the
+// reduction has settled, 48 kHz, eco quality, default
 // attack and release, input 0 dB), the level into the divider from -60 to
 // 0 dB in 3 dB steps. It is data from our own circuit model and never from
 // any other product. Linear interpolation of a curve whose second
@@ -23,7 +23,10 @@
 // under 0.15 dB. The graph does not follow the release control yet; the
 // test pins the size of the limit. A change of the circuit that moves the
 // sound moves the test, and the table is then regenerated, in a commit that
-// says why.
+// says why. Last: 2026-12-27, the release law (fet_circuit.h), up to 0.5 dB less
+// reduction. Those rows came from a transcription of the circuit's solver that
+// gave the previous golden files back within 3e-8 first, not from
+// --fet-table.
 #include <cmath>
 
 #include "sonora/dsp/math.h"
@@ -40,11 +43,11 @@ constexpr int kLevels = 21;
 constexpr double kLevelMin = -60.0, kLevelStep = 3.0;
 // Reduction in dB, by button (4, 8, 12, 20, all in) and level into the divider.
 constexpr double kReduction[5][kLevels] = {
-    {0.000, 0.000, 0.000, 0.001, 0.001, 0.003, 0.006, 0.011, 0.023, 0.046, 0.093, 0.193, 0.408, 0.865, 1.730, 3.059, 4.748, 6.659, 8.695, 10.791, 12.910},
-    {0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.001, 0.005, 0.029, 0.302, 1.662, 3.821, 6.230, 8.720, 11.228, 13.720},
-    {0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.011, 0.754, 3.026, 5.621, 8.289, 10.968, 13.630},
-    {0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.200, 2.621, 5.406, 8.235, 11.068},
-    {0.001, 0.002, 0.005, 0.010, 0.020, 0.040, 0.084, 0.179, 0.398, 0.901, 1.880, 3.356, 5.174, 7.185, 9.296, 11.449, 13.611, 15.759, 17.879, 19.961, 21.999},
+    {0.000, 0.000, 0.000, 0.000, 0.001, 0.002, 0.003, 0.007, 0.014, 0.028, 0.057, 0.120, 0.262, 0.592, 1.305, 2.538, 4.201, 6.129, 8.197, 10.334, 12.495},
+    {0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.001, 0.003, 0.017, 0.202, 1.407, 3.535, 5.947, 8.448, 10.970, 13.479},
+    {0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.007, 0.617, 2.845, 5.439, 8.111, 10.796, 13.466},
+    {0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.000, 0.152, 2.529, 5.313, 8.143, 10.977},
+    {0.001, 0.001, 0.003, 0.006, 0.012, 0.024, 0.051, 0.111, 0.255, 0.622, 1.452, 2.850, 4.657, 6.689, 8.833, 11.024, 13.226, 15.413, 17.570, 19.687, 21.758},
 };
 
 // The reduction at `x` dB into the divider on button `button`.

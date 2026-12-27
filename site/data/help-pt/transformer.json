@@ -9,7 +9,7 @@
   ],
   "how_to": [
     "Escolha o Core: small, line input ou large.",
-    "Aumente o Drive para empurrar o núcleo.",
+    "Aumente o Drive para empurrar o núcleo; Saturation define quão abruptamente ele cede.",
     "Use Output para igualar o nível."
   ],
   "controls": [
@@ -17,7 +17,7 @@
       "key": "drive",
       "label": "Drive",
       "range": "0 a 24 dB",
-      "default": "6 dB",
+      "default": "6 dB (12 dB em um insert novo)",
       "what": "0 a 24 dB antes do circuito, divididos de volta depois dele: ganho de pequeno sinal unitário em qualquer drive; muda quanto fluxo o núcleo recebe.",
       "tips": ""
     },
@@ -27,6 +27,22 @@
       "range": "small, line input, large",
       "default": "line input",
       "what": "Três tamanhos de ferro. Cada um tem uma frequência de canto de campo baixo e um fluxo de saturação; um núcleo menor tem canto mais alto e satura mais cedo. Os números são nossos e genéricos.",
+      "tips": ""
+    },
+    {
+      "key": "knee",
+      "label": "Saturation",
+      "range": "hard, soft",
+      "default": "hard (soft em um insert novo)",
+      "what": "Hard é um núcleo fechado: limpo até um ponto e, dali, tudo de uma vez. Soft é o mesmo núcleo com um entreferro: a distorção cresce aos poucos com o Drive e o grave mantém o nível. Reconfigura.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 a 100 %",
+      "default": "100 %",
+      "what": "Sinal seco contra o transformador. Output atua nos dois.",
       "tips": ""
     },
     {

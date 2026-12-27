@@ -6,6 +6,7 @@
 #include <vector>
 
 #include "sonora/dsp/delay_line.h"
+#include "sonora/dsp/level_match.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/noise.h"
 #include "sonora/dsp/oversampling.h"
@@ -41,6 +42,8 @@ const ParamInfo kParams[kParamCount] = {
     // Slice 3. 0 % bypasses the output stage exactly.
     {"transformer", "Transformer", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"sag", "Sag", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    // Switching it moves the level by what the stage took: declicked by the base.
+    {"level_match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, true, "%.0f", kOffOn, 2},
 };
 
 // The noise generators' seeds, two per channel: fixed, so a render is the
@@ -70,6 +73,7 @@ const ParamHint kHints[] = {
     {"output", "Output", Widget::Knob, "transfer"},
     {"mix", "Output", Widget::Knob, "transfer"},
     {"auto_level", "Output", Widget::Switch, "transfer"},
+    {"level_match", "Output", Widget::Switch, nullptr},
     {"quality", "Output", Widget::Choice, nullptr},
     {"noise", "Noise and hum", Widget::Knob, nullptr},
     {"hum", "Noise and hum", Widget::Knob, nullptr},
@@ -110,7 +114,9 @@ protected:
         for (std::uint32_t c = 0; c < chs; ++c) dry_[c].prepare(latency_ + 1);
         drive_line_.assign(latency_ + 1, 1.0);
         scaled_.assign(max_frames(), 0.0f);
-        wet_.assign(max_frames(), 0.0f);
+        for (auto& w : wet_) w.assign(max_frames(), 0.0f);
+        level_.assign(max_frames(), 1.0);
+        match_.prepare(sample_rate(), -kMatchDb, kMatchDb);
         drive_.assign(max_frames(), 0.0);
         post_.assign(max_frames(), 0.0);
         mix_.assign(max_frames(), 0.0);
@@ -219,6 +225,7 @@ protected:
         }
         hum_bank_.reset();
         out_stage_.reset();
+        match_.reset();
         xf_active_ = false;
         pre_state_ = norm_ / (value(kAutoLevel) >= 0.5f ? g : 1.0);
     }
@@ -239,6 +246,7 @@ protected:
             const double g_then = drive_line_[drive_pos_];
             const double level = dsp::db_to_gain(smoother(kOutput).next());
             post_[k] = norm_ * level / (auto_level ? g_then : 1.0);
+            level_[k] = level;
             // Smoothed (3 ms): the auto-level switch and the drive reach the
             // stage as a ramp, not a step in what its core is fed.
             pre_state_ += pre_coef_ * (norm_ / (auto_level ? g_then : 1.0) - pre_state_);
@@ -315,14 +323,34 @@ protected:
             out_stage_.reset();
             xf_active_ = false;
         }
-        for (std::uint32_t c = 0; c < chs; ++c) {
-            os_.down(c, wet_.data(), frames);
-            for (std::uint32_t k = 0; k < frames; ++k) {
+        for (std::uint32_t c = 0; c < chs; ++c) os_.down(c, wet_[c].data(), frames);
+        const bool match = value(kLevelMatch) >= 0.5f;
+        if (match != matching_) match_.reset();
+        matching_ = match;
+        for (std::uint32_t k = 0; k < frames; ++k) {
+            double dry[2], wet[2];
+            for (std::uint32_t c = 0; c < chs; ++c) {
                 dry_[c].push(in[c][k]);
-                const double dry = dry_[c].read(latency_);
-                const double wet = (hum_on ? wet_[k] + hum_[k] : wet_[k]) * post_[k];
-                out[c][k] = static_cast<float>(dry + mix_[k] * (wet - dry));
+                dry[c] = dry_[c].read(latency_);
+                wet[c] = (hum_on ? wet_[c][k] + hum_[k] : wet_[c][k]) * post_[k];
             }
+            if (match) {
+                // Measured ahead of Output (a level the operator asked for, never
+                // 0: it stops at -24 dB), one gain for both channels.
+                const double inv = 1.0 / level_[k];
+                double before = 0.0, after = 0.0, before_peak = 0.0, after_peak = 0.0;
+                for (std::uint32_t c = 0; c < chs; ++c) {
+                    const double w = wet[c] * inv;
+                    before += dry[c] * dry[c];
+                    after += w * w;
+                    before_peak = std::fmax(before_peak, std::fabs(dry[c]));
+                    after_peak = std::fmax(after_peak, std::fabs(w));
+                }
+                const double g = match_.add(before, after, before_peak, after_peak);
+                for (std::uint32_t c = 0; c < chs; ++c) wet[c] *= g;
+            }
+            for (std::uint32_t c = 0; c < chs; ++c)
+                out[c][k] = static_cast<float>(dry[c] + mix_[k] * (wet[c] - dry[c]));
         }
     }
 
@@ -345,8 +373,12 @@ private:
     double norm_ = -1.0;
     std::vector<double> drive_line_;
     std::uint32_t drive_pos_ = 0;
-    std::vector<float> scaled_, wet_;
-    std::vector<double> drive_, post_, mix_;
+    std::vector<float> scaled_, wet_[2];
+    std::vector<double> drive_, post_, mix_, level_;
+    // The drive's whole range, either way: with auto level off the drive is gain.
+    static constexpr double kMatchDb = 48.0;
+    dsp::LevelMatch match_;
+    bool matching_ = false;
     // Noise (prepare_noise) and hum (prepare_hum).
     std::vector<double> noise_gain_, hum_;
     dsp::GaussianNoise white_[2], leak_[2];

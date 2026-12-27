@@ -43,7 +43,7 @@ bool one_period(const ParamSnapshot& p, double a, double* out) noexcept {
     const CoreSpec& spec = kCores[c < 0 ? 0 : (c > 2 ? 2 : c)];
     dsp::OutputStage stage;
     if (!stage.prepare(kModelRate, 1, transformer_core::circuit(),
-                       transformer_core::core_params(spec, transformer_core::r_parallel()), 1)) {
+                       transformer_core::core_params(spec, transformer_core::r_parallel(), p.get(kKnee, 0.0f) >= 0.5f), 1)) {
         std::fill(out, out + kPeriod, 0.0);
         return false;
     }
@@ -57,6 +57,15 @@ bool one_period(const ParamSnapshot& p, double a, double* out) noexcept {
     return true;
 }
 
+// The dry sine mixed back, in the stage's unit.
+void blend(double* y, double a, double mix) noexcept {
+    if (mix == 1.0) return;
+    for (std::uint32_t k = 0; k < kPeriod; ++k) {
+        const double dry = a * std::sin(dsp::kTwoPi * static_cast<double>(k) / static_cast<double>(kPeriod));
+        y[k] = dry + mix * (y[k] - dry);
+    }
+}
+
 class TransformerResponse final : public ResponseModel {
 public:
     ResponseKind kind() const noexcept override { return ResponseKind::Harmonics; }
@@ -64,9 +73,12 @@ public:
     void transfer(const ParamSnapshot& p, const float* in_db, float* out_db, std::uint32_t n) const noexcept override {
         const double drive = dsp::db_to_gain(p.get(kDrive, 6.0f));
         const double post = dsp::db_to_gain(p.get(kOutput, 0.0f)) / drive;
+        const double mix = 0.01 * p.get(kMix, 100.0f);
         double y[kPeriod];
         for (std::uint32_t i = 0; i < n; ++i) {
-            one_period(p, dsp::db_to_gain(in_db[i]) * drive, y);
+            const double a = dsp::db_to_gain(in_db[i]) * drive;
+            one_period(p, a, y);
+            blend(y, a, mix);
             const auto mm = std::minmax_element(y, y + kPeriod);
             const double peak = 0.5 * (*mm.second - *mm.first) * post;
             out_db[i] = static_cast<float>(peak > 1e-12 ? 20.0 * std::log10(peak) : -120.0);
@@ -76,7 +88,9 @@ public:
     void harmonics(const ParamSnapshot& p, float* db, std::uint32_t n) const noexcept override {
         const double drive = dsp::db_to_gain(p.get(kDrive, 6.0f));
         double y[kPeriod], amp[1 + kHarmonicsCount];
-        one_period(p, dsp::db_to_gain(kHarmonicsRefDb) * drive, y);
+        const double a = dsp::db_to_gain(kHarmonicsRefDb) * drive;
+        one_period(p, a, y);
+        blend(y, a, 0.01 * p.get(kMix, 100.0f));
         period_harmonic_amplitudes(y, kPeriod, amp, 1 + kHarmonicsCount);
         harmonics_to_db(amp + 1, amp[0], db, n < kHarmonicsCount ? n : kHarmonicsCount);
     }

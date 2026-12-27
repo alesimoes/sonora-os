@@ -78,9 +78,9 @@ FacePanel {
     }
     // The width one control of a row has for its words.
     function pitch(c) { return (fieldRight - fieldLeft) / Math.max(1, inRow(pinned(c) ? 0 : c.row).length) }
-    // Whether a small knob's value fits under its name: not in the lowest row of a 2U
-    // panel, nor between the three rows of a 3U one. There it is the tooltip's.
-    function valueFits(row) {
+    // Whether a small knob's value goes under its name: not in the lowest row of a 2U
+    // panel, nor between the three rows of a 3U one. There it stands over the knob.
+    function valueUnder(row) {
         return rowY(row) + smallSize / 2 + 26 <= height && (spec.units === 4 || rowsUsed.length <= 2)
     }
     // A band's lettering: the colour its node has on a response graph. No band: the panel's ink.
@@ -210,15 +210,17 @@ FacePanel {
                         font { family: Theme.fontFamily; pixelSize: slot.big ? 10 : 9; letterSpacing: 1.2
                                weight: slot.big ? Font.Bold : Font.DemiBold }
                     }
-                    // The value with its unit, always there: a scale of 0 to 10, or none at
-                    // all, does not say how many dB, Hz or ms the knob stands at. A big knob
-                    // has it between the ends of its scale and its name, a small one under it.
+                    // The value with its unit, always there: a scale, or none at all, does not
+                    // say how many dB, Hz or ms the knob stands at. A big knob has it between
+                    // the ends of its scale and its name, a small one under its name or, where
+                    // the rows are too close for that, over the knob.
                     Text {
                         objectName: "faceValue_" + slot.modelData.key
-                        visible: slot.big || rack.valueFits(slot.modelData.row)
                         width: rack.pitch(slot.modelData) - 4
                         x: -width / 2
-                        y: slot.big ? rack.bigSize / 2 + 2 : rack.smallSize / 2 + 14
+                        y: slot.big ? rack.bigSize / 2 + 2
+                                    : rack.valueUnder(slot.modelData.row) ? rack.smallSize / 2 + 14
+                                                                          : -rack.smallSize / 2 - 15
                         horizontalAlignment: Text.AlignHCenter
                         fontSizeMode: Text.HorizontalFit; minimumPixelSize: 7
                         text: rack.face.now(slot.modelData.key).text

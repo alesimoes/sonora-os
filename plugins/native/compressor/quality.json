@@ -7,6 +7,7 @@
     "time_tolerance": 0.1,
     "thdn_db": -110.0
   },
+  "level_match": {"lowest_db": -2.5, "highest_db": 0.5},
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
   "zipper": ["threshold", "ratio", "knee", "attack", "release", "makeup", "auto_makeup", "sc_hpf_on", "sc_hpf_freq", "link", "mix"],

@@ -27,6 +27,9 @@ constexpr double kGuardLookaheadSeconds = 0.001;
 // the detector's own guard (a few samples) is not a design, so the range
 // between 0 and here is "off" rather than a limiter that cannot prepare.
 constexpr float kMinLookaheadMs = 0.5f;
+// The instant limiter's hold: a little over half a cycle of 42 Hz, so the
+// release never works inside the cycle of a bass note (limiter_instant.h).
+constexpr double kInstantHoldSeconds = 0.012;
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -77,6 +80,8 @@ protected:
         ceiling_.assign(max_frames(), 1.0);
         if (instant_) {
             inst_.prepare(sample_rate(), channels());
+            inst_.set_hold(kInstantHoldSeconds);
+            inst_.set_true_peak(value(kTruePeak) >= 0.5f);
             inst_.set_linked(value(kLink) >= 0.5f);
             set_latency(dsp::InstantLimiter::latency());
             return true;
@@ -100,6 +105,7 @@ protected:
         if (index == kTruePeak) {
             lim_.set_true_peak(value(kTruePeak) >= 0.5f);
             guard_.set_true_peak(value(kTruePeak) >= 0.5f);
+            inst_.set_true_peak(value(kTruePeak) >= 0.5f);
         }
         if (index == kLink) {
             lim_.set_linked(value(kLink) >= 0.5f);
