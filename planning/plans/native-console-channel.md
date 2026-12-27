@@ -19,7 +19,7 @@ Faceplates get their own design size; scale = min(1, w/dw, h/dh).
 
 | Unit | Design size | Layout (x ranges) |
 |---|---|---|
-| Console EQ module | 240x544 | rows: name 0-40, drive 40-134, high 134-220, mid 220-349, low 349-470, HPF + buttons 470-544 |
+| Console EQ module | 240x544 | rows: name 0-40, drive 40-134, high 134-220, mid 220-349, low 349-465, HPF + buttons 465-544 |
 | Console EQ response drawer | 420x544, 12 px right of module | curve 392x268, four readouts, IN/OUT ladders, output knob. CURVE button hides it (module alone) |
 | AS Channel | 868x544 | header 0-38 (chain display, IN); A 0-140 input/filters/order; B 140-500 EQ (curve 342x76, rows HF, HMF, LMF, LF at 98 px); C 500-780 comp (38-282), gate (282-536); D 780-868 meters, output |
 
@@ -123,6 +123,30 @@ Finish: `grain` (FacePanel), slotted screws, no rack ears.
   elsewhere opens the full view. Narrow 64 px strips keep the slot only.
 - It takes 104 px; the inserts frame scrolls first, the fader floor stays.
 - **Full view**: insert panel, Faceplate / Controls, as today; Float works.
+
+## 7a. No overlapping or clipped text (owner condition of approval)
+Rule: no text overlaps another text, crosses a knob, tick, rule, ladder, curve
+or button edge, or is clipped, at the minimum window (1280x720), in both themes,
+in every state, and with the fallback fonts (DejaVu Sans is the widest tried).
+- Scale numbers sit at knob radius + 8 px (concentric ring: 48 px), anchored
+  away from the knob: left-aligned right of it, right-aligned left of it,
+  centred above and below. Ladder numbers sit right of their ladder.
+- A text that does not fit is re-laid out; never shrunk below 7.5 px or elided
+  on a faceplate. Track and plug-in names on strips may elide.
+
+UI test (`ui_faceplate_text_layout`, label `ui`): for each faceplate and compact
+view, at 1280x720, per theme, per font (default and forced DejaVu Sans), and per
+state of section 6 plus longest values (every stepped position, min and max,
+order both ways, "no data"): walk the visible `Text` items, map their ink
+rectangle (`TextMetrics.tightBoundingRect`, `mapToItem`) to the window, and
+require (a) no two intersect with less than 1 px between them, (b) none
+intersects a registered obstacle (knob circle plus ticks, button and ladder
+rectangles, rules, curve polyline) unless that item is its own background and
+contains it whole, (c) each is inside its panel and the window, and
+`truncated` is false on faceplate text. Failure prints both item names.
+The mockup was measured the same way in headless Chrome: 0 findings for
+classic and modern with Noto Sans (the default here), DejaVu Sans and
+Liberation Sans.
 
 ## 8. What the engineers build
 ui-engineer:
