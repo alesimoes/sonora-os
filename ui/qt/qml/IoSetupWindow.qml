@@ -117,11 +117,13 @@ Rectangle {
         }
     }
 
-    Column {
+    DialogColumn {
         id: column
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
-        spacing: Theme.space2
+        room: win.mover.parent
+        mover: win.mover
 
+        head: [
         // --- title: drag to move ---
         Item {
             width: parent.width
@@ -148,8 +150,7 @@ Rectangle {
                 text: "×"; implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textBody
                 onClicked: win.io.open = false
             }
-        }
-
+        },
         Text {
             objectName: "ioSetupWhat"
             width: parent.width
@@ -161,8 +162,7 @@ Rectangle {
                     + "Nothing is listed until it answers."
             color: win.io.known ? Theme.textSecondary : Theme.caution
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-
+        },
         // Pro Tools' I/O Setup tabs: Input, Output, Bus.
         Row {
             spacing: Theme.space1
@@ -176,10 +176,11 @@ Rectangle {
                     bold: false
                     text: modelData[1]
                     active: win.tab === modelData[0]
-                    onClicked: { picker.close(); win.pathPicking = -1; win.tab = modelData[0] }
+                    onClicked: { picker.close(); win.pathPicking = -1; column.toTop(); win.tab = modelData[0] }
                 }
             }
         }
+        ]
 
         Row {
             width: parent.width
@@ -537,7 +538,7 @@ Rectangle {
             }
         }
 
-        Text {
+        foot: Text {
             objectName: "ioSetupRefusal"
             visible: text.length > 0
             width: parent.width

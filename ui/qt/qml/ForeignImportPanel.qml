@@ -369,11 +369,18 @@ Item {
                         color: Theme.caution
                         font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
                     }
-                    Repeater {
+                    // A session can name hundreds: the names scroll, Skip and
+                    // Stop stay under them.
+                    ListView {
+                        objectName: "foreignMissingList"
+                        width: parent.width
+                        height: Math.min(contentHeight, 160)
+                        clip: true
+                        boundsBehavior: Flickable.StopAtBounds
                         model: panel.model.missingMedia
                         delegate: Text {
                             required property string modelData
-                            width: missingCol.width
+                            width: ListView.view.width
                             elide: Text.ElideMiddle
                             text: modelData
                             color: Theme.text

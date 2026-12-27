@@ -182,6 +182,22 @@ Rectangle {
     }
 
     // --- window configurations: where the floating windows are ---------------
+    // Escape, from the key system: the shell takes the key before any item that
+    // is not a text field sees it, so these windows cannot listen for it.
+    // False: nothing of theirs was open.
+    function dismissWindow() {
+        if (typeof missingModels !== "undefined" && missingModels.open) missingModels.dismiss()
+        else if (stemSplitLoader.item && stemSplitLoader.item.visible) stemSplitLoader.item.close()
+        else if (templatePanel.visible) templatePanel.close()
+        else if (profilePanel.visible) profilePanel.visible = false
+        else if (root.session.preferencesOpen) root.shell.invoke("window.preferences", -1)
+        else if (root.io !== null && root.io.open) root.io.open = false
+        else if (interfacesLoader.item && interfacesLoader.item.visible) interfaces.open = false
+        else if (root.session.windowConfigsOpen) root.session.setWindowConfigsOpen(false)
+        else return false
+        return true
+    }
+
     // Each Loader below reports its place as it changes (and once, at its
     // default); a recalled configuration moves them back inside this window,
     // so one made on a larger display never leaves a window off the screen.
@@ -1060,16 +1076,18 @@ Rectangle {
             refresh()
         }
 
-        Column {
+        DialogColumn {
             id: templateColumn
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space2
+            padding: Theme.space4
+            room: templatePanel.parent
 
+            head: [
             Text {
                 text: "New from Template"
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
+            },
             Text {
                 width: parent.width
                 elide: Text.ElideMiddle
@@ -1077,6 +1095,7 @@ Rectangle {
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
             }
+            ]
             Text {
                 visible: templatePanel.entries.length === 0
                 width: parent.width
@@ -1266,6 +1285,7 @@ Rectangle {
                 }
                 }
             }
+            foot: [
             Row {
                 visible: templatePanel.entries.length > 0
                 spacing: Theme.space2
@@ -1299,7 +1319,7 @@ Rectangle {
                         Keys.onEnterPressed: templatePanel.accept()
                     }
                 }
-            }
+            },
             Text {
                 visible: templatePanel.entries.length > 0
                 width: parent.width
@@ -1307,7 +1327,7 @@ Rectangle {
                 text: "In " + root.session.sessionsFolder() + ". Record works once the new session is saved there."
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
-            }
+            },
             Row {
                 visible: root.session.dirty
                 spacing: Theme.space2
@@ -1324,7 +1344,7 @@ Rectangle {
                     color: Theme.caution
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
                 }
-            }
+            },
             Text {
                 objectName: "templateProblem"
                 visible: templatePanel.problem.length > 0
@@ -1333,7 +1353,7 @@ Rectangle {
                 text: templatePanel.problem
                 color: Theme.alarm
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-            }
+            },
             Row {
                 anchors.right: parent.right
                 spacing: Theme.space2
@@ -1353,6 +1373,7 @@ Rectangle {
                     onClicked: templatePanel.accept()
                 }
             }
+            ]
         }
     }
 
@@ -2185,16 +2206,18 @@ Rectangle {
         border.color: Theme.borderStrong
         MouseArea { anchors.fill: parent }  // a click inside does not fall through
 
-        Column {
+        DialogColumn {
             id: profileColumn
             anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space4 }
-            spacing: Theme.space2
+            padding: Theme.space4
+            room: body
 
+            head: [
             Text {
                 text: "Keys"
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
-            }
+            },
             Text {
                 width: parent.width
                 wrapMode: Text.Wrap
@@ -2202,6 +2225,7 @@ Rectangle {
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
             }
+            ]
             Repeater {
                 model: root.shell.profiles
                 Column {
@@ -2239,7 +2263,7 @@ Rectangle {
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
             }
-            SButton {
+            foot: SButton {
                 text: "Close"
                 implicitHeight: 24
                 onClicked: profilePanel.visible = false

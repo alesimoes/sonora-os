@@ -80,6 +80,7 @@ Item {
         anchors.fill: parent
         hoverEnabled: true
         cursorShape: Qt.SizeHorCursor
+        preventStealing: true   // the panel scrolls under it
         onPressed: { mk.forceActiveFocus(); mk.face.begin() }
         onPositionChanged: (m) => {
             if (pressed) mk.place(mk.math.hzOfX(mk.mapToItem(mk.parent, m.x, 0).x))

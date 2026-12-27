@@ -39,12 +39,13 @@ Rectangle {
         z: -1
     }
 
-    Column {
+    DialogColumn {
         id: column
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
-        spacing: Theme.space2
+        room: win.mover.parent
+        mover: win.mover
 
-        Item {
+        head: Item {
             width: parent.width
             height: 22
             MouseArea {
@@ -76,7 +77,7 @@ Rectangle {
             Rectangle {
                 required property var modelData
                 objectName: "windowConfigRow" + modelData.slot
-                width: column.width
+                width: parent.width
                 height: 28
                 radius: Theme.radiusSmall
                 color: Theme.sunken
@@ -112,6 +113,7 @@ Rectangle {
             }
         }
 
+        foot: [
         Text {
             objectName: "windowConfigRefusal"
             width: parent.width
@@ -120,8 +122,7 @@ Rectangle {
             text: win.refusal
             color: Theme.alarm
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-        }
-
+        },
         Text {
             width: parent.width
             wrapMode: Text.Wrap
@@ -129,5 +130,6 @@ Rectangle {
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }
+        ]
     }
 }

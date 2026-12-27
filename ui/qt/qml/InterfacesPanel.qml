@@ -26,12 +26,13 @@ Rectangle {
         return key === "lost" ? Theme.alarm : key === "locking" ? Theme.textSecondary : Theme.text
     }
 
-    Column {
+    DialogColumn {
         id: column
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
-        spacing: Theme.space2
+        room: win.mover.parent
+        mover: win.mover
 
-        Item {
+        head: Item {
             width: parent.width
             height: 22
             MouseArea {
@@ -93,7 +94,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 objectName: "interfaceRow" + index
-                width: column.width
+                width: parent.width
                 height: 52
                 radius: Theme.radiusSmall
                 color: Theme.sunken
@@ -161,6 +162,7 @@ Rectangle {
 
         // Held until the next command: a refused master change, a take being
         // recorded, a failed measure.
+        foot: [
         Rectangle {
             objectName: "interfacesRefusal"
             visible: win.ifaces.refusal.length > 0
@@ -185,8 +187,7 @@ Rectangle {
                 text: "×"
                 onClicked: win.ifaces.dismissRefusal()
             }
-        }
-
+        },
         // Why Record would be refused now, said before the operator asks.
         Text {
             objectName: "interfacesArmHint"
@@ -197,6 +198,7 @@ Rectangle {
             color: Theme.alarm
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
+        ]
 
         // Tracks whose interface is not here: input none until it returns.
         Repeater {
@@ -206,7 +208,7 @@ Rectangle {
                 required property var modelData
                 required property int index
                 objectName: "interfaceUnassigned" + index
-                width: column.width
+                width: parent.width
                 spacing: 2
                 Text {
                     width: parent.width

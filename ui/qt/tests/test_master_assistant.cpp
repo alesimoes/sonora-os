@@ -10,6 +10,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QSignalSpy>
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -269,6 +270,12 @@ void the_window_qml_shows_what_the_controller_says() {
     if (status) CHECK(status->property("text").toString() == "Matched: every measure within tolerance.");
     QObject* after = find(o, "masterAbAfter");
     if (after) CHECK(!after->property("available").toBool());  // no matched preview: off, never unmatched
+    QObject* open_balance = find(o, "masterOpenMixBalance");
+    CHECK(open_balance != nullptr);
+    QSignalSpy wanted(o, SIGNAL(mixBalanceRequested()));
+    CHECK(wanted.isValid());
+    if (open_balance) QMetaObject::invokeMethod(open_balance, "clicked", Q_ARG(QVariant, QVariant()));
+    CHECK(wanted.count() == 1);   // AiWindows opens Mix Balance on it
     delete o;
 }
 

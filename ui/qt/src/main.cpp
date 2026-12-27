@@ -107,6 +107,7 @@
 #include "track_views.h"
 #include "session_rate_switch.h"
 #include "transport_model.h"
+#include "window_escape.h"
 // Only where ui/pitch is configured (the Linux build), as the pitch scenes.
 #if __has_include("sonora/ui_pitch/pitch_panel.h")
 #include "pitch_panel_hookup.h"
@@ -946,7 +947,9 @@ int main(int argc, char** argv) {
     if (a.opt.no_meters) model.hideMeters();
     model.routeKeysFrom(&view);
     model.setHoldCancel([&mixer]() { return mixer.cancelHold(); });
-    model.setEscapeDismiss([&inserts]() { return inserts.dismissTopmost(); });
+    model.setEscapeDismiss([&inserts, &view]() {
+        return sonora::ui::dismiss_window(view.rootObject()) || inserts.dismissTopmost();
+    });
     // One line, for the boot-time check (ADR-0010 migration, stage 1).
     QObject::connect(&view, &QQuickWindow::frameSwapped, &view,
                      [&since_start]() {

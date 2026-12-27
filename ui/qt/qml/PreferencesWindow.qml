@@ -148,11 +148,13 @@ Rectangle {
         }
     }
 
-    Column {
+    DialogColumn {
         id: column
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
-        spacing: Theme.space2
+        room: win.mover.parent
+        mover: win.mover
 
+        head: [
         Item {
             width: parent.width
             height: 22
@@ -178,8 +180,7 @@ Rectangle {
                 text: "×"; implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textBody
                 onClicked: win.shell.invoke("window.preferences", -1)
             }
-        }
-
+        },
         Row {
             spacing: Theme.space1
             Repeater {
@@ -189,10 +190,11 @@ Rectangle {
                     objectName: "prefTab_" + modelData[0]
                     text: modelData[1]; implicitWidth: 68; implicitHeight: 26   // 6 x 68 + gaps = 428
                     active: win.tab === modelData[0]
-                    onClicked: win.tab = modelData[0]
+                    onClicked: { column.toTop(); win.tab = modelData[0] }
                 }
             }
         }
+        ]
         Column {
             objectName: "prefTab_audio_page"
             width: parent.width
@@ -465,6 +467,7 @@ Rectangle {
             visible: win.tab === "updates"; active: win.updates !== null
             sourceComponent: PreferencesUpdates { updates: win.updates }
         }
+        foot: [
         Text {
             objectName: "prefEnginePending"
             width: parent.width
@@ -473,7 +476,7 @@ Rectangle {
             visible: text.length > 0
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
+        },
         Text {
             objectName: "prefEngineRefusal"
             width: parent.width
@@ -486,8 +489,7 @@ Rectangle {
             color: win.engineValues && win.engineValues.refusal.length > 0 ? Theme.alarm
                                                                                 : Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
-        }
-
+        },
         Text {
             width: parent.width
             wrapMode: Text.Wrap
@@ -495,7 +497,7 @@ Rectangle {
             visible: win.session.preferencesFile.length > 0
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
+        },
         Text {
             objectName: "prefRefusal"
             width: parent.width
@@ -505,5 +507,6 @@ Rectangle {
             color: Theme.alarm
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
         }
+        ]
     }
 }
