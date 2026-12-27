@@ -8,6 +8,7 @@
 #include <cstdio>
 
 #include "clarity_rig.h"
+#include "faceplate_text.h"
 #include "faceplate_words.h"
 #include "plugin_faceplate.h"
 #include "scenes/faceplate_catalog.h"
@@ -43,6 +44,9 @@ int panel() {
     r.show_panel(0);
     QQuickItem* plate = named(r.root, k("faceplate_channel"));
     CHECK(plate != nullptr && plate->isVisible());
+    // Words against words, knobs and buttons (design section 7a).
+    const double scale = named(r.root, k("faceplateView"))->property("drawScale").toDouble();
+    CHECK(text_is_clear(r.root, plate, scale));
     CHECK(overlapping_words(r.root, plate, "AS Channel, DYN>EQ") == 0);
 
     // Every knob: a drag moves its parameter and no other's.
@@ -73,6 +77,7 @@ int panel() {
     for (const char* name : {"filter_pos_2", "order_1", "eq_type_1", "gate_mode_0"})
         click(r, named(plate, k("faceButtonArea_") + k(name)));
     CHECK(step(r, "filter_pos") == 2 && step(r, "order") == 1 && step(r, "eq_type") == 1 && step(r, "gate_mode") == 0);
+    CHECK(text_is_clear(r.root, plate, scale));
     CHECK(overlapping_words(r.root, plate, "AS Channel, EQ>DYN with a key filter") == 0);
     return 0;
 }

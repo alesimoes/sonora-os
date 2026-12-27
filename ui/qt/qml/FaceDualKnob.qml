@@ -34,35 +34,6 @@ Item {
     z: gain.z
     visible: face.has(ringParam)
 
-    Repeater {
-        model: dual.ringMarks
-        Item {
-            id: mark
-            required property int index
-            required property var modelData
-            readonly property real rad: dual.degAt(index) * Math.PI / 180
-            x: dual.width / 2 + dual.markRadius * Math.sin(rad)
-            y: dual.height / 2 - dual.markRadius * Math.cos(rad)
-            Text {
-                id: label
-                objectName: "faceMark_" + dual.ringParam + "_" + mark.index
-                x: Math.sin(mark.rad) > 0.2 ? 0 : Math.sin(mark.rad) < -0.2 ? -width : -width / 2
-                y: Math.abs(Math.sin(mark.rad)) <= 0.2 ? (Math.cos(mark.rad) > 0 ? -height : 0) : -height / 2
-                text: mark.modelData
-                color: dual.step === mark.index ? dual.accent : dual.ink
-                font { family: Theme.fontFamily; pixelSize: dual.markPx; weight: Font.Bold }
-                // At least 24 x 16 under the hand, whatever the word's size.
-                MouseArea {
-                    objectName: "faceMarkArea_" + dual.ringParam + "_" + mark.index
-                    anchors.centerIn: parent
-                    width: Math.max(24, parent.width); height: Math.max(16, parent.height)
-                    cursorShape: Qt.PointingHandCursor
-                    onClicked: dual.face.pick(dual.ringParam, mark.index)
-                }
-            }
-        }
-    }
-
     Rectangle {
         anchors.centerIn: parent
         anchors.verticalCenterOffset: 2
@@ -118,5 +89,34 @@ Item {
         look: "cap"
         capColour: dual.capColour
         size: dual.gainSize
+    }
+    // Over the ring's hand, whose square covers the diagonal numbers.
+    Repeater {
+        model: dual.ringMarks
+        Item {
+            id: mark
+            required property int index
+            required property var modelData
+            readonly property real rad: dual.degAt(index) * Math.PI / 180
+            x: dual.width / 2 + dual.markRadius * Math.sin(rad)
+            y: dual.height / 2 - dual.markRadius * Math.cos(rad)
+            Text {
+                id: label
+                objectName: "faceMark_" + dual.ringParam + "_" + mark.index
+                x: Math.sin(mark.rad) > 0.2 ? 0 : Math.sin(mark.rad) < -0.2 ? -width : -width / 2
+                y: Math.abs(Math.sin(mark.rad)) <= 0.2 ? (Math.cos(mark.rad) > 0 ? -height : 0) : -height / 2
+                text: mark.modelData
+                color: dual.step === mark.index ? dual.accent : dual.ink
+                font { family: Theme.fontFamily; pixelSize: dual.markPx; weight: Font.Bold }
+                // At least 24 x 16 under the hand, whatever the word's size.
+                MouseArea {
+                    objectName: "faceMarkArea_" + dual.ringParam + "_" + mark.index
+                    anchors.centerIn: parent
+                    width: Math.max(24, parent.width); height: Math.max(16, parent.height)
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: dual.face.pick(dual.ringParam, mark.index)
+                }
+            }
+        }
     }
 }

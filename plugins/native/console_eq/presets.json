@@ -1,0 +1,22 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "console_eq",
+  "presets": [
+    {"name": "Kick Weight and Click", "group": "Kick",
+     "params": {"low_freq": 2, "low_gain": 5, "mid_freq": 1, "mid_gain": -5, "high_freq": 0, "high_bell": 1, "high_q": 1.2, "high_gain": 3}},
+    {"name": "Snare Crack", "group": "Snare",
+     "params": {"hpf_freq": 2, "low_freq": 4, "low_gain": 3, "mid_freq": 5, "mid_gain": 4, "mid_q": 1.2, "high_gain": 3}},
+    {"name": "Tom Body", "group": "Toms",
+     "params": {"hpf_freq": 1, "low_freq": 3, "low_gain": 3, "mid_freq": 2, "mid_gain": -4, "high_freq": 1, "high_gain": 2}},
+    {"name": "Bass Round", "group": "Bass",
+     "params": {"drive": 4, "low_freq": 2, "low_gain": 4, "mid_freq": 2, "mid_gain": 2}},
+    {"name": "Vocal Presence", "group": "Vocal",
+     "params": {"hpf_freq": 2, "mid_freq": 4, "mid_gain": 3, "high_freq": 2, "high_gain": 3}},
+    {"name": "Guitar Body", "group": "Guitar",
+     "params": {"hpf_freq": 2, "low_freq": 3, "low_gain": -2, "mid_freq": 3, "mid_gain": 2.5, "high_freq": 1, "high_gain": 1.5}},
+    {"name": "Drum Bus Lift", "group": "Drum bus",
+     "params": {"drive": 2, "low_freq": 2, "low_gain": 2, "mid_freq": 1, "mid_gain": -2, "high_gain": 2.5}},
+    {"name": "Mix Air", "group": "Mix bus",
+     "params": {"high_freq": 3, "high_gain": 2, "low_freq": 2, "low_gain": 1}}
+  ]
+}
