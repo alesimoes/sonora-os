@@ -66,6 +66,10 @@ struct SlotView {
 // ("Fake Compressor" in 8 is "FkCmprss"); else cut. A slot is ten
 // characters wide at 18 strips, and "Fake C..." names nothing.
 std::string short_plugin_name(const std::string& name, std::size_t max_chars);
+// The name a strip's slot shows: without the "AS " / "Sonora " every plug-in
+// of ours shares and without the channel count, words kept whole. The slot
+// elides it; the whole name is in its tooltip.
+std::string strip_plugin_name(const std::string& name);
 
 // The value text a parameter shows, and where it sits on its control:
 // labels for stepped values, On/Off for a toggle, the number and its unit

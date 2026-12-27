@@ -117,19 +117,17 @@ Rectangle {
     }
 
     Text {
+        objectName: "insertName_" + s.track + "_" + s.slot
         anchors { fill: parent; leftMargin: s.present && !s.info.faulted ? Theme.space1 + 10 : Theme.space1
                   rightMargin: Theme.space1 + (s.keyCapable ? keyButton.width + 2 : 0) }
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: s.present ? Text.AlignLeft : Text.AlignHCenter
         elide: Text.ElideRight
-        // A DemiBold caption letter is up to about 6.5 px wide: the name, or
-        // its short form (short_plugin_name) where the strip is too narrow.
-        readonly property int chars: Math.floor(width / 6.5) - (s.present && s.info.faulted ? 2 : 0)
         // An empty slot is a blank well; under the pointer it says what a
         // click does ("+ Insert A", or "+ A" on a narrow strip).
         text: !s.present ? (area.containsMouse ? s.emptyHint : "")
               : (s.info.faulted ? "! " : "")
-                + (s.inserts !== null ? s.inserts.shortName(s.info.name, chars) : s.info.name)
+                + (s.inserts !== null ? s.inserts.stripName(s.info.name) : s.info.name)
         color: !s.present ? Theme.accent
                : s.info.faulted ? Theme.alarm
                : !s.info.active ? Theme.textSecondary
@@ -137,7 +135,7 @@ Rectangle {
                : Theme.text
         font {
             family: Theme.fontFamily
-            pixelSize: Theme.textCaption
+            pixelSize: Theme.textSmall
             italic: s.present && !s.info.active
             weight: s.present && s.info.active ? Font.DemiBold : Font.Normal
         }

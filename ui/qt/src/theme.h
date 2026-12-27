@@ -235,6 +235,7 @@ constexpr int kBandGrHeight = 252;
 constexpr int kStripNarrow = 64;
 constexpr int kStripRegular = 96;
 constexpr int kStripWide = 128;
+constexpr int kStripExpanded = 160;
 // The fader zone's share of the strip height, in percent: the floor with
 // the default views, which this layout holds with everything expanded; the
 // inserts and sends scroll inside their frames before the fader gives it up.

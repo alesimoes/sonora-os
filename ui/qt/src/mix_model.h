@@ -390,7 +390,7 @@ private:
     bool meter_post_ = true;
     bool show_io_ = true;
     bool show_inserts_ae_ = true;
-    bool show_inserts_fj_ = false;
+    bool show_inserts_fj_ = true;
     bool show_sends_ = true;
     // Folders shown closed; the interface's, cleared when a session opens.
     std::set<model::Id> closed_folders_;

@@ -205,6 +205,18 @@ Item {
         visible: strip.viewIO && strip.sends !== null && (strip.isBus || (info !== null && info.sends))
         bold: false
         fontPx: Theme.textCaption
+        // The colour of the bus this strip feeds, as that bus strip wears it.
+        readonly property int busIndex: info === null ? -1
+            : strip.sends.auxes.findIndex(a => a.name === info.output && a.implicit !== true)
+        kindColour: busIndex < 0 ? "transparent"
+                                 : Theme.paletteColour((busIndex * 3 + 1) % Theme.paletteSize)
+        Rectangle {
+            objectName: strip.isBus ? "" : "outputBusBar" + strip.track
+            visible: outputButton.busIndex >= 0
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 1 }
+            height: 3
+            color: outputButton.kindColour
+        }
         text: strip.isBus ? sections.masterPairText : outputLabel.label
         available: !strip.isBus || sections.masterPairs.length > 1
         onClicked: strip.isBus ? sections.nextMasterPair() : strip.sends.openOutputChooser(strip.track)
