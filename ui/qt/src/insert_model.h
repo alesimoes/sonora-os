@@ -306,6 +306,10 @@ public:
     Q_INVOKABLE void trimClearFile();
 
     Q_INVOKABLE QString latencyText(qreal frames) const;
+    // strip_plugin_name(), what a strip's slot reads.
+    Q_INVOKABLE QString stripName(const QString& name) const {
+        return QString::fromStdString(strip_plugin_name(name.toStdString()));
+    }
     // short_plugin_name(), for a slot `chars` characters wide.
     Q_INVOKABLE QString shortName(const QString& name, int chars) const {
         return QString::fromStdString(

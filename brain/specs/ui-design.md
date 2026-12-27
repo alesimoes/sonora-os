@@ -305,6 +305,16 @@ other section is budgeted around them. The audit measured a throw of about
 70 px on a 525 px strip (13 %), with the 10 insert and 5 send slots taking
 49 %. Each section added since the first mixer had come out of the fader.
 
+**Update, 2026-12-27 (owner: inserts unreadable, faders too tall).** Both
+insert banks, A to J, are shown by default, so the fader gives their rows
+back; the 55 % budget below applies with F-J collapsed, and the 35 % and
+240 px floor with it shown. A slot reads the plug-in's name without "AS ",
+"Sonora " or the channel count, at 11 px, elided, with the whole name in the
+tooltip. The view bar under the strips has "Wide" (160 px strips) and
+"By bus": each bus's tracks stand together with its return right after them,
+and their Out buttons wear the bus strip's colour. "By bus" moves cards only,
+not tracks, and drag-reorder is off while it is on.
+
 **Widths.** These are fixed and chosen per view (`ui.mixer.views`); they are
 never computed by dividing the window by the number of strips. When the
 strips do not fit, the strip area scrolls sideways and the master stays

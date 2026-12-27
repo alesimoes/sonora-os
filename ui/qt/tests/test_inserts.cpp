@@ -369,6 +369,10 @@ int copy_across_an_open() {
 }
 
 int short_names() {
+    CHECK(strip_plugin_name("AS EQ (mono)") == "EQ");
+    CHECK(strip_plugin_name("Sonora Passive EQ (stereo)") == "Passive EQ");
+    CHECK(strip_plugin_name("AS-2A") == "AS-2A");
+    CHECK(strip_plugin_name("AS ") == "AS ");
     CHECK(short_plugin_name("Fake Gain", 9) == "Fake Gain");
     CHECK(short_plugin_name("Fake Compressor", 8) == "FkCmprss");
     CHECK(short_plugin_name("Fake Compressor", 12) == "FakeComprssr");
@@ -857,8 +861,11 @@ int qml() {
     CHECK(QTest::qWaitForWindowActive(&view));
     QQuickItem* root = view.rootObject();
 
-    // Five slots a strip by default (A to E), ten with the F-J bank expanded;
+    // Ten slots a strip by default, five with the F-J bank collapsed;
     // A on track 1 holds the compressor.
+    for (int s = 0; s < 10; ++s) CHECK(named(root, QStringLiteral("insert_3_%1").arg(s)) != nullptr);
+    r.mixer.setShowInsertsFJ(false);
+    QTest::qWait(30);
     for (int s = 0; s < 5; ++s) CHECK(named(root, QStringLiteral("insert_3_%1").arg(s)) != nullptr);
     CHECK(named(root, QStringLiteral("insert_3_5")) == nullptr);
     r.mixer.setShowInsertsFJ(true);

@@ -259,17 +259,23 @@ int layout(int tracks) {
         CHECK(snd->property("text").toString() == QStringLiteral("Sends F-J"));
     }
 
-    // Defaults: inserts A-E, sends A-E, I/O.
+    // Defaults: inserts A-J, sends A-E, I/O. With F-J collapsed the fader
+    // takes their rows back.
     CHECK(r.mixer.showIO() && r.mixer.showInsertsAE() && r.mixer.showSends());
-    CHECK(!r.mixer.showInsertsFJ() && r.sends.bank() == 0);
-    CHECK(budgets(0.55, true, def));
+    CHECK(r.mixer.showInsertsFJ() && r.sends.bank() == 0);
+    CHECK(budgets(0.35, true, def));
+    Result five;
+    r.mixer.setShowInsertsFJ(false);
+    settle_views();
+    CHECK(budgets(0.55, true, five));
+    CHECK(five.worst > def.worst);
 
     // Everything expanded: F-J of inserts and sends too.
     r.mixer.setShowInsertsFJ(true);
     r.sends.setBank(5);
     settle_views();
     CHECK(budgets(0.35, true, expanded));
-    CHECK(expanded.worst < def.worst);
+    CHECK(expanded.worst < five.worst);
     CHECK(named(root, QStringLiteral("insertFrame0"))->height() > 5 * theme::kInsertSlotHeight);
 
     // Collapsed: no inserts, no sends, no I/O. Their height is the fader's.
@@ -280,7 +286,7 @@ int layout(int tracks) {
     r.sends.setBank(0);
     settle_views();
     CHECK(budgets(0.55, false, collapsed));
-    CHECK(collapsed.worst > def.worst);
+    CHECK(collapsed.worst > five.worst);
     CHECK(!named(root, QStringLiteral("insertFrame0"))->isVisible());
     CHECK(!named(root, QStringLiteral("output0"))->isVisible());
     std::printf("  %d tracks: fader zone %.1f %% default, %.1f %% expanded, %.1f %% collapsed, "
@@ -298,15 +304,15 @@ int layout(int tracks) {
     QSignalSpy opened(&r.session, &SessionModel::sessionOpened);
     const auto change_views = [&]() {
         r.mixer.setShowIO(false);
-        r.mixer.setShowInsertsFJ(true);
+        r.mixer.setShowInsertsFJ(false);
         r.sends.setBank(5);
     };
     const auto views_changed = [&]() {
-        return !r.mixer.showIO() && r.mixer.showInsertsFJ() && r.sends.bank() == 5;
+        return !r.mixer.showIO() && !r.mixer.showInsertsFJ() && r.sends.bank() == 5;
     };
     const auto views_reset = [&]() {
         return r.mixer.showIO() && r.mixer.showInsertsAE() && r.mixer.showSends() &&
-               !r.mixer.showInsertsFJ() && r.sends.bank() == 0;
+               r.mixer.showInsertsFJ() && r.sends.bank() == 0;
     };
     change_views();
     CHECK(!r.session.openSessionFile(QDir(r.dir.path()).filePath(QStringLiteral("None.sonora")),
@@ -471,6 +477,45 @@ int header_at_1280() {
     return 0;
 }
 
+// Wide strips, and grouping by output: a bus's tracks stand together with the
+// bus after them, and the session's order comes back when it is switched off.
+int bus_grouping() {
+    Rig r(4);
+    CHECK(r.connect());
+    r.sends.newBus();
+    r.settle();
+    QQuickView view;
+    QQuickItem* root = show_mix(r, view, 1920, 1080);
+    CHECK(root != nullptr);
+    r.sends.openOutputChooser(2);
+    r.sends.choose(0);
+    r.settle();
+    QTest::qWait(30);
+    const auto strip = [&](int t) {
+        return named(root, QStringLiteral("faderZone%1").arg(t))->parentItem();
+    };
+    const auto click = [&](const char* name) {
+        QQuickItem* i = named(root, QString::fromLatin1(name));
+        if (i == nullptr) return false;
+        const bool ok = QMetaObject::invokeMethod(i, "clicked", Q_ARG(QVariant, QVariant()));
+        QTest::qWait(30);
+        return ok;
+    };
+    QQuickItem* bar = named(root, QStringLiteral("outputBusBar2"));
+    CHECK(bar != nullptr && bar->isVisible());
+    CHECK(!named(root, QStringLiteral("outputBusBar0"))->isVisible());
+    const double px = theme::kStripRegular;
+    QQuickItem* aux = named(root, QStringLiteral("auxFaderZone0"))->parentItem();
+    CHECK(click("groupByOutput"));
+    CHECK(std::fabs(strip(2)->x()) < 0.5 && std::fabs(aux->x() - px) < 0.5);
+    CHECK(std::fabs(strip(0)->x() - 2 * px) < 0.5 && std::fabs(strip(3)->x() - 4 * px) < 0.5);
+    CHECK(click("groupByOutput"));
+    CHECK(std::fabs(strip(2)->x() - 2 * px) < 0.5 && std::fabs(aux->x() - 4 * px) < 0.5);
+    CHECK(click("wideStrips"));
+    CHECK(std::fabs(strip(1)->x() - theme::kStripExpanded) < 0.5);
+    return 0;
+}
+
 // A strip of two channels shows its pan as a balance with end marks; a mono
 // strip does not, and both keep the pan area the gestures land on.
 int stereo_balance_marks() {
@@ -540,6 +585,7 @@ int main(int argc, char** argv) {
     if (strip_visibility() != 0) return 1;
     if (stereo_balance_marks() != 0) return 1;
     if (touches_lost_badge() != 0) return 1;
+    if (bus_grouping() != 0) return 1;
     // QML warns, and carries on with a binding that never settles.
     if (g_binding_loops != 0) {
         std::fprintf(stderr, "FAIL: %d \"Binding loop\" warnings\n", g_binding_loops);

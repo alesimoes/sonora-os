@@ -97,6 +97,18 @@ std::string short_plugin_name(const std::string& name, std::size_t max_chars) {
     return s;
 }
 
+std::string strip_plugin_name(const std::string& name) {
+    std::string s = name;
+    for (const std::string tail : {" (mono)", " (stereo)"}) {
+        if (s.size() > tail.size() && s.compare(s.size() - tail.size(), tail.size(), tail) == 0)
+            s.resize(s.size() - tail.size());
+    }
+    for (const std::string head : {"AS ", "Sonora "}) {
+        if (s.size() > head.size() && s.compare(0, head.size(), head) == 0) s.erase(0, head.size());
+    }
+    return s;
+}
+
 // --- parameter values ------------------------------------------------------
 
 int param_step(const api::PluginParam& p, float value) {

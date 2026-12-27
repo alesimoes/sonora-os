@@ -142,6 +142,8 @@ Rectangle {
     property int dropBefore: -1
     function stripShown(i) { return slotOf(i) >= 0 && !isHidden("t" + i) }
     function dropStrip(x) {
+        // Grouped by bus, the places are not the tracks' order: no reorder.
+        if (groupByOutput) return -1
         const w = mix.stripWidth
         for (let i = 0; i < session.trackCount; ++i) {
             if (stripShown(i) && x < column(slotOf(i)) * w + w / 2) return i
@@ -174,11 +176,11 @@ Rectangle {
     }
     readonly property int hiddenCount: Object.keys(hiddenIds).length + trackHidden.filter(h => h).length
     // The column of the card at `slot`: the hidden cards before it close up.
-    function column(slot) {
-        let n = 0
-        for (const h of hiddenSlots) if (h < slot) ++n
-        return Math.max(slot, 0) - n
-    }
+    function column(slot) { return order.column(slot) }
+    // Strips drawn beside the bus they feed (MixViewBar, MixOrder).
+    property bool groupByOutput: false
+    property bool wideStrips: false
+    MixOrder { id: order; mix: mix }
     // Indices shift when a strip is added or removed: nothing stays hidden
     // under another strip's name.
     readonly property int trackTotal: session.trackCount
@@ -225,9 +227,9 @@ Rectangle {
 
     // Fixed widths, never the window divided by the count: past what fits
     // the strips scroll sideways and the master stays where it is
-    // (ui-design.md, "Mixer strip anatomy"). Regular until the Mix window's
-    // View menu (ui.mixer.views) chooses another.
-    property int stripWidth: Theme.stripRegular
+    // (ui-design.md, "Mixer strip anatomy"). Regular, or Expanded from the
+    // view bar so that long plug-in names are read.
+    property int stripWidth: wideStrips ? Theme.stripExpanded : Theme.stripRegular
     // The least height a strip is laid out in; a shorter window scrolls.
     readonly property real stripMinHeight: 520
 
@@ -312,7 +314,7 @@ Rectangle {
         // Buses and returns sit to the right of the tracks behind a divider.
         Rectangle {
             objectName: "auxDivider"
-            visible: mix.slotCount > 0 && mix.column(mix.slotCount + mix.auxCount) > mix.column(mix.slotCount)
+            visible: !mix.groupByOutput && mix.slotCount > 0 && mix.column(mix.slotCount + mix.auxCount) > mix.column(mix.slotCount)
             x: mix.column(mix.slotCount) * strips.stripWidth - 2
             width: 2
             height: strips.height
@@ -353,10 +355,15 @@ Rectangle {
     // them. Dragging a thumb, or a click on its track, moves the strips. The
     // sideways bar's row is always reserved, so the strips' height does not
     // change when it appears.
+    MixViewBar {
+        id: viewBar
+        mix: mix
+        anchors { left: mixGroups.right; bottom: parent.bottom; leftMargin: Theme.space3 }
+    }
     StripScrollBar {
         id: hBar
         flick: strips
-        anchors { left: mixGroups.right; right: strips.right; bottom: parent.bottom
+        anchors { left: viewBar.right; right: strips.right; bottom: parent.bottom
                   leftMargin: Theme.space3; bottomMargin: Theme.space1 }
         height: 12
     }

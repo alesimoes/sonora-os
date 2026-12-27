@@ -52,7 +52,7 @@ constexpr float kSameDb = 0.005f;
 void MixModel::resetViews() {
     setShowIO(true);
     setShowInsertsAE(true);
-    setShowInsertsFJ(false);
+    setShowInsertsFJ(true);
     setShowSends(true);
     setMeterPoint(QStringLiteral("post"));
     closed_folders_.clear();

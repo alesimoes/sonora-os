@@ -106,6 +106,7 @@ class ThemeObject : public QObject {
     Q_PROPERTY(int insertPanelMaxWidth READ insertPanelMaxWidth CONSTANT)
     Q_PROPERTY(int stripNarrow READ stripNarrow CONSTANT)
     Q_PROPERTY(int stripRegular READ stripRegular CONSTANT)
+    Q_PROPERTY(int stripExpanded READ stripExpanded CONSTANT)
     Q_PROPERTY(int stripWide READ stripWide CONSTANT)
     Q_PROPERTY(int faderSharePercent READ faderSharePercent CONSTANT)
     Q_PROPERTY(int faderShareExpandedPercent READ faderShareExpandedPercent CONSTANT)
@@ -228,6 +229,7 @@ public:
     int insertPanelMaxWidth() const { return theme::kInsertPanelMaxWidth; }
     int stripNarrow() const { return theme::kStripNarrow; }
     int stripRegular() const { return theme::kStripRegular; }
+    int stripExpanded() const { return theme::kStripExpanded; }
     int stripWide() const { return theme::kStripWide; }
     int faderSharePercent() const { return theme::kFaderSharePercent; }
     int faderShareExpandedPercent() const { return theme::kFaderShareExpandedPercent; }

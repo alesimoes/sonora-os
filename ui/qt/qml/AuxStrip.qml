@@ -383,6 +383,14 @@ Rectangle {
         height: 22
         radius: Theme.radiusSmall
         color: Theme.raised
+        // The colour its members' Out buttons wear (StripSections.qml).
+        Rectangle {
+            objectName: "auxBusBar" + aux.bus
+            visible: !aux.isPath
+            anchors { left: parent.left; right: parent.right; top: parent.top }
+            height: 4
+            color: Theme.paletteColour((aux.bus * 3 + 1) % Theme.paletteSize)
+        }
         Text {
             id: nameText
             objectName: "auxName" + aux.bus
