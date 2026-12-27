@@ -548,6 +548,87 @@ int finisher_track_panel() {
     return 0;
 }
 
+const FaceRack* rack_of(const char* native) {
+    for (const FaceRack& r : face_racks())
+        if (std::string(r.native) == native) return &r;
+    return nullptr;
+}
+
+// AS Track Finisher on Modern: a macro is live only on a role that has a path
+// for it, greyed on every other and with no role (plugins/native/finisher's
+// test_controls_answer holds the same table against the processor's data).
+int finisher_track_roles() {
+    const FaceRack* ft = rack_of("finisher_track");
+    CHECK(ft != nullptr);
+    const std::pair<const char*, std::vector<int>> table[] = {
+        {"body", {3}}, {"bite", {3, 5}}, {"smash", {1, 2, 7, 17}}, {"space", {5}}};
+    for (const auto& row : table) {
+        const FaceControl* c = nullptr;
+        for (const FaceControl& each : ft->controls) c = std::string(each.key) == row.first ? &each : c;
+        CHECK(c != nullptr && std::string(c->among_key) == "role" && c->among == row.second);
+    }
+    // The role is a parameter of the processor that the panel does not carry.
+    std::vector<api::PluginParam> params = facecat::rack_entry(*ft).params;
+    params.push_back(facecat::choice("role", "Role", std::vector<std::string>(19, "ROLE"), ""));
+    ClarityRig r(2, {facecat::entry(ft->native, ft->name, std::move(params), ft->meter)});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    CHECK(rack != nullptr);
+    r.inserts.paramStep(k("engine"), 1);
+    r.settle();
+    const auto live = [&](const char* id) { return named(rack, k("faceKnob_") + k(id))->isEnabled(); };
+    for (const char* id : {"body", "bite", "smash", "space"}) CHECK(named(rack, k("faceKnob_") + k(id)) != nullptr);
+    CHECK(step(r, "role") == 0);
+    CHECK(!live("body") && !live("bite") && !live("smash") && !live("space"));
+    r.inserts.paramStep(k("role"), 3);  // Bass
+    r.settle();
+    CHECK(live("body") && live("bite") && !live("smash") && !live("space"));
+    r.inserts.paramStep(k("role"), 5);  // Snare
+    r.settle();
+    CHECK(!live("body") && live("bite") && !live("smash") && live("space"));
+    r.inserts.paramStep(k("role"), 1);  // Vocal lead
+    r.settle();
+    CHECK(!live("body") && !live("bite") && live("smash") && !live("space"));
+    // Classic greys them whatever the role.
+    r.inserts.paramStep(k("engine"), 0);
+    r.settle();
+    CHECK(!live("smash"));
+    return 0;
+}
+
+// AS Limiter: TRUE PEAK is live only with the look-ahead on (0.5 ms and up, a
+// tenth of the knob's travel); under it the limiter is the instant one and
+// the switch does nothing, so it is greyed.
+int limiter_true_peak() {
+    const FaceRack* lim = rack_of("limiter");
+    CHECK(lim != nullptr);
+    const FaceControl* tp = nullptr;
+    for (const FaceControl& each : lim->controls) tp = std::string(each.key) == "true_peak" ? &each : tp;
+    CHECK(tp != nullptr && std::string(tp->from_key) == "lookahead" && tp->from_position > 0.09 &&
+          tp->from_position <= 0.1);
+    ClarityRig r(2, {facecat::rack_entry(*lim)});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    CHECK(rack != nullptr);
+    QQuickItem* sw = named(rack, k("faceToggle_true_peak"));
+    CHECK(sw != nullptr && sw->isVisible());
+    const auto look = [&](double position) {
+        r.inserts.paramBegin();
+        r.inserts.paramPosition(k("lookahead"), position);
+        r.inserts.paramEnd();
+        r.settle();
+    };
+    look(0.5);
+    CHECK(sw->isEnabled());
+    look(0.0);
+    CHECK(!sw->isEnabled() && sw->isVisible());
+    look(0.2);
+    CHECK(sw->isEnabled());
+    return 0;
+}
+
 // AS De-Hum: the panel draws the lamp, the readout and the comb window.
 int dehum_panel() {
     ClarityRig r(1, {facecat::dehum()});
@@ -675,7 +756,7 @@ int main(int argc, char** argv) {
     if (choosing() || racks() || bands_named()) return 1;
     std::printf("  choosing: ok\n");
     if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel() ||
-        finisher_master_panel())
+        finisher_master_panel() || finisher_track_roles() || limiter_true_peak())
         return 1;
     std::printf("faceplates: ok\n");
     return 0;

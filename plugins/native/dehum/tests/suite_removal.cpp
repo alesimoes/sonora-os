@@ -93,14 +93,21 @@ Reduction run_case(Suite& s, const Case& c, bool notch) {
 
 // Auto must choose the mains from the signal alone, within 3 s of audio of
 // the hum being there, and say which on the f0 meter.
-void auto_choice(Suite& s) {
+void auto_choice(Suite& s, std::uint32_t block) {
+    measure::RenderOptions opt;
+    opt.block = block;
+    // The host's block length is in the label only away from the harness's
+    // own 128, so the labels the reports already carry do not change.
+    const std::string host = block == 128 ? std::string() : " (" + std::to_string(block) + "-frame host)";
     for (double f0 : {60.0, 50.0}) {
         humtest::Spec sp;
         sp.f0_start = sp.f0_end = f0;
         sp.guitar_dbfs = -40.0;
         sp.seconds = 6.0;
         const humtest::Signal sig = humtest::make(sp);
-        auto p = make_prepared(s, {{"mains", 0.0f}, {"depth", 40.0f}});
+        auto p = s.make();
+        measure::apply(*p, {{"mains", 0.0f}, {"depth", 40.0f}});
+        p->prepare(kFs, block, 2);
         auto* base = dynamic_cast<ProcessorBase*>(p.get());
         const Chans x = to_chans(sig);
         const std::size_t three = static_cast<std::size_t>(3.0 * kFs);
@@ -109,23 +116,23 @@ void auto_choice(Suite& s) {
             head[c].assign(x[c].begin(), x[c].begin() + three);
             tail[c].assign(x[c].begin() + three, x[c].end());
         }
-        measure::render(*p, head);
+        measure::render(*p, head, {}, opt);
         plugin::TelemetrySnapshot snap;
         base->telemetry().read(snap);
         const double est = snap.meters[dehum::kMeterF0];
         char label[96];
         std::snprintf(label, sizeof label, "Auto on %.0f Hz hum: f0 meter after 3 s, error", f0);
-        s.check_le(label, std::fabs(est - f0), s.bar("dehum.auto_f0_error_hz"), "Hz");
-        s.check_le(std::string("Auto on ") + std::to_string(static_cast<int>(f0)) + " Hz hum: lamp at 3 s is locked or locking",
+        s.check_le(label + host, std::fabs(est - f0), s.bar("dehum.auto_f0_error_hz"), "Hz");
+        s.check_le(std::string("Auto on ") + std::to_string(static_cast<int>(f0)) + " Hz hum: lamp at 3 s is locked or locking" + host,
                    2.0 - snap.meters[dehum::kMeterStatus], 1.0, "state (0 = searching)");
-        const Chans rest = measure::render(*p, tail);
+        const Chans rest = measure::render(*p, tail, {}, opt);
         // Auto removes, not only finds: the reduction over 4 to 6 s.
         std::vector<float> whole(head[0].size(), 0.0f);
         whole.insert(whole.end(), rest[0].begin(), rest[0].end());
         const Reduction red = measure_reduction(sig, whole, kFs, 4.0, 6.0, f0);
         std::snprintf(label, sizeof label, "Auto on %.0f Hz hum: median reduction over 4 to 6 s", f0);
         const double floor_db = s.bar(f0 < 55.0 ? "dehum.auto_median_50_db" : "dehum.auto_median_60_db");
-        s.check(label, red.median_db, floor_db, red.median_db >= floor_db, "dB");
+        s.check(label + host, red.median_db, floor_db, red.median_db >= floor_db, "dB");
     }
 }
 
@@ -181,7 +188,9 @@ void removal(Suite& s) {
         {"50 Hz drifting 49.5 to 50.5 Hz, hum alone", 49.5, 50.5, false, -30.0, "notch_drift50", 1.0, 5.5, 9.5},
     };
     for (const Case& c : notch_cases) report(s, std::string("Notch, ") + c.name, run_case(s, c, true), c.bar, false);
-    auto_choice(s);
+    // 128 is the harness's block; 256 and 1024 are what a host runs at, where
+    // Auto never chose 60 Hz (audit 2026-12-27, 12 of 12 cases).
+    for (std::uint32_t block : {128u, 256u, 1024u}) auto_choice(s, block);
     stereo_independence(s);
 }
 

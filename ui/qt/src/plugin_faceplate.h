@@ -44,6 +44,15 @@ struct FaceControl {
     // Stands under the row-0 control of this index instead of taking the next
     // even slot of its row, so a band's knobs make one column. -1: even slots.
     int column = -1;
+    // Two more conditions, each on top of `enabled_key` and greyed the same
+    // way. Live only while the choice `among_key` stands at one of `among`
+    // (a macro that only some roles have a path for). Empty: no condition.
+    const char* among_key = "";
+    std::vector<int> among;
+    // Live only while the knob `from_key` stands at or past `from_position`
+    // of its travel, 0 to 1 (a detector that needs the look-ahead to be on).
+    const char* from_key = "";
+    double from_position = 0.0;
 };
 
 // A rack faceplate, as a table.

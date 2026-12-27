@@ -129,8 +129,14 @@ std::vector<FaceRack> rest_racks() {
           // port default), Modern the parallel paths. The four macros answer to Modern
           // only, so they stay on the panel greyed while Classic runs (0 to 200 %).
           select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
-          only_when(small("body", "BODY", 2), "engine", 1), only_when(small("bite", "BITE", 2), "engine", 1),
-          only_when(small("smash", "SMASH", 2), "engine", 1), only_when(small("space", "SPACE", 2), "engine", 1)}},
+          // A macro scales the parallel paths of the role in use, so it is live only
+          // on a role that has a path for it (steps of `role`: 1 Vocal lead, 2 Vocal
+          // backs, 3 Bass, 5 Snare, 7 Drum bus, 17 Vocal bus). The processor's own test
+          // holds this table against its data (finisher/tests/test_controls_answer.cpp).
+          only_among(only_when(small("body", "BODY", 2), "engine", 1), "role", {3}),
+          only_among(only_when(small("bite", "BITE", 2), "engine", 1), "role", {3, 5}),
+          only_among(only_when(small("smash", "SMASH", 2), "engine", 1), "role", {1, 2, 7, 17}),
+          only_among(only_when(small("space", "SPACE", 2), "engine", 1), "role", {5})}},
         // A sub-harmonic synthesiser: charcoal and violet, a readout of the note it follows.
         {"sub", "AS Sub", "AS Sub", "SUB HARMONIC SYNTH", 0xff23232a, 0xff191920, 0xffe9e2cf, "paint", 2, "knurled",
          false,

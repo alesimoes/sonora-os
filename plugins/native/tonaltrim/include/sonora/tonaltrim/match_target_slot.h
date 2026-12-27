@@ -33,6 +33,10 @@ public:
 
     // Control threads. An empty path clears the target (no target: 0 dB).
     bool load(const std::string& path, std::string& error);
+    // Control threads. Points already measured (a recording analysed as a
+    // reference), resampled onto the grid like a file's and kept under `path`.
+    bool load_points(const std::string& path, const std::vector<double>& hz, const std::vector<double>& db,
+                     std::string& error);
     std::string path() const;
 
     // Audio thread. Changes after every publish; 0 until the first.

@@ -183,6 +183,38 @@ int test_acquisition_finds_offset_and_family() {
     return 0;
 }
 
+// A tracker given no jobs for over a second in the middle of its window (what
+// the second tracker of Auto got while the first one scanned): the cycles
+// that waited in the queue are older than the ring and are dropped, not read,
+// and the scan allows for the missing cycles. Before, the stale cycles were
+// extrapolated to about 1e30 and the score of a clean hum fell under 0.1,
+// which is why Auto never chose 60 Hz in a 256-frame host.
+int test_starved_acquisition_still_scores_the_hum() {
+    humtest::Spec sp;
+    sp.f0_start = sp.f0_end = 60.03;
+    sp.guitar = false;
+    sp.seconds = 4.0;
+    const humtest::Signal s = humtest::make(sp);
+    const std::vector<float> x = mix(s);
+    HumTracker tr;
+    CHECK(tr.prepare(sp.fs, 1));
+    tr.reset(60.0);
+    tr.set_auto_accept(0.0);
+    const auto pause_from = static_cast<std::size_t>(0.3 * sp.fs), pause_to = static_cast<std::size_t>(1.5 * sp.fs);
+    for (std::size_t p = 0; p + 128 <= x.size(); p += 128) {
+        const float* ch[1] = {&x[p]};
+        tr.push(ch, 128);
+        if (p >= pause_from && p < pause_to) continue;
+        for (int j = 0; j < 4 && tr.step(); ++j) {
+        }
+    }
+    CHECK(tr.acq_ready());
+    CHECK(tr.dropped() > 0);
+    CHECK(tr.acq_score() > 0.8);
+    CHECK_LE(std::fabs(tr.acq_offset_hz() - 0.03), 0.01, "offset found across the gap, Hz");
+    return 0;
+}
+
 int test_removal_to_8_khz_static_and_drifting() {
     const double fs = 48000.0;
     struct Case {
@@ -292,6 +324,7 @@ int main() {
     failed += test_table_reproduces_harmonics();
     failed += test_fade_is_continuous();
     failed += test_acquisition_finds_offset_and_family();
+    failed += test_starved_acquisition_still_scores_the_hum();
     failed += test_removal_to_8_khz_static_and_drifting();
     failed += test_schedule_independence();
     failed += test_no_allocation_and_determinism();

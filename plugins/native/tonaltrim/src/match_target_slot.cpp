@@ -67,6 +67,20 @@ bool MatchTargetSlot::load(const std::string& path, std::string& error) {
     return true;
 }
 
+bool MatchTargetSlot::load_points(const std::string& path, const std::vector<double>& hz,
+                                  const std::vector<double>& db, std::string& error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    if (grid_hz_.empty() || grid_hz_.size() > kMatchMaxGridPoints) {
+        error = "the match grid is not set";
+        return false;
+    }
+    MatchTarget t;
+    if (!match_target_from_points(hz, db, {}, grid_hz_, t, error)) return false;
+    publish(t.db.data(), t.weight.data(), true);
+    path_ = path;
+    return true;
+}
+
 std::string MatchTargetSlot::path() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return path_;

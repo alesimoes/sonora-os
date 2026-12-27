@@ -271,6 +271,14 @@ target_compile_definitions(test_native_finisher_roles PRIVATE
   FINISHER_FIXTURE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures")
 add_test(NAME native_finisher_roles COMMAND test_native_finisher_roles)
 
+# The controls the 2026-12-27 audit read as dead, each on the signal it is
+# for: Open on a muffled source, Dynamics on a burst, and the Track's macros
+# on the roles that have a path for them (and on no other).
+add_executable(test_native_finisher_controls_answer tests/test_controls_answer.cpp)
+target_include_directories(test_native_finisher_controls_answer PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_controls_answer PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_controls_answer COMMAND test_native_finisher_controls_answer)
+
 # The Modern tonal stage (plan finisher.role_rack S2b): per role the
 # measured response against the profile's curve and the A.9 rails; role and
 # recording-entry changes without a click, Classic and role None untouched.

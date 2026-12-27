@@ -76,6 +76,9 @@ constexpr std::uint32_t kChunk = 32;
 constexpr std::uint32_t kFramesPerUnit = 32;
 constexpr std::uint32_t kMaxSavedUnits = 10;
 constexpr std::uint32_t kBlockBudget = 4;
+// The longest run of frames handed to the analysis in one go: the block
+// length the budget above was measured at (class B, q128).
+constexpr std::uint32_t kSlice = 128;
 
 inline double removal_gain(double depth_db) noexcept {
     return depth_db <= 0.0 ? 0.0 : 1.0 - std::pow(10.0, -depth_db / 20.0);
@@ -117,6 +120,39 @@ protected:
         const std::uint32_t chs = channels();
         finder_.configure(static_cast<std::uint32_t>(value(kMains) + 0.5f), smoother(kAdapt).current(),
                           value(kHold) >= 0.5f);
+        // The analysis is fed and served in slices of at most kSlice frames,
+        // whatever the host's block: its budget is a number of jobs per call,
+        // so one call per 256-frame block gave it half the jobs per second of
+        // a 128-frame host. In Auto, stereo, that starved the 60 Hz tracker
+        // (the 50 Hz one is served first) until its queued cycles were older
+        // than the ring, and Auto never chose 60 Hz (audit 2026-12-27).
+        for (std::uint32_t at = 0; at < frames; at += kSlice) {
+            const std::uint32_t n = std::min(kSlice, frames - at);
+            const float* si[dsp::kHumMaxChannels];
+            float* so[dsp::kHumMaxChannels];
+            for (std::uint32_t c = 0; c < chs; ++c) {
+                si[c] = in[c] + at;
+                so[c] = out[c] + at;
+            }
+            render_slice(si, so, n, notch, listen);
+        }
+    }
+
+    void on_publish(Telemetry& t) noexcept override {
+        const double f0 = finder_.f0();
+        t.meter(kMeterF0, static_cast<float>(f0));
+        t.meter(kMeterHarmonics,
+                static_cast<float>(finder_.locked_harmonics(
+                    harmonics_under(f0, last_ts_.top_hz, sample_rate(), dsp::kHumMaxHarmonics))));
+        t.meter(kMeterStatus, static_cast<float>(finder_.status()));
+        const Comb& comb = value(kMode) >= 0.5f ? notch_.comb() : track_.comb();
+        t.curve(kCurveRemoved, comb.db, kCombPoints);
+    }
+
+private:
+    void render_slice(const float* const* in, float* const* out, std::uint32_t frames, bool notch,
+                      bool listen) noexcept {
+        const std::uint32_t chs = channels();
         TrackSettings ts;
         NotchSettings ns;
         for (std::uint32_t pos = 0; pos < frames; pos += kChunk) {
@@ -144,18 +180,6 @@ protected:
         service(frames);
     }
 
-    void on_publish(Telemetry& t) noexcept override {
-        const double f0 = finder_.f0();
-        t.meter(kMeterF0, static_cast<float>(f0));
-        t.meter(kMeterHarmonics,
-                static_cast<float>(finder_.locked_harmonics(
-                    harmonics_under(f0, last_ts_.top_hz, sample_rate(), dsp::kHumMaxHarmonics))));
-        t.meter(kMeterStatus, static_cast<float>(finder_.status()));
-        const Comb& comb = value(kMode) >= 0.5f ? notch_.comb() : track_.comb();
-        t.curve(kCurveRemoved, comb.db, kCombPoints);
-    }
-
-private:
     // The analysis: bounded jobs, paid for out of a credit that grows with
     // the frames rendered (one unit per kFramesPerUnit, about 8 us of the
     // development machine's time). A block spends at most kBlockBudget (a

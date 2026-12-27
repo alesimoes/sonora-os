@@ -39,6 +39,12 @@ QVariantMap rack_map(const FaceRack& r) {
         one.insert(QStringLiteral("row"), c.row);
         one.insert(QStringLiteral("enabledKey"), QString::fromLatin1(c.enabled_key));
         one.insert(QStringLiteral("enabledStep"), c.enabled_step);
+        one.insert(QStringLiteral("amongKey"), QString::fromLatin1(c.among_key));
+        QVariantList among;
+        for (int step : c.among) among.append(step);
+        one.insert(QStringLiteral("among"), among);
+        one.insert(QStringLiteral("fromKey"), QString::fromLatin1(c.from_key));
+        one.insert(QStringLiteral("fromPosition"), c.from_position);
         one.insert(QStringLiteral("band"), c.band);
         one.insert(QStringLiteral("column"), c.column);
         QStringList marks;
@@ -49,6 +55,10 @@ QVariantMap rack_map(const FaceRack& r) {
     }
     // The title strip's menu carries it (InsertPanel.qml), not the list under the panel.
     covered.append(QStringLiteral("quality"));
+    // The master finisher's retired sample-peak ceiling: the id stays for old
+    // states, nothing reads it (plugins/native/finisher, finisher.h), so it is
+    // not listed as a knob that does nothing. CEILING dBTP is the ceiling.
+    if (std::string(r.native) == "finisher") covered.append(QStringLiteral("ceiling"));
     m.insert(QStringLiteral("controls"), controls);
     m.insert(QStringLiteral("covered"), covered);
     return m;

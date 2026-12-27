@@ -13,6 +13,8 @@
 #include "sonora/native/tonaltrim_telemetry.h"
 #include "sonora/native/ui_hints.h"
 #include "sonora/dsp/smoothing.h"
+#include "learned_text.h"
+#include "slot_extensions.h"
 #include "sonora/tonaltrim/core.h"
 #include "sonora/tonaltrim/level_match.h"
 #include "sonora/tonaltrim/match_engine.h"
@@ -114,17 +116,13 @@ const TrimLayoutDecl kTrimLayout = {"depth", "range", "low", "high", nullptr, "a
 const UiHints kUi = {kHints, sizeof(kHints) / sizeof(kHints[0]), kMeters, ui::kMeterCount,
                      kCurves, ui::kCurveCount, nullptr, &kTrimLayout};
 
-// The settled Match measurement as text: "match-learned 2 <count> <frames>"
-// (the analysis frames it is the mean of: its weight against what is heard
-// next), then one integer per grid point, in thousandths of a dB. Integers
-// only, so that no locale's decimal comma can change what is written or read.
-const char kLearnedTag[] = "match-learned 2 ";
-constexpr long kLearnedLimit = 400000;        // +-400 dB, the engine's own clamp
-constexpr long kLearnedMaxFrames = 100000000;  // months of signal: a sanity bound
-
 class TonalTrim final : public ProcessorBase, public FileSlots, public StateData {
 public:
-    TonalTrim() : ProcessorBase(kDesc) {
+    explicit TonalTrim(TonalTrimReferenceReader reader = nullptr, const char* extensions = "")
+        : ProcessorBase(kDesc), reader_(reader), audio_extensions_(reader != nullptr ? extensions : "") {
+        // The chooser offers the JSON target and, with a reader, its recordings.
+        slot_extensions_ = audio_extensions_.empty() ? std::string("json") : "json," + audio_extensions_;
+        slot_info_ = {kTargetSlotInfo.id, kTargetSlotInfo.name, slot_extensions_.c_str()};
         publish_levels(ui::kMeterIn, ui::kMeterOut);
         // Control thread, once: the factory tilts are parsed here so render()
         // only ever copies finished arrays.
@@ -139,10 +137,20 @@ public:
     FileSlots* files() noexcept override { return this; }
     const FileSlots* files() const noexcept override { return this; }
     std::uint32_t slot_count() const noexcept override { return 1; }
-    const FileSlotInfo& slot(std::uint32_t) const noexcept override { return kTargetSlotInfo; }
+    const FileSlotInfo& slot(std::uint32_t) const noexcept override { return slot_info_; }
     bool load(std::uint32_t index, const std::string& path, std::string& error) override {
         if (index != 0) {
             error = "no such file slot";
+            return false;
+        }
+        const std::string ext = slot_ext::extension_of(path);
+        if (slot_ext::listed(audio_extensions_, ext)) return load_recording(path, error);
+        if (ext == "aif" || ext == "aiff" || ext == "aifc" || ext == "flac" || ext == "ogg" || ext == "m4a") {
+            // Said plainly: the usual mistake is a reference kept in a format
+            // the reader (common/audiofile) does not decode.
+            error = "Tonal Trim does not read ." + ext + " recordings" +
+                    (audio_extensions_.empty() ? std::string() : " (it reads: " + audio_extensions_ + ")") +
+                    ". Convert the reference to WAV and load that.";
             return false;
         }
         // One file, two readers: the adaptive mode's 24 values and the Match
@@ -156,7 +164,9 @@ public:
             // the usual mistake is a recording picked as the reference.
             error = "Tonal Trim did not take this file (" + error +
                     "). It reads a JSON target, {\"bands_hz\": [...], \"db\": [...]}, or a reference spectrum "
-                    "report with bands_hz and reference_db; a recording is not read.";
+                    "report with bands_hz and reference_db" +
+                    (audio_extensions_.empty() ? std::string("; a recording is not read.")
+                                               : "; a recording is read as " + audio_extensions_ + ".");
             return false;
         }
         error.clear();
@@ -167,6 +177,28 @@ public:
     std::string path(std::uint32_t) const override {
         std::lock_guard<std::mutex> lock(path_mutex_);
         return path_;
+    }
+
+    // A recording as the reference: measured by the reader (control thread),
+    // then handed to both modes as one measured spectrum. Nothing changes
+    // unless both take it, so the two modes never steer to different files.
+    bool load_recording(const std::string& path, std::string& error) {
+        std::vector<double> hz, db;
+        if (!reader_(path, hz, db, error)) {
+            error = "Tonal Trim did not take this recording: " + error;
+            return false;
+        }
+        tonaltrim::TargetShape shape;
+        std::string why;
+        if (!tonaltrim::target_from_spectrum(hz, db, {}, shape, why) || !match_slot_.load_points(path, hz, db, why) ||
+            !target_slot_.load_spectrum(path, hz, db, why)) {
+            error = "Tonal Trim could not use this recording's spectrum: " + why;
+            return false;
+        }
+        error.clear();
+        std::lock_guard<std::mutex> lock(path_mutex_);
+        path_ = path;
+        return true;
     }
 
     StateData* state_data() noexcept override { return this; }
@@ -184,49 +216,14 @@ public:
         // A write is a few hundred stores: a read that met one meets none the next time.
         for (int tries = 0; tries < 1000 && !from.read(db.data(), n, present, frames); ++tries) present = false;
         if (!present) return {};
-        std::string text = kLearnedTag + std::to_string(n) + ' ' + std::to_string(frames);
-        for (const double v : db) text += ' ' + std::to_string(std::lround(v * 1000.0));
-        return text;
+        return learned_text::write(db, frames);
     }
 
     bool load_data(const std::string& text, std::string& error) override {
         const auto n = static_cast<std::uint32_t>(match_grid_.size());
         std::vector<double> db;
         long frames = 0;
-        if (!text.empty()) {
-            const std::size_t tag = sizeof(kLearnedTag) - 1;
-            if (text.compare(0, tag, kLearnedTag) != 0) {
-                error = "not a Match measurement";
-                return false;
-            }
-            const char* at = text.c_str() + tag;
-            char* end = nullptr;
-            const long count = std::strtol(at, &end, 10);
-            if (end == at || count != static_cast<long>(n)) {
-                error = "the Match measurement is for another grid";
-                return false;
-            }
-            at = end;
-            frames = std::strtol(at, &end, 10);
-            if (end == at || frames < 1 || frames > kLearnedMaxFrames) {
-                error = "the Match measurement does not say how much signal it is from";
-                return false;
-            }
-            db.reserve(n);
-            for (std::uint32_t i = 0; i < n; ++i) {
-                at = end;
-                const long v = std::strtol(at, &end, 10);
-                if (end == at || v < -kLearnedLimit || v > kLearnedLimit) {
-                    error = "the Match measurement is cut short or out of range";
-                    return false;
-                }
-                db.push_back(static_cast<double>(v) / 1000.0);
-            }
-            if (*end != '\0') {
-                error = "the Match measurement has more values than its grid";
-                return false;
-            }
-        }
+        if (!text.empty() && !learned_text::read(text, n, db, frames, error)) return false;
         std::lock_guard<std::mutex> lock(learned_mutex_);
         learned_in_.write(db.data(), n, !db.empty(), static_cast<std::uint64_t>(frames));
         return true;
@@ -472,6 +469,10 @@ private:
         return s / static_cast<double>(chs);
     }
 
+    const TonalTrimReferenceReader reader_;
+    const std::string audio_extensions_;  // what the reader takes; empty without one
+    std::string slot_extensions_;
+    FileSlotInfo slot_info_{};
     tonaltrim::TonalTrimCore core_;
     bool match_mode_ = false;
     tonaltrim::MatchEngine match_engine_;
@@ -503,5 +504,9 @@ private:
 }  // namespace
 
 std::unique_ptr<Processor> make_tonaltrim() { return std::make_unique<TonalTrim>(); }
+
+std::unique_ptr<Processor> make_tonaltrim_with_reference(TonalTrimReferenceReader reader, const char* extensions) {
+    return std::make_unique<TonalTrim>(reader, extensions != nullptr ? extensions : "");
+}
 
 }  // namespace sonora::native

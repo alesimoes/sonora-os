@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 // Target sources (slice C): every source ends as a zero-mean 24-band shape.
+#include <algorithm>
 #include <cmath>
+#include <cstddef>
 #include <string>
+#include <vector>
 
 #include "check.h"
 #include "sonora/tonaltrim/bands.h"
@@ -63,6 +66,44 @@ int main() {
     CHECK(std::fabs(mean_of(s)) < 1e-9);
     const auto c = band_centres();
     CHECK_LE(std::fabs((s.db[20] - s.db[10]) - 2.0 * std::log2(c[20] / c[10])), 1e-6, "tilt slope error");
+
+    // A measured spectrum is the level per bin: pink noise, which falls
+    // 10 log10(f) there, is the flat shape, and white noise rises 3 dB per
+    // octave over it. 1200 points over 80 Hz .. 6 kHz: the Match file that the
+    // adaptive reader used to refuse for its size (audit 2026-12-27).
+    {
+        std::vector<double> fz, pink_db, white_db;
+        for (int i = 0; i < 1200; ++i) {
+            fz.push_back(80.0 * std::pow(75.0, i / 1199.0));
+            pink_db.push_back(-10.0 * std::log10(fz.back() / 1000.0) - 37.0);
+            white_db.push_back(-37.0);
+        }
+        TargetShape pk, wh;
+        CHECK(target_from_spectrum(fz, pink_db, {}, pk, err));
+        CHECK(target_from_spectrum(fz, white_db, {}, wh, err));
+        double pink_spread = 0.0;
+        for (std::size_t b = 0; b < kBands; ++b) pink_spread = std::max(pink_spread, std::fabs(pk.db[b]));
+        CHECK_LE(pink_spread, 0.25, "pink noise as a measured spectrum against the flat shape, dB");
+        std::size_t lo = 0, hi = 0;
+        for (std::size_t b = 0; b < kBands; ++b) {
+            if (c[b] < 250.0) lo = b + 1;
+            if (c[b] < 2500.0) hi = b + 1;
+        }
+        CHECK_LE(std::fabs((wh.db[hi] - wh.db[lo]) - 10.0 * std::log10(c[hi] / c[lo])), 0.25,
+                 "white noise as a measured spectrum against 3 dB per octave, dB");
+        // The same points as a file, with and without the weight array.
+        std::string text = "{\"bands_hz\":[";
+        for (std::size_t i = 0; i < fz.size(); ++i) text += (i ? "," : "") + std::to_string(fz[i]);
+        std::string tail = "],\"db\":[";
+        for (std::size_t i = 0; i < fz.size(); ++i) tail += (i ? "," : "") + std::to_string(white_db[i]);
+        std::string ones = "],\"weight\":[";
+        for (std::size_t i = 0; i < fz.size(); ++i) ones += i ? ",1" : "1";
+        TargetShape from_file;
+        CHECK(parse_target_json(text + tail + "]}", from_file, err));
+        CHECK_LE(std::fabs(from_file.db[hi] - wh.db[hi]), 0.01, "the 1200-point file against its points, dB");
+        CHECK(parse_target_json(text + tail + ones + "]}", from_file, err));
+        CHECK_LE(std::fabs(from_file.db[hi] - wh.db[hi]), 0.01, "the weighted 1200-point file against its points, dB");
+    }
 
     // Bad input is refused with a message and leaves the output untouched.
     const TargetShape keep = s;

@@ -76,7 +76,11 @@ std::vector<FaceRack> core_racks() {
         {"limiter", "AS Limiter", "AS Limiter", "PEAK LIMITER", 0xffd2d4d7, 0xffb9bcc0, 0xff26282a, "brushed", 2,
          "knurled", true,
          {big("input", "INPUT", {"0", "+6", "+12", "+18", "+24"}), big("ceiling", "CEILING", {"-12", "-9", "-6", "-3", "0"}),
-          big("release", "RELEASE"), small("lookahead", "LOOK-AHEAD"), toggle("true_peak", "TRUE PEAK"),
+          big("release", "RELEASE"), small("lookahead", "LOOK-AHEAD"),
+          // True-peak detection needs the detector's delay: with the look-ahead under
+          // 0.5 ms (a tenth of its 0 to 5 ms travel) the limiter is the instant one,
+          // which has none, and the switch does nothing (limiter.cpp, kMinLookaheadMs).
+          only_from(toggle("true_peak", "TRUE PEAK"), "lookahead", 0.0999),
           select("link", "CHANNELS", {"DUAL", "LINK"})}},
         // A console gate: black, a meter, timing below.
         {"gate", "AS Gate", "AS Gate", "NOISE GATE", 0xff24272b, 0xff17191c, 0xffe6e8ea, "paint", 3, "knurled",

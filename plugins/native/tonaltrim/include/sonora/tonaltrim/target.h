@@ -34,6 +34,8 @@ inline constexpr double kTargetLimitDb = 12.0;
 // A source with fewer valid points than this is too narrow to be a shape.
 inline constexpr std::size_t kMinTargetPoints = 8;
 inline constexpr std::size_t kMaxTargetPoints = 128;
+// A measured spectrum (below) may be as dense as Match's files (match_target.h).
+inline constexpr std::size_t kMaxSpectrumPoints = 16384;
 // ADR-0072 / ADR-0318 third-octave grids: a measured curve with fewer than
 // this many valid bands is refused ("too short, quiet or narrow").
 inline constexpr std::size_t kMinValidThirdOctaveBands = 16;
@@ -48,8 +50,25 @@ TargetShape neutral_target() noexcept;
 bool target_from_points(const std::vector<double>& hz, const std::vector<double>& db, TargetShape& out,
                         std::string& error);
 
+// A measured spectrum, as Match mode writes and reads it (match_target.h,
+// tools/timbre_match.py) and as a recording analysed as a reference gives it:
+// the level per frequency BIN at each point, so pink noise falls 3 dB per
+// octave, where the shape above is relative to pink noise. `weight` is the
+// trust per point, 0 .. 1 (empty: all 1). Each of the 24 bands takes the mean
+// power of the points inside it against what pink noise has there (the
+// points weighted by the log-frequency span each stands for and by its
+// trust); a band no point falls in is interpolated, and the bands beyond the
+// measured range hold the last measured band. 8 to kMaxSpectrumPoints points,
+// hz strictly ascending and > 0. Before this a file of more than 128 points
+// was not an adaptive target at all: a 1200-point Match file loaded and did
+// nothing in Adaptive (audit 2026-12-27).
+bool target_from_spectrum(const std::vector<double>& hz, const std::vector<double>& db,
+                          const std::vector<double>& weight, TargetShape& out, std::string& error);
+
 // The saved shape (the SDK file slot "target", plan §3):
-// {"bands_hz": [...], "db": [...]}. Strict JSON, unknown keys refused.
+// {"bands_hz": [...], "db": [...]}. Strict JSON, unknown keys refused. With
+// a "weight" array, or with more than kMaxTargetPoints points, the file is a
+// measured spectrum (target_from_spectrum): Match's own format.
 bool parse_target_json(std::string_view text, TargetShape& out, std::string& error);
 // Canonical text of a shape, at the 24 centres.
 bool target_to_json(const TargetShape& shape, std::string& out, std::string& error);
