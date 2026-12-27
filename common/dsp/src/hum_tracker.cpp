@@ -175,6 +175,17 @@ bool HumTracker::step() noexcept {
     const Cycle cy = queue_[q_head_];
     // The 8-point interpolation reads four samples past the cycle.
     if (write_ < cy.last + 5) return false;
+    // A cycle that waited so long that the ring has gone round over it (a
+    // caller that gave this tracker no jobs for a third of a second) is
+    // dropped: read now, the interpolation would extrapolate tens of
+    // thousands of samples outside its nodes and hand the acquisition a
+    // cycle of about 1e30, which alone decides the scan's score. The read
+    // goes back to cy.first - 4.
+    if (write_ + 4 > cy.first + static_cast<std::uint64_t>(ring_mask_) + 1) {
+        ++dropped_;
+        finish_cycle();
+        return true;
+    }
     // One cycle's work is a fixed sequence of bounded jobs: per channel the
     // resampling in kResampleParts pieces and the transform, then the loop,
     // then the template, one channel at a time.

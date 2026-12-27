@@ -12,15 +12,34 @@
 // finisher_track), the per-instrument variant.
 //
 // Latency (PDC), exact: the core's hop + half the FIR (+ High's look-ahead)
-// plus the ceiling's look-ahead. 712 samples Live and 1352 High at 48 kHz;
-// the Track variant 256. `quality` reconfigures: it applies at the next
-// prepare(), where the latency changes (ADR-0011 1.5).
+// plus the ceiling's look-ahead and its true-peak detector's delay. The
+// processor reports it (latency()); Live at 48 kHz is 736 samples (read
+// through the LV2 bundle, audit 2026-12-27), High adds its look-ahead, the
+// Track variant has no ceiling. `quality` reconfigures: it applies at the
+// next prepare(), where the latency changes (ADR-0011 1.5).
 //
 // Level match (ADR-0356): `level_match` (default on; a state saved before it
-// existed loads it off, so that session sounds as it did) is the contract
-// of the running loudness compensation that slice B2 builds; `match` stays
-// the A/B wet-to-dry level match. `ceiling_dbtp` (-3..0, default -1) is the
-// true-peak ceiling slice B3 builds; until then they are parameters only.
+// existed loads it off, so that session sounds as it did) is the running
+// loudness compensation; `match` stays the A/B wet-to-dry level match.
+//
+// The ceiling: `guard` switches it and `ceiling_dbtp` (-3..0, default -1) is
+// its level, in true peak, the chain's last stage (master_tail.h). It acts
+// only on what reaches it: a programme that peaks under the ceiling leaves
+// it idle, so the control moves nothing there. `ceiling` is RETIRED: it was
+// the sample-peak ceiling `ceiling_dbtp` replaced (ADR-0356 decision 12).
+// The id stays in the table, and in a saved state, because ids are append-
+// only and an old state hands its value to `ceiling_dbtp`
+// (ParamInfo::absent_from_id); nothing reads it while running, and no panel
+// shows it.
+//
+// What answers only to its own kind of signal, by design (each is held by a
+// test on that signal, tests/test_controls_answer.cpp):
+//   `open`      lifts the top of a source that reads muffled (more than
+//               1.5 dB under the mid range, re the target) and of no other;
+//   `dynamics`  scales the ratio of a compressor whose threshold stands over
+//               the programme's own 3 s level: steady noise is never reduced;
+//   `target` = File with no file loaded steers to the profile.
+// Both correctors have a 3 s memory: a 3 s test signal ends before they act.
 //
 // A/B: `bypass` is the base's latency-compensated crossfade; `match` moves
 // the wet level to the dry one's so the louder side does not win.
@@ -60,7 +79,7 @@ enum : std::uint32_t {
     kAmbience,              // percent: lifts the Side above 300 Hz
     kBalance,               // percent: L/R balance correction
     kGuard,                 // toggle: the output ceiling
-    kCeiling,               // dB: the ceiling's level
+    kCeiling,               // dB: RETIRED (see above); `ceiling_dbtp` is the ceiling's level
     kQuality,               // choice: Live, High (reconfigures)
     // Appended by ADR-0356 (state version 2). The Track variant's table has
     // its own `level_match` at kTrackLevelMatch: ids are append-only and
@@ -117,6 +136,12 @@ enum : std::uint32_t {
     // Modern path macros, 0-200 %, 100 = the profile's paths as mixed. A
     // state without them reads 0 (paths silent: as it sounded when saved).
     // Classic ignores them. Track only: the Master has no paths.
+    // A macro moves only a role that has a path for it (the seed's data,
+    // data/profiles_track.json; held by tests/test_controls_answer.cpp):
+    // Body: Bass; Bite: Bass, Snare; Smash: Vocal lead, Vocal backs, Drum
+    // bus, Vocal bus; Space: Snare. Guitar base has paths for Body and Bite
+    // that are gated off (over the CPU class, ADR-0011 3.5). On any other
+    // role, and with no role, the macro does nothing and the panel greys it.
     kTrackBody,                       // percent: the low paths (sub, body)
     kTrackBite,                       // percent: punch, grit, presence
     kTrackSmash,                      // percent: the crushed parallel paths

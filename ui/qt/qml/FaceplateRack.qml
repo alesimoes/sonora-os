@@ -12,7 +12,8 @@
 //
 // spec: {product, line, top, bottom, ink, finish, units, look, meter,
 //        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
-//        toggle, "S" selector, "D" dial), row, marks, enabledKey, enabledStep, band, column}], covered, curve}
+//        toggle, "S" selector, "D" dial), row, marks, enabledKey, enabledStep, amongKey, among,
+//        fromKey, fromPosition, band, column}], covered, curve}
 import QtQuick
 import Sonora
 
@@ -59,6 +60,17 @@ FacePanel {
     }
     // A control pinned under a row-0 control (column) takes that one's place, not a slot of its row.
     function pinned(c) { return c.column !== undefined && c.column >= 0 }
+    // The two further conditions of a control (FaceControl::among_key, from_key). A
+    // parameter the insert does not report (step -1) greys nothing.
+    function alsoLive(c) {
+        if (c.amongKey !== undefined && c.amongKey !== "") {
+            const step = rack.face.now(c.amongKey).step
+            if (step >= 0 && c.among.indexOf(step) < 0) return false
+        }
+        if (c.fromKey !== undefined && c.fromKey !== "" && rack.face.has(c.fromKey) &&
+                rack.face.now(c.fromKey).position < c.fromPosition) return false
+        return true
+    }
     function inRow(row) { return controls.filter(c => c.row === row && !pinned(c)) }
     function slotX(row, index) {
         const n = Math.max(1, inRow(row).length)
@@ -147,8 +159,9 @@ FacePanel {
             readonly property bool big: modelData.kind === "K"
             // A control gated on another (a Modern-only knob on Classic) is greyed and takes
             // no click, wheel or focus; it is not removed. The face decides, QML only binds.
-            readonly property bool live: modelData.enabledKey === undefined || modelData.enabledKey === "" ||
-                                         rack.face.now(modelData.enabledKey).step === modelData.enabledStep
+            readonly property bool live: (modelData.enabledKey === undefined || modelData.enabledKey === "" ||
+                                          rack.face.now(modelData.enabledKey).step === modelData.enabledStep) &&
+                                         rack.alsoLive(modelData)
             enabled: live
             opacity: live ? 1 : 0.5
             readonly property color lettering: rack.bandInk(modelData)

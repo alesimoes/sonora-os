@@ -14,6 +14,7 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
+#include <vector>
 
 #include "sonora/rt.h"
 #include "sonora/tonaltrim/config.h"
@@ -24,13 +25,20 @@ class TargetSlot {
 public:
     static_assert(std::atomic<double>::is_always_lock_free, "the audio thread must never take a lock to read a target");
 
-    // Largest file read: a 128-point shape is a few KB; this only keeps a
-    // wrong file (a recording) from being slurped into memory.
-    static constexpr std::size_t kMaxFileBytes = 256 * 1024;
+    // Largest file read: a 128-point shape is a few KB and a measured
+    // spectrum of 16384 points with weights about 400 KB (the cap is Match's,
+    // match_target_slot.h); this only keeps a wrong file (a recording) from
+    // being slurped into memory.
+    static constexpr std::size_t kMaxFileBytes = 2 * 1024 * 1024;
 
     // Control threads. An empty path clears to Neutral (all zero). On failure
     // `error` says why and nothing changes.
     bool load(const std::string& path, std::string& error);
+    // Control threads. A spectrum already measured (a recording analysed as a
+    // reference: target.h, target_from_spectrum), kept under `path`. On
+    // failure `error` says why and nothing changes.
+    bool load_spectrum(const std::string& path, const std::vector<double>& hz, const std::vector<double>& db,
+                       std::string& error);
     std::string path() const;
 
     // Audio thread. True with `out` set to the current shape; false when a

@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstdint>
 #include <initializer_list>
 
 #include "sonora/json/json.h"
@@ -17,8 +18,9 @@ bool read_number(const json::Value& v, double& out) {
 
 // Reads an array of numbers; with allow_null a null becomes NaN (an
 // unmeasurable band in a report).
-bool read_array(const json::Value* a, bool allow_null, std::vector<double>& out) {
-    if (a == nullptr || !a->is_array() || a->items().size() > kMaxTargetPoints) return false;
+bool read_array(const json::Value* a, bool allow_null, std::vector<double>& out,
+                std::size_t limit = kMaxTargetPoints) {
+    if (a == nullptr || !a->is_array() || a->items().size() > limit) return false;
     out.clear();
     for (const auto& item : a->items()) {
         double d = 0.0;
@@ -123,15 +125,101 @@ bool target_from_points(const std::vector<double>& hz, const std::vector<double>
     return true;
 }
 
+bool target_from_spectrum(const std::vector<double>& hz, const std::vector<double>& db,
+                          const std::vector<double>& weight, TargetShape& out, std::string& error) {
+    const std::size_t n = hz.size();
+    if (n != db.size() || (!weight.empty() && weight.size() != n)) {
+        error = "target: bands_hz, db and weight differ in length";
+        return false;
+    }
+    if (n < kMinTargetPoints || n > kMaxSpectrumPoints) {
+        error = "target: a measured spectrum needs 8 to 16384 points";
+        return false;
+    }
+    for (std::size_t i = 0; i < n; ++i) {
+        const bool w_ok = weight.empty() || (std::isfinite(weight[i]) && weight[i] >= 0.0 && weight[i] <= 1.0);
+        if (!std::isfinite(hz[i]) || !std::isfinite(db[i]) || hz[i] <= 0.0 || (i > 0 && hz[i] <= hz[i - 1]) || !w_ok) {
+            error = "target: frequencies must be positive and strictly ascending, levels finite, weights in 0 .. 1";
+            return false;
+        }
+    }
+    // Per point: its level against pink noise's at that frequency (pink's
+    // level per bin is 1 / f), and the log-frequency span it stands for
+    // (trapezoid), so the grid's own spacing does not weigh the mean.
+    std::vector<double> rel(n), span(n);
+    for (std::size_t i = 0; i < n; ++i) {
+        rel[i] = std::max(-400.0, std::min(400.0, db[i])) + 10.0 * std::log10(hz[i] / 1000.0);
+        const double lo = hz[i == 0 ? 0 : i - 1], hi = hz[i + 1 == n ? n - 1 : i + 1];
+        span[i] = 0.5 * std::log(hi / lo) * (weight.empty() ? 1.0 : weight[i]);
+    }
+    // The band edges are the geometric means of neighbouring centres; the
+    // outer edges mirror the inner ones.
+    const auto centres = band_centres();
+    std::array<double, kBands> v{};
+    std::array<bool, kBands> have{};
+    std::size_t at = 0;
+    for (std::uint32_t b = 0; b < kBands; ++b) {
+        const double lo = b == 0 ? centres[0] * centres[0] / std::sqrt(centres[0] * centres[1])
+                                 : std::sqrt(centres[b - 1] * centres[b]);
+        const double hi = b + 1 == kBands ? centres[b] * centres[b] / std::sqrt(centres[b - 1] * centres[b])
+                                          : std::sqrt(centres[b] * centres[b + 1]);
+        while (at < n && hz[at] < lo) ++at;
+        double power = 0.0, total = 0.0;
+        for (std::size_t i = at; i < n && hz[i] < hi; ++i) {
+            power += span[i] * std::pow(10.0, rel[i] / 10.0);
+            total += span[i];
+        }
+        if (total > 0.0 && power > 0.0) {
+            v[b] = 10.0 * std::log10(power / total);
+            have[b] = true;
+        }
+    }
+    // A band with no trusted point inside the measured range: between the
+    // points either side of its centre, linear in log frequency.
+    std::size_t j = 0;
+    std::int32_t first = -1, last = -1;
+    for (std::uint32_t b = 0; b < kBands; ++b) {
+        const double f = centres[b];
+        const bool inside = f > hz.front() && f < hz.back();
+        if (!have[b] && inside) {
+            while (hz[j + 1] < f) ++j;
+            const double t = std::log(f / hz[j]) / std::log(hz[j + 1] / hz[j]);
+            v[b] = rel[j] + t * (rel[j + 1] - rel[j]);
+            have[b] = true;
+        }
+        if (have[b]) {
+            if (first < 0) first = static_cast<std::int32_t>(b);
+            last = static_cast<std::int32_t>(b);
+        }
+    }
+    if (first < 0) {
+        error = "target: the measured spectrum covers none of the bands (30 Hz to 16 kHz)";
+        return false;
+    }
+    // Beyond the measured range nothing is known: the last measured band is held.
+    for (std::int32_t b = 0; b < static_cast<std::int32_t>(kBands); ++b) {
+        if (b < first) v[static_cast<std::size_t>(b)] = v[static_cast<std::size_t>(first)];
+        if (b > last) v[static_cast<std::size_t>(b)] = v[static_cast<std::size_t>(last)];
+    }
+    store_shape(v, out);
+    return true;
+}
+
 bool parse_target_json(std::string_view text, TargetShape& out, std::string& error) {
     json::Value root;
     if (!parse_object(text, "target", root, error)) return false;
-    std::vector<double> hz, db;
-    if (!only_keys(root, {"bands_hz", "db"}) || !read_array(root.find("bands_hz"), false, hz) ||
-        !read_array(root.find("db"), false, db)) {
+    std::vector<double> hz, db, weight;
+    const json::Value* w = root.find("weight");
+    if (!only_keys(root, {"bands_hz", "db", "weight"}) ||
+        !read_array(root.find("bands_hz"), false, hz, kMaxSpectrumPoints) ||
+        !read_array(root.find("db"), false, db, kMaxSpectrumPoints) ||
+        (w != nullptr && !read_array(w, false, weight, kMaxSpectrumPoints))) {
         error = "target: expected {\"bands_hz\": [numbers], \"db\": [numbers]}";
         return false;
     }
+    // Match's format (a weight per point, or denser than a shape ever is) is
+    // a measured spectrum; anything else is the shape it always was.
+    if (w != nullptr || hz.size() > kMaxTargetPoints) return target_from_spectrum(hz, db, weight, out, error);
     return target_from_points(hz, db, out, error);
 }
 

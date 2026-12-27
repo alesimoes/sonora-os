@@ -46,7 +46,7 @@ target_include_directories(sonora_native_tonaltrim_target PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim_target PUBLIC sonora_native_tonaltrim_core sonora_json)
 
 # The SDK processor (slice B), Live quality only (ADR-0333 section 6).
-add_library(sonora_native_tonaltrim STATIC src/processor.cpp)
+add_library(sonora_native_tonaltrim STATIC src/processor.cpp src/learned_text.cpp)
 target_include_directories(sonora_native_tonaltrim PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim PUBLIC sonora_native_sdk sonora_native_tonaltrim_core sonora_native_tonaltrim_target PRIVATE sonora_dsp)
 
@@ -55,9 +55,33 @@ target_link_libraries(sonora_native_tonaltrim_suite PUBLIC sonora_native_tonaltr
 
 sonora_native_quality_test(tonaltrim)
 
-sonora_native_plugin(tonaltrim FACTORY make_tonaltrim DISPLAY "AS Tonal Trim" UID SNtt MONO_UID SMtt
+# A recording as the reference (tonaltrim_reference.h): decoded with
+# common/audiofile and measured by the Match engine. Linux only, like the
+# cabinet's file reader (the neutral build compiles common/audiofile, but the
+# file test has not run under MSVC); elsewhere the bundles keep the JSON-only
+# factory.
+set(_tonaltrim_factory make_tonaltrim)
+set(_tonaltrim_link sonora_native_tonaltrim_core sonora_native_tonaltrim_target)
+if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
+  add_library(sonora_native_tonaltrim_file STATIC src/reference_file.cpp)
+  target_link_libraries(sonora_native_tonaltrim_file PUBLIC sonora_native_tonaltrim PRIVATE sonora_audiofile)
+  # The bundles are shared objects and the reader's libraries are linked into
+  # them privately: position-independent, as the cabinet's reader asks too.
+  set_property(TARGET sonora_audiofile sonora_platform PROPERTY POSITION_INDEPENDENT_CODE ON)
+  set(_tonaltrim_factory make_tonaltrim_plugin)
+  list(APPEND _tonaltrim_link sonora_native_tonaltrim_file)
+
+  # Pink and white noise written as WAV and read back as references: the
+  # measured slope, the 24-band shape both give the adaptive mode, the slot
+  # (extensions, refusals) and Match steering to a recording end to end.
+  add_executable(test_native_tonaltrim_reference_file tests/test_reference_file.cpp)
+  target_link_libraries(test_native_tonaltrim_reference_file PRIVATE sonora_native_tonaltrim_file sonora_dsp_measure)
+  add_test(NAME native_tonaltrim_reference_file COMMAND test_native_tonaltrim_reference_file)
+endif()
+
+sonora_native_plugin(tonaltrim FACTORY ${_tonaltrim_factory} DISPLAY "AS Tonal Trim" UID SNtt MONO_UID SMtt
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
-  STATE_PARAMS "1=100" "4=100" "9=3" LINK sonora_native_tonaltrim_core sonora_native_tonaltrim_target EXPERIMENTAL
+  STATE_PARAMS "1=100" "4=100" "9=3" LINK ${_tonaltrim_link} EXPERIMENTAL
   TELEMETRY)
 
 add_executable(test_native_tonaltrim_target tests/test_target.cpp)

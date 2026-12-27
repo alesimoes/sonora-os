@@ -44,16 +44,43 @@
 // it; a bad file is refused with its reason and the previous shape and path
 // stay. A change of choice or of file glides over 250 ms, never a
 // step. Loading a file does not select it: the host sets `target` to File.
+// A file of more than 128 points, or with a "weight" array, is a measured
+// spectrum (Match's format): the adaptive mode averages it onto its 24 bands
+// against pink noise (target.h, target_from_spectrum), so one file steers
+// both modes to the same sound.
+//
+// A recording as the reference. With a reader installed
+// (make_tonaltrim_with_reference; the bundles' is reference_file.h, which has
+// the decoder) the slot also takes an audio file: the reader measures its
+// long-term spectrum with the Match engine's own analysis, on the control
+// thread that loads it, and both modes steer to it. Without a reader (the
+// neutral build) a recording is refused, as before.
 #pragma once
 
 #include <cstdint>
 #include <memory>
+#include <string>
+#include <vector>
 
 #include "sonora/native/processor.h"
 
 namespace sonora::native {
 
 std::unique_ptr<Processor> make_tonaltrim();
+
+// Measures the recording at `path`: on success `hz` (ascending) and `db` hold
+// its long-term spectrum, the level per frequency bin as Match measures it.
+// Control thread: it opens a file and allocates. False with the reason in
+// `error` for a file it cannot use.
+using TonalTrimReferenceReader = bool (*)(const std::string& path, std::vector<double>& hz, std::vector<double>& db,
+                                          std::string& error);
+// make_tonaltrim() whose "target" slot also takes the recordings `reader`
+// reads (`extensions`: lower-case, comma separated, no dots, a static string).
+std::unique_ptr<Processor> make_tonaltrim_with_reference(TonalTrimReferenceReader reader, const char* extensions);
+// The bundles' factory: defined in reference_file.cpp (sonora_native_tonaltrim_file),
+// which reads WAV and MP3 through common/audiofile. Linux only, like the
+// cabinet's file reader.
+std::unique_ptr<Processor> make_tonaltrim_plugin();
 
 namespace tonaltrim_params {
 enum : std::uint32_t {

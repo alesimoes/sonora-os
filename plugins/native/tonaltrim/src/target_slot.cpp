@@ -62,6 +62,16 @@ bool TargetSlot::load(const std::string& path, std::string& error) {
     return true;
 }
 
+bool TargetSlot::load_spectrum(const std::string& path, const std::vector<double>& hz,
+                               const std::vector<double>& db, std::string& error) {
+    std::lock_guard<std::mutex> lock(mutex_);
+    TargetShape shape = neutral_target();
+    if (!target_from_spectrum(hz, db, {}, shape, error)) return false;
+    publish(shape.db);
+    path_ = path;
+    return true;
+}
+
 std::string TargetSlot::path() const {
     std::lock_guard<std::mutex> lock(mutex_);
     return path_;

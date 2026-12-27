@@ -97,7 +97,7 @@
       "range": "Adaptive, Match",
       "default": "Adaptive",
       "what": "Adaptive is the +/-3 dB tonal trim. Match steers the track's long-term spectrum to the target point by point, at equal loudness, with one fixed linear-phase filter (about 600 points over 80 Hz to 6 kHz, 8192 taps, 85 ms of declared latency at 48 kHz). Applied when the plugin is prepared.",
-      "tips": "Load a target made from reference recordings; the optional weight array in the file tells Match which points to trust."
+      "tips": "Load a target made from reference recordings, or a reference recording itself (WAV or MP3, at least 10 s; AIFF and FLAC are not read, convert them to WAV): its long-term spectrum is measured when it is loaded and both modes steer to it. The optional weight array in a JSON target tells Match which points to trust. A dense Match target also steers Adaptive, averaged onto its 24 bands."
     },
     {
       "key": "match_range",

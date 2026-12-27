@@ -135,6 +135,9 @@ public:
     const std::vector<double>& measured_db() const noexcept { return meas_db_; }
     // Frames of the long-term average so far (0: nothing measured yet).
     std::uint64_t frames_measured() const noexcept { return frames_; }
+    // No background job is half done, so measured_db() is whole: what a
+    // reader that runs the engine offline waits for before it takes it.
+    bool idle() const noexcept SONORA_RT { return phase_ == Phase::Idle; }
     std::uint64_t designs() const noexcept { return designs_; }
 
 private:

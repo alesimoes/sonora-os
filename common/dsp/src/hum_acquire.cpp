@@ -22,6 +22,16 @@ constexpr double kTwoPi = 6.283185307179586476925287;
 constexpr double kAcqRange = 1.0, kAcqStep = 0.01;
 constexpr std::uint32_t kAcqPerStep = 1;
 static_assert(kHumAcqCandidates == 201, "-1..+1 Hz in 0.01 Hz steps");
+
+// base^n by squaring: the rotation over a gap of n cycles.
+std::complex<double> ipow(std::complex<double> base, std::uint32_t n) noexcept {
+    std::complex<double> p(1.0, 0.0);
+    for (; n != 0; n >>= 1) {
+        if ((n & 1u) != 0) p *= base;
+        base *= base;
+    }
+    return p;
+}
 }  // namespace
 
 void HumTracker::collect() noexcept {
@@ -41,6 +51,17 @@ void HumTracker::collect() noexcept {
 // energy that adds up in phase over the window at the offset: 1 for a pure
 // stationary hum, about 1 / kHumAcqCycles for anything else.
 void HumTracker::scan_step() noexcept {
+    // The window's cycles are not always consecutive: a cycle is dropped when
+    // the jobs could not keep up (enqueue(), step()). Each cycle is turned by
+    // its own distance from the one before, as accept() does from the stamps;
+    // counting every cycle as the next one scored a hum off the nominal
+    // frequency as noise whenever a cycle was missing.
+    std::uint32_t gap[kHumAcqCycles];
+    gap[0] = 0;
+    for (std::uint32_t k = 1; k < kHumAcqCycles; ++k) {
+        const double d = acq_stamp_[k] - acq_stamp_[k - 1];
+        gap[k] = d < 1.5 ? 1u : static_cast<std::uint32_t>(std::min(d, 1048576.0) + 0.5);
+    }
     for (std::uint32_t i = 0; i < kAcqPerStep && scan_j_ < kHumAcqCandidates; ++i, ++scan_j_) {
         const double delta = -kAcqRange + kAcqStep * scan_j_;
         const double dc = delta / nominal_;
@@ -51,10 +72,10 @@ void HumTracker::scan_step() noexcept {
                 std::complex<double> z(1.0, 0.0), sum(0.0, 0.0);
                 double energy = 0.0;
                 for (std::uint32_t k = 0; k < kHumAcqCycles; ++k) {
+                    if (k != 0) z *= gap[k] == 1 ? rot : ipow(rot, gap[k]);
                     const std::complex<double> v = acq_[(static_cast<std::size_t>(k) * ch_ + c) * kHumAcqHarmonics + n - 1];
                     sum += v * z;
                     energy += std::norm(v);
-                    z *= rot;
                 }
                 if (energy > 1e-30) acc += std::norm(sum) / (kHumAcqCycles * energy);
             }
