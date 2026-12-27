@@ -7,6 +7,7 @@
 add_library(sonora_dsp_measure STATIC
   src/analysis.cpp
   src/calibrate.cpp
+  src/check_level.cpp
   src/checks.cpp
   src/drive.cpp
   src/render.cpp

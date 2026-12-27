@@ -213,6 +213,46 @@ void iron(Suite& s) {
     }
 }
 
+// ---- the gapped core and the mix ----------------------------------------------------
+
+// Soft saturation: on a -6 dBFS 60 Hz sine the distortion climbs with the drive
+// without a cliff and the fundamental stays. Hard goes from 2 % to 47 % between
+// two 6 dB steps and takes 3 to 8 dB of the fundamental.
+void soft_core(Suite& s) {
+    const double fs = 48000.0;
+    const double limit = s.bar("soft.thd_db"), step = s.bar("soft.step_db"), kept = s.bar("soft.fundamental_db");
+    double prev = 0.0, worst_step = 0.0, last = 0.0, worst_gain = 0.0;
+    std::string rows;
+    for (float drive : {6.0f, 12.0f, 18.0f, 24.0f}) {
+        const Config cfg = {{"core", 1.0f}, {"knee", 1.0f}, {"drive", drive}};
+        last = thd_db(s, fs, 60.0, -6.0, cfg);
+        if (drive > 6.0f) worst_step = std::fmax(worst_step, last - prev);
+        prev = last;
+        worst_gain = std::fmax(worst_gain, std::fabs(run_gain_db(s, fs, 60.0, -6.0, cfg)));
+        rows += fmt("%.1f ", last);
+    }
+    s.check_le("soft core, 60 Hz at -6 dBFS: largest rise of THD+N over 6 dB of drive", worst_step, step, "dB",
+               "drive 6, 12, 18, 24 dB: " + rows + "dB");
+    s.check_le("soft core, 60 Hz at -6 dBFS, drive 24 dB: THD+N", last, limit, "dB");
+    s.check_le("soft core, 60 Hz at -6 dBFS, drive 6 to 24 dB: change of the fundamental", worst_gain, kept, "dB");
+    // The same iron at low level: the corner is the stated one.
+    const double corner = run_gain_db(s, fs, transformer::kCores[1].corner_hz, s.bar("response.level_dbfs"),
+                                      {{"core", 1.0f}, {"knee", 1.0f}, {"drive", 0.0f}});
+    s.check_le("soft core, line: gain at the stated corner, distance from -3.01 dB", std::fabs(corner + 3.0103),
+               s.bar("response.corner_db"), "dB");
+}
+
+void mix(Suite& s) {
+    const double fs = 48000.0;
+    auto p = measuring(s, fs, 2, {{"drive", 24.0f}, {"mix", 0.0f}});
+    const Chans x = measure::noise(fs, -6.0, 0.5, 5u);
+    const Chans y = measure::render(*p, x);
+    double worst = 0.0;
+    for (std::size_t c = 0; c < 2; ++c)
+        for (std::size_t i = 0; i < x[c].size(); ++i) worst = std::fmax(worst, std::fabs(y[c][i] - x[c][i]));
+    s.check_le("mix 0 % is the input: max |out - in|", worst, 1e-6, "abs");
+}
+
 // ---- aliasing ---------------------------------------------------------------------
 
 void aliasing(Suite& s) {
@@ -308,6 +348,8 @@ int transformer(const measure::Args& args) {
     Suite s("transformer", [] { return make_transformer(); }, args);
     response(s);
     iron(s);
+    soft_core(s);
+    mix(s);
     aliasing(s);
     stereo_and_hot(s);
     const Config golden = transformer_golden_config();

@@ -14,7 +14,7 @@
   ],
   "how_to": [
     "Choose Core: small, line input or large.",
-    "Raise Drive to push the core.",
+    "Raise Drive to push the core; Saturation sets how abruptly it gives way.",
     "Use Output to level-match."
   ],
   "controls": [
@@ -22,7 +22,7 @@
       "key": "drive",
       "label": "Drive",
       "range": "0 to 24 dB",
-      "default": "6 dB",
+      "default": "6 dB (12 dB in a new insert)",
       "what": "0 to 24 dB ahead of the circuit, divided out again after it: unity small-signal gain at any drive; it moves how much flux the core sees.",
       "tips": ""
     },
@@ -32,6 +32,22 @@
       "range": "small, line input, large",
       "default": "line input",
       "what": "Three iron sizes. Each has a low-field corner frequency and a saturation flux; a smaller core has a higher corner and saturates sooner. The numbers are ours and generic.",
+      "tips": ""
+    },
+    {
+      "key": "knee",
+      "label": "Saturation",
+      "range": "hard, soft",
+      "default": "hard (soft in a new insert)",
+      "what": "Hard is a closed core: clean up to a point, then all at once. Soft is the same core with an air gap: the distortion grows gradually with Drive and the low end keeps its level. Reconfigures.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against the transformer. Output works on both.",
       "tips": ""
     },
     {

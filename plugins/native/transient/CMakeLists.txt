@@ -12,4 +12,4 @@ sonora_native_quality_test(transient)
 # (attack, sustain and gain 0 dB) the output is the input whatever the
 # detectors hold, so the driver's "a burst left state" proof cannot see them.
 sonora_native_plugin(transient FACTORY make_transient DISPLAY "AS Transient" UID SNts MONO_UID SMts
-  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics" MEMORYLESS)
+  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics" MEMORYLESS TELEMETRY)

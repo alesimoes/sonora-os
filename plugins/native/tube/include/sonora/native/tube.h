@@ -16,6 +16,13 @@
 //   out at the level it went in whatever the drive; heavier drive then
 //   reads as more distortion, not as more level. Off, the drive is also
 //   an input gain.
+//   It divides by all of the drive, so once the stage saturates it turns the
+//   track down: 8 dB at a drive of 24 dB, 20 dB at 36 (measured on pink
+//   noise). Level match is what sees that.
+// - Level match: the processed signal is brought to the level of its input, as
+//   measured (common/dsp level_match.h), never over the input's peak, ahead of
+//   Output and mix. Off by default, so a saved session plays as it did; a new
+//   insert starts with it on (common/model insert_start.h).
 // - Output, mix: after the stage. The dry signal is delayed by the
 //   oversampler's latency, so mixing never combs.
 // - Quality: the oversampling factor. Reconfigures and changes latency
@@ -96,6 +103,7 @@ enum : std::uint32_t {
     kMains,
     kTransformer,
     kSag,
+    kLevelMatch,
     kParamCount,
 };
 // Oversampling factor of each quality choice.

@@ -6,6 +6,7 @@
 
 #include "sonora/dsp/biquad.h"
 #include "sonora/dsp/dynamics.h"
+#include "sonora/dsp/level_match.h"
 #include "sonora/dsp/math.h"
 #include "sonora/native/processor_base.h"
 
@@ -39,6 +40,7 @@ const Descriptor kDesc = {"org.sonora.compressor", "AS Compressor", "Dynamics", 
 
 constexpr std::uint32_t kControl = 16;
 constexpr double kRmsSeconds = 0.010;
+constexpr double kAutoMaxDb = 24.0;  // the make-up knob's own top
 constexpr std::uint32_t kMaxCh = 2;
 
 // What an editor draws (ui_hints.h): sections, the gain-reduction and level
@@ -58,7 +60,7 @@ const ParamHint kHints[] = {
     {"attack", "Timing", Widget::Knob, nullptr},
     {"release", "Timing", Widget::Knob, nullptr},
     {"makeup", "Output", Widget::Knob, "transfer"},
-    {"auto_makeup", "Output", Widget::Switch, "transfer"},
+    {"auto_makeup", "Output", Widget::Switch, nullptr},
     {"mix", "Output", Widget::Knob, "transfer"},
     {"detector", "Detector", Widget::Choice, "transfer"},
     {"sc_hpf_on", "Side-chain", Widget::Switch, nullptr},
@@ -81,6 +83,7 @@ protected:
 
     bool on_prepare() override {
         for (auto& m : ms_) m.set_time(kRmsSeconds, sample_rate());
+        match_.prepare(sample_rate(), 0.0, kAutoMaxDb);
         update_filter(0, true);
         update_times();
         return true;
@@ -92,6 +95,7 @@ protected:
             ms_[c].reset();
             det_[c].reset(0.0);
         }
+        match_.reset();
         gr_db_ = 0.0;
     }
 
@@ -136,18 +140,36 @@ protected:
                                  : dsp::gain_to_db(std::fabs(s), -400.0);
                     if (lvl[c] > lmax) lmax = lvl[c];
                 }
-                // Giannoulis et al.: make-up for a 0 dBFS input, halved,
-                // so automatic make-up does not overshoot on loud material.
-                const double auto_db = -0.5 * dsp::compressor_curve_db(0.0, thr, ratio, knee) * autow;
+                double red[kMaxCh];
+                double before = 0.0, after = 0.0, before_peak = 0.0, after_peak = 0.0;
                 for (std::uint32_t c = 0; c < chs; ++c) {
                     const double x = link * lmax + (1.0 - link) * lvl[c];
                     const double cdb = x - dsp::compressor_curve_db(x, thr, ratio, knee);
-                    const double red = det_[c].process(cdb);
-                    const double g = dsp::db_to_gain(makeup + auto_db - red);
+                    red[c] = det_[c].process(cdb);
+                    if (autow > 0.0) {
+                        const double x2 = in[c][k], y2 = x2 * dsp::db_to_gain(-red[c]);
+                        before += x2 * x2;
+                        after += y2 * y2;
+                        before_peak = std::fmax(before_peak, std::fabs(x2));
+                        after_peak = std::fmax(after_peak, std::fabs(y2));
+                    }
+                }
+                // Auto make-up: the level the reduction took, as measured, never
+                // past the input's own peak (level_match.h). It was half the
+                // static curve at 0 dBFS, a fixed 7.5 dB at the defaults that
+                // raised every track by 4 to 6 dB and clipped the snare
+                // (review of 2026-12-27). Not heard, not measured: the switch
+                // starts it afresh.
+                double auto_g = 1.0;
+                if (autow > 0.0) auto_g += autow * (match_.add(before, after, before_peak, after_peak) - 1.0);
+                else if (auto_was_ > 0.0) match_.reset();
+                auto_was_ = autow;
+                for (std::uint32_t c = 0; c < chs; ++c) {
+                    const double g = dsp::db_to_gain(makeup - red[c]) * auto_g;
                     const double dry = in[c][k];
                     const double wet = dry * g;
                     out[c][k] = static_cast<float>(dry + mix * (wet - dry));
-                    if (c == 0) gr_db_ = red;
+                    if (c == 0) gr_db_ = red[0];
                 }
             }
         }
@@ -170,6 +192,8 @@ private:
     dsp::SvfState hpf_[kMaxCh];
     dsp::MeanSquare ms_[kMaxCh];
     dsp::BranchingSmoother det_[kMaxCh];
+    dsp::LevelMatch match_;
+    double auto_was_ = 0.0;
     double gr_db_ = 0.0;
 };
 

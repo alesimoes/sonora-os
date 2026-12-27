@@ -22,7 +22,19 @@
 //   The numbers are ours, generic, not a particular make. 1.0 FS stands for
 //   100 V at the primary, so the saturation flux sets the frequency below
 //   which full scale saturates the core: the flux is V / (2 pi f).
-// - Output: a plain gain after the circuit.
+// - Saturation: how the iron leaves its linear region. Hard is a closed core of
+//   high-permeability steel: past the knee the magnetising inductance all but
+//   vanishes, and at 60 Hz 3 dB of drive separate 2 % of distortion from 25 %,
+//   with the fundamental falling 3 to 8 dB. Soft is the same core with an air
+//   gap: the inductance past the knee is a tenth to a third of the small-signal
+//   one instead of a thousandth, so the distortion rises gradually and the
+//   fundamental stays. Computed for the line core on a -6 dBFS, 60 Hz sine
+//   (a transcription of the core's equations at 48 kHz): 0.7 % at drive 0, 1.1 at 12, 4.8 at
+//   18, 6.1 at 24, the fundamental within 0.6 dB. Hard is the default, so a
+//   saved session plays as it did; a new insert starts soft (common/model
+//   insert_start.h). Reconfigures.
+// - Mix: dry against the iron.
+// - Output: a plain gain after the circuit, on the mix.
 //
 // Not modelled here: leakage inductance and winding capacitance (the top end
 // is flat), the driver's own distortion, and winding resistance's heating.
@@ -48,6 +60,8 @@ enum : std::uint32_t {
     kDrive,
     kCore,
     kOutput,
+    kKnee,
+    kMix,
     kParamCount,
 };
 // The cores: low-field corner (Hz, with the circuit's Rs || RL across the

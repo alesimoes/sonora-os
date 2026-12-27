@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/native/fet.h"
+#include "sonora/native/fet_circuit.h"
 
 #include <cmath>
 #include <vector>
@@ -20,9 +21,10 @@ const char* const kOffOn[] = {"off", "on"};
 const char* const kRatios[] = {"4:1", "8:1", "12:1", "20:1", "all buttons"};
 const char* const kQualities[] = {"eco (no latency)", "standard (4x)", "high (8x)"};
 
-// The attack and release controls are the networks' time constants with
-// C22 (0.22 uF): R54 470 plus R55's 0-25k, and R57 270k plus R56's 0-5M.
-// The ranges follow from the circuit (FetCircuit); the suite checks they
+// The attack control is its network's time constant with C22 (0.22 uF): R54
+// 470 plus R55's 0-25k. The release control is the time the reduction takes to
+// come back 63 % (fet_circuit.h), over the published network's range, R57 270k
+// plus R56's 0-5M. The ranges follow from the circuit; the suite checks they
 // match it.
 constexpr float kAttackMinMs = 0.1034f, kAttackMaxMs = 5.6034f;
 constexpr float kReleaseMinMs = 59.4f, kReleaseMaxMs = 1159.4f;
@@ -103,7 +105,7 @@ protected:
             latency_ = os_.latency();
         }
         set_latency(latency_);
-        for (auto& ch : ch_) ch.prepare(sample_rate() * factor_);
+        for (auto& ch : ch_) ch.prepare(sample_rate() * factor_, circuit());
         for (std::uint32_t c = 0; c < chs; ++c) {
             dry_[c].prepare(latency_ + 1);
             // The base-rate copy eco processes in place; the oversampler
@@ -252,8 +254,8 @@ private:
         applied_[0] = v(kAttack);
         applied_[1] = v(kRelease);
         applied_[2] = v(kRatio);
-        const double r55 = applied_[0] * 1e-3 / k.c22 - k.r54;
-        const double r56 = applied_[1] * 1e-3 / k.c22 - k.r57;
+        const double r55 = attack_ohms(k, applied_[0]);
+        const double r56 = release_ohms(k, applied_[1]);
         for (auto& ch : ch_) ch.set_controls(applied_[2], r55, r56);
     }
 

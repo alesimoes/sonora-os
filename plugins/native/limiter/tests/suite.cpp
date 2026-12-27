@@ -223,6 +223,38 @@ void instant_default(Suite& s) {
                        std::to_string(dsp::gain_to_db(tp) - ceil_db) + " dB over (reported)");
         s.check("zero-latency default: latency", static_cast<double>(p->latency()), 0.0, p->latency() == 0, "samples");
     }
+    // A bass note into limiting is turned down, not bent (3 % at 50 ms and 13 %
+    // at 5 ms before the hold, limiter_instant.h).
+    for (float r : {5.0f, 50.0f}) {
+        auto p = make_limiter();
+        measure::apply(*p, {{"ceiling", -1.0f}, {"release", r}});
+        p->prepare(fs, 128, 2);
+        const Chans y = measure::render(*p, measure::sine(fs, 100.0, 4.0, 1.5));
+        s.check_le("zero-latency default, 100 Hz 5 dB over the ceiling, release " + std::to_string(static_cast<int>(r)) +
+                       " ms: THD+N",
+                   measure::thdn_db(y[0], 38400, fs, 100.0), s.bar("limiter.instant_thdn_db"), "dB");
+    }
+    // True peak without look-ahead: the first peak between samples passes, a
+    // sustained tone does not. fs / 4 at 45 degrees, the worst case for samples.
+    {
+        auto p = make_limiter();
+        measure::apply(*p, {{"ceiling", -1.0f}, {"true_peak", 1.0f}});
+        p->prepare(fs, 128, 2);
+        Chans x = measure::silence(fs, 0.5);
+        for (auto& c : x)
+            for (std::size_t i = 0; i < c.size(); ++i) c[i] = i % 4 < 2 ? 1.0f : -1.0f;
+        const Chans y = measure::render(*p, x);
+        // Faded in and out over 10 ms: the meter's own ringing on a cut tone is not the limiter's.
+        std::vector<float> tail(y[0].begin() + 12000, y[0].end() - 1200);
+        for (std::size_t i = 0; i < 480; ++i) {
+            const float g = static_cast<float>(i) / 480.0f;
+            tail[i] *= g;
+            tail[tail.size() - 1 - i] *= g;
+        }
+        s.check_le("zero latency with TRUE PEAK, 12 kHz between the samples, sustained: true peak over the ceiling",
+                   dsp::gain_to_db(measure::meter_true_peak(tail)) - ceil_db, s.bar("limiter.instant_true_peak_db"), "dB",
+                   "latency " + std::to_string(p->latency()));
+    }
 }
 
 // What the measured bars were set at: the look-ahead chain. The default

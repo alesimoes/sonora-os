@@ -9,9 +9,10 @@
   "level_db": 1.0,
   "cross_db": 1.5,
   "speed_db": 3.0,
+  "level_match": {"lowest_db": -2.5, "highest_db": 0.5},
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["attack", "sustain", "speed", "link", "gain"],
+  "zipper": ["attack", "sustain", "speed", "link", "gain", "level_match"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

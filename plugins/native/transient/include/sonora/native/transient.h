@@ -14,7 +14,11 @@
 // by their weights, outside a 2 dB dead zone that keeps the detectors'
 // ripple on a low steady tone from modulating it, and smoothed over 2 ms.
 // The design and its constants are ours, measured in tests/suite.cpp; it
-// follows no commercial unit's output. No look-ahead and no latency: the
+// follows no commercial unit's output. Level match (off by default, on in a new
+// insert, common/model insert_start.h) takes back what the shaping adds to the
+// track's level, as measured, and never lets a hit over the input's own peak
+// (common/dsp level_match.h), nor a tail's boost onto the next hit: without it +6 dB of attack raised a kick by 4.5 dB
+// and its peaks to +5.7 dBFS. No look-ahead and no latency: the
 // first 1 ms of an onset is not boosted.
 #pragma once
 
@@ -34,6 +38,7 @@ enum : std::uint32_t {
     kSpeed,
     kLink,
     kGain,
+    kLevelMatch,
     kParamCount,
 };
 }  // namespace transient

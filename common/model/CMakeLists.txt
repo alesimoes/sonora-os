@@ -36,6 +36,7 @@ set(SONORA_MODEL_SOURCES
   src/groups.cpp
   src/history.cpp
   src/insert_key.cpp
+  src/insert_start.cpp
   src/key_follow.cpp
   src/insert_strips.cpp
   src/local_edit.cpp
@@ -212,6 +213,11 @@ add_executable(test_model_key_follow_vst3 tests/test_key_follow_vst3.cpp)
 target_include_directories(test_model_key_follow_vst3 PRIVATE src)
 target_link_libraries(test_model_key_follow_vst3 PRIVATE sonora_model_audited)
 add_test(NAME model_session_key_vst3 COMMAND test_model_key_follow_vst3)
+# What a new insert starts with, against the processors' own parameter tables.
+add_executable(test_model_insert_start tests/test_insert_start.cpp)
+target_link_libraries(test_model_insert_start PRIVATE sonora_model_audited)
+target_compile_definitions(test_model_insert_start PRIVATE SONORA_NATIVE_DIR="${CMAKE_SOURCE_DIR}/plugins/native")
+add_test(NAME model_insert_start COMMAND test_model_insert_start)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)

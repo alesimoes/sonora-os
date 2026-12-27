@@ -18,10 +18,6 @@ using Marks = std::vector<std::string>;
 // initialisation and asks for the table then, before this file's own
 // constants would have been built (the scales came out empty on the panel).
 
-inline const Marks& ten() {
-    static const Marks marks = {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"};
-    return marks;
-}
 inline const Marks& gain24() {
     static const Marks marks = {"-24", "-12", "0", "+12", "+24"};
     return marks;
@@ -37,7 +33,9 @@ inline const Marks& note_values() {
     return marks;
 }
 
-inline FaceControl big(const char* key, const char* label, Marks marks = ten()) {
+// With no marks of its own a big knob is printed with its parameter's own numbers,
+// read from the plug-in (plugin_face_marks.h), whatever its taper.
+inline FaceControl big(const char* key, const char* label, Marks marks = {}) {
     return {key, label, FaceControlKind::BigKnob, 0, std::move(marks)};
 }
 inline FaceControl small(const char* key, const char* label, int row = 1) {

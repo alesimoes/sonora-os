@@ -16,8 +16,8 @@
 //   high (8x) within a tenth of a dB.
 // - Attack: t63 of the reduction on 10 kHz bursts, across the attack
 //   control, against [M]'s 20 to 800 us; the stereo link doubling it [M].
-// - Release: the release network against [M]'s 50 ms to 1.1 s; the gain
-//   reduction's two-stage recovery reported.
+// - Release: the time the gain reduction takes to come back 63 % against the
+//   control's value; the control's range against [M]'s 50 ms to 1.1 s.
 // - THD against reduction: under [M]'s 0.5 % at its stated condition (the
 //   slowest release), rising with the reduction at fast release; flat
 //   response below threshold.
@@ -39,6 +39,7 @@
 #include "sonora/measure/measure.h"
 #include "sonora/measure/spice_fet.h"
 #include "sonora/native/fet.h"
+#include "sonora/native/fet_circuit.h"
 
 namespace sonora::native::suites {
 
@@ -94,22 +95,13 @@ Chans aligned(Processor& p, const Chans& x, const Chans* key = nullptr) {
     return y;
 }
 
-// The attack and release resistors for the controls' values (ms), as the
-// processor maps them (fet.cpp, update_controls).
-double r55_for(float ms) {
-    const dsp::FetCircuit k;
-    return static_cast<double>(ms) * 1e-3 / k.c22 - k.r54;
-}
-double r56_for(float ms) {
-    const dsp::FetCircuit k;
-    return static_cast<double>(ms) * 1e-3 / k.c22 - k.r57;
-}
-
-// A FetChannel at the processor's settings, from rest.
+// A FetChannel at the processor's settings, from rest: the circuit it runs, the
+// published one with the release network of fet_circuit.h.
 dsp::FetChannel channel(double rate, double ratio, float attack_ms, float release_ms) {
     dsp::FetChannel ch;
-    ch.prepare(rate);
-    ch.set_controls(ratio, r55_for(attack_ms), r56_for(release_ms));
+    const dsp::FetCircuit k = fet::circuit();
+    ch.prepare(rate, k);
+    ch.set_controls(ratio, fet::attack_ohms(k, attack_ms), fet::release_ohms(k, release_ms));
     ch.reset();
     return ch;
 }
@@ -216,8 +208,8 @@ void spice(Suite& s) {
 // ---- static curve --------------------------------------------------------------
 
 // The steady gain reduction of a 1 kHz sine: the output's RMS over the
-// last 0.5 s against the input's. Settled for 6 s: C9 brings the gate to
-// the control voltage over about a second (fet.h).
+// last 0.5 s against the input's. Settled for 6 s: far past the default
+// release.
 double steady_gr(const Suite& s, double fs, float ratio, double level, float quality = 1.0f, double secs = 6.0) {
     auto p = measuring(s, fs, 1, {{"ratio", ratio}, {"quality", quality}});
     const Chans x = measure::sine(fs, 1000.0, level, secs, 1);
@@ -432,33 +424,27 @@ void attack(Suite& s) {
 // ---- release ------------------------------------------------------------------
 
 struct Release {
-    double vc_tau, gr0, t50, t90;
+    double t63, gr0, t50, t90;
     std::vector<double> trace;  // GR every 10 ms from the drop
 };
 
 // 1 s of a 1 kHz tone at `level`, then -60 dBFS, on the circuit at 192 kHz.
-// The control voltage's excess over rest falling to 1/e, and the
-// reduction falling to half and a tenth of its value at the drop.
+// The reduction falling to 1/e, half and a tenth of its value at the drop.
 Release release_of(double ratio, float release_ms, double level) {
     const double rate = 192000.0;
     dsp::FetChannel ch = channel(rate, ratio, 0.5f, release_ms);
     const double fsv = ch.circuit().full_scale_v;
     const auto n1 = static_cast<std::size_t>(1.2 * rate), n2 = n1 + static_cast<std::size_t>(6.0 * rate);
     const auto n0 = static_cast<std::size_t>(0.2 * rate);
-    double base = ch.control_v();
     Release r{-1.0, 0.0, -1.0, -1.0, {}};
-    double top = 0.0;
     for (std::size_t n = 0; n < n2; ++n) {
         const double a = (n >= n0 && n < n1) ? std::pow(10.0, level / 20.0) : 1e-3;
         ch.tick(a * fsv * std::sin(dsp::kTwoPi * 1000.0 * static_cast<double>(n) / rate));
-        if (n + 1 == n1) {
-            top = ch.control_v() - base;
-            r.gr0 = ch.gain_reduction_db();
-        }
+        if (n + 1 == n1) r.gr0 = ch.gain_reduction_db();
         if (n >= n1) {
             const double t = static_cast<double>(n - n1) / rate;
             const double g = ch.gain_reduction_db();
-            if (r.vc_tau < 0.0 && ch.control_v() - base <= std::exp(-1.0) * top) r.vc_tau = t;
+            if (r.t63 < 0.0 && g <= std::exp(-1.0) * r.gr0) r.t63 = t;
             if (r.t50 < 0.0 && g <= 0.5 * r.gr0) r.t50 = t;
             if (r.t90 < 0.0 && g <= 0.1 * r.gr0) r.t90 = t;
             if ((n - n1) % static_cast<std::size_t>(0.01 * rate) == 0) r.trace.push_back(g);
@@ -468,22 +454,23 @@ Release release_of(double ratio, float release_ms, double level) {
 }
 
 void release(Suite& s) {
-    // The release network, (R57 + R56) C22, is the control's value; [M]'s
-    // range is its ends. Measured on the control voltage, which C9's path
-    // (R6 + R7 to C9) also loads.
-    const double lo = s.bar("release.network_min"), hi = s.bar("release.network_max");
+    // What the knob says is what the gain does. Until 2026-12-27 this held the
+    // control voltage's time constant to the knob and only reported the gain,
+    // which came back in 0.54 s at 59 ms: the check passed and the unit
+    // pumped (fet_circuit.h).
+    const double lo = s.bar("release.t63_min"), hi = s.bar("release.t63_max");
     json::Value rows = json::Value::array();
     for (float ms : {59.4f, 250.0f, 1159.4f}) {
         const Release r = release_of(3.0, ms, 0.0);
-        const double ratio = r.vc_tau * 1e3 / ms;
-        s.check(fmt("release %.0f ms: the control voltage's 1/e time over the control's value", ms), ratio, hi,
+        const double ratio = r.t63 * 1e3 / ms;
+        s.check(fmt("release %.0f ms: the reduction's 63 %% recovery over the control's value", ms), ratio, hi,
                 ratio >= lo && ratio <= hi, "x",
-                fmt("%.1f ms; 20:1 from %.1f dB; bar %.2f-%.2f", r.vc_tau * 1e3, r.gr0, lo, hi));
-        s.info(fmt("release %.0f ms: the reduction to half, and to a tenth (two stages: C22, then C9)", ms), r.t50 * 1e3,
+                fmt("%.1f ms; 20:1 from %.1f dB; bar %.2f-%.2f", r.t63 * 1e3, r.gr0, lo, hi));
+        s.info(fmt("release %.0f ms: the reduction to half, and to a tenth", ms), r.t50 * 1e3,
                "ms", fmt("a tenth at %.0f ms; from %.1f dB", r.t90 * 1e3, r.gr0));
         json::Value row = json::Value::object();
         row.set("release_ms", jf(ms));
-        row.set("vc_tau_ms", jf(r.vc_tau * 1e3));
+        row.set("t63_ms", jf(r.t63 * 1e3));
         row.set("gr0_db", jf(r.gr0));
         row.set("t50_ms", jf(r.t50 * 1e3));
         row.set("t90_ms", jf(r.t90 * 1e3));

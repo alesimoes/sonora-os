@@ -48,7 +48,15 @@
       "label": "Auto level",
       "range": "off, on",
       "default": "on",
-      "what": "Divides the output by the drive so a clean signal comes out at the level it went in.",
+      "what": "Divides the output by the drive so a clean signal comes out at the level it went in. A driven one still comes out lower; Level match corrects that.",
+      "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off (on in a new insert)",
+      "what": "The level the plug-in took or added is measured and given back, so what you hear is the sound and not the volume. It never lifts the peaks over the peaks that came in. Output works on top of it.",
       "tips": ""
     },
     {

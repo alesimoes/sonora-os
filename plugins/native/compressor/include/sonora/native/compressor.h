@@ -8,8 +8,10 @@
 // threshold and ratio and measure as set.
 //
 // Peak or RMS (10 ms) detection, a high-pass in the side-chain, an external
-// key input, stereo link, make-up (manual or automatic) and a dry/wet mix
-// for parallel compression. No look-ahead, so no latency.
+// key input, stereo link, make-up (manual, or automatic: the level the
+// reduction takes, measured and given back, never past the input's own peaks,
+// common/dsp level_match.h) and a dry/wet mix for parallel compression. No
+// look-ahead, so no latency.
 #pragma once
 
 #include <memory>

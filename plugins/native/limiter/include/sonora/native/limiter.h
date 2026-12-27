@@ -14,9 +14,10 @@
 // stereo link.
 //
 // Look-ahead 0 (the default, below 0.5 ms) is the instant limiter
-// (common/dsp/limiter_instant.h): no latency, a sample-peak ceiling (the
-// true-peak switch has no effect there, since a true-peak guard needs an
-// oversampler). Look-ahead from 0.5 to 5 ms is the chain above, with
+// (common/dsp/limiter_instant.h): no latency, a sample-peak ceiling, and
+// a 12 ms hold ahead of the release so a low note is not bent. The true-peak
+// switch makes it listen between the samples too: the first such peak of a sound
+// passes, the ones that follow are held; a guarantee needs the look-ahead. Look-ahead from 0.5 to 5 ms is the chain above, with
 // latency = look-ahead + the detector's 48 samples + the guard's 1 ms and
 // its 8x alignment (about 262 samples at 48 kHz), reported exactly and
 // unchanged by the detection switch.

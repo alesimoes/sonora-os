@@ -9,7 +9,7 @@
   ],
   "how_to": [
     "Escolha Shape: soft (harmônicos ímpares, suave), warm (harmônicos pares predominam em nível baixo) ou hard.",
-    "Aumente Drive; a saída se mantém no mesmo nível para sinais pequenos, então use Output como make-up.",
+    "Aumente Drive; com Level match ligado a pista mantém o nível.",
     "No modo exciter, ajuste Focus e Mix para acrescentar apenas agudos.",
     "Use Tone para inclinar o que a curva acrescenta."
   ],
@@ -18,8 +18,8 @@
       "key": "drive",
       "label": "Drive",
       "range": "0 a 36 dB",
-      "default": "12 dB",
-      "what": "De 0 a 36 dB antes da curva, divididos novamente depois dela: ganho unitário para sinais pequenos; o drive muda o ponto em que a curva dobra.",
+      "default": "12 dB (6 dB em um insert novo)",
+      "what": "De 0 a 36 dB antes da curva, divididos novamente depois dela: ganho unitário para sinais pequenos; o drive muda o ponto em que a curva dobra. Um sinal alto sai mais baixo conforme a curva o dobra; Level match devolve esse nível.",
       "tips": ""
     },
     {
@@ -59,7 +59,7 @@
       "label": "Mix",
       "range": "0 a 100 %",
       "default": "100 %",
-      "what": "Dry para wet no modo saturate; a quantidade da parte acrescentada no modo exciter.",
+      "what": "Do seco ao processado no modo saturate; a quantidade da parte acrescentada no modo exciter. Com Level match ligado, o exciter acrescenta os harmônicos em um nível que segue os agudos e sobe com o Drive.",
       "tips": ""
     },
     {
@@ -68,6 +68,14 @@
       "range": "-24 a 12 dB",
       "default": "0 dB",
       "what": "Nível de saída.",
+      "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off (on em um insert novo)",
+      "what": "O nível que o plug-in tirou ou acrescentou é medido e devolvido, então o que se ouve é o som, não o volume. Nunca leva os picos acima dos picos da entrada. O ganho de saída atua por cima.",
       "tips": ""
     },
     {

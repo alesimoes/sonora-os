@@ -57,6 +57,14 @@
       "default": "0 dB",
       "what": "Output gain, +-12 dB.",
       "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off (on in a new insert)",
+      "what": "The level the plug-in took or added is measured and given back, so what you hear is the sound and not the volume. It never lifts the peaks over the peaks that came in. Output works on top of it.",
+      "tips": ""
     }
   ],
   "technical": [

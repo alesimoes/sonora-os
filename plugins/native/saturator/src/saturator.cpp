@@ -5,6 +5,7 @@
 #include <vector>
 
 #include "sonora/dsp/delay_line.h"
+#include "sonora/dsp/level_match.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/oversampling.h"
 #include "sonora/native/processor_base.h"
@@ -19,6 +20,7 @@ using namespace saturator_curves;
 
 const char* const kShapes[] = {"soft", "warm", "hard"};
 const char* const kModes[] = {"saturate", "exciter"};
+const char* const kOffOn[] = {"off", "on"};
 const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
 
 const ParamInfo kParams[kParamCount] = {
@@ -31,9 +33,14 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
+    // Switching it moves the level by what drive took: declicked by the base.
+    {"level_match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, true, "%.0f", kOffOn, 2},
 };
 
 const Descriptor kDesc = {"org.sonora.saturator", "AS Saturator", "Distortion", 1, kParams, kParamCount, 1, 2, false};
+
+// 10^(kExciterAimDb / 20): db_to_gain is not constexpr.
+const double kAim = dsp::db_to_gain(kExciterAimDb);
 
 // A first-order high-pass at the oversampled rate with its pole at
 // exp(-2 pi fc / fs): y[n] = x[n] - x[n-1] + r y[n-1].
@@ -76,6 +83,7 @@ const ParamHint kHints[] = {
     {"mix", "Output", Widget::Knob, "transfer"},
     {"output", "Output", Widget::Knob, nullptr},
     {"quality", "Output", Widget::Choice, nullptr},
+    {"level_match", "Output", Widget::Switch, nullptr},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
 
@@ -95,17 +103,22 @@ protected:
         latency_ = os_.latency();
         set_latency(latency_);
         for (auto& l : dry_) l.prepare(latency_);
+        for (auto& l : highs_) l.prepare(latency_);
+        match_.prepare(sample_rate(), kMatchMinDb, kMatchMaxDb);
+        project_ = dsp::time_constant_coeff(kProjectSeconds, sample_rate());
         for (auto& d : dc_) d.r = std::exp(-dsp::kTwoPi * kDcHz / (sample_rate() * factor_));
         tone_pole_ = std::exp(-dsp::kTwoPi * kToneHz / sample_rate());
         scaled_.assign(max_frames(), 0.0f);
-        wet_.assign(max_frames(), 0.0f);
-        for (auto* v : {&drive_, &inv_drive_, &tone_, &mix_, &post_, &pole_}) v->assign(max_frames(), 0.0);
+        for (auto& w : wet_) w.assign(max_frames(), 0.0f);
+        for (auto* v : {&drive_, &inv_drive_, &tone_, &mix_, &post_, &pole_, &highs_at_[0], &highs_at_[1]}) v->assign(max_frames(), 0.0);
         return true;
     }
 
     void on_reset() noexcept override {
         os_.reset();
         for (auto& l : dry_) l.reset();
+        for (auto& l : highs_) l.reset();
+        reset_match();
         for (auto& d : dc_) d.reset();
         for (auto& c : split_) {
             for (auto& f : c) f.reset();
@@ -137,6 +150,12 @@ protected:
 
         const std::uint32_t chs = channels();
         const std::uint32_t n = frames * factor_;
+        const bool match = value(kLevelMatch) >= 0.5f;
+        // What was measured in another mode, or before the switch, is of
+        // another signal.
+        if (match != matching_ || exciter != was_exciter_) reset_match();
+        matching_ = match;
+        was_exciter_ = exciter;
         for (std::uint32_t c = 0; c < chs; ++c) {
             // Ahead of the curve: the whole signal, or its high part (two
             // one-pole high-passes in cascade).
@@ -146,6 +165,8 @@ protected:
                     const double h1 = s - split_[c][0].tick(pole_[k], s);
                     s = h1 - split_[c][1].tick(pole_[k], h1);
                 }
+                highs_[c].push(static_cast<float>(s));
+                highs_at_[c][k] = highs_[c].read(latency_);
                 scaled_[k] = static_cast<float>(s * drive_[k]);
             }
             double* x = os_.up(c, scaled_.data(), frames);
@@ -154,21 +175,67 @@ protected:
                 case 2: shape<Hard>(x, n, exciter, c); break;
                 default: shape<Soft>(x, n, exciter, c); break;
             }
-            os_.down(c, wet_.data(), frames);
-            for (std::uint32_t k = 0; k < frames; ++k) {
+            os_.down(c, wet_[c].data(), frames);
+        }
+        for (std::uint32_t k = 0; k < frames; ++k) {
+            double d[kMaxCh], w[kMaxCh];
+            for (std::uint32_t c = 0; c < chs; ++c) {
                 dry_[c].push(in[c][k]);
-                const double d = dry_[c].read(latency_);
-                const double w = wet_[k] * inv_drive_[k];
+                d[c] = dry_[c].read(latency_);
+                w[c] = wet_[c][k] * inv_drive_[k];
+            }
+            if (match) level(d, w, k, chs, exciter);
+            for (std::uint32_t c = 0; c < chs; ++c) {
                 // Tone: the part above the corner scaled, the rest left.
-                const double lo = tone_lp_[c].tick(tone_pole_, w);
-                const double toned = lo + tone_[k] * (w - lo);
-                const double y = exciter ? d + mix_[k] * toned : d + mix_[k] * (toned - d);
+                const double lo = tone_lp_[c].tick(tone_pole_, w[c]);
+                const double toned = lo + tone_[k] * (w[c] - lo);
+                const double y = exciter ? d[c] + mix_[k] * toned : d[c] + mix_[k] * (toned - d[c]);
                 out[c][k] = static_cast<float>(y * post_[k]);
             }
         }
     }
 
 private:
+    static constexpr std::uint32_t kMaxCh = 2;
+    // The exciter's residue is far under the highs at a low drive: it may need
+    // this much to be heard. Saturate mode never asks for more than its drive.
+    static constexpr double kMatchMinDb = -40.0, kMatchMaxDb = 48.0;
+    static constexpr double kProjectSeconds = 0.3;
+
+    void reset_match() noexcept SONORA_RT {
+        match_.reset();
+        for (std::uint32_t c = 0; c < kMaxCh; ++c) hh_[c] = hw_[c] = 0.0;
+    }
+
+    // Level match, one sample of every channel in place: one gain for both, so
+    // the image stays. Saturate mode: the wet signal at the level of the dry.
+    void level(const double* d, double* w, std::uint32_t k, std::uint32_t chs, bool exciter) noexcept SONORA_RT {
+        double before = 0.0, after = 0.0, before_peak = 0.0, after_peak = 0.0;
+        const double aim = exciter ? kAim * std::sqrt(drive_[k]) : 1.0;
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            double ref = d[c];
+            if (exciter) {
+                // The curve's difference holds the highs themselves, compressed
+                // and so of opposite sign: raised as it stands it would eat them.
+                // Its projection on them is taken out, what is left is new.
+                const double h = highs_at_[c][k];
+                if (dsp::is_finite(w[c])) {
+                    hh_[c] = project_ * hh_[c] + (1.0 - project_) * h * h;
+                    hw_[c] = project_ * hw_[c] + (1.0 - project_) * h * w[c];
+                }
+                if (hh_[c] > 1e-12) w[c] -= hw_[c] / hh_[c] * h;
+                else hh_[c] = hw_[c] = 0.0;  // never decays into denormals
+                ref = aim * h;
+            }
+            before += ref * ref;
+            after += w[c] * w[c];
+            before_peak = std::fmax(before_peak, std::fabs(ref));
+            after_peak = std::fmax(after_peak, std::fabs(w[c]));
+        }
+        const double g = match_.add(before, after, before_peak, after_peak);
+        for (std::uint32_t c = 0; c < chs; ++c) w[c] *= g;
+    }
+
     // Saturate mode keeps f(u); exciter mode keeps what the curve added to
     // the split part, f(u) - u, which is added to the dry signal.
     template <class Curve>
@@ -188,7 +255,13 @@ private:
     OnePole tone_lp_[2];
     std::uint32_t factor_ = 4, latency_ = 0;
     double tone_pole_ = 0.0;
-    std::vector<float> scaled_, wet_;
+    std::vector<float> scaled_, wet_[kMaxCh];
+    dsp::LevelMatch match_;
+    dsp::DelayLine highs_[kMaxCh];             // what went into the curve, latency-matched
+    std::vector<double> highs_at_[kMaxCh];     // the same over the block
+    double hh_[kMaxCh] = {0.0, 0.0}, hw_[kMaxCh] = {0.0, 0.0};
+    double project_ = 0.0;
+    bool matching_ = false, was_exciter_ = false;
     std::vector<double> drive_, inv_drive_, tone_, mix_, post_, pole_;
 };
 

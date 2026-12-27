@@ -14,7 +14,7 @@
   ],
   "how_to": [
     "Choose Shape: soft (odd harmonics, smooth), warm (even harmonics lead at low level) or hard.",
-    "Raise Drive; the output stays level for small signals, so use Output for make-up.",
+    "Raise Drive; with Level match on the track keeps its level.",
     "In exciter mode set Focus and Mix to add only highs.",
     "Use Tone to tilt what the curve adds."
   ],
@@ -23,8 +23,8 @@
       "key": "drive",
       "label": "Drive",
       "range": "0 to 36 dB",
-      "default": "12 dB",
-      "what": "0 to 36 dB ahead of the curve, divided out again after it: unity small-signal gain; drive moves where the curve bends.",
+      "default": "12 dB (6 dB in a new insert)",
+      "what": "0 to 36 dB ahead of the curve, divided out again after it: unity small-signal gain; drive moves where the curve bends. A loud signal comes out quieter as the curve bends it; Level match gives that back.",
       "tips": ""
     },
     {
@@ -64,7 +64,7 @@
       "label": "Mix",
       "range": "0 to 100 %",
       "default": "100 %",
-      "what": "Dry to wet in saturate mode; the amount of the added part in exciter mode.",
+      "what": "Dry to wet in saturate mode; the amount of the added part in exciter mode. With Level match on, the exciter adds its harmonics at a level that follows the highs and rises with Drive.",
       "tips": ""
     },
     {
@@ -73,6 +73,14 @@
       "range": "-24 to 12 dB",
       "default": "0 dB",
       "what": "Output level.",
+      "tips": ""
+    },
+    {
+      "key": "level_match",
+      "label": "Level match",
+      "range": "off, on",
+      "default": "off (on in a new insert)",
+      "what": "The level the plug-in took or added is measured and given back, so what you hear is the sound and not the volume. It never lifts the peaks over the peaks that came in. Output works on top of it.",
       "tips": ""
     },
     {

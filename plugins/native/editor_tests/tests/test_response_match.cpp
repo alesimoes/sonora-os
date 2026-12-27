@@ -186,8 +186,10 @@ void transfer_cases() {
     transfer_case({"compressor peak", make_compressor,
                    {{"threshold", -30}, {"ratio", 4}, {"knee", 6}, {"attack", 5}, {"release", 100}},
                    Sig::Square, 1000.0, 1.5, false, mid});
-    transfer_case({"compressor rms auto mix", make_compressor,
-                   {{"threshold", -24}, {"ratio", 8}, {"knee", 0}, {"detector", 1}, {"auto_makeup", 1}, {"mix", 70},
+    // Auto make-up is measured on the programme (level_match.h) and is not a
+    // function of the level in, so the curve is drawn, and held, without it.
+    transfer_case({"compressor rms makeup mix", make_compressor,
+                   {{"threshold", -24}, {"ratio", 8}, {"knee", 0}, {"detector", 1}, {"mix", 70},
                     {"makeup", 2}, {"attack", 5}, {"release", 100}},
                    Sig::Square, 1000.0, 1.5, false, {-40, -26, -20, -12, -4}});
     transfer_case({"limiter", make_limiter, {{"input", 6}, {"ceiling", -3}, {"release", 50}}, Sig::Sine, 1000.0, 1.0,
@@ -216,7 +218,7 @@ void transfer_cases() {
     transfer_case({"varimu mix", make_varimu, {{"input", 0}, {"threshold", -30}, {"mix", 60}, {"quality", 0}},
                    Sig::Square, 1000.0, 1.5, false, {-40, -30, -20, -10}});
     // The circuit models settle in seconds (the cell's traps, the FET's
-    // second release stage), as tests/suite.cpp's steady figures do.
+    // slowest releases), as tests/suite.cpp's steady figures do.
     transfer_case({"opto compress", make_opto, {{"peak_reduction", 70}, {"quality", 0}}, Sig::Sine, 1000.0, 14.0,
                    false, {-50, -36, -24, -12}});
     transfer_case({"opto limit", make_opto, {{"peak_reduction", 100}, {"mode", 1}, {"gain", 6}, {"quality", 0}},

@@ -133,6 +133,27 @@ void unity_and_mix(Suite& s) {
     }
 }
 
+// Auto make-up gives back the level the reduction took, as measured, and no
+// more: it never lifts a peak over the input's, and with nothing reduced it is
+// nothing. (It was a fixed 7.5 dB at the defaults, whatever the track did.)
+void auto_makeup(Suite& s) {
+    const double fs = 48000.0;
+    measure::check_level_matched(s, {{"threshold", -10.0f}, {"ratio", 2.0f}, {"auto_makeup", 1.0f}},
+                                 "auto make-up, -10 dB 2:1");
+    for (const Config& idle : {Config{{"threshold", 0.0f}, {"knee", 0.0f}, {"auto_makeup", 1.0f}},
+                               Config{{"ratio", 1.0f}, {"auto_makeup", 1.0f}}}) {
+        auto p = s.make();
+        measure::apply(*p, idle);
+        p->prepare(fs, 128, 2);
+        const Chans x = measure::hits(fs, -6.0, 2.0);
+        const Chans y = measure::render(*p, x);
+        double worst = 0.0;
+        for (std::size_t c = 0; c < 2; ++c)
+            for (std::size_t i = 0; i < x[c].size(); ++i) worst = std::fmax(worst, std::fabs(y[c][i] - x[c][i]));
+        s.check_le("auto make-up with nothing reduced: max |out - in|", worst, 1e-6, "abs");
+    }
+}
+
 }  // namespace
 
 // The golden configuration, shared with the host tests (sonora-dsp-measure
@@ -147,6 +168,7 @@ int compressor(const measure::Args& args) {
     static_curve(s);
     attack_release(s);
     unity_and_mix(s);
+    auto_makeup(s);
     const Config golden = compressor_golden_config();
     const Config zipper = {{"threshold", -18.0f}, {"ratio", 4.0f}};
     measure::check_common(s, golden, {{"default", {}}, {"RMS, linked 50 %", {{"detector", 1.0f}, {"link", 50.0f}}}},

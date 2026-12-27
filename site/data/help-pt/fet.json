@@ -19,7 +19,7 @@
       "key": "input",
       "label": "Input",
       "range": "-24 a +24 dB",
-      "default": "0 dB",
+      "default": "0 dB (-12 dB em um insert novo)",
       "what": "Nível na entrada do divisor: define quão acima do threshold o sinal fica. Também eleva a saída; Output compensa.",
       "tips": ""
     },
@@ -27,7 +27,7 @@
       "key": "output",
       "label": "Output",
       "range": "-24 a +24 dB",
-      "default": "0 dB",
+      "default": "0 dB (+12 dB em um insert novo)",
       "what": "Nível após o pré-amplificador. 0 dB na entrada e na saída é ganho unitário abaixo do threshold.",
       "tips": ""
     },
@@ -44,7 +44,7 @@
       "label": "Release",
       "range": "59.4 a 1159.4 ms",
       "default": "250 ms",
-      "what": "A constante de tempo da rede de release, cerca de 59 ms a 1,16 s. A redução se recupera em dois estágios; o segundo, que este controle não ajusta, domina em reduções profundas.",
+      "what": "Aproximadamente quanto a redução de ganho leva para recuperar dois terços, de 59 ms a 1,16 s. Uma redução mais profunda leva um pouco mais.",
       "tips": ""
     },
     {
@@ -95,7 +95,7 @@
     },
     {
       "topic": "Temporização",
-      "text": "O release se recupera em dois estágios: C22 acompanha metade de imediato e a outra metade por C9 ao longo de cerca de um segundo. A partir de 11 dB de redução na configuração mais rápida, a redução cai pela metade em cerca de 0,36 s. Não verificado em hardware."
+      "text": "O controle é a recuperação da redução, 63 % dela: C22 descarrega junto com C9, que a torna mais lenta em reduções profundas. Calculado pelas equações do circuito. Não verificado em hardware."
     },
     {
       "topic": "Qualidade",
