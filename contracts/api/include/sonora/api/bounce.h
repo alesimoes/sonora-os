@@ -54,6 +54,11 @@
 // fader, pan, send, VCA, bus or Master processing, so Mix Balance measures
 // the track as it enters its fader. Each=, normalise and real time are
 // refused with it.
+// ADR-0389: before=<insert id> is additive in the same way, sent only to an
+// engine with kCapabilityBounceBeforeInsert: the main mix as it enters that
+// insert of the Master, so a mastering analysis hears what the insert hears.
+// The Master's inserts from that one on, its fader and their automation are
+// left out. The main mix only, offline, not normalised.
 #pragma once
 
 #include <cstdint>
@@ -93,6 +98,8 @@ inline constexpr const char* kCapabilityBounceRange = "mix.bounce.range";
 inline constexpr const char* kCapabilityBounceOfflineInserts = "mix.bounce.offline_inserts";
 // ADR-0315: the engine honours tap=prefader.
 inline constexpr const char* kCapabilityBouncePreFader = "mix.bounce.prefader";
+// ADR-0389: the engine honours before=<insert id>.
+inline constexpr const char* kCapabilityBounceBeforeInsert = "mix.bounce.before_insert";
 // What a lossy file is encoded at when the argument names no bitrate.
 inline constexpr uint32_t kBounceDefaultKbps = 128;
 inline constexpr uint32_t kBounceMinKbps = 6;
@@ -155,6 +162,8 @@ struct BounceOptions {
     bool stop_on_dropout = false;
     // ADR-0315: one track's inserts alone, before its fader (tap=prefader).
     bool pre_fader = false;
+    // ADR-0389: the main mix as it enters this insert of the Master; 0: all of it.
+    uint64_t before_insert = 0;
     std::string name;   // empty: "<session> Bounce"
 };
 
@@ -178,6 +187,8 @@ inline std::string format_bounce_argument(const BounceOptions& o) {
     if (o.stop_on_dropout) s += " stop_on_dropout=1";
     // Left out when off, so an engine without kCapabilityBouncePreFader reads it.
     if (o.pre_fader) s += " tap=prefader";
+    // Left out at 0, so an engine without kCapabilityBounceBeforeInsert reads it.
+    if (o.before_insert != 0) s += " before=" + std::to_string(o.before_insert);
     if (o.normalise) s += " normalise=" + std::to_string(o.target_lufs);
     if (!o.name.empty()) s += " name=" + o.name;
     return s;
@@ -259,6 +270,13 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
         } else if (key == "tap") {
             if (v != "prefader") { why = "bounce tap is prefader, not \"" + v + "\""; return false; }
             o.pre_fader = true;
+        } else if (key == "before") {
+            const unsigned long long n = std::strtoull(v.c_str(), &endp, 10);
+            if (v.empty() || v.size() > 18 || *endp != '\0' || v[0] == '-' || v[0] == '+' || n == 0) {
+                why = "bounce before is an insert id, not \"" + v + "\"";
+                return false;
+            }
+            o.before_insert = n;
         } else if (key == "dither") {
             if (v == "auto") o.dither = BounceDither::Auto;
             else if (v == "none") o.dither = BounceDither::None;
@@ -337,6 +355,11 @@ inline bool parse_bounce_argument(const std::string& arg, BounceOptions& out, st
     }
     if (o.pre_fader && (o.mode != BounceMode::Offline || o.normalise)) {
         why = "tap=prefader renders offline and is not normalised";
+        return false;
+    }
+    if (o.before_insert != 0 && (o.source.kind != BounceSourceKind::Main || o.mode != BounceMode::Offline ||
+                                 o.normalise)) {
+        why = "before= renders the main mix offline and is not normalised; leave source, realtime and normalise out";
         return false;
     }
     out = o;
