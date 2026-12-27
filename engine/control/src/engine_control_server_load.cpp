@@ -213,6 +213,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     // be sent (Document::load); only the chunk table is left for the worker.
     model::Document next(*document_);
     // ADR-0303: the autosave's document when it is newer; the file's otherwise.
+    outdated_autosave_.clear();   // a refused Load may have left one
     restoring_ = load_options.restore_autosave && !opened_file.empty() && load_restoring(next, opened_file);
     if (!restoring_ && !next.load(bytes, session_.config().sample_rate, why, parts, api::wire::kMaxModelBytes)) {
         return false;

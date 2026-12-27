@@ -237,7 +237,16 @@ bool read_playlist(Reader& rd, const Value& v, const std::string& p,
                          ", which the engine would otherwise multiply with it"});
     }
     std::string where;
-    return rd.checked(detail::playlist_problem(pl, pool, channels, where), v, p, where);
+    std::string why = detail::playlist_problem(pl, pool, channels, where);
+    // A script that writes session files need not know the list has an order,
+    // and the order says nothing the regions do not.
+    if (why == detail::kCrossfadesUnsorted) {
+        detail::sort_crossfades(pl);
+        rd.repaired({p + ".crossfades", "out of order", "in the order of their regions",
+                     "a session keeps its crossfades sorted by position"});
+        why = detail::playlist_problem(pl, pool, channels, where);
+    }
+    return rd.checked(why, v, p, where);
 }
 
 }  // namespace sonora::model::sfio

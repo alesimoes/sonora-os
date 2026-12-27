@@ -791,7 +791,12 @@ default 5, 0 to 100) is how many rotated autosave copies
 newest one. A Load without the prefix behaves as before.
 
 *As built (ADR-0303 engine slice):* "newer" is the autosave's
-`save_generation` above the file's on disk; an autosave that does not load
+`save_generation` above the file's on disk, unless the autosave was written
+before the file by modification time (2026-12-27): then the file opens, the
+autosave stays where it is and a held notice names it. The mix agent's save
+declares a generation above both the file and its autosave on disk; the
+interface's, one above the file it opened or last wrote. An autosave that does
+not load
 (a newer format, a MIDI sequence the bare file names) opens the file
 instead, reply 0. The restored bytes are the saver's own from then on, so
 the next autosave replaces them rather than keeping them as an earlier

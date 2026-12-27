@@ -46,6 +46,31 @@ enum class LaunchOutcome {
     Opened,      // the session was asked of the engine (restored or not)
 };
 
+// `--open FILE`: the file asked for by name, once the engine's document has
+// arrived. Before that the engine's own first Snapshot would replace it, or
+// the Load be refused. Whatever refuses it is a held notice with the reason.
+class RequestedOpen : public QObject {
+    Q_OBJECT
+public:
+    // `opened` runs once, after the session was asked of the engine.
+    RequestedOpen(SessionModel& session, QString file, std::function<bool()> ready,
+                  std::function<void()> opened, QObject* parent = nullptr);
+
+    // As SessionLaunch's: Waiting, then Opened, Refused or Abandoned.
+    LaunchOutcome attempt();
+    void start_polling(int interval_ms, int max_attempts);
+
+private:
+    LaunchOutcome refuse(LaunchOutcome outcome, const QString& why);
+
+    SessionModel& session_;
+    QString file_;
+    std::function<bool()> ready_;
+    std::function<void()> opened_;
+    LaunchOutcome outcome_ = LaunchOutcome::Waiting;
+    int attempts_left_ = 0;
+};
+
 class SessionLaunch : public QObject {
     Q_OBJECT
 public:

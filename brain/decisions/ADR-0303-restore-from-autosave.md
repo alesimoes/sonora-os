@@ -42,6 +42,10 @@
    file, and Save writes the saved file as today. A restore Load must name
    an absolute file: a new session, an unsaved folder or a template has no
    autosave to restore, and is refused in words at decode.
+   *Update (2026-12-27):* a higher generation does not win when the
+   autosave's modification time is before the file's: a writer that did not
+   count its generation (the mix agent's save wrote 0) lost to an older
+   autosave. The file opens, the autosave is kept and a notice names it.
 2. **Never silent.** The reply's time is what the interface shows: one
    status line, "Restored from autosave HH:MM", with "Revert to saved". No
    dialog, no Notification. A successful autosave posts no event.

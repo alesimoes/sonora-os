@@ -1037,6 +1037,9 @@ private:
     // The bytes the session was restored from, handed to the saver with the
     // next autosave so it replaces that file instead of setting it aside.
     std::string adopt_autosave_;
+    // The autosave the Load being handled passed over as older than its file,
+    // said once the session is open.
+    std::string outdated_autosave_;
     // Results to their clients, and the saver told what the transport does.
     void follow_saver();
     std::atomic<uint64_t> snapshots_encoded_{0};

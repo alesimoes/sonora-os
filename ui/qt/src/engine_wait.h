@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// Which engine sonora-ui runs on, and the kiosk's wait for the real one.
+// Which engine sonora-ui runs on, and the wait for the real one. The engine
+// opens its socket before it opens the audio device, and greets only after:
+// a desktop start with a live socket waits on the same page as the kiosk.
 //
 // On a desktop, with no engine listening, the interface runs on the built-in
 // fake engine and says so: handy to try it, and nobody there mistakes it for
@@ -30,7 +32,7 @@ namespace sonora::ui {
 
 enum class EngineChoice {
     Fake,           // the built-in fake engine
-    Socket,         // the engine listening now
+    Socket,         // the engine listening now, which may still be starting
     WaitForSocket,  // the kiosk: wait for the real engine, however long
 };
 
@@ -56,7 +58,8 @@ class EngineWaiter : public QObject {
     Q_PROPERTY(int attempts READ attempts NOTIFY changed)
 
 public:
-    enum class Attach { Attached, NotYet, Refused };
+    // NotYet: connected, no Hello so far. Away: no connection stands.
+    enum class Attach { Attached, NotYet, Away, Refused };
     enum class Step { Attached, Waiting, Refused };
     using Probe = std::function<bool()>;
     // Refused only for what retrying cannot fix (another protocol version);
@@ -69,8 +72,10 @@ public:
     // Steps now and then every `period_ms` in a local event loop until the
     // engine is attached or refuses. `on_waiting` runs once, before the
     // loop, when the first step did not attach: where the page is shown, so
-    // an engine already up never flashes it.
+    // an engine already up never flashes it. Waiting only after stop().
     Step run(int period_ms, const std::function<void()>& on_waiting);
+    // Ends run(): the operator closed the page.
+    void stop();
 
     QString endpoint() const { return endpoint_; }
     QString detail() const { return detail_; }
@@ -79,6 +84,7 @@ public:
 
 signals:
     void changed();
+    void stopped();
 
 private:
     void say(QString detail);
@@ -89,10 +95,15 @@ private:
     QString detail_;
     QString refusal_;
     int attempts_ = 0;
+    // Each probe is a connection the engine has yet to accept; while one of
+    // ours waits for its Hello, more would only fill its queue.
+    bool connected_ = false;
+    bool stopped_ = false;
 };
 
-// The kiosk's attacher: a SocketEngine on `endpoint`, kept in `out` once it
-// is greeted. A failed attempt is thrown away; the next step makes a new one.
+// The attacher: a SocketEngine on `endpoint`, moved to `out` once it is
+// greeted. Until then it is kept between steps, so each step blocks the page
+// for `connect_timeout_ms` at most however long the engine takes to start.
 EngineWaiter::Attacher socket_attacher(std::string endpoint, int connect_timeout_ms,
                                        std::unique_ptr<client::SocketEngine>& out);
 

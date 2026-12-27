@@ -839,6 +839,15 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     }
 
+    // Interfaces connect from here on and are greeted only once the server
+    // runs, below; the start line says how long that took and on what.
+    const auto socket_opened = std::chrono::steady_clock::now();
+    const auto ms_since = [](std::chrono::steady_clock::time_point t) {
+        return static_cast<long long>(std::chrono::duration_cast<std::chrono::milliseconds>(
+                                          std::chrono::steady_clock::now() - t)
+                                          .count());
+    };
+
     // Before the session's rings and before any JACK client and its threads
     // exist, so all of them are locked as they are mapped. Refused rather
     // than warned about: on the appliance the unit grants unlimited memlock,
@@ -1054,6 +1063,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     const sonora::backend::BackendConfig backend_config{
         "sonora", static_cast<uint32_t>(cfg.track_count),
         std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device};
+    const auto audio_from = std::chrono::steady_clock::now();
     bool opened = audio->open(backend_config, callback, backend_error);
     // A force an engine left when it was killed (ADR-0270) holds the server
     // at its session's rate; this engine was not started to keep it.
@@ -1072,6 +1082,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         // the operator picks it or the audio comes up (ADR-0248).
         if (record_seconds > 0.0) return 1;
     }
+    const long long audio_ms = ms_since(audio_from);
     audio->connect_inputs_in_order();
     int connected = wait_for_inputs(*audio, wait_left);
     // The wait is over with nothing connected, by the interface or by hand:
@@ -1375,6 +1386,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     sonora::ControlSocketServer sockets(server, *state, std::move(listener));
     sockets.start();
     std::printf("sonora: engine listening on %s\n", sockets.endpoint().c_str());
+    std::printf("sonora: ready %lld ms after opening its socket, %lld ms of it the audio device\n",
+                ms_since(socket_opened), audio_ms);
     std::fflush(stdout);
 
     // On a terminal, and unless told otherwise, the terminal interface: a

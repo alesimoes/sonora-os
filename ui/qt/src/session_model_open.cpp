@@ -53,7 +53,12 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
     }
     std::string bytes;
     model::Loaded loaded;
-    if (!read_session_file(file, bytes, loaded, why)) return false;
+    if (!read_session_file(file, bytes, loaded, why)) {
+        // Held: the reason names a place in the file, more than the status
+        // line's moment lets anyone read.
+        emit openNotice(file + QStringLiteral(" was not opened: ") + q(why));
+        return false;
+    }
     const uint32_t rate = ctl_.snapshot().settings.sample_rate;
     if (loaded.snapshot.settings.sample_rate != rate) {
         // The operator's discard is given: the engine's restart drops what

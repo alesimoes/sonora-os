@@ -1046,3 +1046,7 @@ add_test(NAME agent_import_file COMMAND test_agent_import_file)
 add_executable(test_agent_full_server tests/test_agent_full_server.cpp)
 target_link_libraries(test_agent_full_server PRIVATE sonora_control Threads::Threads)
 add_test(NAME agent_full_server COMMAND test_agent_full_server)
+# The agent's save outranks every autosave made before it.
+add_executable(test_agent_save_generation tests/test_agent_save_generation.cpp)
+target_link_libraries(test_agent_save_generation PRIVATE sonora_control Threads::Threads)
+add_test(NAME agent_save_generation COMMAND test_agent_save_generation)

@@ -479,6 +479,11 @@ int main(int argc, char** argv) {
     });
     router.setLocated([&session](int64_t frame) { session.controller().set_insertion(frame); });
     QObject::connect(&session, &SessionModel::openNotice, &model, &ShellModel::setOpenNotice);
+    // On stderr too: a session launched from a terminal or a script has no
+    // one at the notice, and the engine's refusal comes after the open.
+    QObject::connect(&session, &SessionModel::openNotice, &session, [](const QString& text) {
+        if (!text.isEmpty()) std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(text));
+    });
     link_engine_tracks(model, session, engine);
     QObject::connect(&session, &SessionModel::heldNotice, &model, &ShellModel::addNotice);
     // The Out chooser lists the device's own outputs, by its own names (ADR-0273).
@@ -974,13 +979,17 @@ int main(int argc, char** argv) {
         start_demo(app, a.opt, ShotContext{session, model, inserts, sends, transport, view}, fake, demo_crash);
     }
     // After the demo has set its view, so what is shown is the file's.
+    std::unique_ptr<RequestedOpen> requested;
     if (!a.opt.open_file.isEmpty()) {
-        QTimer::singleShot(400, &app, [&session, &model, &a]() {
-            if (!session.openSession(a.opt.open_file, true)) {
-                std::fprintf(stderr, "sonora-ui: --open %s was refused\n",
-                             qPrintable(a.opt.open_file));
-            }
-            model.invoke(QStringLiteral("zoom.fit_session"), -1);
+        requested = std::make_unique<RequestedOpen>(
+            session, a.opt.open_file,
+            // The fake engine announces no session folder.
+            [&document, &session, fake]() {
+                return document.synced() && (fake != nullptr || !session.engineFolder().isEmpty());
+            },
+            [&model]() { model.invoke(QStringLiteral("zoom.fit_session"), -1); });
+        QTimer::singleShot(400, requested.get(), [&requested]() {
+            if (requested->attempt() == LaunchOutcome::Waiting) requested->start_polling(100, 300);
         });
     }
 

@@ -19,13 +19,23 @@ struct Newer {
     std::string autosave;       // autosave_file_of(the session file)
     std::string bytes;          // what it holds
     uint64_t saved_at_ms = 0;   // its modification time, Unix ms, never 0
+    // Set instead of the above when the generation says newer and the clock
+    // says older: that autosave, left where it is for the operator.
+    std::string outdated;
 };
 
 // Whether the autosave of `session_file` is newer than the file: its
-// save_generation above the one the file on disk declares. An autosave
+// save_generation above the one the file on disk declares, and not written
+// before it. A file saved by a writer that did not count (generation 0, the
+// mix agent until 2026-12-27) must not lose to an autosave from before that
+// save; `out.outdated` names the autosave passed over. An autosave
 // that cannot be read or declares none is not newer; neither is one when
 // the file itself cannot be read (the plain open then says why).
 bool newer_autosave(const std::string& session_file, Newer& out);
+
+// The generation a write of `session_file` declares: one above both the file
+// on disk and its autosave, so neither is taken for newer than it.
+uint64_t next_save_generation(const std::string& session_file);
 
 // "Revert to saved": the autosave of `session_file`, if there is one, is
 // renamed to "<stem>.autosave.<yyyymmdd-hhmmss>.sonora" (the rotated-copy
