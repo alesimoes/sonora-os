@@ -54,7 +54,7 @@ Rules applied:
 | Mix Balance window | A/B `Without` / `With proposal` | Listening to the proposal. | No preview render (`preview_available = false`). | **Drawn only when A/B can run.** |
 | Mix Balance window | `Loudest 60 s` | Analyse only the loudest minute. | Needs a loudness reading that is never given (`loudest_start_s = -1`). | **Removed**: drawn only where there is one. |
 | Master Assistant | `Before` / `After` | Loudness-matched A/B of the chain. | The offline bounce runs no inserts, so there is no matched preview (`ab_preview = false`). | **Drawn only when a preview exists.** |
-| Master Assistant | `Open Mix Balance` | Jump to the Mix Balance window. | `mix_balance_available = false`, from before the Mix Balance window existed. | **Removed** for now. Follow-up: the window exists today, so wiring the signal is the real fix; it needs a build to verify. |
+| Master Assistant | `Open Mix Balance` | Jump to the Mix Balance window. | `mix_balance_available = false`, from before the Mix Balance window existed. | **Kept and made to work**: the signal is wired (#1390) and the flag is now true, so it is drawn when the assistant sends a problem to the mix. |
 
 ## Found, not a button, left as is
 

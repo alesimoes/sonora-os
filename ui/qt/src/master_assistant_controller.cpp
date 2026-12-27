@@ -73,10 +73,10 @@ bool MasterAssistantController::describe(const std::string& plugin_id, const std
 Config MasterAssistantController::make_config() const {
     Config c;
     // No render path for a loudness-matched preview exists in the engine
-    // (offline bounce runs no inserts): A/B stays off and says so. The Mix
-    // Balance window is not in this build either.
+    // (offline bounce runs no inserts): A/B stays off and says so.
     c.ab_preview = false;
-    c.mix_balance_available = false;
+    // AiWindows.qml opens the Mix Balance window on this one's request.
+    c.mix_balance_available = true;
     c.describe = [this](const std::string& plugin, const std::string& id, ui_tone_match::CellParam& out) {
         return describe(plugin, id, out);
     };

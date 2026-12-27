@@ -276,6 +276,8 @@ void the_window_qml_shows_what_the_controller_says() {
     CHECK(wanted.isValid());
     if (open_balance) QMetaObject::invokeMethod(open_balance, "clicked", Q_ARG(QVariant, QVariant()));
     CHECK(wanted.count() == 1);   // AiWindows opens Mix Balance on it
+    // The window exists, so nothing says otherwise and the states that offer it can.
+    CHECK(r.c->view().value("mixBalanceTip").toString().isEmpty());
     delete o;
 }
 
