@@ -100,6 +100,22 @@
       "default": "open",
       "what": "Open (the default): soft saturation with even and odd harmonics together (H2 and H3 about 35 dB under the fundamental at -12 dBFS with Drive at +6 dB, falling with order), a narrower loop, a lighter pre-emphasis for a more open top end and a soft ceiling under 0 dBFS. Classic: the earlier model, odd harmonics only, kept so a mix already made sounds the same. Reconfigures, so not automatable.",
       "tips": ""
+    },
+    {
+      "key": "lineup",
+      "label": "Line-up (0 VU)",
+      "range": "-18, -15, -12, -9 dBFS",
+      "default": "-18 dBFS",
+      "what": "The digital level that reads 0 VU on the machine. Higher means more headroom: the same loudness with less tape saturation.",
+      "tips": "For hot drums try -12."
+    },
+    {
+      "key": "link",
+      "label": "Drive/output link",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Output also takes back the change in Drive from 6 dB, so settings compare at about the same level.",
+      "tips": ""
     }
   ],
   "technical": [

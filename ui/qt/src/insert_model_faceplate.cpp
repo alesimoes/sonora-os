@@ -30,6 +30,8 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     m.insert(QStringLiteral("readout"), QString::fromLatin1(r.readout));
     m.insert(QStringLiteral("bar"), QString::fromLatin1(r.bar));
     m.insert(QStringLiteral("curve"), QString::fromLatin1(r.curve));
+    m.insert(QStringLiteral("warning"), QString::fromLatin1(r.warning));
+    m.insert(QStringLiteral("warningText"), QString::fromLatin1(r.warning_text));
     QVariantList controls;
     QStringList covered;
     for (const FaceControl& c : r.controls) {

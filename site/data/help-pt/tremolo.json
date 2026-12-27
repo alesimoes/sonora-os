@@ -52,6 +52,30 @@
       "default": "0 %",
       "what": "Defasagem do LFO do canal direito: 100 % é meio ciclo.",
       "tips": ""
+    },
+    {
+      "key": "sync",
+      "label": "Tempo sync",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Um ciclo dura a figura escolhida; Rate deixa de valer.",
+      "tips": "O ciclo segue o andamento, mas sem travar no compasso."
+    },
+    {
+      "key": "note",
+      "label": "Note",
+      "range": "1/64 a 1/1, com tercinas (T) e pontuadas (D)",
+      "default": "1/4",
+      "what": "Duração de um ciclo com Tempo sync ligado.",
+      "tips": ""
+    },
+    {
+      "key": "tempo",
+      "label": "Tempo",
+      "range": "20 a 300 BPM",
+      "default": "120 BPM",
+      "what": "Andamento usado quando o host não informa nenhum.",
+      "tips": ""
     }
   ],
   "technical": [

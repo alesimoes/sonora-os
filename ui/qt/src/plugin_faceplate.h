@@ -80,6 +80,10 @@ struct FaceRack {
     // id: nothing reads it while running). No control on the panel and no row
     // in the list under it; the id, its state and its automation are untouched.
     std::vector<const char*> retired;
+    // A meter that reads 1 while the unit cannot do its job (no model loaded),
+    // and the words the name plate then shows. Empty: none.
+    const char* warning = "";
+    const char* warning_text = "";
 };
 
 struct Faceplate {

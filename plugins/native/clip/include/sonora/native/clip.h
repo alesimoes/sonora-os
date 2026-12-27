@@ -32,6 +32,12 @@
 // is not compensated (no latency allowed), so the guard clamp does part of the
 // work at a peak; Off aliases more than Eco, and is reported, not barred.
 //
+// Match and Delta (appended, both off): two ways to hear what the clipper
+// does rather than how loud Input made it. Match takes the input gain back out
+// after the guard (it only attenuates: Input is 0 dB or more). Delta plays
+// what was removed, the input after Input and Output gain, delayed by the
+// latency, less the clipped signal; Match applies to it too.
+//
 // Telemetry: meter "gr" is the deepest gain reduction in the block (dB,
 // positive), measured as 20 log(|out| / |in * gain|) at the samples above the
 // knee start; "out" is the output peak.
@@ -54,6 +60,8 @@ enum : std::uint32_t {
     kQuality,
     kLink,
     kOutput,
+    kMatch,
+    kDelta,
     kParamCount,
 };
 constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};

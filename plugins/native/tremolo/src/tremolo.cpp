@@ -5,6 +5,7 @@
 
 #include "sonora/dsp/lfo.h"
 #include "sonora/dsp/math.h"
+#include "sonora/native/note_values.h"
 #include "sonora/native/processor_base.h"
 #include "tremolo_lfo.h"
 
@@ -16,6 +17,7 @@ using namespace tremolo;
 
 const char* const kModes[] = {"tremolo", "auto-pan"};
 const char* const kShapes[] = {"sine", "triangle", "soft square"};
+const char* const kOffOn[] = {"off", "on"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -24,6 +26,10 @@ const ParamInfo kParams[kParamCount] = {
     {"depth", "Depth", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 50.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"shape", "LFO shape", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, false, true, "%.0f", kShapes, 3},
     {"spread", "Stereo spread", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 0.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    // Appended: a state without them is free-running, what it was made with.
+    {"sync", "Tempo sync", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, false, "%.0f", kOffOn, 2},
+    {"note", "Note", Unit::Choice, Taper::Stepped, 0.0f, static_cast<float>(notes::kNoteCount - 1), 11.0f, 0.0f, true, false, false, "%.0f", notes::kNoteNames, notes::kNoteCount},
+    {"tempo", "Tempo (without host tempo)", Unit::Bpm, Taper::Linear, static_cast<float>(notes::kMinTempoBpm), 300.0f, 120.0f, 0.0f, true, false, false, "%.1f BPM", nullptr, 0},
 };
 
 const Descriptor kDesc = {"org.sonora.tremolo", "AS Tremolo", "Modulation", 1, kParams, kParamCount, 1, 2, false};
@@ -45,6 +51,9 @@ const ParamHint kHints[] = {
     {"depth", "Modulation", Widget::Knob, "shape"},
     {"shape", "Modulation", Widget::Choice, "shape"},
     {"spread", "Modulation", Widget::Knob, "shape"},
+    {"sync", "Tempo", Widget::Switch, nullptr},
+    {"note", "Tempo", Widget::Choice, nullptr},
+    {"tempo", "Tempo", Widget::Knob, nullptr},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 1, kCurves, 2};
 
@@ -65,8 +74,11 @@ protected:
         const std::uint32_t chs = channels();
         const bool pan = value(kMode) >= 0.5f;
         const int shape = static_cast<int>(value(kShape));
+        const bool synced = value(kSync) >= 0.5f;
+        const double synced_hz = synced ? tempo_rate() : 0.0;
         for (std::uint32_t i = 0; i < frames; ++i) {
-            lfo_.set_rate(smoother(kRate).next(), sample_rate());
+            const double free_hz = smoother(kRate).next();
+            lfo_.set_rate(synced ? synced_hz : free_hz, sample_rate());
             const double depth = smoother(kDepth).next() * 0.01;
             const double spread = smoother(kSpread).next() * 0.005;  // 100 % = half a cycle
             const double ph = lfo_.phase();
@@ -87,6 +99,18 @@ protected:
     }
 
 private:
+    // One cycle per note value.
+    double tempo_rate() noexcept {
+        double bpm = transport().tempo_valid && transport().tempo_bpm > 0.0 ? transport().tempo_bpm
+                                                                           : static_cast<double>(value(kTempo));
+        if (bpm < notes::kMinTempoBpm) {
+            bpm = notes::kMinTempoBpm;
+            note_bounded();
+        }
+        const auto idx = static_cast<std::uint32_t>(value(kNote));
+        return bpm / (60.0 * notes::kNoteBeats[idx < notes::kNoteCount ? idx : notes::kNoteCount - 1]);
+    }
+
     dsp::Lfo lfo_;
 };
 

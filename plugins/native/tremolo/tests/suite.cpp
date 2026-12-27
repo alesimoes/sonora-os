@@ -159,6 +159,41 @@ void unity(Suite& s) {
     s.check_le("tremolo: depth 0 leaves the signal bit-exact", err, s.bar("tremolo.unity_err"), "linear");
 }
 
+// Synced, the period is the note's: at the Tempo parameter (90 BPM) without a
+// host tempo, at the host's (150 BPM) with one, whatever Rate says.
+void tempo_sync(Suite& s) {
+    const double fs = 48000.0;
+    for (bool host : {false, true}) {
+        auto p = s.make();
+        measure::apply(*p, {{"mode", 0.0f}, {"rate", 0.7f}, {"depth", 60.0f}, {"sync", 1.0f}, {"note", 8.0f},
+                            {"tempo", 90.0f}});
+        p->prepare(fs, 128, 2);
+        Chans y = dc(fs, 3.0);
+        Transport tr;
+        tr.tempo_bpm = 150.0;
+        tr.tempo_valid = host;
+        const auto n = static_cast<std::uint32_t>(y[0].size());
+        for (std::uint32_t at = 0; at < n; at += 128) {
+            const std::uint32_t m = n - at < 128 ? n - at : 128;
+            float* io[2] = {y[0].data() + at, y[1].data() + at};
+            p->process(AudioBuffers{io, io, nullptr, 2, 0, m}, nullptr, 0, tr);
+        }
+        const double mid = 0.7;
+        std::vector<std::size_t> ups;
+        for (std::size_t i = 1; i < y[0].size(); ++i) {
+            if (y[0][i - 1] < mid && y[0][i] >= mid) ups.push_back(i);
+        }
+        const double want = 0.5 * 60.0 / (host ? 150.0 : 90.0);  // 1/8 = half a beat
+        double err = 1e9;
+        if (ups.size() >= 3) {
+            const double per = static_cast<double>(ups.back() - ups.front()) / static_cast<double>(ups.size() - 1) / fs;
+            err = std::fabs(per / want - 1.0);
+        }
+        s.check_le(std::string("tremolo: synced 1/8 period, ") + (host ? "host tempo" : "tempo parameter"), err,
+                   s.bar("tremolo.period_err"), "ratio");
+    }
+}
+
 }  // namespace
 
 // The golden configuration, shared with the host tests (sonora-dsp-measure
@@ -174,6 +209,7 @@ int tremolo(const measure::Args& args) {
     spread(s);
     auto_pan(s);
     unity(s);
+    tempo_sync(s);
     const Config golden = tremolo_golden_config();
     const Config pan_cfg = {{"mode", 1.0f}, {"rate", 3.3f}, {"depth", 80.0f}, {"shape", 2.0f}};
     measure::check_common(s, golden, {{"dry path, depth 0", {{"depth", 0.0f}}}, {"auto-pan", pan_cfg}}, &golden);

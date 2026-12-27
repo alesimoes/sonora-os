@@ -80,8 +80,11 @@ public:
     ResponseKind kind() const noexcept override { return ResponseKind::Harmonics; }
 
     void transfer(const ParamSnapshot& p, const float* in_db, float* out_db, std::uint32_t n) const noexcept override {
-        const double drive = dsp::db_to_gain(p.get(kDrive, 0.0f));
-        const double output = dsp::db_to_gain(p.get(kOutput, 0.0f));
+        const double line_db = kLineupStepDb * std::lround(p.get(kLineup, 0.0f));
+        const double drive_db = p.get(kDrive, 0.0f);
+        const double link_db = p.get(kLink, 0.0f) >= 0.5f ? kLinkDriveDb - drive_db : 0.0;
+        const double drive = dsp::db_to_gain(drive_db - line_db);
+        const double output = dsp::db_to_gain(p.get(kOutput, 0.0f) + line_db + link_db);
         double y[kPeriod];
         for (std::uint32_t i = 0; i < n; ++i) {
             one_period(p, dsp::db_to_gain(in_db[i]) * drive, y);
@@ -96,7 +99,7 @@ public:
     }
 
     void harmonics(const ParamSnapshot& p, float* db, std::uint32_t n) const noexcept override {
-        const double drive = dsp::db_to_gain(p.get(kDrive, 0.0f));
+        const double drive = dsp::db_to_gain(p.get(kDrive, 0.0f) - kLineupStepDb * std::lround(p.get(kLineup, 0.0f)));
         double y[kPeriod], amp[1 + kHarmonicsCount];
         one_period(p, dsp::db_to_gain(kHarmonicsRefDb) * drive, y);
         period_harmonic_amplitudes(y, kPeriod, amp, 1 + kHarmonicsCount);

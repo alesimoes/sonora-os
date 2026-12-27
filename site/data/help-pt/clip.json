@@ -62,6 +62,22 @@
       "default": "Desligado",
       "what": "Ligado: os dois canais usam um só ganho, o do mais alto, e a imagem estéreo não se desloca.",
       "tips": "Desligado é o clipper clássico por canal e não bombeia."
+    },
+    {
+      "key": "match",
+      "label": "Match level",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Retira o ganho de Input na saída, para comparar no mesmo volume.",
+      "tips": ""
+    },
+    {
+      "key": "delta",
+      "label": "Delta listen",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Toca apenas o que o clipper remove.",
+      "tips": "Desligue antes de mixar."
     }
   ],
   "technical": [

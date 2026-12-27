@@ -29,6 +29,11 @@
 //   at the session rate with no latency, and aliases more than eco. A new
 //   instance opens in standard, 4x (ADR-0369); a session saved before it keeps what
 //   it stored. Reconfigures.
+// - Line-up: the digital level of 0 VU, -18 (as before), -15, -12 or -9
+//   dBFS. The tape sees the signal that much lower and the output gives it
+//   back, so a hot track has headroom at the same loudness.
+// - Drive/output link: Output also takes back Drive's change from its 6 dB
+//   default, so settings are compared at about the same level.
 // - Voicing: Classic is the model as it was before ADR-0369, bit for bit
 //   (a saved session without the parameter loads Classic, so a mix already
 //   made does not change); Open (a new instance) adds the bias asymmetry
@@ -67,6 +72,8 @@ enum : std::uint32_t {
     kFlutter,
     kQuality,
     kVoicing,
+    kLineup,
+    kLink,
     kParamCount,
 };
 constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
@@ -75,6 +82,9 @@ constexpr std::uint32_t kFactors[] = {2, 4, 8, 1};
 // its tangent. Open's is TapeVoicing::field_scale. Shared with the analytic
 // response (tape_response.cpp).
 constexpr double kFieldScale = 2.0;
+// One line-up step, and the Drive the link holds level against.
+constexpr double kLineupStepDb = 3.0;
+constexpr double kLinkDriveDb = 6.0;
 // Frequencies of the two motion sines (Hz).
 constexpr double kWowHz = 0.6;
 constexpr double kFlutterHz = 9.0;
