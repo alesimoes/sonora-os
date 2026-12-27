@@ -41,6 +41,8 @@ FacePanel {
     // tuner's sits in the free right half of its lower row and takes no room.
     readonly property bool imaging: spec.curve === "imager" && face.hasMeter("correlation")
     readonly property bool tuning: spec.curve === "tuner" && face.hasMeter("heard")
+    // The rider's own fader (AS Vocal Rider), narrower than the other windows.
+    readonly property bool riding: spec.curve === "rider" && face.hasMeter("ride")
     // Two bars (COMP and CEIL) for a unit with two gain-reduction meters,
     // when it publishes both: the master finisher (ADR-0356).
     readonly property bool twin: spec.twinGr === true && face.declares("gain_reduction") &&
@@ -50,6 +52,7 @@ FacePanel {
     readonly property real fieldLeft: 196
     readonly property real fieldRight: metered || readout ? width - earWidth - 16 - 170 - 14
                                        : curved || imaging ? width - earWidth - 16 - 260 - 14
+                                       : riding ? width - earWidth - 16 - 110 - 14
                                        : twin ? width - earWidth - 16 - 86 - 14 : width - earWidth - 18
     readonly property var rowsUsed: {
         const seen = []
@@ -368,6 +371,15 @@ FacePanel {
             face: rack.face
             bypassed: rack.bypassed
         }
+    }
+
+    FaceRiderFader {
+        objectName: "faceRiderFader"
+        visible: rack.riding
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height - height) / 2
+        face: rack.face
+        bypassed: rack.bypassed
     }
 
     FaceReadout {

@@ -69,6 +69,7 @@ int run() {
     CHECK(w.help("voicing", "chorus").startsWith(QLatin1String("Wide keeps")));
     // Each unit is known by its own parameter.
     CHECK(w.unit("max_cut") == QLatin1String("resonance"));
+    CHECK(w.unit("idle_level") == QLatin1String("vocal_rider"));
     CHECK(w.unit("scale") == QLatin1String("tuner"));
     CHECK(w.unit("gain").isEmpty());
     return 0;

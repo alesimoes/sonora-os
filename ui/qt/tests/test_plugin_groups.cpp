@@ -111,7 +111,7 @@ const std::map<std::string, std::string>& expected() {
         {"transient", "Dynamics"}, {"tremolo", "Modulation"},
         {"tube", "Distortion/Saturation"}, {"tuner", "Utility/Analysis"},
         {"utility", "Utility/Analysis"}, {"varimu", "Dynamics"},
-        {"vocal_balance", "EQ"}, {"cab", "Distortion/Saturation"},
+        {"vocal_balance", "EQ"}, {"vocal_rider", "Dynamics"}, {"cab", "Distortion/Saturation"},
         {"tubeneural", "Distortion/Saturation"}, {"tonematch", "Distortion/Saturation"},
         {"amp", "Distortion/Saturation"},
         // AS Sub declares a filter class (no "Bass" group exists, plan native-sub); AS Clip a limiter class.
