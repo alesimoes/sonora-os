@@ -416,7 +416,7 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
 # The strip filters' row (ADR-0371).
 list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml/StripInputStage.qml
-  qml/HeaderConsole.qml qml/TimelineGuides.qml qml/PeakReadout.qml qml/AuxPan.qml)
+  qml/HeaderConsole.qml qml/TimelineGuides.qml qml/PeakReadout.qml qml/AuxPan.qml qml/MasterMonitorRow.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)

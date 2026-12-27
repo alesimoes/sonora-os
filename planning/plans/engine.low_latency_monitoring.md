@@ -4,8 +4,11 @@ Status: draft   (approved only by architect sign-off, below)
 Written by: ui-engineer, from finding 3 of
 `planning/reviews/2026-12-27-usability-mixer-recording.md`
 Dispatched by: lead   Architect sign-off: pending
-Nothing of this is built. ADR-0394 is reserved for it and travels with the
-code; section 3 is what it should decide.
+Built on 2026-12-27 on `feat/mixer-console-gaps`, at the coordinator's request
+and ahead of the sign-off; not compiled or run yet. ADR-0394 is the decision and
+differs from this draft in four things: the switch is not saved, the sends of a
+monitored track keep playing (late), there is no "LOW LAT" on the strip (the
+toolbar says it), and the crossfade is one block long. Sections 7 to 9 are open.
 
 ## 1. Goal and user experience  (architect)
 Today a live input goes through its track's inserts and is then delayed to the

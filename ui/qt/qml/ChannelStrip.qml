@@ -348,7 +348,17 @@ Rectangle {
                 }
             }
         }
-        Item { visible: strip.isBus; width: 1; height: strip.stateHeight }
+        MasterMonitorRow {
+            // Over what is below, where the tooltips drop.
+            z: 1
+            visible: strip.isBus
+            shell: strip.shell
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * Theme.space2
+            height: strip.stateHeight
+            buttonHeight: strip.stateHeight
+            tipDelay: strip.tipDelay
+        }
         // The bus keeps its fader level with the tracks'.
         Item { visible: strip.isBus; width: 1; height: 16 }
         // Off, Read, Touch, Latch, Write: the mode the lanes play or write.

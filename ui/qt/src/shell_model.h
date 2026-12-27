@@ -70,6 +70,11 @@ class ShellModel : public QObject {
     // sends: transport.record_ready when the profile binds it (Pro Tools),
     // transport.record otherwise (Logic starts the take at once).
     Q_PROPERTY(bool recordReady READ recordReady NOTIFY transportChanged)
+    // ADR-0394: the engine's flags, never the press.
+    Q_PROPERTY(bool monitorMute READ monitorMute NOTIFY transportChanged)
+    Q_PROPERTY(bool monitorDim READ monitorDim NOTIFY transportChanged)
+    Q_PROPERTY(bool monitorMono READ monitorMono NOTIFY transportChanged)
+    Q_PROPERTY(bool lowLatency READ lowLatency NOTIFY transportChanged)
     Q_PROPERTY(QString recordCommand READ recordCommand NOTIFY keymapChanged)
     // Why Record was refused (no armed track, no inputs), held until the
     // next Record, Stop or a take that starts; not the 2.5 s status line.
@@ -288,6 +293,10 @@ public:
     QString transportText() const { return transport_text_; }
     bool recording() const { return recording_; }
     bool recordReady() const { return record_ready_; }
+    bool monitorMute() const { return monitor_mute_; }
+    bool monitorDim() const { return monitor_dim_; }
+    bool monitorMono() const { return monitor_mono_; }
+    bool lowLatency() const { return low_latency_; }
     QString recordCommand() const;
     // The active profile's chord for `command` as written in the file, or ""
     // when it has none; for tooltips. Bind it together with `profileName`.
@@ -653,6 +662,7 @@ private:
     QString transport_text_ = QStringLiteral("STOP");
     bool recording_ = false;
     bool record_ready_ = false;
+    bool monitor_mute_ = false, monitor_dim_ = false, monitor_mono_ = false, low_latency_ = false;
     QString record_refusal_;
     QString clock_text_ = QStringLiteral("00:00:00.000");
     int take_ = 0;

@@ -3,7 +3,8 @@
 // The aux returns as console strips, over the fake engine: exclusive solo
 // across tracks and returns, the modifier clicks, a typed pan, the wheel as
 // one ride, and Touch automation (a ride the pass writes is not saved as the
-// fader). And the held peaks following the strips they were read on.
+// fader). The held peaks following the strips they were read on. And the
+// Master strip's monitor switches, lit by the engine (ADR-0394).
 #include <QGuiApplication>
 #include <cmath>
 #include <cstdio>
@@ -227,6 +228,33 @@ int peaks_follow_their_strips() {
     return 0;
 }
 
+int monitor_section() {
+    Rig r;
+    CHECK(r.open(0));
+    const auto lit = [&r]() {
+        return std::vector<bool>{r.shell.monitorMute(), r.shell.monitorDim(), r.shell.monitorMono(),
+                                 r.shell.lowLatency()};
+    };
+    CHECK(lit() == std::vector<bool>({false, false, false, false}));
+    const char* const ids[] = {"monitor.toggle_mute", "monitor.toggle_dim", "monitor.toggle_mono",
+                               "monitor.toggle_low_latency"};
+    for (std::size_t i = 0; i < 4; ++i) {
+        CHECK(r.shell.implemented(QString::fromLatin1(ids[i])));
+        r.shell.invoke(QString::fromLatin1(ids[i]), -1);
+        r.fake.publish();
+        r.settle();
+        std::vector<bool> want(4, false);
+        want[i] = true;
+        CHECK(lit() == want);   // that one, and no other
+        r.shell.invoke(QString::fromLatin1(ids[i]), -1);
+        r.fake.publish();
+        r.settle();
+        CHECK(lit() == std::vector<bool>({false, false, false, false}));
+    }
+    CHECK(r.requests == 0);   // no session edit, so nothing to save or undo
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -237,6 +265,7 @@ int main(int argc, char** argv) {
     failed += wheel();
     failed += touch_automation();
     failed += peaks_follow_their_strips();
+    failed += monitor_section();
     std::printf("console strips: %s\n", failed == 0 ? "ok" : "FAILED");
     return failed == 0 ? 0 : 1;
 }
