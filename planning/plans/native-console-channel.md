@@ -19,9 +19,9 @@ Faceplates get their own design size; scale = min(1, w/dw, h/dh).
 
 | Unit | Design size | Layout (x ranges) |
 |---|---|---|
-| Console EQ module | 240x544 | rows: name 0-40, drive 40-134, high 134-220, mid 220-349, low 349-465, HPF + buttons 465-544 |
+| Console EQ module | 330x544 | rows: name 0-38, drive 38-112, high 112-226, mid 226-340, low 340-454, HPF + HP Q + buttons 454-544. Band row: concentric at x 96, Q 32 px at x 214, BELL 44x26 at x 262 |
 | Console EQ response drawer | 420x544, 12 px right of module | curve 392x268, four readouts, IN/OUT ladders, output knob. CURVE button hides it (module alone) |
-| AS Channel | 868x544 | header 0-38 (chain display, IN); A 0-140 input/filters/order; B 140-500 EQ (curve 342x76, rows HF, HMF, LMF, LF at 98 px); C 500-780 comp (38-282), gate (282-536); D 780-868 meters, output |
+| AS Channel | 868x544 | header 0-38 (chain display, IN); A 0-140 input, HP, HP Q, LP, LP Q, feed, order; B 140-500 EQ (curve 342x76, rows HF, HMF, LMF, LF at 98 px); C 500-780 comp (38-282), gate (282-536); D 780-868 meters, output |
 
 Knobs: 46-50 px (main), 40 px (secondary), 32-34 px (Q, HPF). Concentric
 knob: outer ring 80 px = stepped frequency, inner 46 px = gain; the ring (17 px)
@@ -33,13 +33,20 @@ segments, 2 px gap.
 | Control | param id | Range / steps | Default | Unit | Taper | px | Token |
 |---|---|---|---|---|---|---|---|
 | Drive (input, transformer) | `drive` | -20 to +10 | 0 | dB | linear | 48 | cap-drive |
-| High gain (shelf fixed 12 kHz) | `high_gain` | -16 to +16 | 0 | dB | linear | 46 | cap-grey |
+| High frequency | `high_freq` | 8000, 10000, 12000, 16000 | 12000 | Hz | stepped | 80 ring | ring |
+| High Q | `high_q` | 0.5 to 2.5 | 0.71 | Q | log | 32 | cap-grey |
+| High bell | `high_bell` | shelf/bell | shelf | - | stepped | 44x26 | btn |
+| High gain | `high_gain` | -16 to +16 | 0 | dB | linear | 46 | cap-grey |
 | Mid frequency | `mid_freq` | OFF, 360, 700, 1600, 3200, 4800, 7200 | OFF | Hz | stepped | 80 ring | ring |
 | Mid gain | `mid_gain` | -18 to +18 (U) | 0 | dB | linear | 46 | cap-grey |
+| Mid Q | `mid_q` | 0.5 to 2.5 | 0.9 (U: match the unit's fixed width) | Q | log | 32 | cap-grey |
+| Low Q | `low_q` | 0.5 to 2.5 | 0.71 | Q | log | 32 | cap-grey |
+| Low bell | `low_bell` | shelf/bell | shelf | - | stepped | 44x26 | btn |
 | Low frequency | `low_freq` | OFF, 35, 60, 110, 220 | OFF | Hz | stepped | 80 ring | ring |
 | Low gain | `low_gain` | -16 to +16 | 0 | dB | linear | 46 | cap-grey |
 | High pass, 18 dB/oct | `hpf_freq` | OFF, 50, 80, 160, 300 | OFF | Hz | stepped | 34 | cap-hpf |
-| EQ in | `eq_in` | off/on | on | - | stepped | 38x26 | btn, led-amber |
+| High pass Q | `hpf_q` | 0.5 to 2.5 | 1.0 (flat Butterworth 18 dB/oct) | Q | log | 28 | cap-hpf |
+| EQ in | `eq_in` | off/on | on | - | stepped | 40x26 | btn, led-amber |
 | Phase | `phase` | off/on | off | - | stepped | 38x26 | btn, led-amber |
 | IN (unit) | `bypass` (insert bypass) | off/on | in | - | stepped | 38x26 | btn, led-red |
 | Output | `output` | -18 to +18 | 0 | dB | linear | 40 | cap-grey |
@@ -49,8 +56,10 @@ segments, 2 px gap.
 |---|---|---|---|---|---|---|---|
 | Input trim | `input` | -20 to +20 (U) | 0 | dB | linear | 50 | cap-white |
 | Phase | `phase` | off/on | off | - | stepped | 48x24 | btn |
-| High pass | `hpf_freq` | off, 20 to 500 | off | Hz | log | 48 | cap-filter |
-| Low pass | `lpf_freq` | 3000 to 16000, off | off | Hz | log | 48 | cap-filter |
+| High pass, 12 dB/oct | `hpf_freq` | off, 20 to 500 | off | Hz | log | 40 | cap-filter |
+| High pass Q | `hpf_q` | 0.5 to 3 | 0.71 (flat) | Q | log | 28 | cap-filter |
+| Low pass, 12 dB/oct | `lpf_freq` | 3000 to 16000, off | off | Hz | log | 40 | cap-filter |
+| Low pass Q | `lpf_q` | 0.5 to 3 | 0.71 (flat) | Q | log | 28 | cap-filter |
 | Filters feed | `filter_pos` | PATH, EQ, KEY (before EQ / in EQ / dynamics side-chain) | PATH | - | stepped | 34x24 each | btn |
 | Order | `order` | DYN>EQ, EQ>DYN | DYN>EQ | - | stepped | 51x24 each | btn |
 | EQ type | `eq_type` | A: +/-15 dB, Q 0.5-2.5; B: +/-18 dB, Q 0.5-4 (pairing is ours) | A | - | stepped | 48x20 each | btn |
@@ -61,7 +70,8 @@ segments, 2 px gap.
 | LMF frequency | `lmf_freq` | 200 to 2500 | 600 | Hz | log | 44 | cap-lmf |
 | LF frequency | `lf_freq` | 30 to 450 | 100 | Hz | log | 44 | cap-lf |
 | HMF / LMF Q | `hmf_q` `lmf_q` | per eq_type | 1.0 | Q | log | 34 | cap-hmf/lmf |
-| HF / LF bell | `hf_bell` `lf_bell` | shelf/bell | shelf | - | stepped | 48x24 | btn |
+| HF / LF Q | `hf_q` `lf_q` | per eq_type | 0.71 | Q | log | 34 | cap-hf/lf |
+| HF / LF bell | `hf_bell` `lf_bell` | shelf/bell | shelf | - | stepped | 40x24 | btn |
 | Comp in | `comp_in` | off/on | off | - | stepped | 34x22 | btn |
 | Ratio | `comp_ratio` | 1 to 100 (100 shown as inf, a limiter) | 2 | :1 | log | 46 | cap-white |
 | Threshold (printed reversed) | `comp_threshold` | -40 to 0 (U) | 0 | dBFS | linear | 46 | cap-white |
@@ -87,6 +97,20 @@ segments, 2 px gap.
 Meters: AS Channel `gain_reduction` (comp, 0-20 dB, 20 LEDs, falls from top),
 `gate_gr` (0-40 dB), input and output level. Console EQ: input, output.
 Curve: `response` for both (band markers drawn by the editor).
+
+### What Q does (owner, 2026-12-27; beyond the original hardware)
+Printed reversed (clockwise is wider) on the EQ bands; printed low to high on
+the Channel HP/LP.
+
+| Filter | Q means | Default sound |
+|---|---|---|
+| Bell (mids; high/low with BELL on) | width: low Q wide, high Q narrow; gain at the centre unchanged | classic width |
+| Shelf (high/low, BELL off) | shelf resonance (second-order shelf): above 0.71 a bump toward the corner on the boosted side and a dip on the other; below 0.71 a gentler slope. The frequency stays the half-gain point | 0.71: plain shelf, no bump |
+| HP / LP | height of the bump at the corner; 0.71 (18 dB/oct: 1.0 on the second-order section, plus one first-order) is flat, lower is softer | flat |
+
+A band at 0 dB is flat whatever its Q; a filter at OFF ignores Q. The curve
+windows, full and compact, are computed from the same coefficients as the audio
+(`response` curve), so every Q change redraws them; readouts show Q.
 
 ## 5. Colour tokens
 | Token | classic | modern |
@@ -160,7 +184,8 @@ ui-engineer:
 
 dsp-engineer:
 1. Two processors reusing eq, compressor, gate and transformer stages; ids and
-   ranges above; confirm every (U), the eq_type pairing and the ratio top.
+   ranges above, every Q with the meaning in section 4 (20 ms smoothing, no
+   zipper on a Q sweep; `response` includes Q); confirm every (U), the eq_type pairing and the ratio top.
 2. New `gate_gr` meter; stepped frequency params as `Unit::Choice`; 20 ms
    smoothing, click-free switching of order, filters feed and sections.
 3. CPU class per ADR-0011 3.5 (Console EQ transformer oversampled: eco mode if
