@@ -1,0 +1,22 @@
+{
+  "processor": "org.sonora.filter",
+  "class": "B",
+  "note": "ADR-0415. Bars set from the design, none measured yet: the first bench run confirms them or changes the design, never loosens them silently. Small-signal magnitude against the analytic ladder response within response_db wherever that response is above response_floor_db, and the phase within phase_deg once the reported latency is removed (the wet path's latency check: a low-pass has group delay, so cross-correlation is run on the dry path, mix 0). Self-oscillation at resonance 100 from silence: frequency within osc_freq_ratio of the cutoff, level inside [osc_min_dbfs, osc_max_dbfs]; under it (resonance 80) an impulse dies away. Stability: full-scale and +24 dBFS noise with resonance and drive at maximum and the cutoff jumping stays under max_abs. Aliasing of a 5 kHz tone, drive 12 dB at -18 dBFS, standard (4x). CPU unmeasured.",
+  "response_db": 0.2,
+  "response_floor_db": -40.0,
+  "phase_deg": 2.0,
+  "osc_freq_ratio": 0.01,
+  "osc_min_dbfs": -30.0,
+  "osc_max_dbfs": -3.0,
+  "decay_dbfs": -100.0,
+  "envelope_open_db": 3.0,
+  "envelope_shut_db": -30.0,
+  "max_abs": 8.0,
+  "aliasing_dbc": -80.0,
+  "denormal_ratio": 1.2,
+  "zipper_tone_dbfs": -40.0,
+  "zipper_dbfs": -60.0,
+  "zipper": ["cutoff", "resonance", "env_amount", "env_sens", "drive", "mix", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {"p999_us": 60.0, "max_us": 150.0}
+}
