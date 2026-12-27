@@ -8,6 +8,8 @@
 
 #include "pitch_copy.h"
 #include "sonora/model/operations.h"
+#include "sonora/pitch/time_map.h"
+#include "sonora/pitch/time_warp.h"
 #include "sonora/pitch/tune_sidecar.h"
 #include "sonora/session.h"
 #include "sonora/session_files/session_folder.h"
@@ -129,14 +131,28 @@ std::vector<float> mono_of(const pitch::Planar& in) {
     return mono;
 }
 
-// Analyses the mono mix and renders every channel; false with `why`.
+// The region inside the copy's window: its handles never move in time.
+struct Held {
+    std::uint64_t from = 0;
+    std::uint64_t to = 0;
+};
+
+// Analyses the mono mix and renders every channel, in pitch and then in time;
+// false with `why`.
 bool render_window(const pitch::Planar& input, uint32_t rate, const api::TuneSpec& spec,
-                   TuneServices& sv, pitch::Planar& output, std::string& why) {
+                   const Held& held, TuneServices& sv, pitch::Planar& output, std::string& why) {
+    pitch::TimeMap times;
+    if (!pitch::time_map(spec, rate, input[0].size(), held.from, held.to, times, why)) return false;
     pitch::VoiceAnalysis analysis;
     if (!sv.planner.analyse(mono_of(input), rate, analysis, why)) return false;
     pitch::RenderCurves curves;
     if (!sv.planner.curves(analysis, spec, input[0].size(), curves, why)) return false;
     if (!sv.shifter.render(input, rate, analysis.marks, curves, output, why)) return false;
+    if (!times.identity()) {
+        pitch::Planar timed;
+        if (!pitch::warp_time(output, rate, times, timed, why)) return false;
+        output = std::move(timed);
+    }
     bool same = output.size() == input.size();
     for (std::size_t c = 0; same && c < output.size(); ++c) same = output[c].size() == input[0].size();
     if (!same) {
@@ -286,7 +302,10 @@ bool render_tune(model::Document& document, const Session& session, const std::s
         n.start += lead;
         n.end += lead;
     }
-    if (!render_window(input, now.settings.sample_rate, spec, sv, output, why)) return abandon(why);
+    const Held held{lead, lead + static_cast<std::uint64_t>(region.length)};
+    if (!render_window(input, now.settings.sample_rate, spec, held, sv, output, why)) {
+        return abandon(why);
+    }
     input.clear();
     if (!pitch_copy::write_window(writer, output, format == WavWriter::Format::Int24)) {
         return abandon("cannot write " + file + ": " + writer.failure());

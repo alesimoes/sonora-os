@@ -70,6 +70,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityConsolidateBatch);
     // common/pitch has no optional dependency, so the tune verb is always in (ADR-0360).
     hello.capabilities.push_back(api::kCapabilityPitchTune);
+    hello.capabilities.push_back(api::kCapabilityPitchTime);
     if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
     if (opts_.devices != nullptr && opts_.devices->chooses_output())

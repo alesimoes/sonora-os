@@ -29,6 +29,11 @@ add_library(sonora_pitch STATIC
   src/target_contour.cpp
   src/psola_render.cpp
   src/fake_contour_shifter.cpp
+  # Notes moved in time, and the editor's audition (ADR-0398).
+  src/time_map.cpp
+  src/time_warp.cpp
+  src/onsets.cpp
+  src/phrase_render.cpp
   src/tune_sidecar.cpp)
 target_include_directories(sonora_pitch PUBLIC include
   "${CMAKE_SOURCE_DIR}/contracts/api/include")
@@ -38,7 +43,8 @@ target_link_libraries(sonora_pitch PUBLIC sonora_json)
 target_compile_features(sonora_pitch PUBLIC cxx_std_17)
 
 foreach(_t tracker pyin segment plan shifter contour_fake tune_sidecar
-           marks notes key target_contour psola)
+           marks notes key target_contour psola
+           time_map time_warp onsets phrase_render)
   add_executable(pitch_${_t}_test tests/test_${_t}.cpp)
   target_link_libraries(pitch_${_t}_test PRIVATE sonora_pitch)
   add_test(NAME pitch_${_t} COMMAND pitch_${_t}_test)

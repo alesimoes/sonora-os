@@ -73,25 +73,75 @@ static void test_round_trip_short_and_full() {
     CHECK(back.notes[1].gain_db == -6.0);
 }
 
-static void test_largest_list_round_trips() {
+// A whole vocal corrected at once: as many plain corrections as the limit
+// allows five minutes at 48 kHz to hold.
+static void test_a_whole_vocal_round_trips() {
     TuneSpec spec;
-    const uint64_t big = uint64_t{1} << 47;
-    for (std::size_t i = 0; i < kMaxTuneNotes; ++i) spec.notes.push_back(widest(big + i));
+    for (std::size_t i = 0; i < 1200; ++i) {
+        TuneNote n;
+        n.start = 12000 * i;
+        n.end = n.start + 9600;
+        n.target_cents = -1200;
+        spec.notes.push_back(n);
+    }
     std::string why;
     CHECK(validate_tune_spec(spec, why));
     const std::string text = format_tune_param(spec);
     CHECK(text.size() <= kMaxTuneParamChars);
     TuneSpec back;
     CHECK(parse_tune_param(text, back, why));
-    CHECK(back.notes.size() == kMaxTuneNotes);
+    CHECK(back.notes.size() == spec.notes.size());
     CHECK(format_tune_param(back) == text);
+}
 
+static void test_too_long_a_list_is_refused() {
+    TuneSpec spec;
+    const uint64_t big = uint64_t{1} << 47;
+    for (std::size_t i = 0; i < kMaxTuneNotes; ++i) spec.notes.push_back(widest(big + i));
+    std::string why;
+    CHECK(validate_tune_spec(spec, why));
+    TuneSpec untouched;
+    // Every field at its widest: the characters run out before the notes.
+    CHECK(!parse_tune_param(format_tune_param(spec), untouched, why));
+    CHECK(why.find("apply a shorter selection") != std::string::npos);
     spec.notes.push_back(widest(big + kMaxTuneNotes));
     CHECK(!validate_tune_spec(spec, why));
     CHECK(why.find("apply a shorter selection") != std::string::npos);
-    TuneSpec untouched;
-    CHECK(!parse_tune_param(format_tune_param(spec), untouched, why));
     CHECK(untouched.notes.empty());
+}
+
+// ADR-0398: a note heard elsewhere than it was sung.
+static void test_moved_notes() {
+    const std::string text =
+        "n=1000:2000:0:0:100:100:0;"
+        "n=3000:4000:0:0:100:100:0:0:0:0:0:0:0:-200:100;"
+        "n=4000:5000:0:0:100:100:0:0:0:0:0:0:0:100:0";
+    TuneSpec spec;
+    std::string why;
+    CHECK(parse_tune_param(text, spec, why));
+    CHECK(spec.notes.size() == 3 && !tune_moved(spec.notes[0]));
+    CHECK(tune_heard_start(spec.notes[1]) == 2800 && tune_heard_end(spec.notes[1]) == 4100);
+    CHECK(format_tune_param(spec) == text);
+    CHECK(tune_notes_fit(spec, 5000, why));
+
+    const std::string head = "n=1000:2000:0:0:100:100:0;";
+    const std::string plain = ":0:0:100:100:0:0:0:0:0:0:0:";
+    CHECK(refuses(head + "n=2500:3500" + plain + "-500:-500", "onto the note before"));
+    CHECK(refuses(head + "n=2000:3500" + plain + "100:0", "away from the note it touches"));
+    CHECK(refuses("n=100:200" + plain + "-101:0", "before the region"));
+    CHECK(refuses("n=100:200" + plain + "0:301", "stretched past"));
+    CHECK(refuses("n=100:200" + plain + "76:0", "squeezed"));
+    CHECK(refuses("n=100:200" + plain + "0", "needs START"));
+    CHECK(refuses("n=100:200" + plain + "1.5:0", "frame counts"));
+    CHECK(refuses("n=100:200" + plain + "1920001:1920001", "too far"));
+
+    // The region's edges have no audio behind them.
+    TuneSpec edge;
+    CHECK(parse_tune_param("n=0:1000" + plain + "10:0", edge, why));
+    CHECK(!tune_notes_fit(edge, 5000, why) && why.find("edge") != std::string::npos);
+    CHECK(parse_tune_param("n=100:1000" + plain + "0:50", edge, why));
+    CHECK(tune_notes_fit(edge, 1050, why) && !tune_notes_fit(edge, 1049, why));
+    CHECK(!tune_notes_fit(edge, 1000, why));
 }
 
 static void test_refusals() {
@@ -131,7 +181,9 @@ static void test_notes_fit() {
 
 int main() {
     test_round_trip_short_and_full();
-    test_largest_list_round_trips();
+    test_a_whole_vocal_round_trips();
+    test_too_long_a_list_is_refused();
+    test_moved_notes();
     test_refusals();
     test_notes_fit();
     if (failures != 0) {
