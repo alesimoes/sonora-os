@@ -123,6 +123,56 @@ slot per plan. It takes no lock and allocates nothing.
   mlock (`lock_failures_`) rather than failing engine start-up loudly; making
   it loud is an engine follow-up, not done here (not in this slice's files).
 
+## Amendment 2026-12-27: a changed setting re-creates the chain beside itself
+
+**Why.** 31 parameters of 18 native plug-ins (quality, look-ahead, the EQ's
+mode, crossovers, tape motion...) are read only at activation. Nothing sent a
+Reconfigure, so moving one while the session was open did nothing until it was
+loaded again, and an offline bounce, whose hosts load the document's values,
+did not sound like what was heard (BACKLOG N1, audit of 2026-12-27).
+
+**Decision.** The engine applies one by make-before-break, not by the
+in-place Reconfigure. The wire message, the host's handler and the excuse
+above stay as they are, tested and not sent by `PluginHosting`. In place, the
+host is silent for as long as the plug-ins take to re-activate, and each of
+them then starts on empty delay lines: heard as a dropout. The bridge of
+ADR-0012 (amendment of 2026-11-29), which did not exist when this ADR
+rejected a respawn, keeps the old host playing instead.
+
+1. **Which parameters.** `descriptor.json`'s `params[].reconfigures`, read
+   with the probe's answer. A third-party plug-in has no such flag and is
+   never re-created for a value.
+2. **When.** The document's values are compared with those the running host
+   was activated with. A difference that has stood still for 150 ms is applied
+   (`ReconfigureGate`). A drag commits at its end and a scrolled control
+   settles, so either costs one host. A value put back, or another one, lets
+   a start under way go.
+3. **Not while** a take is open or closing, a bounce or a render runs, a
+   gesture is open in a plug-in's window, a bridge is in flight, or a state
+   read or file load is out for the chain. It settles again after. A
+   real-time bounce and a render in place are refused while a setting waits.
+4. **State.** Every instance of the chain answers a GetState, and the new host
+   loads those states, not the document's older ones, then the document's
+   values, then re-activates (`kLoadReactivate`). If one cannot be read, the
+   chain plays on and the operator gets a held notice; so does a new host that
+   does not start. Neither is tried again until the value changes.
+5. **Warm-up.** The new host is fed beside the old one and not heard for its
+   latency plus 100 ms (`ChannelBinding::warm_frames`), so delay lines are full
+   and detectors settled, then crossfaded into over one block. On the audio
+   thread this is a counter per node; nothing is allocated, locked or waited
+   for. If the old host is lost meanwhile, the crossfade is from the last
+   sample heard. An edit's bridge is unchanged: no warm-up.
+6. **Latency.** The plan that names the new host carries its latency, so PDC is
+   re-planned by that same swap.
+
+**Costs.** During the warm-up the old host's sound sits in the new plan's
+alignment, so a change of latency is heard misaligned by the difference for
+latency + 100 ms (the contract's "misaligned, not silent"). Changes to other
+parameters of the chain in that window reach only the new host. A window a
+plug-in of the chain opened in the host closes and must be opened again.
+Automation of a reconfiguring parameter is still not applied: only the
+document's static value is.
+
 ## Alternatives rejected
 
 - **Excuse by a timer on the audio thread.** A deadline read on the audio

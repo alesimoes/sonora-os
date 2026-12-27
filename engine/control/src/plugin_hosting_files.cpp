@@ -43,6 +43,8 @@ uint32_t PluginHosting::set_file(model::Id insert, const std::string& slot, cons
         return 0;
     }
     file_sets_[m.request] = PendingFileSet{insert, track};
+    // A state read before the file was loaded would lose it.
+    if (const auto c = chains_.find(track); c != chains_.end()) defer_reconfigure(*c->second);
     return m.request;
 }
 

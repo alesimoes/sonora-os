@@ -54,6 +54,9 @@ uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& do
         for (uint32_t i = 0; i < c.running_spec.size(); ++i) {
             const model::Id insert = c.running_spec[i].insert;
             if (only != 0 && insert != only) continue;
+            // A swap would fail this read: the re-creation starts again
+            // once it is answered.
+            defer_reconfigure(c);
             std::string who = "insert " + std::to_string(insert);
             if (t) {
                 for (const model::Insert& in : t->inserts)
@@ -67,33 +70,37 @@ uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& do
                 f.failed.push_back(who + ": its plug-in host is restarting; save again once it runs");
                 continue;
             }
-            if (next_state_request_ == 0) next_state_request_ = 1;
-            const uint32_t request = next_state_request_++;
-            pc::GetState ask;
-            ask.request = request;
-            ask.instance = i;
-            ask.save_dir = f.save_dir;
-            // During a take the hosts copy and hash nothing (ADR-0029 §6): no
-            // bulk I/O competes with the disk thread.
-            ask.flags = no_copy ? pc::kGetStateNoCopy : 0u;
-            PluginStateRequests::Request r;
-            r.flush = id;
-            r.insert = insert;
-            r.track = c.track;
-            r.host = c.running->host();
-            r.where = who;
-            pc::encode(ask, r.frame);
-            // A save that may copy plugin files waits for them (host_control.h)
-            // and goes one host at a time (ADR-0151 §1); each deadline starts
-            // when its host begins on it (plugin_hosting_state.h).
-            r.timeout_ms = pc::state_reply_timeout_ms(ask);
-            r.copies = !ask.save_dir.empty() && !(ask.flags & pc::kGetStateNoCopy);
-            state_requests_.add(request, std::move(r));
+            ask_state(f, c, i, who, no_copy);
         }
     }
     send_due_states(steady_ms());
     finish_flush_if_done(id);
     return id;
+}
+
+void PluginHosting::ask_state(const Flush& f, Chain& c, uint32_t instance, const std::string& who, bool no_copy) {
+    if (next_state_request_ == 0) next_state_request_ = 1;
+    const uint32_t request = next_state_request_++;
+    pc::GetState ask;
+    ask.request = request;
+    ask.instance = instance;
+    ask.save_dir = f.save_dir;
+    // During a take the hosts copy and hash nothing (ADR-0029 §6): no
+    // bulk I/O competes with the disk thread.
+    ask.flags = no_copy ? pc::kGetStateNoCopy : 0u;
+    PluginStateRequests::Request r;
+    r.flush = f.id;
+    r.insert = c.running_spec[instance].insert;
+    r.track = c.track;
+    r.host = c.running->host();
+    r.where = who;
+    pc::encode(ask, r.frame);
+    // A save that may copy plugin files waits for them (host_control.h)
+    // and goes one host at a time (ADR-0151 §1); each deadline starts
+    // when its host begins on it (plugin_hosting_state.h).
+    r.timeout_ms = pc::state_reply_timeout_ms(ask);
+    r.copies = !ask.save_dir.empty() && !(ask.flags & pc::kGetStateNoCopy);
+    state_requests_.add(request, std::move(r));
 }
 
 void PluginHosting::send_due_states(uint64_t now_ms) {
@@ -188,8 +195,19 @@ void PluginHosting::finish_flush_if_done(uint64_t flush) {
     if (state_requests_.flush_pending(flush)) return;
     const auto it = flushes_.find(flush);
     if (it == flushes_.end()) return;
-    flushes_done_.push_back(std::move(it->second));
+    Flush done = std::move(it->second);
     flushes_.erase(it);
+    if (!done.for_reconfigure) {
+        flushes_done_.push_back(std::move(done));
+        return;
+    }
+    // Nobody waits for one whose chain gave it up (drop_capture).
+    for (auto& [track, c] : chains_) {
+        if (c->capture != flush) continue;
+        c->capture = 0;
+        c->captured = std::move(done);
+        return;
+    }
 }
 
 std::vector<PluginHosting::Flush> PluginHosting::take_flushes() {

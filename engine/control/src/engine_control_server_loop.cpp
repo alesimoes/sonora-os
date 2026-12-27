@@ -293,6 +293,7 @@ void EngineControlServer::tick() {
     // polled every turn (probes, hosts, retiring by epoch). Never waits.
     start_hosting();
     if (hosting_) {
+        hosting_->hold_reconfigure(takes_in_flight() || render_ != nullptr || bounce_job_.active());
         PluginHosting::PollResult r =
             hosting_->poll(steady_ms_now(), document_->current(), playback_->oldest_live_epoch());
         // A value moved in a plug-in's own window is in no plan

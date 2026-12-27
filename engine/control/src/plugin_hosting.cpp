@@ -229,6 +229,8 @@ void PluginHosting::abandon_pending(Chain& c) {
     c.pending_doc.clear();
     c.pending_seeded.clear();
     c.pending_state_lost.clear();
+    c.pending_prepared.clear();
+    c.reconfiguring = false;
 }
 
 bool PluginHosting::bridging() const {
@@ -284,6 +286,7 @@ void PluginHosting::release_prev(Chain& c) {
     c.prev_named = false;
     c.prev_blocks = 0;
     c.prev_ms = 0;
+    c.prev_warm_frames = 0;
     for (Retiring& r : retiring_)
         if (r.prev_of == c.track) r.prev_of = 0;
 }
@@ -311,6 +314,10 @@ void PluginHosting::drop_chain(Chain& c, bool play_out) {
     c.running_doc.clear();
     c.posted.clear();
     c.retry.clear();
+    c.live.clear();
+    c.prepared.clear();
+    c.gate.reset();
+    drop_capture(c);
     c.solo = 0;
     c.solo_posted.clear();
     c.open_touches.clear();
@@ -397,6 +404,8 @@ bool PluginHosting::chain_ready(model::Id track) const {
         c.running->down()) {
         return false;
     }
+    // It plays a setting the document no longer has.
+    if (reconfigure_waiting(c, shown_)) return false;
     const plugin_client::InsertChainRef ref = c.running->node();
     if (ref.channel_slot == plugin_client::kNoSlot) return false;
     for (const Member& m : c.running_spec) {

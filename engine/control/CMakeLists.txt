@@ -65,6 +65,8 @@ add_library(sonora_control STATIC
   src/plugin_hosting_faults.cpp
   src/plugin_hosting_poll.cpp
   src/plugin_hosting_probes.cpp
+  src/plugin_hosting_reconfigure.cpp
+  src/plugin_reconfigure.cpp
   src/plugin_hosting_show.cpp
   src/plugin_hosting_flush.cpp
   src/plugin_hosting_values.cpp
@@ -811,6 +813,23 @@ if(TARGET sonora-plugin-host)
                      --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2 --scenario ${scenario})
     list(APPEND _ph_tests chain_edit_${scenario})
   endforeach()
+  # A setting a plug-in reads only when activated, changed while it plays
+  # (ADR-0237, amendment of 2026-12-27): heard, bridged, state kept.
+  add_executable(test_plugin_reconfigure_heard tests/test_plugin_reconfigure_heard.cpp)
+  target_link_libraries(test_plugin_reconfigure_heard PRIVATE
+    sonora_control sonora_backend_fake Threads::Threads)
+  add_dependencies(test_plugin_reconfigure_heard sonora-plugin-host sonora_test_lv2)
+  add_test(NAME plugin_reconfigure_heard
+           COMMAND $<TARGET_FILE:test_plugin_reconfigure_heard> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  list(APPEND _ph_tests plugin_reconfigure_heard)
+  add_executable(test_plugin_reconfigure_hosting tests/test_plugin_reconfigure_hosting.cpp)
+  target_link_libraries(test_plugin_reconfigure_hosting PRIVATE sonora_control sonora_backend_fake)
+  add_dependencies(test_plugin_reconfigure_hosting sonora-plugin-host sonora_test_lv2)
+  add_test(NAME plugin_reconfigure_hosting
+           COMMAND $<TARGET_FILE:test_plugin_reconfigure_hosting> --host $<TARGET_FILE:sonora-plugin-host>
+                   --bundle ${CMAKE_BINARY_DIR}/lv2/sonora-test.lv2)
+  list(APPEND _ph_tests plugin_reconfigure_hosting)
   # The same with a host process killed inside the bridge: the replaced one,
   # the one played out after the last insert left, and the new one.
   add_executable(test_chain_edit_crash tests/test_chain_edit_crash.cpp)
@@ -959,6 +978,12 @@ add_test(NAME guitar_layer_apply COMMAND test_guitar_layer_apply)
 add_executable(test_plugin_hosting_state_wait tests/test_plugin_hosting_state_wait.cpp)
 target_link_libraries(test_plugin_hosting_state_wait PRIVATE sonora_control)
 add_test(NAME plugin_hosting_state_wait COMMAND test_plugin_hosting_state_wait)
+
+# When a reconfiguring value is applied, and which parameters are ones: a
+# fake clock and descriptor text, no host.
+add_executable(test_plugin_reconfigure tests/test_plugin_reconfigure.cpp)
+target_link_libraries(test_plugin_reconfigure PRIVATE sonora_control)
+add_test(NAME plugin_reconfigure COMMAND test_plugin_reconfigure)
 
 # The hosts' touch counters into the state block (ADR-0012 checklist 5,
 # state layout 9): a fake count source, the real publisher, no host.

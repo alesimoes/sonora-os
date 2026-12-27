@@ -230,7 +230,7 @@ the button is hidden.
 | Low limit | `low` | 30..16000 | 30 | Hz | Log | handle hit 24 x 96 | `faceText`, `Theme.accent` focused |
 | High limit | `high` | 30..16000 | 16000 | Hz | Log | handle hit 24 x 96 | same |
 | Stereo | `stereo` | 0 Linked, 1 M/S | 0 | choice | Stepped | segments 2 x 72 x 24 | on `faceArc` |
-| Quality | `quality` | 0 Live, 1 High | 0 | choice | Stepped, reconfigures (applies at stop) | segments 2 x 72 x 24 | on `faceArc` |
+| Quality | `quality` | 0 Live, 1 High | 0 | choice | Stepped, reconfigures (applies within a second or so while playing, after a take) | segments 2 x 72 x 24 | on `faceArc` |
 | A/B | bypass (index 0) | off / on | off | switch | Stepped | 56 x 24 | `faceBypass` |
 | Level match | `match` | off, on | off | switch | Stepped | 56 x 24 | `faceBypass` |
 | Target source | `target` | 0 Neutral, 1 Warm, 2 Open, 3 File (v1; the other sources are later) | Neutral | choice | Stepped | segments 4 x 24 | on `faceArc` |

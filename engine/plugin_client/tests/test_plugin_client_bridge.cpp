@@ -233,10 +233,88 @@ void a_tail_with_no_host_block_fades_from_the_last_sample() {
         CHECK(rig.client.node_status(ref.node_state).silent_blocks == silent);
     }
 }
+// ADR-0237, amendment of 2026-12-27: a re-created host is fed but not heard
+// until its warm_frames have come back, then crossfaded into.
+InsertChainRef bind_warm(Rig& rig, ScriptedHost& host, uint32_t warm_frames, const plugin::ParamMap& map,
+                         const InsertChainRef& old_ref) {
+    InsertChainRef r;
+    r.channel_slot = rig.client.acquire_slot();
+    rig.client.reset_store(1, map, nullptr, nullptr);
+    rig.client.reset_node(1);
+    ChannelBinding b = host.binding();
+    b.warm_frames = warm_frames;
+    r.channel_generation = rig.client.assign(r.channel_slot, b);
+    r.param_store = 1;
+    r.node_state = 1;
+    r.channels = 1;
+    r.prev_slot = old_ref.channel_slot;
+    r.prev_generation = old_ref.channel_generation;
+    return r;
+}
+
+void a_warming_host_is_not_heard_until_it_has_settled() {
+    Rig rig;
+    ScriptedHost old_host(1, {0}), new_host(1, {0});
+    const plugin::ParamMap map = map_of({0});
+    const InsertChainRef old_ref = rig.bind(old_host, 0, 0, 1, map);
+    Mono m;
+    m.constant(0.25f);
+    for (int i = 0; i < 3; ++i) {
+        rig.step(old_ref, m);
+        old_host.complete();
+    }
+    // Two blocks and a part of one: three are dropped.
+    const InsertChainRef new_ref = bind_warm(rig, new_host, 2 * kBlock + 1, map, old_ref);
+    for (int k = 0; k < 4; ++k) {
+        CHECK(rig.step(new_ref, m) == Outcome::Collected);
+        for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.25f);
+        old_host.complete();
+        new_host.complete(k < 3 ? 0.f : 0.5f);
+    }
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) {
+        const float t = float(i + 1) / float(kBlock);
+        CHECK(std::fabs(m.out[i] - (0.25f * (1.f - t) + 0.125f * t)) < 1e-6f);
+    }
+    const uint64_t old_blocks = old_host.h->submitted_block.load();
+    new_host.complete(0.5f);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.125f);
+    CHECK(old_host.h->submitted_block.load() == old_blocks);
+    CHECK(rig.client.node_status(new_ref.node_state).silent_blocks == 0);
+    CHECK(rig.client.slot_status(new_ref.channel_slot).misses == 0);
+}
+
+void an_old_host_lost_while_the_new_one_warms_does_not_click() {
+    Rig rig;
+    ScriptedHost old_host(1, {0}), new_host(1, {0});
+    const plugin::ParamMap map = map_of({0});
+    const InsertChainRef old_ref = rig.bind(old_host, 0, 0, 1, map);
+    Mono m;
+    m.constant(0.25f);
+    for (int i = 0; i < 3; ++i) {
+        rig.step(old_ref, m);
+        old_host.complete();
+    }
+    const InsertChainRef new_ref = bind_warm(rig, new_host, 100 * kBlock, map, old_ref);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    // The old host never answers again.
+    new_host.complete(0.5f);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) {
+        const float t = float(i + 1) / float(kBlock);
+        CHECK(std::fabs(m.out[i] - (0.25f * (1.f - t) + 0.125f * t)) < 1e-6f);
+    }
+    new_host.complete(0.5f);
+    CHECK(rig.step(new_ref, m) == Outcome::Collected);
+    for (uint32_t i = 0; i < kBlock; ++i) CHECK(m.out[i] == 0.125f);
+}
 
 }  // namespace
 
 void bridge_tests() {
+    a_warming_host_is_not_heard_until_it_has_settled();
+    an_old_host_lost_while_the_new_one_warms_does_not_click();
     an_edit_swap_bridges_from_the_old_channel_to_the_new();
     a_bridge_waits_for_the_new_host_and_never_reads_a_retired_slot();
     a_host_that_dies_in_a_bridge_stalls_nothing();

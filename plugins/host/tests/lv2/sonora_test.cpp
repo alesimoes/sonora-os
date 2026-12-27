@@ -17,6 +17,10 @@
 //   urn:sonora:test#lookahead  mono, 100 frames of reported latency and a
 //                          `gain` in dB, with no bypass port: what the host
 //                          bypasses with its own delay line (ADR-0012 §5.1)
+//   urn:sonora:test#latched  mono, its `latched` read only in activate(), as
+//                          a native plugin's quality is: off, the input;
+//                          on, the input at half level, 100 frames late and
+//                          reported so. descriptor.json flags it
 //   urn:sonora:test#key    mono, with a key input: outputs its key, then
 //                          scribbles over the key's `n` samples
 //   urn:sonora:test#keyliar  the same, and writes 64 samples past its key
@@ -84,7 +88,8 @@
 
 namespace {
 
-enum Kind { kCrash, kSleep, kLiar, kNan, kLookahead, kKey, kKeyLiar, kState, kWorker, kFiles, kSpread, kPair };
+enum Kind { kCrash, kSleep, kLiar, kNan, kLookahead, kKey, kKeyLiar, kState, kWorker, kFiles, kSpread, kPair,
+            kLatched };
 
 constexpr const char* kBlocksUri = "urn:sonora:test#blocks";
 constexpr const char* kLoadedUri = "urn:sonora:test#loaded";
@@ -98,6 +103,7 @@ struct Plugin {
     bool rtsan_checks_sleep = false;
     long crash_delay_ms = 0;
     const float* control = nullptr;
+    bool latched = false;  // the latched plugin's, set by activate()
     const float* in[2] = {nullptr, nullptr};
     float* out[2] = {nullptr, nullptr};
     float* latency = nullptr;
@@ -482,6 +488,11 @@ void connect(LV2_Handle h, uint32_t port, void* data) {
     else if (port == 3) p->latency = static_cast<float*>(data);
 }
 
+void latch(LV2_Handle h) {
+    auto* p = static_cast<Plugin*>(h);
+    p->latched = p->control && *p->control > 0.5f;
+}
+
 void run(LV2_Handle h, uint32_t n) {
     auto* p = static_cast<Plugin*>(h);
     switch (p->kind) {
@@ -585,6 +596,15 @@ void run(LV2_Handle h, uint32_t n) {
         if (p->kind == kKeyLiar)
             for (uint32_t i = n; i < n + 64; ++i) p->key[i] = 7.0f;
         break;
+    case kLatched:
+        for (uint32_t i = 0; i < n; ++i) {
+            const float x = p->in[0][i];
+            p->ring[p->write & (kLookaheadRing - 1)] = x;
+            p->out[0][i] = p->latched ? 0.5f * p->ring[(p->write - kLookaheadFrames) & (kLookaheadRing - 1)] : x;
+            ++p->write;
+        }
+        if (p->latency) *p->latency = p->latched ? float(kLookaheadFrames) : 0.f;
+        break;
     case kPair:
         std::memcpy(p->out[0], p->in[0], n * sizeof(float));
         std::memcpy(p->out[1], p->in[1], n * sizeof(float));
@@ -621,6 +641,7 @@ const LV2_Descriptor kDescriptors[] = {
     {"urn:sonora:test#files", instantiate<kFiles>, connect, nullptr, run, nullptr, cleanup, files_extension_data},
     {"urn:sonora:test#spread", instantiate<kSpread>, connect, nullptr, run, nullptr, cleanup, nullptr},
     {"urn:sonora:test#pair", instantiate<kPair>, connect, nullptr, run, nullptr, cleanup, nullptr},
+    {"urn:sonora:test#latched", instantiate<kLatched>, connect, latch, run, nullptr, cleanup, nullptr},
 };
 
 }  // namespace

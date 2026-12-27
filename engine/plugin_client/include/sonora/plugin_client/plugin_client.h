@@ -134,6 +134,10 @@ struct ChannelBinding {
     plugin::Layout layout;   // the engine's own, from its configuration
     plugin::ParamMap map;    // from the scan's dense counts
     uint32_t latency_frames = 0;  // checked_latency after Ready, for the plan builder (PDC)
+    // Frames this host runs unheard, fed beside the channel it replaces,
+    // before a bridge crossfades into it (ADR-0237, amendment of
+    // 2026-12-27); 0: into its first block. Read only while bridging.
+    uint32_t warm_frames = 0;
 };
 
 // Counters of one slot, for the control thread. Each is monotonic for the

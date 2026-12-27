@@ -263,6 +263,9 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
     // what is played is decided with the new channel's below.
     if (switched && ref.prev_slot != kNoSlot && ref.prev_slot != ref.channel_slot) {
         node.bridge_left = kBridgeBlocks;
+        node.warm_left = s.warm_frames;
+    } else if (switched) {
+        node.warm_left = 0;
     }
     Slot* old = nullptr;
     bool old_idle = false;
@@ -300,11 +303,31 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
             bad += plugin::collect_output(out[c], plugin::output_plane(s.region, s.layout, c), frames);
         got = bad == 0;
     }
+    // A re-created host starts on empty delay lines and unsettled detectors:
+    // its first blocks are collected and dropped while the old one is heard
+    // (ADR-0237, amendment of 2026-12-27). An old one lost meanwhile ends
+    // the wait, from the last sample heard, never from a hard splice.
+    const bool warming = got && old_have && node.warm_left != 0;
+    if (got && !old_have && node.warm_left != 0 && node.playing) {
+        for (uint32_t c = 0; c < oc; ++c) {
+            float* held = bridge_scratch_.data() + std::size_t(c) * config_.block_frames;
+            for (uint32_t i = 0; i < frames; ++i) held[i] = node.last[c];
+        }
+        old_have = true;
+    }
+    if (warming) {
+        node.warm_left -= frames < node.warm_left ? frames : node.warm_left;
+        node.bridge_left = kBridgeBlocks;
+        s.collected.bump();
+        s.streak_count = 0;
+        s.streak.store(0, std::memory_order_relaxed);
+    }
     Outcome outcome = Outcome::Collected;
-    if (got) {
+    if (got && !warming) {
         if (old_have) bridge_over(out, bridge_scratch_.data(), oc, frames, config_.block_frames);
         else if (!node.playing) ramp_in(node, out, oc, frames);
         node.bridge_left = 0;
+        node.warm_left = 0;
         node.playing = true;
         node.last_planes = oc;
         for (uint32_t c = 0; c < oc; ++c) node.last[c] = out[c][frames - 1];
@@ -312,8 +335,8 @@ Outcome PluginClient::process_chain(const InsertChainRef& ref, const float* cons
         s.streak_count = 0;
         s.streak.store(0, std::memory_order_relaxed);
     } else if (old_have) {
-        // The new channel has no block yet: the one it replaces is heard,
-        // and neither host is charged a miss for it.
+        // The new channel has no block yet, or is still warming: the one it
+        // replaces is heard, and neither host is charged a miss for it.
         if (bad) {
             s.nonfinite_samples.bump(bad);
             s.nonfinite_blocks.bump();

@@ -36,7 +36,8 @@
 
 namespace sonora {
 
-void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want) {
+void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want,
+                                  const std::map<model::Id, std::string>* live_states) {
     const model::TrackEdit* track = nullptr;
     for (const auto& t : strips(doc))
         if (t->id == c.track) track = t.get();
@@ -44,12 +45,14 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
     std::vector<Member> spec_members;
     std::map<model::Id, model::InsertMix> seeded;
     std::map<model::Id, Chain::LostState> lost;
+    std::map<model::Id, std::vector<PreparedValue>> prepared;
     plugin_client::ChainSpec spec;
     spec.channels = track->channels;
     // The folder the saved states' files resolve under (ADR-0029 §6).
     spec.session_dir = session_dir();
     // The saved look-ahead, phase mode or quality takes effect (render_hosting.cpp).
     spec.load_flags = pc::kLoadReactivate;
+    if (live_states) spec.settle_frames = reconfigure_settle_frames(config_.sample_rate);
     std::vector<const model::Insert*> active;
     for (const model::Insert& in : track->inserts)
         if (in.active && !c.missing.count(in.id) && !c.refused.count(in.id)) active.push_back(&in);
@@ -73,10 +76,17 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
                 if (k != p->keys.end()) values[std::size_t(k - p->keys.begin())] = v.value;
             }
         }
+        std::vector<PreparedValue>& read_at_start = prepared[in->id];
+        for (const uint32_t k : p->reconfigures) read_at_start.push_back({p->keys[k], p->defaults[k], values[k]});
         spec.values.insert(spec.values.end(), values.begin(), values.end());
         spec.bypass.push_back(m && m->bypass ? 1.f : 0.f);
         std::string state;
-        if (m && m->state) {
+        if (live_states) {
+            // The running instance's own, newer than the document's. A saved
+            // state it runs without is still not restored.
+            if (const auto s = live_states->find(in->id); s != live_states->end()) state = s->second;
+            if (const auto l = c.state_lost.find(in->id); l != c.state_lost.end()) lost[in->id] = l->second;
+        } else if (m && m->state) {
             // The last state saved (§6.1), restored in Load; a file that is
             // gone or does not match loads the plugin with defaults plus its
             // params, as at open. Sized first: a file past one state's cap
@@ -118,6 +128,7 @@ void PluginHosting::start_pending(Chain& c, const model::Snapshot& doc, const st
     abandon_pending(c);
     if (spec_members.empty()) return;
     c.pending_state_lost = std::move(lost);
+    c.pending_prepared = std::move(prepared);
     c.pstore = take_store();
     c.pnode = take_node();
     if (c.pstore == kNone || c.pnode == kNone) {
@@ -216,8 +227,10 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
             // #104). Answers dropped meanwhile are asked again, for its next
             // start; a start the document no longer wants is abandoned
             // (change H).
+            // The same chain re-created for a setting is still wanted:
+            // follow_reconfigure() judges it against the new values.
             for (const Member& m : c.running_doc) probe_for(m.plugin, t.channels);
-            abandon_pending(c);
+            if (!c.reconfiguring) abandon_pending(c);
             c.start_failed.clear();
             c.failed_spec.clear();
             continue;
@@ -242,7 +255,7 @@ void PluginHosting::show(const model::Snapshot& doc, bool opened) {
         if (running_matches) {
             // An edit undone before its new host was Ready: that start is
             // abandoned, the old binding never stopped (change H).
-            abandon_pending(c);
+            if (!c.reconfiguring) abandon_pending(c);
             c.start_failed.clear();
             c.failed_spec.clear();
             continue;

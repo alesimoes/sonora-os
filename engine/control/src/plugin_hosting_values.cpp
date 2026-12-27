@@ -124,7 +124,9 @@ void PluginHosting::post_values(Chain& c, const model::Snapshot& doc, bool force
         for (const model::ParamValue& v : now.params) {
             const auto old = std::find_if(was.params.begin(), was.params.end(),
                                           [&](const model::ParamValue& p) { return p.key == v.key; });
-            if (!force && old != was.params.end() && old->value == v.value) continue;
+            const bool moved = old == was.params.end() || old->value != v.value;
+            if (moved) c.live.erase({id, v.key});
+            if (!force && !moved) continue;
             const auto& keys = l.instances[i].params;
             const auto d = std::find_if(keys.begin(), keys.end(), [&](const pc::ParamDesc& p) { return p.key == v.key; });
             if (d == keys.end()) continue;
@@ -177,6 +179,7 @@ bool PluginHosting::set_param(model::Id insert, const std::string& key, float va
                 return false;
             }
             post(c, i, uint32_t(d - keys.begin()), value);
+            c.live[{insert, key}] = value;
             return true;
         }
     }

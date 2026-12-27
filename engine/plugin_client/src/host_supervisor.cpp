@@ -1237,6 +1237,7 @@ bool SupervisedChain::bind(std::unique_ptr<HostProcess>& host) {
     b.layout = host->layout();
     b.map = host->map();
     b.latency_frames = host->latency_frames();
+    if (spec_.settle_frames != 0) b.warm_frames = spec_.settle_frames + b.latency_frames;
     generation_ = sup_.client().assign(slot, b);
     slot_ = slot;
     current_ = std::move(host);

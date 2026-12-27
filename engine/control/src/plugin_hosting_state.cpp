@@ -92,6 +92,12 @@ bool PluginStateRequests::flush_pending(uint64_t flush) const {
     return false;
 }
 
+bool PluginStateRequests::track_pending(model::Id track) const {
+    for (const auto& [id, r] : requests_)
+        if (r.track == track) return true;
+    return false;
+}
+
 const PluginStateRequests::Request* PluginStateRequests::find(uint32_t id) const {
     const auto it = requests_.find(id);
     return it == requests_.end() ? nullptr : &it->second;
