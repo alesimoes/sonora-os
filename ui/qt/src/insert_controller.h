@@ -213,6 +213,17 @@ public:
     bool param_end(std::string& why);
     bool gesture_running() const { return gesture_insert_ != kNoId; }
 
+    // --- presets (ADR-0393, insert_controller_presets.cpp) ---
+    // The insert's values now, by key: every parameter the document can hold.
+    std::map<std::string, float> values_of(model::Id insert) const;
+    // Sets `values` as one edit-undo step named after the preset. Keys the
+    // plug-in does not have are ignored; values are held to their range and
+    // steps; the engine posts what changed to the running plug-in. Nothing to
+    // change is a success with no step. False, with `why`, while a control is
+    // being moved or when the plug-in's parameters are unknown.
+    bool load_values(model::Id insert, const std::string& name,
+                     const std::map<std::string, float>& values, std::string& why);
+
     // --- telemetry (ADR-0057): what the insert's plugin publishes ---
     // A frame older than this reads as none: a meter that stopped moving
     // because nothing arrives must not look like a quiet signal.

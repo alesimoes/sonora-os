@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "phaser",
+  "presets": [
+    {"name": "One Knob Slow", "group": "Guitar",
+     "params": {"rate": 0.3, "depth": 70, "stages": 1, "feedback": 0, "spread": 0}},
+    {"name": "Guitar Swirl", "group": "Guitar",
+     "params": {"rate": 0.6, "depth": 65, "stages": 1, "feedback": 35, "spread": 60}},
+    {"name": "Drum Room Flange", "group": "Room",
+     "params": {"mode": 1, "rate": 0.12, "depth": 70, "delay": 2.5, "feedback": 40, "spread": 70}},
+    {"name": "Synth Deep 12", "group": "Keys and synth",
+     "params": {"rate": 0.2, "depth": 85, "stages": 4, "freq": 600, "feedback": 55, "spread": 80}},
+    {"name": "Key Drift", "group": "Keys and synth",
+     "params": {"rate": 0.25, "depth": 40, "stages": 2, "feedback": 15, "spread": 50, "mix": 40}},
+    {"name": "Tape Flange", "group": "Effects",
+     "params": {"mode": 1, "rate": 0.08, "depth": 90, "delay": 1.2, "feedback": -20, "shape": 1, "spread": 20}}
+  ]
+}

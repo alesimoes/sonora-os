@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "tube",
+  "presets": [
+    {"name": "Vocal Line", "group": "Vocals",
+     "params": {"drive": 8, "transformer": 20}},
+    {"name": "Bass Growl", "group": "Bass",
+     "params": {"drive": 20, "transformer": 40}},
+    {"name": "Drum Parallel Dirt", "group": "Drum bus",
+     "params": {"drive": 28, "mix": 25, "transformer": 30}},
+    {"name": "Snare Edge", "group": "Snare",
+     "params": {"drive": 18}},
+    {"name": "Synth Fatten", "group": "Keys and synth",
+     "params": {"drive": 14, "transformer": 50}},
+    {"name": "Mix Triode", "group": "Mix bus",
+     "params": {"drive": 4, "transformer": 15}}
+  ]
+}

@@ -21,9 +21,8 @@
 // and output levels are a fixed column on the right of the scroll area, kept
 // (dimmed, "no data") when nothing arrives so nothing jumps. The header carries bypass and
 // A/B compare: B starts as a copy of A, and each switch plays the other set
-// as one undoable gesture. Presets are not here: the engine's preset store
-// has no interface message yet; the row below Bypass and A/B is left for them
-// (insertPanelPresetSlot). Escape closes the panel.
+// as one gesture. The row below them is PresetBar, the presets of our own
+// plug-ins (ADR-0393). Escape closes the panel.
 //
 // A plug-in that declares a band layout (a multiband) draws its parameters as
 // BandPanel: the crossover strip and one coloured column per band.
@@ -53,7 +52,7 @@ Item {
     // Set by a window that has its own overlay (a menu, a dialog) open over
     // this panel; with it no wheel turn changes a value.
     property bool externalOverlay: false
-    readonly property bool overlayOpen: externalOverlay || stacked.open
+    readonly property bool overlayOpen: externalOverlay || stacked.open || presetBar.menuOpen
     // The width the handle returns to on a double-click (kPanelDefaultWidth).
     readonly property int defaultWidth: 456
     // The width dragged to while a faceplate shows; 0: as wide as there is. Kept
@@ -457,8 +456,19 @@ Item {
                     onReset: panelRoot.inserts.paramReset("quality")
                 }
             }
-            // The preset strip goes here (its own row under Bypass and A/B).
-            Item { objectName: "insertPanelPresetSlot"; width: parent.width; height: 0 }
+            // The presets, for a plug-in of ours: a row of its own under Bypass and A/B.
+            Item {
+                objectName: "insertPanelPresetSlot"
+                width: parent.width
+                height: presetBar.height
+                PresetBar {
+                    id: presetBar
+                    width: parent.width
+                    inserts: panelRoot.inserts
+                    shell: panelRoot.shell
+                    popupParent: panel
+                }
+            }
 
             EditorStatusBanner {
                 width: parent.width

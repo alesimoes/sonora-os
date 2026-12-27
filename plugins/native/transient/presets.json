@@ -1,0 +1,22 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "transient",
+  "presets": [
+    {"name": "Kick Click", "group": "Kick",
+     "params": {"attack": 5, "sustain": -3}},
+    {"name": "Kick Short", "group": "Kick",
+     "params": {"sustain": -8}},
+    {"name": "Snare Snap", "group": "Snare",
+     "params": {"attack": 4}},
+    {"name": "Snare Ring", "group": "Snare",
+     "params": {"sustain": 5}},
+    {"name": "Tom Dry", "group": "Toms",
+     "params": {"attack": 2, "sustain": -8}},
+    {"name": "Room Grow", "group": "Room",
+     "params": {"attack": -4, "sustain": 9}},
+    {"name": "Pick Attack", "group": "Guitar",
+     "params": {"attack": 3}},
+    {"name": "Loop Soften", "group": "Loops",
+     "params": {"attack": -4, "sustain": -1}}
+  ]
+}

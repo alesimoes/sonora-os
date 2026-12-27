@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "varimu",
+  "presets": [
+    {"name": "Vocal Density", "group": "Vocals",
+     "params": {"threshold": -24, "time_constant": 1, "output": 3, "iron": 20}},
+    {"name": "Drum Bus Pump", "group": "Drum bus",
+     "params": {"threshold": -26, "time_constant": 0, "output": 4, "iron": 30}},
+    {"name": "Bass Thick", "group": "Bass",
+     "params": {"threshold": -24, "time_constant": 2, "output": 3, "iron": 50}},
+    {"name": "Mix Slow", "group": "Mix bus",
+     "params": {"threshold": -16, "time_constant": 4, "output": 1, "sc_hpf_on": 1, "sc_hpf_freq": 80, "iron": 10}}
+  ]
+}

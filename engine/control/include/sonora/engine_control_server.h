@@ -91,6 +91,7 @@
 #include "sonora/consolidate_job.h"
 #include "sonora/machine_latency.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/preset_step.h"
 #include "sonora/model/stereo_combine.h"
 #include "sonora/orphan_offer.h"
 #include "sonora/platform/wait_set.h"
@@ -904,6 +905,10 @@ private:
     // a Redo over it sets them again (ADR-0366). False: not ours.
     bool step_mix_assist(bool undo, model::ReplicationUpdate& u, bool& ok, std::string& why);
     const MixAssistReceipt* mix_assist_step(bool undo) const;
+    // One History step, and with a plug-in preset's step the values it set
+    // or replaced (ADR-0393, preset_step_commands.cpp).
+    bool step_history(bool undo, model::ReplicationUpdate& u, std::string& why);
+    model::PresetSteps preset_steps_;
     std::unique_ptr<MixAnalysisRunner> mix_analysis_;
     std::unique_ptr<MixAssistService> mix_assist_;
     // about.get (about_command.cpp, ADR-0343): answered before the

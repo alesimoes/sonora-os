@@ -449,6 +449,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                     return std::string();
                 };
                 ok = document_->apply(op, u, why, check);
+                if (ok) preset_steps_.applied(op, document_->current().revision);
                 if (!ok && no_host) refusal = DispatchResult::NotImplemented;
                 break;
             }
@@ -459,7 +460,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 if (!why.empty()) break;
                 if (step_mix_assist(undo, u, ok, why)) break;
                 const std::uint64_t from = document_->current().revision;
-                ok = undo ? document_->undo(u, why) : document_->redo(u, why);
+                ok = step_history(undo, u, why);
                 // Another step moved; the values the Mix Assistant left did not.
                 if (ok && mix_assist_) mix_assist_->rebase(from, document_->current().revision);
                 break;
@@ -559,6 +560,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 open_deadline_ms_ = steady_ms_now() + opts_.plugin_open_wait_ms;
                 if (loop_preview_) loop_preview_->stop(api::LoopPreviewEnd::Closed);
                 if (mix_assist_) mix_assist_->reset();
+                preset_steps_.reset();
                 if (agent_) agent_->session_opened();
                 // The last session's offer is not this one's, nor its bounce:
                 // stopped, its file removed, its standing event dropped.

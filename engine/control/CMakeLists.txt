@@ -114,6 +114,7 @@ add_library(sonora_control STATIC
   src/output_names.cpp
   src/record_folder.cpp
   src/preset_store.cpp
+  src/preset_step_commands.cpp
   src/consolidate.cpp
   src/bounce.cpp
   src/bounce_offline_loop.cpp

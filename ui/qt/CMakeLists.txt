@@ -145,6 +145,7 @@ target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools 
 sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp src/new_insert_params.h src/new_insert_params.cpp
   src/insert_start_values.h src/insert_start_values.cpp
+  src/insert_controller_presets.cpp src/insert_preset_view.h src/insert_preset_view.cpp
   src/insert_chooser.cpp src/plugin_groups.h src/plugin_groups.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_chain_move.h src/insert_chain_move.cpp
@@ -156,7 +157,7 @@ sonora_ui_library(sonora_ui_inserts SOURCES
   # Here, not in the mixer: sonora_ui_finishertips needs it too.
   src/trim_text.h src/trim_text.cpp src/trim_role.h src/trim_role.cpp
 )
-target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core)
+target_link_libraries(sonora_ui_inserts PUBLIC sonora_ui_core sonora_presets)
 
 sonora_ui_library(sonora_ui_shell QT SOURCES
   src/shell_model.h src/shell_model.cpp
@@ -273,7 +274,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/send_model.h src/send_model.cpp
   src/pdc_text.h src/pdc_text.cpp
   src/insert_shortcuts.h src/insert_shortcuts.cpp
-  src/insert_model.h src/insert_model.cpp src/insert_model_detail.h src/insert_model_panel.cpp src/insert_model_telemetry.cpp src/insert_model_browser.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
+  src/insert_model.h src/insert_model.cpp src/insert_model_detail.h src/insert_model_panel.cpp src/insert_model_telemetry.cpp src/insert_model_browser.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_model_presets.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
   src/band_text.h src/band_text.cpp src/band_view.h src/band_view.cpp src/insert_model_bands.cpp
   src/trim_view.h src/trim_view.cpp src/trim_files.h src/trim_files.cpp src/insert_model_trim.cpp
   src/plugin_faceplate.h src/plugin_faceplate.cpp src/plugin_face_racks.cpp src/plugin_face_racks_more.cpp src/plugin_face_racks_rest.cpp src/plugin_face_marks.h src/plugin_face_marks.cpp src/insert_model_faceplate.cpp
@@ -366,7 +367,7 @@ set(SONORA_UI_QML_FILES
   qml/SyncStepSetup.qml qml/SyncStepDrums.qml qml/SyncStepReview.qml qml/SyncStepDone.qml
   qml/ToneMatchChainResults.qml qml/ToneMatchModeBlock.qml qml/ToneMatchFitProgress.qml qml/ToneMatchTierBadge.qml
   qml/ToneMatchTierResult.qml qml/ToneMatchToneTab.qml qml/ToneMatchLibraryTab.qml qml/ToneMatchLibraryRow.qml qml/ToneMatchShelf.qml qml/InsertLibraryPicker.qml qml/MissingModelsDialog.qml qml/ToneMatchDrumBlock.qml
-  qml/AboutWindow.qml qml/PluginHelpDialog.qml qml/PluginHelpControls.qml qml/PluginHelpButton.qml
+  qml/AboutWindow.qml qml/PluginHelpDialog.qml qml/PluginHelpControls.qml qml/PluginHelpButton.qml qml/PresetBar.qml
   qml/UpdateStatusRow.qml qml/PreferencesUpdates.qml qml/UpdateFirstRunNotice.qml
 )
 # The About window's model (ADR-0343): common/version beside the engine's
@@ -393,6 +394,18 @@ qt_add_resources(sonora_ui_pluginhelp sonora_plugin_help
   PREFIX /sonora/plugin-help
   BASE ${PROJECT_SOURCE_DIR}/docs/plugins
   FILES ${SONORA_PLUGIN_HELP_FILES}
+)
+
+# The native plug-ins' factory presets (ADR-0393): one presets.json beside each
+# processor's sources, found by name, so a plug-in gains presets by adding its
+# file and editing no list here. Compiled in, as the help is.
+sonora_ui_library(sonora_ui_pluginpresets QT SOURCES src/plugin_preset_files.h src/plugin_preset_files.cpp)
+target_link_libraries(sonora_ui_pluginpresets PUBLIC sonora_presets_disk PRIVATE sonora_platform)
+file(GLOB SONORA_PLUGIN_PRESET_FILES CONFIGURE_DEPENDS ${PROJECT_SOURCE_DIR}/plugins/native/*/presets.json)
+qt_add_resources(sonora_ui_pluginpresets sonora_plugin_presets
+  PREFIX /sonora/plugin-presets
+  BASE ${PROJECT_SOURCE_DIR}/plugins/native
+  FILES ${SONORA_PLUGIN_PRESET_FILES}
 )
 
 # The update check (ADR-0344): the network edge (QNetworkAccessManager on a
@@ -425,7 +438,7 @@ list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
-target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_pluginhelp sonora_ui_about sonora_ui_update sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
+target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_pluginhelp sonora_ui_pluginpresets sonora_ui_about sonora_ui_update sonora_ui_interfaces sonora_ui_mixer sonora_ui_loops sonora_ui_loophost sonora_ui_stemsplit sonora_ui_notify)
 qt_add_resources(sonora_ui_qml sonora_qml
   PREFIX /sonora
   FILES ${SONORA_UI_QML_FILES}
@@ -1251,7 +1264,7 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # What the interface says about its own controls, one test per area: the
 # hardware-style faceplates, the generic insert panel, a Mix strip, the track
 # heights of the Edit window, and the tooltip every one of them uses.
-foreach(_t faceplates faceplate_deesser_tube_eq face_values stereo_lock_meter stereo_lock_panel mastering2_panel plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names
+foreach(_t faceplates faceplate_deesser_tube_eq face_values stereo_lock_meter stereo_lock_panel mastering2_panel plugin_help insert_presets insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names
            track_header_geometry mix_hidden_follows dialog_fit)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_ui_${_t} PRIVATE src tests)
@@ -1271,6 +1284,8 @@ target_compile_definitions(test_ui_faceplates PRIVATE SONORA_SOURCE_DIR="${PROJE
 target_compile_definitions(test_ui_faceplate_deesser_tube_eq PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 # Its help files are checked against the same parameter sources, and against the brand list.
 target_compile_definitions(test_ui_plugin_help PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
+# Its rows are checked against every presets.json in the tree.
+target_compile_definitions(test_ui_insert_presets PRIVATE SONORA_SOURCE_DIR="${PROJECT_SOURCE_DIR}")
 target_compile_definitions(test_ui_theme_names PRIVATE SONORA_QML_DIR="${CMAKE_CURRENT_SOURCE_DIR}/qml")
 add_executable(test_ui_band_text tests/test_band_text.cpp)
 target_link_libraries(test_ui_band_text PRIVATE sonora_ui_qt)

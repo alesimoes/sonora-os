@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "dehum",
+  "presets": [
+    {"name": "Guitar 60 Notch", "group": "Guitar",
+     "params": {"mains": 2, "mode": 1, "width": 2, "depth": 36}},
+    {"name": "Guitar 50 Notch", "group": "Guitar",
+     "params": {"mains": 1, "mode": 1, "width": 2, "depth": 36}},
+    {"name": "Bass Light", "group": "Bass",
+     "params": {"depth": 18, "top": 2000, "adapt": 4}},
+    {"name": "Vocal Room 60", "group": "Vocals",
+     "params": {"mains": 2, "depth": 30, "top": 4000, "taper": 3, "adapt": 3}}
+  ]
+}

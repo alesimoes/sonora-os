@@ -25,6 +25,7 @@
 #include "insert_editor_controller.h"
 #include "insert_graphs.h"
 #include "insert_key_controller.h"
+#include "insert_preset_view.h"
 #include "panel_layout.h"
 #include "trim_files.h"
 #include "trim_text.h"
@@ -129,6 +130,10 @@ class InsertModel : public QObject {
     Q_PROPERTY(bool graphsVisible READ graphsVisible WRITE setGraphsVisible NOTIFY graphsVisibleChanged)
     // A/B compare: "A" or "B".
     Q_PROPERTY(QString compareSlot READ compareSlot NOTIFY compareChanged)
+    // The presets of the panel's plug-in (ADR-0393): {available, label,
+    // currentId, userId, userName, entries: MenuList rows with a presetId};
+    // only "available" (false) for a plug-in that is not one of ours.
+    Q_PROPERTY(QVariantMap panelPresets READ panelPresets NOTIFY presetsChanged)
     // The panel's insert's own editor (ADR-0088): {available, state
     // ("closed", "opening", "open", "failed"), banner ("none", "opening",
     // "open", "unsupported", "closed"), text, offerGeneric}.
@@ -147,6 +152,18 @@ public:
     // Where the panel's width and folded sections are remembered; memory
     // only until the application hands in the QSettings one. Not owned.
     void setPanelSettings(PanelSettings* settings) { settings_ = settings != nullptr ? settings : &memory_settings_; }
+    // Where the presets come from and are saved. Not owned; null (the default,
+    // and every test that does not ask for them): no preset bar.
+    void setPresetLibrary(presets::ParamPresetLibrary* library);
+    QVariantMap panelPresets() const { return panel_presets_; }
+    // insert_model_presets.cpp. reloadPresets reads the files again (another
+    // window may have saved one). loadPreset is one undo step. savePreset
+    // answers {ok, taken, why}: `taken` when the user already has that name
+    // and `replace` was not given. deletePreset answers why not, or "".
+    Q_INVOKABLE void reloadPresets();
+    Q_INVOKABLE void loadPreset(const QString& id);
+    Q_INVOKABLE QVariantMap savePreset(const QString& name, bool replace);
+    Q_INVOKABLE QString deletePreset(const QString& id);
     int panelWidth() const { return clamp_panel_width(settings_->width()); }
     int layoutRevision() const { return layout_revision_; }
     Q_INVOKABLE void setPanelWidth(int width);
@@ -318,6 +335,9 @@ public:
 
 signals:
     void changed();
+    void presetsChanged();
+    // The panel turned to another insert, or closed.
+    void panelInsertChanged();
     void browserChanged();
     void panelChanged();
     void panelValuesChanged();
@@ -334,6 +354,11 @@ signals:
 private:
     void refresh();
     void refreshPanel();
+    // insert_model_presets.cpp: which preset the insert stands at, and the
+    // library's list for the panel's plug-in.
+    void refreshPresets();
+    void readPresets(const api::PluginInfo* plugin);
+    QVariantList presetEntries(const PresetRow* at) const;
     // insert_model_bands.cpp
     void refreshBands(const QVariantList& params);
     bool setCrossover(int index, double hz, bool end_gesture);
@@ -409,6 +434,15 @@ private:
     QVariantMap panel_face_spec_;
     // insert_model_faceplate.cpp: the two above, from the panel's catalog entry.
     void refreshFaceplate(const api::PluginInfo* plugin);
+    presets::ParamPresetLibrary* preset_library_ = nullptr;
+    // Of the plug-in last read: its processor, its catalog id, its presets.
+    std::string preset_native_, preset_kind_;
+    presets::ParamPresetList preset_list_;
+    std::vector<PresetRow> preset_rows_;
+    // By insert, the preset last loaded or saved, for "<name> (edited)".
+    std::map<model::Id, std::string> preset_last_;
+    model::Id preset_insert_ = kNoId;
+    QVariantMap panel_presets_;
     MemoryPanelSettings memory_settings_;
     PanelSettings* settings_ = &memory_settings_;
     int layout_revision_ = 0;

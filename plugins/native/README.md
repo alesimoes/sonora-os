@@ -19,7 +19,15 @@ Create `plugins/native/<name>/` and touch nothing outside it:
    fixture's `Target` table (see `saturator/tests/host_fixture.inc`).
 4. `include/sonora/native/<name>.h`, `quality.json`, `tests/golden/`.
 
+5. Optional, `presets.json`: its factory presets (ADR-0393), values by
+   parameter id. Copy `clip/presets.json`; names are ours, by instrument, with
+   no maker, model or artist. Never `bypass`, `quality`, `external_sc`,
+   `listen` or `learn`. `native_factory_presets` checks the file: a processor
+   not yet in its table (`editor_tests/tests/test_factory_presets.cpp`) is
+   added there.
+
 What derives from the directory, with no edit:
+- the insert panel's preset menu, from `presets.json`;
 - the root `add_subdirectory` (this directory's CMakeLists.txt);
 - the `sonora-dsp-measure` link line, `--processor <name>` dispatch and
   host-fixture table (generated into `build/plugins/native/generated/`);

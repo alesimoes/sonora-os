@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "saturator",
+  "presets": [
+    {"name": "Kick Body", "group": "Kick",
+     "params": {"drive": 12, "shape": 1, "tone": -3, "mix": 60}},
+    {"name": "Snare Fat", "group": "Snare",
+     "params": {"drive": 14, "shape": 1, "mix": 70}},
+    {"name": "Bass Harmonics", "group": "Bass",
+     "params": {"drive": 16, "shape": 0, "tone": 2, "mix": 60}},
+    {"name": "Vocal Forward", "group": "Vocals",
+     "params": {"drive": 12, "mode": 1, "focus": 3000, "mix": 30}},
+    {"name": "Parallel Grit", "group": "Any source",
+     "params": {"drive": 26, "shape": 2, "mix": 20}},
+    {"name": "Bus Gentle", "group": "Mix bus",
+     "params": {"drive": 6, "shape": 0, "mix": 50}}
+  ]
+}

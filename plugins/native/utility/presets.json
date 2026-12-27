@@ -1,0 +1,12 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "utility",
+  "presets": [
+    {"name": "Mono Check", "group": "Mix bus",
+     "params": {"mono": 1}},
+    {"name": "Polarity Flip", "group": "Any source",
+     "params": {"polarity_l": 1, "polarity_r": 1}},
+    {"name": "Trim -18 dB", "group": "Any source",
+     "params": {"gain": -18}}
+  ]
+}

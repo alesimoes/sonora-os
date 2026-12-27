@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "mixbus",
+  "presets": [
+    {"name": "Mix Glue", "group": "Mix bus",
+     "params": {"threshold": -14, "ratio": 1, "attack": 30, "auto_release": 1, "makeup": 1.5}},
+    {"name": "Drum Bus", "group": "Drum bus",
+     "params": {"threshold": -16, "ratio": 2, "attack": 10, "release": 100, "makeup": 3}},
+    {"name": "Parallel Crush", "group": "Drum bus",
+     "params": {"threshold": -30, "ratio": 3, "attack": 1, "release": 100, "makeup": 8, "mix": 25}},
+    {"name": "Guitar Bus Glue", "group": "Guitar",
+     "params": {"threshold": -14, "ratio": 1, "attack": 10, "release": 300, "makeup": 2, "sc_hpf_on": 1, "sc_hpf_freq": 90}}
+  ]
+}

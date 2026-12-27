@@ -1,0 +1,22 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "eq",
+  "presets": [
+    {"name": "Vocal Clear", "group": "Vocals",
+     "params": {"hpf_on": 1, "hpf_freq": 90, "hpf_slope": 1, "bell1_freq": 300, "bell1_gain": -2, "bell1_q": 1.0, "bell2_freq": 4000, "bell2_gain": 2, "bell2_q": 0.8, "high_shelf_freq": 12000, "high_shelf_gain": 2}},
+    {"name": "Kick Weight", "group": "Kick",
+     "params": {"bell1_freq": 60, "bell1_gain": 4, "bell1_q": 1.0, "bell2_freq": 350, "bell2_gain": -5, "bell2_q": 1.2, "bell3_freq": 4000, "bell3_gain": 3, "bell3_q": 1.0}},
+    {"name": "Snare Crack", "group": "Snare",
+     "params": {"hpf_on": 1, "hpf_freq": 90, "hpf_slope": 1, "bell1_freq": 200, "bell1_gain": 3, "bell1_q": 1.0, "bell2_freq": 500, "bell2_gain": -3, "bell2_q": 1.4, "bell3_freq": 5000, "bell3_gain": 3, "bell3_q": 0.9}},
+    {"name": "Bass Seat", "group": "Bass",
+     "params": {"hpf_on": 1, "hpf_freq": 35, "hpf_slope": 1, "bell1_freq": 80, "bell1_gain": 2, "bell1_q": 0.9, "bell2_freq": 250, "bell2_gain": -3, "bell2_q": 1.0, "bell3_freq": 900, "bell3_gain": 2, "bell3_q": 0.9}},
+    {"name": "Guitar Pocket", "group": "Guitar",
+     "params": {"hpf_on": 1, "hpf_freq": 90, "hpf_slope": 1, "lpf_on": 1, "lpf_freq": 10000, "lpf_slope": 1, "bell1_freq": 400, "bell1_gain": -2, "bell1_q": 1.0}},
+    {"name": "Overhead Clean", "group": "Overheads",
+     "params": {"hpf_on": 1, "hpf_freq": 250, "hpf_slope": 1, "bell1_freq": 3500, "bell1_gain": -2, "bell1_q": 1.0}},
+    {"name": "Room Mud Cut", "group": "Room",
+     "params": {"hpf_on": 1, "hpf_freq": 60, "hpf_slope": 1, "bell1_freq": 300, "bell1_gain": -4, "bell1_q": 0.9, "bell2_freq": 500, "bell2_gain": -2, "bell2_q": 1.2}},
+    {"name": "Phone Check", "group": "Mix bus",
+     "params": {"hpf_on": 1, "hpf_freq": 300, "hpf_slope": 3, "lpf_on": 1, "lpf_freq": 4000, "lpf_slope": 3}}
+  ]
+}

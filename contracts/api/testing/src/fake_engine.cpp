@@ -11,6 +11,7 @@
 #include <iterator>
 #include <set>
 #include <limits>
+#include <optional>
 #include <utility>
 #include <variant>
 
@@ -1875,6 +1876,7 @@ void FakeEngine::handle(const std::string& bytes) {
                     return insert_refusal(at, cfg_.plugins, member);
                 };
                 ok = document_->apply(op, u, why, check);
+                if (ok) preset_steps_.applied(op, document_->current().revision);
                 if (ok) note_relinks(op);
                 break;
             }
@@ -1883,7 +1885,17 @@ void FakeEngine::handle(const std::string& bytes) {
                 const bool undo = m.action == ModelAction::Undo;
                 why = step_refusal(undo);
                 if (!why.empty()) break;
+                // As engine/control's step_history(): the step, then a
+                // preset's values.
+                const std::optional<model::Operation> values =
+                    preset_steps_.values(document_->history(), undo);
                 ok = undo ? document_->undo(u, why) : document_->redo(u, why);
+                if (ok && values) {
+                    broadcast(u);
+                    model::ReplicationUpdate restored;
+                    ok = document_->apply(*values, restored, why);
+                    u = std::move(restored);
+                }
                 break;
             }
             case ModelAction::Resync:
@@ -1899,7 +1911,10 @@ void FakeEngine::handle(const std::string& bytes) {
                 } else {
                     ok = restore_op(m.op, plain, restored_at, why) && load(plain, why);
                 }
-                if (ok) note_opened();
+                if (ok) {
+                    note_opened();
+                    preset_steps_.reset();
+                }
                 if (!ok) restored_at = 0;
                 load_parts_.reset();
                 load_refused_.clear();

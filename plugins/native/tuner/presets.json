@@ -1,0 +1,19 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "tuner",
+  "keep": ["key", "scale", "reference"],
+  "presets": [
+    {"name": "Natural", "group": "Vocals",
+     "params": {"speed": 80, "amount": 70}},
+    {"name": "Firm", "group": "Vocals",
+     "params": {"speed": 30, "amount": 100}},
+    {"name": "Hard Effect", "group": "Vocals",
+     "params": {"speed": 0, "amount": 100}},
+    {"name": "Backing Tight", "group": "Backing vocals",
+     "params": {"speed": 15, "amount": 100}},
+    {"name": "Low Voice", "group": "Vocals",
+     "params": {"speed": 60, "amount": 80, "range": 0}},
+    {"name": "High Voice", "group": "Vocals",
+     "params": {"speed": 50, "amount": 80, "range": 2}}
+  ]
+}

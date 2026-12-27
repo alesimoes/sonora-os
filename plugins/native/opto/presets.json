@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "opto",
+  "presets": [
+    {"name": "Vocal Smooth", "group": "Vocals",
+     "params": {"peak_reduction": 65, "gain": 3}},
+    {"name": "Bass Steady", "group": "Bass",
+     "params": {"peak_reduction": 72, "gain": 4, "emphasis": 25}},
+    {"name": "Guitar Lead Hold", "group": "Guitar",
+     "params": {"peak_reduction": 75, "gain": 5, "mode": 1}},
+    {"name": "Backing Ride", "group": "Backing vocals",
+     "params": {"peak_reduction": 78, "gain": 6, "mode": 1}}
+  ]
+}
