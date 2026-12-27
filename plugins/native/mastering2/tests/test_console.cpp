@@ -60,6 +60,7 @@ void each_stage_is_its_processor() {
         {m2::kStageInput, {{"s01_trim", -3.0f}}},
         {m2::kStageEq, {{"s03_low_gain", 4.0f}, {"s03_bell2_freq", 900.0f}, {"s03_bell2_gain", -5.0f}}},
         {m2::kStageDeess, {{"s04_threshold", -40.0f}, {"s04_range", 9.0f}}},
+        {m2::kStageLowEnd, {{"s05_level", 100.0f}, {"s05_hit", 3.0f}, {"s05_harmonics", 40.0f}}},
         {m2::kStageTonal, {{"s06_lf_boost", 5.0f}, {"s06_lf_freq", 1.0f}, {"s06_hf_boost", 3.0f}}},
         {m2::kStageGlue, {{"s07_auto", 0.0f}, {"s07_threshold", -30.0f}, {"s07_ratio", 1.0f}}},
         {m2::kStageMultiband, {{"s08_b2_threshold", -40.0f}, {"s08_b2_ratio", 3.0f}}},

@@ -3,11 +3,13 @@
 // The console (ADR-0389): the stages in a row on a fixed hop grid, the macros
 // and the destination turned into stage parameters, and the readings.
 #include <algorithm>
+#include <atomic>
 #include <cmath>
 #include <vector>
 
 #include "audition.h"
 #include "input_check.h"
+#include "low_end.h"
 #include "routes.h"
 #include "sonora/dsp/math.h"
 #include "sonora/mastering2/profile.h"
@@ -39,6 +41,8 @@ public:
         }
         owner_[kGlueAuto] = kStageGlue;
         owner_[kDestination] = owner_[kCeilingDbtp] = kStageLimiter;
+        low_end_ = dynamic_cast<LowEndSide*>(stages_[kStageLowEnd].processor());
+        for (auto& c : corridor_) c.store(0.0f, std::memory_order_relaxed);
         publish_levels(kMeterIn, kMeterOut);
     }
 
@@ -47,7 +51,14 @@ public:
     const StateData* state_data() const noexcept override { return this; }
     std::string save_data() const override { return write_profile(profile_); }
     bool load_data(const std::string& text, std::string& error) override {
-        return read_profile(text, profile_, error);
+        if (!read_profile(text, profile_, error)) return false;
+        // A hop that reads between two of these stores steers for 3 ms by a
+        // mix of two corridors, and the leveller moves over a second.
+        for (std::uint32_t b = 0; b < kCorridorBands; ++b) {
+            corridor_[b].store(static_cast<float>(profile_.corridor_db[b]), std::memory_order_relaxed);
+        }
+        has_corridor_.store(profile_.measured && profile_.has_corridor, std::memory_order_release);
+        return true;
     }
 
 protected:
@@ -137,6 +148,9 @@ protected:
         t.curve(kCurveChange, change, kStages);
         t.curve(kCurveReduction, reduction_, kStages);
         t.curve(kCurveLevel, level, kStages);
+        float low[low_end::kBands] = {};
+        if (low_end_ != nullptr && stages_[kStageLowEnd].running()) low_end_->level_gains(low);
+        t.curve(kCurveLowEnd, low, low_end::kBands);
         for (float& g : reduction_) g = 0.0f;
     }
 
@@ -200,7 +214,19 @@ private:
         }
     }
 
+    void pass_corridor() noexcept SONORA_RT {
+        if (low_end_ == nullptr) return;
+        if (!has_corridor_.load(std::memory_order_acquire)) {
+            low_end_->set_corridor(nullptr);
+            return;
+        }
+        float db[kCorridorBands];
+        for (std::uint32_t b = 0; b < kCorridorBands; ++b) db[b] = corridor_[b].load(std::memory_order_relaxed);
+        low_end_->set_corridor(db);
+    }
+
     void process_hop() noexcept SONORA_RT {
+        pass_corridor();
         for (std::uint32_t s = 0; s < kStages; ++s) {
             if (!dirty_[s]) continue;
             dirty_[s] = false;
@@ -241,6 +267,10 @@ private:
     Audition audition_;
     InputCheck check_;
     float reduction_[kStages] = {};  // the deepest since the last frame
+    static_assert(kCorridorBands == low_end::kBands, "the profile has one value per leveller band");
+    LowEndSide* low_end_ = nullptr;  // stage 5's processor, owned by its Stage
+    std::atomic<float> corridor_[kCorridorBands];
+    std::atomic<bool> has_corridor_{false};
     Profile profile_;  // control threads
 };
 

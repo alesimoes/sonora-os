@@ -7,6 +7,7 @@
 #include <limits>
 #include <vector>
 
+#include "low_end.h"
 #include "routes.h"
 #include "sonora/native/processor_base.h"
 
@@ -67,6 +68,7 @@ const CurveDecl kCurves[kCurveCount] = {
     {"stage_change", "Level change per stage", "", "dB", kStages, false, 1.0f, 14.0f, -12.0f, 12.0f},
     {"stage_gr", "Gain reduction per stage", "", "dB", kStages, false, 1.0f, 14.0f, 0.0f, 24.0f},
     {"stage_level", "Level after each stage", "", "dB", kStages, false, 1.0f, 14.0f, -60.0f, 6.0f},
+    {"low_end", "Low end correction", "Hz", "dB", low_end::kBands, true, 40.0f, 250.0f, -4.0f, 4.0f},
 };
 
 Widget widget_of(const ParamInfo& p) {

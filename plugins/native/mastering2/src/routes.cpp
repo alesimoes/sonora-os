@@ -3,7 +3,7 @@
 
 #include <limits>
 
-#include "sonora/native/bass_mono.h"
+#include "low_end.h"
 #include "sonora/native/clip.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/eq.h"
@@ -37,7 +37,7 @@ const Route kRoutes[] = {
     {"s03_lpf_freq", "EQ low-pass frequency", kStageEq, eq::kLpfFreq, kAuto, kKeep},
     {"s03_lpf_slope", "EQ low-pass slope", kStageEq, eq::kLpfSlope, kAuto, kKeep},
     {"s03_low_freq", "EQ low shelf frequency", kStageEq, eq::kLowShelfFreq, kAuto, kKeep},
-    {"s03_low_gain", "EQ low shelf", kStageEq, eq::kLowShelfGain, kAuto, 0.0f, kMacroBass, 4.0f},
+    {"s03_low_gain", "EQ low shelf", kStageEq, eq::kLowShelfGain, kAuto, 0.0f},
     {"s03_high_freq", "EQ high shelf frequency", kStageEq, eq::kHighShelfFreq, kAuto, kKeep},
     {"s03_high_gain", "EQ high shelf", kStageEq, eq::kHighShelfGain, kAuto, 0.0f, kMacroBright, 4.0f},
     {"s03_bell1_freq", "EQ bell 1 frequency", kStageEq, eq::bell(0, 1), kAuto, kKeep},
@@ -60,9 +60,12 @@ const Route kRoutes[] = {
     {"s04_range", "De-ess range", kStageDeess, deesser::kRange, 6.0f, kKeep},
     {"s04_attack", "De-ess attack", kStageDeess, deesser::kAttack, kAuto, kKeep},
     {"s04_release", "De-ess release", kStageDeess, deesser::kRelease, kAuto, kKeep},
-    {"s05_mono_freq", "Low end mono below", kStageLowEnd, bass_mono::kFreq, kAuto, kKeep},
-    {"s05_mono_slope", "Low end mono slope", kStageLowEnd, bass_mono::kSlope, kAuto, kKeep},
-    {"s05_mono_width", "Low end width below", kStageLowEnd, bass_mono::kWidthLow, kAuto, 100.0f},
+    {"s05_level", "Low end even out", kStageLowEnd, low_end::kLevel, kAuto, 0.0f},
+    {"s05_hit", "Kick and tom weight", kStageLowEnd, low_end::kHit, kAuto, 0.0f, kMacroBass, 4.0f},
+    {"s05_harmonics", "Low harmonics", kStageLowEnd, low_end::kHarmonics, kAuto, 0.0f},
+    {"s05_mono_freq", "Low end mono below", kStageLowEnd, low_end::kMonoFreq, kAuto, kKeep},
+    {"s05_mono_slope", "Low end mono slope", kStageLowEnd, low_end::kMonoSlope, kAuto, kKeep},
+    {"s05_mono_width", "Low end width below", kStageLowEnd, low_end::kMonoWidth, kAuto, 100.0f},
     {"s06_lf_boost", "Tonal low boost", kStageTonal, passiveeq::kLfBoost, kAuto, kKeep},
     {"s06_lf_cut", "Tonal low cut", kStageTonal, passiveeq::kLfAtten, kAuto, kKeep},
     {"s06_lf_freq", "Tonal low frequency", kStageTonal, passiveeq::kLfFreq, 2.0f, kKeep},
@@ -140,7 +143,7 @@ std::unique_ptr<Processor> make_stage_processor(std::uint32_t stage) {
         case kStageInput: return make_utility();
         case kStageEq: return make_eq();
         case kStageDeess: return make_deesser();
-        case kStageLowEnd: return make_bass_mono();
+        case kStageLowEnd: return make_low_end();
         case kStageTonal: return make_passiveeq();
         case kStageGlue: return make_mixbus();
         case kStageMultiband: return make_multiband();

@@ -95,8 +95,8 @@ enum : std::uint32_t {
 };
 enum InputState : std::uint32_t { kInputOk = 0, kInputLimited, kInputClipped };
 
-// Telemetry curves: one point per stage but the last, one per leveller band.
-enum : std::uint32_t { kCurveChange = 0, kCurveReduction, kCurveLevel, kCurveCount };
+// Telemetry curves: one point per stage; the last, one per leveller band.
+enum : std::uint32_t { kCurveChange = 0, kCurveReduction, kCurveLevel, kCurveLowEnd, kCurveCount };
 
 }  // namespace mastering2
 
