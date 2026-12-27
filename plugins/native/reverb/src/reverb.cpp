@@ -36,6 +36,9 @@ const ParamInfo kParams[kParamCount] = {
     // Ramped inside the processor (50 ms), so a toggle is never a step.
     {"freeze", "Freeze", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, false, "%.0f", kOffOn, 2},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 25.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    // Appended, never inserted: a session saved before it has no value for
+    // it and takes the default, the spread stage fully in (reverb.h).
+    {"spread", "Spread", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
 const Descriptor kDesc = {"org.sonora.reverb", "AS Reverb", "Reverb", 1, kParams, kParamCount, 1, 2, false};
@@ -53,16 +56,54 @@ constexpr std::uint32_t kAllpasses = 4;
 // their echoes from lining up.
 constexpr double kDiffuserMs[2][kAllpasses] = {{1.31, 2.17, 3.53, 5.71}, {1.43, 2.29, 3.67, 5.89}};
 
+// The spread stage (reverb.h). The network's two outputs are the same 16
+// line signals at the same instants, recombined with +-1 (fdn.cpp), so an
+// echo differs between left and right in polarity only, never in time.
+// Two allpasses per output, of different lengths on each side, turn that
+// into a time difference of several ms (the decorrelators of Schroeder's
+// allpass kind; Kendall, "The decorrelation of audio signals and its
+// impact on spatial imagery", CMJ 19(4), 1995). An allpass keeps the
+// magnitude spectrum, so neither the decay nor the frozen level moves.
+constexpr std::uint32_t kSpreadAllpasses = 2;
+constexpr double kSpreadMs[2][kSpreadAllpasses] = {{6.13, 10.37}, {7.61, 12.49}};
+constexpr double kSpreadG = 0.5;
+
+// Early reflections, read from the pre-delay lines. Each output takes four
+// from its own input and three, later and softer, from the other input
+// (the far wall), at times that differ between the sides: a source on the
+// left is answered first and loudest on the left, and a centred one gets
+// two different patterns. The gains sit near the level of the network's
+// own first echoes (1/16 each) and alternate in sign, so the stage adds
+// little below 100 Hz and its energy (0.05 of a unit impulse's, against
+// about 0.1 for the tail at the shortest measured decay) stays under the
+// tail in the T30 measurement. All of it ends before 35 ms, ahead of the
+// tail-correlation window. Not derived from a measured room.
+struct EarlyTap {
+    double ms, gain;
+};
+constexpr std::uint32_t kEarlySame = 4;
+constexpr std::uint32_t kEarlyCross = 3;
+constexpr double kEarlyMaxMs = 34.0;
+constexpr EarlyTap kEarlySameTaps[2][kEarlySame] = {
+    {{4.3, 0.140}, {9.7, -0.112}, {16.1, 0.091}, {23.9, -0.070}},
+    {{5.3, 0.140}, {11.3, -0.112}, {17.9, 0.091}, {26.3, -0.070}}};
+constexpr EarlyTap kEarlyCrossTaps[2][kEarlyCross] = {
+    {{13.1, 0.055}, {21.1, -0.045}, {30.7, 0.035}},
+    {{14.3, 0.055}, {22.7, -0.045}, {33.1, 0.035}}};
+
 // A pre-delay tap and, while a change is under way, the one it crossfades
 // from (as the delay's taps do). Read after the push: read(0) is this
 // sample, so a pre-delay of 0 is direct.
 struct Tap {
     std::uint32_t cur = 0, old = 0;
     std::uint32_t fade = 0;  // samples into the fade; == len when idle
-    double read(const dsp::DelayLine& d, std::uint32_t len) const noexcept {
-        if (fade >= len) return d.read(cur);
+    double read(const dsp::DelayLine& d, std::uint32_t len) const noexcept { return read_at(d, len, 0); }
+    // The same tap `behind` samples later: an early reflection follows the
+    // pre-delay, through its crossfade too.
+    double read_at(const dsp::DelayLine& d, std::uint32_t len, std::uint32_t behind) const noexcept {
+        if (fade >= len) return d.read(cur + behind);
         const double w = 0.5 - 0.5 * std::cos(dsp::kPi * (static_cast<double>(fade) / len));
-        return (1.0 - w) * d.read(old) + w * d.read(cur);
+        return (1.0 - w) * d.read(old + behind) + w * d.read(cur + behind);
     }
 };
 
@@ -87,6 +128,7 @@ const ParamHint kHints[] = {
     {"width", "Output", Widget::Knob, nullptr},
     {"freeze", "Space", Widget::Switch, "decay"},
     {"mix", "Output", Widget::Knob, nullptr},
+    {"spread", "Output", Widget::Knob, nullptr},
 };
 const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
@@ -108,12 +150,19 @@ protected:
             for (std::uint32_t i = 0; i < dsp::Fdn::kLines; ++i) longest = m[i] > longest ? m[i] : longest;
         }
         fdn_.prepare(fs, longest, channels() == 2);
-        const auto pre = static_cast<std::uint32_t>(std::ceil(kMaxPredelayMs * 1e-3 * fs)) + 1;
+        // The early reflections read behind the pre-delay tap.
+        const auto pre = static_cast<std::uint32_t>(std::ceil(kMaxPredelayMs * 1e-3 * fs)) + 1 +
+                         static_cast<std::uint32_t>(std::ceil(kEarlyMaxMs * 1e-3 * fs)) + 1;
         for (int c = 0; c < 2; ++c) {
             pre_[c].prepare(pre);
             for (std::uint32_t a = 0; a < kAllpasses; ++a) {
                 ap_[c][a].prepare(static_cast<std::uint32_t>(std::lround(kDiffuserMs[c][a] * 1e-3 * fs)));
             }
+            for (std::uint32_t a = 0; a < kSpreadAllpasses; ++a) {
+                spread_[c][a].prepare(static_cast<std::uint32_t>(std::lround(kSpreadMs[c][a] * 1e-3 * fs)));
+            }
+            for (std::uint32_t k = 0; k < kEarlySame; ++k) early_same_[c][k] = early_samples(kEarlySameTaps[c][k].ms, fs);
+            for (std::uint32_t k = 0; k < kEarlyCross; ++k) early_cross_[c][k] = early_samples(kEarlyCrossTaps[c][k].ms, fs);
         }
         fade_len_ = static_cast<std::uint32_t>(std::lround(kFadeSeconds * fs));
         freeze_.set_ramp_samples(static_cast<std::uint32_t>(std::lround(kFreezeSeconds * fs)));
@@ -128,6 +177,7 @@ protected:
         for (int c = 0; c < 2; ++c) {
             pre_[c].reset();
             for (auto& a : ap_[c]) a.reset();
+            for (auto& a : spread_[c]) a.reset();
             hp_[c].reset();
             lp_[c].reset();
             tap_[c].cur = tap_[c].old = predelay_samples();
@@ -175,6 +225,7 @@ protected:
             const double g = kMinDiffusion + g_span * 0.01 * smoother(kDiffusion).next();
             const double width = 0.01 * smoother(kWidth).next();
             const double mix = 0.01 * smoother(kMix).next();
+            const double spread = 0.01 * smoother(kSpread).next();
             const double frz = freeze_.next();
             const dsp::SvfState::Derived& dh = hp_ramp_.next();
             const dsp::SvfState::Derived& dl = lp_ramp_.next();
@@ -183,16 +234,28 @@ protected:
             for (std::uint32_t c = 0; c < chs; ++c) {
                 pre_[c].push(in[c][k]);
                 double v = tap_[c].read(pre_[c], fade_len_);
-                if (tap_[c].fade < fade_len_) ++tap_[c].fade;
                 for (auto& a : ap_[c]) v = a.tick(v, g);
                 x[c] = v;
             }
             double wl, wr;
             fdn_.tick(x[0], x[1], frz, wl, wr);
             if (chs == 2) {
+                // The allpasses run at any spread, so raising it never
+                // starts them from a stale state. At 0 % the sums below
+                // are the network's outputs to the bit (the golden files).
+                double sl = wl, sr = wr;
+                for (auto& a : spread_[0]) sl = a.tick(sl, kSpreadG);
+                for (auto& a : spread_[1]) sr = a.tick(sr, kSpreadG);
+                // Freeze shuts the input, the early reflections with it.
+                const double early = spread * (1.0 - frz);
+                wl += spread * (sl - wl) + early * early_sum(0);
+                wr += spread * (sr - wr) + early * early_sum(1);
                 const double m = 0.5 * (wl + wr), s = 0.5 * width * (wl - wr);
                 wl = m + s;
                 wr = m - s;
+            }
+            for (std::uint32_t c = 0; c < chs; ++c) {
+                if (tap_[c].fade < fade_len_) ++tap_[c].fade;
             }
             const double wet[2] = {wl, wr};
             for (std::uint32_t c = 0; c < chs; ++c) {
@@ -204,6 +267,24 @@ protected:
     }
 
 private:
+    static std::uint32_t early_samples(double ms, double fs) noexcept {
+        const long n = std::lround(ms * 1e-3 * fs);
+        return static_cast<std::uint32_t>(n < 1 ? 1 : n);
+    }
+
+    // One output's early reflections: its own input's taps, then the other
+    // input's. Stereo only (both pre-delay lines are fed).
+    double early_sum(int c) const noexcept {
+        double e = 0.0;
+        for (std::uint32_t k = 0; k < kEarlySame; ++k) {
+            e += kEarlySameTaps[c][k].gain * tap_[c].read_at(pre_[c], fade_len_, early_same_[c][k]);
+        }
+        for (std::uint32_t k = 0; k < kEarlyCross; ++k) {
+            e += kEarlyCrossTaps[c][k].gain * tap_[1 - c].read_at(pre_[1 - c], fade_len_, early_cross_[c][k]);
+        }
+        return e;
+    }
+
     const std::uint32_t* size_lengths() const noexcept {
         long s = std::lround(value(kSize));
         s = s < 0 ? 0 : (s > 100 ? 100 : s);
@@ -286,6 +367,9 @@ private:
     dsp::DelayLine pre_[2];
     Tap tap_[2];
     dsp::SchroederAllpass ap_[2][kAllpasses];
+    dsp::SchroederAllpass spread_[2][kSpreadAllpasses];
+    std::uint32_t early_same_[2][kEarlySame] = {};
+    std::uint32_t early_cross_[2][kEarlyCross] = {};
     dsp::SvfRamp hp_ramp_, lp_ramp_;
     dsp::SvfState hp_[2], lp_[2];
     dsp::LinearSmoother freeze_;

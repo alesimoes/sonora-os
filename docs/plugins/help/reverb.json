@@ -123,6 +123,14 @@
       "default": "25 %",
       "what": "Dry against wet.",
       "tips": ""
+    },
+    {
+      "key": "spread",
+      "label": "Spread",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "The stereo stage after the network: the two sides get different arrival times and early reflections that answer each input first on its own side. 0 % is the network alone.",
+      "tips": "Stereo only. Width narrows the result afterwards; at Width 0 % the wet signal is mono whatever Spread is."
     }
   ],
   "technical": [

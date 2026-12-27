@@ -19,6 +19,8 @@
 
 namespace sonora::native::suites {
 
+void reverb_stereo_image(measure::Suite& s);  // tests/stereo_image.cpp
+
 namespace {
 
 using measure::Chans;
@@ -608,7 +610,11 @@ void stability_width_linearity(Suite& s) {
 measure::Config reverb_golden_config() {
     return {{"predelay", 12.0f}, {"decay", 1.2f}, {"size", 55.0f}, {"diffusion", 80.0f},
             {"low_ratio", 1.3f}, {"low_freq", 300.0f}, {"high_ratio", 0.45f}, {"high_freq", 4500.0f},
-            {"low_cut", 80.0f}, {"high_cut", 12000.0f}, {"width", 90.0f}, {"mix", 35.0f}};
+            {"low_cut", 80.0f}, {"high_cut", 12000.0f}, {"width", 90.0f}, {"mix", 35.0f},
+            // The golden files were rendered before the spread stage: they
+            // pin the network alone, which spread 0 % still is to the bit.
+            // The stage itself is held by tests/stereo_image.cpp.
+            {"spread", 0.0f}};
 }
 
 int reverb(const measure::Args& args) {
@@ -620,6 +626,7 @@ int reverb(const measure::Args& args) {
     freeze_with_size_automation(s);
     shortest_decay_corner(s);
     stability_width_linearity(s);
+    reverb_stereo_image(s);
     cpu_while_automated(s);
     const Config golden = reverb_golden_config();
     const Config zipper = {{"mix", 50.0f}, {"decay", 1.5f}};
@@ -628,6 +635,9 @@ int reverb(const measure::Args& args) {
                            {"dry path, mix 0, size 100 %, pre-delay 250 ms",
                             {{"mix", 0.0f}, {"size", 100.0f}, {"predelay", 250.0f}}}},
                           &zipper);
+    // The golden configuration leaves the spread stage out; its allpasses
+    // must recover from a non-finite input as the network does.
+    measure::check_nonfinite(s, {{"mix", 100.0f}, {"spread", 100.0f}});
     return s.finish();
 }
 

@@ -5,6 +5,9 @@
 //
 //   input -> pre-delay -> 4 series Schroeder allpasses (diffusion)
 //         -> 16-line FDN, Hadamard matrix, three-band T60 per line
+//         -> spread (stereo only: two allpasses per output, of different
+//            lengths on each side, and early reflections off the
+//            pre-delay lines that keep the side the input came from)
 //         -> width (mid/side) -> low cut, high cut -> mix with the dry
 //
 // What the parameters mean, measured by tests/suite.cpp:
@@ -22,13 +25,21 @@
 //   is lossless then (Schlecht and Habets, IEEE TSP 2017), so the tail
 //   holds without growing.
 //
+// - Spread: the network's two outputs carry the same echoes at the same
+//   instants, differing in polarity only, and each input feeds every line
+//   alike, so a source panned left rings exactly as one panned right. The
+//   spread stage gives the sides different arrival times and answers each
+//   input first on its own side. 0 % is the network alone (the sound
+//   before the stage existed, which the golden files pin); 100 % is the
+//   default. The mono build has no spread.
+//
 // Size and pre-delay are not ramped: a change crossfades the old and the
 // new taps over 30 ms (raised cosine), like the delay's times, so neither
 // a pitch sweep nor a click is heard. Everything else is smoothed.
 //
 // Not yet (ADR-0011 N2 follow-ups, planning/BACKLOG.md): line modulation,
-// a separate early-reflection stage, and calibration against measured
-// rooms.
+// early reflections that follow the size, and calibration against
+// measured rooms.
 #pragma once
 
 #include <memory>
@@ -59,6 +70,7 @@ enum : std::uint32_t {
     kWidth,
     kFreeze,
     kMix,
+    kSpread,  // appended: indices and ids before it never move
     kParamCount,
 };
 constexpr double kMaxPredelayMs = 250.0;
