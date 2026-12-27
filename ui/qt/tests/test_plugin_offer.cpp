@@ -1,0 +1,112 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// What the chooser and the plug-in manager offer (plugin_offer.h): no LV2
+// example and no host-test plug-in, one entry for an LV2 + VST3 pair, and a
+// saved insert's id still resolved for every entry left out.
+#include <QCoreApplication>
+#include <cstdio>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "control_adapter.h"
+#include "insert_controller.h"
+#include "plugin_favourites.h"
+#include "plugin_manager_model.h"
+#include "plugin_offer.h"
+#include "replica_document.h"
+#include "sonora/api/fake_engine.h"
+
+using namespace sonora;
+using namespace sonora::ui;
+
+#define CHECK(cond)                                                                       \
+    do {                                                                                  \
+        if (!(cond)) {                                                                    \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond);          \
+            return 1;                                                                     \
+        }                                                                                 \
+    } while (0)
+
+namespace {
+
+const std::string kEgAmp = "http://lv2plug.in/plugins/eg-amp";
+
+api::PluginInfo entry(api::PluginFormat format, const std::string& id, const std::string& name,
+                      const std::string& category) {
+    api::PluginInfo p;
+    p.format = format;
+    p.id = id;
+    p.name = name;
+    p.vendor = "Sonora";
+    p.categories = {category};
+    p.inputs = p.outputs = 2;
+    p.usable = true;
+    return p;
+}
+
+api::PluginCatalog catalog() {
+    using F = api::PluginFormat;
+    api::PluginCatalog c;
+    c.plugins = {
+        entry(F::Lv2, kEgAmp, "Simple Amplifier", "Amplifier"),
+        entry(F::Lv2, "urn:sonora:test#crash", "Crash", "Delay"),
+        entry(F::Lv2, "urn:sonora:native:eq", "AS EQ", "EQ"),
+        entry(F::Vst3, "2046504473616C6371654E536", "AS EQ", "EQ"),
+    };
+    return c;
+}
+
+struct NullStore : FavouritesStore {
+    bool load(std::set<std::string>&, std::string&) override { return true; }
+    bool save(const std::set<std::string>&, std::string&) override { return true; }
+};
+
+int rule() {
+    const api::PluginCatalog c = catalog();
+    CHECK(is_example_plugin(c.plugins[0]) && is_example_plugin(c.plugins[1]));
+    CHECK(!is_example_plugin(c.plugins[2]));
+    const std::vector<bool> w = withheld_plugins(c.plugins);
+    CHECK(w[0] && w[1] && !w[2] && w[3]);
+    return 0;
+}
+
+int chooser_offers_one_eq_and_resolves_the_rest() {
+    api::testing::FakeEngine fake;
+    ControlAdapter engine{fake};
+    ReplicaDocument doc{[&](const api::ModelRequest& r) { return engine.submitModel(r); },
+                        make_empty_session(1, 48000)};
+    InsertController inserts{doc};
+    inserts.set_catalog(catalog());
+
+    CHECK(inserts.browse("", "", 0, true) == std::vector<int>{2});
+    CHECK(inserts.browse("", "amplifier", 0, true).empty());
+    CHECK(inserts.categories(0, true).size() == 1);
+    // A session saved with an example, or with the VST3 twin, still finds it.
+    CHECK(inserts.find_plugin({model::PluginFormat::Lv2, kEgAmp, {}, {}}) != nullptr);
+    CHECK(inserts.find_plugin({model::PluginFormat::Vst3, "2046504473616C6371654E536", {}, {}}) != nullptr);
+    return 0;
+}
+
+int manager_lists_the_same() {
+    NullStore store;
+    PluginFavourites favourites{store};
+    PluginManagerModel manager{favourites, {}};
+    manager.onCatalog(catalog());
+    CHECK(manager.all().size() == 1 && manager.all()[0].name == "AS EQ");
+    CHECK(manager.catalogSize() == 1);
+    CHECK(manager.categories() == QStringList{QStringLiteral("EQ")});
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QCoreApplication app(argc, argv);
+    int failed = 0;
+    failed += rule();
+    failed += chooser_offers_one_eq_and_resolves_the_rest();
+    failed += manager_lists_the_same();
+    if (failed == 0) std::printf("test_plugin_offer: all passed\n");
+    return failed == 0 ? 0 : 1;
+}

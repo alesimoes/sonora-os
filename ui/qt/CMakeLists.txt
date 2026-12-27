@@ -1288,6 +1288,12 @@ target_link_libraries(test_ui_plugin_manager PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_plugin_manager COMMAND test_ui_plugin_manager)
 set_tests_properties(ui_plugin_manager PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
+# Example and test plug-ins are never offered, and still resolve by id.
+add_executable(test_ui_plugin_offer tests/test_plugin_offer.cpp)
+target_link_libraries(test_ui_plugin_offer PRIVATE sonora_ui_qt)
+add_test(NAME ui_plugin_offer COMMAND test_ui_plugin_offer)
+set_tests_properties(ui_plugin_offer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+
 # Sends and aux buses (ADR-0022) on FakeEngine: assign, reassign, a new bus
 # with its send, the send window's values, a loop offered with its reason
 # and refused, undo of structure and not of values; then the Mix window's
