@@ -8,12 +8,12 @@
 
 namespace sonora::native::suites {
 
-measure::Config root_golden_config() { return {{"note", 100.0f}, {"tail", 200.0f}}; }
+measure::Config root_golden_config() { return {{"note", 100.0f}, {"tail_mode", 1.0f}, {"tail_amount", -6.0f}}; }
 
 int root(const measure::Args& args) {
     measure::Suite s("root", [] { return make_root(); }, args);
     const measure::Config golden = root_golden_config();
-    const measure::Config generate = {{"note", 100.0f}, {"mode", 1.0f}, {"tail", 200.0f}};
+    const measure::Config generate = {{"note", 100.0f}, {"mode", 1.0f}, {"tail_mode", 1.0f}};
     measure::check_latency(s, {{"no note", {}}, {"enhance", golden}, {"generate", generate}});
     measure::check_nonfinite(s, golden);
     measure::check_nonfinite(s, generate);

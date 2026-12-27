@@ -26,7 +26,9 @@ enum : std::uint32_t {
     kFocus,          // Q of the band, Enhance
     kLevel,          // dB against the input's level, Generate
     kGlide,          // ms, time constant of the gain; the pitch glides in 12/25 of it
-    kTail,           // ms, T60 of what is added
+    kTailMode,       // choice, TailMode
+    kTail,           // ms, T60 of the tail
+    kTailAmount,     // dB, the tail against the boost
     kLimit,          // dBFS the added signal never exceeds
     kDuck,           // dB, the most the key takes off the added signal
     kDuckThreshold,  // dBFS of the key's low end
@@ -34,6 +36,7 @@ enum : std::uint32_t {
     kParamCount,
 };
 enum Mode : int { kEnhance = 0, kGenerate };
+enum TailMode : int { kWithoutTail = 0, kWithTail };
 enum : std::uint32_t { kMeterIn = 0, kMeterOut, kMeterNote, kMeterAdded, kMeterCount };
 
 inline constexpr double kLowestNoteHz = 30.0;

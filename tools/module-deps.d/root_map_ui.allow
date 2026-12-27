@@ -1,0 +1,10 @@
+# AS Root (ADR-0413): the root tracker takes its transform from common/dsp and
+# its test plucks common/pluck's strings; the note map's Qt-free half
+# (ui/root_notes) writes the automation lane of common/model from the tracker's
+# notes; ui/qt hosts the window and runs the tracker on a thread of its own.
+common/pitch -> common/dsp
+common/pitch -> common/pluck
+ui/root_notes -> common/model
+ui/root_notes -> common/pitch
+ui/qt -> ui/root_notes
+ui/qt -> common/pitch

@@ -21,6 +21,7 @@ struct CoreSettings {
     double focus = 4.0;      // Q of the band
     double glide_s = 0.025;  // the gain's time constant; the pitch's follows it
     double tail_s = 0.0;     // T60, 0: none
+    double tail_share = 0.0;  // the tail's level against the boost, 0..1
     bool generate = false;
 };
 

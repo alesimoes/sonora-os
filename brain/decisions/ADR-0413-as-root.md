@@ -39,7 +39,7 @@ there. A prototype with a one-voice tracker had a note in about half the frames.
 ## 1. The map
 
 `ui/root_notes`: notes `[start, end)` in session frames with a pitch in Hz, a
-confidence and a muted flag. Repeats of one root less than 250 ms apart are one
+confidence and a muted flag. The detector joins repeats of one root less than 250 ms apart into one
 note, so a run of palm mutes is one stretch and not a boost that opens and
 closes with every stroke; a shorter hole between two notes goes to the first.
 The user can move a note by semitones or octaves, drag its ends, mute, delete
@@ -51,8 +51,8 @@ A plugin in our hosts is not told where the song is. `native::Transport` has a
 tempo and an offline flag; the VST3 host counts samples since activation, and
 the LV2 host sends no time position. A map in a **file slot** would therefore
 need the song position added to the engine's clock region, both hosts, the
-bundle glue and the SDK: a contract change on the real-time path. That is the
-option the task preferred if a protocol change was the only other one; it is not.
+bundle glue and the SDK: a contract change on the real-time path. That is
+the very protocol change a file slot was meant to avoid.
 
 A lane on `note` needs none of it. The engine already plays plugin lanes on
 the frame the chain's input carries (ADR-0027 §5), so the note and the audio
@@ -86,9 +86,9 @@ nothing special, Warp prints a file.
   parts. A chord, a palm mute or a noisy pick is not periodic enough for a
   tracker to call it voiced, but it is sounding, so it gets a note. This is
   what the coverage rests on.
-- **Which root?** Per 10 ms, the partials of a 170 ms window score every root
+- **Which root?** Per 10 ms, the partials of a 140 ms window score every root
   from 36 to 400 Hz on a 25-cent grid: a harmonic sum, scaled by how much of
-  the root itself (or of its 5th and 7th partials) is there. A power chord has
+  what sounds the root and its fifth explain, and by how much of the root itself (or of its 5th and 7th partials) is there. A power chord has
   the whole series of the note an octave under its root except those, so it is
   read as its root; a thin note with a weak fundamental has them and keeps it.
   A Viterbi path over the sounding stretch then pays for every change of root,
@@ -109,9 +109,10 @@ A note starts where the level rises, if it does near the change of path.
   input's own level. When the input has that fundamental the sine is pulled into
   phase with it (a quadrature detector and a first-order loop, 50 ms, at most
   3 % of the frequency), or the two would beat; when not, it runs free.
-- **Tail**: mono resonators at the note, fed with the added signal, T60 =
-  `tail`. Half and half with the direct part, so a held note does not get
-  louder. A new note takes another resonator: the old one rings at its pitch.
+- **Tail** (`tail_mode`, off): mono resonators at the note, fed with the added
+  signal, T60 = `tail`, at `tail_amount` under it (-14 dB; in the prototype a
+  tail as loud as the boost was too much). It takes the place of that share of
+  the direct part while the note holds, so a held note does not get louder. A new note takes another resonator: the old one rings at its pitch.
 - **Duck**: the key (the bass, through a bus), low-passed at 200 Hz, lowers the
   added signal by what it exceeds `duck_threshold`, at most `duck` dB.
 - **Limit**: the added signal never exceeds `limit` dBFS. No look-ahead, so the
@@ -152,8 +153,16 @@ lane and back. `ui_root_window`: the window, and that no two texts overlap.
 ## 8. Open
 
 Nothing is compiled or run. The bars are estimates, golden files are not
-generated, CPU is not measured (`EXPERIMENTAL`: built, not installed). The
-detector has never heard a real DI: its coverage on the owner's two DIs, against
-the prototype's half, is the first thing to measure. A dyad with the fifth in
+generated, CPU is not measured (`EXPERIMENTAL`: built, and installed only by a
+build with `SONORA_INSTALL_EXPERIMENTAL=ON`).
+
+The detector's algorithm was tried as a numpy model, not as this code. On
+synthetic plucks (three tunings, single notes and power chords, 4 to 11 notes a
+second) 89 % of the note time had the right root, 64 % before the "explains" factor
+was added; fast palm-muted chords are the weak case, 82 to 84 %. On 8 s pieces of
+the owner's left and right rhythm takes every sounding frame had a note, and
+the two performances, analysed apart, agreed on 88 % (a held riff), 67 % and 59 %
+(busy parts), 4 to 11 % an octave apart. Agreement is not truth: a mistake both
+make counts as right. A dyad with the fifth in
 the bass is read as its lowest note. The first 50 ms of a generated tone may be
 partly out of phase.

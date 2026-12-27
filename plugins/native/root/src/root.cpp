@@ -100,12 +100,13 @@ private:
 
     // Moves every setting `m` samples on; the step of the gain over them.
     double control(std::uint32_t m) noexcept {
-        for (const std::uint32_t p : {kBoost, kFocus, kLevel, kGlide, kTail, kLimit, kDuck, kDuckThreshold})
+        for (const std::uint32_t p : {kBoost, kFocus, kLevel, kGlide, kTail, kTailAmount, kLimit, kDuck, kDuckThreshold})
             smoother(p).advance(m);
         CoreSettings s;
         s.focus = smoother(kFocus).current();
         s.glide_s = smoother(kGlide).current() * 1e-3;
-        s.tail_s = smoother(kTail).current() * 1e-3;
+        s.tail_s = value(kTailMode) >= 0.5f ? smoother(kTail).current() * 1e-3 : 0.0;
+        s.tail_share = dsp::db_to_gain(smoother(kTailAmount).current());
         s.generate = generating();
         core_.control(static_cast<double>(value(kNote)), s, m);
         guard_.control(smoother(kDuck).current(), smoother(kDuckThreshold).current(),

@@ -17,7 +17,6 @@ constexpr double kShut = 1e-6;
 // Over two periods of the lowest notes, or a pulse-like wave reads 2 dB loud.
 constexpr double kLevelMean = 0.030;
 constexpr double kLevelFall = 0.080;
-constexpr double kTailShare = 0.5;
 constexpr double kTailFade = 0.020;
 }  // namespace
 
@@ -78,7 +77,7 @@ void RootCore::tick(const double* x, std::uint32_t channels, double gain, double
     power_ = std::fmax(mean_, power_ * power_fall_);
 
     const double gate = opened();
-    double sum = 0.0;
+    double sum = 0.0;  // its middle, which feeds the tail
     if (gate == 0.0) {
         for (std::uint32_t c = 0; c < channels; ++c) added[c] = 0.0;
     } else if (settings_.generate) {
@@ -94,7 +93,7 @@ void RootCore::tick(const double* x, std::uint32_t channels, double gain, double
         }
     }
 
-    const double share = settings_.tail_s > 0.0 ? kTailShare : 0.0;
+    const double share = settings_.tail_s > 0.0 ? settings_.tail_share : 0.0;
     tail_mix_ = tail_mix_ < share ? std::fmin(share, tail_mix_ + tail_step_) : std::fmax(share, tail_mix_ - tail_step_);
     const double ring = tail_.tick(sum);
     if (tail_mix_ == 0.0) return;

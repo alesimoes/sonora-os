@@ -13,10 +13,12 @@
     "A high-passed or thin guitar that has no fundamental left: use Tone."
   ],
   "how_to": [
-    "Insert AS Root (the LV2 one) on the guitar track.",
-    "Open the menu of the insert slot and choose Note Map. Pick the DI track of that guitar and press Analyze.",
+    "Insert AS Root (the LV2 one) on the guitar track, after any high-pass or EQ with a low cut: before it, the cut takes the boost away again.",
+    "Press Note Map in the window of the plug-in. Pick the clean DI track of that guitar (it may be muted) and press Analyze.",
     "Look at the notes and correct the wrong ones, then press Apply to Track.",
     "Set Listen to Added to hear only what is raised, then set it back to Off and adjust Boost.",
+    "Do the same on each guitar track: left and right have a map of their own.",
+    "A high-pass above the note, at 88 Hz for a riff on C2, leaves very little of the fundamental to raise. If Boost does nothing there, set Source to Tone.",
     "If it fights the bass, send the bass to a bus, choose that bus as the key and raise Duck."
   ],
   "controls": [
@@ -32,8 +34,12 @@
      "what": "Level of the added tone against the guitar.", "tips": ""},
     {"key": "glide", "label": "Glide", "range": "5 to 100 ms", "default": "25 ms",
      "what": "How fast the boost opens, closes and moves to the next note.", "tips": ""},
-    {"key": "tail", "label": "Tail", "range": "0 to 800 ms", "default": "0 (off)",
-     "what": "How long the added signal rings after the note, in mono.", "tips": "On fast riffs it clouds the low end."},
+    {"key": "tail_mode", "label": "Boost mode", "range": "no tail, tail", "default": "no tail",
+     "what": "No tail: the boost stops with the note. Tail: it rings on after the note, in mono.", "tips": "On fast riffs a tail clouds the low end."},
+    {"key": "tail", "label": "Tail", "range": "50 to 800 ms", "default": "250 ms",
+     "what": "How long the tail takes to die away.", "tips": "Works in the mode with tail."},
+    {"key": "tail_amount", "label": "Tail amount", "range": "-30 to 0 dB", "default": "-14 dB",
+     "what": "How loud the tail is against the boost.", "tips": "Keep it well under the boost."},
     {"key": "limit", "label": "Limit", "range": "-36 to 0 dBFS", "default": "-3 dBFS",
      "what": "The added signal never gets louder than this.", "tips": ""},
     {"key": "duck", "label": "Duck", "range": "0 to 24 dB", "default": "0 dB",

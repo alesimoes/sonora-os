@@ -99,7 +99,7 @@ Chans power_chord(double root, double seconds, double amplitude = 0.05) {
 
 void no_note_is_the_input() {
     const Chans in = measure::noise(kFs, -6.0, 0.5, 11);
-    expect(run({{"boost", 12.0f}, {"tail", 400.0f}}, in) == in, "no note: the output is the input, bit for bit");
+    expect(run({{"boost", 12.0f}, {"tail_mode", 1.0f}, {"tail", 400.0f}}, in) == in, "no note: the output is the input, bit for bit");
     // And again once a note has ended.
     const Chans out = run({{"boost", 12.0f}}, in, {note_at(0.0, kE2), note_at(0.05, 0.0)});
     expect(std::equal(out[0].begin() + std::ptrdiff_t(at(0.45)), out[0].end(), in[0].begin() + std::ptrdiff_t(at(0.45))),
@@ -109,7 +109,7 @@ void no_note_is_the_input() {
 
 void silence_stays_silent() {
     for (const float mode : {0.0f, 1.0f}) {
-        const Chans out = run({{"note", 82.4f}, {"mode", mode}, {"boost", 12.0f}, {"tail", 800.0f}},
+        const Chans out = run({{"note", 82.4f}, {"mode", mode}, {"boost", 12.0f}, {"tail_mode", 1.0f}, {"tail_amount", 0.0f}, {"tail", 800.0f}},
                               measure::silence(kFs, 0.5));
         expect(measure::peak(out[0]) == 0.0, "silence in, silence out", measure::peak(out[0]));
     }
@@ -121,8 +121,10 @@ void the_defaults_are_the_chosen_ones() {
     using namespace native::root;
     const native::ParamInfo* info = p->descriptor().params;
     expect(info[kMode].def == float(kEnhance) && info[kBoost].def == 6.0f && info[kFocus].def == 4.0f &&
-               info[kGlide].def == 25.0f && info[kTail].def == 0.0f,
-           "Enhance, 6 dB, Q 4, 25 ms, no tail");
+               info[kGlide].def == 25.0f && info[kTailMode].def == float(kWithoutTail),
+           "Enhance, 6 dB, Q 4, 25 ms, without tail");
+    // A tail as loud as the boost was too much to his ear.
+    expect(info[kTailAmount].def <= -10.0f, "a tail starts well under the boost", info[kTailAmount].def);
 }
 
 void the_boost_is_at_the_note() {
@@ -161,9 +163,9 @@ void note_changes_do_not_click() {
     const double notes[] = {kE2, kG2, kA2, 0.0, kE2, 146.8, 0.0, kA2};
     for (int i = 0; i < 64; ++i) line.push_back(note_at(0.25 + i * 0.0525, notes[i % 8]));
     for (const float mode : {0.0f, 1.0f})
-        for (const float tail : {0.0f, 800.0f}) {
-            const Settings s = {{"mode", mode}, {"boost", 12.0f}, {"level", 0.0f}, {"tail", tail},
-                                {"glide", 5.0f}, {"limit", 0.0f}, {"listen", 1.0f}};
+        for (const float tail : {0.0f, 1.0f}) {
+            const Settings s = {{"mode", mode}, {"boost", 12.0f}, {"level", 0.0f}, {"tail_mode", tail},
+                                {"tail", 800.0f}, {"tail_amount", 0.0f}, {"glide", 5.0f}, {"limit", 0.0f}, {"listen", 1.0f}};
             const Chans out = run(s, measure::zipper_tone(kFs, 4.0, -12.0), line);
             const double added = measure::to_db(measure::peak(out[0], at(0.3)));
             const double click = measure::to_db(measure::hf_residue_peak(out[0], kFs, at(0.1)));
@@ -189,7 +191,7 @@ void the_mono_sum_gains_the_whole_boost() {
         in[0][i] += side[0][i];
         in[1][i] -= side[0][i];
     }
-    const Chans out = run({{"note", float(kE2)}, {"boost", 9.0f}, {"tail", 300.0f}, {"limit", 0.0f}}, in);
+    const Chans out = run({{"note", float(kE2)}, {"boost", 9.0f}, {"tail_mode", 1.0f}, {"tail", 300.0f}, {"limit", 0.0f}}, in);
     std::vector<float> sum_in(in[0].size()), sum_out(in[0].size());
     for (std::size_t i = 0; i < in[0].size(); ++i) {
         sum_in[i] = 0.5f * (in[0][i] + in[1][i]);
@@ -209,7 +211,7 @@ void the_tail_and_the_tone_are_mono() {
             worst = std::max(worst, std::fabs(double(y[0][i]) - double(y[1][i])));
         return worst;
     };
-    const Chans tail = run({{"note", float(kE2)}, {"tail", 800.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in,
+    const Chans tail = run({{"note", float(kE2)}, {"tail_mode", 1.0f}, {"tail_amount", 0.0f}, {"tail", 800.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in,
                            {note_at(1.5, 0.0)});
     expect(measure::peak(tail[1], at(1.9)) > 1e-4, "the tail rings on both sides", measure::peak(tail[1], at(1.9)));
     expect(apart(tail, 1.9) < 1e-6, "and is one signal", apart(tail, 1.9));
@@ -250,7 +252,7 @@ void generate_follows_the_phase() {
 void the_limit_holds() {
     for (const float mode : {0.0f, 1.0f}) {
         const Chans out = run({{"note", float(kE2)}, {"mode", mode}, {"boost", 12.0f}, {"level", 0.0f},
-                               {"tail", 500.0f}, {"limit", -20.0f}, {"listen", 1.0f}},
+                               {"tail_mode", 1.0f}, {"tail", 500.0f}, {"limit", -20.0f}, {"listen", 1.0f}},
                               measure::sine(kFs, kE2, -1.0, 1.5));
         const double peak = measure::to_db(measure::peak(out[0], at(0.1)));
         expect(peak < -19.99, "the added signal stays under Limit", peak);
@@ -275,15 +277,15 @@ void the_key_ducks_what_is_added() {
 
 void the_tail_rings_after_the_note() {
     const Chans in = measure::concat({measure::sine(kFs, kE2, -12.0, 1.5), measure::silence(kFs, 1.5)});
-    const auto added = [&](float tail) {
-        return run({{"note", float(kE2)}, {"tail", tail}, {"limit", 0.0f}, {"listen", 1.0f}}, in, {note_at(1.5, 0.0)});
+    const auto added = [&](float mode) {
+        return run({{"note", float(kE2)}, {"tail_mode", mode}, {"tail", 600.0f}, {"tail_amount", -6.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in, {note_at(1.5, 0.0)});
     };
-    const Chans dry = added(0.0f), wet = added(600.0f);
+    const Chans dry = added(0.0f), wet = added(1.0f);
     const auto held = [](const Chans& y) { return measure::to_db(measure::rms(y[0], at(1.0), at(1.4)) + 1e-9); };
     const auto rung = [](const Chans& y) { return measure::to_db(measure::rms(y[0], at(1.75), at(1.85)) + 1e-9); };
     expect(std::fabs(held(wet) - held(dry)) < 0.3, "a tail does not raise a held note", held(wet) - held(dry));
     expect(rung(dry) - held(dry) < -60.0, "without a tail it stops", rung(dry) - held(dry));
-    // Half the signal, then 60 dB in 600 ms: -6 - 30 at 300 ms.
+    // Tail amount -6 dB, then 60 dB in 600 ms: -6 - 30 at 300 ms.
     const double fall = rung(wet) - held(wet);
     expect(fall > -41.0 && fall < -31.0, "with one it falls 60 dB in Tail", fall);
     expect(measure::peak(wet[0], at(2.9)) == 0.0, "and ends");
@@ -298,7 +300,7 @@ void listen_is_never_bounced() {
 }
 
 void no_heap_call_in_process() {
-    auto p = make({{"boost", 9.0f}, {"tail", 400.0f}, {"duck", 6.0f}});
+    auto p = make({{"boost", 9.0f}, {"tail_mode", 1.0f}, {"tail", 400.0f}, {"duck", 6.0f}});
     std::vector<float> l(256, 0.1f), r(256, 0.1f), ol(256), orr(256);
     const float* in[2] = {l.data(), r.data()};
     float* out[2] = {ol.data(), orr.data()};

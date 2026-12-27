@@ -4,7 +4,7 @@
   "note": "ADR-0413, first bars, set before the first run of the C++ code: NOTHING HERE IS MEASURED ON IT YET, the CPU bars included (class A's, as AS Sub's). What is added, where, the note changes, the limit, the ducking and the tail are held by the dsp_root suite. The zipper sweeps run with the note at 100 Hz, on the zipper tone.",
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["note", "boost", "focus", "level", "glide", "tail", "limit", "duck", "duck_threshold"],
+  "zipper": ["note", "boost", "focus", "level", "glide", "tail", "tail_amount", "limit", "duck", "duck_threshold"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,
