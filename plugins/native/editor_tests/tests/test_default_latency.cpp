@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "sonora/measure/measure.h"
+#include "sonora/native/air.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
 #include "sonora/native/chorus.h"
@@ -106,6 +107,7 @@ std::vector<Entry> zero_latency_processors() {
         {"mixbus", [] { return make_mixbus(); }},
         {"multiband", [] { return make_multiband(); }},
         {"opto", [] { return make_opto(); }},
+        {"air", [] { return make_air(); }},
         {"passiveeq", [] { return make_passiveeq(); }},
         {"phaser", [] { return make_phaser(); }},
         {"reverb", [] { return make_reverb(); }},

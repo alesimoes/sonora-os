@@ -38,6 +38,7 @@
 #include "sonora/native/limiter.h"
 #include "sonora/native/mixbus.h"
 #include "sonora/native/opto.h"
+#include "sonora/native/air.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/varimu.h"
 
@@ -120,6 +121,10 @@ void frequency_cases() {
                     {"bell2_type", 2}, {"bell2_gain", -5}, {"bell2_freq", 4000}, {"low_shelf_type", 0},
                     {"low_shelf_gain", 7}, {"low_shelf_freq", 100}, {"high_shelf_type", 3}, {"high_shelf_freq", 13000}},
                    48000.0);
+    frequency_case("air", make_air,
+                   {{"g40", 8}, {"g650", -4}, {"g2k5", 6}, {"g_air", 12}, {"air_freq", 5}, {"output", -1}}, 48000.0);
+    frequency_case("air manual Q 44.1k", make_air,
+                   {{"g160", 9}, {"low_q_law", 1}, {"low_q", 2}, {"g_air", 9}, {"air_freq", 4}}, 44100.0);
     frequency_case("passiveeq", make_passiveeq,
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},
@@ -300,7 +305,7 @@ void nodes_name_real_parameters() {
     const Entry all[] = {{"eq", make_eq},           {"passiveeq", make_passiveeq}, {"compressor", make_compressor},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
-                         {"limiter", make_limiter}};
+                         {"limiter", make_limiter}, {"air", make_air}};
     for (const Entry& e : all) {
         auto p = e.factory();
         const ResponseModel* m = p->response();
