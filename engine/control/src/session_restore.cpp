@@ -5,6 +5,7 @@
 // from Session::process(): it reads files and hands the saver its jobs.
 #include "sonora/session_restore.h"
 
+#include <algorithm>
 #include <chrono>
 #include <ctime>
 #include <filesystem>
@@ -42,6 +43,14 @@ uint64_t modified_unix_ms(const fs::path& p) {
     return ms > 0 ? static_cast<uint64_t>(ms) : 1;
 }
 
+// False when either time cannot be read: the generation then decides alone.
+bool written_before(const fs::path& a, const fs::path& b) {
+    std::error_code ea, eb;
+    const fs::file_time_type at = fs::last_write_time(a, ea);
+    const fs::file_time_type bt = fs::last_write_time(b, eb);
+    return !ea && !eb && at < bt;
+}
+
 }  // namespace
 
 bool read_session_bytes(const std::string& file, std::string& bytes, std::string& why) {
@@ -67,6 +76,7 @@ bool read_session_bytes(const std::string& file, std::string& bytes, std::string
 }
 
 bool newer_autosave(const std::string& session_file, Newer& out) {
+    out = Newer{};
     const std::string autosave = session_files::autosave_file_of(session_file);
     std::error_code ec;
     if (fs::equivalent(autosave, session_file, ec)) return false;
@@ -81,10 +91,26 @@ bool newer_autosave(const std::string& session_file, Newer& out) {
         autosave_generation <= file_generation) {
         return false;
     }
+    if (written_before(autosave, session_file)) {
+        out.outdated = autosave;
+        return false;
+    }
     out.autosave = autosave;
     out.bytes = std::move(autosave_bytes);
     out.saved_at_ms = modified_unix_ms(autosave);
     return true;
+}
+
+uint64_t next_save_generation(const std::string& session_file) {
+    std::uint64_t newest = 0;
+    for (const std::string& file : {session_file, session_files::autosave_file_of(session_file)}) {
+        std::string bytes, why;
+        std::uint64_t generation = 0;
+        if (read_session_bytes(file, bytes, why) && model::file_save_generation(bytes, generation)) {
+            newest = std::max(newest, generation);
+        }
+    }
+    return newest + 1;
 }
 
 bool set_aside_autosave(const std::string& session_file, long long now_seconds, std::string& moved,
@@ -141,7 +167,10 @@ bool EngineControlServer::discard_as_load(api::ModelRequest& m, std::string& why
 
 bool EngineControlServer::load_restoring(model::Document& next, const std::string& file) {
     session_restore::Newer newer;
-    if (!session_restore::newer_autosave(file, newer)) return false;
+    if (!session_restore::newer_autosave(file, newer)) {
+        outdated_autosave_ = std::move(newer.outdated);
+        return false;
+    }
     // One that does not load (a newer format, a MIDI sequence missing) opens
     // the file instead: a restore never leaves the operator with less than
     // the plain open would.
@@ -166,6 +195,14 @@ void EngineControlServer::finish_restoring_load(bool discarding) {
             e.text = "Reverted to the saved file, but " + why;
             post_event(e);
         }
+    }
+    if (!outdated_autosave_.empty()) {
+        api::EngineEvent e;
+        e.kind = api::EventKind::Notice;
+        e.text = "Opened the saved file, not its autosave: the autosave was written before the last "
+                 "save. It is kept at " + outdated_autosave_;
+        outdated_autosave_.clear();
+        post_event(e);
     }
     if (!restoring_) {
         restored_at_ms_ = 0;

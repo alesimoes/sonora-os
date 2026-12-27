@@ -43,22 +43,33 @@ EngineWaiter::Step EngineWaiter::step() {
         say(QStringLiteral("This system has no engine control socket, so no engine can be reached."));
         return Step::Waiting;
     }
-    if (!probe_()) {
+    if (!connected_ && !probe_()) {
         say(QStringLiteral("No engine is listening at %1 yet.").arg(endpoint_));
         return Step::Waiting;
     }
     std::string why;
-    switch (attach_(why)) {
+    const Attach got = attach_(why);
+    connected_ = got == Attach::NotYet;
+    switch (got) {
         case Attach::Attached: say(QString()); return Step::Attached;
         case Attach::Refused:
             refusal_ = QString::fromStdString(why);
             say(refusal_);
             return Step::Refused;
+        case Attach::Away:
+            say(QStringLiteral("The engine at %1 is not answering: %2")
+                    .arg(endpoint_, QString::fromStdString(why)));
+            return Step::Waiting;
         case Attach::NotYet: break;
     }
     say(QStringLiteral("The engine at %1 is starting: %2")
             .arg(endpoint_, QString::fromStdString(why)));
     return Step::Waiting;
+}
+
+void EngineWaiter::stop() {
+    stopped_ = true;
+    emit stopped();
 }
 
 EngineWaiter::Step EngineWaiter::run(int period_ms, const std::function<void()>& on_waiting) {
@@ -72,23 +83,28 @@ EngineWaiter::Step EngineWaiter::run(int period_ms, const std::function<void()>&
         s = step();
         if (s != Step::Waiting) loop.quit();
     });
+    QObject::connect(this, &EngineWaiter::stopped, &loop, &QEventLoop::quit);
     timer.start();
-    loop.exec();
+    if (!stopped_) loop.exec();
     return s;
 }
 
 EngineWaiter::Attacher socket_attacher(std::string endpoint, int connect_timeout_ms,
                                        std::unique_ptr<client::SocketEngine>& out) {
-    return [endpoint = std::move(endpoint), connect_timeout_ms, &out](std::string& why) {
-        client::SocketEngine::Options so;
-        so.endpoint = endpoint;
-        so.connect_timeout_ms = connect_timeout_ms;
-        auto s = std::make_unique<client::SocketEngine>(so);
-        if (s->connect(why)) {
-            out = std::move(s);
+    client::SocketEngine::Options so;
+    so.endpoint = std::move(endpoint);
+    so.connect_timeout_ms = connect_timeout_ms;
+    // Shared because std::function copies what it holds.
+    auto held = std::make_shared<std::unique_ptr<client::SocketEngine>>();
+    return [so, held, &out](std::string& why) {
+        if (!*held) *held = std::make_unique<client::SocketEngine>(so);
+        client::SocketEngine& s = **held;
+        if (s.connect(why)) {
+            out = std::move(*held);
             return EngineWaiter::Attach::Attached;
         }
-        return s->refused_version() ? EngineWaiter::Attach::Refused : EngineWaiter::Attach::NotYet;
+        if (s.refused_version()) return EngineWaiter::Attach::Refused;
+        return s.awaiting_hello() ? EngineWaiter::Attach::NotYet : EngineWaiter::Attach::Away;
     };
 }
 

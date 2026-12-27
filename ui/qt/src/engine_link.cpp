@@ -19,11 +19,12 @@ int open_engine_link(const Options& opt, EngineLink& link, const std::function<i
     const EngineChoice choice = choose_engine(
         {opt.fake_engine, opt.demo, opt.kiosk, opt.demo_on_engine,
          !endpoint.empty() && platform::endpoint_live(endpoint)});
-    if (choice == EngineChoice::WaitForSocket) {
+    if (choice != EngineChoice::Fake) {
         std::unique_ptr<client::SocketEngine> s;
         EngineWaiter waiter(QString::fromStdString(endpoint),
                             [&endpoint]() { return platform::endpoint_live(endpoint); },
-                            socket_attacher(endpoint, 5000, s));
+                            socket_attacher(endpoint,
+                                            opt.kiosk ? client::kKioskConnectTimeoutMs : 200, s));
         QQuickView wait_view;
         const EngineWaiter::Step got = waiter.run(500, [&]() {
             std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
@@ -34,19 +35,19 @@ int open_engine_link(const Options& opt, EngineLink& link, const std::function<i
             }
             if (!opt.kiosk) wait_view.resize(1280, 720);
             wait_view.show();
+            QObject::connect(&wait_view, &QWindow::visibleChanged, &waiter, [&waiter](bool visible) {
+                if (!visible) waiter.stop();
+            });
         });
+        if (got == EngineWaiter::Step::Waiting) {
+            std::fprintf(stderr, "sonora-ui: closed while waiting for the engine: %s\n",
+                         qPrintable(waiter.detail()));
+            return 1;
+        }
         if (got == EngineWaiter::Step::Refused) {
             std::fprintf(stderr, "sonora-ui: %s\n", qPrintable(waiter.refusal()));
             return refuse(waiter.refusal());
         }
-        link.socket = s.get();
-        link.backend = std::move(s);
-        std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());
-    } else if (choice == EngineChoice::Socket) {
-        client::SocketEngine::Options so;
-        so.endpoint = endpoint;
-        if (opt.kiosk) so.connect_timeout_ms = client::kKioskConnectTimeoutMs;
-        auto s = std::make_unique<client::SocketEngine>(so);
         link.socket = s.get();
         link.backend = std::move(s);
         std::fprintf(stderr, "sonora-ui: on the engine at %s\n", endpoint.c_str());

@@ -8,6 +8,7 @@
 // engine check (record gate, plug-ins loading, structure lock). Nothing
 // here runs on the audio thread: the audio thread sees only the plan the
 // edit path publishes, as for any interface edit.
+#include <algorithm>
 #include <chrono>
 #include <filesystem>
 #include <functional>
@@ -32,6 +33,7 @@
 #include "sonora/model/session_file.h"
 #include "sonora/session.h"
 #include "sonora/session_files/session_folder.h"
+#include "sonora/session_restore.h"
 
 namespace sonora {
 
@@ -313,6 +315,13 @@ bool EngineControlServer::agent_save(const std::string& id, const std::string& a
     if (!message.empty()) return false;
     model::WriteInfo info;
     info.written_by = "sonora-engine (mix agent)";
+    // Read before a Save As moves its target to the trash. Above the session's
+    // own file too, as the interface's Save As is.
+    info.save_generation = session_restore::next_save_generation(file);
+    if (!session_file_.empty() && session_file_ != file) {
+        info.save_generation =
+            std::max(info.save_generation, session_restore::next_save_generation(session_file_));
+    }
     std::string bytes;
     if (!model::serialize(document_->current(), info, bytes, message)) return false;
     api::ModelRequest m;

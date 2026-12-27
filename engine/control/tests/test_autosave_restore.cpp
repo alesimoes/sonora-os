@@ -248,6 +248,41 @@ void only_a_newer_autosave_is_chosen() {
     fs::remove_all(dir, ec);
 }
 
+// 2026-12-25: a file saved at 19:42 with generation 0 lost to an autosave of
+// 19:30. The generation alone no longer decides.
+void an_autosave_written_before_the_file_never_wins() {
+    const fs::path dir = fresh_dir("outdated");
+    const fs::path other = fresh_dir("outdated_song");
+    const model::Snapshot start = start_document(dir);
+    const fs::path file = other / "Song.sonora";
+    const fs::path autosave = session_files::autosave_file_of(file.string());
+    const std::string saved = session_bytes(start, "Saved last", 0);
+    const std::string stale = session_bytes(start, "Stale", 7);
+    CHECK(write(file, saved) && write(autosave, stale));
+    fs::last_write_time(autosave, fs::last_write_time(file) - std::chrono::minutes(12));
+    session_restore::Newer newer;
+    CHECK(!session_restore::newer_autosave(file.string(), newer));
+    CHECK(newer.outdated == autosave.string());
+    {
+        Run b(dir, options(start, 0, false));
+        CHECK(b.ok());
+        const api::CommandReply* r = b.load(file, saved, true);
+        CHECK(r != nullptr && r->result == DispatchResult::Ok && r->restored_from_autosave_at == 0);
+        CHECK(b.shows("Saved last"));
+        // Said, with where the autosave is; and it is still there.
+        CHECK(wait_for([&]() {
+            for (const api::EngineEvent& e : b.events()) {
+                if (e.kind == api::EventKind::Notice && e.text.find(autosave.string()) != std::string::npos) return true;
+            }
+            return false;
+        }));
+    }
+    CHECK(read(autosave) == stale && read(file) == saved);
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    fs::remove_all(other, ec);
+}
+
 void revert_sets_the_autosave_aside_never_deletes_it() {
     const fs::path dir = fresh_dir("aside");
     const model::Snapshot start = start_document(dir);
@@ -453,6 +488,7 @@ void a_clean_exit_writes_a_last_autosave() {
 
 int main() {
     only_a_newer_autosave_is_chosen();
+    an_autosave_written_before_the_file_never_wins();
     revert_sets_the_autosave_aside_never_deletes_it();
     rotation_keeps_autosave_keep_copies();
     a_killed_engine_comes_back_from_its_autosave();

@@ -167,7 +167,6 @@ bool SocketEngine::connect(std::string& error) {
         error = "no engine answered on " + opts_.endpoint +
                 (last_error_.empty() ? std::string() : ": " + last_error_);
     }
-    channel_.reset();
     return false;
 }
 

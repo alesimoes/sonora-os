@@ -15,6 +15,19 @@ namespace {
 const QString kLastKey = QStringLiteral("session/last");
 
 QSettings settings() { return QSettings(QStringLiteral("Sonora"), QStringLiteral("sonora-ui")); }
+
+// Calls `attempt` every `interval_ms`, on `owner`'s time, until it decides.
+void poll_until_decided(QObject* owner, int interval_ms, std::function<LaunchOutcome()> attempt) {
+    auto* timer = new QTimer(owner);
+    timer->setInterval(interval_ms);
+    QObject::connect(timer, &QTimer::timeout, owner, [timer, attempt = std::move(attempt)]() {
+        if (attempt() != LaunchOutcome::Waiting) {
+            timer->stop();
+            timer->deleteLater();
+        }
+    });
+    timer->start();
+}
 }  // namespace
 
 QString QSettingsLastSession::last() const { return settings().value(kLastKey).toString(); }
@@ -65,15 +78,45 @@ LaunchOutcome SessionLaunch::attempt() {
 
 void SessionLaunch::start_polling(int interval_ms, int max_attempts) {
     attempts_left_ = max_attempts;
-    auto* timer = new QTimer(this);
-    timer->setInterval(interval_ms);
-    connect(timer, &QTimer::timeout, this, [this, timer]() {
-        if (attempt() != LaunchOutcome::Waiting) {
-            timer->stop();
-            timer->deleteLater();
+    poll_until_decided(this, interval_ms, [this]() { return attempt(); });
+}
+
+RequestedOpen::RequestedOpen(SessionModel& session, QString file, std::function<bool()> ready,
+                             std::function<void()> opened, QObject* parent)
+    : QObject(parent),
+      session_(session),
+      file_(std::move(file)),
+      ready_(std::move(ready)),
+      opened_(std::move(opened)) {}
+
+LaunchOutcome RequestedOpen::refuse(LaunchOutcome outcome, const QString& why) {
+    emit session_.openNotice(file_ + QStringLiteral(" was not opened: ") + why);
+    return outcome_ = outcome;
+}
+
+LaunchOutcome RequestedOpen::attempt() {
+    if (outcome_ != LaunchOutcome::Waiting) return outcome_;
+    if (!ready_()) {
+        if (attempts_left_ > 0 && --attempts_left_ == 0) {
+            return refuse(LaunchOutcome::Abandoned,
+                          QStringLiteral("the engine has not sent its session; use File > Open "
+                                         "once it answers"));
         }
-    });
-    timer->start();
+        return outcome_;
+    }
+    std::string why;
+    // `discard`: the operator named this session at launch, as for the last one.
+    if (!session_.openSessionFile(file_, true, why, session_.prefRestoreAutosave())) {
+        return refuse(LaunchOutcome::Refused, QString::fromStdString(why));
+    }
+    outcome_ = LaunchOutcome::Opened;
+    if (opened_) opened_();
+    return outcome_;
+}
+
+void RequestedOpen::start_polling(int interval_ms, int max_attempts) {
+    attempts_left_ = max_attempts;
+    poll_until_decided(this, interval_ms, [this]() { return attempt(); });
 }
 
 }  // namespace sonora::ui

@@ -42,10 +42,10 @@ class SharedRegion;
 
 namespace sonora::client {
 
-// Under the kiosk the unit restarts a UI that could not reach its engine, but
-// StartLimitBurst=5 in 60 s turns five 3 s attempts into the display fallback
+// Under the kiosk the unit restarts a UI that could not reach its engine, and
+// StartLimitBurst=5 in 60 s turns short attempts into the display fallback
 // before a cold engine on a slow machine has said hello (nightly-boot, QEMU
-// without KVM, 2026-11-09 on). The wait must outlast that start budget.
+// without KVM, 2026-11-09 on). Each attempt must outlast that start budget.
 constexpr int kKioskConnectTimeoutMs = 45000;
 
 class SocketEngine final : public api::EngineControl {
@@ -69,7 +69,9 @@ public:
     ~SocketEngine() override;
 
     // Fails, with a reason to show the operator, when no engine answers
-    // within the timeout or it speaks another version.
+    // within the timeout or it speaks another version. A connection still
+    // waiting for its Hello at the timeout stays open, and the next call goes
+    // on waiting on it: the engine opens its socket well before it greets.
     bool connect(std::string& error) override;
     const api::Hello& hello() const override { return hello_; }
     uint64_t send(const api::CommandRequest& request) override;
@@ -82,6 +84,8 @@ public:
 
     // A greeted connection now.
     bool connected() const { return greeted_; }
+    // A connection stands and its Hello has not come yet.
+    bool awaiting_hello() const { return channel_ != nullptr && !greeted_; }
     // Hellos received: 1 after connect(), one more per reconnection.
     uint64_t greetings() const { return greetings_; }
     // Why the last connection ended or the last attempt failed.

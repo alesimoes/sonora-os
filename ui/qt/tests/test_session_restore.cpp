@@ -311,6 +311,49 @@ int an_open_with_a_newer_autosave_holds_no_notice() {
     return 0;
 }
 
+// `--open`: nothing is asked of the engine before its document is here, and
+// the callback runs once the session is.
+int a_requested_session_waits_for_the_engine() {
+    Rig writer;
+    CHECK(writer.connect());
+    const QString file = saved_session(writer);
+    CHECK(!file.isEmpty());
+    Rig r;
+    int opened = 0;
+    RequestedOpen open(r.session, file, [&r] { return r.ready(); }, [&opened] { ++opened; });
+    CHECK(open.attempt() == LaunchOutcome::Waiting);
+    CHECK(opened == 0 && r.session.sessionFile().isEmpty());
+    CHECK(r.connect());
+    CHECK(open.attempt() == LaunchOutcome::Opened);
+    CHECK(open.attempt() == LaunchOutcome::Opened && opened == 1);
+    r.settle();
+    CHECK(r.session.sessionFile() == file);
+    CHECK(r.shell.notices().isEmpty());
+    return 0;
+}
+
+// A refused `--open` holds a notice with the file and the reason; so does
+// the same file from File > Open.
+int a_refused_open_says_why() {
+    Rig r;
+    CHECK(r.connect());
+    const QString file = r.dir.path() + QStringLiteral("/Broken.sonora");
+    QFile out(file);
+    CHECK(out.open(QIODevice::WriteOnly));
+    out.write("{\"sonora_session\": ");
+    out.close();
+    std::string why;
+    CHECK(!r.session.openSessionFile(file, true, why) && !why.empty());
+    CHECK(r.shell.notices().size() == 1);
+    int opened = 0;
+    RequestedOpen open(r.session, file, [&r] { return r.ready(); }, [&opened] { ++opened; });
+    CHECK(open.attempt() == LaunchOutcome::Refused && opened == 0);
+    CHECK(r.shell.notices().size() == 1);
+    const QString said = r.shell.notices().at(0);
+    CHECK(said.contains(file) && said.contains(QString::fromStdString(why)));
+    return 0;
+}
+
 // "Autosaved, but ..." comes with every autosave while its cause lasts; the
 // panel holds the text once, however often the engine says it.
 int a_repeated_engine_notice_is_held_once() {
@@ -342,6 +385,8 @@ int main(int argc, char** argv) {
     rc |= the_preferences_turn_it_off();
     rc |= nothing_remembered_and_not_ready_do_nothing();
     rc |= an_open_with_a_newer_autosave_holds_no_notice();
+    rc |= a_requested_session_waits_for_the_engine();
+    rc |= a_refused_open_says_why();
     rc |= a_repeated_engine_notice_is_held_once();
     if (rc == 0) std::printf("ok\n");
     return rc;

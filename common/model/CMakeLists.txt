@@ -267,6 +267,10 @@ add_test(NAME model_playlists COMMAND test_model_playlists)
 add_executable(test_model_playlist_regions tests/test_playlist_regions.cpp)
 target_link_libraries(test_model_playlist_regions PRIVATE sonora_model_audited)
 add_test(NAME model_playlist_regions COMMAND test_model_playlist_regions)
+# A file whose crossfades are out of order opens, sorted, with a repair.
+add_executable(test_model_crossfade_order tests/test_crossfade_order.cpp)
+target_link_libraries(test_model_crossfade_order PRIVATE sonora_model_audited)
+add_test(NAME model_crossfade_order COMMAND test_model_crossfade_order)
 
 add_executable(test_model_random_edits tests/test_random_edits.cpp)
 target_link_libraries(test_model_random_edits PRIVATE sonora_model_audited)

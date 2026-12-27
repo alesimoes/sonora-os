@@ -122,6 +122,25 @@ void the_run() {
                        [](std::string&) { return EngineWaiter::Attach::Attached; });
     CHECK(later.run(1, [&shown]() { ++shown; }) == EngineWaiter::Step::Attached);
     CHECK(shown == 1 && looks == 4);
+
+    // The page closed: the wait ends, unattached.
+    EngineWaiter closed(QStringLiteral("e"), []() { return false; },
+                        [](std::string&) { return EngineWaiter::Attach::Attached; });
+    CHECK(closed.run(1, [&closed]() { closed.stop(); }) == EngineWaiter::Step::Waiting);
+}
+
+// While a connection waits for its Hello no probe is made; once it is lost
+// the probe decides again.
+void one_connection_at_a_time() {
+    int probes = 0;
+    EngineWaiter::Attach answer = EngineWaiter::Attach::NotYet;
+    EngineWaiter w(QStringLiteral("e"), [&probes]() { return ++probes > 0; },
+                   [&answer](std::string&) { return answer; });
+    CHECK(w.step() == EngineWaiter::Step::Waiting && probes == 1);
+    CHECK(w.step() == EngineWaiter::Step::Waiting && probes == 1);
+    answer = EngineWaiter::Attach::Away;
+    CHECK(w.step() == EngineWaiter::Step::Waiting && probes == 1);
+    CHECK(w.step() == EngineWaiter::Step::Waiting && probes == 2);
 }
 
 QQuickItem* named(QQuickItem* item, const QString& name) {
@@ -152,6 +171,31 @@ void the_page() {
 
 #ifdef SONORA_ENGINE_BIN
 namespace fs = std::filesystem;
+
+// An engine that listens and is still starting: every step waits on the one
+// connection the first step made.
+void a_slow_hello_keeps_its_connection() {
+    const fs::path dir = fs::temp_directory_path() /
+                         ("sonora_test_slow_hello_" + std::to_string(::getpid()));
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    const std::string endpoint = (dir / "sock" / "engine.sock").string();
+    fs::create_directories(dir, ec);
+    std::string error;
+    auto listener = platform::ControlListener::listen(endpoint, error);
+    CHECK(listener != nullptr);
+    if (!listener) return;
+    std::unique_ptr<client::SocketEngine> attached;
+    EngineWaiter w(QString::fromStdString(endpoint), []() { return true; },
+                   socket_attacher(endpoint, 20, attached));
+    for (int i = 0; i < 3; ++i) CHECK(w.step() == EngineWaiter::Step::Waiting);
+    CHECK(w.detail().contains(QStringLiteral("is starting")) && !attached);
+    const auto first = listener->accept(1000, error);
+    CHECK(first != nullptr);
+    CHECK(listener->accept(0, error) == nullptr);
+    listener.reset();
+    fs::remove_all(dir, ec);
+}
 
 // The kiosk started before the engine: it waits, then attaches to the
 // engine started after it, through the same attacher main() uses.
@@ -210,8 +254,10 @@ int main(int argc, char** argv) {
     the_choice();
     the_steps();
     the_run();
+    one_connection_at_a_time();
     the_page();
 #ifdef SONORA_ENGINE_BIN
+    a_slow_hello_keeps_its_connection();
     attaches_to_a_late_engine();
 #endif
     if (failures != 0) {
