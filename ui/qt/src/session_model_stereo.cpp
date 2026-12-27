@@ -19,7 +19,7 @@ bool plain_audio(const model::TrackEdit& t, int channels) {
 
 QString SessionModel::stereoFold() const {
     const auto& tracks = ctl_.snapshot().edit->tracks;
-    const std::vector<int> rows = ctl_.selected_tracks();
+    const std::vector<int> rows = ctl_.chosen_tracks();
     const auto at = [&](int row) -> const model::TrackEdit* {
         return row >= 0 && row < static_cast<int>(tracks.size())
                    ? tracks[static_cast<std::size_t>(row)].get()
@@ -48,7 +48,7 @@ bool SessionModel::foldStereo(const QString& what) {
     if (!send_command_) return run(false, "no engine to fold tracks with");
     const auto& tracks = ctl_.snapshot().edit->tracks;
     QString ids;
-    for (const int row : ctl_.selected_tracks()) {
+    for (const int row : ctl_.chosen_tracks()) {
         if (!ids.isEmpty()) ids += QLatin1Char(' ');
         ids += QString::number(tracks[static_cast<std::size_t>(row)]->id);
     }

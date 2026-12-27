@@ -197,6 +197,12 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
     }
     if (!submit_compound(std::move(members), gesture, copy ? "copied" : "moved", why)) return false;
 
+    // The operator's own tracks stay theirs where they land.
+    const std::vector<int> was = chosen_tracks();
+    std::vector<int> mine;
+    for (std::size_t k = 0; k < sources.size(); ++k) {
+        if (std::find(was.begin(), was.end(), sources[k]) != was.end()) mine.push_back(dests[k]);
+    }
     const std::vector<int>& dest = dests;
     const int count = static_cast<int>(dest.size());
     select_span(dest.front(), count, to, to + (b - a));
@@ -204,6 +210,7 @@ bool EditController::transfer_range(int row_offset, Frames time_delta, bool copy
         sel_.tracks = 1;
         sel_.picked = dest;
     }
+    keep_choice(mine);
     follow_notice_.clear();
     if (!stayed.empty()) {
         follow_notice_ = std::string(gesture) + ": the automation of " + spoken_list(stayed) +

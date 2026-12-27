@@ -90,6 +90,7 @@ void EditController::select_span(int first, int count, Frames a, Frames b) {
     sel_.track = first;
     sel_.tracks = count;
     sel_.lead = -1;
+    sel_.chosen.clear();
     sel_.picked.clear();
     sel_.objects.clear();
     sel_.region = kNoId;
@@ -100,15 +101,19 @@ void EditController::select_span(int first, int count, Frames a, Frames b) {
 
 // Picked tracks stay picked, with the range moved; a run is selected again.
 void EditController::reselect(const Span& e, Frames a, Frames b) {
+    // The same tracks keep which of them the operator chose.
+    const bool same = span_tracks(e) == selected_tracks();
+    const int lead = same ? sel_.lead : -1;
+    const std::vector<int> chosen = same ? sel_.chosen : std::vector<int>{};
     if (e.tracks.empty()) {
         select_span(e.first, e.count, a, b);
-        return;
+    } else {
+        sel_.objects.clear();
+        sel_.region = kNoId;
+        set_rows(e.tracks);
     }
-    const int lead = sel_.lead;
-    sel_.objects.clear();
-    sel_.region = kNoId;
-    set_rows(e.tracks);
     sel_.lead = lead;
+    sel_.chosen = chosen;
     sel_.start = sel_.insertion = a;
     sel_.end = b;
 }
@@ -262,6 +267,9 @@ bool EditController::paste(std::string& why) {
     // As many lanes as tracks selected, which may lie apart: a lane each, in
     // order. Linked clips stand for every track of their Edit group.
     const std::vector<int> onto = linked_only() ? linked_rows({sel_.track}) : picked;
+    // Whose tracks those are, for the selection the paste leaves.
+    const std::vector<int> mine =
+        linked_only() ? std::vector<int>{sel_.track} : chosen_tracks();
     const bool each = lanes > 1 && !clipboard_.sparse && onto.size() == clipboard_.lanes.size();
     Clipboard brought;   // the clipboard with another session's audio mapped in
     const Clipboard* src = &clipboard_;
@@ -352,6 +360,7 @@ bool EditController::paste(std::string& why) {
         sel_.start = sel_.insertion = at;
         sel_.end = at + clipboard_.length();
     }
+    if (!src->sparse && dest == onto) keep_choice(mine);
     why.clear();
     if (!left_out.empty()) {
         why = "Pasted " + std::to_string(fit) + " of the clipboard's " + std::to_string(lanes) +

@@ -41,7 +41,7 @@ bool EditController::select_tracks(std::vector<int> indices) {
 void EditController::click_track(int index, bool shift, bool ctrl) {
     if (track(index) == nullptr) return;
     if (ctrl) {
-        std::vector<int> now = selected_tracks();
+        std::vector<int> now = chosen_tracks();
         const auto it = std::find(now.begin(), now.end(), index);
         if (it != now.end()) {
             now.erase(it);
@@ -57,7 +57,7 @@ void EditController::click_track(int index, bool shift, bool ctrl) {
         return;
     }
     if (shift && sel_.track >= 0) {
-        const std::vector<int> now = selected_tracks();
+        const std::vector<int> now = chosen_tracks();
         const int from = std::min(index, now.empty() ? index : now.front());
         const int to = std::max(index, now.empty() ? index : now.back());
         std::vector<int> run;

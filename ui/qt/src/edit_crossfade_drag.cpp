@@ -106,7 +106,7 @@ bool EditController::release_crossfade(const Drag& d, std::string& why) {
                                       [this](int i) { return !exact_fade(i); }),
                        rows.end());
             set_rows(rows);
-            sel_.lead = d.track;
+            keep_choice({d.track});
             return true;
         }
         select_span(d.track, 1, cut, cut);
@@ -115,7 +115,7 @@ bool EditController::release_crossfade(const Drag& d, std::string& why) {
     }
     select_span(d.track, 1, d.start, d.end);
     set_rows(d.rows);
-    sel_.lead = d.track;
+    keep_choice({d.track});
     return fade_selection(why);
 }
 

@@ -60,6 +60,7 @@ bool EditController::selection_holds(Id region, int track, Frames at) const {
 void EditController::set_picks(const std::vector<Id>& ids, Id primary, int fallback_track) {
     sel_.objects.clear();
     sel_.picked.clear();
+    sel_.chosen.clear();
     sel_.tracks = 1;
     sel_.autolane = sel_.point = -1;
     const TrackEdit* t = nullptr;

@@ -286,11 +286,24 @@ int test_delete() {
     CHECK(c.undo(why));
     CHECK(names(doc) == start && clips(doc) == all);
 
+    // A range spread by an Edit group asks for, and deletes, its own track only.
+    CHECK(c.group_track_list({1, 2}, "Kit", kGroupEdit, -1, why));
+    c.select_range(2, 0, kRate);
+    CHECK(c.selected_tracks().size() == 2);
+    ctx.argument.clear();
+    CHECK(local.dispatch("track.delete", ctx, why) == DispatchResult::Ok);
+    CHECK(asked.size() == 2 && asked.at(1).at(0).toInt() == 2);
+    CHECK(asked.at(1).at(1).toString().startsWith(QStringLiteral("Delete 1 track and ")));
+    ctx.argument = "confirmed";
+    CHECK(local.dispatch("track.delete", ctx, why) == DispatchResult::Ok);
+    CHECK(names(doc) == (std::vector<std::string>{start[0], start[1], start[3]}));
+    CHECK(c.undo(why) && c.undo(why) && names(doc) == start);
+
     // A single track with clips asks too; an empty one goes at once.
     c.select_track(0);
     ctx.argument.clear();
     CHECK(local.dispatch("track.delete", ctx, why) == DispatchResult::Ok);
-    CHECK(asked.size() == 2 && doc.snapshot().edit->tracks.size() == 4);
+    CHECK(asked.size() == 3 && doc.snapshot().edit->tracks.size() == 4);
     ModelDocument empty(make_empty_session(3, kRate));
     SessionModel plain(empty, peaks, true);
     CommandRegistry plain_local;

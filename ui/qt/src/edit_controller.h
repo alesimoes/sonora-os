@@ -358,6 +358,17 @@ public:
     // The one track a command for a single track acts on: the one the
     // operator selected on, when its Edit group spread the selection.
     int lead_track() const;
+    // The tracks a track command (Delete, Duplicate, Mute...) acts on: those
+    // the operator selected, without the ones an Edit group added, which it
+    // links for edits on the timeline only.
+    std::vector<int> chosen_tracks() const;
+    // The same as a first row and a count, for what takes one run; tracks
+    // that are not one run give the first alone.
+    struct TrackRun {
+        int first = -1;
+        int count = 1;
+    };
+    TrackRun chosen_run() const;
     // Exactly `indices` selected (a group's members); false when none exist.
     bool select_tracks(std::vector<int> indices);
     // A drag of track names, as Pro Tools': `moved` (display indices) go
@@ -1246,6 +1257,8 @@ private:
     void link_rows(int lead);
     // Exactly `rows` (ascending) selected, the time selection kept.
     void set_rows(const std::vector<int>& rows);
+    // Of the tracks now selected the operator chose `rows` only.
+    void keep_choice(const std::vector<int>& rows);
     // The members `op` leaves alone, and the hidden ones it edits, by name.
     std::string link_note(const model::Operation& op) const;
     // The gestures on linked clips (edit_group_gestures.cpp).

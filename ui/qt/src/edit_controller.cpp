@@ -418,6 +418,7 @@ void EditController::select_track(int index) {
     sel_.track = index;
     sel_.tracks = 1;
     sel_.lead = -1;
+    sel_.chosen.clear();
     sel_.picked.clear();
     sel_.objects.clear();
 }
@@ -439,6 +440,7 @@ bool EditController::select_region(Id region) {
     if (r == nullptr) return false;
     sel_.track = track_index(snapshot(), t->id);
     sel_.tracks = 1;
+    sel_.chosen.clear();
     sel_.picked.clear();
     sel_.objects.clear();
     sel_.region = r->id;
@@ -452,6 +454,8 @@ bool EditController::select_region(Id region) {
 void EditController::select_range(int index, Frames a, Frames b, int count) {
     if (track(index) == nullptr) return;
     sel_.track = index;
+    sel_.lead = -1;
+    sel_.chosen.clear();
     sel_.picked.clear();
     sel_.objects.clear();
     sel_.tracks = std::clamp(count, 1, static_cast<int>(snapshot().edit->tracks.size()) - index);
@@ -488,7 +492,13 @@ void EditController::apply_timeline_range(Frames a, Frames b) {
     const int t = std::max(sel_.track, 0);
     if (track(t) == nullptr) return;
     const auto r = link_->timeline();
-    select_range(t, r.start, r.end, sel_.tracks);
+    if (sel_.chosen.empty()) {
+        select_range(t, r.start, r.end, sel_.tracks);
+        return;
+    }
+    // From the operator's own tracks; their Edit group joins them again.
+    const TrackRun mine = chosen_run();
+    select_range(mine.first, r.start, r.end, mine.count);
 }
 
 void EditController::clear_selection() {

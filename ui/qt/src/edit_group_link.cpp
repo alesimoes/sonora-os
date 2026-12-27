@@ -6,6 +6,7 @@
 // what is selected, as they do on tracks and clips picked by hand, so each is
 // one undo step. A member whose clip lies elsewhere is left alone and named.
 #include <algorithm>
+#include <iterator>
 
 #include "edit_controller.h"
 #include "edit_controller_detail.h"
@@ -145,20 +146,53 @@ void EditController::set_rows(const std::vector<int>& rows) {
     sel_.tracks = run ? count : 1;
     sel_.picked = run ? std::vector<int>{} : rows;
     sel_.lead = -1;
+    sel_.chosen.clear();
+}
+
+void EditController::keep_choice(const std::vector<int>& rows) {
+    const std::vector<int> all = selected_tracks();
+    if (rows.empty() || rows.size() >= all.size() ||
+        !std::includes(all.begin(), all.end(), rows.begin(), rows.end())) {
+        return;
+    }
+    sel_.chosen = rows;
+    sel_.lead = rows.size() == 1 ? rows.front() : -1;
 }
 
 void EditController::link_rows(int lead) {
     if (sel_.region != kNoId || sel_.autolane >= 0) return;
-    const std::vector<int> rows = selected_tracks();
-    const std::vector<int> linked = linked_rows(rows);
+    const std::vector<int> rows = selected_tracks(), mine = chosen_tracks();
+    // Tracks already selected stay, one whose group was suspended since included.
+    std::vector<int> linked = linked_rows(mine);
+    linked.insert(linked.end(), rows.begin(), rows.end());
+    std::sort(linked.begin(), linked.end());
+    linked.erase(std::unique(linked.begin(), linked.end()), linked.end());
     if (linked != rows) set_rows(linked);
+    keep_choice(mine);
     // Tracks dragged over by hand keep the topmost as their one track.
-    sel_.lead = linked.size() > 1 && linked == linked_rows({lead}) ? lead : -1;
+    const bool one_group = linked.size() > 1 && linked == linked_rows({lead});
+    sel_.lead = one_group && contains(mine, lead) ? lead : -1;
+}
+
+std::vector<int> EditController::chosen_tracks() const {
+    std::vector<int> rows = selected_tracks();
+    std::vector<int> mine;
+    std::set_intersection(rows.begin(), rows.end(), sel_.chosen.begin(), sel_.chosen.end(),
+                          std::back_inserter(mine));
+    return mine.empty() ? rows : mine;
+}
+
+EditController::TrackRun EditController::chosen_run() const {
+    const std::vector<int> rows = chosen_tracks();
+    if (rows.empty()) return {sel_.track, 1};
+    const int count = static_cast<int>(rows.size());
+    return {rows.front(), rows.back() - rows.front() + 1 == count ? count : 1};
 }
 
 int EditController::lead_track() const {
-    const std::vector<int> rows = selected_tracks();
-    return rows.size() > 1 && contains(rows, sel_.lead) ? sel_.lead : sel_.track;
+    const std::vector<int> mine = chosen_tracks();
+    if (mine.empty()) return sel_.track;
+    return contains(mine, sel_.lead) ? sel_.lead : mine.front();
 }
 
 void EditController::forget_object_picks() {

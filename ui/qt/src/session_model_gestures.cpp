@@ -178,7 +178,7 @@ void SessionModel::selectTrack(int index) {
 
 QList<int> SessionModel::selectedTracks() const {
     QList<int> out;
-    for (const int i : ctl_.selected_tracks()) out << i;
+    for (const int i : ctl_.chosen_tracks()) out << i;
     return out;
 }
 

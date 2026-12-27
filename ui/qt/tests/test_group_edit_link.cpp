@@ -241,6 +241,29 @@ int test_the_next_track_is_past_the_group() {
     return 0;
 }
 
+// Edits reach the whole group; track commands stay on what the operator chose.
+int test_the_chosen_tracks_leave_out_what_the_group_added() {
+    using Rows = std::vector<int>;
+    Rig r(Tool::Select);
+    CHECK(group(r, {0, 1}));
+    CHECK(r.drag(kFrom, 1, kTo, 1));
+    CHECK((r.c.selected_tracks() == Rows{0, 1}) && r.c.chosen_tracks() == Rows{1});
+    CHECK(r.c.chosen_run().first == 1 && r.c.chosen_run().count == 1);
+    // An edit and a paste leave the choice as it was.
+    CHECK(r.c.duplicate(r.why) && r.c.chosen_tracks() == Rows{1});
+    CHECK(r.c.copy(r.why) && r.c.paste(r.why));
+    CHECK((r.c.selected_tracks() == Rows{0, 1}) && r.c.chosen_tracks() == Rows{1});
+    // Dragged over 1 and 2, the group adds 0.
+    CHECK(r.drag(kFrom, 1, kTo, 2));
+    CHECK((r.c.selected_tracks() == Rows{0, 1, 2}) && (r.c.chosen_tracks() == Rows{1, 2}));
+    CHECK(r.c.lead_track() == 1);
+    // Ctrl-click on a name adds to the chosen tracks, not to the linked ones.
+    CHECK(r.drag(kFrom, 1, kTo, 1));
+    r.c.click_track(3, false, true);
+    CHECK((r.c.selected_tracks() == Rows{1, 3}));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -260,6 +283,7 @@ int main() {
     failed += test_a_member_with_another_clip_is_left_alone_and_named();
     failed += test_a_frozen_member_refuses_the_whole_edit();
     failed += test_the_next_track_is_past_the_group();
+    failed += test_the_chosen_tracks_leave_out_what_the_group_added();
     if (failed != 0) return 1;
     std::printf("test_group_edit_link: ok\n");
     return 0;

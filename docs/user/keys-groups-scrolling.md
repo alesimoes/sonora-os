@@ -66,6 +66,9 @@ Work on one member and the others follow, as one undo step.
 - **To edit one member alone**, suspend the group: the dot in the Groups list,
   or Ctrl+Shift+G on a selected member. Then select again: what is already lit
   stays selected. The same key links the group again.
+- **Track commands do not follow an Edit group.** Delete, Duplicate, Mute, Hide,
+  Colour and the rest of the Track menu act on the tracks you selected yourself,
+  the ones whose names are lit. (Mute, Solo and Arm follow a Mix group.)
 - Loop, Consolidate, Stretch, clip gain points, sample edits, take lanes and
   automation lanes still change one track at a time.
 

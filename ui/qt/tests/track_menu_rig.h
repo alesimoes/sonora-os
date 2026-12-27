@@ -95,7 +95,7 @@ struct TrackMenuRig {
                     return i >= 0 && static_cast<std::size_t>(i) < engine.armed.size() &&
                            engine.armed[static_cast<std::size_t>(i)];
                 },
-                [this]() { return session.controller().selected_tracks(); }};
+                [this]() { return session.controller().chosen_tracks(); }};
     }
 
     std::uint64_t track_id(int i) const {

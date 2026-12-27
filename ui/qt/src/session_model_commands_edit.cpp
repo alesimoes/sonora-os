@@ -91,18 +91,18 @@ void SessionModel::installEditCommands(CommandRegistry& /*local*/, const Install
     // the first one's state (track_selection_targets.h).
     simple("track.toggle_mute", [this](const CommandContext& ctx, Why& why) {
         const int row = commandRow(ctx);
-        const std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        const std::vector<int> rows = targets_for(ctx, ctl_.chosen_tracks());
         return rows.size() < 2 ? ctl_.toggle_mute(row, why) : ctl_.spread_mute(row, rows, why);
     });
     simple("track.toggle_solo", [this](const CommandContext& ctx, Why& why) {
         const int row = commandRow(ctx);
-        const std::vector<int> rows = targets_for(ctx, ctl_.selected_tracks());
+        const std::vector<int> rows = targets_for(ctx, ctl_.chosen_tracks());
         return rows.size() < 2 ? ctl_.toggle_solo(row, why) : ctl_.spread_solo(row, rows, why);
     });
     // Mix and edit groups (ADR-0041). New groups the selected tracks; the
     // others act on the track given or the selected one.
     simple("group.new", [this](const CommandContext& ctx, Why& why) {
-        const std::vector<int> picked = ctl_.selected_tracks();
+        const std::vector<int> picked = ctl_.chosen_tracks();
         if (ctx.argument.empty()) {
             if (picked.size() < 2) {
                 why = picked.empty() ? "no track is selected; select two or more tracks to group"
