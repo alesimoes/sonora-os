@@ -44,4 +44,8 @@ bool band_crossover_limit(const api::PluginInfo& plugin, const BandValueOf& valu
 // when there is none.
 const api::PluginParam* band_crossover_param(const api::PluginInfo& plugin, const BandValueOf& value_of, int index);
 
+// Which active crossover `key` is, or -1: so a knob of the faceplate, a typed
+// value and a reset keep the same limits as the strip's handles.
+int band_crossover_index(const api::PluginInfo& plugin, const BandValueOf& value_of, const std::string& key);
+
 }  // namespace sonora::ui

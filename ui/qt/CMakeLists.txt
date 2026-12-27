@@ -1208,7 +1208,7 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # What the interface says about its own controls, one test per area: the
 # hardware-style faceplates, the generic insert panel, a Mix strip, the track
 # heights of the Edit window, and the tooltip every one of them uses.
-foreach(_t faceplates stereo_lock_meter stereo_lock_panel plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names
+foreach(_t faceplates face_values stereo_lock_meter stereo_lock_panel plugin_help insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names
            track_header_geometry mix_hidden_follows dialog_fit)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_ui_${_t} PRIVATE src tests)

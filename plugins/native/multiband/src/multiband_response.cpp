@@ -20,15 +20,14 @@
 // sinc kernels the processor builds (linear_phase_lowpass, the same taps and
 // beta), all of one delay, so the zero-phase amplitudes add as real numbers.
 //
-// The gain of a band is its make-up (plus the auto make-up, which is a
-// function of the static curve at 0 dBFS), or unity when the band is
-// bypassed; a soloed band keeps its weight and the rest fall to zero.
+// The gain of a band is its make-up (the auto make-up gives back what a band
+// reduced, so it is 0 dB here), or unity when the band is bypassed; a soloed
+// band keeps its weight and the rest fall to zero.
 #include <algorithm>
 #include <cmath>
 #include <complex>
 
 #include "sonora/dsp/crossover.h"
-#include "sonora/dsp/dynamics.h"
 #include "sonora/dsp/math.h"
 #include "sonora/native/multiband.h"
 
@@ -56,18 +55,12 @@ Layout layout_of(const ParamSnapshot& p, double fs) noexcept {
     const double raw[kMaxBands - 1] = {p.get(kX1, 150.0f), p.get(kX2, 1000.0f), p.get(kX3, 5000.0f)};
     for (std::uint32_t i = 0; i + 1 < l.bands; ++i) l.hz[i] = raw[i];
     order_crossovers(l.hz, l.bands - 1, fs);
-    const double knee = p.get(kKnee, 6.0f);
-    const double auto_on = p.get(kAutoMakeup, 0.0f) >= 0.5f ? 1.0 : 0.0;
     double any_solo = 0.0;
     for (std::uint32_t b = 0; b < l.bands; ++b) any_solo = std::fmax(any_solo, p.get(band_param(b, kSolo), 0.0f) >= 0.5f ? 1.0 : 0.0);
     for (std::uint32_t b = 0; b < l.bands; ++b) {
-        const double thr = p.get(band_param(b, kThreshold), -18.0f);
-        const double ratio = std::fmax(1.0, p.get(band_param(b, kRatio), 2.0f));
         const double solo = p.get(band_param(b, kSolo), 0.0f) >= 0.5f ? 1.0 : 0.0;
         const double byp = p.get(band_param(b, kBandBypass), 0.0f) >= 0.5f ? 1.0 : 0.0;
-        // multiband.cpp: Giannoulis et al.'s make-up for a 0 dBFS input, halved.
-        const double auto_db = auto_on * -0.5 * dsp::compressor_curve_db(0.0, thr, ratio, knee);
-        const double gc = dsp::db_to_gain(p.get(band_param(b, kMakeup), 0.0f) + auto_db);
+        const double gc = dsp::db_to_gain(p.get(band_param(b, kMakeup), 0.0f));
         const double g = gc + byp * (1.0 - gc);
         l.gain[b] = g * (1.0 - any_solo + any_solo * solo);
     }

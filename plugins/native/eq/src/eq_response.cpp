@@ -73,7 +73,7 @@ public:
     void frequency(const ParamSnapshot& p, double sample_rate, const float* hz, float* db, std::uint32_t n,
                    int band) const noexcept override {
         // Analog matched mode runs the bands at twice the session rate.
-        const double irate = (sample_rate > 0.0 ? sample_rate : 48000.0) * (p.get(kMode, 1.0f) >= 0.5f ? 2.0 : 1.0);
+        const double irate = (sample_rate > 0.0 ? sample_rate : 48000.0) * (p.get(kMode, 0.0f) >= 0.5f ? 2.0 : 1.0);
         Sections secs[kBandCount];
         const bool all = band < 0;
         for (int b = 0; b < kBandCount; ++b)

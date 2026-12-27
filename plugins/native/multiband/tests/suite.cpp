@@ -334,18 +334,24 @@ void auto_makeup(Suite& s) {
         s.check("auto make-up defaults to off", p->param(measure::param_index(*p, "auto_makeup")), 0.0,
                 p->param(measure::param_index(*p, "auto_makeup")) == 0.0f, "");
     }
-    const Config base = {{"phase", 0.0f}, {"x1", 500.0f}, {"b1_solo", 1.0f}, {"knee", 0.0f}, {"b1_threshold", -20.0f},
-                         {"b1_ratio", 4.0f}};
-    const Chans x = measure::sine(fs, 100.0, -40.0, 1.0);
-    double level[2];
-    int k = 0;
-    for (const float on : {0.0f, 1.0f}) {
-        auto p = make_prepared(s, fs, cat(base, {{"auto_makeup", on}}));
-        level[k++] = tail_rms_db(measure::render(*p, x)[0], fs);
-    }
-    // 20 dB threshold, 4:1: the curve at 0 dBFS is -15 dB, halved is 7.5 dB.
-    s.check_le("auto make-up, 20 dB threshold at 4:1: |gain - 7.5 dB|", std::fabs(level[1] - level[0] - 7.5),
-               s.bar("multiband.auto_makeup_db"), "dB", "measured " + std::to_string(level[1] - level[0]) + " dB");
+    const double bar = s.bar("multiband.auto_makeup_db");
+    const Config base = {{"phase", 0.0f}, {"x1", 500.0f}, {"b1_solo", 1.0f}, {"knee", 0.0f}, {"b1_threshold", -20.0f}};
+    const auto level = [&](double in_db, float ratio, float on) {
+        auto p = make_prepared(s, fs, cat(base, {{"b1_ratio", ratio}, {"auto_makeup", on}}));
+        return tail_rms_db(measure::render(*p, measure::sine(fs, 100.0, in_db, 8.0))[0], fs);
+    };
+    // Under the threshold nothing is reduced, so nothing is given back: the
+    // make-up computed from the static curve added 7.5 dB here.
+    const double quiet = level(-40.0, 4.0f, 1.0f) - level(-40.0, 4.0f, 0.0f);
+    s.check_le("auto make-up adds no level to a band that reduces nothing", std::fabs(quiet), bar, "dB",
+               "measured " + std::to_string(quiet) + " dB");
+    // Over it, the band comes back to the level it has with no compression.
+    const double plain = level(-6.0, 1.0f, 0.0f);
+    const double reduced = level(-6.0, 4.0f, 0.0f) - plain;
+    const double matched = level(-6.0, 4.0f, 1.0f) - plain;
+    s.check_le("the tone the auto make-up is held on is reduced by over 6 dB", reduced, -6.0, "dB");
+    s.check_le("auto make-up gives a reduced band its level back", std::fabs(matched), bar, "dB",
+               std::to_string(reduced) + " dB without, " + std::to_string(matched) + " dB with");
 }
 
 // A loud left and a quiet right: linked, both get the left's reduction;

@@ -64,9 +64,23 @@ FacePanel {
         const n = Math.max(1, inRow(row).length)
         return fieldLeft + (index + 0.5) * (fieldRight - fieldLeft) / n
     }
+    // The width one control of a row has for its words.
+    function pitch(c) { return (fieldRight - fieldLeft) / Math.max(1, inRow(pinned(c) ? 0 : c.row).length) }
+    // Whether a small knob's value fits under its name: not in the lowest row of a 2U
+    // panel, nor between the three rows of a 3U one. There it is the tooltip's.
+    function valueFits(row) {
+        return rowY(row) + smallSize / 2 + 26 <= height && (spec.units === 4 || rowsUsed.length <= 2)
+    }
     // A band's lettering: the colour its node has on a response graph. No band: the panel's ink.
     function bandInk(c) {
-        return c.band !== undefined && c.band > 0 ? Theme["graphBand" + ((c.band - 1) % 8)] : rack.ink
+        if (c.band === undefined || c.band <= 0) return rack.ink
+        // A multiband's bands have the colours of its crossover strip (BandStrip).
+        const bands = face.inserts !== null ? face.inserts.panelBands : undefined
+        if (bands !== undefined && bands.active === true) {
+            const col = bands.columns[c.band - 1]
+            return Theme.bandColours[col !== undefined ? col.slot : 3]
+        }
+        return Theme["graphBand" + ((c.band - 1) % 8)]
     }
     // Where a dial's name sits: under the lowest of its radial words, never closer than a plain knob's.
     function dialLabelY(marks, spread) {
@@ -179,6 +193,21 @@ FacePanel {
                         color: slot.lettering
                         font { family: Theme.fontFamily; pixelSize: slot.big ? 10 : 9; letterSpacing: 1.2
                                weight: slot.big ? Font.Bold : Font.DemiBold }
+                    }
+                    // The value with its unit, always there: a scale of 0 to 10, or none at
+                    // all, does not say how many dB, Hz or ms the knob stands at. A big knob
+                    // has it between the ends of its scale and its name, a small one under it.
+                    Text {
+                        objectName: "faceValue_" + slot.modelData.key
+                        visible: slot.big || rack.valueFits(slot.modelData.row)
+                        width: rack.pitch(slot.modelData) - 4
+                        x: -width / 2
+                        y: slot.big ? rack.bigSize / 2 + 2 : rack.smallSize / 2 + 14
+                        horizontalAlignment: Text.AlignHCenter
+                        fontSizeMode: Text.HorizontalFit; minimumPixelSize: 7
+                        text: rack.face.now(slot.modelData.key).text
+                        color: rack.ink
+                        font { family: Theme.fontFamily; pixelSize: 9; features: { "tnum": 1 } }
                     }
                 }
             }

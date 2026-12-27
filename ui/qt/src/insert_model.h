@@ -337,6 +337,8 @@ private:
     // insert_model_bands.cpp
     void refreshBands(const QVariantList& params);
     bool setCrossover(int index, double hz, bool end_gesture);
+    // The active crossover `key` is, or -1 (band_view.h, band_crossover_index).
+    int crossoverIndex(const api::PluginInfo& plugin, const std::string& key) const;
     // insert_model_trim.cpp: rebuilds panelTrim; `push` adds the current
     // frame to the saturation history first (a new frame, not a redraw).
     void refreshTrim(bool push);

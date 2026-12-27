@@ -97,7 +97,7 @@
       "label": "Auto make-up",
       "range": "off, on",
       "default": "off",
-      "what": "Computes make-up automatically.",
+      "what": "Gives each band back the level its own reduction took, slowly. A band that reduces nothing gets 0 dB.",
       "tips": ""
     },
     {
