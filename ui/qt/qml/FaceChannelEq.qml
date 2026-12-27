@@ -1,0 +1,59 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// AS Channel, second column: the equaliser. The curve, then one row a band,
+// HF at the top: gain, frequency and Q (printed reversed, clockwise wider),
+// with BELL on the outer bands.
+import QtQuick
+import Sonora
+
+Item {
+    id: col
+    required property FaceBridge face
+    property bool bypassed: false
+    // The design's x figures are the panel's.
+    width: 360
+    height: 544
+
+    FaceChannelLabel { cx: 14 + implicitWidth / 2; y: 46; text: "EQUALISER"; px: 11 }
+    FaceLitButton { face: col.face; param: "eq_type"; chooses: 0; text: "TYPE A"; x: 212; y: 44; width: 48; height: 22 }
+    FaceLitButton { face: col.face; param: "eq_type"; chooses: 1; text: "TYPE B"; x: 262; y: 44; width: 48; height: 22 }
+    FaceLitButton { face: col.face; param: "eq_in"; text: "EQ"; x: 318; y: 44; width: 34; height: 22 }
+    FaceChannelCurve { face: col.face; bypassed: col.bypassed; x: 10; y: 70 }
+
+    Repeater {
+        model: [{ name: "HF", band: "hf", cap: "#b3362f", cy: 198, bell: true, unit: "kHz",
+                  marks: ["1.5", "2.7", "4.9", "8.8", "16"] },
+                { name: "HMF", band: "hmf", cap: "#3c8a50", cy: 296, bell: false, unit: "kHz",
+                  marks: [".6", "1.1", "2", "3.8", "7"] },
+                { name: "LMF", band: "lmf", cap: "#33689f", cy: 394, bell: false, unit: "kHz",
+                  marks: [".2", ".38", ".7", "1.3", "2.5"] },
+                { name: "LF", band: "lf", cap: "#6b4a3a", cy: 492, bell: true, unit: "Hz",
+                  marks: ["30", "59", "116", "229", "450"] }]
+        Item {
+            id: row
+            required property var modelData
+            FaceChannelLabel { cx: 30; y: row.modelData.cy - 31; text: row.modelData.name; px: 11 }
+            FaceLitButton {
+                visible: row.modelData.bell
+                face: col.face; param: row.modelData.bell ? row.modelData.band + "_bell" : ""; text: "BELL"
+                hostId: "none_" + row.modelData.band
+                x: 10; y: row.modelData.cy - 2; width: 40; height: 24
+            }
+            FaceChannelKnob {
+                face: col.face; param: row.modelData.band + "_gain"; cx: 100; cy: row.modelData.cy; size: 44
+                capColour: row.modelData.cap; marks: ["-", "0", "+"]
+            }
+            FaceChannelLabel { cx: 100; y: row.modelData.cy + 34; text: "GAIN dB" }
+            FaceChannelKnob {
+                face: col.face; param: row.modelData.band + "_freq"; cx: 200; cy: row.modelData.cy; size: 44
+                capColour: row.modelData.cap; marks: row.modelData.marks
+            }
+            FaceChannelLabel { cx: 200; y: row.modelData.cy + 34; text: "FREQ " + row.modelData.unit }
+            FaceChannelKnob {
+                face: col.face; param: row.modelData.band + "_q"; cx: 302; cy: row.modelData.cy; size: 34
+                capColour: row.modelData.cap; marks: ["2.5", "0.5"]; invert: true; ticks: false
+            }
+            FaceChannelLabel { cx: 302; y: row.modelData.cy + 34; text: "Q" }
+        }
+    }
+}

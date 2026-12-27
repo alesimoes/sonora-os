@@ -1,0 +1,89 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// AS Channel's curve window: the filters and bands as they are now, from the
+// "response" curve the host writes with the audio's own coefficients (20 Hz
+// to 20 kHz, log, +-24 dB). No frame yet is said in words. Bypassed, the
+// line is flat and dim. A dot marks each band in; dots carry no words, so
+// none can cross another.
+import QtQuick
+import Sonora
+
+Item {
+    id: win
+    required property FaceBridge face
+    property bool bypassed: false
+    readonly property var points: face.inserts !== null && face.inserts.panelCurveData["response"] !== undefined
+                                  ? face.inserts.panelCurveData["response"] : []
+    readonly property bool valid: points.length > 1
+    readonly property real span: 24
+    width: 342
+    height: 76
+
+    function yOf(db) { return height / 2 - Math.max(-span, Math.min(span, db)) / span * (height / 2 - 2) }
+
+    Rectangle { anchors.fill: parent; radius: 3; color: "#10161a"; border.color: "#05080a" }
+    Rectangle { x: 1; y: win.height / 2; width: win.width - 2; height: 1; color: "#46555d" }
+    Repeater {
+        model: [100, 1000, 10000]
+        Rectangle {
+            required property real modelData
+            x: Math.log(modelData / 20) / Math.log(1000) * win.width; y: 1
+            width: 1; height: win.height - 2
+            color: "#1f2a30"
+        }
+    }
+    Canvas {
+        id: line
+        objectName: "faceChannelCurve"
+        anchors.fill: parent
+        opacity: win.bypassed ? 0.35 : 1
+        onPaint: {
+            const ctx = getContext("2d")
+            ctx.reset()
+            if (!win.valid) return
+            ctx.strokeStyle = "#f2c25a"
+            ctx.lineWidth = 2
+            ctx.beginPath()
+            const n = win.points.length
+            for (let i = 0; i < n; ++i) {
+                const x = i * width / (n - 1)
+                const y = win.yOf(win.bypassed ? 0 : win.points[i])
+                if (i === 0) ctx.moveTo(x, y)
+                else ctx.lineTo(x, y)
+            }
+            ctx.stroke()
+        }
+        Connections {
+            target: win
+            function onPointsChanged() { line.requestPaint() }
+            function onBypassedChanged() { line.requestPaint() }
+        }
+    }
+    // Where each band stands: its frequency knob's travel on the same axis.
+    Repeater {
+        model: [{ freq: "lf_freq", gain: "lf_gain", lo: 30, hi: 450, ink: "#9a7260" },
+                { freq: "lmf_freq", gain: "lmf_gain", lo: 200, hi: 2500, ink: "#4a83c4" },
+                { freq: "hmf_freq", gain: "hmf_gain", lo: 600, hi: 7000, ink: "#4aa567" },
+                { freq: "hf_freq", gain: "hf_gain", lo: 1500, hi: 16000, ink: "#c95750" }]
+        Rectangle {
+            required property var modelData
+            readonly property real hz: modelData.lo * Math.pow(modelData.hi / modelData.lo, win.face.now(modelData.freq).position)
+            readonly property real typeB: win.face.now("eq_type").step === 1 ? 18 : 15
+            readonly property real db: Math.max(-typeB, Math.min(typeB, 36 * win.face.now(modelData.gain).position - 18))
+            visible: win.valid && !win.bypassed && win.face.now("eq_in").step === 1
+            x: Math.log(hz / 20) / Math.log(1000) * win.width - 3
+            y: win.yOf(db) - 3
+            width: 6; height: 6; radius: 3
+            color: modelData.ink
+            border.color: "#f1efe6"
+        }
+    }
+    Text {
+        objectName: "faceChannelNoData"
+        visible: !win.valid
+        x: 8; y: 6
+        text: "NO DATA"
+        color: "#8fa0a8"
+        font { family: Theme.fontFamily; pixelSize: 9 }
+    }
+}

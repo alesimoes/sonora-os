@@ -27,6 +27,17 @@ bool is_native(const api::PluginInfo& p, const Faceplate& f) {
     return p.vendor == "Sonora" && (p.name == f.name || p.name == f.name + " (mono)");
 }
 
+// Everything AS Channel's panel carries: all of the strip but its bypass,
+// which is the panel's IN.
+std::vector<std::string> channel_keys() {
+    return {"input", "phase", "hpf_freq", "hpf_q", "lpf_freq", "lpf_q", "filter_pos", "order", "eq_type", "eq_in",
+            "hf_gain", "hf_freq", "hf_q", "hf_bell", "hmf_gain", "hmf_freq", "hmf_q", "lmf_gain", "lmf_freq",
+            "lmf_q", "lf_gain", "lf_freq", "lf_q", "lf_bell", "comp_in", "comp_ratio", "comp_threshold",
+            "comp_release", "comp_fast", "comp_soft", "comp_lin_release", "comp_makeup", "comp_mix", "link",
+            "gate_in", "gate_threshold", "gate_range", "gate_release", "gate_mode", "gate_fast", "gate_hold",
+            "gate_hysteresis", "external_sc", "listen", "output"};
+}
+
 std::vector<Faceplate> build() {
     std::vector<Faceplate> all = {
         {"lume", "opto", "AS-2A", "AS-2A", {"peak_reduction", "gain", "mode"}},
@@ -43,6 +54,7 @@ std::vector<Faceplate> build() {
         // The bypass is the panel's own switch; the other 35 parameters are all on it.
         {"stereolock", "stereo_lock", "AS Stereo Lock", "AS Stereo Lock", stereo_lock_keys()},
         {"mastering2", "mastering2", "AS Mastering", "AS Mastering", mastering2_keys()},
+        {"channel", "channel", "AS Channel", "AS Channel", channel_keys()},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};

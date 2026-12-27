@@ -189,6 +189,29 @@ inline api::PluginInfo dehum() {
 // own table: a parameter per control, of the control's kind. The ranges are
 // placeholders (0 to 1); the keys, the kinds and the choices' labels are the
 // table's, which ui_faceplates checks against the processors' sources.
+// AS Channel as a catalog entry: its ids, the ranges the panel reads.
+inline api::PluginInfo channel() {
+    std::vector<api::PluginParam> p;
+    const auto n = [&](const char* key, float lo, float hi, float def) { p.push_back(knob(key, key, lo, hi, def, "", "")); };
+    const auto t = [&](const char* key, float def) { p.push_back(toggle(key, key, def, "")); };
+    const auto c = [&](const char* key, std::vector<std::string> labels) { p.push_back(choice(key, key, std::move(labels), "")); };
+    n("input", -20, 20, 0); t("phase", 0);
+    n("hpf_freq", 16, 500, 16); n("hpf_q", 0.5f, 3, 0.7071f);
+    n("lpf_freq", 3000, 18000, 18000); n("lpf_q", 0.5f, 3, 0.7071f);
+    c("filter_pos", {"path", "EQ", "key"}); c("order", {"DYN>EQ", "EQ>DYN"}); c("eq_type", {"A", "B"});
+    t("eq_in", 1);
+    n("hf_gain", -18, 18, 0); n("hf_freq", 1500, 16000, 8000); n("hf_q", 0.5f, 4, 0.7071f); t("hf_bell", 0);
+    n("hmf_gain", -18, 18, 0); n("hmf_freq", 600, 7000, 3000); n("hmf_q", 0.5f, 4, 1);
+    n("lmf_gain", -18, 18, 0); n("lmf_freq", 200, 2500, 600); n("lmf_q", 0.5f, 4, 1);
+    n("lf_gain", -18, 18, 0); n("lf_freq", 30, 450, 100); n("lf_q", 0.5f, 4, 0.7071f); t("lf_bell", 0);
+    t("comp_in", 0); n("comp_ratio", 1, 100, 2); n("comp_threshold", -40, 0, 0); n("comp_release", 0.1f, 4, 0.4f);
+    t("comp_fast", 0); t("comp_soft", 1); t("comp_lin_release", 0); n("comp_makeup", 0, 24, 0); n("comp_mix", 0, 100, 100);
+    t("link", 1); t("gate_in", 0); n("gate_threshold", -60, 0, -40); n("gate_range", 0, 40, 40);
+    n("gate_release", 0.1f, 4, 0.4f); c("gate_mode", {"gate", "expand"}); t("gate_fast", 0); n("gate_hold", 0, 2, 0.02f);
+    n("gate_hysteresis", 0, 20, 4); t("external_sc", 0); t("listen", 0); n("output", -20, 20, 0);
+    return entry("channel", "AS Channel", std::move(p), false);
+}
+
 inline api::PluginInfo rack_entry(const FaceRack& r) {
     std::vector<api::PluginParam> params;
     std::vector<FaceControl> all = r.controls;

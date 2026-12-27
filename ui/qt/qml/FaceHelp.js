@@ -125,6 +125,45 @@ const own = {
         clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
         monitor: "Hear only what is being taken out."
     },
+    channel: {
+        input: "Level into the strip, before the filters and the dynamics.",
+        phase: "Turns the polarity over.",
+        hpf_freq: "High pass, 12 dB per octave. OFF at the bottom of the travel.",
+        hpf_q: "The bump at the high pass's corner: 0.71 is flat, higher lifts, lower is softer.",
+        lpf_freq: "Low pass, 12 dB per octave. OFF at the top of the travel.",
+        lpf_q: "The bump at the low pass's corner: 0.71 is flat, higher lifts, lower is softer.",
+        filter_pos: "Where the filters act: in the path at the input, in the equaliser, or only on what the dynamics hear.",
+        order: "Dynamics then equaliser, or equaliser then dynamics.",
+        eq_type: "A reaches 15 dB with Q up to 2.5; B reaches 18 dB with Q up to 4.",
+        eq_in: "Switches the four bands in and out.",
+        hf_q: "Width of a bell, or the resonance of a shelf. Clockwise is wider.",
+        hmf_q: "Width of the bell. Clockwise is wider.",
+        lmf_q: "Width of the bell. Clockwise is wider.",
+        lf_q: "Width of a bell, or the resonance of a shelf. Clockwise is wider.",
+        hf_bell: "Bell instead of shelf on the high band.",
+        lf_bell: "Bell instead of shelf on the low band.",
+        comp_in: "Switches the compressor in.",
+        comp_ratio: "How hard the compressor holds what is over the threshold; the top is a limiter.",
+        comp_threshold: "Level over which the compressor acts.",
+        comp_release: "How fast the compressor lets go.",
+        comp_fast: "Attack of 3 ms instead of 30 ms.",
+        comp_soft: "Soft or hard knee.",
+        comp_lin_release: "Release at a steady number of dB per second instead of a curve.",
+        comp_makeup: "Gain after the compressor.",
+        comp_mix: "Blend of the compressed and the uncompressed sound.",
+        link: "Both sides get the same compressor and gate reduction.",
+        gate_in: "Switches the gate or expander in.",
+        gate_threshold: "Level under which the gate closes.",
+        gate_range: "The most the gate takes away.",
+        gate_release: "How fast the gate closes.",
+        gate_mode: "Gate shuts below the threshold; expand turns down gently, 2 to 1.",
+        gate_fast: "Opens in 0.1 ms instead of 1.5 ms.",
+        gate_hold: "How long the gate stays open after the level falls.",
+        gate_hysteresis: "How far under the threshold the level must fall before the gate closes.",
+        external_sc: "The dynamics listen to the side chain input.",
+        listen: "Hear what the dynamics hear.",
+        output: "Level out of the strip."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -134,7 +173,7 @@ const own = {
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
-    return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
+    return has("filter_pos") ? "channel" : has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
