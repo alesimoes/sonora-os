@@ -11,7 +11,9 @@
 # table made at configure time, so the bundle needs no file beside it. A
 # table, not a string literal: MSVC caps a literal at 64 KB. AS Neural Tube
 # compiles the same file in its own library (tubeneural/CMakeLists.txt).
-set(_amp_nam ${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/captures/sonora-tube-drive.nam)
+# Without "..": Ninja takes amp/../ampcab and tubeneural/../ampcab for two
+# files that turn out to be one, and refuses the build.
+get_filename_component(_amp_nam ../ampcab/captures/sonora-tube-drive.nam ABSOLUTE)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_amp_nam})
 file(READ ${_amp_nam} _amp_hex HEX)
 string(REGEX REPLACE "(................................)" "\\1\n" _amp_hex "${_amp_hex}")

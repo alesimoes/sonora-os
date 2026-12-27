@@ -11,7 +11,8 @@
 
 # The manifest's file as a byte table, at configure time; a new capture
 # re-runs CMake. A table, not a string literal: MSVC caps a literal at 64 KB.
-set(_tn_nam ${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/captures/sonora-tube-drive.nam)
+# ABSOLUTE drops the "..", as amp/CMakeLists.txt needs too.
+get_filename_component(_tn_nam ../ampcab/captures/sonora-tube-drive.nam ABSOLUTE)
 set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${_tn_nam})
 file(READ ${_tn_nam} _tn_hex HEX)
 string(REGEX REPLACE "(................................)" "\\1\n" _tn_hex "${_tn_hex}")
