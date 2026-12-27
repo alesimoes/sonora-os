@@ -130,6 +130,14 @@ std::vector<FaceRack> core_racks() {
           only_among(select("early_pattern", "EARLY TIMES", {"FIXED", "SIZE"}, 2), "space", {0}),
           // The lines of Classic stand still.
           only_among(small("motion", "MOTION", 2), "space", {1, 2, 3, 4}), toggle("freeze", "FREEZE", 2)}},
+        // A spring tank: brown leatherette, cream lettering, chicken heads. The
+        // amp tank has one pickup, so WIDTH is the studio pair's alone.
+        {"spring", "AS Spring", "AS Spring", "SPRING REVERB", 0xff5b4632, 0xff443425, 0xfff2e6c9, "grain", 3,
+         "pointer", true,
+         {big("decay", "DECAY"), big("bass", "BASS", {"-12", "-6", "0", "+6", "+12"}),
+          big("treble", "TREBLE", {"-12", "-6", "0", "+6", "+12"}), big("mix", "MIX"),
+          select("tank", "TANK", {"STUDIO", "AMP"}), small("predelay", "PRE-DELAY"), small("low_cut", "LOW CUT"),
+          only_among(small("width", "WIDTH"), "tank", {0}), toggle("limiter", "LIMITER")}},
         // A valve line stage: wrinkle black, cream pointers, two rotary switches.
         {"saturator", "AS Saturator", "AS Saturator", "SATURATOR / EXCITER", 0xff2b2523, 0xff1d1918, 0xfff0e3c4, "hammer",
          2, "pointer", false,

@@ -129,13 +129,22 @@ const own = {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
         max_cut: "The most any frequency is ever lowered, in dB."
+    },
+    spring: {
+        tank: "Studio is a pair of long springs, one each side. Amp is a guitar amplifier's tank: shorter, darker, more drip, the same on both sides.",
+        decay: "How long the springs ring, at 1 kHz.",
+        predelay: "Holds the springs back, so the dry sound speaks first.",
+        low_cut: "Keeps the low end out of the springs, where it booms and muddies.",
+        bass: "Low end of the reverb alone.",
+        treble: "Top end of the reverb alone.",
+        limiter: "Holds loud hits back before they reach the springs, so they do not splash too hard."
     }
 };
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("max_cut") ? "resonance" : has("tank") ? "spring" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").

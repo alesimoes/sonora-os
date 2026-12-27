@@ -42,6 +42,7 @@
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/phaser.h"
 #include "sonora/native/reverb.h"
+#include "sonora/native/spring.h"
 #include "sonora/native/saturator.h"
 #include "sonora/native/stereo_lock.h"
 #include "sonora/native/sub.h"
@@ -93,6 +94,7 @@ const std::map<std::string, Make> kProcessors = {
     {"phaser", [] { return make_phaser(); }},
     {"reverb", [] { return make_reverb(); }},
     {"saturator", [] { return make_saturator(); }},
+    {"spring", [] { return make_spring(); }},
     {"stereo_lock", [] { return make_stereo_lock(); }},
     {"sub", [] { return make_sub(); }},
     {"tape", [] { return make_tape(); }},
