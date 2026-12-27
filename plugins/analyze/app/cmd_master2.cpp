@@ -9,7 +9,8 @@
 // decides the fourteen stages, renders the song through a real console to
 // reach the loudness, and reports settings, reasons and figures. --manual
 // names the stages (from 1) the operator set by hand, --set what the console
-// holds for them. Never audio (ADR-0011 section 4.1).
+// holds for them. The report also says what the master peaks at as an MP3,
+// where the build has the encoder. Never audio (ADR-0011 section 4.1).
 //
 // Exit: 0 report written, 1 failed, 2 usage, 130 cancelled (ADR-0046).
 #include <cmath>
@@ -20,6 +21,7 @@
 #include <sstream>
 
 #include "commands.h"
+#include "master2_codec.h"
 #include "sonora/analyze/master2.h"
 #include "sonora/audio_file_reader.h"
 
@@ -179,6 +181,15 @@ int run_master2_command(const std::vector<std::string>& args, const std::atomic<
     mst::Report report;
     if (!mst::run(song, o.request, report, [&cancel] { return cancel.load(); }, error))
         return cancel.load() ? 130 : fail(error);
+    // One more render, kept this time, for what an MP3 of it would peak at.
+    StereoBuffer master;
+    mst::Outcome again;
+    const auto cancelled = [&cancel] { return cancel.load(); };
+    if (!mst::render(song, o.request, report.plan, &master, again, cancelled, error))
+        return cancel.load() ? 130 : fail(error);
+    std::string why;
+    if (!mp3_true_peak(master, report.after.mp3_true_peak_dbtp, why))
+        std::fprintf(stderr, "sonora-analyze: master2: no MP3 figure: %s\n", why.c_str());
     const std::string text = mst::write_report(report, error);
     if (text.empty()) return fail(error);
     if (!o.profile.empty() && !save(o.profile, con::write_profile(report.plan.profile), error)) return fail(error);

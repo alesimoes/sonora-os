@@ -102,6 +102,9 @@ struct Outcome {
     double loudness_range_lu = 0.0;
     double peak_to_loudness = 0.0;
     double correlation = 1.0;
+    // The master through our MP3 encoder and back: an encoder adds peaks a
+    // ceiling does not see. Not measured (no encoder in the build): -200.
+    double mp3_true_peak_dbtp = -200.0;
 };
 
 struct Report {
@@ -141,6 +144,7 @@ struct ReportView {
     std::vector<std::string> fix_in_mix;
     double before_lufs = -200.0, before_peak_dbtp = -200.0;
     double after_lufs = -200.0, after_peak_dbtp = -200.0;
+    double mp3_peak_dbtp = -200.0;  // -200: not measured
     double target_lufs = 0.0, ceiling_dbtp = 0.0;
     std::string profile;  // read_profile()'s text
 };

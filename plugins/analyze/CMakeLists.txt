@@ -71,7 +71,7 @@ foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural ma
     list(APPEND _sonora_analyze_app app/cmd_${_cmd}_stub.cpp)
   endif()
 endforeach()
-add_executable(sonora-analyze ${_sonora_analyze_app})
+add_executable(sonora-analyze ${_sonora_analyze_app} app/master2_codec.cpp)
 target_link_libraries(sonora-analyze PRIVATE sonora_analyze sonora_audiofile sonora_json)
 
 add_executable(test_analyze_mastering tests/test_mastering.cpp)

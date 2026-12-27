@@ -55,6 +55,7 @@ Value after_json(const Outcome& a) {
     o.set("loudness_range_lu", num(a.loudness_range_lu));
     o.set("peak_to_loudness_db", num(a.peak_to_loudness));
     o.set("correlation", num(a.correlation));
+    if (a.mp3_true_peak_dbtp > -200.0) o.set("mp3_true_peak_dbtp", num(a.mp3_true_peak_dbtp));
     return o;
 }
 
@@ -208,6 +209,8 @@ bool read_report(const std::string& text, ReportView& out, std::string& error) {
         !number(*before, "true_peak_dbtp", r.before_peak_dbtp, error) ||
         !number(*after, "integrated_lufs", r.after_lufs, error) ||
         !number(*after, "true_peak_dbtp", r.after_peak_dbtp, error) || !read_stages(root, r, error) ||
+        (after->find("mp3_true_peak_dbtp") != nullptr &&
+         !number(*after, "mp3_true_peak_dbtp", r.mp3_peak_dbtp, error)) ||
         !read_settings(root, "console", r.console, error) || !read_texts(root, "fix_in_mix", r.fix_in_mix, error))
         return false;
     m2::Profile checked;

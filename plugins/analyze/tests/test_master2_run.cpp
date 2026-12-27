@@ -15,6 +15,7 @@
 #include "commands.h"
 #include "master_synth.h"
 #include "sonora/analyze/master2.h"
+#include "sonora/lossy_export.h"
 #include "sonora/wav_writer.h"
 
 using namespace sonora::analyze;
@@ -120,6 +121,13 @@ void test_command(const StereoBuffer& b) {
     mst::ReportView view;
     std::string error;
     check(mst::read_report(text.str(), view, error), "it reads back: " + error);
+    sonora::LossyRegistry codecs;
+    std::string none;
+    sonora::register_builtin_lossy_codecs(codecs, none);
+    check(codecs.available(sonora::LossyCodec::Mp3) == (view.mp3_peak_dbtp > -200.0), "an MP3 figure where there is an encoder");
+    if (view.mp3_peak_dbtp > -200.0)
+        check(std::fabs(view.mp3_peak_dbtp - view.after_peak_dbtp) < 3.0,
+              "the MP3 peaks near the master, not at " + std::to_string(view.mp3_peak_dbtp));
     check(view.target_lufs == -9.0 && view.stage[4].manual && view.stage[4].set.empty(), "its options were heard");
     con::Profile p;
     check(con::read_profile(profile.str(), p, error) && p.measured, "the profile too: " + error);
