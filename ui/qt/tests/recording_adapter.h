@@ -97,7 +97,7 @@ public:
         level_changes.push_back({send, false, linear});
         return ++seq_;
     }
-    uint64_t send_aux_gain(uint64_t bus, float linear) override {
+    uint64_t send_aux_gain(uint64_t bus, float linear, api::Gesture) override {
         level_changes.push_back({bus, true, linear});
         return ++seq_;
     }

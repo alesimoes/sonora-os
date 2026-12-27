@@ -32,6 +32,15 @@ Item {
         leftName: strip.isBus ? "busMeterL" : "mixMeter" + strip.track
         rightName: strip.isBus ? "busMeterR" : "mixMeterR" + strip.track
     }
+    // Under the meter, beside the fader's own foot.
+    PeakReadout {
+        objectName: strip.isBus ? "busPeak" : "peak" + strip.track
+        anchors { right: parent.right; rightMargin: 1 }
+        y: section.travel + 19
+        shell: strip.shell
+        kind: strip.isBus ? 2 : 0
+        index: strip.isBus ? 0 : strip.track
+    }
     // What the meter reads, over it: IN or OUT for a track, or for the bus,
     // that there is nothing to read.
     Text {

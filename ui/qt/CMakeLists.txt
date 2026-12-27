@@ -164,6 +164,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/qt_keys.h src/qt_keys.cpp
   src/text_focus.h src/text_focus.cpp
   src/meter_item.h src/meter_item.cpp
+  src/strip_peaks.h src/strip_peaks.cpp
   src/goniometer_item.h src/goniometer_item.cpp
   src/bass_mono_curve_item.h src/bass_mono_curve_item.cpp
   src/stereo_lock_meter_item.h src/stereo_lock_meter_item.cpp src/stereo_lock_math.h src/stereo_lock_math.cpp
@@ -266,12 +267,14 @@ endif()
 
 sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/mix_model.h src/mix_model.cpp
+  src/strip_peaks_follow.h
   src/track_filter_model.h src/track_filter_model.cpp
   src/mix_vcas.cpp
   src/mix_groups.cpp
   src/mix_hold.cpp
   src/mix_lane_faders.cpp
-  src/send_model.h src/send_model.cpp
+  src/send_model.h src/send_model.cpp src/send_model_aux.cpp
+  src/strip_solo.h src/strip_solo.cpp
   src/pdc_text.h src/pdc_text.cpp
   src/insert_shortcuts.h src/insert_shortcuts.cpp
   src/insert_model.h src/insert_model.cpp src/insert_model_detail.h src/insert_model_panel.cpp src/insert_model_telemetry.cpp src/insert_model_browser.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_model_presets.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
@@ -434,7 +437,7 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
 # The strip filters' row (ADR-0371).
 list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml/StripInputStage.qml
-  qml/HeaderConsole.qml qml/TimelineGuides.qml)
+  qml/HeaderConsole.qml qml/TimelineGuides.qml qml/PeakReadout.qml qml/AuxPan.qml qml/MasterMonitorRow.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)
@@ -1629,6 +1632,12 @@ target_link_libraries(test_ui_mix_bus_fader PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_bus_fader COMMAND test_ui_mix_bus_fader)
 set_tests_properties(ui_mix_bus_fader PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")
+# The aux returns' solo, mute, pan, wheel and Touch automation, and the held
+# peaks, over the fake engine.
+add_executable(test_ui_console_strips tests/test_console_strips.cpp)
+target_link_libraries(test_ui_console_strips PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_console_strips COMMAND test_ui_console_strips)
+set_tests_properties(ui_console_strips PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 add_executable(measure_mix_move_ui tests/measure_mix_move_ui.cpp)
 target_link_libraries(measure_mix_move_ui PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_mix_move_cost COMMAND measure_mix_move_ui)

@@ -78,7 +78,9 @@ public:
         return in_.send_track_param(t, p, v, g);
     }
     uint64_t send_send_level(uint64_t s, float l) override { return in_.send_send_level(s, l); }
-    uint64_t send_aux_gain(uint64_t b, float l) override { return in_.send_aux_gain(b, l); }
+    uint64_t send_aux_gain(uint64_t b, float l, api::Gesture g) override {
+        return in_.send_aux_gain(b, l, g);
+    }
     uint64_t send_plugin_parameter(uint64_t i, const std::string& k, float v) override {
         return in_.send_plugin_parameter(i, k, v);
     }

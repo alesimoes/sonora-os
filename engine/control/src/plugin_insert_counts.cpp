@@ -27,6 +27,7 @@ void gather_plugin_counts_into(std::vector<TrackPluginCounts>& out, const Plugin
             if (in.slot >= api::kInsertSlots) continue;
             c.work_refused[in.slot] = saturate(counts->work_refused(in.id));
             c.touches_unmapped[in.slot] = saturate(counts->param_unmapped(in.id));
+            c.latency_frames[in.slot] = counts->insert_latency(in.id);
         }
     }
 }
@@ -47,6 +48,7 @@ void gather_slots(const PluginCounts& counts, const std::vector<model::Insert>& 
         if (in.slot >= api::kInsertSlots) continue;
         c.work_refused[in.slot] = saturate(counts.work_refused(in.id));
         c.touches_unmapped[in.slot] = saturate(counts.param_unmapped(in.id));
+        c.latency_frames[in.slot] = counts.insert_latency(in.id);
     }
 }
 
@@ -72,6 +74,7 @@ void publish_strip_plugin_counts(const std::vector<TrackPluginCounts>& counts, S
         for (uint32_t k = 0; k < api::kInsertSlots; ++k) {
             table.set_insert_work_refused(row, k, counts[s].work_refused[k]);
             table.set_insert_touches_unmapped(row, k, counts[s].touches_unmapped[k]);
+            table.set_insert_latency(row, k, counts[s].latency_frames[k]);
         }
     }
 }
@@ -82,6 +85,7 @@ void publish_plugin_counts(const std::vector<TrackPluginCounts>& counts, StatePu
         for (uint32_t k = 0; k < api::kInsertSlots; ++k) {
             out.set_insert_work_refused(track, k, counts[t].work_refused[k]);
             out.set_insert_touches_unmapped(track, k, counts[t].touches_unmapped[k]);
+            out.set_insert_latency(track, k, counts[t].latency_frames[k]);
         }
         out.set_track_touches_lost(track, counts[t].touches_lost);
     }

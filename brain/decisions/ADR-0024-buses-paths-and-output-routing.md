@@ -119,6 +119,16 @@ undone AddBus) would mute the rest while every replica shows none, as a
 track's would (ADR-0023 §4); the controller clears the slots past the
 document's buses each time it writes the mix.
 
+**Amendment of 2026-12-27: without the dry sound.** A strip that plays only
+because it feeds a soloed aux plays only on the way there. Its output is
+silent unless it leads to the soloed aux, and so is each send that leads
+elsewhere; soloing a reverb plays the reverb, not the tracks that send to it.
+A strip that is soloed or solo safe itself keeps all its outputs, and so does
+every bus it plays through. One more pass over the same nodes, forwards,
+finds those (`engine/core/src/solo_routes.cpp`). Sends leave their strip before
+its fader's node, so the reverse pass already tells an output that leads to
+the solo from a send that does.
+
 ### §5 Later slices
 
 Each a BACKLOG line under `ui.mixer.io`:

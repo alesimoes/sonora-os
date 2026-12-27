@@ -270,6 +270,19 @@ std::string stem(const std::string& path) {
     return s;
 }
 
+// What a take's clip is called: the track as the operator named it, with the
+// file's take number ("Vox_03"). The file keeps the record slot's name
+// ("Audio 2_03.wav"), which recovery and the take counter parse. A file that
+// is not named for its slot keeps its own name.
+std::string take_clip_name(const Session& session, int slot, const model::TrackEdit& track,
+                           const std::string& relative_path) {
+    const std::string file = stem(relative_path);
+    if (slot < 0 || static_cast<std::size_t>(slot) >= session.tracks().size()) return file;
+    const std::string prefix = session.tracks()[static_cast<std::size_t>(slot)]->name() + "_";
+    if (track.name.empty() || file.compare(0, prefix.size(), prefix) != 0) return file;
+    return track.name + "_" + file.substr(prefix.size());
+}
+
 }  // namespace
 
 model::Snapshot engine_document(const Session& session) {
@@ -565,7 +578,8 @@ TakeAdded add_closed_take(model::Document& document, const Session& session,
             // The latency the wraps were counted with: the take's figure.
             src.source.latency_compensation = take.loop.latency;
             ++next;  // the source's
-            LoopFile lf = loop_file(document.current(), take, f, *t, src.source, stem(relative),
+            LoopFile lf = loop_file(document.current(), take, f, *t, src.source,
+                                    take_clip_name(session, f.track, *t, relative),
                                     cap, next);
             loop_passes_all = std::max(loop_passes_all, lf.all_passes);
             loop_passes_placed = std::max(loop_passes_placed, lf.op.passes.size());
@@ -591,7 +605,8 @@ TakeAdded add_closed_take(model::Document& document, const Session& session,
         model::RecordTake rec;
         rec.track = t->id;
         rec.playlist = t->active_playlist;
-        rec.region = region_of(src.source, next + 1, stem(relative), t->channels);
+        rec.region = region_of(src.source, next + 1,
+                               take_clip_name(session, f.track, *t, relative), t->channels);
         rec.split_right_id = next + 2;
         next += 3;
         const model::Frames origin = rec.region.position;

@@ -24,10 +24,12 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QTimer>
 #include <QVariantList>
 #include <QVariantMap>
 
 #include "send_controller.h"
+#include "sonora/api/messages.h"
 
 namespace sonora::ui {
 
@@ -45,8 +47,12 @@ class SendModel : public QObject {
     // device lacks (ADR-0273): never an entry of the chooser.
     Q_PROPERTY(QVariantList strips READ strips NOTIFY changed)
     // [{name, gainDb, gainText, pan, panText, mute, solo, output, implicit}],
-    // one per aux bus; `implicit` buses (made by an Out pick) have no strip.
+    // one per aux bus, with `automation`, its mode by name; `implicit` buses (made by an Out pick) have no strip.
     Q_PROPERTY(QVariantList auxes READ auxes NOTIFY changed)
+    // [{plays, gainDb, gainText}], one per aux bus: whether a volume lane
+    // plays on its fader and the level heard now, the fader plus the lane's
+    // offset (ADR-0373). Apart from `auxes`: it moves with the playhead.
+    Q_PROPERTY(QVariantList auxLanes READ auxLanes NOTIFY auxLanesChanged)
     Q_PROPERTY(int trackCount READ trackCount NOTIFY changed)
     // 0: sends A-E shown on the strips; 5: F-J.
     Q_PROPERTY(int bank READ bank NOTIFY bankChanged)
@@ -83,11 +89,17 @@ public:
     // aux bus (`aux` true, its id), linear 0 .. 4. Empty: no live path.
     using LiveSender = std::function<void(bool aux, model::Id id, float linear)>;
     void setLiveSender(LiveSender sender) { sender_ = std::move(sender); }
+    // The hand landing on and lifting off an aux fader, which holds the
+    // return off its volume lane in Touch (ADR-0027 §10). Empty: a ride is
+    // never a pass's, and its release always saves.
+    using AuxToucher = std::function<void(model::Id bus, float linear, api::Gesture gesture)>;
+    void setAuxToucher(AuxToucher t) { toucher_ = std::move(t); }
     // ParameterChanges sent by rides, for the tests.
     uint64_t liveSteps() const { return live_steps_; }
 
     QVariantList strips() const { return strips_; }
     QVariantList auxes() const { return auxes_; }
+    QVariantList auxLanes() const { return aux_lanes_; }
     int trackCount() const { return ctl_.track_count(); }
     int bank() const { return bank_; }
 
@@ -146,9 +158,23 @@ public:
     Q_INVOKABLE void auxPanDrag(int bus, qreal dx, qreal width, bool fine);
     Q_INVOKABLE void toggleAuxMute(int bus);
     Q_INVOKABLE void toggleAuxSolo(int bus);
+    // The clicks, with Qt::KeyboardModifiers, as a track's (mix_model.h):
+    // Alt sets every return, Shift solos this strip alone, Ctrl+Shift leaves
+    // the group out. Ctrl on solo says why there is no solo safe to set.
+    Q_INVOKABLE void auxSoloClick(int bus, int modifiers);
+    Q_INVOKABLE void auxMuteClick(int bus, int modifiers);
+    Q_INVOKABLE bool setAuxPanText(int bus, const QString& text);
+    Q_INVOKABLE void resetAuxPan(int bus);
+    // A burst of notches is one ride, saved kWheelHoldMs after the last.
+    static constexpr int kWheelHoldMs = 250;
+    Q_INVOKABLE void wheelAuxRide(int bus, qreal dy, qreal travel, bool fine);
+    void endAuxWheel();
+    // "Off", "Read" or "Touch"; any other is refused with the reason.
+    Q_INVOKABLE bool setAuxAutomation(int bus, const QString& mode);
 
 signals:
     void changed();
+    void auxLanesChanged();
     void bankChanged();
     void chooserChanged();
     void windowChanged();
@@ -161,6 +187,11 @@ private:
     bool report(bool ok, const std::string& why);
     // An output change: a refusal is held, not flashed (SessionModel).
     bool reportRouting(bool ok, const std::string& why);
+
+    static QString modeName(model::AutomationMode mode);
+    // A ride on `bus` now is the pass's: the engine writes it into the lane.
+    bool auxPassWrites(model::Id bus) const;
+    void refreshAuxLanes();
 
     enum class Ride { None, Send, Aux };
     void sendLive(float db);
@@ -183,9 +214,15 @@ private:
     int ride_slot_ = -1;
     float ride_db_ = 0.0f;
     bool ride_sent_ = false;
+    bool ride_touched_ = false;   // a Touch went out and wants its Release
+    bool ride_wrote_ = false;     // some of it was a pass's: not saved as the fader
+    AuxToucher toucher_;
+    int wheel_bus_ = -1;          // the bus whose ride the wheel holds
+    QTimer wheel_timer_;
     SessionModel& session_;
     QVariantList strips_;
     QVariantList auxes_;
+    QVariantList aux_lanes_;
     int bank_ = 0;
     int chooser_strip_ = -1;
     int chooser_slot_ = -1;

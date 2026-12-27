@@ -1030,6 +1030,26 @@
       "tool": "mix.stems"
     },
     {
+      "id": "monitor.toggle_dim",
+      "source": "command",
+      "tool": "monitor.toggle_dim"
+    },
+    {
+      "id": "monitor.toggle_low_latency",
+      "source": "command",
+      "tool": "monitor.toggle_low_latency"
+    },
+    {
+      "id": "monitor.toggle_mono",
+      "source": "command",
+      "tool": "monitor.toggle_mono"
+    },
+    {
+      "id": "monitor.toggle_mute",
+      "source": "command",
+      "tool": "monitor.toggle_mute"
+    },
+    {
       "id": "nudge.back",
       "source": "command",
       "tool": "nudge.back"

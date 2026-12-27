@@ -2,6 +2,7 @@
 //
 // EngineControlServer: opening a session, and what an open take or an orphan holds back.
 #include "sonora/engine_control_server.h"
+#include "sonora/monitor_section_commands.h"
 #include "engine_control_server_internal.h"
 #include "sonora/missing_source.h"
 #include "sonora/mix_assist_service.h"
@@ -256,6 +257,7 @@ bool EngineControlServer::load(ClientId from, const api::ModelRequest& m, std::s
     // Per-session: the opened session is not record-ready.
     record_ready_ = false;
     publisher_->set_record_ready(false);
+    reset_monitor_section(session_);
     // What the autosave is named after and compared with; a folder or a new
     // session has no file until its first Save.
     session_file_ = opened_file;

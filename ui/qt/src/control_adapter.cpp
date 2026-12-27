@@ -248,6 +248,10 @@ void ControlAdapter::frame(EngineFrame& out) const {
     t.counting_off = (s.transport_flags & api::kTransportCountingOff) != 0;
     t.locating = (s.transport_flags & api::kTransportLocating) != 0;
     t.record_ready = (s.transport_flags & api::kTransportRecordReady) != 0;
+    t.monitor_mute = (s.transport_flags & api::kTransportMonitorMute) != 0;
+    t.monitor_dim = (s.transport_flags & api::kTransportMonitorDim) != 0;
+    t.monitor_mono = (s.transport_flags & api::kTransportMonitorMono) != 0;
+    t.low_latency = (s.transport_flags & api::kTransportLowLatency) != 0;
     t.playback_misses = s.playback_misses;
     t.stale = s.stale;
     {
@@ -337,11 +341,12 @@ uint64_t ControlAdapter::send_send_level(uint64_t send, float linear) {
     return seq;
 }
 
-uint64_t ControlAdapter::send_aux_gain(uint64_t bus, float linear) {
+uint64_t ControlAdapter::send_aux_gain(uint64_t bus, float linear, api::Gesture gesture) {
     api::ParameterChange c;
     c.param = api::ParamId::AuxGain;
     c.id = bus;
     c.value = linear;
+    c.gesture = gesture;
     const uint64_t seq = engine_.send(c);
     await(seq, "the fader of an aux bus", true);
     return seq;

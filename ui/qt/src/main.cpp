@@ -58,6 +58,7 @@
 #include "instance_host.h"
 #include "unsaved_offer.h"
 #include "stem_split_controller.h"
+#include "strip_peaks_follow.h"
 #ifdef SONORA_UI_TONE_MATCH
 #include "tone_match_controller.h"
 #include "tone_slots_hookup.h"
@@ -447,6 +448,9 @@ int main(int argc, char** argv) {
         if (aux) engine.send_aux_gain(id, linear);
         else engine.send_send_level(id, linear);
     });
+    sends.setAuxToucher([&engine](model::Id bus, float linear, api::Gesture gesture) {
+        engine.send_aux_gain(bus, linear, gesture);
+    });
     mixer.setBusSender(
         [&engine](sonora::model::Id id, float linear) { engine.send_aux_gain(id, linear); });
     inserts.controller().set_param_sender(
@@ -498,6 +502,7 @@ int main(int argc, char** argv) {
 
     register_types();
     ShellModel model(engine, router);
+    follow_strip_peaks(session, model);
     a.model = &model;
     router.setRecordPunchesSelection([&session, &transport, &model]() {
         TransportSnapshot t;

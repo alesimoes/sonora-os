@@ -40,6 +40,7 @@
 #include "sonora/model/op_codec.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
+#include "sonora/monitor_section_commands.h"
 #include "sonora/monitor_tap_commands.h"
 #include "sonora/monitor_tap_follower.h"
 #include "sonora/playback_controller.h"
@@ -671,6 +672,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     install_graph_commands();
     install_retry_command();
     install_stereo_commands();
+    install_monitor_section_commands(registry_, session_);
     install_monitor_tap_commands(registry_, *monitor_follower_,
                                  [this]() { return document_->current(); });
     for (const auto& spec : command_catalog()) {

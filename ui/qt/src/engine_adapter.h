@@ -138,6 +138,12 @@ struct TransportSnapshot {
     // Layout 6 (record-ready): Pro Tools' Record armed the take and Play
     // starts it. Blinks the Record button; the state is Stopped meanwhile.
     bool record_ready = false;
+    // Layout 16 (ADR-0394): the monitor section's mute, dim and mono, and
+    // monitored inputs heard directly.
+    bool monitor_mute = false;
+    bool monitor_dim = false;
+    bool monitor_mono = false;
+    bool low_latency = false;
     uint32_t playback_misses = 0;   // only rises
     // Update 2026-10-12 item 3: a seqlock read that ran out of retries. The
     // interface shows it as stale for that tick rather than spinning.
@@ -319,7 +325,10 @@ public:
     // the bus (AuxGain), linear 0 .. 4. Heard at once and not saved; the
     // release is saved with SetSendMix or SetBusMix. Never blocks.
     virtual uint64_t send_send_level(uint64_t send, float linear) = 0;
-    virtual uint64_t send_aux_gain(uint64_t bus, float linear) = 0;
+    // Touch and Release hold an aux return off its volume lane while it is
+    // ridden (ADR-0027 §10); Move is a step.
+    virtual uint64_t send_aux_gain(uint64_t bus, float linear,
+                                   api::Gesture gesture = api::Gesture::Move) = 0;
 
     // A plugin parameter moving (ADR-0012 §8): a drag in the generic
     // parameter panel, by insert id and stable key. Never blocks; a refusal

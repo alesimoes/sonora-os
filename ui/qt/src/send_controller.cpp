@@ -132,6 +132,7 @@ AuxView SendController::aux(int bus) const {
         v.pan = m->pan;
         v.mute = m->mute;
         v.solo = m->solo;
+        v.automation = m->automation;
     }
     if (b.colour != kNoBusColour) v.colour = b.colour;
     return v;
@@ -502,6 +503,10 @@ bool SendController::toggle_bus_mute(int bus, std::string& why) {
 
 bool SendController::toggle_bus_solo(int bus, std::string& why) {
     return edit_bus(bus, why, [](BusMix& v) { v.solo = !v.solo; });
+}
+
+bool SendController::set_bus_automation(int bus, AutomationMode mode, std::string& why) {
+    return edit_bus(bus, why, [mode](BusMix& v) { v.automation = mode; });
 }
 
 std::string SendController::next_bus_name() const {

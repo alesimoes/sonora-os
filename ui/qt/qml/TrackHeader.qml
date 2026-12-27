@@ -338,7 +338,7 @@ Rectangle {
             safe: owner.session.soloSafes[header.index] === true
             padlockName: "editSoloSafe" + header.index
             objectName: "editSolo" + header.index
-            tip: "Solo. Alt: every track. Ctrl: solo safe" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
+            tip: "Solo. Shift: only this one. Alt: every track. Ctrl: solo safe" + (header.grouped ? ". Ctrl+Shift: this track only" : "")
             onClicked: (m) => {
                 if (owner.mixer === null || !owner.mixer.soloClick(header.index, m.modifiers))
                     owner.shell.invoke("track.toggle_solo", header.index)

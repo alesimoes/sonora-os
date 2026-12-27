@@ -400,6 +400,15 @@ Rectangle {
                 activeColour: Theme.record
             }
         }
+        // ADR-0394. Not a session field: off again when a session opens.
+        TransportKey {
+            objectName: "transportLowLatency"
+            shell: win.shell
+            text: "Low Latency Monitoring"; command: "monitor.toggle_low_latency"
+            tip: "Hear live inputs at once, without their inserts"
+            implicitWidth: 168; implicitHeight: 22; fontPx: Theme.textSmall
+            active: win.shell.lowLatency
+        }
         Text {
             width: parent.width
             wrapMode: Text.Wrap

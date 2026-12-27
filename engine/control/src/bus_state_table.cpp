@@ -8,11 +8,13 @@ BusStateTable::BusStateTable(uint32_t max_buses)
       flags_(new std::atomic<uint32_t>[(std::size_t{max_buses} + 1) * api::kInsertSlots]),
       refused_(new std::atomic<uint32_t>[(std::size_t{max_buses} + 1) * api::kInsertSlots]),
       unmapped_(new std::atomic<uint32_t>[(std::size_t{max_buses} + 1) * api::kInsertSlots]),
+      slot_latency_(new std::atomic<uint32_t>[(std::size_t{max_buses} + 1) * api::kInsertSlots]),
       latency_(new std::atomic<uint32_t>[std::size_t{max_buses} + 1]) {
     for (std::size_t i = 0; i < (std::size_t{max_buses} + 1) * api::kInsertSlots; ++i) {
         flags_[i].store(0, std::memory_order_relaxed);
         refused_[i].store(0, std::memory_order_relaxed);
         unmapped_[i].store(0, std::memory_order_relaxed);
+        slot_latency_[i].store(0, std::memory_order_relaxed);
     }
     for (std::size_t i = 0; i <= max_buses; ++i) latency_[i].store(0, std::memory_order_relaxed);
 }
@@ -39,6 +41,12 @@ void BusStateTable::set_insert_touches_unmapped(uint32_t strip, uint32_t slot, u
     }
 }
 
+void BusStateTable::set_insert_latency(uint32_t strip, uint32_t slot, uint32_t frames) {
+    if (strip <= max_buses_ && slot < api::kInsertSlots) {
+        slot_latency_[at(strip, slot)].store(frames, std::memory_order_relaxed);
+    }
+}
+
 void BusStateTable::set_latency(uint32_t strip, uint32_t frames) {
     if (strip <= max_buses_) latency_[strip].store(frames, std::memory_order_relaxed);
 }
@@ -50,6 +58,7 @@ void BusStateTable::fill(api::MixBusFields& out, std::vector<api::BusFields>& bu
             slots[k].flags = flags_[at(s, k)].load(std::memory_order_relaxed);
             slots[k].work_refused = refused_[at(s, k)].load(std::memory_order_relaxed);
             slots[k].touches_unmapped = unmapped_[at(s, k)].load(std::memory_order_relaxed);
+            slots[k].latency_frames = slot_latency_[at(s, k)].load(std::memory_order_relaxed);
         }
     };
     for (uint32_t b = 0; b < n && b < buses.size(); ++b) {

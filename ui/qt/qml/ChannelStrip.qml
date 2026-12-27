@@ -319,7 +319,7 @@ Rectangle {
             SoloButton {
                 id: soloButton
                 objectName: "solo" + strip.track
-                tip: "Solo. Alt: every track. Ctrl: solo safe"
+                tip: "Solo. Shift: only this one. Alt: every track. Ctrl: solo safe"
                      + (strip.groupIndex >= 0 ? ". Ctrl+Shift: this track only" : "")
                 tipDelay: strip.tipDelay
                 implicitWidth: strip.stateButton; implicitHeight: strip.stateHeight; fontPx: Theme.textCaption
@@ -348,7 +348,17 @@ Rectangle {
                 }
             }
         }
-        Item { visible: strip.isBus; width: 1; height: strip.stateHeight }
+        MasterMonitorRow {
+            // Over what is below, where the tooltips drop.
+            z: 1
+            visible: strip.isBus
+            shell: strip.shell
+            anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * Theme.space2
+            height: strip.stateHeight
+            buttonHeight: strip.stateHeight
+            tipDelay: strip.tipDelay
+        }
         // The bus keeps its fader level with the tracks'.
         Item { visible: strip.isBus; width: 1; height: 16 }
         // Off, Read, Touch, Latch, Write: the mode the lanes play or write.

@@ -49,12 +49,17 @@ Rectangle {
     // Under 1560 px, with a record-mode chip on or the window controls shown:
     // Open (which File also has) gives its room to them. The counter is
     // never narrowed: it shows the whole position at every width.
-    readonly property bool tight: width < 1560 && (frameless || (transport !== null
+    readonly property bool tight: width < 1560 && (frameless || monitorState !== "" || (transport !== null
                                   && (transport.quickPunch || transport.inputOnly)))
     // Both at once: the dropdowns narrow and the Transport window button (also
     // on Window > Transport) goes, so nothing overlaps at 1280 px.
-    readonly property bool tighter: tight && frameless && transport !== null
-                                    && (transport.quickPunch || transport.inputOnly)
+    readonly property bool tighter: tight && frameless
+                                    && (monitorState !== "" || (transport !== null
+                                        && (transport.quickPunch || transport.inputOnly)))
+    // What changes the monitors now (ADR-0394), the one that hides most
+    // first; "" for none.
+    readonly property string monitorState: shell.monitorMute ? "MUTE" : shell.monitorDim ? "DIM"
+                                           : shell.monitorMono ? "MONO" : shell.lowLatency ? "LOW LAT" : ""
     // A desktop window without a frame (ADR-0250): the bar then carries the
     // window controls and drags the window. The kiosk never sets the flag.
     readonly property var win: Window.window
@@ -282,6 +287,25 @@ Rectangle {
                 visible: bar.transport !== null && bar.transport.inputOnly
                 shell: bar.shell; icon: "input-only"; name: "Input only monitoring"; command: "transport.toggle_input_only"
                 active: true
+            }
+            // The Master strip and the Transport window may both be closed: a
+            // muted monitor must still say why nothing is heard.
+            SButton {
+                objectName: "barMonitorState"
+                visible: bar.monitorState !== ""
+                anchors.verticalCenter: parent.verticalCenter
+                implicitWidth: 52; implicitHeight: 24; fontPx: Theme.textCaption
+                text: bar.monitorState
+                tip: bar.monitorState === "MUTE" ? "The monitors are muted. Click to hear them"
+                     : bar.monitorState === "DIM" ? "The monitors are 20 dB down. Click to bring them back"
+                     : bar.monitorState === "MONO" ? "The monitors are in mono. Click for stereo"
+                     : "Low latency: live inputs are heard without their inserts. Click to turn it off"
+                active: true
+                activeColour: bar.monitorState === "MUTE" ? Theme.mute : Theme.accent
+                onClicked: bar.shell.invoke(bar.monitorState === "MUTE" ? "monitor.toggle_mute"
+                                            : bar.monitorState === "DIM" ? "monitor.toggle_dim"
+                                            : bar.monitorState === "MONO" ? "monitor.toggle_mono"
+                                            : "monitor.toggle_low_latency", -1)
             }
         }
         Sep {}

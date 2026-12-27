@@ -25,7 +25,10 @@ Item {
     required property int track
     required property string mode
     property bool open: false
-    readonly property var modes: ["Off", "Read", "Touch", "Latch", "Write", "Trim", "Write/Trim"]
+    // Off for a strip that is not a track: which modes it has, and what a
+    // choice does there instead of MixModel::setAutomationMode.
+    property var choice: null
+    property var modes: ["Off", "Read", "Touch", "Latch", "Write", "Trim", "Write/Trim"]
     readonly property bool writes: mode !== "Off" && mode !== "Read"
     function colourOf(m) {
         return m === "Write" || m === "Write/Trim" ? Theme.record
@@ -47,7 +50,8 @@ Item {
     }
     function choose(m) {
         sel.open = false
-        sel.mixer.setAutomationMode(sel.track, m)
+        if (sel.choice !== null) sel.choice(m)
+        else sel.mixer.setAutomationMode(sel.track, m)
     }
     function step(by) {
         sel.hot = (sel.hot + by + sel.modes.length) % sel.modes.length

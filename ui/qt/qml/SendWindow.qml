@@ -182,6 +182,10 @@ Rectangle {
                 w.sends.levelDrag(m.y - lastY, faderArea.travel, (m.modifiers & Qt.ControlModifier) !== 0)
                 lastY = m.y
             }
+            onWheel: (e) => {
+                const dy = -e.angleDelta.y / 120 * 4
+                if (dy !== 0) w.sends.levelDrag(dy, faderArea.travel, (e.modifiers & Qt.ControlModifier) !== 0)
+            }
         }
     }
 

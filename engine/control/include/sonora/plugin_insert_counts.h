@@ -32,11 +32,14 @@ public:
     virtual uint64_t work_refused(model::Id insert) const = 0;
     virtual uint64_t param_unmapped(model::Id insert) const = 0;
     virtual uint64_t touches_lost(model::Id track) const = 0;
+    // Not a count: the insert's own latency now, in frames; 0 when unknown.
+    virtual uint32_t insert_latency(model::Id insert) const = 0;
 };
 
 struct TrackPluginCounts {
     uint32_t work_refused[api::kInsertSlots] = {};
     uint32_t touches_unmapped[api::kInsertSlots] = {};
+    uint32_t latency_frames[api::kInsertSlots] = {};
     uint32_t touches_lost = 0;
 };
 

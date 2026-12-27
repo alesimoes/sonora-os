@@ -288,6 +288,7 @@ void ShellModel::setMeterPoint(MeterPoint p) {
     for (MeterItem* m : meters_) {
         if (m->busSide() < 0 && m->auxBus() < 0) m->reset();
     }
+    strip_peaks_.clearTracks();
 }
 
 void ShellModel::hideMeters() {
@@ -736,6 +737,7 @@ void ShellModel::tick() {
     }
     feed_.begin_tick();
     for (MeterItem* m : meters_) feedMeter(m, alive, dt);
+    if (alive) strip_peaks_.take(feed_, engine_, meter_point_);
     // One frame of the state block per tick at most, shared by the sink
     // and the refresh, so both draw the same publish.
     // A new format refreshes at once: the arm buttons and the clock are
@@ -912,6 +914,10 @@ void ShellModel::refreshState(bool read_frame) {
         set(transport_text_, QStringLiteral("NO ENGINE"));
         set(recording_, false);
         set(record_ready_, false);
+        set(monitor_mute_, false);
+        set(monitor_dim_, false);
+        set(monitor_mono_, false);
+        set(low_latency_, false);
         set(clock_text_, QStringLiteral("--:--:--.---"));
         set(stale_, false);
         set(health_text_, QStringLiteral("engine not responding: meters show no data"));
@@ -923,6 +929,10 @@ void ShellModel::refreshState(bool read_frame) {
     const TransportSnapshot& t = frame_.transport;
     set(stale_, t.stale);
     if (!t.stale) {
+        set(monitor_mute_, t.monitor_mute);
+        set(monitor_dim_, t.monitor_dim);
+        set(monitor_mono_, t.monitor_mono);
+        set(low_latency_, t.low_latency);
         const QString mode = t.state == TransportMode::Recording ? QStringLiteral("REC")
                              : t.state == TransportMode::Rolling ? QStringLiteral("PLAY")
                              : t.record_ready                    ? QStringLiteral("READY")

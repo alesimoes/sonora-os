@@ -109,6 +109,12 @@ Rectangle {
                                   (m.modifiers & Qt.ControlModifier) !== 0)
                 lastY = m.y
             }
+            // The wheel over the fader moves the fader and never the window.
+            onWheel: (w) => {
+                const dy = -w.angleDelta.y / 120 * 4
+                if (dy !== 0) vca.mixer.vcaDrag(vca.vcaIndex, dy, faderArea.travel,
+                                                (w.modifiers & Qt.ControlModifier) !== 0)
+            }
         }
     }
 

@@ -151,6 +151,31 @@ int test_a_take_is_one_compound() {
     return 0;
 }
 
+// The clip is named after the track as the operator called it, not after the
+// record slot; the file, which recovery parses, keeps the slot's name.
+int test_a_clip_is_named_after_its_track() {
+    const SessionConfig cfg = config("test_closed_take_named");
+    wipe(cfg.dir);
+    {
+        Session s(cfg);
+        CHECK(record(s));
+        model::Document doc(engine_document(s));
+        model::ReplicationUpdate u;
+        std::string why;
+        CHECK(doc.apply(model::SetTrackName{doc.current().edit->tracks[1]->id, "Vox"}, u, why));
+        const TakeAdded r = add_closed_take(doc, s, the_take(s));
+        CHECK(r.refused.empty() && r.track_notices.empty());
+        const model::Region* named = only_region(doc.current(), 1);
+        CHECK(named != nullptr && named->name == "Vox_01");
+        const model::Source* src = source_by_id(doc.current(), named->channels[0].source);
+        CHECK(src != nullptr && src->path == "Audio Files/Audio 2_01.wav");
+        const model::Region* plain = only_region(doc.current(), 0);
+        CHECK(plain != nullptr && plain->name == "Audio 1_01");
+    }
+    wipe(cfg.dir);
+    return 0;
+}
+
 // Track 2's file does not read: tracks 1 and 3 land, as one step, and the
 // notice names track 2 and its file. It used to drop track 3 as well, and
 // say the whole take was not in the session.
@@ -1192,6 +1217,7 @@ int main() {
     int failed = 0;
     failed += test_a_take_larger_than_one_compound_lands_whole();
     failed += test_a_take_is_one_compound();
+    failed += test_a_clip_is_named_after_its_track();
     failed += test_one_unreadable_track_costs_that_track();
     failed += test_a_refused_take_keeps_its_audio_in_the_pool();
     failed += test_a_split_take_lands_in_track_order();

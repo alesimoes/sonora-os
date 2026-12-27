@@ -205,7 +205,7 @@ void Session::automation_targets(const PlaybackPlan& plan, bool rolling,
         track_ramp_[e] = snap_row_[e] == 0 &&
                          (jumped || static_moved || base_moved || return_moved || delta_moved ||
                           flags != track_auto_last_[e] || vol != auto_vol_last_[e] ||
-                          track_open_[e] * track_vca_[e] != track_open_last_[e]);
+                          fader_open(e) != track_open_last_[e]);
         if ((flags & kVolumeBit) != 0) {
             track_level_[e] = lane_gain(lane_param(plan, pt, e, kAutoVolume, s));
         }

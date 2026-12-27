@@ -480,6 +480,8 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "transport.cycle_selection", "transport.punch_selection", "transport.clear_punch",
         "transport.set_pre_roll", "transport.set_post_roll", "transport.record_ready", "meters.reset",
         "loudness.monitor.source", "loudness.monitor.reset",
+        "monitor.toggle_mute", "monitor.toggle_dim", "monitor.toggle_mono",
+        "monitor.toggle_low_latency",
         "transport.toggle_input_only", "transport.toggle_pre_post_roll",
         "transport.toggle_quick_punch", "transport.varispeed",
         "click.set_level", "click.toggle_mute", "click.set_output",
@@ -828,6 +830,8 @@ bool FakeEngine::load(const std::string& op, std::string& why) {
     // Per-session, as the engine's: the next session opens not ready and
     // at normal speed (ADR-0190: the ratio is not saved).
     record_ready_ = false;
+    transport_flags_ &= ~uint32_t{kTransportMonitorMute | kTransportMonitorDim |
+                                  kTransportMonitorMono | kTransportLowLatency};
     varispeed_ = 1.0;
     if (!folder.empty()) {
         folder_ = folder;
@@ -2328,6 +2332,23 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
     }
     if (id == "transport.toggle_count_off") {
         transport_flags_ ^= kTransportCountOff;
+        return true;
+    }
+    // ADR-0394: allowed at any time, a take included.
+    if (id == "monitor.toggle_mute") {
+        transport_flags_ ^= kTransportMonitorMute;
+        return true;
+    }
+    if (id == "monitor.toggle_dim") {
+        transport_flags_ ^= kTransportMonitorDim;
+        return true;
+    }
+    if (id == "monitor.toggle_mono") {
+        transport_flags_ ^= kTransportMonitorMono;
+        return true;
+    }
+    if (id == "monitor.toggle_low_latency") {
+        transport_flags_ ^= kTransportLowLatency;
         return true;
     }
     // ADR-0190: allowed mid-take, as Session::set_varispeed is; a refusal

@@ -61,7 +61,9 @@ namespace sonora::api {
 //   ScopeRing after the interfaces (state_monitor.h).
 // 15 (ADR-0367): TrackFlag kTrackStereoOut, a mono track whose insert chain
 //   plays stereo from a widening insert on.
-constexpr uint32_t kStateLayoutVersion = 15;
+// 16 (ADR-0394): the monitor section's and low latency monitoring's
+//   TransportFlags, kTransportMonitorMute to kTransportLowLatency.
+constexpr uint32_t kStateLayoutVersion = 16;
 constexpr uint32_t kStateMagic = 0x534F4E53;   // "SONS"
 
 // Publish ticks a peak survives in the ring. At the fastest pace measured
@@ -113,6 +115,11 @@ enum TransportFlag : uint32_t {
     // Layout 6: Pro Tools' record-ready, the blinking Record. Play starts
     // the take (ADR-0009 update of 2026-11-01, record-ready).
     kTransportRecordReady = 1u << 4,
+    // Layout 16 (ADR-0394): what the operator hears, never what is bounced.
+    kTransportMonitorMute = 1u << 5,
+    kTransportMonitorDim = 1u << 6,
+    kTransportMonitorMono = 1u << 7,
+    kTransportLowLatency = 1u << 8,   // monitored inputs are heard directly
 };
 
 // The monitor bus's sides in StateHeader::bus_peaks: left, then right.

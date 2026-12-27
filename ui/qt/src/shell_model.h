@@ -31,6 +31,7 @@
 #include "engine_adapter.h"
 #include "hw_outputs.h"
 #include "meter_feed.h"
+#include "strip_peaks.h"
 #include "key_router.h"
 #include "keymap_profiles.h"
 
@@ -69,6 +70,11 @@ class ShellModel : public QObject {
     // sends: transport.record_ready when the profile binds it (Pro Tools),
     // transport.record otherwise (Logic starts the take at once).
     Q_PROPERTY(bool recordReady READ recordReady NOTIFY transportChanged)
+    // ADR-0394: the engine's flags, never the press.
+    Q_PROPERTY(bool monitorMute READ monitorMute NOTIFY transportChanged)
+    Q_PROPERTY(bool monitorDim READ monitorDim NOTIFY transportChanged)
+    Q_PROPERTY(bool monitorMono READ monitorMono NOTIFY transportChanged)
+    Q_PROPERTY(bool lowLatency READ lowLatency NOTIFY transportChanged)
     Q_PROPERTY(QString recordCommand READ recordCommand NOTIFY keymapChanged)
     // Why Record was refused (no armed track, no inputs), held until the
     // next Record, Stop or a take that starts; not the 2.5 s status line.
@@ -152,6 +158,8 @@ class ShellModel : public QObject {
     Q_PROPERTY(bool softwareRendering READ softwareRendering NOTIFY renderPathChanged)
     Q_PROPERTY(bool metersAvailable READ metersAvailable NOTIFY renderPathChanged)
     Q_PROPERTY(int meterHz READ meterHz NOTIFY renderPathChanged)
+    // The strips' highest levels in numbers (strip_peaks.h).
+    Q_PROPERTY(sonora::ui::StripPeaks* stripPeaks READ stripPeaks CONSTANT)
 
 public:
     ShellModel(EngineAdapter& engine, KeyRouter& router, QObject* parent = nullptr);
@@ -221,6 +229,7 @@ public:
         setMeterPoint(post ? MeterPoint::Post : MeterPoint::Pre);
     }
     MeterPoint meterPoint() const { return meter_point_; }
+    StripPeaks* stripPeaks() { return &strip_peaks_; }
     int attachedMeters() const { return static_cast<int>(meters_.size()); }
     // For --no-meters, the baseline a measurement subtracts.
     void hideMeters();
@@ -284,6 +293,10 @@ public:
     QString transportText() const { return transport_text_; }
     bool recording() const { return recording_; }
     bool recordReady() const { return record_ready_; }
+    bool monitorMute() const { return monitor_mute_; }
+    bool monitorDim() const { return monitor_dim_; }
+    bool monitorMono() const { return monitor_mono_; }
+    bool lowLatency() const { return low_latency_; }
     QString recordCommand() const;
     // The active profile's chord for `command` as written in the file, or ""
     // when it has none; for tooltips. Bind it together with `profileName`.
@@ -618,6 +631,7 @@ private:
     unsigned tick_count_ = 0;
     std::vector<MeterItem*> meters_;
     MeterFeed feed_;
+    StripPeaks strip_peaks_;
     // Pre until the mixer exposes the choice: the existing shell tests read
     // input peaks through their fake, which has no post-fader data.
     MeterPoint meter_point_ = MeterPoint::Pre;
@@ -653,6 +667,7 @@ private:
     QString transport_text_ = QStringLiteral("STOP");
     bool recording_ = false;
     bool record_ready_ = false;
+    bool monitor_mute_ = false, monitor_dim_ = false, monitor_mono_ = false, low_latency_ = false;
     QString record_refusal_;
     QString clock_text_ = QStringLiteral("00:00:00.000");
     int take_ = 0;

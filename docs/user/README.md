@@ -13,6 +13,7 @@ contract, or only a command, says so.
 | [Autosave and Revert to saved](autosave-and-restore.md) | quiet autosave, five copies, coming back to the last session (ADR-0303) |
 | [Bounce Mix](bounce.md) | -9 LUFS by default; Selection, Loop and Custom ranges (ADR-0302) |
 | [Keys, groups and scrolling](keys-groups-scrolling.md) | Pro Tools keys, fades, Ctrl+Shift on groups, middle-button pan (ADR-0299, ADR-0300) |
+| [Mixer strips](console-strips.md) | exclusive solo and the other clicks, peak level in numbers, aux returns: wheel, typed pan, Touch automation (ADR-0024, ADR-0027) |
 | [Track filters](track-filters.md) | the top of every audio strip: input trim, phase, a high-pass and a low-pass, above the inserts (ADR-0371, ADR-0387) |
 | [Automation Dip](automation-and-range-edits.md) | lower or raise the volume of every track in a range by X dB, relative to its rides, one undo (ADR-0363); the lane scale, 1 dB grid and snap (ADR-0364) |
 | [Moving clips between tracks](clip-moves.md) | Drag a clip to another track, Ctrl or Alt to copy, Shift to keep the time; what is refused and why (ADR-0375) |

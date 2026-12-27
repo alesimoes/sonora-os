@@ -114,6 +114,43 @@ int main(int argc, char** argv) {
         CHECK(!r.mono.ballistics().over);
     }
 
+    // The held maximum: read for every strip whether a meter shows it or not,
+    // kept while the bar falls, and cleared only by the operator or a change
+    // of what it was read on.
+    {
+        Rig r;
+        StripPeaks& held = *r.shell.stripPeaks();
+        const auto ticks = [&r](int n) { for (int i = 0; i < n; ++i) r.shell.tick(); };
+        r.shell.setMeterPoint(MeterPoint::Post);
+        r.shell.tick();
+        CHECK(r.engine.bus_peak_reads == 0);   // nothing named yet, nothing read
+        held.resize(4, 1);
+        CHECK(held.text(StripPeaks::Track, 3) == QStringLiteral("-inf"));
+        r.engine.post_peaks[3] = {0.5f, 0.25f};   // no meter is on track 4
+        r.engine.bus_peaks[1] = 1.0f;
+        ticks(6);
+        CHECK(held.text(StripPeaks::Track, 3) == QStringLiteral("-6.0"));
+        CHECK(!held.over(StripPeaks::Track, 3));
+        CHECK(held.over(StripPeaks::Master, 0));
+        r.engine.post_peaks[3] = {0.1f, 0.1f};
+        ticks(12);
+        CHECK(held.text(StripPeaks::Track, 3) == QStringLiteral("-6.0"));
+        r.engine.post_peaks[3] = {2.0f, std::numeric_limits<float>::quiet_NaN()};
+        ticks(6);
+        CHECK(held.text(StripPeaks::Track, 3) == QStringLiteral("+6.0") &&
+              held.over(StripPeaks::Track, 3));
+        // One strip's clear leaves the others.
+        held.clear(StripPeaks::Track, 3);
+        CHECK(held.text(StripPeaks::Track, 3) == QStringLiteral("-inf"));
+        CHECK(held.over(StripPeaks::Master, 0));
+        r.engine.post_peaks[0] = {0.5f, 0.5f};
+        ticks(6);
+        r.shell.setMeterPoint(MeterPoint::Pre);
+        CHECK(held.text(StripPeaks::Track, 0) == QStringLiteral("-inf"));
+        held.clearAll();
+        CHECK(!held.over(StripPeaks::Master, 0));
+    }
+
     std::printf("ui strip metering: all checks passed\n");
     return 0;
 }

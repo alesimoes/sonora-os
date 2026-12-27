@@ -215,6 +215,9 @@ public:
     // Restarting, Faulted, Missing; the caller adds Present, Active and
     // Bypassed from the document).
     uint32_t insert_flags(model::Id insert) const;
+    // The insert's own latency in frames, without its host's block
+    // (insert_latency.h); 0 with no host running it or when it is not known.
+    uint32_t insert_latency(model::Id insert) const override;
     // LV2 worker messages refused for an insert because a ring was full
     // (host_control.h Fault{WorkRefused}), over every run; only rises.
     uint64_t work_refused(model::Id insert) const override;

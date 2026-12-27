@@ -61,6 +61,10 @@
 // Modifier clicks, as the Pro Tools Reference Guide documents them for
 // Windows:
 //   Alt-click solo or mute    every track to the clicked track's new state
+//   Shift-click solo          exclusive (X-OR): this strip is the only one
+//                             soloed, returns included; again, and its solo
+//                             comes off (strip_solo.h). Not Pro Tools', which
+//                             has it as a mode
 //   Ctrl-click solo           solo safe on or off (TrackMix::solo_safe), a
 //                             SetMix like any other mix field; the track's
 //                             own solo is left as it was. Control is checked

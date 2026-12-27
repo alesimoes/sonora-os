@@ -444,6 +444,11 @@ Session::Session(SessionConfig cfg)
     feeds_node_.reset(new uint8_t[scratch_buffers_ + 1]());
     feeds_track_.reset(new uint8_t[tracks + 1]());
     aux_solo_.reset(new uint8_t[max_buses_ + 1]());
+    keeps_node_.reset(new uint8_t[scratch_buffers_ + 1]());
+    feeds_only_.reset(new uint8_t[static_cast<std::size_t>(tracks) + max_buses_ + 1]());
+    strip_dry_.reset(new float[static_cast<std::size_t>(tracks) + max_buses_ + 1]());
+    direct_bus_.reset(new float[max_buses_ + 1]());
+    direct_.prepare(tracks, scratch_buffers_, max_block_);
     aux_fader_seen_.reset(new uint64_t[max_buses_ + 1]());
     aux_chain_seen_.reset(new uint64_t[max_buses_ + 1]());
     edge_ramps_.allocate(tracks, max_buses_, cfg_.sample_rate / 1000 * kEdgeRampMs);
@@ -1511,7 +1516,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         aux_solo = aux_solo || aux_solo_[b] != 0;
     }
     if (solo_hook_ != nullptr) solo_hook_(solo_hook_context_);
-    std::memset(feeds_track_.get(), 0, tracks_.size());
+    open_solo_routes();
     if (aux_solo) {
         any_solo = true;
         if (plan_valid_) feeds_solo(*plan);
@@ -1520,7 +1525,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         const TrackMixView v = mix_view(*plan, e);
         const float level = v.gain;
         const bool open = !(v.mute || (any_solo && !v.solo && !v.solo_safe && feeds_track_[e] == 0));
-        const float g = open ? level * v.vca : 0.0f;
+        const float g = open ? level * v.vca * strip_dry_[e] : 0.0f;
         const float pan = v.pan;
         float l = 0.0f;
         float r = 0.0f;
@@ -1576,6 +1581,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         strip_targets(*plan);
         send_targets(*plan);
     }
+    begin_direct(*plan);
     // A track's sends moved with it: what a send state ramped from belonged
     // to the track that was on its row (ADR-0023 section 4).
     if (snap_mix_) {
@@ -1633,7 +1639,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     for (std::size_t i = 0; i < 2 * tracks_.size(); ++i) track_gain_[i] = track_target_[i];
     for (std::size_t e = 0; e < tracks_.size(); ++e) {
         track_auto_last_[e] = track_auto_[e];
-        track_open_last_[e] = track_open_[e] * track_vca_[e];
+        track_open_last_[e] = fader_open(e);
     }
     bus_applied_ = bus_target_;
     if (plan_valid_) {
@@ -1661,6 +1667,12 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
         const uint32_t out_l = plan_valid_ ? plan->monitor_out[0] : 0;
         const uint32_t out_r = plan_valid_ ? plan->monitor_out[1] : 1;
         preview->render(block, out_l, out_r, word.state == TransportState::Recording);
+    }
+    // Last on the monitor outputs, so the click and the preview obey it too;
+    // before the probe, whose measurement it must not touch.
+    if (plan_valid_) {
+        monitor_section_.process(monitor_output(*plan, block, 0, 0),
+                                 monitor_output(*plan, block, 1, 0), nframes);
     }
 
     params_count_ = 0;
@@ -1857,7 +1869,11 @@ void Session::mix(const PlaybackPlan& plan, const backend::AudioBlock& block, ui
         std::memset(block.outputs[o] + offset, 0, n * sizeof(float));
     }
     pass_ = MixPass{&plan, &block, offset, n, rolling, recording, from, mix_stamp_};
+    direct_.begin_mix(mix_stamp_, n, block_done_, block_frames_);
     mix_graph();
+    // After the Master's meter and the bounce's tap, which never hear it.
+    direct_.sum_into(monitor_output(plan, block, 0, offset), monitor_output(plan, block, 1, offset),
+                     bus_applied_, bus_target_);
 }
 
 void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
@@ -1890,6 +1906,11 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 apply_track_fader(plan, pt, stereo, in, out, n, from, 0);
                 track_meters_[pt.engine_track].process(out, n);
                 monitor_tap_.feed(TapSource::Track, pt.engine_track, out, n);
+                if (direct_.takes(pt.engine_track)) {
+                    direct_.weigh(pt.engine_track, monitor_pos_[pt.engine_track]);
+                    direct_.add(pt.engine_track, out);
+                    direct_.leave(pt.engine_track, out, n);
+                }
                 return;
             }
             case NodeKind::TrackSource: {
@@ -1898,6 +1919,15 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                 // A mono source feeds a stereo-planed chain; the copy keeps
                 // side 1 defined for a runner that reads it anyway.
                 if (!stereo) std::memcpy(R, L, n * sizeof(float));
+                const PlanTrack& pt = plan.tracks[node.track];
+                if (direct_.takes(pt.engine_track)) {
+                    // On the audio thread, which alone uses track_buf_
+                    // (graph_parallel_safe()). No chain, so no lag.
+                    direct_.weigh(pt.engine_track, monitor_pos_[pt.engine_track]);
+                    const float* const in[2] = {L, R};
+                    apply_track_fader(plan, pt, stereo, in, tb, n, from, 0);
+                    direct_.add(pt.engine_track, tb);
+                }
                 return;
             }
             case NodeKind::InsertChain: {
@@ -1994,6 +2024,7 @@ void Session::mix_node(const MixPass& pass, uint32_t ni) noexcept SONORA_RT {
                                   chain_lag(plan, chain));
                 track_meters_[pt.engine_track].process(out, n);
                 monitor_tap_.feed(TapSource::Track, pt.engine_track, out, n);
+                if (direct_.takes(pt.engine_track)) direct_.leave(pt.engine_track, out, n);
                 return;
             }
             case NodeKind::AuxSum: {
@@ -2534,29 +2565,6 @@ bool Session::plan_in_bounds(const PlaybackPlan& plan) noexcept SONORA_RT {
     return true;
 }
 
-void Session::feeds_solo(const PlaybackPlan& plan) noexcept SONORA_RT {
-    std::memset(feeds_node_.get(), 0, plan.node_count);
-    for (uint32_t ni = 0; ni < plan.node_count; ++ni) {
-        const PlanNode& node = plan.nodes[ni];
-        if (node.kind == NodeKind::AuxFader && node.track < max_buses_ && aux_solo_[node.track] != 0) {
-            feeds_node_[ni] = 1;
-        }
-    }
-    // Edges go from an earlier node to a later one, so one pass from the end
-    // reaches everything upstream of a soloed return.
-    for (uint32_t ni = plan.node_count; ni-- > 0;) {
-        if (feeds_node_[ni] == 0) continue;
-        const PlanNode& node = plan.nodes[ni];
-        const bool strip = node.kind == NodeKind::TrackOut || node.kind == NodeKind::TrackSource ||
-                           (node.kind == NodeKind::InsertChain && node.strip == ChainStrip::Track) ||
-                           node.kind == NodeKind::TrackFader;
-        if (strip) feeds_track_[plan.tracks[node.track].engine_track] = 1;
-        for (uint32_t k = 0; k < node.input_edge_count; ++k) {
-            feeds_node_[plan.edges[node.first_input_edge + k].from_node] = 1;
-        }
-    }
-}
-
 void Session::sum_edge(const PlaybackPlan& plan, const PlanEdge& edge, const float* const in[2],
                        float* const out[2], uint32_t n) noexcept SONORA_RT {
     // kNoDelayLine is past the pool too: the builder left the edge
@@ -2829,12 +2837,13 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
         float l = 0.0f;
         float r = 0.0f;
         pan_gains(pan, true, plan.pan_exponent, l, r);
-        strips_->set_static(b, open ? l : 0.0f, open ? r : 0.0f);
+        const float dry = open ? strip_dry_[tracks_n + b] : 0.0f;
+        strips_->set_static(b, dry * l, dry * r);
         aux_open_[b] = open ? 1.0f : 0.0f;
         aux_level_[b] = gain;
         aux_pan_[b] = pan;
-        aux_target_[2 * b] = open ? gain * l : 0.0f;
-        aux_target_[2 * b + 1] = open ? gain * r : 0.0f;
+        aux_target_[2 * b] = gain * l * dry;
+        aux_target_[2 * b + 1] = gain * r * dry;
     }
     for (uint32_t ni = 0; ni < plan.node_count; ++ni) {
         const PlanNode& node = plan.nodes[ni];
@@ -2892,6 +2901,7 @@ void Session::send_targets(const PlaybackPlan& plan) noexcept SONORA_RT {
             fader = aux_level_[b];
             strip_pan = aux_pan_[b];
         }
+        if (send_solo_cut(plan, plan.edges[ei], strip)) open = 0.0f;
         // Pre-fader is post-insert and pre-pan, and still silenced by its
         // strip's mute, as Pro Tools' default (ADR-0022 §6).
         const float g = mute ? 0.0f : level * open * (pre ? 1.0f : fader * vca);

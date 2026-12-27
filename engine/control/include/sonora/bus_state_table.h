@@ -32,6 +32,8 @@ public:
     void set_insert_work_refused(uint32_t strip, uint32_t slot, uint32_t count);
     // InsertState::touches_unmapped (state layout 9, #822).
     void set_insert_touches_unmapped(uint32_t strip, uint32_t slot, uint32_t count);
+    // InsertState::latency_frames: the insert's own.
+    void set_insert_latency(uint32_t strip, uint32_t slot, uint32_t frames);
     void set_latency(uint32_t strip, uint32_t frames);
 
     // --- the publisher thread ---
@@ -49,6 +51,7 @@ private:
     std::unique_ptr<std::atomic<uint32_t>[]> flags_;     // strip * kInsertSlots + slot
     std::unique_ptr<std::atomic<uint32_t>[]> refused_;   // the same index
     std::unique_ptr<std::atomic<uint32_t>[]> unmapped_;  // the same index
+    std::unique_ptr<std::atomic<uint32_t>[]> slot_latency_;  // the same index
     std::unique_ptr<std::atomic<uint32_t>[]> latency_;   // per strip
 };
 
