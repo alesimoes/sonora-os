@@ -232,7 +232,7 @@ bool EditController::release_tool_mode(const Drag& d, std::string& why) {
 }
 
 bool EditController::can_stretch(std::string& why) const {
-#ifdef SONORA_UI_ELASTIC
+#ifdef SONORA_STRETCH_TRIM
     ElasticDeps deps;
     deps.send = stretch_sender_;
     deps.capabilities = stretch_caps_ ? stretch_caps_() : nullptr;

@@ -151,7 +151,7 @@ int test_warp_proposes_and_waits() {
 
     const QString words = warp->followList()["words"].toString();
     CHECK(words.split(QLatin1Char(',')).size() == 5);   // four hits and the end
-    CHECK(words.contains(QStringLiteral("48960:48")));
+    CHECK(words.contains(QStringLiteral("48960:48000")));
     CHECK(words.endsWith(QStringLiteral("96000:96000")));
     const QStringList kept = words.section(QLatin1Char(','), 0, 0).split(QLatin1Char(':'));
     CHECK(kept.size() == 2 && kept[0] == kept[1]);
