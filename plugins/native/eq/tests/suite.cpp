@@ -173,6 +173,9 @@ void thd(Suite& s) {
 
 }  // namespace
 
+// Placement, type, dynamics and Listen (suite_bands.cpp).
+void eq_bands(Suite& s);
+
 // The previous default (standard quality), which the bars were set at; the
 // default itself is the zero-latency one and native_default_latency holds it.
 static std::unique_ptr<Processor> pinned_eq() {
@@ -194,6 +197,7 @@ int eq(const measure::Args& args) {
     response(s, 1.0f, "analog matched (2x)", true);
     response(s, 0.0f, "zero latency (1x)", false);
     thd(s);
+    eq_bands(s);
     const Config golden = eq_golden_config();
     // Every band audible, so each sweep moves something the tone hears.
     const Config zipper = {{"hpf_on", 1.0f}, {"hpf_freq", 30.0f}, {"lpf_on", 1.0f},

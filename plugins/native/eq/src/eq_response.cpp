@@ -4,7 +4,10 @@
 // designs process() runs (Vicanek 2016, common/dsp/biquad.h), evaluated at
 // the parameter targets from a copy of the values. Band numbering for
 // frequency(): 0 high-pass, 1 low-pass, 2 low shelf, 3 high shelf, 4-7 the
-// bells. The model is a pure function of its arguments: no state, no
+// bells. What it does not show (ADR-0396): a dynamic band is drawn at its set
+// gain, where it stands below its threshold; and a band placed on the mid or
+// the side is drawn as if it were on both, so the whole curve is every band
+// together. The model is a pure function of its arguments: no state, no
 // allocation, any thread.
 #include <cmath>
 #include <complex>
@@ -14,13 +17,15 @@
 #include "sonora/native/eq.h"
 #include "sonora/native/response.h"
 
+#include "eq_bands.h"
+
 namespace sonora::native {
 
 namespace {
 
 using namespace eq;
 
-constexpr int kBandCount = 8;
+constexpr int kBandCount = eqdsp::kBands;
 constexpr float kBellFreq[4] = {250.0f, 1000.0f, 3000.0f, 8000.0f};
 
 // The sections of one band; n == 0 means the band is off or at 0 dB, an
@@ -40,26 +45,21 @@ Sections design_band(const ParamSnapshot& p, int band, double irate) noexcept {
         const int count = dsp::butterworth_sections(kSlopes[slope_i] / 6, hp, v(f, hp ? 80.0f : 18000.0f), secs);
         for (int k = 0; k < count && k < 5; ++k) s.c[s.n++] = dsp::design_matched(secs[k], irate);
     };
-    const auto bellish = [&](dsp::Shape shape, std::uint32_t on, std::uint32_t f, std::uint32_t g,
-                             std::uint32_t q, float fdef, float qdef) {
-        const double eff = v(g, 0.0f) * (v(on, 1.0f) >= 0.5f ? 1.0 : 0.0);
-        if (eff == 0.0) return;
-        s.c[s.n++] = dsp::design_matched({shape, v(f, fdef), v(q, qdef), eff}, irate);
+    const auto shaped = [&](int gain_band, float fdef, float qdef) {
+        const eqdsp::GainBand& id = eqdsp::kGainBandParams[gain_band];
+        if (v(id.on, 1.0f) < 0.5f) return;
+        const int type = static_cast<int>(
+            std::lround(v(band_ext(gain_band, kBandType), static_cast<float>(id.type))));
+        const double g = v(id.gain, 0.0f);
+        if (g == 0.0 && type != kTypeNotch) return;
+        s.c[s.n++] = dsp::design_matched(eqdsp::band_spec(type, v(id.freq, fdef), v(id.q, qdef), g), irate);
     };
     switch (band) {
         case 0: filter(true, kHpfOn, kHpfFreq, kHpfSlope); break;
         case 1: filter(false, kLpfOn, kLpfFreq, kLpfSlope); break;
-        case 2:
-            bellish(dsp::Shape::LowShelf, kLowShelfOn, kLowShelfFreq, kLowShelfGain, kLowShelfQ, 100.0f, 0.7071f);
-            break;
-        case 3:
-            bellish(dsp::Shape::HighShelf, kHighShelfOn, kHighShelfFreq, kHighShelfGain, kHighShelfQ, 10000.0f,
-                    0.7071f);
-            break;
-        default: {
-            const int b = band - 4;
-            bellish(dsp::Shape::Peak, bell(b, 0), bell(b, 1), bell(b, 2), bell(b, 3), kBellFreq[b], 1.0f);
-        }
+        case 2: shaped(0, 100.0f, 0.7071f); break;
+        case 3: shaped(1, 10000.0f, 0.7071f); break;
+        default: shaped(band - eqdsp::kFirstGainBand, kBellFreq[band - 4], 1.0f);
     }
     return s;
 }
