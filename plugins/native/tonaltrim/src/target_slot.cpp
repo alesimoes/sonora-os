@@ -45,7 +45,14 @@ bool TargetSlot::load(const std::string& path, std::string& error) {
         std::string text;
         if (!read_text(path, text, error)) return false;
         std::string why;
-        if (!parse_target_json(text, shape, why)) {
+        // A plain target first; then the two analysis reports a reference is
+        // usually kept as (the tone pass's reference spectrum, the Master
+        // Assistant's report). Before this only the plain target was tried
+        // and a reference profile was refused. The plain reader's reason is
+        // the one reported: it names the format to write.
+        std::string other;
+        if (!parse_target_json(text, shape, why) && !target_from_reference_spectrum(text, shape, other) &&
+            !target_from_master_report(text, shape, other)) {
             error = "not a usable target shape: " + why;
             return false;
         }

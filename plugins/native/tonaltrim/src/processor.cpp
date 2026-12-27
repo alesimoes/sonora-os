@@ -151,7 +151,14 @@ public:
         std::string match_error;
         const bool adaptive = target_slot_.load(path, error);
         const bool match = match_slot_.load(path, match_error);
-        if (!adaptive && !match) return false;
+        if (!adaptive && !match) {
+            // The operator reads this in the editor: say what is taken, since
+            // the usual mistake is a recording picked as the reference.
+            error = "Tonal Trim did not take this file (" + error +
+                    "). It reads a JSON target, {\"bands_hz\": [...], \"db\": [...]}, or a reference spectrum "
+                    "report with bands_hz and reference_db; a recording is not read.";
+            return false;
+        }
         error.clear();
         std::lock_guard<std::mutex> lock(path_mutex_);
         path_ = path;

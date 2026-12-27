@@ -56,9 +56,17 @@ public:
     void forget(uint64_t insert) {
         known_.erase(insert);
         asked_.erase(insert);
+        errors_.erase(insert);
     }
     // True while a set is waiting for its answer.
     bool busy(uint64_t insert) const;
+    // Why the last file chosen for `insert` was not taken; empty once a set
+    // succeeds or another is sent. The held notice is dismissed; this stays
+    // beside the button so the operator still sees what happened.
+    std::string error(uint64_t insert) const {
+        const auto it = errors_.find(insert);
+        return it == errors_.end() ? std::string() : it->second;
+    }
     // The last answer changed what is known (the panel redraws).
     bool take_changed();
 
@@ -70,11 +78,17 @@ private:
     void held(const std::string& text) const {
         if (link_.hold) link_.hold(text);
     }
+    void refused(uint64_t insert, const std::string& text) {
+        errors_[insert] = text;
+        changed_ = true;
+        held(text);
+    }
 
     Link link_;
     std::map<uint64_t, api::InsertInfo> known_;
     std::set<uint64_t> asked_;
     std::map<uint64_t, Pending> pending_;
+    std::map<uint64_t, std::string> errors_;
     bool changed_ = false;
 };
 

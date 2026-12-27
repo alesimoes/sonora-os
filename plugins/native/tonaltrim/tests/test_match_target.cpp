@@ -18,6 +18,7 @@
 #include "sonora/tonaltrim/match_target.h"
 #include "sonora/tonaltrim/match_target_slot.h"
 #include "sonora/tonaltrim/target.h"
+#include "sonora/tonaltrim/target_slot.h"
 
 using namespace sonora::tonaltrim;
 namespace fs = std::filesystem;
@@ -116,6 +117,25 @@ int slot(const fs::path& dir) {
     CHECK(!slot.load(write("bad.json", "{"), err) && !err.empty());
     CHECK(!slot.load((dir / "missing.json").string(), err));
     CHECK(slot.generation() == gen && slot.path() == good);
+
+    // A reference spectrum report (bands_hz and reference_db among other keys,
+    // a silent band as null) is a target too. It used to be refused, by both
+    // readers: the owner's reference profile would not open.
+    std::string ref = "{\"pass\":\"tone\",\"bands_hz\":[", lev = "],\"reference_db\":[";
+    for (int i = 0; i < 31; ++i) {
+        const double f = 20.0 * std::pow(2.0, i / 3.0);
+        ref += (i ? "," : "") + std::to_string(f);
+        lev += (i ? "," : "") + (i == 0 ? std::string("null") : std::to_string(3.0 * std::log2(f / 1000.0)));
+    }
+    const std::string report = write("reference.json", ref + lev + "]}");
+    CHECK(slot.load(report, err));
+    CHECK(slot.generation() != gen && slot.path() == report);
+    CHECK(slot.read(db.data(), w.data(), static_cast<std::uint32_t>(grid.size()), present) && present);
+    CHECK(std::fabs(db[100] - 3.0 * std::log2(grid[100] / 1000.0)) < 0.05 && std::fabs(w[100] - 1.0) < 1e-6);
+    TargetSlot adaptive;
+    CHECK(adaptive.load(report, err));
+    CHECK(!adaptive.load(write("recording.wav", "RIFF....WAVEfmt "), err) && !err.empty());
+    CHECK(adaptive.path() == report);
 
     CHECK(slot.load("", err));
     CHECK(slot.generation() != gen && slot.path().empty());

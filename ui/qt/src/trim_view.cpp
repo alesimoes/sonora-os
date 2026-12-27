@@ -166,9 +166,31 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     file.insert(k("visible"), in.file != nullptr);
     file.insert(k("slot"), q(t.target_slot));
     file.insert(k("busy"), in.file_busy);
+    file.insert(k("error"), q(in.file_error));
+    // The parameter that puts the file in use: a choice named like the slot
+    // with a "File" step. A file loaded while it reads Neutral changes
+    // nothing that is heard, which looked like a file that would not open.
+    const api::PluginParam* select = find_param(p, t.target_slot);
+    int select_step = -1;
+    if (select != nullptr)
+        for (std::size_t i = 0; i < select->labels.size(); ++i)
+            if (select->labels[i] == "File") select_step = static_cast<int>(i);
+    const bool selectable = select_step >= 0 && select->labels.size() > 1;
+    bool selected = true;
+    if (selectable && in.value_of) {
+        const double span = static_cast<double>(select->max) - static_cast<double>(select->min);
+        const double step = span > 0.0 ? span / static_cast<double>(select->labels.size() - 1) : 1.0;
+        const double at = (static_cast<double>(in.value_of(*select)) - static_cast<double>(select->min)) / step;
+        selected = static_cast<int>(at + 0.5) == select_step;
+    }
+    file.insert(k("selectKey"), selectable ? q(select->key) : QString());
+    file.insert(k("selectStep"), selectable ? select_step : 0);
+    file.insert(k("selected"), selected);
     if (in.file != nullptr) {
         file.insert(k("name"), q(in.file->name));
         file.insert(k("path"), q(in.file->path));
+        const std::size_t cut = in.file->path.find_last_of("/\\");
+        file.insert(k("base"), q(cut == std::string::npos ? in.file->path : in.file->path.substr(cut + 1)));
         QStringList ext;
         for (const std::string& e : in.file->extensions) ext << q(e);
         file.insert(k("extensions"), ext);

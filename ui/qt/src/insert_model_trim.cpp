@@ -5,6 +5,7 @@
 // panel never decides a file is set: it asks the engine and shows what the
 // engine answered.
 #include <QString>
+#include <QUrl>
 
 #include <chrono>
 
@@ -49,6 +50,7 @@ void InsertModel::refreshTrim(bool push) {
         if (trim_files_) {
             in.file = trim_files_->slot(panel_insert_, p->layout.trim.target_slot);
             in.file_busy = trim_files_->busy(panel_insert_);
+            in.file_error = trim_files_->error(panel_insert_);
         }
         view = trim_view(*p, in);
     } else if (trim_history_insert_ != kNoId) {
@@ -74,7 +76,10 @@ bool InsertModel::onTrimReply(uint64_t seq, bool ok, const std::string& message)
 void InsertModel::trimChooseFile(const QString& path) {
     const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
     if (p == nullptr || !trim_files_ || !trim_layout_usable(*p)) return;
-    trim_files_->choose(panel_insert_, p->layout.trim.target_slot, path.toStdString());
+    // The dialog hands a file: URL, percent-encoded ("My%20Mix"): the engine
+    // needs the path on disk. A plain path passes as it is.
+    const QString local = path.startsWith(QStringLiteral("file:")) ? QUrl(path).toLocalFile() : path;
+    trim_files_->choose(panel_insert_, p->layout.trim.target_slot, local.toStdString());
     refreshTrim(false);
 }
 

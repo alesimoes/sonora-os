@@ -62,6 +62,35 @@ bool match_target_from_points(const std::vector<double>& hz, const std::vector<d
     return true;
 }
 
+bool parse_match_reference_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
+                                std::string& error) {
+    json::Value root;
+    json::Error e;
+    if (!json::parse(text, root, e)) {
+        error = "reference spectrum: " + e.message;
+        return false;
+    }
+    const json::Value* bands = root.is_object() ? root.find("bands_hz") : nullptr;
+    const json::Value* levels = root.is_object() ? root.find("reference_db") : nullptr;
+    if (bands == nullptr || levels == nullptr || !bands->is_array() || !levels->is_array() ||
+        bands->items().size() != levels->items().size() || bands->items().size() > kMaxMatchFilePoints) {
+        error = "reference spectrum: expected bands_hz and reference_db of the same length";
+        return false;
+    }
+    std::vector<double> hz, db;
+    for (std::size_t i = 0; i < bands->items().size(); ++i) {
+        double f = 0.0, d = 0.0;
+        const json::Value& band = bands->items()[i];
+        const json::Value& level = levels->items()[i];
+        // A silent band is null in the report: it is no point of the shape.
+        if (!band.is_number() || !band.to_double(f) || !level.is_number() || !level.to_double(d)) continue;
+        if (!std::isfinite(f) || !std::isfinite(d)) continue;
+        hz.push_back(f);
+        db.push_back(d);
+    }
+    return match_target_from_points(hz, db, {}, grid_hz, out, error);
+}
+
 bool parse_match_target_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
                              std::string& error) {
     json::Value root;

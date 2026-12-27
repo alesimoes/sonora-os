@@ -22,13 +22,14 @@ bool TrimFiles::choose(uint64_t insert, const std::string& slot_id, const std::s
     m.path = path;
     const std::string why = api::validate_plugin_file_set(m);
     if (!why.empty()) {
-        held("The target file was not set: " + why);
+        refused(insert, "The target file was not set: " + why);
         return false;
     }
     if (!path.empty() && !api::is_absolute_file_path(path)) {
-        held("The target file was not set: the path is not absolute.");
+        refused(insert, "The target file was not set: the path is not absolute.");
         return false;
     }
+    errors_.erase(insert);
     const uint64_t seq = link_.send(api::kCommandPluginFileSet, api::encode_plugin_file_set(m));
     pending_[seq] = {true, insert};
     return true;
@@ -42,7 +43,7 @@ bool TrimFiles::on_reply(uint64_t seq, bool ok, const std::string& message) {
     if (!ok) {
         if (p.set) {
             // The slot keeps what it had; the engine's words, held.
-            held(message.empty() ? std::string("The engine refused the target file.") : message);
+            refused(p.insert, message.empty() ? std::string("The engine refused the target file.") : message);
         } else {
             // No get (an older engine) or no such insert: no button.
             known_.erase(p.insert);
@@ -55,9 +56,10 @@ bool TrimFiles::on_reply(uint64_t seq, bool ok, const std::string& message) {
     if (!api::decode_insert_info(message, info, why) || info.insert != p.insert) {
         known_.erase(p.insert);
         changed_ = true;
-        if (p.set) held("The engine's answer about the target file could not be read: " + why);
+        if (p.set) refused(p.insert, "The engine's answer about the target file could not be read: " + why);
         return true;
     }
+    if (p.set) errors_.erase(p.insert);
     known_[p.insert] = std::move(info);
     changed_ = true;
     return true;
@@ -67,6 +69,7 @@ void TrimFiles::reset() {
     known_.clear();
     asked_.clear();
     pending_.clear();
+    errors_.clear();
     changed_ = true;
 }
 
