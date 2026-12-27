@@ -106,8 +106,9 @@ struct Rig {
 };
 
 // One mono track, a sine from kStart, one active insert at kGain, muted,
-// panned and pulled down: none of the strip belongs in a print.
-bool make_rig(Rig& r, const std::string& dir) {
+// panned and pulled down: none of the strip belongs in a print. The clip is cut
+// `cut` frames into the file; `declick` is the live session's.
+bool make_rig(Rig& r, const std::string& dir, int64_t cut = 0, uint32_t declick = 0) {
     fs::remove_all(dir);
     r.dir = dir;
     SessionConfig cfg;
@@ -115,6 +116,7 @@ bool make_rig(Rig& r, const std::string& dir) {
     cfg.track_count = 1;
     cfg.ring_seconds = 0.1;
     cfg.sample_rate = kRate;
+    cfg.playback.declick_frames = declick;
     r.session = std::make_unique<Session>(cfg);
     if (!r.session->create_dirs()) return false;
     r.ctl = std::make_unique<PlaybackController>(*r.session);
@@ -141,7 +143,8 @@ bool make_rig(Rig& r, const std::string& dir) {
     p.region.id = r.doc->current().next_id;
     p.region.name = "r";
     p.region.position = kStart;
-    p.region.length = kLength;
+    p.region.length = kLength - cut;
+    p.region.source_offset = cut;
     p.region.channels.push_back({add.source.id, 0});
     p.split_right_id = p.region.id + 100;
     if (!r.doc->apply(p, u, err)) return false;
@@ -282,6 +285,37 @@ int a_widened_track_commits_to_a_stereo_one() {
     return 0;
 }
 
+// The print replaces the track, so a hard cut is smoothed in it as it was in
+// playback (ADR-0386).
+int a_hard_cut_is_smoothed_as_it_played() {
+    constexpr int64_t kCut = 1002;   // well off a zero of the sine
+    constexpr int64_t kSmooth = 96;
+    Rig r;
+    CHECK(make_rig(r, "render_offline_t6", kCut, kSmooth));
+    Env e;
+    make_env(e, false);
+    RenderRequest req;
+    std::string err;
+    CHECK_MSG(ask(r, model::RenderKind::Commit, req, err), err);
+    RenderInPlace rt(*r.session, *r.ctl);
+    rt.set_offline(e.env);
+    CHECK_MSG(rt.start(r.doc->current(), r.dir, req, nullptr, err), err);
+    RenderResult res;
+    bool cancelled = false;
+    finish(rt, res, err, cancelled);
+    CHECK_MSG(err.empty() && !cancelled, err);
+    WavReader rd;
+    CHECK_MSG(rd.open(r.dir + "/" + res.relative_path, err), err);
+    std::vector<float> d(static_cast<std::size_t>(kLength - kCut));
+    CHECK(rd.read(0, kLength - kCut, d.data()) == kLength - kCut);
+    const float hard = std::fabs(sine_at(kCut) * kGain);
+    CHECK(hard > 0.01f && std::fabs(d[0]) < hard * 0.05f);
+    for (int64_t i = kSmooth; i < kLength - kCut; ++i) {
+        CHECK(std::fabs(d[static_cast<std::size_t>(i)] - sine_at(kCut + i) * kGain) <= 1e-6f);
+    }
+    return 0;
+}
+
 int a_hang_leaves_nothing() {
     Rig r;
     CHECK(make_rig(r, "render_offline_t3"));
@@ -355,6 +389,7 @@ int what_cannot_render_offline_is_told_apart() {
 int main() {
     if (a_chain_slower_than_real_time_commits()) return 1;
     if (a_widened_track_commits_to_a_stereo_one()) return 1;
+    if (a_hard_cut_is_smoothed_as_it_played()) return 1;
     if (a_hang_leaves_nothing()) return 1;
     if (a_cancel_leaves_nothing()) return 1;
     if (what_cannot_render_offline_is_told_apart()) return 1;

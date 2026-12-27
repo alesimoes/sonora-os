@@ -413,6 +413,7 @@ int test_a_widened_commit_makes_a_stereo_track() {
     mix.gain_db = -6.0f;
     mix.pan = 0.25f;
     mix.filters.hp.enabled = true;
+    mix.input_stage = InputStage{6.0f, true};
     CHECK_APPLY(f.h, SetMix{mix});
     CHECK_APPLY(f.h, (SetFolder{f.h.current().next_id, "Vocals", {f.vox.track}}));
     CHECK_APPLY(f.h, (EditAutomation{f.vox.track, AutomationParam::Pan, 0, kMaxInteger,
@@ -455,7 +456,8 @@ int test_a_widened_commit_makes_a_stereo_track() {
     CHECK(r.channels[0].channel == 0 && r.channels[1].channel == 1);
     const TrackMix* strip = f.h.current().mix.find(made.id);
     CHECK(strip != nullptr && strip->gain_db == -6.0f && strip->pan == 0.25f);
-    CHECK(!strip->filters.hp.enabled);   // in the print already
+    // In the print already: a second pass would trim and invert it twice.
+    CHECK(!strip->filters.hp.enabled && strip->input_stage.is_default());
     CHECK(made.automation.size() == 1 && made.automation[0]->param == AutomationParam::Pan);
     CHECK((e.folders[0].members == std::vector<Id>{f.vox.track, made.id}));
 
