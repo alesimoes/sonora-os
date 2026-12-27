@@ -68,7 +68,10 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                     if (take_messages(c, doc, result.ops)) result.replan = true;
                     close_gestures(c, doc, result.ops);
                     fail_state_requests(c.track, "its chain was rebuilt (an edit) before it answered");
-                    editors_gone(c, "its plug-in chain was rebuilt by an edit", true);
+                    editors_gone(c,
+                                 c.reconfiguring ? "its plug-in chain was rebuilt to apply a setting; open it again"
+                                                 : "its plug-in chain was rebuilt by an edit",
+                                 true);
                     // An older one still named is named no more: a node
                     // bridges from the channel it replaces, not from that
                     // one's predecessor.
@@ -77,6 +80,9 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                         const plugin_client::InsertChainRef old = c.running->node();
                         c.prev_slot = old.channel_slot;
                         c.prev_generation = old.channel_generation;
+                        if (c.reconfiguring)
+                            c.prev_warm_frames =
+                                reconfigure_settle_frames(config_.sample_rate) + c.pending->latency_frames();
                     }
                     retire(std::move(c.running), c.store, c.node);
                     if (c.prev_slot != kNone) retiring_.back().prev_of = c.track;
@@ -112,10 +118,18 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                     c.store_epoch = 0;
                     c.named = false;
                     c.need_post = true;
+                    reconfigured(c);
                     result.replan = true;
                     break;
                 }
                 case SupervisedChain::Event::Down: {
+                    if (c.reconfiguring) {
+                        // The running chain is untouched, so this is no
+                        // fault of it: told, and not tried again.
+                        reconfigure_failed(c, doc, prepared_values(c.pending_prepared), c.pending->why());
+                        abandon_pending(c);
+                        break;
+                    }
                     if (c.pending->refused() && c.pending->refused_instance() >= 0 &&
                         uint32_t(c.pending->refused_instance()) < c.pending_spec.size()) {
                         // Change C: the refused instance stays out, the rest
@@ -170,17 +184,21 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
             if (c.need_post) post_values(c, doc);
             flush_retry(c);
             // The swap plan has played its bridge (two blocks; three asked,
-            // or a quarter second of an engine whose backend is stopped):
+            // or a quarter second of an engine whose backend is stopped;
+            // a re-created chain's warm-up, and a few late blocks, before it):
             // one more plan, the first without the replaced chain, which
             // then leaves by epoch as any other.
             if (c.prev_slot != kNone && c.store_epoch != 0) {
                 const PlaybackPlan* playing = session_.plans().current();
                 if (playing != nullptr && playing->epoch >= c.store_epoch) {
                     const uint64_t blocks = session_.plans().blocks();
+                    const uint64_t warm = c.prev_warm_frames;
+                    const uint64_t warm_blocks = warm == 0 ? 0 : warm / std::max(config_.block_frames, 1u) + 9;
+                    const uint64_t warm_ms = warm * 1000 / std::max(config_.sample_rate, 1u);
                     if (c.prev_ms == 0) {
                         c.prev_blocks = blocks;
                         c.prev_ms = now_ms != 0 ? now_ms : 1;
-                    } else if (blocks >= c.prev_blocks + 3 || now_ms - c.prev_ms >= 250) {
+                    } else if (blocks >= c.prev_blocks + 3 + warm_blocks || now_ms - c.prev_ms >= 250 + warm_ms) {
                         release_prev(c);
                         result.replan = true;
                     }
@@ -192,6 +210,7 @@ PluginHosting::PollResult PluginHosting::poll(uint64_t now_ms, const model::Snap
                 c.restart_retire_epoch = 0;
             }
         }
+        follow_reconfigure(c, doc, now_ms);
     }
 
     follow_state_requests(now_ms);

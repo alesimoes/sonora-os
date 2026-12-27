@@ -66,6 +66,8 @@ public:
     std::vector<Request> late(uint64_t now_ms) const;
 
     bool flush_pending(uint64_t flush) const;
+    // A request of `track`, sent or waiting.
+    bool track_pending(model::Id track) const;
     bool empty() const { return requests_.empty(); }
     const Request* find(uint32_t id) const;
 

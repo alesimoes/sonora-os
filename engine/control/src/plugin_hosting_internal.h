@@ -8,10 +8,12 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <set>
 #include <string>
 #include <vector>
 
+#include "plugin_reconfigure.h"
 #include "sonora/insert_shape.h"
 #include "sonora/model/insert_strips.h"
 #include "sonora/model/model.h"
@@ -53,6 +55,10 @@ inline bool insert_in(const model::Snapshot& doc, model::Id insert) {
     return model::find_strip_insert(*doc.edit, insert, at);
 }
 
+// The reconfiguring values a chain's host was activated with, in insert order
+// (plugin_hosting_reconfigure.cpp).
+std::vector<float> prepared_values(const std::map<model::Id, std::vector<PreparedValue>>& prepared);
+
 }  // namespace hosting_detail
 
 // ---- what the scan says of one plugin at one channel count
@@ -66,6 +72,8 @@ struct PluginHosting::Probe {
     State state = State::Queued;
     std::vector<std::string> keys;  // dense order
     std::vector<float> defaults;
+    // Dense indices of the parameters the plug-in reads only when activated.
+    std::vector<uint32_t> reconfigures;
     std::string reason;
     // The record this answer was taken from, encoded: a catalog whose record
     // for the key differs, or has none, makes it stale. Empty when the
@@ -84,6 +92,7 @@ struct PluginHosting::Probe {
         shape = record_shape(r);
         keys.clear();
         defaults.clear();
+        reconfigures.clear();
         reason.clear();
         switch (r.outcome) {
             case plugin::probe::Outcome::Ok:
@@ -91,6 +100,7 @@ struct PluginHosting::Probe {
                     keys.push_back(p.key);
                     defaults.push_back(p.default_value);
                 }
+                reconfigures = reconfiguring_params(bundle_descriptor(r.bundle, r.format == "vst3"), r.params);
                 state = State::Ok;
                 return;
             case plugin::probe::Outcome::NotInstalled:
@@ -151,6 +161,24 @@ struct PluginHosting::Chain {
     // document's values then. On Swapped it is what the store holds, so
     // what the document changed meanwhile is posted (B2 on #80).
     std::map<model::Id, model::InsertMix> pending_seeded;
+
+    // ADR-0237, amendment of 2026-12-27. The reconfiguring values each host
+    // was activated with, by insert; the document's differing from the
+    // running one's is what re-creates the chain.
+    std::map<model::Id, std::vector<PreparedValue>> prepared;
+    std::map<model::Id, std::vector<PreparedValue>> pending_prepared;
+    ReconfigureGate gate;
+    // `pending` is the running chain re-created, not an edit's.
+    bool reconfiguring = false;
+    // The states read from the running host for it: the flush out (0: none)
+    // and, once answered, what it read.
+    uint64_t capture = 0;
+    std::optional<Flush> captured;
+    // Inserts holding a notice that their new setting could not be applied.
+    std::set<model::Id> reconfigure_held;
+    // Values set by set_param() the document does not have yet (a drag still
+    // running): the next host is given them too.
+    std::map<std::pair<model::Id, std::string>, float> live;
     // A start that crashed, timed out or could not get a store, and the
     // spec it was for: not started again until the document wants another
     // spec (a session opened starts every chain again).
@@ -176,6 +204,7 @@ struct PluginHosting::Chain {
     bool prev_named = false;     // resolve() named it in the plan being built
     uint64_t prev_blocks = 0;    // blocks begun when that plan was first seen playing
     uint64_t prev_ms = 0;        // and when; 0: not seen yet
+    uint32_t prev_warm_frames = 0;  // what the bridge waits before it crossfades
     // Values wait for store_epoch: post_values again once it is known.
     bool need_post = false;
 

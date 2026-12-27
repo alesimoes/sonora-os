@@ -1,3 +1,4 @@
 {
-  "files": [{"id": "file", "name": "Test file", "extensions": ""}]
+  "files": [{"id": "file", "name": "Test file", "extensions": ""}],
+  "params": [{"id": "latched", "reconfigures": true}]
 }

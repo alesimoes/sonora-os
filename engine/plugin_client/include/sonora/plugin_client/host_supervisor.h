@@ -98,6 +98,10 @@ struct ChainSpec {
     // caller. Empty, or short: none (wire 3's behaviour).
     std::string session_dir;
     std::vector<std::string> scratch_dirs;
+    // The frames the plugins need to settle before a chain that replaces
+    // this one's predecessor is heard; its latency is added to them
+    // (ChannelBinding::warm_frames). 0: heard from its first block.
+    uint32_t settle_frames = 0;
 };
 
 class HostProcess;

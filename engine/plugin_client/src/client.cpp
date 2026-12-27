@@ -82,6 +82,7 @@ uint32_t PluginClient::assign(uint32_t slot, const ChannelBinding& b) {
     s.eng = plugin::make_engine_channel(config_.block_frames);
     s.table = plugin::value_table(b.region, b.layout);
     s.latency_frames = b.latency_frames;
+    s.warm_frames = b.warm_frames;
     s.submitted_callback = 0;
     s.last = LastSubmit::None;
     s.streak_count = 0;
@@ -132,6 +133,7 @@ void PluginClient::reset_node(uint32_t node) {
     n.bound_generation = 0;
     n.processed_callback = 0;
     n.bridge_left = 0;
+    n.warm_left = 0;
     n.silent_blocks.reset();
     n.generation_faults.reset();
     n.shape_faults.reset();

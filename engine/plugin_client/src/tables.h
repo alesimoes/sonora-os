@@ -38,6 +38,7 @@ struct PluginClient::Slot {
     plugin::EngineChannel eng;
     std::atomic<float>* table = nullptr;
     uint32_t latency_frames = 0;
+    uint32_t warm_frames = 0;
 
     // --- the audio thread's, reset by assign().
     uint64_t submitted_callback = 0;
@@ -79,6 +80,9 @@ struct PluginClient::Node {
     uint64_t processed_callback = 0;  // the callback it last ran in (once per callback)
     // Callbacks left to play the channel this node's replaces; 0: none.
     uint32_t bridge_left = 0;
+    // Frames of the new channel still to be collected unheard before the
+    // bridge crossfades into it (ChannelBinding::warm_frames).
+    uint32_t warm_left = 0;
     RtCounter silent_blocks, generation_faults, shape_faults, repeat_calls, events_dropped;
 };
 

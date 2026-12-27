@@ -176,6 +176,16 @@ public:
     // restarting, no faults standing for its inserts. Only such a chain is
     // rendered.
     bool chain_ready(model::Id track) const;
+    // ---- settings a plug-in reads only when activated (ADR-0237, amendment
+    // of 2026-12-27: quality, look-ahead, crossover count). When the document
+    // changes one, the chain is re-created off the audio thread with its
+    // live state and bridged to; poll() does it once the values settle.
+    // `hold`: a take is open or closing, or a bounce or render runs: nothing
+    // is re-created until it ends. Set every turn before poll().
+    void hold_reconfigure(bool hold) { hold_reconfigure_ = hold; }
+    // A chain still plays a setting the document no longer has: a real-time
+    // bounce would print it.
+    bool reconfiguring() const;
     // The blocks the chain of `track` has not played from its host: misses,
     // non-finite blocks and silent blocks, over the host's life. Only ever
     // rises while the host runs; 0 when there is none. A render compares two
@@ -292,6 +302,8 @@ public:
         std::vector<std::string> failed;
         // The absolute session folder the hosts saved the files into.
         std::string save_dir;
+        // Read to re-create the chain, never handed out by take_flushes().
+        bool for_reconfigure = false;
     };
     // Sends GetState to the running host of each instance of `insert` (0:
     // of every insert); never waits. An insert with no running instance
@@ -376,7 +388,25 @@ private:
     bool desired_spec(const model::TrackEdit& track, const model::Snapshot& doc, Chain& c);
     // The channels desired_spec() runs `insert` at (ADR-0367).
     static uint16_t run_channels_of(const Chain& c, model::Id insert);
-    void start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want);
+    // `live_states`: the running chain re-created for a setting, each
+    // instance from this state instead of the document's.
+    void start_pending(Chain& c, const model::Snapshot& doc, const std::vector<Member>& want,
+                       const std::map<model::Id, std::string>* live_states = nullptr);
+    // Re-creating a chain for a reconfiguring value (plugin_hosting_reconfigure.cpp).
+    void follow_reconfigure(Chain& c, const model::Snapshot& doc, uint64_t now_ms);
+    bool reconfigure_waiting(const Chain& c, const model::Snapshot& doc) const;
+    // Whether the chain could be started again as it runs now, `want` its
+    // members; Wait while a probe is asked again.
+    enum class Respawn { Yes, Wait, No };
+    Respawn can_respawn(Chain& c, const model::Snapshot& doc, std::vector<Member>& want);
+    void capture_states(Chain& c, const model::Snapshot& doc);
+    void drop_capture(Chain& c);
+    // Whatever was started is let go; the values settle again first.
+    void defer_reconfigure(Chain& c);
+    // The re-created or edited chain is bound: what it was activated with.
+    void reconfigured(Chain& c);
+    void reconfigure_failed(Chain& c, const model::Snapshot& doc, const std::vector<float>& values,
+                            const std::string& why);
     // The track's active inserts in slot order, whatever their probes say.
     static std::vector<Member> document_members(const model::TrackEdit& track);
     void retire(std::unique_ptr<plugin_client::SupervisedChain> chain, uint32_t store, uint32_t node);
@@ -449,6 +479,8 @@ private:
     // Sends the GetStates PluginStateRequests says are due; one that cannot
     // be sent fails, which may let the next copying one go.
     void send_due_states(uint64_t now_ms);
+    // GetState for one running instance, queued for `f`.
+    void ask_state(const Flush& f, Chain& c, uint32_t instance, const std::string& who, bool no_copy);
     void finish_flush_if_done(uint64_t flush);
     // A session opened: each state's plugin files hashed against their
     // digests now, before a take (ADR-0151 §2); a bad one is held by name.
@@ -518,6 +550,7 @@ private:
     // out by the next poll().
     std::vector<model::Operation> deferred_ops_;
     bool reshow_ = false;
+    bool hold_reconfigure_ = false;
     std::vector<uint32_t> free_stores_;
     std::vector<uint32_t> free_nodes_;
     uint64_t last_built_epoch_ = 0;

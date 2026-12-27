@@ -150,8 +150,9 @@ The language follows the system's (Portuguese or English).
 Exact and reported to the engine, so delay compensation is sample-accurate.
 At 48 kHz: Finisher Track 256 samples; Finisher 736 in Live (the 640 of the
 filter, the ceiling's 72 samples of look-ahead and 24 of its true-peak
-detector) and 1376 in High. Quality changes the latency, so it applies at
-the next prepare, never while playing.
+detector) and 1376 in High. Quality changes the latency, so the engine
+starts the chain again with it beside the one playing and crossfades over,
+within a second or so; while a take is open it waits for the take to end.
 
 ## Meters and curves
 

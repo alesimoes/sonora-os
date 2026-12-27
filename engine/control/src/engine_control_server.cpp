@@ -407,6 +407,10 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                               why = "stop the transport before bouncing in real time";
                               return false;
                           }
+                          if (o.mode == api::BounceMode::RealTime && hosting_ && hosting_->reconfiguring()) {
+                              why = "a plug-in setting is still being applied; bounce again in a moment";
+                              return false;
+                          }
                           const model::Snapshot now = document_->current();
                           // ADR-0263: a source renders the solo copy of its stem.
                           StemsPlan plan;
