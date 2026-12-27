@@ -100,6 +100,7 @@ bool MixModel::toggleGroupAttribute(int track, const QString& attribute) {
 
 void MixModel::beginPeers(int track) {
     ride_peers_.clear();
+    bus_peers_.clear();
     if (track < 0 || track >= session_.trackCount()) return;
     const model::EditState& edit = *session_.controller().snapshot().edit;
     const model::Id leader = session_.trackId(track);
@@ -116,9 +117,21 @@ void MixModel::beginPeers(int track) {
         }
         ride_peers_.push_back(p);
     }
+    if (!bus_sender_) return;
+    for (const model::Id id : model::group_bus_peers(edit, leader, model::kGroupVolume)) {
+        if (const model::BusMix* m = session_.controller().snapshot().mix.find_bus(id)) {
+            bus_peers_.push_back({id, m->gain_db, model::peer_volume_mode(edit, leader, id)});
+        }
+    }
 }
 
 void MixModel::movePeers(float db) {
+    for (const BusRidePeer& p : bus_peers_) {
+        const float g = std::clamp(
+            model::group_follow_gain(p.mode, p.from_db, ride_from_db_, db),
+            std::min(kFaderSilenceDb, p.from_db), std::max(kFaderMaxDb, p.from_db));
+        bus_sender_(p.id, fader_linear_gain(g));
+    }
     for (RidePeer& p : ride_peers_) {
         if (!p.touched || session_.trackIndex(p.id) != p.index) continue;
         const float g = std::clamp(
@@ -131,7 +144,16 @@ void MixModel::movePeers(float db) {
     }
 }
 
+void MixModel::restoreBusPeers() {
+    for (const BusRidePeer& p : bus_peers_) {
+        if (const model::BusMix* m = session_.controller().snapshot().mix.find_bus(p.id)) {
+            bus_sender_(p.id, fader_linear_gain(m->gain_db));
+        }
+    }
+}
+
 void MixModel::releasePeers(bool to_document) {
+    if (to_document) restoreBusPeers();
     for (RidePeer& p : ride_peers_) {
         if (!p.touched && !to_document) continue;
         if (!live(p.index)) continue;

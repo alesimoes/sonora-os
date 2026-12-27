@@ -178,6 +178,7 @@ std::vector<Operation> one_of_each() {
             RelinkSource{1, "Audio Files/Kick_01.wav"},
             SetTrackName{2, "Kick In"},
             ReorderTracks{{2, 5, 9}},
+            SetBusColour{10, 5},
             AddInsert{2, 30, 4, lv2, {{"gain", -3.5f}}, state},
             RemoveInsert{30},
             MoveInsert{30, 5, 9},
@@ -703,8 +704,8 @@ int test_window_refuses_what_does_not_fit() {
         return !decode_window(WindowParts{u.parts, bytes}, out, err) && !out.has_value() &&
                mentions(err, why);
     };
-    CHECK(refused("\"window_format\": 29", "\"window_format\": 28", "window_format"));
-    CHECK(refused("\"window_format\": 29", "\"window_format\": 30", "window_format"));
+    CHECK(refused("\"window_format\": 30", "\"window_format\": 29", "window_format"));
+    CHECK(refused("\"window_format\": 30", "\"window_format\": 31", "window_format"));
     CHECK(refused("\"position\": 2", "\"position\": 3", "position"));
     CHECK(refused("\"edit\": 2", "\"edit\": 9", "steps.edit"));
     CHECK(refused("\"revision\": 1,", "\"revision\": 0,", "do not rise"));

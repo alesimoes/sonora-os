@@ -77,6 +77,7 @@ sonora_ui_library(sonora_ui_core SOURCES
   src/fine_peak_source.h src/fine_peak_source.cpp src/fine_wave_cache.h src/fine_wave_cache.cpp
   src/time_format.h src/time_format.cpp
   src/fader_taper.h src/fader_taper.cpp
+  src/group_mix.h src/group_mix.cpp
   src/bass_mono_curve.h src/bass_mono_curve.cpp
   src/stereo_lock_layout.h src/stereo_lock_layout.cpp
 )
@@ -115,6 +116,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_vcas.cpp
   src/edit_groups.cpp
   src/edit_group_list.cpp
+  src/edit_bus_groups.cpp
   src/edit_track_selection.cpp
   src/edit_tracks_multi.cpp
   src/edit_clip_gain.cpp
@@ -339,7 +341,7 @@ set(SONORA_UI_QML_FILES
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/MixOrder.qml qml/MixViewBar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/DialogColumn.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/FaderCap.qml qml/FaderCaption.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceplateDehum.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceReadout.qml qml/FaceBassMonoCurve.qml qml/FaceplateStereoLock.qml qml/FaceStereoLockStrip.qml qml/FaceStereoLockMarker.qml qml/FaceStereoLockSwitch.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
-  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceActions.qml qml/BounceChoice.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceLoudnessBlock.qml qml/BounceModeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/AutomationDipDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
+  qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceActions.qml qml/BounceChoice.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceLoudnessBlock.qml qml/BounceModeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/AutomationDipDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/BusMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/LoudnessScreen.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
   qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
@@ -866,6 +868,10 @@ set_tests_properties(ui_track_selection PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=
 add_executable(test_ui_group_list tests/test_group_list.cpp)
 target_link_libraries(test_ui_group_list PRIVATE sonora_ui_qt)
 add_test(NAME ui_group_list COMMAND test_ui_group_list)
+# Aux buses in groups from the controllers, and bus colours.
+add_executable(test_ui_bus_groups tests/test_bus_groups.cpp)
+target_link_libraries(test_ui_bus_groups PRIVATE sonora_ui_edit sonora_ui_inserts)
+add_test(NAME ui_bus_groups COMMAND test_ui_bus_groups)
 # Managing groups from Edit and Mix (ADR-0287): Edit Group, Show Only, the
 # chips on strips and headers, a ride on a track in two groups.
 add_executable(test_ui_group_manage tests/test_group_manage.cpp)

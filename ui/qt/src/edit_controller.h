@@ -970,8 +970,16 @@ public:
     // Group `group`'s members become `tracks` (indices; two or more) and, when
     // `name` is not empty, its name: one SetGroup, one undo step. A taken name
     // or fewer than two members is refused by name of the cause.
+    // `buses` (bus indices) replaces the bus members; null keeps them.
     bool edit_group(int group, const std::string& name, const std::vector<int>& tracks,
-                    std::string& why);
+                    std::string& why, const std::vector<int>* buses = nullptr);
+    // Aux buses as group members, and their colours (ADR-0041): bus indices
+    // in snapshot().edit->buses.
+    std::vector<int> group_bus_members(int group) const;
+    std::vector<int> groups_of_bus(int bus) const;
+    bool set_bus_in_group(int group, int bus, bool in, std::string& why);
+    // `colour` below model::kColours, or -1 to take the colour off.
+    bool set_bus_colour(int bus, int colour, std::string& why);
     // A new aux bus ("Bus N") fed by every member: a send in each member's
     // first free slot (`as_return` false), or each member's output routed
     // to it, a submix (true). One undo step; refused whole, by name, when a

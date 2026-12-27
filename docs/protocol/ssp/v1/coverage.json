@@ -243,6 +243,12 @@
       "tool": "track.playlist_choose"
     },
     {
+      "id": "SetBusColour",
+      "source": "op",
+      "excluded": "no-tool-yet",
+      "why": "A bus's colour is the interface's; no ssp/1 tool stages it yet."
+    },
+    {
       "id": "SetBusMix",
       "source": "op",
       "tool": "bus.set"

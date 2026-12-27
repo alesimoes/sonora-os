@@ -97,7 +97,7 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         if (!rd.keys(v, p,
                      {"id", "name", "gain_db", "pan", "mute", "solo", "output", "sends",
                       "automation", "automation_mode"},
-                     {"hardware", "hardware_width", "implicit", "inserts"})) {
+                     {"hardware", "hardware_width", "implicit", "inserts", "colour"})) {
             return false;
         }
         Bus b;
@@ -119,6 +119,11 @@ bool read_buses(Reader& rd, const Value& root, EditState& edit, MixState& mix) {
         if (!rd.id(v, p, "output", b.output)) return false;
         std::string at;
         if (!rd.checked(detail::read_bus_path(v, b, at), v, p, at)) return false;
+        if (v.find("colour") != nullptr) {
+            std::int64_t colour = 0;
+            if (!rd.integer(v, p, "colour", kColours - 1, colour)) return false;
+            b.colour = static_cast<std::uint8_t>(colour);
+        }
         std::string where;
         const std::string why = detail::bus_mix_problem(m, where);
         if (where == "automation") where = "automation_mode";

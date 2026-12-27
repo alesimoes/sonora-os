@@ -529,7 +529,7 @@ void version_check() {
     // 126: EventKind::InterfaceCommand, the agent's relayed views (ADR-0380 U2).
     // 128: finisher.status and finisher.learn (ADR-0356 section 15).
     // 129: latency.report (plan engine.bounce_realtime_lead B1).
-    CHECK(kProtocolVersion == 129);
+    CHECK(kProtocolVersion == 131);
     // Layout 6: kTransportRecordReady. Layout 5: "Locating…", the bus peaks
     // and the playback misses (ADR-0009 update of 2026-11-01).
     // Layout 8: the meters' loudness and kNonfinitePeak. Layout 9: the touch

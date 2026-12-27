@@ -31,6 +31,8 @@ bool v34_to_v35(json::Value& root, std::vector<Repair>& repairs, std::string& er
 // v36 -> v37 (ADR-0027 §10): every aux bus and the monitor bus carry
 // "automation_mode" (session_file_strip_modes.cpp).
 bool v36_to_v37(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v37 -> v38: an aux bus may carry "colour"; nothing is filled in.
+bool v37_to_v38(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 // A bus's "hardware", "hardware_width" and "implicit" read into `b`: the
 // refusal, or empty, with `where` the key it names (session_file_paths.cpp).

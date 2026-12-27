@@ -285,6 +285,13 @@ struct SetRegionName {
     std::string name;
 };
 
+// An aux bus's colour (format 38): below kColours, or kNoBusColour to take
+// it off again. Undoable, as SetTrackColour is.
+struct SetBusColour {
+    Id bus = 0;
+    std::uint8_t colour = kNoBusColour;
+};
+
 // A region's own colour, or kTrackColour to wear its track's again.
 struct SetRegionColour {
     Id playlist = 0;
@@ -648,8 +655,8 @@ struct RemoveFolder {
 // Mix and edit groups (ADR-0041). SetGroup makes the group `group` when no
 // group has that id (the id is then new, as a bus's is) and replaces its
 // name, members and settings when one does. Undoable, as a structure.
-// Refused: fewer than two members, a member that is not a track or is
-// listed twice, no attribute, a name that is not UTF-8, more than
+// Refused: fewer than two members, a member that is not a track or an
+// explicit bus, or is listed twice, no attribute, a name that is not UTF-8, more than
 // kMaxGroups groups. A member may be in other groups too (ADR-0287).
 struct SetGroup {
     Id group = 0;
@@ -672,7 +679,7 @@ struct RemoveGroup {
 using SessionOp = std::variant<AddSource, SetMonitorBus, SetSettings, AddMarker, MoveMarker,
                                RemoveMarker, RelinkSource>;
 using TrackOp = std::variant<AddTrack, RemoveTrack, DuplicateTrack, SetTrackName, SetTrackColour,
-                             ReorderTracks>;
+                             ReorderTracks, SetBusColour>;
 // What moves, cuts or records audio regions on a playlist.
 using RegionOp = std::variant<PlaceRegion, RecordTake, RecordLoopTake, MoveRegion, TrimRegion,
                               SplitRegion, RemoveRegion, ShiftRegions>;

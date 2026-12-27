@@ -122,7 +122,7 @@ int test_codec_and_window() {
 }
 
 int test_session_file() {
-    CHECK(kFormatVersion == 37);
+    CHECK(kFormatVersion == 38);
     Rig r;
     if (build(r) != 0) return 1;
     std::string error;
@@ -155,7 +155,7 @@ int test_session_file() {
 
     // Version 36: the keys are filled with "read", which is how it played.
     std::string v36 = file;
-    v36.replace(v36.find("\"sonora_session\": 37"), 20, "\"sonora_session\": 36");
+    v36.replace(v36.find("\"sonora_session\": 38"), 20, "\"sonora_session\": 36");
     for (const char* mode : {"\"automation_mode\": \"write\"", "\"automation_mode\": \"touch\""}) {
         const std::size_t at = v36.find(mode);
         CHECK(at != std::string::npos);

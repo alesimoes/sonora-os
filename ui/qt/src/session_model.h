@@ -20,6 +20,7 @@
 #include <functional>
 #include <map>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -71,6 +72,7 @@ class SessionModel : public QObject {
     Q_PROPERTY(QVariantList trackGroupTags READ trackGroupTags NOTIFY contentChanged)
     // Some track is in a group: the Mix strips reserve the chip row together.
     Q_PROPERTY(bool anyGroupTagged READ anyGroupTagged NOTIFY contentChanged)
+    Q_PROPERTY(QList<int> groupHiddenBuses READ groupHiddenBuses NOTIFY groupHiddenBusesChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -727,6 +729,21 @@ public:
     Q_INVOKABLE bool editGroup(int group, const QString& name, const QList<int>& members);
     Q_INVOKABLE bool setGroupMembers(int group, const QList<int>& members);
     Q_INVOKABLE QList<int> groupMembers(int group) const;
+    // --- aux buses in groups, and bus colours (bus indices) ---
+    // As groupsOfTrack, for a bus.
+    Q_INVOKABLE QVariantList groupsOfBus(int bus) const;
+    // {bus, name, member} for every bus with a strip, against `group`.
+    Q_INVOKABLE QVariantList busChoices(int group) const;
+    Q_INVOKABLE bool setBusInGroup(int group, int bus, bool in);
+    // -1 takes the colour off.
+    Q_INVOKABLE bool setBusColour(int bus, int colour);
+    // The Edit Group dialog's OK, tracks and buses together.
+    Q_INVOKABLE bool editGroupStrips(int group, const QString& name, const QList<int>& tracks,
+                                     const QList<int>& buses);
+    // Buses a group's eye hid; a view, never saved.
+    QList<int> groupHiddenBuses() const;
+    Q_INVOKABLE void setBusesHidden(const QList<int>& buses, bool hidden);
+    Q_INVOKABLE void showAllBuses();
     // A new aux bus fed by the group: sends, or the members' outputs.
     Q_INVOKABLE bool routeGroup(int group, bool asReturn);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
@@ -1018,6 +1035,7 @@ signals:
     void undoHistoryOpenChanged();
     void markersChanged();
     void groupsListOpenChanged();
+    void groupHiddenBusesChanged();
     void eventListOpenChanged();
     void eventListChanged();
     void memoryLocationsOpenChanged();
@@ -1272,6 +1290,7 @@ private:
     bool undo_history_open_ = false;
     bool memory_locations_open_ = false;
     bool groups_list_open_ = false;
+    std::set<model::Id> hidden_buses_;
     bool event_list_open_ = false;
     int seen_event_lane_ = 0;
     bool latency_open_ = false;

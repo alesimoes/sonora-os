@@ -71,7 +71,7 @@ inline constexpr AgentOpRule kAgentAllowedOps[] = {
 // Refused in Careful, named so the refusal says why; anything in neither
 // list is refused there too.
 inline constexpr const char* kAgentForbiddenOps[] = {
-    "AddTrack", "RemoveTrack", "DuplicateTrack", "ReorderTracks",
+    "AddTrack", "RemoveTrack", "DuplicateTrack", "ReorderTracks", "SetBusColour",
     "AddSource", "RelinkSource", "SetSettings", "SetMonitorBus", "RouteToHardware",
     "PlaceRegion", "RecordTake", "RecordLoopTake", "MoveRegion", "TrimRegion",
     "SplitRegion", "RemoveRegion", "ShiftRegions", "SetRegionSources",

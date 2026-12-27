@@ -142,6 +142,7 @@ public:
     bool operator()(const SetPlaylistRegions& op);
     bool operator()(const SetTrackName& op);
     bool operator()(const SetTrackColour& op);
+    bool operator()(const SetBusColour& op);
     bool operator()(const SetRegionName& op);
     bool operator()(const SetGroup& op);
     bool operator()(const RemoveGroup& op);

@@ -44,6 +44,20 @@ VolumeMode peer_volume_mode(const EditState& e, Id leader, Id peer);
 // it is. Empty when nothing is linked.
 std::vector<TrackMix> group_follow(const Snapshot& s, const TrackMix& changed);
 
+// The aux buses the active groups link to `member` (a track or a bus) for
+// `attr`, in bus order, without `member` itself.
+std::vector<Id> group_bus_peers(const EditState& e, Id member, std::uint8_t attr);
+
+// The buses' mixes that follow a track's change, as group_follow does.
+std::vector<BusMix> group_follow_buses(const Snapshot& s, const TrackMix& changed);
+
+struct GroupFollow {
+    std::vector<TrackMix> tracks;
+    std::vector<BusMix> buses;
+};
+// The same when the strip that moved is an aux bus.
+GroupFollow group_follow_from_bus(const Snapshot& s, const BusMix& changed);
+
 // A peer's gain when the leader's goes from `from_db` to `to_db`: what a
 // fader ride sends the engine for each member (group_follow's volume rule).
 float group_follow_gain(VolumeMode mode, float peer_db, float from_db, float to_db);

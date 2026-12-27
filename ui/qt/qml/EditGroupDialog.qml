@@ -15,6 +15,9 @@ Item {
     property var session: null
     property int group: -1
     property var ticked: ({})
+    // The bus indices ticked, and the buses offered (those with a strip).
+    property var tickedBuses: ({})
+    property var buses: []
     property string problem: ""
     visible: false
     anchors.fill: parent
@@ -23,13 +26,18 @@ Item {
     readonly property var row: group >= 0 && session !== null && group < session.groupList.length
                                ? session.groupList[group] : null
     readonly property int tickedCount: Object.keys(ticked).length
-    readonly property bool dissolves: tickedCount < 2
+    readonly property int busCount: Object.keys(tickedBuses).length
+    readonly property bool dissolves: tickedCount + busCount < 2
 
     function show(g) {
         const members = session.groupList[g].members
         const t = {}
         for (const m of members) t[m] = true
         ticked = t
+        buses = session.busChoices(g)
+        const b = {}
+        for (const row of buses) if (row.member) b[row.bus] = true
+        tickedBuses = b
         group = g
         problem = ""
         nameInput.text = session.groupList[g].name
@@ -48,6 +56,11 @@ Item {
         if (t[i] === true) delete t[i]; else t[i] = true
         ticked = t
     }
+    function toggleBus(i) {
+        const t = Object.assign({}, tickedBuses)
+        if (t[i] === true) delete t[i]; else t[i] = true
+        tickedBuses = t
+    }
     // Other groups of track `i`, by name; this group is not "other".
     function alsoIn(i) {
         const tags = session.trackGroupTags[i] || []
@@ -59,7 +72,8 @@ Item {
             return
         }
         const members = Object.keys(ticked).map(k => parseInt(k))
-        if (session.editGroup(group, nameInput.text, members)) close()
+        const busList = Object.keys(tickedBuses).map(k => parseInt(k))
+        if (session.editGroupStrips(group, nameInput.text, members, busList)) close()
     }
     Connections {
         target: dialog.session
@@ -85,6 +99,7 @@ Item {
 
             Text {
                 text: "Edit Group  ·  " + dialog.tickedCount + " tracks"
+                      + (dialog.busCount > 0 ? "  ·  " + dialog.busCount + " buses" : "")
                 color: Theme.text
                 font { family: Theme.fontFamily; pixelSize: Theme.textTitle; weight: Font.DemiBold }
             }
@@ -172,11 +187,26 @@ Item {
                     }
                 }
             }
+            Flow {
+                visible: dialog.buses.length > 0
+                width: parent.width
+                spacing: Theme.space1
+                Repeater {
+                    model: dialog.buses
+                    SButton {
+                        required property var modelData
+                        objectName: "editGroupBus" + modelData.bus
+                        implicitWidth: 124; implicitHeight: 22; bold: false
+                        text: (dialog.tickedBuses[modelData.bus] === true ? "☑ " : "☐ ") + modelData.name
+                        onClicked: dialog.toggleBus(modelData.bus)
+                    }
+                }
+            }
             Text {
                 visible: dialog.dissolves
                 width: parent.width
                 wrapMode: Text.WordWrap
-                text: "A group needs two or more tracks. Dissolve Group removes the group and keeps its tracks."
+                text: "A group needs two or more tracks or buses. Dissolve Group removes the group and keeps them."
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }

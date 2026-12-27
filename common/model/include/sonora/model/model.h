@@ -102,6 +102,8 @@ inline constexpr std::uint8_t kAutoColours = 8;
 // A region's colour when it wears its track's, as Pro Tools' clips do until
 // one is coloured on its own.
 inline constexpr std::uint8_t kTrackColour = 0xFF;
+// A bus the operator has not coloured.
+inline constexpr std::uint8_t kNoBusColour = 0xFF;
 inline constexpr std::uint8_t auto_colour(std::size_t display_index) {
     return static_cast<std::uint8_t>(display_index % kAutoColours);
 }
@@ -713,6 +715,9 @@ struct Bus {
     // removed when nothing uses it; SetBusPath makes it explicit. Only a
     // path is implicit.
     bool implicit = false;
+    // Below kColours, or kNoBusColour: the interface then derives one from
+    // the bus's place, as before buses had colours (session format 38).
+    std::uint8_t colour = kNoBusColour;
     // The return's lanes, as a track's AutomationLanes: Volume, Pan, Mute
     // and its sends' (ADR-0027 §9).
     std::vector<std::shared_ptr<const AutomationLane>> automation;
@@ -767,14 +772,15 @@ inline constexpr std::uint8_t kGroupSelection = 16;
 inline constexpr std::uint8_t kGroupEdit = 32;
 inline constexpr std::uint8_t kGroupAllAttributes = 63;
 
-// A set of tracks that share the attributes in `attrs`. A track may be in
+// A set of tracks and aux buses that share the attributes in `attrs`. A track may be in
 // several groups (ADR-0287; groups.h says how they combine). Structure, so
 // undoable; a group's effect on the faders is never stored: it is a SetMix
 // per member (groups.h).
 struct Group {
     Id id = 0;
     std::string name;
-    std::vector<Id> members;   // track ids, at least two
+    // Track ids and explicit bus ids (ids are unique across both), at least two.
+    std::vector<Id> members;
     std::uint8_t attrs = kGroupVolume | kGroupMute | kGroupSolo | kGroupArm;
     // Volume only: a move shifts every member by the same dB (Pro Tools'
     // Relative) rather than setting them all to one value (Absolute).

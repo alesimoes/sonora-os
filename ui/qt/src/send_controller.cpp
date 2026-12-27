@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "send_controller.h"
 
+#include "group_mix.h"
 #include <algorithm>
 #include <cmath>
 #include <unordered_set>
@@ -132,6 +133,7 @@ AuxView SendController::aux(int bus) const {
         v.mute = m->mute;
         v.solo = m->solo;
     }
+    if (b.colour != kNoBusColour) v.colour = b.colour;
     return v;
 }
 
@@ -449,7 +451,13 @@ bool SendController::edit_bus(int bus, std::string& why, F&& f) {
     BusMix v = m != nullptr ? *m : BusMix{id};
     f(v);
     if (m != nullptr && v == *m) return true;
-    return doc_.submit(SetBusMix{v}, why);
+    GroupFollow peers = group_follow_from_bus(snapshot(), v);
+    if (peers.tracks.empty() && peers.buses.empty()) return doc_.submit(SetBusMix{v}, why);
+    Compound c;
+    c.label = "Group Mix";
+    c.ops = group_mix_members(snapshot(), SetBusMix{v}, std::move(peers.tracks),
+                              std::move(peers.buses));
+    return doc_.submit(c, why);
 }
 
 bool SendController::set_level(int strip, int slot, float db, std::string& why) {

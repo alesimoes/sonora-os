@@ -145,6 +145,7 @@ const char* const kNames[] = {
     "AddSource", "SetMonitorBus", "SetSettings", "AddMarker", "MoveMarker", "RemoveMarker",
     "RelinkSource",
     "AddTrack", "RemoveTrack", "DuplicateTrack", "SetTrackName", "SetTrackColour", "ReorderTracks",
+    "SetBusColour",
     "PlaceRegion", "RecordTake", "RecordLoopTake", "MoveRegion", "TrimRegion", "SplitRegion",
     "RemoveRegion", "ShiftRegions",
     "SetFade", "SetCrossfade", "RemoveCrossfade", "SetRegionName", "SetRegionColour",

@@ -80,7 +80,8 @@ std::vector<int> EditController::groups_of_track(int index) const {
 }
 
 bool EditController::edit_group(int group, const std::string& name_in,
-                                const std::vector<int>& tracks, std::string& why) {
+                                const std::vector<int>& tracks, std::string& why,
+                                const std::vector<int>* buses) {
     const auto& groups = snapshot().edit->groups;
     if (no_group(group, groups.size(), why)) return false;
     SetGroup op = as_set(groups[static_cast<std::size_t>(group)]);
@@ -95,8 +96,25 @@ bool EditController::edit_group(int group, const std::string& name_in,
         }
         op.members.push_back(track(i)->id);
     }
+    const std::vector<Bus>& all = snapshot().edit->buses;
+    if (buses == nullptr) {
+        for (const int b : group_bus_members(group)) {
+            op.members.push_back(all[static_cast<std::size_t>(b)].id);
+        }
+    } else {
+        std::vector<int> wanted = *buses;
+        std::sort(wanted.begin(), wanted.end());
+        wanted.erase(std::unique(wanted.begin(), wanted.end()), wanted.end());
+        for (const int b : wanted) {
+            if (b < 0 || b >= static_cast<int>(all.size())) {
+                why = "that bus is gone";
+                return false;
+            }
+            op.members.push_back(all[static_cast<std::size_t>(b)].id);
+        }
+    }
     if (op.members.size() < 2) {
-        why = "a group needs two or more tracks; dissolve \"" + op.name + "\" instead";
+        why = "a group needs two or more tracks or buses; dissolve \"" + op.name + "\" instead";
         return false;
     }
     const std::string name = trimmed(name_in);
@@ -162,6 +180,11 @@ bool EditController::colour_group(int group, int colour, std::string& why) {
     for (const int i : group_members(group)) {
         if (track(i)->colour == colour) continue;
         members.push_back(SetTrackColour{track(i)->id, static_cast<std::uint8_t>(colour)});
+    }
+    for (const int b : group_bus_members(group)) {
+        const Bus& bus = snapshot().edit->buses[static_cast<std::size_t>(b)];
+        if (bus.colour == colour) continue;
+        members.push_back(SetBusColour{bus.id, static_cast<std::uint8_t>(colour)});
     }
     if (members.empty()) return true;
     return submit_compound(std::move(members), "Group Colour", "recoloured", why);

@@ -74,6 +74,19 @@ and ADR-0043 (record modes): the three features landed as one branch, the
 session-model train, with a single protocol bump (48), a single session format
 bump (19) and a single undo window format (16), and one v18-to-v19 migration.
 
+## 6. Aux buses as members, and bus colours
+
+A group's `members` may name an explicit aux bus as well as a track (ids are
+one space), so "Guitarras" holds the guitar tracks and the guitar buses.
+Volume, Mute and Solo move tracks and buses alike, from either side; Arm,
+Selection and Edit have nothing to do on a bus. An implicit path bus has no
+strip and is refused. Removing a bus takes it out of its groups, as removing
+a track does. A bus may carry a colour (`SetBusColour`, undoable); the group's
+colour applies to its buses too. Hiding a group hides its bus strips in the
+Mix window; like the other strip views it is not saved. A bus fader whose
+volume a group links is applied through the document at each step rather than
+by the single live value. Session format 38, window format 30, protocol 131.
+
 ## Not done here
 
 Selection and Edit attributes in the interface; group-aware sends and

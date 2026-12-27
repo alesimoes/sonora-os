@@ -48,6 +48,7 @@ struct AuxView {
     float pan = 0.0f;
     bool mute = false;
     bool solo = false;
+    int colour = -1;   // -1: none set
 };
 
 // One bus a strip's send could go to, and why it cannot, when it cannot.

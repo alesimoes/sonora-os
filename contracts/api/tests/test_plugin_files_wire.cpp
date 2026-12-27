@@ -44,7 +44,7 @@ InsertInfo sample_info() {
     return info;
 }
 
-void version() { CHECK(kProtocolVersion == 129); }
+void version() { CHECK(kProtocolVersion == 131); }
 
 void round_trips() {
     const PluginFileSet set{42, "target", "/home/op/curves/warm=1.json"};

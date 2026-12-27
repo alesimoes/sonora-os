@@ -538,6 +538,7 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 //    high-pass or low-pass is not the default.
 // 29 (ADR-0027 §10, strip automation modes): a bus mix and the monitor bus
 //    carry "automation" when it is not read.
-constexpr std::int64_t kWindowFormat = 29;
+// 30 (bus colours): an aux bus carries "colour" when it has one.
+constexpr std::int64_t kWindowFormat = 30;
 
 }  // namespace sonora::model::codec
