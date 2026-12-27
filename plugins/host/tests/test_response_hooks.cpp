@@ -10,6 +10,7 @@
 #include "response_hooks.h"
 
 extern "C" void sonora_host_response_register(void* context, sonora::plugin::ResponsePublishFn publish);
+extern "C" std::int32_t sonora_host_printing();
 
 static int failures = 0;
 #define CHECK(c)                                                              \
@@ -81,11 +82,21 @@ void control_pass() {
     CHECK(eq.band == -1);
 }
 
+// What a native bundle asks before each block (printing_hook.h).
+void printing() {
+    CHECK(sonora_host_printing() == 0);  // live until told otherwise
+    set_printing(true);
+    CHECK(sonora_host_printing() == 1);
+    set_printing(false);
+    CHECK(sonora_host_printing() == 0);
+}
+
 }  // namespace
 
 int main() {
     window();
     control_pass();
+    printing();
     if (failures == 0) std::printf("plugin_host_response_hooks: ok\n");
     return failures == 0 ? 0 : 1;
 }

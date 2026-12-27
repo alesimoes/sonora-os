@@ -153,7 +153,10 @@ IsolatedResult run_isolated(const std::function<int(std::FILE* out)>& body, uint
 
 namespace {
 std::atomic<void*> g_telemetry_offer{nullptr};
+std::atomic<std::int32_t> g_printing{0};
 }
+
+void set_printing(bool on) noexcept { g_printing.store(on ? 1 : 0, std::memory_order_relaxed); }
 
 TelemetryOffer::TelemetryOffer(void* block) { g_telemetry_offer.store(block); }
 TelemetryOffer::~TelemetryOffer() { g_telemetry_offer.store(nullptr); }
@@ -238,4 +241,10 @@ extern "C" __attribute__((visibility("default"))) void sonora_host_response_regi
 // Exported like the telemetry take above.
 extern "C" __attribute__((visibility("default"))) void sonora_host_file_refused(const char* reason) {
     sonora::plugin_host::accept_file_refusal(reason);
+}
+
+// Called by a Sonora native plugin at the start of each run(), on the
+// processing thread (contracts/plugin printing_hook.h): one atomic load.
+extern "C" __attribute__((visibility("default"))) std::int32_t sonora_host_printing() {
+    return sonora::plugin_host::g_printing.load(std::memory_order_relaxed);
 }

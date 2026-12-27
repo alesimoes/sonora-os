@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "sonora/plugin/response_hook.h"
+#include "sonora/rt.h"
 
 namespace sonora::plugin_host {
 
@@ -71,6 +72,13 @@ public:
     // The first reason given so far, empty when none; clears it.
     std::string take();
 };
+
+// Whether the block about to run is written to a file: this is the offline
+// bounce's own host, or a real-time bounce records the live ones. A Sonora
+// native plugin reads it with sonora_host_printing(), which this executable
+// exports (contracts/plugin printing_hook.h). The processing thread, before
+// each block.
+void set_printing(bool on) noexcept SONORA_RT;
 
 // The directory part of the platform's per-user and system VST3 locations
 // (Linux: ~/.vst3, /usr/lib/vst3, /usr/local/lib/vst3), in search order.

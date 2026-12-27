@@ -946,6 +946,7 @@ bool run_block(Session& s, uint64_t block, uint32_t frames, ChainError& cerr) no
     // moved (L1); contracts/plugin, block protocol c.
     plugin::consume_block_params(h, s.table, s.map, s.values, block, frames, deliver, replace);
 
+    set_printing(s.render || s.clock.printing.load(std::memory_order_relaxed) != 0);
     const uint64_t t0 = monotonic_ns();
     if (!s.chain.process(s.in.data(), s.out.data(), frames, &h, cerr)) return false;
     const uint64_t took = monotonic_ns() - t0;

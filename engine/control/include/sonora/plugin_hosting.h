@@ -183,6 +183,10 @@ public:
     // `hold`: a take is open or closing, or a bounce or render runs: nothing
     // is re-created until it ends. Set every turn before poll().
     void hold_reconfigure(bool hold) { hold_reconfigure_ = hold; }
+    // A real-time bounce records the live hosts: a native plug-in's audition
+    // (A/B, delta, a mono check) is silent until it ends (ADR-0389 section 6).
+    // Set before the roll starts, then every turn.
+    void set_printing(bool on);
     // A chain still plays a setting the document no longer has: a real-time
     // bounce would print it.
     bool reconfiguring() const;
