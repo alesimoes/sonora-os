@@ -8,10 +8,10 @@
 #include <vector>
 
 #include "audition.h"
-#include "input_check.h"
 #include "low_end.h"
 #include "routes.h"
 #include "sonora/dsp/math.h"
+#include "sonora/mastering2/input_check.h"
 #include "sonora/mastering2/profile.h"
 #include "sonora/mastering2/stage.h"
 #include "sonora/native/passiveeq.h"

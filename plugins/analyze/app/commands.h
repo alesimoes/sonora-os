@@ -34,6 +34,8 @@ int run_mixbalance_command(const std::vector<std::string>& args, const std::atom
 int run_tonematch_neural_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Master Assistant: loudness target and spectral balance on the Master (ADR-0318).
 int run_master_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// The Master button of AS Mastering: the fourteen stages' settings with their reasons (ADR-0389); `master2`.
+int run_master2_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Seat a vocal in the mix and render a harmony layer (ADR-0312/0313).
 int run_vocalglue_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Fit Tone Match Drum (Shape, Timbre, Voice) to a kick or snare reference (ADR-0325, ADR-0326); `tonematch-drum`.

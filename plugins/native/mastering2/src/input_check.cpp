@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
-#include "input_check.h"
+#include "sonora/mastering2/input_check.h"
 
 #include <cmath>
 

@@ -6,7 +6,7 @@
 #include <cstring>
 
 #include "audition.h"
-#include "input_check.h"
+#include "sonora/mastering2/input_check.h"
 #include "m2_test.h"
 #include "routes.h"
 #include "sonora/dsp/loudness.h"
