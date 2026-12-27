@@ -9,8 +9,8 @@
 
 #include "insert_controller.h"
 #include "sonora/api/chain_width.h"
-#include "plugin_format_choice.h"
 #include "plugin_groups.h"
+#include "plugin_offer.h"
 
 namespace sonora::ui {
 
@@ -68,10 +68,10 @@ bool InsertController::fits_at(const api::PluginInfo& p, const model::TrackEdit&
 
 std::vector<std::string> InsertController::categories(int t, bool show_all) const {
     std::vector<bool> present(plugin_group_names().size(), false);
-    const std::vector<bool> yields = format_twin_yields(catalog_.plugins);
+    const std::vector<bool> withheld = withheld_plugins(catalog_.plugins);
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
         const api::PluginInfo& p = catalog_.plugins[i];
-        if (yields[i] || !listed(p, t, show_all)) continue;
+        if (withheld[i] || !listed(p, t, show_all)) continue;
         const auto& names = plugin_group_names();
         const auto at = std::find(names.begin(), names.end(), group_of(p));
         present[static_cast<std::size_t>(at - names.begin())] = true;
@@ -88,10 +88,10 @@ std::vector<int> InsertController::browse(const std::string& group, const std::s
     const std::string needle = lower(search);
     const auto& names = plugin_group_names();
     std::vector<std::pair<std::size_t, int>> keyed;   // group rank, catalog index
-    const std::vector<bool> yields = format_twin_yields(catalog_.plugins);
+    const std::vector<bool> withheld = withheld_plugins(catalog_.plugins);
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
         const api::PluginInfo& p = catalog_.plugins[i];
-        if (yields[i] || !listed(p, t, show_all)) continue;
+        if (withheld[i] || !listed(p, t, show_all)) continue;
         const std::string g = group_of(p);
         if (!group.empty() && g != group) continue;
         if (!matches(p, needle)) continue;
