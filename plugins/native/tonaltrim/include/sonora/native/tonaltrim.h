@@ -50,6 +50,11 @@
 // per-point "weight" array and files of up to 16384 points. Adaptive mode, its
 // parameters and its output are untouched.
 //
+// `match_band` picks the Match grid. Guitar leaves the band to `role`; Mix is
+// 5103 points over 20 Hz .. 20 kHz for a whole mix on the master bus, whatever
+// `role` says, level matched by its mean difference in dB. A
+// measurement learned on one grid is not used on the other.
+//
 // Target. `target` picks the shape the correctors steer to: Neutral (pink
 // noise), two factory tilts, or File, the shape in the "target" file slot
 // (JSON, sonora/tonaltrim/target.h; the Master Assistant and a reference
@@ -114,6 +119,7 @@ enum : std::uint32_t {
     kMatchDepth,    // percent: Match mode, how much of the match is applied
     kRole,          // choice: Match mode, the band to match (match_roles.h); read at prepare()
     kMatchLevel,    // toggle: Match mode, `match` acts in the filter's design (0: old sessions)
+    kMatchBand,     // choice: Guitar (the band of `role`), Mix (5103 points, 20 Hz .. 20 kHz); read at prepare()
     kParamCount,
 };
 }  // namespace tonaltrim_params

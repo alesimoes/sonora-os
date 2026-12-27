@@ -166,7 +166,7 @@ bool MatchEngine::prepare(double rate, std::uint32_t channels, const MatchGridSp
     while (cut_only_ < n_ && grid_hz_[cut_only_] < spec.cut_only_below_hz) ++cut_only_;
     makeup_db_ = applied_makeup_db_ = 0.0;
     prior_outside_ = {};
-    smooth_points_ = std::max<std::uint32_t>(3, (n_ / kMatchSmoothPointsDivisor) | 1u);
+    smooth_points_ = std::max<std::uint32_t>(3, (n_ / std::max(1u, spec.smooth_divisor)) | 1u);
     for (auto& k : kernels_)
         if (!k.prepare(geo_.partition, geo_.taps)) return false;
     for (auto& per_kernel : conv_)

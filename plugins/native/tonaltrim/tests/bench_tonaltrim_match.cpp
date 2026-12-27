@@ -5,7 +5,8 @@
 // tone, single thread, through the processor (the amortised analysis, gain,
 // FIR design and kernel install all land inside process()). A tool, not a
 // test: wall-clock figures depend on the machine, so ctest runs it only with
-// --smoke (3 s, no timing bar); the figures go in the PR with the CPU model.
+// --smoke (3 s, no timing bar); --mix is `match_band` Mix, the 5103-point grid.
+// Otherwise the figures go in the PR with the CPU model.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
@@ -24,12 +25,12 @@ using namespace sonora::native::tonaltrim_params;
 using namespace tt_test;
 
 namespace {
-// 600 log-spaced points over 80 Hz .. 6 kHz: the guitar grid's size, a 4 dB/oct
+// 600 log-spaced points over 80 Hz .. 6 kHz (20 Hz .. 20 kHz on the mix): a 4 dB/oct
 // tilt so the correction is large and every FIR redesign does real work.
-std::string target_json() {
+std::string target_json(double low, double high) {
     std::string hz = "[", db = "[", w = "[";
     for (int i = 0; i < 600; ++i) {
-        const double f = 80.0 * std::pow(75.0, i / 599.0);
+        const double f = low * std::pow(high / low, i / 599.0);
         const char* sep = i ? "," : "";
         char b[64];
         std::snprintf(b, sizeof b, "%.6f", f);
@@ -43,7 +44,11 @@ std::string target_json() {
 }  // namespace
 
 int main(int argc, char** argv) {
-    const bool smoke = argc > 1 && std::strcmp(argv[1], "--smoke") == 0;
+    bool smoke = false, mix = false;
+    for (int i = 1; i < argc; ++i) {
+        smoke = smoke || std::strcmp(argv[i], "--smoke") == 0;
+        mix = mix || std::strcmp(argv[i], "--mix") == 0;
+    }
     const double rate = 48000.0, seconds = smoke ? 3.0 : 60.0;
     const std::uint32_t block = 128;
     const std::size_t n = static_cast<std::size_t>(seconds * rate) / block * block;
@@ -58,11 +63,12 @@ int main(int argc, char** argv) {
     const auto dir = std::filesystem::temp_directory_path() / "bench_tonaltrim_match";
     std::filesystem::create_directories(dir);
     const std::string file = (dir / "target.json").string();
-    std::ofstream(file, std::ios::binary) << target_json();
+    std::ofstream(file, std::ios::binary) << (mix ? target_json(20.0, 20000.0) : target_json(80.0, 6000.0));
 
     auto p = make_tonaltrim();
     p->set_param(kMode, 1.0f);
     p->set_param(kMatchDepth, 100.0f);
+    p->set_param(kMatchBand, mix ? 1.0f : 0.0f);
     // The longest learning: the measurement is never held within the run, so
     // every block carries the analysis and, from 8 s on, a redesign every 2 s.
     p->set_param(kMatchAverage, 600.0f);
@@ -89,9 +95,9 @@ int main(int argc, char** argv) {
     std::sort(sorted.begin(), sorted.end());
     double sum = 0.0;
     for (double v : us) sum += v;
-    std::printf("Match (%u taps latency/2 = %u): %zu blocks of %u, mean %.1f us, p99.9 %.1f us, max %.1f us "
+    std::printf("Match, band %s (%u taps latency/2 = %u): %zu blocks of %u, mean %.1f us, p99.9 %.1f us, max %.1f us "
                 "(class C: p99.9 <= 150, max <= 300)\n",
-                p->latency() * 2, p->latency(), us.size(), block, sum / us.size(),
+                mix ? "Mix" : "Guitar", p->latency() * 2, p->latency(), us.size(), block, sum / us.size(),
                 sorted[static_cast<std::size_t>(0.999 * (sorted.size() - 1))], sorted.back());
     return 0;
 }

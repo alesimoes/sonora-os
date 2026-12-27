@@ -130,6 +130,14 @@
       "default": "100 %",
       "what": "Match mode only: how much of the match is applied. Depth is the adaptive mode's and Match ignores it.",
       "tips": ""
+    },
+    {
+      "key": "match_band",
+      "label": "Match band",
+      "range": "Guitar, Mix",
+      "default": "Guitar",
+      "what": "Match mode only: Guitar works on the band of the Role (about 600 points over 80 Hz to 6 kHz for a guitar); Mix compares 5103 points over 20 Hz to 20 kHz whatever the Role, for a whole mix on the master bus. Applied when the plugin is prepared; what was learned on one band is not used on the other.",
+      "tips": "On a mix, keep Match range around 6 dB."
     }
   ],
   "technical": [

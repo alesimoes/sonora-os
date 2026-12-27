@@ -41,13 +41,22 @@ struct MatchGridSpec {
     double smooth_octaves = kMatchSmoothOctaves;
     // Points under this are only ever cut (0: none).
     double cut_only_below_hz = 0.0;
+    // The gain curve is a moving average over (points / this), at least 3, odd.
+    std::uint32_t smooth_divisor = 60;
+    // Level match by the weighted mean of the difference in dB (every octave
+    // counts the same) instead of by mean power: over 20 Hz .. 20 kHz the bass
+    // holds nearly all the power, and matching it shifts the whole curve into
+    // the range ceiling.
+    bool level_by_db = false;
 };
 
 // The guitar-track grid: 80 Hz .. 6 kHz, 1/96 octave.
 inline constexpr MatchGridSpec kGuitarMatchGrid = {80.0, 6000.0, 96};
-// The mix finisher's grid (a follow-up uses it): 20 Hz .. 20 kHz at 512 points
-// per octave is 5103 points, over the 5000 the owner asked for.
-inline constexpr MatchGridSpec kMixMatchGrid = {20.0, 20000.0, 512};
+// The mix finisher's grid (`match_band` Mix): 20 Hz .. 20 kHz at 512 points
+// per octave is 5103 points, over the 5000 the owner asked for. Its gain average is about
+// 1/24 octave: the guitar divisor would blur a mix to 1/6 octave.
+inline constexpr MatchGridSpec kMixMatchGrid = {20.0, 20000.0, 512, 0.0, kMatchSmoothOctaves, kMatchSmoothOctaves,
+                                                0.0,  240,     true};
 // The most points any grid may have (the target slot's capacity).
 inline constexpr std::uint32_t kMatchMaxGridPoints = 6144;
 
@@ -55,9 +64,6 @@ inline constexpr std::uint32_t kMatchMaxGridPoints = 6144;
 // at the band edge divided (or multiplied) by this ratio: no cliff.
 inline constexpr double kMatchFadeRatio = 1.4;
 inline constexpr double kMatchFadeOctaves = 0.485;
-// The gain curve is a moving average over (points / 60), at least 3, odd.
-inline constexpr std::uint32_t kMatchSmoothPointsDivisor = 60;
-
 // Notes, not timbre (plan test "notes not copied"): a point whose measured
 // level stands more than a few dB off the mean level of the octave around it
 // is a partial or a gap between partials of a held note (a 65 Hz harmonic

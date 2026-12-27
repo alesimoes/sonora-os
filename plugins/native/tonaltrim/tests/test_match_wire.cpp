@@ -213,6 +213,35 @@ int test_one_file_two_modes(const fs::path& dir) {
     return 0;
 }
 
+// The Mix band reaches above the guitar band (which is flat by 8.4 kHz), and
+// its learned measurement survives a load that comes before prepare().
+int test_mix_band(const fs::path& dir) {
+    const Chans x = pink(dsp_quick() ? 13.0 : 16.0, 11);
+    const std::string file = write_file(dir, "mixtilt.json", dense_tilt_json(3.0));
+    const auto from = static_cast<std::size_t>(9.5 * kFs);
+    auto flat = make(1.0f, "", 0.0f);
+    auto p = make(1.0f, file);
+    p->set_param(kMatchBand, 1.0f);
+    CHECK(p->prepare(kFs, kBlock, 2));
+    g_allocations.store(0);
+    const Chans yf = render(*flat, x);
+    const Chans y = render(*p, x);
+    CHECK(g_allocations.load() == 0);
+    const double tf = band_db(yf[0], from, 12000.0) - band_db(yf[0], from, 1000.0);
+    const double ts = band_db(y[0], from, 12000.0) - band_db(y[0], from, 1000.0);
+    std::printf("Match, Mix band: 12 kHz minus 1 kHz %.2f -> %.2f dB\n", tf, ts);
+    CHECK(ts > tf + 6.0);
+    const std::string saved = p->state_data()->save_data();
+    CHECK(!saved.empty());
+    auto q = make(1.0f, file);
+    q->set_param(kMatchBand, 1.0f);
+    std::string err;
+    CHECK(q->state_data()->load_data(saved, err));
+    CHECK(q->prepare(kFs, kBlock, 2));
+    CHECK(q->state_data()->save_data() == saved);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -222,6 +251,7 @@ int main() {
     int r = test_latency_and_default();
     r = r != 0 ? r : test_one_file_two_modes(dir);
     r = r != 0 ? r : test_file_steers_and_no_alloc(dir);
+    r = r != 0 ? r : test_mix_band(dir);
     std::error_code ec;
     fs::remove_all(dir, ec);
     if (r == 0) std::printf("test_native_tonaltrim_match_wire: pass\n");

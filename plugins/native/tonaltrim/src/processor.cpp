@@ -38,6 +38,7 @@ const char* const kModeChoices[] = {"Adaptive", "Match"};
 const char* const kRoleChoices[] = {"None", "Guitar", "Bass", "Kick", "Snare", "Toms", "Overheads", "Vocal", "Keys", "Mix"};
 constexpr auto kRoleCount = static_cast<std::uint32_t>(tonaltrim::MatchRole::Count);
 static_assert(sizeof(kRoleChoices) / sizeof(kRoleChoices[0]) == kRoleCount, "a name for every role");
+const char* const kBandChoices[] = {"Guitar", "Mix"};
 
 // A change of target is a morph between two finished shapes: the decider's
 // own smoothing then only sees a slow drift of its excess, so a switch is
@@ -89,6 +90,9 @@ const ParamInfo kParams[kParamCount] = {
     // Not a control: it has no hint.
     {"match_level", "Level match by design", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false,
      "%.0f", nullptr, 0, 0.0f},
+    // Read at prepare() like `mode`: the grid sizes the engine's buffers.
+    {"match_band", "Match band", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f",
+     kBandChoices, 2},
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
@@ -109,6 +113,7 @@ const ParamHint kHints[] = {
     {"match_range", "target", Widget::Knob, nullptr},
     {"match_average", "target", Widget::Knob, nullptr},
     {"match_depth", "target", Widget::Knob, nullptr},
+    {"match_band", "target", Widget::Choice, nullptr},
 };
 
 // In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
@@ -321,8 +326,11 @@ private:
     // Match mode: its own engine, geometry and latency (match_engine.h); the
     // adaptive core stays unprepared and untouched.
     bool prepare_match() {
+        // Match band Mix is the whole band at 5103 points whatever the role is.
         const auto role = static_cast<tonaltrim::MatchRole>(static_cast<int>(value(kRole) + 0.5f));
-        const auto spec = tonaltrim::fitted_to_rate(tonaltrim::match_role_spec(role), sample_rate());
+        const bool mix_band = value(kMatchBand) > 0.5f;
+        const auto spec = tonaltrim::fitted_to_rate(
+            mix_band ? tonaltrim::kMixMatchGrid : tonaltrim::match_role_spec(role), sample_rate());
         if (!match_engine_.prepare(sample_rate(), channels(), spec)) return false;
         {
             std::lock_guard<std::mutex> lock(learned_mutex_);

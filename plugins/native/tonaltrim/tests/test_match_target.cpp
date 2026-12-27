@@ -153,6 +153,14 @@ int slot(const fs::path& dir) {
     CHECK(adaptive.load(report, err));
     CHECK(!adaptive.load(write("recording.wav", "RIFF....WAVEfmt "), err) && !err.empty());
     CHECK(adaptive.path() == report);
+    // A change of grid (match_band) resamples the loaded file onto it.
+    std::vector<double> mix;
+    CHECK(build_match_grid(kMixMatchGrid, mix));
+    slot.set_grid(mix);
+    std::vector<double> mdb(mix.size()), mw(mix.size());
+    CHECK(slot.read(mdb.data(), mw.data(), static_cast<std::uint32_t>(mix.size()), present) && present);
+    CHECK(std::fabs(mdb[3000] - 3.0 * std::log2(mix[3000] / 1000.0)) < 0.01 && std::fabs(mw[3000] - 0.25) < 1e-6);
+    slot.set_grid(grid);
 
     CHECK(slot.load("", err));
     CHECK(slot.generation() != gen && slot.path().empty());

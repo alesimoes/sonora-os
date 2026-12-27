@@ -22,7 +22,7 @@ enum class MatchRole : std::uint32_t { None = 0, Guitar, Bass, Kick, Snare, Toms
 
 // The smoothing says how narrow a difference may be before it is the notes or
 // the hit and not the timbre: broad under the corner, finer above. The mix uses
-// 96 points per octave here; the 5103-point grid (kMixMatchGrid) is not wired.
+// 96 points per octave here; the 5103-point one (kMixMatchGrid) is `match_band` Mix.
 inline MatchGridSpec match_role_spec(MatchRole role) noexcept {
     constexpr double k24 = 1.0 / 24.0, k12 = 1.0 / 12.0, k6 = 1.0 / 6.0, k3 = 1.0 / 3.0;
     switch (role) {

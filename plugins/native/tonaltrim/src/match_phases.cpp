@@ -216,11 +216,20 @@ void MatchEngine::gain_guard() noexcept SONORA_RT {
 // From the level-matched measurement alone, so that a held one is designed
 // from again whenever a setting changes.
 void MatchEngine::gain_finish() noexcept SONORA_RT {
-    // A target that covers part of the band is level matched on that part:
-    // over the whole band, what the track has elsewhere became a cut of every
-    // point (review 2026-12-27: 8 to 12 dB with a reference up to 1 kHz).
+    // Where the two levels meet. By power, a target that covers part of the
+    // band is matched on that part: over the whole band, what the track has
+    // elsewhere became a cut of every point (review 2026-12-27: 8 to 12 dB with
+    // a reference up to 1 kHz). By dB (MatchGridSpec::level_by_db), the weights
+    // already leave out what the target does not cover.
     double shift = 0.0;
-    if (has_target_ && (cover_first_ != 0 || cover_last_ != n_ - 1)) {
+    if (has_target_ && spec_.level_by_db) {
+        double sum = 0.0, weights = 0.0;
+        for (std::uint32_t i = 0; i < n_; ++i) {
+            sum += (meas_db_[i] - target_db_[i]) * target_w_[i];
+            weights += target_w_[i];
+        }
+        shift = weights > 0.0 ? sum / weights : 0.0;
+    } else if (has_target_ && (cover_first_ != 0 || cover_last_ != n_ - 1)) {
         double sum = 0.0;
         for (std::uint32_t i = cover_first_; i <= cover_last_; ++i) sum += std::pow(10.0, meas_db_[i] / 10.0);
         shift = power_db(sum / (cover_last_ - cover_first_ + 1));
