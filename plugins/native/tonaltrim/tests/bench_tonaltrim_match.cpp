@@ -6,7 +6,7 @@
 // FIR design and kernel install all land inside process()). A tool, not a
 // test: wall-clock figures depend on the machine, so ctest runs it only with
 // --smoke (3 s, no timing bar); --mix is `match_band` Mix, the 5103-point grid.
-// Otherwise the figures go in the PR with the CPU model.
+// The figures go in the PR with the CPU model.
 #include <algorithm>
 #include <chrono>
 #include <cmath>
