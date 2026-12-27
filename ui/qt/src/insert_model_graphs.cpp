@@ -24,6 +24,18 @@ QVariantList floats(const std::vector<float>& v) {
     return out;
 }
 
+// The choice that places a band on the mid or the side ("bell1_place" beside
+// "bell1_freq"), or null: most plug-ins have none.
+const api::PluginParam* band_place(const api::PluginInfo& plugin, const api::PluginParam& freq) {
+    const std::string tail = "_freq";
+    if (freq.key.size() <= tail.size() || freq.key.compare(freq.key.size() - tail.size(), tail.size(), tail) != 0)
+        return nullptr;
+    const std::string key = freq.key.substr(0, freq.key.size() - tail.size()) + "_place";
+    for (const api::PluginParam& p : plugin.params)
+        if (p.key == key) return &p;
+    return nullptr;
+}
+
 // Wheel steps are a sixth of an octave of Q each.
 constexpr double kQStepOctaves = 1.0 / 6.0;
 
@@ -117,6 +129,11 @@ void InsertModel::refreshGraphs() {
             n.insert(QStringLiteral("q"), b.q != nullptr ? static_cast<qreal>(ctl_.value(panel_insert_, *b.q)) : 0.0);
             n.insert(QStringLiteral("hasOn"), b.on != nullptr || b.bypass != nullptr);
             n.insert(QStringLiteral("bypassed"), band_bypassed(b, on, byp));
+            // Said only where it is not the whole signal: the curve cannot show it.
+            const api::PluginParam* place = band_place(*p, *b.freq);
+            const auto at = place != nullptr ? std::lround(ctl_.value(panel_insert_, *place)) : 0L;
+            const bool named = at > 0 && static_cast<std::size_t>(at) < place->labels.size();
+            n.insert(QStringLiteral("place"), named ? q(place->labels[static_cast<std::size_t>(at)]) : QString());
             nodes << n;
         }
     } else if (k == GraphKind::Transfer) {

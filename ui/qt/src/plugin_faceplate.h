@@ -56,6 +56,15 @@ struct FaceControl {
     double from_position = 0.0;
 };
 
+// A band of a rack faceplate's second unit (FaceBandStrip.qml): the tab that
+// picks it, and the meter that says how far it has moved ("" for none).
+struct FaceBandTab {
+    int band;  // as FaceControl::band
+    const char* tag;
+    const char* name;
+    const char* meter;
+};
+
 // A rack faceplate, as a table.
 struct FaceRack {
     const char* native;   // the processor's directory under plugins/native
@@ -80,6 +89,10 @@ struct FaceRack {
     // id: nothing reads it while running). No control on the panel and no row
     // in the list under it; the id, its state and its automation are untouched.
     std::vector<const char*> retired;
+    // More controls a band than a column can hold: a second unit under the first
+    // with the picked band's own, `column` being the place on it. Empty: none.
+    std::vector<FaceBandTab> tabs = {};
+    std::vector<FaceControl> detail = {};
 };
 
 struct Faceplate {

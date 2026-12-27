@@ -12,6 +12,8 @@ Column {
     id: telemetry
     objectName: "insertPanelTelemetry"
     property InsertModel inserts: null
+    // The band picked on the frequency response, 0 none.
+    property alias selectedBand: response.selected
     spacing: Theme.space2
 
     readonly property var meters: inserts !== null ? inserts.panelMeters : []
@@ -122,7 +124,9 @@ Column {
                     Text {
                         id: keyText
                         anchors.centerIn: parent
-                        text: modelData.label + "  " + modelData.name + (modelData.bypassed ? " (out)" : "")
+                        text: modelData.label + "  " + modelData.name
+                              + (modelData.place !== undefined && modelData.place !== "" ? ", " + modelData.place : "")
+                              + (modelData.bypassed ? " (out)" : "")
                         color: Theme.graphText
                         font { family: Theme.fontFamily; pixelSize: 10; strikeout: false }
                     }
@@ -247,6 +251,8 @@ Column {
             visible: telemetry.anyValid && telemetry.groupedIds.indexOf(modelData.id) < 0
                      && !(telemetry.graphKind === "transfer" && modelData.kind === "gain_reduction")
                      && !(telemetry.graphKind === "shape" && modelData.id === "phase")
+                     // How far an EQ's band has moved: only for the bands that do.
+                     && (now.valid === true || !modelData.id.endsWith("_dyn"))
             height: visible ? implicitHeight : 0
             fraction: now.valid === true ? now.fraction : 0
             valueText: now.valid === true ? now.text : ""

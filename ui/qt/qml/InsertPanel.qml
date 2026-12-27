@@ -566,6 +566,8 @@ Item {
                     kind: panelRoot.faceOn ? panelRoot.faceplate : ""
                     shell: panelRoot.shell
                     wheelEnabled: !panelRoot.overlayOpen
+                    selectedBand: telemetry.selectedBand
+                    onBandPicked: (n) => telemetry.selectedBand = n
                     opacity: panelRoot.lit ? 0.75 : 1
                 }
                 Rectangle {

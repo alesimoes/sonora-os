@@ -180,7 +180,9 @@ inline api::PluginInfo dehum() {
 // table's, which ui_faceplates checks against the processors' sources.
 inline api::PluginInfo rack_entry(const FaceRack& r) {
     std::vector<api::PluginParam> params;
-    for (const FaceControl& c : r.controls) {
+    std::vector<FaceControl> all = r.controls;
+    all.insert(all.end(), r.detail.begin(), r.detail.end());
+    for (const FaceControl& c : all) {
         switch (c.kind) {
             case FaceControlKind::Toggle: params.push_back(toggle(c.key, c.label, 0.0f, "")); break;
             case FaceControlKind::Selector:

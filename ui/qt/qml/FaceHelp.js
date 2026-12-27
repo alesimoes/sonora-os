@@ -69,7 +69,22 @@ const words = {
     range_voice: "The pitch range of the voice or instrument."
 };
 
+// A band's own controls, by what follows the band in the key ("bell1_range").
+const bandWords = {
+    _type: "The band's shape: bell, low shelf, high shelf or notch. A notch has no gain.",
+    _place: "Which part of the stereo signal the band works on: all of it, the middle (MID) or what differs between left and right (SIDE).",
+    _range: "Makes the band dynamic: how far its gain moves when its region gets loud. Minus cuts, plus boosts, 0 dB is a fixed band.",
+    _threshold: "The level of the band's own region above which its gain starts to move.",
+    _attack: "How fast the band moves when its region gets louder than the threshold.",
+    _release: "How fast the band goes back to its set gain.",
+    _listen: "Plays only the part of the incoming sound this band works on. Turn it off again: it is in the bounce too."
+};
+
 function help(key, plugin) {
+    if (words[key] === undefined && /^(hpf|lpf|low_shelf|high_shelf|bell[1-4])_/.test(key)) {
+        const tail = key.substring(key.lastIndexOf("_"));
+        if (bandWords[tail] !== undefined) return bandWords[tail];
+    }
     if (key === "range" && plugin === "tuner") return words.range_voice;
     return words[key] !== undefined ? words[key] : "";
 }

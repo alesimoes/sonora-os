@@ -233,6 +233,7 @@ Item {
             text: parent.b === null ? "" : view.fmtHz(view.shownHz(parent.b))
                   + (parent.b.hasGain ? "  " + view.fmtDb(view.shownDb(parent.b)) : "")
                   + (parent.b.hasQ ? "  Q " + parent.b.q.toFixed(1) : "")
+                  + (parent.b.place !== undefined && parent.b.place !== "" ? "  " + parent.b.place : "")
             color: Theme.graphText
             font { family: Theme.fontFamily; pixelSize: 10 }
         }
