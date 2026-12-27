@@ -21,6 +21,7 @@ enum class ViewCause {
     Reveal,        // a locate brought the frame on screen
     MarkerRecall,  // a marker's remembered view
     ViewTool,      // the Zoomer
+    DragEdge,      // a drag held past the lanes' edge
     Resize,        // the viewport changed size
     Row,           // vertical: a row scrolled to, a row kept on screen, vertical zoom
     Fit,           // zoom to session / selection / toggle

@@ -387,7 +387,7 @@ bool EditController::snapshot_automation(std::string& why) {
     }
     const AutomationParam p = lane_param(event_lane_);
     std::vector<EditAutomation> ops;
-    for (int i = sel_.track; i < sel_.track + span(); ++i) {
+    for (const int i : selected_tracks()) {
         const TrackEdit* ti = track(i);
         if (ti == nullptr) continue;
         const TrackMix* m = snapshot().mix.find(ti->id);

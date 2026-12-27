@@ -690,6 +690,8 @@ public:
     Q_INVOKABLE void press(qreal x, qreal y);
     Q_INVOKABLE void drag(qreal x, qreal y);
     Q_INVOKABLE void release(qreal x, qreal y);
+    // On a timer while the button is down (EditController::edge_scroll).
+    Q_INVOKABLE void edgeScroll(qreal x, qreal y);
     // Pro Tools' double-click on a region with the Grabber (the Smart
     // Tool's lower half): the Name dialog for it, as region.rename asks.
     Q_INVOKABLE void doubleClick(qreal x, qreal y);

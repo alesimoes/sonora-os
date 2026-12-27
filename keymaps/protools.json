@@ -208,10 +208,20 @@
       "origin": "sonora",
       "comment": "Ours. One breakpoint at the insertion point holding the fader or pan as it stands, on the Event List's lane."
     },
+    "ctrl+shift+y": {
+      "command": "automation.thin",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+t, which GNOME takes before any application sees it (open a terminal); listed first so the menus show the key that works on a desktop."
+    },
     "ctrl+alt+t": {
       "command": "automation.thin",
       "origin": "sonora",
       "comment": "Ours. Pro Tools has Edit > Thin Data > Automation with no key; this thins the selected lane range."
+    },
+    "ctrl+shift+d": {
+      "command": "automation.dip",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+d, which GNOME takes before any application sees it (show the desktop); listed first so the menus show the key that works on a desktop."
     },
     "ctrl+alt+d": {
       "command": "automation.dip",
@@ -432,20 +442,40 @@
       "origin": "sonora",
       "comment": "Ours: Pro Tools has no default key that moves a time range to the next track. The selected range moves one track down/up at the same time, one undo step (ADR-0368); Alt-drag or the Edit menu copies it."
     },
+    "ctrl+shift+pageup": {
+      "command": "track.move_up",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+shift+up, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
+    },
     "ctrl+alt+shift+up": {
       "command": "track.move_up",
       "origin": "sonora",
       "comment": "Track > Move Up: the selected track one row up. Pro Tools moves tracks by dragging their names and has no key for it."
+    },
+    "ctrl+shift+pagedown": {
+      "command": "track.move_down",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+shift+down, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
     },
     "ctrl+alt+shift+down": {
       "command": "track.move_down",
       "origin": "sonora",
       "comment": "Track > Move Down: the selected track one row down."
     },
+    "ctrl+shift+up": {
+      "command": "clip.gain_up",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+up, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
+    },
     "ctrl+alt+up": {
       "command": "clip.gain_up",
       "origin": "sonora",
       "comment": "Nudge the selected clip's gain up 1 dB (Clip Gain). Pro Tools has no single key for it."
+    },
+    "ctrl+shift+down": {
+      "command": "clip.gain_down",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+down, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
     },
     "ctrl+alt+down": {
       "command": "clip.gain_down",
@@ -522,10 +552,20 @@
       "origin": "sonora",
       "comment": "Ours. Move the insert one slot later in the chain; a neighbour is swapped with it. Neither application has a key for the slot under a cursor; both use the mouse."
     },
+    "ctrl+shift+left": {
+      "command": "slot.previous",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+shift+left, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
+    },
     "ctrl+alt+shift+left": {
       "command": "slot.previous",
       "origin": "sonora",
       "comment": "Ours. Insert cursor to the previous slot (A to J, wrapping) on the selected track. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+shift+right": {
+      "command": "slot.next",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+shift+right, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
     },
     "ctrl+alt+shift+right": {
       "command": "slot.next",
@@ -542,11 +582,23 @@
       "verified": false,
       "comment": "Track Height: the selected tracks one height smaller. Start+Up/Down on Windows (Control+Up/Down on a Mac); not yet checked against the vendor guide."
     },
+    "ctrl+shift+1": {
+      "command": "track.height",
+      "argument": "mini",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+1, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
+    },
     "cmd+1": {
       "command": "track.height",
       "argument": "mini",
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks at mini. The application picks a named height from the track menu only."
+    },
+    "ctrl+shift+2": {
+      "command": "track.height",
+      "argument": "small",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+2, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
     },
     "cmd+2": {
       "command": "track.height",
@@ -554,11 +606,23 @@
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks at small. The application picks a named height from the track menu only."
     },
+    "ctrl+shift+3": {
+      "command": "track.height",
+      "argument": "medium",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+3, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
+    },
     "cmd+3": {
       "command": "track.height",
       "argument": "medium",
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks at medium. The application picks a named height from the track menu only."
+    },
+    "ctrl+shift+4": {
+      "command": "track.height",
+      "argument": "large",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+4, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
     },
     "cmd+4": {
       "command": "track.height",
@@ -566,17 +630,34 @@
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks at large. The application picks a named height from the track menu only."
     },
+    "ctrl+shift+5": {
+      "command": "track.height",
+      "argument": "jumbo",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+5, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
+    },
     "cmd+5": {
       "command": "track.height",
       "argument": "jumbo",
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks at jumbo. The application picks a named height from the track menu only."
     },
+    "ctrl+shift+6": {
+      "command": "track.height",
+      "argument": "extreme",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+6, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
+    },
     "cmd+6": {
       "command": "track.height",
       "argument": "extreme",
       "origin": "sonora",
       "comment": "Ours. Track Height: the selected tracks at extreme. The application picks a named height from the track menu only."
+    },
+    "ctrl+shift+0": {
+      "command": "track.height_fit",
+      "origin": "sonora",
+      "comment": "Ours. The same command as cmd+0, which GNOME takes before any application sees it (open a dock application); listed first so the menus show the key that works on a desktop."
     },
     "cmd+0": {
       "command": "track.height_fit",

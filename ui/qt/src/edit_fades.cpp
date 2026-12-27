@@ -88,7 +88,7 @@ bool EditController::clear_fade_at_selection(bool& done, std::string& why) {
     const TrackEdit* t = track(sel_.track);
     // A fade is on one track; on several, Clear clears the range.
     if (t == nullptr || active(t) == nullptr) return true;
-    if (sel_.region != kNoId || !sel_.has_range() || span() > 1) return true;
+    if (sel_.region != kNoId || !sel_.has_range() || selected_tracks().size() > 1) return true;
     const Playlist& p = *active(t);
     for (const Crossfade& x : p.crossfades) {
         const Region* r = region_on(p, x.right);

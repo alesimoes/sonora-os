@@ -101,10 +101,20 @@
       "origin": "sonora",
       "comment": "Ours. Shows or hides the Edit window's Groups list (Pro Tools keeps it in the left column, opened by a corner arrow); this reaches it at any window width."
     },
+    "ctrl+shift+y": {
+      "command": "automation.thin",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+t, which GNOME takes before any application sees it (open a terminal); listed first so the menus show the key that works on a desktop."
+    },
     "ctrl+alt+t": {
       "command": "automation.thin",
       "origin": "sonora",
       "comment": "Ours. Logic thins by menu (Thin Data); no key is documented. Thins the selected lane range."
+    },
+    "ctrl+shift+d": {
+      "command": "automation.dip",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+d, which GNOME takes before any application sees it (show the desktop); listed first so the menus show the key that works on a desktop."
     },
     "ctrl+alt+d": {
       "command": "automation.dip",
@@ -336,10 +346,20 @@
       "origin": "sonora",
       "comment": "Ours. Move the insert one slot later in the chain; a neighbour is swapped with it. Neither application has a key for the slot under a cursor; both use the mouse."
     },
+    "ctrl+shift+left": {
+      "command": "slot.previous",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+shift+left, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
+    },
     "ctrl+alt+shift+left": {
       "command": "slot.previous",
       "origin": "sonora",
       "comment": "Ours. Insert cursor to the previous slot (A to J, wrapping) on the selected track. Neither application has a key for the slot under a cursor; both use the mouse."
+    },
+    "ctrl+shift+right": {
+      "command": "slot.next",
+      "origin": "sonora",
+      "comment": "Ours. The same command as ctrl+alt+shift+right, which GNOME takes before any application sees it (switch or move between workspaces); listed first so the menus show the key that works on a desktop."
     },
     "ctrl+alt+shift+right": {
       "command": "slot.next",

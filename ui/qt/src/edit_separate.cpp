@@ -29,14 +29,14 @@ bool EditController::separate(std::string& why) {
     }
     // Both ends of a range, on every selected track, are one separation, so
     // one undo step.
-    const int tracks = sel_.region != kNoId ? 1 : span();
+    const std::vector<int> rows =
+        sel_.region != kNoId ? std::vector<int>{sel_.track} : selected_tracks();
     std::vector<Member> members;
-    for (int i = 0; i < tracks; ++i) {
+    for (const int row : rows) {
         for (Frames f : at) {
-            const Region* r = region_at(sel_.track + i, f);
+            const Region* r = region_at(row, f);
             if (r == nullptr || f <= r->position) continue;
-            members.push_back(SplitRegion{track(sel_.track + i)->active_playlist, r->id, f,
-                                          doc_.reserve_id()});
+            members.push_back(SplitRegion{track(row)->active_playlist, r->id, f, doc_.reserve_id()});
         }
     }
     if (members.empty() && sel_.region != kNoId) {
@@ -48,9 +48,9 @@ bool EditController::separate(std::string& why) {
         return false;
     }
     if (members.empty()) {
-        why = tracks == 1 ? "no region to separate at the insertion point on " + t->name
+        why = rows.size() == 1 ? "no region to separate at the insertion point on " + t->name
                           : "no region to separate at the insertion point on any of the " +
-                                std::to_string(tracks) + " selected tracks";
+                                std::to_string(rows.size()) + " selected tracks";
         why += "; click inside a region's upper half to place it";
         return false;
     }
@@ -89,8 +89,7 @@ std::string unhealable(const Playlist& p, const Region& l, const Region& r) {
 }  // namespace
 
 bool EditController::heal_separation(std::string& why) {
-    int first = sel_.track;
-    int tracks = span();
+    std::vector<int> rows = selected_tracks();
     Frames a = sel_.insertion, b = sel_.insertion;
     if (sel_.region != kNoId) {
         const TrackEdit* t = nullptr;
@@ -99,15 +98,14 @@ bool EditController::heal_separation(std::string& why) {
             why = "the selected region is gone; nothing was healed";
             return false;
         }
-        first = track_index(snapshot(), t->id);
-        tracks = 1;
+        rows = {track_index(snapshot(), t->id)};
         a = r->position;
         b = r->end();
     } else if (sel_.has_range()) {
         a = sel_.start;
         b = sel_.end;
     }
-    if (tracks == 0) {
+    if (rows.empty()) {
         why = "select a track first";
         return false;
     }
@@ -115,7 +113,7 @@ bool EditController::heal_separation(std::string& why) {
     // one heal and one undo step; one that cannot be healed refuses them
     // all, so nothing is half done.
     std::vector<Member> members;
-    for (int i = first; i < first + tracks; ++i) {
+    for (const int i : rows) {
         const TrackEdit* t = track(i);
         const Playlist* p = active(t);
         if (p == nullptr) continue;
@@ -255,44 +253,45 @@ bool EditController::clear(std::string& why) {
     }
     Span e;
     if (!edit_range(e, "cleared", why)) return false;
+    const std::vector<int> rows = span_tracks(e);
     std::vector<Member> members;
     std::vector<std::string> midi;
-    for (int i = 0; i < e.count; ++i) {
-        if (active(track(e.first + i)) == nullptr) {
-            midi.push_back(track(e.first + i)->name);
+    for (const int i : rows) {
+        if (active(track(i)) == nullptr) {
+            midi.push_back(track(i)->name);
             continue;
         }
         const std::size_t mark = members.size();
-        clear_range(*active(track(e.first + i)), e.a, e.b, [this]() { return doc_.reserve_id(); },
+        clear_range(*active(track(i)), e.a, e.b, [this]() { return doc_.reserve_id(); },
                     members);
-        if (shuffle) shuffle_shift(*active(track(e.first + i)), e.b, -(e.b - e.a), members);
-        if (members.size() != mark && refuses_frozen(e.first + i, "cleared", why)) return false;
+        if (shuffle) shuffle_shift(*active(track(i)), e.b, -(e.b - e.a), members);
+        if (members.size() != mark && refuses_frozen(i, "cleared", why)) return false;
     }
     // After the regions' members, which reserve ids in order; a lane edit
     // reserves none.
     std::vector<std::string> left_names;
     if (automation_follows_edit_ && !shuffle) {
-        for (int i = 0; i < e.count; ++i) {
-            if (active(track(e.first + i)) == nullptr) continue;   // its clips stay
+        for (const int i : rows) {
+            if (active(track(i)) == nullptr) continue;   // its clips stay
             std::vector<const AutomationLane*> left;
-            for (EditAutomation& f : follow_clear_ops(*track(e.first + i), e.a, e.b, &left)) {
+            for (EditAutomation& f : follow_clear_ops(*track(i), e.a, e.b, &left)) {
                 members.push_back(std::move(f));
             }
-            for (std::string& n : lane_labels(*track(e.first + i), left)) {
+            for (std::string& n : lane_labels(*track(i), left)) {
                 left_names.push_back(std::move(n));
             }
         }
     }
     if (members.empty()) {
-        why = e.count == 1 ? "there is no region in the selection on " + track(e.first)->name
+        why = rows.size() == 1 ? "there is no region in the selection on " + track(e.first)->name
                            : "there is no region in the selection on any of its " +
-                                 std::to_string(e.count) + " tracks";
+                                 std::to_string(rows.size()) + " tracks";
         why += "; nothing was cleared";
         return false;
     }
     if (!submit_compound(std::move(members), "Clear", "cleared", why)) return false;
     if (shuffle) {
-        note_shuffle_automation("Clear", e.first, e.count);
+        note_shuffle_automation("Clear", rows);
     } else {
         note_left_behind("Clear", left_names);
     }
@@ -323,12 +322,13 @@ bool EditController::shift_time(bool insert, std::string& why) {
     std::vector<std::string> left_names;
     const auto next = [this]() { return doc_.reserve_id(); };
     std::vector<std::string> midi;
-    for (int i = 0; i < e.count; ++i) {
-        if (active(track(e.first + i)) == nullptr) {
-            midi.push_back(track(e.first + i)->name);
+    const std::vector<int> rows = span_tracks(e);
+    for (const int i : rows) {
+        if (active(track(i)) == nullptr) {
+            midi.push_back(track(i)->name);
             continue;
         }
-        const Playlist& p = *active(track(e.first + i));
+        const Playlist& p = *active(track(i));
         if (insert) {
             shuffle_open(p, e.a, length, next, members);
         } else {
@@ -336,13 +336,13 @@ bool EditController::shift_time(bool insert, std::string& why) {
             shuffle_shift(p, e.b, delta, members);
         }
     }
-    for (int i = 0; i < e.count; ++i) {
-        if (active(track(e.first + i)) == nullptr) continue;
+    for (const int i : rows) {
+        if (active(track(i)) == nullptr) continue;
         std::vector<const AutomationLane*> left;
-        for (EditAutomation& f : follow_time_ops(*track(e.first + i), e.a, delta, &left)) {
+        for (EditAutomation& f : follow_time_ops(*track(i), e.a, delta, &left)) {
             members.push_back(std::move(f));
         }
-        for (std::string& n : lane_labels(*track(e.first + i), left)) {
+        for (std::string& n : lane_labels(*track(i), left)) {
             left_names.push_back(std::move(n));
         }
     }
@@ -356,7 +356,7 @@ bool EditController::shift_time(bool insert, std::string& why) {
         return false;
     }
     if (!submit_compound(std::move(members), gesture, done, why)) return false;
-    select_span(e.first, e.count, e.a, insert ? e.b : e.a);
+    reselect(e, e.a, insert ? e.b : e.a);
     note_left_behind(gesture, left_names);
     append_midi_note(follow_notice_, midi, gesture);
     return true;

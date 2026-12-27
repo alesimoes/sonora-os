@@ -102,7 +102,8 @@ void SessionModel::installEditStateCommands(CommandRegistry& local, const Instal
     simple("tool.grab", tool(Tool::Grab));
     simple("tool.pencil", tool(Tool::Pencil));
     simple("tool.zoom", tool(Tool::Zoomer));
-    simple("tool.scrub", tool(Tool::Scrubber));
+    // tool.scrub is not installed: without audio under the pointer the tool
+    // would only move the cursor, so its key says it is not in this build.
     simple("tool.next", [this](const CommandContext&, Why&) {
         ctl_.next_tool();
         return true;

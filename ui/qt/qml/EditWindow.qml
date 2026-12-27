@@ -54,6 +54,8 @@ Item {
     // A group chip in a track header: select its members, or open its menu.
     signal groupClicked(int group)
     signal groupMenuRequested(int group, Item at)
+    // A row of the clip's right-click menu: run as the Edit menu's is.
+    signal clipCommandChosen(string command)
 
     // A track's top in the track area, before the scroll: its lanes, when
     // disclosed, make the rows below it start lower.
@@ -334,21 +336,44 @@ Item {
                     edit.session.setPointerModifiers(ctrl, alt, shift)
                 }
             }
+            // The Zoomer's box: time only, so the full height of the lanes.
+            Rectangle {
+                objectName: "zoomBox"
+                z: 1
+                readonly property real from: Math.max(0, Math.min(lanes.pressX, lanes.mouseX))
+                readonly property real to: Math.min(parent.width, Math.max(lanes.pressX, lanes.mouseX))
+                visible: lanes.zooming && to - from >= 4
+                x: from; width: to - from; height: parent.height
+                color: Theme.selectionFill
+                border { width: 1; color: Theme.accent }
+            }
+            // A drag held past the edge keeps scrolling, the pointer still.
+            Timer {
+                interval: 16; repeat: true
+                running: lanes.pressed && lanes.pressedButtons === Qt.LeftButton
+                onTriggered: edit.session.edgeScroll(lanes.mouseX, lanes.mouseY)
+            }
             MouseArea {
+                id: lanes
+                property real pressX: 0
+                readonly property bool zooming: pressed && pressedButtons === Qt.LeftButton &&
+                                                edit.session.tool === "Zoomer"
                 anchors.fill: parent
                 acceptedButtons: Qt.LeftButton | Qt.RightButton
                 // The Pencil at sample zoom draws samples: a precise cross,
                 // where the overview's arrow would hide the point it writes.
-                cursorShape: edit.session.tool === "Pencil" && edit.session.sampleView
+                cursorShape: edit.session.tool === "Zoomer" ||
+                             (edit.session.tool === "Pencil" && edit.session.sampleView)
                              ? Qt.CrossCursor : Qt.ArrowCursor
                 onPressed: (m) => {
+                    pressX = m.x
                     if (m.button === Qt.RightButton) {
                         // Over an automation lane, its scale menu (ADR-0364).
                         const at = edit.session.laneAt(m.x, m.y)
                         if (at.length === 2) {
                             const p = edit.mapFromItem(parent, m.x, m.y)
                             laneScaleMenu.openAt(at[0], at[1], p.x, p.y)
-                        } else if (edit.pitchPanel !== null) {
+                        } else {
                             // Over an audio region, its menu.
                             const r = edit.session.pickRegionAt(m.x, m.y)
                             const p = edit.mapFromItem(parent, m.x, m.y)
@@ -377,7 +402,10 @@ Item {
                                                      (m.modifiers & Qt.ShiftModifier) !== 0)
                     edit.session.release(m.x, m.y)
                 }
-                onDoubleClicked: (m) => edit.session.doubleClick(m.x, m.y)
+                onDoubleClicked: (m) => {
+                    pressX = m.x
+                    edit.session.doubleClick(m.x, m.y)
+                }
                 onWheel: (w) => {
                     // Alt zooms and Shift moves the window of the lane under the pointer.
                     // Ctrl keeps its meaning (zoom time), over a lane too.
@@ -490,12 +518,14 @@ Item {
         views: edit.trackViewModel
     }
 
-    PitchContextMenu {
+    ClipContextMenu {
         id: pitchMenu
         anchors.fill: parent
         z: 12
         shell: edit.shell
+        session: edit.session
         pitchPanel: edit.pitchPanel
+        onCommandChosen: (command) => edit.clipCommandChosen(command)
         onMixRequested: edit.session.setWindow("mix")
     }
 

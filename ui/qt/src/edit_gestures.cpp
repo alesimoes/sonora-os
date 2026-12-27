@@ -125,6 +125,9 @@ bool EditController::press(double x, double y, std::string& why) {
         press_range_move(before, h, drag_.press_frame)) {
         return true;
     }
+    if (kind == Drag::Kind::Range && drag_shift_ && !keep_picks_ && press_extend(before, h, x)) {
+        return true;
+    }
     if (kind == Drag::Kind::Range) {
         set_insertion(drag_.press_frame);
         drag_.press_frame = sel_.insertion;

@@ -166,6 +166,18 @@ int region_menu() {
     CHECK(shown(w.root(), "pitchMenu") && !c->panel()->isVisible());
     w.key(Qt::Key_Escape);
     CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "pitchMenu"); }));
+
+    // The clip commands come first, and one acts on the clip under the pointer.
+    const auto clips = [&w] {
+        return active_playlist(w.doc.snapshot().edit->tracks[0].get())->regions.size();
+    };
+    const std::size_t before = clips();
+    QTest::mouseClick(&w.view, Qt::RightButton, Qt::NoModifier, over_region(w, 0));
+    CHECK(QTest::qWaitFor([&] { return shown(w.root(), "clipMenuSeparate"); }));
+    CHECK(shown(w.root(), "clipMenuGain") && shown(w.root(), "clipMenuLoop"));
+    CHECK(click(w, "clipMenuClear"));
+    CHECK(QTest::qWaitFor([&] { return !shown(w.root(), "pitchMenu"); }));
+    CHECK(clips() + 1 == before);
     return 0;
 }
 

@@ -31,6 +31,23 @@ with Ctrl+Alt+1. Without it they do nothing and the status line says so.
   a crossfade the alignment (Pre, Centre, Post). Remove takes the fade away.
 - D and G need the insertion point inside a region.
 
+## Selecting and reaching
+
+- **Several tracks**: Ctrl-click track names to pick tracks that are not next
+  to each other. The range lights on each of them, and Clear, Duplicate,
+  Repeat, Separate, Heal, Insert Time, Delete Time and Strip Silence act on
+  all of them as one undo step.
+- **Several clips**: Clip Gain changes every picked clip.
+- **Shift-click** with the Selector, or on the upper half of a clip or an empty
+  lane with the Smart Tool, extends the selection to that point and track.
+- **Drag past the edge** of the timeline and hold: it scrolls, faster the
+  further out.
+- **Zoomer** (F5): drag across a stretch of time to fill the window with it,
+  click to zoom in, Alt-click to zoom out.
+- **Right-click a clip** for its menu: clipboard, Separate, Fades, Clip Gain,
+  Group, Loop, Consolidate, Rename, Colour and Pitch.
+- The Scrubber is not in this build; F9 says so.
+
 ## Groups: Ctrl+Shift
 
 Hold **Ctrl+Shift** while you change a control on a grouped track and only
