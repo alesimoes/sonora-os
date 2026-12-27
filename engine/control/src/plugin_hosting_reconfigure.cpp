@@ -10,6 +10,7 @@
 #include <algorithm>
 #include <utility>
 
+#include "sonora/platform/process.h"
 #include "sonora/plugin_client/host_supervisor.h"
 
 namespace sonora {
