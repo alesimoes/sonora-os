@@ -1,0 +1,16 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "channel",
+  "presets": [
+    {"name": "Kick Punch", "group": "Drums",
+     "params": {"hpf_freq": 30, "lf_gain": 4, "lf_freq": 60, "lf_bell": 1, "lmf_gain": -5, "lmf_freq": 350, "lmf_q": 1.6, "hmf_gain": 3, "hmf_freq": 3500, "gate_in": 1, "gate_threshold": -32, "gate_range": 16, "gate_release": 0.2, "comp_in": 1, "comp_threshold": -18, "comp_ratio": 4}},
+    {"name": "Snare Snap", "group": "Drums",
+     "params": {"hpf_freq": 80, "lmf_gain": 3, "lmf_freq": 220, "hmf_gain": 3, "hmf_freq": 4500, "hf_gain": 3, "gate_in": 1, "gate_threshold": -34, "gate_range": 14, "gate_release": 0.25, "comp_in": 1, "comp_threshold": -18, "comp_ratio": 4}},
+    {"name": "Bass Hold", "group": "Bass",
+     "params": {"hpf_freq": 32, "lf_gain": 3, "lf_freq": 90, "lmf_gain": -3, "lmf_freq": 300, "hmf_gain": 2, "hmf_freq": 1200, "comp_in": 1, "comp_threshold": -22, "comp_ratio": 4, "comp_release": 0.3, "comp_makeup": 4}},
+    {"name": "Vocal Lead", "group": "Vocals",
+     "params": {"hpf_freq": 90, "lmf_gain": -3, "lmf_freq": 320, "hmf_gain": 2, "hmf_freq": 3000, "hf_gain": 3, "hf_freq": 10000, "comp_in": 1, "comp_threshold": -22, "comp_ratio": 3, "comp_fast": 1, "comp_makeup": 4}},
+    {"name": "Guitar Body", "group": "Guitars",
+     "params": {"hpf_freq": 90, "lpf_freq": 10000, "lmf_gain": -3, "lmf_freq": 400, "hmf_gain": 2, "hmf_freq": 2200, "comp_in": 1, "comp_threshold": -18, "comp_ratio": 2}}
+  ]
+}

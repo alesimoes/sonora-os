@@ -101,7 +101,7 @@ int width_rule() {
 // (compressor/limiter chains); the Tuner is an analyser.
 const std::map<std::string, std::string>& expected() {
     static const std::map<std::string, std::string> m = {
-        {"chorus", "Modulation"}, {"compressor", "Dynamics"}, {"deesser", "Dynamics"}, {"dehum", "Utility/Analysis"},
+        {"channel", "EQ"}, {"chorus", "Modulation"}, {"compressor", "Dynamics"}, {"deesser", "Dynamics"}, {"dehum", "Utility/Analysis"},
         {"delay", "Delay"}, {"eq", "EQ"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
         {"bass_mono", "Modulation"}, {"stereo_lock", "Modulation"}, {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"}, {"mastering2", "Dynamics"},
         {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"},

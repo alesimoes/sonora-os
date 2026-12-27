@@ -32,6 +32,7 @@
 #include "sonora/measure/measure.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
+#include "sonora/native/channel.h"
 #include "sonora/native/chorus.h"
 #include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
@@ -91,6 +92,7 @@ struct Entry {
 std::vector<Entry> zero_latency_processors() {
     return {
         {"bass_mono", [] { return make_bass_mono(); }},
+        {"channel", [] { return make_channel(); }},
         {"chorus", [] { return make_chorus(); }},
         {"clip", [] { return make_clip(); }},
         {"compressor", [] { return make_compressor(); }},
