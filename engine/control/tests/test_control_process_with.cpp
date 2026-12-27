@@ -296,6 +296,24 @@ int with_host(const Args& a) {
     const float peak = peak_of(printed);
     std::printf("  peak %.4f (the take is %.2f)\n", static_cast<double>(peak), static_cast<double>(kLevel));
     check(std::fabs(peak - kLevel) < 0.01f, "the print went through the 0 dB eg-amp alone, not the -90 dB one");
+
+    // Commit prints what is left of the chain offline, in hosts of its own
+    // (ADR-0051, amendment 1), whether the live chain has come back or not.
+    rig.inbox().events.clear();
+    end = api::EngineEvent{};
+    api::RenderOptions whole;
+    whole.track = kTrack;
+    r = rig.run("track.commit", api::format_render_argument(whole));
+    if (r.result != DispatchResult::Ok) std::printf("  refused: %s\n", r.message.c_str());
+    check(r.result == DispatchResult::Ok, "track.commit starts");
+    check(rig.until(ended, 60000), "the commit ended");
+    if (end.flags != static_cast<uint32_t>(api::RenderState::Done)) std::printf("  ended: %s\n", end.text.c_str());
+    check(end.flags == static_cast<uint32_t>(api::RenderState::Done) && end.insert == kTrack, "  Done, for A");
+    bool committed = false;
+    for (const auto& f : std::filesystem::directory_iterator(rig.dir() + "/Audio Files")) {
+        committed = committed || f.path().filename() == "A_cmt_01.wav";
+    }
+    check(committed, "the commit's file is in Audio Files");
     return failures ? 1 : 0;
 }
 

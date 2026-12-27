@@ -75,7 +75,8 @@ operator had to make the track stereo, doubling the recording, to use one.
 - Render in place (Freeze, Commit, Process) of a widened mono track is
   refused with a held reason: the print would keep one side and the model
   has no operation that makes a track stereo yet. Bounce and stem export
-  are not affected. Printing in stereo is a follow-up.
+  are not affected. Since ADR-0051 amendment 1 a Commit prints in stereo to
+  a new stereo track; Freeze and Process are still refused.
 - Live hosting has no side-chain key spec yet (only the offline render
   sets `key_channels`); the key width rule applies to it when it gets one.
 - The live hosting and the offline render share one width walk

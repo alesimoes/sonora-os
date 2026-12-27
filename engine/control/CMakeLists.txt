@@ -132,6 +132,8 @@ add_library(sonora_control STATIC
   src/stems_job.cpp
   src/stems_commands.cpp
   src/render_in_place.cpp
+  src/render_in_place_document.cpp
+  src/render_in_place_offline.cpp
   src/render_solo.cpp
   src/consolidate_job.cpp
   src/consolidate_batch.cpp
@@ -391,6 +393,13 @@ if(UNIX)
   add_executable(test_bounce_offline_inserts tests/test_bounce_offline_inserts.cpp)
   target_link_libraries(test_bounce_offline_inserts PRIVATE sonora_control Threads::Threads)
   add_test(NAME bounce_offline_inserts COMMAND test_bounce_offline_inserts)
+
+  # Freeze and Commit rendered offline (ADR-0051, amendment 1), on the same
+  # fake hosts: a chain slower than real time still prints whole, a widened
+  # mono track commits to a stereo one, a cancel or a hang leaves no file.
+  add_executable(test_render_in_place_offline tests/test_render_in_place_offline.cpp)
+  target_link_libraries(test_render_in_place_offline PRIVATE sonora_control Threads::Threads)
+  add_test(NAME render_in_place_offline COMMAND test_render_in_place_offline)
 
   # Opus and Ogg bounces (ADR-0182): an Ogg stream from the render, or, in a
   # build without the codec, a refusal that names it and writes nothing.

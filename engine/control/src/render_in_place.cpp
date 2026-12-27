@@ -9,6 +9,7 @@
 #include <filesystem>
 #include <thread>
 
+#include "render_in_place_run.h"
 #include "sonora/api/render.h"
 #include "sonora/model/operations.h"
 #include "sonora/playback_controller.h"
@@ -16,7 +17,6 @@
 #include "sonora/session.h"
 #include "sonora/session_files/session_folder.h"
 #include "sonora/track_tap.h"
-#include "sonora/wav_reader.h"
 #include "sonora/wav_writer.h"
 
 namespace sonora {
@@ -26,16 +26,6 @@ namespace {
 // Frames the roll runs past the last one the file needs, for a chain whose
 // latency is not known until it has played: 1.4 s at 48 kHz.
 constexpr uint64_t kRollSlack = 65536;
-
-const model::TrackEdit* track_of(const model::Snapshot& s, model::Id id, std::size_t* index) {
-    for (std::size_t i = 0; i < s.edit->tracks.size(); ++i) {
-        if (s.edit->tracks[i]->id == id) {
-            if (index != nullptr) *index = i;
-            return s.edit->tracks[i].get();
-        }
-    }
-    return nullptr;
-}
 
 std::string file_safe(std::string name) {
     for (char& c : name) {
@@ -85,31 +75,6 @@ std::string label_of(model::RenderKind k, const std::string& track) {
     return track + ": selection processed";
 }
 
-const char* undo_label(model::RenderKind k) {
-    switch (k) {
-        case model::RenderKind::Freeze: return "Freeze Track";
-        case model::RenderKind::Commit: return "Commit Track";
-        case model::RenderKind::Process: break;
-    }
-    return "Process Selection";
-}
-
-// What the render must find unchanged: the playlist the track plays and the
-// inserts it runs.
-bool same_basis(const model::TrackEdit& a, const model::TrackEdit& b) {
-    if (&a == &b) return true;
-    if (a.active_playlist != b.active_playlist || model::active_inserts(a) != model::active_inserts(b)) {
-        return false;
-    }
-    for (const auto& p : a.playlists) {
-        if (p->id != a.active_playlist) continue;
-        for (const auto& q : b.playlists) {
-            if (q->id == p->id) return q == p || *q == *p;
-        }
-    }
-    return false;
-}
-
 }  // namespace
 
 std::vector<std::pair<model::Id, bool>> insert_bypass(const model::Snapshot& snapshot,
@@ -137,7 +102,7 @@ bool plan_render(const model::Snapshot& snapshot, model::RenderKind kind, const 
         }
         if (!model::render_insert_valid(snapshot, ask.track, ask.only_insert, error)) return false;
     }
-    const model::TrackEdit* t = track_of(snapshot, ask.track, nullptr);
+    const model::TrackEdit* t = render_track_of(snapshot, ask.track, nullptr);
     RenderRequest r;
     r.kind = kind;
     r.track = ask.track;
@@ -167,18 +132,46 @@ RenderAsk RenderAsk::from_options(const api::RenderOptions& o, uint32_t sample_r
 
 // --- the roll ---------------------------------------------------------------
 
-struct RenderInPlace::Run {
-    WavWriter writer;
-    std::string path;
-    std::string file;
-    uint16_t channels = 1;
-    uint64_t length = 0;          // frames the file keeps
-    uint64_t lead = 0;            // frames rolled before the range starts
-    RenderResult result;
-    std::string error;
-    bool cancelled = false;
-    uint64_t playback_misses_before = 0;
-};
+bool RenderInPlace::Run::open(const std::string& session_dir, const RenderRequest& request,
+                              const std::string& track_name, uint32_t rate, std::string& error) {
+    const std::string dir = session_dir + "/" + session_files::kAudioDir;
+    std::error_code ec;
+    std::filesystem::create_directories(dir, ec);
+    if (!std::filesystem::is_directory(dir, ec)) {
+        error = "cannot create " + dir + ": " + std::strerror(errno);
+        return false;
+    }
+    writer.set_description(label_of(request.kind, track_name));
+    // open() refuses an existing name with EEXIST and leaves it untouched.
+    bool opened = false;
+    for (int n = 1; n <= 9999 && !opened; ++n) {
+        char digits[16];
+        std::snprintf(digits, sizeof digits, "%02d", n);
+        file = file_safe(track_name) + "_" + tag_of(request.kind) + "_" + digits + ".wav";
+        opened = writer.open(dir + "/" + file, rate, channels, WavWriter::Format::Float32,
+                             static_cast<uint64_t>(request.start));
+        if (!opened && errno != EEXIST) {
+            error = "cannot create " + file + ": " + std::strerror(errno);
+            return false;
+        }
+    }
+    if (!opened) {
+        error = "no free file name for " + track_name;
+        return false;
+    }
+    path = dir + "/" + file;
+    result.relative_path = std::string(session_files::kAudioDir) + "/" + file;
+    result.start = request.start;
+    result.label = label_of(request.kind, track_name);
+    return true;
+}
+
+void RenderInPlace::Run::discard() {
+    writer.close();
+    if (!path.empty()) std::remove(path.c_str());
+    path.clear();
+    result.relative_path.clear();
+}
 
 RenderInPlace::RenderInPlace(Session& session, PlaybackController& playback)
     : session_(session), playback_(playback) {}
@@ -187,11 +180,8 @@ RenderInPlace::~RenderInPlace() {
     if (worker_.joinable()) {
         cancel_.store(true);
         worker_.join();
-        release_tap();
-        if (run_) {
-            run_->writer.close();
-            std::remove(run_->path.c_str());
-        }
+        if (tap_) release_tap();
+        if (run_) run_->discard();
     }
     lift_solo();
 }
@@ -207,12 +197,13 @@ bool RenderInPlace::start(const model::Snapshot& snapshot, const std::string& se
         error = "stop recording before rendering a track";
         return false;
     }
+    if (offline_ != nullptr) return start_offline(snapshot, session_dir, request, error);
     if (session_.transport().state() != TransportState::Stopped) {
         error = "stop the transport before rendering a track";
         return false;
     }
     std::size_t index = 0;
-    const model::TrackEdit* track = track_of(snapshot, request.track, &index);
+    const model::TrackEdit* track = render_track_of(snapshot, request.track, &index);
     if (track == nullptr || track->kind != model::TrackKind::Audio) {
         error = "no such audio track; nothing was rendered";
         return false;
@@ -255,38 +246,9 @@ bool RenderInPlace::start(const model::Snapshot& snapshot, const std::string& se
     const uint64_t from = start > preroll ? start - preroll : 0;
     run->lead = start - from;
 
-    const std::string dir = session_dir + "/" + session_files::kAudioDir;
-    std::error_code ec;
-    std::filesystem::create_directories(dir, ec);
-    if (!std::filesystem::is_directory(dir, ec)) {
-        error = "cannot create " + dir + ": " + std::strerror(errno);
-        return false;
-    }
-    run->writer.set_description(label_of(request.kind, track->name));
-    // open() refuses an existing name with EEXIST and leaves it untouched.
-    bool opened = false;
-    for (int n = 1; n <= 9999 && !opened; ++n) {
-        char digits[16];
-        std::snprintf(digits, sizeof digits, "%02d", n);
-        run->file = file_safe(track->name) + "_" + tag_of(request.kind) + "_" + digits + ".wav";
-        opened = run->writer.open(dir + "/" + run->file, rate, run->channels,
-                                  WavWriter::Format::Float32, start);
-        if (!opened && errno != EEXIST) {
-            error = "cannot create " + run->file + ": " + std::strerror(errno);
-            return false;
-        }
-    }
-    if (!opened) {
-        error = "no free file name for " + track->name;
-        return false;
-    }
-    run->path = dir + "/" + run->file;
-    run->result.relative_path = std::string(session_files::kAudioDir) + "/" + run->file;
-    run->result.start = request.start;
-    run->result.label = label_of(request.kind, track->name);
+    if (!run->open(session_dir, request, track->name, rate, error)) return false;
     const auto discard = [&](const std::string& why) {
-        run->writer.close();
-        std::remove(run->path.c_str());
+        run->discard();
         error = why;
         return false;
     };
@@ -338,8 +300,7 @@ void RenderInPlace::work() {
     };
     const auto fail = [&](const std::string& why) {
         r.error = why;
-        r.writer.close();
-        std::remove(r.path.c_str());
+        r.discard();
         finished_.store(true, std::memory_order_release);
     };
     while (kept < r.length) {
@@ -436,85 +397,12 @@ void RenderInPlace::cancel() { cancel_.store(true); }
 bool RenderInPlace::poll(RenderResult& out, std::string& error, bool& cancelled) {
     if (!worker_.joinable() || !finished_.load(std::memory_order_acquire)) return false;
     worker_.join();
-    release_tap();
+    if (tap_) release_tap();
     lift_solo();
     out = run_->result;
     error = run_->error;
     cancelled = run_->cancelled;
     run_.reset();
-    return true;
-}
-
-// --- the document -----------------------------------------------------------
-
-bool place_render(model::Document& document, const std::string& session_dir,
-                  const RenderRequest& request, const RenderBasis& basis,
-                  const RenderResult& rendered, std::vector<model::ReplicationUpdate>& updates,
-                  std::string& error) {
-    const std::string full = session_dir + "/" + rendered.relative_path;
-    const auto refuse = [&](const std::string& why) {
-        std::remove(full.c_str());
-        error = why;
-        return false;
-    };
-    const model::Snapshot now = document.current();
-    const model::TrackEdit* track = track_of(now, request.track, nullptr);
-    if (track == nullptr) return refuse("the track is gone; nothing was changed");
-    if (!basis.track || !same_basis(*basis.track, *track) ||
-        basis.bypass != insert_bypass(now, *track)) {
-        return refuse(track->name +
-                      " was edited while it rendered, so the print no longer matches it; "
-                      "nothing was changed");
-    }
-
-    // The numbers come from the file, as for every source.
-    WavReader file;
-    std::string why;
-    if (!file.open(full, why)) return refuse(rendered.relative_path + ": " + why);
-    model::AddSource add;
-    add.source.id = now.next_id;
-    add.source.path = rendered.relative_path;
-    add.source.channels = file.channels();
-    add.source.length = file.frames();
-    add.source.format = model::AudioFormat::Float32;
-    add.source.time_reference = static_cast<int64_t>(file.time_reference());
-    add.source.kind = model::SourceKind::Imported;
-    file.close();
-
-    model::Snapshot with;
-    if (!model::apply(now, add, with, why)) return refuse(why);
-    model::Id id = with.next_id;
-    model::RenderPlacement p;
-    p.track = request.track;
-    p.kind = request.kind;
-    p.start = rendered.start;
-    p.source = add.source.id;
-    p.only_insert = request.only_insert;
-    p.name = request.name;
-    std::vector<model::Member> members;
-    if (!model::render_members(with, p, [&id] { return id++; }, members, why)) {
-        return refuse("the session refused the print: " + why);
-    }
-    model::Compound c;
-    c.label = undo_label(request.kind);
-    c.ops.push_back(add);
-    for (model::Member& m : members) c.ops.push_back(std::move(m));
-    model::ReplicationUpdate u;
-    if (!document.apply(c, u, why)) return refuse("the session refused the print: " + why);
-    updates.push_back(std::move(u));
-    return true;
-}
-
-bool unfreeze_track(model::Document& document, model::Id track,
-                    std::vector<model::ReplicationUpdate>& updates, std::string& error) {
-    std::vector<model::Member> members;
-    if (!model::unfreeze_members(document.current(), track, members, error)) return false;
-    model::Compound c;
-    c.label = "Unfreeze Track";
-    c.ops = std::move(members);
-    model::ReplicationUpdate u;
-    if (!document.apply(c, u, error)) return false;
-    updates.push_back(std::move(u));
     return true;
 }
 

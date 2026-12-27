@@ -298,6 +298,7 @@ void EngineControlServer::finish_flush(uint64_t id, bool written, const std::str
     flushes_.erase(it);
     std::vector<std::string> failed = f.flush.failed;
     if (f.generation != session_generation_) {
+        if (f.for_render) return;   // the open has ended the render already
         reply(f.to, f.seq, DispatchResult::Failed,
               "a session was opened while the plug-ins' states were being saved; nothing was recorded");
         return;
@@ -322,6 +323,10 @@ void EngineControlServer::finish_flush(uint64_t id, bool written, const std::str
     }
     std::string message;
     for (const std::string& line : failed) message += (message.empty() ? "" : "; ") + line;
+    if (f.for_render) {
+        render_states_saved(message);
+        return;
+    }
     if (f.file_insert != 0) {
         // plugin.file.set: the plug-in holds the file either way; what failed
         // is its copy into the session, which the next save tries again.

@@ -104,6 +104,7 @@ void EngineControlServer::after_deactivate() {
     file_sets_.clear();
     // Its worker reads the hosts that go next.
     render_.reset();
+    render_waiting_.reset();
     release_editors("the plug-in hosts were stopped with the audio device");
     hosting_.reset();
     // The next activation builds hosting again, for its own period.

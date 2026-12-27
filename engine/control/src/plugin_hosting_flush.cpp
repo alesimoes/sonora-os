@@ -37,7 +37,8 @@ namespace sonora {
 
 // ---- FlushPluginState (§8)
 
-uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& doc, bool no_copy) {
+uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& doc, bool no_copy,
+                                       model::Id only_track) {
     const uint64_t id = next_flush_++;
     Flush& f = flushes_[id];
     f.id = id;
@@ -46,6 +47,7 @@ uint64_t PluginHosting::request_states(model::Id only, const model::Snapshot& do
     f.save_dir = session_dir();
     for (auto& [track, cp] : chains_) {
         Chain& c = *cp;
+        if (only_track != 0 && c.track != only_track) continue;
         const model::TrackEdit* t = nullptr;
         for (const auto& tp : strips(doc))
             if (tp->id == c.track) t = tp.get();

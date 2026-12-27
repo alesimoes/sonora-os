@@ -67,6 +67,7 @@
 #include <map>
 #include <memory>
 #include <mutex>
+#include <optional>
 #include <set>
 #include <string>
 #include <thread>
@@ -572,6 +573,9 @@ private:
         // Saved for a plugin.file.set (ADR-0345): its Ok carries the
         // insert's insert.info, not an empty message.
         model::Id file_insert = 0;
+        // Saved for render_waiting_ (ADR-0051, amendment 1), which goes on
+        // when it ends; no client is answered.
+        bool for_render = false;
     };
     // By the server's own id, the saver job's: hosting_'s ids start again
     // with each activation.
@@ -788,15 +792,32 @@ private:
     StemsJob stems_job_;
     BounceExportGate bounce_gate_{bounce_job_};
     // Render in place (ADR-0051): Freeze, Commit and Process Selection print
-    // a track through its live chain in real time (RenderInPlace) and this
-    // thread puts the file in the document. The standing Render event and
-    // the last progress said.
+    // a track through its chain, offline in hosts of the render's own or, when
+    // the chain cannot, on the live one (RenderInPlace), and this thread puts
+    // the file in the document. The standing Render event and the last
+    // progress said.
     std::unique_ptr<RenderInPlace> render_;
+    // An offline render asked for while its live chain runs: the plug-ins'
+    // states of now are saved into the document first, since the render's own
+    // hosts read them from there.
+    struct WaitingRender {
+        model::RenderKind kind = model::RenderKind::Freeze;
+        std::string argument;
+        model::Id track = 0;
+    };
+    std::optional<WaitingRender> render_waiting_;
     std::string render_event_;
     uint32_t render_said_ = 0;
     void announce_render(api::RenderState state, uint32_t permille, model::Id track,
                          const std::string& text);
     bool start_render(model::RenderKind kind, const std::string& argument, std::string& why);
+    bool read_render(model::RenderKind kind, const std::string& argument, RenderRequest& out,
+                     std::string& why) const;
+    bool start_live_render(const RenderRequest& request, std::string& why);
+    bool start_offline_render(const RenderRequest& request,
+                              std::shared_ptr<const OfflineInsertsEnv> env, std::string& why);
+    // The waiting render's states are saved (`why` empty) or could not be.
+    void render_states_saved(const std::string& why);
     void follow_render();
     // Elastic audio (ADR-0136): a worker stretches a region into a new file,
     // this thread places it, on the same Render event. Null when the build

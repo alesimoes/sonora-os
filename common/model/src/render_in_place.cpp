@@ -4,6 +4,8 @@
 #include <algorithm>
 #include <utility>
 
+#include "stereo_combine_detail.h"
+
 namespace sonora::model {
 
 namespace {
@@ -234,6 +236,86 @@ bool render_members(const Snapshot& s, const RenderPlacement& pl,
         mix.filters = TrackFilters{};
         out.push_back(SetMix{std::move(mix)});
     }
+    return true;
+}
+
+bool stereo_commit_members(const Snapshot& s, const RenderPlacement& pl, Id first_id,
+                           std::vector<Member>& out, std::string& why) {
+    namespace sd = stereo_detail;
+    out.clear();
+    why.clear();
+    const TrackEdit* t = find_track(s, pl.track);
+    if (t == nullptr || t->kind != TrackKind::Audio || t->channels != 1 ||
+        pl.kind != RenderKind::Commit) {
+        why = "only the commit of a mono audio track makes a stereo track; nothing was rendered";
+        return false;
+    }
+    if (frozen_playlist(*t) != nullptr) {
+        why = t->name + " is frozen already; unfreeze it first";
+        return false;
+    }
+    const Source* src = s.sources->find(pl.source);
+    if (src == nullptr || src->channels != 2 || src->length <= 0) {
+        why = "the rendered file is not a stereo file of the session; nothing was rendered";
+        return false;
+    }
+    const std::vector<Id> inserts = active_inserts(*t);
+    if (inserts.empty()) {
+        why = t->name + " has no active plug-in insert; nothing was rendered";
+        return false;
+    }
+
+    Compound c;
+    sd::IdCounter ids{first_id};
+    AddPlaylist empty;
+    empty.track = t->id;
+    empty.playlist = ids.take();
+    empty.name = unique_playlist_name(s, t->name + " (committed)");
+    const Id silent = empty.playlist;
+    c.ops.emplace_back(std::move(empty));
+    c.ops.emplace_back(SetActivePlaylist{t->id, silent});
+    for (const Id i : inserts) c.ops.emplace_back(SetInsertActive{i, false});
+
+    const TrackMix* found = s.mix.find(t->id);
+    TrackMix mix = found != nullptr ? *found : TrackMix{};
+    const std::uint16_t in = mix.input.empty() ? std::uint16_t{0} : mix.input.front();
+    mix.input = {in, static_cast<std::uint16_t>(in + 1)};
+    mix.input_stage = InputStage{};
+    mix.filters = TrackFilters{};
+    const std::string name = t->name + " Committed";
+    sd::Order order{track_order(*s.edit)};
+    Id track = 0, playlist = 0;
+    sd::add_track(c, ids, order, order.index_of(t->id) + 1, name, 2, unique_playlist_name(s, name),
+                  mix, t->colour, track, playlist);
+
+    Region r;
+    r.id = ids.take();
+    r.name = pl.name;
+    r.position = pl.start;
+    r.length = src->length;
+    r.source_offset = 0;
+    for (std::uint16_t ch = 0; ch < 2; ++ch) r.channels.push_back({pl.source, ch});
+    c.ops.emplace_back(PlaceRegion{playlist, std::move(r), 0});
+
+    // The strip without its inserts: they are in the print, and so are their
+    // lanes. The widened track was panned as a stereo one, so its pan lane
+    // means the same on the new track; copy_strip() leaves pan lanes out.
+    TrackEdit strip = *t;
+    strip.inserts.clear();
+    std::vector<std::string> dropped;
+    sd::copy_strip(c, ids, s, strip, track, dropped);
+    for (const auto& lane : t->automation) {
+        if (lane->param != AutomationParam::Pan) continue;
+        EditAutomation pan;
+        pan.track = track;
+        pan.param = AutomationParam::Pan;
+        pan.from = 0;
+        pan.to = kMaxInteger;
+        pan.points = lane->points;
+        c.ops.emplace_back(std::move(pan));
+    }
+    sd::carry_memberships(c, *s.edit, t->id, {t->id, track}, 0, dropped);
+    out = std::move(c.ops);
     return true;
 }
 

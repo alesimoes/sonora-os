@@ -136,6 +136,13 @@ int track_menu_over_the_fake_engine() {
     CHECK(status->isVisible());
     CHECK(text_of(root, "renderText").contains(QStringLiteral("50%")));
     CHECK(named(root, QStringLiteral("cancelRender")) != nullptr);
+    // Commit is dimmed meanwhile; a click says why, held, and sends nothing.
+    QString held;
+    QObject::connect(&session, &SessionModel::heldNotice, &session, [&held](const QString& t) { held = t; });
+    CHECK(open_menu());
+    CHECK(!named(root, QStringLiteral("trackCommit"))->property("available").toBool());
+    click(view, named(root, QStringLiteral("trackCommit")));
+    CHECK(held.contains(QStringLiteral("already running")) && sent_command == "track.freeze");
     model.tick();
     CHECK(!model.renderRunning() && !model.renderNotice().isEmpty());
 
@@ -150,8 +157,9 @@ int track_menu_over_the_fake_engine() {
 
     // Process Selection needs the range, and says so without sending.
     sent_command.clear();
+    held.clear();
     CHECK(!session.renderInPlace(QStringLiteral("process")));
-    CHECK(sent_command.empty());
+    CHECK(sent_command.empty() && held.contains(QStringLiteral("select a range")));
     session.controller().select_range(1, 24000, 48000);
     QMetaObject::invokeMethod(&session, "selectionChanged");
     CHECK(session.renderInPlace(QStringLiteral("process")));

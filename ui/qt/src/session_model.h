@@ -831,6 +831,8 @@ public:
     // track.* command. `insert` (Process only, ADR-0087): the model id, in
     // decimal, of the one insert the range goes through; empty is the chain.
     Q_INVOKABLE bool renderInPlace(const QString& what, const QString& insert = QString());
+    // Why a dimmed render entry cannot start, held like the engine's refusals.
+    Q_INVOKABLE void refuseRender(const QString& why) { emit heldNotice(why); }
     bool rangeOnSelectedTrack() const;
     // [{id, name}] of the selected track's inserts a Process Selection can
     // run through alone: active and not bypassed, in slot order. The id is a
