@@ -70,6 +70,8 @@ int run() {
     // Each unit is known by its own parameter.
     CHECK(w.unit("max_cut") == QLatin1String("resonance"));
     CHECK(w.unit("scale") == QLatin1String("tuner"));
+    CHECK(w.unit("low_q") == QLatin1String("stepped_eq"));
+    CHECK(w.help("low_q", "stepped_eq").startsWith(QLatin1String("AUTO")));
     CHECK(w.unit("gain").isEmpty());
     return 0;
 }

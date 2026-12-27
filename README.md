@@ -81,12 +81,12 @@ built on a real machine) and [Listen on Phone](docs/user/listen-on-phone.md).
 **Plug-ins** (`plugins/native/`, VST3 and LV2, their editors drawn from
 scratch with our own names): dynamics (AS-2A, AS-1176, AS-436 vari-mu, AS Compressor,
 AS Bus Compressor, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
-AS Tube EQ, Tonal Trim, AS Resonance), colour (AS Tape, tube, AS Neural Tube, saturator,
+AS Tube EQ, AS Stepped EQ, Tonal Trim, AS Resonance), colour (AS Tape, tube, AS Neural Tube, saturator,
 transformer, amp and cab), time and modulation (AS Echo, reverb, chorus,
 phaser, tremolo), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
 utility, vocal balance, AS De-Hum, AS Sub), mastering (mastering console,
 Finisher, Finisher Track), and pitch and tone (tuner, Tone Match,
-drum Tone Match). Tonal Trim and the drum Tone Match are not in the current
+drum Tone Match). Tonal Trim, the drum Tone Match and AS Stepped EQ are not in the current
 Linux package. Per-plug-in help with every control is in
 [`docs/plugins/help/`](docs/plugins/help).
 

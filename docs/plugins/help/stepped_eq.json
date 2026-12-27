@@ -1,0 +1,147 @@
+{
+  "schema": 1,
+  "native": "stepped_eq",
+  "name": "AS Stepped EQ",
+  "product": "AS Stepped EQ",
+  "family": "EQ",
+  "title": "AS Stepped EQ discrete four-band equaliser",
+  "tagline": "Four bands on switched frequencies: broad when you touch them, focused when you push them.",
+  "what": "Four bands in series, each with seven fixed frequencies and up to 12 dB of boost or cut. The bandwidth follows the gain: a small move is wide and gentle, a large one narrow and pointed. The low and high bands are a shelf or a peak and can hold a fixed Q instead. The class is the American discrete equaliser; the frequencies and the bandwidth law are our own.",
+  "when": [
+    "Drums: weight, body and attack with a few decided moves.",
+    "Electric guitars: bite in the upper mids without thinning the rest.",
+    "Any track that needs a broad lift at low settings and a surgical push at high ones."
+  ],
+  "how_to": [
+    "Pick a frequency, then turn the gain: listen for the tone narrowing as you go up.",
+    "Use a small gain for tone, a large one to bring out one thing.",
+    "For the low and high bands, choose shelf or peak with the PEAK switch.",
+    "If the automatic bandwidth is not what you want on an outer band, set Q to a number."
+  ],
+  "controls": [
+    {
+      "key": "low_freq",
+      "label": "Low frequency",
+      "range": "30, 40, 60, 100, 200, 300, 400 Hz",
+      "default": "100 Hz",
+      "what": "Frequency of the low band.",
+      "tips": ""
+    },
+    {
+      "key": "low_gain",
+      "label": "Low gain",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the low band.",
+      "tips": ""
+    },
+    {
+      "key": "low_shape",
+      "label": "Low shape",
+      "range": "shelf, peak",
+      "default": "shelf",
+      "what": "A shelf below the frequency, or a bell around it.",
+      "tips": ""
+    },
+    {
+      "key": "low_q",
+      "label": "Low Q",
+      "range": "auto, 0.5, 1, 2, 3",
+      "default": "auto",
+      "what": "The low band's bandwidth.",
+      "tips": "Auto follows the gain; a number holds it, higher is narrower. A shelf takes at most 2."
+    },
+    {
+      "key": "lowmid_freq",
+      "label": "Low mid frequency",
+      "range": "80, 150, 200, 300, 500, 700 Hz, 1 kHz",
+      "default": "300 Hz",
+      "what": "Frequency of the low mid band.",
+      "tips": ""
+    },
+    {
+      "key": "lowmid_gain",
+      "label": "Low mid gain",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the low mid bell.",
+      "tips": "A cut around 300 Hz clears boxiness."
+    },
+    {
+      "key": "highmid_freq",
+      "label": "High mid frequency",
+      "range": "800 Hz, 1.5, 2.5, 3.5, 5, 8, 10 kHz",
+      "default": "3.5 kHz",
+      "what": "Frequency of the high mid band.",
+      "tips": ""
+    },
+    {
+      "key": "highmid_gain",
+      "label": "High mid gain",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the high mid bell.",
+      "tips": ""
+    },
+    {
+      "key": "high_freq",
+      "label": "High frequency",
+      "range": "2.5, 5, 7, 10, 12, 15, 20 kHz",
+      "default": "10 kHz",
+      "what": "Frequency of the high band.",
+      "tips": ""
+    },
+    {
+      "key": "high_gain",
+      "label": "High gain",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the high band.",
+      "tips": ""
+    },
+    {
+      "key": "high_shape",
+      "label": "High shape",
+      "range": "shelf, peak",
+      "default": "shelf",
+      "what": "A shelf above the frequency, or a bell around it.",
+      "tips": ""
+    },
+    {
+      "key": "high_q",
+      "label": "High Q",
+      "range": "auto, 0.5, 1, 2, 3",
+      "default": "auto",
+      "what": "The high band's bandwidth.",
+      "tips": "Auto follows the gain; a number holds it, higher is narrower. A shelf takes at most 2."
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Level after the four bands.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Sections",
+      "text": "Four matched second-order designs (Vicanek 2016) run as trapezoidal SVFs at the session rate, coefficients ramped over each 16-sample block. No oversampling; latency is zero."
+    },
+    {
+      "topic": "Bandwidth law",
+      "text": "Bell Q = 0.6 at 0 dB, rising in a straight line with the gain to 2.2 at 12 dB, boost and cut alike. A shelf on auto has Q 0.707. The law is ours; it is not measured on any unit."
+    },
+    {
+      "topic": "Switches",
+      "text": "A frequency or Q switch turned while audio runs glides in 20 ms; shelf and peak are changed under a short fade."
+    },
+    {
+      "topic": "Linear",
+      "text": "No distortion or transformer model: the unit is a linear equaliser."
+    }
+  ],
+  "circuit": "circuits/stepped_eq.svg",
+  "circuit_caption": "Four band filters in series, then the output level."
+}
