@@ -13,4 +13,7 @@ void tuner_release(measure::Suite& s);
 // suite_follow.cpp: which period is believed and which note is held.
 void tuner_follow(measure::Suite& s);
 
+// suite_meters.cpp: what the panel is told of the pitch and the correction.
+void tuner_meters(measure::Suite& s);
+
 }  // namespace sonora::native::suites

@@ -56,7 +56,7 @@
       "label": "Stereo spread",
       "range": "0 to 100 %",
       "default": "50 %",
-      "what": "Offsets the right channel LFO phases.",
+      "what": "How far the right channel's sweep is from the left's.",
       "tips": ""
     },
     {
@@ -80,7 +80,23 @@
       "label": "Mix",
       "range": "0 to 100 %",
       "default": "50 %",
-      "what": "Dry against wet.",
+      "what": "Dry against wet. On Wide the dry stays at full level up to 50 % and then falls; on Classic it falls all the way as the wet rises. 100 % is wet only.",
+      "tips": ""
+    },
+    {
+      "key": "voicing",
+      "label": "Voicing",
+      "range": "classic, wide",
+      "default": "classic",
+      "what": "Wide sets the right channel's voices between the left's, whatever their number, and keeps the lows out of the wet. On Classic, 2 voices at 100 % spread, or 4 at 50 % or 100 %, are mono.",
+      "tips": "A new insert starts on Wide. A session saved before this control existed keeps Classic, so it sounds as it did."
+    },
+    {
+      "key": "low_cut",
+      "label": "Wet low cut",
+      "range": "20 Hz to 1 kHz",
+      "default": "150 Hz",
+      "what": "High-pass on the wet signal, so a bass note keeps its level. Heard on Wide only.",
       "tips": ""
     }
   ],

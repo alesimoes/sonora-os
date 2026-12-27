@@ -253,6 +253,9 @@ public:
 
 private:
     int browse_slot_ = -1;
+    // The values a new insert of catalog entry `plugin` is placed with; empty
+    // when its defaults are the ones wanted.
+    std::vector<model::ParamValue> starting_params(int plugin, const model::PluginRef& ref) const;
     // A strip as a TrackEdit: the track, or the return's or Master's chain
     // (model::bus_chain_track, master_chain_track), cached per edit state.
     const model::TrackEdit* track(int index) const;

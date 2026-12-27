@@ -4,9 +4,9 @@
   "name": "AS Reverb",
   "product": "AS Reverb",
   "family": "Time and space",
-  "title": "AS Reverb plate and chamber reverb",
-  "tagline": "A smooth algorithmic reverb with three-band decay, freeze and no latency: for sends or inserts.",
-  "what": "An algorithmic reverberator on a sixteen-line feedback delay network with a Hadamard matrix and a three-band reverberation time per line. Pre-delay, four series allpass diffusers, mid/side width, low cut and high cut surround the network.",
+  "title": "AS Reverb studio reverb",
+  "tagline": "Plate, chamber, room and hall with three-band decay, freeze and no latency: for sends or inserts.",
+  "what": "An algorithmic reverberator on sixteen-line feedback delay networks with a three-band reverberation time per line. Plate, Chamber, Room and Hall keep the side a sound came from, answer with their own first reflections and move their lines slowly; Classic is the original network.",
   "when": [
     "A send reverb for vocals, drums and guitars.",
     "Longer ambient tails on pads and keys.",
@@ -14,6 +14,7 @@
   ],
   "how_to": [
     "Insert it on an aux/send and keep Mix at 100 % there (or insert it and set Mix to taste).",
+    "Pick a Space.",
     "Set Pre-delay to keep the source in front of the tail.",
     "Set Decay, then use Size and Diffusion to change the character.",
     "Shape the tail with Low decay and High decay and their crossovers.",
@@ -41,7 +42,7 @@
       "label": "Size",
       "range": "0 to 100 %",
       "default": "70 %",
-      "what": "The lengths of the lines (25 to 83 ms at 100 %, 15 % of that at 0 %): echo spacing and modal density, not decay.",
+      "what": "How big the space is: the lengths of its lines, and in Chamber, Room and Hall the times of the first reflections. It does not change the decay.",
       "tips": ""
     },
     {
@@ -121,7 +122,7 @@
       "label": "Mix",
       "range": "0 to 100 %",
       "default": "25 %",
-      "what": "Dry against wet.",
+      "what": "Dry against wet. In the four spaces the dry stays at full level up to 50 % and then falls; in Classic it falls all the way as the wet rises. 100 % is wet only.",
       "tips": ""
     },
     {
@@ -129,14 +130,30 @@
       "label": "Spread",
       "range": "0 to 100 %",
       "default": "100 %",
-      "what": "The stereo stage after the network: the two sides get different arrival times and early reflections that answer each input first on its own side. 0 % is the network alone.",
-      "tips": "Stereo only. Width narrows the result afterwards; at Width 0 % the wet signal is mono whatever Spread is."
+      "what": "Stereo only. In the four spaces, how much of the input's side goes into the reverb: at 0 % the pan makes no difference to it. In Classic, how far the stage after the network sets the two sides apart; 0 % is the network alone.",
+      "tips": "Width narrows the result afterwards; at Width 0 % the wet signal is mono whatever Spread is."
+    },
+    {
+      "key": "space",
+      "label": "Space",
+      "range": "classic, plate, chamber, room, hall",
+      "default": "classic",
+      "what": "The kind of space. Plate is dense from the start; the others answer first with their own reflections. A change fades the output out and in, and the new space starts empty.",
+      "tips": "A new insert starts on Chamber. A session saved before this control existed keeps Classic, so it sounds as it did."
+    },
+    {
+      "key": "motion",
+      "label": "Motion",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "How far the lines of the four spaces swing, up to 0.8 ms. It smooths the ring of the tail. Classic does not use it.",
+      "tips": "Lower it on a piano or an organ if the tail wavers."
     }
   ],
   "technical": [
     {
       "topic": "Algorithm",
-      "text": "Input, pre-delay, four series Schroeder allpasses, 16-line FDN with a Hadamard matrix and a three-band T60 per line, width, low and high cut, mix (common/dsp fdn.h)."
+      "text": "Classic: pre-delay, four series Schroeder allpasses, 16-line FDN with a Hadamard matrix, width, low and high cut, mix (common/dsp fdn.h). The spaces: early reflections from the pre-delay line, then two halves of eight modulated lines that exchange energy by a rotation (common/dsp space_fdn.h)."
     },
     {
       "topic": "Decay model",
@@ -157,10 +174,6 @@
     {
       "topic": "Channels",
       "text": "Stereo."
-    },
-    {
-      "topic": "Not yet",
-      "text": "Line modulation and a separate early-reflection stage."
     }
   ],
   "circuit": "circuits/reverb.svg",

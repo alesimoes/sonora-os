@@ -1,10 +1,11 @@
 {
   "processor": "org.sonora.chorus",
   "class": "A",
-  "note": "ADR-0011 §3.2 first bars. A linear, time-varying processor: no THD or aliasing bar applies; the modulation range and period are measured from an impulse train.",
+  "note": "ADR-0011 §3.2 first bars. A linear, time-varying processor: no THD or aliasing bar applies; the modulation range and period are measured from an impulse train. wide.* holds the Wide voicing (chorus.h) at the settings where Classic is mono or thin: the wet correlation of the sides, the change in level of 45 to 90 Hz, and of the whole programme, at the default mix. The bars leave a margin over a numerical model of the design (0.05, 0.5 dB and 0.7 dB, 2026-12-27); no build had been measured when they were set.",
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["rate", "depth", "delay", "spread", "feedback", "mix"],
+  "zipper": ["rate", "depth", "delay", "spread", "feedback", "mix", "low_cut"],
+  "wide": {"wet_correlation": 0.3, "bass_db": 1.5, "level_db": 1.5, "feedback_db": 1.5},
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

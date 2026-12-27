@@ -37,9 +37,23 @@
 // new taps over 30 ms (raised cosine), like the delay's times, so neither
 // a pitch sweep nor a click is heard. Everything else is smoothed.
 //
-// Not yet (ADR-0011 N2 follow-ups, planning/BACKLOG.md): line modulation,
-// early reflections that follow the size, and calibration against
-// measured rooms.
+// - Space (appended; absent from a saved session it is Classic, all of the
+//   above, bit for bit the reverb that session was mixed with). Plate,
+//   Chamber, Room and Hall replace everything between the input and the
+//   width (src/space_stage.h) by a network that keeps the input's side and
+//   whose lines move, behind each space's own first reflections. In them:
+//   Size sets the reflections' times and the start of the late sound as
+//   well as the lines; Spread is how much of the input's side goes in (0 %:
+//   the pan makes no difference to the reverb); the wet starts with the
+//   first reflection after the pre-delay, on the pre-delay itself only for
+//   the plate; the dry stays at unity up to 50 % Mix (mix_law.h); and the
+//   mono build runs the same network, summed.
+// - Motion (spaces only): how far the lines swing, up to 0.8 ms at 100 %.
+//   It is what takes the metallic ring off the tail; at 0 % the lines stand
+//   still. Freeze stills them, so a frozen tail holds its level.
+//
+// Not yet (ADR-0011 N2 follow-ups, planning/BACKLOG.md): calibration
+// against measured rooms.
 #pragma once
 
 #include <memory>
@@ -71,8 +85,11 @@ enum : std::uint32_t {
     kFreeze,
     kMix,
     kSpread,  // appended: indices and ids before it never move
+    kSpace,
+    kMotion,
     kParamCount,
 };
+enum : int { kClassic = 0, kPlate, kChamber, kRoom, kHall };
 constexpr double kMaxPredelayMs = 250.0;
 // The allpass coefficient at 0 % and 100 % diffusion. Never 0: at g = 0 a
 // Schroeder allpass is a plain delay, which would move the onset.

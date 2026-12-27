@@ -60,13 +60,15 @@ std::vector<FaceRack> core_racks() {
           banded(kEqBell1 + 2, toggle("bell3_on", "IN", 3)), banded(kEqBell1 + 3, toggle("bell4_on", "IN", 3)),
           banded(kEqHigh, toggle("high_shelf_on", "IN", 3)), banded(kEqLpf, toggle("lpf_on", "IN", 3))}},
         // A plate: a pale cream panel, big decay, the colour of the tail below.
-        {"reverb", "AS Reverb", "AS Reverb", "PLATE & CHAMBER", 0xffd9d3c2, 0xffc7c0ad, 0xff2a2c2e, "grain", 3,
+        {"reverb", "AS Reverb", "AS Reverb", "STUDIO REVERB", 0xffd9d3c2, 0xffc7c0ad, 0xff2a2c2e, "grain", 4,
          "fluted", false,
-         {big("predelay", "PRE-DELAY"), big("decay", "DECAY"), big("size", "SIZE"), big("diffusion", "DIFFUSION"),
+         {wheel("space", "SPACE", {"CLASSIC", "PLATE", "CHAMBER", "ROOM", "HALL"}),
+          big("predelay", "PRE-DELAY"), big("decay", "DECAY"), big("size", "SIZE"), big("diffusion", "DIFFUSION"),
           big("mix", "MIX"), small("low_ratio", "LOW DECAY"), small("low_freq", "LOW X-OVER"),
           small("high_ratio", "HIGH DECAY"), small("high_freq", "HIGH X-OVER"), small("low_cut", "LOW CUT"),
-          small("high_cut", "HIGH CUT"), small("width", "WIDTH"), small("spread", "SPREAD"),
-          toggle("freeze", "FREEZE")}},
+          small("high_cut", "HIGH CUT"), small("width", "WIDTH", 2), small("spread", "SPREAD", 2),
+          // The lines of Classic stand still.
+          only_among(small("motion", "MOTION", 2), "space", {1, 2, 3, 4}), toggle("freeze", "FREEZE", 2)}},
         // A valve line stage: wrinkle black, cream pointers, two rotary switches.
         {"saturator", "AS Saturator", "AS Saturator", "VALVE SATURATOR", 0xff2b2523, 0xff1d1918, 0xfff0e3c4, "hammer",
          2, "pointer", false,

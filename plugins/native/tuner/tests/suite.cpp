@@ -632,6 +632,7 @@ int tuner(const measure::Args& args) {
     hot_input(s);
     tuner_release(s);
     tuner_follow(s);
+    tuner_meters(s);
     const Config golden = tuner_golden_config();
     // Noise has no pitch, so with the correction off the output is the input
     // delayed by exactly the latency, which the harness can measure.

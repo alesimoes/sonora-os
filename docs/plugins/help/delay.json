@@ -5,7 +5,7 @@
   "product": "AS Echo",
   "family": "Time and space",
   "title": "AS Echo tape-style stereo delay",
-  "tagline": "A stereo delay in milliseconds or note values, with filtered feedback and ping-pong.",
+  "tagline": "A stereo delay in milliseconds or note values, with digital, clean or tape repeats and ping-pong.",
   "what": "A stereo delay with times in milliseconds or as note values (straight, dotted, triplet) synced to the host tempo, or to the Tempo parameter when the host gives none. Feedback passes through a high-pass and a low-pass in the loop; ping-pong cross-feeds the channels.",
   "when": [
     "Slapback on vocals and guitars.",
@@ -16,6 +16,7 @@
     "Switch Tempo sync on and choose a Note left and right, or switch it off and set Time in ms.",
     "Link right to left to keep both channels on the same time.",
     "Set Feedback for the number of repeats; filter the repeats with Feedback high-pass and low-pass.",
+    "Pick a Character for the repeats; on Tape, set Wear.",
     "Enable Ping-pong for alternating repeats.",
     "Use Mix to set the level."
   ],
@@ -113,7 +114,23 @@
       "label": "Mix",
       "range": "0 to 100 %",
       "default": "40 %",
-      "what": "Dry against wet.",
+      "what": "Dry against wet. On Clean and Tape the dry stays at full level up to 50 % and then falls; on Digital it falls all the way as the wet rises. 100 % is wet only.",
+      "tips": ""
+    },
+    {
+      "key": "character",
+      "label": "Character",
+      "range": "digital, clean, tape",
+      "default": "digital",
+      "what": "What the repeats go through. Digital is a linear loop, which at a high Feedback can grow well over the input. Clean limits the loop near 0 dBFS, or near the input's own peak when that is higher. Tape adds saturation, treble loss, wow and flutter on every repeat.",
+      "tips": "A new insert starts on Tape. A session saved before this control existed keeps Digital, so it sounds as it did. On Tape an echo lands within a millisecond of its time, not on the exact sample."
+    },
+    {
+      "key": "wear",
+      "label": "Tape wear",
+      "range": "0 to 100 %",
+      "default": "35 %",
+      "what": "How worn the tape is: drive, treble loss, wow and flutter together. Heard on Tape only.",
       "tips": ""
     }
   ],
@@ -124,7 +141,7 @@
     },
     {
       "topic": "Feedback",
-      "text": "Through a high-pass and a low-pass in the loop (Zolzer, DAFX; Dattorro, JAES 45(10))."
+      "text": "Through a high-pass and a low-pass in the loop (Zolzer, DAFX; Dattorro, JAES 45(10)). Tape saturates with first-order antiderivative anti-aliasing (Parker et al., DAFx-16)."
     },
     {
       "topic": "Tempo",

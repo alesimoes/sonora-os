@@ -16,7 +16,8 @@
     "Set the two crossovers.",
     "Set Low width below 100 % to tighten the bass.",
     "Increase High width for air.",
-    "Leave a band at 100 % for no change."
+    "Leave a band at 100 % for no change.",
+    "Watch the correlation: under zero, the mix loses level in mono. Mono safe keeps the widening from going there."
   ],
   "controls": [
     {
@@ -58,6 +59,14 @@
       "default": "100 %",
       "what": "High band width.",
       "tips": ""
+    },
+    {
+      "key": "mono_safe",
+      "label": "Mono safe",
+      "range": "off, on",
+      "default": "off",
+      "what": "Stops the widening of a band where its sides would be louder than its middle, the point past which a sum to mono cancels. It never makes a band narrower than it came in.",
+      "tips": ""
     }
   ],
   "technical": [
@@ -68,6 +77,10 @@
     {
       "topic": "Width",
       "text": "Mid/side scaling of the side signal (Blumlein, 1931)."
+    },
+    {
+      "topic": "Meters",
+      "text": "Of the output: correlation over one second, the width of each band (100 % is a side as loud as the mid) and the level a sum to mono loses."
     },
     {
       "topic": "Latency",

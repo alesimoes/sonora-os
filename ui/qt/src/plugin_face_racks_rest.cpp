@@ -119,7 +119,9 @@ std::vector<FaceRack> rest_racks() {
          {big("speed", "RETUNE", {"0", "100", "200", "300", "400"}), big("amount", "AMOUNT"),
           wheel("key", "KEY", {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"}),
           wheel("scale", "SCALE", {"CHROM", "MAJOR", "MINOR", "HARM", "MAJ PENT", "MIN PENT"}),
-          small("reference", "A4 REF", 1), select("range", "VOICE", {"LOW", "MID", "HIGH"}, 1)}},
+          // Under RETUNE and AMOUNT: the right half of the row is the display's.
+          under(0, small("reference", "A4 REF", 1)), under(1, select("range", "VOICE", {"LOW", "MID", "HIGH"}, 1))},
+         "", "", "tuner"},
         // The master finisher: warm graphite, the profile on a switch, a ceiling.
         {"finisher", "AS Finisher", "AS Finisher", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 4,
          "knurled", false,

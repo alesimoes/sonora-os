@@ -34,7 +34,8 @@ std::vector<Faceplate> build() {
          {"lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten", "hf_atten_freq"}},
         {"tape", "tape", "AS Tape", "AS Tape", {"drive", "output", "bump", "wow", "flutter", "motion", "speed", "eq", "quality", "voicing"}},
         {"echo", "delay", "AS Echo", "AS Echo",
-         {"sync", "time_l", "note_l", "link", "time_r", "note_r", "tempo", "feedback", "pingpong", "hpf", "lpf", "mix"}},
+         {"sync", "time_l", "note_l", "link", "time_r", "note_r", "tempo", "feedback", "pingpong", "hpf", "lpf", "mix",
+          "character", "wear"}},
         {"dehum", "dehum", "AS De-Hum", "AS De-Hum",
          {"mains", "top", "depth", "width", "adapt", "taper", "mode", "hold", "learn", "listen"}},
         // The bypass is the panel's own switch; the other 35 parameters are all on it.

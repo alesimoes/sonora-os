@@ -20,6 +20,7 @@
 namespace sonora::native::suites {
 
 void reverb_stereo_image(measure::Suite& s);  // tests/stereo_image.cpp
+void reverb_spaces(measure::Suite& s);        // tests/spaces.cpp
 
 namespace {
 
@@ -627,6 +628,7 @@ int reverb(const measure::Args& args) {
     shortest_decay_corner(s);
     stability_width_linearity(s);
     reverb_stereo_image(s);
+    reverb_spaces(s);
     cpu_while_automated(s);
     const Config golden = reverb_golden_config();
     const Config zipper = {{"mix", 50.0f}, {"decay", 1.5f}};

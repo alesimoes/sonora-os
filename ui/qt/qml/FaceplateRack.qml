@@ -34,6 +34,10 @@ FacePanel {
     // A window that draws the unit's own curve from its controls (AS Bass Mono):
     // it reads parameters only, so there is no meter to wait for.
     readonly property bool curved: spec.curve === "bass_mono"
+    // Two windows that read the plug-in's own meters (AS Imager, AS Tuner). The
+    // tuner's sits in the free right half of its lower row and takes no room.
+    readonly property bool imaging: spec.curve === "imager" && face.hasMeter("correlation")
+    readonly property bool tuning: spec.curve === "tuner" && face.hasMeter("heard")
     // Two bars (COMP and CEIL) for a unit with two gain-reduction meters,
     // when it publishes both: the master finisher (ADR-0356).
     readonly property bool twin: spec.twinGr === true && face.declares("gain_reduction") &&
@@ -42,7 +46,7 @@ FacePanel {
     // Where the rows of controls run, and where each row sits.
     readonly property real fieldLeft: 196
     readonly property real fieldRight: metered || readout ? width - earWidth - 16 - 170 - 14
-                                       : curved ? width - earWidth - 16 - 260 - 14
+                                       : curved || imaging ? width - earWidth - 16 - 260 - 14
                                        : twin ? width - earWidth - 16 - 86 - 14 : width - earWidth - 18
     readonly property var rowsUsed: {
         const seen = []
@@ -305,6 +309,24 @@ FacePanel {
         y: (rack.height - height) / 2
         face: rack.face
         bypassed: rack.bypassed
+        ink: rack.ink
+    }
+
+    FaceImagerWindow {
+        objectName: "faceImagerWindow"
+        visible: rack.imaging
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height - height) / 2
+        face: rack.face
+        ink: rack.ink
+    }
+
+    FaceTunerWindow {
+        objectName: "faceTunerWindow"
+        visible: rack.tuning
+        x: rack.width - rack.earWidth - 16 - width
+        y: rack.height - height - 14
+        face: rack.face
         ink: rack.ink
     }
 

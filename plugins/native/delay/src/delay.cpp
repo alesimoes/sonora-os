@@ -3,9 +3,11 @@
 
 #include <cmath>
 
+#include "echo_loop.h"
 #include "sonora/dsp/biquad.h"
 #include "sonora/dsp/delay_line.h"
 #include "sonora/dsp/math.h"
+#include "sonora/native/mix_law.h"
 #include "sonora/native/processor_base.h"
 
 namespace sonora::native {
@@ -17,6 +19,8 @@ using namespace delay;
 const char* const kOffOn[] = {"off", "on"};
 const char* const kNotes[] = {"1/64", "1/32 T", "1/32", "1/16 T", "1/32 D", "1/16", "1/8 T", "1/16 D", "1/8",
                               "1/4 T", "1/8 D", "1/4", "1/2 T", "1/4 D", "1/2", "1/1 T", "1/2 D", "1/1"};
+
+const char* const kCharacters[] = {"digital", "clean", "tape"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -33,6 +37,13 @@ const ParamInfo kParams[kParamCount] = {
     {"hpf", "Feedback high-pass", Unit::Hertz, Taper::Log, 20.0f, 2000.0f, 20.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
     {"lpf", "Feedback low-pass", Unit::Hertz, Taper::Log, 1000.0f, 20000.0f, 20000.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 40.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
+    // Digital is the port's default too, not only absent_value: a session
+    // keeps an insert's values as port keys, and a key it lacks is the
+    // default (ADR-0356 section 11). A new insert is given Tape by the
+    // interface (ui/qt/src/insert_fresh_params.h).
+    {"character", "Character", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, false, true, "%.0f", kCharacters, 3, 0.0f},
+    // Tape only.
+    {"wear", "Tape wear", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 35.0f, 50.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
 const Descriptor kDesc = {"org.sonora.delay", "AS Echo", "Delay", 1, kParams, kParamCount, 1, 2, false};
@@ -59,6 +70,8 @@ const ParamHint kHints[] = {
     {"hpf", "Repeats", Widget::Knob, nullptr},
     {"lpf", "Repeats", Widget::Knob, nullptr},
     {"mix", "Output", Widget::Knob, "decay"},
+    {"character", "Repeats", Widget::Choice, "decay"},
+    {"wear", "Repeats", Widget::Knob, nullptr},
 };
 const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
@@ -76,6 +89,18 @@ struct Tap {
         const double w = 0.5 - 0.5 * std::cos(dsp::kPi * (static_cast<double>(fade) / len));
         return (1.0 - w) * d.read(old - 1) + w * d.read(cur - 1);
     }
+    // The same, the read point `swing` samples off (a tape's wow). At most a
+    // quarter of the delay, so a 1 ms slap is never read from the future.
+    double read_swung(const dsp::DelayLine& d, std::uint32_t len, double swing) const noexcept {
+        if (fade >= len) return swung(d, cur, swing);
+        const double w = 0.5 - 0.5 * std::cos(dsp::kPi * (static_cast<double>(fade) / len));
+        return (1.0 - w) * swung(d, old, swing) + w * swung(d, cur, swing);
+    }
+    static double swung(const dsp::DelayLine& d, std::uint32_t delay, double swing) noexcept {
+        const double most = 0.25 * delay;
+        const double at = delay - 1.0 + (swing > most ? most : (swing < -most ? -most : swing));
+        return d.read_lagrange3(at < 1.0 ? 1.0 : at);
+    }
 };
 
 class Delay final : public ProcessorBase {
@@ -88,8 +113,13 @@ protected:
     bool on_prepare() override {
         max_ = static_cast<std::uint32_t>(std::ceil(kMaxSeconds * sample_rate())) + 1;
         fade_len_ = static_cast<std::uint32_t>(std::lround(kFadeSeconds * sample_rate()));
-        for (auto& l : line_) l.prepare(max_);
+        // Tape reads up to the wow's swing past the longest delay.
+        const auto swing = static_cast<std::uint32_t>(std::ceil(echo::TapeMotion::kMaxSwingSeconds * sample_rate())) + 2;
+        for (auto& l : line_) l.prepare(max_ + swing);
+        limiter_.prepare(sample_rate());
+        motion_.prepare(sample_rate());
         update_filters(0, true);
+        update_loss(0, true);
         return true;
     }
 
@@ -101,16 +131,23 @@ protected:
             tap_[c].cur = tap_[c].old = target(c);
             tap_[c].fade = fade_len_;
         }
+        reset_loop();
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {
         if (jump && (index == kHpf || index == kLpf)) update_filters(0, true);
+        if (jump && index == kWear) update_loss(0, true);
+        // Switched at the bottom of a declick: what only one character runs
+        // starts from rest. The line is kept, so the repeats go on.
+        if (index == kCharacter) reset_loop();
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                 std::uint32_t frames) noexcept override {
         const std::uint32_t chs = channels();
         const bool ping = chs == 2 && value(kPingPong) >= 0.5f;
+        const long chr = std::lround(value(kCharacter));
+        const bool tape = chr == kTape, digital = chr != kTape && chr != kClean;
         for (std::uint32_t pos = 0; pos < frames; pos += kControl) {
             const std::uint32_t m = frames - pos < kControl ? frames - pos : kControl;
             if (smoother(kHpf).moving() || smoother(kLpf).moving()) update_filters(m, false);
@@ -118,6 +155,13 @@ protected:
                 smoother(kHpf).advance(m);
                 smoother(kLpf).advance(m);
             }
+            const double wear0 = 0.01 * smoother(kWear).current();
+            if (smoother(kWear).moving()) update_loss(m, false);
+            const double wear1 = 0.01 * smoother(kWear).current();
+            const double wear_step = (wear1 - wear0) / m;
+            const double swing0 = swing_;
+            if (tape) swing_ = motion_.step(wear1, m) * sample_rate();
+            const double swing_step = (swing_ - swing0) / m;
             for (std::uint32_t c = 0; c < chs; ++c) {
                 Tap& t = tap_[c];
                 const std::uint32_t want = target(c);
@@ -136,26 +180,45 @@ protected:
                 const double mix = smoother(kMix).next() * 0.01;
                 const dsp::SvfState::Derived& dh = hp_ramp_.next();
                 const dsp::SvfState::Derived& dl = lp_ramp_.next();
+                const dsp::SvfState::Derived& dt = loss_ramp_.next();
                 double wet[2];
+                double swing = 0.0, drive = 1.0;
+                if (tape) {
+                    swing = swing0 + swing_step * (i + 1);
+                    drive = echo::TapeWear::drive(wear0 + wear_step * (i + 1));
+                }
                 for (std::uint32_t c = 0; c < chs; ++c) {
-                    const double tap = tap_[c].read(line_[c], fade_len_);
+                    const double tap = tape ? loss_[c].tick(dt, tap_[c].read_swung(line_[c], fade_len_, swing))
+                                            : tap_[c].read(line_[c], fade_len_);
                     if (tap_[c].fade < fade_len_) ++tap_[c].fade;
                     // Filters in the loop shape every repeat; the wet output
                     // is the filtered repeat, as it is fed back.
                     wet[c] = lp_[c].tick(dl, hp_[c].tick(dh, tap));
                 }
+                double into[2] = {0.0, 0.0};
                 for (std::uint32_t c = 0; c < chs; ++c) {
-                    double into;
                     if (ping) {
                         // Mono sum into the left line; each line feeds the
                         // other, so repeats alternate left, right, left.
-                        into = c == 0 ? 0.5 * (in[0][k] + in[1][k]) + fb * wet[1] : fb * wet[0];
+                        into[c] = c == 0 ? 0.5 * (in[0][k] + in[1][k]) + fb * wet[1] : fb * wet[0];
                     } else {
-                        into = in[c][k] + fb * wet[c];
+                        into[c] = in[c][k] + fb * wet[c];
                     }
-                    line_[c].push(static_cast<float>(into));
+                }
+                if (!digital) {
+                    double x = 0.0, v = 0.0;
+                    for (std::uint32_t c = 0; c < chs; ++c) {
+                        x = std::fmax(x, std::fabs(static_cast<double>(in[c][k])));
+                        v = std::fmax(v, std::fabs(into[c]));
+                    }
+                    const double g = limiter_.gain(x, v);
+                    for (std::uint32_t c = 0; c < chs; ++c) into[c] *= g;
+                }
+                for (std::uint32_t c = 0; c < chs; ++c) {
+                    line_[c].push(static_cast<float>(tape ? sat_[c].tick(into[c], drive) : into[c]));
                     const double dry = in[c][k];
-                    out[c][k] = static_cast<float>(dry + mix * (wet[c] - dry));
+                    out[c][k] = static_cast<float>(digital ? dry + mix * (wet[c] - dry)
+                                                           : dry_at_unity(mix) * dry + mix * wet[c]);
                 }
             }
         }
@@ -191,6 +254,25 @@ private:
         return static_cast<std::uint32_t>(n);
     }
 
+    void reset_loop() noexcept {
+        limiter_.reset();
+        motion_.reset();
+        swing_ = 0.0;
+        for (int c = 0; c < 2; ++c) {
+            sat_[c].reset();
+            loss_[c].reset();
+        }
+    }
+
+    // The playback head's loss: a first-order low-pass, as an SVF so that it
+    // ramps with the other filters.
+    void update_loss(std::uint32_t m, bool jump) noexcept {
+        const double wear = 0.01 * (jump ? smoother(kWear).current() : smoother(kWear).advance(m));
+        const auto c = dsp::to_svf(dsp::design_matched({dsp::Shape::LowPass1, echo::TapeWear::loss_hz(wear), 0.7071067811865476, 0.0}, sample_rate()));
+        if (jump) loss_ramp_.set(c);
+        else loss_ramp_.ramp_to(c, m);
+    }
+
     void update_filters(std::uint32_t m, bool jump) noexcept {
         const double fh = jump ? smoother(kHpf).current() : smoother(kHpf).advance(m);
         const double fl = jump ? smoother(kLpf).current() : smoother(kLpf).advance(m);
@@ -212,6 +294,13 @@ private:
     Tap tap_[2];
     dsp::SvfRamp hp_ramp_, lp_ramp_;
     dsp::SvfState hp_[2], lp_[2];
+    // Clean and Tape (echo_loop.h).
+    echo::LoopLimiter limiter_;
+    echo::TapeMotion motion_;
+    double swing_ = 0.0;  // samples, at the end of the last control block
+    echo::TapeSaturation sat_[2];
+    dsp::SvfRamp loss_ramp_;
+    dsp::SvfState loss_[2];
 };
 
 }  // namespace

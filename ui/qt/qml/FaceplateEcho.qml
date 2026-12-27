@@ -6,7 +6,9 @@
 // time of each side (a knob, or a note value when SYNC is on), LINK (the
 // right side follows the left) and SYNC; REPEATS AND TONE holds the repeats,
 // the echo volume (the mix), the two filters in the repeat loop and, up on
-// the deck, PING-PONG and the tempo used when the host gives none. The
+// the deck, PING-PONG and the tempo used when the host gives none. Under the
+// name, CHARACTER picks what a repeat goes through, and WEAR, drawn only on
+// TAPE, how worn that tape is. The
 // controls that do nothing in the present setting are shown dim (the times
 // when SYNC is on, the notes and the tempo when it is off, the right side
 // when it is linked). Every control is a parameter of the delay; the reels
@@ -21,9 +23,10 @@ FacePanel {
     property bool bypassed: false
     signal bypassClicked()
     readonly property var covered: ["sync", "time_l", "note_l", "link", "time_r", "note_r", "tempo", "feedback",
-                                    "pingpong", "hpf", "lpf", "mix", "quality"]
+                                    "pingpong", "hpf", "lpf", "mix", "character", "wear", "quality"]
     readonly property bool synced: face.now("sync").step === 1
     readonly property bool linked: face.now("link").step === 1
+    readonly property bool taped: face.now("character").step === 2
     readonly property real dim: 0.35
     readonly property color paper: "#859683"
 
@@ -136,6 +139,22 @@ FacePanel {
         x: 48; y: 84; text: "SONORA ENGINEERING"; color: echo.ink; opacity: 0.75
         font { family: Theme.fontFamily; pixelSize: 8; letterSpacing: 1.8 }
     }
+
+    // What each repeat goes through.
+    FaceSelector {
+        face: echo.face; param: "character"
+        size: 30; x: 98 - size / 2; y: 134 - size / 2
+        marks: ["DIGITAL", "CLEAN", "TAPE"]; spread: 70; markPx: 8; ink: echo.ink
+    }
+    Caption { cx: 98; y: 152; text: "CHARACTER"; font.pixelSize: 9 }
+    FaceKnob {
+        visible: echo.taped
+        face: echo.face; param: "wear"
+        x: 208 - size / 2; y: 122 - size / 2
+        look: "knurled"; size: 34
+        marks: ["0", "50", "100"]; markPx: 8; markRadius: 28; ink: echo.ink
+    }
+    Caption { visible: echo.taped; cx: 208; y: 152; text: "WEAR"; font.pixelSize: 9 }
 
     // The deck: record side reel, play side reel, the tape and the heads.
     Reel { x: 270; y: 14; pack: 42 }

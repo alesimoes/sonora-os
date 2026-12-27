@@ -61,6 +61,17 @@ const words = {
     balance: "Tilts the tone between dark (low end) and bright (top end).",
     ceiling: "The highest level the output may reach. Keep it a little under 0 dB so nothing clips.",
     guard: "Turns the output ceiling on, so the level never passes it.",
+    // --- space and modulation ---
+    space: "The kind of room. Classic is the original sound; Plate is dense from the start; Chamber, Room and Hall answer first with their own reflections, on the side the sound came from.",
+    size: "How big the space is: the spacing of its echoes, and in the rooms the time to the first reflections. It does not change the decay.",
+    spread: "How far apart the left and the right of the effect are. Low is narrow; high is wide.",
+    freeze: "Holds the tail for ever and lets nothing new in, until you turn it off.",
+    character: "What the repeats go through. Digital leaves them as they are and can grow louder than the input; Clean holds their level; Tape also saturates, darkens and wavers a little more on every pass.",
+    wear: "How worn the tape is: more saturation, less treble and more wow and flutter on every repeat.",
+    mono_safe: "Stops the widening where the sides would start to cancel in mono. It never makes a band narrower than it came in.",
+    voicing_chorus: "Wide keeps the left and the right apart at any number of voices and leaves the lows to the dry sound. Classic is the original sound.",
+    low_cut_chorus: "The effect's lows are removed below this point, so a bass note keeps its weight.",
+    motion_reverb: "How much the tail drifts. It smooths out the metallic ring; too much sounds like a chorus.",
     // --- tuner ---
     amount: "How much of the pitch is pulled to the note: 0 leaves it as sung, 100 snaps it fully.",
     key: "The key of the song; only notes of its scale are used as targets.",
@@ -71,5 +82,8 @@ const words = {
 
 function help(key, plugin) {
     if (key === "range" && plugin === "tuner") return words.range_voice;
+    // A key that means something else on another unit has words of its own.
+    const own = words[key + "_" + plugin]
+    if (own !== undefined) return own;
     return words[key] !== undefined ? words[key] : "";
 }

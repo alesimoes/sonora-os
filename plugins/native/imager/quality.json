@@ -1,14 +1,15 @@
 {
   "processor": "org.sonora.imager",
   "class": "A",
-  "note": "ADR-0011 §3.2 first bars. A linear filter bank (two Linkwitz-Riley fourth-order crossovers) and a mid/side matrix: flatness, crossover levels and band widths are measured against their exact values; no THD or aliasing bar applies. The common zipper sweep's tone is centred, so the suite sweeps the widths again on a side-only tone. The crossovers are bilinear Linkwitz-Riley (exactly all-pass in sum). The harness's latency check measures cross-correlation lag, which for an all-pass bank is phase delay (1-2 samples) and not buffering, so the suite holds reported latency 0 instead.",
+  "note": "ADR-0011 §3.2 first bars. A linear filter bank (two Linkwitz-Riley fourth-order crossovers) and a mid/side matrix: flatness, crossover levels and band widths are measured against their exact values; no THD or aliasing bar applies. The common zipper sweep's tone is centred, so the suite sweeps the widths again on a side-only tone. The crossovers are bilinear Linkwitz-Riley (exactly all-pass in sum). The harness's latency check measures cross-correlation lag, which for an all-pass bank is phase delay (1-2 samples) and not buffering, so the suite holds reported latency 0 instead. mono_safe.* holds Mono safe on decorrelated noise with every width at 200 %, by the design: side as loud as mid is correlation 0. The bar is the largest anti-correlation left, with the ripple of a 150 ms level estimate on noise.",
   "flat_db": 0.05,
   "crossover_db": 0.1,
   "narrow_db": -55.0,
   "width_db": 0.1,
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["low_xover", "high_xover", "width_low", "width_mid", "width_high"],
+  "zipper": ["low_xover", "high_xover", "width_low", "width_mid", "width_high", "mono_safe"],
+  "mono_safe": {"anti_correlation": 0.1, "meter_error": 0.05},
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

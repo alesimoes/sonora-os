@@ -5,6 +5,10 @@
 // parameter's top (kDepthMaxMs), the right channel offset by the stereo
 // spread. A pure function of a copy of the parameter values.
 #include "sonora/native/chorus.h"
+
+#include <algorithm>
+#include <cmath>
+
 #include "sonora/native/response_shape.h"
 
 namespace sonora::native {
@@ -20,8 +24,10 @@ public:
     void shape(const ParamSnapshot& p, int channel, float* y, std::uint32_t n) const noexcept override {
         const auto lfo = p.get(kShape, 0.0f) >= 0.5f ? dsp::LfoShape::Triangle : dsp::LfoShape::Sine;
         const double depth = p.get(kDepth, 2.5f) / kDepthMaxMs;
-        // 100 % spread is half a cycle (chorus.cpp).
-        const double offset = channel == 1 ? p.get(kSpread, 50.0f) * 0.005 : 0.0;
+        // What 100 % spread is depends on the voicing (chorus.h).
+        const int voices = std::max(1, static_cast<int>(std::lround(p.get(kVoices, 2.0f))));
+        const int voicing = p.get(kVoicing, 0.0f) >= 0.5f ? kWide : kClassic;
+        const double offset = channel == 1 ? right_offset(voicing, voices, p.get(kSpread, 50.0f)) : 0.0;
         lfo_period(lfo, depth, offset, y, n);
     }
 };

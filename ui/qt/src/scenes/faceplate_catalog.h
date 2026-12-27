@@ -154,6 +154,8 @@ inline api::PluginInfo echo() {
                   toggle("pingpong", "Ping-pong", 0.0f, "Repeats"), knob("hpf", "Feedback high-pass", 20.0f, 2000.0f, 20.0f, "Hz", "Repeats"),
                   knob("lpf", "Feedback low-pass", 1000.0f, 20000.0f, 20000.0f, "Hz", "Repeats"),
                   knob("mix", "Mix", 0.0f, 100.0f, 30.0f, "%", "Output"),
+                  choice("character", "Character", {"digital", "clean", "tape"}, "Repeats"),
+                  knob("wear", "Tape wear", 0.0f, 100.0f, 35.0f, "%", "Repeats"),
                   choice("quality", "Quality", {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"}, "Quality")},
                  false);
 }
@@ -194,6 +196,15 @@ inline api::PluginInfo rack_entry(const FaceRack& r) {
     for (const char* id : {r.readout, r.bar}) {
         if (id[0] == '\0') continue;
         api::PluginMeterInfo m = meter(id, id, api::PluginMeterKind::Other, -60.0f, 200.0f);
+        m.slot = static_cast<uint32_t>(info.meters.size());
+        info.meters.push_back(std::move(m));
+    }
+    // And those the display windows read (FaceTunerWindow, FaceImagerWindow).
+    std::vector<const char*> shown;
+    if (std::string(r.curve) == "tuner") shown = {"heard", "target", "correction"};
+    if (std::string(r.curve) == "imager") shown = {"correlation", "low", "mid", "high", "mono_loss"};
+    for (const char* id : shown) {
+        api::PluginMeterInfo m = meter(id, id, api::PluginMeterKind::Other, -600.0f, 600.0f);
         m.slot = static_cast<uint32_t>(info.meters.size());
         info.meters.push_back(std::move(m));
     }
