@@ -17,6 +17,12 @@ using namespace amp;
 
 const char* const kOffOn[] = {"off", "on"};
 
+const char* const kVoices[] = {"capture", "glass", "tweed", "crown", "molten"};
+
+// A panel position, 0 to 10, as printed round the knob.
+#define AMP_DIVISION(id, name) \
+    {id, name, Unit::None, Taper::Linear, 0.0f, 10.0f, 5.0f, 50.0f, true, false, false, "%.1f", nullptr, 0}
+
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     {"input", "Input", Unit::Decibel, Taper::Linear, -24.0f, 24.0f, 0.0f, 50.0f, true, false, false, "%.1f dB", nullptr, 0},
@@ -24,16 +30,36 @@ const ParamInfo kParams[kParamCount] = {
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     // A step of up to kMaxTrimDb: declicked by the base, not smoothed.
     {"normalise", "Normalise", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
+    // State version 2 (ADR-0392). Capture is the default as well as the
+    // absent value: a session keeps insert values as port keys, and a port it
+    // does not name stands at its default, so any other default would change
+    // an old mix. The rest need no absent value: the capture ignores them.
+    {"voice", "Voice", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 0.0f, 0.0f, false, true, false, "%.0f", kVoices, 5, 0.0f},
+    AMP_DIVISION("gain", "Gain"),
+    AMP_DIVISION("bass", "Bass"),
+    AMP_DIVISION("middle", "Middle"),
+    AMP_DIVISION("treble", "Treble"),
+    AMP_DIVISION("presence", "Presence"),
+    AMP_DIVISION("depth", "Depth"),
+    AMP_DIVISION("master", "Master"),
+    {"sag", "Sag", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 30.0f, 50.0f, true, false, false, "%.0f %%", nullptr, 0},
+    {"bright", "Bright", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, true, "%.0f", kOffOn, 2},
+    {"tight", "Tight", Unit::Hertz, Taper::Log, 20.0f, 300.0f, 20.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0},
+    // At its bottom the gate is out of circuit.
+    {"gate", "Gate", Unit::Decibel, Taper::Linear, -80.0f, -20.0f, -80.0f, 50.0f, true, false, false, "%.0f dB", nullptr, 0},
 };
+#undef AMP_DIVISION
 
-// State version 1: the first. The capture's path is the file slot's state.
-const Descriptor kDesc = {"org.sonora.amp", "AS Amp", "Amp", 1, kParams, kParamCount, 1, 2, false};
+// The capture's path is the file slot's state. make_amp() has the table of
+// state version 1 and stays at it: its owners set those five and no more.
+const Descriptor kBareDesc = {"org.sonora.amp", "AS Amp", "Amp", 1, kParams, kBaseParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.amp", "AS Amp", "Amp", 2, kParams, kParamCount, 1, 2, false};
 
 }  // namespace
 
 namespace amp {
 
-AmpImpl::AmpImpl(bool builtin) : Amp(kDesc) {
+AmpImpl::AmpImpl(bool builtin) : Amp(builtin ? kDesc : kBareDesc), has_voices_(builtin) {
     if (!builtin) return;
     auto model = std::make_shared<ampcab::NamModel>();
     std::string error;
@@ -80,12 +106,17 @@ void AmpImpl::advance_phase(std::uint32_t frames) noexcept {
 
 void AmpImpl::on_reset() noexcept {
     if (cur_ != nullptr && cur_->chain) cur_->chain->reset();
+    if (voice_active_) engine_.reset();
     std::fill(dry_.begin(), dry_.end(), 0.0f);
     dry_pos_ = 0;
 }
 
 void AmpImpl::render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                      std::uint32_t frames) noexcept {
+    if (voice_active_) {
+        render_voice(in, out, frames);
+        return;
+    }
     const std::uint32_t chs = channels();
     const float inv_chs = 1.0f / static_cast<float>(chs);
     std::uint32_t done = 0;

@@ -46,6 +46,18 @@
 // notice says why and the next prepare() tries again. make_amp() is the amp
 // with nothing built in, for a processor that owns one and loads its own
 // network (Tone Match, AS Neural Tube).
+//
+// The plugin's amp has a second way to make its sound (ADR-0392, state
+// version 2): "voice". Capture, its default and what a state without the key
+// holds, is everything above, sample for sample. The other choices are
+// amplifiers computed from their circuits (src/voice_engine.h): a gain
+// stage or more, a real tone stack, a push-pull output stage on a sagging
+// supply. They use the controls from "gain" on, which the capture ignores,
+// and "normalise" does nothing there: a voice sets its own level. A voice
+// is not summed to mono, and has its own latency, so "voice" is a
+// reconfiguring parameter. While a voice plays, a capture loaded into the
+// slot is checked and kept, and plays when "voice" goes back to Capture.
+// make_amp() has the first five parameters only.
 #pragma once
 
 #include <cstdint>
@@ -67,8 +79,24 @@ enum : std::uint32_t {
     kOutput,
     kMix,
     kNormalise,
+    kBaseParamCount,  // make_amp() ends here
+    // State version 2, make_amp_plugin() only.
+    kVoice = kBaseParamCount,
+    kGain,
+    kBass,
+    kMiddle,
+    kTreble,
+    kPresence,
+    kDepth,
+    kMaster,
+    kSag,
+    kBright,
+    kTight,
+    kGate,
     kParamCount,
 };
+// The choices of kVoice, in order.
+enum class Voice : std::uint32_t { Capture = 0, Glass, Tweed, Crown, Molten };
 constexpr double kFadeMs = 4.0;
 // The level a capture with metadata.loudness is trimmed to: about where a
 // DI'd guitar through a clean channel sits, so switching captures keeps
@@ -137,6 +165,8 @@ struct Status {
     bool cpu_timed = false;  // on the loading thread's CPU clock; false: the wall-clock fallback
     bool builtin = false;    // what plays is the capture compiled in, not a file
     double idle = 0.0;       // the idle output taken off (CaptureSource::remove_idle), else 0
+    // What plays. Not Capture: the fields above say what the slot holds.
+    Voice voice = Voice::Capture;
 };
 
 // The built-in capture's `.nam` text, as compiled in: the bytes of

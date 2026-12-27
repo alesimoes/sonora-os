@@ -103,9 +103,11 @@ CaptureSource AmpImpl::builtin_source() const {
 Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message) {
     message.clear();
     std::lock_guard<std::mutex> lock(load_mutex_);
-    if (!prepared_) {
+    if (!prepared_ || voice_active_) {
         // Timed at its own rate now, so an impossible capture is refused
-        // when the operator picks it; prepare() times it again.
+        // when the operator picks it; prepare() times it again. The same
+        // while a voice plays: the audio thread has no use for the capture
+        // until "voice" goes back to it, which is a prepare().
         Slot probe;
         Status st;
         if (!build_slot(source, source.rate, kTimedBlock, probe, st, message)) {
@@ -115,6 +117,7 @@ Amp::LoadResult AmpImpl::load_capture(CaptureSource source, std::string& message
         }
         source_ = std::move(source);
         has_source_ = true;
+        st.voice = status_.voice;
         status_ = st;
         notice_.clear();
         notice_is_builtin_ = false;
@@ -168,13 +171,16 @@ Amp::LoadResult AmpImpl::load_nam(const ampcab::NamModel& model, std::string& me
 Amp::LoadResult AmpImpl::clear_capture() {
     if (builtin_) {
         {
-            // Before prepare() there is nothing to hand over: prepare()
-            // starts with the built-in capture when none is held.
+            // Before prepare(), or while a voice plays, there is nothing to
+            // hand over: prepare() starts with the built-in capture when
+            // none is held.
             std::lock_guard<std::mutex> lock(load_mutex_);
-            if (!prepared_) {
+            if (!prepared_ || voice_active_) {
+                const Voice voice = status_.voice;
                 source_ = CaptureSource{};
                 has_source_ = false;
                 status_ = Status{};
+                status_.voice = voice;
                 notice_.clear();
                 notice_is_builtin_ = false;
                 return LoadResult::Ok;
@@ -287,6 +293,14 @@ bool AmpImpl::on_prepare() {
     phase_ = Phase::Steady;
     fpos_ = 0;
     std::uint32_t latency = 0;
+    if (start_voice(latency)) {
+        // The capture in the slot is neither built nor timed: source_ keeps
+        // it for the prepare() that goes back to it.
+        size_buffers(latency);
+        set_latency(latency);
+        prepared_ = true;
+        return true;
+    }
     bool playing = false;
     std::string message;
     if (has_source_ && !source_.builtin) {

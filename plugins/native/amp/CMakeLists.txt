@@ -37,11 +37,12 @@ std::string_view default_capture_bytes() noexcept {
 ")
 
 add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp src/model.cpp src/timing_clock.cpp
+            src/voice_spec.cpp src/valve_curves.cpp src/voice_input.cpp src/voice_engine.cpp src/voice_render.cpp
             ${_amp_generated})
 target_include_directories(sonora_native_amp PUBLIC include)
 target_link_libraries(sonora_native_amp PUBLIC sonora_native_sdk sonora_dsp PRIVATE sonora_native_ampcab_nam sonora_platform_thread_clock)
 
-add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp tests/suite_builtin.cpp)
+add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp tests/suite_builtin.cpp tests/suite_voices.cpp)
 target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam)
 target_compile_definitions(sonora_native_amp_suite PRIVATE
     SONORA_AMP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data"

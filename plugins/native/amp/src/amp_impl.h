@@ -17,6 +17,7 @@
 #include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/files.h"
+#include "voice_engine.h"
 
 namespace sonora::native::amp {
 
@@ -67,6 +68,12 @@ private:
     bool start_with(const CaptureSource& src, std::uint32_t& latency, std::string& message);
     CaptureSource builtin_source() const;
 
+    // voice_render.cpp: prepare()'s other start (load_mutex_ held), and the
+    // audio thread while a voice plays.
+    bool start_voice(std::uint32_t& latency);
+    VoiceKnobs knobs_after(std::uint32_t frames) noexcept;
+    void render_voice(const float* const* in, float* const* out, std::uint32_t frames) noexcept;
+
     // amp.cpp; audio thread.
     std::uint32_t phase_len() const noexcept { return phase_ == Phase::Hold ? hold_len_ : fade_len_; }
     double phase_gain(std::uint32_t i) const noexcept;
@@ -100,6 +107,11 @@ private:
     std::vector<float> dry_;  // [channel][dry_len_]
     std::uint32_t dry_len_ = 1, dry_pos_ = 0;
     std::vector<float> mono_, wet_;  // [max_frames]
+
+    // Set by prepare(), read by the audio thread: a voice, not the capture.
+    bool has_voices_ = false;   // the plugin's parameter table (amp.h)
+    bool voice_active_ = false;
+    VoiceEngine engine_;
 
     Phase phase_ = Phase::Steady;
     std::uint32_t fpos_ = 0, fade_len_ = 16, hold_len_ = 16;
