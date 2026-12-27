@@ -1,0 +1,143 @@
+{
+  "schema": 1,
+  "native": "resonance",
+  "name": "AS Resonance",
+  "product": "AS Resonance",
+  "family": "EQ",
+  "title": "AS Resonance dynamic resonance suppressor",
+  "tagline": "Takes the scream out of cymbals and the harshness out of a voice, only while it is there.",
+  "what": "The unit compares some 150 narrow bands with the half octave around each, about 94 times a second. A band that stands out is lowered for as long as it stands out; everything else passes untouched. Because it compares, it does the same work on a quiet passage as on a loud one. The window on the panel draws what is being taken out now.",
+  "when": [
+    "Cymbals that scream or whistle, above all on a phone or small speakers.",
+    "A voice with a harsh or nasal note that comes and goes.",
+    "Guitars with a whistling top end, or a mix that tires the ear."
+  ],
+  "how_to": [
+    "Play the loudest part and turn Listen to Delta: you hear only what is taken out.",
+    "Raise Depth until the ringing is in the Delta; if words, sticks or notes come with it, raise Detect or Sharpness.",
+    "Set Low limit and High limit around the trouble, for cymbals about 3 kHz to 16 kHz.",
+    "Turn Listen off and compare with the IN switch. If the window shows more than about 4 dB most of the time, fix the track itself."
+  ],
+  "controls": [
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 100 %",
+      "default": "70 %",
+      "what": "How much of what stands out is taken away.",
+      "tips": "100 % brings a resonance down to about Detect over its surroundings."
+    },
+    {
+      "key": "sharpness",
+      "label": "Sharpness",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "How narrow the cuts are: 0 % about a quarter octave to each side, 100 % as narrow as the analysis sees.",
+      "tips": "Wide for harshness, narrow for a whistle."
+    },
+    {
+      "key": "detect",
+      "label": "Detect",
+      "range": "0 to 12 dB",
+      "default": "4 dB",
+      "what": "How far a band must stand over its surroundings before it is lowered; the action starts softly 3 dB earlier.",
+      "tips": "Lower finds more."
+    },
+    {
+      "key": "max_cut",
+      "label": "Max cut",
+      "range": "0 to 24 dB",
+      "default": "9 dB",
+      "what": "No band is ever lowered more than this.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast a cut comes in.",
+      "tips": "Slower lets the stick through."
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "20 to 1000 ms",
+      "default": "120 ms",
+      "what": "How fast a cut goes away once the resonance stops.",
+      "tips": ""
+    },
+    {
+      "key": "low",
+      "label": "Low limit",
+      "range": "20 to 10000 Hz",
+      "default": "1000 Hz",
+      "what": "Nothing is cut below this, but for a fade of a sixth of an octave.",
+      "tips": "Lower it for a boxy voice; low notes themselves stand out down there."
+    },
+    {
+      "key": "high",
+      "label": "High limit",
+      "range": "1000 to 20000 Hz",
+      "default": "16000 Hz",
+      "what": "Nothing is cut above this, but for a fade of a sixth of an octave.",
+      "tips": ""
+    },
+    {
+      "key": "mode",
+      "label": "Stereo",
+      "range": "linked, mid/side, mid, side",
+      "default": "linked",
+      "what": "Linked: both channels get the same cuts. Mid/side: the centre and the sides are judged and cut on their own. Mid, or side: only that one.",
+      "tips": "Side for wide overheads under a centred voice."
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed, in time with each other.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Output level.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, delta",
+      "default": "off",
+      "what": "Delta plays only what is being taken away.",
+      "tips": "Turn it off again when done."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Analysis",
+      "text": "Short-time Fourier frames of 43 ms (2048 points at 44.1 and 48 kHz), four overlapping, root-Hann windows. Bands of 1/24 octave, one bin where that is less."
+    },
+    {
+      "topic": "Detection",
+      "text": "The power of a band, averaged over 30 ms, against the mean power of the half octave around it. The harmonics of a note are part of each other's surroundings, so they are left alone unless one stands over the rest."
+    },
+    {
+      "topic": "Reduction",
+      "text": "The excess over Detect through a 6 dB soft knee, times Depth, at most Max cut, followed by Attack and Release."
+    },
+    {
+      "topic": "Latency",
+      "text": "2560 samples at 44.1 and 48 kHz (53 ms at 48 kHz), 5120 at 96 kHz, reported to the session and compensated. Not for monitoring while recording."
+    },
+    {
+      "topic": "Phase",
+      "text": "Linear: with no cut the output is the input, delayed."
+    }
+  ],
+  "circuit": "circuits/resonance.svg",
+  "circuit_caption": "Overlapping frames; each band is compared with its surroundings and only what stands out is lowered."
+}

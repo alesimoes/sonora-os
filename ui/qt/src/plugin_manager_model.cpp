@@ -70,13 +70,13 @@ void PluginManagerModel::rebuild() {
     // A plug-in built as LV2 and VST3 is one row, in the format Sonora
     // prefers; its format cell names both.
     const std::vector<bool> yields = format_twin_yields(catalog_.plugins);
+    const std::vector<bool> replaced = replaced_plugins(catalog_.plugins);
     std::set<std::string> has_twin;
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
         if (yields[i]) has_twin.insert(format_twin_key(catalog_.plugins[i]));
     }
-    const bool replaced = replacement_offered(catalog_.plugins);
     for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
-        if (yields[i] || is_never_offered(catalog_.plugins[i], replaced)) continue;
+        if (yields[i] || replaced[i] || is_example_plugin(catalog_.plugins[i])) continue;
         const api::PluginInfo& p = catalog_.plugins[i];
         Row r;
         r.key = plugin_key(p.format, p.id);
@@ -128,9 +128,10 @@ QVariantList PluginManagerModel::rows() const {
 
 QStringList PluginManagerModel::categories() const {
     std::set<std::string> all;
-    const bool replaced = replacement_offered(catalog_.plugins);
-    for (const api::PluginInfo& p : catalog_.plugins) {
-        if (is_never_offered(p, replaced)) continue;
+    const std::vector<bool> replaced = replaced_plugins(catalog_.plugins);
+    for (std::size_t i = 0; i < catalog_.plugins.size(); ++i) {
+        const api::PluginInfo& p = catalog_.plugins[i];
+        if (replaced[i] || is_example_plugin(p)) continue;
         for (const std::string& c : shown_categories(p)) all.insert(c);
     }
     QStringList out;

@@ -34,8 +34,9 @@ FacePanel {
     // when the plug-in declares the meter the table names.
     readonly property bool readout: spec.readout !== undefined && spec.readout !== "" && face.hasMeter(spec.readout)
     // A window that draws the unit's own curve from its controls (AS Bass Mono):
-    // it reads parameters only, so there is no meter to wait for.
-    readonly property bool curved: spec.curve === "bass_mono"
+    // it reads parameters only, so there is no meter to wait for; or the cuts it
+    // publishes (AS Resonance): flat until the first frame.
+    readonly property bool curved: spec.curve === "bass_mono" || spec.curve === "resonance"
     // Two windows that read the plug-in's own meters (AS Imager, AS Tuner). The
     // tuner's sits in the free right half of its lower row and takes no room.
     readonly property bool imaging: spec.curve === "imager" && face.hasMeter("correlation")
@@ -321,7 +322,7 @@ FacePanel {
 
     FaceBassMonoCurve {
         objectName: "faceBassMonoWindow"
-        visible: rack.curved
+        visible: rack.spec.curve === "bass_mono"
         x: rack.width - rack.earWidth - 16 - width
         y: (rack.height - height) / 2
         face: rack.face
@@ -345,6 +346,17 @@ FacePanel {
         y: rack.height - height - 14
         face: rack.face
         ink: rack.ink
+    }
+
+    Loader {
+        active: rack.spec.curve === "resonance"
+        x: rack.width - rack.earWidth - 16 - 260
+        y: (rack.height - 200) / 2
+        sourceComponent: FaceResonanceCurve {
+            objectName: "faceResonanceWindow"
+            face: rack.face
+            bypassed: rack.bypassed
+        }
     }
 
     FaceReadout {

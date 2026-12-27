@@ -50,6 +50,7 @@
 #include "sonora/native/opto.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/phaser.h"
+#include "sonora/native/resonance.h"
 #include "sonora/native/reverb.h"
 #include "sonora/native/saturator.h"
 #include "sonora/native/sub.h"
@@ -179,6 +180,7 @@ void explicit_modes_report_latency() {
         {"mixbus standard (4x)", [] { return make_mixbus(); }, {{"quality", 1.0f}}},
         {"limiter look-ahead 1.5 ms, true peak", [] { return make_limiter(); }, {{"lookahead", 1.5f}, {"true_peak", 1.0f}}},
         {"multiband linear phase", [] { return make_multiband(); }, {{"phase", 1.0f}}},
+        {"resonance (spectral frames, its only mode)", [] { return make_resonance(); }, {}},
         {"mastering true-peak look-ahead", [] { return make_mastering(); }, {{"latency", 1.0f}}},
     };
     for (const Mode& m : modes) {

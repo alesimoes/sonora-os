@@ -77,8 +77,9 @@ struct FaceRack {
     const char* readout = "";  // meter id of the number
     const char* bar = "";      // meter id of the level bar
     // A unit with a window of its own names it. "bass_mono" draws the curve its controls
-    // shape: it reads the parameters only, so it is always shown. "tuner" and "imager" read
-    // the plug-in's meters and are shown when it declares them.
+    // shape (it reads the parameters only) and "resonance" the cuts the unit publishes: both
+    // always shown. "tuner" and "imager" read the plug-in's meters and are shown when it
+    // declares them.
     const char* curve = "";
     // Parameters the processor keeps only so an old session loads (a retired
     // id: nothing reads it while running). No control on the panel and no row

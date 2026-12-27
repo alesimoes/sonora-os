@@ -30,7 +30,7 @@ Item {
     readonly property string hint: {
         const m = modelData
         const parts = []
-        const what = Words.help(m.key, inserts !== null && inserts.panelValues["scale"] !== undefined ? "tuner" : "")
+        const what = Words.help(m.key, inserts !== null ? Words.unit(k => inserts.panelValues[k] !== undefined) : "")
         if (what !== "") parts.push(what)
         if (m.defaultText !== undefined && m.defaultText !== "") parts.push("Default " + m.defaultText)
         if (m.minText !== undefined && m.maxText !== undefined && m.minText !== "")

@@ -90,6 +90,16 @@ std::vector<FaceRack> more_racks() {
          {big("gain", "GAIN", {"-72", "-48", "-24", "0", "+24"}), big("balance", "BALANCE", {"-100", "-50", "0", "+50", "+100"}),
           big("width", "WIDTH", pct200), toggle("polarity_l", "INV L"), toggle("polarity_r", "INV R"),
           toggle("swap", "SWAP"), toggle("mono", "MONO"), toggle("dc_block", "DC BLOCK")}},
+        // A resonance suppressor: deep slate blue with ice lettering, the cuts drawn on the right.
+        // Three rows: how much, how fast and where, then what is heard.
+        {"resonance", "AS Resonance", "AS Resonance", "RESONANCE SUPPRESSOR", 0xff2c4154, 0xff1f2f3e, 0xffe4eef4, "brushed", 4,
+         "knurled", false,
+         {big("depth", "DEPTH"), big("sharpness", "SHARPNESS"), big("detect", "DETECT", {"0", "3", "6", "9", "12"}),
+          big("max_cut", "MAX CUT", {"0", "6", "12", "18", "24"}),
+          small("attack", "ATTACK"), small("release", "RELEASE"), small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"),
+          select("mode", "STEREO", {"LINK", "M/S", "MID", "SIDE"}, 2), select("listen", "LISTEN", {"OFF", "DELTA"}, 2),
+          small("mix", "MIX", 2), small("output", "OUTPUT", 2)},
+         "", "", "resonance"},
         // A vocal balancer: warm plum, depth and threshold, the bands on a switch.
         {"vocal_balance", "AS Vocal Balance", "AS Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
          "pointer", false,

@@ -124,8 +124,19 @@ const own = {
         width_high: "How much of the sides is left above it: 100 is unchanged, more is wider.",
         clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
         monitor: "Hear only what is being taken out."
+    },
+    resonance: {
+        sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
+        detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
+        max_cut: "The most any frequency is ever lowered, in dB."
     }
 };
+
+// The unit with words of its own, told by a parameter only it has. `has` answers for a key.
+function unit(has) {
+    return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
+         : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+}
 
 function help(key, plugin) {
     if (own[plugin] !== undefined) {
@@ -134,7 +145,7 @@ function help(key, plugin) {
     }
     if (key === "range" && plugin === "tuner") return words.range_voice;
     // A key that means something else on another unit has words of its own.
-    const own = words[key + "_" + plugin]
-    if (own !== undefined) return own;
+    const other = words[key + "_" + plugin];
+    if (other !== undefined) return other;
     return words[key] !== undefined ? words[key] : "";
 }

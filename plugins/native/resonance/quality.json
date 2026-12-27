@@ -1,0 +1,13 @@
+{
+  "processor": "org.sonora.resonance",
+  "class": "C",
+  "note": "ADR-0397, first bars, set before the first run of the C++ code: NOTHING HERE IS MEASURED ON IT YET, the CPU bars included (class C of ADR-0011 3.5 is the target the work was sliced for, not a figure). Linear gains on overlapped frames, so no THD or aliasing bar applies. What it finds, what it leaves alone, level independence, delta, mid and side, the limits and block-size independence are held by the dsp_resonance suite. The zipper sweeps run with Low at 20 Hz, so the 100 Hz tone is itself the resonance being cut.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["depth", "sharpness", "detect", "max_cut", "attack", "release", "low", "high", "mix", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 150.0,
+    "max_us": 300.0
+  }
+}

@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // What the chooser and the plug-in manager offer (plugin_offer.h): no LV2
-// example, no host-test plug-in and no retired one, one entry for an LV2 + VST3 pair, and a
+// example, no host-test plug-in and no retired one, AS Vocal Balance only where
+// AS Resonance is not there to use, one entry for an LV2 + VST3 pair, and a
 // saved insert's id still resolved for every entry left out.
 #include <QCoreApplication>
 #include <cstdio>
@@ -61,6 +62,25 @@ api::PluginCatalog catalog() {
     return c;
 }
 
+// AS Vocal Balance in every build it ships as, without and with its successor.
+std::vector<api::PluginInfo> vocal_balance_and(bool resonance, bool usable) {
+    using F = api::PluginFormat;
+    std::vector<api::PluginInfo> v = {
+        entry(F::Lv2, "urn:sonora:native:vocal_balance", "AS Vocal Balance", "EQ"),
+        entry(F::Lv2, "urn:sonora:native:vocal_balance-mono", "AS Vocal Balance (mono)", "EQ"),
+        entry(F::Vst3, "0123456789ABCDEF", "AS Vocal Balance", "EQ"),
+    };
+    if (resonance) {
+        v.push_back(entry(F::Lv2, "urn:sonora:native:resonance", "AS Resonance", "EQ"));
+        v.push_back(entry(F::Lv2, "urn:sonora:native:resonance-mono", "AS Resonance (mono)", "EQ"));
+    }
+    for (api::PluginInfo& p : v) {
+        if (p.name.find("(mono)") != std::string::npos) p.inputs = p.outputs = 1;
+        if (p.name.rfind("AS Resonance", 0) == 0) p.usable = usable;
+    }
+    return v;
+}
+
 struct NullStore : FavouritesStore {
     bool load(std::set<std::string>&, std::string&) override { return true; }
     bool save(const std::set<std::string>&, std::string&) override { return true; }
@@ -110,6 +130,39 @@ int chooser_offers_one_eq_and_resolves_the_rest() {
     return 0;
 }
 
+int resonance_takes_vocal_balance_s_place() {
+    using Flags = std::vector<bool>;
+    CHECK((withheld_plugins(vocal_balance_and(true, true)) == Flags{true, true, true, false, false}));
+    // Not installed, or refused by the scan: the old one is still offered (once: the VST3 twin yields).
+    CHECK((withheld_plugins(vocal_balance_and(false, false)) == Flags{false, false, true}));
+    CHECK((withheld_plugins(vocal_balance_and(true, false)) == Flags{false, false, true, false, false}));
+    // Somebody else's plug-in of that name is not ours to hide.
+    std::vector<api::PluginInfo> other = vocal_balance_and(true, true);
+    other[2].vendor = "Someone";
+    CHECK((replaced_plugins(other) == Flags{true, true, false, false, false}));
+
+    api::PluginCatalog c;
+    c.plugins = vocal_balance_and(true, true);
+    api::testing::FakeEngine fake;
+    ControlAdapter engine{fake};
+    ReplicaDocument doc{[&](const api::ModelRequest& r) { return engine.submitModel(r); },
+                        make_empty_session(1, 48000)};
+    InsertController inserts{doc};
+    inserts.set_catalog(c);
+    CHECK(inserts.browse("", "vocal balance", 0, true).empty());
+    CHECK(inserts.browse("", "resonance", 0, true).size() == 2);
+    // A session saved with it still finds it.
+    CHECK(inserts.find_plugin({model::PluginFormat::Lv2, "urn:sonora:native:vocal_balance", {}, {}}) != nullptr);
+
+    NullStore store;
+    PluginFavourites favourites{store};
+    PluginManagerModel manager{favourites, {}};
+    manager.onCatalog(c);
+    for (const auto& row : manager.all()) CHECK(row.name.rfind("AS Resonance", 0) == 0);
+    CHECK(manager.all().size() == 2);
+    return 0;
+}
+
 int manager_lists_the_same() {
     NullStore store;
     PluginFavourites favourites{store};
@@ -132,6 +185,7 @@ int main(int argc, char** argv) {
     int failed = 0;
     failed += rule();
     failed += chooser_offers_one_eq_and_resolves_the_rest();
+    failed += resonance_takes_vocal_balance_s_place();
     failed += manager_lists_the_same();
     if (failed == 0) std::printf("test_plugin_offer: all passed\n");
     return failed == 0 ? 0 : 1;
