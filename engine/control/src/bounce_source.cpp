@@ -86,11 +86,24 @@ bool feeds_output(const model::Snapshot& snapshot, const model::TrackEdit& track
     return false;
 }
 
+namespace {
+
+bool on_master(const model::Snapshot& snapshot, model::Id insert) {
+    const auto& chain = snapshot.edit->master_inserts;
+    return std::any_of(chain.begin(), chain.end(), [insert](const model::Insert& i) { return i.id == insert; });
+}
+
+}  // namespace
+
 bool bounce_source_plan(const model::Snapshot& snapshot, const api::BounceOptions& opts,
                         StemsPlan& out, std::string& error) {
     out = StemsPlan{};
     using Kind = api::BounceSourceKind;
-    if (opts.source.kind == Kind::Main) return true;
+    if (opts.source.kind == Kind::Main) {
+        if (opts.before_insert == 0 || on_master(snapshot, opts.before_insert)) return true;
+        error = "before= names no insert of the Master";
+        return false;
+    }
     out.folder = api::stems_folder(stems_export_name(snapshot, opts));
     return opts.source.kind == Kind::Output ? plan_outputs(snapshot, opts, out, error)
                                             : plan_tracks(snapshot, opts, out, error);
@@ -149,12 +162,37 @@ model::Snapshot bounce_prefader_snapshot(const model::Snapshot& snapshot, model:
     return s;
 }
 
+model::Snapshot bounce_before_snapshot(const model::Snapshot& snapshot, model::Id insert) {
+    model::Snapshot s = snapshot;
+    auto edit = std::make_shared<model::EditState>(*s.edit);
+    auto& chain = edit->master_inserts;
+    const auto at = std::find_if(chain.begin(), chain.end(), [insert](const model::Insert& i) { return i.id == insert; });
+    if (at != chain.end()) {
+        // By slot, not by place in the list: the chain runs in slot order.
+        const std::uint8_t from = at->slot;
+        chain.erase(std::remove_if(chain.begin(), chain.end(), [from](const model::Insert& i) { return i.slot >= from; }),
+                    chain.end());
+    }
+    model::AutomationLanes kept;
+    for (const auto& lane : edit->master_automation) {
+        const bool stays = lane && lane->param == model::AutomationParam::Plugin &&
+                           std::any_of(chain.begin(), chain.end(),
+                                       [&lane](const model::Insert& i) { return i.id == lane->insert; });
+        if (stays) kept.push_back(lane);
+    }
+    edit->master_automation = std::move(kept);
+    s.edit = std::move(edit);
+    s.mix.bus.gain_db = 0.0f;
+    return s;
+}
+
 model::Snapshot bounce_render_snapshot(const model::Snapshot& snapshot, const api::BounceOptions& opts,
                                        const StemsPlan& plan) {
     // The parser lets tap=prefader through with exactly one track id.
     if (opts.pre_fader && !opts.source.ids.empty()) {
         return bounce_prefader_snapshot(snapshot, opts.source.ids.front());
     }
+    if (opts.before_insert != 0) return bounce_before_snapshot(snapshot, opts.before_insert);
     return bounce_source_snapshot(snapshot, plan);
 }
 

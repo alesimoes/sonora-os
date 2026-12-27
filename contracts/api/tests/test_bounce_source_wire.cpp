@@ -148,6 +148,29 @@ int pre_fader_words() {
     return 0;
 }
 
+// ADR-0389: before=<insert> round-trips, is left out at 0, and is refused with
+// anything but the main mix rendered offline.
+int before_insert_words() {
+    BounceOptions o;
+    o.before_insert = 41;
+    o.file = BounceFile::Wav;
+    o.format = BounceFormat::Float32;
+    const std::string arg = format_bounce_argument(o);
+    CHECK(arg.find(" before=41") != std::string::npos);
+    BounceOptions back;
+    std::string why;
+    CHECK(parse_bounce_argument(arg, back, why) && back.before_insert == 41);
+    CHECK(format_bounce_argument(BounceOptions{}).find("before") == std::string::npos);
+    CHECK(std::string(kCapabilityBounceBeforeInsert) == "mix.bounce.before_insert");
+    CHECK(refused("before=0", "insert id"));
+    CHECK(refused("before=-3", "insert id"));
+    CHECK(refused("before=master", "insert id"));
+    CHECK(refused("before=41 source=tracks:1", "main mix"));
+    CHECK(refused("before=41 mode=realtime", "offline"));
+    CHECK(refused("before=41 normalise=-14", "not normalised"));
+    return 0;
+}
+
 int stems_keep_their_words() {
     StemsOptions s;
     std::string why;
@@ -210,6 +233,7 @@ int main() {
     if (mp3_round_trips() != 0) return 1;
     if (refusals() != 0) return 1;
     if (pre_fader_words() != 0) return 1;
+    if (before_insert_words() != 0) return 1;
     if (stems_keep_their_words() != 0) return 1;
     if (fake_engine_gates_on_the_capability() != 0) return 1;
     std::puts("bounce_source_wire: ok");

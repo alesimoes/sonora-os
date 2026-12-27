@@ -206,6 +206,26 @@ int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32
     return state_heard(path, bundle, inputs, outputs, uri, {dir, "a.json", "b.json", "bad.json", "missing.json", 750});
 }
 
+// Two files the plug-in itself ships as test data (--slot-kind files): the
+// sound must follow the file, and stay when the next one is no such file.
+int lv2_state_files(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri) {
+    CHECK(g_slot_files.size() == 2);
+    char tmpl[] = "/tmp/sonora_state_XXXXXX";
+    CHECK(mkdtemp(tmpl) != nullptr);
+    const std::string dir = tmpl;
+    std::string names[2];
+    for (std::size_t i = 0; i < 2; ++i) {
+        std::string bytes;
+        names[i] = base_name(g_slot_files[i]);
+        CHECK(read_text(g_slot_files[i], bytes) && !bytes.empty());
+        CHECK(write_text(dir + "/" + names[i], bytes));
+    }
+    CHECK(names[0] != names[1]);
+    CHECK(write_text(dir + "/bad.json", "this is not a profile"));
+    // 4 s: the leveller's memory is 3 s.
+    return state_heard(path, bundle, inputs, outputs, uri, {dir, names[0], names[1], "bad.json", "missing.json", 750});
+}
+
 // The Tone Match model (--slot-kind nam --slot-file A --slot-file B): two
 // networks the build names by their sha256, as a session asset is, copied
 // into the host's folder. The slot checks the bytes against the name, so the

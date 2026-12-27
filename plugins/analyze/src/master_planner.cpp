@@ -21,7 +21,7 @@ struct PluginName {
 constexpr PluginName kNames[] = {{"eq", "AS EQ"},
                                  {"multiband", "AS Multiband"},
                                  {"imager", "AS Imager"},
-                                 {"mastering", "AS Mastering"}};
+                                 {"mastering", "AS Mastering Console"}};
 
 const char* display_name(const std::string& id) {
     for (const auto& n : kNames)

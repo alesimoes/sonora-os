@@ -120,6 +120,44 @@ int the_copy_is_the_track_before_its_fader() {
     return 0;
 }
 
+// before= (ADR-0389): the Master up to an insert, and nothing after it.
+int the_master_before_an_insert() {
+    Rig r;
+    std::string err;
+    CHECK_OK(make_rig(r, "bounce_before_t1", err), err);
+    model::Snapshot snap = dressed(r);  // Master insert 7004, fader at -6 dB
+    auto edit = std::make_shared<model::EditState>(*snap.edit);
+    model::Insert console;
+    console.id = 7005;
+    console.slot = 1;
+    edit->master_inserts.push_back(console);
+    auto fader = std::make_shared<model::AutomationLane>();
+    fader->param = model::AutomationParam::Volume;
+    auto first = std::make_shared<model::AutomationLane>();
+    first->param = model::AutomationParam::Plugin;
+    first->insert = 7004;
+    auto second = std::make_shared<model::AutomationLane>(*first);
+    second->insert = 7005;
+    edit->master_automation = {fader, first, second};
+    snap.edit = edit;
+
+    api::BounceOptions o;
+    std::string why;
+    CHECK(api::parse_bounce_argument("before=7005", o, why));
+    StemsPlan plan;
+    CHECK_OK(bounce_source_plan(snap, o, plan, err), err);
+    const model::Snapshot cut = bounce_render_snapshot(snap, o, plan);
+    CHECK(cut.edit->master_inserts.size() == 1 && cut.edit->master_inserts[0].id == 7004);
+    CHECK(cut.edit->master_automation.size() == 1 && cut.edit->master_automation[0]->insert == 7004);
+    CHECK(cut.mix.bus.gain_db == 0.0f);
+    CHECK(cut.edit->tracks.size() == snap.edit->tracks.size());
+    CHECK(snap.edit->master_inserts.size() == 2 && snap.mix.bus.gain_db == -6.0f);
+
+    CHECK(api::parse_bounce_argument("before=99", o, why));
+    CHECK(!bounce_source_plan(snap, o, plan, err) && err.find("no insert of the Master") != std::string::npos);
+    return 0;
+}
+
 // Left channel over the tone the track plays, at the loudest sample.
 double scale_of(const std::vector<float>& lr, int track) {
     double best = 0.0, ratio = 0.0;
@@ -198,6 +236,7 @@ int the_render_ignores_fader_pan_and_bus() {
 
 int main() {
     if (the_copy_is_the_track_before_its_fader() != 0) return 1;
+    if (the_master_before_an_insert() != 0) return 1;
     if (the_render_ignores_fader_pan_and_bus() != 0) return 1;
     std::puts("bounce_prefader: ok");
     return 0;

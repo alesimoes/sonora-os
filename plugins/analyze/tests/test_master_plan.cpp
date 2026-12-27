@@ -297,6 +297,29 @@ void test_loudness_owner_rule() {
           "something after the console takes loudness away from it");
 }
 
+// AS Mastering (ADR-0389) owns the loudness by its destination, once its
+// limiter drives; no tag, whoever set it.
+void test_mastering2_owns_loudness() {
+    Insert console;
+    console.id = 7;
+    console.plugin.id = "urn:sonora:native:mastering2";
+    console.plugin.name = "AS Mastering";
+    MixState mix;
+    const auto owner = [&](std::vector<ParamValue> values, bool bypass = false) {
+        mix.inserts = {InsertMix{7, bypass, std::move(values), {}}};
+        return master_loudness_owner({console}, mix);
+    };
+    check(!owner({}).owned, "a console nobody set leaves the bounce as it is");
+    const LoudnessOwner streaming = owner({{"s13_drive", 4.0f}});
+    check(streaming.owned && streaming.target_lufs == -14.0 && streaming.ceiling_dbtp == -1.0, "streaming by default");
+    const LoudnessOwner cd = owner({{"s13_drive", 4.0f}, {"destination", 2.0f}});
+    check(loudness_owned_line(cd) == "Loudness set by the master chain (target -9 LUFS, -0.3 dBTP)", "the CD's figures, in tenths");
+    const LoudnessOwner own = owner({{"s13_drive", 4.0f}, {"destination", 3.0f}, {"target_lufs", -11.5f}, {"ceiling_dbtp", -2.0f}});
+    check(own.target_lufs == -11.5 && own.ceiling_dbtp == -2.0, "custom reads its two settings");
+    check(!owner({{"s13_drive", 4.0f}}, true).owned, "bypassed: no owner");
+    check(!owner({{"s13_drive", 4.0f}, {"s13_on", 0.0f}}).owned, "its limiter out: no owner");
+}
+
 }  // namespace
 
 int main() {
@@ -307,6 +330,7 @@ int main() {
     test_cpu_budget();
     test_dense_mix();
     test_loudness_owner_rule();
+    test_mastering2_owns_loudness();
     if (g_failures) return 1;
     std::puts("analyze_master_plan: ok");
     return 0;

@@ -40,6 +40,10 @@ struct ParamEvent {
 struct Transport {
     double tempo_bpm = 120.0;
     bool tempo_valid = false;  // false: processors use their own tempo parameter
+    // True while the host renders to a file rather than to a listener. A
+    // processor with an audition (A/B, delta, a mono check) plays its normal
+    // path then, so a check left on is never printed (ADR-0389 section 6).
+    bool offline = false;
 };
 
 struct AudioBuffers {

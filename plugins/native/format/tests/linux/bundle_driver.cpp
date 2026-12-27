@@ -51,7 +51,8 @@
 //                        sound, a bad file (not JSON) keeps the previous one.
 //                        With --slot-kind nam (--slot-file A --slot-file B)
 //                        the file is a network named by its sha256, proven
-//                        the same way.
+//                        the same way; --slot-kind files likewise, with two
+//                        files under their own names.
 //   --scenario setup     (VST3) setupProcessing() with a new rate and block
 //                        size between two process() calls, on an active
 //                        component and on one the host deactivated first,
@@ -119,6 +120,9 @@ bool g_slot_json = false;
 // --slot-kind nam --slot-file PATH (twice): the file slot is a Tone Match
 // model, a .nam named by its sha256; the two files are the build's.
 bool g_slot_nam = false;
+// --slot-kind files --slot-file PATH (twice): two files that sound different,
+// by their own names (AS Mastering's profile).
+bool g_slot_plain = false;
 std::vector<std::string> g_slot_files;
 // --state-param INDEX=VALUE (repeatable): a plain value for the processor's
 // parameter INDEX (its Descriptor index, bypass = 0), applied to every
@@ -176,6 +180,7 @@ int main(int argc, char** argv) {
         else if (std::strcmp(argv[i], "--slot-kind") == 0) {
             g_slot_json = std::strcmp(argv[i + 1], "json") == 0;
             g_slot_nam = std::strcmp(argv[i + 1], "nam") == 0;
+            g_slot_plain = std::strcmp(argv[i + 1], "files") == 0;
         }
         else if (std::strcmp(argv[i], "--slot-file") == 0) g_slot_files.emplace_back(argv[i + 1]);
         else if (std::strcmp(argv[i], "--telemetry") == 0) g_telemetry = std::atoi(argv[i + 1]) != 0;
@@ -204,7 +209,7 @@ int main(int argc, char** argv) {
         r = lv2_state(lv2, bundle, inputs, outputs, uri);
     else
         std::fprintf(stderr, "usage: %s (--vst3 BINARY --scenario lazy|oversize|threads|late|nokey|wide|setup | --scenario burst (no bundle) |"
-                             " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI --slot-id ID --slot-kind wav|json|nam --slot-file PATH])\n",
+                             " --lv2 BINARY --bundle DIR [--inputs N --outputs N] --scenario lazy|options|state [--state 1 --uri URI --slot-id ID --slot-kind wav|json|nam|files --slot-file PATH])\n",
                      argv[0]);
     if (r == 0) std::printf("bundle_driver %s: pass\n", scenario.c_str());
     return r;

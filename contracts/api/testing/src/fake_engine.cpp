@@ -2100,6 +2100,12 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
             why = "mix.bounce: unknown word \"tap\"";
             return false;
         }
+        // ADR-0389: as an engine without before= does.
+        if (o.before_insert != 0 && std::find(cfg_.capabilities.begin(), cfg_.capabilities.end(),
+                                              std::string(kCapabilityBounceBeforeInsert)) == cfg_.capabilities.end()) {
+            why = "mix.bounce: unknown word \"before\"";
+            return false;
+        }
         if (recording) {
             why = "stop recording before bouncing";
             return false;

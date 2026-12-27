@@ -36,6 +36,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.imager", "Stereo imager: sets the width of the low, mid and high bands separately, keeping the bass centred and mono-safe."},
     {"org.sonora.limiter", "Look-ahead peak limiter: raises the level up to a ceiling without letting the peaks through."},
     {"org.sonora.mastering", "Mastering console: EQ, compressor, saturation, width and limiter in one chain, with a loudness meter and auto-level."},
+    {"org.sonora.mastering2", "Mastering: the whole mastering flow in fourteen stages, from the input check to a true-peak limiter, each with its own bypass, meter and controls."},
     {"org.sonora.mixbus", "Mix bus processor: a glue compressor with a stepped ratio and auto release, followed by console colour and width."},
     {"org.sonora.multiband", "Multiband compressor with three or four bands and a choice of minimum-phase or linear-phase crossovers."},
     {"org.sonora.opto", "Smooth, slow-reacting optical-style leveling compressor; well suited to vocals and bass."},

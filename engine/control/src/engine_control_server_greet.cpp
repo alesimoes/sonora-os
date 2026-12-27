@@ -63,6 +63,7 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPluginGraphs);
     hello.capabilities.push_back(api::kCapabilityBounceSource);
     hello.capabilities.push_back(api::kCapabilityBouncePreFader);
+    hello.capabilities.push_back(api::kCapabilityBounceBeforeInsert);
     hello.capabilities.push_back(api::kCapabilityAbout);
     hello.capabilities.push_back(api::kCapabilityUnusedMedia);
     hello.capabilities.push_back(api::kCapabilityBounceDropouts);

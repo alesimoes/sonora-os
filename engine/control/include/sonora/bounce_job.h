@@ -36,6 +36,8 @@ public:
 
     // True from a successful start() until collect(). The control thread's.
     bool active() const { return active_; }
+    // The running job records the live mix rather than rendering a copy.
+    bool real_time() const { return real_time_ != nullptr; }
     // Starts `opts` on a copy of `snapshot`. False, `error` set, when it
     // cannot (a real-time bounce needs a stopped transport, say); the job is
     // then not active. `inserts`: how an offline render runs plug-in

@@ -64,14 +64,14 @@ endif()
 # The subcommands (app/commands.h): a pass's real command file replaces its
 # stub by existing; fragments do not add app/cmd_*.cpp.
 set(_sonora_analyze_app app/main.cpp)
-foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural master vocalglue tonematch_drum separate models refx synctracks guitar_rebuild guitar_layer measure compare role_profile finisher_learn)
+foreach(_cmd key timbre tone vocal beat tonematch mixbalance tonematch_neural master vocalglue tonematch_drum separate models refx synctracks guitar_rebuild guitar_layer master2 measure compare role_profile finisher_learn)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/app/cmd_${_cmd}.cpp")
     list(APPEND _sonora_analyze_app app/cmd_${_cmd}.cpp)
   else()
     list(APPEND _sonora_analyze_app app/cmd_${_cmd}_stub.cpp)
   endif()
 endforeach()
-add_executable(sonora-analyze ${_sonora_analyze_app})
+add_executable(sonora-analyze ${_sonora_analyze_app} app/master2_codec.cpp)
 target_link_libraries(sonora-analyze PRIVATE sonora_analyze sonora_audiofile sonora_json)
 
 add_executable(test_analyze_mastering tests/test_mastering.cpp)
@@ -157,7 +157,7 @@ endforeach()
 # cmd_vocal. The usage line holds for the stub and for the real command.
 sonora_analyze_cli_test(analyze_cli_vocal_usage 2 "usage: sonora-analyze vocal-balance" vocal-balance)
 
-foreach(_fragment models key timbre tone vocal beat beat_tempo tonematch_neural tonematch master vocalglue tonematch_drum separate mixbalance refx param_predictor render_batch finisher_tips measure finisher_learn synctracks guitar_rebuild guitar_layer)
+foreach(_fragment models key timbre tone vocal beat beat_tempo tonematch_neural tonematch master master2 vocalglue tonematch_drum separate mixbalance refx param_predictor render_batch finisher_tips measure finisher_learn synctracks guitar_rebuild guitar_layer)
   if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/${_fragment}.cmake")
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/${_fragment}.cmake")
   endif()

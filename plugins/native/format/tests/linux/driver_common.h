@@ -63,6 +63,7 @@ extern double g_burst_tone_hz;  // --burst-tone HZ, see drive() in driver_block.
 extern std::string g_slot_id;
 extern bool g_slot_json;
 extern bool g_slot_nam;
+extern bool g_slot_plain;
 extern std::vector<std::string> g_slot_files;
 extern std::vector<std::pair<uint32_t, double>> g_state_params;
 extern bool g_telemetry;
@@ -80,6 +81,7 @@ int vst3_setup(const char* path);
 int lv2_lazy(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs);
 int lv2_options(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs);
 int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
+int lv2_state_files(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
 int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
 int lv2_state_nam(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri);
 

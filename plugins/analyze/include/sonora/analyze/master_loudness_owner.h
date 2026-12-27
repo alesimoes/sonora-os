@@ -10,6 +10,9 @@
 // chain's ceiling (the bounce stage caps only at -1 dBFS sample peak).
 // Without an assistant chain the bounce behaves as it does today.
 //
+// AS Mastering (ADR-0389) owns loudness too once its limiter drives the mix:
+// its destination is the target, whoever set it.
+//
 // The rule and its strings live here, pure and testable; the Bounce window
 // (PR-C) only reads them. Offline / control thread; allocates.
 #pragma once
@@ -19,6 +22,7 @@
 #include <string>
 
 #include "sonora/model/model.h"
+#include "sonora/native/mastering2.h"
 
 namespace sonora::analyze {
 
@@ -43,6 +47,25 @@ inline const model::ParamValue* master_param(const model::InsertMix& m, const ch
     return nullptr;
 }
 
+// The console's own parameters, by its ids; what is not in the list is at its
+// default (stages 13 and 14 on, no drive, streaming).
+inline LoudnessOwner mastering2_loudness_owner(const model::InsertMix& m) {
+    namespace m2 = sonora::native::mastering2;
+    const auto now = [&m](const char* key, float other) {
+        const model::ParamValue* p = master_param(m, key);
+        return p != nullptr ? p->value : other;
+    };
+    LoudnessOwner o;
+    if (now("s13_on", 1.0f) < 0.5f || now("s14_on", 1.0f) < 0.5f || now("s13_drive", 0.0f) <= 0.0f) return o;
+    const int destination = static_cast<int>(std::lround(now("destination", 0.0f)));
+    if (destination < 0 || destination > static_cast<int>(m2::kDestCustom)) return o;
+    o.owned = true;
+    const bool custom = destination == static_cast<int>(m2::kDestCustom);
+    o.target_lufs = custom ? now("target_lufs", -14.0f) : m2::kPresets[destination].target_lufs;
+    o.ceiling_dbtp = custom ? now("ceiling_dbtp", -1.0f) : m2::kPresets[destination].ceiling_dbtp;
+    return o;
+}
+
 // `master` is EditState::master_inserts, `mix` the snapshot's MixState (the
 // console's values live there).
 inline LoudnessOwner master_loudness_owner(const std::vector<model::Insert>& master, const model::MixState& mix) {
@@ -50,6 +73,10 @@ inline LoudnessOwner master_loudness_owner(const std::vector<model::Insert>& mas
     for (const auto& ins : master)
         if (ins.active && (!last || ins.slot > last->slot)) last = &ins;
     LoudnessOwner o;
+    if (last && last->plugin.id == "urn:sonora:native:mastering2") {
+        const model::InsertMix* console = mix.find_insert(last->id);
+        return console && !console->bypass ? mastering2_loudness_owner(*console) : o;
+    }
     if (!last || last->plugin.id != "urn:sonora:native:mastering" || !has_master_assistant_tag(last->plugin.name))
         return o;
     const model::InsertMix* values = mix.find_insert(last->id);
@@ -67,7 +94,7 @@ inline LoudnessOwner master_loudness_owner(const std::vector<model::Insert>& mas
 
 inline std::string loudness_owned_line(const LoudnessOwner& o) {
     char buf[96];
-    std::snprintf(buf, sizeof buf, "Loudness set by the master chain (target %.0f LUFS, %.0f dBTP)", o.target_lufs,
+    std::snprintf(buf, sizeof buf, "Loudness set by the master chain (target %g LUFS, %g dBTP)", o.target_lufs,
                   o.ceiling_dbtp);
     return buf;
 }

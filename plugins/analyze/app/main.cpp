@@ -240,6 +240,7 @@ const Command kCommands[] = {
     {"mixbalance", sonora::analyze::app::run_mixbalance_command},
     {"tonematch-neural", sonora::analyze::app::run_tonematch_neural_command},
     {"master", sonora::analyze::app::run_master_command},
+    {"master2", sonora::analyze::app::run_master2_command},
     {"vocalglue", sonora::analyze::app::run_vocalglue_command},
     {"tonematch-drum", sonora::analyze::app::run_tonematch_drum_command},
     {"separate", sonora::analyze::app::run_separate_command},

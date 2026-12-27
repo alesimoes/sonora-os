@@ -46,21 +46,33 @@ QtObject {
     property var companions: null
     function followers(key) { return companions !== null ? companions(key) : [] }
 
-    function begin() { inserts.paramBegin() }
+    // The operator set `key` by hand: once a gesture, at its end. A value that
+    // arrives from anywhere else (automation, an analysis) does not say so.
+    signal edited(string key)
+    property string moving: ""
+
+    function begin() { moving = ""; inserts.paramBegin() }
     function move(key, position) {
+        moving = key
         inserts.paramPosition(key, position)
         for (const other of followers(key)) inserts.paramPosition(other, position)
     }
-    function end() { inserts.paramEnd() }
+    function end() {
+        inserts.paramEnd()
+        const key = moving
+        moving = ""
+        if (key !== "") edited(key)
+    }
     function reset(key) {
         const others = followers(key)
-        if (others.length === 0) { inserts.paramReset(key); return }
+        if (others.length === 0) { inserts.paramReset(key); edited(key); return }
         begin()
         for (const each of [key].concat(others)) inserts.paramPosition(each, spec(each).defaultPosition)
+        moving = key
         end()
     }
     function pick(key, step) {
-        if (followers(key).length === 0) { inserts.paramStep(key, step); return }
+        if (followers(key).length === 0) { inserts.paramStep(key, step); edited(key); return }
         const last = Math.max(1, spec(key).labels.length - 1)
         begin()
         move(key, step / last)
@@ -75,6 +87,7 @@ QtObject {
             for (const other of others) inserts.paramPosition(other, now(key).position)
             end()
         }
+        edited(key)
         return true
     }
 

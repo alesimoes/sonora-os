@@ -24,7 +24,7 @@ std::vector<FaceRack> rest_racks() {
         // their own gain) and lettered in one colour, so no two knobs read alike.
         // The two mid frequencies used to be two knobs both called FREQ, spread
         // along a row that did not line up with the bands above it.
-        {"mastering", "AS Mastering", "AS Mastering", "MASTERING CONSOLE", 0xff2c3138, 0xff1f2328, 0xffe6e8ea,
+        {"mastering", "AS Mastering Console", "AS Mastering Console", "MASTERING CONSOLE", 0xff2c3138, 0xff1f2328, 0xffe6e8ea,
          "brushed", 4, "knurled", false,
          {banded(1, big("low_gain", "LOW 100 Hz", db9)), banded(2, big("lowmid_gain", "LOW-MID", db9)),
           banded(3, big("highmid_gain", "HIGH-MID", db9)), banded(4, big("high_gain", "HIGH 10 kHz", db9)),

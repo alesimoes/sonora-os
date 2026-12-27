@@ -13,7 +13,7 @@ import Sonora
 Item {
     id: view
     property InsertModel inserts: null
-    // "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "rack" or "" (none).
+    // "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "rack" or "" (none).
     property string kind: ""
     // The window's shell, so a value typed on a knob keeps the keys to itself.
     property var shell: null
@@ -47,6 +47,7 @@ Item {
                          : view.kind === "aurea" ? aurea : view.kind === "tape" ? tape
                          : view.kind === "echo" ? echo : view.kind === "dehum" ? dehum
                          : view.kind === "stereolock" ? stereolock
+                         : view.kind === "mastering2" ? mastering2
                          : view.kind === "rack" ? rack : null
     }
     Component {
@@ -82,6 +83,10 @@ Item {
     Component {
         id: stereolock
         FaceplateStereoLock { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
+    }
+    Component {
+        id: mastering2
+        FaceplateMastering2 { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
     }
     Component {
         id: rack

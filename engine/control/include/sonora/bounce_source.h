@@ -47,8 +47,12 @@ model::Snapshot bounce_source_snapshot(const model::Snapshot& snapshot, const St
 // the chain. Whatever else the document holds is as it was.
 model::Snapshot bounce_prefader_snapshot(const model::Snapshot& snapshot, model::Id track);
 
+// before= (ADR-0389): the main mix as it enters `insert` of the Master:
+// without that insert, the ones after it, their automation and the fader.
+model::Snapshot bounce_before_snapshot(const model::Snapshot& snapshot, model::Id insert);
+
 // What mix.bounce renders for `opts`: the pre-fader copy with tap=prefader,
-// else bounce_source_snapshot(). `plan` is bounce_source_plan()'s.
+// the Master cut short with before=, else bounce_source_snapshot(). `plan` is bounce_source_plan()'s.
 model::Snapshot bounce_render_snapshot(const model::Snapshot& snapshot, const api::BounceOptions& opts,
                                        const StemsPlan& plan);
 

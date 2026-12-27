@@ -36,7 +36,7 @@ using namespace sonora::plugin;
 #pragma GCC diagnostic ignored "-Winvalid-offsetof"
 #endif
 static_assert(kLayoutVersion == 2, "the asserts below describe layout version 2");
-static_assert(kClockLayoutVersion == 1, "the asserts below describe clock layout version 1");
+static_assert(kClockLayoutVersion == 2, "the asserts below describe clock layout version 2");
 
 static_assert(sizeof(ParamChange) == 24, "ParamChange");
 static_assert(offsetof(ParamChange, block) == 0, "ParamChange::block");
@@ -105,7 +105,7 @@ static_assert(offsetof(ClockHeader, sample_rate) == 16, "clock sample_rate");
 static_assert(offsetof(ClockHeader, block_frames) == 20, "clock block_frames");
 static_assert(offsetof(ClockHeader, period_ns) == 24, "period_ns");
 static_assert(offsetof(ClockHeader, tick) == 64, "tick");
-static_assert(offsetof(ClockHeader, reserved0) == 68, "clock reserved0");
+static_assert(offsetof(ClockHeader, printing) == 68, "clock printing");
 static_assert(offsetof(ClockHeader, callback_ns) == 72, "callback_ns");
 #if defined(__GNUC__)
 #pragma GCC diagnostic pop
@@ -566,6 +566,12 @@ void clock_region() {
     CHECK(c->period_ns == 2666666);
     CHECK(clock_valid(*c, sizeof(ClockHeader)));
     CHECK(!clock_valid(*c, sizeof(ClockHeader) - 1));
+    // Nothing prints until the engine says so, and saying so is all it moves.
+    CHECK(c->printing.load() == 0);
+    publish_printing(*c, true);
+    CHECK(c->printing.load() == 1 && c->tick.load() == 0 && clock_valid(*c, sizeof(ClockHeader)));
+    publish_printing(*c, false);
+    CHECK(c->printing.load() == 0);
     CHECK(clock_compatible(version_words(r.base)));
     c->wake_mode = 2;
     CHECK(!clock_valid(*c, sizeof(ClockHeader)));
