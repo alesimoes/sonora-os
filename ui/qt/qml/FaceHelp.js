@@ -69,7 +69,49 @@ const words = {
     range_voice: "The pitch range of the voice or instrument."
 };
 
+// Units whose words differ from the shared ones: a key here wins. A band's
+// key (b3_depth) is looked up without its band.
+const own = {
+    stereo_lock: {
+        strength: "How much of every band's correction is applied: 0 corrects nothing, 100 is what the bands ask for.",
+        mix: "Blend of the corrected sound with the original. 0 is the original through the band filters.",
+        output: "Level after everything else.",
+        threshold: "A side louder than the other by less than this is left alone, in every band.",
+        window: "How long the unit listens before it judges a band. Long is steady, short reacts sooner.",
+        monitor: "What you hear: the output, its centre, its sides, or only what is being taken out.",
+        attack: "How long a correction takes to come in.",
+        release: "How long a correction takes to let go once it is not needed.",
+        law: "How the correction is computed. Old is how sessions saved before this version sound.",
+        balance: "Pulls this band to the centre when one side is louder.",
+        max: "The most this band may be shifted, in dB on each side.",
+        target: "Narrow this band only while left and right agree less than this: 1 is mono, 0 is unrelated.",
+        amount: "Old law: how far the sides may be turned down. 100 % lets them go all the way.",
+        bal_depth: "How much of the difference between the sides is corrected: 100 centres the band, 50 goes half way.",
+        depth: "How much of the needed narrowing is done: 100 reaches KEEP ABOVE, 50 goes half way in dB.",
+        range: "The most the sides of this band may be turned down.",
+        solo: "Hear this band alone. Several can be on.",
+        comp: "Compresses the centre, the sides, or both together with one gain.",
+        comp_thr: "The level above which the band is turned down.",
+        comp_ratio: "How strongly it is turned down above the threshold.",
+        comp_att: "How fast the compressor reacts.",
+        comp_rel: "How fast the compressor lets go.",
+        comp_gain: "Level added back after the compressor. On SIDE it makes the band wider."
+    },
+    bass_mono: {
+        freq: "Below this the low end is folded to the centre.",
+        slope: "How steeply the sides fall below MONO BELOW. Clean is gentle and never swaps left and right; 12, 18 and 24 go deeper but turn the sides over around the dial.",
+        width_low: "How much of the sides is left below MONO BELOW: 0 is mono, 100 is unchanged.",
+        width_high: "How much of the sides is left above it: 100 is unchanged, more is wider.",
+        clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
+        monitor: "Hear only what is being taken out."
+    }
+};
+
 function help(key, plugin) {
+    if (own[plugin] !== undefined) {
+        const word = own[plugin][key.replace(/^b[1-6]_/, "")];
+        if (word !== undefined) return word;
+    }
     if (key === "range" && plugin === "tuner") return words.range_voice;
     return words[key] !== undefined ? words[key] : "";
 }

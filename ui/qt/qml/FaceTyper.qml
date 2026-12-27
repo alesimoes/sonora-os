@@ -56,7 +56,7 @@ Rectangle {
         Keys.onEnterPressed: typer.commit()
     }
     function commit() {
-        if (face.inserts.paramSetText(param, input.text) === true) finish()
+        if (face.typed(param, input.text)) finish()
         else bad = true
     }
 }

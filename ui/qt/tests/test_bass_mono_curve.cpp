@@ -115,6 +115,32 @@ static void clean_law() {
     CHECK(near(bass_mono_side_percent({100.0, kBassMonoClean, 0.0, 100.0}, 100.0), 100.0 * std::sqrt(1.25), 1e-9));
 }
 
+// Clean on the dial (ADR-0388): the numbers plugins/native/bass_mono/tests/test_bass_mono_v2.cpp
+// holds the processor to, so the window and the sound cannot part.
+static void clean_on_the_dial() {
+    const struct { double wl, wh, ratio, percent, degrees; } table[] = {
+        {0.0, 100.0, 0.25, 13.2126, 84.3109}, {0.0, 100.0, 1.0, 50.0, 67.8421},  {0.0, 100.0, 2.0, 85.6651, 48.9614},
+        {0.0, 100.0, 8.0, 112.4436, 7.1588},  {25.0, 150.0, 0.5, 44.854, 45.5545}, {25.0, 150.0, 3.8, 162.7657, 22.3899}};
+    for (const auto& t : table) {
+        const BassMonoSettings s{90.0, kBassMonoClean, t.wl, t.wh, true};
+        CHECK(near(bass_mono_side_percent(s, 90.0 * t.ratio), t.percent, 1e-3));
+        CHECK(near(bass_mono_side_degrees(s, 90.0 * t.ratio), t.degrees, 1e-3));
+    }
+    CHECK(near(bass_mono_side_db({90.0, kBassMonoClean, 0.0, 100.0, true}, 90.0), -6.0206, 1e-3));
+}
+
+static void fold_point() {
+    CHECK(near(bass_mono_fold_hz({90.0, kBassMonoClean, 0.0, 100.0, true}), 90.0, 0.5));
+    CHECK(near(bass_mono_fold_hz({90.0, kBassMonoClean, 0.0, 100.0, false}), 90.0 / 3.7698, 0.2));
+    CHECK(near(bass_mono_fold_hz({90.0, 24, 0.0, 100.0}), 90.0, 0.5));
+    // The low width over half the high one: never 6 dB down. Nor when the lows are the wider.
+    CHECK(bass_mono_fold_hz({90.0, 24, 60.0, 100.0}) == 0.0 && bass_mono_fold_hz({90.0, 24, 100.0, 0.0}) == 0.0);
+    // 12 dB/oct turns the sides over around the dial; Clean never passes a quarter turn.
+    CHECK(std::fabs(bass_mono_side_degrees({90.0, 12, 0.0, 100.0}, 90.0)) > 90.0);
+    for (double hz = 5.0; hz < 5000.0; hz *= 1.1)
+        CHECK(std::fabs(bass_mono_side_degrees({90.0, kBassMonoClean, 0.0, 100.0, true}, hz)) < 90.0);
+}
+
 static void positions() {
     BassMonoSettings s = bass_mono_from_positions(0.0, 0, 0.0, 0.0);
     CHECK(near(s.mono_below_hz, 20.0) && s.slope_db == 6 && near(s.width_low_pct, 0.0) && near(s.width_high_pct, 0.0));
@@ -144,6 +170,8 @@ int main() {
     both_widths_mix();
     closed_forms();
     clean_law();
+    clean_on_the_dial();
+    fold_point();
     positions();
     words();
     return failures == 0 ? 0 : 1;

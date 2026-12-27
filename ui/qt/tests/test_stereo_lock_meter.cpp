@@ -29,7 +29,7 @@ const double kNaN = std::numeric_limits<double>::quiet_NaN();
 const QColor kInk(0xef, 0xe6, 0xc8), kDim(0xb3, 0xab, 0x92), kPointer(0x3f, 0xd0, 0xc4);
 
 QImage draw(StereoLockMeterItem& m) {
-    QImage img(176, 100, QImage::Format_ARGB32);
+    QImage img(176, 178, QImage::Format_ARGB32);
     img.fill(QColor(0x23, 0x2c, 0x31));
     QPainter p(&img);
     m.paint(&p);
@@ -95,6 +95,30 @@ int clamps_and_target() {
     return 0;
 }
 
+int width_and_compression() {
+    StereoLockMeterItem m;
+    CHECK(m.widthText() == "--" && m.reductionText() == "off");
+    m.setWidthIn(-12.0);
+    m.setWidthOut(-21.0);
+    m.setReductionMid(6.0);
+    m.setReductionSide(3.0);
+    m.advance(33);
+    CHECK(m.widthText() == "in -12.0  out -21.0");
+    QImage img = draw(m);
+    CHECK(img.pixelColor(88, 118) == kInk);      // 8 + 160 * 18 / 36, the trough at y 112..124
+    CHECK(img.pixelColor(48, 118) == kPointer);  // 8 + 160 * 9 / 36
+    // Nothing is drawn of a compressor that is off; on, the mid runs above the side.
+    CHECK(img.pixelColor(20, 163) != QColor(0xff, 0xd3, 0x6b));
+    m.setCompActive(true);
+    CHECK(m.reductionText() == "M -6.0  S -3.0");
+    img = draw(m);
+    CHECK(img.pixelColor(60, 163) == QColor(0xff, 0xd3, 0x6b) && img.pixelColor(100, 163) != QColor(0xff, 0xd3, 0x6b));
+    CHECK(img.pixelColor(40, 169) == kPointer && img.pixelColor(60, 169) != kPointer);
+    m.setBypassed(true);
+    CHECK(m.widthText() == "in -12.0" && m.reductionText() == "--");
+    return 0;
+}
+
 int missing_values_hide() {
     StereoLockMeterItem m;
     m.setBalanceIn(2.0);
@@ -147,7 +171,7 @@ int bypass_and_skipped_stages() {
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
-    if (no_reading() || follows_the_feed() || clamps_and_target() || missing_values_hide() || bypass_and_skipped_stages()) return 1;
+    if (no_reading() || follows_the_feed() || clamps_and_target() || width_and_compression() || missing_values_hide() || bypass_and_skipped_stages()) return 1;
     std::printf("stereo_lock_meter: ok\n");
     return 0;
 }

@@ -71,11 +71,12 @@ std::vector<FaceRack> more_racks() {
           small("high_xover", "HIGH X-OVER")}},
         // A bass-mono strip: dark graphite, the crossover on a big pointer, the curve it draws on the right.
         // IN is the unit's bypass (the panel's own switch), so no toggle of its own.
-        {"bass_mono", "AS Bass Mono", "AS Bass Mono", "BASS MONO", 0xff34373a, 0xff232527, 0xffefe4c2, "brushed", 2,
+        {"bass_mono", "AS Bass Mono", "AS Bass Mono", "BASS MONO", 0xff34373a, 0xff232527, 0xffefe4c2, "brushed", 3,
          "pointer", false,
          {big("freq", "MONO BELOW", {"20", "50", "100", "200", "500"}),
-          wheel("slope", "dB/OCT", {"6", "12", "18", "24", "CLEAN"}),
-          small("width_low", "WIDTH LOW"), small("width_high", "WIDTH HIGH")},
+          wheel("slope", "FOLD dB/OCT", {"6", "12", "18", "24", "CLEAN"}),
+          only_when(toggle("clean_law", "CLEAN ON DIAL", 0), "slope", 4), small("width_low", "LOW WIDTH"),
+          small("width_high", "HIGH WIDTH"), toggle("monitor", "LISTEN REMOVED")},
          "", "", "bass_mono"},
         // A utility strip: plain grey, gain and balance, switches for the rest.
         {"utility", "AS Utility", "AS Utility", "GAIN & POLARITY", 0xff8d9094, 0xff777a7e, 0xff1d1f21, "brushed", 2,
