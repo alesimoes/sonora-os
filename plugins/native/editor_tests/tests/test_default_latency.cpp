@@ -39,6 +39,7 @@
 #include "sonora/native/dehum.h"
 #include "sonora/native/delay.h"
 #include "sonora/native/eq.h"
+#include "sonora/native/exciter.h"
 #include "sonora/native/fet.h"
 #include "sonora/native/gate.h"
 #include "sonora/native/bass_mono.h"
@@ -98,6 +99,7 @@ std::vector<Entry> zero_latency_processors() {
         {"dehum", [] { return make_dehum(); }},
         {"delay", [] { return make_delay(); }},
         {"eq", [] { return make_eq(); }},
+        {"exciter", [] { return make_exciter(); }},
         {"fet", [] { return make_fet(); }},
         {"gate", [] { return make_gate(); }},
         {"imager", [] { return make_imager(); }},
@@ -165,6 +167,9 @@ struct Mode {
 void explicit_modes_report_latency() {
     const std::vector<Mode> modes = {
         {"eq analog matched (2x)", [] { return make_eq(); }, {{"mode", 1.0f}}},
+        {"exciter eco (2x)", [] { return make_exciter(); }, {{"quality", 0.0f}}},
+        {"exciter standard (4x)", [] { return make_exciter(); }, {{"quality", 1.0f}}},
+        {"exciter high (8x)", [] { return make_exciter(); }, {{"quality", 2.0f}}},
         {"fet standard (4x)", [] { return make_fet(); }, {{"quality", 1.0f}}},
         {"fet high (8x)", [] { return make_fet(); }, {{"quality", 2.0f}}},
         {"opto standard (4x)", [] { return make_opto(); }, {{"quality", 1.0f}}},

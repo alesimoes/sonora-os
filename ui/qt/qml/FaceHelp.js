@@ -125,6 +125,15 @@ const own = {
         clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
         monitor: "Hear only what is being taken out."
     },
+    exciter: {
+        high_tune: "Where the high side starts: only what is above this is driven and added.",
+        high_drive: "How hard the high side is pushed: more makes more harmonics, denser and a little louder.",
+        high_mix: "How much of the high side is added to the sound. At 0 it adds nothing.",
+        low_tune: "Where the low side ends: only what is below this is driven.",
+        low_drive: "How hard the low side is pushed: more makes more harmonics a small speaker can play.",
+        low_mix: "How much of the low side is added to the sound. At 0 it adds nothing.",
+        listen: "Added: hear only what the unit adds. It is never in a bounce."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -135,7 +144,7 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("max_cut") ? "resonance" : has("high_tune") ? "exciter" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").

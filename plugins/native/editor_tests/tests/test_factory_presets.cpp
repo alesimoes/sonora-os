@@ -31,6 +31,7 @@
 #include "sonora/native/dehum.h"
 #include "sonora/native/delay.h"
 #include "sonora/native/eq.h"
+#include "sonora/native/exciter.h"
 #include "sonora/native/fet.h"
 #include "sonora/native/gate.h"
 #include "sonora/native/imager.h"
@@ -81,6 +82,7 @@ const std::map<std::string, Make> kProcessors = {
     {"dehum", [] { return make_dehum(); }},
     {"delay", [] { return make_delay(); }},
     {"eq", [] { return make_eq(); }},
+    {"exciter", [] { return make_exciter(); }},
     {"fet", [] { return make_fet(); }},
     {"gate", [] { return make_gate(); }},
     {"imager", [] { return make_imager(); }},

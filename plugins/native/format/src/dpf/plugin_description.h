@@ -29,6 +29,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.dehum", "Mains hum remover: finds the 50 or 60 Hz hum and every harmonic up to 8 kHz in the signal and subtracts it, leaving the notes alone. Zero latency."},
     {"org.sonora.delay", "Stereo delay with feedback, tone shaping on the repeats and tempo-synced times."},
     {"org.sonora.eq", "Parametric equaliser: shelves and bells with frequency, gain and Q, plus high and low cuts."},
+    {"org.sonora.exciter", "Exciter: adds harmonics above a high frequency and below a low one, in parallel with the untouched signal, for air, presence and bass that small speakers can show. Zero latency by default."},
     {"org.sonora.fet", "Fast, aggressive compressor modelled on a solid-state FET gain stage; adds bite to drums and vocals."},
     {"org.sonora.finisher", "Master finisher: holds the spectrum on a target, corrects the stereo balance and ends in a look-ahead ceiling. Last in the master chain."},
     {"org.sonora.finisher_track", "Track finisher: the master finisher tuned for one instrument, with a profile per source (vocal, guitar, bass, drums, keys, strings)."},
