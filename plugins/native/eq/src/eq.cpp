@@ -136,10 +136,12 @@ private:
     }
 
     static std::uint32_t place_index(int g) noexcept {
-        return g == 0 ? kHpfPlace : g == 1 ? kLpfPlace : band_ext(g - kFirstGainBand, kBandPlace);
+        if (g < kFirstGainBand) return g == 0 ? kHpfPlace : kLpfPlace;
+        return band_ext(g - kFirstGainBand, kBandPlace);
     }
     static std::uint32_t listen_index(int g) noexcept {
-        return g == 0 ? kHpfListen : g == 1 ? kLpfListen : band_ext(g - kFirstGainBand, kBandListen);
+        if (g < kFirstGainBand) return g == 0 ? kHpfListen : kLpfListen;
+        return band_ext(g - kFirstGainBand, kBandListen);
     }
     // Placement and type change at the bottom of a declick, so nothing needs
     // a crossfade. One channel has no side: every band works on it.
