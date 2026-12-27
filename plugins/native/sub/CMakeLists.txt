@@ -1,5 +1,5 @@
 # AS Sub, a sub-harmonic generator for bass and kick (plan native-sub).
-add_library(sonora_native_sub STATIC src/sub.cpp src/sub_tracker.cpp src/sub_osc.cpp)
+add_library(sonora_native_sub STATIC src/sub.cpp src/sub_tracker.cpp src/sub_osc.cpp src/kick.cpp)
 target_include_directories(sonora_native_sub PUBLIC include PRIVATE src)
 target_link_libraries(sonora_native_sub PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

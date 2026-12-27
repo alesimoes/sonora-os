@@ -264,6 +264,36 @@ void cpu_qualities(Suite& s, const Config& golden) {
     }
 }
 
+// Match takes the input gain back out, so a signal under the knee comes out at
+// its own level; Delta and the clipped output add up to the gained input,
+// delayed by the latency.
+void listen_switches(Suite& s) {
+    const double fs = 48000.0;
+    {
+        const Chans x = measure::sine(fs, 1000.0, -30.0, 0.5);
+        auto p = made(s, fs, {{"input", 12.0f}, {"match", 1.0f}});
+        const Chans y = measure::render(*p, x);
+        double err = 0.0;
+        for (std::size_t i = 0; i < x[0].size(); ++i) err = std::fmax(err, std::fabs(y[0][i] - x[0][i]));
+        s.check_le("match: input +12 dB under the knee comes out as it went in", err, 1e-6, "FS");
+    }
+    for (int q : {3, 1}) {
+        const Chans x = measure::sine(fs, 1000.0, -6.0, 0.5);
+        const Config base = with_quality({{"input", 12.0f}, {"ceiling", -1.0f}}, q);
+        Config d = base;
+        d.push_back({"delta", 1.0f});
+        auto wet = made(s, fs, base);
+        auto removed = made(s, fs, d);
+        const Chans a = measure::render(*wet, x), b = measure::render(*removed, x);
+        const std::size_t lat = wet->latency();
+        const double g = std::pow(10.0, 12.0 / 20.0);
+        double err = 0.0;
+        for (std::size_t i = lat; i < x[0].size(); ++i)
+            err = std::fmax(err, std::fabs(a[0][i] + b[0][i] - g * x[0][i - lat]));
+        s.check_le(std::string("delta: output + delta = gained input delayed, ") + kQualityIds[q], err, 1e-5, "FS");
+    }
+}
+
 }  // namespace
 
 measure::Config clip_golden_config() {
@@ -278,6 +308,7 @@ int clip(const measure::Args& args) {
     aliasing(s);
     gr_meter(s);
     off_latency(s);
+    listen_switches(s);
     const Config golden = clip_golden_config();
     std::vector<std::pair<std::string, Config>> latency;
     for (int q = 0; q < 4; ++q) {

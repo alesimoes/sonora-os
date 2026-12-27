@@ -59,6 +59,30 @@
       "default": "Off",
       "what": "Plays only the generated sub, without your signal.",
       "tips": "A way to check the tracking by ear; switch it off before mixing."
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "bass, kick",
+      "default": "bass",
+      "what": "Bass follows the pitch of a note. Kick starts a tuned sine on every hit.",
+      "tips": "Range is used in bass mode only."
+    },
+    {
+      "key": "kick_freq",
+      "label": "Kick tune",
+      "range": "35 to 70 Hz",
+      "default": "50 Hz",
+      "what": "Pitch of the sine a hit starts, in kick mode.",
+      "tips": "Tune it under the drum's own note."
+    },
+    {
+      "key": "kick_decay",
+      "label": "Kick decay",
+      "range": "40 to 400 ms",
+      "default": "150 ms",
+      "what": "Time the kick sine takes to fall 60 dB.",
+      "tips": ""
     }
   ],
   "technical": [

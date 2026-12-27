@@ -33,10 +33,13 @@ std::vector<FaceRack> more_racks() {
           select("mode", "MODE", {"PHASER", "FLANGER"}), select("stages", "STAGES", {"2", "4", "6", "8", "12"}),
           select("shape", "WAVE", {"SINE", "TRI"})}},
         // An amplifier's tremolo: tweed, two big pointers.
-        {"tremolo", "AS Tremolo", "AS Tremolo", "TREMOLO / AUTO-PAN", 0xffc3a566, 0xffa88b4f, 0xff2a2113, "grain", 2,
+        {"tremolo", "AS Tremolo", "AS Tremolo", "TREMOLO / AUTO-PAN", 0xffc3a566, 0xffa88b4f, 0xff2a2113, "grain", 3,
          "pointer", false,
-         {big("rate", "SPEED"), big("depth", "INTENSITY"), small("spread", "SPREAD"),
-          select("mode", "MODE", {"TREM", "PAN"}), select("shape", "WAVE", {"SINE", "TRI", "SQUARE"})}},
+         {only_when(big("rate", "SPEED"), "sync", 0), big("depth", "INTENSITY"), small("spread", "SPREAD"),
+          select("mode", "MODE", {"TREM", "PAN"}), select("shape", "WAVE", {"SINE", "TRI", "SQUARE"}),
+          toggle("sync", "SYNC"), only_when(small("tempo", "BPM"), "sync", 1),
+          // The note dial stands where SPEED was: one or the other is live.
+          under(0, only_when(notes("note", "NOTE"), "sync", 1))}},
         // A line transformer: steel blue, drive into the iron.
         {"transformer", "AS Transformer", "AS Transformer", "IRON TRANSFORMER", 0xff4b5f7a, 0xff3a4b61, 0xffeef1f6, "brushed", 2,
          "knurled", false,

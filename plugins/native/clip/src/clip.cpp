@@ -28,6 +28,8 @@ const ParamInfo kParams[kParamCount] = {
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 3.0f, 0.0f, false, true, false, "%.0f", kQualities, 4},
     {"link", "Link", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
     {"output", "Output", Unit::Decibel, Taper::Linear, -12.0f, 6.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
+    {"match", "Match level", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
+    {"delta", "Delta listen", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
 };
 
 const Descriptor kDesc = {"org.sonora.clip", "AS Clip", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
@@ -40,6 +42,8 @@ const ParamHint kHints[] = {
     {"quality", "Mode", Widget::Choice, nullptr},
     {"link", "Mode", Widget::Switch, nullptr},
     {"output", "Level", Widget::Knob, nullptr},
+    {"match", "Listen", Widget::Switch, nullptr},
+    {"delta", "Listen", Widget::Switch, nullptr},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, nullptr, 0};
 
@@ -69,9 +73,13 @@ protected:
         if (factor_ > 1) {
             if (!os_.prepare(factor_, channels(), max_frames(), passband)) return false;
             set_latency(os_.latency());
+            dry_len_ = os_.latency() + 1;
         } else {
             set_latency(0);
+            dry_len_ = 1;
         }
+        for (auto& v : dry_) v.assign(dry_len_, 0.0f);
+        dry_pos_ = 0;
         knee_.assign(max_frames(), Knee{});
         knee_os_.assign(max_frames(), Knee{});
         trim_ = trim_target_ = 1.0;
@@ -88,6 +96,8 @@ protected:
         os_.reset();
         for (auto& a : adaa_) a.reset();
         link_adaa_.reset();
+        for (auto& v : dry_) std::fill(v.begin(), v.end(), 0.0f);
+        dry_pos_ = 0;
         trim_ = trim_target_ = 1.0;
         min_ratio_ = 1.0;
     }
@@ -195,13 +205,22 @@ private:
     void finish(const float* const* in, float* const* out, std::uint32_t frames, std::uint32_t chs) noexcept {
         double min_ratio = min_ratio_;
         double pre_peak = 0.0;
+        const bool match = value(kMatch) >= 0.5f, delta = value(kDelta) >= 0.5f;
         for (std::uint32_t c = 0; c < chs; ++c) {
+            std::uint32_t pos = dry_pos_;
             for (std::uint32_t k = 0; k < frames; ++k) {
                 const Knee& n = knee_[k];
+                // Kept current whether heard or not, so switching Delta in
+                // never plays a stale line.
+                dry_[c][pos] = scaled_[c][k];
+                pos = pos + 1 == dry_len_ ? 0 : pos + 1;
+                const double dry = dry_[c][pos];
                 const double pre = proc_[c][k] * out_gain_[k];
                 pre_peak = std::fmax(pre_peak, std::fabs(pre));
                 const double y = std::fmax(-n.c, std::fmin(n.c, pre));
-                out[c][k] = static_cast<float>(y);
+                double heard = delta ? dry * out_gain_[k] - y : y;
+                if (match) heard /= in_gain_[k];
+                out[c][k] = static_cast<float>(heard);
                 const double xin = std::fabs(in[c][k] * in_gain_[k]);
                 // The stated curve at the input sample, not the output over
                 // the input: the oversampler delays the output, so that ratio
@@ -209,6 +228,7 @@ private:
                 if (xin > n.k) min_ratio = std::fmin(min_ratio, clip_curve::curve(n, xin) / xin);
             }
         }
+        dry_pos_ = (dry_pos_ + frames) % dry_len_;
         min_ratio_ = min_ratio;
         if (factor_ > 1 && frames > 0) servo_trim(pre_peak, knee_[frames - 1].c);
     }
@@ -242,6 +262,8 @@ private:
     std::vector<double> in_gain_, out_gain_, proc_[kMaxCh];
     std::vector<float> scaled_[kMaxCh];
     std::vector<float> wet_;
+    std::vector<float> dry_[kMaxCh];  // the gained input, delayed by the latency
+    std::uint32_t dry_len_ = 1, dry_pos_ = 0;
 };
 
 }  // namespace

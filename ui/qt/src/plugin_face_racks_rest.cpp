@@ -91,7 +91,8 @@ std::vector<FaceRack> rest_racks() {
          {big("input_db", "INPUT", db24), big("output_db", "OUTPUT", {"-24", "-12", "0", "+12"}), big("mix", "MIX"),
           small("eq_low_db", "LOW"), small("eq_low_mid_db", "LOW-MID"), small("eq_high_mid_db", "HIGH-MID"),
           small("eq_high_db", "HIGH"), small("gate_threshold_db", "GATE"), toggle("cab_ir", "CAB IR"),
-          select("model_variant", "MODEL", {"AUTO", "MODEL", "ECO"})}},
+          select("model_variant", "MODEL", {"AUTO", "MODEL", "ECO"})},
+         "", "", "", {}, "", {}, {}, "no_model", "NO MODEL: open Tone Match to make one"},
         // Tone match for drums: a full channel strip, gate, shaper, compressor, equalizer, voice blend.
         {"tonematch_drum", "AS Drum Match", "AS Drum Match", "DRUM TONE MATCH", 0xff4b3a30, 0xff382b23, 0xfff0e3d4,
          "hammer", 4, "knurled", false,
@@ -173,14 +174,17 @@ std::vector<FaceRack> rest_racks() {
         {"sub", "AS Sub", "AS Sub", "SUB HARMONIC SYNTH", 0xff23232a, 0xff191920, 0xffe9e2cf, "paint", 2, "knurled",
          false,
          {big("amount", "AMOUNT", {"-24", "-18", "-12", "-6", "0", "+6"}), big("lowpass", "LOW-PASS"),
-          select("range", "RANGE", {"TIGHT", "NORMAL", "WIDE"}), small("mix", "MIX"), toggle("listen", "LISTEN")},
+          select("mode", "MODE", {"BASS", "KICK"}), only_when(select("range", "RANGE", {"TIGHT", "NORMAL", "WIDE"}), "mode", 0),
+          only_when(small("kick_freq", "KICK TUNE"), "mode", 1), only_when(small("kick_decay", "DECAY"), "mode", 1),
+          small("mix", "MIX"), toggle("listen", "LISTEN")},
          "track_hz", "sub_db"},
         // A peak clipper: black anodised, safety orange, the gain reduction on the needle.
         {"clip", "AS Clip", "AS Clip", "PEAK CLIPPER", 0xff141414, 0xff0d0d0d, 0xfff2f2f2, "brushed", 2, "knurled",
          true,
          {big("input", "INPUT", {"0", "+6", "+12", "+18"}), big("ceiling", "CEILING", {"-12", "-9", "-6", "-3", "0"}),
           big("softness", "SOFTNESS", {"0", "25", "50", "75", "100"}), small("output", "OUTPUT"),
-          select("quality", "QUALITY", {"ECO 2X", "STD 4X", "HIGH 8X", "OFF"}), toggle("link", "LINK")}},
+          select("quality", "QUALITY", {"ECO 2X", "STD 4X", "HIGH 8X", "OFF"}), toggle("link", "LINK"),
+          toggle("match", "MATCH"), toggle("delta", "DELTA")}},
     };
 }
 

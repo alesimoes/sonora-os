@@ -57,6 +57,30 @@
       "default": "0 %",
       "what": "Right channel LFO offset: 100 % is half a cycle.",
       "tips": ""
+    },
+    {
+      "key": "sync",
+      "label": "Tempo sync",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "One cycle lasts the chosen note value; Rate is then not used.",
+      "tips": "The cycle is in time but not locked to the bar."
+    },
+    {
+      "key": "note",
+      "label": "Note",
+      "range": "1/64 to 1/1, with triplets (T) and dotted (D)",
+      "default": "1/4",
+      "what": "Length of one cycle with Tempo sync on.",
+      "tips": ""
+    },
+    {
+      "key": "tempo",
+      "label": "Tempo",
+      "range": "20 to 300 BPM",
+      "default": "120 BPM",
+      "what": "The tempo used when the host gives none.",
+      "tips": ""
     }
   ],
   "technical": [

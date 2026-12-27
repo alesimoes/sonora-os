@@ -32,6 +32,7 @@
 #include "sonora/dsp/tape.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/tape.h"
+#include "suite_lineup.h"
 #include "suite_open.h"
 
 namespace sonora::native::suites {
@@ -613,6 +614,7 @@ int tape(const measure::Args& args) {
     measure::check_golden(s, open, "tape-open");
     cpu_qualities(s, golden, ", classic");
     cpu_qualities(s, open, ", open");
+    lineup_and_link(s);
     return s.finish();
 }
 

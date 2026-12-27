@@ -23,6 +23,7 @@ const char* const kEqs[] = {"NAB", "IEC"};
 const char* const kOffOn[] = {"off", "on"};
 const char* const kQualities[] = {"eco (2x)", "standard (4x)", "high (8x)", "off (no latency)"};
 const char* const kVoicings[] = {"classic", "open"};
+const char* const kLineups[] = {"-18 dBFS", "-15 dBFS", "-12 dBFS", "-9 dBFS"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -40,6 +41,9 @@ const ParamInfo kParams[kParamCount] = {
     // Classic model and keeps it; a new instance opens in Open.
     {"voicing", "Voicing", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kVoicings, 2,
      0.0f},
+    // Appended, both at what a session without them did.
+    {"lineup", "Line-up (0 VU)", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 0.0f, 0.0f, false, false, true, "%.0f", kLineups, 4},
+    {"link", "Drive/output link", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
 };
 
 const Descriptor kDesc = {"org.sonora.tape", "AS Tape", "Distortion", 1, kParams, kParamCount, 1, 2, false};
@@ -80,6 +84,8 @@ const ParamHint kHints[] = {
     {"flutter", "Motion", Widget::Knob, nullptr},
     {"quality", "Output", Widget::Choice, nullptr},
     {"voicing", "Record", Widget::Choice, "transfer"},
+    {"lineup", "Record", Widget::Choice, "transfer"},
+    {"link", "Output", Widget::Switch, "transfer"},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
 
@@ -177,11 +183,19 @@ protected:
                 for (std::uint32_t k = 0; k < frames; ++k) dst[k] = g;
             }
         };
-        gains(smoother(kDrive), drive_.data(), [this](double v) noexcept { return dsp::db_to_gain(v) * voicing_.field_scale; });
+        const double line_db = tape::kLineupStepDb * std::lround(value(kLineup));
+        gains(smoother(kDrive), drive_.data(),
+              [this, line_db](double v) noexcept { return dsp::db_to_gain(v - line_db) * voicing_.field_scale; });
         // Classic scales the output by the small-signal normalisation here;
         // Open applies it ahead of its ceiling (the ceiling is in output units).
         const double post_norm = voicing_.open ? 1.0 : norm_;
-        gains(smoother(kOutput), post_.data(), [post_norm](double v) noexcept { return post_norm * dsp::db_to_gain(v); });
+        gains(smoother(kOutput), post_.data(),
+              [post_norm, line_db](double v) noexcept { return post_norm * dsp::db_to_gain(v + line_db); });
+        if (value(kLink) >= 0.5f) {
+            // Sample by sample against the gain the drive really has.
+            const double ref = dsp::db_to_gain(tape::kLinkDriveDb - line_db) * voicing_.field_scale;
+            for (std::uint32_t k = 0; k < frames; ++k) post_[k] *= ref / drive_[k];
+        }
         gains(smoother(kBump), bump_.data(), [bump_gain](double v) noexcept { return bump_gain * 0.01 * v; });
         for (std::uint32_t k = 0; motion_ && k < frames; ++k) {
             // Delay in samples: the integral of the speed deviation,

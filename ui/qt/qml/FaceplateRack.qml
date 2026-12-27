@@ -147,6 +147,17 @@ FacePanel {
             color: rack.ink; opacity: 0.8
             font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 1.4 }
         }
+        // Held for as long as it is true, not a passing status line.
+        Text {
+            objectName: "faceWarning"
+            readonly property var told: rack.spec.warning !== undefined && rack.spec.warning !== ""
+                                        ? rack.face.meterValues[rack.spec.warning] : undefined
+            visible: told !== undefined && told.valid === true && told.value >= 0.5
+            text: visible ? rack.spec.warningText : ""
+            width: 148; wrapMode: Text.WordWrap
+            color: "#ffb347"
+            font { family: Theme.fontFamily; pixelSize: 11; weight: Font.Bold }
+        }
     }
     // IN: the insert's bypass; the lamp is lit while the unit is in circuit.
     FaceToggle {

@@ -67,6 +67,22 @@
       "default": "Off",
       "what": "On: both channels share one gain from the louder one, so the stereo image does not shift.",
       "tips": "Off is the classic clipper per channel and cannot pump."
+    },
+    {
+      "key": "match",
+      "label": "Match level",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Takes the Input gain back out, so you compare at the same loudness.",
+      "tips": ""
+    },
+    {
+      "key": "delta",
+      "label": "Delta listen",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Plays only what the clipper removes.",
+      "tips": "Switch it off before mixing."
     }
   ],
   "technical": [

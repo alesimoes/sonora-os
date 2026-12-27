@@ -6,6 +6,7 @@
     "level_db": 0.5,
     "product_dbc": -50.0,
     "band_rise_db": 10.0,
+    "kick_rise_db": 6.0,
     "upper_band_db": 1.0,
     "hot_peak_max": 20.0
   },

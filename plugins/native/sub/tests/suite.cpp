@@ -148,6 +148,66 @@ void silence_and_hot(Suite& s) {
     }
 }
 
+// A hit every 0.5 s: a sine falling 180 -> 90 Hz, 60 ms decay, so almost
+// nothing of it is under 60 Hz and the rise there is the sub's.
+Chans kick_fixture(double fs, double level_dbfs, int hits) {
+    const auto per = static_cast<std::size_t>(0.5 * fs);
+    std::vector<float> m(per * static_cast<std::size_t>(hits), 0.0f);
+    const double a = std::pow(10.0, level_dbfs / 20.0);
+    for (int h = 0; h < hits; ++h) {
+        double ph = 0.0;
+        for (std::size_t i = 0; i + per / 4 < per; ++i) {
+            const double t = static_cast<double>(i) / fs;
+            ph += 2.0 * kPi * (90.0 + 90.0 * std::exp(-t / 0.02)) / fs;
+            m[static_cast<std::size_t>(h) * per + per / 4 + i] = static_cast<float>(a * std::exp(-t / 0.06) * std::sin(ph));
+        }
+    }
+    return {m, m};
+}
+
+double low_rise_db(Suite& s, const Chans& x, double fs, float mode) {
+    auto p = s.make();
+    measure::apply(*p, {{"mode", mode}, {"amount", 0.0f}, {"kick_decay", 250.0f}});
+    p->prepare(fs, 128, 2);
+    const Chans y = measure::render(*p, x);
+    const std::size_t n = x[0].size();
+    return 10.0 * std::log10((band_power(y[0], 25.0, 60.0, fs, 0, n) + 1e-30) /
+                             (band_power(x[0], 25.0, 60.0, fs, 0, n) + 1e-30));
+}
+
+std::size_t nonzero(const std::vector<float>& y, std::size_t from, std::size_t to) {
+    std::size_t n = 0;
+    for (std::size_t i = from; i < to && i < y.size(); ++i) n += y[i] != 0.0f;
+    return n;
+}
+
+void kick_mode(Suite& s) {
+    for (double fs : measure::kRates) {
+        const std::string tag = " at " + std::to_string(static_cast<int>(fs)) + " Hz";
+        const double rise = low_rise_db(s, kick_fixture(fs, -3.0, 4), fs, 1.0f);
+        s.check("kick: 25-60 Hz band rise, Amount 0 dB" + tag, rise, s.bar("sub.kick_rise_db"),
+                rise >= s.bar("sub.kick_rise_db"), "dB");
+        // The sub alone: it sounds after a hit, ends with its decay, and
+        // bleed under the threshold never starts it.
+        auto p = s.make();
+        measure::apply(*p, {{"mode", 1.0f}, {"listen", 1.0f}, {"kick_decay", 100.0f}});
+        p->prepare(fs, 128, 2);
+        const Chans y = measure::render(*p, kick_fixture(fs, -3.0, 1));
+        const auto hit = static_cast<std::size_t>(0.125 * fs);
+        s.check("kick: the sub sounds after a hit, peak" + tag, measure::peak(y[0]), 0.1,
+                measure::peak(y[0]) > 0.1, "linear");
+        s.check_le("kick: nonzero samples before the hit" + tag, static_cast<double>(nonzero(y[0], 0, hit)), 0.0,
+                   "samples");
+        s.check_le("kick: nonzero samples 200 ms after a 100 ms decay" + tag,
+                   static_cast<double>(nonzero(y[0], hit + static_cast<std::size_t>(0.2 * fs), y[0].size())), 0.0,
+                   "samples");
+        p->reset();
+        const Chans q = measure::render(*p, kick_fixture(fs, -50.0, 1));
+        s.check_le("kick: nonzero samples from a -50 dBFS hit" + tag,
+                   static_cast<double>(nonzero(q[0], 0, q[0].size())), 0.0, "samples");
+    }
+}
+
 }  // namespace
 
 measure::Config sub_golden_config() { return {{"amount", -6.0f}, {"lowpass", 80.0f}, {"mix", 100.0f}}; }
@@ -157,6 +217,7 @@ int sub(const measure::Args& args) {
     octave_tracking(s);
     bass_band(s);
     silence_and_hot(s);
+    kick_mode(s);
     const Config golden = sub_golden_config();
     measure::check_latency(s, {{"normal", {}}, {"tight", {{"range", 0.0f}}}, {"wide", {{"range", 2.0f}}}});
     // Listen plays the sub alone: no delayed copy of the input to correlate.
@@ -165,6 +226,9 @@ int sub(const measure::Args& args) {
         measure::apply(*p, {{"listen", 1.0f}});
         p->prepare(fs, 128, 2);
         s.check("latency, listen: reported", static_cast<double>(p->latency()), 0.0, p->latency() == 0, "samples");
+        measure::apply(*p, {{"mode", 1.0f}});
+        p->prepare(fs, 128, 2);
+        s.check("latency, kick: reported", static_cast<double>(p->latency()), 0.0, p->latency() == 0, "samples");
     }
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

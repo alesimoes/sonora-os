@@ -7,6 +7,7 @@
 #include "sonora/dsp/biquad.h"
 #include "sonora/dsp/denormals.h"
 #include "sonora/dsp/math.h"
+#include "kick.h"
 #include "sonora/native/processor_base.h"
 #include "sub_osc.h"
 #include "sub_tracker.h"
@@ -19,6 +20,7 @@ using namespace sub;
 
 const char* const kOffOn[] = {"off", "on"};
 const char* const kRanges[] = {"Tight 60-90", "Normal 60-125", "Wide 45-160"};
+const char* const kModes[] = {"bass", "kick"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -27,6 +29,10 @@ const ParamInfo kParams[kParamCount] = {
     {"lowpass", "Low-pass", Unit::Hertz, Taper::Log, 30.0f, 120.0f, 80.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"listen", "Listen", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
+    // Appended: a state without them is Bass, what it was made with.
+    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kModes, 2},
+    {"kick_freq", "Kick tune", Unit::Hertz, Taper::Log, 35.0f, 70.0f, 50.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
+    {"kick_decay", "Kick decay", Unit::Milliseconds, Taper::Log, 40.0f, 400.0f, 150.0f, 20.0f, true, false, false, "%.0f ms", nullptr, 0},
 };
 
 const Descriptor kDesc = {"org.sonora.sub", "AS Sub", "Filter", 1, kParams, kParamCount, 1, 2, false};
@@ -40,6 +46,8 @@ struct Band {
     double lo, hi;
 };
 constexpr Band kBands[3] = {{60.0, 90.0}, {60.0, 125.0}, {45.0, 160.0}};
+// Kick mode listens for the hit over the whole body of a bass drum.
+constexpr Band kKickBand = {30.0, 150.0};
 
 constexpr std::uint32_t kMeterIn = 0, kMeterOut = 1, kMeterTrack = 2, kMeterSub = 3;
 const MeterDecl kMeters[] = {
@@ -48,11 +56,14 @@ const MeterDecl kMeters[] = {
     {"sub_db", "Sub level", "dB", MeterKind::Other, -60.0f, 6.0f},
 };
 const ParamHint kHints[] = {
+    {"mode", "Sub", Widget::Choice, nullptr},
     {"range", "Sub", Widget::Choice, nullptr},
     {"amount", "Sub", Widget::Knob, nullptr},
     {"lowpass", "Sub", Widget::Knob, nullptr},
     {"mix", "Output", Widget::Knob, nullptr},
     {"listen", "Output", Widget::Switch, nullptr},
+    {"kick_freq", "Kick", Widget::Knob, nullptr},
+    {"kick_decay", "Kick", Widget::Knob, nullptr},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 4, nullptr, 0};
 
@@ -70,7 +81,9 @@ public:
 
 protected:
     void on_publish(Telemetry& t) noexcept override {
-        t.meter(kMeterTrack, static_cast<float>(tracker_.locked() ? tracker_.band_hz() : 0.0));
+        const double hz = kick_mode_ ? (kick_.sounding() ? smoother(kKickFreq).current() : 0.0)
+                                     : (tracker_.locked() ? tracker_.band_hz() : 0.0);
+        t.meter(kMeterTrack, static_cast<float>(hz));
         const double db = sub_peak_ > 1e-6 ? 20.0 * std::log10(sub_peak_) : -120.0;
         t.meter(kMeterSub, static_cast<float>(db));
         sub_peak_ = 0.0;
@@ -79,6 +92,8 @@ protected:
     bool on_prepare() override {
         const double fs = sample_rate();
         osc_.prepare(fs);
+        kick_.prepare(fs);
+        set_kick();
         env_a_ = 1.0 - std::exp(-1.0 / (kEnvTau * fs));
         fade_step_ = 1.0 / (kFadeSeconds * fs);
         design_band();
@@ -97,6 +112,12 @@ protected:
             for (auto& s : hp_) s.reset();
             for (auto& s : lp_) s.reset();
         }
+        // The other generator starts from silence: nothing of one carries over.
+        if (index == kMode) {
+            design_band();
+            clear_state();
+        }
+        if (jump && (index == kKickFreq || index == kKickDecay)) set_kick();
         if (index == kLowpass && jump) design_lowpass();
         if (jump && index == kAmount) amount_gain_ = dsp::db_to_gain(smoother(kAmount).current());
         if (jump && index == kMix) mix_gain_ = smoother(kMix).current() * 0.01;
@@ -119,6 +140,10 @@ protected:
             } else {
                 smoother(kLowpass).advance(m);
             }
+            const bool kick_moving = smoother(kKickFreq).moving() || smoother(kKickDecay).moving();
+            smoother(kKickFreq).advance(m);
+            smoother(kKickDecay).advance(m);
+            if (kick_moving) set_kick();
             const double amt_step = (amt_end - amount_gain_) / static_cast<double>(m);
             const double mix_step = (mix_end - mix_gain_) / static_cast<double>(m);
             for (std::uint32_t i = 0; i < m; ++i) {
@@ -151,6 +176,16 @@ private:
         double b = x;
         for (int i = 0; i < 2; ++i) b = hp_[i].tick(hp_c_[i], b);
         for (int i = 0; i < 2; ++i) b = lp_[i].tick(lp_c_[i], b);
+        double s = kick_mode_ ? kick_sample(b) : tracked_sample(b);
+        for (int i = 0; i < 2; ++i) s = sub_lp_[i].tick(sub_lp_c_[i], s);
+        const bool playing = kick_mode_ ? kick_.sounding() : tracker_.locked() && tracker_.active();
+        const double want = playing ? 1.0 : 0.0;
+        if (gate_ < want) gate_ = gate_ + fade_step_ > want ? want : gate_ + fade_step_;
+        else if (gate_ > want) gate_ = gate_ - fade_step_ < want ? want : gate_ - fade_step_;
+        return s * gate_;
+    }
+
+    double tracked_sample(double b) noexcept {
         tracker_.process(b);
         if (tracker_.lock_event()) {
             osc_.lock_to(tracker_.crossing_age(), tracker_.sub_period());
@@ -158,13 +193,18 @@ private:
         }
         const double target = tracker_.locked() ? tracker_.amplitude() * comp_ : 0.0;
         amp_ += env_a_ * (target - amp_);
-        double s = osc_.tick() * amp_ * amount_gain_;
-        for (int i = 0; i < 2; ++i) s = sub_lp_[i].tick(sub_lp_c_[i], s);
-        const double want = tracker_.locked() && tracker_.active() ? 1.0 : 0.0;
-        if (gate_ < want) gate_ = gate_ + fade_step_ > want ? want : gate_ + fade_step_;
-        else if (gate_ > want) gate_ = gate_ - fade_step_ < want ? want : gate_ - fade_step_;
-        return s * gate_;
+        return osc_.tick() * amp_ * amount_gain_;
     }
+
+    double kick_sample(double b) noexcept {
+        const double s = kick_.tick(b) * amount_gain_;
+        // The sine starts from zero phase, so the gate can open at once: a
+        // 20 ms fade-in would take the attack off a 40 ms tail.
+        if (kick_.triggered()) gate_ = 1.0;
+        return s;
+    }
+
+    void set_kick() noexcept { kick_.set(smoother(kKickFreq).current(), smoother(kKickDecay).current() * 1e-3); }
 
     // The band-pass is not unity at the tracked frequency (-0.5 dB at 82 Hz
     // in Normal), so Amount would read low; divide by its response there.
@@ -179,8 +219,9 @@ private:
     }
 
     void design_band() noexcept {
+        kick_mode_ = value(kMode) >= 0.5f;
         const int r = static_cast<int>(value(kRange) + 0.5f);
-        const Band& band = kBands[r < 0 ? 0 : r > 2 ? 2 : r];
+        const Band& band = kick_mode_ ? kKickBand : kBands[r < 0 ? 0 : r > 2 ? 2 : r];
         design_pair(true, band.lo, sample_rate(), hp_c_);
         design_pair(false, band.hi, sample_rate(), lp_c_);
         tracker_.prepare(sample_rate(), band.lo, band.hi);
@@ -197,6 +238,7 @@ private:
         for (auto& s : sub_lp_) s.reset();
         tracker_.reset();
         osc_.reset();
+        kick_.reset();
         amp_ = gate_ = 0.0;
         comp_ = 1.0;
         sub_peak_ = 0.0;
@@ -206,6 +248,8 @@ private:
     dsp::BiquadState hp_[2], lp_[2], sub_lp_[2];
     SubTracker tracker_;
     SubOsc osc_;
+    KickSub kick_;
+    bool kick_mode_ = false;
     double env_a_ = 0.0, fade_step_ = 0.0;
     double amp_ = 0.0, gate_ = 0.0, comp_ = 1.0;
     double amount_gain_ = 1.0, mix_gain_ = 1.0;

@@ -30,6 +30,7 @@
 
 #include <memory>
 
+#include "sonora/native/note_values.h"
 #include "sonora/native/processor.h"
 
 namespace sonora::native {
@@ -58,31 +59,9 @@ enum : std::uint32_t {
     kParamCount,
 };
 enum : int { kDigital = 0, kClean = 1, kTape = 2 };
-// Note values in quarter-note beats, shortest first; the parameter is an
-// index into this table. "T" is triplet (2/3), "D" dotted (3/2).
-constexpr double kNoteBeats[] = {
-    1.0 / 16,  // 1/64
-    1.0 / 12,  // 1/32 T
-    1.0 / 8,   // 1/32
-    1.0 / 6,   // 1/16 T
-    3.0 / 16,  // 1/32 D
-    1.0 / 4,   // 1/16
-    1.0 / 3,   // 1/8 T
-    3.0 / 8,   // 1/16 D
-    1.0 / 2,   // 1/8
-    2.0 / 3,   // 1/4 T
-    3.0 / 4,   // 1/8 D
-    1.0,       // 1/4
-    4.0 / 3,   // 1/2 T
-    3.0 / 2,   // 1/4 D
-    2.0,       // 1/2
-    8.0 / 3,   // 1/1 T
-    3.0,       // 1/2 D
-    4.0,       // 1/1
-};
-constexpr std::uint32_t kNoteCount = sizeof(kNoteBeats) / sizeof(kNoteBeats[0]);
-// The tempo parameter's floor, and the floor a host tempo is bounded at.
-constexpr double kMinTempoBpm = 20.0;
+using notes::kMinTempoBpm;
+using notes::kNoteBeats;
+using notes::kNoteCount;
 constexpr double kMaxTimeSeconds = 4.0;  // the time parameters' top
 // The line holds the longest note at the slowest tempo (1/1 at 20 BPM,
 // 12 s), so no setting the parameters allow is ever cut short. A host

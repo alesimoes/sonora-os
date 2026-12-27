@@ -101,6 +101,10 @@ struct FaceRack {
     // with the picked band's own, `column` being the place on it. Empty: none.
     std::vector<FaceBandTab> tabs = {};
     std::vector<FaceControl> detail = {};
+    // A meter that reads 1 while the unit cannot do its job (no model loaded),
+    // and the words the name plate then shows. Empty: none.
+    const char* warning = "";
+    const char* warning_text = "";
 };
 
 struct Faceplate {

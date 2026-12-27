@@ -36,6 +36,7 @@ public:
     Status status() const override;
     void set_budget(Budget budget) override;
 
+    const UiHints* ui_hints() const noexcept override;
     FileSlots* files() noexcept override { return this; }
     const FileSlots* files() const noexcept override { return this; }
     std::uint32_t slot_count() const noexcept override { return kSlotCount; }
@@ -46,6 +47,7 @@ public:
 protected:
     bool on_prepare() override;
     void on_reset() noexcept override;
+    void on_publish(Telemetry& telemetry) noexcept override;
     void on_param(std::uint32_t index, bool jump) noexcept override;
     void render(const float* const* in, float* const* out, const float* const* sidechain,
                 std::uint32_t sidechain_channels, std::uint32_t frames) noexcept override;

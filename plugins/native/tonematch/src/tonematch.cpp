@@ -41,6 +41,11 @@ const ParamInfo kParams[kParamCount] = {
 // State version 1: the first. The model is the file slot's state.
 const Descriptor kDesc = {"org.sonora.tonematch", "AS Tone Match", "Amp", 1, kParams, kParamCount, 1, 2, false};
 
+// The one thing the panel must say: nothing here is a model until one is
+// loaded, and a unit that silently passes its input reads as a working one.
+const MeterDecl kMeters[] = {{"no_model", "No model loaded", "", MeterKind::Other, 0.0f, 1.0f}};
+const UiHints kUi = {nullptr, 0, kMeters, 1, nullptr, 0};
+
 }  // namespace
 
 namespace tonematch {
@@ -49,6 +54,13 @@ TonematchImpl::TonematchImpl() : Tonematch(kDesc), amp_(make_amp()), cab_(make_c
     // The amp runs at unity: Tone Match's own controls are the ones heard.
     // Normalisation off: the fit already sits at the reference's level.
     amp_->set_param(amp::kNormalise, 0.0f);
+    publish_levels(kNoSlot, kNoSlot);
+}
+
+const UiHints* TonematchImpl::ui_hints() const noexcept { return &kUi; }
+
+void TonematchImpl::on_publish(Telemetry& telemetry) noexcept {
+    telemetry.meter(0, heard_.load(std::memory_order_relaxed) ? 0.0f : 1.0f);
 }
 
 namespace {

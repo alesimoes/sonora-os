@@ -54,6 +54,30 @@
       "default": "Desligado",
       "what": "Toca apenas o sub gerado, sem o seu sinal.",
       "tips": "Uma forma de checar o acompanhamento de ouvido; desligue antes de mixar."
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "bass, kick",
+      "default": "bass",
+      "what": "Bass segue a altura de uma nota. Kick dispara uma senoide afinada a cada batida.",
+      "tips": "Range vale apenas no modo bass."
+    },
+    {
+      "key": "kick_freq",
+      "label": "Kick tune",
+      "range": "35 a 70 Hz",
+      "default": "50 Hz",
+      "what": "Altura da senoide que a batida dispara, no modo kick.",
+      "tips": "Afine abaixo da nota do tambor."
+    },
+    {
+      "key": "kick_decay",
+      "label": "Kick decay",
+      "range": "40 a 400 ms",
+      "default": "150 ms",
+      "what": "Tempo para a senoide do bumbo cair 60 dB.",
+      "tips": ""
     }
   ],
   "technical": [

@@ -95,6 +95,22 @@
       "default": "open",
       "what": "Open (o padrão): saturação suave com harmônicos pares e ímpares juntos (H2 e H3 cerca de 35 dB abaixo do fundamental a -12 dBFS com Drive em +6 dB, caindo com a ordem), laço mais estreito, pré-ênfase mais leve para um topo mais aberto e um teto suave sob 0 dBFS. Classic: o modelo anterior, só harmônicos ímpares, mantido para que uma sessão já mixada soe igual. Reconfigura, portanto não é automatizável.",
       "tips": ""
+    },
+    {
+      "key": "lineup",
+      "label": "Line-up (0 VU)",
+      "range": "-18, -15, -12, -9 dBFS",
+      "default": "-18 dBFS",
+      "what": "O nível digital que marca 0 VU na máquina. Mais alto dá mais headroom: o mesmo volume com menos saturação de fita.",
+      "tips": "Para bateria forte, experimente -12."
+    },
+    {
+      "key": "link",
+      "label": "Drive/output link",
+      "range": "Off, On",
+      "default": "Off",
+      "what": "Output tambem desfaz a mudança de Drive em relação a 6 dB, para comparar ajustes em nível parecido.",
+      "tips": ""
     }
   ],
   "technical": [

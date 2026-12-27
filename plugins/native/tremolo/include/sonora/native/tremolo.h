@@ -17,6 +17,11 @@
 // Shapes: sine, triangle, and a soft square tanh(4 sin) / tanh(4), smooth
 // enough that the gain never steps. No latency: the signal path is a gain.
 // Every parameter is smoothed.
+//
+// Tempo sync (appended, off by default): one LFO cycle lasts the chosen note
+// value at the host's tempo, or at the Tempo parameter when the host gives
+// none, as AS Echo does. The transport carries a tempo only, so the LFO's
+// phase is free-running: it is in time, not locked to the bar.
 #pragma once
 
 #include <memory>
@@ -37,6 +42,9 @@ enum : std::uint32_t {
     kDepth,
     kShape,
     kSpread,
+    kSync,
+    kNote,
+    kTempo,
     kParamCount,
 };
 }  // namespace tremolo
