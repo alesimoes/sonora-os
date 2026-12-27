@@ -197,6 +197,10 @@ constexpr Entry kEntries[] = {
 }  // namespace
 
 bool parse_edit_id(const std::string& text, const char* prefix, Id& out) {
+    // regions.list gave "reg:40" until it took the form the writes use; a
+    // client that kept one is understood.
+    if (std::string(prefix) == "rgn" && text.compare(0, 4, "reg:") == 0)
+        return parse_edit_id(text, "reg", out);
     const std::string head = std::string(prefix) + ":";
     if (text.size() <= head.size() || text.compare(0, head.size(), head) != 0) return false;
     std::uint64_t n = 0;

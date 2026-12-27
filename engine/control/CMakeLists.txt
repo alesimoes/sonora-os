@@ -154,6 +154,8 @@ add_library(sonora_control STATIC
   src/agent_session.cpp
   src/agent_session_stage.cpp
   src/agent_session_hold.cpp
+  src/agent_session_choice.cpp
+  src/agent_session_history.cpp
   src/agent_param_limits.cpp
   src/agent_session_measure.cpp
   src/agent_measure.cpp
@@ -1002,6 +1004,13 @@ add_test(NAME unused_media_server COMMAND test_unused_media_server)
 add_executable(test_agent_hold tests/test_agent_hold.cpp)
 target_link_libraries(test_agent_hold PRIVATE sonora_control)
 add_test(NAME agent_hold COMMAND test_agent_hold)
+# ADR-0380 item 9: the operator's choice, orphaned holds, saves over staged
+# work; the agent's undo over its own commit.
+foreach(_t agent_operator agent_undo)
+  add_executable(test_${_t} tests/test_${_t}.cpp)
+  target_link_libraries(test_${_t} PRIVATE sonora_control)
+  add_test(NAME ${_t} COMMAND test_${_t})
+endforeach()
 # ADR-0348 on the engine: a region edit holds the commit in every mode;
 # agent.command's track target; the interface's per-track mix toggles.
 add_executable(test_agent_region_hold tests/test_agent_region_hold.cpp)

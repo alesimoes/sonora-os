@@ -58,6 +58,8 @@ public:
                      std::string& message) override {
         ran.push_back(id);
         targets.push_back(target);
+        // As agent_run() sends them: the interface's undo and redo.
+        if (id == "edit.undo" || id == "edit.redo") return id == "edit.undo" ? h_.undo() : h_.redo();
         message = "ran " + id;
         return true;
     }

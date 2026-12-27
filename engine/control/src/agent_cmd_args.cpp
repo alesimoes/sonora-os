@@ -82,7 +82,11 @@ bool AgentCmdArgs::ids(const char* key, const char* prefix, std::vector<model::I
     while (at <= list.size()) {
         const std::size_t comma = list.find(',', at);
         std::string item = list.substr(at, comma == std::string::npos ? std::string::npos : comma - at);
-        if (item.compare(0, p.size(), p) == 0) item.erase(0, p.size());
+        if (item.compare(0, p.size(), p) == 0) {
+            item.erase(0, p.size());
+        } else if (p == "rgn:" && item.compare(0, 4, "reg:") == 0) {
+            item.erase(0, 4);   // the read tools' earlier form of the same id
+        }
         uint64_t v = 0;
         if (!whole(item, v) || v == 0) {
             why = refusal(std::string(key) + " takes ids like " + p + "12, comma-separated");

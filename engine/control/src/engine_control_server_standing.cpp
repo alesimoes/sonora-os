@@ -63,6 +63,10 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         case api::EventKind::MissingMedia:
             missing_media_ = event.text.empty() ? std::string() : bytes;
             break;
+        // Kept for the engine's life: a job that waits for the operator must
+        // show its Approve button in an interface that starts after the hold,
+        // and one that ended must not look open.
+        case api::EventKind::AgentState: agent_state_ = bytes; break;
         // Not standing (ADR-0260): a client attaching later is sent none.
         case api::EventKind::LoopPreviewEnded: break;
     }

@@ -82,6 +82,10 @@ int test_tools_and_resources() {
     const Value res = rig.request(3, "resources/list", "{}");
     CHECK(at(res, {"result", "resources"})->items().size() == 2);
 
+    // Neither of these has pages, so no address template is offered.
+    const Value templates = rig.request(6, "resources/templates/list", "{}");
+    CHECK(at(templates, {"result", "resourceTemplates"})->items().empty());
+
     const Value about = rig.request(4, "resources/read", R"({"uri":"ssp://about"})");
     const Value* contents = at(about, {"result", "contents"});
     CHECK(contents && contents->items().size() == 1);

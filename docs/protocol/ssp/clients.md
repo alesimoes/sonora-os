@@ -43,8 +43,10 @@ Handshake:
    item holding the JSON payload), `structuredContent` (the same payload) and
    `isError`. A refusal is a normal result with `isError: true` and the refusal
    words (table in mcp-server.md), not a JSON-RPC error.
-5. `resources/list` and `resources/read` serve `ssp://about`, `ssp://session`
-   and `ssp://catalog`. Resources are a convenience: every fact is also
+5. `resources/list` and `resources/read` serve `ssp://about` and the read
+   resources of [v1/READS.md](v1/READS.md). An address gives the first page;
+   `ssp://tracks?offset=50&limit=20` another, with `offset` the page's
+   `next_offset` (`resources/templates/list` lists these). Resources are a convenience: every fact is also
    reachable through a read tool, because not every client reads resources (see
    katana).
 

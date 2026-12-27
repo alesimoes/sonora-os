@@ -13,6 +13,9 @@ void names_colours_gain() {
     const std::string both = "regions=" + rgn(s, 0) + "," + rgn(s, 1);
     CHECK(run(s, "region.rename", both + " name=Take 4", -1, why));
     CHECK(active(s, 0).regions[0].name == "Take 4" && active(s, 1).regions[0].name == "Take 4");
+    // The read tools' earlier "reg:" names the same region.
+    CHECK(run(s, "region.rename", "regions=reg:" + rgn(s, 0).substr(4) + " name=Take 5", -1, why));
+    CHECK(active(s, 0).regions[0].name == "Take 5");
     CHECK(run(s, "region.colour", "regions=" + rgn(s, 0) + " colour=5", -1, why));
     CHECK(active(s, 0).regions[0].colour == 4);
     CHECK(run(s, "region.colour", "regions=" + rgn(s, 0) + " colour=track", -1, why));

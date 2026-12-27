@@ -30,7 +30,7 @@ void operator_only_gate_refuses_the_agent_token_holder() {
     CHECK(live.undo_depth() == depth && host.edits == 0);
     // Nor does the agent's begin work from another client while it is open.
     Job other{s, kOperator};
-    CHECK(!other.begin(AgentMode::Auto, AgentProfile::Careful, text) && text == kAgentBusy);
+    CHECK(!other.begin(AgentMode::Auto, AgentProfile::Careful, text) && mentions(text, kAgentBusy));
     // Staging from a client that is not the holder is refused.
     CHECK(!job.apply("bus.add", {model::Operation(verb_bus(500))}, text, kOperator) &&
           text == kAgentToken);

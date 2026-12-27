@@ -261,11 +261,67 @@ void track_delete_command_and_relay() {
     fs::remove_all(dir, ec);
 }
 
+// ADR-0380 item 9: the agent takes its own commit back and puts it again,
+// through the interface's undo; an operator's edit after it ends that.
+void the_agent_undoes_its_own_commit_only() {
+    const fs::path dir = fs::temp_directory_path() / "sonora_test_agent_full_server_undo";
+    std::error_code ec;
+    fs::remove_all(dir, ec);
+    SessionConfig cfg;
+    cfg.dir = (dir / "session").string();
+    cfg.track_count = 4;
+    cfg.initial_tracks = 2;
+    cfg.sample_rate = 48000;
+    Session session(cfg);
+    session.create_dirs();
+    EngineControlServer::Options opts;
+    opts.agent.token = kToken;
+    InProcessEngine engine(session, nullptr, opts);
+    std::string error;
+    CHECK(engine.connect(error));
+    Inbox in;
+    Agent agent{engine, in};
+    model::Snapshot staged;
+    AgentCommitReply done;
+    CHECK(agent.begin());
+    const CommandReply* r = agent.command("track.delete", "track.delete", "", 0);
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    // Not in the file yet: a save now would leave the deletion out.
+    r = agent.command("session.save", "app.save", "", -1);
+    CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, "agent.commit"));
+    CHECK(agent.commit(done) && agent.begin());
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == 1);
+
+    r = agent.command("edit.undo", "edit.undo", "", -1);
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == 2);
+    r = agent.command("edit.redo", "edit.redo", "", -1);
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    CHECK(agent.read(staged) && staged.edit->tracks.size() == 1);
+
+    ModelRequest rename;
+    rename.action = ModelAction::Apply;
+    model::SetTrackName name;
+    name.track = staged.edit->tracks.empty() ? 0 : staged.edit->tracks[0]->id;
+    name.name = "The operator's";
+    CHECK(model::encode_operation(model::Operation(name), rename.op, error));
+    r = await(engine, in, engine.submit(rename));
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    r = agent.command("edit.undo", "edit.undo", "", -1);
+    CHECK(r != nullptr && r->result != DispatchResult::Ok && mentions(r->message, kAgentPolicy));
+    CHECK(agent.ask(kCommandAgentRollback, encode_agent_session(agent.session)) != nullptr);
+    CHECK(agent.begin() && agent.read(staged) && staged.edit->tracks.size() == 1 &&
+          staged.edit->tracks[0]->name == "The operator's");
+    engine.shutdown();
+    fs::remove_all(dir, ec);
+}
+
 }  // namespace
 
 int main() {
     full_by_default_and_undo_restores_a_deleted_track();
     track_delete_command_and_relay();
+    the_agent_undoes_its_own_commit_only();
     if (failures == 0) std::printf("agent_full_server: ok\n");
     return failures == 0 ? 0 : 1;
 }

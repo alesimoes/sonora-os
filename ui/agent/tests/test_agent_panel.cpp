@@ -72,7 +72,9 @@ struct Rig : ua::AgentLink {
     void send(const std::string& command, const std::string& argument) override {
         sent.push_back(command);
         std::string text;
-        const bool operator_only = command == kCommandAgentApprove || command == kCommandAgentReject;
+        const bool operator_only = command == kCommandAgentApprove ||
+                                   command == kCommandAgentReject ||
+                                   command == kCommandAgentChoice;
         const CommandRequest r = agent_request(command.c_str(), argument);
         const bool ok = operator_only ? fake.operator_command(r, text) : fake.command(r, text);
         drain();
@@ -164,7 +166,7 @@ void full_is_requested_and_never_offered_when_not_granted() {
     // Not while a job is open.
     g.panel.request_profile(AgentProfile::Careful);
     CHECK(g.panel.launch().profile == AgentProfile::Full && !g.panel.view().notice.empty());
-    // A new window session starts from Auto and Careful.
+    // A new interface starts from Auto and Careful until it asks the engine.
     g.panel.open();
     CHECK(g.panel.launch().profile == AgentProfile::Careful &&
           g.panel.launch().mode == AgentMode::Auto && g.panel.view().audit.empty());
@@ -275,6 +277,46 @@ void a_refusal_is_held_in_plain_words_and_an_unreadable_event_is_not_dropped() {
     CHECK(r.sent.empty());
 }
 
+// The choosers are the engine's: what is pressed reaches it, and the job runs
+// that way whatever the agent asked.
+void the_choice_reaches_the_engine() {
+    Rig r(true);
+    r.panel.query_choice();
+    CHECK(r.panel.view().full_chosen && !r.panel.view().review_chosen);
+    r.panel.set_review(true);
+    r.panel.request_profile(AgentProfile::Careful);
+    CHECK(r.panel.view().review_chosen && !r.panel.view().full_chosen);
+    CHECK(!r.begin(AgentMode::Auto, AgentProfile::Full));
+    CHECK(r.begin(AgentMode::Auto, AgentProfile::Careful));
+    CHECK(r.panel.view().mode == "Review first");
+    CHECK(r.stage_bus());
+    CHECK(r.commit());
+    CHECK(r.panel.view().can_approve);
+
+    // An engine without agent.choice: said, not pretended.
+    ua::AgentPanelModel old;
+    old.set_choice_supported(false);
+    old.set_review(true);
+    CHECK(!old.view().review_chosen && has(old.view().notice, "older"));
+}
+
+// The interface started while a command was already held: only the standing
+// state reaches it, and the reply to agent.diff names what waits.
+void a_job_already_waiting_is_shown_with_what_it_waits_for() {
+    Rig r(true);
+    CHECK(r.begin(AgentMode::Auto, AgentProfile::Full));
+    CHECK(!r.run("app.save_as"));
+    r.panel.open();   // the new interface's model: it saw none of the above
+    CHECK(!r.panel.view().can_approve);
+    r.panel.on_event(r.fake.events().back());
+    const ua::AgentView v = r.panel.view();
+    CHECK(v.can_approve && v.needs_confirm);
+    CHECK(v.destructive.size() == 1 && has(v.destructive[0], "app.save_as"));
+    CHECK(v.profile == "Full");
+    r.panel.approve(true);
+    CHECK(r.fake.ran().size() == 1 && r.panel.view().phase == "Running");
+}
+
 }  // namespace
 
 int main() {
@@ -286,6 +328,8 @@ int main() {
     recording_hold_is_a_held_notice_until_transport_stops();
     the_kill_switch_stops_the_process_and_discards();
     a_refusal_is_held_in_plain_words_and_an_unreadable_event_is_not_dropped();
+    the_choice_reaches_the_engine();
+    a_job_already_waiting_is_shown_with_what_it_waits_for();
     if (failures == 0) std::printf("test_ui_agent_panel: all passed\n");
     return failures == 0 ? 0 : 1;
 }

@@ -6,6 +6,7 @@
 #include <utility>
 
 #include "../ssp/refusal.h"
+#include "sonora/api/agent_operator.h"
 
 namespace sonora::agent::bridge {
 namespace {
@@ -85,6 +86,12 @@ bool AgentSession::try_begin(const api::AgentBegin& b, std::string& text, Reply&
 
 ssp::ToolResult AgentSession::begin(const std::string& intent, api::AgentMode mode,
                                     api::AgentJob job) {
+    // The operator may have approved or rejected the job meanwhile; the engine
+    // knows, and its "no such session" to any question ends it here too.
+    if (open()) {
+        std::string ignored;
+        ask(api::kCommandAgentDiff, api::encode_agent_session(session_), ignored);
+    }
     if (open()) return refused(api::kAgentBusy, std::string(api::kAgentBusy) +
                                                     ": commit or roll back the open one first");
     if (token_.size() < api::kAgentTokenMinBytes)
@@ -114,6 +121,14 @@ ssp::ToolResult AgentSession::begin(const std::string& intent, api::AgentMode mo
         return refused(ssp::kWordEngineLost, "the engine's begin reply does not parse: " + why);
     session_ = r.session;
     base_revision_ = r.base_revision;
+    // The operator's choice may have replaced the mode this job asked for; an
+    // engine without agent.choice refuses the question and runs it as asked.
+    std::string choice_text;
+    api::AgentChoiceState choice;
+    if (ask(api::kCommandAgentChoice, "", choice_text) == Reply::Ok &&
+        api::decode_agent_choice_state(choice_text, choice, why) && choice.session == session_) {
+        mode = choice.job_mode;
+    }
     job_ = policy::GrantedJob{b.profile, mode, job, r.budget};
     observer_.job_began(job_);
 

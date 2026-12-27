@@ -57,7 +57,7 @@ void AgentPanelModel::set_review(bool review) {
         notice_ = "The mode cannot change while a job is open.";
         return;
     }
-    review_ = review;
+    send_choice({review ? api::AgentMode::Review : api::AgentMode::Auto, std::nullopt});
 }
 
 void AgentPanelModel::request_profile(api::AgentProfile p) {
@@ -70,8 +70,39 @@ void AgentPanelModel::request_profile(api::AgentProfile p) {
         profile_ = api::AgentProfile::Careful;
         return;
     }
-    profile_ = p;
+    send_choice({std::nullopt, p});
+}
+
+void AgentPanelModel::query_choice() {
+    if (link_ != nullptr && choice_supported_) link_->send(api::kCommandAgentChoice, "");
+}
+
+void AgentPanelModel::send_choice(const api::AgentChoice& c) {
+    if (!choice_supported_) {
+        notice_ = kChoiceUnsupported;
+        return;
+    }
     notice_.clear();
+    if (link_ != nullptr) link_->send(api::kCommandAgentChoice, api::encode_agent_choice(c));
+}
+
+// The engine's answer, to a question or to a choice: what it will really do.
+void AgentPanelModel::adopt_choice(const std::string& text) {
+    api::AgentChoiceState s;
+    std::string why;
+    if (!api::decode_agent_choice_state(text, s, why)) {
+        notice_ = "The engine sent an agent message this panel cannot read: " + why;
+        return;
+    }
+    full_granted_ = s.full_granted;
+    review_ = s.mode == api::AgentMode::Review;
+    profile_ = s.profile;
+    // The job may run otherwise than the choice: Auto or Review as the agent
+    // asked when the operator chose none, Careful under a Full ceiling.
+    if (session_ != 0 && s.session == "agent:" + std::to_string(session_)) {
+        job_review_ = s.job_mode == api::AgentMode::Review;
+        job_profile_ = s.job_profile;
+    }
 }
 
 void AgentPanelModel::send(const char* command) {
@@ -82,6 +113,9 @@ void AgentPanelModel::request_diff() { send(api::kCommandAgentDiff); }
 
 void AgentPanelModel::begin_session(uint64_t number) {
     session_ = number;
+    // The first event of a job may already be the one it waits in, and an
+    // equal state would be taken for no news.
+    state_ = api::AgentState::Idle;
     job_review_ = review_;
     job_profile_ = profile_;
     staged_ = steps_ = staged_rows_ = 0;
@@ -102,12 +136,14 @@ void AgentPanelModel::on_event(const api::EngineEvent& e) {
         notice_ = "The engine sent an agent message this panel cannot read: " + problem;
         return;
     }
-    if (e.insert != session_) begin_session(e.insert);
+    const bool new_job = e.insert != session_;
+    if (new_job) begin_session(e.insert);
     if (e.kind == api::EventKind::AgentState) {
         on_state(e);
     } else {
         on_audit(e);
     }
+    if (new_job) query_choice();
 }
 
 void AgentPanelModel::on_state(const api::EngineEvent& e) {
@@ -129,8 +165,12 @@ void AgentPanelModel::on_state(const api::EngineEvent& e) {
             destructive_.clear();
             break;
         case api::AgentState::RolledBack:
-            result_ = stop_requested_ ? "Stopped. Nothing from this job was applied."
-                                      : "Discarded. Nothing from this job was applied.";
+            if (!stop_requested_ && !e.text.empty()) {
+                result_ = "The job ended: " + e.text + ". What was not applied yet is discarded.";
+            } else {
+                result_ = stop_requested_ ? "Stopped. Nothing from this job was applied."
+                                          : "Discarded. Nothing from this job was applied.";
+            }
             diff_.clear();
             destructive_.clear();
             break;
@@ -180,6 +220,11 @@ void AgentPanelModel::parse_diff(const std::string& text) {
         if (end == std::string::npos) end = text.size();
         const std::string line = text.substr(at, end - at);
         if (line.compare(0, 5, "diff\t") == 0) diff_.push_back(line.substr(5));
+        // Held before this interface saw the job, so no audit named it.
+        if (starts_with(line, api::kAgentHeldLine) && destructive_.empty() &&
+            state_ == api::AgentState::AwaitingReview) {
+            destructive_.push_back(line.substr(std::strlen(api::kAgentHeldLine)));
+        }
         at = end + 1;
     }
 }
@@ -191,6 +236,8 @@ void AgentPanelModel::on_reply(const std::string& command, bool ok, const std::s
     }
     if (command == api::kCommandAgentDiff) {
         parse_diff(text);
+    } else if (command == api::kCommandAgentChoice) {
+        adopt_choice(text);
     } else if (command == api::kCommandAgentApprove) {
         api::AgentCommitReply r;
         std::string why;

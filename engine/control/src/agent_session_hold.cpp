@@ -12,6 +12,7 @@
 #include <vector>
 
 #include "sonora/agent_session.h"
+#include "sonora/api/agent_operator.h"
 
 namespace sonora {
 
@@ -52,11 +53,20 @@ bool AgentSession::run_command(const std::string& arg, std::string& text) {
         audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
         return false;
     }
-    ++usage_.calls;
-    if (api::agent_command_staged(c.tool, c.command)) return stage_command(c, text);
     // The engine, not the agent, says whether the act writes over a file.
-    if (destructive &&
-        api::agent_command_held(c.tool, c.command, host_.file_overwrites(c.command, c.argument))) {
+    const bool hold =
+        destructive &&
+        api::agent_command_held(c.tool, c.command, host_.file_overwrites(c.command, c.argument));
+    // A held save is the operator's to decide, never refused in its place.
+    if (!hold && !api::check_agent_save(c.command, members_.size(), text)) {
+        audit(api::AgentVerdict::Refused, c.tool, c.reason, text);
+        return false;
+    }
+    ++usage_.calls;
+    if (c.command == "edit.undo" || c.command == "edit.redo") return step_command(c, text);
+    if (api::agent_command_staged(c.tool, c.command)) return stage_command(c, text);
+    if (hold) {
+        api::note_held_save(c, members_.size());
         return hold_command(std::move(c), text);
     }
     return ran_command(c, text);

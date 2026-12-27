@@ -51,6 +51,7 @@ private:
     json::Value initialize(const json::Value* params);
     json::Value list_tools() const;
     json::Value list_resources() const;
+    json::Value list_resource_templates() const;
     json::Value call_tool(const json::Value* params, int& code, std::string& message);
     json::Value read_resource(const json::Value* params, int& code,
                               std::string& message);

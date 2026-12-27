@@ -42,6 +42,8 @@ struct ResourceSpec {
     std::string name;
     std::string description;
     std::string mime_type = "application/json";
+    // A list: "<uri>?offset=50&limit=20" reads another page of it.
+    bool paged = false;
 };
 
 // A refusal is a result with is_error set and a `word` the model can act

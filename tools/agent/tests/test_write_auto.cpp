@@ -178,7 +178,8 @@ int test_markers_move_and_go() {
           rig.live.current().edit->markers->markers[0].position == 5000);
 
     CHECK(begin(rig));
-    CHECK(ok(rig.call("marker.remove", R"({"marker":")" + id + R"(","reason":"duplicate"})")));
+    CHECK(ok(rig.call("marker.remove", R"({"marker":"mk:)" + std::to_string(rig.marker) +
+                                           R"(","reason":"duplicate"})")));   // timeline.read's earlier form
     CHECK(ok(rig.call("agent.commit", R"({"summary":"removed"})")));
     CHECK(rig.live.current().edit->markers->markers.empty());
     return 0;

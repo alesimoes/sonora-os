@@ -427,6 +427,12 @@
       "tool": "agent.begin"
     },
     {
+      "id": "agent.choice",
+      "source": "command",
+      "excluded": "system",
+      "why": "The operator's choice of how the agent's jobs run; the agent never makes it."
+    },
+    {
       "id": "agent.command",
       "source": "command",
       "excluded": "engine_only",

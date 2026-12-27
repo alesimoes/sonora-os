@@ -2,10 +2,10 @@
 //
 // The read tools and their resources (slice T2, ai.agent_protocol §14.1):
 // session.info, session.read, tracks.list, track.get, regions.list,
-// groups.list, mixer.read, insert.get, automation.read, transport.read and
+// sources.list, groups.list, mixer.read, insert.get, automation.read, transport.read and
 // timeline.read, each also an ssp:// resource (ssp://session, tracks,
-// mixer, groups, transport, timeline: the first page) for clients that read
-// resources. Every answer is a view of the staged session document the
+// mixer, groups, sources, transport, timeline: the first page, another with
+// "?offset=50&limit=20") for clients that read resources. Every answer is a view of the staged session document the
 // engine's agent.read returns, so a read sees the agent's own pending
 // changes, needs an open agent session, and costs one engine request.
 // Specs come from the schema catalogue: a tool whose schema is missing is

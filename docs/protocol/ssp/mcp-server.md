@@ -141,6 +141,19 @@ ADR-0380 narrows step 5 with `agent_command_held(tool, command, overwrites)`:
 A held command waits for the operator's `agent.approve` or `agent.reject`; the
 agent's own client is refused `kAgentOperatorOnly` for both.
 
+### Undo and save (ADR-0380 item 9)
+
+- `edit.undo` and `edit.redo` step over this agent's own last commit, and only
+  while nothing is staged and nobody edited the session since. Fader, pan,
+  mute, send and plug-in parameter changes make no undo step. Anything else is
+  refused `kAgentPolicy` with the reason.
+- `session.save`, `app.save_as`, `app.save_copy_in` and
+  `app.save_as_template` are refused `kAgentPolicy` while the job has staged
+  changes: they are not in the session until `agent.commit`. Commit, begin
+  again, then save. One that writes over an existing file is held for the
+  operator as always, and its held line says how many staged changes it
+  leaves out.
+
 ### Staged commands (ADR-0380 E2)
 
 The engine has no selection, so a staged command names what it acts on: the
@@ -317,6 +330,9 @@ Do not reuse a removed id, and do not change the meaning of a field within
 - Commands: `agent.begin`, `agent.read`, `agent.apply`, `agent.diff`,
   `agent.measure`, `agent.note`, `agent.commit`, `agent.rollback`, the operator's
   `agent.approve` and `agent.reject`, and `agent.command` (111).
+- `agent.choice` (ADR-0380 item 9, `api/agent_operator.h`): the operator's
+  choice of mode and profile ceiling for the next jobs. The server only asks
+  it, after a begin, to answer the mode the job really runs in.
 - Events: `AgentAudit` (17), `AgentState` (18).
 - Hello: a peer of 110 is refused at Hello, so it never sees `agent.command` or
   `profile = full`. Protocol 109 and older are refused the same way.

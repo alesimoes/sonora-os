@@ -13,6 +13,8 @@ const char* const kTrashText =
 const char* const kFullNotGranted =
     "Full control was not granted by this engine, so the agent stays on Careful. "
     "Full is granted when the engine is started with it.";
+const char* const kChoiceUnsupported =
+    "This engine is older than this window: it runs each job the way the agent asks.";
 const char* const kRecordingHold =
     "Recording is running. The agent's changes are held and apply when you stop recording.";
 

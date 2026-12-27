@@ -25,6 +25,8 @@ ToolResult tracks_list(const json::Value& doc, const json::Value& args);
 ToolResult track_get(const json::Value& doc, const json::Value& args);
 // regions.list: the regions of one playlist, paged.
 ToolResult regions_list(const json::Value& doc, const json::Value& args);
+// sources.list: the audio files the regions play, paged.
+ToolResult sources_list(const json::Value& doc, const json::Value& args);
 // groups.list: groups, VCAs and folders, paged.
 ToolResult groups_list(const json::Value& doc, const json::Value& args);
 
