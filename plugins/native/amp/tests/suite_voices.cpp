@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <memory>
 #include <string>
+#include <vector>
 
 #include "sonora/dsp/math.h"
 #include "sonora/native/amp.h"
@@ -201,6 +203,7 @@ void voice_controls(Suite& s) {
         };
         for (const Move& m : {Move{"bass", 80.0, 6.0}, Move{"middle", 600.0, 3.0}, Move{"treble", 4000.0, 6.0},
                               Move{"presence", 6000.0, 6.0}, Move{"depth", 50.0, 6.0}}) {
+            if (measure::quick() && v != static_cast<int>(amp::Voice::Tweed)) break;
             const double d = gain_at(m.knob, 10.0f, m.hz) - gain_at(m.knob, 0.0f, m.hz);
             s.check(std::string(m.knob) + " 0 to 10 at " + std::to_string(static_cast<int>(m.hz)) + " Hz" + n, d,
                     m.at_least, d >= m.at_least, "dB", "at least");

@@ -18,7 +18,7 @@ using namespace sonora::dsp;
 
 double db(double x) { return 20.0 * std::log10(std::max(x, 1e-12)); }
 
-const ToneStackCircuit kPaper;
+const ToneStackCircuit kPaper = {};
 const ToneStackCircuit kScooped = {250e3, 250e3, 10e3, 100e3, 120e-12, 100e-9, 47e-9};
 
 // Gain in dB of a sine at f through the stack, by correlation once settled.

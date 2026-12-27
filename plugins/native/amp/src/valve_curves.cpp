@@ -17,7 +17,7 @@ constexpr double kTriodeRangeV = 8.0;
 // The power grids: 1/8 V cells, past every bias in the table three times over.
 constexpr double kPowerRangeV = 128.0;
 constexpr std::uint32_t kPoints = 2049;
-constexpr int kBisections = 44;
+constexpr int kBisections = 36;  // under 1e-7 V of the widest bracket
 
 // The root of a function that rises through zero in [lo, hi].
 template <class F>
