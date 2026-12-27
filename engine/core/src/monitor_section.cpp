@@ -4,7 +4,7 @@
 namespace sonora {
 
 void MonitorSection::process(float* left, float* right, uint32_t n) noexcept SONORA_RT {
-    const float gain = mute() ? 0.0f : (dim() ? kDimGain : 1.0f);
+    const float gain = mute() ? 0.0f : 1.0f;
     const float sum = mono() ? 1.0f : 0.0f;
     const float g0 = gain_;
     const float s0 = sum_;

@@ -232,18 +232,17 @@ int monitor_section() {
     Rig r;
     CHECK(r.open(0));
     const auto lit = [&r]() {
-        return std::vector<bool>{r.shell.monitorMute(), r.shell.monitorDim(), r.shell.monitorMono(),
-                                 r.shell.lowLatency()};
+        return std::vector<bool>{r.shell.monitorMute(), r.shell.monitorMono(), r.shell.lowLatency()};
     };
-    CHECK(lit() == std::vector<bool>({false, false, false, false}));
-    const char* const ids[] = {"monitor.toggle_mute", "monitor.toggle_dim", "monitor.toggle_mono",
+    CHECK(lit() == std::vector<bool>({false, false, false}));
+    const char* const ids[] = {"monitor.toggle_mute", "monitor.toggle_mono",
                                "monitor.toggle_low_latency"};
-    for (std::size_t i = 0; i < 4; ++i) {
+    for (std::size_t i = 0; i < 3; ++i) {
         CHECK(r.shell.implemented(QString::fromLatin1(ids[i])));
         r.shell.invoke(QString::fromLatin1(ids[i]), -1);
         r.fake.publish();
         r.settle();
-        std::vector<bool> want(4, false);
+        std::vector<bool> want(3, false);
         want[i] = true;
         CHECK(lit() == want);   // that one, and no other
         r.shell.invoke(QString::fromLatin1(ids[i]), -1);

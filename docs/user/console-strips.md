@@ -38,7 +38,7 @@ It holds until you clear it and turns red at full scale.
 
 ## The Master's monitor buttons
 
-**DIM** (20 dB down), **MONO** and **M** (mute) change what you hear, the click
+**MONO** and **M** (mute) change what you hear, the click
 included. They never change a bounce, a recording or the Master's meter. They
 go off when a session opens. While one is on, the toolbar says which; click it
 there to turn it off.

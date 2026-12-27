@@ -13,10 +13,6 @@ void install_monitor_section_commands(CommandRegistry& reg, Session& session) {
         session.monitor_section().set_mute(!session.monitor_section().mute());
         return true;
     });
-    reg.install("monitor.toggle_dim", [&session](const CommandContext&, std::string&) {
-        session.monitor_section().set_dim(!session.monitor_section().dim());
-        return true;
-    });
     reg.install("monitor.toggle_mono", [&session](const CommandContext&, std::string&) {
         session.monitor_section().set_mono(!session.monitor_section().mono());
         return true;
@@ -29,7 +25,6 @@ void install_monitor_section_commands(CommandRegistry& reg, Session& session) {
 
 void reset_monitor_section(Session& session) {
     session.monitor_section().set_mute(false);
-    session.monitor_section().set_dim(false);
     session.monitor_section().set_mono(false);
     session.direct_monitor().set_on(false);
 }

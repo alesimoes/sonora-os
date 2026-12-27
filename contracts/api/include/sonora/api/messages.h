@@ -494,8 +494,8 @@ namespace sonora::api {
 //   phase) when it is not the default (session format 39, window format 31);
 //   the interface commands track.trim, track.polarity.toggle, track.hpf.set,
 //   track.lpf.set and view.clip_gain_line.
-// 133 (ADR-0394): monitor.toggle_mute, monitor.toggle_dim,
-//   monitor.toggle_mono and monitor.toggle_low_latency, with their
+// 133 (ADR-0394): monitor.toggle_mute, monitor.toggle_mono and
+//   monitor.toggle_low_latency, with their
 //   TransportFlags (state layout 16).
 constexpr uint32_t kProtocolVersion = 133;
 

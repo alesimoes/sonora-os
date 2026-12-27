@@ -190,7 +190,6 @@ void StatePublisher::publish_once() {
                         (record_ready_.load(std::memory_order_relaxed) ? api::kTransportRecordReady
                                                                        : 0u) |
                         (session_.monitor_section().mute() ? api::kTransportMonitorMute : 0u) |
-                        (session_.monitor_section().dim() ? api::kTransportMonitorDim : 0u) |
                         (session_.monitor_section().mono() ? api::kTransportMonitorMono : 0u) |
                         (session_.direct_monitor().on() ? api::kTransportLowLatency : 0u);
     t.playback_misses = static_cast<uint32_t>(session_.playback_misses());

@@ -4,8 +4,8 @@ Status: Proposed (ui-engineer, 2026-12-27; architect and RT review pending).
 
 ## Summary
 
-Four switches on what the operator hears, never on what is bounced or
-recorded: mute, dim (20 dB) and mono on the monitor outputs, and low latency
+Three switches on what the operator hears, never on what is bounced or
+recorded: mute and mono on the monitor outputs, and low latency
 monitoring, which plays a monitored input straight to them without its inserts,
 its buses' and the Master's inserts or the delay compensation. Engine state in
 the transport flags; off when a session opens; saved nowhere. Protocol 133,
@@ -17,7 +17,7 @@ A live input goes through the graph like any track: its inserts, a block per
 hosted chain (ADR-0012), its buses, the Master, and then the delay of the
 slowest path. The review of 2026-12-27 measured 1376 frames, 28.7 ms at 48 kHz,
 on a session with nested buses: too late to play to. The Master strip had no
-mute, dim or mono.
+mute or mono.
 
 ## Decision
 
