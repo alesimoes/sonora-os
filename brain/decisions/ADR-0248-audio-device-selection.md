@@ -128,7 +128,7 @@ were lost at every start and reconnect.
   wire form would change. It holds across a change of input device.
 - While the chosen device is away the default one plays; once a second the engine goes back to
   the chosen one if it has returned, except during a take. A patch made by hand stands.
-- Refused while a take records. 
+- Refused while a take records.
 - **The default, and following the desktop.** With no choice the outputs play through the USB card
   recorded from, else through the server's default output, and only then through a built-in card
   recorded from: a laptop used without its interface plays where every other program does. The
