@@ -51,6 +51,16 @@
 // response, and builtin() says which is heard. Trim and Normalise act on it
 // as on a file. make_cab() keeps the unit impulse, for a processor that owns
 // a cabinet and brings its own response (Tone Match).
+//
+// State version 3 (ADR-0392), the plugin's cabinet only: "cabinet" chooses
+// between Own, which is all of the above and the default, and six cabinets
+// computed in the source (src/cab_voices.h) with a microphone ("mic") and
+// its place on the cone ("position"). Those three rebuild the response in
+// prepare(), like Trim and Normalise, which do not act on a computed
+// cabinet: its level is set already. A file loaded while one plays is kept
+// for Own. "low_cut" and "high_cut" filter the cabinet's sound, whichever it
+// is, and at their end stops are out of circuit, bit for bit. make_cab() has
+// the first five parameters only.
 #pragma once
 
 #include <cstddef>
@@ -69,6 +79,13 @@ enum : std::uint32_t {
     kMix,
     kTrim,       // state version 2
     kNormalise,  // state version 2
+    kBaseParamCount,  // make_cab() ends here
+    // State version 3.
+    kCabinet = kBaseParamCount,
+    kMic,
+    kPosition,
+    kLowCut,
+    kHighCut,
     kParamCount,
 };
 constexpr double kMaxSeconds = 1.0;

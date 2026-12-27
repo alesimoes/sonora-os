@@ -10,6 +10,8 @@
 #include <thread>
 #include <vector>
 
+#include "cab_cuts.h"
+#include "cab_voices.h"
 #include "sonora/dsp/convolver.h"
 #include "sonora/dsp/ir_prepare.h"
 #include "sonora/dsp/math.h"
@@ -23,15 +25,33 @@ using namespace cab;
 
 const char* const kOffOn[] = {"off", "on"};
 
+// Choice 0 is the loaded file, or the built-in response while there is none.
+const char* const kCabinets[] = {"own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern", "8x10 bass"};
+const char* const kMics[] = {"dynamic", "ribbon", "large dynamic"};
+const char* const kPositions[] = {"cap", "cap edge", "cone"};
+
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 12.0f, 0.0f, 50.0f, true, false, false, "%.1f dB", nullptr, 0},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"trim", "Trim", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
     {"normalise", "Normalise", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    // State version 3 (ADR-0392). Own is the default as well as the absent
+    // value: a session keeps insert values as port keys, and a port it does
+    // not name stands at its default.
+    {"cabinet", "Cabinet", Unit::Choice, Taper::Stepped, 0.0f, 6.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabinets, 7, 0.0f},
+    {"mic", "Microphone", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, true, false, "%.0f", kMics, 3},
+    {"position", "Position", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kPositions, 3},
+    {"low_cut", "Low cut", Unit::Hertz, Taper::Log, 20.0f, 500.0f, 20.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0, 20.0f},
+    {"high_cut", "High cut", Unit::Hertz, Taper::Log, 2000.0f, 20000.0f, 20000.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0, 20000.0f},
 };
 
-const Descriptor kDesc = {"org.sonora.cab", "AS Cab", "Amp", 2, kParams, kParamCount, 1, 2, false};
+// make_cab() stays at the table, and the state version, its owners know.
+const Descriptor kBareDesc = {"org.sonora.cab", "AS Cab", "Amp", 2, kParams, kBaseParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.cab", "AS Cab", "Amp", 3, kParams, kParamCount, 1, 2, false};
+
+// The cuts follow their knobs in steps of this many samples.
+constexpr std::uint32_t kCutChunk = 32;
 
 // P = 128: a 128-tap direct head and one 256-point transform pair a block.
 // The cost for a 0.3 s response is in quality.json's note.
@@ -87,13 +107,13 @@ constexpr int kBusyWaitMs = 5;
 class CabImpl final : public Cab, public FileSlots {
 public:
     // `builtin`: hold the built-in response while nothing is loaded (cab.h).
-    explicit CabImpl(bool builtin) : Cab(kDesc) {
+    explicit CabImpl(bool builtin) : Cab(builtin ? kDesc : kBareDesc), has_cabinets_(builtin) {
         if (builtin) builtin_ir_ = cab::builtin_response();
     }
 
     bool builtin() const override {
         std::lock_guard<std::mutex> lock(load_mutex_);
-        return !builtin_ir_.empty() && source_.empty();
+        return !builtin_ir_.empty() && source_.empty() && !computed_;
     }
 
     void set_ir_reader(IrReader reader) override { reader_ = reader; }
@@ -148,7 +168,7 @@ protected:
     // impulse at the session rate (resampling one would change its gain).
     LoadResult clear_ir() {
         std::lock_guard<std::mutex> lock(load_mutex_);
-        if (!prepared_) {
+        if (!prepared_ || computed_) {
             source_.clear();
             return LoadResult::Ok;
         }
@@ -171,7 +191,9 @@ protected:
     double builtin_gain() const { return kBuiltinRate / sample_rate(); }
 
     LoadResult load_locked(const float* ir, std::size_t frames, double ir_rate, double gain = 1.0) {
-        if (!prepared_) {
+        // While a computed cabinet plays, a file is kept for "cabinet" at
+        // Own, which is a prepare(): nothing to hand to the audio thread.
+        if (!prepared_ || computed_) {
             source_.assign(ir, ir + frames);
             source_rate_ = ir_rate;
             return LoadResult::Ok;
@@ -195,8 +217,12 @@ protected:
     bool on_prepare() override {
         std::lock_guard<std::mutex> lock(load_mutex_);
         max_taps_ = static_cast<std::uint32_t>(std::ceil(kMaxSeconds * sample_rate()));
-        prep_.trim = value(kTrim) >= 0.5f;
-        prep_.normalise = value(kNormalise) >= 0.5f;
+        const auto cabinet = has_cabinets_ ? static_cast<std::uint32_t>(value(kCabinet)) : 0u;
+        computed_ = cabinet > 0;
+        prep_.trim = !computed_ && value(kTrim) >= 0.5f;
+        prep_.normalise = !computed_ && value(kNormalise) >= 0.5f;
+        cuts_.prepare(sample_rate());
+        if (has_cabinets_) cuts_.set(value(kLowCut), value(kHighCut), 0);
         for (auto& k : kernels_) {
             k = std::make_unique<dsp::ConvolutionKernel>();
             if (!k->prepare(kPartition, max_taps_)) return false;
@@ -217,7 +243,12 @@ protected:
         phase_ = Phase::Steady;
         fpos_ = 0;
         bool cut = false;
-        if (!source_.empty()) {
+        if (computed_) {
+            const std::vector<float> h = cab::cabinet_response(cabinet, static_cast<std::uint32_t>(value(kMic)),
+                                                               static_cast<std::uint32_t>(value(kPosition)));
+            // As the built-in response below at a rate the resampler cannot reach.
+            (void)build(*cur_, h.data(), h.size(), kBuiltinRate, builtin_gain(), cut);
+        } else if (!source_.empty()) {
             if (!build(*cur_, source_.data(), source_.size(), source_rate_, 1.0, cut)) return false;
         } else if (!builtin_ir_.empty()) {
             // A session rate the resampler cannot reach from 96 kHz leaves
@@ -232,6 +263,7 @@ protected:
 
     void on_reset() noexcept override {
         for (auto& c : conv_) c.reset();
+        cuts_.reset();
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
@@ -250,6 +282,7 @@ protected:
             std::uint32_t seg = frames - done;
             if (phase_ != Phase::Steady) seg = std::min(seg, phase_len() - fpos_);
             for (std::uint32_t c = 0; c < chs; ++c) conv_[c].process(*cur_, in[c] + done, out[c] + done, seg);
+            if (has_cabinets_) apply_cuts(out, chs, done, seg);
             for (std::uint32_t i = 0; i < seg; ++i) {
                 double g = 1.0;
                 if (phase_ == Phase::Out) g = fade_[fpos_ + i];
@@ -287,6 +320,16 @@ protected:
     }
 
 private:
+    // The wet path's low and high cut. Out of circuit, not a sample is touched.
+    void apply_cuts(float* const* wet, std::uint32_t chs, std::uint32_t at, std::uint32_t frames) noexcept {
+        for (std::uint32_t done = 0; done < frames;) {
+            const std::uint32_t n = std::min(kCutChunk, frames - done);
+            cuts_.set(smoother(kLowCut).advance(n), smoother(kHighCut).advance(n), n);
+            if (cuts_.active()) cuts_.process(wet, chs, at + done, n);
+            done += n;
+        }
+    }
+
     // Hold: the convolver takes a new kernel's head at once but its tail
     // only at the next block of P, so the wet path stays at zero for P
     // samples after the swap, and the fade-in meets only the new response.
@@ -349,6 +392,9 @@ private:
     dsp::ConvolutionKernel* cur_ = nullptr;                  // audio thread only
     dsp::ConvolutionKernel* incoming_ = nullptr;
     dsp::Convolver conv_[2];
+    bool has_cabinets_ = false;  // the plugin's parameter table (cab.h)
+    bool computed_ = false;      // a cabinet of cab_voices.h plays; as of the last prepare()
+    cab::CabCuts cuts_;
 
     Phase phase_ = Phase::Steady;
     std::uint32_t fpos_ = 0, fade_len_ = 16;

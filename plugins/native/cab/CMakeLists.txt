@@ -1,11 +1,11 @@
 # Cabinet (ADR-0011 stage N3, section 4.3): a response convolved by
 # common/dsp's zero-latency partitioned convolver, loaded off the audio
 # thread. The response is a file slot of the plugin state (cab.h).
-add_library(sonora_native_cab STATIC src/cab.cpp src/cab_builtin.cpp)
+add_library(sonora_native_cab STATIC src/cab.cpp src/cab_builtin.cpp src/cab_voices.cpp src/cab_cuts.cpp)
 target_include_directories(sonora_native_cab PUBLIC include)
 target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
-add_library(sonora_native_cab_suite STATIC tests/suite.cpp)
+add_library(sonora_native_cab_suite STATIC tests/suite.cpp tests/suite_voices.cpp)
 target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_dsp_measure Threads::Threads)
 
 sonora_native_quality_test(cab)

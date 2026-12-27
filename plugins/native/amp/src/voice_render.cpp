@@ -1,0 +1,78 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The amp while a voice plays (ADR-0392): the parameters turned into the
+// engine's knobs, the wet path in chunks short enough for them to move
+// smoothly, and the dry path delayed by the voice's latency.
+#include <algorithm>
+
+#include "amp_impl.h"
+#include "sonora/dsp/math.h"
+
+namespace sonora::native::amp {
+
+static_assert(static_cast<std::uint32_t>(Voice::Molten) == kVoiceCount, "a Voice without a VoiceSpec");
+
+bool AmpImpl::start_voice(std::uint32_t& latency) {
+    voice_active_ = false;
+    if (!has_voices_) return false;
+    const auto voice = static_cast<std::uint32_t>(value(kVoice));
+    if (voice == 0) return false;
+    if (!engine_.prepare(voice, sample_rate(), channels())) {
+        // Not met with the table as committed (native_amp prepares every
+        // voice); said, and the capture plays instead of nothing.
+        notice_ = "this voice cannot run here; the capture plays instead";
+        notice_is_builtin_ = false;
+        return false;
+    }
+    voice_active_ = true;
+    status_.voice = static_cast<Voice>(voice);
+    engine_.set_knobs(knobs_after(0), true);
+    latency = engine_.latency();
+    return true;
+}
+
+VoiceKnobs AmpImpl::knobs_after(std::uint32_t frames) noexcept {
+    VoiceKnobs k;
+    k.gain = smoother(kGain).advance(frames);
+    k.bass = smoother(kBass).advance(frames);
+    k.middle = smoother(kMiddle).advance(frames);
+    k.treble = smoother(kTreble).advance(frames);
+    k.presence = smoother(kPresence).advance(frames);
+    k.depth = smoother(kDepth).advance(frames);
+    k.master = smoother(kMaster).advance(frames);
+    k.sag = smoother(kSag).advance(frames);
+    k.tight_hz = smoother(kTight).advance(frames);
+    k.gate_db = smoother(kGate).advance(frames);
+    k.bright = value(kBright) >= 0.5f;
+    return k;
+}
+
+void AmpImpl::render_voice(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
+    const std::uint32_t chs = channels();
+    float wet[VoiceEngine::kMaxChannels][VoiceEngine::kChunk];
+    float* io[VoiceEngine::kMaxChannels] = {wet[0], wet[1]};
+    for (std::uint32_t done = 0; done < frames;) {
+        const std::uint32_t n = std::min(VoiceEngine::kChunk, frames - done);
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const double g = dsp::db_to_gain(smoother(kInput).next());
+            for (std::uint32_t c = 0; c < chs; ++c) wet[c][i] = static_cast<float>(g * in[c][done + i]);
+        }
+        engine_.set_knobs(knobs_after(n), false);
+        engine_.process(io, n);
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const double og = dsp::db_to_gain(smoother(kOutput).next());
+            const double mx = smoother(kMix).next() * 0.01;
+            const std::uint32_t read = dry_pos_ + 1 == dry_len_ ? 0 : dry_pos_ + 1;
+            for (std::uint32_t c = 0; c < chs; ++c) {
+                float* line = dry_.data() + static_cast<std::size_t>(c) * dry_len_;
+                line[dry_pos_] = in[c][done + i];
+                const double dry = line[read];
+                out[c][done + i] = static_cast<float>(og * ((1.0 - mx) * dry + mx * wet[c][i]));
+            }
+            dry_pos_ = read;
+        }
+        done += n;
+    }
+}
+
+}  // namespace sonora::native::amp

@@ -4,35 +4,117 @@
   "name": "AS Amp",
   "product": "AS Amp",
   "family": "Guitar and amp",
-  "title": "AS Amp neural amplifier",
-  "tagline": "Play through a capture of an amplifier: a tube drive is built in, or load your own.",
-  "what": "A NAM-format capture of an amplifier, a WaveNet or an LSTM, run on the input. It is mono at heart: a stereo input is summed to one signal, the capture runs once, and its output goes to every channel. The capture is data, loaded by a control thread, never the audio thread. With no file loaded the plug-in plays its built-in capture, a network we trained on our own tube drive stage, so the insert is an amp the moment it is added; the picker shows it as Built-in.",
+  "title": "AS Amp guitar amplifier",
+  "tagline": "Four amplifiers with real tone controls, or a capture: one is built in, or load your own.",
+  "what": "A guitar amplifier in one insert. Voice chooses what plays. Capture runs a NAM-format capture, a WaveNet or an LSTM: the built-in one, a network we trained on our own tube drive stage, or a file you load. It sums a stereo input to one signal and is one snapshot of an amplifier, so it has no tone controls. The other four voices are computed from circuits of our own: gain stages, a passive tone stack whose three controls act on each other as in an amplifier, and a push-pull output stage on a supply that sags. They keep stereo apart. A new insert opens on Capture, and a session saved before the voices existed sounds as it did.",
   "when": [
-    "Guitar and bass amp tones from captures.",
-    "Re-amping DI tracks.",
-    "Combining with the Cabinet plug-in."
+    "Guitar and bass DI tracks.",
+    "Re-amping.",
+    "Before the AS Cab, always: without a speaker any amplifier is harsh."
   ],
   "how_to": [
-    "Play the built-in capture, or load a capture file (.nam) into the model slot. Built-in in the picker goes back.",
-    "Set Input so the capture sees the right level.",
-    "Use Output and Mix to balance.",
-    "Add the AS Cab after it for a speaker response."
+    "Choose a Voice: Glass is clean, Tweed breaks up at noon, Crown is crunch, Molten is saturated from the bottom of the knob.",
+    "Set Gain for the distortion, then Bass, Middle and Treble, then Presence and Depth.",
+    "Master drives the output stage: down for a cleaner feel, up for more compression.",
+    "Add the AS Cab after it.",
+    "For a clean sound start at Glass, Gain 3, Bass 4, Middle 5, Treble 6; for palm mutes at Molten, Gain 6, Tight 90 Hz, Gate -55 dB.",
+    "For a capture set Voice to Capture and load a .nam file into the model slot. Built-in in the picker goes back. A file loaded while another voice plays is kept until then."
   ],
   "controls": [
+    {
+      "key": "voice",
+      "label": "Voice",
+      "range": "capture, glass, tweed, crown, molten",
+      "default": "capture",
+      "what": "Which amplifier plays. Glass: clean, scooped, a big output stage. Tweed: few stages, an output stage that gives way early. Crown: a cold second stage, crunch. Molten: four stages, tight and saturated.",
+      "tips": "A change restarts the plug-in for a moment and moves its latency."
+    },
+    {
+      "key": "gain",
+      "label": "Gain",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "How hard the stages after the first are driven: the amount of distortion.",
+      "tips": ""
+    },
+    {
+      "key": "bass",
+      "label": "Bass",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Low end of the tone stack. It also moves the middle: the three controls share one circuit.",
+      "tips": ""
+    },
+    {
+      "key": "middle",
+      "label": "Middle",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Depth of the dip in the mids. The dip is there even at 10.",
+      "tips": ""
+    },
+    {
+      "key": "treble",
+      "label": "Treble",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "High end of the tone stack.",
+      "tips": ""
+    },
+    {
+      "key": "master",
+      "label": "Master",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Drive into the output stage. High settings compress and distort there too.",
+      "tips": ""
+    },
     {
       "key": "input",
       "label": "Input",
       "range": "-24 to 24 dB",
       "default": "0 dB",
-      "what": "Input gain, -24 to +24 dB.",
+      "what": "Level into the amplifier or the capture, -24 to +24 dB. More of it is more distortion.",
       "tips": ""
     },
     {
-      "key": "output",
-      "label": "Output",
-      "range": "-24 to 12 dB",
-      "default": "0 dB",
-      "what": "Output gain, -24 to +12 dB.",
+      "key": "gate",
+      "label": "Gate",
+      "range": "-80 to -20 dB",
+      "default": "-80 dB (off)",
+      "what": "Closes when the input, after Input, falls 6 dB under this level. At -80 it is out of circuit.",
+      "tips": ""
+    },
+    {
+      "key": "tight",
+      "label": "Tight",
+      "range": "20 to 300 Hz",
+      "default": "20 Hz",
+      "what": "Low cut before the distortion. 80 to 140 Hz keeps palm mutes and low tunings clear.",
+      "tips": ""
+    },
+    {
+      "key": "presence",
+      "label": "Presence",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "High shelf into the output stage, 0 to +9 dB above 2.5 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "depth",
+      "label": "Depth",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Low shelf into the output stage, 0 to +9 dB below 90 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "sag",
+      "label": "Sag",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "How far the supply drops under loud playing: softer attacks, more bloom. Tweed has the most of it.",
       "tips": ""
     },
     {
@@ -44,18 +126,34 @@
       "tips": ""
     },
     {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to 12 dB",
+      "default": "0 dB",
+      "what": "Output gain, -24 to +12 dB.",
+      "tips": ""
+    },
+    {
+      "key": "bright",
+      "label": "Bright",
+      "range": "off, on",
+      "default": "off",
+      "what": "Lets treble past the Gain knob. The most at low Gain, nothing at 10.",
+      "tips": ""
+    },
+    {
       "key": "normalise",
       "label": "Normalise",
       "range": "off, on",
       "default": "on",
-      "what": "Trims the capture output from its metadata loudness to -18 dB; a capture without one stays at unity.",
+      "what": "Capture only. Trims the capture output from its metadata loudness to -18 dB; a capture without one stays at unity.",
       "tips": ""
     }
   ],
   "technical": [
     {
       "topic": "Algorithm",
-      "text": "NAM-format network from common/dsp/neural, run on a mono sum."
+      "text": "Capture: NAM-format network from common/dsp/neural, run on a mono sum. The other voices: valve curves solved from published device laws, played with first-order antiderivative anti-aliasing at 4x oversampling (2x from 88.2 kHz up), and the passive tone stack solved as a circuit."
     },
     {
       "topic": "Loading",
@@ -67,13 +165,21 @@
     },
     {
       "topic": "Latency",
-      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency."
+      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency. The other voices report their oversampler and stage delay, a fixed number of samples per voice and rate."
     },
     {
       "topic": "Channels",
-      "text": "Mono processing; the result goes to every channel."
+      "text": "Capture: mono processing, the result goes to every channel. The other voices: each channel on its own."
+    },
+    {
+      "topic": "Level",
+      "text": "Each voice but Capture levels itself: a chord leaves as loud as it came in with every control at noon."
+    },
+    {
+      "topic": "Not modelled",
+      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum."
     }
   ],
   "circuit": "circuits/amp.svg",
-  "circuit_caption": "The capture is a neural network between an input gain and an output stage."
+  "circuit_caption": "Capture: a neural network between an input gain and an output stage. The other voices replace the network with their own circuit."
 }

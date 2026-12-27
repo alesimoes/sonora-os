@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "suite_voices.h"
 #include "sonora/dsp/math.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/cab.h"
@@ -358,6 +359,10 @@ int cab(const measure::Args& args) {
     Suite s("cab", [] { return std::unique_ptr<Processor>(cab_with(ir_at)); }, args);
     response_equals_loaded(s);
     builtin_response(s);
+    cab_voices::old_sessions(s);
+    cab_voices::every_cabinet(s);
+    cab_voices::cuts(s);
+    cab_voices::response_kept(s);
     length_limit(s);
     change_of_response(s);
     concurrent_loads(s);

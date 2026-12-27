@@ -25,6 +25,11 @@ using namespace rackparts;
 // processor's parameter table first names each (plugins/native/eq/src/eq.cpp).
 constexpr int kEqHpf = 1, kEqLpf = 2, kEqLow = 3, kEqHigh = 4, kEqBell1 = 5;
 
+// A control of AS Amp's circuit voices: the capture, VOICE's first position, has none of them.
+FaceControl amp_voice(FaceControl c) { return only_among(std::move(c), "voice", {1, 2, 3, 4}); }
+// A control of AS Cab's computed cabinets, which a loaded response does not have.
+FaceControl cab_ours(FaceControl c) { return only_among(std::move(c), "cabinet", {1, 2, 3, 4, 5, 6}); }
+
 std::vector<FaceRack> core_racks() {
     return {
         // A bus compressor: charcoal panel, a meter, a row of stepped-looking knobs.
@@ -117,16 +122,26 @@ std::vector<FaceRack> core_racks() {
           only_when(select("shape", "CUT", {"BELL", "SHELF"}), "mode", 0),
           toggle("listen", "LISTEN KEY"), toggle("listen_removed", "LISTEN CUT")},
          "", "", "", {}, "sibilance"},
-        // An amplifier head: tolex black with a gold strip, chicken heads.
-        {"amp", "AS Amp", "AS Amp", "AMPLIFIER", 0xff8c7440, 0xff735e31, 0xff17130c, "brushed", 2, "pointer",
+        // An amplifier head: tolex black with a gold strip, chicken heads. With VOICE at
+        // CAPTURE only what the capture has is drawn; its loudness trim is no voice's.
+        {"amp", "AS Amp", "AS Amp", "AMPLIFIER", 0xff8c7440, 0xff735e31, 0xff17130c, "brushed", 4, "pointer",
          false,
-         {big("input", "INPUT", {"-24", "-12", "0", "+12", "+24"}), big("output", "OUTPUT", {"-24", "-12", "0", "+12"}),
-          small("mix", "MIX"), toggle("normalise", "NORMALISE")}},
-        // A cabinet's panel: oxblood, two controls and two switches.
-        {"cab", "AS Cab", "AS Cab", "SPEAKER CABINET", 0xff5a2a2a, 0xff431f1f, 0xfff0e3c4, "hammer", 2,
+         {wheel("voice", "VOICE", {"CAPTURE", "GLASS", "TWEED", "CROWN", "MOLTEN"}), amp_voice(big("gain", "GAIN")),
+          amp_voice(big("bass", "BASS")), amp_voice(big("middle", "MIDDLE")), amp_voice(big("treble", "TREBLE")),
+          amp_voice(big("master", "MASTER")), small("input", "INPUT"), amp_voice(small("gate", "GATE")),
+          amp_voice(small("tight", "TIGHT")), amp_voice(small("presence", "PRESENCE")),
+          amp_voice(small("depth", "DEPTH")), amp_voice(small("sag", "SAG")), small("mix", "MIX"),
+          small("output", "OUTPUT"), amp_voice(toggle("bright", "BRIGHT", 2)),
+          only_when(toggle("normalise", "NORMALISE", 2), "voice", 0)}},
+        // A cabinet's panel: oxblood. At OWN it plays the loaded response, or the built-in one.
+        {"cab", "AS Cab", "AS Cab", "SPEAKER CABINET", 0xff5a2a2a, 0xff431f1f, 0xfff0e3c4, "hammer", 3,
          "fluted", false,
-         {big("output", "OUTPUT", {"-24", "-12", "0", "+12"}), small("mix", "MIX"), toggle("trim", "TRIM"),
-          toggle("normalise", "NORMALISE")}},
+         {wheel("cabinet", "CABINET", {"OWN", "1X12", "2X12", "4X10", "4X12 V", "4X12 M", "8X10"}),
+          cab_ours(select("mic", "MICROPHONE", {"DYN", "RIB", "LARGE"}, 0)),
+          cab_ours(select("position", "POSITION", {"CAP", "EDGE", "CONE"}, 0)),
+          big("output", "OUTPUT", {"-24", "-12", "0", "+12"}), small("low_cut", "LOW CUT"),
+          small("high_cut", "HIGH CUT"), small("mix", "MIX"), only_when(toggle("trim", "TRIM"), "cabinet", 0),
+          only_when(toggle("normalise", "NORMALISE"), "cabinet", 0)}},
     };
 }
 }  // namespace
