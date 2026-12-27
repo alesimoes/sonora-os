@@ -49,6 +49,7 @@ struct AuxView {
     bool mute = false;
     bool solo = false;
     int colour = -1;   // -1: none set
+    model::AutomationMode automation = model::AutomationMode::Read;
 };
 
 // One bus a strip's send could go to, and why it cannot, when it cannot.
@@ -144,6 +145,7 @@ public:
     bool set_bus_pan(int bus, float pan, std::string& why);
     bool toggle_bus_mute(int bus, std::string& why);
     bool toggle_bus_solo(int bus, std::string& why);
+    bool set_bus_automation(int bus, model::AutomationMode mode, std::string& why);
 
     // "Bus 1", "Bus 2", ...: the first number no bus is named with.
     std::string next_bus_name() const;

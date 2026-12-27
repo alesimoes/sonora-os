@@ -8,8 +8,9 @@
 // its two meters read what it sends on, after the fader (ADR-0244).
 //
 // Fader: drag (Ctrl for fine), Alt-click for 0 dB, click the readout to
-// type a gain. Pan: drag, Alt-click centres. The x by the name removes the
-// bus and the sends that feed it, one undo step.
+// type a gain; the wheel moves it. Pan: AuxPan.qml. Solo and mute take the
+// track strips' modifier clicks (SendModel::auxSoloClick). The x by the
+// name removes the bus and the sends that feed it, one undo step.
 import QtQuick
 import Sonora
 
@@ -35,6 +36,12 @@ Rectangle {
     readonly property color busColour: Theme.paletteColour(
         info.colour !== undefined && info.colour >= 0 ? info.colour : (bus * 3 + 1) % Theme.paletteSize)
     property var info: ({ name: "", gainDb: 0, gainText: "0.0", pan: 0, panText: "C", mute: false })
+    readonly property string automationMode: info.automation !== undefined ? info.automation : "Read"
+    // A volume lane plays under the fader as an offset on it (ADR-0373): the
+    // cap stays the base, a tick and the readout show what is heard.
+    readonly property var lane: bus < sends.auxLanes.length ? sends.auxLanes[bus] : null
+    readonly property bool laneFader: lane !== null && lane.plays === true
+    readonly property color laneColour: automationMode === "Read" ? Theme.automationRead : Theme.caution
     readonly property int strip: sends.trackCount + bus
     readonly property var stripInfo: strip < sends.strips.length ? sends.strips[strip] : null
     // InsertModel's rows are the tracks, then the returns, then the Master:
@@ -69,6 +76,8 @@ Rectangle {
     readonly property bool selected: false
 
     objectName: "aux" + bus
+    // A tooltip is wider than a strip, as ChannelStrip's.
+    z: stateRow.hovered ? 1 : 0
     color: Theme.panel
     radius: Theme.radius
     border.color: Theme.borderSubtle
@@ -120,80 +129,54 @@ Rectangle {
             }
         }
 
-        Item {
+        AuxPan {
+            aux: aux
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width - 2 * Theme.space2
-            height: 30
-            Rectangle {
-                id: panTrack
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 8; radius: Theme.radiusSmall
-                color: Theme.sunken
-                border.color: Theme.borderSubtle
-                Rectangle {
-                    readonly property real c: panTrack.width / 2
-                    x: aux.info.pan < 0 ? c + aux.info.pan * c : c
-                    width: Math.max(2, Math.abs(aux.info.pan) * c)
-                    height: parent.height
-                    radius: Theme.radiusSmall
-                    color: Theme.accent
-                }
-                Rectangle { x: panTrack.width / 2; width: 1; height: parent.height; color: Theme.textTertiary }
-            }
-            // A return is stereo: its pan is a balance, marked L and R with a
-            // centre detent, as a stereo track's.
-            Rectangle { x: parent.width / 2; width: 2; height: 12; color: Theme.textSecondary }
-            Text {
-                anchors { left: parent.left; bottom: parent.bottom }
-                text: "L"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
-            }
-            Text {
-                anchors { right: parent.right; bottom: parent.bottom }
-                text: "R"; color: Theme.textTertiary; font.pixelSize: Theme.textCaption
-            }
-            Text {
-                anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
-                text: aux.info.panText
-                color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: Theme.textCaption; features: { "tnum": 1 } }
-            }
-            MouseArea {
-                objectName: "auxPan" + aux.bus
-                anchors { left: parent.left; right: parent.right; top: parent.top }
-                height: 14
-                property real lastX: 0
-                onPressed: (m) => {
-                    lastX = m.x
-                    if (m.modifiers & Qt.AltModifier) aux.sends.auxPanDrag(aux.bus, -aux.info.pan * width / 2, width, false)
-                }
-                onPositionChanged: (m) => {
-                    if (!pressed || (m.modifiers & Qt.AltModifier)) return
-                    aux.sends.auxPanDrag(aux.bus, m.x - lastX, width, (m.modifiers & Qt.ControlModifier) !== 0)
-                    lastX = m.x
-                }
-            }
         }
 
-        // Mute and solo side by side, as the tracks' state row, then the
-        // height of their automation selector: the fader starts level.
+        // Mute, solo and the automation mode side by side, then the group
+        // chips in the height of a track's selector: the fader starts level.
         Row {
+            id: stateRow
+            // Over the rows below, where the tooltips drop.
+            z: 1
+            readonly property bool hovered: muteButton.hovered || soloButton.hovered
             anchors.horizontalCenter: parent.horizontalCenter
+            width: parent.width - 2 * Theme.space1
             spacing: 2
             SButton {
+                id: muteButton
                 objectName: "auxMute" + aux.bus
                 text: "M"; implicitWidth: 22; implicitHeight: 18; fontPx: Theme.textCaption
                 active: aux.info.mute; activeColour: Theme.mute
-                onClicked: aux.sends.toggleAuxMute(aux.bus)
+                tip: "Mute. Alt: every return"; tipDelay: 700
+                onClicked: (m) => aux.sends.auxMuteClick(aux.bus, m.modifiers)
             }
             SButton {
+                id: soloButton
                 objectName: "auxSolo" + aux.bus
                 text: "S"; implicitWidth: 22; implicitHeight: 18; fontPx: Theme.textCaption
                 active: aux.info.solo === true; activeColour: Theme.solo
                 border.color: active ? Qt.darker(Theme.solo, 1.15) : aux.info.implicitSolo === true ? Theme.solo : Theme.borderSubtle
-                onClicked: aux.sends.toggleAuxSolo(aux.bus)
+                tip: "Solo. Shift: only this one. Alt: every return"
+                tipDelay: 700
+                onClicked: (m) => aux.sends.auxSoloClick(aux.bus, m.modifiers)
+            }
+            AutomationModeButton {
+                objectName: "auxAutoMode" + aux.bus
+                visible: aux.mixer !== null
+                width: Math.max(0, stateRow.width - 2 * (22 + stateRow.spacing))
+                height: 18
+                shell: aux.shell
+                mixer: aux.mixer
+                track: -1
+                mode: aux.automationMode
+                modes: ["Off", "Read", "Touch"]
+                choice: (m) => aux.sends.setAuxAutomation(aux.bus, m)
             }
         }
-        // The height of ChannelStrip's automation selector: its group chips.
+        // The group chips.
         Item {
             anchors.horizontalCenter: parent.horizontalCenter
             width: parent.width
@@ -343,6 +326,15 @@ Rectangle {
             Rectangle { anchors { left: parent.left; right: parent.right; top: parent.top; margins: 1 } height: 1; color: Theme.highlight }
             Rectangle { anchors.centerIn: parent; width: parent.width - 6; height: 2; color: Theme.text }
         }
+        Rectangle {
+            objectName: "auxEffectiveTick" + aux.bus
+            visible: aux.laneFader
+            width: 6; height: 2
+            x: slotWell.x + slotWell.width + 3
+            y: aux.laneFader ? (1 - aux.session.faderPosition(aux.lane.gainDb)) * faderArea.travel
+                               + faderArea.capH / 2 - 1 : 0
+            color: aux.laneColour
+        }
         MouseArea {
             objectName: "auxFader" + aux.bus
             x: slotWell.x - 18; width: 36 + slotWell.width
@@ -361,6 +353,12 @@ Rectangle {
                 aux.sends.auxFaderDrag(aux.bus, m.y - lastY, faderArea.travel,
                                        (m.modifiers & Qt.ControlModifier) !== 0)
                 lastY = m.y
+            }
+            // The wheel over the fader moves the fader and never the window.
+            onWheel: (w) => {
+                const dy = -w.angleDelta.y / 120 * 4
+                if (dy !== 0) aux.sends.wheelAuxRide(aux.bus, dy, faderArea.travel,
+                                                     (w.modifiers & Qt.ControlModifier) !== 0)
             }
         }
         PeakReadout {
@@ -403,8 +401,8 @@ Rectangle {
             objectName: "auxGainValue" + aux.bus
             anchors.fill: parent
             shell: aux.shell
-            text: aux.info.gainText
-            textColour: aux.info.gainDb > 0.05 ? Theme.caution : Theme.text
+            text: aux.laneFader ? aux.lane.gainText : aux.info.gainText
+            textColour: aux.laneFader ? aux.laneColour : aux.info.gainDb > 0.05 ? Theme.caution : Theme.text
             onSubmitted: (t) => { if (aux.sends.setAuxGainText(aux.bus, t)) gainField.finish() }
         }
     }

@@ -337,11 +337,12 @@ uint64_t ControlAdapter::send_send_level(uint64_t send, float linear) {
     return seq;
 }
 
-uint64_t ControlAdapter::send_aux_gain(uint64_t bus, float linear) {
+uint64_t ControlAdapter::send_aux_gain(uint64_t bus, float linear, api::Gesture gesture) {
     api::ParameterChange c;
     c.param = api::ParamId::AuxGain;
     c.id = bus;
     c.value = linear;
+    c.gesture = gesture;
     const uint64_t seq = engine_.send(c);
     await(seq, "the fader of an aux bus", true);
     return seq;

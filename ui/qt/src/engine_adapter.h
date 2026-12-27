@@ -319,7 +319,10 @@ public:
     // the bus (AuxGain), linear 0 .. 4. Heard at once and not saved; the
     // release is saved with SetSendMix or SetBusMix. Never blocks.
     virtual uint64_t send_send_level(uint64_t send, float linear) = 0;
-    virtual uint64_t send_aux_gain(uint64_t bus, float linear) = 0;
+    // Touch and Release hold an aux return off its volume lane while it is
+    // ridden (ADR-0027 §10); Move is a step.
+    virtual uint64_t send_aux_gain(uint64_t bus, float linear,
+                                   api::Gesture gesture = api::Gesture::Move) = 0;
 
     // A plugin parameter moving (ADR-0012 §8): a drag in the generic
     // parameter panel, by insert id and stable key. Never blocks; a refusal

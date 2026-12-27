@@ -436,6 +436,9 @@ int main(int argc, char** argv) {
         if (aux) engine.send_aux_gain(id, linear);
         else engine.send_send_level(id, linear);
     });
+    sends.setAuxToucher([&engine](model::Id bus, float linear, api::Gesture gesture) {
+        engine.send_aux_gain(bus, linear, gesture);
+    });
     mixer.setBusSender(
         [&engine](sonora::model::Id id, float linear) { engine.send_aux_gain(id, linear); });
     inserts.controller().set_param_sender(

@@ -58,6 +58,11 @@ SendModel::SendModel(TimelineDocument& doc, SessionModel& session, QObject* pare
         dropRide();   // another session: the ride's ids mean nothing in it
         setBank(0);
     });
+    wheel_timer_.setSingleShot(true);
+    connect(&wheel_timer_, &QTimer::timeout, this, &SendModel::endAuxWheel);
+    // A lane's level moves with the playhead, or the insertion point stopped.
+    connect(&session_, &SessionModel::transportMoved, this, &SendModel::refreshAuxLanes);
+    connect(&session_, &SessionModel::selectionChanged, this, &SendModel::refreshAuxLanes);
     refresh();
 }
 
@@ -117,6 +122,7 @@ void SendModel::refresh() {
         m.insert(QStringLiteral("mute"), v.mute);
         m.insert(QStringLiteral("solo"), v.solo);
         m.insert(QStringLiteral("colour"), v.colour);
+        m.insert(QStringLiteral("automation"), modeName(v.automation));
         m.insert(QStringLiteral("implicitSolo"), implicit.buses[static_cast<std::size_t>(b)]);
         const OutputRoute route = ctl_.output_route(ctl_.track_count() + b);
         m.insert(QStringLiteral("output"), q(route.label));
@@ -136,6 +142,7 @@ void SendModel::refresh() {
         chooser_strip_ = chooser_slot_ = -1;
         emit chooserChanged();
     }
+    refreshAuxLanes();
     emit changed();
 }
 
@@ -312,7 +319,10 @@ void SendModel::sendLive(float db) {
 void SendModel::showRide() {
     overlayRide();
     if (ride_ == Ride::Send) emit windowChanged();
-    else if (ride_ == Ride::Aux) emit changed();
+    else if (ride_ == Ride::Aux) {
+        refreshAuxLanes();
+        emit changed();
+    }
 }
 
 void SendModel::overlayRide() {
@@ -337,6 +347,9 @@ void SendModel::dropRide() {
     ride_id_ = ride_strip_id_ = kNoId;
     ride_slot_ = -1;
     ride_sent_ = false;
+    ride_touched_ = false;
+    ride_wrote_ = false;
+    wheel_bus_ = -1;
 }
 
 void SendModel::beginLevelRide() {
@@ -363,6 +376,10 @@ void SendModel::beginAuxRide(int bus) {
     ride_id_ = ctl_.aux(bus).id;
     ride_db_ = ctl_.aux(bus).gain_db;
     ride_sent_ = false;
+    if (toucher_) {
+        toucher_(ride_id_, fader_linear_gain(ride_db_), api::Gesture::Touch);
+        ride_touched_ = true;
+    }
 }
 
 void SendModel::finishRide(bool save) {
@@ -372,8 +389,25 @@ void SendModel::finishRide(bool save) {
     const int slot = ride_slot_;
     const float db = ride_db_;
     const bool sent = ride_sent_;
+    const bool touched = ride_touched_;
+    const bool wrote = ride_wrote_;
     dropRide();
+    const bool there = strip_of(ctl_.snapshot(), id) >= 0;
+    if (kind == Ride::Aux && touched && there) {
+        toucher_(id, fader_linear_gain(db), api::Gesture::Release);
+    }
     if (!sent) return;
+    if (kind == Ride::Aux && wrote && there) {
+        // The lane holds this ride: saved as the fader too, it would count
+        // twice. The engine puts the fader back itself while it rolls; a
+        // transport stopped under the hand leaves that to us.
+        if (!auxPassWrites(id)) {
+            const int b = strip_of(ctl_.snapshot(), id) - ctl_.track_count();
+            sender_(true, id, fader_linear_gain(ctl_.aux(b).gain_db));
+        }
+        refresh();
+        return;
+    }
     std::string why;
     bool ok = false;
     if (save && kind == Ride::Send) {
@@ -511,6 +545,7 @@ void SendModel::auxFaderDrag(int bus, qreal dy, qreal travel, bool fine) {
     if (ride_ == Ride::Aux && bus >= 0 && bus < ctl_.bus_count() && ctl_.aux(bus).id == ride_id_) {
         ride_db_ = fader_drag(ride_db_, static_cast<float>(dy), static_cast<float>(travel), fine);
         sendLive(ride_db_);
+        ride_wrote_ = ride_wrote_ || auxPassWrites(ride_id_);
         showRide();
         return;
     }

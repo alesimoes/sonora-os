@@ -52,7 +52,8 @@ public:
     uint64_t send_monitor_reset() override;
     bool read_scope(ScopeCopy& out) const override;
     uint64_t send_send_level(uint64_t send, float linear) override;
-    uint64_t send_aux_gain(uint64_t bus, float linear) override;
+    uint64_t send_aux_gain(uint64_t bus, float linear,
+                           api::Gesture gesture = api::Gesture::Move) override;
     uint64_t send_plugin_parameter(uint64_t insert, const std::string& key, float value) override;
     bool take_catalog(api::PluginCatalog& out) override;
     bool take_telemetry(std::vector<api::PluginTelemetry>& out) override;
