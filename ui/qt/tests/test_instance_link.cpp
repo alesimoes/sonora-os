@@ -123,7 +123,7 @@ int it_opens_only_over_nothing_unsaved() {
     CHECK(!open_handed_over(session, b, ask));
     CHECK(asked == b && session.sessionFile() == a && session.dirty());
 
-    CHECK(session.controller().undo(why));
+    // A fader move is no undo step (ADR-0008 section 4.2): it is discarded.
     CHECK(session.openSession(a, true) && !session.dirty());
     CHECK(!open_handed_over(session, dir.filePath(QStringLiteral("gone.sonora")), ask));
     CHECK(held.contains(QStringLiteral("gone.sonora was not opened")) && session.sessionFile() == a);

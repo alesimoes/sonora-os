@@ -579,9 +579,9 @@ void clock_region() {
     c->period_ns = 1;
     CHECK(!clock_valid(*c, sizeof(ClockHeader)));
     c->period_ns = 2666666;
-    c->layout_version = 2;
+    c->layout_version = kClockLayoutVersion + 1;
     CHECK(!clock_compatible(version_words(r.base)) && !clock_valid(*c, sizeof(ClockHeader)));
-    c->layout_version = 1;
+    c->layout_version = kClockLayoutVersion;
     CHECK(clock_valid(*c, sizeof(ClockHeader)));
 
     // The channel and the clock describe the same quantum.

@@ -27,8 +27,9 @@ std::unique_ptr<Processor> stage(float level, float hit_db, float harmonics) {
 Chans through(Processor& p, const Chans& x) { return aligned(render(p, x), p.latency()); }
 
 double change_db(const Chans& y, const Chans& x, double lo, double hi, std::size_t from = 0) {
-    const std::size_t to = y[0].size();
-    return db(power(band(y[0], lo, hi), from, to) / power(band(x[0], lo, hi), from, to));
+    // As much of the input as there is output: the output is shorter by the latency.
+    const std::vector<float> same(x[0].begin(), x[0].begin() + static_cast<std::ptrdiff_t>(y[0].size()));
+    return db(band_power(y[0], lo, hi, from) / band_power(same, lo, hi, from));
 }
 
 void neutral() {

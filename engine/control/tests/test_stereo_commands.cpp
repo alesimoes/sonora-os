@@ -137,6 +137,16 @@ struct Rig {
         fs::remove_all(dir, ec);
     }
 
+    // One block of the audio callback, which nothing else calls here.
+    void play_silence() {
+        const std::vector<float> zero(256, 0.0f);
+        const float* ins[2] = {zero.data(), zero.data()};
+        backend::AudioBlock b{};
+        b.inputs = ins;
+        b.input_count = 2;
+        b.nframes = 256;
+        session->process(b);
+    }
     void pump() {
         engine->poll(in);
         for (; fed < in.model.size(); ++fed) {
@@ -258,14 +268,20 @@ void a_stereo_track_is_armed() {
     CHECK(rig.synced());
     const api::CommandReply* r = rig.run(api::kCommandCombineStereo, std::to_string(kLeft));
     CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    // Combining moved the tracks, and until a block has played the new plan
+    // an arm by position is refused: play silence, ask again, bounded by asks.
     api::CommandRequest arm;
     arm.command = "track.toggle_arm";
     arm.target = 0;
-    r = rig.await(rig.engine->send(arm));
+    for (int ask = 0; ask < 2000; ++ask) {
+        rig.play_silence();
+        r = rig.await(rig.engine->send(arm));
+        if (r == nullptr || !mentions(r->message, "being rearranged")) break;
+    }
     CHECK(r != nullptr && r->result == DispatchResult::Ok);
-    // Its inputs reach the engine track with the plan, which no audio plays
-    // here: test_stereo_take has them.
+    if (r != nullptr && r->result != DispatchResult::Ok) std::fprintf(stderr, "  arm: %s\n", r->message.c_str());
     CHECK(rig.session->tracks()[0]->rec_armed());
+    CHECK(rig.session->tracks()[0]->capture_width() == 2);
 }
 
 }  // namespace

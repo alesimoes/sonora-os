@@ -62,7 +62,11 @@ void ceiling_holds() {
             for (const float low_first : {0.0f, 3.0f, 6.0f}) {
                 for (const float ceiling : {-0.3f, -6.0f}) {
                     auto p = two_band(fs, 12.0f, ceiling, low_first);
-                    for (const auto& c : render(*p, x)) {
+                    // It ends in silence: the reference would read a file cut
+                    // off at full level as a peak of its own.
+                    Chans in = x;
+                    for (auto& c : in) c.resize(c.size() + static_cast<std::size_t>(0.1 * fs), 0.0f);
+                    for (const auto& c : render(*p, in)) {
                         const double top = 20.0 * std::log10(sonora::dsp::reference_true_peak(c.data(), c.size(), 0.3));
                         CHECK(top <= ceiling, "%g Hz, lows %g dB: %.3f dBTP over %.1f", fs, double(low_first), top,
                               double(ceiling));

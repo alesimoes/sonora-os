@@ -30,7 +30,9 @@ void DirectMonitor::begin(bool allowed) noexcept SONORA_RT {
 void DirectMonitor::follow_paths(const PlaybackPlan& plan, uint32_t tracks, const float* bus_gain,
                                  uint32_t buses) noexcept SONORA_RT {
     for (uint32_t e = 0; e < tracks_; ++e) {
-        path_from_[e] = path_to_[e];
+        // Off until now: what was last followed is stale, or never was, and a
+        // ramp from it would dip under the crossfade.
+        path_from_[e] = level_from_ > 0.0f ? path_to_[e] : kNoPath;
         path_to_[e] = kNoPath;
     }
     for (uint32_t ni = 0; ni < plan.node_count; ++ni) node_gain_[ni] = kNoPath;

@@ -232,7 +232,9 @@ int main() {
         }
     }
     // The insert-slot keys (slot.*) are ours in every profile: each command
-    // is bound exactly once, as a chord of its own, in all three files.
+    // is bound exactly once, as a chord of its own, in all three files. The
+    // two on Ctrl+Alt+Shift+arrows, which GNOME takes, have one more chord
+    // (keymaps/README.md, "Keys a desktop takes first").
     {
         const char* const slot_commands[] = {
             "slot.next",   "slot.previous",  "slot.browse",    "slot.bypass", "slot.remove",
@@ -245,9 +247,11 @@ int main() {
             for (const char* command : slot_commands) {
                 int bound = 0;
                 for (const Binding& b : map.bindings()) bound += b.command == command ? 1 : 0;
-                if (bound != 1) {
-                    std::fprintf(stderr, "FAIL %s binds %s %d times, not once\n", file, command,
-                                 bound);
+                const std::string id = command;
+                const int wanted = id == "slot.next" || id == "slot.previous" ? 2 : 1;
+                if (bound != wanted) {
+                    std::fprintf(stderr, "FAIL %s binds %s %d times, not %d\n", file, command,
+                                 bound, wanted);
                     ++failures;
                 }
             }

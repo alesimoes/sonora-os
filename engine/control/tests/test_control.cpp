@@ -406,6 +406,9 @@ void same_commands_as_the_fake() {
     // ADR-0302: the fake opts in to the bounce range as --fake-engine would.
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityRender),
                      api::kCapabilityBounceRange);
+    // And to the bounce before an insert.
+    fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityAbout),
+                     api::kCapabilityBounceBeforeInsert);
     // ADR-0358: the fake opts in to unused media as the engine does.
     fake_caps.insert(std::find(fake_caps.begin(), fake_caps.end(), api::kCapabilityAbout) + 1,
                      api::kCapabilityUnusedMedia);

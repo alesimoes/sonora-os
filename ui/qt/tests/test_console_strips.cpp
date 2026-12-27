@@ -248,7 +248,7 @@ int monitor_section() {
         r.shell.invoke(QString::fromLatin1(ids[i]), -1);
         r.fake.publish();
         r.settle();
-        CHECK(lit() == std::vector<bool>({false, false, false, false}));
+        CHECK(lit() == std::vector<bool>({false, false, false}));
     }
     CHECK(r.requests == 0);   // no session edit, so nothing to save or undo
     return 0;

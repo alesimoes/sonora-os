@@ -104,13 +104,13 @@ std::string write_file(const fs::path& dir, const std::string& name, const std::
     return p.string();
 }
 
-// 300 log-spaced points over 60 Hz .. 9 kHz rising `tilt` dB per octave (on top
+// 300 log-spaced points from `low` to `high` Hz rising `tilt` dB per octave (on top
 // of whatever the input has), every weight 1; more points than the adaptive
 // reader takes.
-std::string dense_tilt_json(double tilt) {
+std::string dense_tilt_json(double tilt, double low = 60.0, double high = 9000.0) {
     std::string hz = "[", db = "[", w = "[";
     for (int i = 0; i < 300; ++i) {
-        const double f = 60.0 * std::pow(150.0, i / 299.0);
+        const double f = low * std::pow(high / low, i / 299.0);
         const char* sep = i ? "," : "";
         char b[64];
         std::snprintf(b, sizeof b, "%.6f", f);
@@ -213,11 +213,12 @@ int test_one_file_two_modes(const fs::path& dir) {
     return 0;
 }
 
-// The Mix band reaches above the guitar band (which is flat by 8.4 kHz), and
+// With a reference as wide as the mix (what a file does not cover is left
+// alone), the Mix band reaches above the guitar band (which is flat by 8.4 kHz), and
 // its learned measurement survives a load that comes before prepare().
 int test_mix_band(const fs::path& dir) {
     const Chans x = pink(dsp_quick() ? 13.0 : 16.0, 11);
-    const std::string file = write_file(dir, "mixtilt.json", dense_tilt_json(3.0));
+    const std::string file = write_file(dir, "mixtilt.json", dense_tilt_json(3.0, 20.0, 20000.0));
     const auto from = static_cast<std::size_t>(9.5 * kFs);
     auto flat = make(1.0f, "", 0.0f);
     auto p = make(1.0f, file);

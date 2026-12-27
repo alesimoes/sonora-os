@@ -213,7 +213,7 @@ private:
         double before = 0.0, after = 0.0, before_peak = 0.0, after_peak = 0.0;
         const double aim = exciter ? kAim * std::sqrt(drive_[k]) : 1.0;
         for (std::uint32_t c = 0; c < chs; ++c) {
-            double ref = d[c];
+            double ref = d[c], bound = d[c];
             if (exciter) {
                 // The curve's difference holds the highs themselves, compressed
                 // and so of opposite sign: raised as it stands it would eat them.
@@ -226,10 +226,14 @@ private:
                 if (hh_[c] > 1e-12) w[c] -= hw_[c] / hh_[c] * h;
                 else hh_[c] = hw_[c] = 0.0;  // never decays into denormals
                 ref = aim * h;
+                // Harmonics have taller peaks than the tone they come from, so
+                // the aim's own peak would hold them 4 dB under it: what they
+                // must not pass is the highs.
+                bound = h;
             }
             before += ref * ref;
             after += w[c] * w[c];
-            before_peak = std::fmax(before_peak, std::fabs(ref));
+            before_peak = std::fmax(before_peak, std::fabs(bound));
             after_peak = std::fmax(after_peak, std::fabs(w[c]));
         }
         const double g = match_.add(before, after, before_peak, after_peak);

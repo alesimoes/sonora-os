@@ -9,6 +9,7 @@
 #include "low_harmonics.h"
 #include "sonora/native/bass_mono.h"
 #include "sonora/native/processor_base.h"
+#include "withhold.h"
 
 namespace sonora::native::mastering2 {
 
@@ -22,6 +23,7 @@ struct Table {
     Descriptor desc;
     Table() {
         const auto mono = make_bass_mono();
+        withhold(mono.get());
         const ParamInfo* m = mono->descriptor().params;
         params[kBypass] = kBypassParam;
         params[kLevel] = {"level", "Even out", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 60.0f, 20.0f, true,
@@ -43,7 +45,7 @@ const Table& table() {
 
 class LowEnd final : public ProcessorBase, public LowEndSide {
 public:
-    LowEnd() : ProcessorBase(table().desc), mono_(make_bass_mono()) {}
+    LowEnd() : ProcessorBase(table().desc), mono_(make_bass_mono()) { withhold(mono_.get()); }
 
     void set_corridor(const float* db) noexcept override { leveller_.set_corridor(db); }
     void level_gains(float* db) const noexcept override {

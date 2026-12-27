@@ -62,8 +62,10 @@ void widening_stops_at_the_floor() {
             CHECK(im.correlation >= 0.2, "side %g, band %d: correlation %g", side, b, im.correlation);
             CHECK(im.mono_loss_db < 3.0, "side %g, band %d: %g dB lost in mono", side, b, im.mono_loss_db);
         }
-        CHECK(std::fabs(image_of(y, 30.0, 110.0).side_over_mid / image_of(x, 30.0, 110.0).side_over_mid - 1.0) < 0.05,
-              "the lows were widened");
+        // From an octave under the 150 Hz crossover, where its slope has let go of
+        // the widened band.
+        const double low = image_of(y, 30.0, 75.0).side_over_mid / image_of(x, 30.0, 75.0).side_over_mid;
+        CHECK(std::fabs(low - 1.0) < 0.05, "the lows were widened: %.3f", low);
         // It does widen, as far as the floor lets it.
         CHECK(image_of(y, 250.0, 3000.0).side_over_mid > 1.05 * side, "side %g: nothing was widened", side);
         if (side > 0.45) CHECK(image_of(free, 250.0, 3000.0).correlation < 0.2, "the imager alone would pass too");

@@ -74,7 +74,14 @@ public:
             before_peak_ = after_peak_ = 0.0;
         }
         // Down at once with the peak, back up with the gain's own time.
-        if (g_ * after_peak_ > before_peak_ && after_peak_ > kTiny) g_ = std::fmax(before_peak_ / after_peak_, min_);
+        if (g_ * after_peak_ > before_peak_ && after_peak_ > kTiny) {
+            double bound = before_peak_ / after_peak_;
+            // The first few samples may sit on a zero crossing, where a filter's
+            // phase makes any ratio of the two: it bounds a boost by then, but
+            // is no reason to turn the signal down.
+            if (heard_ < first_) bound = std::fmax(bound, 1.0);
+            g_ = std::fmin(g_, std::fmax(bound, min_));
+        }
         return g_;
     }
     double gain() const noexcept { return g_; }
@@ -82,7 +89,7 @@ public:
 private:
     static constexpr double kEnergySeconds = 1.0;
     static constexpr double kGainSeconds = 0.5;
-    static constexpr double kPeakSeconds = 2.0;    // a bar of a slow song between two hits
+    static constexpr double kPeakSeconds = 3.0;    // more than a bar of a slow song between two hits
     static constexpr double kFirstSeconds = 0.005;
     static constexpr double kFloor = 1e-4;         // -80 dBFS
     static constexpr double kTiny = 1e-9;          // what a division can take

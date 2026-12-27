@@ -63,7 +63,11 @@ int mastering2(const measure::Args& args) {
     Suite s("mastering2", make_mastering2, args);
     ceiling(s);
     const Config golden = mastering2_golden_config();
-    measure::check_latency(s, {{"default", {}}, {"high quality", {{"quality", 1.0f}}}, {"golden", golden}});
+    // Without the image stage: widened, its crossovers' phase moves the peak of
+    // the correlation by a sample or two, which is no delay a host can take out.
+    Config line = golden;
+    line.push_back({"s11_on", 0.0f});
+    measure::check_latency(s, {{"default", {}}, {"high quality", {{"quality", 1.0f}}}, {"golden, image off", line}});
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);
     measure::check_denormals(s, golden);

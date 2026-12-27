@@ -48,7 +48,10 @@ struct Doc {
         return -999.0f;
     }
     bool load(const char* name, float from, float to) {
-        return apply(preset_step(insert, name, {{"gain", from}, {"freq", 100.0f}},
+        // What stands before the load is what the document holds, as the
+        // interface fills it: 100 only before the first one.
+        const float freq = value("freq") < 0.0f ? 100.0f : value("freq");
+        return apply(preset_step(insert, name, {{"gain", from}, {"freq", freq}},
                                  {{"gain", to}, {"freq", 200.0f}}));
     }
 };

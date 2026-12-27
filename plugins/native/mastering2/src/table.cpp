@@ -10,6 +10,7 @@
 #include "low_end.h"
 #include "routes.h"
 #include "sonora/native/processor_base.h"
+#include "withhold.h"
 
 namespace sonora::native::mastering2 {
 
@@ -113,7 +114,10 @@ struct Table {
         }
         add(toggle("s07_auto", "Glue auto make-up", 1.0f), kStageNames[kStageGlue]);
 
-        for (std::uint32_t s = 0; s < kStages; ++s) subs_[s] = make_stage_processor(s);
+        for (std::uint32_t s = 0; s < kStages; ++s) {
+            subs_[s] = make_stage_processor(s);
+            withhold(subs_[s].get());
+        }
         for (std::uint32_t i = 0; i < kRouteCount; ++i) {
             const Route& r = kRoutes[i];
             // The processors' tables are static, so what is copied from them

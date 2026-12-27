@@ -115,12 +115,14 @@ int values_printed() {
             CHECK(value != nullptr);
             // A knob drawn only in a mode is looked at in that mode.
             if (c.enabled_key[0] != '\0') r.inserts.paramStep(k(c.enabled_key), c.enabled_step);
+            if (!c.among.empty()) r.inserts.paramStep(k(c.among_key), c.among.front());
             if (c.from_key[0] != '\0') {
                 r.inserts.paramBegin();
                 r.inserts.paramPosition(k(c.from_key), 1.0);
                 r.inserts.paramEnd();
             }
             r.settle();
+            if (!value->isVisible()) std::fprintf(stderr, "  %s: %s is not drawn\n", native, c.key);
             CHECK(value->isVisible());
             CHECK(!model_text(c.key).isEmpty() && value->property("text").toString() == model_text(c.key));
         }

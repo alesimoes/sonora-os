@@ -300,10 +300,10 @@ int main(int argc, char** argv) {
         CHECK(engine.sent[0].command == "track.toggle_arm");
         CHECK(engine.sent[0].target == 2);
 
-        // AZERTY: the unshifted "1/&" key is "1", which Pro Tools does not
-        // bind -- not shift+7, which arms track 7.
+        // AZERTY: the unshifted "1/&" key is "1", zoom preset 1 with Commands
+        // Keyboard Focus -- not shift+7, which arms track 7.
         r = press(Qt::Key_Ampersand, none, xkb_digit(1));
-        CHECK(r.kind == RouteResult::Kind::Unbound);
+        CHECK(r.command == "zoom.preset" && r.ctx.argument == "1");
         CHECK(engine.sent.size() == 1);
         // ...and Shift on it arms track 1, as on a US keyboard.
         r = press(Qt::Key_1, shift, xkb_digit(1));

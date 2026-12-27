@@ -72,13 +72,13 @@ Settings only_band3(Compress mode) {
     return s;
 }
 
-// Mid at 1 kHz, side at 700 Hz, both in band 3 (400 Hz - 2 kHz).
-Stereo two_tones(double seconds) {
+// Mid at 1 kHz, side at 700 Hz unless said, both in band 3 (400 Hz - 2 kHz).
+Stereo two_tones(double seconds, double side_hz = 700.0) {
     const auto n = static_cast<std::size_t>(seconds * kFs);
     std::vector<double> l(n), r(n);
     for (std::size_t i = 0; i < n; ++i) {
         const double t = static_cast<double>(i) / kFs;
-        const double m = 0.2 * std::sin(2.0 * kPi * 1000.0 * t), s = 0.1 * std::sin(2.0 * kPi * 700.0 * t);
+        const double m = 0.2 * std::sin(2.0 * kPi * 1000.0 * t), s = 0.1 * std::sin(2.0 * kPi * side_hz * t);
         l[i] = m + s;
         r[i] = m - s;
     }
@@ -106,13 +106,18 @@ void test_parts_are_apart() {
     auto mid = make(only_band3(kCompressMid), kFs);
     auto side = make(only_band3(kCompressSide), kFs);
     auto both = make(only_band3(kCompressBoth), kFs);
-    const Parts m = parts(render(*mid, in)), s = parts(render(*side, in)), b = parts(render(*both, in));
+    const Parts m = parts(render(*mid, in)), s = parts(render(*side, in));
+    // One frequency for the pair: the band is not flat to its edges, so one
+    // gain still moves two frequencies by two amounts.
+    const Stereo same = two_tones(3.0, 1000.0);
+    auto off_same = make(only_band3(kCompressOff), kFs);
+    const Parts dry_same = parts(render(*off_same, same)), b = parts(render(*both, same));
     std::printf("  mid only: M %.2f S %.2f; side only: M %.2f S %.2f; both: M %.2f S %.2f dB\n", db(m.mid / dry.mid),
-                db(m.side / dry.side), db(s.mid / dry.mid), db(s.side / dry.side), db(b.mid / dry.mid),
-                db(b.side / dry.side));
+                db(m.side / dry.side), db(s.mid / dry.mid), db(s.side / dry.side), db(b.mid / dry_same.mid),
+                db(b.side / dry_same.side));
     CHECK(db(m.mid / dry.mid) < -6.0 && std::fabs(db(m.side / dry.side)) <= 0.02, "Mid: the side stays");
     CHECK(db(s.side / dry.side) < -6.0 && std::fabs(db(s.mid / dry.mid)) <= 0.02, "Side: the mid stays");
-    CHECK(std::fabs(db(b.mid / dry.mid) - db(b.side / dry.side)) <= 0.1 && db(b.mid / dry.mid) < -6.0,
+    CHECK(std::fabs(db(b.mid / dry_same.mid) - db(b.side / dry_same.side)) <= 0.1 && db(b.mid / dry_same.mid) < -6.0,
           "Both: one gain, so the image holds");
 }
 

@@ -2,7 +2,7 @@
 //
 // The Edit menu. Every row sends the command its key sends, through the same
 // router, so the menu and the keyboard cannot disagree; the key is shown on
-// the row. The long groups (clip, samples, tempo, automation, windows) live in
+// the row. The long groups (selection, clip, samples, tempo, automation, windows) live in
 // submenus so the top level fits a 1080 px screen without scrolling.
 import QtQuick
 import Sonora
@@ -49,6 +49,9 @@ Item {
             { name: "editTrimToSelection", label: "Trim to Selection", command: "edit.trim_to_selection", on: true },
             { name: "editInsertSilence", label: "Insert Silence", command: "edit.insert_silence", on: true },
             { name: "editToggleSnap", label: menu.session.snapOn ? "Snap to Grid: On" : "Snap to Grid: Off", command: "edit.toggle_snap", on: true },
+            { header: "Move the cursor" },
+            { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
+            { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
             { header: "Extend selection" },
             { name: "editExtendNext", label: "To Next Clip Boundary", command: "edit.extend_next_clip_boundary", on: true },
             { name: "editExtendPrev", label: "To Previous Clip Boundary", command: "edit.extend_prev_clip_boundary", on: true },
@@ -132,8 +135,6 @@ Item {
             { name: "editInsertTime", label: "Insert Time", command: "edit.insert_time", on: true },
             { name: "editDeleteTime", label: "Delete Time", command: "edit.delete_time", on: true },
             { name: "editRemoveUnusedTracks", label: "Remove Unused Tracks…", command: "edit.remove_unused_tracks", on: !menu.shell.recording },
-            { name: "editNextClipBoundary", label: "Next Clip Boundary", command: "edit.cursor_next_clip_boundary", on: true },
-            { name: "editPrevClipBoundary", label: "Previous Clip Boundary", command: "edit.cursor_prev_clip_boundary", on: true },
             { header: "Clips and samples" },
             { name: "editClipMenu", label: "Clip", submenu: "clip" },
             { name: "editSamplesMenu", label: "Selected Samples", submenu: "samples" },

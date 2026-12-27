@@ -7,6 +7,7 @@
 #include "sonora/dsp/crossover.h"
 #include "sonora/native/imager.h"
 #include "sonora/native/processor_base.h"
+#include "withhold.h"
 
 namespace sonora::native::mastering2 {
 
@@ -21,13 +22,17 @@ constexpr double kFirstSeconds = 0.05;  // less than this heard says nothing of 
 constexpr double kMaxSideOverMid = (1.0 - kFloorCorrelation) / (1.0 + kFloorCorrelation);
 
 const Descriptor& imager_descriptor() {
-    static const std::unique_ptr<Processor> p = make_imager();
+    static const std::unique_ptr<Processor> p = [] {
+        auto made = make_imager();
+        withhold(made.get());
+        return made;
+    }();
     return p->descriptor();
 }
 
 class SafeImager final : public ProcessorBase {
 public:
-    SafeImager() : ProcessorBase(imager_descriptor()), imager_(make_imager()) {}
+    SafeImager() : ProcessorBase(imager_descriptor()), imager_(make_imager()) { withhold(imager_.get()); }
 
 protected:
     bool on_prepare() override {
@@ -46,11 +51,16 @@ protected:
     }
 
     void on_reset() noexcept override {
-        imager_->reset();
         bank_.reset();
         clock_ = 0;
         heard_ = 0;
-        for (std::uint32_t b = 0; b < kBands; ++b) mid_[b] = side_[b] = sum_mid_[b] = sum_side_[b] = 0.0;
+        for (std::uint32_t b = 0; b < kBands; ++b) {
+            mid_[b] = side_[b] = sum_mid_[b] = sum_side_[b] = 0.0;
+            // A width held back by what was heard before the reset goes too.
+            sent_[b] = allowed(b);
+            imager_->set_param(kWidthLow + b, sent_[b]);
+        }
+        imager_->reset();
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {

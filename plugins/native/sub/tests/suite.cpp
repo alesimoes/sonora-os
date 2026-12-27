@@ -187,10 +187,10 @@ void kick_mode(Suite& s) {
         const double rise = low_rise_db(s, kick_fixture(fs, -3.0, 4), fs, 1.0f);
         s.check("kick: 25-60 Hz band rise, Amount 0 dB" + tag, rise, s.bar("sub.kick_rise_db"),
                 rise >= s.bar("sub.kick_rise_db"), "dB");
-        // The sub alone: it sounds after a hit, ends with its decay, and
+        // The sub alone, at the hit's own level: it sounds after a hit, ends with its decay, and
         // bleed under the threshold never starts it.
         auto p = s.make();
-        measure::apply(*p, {{"mode", 1.0f}, {"listen", 1.0f}, {"kick_decay", 100.0f}});
+        measure::apply(*p, {{"mode", 1.0f}, {"listen", 1.0f}, {"amount", 0.0f}, {"kick_decay", 100.0f}});
         p->prepare(fs, 128, 2);
         const Chans y = measure::render(*p, kick_fixture(fs, -3.0, 1));
         const auto hit = static_cast<std::size_t>(0.125 * fs);

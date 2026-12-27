@@ -45,7 +45,7 @@ void lineup_and_link(measure::Suite& s) {
                           {{"drive", 12.0f}, {"output", -12.0f}}),
                1e-6, "FS");
     s.check_le("drive/output link at the default drive changes nothing",
-               difference(s, {{"link", 1.0f}}, {}), 0.0, "FS");
+               difference(s, {{"drive", 6.0f}, {"link", 1.0f}}, {{"drive", 6.0f}}), 0.0, "FS");
 }
 
 }  // namespace sonora::native::suites

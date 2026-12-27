@@ -89,7 +89,7 @@ void test_each_measure() {
         {"attacks", con::kStageTransient, "flat_attacks", [](mst::Figures& f) { f.peak_to_loudness = 7.0; }},
         {"mono", con::kStageImage, "mono_unsafe", [](mst::Figures& f) { f.correlation = 0.1; }},
         {"narrow", con::kStageImage, "narrow", [](mst::Figures& f) { f.correlation = 0.99; }},
-        {"peaks", con::kStageClip, "tall_peaks", [](mst::Figures& f) { f.true_peak_dbtp = -2.0; }},
+        {"peaks", con::kStageClip, "tall_peaks", [](mst::Figures& f) { f.true_peak_dbtp = -1.0; }},
         {"clipped", con::kStageInput, "input_clipped", [](mst::Figures& f) { f.input = con::kInputClipped; }},
         {"limited", con::kStageInput, "input_limited", [](mst::Figures& f) { f.input = con::kInputLimited; }},
     };

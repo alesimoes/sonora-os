@@ -365,10 +365,12 @@ int panel() {
     click(r, named(r.root, k("faceSelectorMark_hf_freq_4")));
     CHECK(step(r, "hf_freq") == 4);
     QQuickItem* low = named(r.root, k("faceSelector_lf_freq"));
+    // The insert starts at 60 Hz, not at the port's default.
+    const int low_before = step(r, "lf_freq");
     const QPoint right_half = low->mapToScene(QPointF(low->width() * 0.8, low->height() / 2)).toPoint();
     QTest::mouseClick(&r.view, Qt::LeftButton, {}, right_half);
     r.settle();
-    CHECK(step(r, "lf_freq") == 1);
+    CHECK(step(r, "lf_freq") == low_before + 1);
     // It has no meter of its own: nothing to read as silence.
     CHECK(named(r.root, k("faceVu")) == nullptr);
     // The mains knob makes the insert inactive, and active again; the fuse is a part.

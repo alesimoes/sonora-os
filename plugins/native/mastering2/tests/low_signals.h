@@ -7,6 +7,7 @@
 
 #include "m2_test.h"
 #include "sonora/dsp/biquad.h"
+#include "sonora/dsp/fft.h"
 
 namespace m2_test {
 
@@ -41,6 +42,26 @@ inline double power(const std::vector<double>& x, std::size_t from, std::size_t 
     double p = 0.0;
     for (std::size_t i = from; i < to; ++i) p += x[i] * x[i];
     return p / static_cast<double>(to - from);
+}
+
+// Power of x[from, end) between two frequencies, from averaged Hann spectra of
+// 0.34 s: 6 Hz wide, with nothing from a louder neighbour, where the slopes of
+// band() would read a hole in the spectrum as its edges.
+inline double band_power(const std::vector<float>& x, double lo, double hi, std::size_t from = 0) {
+    constexpr std::uint32_t kN = 16384;
+    sonora::dsp::RealFft fft;
+    if (!fft.prepare(kN)) return 0.0;
+    std::vector<double> frame(kN);
+    std::vector<std::complex<double>> bins(kN / 2 + 1);
+    const auto first = static_cast<std::size_t>(std::ceil(lo * kN / kFs));
+    const auto last = static_cast<std::size_t>(std::floor(hi * kN / kFs));
+    double sum = 0.0;
+    for (std::size_t at = from; at + kN <= x.size(); at += kN / 4) {
+        for (std::uint32_t i = 0; i < kN; ++i) frame[i] = x[at + i] * (0.5 - 0.5 * std::cos(2.0 * kPi * i / kN));
+        fft.forward(frame.data(), bins.data());
+        for (std::size_t k = first; k <= last; ++k) sum += std::norm(bins[k]);
+    }
+    return sum;
 }
 
 inline Programme low_programme(double seconds) {

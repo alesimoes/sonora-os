@@ -85,11 +85,26 @@ void each_stage_is_its_processor() {
             if (m2::kRoutes[i].stage == c.stage) alone->set_param(m2::kRoutes[i].sub, con->param(m2::kRouteBase + i));
         }
         CHECK(alone->prepare(48000.0, 128, 2));
-        const Chans a = render(*con, x), b = render(*alone, x);
-        const double w = max_diff(a, b, con->latency() - alone->latency());
+        // What stands ahead of it in the chain delays its input, and a stage
+        // that works by the block or a control clock sees other blocks then:
+        // alone, it is given the same delay.
+        std::size_t ahead = 0;
+        for (std::uint32_t s = 0; s < c.stage; ++s) {
+            auto p = m2::make_stage_processor(s);
+            if (p == nullptr) continue;
+            m2::configure_stage(s, *p, false);
+            CHECK(p->prepare(48000.0, 128, 2));
+            ahead += p->latency();
+        }
+        Chans late = zeros(x[0].size());
+        for (std::size_t ch = 0; ch < 2; ++ch) {
+            std::copy(x[ch].begin(), x[ch].end() - static_cast<std::ptrdiff_t>(ahead), late[ch].begin() + static_cast<std::ptrdiff_t>(ahead));
+        }
+        const Chans a = render(*con, x), b = render(*alone, late);
+        const double w = max_diff(a, b, con->latency() - alone->latency() - ahead);
         CHECK(w < 1e-4, "stage %u: %g", c.stage + 1, w);
         // The setting is heard at all, or the comparison proves nothing.
-        CHECK(max_diff(b, x, alone->latency()) > 1e-3, "stage %u does nothing", c.stage + 1);
+        CHECK(max_diff(b, late, alone->latency()) > 1e-3, "stage %u does nothing", c.stage + 1);
     }
 }
 
