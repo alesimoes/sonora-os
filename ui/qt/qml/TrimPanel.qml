@@ -5,7 +5,8 @@
 // trim layout: one bar per band of what the trim applied (0 dB in the middle,
 // the full height is the curve's own limit, whatever the Range knob says),
 // the Range guide, a mark where the excess the analysis found, the in and out
-// meters, the saturation lamp and its warning, and the target file button.
+// meters, the saturation lamp and its warning, and, first of all, the
+// reference file box (load, what is loaded, in use or not, why refused).
 // No frame, no bars: a bar at zero would read as a trim doing nothing.
 // The knobs stay in the sections under it; this only draws what the plug-in
 // publishes and asks the model for the file.
@@ -29,10 +30,131 @@ Column {
     function appliedAt(i) { const v = trim.applied; return v !== undefined && i < v.length ? v[i] : 0 }
     function excessAt(i) { const v = trim.excess; return v !== undefined && i < v.length ? v[i] : 0 }
     function sustainedAt(i) { const v = trim.sustained; return v !== undefined && i < v.length && v[i] === true }
+    readonly property bool fileLoaded: (trim.file.path ?? "").length > 0
+    readonly property bool fileInUse: trim.file.selected !== false
+    readonly property string fileError: trim.file.error ?? ""
+    // Set by a choice in the dialog: once the engine answers with the file
+    // loaded, the Target choice goes to File by itself.
+    property bool selectOnLoad: false
+    readonly property bool fileBusy: trim.file.busy === true
+    onFileLoadedChanged: selectLoaded()
+    // Another file over a loaded one: only the answer (busy ending) tells.
+    onFileBusyChanged: selectLoaded()
+    function useFile() {
+        const key = trim.file.selectKey ?? ""
+        if (key.length > 0) inserts.paramStep(key, trim.file.selectStep)
+    }
+    function selectLoaded() {
+        if (!selectOnLoad || trim.file.busy === true) return
+        // Refused: nothing new to put in use, and the reason is shown.
+        if ((trim.file.error ?? "").length > 0) { selectOnLoad = false; return }
+        if (!fileLoaded) return
+        selectOnLoad = false
+        if (!fileInUse) useFile()
+    }
     function meterText(m) { return m !== undefined && m.valid === true ? m.value.toFixed(1) + " dB" : "--" }
 
     objectName: "trimPanel"
     spacing: Theme.space2
+
+    // The reference file leads the panel: it was the last row, under the
+    // well and every section, where it was not found. One box says how to
+    // load it, what is loaded, whether it is in use and why a file was
+    // refused. Hidden when the engine does not offer the slot (no
+    // plugin.files, no get): a button that cannot work is not shown.
+    Rectangle {
+        objectName: "trimFileRow"
+        visible: panel.trim.file.visible === true
+        width: panel.width
+        height: visible ? fileColumn.implicitHeight + 2 * Theme.space2 : 0
+        radius: Theme.radius
+        color: Theme.sunken
+        border.color: panel.fileError.length > 0 ? Theme.alarm : panel.fileLoaded ? Theme.accent : Theme.borderSubtle
+        Column {
+            id: fileColumn
+            x: Theme.space2
+            y: Theme.space2
+            width: parent.width - 2 * Theme.space2
+            spacing: Theme.space2
+            Text {
+                objectName: "trimFileTitle"
+                text: "REFERENCE FILE"
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall; bold: true }
+            }
+            Row {
+                spacing: Theme.space2
+                Button {
+                    objectName: "trimFileButton"
+                    text: panel.fileLoaded ? "Load another reference..." : "Load reference file..."
+                    font.bold: true
+                    implicitHeight: 34
+                    enabled: panel.trim.file.busy !== true
+                    onClicked: dialog.open()
+                    Accessible.name: "Load the reference file"
+                }
+                Button {
+                    objectName: "trimFileDefault"
+                    text: "Clear"
+                    implicitHeight: 34
+                    visible: panel.fileLoaded
+                    enabled: panel.trim.file.busy !== true
+                    onClicked: panel.inserts.trimClearFile()
+                    Accessible.name: "Clear the reference file"
+                }
+            }
+            Text {
+                objectName: "trimFileName"
+                width: parent.width
+                elide: Text.ElideMiddle
+                text: panel.trim.file.busy === true ? "Loading..."
+                      : panel.fileLoaded ? "Loaded: " + (panel.trim.file.base ?? panel.trim.file.path)
+                      : "No reference loaded"
+                color: panel.fileLoaded ? Theme.accent : Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall; bold: panel.fileLoaded }
+            }
+            // A file loaded while the choice reads Neutral is not heard: say
+            // so and offer the one step that puts it in use.
+            Row {
+                objectName: "trimFileUseRow"
+                visible: panel.fileLoaded && !panel.fileInUse
+                spacing: Theme.space2
+                Text {
+                    anchors.verticalCenter: parent.verticalCenter
+                    text: "Loaded, not in use: Target is not set to File."
+                    color: Theme.alarm
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                }
+                Button {
+                    objectName: "trimFileUse"
+                    text: "Use it"
+                    onClicked: panel.useFile()
+                    Accessible.name: "Set Target to File"
+                }
+            }
+            Text {
+                objectName: "trimFileError"
+                visible: panel.fileError.length > 0
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "Not loaded: " + panel.fileError
+                color: Theme.alarm
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
+            Text {
+                objectName: "trimFileHint"
+                visible: !panel.fileLoaded
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: "A JSON target (bands_hz, db) or a reference spectrum report (bands_hz, reference_db). "
+                      + "Then set Mode to Match to steer the sound to it."
+                color: Theme.textSecondary
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
+        }
+    }
 
     Row {
         spacing: Theme.space3
@@ -145,44 +267,20 @@ Column {
         Accessible.name: text
     }
 
-    // Hidden when the engine does not offer the slot (no plugin.files, no
-    // get): a button that cannot work is not shown.
-    Row {
-        objectName: "trimFileRow"
-        visible: panel.trim.file.visible === true
-        spacing: Theme.space2
-        Button {
-            objectName: "trimFileButton"
-            text: "File..."
-            enabled: panel.trim.file.busy !== true
-            onClicked: dialog.open()
-            Accessible.name: "Choose the target file"
-        }
-        Button {
-            objectName: "trimFileDefault"
-            text: "Default"
-            enabled: panel.trim.file.busy !== true && (panel.trim.file.path ?? "").length > 0
-            onClicked: panel.inserts.trimClearFile()
-        }
-        Text {
-            objectName: "trimFileName"
-            anchors.verticalCenter: parent.verticalCenter
-            text: (panel.trim.file.path ?? "").length > 0 ? panel.trim.file.path : "default target"
-            elide: Text.ElideLeft
-            width: Math.max(80, panel.width - 220)
-            color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
-        }
-    }
-
     FileDialog {
         id: dialog
         objectName: "trimFileDialog"
-        title: panel.trim.file.name ?? "Target file"
+        title: "Load the reference file (" + (panel.trim.file.name ?? "target") + ")"
         fileMode: FileDialog.OpenFile
         nameFilters: (panel.trim.file.extensions ?? []).length > 0
                      ? [panel.trim.file.name + " (" + panel.trim.file.extensions.map(e => "*." + e).join(" ") + ")"]
                      : []
-        onAccepted: panel.inserts.trimChooseFile(selectedFile.toString().replace(/^file:\/\//, ""))
+        onAccepted: {
+            panel.selectOnLoad = true
+            // The whole URL: the model turns it into a path. Cutting "file://"
+            // here left a space in the path as "%20", a file that is not there.
+            panel.inserts.trimChooseFile(selectedFile.toString())
+            panel.selectLoaded()
+        }
     }
 }

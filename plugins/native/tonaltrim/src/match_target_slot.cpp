@@ -57,7 +57,8 @@ bool MatchTargetSlot::load(const std::string& path, std::string& error) {
     if (!read_text(path, text, error)) return false;
     MatchTarget t;
     std::string why;
-    if (!parse_match_target_json(text, grid_hz_, t, why)) {
+    std::string other;
+    if (!parse_match_target_json(text, grid_hz_, t, why) && !parse_match_reference_json(text, grid_hz_, t, other)) {
         error = "not a usable target shape: " + why;
         return false;
     }

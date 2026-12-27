@@ -102,7 +102,17 @@ Item {
     // The sections the generic panel lists: all of them, or under a
     // faceplate only the parameters it does not carry.
     readonly property var shownSections: {
-        const all = inserts !== null && !banded ? inserts.panelSections : []
+        let all = inserts !== null && !banded ? inserts.panelSections : []
+        // Under the trim faceplate the section holding the target choice
+        // (Target, Mode and the Match knobs) leads: it was last, a scroll
+        // below everything else.
+        if (trimmed) {
+            const lead = inserts.panelTrim.file.slot ?? ""
+            const first = [], rest = []
+            for (let i = 0; i < all.length; ++i)
+                (all[i].params.filter(p => p.key === lead).length > 0 ? first : rest).push(all[i])
+            all = first.concat(rest)
+        }
         if (!faceOn) return all
         // The bundle's own enable switch (LV2's "lv2_enabled", a "bypass") is
         // the faceplate's IN or POWER, through the insert's bypass.

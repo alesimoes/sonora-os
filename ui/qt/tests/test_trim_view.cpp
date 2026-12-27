@@ -152,6 +152,39 @@ int file_follows_the_slot() {
     CHECK(f.value("visible").toBool() && f.value("busy").toBool());
     CHECK(f.value("slot").toString() == "target" && f.value("path").toString() == "/x/t.json");
     CHECK(f.value("extensions").toStringList() == QStringList{"json"});
+    CHECK(f.value("base").toString() == "t.json" && f.value("error").toString().isEmpty());
+    in.file_error = "not a usable target shape";
+    CHECK(trim_view(p, in).value("file").toMap().value("error").toString() == "not a usable target shape");
+    return 0;
+}
+
+// A loaded file is only heard when the choice named like the slot reads
+// "File": the panel is told which parameter and step that is, and whether it
+// is there now. A plug-in with no such choice has its file always in use.
+int file_in_use_follows_the_choice() {
+    api::PluginInfo p = trim_rig::plugin();
+    TrimInputs in;
+    in.value_of = values(6.0f);
+    for (auto it = p.params.begin(); it != p.params.end();)
+        it = it->key == "target" ? p.params.erase(it) : it + 1;
+    QVariantMap f = trim_view(p, in).value("file").toMap();
+    CHECK(f.value("selectKey").toString().isEmpty() && f.value("selected").toBool());
+
+    api::PluginParam choice;
+    choice.index = static_cast<uint32_t>(p.params.size());
+    choice.key = "target";
+    choice.name = "Target";
+    choice.min = 0.0f;
+    choice.max = 3.0f;
+    choice.default_value = 0.0f;
+    choice.steps = 4;
+    choice.labels = {"Neutral", "Warm", "Open", "File"};
+    p.params.push_back(choice);
+    f = trim_view(p, in).value("file").toMap();
+    CHECK(f.value("selectKey").toString() == "target" && f.value("selectStep").toInt() == 3);
+    CHECK(!f.value("selected").toBool());
+    in.value_of = [](const api::PluginParam& each) { return each.key == "target" ? 3.0f : each.default_value; };
+    CHECK(trim_view(p, in).value("file").toMap().value("selected").toBool());
     return 0;
 }
 
@@ -166,5 +199,6 @@ int main() {
     if (int r = warning_from_history()) return r;
     if (int r = not_a_trim_plugin()) return r;
     if (int r = file_follows_the_slot()) return r;
+    if (int r = file_in_use_follows_the_choice()) return r;
     return 0;
 }

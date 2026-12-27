@@ -33,6 +33,12 @@ bool match_target_from_points(const std::vector<double>& hz, const std::vector<d
                               const std::vector<double>& weight, const std::vector<double>& grid_hz,
                               MatchTarget& out, std::string& error);
 
+// A reference spectrum as the analysis writes it: {"bands_hz": [...],
+// "reference_db": [...]} among other keys, which are ignored. A band with no
+// level (null) is left out; at least 8 must remain. Every weight is 1.
+bool parse_match_reference_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
+                                std::string& error);
+
 // Strict JSON, unknown keys refused.
 bool parse_match_target_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
                              std::string& error);

@@ -94,9 +94,14 @@ int set_and_refusal() {
     CHECK(!r.files.busy(7));
     CHECK(r.held.size() == 1 && r.held[0] == "the file has 12 values, not 24");
     CHECK(r.files.visible(7, "target") && r.files.slot(7, "target")->path.empty());
+    // The reason stays for the panel after the held notice is dismissed, and
+    // the panel is told to redraw.
+    CHECK(r.files.error(7) == "the file has 12 values, not 24" && r.files.take_changed());
     // Ok: the reply carries the slot as it is now.
     CHECK(r.files.choose(7, "target", "/home/x/shape.json"));
+    CHECK(r.files.error(7).empty());             // a new attempt: the old reason is gone
     CHECK(r.files.on_reply(3, true, info_text("/home/x/shape.json")));
+    CHECK(r.files.error(7).empty());
     CHECK(r.files.slot(7, "target")->path == "/home/x/shape.json");
     // Back to the default: an empty path.
     CHECK(r.files.choose(7, "target", ""));

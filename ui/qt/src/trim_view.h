@@ -12,6 +12,7 @@
 #include <QVariantMap>
 
 #include <functional>
+#include <string>
 
 #include "sonora/api/messages.h"
 #include "sonora/api/plugin_files.h"
@@ -42,13 +43,17 @@ struct TrimInputs {
     // Null: the File button is hidden.
     const api::PluginFileSlotInfo* file = nullptr;
     bool file_busy = false;
+    // Why the last file chosen was refused; empty when none was.
+    std::string file_error;
 };
 
 // {active: false} for a plug-in with no usable layout, else
 // {active, bars, live, range, rangeMax, applied: [], excess: [], appliedLimit,
 //  excessLimit, sustained: [bool], meters: {in, out, sat, rms, abComp},
-//  readout, warning: {on, text}, file: {visible, slot, name, path, busy,
-//  extensions}}.
+//  readout, warning: {on, text}, file: {visible, slot, name, path, base, busy,
+//  error, extensions, selectKey, selectStep, selected}}. selectKey is the
+//  choice parameter named like the slot whose "File" step puts the file in
+//  use (empty: the plug-in has none, a loaded file is always in use).
 QVariantMap trim_view(const api::PluginInfo& plugin, const TrimInputs& in);
 
 }  // namespace sonora::ui
