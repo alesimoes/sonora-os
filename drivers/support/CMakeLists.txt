@@ -12,6 +12,10 @@ add_executable(test_port_order tests/test_port_order.cpp)
 target_link_libraries(test_port_order PRIVATE sonora_driver_support)
 add_test(NAME port_order COMMAND test_port_order)
 
+add_executable(test_output_patch tests/test_output_patch.cpp)
+target_link_libraries(test_output_patch PRIVATE sonora_driver_support)
+add_test(NAME output_patch COMMAND test_output_patch)
+
 add_executable(test_period_guard tests/test_period_guard.cpp)
 target_link_libraries(test_period_guard PRIVATE sonora_driver_support Threads::Threads)
 add_test(NAME period_guard COMMAND test_period_guard)

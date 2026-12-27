@@ -8,6 +8,7 @@
 #include <cmath>
 
 #include "playback_mix_convert.h"
+#include "sonora/model/record_arm.h"
 #include "sonora/session.h"
 
 namespace sonora {
@@ -277,8 +278,9 @@ void PlaybackController::apply_monitoring(const model::Snapshot& snapshot) {
         }
         // Record Safe (ADR-0245) put on an armed track takes the arm off,
         // as for a MIDI track above: arming is fixed for a take, so not
-        // until it ends.
-        if (m->record_safe && session_.transport().state() != TransportState::Recording) {
+        // until it ends. An armed track that became stereo likewise: it would
+        // record one side (model::records_every_channel).
+        if ((m->record_safe || !model::records_every_channel(*tracks[i])) && session_.transport().state() != TransportState::Recording) {
             t.set_rec_armed(false);
         }
         t.set_monitor(!input_monitoring_ && t.rec_armed() ? Track::Monitor::Off

@@ -93,7 +93,11 @@ public:
     // zero means nothing the engine plays is heard. -1, the default, for a
     // backend whose outputs are not patched (it writes to the card itself).
     virtual int connect_outputs_in_order() { return -1; }
-    // How many outputs have something connected right now; -1 as above.
+    // How many outputs play to a playback device right now; -1 as above. Links
+    // to programs alone (a recorder, the phone's listener) count only while
+    // the device this backend connected is still present: then somebody took
+    // the outputs off it by hand, and that patch stands. With the device gone
+    // they are 0, so the caller connects the outputs again.
     virtual int connected_output_count() const { return -1; }
     // Makes `device` the BackendConfig::playback_device of an open backend and
     // moves the outputs to what select_playback() then picks; only links to

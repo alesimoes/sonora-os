@@ -15,6 +15,7 @@
 
 #include "sonora/fatal_reason.h"
 #include "sonora/frame_clock.h"
+#include "sonora/output_patch.h"
 #include "sonora/period_guard.h"
 #include "sonora/playback_device.h"
 #include "sonora/port_devices.h"
@@ -67,6 +68,7 @@ struct FakeBackend::Impl {
     std::string playback_device;
     // Per output, the playback port it is linked to; empty if none.
     std::vector<std::string> output_links;
+    bool program_listens = false;  // listen_to_outputs()
     std::string last_warning;
     drivers::SourceWatch sources;
     std::string gone_port;
@@ -246,7 +248,10 @@ struct FakeBackend::Impl {
             const int32_t port = link.empty() ? -1 : find(link);
             if (port >= 0 && present(ports[static_cast<std::size_t>(port)].device)) ++n;
         }
-        return n;
+        const int linked = program_listens ? static_cast<int>(output_links.size()) : n;
+        // Nothing takes an output off a present device here, so with no link
+        // to one the device is gone.
+        return drivers::patched_outputs(n, linked, n > 0);
     }
 
     // Under `control`. As the server lists them, then as every backend
@@ -602,6 +607,11 @@ std::string FakeBackend::playback_device() const {
         if (p.name == d.output_links.front()) return p.device;
     }
     return {};
+}
+
+void FakeBackend::listen_to_outputs(bool on) {
+    std::lock_guard<std::mutex> lock(impl_->control);
+    impl_->program_listens = on;
 }
 
 std::string FakeBackend::output_link(uint32_t index) const {

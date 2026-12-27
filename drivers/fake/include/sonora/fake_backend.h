@@ -189,6 +189,9 @@ public:
     bool unplug(const std::string& device);
     // Its ports come back, linked to nothing. False if it was not unplugged.
     bool replug(const std::string& device);
+    // A program linked to every output, as the phone's listener is: it stays
+    // linked whatever happens to the devices.
+    void listen_to_outputs(bool on);
     // What reported_latency() says from now on, as a server's figure does
     // once something connects the outputs after open(). Control thread.
     void set_reported_latency(uint32_t frames);

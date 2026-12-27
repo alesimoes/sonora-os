@@ -18,6 +18,7 @@
 
 #include "sonora/engine_control_in_process.h"
 #include "sonora/model/history.h"
+#include "sonora/model/op_codec.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/replication.h"
 #include "sonora/session.h"
@@ -252,6 +253,41 @@ void refusals_are_held_notices() {
     CHECK(rig.replica.current().revision == revision);
 }
 
+// A stereo track does not record in this version: refused with the reason when
+// it is the one pressed, named in a held notice when Arm All passed over it.
+void a_stereo_track_is_not_armed() {
+    Rig rig("arm");
+    CHECK(rig.synced());
+    const api::CommandReply* r = rig.run(api::kCommandCombineStereo, std::to_string(kLeft));
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+
+    api::CommandRequest arm;
+    arm.command = "track.toggle_arm";
+    arm.target = 0;
+    r = rig.await(rig.engine->send(arm));
+    CHECK(r != nullptr && r->result == DispatchResult::Failed && mentions(r->message, "stereo track"));
+    CHECK(!rig.session->tracks()[0]->rec_armed());
+
+    AddTrack mono;
+    mono.track = rig.replica.current().next_id;
+    mono.playlist = mono.track + 1;
+    mono.name = "Vox";
+    mono.playlist_name = "Vox.01";
+    mono.mix.input.push_back(0);
+    const std::size_t at = rig.replica.current().edit->tracks.size();
+    api::ModelRequest add;
+    add.action = api::ModelAction::Apply;
+    std::string error;
+    CHECK(encode_operation(Operation(mono), add.op, error));
+    r = rig.await(rig.engine->submit(add));
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+
+    r = rig.run("track.arm_all", "");
+    CHECK(r != nullptr && r->result == DispatchResult::Ok);
+    CHECK(rig.session->tracks()[at]->rec_armed() && !rig.session->tracks()[0]->rec_armed());
+    CHECK(mentions(rig.last_notice(), "Not armed: \"") && mentions(rig.last_notice(), "Combine to Stereo"));
+}
+
 }  // namespace
 
 int main() {
@@ -259,6 +295,7 @@ int main() {
     combine_one_id_then_undo();
     combine_two_ids_then_split();
     refusals_are_held_notices();
+    a_stereo_track_is_not_armed();
     if (failures == 0) std::printf("stereo_commands: all passed\n");
     return failures == 0 ? 0 : 1;
 }

@@ -263,6 +263,7 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
         follow_transport();
         if (d == DispatchResult::Ok && changes_arming(r.command)) {
             playback_->apply_monitoring(document_->current());
+            say_stereo_left_unarmed(r.command, ctx);
         }
         if (d == DispatchResult::Ok && takes && playback_->record_requested()) {
             held_records_.push_back({from, r.seq});

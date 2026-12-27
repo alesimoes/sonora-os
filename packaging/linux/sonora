@@ -7,7 +7,7 @@
 #   sonora                  # engine + Qt UI
 #   sonora --no-memlock     # skip the real-time check (not for recording)
 #   sonora --backend NAME   # auto (default), jack, alsa, multi or fake
-#   sonora --backend fake   # no audio server
+#   sonora --backend fake   # a pretend interface that plays test tones
 #   sonora -- --demo        # anything after -- goes to the UI
 #   sonora [options] FILE.sonora   # open that session (a session folder works too)
 #
@@ -24,6 +24,15 @@ LIB="${SONORA_RTCHECK_LIB:-$PREFIX/share/sonora/lib/rtcheck.sh}"
 [[ -f "$LIB" ]] || LIB="$BIN/lib/rtcheck.sh"
 ENGINE="${SONORA_ENGINE:-$BIN/sonora-engine}"
 UI="${SONORA_UI:-$BIN/sonora-ui}"
+# shellcheck source=packaging/linux/lib/rtcheck.sh
+source "$LIB"
+
+# A start that fails: from the menu or a double click nobody sees stderr.
+fail() { # fail EXIT-CODE TEXT
+  echo "sonora: $2" >&2
+  rtcheck_notify "Sonora did not start: $2"
+  exit "$1"
+}
 
 backend=auto
 no_memlock=0
@@ -31,14 +40,14 @@ ui_args=()
 open_path=""
 while [[ $# -gt 0 ]]; do
   case "$1" in
-    --backend) [[ $# -ge 2 ]] || { echo "sonora: --backend needs a value (see --help)" >&2; exit 2; }; backend="$2"; shift 2 ;;
+    --backend) [[ $# -ge 2 ]] || fail 2 "--backend needs a value (see --help)"; backend="$2"; shift 2 ;;
     --no-memlock) no_memlock=1; shift ;;
     --) shift; ui_args=("$@"); break ;;
     -h|--help) sed -n '2,16p' "$0" | sed 's/^# \{0,1\}//'; exit 0 ;;
-    -*) echo "sonora: unknown option $1 (see --help)" >&2; exit 2 ;;
+    -*) fail 2 "unknown option $1 (see --help)" ;;
     *)
-      [[ -z "$open_path" ]] || { echo "sonora: only one session can be opened (got $open_path and $1)" >&2; exit 2; }
-      [[ -e "$1" ]] || { echo "sonora: no such session: $1" >&2; exit 2; }
+      [[ -z "$open_path" ]] || fail 2 "only one session can be opened (got $open_path and $1)"
+      [[ -e "$1" ]] || fail 2 "no such session: $1"
       open_path="$(readlink -f -- "$1")"; shift ;;
   esac
 done
@@ -72,9 +81,6 @@ if [[ -S "$sock" ]]; then
   rm -f "$sock"
 fi
 
-# shellcheck source=packaging/linux/lib/rtcheck.sh
-source "$LIB"
-
 if (( no_memlock )); then
   echo "sonora: --no-memlock: running without the real-time check." \
        "Not for recording: xruns are possible." >&2
@@ -83,17 +89,21 @@ else
 fi
 
 if [[ "$backend" == auto ]]; then
-  if command -v pw-cli >/dev/null && pw-cli info 0 >/dev/null 2>&1; then
-    backend=jack
-  else
-    backend=fake
-    echo "sonora: no PipeWire server answers; using the fake backend" >&2
+  # Never the fake backend by itself: it plays test tones as an interface, and
+  # a take would record them. The engine starts with no audio, says so and
+  # opens it when the server answers (ADR-0248).
+  backend=jack
+  if ! command -v pw-cli >/dev/null || ! pw-cli info 0 >/dev/null 2>&1; then
+    msg="no audio server (PipeWire) answers: Sonora opens without sound and cannot record until one does"
+    echo "sonora: $msg" >&2
+    rtcheck_notify "$msg"
   fi
 fi
 
 export SONORA_KEYMAP_DIR="${SONORA_KEYMAP_DIR:-$PREFIX/share/sonora/keymaps}"
-engine_cmd=("$ENGINE" --backend "$backend" --headless --sessions "$HOME/Sessions"
-            --control-socket "$sock")
+# No --sessions: it would win over the Record folder of the Preferences, and
+# ~/Sessions is the engine's own default.
+engine_cmd=("$ENGINE" --backend "$backend" --headless --control-socket "$sock")
 if (( no_memlock )); then engine_cmd+=(--no-memlock); fi
 # PipeWire's libjack for the engine and for the interface alike: sonora-phone
 # is the interface's child and listens to the engine's JACK ports, which the
@@ -147,19 +157,22 @@ trap stop_engine EXIT INT TERM
 for _ in $(seq 1 150); do
   [[ -S "$sock" ]] && break
   if ! kill -0 "$engine_pid" 2>/dev/null; then
-    echo "sonora: the engine exited before listening:" >&2
     cat "$logs/engine.out" "$logs/engine.err" >&2
-    exit 1
+    fail 1 "the engine exited before listening: $(tail -n 3 "$logs/engine.err"). Log: $logs/engine.err"
   fi
   sleep 0.2
 done
-[[ -S "$sock" ]] || { echo "sonora: the engine never opened $sock" >&2; exit 1; }
+[[ -S "$sock" ]] || fail 1 "the engine never opened $sock. Log: $logs/engine.err"
 touch "$logs/listening"
 
 set +e
 "${jack_wrap[@]}" "$UI" --engine-socket "$sock" "${ui_args[@]}"
 ui_rc=$?
 set -e
+if (( ui_rc != 0 )); then
+  echo "sonora: the interface ended with an error (exit $ui_rc)" >&2
+  rtcheck_notify "The interface ended with an error (exit $ui_rc). Log of the engine: $logs/engine.err"
+fi
 stop_engine
 trap - EXIT INT TERM
 exit "$ui_rc"

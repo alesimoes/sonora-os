@@ -137,6 +137,28 @@ void a_chosen_device_is_returned_to() {
     CHECK(audio.in_use() == kInterface && plays_on(m, kHeadphones));
 }
 
+// The phone's listener is linked to the outputs when the headphones drop, and
+// again when they come back: its links are not a place the engine is heard.
+void the_sound_returns_while_the_phone_listens() {
+    Machine m;
+    SwitchableBackend audio(m.factory());
+    Silent session;
+    std::string error;
+    CHECK(audio.open({"sonora", 4, 2, 48000, kInterface, kHeadphones}, session, error) &&
+          audio.activate(error));
+    audio.connect_inputs_in_order();
+    audio.connect_outputs_in_order();
+    m.newest->listen_to_outputs(true);
+    CHECK(audio.connected_output_count() == 2 && plays_on(m, kHeadphones));
+
+    CHECK(m.newest->unplug(kHeadphones));
+    CHECK(audio.connected_output_count() == 0);
+    CHECK(audio.connect_outputs_in_order() == 2 && plays_on(m, kInterface));
+
+    CHECK(m.newest->replug(kHeadphones));
+    CHECK(audio.return_to_output() && plays_on(m, kHeadphones));
+}
+
 // --- the control server ---
 
 fs::path fresh(const char* what) {
@@ -311,6 +333,7 @@ void a_lost_stream_closes_the_take_and_comes_back() {
 int main() {
     the_outputs_go_where_chosen();
     a_chosen_device_is_returned_to();
+    the_sound_returns_while_the_phone_listens();
     the_server_selects_an_output();
     a_lost_stream_closes_the_take_and_comes_back();
     if (failures != 0) {

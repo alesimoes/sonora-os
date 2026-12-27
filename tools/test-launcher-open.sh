@@ -20,6 +20,7 @@ cat > "$T/engine" <<FAKE
 #!/bin/sh
 echo "\$*" > "$T/engine.args"
 echo start >> "$T/engine.starts"
+if [ -e "$T/engine.refuses" ]; then cat "$T/engine.refuses" >&2; exit 2; fi
 while [ \$# -gt 0 ]; do
   [ "\$1" = --control-socket ] && sock=\$2
   shift
@@ -58,7 +59,10 @@ cat > "$T/bin/notify-send" <<FAKE
 #!/bin/sh
 echo "\$*" >> "$T/notify.log"
 FAKE
-chmod +x "$T/engine" "$T/ui" "$T/probe" "$T/bin/notify-send"
+# PipeWire that answers only while pw.up exists, and its libjack wrapper.
+printf '#!/bin/sh\n[ -e "%s/pw.up" ]\n' "$T" > "$T/bin/pw-cli"
+printf '#!/bin/sh\nexec "$@"\n' > "$T/bin/pw-jack"
+chmod +x "$T/engine" "$T/ui" "$T/probe" "$T/bin/notify-send" "$T/bin/pw-cli" "$T/bin/pw-jack"
 
 export SONORA_ENGINE="$T/engine" SONORA_UI="$T/ui" SONORA_PROBE="$T/probe"
 export SONORA_LIMITS_PROBE="$T/limprobe"
@@ -108,9 +112,32 @@ check "two positionals: nothing started" test ! -e "$T/engine.args"
 launch --backend fake missing.sonora
 check "missing file: exit 2" test "$rc" -eq 2
 check "missing file: named" contains "$T/out" "no such session: missing.sonora"
+check "missing file: notice sent" contains "$T/notify.log" "no such session: missing.sonora"
 
 launch --bogus
 check "unknown option: exit 2" test "$rc" -eq 2
+
+# --- the record folder is the engine's to choose (Preferences), not a flag's
+launch --backend fake
+check "sessions folder: left to the engine" lacks "$T/engine.args" "--sessions"
+
+# --- no audio server: no pretend interface, and it is said
+launch
+check "no PipeWire: starts, exit 0" test "$rc" -eq 0
+check "no PipeWire: not the fake backend" contains "$T/engine.args" "--backend jack"
+check "no PipeWire: notice sent" contains "$T/notify.log" "no audio server"
+touch "$T/pw.up"
+launch
+check "PipeWire answers: jack" contains "$T/engine.args" "--backend jack"
+check "PipeWire answers: no notice" test ! -e "$T/notify.log"
+
+# --- an engine that refuses to start is said where a menu launch shows it
+echo "autosave_interval_s must be a number" > "$T/engine.refuses"
+launch --backend fake
+check "engine refuses: exit 1" test "$rc" -eq 1
+check "engine refuses: interface not started" test ! -e "$T/ui.args"
+check "engine refuses: notice with the reason" contains "$T/notify.log" "autosave_interval_s must be a number"
+rm -f "$T/engine.refuses"
 
 # --- an engine that dies under the interface is started again
 echo x > "$T/deaths"; echo 2 > "$T/ui.waits"

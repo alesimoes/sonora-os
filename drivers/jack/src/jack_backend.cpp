@@ -24,6 +24,7 @@
 #include "sonora/clock_offset.h"
 #include "sonora/fatal_reason.h"
 #include "sonora/frame_clock.h"
+#include "sonora/output_patch.h"
 #include "sonora/period_guard.h"
 #include "sonora/playback_device.h"
 #include "sonora/port_devices.h"
@@ -568,11 +569,23 @@ int JackBackend::connect_outputs_in_order() {
 }
 
 int JackBackend::connected_output_count() const {
-    int n = 0;
-    for (jack_port_t* p : impl_->out_ports) {
-        if (jack_port_connected(p) > 0) ++n;
+    const Impl& d = *impl_;
+    int to_devices = 0, linked = 0;
+    for (jack_port_t* p : d.out_ports) {
+        const char** to = jack_port_get_connections(p);
+        if (!to) continue;
+        ++linked;
+        bool device = false;
+        for (int i = 0; to[i] != nullptr && !device; ++i) {
+            const jack_port_t* port = jack_port_by_name(d.client, to[i]);
+            device = port && (jack_port_flags(port) & JackPortIsPhysical);
+        }
+        if (device) ++to_devices;
+        jack_free(to);
     }
-    return n;
+    const bool present = d.client && !d.first_output_link.empty() &&
+                         jack_port_by_name(d.client, d.first_output_link.c_str()) != nullptr;
+    return drivers::patched_outputs(to_devices, linked, present);
 }
 
 bool JackBackend::choose_playback_device(const std::string& device) {

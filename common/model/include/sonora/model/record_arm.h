@@ -12,9 +12,14 @@
 
 namespace sonora::model {
 
+// False for an audio track of more than one channel: an engine track captures
+// one input, so the take's file would lack a side and could not be placed on
+// the timeline.
+bool records_every_channel(const TrackEdit& track);
+
 // Whether display track `track` may be armed. Not a MIDI or instrument track,
 // which records no audio in this version (ADR-0014 M-1), and not a
-// record-safe one (ADR-0245); `why` names the track and the reason. A track
+// record-safe one (ADR-0245), and not a stereo one (above); `why` names the track and the reason. A track
 // past the document's end may: the engine has tracks the document does not
 // yet name, and they record as they always have.
 bool may_record_arm(const Snapshot& document, std::size_t track, std::string& why);

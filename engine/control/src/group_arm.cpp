@@ -2,6 +2,7 @@
 #include "sonora/group_arm.h"
 
 #include "sonora/model/groups.h"
+#include "sonora/model/record_arm.h"
 
 namespace sonora {
 
@@ -17,6 +18,18 @@ std::vector<std::size_t> arm_peer_tracks(const model::EditState& e, std::size_t 
         }
     }
     return peers;
+}
+
+std::string stereo_left_unarmed(const model::EditState& e, const std::vector<std::size_t>& asked) {
+    std::string names;
+    for (const std::size_t i : asked) {
+        if (i >= e.tracks.size() || model::records_every_channel(*e.tracks[i])) continue;
+        names += (names.empty() ? "\"" : ", \"") + e.tracks[i]->name + "\"";
+    }
+    if (names.empty()) return {};
+    return "Not armed: " + names +
+           ". This version records one input per track, so a stereo track cannot record; record each "
+           "side on a mono track, then use Combine to Stereo";
 }
 
 }  // namespace sonora
