@@ -20,6 +20,7 @@
 #include "sonora/native/files.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/processor_base.h"
+#include "two_band_limiter.h"
 
 namespace sonora::native {
 
