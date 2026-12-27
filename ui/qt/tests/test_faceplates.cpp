@@ -158,12 +158,12 @@ int racks() {
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
         const Faceplate* f = faceplate_for(info);
-        CHECK(f != nullptr && f->kind == "rack" && f->rack == &r && f->required.size() == r.controls.size());
+        CHECK(f != nullptr && f->kind == "rack" && f->rack == &r && f->required.size() == r.controls.size() + r.detail.size());
         api::PluginInfo cut = info;
         cut.params.pop_back();
         CHECK(faceplate_for(cut) == nullptr);
         // The entry has one parameter more than the faceplate needs: the bundle's enable switch.
-        CHECK(info.params.size() == r.controls.size() + 1);
+        CHECK(info.params.size() == r.controls.size() + r.detail.size() + 1);
         CHECK(products.insert(r.product).second);
         CHECK(r.units >= 2 && r.units <= 4);
         // A readout window names meters the processor itself declares.
@@ -192,6 +192,7 @@ int racks() {
         CHECK(rack != nullptr);
         std::set<std::string> carried = {"bypass", "quality"};
         for (const FaceControl& c : rack->controls) carried.insert(c.key);
+        for (const FaceControl& c : rack->detail) carried.insert(c.key);
         // Every parameter id the processor's kParams table names: {"id", "Name", Unit::... or helper("id", "Name"...
         std::size_t at = source.find("kParams[");
         CHECK(at != std::string::npos);
@@ -413,6 +414,58 @@ int panel() {
     CHECK(named(r.root, k("faceplateView"))->height() == 0);
     CHECK(!named(r.root, k("insertPanelView"))->isVisible());
     CHECK(named(r.root, k("param_gain")) != nullptr && named(r.root, k("param_gain"))->isVisible());
+    return 0;
+}
+
+// The equalizer's second unit: one band's own controls at a time, the band
+// picked by its tab or on the graph, and a band listened to is said on every one.
+int band_strip() {
+    const FaceRack* eq = nullptr;
+    for (const FaceRack& r : face_racks())
+        if (std::string(r.native) == "eq") eq = &r;
+    CHECK(eq != nullptr && eq->tabs.size() == 8);
+    ClarityRig r(2, {facecat::rack_entry(*eq), facecat::fet()});
+    CHECK(r.open("mix", 1600, 900));
+    r.show_panel(0);
+    QQuickItem* strip = named(r.root, k("faceBandStrip"));
+    QQuickItem* rack = named(r.root, k("faceplate_rack"));
+    CHECK(strip != nullptr && strip->isVisible() && rack != nullptr);
+    CHECK(rect_in(r.root, strip).top() >= rect_in(r.root, rack).bottom() - 0.6);
+    CHECK(rect_in(r.root, strip).bottom() <= rect_in(r.root, named(r.root, k("faceplateView"))).bottom() + 1.0);
+    // Nothing of it is listed again in the plain controls below.
+    CHECK(named(r.root, k("param_bell1_range")) == nullptr);
+    for (const FaceBandTab& t : eq->tabs) {
+        click(r, named(strip, k("faceBandTab_") + QString::number(t.band)));
+        CHECK(named(strip, k("faceBandName"))->property("text").toString() == k(t.name).toUpper());
+        const QRectF panel_at = rect_in(r.root, strip);
+        for (const FaceControl& c : eq->detail) {
+            const QString kind = c.kind == FaceControlKind::Toggle     ? k("faceToggle_")
+                                 : c.kind == FaceControlKind::Selector ? k("faceSelector_")
+                                                                       : k("face_");
+            QQuickItem* control = named(strip, kind + k(c.key));
+            CHECK((control != nullptr) == (c.band == t.band));
+            if (control == nullptr) continue;
+            const QRectF at = rect_in(r.root, control);
+            CHECK(at.left() >= panel_at.left() && at.right() <= panel_at.right() && at.top() >= panel_at.top() &&
+                  at.bottom() <= panel_at.bottom());
+        }
+        CHECK(overlapping_words(r.root, strip, t.name) == 0);
+    }
+    click(r, named(strip, k("faceBandTab_6")));
+    CHECK(!named(strip, k("faceBandListening"))->isVisible());
+    click(r, named(strip, k("faceToggleArea_bell2_listen")));
+    CHECK(step(r, "bell2_listen") == 1);
+    click(r, named(strip, k("faceBandTab_3")));
+    CHECK(named(strip, k("faceBandListening"))->isVisible());
+    CHECK(named(strip, k("faceBandListening"))->property("text").toString().contains(k("B2")));
+    const double range = position(r, "low_shelf_range");
+    drag_up(r, named(strip, k("faceKnob_low_shelf_range")), 30);
+    CHECK(position(r, "low_shelf_range") > range + 0.05);
+    // A unit without one has no room left for it.
+    r.inserts.closePanel();
+    r.polish();
+    r.show_panel(1);
+    CHECK(named(r.root, k("faceBandStrip")) == nullptr);
     return 0;
 }
 
@@ -872,7 +925,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks() || bands_named()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || meter_windows() || finisher_track_panel() ||
+    if (panel() || band_strip() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || meter_windows() || finisher_track_panel() ||
         finisher_master_panel() || finisher_track_roles() || limiter_true_peak() || tube_sag() || retired_not_listed())
         return 1;
     std::printf("faceplates: ok\n");

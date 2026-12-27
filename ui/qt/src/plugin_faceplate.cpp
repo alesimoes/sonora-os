@@ -47,6 +47,7 @@ std::vector<Faceplate> build() {
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};
         for (const FaceControl& c : r.controls) f.required.emplace_back(c.key);
+        for (const FaceControl& c : r.detail) f.required.emplace_back(c.key);
         all.push_back(std::move(f));
     }
     return all;

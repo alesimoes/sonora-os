@@ -5,19 +5,25 @@
   "product": "AS EQ",
   "family": "EQ",
   "title": "AS EQ parametric equaliser",
-  "tagline": "A full-featured parametric equaliser: filters, shelves and four bells, designed to match its analog prototype.",
-  "what": "A parametric EQ with a high-pass and a low-pass at 6 to 48 dB per octave, a low and a high shelf, four bell bands and an output gain. Every band is a matched second-order design (Vicanek, 2016) run as a trapezoidal state-variable filter with ramped coefficients, so automation never zippers.",
+  "tagline": "A full-featured parametric equaliser: filters, shelves and four bells, each on the whole signal, the mid or the side, fixed or dynamic.",
+  "what": "A parametric EQ with a high-pass and a low-pass at 6 to 48 dB per octave, a low and a high shelf, four bell bands and an output gain. Every band is a matched second-order design (Vicanek, 2016) run as a trapezoidal state-variable filter with ramped coefficients, so automation never zippers. Each band can work on the stereo signal, on the mid or on the side; each shelf and bell can change its shape and can be dynamic, its gain moving when its own region gets loud; and any band can be listened to alone.",
   "when": [
     "Corrective EQ: cutting mud, taming harshness.",
     "Shaping tone with shelves and broad bells.",
-    "High-passing every track below its useful range."
+    "High-passing every track below its useful range.",
+    "Harshness or boom that comes and goes: a dynamic band cuts only then.",
+    "A bus or a master: low end on the mid, air on the side."
   ],
   "how_to": [
     "Switch on the High-pass to remove rumble; set its frequency and slope.",
     "Sweep a Bell with a narrow Q and boost to find a problem, then cut it with the gain control.",
     "Use the shelves for broad tone moves.",
     "Use Output to compensate level.",
-    "Choose Mode: zero latency for tracking, analog matched for the closest match to the analog curves."
+    "Choose Mode: zero latency for tracking, analog matched for the closest match to the analog curves.",
+    "Pick a band on the graph, or by its tab on the lower unit: that unit then shows the band's type, placement, dynamic controls and Listen.",
+    "Press Listen and sweep the band's frequency to find a problem; press it again when it is found.",
+    "For a dynamic band, set Range first (minus cuts, plus boosts), then lower Threshold until NOW moves on the loud moments only.",
+    "Place a band on MID or SIDE to change the centre or the width of a bus without touching the other."
   ],
   "controls": [
     {
@@ -275,12 +281,380 @@
       "default": "1 Q",
       "what": "Quality factor of the bell 4: higher is narrower.",
       "tips": ""
+    },
+    {
+      "key": "low_shelf_type",
+      "label": "Low shelf type",
+      "range": "bell, low shelf, high shelf, notch",
+      "default": "low shelf",
+      "what": "Shape of the band. A notch takes its frequency out and has no gain.",
+      "tips": "As a shelf the Q is held between 0.5 and 1.5."
+    },
+    {
+      "key": "low_shelf_place",
+      "label": "Low shelf placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the band works on.",
+      "tips": ""
+    },
+    {
+      "key": "low_shelf_range",
+      "label": "Low shelf dynamic range",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "How far the gain moves, from its set value, when the band's region is loud. 0 dB: a fixed band.",
+      "tips": ""
+    },
+    {
+      "key": "low_shelf_threshold",
+      "label": "Low shelf threshold",
+      "range": "-80 to 0 dB",
+      "default": "-30 dB",
+      "what": "Level of the band's region above which the gain starts to move.",
+      "tips": ""
+    },
+    {
+      "key": "low_shelf_attack",
+      "label": "Low shelf attack",
+      "range": "0.5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast the gain moves when the region gets louder.",
+      "tips": ""
+    },
+    {
+      "key": "low_shelf_release",
+      "label": "Low shelf release",
+      "range": "5 ms to 2 s",
+      "default": "150 ms",
+      "what": "How fast the gain goes back to its set value.",
+      "tips": ""
+    },
+    {
+      "key": "low_shelf_listen",
+      "label": "Low shelf listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only the part of the incoming sound the band works on.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "high_shelf_type",
+      "label": "High shelf type",
+      "range": "bell, low shelf, high shelf, notch",
+      "default": "high shelf",
+      "what": "Shape of the band. A notch takes its frequency out and has no gain.",
+      "tips": "As a shelf the Q is held between 0.5 and 1.5."
+    },
+    {
+      "key": "high_shelf_place",
+      "label": "High shelf placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the band works on.",
+      "tips": ""
+    },
+    {
+      "key": "high_shelf_range",
+      "label": "High shelf dynamic range",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "How far the gain moves, from its set value, when the band's region is loud. 0 dB: a fixed band.",
+      "tips": ""
+    },
+    {
+      "key": "high_shelf_threshold",
+      "label": "High shelf threshold",
+      "range": "-80 to 0 dB",
+      "default": "-30 dB",
+      "what": "Level of the band's region above which the gain starts to move.",
+      "tips": ""
+    },
+    {
+      "key": "high_shelf_attack",
+      "label": "High shelf attack",
+      "range": "0.5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast the gain moves when the region gets louder.",
+      "tips": ""
+    },
+    {
+      "key": "high_shelf_release",
+      "label": "High shelf release",
+      "range": "5 ms to 2 s",
+      "default": "150 ms",
+      "what": "How fast the gain goes back to its set value.",
+      "tips": ""
+    },
+    {
+      "key": "high_shelf_listen",
+      "label": "High shelf listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only the part of the incoming sound the band works on.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "bell1_type",
+      "label": "Bell 1 type",
+      "range": "bell, low shelf, high shelf, notch",
+      "default": "bell",
+      "what": "Shape of the band. A notch takes its frequency out and has no gain.",
+      "tips": "As a shelf the Q is held between 0.5 and 1.5."
+    },
+    {
+      "key": "bell1_place",
+      "label": "Bell 1 placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the band works on.",
+      "tips": ""
+    },
+    {
+      "key": "bell1_range",
+      "label": "Bell 1 dynamic range",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "How far the gain moves, from its set value, when the band's region is loud. 0 dB: a fixed band.",
+      "tips": ""
+    },
+    {
+      "key": "bell1_threshold",
+      "label": "Bell 1 threshold",
+      "range": "-80 to 0 dB",
+      "default": "-30 dB",
+      "what": "Level of the band's region above which the gain starts to move.",
+      "tips": ""
+    },
+    {
+      "key": "bell1_attack",
+      "label": "Bell 1 attack",
+      "range": "0.5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast the gain moves when the region gets louder.",
+      "tips": ""
+    },
+    {
+      "key": "bell1_release",
+      "label": "Bell 1 release",
+      "range": "5 ms to 2 s",
+      "default": "150 ms",
+      "what": "How fast the gain goes back to its set value.",
+      "tips": ""
+    },
+    {
+      "key": "bell1_listen",
+      "label": "Bell 1 listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only the part of the incoming sound the band works on.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "bell2_type",
+      "label": "Bell 2 type",
+      "range": "bell, low shelf, high shelf, notch",
+      "default": "bell",
+      "what": "Shape of the band. A notch takes its frequency out and has no gain.",
+      "tips": "As a shelf the Q is held between 0.5 and 1.5."
+    },
+    {
+      "key": "bell2_place",
+      "label": "Bell 2 placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the band works on.",
+      "tips": ""
+    },
+    {
+      "key": "bell2_range",
+      "label": "Bell 2 dynamic range",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "How far the gain moves, from its set value, when the band's region is loud. 0 dB: a fixed band.",
+      "tips": ""
+    },
+    {
+      "key": "bell2_threshold",
+      "label": "Bell 2 threshold",
+      "range": "-80 to 0 dB",
+      "default": "-30 dB",
+      "what": "Level of the band's region above which the gain starts to move.",
+      "tips": ""
+    },
+    {
+      "key": "bell2_attack",
+      "label": "Bell 2 attack",
+      "range": "0.5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast the gain moves when the region gets louder.",
+      "tips": ""
+    },
+    {
+      "key": "bell2_release",
+      "label": "Bell 2 release",
+      "range": "5 ms to 2 s",
+      "default": "150 ms",
+      "what": "How fast the gain goes back to its set value.",
+      "tips": ""
+    },
+    {
+      "key": "bell2_listen",
+      "label": "Bell 2 listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only the part of the incoming sound the band works on.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "bell3_type",
+      "label": "Bell 3 type",
+      "range": "bell, low shelf, high shelf, notch",
+      "default": "bell",
+      "what": "Shape of the band. A notch takes its frequency out and has no gain.",
+      "tips": "As a shelf the Q is held between 0.5 and 1.5."
+    },
+    {
+      "key": "bell3_place",
+      "label": "Bell 3 placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the band works on.",
+      "tips": ""
+    },
+    {
+      "key": "bell3_range",
+      "label": "Bell 3 dynamic range",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "How far the gain moves, from its set value, when the band's region is loud. 0 dB: a fixed band.",
+      "tips": ""
+    },
+    {
+      "key": "bell3_threshold",
+      "label": "Bell 3 threshold",
+      "range": "-80 to 0 dB",
+      "default": "-30 dB",
+      "what": "Level of the band's region above which the gain starts to move.",
+      "tips": ""
+    },
+    {
+      "key": "bell3_attack",
+      "label": "Bell 3 attack",
+      "range": "0.5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast the gain moves when the region gets louder.",
+      "tips": ""
+    },
+    {
+      "key": "bell3_release",
+      "label": "Bell 3 release",
+      "range": "5 ms to 2 s",
+      "default": "150 ms",
+      "what": "How fast the gain goes back to its set value.",
+      "tips": ""
+    },
+    {
+      "key": "bell3_listen",
+      "label": "Bell 3 listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only the part of the incoming sound the band works on.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "bell4_type",
+      "label": "Bell 4 type",
+      "range": "bell, low shelf, high shelf, notch",
+      "default": "bell",
+      "what": "Shape of the band. A notch takes its frequency out and has no gain.",
+      "tips": "As a shelf the Q is held between 0.5 and 1.5."
+    },
+    {
+      "key": "bell4_place",
+      "label": "Bell 4 placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the band works on.",
+      "tips": ""
+    },
+    {
+      "key": "bell4_range",
+      "label": "Bell 4 dynamic range",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "How far the gain moves, from its set value, when the band's region is loud. 0 dB: a fixed band.",
+      "tips": ""
+    },
+    {
+      "key": "bell4_threshold",
+      "label": "Bell 4 threshold",
+      "range": "-80 to 0 dB",
+      "default": "-30 dB",
+      "what": "Level of the band's region above which the gain starts to move.",
+      "tips": ""
+    },
+    {
+      "key": "bell4_attack",
+      "label": "Bell 4 attack",
+      "range": "0.5 to 200 ms",
+      "default": "10 ms",
+      "what": "How fast the gain moves when the region gets louder.",
+      "tips": ""
+    },
+    {
+      "key": "bell4_release",
+      "label": "Bell 4 release",
+      "range": "5 ms to 2 s",
+      "default": "150 ms",
+      "what": "How fast the gain goes back to its set value.",
+      "tips": ""
+    },
+    {
+      "key": "bell4_listen",
+      "label": "Bell 4 listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only the part of the incoming sound the band works on.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "hpf_place",
+      "label": "High-pass placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the filter works on.",
+      "tips": ""
+    },
+    {
+      "key": "hpf_listen",
+      "label": "High-pass listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only what lies below the filter's frequency: what it takes out.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
+    },
+    {
+      "key": "lpf_place",
+      "label": "Low-pass placement",
+      "range": "stereo, mid, side",
+      "default": "stereo",
+      "what": "Which part of the stereo signal the filter works on.",
+      "tips": ""
+    },
+    {
+      "key": "lpf_listen",
+      "label": "Low-pass listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Plays only what lies above the filter's frequency: what it takes out.",
+      "tips": "It is never in a bounce, and it is off when the session is opened again."
     }
   ],
   "technical": [
     {
       "topic": "Algorithm",
-      "text": "High-pass, low shelf, four bells, high shelf, low-pass, then output gain. Each band is a matched second-order design (common/dsp biquad.h) run as a trapezoidal SVF."
+      "text": "High-pass, low-pass, low shelf, high shelf, four bells, then output gain. Each band is a matched second-order design (common/dsp biquad.h) run as a trapezoidal SVF."
     },
     {
       "topic": "Modes",
@@ -293,8 +667,24 @@
     {
       "topic": "Channels",
       "text": "Mono or stereo."
+    },
+    {
+      "topic": "Dynamic bands",
+      "text": "The detector hears the band's own region of the EQ's input, on the band's placement and linked across the channels: a band-pass at its frequency and Q for a bell, everything below or above the frequency for a shelf. The gain moves 1 dB for every dB over the threshold, with a 6 dB soft knee, until Range is reached. Attack and release are 63 % times. Range 0 dB is a fixed band."
+    },
+    {
+      "topic": "Mid and side",
+      "text": "Mid is half the sum of left and right, side half the difference; the part a band is not placed on passes unchanged. On a mono track placement does nothing."
+    },
+    {
+      "topic": "Listen",
+      "text": "Plays the band's region of the incoming sound, before the EQ, through the output gain: what the band works on, and for the filters what they take out. It is for the ears only: a bounce plays the EQ as if it were off, and it is not saved with the session."
+    },
+    {
+      "topic": "The graph",
+      "text": "The curve is every band at its set gain. It does not show a dynamic band moving (NOW and the band's bar do), and it draws a mid or side band as if it were on the whole signal; the band's key says where it is placed."
     }
   ],
   "circuit": "circuits/eq.svg",
-  "circuit_caption": "Filters, shelves and bells in series, followed by the output gain."
+  "circuit_caption": "Filters, shelves and bells in series, followed by the output gain. A dynamic band is moved by a detector on its own region of the input."
 }

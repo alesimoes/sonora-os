@@ -23,8 +23,16 @@ Item {
     readonly property var covered: present ? plate.item.covered : []
     readonly property real drawScale: width / 900
 
+    // The band picked on the response graph, for a unit with a band strip, and
+    // the pick made on the strip.
+    property int selectedBand: 0
+    signal bandPicked(int number)
+    readonly property var rackSpec: inserts !== null && kind === "rack" ? inserts.panelFaceSpec : ({})
+    readonly property bool stripped: present && rackSpec.detail !== undefined && rackSpec.detail.length > 0
+    readonly property real stripTop: present ? plate.item.height + 3 : 0
+
     objectName: "faceplateView"
-    height: present ? Math.round(plate.item.height * drawScale) : 0
+    height: !present ? 0 : Math.round((strip.item !== null ? stripTop + strip.item.height : plate.item.height) * drawScale)
 
     FaceBridge {
         id: bridge
@@ -49,6 +57,20 @@ Item {
                          : view.kind === "stereolock" ? stereolock
                          : view.kind === "mastering2" ? mastering2
                          : view.kind === "rack" ? rack : null
+    }
+    // The rack's second unit, right under it.
+    Loader {
+        id: strip
+        active: view.stripped
+        y: view.stripTop * view.drawScale
+        transformOrigin: Item.TopLeft
+        scale: view.drawScale
+        sourceComponent: FaceBandStrip {
+            face: bridge
+            spec: view.rackSpec
+            selectedBand: view.selectedBand
+            onBandPicked: (n) => view.bandPicked(n)
+        }
     }
     Component {
         id: lume

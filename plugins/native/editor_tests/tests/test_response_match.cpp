@@ -115,6 +115,11 @@ void frequency_cases() {
                    {{"mode", 0}, {"bell1_gain", 8}, {"bell1_freq", 100}, {"bell1_q", 2}, {"bell2_gain", -6},
                     {"bell2_freq", 2000}, {"bell3_gain", 4}, {"bell3_freq", 6000}, {"hpf_on", 1}, {"hpf_slope", 5}},
                    44100.0);
+    frequency_case("eq band types 48k", make_eq,
+                   {{"mode", 1}, {"bell1_type", 1}, {"bell1_gain", 6}, {"bell1_freq", 300}, {"bell1_q", 6},
+                    {"bell2_type", 2}, {"bell2_gain", -5}, {"bell2_freq", 4000}, {"low_shelf_type", 0},
+                    {"low_shelf_gain", 7}, {"low_shelf_freq", 100}, {"high_shelf_type", 3}, {"high_shelf_freq", 13000}},
+                   48000.0);
     frequency_case("passiveeq", make_passiveeq,
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},

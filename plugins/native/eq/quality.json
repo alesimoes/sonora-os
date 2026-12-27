@@ -5,11 +5,14 @@
   "eq": {
     "magnitude_db": 0.1,
     "phase_deg": 5.0,
-    "thdn_db": -110.0
+    "thdn_db": -110.0,
+    "dynamic_level_db": 0.3,
+    "dynamic_time_pct": 10.0,
+    "placement_leak_db": -100.0
   },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["output", "hpf_on", "hpf_freq", "lpf_on", "lpf_freq", "low_shelf_on", "low_shelf_freq", "low_shelf_gain", "low_shelf_q", "high_shelf_on", "high_shelf_freq", "high_shelf_gain", "high_shelf_q", "bell1_on", "bell1_freq", "bell1_gain", "bell1_q", "bell2_on", "bell2_freq", "bell2_gain", "bell2_q", "bell3_on", "bell3_freq", "bell3_gain", "bell3_q", "bell4_on", "bell4_freq", "bell4_gain", "bell4_q"],
+  "zipper": ["output", "hpf_on", "hpf_freq", "lpf_on", "lpf_freq", "low_shelf_on", "low_shelf_freq", "low_shelf_gain", "low_shelf_q", "high_shelf_on", "high_shelf_freq", "high_shelf_gain", "high_shelf_q", "bell1_on", "bell1_freq", "bell1_gain", "bell1_q", "bell2_on", "bell2_freq", "bell2_gain", "bell2_q", "bell3_on", "bell3_freq", "bell3_gain", "bell3_q", "bell4_on", "bell4_freq", "bell4_gain", "bell4_q", "low_shelf_range", "low_shelf_threshold", "low_shelf_attack", "low_shelf_release", "high_shelf_range", "high_shelf_threshold", "high_shelf_attack", "high_shelf_release", "bell1_range", "bell1_threshold", "bell1_attack", "bell1_release", "bell2_range", "bell2_threshold", "bell2_attack", "bell2_release", "bell3_range", "bell3_threshold", "bell3_attack", "bell3_release", "bell4_range", "bell4_threshold", "bell4_attack", "bell4_release"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

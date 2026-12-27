@@ -27,6 +27,7 @@ set(SONORA_MODEL_SOURCES
   src/apply_group.cpp
   src/apply_midi.cpp
   src/arrangement.cpp
+  src/audition_params.cpp
   src/automation_dip.cpp
   src/automation_migrate_36.cpp
   src/range_shift.cpp
@@ -219,6 +220,10 @@ add_executable(test_model_insert_start tests/test_insert_start.cpp)
 target_link_libraries(test_model_insert_start PRIVATE sonora_model_audited)
 target_compile_definitions(test_model_insert_start PRIVATE SONORA_NATIVE_DIR="${CMAKE_SOURCE_DIR}/plugins/native")
 add_test(NAME model_insert_start COMMAND test_model_insert_start)
+# What a plug-in plays only for whoever listens is not saved (ADR-0396).
+add_executable(test_model_audition_params tests/test_audition_params.cpp)
+target_link_libraries(test_model_audition_params PRIVATE sonora_model_audited)
+add_test(NAME model_audition_params COMMAND test_model_audition_params)
 # Automation lanes and modes (ADR-0027).
 add_executable(test_model_automation tests/test_automation.cpp)
 target_link_libraries(test_model_automation PRIVATE sonora_model_audited)

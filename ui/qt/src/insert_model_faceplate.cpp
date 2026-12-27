@@ -13,6 +13,31 @@ namespace sonora::ui {
 
 namespace {
 
+QVariantMap control_map(const FaceControl& c, const api::PluginInfo& plugin) {
+    QVariantMap one;
+    one.insert(QStringLiteral("key"), QString::fromLatin1(c.key));
+    one.insert(QStringLiteral("label"), QString::fromLatin1(c.label));
+    one.insert(QStringLiteral("kind"), QString::fromLatin1(face_control_letter(c.kind)));
+    one.insert(QStringLiteral("row"), c.row);
+    one.insert(QStringLiteral("enabledKey"), QString::fromLatin1(c.enabled_key));
+    one.insert(QStringLiteral("enabledStep"), c.enabled_step);
+    one.insert(QStringLiteral("amongKey"), QString::fromLatin1(c.among_key));
+    QVariantList among;
+    for (int step : c.among) among.append(step);
+    one.insert(QStringLiteral("among"), among);
+    one.insert(QStringLiteral("fromKey"), QString::fromLatin1(c.from_key));
+    one.insert(QStringLiteral("fromPosition"), c.from_position);
+    one.insert(QStringLiteral("band"), c.band);
+    one.insert(QStringLiteral("column"), c.column);
+    one.insert(QStringLiteral("invert"), c.invert);
+    QStringList marks;
+    const bool own = c.marks.empty() && c.kind == FaceControlKind::BigKnob;
+    for (const std::string& mark : own ? face_marks(plugin, c.key) : c.marks)
+        marks.append(QString::fromStdString(mark));
+    one.insert(QStringLiteral("marks"), marks);
+    return one;
+}
+
 QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     QVariantMap m;
     m.insert(QStringLiteral("product"), QString::fromLatin1(r.product));
@@ -34,30 +59,23 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     QVariantList controls;
     QStringList covered;
     for (const FaceControl& c : r.controls) {
-        QVariantMap one;
-        one.insert(QStringLiteral("key"), QString::fromLatin1(c.key));
-        one.insert(QStringLiteral("label"), QString::fromLatin1(c.label));
-        one.insert(QStringLiteral("kind"), QString::fromLatin1(face_control_letter(c.kind)));
-        one.insert(QStringLiteral("row"), c.row);
-        one.insert(QStringLiteral("enabledKey"), QString::fromLatin1(c.enabled_key));
-        one.insert(QStringLiteral("enabledStep"), c.enabled_step);
-        one.insert(QStringLiteral("amongKey"), QString::fromLatin1(c.among_key));
-        QVariantList among;
-        for (int step : c.among) among.append(step);
-        one.insert(QStringLiteral("among"), among);
-        one.insert(QStringLiteral("fromKey"), QString::fromLatin1(c.from_key));
-        one.insert(QStringLiteral("fromPosition"), c.from_position);
-        one.insert(QStringLiteral("band"), c.band);
-        one.insert(QStringLiteral("column"), c.column);
-        one.insert(QStringLiteral("invert"), c.invert);
-        QStringList marks;
-        const bool own = c.marks.empty() && c.kind == FaceControlKind::BigKnob;
-        for (const std::string& mark : own ? face_marks(plugin, c.key) : c.marks)
-            marks.append(QString::fromStdString(mark));
-        one.insert(QStringLiteral("marks"), marks);
-        controls.append(one);
+        controls.append(control_map(c, plugin));
         covered.append(QString::fromLatin1(c.key));
     }
+    // The second unit: a tab a band, and each band's own controls.
+    QVariantList tabs, detail;
+    for (const FaceBandTab& t : r.tabs) {
+        tabs.append(QVariantMap{{QStringLiteral("band"), t.band},
+                                {QStringLiteral("tag"), QString::fromLatin1(t.tag)},
+                                {QStringLiteral("name"), QString::fromLatin1(t.name)},
+                                {QStringLiteral("meter"), QString::fromLatin1(t.meter)}});
+    }
+    for (const FaceControl& c : r.detail) {
+        detail.append(control_map(c, plugin));
+        covered.append(QString::fromLatin1(c.key));
+    }
+    m.insert(QStringLiteral("tabs"), tabs);
+    m.insert(QStringLiteral("detail"), detail);
     // The title strip's menu carries it (InsertPanel.qml), not the list under the panel.
     covered.append(QStringLiteral("quality"));
     // Retired ids (FaceRack::retired) are not listed as knobs that do nothing.

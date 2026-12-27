@@ -11,132 +11,30 @@
 #include "sonora/dsp/oversampling.h"
 #include "sonora/native/processor_base.h"
 
+#include "eq_bands.h"
+#include "eq_region.h"
+
 namespace sonora::native {
 
 namespace {
 
 using namespace eq;
-
-const char* const kOffOn[] = {"off", "on"};
-const char* const kModes[] = {"zero latency", "analog matched (2x)"};
-const char* const kSlopeNames[] = {"6 dB/oct", "12 dB/oct", "18 dB/oct", "24 dB/oct", "36 dB/oct", "48 dB/oct"};
-
-// On/off is a 10 ms crossfade, frequencies, gains and Qs ramp over 20 ms:
-// long enough that a full-range sweep at block rate leaves no step above
-// -60 dBFS (the zipper check), short enough to follow automation.
-constexpr ParamInfo toggle(const char* id, const char* name, float def) {
-    return {id, name, Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, def, 10.0f, true, false, false, "%.0f", kOffOn, 2};
-}
-constexpr ParamInfo freq(const char* id, const char* name, float lo, float hi, float def) {
-    return {id, name, Unit::Hertz, Taper::Log, lo, hi, def, 20.0f, true, false, false, "%.0f Hz", nullptr, 0};
-}
-constexpr ParamInfo gain(const char* id, const char* name) {
-    return {id, name, Unit::Decibel, Taper::Linear, -24.0f, 24.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0};
-}
-constexpr ParamInfo qual(const char* id, const char* name, float lo, float hi, float def) {
-    return {id, name, Unit::Q, Taper::Log, lo, hi, def, 20.0f, true, false, false, "%.2f", nullptr, 0};
-}
-constexpr ParamInfo slope(const char* id, const char* name) {
-    return {id, name, Unit::Choice, Taper::Stepped, 0.0f, 5.0f, 1.0f, 0.0f, false, false, true, "%.0f", kSlopeNames, 6};
-}
-
-const ParamInfo kParams[kParamCount] = {
-    kBypassParam,
-    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kModes, 2},
-    {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 24.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
-    toggle("hpf_on", "High-pass", 0.0f),
-    freq("hpf_freq", "High-pass frequency", 10.0f, 2000.0f, 80.0f),
-    slope("hpf_slope", "High-pass slope"),
-    toggle("lpf_on", "Low-pass", 0.0f),
-    freq("lpf_freq", "Low-pass frequency", 1000.0f, 22000.0f, 18000.0f),
-    slope("lpf_slope", "Low-pass slope"),
-    toggle("low_shelf_on", "Low shelf", 1.0f),
-    freq("low_shelf_freq", "Low shelf frequency", 20.0f, 2000.0f, 100.0f),
-    gain("low_shelf_gain", "Low shelf gain"),
-    qual("low_shelf_q", "Low shelf Q", 0.5f, 1.5f, 0.7071f),
-    toggle("high_shelf_on", "High shelf", 1.0f),
-    freq("high_shelf_freq", "High shelf frequency", 1000.0f, 20000.0f, 10000.0f),
-    gain("high_shelf_gain", "High shelf gain"),
-    qual("high_shelf_q", "High shelf Q", 0.5f, 1.5f, 0.7071f),
-    toggle("bell1_on", "Bell 1", 1.0f),
-    freq("bell1_freq", "Bell 1 frequency", 20.0f, 20000.0f, 250.0f),
-    gain("bell1_gain", "Bell 1 gain"),
-    qual("bell1_q", "Bell 1 Q", 0.1f, 18.0f, 1.0f),
-    toggle("bell2_on", "Bell 2", 1.0f),
-    freq("bell2_freq", "Bell 2 frequency", 20.0f, 20000.0f, 1000.0f),
-    gain("bell2_gain", "Bell 2 gain"),
-    qual("bell2_q", "Bell 2 Q", 0.1f, 18.0f, 1.0f),
-    toggle("bell3_on", "Bell 3", 1.0f),
-    freq("bell3_freq", "Bell 3 frequency", 20.0f, 20000.0f, 3000.0f),
-    gain("bell3_gain", "Bell 3 gain"),
-    qual("bell3_q", "Bell 3 Q", 0.1f, 18.0f, 1.0f),
-    toggle("bell4_on", "Bell 4", 1.0f),
-    freq("bell4_freq", "Bell 4 frequency", 20.0f, 20000.0f, 8000.0f),
-    gain("bell4_gain", "Bell 4 gain"),
-    qual("bell4_q", "Bell 4 Q", 0.1f, 18.0f, 1.0f),
-};
-
-const Descriptor kDesc = {"org.sonora.eq", "AS EQ", "EQ", 1, kParams, kParamCount, 1, 2, false};
+using namespace eqdsp;
 
 // Stages: 0-3 high-pass sections, 4-7 low-pass, 8 low shelf, 9 high
-// shelf, 10-13 bells. Groups: 0 HPF, 1 LPF, 2 LS, 3 HS, 4-7 bells.
+// shelf, 10-13 bells. Groups: 0 HPF, 1 LPF, 2 LS, 3 HS, 4-7 bells (kBands).
 constexpr int kStages = 14;
-constexpr int kGroups = 8;
+constexpr int kGroups = kBands;
+constexpr std::uint32_t kMaxCh = 2;
 constexpr std::uint32_t kControl = 16;  // base-rate samples between retunes
-
-// What an editor draws (ui_hints.h): sections per band, level meters and the
-// magnitude response of the whole EQ, which every band's controls shape.
-constexpr std::uint32_t kMeterIn = 0, kMeterOut = 1;
-constexpr std::uint32_t kCurvePoints = 128;
-constexpr float kCurveFmin = 20.0f, kCurveFmax = 20000.0f;
-constexpr float kCurveDbMin = -24.0f, kCurveDbMax = 24.0f;
-const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
-// Slot 0 the whole response, slot 1 the selected band; the host's control
-// thread writes both from the ResponseModel (eq_response.cpp), never process().
-const CurveDecl kCurves[] = {{"response", "Frequency response", "Hz", "dB", kCurvePoints, true, kCurveFmin,
-                              kCurveFmax, kCurveDbMin, kCurveDbMax},
-                             {"band", "Selected band", "Hz", "dB", kCurvePoints, true, kCurveFmin, kCurveFmax,
-                              kCurveDbMin, kCurveDbMax}};
-const ParamHint kHints[] = {
-    {"mode", "Output", Widget::Choice, nullptr},
-    {"output", "Output", Widget::Knob, "response"},
-    {"hpf_on", "High-pass", Widget::Switch, "response"},
-    {"hpf_freq", "High-pass", Widget::Knob, "response"},
-    {"hpf_slope", "High-pass", Widget::Choice, "response"},
-    {"lpf_on", "Low-pass", Widget::Switch, "response"},
-    {"lpf_freq", "Low-pass", Widget::Knob, "response"},
-    {"lpf_slope", "Low-pass", Widget::Choice, "response"},
-    {"low_shelf_on", "Low shelf", Widget::Switch, "response"},
-    {"low_shelf_freq", "Low shelf", Widget::Knob, "response"},
-    {"low_shelf_gain", "Low shelf", Widget::Knob, "response"},
-    {"low_shelf_q", "Low shelf", Widget::Knob, "response"},
-    {"high_shelf_on", "High shelf", Widget::Switch, "response"},
-    {"high_shelf_freq", "High shelf", Widget::Knob, "response"},
-    {"high_shelf_gain", "High shelf", Widget::Knob, "response"},
-    {"high_shelf_q", "High shelf", Widget::Knob, "response"},
-    {"bell1_on", "Bell 1", Widget::Switch, "response"},
-    {"bell1_freq", "Bell 1", Widget::Knob, "response"},
-    {"bell1_gain", "Bell 1", Widget::Knob, "response"},
-    {"bell1_q", "Bell 1", Widget::Knob, "response"},
-    {"bell2_on", "Bell 2", Widget::Switch, "response"},
-    {"bell2_freq", "Bell 2", Widget::Knob, "response"},
-    {"bell2_gain", "Bell 2", Widget::Knob, "response"},
-    {"bell2_q", "Bell 2", Widget::Knob, "response"},
-    {"bell3_on", "Bell 3", Widget::Switch, "response"},
-    {"bell3_freq", "Bell 3", Widget::Knob, "response"},
-    {"bell3_gain", "Bell 3", Widget::Knob, "response"},
-    {"bell3_q", "Bell 3", Widget::Knob, "response"},
-    {"bell4_on", "Bell 4", Widget::Switch, "response"},
-    {"bell4_freq", "Bell 4", Widget::Knob, "response"},
-    {"bell4_gain", "Bell 4", Widget::Knob, "response"},
-    {"bell4_q", "Bell 4", Widget::Knob, "response"},
-};
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
+// A dynamic band is redesigned only when its gain has moved this far: a
+// settled detector then costs no design. A twentieth of the EQ's 0.1 dB bar.
+constexpr double kDynStepDb = 0.005;
 
 class Eq final : public ProcessorBase {
 public:
-    Eq() : ProcessorBase(kDesc) { publish_levels(kMeterIn, kMeterOut); }
-    const UiHints* ui_hints() const noexcept override { return &kUi; }
+    Eq() : ProcessorBase(eq_descriptor()) { publish_levels(kMeterIn, kMeterOut); }
+    const UiHints* ui_hints() const noexcept override { return eqdsp::ui_hints(); }
     const ResponseModel* response() const noexcept override { return eq_response(); }
 
 protected:
@@ -151,6 +49,8 @@ protected:
         for (int g = 0; g < kGroups; ++g) dirty_[g] = true;
         hpf_sections_ = sections_for(static_cast<int>(value(kHpfSlope)));
         lpf_sections_ = sections_for(static_cast<int>(value(kLpfSlope)));
+        for (int g = 0; g < kGroups; ++g) read_structure(g);
+        for (int b = 0; b < kGainBands; ++b) update_times(b);
         retune(0, true);
         return true;
     }
@@ -159,6 +59,25 @@ protected:
         os_.reset();
         for (auto& ch : st_) {
             for (auto& s : ch) s.reset();
+        }
+        for (auto& r : region_) r.reset();
+        phase_ = 0;
+        for (int b = 0; b < kGainBands; ++b) {
+            det_[b].reset();
+            if (!dyn_[b]) continue;
+            // Back to the band's set gain, as a fresh instance starts.
+            delta_[b] = 0.0;
+            dirty_[kFirstGainBand + b] = true;
+            retune_gain_band(b, 0, true);
+        }
+    }
+
+    void on_publish(Telemetry& t) noexcept override {
+        for (int b = 0; b < kGainBands; ++b) {
+            // A meter once written stays declared to the reader, so a band
+            // that stops being dynamic keeps publishing, at 0.
+            published_[b] = published_[b] || dyn_[b];
+            if (published_[b]) t.meter(kDynMeterSlot + static_cast<std::uint32_t>(b), static_cast<float>(delta_[b]));
         }
     }
 
@@ -178,14 +97,23 @@ protected:
         }
         const int g = group_of(index);
         if (g >= 0) dirty_[g] = true;
+        if (g >= 0 && index >= kBandExt) {
+            read_structure(g);
+            if (jump && g >= kFirstGainBand) update_times(g - kFirstGainBand);
+        }
         if (jump && !st_.empty()) retune(0, true);
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                 std::uint32_t frames) noexcept override {
-        for (std::uint32_t pos = 0; pos < frames; pos += kControl) {
-            const std::uint32_t m = frames - pos < kControl ? frames - pos : kControl;
+        std::uint32_t pos = 0;
+        while (pos < frames) {
+            // Whole control periods; while a band is dynamic they run on
+            // across blocks, so the block size never moves the detector.
+            const std::uint32_t left = kControl - phase_;
+            const std::uint32_t m = frames - pos < left ? frames - pos : left;
             render_block(in, out, pos, m);
+            pos += m;
         }
     }
 
@@ -200,8 +128,56 @@ private:
         if (index >= kLpfOn && index <= kLpfSlope) return 1;
         if (index >= kLowShelfOn && index <= kLowShelfQ) return 2;
         if (index >= kHighShelfOn && index <= kHighShelfQ) return 3;
-        if (index >= kBell1On && index < kParamCount) return 4 + static_cast<int>((index - kBell1On) / 4);
+        if (index == kHpfPlace || index == kHpfListen) return 0;
+        if (index == kLpfPlace || index == kLpfListen) return 1;
+        if (index >= kBandExt && index < kHpfPlace) return kFirstGainBand + static_cast<int>((index - kBandExt) / 7);
+        if (index >= kBell1On && index < kBandExt) return 4 + static_cast<int>((index - kBell1On) / 4);
         return -1;
+    }
+
+    static std::uint32_t place_index(int g) noexcept {
+        if (g < kFirstGainBand) return g == 0 ? kHpfPlace : kLpfPlace;
+        return band_ext(g - kFirstGainBand, kBandPlace);
+    }
+    static std::uint32_t listen_index(int g) noexcept {
+        if (g < kFirstGainBand) return g == 0 ? kHpfListen : kLpfListen;
+        return band_ext(g - kFirstGainBand, kBandListen);
+    }
+    // Placement and type change at the bottom of a declick, so nothing needs
+    // a crossfade. One channel has no side: every band works on it.
+    void read_structure(int g) noexcept {
+        const int was = place_[g];
+        place_[g] = channels() == kMaxCh ? static_cast<int>(value(place_index(g))) : static_cast<int>(kPlaceStereo);
+        if (g >= kFirstGainBand) type_[g - kFirstGainBand] = static_cast<int>(value(band_ext(g - kFirstGainBand, kBandType)));
+        if (was == place_[g]) return;
+        // What the band remembers is another signal's.
+        for (auto& ch : st_) {
+            if (g < kFirstGainBand) {
+                for (int k = 0; k < 4; ++k) ch[4 * g + k].reset();
+            } else {
+                ch[6 + g].reset();
+            }
+        }
+        region_[g].reset();
+    }
+    void update_times(int b) noexcept {
+        det_[b].set_times(smoother(band_ext(b, kBandAttack)).current(), smoother(band_ext(b, kBandRelease)).current(),
+                          sample_rate() / kControl);
+    }
+    // The band's region filter, running only while somebody hears it.
+    void retune_region(int g, bool wanted, Region region, double f, double q, bool moving, std::uint32_t ramp) noexcept {
+        if (wanted && !region_on_[g]) region_[g].reset();
+        if (wanted && (moving || !region_on_[g] || ramp == 0)) region_[g].tune(region, f, q, irate_, region_on_[g] ? ramp : 0);
+        region_on_[g] = wanted;
+    }
+    bool step_listen(int g, std::uint32_t m, bool jump) noexcept {
+        ParamSmoother& s = smoother(listen_index(g));
+        listen_from_[g] = s.current();
+        listen_to_[g] = jump ? listen_from_[g] : s.advance(m);
+        // Written to a file, not played to somebody: a Listen left on is not
+        // printed.
+        if (transport().offline) listen_from_[g] = listen_to_[g] = 0.0;
+        return listen_from_[g] > 0.0 || listen_to_[g] > 0.0;
     }
 
     // Advances the band parameters by m base samples and moves each band
@@ -217,6 +193,7 @@ private:
             const double f = jump ? fs.current() : fs.advance(m);
             w_from_[g] = smoother(on_idx).current();
             w_to_[g] = jump ? w_from_[g] : smoother(on_idx).advance(m);
+            retune_region(g, step_listen(g, m, jump), g == 0 ? Region::Low : Region::High, f, 0.0, moving, ramp);
             if (!(dirty_[g] || moving)) continue;
             dirty_[g] = fs.moving();
             dsp::FilterSpec secs[5];
@@ -232,66 +209,148 @@ private:
                 }
             }
         }
-        // Shelves and bells: the gain is scaled by the smoothed on/off, so
-        // switching a band is a gain ramp to 0 dB, not a step.
-        for (int g = 2; g < kGroups; ++g) {
-            std::uint32_t on_i, f_i, g_i, q_i;
-            dsp::Shape shape;
-            if (g == 2) {
-                on_i = kLowShelfOn; f_i = kLowShelfFreq; g_i = kLowShelfGain; q_i = kLowShelfQ;
-                shape = dsp::Shape::LowShelf;
-            } else if (g == 3) {
-                on_i = kHighShelfOn; f_i = kHighShelfFreq; g_i = kHighShelfGain; q_i = kHighShelfQ;
-                shape = dsp::Shape::HighShelf;
+        for (int b = 0; b < kGainBands; ++b) retune_gain_band(b, m, jump);
+        any_dyn_ = any_region_ = false;
+        for (int b = 0; b < kGainBands; ++b) any_dyn_ = any_dyn_ || dyn_[b];
+        for (int g = 0; g < kGroups; ++g) any_region_ = any_region_ || region_on_[g];
+        if (!any_dyn_) phase_ = 0;
+    }
+
+    // Shelves, bells and notches: the gain is scaled by the smoothed on/off,
+    // so switching a band is a gain ramp to 0 dB, not a step.
+    void retune_gain_band(int b, std::uint32_t m, bool jump) noexcept {
+        const GainBand& id = kGainBandParams[b];
+        const int g = kFirstGainBand + b;
+        const auto step = [&](std::uint32_t i) { return jump ? smoother(i).current() : smoother(i).advance(m); };
+        const bool moving = smoother(id.on).moving() || smoother(id.freq).moving() || smoother(id.gain).moving() ||
+                            smoother(id.q).moving();
+        const double on = step(id.on);
+        const double fr = step(id.freq);
+        const double gd = step(id.gain);
+        const double q = step(id.q);
+        const bool range_moving = smoother(band_ext(b, kBandRange)).moving();
+        range_[b] = step(band_ext(b, kBandRange));
+        threshold_[b] = step(band_ext(b, kBandThreshold));
+        if (smoother(band_ext(b, kBandAttack)).moving() || smoother(band_ext(b, kBandRelease)).moving()) {
+            step(band_ext(b, kBandAttack));
+            step(band_ext(b, kBandRelease));
+            update_times(b);
+        }
+
+        // A notch has no gain to move.
+        const bool dyn = type_[b] != kTypeNotch && (range_[b] != 0.0 || range_moving) &&
+                         (on > 0.0 || smoother(id.on).moving());
+        if (dyn && !dyn_[b]) det_[b].reset();
+        if (!dyn && delta_[b] != 0.0) {
+            delta_[b] = 0.0;
+            dirty_[g] = true;
+        }
+        dyn_[b] = dyn;
+
+        const std::uint32_t ramp = jump ? 0 : m * factor_;
+        const bool listened = step_listen(g, m, jump);
+        retune_region(g, dyn || listened, region_of(type_[b]), fr, q, moving || dirty_[g], ramp);
+
+        if (!(dirty_[g] || moving || delta_moved_[b])) return;
+        // The detector speaks once a control period, at its start: its step is
+        // spread over the whole of it, however the host cuts the blocks.
+        const bool only_delta = !dirty_[g] && !moving && !jump;
+        const std::uint32_t span = only_delta ? (kControl - phase_) * factor_ : ramp;
+        delta_moved_[b] = false;
+        dirty_[g] = smoother(id.on).moving() || smoother(id.freq).moving() || smoother(id.gain).moving() ||
+                    smoother(id.q).moving();
+        const double eff = (dyn ? gd + delta_[b] : gd) * on;
+        const bool notch = type_[b] == kTypeNotch;
+        const int stage = 6 + g;  // 8, 9, 10..13
+        const bool was_active = active_[stage];
+        active_[stage] = (notch ? on : eff) != 0.0 || dirty_[g] || dyn;
+        if (!active_[stage]) {
+            ramp_[stage].set(dsp::SvfCoeffs{});
+            return;
+        }
+        if (!was_active) {
+            // A band that was skipped resumes from rest, at 0 dB.
+            for (auto& ch : st_) ch[stage].reset();
+            ramp_[stage].set(dsp::to_svf(dsp::BiquadCoeffs{}));
+        }
+        auto c = dsp::to_svf(dsp::design_matched(band_spec(type_[b], fr, q, eff), irate_));
+        if (notch) {
+            // The SVF's output is linear in m0..m2, so this is the crossfade
+            // between the input and the notch.
+            c.m0 = 1.0 + on * (c.m0 - 1.0);
+            c.m1 *= on;
+            c.m2 *= on;
+        }
+        if (span == 0) ramp_[stage].set(c);
+        else ramp_[stage].ramp_to(c, span);
+    }
+
+    // Runs one band on the signal it is placed on. Mid and side are half the
+    // sum and half the difference, so the other one passes unchanged; the
+    // band's state is then its first channel's.
+    template <class Band>
+    void on_placement(int g, double* v, std::uint32_t chs, Band&& band) noexcept {
+        if (place_[g] == kPlaceStereo || chs != kMaxCh) {
+            for (std::uint32_t c = 0; c < chs; ++c) v[c] = band(c, v[c]);
+            return;
+        }
+        double mid = 0.5 * (v[0] + v[1]);
+        double side = 0.5 * (v[0] - v[1]);
+        if (place_[g] == kPlaceMid) mid = band(0u, mid);
+        else side = band(0u, side);
+        v[0] = mid + side;
+        v[1] = mid - side;
+    }
+
+    // The regions somebody hears, from the EQ's input `x`: the detectors get
+    // their envelopes, `heard` the listened ones. Returns how much of the
+    // output Listen replaces, 0 to 1.
+    double hear_regions(const double* x, double* heard, std::uint32_t chs, double t) noexcept {
+        double most = 0.0;
+        for (int g = 0; g < kGroups; ++g) {
+            if (!region_on_[g]) continue;
+            region_[g].advance();
+            double part[kMaxCh] = {x[0], chs == kMaxCh ? x[1] : 0.0};
+            double env2 = 0.0;
+            // Only the placed part: the rest of the signal is not the band's.
+            if (place_[g] != kPlaceStereo) {
+                const double sign = place_[g] == kPlaceMid ? 1.0 : -1.0;
+                const auto s = region_[g].tick(0, 0.5 * (part[0] + sign * part[1]));
+                part[0] = s.out;
+                part[1] = sign * s.out;
+                env2 = s.env2;
             } else {
-                on_i = bell(g - 4, 0); f_i = bell(g - 4, 1); g_i = bell(g - 4, 2); q_i = bell(g - 4, 3);
-                shape = dsp::Shape::Peak;
+                for (std::uint32_t c = 0; c < chs; ++c) {
+                    const auto s = region_[g].tick(static_cast<int>(c), part[c]);
+                    part[c] = s.out;
+                    env2 = s.env2 > env2 ? s.env2 : env2;
+                }
             }
-            const bool moving = smoother(on_i).moving() || smoother(f_i).moving() ||
-                                smoother(g_i).moving() || smoother(q_i).moving();
-            const double on = jump ? smoother(on_i).current() : smoother(on_i).advance(m);
-            const double fr = jump ? smoother(f_i).current() : smoother(f_i).advance(m);
-            const double gd = jump ? smoother(g_i).current() : smoother(g_i).advance(m);
-            const double q = jump ? smoother(q_i).current() : smoother(q_i).advance(m);
-            if (!(dirty_[g] || moving)) continue;
-            dirty_[g] = smoother(on_i).moving() || smoother(f_i).moving() ||
-                        smoother(g_i).moving() || smoother(q_i).moving();
-            const double eff = gd * on;
-            const int stage = 6 + g;  // 8, 9, 10..13
-            const bool was_active = active_[stage];
-            active_[stage] = eff != 0.0 || dirty_[g];
-            if (!active_[stage]) {
-                ramp_[stage].set(dsp::SvfCoeffs{});
-                continue;
-            }
-            if (!was_active) {
-                // A band that was skipped resumes from rest, at 0 dB.
-                for (auto& ch : st_) ch[stage].reset();
-                ramp_[stage].set(dsp::to_svf(dsp::BiquadCoeffs{}));
-            }
-            const auto c = dsp::to_svf(dsp::design_matched({shape, fr, q, eff}, irate_));
-            if (ramp == 0) ramp_[stage].set(c);
-            else ramp_[stage].ramp_to(c, ramp);
+            if (g >= kFirstGainBand && dyn_[g - kFirstGainBand]) det_[g - kFirstGainBand].hear(env2);
+            const double w = listen_from_[g] + (listen_to_[g] - listen_from_[g]) * t;
+            for (std::uint32_t c = 0; c < chs; ++c) heard[c] += w * part[c];
+            most = w > most ? w : most;
+        }
+        return most;
+    }
+
+    // The end of a control period: where every dynamic band goes next.
+    void update_dynamics(std::uint32_t m) noexcept {
+        if (!any_dyn_) return;
+        phase_ += m;
+        if (phase_ < kControl) return;
+        phase_ = 0;
+        for (int b = 0; b < kGainBands; ++b) {
+            if (!dyn_[b]) continue;
+            const double d = det_[b].update(threshold_[b], range_[b]);
+            if (std::fabs(d - delta_[b]) < kDynStepDb) continue;
+            delta_[b] = d;
+            delta_moved_[b] = true;
         }
     }
 
-    void render_block(const float* const* in, float* const* out, std::uint32_t pos,
-                      std::uint32_t m) noexcept {
-        retune(m, false);
-        const std::uint32_t n = m * factor_;
-        const std::uint32_t chs = channels();
-        for (std::uint32_t c = 0; c < chs; ++c) {
-            if (factor_ == 1) {
-                double* w = &work_[static_cast<std::size_t>(c) * max_frames()];
-                for (std::uint32_t i = 0; i < m; ++i) w[i] = in[c][pos + i];
-                bufs_[c] = w;
-            } else {
-                bufs_[c] = os_.up(c, in[c] + pos, m);
-            }
-        }
-        // Which stages run this block: the filters while switched on or
-        // fading, the bands while not at 0 dB.
-        bool run_f[2];
+    // Which of the two filters run this block: while switched on or fading.
+    void arm_filters(bool* run_f) noexcept {
         for (int g = 0; g < 2; ++g) {
             run_f[g] = w_from_[g] > 0.0 || w_to_[g] > 0.0;
             if (!run_f[g] && !was_running_[g]) continue;
@@ -302,32 +361,52 @@ private:
             }
             was_running_[g] = run_f[g];
         }
+    }
+
+    // n samples of bufs_ at the internal rate through every band, in place.
+    void run_bands(std::uint32_t n, std::uint32_t chs) noexcept {
+        bool run_f[2];
+        arm_filters(run_f);
         const double inv_n = 1.0 / n;
         const dsp::SvfState::Derived* d[kStages];
         for (std::uint32_t i = 0; i < n; ++i) {
             for (int s = 0; s < kStages; ++s) d[s] = &ramp_[s].next();
             const double t = (i + 1) * inv_n;
-            const double wh = w_from_[0] + (w_to_[0] - w_from_[0]) * t;
-            const double wl = w_from_[1] + (w_to_[1] - w_from_[1]) * t;
-            for (std::uint32_t c = 0; c < chs; ++c) {
-                auto& st = st_[c];
-                double v = bufs_[c][i];
-                if (run_f[0]) {
-                    double y = v;
-                    for (int k = 0; k < n_secs_[0]; ++k) y = st[k].tick(*d[k], y);
-                    v += wh * (y - v);
-                }
-                if (run_f[1]) {
-                    double y = v;
-                    for (int k = 0; k < n_secs_[1]; ++k) y = st[4 + k].tick(*d[4 + k], y);
-                    v += wl * (y - v);
-                }
-                for (int s = 8; s < kStages; ++s) {
-                    if (active_[s]) v = st[s].tick(*d[s], v);
-                }
-                bufs_[c][i] = v;
+            double v[kMaxCh] = {bufs_[0][i], chs == kMaxCh ? bufs_[1][i] : 0.0};
+            double heard[kMaxCh] = {0.0, 0.0};
+            const double solo = any_region_ ? hear_regions(v, heard, chs, t) : 0.0;
+            for (int g = 0; g < 2; ++g) {
+                if (!run_f[g]) continue;
+                const double w = w_from_[g] + (w_to_[g] - w_from_[g]) * t;
+                on_placement(g, v, chs, [&](std::uint32_t c, double x) noexcept {
+                    double y = x;
+                    for (int k = 0; k < n_secs_[g]; ++k) y = st_[c][4 * g + k].tick(*d[4 * g + k], y);
+                    return x + w * (y - x);
+                });
+            }
+            for (int s = 8; s < kStages; ++s) {
+                if (!active_[s]) continue;
+                on_placement(s - 6, v, chs, [&](std::uint32_t c, double x) noexcept { return st_[c][s].tick(*d[s], x); });
+            }
+            for (std::uint32_t c = 0; c < chs; ++c) bufs_[c][i] = solo > 0.0 ? v[c] * (1.0 - solo) + heard[c] : v[c];
+        }
+    }
+
+    void render_block(const float* const* in, float* const* out, std::uint32_t pos,
+                      std::uint32_t m) noexcept {
+        retune(m, false);
+        const std::uint32_t chs = channels();
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            if (factor_ == 1) {
+                double* w = &work_[static_cast<std::size_t>(c) * max_frames()];
+                for (std::uint32_t i = 0; i < m; ++i) w[i] = in[c][pos + i];
+                bufs_[c] = w;
+            } else {
+                bufs_[c] = os_.up(c, in[c] + pos, m);
             }
         }
+        run_bands(m * factor_, chs);
+        update_dynamics(m);
         ParamSmoother& og = smoother(kOutput);
         for (std::uint32_t c = 0; c < chs; ++c) {
             if (factor_ == 1) {
@@ -352,6 +431,20 @@ private:
     int n_secs_[2] = {1, 1};
     double w_from_[2] = {0.0, 0.0}, w_to_[2] = {0.0, 0.0};
     bool was_running_[2] = {false, false};
+    // Placement, type, dynamics and Listen (ADR-0396).
+    int place_[kGroups] = {};
+    int type_[kGainBands] = {};
+    double range_[kGainBands] = {}, threshold_[kGainBands] = {};
+    double delta_[kGainBands] = {};  // dB the detector adds to the band's gain
+    bool delta_moved_[kGainBands] = {};
+    bool dyn_[kGainBands] = {};
+    bool published_[kGainBands] = {};
+    BandDetector det_[kGainBands];
+    RegionFilter region_[kGroups];
+    bool region_on_[kGroups] = {};
+    double listen_from_[kGroups] = {}, listen_to_[kGroups] = {};
+    bool any_dyn_ = false, any_region_ = false;
+    std::uint32_t phase_ = 0;  // base samples into the detectors' control period
     std::vector<std::array<dsp::SvfState, kStages>> st_;
     std::vector<double> work_;
     std::vector<double*> bufs_;
@@ -359,7 +452,6 @@ private:
 
 }  // namespace
 
-const Descriptor& eq_descriptor() { return kDesc; }
 std::unique_ptr<Processor> make_eq() { return std::make_unique<Eq>(); }
 
 }  // namespace sonora::native

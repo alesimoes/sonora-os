@@ -16,6 +16,12 @@
 //   no single second-order section can hold 0.1 dB for a wide bell above a
 //   few kHz at 44.1 or 48 kHz (common/dsp/tests/test_filters.cpp); the
 //   deviation is reported, not hidden.
+//
+// Every band can work on the whole stereo signal, on the mid or on the side
+// (placement); the shelves and bells can change shape (type) and follow the
+// level of their own region (dynamic: threshold, range, attack, release); and
+// any band can be listened to alone (ADR-0396). At the defaults all of that is
+// off and the output is the one the EQ had before it existed.
 #pragma once
 
 #include <memory>
@@ -50,9 +56,34 @@ enum : std::uint32_t {
     kHighShelfGain,
     kHighShelfQ,
     kBell1On,  // then freq, gain, q; bells 2-4 follow at +4 each
-    kParamCount = kBell1On + 16,
+    // ADR-0396, appended: seven more for each of the six bands with a gain,
+    // then the placement and the listen of the two filters.
+    kBandExt = kBell1On + 16,
+    kHpfPlace = kBandExt + 6 * 7,
+    kHpfListen,
+    kLpfPlace,
+    kLpfListen,
+    kParamCount,
 };
 constexpr std::uint32_t bell(int b, int field) { return kBell1On + 4 * b + field; }
+// The bands with a gain, in this order everywhere: low shelf, high shelf,
+// bells 1 to 4.
+constexpr int kGainBands = 6;
+enum BandField : std::uint32_t {
+    kBandType = 0,
+    kBandPlace,
+    kBandRange,
+    kBandThreshold,
+    kBandAttack,
+    kBandRelease,
+    kBandListen,
+};
+constexpr std::uint32_t band_ext(int gain_band, BandField field) {
+    return kBandExt + 7 * static_cast<std::uint32_t>(gain_band) + field;
+}
+// The steps of the type and placement choices.
+enum BandType : int { kTypeBell = 0, kTypeLowShelf, kTypeHighShelf, kTypeNotch };
+enum Placement : int { kPlaceStereo = 0, kPlaceMid, kPlaceSide };
 // Slope choices, in dB/oct.
 constexpr int kSlopes[] = {6, 12, 18, 24, 36, 48};
 }  // namespace eq

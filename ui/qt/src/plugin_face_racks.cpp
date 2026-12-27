@@ -30,6 +30,57 @@ FaceControl amp_voice(FaceControl c) { return only_among(std::move(c), "voice", 
 // A control of AS Cab's computed cabinets, which a loaded response does not have.
 FaceControl cab_ours(FaceControl c) { return only_among(std::move(c), "cabinet", {1, 2, 3, 4, 5, 6}); }
 
+// The equalizer's second unit (ADR-0396): what a band does besides its curve.
+std::vector<FaceBandTab> eq_tabs() {
+    return {{kEqHpf, "HP", "High-pass", ""},
+            {kEqLow, "LS", "Low shelf", "low_shelf_dyn"},
+            {kEqBell1, "B1", "Bell 1", "bell1_dyn"},
+            {kEqBell1 + 1, "B2", "Bell 2", "bell2_dyn"},
+            {kEqBell1 + 2, "B3", "Bell 3", "bell3_dyn"},
+            {kEqBell1 + 3, "B4", "Bell 4", "bell4_dyn"},
+            {kEqHigh, "HS", "High shelf", "high_shelf_dyn"},
+            {kEqLpf, "LP", "Low-pass", ""}};
+}
+
+FaceControl eq_place(int band, const char* key) {
+    return banded(band, under(1, select(key, "PLACE", {"ST", "MID", "SIDE"})));
+}
+FaceControl eq_listen(int band, const char* key) { return banded(band, under(6, toggle(key, "LISTEN"))); }
+
+struct EqBandKeys {
+    int band;
+    const char *type, *place, *range, *threshold, *attack, *release, *listen;
+};
+
+std::vector<FaceControl> eq_detail() {
+    // Whole keys, not a prefix and a suffix: FaceControl keeps the pointer.
+    static const EqBandKeys bands[] = {
+        {kEqLow, "low_shelf_type", "low_shelf_place", "low_shelf_range", "low_shelf_threshold", "low_shelf_attack",
+         "low_shelf_release", "low_shelf_listen"},
+        {kEqHigh, "high_shelf_type", "high_shelf_place", "high_shelf_range", "high_shelf_threshold",
+         "high_shelf_attack", "high_shelf_release", "high_shelf_listen"},
+        {kEqBell1, "bell1_type", "bell1_place", "bell1_range", "bell1_threshold", "bell1_attack", "bell1_release",
+         "bell1_listen"},
+        {kEqBell1 + 1, "bell2_type", "bell2_place", "bell2_range", "bell2_threshold", "bell2_attack", "bell2_release",
+         "bell2_listen"},
+        {kEqBell1 + 2, "bell3_type", "bell3_place", "bell3_range", "bell3_threshold", "bell3_attack", "bell3_release",
+         "bell3_listen"},
+        {kEqBell1 + 3, "bell4_type", "bell4_place", "bell4_range", "bell4_threshold", "bell4_attack", "bell4_release",
+         "bell4_listen"}};
+    std::vector<FaceControl> all = {eq_place(kEqHpf, "hpf_place"), eq_listen(kEqHpf, "hpf_listen"),
+                                    eq_place(kEqLpf, "lpf_place"), eq_listen(kEqLpf, "lpf_listen")};
+    for (const EqBandKeys& b : bands) {
+        all.push_back(banded(b.band, under(0, select(b.type, "TYPE", {"BELL", "LOW", "HIGH", "NOTCH"}))));
+        all.push_back(eq_place(b.band, b.place));
+        all.push_back(banded(b.band, under(2, small(b.range, "RANGE"))));
+        all.push_back(banded(b.band, under(3, small(b.threshold, "THRESHOLD"))));
+        all.push_back(banded(b.band, under(4, small(b.attack, "ATTACK"))));
+        all.push_back(banded(b.band, under(5, small(b.release, "RELEASE"))));
+        all.push_back(eq_listen(b.band, b.listen));
+    }
+    return all;
+}
+
 std::vector<FaceRack> core_racks() {
     return {
         // A bus compressor: charcoal panel, a meter, a row of stepped-looking knobs.
@@ -64,7 +115,8 @@ std::vector<FaceRack> core_racks() {
           banded(kEqHpf, toggle("hpf_on", "IN", 3)), banded(kEqLow, toggle("low_shelf_on", "IN", 3)),
           banded(kEqBell1, toggle("bell1_on", "IN", 3)), banded(kEqBell1 + 1, toggle("bell2_on", "IN", 3)),
           banded(kEqBell1 + 2, toggle("bell3_on", "IN", 3)), banded(kEqBell1 + 3, toggle("bell4_on", "IN", 3)),
-          banded(kEqHigh, toggle("high_shelf_on", "IN", 3)), banded(kEqLpf, toggle("lpf_on", "IN", 3))}},
+          banded(kEqHigh, toggle("high_shelf_on", "IN", 3)), banded(kEqLpf, toggle("lpf_on", "IN", 3))},
+         "", "", "", {}, "", eq_tabs(), eq_detail()},
         // A plate: a pale cream panel, big decay, the colour of the tail below.
         {"reverb", "AS Reverb", "AS Reverb", "STUDIO REVERB", 0xffd9d3c2, 0xffc7c0ad, 0xff2a2c2e, "grain", 4,
          "fluted", false,

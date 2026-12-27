@@ -1,6 +1,7 @@
 # Hash of every contract file (ADR-0007 §6). Regenerate with
 # tools/contracts-lock.sh --update; see the header of that script.
 e136f97020af5ed320f3e680891c7c1c1393086c4a0540cad29444d70088ff69  common/model/include/sonora/model/arrangement.h
+a5b1d620649577ddd9e3b8f589b6e5c7c929b1543ea975b7317eb943aa7b3c7d  common/model/include/sonora/model/audition_params.h
 0aa27e8ae1a2f1e5736a62065a8e8384c140c0736e41e3f1953b1b4e3a3ff613  common/model/include/sonora/model/automation_dip.h
 8f2310f87d2ca7d445b18b3f1477395e86af0bc2a21181d506cbd17ad028ed36  common/model/include/sonora/model/automation_migrate_36.h
 8b0ce84ec361a739a5ab4ba411e679df0e4a533661a54f1d9ac6a5950c0d368e  common/model/include/sonora/model/click_bus.h

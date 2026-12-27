@@ -294,6 +294,21 @@ void eq_curve() {
     }
 }
 
+// A dynamic band publishes how far it has moved from its set gain; a band that
+// never was dynamic declares nothing to a reader.
+void eq_dynamic_meter() {
+    Rig r(make_eq());
+    r.set(eq::band_ext(3, eq::kBandRange), -9.0f);  // bell 2, at 1 kHz
+    plugin::TelemetrySnapshot s;
+    r.run(400, -6.0);
+    CHECK(r.read(s));
+    CHECK((s.meter_mask & 0xFCu) == (1u << 5));  // slot 2 + gain band 3
+    CHECK(std::fabs(s.meters[5] + 9.0f) < 0.2f);
+    r.set(eq::band_ext(3, eq::kBandRange), 0.0f);
+    r.run(4, -6.0);
+    CHECK(r.read(s) && s.meters[5] == 0.0f);
+}
+
 // The EQs feed the spectrum rings only while an editor asks, and a ring
 // holds what went in and what came out.
 void spectrum_tap(std::unique_ptr<Processor> proc, const char* who) {
@@ -454,6 +469,7 @@ int main() {
     dynamics();
     more_dynamics();
     eq_curve();
+    eq_dynamic_meter();
     spectrum_tap(make_eq(), "eq");
     spectrum_tap(make_passiveeq(), "passiveeq");
     single_writer();
