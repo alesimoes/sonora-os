@@ -324,7 +324,7 @@ namespace sonora::plugin {
 inline constexpr uint32_t kChannelMagic = 0x48504E53u;  // "SNPH", little-endian
 inline constexpr uint32_t kLayoutVersion = 2;
 inline constexpr uint32_t kClockMagic = 0x43504E53u;    // "SNPC"
-inline constexpr uint32_t kClockLayoutVersion = 1;
+inline constexpr uint32_t kClockLayoutVersion = 2;
 
 inline constexpr uint32_t kMaxInstances = 16;        // per host process (ADR-0012 §2: 10 used)
 inline constexpr uint32_t kParamRingCapacity = 256;  // power of two
@@ -493,7 +493,11 @@ struct ClockHeader {
 
     // --- the audio thread.
     alignas(kCacheLine) std::atomic<uint32_t> tick;  // +1 per callback that submitted
-    uint32_t reserved0;
+    // --- the control thread. Non-zero while a real-time bounce prints what the
+    // live hosts make (clock layout 2, ADR-0389 section 6): a Sonora native
+    // plug-in then plays no audition. Set before the transport rolls; read once
+    // a block.
+    std::atomic<uint32_t> printing;
     // CLOCK_MONOTONIC at the start of the server's latest period, as the
     // backend stamped it (contracts/backend AudioBlock::callback_ns; JACK's
     // cycle time), written before any submit in that callback. The callback
@@ -824,6 +828,11 @@ inline bool parse_version_line(const char* line, uint32_t& layout, uint32_t& clo
     }
     if (*p == '\n') ++p;
     return *p == '\0' && have_layout && have_clock;
+}
+
+// Control thread, around a real-time bounce.
+inline void publish_printing(ClockHeader& c, bool on) noexcept {
+    c.printing.store(on ? 1u : 0u, std::memory_order_release);
 }
 
 // Audio thread, at the start of each callback, with the period's stamp.

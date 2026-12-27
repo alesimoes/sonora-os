@@ -38,6 +38,7 @@
 #include "sonora/native/format/bridge.h"
 #include "sonora/native/format/entry.h"
 #include "sonora/native/format/response_publisher.h"
+#include "sonora/plugin/printing_hook.h"
 #include "sonora/plugin/response_hook.h"
 #include "sonora/native/telemetry.h"
 
@@ -120,6 +121,16 @@ void register_response_hook(sonora::native::format::ResponsePublisher& publisher
     if (reg != nullptr) reg(&publisher, &sonora::native::format::ResponsePublisher::hook);
 #else
     (void)publisher;
+#endif
+}
+
+// Whether this block is being written to a file (contracts/plugin
+// printing_hook.h). Control thread; null in any other host.
+sonora::plugin::PrintingFn host_printing() {
+#if defined(__linux__)
+    return reinterpret_cast<sonora::plugin::PrintingFn>(dlsym(RTLD_DEFAULT, sonora::plugin::kPrintingSymbol));
+#else
+    return nullptr;
 #endif
 }
 
@@ -298,6 +309,7 @@ protected:
 
     void run(const float** inputs, float** outputs, uint32_t frames) override {
         sonora::native::Transport transport;
+        transport.offline = printing_ != nullptr && printing_() != 0;
 #if DISTRHO_PLUGIN_WANT_TIMEPOS
         const TimePosition& pos = getTimePosition();
         if (pos.bbt.valid && pos.bbt.beatsPerMinute > 0.0) {
@@ -321,6 +333,7 @@ private:
         if (telemetry_block_ != nullptr) sonora::native::Telemetry::bind_pending(telemetry_block_);
     }
 
+    const sonora::plugin::PrintingFn printing_ = host_printing();
     void* telemetry_block_ = nullptr;
     sonora::native::format::Bridge bridge_;
     // After bridge_, which it reads.

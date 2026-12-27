@@ -397,6 +397,9 @@ public:
     // the clock's included; reported, not fatal.
     uint64_t region_lock_failures() const { return lock_failures_; }
     bool clock_locked() const { return ok_ && !clock_unlocked_; }
+    // Control thread: a real-time bounce is about to record the live hosts, or
+    // has ended (protocol.h, ClockHeader::printing).
+    void set_printing(bool on);
 
     // A host for `spec`, spawned and NOT waited for: its region created,
     // seeded and locked, EngineHello and Load queued on its socket, the

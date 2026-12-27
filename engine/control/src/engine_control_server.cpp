@@ -431,6 +431,8 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                           if (o.each) return start_each_bounce(now, o, plan, why);
                           if (!bounce_check(render, o, why, inserts.get())) return false;
                           bounce_said_ = 0;
+                          // Before the roll; a refused start is undone by the next turn.
+                          if (hosting_) hosting_->set_printing(o.mode == api::BounceMode::RealTime);
                           if (!bounce_job_.start(session_, *playback_, render, *session_.folder(),
                                                  o, why, inserts)) {
                               return false;

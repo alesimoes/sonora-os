@@ -49,6 +49,10 @@ bool PluginHosting::reconfigure_waiting(const Chain& c, const model::Snapshot& d
     return c.reconfiguring || c.gate.waiting(prepared_values(c.prepared), wanted_values(c.prepared, doc));
 }
 
+void PluginHosting::set_printing(bool on) {
+    if (supervisor_) supervisor_->set_printing(on);
+}
+
 bool PluginHosting::reconfiguring() const {
     return std::any_of(chains_.begin(), chains_.end(),
                        [&](const auto& c) { return reconfigure_waiting(*c.second, shown_); });

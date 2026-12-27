@@ -804,6 +804,11 @@ HostSupervisor::HostSupervisor(const SupervisorConfig& config, PluginClient& cli
     ok_ = true;
 }
 
+void HostSupervisor::set_printing(bool on) {
+    if (!ok_ || !clock_region_) return;
+    plugin::publish_printing(*static_cast<plugin::ClockHeader*>(clock_region_->writable_data()), on);
+}
+
 HostSupervisor::~HostSupervisor() {
     // Teardown, so a bounded wait is allowed here: one grace for every host
     // adopted (stopped() signals the kill past it), then their regions go
