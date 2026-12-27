@@ -40,10 +40,12 @@ channel adjustable; and for a gain line on the selected part of a clip.
    its new row's old filters until the next mix edit.
 5. **Printed audio.** A frozen track's file was rendered through the strip
    top, so the engine plays it with a neutral word and the strip's controls
-   are refused until it is unfrozen. Commit and Process Selection would print
-   the strip top into a track that goes on applying it, twice in all; they
-   are refused, saying so, while any of it is in. Clearing the strip top as
-   part of Commit is left for a follow-up.
+   are refused until it is unfrozen. Commit sets trim, phase and filters to
+   neutral in its own compound, since they are in the print; Undo brings the
+   playlist and inserts back but, as for every mix value (ADR-0009 section
+   3), not these. Process Selection prints a part of a track whose rest still
+   needs them, so it is refused, saying so, while any of them is in. The
+   bounce renders the strip once, frozen or not.
 6. **Clip gain line.** `view.clip_gain_line` (Edit > Clip, on by default, not
    saved) shows the line and its value on every clip; off, only a clip whose
    gain was changed shows it. With the Smart Tool or the Grabber the line is

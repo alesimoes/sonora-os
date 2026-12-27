@@ -232,6 +232,8 @@ void EngineControlServer::follow_render() {
         return;
     }
     document_changed_by_engine(updates);
+    // The strip's trim, phase and filters went to neutral with the print.
+    if (request.kind == model::RenderKind::Commit) apply_mix();
     announce_render(api::RenderState::Done, 1000, track, result.label);
 }
 

@@ -107,6 +107,38 @@ bool make(Fixture& f, RenderKind kind, Frames sel_start, Frames sel_end, Frames 
     return true;
 }
 
+// The trim, phase and filters are in every print and act on it once
+// (ADR-0387 section 5): a freeze keeps them, as its playback goes past them;
+// a commit sets them to neutral; a process, which prints a part, is refused.
+int test_the_strip_top_acts_once() {
+    Fixture f;
+    if (build(f) != 0) return 1;
+    const auto strip = [&f]() { return *f.h.current().mix.find(f.vox.track); };
+    TrackMix mix = strip();
+    mix.gain_db = -6.0f;
+    mix.input_stage = InputStage{6.0f, true};
+    mix.filters.hp.enabled = true;
+    CHECK_APPLY(f.h, SetMix{mix});
+    Compound c;
+    std::string why;
+    CHECK(!make(f, RenderKind::Process, 1000, 5000, 5000, c, why));
+    CHECK(mentions(why, "twice"));
+
+    CHECK(make(f, RenderKind::Freeze, 0, 0, 98000, c, why));
+    CHECK_APPLY(f.h, c);
+    CHECK(frozen_playlist(vox(f)) != nullptr && strip() == mix);
+    CHECK(f.h.undo());
+
+    const std::size_t depth = f.h.undo_depth();
+    CHECK(make(f, RenderKind::Commit, 0, 0, 98000, c, why));
+    CHECK_APPLY(f.h, c);
+    CHECK(f.h.undo_depth() == depth + 1);
+    CHECK(strip().input_stage.is_default() && strip().filters.is_default());
+    CHECK(strip().gain_db == -6.0f);   // the fader is not in the print
+    CHECK(make(f, RenderKind::Process, 1000, 5000, 5000, c, why) || !mentions(why, "twice"));
+    return 0;
+}
+
 int test_freeze_plays_the_render_and_undoes_in_one_step() {
     Fixture f;
     if (build(f) != 0) return 1;
@@ -381,6 +413,7 @@ int main() {
         failed += f();
     };
     t(test_freeze_plays_the_render_and_undoes_in_one_step);
+    t(test_the_strip_top_acts_once);
     t(test_unfreeze_returns_the_track);
     t(test_commit_keeps_no_record);
     t(test_process_replaces_the_selection_on_a_copy);

@@ -51,7 +51,8 @@ was.
 - `track.trim`, `track.polarity.toggle`, `track.hpf.set` and `track.lpf.set`
   do the same from a key, or for the mix agent.
 - A frozen track already has these printed in its audio: unfreeze it to
-  change them. **Commit** and **Process Selection** are refused while any of
-  them is in, because they would be applied twice; set them to neutral first.
+  change them. **Commit** prints them too and sets them to neutral; undoing a
+  Commit does not bring their values back. **Process Selection** is refused
+  while any of them is in, because that part would play through them twice.
 - MIDI and instrument tracks, aux buses and the Master have no strip
   filters yet. A session from an older version opens with every filter out.
