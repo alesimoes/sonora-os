@@ -1,0 +1,16 @@
+{
+  "processor": "org.sonora.stepped_eq",
+  "class": "A",
+  "note": "ADR-0408, first bars, set before the first run of the code: NOTHING HERE IS MEASURED ON IT YET, the CPU bars and golden files included. Response: the processor's gain at a tone against the product of its sections' analog prototypes (common/dsp analog_response), tones to a quarter of the rate; the sections are matched designs (Vicanek 2016). The law: what a bell keeps of its own gain an octave above the centre falls as the gain rises. Linear, so no aliasing bar applies. Latency is zero.",
+  "response": {"magnitude_db": 0.5},
+  "flat_db": 0.02,
+  "law": {"skirt_narrowing": 0.15, "cut_mirror_db": 0.3, "manual_q_skirt_db": 3.0},
+  "shape": {"shelf_floor_db": 7.0, "peak_floor_db": 2.0},
+  "switch_click_dbfs": -60.0,
+  "linear_thdn_db": -110.0,
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["low_gain", "lowmid_gain", "highmid_gain", "high_gain", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {"p999_us": 20.0, "max_us": 50.0}
+}

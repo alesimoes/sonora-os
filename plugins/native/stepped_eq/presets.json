@@ -1,0 +1,20 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "stepped_eq",
+  "presets": [
+    {"name": "Kick Weight and Beater", "group": "Kick",
+     "params": {"low_freq": 2, "low_gain": 4, "low_shape": 1, "lowmid_freq": 3, "lowmid_gain": -6, "highmid_freq": 3, "highmid_gain": 4}},
+    {"name": "Snare Crack", "group": "Snare",
+     "params": {"lowmid_freq": 2, "lowmid_gain": 3, "highmid_freq": 4, "highmid_gain": 4, "high_freq": 3, "high_gain": 2}},
+    {"name": "Toms Body", "group": "Toms",
+     "params": {"low_freq": 3, "low_gain": 3, "low_shape": 1, "lowmid_freq": 4, "lowmid_gain": -4, "highmid_freq": 4, "highmid_gain": 3}},
+    {"name": "Overhead Air", "group": "Overheads",
+     "params": {"lowmid_freq": 3, "lowmid_gain": -2, "high_freq": 4, "high_gain": 3}},
+    {"name": "Bass Definition", "group": "Bass",
+     "params": {"low_freq": 2, "low_gain": 2, "lowmid_freq": 3, "lowmid_gain": -3, "highmid_freq": 0, "highmid_gain": 4}},
+    {"name": "Guitar Bite", "group": "Guitar",
+     "params": {"low_freq": 3, "low_gain": -3, "highmid_freq": 2, "highmid_gain": 3}},
+    {"name": "Vocal Presence", "group": "Vocals",
+     "params": {"low_freq": 3, "low_gain": -2, "lowmid_freq": 3, "lowmid_gain": -2, "highmid_freq": 4, "highmid_gain": 2, "high_freq": 3, "high_gain": 2}}
+  ]
+}

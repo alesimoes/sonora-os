@@ -39,6 +39,7 @@
 #include "sonora/native/mixbus.h"
 #include "sonora/native/opto.h"
 #include "sonora/native/passiveeq.h"
+#include "sonora/native/stepped_eq.h"
 #include "sonora/native/varimu.h"
 
 using namespace sonora;
@@ -120,6 +121,13 @@ void frequency_cases() {
                     {"bell2_type", 2}, {"bell2_gain", -5}, {"bell2_freq", 4000}, {"low_shelf_type", 0},
                     {"low_shelf_gain", 7}, {"low_shelf_freq", 100}, {"high_shelf_type", 3}, {"high_shelf_freq", 13000}},
                    48000.0);
+    frequency_case("stepped_eq 48k", make_stepped_eq,
+                   {{"low_gain", 8}, {"lowmid_gain", -6}, {"highmid_gain", 12}, {"high_gain", 5}, {"output", -2}},
+                   48000.0);
+    frequency_case("stepped_eq peaks 96k", make_stepped_eq,
+                   {{"low_shape", 1}, {"low_gain", 9}, {"low_q", 4}, {"high_shape", 1}, {"high_gain", -9},
+                    {"high_q", 1}, {"high_freq", 4}},
+                   96000.0);
     frequency_case("passiveeq", make_passiveeq,
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},
@@ -298,6 +306,7 @@ void nodes_name_real_parameters() {
         Make factory;
     };
     const Entry all[] = {{"eq", make_eq},           {"passiveeq", make_passiveeq}, {"compressor", make_compressor},
+                         {"stepped_eq", make_stepped_eq},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
                          {"limiter", make_limiter}};
