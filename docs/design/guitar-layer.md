@@ -25,7 +25,7 @@ grey, cream legends, one amber accent for the fizz line.
 |                                                    |  Fizz tol. (slider)|
 |                                                    |  Reference [Pick]  |
 +-------------------------------------------------------------------------+
-| [Analyze] [Audition] [Render] [Undo]   status line                       |
+| [Analyze] [Render] [Undo]   status line                                  |
 | held notice (dismiss)                                                   |
 +-------------------------------------------------------------------------+
 ```
@@ -101,8 +101,9 @@ Planned: render the visible range offline (the same synth as Render, no file
 kept) and play it through the shell's preview player, "Layer" alone or
 "Under" the guitar, bound to Space. The shell has no preview player wired for
 analysis windows yet (Vocal Glue's Preview is off for the same reason), so
-the Audition button is shown disabled with a tip saying so; never a live
-voice on the audio thread.
+the window has no Audition button until there is one (a button that can
+never be pressed is not shown); never a live voice on the audio thread. The
+Audition column of section 4 applies from then.
 
 ## 7. Words
 

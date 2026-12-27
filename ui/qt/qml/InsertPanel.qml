@@ -56,6 +56,9 @@ Item {
     readonly property bool overlayOpen: externalOverlay || stacked.open
     // The width the handle returns to on a double-click (kPanelDefaultWidth).
     readonly property int defaultWidth: 456
+    // The width dragged to while a faceplate shows; 0: as wide as there is. Kept
+    // apart from the plain panel's, which stops short of a faceplate's size.
+    property real faceWidth: 0
     // Floating: the panel lifted off the right edge into a window of its own over
     // the mixer (moved by its title, sized by its corner), so the strips stay in
     // reach while a plug-in is being worked. The place and size are kept for the
@@ -128,6 +131,7 @@ Item {
     onVisibleChanged: {
         removeArmed = false
         faceChosen = true
+        flick.contentY = 0
         if (visible) forceActiveFocus()
         else helpButton.close()
     }
@@ -135,6 +139,10 @@ Item {
         target: panelRoot.inserts
         function onPanelChanged() { panelRoot.removeArmed = false }
     }
+    // Another plug-in, or the other view, starts at its top.
+    readonly property string shownSlot: inserts !== null
+        ? inserts.panelTrack + ":" + inserts.panelSlot + ":" + faceOn : ""
+    onShownSlotChanged: flick.contentY = 0
     Keys.onEscapePressed: (e) => {
         if (panelRoot.inserts === null) return
         panelRoot.inserts.closePanel()
@@ -166,11 +174,12 @@ Item {
         id: panel
         // Docked: dragged by its left edge, remembered, never wider than the window
         // leaves. A faceplate is a rack unit, 900 wide at its design size: it gets
-        // the widest panel there is, whatever the handle was left at. Floating: the
-        // place and size the operator gave it.
-        readonly property real dockedWidth: Math.min(Math.max(panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth,
-                                                              panelRoot.faceOn ? Theme.insertPanelMaxWidth : 0),
-                                                     parent.width - 2 * Theme.space6)
+        // the widest panel there is until the handle says otherwise (it scales).
+        // Floating: the place and size the operator gave it.
+        readonly property real chosenWidth: panelRoot.faceOn
+            ? (panelRoot.faceWidth > 0 ? panelRoot.faceWidth : Theme.insertPanelMaxWidth)
+            : panelRoot.inserts !== null ? panelRoot.inserts.panelWidth : Theme.insertPanelMinWidth
+        readonly property real dockedWidth: Math.min(chosenWidth, parent.width - 2 * Theme.space6)
         width: panelRoot.floating ? panelRoot.floatWidth : dockedWidth
         height: panelRoot.floating ? panelRoot.floatHeight : parent.height - 2 * Theme.space3
         x: panelRoot.floating ? panelRoot.floatX : parent.width - width - Theme.space3
@@ -214,10 +223,16 @@ Item {
                     startX = mapToItem(panelRoot, m.x, 0).x
                     startWidth = panel.width
                 }
-                onDoubleClicked: if (panelRoot.inserts !== null) panelRoot.inserts.setPanelWidth(panelRoot.defaultWidth)
+                onDoubleClicked: {
+                    if (panelRoot.faceOn) panelRoot.faceWidth = 0
+                    else if (panelRoot.inserts !== null) panelRoot.inserts.setPanelWidth(panelRoot.defaultWidth)
+                }
                 onPositionChanged: (m) => {
-                    if (pressed && panelRoot.inserts !== null)
-                        panelRoot.inserts.setPanelWidth(Math.round(startWidth + startX - mapToItem(panelRoot, m.x, 0).x))
+                    if (!pressed || panelRoot.inserts === null) return
+                    const to = Math.round(startWidth + startX - mapToItem(panelRoot, m.x, 0).x)
+                    if (panelRoot.faceOn)
+                        panelRoot.faceWidth = Math.max(Theme.insertPanelMinWidth, Math.min(Theme.insertPanelMaxWidth, to))
+                    else panelRoot.inserts.setPanelWidth(to)
                 }
             }
         }
@@ -497,36 +512,25 @@ Item {
             }
         }
 
-        // The faceplate, across the panel; bypassed, it dims as the controls do.
-        FaceplateView {
-            id: face
-            anchors { left: parent.left; right: parent.right; top: head.bottom
-                      leftMargin: Theme.space4; rightMargin: Theme.space4; topMargin: visible ? Theme.space3 : 0 }
-            visible: panelRoot.faceOn
-            inserts: panelRoot.inserts
-            kind: panelRoot.faceOn ? panelRoot.faceplate : ""
-            shell: panelRoot.shell
-            wheelEnabled: !panelRoot.overlayOpen
-            opacity: panelRoot.lit ? 0.75 : 1
-        }
-        Rectangle {
-            id: rule
-            anchors { left: parent.left; right: parent.right; top: face.bottom; topMargin: Theme.space3 }
-            height: 1
-            color: Theme.borderSubtle
-        }
-
+        // Faceplate and controls scroll together: a tall unit over a short
+        // screen must not leave the controls no room, or push itself off.
         Item {
-            id: scrollArea
-            anchors { left: parent.left; right: parent.right; top: rule.bottom; bottom: parent.bottom
-                      margins: Theme.space4; topMargin: Theme.space3 }
+        id: scrollArea
+        anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom
+                  margins: Theme.space4; topMargin: Theme.space3 }
+        clip: true
+        // Where the controls start, under the faceplate and the rule.
+        readonly property real controlsTop: rule.y + rule.height + Theme.space3
 
         // The levels keep their column whether or not data arrives, so the
         // controls never shift when the first frame does.
         PluginLevelMeters {
             id: levels
             objectName: "pluginLevelMeters"
-            anchors { right: parent.right; top: parent.top }
+            z: 1
+            anchors.right: parent.right
+            // Beside the controls, and held at the top once the faceplate is past.
+            y: Math.max(0, scrollArea.controlsTop - flick.contentY)
             visible: groups.length > 0
             meters: telemetry.meters
             values: panelRoot.inserts !== null ? panelRoot.inserts.panelMeterValues : ({})
@@ -537,11 +541,12 @@ Item {
         Flickable {
             id: flick
             objectName: "insertPanelFlick"
-            anchors { left: parent.left; right: levels.visible ? levels.left : parent.right; top: parent.top; bottom: parent.bottom
-                      rightMargin: levels.visible ? Theme.space3 : 0 }
-            clip: true
+            anchors.fill: parent
+            contentWidth: width
             contentHeight: body.height
             boundsBehavior: Flickable.StopAtBounds
+            onContentHeightChanged: returnToBounds()
+            readonly property real controlsWidth: width - (levels.visible ? levels.width + Theme.space3 : 0)
             // The controls lead; the graphs follow them. Only a running plug-in
             // with data to draw puts its graphs first (an EQ's nodes are
             // dragged there), so a fault shows its reason and the controls,
@@ -549,19 +554,41 @@ Item {
             Item {
                 id: body
                 width: flick.width
-                height: params.height + telemetry.height + (telemetry.height > 0 ? Theme.space3 : 0)
+                height: scrollArea.controlsTop
+                        + Math.max(params.height + telemetry.height + (telemetry.height > 0 ? Theme.space3 : 0),
+                                   levels.visible ? levels.height : 0)
+                // The faceplate, across the panel; bypassed, it dims as the controls do.
+                FaceplateView {
+                    id: face
+                    width: body.width
+                    visible: panelRoot.faceOn
+                    inserts: panelRoot.inserts
+                    kind: panelRoot.faceOn ? panelRoot.faceplate : ""
+                    shell: panelRoot.shell
+                    wheelEnabled: !panelRoot.overlayOpen
+                    opacity: panelRoot.lit ? 0.75 : 1
+                }
+                Rectangle {
+                    id: rule
+                    y: face.height > 0 ? face.height + Theme.space3 : 0
+                    width: body.width
+                    height: 1
+                    color: Theme.borderSubtle
+                }
                 InsertTelemetry {
                     id: telemetry
                     inserts: panelRoot.inserts
                     groupedIds: levels.groupedIds
-                    width: flick.width
-                    y: telemetry.anyData && panelRoot.info.faulted !== true ? 0 : params.height + Theme.space3
+                    width: flick.controlsWidth
+                    y: scrollArea.controlsTop
+                       + (telemetry.anyData && panelRoot.info.faulted !== true ? 0 : params.height + Theme.space3)
                 }
                 Column {
                     id: params
                     objectName: "insertPanelParams"
-                    width: flick.width
-                    y: telemetry.anyData && panelRoot.info.faulted !== true ? telemetry.height + Theme.space3 : 0
+                    width: flick.controlsWidth
+                    y: scrollArea.controlsTop
+                       + (telemetry.anyData && panelRoot.info.faulted !== true ? telemetry.height + Theme.space3 : 0)
                     // Visible but not reachable while the plug-in is not running.
                     enabled: panelRoot.info.faulted !== true
                     // Bypassed: still adjustable (the set is kept), but visibly

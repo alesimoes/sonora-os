@@ -109,6 +109,7 @@ FacePanel {
                 const hz = Math.max(1000, Math.min(8000, mx / hum.winW * 8000))
                 hum.face.move("top", Math.log(hz / 1000) / Math.log(8))
             }
+            preventStealing: true   // the panel scrolls under it
             onPressed: (m) => { hum.face.begin(); set(m.x) }
             onPositionChanged: (m) => { if (pressed) set(m.x) }
             onReleased: hum.face.end()

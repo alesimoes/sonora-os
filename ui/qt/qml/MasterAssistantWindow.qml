@@ -18,6 +18,7 @@ Item {
     readonly property var v: ma.view
     readonly property var en: v.enabled
     signal insertPanelRequested(int track, int slot)
+    signal mixBalanceRequested()
     objectName: "masterAssistantWindow"
     visible: false
     anchors.fill: parent
@@ -177,6 +178,7 @@ Item {
                             text: "Open Mix Balance"
                             available: win.en.openMixBalance
                             tip: win.v.mixBalanceTip
+                            onClicked: win.mixBalanceRequested()
                         }
                         Text { anchors.verticalCenter: parent.verticalCenter; text: "This assistant never edits a track."
                                color: Theme.textSecondary; font { family: Theme.fontFamily; pixelSize: Theme.textSmall } }

@@ -56,6 +56,8 @@ Item {
         active: ai.masterAssistant !== null
         sourceComponent: MasterAssistantWindow {
             controller: ai.masterAssistant
+            // One analysis window at a time: Mix Balance opens in its place.
+            onMixBalanceRequested: { close(); ai.showMixBalance() }
             onInsertPanelRequested: (track, slot) => ai.insertPanelRequested(track, slot)
         }
     }

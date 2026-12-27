@@ -35,11 +35,13 @@ Rectangle {
         z: -1
     }
 
-    Column {
+    DialogColumn {
         id: column
         anchors { left: parent.left; right: parent.right; top: parent.top; margins: Theme.space3 }
-        spacing: Theme.space2
+        room: win.mover.parent
+        mover: win.mover
 
+        head: [
         Item {
             width: parent.width
             height: 22
@@ -73,7 +75,7 @@ Rectangle {
                 text: "×"; implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textBody
                 onClicked: win.views.open = false
             }
-        }
+        },
 
         // The extra bands of the Edit track header (Large height and up).
         Row {
@@ -100,6 +102,7 @@ Rectangle {
                 }
             }
         }
+        ]
 
         Repeater {
             model: win.views.rows
@@ -107,7 +110,7 @@ Rectangle {
                 id: entry
                 required property var modelData
                 objectName: "trackListRow" + modelData.index
-                width: column.width
+                width: parent.width
                 height: 28
                 radius: Theme.radiusSmall
                 color: Theme.sunken
@@ -165,7 +168,7 @@ Rectangle {
         }
 
         // A refusal stays until it is read.
-        Rectangle {
+        foot: Rectangle {
             visible: win.views.notice !== ""
             width: parent.width
             height: noticeText.implicitHeight + 2 * Theme.space2

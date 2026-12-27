@@ -110,13 +110,6 @@ Item {
                     onClicked: win.v.canStop ? win.gl.stop() : win.gl.analyze()
                 }
                 SButton {
-                    objectName: "guitarLayerAudition"
-                    width: 96
-                    text: "Audition"
-                    available: false
-                    tip: "Audition needs the preview player, which this build does not wire yet."
-                }
-                SButton {
                     objectName: "guitarLayerRender"
                     width: 96
                     text: win.v.canStop && win.v.state === "rendering" ? "Stop" : "Render"

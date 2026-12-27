@@ -25,7 +25,7 @@ target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_masterassistant)
 # Apply on the Master, Apply as one undo step, the refusal, the loudness rule,
 # and the windows' QML.
 add_executable(test_ui_master_assistant tests/test_master_assistant.cpp)
-target_link_libraries(test_ui_master_assistant PRIVATE sonora_ui_qt)
+target_link_libraries(test_ui_master_assistant PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_master_assistant COMMAND test_ui_master_assistant)
 set_tests_properties(ui_master_assistant PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen"
                      FAIL_REGULAR_EXPRESSION "Binding loop")

@@ -66,6 +66,7 @@ Item {
                         objectName: "stemMethod" + index
                         text: modelData
                         available: !dialog.controller.busy
+                        active: dialog.controller.method === index
                         onClicked: dialog.controller.method = index
                     }
                 }

@@ -229,6 +229,7 @@ void the_qml_follows_the_controller() {
     r.run();
     CHECK(render && render->property("available").toBool());
     CHECK(find_item(root, "guitarLayerKnob_level") != nullptr);
+    CHECK(find_item(root, "guitarLayerAudition") == nullptr);   // no preview player: no dead button
     QObject* status = find_item(root, "guitarLayerStatus");
     CHECK(status && status->property("text").toString() == "6 notes, 5 sounding, 1 muted");
     delete o;
