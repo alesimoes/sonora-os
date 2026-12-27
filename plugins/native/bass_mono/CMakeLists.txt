@@ -26,9 +26,15 @@ add_executable(test_dsp_bass_mono_side_crossover tests/test_side_crossover_api.c
 target_link_libraries(test_dsp_bass_mono_side_crossover PRIVATE sonora_native_bass_mono)
 add_test(NAME dsp_bass_mono_side_crossover COMMAND test_dsp_bass_mono_side_crossover)
 
+# ADR-0388: Clean on the dial, the copy's fade, Listen Removed, the meters
+# and old states.
+add_executable(test_dsp_bass_mono_v2 tests/test_bass_mono_v2.cpp)
+target_link_libraries(test_dsp_bass_mono_v2 PRIVATE sonora_native_bass_mono)
+add_test(NAME dsp_bass_mono_v2 COMMAND test_dsp_bass_mono_v2)
+
 # The LV2 and VST3 bundles (ADR-0011 N1). MEMORYLESS: the mono bundle copies
 # its input (no side, nothing to filter), so the driver's "a burst left state
 # that reset() cleared" proof has nothing to see there; the stereo reset is
 # held by the suite's check_reset (native_bass_mono).
 sonora_native_plugin(bass_mono FACTORY make_bass_mono DISPLAY "AS Bass Mono" UID SNbm MONO_UID SMbm
-  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS PASSTHROUGH_MONO)
+  LV2_CATEGORY "lv2:SpatialPlugin" VST3_CATEGORIES "Fx|Spatial" MEMORYLESS PASSTHROUGH_MONO TELEMETRY)

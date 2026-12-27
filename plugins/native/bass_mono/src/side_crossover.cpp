@@ -9,7 +9,8 @@ namespace sonora::native::bass_mono {
 
 namespace {
 
-constexpr std::uint32_t kClean = 4;
+// 1 / x with 3 x^4 + 14 x^2 - 1 = 0 (side_crossover.h).
+constexpr double kCleanDialRatio = 3.7697616;
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kButterworthQ = 0.7071067811865476;
 // The second section of a third-order Butterworth (s^2 + s + 1).
@@ -19,11 +20,12 @@ constexpr double kButterworth3Q = 1.0;
 
 void SideCrossover::set_freq(double hz, double sample_rate) noexcept {
     const double top = dsp::kMaxFreqRatio * sample_rate;
-    const double f = hz > top ? top : hz;
+    const double corner = slope_ == kCrossoverCleanDial ? kCleanDialRatio * hz : hz;
+    const double f = corner > top ? top : corner;
     // Prewarped at the corner, so the analog corner lands exactly.
     const double g = std::tan(kPi * f / sample_rate);
     big_g_ = g / (1.0 + g);
-    if (slope_ < 2 || slope_ == kClean) return;
+    if (slope_ < 2 || slope_ >= kCrossoverClean) return;
     // Bilinear, prewarped: the digital pair is the analog pair at a warped
     // frequency, so LP + HP keeps its analog all-pass identity exactly.
     const double q = slope_ == 2 ? kButterworth3Q : kButterworthQ;
@@ -62,7 +64,8 @@ void SideCrossover::tick(double x, double& low, double& high) noexcept {
         high = hb - pole_[1].lp(big_g_, hb);
         break;
     }
-    case kClean: {
+    case kCrossoverClean:
+    case kCrossoverCleanDial: {
         // Two cascaded one-poles, high = x - low: the legs sum to exactly 1, so
         // there is no all-pass phase (ADR-0382 amendment 3).
         const double a1 = pole_[0].lp(big_g_, x);

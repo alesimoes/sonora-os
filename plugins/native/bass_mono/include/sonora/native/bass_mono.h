@@ -26,9 +26,21 @@ enum : std::uint32_t {
     kSlope,      // choice: 6 / 12 / 18 / 24 dB per octave, 4 = Clean (phase-true)
     kWidthLow,   // % of the side kept below the frequency
     kWidthHigh,  // % of the side kept above it
+    // Appended by v2 (ADR-0388).
+    kCleanLaw,   // CleanLaw: where Clean's fold sits against the dial
+    kMonitor,    // hear what is removed: input minus output
     kParamCount,
 };
 enum : std::uint32_t { kSlope6 = 0, kSlope12, kSlope18, kSlope24, kSlopeClean, kSlopeCount };
+// kCleanOld is the port default on purpose: a session stores only the values
+// that were moved, so a missing one must be what the old build did. A new
+// insert is seeded with Clean on kCleanDial by the DAW (ADR-0388).
+enum CleanLaw : std::uint32_t { kCleanOld = 0, kCleanDial, kCleanLawCount };
+// Meter slots. The band is what a one-pole at the dial passes, over 400 ms.
+enum : std::uint32_t { kMeterIn = 0, kMeterOut, kMeterCorrIn, kMeterCorrOut, kMeterSideIn, kMeterSideOut, kMeterCount };
+// No reading (the band under -90 dBFS): finite, since the telemetry block
+// turns a NaN into 0, which would read as an uncorrelated band.
+constexpr float kNoReading = -1000.0f;
 }  // namespace bass_mono
 
 }  // namespace sonora::native
