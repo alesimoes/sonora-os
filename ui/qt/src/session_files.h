@@ -11,8 +11,8 @@
 // path only so the engine records into its folder, ADR-0018 §2).
 //
 // The layout is the spec's: <dir>/<Name>/<Name>.sonora, one folder per
-// session, all under one sessions folder. The interface lists that folder
-// and nothing else; there is no file browser on the appliance.
+// session, all under one sessions folder. The interface lists that folder,
+// and what was opened from elsewhere (session_listing.h).
 #pragma once
 
 #include <QString>
@@ -82,13 +82,14 @@ bool holds_audio(const QString& folder);
 bool remove_template_folder(const QString& folder, std::string& why);
 
 struct RecordingEntry {
-    QString name;    // the folder's name
-    QString folder;  // its path
+    QString name;      // the folder's name
+    QString folder;    // its path
+    QString autosave;  // the engine's autosave of it, empty when there is none
 };
 
-// Every folder of `dir` with a take in its "Audio Files/" and no session
-// file of any name, sorted by name: an untitled session the engine was
-// recording when it stopped, or a Save As cut short (ADR-0018 §3, §5).
+// Every folder of `dir` with no session file of any name and either a take
+// in its "Audio Files/" or an autosave, sorted by name: an untitled session
+// the engine had when it stopped, or a Save As cut short (ADR-0018 §3, §5).
 std::vector<RecordingEntry> list_unsaved_recordings(const QString& dir);
 
 // Reads and parses `file`, and each sequence file it names from its
@@ -101,6 +102,10 @@ bool read_session_file(const QString& file, std::string& bytes, model::Loaded& o
 // The session folder of a session file: its own folder, or, for a file in
 // "Session File Backups/", the folder above it.
 QString session_folder_of(const QString& file);
+
+// Whether `file` is in a "Session File Backups/": something to open and
+// save elsewhere, never the session's own file.
+bool is_backup_file(const QString& file);
 
 // The engine's autosave of `file`'s session: "<folder>/Session File
 // Backups/<session stem>.autosave.sonora" (common/session_files'

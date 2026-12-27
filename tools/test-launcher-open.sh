@@ -40,6 +40,11 @@ open(sys.argv[2],"w").write(str(os.getpid())); time.sleep(60)' "\$sock" "$T/engi
 FAKE
 cat > "$T/ui" <<FAKE
 #!/bin/sh
+# --hand-over is not a start: taken when the window is said to be there.
+if [ "\$1" = --hand-over ]; then
+  echo "\$*" > "$T/handover.args"
+  [ -e "$T/window.open" ]; exit
+fi
 echo "\$*" > "$T/ui.args"
 # Stays open until the engine started this many times.
 want=\$(cat "$T/ui.waits" 2>/dev/null || echo 0)
@@ -163,6 +168,25 @@ check "live socket: message printed" contains "$T/out" "Sonora is already runnin
 check "live socket: notice sent" contains "$T/notify.log" "already running"
 check "live socket: socket left alone" test -S "$SOCK"
 
+check "live socket, no window: it was asked first" \
+  contains "$T/handover.args" "--hand-over $T/X.sonora --engine-socket $SOCK"
+
+# --- the open window takes the session: nothing to say
+rm -f "$T/notify.log" "$T/handover.args"
+touch "$T/window.open"
+rc=0
+PROBE_LIVE=1 "$LAUNCHER" --backend fake "$T/X.sonora" > "$T/out" 2>&1 < /dev/null || rc=$?
+check "handed over: exit 0" test "$rc" -eq 0
+check "handed over: the path" contains "$T/handover.args" "--hand-over $T/X.sonora"
+check "handed over: no second engine or UI" test ! -e "$T/engine.args" -a ! -e "$T/ui.args"
+check "handed over: no notice" test ! -e "$T/notify.log"
+check "handed over: no message" lacks "$T/out" "already running"
+rc=0
+PROBE_LIVE=1 "$LAUNCHER" > "$T/out" 2>&1 < /dev/null || rc=$?
+check "no file: the window is asked to show itself" \
+  test "$rc" -eq 0 -a "$(cat "$T/handover.args")" = "--hand-over  --engine-socket $SOCK"
+rm -f "$T/window.open" "$T/handover.args"
+
 # --- stale socket: removed, startup continues
 rm -f "$T/engine.args" "$T/ui.args"
 rc=0
@@ -170,5 +194,6 @@ PROBE_LIVE=0 "$LAUNCHER" --backend fake "$T/X.sonora" > "$T/out" 2>&1 < /dev/nul
 check "stale socket: exit 0" test "$rc" -eq 0
 check "stale socket: engine started" test -f "$T/engine.args"
 check "stale socket: UI started" test -f "$T/ui.args"
+check "stale socket: nothing handed over" test ! -e "$T/handover.args"
 
 finish

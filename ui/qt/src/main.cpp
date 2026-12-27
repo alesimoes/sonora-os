@@ -55,6 +55,8 @@
 #include "scenes/screenshot_scene.h"
 #include "session_model.h"
 #include "session_restore.h"
+#include "instance_host.h"
+#include "unsaved_offer.h"
 #include "stem_split_controller.h"
 #ifdef SONORA_UI_TONE_MATCH
 #include "tone_match_controller.h"
@@ -173,6 +175,7 @@ int main(int argc, char** argv) {
             return 0;
         }
     }
+    if (const int status = sonora::ui::hand_over_main(argc, argv); status >= 0) return status;
     QGuiApplication app(argc, argv);
     QGuiApplication::setApplicationName(QStringLiteral("sonora-ui"));
     // The Wayland app_id the compositor's window rule matches (ADR-0010 section 2).
@@ -1004,6 +1007,13 @@ int main(int argc, char** argv) {
     if (a.opt.demo) {
         start_demo(app, a.opt, ShotContext{session, model, inserts, sends, transport, view}, fake, demo_crash);
     }
+    // An untitled session autosaved and never saved, offered once the launch
+    // has settled which session is open.
+    QSettingsDismissedOffers dismissed_offers;
+    UnsavedOffer unsaved_offer(session, dismissed_offers);
+    view.rootObject()->setProperty("unsavedOffer", QVariant::fromValue(static_cast<QObject*>(&unsaved_offer)));
+    const bool operators_sessions = fake == nullptr && !a.opt.demo;
+
     // After the demo has set its view, so what is shown is the file's.
     std::unique_ptr<RequestedOpen> requested;
     if (!a.opt.open_file.isEmpty()) {
@@ -1013,7 +1023,10 @@ int main(int argc, char** argv) {
             [&document, &session, fake]() {
                 return document.synced() && (fake != nullptr || !session.engineFolder().isEmpty());
             },
-            [&model]() { model.invoke(QStringLiteral("zoom.fit_session"), -1); });
+            [&model, &unsaved_offer, operators_sessions]() {
+                model.invoke(QStringLiteral("zoom.fit_session"), -1);
+                if (operators_sessions) unsaved_offer.look();
+            });
         QTimer::singleShot(400, requested.get(), [&requested]() {
             if (requested->attempt() == LaunchOutcome::Waiting) requested->start_polling(100, 300);
         });
@@ -1024,11 +1037,15 @@ int main(int argc, char** argv) {
     // the fake engine or the demo, which are not the operator's sessions.
     QSettingsLastSession last_session_store;
     std::unique_ptr<SessionLaunch> launch;
-    if (fake == nullptr && !a.opt.demo) {
+    std::unique_ptr<InstanceHost> instance;
+    if (operators_sessions) {
         launch = std::make_unique<SessionLaunch>(
             session, last_session_store,
             [&document, &session]() { return document.synced() && !session.engineFolder().isEmpty(); });
+        QObject::connect(launch.get(), &SessionLaunch::decided, &unsaved_offer, &UnsavedOffer::look);
         if (a.opt.open_file.isEmpty() && a.opt.screenshot.isEmpty()) launch->start_polling(100, 100);
+        // A double click on a session from here on opens it in this window.
+        instance = std::make_unique<InstanceHost>(view, session, a.opt.engine_socket);
     }
 
     RunModes run_modes;

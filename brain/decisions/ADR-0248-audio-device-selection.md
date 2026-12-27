@@ -128,7 +128,15 @@ were lost at every start and reconnect.
   wire form would change. It holds across a change of input device.
 - While the chosen device is away the default one plays; once a second the engine goes back to
   the chosen one if it has returned, except during a take. A patch made by hand stands.
-- Refused while a take records. Following the desktop's own default output is not offered.
+- Refused while a take records. 
+- **The default, and following the desktop.** With no choice the outputs play through the USB card
+  recorded from, else through the server's default output, and only then through a built-in card
+  recorded from: a laptop used without its interface plays where every other program does. The
+  id `@system` follows the server's default even beside an interface. The once-a-second check
+  moves the outputs when either answer changes, never during a take or over a patch made by hand.
+  `PortInfo::system_default` carries it; a server that names none leaves the rules as they were.
+  The JACK API cannot ask, so the backend takes the device whose ports pipewire-jack lists first,
+  which is its default sink (from its port order; not confirmed on hardware).
 
 **Lost stream.** This replaces the second consequence above. A stream that stops (suspend, a card
 or the server gone) no longer ends an interactive engine:
@@ -138,6 +146,9 @@ or the server gone) no longer ends an interactive engine:
   take the place of an interface still waking up. No Fatal event is sent.
 - Letting go can block on a wedged server: a 5 s watchdog then ends the process.
 - `--backend multi`, `--record` and a stop caused by a rate switch leave as before.
+- The first block waits until the server has run one buffer size for a second
+  (`PeriodGuard::set_settle_frames()`): PipeWire changed it just after the links were made, and the
+  engine ended on it. `--record` and the probes take the first size, as before.
 - If the server returns with another buffer size, the operator is told to restart: the plug-in
   hosts are built for one block size.
 - The desktop launcher starts an engine that died after it was listening again, up to 5 times, as

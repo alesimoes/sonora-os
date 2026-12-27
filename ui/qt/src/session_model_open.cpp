@@ -33,6 +33,40 @@ namespace sonora::ui {
 
 using namespace model;
 
+namespace {
+
+// What had to change for `loaded` to open, for the list the window holds.
+// O2: a missing sequence file is one too. Its regions opened silent with
+// their windows; nothing is dropped, and a save names the file again.
+QVariantList repair_rows(const model::Loaded& loaded, const model::SourcePool& pool) {
+    QVariantList rows;
+    for (const model::Repair& r : loaded.repairs) {
+        QVariantMap m;
+        m.insert(QStringLiteral("path"), q(r.path));
+        m.insert(QStringLiteral("was"), q(r.was));
+        m.insert(QStringLiteral("now"), q(r.now));
+        m.insert(QStringLiteral("why"), q(r.why));
+        rows << m;
+    }
+    for (const model::MissingSequence& ms : loaded.missing_sequences) {
+        std::string where = ms.regions.front();
+        if (ms.regions.size() > 1) where += " and " + std::to_string(ms.regions.size() - 1) + " more";
+        std::string why_missing = ms.why;
+        const model::MidiSource* take =
+            ms.sources.empty() ? nullptr : pool.find_midi(ms.sources.front());
+        if (take != nullptr) why_missing += "; its take " + take->path + " is kept";
+        QVariantMap m;
+        m.insert(QStringLiteral("path"), q(where));
+        m.insert(QStringLiteral("was"), q(ms.ref.file));
+        m.insert(QStringLiteral("now"), QStringLiteral("MIDI data missing: silent, not editable"));
+        m.insert(QStringLiteral("why"), q(why_missing));
+        rows << m;
+    }
+    return rows;
+}
+
+}  // namespace
+
 bool SessionModel::openSessionFile(const QString& file, bool discard, std::string& why,
                                    bool restore) {
     if (overlay_.recording) {
@@ -107,34 +141,8 @@ bool SessionModel::openSessionFile(const QString& file, bool discard, std::strin
     sync();
     emit sessionChanged();
     emit sessionOpened();
-    emit lastSessionChanged(file_);
-    QVariantList repairs;
-    for (const model::Repair& r : loaded.repairs) {
-        QVariantMap m;
-        m.insert(QStringLiteral("path"), q(r.path));
-        m.insert(QStringLiteral("was"), q(r.was));
-        m.insert(QStringLiteral("now"), q(r.now));
-        m.insert(QStringLiteral("why"), q(r.why));
-        repairs << m;
-    }
-    // O2: each missing sequence file shown as a repair is, held until
-    // dismissed. Its regions opened silent with their windows; nothing is
-    // dropped, and a save names the file again.
-    for (const model::MissingSequence& ms : loaded.missing_sequences) {
-        std::string where = ms.regions.front();
-        if (ms.regions.size() > 1) where += " and " + std::to_string(ms.regions.size() - 1) + " more";
-        std::string why_missing = ms.why;
-        const model::MidiSource* take =
-            ms.sources.empty() ? nullptr : pool->find_midi(ms.sources.front());
-        if (take != nullptr) why_missing += "; its take " + take->path + " is kept";
-        QVariantMap m;
-        m.insert(QStringLiteral("path"), q(where));
-        m.insert(QStringLiteral("was"), q(ms.ref.file));
-        m.insert(QStringLiteral("now"), QStringLiteral("MIDI data missing: silent, not editable"));
-        m.insert(QStringLiteral("why"), q(why_missing));
-        repairs << m;
-    }
-    setRepairs(std::move(repairs));
+    rememberSession();
+    setRepairs(repair_rows(loaded, *pool));
     QString said = QStringLiteral("Opened ") + file_;
     if (!loaded.repairs.empty()) {
         said += QStringLiteral(", with %1 value%2 repaired to open (listed below); save to keep them")
@@ -228,75 +236,6 @@ void SessionModel::openWasLost() {
     }
 }
 
-namespace {
-
-// The sessions folder, then the record folder unless it is the same one.
-QStringList session_roots(const QString& sessions, const QString& record) {
-    QStringList roots{sessions};
-    const auto same = [](const QString& a, const QString& b) {
-        const QString ca = QFileInfo(a).canonicalFilePath();
-        return QDir::cleanPath(a) == QDir::cleanPath(b) ||
-               (!ca.isEmpty() && ca == QFileInfo(b).canonicalFilePath());
-    };
-    if (!record.isEmpty() && !same(sessions, record)) roots << record;
-    return roots;
-}
-
-}  // namespace
-
-QVariantList SessionModel::sessionList() const {
-    QVariantList out;
-    const std::set<QString> hidden = hidden_sessions(sessions_dir_);
-    for (const QString& root : session_roots(sessions_dir_, record_folder_)) {
-        for (const SessionEntry& e : list_sessions(root)) {
-            // The open session is never hidden: the list must say where we are.
-            if (e.file != file_ && hidden.count(QFileInfo(e.file).absoluteFilePath()) != 0) continue;
-            const SessionSummary s = summarize_session(e.file);
-            QVariantMap m;
-            m.insert(QStringLiteral("name"), e.name);
-            m.insert(QStringLiteral("file"), e.file);
-            m.insert(QStringLiteral("folder"), QFileInfo(e.file).absolutePath());
-            m.insert(QStringLiteral("current"), e.file == file_);
-            m.insert(QStringLiteral("modified"), s.modified.toMSecsSinceEpoch());
-            m.insert(QStringLiteral("date"), s.modified.toString(QStringLiteral("yyyy-MM-dd HH:mm")));
-            m.insert(QStringLiteral("rate"), s.sample_rate);
-            m.insert(QStringLiteral("tracks"), s.tracks);
-            m.insert(QStringLiteral("missing"), s.missing_files);
-            m.insert(QStringLiteral("problem"), s.problem);
-            out << m;
-        }
-    }
-    return out;
-}
-
-bool SessionModel::removeFromSessionList(const QString& file) {
-    return hide_session(sessions_dir_, file);
-}
-
-bool SessionModel::openSession(const QString& file, bool discard) {
-    std::string why;
-    return run(openSessionFile(file, discard, why, prefs_.restore_autosave), why);
-}
-
-QVariantList SessionModel::unsavedRecordingList() const {
-    QVariantList out;
-    for (const QString& root : session_roots(sessions_dir_, record_folder_)) {
-        for (const RecordingEntry& e : list_unsaved_recordings(root)) {
-            QVariantMap m;
-            m.insert(QStringLiteral("name"), e.name);
-            m.insert(QStringLiteral("folder"), e.folder);
-            m.insert(QStringLiteral("current"), e.folder == engine_folder_);
-            out << m;
-        }
-    }
-    return out;
-}
-
-bool SessionModel::openRecording(const QString& folder, bool discard) {
-    std::string why;
-    return run(openRecordingFolder(folder, discard, why), why);
-}
-
 bool SessionModel::openRecordingFolder(const QString& folder, bool discard, std::string& why) {
     if (overlay_.recording) {
         why = "a take is open; stop recording before opening another session";
@@ -311,15 +250,36 @@ bool SessionModel::openRecordingFolder(const QString& folder, bool discard, std:
         return false;
     }
     const Snapshot& now = ctl_.snapshot();
-    // The engine records into this session's tracks, so the empty session
-    // has as many; its takes are offered for placing once it is open.
+    // The engine's autosave of it, when there is one: its tracks, edits and
+    // mix as they were less than a minute before it stopped.
+    model::Loaded loaded;
+    std::string bytes, unreadable;
+    const QString autosave =
+        autosave_file_of(QDir(folder).filePath(QFileInfo(folder).fileName() + QStringLiteral(".sonora")));
+    const bool autosaved = QFileInfo(autosave).isFile() && read_session_file(autosave, bytes, loaded, unreadable);
+    if (autosaved && loaded.snapshot.settings.sample_rate != now.settings.sample_rate) {
+        const uint32_t rate = loaded.snapshot.settings.sample_rate;
+        return switchRateThen(
+            rate, QFileInfo(folder).fileName(),
+            [this, folder](std::string& w) { return openRecordingFolder(folder, true, w); },
+            "the session is at " + std::to_string(rate) + " Hz and this system runs at " +
+                std::to_string(now.settings.sample_rate) + " Hz",
+            why);
+    }
+    // Without one, an empty session. The engine records into this session's
+    // tracks, so it has as many; its takes are offered for placing once it is
+    // open.
     Snapshot empty = make_empty_session(static_cast<uint32_t>(now.edit->tracks.size()),
                                         now.settings.sample_rate);
     const QString name = QFileInfo(folder).fileName();
     empty.settings.name = name.toStdString();
     empty.settings.session_id = model::new_session_id();
+    const std::shared_ptr<const model::SourcePool> pool = loaded.snapshot.sources;
+    if (autosaved && loaded.snapshot.settings.session_id.empty()) {
+        loaded.snapshot.settings.session_id = empty.settings.session_id;
+    }
     const std::string path = QFileInfo(folder).absoluteFilePath().toStdString();
-    if (!doc_.reset(std::move(empty), path, why)) {
+    if (!doc_.reset(std::move(autosaved ? loaded.snapshot : empty), path, why)) {
         emit openNotice(folder + QStringLiteral(" was not opened: ") + q(why));
         return false;
     }
@@ -341,19 +301,26 @@ bool SessionModel::openRecordingFolder(const QString& folder, bool discard, std:
     file_.clear();
     saved_bytes_.clear();
     save_generation_ = 0;
-    saved_revision_ = doc_.revision();
+    // No session file holds what the autosave brought back.
+    saved_revision_ = autosaved ? UINT64_MAX : doc_.revision();
     seen_dirty_ = false;
     seen_revision_ = UINT64_MAX;
     seen_sel_valid_ = seen_view_valid_ = false;
-    setRepairs({});
+    setRepairs(autosaved && pool ? repair_rows(loaded, *pool) : QVariantList());
     updateCounters(true);
     sync();
     emit sessionChanged();
     // The recording is another session: the windows' views of the old one
     // go back to their defaults, as they do for a session file.
     emit sessionOpened();
-    emit notice(QStringLiteral("Opened the unsaved recording ") + name +
-                QStringLiteral("; place its takes, then save to name it"));
+    if (!unreadable.empty()) {
+        emit openNotice(QStringLiteral("The autosave of ") + name + QStringLiteral(" cannot be read, so only its takes "
+                                                                                 "are offered: ") +
+                        q(unreadable));
+    }
+    emit notice(autosaved ? QStringLiteral("Recovered ") + name + QStringLiteral(" from its autosave; save to keep it")
+                          : QStringLiteral("Opened the unsaved recording ") + name +
+                                QStringLiteral("; place its takes, then save to name it"));
     return true;
 }
 

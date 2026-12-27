@@ -698,3 +698,8 @@ message changes.
 - **Interface (follow-up).** The Open browser's "Unsaved recordings" lists
   only folders with takes; listing one that holds an untitled autosave,
   and offering it, is the interface half.
+  *Built 2026-12-27:* it lists them, and the launch offers the newest one
+  until it is answered (`ui/qt/src/unsaved_offer.h`). Opening one is a Load
+  of the autosave's document that names the folder, not the autosave file:
+  the session stays untitled and reads as modified, so its first Save makes
+  `<folder>/<folder>.sonora` instead of writing into the autosave.

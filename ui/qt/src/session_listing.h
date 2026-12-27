@@ -8,7 +8,9 @@
 
 #include <QDateTime>
 #include <QString>
+#include <QStringList>
 #include <set>
+#include <vector>
 
 namespace sonora::ui {
 
@@ -31,5 +33,29 @@ std::set<QString> hidden_sessions(const QString& sessions_dir);
 bool hide_session(const QString& sessions_dir, const QString& file);
 // A session saved again is wanted again: showing it clears its mark.
 bool unhide_session(const QString& sessions_dir, const QString& file);
+
+// Sessions opened or saved outside the folders the dashboard lists, newest
+// first, in `<sessions dir>/.recent-sessions`, one absolute path a line.
+inline constexpr int kMaxRecentSessions = 12;
+QStringList recent_sessions(const QString& sessions_dir);
+bool remember_recent_session(const QString& sessions_dir, const QString& file);
+
+// One file "Versions" offers for a session.
+struct SessionVersion {
+    QString name;
+    QString file;
+    QDateTime modified;
+    bool restore = false;  // open `file` as of its newer autosave
+};
+
+// `file` as saved, its autosave when that is newer, then every other session
+// file of its folder and of "Session File Backups/", newest first. The live
+// autosave is only ever the second: opened by itself it would be a file the
+// engine is still writing.
+std::vector<SessionVersion> list_session_versions(const QString& file);
+
+// The session file `path` means: itself, or for a session folder the file
+// named after it, or its only one.
+QString session_file_in(const QString& path);
 
 }  // namespace sonora::ui

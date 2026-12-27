@@ -12,8 +12,8 @@
 #   sonora [options] FILE.sonora   # open that session (a session folder works too)
 #
 # One instance: while an engine answers on the control socket a second launch
-# starts nothing and exits 0 (the engine accepts one interface; opening a file
-# in the running UI needs an IPC that does not exist yet).
+# starts no other; it gives FILE.sonora to the window that is open, which comes
+# to the front and opens it, and exits 0.
 set -euo pipefail
 
 SELF="$(readlink -f "${BASH_SOURCE[0]}")"
@@ -73,6 +73,8 @@ except OSError:
 }
 if [[ -S "$sock" ]]; then
   if probe_socket "$sock"; then
+    if "$UI" --hand-over "$open_path" --engine-socket "$sock"; then exit 0; fi
+    # No window took it: one still starting, or an engine with none.
     msg="Sonora is already running; close it or open the session from File > Open"
     echo "sonora: $msg" >&2
     if command -v notify-send >/dev/null; then notify-send "Sonora" "$msg" || true; fi
