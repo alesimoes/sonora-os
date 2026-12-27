@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The monitor section (ADR-0394): dim, mute and mono on the monitor outputs
+// The monitor section (ADR-0394): mute and mono on the monitor outputs
 // only, ramped, bit-exact when off, and never in what a bounce takes.
 #include <cstdio>
 #include <vector>
@@ -25,30 +25,24 @@ int on_its_own() {
     };
     m.process(l.data(), r.data(), 64);
     CHECK(l[0] == 1.0f && r[63] == 0.5f);
-    m.set_dim(true);
-    m.process(l.data(), r.data(), 64);
-    CHECK(l[0] > 0.9f && std::fabs(l[63] - 0.1f) < 1e-6f);   // a ramp, not a step
-    fill();
-    m.process(l.data(), r.data(), 64);
-    CHECK(std::fabs(l[0] - 0.1f) < 1e-6f && std::fabs(r[0] - 0.05f) < 1e-6f);
-    // Mute wins over dim.
     m.set_mute(true);
     m.process(l.data(), r.data(), 64);
+    CHECK(l[0] > 0.9f && l[63] == 0.0f);   // a ramp, not a step
     fill();
     m.process(l.data(), r.data(), 64);
     CHECK(l[0] == 0.0f && r[63] == 0.0f);
     m.set_mute(false);
-    m.set_dim(false);
     m.set_mono(true);
     m.process(l.data(), r.data(), 64);
     fill();
     m.process(l.data(), r.data(), 64);
     CHECK(l[0] == 0.75f && r[0] == 0.75f);
     // One output, or none.
-    m.set_dim(true);
+    m.set_mono(false);
+    m.set_mute(true);
     fill();
     m.process(l.data(), nullptr, 64);
-    CHECK(std::fabs(l[63] - 0.1f) < 1e-6f);
+    CHECK(l[63] == 0.0f);
     m.process(nullptr, nullptr, 64);
     return 0;
 }

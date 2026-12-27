@@ -598,7 +598,7 @@ public:
     dsp::TrackMeter& master_meter() { return master_meter_; }
     // The loudness monitor's one switchable tap (ADR-0354), off by default.
     MonitorTap& monitor_tap() { return monitor_tap_; }
-    // Mute, dim and mono on the monitor outputs, and low latency monitoring
+    // Mute and mono on the monitor outputs, and low latency monitoring
     // (ADR-0394): what the operator hears, never what is bounced.
     MonitorSection& monitor_section() { return monitor_section_; }
     DirectMonitor& direct_monitor() { return direct_; }

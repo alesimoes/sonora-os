@@ -58,7 +58,7 @@ Rectangle {
                                         && (transport.quickPunch || transport.inputOnly)))
     // What changes the monitors now (ADR-0394), the one that hides most
     // first; "" for none.
-    readonly property string monitorState: shell.monitorMute ? "MUTE" : shell.monitorDim ? "DIM"
+    readonly property string monitorState: shell.monitorMute ? "MUTE"
                                            : shell.monitorMono ? "MONO" : shell.lowLatency ? "LOW LAT" : ""
     // A desktop window without a frame (ADR-0250): the bar then carries the
     // window controls and drags the window. The kiosk never sets the flag.
@@ -297,13 +297,11 @@ Rectangle {
                 implicitWidth: 52; implicitHeight: 24; fontPx: Theme.textCaption
                 text: bar.monitorState
                 tip: bar.monitorState === "MUTE" ? "The monitors are muted. Click to hear them"
-                     : bar.monitorState === "DIM" ? "The monitors are 20 dB down. Click to bring them back"
                      : bar.monitorState === "MONO" ? "The monitors are in mono. Click for stereo"
                      : "Low latency: live inputs are heard without their inserts. Click to turn it off"
                 active: true
                 activeColour: bar.monitorState === "MUTE" ? Theme.mute : Theme.accent
                 onClicked: bar.shell.invoke(bar.monitorState === "MUTE" ? "monitor.toggle_mute"
-                                            : bar.monitorState === "DIM" ? "monitor.toggle_dim"
                                             : bar.monitorState === "MONO" ? "monitor.toggle_mono"
                                             : "monitor.toggle_low_latency", -1)
             }

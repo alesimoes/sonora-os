@@ -72,7 +72,6 @@ class ShellModel : public QObject {
     Q_PROPERTY(bool recordReady READ recordReady NOTIFY transportChanged)
     // ADR-0394: the engine's flags, never the press.
     Q_PROPERTY(bool monitorMute READ monitorMute NOTIFY transportChanged)
-    Q_PROPERTY(bool monitorDim READ monitorDim NOTIFY transportChanged)
     Q_PROPERTY(bool monitorMono READ monitorMono NOTIFY transportChanged)
     Q_PROPERTY(bool lowLatency READ lowLatency NOTIFY transportChanged)
     Q_PROPERTY(QString recordCommand READ recordCommand NOTIFY keymapChanged)
@@ -294,7 +293,6 @@ public:
     bool recording() const { return recording_; }
     bool recordReady() const { return record_ready_; }
     bool monitorMute() const { return monitor_mute_; }
-    bool monitorDim() const { return monitor_dim_; }
     bool monitorMono() const { return monitor_mono_; }
     bool lowLatency() const { return low_latency_; }
     QString recordCommand() const;
@@ -667,7 +665,7 @@ private:
     QString transport_text_ = QStringLiteral("STOP");
     bool recording_ = false;
     bool record_ready_ = false;
-    bool monitor_mute_ = false, monitor_dim_ = false, monitor_mono_ = false, low_latency_ = false;
+    bool monitor_mute_ = false, monitor_mono_ = false, low_latency_ = false;
     QString record_refusal_;
     QString clock_text_ = QStringLiteral("00:00:00.000");
     int take_ = 0;

@@ -138,10 +138,9 @@ struct TransportSnapshot {
     // Layout 6 (record-ready): Pro Tools' Record armed the take and Play
     // starts it. Blinks the Record button; the state is Stopped meanwhile.
     bool record_ready = false;
-    // Layout 16 (ADR-0394): the monitor section's mute, dim and mono, and
+    // Layout 16 (ADR-0394): the monitor section's mute and mono, and
     // monitored inputs heard directly.
     bool monitor_mute = false;
-    bool monitor_dim = false;
     bool monitor_mono = false;
     bool low_latency = false;
     uint32_t playback_misses = 0;   // only rises

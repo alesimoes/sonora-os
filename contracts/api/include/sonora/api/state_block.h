@@ -117,7 +117,7 @@ enum TransportFlag : uint32_t {
     kTransportRecordReady = 1u << 4,
     // Layout 16 (ADR-0394): what the operator hears, never what is bounced.
     kTransportMonitorMute = 1u << 5,
-    kTransportMonitorDim = 1u << 6,
+    // Bit 6 was the monitor dim, withdrawn in ADR-0394; left unused.
     kTransportMonitorMono = 1u << 7,
     kTransportLowLatency = 1u << 8,   // monitored inputs are heard directly
 };

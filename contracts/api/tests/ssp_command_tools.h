@@ -206,7 +206,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "click.set_level", "click.toggle_mute", "click.set_output",
     "transport.play_half_speed", "transport.varispeed", "track.arm", "track.disarm",
     "track.toggle_arm", "track.arm_all", "meters.reset", "loudness.monitor.source",
-    "loudness.monitor.reset", "monitor.toggle_mute", "monitor.toggle_dim",
+    "loudness.monitor.reset", "monitor.toggle_mute",
     "monitor.toggle_mono", "monitor.toggle_low_latency", "mix.bounce_cancel", "track.freeze",
     "track.process_selection", "track.unfreeze", "track.render_cancel", "track.disarm_all",
     "track.toggle_mute", "track.toggle_solo", "track.toggle_input_monitor",

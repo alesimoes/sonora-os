@@ -684,8 +684,8 @@ int check_click(Rig& rig) {
             StateView& v = s.engine->state();
             const auto& impl = s.engine->hello().implemented_commands;
             for (const char* id : {"transport.toggle_click", "transport.toggle_count_off",
-                                   "monitor.toggle_mute", "monitor.toggle_dim",
-                                   "monitor.toggle_mono", "monitor.toggle_low_latency"}) {
+                                   "monitor.toggle_mute", "monitor.toggle_mono",
+                                   "monitor.toggle_low_latency"}) {
                 EXPECT(std::find(impl.begin(), impl.end(), id) != impl.end(),
                        std::string(id) + " is not announced");
             }
@@ -693,13 +693,12 @@ int check_click(Rig& rig) {
             const TransportSnapshot before = v.transport();
             EXPECT((before.transport_flags &
                     (kTransportClick | kTransportCountOff | kTransportMonitorMute |
-                     kTransportMonitorDim | kTransportMonitorMono | kTransportLowLatency)) == 0,
+                     kTransportMonitorMono | kTransportLowLatency)) == 0,
                    "the click, the count-off or a monitor switch is on before anyone turned it on");
             for (const auto& toggle :
                  {std::make_pair("transport.toggle_click", kTransportClick),
                   std::make_pair("transport.toggle_count_off", kTransportCountOff),
                   std::make_pair("monitor.toggle_mute", kTransportMonitorMute),
-                  std::make_pair("monitor.toggle_dim", kTransportMonitorDim),
                   std::make_pair("monitor.toggle_mono", kTransportMonitorMono),
                   std::make_pair("monitor.toggle_low_latency", kTransportLowLatency)}) {
                 const char* const id = toggle.first;

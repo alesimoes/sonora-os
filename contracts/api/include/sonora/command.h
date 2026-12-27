@@ -176,8 +176,6 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // bounced or recorded. State in the TransportFlags; saved nowhere.
         {"monitor.toggle_mute", CommandTarget::None,
          "Mute the monitor outputs"},
-        {"monitor.toggle_dim", CommandTarget::None,
-         "Turn the monitor outputs down by 20 dB, or back"},
         {"monitor.toggle_mono", CommandTarget::None,
          "Hear the monitor outputs in mono, or in stereo"},
         {"monitor.toggle_low_latency", CommandTarget::None,
