@@ -14,6 +14,8 @@
 #include "sonora/dsp/math.h"
 #include "sonora/native/processor_base.h"
 
+#include "level_match.h"
+
 namespace sonora::native {
 
 namespace {
@@ -105,7 +107,7 @@ const ParamHint kHints[] = {
     {"knee", "Detector", Widget::Knob, nullptr},
     {"sc_hpf_on", "Detector", Widget::Switch, nullptr},
     {"sc_hpf_freq", "Detector", Widget::Knob, nullptr},
-    {"auto_makeup", "Output", Widget::Switch, "response"},
+    {"auto_makeup", "Output", Widget::Switch, nullptr},
     {"link", "Output", Widget::Knob, nullptr},
     {"out_gain", "Output", Widget::Knob, "response"},
     SONORA_MB_HINTS("b1", "Band 1")
@@ -186,6 +188,7 @@ protected:
         for (std::uint32_t b = 0; b < kMaxBands; ++b) {
             for (std::uint32_t c = 0; c < kMaxCh; ++c) look_delay_[b][c].prepare(look_ + 1);
         }
+        for (auto& a : auto_) a.prepare(fs);
         update_filter(0, true);
         for (std::uint32_t b = 0; b < kMaxBands; ++b) update_times(b);
         set_latency(centre_ + look_);
@@ -206,6 +209,7 @@ protected:
                 det_[b][c].reset(0.0);
             }
             gr_[b].store(0.0f, std::memory_order_relaxed);
+            auto_[b].reset();
         }
     }
 
@@ -240,6 +244,10 @@ protected:
                 }
             }
             if (!moving) fetch(false);
+            // Off (and not fading): it starts from 0 dB the next time it is switched on.
+            if (!moving && glob_.autow == 0.0) {
+                for (LevelMatch& a : auto_) a.reset();
+            }
             for (std::uint32_t i = 0; i < m; ++i) {
                 const std::uint32_t k = pos + i;
                 if (moving) fetch(true);
@@ -279,10 +287,9 @@ protected:
                             red[c] = det_[b][c].process(cdb);
                         }
                     }
-                    // Giannoulis et al.: make-up for a 0 dBFS input, halved.
-                    const double auto_db = glob_.autow == 0.0
-                                               ? 0.0
-                                               : -0.5 * dsp::compressor_curve_db(0.0, q.thr, q.ratio, glob_.knee) * glob_.autow;
+                    const bool matching = glob_.autow != 0.0;
+                    const double auto_db = matching ? auto_[b].db() * glob_.autow : 0.0;
+                    double before = 0.0, after = 0.0;
                     const double wt = 1.0 - any_solo + any_solo * q.solo;
                     for (std::uint32_t c = 0; c < chs; ++c) {
                         double a = band(b, c)[k];
@@ -290,9 +297,18 @@ protected:
                             look_delay_[b][c].push(static_cast<float>(a));
                             a = look_delay_[b][c].read(look_);
                         }
+                        if (matching) {
+                            const double r = a * dsp::db_to_gain(-red[c]);
+                            before += a * a;
+                            after += r * r;
+                        }
                         const double gc = dsp::db_to_gain(q.makeup + auto_db - red[c]);
                         const double g = gc + q.byp * (1.0 - gc);
                         sum[c] += a * g * wt;
+                    }
+                    if (matching) {
+                        auto_[b].add(before, after);
+                        if (i + 1 == m) auto_[b].update();
                     }
                     if (k + 1 == frames) {
                         // The block's last value, for the telemetry region.
@@ -394,6 +410,7 @@ private:
     dsp::SvfRamp hpf_ramp_;
     dsp::SvfState hpf_[kMaxBands][kMaxCh];
     dsp::BranchingSmoother det_[kMaxBands][kMaxCh];
+    LevelMatch auto_[kMaxBands];
     Glob glob_;
     BandP bp_[kMaxBands];
     std::atomic<float> gr_[kMaxBands];

@@ -12,11 +12,11 @@ namespace sonora::ui {
 using namespace rackparts;
 
 std::vector<FaceRack> rest_racks() {
-    const Marks db12 = {"-12", "-6", "0", "+6", "+12"};
     const Marks db24 = {"-24", "-12", "0", "+12", "+24"};
     const Marks db9 = {"-9", "-6", "-3", "0", "+3", "+6", "+9"};
     const Marks pct200 = {"0", "50", "100", "150", "200"};
     const Marks thr60 = {"-60", "-40", "-20", "0"};
+    const Marks makeup36 = {"-12", "0", "+12", "+24"};
     const Marks profiles_master = {"BALANCED", "WARM", "BRIGHT", "ACOUSTIC", "ELECTRONIC", "ROCK"};
     return {
         // The mastering console: four units. A column a band: each tone band is named
@@ -37,20 +37,46 @@ std::vector<FaceRack> rest_racks() {
           small("sat_drive", "DRIVE", 2), small("sat_mix", "SATURATION", 2),
           small("width", "WIDTH", 2), small("gain", "GAIN", 2), small("target_lufs", "TARGET", 2),
           toggle("auto_level", "AUTO LEVEL", 3), select("latency", "LATENCY", {"ZERO", "TRUE PEAK"}, 3)}},
-        // A four-band dynamics unit: a column a band, threshold over ratio, timing and solo.
+        // A four-band dynamics unit: two columns a band, lettered in the band's
+        // colour on the crossover strip. Threshold and make-up on top, the only
+        // two in dB (both knobs were read as a gain while the threshold was
+        // lettered BAND 1 and the make-up had no scale: its 0 is a third of the
+        // way up, so straight up is +6 dB). Band 4 and its crossover answer with
+        // 4 bands only.
         {"multiband", "AS Multiband", "AS Multiband", "MULTIBAND DYNAMICS", 0xff343b33, 0xff262c25, 0xffe6ece4,
          "paint", 4, "knurled", false,
-         {big("b1_threshold", "BAND 1", thr60), big("b2_threshold", "BAND 2", thr60), big("b3_threshold", "BAND 3", thr60),
-          big("b4_threshold", "BAND 4", thr60), big("out_gain", "OUTPUT", db12),
-          small("b1_ratio", "RATIO"), small("b2_ratio", "RATIO"), small("b3_ratio", "RATIO"), small("b4_ratio", "RATIO"),
-          small("b1_makeup", "MAKE-UP"), small("b2_makeup", "MAKE-UP"), small("b3_makeup", "MAKE-UP"),
-          small("b4_makeup", "MAKE-UP"),
-          small("b1_attack", "ATTACK", 2), small("b2_attack", "ATTACK", 2), small("b3_attack", "ATTACK", 2),
-          small("b4_attack", "ATTACK", 2), small("b1_release", "RELEASE", 2), small("b2_release", "RELEASE", 2),
-          small("b3_release", "RELEASE", 2), small("b4_release", "RELEASE", 2),
-          toggle("b1_solo", "SOLO", 3), toggle("b2_solo", "SOLO", 3), toggle("b3_solo", "SOLO", 3),
-          toggle("b4_solo", "SOLO", 3), small("x1", "X-OVER 1", 3), small("x2", "X-OVER 2", 3),
-          small("x3", "X-OVER 3", 3)}},
+         {banded(1, big("b1_threshold", "1 THRESH", thr60)),
+          banded(1, big("b1_makeup", "1 MAKE-UP", makeup36)),
+          banded(2, big("b2_threshold", "2 THRESH", thr60)),
+          banded(2, big("b2_makeup", "2 MAKE-UP", makeup36)),
+          banded(3, big("b3_threshold", "3 THRESH", thr60)),
+          banded(3, big("b3_makeup", "3 MAKE-UP", makeup36)),
+          banded(4, only_when(big("b4_threshold", "4 THRESH", thr60), "bands", 1)),
+          banded(4, only_when(big("b4_makeup", "4 MAKE-UP", makeup36), "bands", 1)),
+          banded(1, small("b1_ratio", "RATIO")),
+          banded(1, small("b1_attack", "ATTACK")),
+          banded(2, small("b2_ratio", "RATIO")),
+          banded(2, small("b2_attack", "ATTACK")),
+          banded(3, small("b3_ratio", "RATIO")),
+          banded(3, small("b3_attack", "ATTACK")),
+          banded(4, only_when(small("b4_ratio", "RATIO"), "bands", 1)),
+          banded(4, only_when(small("b4_attack", "ATTACK"), "bands", 1)),
+          banded(1, small("b1_release", "RELEASE", 2)),
+          small("x1", "X-OVER 1", 2),
+          banded(2, small("b2_release", "RELEASE", 2)),
+          small("x2", "X-OVER 2", 2),
+          banded(3, small("b3_release", "RELEASE", 2)),
+          only_when(small("x3", "X-OVER 3", 2), "bands", 1),
+          banded(4, only_when(small("b4_release", "RELEASE", 2), "bands", 1)),
+          small("out_gain", "OUTPUT", 2),
+          banded(1, toggle("b1_solo", "SOLO", 3)),
+          banded(1, toggle("b1_bypass", "BYPASS", 3)),
+          banded(2, toggle("b2_solo", "SOLO", 3)),
+          banded(2, toggle("b2_bypass", "BYPASS", 3)),
+          banded(3, toggle("b3_solo", "SOLO", 3)),
+          banded(3, toggle("b3_bypass", "BYPASS", 3)),
+          banded(4, only_when(toggle("b4_solo", "SOLO", 3), "bands", 1)),
+          banded(4, only_when(toggle("b4_bypass", "BYPASS", 3), "bands", 1))}},
         // The mix bus compressor: glue grey, a meter, ratio on a switch.
         {"mixbus", "AS Bus Compressor", "AS Bus Compressor", "MIX BUS COMPRESSOR", 0xff5b6068, 0xff464a51, 0xffeceef0, "brushed", 3,
          "knurled", true,

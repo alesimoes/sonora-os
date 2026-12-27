@@ -11,7 +11,8 @@
 // A knob's printed scale is the parameter's own numbers only where the
 // parameter is linear, so that what is printed is true at every mark; a
 // parameter with a logarithmic taper gets the plain 0 to 10 of a hardware
-// scale, and its value is the tooltip's and the generic view's.
+// scale, and its value, with its unit, is printed under the knob
+// (FaceplateRack.qml, faceValue_).
 #include "plugin_face_rack_parts.h"
 
 namespace sonora::ui {

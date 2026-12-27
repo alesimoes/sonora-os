@@ -53,6 +53,10 @@ bool InsertModel::setCrossover(int index, double hz, bool end_gesture) {
     return ok;
 }
 
+int InsertModel::crossoverIndex(const api::PluginInfo& plugin, const std::string& key) const {
+    return band_crossover_index(plugin, [this](const api::PluginParam& each) { return valueOf(each); }, key);
+}
+
 void InsertModel::bandCrossoverSet(int index, qreal hz) { setCrossover(index, hz, false); }
 
 void InsertModel::bandCrossoverStep(int index, qreal octaves) {

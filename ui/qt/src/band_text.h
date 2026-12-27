@@ -47,6 +47,11 @@ struct HzRange {
 // so nothing moves.
 HzRange crossover_limits(const std::vector<double>& now, const std::vector<HzRange>& own, std::size_t i);
 
+// The crossovers as the plug-in runs them, whatever was written: each at least
+// 2^(1/3) above the one before (multiband.h, order_crossovers). A knob, a
+// preset or an old session can hold x2 under x1; the panel draws what is heard.
+std::vector<double> ordered_crossovers(std::vector<double> hz);
+
 double clamp_crossover(const std::vector<double>& now, const std::vector<HzRange>& own, std::size_t i, double hz);
 
 }  // namespace sonora::ui

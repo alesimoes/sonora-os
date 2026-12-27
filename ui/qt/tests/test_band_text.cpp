@@ -65,6 +65,17 @@ int colours() {
     return 0;
 }
 
+int ordered() {
+    // In order already: untouched, the panel's 1.26 spacing included.
+    const std::vector<double> fine = {150, 150 * kBandMinRatio, 5000};
+    CHECK(ordered_crossovers(fine) == fine);
+    // Crossed: as the plug-in runs them, a third of an octave apart from below.
+    const std::vector<double> drawn = ordered_crossovers({1000, 150, 1000});
+    CHECK(drawn[0] == 1000 && std::fabs(drawn[1] - 1259.92) < 0.01 && std::fabs(drawn[2] - 1587.40) < 0.01);
+    CHECK(ordered_crossovers({}).empty());
+    return 0;
+}
+
 int limits() {
     const std::vector<HzRange> own = {{40, 1000}, {150, 8000}, {1000, 16000}};
     const std::vector<double> now = {150, 1000, 5000};
@@ -91,6 +102,7 @@ int main() {
     if (int r = span_text()) return r;
     if (int r = typed()) return r;
     if (int r = colours()) return r;
+    if (int r = ordered()) return r;
     if (int r = limits()) return r;
     std::puts("band text: ok");
     return 0;

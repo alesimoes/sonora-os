@@ -74,6 +74,12 @@ HzRange crossover_limits(const std::vector<double>& now, const std::vector<HzRan
     return r;
 }
 
+std::vector<double> ordered_crossovers(std::vector<double> hz) {
+    constexpr double kPluginRatio = 1.2599210498948732;  // 2^(1/3), exactly the plug-in's
+    for (std::size_t i = 1; i < hz.size(); ++i) hz[i] = std::max(hz[i], hz[i - 1] * kPluginRatio);
+    return hz;
+}
+
 double clamp_crossover(const std::vector<double>& now, const std::vector<HzRange>& own, std::size_t i, double hz) {
     const HzRange r = crossover_limits(now, own, i);
     return std::clamp(hz, r.lo, r.hi);

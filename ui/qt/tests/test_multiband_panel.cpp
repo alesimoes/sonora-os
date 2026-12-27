@@ -116,6 +116,19 @@ int crossovers(Rig& r) {
     r.inserts.bandCrossoverReset(0);
     CHECK(std::fabs(r.hz(0) - 150) < 0.01);
 
+    // The faceplate's own knob, its reset and its typed value keep the limits
+    // the handles do: x1 turned right up stops under x2.
+    r.inserts.paramBegin();
+    r.inserts.paramPosition(k("x1"), 1.0);
+    r.inserts.paramEnd();
+    CHECK(std::fabs(r.hz(0) - 1000 / kBandMinRatio) < 0.05);
+    r.settle();
+    CHECK(std::fabs(r.fake.plugin_value(r.band, "x1") - 1000 / kBandMinRatio) < 0.05);
+    CHECK(!r.inserts.paramSetText(k("x1"), k("950 Hz")));
+    CHECK(r.inserts.paramSetText(k("x1"), k("200 Hz")) && std::fabs(r.hz(0) - 200) < 0.01);
+    r.inserts.paramReset(k("x1"));
+    CHECK(std::fabs(r.hz(0) - 150) < 0.01);
+
     // Keyboard: a twelfth of an octave, then the limits.
     r.inserts.bandCrossoverStep(1, 1.0 / 12.0);
     CHECK(std::fabs(r.hz(1) - 1000 * std::pow(2.0, 1.0 / 12.0)) < 0.05);

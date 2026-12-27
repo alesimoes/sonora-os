@@ -15,6 +15,9 @@
 // added to the reported latency in either mode. The crossovers, the band
 // count, the phase mode and the look-ahead change only at prepare().
 //
+// The auto make-up (off by default) gives each band back, over about a second,
+// the level its own reduction took (src/level_match.h): nothing reduced, 0 dB.
+//
 // Each band's gain reduction is kept in the processor (BandMeters) for the
 // plugin telemetry region to publish; nothing here depends on that contract.
 #pragma once

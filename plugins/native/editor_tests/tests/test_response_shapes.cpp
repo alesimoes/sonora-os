@@ -111,6 +111,8 @@ void multiband_cases() {
     multiband_case("multiband 3 bands makeup 44.1k",
                    {{"bands", 0}, {"x1", 200}, {"x2", 2500}, {"b1_makeup", 4}, {"b2_makeup", -3}, {"b3_makeup", 6}},
                    44100.0, -1);
+    // Auto make-up gives back what a band reduced: here nothing, so a flat line.
+    multiband_case("multiband auto make-up", {{"auto_makeup", 1}, {"b1_threshold", -30}, {"b1_ratio", 4}, {"b3_makeup", 2}}, 48000.0, -1);
     multiband_case("multiband solo band 2", {{"b2_solo", 1}, {"b3_makeup", 5}}, 48000.0, -1);
     multiband_case("multiband band 3 curve", {{"b3_makeup", 2}, {"b3_solo", 1}}, 48000.0, 2);
     multiband_case("multiband linear-phase 4 bands", {{"phase", 1}, {"b1_makeup", -4}, {"b4_makeup", 3}}, 48000.0, -1);

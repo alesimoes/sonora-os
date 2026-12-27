@@ -33,6 +33,11 @@ bool InsertModel::paramSetText(const QString& key, const QString& text) {
     if (p == nullptr) return false;
     for (const api::PluginParam& each : p->params) {
         if (q(each.key) != key) continue;
+        if (const int x = crossoverIndex(*p, each.key); x >= 0) {
+            const QString refused = bandCrossoverType(x, text);
+            if (!refused.isEmpty()) report(false, refused.toStdString());
+            return refused.isEmpty();
+        }
         const ParamTextResult r = parse_param_text(*p, each, text.toStdString());
         std::string why = r.why;
         // Typing is a gesture of one, like a choice: the change, then its record.
@@ -68,6 +73,11 @@ void InsertModel::paramPosition(const QString& key, qreal position) {
     if (p == nullptr) return;
     for (const api::PluginParam& each : p->params) {
         if (q(each.key) != key) continue;
+        // A crossover's knob stops against its neighbour, as its handle does.
+        if (const int x = crossoverIndex(*p, each.key); x >= 0) {
+            setCrossover(x, static_cast<double>(param_value_at(each, static_cast<float>(position))), false);
+            return;
+        }
         std::string why;
         if (!ctl_.param_set(panel_insert_, each.key, param_value_at(each, static_cast<float>(position)),
                             why)) {
@@ -104,6 +114,10 @@ void InsertModel::paramReset(const QString& key) {
     if (p == nullptr) return;
     for (const api::PluginParam& each : p->params) {
         if (q(each.key) != key) continue;
+        if (const int x = crossoverIndex(*p, each.key); x >= 0) {
+            bandCrossoverReset(x);
+            return;
+        }
         std::string why;
         const bool ok = ctl_.param_set(panel_insert_, each.key, each.default_value, why) &&
                         ctl_.param_end(why);

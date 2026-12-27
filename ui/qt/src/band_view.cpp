@@ -7,6 +7,7 @@
 #include <cctype>
 #include <cmath>
 #include <set>
+#include <utility>
 
 #include "band_text.h"
 #include "insert_controller.h"
@@ -57,7 +58,7 @@ Plan plan_of(const api::PluginInfo& p, const BandValueOf& value_of) {
 std::vector<double> values_of(const Plan& plan, const BandValueOf& value_of) {
     std::vector<double> now;
     for (const api::PluginParam* x : plan.crossovers) now.push_back(static_cast<double>(value_of(*x)));
-    return now;
+    return ordered_crossovers(std::move(now));
 }
 
 std::vector<HzRange> ranges_of(const Plan& plan) {
@@ -199,8 +200,8 @@ QVariantMap band_view(const api::PluginInfo& p, const QVariantList& panel_params
     const std::vector<double> now = values_of(plan, value_of);
     const std::vector<HzRange> own = ranges_of(plan);
 
-    // A session whose crossovers crossed before the limit existed is drawn
-    // in order, never inside out.
+    // `now` is in the plug-in's own order (ordered_crossovers), so a session
+    // whose crossovers crossed is drawn as it sounds, never inside out.
     std::vector<double> edges{kBandAxisLo};
     for (double hz : now) edges.push_back(std::max(edges.back(), hz));
     edges.push_back(std::max(edges.back(), kBandAxisHi));
@@ -258,6 +259,13 @@ const api::PluginParam* band_crossover_param(const api::PluginInfo& p, const Ban
     const Plan plan = plan_of(p, value_of);
     if (index < 0 || static_cast<std::size_t>(index) >= plan.crossovers.size()) return nullptr;
     return plan.crossovers[static_cast<std::size_t>(index)];
+}
+
+int band_crossover_index(const api::PluginInfo& p, const BandValueOf& value_of, const std::string& key) {
+    const Plan plan = plan_of(p, value_of);
+    for (std::size_t i = 0; i < plan.crossovers.size(); ++i)
+        if (plan.crossovers[i]->key == key) return static_cast<int>(i);
+    return -1;
 }
 
 bool band_crossover_target(const api::PluginInfo& p, const BandValueOf& value_of, int index, double hz,
