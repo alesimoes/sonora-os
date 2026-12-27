@@ -41,11 +41,26 @@ QtObject {
         return parts.join("\n")
     }
 
-    function begin() { inserts.paramBegin() }
-    function move(key, position) { inserts.paramPosition(key, position) }
-    function end() { inserts.paramEnd() }
-    function reset(key) { inserts.paramReset(key) }
-    function pick(key, step) { inserts.paramStep(key, step) }
+    // The operator set `key` by hand: once a gesture, at its end. A value that
+    // arrives from anywhere else (automation, an analysis) does not say so.
+    signal edited(string key)
+    property string moving: ""
+
+    function begin() { moving = ""; inserts.paramBegin() }
+    function move(key, position) { moving = key; inserts.paramPosition(key, position) }
+    function end() {
+        inserts.paramEnd()
+        const key = moving
+        moving = ""
+        if (key !== "") edited(key)
+    }
+    function reset(key) { inserts.paramReset(key); edited(key) }
+    function pick(key, step) { inserts.paramStep(key, step); edited(key) }
+    function setText(key, text) {
+        const taken = inserts.paramSetText(key, text) === true
+        if (taken) edited(key)
+        return taken
+    }
 
     // The first meter of a kind ("gain_reduction", "input", "output"):
     // {valid, value}; no such meter, or no frame yet, is not valid.

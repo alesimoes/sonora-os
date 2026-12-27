@@ -120,12 +120,35 @@ int an_old_engine_gets_no_renderer() {
     return 0;
 }
 
+// AS Mastering's analysis (ADR-0389 section 10): the mix as it enters an
+// insert of the Master, only from an engine that says it can.
+int the_mix_before_an_insert_needs_the_capability() {
+    std::string err;
+    {
+        Rig r(config(true));
+        CHECK(r.connected);
+        r.shell().tick();
+        MixBalanceBounceHost host(r.engine, r.shell(), [] { return std::string("/sessions/Song"); });
+        CHECK(host.make_before(err) == nullptr);
+        CHECK(err.find("before a plug-in of the Master") != std::string::npos);
+    }
+    api::testing::FakeEngine::Config cfg = config(true);
+    cfg.capabilities.push_back(api::kCapabilityBounceBeforeInsert);
+    Rig r(cfg);
+    CHECK(r.connected);
+    r.shell().tick();
+    MixBalanceBounceHost host(r.engine, r.shell(), [] { return std::string("/sessions/Song"); });
+    CHECK(host.make_before(err) != nullptr);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     if (renders_stay_out_of_the_bounce_window() != 0) return 1;
     if (an_old_engine_gets_no_renderer() != 0) return 1;
+    if (the_mix_before_an_insert_needs_the_capability() != 0) return 1;
     std::printf("ui_mix_balance_bounce_host: all passed\n");
     return 0;
 }

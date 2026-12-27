@@ -36,6 +36,10 @@ public:
     // replies and events, for Guitar Rebuild (ADR-0379 §6); null, `why` set,
     // when this engine cannot bounce one output.
     std::unique_ptr<ui_mix_balance::TrackRenderer> make_bus(std::string& why);
+    // A renderer of the main mix as it enters an insert of the Master
+    // (before=<insert>, float WAV), for AS Mastering's Master button
+    // (ADR-0389 section 10); null, `why` set, when this engine cannot.
+    std::unique_ptr<ui_mix_balance::TrackRenderer> make_before(std::string& why);
 
 private:
     ui_mix_balance::BounceLink link();

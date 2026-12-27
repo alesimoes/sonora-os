@@ -82,6 +82,9 @@
 #ifdef SONORA_UI_FINISHER_TIPS
 #include "finisher_tips_controller.h"
 #endif
+#if defined(SONORA_UI_MASTER_CONSOLE) && defined(SONORA_UI_MIX_BALANCE)
+#include "master_console_wiring.h"
+#endif
 #include "agent_panel_controller.h"
 #include "shell_model.h"
 #include "sonora/api/plugin_files.h"
@@ -929,6 +932,12 @@ int main(int argc, char** argv) {
 #ifdef SONORA_UI_FINISHER_TIPS
     // The Finisher's tips (plugins/analyze finisher_tips): read from the inserts' telemetry, twice a second.
     const auto finisher_tips = sonora::ui::attach_finisher_tips(view.rootObject(), inserts.controller());
+#endif
+#if defined(SONORA_UI_MASTER_CONSOLE) && defined(SONORA_UI_MIX_BALANCE)
+    // The Master button of AS Mastering (ADR-0389 section 10), on its faceplate.
+    const auto master_console = sonora::ui::wire_master_console(
+        engine, model, session, inserts, view.rootContext(),
+        [&mix_balance_bounces](std::string& why) { return mix_balance_bounces.make_before(why); });
 #endif
 #ifdef SONORA_UI_VOCAL_GLUE
     // Vocal Glue (ADR-0312/0313): the insert menu opens it; the analyzer runs as a

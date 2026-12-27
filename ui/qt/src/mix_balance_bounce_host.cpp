@@ -123,4 +123,25 @@ std::unique_ptr<TrackRenderer> MixBalanceBounceHost::make_bus(std::string& why) 
     return own(std::move(l));
 }
 
+std::unique_ptr<TrackRenderer> MixBalanceBounceHost::make_before(std::string& why) {
+    if (rendering(why)) return nullptr;
+    const auto& caps = engine_.info().capabilities;
+    if (std::find(caps.begin(), caps.end(), api::kCapabilityBounceBeforeInsert) == caps.end()) {
+        why = "This engine cannot render the mix before a plug-in of the Master; update the engine.";
+        return nullptr;
+    }
+    ui_mix_balance::BounceLink l = link();
+    l.argument = [](const std::string& insert_id) {
+        api::BounceOptions o;
+        o.before_insert = static_cast<std::uint64_t>(std::strtoull(insert_id.c_str(), nullptr, 10));
+        // Float, undithered: the analyser wants the overs the console will get.
+        o.file = api::BounceFile::Wav;
+        o.format = api::BounceFormat::Float32;
+        o.dither = api::BounceDither::None;
+        o.name = "AS Mastering analysis";
+        return api::format_bounce_argument(o);
+    };
+    return own(std::move(l));
+}
+
 }  // namespace sonora::ui

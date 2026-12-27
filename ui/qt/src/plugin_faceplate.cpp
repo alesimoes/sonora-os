@@ -3,6 +3,7 @@
 
 #include <algorithm>
 
+#include "mastering2_layout.h"
 #include "stereo_lock_layout.h"
 
 namespace sonora::ui {
@@ -39,6 +40,7 @@ std::vector<Faceplate> build() {
          {"mains", "top", "depth", "width", "adapt", "taper", "mode", "hold", "learn", "listen"}},
         // The bypass is the panel's own switch; the other 35 parameters are all on it.
         {"stereolock", "stereo_lock", "AS Stereo Lock", "AS Stereo Lock", stereo_lock_keys()},
+        {"mastering2", "mastering2", "AS Mastering", "AS Mastering", mastering2_keys()},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};

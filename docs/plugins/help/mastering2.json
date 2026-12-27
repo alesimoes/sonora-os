@@ -1,0 +1,1237 @@
+{
+  "schema": 1,
+  "native": "mastering2",
+  "name": "AS Mastering",
+  "product": "AS Mastering",
+  "family": "Mastering",
+  "title": "AS Mastering",
+  "tagline": "The mastering flow in one insert: fourteen stages in order, set by one button that says why.",
+  "what": "Put it last on the Master strip. Press Master: the mix is measured as it enters the console, each of the fourteen stages is set or left off, and each says in one line what was measured and what was done about it. You then judge at matched loudness, change what you like by hand, and bounce. It never invents a reason: a mix that needs nothing comes out as it went in, only at the right loudness.",
+  "when": [
+    "The mix is finished and has to be brought to streaming, CD or a loudness of your own.",
+    "The low end changes from one song part to another, or the kick and toms lack weight.",
+    "You want to know what is wrong with the mix itself: the list of things to fix there comes with the result."
+  ],
+  "how_to": [
+    "Put AS Mastering on the Master strip, after everything else, and remove any limiter before it.",
+    "Choose the destination, then press Master and wait: the mix is rendered and measured. Cancel changes nothing.",
+    "Read the reasons. Click a stage to see its controls and why it is on or off.",
+    "Listen with A/B: the mix and the master at the same loudness. Delta plays only the difference.",
+    "Turn Bass, Brightness, Width or Loudness for taste, or open a stage and set it yourself. A stage you touch becomes manual, and the next Master leaves it alone.",
+    "Check in mono and on the phone curve, then bounce. Undo puts back what was there before Master."
+  ],
+  "controls": [
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "live, high",
+      "default": "live",
+      "what": "Live keeps the latency low for work; high uses linear-phase crossovers and finer oversampling, for the bounce. Changing it stops the sound for an instant.",
+      "tips": ""
+    },
+    {
+      "key": "m_bass",
+      "label": "Bass",
+      "range": "-100 to 100 %",
+      "default": "0 %",
+      "what": "More or less weight of the kick and toms, up to 4 dB on the hits. It adds to what the stages are set to.",
+      "tips": ""
+    },
+    {
+      "key": "m_bright",
+      "label": "Brightness",
+      "range": "-100 to 100 %",
+      "default": "0 %",
+      "what": "A top shelf of up to 4 dB either way. It adds to what the stages are set to.",
+      "tips": ""
+    },
+    {
+      "key": "m_width",
+      "label": "Width",
+      "range": "-100 to 100 %",
+      "default": "0 %",
+      "what": "Wider or narrower above the low end, by up to 50 points. It adds to what the stages are set to.",
+      "tips": ""
+    },
+    {
+      "key": "m_loud",
+      "label": "Loudness",
+      "range": "-100 to 100 %",
+      "default": "0 %",
+      "what": "Up to 6 dB more or less drive into the limiter. It adds to what the stages are set to.",
+      "tips": ""
+    },
+    {
+      "key": "destination",
+      "label": "Destination",
+      "range": "streaming (-14 LUFS, -1 dBTP), loud (-9 LUFS, -1 dBTP), CD (-9 LUFS, -0.3 dBTP), custom",
+      "default": "streaming (-14 LUFS, -1 dBTP)",
+      "what": "Where the master is going: it sets the loudness Master aims for and the ceiling.",
+      "tips": ""
+    },
+    {
+      "key": "target_lufs",
+      "label": "Target (custom)",
+      "range": "-24 to -6 LUFS",
+      "default": "-14 LUFS",
+      "what": "The loudness Master aims for with the custom destination.",
+      "tips": ""
+    },
+    {
+      "key": "ceiling_dbtp",
+      "label": "Ceiling (custom)",
+      "range": "-6 to 0 dBTP",
+      "default": "-1 dBTP",
+      "what": "The true peak never passed, with the custom destination.",
+      "tips": ""
+    },
+    {
+      "key": "dither",
+      "label": "Dither for the bounce",
+      "range": "none, 16 bit",
+      "default": "none",
+      "what": "Which dither the bounce should use. The console itself never adds noise.",
+      "tips": ""
+    },
+    {
+      "key": "ab",
+      "label": "A/B at matched level",
+      "range": "off, on",
+      "default": "off",
+      "what": "On: you hear the mix before the console, delayed and at the same loudness. Never printed in a bounce.",
+      "tips": ""
+    },
+    {
+      "key": "delta",
+      "label": "Delta",
+      "range": "off, on",
+      "default": "off",
+      "what": "On: you hear only what the console changed. Never printed in a bounce.",
+      "tips": ""
+    },
+    {
+      "key": "check",
+      "label": "Check",
+      "range": "off, mono, phone",
+      "default": "off",
+      "what": "Mono sums the two sides; phone plays through a small-speaker curve. Never printed in a bounce.",
+      "tips": ""
+    },
+    {
+      "key": "s01_on",
+      "label": "Input on",
+      "range": "off, on",
+      "default": "on",
+      "what": "The Input stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s01_manual",
+      "label": "Input manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Input stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s02_on",
+      "label": "Analysis on",
+      "range": "off, on",
+      "default": "on",
+      "what": "The Analysis stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s02_manual",
+      "label": "Analysis manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Analysis stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s03_on",
+      "label": "Corrective EQ on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Corrective EQ stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s03_manual",
+      "label": "Corrective EQ manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Corrective EQ stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s04_on",
+      "label": "De-ess on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The De-ess stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s04_manual",
+      "label": "De-ess manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the De-ess stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s05_on",
+      "label": "Low end on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Low end stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s05_manual",
+      "label": "Low end manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Low end stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s06_on",
+      "label": "Tonal EQ on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Tonal EQ stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s06_manual",
+      "label": "Tonal EQ manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Tonal EQ stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s07_on",
+      "label": "Glue on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Glue stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s07_manual",
+      "label": "Glue manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Glue stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s08_on",
+      "label": "Multiband on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Multiband stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s08_manual",
+      "label": "Multiband manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Multiband stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s09_on",
+      "label": "Colour on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Colour stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s09_manual",
+      "label": "Colour manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Colour stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s10_on",
+      "label": "Transient on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Transient stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s10_manual",
+      "label": "Transient manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Transient stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s11_on",
+      "label": "Image on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Image stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s11_manual",
+      "label": "Image manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Image stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s12_on",
+      "label": "Clip on",
+      "range": "off, on",
+      "default": "off",
+      "what": "The Clip stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s12_manual",
+      "label": "Clip manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Clip stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s13_on",
+      "label": "Limiter on",
+      "range": "off, on",
+      "default": "on",
+      "what": "The Limiter stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s13_manual",
+      "label": "Limiter manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Limiter stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s14_on",
+      "label": "Output on",
+      "range": "off, on",
+      "default": "on",
+      "what": "The Output stage in or out. Its latency stays, so nothing jumps.",
+      "tips": ""
+    },
+    {
+      "key": "s14_manual",
+      "label": "Output manual",
+      "range": "off, on",
+      "default": "off",
+      "what": "Manual: Master leaves the Output stage as you set it. Moving any of its controls turns this on.",
+      "tips": ""
+    },
+    {
+      "key": "s01_trim",
+      "label": "Input trim",
+      "range": "-72 to 24 dB",
+      "default": "0 dB",
+      "what": "Level into the console.",
+      "tips": ""
+    },
+    {
+      "key": "s01_balance",
+      "label": "Input balance",
+      "range": "-100 to 100 %",
+      "default": "0 %",
+      "what": "Left against right.",
+      "tips": ""
+    },
+    {
+      "key": "s01_polarity_l",
+      "label": "Invert left",
+      "range": "off, on",
+      "default": "off",
+      "what": "Flips the polarity of the left side.",
+      "tips": ""
+    },
+    {
+      "key": "s01_polarity_r",
+      "label": "Invert right",
+      "range": "off, on",
+      "default": "off",
+      "what": "Flips the polarity of the right side.",
+      "tips": ""
+    },
+    {
+      "key": "s01_swap",
+      "label": "Swap left and right",
+      "range": "off, on",
+      "default": "off",
+      "what": "Exchanges the sides.",
+      "tips": ""
+    },
+    {
+      "key": "s01_dc_block",
+      "label": "DC blocker",
+      "range": "off, on",
+      "default": "off",
+      "what": "Removes a constant offset.",
+      "tips": ""
+    },
+    {
+      "key": "s03_hpf_on",
+      "label": "EQ high-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Cuts the rumble below its frequency.",
+      "tips": ""
+    },
+    {
+      "key": "s03_hpf_freq",
+      "label": "EQ high-pass frequency",
+      "range": "10 to 2000 Hz",
+      "default": "25 Hz",
+      "what": "Where the high-pass starts.",
+      "tips": ""
+    },
+    {
+      "key": "s03_hpf_slope",
+      "label": "EQ high-pass slope",
+      "range": "6 dB/oct, 12 dB/oct, 18 dB/oct, 24 dB/oct, 36 dB/oct, 48 dB/oct",
+      "default": "12 dB/oct",
+      "what": "How steeply it cuts.",
+      "tips": ""
+    },
+    {
+      "key": "s03_lpf_on",
+      "label": "EQ low-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "Cuts the top above its frequency.",
+      "tips": ""
+    },
+    {
+      "key": "s03_lpf_freq",
+      "label": "EQ low-pass frequency",
+      "range": "1000 to 22000 Hz",
+      "default": "18000 Hz",
+      "what": "Where the low-pass starts.",
+      "tips": ""
+    },
+    {
+      "key": "s03_lpf_slope",
+      "label": "EQ low-pass slope",
+      "range": "6 dB/oct, 12 dB/oct, 18 dB/oct, 24 dB/oct, 36 dB/oct, 48 dB/oct",
+      "default": "12 dB/oct",
+      "what": "How steeply it cuts.",
+      "tips": ""
+    },
+    {
+      "key": "s03_low_freq",
+      "label": "EQ low shelf frequency",
+      "range": "20 to 2000 Hz",
+      "default": "100 Hz",
+      "what": "Corner of the low shelf.",
+      "tips": ""
+    },
+    {
+      "key": "s03_low_gain",
+      "label": "EQ low shelf",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of everything below the corner.",
+      "tips": ""
+    },
+    {
+      "key": "s03_high_freq",
+      "label": "EQ high shelf frequency",
+      "range": "1000 to 20000 Hz",
+      "default": "10000 Hz",
+      "what": "Corner of the high shelf.",
+      "tips": ""
+    },
+    {
+      "key": "s03_high_gain",
+      "label": "EQ high shelf",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of everything above the corner.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell1_freq",
+      "label": "EQ bell 1 frequency",
+      "range": "20 to 20000 Hz",
+      "default": "250 Hz",
+      "what": "Centre of bell 1.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell1_gain",
+      "label": "EQ bell 1",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of bell 1.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell1_q",
+      "label": "EQ bell 1 Q",
+      "range": "0.1 to 18",
+      "default": "1",
+      "what": "Width of bell 1: a high Q is narrow.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell2_freq",
+      "label": "EQ bell 2 frequency",
+      "range": "20 to 20000 Hz",
+      "default": "1000 Hz",
+      "what": "Centre of bell 2.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell2_gain",
+      "label": "EQ bell 2",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of bell 2.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell2_q",
+      "label": "EQ bell 2 Q",
+      "range": "0.1 to 18",
+      "default": "1",
+      "what": "Width of bell 2: a high Q is narrow.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell3_freq",
+      "label": "EQ bell 3 frequency",
+      "range": "20 to 20000 Hz",
+      "default": "3000 Hz",
+      "what": "Centre of bell 3.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell3_gain",
+      "label": "EQ bell 3",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of bell 3.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell3_q",
+      "label": "EQ bell 3 Q",
+      "range": "0.1 to 18",
+      "default": "1",
+      "what": "Width of bell 3: a high Q is narrow.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell4_freq",
+      "label": "EQ bell 4 frequency",
+      "range": "20 to 20000 Hz",
+      "default": "8000 Hz",
+      "what": "Centre of bell 4.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell4_gain",
+      "label": "EQ bell 4",
+      "range": "-24 to 24 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of bell 4.",
+      "tips": ""
+    },
+    {
+      "key": "s03_bell4_q",
+      "label": "EQ bell 4 Q",
+      "range": "0.1 to 18",
+      "default": "1",
+      "what": "Width of bell 4: a high Q is narrow.",
+      "tips": ""
+    },
+    {
+      "key": "s04_freq",
+      "label": "De-ess frequency",
+      "range": "2000 to 16000 Hz",
+      "default": "7500 Hz",
+      "what": "Centre of the band it watches and turns down.",
+      "tips": ""
+    },
+    {
+      "key": "s04_q",
+      "label": "De-ess width (Q)",
+      "range": "0.5 to 4",
+      "default": "1.4",
+      "what": "Width of the band: a high Q is narrow.",
+      "tips": ""
+    },
+    {
+      "key": "s04_threshold",
+      "label": "De-ess threshold",
+      "range": "-60 to 0 dB",
+      "default": "-30 dB",
+      "what": "The band is turned down above this level.",
+      "tips": ""
+    },
+    {
+      "key": "s04_ratio",
+      "label": "De-ess ratio",
+      "range": "1 to 20:1",
+      "default": "4:1",
+      "what": "How strongly it is turned down.",
+      "tips": ""
+    },
+    {
+      "key": "s04_knee",
+      "label": "De-ess knee",
+      "range": "0 to 24 dB",
+      "default": "6 dB",
+      "what": "How gradually it starts.",
+      "tips": ""
+    },
+    {
+      "key": "s04_range",
+      "label": "De-ess range",
+      "range": "0 to 40 dB",
+      "default": "6 dB",
+      "what": "The most it may take away.",
+      "tips": ""
+    },
+    {
+      "key": "s04_attack",
+      "label": "De-ess attack",
+      "range": "0.05 to 50 ms",
+      "default": "0.5 ms",
+      "what": "How fast it grabs.",
+      "tips": ""
+    },
+    {
+      "key": "s04_release",
+      "label": "De-ess release",
+      "range": "5 to 1000 ms",
+      "default": "60 ms",
+      "what": "How fast it lets go.",
+      "tips": ""
+    },
+    {
+      "key": "s05_level",
+      "label": "Low end even out",
+      "range": "0 to 100 %",
+      "default": "60 %",
+      "what": "How much of the unevenness between 40 and 250 Hz is taken away. At most 4 dB per band, and slow enough not to touch a hit.",
+      "tips": ""
+    },
+    {
+      "key": "s05_hit",
+      "label": "Kick and tom weight",
+      "range": "-4 to 4 dB",
+      "default": "0 dB",
+      "what": "More or less low end on the hits only; the bass between them stays.",
+      "tips": ""
+    },
+    {
+      "key": "s05_harmonics",
+      "label": "Low harmonics",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "Adds overtones of the bass, so it is heard on a small speaker.",
+      "tips": ""
+    },
+    {
+      "key": "s05_mono_freq",
+      "label": "Low end mono below",
+      "range": "20 to 500 Hz",
+      "default": "90 Hz",
+      "what": "Below this the two sides come together.",
+      "tips": ""
+    },
+    {
+      "key": "s05_mono_slope",
+      "label": "Low end mono slope",
+      "range": "6 dB/oct, 12 dB/oct, 18 dB/oct, 24 dB/oct, Clean",
+      "default": "12 dB/oct",
+      "what": "How sharply the mono part ends.",
+      "tips": ""
+    },
+    {
+      "key": "s05_mono_width",
+      "label": "Low end width below",
+      "range": "0 to 100 %",
+      "default": "0 %",
+      "what": "What is left of the width down there: 0 is mono, 100 is untouched.",
+      "tips": ""
+    },
+    {
+      "key": "s06_lf_boost",
+      "label": "Tonal low boost",
+      "range": "0 to 14 dB",
+      "default": "0 dB",
+      "what": "Weight at the low frequency.",
+      "tips": ""
+    },
+    {
+      "key": "s06_lf_cut",
+      "label": "Tonal low cut",
+      "range": "0 to 16 dB",
+      "default": "0 dB",
+      "what": "Cut just above the boost: used together they make the low end tight.",
+      "tips": ""
+    },
+    {
+      "key": "s06_lf_freq",
+      "label": "Tonal low frequency",
+      "range": "20 Hz, 30 Hz, 60 Hz, 100 Hz",
+      "default": "60 Hz",
+      "what": "Where the low boost and cut work.",
+      "tips": ""
+    },
+    {
+      "key": "s06_hf_boost",
+      "label": "Tonal high boost",
+      "range": "0 to 16 dB",
+      "default": "0 dB",
+      "what": "Air or presence at the high frequency.",
+      "tips": ""
+    },
+    {
+      "key": "s06_hf_q",
+      "label": "Tonal high bandwidth (Q)",
+      "range": "0.3 to 3",
+      "default": "0.8",
+      "what": "Width of the high boost: a high Q is narrow.",
+      "tips": ""
+    },
+    {
+      "key": "s06_hf_freq",
+      "label": "Tonal high boost frequency",
+      "range": "3 kHz, 4 kHz, 5 kHz, 8 kHz, 10 kHz, 12 kHz, 16 kHz",
+      "default": "3 kHz",
+      "what": "Where the high boost works.",
+      "tips": ""
+    },
+    {
+      "key": "s06_hf_cut",
+      "label": "Tonal high cut",
+      "range": "0 to 20 dB",
+      "default": "0 dB",
+      "what": "Softens the very top.",
+      "tips": ""
+    },
+    {
+      "key": "s06_hf_cut_freq",
+      "label": "Tonal high cut frequency",
+      "range": "5 kHz, 10 kHz, 20 kHz",
+      "default": "5 kHz",
+      "what": "Where the high cut starts.",
+      "tips": ""
+    },
+    {
+      "key": "s06_output",
+      "label": "Tonal output",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "Level after the stage.",
+      "tips": ""
+    },
+    {
+      "key": "s07_threshold",
+      "label": "Glue threshold",
+      "range": "-40 to 0 dB",
+      "default": "-12 dB",
+      "what": "Compression starts above this level.",
+      "tips": ""
+    },
+    {
+      "key": "s07_ratio",
+      "label": "Glue ratio",
+      "range": "1.5:1, 2:1, 4:1, 10:1",
+      "default": "1.5:1",
+      "what": "How strongly the loud part is held.",
+      "tips": ""
+    },
+    {
+      "key": "s07_knee",
+      "label": "Glue knee",
+      "range": "0 to 12 dB",
+      "default": "6 dB",
+      "what": "How gradually it starts.",
+      "tips": ""
+    },
+    {
+      "key": "s07_attack",
+      "label": "Glue attack",
+      "range": "0.1 to 30 ms",
+      "default": "30 ms",
+      "what": "Slow lets the hits through.",
+      "tips": ""
+    },
+    {
+      "key": "s07_release",
+      "label": "Glue release",
+      "range": "50 to 1200 ms",
+      "default": "300 ms",
+      "what": "How fast it lets go, when auto release is off.",
+      "tips": ""
+    },
+    {
+      "key": "s07_auto_release",
+      "label": "Glue auto release",
+      "range": "off, on",
+      "default": "on",
+      "what": "The release follows the music.",
+      "tips": ""
+    },
+    {
+      "key": "s07_hpf_on",
+      "label": "Glue side-chain high-pass",
+      "range": "off, on",
+      "default": "on",
+      "what": "Keeps the bass from driving the compressor.",
+      "tips": ""
+    },
+    {
+      "key": "s07_hpf_freq",
+      "label": "Glue side-chain frequency",
+      "range": "20 to 300 Hz",
+      "default": "90 Hz",
+      "what": "Below this the compressor does not listen.",
+      "tips": ""
+    },
+    {
+      "key": "s07_makeup",
+      "label": "Glue make-up",
+      "range": "-6 to 18 dB",
+      "default": "0 dB",
+      "what": "Level after the stage, when auto make-up is off.",
+      "tips": ""
+    },
+    {
+      "key": "s07_auto",
+      "label": "Glue auto make-up",
+      "range": "off, on",
+      "default": "on",
+      "what": "Keeps the loudness the same with the glue in or out.",
+      "tips": ""
+    },
+    {
+      "key": "s07_mix",
+      "label": "Glue mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Compressed against untouched.",
+      "tips": ""
+    },
+    {
+      "key": "s08_knee",
+      "label": "Multiband knee",
+      "range": "0 to 24 dB",
+      "default": "6 dB",
+      "what": "How gradually every band starts.",
+      "tips": ""
+    },
+    {
+      "key": "s08_link",
+      "label": "Multiband stereo link",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "How far the two sides are held together.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b1_threshold",
+      "label": "Multiband low threshold",
+      "range": "-60 to 0 dB",
+      "default": "-18 dB",
+      "what": "The low band is held above this level.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b1_ratio",
+      "label": "Multiband low ratio",
+      "range": "1 to 20:1",
+      "default": "2:1",
+      "what": "How strongly the low band is held.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b1_attack",
+      "label": "Multiband low attack",
+      "range": "0.05 to 300 ms",
+      "default": "30 ms",
+      "what": "How fast the low band is grabbed.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b1_release",
+      "label": "Multiband low release",
+      "range": "5 to 3000 ms",
+      "default": "300 ms",
+      "what": "How fast the low band is let go.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b1_makeup",
+      "label": "Multiband low make-up",
+      "range": "-12 to 24 dB",
+      "default": "0 dB",
+      "what": "Level of the low band after it.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b2_threshold",
+      "label": "Multiband low-mid threshold",
+      "range": "-60 to 0 dB",
+      "default": "-18 dB",
+      "what": "The low-mid band is held above this level.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b2_ratio",
+      "label": "Multiband low-mid ratio",
+      "range": "1 to 20:1",
+      "default": "2:1",
+      "what": "How strongly the low-mid band is held.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b2_attack",
+      "label": "Multiband low-mid attack",
+      "range": "0.05 to 300 ms",
+      "default": "20 ms",
+      "what": "How fast the low-mid band is grabbed.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b2_release",
+      "label": "Multiband low-mid release",
+      "range": "5 to 3000 ms",
+      "default": "200 ms",
+      "what": "How fast the low-mid band is let go.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b2_makeup",
+      "label": "Multiband low-mid make-up",
+      "range": "-12 to 24 dB",
+      "default": "0 dB",
+      "what": "Level of the low-mid band after it.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b3_threshold",
+      "label": "Multiband high-mid threshold",
+      "range": "-60 to 0 dB",
+      "default": "-18 dB",
+      "what": "The high-mid band is held above this level.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b3_ratio",
+      "label": "Multiband high-mid ratio",
+      "range": "1 to 20:1",
+      "default": "2:1",
+      "what": "How strongly the high-mid band is held.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b3_attack",
+      "label": "Multiband high-mid attack",
+      "range": "0.05 to 300 ms",
+      "default": "10 ms",
+      "what": "How fast the high-mid band is grabbed.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b3_release",
+      "label": "Multiband high-mid release",
+      "range": "5 to 3000 ms",
+      "default": "150 ms",
+      "what": "How fast the high-mid band is let go.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b3_makeup",
+      "label": "Multiband high-mid make-up",
+      "range": "-12 to 24 dB",
+      "default": "0 dB",
+      "what": "Level of the high-mid band after it.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b4_threshold",
+      "label": "Multiband high threshold",
+      "range": "-60 to 0 dB",
+      "default": "-18 dB",
+      "what": "The high band is held above this level.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b4_ratio",
+      "label": "Multiband high ratio",
+      "range": "1 to 20:1",
+      "default": "2:1",
+      "what": "How strongly the high band is held.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b4_attack",
+      "label": "Multiband high attack",
+      "range": "0.05 to 300 ms",
+      "default": "5 ms",
+      "what": "How fast the high band is grabbed.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b4_release",
+      "label": "Multiband high release",
+      "range": "5 to 3000 ms",
+      "default": "100 ms",
+      "what": "How fast the high band is let go.",
+      "tips": ""
+    },
+    {
+      "key": "s08_b4_makeup",
+      "label": "Multiband high make-up",
+      "range": "-12 to 24 dB",
+      "default": "0 dB",
+      "what": "Level of the high band after it.",
+      "tips": ""
+    },
+    {
+      "key": "s09_drive",
+      "label": "Colour drive",
+      "range": "0 to 36 dB",
+      "default": "6 dB",
+      "what": "How hard the curve is driven.",
+      "tips": ""
+    },
+    {
+      "key": "s09_shape",
+      "label": "Colour shape",
+      "range": "soft, warm, hard",
+      "default": "soft",
+      "what": "Soft is even, warm adds second harmonic, hard bites.",
+      "tips": ""
+    },
+    {
+      "key": "s09_mode",
+      "label": "Colour mode",
+      "range": "saturate, exciter",
+      "default": "saturate",
+      "what": "Saturate works on everything, exciter only above the focus.",
+      "tips": ""
+    },
+    {
+      "key": "s09_focus",
+      "label": "Colour focus",
+      "range": "500 to 8000 Hz",
+      "default": "3000 Hz",
+      "what": "Where the exciter starts.",
+      "tips": ""
+    },
+    {
+      "key": "s09_tone",
+      "label": "Colour tone",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "Darker or brighter colour.",
+      "tips": ""
+    },
+    {
+      "key": "s09_mix",
+      "label": "Colour mix",
+      "range": "0 to 100 %",
+      "default": "30 %",
+      "what": "Coloured against untouched.",
+      "tips": ""
+    },
+    {
+      "key": "s09_output",
+      "label": "Colour output",
+      "range": "-24 to 12 dB",
+      "default": "0 dB",
+      "what": "Level after the stage.",
+      "tips": ""
+    },
+    {
+      "key": "s10_attack",
+      "label": "Transient attack",
+      "range": "-15 to 15 dB",
+      "default": "0 dB",
+      "what": "The first instant of each hit, up or down.",
+      "tips": ""
+    },
+    {
+      "key": "s10_sustain",
+      "label": "Transient sustain",
+      "range": "-15 to 15 dB",
+      "default": "0 dB",
+      "what": "What rings after it, up or down.",
+      "tips": ""
+    },
+    {
+      "key": "s10_speed",
+      "label": "Transient speed",
+      "range": "0.25 to 4x",
+      "default": "1x",
+      "what": "How long an attack is taken to be: higher is shorter.",
+      "tips": ""
+    },
+    {
+      "key": "s10_gain",
+      "label": "Transient output",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "Level after the stage.",
+      "tips": ""
+    },
+    {
+      "key": "s11_low_xover",
+      "label": "Image low crossover",
+      "range": "40 to 500 Hz",
+      "default": "150 Hz",
+      "what": "Below this is the low band.",
+      "tips": ""
+    },
+    {
+      "key": "s11_high_xover",
+      "label": "Image high crossover",
+      "range": "1000 to 12000 Hz",
+      "default": "4000 Hz",
+      "what": "Above this is the high band.",
+      "tips": ""
+    },
+    {
+      "key": "s11_width_low",
+      "label": "Image low width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Width of the low band: 0 is mono, 100 is as mixed.",
+      "tips": ""
+    },
+    {
+      "key": "s11_width_mid",
+      "label": "Image mid width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Width of the mid band: 0 is mono, 100 is as mixed.",
+      "tips": ""
+    },
+    {
+      "key": "s11_width_high",
+      "label": "Image high width",
+      "range": "0 to 200 %",
+      "default": "100 %",
+      "what": "Width of the high band: 0 is mono, 100 is as mixed.",
+      "tips": ""
+    },
+    {
+      "key": "s12_drive",
+      "label": "Clip drive",
+      "range": "0 to 18 dB",
+      "default": "0 dB",
+      "what": "Level into the clipper.",
+      "tips": ""
+    },
+    {
+      "key": "s12_ceiling",
+      "label": "Clip ceiling",
+      "range": "-12 to 0 dBFS",
+      "default": "-1 dBFS",
+      "what": "Peaks are rounded at this level.",
+      "tips": ""
+    },
+    {
+      "key": "s12_softness",
+      "label": "Clip softness",
+      "range": "0 to 100 %",
+      "default": "40 %",
+      "what": "0 is a hard corner, 100 a long curve into it.",
+      "tips": ""
+    },
+    {
+      "key": "s12_output",
+      "label": "Clip output",
+      "range": "-12 to 6 dB",
+      "default": "0 dB",
+      "what": "Level after the stage.",
+      "tips": ""
+    },
+    {
+      "key": "s13_drive",
+      "label": "Limiter drive",
+      "range": "0 to 24 dB",
+      "default": "0 dB",
+      "what": "How far the mix is pushed into the ceiling: this is the loudness.",
+      "tips": ""
+    },
+    {
+      "key": "s13_release",
+      "label": "Limiter release",
+      "range": "1 to 1000 ms",
+      "default": "100 ms",
+      "what": "Short is louder, long is cleaner.",
+      "tips": ""
+    },
+    {
+      "key": "s13_low_first",
+      "label": "Limiter lows give way first",
+      "range": "0 to 6 dB",
+      "default": "3 dB",
+      "what": "How much of the reduction the low band takes before the whole mix is turned down, so a kick does not duck the voice.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Signal flow",
+      "text": "Input, analysis, corrective EQ, de-esser, low end, tonal EQ, glue, multiband, colour, transient, image, clip, limiter, output. Every stage can be bypassed alone and keeps its latency, so nothing moves in time."
+    },
+    {
+      "topic": "Low end",
+      "text": "Eight bands of a sixth of an octave from 40 to 250 Hz, each levelled towards the line the song itself has, by at most 4 dB and slowly: it follows a three second average. The hits are then weighted apart from the bass between them, and the bottom is made mono."
+    },
+    {
+      "topic": "Image",
+      "text": "Each band is held at a correlation of 0.25 or more when it is widened: past that the extra width is not given."
+    },
+    {
+      "topic": "Limiter",
+      "text": "Two bands split at 120 Hz with a common true-peak ceiling. The low band gives way first, by the amount set, so a kick does not turn the voice down."
+    },
+    {
+      "topic": "Master",
+      "text": "The engine renders the mix up to this insert; a separate program measures it and applies written rules. The same mix gives the same settings. Only settings come back, never audio. Stages marked manual are not written."
+    },
+    {
+      "topic": "Bounce",
+      "text": "A/B, Delta and Check are for listening only: a bounce ignores them, and they are off when a session opens."
+    },
+    {
+      "topic": "Latency",
+      "text": "The sum of the stages, reported exactly, the same with stages in or out. It is higher in high quality, whose multiband is linear phase."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo. Balance, swap and image work on stereo only."
+    }
+  ],
+  "circuit": "circuits/mastering2.svg",
+  "circuit_caption": "Fourteen stages in series; Master measures the mix before the first one and sets them."
+}

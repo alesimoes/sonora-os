@@ -25,6 +25,12 @@ pending). Nothing here has been compiled or measured yet: section 9.
   look-ahead limiter and true-peak guard hold the ceiling.
 - §9: CPU budget class D, 1.5 x D with everything on. EXPERIMENTAL (built, not
   installed) until measured.
+- §10: The Master button: the engine renders the mix before the insert, a
+  separate program measures and applies written rules, the settings go in as
+  one gesture. Manual stages are not written. It has its own Undo.
+- §11: Stage 11 holds back widening that takes a band under correlation 0.25.
+- §12: Report beside the session, the MP3 peak, and who owns loudness.
+- §13: The faceplate: fourteen tiles, one open stage, a deck always in view.
 
 ## Context
 
@@ -74,7 +80,8 @@ makes it retune. To be removed when the processor's own table is corrected
 `Profile` holds what no parameter holds: loudness and peak as measured, the
 low-end corridor per leveller band, kick and tom fundamentals, resonances, and
 a reason per stage (a code and its figures). It is read and written on control
-threads; the audio thread sees only the corridor, through atomics.
+threads; the audio thread sees only the corridor, through atomics. The same
+text is a file slot ("profile"), which is how the interface hands it over.
 
 ### 5. Hop, latency, determinism
 
@@ -92,8 +99,8 @@ Stage 14 plays the console's input delayed by the latency and brought to the
 output's short-term loudness (`ab`), the difference of the two (`delta`), or
 the output through a mono or phone filter (`check`: mono sum, fourth-order
 high-pass at 400 Hz, low-pass at 9 kHz). `Transport::offline`, added to the SDK
-here, turns all three off. **The host does not set it yet**: until it does, an
-audition left on is printed by a bounce. The raised input of an A/B may pass
+here and set by the host for a bounce, turns all three off, so an audition left
+on is never printed. They are also switched off when a session opens. The raised input of an A/B may pass
 0 dBFS.
 
 The console never dithers: `dither` is the preset it hands to the bounce, which
@@ -156,6 +163,51 @@ build it, run `ctest -R native_mastering2`, render the golden files with
 `sonora-dsp-measure --processor mastering2` and its regenerate option, and
 measure the CPU.
 
+### 10. The Master button
+
+1. `mix.bounce before=<insert>` renders the main mix as it enters that insert
+   of the Master (capability `mix.bounce.before_insert`), float and undithered.
+2. `sonora-analyze master2` measures it, decides (`decide()`: thresholds in one
+   table, the same figures always give the same plan) and renders the song
+   through a real console, up to six times, until the loudness is within
+   0.2 LU. No model, no learned weights.
+3. The interface applies the report as one gesture, so the engine gets one
+   `SetInsertParams`. A stage marked manual is not written, also when it was
+   taken over while the analysis ran.
+
+Every stage carries at least one reason with its figures, also "nothing to do".
+What is better fixed in the mix is listed apart and never compensated.
+
+Plug-in values are mix state, outside Edit > Undo (ADR-0009, `operations.h`),
+so the console keeps its own Undo of the last press rather than widening what
+the shared undo covers. Moving a control or the switch of a stage on the
+faceplate marks the stage manual; automation does not.
+
+### 11. The correlation floor
+
+Stage 11 is AS Imager behind a guard: per band, the side may not exceed what
+gives a correlation of 0.25 (aimed above the promised 0.2 because the average is
+0.3 s long). Only widening is held back: a mix that is wide already is left as
+it is and reported under "fix in the mix".
+
+### 12. Report, codec, loudness
+
+Each press writes the report and the profile to the session's `Mastering`
+folder. The report has the true peak of the master through our own MP3 encoder
+at 320 kbit/s, where the build has one. It is a figure: hearing the encoded
+sound is not built.
+
+`master_loudness_owner()` names the console the owner of loudness once its
+limiter drives, with its destination's figures, so the Bounce window opens with
+Normalise off. Handing the format, depth and dither to that window is not built.
+
+### 13. The faceplate
+
+`FaceplateMastering2.qml`, 900 x 460. Its layout is a table
+(`FaceMastering2.js`) and every parameter is on it, so nothing is left in the
+generic list. Without the controller (a build with no analyser) the button is
+hidden and the stages are set by hand.
+
 ## Consequences
 
 - A better de-esser, compressor or Tube EQ replaces a stage by changing its
@@ -163,6 +215,6 @@ measure the CPU.
 - The default insert has latency (the limiter's look-ahead and the hop), unlike
   the rest of the suite's zero-latency defaults: a mastering limiter that holds
   a true peak needs it.
-- Not decided here and still to do: the Master button and its rules, the
-  offline report, the editor, export presets, mid/side EQ, the resonance tamer,
-  three-band transients, the colour choice, the correlation floor.
+- Not decided here and still to do: the bounce preset of a destination, hearing
+  the codec, mid/side EQ, the resonance tamer, three-band transients, the
+  colour choice.
