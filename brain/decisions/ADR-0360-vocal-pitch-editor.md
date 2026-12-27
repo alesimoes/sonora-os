@@ -12,6 +12,7 @@
   of used audio), ADR-0008 (neutral modules).
 - Amends: ADR-0143 section 3 (tracker, plan pieces) and section 4 (shifter
   used by the editor); asks an amendment of ADR-0358 section 2 (see 6).
+- Amended by: ADR-0398 (notes in time, limits, new vibrato, listening).
 
 ## Summary
 

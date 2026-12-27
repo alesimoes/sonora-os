@@ -7,7 +7,7 @@
 #include "model_access.h"
 #include "pitch_take_audio.h"
 #include "sonora/model/musical_map.h"
-#include "sonora/pitch/onsets.h"
+#include "sonora/ui_pitch/phrase.h"
 
 namespace sonora::ui {
 namespace {
@@ -68,7 +68,7 @@ bool onsets_of(const std::vector<Clip>& clips, std::vector<uint64_t>& places, st
         std::vector<float> mono;
         uint32_t rate = 0;
         if (!read_take_mono(c.wav, c.start, c.length, c.channels, mono, rate, why)) return false;
-        for (const uint64_t onset : pitch::find_onsets(mono, rate)) {
+        for (const uint64_t onset : ui_pitch::onset_places(mono, rate)) {
             out.push_back(uint64_t(c.at) + onset);
         }
     }

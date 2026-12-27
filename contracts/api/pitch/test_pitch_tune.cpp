@@ -103,10 +103,10 @@ static void test_too_long_a_list_is_refused() {
     TuneSpec untouched;
     // Every field at its widest: the characters run out before the notes.
     CHECK(!parse_tune_param(format_tune_param(spec), untouched, why));
-    CHECK(why.find("apply a shorter selection") != std::string::npos);
+    CHECK(why.find("split the region and tune each part") != std::string::npos);
     spec.notes.push_back(widest(big + kMaxTuneNotes));
     CHECK(!validate_tune_spec(spec, why));
-    CHECK(why.find("apply a shorter selection") != std::string::npos);
+    CHECK(why.find("split the region and tune each part") != std::string::npos);
     CHECK(untouched.notes.empty());
 }
 
@@ -164,7 +164,7 @@ static void test_refusals() {
     CHECK(refuses("x=0:10:0:100:50:100:0", "n="));
     CHECK(refuses("n=0:1,5:0:100:50:100:0", "frame number"));
     CHECK(refuses("n=0:10:0:100:50:100:0:0:1,5", "dB"));
-    CHECK(refuses(std::string(kMaxTuneParamChars + 1, 'n'), "shorter selection"));
+    CHECK(refuses(std::string(kMaxTuneParamChars + 1, 'n'), "split the region"));
 }
 
 static void test_notes_fit() {

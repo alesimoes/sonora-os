@@ -2,47 +2,12 @@
 //
 // The Pitch panel's timing row and its audition (ADR-0398): what the notes can
 // be aligned to, the proposals, and the phrase played before Apply.
-#include <algorithm>
 #include <memory>
 
 #include "pitch_panel_controller.h"
-#include "sonora/pitch/phrase_render.h"
+#include "sonora/ui_pitch/phrase.h"
 
 namespace sonora::ui {
-namespace {
-
-// The engine's preview voice holds 60 s; a phrase is judged in far less.
-constexpr uint64_t kLongestListenSeconds = 30;
-
-struct Heard {
-    std::shared_ptr<const std::vector<float>> mono;
-    pitch::VoiceAnalysis analysis;
-    pitch::TargetContour target;
-    bool edited = false;
-    pitch::TimeMap map;
-    uint64_t from = 0, to = 0;
-    std::vector<float> out;
-    std::string why;
-    bool ok = false;
-};
-
-// The phrase to play: the selected notes, or what the roll shows. `sung` asks
-// for their place in the take, else where they are heard now.
-void phrase_of(const ui_pitch::PitchEditorModel& m, const ui_pitch::TimeWindow& shown, bool sung,
-               uint64_t& from, uint64_t& to) {
-    from = shown.from();
-    to = shown.to();
-    if (m.selection().size() > 0) {
-        const api::TuneNote& a = m.note(std::size_t(m.selection().indices().front())).tune;
-        const api::TuneNote& b = m.note(std::size_t(m.selection().indices().back())).tune;
-        from = sung ? a.start : uint64_t(std::max<int64_t>(0, api::tune_heard_start(a)));
-        to = sung ? b.end : uint64_t(std::max<int64_t>(0, api::tune_heard_end(b)));
-    }
-    const pitch::Contour& c = m.analysis().contour;
-    to = std::min({to, from + kLongestListenSeconds * c.rate, uint64_t(c.length)});
-}
-
-}  // namespace
 
 void PitchPanelController::connectTiming() {
     QQuickItem* p = panel_;
@@ -147,32 +112,25 @@ void PitchPanelController::onListen(bool sung) {
         });
         return;
     }
+    struct Heard {
+        ui_pitch::Phrase phrase;
+        std::vector<float> out;
+        std::string why;
+        bool ok = false;
+    };
     auto heard = std::make_shared<Heard>();
-    heard->mono = mono_;
-    heard->analysis = model_.analysis();
-    if (!sung) {
-        const pitch::TargetContour* target = model_.target();
-        heard->edited = target != nullptr;
-        if (target != nullptr) heard->target = *target;
-        heard->map = model_.time_map();
-    }
-    phrase_of(model_, time_, sung, heard->from, heard->to);
+    heard->phrase = ui_pitch::phrase_to_play(model_, time_, sung, mono_);
     const uint64_t ticket = ++listen_ticket_;
-    runner_(
-        [heard] {
-            pitch::PsolaContourShifter shifter;
-            heard->ok = pitch::render_phrase(*heard->mono, heard->analysis,
-                                             heard->edited ? &heard->target : nullptr, heard->map,
-                                             heard->from, heard->to, shifter, heard->out, heard->why);
-        },
-        [this, heard, ticket] {
-            // Another phrase, another region or Stop came first.
-            if (ticket != listen_ticket_) return;
-            edit([&](std::string& why) {
-                why = heard->why;
-                return heard->ok && host_.listen(heard->out, heard->analysis.contour.rate, why);
+    runner_([heard] { heard->ok = ui_pitch::render(heard->phrase, heard->out, heard->why); },
+            [this, heard, ticket] {
+                // Another phrase, another region or Stop came first.
+                if (ticket != listen_ticket_) return;
+                edit([&](std::string& why) {
+                    why = heard->why;
+                    return heard->ok &&
+                           host_.listen(heard->out, heard->phrase.analysis.contour.rate, why);
+                });
             });
-        });
 }
 
 void PitchPanelController::listenRefused(const std::string& why) {

@@ -219,7 +219,7 @@ int test_refused_before_sending() {
     big.set_target_fn(flat_target);
     CHECK(big.open(region(), analysis(many, many.size() * 4800), {}, why));
     CHECK(big.correct_all(why));
-    CHECK(!big.apply(why) && why.find("apply a shorter selection") != std::string::npos);
+    CHECK(!big.apply(why) && why.find("split the region and tune each part") != std::string::npos);
 
     PitchEditorModel unlinked;
     unlinked.set_capability({true, ""});

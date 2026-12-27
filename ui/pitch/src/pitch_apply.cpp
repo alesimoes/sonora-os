@@ -63,7 +63,7 @@ bool PitchEditorModel::apply(std::string& why) {
     // Count, order and ranges, before anything leaves the interface.
     if (!api::validate_tune_spec(edits, reason)) return refuse(why, reason);
     if (api::format_tune_param(edits).size() > api::kMaxTuneParamChars) {
-        return refuse(why, "tune: the note list is too long; apply a shorter selection");
+        return refuse(why, "tune: the note list is too long; split the region and tune each part");
     }
     target();
     if (!preview_problem_.empty()) return refuse(why, preview_problem_);

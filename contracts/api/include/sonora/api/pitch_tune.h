@@ -213,7 +213,7 @@ inline bool validate_tune_spec(const TuneSpec& spec, std::string& why) {
     if (spec.notes.size() > kMaxTuneNotes) {
         return detail::tune_refuse(why, std::to_string(spec.notes.size()) +
                                             " notes, at most " + std::to_string(kMaxTuneNotes) +
-                                            "; apply a shorter selection");
+                                            "; split the region and tune each part");
     }
     for (std::size_t i = 0; i < spec.notes.size(); ++i) {
         const TuneNote& n = spec.notes[i];
@@ -349,13 +349,13 @@ inline bool parse_tune_param(const std::string& text, TuneSpec& spec, std::strin
     if (text.size() > kMaxTuneParamChars) {
         return detail::tune_refuse(why, "note list is longer than " +
                                             std::to_string(kMaxTuneParamChars) +
-                                            " characters; apply a shorter selection");
+                                            " characters; split the region and tune each part");
     }
     const std::vector<std::string> items = detail::split_pitch(text, ';');
     if (items.size() > kMaxTuneNotes) {
         return detail::tune_refuse(why, std::to_string(items.size()) + " notes, at most " +
                                             std::to_string(kMaxTuneNotes) +
-                                            "; apply a shorter selection");
+                                            "; split the region and tune each part");
     }
     TuneSpec out;
     out.notes.reserve(items.size());

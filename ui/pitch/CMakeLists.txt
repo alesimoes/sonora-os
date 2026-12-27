@@ -11,6 +11,7 @@ add_library(sonora_ui_pitch STATIC
   src/pitch_note_edits.cpp
   src/note_times.cpp
   src/pitch_timing.cpp
+  src/phrase.cpp
   src/pitch_selection.cpp
   src/pitch_history.cpp
   src/pitch_apply.cpp
