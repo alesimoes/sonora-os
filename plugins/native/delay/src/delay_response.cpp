@@ -10,7 +10,8 @@
 // n (T_L + T_R) with feedback^(2 n - 1).
 //
 // What the graph does not show: the high-pass and low-pass in the feedback
-// loop (they shape each repeat's tone, not its level at the passband).
+// loop (they shape each repeat's tone, not its level at the passband), nor
+// what the Tape character takes from the treble and the peaks.
 // With tempo sync on, the times follow the host's tempo when the snapshot
 // carries it (ParamSnapshot::host_tempo_bpm) and the Tempo parameter when
 // not, as the processor does. A pure function of a copy of the parameter
@@ -19,6 +20,7 @@
 #include <cmath>
 
 #include "sonora/native/delay.h"
+#include "sonora/native/mix_law.h"
 
 namespace sonora::native {
 
@@ -64,7 +66,7 @@ public:
         const bool right = channel == 1;
         const double tl = seconds_of(p, false), tr = seconds_of(p, true);
         auto level = [&](double power) { return 20.0 * std::log10(std::fmax(1e-9, mix * std::pow(fb, power))); };
-        put(db, n, 0.0, 20.0 * std::log10(std::fmax(1e-9, 1.0 - mix)));
+        put(db, n, 0.0, 20.0 * std::log10(std::fmax(1e-9, p.get(kCharacter, 0.0f) >= 0.5f ? dry_at_unity(mix) : 1.0 - mix)));
         const bool ping = p.get(kPingPong, 0.0f) >= 0.5f;
         for (std::uint32_t k = 1; k <= kMaxRepeats; ++k) {
             const double lvl_a = ping ? level(right ? 2.0 * k - 1.0 : 2.0 * (k - 1.0)) : level(k - 1.0);

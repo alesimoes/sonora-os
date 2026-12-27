@@ -3,7 +3,9 @@
 
 #include <algorithm>
 #include <string>
+#include <utility>
 
+#include "insert_fresh_params.h"
 #include "insert_start_values.h"
 #include "sonora/model/insert_start.h"
 
@@ -41,6 +43,7 @@ std::vector<model::ParamValue> new_insert_params(const api::PluginInfo& plugin, 
                                                  const model::SessionKey& key) {
     std::vector<model::ParamValue> out = model::new_insert_params(ref, key);
     for (model::ParamValue& v : insert_start_values(plugin)) out.push_back(std::move(v));
+    for (model::ParamValue& v : fresh_insert_params(plugin)) out.push_back(std::move(v));
     for (const Seed& s : kSeeds) {
         // LV2 only: a VST3 entry is keyed by numbers, and keeps the old law.
         const std::string uri = std::string("urn:sonora:native:") + s.native;

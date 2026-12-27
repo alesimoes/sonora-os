@@ -1,13 +1,14 @@
 {
   "processor": "org.sonora.delay",
   "class": "A",
-  "note": "ADR-0011 §3.2 first bars. Echo times exact to the sample, up to the longest note at the slowest tempo (1/1 at 20 BPM, 12 s); a host tempo under 20 BPM is bounded and reported. A time change is a 30 ms tap crossfade, so every automatable parameter is swept: times with sync off, note values and tempo with sync on.",
+  "note": "ADR-0011 §3.2 first bars. Echo times exact to the sample, up to the longest note at the slowest tempo (1/1 at 20 BPM, 12 s); a host tempo under 20 BPM is bounded and reported. A time change is a 30 ms tap crossfade, so every automatable parameter is swept: times with sync off, note values and tempo with sync on. characters.* holds Clean and Tape (delay.h, echo_loop.h): the wet peak at 95 % feedback on noise at -6 dBFS, how much more a full-wear Tape repeat loses at 8 kHz than at 1 kHz, the aliasing of the tape saturation at full wear for 5 kHz at -6 dBFS, and the time the wow may move an echo. The bars leave a margin over a numerical model of the design (1.4 linear, 7 dB, -70 dBc, 0.94 ms, 2026-12-27); no build had been measured when they were set.",
   "delay": {
     "thdn_db": -110.0
   },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["time_l", "note_l", "time_r", "note_r", "link", "sync", "tempo", "feedback", "hpf", "lpf", "mix"],
+  "characters": {"loop_peak": 1.7, "tape_darkening_db": 4.0, "tape_alias_dbc": -60.0, "tape_swing_ms": 1.0},
+  "zipper": ["time_l", "note_l", "time_r", "note_r", "link", "sync", "tempo", "feedback", "hpf", "lpf", "mix", "wear"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

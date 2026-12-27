@@ -480,6 +480,40 @@ int bass_mono_panel() {
     return 0;
 }
 
+// AS Tuner and AS Imager: the display that reads the plug-in's meters is on
+// the panel, inside it, clear of every control, and shows dashes, never a
+// value, while no frame has come.
+int meter_windows() {
+    const struct {
+        const char *native, *window, *figure;
+    } cases[] = {{"tuner", "faceTunerWindow", "faceTunerHeard"}, {"imager", "faceImagerWindow", "faceImagerCorrelation"}};
+    for (const auto& c : cases) {
+        const FaceRack* rack = nullptr;
+        for (const FaceRack& f : face_racks())
+            if (std::string(f.native) == c.native) rack = &f;
+        CHECK(rack != nullptr && std::string(rack->curve) == c.native);
+        ClarityRig r(2, {facecat::rack_entry(*rack)});
+        CHECK(r.open("mix", 1600, 900));
+        r.show_panel(0);
+        QQuickItem* plate = named(r.root, k("faceplate_rack"));
+        QQuickItem* window = named(plate, k(c.window));
+        CHECK(plate != nullptr && window != nullptr && window->isVisible());
+        const QRectF panel_at = rect_in(r.root, plate), window_at = rect_in(r.root, window);
+        CHECK(panel_at.adjusted(-0.6, -0.6, 0.6, 0.6).contains(window_at));
+        for (const FaceControl& f : rack->controls) {
+            const char* kind = f.kind == FaceControlKind::Toggle ? "faceToggle_"
+                               : f.kind == FaceControlKind::Selector || f.kind == FaceControlKind::Dial ? "faceSelector_"
+                                                                                                        : "face_";
+            QQuickItem* control = named(plate, k(kind) + k(f.key));
+            CHECK(control != nullptr && control->isVisible());
+            CHECK(!rect_in(r.root, control).intersects(window_at));
+        }
+        QQuickItem* figure = named(window, k(c.figure));
+        CHECK(figure != nullptr && figure->property("text").toString() == k("--"));
+    }
+    return 0;
+}
+
 // AS Finisher (Master): the Loudness, Tilt and Level knobs (ADR-0356
 // sections 16, 17) are on the panel, gated on the engine's Modern step like
 // the Track's macros, and the engine they answer to is printed ungated.
@@ -765,6 +799,12 @@ int echo_panel() {
     const double feedback = position(r, "feedback");
     drag_up(r, named(r.root, k("faceKnob_feedback")), 40);
     CHECK(position(r, "feedback") > feedback + 0.05);
+    // WEAR belongs to TAPE: drawn there and nowhere else.
+    QQuickItem* plate = named(r.root, k("faceplate_echo"));
+    CHECK(named(plate, k("faceSelector_character")) != nullptr && !named(plate, k("face_wear"))->isVisible());
+    r.inserts.paramStep(k("character"), 2);
+    r.settle();
+    CHECK(named(plate, k("face_wear"))->isVisible());
     return 0;
 }
 
@@ -832,7 +872,7 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     if (choosing() || racks() || bands_named()) return 1;
     std::printf("  choosing: ok\n");
-    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || finisher_track_panel() ||
+    if (panel() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || meter_windows() || finisher_track_panel() ||
         finisher_master_panel() || finisher_track_roles() || limiter_true_peak() || tube_sag() || retired_not_listed())
         return 1;
     std::printf("faceplates: ok\n");

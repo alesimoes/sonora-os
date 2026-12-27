@@ -4,12 +4,14 @@
 // Linkwitz-Riley sum), each leg 6 dB down at its crossover, the width of
 // each band set where the signal sits well inside it, a zipper sweep of the
 // widths on a side-only tone (the common sweep's tone is centred, so a
-// width would be inaudible in it), and the common checks.
+// width would be inaudible in it), Mono safe and the meters, and the common
+// checks.
 #include <cmath>
 #include <string>
 
 #include "sonora/measure/measure.h"
 #include "sonora/native/imager.h"
+#include "sonora/native/processor_base.h"
 
 namespace sonora::native::suites {
 
@@ -102,9 +104,70 @@ void widths(Suite& s) {
     }
 }
 
+double correlation(const Chans& y, std::size_t from) {
+    double lr = 0.0, ll = 0.0, rr = 0.0;
+    for (std::size_t i = from; i < y[0].size(); ++i) {
+        lr += static_cast<double>(y[0][i]) * y[1][i];
+        ll += static_cast<double>(y[0][i]) * y[0][i];
+        rr += static_cast<double>(y[1][i]) * y[1][i];
+    }
+    return lr / std::sqrt(ll * rr + 1e-300);
+}
+
+void mono_safe(Suite& s) {
+    const double fs = 48000.0;
+    const Config wide = {{"width_low", 200.0f}, {"width_mid", 200.0f}, {"width_high", 200.0f}};
+    Config safe = wide;
+    safe.push_back({"mono_safe", 1.0f});
+    // measure::noise() is independent per channel: side as loud as mid.
+    const Chans apart = measure::noise(fs, -12.0, 4.0, 71u);
+    const std::size_t from = apart[0].size() / 2;
+    s.info("decorrelated noise at 200 %, Mono safe off: correlation", correlation(run(s, wide, apart, fs), from), "");
+    s.check_le("decorrelated noise at 200 %, Mono safe: anti-correlation", -correlation(run(s, safe, apart, fs), from),
+               s.bar("mono_safe.anti_correlation"), "");
+    {
+        // One side only: already as wide as Mono safe allows, and left so.
+        Chans panned = apart;
+        for (float& v : panned[1]) v = 0.0f;
+        const bool same = run(s, {{"mono_safe", 1.0f}}, panned, fs) == run(s, {}, panned, fs);
+        s.check("hard-panned at 100 %: Mono safe changes nothing, bit for bit", same ? 0.0 : 1.0, 0.0, same, "");
+    }
+    {
+        const Chans sd = side_tone(fs, 1000.0, -12.0, 2.0);
+        s.check_le("out-of-phase tone at 200 %, Mono safe: as wide as it came, |gain|",
+                   std::fabs(gain_db(run(s, safe, sd, fs), sd)), s.bar("width_db"), "dB");
+    }
+    {
+        // Room to widen (side 20 dB under the mid): the width asked for.
+        Chans x = measure::sine(fs, 1000.0, -12.0, 2.0);
+        for (float& v : x[0]) v *= 1.1f;
+        for (float& v : x[1]) v *= 0.9f;
+        const bool same = run(s, safe, x, fs) == run(s, wide, x, fs);
+        s.check("a nearly centred tone at 200 %: Mono safe changes nothing, bit for bit", same ? 0.0 : 1.0, 0.0, same, "");
+    }
+    {
+        // The meters: what the output holds, and nothing on silence.
+        auto p = s.make();
+        measure::apply(*p, wide);
+        p->prepare(fs, 128, 2);
+        const Chans y = measure::render(*p, apart);
+        plugin::TelemetrySnapshot snap;
+        const auto& block = dynamic_cast<ProcessorBase&>(*p).telemetry().block();
+        if (!block.read(snap)) s.fail("the imager published no frame");
+        s.check_le("correlation meter against the render's last second, |error|",
+                   std::fabs(snap.meters[2] - correlation(y, y[0].size() - static_cast<std::size_t>(fs))),
+                   s.bar("mono_safe.meter_error"), "");
+        measure::render(*p, measure::silence(fs, 30.0));
+        if (!block.read(snap)) s.fail("the imager published no frame on silence");
+        const bool none = snap.meters[2] == imager::kNoCorrelation && snap.meters[3] == imager::kNoWidth &&
+                          snap.meters[6] == imager::kNoMonoLoss;
+        s.check("silence: correlation, width and mono loss say there is nothing to read", none ? 0.0 : 1.0, 0.0, none, "");
+    }
+}
+
 // The width and crossover sweeps of the common zipper check, on a tone that
 // has a side.
-void zipper_side(Suite& s) {
+void zipper_side(Suite& s, bool safe) {
     const double fs = 48000.0;
     Chans in = side_tone(fs, 100.0, -6.0, 3.25);
     const auto fade = static_cast<std::size_t>(0.01 * fs);
@@ -113,7 +176,7 @@ void zipper_side(Suite& s) {
     }
     for (const char* id : {"width_low", "width_mid", "width_high"}) {
         auto p = s.make();
-        measure::apply(*p, {});
+        measure::apply(*p, {{"mono_safe", safe ? 1.0f : 0.0f}});
         p->prepare(fs, 128, 2);
         const std::uint32_t idx = measure::param_index(*p, id);
         const native::ParamInfo& info = p->descriptor().params[idx];
@@ -128,7 +191,7 @@ void zipper_side(Suite& s) {
         const Chans out = measure::render(*p, in, ev);
         double worst = 0.0;
         for (const auto& ch : out) worst = std::fmax(worst, measure::hf_residue_peak(ch, fs, start));
-        s.check_le(std::string("zipper, side tone: full-range sweep of '") + id + "', HF residue peak",
+        s.check_le(std::string(safe ? "zipper, side tone, Mono safe: full-range sweep of '" : "zipper, side tone: full-range sweep of '") + id + "', HF residue peak",
                    measure::to_db(worst), s.bar("zipper_dbfs"), "dBFS");
     }
 }
@@ -145,7 +208,9 @@ int imager(const measure::Args& args) {
     flat(s);
     crossovers(s);
     widths(s);
-    zipper_side(s);
+    mono_safe(s);
+    zipper_side(s, false);
+    zipper_side(s, true);
     // No check_latency configuration: the harness measures latency as the
     // cross-correlation lag, which for an all-pass filter bank is its phase
     // delay (1-2 samples), not buffering. The imager adds no buffering and

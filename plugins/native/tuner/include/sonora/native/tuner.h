@@ -29,6 +29,13 @@
 //   costs more latency. Low 65-500 Hz, medium 100-800 Hz, high 160-1100 Hz.
 // - Reference: the pitch of A4 the notes are measured from.
 //
+// One detector hears the sum of both channels: it is for one voice. Two
+// notes at once, or a different one on each side, have no single answer.
+//
+// The meters say what it does: the pitch heard and the note it is pulled
+// to, as MIDI numbers against Reference (57.30 is 30 cents over A3), and
+// the correction applied, in cents. kNoNote where no voice is followed.
+//
 // Where the input has no pitch (breath, consonants, silence), the shifter
 // is not engaged: the output is the input delayed by exactly the latency.
 // Where it has, the delay of a corrected voice wanders within one period of
@@ -57,6 +64,8 @@ enum : std::uint32_t {
     kReference,
     kParamCount,
 };
+// Published as the pitch heard and the target while there is none.
+constexpr float kNoNote = -1.0f;
 // Range -> lowest and highest pitch searched (Hz).
 constexpr double kRangeMinHz[] = {65.0, 100.0, 160.0};
 constexpr double kRangeMaxHz[] = {500.0, 800.0, 1100.0};

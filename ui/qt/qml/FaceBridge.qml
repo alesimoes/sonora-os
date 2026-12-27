@@ -30,7 +30,7 @@ QtObject {
     function now(key) { return values[key] !== undefined ? values[key] : ({ text: "", position: 0, step: -1 }) }
     function spec(key) { return specs[key] !== undefined ? specs[key] : ({ name: key, origin: 0, defaultPosition: 0, labels: [] }) }
     // What the control does, in words; empty for a parameter nobody wrote one for.
-    function help(key) { return Words.help(key, has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono" : "") }
+    function help(key) { return Words.help(key, has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "") }
     function hint(key) {
         const m = spec(key)
         const parts = [m.name + ": " + now(key).text]

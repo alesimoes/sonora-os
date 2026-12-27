@@ -2,11 +2,13 @@
 //
 // The delay against its bars: echoes exact to the sample for milliseconds,
 // note values and host tempo; feedback gain; ping-pong; stability at the
-// top of the feedback range; THD+N; and the common checks.
+// top of the feedback range; THD+N; the Clean and Tape characters; and the
+// common checks.
 #include <cmath>
 #include <cstdlib>
 #include <string>
 
+#include "../src/echo_loop.h"
 #include "sonora/dsp/math.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/delay.h"
@@ -166,6 +168,84 @@ void feedback_and_pingpong(Suite& s) {
     }
 }
 
+// ---- Clean and Tape (delay.h) -------------------------------------------------
+
+Chans run(Suite& s, const Config& c, const Chans& x, double fs) {
+    auto p = s.make();
+    measure::apply(*p, {{"sync", 0.0f}, {"link", 1.0f}});
+    measure::apply(*p, c);
+    p->prepare(fs, 128, 2);
+    return measure::render(*p, x);
+}
+
+// The loss of the second repeat against the first at `hz`, feedback 50 %.
+double repeat_loss_db(Suite& s, double hz, double fs) {
+    Chans x = measure::sine(fs, hz, -30.0, 0.05);
+    measure::band_limit_and_fade(x, fs);
+    x = measure::concat({x, measure::silence(fs, 0.5)});
+    const Chans y = run(s, {{"character", 2.0f}, {"wear", 100.0f}, {"time_l", 100.0f}, {"mix", 100.0f}, {"feedback", 50.0f}}, x, fs);
+    const auto n = static_cast<std::size_t>(0.1 * fs);
+    return measure::to_db(measure::rms(y[0], n - n / 20, 2 * n - n / 20) / measure::rms(y[0], 2 * n - n / 20, 3 * n - n / 20));
+}
+
+void characters(Suite& s) {
+    const double fs = 48000.0;
+    const char* const names[] = {"Digital", "Clean", "Tape"};
+    const Chans loud = measure::noise(fs, -6.0, 6.0, 4u);
+    for (int c = 0; c < 3; ++c) {
+        const Chans y = run(s, {{"character", static_cast<float>(c)}, {"time_l", 30.0f}, {"feedback", 95.0f}, {"mix", 100.0f}}, loud, fs);
+        const double m = std::fmax(measure::peak(y[0]), measure::peak(y[1]));
+        const std::string what = std::string(names[c]) + ", feedback 95 % on noise at -6 dBFS: wet peak";
+        if (c == 0) s.info(what, m, "linear", "the climb Clean and Tape are limited for; kept for saved sessions");
+        else s.check_le(what, m, s.bar("characters.loop_peak"), "linear");
+    }
+    // On an insert the track keeps its level: before the first echo the
+    // output is the input, to the bit, up to 50 % Mix.
+    const Chans dry = measure::noise(fs, -12.0, 0.2, 5u);
+    for (int c = 1; c < 3; ++c) {
+        const Chans y = run(s, {{"character", static_cast<float>(c)}, {"time_l", 300.0f}, {"mix", 50.0f}}, dry, fs);
+        double worst = 0.0;
+        for (std::size_t i = 0; i < y[0].size(); ++i) worst = std::fmax(worst, std::fabs(static_cast<double>(y[0][i]) - dry[0][i]));
+        s.check(std::string(names[c]) + ", mix 50 %: dry off unity by", worst, 0.0, worst == 0.0, "linear");
+    }
+    {
+        const double extra = repeat_loss_db(s, 8000.0, fs) - repeat_loss_db(s, 1000.0, fs);
+        const double bar = s.bar("characters.tape_darkening_db");
+        s.check("Tape, full wear: a repeat loses more at 8 kHz than at 1 kHz by", extra, bar, extra >= bar, "dB", "at least the bar");
+    }
+    {
+        // A whole number of cycles in the 32768-point analysis.
+        const double f0 = std::round(5000.0 * 32768.0 / fs) * fs / 32768.0;
+        const Chans x = measure::sine(fs, f0, -6.0, 1.0);
+        echo::TapeSaturation sat;
+        const double drive = echo::TapeWear::drive(1.0);
+        std::vector<float> y(x[0].size()), plain(x[0].size());
+        for (std::size_t i = 0; i < y.size(); ++i) {
+            y[i] = static_cast<float>(sat.tick(x[0][i], drive));
+            plain[i] = static_cast<float>(std::tanh(drive * x[0][i]) / drive);
+        }
+        s.info("the same curve without anti-aliasing", measure::alias_dbc(plain, 4096, fs, f0), "dBc");
+        s.check_le("tape saturation, full wear, 5 kHz at -6 dBFS: aliasing", measure::alias_dbc(y, 4096, fs, f0),
+                   s.bar("characters.tape_alias_dbc"), "dBc");
+    }
+    {
+        // An impulse every 100 ms: each echo is the largest sample near its due time.
+        Chans x = measure::silence(fs, 3.5);
+        const long step = std::lround(0.1 * fs), delay = std::lround(0.05 * fs);
+        for (long i = step; i + step < static_cast<long>(x[0].size()); i += step) x[0][i] = x[1][i] = 0.1f;
+        const Chans y = run(s, {{"character", 2.0f}, {"wear", 100.0f}, {"time_l", 50.0f}, {"mix", 100.0f}, {"feedback", 0.0f}}, x, fs);
+        double off = 0.0;
+        for (long i = step; i + step < static_cast<long>(x[0].size()); i += step) {
+            long best = i;
+            for (long k = i; k < i + step; ++k) {
+                if (std::fabs(y[0][k]) > std::fabs(y[0][best])) best = k;
+            }
+            off = std::fmax(off, std::fabs(static_cast<double>(best - i - delay)) / fs * 1e3);
+        }
+        s.check_le("Tape, full wear: the wow moves an echo by at most", off, s.bar("characters.tape_swing_ms"), "ms");
+    }
+}
+
 }  // namespace
 
 // The golden configuration, shared with the host tests (sonora-dsp-measure
@@ -180,6 +260,7 @@ int delay(const measure::Args& args) {
     exact_times(s);
     host_tempo_out_of_range(s);
     feedback_and_pingpong(s);
+    characters(s);
     // Every automatable parameter is swept twice (quality.json "zipper"):
     // with sync off below, where the times are heard, and here with sync
     // on, where the note values and the tempo are. Each change of time is
@@ -190,6 +271,12 @@ int delay(const measure::Args& args) {
     measure::check_common(s, golden,
                           {{"dry path, mix 0", {{"mix", 0.0f}}}, {"dry path, ping-pong, mix 0", {{"mix", 0.0f}, {"pingpong", 1.0f}}}},
                           &zipper);
+    const Config tape = {{"sync", 0.0f}, {"character", 2.0f}, {"wear", 60.0f}, {"mix", 50.0f}, {"feedback", 50.0f}};
+    measure::check_zipper(s, tape, ", Tape");
+    measure::check_nonfinite(s, tape);
+    measure::check_reset(s, tape);
+    measure::check_denormals(s, tape);
+    measure::check_cpu(s, tape, ", Tape");
     return s.finish();
 }
 

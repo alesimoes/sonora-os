@@ -1,7 +1,7 @@
 {
   "processor": "org.sonora.reverb",
   "class": "C",
-  "note": "ADR-0011 §3.2 first bars, and the reverberation-time check of native-plugin-suite.md §1.2: T30 per octave band (ISO 3382-1, Schroeder backward integration, time-reversed band filtering) against the set decay, wherever the design curve is flat across the band; bands in a crossover's transition are reported. The first wet sample lands exactly on the pre-delay. Freeze is the lossless network: its level must hold. The spread stage (tests/stereo_image.cpp): the first 50 ms of a centred impulse are decorrelated between the sides, an input on one side is louder on that side there, and the mono fold-down loses no more than two uncorrelated signals would plus a margin. The early reflections that follow the size (ADR-0388) meet the same bars at size 20, 70 and 100 %, and at 70 and 100 % colour a dry-plus-wet impulse at mix 25 % less than the fixed ones do and by no more than early_ripple_db (standard deviation over third octaves, both sides averaged). Class C (space and bus, §3.5).",
+  "note": "ADR-0011 §3.2 first bars, and the reverberation-time check of native-plugin-suite.md §1.2: T30 per octave band (ISO 3382-1, Schroeder backward integration, time-reversed band filtering) against the set decay, wherever the design curve is flat across the band; bands in a crossover's transition are reported. The first wet sample lands exactly on the pre-delay. Freeze is the lossless network: its level must hold. The spread stage (tests/stereo_image.cpp): the first 50 ms of a centred impulse are decorrelated between the sides, an input on one side is louder on that side there, and the mono fold-down loses no more than two uncorrelated signals would plus a margin. The early reflections that follow the size (ADR-0388) meet the same bars at size 20, 70 and 100 %, and at 70 and 100 % colour a dry-plus-wet impulse at mix 25 % less than the fixed ones do and by no more than early_ripple_db (standard deviation over third octaves, both sides averaged). spaces.* holds Plate, Chamber, Room and Hall (tests/spaces.cpp). Its bars leave a margin over a numerical model of the design (side lead 5 to 10 dB, T30 within 0.04 s of 1 s, wet level within 2 dB of Classic, 2026-12-27); no build had been measured when they were set. Class C (space and bus, §3.5).",
   "reverb": {
     "t60_tolerance": 0.05,
     "freeze_drift_db": 0.5,
@@ -14,7 +14,8 @@
   },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["predelay", "decay", "size", "diffusion", "low_ratio", "low_freq", "high_ratio", "high_freq", "low_cut", "high_cut", "width", "freeze", "mix", "spread", "early"],
+  "zipper": ["predelay", "decay", "size", "diffusion", "low_ratio", "low_freq", "high_ratio", "high_freq", "low_cut", "high_cut", "width", "freeze", "mix", "spread", "early", "motion"],
+  "spaces": {"side_lead_db": 3.0, "late_balance_db": 3.0, "level_db": 3.0, "t30_error_s": 0.08},
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 150.0,

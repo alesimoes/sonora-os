@@ -16,7 +16,8 @@
     "Set Key and Scale.",
     "Choose the Voice range that covers the singer.",
     "Set Speed: 0 is hard, a few hundred ms keeps the natural glides.",
-    "Set Amount; check Reference if the track is not at 440 Hz."
+    "Set Amount; check Reference if the track is not at 440 Hz.",
+    "Read the display: the note heard and how many cents off, the note it goes to, and the correction applied."
   ],
   "controls": [
     {
@@ -83,7 +84,7 @@
     },
     {
       "topic": "Channels",
-      "text": "Mono analysis; output follows the input channels."
+      "text": "Mono analysis; output follows the input channels. It is for one voice: two notes at once, or a different one on each side, have no single answer."
     }
   ],
   "circuit": "circuits/tuner.svg",

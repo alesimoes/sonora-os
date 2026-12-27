@@ -20,9 +20,11 @@ std::vector<FaceRack> more_racks() {
         // A string chorus: deep teal, pointers, a switch for the voices.
         {"chorus", "AS Chorus", "AS Chorus", "STRING CHORUS", 0xff2f6f73, 0xff245558, 0xffeef6f6, "paint", 2,
          "pointer", false,
-         {big("rate", "RATE"), big("depth", "DEPTH", {"0", "1", "2", "3", "4"}), big("delay", "DELAY", {"1", "8", "15", "22", "30"}),
+         {big("rate", "RATE"), big("depth", "DEPTH", {"0", "2.5", "5", "7.5", "10"}), big("delay", "DELAY", {"1", "8", "15", "22", "30"}),
           big("mix", "MIX"), small("spread", "SPREAD"), small("feedback", "FEEDBACK"),
-          select("voices", "VOICES", {"1", "2", "3", "4"}), select("shape", "WAVE", {"SINE", "TRI"})}},
+          only_when(small("low_cut", "LOW CUT"), "voicing", 1),
+          select("voices", "VOICES", {"1", "2", "3", "4"}), select("shape", "WAVE", {"SINE", "TRI"}),
+          select("voicing", "VOICING", {"CLASSIC", "WIDE"})}},
         // A phase shifter: stomp-box orange, the sweep first.
         {"phaser", "AS Phaser", "AS Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff2a1a0a, "hammer", 2,
          "knurled", false,
@@ -71,7 +73,8 @@ std::vector<FaceRack> more_racks() {
          "knurled", false,
          {big("width_low", "LOW WIDTH", pct200), big("width_mid", "MID WIDTH", pct200),
           big("width_high", "HIGH WIDTH", pct200), small("low_xover", "LOW X-OVER"),
-          small("high_xover", "HIGH X-OVER")}},
+          small("high_xover", "HIGH X-OVER"), toggle("mono_safe", "MONO SAFE")},
+         "", "", "imager"},
         // A bass-mono strip: dark graphite, the crossover on a big pointer, the curve it draws on the right.
         // IN is the unit's bypass (the panel's own switch), so no toggle of its own.
         {"bass_mono", "AS Bass Mono", "AS Bass Mono", "BASS MONO", 0xff34373a, 0xff232527, 0xffefe4c2, "brushed", 3,

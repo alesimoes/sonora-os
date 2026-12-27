@@ -12,6 +12,19 @@
 // The low band passes through the upper crossover's all-pass too, so the
 // three bands stay aligned. Width is mid/side scaling of the side signal
 // (Blumlein, British Patent 394,325, 1931). No latency.
+//
+// Mono safe (appended; off, and absent from a saved session it is off, bit
+// for bit the imager without it) limits the widening alone: a band is not
+// taken past the width where its side is as loud as its mid, the point
+// where its correlation falls to zero and its mono sum starts to cancel. A
+// band whose source is already past that point is left as wide as it came,
+// so nothing is ever narrowed below the source and a hard-panned or
+// out-of-phase track is not muted.
+//
+// The meters read the output: correlation over 1 s, each band's width (100 %
+// is a side as loud as the mid) and how much the sum to mono loses. A value
+// outside a meter's declared range says there is nothing to read: silence,
+// or one channel.
 #pragma once
 
 #include <memory>
@@ -30,8 +43,13 @@ enum : std::uint32_t {
     kWidthLow,
     kWidthMid,
     kWidthHigh,
+    kMonoSafe,  // appended: indices and ids before it never move
     kParamCount,
 };
+// Published for "nothing to read", each outside its meter's range.
+constexpr float kNoCorrelation = 2.0f;
+constexpr float kNoWidth = -1.0f;
+constexpr float kNoMonoLoss = 1.0f;
 }  // namespace imager
 
 }  // namespace sonora::native

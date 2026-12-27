@@ -12,6 +12,18 @@
 // The delay is the effect, not latency: the dry path is undelayed and the
 // processor reports 0.
 //
+// Character (appended; absent from a saved session it is Digital, the delay
+// that session was mixed with, which the golden files pin):
+// - Digital: a linear loop and a dry that falls as Mix rises.
+// - Clean: the same repeats, with a limiter in the loop (echo_loop.h) that
+//   holds it near 0 dBFS, or the input's own peak when that is hotter, so
+//   a high feedback no longer climbs far over the input (+10.9 dBFS measured at
+//   95 % from noise at -6 dBFS); and a dry at unity up to 50 % Mix.
+// - Tape: Clean, and each repeat goes once more through a tape: saturation,
+//   treble loss, wow and flutter, all four set by Wear. An echo then lands
+//   within the wow's swing of the note (0.94 ms at full Wear), not on the
+//   sample.
+//
 // References: U. Zolzer (ed.), *DAFX*, 2nd ed., Wiley, 2011, ch. 2;
 // J. Dattorro, "Effect Design Part 2", JAES 45(10), 1997.
 #pragma once
@@ -41,8 +53,11 @@ enum : std::uint32_t {
     kHpf,
     kLpf,
     kMix,
+    kCharacter,  // appended: indices and ids before it never move
+    kWear,
     kParamCount,
 };
+enum : int { kDigital = 0, kClean = 1, kTape = 2 };
 // Note values in quarter-note beats, shortest first; the parameter is an
 // index into this table. "T" is triplet (2/3), "D" dotted (3/2).
 constexpr double kNoteBeats[] = {

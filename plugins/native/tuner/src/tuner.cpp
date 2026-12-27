@@ -7,6 +7,7 @@
 #include "sonora/native/processor_base.h"
 #include "sonora/native/tuner_follow.h"
 #include "sonora/native/tuner_pitch.h"
+#include "sonora/native/ui_hints.h"
 
 namespace sonora::native {
 
@@ -32,11 +33,34 @@ const ParamInfo kParams[kParamCount] = {
 
 const Descriptor kDesc = {"org.sonora.tuner", "AS Tuner", "Pitch", 1, kParams, kParamCount, 1, 2, false};
 
+const ParamHint kHints[] = {
+    {"key", "Notes", Widget::Choice, nullptr},      {"scale", "Notes", Widget::Choice, nullptr},
+    {"speed", "Correction", Widget::Knob, nullptr}, {"amount", "Correction", Widget::Knob, nullptr},
+    {"range", "Voice", Widget::Choice, nullptr},    {"reference", "Voice", Widget::Knob, nullptr},
+};
+enum : std::uint32_t { kInSlot, kOutSlot, kHeardSlot, kTargetSlot, kCorrectionSlot };
+const MeterDecl kMeters[] = {
+    kInputMeter,
+    kOutputMeter,
+    {"heard", "Pitch heard", "MIDI", MeterKind::Other, 0.0f, 127.0f},
+    {"target", "Target note", "MIDI", MeterKind::Other, 0.0f, 127.0f},
+    {"correction", "Correction", "cents", MeterKind::Other, -600.0f, 600.0f},
+};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, sizeof kMeters / sizeof kMeters[0], nullptr, 0};
+
 class Tuner final : public ProcessorBase {
 public:
-    Tuner() : ProcessorBase(kDesc) {}
+    Tuner() : ProcessorBase(kDesc) { publish_levels(kInSlot, kOutSlot); }
+    const UiHints* ui_hints() const noexcept override { return &kUi; }
 
 protected:
+    void on_publish(Telemetry& t) noexcept override {
+        const bool voice = follow_.tracking() && heard_ >= 0.0 && notes_.note() >= 0;
+        t.meter(kHeardSlot, voice ? static_cast<float>(heard_) : kNoNote);
+        t.meter(kTargetSlot, voice ? static_cast<float>(notes_.note()) : kNoNote);
+        t.meter(kCorrectionSlot, static_cast<float>(cents_));
+    }
+
     bool on_prepare() override {
         long r = std::lround(value(kRange));
         r = r < 0 ? 0 : (r > 2 ? 2 : r);
@@ -57,6 +81,7 @@ protected:
         follow_.reset();
         notes_.reset();
         cents_ = 0.0;
+        heard_ = -1.0;
         ratio_ = ratio_to_ = 1.0;
         snap_ = false;
         period_ = period_to_ = std::max(shifter_.min_period(), std::min(shifter_.max_period(), sample_rate() / 200.0));
@@ -115,6 +140,7 @@ private:
 
     void correct(double period, double amount, double speed_ms, double ref_hz) noexcept SONORA_RT {
         const double midi = 69.0 + 12.0 * std::log2(sample_rate() / (period * ref_hz));
+        heard_ = midi;
         const int tonic = static_cast<int>(std::lround(value(kKey)));
         const long sc = std::lround(value(kScale));
         const unsigned mask = kScaleMasks[sc < 0 ? 0 : (sc >= static_cast<long>(kScaleCount) ? kScaleCount - 1 : sc)];
@@ -173,6 +199,7 @@ private:
     NoteHold notes_;
     double hop_s_ = 0.005;
     long hop_len_ = 1, ramp_left_ = 0;
+    double heard_ = -1.0;  // the last believed pitch, fractional MIDI
     double cents_ = 0.0, ratio_ = 1.0, ratio_to_ = 1.0, ratio_inc_ = 0.0;
     double period_ = 240.0, period_to_ = 240.0, period_inc_ = 0.0;
     bool snap_ = false;

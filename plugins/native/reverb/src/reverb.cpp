@@ -9,7 +9,9 @@
 #include "sonora/dsp/fdn.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/smoothing.h"
+#include "sonora/native/mix_law.h"
 #include "sonora/native/processor_base.h"
+#include "space_stage.h"
 
 namespace sonora::native {
 
@@ -19,6 +21,7 @@ using namespace reverb;
 
 const char* const kOffOn[] = {"off", "on"};
 const char* const kPatterns[kEarlyPatternCount] = {"fixed", "follows size"};
+const char* const kSpaces[] = {"classic", "plate", "chamber", "room", "hall"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -44,6 +47,13 @@ const ParamInfo kParams[kParamCount] = {
     {"early", "Early reflections", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     // Not automatable: a choice of algorithm, faded when changed by hand.
     {"early_pattern", "Early pattern", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", kPatterns, kEarlyPatternCount, 0.0f},
+    // Classic is the port's default too, not only absent_value: a session
+    // keeps an insert's values as port keys, and a key it lacks is the
+    // default (ADR-0356 section 11). A new insert is given Chamber by the
+    // interface (ui/qt/src/new_insert_params.h).
+    {"space", "Space", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 0.0f, 0.0f, false, false, true, "%.0f", kSpaces, 5, 0.0f},
+    // Not heard in Classic, whose lines stand still.
+    {"motion", "Motion", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 30.0f, 50.0f, true, false, false, "%.0f %%", nullptr, 0},
 };
 
 const Descriptor kDesc = {"org.sonora.reverb", "AS Reverb", "Reverb", 1, kParams, kParamCount, 1, 2, false};
@@ -146,6 +156,8 @@ const ParamHint kHints[] = {
     {"spread", "Output", Widget::Knob, nullptr},
     {"early", "Space", Widget::Knob, nullptr},
     {"early_pattern", "Space", Widget::Switch, nullptr},
+    {"space", "Space", Widget::Choice, nullptr},
+    {"motion", "Space", Widget::Knob, nullptr},
 };
 const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
@@ -183,6 +195,7 @@ protected:
             for (std::uint32_t k = 0; k < kEarlySame; ++k) early_same_[c][k] = early_samples(kEarlySameTaps[c][k].ms, fs);
             for (std::uint32_t k = 0; k < kEarlyCross; ++k) early_cross_[c][k] = early_samples(kEarlyCrossTaps[c][k].ms, fs);
         }
+        spaces_.prepare(fs, static_cast<std::uint32_t>(std::ceil(kMaxPredelayMs * 1e-3 * fs)) + 1, kDiffuserMs);
         fade_len_ = static_cast<std::uint32_t>(std::lround(kFadeSeconds * fs));
         freeze_.set_ramp_samples(static_cast<std::uint32_t>(std::lround(kFreezeSeconds * fs)));
         follow_.set_ramp_samples(fade_len_);
@@ -191,6 +204,14 @@ protected:
     }
 
     void on_reset() noexcept override {
+        start_space();
+        update_filters(0, true);
+        freeze_.reset(value(kFreeze) >= 0.5f ? 1.0 : 0.0);
+        follow_.reset(value(kEarlyPattern) >= 0.5f ? 1.0 : 0.0);
+        ctl_left_ = 0;
+    }
+
+    void reset_classic() noexcept {
         fdn_.set_lengths(size_lengths(), 0, true);
         fdn_.set_decay(decay_spec(false), 0);
         fdn_.reset();
@@ -199,16 +220,24 @@ protected:
             diffused_[c].reset();
             for (auto& a : ap_[c]) a.reset();
             for (auto& a : spread_[c]) a.reset();
-            hp_[c].reset();
-            lp_[c].reset();
             tap_[c].cur = tap_[c].old = predelay_samples();
             tap_[c].fade = fade_len_;
         }
-        update_filters(0, true);
-        freeze_.reset(value(kFreeze) >= 0.5f ? 1.0 : 0.0);
-        follow_.reset(value(kEarlyPattern) >= 0.5f ? 1.0 : 0.0);
         jump_cluster();
-        ctl_left_ = 0;
+    }
+
+    // Only the space that is heard runs, so the one switched to starts empty:
+    // on_reset(), or the bottom of the declick that a change of space makes.
+    // The wet filters too, or the last of the old tail would ring out of them.
+    // Clearing Classic's lines there costs one bounded block (Fdn::reset).
+    void start_space() noexcept {
+        for (int c = 0; c < 2; ++c) {
+            hp_[c].reset();
+            lp_[c].reset();
+        }
+        space_ = static_cast<int>(std::lround(value(kSpace)));
+        if (space_ == kClassic) reset_classic();
+        else spaces_.start(settings(false));
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {
@@ -227,6 +256,14 @@ protected:
         // Outside playback a value takes effect at once; before prepare()
         // there is nothing to apply it to, and on_reset() will.
         if (!jump || !prepared_) return;
+        if (index == kSpace) {
+            if (static_cast<int>(std::lround(value(kSpace))) != space_) start_space();
+            return;
+        }
+        if (space_ != kClassic && (index <= kHighFreq || index == kMotion)) {
+            spaces_.snap(settings(false));
+            return;
+        }
         if (index == kSize || index == kDecay || index == kLowRatio || index == kLowFreq ||
             index == kHighRatio || index == kHighFreq) {
             fdn_.set_lengths(size_lengths(), 0, true);
@@ -246,6 +283,7 @@ protected:
                 std::uint32_t frames) noexcept override {
         const std::uint32_t chs = channels();
         const double g_span = kMaxDiffusion - kMinDiffusion;
+        const bool classic = space_ == kClassic;
         for (std::uint32_t k = 0; k < frames; ++k) {
             if (ctl_left_ == 0) {
                 control();
@@ -262,17 +300,27 @@ protected:
             const dsp::SvfState::Derived& dh = hp_ramp_.next();
             const dsp::SvfState::Derived& dl = lp_ramp_.next();
 
-            double x[2] = {0.0, 0.0};
-            for (std::uint32_t c = 0; c < chs; ++c) {
-                pre_[c].push(in[c][k]);
-                double v = tap_[c].read(pre_[c], fade_len_);
-                for (auto& a : ap_[c]) v = a.tick(v, g);
-                x[c] = v;
-                diffused_[c].push(static_cast<float>(v));
-            }
             double wl, wr;
-            fdn_.tick(x[0], x[1], frz, wl, wr);
-            if (chs == 2) {
+            if (classic) {
+                double x[2] = {0.0, 0.0};
+                for (std::uint32_t c = 0; c < chs; ++c) {
+                    pre_[c].push(in[c][k]);
+                    double v = tap_[c].read(pre_[c], fade_len_);
+                    for (auto& a : ap_[c]) v = a.tick(v, g);
+                    x[c] = v;
+                    diffused_[c].push(static_cast<float>(v));
+                }
+                fdn_.tick(x[0], x[1], frz, wl, wr);
+            } else if (chs == 2) {
+                spaces_.tick(in[0][k], in[1][k], g, spread, frz, wl, wr);
+            } else {
+                // One channel into both halves and their sum out, at the
+                // power one side alone has.
+                const double x = 0.7071067811865476 * in[0][k];
+                spaces_.tick(x, x, g, spread, frz, wl, wr);
+                wl = 0.7071067811865476 * (wl + wr);
+            }
+            if (chs == 2 && classic) {
                 // The allpasses run at any spread, so raising it never
                 // starts them from a stale state. At 0 % the sums below
                 // are the network's outputs to the bit (the golden files).
@@ -283,6 +331,8 @@ protected:
                 const double early = spread * (1.0 - frz) * early_level;
                 wl += spread * (sl - wl) + early * early_field(0, follow);
                 wr += spread * (sr - wr) + early * early_field(1, follow);
+            }
+            if (chs == 2) {
                 const double m = 0.5 * (wl + wr), s = 0.5 * width * (wl - wr);
                 wl = m + s;
                 wr = m - s;
@@ -295,7 +345,7 @@ protected:
             for (std::uint32_t c = 0; c < chs; ++c) {
                 const double w = lp_[c].tick(dl, hp_[c].tick(dh, wet[c]));
                 const double dry = in[c][k];
-                out[c][k] = static_cast<float>(dry + mix * (w - dry));
+                out[c][k] = static_cast<float>(classic ? dry + mix * (w - dry) : dry_at_unity(mix) * dry + mix * w);
             }
         }
     }
@@ -345,7 +395,7 @@ private:
         return (1.0 - w) * cluster_at(cluster_old_, c) + w * cluster_at(cluster_, c);
     }
 
-    void design_cluster(long size) noexcept {
+    void design_cluster(std::uint32_t size) noexcept {
         const double scale = size_scale(0.01 * static_cast<double>(size)) / size_scale(kEarlyDefaultSize);
         for (int c = 0; c < 2; ++c) {
             for (std::uint32_t k = 0; k < kEarlySame; ++k)
@@ -362,9 +412,20 @@ private:
         cluster_fade_ = fade_len_;
     }
 
-    long size_percent() const noexcept {
+    std::uint32_t size_percent() const noexcept {
         const long s = std::lround(value(kSize));
-        return s < 0 ? 0 : (s > 100 ? 100 : s);
+        return static_cast<std::uint32_t>(s < 0 ? 0 : (s > 100 ? 100 : s));
+    }
+
+    // What the spaces run on. advance: as decay_spec().
+    SpaceStage::Settings settings(bool advance) noexcept {
+        SpaceStage::Settings s;
+        s.space = space_;
+        s.size_percent = size_percent();
+        s.predelay = predelay_samples();
+        s.motion = 0.01 * smoother(kMotion).current();
+        s.decay = decay_spec(advance);
+        return s;
     }
 
     const std::uint32_t* size_lengths() const noexcept {
@@ -391,7 +452,21 @@ private:
         return s;
     }
 
+    bool decay_moving() noexcept {
+        return smoother(kDecay).moving() || smoother(kLowRatio).moving() || smoother(kLowFreq).moving() ||
+               smoother(kHighRatio).moving() || smoother(kHighFreq).moving();
+    }
+
     void control() noexcept {
+        smoother(kMotion).advance(kControl);
+        if (smoother(kLowCut).moving() || smoother(kHighCut).moving()) update_filters(kControl, false);
+        const bool frozen = freeze_.current() != 0.0 || freeze_.target() != 0.0;
+        const bool moving = decay_moving();
+        if (space_ == kClassic) control_classic(moving, frozen);
+        else spaces_.control(settings(moving), moving, frozen, kControl, fade_len_);
+    }
+
+    void control_classic(bool moving, bool frozen) noexcept {
         // Size: a crossfade to the new lengths, started only from rest; a
         // fast sweep becomes a chain of clean 30 ms crossfades.
         // Held while freeze is on or on its way: nothing absorbs then, so a
@@ -400,7 +475,6 @@ private:
         // the network, -11 to +3.5 dB over 50 round trips, test_fdn.cpp).
         // The new size applies once freeze is fully off.
         bool redesign = false;
-        const bool frozen = freeze_.current() != 0.0 || freeze_.target() != 0.0;
         if (!fdn_.fading() && !frozen) {
             const std::uint32_t* want = size_lengths();
             const std::uint32_t* have = fdn_.lengths();
@@ -424,11 +498,7 @@ private:
                 t.fade = 0;
             }
         }
-        const bool moving = smoother(kDecay).moving() || smoother(kLowRatio).moving() ||
-                            smoother(kLowFreq).moving() || smoother(kHighRatio).moving() ||
-                            smoother(kHighFreq).moving();
         if (moving || redesign) fdn_.set_decay(decay_spec(true), kControl);
-        if (smoother(kLowCut).moving() || smoother(kHighCut).moving()) update_filters(kControl, false);
     }
 
     void update_filters(std::uint32_t m, bool jump) noexcept {
@@ -459,10 +529,12 @@ private:
     dsp::SvfState hp_[2], lp_[2];
     dsp::DelayLine diffused_[2];
     Cluster cluster_, cluster_old_;
-    long cluster_size_ = -1;
+    std::int64_t cluster_size_ = -1;
     std::uint32_t cluster_fade_ = 0;
     dsp::LinearSmoother freeze_;
     dsp::LinearSmoother follow_;  // the early pattern, 0 fixed to 1 following the size
+    SpaceStage spaces_;
+    int space_ = kClassic;  // the one that runs
     std::uint32_t fade_len_ = 1;
     std::uint32_t ctl_left_ = 0;
 };
