@@ -71,17 +71,17 @@
       "key": "mode",
       "label": "Mode",
       "range": "Track, Notch",
-      "default": "Track",
-      "what": "Track subtracts the learned hum. Notch filters the harmonics.",
-      "tips": ""
+      "default": "Notch",
+      "what": "Notch filters the first 32 harmonics, whatever plays over them. Track subtracts the learned hum up to 8 kHz.",
+      "tips": "Track is for hum that is louder than the playing; under a louder guitar it lets the hum through. Use Notch there."
     },
     {
       "key": "hold",
       "label": "Hold",
       "range": "off, on",
       "default": "off",
-      "what": "Stops learning and keeps the hum as it is.",
-      "tips": "Use it over a passage with no hum-free gaps."
+      "what": "Track mode only: stops learning and keeps the hum as it is. A harmonic that can no longer be told from the playing is left alone, not subtracted.",
+      "tips": "Learn over a few seconds of hum alone, then hold."
     },
     {
       "key": "learn",

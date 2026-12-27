@@ -37,6 +37,11 @@ constexpr double kCauchy = 2.5;
 // A template built from noise alone has an exponential ratio of mean 2, so
 // kSnrLo = 12 admits a stray harmonic one time in 400.
 constexpr double kSnrLo = 12.0, kSnrHi = 60.0;
+// While held: the spread follows the signal in about 20 cycles (a third of a
+// second), so that a guitar coming in stops steering the loop at once, and one
+// cycle can move the share of the template found by no more than this many
+// times the template.
+constexpr double kHoldNoiseAlpha = 0.05, kHoldMaxShare = 4.0;
 constexpr std::uint32_t kLagrangeTaps = 8;
 constexpr std::uint32_t kResampleParts = 4;
 constexpr std::uint32_t kStepsPerChannel = kResampleParts + 1;
@@ -105,6 +110,8 @@ void HumTracker::reset(double nominal_hz) noexcept {
             scatter_[c][n] = 0.0;
             gain_[c][n] = 0.0;
             seen_[c][n] = 0;
+            noise_[c][n] = 0.0;
+            present_[c][n] = 1.0;
         }
     }
     // The rings are not cleared: nothing reads a sample the new run has not
@@ -276,7 +283,7 @@ double HumTracker::phase_fit(double* r_cycles) const noexcept {
             const double cn2 = std::norm(tmpl_[c][n]);
             w[c][n] = 0.0;
             if (cn2 < 1e-24) continue;
-            w[c][n] = cn2 * cn2 / (cn2 + scatter_[c][n]);
+            w[c][n] = cn2 * cn2 / (cn2 + spread(c, n));
             const std::complex<double> r = x_[c][n] * std::conj(tmpl_[c][n]);
             ang[c][n] = std::atan2(r.imag(), r.real());
             num += w[c][n] * n * ang[c][n];
@@ -292,7 +299,7 @@ double HumTracker::phase_fit(double* r_cycles) const noexcept {
             if (w[c][n] == 0.0) continue;
             double e = ang[c][n] - n * t0;
             e -= kTwoPi * std::round(e / kTwoPi);
-            const double s2 = (scatter_[c][n] + 1e-30) / (2.0 * std::norm(tmpl_[c][n]));
+            const double s2 = (spread(c, n) + 1e-30) / (2.0 * std::norm(tmpl_[c][n]));
             const double wr = w[c][n] / (1.0 + e * e / (kCauchy * kCauchy * s2));
             num += wr * n * (n * t0 + e);
             den += wr * n * n;
@@ -321,7 +328,7 @@ void HumTracker::loop_step() noexcept {
                 for (std::uint32_t n = 1; n <= nlim_; ++n, e *= rot) {
                     const double t2 = std::norm(tmpl_[c][n]);
                     if (t2 < 1e-24) continue;
-                    dev += std::norm(x_[c][n] * e - tmpl_[c][n]) / (scatter_[c][n] + 0.01 * t2 + 1e-30);
+                    dev += std::norm(x_[c][n] * e - tmpl_[c][n]) / (spread(c, n) + 0.01 * t2 + 1e-30);
                     cnt += 1.0;
                 }
             }
@@ -439,10 +446,53 @@ double HumTracker::offset(double phase) const noexcept {
     return th_ + 0.5 * a_ * dt * dt;
 }
 
+void HumTracker::set_hold(bool hold) noexcept {
+    if (hold && !hold_) begin_hold();
+    hold_ = hold;
+}
+
+// What the held template starts from: its own spread, all of it present.
+void HumTracker::begin_hold() noexcept {
+    for (std::uint32_t c = 0; c < ch_; ++c) {
+        for (std::uint32_t n = 1; n <= kHumMaxHarmonics; ++n) {
+            noise_[c][n] = scatter_[c][n];
+            present_[c][n] = 1.0;
+        }
+    }
+}
+
+// Held, the template no longer averages the music out, and the music pulls the
+// loop: a phase error of a sixth of a cycle at a harmonic makes the
+// subtraction add to it (audit 2026-12-27: harmonics 2 to 8 dB louder). So the
+// share of the template still in the signal, in phase, is measured (the
+// projection of each cycle on it, averaged over `adapt`), and no more than
+// that share less its own standard error is subtracted: a hum that cannot be
+// told from the programme is left alone, never added to. Runs on disturbed
+// cycles too: a pick is exactly what the spread must learn.
+void HumTracker::hold_step(std::uint32_t c, double alpha) noexcept {
+    const std::complex<double> rot = std::polar(1.0, -theta_used_);
+    std::complex<double> e = rot;
+    const double error_share = 0.5 * alpha / (2.0 - alpha);
+    for (std::uint32_t n = 1; n <= kHumMaxHarmonics; ++n, e *= rot) {
+        const double cn2 = std::norm(tmpl_[c][n]);
+        if (seen_[c][n] < 2 || cn2 < 1e-24) continue;
+        const std::complex<double> xr = x_[c][n] * e;
+        noise_[c][n] += kHoldNoiseAlpha * (std::norm(xr - tmpl_[c][n]) - noise_[c][n]);
+        const double share = std::clamp((xr * std::conj(tmpl_[c][n])).real() / cn2, -kHoldMaxShare, kHoldMaxShare);
+        present_[c][n] += alpha * (share - present_[c][n]);
+        const double snr = cn2 * (2.0 - alpha) / (alpha * (scatter_[c][n] + 1e-30));
+        const double sure = present_[c][n] - std::sqrt(error_share * noise_[c][n] / cn2);
+        gain_[c][n] = smoothstep01((snr - kSnrLo) / (kSnrHi - kSnrLo)) * std::clamp(sure, 0.0, 1.0);
+    }
+}
+
 // Folds the cycle (turned back by the phase error) into one channel's template
 // and scatter, and works out the confidence of each harmonic.
 void HumTracker::template_step(std::uint32_t c) noexcept {
-    if (disturbed_) return;
+    if (disturbed_) {
+        if (hold_) hold_step(c, 1.0 - std::exp(-boost_ / (adapt_ * f_int_)));
+        return;
+    }
     const double boost = settle_ > 0 ? boost_ * kSettleBoost : boost_;
     const double alpha_c = 1.0 - std::exp(-boost / (adapt_ * f_int_));
     const std::complex<double> rot = std::polar(1.0, -theta_used_);
@@ -476,6 +526,11 @@ void HumTracker::template_step(std::uint32_t c) noexcept {
             tmpl_[c][n] += alpha * d;
         }
         if (learn && m < 0xFFFFFFFFu) ++seen_[c][n];
+        // Learned under a Hold that was on from the start: the hold begins here.
+        if (learn && hold_) {
+            noise_[c][n] = scatter_[c][n];
+            present_[c][n] = 1.0;
+        }
         const double cn2 = std::norm(tmpl_[c][n]);
         const double snr = cn2 * (2.0 - alpha) / (alpha * (scatter_[c][n] + 1e-30));
         gain_[c][n] = smoothstep01((snr - kSnrLo) / (kSnrHi - kSnrLo));
@@ -484,6 +539,7 @@ void HumTracker::template_step(std::uint32_t c) noexcept {
             coh_den_ += cn2 + scatter_[c][n];
         }
     }
+    if (hold_) hold_step(c, alpha_c);
     if (c + 1 == ch_ && settle_ > 0) --settle_;
     if (c + 1 == ch_) coherence_ = coh_den_ > 1e-30 ? coh_num_ / coh_den_ : 0.0;
 }
