@@ -1,0 +1,16 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "clip",
+  "presets": [
+    {"name": "Kick Shave", "group": "Kick",
+     "params": {"input": 3, "output": -3, "softness": 30}},
+    {"name": "Snare Shave", "group": "Snare",
+     "params": {"input": 4, "output": -4, "softness": 25}},
+    {"name": "Tom Safe", "group": "Toms",
+     "params": {"input": 2, "output": -2, "softness": 50}},
+    {"name": "Drum Bus", "group": "Drum bus",
+     "params": {"input": 2, "output": -2, "softness": 40, "link": 1}},
+    {"name": "Master", "group": "Mix bus",
+     "params": {"input": 1, "output": -1, "softness": 20, "link": 1}}
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "fet",
+  "presets": [
+    {"name": "Vocal Forward", "group": "Vocals",
+     "params": {"input": 6, "output": -3, "attack": 1.5, "release": 200, "ratio": 0}},
+    {"name": "Snare Smack", "group": "Snare",
+     "params": {"input": 8, "output": -5, "attack": 3, "release": 100, "ratio": 0}},
+    {"name": "Room Crush", "group": "Room",
+     "params": {"input": 12, "output": -6, "attack": 0.3, "release": 80, "ratio": 4}},
+    {"name": "Bass Grip", "group": "Bass",
+     "params": {"input": 6, "output": -3, "attack": 2, "release": 250, "ratio": 1}},
+    {"name": "Parallel Drums", "group": "Drum bus",
+     "params": {"input": 12, "output": -6, "attack": 0.8, "release": 80, "ratio": 3, "mix": 35}}
+  ]
+}

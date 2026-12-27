@@ -1,0 +1,22 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "tape",
+  "presets": [
+    {"name": "Drum Bus 15", "group": "Drum bus",
+     "params": {"drive": 9, "output": -9, "speed": 1, "bump": 60}},
+    {"name": "Drum Smash 7.5", "group": "Drum bus",
+     "params": {"drive": 18, "output": -15, "speed": 0, "bump": 80}},
+    {"name": "Bass Thick 15", "group": "Bass",
+     "params": {"drive": 10, "output": -10, "speed": 1, "bump": 90}},
+    {"name": "Guitar Bus Smooth", "group": "Guitar",
+     "params": {"drive": 8, "output": -8, "speed": 1, "eq": 1, "bump": 30}},
+    {"name": "Vocal Warm 15", "group": "Vocals",
+     "params": {"drive": 7, "output": -7, "speed": 1, "bump": 20}},
+    {"name": "Mix 30 Clean", "group": "Mix bus",
+     "params": {"drive": 2, "output": -2, "speed": 2, "bump": 30}},
+    {"name": "Mix 15 Glue", "group": "Mix bus",
+     "params": {"drive": 5, "output": -5, "speed": 1, "eq": 1, "bump": 50}},
+    {"name": "Worn Machine", "group": "Effects",
+     "params": {"drive": 12, "output": -12, "speed": 0, "bump": 70, "motion": 1, "wow": 0.2, "flutter": 0.12}}
+  ]
+}

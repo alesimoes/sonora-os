@@ -57,6 +57,7 @@ set(SONORA_MODEL_SOURCES
   src/op_codec_window_write.cpp
   src/op_codec_write.cpp
   src/plan.cpp
+  src/preset_step.cpp
   src/match_track.cpp
   src/layer_track.cpp
   src/plan_sources.cpp
@@ -303,6 +304,11 @@ add_test(NAME model_compound COMMAND test_model_compound)
 add_executable(test_model_plan tests/test_plan.cpp)
 target_link_libraries(test_model_plan PRIVATE sonora_model_audited)
 add_test(NAME model_plan COMMAND test_model_plan)
+
+# A plug-in preset load is one undo step, values included (ADR-0393).
+add_executable(test_model_preset_step tests/test_preset_step.cpp)
+target_link_libraries(test_model_preset_step PRIVATE sonora_model_audited)
+add_test(NAME model_preset_step COMMAND test_model_preset_step)
 
 # Range-local validation (BACKLOG Track 2 item 8), audited member by member.
 add_executable(test_model_local_edit tests/test_local_edit.cpp)

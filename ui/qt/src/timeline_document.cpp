@@ -53,17 +53,21 @@ ModelDocument::ModelDocument(Snapshot initial, std::size_t budget_bytes)
     : budget_(budget_bytes), history_(std::move(initial), budget_bytes) {}
 
 bool ModelDocument::submit(const Operation& op, std::string& why) {
-    return history_.apply(op, why);
+    if (!history_.apply(op, why)) return false;
+    preset_steps_.applied(op, history_.current().revision);
+    return true;
 }
 
 bool ModelDocument::undo(std::string& why) {
-    if (history_.undo()) return true;
+    const std::optional<Operation> values = preset_steps_.values(history_, true);
+    if (history_.undo()) return !values || history_.apply(*values, why);
     why = "nothing to undo";
     return false;
 }
 
 bool ModelDocument::redo(std::string& why) {
-    if (history_.redo()) return true;
+    const std::optional<Operation> values = preset_steps_.values(history_, false);
+    if (history_.redo()) return !values || history_.apply(*values, why);
     why = "nothing to redo";
     return false;
 }
@@ -77,6 +81,7 @@ Id ModelDocument::reserve_id() {
 
 bool ModelDocument::reset(Snapshot s, const std::string&, std::string&) {
     history_ = History(std::move(s), budget_);
+    preset_steps_.reset();
     next_unreserved_ = 0;
     ++session_generation_;
     return true;

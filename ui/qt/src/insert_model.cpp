@@ -34,6 +34,8 @@ InsertModel::InsertModel(TimelineDocument& doc, SessionModel& session, QObject* 
         resetTrimHistory();
         if (trim_files_) trim_files_->reset();
         refreshTrim(false);
+        preset_last_.clear();
+        refreshPresets();
     });
     refresh();
 }
@@ -49,6 +51,8 @@ void InsertModel::onCatalog(const api::PluginCatalog& c) {
     ctl_.set_catalog(c);
     refresh();
     refreshPanel();
+    // The same plug-in may have other parameters in this engine.
+    reloadPresets();
     emit browserChanged();
 }
 

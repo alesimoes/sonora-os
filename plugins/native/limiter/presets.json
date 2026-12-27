@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "limiter",
+  "presets": [
+    {"name": "Drum Safe", "group": "Drum bus",
+     "params": {"ceiling": -1, "release": 60}},
+    {"name": "Bass Peak", "group": "Bass",
+     "params": {"ceiling": -3, "release": 150}},
+    {"name": "Bus Catch", "group": "Buses",
+     "params": {"ceiling": -1, "release": 120, "lookahead": 1.5}},
+    {"name": "Master True Peak", "group": "Mix bus",
+     "params": {"ceiling": -1, "release": 100, "lookahead": 3, "true_peak": 1}}
+  ]
+}

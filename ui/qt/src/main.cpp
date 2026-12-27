@@ -90,6 +90,9 @@
 #include "sonora/client/socket_engine.h"
 #include "sonora/peak_file.h"
 #include "sonora/platform/ipc.h"
+#include "plugin_preset_files.h"
+#include "sonora/presets/disk_preset_files.h"
+#include "sonora/presets/param_preset_library.h"
 #include "theme.h"
 #include "capture.h"
 #include "timeline_document.h"
@@ -429,6 +432,9 @@ int main(int argc, char** argv) {
     InsertModel inserts(document, session);
     QSettingsPanelSettings panel_settings;
     inserts.setPanelSettings(&panel_settings);
+    sonora::presets::DiskPresetFiles preset_files;
+    sonora::presets::ParamPresetLibrary plugin_presets(factory_param_presets, user_param_preset_root(), preset_files);
+    inserts.setPresetLibrary(&plugin_presets);
     SendModel sends(document, session);
     device_changed = [&sends]() { sends.deviceChanged(); };
     sends.setLiveSender([&engine](bool aux, model::Id id, float linear) {

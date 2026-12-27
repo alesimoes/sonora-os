@@ -49,6 +49,21 @@ add_executable(native_audible_defaults tests/test_audible_defaults.cpp)
 target_link_libraries(native_audible_defaults PRIVATE sonora_native_tape sonora_native_delay)
 add_test(NAME native_audible_defaults COMMAND native_audible_defaults)
 
+# Every factory preset (plugins/native/*/presets.json, ADR-0393) loads, and
+# names parameters its processor has, in range. The files are found by name:
+# a processor that gains presets needs its factory in the test's table only.
+add_executable(test_native_factory_presets tests/test_factory_presets.cpp)
+target_link_libraries(test_native_factory_presets PRIVATE sonora_presets
+  sonora_native_amp sonora_native_bass_mono sonora_native_cab sonora_native_chorus sonora_native_clip sonora_native_compressor
+  sonora_native_deesser sonora_native_dehum sonora_native_delay sonora_native_eq sonora_native_fet
+  sonora_native_gate sonora_native_imager sonora_native_limiter sonora_native_mastering
+  sonora_native_mixbus sonora_native_multiband sonora_native_opto sonora_native_passiveeq
+  sonora_native_phaser sonora_native_reverb sonora_native_saturator sonora_native_stereo_lock sonora_native_sub sonora_native_tape
+  sonora_native_transformer sonora_native_transient sonora_native_tremolo sonora_native_tube
+  sonora_native_tonaltrim sonora_native_tuner sonora_native_utility sonora_native_varimu sonora_native_vocal_balance)
+target_compile_definitions(test_native_factory_presets PRIVATE SONORA_NATIVE_DIR="${CMAKE_CURRENT_SOURCE_DIR}/..")
+add_test(NAME native_factory_presets COMMAND test_native_factory_presets)
+
 # Every processor's default reports 0 samples of latency, its higher-quality
 # modes report theirs, and a saved session keeps its settings (owner,
 # 2026-11-16). Links every processor, so it lives here with the other tests

@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "gate",
+  "presets": [
+    {"name": "Kick Tight", "group": "Kick",
+     "params": {"threshold": -32, "hold": 40, "release": 90, "key_lpf_on": 1, "key_lpf_freq": 500}},
+    {"name": "Snare Clean", "group": "Snare",
+     "params": {"threshold": -30, "hold": 30, "release": 120, "key_hpf_on": 1, "key_hpf_freq": 180}},
+    {"name": "Snare Ghosts", "group": "Snare",
+     "params": {"mode": 1, "ratio": 2, "range": -12, "threshold": -34, "hold": 30, "release": 150, "key_hpf_on": 1, "key_hpf_freq": 180}},
+    {"name": "Tom Ring", "group": "Toms",
+     "params": {"threshold": -34, "hold": 120, "release": 350, "key_hpf_on": 1, "key_hpf_freq": 60, "key_lpf_on": 1, "key_lpf_freq": 500}},
+    {"name": "Guitar Amp Noise", "group": "Guitar",
+     "params": {"threshold": -55, "hold": 60, "release": 150}},
+    {"name": "Voice Room", "group": "Vocals",
+     "params": {"mode": 1, "ratio": 1.5, "range": -10, "threshold": -45, "hold": 80, "release": 250}}
+  ]
+}

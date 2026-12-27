@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "sub",
+  "presets": [
+    {"name": "Kick Weight", "group": "Kick",
+     "params": {"amount": -8, "range": 1, "lowpass": 60}},
+    {"name": "Kick Long", "group": "Kick",
+     "params": {"amount": -5, "range": 0, "lowpass": 50}},
+    {"name": "Tom Floor", "group": "Toms",
+     "params": {"amount": -9, "range": 2, "lowpass": 70}},
+    {"name": "Bass Octave", "group": "Bass",
+     "params": {"amount": -6, "range": 2, "lowpass": 80}},
+    {"name": "Drop Hit", "group": "Effects",
+     "params": {"amount": 0, "range": 2, "lowpass": 60}},
+    {"name": "Synth Bass Under", "group": "Keys and synth",
+     "params": {"amount": -8, "range": 2, "lowpass": 70}}
+  ]
+}

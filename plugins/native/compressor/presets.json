@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "compressor",
+  "presets": [
+    {"name": "Vocal Even", "group": "Vocals",
+     "params": {"threshold": -24, "ratio": 3, "knee": 8, "attack": 8, "release": 120, "makeup": 4}},
+    {"name": "Bass Hold", "group": "Bass",
+     "params": {"threshold": -24, "ratio": 4, "knee": 6, "attack": 20, "release": 180, "makeup": 5}},
+    {"name": "Kick Punch", "group": "Kick",
+     "params": {"threshold": -18, "ratio": 4, "knee": 3, "attack": 30, "release": 100, "makeup": 3}},
+    {"name": "Snare Body", "group": "Snare",
+     "params": {"threshold": -20, "ratio": 4, "knee": 4, "attack": 15, "release": 120, "makeup": 4}},
+    {"name": "Acoustic Even", "group": "Guitar",
+     "params": {"threshold": -22, "ratio": 2.5, "knee": 10, "attack": 15, "release": 160, "makeup": 3}},
+    {"name": "Bus 2:1", "group": "Mix bus",
+     "params": {"threshold": -18, "ratio": 2, "knee": 10, "attack": 30, "release": 200, "makeup": 1.5, "detector": 1, "sc_hpf_on": 1, "sc_hpf_freq": 90}}
+  ]
+}

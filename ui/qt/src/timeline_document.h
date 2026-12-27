@@ -43,6 +43,7 @@
 
 #include "model_access.h"
 #include "sonora/model/history.h"
+#include "sonora/model/preset_step.h"
 
 namespace sonora::ui {
 
@@ -214,6 +215,7 @@ private:
     SaverAs saver_as_;
     std::size_t budget_;
     model::History history_;
+    model::PresetSteps preset_steps_;  // what an engine does for ReplicaDocument (ADR-0393)
     model::Id next_unreserved_ = 0;
 };
 

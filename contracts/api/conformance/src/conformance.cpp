@@ -18,6 +18,7 @@
 #include "sonora/api/state_block.h"
 #include "sonora/api/wire.h"
 #include "sonora/model/op_codec.h"
+#include "sonora/model/preset_step.h"
 #include "sonora/model/replication.h"
 #include "sonora/model/session_file.h"
 
@@ -2982,6 +2983,38 @@ int check_inserts(Rig& rig) {
             EXPECT(s.until(rig_,
                            [&]() { return (v.track(0).inserts[2].flags & kInsertBypassed) != 0; }),
                    "the state block never showed the bypass");
+
+            // A preset load is one undo step, values included (ADR-0393).
+            {
+                const PluginParam& pp = usable->params.back();
+                ModelRequest move;
+                EXPECT(apply(s,
+                             model::preset_step(add.insert, "Conformance", {{pp.key, pp.min}},
+                                                {{pp.key, pp.max}}),
+                             r) &&
+                           r.result == DispatchResult::Ok,
+                       "a preset step was refused: " + r.message);
+                float got = 0.0f;
+                EXPECT(s.until(rig_, [&]() { return value_in_replica(pp.key, got) && got == pp.max; }),
+                       "the preset's value never reached the replica");
+                move.action = ModelAction::Undo;
+                EXPECT(s.await(rig_, s.engine->submit(move), r) && r.result == DispatchResult::Ok,
+                       "undoing the preset failed: " + r.message);
+                EXPECT(s.until(rig_, [&]() { return value_in_replica(pp.key, got) && got == pp.min; }),
+                       "undo did not put the value back");
+                EXPECT(s.replica.current().edit->tracks[0]->inserts.size() == 1,
+                       "undoing the preset took the insert too");
+                move.action = ModelAction::Redo;
+                EXPECT(s.await(rig_, s.engine->submit(move), r) && r.result == DispatchResult::Ok,
+                       "redoing the preset failed: " + r.message);
+                EXPECT(s.until(rig_, [&]() { return value_in_replica(pp.key, got) && got == pp.max; }),
+                       "redo did not set the value again");
+                move.action = ModelAction::Undo;
+                EXPECT(s.await(rig_, s.engine->submit(move), r) && r.result == DispatchResult::Ok,
+                       "undoing the preset again failed: " + r.message);
+                EXPECT(s.until(rig_, [&]() { return value_in_replica(pp.key, got) && got == pp.min; }),
+                       "the second undo did not put the value back");
+            }
 
             // An occupied slot is refused and changes nothing.
             model::AddInsert again = add;

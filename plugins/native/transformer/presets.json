@@ -1,0 +1,16 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "transformer",
+  "presets": [
+    {"name": "Kick Iron", "group": "Kick",
+     "params": {"drive": 9, "core": 2}},
+    {"name": "Bass Weight", "group": "Bass",
+     "params": {"drive": 8, "core": 2}},
+    {"name": "Tom Mass", "group": "Toms",
+     "params": {"drive": 8, "core": 1}},
+    {"name": "Drum Bus Iron", "group": "Drum bus",
+     "params": {"drive": 6, "core": 2}},
+    {"name": "Mix Touch", "group": "Mix bus",
+     "params": {"drive": 3, "core": 2}}
+  ]
+}

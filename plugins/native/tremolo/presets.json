@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "tremolo",
+  "presets": [
+    {"name": "Amp Slow", "group": "Guitar",
+     "params": {"rate": 3.5, "depth": 45}},
+    {"name": "Amp Fast", "group": "Guitar",
+     "params": {"rate": 6.5, "depth": 60, "shape": 1}},
+    {"name": "Key Pan", "group": "Keys and synth",
+     "params": {"mode": 1, "rate": 2.5, "depth": 55}},
+    {"name": "Pad Drift", "group": "Keys and synth",
+     "params": {"mode": 1, "rate": 0.25, "depth": 40}}
+  ]
+}

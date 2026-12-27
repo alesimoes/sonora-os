@@ -3,6 +3,7 @@
 // apply(): a compound folded member by member, every other operation
 // handed to the Applier (apply_detail.h), one family's file per domain.
 #include "apply_detail.h"
+#include "sonora/model/preset_step.h"
 
 namespace sonora::model {
 
@@ -90,6 +91,8 @@ bool is_undoable(const Operation& op) {
         // ADR-0366: the Mix Assistant's apply is one Edit > Undo step even
         // when it moved only faders; the engine's receipt restores them.
         if (c->label == kMixAssistStepLabel && !c->ops.empty()) return true;
+        // ADR-0393: a preset load, whose values PresetSteps restores.
+        if (is_preset_step(*c)) return true;
         return std::any_of(c->ops.begin(), c->ops.end(), member_is_undoable);
     }
     return leaf_is_undoable(MemberRef(op));

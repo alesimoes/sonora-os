@@ -44,6 +44,7 @@ void InsertModel::closePanel() {
     refreshTelemetry();
     refreshGraphs();
     refreshTrim(false);
+    refreshPresets();
     emit compareChanged();
     emit panelChanged();
 }
@@ -64,6 +65,7 @@ void InsertModel::refreshPanel() {
         refreshBands({});
         refreshGraphs();
         refreshTrim(false);
+        refreshPresets();
         if (was_open) emit panelChanged();
         return;
     }
@@ -188,6 +190,7 @@ void InsertModel::refreshPanel() {
     refreshTelemetry();
     refreshGraphs();
     refreshTrim(false);
+    refreshPresets();
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&
         note == panel_note_ && info == panel_slot_info_ && meters == panel_meters_ &&
         curves == panel_curves_ && was_open) {

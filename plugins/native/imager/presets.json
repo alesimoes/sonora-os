@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "imager",
+  "presets": [
+    {"name": "Low Mono Mid Wide", "group": "Mix bus",
+     "params": {"low_xover": 120, "width_low": 0, "width_mid": 115}},
+    {"name": "Drum Overheads Open", "group": "Overheads",
+     "params": {"low_xover": 200, "width_low": 50, "width_mid": 115, "width_high": 130}},
+    {"name": "Guitar Bus Wide", "group": "Guitar",
+     "params": {"low_xover": 150, "width_low": 60, "width_mid": 125, "width_high": 120}},
+    {"name": "Pad Wide", "group": "Keys and synth",
+     "params": {"low_xover": 180, "width_low": 50, "width_mid": 135, "width_high": 140}},
+    {"name": "Mix Air Wide", "group": "Mix bus",
+     "params": {"high_xover": 6000, "width_high": 115}},
+    {"name": "Narrow for Vocal", "group": "Backing tracks",
+     "params": {"low_xover": 200, "high_xover": 5000, "width_mid": 75}}
+  ]
+}
