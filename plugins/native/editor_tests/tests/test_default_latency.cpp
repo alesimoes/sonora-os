@@ -50,6 +50,7 @@
 #include "sonora/native/opto.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/phaser.h"
+#include "sonora/native/punch.h"
 #include "sonora/native/resonance.h"
 #include "sonora/native/reverb.h"
 #include "sonora/native/saturator.h"
@@ -108,6 +109,7 @@ std::vector<Entry> zero_latency_processors() {
         {"opto", [] { return make_opto(); }},
         {"passiveeq", [] { return make_passiveeq(); }},
         {"phaser", [] { return make_phaser(); }},
+        {"punch", [] { return make_punch(); }},
         {"reverb", [] { return make_reverb(); }},
         {"saturator", [] { return make_saturator(); }},
         {"stereo_lock", [] { return make_stereo_lock(); }},
@@ -168,6 +170,8 @@ void explicit_modes_report_latency() {
         {"fet standard (4x)", [] { return make_fet(); }, {{"quality", 1.0f}}},
         {"fet high (8x)", [] { return make_fet(); }, {{"quality", 2.0f}}},
         {"opto standard (4x)", [] { return make_opto(); }, {{"quality", 1.0f}}},
+        {"punch standard (4x)", [] { return make_punch(); }, {{"quality", 1.0f}}},
+        {"punch high (8x)", [] { return make_punch(); }, {{"quality", 2.0f}}},
         {"varimu standard (2x)", [] { return make_varimu(); }, {{"quality", 1.0f}}},
         {"saturator eco (2x)", [] { return make_saturator(); }, {{"quality", 0.0f}}},
         {"saturator standard (4x)", [] { return make_saturator(); }, {{"quality", 1.0f}}},

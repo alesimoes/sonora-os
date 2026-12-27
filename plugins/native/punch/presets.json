@@ -1,0 +1,20 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "punch",
+  "presets": [
+    {"name": "Kick Snap", "group": "Kick",
+     "params": {"input": 6, "attack": 30, "release": 100, "ratio": 3, "output": -2, "sc_hpf": 0}},
+    {"name": "Snare Smack", "group": "Snare",
+     "params": {"input": 8, "attack": 12, "release": 120, "ratio": 4, "output": -3, "distortion": 1}},
+    {"name": "Room Smash", "group": "Room",
+     "params": {"input": 16, "attack": 1, "release": 80, "ratio": 8, "output": -8}},
+    {"name": "Drum Parallel", "group": "Drum bus",
+     "params": {"input": 14, "attack": 3, "release": 100, "ratio": 6, "output": -6, "sc_hpf": 1, "mix": 40}},
+    {"name": "Vocal Steady", "group": "Vocals",
+     "params": {"input": 8, "attack": 8, "release": 250, "ratio": 2, "output": -2, "distortion": 1}},
+    {"name": "Vocal Opto Hold", "group": "Vocals",
+     "params": {"input": 8, "attack": 10, "release": 500, "ratio": 5, "output": -2}},
+    {"name": "Bass Grip", "group": "Bass",
+     "params": {"input": 8, "attack": 15, "release": 300, "ratio": 4, "output": -3, "distortion": 2, "sc_hpf": 0}}
+  ]
+}
