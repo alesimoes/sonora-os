@@ -13,6 +13,7 @@
 #include <string>
 #include <vector>
 
+#include "suite_builtin.h"
 #include "suite_load.h"
 #include "suite_models.h"
 #include "sonora/measure/measure.h"
@@ -252,6 +253,9 @@ int amp(const measure::Args& args) {
     amp_load::file_slot(s);
     amp_load::deferred(s);
     amp_load::concurrent_loads(s);
+    amp_builtin::plays_by_default(s);
+    amp_builtin::a_file_replaces_it(s);
+    amp_builtin::refused_and_tried_again(s);
     const Config golden = amp_golden_config();
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

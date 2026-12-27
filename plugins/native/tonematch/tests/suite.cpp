@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "sonora/dsp/biquad.h"
+#include "sonora/dsp/math.h"
 #include "sonora/dsp/resample.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/tonematch.h"
@@ -78,7 +79,9 @@ void equivalence(Suite& s) {
 }
 
 // No model: the input, delayed by what a 48 kHz model would need (the
-// amp's resampler pair at 44.1 and 96 kHz), bit-exact, and the status text.
+// amp's resampler pair at 44.1 and 96 kHz), bit-exact, each channel its own
+// (the noise is a different sequence on each side: the audit of 2026-12-27
+// found the mono sum on both), and the status text.
 void no_model(Suite& s) {
     for (double fs : measure::kRates) {
         auto p = make_tonematch();
@@ -90,18 +93,55 @@ void no_model(Suite& s) {
         const std::uint32_t want = dsp::plan_rates(fs, 48000.0, &plan, &err) ? plan.latency : 0;
         s.check("no model: reported latency is a 48 kHz model's, " + rate_name(fs), p->latency(), want,
                 p->latency() == want, "samples");
-        // Mono at heart: both outputs carry the mono sum, so each is held
-        // against the delayed sum.
-        std::vector<float> sum(x[0].size());
-        for (std::size_t n = 0; n < sum.size(); ++n) sum[n] = (x[0][n] + x[1][n]) * 0.5f;
-        double e = 0.0;
+        // No amplifier to sum into: each output is its own input, delayed.
+        double e = 0.0, side_in = 0.0, side_out = 0.0;
         for (std::size_t c = 0; c < 2; ++c) {
-            for (std::size_t n = p->latency(); n < y[c].size(); ++n) {
-                // Wet = delayed sum; mix 1, so the dry path is not heard.
-                e = std::max(e, static_cast<double>(std::fabs(y[c][n] - sum[n - p->latency()])));
-            }
+            for (std::size_t n = p->latency(); n < y[c].size(); ++n)
+                e = std::max(e, static_cast<double>(std::fabs(y[c][n] - x[c][n - p->latency()])));
         }
-        s.check_le("no model: output is the mono input delayed by the latency, " + rate_name(fs), e, 1e-7, "linear");
+        for (std::size_t n = p->latency(); n < y[0].size(); ++n) {
+            const double so = static_cast<double>(y[0][n]) - y[1][n];
+            const double si = static_cast<double>(x[0][n - p->latency()]) - x[1][n - p->latency()];
+            side_out += so * so;
+            side_in += si * si;
+        }
+        s.check_le("no model: each channel is its own input delayed by the latency, max |difference|, " + rate_name(fs),
+                   e, 1e-7, "linear");
+        const double side_db = 10.0 * std::log10(side_out / side_in);
+        s.check_le("no model: |level of L - R out against in|, " + rate_name(fs), std::fabs(side_db), 1e-6, "dB",
+                   "a stereo track stays stereo (the mono sum left nothing: -216 dB measured)");
+    }
+    // The controls still act with no model, on each channel alone: an output
+    // trim leaves the two sides as different as they came in.
+    {
+        const double fs = 48000.0;
+        auto p = make_tonematch();
+        measure::set(*p, "output_db", -6.0f);
+        p->prepare(fs, 128, 2);
+        Chans x = measure::sine(fs, 1000.0, -12.0, 0.5);
+        const Chans other = measure::sine(fs, 3000.0, -12.0, 0.5);
+        x[1] = other[1];  // 1 kHz on the left, 3 kHz on the right
+        const Chans y = measure::render(*p, x);
+        const auto from = static_cast<std::size_t>(0.25 * fs);
+        const double left = measure::to_db(measure::rms(y[0], from)) - measure::to_db(measure::rms(x[0], from));
+        const double right = measure::to_db(measure::rms(y[1], from)) - measure::to_db(measure::rms(x[1], from));
+        s.check_le("no model, output -6 dB: |gain of the left's 1 kHz + 6|", std::fabs(left + 6.0), 0.01, "dB");
+        s.check_le("no model, output -6 dB: |gain of the right's 3 kHz + 6|", std::fabs(right + 6.0), 0.01, "dB");
+        // Nothing of the right's tone on the left: the channels are not
+        // mixed. The amplitude of 3 kHz over whole periods of both tones.
+        double re = 0.0, im = 0.0;
+        for (std::size_t n = from; n < y[0].size(); ++n) {
+            const double ph = 2.0 * dsp::kPi * 3000.0 * static_cast<double>(n) / fs;
+            re += y[0][n] * std::cos(ph);
+            im += y[0][n] * std::sin(ph);
+        }
+        const double leak = 2.0 * std::sqrt(re * re + im * im) / static_cast<double>(y[0].size() - from);
+        s.check_le("no model: the right's 3 kHz in the left output, amplitude", leak, 1e-6, "linear",
+                   "0.063 when the two were summed");
+    }
+    for (double fs : measure::kRates) {
+        auto p = make_tonematch();
+        p->prepare(fs, 128, 2);
         const tonematch::Status st = p->status();
         s.check("no model: status says \"no model installed\", " + rate_name(fs), st.text == tonematch::kNoModelText,
                 1, st.text == tonematch::kNoModelText && st.playing == tonematch::Variant::None, "", st.text);

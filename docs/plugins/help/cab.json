@@ -5,15 +5,15 @@
   "product": "AS Cab",
   "family": "Guitar and amp",
   "title": "AS Cab speaker cabinet",
-  "tagline": "Load an impulse response and play through a speaker cabinet with zero latency.",
-  "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. The response is data, loaded by a control thread and swapped in with a short fade.",
+  "tagline": "A speaker cabinet with zero latency: one is built in, or load an impulse response.",
+  "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. The response is data, loaded by a control thread and swapped in with a short fade. With no file loaded the plug-in plays its built-in response, a closed 4x12-style loudspeaker model computed in the plug-in (no recording), so the insert is a cabinet the moment it is added; the picker shows it as Built-in.",
   "when": [
     "After the amp capture.",
     "Putting a speaker character on a DI.",
     "Any convolution with a short response."
   ],
   "how_to": [
-    "Load an impulse response (.wav) into the ir slot.",
+    "Play the built-in response, or load an impulse response (.wav) into the ir slot. Built-in in the picker goes back.",
     "Use Trim to remove leading and trailing silence and Normalise for unit energy.",
     "Use Output and Mix to balance."
   ],
@@ -55,6 +55,10 @@
     {
       "topic": "Algorithm",
       "text": "Zero-latency partitioned convolver (Gardner 1995, Wefers 2015): the same response on every channel."
+    },
+    {
+      "topic": "Built-in response",
+      "text": "A minimum-phase loudspeaker model: closed-box high-pass at 95 Hz (Q 1.1), a shallow dip at 400 Hz, cone break-up peaks at 2.6 and 3.9 kHz, fourth-order roll-off above 5 kHz; 0 dB at 1 kHz, about -18 dB at 10 kHz. 60 ms, synthesised at 96 kHz and resampled to the session rate."
     },
     {
       "topic": "Hand-over",

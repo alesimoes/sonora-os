@@ -42,6 +42,11 @@ const FileSlotInfo& TonematchImpl::slot(std::uint32_t index) const noexcept {
     return kSlots[std::min<std::uint32_t>(index, kSlotCount - 1)];
 }
 
+void TonematchImpl::set_playing(Variant v) {
+    playing_ = v;
+    heard_.store(v != Variant::None, std::memory_order_relaxed);
+}
+
 void TonematchImpl::set_budget(Budget budget) {
     std::lock_guard<std::mutex> lock(load_mutex_);
     budget_ = budget;
@@ -64,7 +69,7 @@ Tonematch::LoadResult TonematchImpl::try_variants(std::string& message) {
         const Amp::LoadResult r = amp_->load_nam(*order[k], msg);
         if (r == Amp::LoadResult::Busy) return LoadResult::Busy;
         if (r == Amp::LoadResult::Ok || r == Amp::LoadResult::Deferred) {
-            playing_ = order[k] == eco_.get() ? Variant::Eco : Variant::Model;
+            set_playing(order[k] == eco_.get() ? Variant::Eco : Variant::Model);
             // A deferred capture (another rate, another latency) plays from
             // the next prepare(); that is a notice too.
             notice_ = r == Amp::LoadResult::Deferred ? msg : std::string();
@@ -77,7 +82,7 @@ Tonematch::LoadResult TonematchImpl::try_variants(std::string& message) {
     // hand the audio thread an empty slot to take over, and with no audio
     // running (a state being restored) the next slot's load would be Busy.
     if (playing_ != Variant::None && amp_->clear_capture() == Amp::LoadResult::Busy) return LoadResult::Busy;
-    playing_ = Variant::None;
+    set_playing(Variant::None);
     notice_ = refusals.empty() ? std::string(variant == 2 ? "the model has no eco variant" : kNoModelText) : refusals;
     message = notice_;
     return LoadResult::Refused;
@@ -129,7 +134,7 @@ Tonematch::LoadResult TonematchImpl::clear_model() {
     if (amp_->clear_capture() == Amp::LoadResult::Busy) return LoadResult::Busy;
     model_.reset();
     eco_.reset();
-    playing_ = Variant::None;
+    set_playing(Variant::None);
     notice_.clear();
     return LoadResult::Ok;
 }
@@ -258,6 +263,8 @@ void TonematchImpl::size_buffers(std::uint32_t latency) {
     dry_len_ = latency + 1;
     dry_.assign(static_cast<std::size_t>(channels()) * dry_len_, 0.0f);
     dry_pos_ = 0;
+    pass_in_.assign(static_cast<std::size_t>(channels()) * max_frames(), 0.0f);
+    pass_line_.assign(static_cast<std::size_t>(channels()) * dry_len_, 0.0f);
 }
 
 bool TonematchImpl::on_prepare() {
@@ -271,16 +278,22 @@ bool TonematchImpl::on_prepare() {
         std::string msg;
         if (playing_ == Variant::Model && eco_ && static_cast<int>(param(kVariant)) == 0 &&
             amp_->load_nam(*eco_, msg) == Amp::LoadResult::Ok) {
-            playing_ = Variant::Eco;
+            set_playing(Variant::Eco);
             notice_.clear();
         } else {
-            playing_ = Variant::None;
+            set_playing(Variant::None);
             notice_ = why.empty() ? msg : why;
         }
     }
     gate_.prepare(rate);
     eq_.prepare(rate);
+    for (auto& g : pass_gate_) g.prepare(rate);
+    for (auto& e : pass_eq_) e.prepare(rate);
     jump_eq();
+    // As the amp's hand-over fades: a model arriving or leaving while the
+    // audio runs moves between the two paths over this long.
+    pass_step_ = 1.0 / std::max(1.0, amp::kFadeMs * 1e-3 * rate);
+    pass_ = playing_ == Variant::None ? 1.0 : 0.0;
     const std::uint32_t latency = amp_->latency() + cab_->latency();
     size_buffers(latency);
     set_latency(latency);

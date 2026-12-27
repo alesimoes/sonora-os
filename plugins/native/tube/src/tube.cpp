@@ -251,9 +251,13 @@ protected:
         // exactly as without them (ADR-0011 §3.3, digitally silent).
         const bool noise_on = level_active(kNoise, noise_gain_.data(), frames);
         const bool hum_on = level_active(kHum, hum_.data(), frames);
+        // The control's law (tube.h): the modelled level at 10 %, far over
+        // it at 100 %, where it can be heard.
+        if (noise_on)
+            for (std::uint32_t k = 0; k < frames; ++k) noise_gain_[k] = noise_gain(noise_gain_[k]);
         if (hum_on) {
             // One supply feeds both channels' stages: the same hum on each.
-            for (std::uint32_t k = 0; k < frames; ++k) hum_[k] *= hum_bank_.next();
+            for (std::uint32_t k = 0; k < frames; ++k) hum_[k] = hum_gain(hum_[k]) * hum_bank_.next();
             hum_bank_.renormalise();
         }
         const std::uint32_t chs = channels();

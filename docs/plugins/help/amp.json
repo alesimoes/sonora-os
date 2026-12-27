@@ -5,15 +5,15 @@
   "product": "AS Amp",
   "family": "Guitar and amp",
   "title": "AS Amp neural amplifier",
-  "tagline": "Load a capture of a real amplifier and play through it.",
-  "what": "A NAM-format capture of an amplifier, a WaveNet or an LSTM, run on the input. It is mono at heart: a stereo input is summed to one signal, the capture runs once, and its output goes to every channel. The capture is data, loaded by a control thread, never the audio thread.",
+  "tagline": "Play through a capture of an amplifier: a tube drive is built in, or load your own.",
+  "what": "A NAM-format capture of an amplifier, a WaveNet or an LSTM, run on the input. It is mono at heart: a stereo input is summed to one signal, the capture runs once, and its output goes to every channel. The capture is data, loaded by a control thread, never the audio thread. With no file loaded the plug-in plays its built-in capture, a network we trained on our own tube drive stage, so the insert is an amp the moment it is added; the picker shows it as Built-in.",
   "when": [
     "Guitar and bass amp tones from captures.",
     "Re-amping DI tracks.",
     "Combining with the Cabinet plug-in."
   ],
   "how_to": [
-    "Load a capture file (.nam) into the model slot.",
+    "Play the built-in capture, or load a capture file (.nam) into the model slot. Built-in in the picker goes back.",
     "Set Input so the capture sees the right level.",
     "Use Output and Mix to balance.",
     "Add the AS Cab after it for a speaker response."
@@ -67,7 +67,7 @@
     },
     {
       "topic": "Latency",
-      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. With no capture it reports what a 48 kHz capture would need."
+      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency."
     },
     {
       "topic": "Channels",

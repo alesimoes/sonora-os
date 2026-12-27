@@ -34,12 +34,25 @@
 //
 // The capture is the amp's one file slot, "model" (`.nam`, files.h): the
 // plugin state carries its path. Loading an empty path clears it.
+//
+// The plugin's amp, make_amp_plugin(), is never empty: with no file in the
+// slot it plays the capture compiled into the library (the manifest's
+// `sonora-tube-drive`, a network we trained on our own triode stage,
+// ADR-0321 and ADR-0322; default_capture_bytes()), so the insert is an amp
+// the moment it is added. A state that names a file plays that file, as
+// before; an empty path, and clear_capture(), go back to the built-in one.
+// status().builtin says which is heard. The built-in capture is held to
+// class E like any other: refused on this machine, the input passes, the
+// notice says why and the next prepare() tries again. make_amp() is the amp
+// with nothing built in, for a processor that owns one and loads its own
+// network (Tone Match, AS Neural Tube).
 #pragma once
 
 #include <cstdint>
 #include <functional>
 #include <memory>
 #include <string>
+#include <string_view>
 
 #include "sonora/native/amp_model.h"
 #include "sonora/native/amp_timing_clock.h"
@@ -102,6 +115,16 @@ struct CaptureSource {
     double rate = 48000.0;
     bool has_loudness = false;
     double loudness_db = 0.0;
+    // Take off what the network gives for silence. A drive's network idles at
+    // a small constant (the tube-drive capture at -0.001176, -58.6 dBFS): on
+    // a silent track that is DC from the first sample, a click when the
+    // insert is added and an offset in everything after it. The constant is
+    // measured when the capture is built (chain.h, idle_output) and
+    // subtracted, so silence in is silence out and nothing below it is
+    // filtered. Off for a capture from a file: its sound is the file's.
+    bool remove_idle = false;
+    // The capture compiled into the plugin, for status().
+    bool builtin = false;
 };
 
 // For the faceplate and the tests. Control threads.
@@ -112,7 +135,14 @@ struct Status {
     double capture_rate = 0.0;
     double p999_us = 0.0, max_us = 0.0;  // its load-time timing
     bool cpu_timed = false;  // on the loading thread's CPU clock; false: the wall-clock fallback
+    bool builtin = false;    // what plays is the capture compiled in, not a file
+    double idle = 0.0;       // the idle output taken off (CaptureSource::remove_idle), else 0
 };
+
+// The built-in capture's `.nam` text, as compiled in: the bytes of
+// plugins/native/ampcab/captures/sonora-tube-drive.nam (its card:
+// brain/models/sonora-tube-drive.md).
+std::string_view default_capture_bytes() noexcept;
 }  // namespace amp
 
 class Amp : public ProcessorBase {
@@ -130,7 +160,9 @@ public:
     virtual LoadResult load_capture(amp::CaptureSource source, std::string& message) = 0;
     // The same from a parsed `.nam` (ampcab/nam_file.h).
     virtual LoadResult load_nam(const ampcab::NamModel& model, std::string& message) = 0;
-    // Back to no capture (the input, delayed by the latency).
+    // Back to no capture (the input, delayed by the latency); for the
+    // plugin's amp, back to the built-in capture. Refused when that one does
+    // not fit class E now: what was playing stays, notice() says why.
     virtual LoadResult clear_capture() = 0;
 
     // The last refusal, held until a capture loads or is cleared: what the
@@ -150,5 +182,8 @@ protected:
 };
 
 std::unique_ptr<Amp> make_amp();
+// The amp of the LV2 and VST3 bundles: the built-in capture plays until the
+// "model" slot names a file (see the top of this header).
+std::unique_ptr<Amp> make_amp_plugin();
 
 }  // namespace sonora::native

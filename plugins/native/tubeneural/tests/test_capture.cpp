@@ -2,13 +2,17 @@
 //
 // AS Neural Tube: the capture inside the plugin is the manifest's
 // file, it loads, and what is heard is that network (the same samples the
-// Amp processor gives with the file loaded), distorted as a drive is. A
+// Amp processor gives with the file loaded, less the constant the network
+// idles at), distorted as a drive is. Silence in is silence out, and a stereo
+// input stays stereo, each side through its own network (the audit of
+// 2026-12-27 measured -58.6 dBFS of DC on silence and L - R at -240 dBFS). A
 // capture the machine cannot run in class E is refused: the input passes
 // untouched, the status says why, and the next prepare() tries again.
 //
 //   test_native_tubeneural_capture <captures dir>
 #include <fstream>
 #include <iterator>
+#include <memory>
 #include <string>
 
 #include "sonora/ampcab/nam_file.h"
@@ -77,16 +81,24 @@ int test_it_is_a_drive() {
 }
 
 // The plugin's wet path against the Amp processor with the file loaded: the
-// same network, resampler pair and latency, sample for sample.
+// same network, resampler pair and latency, sample for sample. The amp is
+// given the capture as the plugin gives it, its idle output taken off.
 int test_matches_the_amp(const std::string& dir, double rate) {
-    ampcab::NamModel model;
+    auto model = std::make_shared<ampcab::NamModel>();
     std::string error;
-    CHECK(ampcab::read_nam_file(dir + "/sonora-tube-drive.nam", &model, &error));
+    CHECK(ampcab::read_nam_file(dir + "/sonora-tube-drive.nam", model.get(), &error));
     auto amp = native::make_amp();
     amp->set_budget(native::amp::Budget{1e12, 1e12});
     amp->set_param(native::amp::kNormalise, 0.0f);
-    CHECK(amp->load_nam(model, error) == native::Amp::LoadResult::Ok);
+    native::amp::CaptureSource src;
+    const std::shared_ptr<const ampcab::NamModel> shared = model;
+    src.make = [shared](std::string* why) { return native::amp::make_neural_model(*shared, why); };
+    src.rate = model->sample_rate;
+    src.remove_idle = true;
+    CHECK(amp->load_capture(src, error) == native::Amp::LoadResult::Ok);
     CHECK(amp->prepare(rate, kBlock, 1));
+    // What is taken off is the constant the audit measured, -0.001176.
+    CHECK(std::fabs(amp->status().idle + 0.001176) < 2e-5);
     auto p = make_loaded(rate, 1);
     CHECK(p != nullptr);
     CHECK(p->latency() == amp->latency());
@@ -100,6 +112,45 @@ int test_matches_the_amp(const std::string& dir, double rate) {
                 rate, p->latency(), diff, st.p999_us, st.max_us);
     CHECK(diff <= 1e-6);
     CHECK(largest_difference(ours, in) > 1e-3);  // and it is not the input
+    return 0;
+}
+
+// Silence in, silence out, from the first sample: on a silent track the
+// network alone gave a constant -0.001176 (-58.6 dBFS).
+int test_silence_stays_silent(double rate) {
+    for (const std::uint32_t channels : {1u, 2u}) {
+        auto p = make_loaded(rate, channels);
+        CHECK(p != nullptr);
+        const std::vector<float> out = run(*p, std::vector<float>(48 * kBlock, 0.0f), channels);
+        double peak = 0.0;
+        for (float v : out) peak = std::max(peak, std::fabs(static_cast<double>(v)));
+        std::printf("tubeneural: %.0f Hz, %u channel(s): silence in, peak out %.3g\n", rate, channels, peak);
+        CHECK(peak <= 1e-6);  // -120 dBFS; exactly 0 at 48 kHz
+    }
+    return 0;
+}
+
+// A stereo input stays stereo: each side is what a mono instance makes of
+// that side alone, sample for sample, so the two outputs differ as the two
+// inputs do. Summed to mono, as it was, both outputs were one signal.
+int test_stereo_stays_stereo(double rate) {
+    const std::size_t frames = 96 * kBlock;
+    const std::vector<float> l_in = sine(330.0, rate, 0.3, frames), r_in = sine(550.0, rate, 0.2, frames);
+    auto stereo = make_loaded(rate, 2);
+    auto left = make_loaded(rate, 1), right = make_loaded(rate, 1);
+    CHECK(stereo != nullptr && left != nullptr && right != nullptr);
+    std::vector<float> l = l_in, r = r_in;
+    run_stereo(*stereo, l, r);
+    const std::vector<float> l_alone = run(*left, l_in, 1), r_alone = run(*right, r_in, 1);
+    const double dl = largest_difference(l, l_alone), dr = largest_difference(r, r_alone);
+    std::vector<float> side(frames);
+    for (std::size_t i = 0; i < frames; ++i) side[i] = l[i] - r[i];
+    const double side_rms = rms(side, frames / 2), left_rms = rms(l, frames / 2);
+    std::printf("tubeneural: %.0f Hz stereo: left vs a mono instance %.2e, right %.2e; L - R %.1f dBFS rms "
+                "(left %.1f)\n",
+                rate, dl, dr, 20.0 * std::log10(side_rms), 20.0 * std::log10(left_rms));
+    CHECK(dl == 0.0 && dr == 0.0);
+    CHECK(side_rms > 0.01);  // over -40 dBFS: not one signal on both sides
     return 0;
 }
 
@@ -137,8 +188,11 @@ int main(int argc, char** argv) {
     const std::string dir = argv[1];
     if (test_embedded_is_the_manifest_file(dir) != 0) return 1;
     if (test_it_is_a_drive() != 0) return 1;
-    for (const double rate : {44100.0, 48000.0, 96000.0})
+    for (const double rate : {44100.0, 48000.0, 96000.0}) {
         if (test_matches_the_amp(dir, rate) != 0) return 1;
+        if (test_silence_stays_silent(rate) != 0) return 1;
+        if (test_stereo_stays_stereo(rate) != 0) return 1;
+    }
     if (test_refused_passes_the_input_and_says_why() != 0) return 1;
     std::puts("native_tubeneural_capture: ok");
     return 0;

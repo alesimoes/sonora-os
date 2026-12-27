@@ -6,18 +6,33 @@
 // (captures/sonora-tube-drive.nam, the manifest's bytes), so the plugin
 // needs no file, no path and no model folder: adding the insert is enough.
 //
-//   input (summed to mono) -> input gain -> network -> output, mix
+//   each channel: input -> input gain -> network -> output, mix
 //
-// Mono at heart, as the capture is: a stereo input is summed to one signal,
-// the network runs once and its output goes to every channel. It is one
-// fixed sound: the network learned one drive setting, so "Input" (the level
-// that reaches it) is the only drive control there is. Above 0 dBFS at the
-// network's input the signal is outside what it was trained on.
+// One network a channel: on a stereo track the left and the right are driven
+// separately, as two units of the stage would be, so what is panned stays
+// where it was and the two sides stay different. (Until 2026-12-27 a stereo
+// input was summed to one signal and came out mono; the audit of that day
+// measured L - R at -240 dBFS.) It is one fixed sound: the network learned
+// one drive setting, so "Input" (the level that reaches it) is the only drive
+// control there is. Above 0 dBFS at the network's input the signal is
+// outside what it was trained on.
+//
+// Silence in is silence out. The network alone idles at a small constant
+// (-0.001176, -58.6 dBFS of DC from the first sample: a click when the
+// insert is added, an offset in what follows); the amp measures that constant
+// when it builds the capture and takes it off (amp.h, remove_idle). A
+// subtraction, not a high-pass: nothing under the audio band is filtered and
+// there is no phase shift against the dry path of the mix.
+//
+// Cost: a stereo instance runs the network twice. Measured mono figures are
+// in quality.json; each network is timed against class E on its own when it
+// loads, and status() reports the sum.
 //
 // The network, its class-E timing at load (ADR-0011 §3.5), the resampler
 // pair for a session not at 48 kHz and the latency that pair costs are the
-// Amp processor's (amp.h), which this one owns and runs at unity. When the
-// timing refuses the capture on this machine the input passes through,
+// Amp processor's (amp.h), which this one owns, one a channel, and runs at
+// unity. When the timing refuses the capture on this machine (for any
+// channel) the input passes through,
 // delayed by the latency, and status() says why; the next prepare() tries
 // again. The "model" meter (ui_hints) is 1 while the network is heard.
 //
@@ -57,7 +72,7 @@ struct Budget {
 // For the tests and a faceplate. Control threads.
 struct Status {
     bool loaded = false;  // the network is (about to be) heard
-    double p999_us = 0.0, max_us = 0.0;  // its load-time timing on this machine
+    double p999_us = 0.0, max_us = 0.0;  // the load-time timing on this machine, every channel's network summed
     // "model", or why the input passes instead; never empty.
     std::string text;
 };

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS Neural Tube, tubeneural.h. The audio thread sums the input
-// to mono under the input gain, runs the owned amp (the network and its
-// resamplers) and mixes against the input delayed by the latency: nothing
-// there allocates, locks or waits. The capture is parsed once, when the
-// processor is made, and handed to the amp in prepare(), never in render().
+// AS Neural Tube, tubeneural.h. The audio thread puts each channel under
+// the input gain through its own owned amp (the network and its resamplers)
+// and mixes against the input delayed by the latency: nothing there
+// allocates, locks or waits. The capture is parsed once, when the processor
+// is made, and handed to the amps in prepare(), never in render().
 #include <algorithm>
 #include <atomic>
+#include <memory>
 #include <mutex>
+#include <string>
+#include <utility>
 #include <vector>
 
 #include "sonora/ampcab/nam_file.h"
@@ -51,12 +54,17 @@ const char* const kPlayingText = "model";
 
 class TubeNeuralImpl final : public TubeNeural {
 public:
-    TubeNeuralImpl() : TubeNeural(kDesc), amp_(make_amp()) {
-        // The amp runs at unity, and without its loudness trim: the network
-        // was fitted to the tube stage's own level (auto level on).
-        amp_->set_param(amp::kNormalise, 0.0f);
+    TubeNeuralImpl() : TubeNeural(kDesc) {
+        for (auto& a : amp_) {
+            a = make_amp();
+            // The amp runs at unity, and without its loudness trim: the network
+            // was fitted to the tube stage's own level (auto level on).
+            a->set_param(amp::kNormalise, 0.0f);
+        }
+        auto model = std::make_shared<ampcab::NamModel>();
         std::string error;
-        parsed_ = ampcab::parse_nam(capture_bytes(), &model_, &error);
+        parsed_ = ampcab::parse_nam(capture_bytes(), model.get(), &error);
+        model_ = std::move(model);
         text_ = parsed_ ? "the model loads when the plugin is started" : "model not loaded: " + error;
         publish_levels(kMeterIn, kMeterOut);
     }
@@ -67,46 +75,61 @@ public:
         std::lock_guard<std::mutex> lock(mutex_);
         Status s;
         s.loaded = loaded_.load(std::memory_order_relaxed);
-        const amp::Status a = amp_->status();
-        s.p999_us = a.p999_us;
-        s.max_us = a.max_us;
+        // What a block costs here: every channel's network.
+        for (std::uint32_t c = 0; c < nets_; ++c) {
+            const amp::Status a = amp_[c]->status();
+            s.p999_us += a.p999_us;
+            s.max_us += a.max_us;
+        }
         s.text = text_;
         return s;
     }
 
     void set_budget(Budget budget) override {
         std::lock_guard<std::mutex> lock(mutex_);
-        amp_->set_budget(amp::Budget{budget.p999_us * amp::kBudgetScale, budget.max_us * amp::kBudgetScale});
+        for (auto& a : amp_)
+            a->set_budget(amp::Budget{budget.p999_us * amp::kBudgetScale, budget.max_us * amp::kBudgetScale});
     }
 
 protected:
     bool on_prepare() override {
         std::lock_guard<std::mutex> lock(mutex_);
-        // Handed over before the amp's prepare(), which builds and times it
+        // Handed over before each amp's prepare(), which builds and times it
         // at the session's rate and starts with it in place: no fade-in, and
         // a refusal at the last prepare() (a busy machine) is tried again.
-        std::string refusal;
-        if (parsed_ && !amp_->status().loaded) amp_->load_nam(model_, refusal);
-        if (!amp_->prepare(sample_rate(), max_frames(), 1)) return false;
-        const bool loaded = amp_->status().loaded;
+        const std::uint32_t chs = channels();
+        bool loaded = parsed_;
+        std::string why;
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            std::string refusal;
+            if (parsed_ && !amp_[c]->status().loaded) amp_[c]->load_capture(source(), refusal);
+            if (!amp_[c]->prepare(sample_rate(), max_frames(), 1)) return false;
+            if (amp_[c]->status().loaded) continue;
+            // One channel without its network is the plugin without it: a
+            // stereo pair half driven is not a sound anyone asked for.
+            loaded = false;
+            if (why.empty()) why = amp_[c]->notice().empty() ? refusal : amp_[c]->notice();
+        }
+        nets_ = chs;
         loaded_.store(loaded, std::memory_order_relaxed);
         if (loaded) {
             text_ = kPlayingText;
         } else if (parsed_) {
-            const std::string why = amp_->notice().empty() ? refusal : amp_->notice();
             text_ = "model not loaded, the input passes: " + (why.empty() ? std::string("no reason given") : why);
         }
-        const std::uint32_t latency = amp_->latency();
-        mono_.assign(max_frames(), 0.0f);
+        // The same capture at the same rate on every channel: one latency.
+        const std::uint32_t latency = amp_[0]->latency();
+        gain_.assign(max_frames(), 1.0);
+        for (std::uint32_t c = 0; c < chs; ++c) net_[c].assign(max_frames(), 0.0f);
         dry_len_ = latency + 1;
-        dry_.assign(static_cast<std::size_t>(channels()) * dry_len_, 0.0f);
+        dry_.assign(static_cast<std::size_t>(chs) * dry_len_, 0.0f);
         dry_pos_ = 0;
         set_latency(latency);
         return true;
     }
 
     void on_reset() noexcept override {
-        amp_->reset();
+        for (std::uint32_t c = 0; c < nets_; ++c) amp_[c]->reset();
         std::fill(dry_.begin(), dry_.end(), 0.0f);
         dry_pos_ = 0;
     }
@@ -118,19 +141,17 @@ protected:
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                 std::uint32_t frames) noexcept override {
         const std::uint32_t chs = channels();
-        const float inv_chs = 1.0f / static_cast<float>(chs);
-        for (std::uint32_t i = 0; i < frames; ++i) {
-            float s = 0.0f;
-            for (std::uint32_t c = 0; c < chs; ++c) s += in[c][i];
-            mono_[i] = static_cast<float>(s * inv_chs * dsp::db_to_gain(smoother(kInput).next()));
+        // One gain ramp for every channel: the smoother advances once a sample.
+        for (std::uint32_t i = 0; i < frames; ++i) gain_[i] = dsp::db_to_gain(smoother(kInput).next());
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            float* x = net_[c].data();
+            for (std::uint32_t i = 0; i < frames; ++i) x[i] = static_cast<float>(in[c][i] * gain_[i]);
+            const float* net_in[1] = {x};
+            float* net_out[1] = {x};
+            amp_[c]->process(AudioBuffers{net_in, net_out, nullptr, 1, 0, frames}, nullptr, 0, Transport{});
         }
 
-        float* m = mono_.data();
-        const float* mono_in[1] = {m};
-        float* mono_out[1] = {m};
-        amp_->process(AudioBuffers{mono_in, mono_out, nullptr, 1, 0, frames}, nullptr, 0, Transport{});
-
-        // Not loaded here: each channel's own input passes, not the mono sum.
+        // Not loaded here: each channel's own input passes.
         const bool net = loaded_.load(std::memory_order_relaxed);
         for (std::uint32_t i = 0; i < frames; ++i) {
             const double og = dsp::db_to_gain(smoother(kOutput).next());
@@ -140,7 +161,7 @@ protected:
                 float* line = dry_.data() + static_cast<std::size_t>(c) * dry_len_;
                 line[dry_pos_] = in[c][i];
                 const double dry = line[read];
-                const double wet = net ? static_cast<double>(m[i]) : dry;
+                const double wet = net ? static_cast<double>(net_[c][i]) : dry;
                 out[c][i] = static_cast<float>(og * ((1.0 - mx) * dry + mx * wet));
             }
             dry_pos_ = read;
@@ -148,18 +169,35 @@ protected:
     }
 
 private:
-    std::unique_ptr<Amp> amp_;
+    // The capture as the amps take it: the network's idle output taken off
+    // (amp.h, CaptureSource::remove_idle), so silence in is silence out.
+    amp::CaptureSource source() const {
+        amp::CaptureSource src;
+        const std::shared_ptr<const ampcab::NamModel> model = model_;
+        src.make = [model](std::string* error) { return amp::make_neural_model(*model, error); };
+        src.rate = model->sample_rate;
+        src.has_loudness = model->has_loudness;
+        src.loudness_db = model->loudness_db;
+        src.remove_idle = true;
+        return src;
+    }
+
+    static constexpr std::uint32_t kMaxChannels = 2;
+    // One network a channel (tubeneural.h); only the first channels() run.
+    std::unique_ptr<Amp> amp_[kMaxChannels];
 
     mutable std::mutex mutex_;  // control threads only; never taken by render()
-    ampcab::NamModel model_;
+    std::shared_ptr<const ampcab::NamModel> model_;
     bool parsed_ = false;
     std::string text_;
+    std::uint32_t nets_ = 0;  // the amps prepared; mutex_ for status(), the audio thread reads it in reset()
 
     std::atomic<bool> loaded_{false};  // prepare() -> on_publish()
 
     // Audio thread.
-    std::vector<float> mono_;  // [max_frames]
-    std::vector<float> dry_;   // [channel][dry_len_], the input delayed by the latency
+    std::vector<double> gain_;              // [max_frames], the input gain per sample
+    std::vector<float> net_[kMaxChannels];  // [max_frames], a channel through its network
+    std::vector<float> dry_;                // [channel][dry_len_], the input delayed by the latency
     std::uint32_t dry_len_ = 1, dry_pos_ = 0;
 };
 

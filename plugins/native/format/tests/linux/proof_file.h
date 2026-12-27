@@ -1,9 +1,10 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // --proof-file: the reset proofs of a processor whose signal memory is in
-// its file. The amp with no capture is a gain at 48 kHz: a burst leaves
-// nothing for reset() to clear, and "the burst left state" cannot be shown.
-// With a network loaded it can, so the proofs load one first, through the
+// its file. The amp's proofs run with a small test network loaded over its
+// built-in capture (they were written when the amp with no capture was a
+// gain at 48 kHz, where a burst leaves nothing for reset() to clear and "the
+// burst left state" cannot be shown). The proofs load it first, through the
 // host's own door (LV2 state restore, VST3 setState), and run kProofWarmUp
 // blocks of silence so the hand-over to the audio thread (a fade out, the
 // swap, a fade in: amp.h) is over before the burst.

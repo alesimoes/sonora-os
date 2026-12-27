@@ -186,4 +186,19 @@ ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int pas
     return c;
 }
 
+double idle_output(ModelChain& chain) {
+    constexpr std::uint32_t kIdleBlock = 128;
+    constexpr int kIdleBlocks = 4;
+    const std::uint32_t block = std::min(kIdleBlock, chain.max_frames());
+    if (block == 0) return 0.0;
+    std::vector<float> zeros(block, 0.0f), y(block, 0.0f);
+    chain.reset();
+    for (int b = 0; b < kIdleBlocks; ++b) chain.process(zeros.data(), y.data(), block);
+    double sum = 0.0;
+    for (float v : y) sum += v;
+    chain.reset();
+    const double idle = sum / static_cast<double>(block);
+    return std::isfinite(idle) ? idle : 0.0;
+}
+
 }  // namespace sonora::native::amp

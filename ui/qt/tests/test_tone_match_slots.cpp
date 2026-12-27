@@ -89,7 +89,7 @@ int test_the_picker_lists_chooses_and_shows_what_the_engine_answered() {
     CHECK(e.last(api::kCommandPluginFileGet) != nullptr && !p.view()["visible"].toBool());
     CHECK(p.onReply(e.sent.back().seq, true, Engine::info(7, "model", "nam", "")));
     CHECK(p.view()["visible"].toBool() && p.view()["title"].toString() == "AMP CAPTURE");
-    CHECK(p.view()["current"].toString() == "None" && p.view()["rows"].toList().size() == 2);
+    CHECK(p.view()["current"].toString() == "Built-in" && p.view()["rows"].toList().size() == 2);
     p.setQuery(QStringLiteral("lea"));
     CHECK(p.view()["rows"].toList().size() == 1 && row(p.view(), 0)["name"].toString() == "lead");
     p.setQuery(QString());
@@ -102,7 +102,7 @@ int test_the_picker_lists_chooses_and_shows_what_the_engine_answered() {
     std::string why;
     CHECK(api::decode_plugin_file_set(set->argument, m, why));
     CHECK(m.insert == 7 && m.slot == "model" && sha256_hex(read_all(m.path)) == sha);
-    CHECK(p.view()["busy"].toBool() && p.view()["current"].toString() == "None");  // not set until the engine says so
+    CHECK(p.view()["busy"].toBool() && p.view()["current"].toString() == "Built-in");  // not set until the engine says so
     CHECK(p.onReply(set->seq, true, Engine::info(7, "model", "nam", m.path)));
     CHECK(!p.view()["busy"].toBool() && p.view()["current"].toString() == "lead");
     CHECK(row(p.view(), 1)["current"].toBool() && !row(p.view(), 0)["current"].toBool());
@@ -254,7 +254,7 @@ int test_both_qml_files_draw_what_the_controllers_hold() {
     QObject* title = find_item(item, "insertLibraryTitle");
     CHECK(title != nullptr && title->property("text").toString() == "AMP CAPTURE");
     QObject* current = find_item(item, "insertLibraryCurrent");
-    CHECK(current != nullptr && current->property("text").toString() == "Loaded: None");
+    CHECK(current != nullptr && current->property("text").toString() == "Loaded: Built-in");
     QObject* list = find_item(item, "insertLibraryList");
     CHECK(list != nullptr && list->property("count").toInt() == 1);
     CHECK(find_item(item, "insertLibrarySearch") != nullptr && find_item(item, "insertLibraryNone") != nullptr);

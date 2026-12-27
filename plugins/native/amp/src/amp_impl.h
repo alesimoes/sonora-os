@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "chain.h"
+#include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/files.h"
 
@@ -23,11 +24,13 @@ namespace sonora::native::amp {
 struct Slot {
     std::unique_ptr<ModelChain> chain;
     float trim = 1.0f;  // the normalisation gain, applied when "normalise" is on
+    double idle = 0.0;  // subtracted from the network's output (CaptureSource::remove_idle)
 };
 
 class AmpImpl final : public Amp, public FileSlots {
 public:
-    AmpImpl();
+    // `builtin`: play the compiled-in capture while no other is held (amp.h).
+    explicit AmpImpl(bool builtin);
 
     // Control threads (loader.cpp).
     LoadResult load_capture(CaptureSource source, std::string& message) override;
@@ -59,6 +62,10 @@ private:
                     Status& status, std::string& message);
     std::uint32_t default_latency() const;
     void size_buffers(std::uint32_t latency);
+    // prepare()'s start: `src` built into the first slot and described by
+    // status_. False with `message` set when it is refused.
+    bool start_with(const CaptureSource& src, std::uint32_t& latency, std::string& message);
+    CaptureSource builtin_source() const;
 
     // amp.cpp; audio thread.
     std::uint32_t phase_len() const noexcept { return phase_ == Phase::Hold ? hold_len_ : fade_len_; }
@@ -71,12 +78,17 @@ private:
     mutable std::mutex file_mutex_;  // control threads; held across a whole file load
     std::string path_;
 
+    // The compiled-in capture, parsed once when the amp is made; null for
+    // make_amp() and when the bytes do not parse (notice_ then says why).
+    std::shared_ptr<const ampcab::NamModel> builtin_;
+
     mutable std::mutex load_mutex_;  // control threads only; never taken by render()
     bool prepared_ = false;
     bool has_source_ = false;
     CaptureSource source_;  // the capture prepare() rebuilds
     Status status_;
     std::string notice_;
+    bool notice_is_builtin_ = false;  // notice_ is the built-in capture's refusal at prepare()
 
     Slot slots_[2];
     std::atomic<Slot*> pending_{nullptr};  // loader -> audio

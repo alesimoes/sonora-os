@@ -49,6 +49,19 @@ bool measure_ir(Lv2Instance& in, std::vector<float>& ir, bool count) {
     return in.b.finite();
 }
 
+// What the bundle renders with no file in its slot: the cabinet's built-in
+// response (plugins/native/cab, cab_builtin.cpp), a loudspeaker's, so the
+// impulse comes out spread over the samples after the first and not as
+// itself. (At 48 kHz its first samples are about 0, 0.04, 0.18, 0.31, 0.35.)
+bool is_builtin_response(const std::vector<float>& ir, const char* what) {
+    float after_first = 0.0f;
+    for (int i = 1; i < kIrLen; ++i) after_first += std::fabs(ir[static_cast<std::size_t>(i)]);
+    if (after_first > 0.5f && std::fabs(ir[0]) < 0.5f) return true;
+    std::fprintf(stderr, "%s: sample 0 is %.6f and the %d after it sum to %.6f: not the built-in response\n", what,
+                 static_cast<double>(ir[0]), kIrLen - 1, static_cast<double>(after_first));
+    return false;
+}
+
 bool is_response(const std::vector<float>& ir, int index, float gain, const char* what) {
     for (int i = 0; i < kIrLen; ++i) {
         const float want = i == index ? gain : 0.0f;
@@ -91,9 +104,9 @@ int lv2_state(const char* path, const char* bundle, uint32_t inputs, uint32_t ou
     drive(a.b, 0.0f);
 
     std::vector<float> ir;
-    // Nothing loaded: the unit impulse.
+    // Nothing loaded: the built-in response, never the input itself.
     CHECK(measure_ir(a, ir, false));
-    CHECK(is_response(ir, 0, 1.0f, "no file"));
+    CHECK(is_builtin_response(ir, "no file"));
 
     // restore(): the host hands back the abstract path of a.wav.
     StateStore saved;

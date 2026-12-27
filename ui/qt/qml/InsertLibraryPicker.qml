@@ -27,7 +27,7 @@ Column {
             anchors.verticalCenter: parent.verticalCenter
             width: picker.width - noneButton.width - Theme.space2
             elide: Text.ElideMiddle
-            text: (picker.view.busy ? "Loading... " : "Loaded: ") + (picker.view.current || "None")
+            text: (picker.view.busy ? "Loading... " : "Loaded: ") + (picker.view.current || "Built-in")
             color: Theme.text
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
@@ -35,8 +35,10 @@ Column {
             id: noneButton
             objectName: "insertLibraryNone"
             width: 64
-            text: "None"
-            available: picker.view.current !== "None" && !picker.view.busy
+            // Back to the capture or response built into the plug-in, which is
+            // what an empty slot plays (ui_tone_match slot_picker.h, kBuiltIn).
+            text: "Built-in"
+            available: picker.view.current !== "Built-in" && !picker.view.busy
             onClicked: if (available) picker.ctl.clear()
         }
     }

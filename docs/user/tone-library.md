@@ -52,13 +52,16 @@ terminal tool and the Library tab still do everything except the choosing.
 
 1. Put **AS Amp** or **AS Cab** on a track and open the insert.
 2. At the top of the panel is **AMP CAPTURE** (or **CABINET RESPONSE**). It
-   says what is loaded: "Loaded: None" at first.
+   says what is loaded: "Loaded: Built-in" at first. That is the capture (or the
+   cabinet response) built into the plug-in, which plays until you choose one.
 3. The list shows your library's captures (for the amp) or responses (for the
    cabinet), with the format and the licence you wrote. Type in **Search by
    name** to narrow it.
 4. Click an item. While the plug-in loads it the line says "Loading..."; then
    it says "Loaded:" and the item's name, and the item is outlined.
-5. **None** unloads it. The amp or cabinet then passes the signal through.
+5. **Built-in** unloads it. The amp or cabinet then plays its built-in sound
+   again: the amp a tube drive stage, the cabinet a closed 4x12-style speaker
+   response. Use the insert's bypass to pass the signal through.
 
 If the list is empty, the panel says so and where to import: Tone Match,
 **Library** tab. If an item is greyed, its file is missing: re-link it in that

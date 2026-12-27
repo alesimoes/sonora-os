@@ -735,7 +735,9 @@ if(_native)
       # rendered by the fixture beside other fixtures, was refused there and
       # came out as the dry input; tubeneural/tests/host_fixture.inc now loads
       # the reference whatever the load, and the hosted plug-in keeps its gate.
-      if(n STREQUAL "tubeneural")
+      # The amp bundle plays its built-in capture with nothing in its slot
+      # (plugins/native/amp, make_amp_plugin), so it is under the same gate.
+      if(n STREQUAL "tubeneural" OR n STREQUAL "amp")
         set_tests_properties(native_lv2_${n}_${_case} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)
         if(VST3SDK_INCLUDE_DIR)
           set_tests_properties(native_vst3_${n}_${_case} PROPERTIES LABELS "plugins;timing" RUN_SERIAL TRUE)

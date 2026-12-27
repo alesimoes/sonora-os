@@ -113,13 +113,13 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # state (plugin.cpp, ADR-0029 section 6 amendment). LINK <targets>: libraries
 # the factory lives in, when it is not sonora_native_<name> itself.
 # MEMORYLESS: with its defaults the processor keeps no signal memory (the
-# cabinet with no response is a unit impulse), so the driver's "a burst left
-# state that reset() cleared" proof is waived for it (bundle_driver.cpp).
+# utility's gain and routing), so the driver's "a burst left state that
+# reset() cleared" proof is waived for it (bundle_driver.cpp).
 # STATE_PARAMS: "<Descriptor index>=<value>" pairs the driver sets before
 # its reset checks, for a processor whose defaults keep no signal memory.
 # PROOF_FILE <path>: loaded into slot SLOT_ID before the driver's reset
-# checks, for a processor that keeps no signal memory until its file is
-# loaded (the amp); the checks then run with it, they are not waived.
+# checks, so they run with that file (the amp: a small test network in
+# place of its built-in capture); the checks are not waived.
 # PASSTHROUGH_MONO: see below (bundle_driver --passthrough).
 # TELEMETRY: the processor publishes through native::Telemetry; the LV2 driver
 # then checks the host hand-over lands (--telemetry 1).

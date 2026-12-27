@@ -56,7 +56,10 @@ constexpr std::uint32_t kBands[TrimEq::kBands] = {kEqLow, kEqLowMid, kEqHighMid,
 }  // namespace
 
 void TonematchImpl::jump_eq() noexcept {
-    for (int b = 0; b < TrimEq::kBands; ++b) eq_.jump(b, value(kBands[b]));
+    for (int b = 0; b < TrimEq::kBands; ++b) {
+        eq_.jump(b, value(kBands[b]));
+        for (auto& e : pass_eq_) e.jump(b, value(kBands[b]));
+    }
 }
 
 // A value set while nothing ramps (a host's value before the first block, a
@@ -68,7 +71,9 @@ void TonematchImpl::jump_eq() noexcept {
 void TonematchImpl::on_param(std::uint32_t index, bool jump) noexcept {
     if (!jump) return;
     for (int b = 0; b < TrimEq::kBands; ++b) {
-        if (kBands[b] == index) eq_.jump(b, value(index));
+        if (kBands[b] != index) continue;
+        eq_.jump(b, value(index));
+        for (auto& e : pass_eq_) e.jump(b, value(index));
     }
 }
 
@@ -77,20 +82,31 @@ void TonematchImpl::on_reset() noexcept {
     cab_->reset();
     gate_.reset();
     eq_.reset();
+    for (auto& g : pass_gate_) g.reset();
+    for (auto& e : pass_eq_) e.reset();
     jump_eq();
     std::fill(dry_.begin(), dry_.end(), 0.0f);
+    std::fill(pass_line_.begin(), pass_line_.end(), 0.0f);
     dry_pos_ = 0;
+    pass_ = heard_.load(std::memory_order_relaxed) ? 0.0 : 1.0;
 }
 
 void TonematchImpl::render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
                            std::uint32_t frames) noexcept {
     const std::uint32_t chs = channels();
     const float inv_chs = 1.0f / static_cast<float>(chs);
+    const std::size_t stride = max_frames();
     for (std::uint32_t i = 0; i < frames; ++i) {
+        const double threshold = smoother(kGate).next();
+        const double gain = dsp::db_to_gain(smoother(kInput).next());
         float s = 0.0f;
-        for (std::uint32_t c = 0; c < chs; ++c) s += in[c][i];
-        const float g = gate_.tick(s * inv_chs, smoother(kGate).next());
-        mono_[i] = static_cast<float>(g * dsp::db_to_gain(smoother(kInput).next()));
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            s += in[c][i];
+            // The same gate and gain on the channel alone, for when no model
+            // is heard (pass_).
+            pass_in_[c * stride + i] = static_cast<float>(pass_gate_[c].tick(in[c][i], threshold) * gain);
+        }
+        mono_[i] = static_cast<float>(gate_.tick(s * inv_chs, threshold) * gain);
     }
 
     float* m = mono_.data();
@@ -108,17 +124,34 @@ void TonematchImpl::render(const float* const* in, float* const* out, const floa
         if (value(kCabIr) >= 0.5f) wet = cabbed_.data();
     }
 
-    for (int b = 0; b < TrimEq::kBands; ++b) eq_.target(b, smoother(kBands[b]).advance(frames), frames);
+    for (int b = 0; b < TrimEq::kBands; ++b) {
+        const double db = smoother(kBands[b]).advance(frames);
+        eq_.target(b, db, frames);
+        for (std::uint32_t c = 0; c < chs; ++c) pass_eq_[c].target(b, db, frames);
+    }
 
+    // No model: nothing is summed. A stereo track came out mono here (the
+    // audit of 2026-12-27: the output was exactly the mono sum of the input).
+    const double pass_target = heard_.load(std::memory_order_relaxed) ? 0.0 : 1.0;
     for (std::uint32_t i = 0; i < frames; ++i) {
         const double y = eq_.tick(wet[i]);
         const double og = dsp::db_to_gain(smoother(kOutput).next());
         const double mx = smoother(kMix).next();
+        if (pass_ < pass_target) pass_ = std::min(pass_target, pass_ + pass_step_);
+        else if (pass_ > pass_target) pass_ = std::max(pass_target, pass_ - pass_step_);
         const std::uint32_t read = dry_pos_ + 1 == dry_len_ ? 0 : dry_pos_ + 1;
         for (std::uint32_t c = 0; c < chs; ++c) {
             float* line = dry_.data() + static_cast<std::size_t>(c) * dry_len_;
             line[dry_pos_] = in[c][i];
-            out[c][i] = static_cast<float>(og * ((1.0 - mx) * line[read] + mx * y));
+            float* pass_line = pass_line_.data() + static_cast<std::size_t>(c) * dry_len_;
+            pass_line[dry_pos_] = pass_in_[c * stride + i];
+            // Run every sample, heard or not, so its state is current when a
+            // model leaves.
+            const double own = pass_eq_[c].tick(pass_line[read]);
+            // The ends are exact: with a model the samples are the model's to
+            // the bit, with none they are the channel's own.
+            const double processed = pass_ <= 0.0 ? y : (pass_ >= 1.0 ? own : y + pass_ * (own - y));
+            out[c][i] = static_cast<float>(og * ((1.0 - mx) * line[read] + mx * processed));
         }
         dry_pos_ = read;
     }
