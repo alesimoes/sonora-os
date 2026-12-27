@@ -86,9 +86,10 @@ void plays_by_default(Suite& s) {
         const std::uint32_t want = dsp::plan_rates(fs, 48000.0, &plan, &err) ? plan.latency : 0;
         s.check("nothing loaded: latency is the built-in 48 kHz capture's" + at, p->latency(), want,
                 p->latency() == want, "samples");
-        // The audit's signal: 1 kHz at -12 dBFS. As installed the difference
-        // from the input was -222 dB; with the capture loaded by hand, -2.9.
-        const Chans x = measure::sine(fs, 1000.0, -12.0, 0.5);
+        // As installed the difference from the input was -222 dB. 1 kHz at
+        // -6 dBFS, where the capture's own network, run apart from this code,
+        // gives -8.5 dB; at -12 dBFS the stage is nearly clean (-21.9 dB).
+        const Chans x = measure::sine(fs, 1000.0, -6.0, 0.5);
         const Chans y = measure::render(*p, x);
         const double d = difference_db(x, y, p->latency(), static_cast<std::size_t>(0.25 * fs));
         s.check("nothing loaded: the output is not the input, rms(out - in) / rms(in)" + at, d, -20.0, d >= -20.0,

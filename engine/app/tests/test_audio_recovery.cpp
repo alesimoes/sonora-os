@@ -61,6 +61,7 @@ int test_lost_and_found() {
     CHECK(audio.in_use() == "UMC1820 Pro");
     CHECK(!recovery.let_go(device) && device.empty());
     CHECK(recovery.found(stay).empty());
+    CHECK(m.newest->run_blocks(1) == 1);
 
     m.newest->inject_server_loss();
     CHECK(audio.fatal());
@@ -76,6 +77,9 @@ int test_lost_and_found() {
     CHECK(recovery.found(stay).empty());
     m.interface_present = true;
     CHECK(audio.try_open(device, why) && audio.in_use() == "UMC1820 Pro");
+    // Open, but no period yet: its buffer is not known, so nothing is said.
+    CHECK(recovery.found(stay).empty() && !stay);
+    CHECK(m.newest->run_blocks(1) == 1);
     const std::string said = recovery.found(stay);
     CHECK(said.find("UMC1820 Pro") != std::string::npos && !stay);
     CHECK(recovery.found(stay).empty());
@@ -85,6 +89,7 @@ int test_lost_and_found() {
     CHECK(recovery.let_go(device));
     m.quantum = 256;
     CHECK(audio.try_open(device, why));
+    CHECK(m.newest->run_blocks(1) == 1);
     CHECK(recovery.found(stay).find("256") != std::string::npos && stay);
     return 0;
 }

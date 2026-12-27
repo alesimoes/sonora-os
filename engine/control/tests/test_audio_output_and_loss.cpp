@@ -143,6 +143,7 @@ fs::path fresh(const char* what) {
     const fs::path p = fs::temp_directory_path() / (std::string("sonora_test_audio_output_") + what);
     std::error_code ec;
     fs::remove_all(p, ec);
+    fs::create_directories(p, ec);   // create_dirs() makes the session's own folder only
     return p;
 }
 

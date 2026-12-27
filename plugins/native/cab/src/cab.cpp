@@ -154,7 +154,8 @@ protected:
         }
         const float one = 1.0f;
         const LoadResult r = builtin_ir_.empty() ? load_locked(&one, 1, sample_rate())
-                                                 : load_locked(builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate);
+                                                 : load_locked(builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate,
+                                                               builtin_gain());
         // Not kept as the source. The unit impulse: a later prepare() at
         // another rate would resample it, and a resampled impulse is not a
         // unit one. The built-in response: an empty source is what says it
@@ -163,7 +164,13 @@ protected:
         return r;
     }
 
-    LoadResult load_locked(const float* ir, std::size_t frames, double ir_rate) {
+    // The resampler keeps a response's sample values, so with fewer samples a
+    // second the convolution sums to less: 6 dB less at 48 kHz than at the
+    // built-in response's 96. Its level is the model's (0 dB at 1 kHz) at
+    // every rate. A file keeps the level it has always had.
+    double builtin_gain() const { return kBuiltinRate / sample_rate(); }
+
+    LoadResult load_locked(const float* ir, std::size_t frames, double ir_rate, double gain = 1.0) {
         if (!prepared_) {
             source_.assign(ir, ir + frames);
             source_rate_ = ir_rate;
@@ -174,7 +181,7 @@ protected:
         dsp::ConvolutionKernel* k = idle_.exchange(nullptr, std::memory_order_acquire);
         if (k == nullptr) return LoadResult::Busy;
         bool cut = false;
-        if (!build(*k, ir, frames, ir_rate, cut)) {
+        if (!build(*k, ir, frames, ir_rate, gain, cut)) {
             idle_.store(k, std::memory_order_release);
             return LoadResult::Invalid;
         }
@@ -211,12 +218,12 @@ protected:
         fpos_ = 0;
         bool cut = false;
         if (!source_.empty()) {
-            if (!build(*cur_, source_.data(), source_.size(), source_rate_, cut)) return false;
+            if (!build(*cur_, source_.data(), source_.size(), source_rate_, 1.0, cut)) return false;
         } else if (!builtin_ir_.empty()) {
             // A session rate the resampler cannot reach from 96 kHz leaves
             // the kernel as prepare() made it, the unit impulse: the cabinet
             // still starts, as the one with nothing built in does.
-            (void)build(*cur_, builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate, cut);
+            (void)build(*cur_, builtin_ir_.data(), builtin_ir_.size(), kBuiltinRate, builtin_gain(), cut);
         }
         prepared_ = true;
         set_latency(dsp::Convolver::latency());
@@ -286,7 +293,8 @@ private:
     enum class Phase { Steady, Out, Hold, In };
     std::uint32_t phase_len() const noexcept { return phase_ == Phase::Hold ? kPartition : fade_len_; }
 
-    bool build(dsp::ConvolutionKernel& k, const float* ir, std::size_t frames, double ir_rate, bool& truncated) {
+    bool build(dsp::ConvolutionKernel& k, const float* ir, std::size_t frames, double ir_rate, double gain,
+               bool& truncated) {
         // The stored source stays as recorded; the options are applied to a
         // copy, so switching them off again restores the response exactly. A
         // silent response is left as it is (nothing to trim or scale).
@@ -318,6 +326,9 @@ private:
         std::vector<double> taps;
         if (!resample(ir, frames, ir_rate, sample_rate(), taps)) return false;
         if (taps.size() > max_taps_) taps.resize(max_taps_);
+        if (gain != 1.0) {
+            for (double& tap : taps) tap *= gain;
+        }
         return k.set(taps.data(), static_cast<std::uint32_t>(taps.size()));
     }
 

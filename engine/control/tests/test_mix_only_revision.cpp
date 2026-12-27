@@ -85,6 +85,7 @@ int test_allow_list_table() {
         ROW(SetMix, true), ROW(AddBus, false), ROW(RemoveBus, false), ROW(AddSend, false),
         ROW(RemoveSend, false), ROW(SetSendMix, true), ROW(SetBusMix, true),
         ROW(SetOutput, false), ROW(EditAutomation, false), ROW(SetBusPath, false),
+        ROW(SetBusColour, false),
         ROW(SetInsertKey, false), ROW(RouteToHardware, false),
         ROW(SetGroup, false), ROW(RemoveGroup, false), ROW(SetVca, false),
         ROW(RemoveVca, false), ROW(SetVcaMix, true), ROW(SetFolder, false),

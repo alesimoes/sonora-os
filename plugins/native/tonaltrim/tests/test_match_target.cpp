@@ -82,10 +82,11 @@ int parsing() {
         CHECK(!parse_match_target_json(bad, grid, t, err));
         CHECK(!err.empty());
     }
-    // The adaptive reader is unchanged: no weight key, at most 128 points.
+    // The adaptive reader takes this format too, by weights or by more than
+    // 128 points (values: native_tonaltrim_target), and its own as before.
     TargetShape s;
-    CHECK(!parse_target_json(file_text(40, 100.0, 8000.0, 0.5), s, err));
-    CHECK(!parse_target_json(file_text(200, 100.0, 8000.0, -1.0), s, err));
+    CHECK(parse_target_json(file_text(40, 100.0, 8000.0, 0.5), s, err));
+    CHECK(parse_target_json(file_text(200, 100.0, 8000.0, -1.0), s, err));
     CHECK(parse_target_json(file_text(40, 100.0, 8000.0, -1.0), s, err));
     return 0;
 }

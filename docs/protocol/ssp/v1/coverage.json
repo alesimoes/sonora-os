@@ -245,8 +245,8 @@
     {
       "id": "SetBusColour",
       "source": "op",
-      "excluded": "no-tool-yet",
-      "why": "A bus's colour is the interface's; no ssp/1 tool stages it yet."
+      "excluded": "view_only",
+      "why": "A bus's colour is only how its strip is drawn; no ssp/1 tool stages it yet."
     },
     {
       "id": "SetBusMix",

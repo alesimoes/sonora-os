@@ -142,7 +142,8 @@ int test_session_file() {
 }
 
 // Printed and played again: a flip would cancel itself. A freeze plays past
-// the strip's top, so it stays allowed.
+// the strip's top and a commit sets it to neutral (model_render_in_place), so
+// both stay allowed; a Process Selection leaves the rest of the track needing it.
 int test_a_print_that_would_play_twice_is_refused() {
     Rig r;
     if (build(r) != 0) return 1;
@@ -165,13 +166,12 @@ int test_a_print_that_would_play_twice_is_refused() {
     TrackMix m = mix_of(r.h, r.vox.track);
     m.input_stage.invert = true;
     CHECK_APPLY(r.h, SetMix{m});
-    CHECK(!asks(RenderKind::Commit) && mentions(why, "freeze"));
-    CHECK(!asks(RenderKind::Process) && mentions(why, "phase"));
-    CHECK(asks(RenderKind::Freeze));
+    CHECK(!asks(RenderKind::Process) && mentions(why, "phase") && mentions(why, "freeze"));
+    CHECK(asks(RenderKind::Commit) && asks(RenderKind::Freeze));
     m.input_stage = InputStage{};
     m.filters.hp.enabled = true;
     CHECK_APPLY(r.h, SetMix{m});
-    CHECK(!asks(RenderKind::Commit) && asks(RenderKind::Freeze));
+    CHECK(!asks(RenderKind::Process) && asks(RenderKind::Commit) && asks(RenderKind::Freeze));
     return 0;
 }
 

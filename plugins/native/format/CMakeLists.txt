@@ -338,6 +338,11 @@ function(_sonora_native_bundle name suffix channels uid display)
              COMMAND ${drive} --lv2 $<TARGET_FILE:sonora-${b}-lv2> --bundle ${lv2_bundle}/
                      --inputs ${inputs} --outputs ${SONORA_CHANNELS} --state 1 --uri ${SONORA_LV2_URI}
                      ${memoryless_args} ${slot_args} --scenario state)
+    # The amp compares renders of captures the same gate times at load.
+    if(b MATCHES "^amp(-mono)?$")
+      set_property(TEST native_format_state_lv2_${b} APPEND PROPERTY LABELS timing)
+      set_tests_properties(native_format_state_lv2_${b} PROPERTIES RUN_SERIAL TRUE)
+    endif()
   endif()
   # "nokey": an inactive or missing key bus is no key, not a silent one
   # (bridge.h). "wide": an over-wide bus prints nothing from process().

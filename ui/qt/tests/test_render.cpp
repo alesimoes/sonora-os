@@ -233,6 +233,8 @@ int main(int argc, char** argv) {
         LevelSamples half(0.5f);
         SessionModel s(d, flat, false);
         s.controller().set_sample_source(&half);
+        // At 0 dB the clip gain line runs where a sample at 0.5 is drawn.
+        s.controller().set_gain_lines(false);
         auto* tl = new TimelineItem(w.contentItem());
         tl->setPosition(QPointF(0, 0));
         tl->setSize(QSizeF(400, 100));

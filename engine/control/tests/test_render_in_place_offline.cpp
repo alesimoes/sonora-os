@@ -310,8 +310,12 @@ int a_hard_cut_is_smoothed_as_it_played() {
     CHECK(rd.read(0, kLength - kCut, d.data()) == kLength - kCut);
     const float hard = std::fabs(sine_at(kCut) * kGain);
     CHECK(hard > 0.01f && std::fabs(d[0]) < hard * 0.05f);
-    for (int64_t i = kSmooth; i < kLength - kCut; ++i) {
-        CHECK(std::fabs(d[static_cast<std::size_t>(i)] - sine_at(kCut + i) * kGain) <= 1e-6f);
+    // The source is a take, so its end is a cut too.
+    for (int64_t i = kSmooth; i < kLength - kCut - kSmooth; ++i) {
+        const float got = d[static_cast<std::size_t>(i)], want = sine_at(kCut + i) * kGain;
+        CHECK_MSG(std::fabs(got - want) <= 1e-6f, "frame " + std::to_string(i) + ": " +
+                                                      std::to_string(got) + ", wanted " +
+                                                      std::to_string(want));
     }
     return 0;
 }

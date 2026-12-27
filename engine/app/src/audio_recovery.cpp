@@ -20,10 +20,13 @@ bool AudioRecovery::let_go(std::string& capture_device) {
 std::string AudioRecovery::found(bool& stay) {
     stay = false;
     if (!lost_ || !audio_.has_backend() || audio_.fatal()) return {};
+    // 0 until the first period (audio_backend.h): asked again at the next
+    // attempt, or the operator is told the buffer changed to 0 frames.
+    const uint32_t now = audio_.buffer_frames();
+    if (now == 0) return {};
     lost_ = false;
     const std::string device = audio_.capture_device();
     std::string text = "The audio is back" + (device.empty() ? std::string() : " on " + device);
-    const uint32_t now = audio_.buffer_frames();
     if (period_ != 0 && now != period_) {
         stay = true;
         text += " with a buffer of " + std::to_string(now) + " frames, not " +
