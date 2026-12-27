@@ -262,6 +262,10 @@ struct PlanTrackMix {
     // Track::filters(): read in place of the atomic while it still holds
     // another track's (mix_view()).
     uint64_t filters = 0;
+    // The track plays its freeze, which was printed through the strip's trim,
+    // phase and filters: they must not act on it again (ADR-0387 §5). Set in
+    // every plan, as `track` is, so it changes with the audio it is about.
+    bool frozen = false;
     // The document track this plan plays on the engine track, 0 for none.
     // Set in every plan, with or without a mix_serial: the audio thread
     // moves what it keeps per track (a Latch) by it, and a mix serial

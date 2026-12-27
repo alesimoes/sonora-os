@@ -21,6 +21,7 @@
 
 #include "checks.h"
 #include "click_bus_codec.h"
+#include "input_stage_io.h"
 #include "midi_json.h"
 #include "sonora/json/json.h"
 #include "sonora/model/op_codec.h"
@@ -539,6 +540,8 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, MidiOp& out,
 // 29 (ADR-0027 §10, strip automation modes): a bus mix and the monitor bus
 //    carry "automation" when it is not read.
 // 30 (bus colours): an aux bus carries "colour" when it has one.
-constexpr std::int64_t kWindowFormat = 30;
+// 31 (ADR-0387, input trim and phase): a track mix carries "input_stage"
+//    when it is not the default.
+constexpr std::int64_t kWindowFormat = 31;
 
 }  // namespace sonora::model::codec

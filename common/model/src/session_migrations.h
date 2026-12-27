@@ -33,6 +33,9 @@ bool v34_to_v35(json::Value& root, std::vector<Repair>& repairs, std::string& er
 bool v36_to_v37(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 // v37 -> v38: an aux bus may carry "colour"; nothing is filled in.
 bool v37_to_v38(json::Value& root, std::vector<Repair>& repairs, std::string& error);
+// v38 -> v39 (ADR-0387): an audio track may carry "input_stage"
+// (input_stage_io.cpp).
+bool v38_to_v39(json::Value& root, std::vector<Repair>& repairs, std::string& error);
 
 // A bus's "hardware", "hardware_width" and "implicit" read into `b`: the
 // refusal, or empty, with `where` the key it names (session_file_paths.cpp).

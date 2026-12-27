@@ -1250,8 +1250,15 @@ session played their lanes. A file that already holds the key keeps it and
 is checked as a current one.
 
 **v37→v38 (bus colours and bus group members, ADR-0041 §6):** nothing is
-filled in. A file at 37 or lower that holds a bus `"colour"` is refused. The
-current fixture is `v38-current.sonora`.
+filled in. A file at 37 or lower that holds a bus `"colour"` is refused.
+
+**v38→v39 (input trim and phase, ADR-0387):** an audio track may carry
+`"input_stage": {"trim_db", "invert"}`, after `filters`: the strip's input
+trim (-24 to +24 dB) and phase switch, before the strip filters. Written only
+when not the default (0 dB, false); the default written is refused, as is a
+trim out of range. Nothing is filled in: a version 38 file opens neutral and
+plays as before; one that holds the key is refused by the migration. The
+current fixture is `v39-current.sonora`.
 
 **v19→v20 (VCA masters and folders; ADR-0048):** the session may hold
 `"vcas"`, written only when there is one: objects with `id`, `name`,

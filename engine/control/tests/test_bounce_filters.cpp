@@ -5,7 +5,8 @@
 // the same filter bank at the same place. A track's pre-fader render with
 // its filters in is the bank's output on the render with them out, to
 // -120 dBFS; with them out it is unchanged, bit for bit; and a track
-// without filters beside it is untouched.
+// without filters beside it is untouched. The input trim and the phase
+// switch before them (ADR-0387) are in the bounce too.
 #include <cmath>
 #include <cstdio>
 #include <string>
@@ -127,10 +128,32 @@ int the_bounce_is_the_live_chain() {
     return 0;
 }
 
+int the_bounce_has_the_trim_and_the_flip() {
+    Rig r;
+    std::string err;
+    CHECK_OK(make_rig(r, "bounce_filters_t2", err), err);
+    model::Snapshot snap = r.doc->current();
+    const model::Id t0 = r.track_id(0);
+    std::vector<float> dry, wet;
+    CHECK_OK(render_pre(r, snap, t0, "Dry", dry, err) == 0, err);
+    for (model::TrackMix& m : snap.mix.tracks)
+        if (m.track == t0) m.input_stage = {6.0f, true};
+    CHECK_OK(render_pre(r, snap, t0, "Flipped", wet, err) == 0, err);
+    CHECK(wet.size() == dry.size());
+    const double gain = -std::pow(10.0, 6.0 / 20.0);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < dry.size(); ++i) {
+        worst = std::fmax(worst, std::fabs(double(wet[i]) - gain * dry[i]));
+    }
+    CHECK(worst <= std::pow(10.0, -120.0 / 20.0));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
     if (the_bounce_is_the_live_chain() != 0) return 1;
+    if (the_bounce_has_the_trim_and_the_flip() != 0) return 1;
     std::puts("bounce_filters: ok");
     return 0;
 }

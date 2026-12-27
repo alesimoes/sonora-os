@@ -218,13 +218,21 @@ bool read_mix_value(Reader& rd, const Value& v, const std::string& p, TrackMix& 
             return rd.fail(Reader::at(p, "filters"), "is written only when not the default");
         }
     }
+    if (const Value* stage = v.is_object() ? v.find("input_stage") : nullptr) {   // ADR-0387
+        std::string sub;
+        const std::string why = detail::read_input_stage(*stage, m.input_stage, sub);
+        if (!why.empty()) {
+            return rd.fail(Reader::at(p, "input_stage") + (sub.empty() ? "" : "." + sub), why);
+        }
+    }
     // The optional keys are read above; the rest is the fixed set.
     Value fixed = v;
     if (fixed.is_object()) {
         auto& ms = fixed.members();
         ms.erase(std::remove_if(ms.begin(), ms.end(),
                                 [](const auto& kv) {
-                                    return kv.first == "input_unit" || kv.first == "filters";
+                                    return kv.first == "input_unit" || kv.first == "filters" ||
+                                           kv.first == "input_stage";
                                 }),
                  ms.end());
     }

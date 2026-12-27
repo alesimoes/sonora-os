@@ -26,6 +26,7 @@
 #include "sonora/midi/notes.h"
 #include "sonora/model/click_bus.h"
 #include "sonora/model/session_key.h"
+#include "sonora/model/input_stage.h"
 #include "sonora/model/track_filters.h"
 
 namespace sonora::model {
@@ -1030,6 +1031,9 @@ struct TrackMix {
     // The strip's high-pass and low-pass (ADR-0371). Audio tracks only;
     // saved and not undone, like the fader.
     TrackFilters filters;
+    // The input trim and the phase switch, before the filters (ADR-0387).
+    // Audio tracks only; saved and not undone, like the fader.
+    InputStage input_stage;
     bool operator==(const TrackMix& o) const;
 };
 
