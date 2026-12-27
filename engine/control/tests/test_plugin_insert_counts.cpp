@@ -17,6 +17,7 @@
 #include "sonora/api/state_view.h"
 #include "sonora/model/history.h"
 #include "sonora/model/operations.h"
+#include "sonora/insert_latency.h"
 #include "sonora/plugin_insert_counts.h"
 #include "sonora/session.h"
 #include "sonora/state_publisher.h"
@@ -38,7 +39,7 @@ namespace {
 const std::string kDir = "test_plugin_insert_counts_session";
 
 struct FakeCounts final : PluginCounts {
-    std::map<Id, uint64_t> refused, unmapped, lost;
+    std::map<Id, uint64_t> refused, unmapped, lost, latency;
     static uint64_t at(const std::map<Id, uint64_t>& m, Id id) {
         const auto it = m.find(id);
         return it == m.end() ? 0 : it->second;
@@ -46,6 +47,9 @@ struct FakeCounts final : PluginCounts {
     uint64_t work_refused(Id insert) const override { return at(refused, insert); }
     uint64_t param_unmapped(Id insert) const override { return at(unmapped, insert); }
     uint64_t touches_lost(Id track) const override { return at(lost, track); }
+    uint32_t insert_latency(Id insert) const override {
+        return static_cast<uint32_t>(at(latency, insert));
+    }
 };
 
 AddTrack track_op(Id track, Id playlist, const std::string& name) {
@@ -136,6 +140,7 @@ void reaches_a_reader() {
         f.refused[502] = 6;
         f.lost[100] = 7;
         f.lost[102] = 2;
+        f.latency[501] = 736;
         const Snapshot doc = two_tracks();
         publish_plugin_counts(gather_plugin_counts(&f, doc, 2), pub);
         pub.publish_once();
@@ -143,6 +148,7 @@ void reaches_a_reader() {
         const api::TrackSnapshot b = v.track(1);
         CHECK(!a.stale && !b.stale);
         CHECK(a.inserts[2].touches_unmapped == 3);
+        CHECK(a.inserts[2].latency_frames == 736 && a.inserts[0].latency_frames == 0);
         CHECK(a.touches_lost == 7 && b.touches_lost == 2);
         CHECK(b.inserts[9].work_refused == 6 && b.inserts[9].touches_unmapped == 0);
 
@@ -152,9 +158,27 @@ void reaches_a_reader() {
         pub.publish_once();
         a = v.track(0);
         CHECK(a.inserts[2].touches_unmapped == 0 && a.touches_lost == 0);
+        CHECK(a.inserts[2].latency_frames == 0);
         CHECK(v.track(1).inserts[9].work_refused == 0);
     }
     std::filesystem::remove_all(kDir, ec);
+}
+
+void latency_of_one_insert() {
+    plugin::control::Loaded l;
+    l.instances.resize(2);
+    l.instances[0].latency_frames = 64;
+    l.instances[1].latency_frames = 736;
+    l.latency_frames = 128 + 64 + 736;   // the host's block and both
+    CHECK(insert_latency(l, 928, 0) == 64u && insert_latency(l, 928, 1) == 736u);
+    CHECK(!insert_latency(l, 928, 2));
+    // One of the two moved, and the host does not say which.
+    CHECK(!insert_latency(l, 1000, 0) && !insert_latency(l, 1000, 1));
+    // Alone, it is the one that moved.
+    l.instances.resize(1);
+    l.latency_frames = 128 + 64;
+    CHECK(insert_latency(l, 128 + 500, 0) == 500u);
+    CHECK(!insert_latency(l, 100, 0));
 }
 
 void memlock_notice_is_actionable() {
@@ -168,6 +192,7 @@ void memlock_notice_is_actionable() {
 }  // namespace
 
 int main() {
+    latency_of_one_insert();
     memlock_notice_is_actionable();
     gathers_by_slot_and_track();
     reaches_a_reader();

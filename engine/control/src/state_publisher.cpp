@@ -44,6 +44,7 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
       insert_flags_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
       insert_work_refused_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
       insert_touches_unmapped_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
+      insert_latency_(new std::atomic<uint32_t>[session.tracks().size() * api::kInsertSlots]),
       track_touches_lost_(new std::atomic<uint32_t>[session.tracks().size()]),
       track_latency_(new std::atomic<uint32_t>[session.tracks().size()]),
       track_shortfall_(new std::atomic<uint32_t>[session.tracks().size()]),
@@ -69,6 +70,7 @@ StatePublisher::StatePublisher(Session& session, const backend::AudioBackend* au
         insert_flags_[i].store(0, std::memory_order_relaxed);
         insert_work_refused_[i].store(0, std::memory_order_relaxed);
         insert_touches_unmapped_[i].store(0, std::memory_order_relaxed);
+        insert_latency_[i].store(0, std::memory_order_relaxed);
     }
 }
 
@@ -103,6 +105,12 @@ void StatePublisher::set_insert_work_refused(uint32_t track, uint32_t slot, uint
 void StatePublisher::set_insert_touches_unmapped(uint32_t track, uint32_t slot, uint32_t count) {
     if (track < session_.tracks().size() && slot < api::kInsertSlots) {
         insert_touches_unmapped_[track * api::kInsertSlots + slot].store(count, std::memory_order_relaxed);
+    }
+}
+
+void StatePublisher::set_insert_latency(uint32_t track, uint32_t slot, uint32_t frames) {
+    if (track < session_.tracks().size() && slot < api::kInsertSlots) {
+        insert_latency_[track * api::kInsertSlots + slot].store(frames, std::memory_order_relaxed);
     }
 }
 
@@ -180,7 +188,11 @@ void StatePublisher::publish_once() {
                         (click.counting_off() ? api::kTransportCountingOff : 0u) |
                         (locating_.load(std::memory_order_relaxed) ? api::kTransportLocating : 0u) |
                         (record_ready_.load(std::memory_order_relaxed) ? api::kTransportRecordReady
-                                                                       : 0u);
+                                                                       : 0u) |
+                        (session_.monitor_section().mute() ? api::kTransportMonitorMute : 0u) |
+                        (session_.monitor_section().dim() ? api::kTransportMonitorDim : 0u) |
+                        (session_.monitor_section().mono() ? api::kTransportMonitorMono : 0u) |
+                        (session_.direct_monitor().on() ? api::kTransportLowLatency : 0u);
     t.playback_misses = static_cast<uint32_t>(session_.playback_misses());
     float bus[api::kBusPeakSides] = {session_.master_meter().take_peak(0),
                                      session_.master_meter().take_peak(1)};
@@ -227,6 +239,8 @@ void StatePublisher::publish_once() {
                 insert_work_refused_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
             f.inserts[k].touches_unmapped =
                 insert_touches_unmapped_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
+            f.inserts[k].latency_frames =
+                insert_latency_[i * api::kInsertSlots + k].load(std::memory_order_relaxed);
         }
         f.touches_lost = track_touches_lost_[i].load(std::memory_order_relaxed);
     }

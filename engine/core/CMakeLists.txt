@@ -22,6 +22,10 @@ add_library(sonora_core STATIC
   src/automation_apply_strips.cpp
   src/strip_automation.cpp
   src/monitor_tap.cpp
+  src/monitor_section.cpp
+  src/direct_monitor.cpp
+  src/session_monitor.cpp
+  src/solo_routes.cpp
   src/edge_ramp.cpp
   src/path_sink.cpp
   src/click.cpp
@@ -211,6 +215,17 @@ add_test(NAME take_pdc COMMAND test_take_pdc)
 add_executable(test_stereo_capture tests/test_stereo_capture.cpp)
 target_link_libraries(test_stereo_capture PRIVATE sonora_core)
 add_test(NAME stereo_capture COMMAND test_stereo_capture)
+# ADR-0394: the monitor section and low latency monitoring.
+add_executable(test_monitor_section tests/test_monitor_section.cpp)
+target_link_libraries(test_monitor_section PRIVATE sonora_core)
+add_test(NAME monitor_section COMMAND test_monitor_section)
+add_executable(test_direct_monitor tests/test_direct_monitor.cpp)
+target_link_libraries(test_direct_monitor PRIVATE sonora_core)
+add_test(NAME direct_monitor COMMAND test_direct_monitor)
+# ADR-0024 section 4 as amended: a soloed return without its sources' dry sound.
+add_executable(test_solo_routes tests/test_solo_routes.cpp)
+target_link_libraries(test_solo_routes PRIVATE sonora_core)
+add_test(NAME solo_routes COMMAND test_solo_routes)
 add_executable(test_click_pdc tests/test_click_pdc.cpp)
 target_link_libraries(test_click_pdc PRIVATE sonora_core)
 add_test(NAME click_pdc COMMAND test_click_pdc)

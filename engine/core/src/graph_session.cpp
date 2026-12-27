@@ -110,7 +110,9 @@ void Session::start_graph() {
 bool Session::graph_parallel_safe(const PlanNode& node) const noexcept SONORA_RT {
     switch (node.kind) {
         // vs_buf_ is one buffer for every track.
-        case NodeKind::TrackSource: return !vs_on_;
+        // Nor two at once into the direct monitor's sum (ADR-0394).
+        case NodeKind::TrackSource:
+            return !vs_on_ && !direct_.takes(pass_.plan->tracks[node.track].engine_track);
         case NodeKind::TrackFader:
         case NodeKind::AuxFader: return true;
         // §7: the chain protocol, sums, delay lines and the device stay on

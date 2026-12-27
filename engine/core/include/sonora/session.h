@@ -23,6 +23,8 @@
 #include "sonora/latency_probe.h"
 #include "sonora/loop_preview_voice.h"
 #include "sonora/master_tap.h"
+#include "sonora/direct_monitor.h"
+#include "sonora/monitor_section.h"
 #include "sonora/monitor_tap.h"
 #include "sonora/track_tap.h"
 #include "sonora/plan_exchange.h"
@@ -596,6 +598,10 @@ public:
     dsp::TrackMeter& master_meter() { return master_meter_; }
     // The loudness monitor's one switchable tap (ADR-0354), off by default.
     MonitorTap& monitor_tap() { return monitor_tap_; }
+    // Mute, dim and mono on the monitor outputs, and low latency monitoring
+    // (ADR-0394): what the operator hears, never what is bounced.
+    MonitorSection& monitor_section() { return monitor_section_; }
+    DirectMonitor& direct_monitor() { return direct_; }
     // An aux return's meter (ADR-0244), by engine bus, below max_buses():
     // what the return sends on, after its fader, peak only.
     dsp::TrackMeter& aux_meter(uint32_t bus) { return aux_meters_[bus]; }
@@ -1423,7 +1429,29 @@ private:
     };
     // Which nodes and engine tracks feed a soloed aux this callback
     // (ADR-0024 §4), sized when the session is created.
+    // solo_routes.cpp. Every route open, as with no aux soloed; then the
+    // soloed returns' sources, and which of their outputs lead there.
+    void open_solo_routes() noexcept SONORA_RT;
     void feeds_solo(const PlaybackPlan& plan) noexcept SONORA_RT;
+    void keep_solo_routes(const PlaybackPlan& plan) noexcept SONORA_RT;
+    // A send of a strip that only feeds the solo, going somewhere else.
+    bool send_solo_cut(const PlaybackPlan& plan, const PlanEdge& edge,
+                       uint32_t strip) const noexcept SONORA_RT;
+    // What scales an automated fader besides its lanes.
+    float fader_open(std::size_t e) const noexcept SONORA_RT {
+        return track_open_[e] * track_vca_[e] * strip_dry_[e];
+    }
+    std::unique_ptr<uint8_t[]> keeps_node_;    // per node: carries a strip soloed for itself
+    std::unique_ptr<uint8_t[]> feeds_only_;    // per strip, tracks then buses
+    std::unique_ptr<float[]> strip_dry_;       // per strip: 0 while its output is cut
+    // session_monitor.cpp: low latency monitoring's part of the callback.
+    void begin_direct(const PlaybackPlan& plan) noexcept SONORA_RT;
+    // Side 0 or 1 of the monitor pair from frame `offset`, or null.
+    static float* monitor_output(const PlaybackPlan& plan, const backend::AudioBlock& block,
+                                 uint32_t side, uint32_t offset) noexcept SONORA_RT;
+    DirectMonitor direct_;
+    std::unique_ptr<float[]> direct_bus_;      // per bus: its fader's gain this callback
+    MonitorSection monitor_section_;
     std::unique_ptr<uint8_t[]> feeds_node_;    // per node
     std::unique_ptr<uint8_t[]> feeds_track_;   // per engine track
     std::unique_ptr<uint8_t[]> aux_solo_;      // per bus: the callback's one load

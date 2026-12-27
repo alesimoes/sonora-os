@@ -72,6 +72,8 @@ public:
     // Layout 9: InsertState::touches_unmapped and TrackState::touches_lost,
     // which only rise while the session stays open.
     void set_insert_touches_unmapped(uint32_t track, uint32_t slot, uint32_t count);
+    // InsertState::latency_frames: the insert's own.
+    void set_insert_latency(uint32_t track, uint32_t slot, uint32_t frames);
     void set_track_touches_lost(uint32_t track, uint32_t count);
     // The playing plan's delay compensation and each track's chain latency
     // (ADR-0012 §7.3), reported honestly: a non-zero shortfall is red.
@@ -110,6 +112,7 @@ private:
     std::unique_ptr<std::atomic<uint32_t>[]> insert_flags_;   // track * kInsertSlots + slot
     std::unique_ptr<std::atomic<uint32_t>[]> insert_work_refused_;  // the same index
     std::unique_ptr<std::atomic<uint32_t>[]> insert_touches_unmapped_;  // the same index
+    std::unique_ptr<std::atomic<uint32_t>[]> insert_latency_;           // the same index
     std::unique_ptr<std::atomic<uint32_t>[]> track_touches_lost_;
     std::unique_ptr<std::atomic<uint32_t>[]> track_latency_;
     std::unique_ptr<std::atomic<uint32_t>[]> track_shortfall_;

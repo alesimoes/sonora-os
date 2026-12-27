@@ -83,7 +83,7 @@ void Session::apply_track_fader(const PlaybackPlan& plan, const PlanTrack& pt, b
     const bool looping = loop_b > loop_a;
     int64_t t = lane_frame(from, lag);
     const bool ramp = track_ramp_[e] != 0;
-    const float open = track_open_[e] * track_vca_[e];
+    const float open = fader_open(e);
     const float inv_block = 1.0f / static_cast<float>(block_frames_);
     const float l0 = track_gain_[2 * e];
     const float r0 = track_gain_[2 * e + 1];

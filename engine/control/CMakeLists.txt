@@ -75,6 +75,8 @@ add_library(sonora_control STATIC
   src/plugin_hosting_files.cpp
   src/engine_control_server_plugin_files.cpp
   src/plugin_insert_counts.cpp
+  src/insert_latency.cpp
+  src/monitor_section_commands.cpp
   src/late_plugins.cpp
   src/plugin_scanner.cpp
   src/plugin_scanner_catalog.cpp

@@ -60,7 +60,7 @@ void Session::track_mute_lanes(const PlaybackPlan& plan, bool rolling,
         const bool solo_cut = mix_any_solo_ && !v.solo && !v.solo_safe && feeds_track_[e] == 0;
         const bool open = !(muted || solo_cut);
         track_open_[e] = open ? 1.0f : 0.0f;
-        const float g = open ? v.gain * v.vca : 0.0f;
+        const float g = open ? v.gain * v.vca * strip_dry_[e] : 0.0f;
         float l = 0.0f;
         float r = 0.0f;
         track_pan_gains(e, v.pan, plan.pan_exponent, l, r);
