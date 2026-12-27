@@ -363,6 +363,16 @@ interface commands with no default key in any shipped profile: neither Pro
 Tools nor Logic has a key for a channel-strip filter, and none is invented
 here; a profile may bind them.
 
+### Console strip, gain line and marked point (ADR-0387)
+
+`track.polarity.toggle` flips the target's (or the selected track's) phase;
+`track.trim` sets its input trim from a number of dB, `track.hpf.set` and
+`track.lpf.set` a filter's frequency from a number of Hz, putting it in.
+`view.clip_gain_line` shows or hides the gain line on every clip. None has a
+default key in any shipped profile; a profile may bind them. A clip dragged
+near the last clicked point is caught by it; Ctrl and Alt held together place
+it freely (either alone copies, Shift holds the time).
+
 ### Commands Keyboard Focus
 
 Pro Tools' single-key edit commands -- A trims the clip start, B separates, E

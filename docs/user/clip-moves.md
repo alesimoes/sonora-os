@@ -8,7 +8,13 @@ clip up or down onto another track and let go.
 | nothing | moves the clip; it keeps its time unless you also dragged sideways |
 | Ctrl or Alt | copies it; the original stays where it was |
 | Shift | keeps the time exactly, however the pointer wanders sideways |
+| Ctrl and Alt together | places it freely: no copy, no grid, no catching at the mark |
 
+- Click a ruler, or the empty part of a track, and the point stays marked by a
+  line over the rulers and every track. A clip dragged near it is caught, by
+  its start or, outside Grid, by the point you hold it at.
+- While you drag, a line at the clip's start says its time, and a second one
+  shows where you hold it.
 - A small sideways wobble (under 6 pixels) on the way down does not move the
   clip in time.
 - What lies under the clip on the destination is overwritten, as a paste is.
