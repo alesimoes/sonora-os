@@ -78,7 +78,8 @@ int controls() {
         CHECK(reversed ? position(r, key) < before : position(r, key) > before);
     }
     // Each printed position of a ring is a button.
-    for (const auto& [key, last] : {std::pair<const char*, int>{"high_freq", 3}, {"mid_freq", 6}, {"low_freq", 4}}) {
+    const std::pair<const char*, int> rings[] = {{"high_freq", 3}, {"mid_freq", 6}, {"low_freq", 4}};
+    for (const auto& [key, last] : rings) {
         for (int i = last; i >= 0; --i) {
             QQuickItem* mark = named(plate, k("faceMarkArea_") + k(key) + k("_") + QString::number(i));
             CHECK(mark != nullptr);

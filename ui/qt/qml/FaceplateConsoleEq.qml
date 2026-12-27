@@ -33,8 +33,8 @@ Item {
         property real cx: 0
         x: cx - width / 2
     }
+    // An inline component cannot see this file's ids: each use passes `face`.
     component Q: FaceKnob {
-        face: eq.face
         look: "cap"
         capColour: "#a9b0b3"
         size: 32
@@ -137,6 +137,7 @@ Item {
                 Centred { cx: 214; y: 8; text: band.modelData.name; font.pixelSize: 11 }
                 Centred { cx: 214; y: 22; text: band.modelData.unit; font.weight: Font.Normal }
                 Q {
+                    face: eq.face
                     param: band.modelData.q
                     x: 214 - width / 2; y: band.cy + 12 - height / 2
                 }
@@ -166,6 +167,7 @@ Item {
         }
         Centred { cx: 52; y: 527; text: "HIGH PASS Hz" }
         Q {
+            face: eq.face
             param: "hpf_q"
             capColour: "#3f6f9f"
             size: 28
