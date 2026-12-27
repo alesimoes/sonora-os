@@ -39,6 +39,8 @@ public:
     bool active() const noexcept { return p_.l > kFloor || p_.r > kFloor; }
     double balance_db() const noexcept SONORA_RT;
     double correlation() const noexcept SONORA_RT;
+    // Side against mid, dB: 0 is as much side as mid. Bounded to +-60.
+    double width_db() const noexcept SONORA_RT;
 
     // The one-pole coefficient for a time constant of `ms` at `rate`.
     static double coefficient(double ms, double rate) noexcept;

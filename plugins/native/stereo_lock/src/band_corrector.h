@@ -27,6 +27,13 @@ struct Ballistics {
     double release = 1.0;  // and relaxing
 };
 
+// What kLawV2 adds to BandSettings (ADR-0388); `amount` is not read there.
+struct V2Settings {
+    double balance_depth = 0.5;  // 0..1, STRENGTH included
+    double depth = 0.5;          // 0..1, STRENGTH included
+    double range_db = 6.0;       // the most the side is turned down
+};
+
 // The soft dead band (ADR-0383 step 2): zero up to T, a smoothstep knee
 // from T to 2T, and d itself above, so the curve and its slope have no kink
 // and a large imbalance is corrected fully.
@@ -44,6 +51,11 @@ public:
     // next `frames` samples ramp to.
     void update(const BandTracker& in, const BandSettings& s, const Ballistics& b,
                 std::uint32_t frames) noexcept SONORA_RT;
+
+    // The same under kLawV2 (narrow_law.h). Both laws move the same two
+    // smoothed corrections, so a change of law while playing glides.
+    void update_v2(const BandTracker& in, const BandSettings& s, const V2Settings& v, const Ballistics& b,
+                   std::uint32_t frames) noexcept SONORA_RT;
 
     // True while the band adds exactly nothing: the caller skips it.
     bool idle() const noexcept { return idle_; }
@@ -69,11 +81,16 @@ private:
     double balance_target(const BandTracker& in, const BandSettings& s) const noexcept SONORA_RT;
     double side_target(const BandPowers& p, const Gains& g, const BandSettings& s) const noexcept SONORA_RT;
     Gains balance_gains(const BandPowers& p) const noexcept SONORA_RT;
+    // The gains the next `frames` samples ramp to, the never-wider cap included.
+    void ramp_to(const BandPowers& p, const Gains& g, std::uint32_t frames) noexcept SONORA_RT;
 
     double c_db_ = 0.0;     // smoothed balance correction: left +c, right -c, dB
     double k_corr_ = 1.0;   // smoothed side gain asked by the correlation stage
     double c_target_ = 0.0;
     double k_target_ = 1.0;
+    // kLawV2's targets after the settled hold, dB.
+    double c_held_ = 0.0;
+    double k_held_db_ = 0.0;
     Gains from_, to_;
     double inv_frames_ = 1.0;
     bool idle_ = true;

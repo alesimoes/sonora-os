@@ -133,14 +133,3 @@ bool all_finite_normal(const Stereo& s) {
 double db(double power_ratio) { return 10.0 * std::log10(power_ratio); }
 
 }  // namespace sl_test
-
-int main() {
-    sl_test::processor_tests();
-    sl_test::band_tests();
-    if (sl_test::g_failed != 0) {
-        std::fprintf(stderr, "%d check(s) failed\n", sl_test::g_failed);
-        return 1;
-    }
-    std::printf("dsp_stereo_lock: all checks passed\n");
-    return 0;
-}

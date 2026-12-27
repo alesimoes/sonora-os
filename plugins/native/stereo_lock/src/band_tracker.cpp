@@ -35,6 +35,13 @@ double BandTracker::correlation() const noexcept {
     return rho > 1.0 ? 1.0 : (rho < -1.0 ? -1.0 : rho);
 }
 
+double BandTracker::width_db() const noexcept {
+    const double mid = p_.l + p_.r + 2.0 * p_.lr, side = p_.l + p_.r - 2.0 * p_.lr;
+    if (!(side > 1e-6 * mid)) return -60.0;
+    if (!(mid > 1e-6 * side)) return 60.0;
+    return 10.0 * std::log10(side / mid);
+}
+
 double BandTracker::coefficient(double ms, double rate) noexcept {
     const double tau = ms * 1e-3 * rate;
     return tau < 1.0 ? 1.0 : 1.0 - std::exp(-1.0 / tau);

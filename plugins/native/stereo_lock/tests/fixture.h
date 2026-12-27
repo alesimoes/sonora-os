@@ -77,5 +77,9 @@ double db(double power_ratio);
 // (test_stereo_lock_bands.cpp).
 void processor_tests();
 void band_tests();
+// v2 (ADR-0388): test_stereo_lock_law.cpp, _comp.cpp and _monitor.cpp.
+void law_tests();
+void compress_tests();
+void monitor_tests();
 
 }  // namespace sl_test

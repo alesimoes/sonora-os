@@ -3,6 +3,8 @@
 
 #include <cmath>
 
+#include "narrow_law.h"
+
 namespace sonora::native::stereo_lock {
 
 namespace {
@@ -36,6 +38,8 @@ void BandCorrector::reset() noexcept {
     k_corr_ = 1.0;
     c_target_ = 0.0;
     k_target_ = 1.0;
+    c_held_ = 0.0;
+    k_held_db_ = 0.0;
     from_ = Gains{};
     to_ = Gains{};
     inv_frames_ = 1.0;
@@ -105,7 +109,31 @@ void BandCorrector::update(const BandTracker& in, const BandSettings& s, const B
     const double ka = k_target_ < k_corr_ - kNearK ? b.attack : b.release;
     k_corr_ += ka * (k_target_ - k_corr_);
     if (k_target_ == 1.0 && 1.0 - k_corr_ < kSnapK) k_corr_ = 1.0;
+    ramp_to(p, g, frames);
+}
 
+void BandCorrector::update_v2(const BandTracker& in, const BandSettings& s, const V2Settings& v, const Ballistics& b,
+                              std::uint32_t frames) noexcept {
+    // Below the floor there is no reading: the last target holds.
+    if (!s.balance) c_target_ = 0.0;
+    else if (in.active())
+        c_target_ = clamp_db(0.5 * v.balance_depth * wide_deadband(in.balance_db(), s.threshold), s.max_db);
+    c_held_ = hold_settled(c_held_, c_target_, c_db_);
+    c_db_ = glide(c_db_, c_held_, b);
+
+    const BandPowers& p = in.powers();
+    const Gains g = balance_gains(p);
+    BandSettings need = s;
+    need.amount = 1.0;  // no floor: the depth and the range below bound it
+    k_target_ = side_target(p, g, need);
+    const double k_db = 20.0 * std::log10(k_corr_);
+    k_held_db_ = hold_settled(k_held_db_, narrowing_db(k_target_, v.depth, v.range_db), k_db);
+    const double next_db = glide(k_db, k_held_db_, b);
+    k_corr_ = next_db >= 0.0 ? 1.0 : std::exp(next_db * kLn10Over20);
+    ramp_to(p, g, frames);
+}
+
+void BandCorrector::ramp_to(const BandPowers& p, const Gains& g, std::uint32_t frames) noexcept {
     // The balance stage can raise the side energy of anti-correlated
     // material (its gains multiply P_LR by g_l g_r > 1); k takes that back,
     // so the band's side never ends wider than it came in.

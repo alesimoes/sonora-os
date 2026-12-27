@@ -300,13 +300,15 @@ void test_silence_and_telemetry() {
     const sonora::plugin::TelemetrySnapshot before = snapshot(*p);
     const BandStats a = band_stats(in, fs, 5, from, to), b = band_stats(out, fs, 5, from, to);
     std::printf("  telemetry band 6: balance in %.2f (direct %.2f), out %.2f (direct %.2f), corr in %.3f (direct %.3f)\n",
-                before.curves[kCurveBalanceIn][5], a.balance_db(), before.curves[kCurveBalanceOut][5], b.balance_db(),
-                before.curves[kCurveCorrIn][5], a.correlation());
-    CHECK(before.curve_points[kCurveBalanceIn] == kBands, "six points a curve");
-    CHECK(std::fabs(before.curves[kCurveBalanceIn][5] - a.balance_db()) <= 0.2, "balance in reads true");
-    CHECK(std::fabs(before.curves[kCurveBalanceOut][5] - b.balance_db()) <= 0.2, "balance out reads true");
-    CHECK(std::fabs(before.curves[kCurveCorrIn][5] - a.correlation()) <= 0.02, "correlation in reads true");
-    CHECK(std::fabs(before.curves[kCurveCorrOut][5] - b.correlation()) <= 0.02, "correlation out reads true");
+                before.curves[kCurveBalance][curve_point(kSeriesIn, 5)], a.balance_db(), before.curves[kCurveBalance][curve_point(kSeriesOut, 5)], b.balance_db(),
+                before.curves[kCurveCorrelation][curve_point(kSeriesIn, 5)], a.correlation());
+    CHECK(before.curve_points[kCurveBalance] == 3 * kBands && before.curve_points[kCurveCorrelation] == 2 * kBands &&
+              before.curve_points[kCurveWidth] == 3 * kBands && before.curve_points[kCurveReduction] == 2 * kBands,
+          "six points a series");
+    CHECK(std::fabs(before.curves[kCurveBalance][curve_point(kSeriesIn, 5)] - a.balance_db()) <= 0.2, "balance in reads true");
+    CHECK(std::fabs(before.curves[kCurveBalance][curve_point(kSeriesOut, 5)] - b.balance_db()) <= 0.2, "balance out reads true");
+    CHECK(std::fabs(before.curves[kCurveCorrelation][curve_point(kSeriesIn, 5)] - a.correlation()) <= 0.02, "correlation in reads true");
+    CHECK(std::fabs(before.curves[kCurveCorrelation][curve_point(kSeriesOut, 5)] - b.correlation()) <= 0.02, "correlation out reads true");
 
     // Silence after it: no NaN, no subnormal; the top band's readings hold
     // through the decay (both sides fall together).
@@ -315,9 +317,9 @@ void test_silence_and_telemetry() {
     quiet.r = quiet.l;
     CHECK(all_finite_normal(render(*p, quiet)), "silent tail: finite, no subnormal");
     const sonora::plugin::TelemetrySnapshot after = snapshot(*p);
-    CHECK(std::fabs(after.curves[kCurveBalanceIn][5] - before.curves[kCurveBalanceIn][5]) <= 0.2f,
-          "balance in held through the decay: %.2f -> %.2f", before.curves[kCurveBalanceIn][5],
-          after.curves[kCurveBalanceIn][5]);
+    CHECK(std::fabs(after.curves[kCurveBalance][curve_point(kSeriesIn, 5)] - before.curves[kCurveBalance][curve_point(kSeriesIn, 5)]) <= 0.2f,
+          "balance in held through the decay: %.2f -> %.2f", before.curves[kCurveBalance][curve_point(kSeriesIn, 5)],
+          after.curves[kCurveBalance][curve_point(kSeriesIn, 5)]);
     quiet.l.assign(static_cast<std::size_t>(8.0 * fs), 0.0f);
     quiet.r = quiet.l;
     CHECK(all_finite_normal(render(*p, quiet)), "longer silent tail: finite, no subnormal");
@@ -325,9 +327,9 @@ void test_silence_and_telemetry() {
     // block rejects nothing) and never a stale value shown as live.
     const sonora::plugin::TelemetrySnapshot later = snapshot(*p);
     for (std::uint32_t c = 0; c < kCurveCount; ++c)
-        for (std::uint32_t band = 0; band < kBands; ++band)
-            CHECK(later.curves[c][band] == kNoReading, "curve %u band %u: no reading under the floor (%.2f)", c,
-                  band + 1, later.curves[c][band]);
+        for (std::uint32_t i = 0; i < later.curve_points[c]; ++i)
+            CHECK(later.curves[c][i] == kNoReading, "curve %u point %u: no reading under the floor (%.2f)", c, i,
+                  later.curves[c][i]);
     CHECK(dynamic_cast<ProcessorBase&>(*p).telemetry().block().rejected.load() == 0, "no point rejected");
 }
 
