@@ -58,7 +58,7 @@ int run() {
     Words w;
     CHECK(w.object != nullptr);
     // A shared word, whatever the unit.
-    for (const char* unit : {"", "tuner", "chorus", "reverb", "stereo_lock", "bass_mono", "resonance"})
+    for (const char* unit : {"", "tuner", "chorus", "reverb", "stereo_lock", "bass_mono", "resonance", "filter"})
         CHECK(w.help("width", unit).startsWith(QLatin1String("Stereo width")));
     CHECK(w.help("no_such_key", "").isEmpty());
     // One key, two units.
@@ -69,6 +69,7 @@ int run() {
     CHECK(w.help("voicing", "chorus").startsWith(QLatin1String("Wide keeps")));
     // Each unit is known by its own parameter.
     CHECK(w.unit("max_cut") == QLatin1String("resonance"));
+    CHECK(w.unit("env_sens") == QLatin1String("filter"));
     CHECK(w.unit("scale") == QLatin1String("tuner"));
     CHECK(w.unit("gain").isEmpty());
     return 0;

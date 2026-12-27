@@ -32,6 +32,7 @@
 #include "sonora/native/delay.h"
 #include "sonora/native/eq.h"
 #include "sonora/native/fet.h"
+#include "sonora/native/filter.h"
 #include "sonora/native/gate.h"
 #include "sonora/native/imager.h"
 #include "sonora/native/limiter.h"
@@ -82,6 +83,7 @@ const std::map<std::string, Make> kProcessors = {
     {"delay", [] { return make_delay(); }},
     {"eq", [] { return make_eq(); }},
     {"fet", [] { return make_fet(); }},
+    {"filter", [] { return make_filter(); }},
     {"gate", [] { return make_gate(); }},
     {"imager", [] { return make_imager(); }},
     {"limiter", [] { return make_limiter(); }},
