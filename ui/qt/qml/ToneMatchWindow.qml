@@ -245,6 +245,8 @@ Item {
                     SButton {
                         objectName: "toneAbReference"
                         width: 96; height: 28
+                        // Drawn only when the chain can be rendered for listening (en.ab).
+                        visible: win.en.ab
                         text: "Reference"
                         active: !win.v.abMine
                         available: win.en.ab
@@ -254,6 +256,8 @@ Item {
                     SButton {
                         objectName: "toneAbMine"
                         width: 96; height: 28
+                        // Drawn only when the chain can be rendered for listening (en.ab).
+                        visible: win.en.ab
                         text: "Mine"
                         active: win.v.abMine
                         available: win.en.ab

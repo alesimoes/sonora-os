@@ -116,6 +116,8 @@ Column {
                 height: 28
                 text: modelData
                 active: tone.v.abSource === index
+                // Drawn only when the tone can be rendered for listening (en.ab).
+                visible: tone.en.ab
                 available: tone.en.ab
                 tip: tone.v.abNote
                 onClicked: if (available) tone.nc.setAbSource(index)

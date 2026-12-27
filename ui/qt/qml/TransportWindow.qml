@@ -120,7 +120,10 @@ Rectangle {
         Row {
             spacing: Theme.space1
             TransportKey { shell: win.shell; text: "|◀"; command: "transport.return_to_zero" }
-            TransportKey { shell: win.shell; text: "◀◀"; command: "transport.rewind" }
+            // Rewind, fast forward and go to end are drawn only when the engine runs them.
+            // No engine has yet (the commands are in the table and the key maps since #62,
+            // BACKLOG Track 1), and a key that only dims was a button with no function.
+            TransportKey { shell: win.shell; text: "◀◀"; command: "transport.rewind"; visible: available }
             TransportKey { shell: win.shell; text: "■"; command: "transport.stop"; fontPx: Theme.textTitle }
             TransportKey {
                 shell: win.shell
@@ -128,8 +131,8 @@ Rectangle {
                 active: win.transport.rolling && !win.transport.recording
                 activeColour: Theme.playhead
             }
-            TransportKey { shell: win.shell; text: "▶▶"; command: "transport.fast_forward" }
-            TransportKey { shell: win.shell; text: "▶|"; command: "transport.go_to_end" }
+            TransportKey { shell: win.shell; text: "▶▶"; command: "transport.fast_forward"; visible: available }
+            TransportKey { shell: win.shell; text: "▶|"; command: "transport.go_to_end"; visible: available }
             RecordButton {
                 objectName: "transportRecord"
                 shell: win.shell

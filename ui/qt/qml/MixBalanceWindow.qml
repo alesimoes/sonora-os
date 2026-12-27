@@ -182,6 +182,8 @@ Item {
                 SButton {
                     objectName: "mixAbWithout"
                     width: 104; height: 28
+                    // Drawn only when there is a preview render to switch to (en.ab).
+                    visible: win.en.ab
                     text: "Without"
                     active: !win.v.abWith
                     available: win.en.ab
@@ -191,6 +193,8 @@ Item {
                 SButton {
                     objectName: "mixAbWith"
                     width: 104; height: 28
+                    // Drawn only when there is a preview render to switch to (en.ab).
+                    visible: win.en.ab
                     text: "With proposal"
                     active: win.v.abWith
                     available: win.en.ab

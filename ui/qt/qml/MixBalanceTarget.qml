@@ -343,8 +343,9 @@ Column {
             SButton {
                 objectName: "mixLoudest"
                 width: 96; height: 24; text: "Loudest 60 s"
+                // Needs a loudness reading of the session; drawn only where there is one.
+                visible: block.en.loudest
                 available: block.en.loudest
-                tip: block.en.loudest ? "" : "The loudest 60 s needs a loudness reading of the session, which is not available here."
                 onClicked: if (available) block.mb.loudest()
             }
         }

@@ -56,13 +56,13 @@ inline FaceControl only_when(FaceControl c, const char* key, int step) {
     return c;
 }
 
-// `c`, live only while the choice `key` stands at one of `steps` (FaceControl::among_key).
+// `c`, drawn only while the choice `key` stands at one of `steps` (FaceControl::among_key).
 inline FaceControl only_among(FaceControl c, const char* key, std::vector<int> steps) {
     c.among_key = key;
     c.among = std::move(steps);
     return c;
 }
-// `c`, live only while the knob `key` is at or past `position` of its travel (FaceControl::from_key).
+// `c`, drawn only while the knob `key` is at or past `position` of its travel (FaceControl::from_key).
 inline FaceControl only_from(FaceControl c, const char* key, double position) {
     c.from_key = key;
     c.from_position = position;
