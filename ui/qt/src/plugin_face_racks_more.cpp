@@ -62,6 +62,16 @@ std::vector<FaceRack> more_racks() {
           // drawn only once IRON is off its stop.
           only_from(small("sag", "SAG"), "transformer", 0.0001), small("transformer", "IRON"), small("noise", "NOISE"), small("hum", "HUM"),
           toggle("level_match", "LEVEL MATCH"), toggle("auto_level", "AUTO LEVEL"), select("mains", "MAINS", {"50 Hz", "60 Hz"})}},
+        // A digitally controlled compressor: black, four large white knobs in a row, the curve
+        // switch and the colour switch under them, a meter.
+        {"punch", "AS Punch", "AS Punch", "PUNCH COMPRESSOR", 0xff222224, 0xff121214, 0xffeceae4, "paint", 4,
+         "knurled", true,
+         {big("input", "INPUT", {"-12", "0", "+12", "+24", "+36"}), big("attack", "ATTACK"), big("release", "RELEASE"),
+          big("output", "OUTPUT", {"-24", "-12", "0", "+12", "+24"}),
+          wheel("ratio", "RATIO", {"1", "2", "3", "4", "6", "10 OPT", "20", "LIM", "ALL"}, 1),
+          select("distortion", "DISTORTION", {"CLEAN", "EVEN", "ODD"}),
+          toggle("sc_hpf", "DET HPF", 2), toggle("link", "LINK", 2), toggle("external_sc", "EXT KEY", 2),
+          small("mix", "MIX", 2)}},
         // A variable-mu compressor: cream, a meter, the time constants on a switch.
         {"varimu", "AS-436", "AS-436", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,
          "knurled", true,
