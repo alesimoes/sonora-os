@@ -6,6 +6,7 @@
 #include <cmath>
 #include <vector>
 
+#include "mid_section.h"
 #include "sonora/dsp/biquad.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/transformer.h"
@@ -20,39 +21,55 @@ using namespace passiveeq;
 const char* const kLfNames[] = {"20 Hz", "30 Hz", "60 Hz", "100 Hz"};
 const char* const kHfNames[] = {"3 kHz", "4 kHz", "5 kHz", "8 kHz", "10 kHz", "12 kHz", "16 kHz"};
 const char* const kHfAttenNames[] = {"5 kHz", "10 kHz", "20 kHz"};
+const char* const kMidLoNames[] = {"200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz"};
+const char* const kMidDipNames[] = {"200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz", "1.5 kHz",
+                                    "2 kHz",  "3 kHz",  "4 kHz",  "5 kHz",  "7 kHz"};
+const char* const kMidHiNames[] = {"1.5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz"};
 const char* const kOffOn[] = {"off", "on"};
 
 constexpr ParamInfo db_knob(const char* id, const char* name, float lo, float hi, float def) {
     return {id, name, Unit::Decibel, Taper::Linear, lo, hi, def, 20.0f, true, false, false, "%.1f dB", nullptr, 0};
 }
-constexpr ParamInfo pick(const char* id, const char* name, float n, const char* const* names, std::uint32_t count) {
-    return {id, name, Unit::Choice, Taper::Stepped, 0.0f, n - 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", names, count};
+// A frequency selector: live, the processor glides to it (FreqGlide).
+constexpr ParamInfo pick(const char* id, const char* name, const char* const* names, std::uint32_t count) {
+    return {id, name, Unit::Choice, Taper::Stepped, 0.0f, static_cast<float>(count - 1), 0.0f, 0.0f, false, false,
+            false, "%.0f", names, count};
 }
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     db_knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f),
     db_knob("lf_atten", "Low cut", 0.0f, 16.0f, 0.0f),
-    pick("lf_freq", "Low frequency", 4.0f, kLfNames, 4),
+    pick("lf_freq", "Low frequency", kLfNames, 4),
     db_knob("hf_boost", "High boost", 0.0f, 16.0f, 0.0f),
     {"hf_q", "High bandwidth (Q)", Unit::Q, Taper::Log, 0.3f, 3.0f, 0.8f, 20.0f, true, false, false, "%.2f", nullptr, 0},
-    pick("hf_freq", "High boost frequency", 7.0f, kHfNames, 7),
+    pick("hf_freq", "High boost frequency", kHfNames, 7),
     db_knob("hf_atten", "High cut", 0.0f, 20.0f, 0.0f),
-    pick("hf_atten_freq", "High cut frequency", 3.0f, kHfAttenNames, 3),
-    pick("iron", "Iron", 2.0f, kOffOn, 2),
+    pick("hf_atten_freq", "High cut frequency", kHfAttenNames, 3),
+    // The core is built in prepare(), so this one waits for it.
+    {"iron", "Iron", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
     db_knob("drive", "Drive", 0.0f, 24.0f, 6.0f),
     db_knob("output", "Output", -12.0f, 12.0f, 0.0f),
+    // State version 2 (ADR-0390). The knobs' 0 is the rack out of circuit, so
+    // a session without them sounds as it did whatever the switch says.
+    {"mid_in", "Mid in", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 20.0f, true, false, false, "%.0f", kOffOn, 2},
+    db_knob("mid_lo_boost", "Mid low peak", 0.0f, 10.0f, 0.0f),
+    pick("mid_lo_freq", "Mid low peak frequency", kMidLoNames, 5),
+    db_knob("mid_dip", "Mid dip", 0.0f, 10.0f, 0.0f),
+    pick("mid_dip_freq", "Mid dip frequency", kMidDipNames, 11),
+    db_knob("mid_hi_boost", "Mid high peak", 0.0f, 10.0f, 0.0f),
+    pick("mid_hi_freq", "Mid high peak frequency", kMidHiNames, 5),
 };
 
-const Descriptor kDesc = {"org.sonora.passiveeq", "AS Tube EQ", "EQ", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.passiveeq", "AS Tube EQ", "EQ", 2, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;  // samples between retunes
 constexpr int kBands = 4;
 
 // What an editor draws (ui_hints.h): level meters and the response, which
 // the host's control thread computes from the ResponseModel
-// (passiveeq_response.cpp), never process(). Curve slot 1 is the selected
-// section.
+// (passiveeq_response.cpp), never process(): both racks in one curve. Curve
+// slot 1 is the selected section.
 constexpr std::uint32_t kMeterIn = 0, kMeterOut = 1;
 const MeterDecl kMeters[] = {kInputMeter, kOutputMeter};
 const CurveDecl kCurves[] = {
@@ -70,6 +87,13 @@ const ParamHint kHints[] = {
     {"iron", "Output", Widget::Choice, nullptr},
     {"drive", "Output", Widget::Knob, nullptr},
     {"output", "Output", Widget::Knob, "response"},
+    {"mid_in", "Mid", Widget::Switch, "response"},
+    {"mid_lo_boost", "Mid", Widget::Knob, "response"},
+    {"mid_lo_freq", "Mid", Widget::Choice, "response"},
+    {"mid_dip", "Mid", Widget::Knob, "response"},
+    {"mid_dip_freq", "Mid", Widget::Choice, "response"},
+    {"mid_hi_boost", "Mid", Widget::Knob, "response"},
+    {"mid_hi_freq", "Mid", Widget::Choice, "response"},
 };
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurves, 2};
 
@@ -114,6 +138,11 @@ protected:
                 y_[ch].assign(max_frames(), 0.0);
             }
         }
+        mid_.prepare(sample_rate(), channels());
+        for (std::uint32_t s = 0; s < kSelectorCount; ++s) {
+            glide_[s].prepare(sample_rate());
+            glide_[s].set(selected_hz(s), true);
+        }
         dirty_ = true;
         retune(0, true);
         set_latency(0);
@@ -123,11 +152,13 @@ protected:
     void on_reset() noexcept override {
         for (auto& ch : st_)
             for (auto& s : ch) s.reset();
+        mid_.reset();
         if (iron_) stage_.reset();
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {
-        if (index == kLfFreq || index == kHfFreq || index == kHfAttenFreq) dirty_ = true;
+        for (std::uint32_t s = 0; s < kSelectorCount; ++s)
+            if (kSelectors[s].param == index) glide_[s].set(selected_hz(s), jump);
         if (jump && !st_.empty()) {
             dirty_ = true;
             retune(0, true);
@@ -143,12 +174,25 @@ protected:
     }
 
 private:
-    static int choice(float v, int n) noexcept {
-        const long i = std::lround(v);
-        return static_cast<int>(i < 0 ? 0 : (i >= n ? n - 1 : i));
+    // The frequency selectors and what their positions stand for.
+    struct Selector {
+        std::uint32_t param;
+        const double* hz;
+        int count;
+    };
+    enum : std::uint32_t { kSelLf, kSelHf, kSelHfAtten, kSelMidLo, kSelMidDip, kSelMidHi, kSelectorCount };
+    static constexpr Selector kSelectors[kSelectorCount] = {
+        {kLfFreq, kLfFreqs, 4},        {kHfFreq, kHfFreqs, 7},          {kHfAttenFreq, kHfAttenFreqs, 3},
+        {kMidLoFreq, kMidLoFreqs, 5},  {kMidDipFreq, kMidDipFreqs, 11}, {kMidHiFreq, kMidHiFreqs, 5},
+    };
+    double selected_hz(std::uint32_t s) const noexcept {
+        const long i = std::lround(value(kSelectors[s].param));
+        return kSelectors[s].hz[i < 0 ? 0 : (i >= kSelectors[s].count ? kSelectors[s].count - 1 : i)];
     }
 
     bool params_moving() noexcept {
+        for (std::uint32_t s : {kSelLf, kSelHf, kSelHfAtten})
+            if (glide_[s].moving()) return true;
         for (std::uint32_t p : {kLfBoost, kLfAtten, kHfBoost, kHfQ, kHfAtten})
             if (smoother(p).moving()) return true;
         return false;
@@ -156,14 +200,15 @@ private:
 
     // Advances the knobs by m samples and ramps each section to its new design.
     void retune(std::uint32_t m, bool jump) noexcept {
+        retune_mid(m, jump);
         const bool moving = params_moving();
         auto get = [&](std::uint32_t p) { return jump ? smoother(p).current() : smoother(p).advance(m); };
         const double lb = get(kLfBoost), la = get(kLfAtten), hb = get(kHfBoost), hq = get(kHfQ), ha = get(kHfAtten);
+        const double lf = selector_hz(kSelLf, m, jump);
+        const double hf = selector_hz(kSelHf, m, jump);
+        const double haf = selector_hz(kSelHfAtten, m, jump);
         if (!(dirty_ || moving)) return;
         dirty_ = false;
-        const double lf = kLfFreqs[choice(value(kLfFreq), 4)];
-        const double hf = kHfFreqs[choice(value(kHfFreq), 7)];
-        const double haf = kHfAttenFreqs[choice(value(kHfAttenFreq), 3)];
         const dsp::FilterSpec specs[kBands] = {
             {dsp::Shape::LowShelf, lf, kLfBoostQ, lb},
             {dsp::Shape::LowShelf, lf * kCutRatio, kLfCutQ, -la * kCutScale},
@@ -182,6 +227,20 @@ private:
         }
     }
 
+    double selector_hz(std::uint32_t s, std::uint32_t m, bool jump) noexcept {
+        return jump ? glide_[s].current() : glide_[s].advance(m);
+    }
+
+    // The mid rack's switch fades its knobs to 0 and back.
+    void retune_mid(std::uint32_t m, bool jump) noexcept {
+        auto get = [&](std::uint32_t p) { return jump ? smoother(p).current() : smoother(p).advance(m); };
+        const double on = get(kMidIn);
+        const MidSection::Values knobs = {on * get(kMidLoBoost), on * get(kMidDip), on * get(kMidHiBoost)};
+        const MidSection::Values freqs = {selector_hz(kSelMidLo, m, jump), selector_hz(kSelMidDip, m, jump),
+                                          selector_hz(kSelMidHi, m, jump)};
+        mid_.retune(freqs, knobs, m, jump);
+    }
+
     void render_block(const float* const* in, float* const* out, std::uint32_t pos, std::uint32_t m) noexcept {
         retune(m, false);
         const std::uint32_t chs = channels();
@@ -198,6 +257,7 @@ private:
                 for (int b = 0; b < kBands; ++b) v = st_[c][b].tick(*d[b], v);
             }
         }
+        mid_.process(work_.data(), max_frames(), chs, m);
         ParamSmoother& og = smoother(kOutput);
         ParamSmoother& dg = smoother(kDrive);
         if (iron_) {
@@ -227,6 +287,8 @@ private:
     bool iron_ = false;
     bool dirty_ = true;
     dsp::SvfRamp ramp_[kBands];
+    MidSection mid_;
+    FreqGlide glide_[kSelectorCount];
     std::vector<std::array<dsp::SvfState, kBands>> st_;
     std::vector<double> work_;
     dsp::OutputStage stage_;

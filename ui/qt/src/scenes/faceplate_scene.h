@@ -42,15 +42,20 @@ inline api::PluginTelemetry dynamics_frame(double t) {
 }
 
 // The rack faceplate of the processor in plugins/native/<native>, live.
-inline void show_rack_faceplate(ShotContext& c, const char* native) {
+// `more` is what its meters after the output level read.
+inline void show_rack_faceplate(ShotContext& c, const char* native, std::vector<float> more = {}) {
     for (const FaceRack& r : face_racks()) {
         if (std::string(r.native) != native) continue;
         const bool metered = r.meter;
-        show_faceplate(c, facecat::rack_entry(r), [metered](double t) {
+        show_faceplate(c, facecat::rack_entry(r), [metered, more](double t) {
             api::PluginTelemetry f = dynamics_frame(t);
             if (!metered) {
                 f.meter_mask = 0b11;
                 f.meters.erase(f.meters.begin());
+            }
+            for (float v : more) {
+                f.meter_mask |= 1u << f.meters.size();
+                f.meters.push_back(v);
             }
             return f;
         });

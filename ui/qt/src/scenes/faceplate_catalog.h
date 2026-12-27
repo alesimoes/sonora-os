@@ -123,7 +123,16 @@ inline api::PluginInfo passiveeq() {
                   choice("hf_atten_freq", "High cut frequency", {"5 kHz", "10 kHz", "20 kHz"}, "High cut"),
                   choice("iron", "Iron", {"off", "on"}, "Output"),
                   knob("drive", "Drive", 0.0f, 24.0f, 6.0f, "dB", "Output"),
-                  knob("output", "Output", -12.0f, 12.0f, 0.0f, "dB", "Output")},
+                  knob("output", "Output", -12.0f, 12.0f, 0.0f, "dB", "Output"),
+                  toggle("mid_in", "Mid in", 1.0f, "Mid"),
+                  knob("mid_lo_boost", "Mid low peak", 0.0f, 10.0f, 0.0f, "dB", "Mid"),
+                  choice("mid_lo_freq", "Mid low peak frequency", {"200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz"}, "Mid"),
+                  knob("mid_dip", "Mid dip", 0.0f, 10.0f, 0.0f, "dB", "Mid"),
+                  choice("mid_dip_freq", "Mid dip frequency",
+                         {"200 Hz", "300 Hz", "500 Hz", "700 Hz", "1 kHz", "1.5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz", "7 kHz"},
+                         "Mid"),
+                  knob("mid_hi_boost", "Mid high peak", 0.0f, 10.0f, 0.0f, "dB", "Mid"),
+                  choice("mid_hi_freq", "Mid high peak frequency", {"1.5 kHz", "2 kHz", "3 kHz", "4 kHz", "5 kHz"}, "Mid")},
                  false);
 }
 
@@ -190,8 +199,8 @@ inline api::PluginInfo rack_entry(const FaceRack& r) {
         }
     }
     api::PluginInfo info = entry(r.native, r.name, std::move(params), r.meter);
-    // The readout window's meters, as the plug-in declares them (kind Other).
-    for (const char* id : {r.readout, r.bar}) {
+    // The readout window's meters and the trigger bar's, as the plug-in declares them (kind Other).
+    for (const char* id : {r.readout, r.bar, r.trigger}) {
         if (id[0] == '\0') continue;
         api::PluginMeterInfo m = meter(id, id, api::PluginMeterKind::Other, -60.0f, 200.0f);
         m.slot = static_cast<uint32_t>(info.meters.size());

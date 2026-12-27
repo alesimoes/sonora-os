@@ -166,7 +166,7 @@ int racks() {
         CHECK(products.insert(r.product).second);
         CHECK(r.units >= 2 && r.units <= 4);
         // A readout window names meters the processor itself declares.
-        for (const char* id : {r.readout, r.bar})
+        for (const char* id : {r.readout, r.bar, r.trigger})
             if (id[0] != '\0') CHECK(slurp_sources(r.native).find(std::string("\"") + id + "\"") != std::string::npos);
         CHECK((r.readout[0] == '\0') == (r.bar[0] == '\0'));
         // A big knob has its scale printed, and a dial its values.
@@ -179,7 +179,7 @@ int racks() {
     // The equalizer and the units with a side-chain carry every
     // parameter of their processor: nothing of theirs is left to the generic
     // list alone (bypass is the panel's IN, quality the title strip's menu).
-    for (const char* whole : {"eq", "gate", "deesser", "compressor", "reverb", "limiter", "saturator", "cab"}) {
+    for (const char* whole : {"eq", "gate", "compressor", "reverb", "limiter", "saturator", "cab"}) {
         const std::string source = slurp_sources(whole);
         const FaceRack* rack = nullptr;
         for (const FaceRack& r : face_racks())

@@ -93,14 +93,20 @@ std::vector<FaceRack> core_racks() {
           small("key_lpf_freq", "KEY LPF"), small("link", "LINK"),
           toggle("key_hpf_on", "HPF", 2), toggle("key_lpf_on", "LPF", 2), toggle("external_sc", "EXT KEY", 2),
           toggle("listen", "LISTEN", 2), select("mode", "MODE", {"GATE", "EXP"}, 2)}},
-        // A de-esser: blue-grey, frequency first.
+        // A de-esser: blue-grey, frequency first. SENSITIVITY and THRESHOLD share
+        // a place: each is drawn with the detection it belongs to (ADR-0390).
+        // Width, ratio, knee, attack and link are in the list beside the panel.
         {"deesser", "AS De-esser", "AS De-esser", "DE-ESSER", 0xff4a5a6b, 0xff3b4958, 0xffeef1f4, "paint", 2,
          "knurled", true,
-         {big("frequency", "FREQUENCY"), big("threshold", "THRESHOLD", {"-60", "-40", "-20", "0"}),
-          big("range", "RANGE", {"0", "10", "20", "30", "40"}), small("q", "WIDTH"), small("ratio", "RATIO"),
-          small("knee", "KNEE"), small("attack", "ATTACK"), small("release", "RELEASE"), small("link", "LINK"),
-          small("output", "OUTPUT"), toggle("listen", "LISTEN"),
-          select("mode", "MODE", {"BAND", "WIDE"})}},
+         {big("frequency", "FREQUENCY"),
+          only_when(inverted(big("sensitivity", "SENSITIVITY", {"0", "-10", "-20", "-30"})), "detect", 1),
+          only_when(under(1, big("threshold", "THRESHOLD", {"-60", "-40", "-20", "0"})), "detect", 0),
+          big("range", "RANGE", {"0", "10", "20", "30", "40"}), small("release", "RELEASE"), small("output", "OUTPUT"),
+          select("detect", "DETECT", {"ABS", "REL"}), select("mode", "MODE", {"BAND", "WIDE"}),
+          // Wide turns the whole signal down: there is no filter to choose.
+          only_when(select("shape", "CUT", {"BELL", "SHELF"}), "mode", 0),
+          toggle("listen", "LISTEN KEY"), toggle("listen_removed", "LISTEN CUT")},
+         "", "", "", {}, "sibilance"},
         // An amplifier head: tolex black with a gold strip, chicken heads.
         {"amp", "AS Amp", "AS Amp", "AMPLIFIER", 0xff8c7440, 0xff735e31, 0xff17130c, "brushed", 2, "pointer",
          false,

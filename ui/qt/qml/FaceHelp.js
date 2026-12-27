@@ -61,6 +61,15 @@ const words = {
     balance: "Tilts the tone between dark (low end) and bright (top end).",
     ceiling: "The highest level the output may reach. Keep it a little under 0 dB so nothing clips.",
     guard: "Turns the output ceiling on, so the level never passes it.",
+    // --- de-esser ---
+    sensitivity: "How far the esses may rise against the whole voice before they are cut. Turn it up until they are, and the vowels are not. The same setting works on a quiet and on a loud take.",
+    detect: "REL compares the esses with the voice, so the level of the track does not matter. ABS starts at a fixed level, as in sessions made before.",
+    listen_removed: "Plays only what is being taken away. It should be all S and no word.",
+    // --- tube EQ, mid rack ---
+    mid_in: "Puts the mid rack in circuit or takes it out. The program rack above is not touched.",
+    mid_lo_boost: "Boost in the low mids: body for a snare or a voice, the note of a bass.",
+    mid_dip: "Cut in the middle: clears boxiness from drums, makes room for a voice.",
+    mid_hi_boost: "Boost in the high mids: the beater of a kick, the bite of a snare, the words of a voice.",
     // --- tuner ---
     amount: "How much of the pitch is pulled to the note: 0 leaves it as sung, 100 snaps it fully.",
     key: "The key of the song; only notes of its scale are used as targets.",

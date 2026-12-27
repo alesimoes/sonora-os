@@ -18,6 +18,8 @@ using namespace deesser;
 
 const char* const kOffOn[] = {"off", "on"};
 const char* const kModes[] = {"band", "wide"};
+const char* const kDetects[] = {"absolute", "relative"};
+const char* const kShapes[] = {"bell", "shelf"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -33,9 +35,14 @@ const ParamInfo kParams[kParamCount] = {
     {"link", "Stereo link", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"output", "Output", Unit::Decibel, Taper::Linear, -12.0f, 12.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
     {"listen", "Listen", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
+    // State version 2 (ADR-0390). Default and absent value are the old sound.
+    {"detect", "Detection", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kDetects, 2, 0.0f},
+    {"sensitivity", "Sensitivity", Unit::Decibel, Taper::Linear, -30.0f, 0.0f, -12.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
+    {"shape", "Cut shape", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kShapes, 2, 0.0f},
+    {"listen_removed", "Listen removed", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2, 0.0f},
 };
 
-const Descriptor kDesc = {"org.sonora.deesser", "AS De-esser", "Dynamics", 1, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.deesser", "AS De-esser", "Dynamics", 2, kParams, kParamCount, 1, 2, false};
 
 constexpr std::uint32_t kControl = 16;
 constexpr std::uint32_t kMaxCh = 2;
@@ -43,12 +50,17 @@ constexpr std::uint32_t kMaxCh = 2;
 // the ripple at twice that frequency stays near 0.2 dB at any setting,
 // while the lag it adds stays small against a 5 ms attack.
 constexpr double kWindowPeriods = 3.0;
+constexpr double kNoLevelDb = -400.0;  // no key at all: far under any trigger
 
 // What an editor draws (ui_hints.h): sections, the gain-reduction and level
-// meters (ADR-0272 slots 0, 1, 2) and the static transfer curve, which the
-// host's control thread writes from the ResponseModel, never process().
-constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2;
-const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter};
+// meters (ADR-0272 slots 0, 1, 2), the sibilance meter (slot 3: how far the
+// detector stands over its trigger point) and the static transfer curve, which
+// the host's control thread writes from the ResponseModel, never process().
+constexpr std::uint32_t kMeterGr = 0, kMeterIn = 1, kMeterOut = 2, kMeterSibilance = 3;
+constexpr float kSibilanceSpanDb = 24.0f;
+const MeterDecl kMeters[] = {kGainReductionMeter, kInputMeter, kOutputMeter,
+                             {"sibilance", "Sibilance over the trigger", "dB", MeterKind::Other, -kSibilanceSpanDb,
+                              kSibilanceSpanDb}};
 const CurveDecl kCurves[] = {{"transfer", "Transfer curve", "dB", "dB", 128, false, -60.0f, 0.0f, -60.0f, 12.0f}};
 const ParamHint kHints[] = {
     {"mode", "Detector", Widget::Choice, nullptr},
@@ -63,8 +75,12 @@ const ParamHint kHints[] = {
     {"link", "Stereo", Widget::Knob, nullptr},
     {"output", "Output", Widget::Knob, "transfer"},
     {"listen", "Output", Widget::Switch, nullptr},
+    {"detect", "Detector", Widget::Choice, "transfer"},
+    {"sensitivity", "Detector", Widget::Knob, "transfer"},
+    {"shape", "Compressor", Widget::Choice, nullptr},
+    {"listen_removed", "Output", Widget::Switch, nullptr},
 };
-const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 3, kCurves, 1};
+const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 4, kCurves, 1};
 
 // 10 log10(x) for x > 0 by the atanh series on the mantissa folded to
 // [sqrt(1/2), sqrt(2)): ln m = 2 (z + z^3/3 + z^5/5 + z^7/7) with
@@ -98,33 +114,55 @@ public:
 
 protected:
     void on_publish(Telemetry& t) noexcept override {
-        t.meter(kMeterGr, static_cast<float>(red_[0] > 0.0 ? red_[0] : 0.0));
+        // The channel that is cut most: a source on the right alone reads too.
+        double red = 0.0;
+        for (std::uint32_t c = 0; c < channels(); ++c) red = std::fmax(red, red_[c]);
+        t.meter(kMeterGr, static_cast<float>(red));
+        const double over = std::fmin(kSibilanceSpanDb, std::fmax(-kSibilanceSpanDb, over_peak_));
+        t.meter(kMeterSibilance, static_cast<float>(over));
+        over_peak_ = kNoLevelDb;
     }
 
     bool on_prepare() override {
         update_detector(0, true);
         update_times();
-        for (std::uint32_t c = 0; c < kMaxCh; ++c) design_bell(c, 0, true);
+        design_cuts(kMaxCh, 0, true);
         out_gain_ = dsp::db_to_gain(smoother(kOutput).current());
         return true;
     }
 
     void on_reset() noexcept override {
         for (std::uint32_t c = 0; c < kMaxCh; ++c) {
-            bp_[c].reset();
-            bell_[c].reset();
+            key_[c].reset();
+            cut_[c].reset();
             ms_[c].reset();
+            full_ms_[c].reset();
             det_[c].reset(0.0);
             red_[c] = 0.0;
-            design_bell(c, 0, true);
         }
+        over_peak_ = kNoLevelDb;
+        design_cuts(kMaxCh, 0, true);
     }
 
     void on_param(std::uint32_t index, bool jump) noexcept override {
         if (!jump) return;
         if (index == kFrequency || index == kQ) {
             update_detector(0, true);
-            for (std::uint32_t c = 0; c < kMaxCh; ++c) design_bell(c, 0, true);
+            design_cuts(kMaxCh, 0, true);
+        }
+        // Both arrive here from the bottom of a declick: another detector, or
+        // another filter, starts from rest.
+        if (index == kDetect) {
+            update_detector(0, true);
+            for (std::uint32_t c = 0; c < kMaxCh; ++c) {
+                key_[c].reset();
+                ms_[c].reset();
+                full_ms_[c].reset();
+            }
+        }
+        if (index == kShape) {
+            for (auto& f : cut_) f.reset();
+            design_cuts(kMaxCh, 0, true);
         }
         if (index == kAttack || index == kRelease) update_times();
         if (index == kOutput) out_gain_ = dsp::db_to_gain(smoother(kOutput).current());
@@ -135,6 +173,8 @@ protected:
         const std::uint32_t chs = channels();
         const bool wide = value(kMode) >= 0.5f;
         const bool listen = value(kListen) >= 0.5f;
+        const bool removed = value(kListenRemoved) >= 0.5f;
+        const bool relative = value(kDetect) >= 0.5f;
         for (std::uint32_t pos = 0; pos < frames; pos += kControl) {
             const std::uint32_t m = frames - pos < kControl ? frames - pos : kControl;
             const bool fq_moving = smoother(kFrequency).moving() || smoother(kQ).moving();
@@ -154,31 +194,38 @@ protected:
             if (smoother(kOutput).moving()) out_end = dsp::db_to_gain(smoother(kOutput).advance(m));
             else smoother(kOutput).advance(m);
             const double out_step = (out_end - out_gain_) / static_cast<double>(m);
-            // The bell takes the reduction reached at the end of the last
+            // The cut filter takes the reduction reached at the end of the last
             // block: a lag of at most kControl samples (0.33 ms at 48 kHz),
             // which wide mode, where the gain is per sample, does not have.
-            if (!wide && !listen) {
-                for (std::uint32_t c = 0; c < chs; ++c) design_bell(c, m, false, fq_moving);
-            }
+            if (!wide && !listen) design_cuts(chs, m, false, fq_moving);
             for (std::uint32_t i = 0; i < m; ++i) {
                 const std::uint32_t k = pos + i;
                 out_gain_ += out_step;
-                const double thr = smoother(kThreshold).next();
+                const double threshold = smoother(kThreshold).next();
+                const double sensitivity = smoother(kSensitivity).next();
+                const double thr = relative ? sensitivity : threshold;
                 const double ratio = smoother(kRatio).next();
                 const double knee = smoother(kKnee).next();
                 const double range = smoother(kRange).next();
                 const double link = smoother(kLink).next() * 0.01;
-                const dsp::SvfState::Derived& db = bp_ramp_.next();
+                const dsp::SvfState::Derived& dk = key_ramp_.next();
 
-                double band[kMaxCh], lvl[kMaxCh];
-                double lmax = -400.0;
+                double key[kMaxCh], lvl[kMaxCh];
+                double lmax = kNoLevelDb;
                 for (std::uint32_t c = 0; c < chs; ++c) {
-                    band[c] = bp_[c].tick(db, in[c][k]);
-                    // Times two: a sine reads its peak level, as the
-                    // threshold of a peak detector would.
-                    lvl[c] = ten_log10(2.0 * ms_[c].process(band[c]) + 1e-30);
+                    key[c] = key_[c].tick(dk, in[c][k]);
+                    const double band_ms = ms_[c].process(key[c]);
+                    if (relative) {
+                        const double full_ms = full_ms_[c].process(in[c][k]);
+                        lvl[c] = full_ms > kFloorMs ? ten_log10((band_ms + 1e-30) / full_ms) : kNoLevelDb;
+                    } else {
+                        // Times two: a sine reads its peak level, as the
+                        // threshold of a peak detector would.
+                        lvl[c] = ten_log10(2.0 * band_ms + 1e-30);
+                    }
                     if (lvl[c] > lmax) lmax = lvl[c];
                 }
+                if (lmax - thr > over_peak_) over_peak_ = lmax - thr;
                 for (std::uint32_t c = 0; c < chs; ++c) {
                     const double x = link * lmax + (1.0 - link) * lvl[c];
                     double cdb = x - dsp::compressor_curve_db(x, thr, ratio, knee);
@@ -186,9 +233,10 @@ protected:
                     red_[c] = det_[c].process(cdb);
                     const double dry = in[c][k];
                     double y;
-                    if (listen) y = band[c];
+                    if (listen) y = key[c];
                     else if (wide) y = dry * dsp::db_to_gain(-red_[c]);
-                    else y = bell_[c].tick(bell_ramp_[c].next(), dry);
+                    else y = cut_[c].tick(cut_ramp_[c].next(), dry);
+                    if (removed && !listen) y = dry - y;
                     out[c][k] = static_cast<float>(y * out_gain_);
                 }
             }
@@ -200,25 +248,43 @@ private:
     void update_detector(std::uint32_t m, bool jump) noexcept {
         const double f = jump ? smoother(kFrequency).current() : smoother(kFrequency).advance(m);
         const double q = jump ? smoother(kQ).current() : smoother(kQ).advance(m);
-        const auto c = dsp::to_svf(dsp::design_matched({dsp::Shape::BandPass, f, q, 0.0}, sample_rate()));
-        if (jump) bp_ramp_.set(c);
-        else bp_ramp_.ramp_to(c, m);
-        const double tau = kWindowPeriods / f;
+        const bool relative = value(kDetect) >= 0.5f;
+        // The relative key is all the shelf cuts, as a Butterworth high-pass.
+        const dsp::FilterSpec spec = relative
+            ? dsp::FilterSpec{dsp::Shape::HighPass, f * kCrossoverRatio, 0.7071067811865476, 0.0}
+            : dsp::FilterSpec{dsp::Shape::BandPass, f, q, 0.0};
+        const auto c = dsp::to_svf(dsp::design_matched(spec, sample_rate()));
+        if (jump) key_ramp_.set(c);
+        else key_ramp_.ramp_to(c, m);
+        const double tau = relative ? kRelativeWindowS : kWindowPeriods / f;
         for (auto& w : ms_) w.set_time(tau, sample_rate());
+        for (auto& w : full_ms_) w.set_time(kRelativeWindowS, sample_rate());
     }
-    // The bell at the detector's frequency and width, cut by the reduction
-    // so far. Zero reduction is a 0 dB bell, which is the identity.
-    void design_bell(std::uint32_t c, std::uint32_t m, bool jump, bool force = true) noexcept {
-        // A redesign costs more than the block's filtering; below 0.002 dB
-        // of change (and with the frequency and width still) the last
-        // design stands.
-        if (!jump && !force && std::fabs(red_[c] - bell_red_[c]) < 0.002) return;
-        bell_red_[c] = red_[c];
+    // Each channel's cut at the reduction it has reached: the bell at the
+    // detector's frequency and width, or the shelf above the crossover. Zero
+    // reduction is a 0 dB design, which is the identity.
+    void design_cuts(std::uint32_t chs, std::uint32_t m, bool jump, bool force = true) noexcept {
+        const bool shelf = value(kShape) >= 0.5f;
         const double f = smoother(kFrequency).current();
         const double q = smoother(kQ).current();
-        const auto b = dsp::to_svf(dsp::design_matched({dsp::Shape::Peak, f, q, -red_[c]}, sample_rate()));
-        if (jump) bell_ramp_[c].set(b);
-        else bell_ramp_[c].ramp_to(b, m);
+        dsp::SvfCoeffs b;
+        double designed = -1.0;  // the reduction `b` is for; linked channels share one design
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            // A redesign costs more than the block's filtering; below 0.002 dB
+            // of change (and with the frequency and width still) the last
+            // design stands.
+            if (!jump && !force && std::fabs(red_[c] - cut_red_[c]) < 0.002) continue;
+            cut_red_[c] = red_[c];
+            if (red_[c] != designed) {
+                const dsp::FilterSpec spec = shelf
+                    ? dsp::FilterSpec{dsp::Shape::HighShelf, f * kCrossoverRatio, kShelfQ, -red_[c]}
+                    : dsp::FilterSpec{dsp::Shape::Peak, f, q, -red_[c]};
+                b = dsp::to_svf(dsp::design_matched(spec, sample_rate()));
+                designed = red_[c];
+            }
+            if (jump) cut_ramp_[c].set(b);
+            else cut_ramp_[c].ramp_to(b, m);
+        }
     }
     void update_times() noexcept {
         const double a = smoother(kAttack).current() * 1e-3;
@@ -226,12 +292,17 @@ private:
         for (auto& d : det_) d.set_times(a, r, sample_rate());
     }
 
-    dsp::SvfRamp bp_ramp_, bell_ramp_[kMaxCh];
-    dsp::SvfState bp_[kMaxCh], bell_[kMaxCh];
-    dsp::MeanSquare ms_[kMaxCh];
+    // The floor as a mean square, sine-calibrated like the levels: 10^(dB/10) / 2.
+    static constexpr double kFloorMs = 0.5e-7;
+    static_assert(kRelativeFloorDb == -70.0, "kFloorMs is kRelativeFloorDb as a mean square");
+
+    dsp::SvfRamp key_ramp_, cut_ramp_[kMaxCh];
+    dsp::SvfState key_[kMaxCh], cut_[kMaxCh];
+    dsp::MeanSquare ms_[kMaxCh], full_ms_[kMaxCh];
     dsp::BranchingSmoother det_[kMaxCh];
     double red_[kMaxCh] = {0.0, 0.0};
-    double bell_red_[kMaxCh] = {0.0, 0.0};
+    double cut_red_[kMaxCh] = {0.0, 0.0};
+    double over_peak_ = kNoLevelDb;  // since the last frame, dB over the trigger
     double out_gain_ = 1.0;
 };
 

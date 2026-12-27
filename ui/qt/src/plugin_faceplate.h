@@ -54,6 +54,9 @@ struct FaceControl {
     // of its travel, 0 to 1 (a detector that needs the look-ahead to be on).
     const char* from_key = "";
     double from_position = 0.0;
+    // A big knob that turns against its parameter: its greatest printed value
+    // is the parameter's least (a trigger level lettered SENSITIVITY).
+    bool invert = false;
 };
 
 // A rack faceplate, as a table.
@@ -80,6 +83,9 @@ struct FaceRack {
     // id: nothing reads it while running). No control on the panel and no row
     // in the list under it; the id, its state and its automation are untouched.
     std::vector<const char*> retired;
+    // The meter id of a detector's level over its trigger point, drawn as a bar
+    // under the gain-reduction meter; shown only when the plug-in declares it.
+    const char* trigger = "";
 };
 
 struct Faceplate {

@@ -29,6 +29,7 @@ QVariantMap rack_map(const FaceRack& r) {
     m.insert(QStringLiteral("readout"), QString::fromLatin1(r.readout));
     m.insert(QStringLiteral("bar"), QString::fromLatin1(r.bar));
     m.insert(QStringLiteral("curve"), QString::fromLatin1(r.curve));
+    m.insert(QStringLiteral("trigger"), QString::fromLatin1(r.trigger));
     QVariantList controls;
     QStringList covered;
     for (const FaceControl& c : r.controls) {
@@ -47,6 +48,7 @@ QVariantMap rack_map(const FaceRack& r) {
         one.insert(QStringLiteral("fromPosition"), c.from_position);
         one.insert(QStringLiteral("band"), c.band);
         one.insert(QStringLiteral("column"), c.column);
+        one.insert(QStringLiteral("invert"), c.invert);
         QStringList marks;
         for (const std::string& mark : c.marks) marks.append(QString::fromStdString(mark));
         one.insert(QStringLiteral("marks"), marks);

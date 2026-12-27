@@ -3,7 +3,7 @@ add_library(sonora_native_deesser STATIC src/deesser.cpp src/deesser_response.cp
 target_include_directories(sonora_native_deesser PUBLIC include)
 target_link_libraries(sonora_native_deesser PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 
-add_library(sonora_native_deesser_suite STATIC tests/suite.cpp)
+add_library(sonora_native_deesser_suite STATIC tests/suite.cpp tests/suite_relative.cpp)
 target_link_libraries(sonora_native_deesser_suite PUBLIC sonora_native_deesser sonora_dsp_measure)
 
 sonora_native_quality_test(deesser)

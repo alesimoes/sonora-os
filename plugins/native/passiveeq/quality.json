@@ -6,12 +6,14 @@
   "flat_db": 0.02,
   "interaction": {"bump_db": 1.0, "dip_db": 2.0},
   "bandwidth_db": 3.0,
+  "selector": {"settled_db": 0.05, "moved_db": 1.0},
   "iron": {"small_signal_db": 0.5, "lf_first_db": 10.0},
   "linear_thdn_db": -110.0,
   "hot": {"max_abs": 100.0},
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["lf_boost", "lf_atten", "hf_boost", "hf_q", "hf_atten", "drive", "output"],
+  "zipper": ["lf_boost", "lf_atten", "hf_boost", "hf_q", "hf_atten", "drive", "output",
+             "mid_in", "mid_lo_boost", "mid_dip", "mid_hi_boost"],
   "golden_abs": 1e-6,
   "cpu": {"p999_us": 20.0, "max_us": 50.0}
 }

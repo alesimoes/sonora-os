@@ -18,6 +18,7 @@
 #include "sonora/dsp/math.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/deesser.h"
+#include "relative_checks.h"
 
 namespace sonora::native::suites {
 
@@ -265,13 +266,15 @@ int deesser(const measure::Args& args) {
     static_curve(s);
     timing(s);
     band_vs_wide(s);
+    deesser_relative_checks(s);
     const Config golden = deesser_golden_config();
     zipper_sweeps(s,
                   {{"frequency", 2000.0f}, {"threshold", -30.0f}, {"ratio", 4.0f}, {"range", 12.0f},
                    {"attack", 5.0f}, {"release", 60.0f}},
                   {{"mode", 1.0f}, {"frequency", 6500.0f}, {"threshold", -30.0f}, {"ratio", 4.0f},
                    {"range", 12.0f}, {"attack", 5.0f}, {"release", 60.0f}});
-    measure::check_latency(s, {{"band", {{"mode", 0.0f}}}, {"wide", {{"mode", 1.0f}}}});
+    measure::check_latency(s, {{"band", {{"mode", 0.0f}}}, {"wide", {{"mode", 1.0f}}},
+                               {"relative, shelf", deesser_start_config()}});
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);
     measure::check_denormals(s, golden);
@@ -282,6 +285,10 @@ int deesser(const measure::Args& args) {
     Config wide = golden;
     wide.push_back({"mode", 1.0f});
     measure::check_cpu(s, wide, " (wide)");
+    const Config start = deesser_start_config();
+    measure::check_nonfinite(s, start);
+    measure::check_denormals(s, start);
+    measure::check_cpu(s, start, " (relative, shelf)");
     return s.finish();
 }
 

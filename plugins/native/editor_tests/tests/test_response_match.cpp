@@ -119,6 +119,12 @@ void frequency_cases() {
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},
                    48000.0);
+    frequency_case("passiveeq mid rack", make_passiveeq,
+                   {{"lf_boost", 6}, {"lf_freq", 2}, {"mid_lo_boost", 8}, {"mid_lo_freq", 1}, {"mid_dip", 10},
+                    {"mid_dip_freq", 4}, {"mid_hi_boost", 7}, {"mid_hi_freq", 3}},
+                   48000.0);
+    frequency_case("passiveeq mid rack out", make_passiveeq,
+                   {{"hf_boost", 6}, {"hf_freq", 3}, {"mid_in", 0}, {"mid_lo_boost", 8}, {"mid_dip", 10}}, 48000.0);
     frequency_case("passiveeq 96k", make_passiveeq,
                    {{"lf_boost", 12}, {"lf_freq", 3}, {"hf_boost", 10}, {"hf_freq", 6}, {"hf_atten", 5},
                     {"hf_atten_freq", 2}},
