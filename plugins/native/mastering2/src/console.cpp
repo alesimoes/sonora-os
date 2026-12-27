@@ -5,6 +5,9 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <fstream>
+#include <iterator>
+#include <string>
 #include <vector>
 
 #include "audition.h"
@@ -14,6 +17,7 @@
 #include "sonora/mastering2/input_check.h"
 #include "sonora/mastering2/profile.h"
 #include "sonora/mastering2/stage.h"
+#include "sonora/native/files.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/processor_base.h"
 
@@ -25,7 +29,28 @@ namespace {
 // About 2.7 ms at every rate, as ADR-0333 section 1.
 std::uint32_t hop_for(double rate) { return rate >= 176400.0 ? 512u : (rate >= 88200.0 ? 256u : 128u); }
 
-class Console final : public ProcessorBase, public StateData {
+const FileSlotInfo kProfileSlot = {"profile", "Mastering profile", "json"};
+
+// Control threads. Bounded, so a wrong file is not read into memory whole.
+bool read_whole(const std::string& path, std::string& text, std::string& error) {
+    constexpr std::size_t kMaxBytes = std::size_t{1} << 20;
+    std::ifstream f(path, std::ios::binary);
+    std::string all(kMaxBytes + 1, '\0');
+    if (f) f.read(&all[0], static_cast<std::streamsize>(all.size()));
+    const auto got = static_cast<std::size_t>(f.gcount());
+    if (got == 0 || got > kMaxBytes) {
+        error = got == 0 ? "the mastering profile cannot be read, or is empty" : "the file is too large for a mastering profile";
+        return false;
+    }
+    all.resize(got);
+    text = std::move(all);
+    return true;
+}
+
+// The profile is offered twice: as learned state, for a host that calls the
+// processor directly, and as a file slot, which is what the plug-in formats
+// and the session carry.
+class Console final : public ProcessorBase, public StateData, public FileSlots {
 public:
     Console() : ProcessorBase(console_descriptor()), hints_(console_hints()) {
         stages_.reserve(kStages);
@@ -59,6 +84,23 @@ public:
         has_corridor_.store(profile_.measured && profile_.has_corridor, std::memory_order_release);
         return true;
     }
+
+    FileSlots* files() noexcept override { return this; }
+    const FileSlots* files() const noexcept override { return this; }
+    std::uint32_t slot_count() const noexcept override { return 1; }
+    const FileSlotInfo& slot(std::uint32_t) const noexcept override { return kProfileSlot; }
+    bool load(std::uint32_t index, const std::string& path, std::string& error) override {
+        std::string text;
+        if (index != 0) {
+            error = "no such file slot";
+            return false;
+        }
+        if (!path.empty() && !read_whole(path, text, error)) return false;
+        if (!load_data(text, error)) return false;
+        path_ = path;
+        return true;
+    }
+    std::string path(std::uint32_t) const override { return path_; }
 
 protected:
     bool on_prepare() override {
@@ -270,7 +312,8 @@ private:
     LowEndSide* low_end_ = nullptr;  // stage 5's processor, owned by its Stage
     std::atomic<float> corridor_[kCorridorBands];
     std::atomic<bool> has_corridor_{false};
-    Profile profile_;  // control threads
+    Profile profile_;   // control threads
+    std::string path_;  // too: the file it came from
 };
 
 }  // namespace

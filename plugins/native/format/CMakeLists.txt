@@ -321,7 +321,7 @@ function(_sonora_native_bundle name suffix channels uid display)
   endif()
   if(P_FILES)
     # The file the state names, through state:mapPath and the Worker.
-    # SLOT_KIND json|nam / SLOT_ID <id>: the slot is a JSON shape or a .nam
+    # SLOT_KIND json|nam|files / SLOT_ID <id>: the slot is a JSON shape or a .nam
     # network, not a WAV.
     set(slot_args)
     if(P_SLOT_ID)

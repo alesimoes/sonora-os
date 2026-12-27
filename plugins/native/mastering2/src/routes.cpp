@@ -14,6 +14,7 @@
 #include "sonora/native/saturator.h"
 #include "sonora/native/transient.h"
 #include "sonora/native/utility.h"
+#include "safe_imager.h"
 #include "two_band_limiter.h"
 
 namespace sonora::native::mastering2 {
@@ -150,7 +151,7 @@ std::unique_ptr<Processor> make_stage_processor(std::uint32_t stage) {
         case kStageMultiband: return make_multiband();
         case kStageColour: return make_saturator();
         case kStageTransient: return make_transient();
-        case kStageImage: return make_imager();
+        case kStageImage: return make_safe_imager();
         case kStageClip: return make_clip();
         case kStageLimiter: return make_two_band_limiter();
         default: return nullptr;

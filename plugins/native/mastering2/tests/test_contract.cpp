@@ -2,7 +2,11 @@
 //
 // The contract of ADR-0389: the parameter table, the stage seam and the
 // profile's text. The seam runs on fakes, so what is proved is the seam.
+#include <cstdio>
 #include <cstring>
+#include <filesystem>
+#include <fstream>
+#include <random>
 #include <set>
 #include <string>
 
@@ -10,6 +14,8 @@
 #include "m2_test.h"
 #include "routes.h"
 #include "sonora/mastering2/profile.h"
+#include "sonora/native/files.h"
+#include "sonora/native/mastering2.h"
 
 using namespace m2_test;
 using namespace sonora::native;
@@ -153,6 +159,28 @@ void profile_text() {
     CHECK(m2::read_profile("", q, error) && !q.measured, "empty text clears it");
 }
 
+// The slot the plug-in formats and the session carry (ADR-0389 section 4).
+void profile_file() {
+    const std::string name = "sonora_m2_profile_" + std::to_string(std::random_device{}()) + ".json";
+    const std::string path = (std::filesystem::temp_directory_path() / name).string(), other = path + ".bad";
+    m2::Profile p;
+    p.measured = true;
+    p.kick_hz = 62.5;
+    std::ofstream(path, std::ios::binary) << m2::write_profile(p);
+    std::ofstream(other, std::ios::binary) << "not a profile";
+    auto console = make_mastering2();
+    FileSlots* files = console->files();
+    std::string error;
+    CHECK(files != nullptr && files->slot_count() == 1 && std::strcmp(files->slot(0).id, "profile") == 0);
+    CHECK(files->load(0, path, error) && files->path(0) == path, "%s", error.c_str());
+    CHECK(console->state_data()->save_data() == m2::write_profile(p), "the file is what was learned");
+    CHECK(!files->load(0, other, error) && !error.empty() && files->path(0) == path, "a bad file changes nothing");
+    CHECK(!files->load(0, path + ".missing", error) && files->path(0) == path, "nor does a missing one");
+    CHECK(files->load(0, "", error) && files->path(0).empty() && console->state_data()->save_data().empty(), "cleared");
+    std::remove(path.c_str());
+    std::remove(other.c_str());
+}
+
 }  // namespace
 
 int main() {
@@ -161,5 +189,6 @@ int main() {
     seam_switch_while_playing();
     seam_level_match();
     profile_text();
+    profile_file();
     return finish("mastering2 contract");
 }
