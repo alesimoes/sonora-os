@@ -49,17 +49,21 @@ public:
              FakeTiming& timing)
         : b_(b), timing_(timing), spec_(spec) {
         map_ = plugin::make_param_map(spec.param_counts.data(), uint32_t(spec.param_counts.size()));
-        layout_ = plugin::make_layout(spec.channels + spec.key_channels, block, map_.param_slots);
+        // A widened chain (ADR-0367) leaves two planes from one, as a real
+        // host's region is laid out.
+        const uint32_t in = spec.channels + spec.key_channels;
+        const bool widens = spec.out_channels > spec.channels;
+        layout_ = plugin::make_layout(in, widens ? spec.out_channels : in, block, map_.param_slots);
         mem_ = static_cast<unsigned char*>(std::aligned_alloc(64, (layout_.region_size + 63) / 64 * 64));
         std::memset(mem_, 0, layout_.region_size);
         h_ = plugin::init_header(mem_, layout_, rate, block, uint32_t(spec.param_counts.size()),
-                                 spec.param_counts.data(), 0);
+                                 spec.param_counts.data(), 0, widens ? spec.widening_instance : 0);
         std::atomic<float>* table = plugin::value_table(mem_, layout_);
         for (uint32_t s = 0; s < map_.param_slots; ++s)
             plugin::seed_value(table, s, s < spec.values.size() ? spec.values[s] : 0.f);
         h_->latency_frames.store(block + b.delay, std::memory_order_relaxed);
         h_->state.store(uint32_t(plugin::HostState::Ready), std::memory_order_release);
-        history_.assign(layout_.channels, std::vector<float>(b.delay + block, 0.f));
+        history_.assign(layout_.out_channels, std::vector<float>(b.delay + block, 0.f));
         timing_.hosts.push_back(this);
     }
     ~FakeHost() override {
@@ -94,13 +98,17 @@ public:
         if (b_.passes_per_block == 0 || ++spent_ < b_.passes_per_block) return;
         const uint32_t frames = h_->submitted_frames.load(std::memory_order_relaxed);
         const float gain = map_.param_slots > 0 ? plugin::value_table(mem_, layout_)[0].load() : 1.f;
-        for (uint32_t c = 0; c < layout_.channels; ++c) {
+        for (uint32_t c = 0; c < layout_.out_channels; ++c) {
             std::vector<float>& line = history_[c];
-            const float* in = plugin::input_plane(mem_, layout_, c);
+            // The side a widening chain makes is the mono one inverted, so
+            // the two are told apart.
+            const bool made = c >= layout_.channels;
+            const float side = made ? -gain : gain;
+            const float* in = plugin::input_plane(mem_, layout_, made ? 0 : c);
             float* out = plugin::output_plane(mem_, layout_, c);
             // line holds the last `delay` inputs, then this block.
             std::memcpy(line.data() + b_.delay, in, frames * sizeof(float));
-            for (uint32_t i = 0; i < frames; ++i) out[i] = line[i] * gain;
+            for (uint32_t i = 0; i < frames; ++i) out[i] = line[i] * side;
             std::memmove(line.data(), line.data() + frames, b_.delay * sizeof(float));
         }
         h_->current_instance.store(-1, std::memory_order_relaxed);

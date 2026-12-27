@@ -16,6 +16,13 @@
 // not serve, a frame the ring had no room for, or a chain whose latency
 // moved fails the render and no file is kept (ADR-0012 §3).
 //
+// Offline since amendment 1: given an OfflineInsertsEnv (set_offline()), the
+// worker renders the track's chain in hosts of its own through the bounce's
+// loop (ADR-0305) and waits for every block, so no deadline, no live chain
+// and no transport is involved. The live roll above stays for what cannot
+// render offline: a real-time-only plug-in, a keyed insert, and the one
+// insert of ADR-0087.
+//
 // The worker never touches the document; the control thread applies the
 // compound when poll() hands the file over (place_render()).
 #pragma once
@@ -30,6 +37,7 @@
 #include <vector>
 
 #include "sonora/model/model.h"
+#include "sonora/model/operations.h"
 #include "sonora/model/render_in_place.h"
 #include "sonora/model/replication.h"
 
@@ -41,6 +49,7 @@ struct RenderOptions;
 
 class Session;
 class PlaybackController;
+struct OfflineInsertsEnv;
 struct PlanReport;
 class RenderSolo;
 class TrackTap;
@@ -67,6 +76,9 @@ struct RenderRequest {
     // the others silenced for the render; 0 is the whole active chain.
     model::Id only_insert = 0;
     std::string name;   // empty: "<track> Frozen", "<track> Committed", "<track> Processed"
+    // Commit of a mono track an insert widens (ADR-0367): the print is
+    // stereo and goes to a new stereo track. RenderInPlace decides it.
+    bool to_stereo = false;
 };
 
 struct RenderResult {
@@ -90,6 +102,24 @@ struct RenderBasis {
 std::vector<std::pair<model::Id, bool>> insert_bypass(const model::Snapshot& snapshot,
                                                       const model::TrackEdit& track);
 
+// What an offline print plays: `track` alone, as it enters its fader (its
+// inserts and their lanes; no fader, pan, mute, send, bus or Master), with a
+// pan law of 0 dB so the render is the chain's output to the sample.
+model::Snapshot offline_print_snapshot(const model::Snapshot& snapshot, model::Id track);
+
+// Whether `request` can be printed offline with `env` (null: it cannot):
+// the whole chain, no active insert keyed from a bus (the print plays the
+// track alone, and the key would be silence) and none that runs in real
+// time only.
+bool offline_print_possible(const model::Snapshot& snapshot, const RenderRequest& request,
+                            const OfflineInsertsEnv* env);
+
+// Why an offline print that is possible is still refused, before anything
+// runs: Freeze or Process of a mono track an insert makes stereo. Empty
+// when it is not. `to_stereo` is set for a Commit that prints in stereo.
+std::string offline_print_refusal(const model::Snapshot& snapshot, const RenderRequest& request,
+                                  const OfflineInsertsEnv& env, bool& to_stereo);
+
 class RenderInPlace {
 public:
     // `chain_misses`: the blocks the track's chain has not played from its
@@ -106,6 +136,10 @@ public:
     // outlives this object. Without one such a request is refused, never
     // printed through the whole chain.
     void set_solo(RenderSolo* solo) { solo_ = solo; }
+
+    // Renders offline from the next start() on, transport and live chain left
+    // alone; null (the default) rolls the live session.
+    void set_offline(std::shared_ptr<const OfflineInsertsEnv> env) { offline_ = std::move(env); }
 
     // Locates before the range (waiting for the window, as locate/settle do),
     // opens the file, taps the track and rolls over it; with `only_insert`,
@@ -127,6 +161,10 @@ public:
 private:
     struct Run;
     void work();
+    // render_in_place_offline.cpp
+    bool start_offline(const model::Snapshot& snapshot, const std::string& session_dir,
+                       const RenderRequest& request, std::string& error);
+    void work_offline(const model::Snapshot& print, const std::string& session_dir);
     void release_tap();
     // render_solo.cpp: the override posted and confirmed (false with
     // `error` when a host did not confirm it), and lifted on every exit.
@@ -141,6 +179,7 @@ private:
     RenderBasis basis_;
     ChainMisses chain_misses_;
     RenderSolo* solo_ = nullptr;
+    std::shared_ptr<const OfflineInsertsEnv> offline_;
     model::Id soloed_track_ = 0;   // 0: no override standing
     std::thread worker_;
     std::atomic<bool> cancel_{false};
@@ -153,11 +192,12 @@ private:
 // Track" or "Process Selection", and gives `updates` the one update to send
 // every replica. The file is removed on any failure, and `error` says why;
 // the document is then unchanged. Refused when the track changed since
-// `basis`.
+// `basis`, or by `check` (the engine's member check: a stereo commit adds a
+// track, and the engine may have no strip for it).
 bool place_render(model::Document& document, const std::string& session_dir,
                   const RenderRequest& request, const RenderBasis& basis,
                   const RenderResult& rendered, std::vector<model::ReplicationUpdate>& updates,
-                  std::string& error);
+                  std::string& error, const model::MemberCheck& check = {});
 
 // Control thread. Unfreeze as one compound labelled "Unfreeze Track".
 bool unfreeze_track(model::Document& document, model::Id track,

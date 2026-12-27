@@ -491,9 +491,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                                       std::make_unique<elastic::PeakOnsetSource>(),
                                       std::move(elastic_deps));
     install_consolidate_commands();
-    // Render in place (plugins.graph.freeze, plugins.offline; ADR-0051): the
-    // render rolls the live chain in real time, this thread starts it and
-    // puts the file in the document (follow_render()).
+    // Render in place (plugins.graph.freeze, plugins.offline; ADR-0051): a
+    // worker prints the track, this thread starts it and puts the file in the
+    // document (follow_render()).
     registry_.install("track.freeze", ExplainingHandler([this](const CommandContext& ctx,
                                                                std::string& why) {
                           return start_render(model::RenderKind::Freeze, ctx.argument, why);
@@ -524,6 +524,13 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
     registry_.install("track.render_cancel",
                       ExplainingHandler([this](const CommandContext&, std::string& why) {
                           if (elastic_ && elastic_->cancel()) return true;
+                          if (render_waiting_) {
+                              const model::Id track = render_waiting_->track;
+                              render_waiting_.reset();
+                              announce_render(api::RenderState::Cancelled, 0, track,
+                                              "the render was cancelled; nothing was changed");
+                              return true;
+                          }
                           if (!render_) {
                               why = "no render is running";
                               return false;
@@ -535,7 +542,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::RenderOptions o;
                           if (!api::parse_render_argument(ctx.argument, o, why)) return false;
-                          if (render_) {
+                          if (render_ || render_waiting_) {
                               why = "a render is running; cancel it or wait for it";
                               return false;
                           }

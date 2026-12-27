@@ -482,10 +482,16 @@ QVariantList SessionModel::selectedTrackInserts() const {
 // document, so this only names the track and, for Process, the range and
 // the one insert it may go through (ADR-0087).
 bool SessionModel::renderInPlace(const QString& what, const QString& insert) {
+    // Held, as the engine's own refusals are: a render that does not start
+    // must not say so for 2.5 s only.
+    const auto refuse = [this](const std::string& why) {
+        emit heldNotice(q(why));
+        return false;
+    };
     const int i = ctl_.selection().track;
     const auto& tracks = ctl_.snapshot().edit->tracks;
-    if (i < 0 || i >= static_cast<int>(tracks.size())) return run(false, "select a track first");
-    if (!send_command_) return run(false, "no engine to render with");
+    if (i < 0 || i >= static_cast<int>(tracks.size())) return refuse("select a track first");
+    if (!send_command_) return refuse("no engine to render with");
     const model::TrackEdit& t = *tracks[static_cast<std::size_t>(i)];
     api::RenderOptions o;
     o.track = t.id;
@@ -501,24 +507,24 @@ bool SessionModel::renderInPlace(const QString& what, const QString& insert) {
     } else if (what == QStringLiteral("process")) {
         const Selection& sel = ctl_.selection();
         if (!sel.has_range() || !sel.covers(i)) {
-            return run(false, "select a range on " + t.name + " to process");
+            return refuse("select a range on " + t.name + " to process");
         }
         o.start = static_cast<uint64_t>(sel.start);
         o.end = static_cast<uint64_t>(sel.end);
         command = QStringLiteral("track.process_selection");
         verb = QStringLiteral("Processing ");
     } else {
-        return run(false, "unknown render \"" + what.toStdString() + "\"");
+        return refuse("unknown render \"" + what.toStdString() + "\"");
     }
     if (!insert.isEmpty()) {
         bool ok = false;
         o.only_insert = insert.toULongLong(&ok);
         if (!ok || o.only_insert == 0 || command != QLatin1String(api::kCommandProcessSelection)) {
-            return run(false, "only Process Selection runs through one plug-in");
+            return refuse("only Process Selection runs through one plug-in");
         }
         std::string why;
         if (!model::render_insert_valid(ctl_.snapshot(), t.id, o.only_insert, why)) {
-            return run(false, why);
+            return refuse(why);
         }
     }
     render_what_ = verb.isEmpty() ? QString() : verb + q(t.name);

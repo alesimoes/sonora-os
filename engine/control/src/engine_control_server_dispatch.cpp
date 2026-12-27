@@ -576,11 +576,12 @@ void EngineControlServer::handle(ClientId from, const std::string& bytes) {
                 // A render rolling the old session's chain prints nothing
                 // for the new one: stopped (its destructor removes the
                 // file), its standing event dropped.
-                const bool render_was_running = render_ != nullptr;
-                if (render_) {
-                    const model::Id track = render_->request().track;
-                    render_->cancel();
+                const bool render_was_running = render_ != nullptr || render_waiting_;
+                if (render_was_running) {
+                    const model::Id track = render_ ? render_->request().track : render_waiting_->track;
+                    if (render_) render_->cancel();
                     render_.reset();
+                    render_waiting_.reset();
                     render_event_.clear();
                     render_said_ = 0;
                     announce_render(api::RenderState::Cancelled, 0, track,

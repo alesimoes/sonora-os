@@ -32,6 +32,43 @@
   playlists. Protocol 56.
 - §6: what this is not, and what is open.
 
+- Amendment 1 (2026-12-27): the default print is now **offline**, in render
+  hosts of its own; §2's live roll is the fallback. A mono track an insert
+  widens commits to a new stereo track.
+
+## Amendment 1 (2026-12-27): offline by default
+
+Why: the live print failed for the owner. It needs every plug-in to meet
+every deadline for the whole track (a 215 s track is 215 s without one miss)
+and any miss discards the file (§4); a chain the engine had taken down for
+missing blocks could not be printed at all. On a loaded machine, prints
+through four or five native inserts rolled to the end and left nothing.
+ADR-0305 has since built the second driver §2 called open.
+
+- The print is `offline_print_snapshot()`: the track alone, pre-fader, pan
+  law 0 dB, on the bounce's loop (`bounce_detail::render_offline`). Each
+  block is waited for, so nothing can be late, and it is faster than real
+  time when the plug-ins are. The transport may roll and the live chain may
+  be down. A plug-in that hangs or faults ends the render by its name.
+- The live plug-ins' states are saved into the document first
+  (`PluginHosting::request_states` of that track), since the render's hosts
+  read them from there. If that fails the render is refused with the reason.
+- The live roll (§2-§4) remains for a chain that cannot render offline: a
+  real-time-only plug-in, an insert keyed from a bus, and Process Selection
+  With one insert (ADR-0087).
+- **Widened mono tracks (ADR-0367).** Commit prints two channels to a new
+  stereo track "<name> Committed" below the source, with its fader, balance,
+  sends, output, lanes and memberships
+  (`model::stereo_commit_members`). The mono track keeps its playlist, plays
+  a new empty one and has its inserts inactive; one Undo reverts it all.
+  Freeze and Process Selection are refused and point to Commit, because the
+  track's own playlist cannot hold a stereo clip.
+- Every refusal is a held notice in the interface, also from a dimmed menu
+  entry. No wire or file format changes.
+- Open: the strip's high and low cut come before the inserts, so they are in
+  the print and still on afterwards for Freeze and a same-width Commit, as
+  before this amendment.
+
 ## Context
 
 Offline bounce (PR #378) renders a private `Session` on a worker, and refuses

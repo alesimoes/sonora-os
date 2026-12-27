@@ -371,6 +371,72 @@ int test_a_frozen_playlist_survives_file_wire_and_older_readers() {
     return 0;
 }
 
+// The commit of a mono track an insert widens (ADR-0367): the stereo print
+// lands on a new stereo track with the strip of the old one, the old one is
+// silent with its playlist kept, and one Undo takes it all back.
+int test_a_widened_commit_makes_a_stereo_track() {
+    Fixture f;
+    if (build(f) != 0) return 1;
+    TrackMix mix = *f.h.current().mix.find(f.vox.track);
+    mix.gain_db = -6.0f;
+    mix.pan = 0.25f;
+    mix.filters.hp.enabled = true;
+    CHECK_APPLY(f.h, SetMix{mix});
+    CHECK_APPLY(f.h, (SetFolder{f.h.current().next_id, "Vocals", {f.vox.track}}));
+    CHECK_APPLY(f.h, (EditAutomation{f.vox.track, AutomationParam::Pan, 0, kMaxInteger,
+                                 {AutomationPoint{0, 0.5f}}}));
+
+    Ids ids(f.h.current());
+    AddSource add = add_source(ids, 98000, 2, f.vox.track);
+    add.source.kind = SourceKind::Imported;
+    add.source.take = 0;
+    add.source.recorded_on_track = 0;
+    History probe(f.h.current());
+    CHECK_APPLY(probe, add);
+    RenderPlacement p;
+    p.track = f.vox.track;
+    p.kind = RenderKind::Commit;
+    p.start = 1000;
+    p.source = add.source.id;
+    p.name = "Vox Committed";
+    std::vector<Member> members;
+    std::string why;
+    CHECK(stereo_commit_members(probe.current(), p, probe.current().next_id, members, why));
+    Compound c;
+    c.ops.push_back(add);
+    for (Member& m : members) c.ops.push_back(std::move(m));
+    const std::size_t depth = f.h.undo_depth();
+    CHECK_APPLY(f.h, c);
+    CHECK(invariants_hold(f.h.current()));
+    CHECK(f.h.undo_depth() == depth + 1);
+
+    const EditState& e = *f.h.current().edit;
+    CHECK(e.tracks.size() == 2 && e.tracks[0]->id == f.vox.track);
+    CHECK(e.tracks[0]->active_playlist != f.original && playlist(f, f.original) != nullptr);
+    CHECK(playlist(f, e.tracks[0]->active_playlist)->regions.empty());
+    CHECK(!active_of(f, f.first) && !active_of(f, f.second));
+    const TrackEdit& made = *e.tracks[1];
+    CHECK(made.channels == 2 && made.name == "Vox Committed" && made.inserts.empty());
+    CHECK(made.playlists.size() == 1 && made.playlists[0]->regions.size() == 1);
+    const Region& r = made.playlists[0]->regions[0];
+    CHECK(r.position == 1000 && r.length == 98000 && r.channels.size() == 2);
+    CHECK(r.channels[0].channel == 0 && r.channels[1].channel == 1);
+    const TrackMix* strip = f.h.current().mix.find(made.id);
+    CHECK(strip != nullptr && strip->gain_db == -6.0f && strip->pan == 0.25f);
+    CHECK(!strip->filters.hp.enabled);   // in the print already
+    CHECK(made.automation.size() == 1 && made.automation[0]->param == AutomationParam::Pan);
+    CHECK((e.folders[0].members == std::vector<Id>{f.vox.track, made.id}));
+
+    CHECK(f.h.undo());
+    CHECK(f.h.current().edit->tracks.size() == 1 && vox(f).active_playlist == f.original);
+    CHECK(active_of(f, f.first) && active_of(f, f.second));
+
+    p.kind = RenderKind::Freeze;
+    CHECK(!stereo_commit_members(probe.current(), p, probe.current().next_id, members, why));
+    CHECK(mentions(why, "only the commit"));
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -387,6 +453,7 @@ int main() {
     t(test_process_through_one_insert);
     t(test_one_insert_refusals);
     t(test_refusals);
+    t(test_a_widened_commit_makes_a_stereo_track);
     t(test_a_frozen_playlist_survives_file_wire_and_older_readers);
     if (failed != 0) {
         std::fprintf(stderr, "model_render_in_place: %d of %d failed\n", failed, run);

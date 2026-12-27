@@ -301,8 +301,10 @@ public:
     // `no_copy` (a take is open or closing) it carries kGetStateNoCopy, so a
     // host copies and hashes nothing while the disk thread records, and a
     // state whose file is not in the folder yet fails ("saved after the
-    // take"). Returns the flush's id, never 0.
-    uint64_t request_states(model::Id insert, const model::Snapshot& doc, bool no_copy = false);
+    // take"). `only_track` not 0: that strip's inserts alone. Returns the
+    // flush's id, never 0.
+    uint64_t request_states(model::Id insert, const model::Snapshot& doc, bool no_copy = false,
+                            model::Id only_track = 0);
     // Flushes with every request answered or failed: a host that stops,
     // restarts or is replaced before answering fails its requests, and one
     // that has not answered within state_reply_timeout_ms (60 s for a save

@@ -42,7 +42,8 @@ void EngineControlServer::install_unused_media_commands() {
     d.busy = [this]() {
         return saves_in_flight_ > 0 || autosave_in_flight_ || save_as_in_flight_ ||
                (saver_ && saver_->pending() > 0) || consolidate_job_.active() ||
-               (render_ && render_->running()) || (elastic_ && elastic_->active());
+               (render_ && render_->running()) || render_waiting_ ||
+               (elastic_ && elastic_->active());
     };
     d.pending_paths = [this]() {
         std::vector<std::string> paths;

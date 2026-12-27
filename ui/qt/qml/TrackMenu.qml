@@ -105,6 +105,14 @@ MenuPopup {
         ], notes)
     }
 
+    function renderBlock(what) {
+        const name = session.trackNames[session.selectedTrack]
+        if (!shell.renderAvailable) return "This engine cannot render tracks; nothing was rendered."
+        if (shell.renderRunning) return "A render is already running; cancel it or wait for it."
+        return what === "unfreeze" ? name + " is not frozen, so there is nothing to unfreeze."
+                                   : name + " is frozen; unfreeze it first."
+    }
+
     onChosen: (entry) => {
         // A pick in the insert submenu: sent before the menus close, since
         // closing them ends the delegate.
@@ -113,10 +121,14 @@ MenuPopup {
             close()
             return
         }
-        // Dimmed for the count or the engine: a click says nothing.
-        if (entry.on === false && (entry.monitor === true || entry.needsOne === true
+        // Dimmed for the count or the engine: a click says nothing. A render
+        // of the one selected track says why it cannot start.
+        const explained = entry.render && session.selectedTracks.length === 1
+        if (entry.on === false && !explained && (entry.monitor === true || entry.needsOne === true
                                    || entry.name === "trackBounceTracks")) return
         close()
+        // Dimmed because a render cannot start now: a click says why, held.
+        if (entry.render && entry.on === false) { session.refuseRender(renderBlock(entry.render)); return }
         if (entry.monitor === true) { monitorLoudnessRequested(reference); return }
         if (entry.fold) { session.foldStereo(entry.fold); return }
         if (entry.alone === "arm") {

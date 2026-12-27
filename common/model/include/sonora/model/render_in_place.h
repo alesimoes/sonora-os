@@ -76,6 +76,16 @@ bool render_members(const Snapshot& s, const RenderPlacement& p,
                     const std::function<Id()>& next_id, std::vector<Member>& out,
                     std::string& why);
 
+// A Commit whose print is stereo though its track is mono, because an insert
+// widens the chain (ADR-0367): `source` goes on a new stereo track,
+// "<name> Committed", right below, with the track's fader, balance, sends,
+// output, lanes and memberships. The mono track keeps its own playlist and
+// plays a new empty one, its inserts inactive, so one Undo takes it all back.
+// The strip filters stay off on the new track: the print has them. New ids
+// rise from `first_id`. False with `why` when the model would refuse it.
+bool stereo_commit_members(const Snapshot& s, const RenderPlacement& p, Id first_id,
+                           std::vector<Member>& out, std::string& why);
+
 // Returns the track to the playlist it was frozen from, with the inserts the
 // freeze made inactive active again, and takes the frozen playlist off. The
 // rendered file stays in the pool. False with `why` when the track is not
