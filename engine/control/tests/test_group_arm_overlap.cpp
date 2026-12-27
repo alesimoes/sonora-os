@@ -159,30 +159,11 @@ int test_arm_alone() {
     return 0;
 }
 
-// The stereo members a press passed over, by name; nothing to say otherwise.
-int test_stereo_left_unarmed() {
-    History h{new_session(settings())};
-    Ids ids(h.current());
-    AddTrack mono = add_track(ids, "Kick");
-    CHECK_APPLY(h, mono);
-    AddTrack stereo = add_track(ids, "Overheads");
-    stereo.channels = 2;
-    stereo.mix.input = {0, 1};
-    CHECK_APPLY(h, stereo);
-    const EditState& e = *h.current().edit;
-    CHECK(sonora::stereo_left_unarmed(e, {}).empty());
-    CHECK(sonora::stereo_left_unarmed(e, {0, 7}).empty());
-    const std::string said = sonora::stereo_left_unarmed(e, {0, 1});
-    CHECK(said.find("\"Overheads\"") != std::string::npos && said.find("Kick") == std::string::npos);
-    return 0;
-}
-
 }  // namespace
 
 int main() {
     if (test_arm_union() != 0) return 1;
     if (test_arm_alone() != 0) return 1;
-    if (test_stereo_left_unarmed() != 0) return 1;
     std::printf("group_arm_overlap: passed\n");
     return 0;
 }

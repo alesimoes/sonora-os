@@ -94,6 +94,7 @@
 #include "sonora/model/stereo_combine.h"
 #include "sonora/orphan_offer.h"
 #include "sonora/platform/wait_set.h"
+#include "sonora/late_plugins.h"
 #include "sonora/plugin_graphs.h"
 #include "sonora/plugin_hosting.h"
 #include "sonora/session_commands.h"
@@ -773,9 +774,16 @@ private:
     BounceJob bounce_job_;
     std::string bounce_;
     uint32_t bounce_said_ = 0;
-    // Every block the plug-in hosts refused so far, tracks and strips: a
-    // real-time bounce's dropout source (ADR-0306). Control thread.
+    // Every block the plug-in hosts refused so far, tracks and strips: with
+    // the late ones, a real-time bounce's dropout source (ADR-0306). Control
+    // thread.
     uint64_t plugin_refused_total() const;
+    // Every block a plug-in gave back late while rolling, read now.
+    uint64_t plugin_late_total();
+    // Each turn: counts them, and says after a roll which strips were late.
+    void follow_late_plugins();
+    LatePluginWatch late_plugins_;
+    std::vector<LateChain> late_chains_;
     void announce_bounce(api::BounceState state, uint32_t permille, uint64_t frames,
                          const std::string& text);
     void follow_bounce();
@@ -947,9 +955,6 @@ private:
     void install_stereo_commands();
     bool run_stereo(bool combine, const std::string& argument, std::string& why);
     void stereo_notice(const std::string& text);
-    // After an arm command that ran: a notice naming the stereo tracks it
-    // passed over (group_arm.h).
-    void say_stereo_left_unarmed(const std::string& command, const CommandContext& ctx);
     bool select_audio_device(const std::string& device, std::string& why);
     // audio.output.select and the AudioOutput event (audio_output_commands.cpp,
     // ADR-0248 amendment of 2026-12-27).

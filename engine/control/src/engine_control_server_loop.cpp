@@ -326,6 +326,7 @@ void EngineControlServer::tick() {
             post_transient(e);
         }
         show_inserts(false);
+        follow_late_plugins();
         forward_telemetry();
         post_editor_events();
     }

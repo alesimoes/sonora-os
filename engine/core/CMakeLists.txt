@@ -15,6 +15,7 @@ file(GLOB _sonora_core_graph_sources CONFIGURE_DEPENDS src/graph_*.cpp)
 add_library(sonora_core STATIC
   ${_sonora_core_graph_sources}
   src/session.cpp
+  src/session_capture.cpp
   src/track_filter_hook.cpp
   src/automation_apply.cpp
   src/automation_fader.cpp
@@ -205,6 +206,11 @@ add_test(NAME latency_probe COMMAND test_latency_probe)
 add_executable(test_take_pdc tests/test_take_pdc.cpp)
 target_link_libraries(test_take_pdc PRIVATE sonora_core)
 add_test(NAME take_pdc COMMAND test_take_pdc)
+# ADR-0391: a stereo track's two inputs on its ring, in its file, heard and
+# metered; whole frames under an overrun, wraps in frames, no heap.
+add_executable(test_stereo_capture tests/test_stereo_capture.cpp)
+target_link_libraries(test_stereo_capture PRIVATE sonora_core)
+add_test(NAME stereo_capture COMMAND test_stereo_capture)
 add_executable(test_click_pdc tests/test_click_pdc.cpp)
 target_link_libraries(test_click_pdc PRIVATE sonora_core)
 add_test(NAME click_pdc COMMAND test_click_pdc)

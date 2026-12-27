@@ -156,22 +156,6 @@ int test_may_record_arm() {
     return 0;
 }
 
-// An engine track captures one input: a stereo take lost a side and never
-// reached the timeline (2026-12-27 mixer review, item 1).
-int test_a_stereo_track_is_refused() {
-    Rig r;
-    if (build(r) != 0) return 1;
-    Ids ids(r.h.current());
-    AddTrack a = add_track(ids, "Overheads");
-    a.channels = 2;
-    a.mix.input = {0, 1};
-    CHECK_APPLY(r.h, a);
-    std::string why;
-    CHECK(!may_record_arm(r.h.current(), 3, why));
-    CHECK(mentions(why, "\"Overheads\" is a stereo track") && mentions(why, "mono track"));
-    return 0;
-}
-
 }  // namespace
 
 int main() {
@@ -185,7 +169,6 @@ int main() {
     t(test_codec_and_window);
     t(test_session_file);
     t(test_may_record_arm);
-    t(test_a_stereo_track_is_refused);
     if (failed != 0) {
         std::fprintf(stderr, "model_record_safe: %d of %d failed\n", failed, run);
         return 1;

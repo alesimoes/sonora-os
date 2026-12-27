@@ -460,6 +460,17 @@ uint64_t PluginHosting::chain_misses(model::Id track) const {
     return s.misses + s.nonfinite_blocks + n.silent_blocks;
 }
 
+void PluginHosting::late_chains_into(std::vector<LateChain>& out) const {
+    out.clear();
+    if (!ok_) return;
+    for (const auto& [strip, c] : chains_) {
+        if (!c->running) continue;
+        const plugin_client::InsertChainRef ref = c->running->node();
+        if (ref.channel_slot == plugin_client::kNoSlot) continue;
+        out.push_back({strip, client_->slot_status(ref.channel_slot).misses});
+    }
+}
+
 uint32_t PluginHosting::loading() const {
     // A chain opened with the session is loading until its host is Ready,
     // its start failed, or nothing of it is left to run. With hosting

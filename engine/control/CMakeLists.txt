@@ -75,6 +75,7 @@ add_library(sonora_control STATIC
   src/plugin_hosting_files.cpp
   src/engine_control_server_plugin_files.cpp
   src/plugin_insert_counts.cpp
+  src/late_plugins.cpp
   src/plugin_scanner.cpp
   src/plugin_scanner_catalog.cpp
   src/plugin_scanner_queue.cpp
@@ -508,6 +509,12 @@ add_test(NAME strip_chain_plan COMMAND test_strip_chain_plan)
 add_executable(test_closed_take tests/test_closed_take.cpp)
 target_link_libraries(test_closed_take PRIVATE sonora_control)
 add_test(NAME closed_take COMMAND test_closed_take)
+
+# ADR-0391: a stereo track's take from the document's input pair to one
+# two-channel clip on its playlist, punched and recovered included.
+add_executable(test_stereo_take tests/test_stereo_take.cpp)
+target_link_libraries(test_stereo_take PRIVATE sonora_control)
+add_test(NAME stereo_take COMMAND test_stereo_take)
 
 # A loop take into the document (ADR-0016 §3, §5): its passes on playlists,
 # the crossfades it has the handle for, lost wraps placed by loop length,
@@ -990,6 +997,12 @@ add_test(NAME plugin_reconfigure COMMAND test_plugin_reconfigure)
 add_executable(test_plugin_insert_counts tests/test_plugin_insert_counts.cpp)
 target_link_libraries(test_plugin_insert_counts PRIVATE sonora_control)
 add_test(NAME plugin_insert_counts COMMAND test_plugin_insert_counts)
+
+# ADR-0391: plug-in blocks that came back late while rolling, added up over
+# host restarts and said once per roll.
+add_executable(test_late_plugins tests/test_late_plugins.cpp)
+target_link_libraries(test_late_plugins PRIVATE sonora_control)
+add_test(NAME late_plugins COMMAND test_late_plugins)
 
 # Reverb and delay space of a reference recording (ADR-0045 8).
 add_executable(test_space_measure tests/test_space_measure.cpp)

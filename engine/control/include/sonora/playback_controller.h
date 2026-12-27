@@ -211,6 +211,8 @@ public:
 private:
     // The session input of an audio track's mix; `fallback` when it names none.
     uint32_t input_of(const model::TrackMix& mix, uint32_t fallback) const;
+    // A stereo track's second one; Track::kNoInput when it names none.
+    uint32_t right_input_of(const model::TrackMix& mix) const;
     struct Dropped {
         PlaybackPlan* plan;
         uint64_t generation;   // the reader stops touching it from here

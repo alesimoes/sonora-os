@@ -121,6 +121,30 @@ int test_missing_on_reopen_then_rebinds() {
     return 0;
 }
 
+// Both sides of a pair are bound: one starting on its interface's last input
+// is refused by the side that is not there.
+int test_a_pair_binds_both_sides() {
+    Doc d;
+    AddTrack op;
+    op.track = 100;
+    op.playlist = 101;
+    op.name = "Keys";
+    op.playlist_name = "Keys.01";
+    op.channels = 2;
+    op.mix.input = {1, 2};
+    op.mix.input_unit = kB;
+    std::string error;
+    CHECK(d.h.apply(op, error));
+    const InterfaceMap two({unit(kA, 8, 4), unit(kB, 2, 2)});
+    CHECK(sonora::bind_tracks(d.h.current(), two).unbound.size() == 1);
+    const std::string why = sonora::unbound_arm_refusal(d.h.current(), two, 0);
+    CHECK(why.find("not input 3") != std::string::npos);
+    const InterfaceMap four({unit(kA, 8, 4), unit(kB, 4, 2)});
+    CHECK(sonora::bind_tracks(d.h.current(), four).complete());
+    CHECK(sonora::unbound_arm_refusal(d.h.current(), four, 0).empty());
+    return 0;
+}
+
 std::unique_ptr<sonora::Session> make_session() {
     sonora::SessionConfig cfg;
     cfg.dir = "test_device_binding_session";
@@ -183,6 +207,7 @@ int main() {
     int failed = 0;
     failed += test_numbered_by_unit_key();
     failed += test_missing_on_reopen_then_rebinds();
+    failed += test_a_pair_binds_both_sides();
     failed += test_controller_rebinds();
     failed += test_v32_file_binds_unchanged();
     std::filesystem::remove_all("test_device_binding_session");
