@@ -45,7 +45,7 @@ the dip is added on top of them (ADR-0363).
 1. Select a time range with the Selector, across the tracks you want
    (drag down over several tracks, or Ctrl-click track names to pick tracks
    that are not next to each other, then set the range).
-2. Press Ctrl+Alt+D, or Edit > Automation > Automation Dip.
+2. Press Ctrl+Shift+D (or Ctrl+Alt+D where the desktop does not take it), or Edit > Automation > Automation Dip.
 3. In the dialog set:
 
 | Field | Range | Default | Does |

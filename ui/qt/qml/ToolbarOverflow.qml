@@ -17,7 +17,7 @@ Rectangle {
     property bool open: false
     // The "..." button is under the pointer: the menu stays open with it.
     property bool anchorHovered: false
-    // True while the bar is too narrow for Zoomer and Scrubber: they live here.
+    // True while the bar is too narrow for the Zoomer: it lives here.
     property bool compact: false
     // True while the selection fields are not in the bar itself.
     property bool showSelection: true
@@ -107,16 +107,11 @@ Rectangle {
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
             }
-            // Where the bar is too narrow for them.
+            // Where the bar is too narrow for it.
             ToolIconButton {
                 visible: menu.compact
                 shell: menu.shell; icon: "tool-zoomer"; name: "Zoomer"; command: "tool.zoom"
                 active: menu.session.tool === "Zoomer"
-            }
-            ToolIconButton {
-                visible: menu.compact
-                shell: menu.shell; icon: "tool-scrubber"; name: "Scrubber"; command: "tool.scrub"
-                active: menu.session.tool === "Scrubber"
             }
         }
         Row {

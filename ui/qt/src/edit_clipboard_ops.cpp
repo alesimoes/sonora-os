@@ -93,6 +93,16 @@ void EditController::select_span(int first, int count, Frames a, Frames b) {
     sel_.end = b;
 }
 
+// Picked tracks stay picked, with the range moved; a run is selected again.
+void EditController::reselect(const Span& e, Frames a, Frames b) {
+    if (e.tracks.empty()) {
+        select_span(e.first, e.count, a, b);
+        return;
+    }
+    sel_.start = sel_.insertion = a;
+    sel_.end = b;
+}
+
 void EditController::set_session_folder_source(std::function<std::string()> folder) {
     session_folder_ = std::move(folder);
 }
@@ -198,8 +208,7 @@ bool EditController::cut(std::string& why) {
     stamp_origin(clip);
     clipboard_ = std::move(clip);
     ++clipboard_serial_;
-    // Picked tracks stay picked; a run is selected again as it was.
-    if (e.tracks.empty()) select_span(e.first, e.count, e.a, e.b);
+    reselect(e, e.a, e.b);
     return true;
 }
 
@@ -342,23 +351,24 @@ bool EditController::duplicate(std::string& why) {
     if (!edit_range(e, "duplicated", why) || !copy_lanes(e, clip, "duplicated", why)) {
         return false;
     }
+    const std::vector<int> rows = span_tracks(e);
     std::vector<Member> members;
     const bool shuffle = mode_ == EditMode::Shuffle;
     std::vector<std::string> midi;
-    for (int i = 0; i < e.count; ++i) {
-        if (active(track(e.first + i)) == nullptr) {
-            midi.push_back(track(e.first + i)->name);
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (active(track(rows[i])) == nullptr) {
+            midi.push_back(track(rows[i])->name);
             continue;
         }
-        const Playlist& p = *active(track(e.first + i));
+        const Playlist& p = *active(track(rows[i]));
         const auto next = [this]() { return doc_.reserve_id(); };
         if (shuffle) shuffle_open(p, e.b, clip.length(), next, members);
-        paste_clip(p, e.b, clip.lanes[static_cast<std::size_t>(i)], next, members, !shuffle);
+        paste_clip(p, e.b, clip.lanes[i], next, members, !shuffle);
     }
     if (!submit_compound(std::move(members), "Duplicate", "duplicated", why)) return false;
-    if (shuffle) note_shuffle_automation("Duplicate", e.first, e.count);
+    if (shuffle) note_shuffle_automation("Duplicate", rows);
     append_midi_note(follow_notice_, midi, "Duplicate");
-    select_span(e.first, e.count, e.b, e.b + clip.length());
+    reselect(e, e.b, e.b + clip.length());
     return true;
 }
 
@@ -373,7 +383,7 @@ bool EditController::can_repeat(std::string& why, std::string* track_out, Frames
     if (!edit_range(e, "repeated", why) || !copy_lanes(e, clip, "repeated", why)) return false;
     if (track_out != nullptr) {
         std::vector<std::string> names;
-        for (int i = 0; i < e.count; ++i) names.push_back(track(e.first + i)->name);
+        for (const int i : span_tracks(e)) names.push_back(track(i)->name);
         *track_out = spoken_list(names);
     }
     if (length != nullptr) *length = e.b - e.a;
@@ -394,11 +404,12 @@ bool EditController::repeat(int count, std::string& why) {
     // not by allocating it. A lane with no region costs only its clear, but
     // one lane at least holds a region, so a count that passes is at most
     // the member limit.
+    const std::vector<int> rows = span_tracks(e);
     std::size_t total = 0;
-    for (int i = 0; i < e.count; ++i) {
-        if (active(track(e.first + i)) == nullptr) continue;
-        total += repeat_members(*active(track(e.first + i)), e.b,
-                                clip.lanes[static_cast<std::size_t>(i)],
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (active(track(rows[i])) == nullptr) continue;
+        total += repeat_members(*active(track(rows[i])), e.b,
+                                clip.lanes[i],
                                 static_cast<std::size_t>(count));
         // A split and a shift a track, which Shuffle adds in place of the clear.
         if (mode_ == EditMode::Shuffle) total += 2;
@@ -411,22 +422,22 @@ bool EditController::repeat(int count, std::string& why) {
     std::vector<Member> members;
     const bool shuffle = mode_ == EditMode::Shuffle;
     std::vector<std::string> midi;
-    for (int i = 0; i < e.count; ++i) {
-        if (active(track(e.first + i)) == nullptr) {
-            midi.push_back(track(e.first + i)->name);
+    for (std::size_t i = 0; i < rows.size(); ++i) {
+        if (active(track(rows[i])) == nullptr) {
+            midi.push_back(track(rows[i])->name);
             continue;
         }
-        const Playlist& p = *active(track(e.first + i));
+        const Playlist& p = *active(track(rows[i]));
         const auto next = [this]() { return doc_.reserve_id(); };
         if (shuffle) shuffle_open(p, e.b, clip.length() * count, next, members);
-        repeat_clip(p, e.b, clip.lanes[static_cast<std::size_t>(i)], count, next, members,
+        repeat_clip(p, e.b, clip.lanes[i], count, next, members,
                     !shuffle);
     }
     if (!submit_compound(std::move(members), "Repeat", "repeated", why)) return false;
-    if (shuffle) note_shuffle_automation("Repeat", e.first, e.count);
+    if (shuffle) note_shuffle_automation("Repeat", rows);
     append_midi_note(follow_notice_, midi, "Repeat");
     repeat_count_ = count;
-    select_span(e.first, e.count, e.b, e.b + clip.length() * count);
+    reselect(e, e.b, e.b + clip.length() * count);
     return true;
 }
 

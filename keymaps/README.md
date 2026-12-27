@@ -326,6 +326,22 @@ they failed at a tty, which has no selection.
 
 Zoom In/Out (`zoom.in`, `zoom.out`) hold the centre of the track area still; Preferences > Editing > "Zoom anchors on" can make them hold the selection or the playhead instead. Ctrl+wheel and the Zoomer hold the pointer (ADR-0374).
 
+### Keys a desktop takes first
+
+On the appliance every chord reaches the window. Under GNOME some do not:
+Ctrl+Alt+arrows (with or without Shift), Ctrl+Alt+D, Ctrl+Alt+T and Super with
+a digit are the desktop's own. The commands bound there keep those chords and
+have a second one, listed first in the file so that the menus show it:
+
+| Command | Also on |
+|---|---|
+| `clip.gain_up`, `clip.gain_down` | `ctrl+shift+up`, `ctrl+shift+down` |
+| `track.move_up`, `track.move_down` | `ctrl+shift+pageup`, `ctrl+shift+pagedown` |
+| `slot.previous`, `slot.next` | `ctrl+shift+left`, `ctrl+shift+right` |
+| `automation.dip`, `automation.thin` | `ctrl+shift+d`, `ctrl+shift+y` |
+| `track.height`, mini to extreme (`protools.json`) | `ctrl+shift+1` to `ctrl+shift+6` |
+| `track.height_fit` (`protools.json`) | `ctrl+shift+0` |
+
 ### Where a command goes
 
 The window sends a command where its `CommandSpec::domain` says

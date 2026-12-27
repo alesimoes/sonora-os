@@ -16,5 +16,14 @@ Status: accepted. Amends ADR-0158 section 4 (closes it).
 4. Buttons Z and S are `ViewToolButtons.qml`; instantiating it in the tool row
    of `EditWindow.qml` is a follow-up (that file is held elsewhere).
 
+## Update 2026-12-27
+- The window now calls `view_press/view_move/view_release` (through
+  `SessionModel`); until then the Zoomer's button selected time.
+- The Zoomer zooms time only. Rows have heights of their own (ADR-0106), so a
+  box in pixels gave `zoom_rect` rows it does not have and moved the lanes.
+- `tool.scrub` is not installed and has no button: with no audio under the
+  pointer it was a cursor tool that said it was a Scrubber. Its controller code
+  stays; the handler returns with the audition.
+
 ## Unverified
 Scrub audition latency on hardware.

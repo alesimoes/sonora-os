@@ -16,9 +16,17 @@ using namespace edit_detail;
 
 bool EditController::strip_silence(const PeakSource& peaks, const StripParams& params,
                                    std::string& why) {
-    // The selected region, else every region the selected range covers whole.
+    // The picked regions, the selected one, else every region the selected
+    // range covers whole.
     std::vector<std::pair<Id, const Region*>> targets;  // playlist, region
-    if (sel_.region != kNoId) {
+    if (many_picked()) {
+        if (shuffle_refuses_picks("stripped", why)) return false;
+        for (const Id id : live_picks(sel_)) {
+            const TrackEdit* t = nullptr;
+            const Region* r = find_region(snapshot(), id, &t);
+            targets.emplace_back(t->active_playlist, r);
+        }
+    } else if (sel_.region != kNoId) {
         const TrackEdit* t = nullptr;
         const Region* r = find_region(snapshot(), sel_.region, &t);
         if (r == nullptr) {
@@ -29,8 +37,8 @@ bool EditController::strip_silence(const PeakSource& peaks, const StripParams& p
     } else if (sel_.has_range()) {
         Span e;
         if (!edit_range(e, "stripped", why)) return false;
-        for (int i = 0; i < e.count; ++i) {
-            const TrackEdit* t = track(e.first + i);
+        for (const int i : span_tracks(e)) {
+            const TrackEdit* t = track(i);
             const Playlist* p = active_playlist(t);
             if (p == nullptr) continue;
             for (const Region& r : p->regions) {

@@ -140,6 +140,7 @@ Rectangle {
             onPlaylistMenuRequested: (track, x, y) => playlistMenu.showFor(track, x, y)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
+            onClipCommandChosen: (command) => editMenu.commandChosen(command)
         }
         MixWindow {
             id: mixWindow

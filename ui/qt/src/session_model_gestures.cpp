@@ -52,7 +52,12 @@ void SessionModel::viewportResized(qreal width, qreal height) {
         Qt::QueuedConnection);
 }
 
+void SessionModel::edgeScroll(qreal x, qreal y) {
+    if (ctl_.edge_scroll(x, y)) sync();
+}
+
 void SessionModel::press(qreal x, qreal y) {
+    if (ctl_.view_press(x, y)) return;   // the Zoomer selects and edits nothing
     std::string why;
     const bool ok = ctl_.press(x, y, why);
     markPress(Drag::Kind::None);
@@ -82,6 +87,7 @@ void SessionModel::markPress(Drag::Kind before) {
 }
 
 void SessionModel::drag(qreal x, qreal y) {
+    if (ctl_.view_move(x, y, 0)) return;
     const Drag::Kind before = ctl_.drag().kind;
     ctl_.move(x, y);
     markPress(before);
@@ -89,6 +95,10 @@ void SessionModel::drag(qreal x, qreal y) {
 }
 
 void SessionModel::release(qreal x, qreal y) {
+    if (ctl_.view_release(x, y, ctl_.drag_alt())) {
+        sync();
+        return;
+    }
     std::string why;
     const bool swipe = ctl_.drag().kind == Drag::Kind::Swipe;
     const bool crossfade = ctl_.drag().kind == Drag::Kind::Crossfade;
@@ -114,6 +124,8 @@ void SessionModel::release(qreal x, qreal y) {
 }
 
 void SessionModel::doubleClick(qreal x, qreal y) {
+    // The window sends this in place of the second press: a second zoom.
+    if (ctl_.view_press(x, y)) return;
     const Hit h = ctl_.hit(x, y);
     // The press before it picked the region up only as a Grabber does, so
     // a Selector double-click, which selects time, names nothing.

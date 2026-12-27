@@ -14,6 +14,8 @@ namespace sonora::ui {
 
 namespace {
 
+constexpr double kZoomBoxPx = 4.0;  // a narrower drag is a click that slipped
+
 edit_tools::View to_tools(const ViewState& v) {
     const double row = v.track_height > 0 ? v.track_height : 1.0;
     return {v.scroll, v.fpp, v.width, v.scroll_y / row, v.height / row};
@@ -60,13 +62,16 @@ bool EditController::view_release(double x, double y, bool alt) {
     lim.min_fpp = edit_detail::kMinFpp;
     lim.max_fpp = std::max(edit_detail::kMinFpp, snapshot().settings.sample_rate * 60.0);
     lim.track_count = static_cast<double>(snapshot().edit->tracks.size());
-    const bool click = std::hypot(x - d.x0, y - d.y0) < edit_tools::kDeadZonePx;
+    // Time only, as Pro Tools' Zoomer: the rows have heights of their own, so
+    // a box says nothing of how tall they should be, and they stay put.
+    x = std::clamp(x, 0.0, view_.width);
+    (void)y;
+    const bool click = std::abs(x - d.x0) < kZoomBoxPx;
     const edit_tools::View next = click
         ? edit_tools::zoom_click(to_tools(view_), x, alt, lim)
-        : edit_tools::zoom_rect(d.x0, d.y0, x, y, to_tools(view_), lim);
+        : edit_tools::zoom_rect(d.x0, 0, x, 0, to_tools(view_), lim);
     set_scroll(ViewCause::ViewTool, next.start_frame);
     view_.fpp = next.fpp;
-    set_scroll_y(ViewCause::ViewTool, next.track_top * view_.track_height);
     clamp_scroll(ViewCause::ViewTool);
     return true;
 }

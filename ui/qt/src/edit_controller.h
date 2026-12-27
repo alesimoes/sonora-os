@@ -287,6 +287,7 @@ public:
     Tool tool() const { return tool_; }
     void set_tool(Tool t) {
         tool_ = t;
+        view_drag_ = ViewDrag{};
         forget_object_picks();
     }
     void next_tool();
@@ -393,6 +394,10 @@ public:
     const Drag& drag() const { return drag_; }
     // Esc during a gesture: nothing is submitted, the session is untouched.
     void cancel_drag() { drag_ = Drag{}; }
+    // The pointer held past the lanes' edge during a drag: scrolls one step
+    // that way, faster the further out, and follows with the drag. False when
+    // nothing moved. The window calls it on a timer while the button is down.
+    bool edge_scroll(double x, double y);
 
     // The Zoomer and Scrubber's pointer, apart from press/move/release so the
     // Edit tools' own gestures stay as they are. Each returns false when the
@@ -492,6 +497,7 @@ public:
     // The pointer's Alt and Shift while a range drag is in the hand: Alt
     // copies, Shift holds the time (a purely vertical move).
     void set_drag_keys(bool alt, bool shift);
+    bool drag_alt() const { return drag_alt_; }
     // Clip gain on the range only: `db` is added (relative) or becomes the
     // level (absolute) on every region it covers; a cut region gets it on its
     // gain line inside the range. One Compound, one undo step.
@@ -776,7 +782,8 @@ public:
     // A palette index, or model::kTrackColour for the track's.
     bool set_region_colour(int colour, std::string& why);
     // --- clip gain (edit_clip_gain.cpp) ---
-    // On the selected region, each one undo step; with no region and a time
+    // On the selected region (a level or a nudge: on every picked one), each
+    // one undo step; with no region and a time
     // range, on the range across its tracks (range_clip_gain). set_clip_gain is the
     // region's own level in dB (-144 to +24); a nudge adds to it and is
     // refused at the limit. A gain point sits at a timeline frame inside
@@ -1134,6 +1141,7 @@ private:
                     std::string& why) const;
     // `span` becomes the selection: a range on its tracks, no region.
     void select_span(int first, int count, model::Frames a, model::Frames b);
+    void reselect(const Span& e, model::Frames a, model::Frames b);
     bool shift_time(bool insert, std::string& why);
     // Shuffle's trim, move and spot: one compound with the ripple
     // (edit_shuffle_ops.h). A grouped clip is refused: its group would not ripple.
@@ -1220,6 +1228,9 @@ private:
     void set_picks(const std::vector<model::Id>& ids, model::Id primary, int fallback_track);
     void release_pick_click(const Drag& d);
     void move_picks_drag(double x, double y);
+    // A Shift press where a range would begin: `before` grows to the pointer,
+    // in time and in tracks (edit_shift_extend.cpp). False: nothing to extend.
+    bool press_extend(const Selection& before, const Hit& h, double x);
     bool release_picks_drag(const Drag& d, std::string& why);
     bool transfer_picks(const Drag& d, int rows, std::string& why);
     bool copy_picks(Clipboard& out, const char* nothing_was, std::string& why) const;
@@ -1228,6 +1239,7 @@ private:
     bool delete_picks(const char* gesture, const char* nothing_was, std::string& why);
     bool duplicate_picks(std::string& why);
     bool nudge_picks(int direction, std::string& why);
+    bool picks_clip_gain(float db, bool absolute, std::string& why);
     bool shuffle_refuses_picks(const char* nothing_was, std::string& why) const;
     // A frozen playlist is not edited: true, with `why`, for such a track.
     bool refuses_frozen(int row, const char* nothing_was, std::string& why) const;

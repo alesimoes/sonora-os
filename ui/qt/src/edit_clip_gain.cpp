@@ -30,6 +30,26 @@ float EditController::clip_line_db_at(const Region& r, Frames timeline_frame) {
     return static_cast<float>(gain_line_db_at(r.gain_line, src));
 }
 
+// Every picked clip at `db`, or `db` louder, as one undo step. A clip at the
+// limit stays there; with all of them there the command refuses.
+bool EditController::picks_clip_gain(float db, bool absolute, std::string& why) {
+    std::vector<Member> members;
+    for (const Id id : live_picks(sel_)) {
+        const TrackEdit* t = nullptr;
+        const Region* r = find_region(snapshot(), id, &t);
+        const float to = absolute ? db : std::clamp(r->gain_db + db, kMinGainDb, kMaxGainDb);
+        if (to != r->gain_db) {
+            members.push_back(SetRegionGain{t->active_playlist, r->id, to, r->gain_line});
+        }
+    }
+    if (members.empty()) {
+        if (absolute) return true;
+        why = "the picked clips are already at the limit of clip gain";
+        return false;
+    }
+    return submit_compound(std::move(members), "Clip Gain", "changed", why);
+}
+
 bool EditController::set_clip_gain(float db, std::string& why) {
     if (sel_.region == kNoId && sel_.has_range()) return range_clip_gain(db, true, why);
     const TrackEdit* t = nullptr;
@@ -40,12 +60,14 @@ bool EditController::set_clip_gain(float db, std::string& why) {
               std::to_string(static_cast<int>(kMaxGainDb)) + " dB";
         return false;
     }
+    if (many_picked()) return picks_clip_gain(db, true, why);
     if (r->gain_db == db) return true;
     return submit(SetRegionGain{t->active_playlist, r->id, db, r->gain_line}, why);
 }
 
 bool EditController::nudge_clip_gain(float delta_db, std::string& why) {
     if (sel_.region == kNoId && sel_.has_range()) return range_clip_gain(delta_db, false, why);
+    if (many_picked()) return picks_clip_gain(delta_db, false, why);
     if (selected_region(why) == nullptr) return false;
     const Region* r = find_region(snapshot(), sel_.region);
     const float to = std::clamp(r->gain_db + delta_db, kMinGainDb, kMaxGainDb);

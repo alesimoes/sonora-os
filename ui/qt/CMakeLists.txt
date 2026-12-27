@@ -97,7 +97,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_session_import.cpp
   src/edit_fades.cpp
   src/edit_automation_dip.h src/edit_automation_dip.cpp src/range_targets.h src/range_targets.cpp
-  src/edit_range_edits.cpp src/edit_range_transfer.cpp src/edit_region_drag.cpp
+  src/edit_range_edits.cpp src/edit_shift_extend.cpp src/edit_range_transfer.cpp src/edit_region_drag.cpp
   src/tool_modes.h src/edit_tool_modes.cpp
   src/edit_selection.h src/edit_drag.h src/edit_picks.cpp src/edit_picks_transfer.cpp src/edit_picks_edits.cpp
   src/edit_fade_dialog.cpp
@@ -338,7 +338,7 @@ target_link_libraries(sonora_ui_loophost PUBLIC sonora_ui_loops sonora_ui_sessio
 # The QML files are listed as sources so that the micro-build gate maps a QML
 # change to this library and to the tests that load it, not to the whole UI.
 set(SONORA_UI_QML_FILES
-  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/AutomationLaneScaleMenu.qml qml/HeaderCell.qml qml/HeaderInserts.qml qml/PitchMarker.qml qml/PitchContextMenu.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
+  qml/Main.qml qml/EditMenu.qml qml/MenuList.qml qml/MenuRow.qml qml/SetupMenu.qml qml/TrackMenu.qml qml/MenuPopup.qml qml/FileMenu.qml qml/PlaylistMenu.qml qml/SButton.qml qml/KindBadge.qml qml/TrackHeader.qml qml/TrackHeightEdge.qml qml/HeaderFader.qml qml/HeaderPan.qml qml/TrackHeightMenu.qml qml/AutomationLaneScaleMenu.qml qml/HeaderCell.qml qml/HeaderInserts.qml qml/PitchMarker.qml qml/ClipContextMenu.qml qml/CompactToolbar.qml qml/ToolbarCounter.qml qml/ToolIconButton.qml qml/ToolbarDropdown.qml qml/ToolbarOverflow.qml qml/DropoutBadge.qml qml/Tip.qml qml/GroupIconButton.qml qml/WindowEdges.qml
   qml/TransportWindow.qml qml/EditWindow.qml qml/EditRulers.qml qml/SampleEditBar.qml qml/RollDragArea.qml
   qml/MixWindow.qml qml/MixToolbar.qml qml/MixOrder.qml qml/MixViewBar.qml qml/StripsWheel.qml qml/MixVcaStrips.qml qml/InsertDragLayer.qml qml/InsertSlotMenu.qml qml/StripScrollBar.qml qml/EditHScrollBar.qml qml/MiddleDragPan.qml qml/ScrollFrame.qml qml/DialogColumn.qml qml/OverlayWatch.qml qml/WheelShield.qml qml/ChannelStrip.qml qml/StripSections.qml qml/StripMeterSection.qml qml/FaderScale.qml qml/FaderCap.qml qml/FaderCaption.qml qml/StripPan.qml qml/StripTagRow.qml qml/StripGainReadout.qml qml/StripNamePlate.qml qml/SectionHeader.qml qml/InsertSlot.qml qml/PluginBrowser.qml
   qml/InsertPanel.qml qml/FaceplateView.qml qml/FaceplateDehum.qml qml/FaceBridge.qml qml/FaceHelp.js qml/FacePanel.qml qml/FaceKnob.qml qml/FaceToggle.qml qml/FaceButtons.qml qml/FaceSelector.qml qml/FaceVu.qml qml/FaceTwinBars.qml qml/FaceReadout.qml qml/FaceBassMonoCurve.qml qml/FaceplateStereoLock.qml qml/FaceStereoLockStrip.qml qml/FaceStereoLockMarker.qml qml/FaceStereoLockSwitch.qml qml/FaceplateLume.qml qml/FaceplateTalon.qml qml/FaceplateAurea.qml qml/FaceplateTape.qml qml/FaceplateEcho.qml qml/FaceplateRack.qml qml/FaceTyper.qml qml/FaceMeterSelect.qml qml/TrimPanel.qml qml/FinisherTipsPanel.qml qml/BandPanel.qml qml/BandStrip.qml qml/BandHandle.qml qml/BandColumn.qml qml/BandGrBar.qml qml/InsertParamSection.qml qml/InsertParamCell.qml qml/ChoiceDropDown.qml qml/ChoiceSegments.qml qml/Knob.qml qml/PitchDial.qml qml/Fader.qml qml/MeterBar.qml qml/LevelMeter.qml qml/PluginLevelMeters.qml qml/CurveView.qml qml/FrequencyResponseView.qml qml/GraphNode.qml qml/TransferCurveView.qml qml/HarmonicsView.qml qml/ShapeView.qml qml/DecayView.qml qml/InsertShapeGraphs.qml qml/GraphFrame.qml qml/InsertTelemetry.qml qml/GainReductionMeter.qml qml/GainReductionHistory.qml qml/SpectrumAnalyzer.qml qml/ValueField.qml qml/RefusalPage.qml qml/EngineWaitPage.qml qml/SoloButton.qml qml/RecordArmButton.qml qml/UndoHistoryWindow.qml
@@ -775,6 +775,14 @@ add_test(NAME ui_multi_clip_select COMMAND test_ui_multi_clip_select)
 add_executable(test_ui_multi_clip_edits tests/test_multi_clip_edits.cpp)
 target_link_libraries(test_ui_multi_clip_edits PRIVATE sonora_ui_session)
 add_test(NAME ui_multi_clip_edits COMMAND test_ui_multi_clip_edits)
+# Ctrl-picked tracks and several picked clips: every edit reaches all of them.
+add_executable(test_ui_picked_track_edits tests/test_picked_track_edits.cpp)
+target_link_libraries(test_ui_picked_track_edits PRIVATE sonora_ui_session)
+add_test(NAME ui_picked_track_edits COMMAND test_ui_picked_track_edits)
+# Shift-click extends, a drag past the edge scrolls, the Zoomer zooms.
+add_executable(test_ui_timeline_reach tests/test_timeline_reach.cpp)
+target_link_libraries(test_ui_timeline_reach PRIVATE sonora_ui_session)
+add_test(NAME ui_timeline_reach COMMAND test_ui_timeline_reach)
 add_executable(test_ui_multi_clip_move tests/test_multi_clip_move.cpp)
 target_link_libraries(test_ui_multi_clip_move PRIVATE sonora_ui_session)
 add_test(NAME ui_multi_clip_move COMMAND test_ui_multi_clip_move)

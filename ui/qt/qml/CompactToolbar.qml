@@ -34,7 +34,7 @@ Rectangle {
     // condition chip and the notification bell).
     property real trailingReserve: 0
 
-    // Below this width Zoomer and Scrubber move to the overflow menu, and
+    // Below this width the Zoomer moves to the overflow menu, and
     // Take is dropped from the bar (it is on the Transport window).
     readonly property bool compact: width < 1400
     // [word, command, short mark] per sub-mode (ADR-0376); the first has no mark.
@@ -307,7 +307,7 @@ Rectangle {
             Repeater {
                 model: [["Zoomer", "tool-zoomer", "tool.zoom", true], ["Trim", "tool-trim", "tool.trim", false],
                         ["Select", "tool-selector", "tool.select", false], ["Grab", "tool-grabber", "tool.grab", false],
-                        ["Scrubber", "tool-scrubber", "tool.scrub", true], ["Pencil", "tool-pencil", "tool.pencil", false],
+                        ["Pencil", "tool-pencil", "tool.pencil", false],
                         ["Smart", "tool-smart", "tool.smart", false]]
                 ToolIconButton {
                     required property var modelData

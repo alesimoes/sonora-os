@@ -133,6 +133,17 @@ Item {
                     }
                 }
             }
+            // Until edits follow the group (planning/plans/ui.groups.edit_link.md).
+            Text {
+                objectName: "newGroupEditNote"
+                width: parent.width
+                visible: dialog.kind !== "mix"
+                wrapMode: Text.WordWrap
+                text: "Edits on the timeline do not follow a group yet. With Selection linked, "
+                      + "a click on a member's name selects every member; then drag the range."
+                color: Theme.caution
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+            }
             Row {
                 spacing: 2
                 Text {

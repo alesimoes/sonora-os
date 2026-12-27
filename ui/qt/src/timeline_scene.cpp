@@ -8,6 +8,7 @@
 #include <cstdlib>
 
 #include "missing_hatch.h"
+#include "range_targets.h"
 #include "sample_scene.h"
 #include "sonora/model/comping.h"
 #include "theme.h"
@@ -433,7 +434,9 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
     Frames ra = sel.start, rb = sel.end;
     int rt = sel.track, rn = sel.tracks;
     // A crossfade drag shows the range it will make, as a range drag does.
-    if ((drag.kind == Drag::Kind::Range || drag.kind == Drag::Kind::Crossfade) && drag.moved) {
+    const bool dragged_out =
+        (drag.kind == Drag::Kind::Range || drag.kind == Drag::Kind::Crossfade) && drag.moved;
+    if (dragged_out) {
         ra = drag.start;
         rb = drag.end;
         rt = std::min(drag.track, drag.track_end);
@@ -444,10 +447,18 @@ void build_timeline_scene(const Snapshot& s, const ViewState& v, const Selection
                                                                      : sel.autolane >= 0;
     if (rb > ra && rt >= 0 && sel.region == kNoId && !on_lane) {
         const double x0 = std::max(0.0, v.x_of(ra)), x1 = std::min(v.width, v.x_of(rb));
-        // One band over all of them: the range is one selection, not one per
-        // track.
-        add(out.top, x0, v.y_of_track(rt), x1 - x0, v.y_of_track(rt + rn) - v.y_of_track(rt),
-            theme::kSelectionFill);
+        const auto band = [&](int first, int count) {
+            add(out.top, x0, v.y_of_track(first), x1 - x0,
+                v.y_of_track(first + count) - v.y_of_track(first), theme::kSelectionFill);
+        };
+        // One band over a run: the range is one selection, not one per track.
+        // Tracks picked apart get a band each, so what is lit is what is edited.
+        const std::vector<int> rows = range_targets(sel, static_cast<int>(tracks.size()));
+        if (!dragged_out && !sel.picked.empty() && rows.size() > 1) {
+            for (const int row : rows) band(row, 1);
+        } else {
+            band(rt, rn);
+        }
     }
     // Over every clip, the destination's included (ADR-0368, ADR-0375).
     into_top(out, [&](Scene& top) {
