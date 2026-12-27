@@ -142,7 +142,7 @@ endif()
 target_link_libraries(sonora_ui_edit PUBLIC sonora_ui_core sonora_ui_edit_tools sonora_session_files)
 
 sonora_ui_library(sonora_ui_inserts SOURCES
-  src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp
+  src/new_insert_params.h src/new_insert_params.cpp src/insert_controller.h src/insert_controller.cpp src/insert_controller_strips.cpp src/insert_controller_chain.cpp
   src/insert_chooser.cpp src/plugin_groups.h src/plugin_groups.cpp
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_chain_move.h src/insert_chain_move.cpp
@@ -1184,6 +1184,9 @@ set_tests_properties(ui_insert_param_text PROPERTIES ENVIRONMENT "QT_QPA_PLATFOR
 add_executable(test_ui_insert_tuner_seed tests/test_insert_tuner_seed.cpp)
 target_link_libraries(test_ui_insert_tuner_seed PRIVATE sonora_ui_qt Qt6::Test)
 add_test(NAME ui_insert_tuner_seed COMMAND test_ui_insert_tuner_seed)
+add_executable(test_ui_new_insert_params tests/test_new_insert_params.cpp)
+target_link_libraries(test_ui_new_insert_params PRIVATE sonora_ui_qt Qt6::Test)
+add_test(NAME ui_new_insert_params COMMAND test_ui_new_insert_params)
 
 # A plug-in's own editor from the insert panel (ADR-0088) on FakeEngine: open,
 # raise, a failure's held banner with the generic controls offered, a host
