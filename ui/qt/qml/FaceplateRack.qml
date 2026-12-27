@@ -32,8 +32,9 @@ FacePanel {
     // when the plug-in declares the meter the table names.
     readonly property bool readout: spec.readout !== undefined && spec.readout !== "" && face.hasMeter(spec.readout)
     // A window that draws the unit's own curve from its controls (AS Bass Mono):
-    // it reads parameters only, so there is no meter to wait for.
-    readonly property bool curved: spec.curve === "bass_mono"
+    // it reads parameters only, so there is no meter to wait for; or the cuts it
+    // publishes (AS Resonance): flat until the first frame.
+    readonly property bool curved: spec.curve === "bass_mono" || spec.curve === "resonance"
     // Two bars (COMP and CEIL) for a unit with two gain-reduction meters,
     // when it publishes both: the master finisher (ADR-0356).
     readonly property bool twin: spec.twinGr === true && face.declares("gain_reduction") &&
@@ -300,12 +301,23 @@ FacePanel {
 
     FaceBassMonoCurve {
         objectName: "faceBassMonoWindow"
-        visible: rack.curved
+        visible: rack.spec.curve === "bass_mono"
         x: rack.width - rack.earWidth - 16 - width
         y: (rack.height - height) / 2
         face: rack.face
         bypassed: rack.bypassed
         ink: rack.ink
+    }
+
+    Loader {
+        active: rack.spec.curve === "resonance"
+        x: rack.width - rack.earWidth - 16 - 260
+        y: (rack.height - 200) / 2
+        sourceComponent: FaceResonanceCurve {
+            objectName: "faceResonanceWindow"
+            face: rack.face
+            bypassed: rack.bypassed
+        }
     }
 
     FaceReadout {

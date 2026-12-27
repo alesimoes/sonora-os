@@ -61,6 +61,10 @@ const words = {
     balance: "Tilts the tone between dark (low end) and bright (top end).",
     ceiling: "The highest level the output may reach. Keep it a little under 0 dB so nothing clips.",
     guard: "Turns the output ceiling on, so the level never passes it.",
+    // --- resonance suppressor ---
+    sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
+    detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
+    max_cut: "The most any frequency is ever lowered, in dB.",
     // --- tuner ---
     amount: "How much of the pitch is pulled to the note: 0 leaves it as sung, 100 snaps it fully.",
     key: "The key of the song; only notes of its scale are used as targets.",
