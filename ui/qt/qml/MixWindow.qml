@@ -65,6 +65,9 @@ Rectangle {
     signal vocalGlueRequested(int track)
     signal guitarRebuildRequested(int strip)
     signal guitarLayerRequested(int strip)
+    // "Note Map..." of AS Root (ADR-0413): its panel and its slot's menu.
+    property var rootMap: null
+    signal rootMapRequested(int track, int slot)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -555,6 +558,8 @@ Rectangle {
         visible: mix.inserts !== null && mix.inserts.panelOpen
         shell: mix.shell
         inserts: mix.inserts
+        rootMap: mix.rootMap
+        onRootMapRequested: (track, slot) => mix.rootMapRequested(track, slot)
     }
     // The inputs an audio track records from, under a strip's input button.
     Loader {

@@ -8,3 +8,4 @@ ui/root_notes -> common/model
 ui/root_notes -> common/pitch
 ui/qt -> ui/root_notes
 ui/qt -> common/pitch
+ui/root_notes -> common/audiofile

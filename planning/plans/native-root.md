@@ -15,7 +15,7 @@ ADR: ADR-0413 (holds the design). Difficulty L, risk med: one plugin, one window
    | map and lane, Qt-free | `ui/root_notes` |
    | take reader, window | `ui/qt` |
 4. Needs a build: compile; `dsp_root`, `native_root`, `pitch_root_line`,
-   `ui_root_notes`, `ui_root_take`, `ui_root_window`, `ui_faceplates`; confirm
+   `ui_root_notes_*`, `ui_root_window`, `ui_faceplates`; confirm
    or correct the bars; golden files; CPU, then drop `EXPERIMENTAL`.
 5. Main quality work: coverage and stability of the detector on the owner's DIs
    (the prototype had a note in about half the frames).

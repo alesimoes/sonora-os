@@ -66,6 +66,10 @@ interpolated; a gap is 0. A lane holds 65536 points, about 16000 notes. The
 lane is the only copy of the map: opening the window reads it back. Muted
 notes are not in it, so they do not come back.
 
+The plug-in's own panel carries a row over its controls, for this plug-in only:
+"Note Map..." and whether there is a map. Without one nothing is raised, so that
+is the first thing the window says.
+
 Limits, said in the window: buses and the Master carry no plugin lane, so the
 insert must be on a track; the LV2 bundle only (a VST3 value is normalised and
 its key is a number); the track's automation must not be Off or Write.
@@ -121,6 +125,11 @@ A note starts where the level rises, if it does near the change of path.
 Latency 0 in every setting. Listen plays the added signal alone and never in a
 bounce (ADR-0389 section 6).
 
+The insert goes after any high-pass: before it, the cut takes the boost away.
+Where the cut is above the note (the owner's riff tracks: 36 dB an octave and
+more at 88 Hz, on a C2 of 65 Hz) little of the fundamental is left to raise, and
+Tone is the source to use. The help says both.
+
 ## 5. Note changes, and the defaults
 
 There is one band. Its pitch glides to the next note (one pole, 12/25 of
@@ -147,8 +156,8 @@ a map, `note` set by hand is a fixed bell.
 `dsp_root`, `native_root`: boost at the note and not at others, the note
 change's residue, each side by itself, the mono sum, level of the tone, limit,
 duck, tail, no heap call. `pitch_root_line`: roots and coverage on plucked
-lines, power chords, palm mutes and drop tunings. `ui_root_notes`: the map, the
-lane and back. `ui_root_window`: the window, and that no two texts overlap.
+lines, power chords, palm mutes and drop tunings. `ui_root_notes_map`, `_lane`,
+`_take`: the map, the lane and back, the take and its thread. `ui_root_window`: the window, and that no two texts overlap.
 
 ## 8. Open
 
