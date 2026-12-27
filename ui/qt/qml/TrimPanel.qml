@@ -30,6 +30,8 @@ Column {
     function appliedAt(i) { const v = trim.applied; return v !== undefined && i < v.length ? v[i] : 0 }
     function excessAt(i) { const v = trim.excess; return v !== undefined && i < v.length ? v[i] : 0 }
     function sustainedAt(i) { const v = trim.sustained; return v !== undefined && i < v.length && v[i] === true }
+    readonly property var role: trim.role ?? ({})
+    readonly property bool levelMatched: trim.levelMatched === true
     readonly property bool fileLoaded: (trim.file.path ?? "").length > 0
     readonly property bool fileInUse: trim.file.selected !== false
     readonly property string fileError: trim.file.error ?? ""
@@ -54,8 +56,77 @@ Column {
     }
     function meterText(m) { return m !== undefined && m.valid === true ? m.value.toFixed(1) + " dB" : "--" }
 
+    readonly property bool before: inserts.panelSlotInfo.bypass === true
+    function listen(toBefore) {
+        if (before !== toBefore) inserts.toggleBypass(inserts.panelTrack, inserts.panelSlot)
+    }
+
     objectName: "trimPanel"
     spacing: Theme.space2
+
+    // Before and after: the insert's own bypass, which is in time with the
+    // plug-in, under the two words an operator looks for.
+    Row {
+        spacing: Theme.space2
+        SButton {
+            objectName: "trimBefore"
+            width: 84
+            text: "BEFORE"
+            active: panel.before
+            onClicked: panel.listen(true)
+            Accessible.role: Accessible.Button
+            Accessible.name: "Hear the track before the plug-in"
+        }
+        SButton {
+            objectName: "trimAfter"
+            width: 84
+            text: "AFTER"
+            active: !panel.before
+            onClicked: panel.listen(false)
+            Accessible.role: Accessible.Button
+            Accessible.name: "Hear the track after the plug-in"
+        }
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: panel.before ? "Hearing the track without it" : "Level match on: both at the same loudness"
+            visible: panel.before || panel.levelMatched
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
+    }
+
+    // What the track is: it picks the band that is matched.
+    Row {
+        objectName: "trimRoleRow"
+        visible: panel.role.visible === true
+        spacing: Theme.space2
+        Text {
+            anchors.verticalCenter: parent.verticalCenter
+            text: "ROLE"
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; bold: true }
+        }
+        ComboBox {
+            objectName: "trimRole"
+            implicitHeight: 30
+            model: panel.role.labels ?? []
+            currentIndex: panel.role.step ?? 0
+            onActivated: (i) => {
+                panel.inserts.paramStep(panel.role.key, i)
+                // A choice by hand drops the binding: follow the plug-in again.
+                currentIndex = Qt.binding(() => panel.role.step ?? 0)
+            }
+            Accessible.name: "What the track is"
+        }
+        Button {
+            objectName: "trimRoleSuggested"
+            implicitHeight: 30
+            visible: (panel.role.suggested ?? -1) > 0
+            text: "Use " + (panel.role.suggestedName ?? "") + " (from the track name)"
+            onClicked: panel.inserts.paramStep(panel.role.key, panel.role.suggested)
+            Accessible.name: text
+        }
+    }
 
     // The reference file leads the panel: it was the last row, under the
     // well and every section, where it was not found. One box says how to
@@ -140,6 +211,17 @@ Column {
                 text: "Not loaded: " + panel.fileError
                 color: Theme.alarm
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                Accessible.role: Accessible.AlertMessage
+                Accessible.name: text
+            }
+            Text {
+                objectName: "trimFileCover"
+                visible: panel.fileLoaded && panel.fileInUse && text.length > 0
+                width: parent.width
+                wrapMode: Text.Wrap
+                text: panel.trim.coverText ?? ""
+                color: Theme.alarm
+                font { family: Theme.fontFamily; pixelSize: Theme.textSmall; bold: true }
                 Accessible.role: Accessible.AlertMessage
                 Accessible.name: text
             }

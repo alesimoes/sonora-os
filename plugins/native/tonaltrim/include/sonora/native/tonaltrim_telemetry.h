@@ -20,7 +20,7 @@
 namespace sonora::native::tonaltrim_ui {
 
 // Meter slots (UiHints::meters order: ADR-0345 / plan section 14).
-enum : std::uint32_t { kMeterIn = 0, kMeterOut, kMeterSat, kMeterTrimRms, kMeterAbComp, kMeterCount };
+enum : std::uint32_t { kMeterIn = 0, kMeterOut, kMeterSat, kMeterTrimRms, kMeterAbComp, kMeterRefLow, kMeterRefHigh, kMeterCount };
 // Curve slots.
 enum : std::uint32_t { kCurveApplied = 0, kCurveExcess, kCurveCount };
 

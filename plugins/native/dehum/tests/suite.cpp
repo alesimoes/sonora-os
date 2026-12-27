@@ -10,12 +10,20 @@
 namespace sonora::native::suites {
 
 measure::Config dehum_golden_config() {
-    return {{"mains", 2.0f}, {"depth", 40.0f}, {"adapt", 1.0f}};
+    // Track by name: the default is Notch since the audit of 2026-12-27, and the
+    // golden files are Track's.
+    return {{"mains", 2.0f}, {"depth", 40.0f}, {"adapt", 1.0f}, {"mode", 0.0f}};
 }
 
 int dehum(const measure::Args& args) {
     using namespace dehum_tests;
-    Suite s("dehum", [] { return make_dehum(); }, args);
+    // Every case measures Track unless it says {"mode", 1}: Notch is the
+    // plugin's default, checked by new_insert() on an untouched instance.
+    Suite s("dehum", [] {
+        auto p = make_dehum();
+        measure::set(*p, "mode", 0.0f);
+        return p;
+    }, args);
     removal(s);
     preservation(s);
     control(s);

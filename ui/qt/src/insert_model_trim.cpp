@@ -47,6 +47,7 @@ void InsertModel::refreshTrim(bool push) {
         in.value_of = of;
         in.frame = frame;
         in.history = &trim_history_;
+        in.track_name = ctl_.strip_name(panel_track_);
         if (trim_files_) {
             in.file = trim_files_->slot(panel_insert_, p->layout.trim.target_slot);
             in.file_busy = trim_files_->busy(panel_insert_);

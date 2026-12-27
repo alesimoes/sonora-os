@@ -60,5 +60,9 @@ std::string trim_warning_text(std::size_t sustained, std::size_t bars, bool can_
 std::string trim_rms_text(double db);
 // "A/B -1.2 dB" while the level match is working, else empty.
 std::string trim_ab_text(double db);
+// What to say of a reference that does not cover the band the plug-in matches
+// (its ref_low and ref_high): empty when it does (both 0); both the same, it
+// shares too little of the band to match anything.
+std::string trim_cover_text(double low_hz, double high_hz);
 
 }  // namespace sonora::ui

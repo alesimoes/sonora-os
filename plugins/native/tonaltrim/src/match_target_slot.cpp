@@ -2,6 +2,7 @@
 #include "sonora/tonaltrim/match_target_slot.h"
 
 #include <fstream>
+#include <utility>
 
 #include "sonora/tonaltrim/match_target.h"
 
@@ -37,32 +38,49 @@ bool read_text(const std::string& path, std::string& text, std::string& error) {
 
 }  // namespace
 
-void MatchTargetSlot::set_grid(const std::vector<double>& grid_hz) {
+void MatchTargetSlot::set_grid(const std::vector<double>& grid_hz, const MatchGridSpec& spec) {
     std::lock_guard<std::mutex> lock(mutex_);
+    const bool same = grid_hz == grid_hz_;
     grid_hz_ = grid_hz;
+    spec_ = spec;
+    if (same || points_.hz.empty()) return;
+    // Points one grid took are taken by any: only their shape was checked.
+    MatchTarget t;
+    std::string error;
+    if (resample(points_, t, error)) publish(&t);
+}
+
+bool MatchTargetSlot::resample(const MatchPoints& points, MatchTarget& out, std::string& error) const {
+    if (grid_hz_.empty() || grid_hz_.size() > kMatchMaxGridPoints) {
+        error = "the match grid is not set";
+        return false;
+    }
+    if (!match_target_from_points(points.hz, points.db, points.weight, grid_hz_, out, error)) return false;
+    smooth_match_target(spec_, grid_hz_, out);
+    return true;
 }
 
 bool MatchTargetSlot::load(const std::string& path, std::string& error) {
     std::lock_guard<std::mutex> lock(mutex_);
     if (path.empty()) {
-        publish(nullptr, nullptr, false);
+        publish(nullptr);
         path_.clear();
+        points_ = {};
         return true;
-    }
-    if (grid_hz_.empty() || grid_hz_.size() > kMatchMaxGridPoints) {
-        error = "the match grid is not set";
-        return false;
     }
     std::string text;
     if (!read_text(path, text, error)) return false;
+    MatchPoints points;
     MatchTarget t;
     std::string why;
     std::string other;
-    if (!parse_match_target_json(text, grid_hz_, t, why) && !parse_match_reference_json(text, grid_hz_, t, other)) {
+    if (!(read_match_target_json(text, points, why) && resample(points, t, why)) &&
+        !(read_match_reference_json(text, points, other) && resample(points, t, other))) {
         error = "not a usable target shape: " + why;
         return false;
     }
-    publish(t.db.data(), t.weight.data(), true);
+    publish(&t);
+    points_ = std::move(points);
     path_ = path;
     return true;
 }
@@ -70,13 +88,11 @@ bool MatchTargetSlot::load(const std::string& path, std::string& error) {
 bool MatchTargetSlot::load_points(const std::string& path, const std::vector<double>& hz,
                                   const std::vector<double>& db, std::string& error) {
     std::lock_guard<std::mutex> lock(mutex_);
-    if (grid_hz_.empty() || grid_hz_.size() > kMatchMaxGridPoints) {
-        error = "the match grid is not set";
-        return false;
-    }
+    MatchPoints points{hz, db, {}};
     MatchTarget t;
-    if (!match_target_from_points(hz, db, {}, grid_hz_, t, error)) return false;
-    publish(t.db.data(), t.weight.data(), true);
+    if (!resample(points, t, error)) return false;
+    publish(&t);
+    points_ = std::move(points);
     path_ = path;
     return true;
 }
@@ -88,21 +104,26 @@ std::string MatchTargetSlot::path() const {
 
 // Writer: the counter is odd while the values change, so a reader that sees
 // an odd or a moved counter discards what it copied.
-void MatchTargetSlot::publish(const double* db, const double* weight, bool present) noexcept {
+void MatchTargetSlot::publish(const MatchTarget* target) noexcept {
     const std::uint32_t s = seq_.load(std::memory_order_relaxed);
     seq_.store(s + 1, std::memory_order_relaxed);
     std::atomic_thread_fence(std::memory_order_release);
-    if (present) {
-        for (std::size_t i = 0; i < grid_hz_.size(); ++i) {
-            db_[i].store(db[i], std::memory_order_relaxed);
-            weight_[i].store(weight[i], std::memory_order_relaxed);
+    if (target != nullptr) {
+        for (std::size_t i = 0; i < target->db.size(); ++i) {
+            db_[i].store(target->db[i], std::memory_order_relaxed);
+            weight_[i].store(target->weight[i], std::memory_order_relaxed);
         }
+        cover_first_.store(target->cover_first, std::memory_order_relaxed);
+        cover_last_.store(target->cover_last, std::memory_order_relaxed);
+        cover_low_hz_.store(target->cover_low_hz, std::memory_order_relaxed);
+        cover_high_hz_.store(target->cover_high_hz, std::memory_order_relaxed);
     }
-    present_.store(present, std::memory_order_relaxed);
+    present_.store(target != nullptr, std::memory_order_relaxed);
     seq_.store(s + 2, std::memory_order_release);
 }
 
-bool MatchTargetSlot::read(double* db, double* weight, std::uint32_t count, bool& present) const noexcept SONORA_RT {
+bool MatchTargetSlot::read(double* db, double* weight, std::uint32_t count, bool& present,
+                           MatchTargetCover* cover) const noexcept SONORA_RT {
     const std::uint32_t s1 = seq_.load(std::memory_order_acquire);
     if ((s1 & 1u) != 0u || count > kMatchMaxGridPoints) return false;
     const bool p = present_.load(std::memory_order_relaxed);
@@ -112,9 +133,15 @@ bool MatchTargetSlot::read(double* db, double* weight, std::uint32_t count, bool
             weight[i] = weight_[i].load(std::memory_order_relaxed);
         }
     }
+    MatchTargetCover c;
+    if (p) {
+        c = {cover_first_.load(std::memory_order_relaxed), cover_last_.load(std::memory_order_relaxed),
+             cover_low_hz_.load(std::memory_order_relaxed), cover_high_hz_.load(std::memory_order_relaxed)};
+    }
     std::atomic_thread_fence(std::memory_order_acquire);
     if (seq_.load(std::memory_order_relaxed) != s1) return false;
     present = p;
+    if (cover != nullptr) *cover = c;
     return true;
 }
 

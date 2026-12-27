@@ -31,6 +31,33 @@ double interpolate(const std::vector<double>& hz, const std::vector<double>& v, 
     return v[j] + t * (v[j + 1] - v[j]);
 }
 
+// Which of the grid the file covers, and no weight beyond it.
+void apply_coverage(double file_low, double file_high, const std::vector<double>& grid, MatchTarget& t) {
+    const auto n = static_cast<std::uint32_t>(grid.size());
+    t.cover_first = 0;
+    t.cover_last = n - 1;
+    t.cover_low_hz = t.cover_high_hz = 0.0;
+    const double slack = std::pow(2.0, kMatchCoverSlackOctaves);
+    const bool short_low = file_low > grid.front() * slack, short_high = file_high * slack < grid.back();
+    if (!short_low && !short_high) return;
+    const double low = std::max(file_low, grid.front()), high = std::min(file_high, grid.back());
+    if (!(high > low) || std::log2(high / low) < kMatchMinCoverOctaves) {
+        std::fill(t.weight.begin(), t.weight.end(), 0.0);
+        t.cover_low_hz = t.cover_high_hz = std::clamp(low, grid.front(), grid.back());
+        return;
+    }
+    t.cover_low_hz = low;
+    t.cover_high_hz = high;
+    if (short_low) t.cover_first = static_cast<std::uint32_t>(std::lower_bound(grid.begin(), grid.end(), low) - grid.begin());
+    if (short_high) t.cover_last = static_cast<std::uint32_t>(std::upper_bound(grid.begin(), grid.end(), high) - grid.begin()) - 1;
+    for (std::uint32_t i = 0; i < n; ++i) {
+        double in = 1.0;
+        if (short_low) in = std::min(in, std::log2(grid[i] / low) / kMatchCoverFadeOctaves);
+        if (short_high) in = std::min(in, std::log2(high / grid[i]) / kMatchCoverFadeOctaves);
+        t.weight[i] *= std::clamp(in, 0.0, 1.0);
+    }
+}
+
 }  // namespace
 
 bool match_target_from_points(const std::vector<double>& hz, const std::vector<double>& db,
@@ -54,16 +81,35 @@ bool match_target_from_points(const std::vector<double>& hz, const std::vector<d
     }
     out.db.assign(grid_hz.size(), 0.0);
     out.weight.assign(grid_hz.size(), 1.0);
+    if (grid_hz.empty()) return true;
     std::size_t jd = 0, jw = 0;
     for (std::size_t i = 0; i < grid_hz.size(); ++i) {
         out.db[i] = interpolate(hz, db, jd, grid_hz[i]);
         if (!weight.empty()) out.weight[i] = std::clamp(interpolate(hz, weight, jw, grid_hz[i]), 0.0, 1.0);
     }
+    apply_coverage(hz.front(), hz.back(), grid_hz, out);
     return true;
 }
 
-bool parse_match_reference_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
-                                std::string& error) {
+void smooth_match_target(const MatchGridSpec& spec, const std::vector<double>& grid_hz, MatchTarget& t) {
+    const auto n = static_cast<std::int64_t>(grid_hz.size());
+    const std::vector<double> db = t.db;
+    for (std::int64_t i = 0; i < n; ++i) {
+        const auto u = static_cast<std::size_t>(i);
+        const double oct = grid_hz[u] < spec.smooth_corner_hz ? spec.smooth_low_octaves : spec.smooth_octaves;
+        if (oct <= kMatchSmoothOctaves) continue;
+        const auto half = static_cast<std::int64_t>(std::llround(0.5 * oct * spec.points_per_octave));
+        const std::int64_t lo = std::max<std::int64_t>(i - half, t.cover_first);
+        const std::int64_t hi = std::min<std::int64_t>(i + half, t.cover_last);
+        if (hi < lo) continue;
+        double sum = 0.0;
+        for (std::int64_t j = lo; j <= hi; ++j) sum += std::pow(10.0, db[static_cast<std::size_t>(j)] / 10.0);
+        const double mean = 10.0 * std::log10(sum / static_cast<double>(hi - lo + 1));
+        if (std::isfinite(mean)) t.db[u] = mean;
+    }
+}
+
+bool read_match_reference_json(std::string_view text, MatchPoints& out, std::string& error) {
     json::Value root;
     json::Error e;
     if (!json::parse(text, root, e)) {
@@ -77,7 +123,7 @@ bool parse_match_reference_json(std::string_view text, const std::vector<double>
         error = "reference spectrum: expected bands_hz and reference_db of the same length";
         return false;
     }
-    std::vector<double> hz, db;
+    out = {};
     for (std::size_t i = 0; i < bands->items().size(); ++i) {
         double f = 0.0, d = 0.0;
         const json::Value& band = bands->items()[i];
@@ -85,14 +131,20 @@ bool parse_match_reference_json(std::string_view text, const std::vector<double>
         // A silent band is null in the report: it is no point of the shape.
         if (!band.is_number() || !band.to_double(f) || !level.is_number() || !level.to_double(d)) continue;
         if (!std::isfinite(f) || !std::isfinite(d)) continue;
-        hz.push_back(f);
-        db.push_back(d);
+        out.hz.push_back(f);
+        out.db.push_back(d);
     }
-    return match_target_from_points(hz, db, {}, grid_hz, out, error);
+    return true;
 }
 
-bool parse_match_target_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
-                             std::string& error) {
+bool parse_match_reference_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
+                                std::string& error) {
+    MatchPoints p;
+    return read_match_reference_json(text, p, error) &&
+           match_target_from_points(p.hz, p.db, {}, grid_hz, out, error);
+}
+
+bool read_match_target_json(std::string_view text, MatchPoints& out, std::string& error) {
     json::Value root;
     json::Error e;
     if (!json::parse(text, root, e)) {
@@ -109,13 +161,20 @@ bool parse_match_target_json(std::string_view text, const std::vector<double>& g
             return false;
         }
     }
-    std::vector<double> hz, db, weight;
-    if (!read_array(root.find("bands_hz"), hz) || !read_array(root.find("db"), db) ||
-        (root.find("weight") != nullptr && !read_array(root.find("weight"), weight))) {
+    out = {};
+    if (!read_array(root.find("bands_hz"), out.hz) || !read_array(root.find("db"), out.db) ||
+        (root.find("weight") != nullptr && !read_array(root.find("weight"), out.weight))) {
         error = "target: bands_hz, db and weight must be arrays of numbers";
         return false;
     }
-    return match_target_from_points(hz, db, weight, grid_hz, out, error);
+    return true;
+}
+
+bool parse_match_target_json(std::string_view text, const std::vector<double>& grid_hz, MatchTarget& out,
+                             std::string& error) {
+    MatchPoints p;
+    return read_match_target_json(text, p, error) &&
+           match_target_from_points(p.hz, p.db, p.weight, grid_hz, out, error);
 }
 
 }  // namespace sonora::tonaltrim

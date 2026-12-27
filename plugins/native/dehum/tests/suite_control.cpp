@@ -6,6 +6,7 @@
 // instance is prepared, as a restored state would be, does not).
 #include <cstdio>
 
+#include "sonora/native/state.h"
 #include "suite_common.h"
 
 namespace sonora::native::suites::dehum_tests {
@@ -81,11 +82,81 @@ void learn(Suite& s) {
     s.check_le("Learn already held when prepared: residual against no Learn", diff, s.bar("dehum.learn_restored_diff_db"), "dB");
 }
 
+// A hum of 5 s alone, Hold, then a guitar 12 dB over it: held or not, no
+// harmonic may come out louder than it went in (audit 2026-12-27: 2 to 8 dB).
+void hold_under_guitar(Suite& s) {
+    humtest::Spec sp;
+    sp.seconds = 12.0;
+    sp.guitar_dbfs = -18.0;
+    humtest::Signal sig = humtest::make(sp);
+    const auto at = static_cast<std::size_t>(5.0 * kFs);
+    for (std::size_t i = 0; i < at; ++i) sig.guitar[i] = 0.0;
+    const Chans x = to_chans(sig);
+    auto p = make_prepared(s, {{"mains", 2.0f}, {"depth", 40.0f}});
+    const Chans head = measure::render(*p, slice(x, 0, at));
+    measure::set(*p, "hold", 1.0f);
+    const Chans tail = measure::render(*p, slice(x, at, sig.size()));
+    std::vector<double> residual(sig.size(), 0.0);
+    for (std::size_t i = at; i < sig.size(); ++i) residual[i] = static_cast<double>(tail[0][i - at]) - sig.guitar[i];
+    const auto a = static_cast<std::size_t>(7.0 * kFs), b = static_cast<std::size_t>(11.0 * kFs);
+    const auto before = humtest::harmonic_levels(sig.hum, sig, a, b, 133);
+    const auto after = humtest::harmonic_levels(residual, sig, a, b, 133);
+    double raised = -300.0;
+    for (int k = 1; k <= 133; ++k) raised = std::max(raised, db(after[k] / std::max(before[k], 1e-30)));
+    s.check_le("Hold, then a guitar 12 dB over the hum: largest rise of a harmonic", raised, s.bar("dehum.hold_raise_db"), "dB");
+    // Held with nothing else playing, it removes as it did.
+    auto q = make_prepared(s, {{"mains", 2.0f}, {"depth", 40.0f}});
+    humtest::Spec alone = sp;
+    alone.guitar = false;
+    const humtest::Signal hum = humtest::make(alone);
+    const Chans xh = to_chans(hum);
+    measure::render(*q, slice(xh, 0, at));
+    measure::set(*q, "hold", 1.0f);
+    const Chans held = measure::render(*q, slice(xh, at, hum.size()));
+    double num = 0.0, den = 0.0;
+    for (std::size_t i = a; i < b; ++i) {
+        num += static_cast<double>(held[0][i - at]) * held[0][i - at];
+        den += hum.hum[i] * hum.hum[i];
+    }
+    const double kept = db(std::sqrt(den / std::max(num, 1e-300)));
+    s.check("Hold on the hum alone: reduction kept", kept, s.bar("dehum.hold_alone_db"), kept >= s.bar("dehum.hold_alone_db"), "dB");
+}
+
+// What a new insert does with nothing touched but Mains: Notch, on a hum under
+// a louder guitar, where Track removed nothing. An old state that does not
+// name the mode keeps Track.
+void new_insert(Suite& s) {
+    auto p = make_dehum();
+    s.check("new insert: Mode is Notch", p->param(dehum::kMode), 1.0, p->param(dehum::kMode) == 1.0f, "step");
+    measure::set(*p, "mains", 2.0f);
+    p->prepare(kFs, 128, 2);
+    humtest::Spec sp;
+    sp.guitar_dbfs = -18.0;
+    const humtest::Signal sig = humtest::make(sp);
+    const Chans y = measure::render(*p, to_chans(sig));
+    std::vector<double> residual(sig.size());
+    for (std::size_t i = 0; i < sig.size(); ++i) residual[i] = static_cast<double>(y[0][i]) - sig.guitar[i];
+    const auto a = static_cast<std::size_t>(7.0 * kFs), b = static_cast<std::size_t>(11.0 * kFs);
+    const auto before = humtest::harmonic_levels(sig.hum, sig, a, b, 32);
+    const auto after = humtest::harmonic_levels(residual, sig, a, b, 32);
+    std::vector<double> red;
+    for (int k = 1; k <= 32; ++k) red.push_back(db(before[k] / std::max(after[k], 1e-30)));
+    std::sort(red.begin(), red.end());
+    s.check("new insert, 60 Hz under a loud guitar: median reduction of harmonics 1 to 32", red[16],
+            s.bar("dehum.new_insert_median_db"), red[16] >= s.bar("dehum.new_insert_median_db"), "dB");
+    std::string err;
+    auto old = make_dehum();
+    const bool ok = load_state(*old, R"({"processor":"org.sonora.dehum","state_version":1,"params":{"mains":2}})", err);
+    s.check("a state without a mode keeps Track", old->param(dehum::kMode), 0.0, ok && old->param(dehum::kMode) == 0.0f, "step", err);
+}
+
 }  // namespace
 
 void control(Suite& s) {
     mains_change(s);
     learn(s);
+    hold_under_guitar(s);
+    new_insert(s);
 }
 
 }  // namespace sonora::native::suites::dehum_tests

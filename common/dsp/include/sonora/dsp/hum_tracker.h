@@ -70,8 +70,10 @@ public:
 
     // Template time constant, seconds (the `adapt` parameter).
     void set_adapt(double seconds) noexcept { adapt_ = seconds; }
-    // Freezes the template and its scatter; the loop still follows the phase.
-    void set_hold(bool hold) noexcept { hold_ = hold; }
+    // Freezes the template; the loop still follows the phase. While held, each
+    // harmonic is subtracted only as far as the signal still shows it in phase
+    // with the template (hold_step() in the source).
+    void set_hold(bool hold) noexcept SONORA_RT;
     // Template adaptation runs `factor` times faster until reset or cleared.
     void set_boost(double factor) noexcept { boost_ = factor < 1.0 ? 1.0 : factor; }
 
@@ -145,6 +147,13 @@ private:
     void analyse(const Cycle& cy, std::uint32_t c, std::uint32_t part) noexcept;
     void loop_step() noexcept;
     void template_step(std::uint32_t c) noexcept;
+    void begin_hold() noexcept SONORA_RT;
+    void hold_step(std::uint32_t c, double alpha) noexcept SONORA_RT;
+    // The cycle-to-cycle spread the loop weighs harmonic n with: the
+    // template's own, or while it is held what the signal shows now.
+    double spread(std::uint32_t c, std::uint32_t n) const noexcept {
+        return hold_ && seen_[c][n] >= 2 ? noise_[c][n] : scatter_[c][n];
+    }
     void finish_cycle() noexcept;
     void collect() noexcept;
     void scan_step() noexcept;
@@ -177,6 +186,10 @@ private:
     double scatter_[kHumMaxChannels][kHumMaxHarmonics + 1];
     std::uint32_t seen_[kHumMaxChannels][kHumMaxHarmonics + 1];
     double gain_[kHumMaxChannels][kHumMaxHarmonics + 1];
+    // Hold only: the spread of the signal about the held template, and the
+    // share of the template found in it (1: all of it, in phase).
+    double noise_[kHumMaxChannels][kHumMaxHarmonics + 1] = {};
+    double present_[kHumMaxChannels][kHumMaxHarmonics + 1] = {};
 
     double nominal_ = 60.0, f_int_ = 60.0;
     double adapt_ = 2.0, boost_ = 1.0;

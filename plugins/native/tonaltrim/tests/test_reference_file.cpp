@@ -91,6 +91,9 @@ int test_pink_and_white_measure_as_they_are(const std::string& pink_wav, const s
         std::string err;
         CHECK(read_tonaltrim_reference(pink ? pink_wav : white_wav, hz, db, err));
         CHECK(hz.size() == db.size() && hz.size() > 500 && hz.front() < 81.0 && hz.back() > 5900.0);
+        // The roles that reach further have something to match there.
+        CHECK(hz.front() < 21.0 && hz.back() > 19000.0);
+        for (std::size_t i = 1; i < hz.size(); ++i) CHECK(hz[i] > hz[i - 1]);
         // Per bin: pink falls 3 dB per octave, white is flat. 200 Hz to 3.2 kHz is four octaves.
         const double fall = at(hz, db, 200.0) - at(hz, db, 3200.0);
         std::printf("%s noise as a recording: 200 Hz over 3.2 kHz, per bin, %.2f dB\n", pink ? "pink" : "white", fall);
@@ -216,6 +219,17 @@ int test_both_modes_steer_to_the_recording(const fs::path& dir, const std::strin
     std::string err;
     CHECK(read_tonaltrim_reference(white_wav, hz, db, err));
     CHECK(hz.size() > tt::kMaxTargetPoints);
+    // On the band Match has without a role (80 Hz .. 6 kHz), which is also what
+    // the adaptive mode takes from the recording itself.
+    std::vector<double> mid_hz, mid_db;
+    for (std::size_t i = 0; i < hz.size(); ++i) {
+        if (hz[i] < 79.99 || hz[i] > 6000.1) continue;
+        mid_hz.push_back(hz[i]);
+        mid_db.push_back(db[i]);
+    }
+    CHECK(mid_hz.size() == 598);
+    hz = mid_hz;
+    db = mid_db;
     std::string json = "{\"bands_hz\":[";
     for (std::size_t i = 0; i < hz.size(); ++i) json += (i ? "," : "") + std::to_string(hz[i]);
     json += "],\"db\":[";

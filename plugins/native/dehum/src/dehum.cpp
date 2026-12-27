@@ -33,7 +33,10 @@ const ParamInfo kParams[kParamCount] = {
     {"width", "Width", Unit::Hertz, Taper::Log, 0.5f, 8.0f, 2.0f, 30.0f, true, false, false, "%.1f Hz", nullptr, 0},
     {"adapt", "Adapt", Unit::Seconds, Taper::Log, 0.3f, 10.0f, 2.0f, 30.0f, true, false, false, "%.1f s", nullptr, 0},
     {"taper", "Taper", Unit::Decibel, Taper::Linear, 0.0f, 12.0f, 0.0f, 30.0f, true, false, false, "%.1f dB/oct", nullptr, 0},
-    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kModes, 2},
+    // Notch for a new insert: Track lets a hum under louder playing through
+    // (audit 2026-12-27: 0 dB, against 22 to 31 dB for Notch). A state that
+    // does not say keeps Track, what it ran with.
+    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, true, "%.0f", kModes, 2, 0.0f},
     {"hold", "Hold", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", kOffOn, 2},
     {"learn", "Learn", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", kOffOn, 2},
     {"listen", "Listen", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},

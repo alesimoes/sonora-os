@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // What the chooser and the plug-in manager offer (plugin_offer.h): no LV2
-// example and no host-test plug-in, one entry for an LV2 + VST3 pair, and a
+// example, no host-test plug-in and no retired one, one entry for an LV2 + VST3 pair, and a
 // saved insert's id still resolved for every entry left out.
 #include <QCoreApplication>
 #include <cstdio>
@@ -53,6 +53,10 @@ api::PluginCatalog catalog() {
         entry(F::Lv2, "urn:sonora:test#crash", "Crash", "Delay"),
         entry(F::Lv2, "urn:sonora:native:eq", "AS EQ", "EQ"),
         entry(F::Vst3, "2046504473616C6371654E536", "AS EQ", "EQ"),
+        entry(F::Lv2, "urn:sonora:native:finisher", "AS Finisher", "Mastering"),
+        entry(F::Vst3, "2046504473616C6366534E53", "AS Finisher", "Mastering"),
+        entry(F::Lv2, "urn:sonora:native:finisher_track-mono", "AS Track Finisher (mono)", "Mastering"),
+        entry(F::Lv2, "urn:sonora:native:tonaltrim", "AS Tonal Trim", "EQ"),
     };
     return c;
 }
@@ -68,6 +72,21 @@ int rule() {
     CHECK(!is_example_plugin(c.plugins[2]));
     const std::vector<bool> w = withheld_plugins(c.plugins);
     CHECK(w[0] && w[1] && !w[2] && w[3]);
+    CHECK(w[4] && w[5] && w[6]);
+    // The name alone retires nothing: another maker's plug-in is offered.
+    api::PluginInfo other = c.plugins[5];
+    other.vendor = "Someone else";
+    CHECK(!is_retired_plugin(other));
+    CHECK(!is_retired_plugin(c.plugins[7]) && !w[7]);
+    // A package without AS Tonal Trim, or with one that does not run, still
+    // offers the finishers (one of the LV2 and VST3 pair).
+    api::PluginCatalog without = c;
+    without.plugins[7].usable = false;
+    std::vector<bool> kept = withheld_plugins(without.plugins);
+    CHECK(!kept[4] && kept[5] && !kept[6]);
+    without.plugins.pop_back();
+    kept = withheld_plugins(without.plugins);
+    CHECK(kept[0] && !kept[4] && kept[5] && !kept[6]);
     return 0;
 }
 
@@ -79,12 +98,15 @@ int chooser_offers_one_eq_and_resolves_the_rest() {
     InsertController inserts{doc};
     inserts.set_catalog(catalog());
 
-    CHECK(inserts.browse("", "", 0, true) == std::vector<int>{2});
+    CHECK(inserts.browse("", "", 0, true) == (std::vector<int>{2, 7}));
     CHECK(inserts.browse("", "amplifier", 0, true).empty());
     CHECK(inserts.categories(0, true).size() == 1);
     // A session saved with an example, or with the VST3 twin, still finds it.
     CHECK(inserts.find_plugin({model::PluginFormat::Lv2, kEgAmp, {}, {}}) != nullptr);
     CHECK(inserts.find_plugin({model::PluginFormat::Vst3, "2046504473616C6371654E536", {}, {}}) != nullptr);
+    // So does one saved with a finisher, in either format.
+    CHECK(inserts.find_plugin({model::PluginFormat::Lv2, "urn:sonora:native:finisher", {}, {}}) != nullptr);
+    CHECK(inserts.find_plugin({model::PluginFormat::Vst3, "2046504473616C6366534E53", {}, {}}) != nullptr);
     return 0;
 }
 
@@ -93,9 +115,13 @@ int manager_lists_the_same() {
     PluginFavourites favourites{store};
     PluginManagerModel manager{favourites, {}};
     manager.onCatalog(catalog());
-    CHECK(manager.all().size() == 1 && manager.all()[0].name == "AS EQ");
-    CHECK(manager.catalogSize() == 1);
+    CHECK(manager.all().size() == 2 && manager.all()[0].name == "AS EQ");
+    CHECK(manager.catalogSize() == 2);
     CHECK(manager.categories() == QStringList{QStringLiteral("EQ")});
+    api::PluginCatalog without = catalog();
+    without.plugins.pop_back();  // no AS Tonal Trim installed: the finishers are listed
+    manager.onCatalog(without);
+    CHECK(manager.all().size() == 3 && manager.categories().contains(QStringLiteral("Mastering")));
     return 0;
 }
 

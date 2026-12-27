@@ -432,7 +432,7 @@ int t3_state_starts_converged(const T1Run& t1) {
     CHECK(none.smooth_mean >= 2.0);
     // A measurement for another grid, or a mangled one, is refused whole.
     std::string wrong = t1.state;
-    wrong.replace(wrong.find("match-learned 2 598"), 19, "match-learned 2 597");
+    wrong.replace(wrong.find("match-learned 3 598"), 19, "match-learned 3 597");
     CHECK(!load_state(*cleared, wrong, err) && !err.empty());
     return 0;
 }

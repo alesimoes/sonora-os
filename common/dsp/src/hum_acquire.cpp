@@ -140,6 +140,7 @@ void HumTracker::accept() noexcept {
             seen_[c][n] = kHumAcqCycles;
         }
     }
+    if (hold_) begin_hold();
     f_int_ = std::clamp(nominal_ + acq_delta_, nominal_ - 1.0, nominal_ + 1.0);
     dphi_ = f_int_ / fs_;
     tracking_ = false;

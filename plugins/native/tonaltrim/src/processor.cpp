@@ -19,6 +19,7 @@
 #include "sonora/tonaltrim/level_match.h"
 #include "sonora/tonaltrim/match_engine.h"
 #include "sonora/tonaltrim/match_learned_slot.h"
+#include "sonora/tonaltrim/match_roles.h"
 #include "sonora/tonaltrim/match_target_slot.h"
 #include "sonora/tonaltrim/target.h"
 #include "sonora/tonaltrim/target_slot.h"
@@ -33,6 +34,10 @@ const char* const kStereoChoices[] = {"Linked", "Mid/Side"};
 const char* const kTargetChoices[] = {"Neutral", "Warm", "Open", "File"};
 enum TargetChoice : int { kNeutral = 0, kWarm, kOpen, kFile };
 const char* const kModeChoices[] = {"Adaptive", "Match"};
+// tonaltrim::MatchRole, in its order.
+const char* const kRoleChoices[] = {"None", "Guitar", "Bass", "Kick", "Snare", "Toms", "Overheads", "Vocal", "Keys", "Mix"};
+constexpr auto kRoleCount = static_cast<std::uint32_t>(tonaltrim::MatchRole::Count);
+static_assert(sizeof(kRoleChoices) / sizeof(kRoleChoices[0]) == kRoleCount, "a name for every role");
 
 // A change of target is a morph between two finished shapes: the decider's
 // own smoothing then only sees a slow drift of its excess, so a switch is
@@ -59,8 +64,10 @@ const ParamInfo kParams[kParamCount] = {
     // rather than let the curve jump.
     {"stereo", "Stereo", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, true, "%.0f",
      kStereoChoices, 2},
-    {"match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 50.0f, true, false, false, "%.0f",
-     nullptr, 0},
+    // On for a new insert: louder must not win the comparison (owner,
+    // 2026-12-27). A state that does not say was not level matched.
+    {"match", "Level match", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 50.0f, true, false, false, "%.0f",
+     nullptr, 0, 0.0f},
     {"target", "Target", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 0.0f, 0.0f, true, false, false, "%.0f",
      kTargetChoices, 4},
     // Match mode (appended ids). `mode` takes effect at the next prepare():
@@ -73,6 +80,15 @@ const ParamInfo kParams[kParamCount] = {
     // Match has its own depth, 100 % by default (a match is meant whole),
     // so that `depth` keeps the adaptive mode's 50 % and its goldens.
     TT_PARAM("match_depth", "Match depth", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, "%.0f %%"),
+    // The band Match works on (match_roles.h): a grid, so the next prepare().
+    {"role", "Role", Unit::Choice, Taper::Stepped, 0.0f, static_cast<float>(kRoleCount - 1), 0.0f, 0.0f, false, true,
+     false, "%.0f", kRoleChoices, kRoleCount, 0.0f},
+    // How `match` keeps the level in Match mode: 1, inside the filter's design
+    // (match_engine.h, "Level"); 0, the running gain sessions from before
+    // 2026-12-27 were mixed with, which is what a state without this holds.
+    // Not a control: it has no hint.
+    {"match_level", "Level match by design", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false,
+     "%.0f", nullptr, 0, 0.0f},
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
@@ -88,6 +104,7 @@ const ParamHint kHints[] = {
     {"low", "limits", Widget::Knob, nullptr},   {"high", "limits", Widget::Knob, nullptr},
     {"stereo", "limits", Widget::Choice, nullptr}, {"match", "ab", Widget::Switch, nullptr},
     {"target", "target", Widget::Choice, nullptr},
+    {"role", "target", Widget::Choice, nullptr},
     {"mode", "target", Widget::Choice, nullptr},
     {"match_range", "target", Widget::Knob, nullptr},
     {"match_average", "target", Widget::Knob, nullptr},
@@ -102,6 +119,11 @@ const MeterDecl kMeters[ui::kMeterCount] = {
     {"sat", "Saturation", "%", MeterKind::Other, 0.0f, 100.0f},
     {"trim_rms", "Trim RMS", "dB", MeterKind::Other, 0.0f, 3.0f},
     {"ab_comp", "A/B compensation", "dB", MeterKind::Other, -4.0f, 4.0f},
+    // Both 0: the reference covers the whole band. Otherwise the part of the
+    // band it does cover, the only part that is matched; both the same: too
+    // little of it, and nothing is.
+    {"ref_low", "Reference covers from", "Hz", MeterKind::Other, 0.0f, 20000.0f},
+    {"ref_high", "Reference covers to", "Hz", MeterKind::Other, 0.0f, 20000.0f},
 };
 
 // x is the 24 band centres, 30 Hz to 16 kHz, ERB spaced (drawn on a log axis).
@@ -182,16 +204,25 @@ public:
     // A recording as the reference: measured by the reader (control thread),
     // then handed to both modes as one measured spectrum. Nothing changes
     // unless both take it, so the two modes never steer to different files.
+    // The adaptive mode keeps the band it always had from a recording: what
+    // the wider roles need measured beyond it is Match's alone.
     bool load_recording(const std::string& path, std::string& error) {
         std::vector<double> hz, db;
         if (!reader_(path, hz, db, error)) {
             error = "Tonal Trim did not take this recording: " + error;
             return false;
         }
+        std::vector<double> mid_hz, mid_db;
+        for (std::size_t i = 0; i < hz.size(); ++i) {
+            if (hz[i] < tonaltrim::kGuitarMatchGrid.low_hz * 0.9999 || hz[i] > tonaltrim::kGuitarMatchGrid.high_hz * 1.0001)
+                continue;
+            mid_hz.push_back(hz[i]);
+            mid_db.push_back(db[i]);
+        }
         tonaltrim::TargetShape shape;
         std::string why;
-        if (!tonaltrim::target_from_spectrum(hz, db, {}, shape, why) || !match_slot_.load_points(path, hz, db, why) ||
-            !target_slot_.load_spectrum(path, hz, db, why)) {
+        if (!tonaltrim::target_from_spectrum(mid_hz, mid_db, {}, shape, why) || !match_slot_.load_points(path, hz, db, why) ||
+            !target_slot_.load_spectrum(path, mid_hz, mid_db, why)) {
             error = "Tonal Trim could not use this recording's spectrum: " + why;
             return false;
         }
@@ -204,28 +235,33 @@ public:
     StateData* state_data() noexcept override { return this; }
     const StateData* state_data() const noexcept override { return this; }
 
-    // What Match holds now: what the audio thread last published, or, before
-    // it ever ran, what a state load put in.
+    // What Match holds now: what the audio thread published since the last
+    // prepare(), or, before it has, what a state load or that prepare() put in.
     std::string save_data() const override {
         std::lock_guard<std::mutex> lock(learned_mutex_);
-        const auto n = static_cast<std::uint32_t>(match_grid_.size());
-        std::vector<double> db(n, 0.0);
-        const tonaltrim::MatchLearnedSlot& from = learned_out_.generation() != 0 ? learned_out_ : learned_in_;
+        const bool ran = learned_out_.generation() != out_at_prepare_;
+        const tonaltrim::MatchLearnedSlot& from = ran ? learned_out_ : learned_in_;
+        learned_text::Measurement m;
         bool present = false;
-        std::uint64_t frames = 0;
         // A write is a few hundred stores: a read that met one meets none the next time.
-        for (int tries = 0; tries < 1000 && !from.read(db.data(), n, present, frames); ++tries) present = false;
-        if (!present) return {};
-        return learned_text::write(db, frames);
+        for (int tries = 0; tries < 1000; ++tries) {
+            const std::uint32_t n = from.count();
+            // What was learned under another role says nothing of this one's band.
+            if (n == 0 || (ran && n != match_grid_.size())) return {};
+            m.db.assign(n, 0.0);
+            if (from.read(m.db.data(), n, present, m.frames, m.outside.data()) && present) return learned_text::write(m);
+        }
+        return {};
     }
 
     bool load_data(const std::string& text, std::string& error) override {
-        const auto n = static_cast<std::uint32_t>(match_grid_.size());
-        std::vector<double> db;
-        long frames = 0;
-        if (!text.empty() && !learned_text::read(text, n, db, frames, error)) return false;
+        // Its size is not judged here: the role, which picks the grid, is a
+        // parameter and the state's parameters come after its data. One made
+        // for another grid is not used: Match learns again.
+        learned_text::Measurement m;
+        if (!text.empty() && !learned_text::read(text, m, error)) return false;
         std::lock_guard<std::mutex> lock(learned_mutex_);
-        learned_in_.write(db.data(), n, !db.empty(), static_cast<std::uint64_t>(frames));
+        learned_in_.write(m.db.data(), static_cast<std::uint32_t>(m.db.size()), !m.db.empty(), m.frames, m.outside.data());
         return true;
     }
 
@@ -260,7 +296,10 @@ protected:
         t.curve(ui::kCurveExcess, frame_.excess.data(), ui::kPoints);
         t.meter(ui::kMeterSat, frame_.sat_percent);
         t.meter(ui::kMeterTrimRms, frame_.trim_rms_db);
-        t.meter(ui::kMeterAbComp, ui::ab_comp_db(match_.gain(), match_mix_));
+        t.meter(ui::kMeterAbComp, by_design() ? ui::finite_or_zero(match_engine_.makeup_db())
+                                              : ui::ab_comp_db(match_.gain(), match_mix_));
+        t.meter(ui::kMeterRefLow, match_mode_ ? static_cast<float>(match_cover_.low_hz) : 0.0f);
+        t.meter(ui::kMeterRefHigh, match_mode_ ? static_cast<float>(match_cover_.high_hz) : 0.0f);
     }
 
     void render(const float* const* in, float* const* out, const float* const*, std::uint32_t,
@@ -282,7 +321,16 @@ private:
     // Match mode: its own engine, geometry and latency (match_engine.h); the
     // adaptive core stays unprepared and untouched.
     bool prepare_match() {
-        if (!match_engine_.prepare(sample_rate(), channels(), tonaltrim::kGuitarMatchGrid)) return false;
+        const auto role = static_cast<tonaltrim::MatchRole>(static_cast<int>(value(kRole) + 0.5f));
+        const auto spec = tonaltrim::fitted_to_rate(tonaltrim::match_role_spec(role), sample_rate());
+        if (!match_engine_.prepare(sample_rate(), channels(), spec)) return false;
+        {
+            std::lock_guard<std::mutex> lock(learned_mutex_);
+            match_grid_ = match_engine_.grid_hz();
+        }
+        match_slot_.set_grid(match_grid_, spec);
+        match_cover_ = {};
+        match_engine_.set_level_neutral(by_design() && value(kMatch) > 0.5f);
         match_.prepare(sample_rate());
         match_mix_ = smoother(kMatch).current();
         match_db_.assign(match_engine_.grid_size(), 0.0);
@@ -304,12 +352,15 @@ private:
         std::lock_guard<std::mutex> lock(learned_mutex_);
         bool present = false;
         std::uint64_t frames = 0;
+        std::array<double, tonaltrim::kMatchOutsideZones> outside{};
         const bool pending = learned_in_.generation() != seen_learned_in_;
-        if (!pending && learned_out_.generation() != 0 && learned_out_.read(learned_buf_.data(), n, present, frames))
-            learned_in_.write(learned_buf_.data(), n, present, frames);
+        if (!pending && learned_out_.generation() != out_at_prepare_ &&
+            learned_out_.read(learned_buf_.data(), n, present, frames, outside.data()))
+            learned_in_.write(learned_buf_.data(), n, present, frames, outside.data());
         present = false;
-        if (learned_in_.read(learned_buf_.data(), n, present, frames) && present)
-            match_engine_.set_learned(learned_buf_.data(), frames);
+        if (learned_in_.read(learned_buf_.data(), n, present, frames, outside.data()) && present)
+            match_engine_.set_learned(learned_buf_.data(), frames, outside.data());
+        out_at_prepare_ = learned_out_.generation();
         seen_learned_in_ = learned_in_.generation();
         seen_learn_gen_ = match_engine_.learn_generation();
     }
@@ -320,10 +371,15 @@ private:
     void sync_learned() noexcept {
         const std::uint32_t gen = learned_in_.generation();
         if (gen == seen_learned_in_) return;
+        // Made for another role's grid: left for the prepare() that the same
+        // state's role is about to ask for.
+        const std::uint32_t points = learned_in_.count();
+        if (points != 0 && points != match_engine_.grid_size()) return;
         bool present = false;
         std::uint64_t frames = 0;
-        if (!learned_in_.read(learned_buf_.data(), match_engine_.grid_size(), present, frames)) return;
-        if (present) match_engine_.set_learned(learned_buf_.data(), frames);
+        std::array<double, tonaltrim::kMatchOutsideZones> outside{};
+        if (!learned_in_.read(learned_buf_.data(), match_engine_.grid_size(), present, frames, outside.data())) return;
+        if (present) match_engine_.set_learned(learned_buf_.data(), frames, outside.data());
         else match_engine_.restart_learn();
         seen_learned_in_ = gen;
     }
@@ -333,7 +389,7 @@ private:
         const std::uint32_t gen = match_engine_.learn_generation();
         if (gen == seen_learn_gen_) return;
         learned_out_.write(match_engine_.learned_db().data(), match_engine_.grid_size(), match_engine_.held(),
-                           match_engine_.learned_frames());
+                           match_engine_.learned_frames(), match_engine_.learned_outside().data());
         seen_learn_gen_ = gen;
     }
 
@@ -353,8 +409,10 @@ private:
         const std::uint32_t gen = match_slot_.generation();
         if (file == match_file_ && gen == seen_generation_) return;
         bool present = false;
-        if (file && !match_slot_.read(match_db_.data(), match_w_.data(), match_engine_.grid_size(), present)) return;
-        if (file && present) match_engine_.set_target(match_db_.data(), match_w_.data());
+        tonaltrim::MatchTargetCover cover;
+        if (file && !match_slot_.read(match_db_.data(), match_w_.data(), match_engine_.grid_size(), present, &cover)) return;
+        match_cover_ = file && present ? cover : tonaltrim::MatchTargetCover{};
+        if (file && present) match_engine_.set_target(match_db_.data(), match_w_.data(), {cover.first, cover.last});
         else match_engine_.clear_target();
         match_file_ = file;
         seen_generation_ = gen;
@@ -367,10 +425,19 @@ private:
         match_engine_.set_params(match_params());
         sync_match_target();
         sync_learned();
+        const bool design = by_design();
+        match_engine_.set_level_neutral(design && value(kMatch) > 0.5f);
         match_engine_.process(in, out, frames);
         publish_learned();
+        if (design) {
+            match_mix_ = smoother(kMatch).advance(frames);
+            return;
+        }
         apply_match(in, out, frames);
     }
+
+    // Match keeps the level in the filter itself, not with a running gain.
+    bool by_design() const noexcept { return match_mode_ && value(kMatchLevel) > 0.5f; }
 
     // What the editor draws for Match: the applied gain at the 24 band
     // centres that fall inside the match band, 0 elsewhere.
@@ -478,6 +545,7 @@ private:
     tonaltrim::MatchEngine match_engine_;
     tonaltrim::MatchTargetSlot match_slot_;
     std::vector<double> match_grid_, match_db_, match_w_;
+    tonaltrim::MatchTargetCover match_cover_;
     bool match_file_ = false;
     std::uint32_t seen_generation_ = 0xFFFFFFFFu;
     // The held measurement across threads (match_learned_slot.h): in from a
@@ -486,6 +554,9 @@ private:
     mutable std::mutex learned_mutex_;  // control threads
     std::vector<double> learned_buf_;
     std::uint32_t seen_learned_in_ = 0, seen_learn_gen_ = 0;
+    // learned_out_ at the last prepare(): until the audio thread publishes
+    // again, what is held is what prepare() put in learned_in_.
+    std::uint32_t out_at_prepare_ = 0;
     mutable std::mutex path_mutex_;  // control threads
     std::string path_;
     ui::Frame frame_;

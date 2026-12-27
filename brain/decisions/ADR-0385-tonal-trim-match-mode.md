@@ -182,3 +182,29 @@ control that forgets. What changes:
 
 CPU: the analysis runs for good again (as before amendment 1, where the bench measured
 p99.9 about 110 us); a restored prior costs 598 multiply-adds per design. Not measured.
+
+## Amendment 3: level by design, coverage, roles (2026-12-27)
+
+Plan native-finishers-v2 (sections 1.1 and 5.1); the usability review of 2026-12-27 heard the
+level jump when the first filter came in, and 8 to 12 dB of broadband gain from a reference
+that stopped at 1 kHz. **None of this has been built, run or measured yet**, the CPU class
+included; the bars in `test_match_level.cpp` are targets.
+
+- **Level.** The level match of the grid (equal mean power per point) is not equal loudness.
+  Every design now carries one broadband gain that keeps the K-weighted power (BS.1770) of the
+  measured signal, counting what lies outside the band. It replaces the 3 s running gain in
+  Match, so nothing rides the programme. `match` (Level match) is on for a new insert.
+  `match_level`, not a control, is 0 in a state from before it: that session keeps the running
+  gain, or none, exactly as it was, and the engine's schedule is then unchanged.
+- **Coverage.** Points a reference does not reach get weight 0 (fading in over 1/4 octave
+  inside its edge) and both level matches are made on the covered points alone. Under one
+  octave in common, Match stays flat. The file still loads (refusing it would refuse the whole
+  saved state); two meters, `ref_low` and `ref_high`, let the editor say it for as long as it
+  is so. This changes how an old session with such a file sounds: the broadband gain goes.
+- **Roles.** `role` picks the grid (`match_roles.h`), 80 Hz - 6 kHz (None, Guitar) to
+  20 Hz - 20 kHz (Mix, at 96 points per octave; `kMixMatchGrid` is still not wired). The FIR,
+  and so the latency, is the same. The measurement's size names its grid: another role learns
+  again. Recordings are measured over 20 Hz - 20 kHz; None and the adaptive mode get the same
+  points as before.
+- **State.** The measurement's text is `match-learned 3` (the four outside powers appended);
+  2 is still read.

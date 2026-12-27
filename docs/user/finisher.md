@@ -2,6 +2,10 @@
 
 Em português: [finisher.pt.md](finisher.pt.md).
 
+> Being replaced (2026-12-27): both leave the plug-in list where AS Tonal Trim is
+> installed. A session that has one opens and sounds as before. For new work use AS Tonal Trim on tracks
+> and AS Mastering on the master.
+
 ## What they are
 
 AS Finisher is the last insert of the Master. It listens to the mix in

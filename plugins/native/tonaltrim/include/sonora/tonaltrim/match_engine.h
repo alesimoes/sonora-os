@@ -40,6 +40,14 @@
 // or restart_learn(), forgets it. Before amendment 1 the FIR followed a
 // short moving average and never settled: a moving EQ that chased the riff.
 //
+// Level (plan native-finishers-v2, 5.1). With set_level_neutral() every
+// design also carries one gain for the whole spectrum, so that the K-weighted
+// power (ITU-R BS.1770 Annex 1) of the measured signal is the same after the
+// curve as before it: the level is right from the first sample of a new
+// filter, and nothing follows the programme afterwards. What the signal holds
+// outside the band counts too (kMatchOutsideZones). Off, the engine designs
+// and schedules exactly as it did before there was one.
+//
 // The FIR is designed by frequency sampling, Hann-windowed and
 // delayed by taps / 2 (A. V. Oppenheim and R. W. Schafer, Discrete-Time
 // Signal Processing, 3rd ed., §7.5), and run by the zero-delay partitioned
@@ -87,8 +95,18 @@ struct MatchParams {
 // Clamps every field into its range, a non-finite one to the default.
 MatchParams sanitize_match(const MatchParams& p) noexcept SONORA_RT;
 
+// The grid points a target says something about, first to last inclusive.
+// Points outside are not matched, and do not count in the level match either:
+// a reference that stops at 1 kHz says nothing of what the track has above it.
+struct MatchCover {
+    std::uint32_t first = 0;
+    std::uint32_t last = 0xFFFFFFFFu;  // past the grid: to its end
+};
+
 class MatchEngine {
 public:
+    using Outside = std::array<double, kMatchOutsideZones>;
+
     // channels 1 or 2 (one linked curve from the channels' mean power, the
     // same FIR on both: the image never moves). Allocates; false for an
     // unsupported rate, layout or grid.
@@ -111,16 +129,24 @@ public:
     // Takes `db` (grid_size() values, as learned_db() gave them) as what
     // `frames` frames of signal measured: the FIR follows at the next design
     // chunk, and what is heard from now on is averaged into it.
-    void set_learned(const double* db, std::uint64_t frames) noexcept SONORA_RT;
+    // `outside` (null: nothing known) is what learned_outside() gave with it.
+    void set_learned(const double* db, std::uint64_t frames, const double* outside = nullptr) noexcept SONORA_RT;
+    // K-weighted power outside the band, zone by zone, against that inside it.
+    const Outside& learned_outside() const noexcept SONORA_RT { return outside_; }
     // Forgets the measurement: flat, then learns from the next signal on.
     void restart_learn() noexcept SONORA_RT;
 
     // The target on the grid, grid_size() values; weight (0..1 per point,
     // null = all 1). Any absolute level: the shape counts. Non-finite
     // values read as a point to leave alone (weight 0).
-    void set_target(const double* db, const double* weight) noexcept SONORA_RT;
+    void set_target(const double* db, const double* weight, MatchCover cover = {}) noexcept SONORA_RT;
     // No target: the gains return to 0 dB at the next design.
     void clear_target() noexcept SONORA_RT;
+    // Whether each design keeps the signal's loudness (above). A change is a
+    // new design.
+    void set_level_neutral(bool on) noexcept SONORA_RT;
+    // The gain the current FIR carries for it, dB; 0 when off or flat.
+    double makeup_db() const noexcept SONORA_RT { return applied_makeup_db_; }
     // in may alias out.
     void process(const float* const* in, float* const* out, std::uint32_t frames) noexcept SONORA_RT;
 
@@ -128,7 +154,8 @@ public:
     std::uint32_t latency() const noexcept { return geo_.latency; }
     std::uint32_t grid_size() const noexcept { return n_; }
     const std::vector<double>& grid_hz() const noexcept { return grid_hz_; }
-    // The gains the current FIR was designed from (dB per grid point).
+    // The gains the current FIR was designed from (dB per grid point),
+    // without makeup_db().
     const std::vector<double>& applied_db() const noexcept { return applied_db_; }
     // The last designed gains and the level-matched measurement behind them.
     const std::vector<double>& gains_db() const noexcept { return gain_db_; }
@@ -145,7 +172,7 @@ private:
     // gains (prefix, points, guard, finish), FIR (spec, pre, FFT, unpack),
     // kernel (begin, parts). match_phases.cpp.
     enum class Phase : std::uint8_t {
-        Idle, AnaPack, AnaFft, AnaPost, GainPrefix, GainPoints, GainGuard, GainFinish,
+        Idle, AnaPack, AnaFft, AnaPost, GainPrefix, GainPoints, GainGuard, GainFinish, GainLevel,
         FirSpec, FirPre, FirFft, FirUnpack, KernelBegin, KernelParts
     };
 
@@ -158,6 +185,8 @@ private:
     void gain_points() noexcept SONORA_RT;
     void gain_guard() noexcept SONORA_RT;
     void gain_finish() noexcept SONORA_RT;
+    void gain_level() noexcept SONORA_RT;
+    void measure_outside() noexcept SONORA_RT;
     void fir_spec() noexcept SONORA_RT;
     void fir_pre() noexcept SONORA_RT;
     void fir_fft() noexcept SONORA_RT;
@@ -169,6 +198,7 @@ private:
     void forget_measurement() noexcept SONORA_RT;
     void render_chunk(const float* const* in, float* const* out, std::uint32_t len) noexcept SONORA_RT;
     bool build_tables(const MatchGridSpec& spec);
+    void build_level_tables(const MatchGridSpec& spec);
 
     MatchGeometry geo_;
     MatchGridSpec spec_ = kGuitarMatchGrid;
@@ -203,8 +233,22 @@ private:
     // Gains.
     std::vector<double> target_db_, target_w_, meas_lin_, point_prefix_, meas_db_, raw_db_, gain_db_, applied_db_;
     bool has_target_ = false;
+    std::uint32_t cover_first_ = 0, cover_last_ = 0;  // what the target covers
+    std::uint32_t cut_only_ = 0;                      // points under this index are never raised
     std::uint32_t smooth_points_ = 3;
     std::uint32_t guard_half_ = 1;  // points either side of the tonal guard's window
+
+    // Level.
+    struct OutsideBand {  // a run of analysis bins outside the grid
+        std::uint32_t lo, hi, zone;
+        double k;  // the K-weighting's power gain there
+    };
+    std::vector<OutsideBand> outside_bands_;
+    std::vector<double> level_w_;  // per point: its bandwidth in bins times the K-weighting's power gain
+    Outside outside_{}, prior_outside_{};
+    bool level_neutral_ = false;
+    double makeup_db_ = 0.0, applied_makeup_db_ = 0.0;
+    double level_in_ = 0.0, level_out_ = 0.0;
 
     // FIR design.
     SlicedFft des_sf_;  // the inverse real FFT of taps, as a forward complex one of half
