@@ -2,6 +2,7 @@
 #include "sonora/insert_latency.h"
 
 #include "plugin_hosting_internal.h"
+#include "sonora/platform/process.h"  // HostRegistry destroys its children here
 #include "sonora/plugin_client/host_supervisor.h"
 #include "sonora/plugin_hosting.h"
 
