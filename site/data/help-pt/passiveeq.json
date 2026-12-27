@@ -1,17 +1,17 @@
 {
   "title": "AS Tube EQ equalizador de programa",
   "tagline": "Boosts e cortes amplos e musicais de uma rede passiva: adicione peso e ar sem aspereza.",
-  "what": "A rede de boost e corte de um equalizador de programa passivo, com um estágio opcional de make-up com ferro. A arquitetura é a publicada; os valores são nossos e genéricos. O boost e o corte de baixa frequência são dois caminhos separados que atuam juntos: o corner do shelf de corte fica acima do boost, então ajustes iguais dão uma elevação embaixo e uma queda acima dela. O boost de agudos é uma ressonância com largura de banda variável; o corte de agudos é um shelf.",
+  "what": "Dois equalizadores passivos em uma unidade, com um estágio opcional de make-up com ferro. O rack de cima é a rede de boost e corte de um equalizador de programa: o boost e o corte de graves são dois caminhos separados que atuam juntos e, como o corte fica acima do boost, ajustes iguais dão uma elevação embaixo e uma queda acima dela; o boost de agudos é uma ressonância com largura de banda variável e o corte de agudos, um shelf. O rack de baixo molda os médios com um pico grave, um dip e um pico agudo. A arquitetura é a publicada; os valores são nossos e genéricos.",
   "when": [
-    "Adicionar peso nos graves em bumbo, baixo e mixes.",
+    "Timbre e corpo para bumbo, caixa e baixo: os extremos no rack de cima, os médios no de baixo.",
     "Adicionar ar em vocais e instrumentos acústicos com o high boost.",
     "Moldagem tonal suave de uma mix completa."
   ],
   "how_to": [
     "Escolha a Low frequency e aumente o Low boost para dar peso.",
     "Adicione um pouco de Low cut na mesma frequência para a clássica elevação firme.",
-    "Escolha a High boost frequency, ajuste a High bandwidth e aumente o High boost para dar ar.",
-    "Use o High cut para suavizar o topo.",
+    "Escolha a High boost frequency, ajuste a High bandwidth e aumente o High boost para dar ar; o High cut suaviza o topo.",
+    "No rack de médios, limpe o som de caixa com o Mid dip e depois traga o corpo com o pico grave e o ataque com o pico agudo.",
     "Ligue o Iron para a coloração de transformador; o Drive define o quanto ele trabalha."
   ],
   "controls": [
@@ -35,7 +35,7 @@
       "key": "lf_freq",
       "label": "Low frequency",
       "range": "20 Hz, 30 Hz, 60 Hz, 100 Hz",
-      "default": "20 Hz",
+      "default": "20 Hz; 60 Hz em um novo insert",
       "what": "Seletor de baixa frequência: 20, 30, 60 ou 100 Hz.",
       "tips": ""
     },
@@ -102,16 +102,72 @@
       "default": "0 dB",
       "what": "Ganho de saída, ±12 dB.",
       "tips": ""
+    },
+    {
+      "key": "mid_in",
+      "label": "Mid in",
+      "range": "off, on",
+      "default": "on",
+      "what": "Coloca o rack de médios no circuito ou o retira. Com os botões em 0, o rack não faz nada de qualquer forma.",
+      "tips": ""
+    },
+    {
+      "key": "mid_lo_boost",
+      "label": "Mid low peak",
+      "range": "0 a 10 dB",
+      "default": "0 dB",
+      "what": "Boost nos médios graves, 0 a 10 dB: corpo para uma caixa, a nota de um baixo.",
+      "tips": ""
+    },
+    {
+      "key": "mid_lo_freq",
+      "label": "Mid low peak frequency",
+      "range": "200 Hz, 300 Hz, 500 Hz, 700 Hz, 1 kHz",
+      "default": "200 Hz",
+      "what": "Frequência do pico grave.",
+      "tips": ""
+    },
+    {
+      "key": "mid_dip",
+      "label": "Mid dip",
+      "range": "0 a 10 dB",
+      "default": "0 dB",
+      "what": "Corte nos médios, 0 a 10 dB, mais largo que os picos.",
+      "tips": ""
+    },
+    {
+      "key": "mid_dip_freq",
+      "label": "Mid dip frequency",
+      "range": "200 Hz, 300 Hz, 500 Hz, 700 Hz, 1 kHz, 1.5 kHz, 2 kHz, 3 kHz, 4 kHz, 5 kHz, 7 kHz",
+      "default": "200 Hz",
+      "what": "Frequência do dip.",
+      "tips": ""
+    },
+    {
+      "key": "mid_hi_boost",
+      "label": "Mid high peak",
+      "range": "0 a 10 dB",
+      "default": "0 dB",
+      "what": "Boost nos médios agudos, 0 a 10 dB: o batedor de um bumbo, o estalo de uma caixa.",
+      "tips": ""
+    },
+    {
+      "key": "mid_hi_freq",
+      "label": "Mid high peak frequency",
+      "range": "1.5 kHz, 2 kHz, 3 kHz, 4 kHz, 5 kHz",
+      "default": "1.5 kHz",
+      "what": "Frequência do pico agudo.",
+      "tips": ""
     }
   ],
   "technical": [
     {
       "topic": "Algoritmo",
-      "text": "Entrada, shelf de low boost, shelf de low cut, high boost (bell com largura de banda variável), shelf de high cut e, opcionalmente, drive no núcleo e saída por 1/drive."
+      "text": "Entrada, shelf de low boost, shelf de low cut, high boost (bell com largura de banda variável), shelf de high cut, depois o pico grave, o dip e o pico agudo dos médios (bells, Q 1, 0,8 e 1) e, opcionalmente, drive no núcleo e saída por 1/drive."
     },
     {
       "topic": "Seções",
-      "text": "Cada seção é um projeto de segunda ordem casado, executado como um SVF trapezoidal cujos coeficientes fazem rampa a cada bloco de controle."
+      "text": "Cada seção é um projeto de segunda ordem casado, executado como um SVF trapezoidal cujos coeficientes fazem rampa a cada bloco de controle. Um seletor de frequência girado com o áudio rodando desliza até a nova posição em 20 ms. Uma seção de médios em 0 dB não é executada."
     },
     {
       "topic": "Iron",
@@ -126,6 +182,6 @@
       "text": "Mono ou estéreo."
     }
   ],
-  "circuit_caption": "Ramos shunt formam os shelves de boost e corte e um boost ressonante, seguidos de um amplificador de make-up e do ferro opcional.",
+  "circuit_caption": "Ramos shunt formam os shelves de boost e corte e um boost ressonante; os picos e o dip dos médios vêm depois, seguidos de um amplificador de make-up e do ferro opcional.",
   "family": "EQ"
 }

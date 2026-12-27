@@ -11,7 +11,7 @@ const ShotRegistrar registrar{[] {
     ShotScene s;
     s.name = QStringLiteral("mix-face-sibila");
     s.window = QStringLiteral("mix");
-    s.apply = [](ShotContext& c) { show_rack_faceplate(c, "deesser"); };
+    s.apply = [](ShotContext& c) { show_rack_faceplate(c, "deesser", {4.0f}); };
     return s;
 }()};
 

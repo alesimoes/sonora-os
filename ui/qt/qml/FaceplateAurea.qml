@@ -7,7 +7,8 @@
 // the two frequency selectors with paddle handles and BANDWIDTH between them
 // below, the high-cut frequency selector at the top right. No meter: the
 // levels are the host's, beside the panel. Our own name and lettering;
-// nothing here is a brand's.
+// nothing here is a brand's. Under it, on the same sheet, stands the mid
+// section, the unit's second rack (FaceAureaMid.qml, ADR-0390).
 //
 // BANDWIDTH is printed 0 (sharp) to 10 (broad) and turns against the
 // parameter, whose greatest Q is the sharpest. IN is the insert's bypass:
@@ -27,21 +28,27 @@ FacePanel {
     property bool powered: true
     signal powerClicked()
     readonly property var covered: ["lf_boost", "lf_atten", "lf_freq", "hf_boost", "hf_q", "hf_freq", "hf_atten",
-                                    "hf_atten_freq", "iron", "drive", "output"]
+                                    "hf_atten_freq", "iron", "drive", "output", "mid_in", "mid_lo_boost", "mid_lo_freq",
+                                    "mid_dip", "mid_dip_freq", "mid_hi_boost", "mid_hi_freq"]
+    // The program section's own height; the mid section starts there.
+    readonly property int programHeight: 249
     readonly property color cream: "#efe6c8"
     readonly property var ten: ["0", "1", "2", "3", "4", "5", "6", "7", "8", "9", "10"]
 
     objectName: "faceplate_aurea"
+    height: programHeight + midRack.height
     ears: false
     paintTop: "#628396"
     paintBottom: "#4f7083"
     ink: cream
     finish: "hammer"
-    screws: [[67, 45], [840, 46], [37, 214], [829, 214]]
+    screws: [[67, 45], [840, 46], [37, 214], [829, 214], [37, 270], [868, 270], [37, 380], [868, 380]]
 
-    // Rack slots in the four corners of the one sheet.
+    FaceAureaMid { id: midRack; y: aurea.programHeight; face: aurea.face; ink: aurea.cream }
+
+    // Rack slots, a pair each side for each of the two units.
     Repeater {
-        model: [[5, 40], [881, 40], [5, 184], [881, 184]]
+        model: [[5, 40], [881, 40], [5, 184], [881, 184], [5, 312], [881, 312]]
         Rectangle {
             required property var modelData
             x: modelData[0]; y: modelData[1]; width: 14; height: 25; radius: 6

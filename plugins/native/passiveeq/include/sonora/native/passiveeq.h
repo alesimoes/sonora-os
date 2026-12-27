@@ -6,7 +6,8 @@
 // (not a particular unit's):
 //
 //   input -> LF boost shelf -> LF cut shelf -> HF boost (bell, variable
-//            bandwidth) -> HF cut shelf -> [drive -> core -> 1/drive] -> output
+//            bandwidth) -> HF cut shelf -> [mid: low peak -> dip -> high peak]
+//         -> [drive -> core -> 1/drive] -> output
 //
 // What makes the passive network what it is, and what the suite measures:
 // - The low-frequency boost and cut are two separate paths that both act at
@@ -19,6 +20,15 @@
 // - Each section is a matched second-order design (common/dsp/biquad.h,
 //   Vicanek 2016), run as a trapezoidal SVF whose coefficients ramp over
 //   each control block, so knobs never zipper.
+// - The mid rack (ADR-0390) is the program rack's companion: one shapes the
+//   ends, the other the middle. Three broad bells, a low peak, a dip and a
+//   high peak, each with a stepped frequency. The layout and the steps are
+//   those commonly published for the class; the bandwidths and the 10 dB of
+//   each knob are ours. With its switch out, or its knobs at 0, no section is
+//   run. Within 0.2 dB of the prototypes to a third of the rate (computed
+//   from the design equations at 44.1, 48 and 96 kHz).
+// - The frequency selectors work while audio runs, gliding over 20 ms
+//   (src/mid_section.h).
 // - Iron: off, the whole processor is linear. On, the output goes through
 //   the large core of common/dsp's OutputStage (the transformer processor's
 //   Jiles-Atherton loop, 5 Hz corner so the bass is not rolled off), with
@@ -52,6 +62,13 @@ enum : std::uint32_t {
     kIron,
     kDrive,
     kOutput,
+    kMidIn,
+    kMidLoBoost,
+    kMidLoFreq,
+    kMidDip,
+    kMidDipFreq,
+    kMidHiBoost,
+    kMidHiFreq,
     kParamCount,
 };
 constexpr double kLfFreqs[] = {20.0, 30.0, 60.0, 100.0};
@@ -62,6 +79,12 @@ constexpr double kCutScale = 0.7;  // cut shelf depth over its knob
 constexpr double kLfBoostQ = 0.6;
 constexpr double kLfCutQ = 0.7;
 constexpr double kHfCutQ = 0.7071067811865476;
+constexpr double kMidLoFreqs[] = {200.0, 300.0, 500.0, 700.0, 1000.0};
+constexpr double kMidDipFreqs[] = {200.0,  300.0,  500.0,  700.0,  1000.0, 1500.0,
+                                   2000.0, 3000.0, 4000.0, 5000.0, 7000.0};
+constexpr double kMidHiFreqs[] = {1500.0, 2000.0, 3000.0, 4000.0, 5000.0};
+constexpr double kMidPeakQ = 1.0;
+constexpr double kMidDipQ = 0.8;
 }  // namespace passiveeq
 
 }  // namespace sonora::native

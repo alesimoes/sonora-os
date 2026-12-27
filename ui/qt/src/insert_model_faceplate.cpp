@@ -30,6 +30,7 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     m.insert(QStringLiteral("readout"), QString::fromLatin1(r.readout));
     m.insert(QStringLiteral("bar"), QString::fromLatin1(r.bar));
     m.insert(QStringLiteral("curve"), QString::fromLatin1(r.curve));
+    m.insert(QStringLiteral("trigger"), QString::fromLatin1(r.trigger));
     QVariantList controls;
     QStringList covered;
     for (const FaceControl& c : r.controls) {
@@ -48,6 +49,7 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
         one.insert(QStringLiteral("fromPosition"), c.from_position);
         one.insert(QStringLiteral("band"), c.band);
         one.insert(QStringLiteral("column"), c.column);
+        one.insert(QStringLiteral("invert"), c.invert);
         QStringList marks;
         const bool own = c.marks.empty() && c.kind == FaceControlKind::BigKnob;
         for (const std::string& mark : own ? face_marks(plugin, c.key) : c.marks)

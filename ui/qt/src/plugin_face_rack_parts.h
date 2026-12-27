@@ -67,6 +67,12 @@ inline FaceControl only_from(FaceControl c, const char* key, double position) {
     return c;
 }
 
+// `c`, a knob printed against its parameter (FaceControl::invert).
+inline FaceControl inverted(FaceControl c) {
+    c.invert = true;
+    return c;
+}
+
 // `c`, lettered in band `band`'s colour (FaceControl::band).
 inline FaceControl banded(int band, FaceControl c) {
     c.band = band;

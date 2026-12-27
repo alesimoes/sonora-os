@@ -24,6 +24,7 @@
 #include "sonora/dsp/math.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/passiveeq.h"
+#include "mid_checks.h"
 
 namespace sonora::native::suites {
 
@@ -291,6 +292,7 @@ int passiveeq(const measure::Args& args) {
     network(s);
     iron(s);
     stereo_and_hot(s);
+    passiveeq_mid_checks(s);
     const Config golden = passiveeq_golden_config();
     std::vector<std::pair<std::string, Config>> latency;
     latency.push_back({"iron off", {{"iron", 0.0f}}});

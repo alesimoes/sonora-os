@@ -6,17 +6,17 @@
   "family": "Dynamics",
   "title": "AS De-esser sibilance compressor",
   "tagline": "Tame harsh S and T sounds with a cut that follows the sibilance, not the whole voice.",
-  "what": "A sibilance compressor. Band mode cuts a bell filter at the sibilance frequency by the reduction the detector asks for; wide mode applies the same reduction to the whole signal. The detector is a band-pass of the same frequency and width, calibrated as a sine RMS level, through the Giannoulis gain computer.",
+  "what": "A sibilance compressor. In relative detection the level above the sibilance frequency is compared with the level of the whole voice, so an S is an S on a quiet take and on a loud one. The cut is a shelf over everything above the sibilance frequency, a bell around it, or the whole signal turned down. Absolute detection, a band-pass against a fixed threshold, is how the unit worked before and how older sessions still open.",
   "when": [
     "Controlling sibilance on vocals after compression.",
     "Taming a bright cymbal or acoustic guitar pick.",
     "Wide mode for the older, cruder effect some singers suit."
   ],
   "how_to": [
-    "Switch Listen on and sweep Frequency until you hear the sibilance in the detector band.",
-    "Narrow or widen the band with Width (Q).",
-    "Lower Threshold until the esses are reduced; Range caps the maximum cut.",
-    "Switch Listen off and check the result against the full signal."
+    "Leave Detection on relative and Cut shape on shelf, as a new insert opens.",
+    "Switch Listen removed on: you hear only what is being taken away.",
+    "Raise Sensitivity until every S is there, and back off when words come through. Move Frequency down for a darker voice.",
+    "Range is the most it ever takes. Switch Listen removed off and check the result in the mix."
   ],
   "controls": [
     {
@@ -24,7 +24,7 @@
       "label": "Mode",
       "range": "band, wide",
       "default": "band",
-      "what": "Band cuts only around the sibilance frequency; wide reduces the whole signal.",
+      "what": "Band cuts only the sibilance, with the filter Cut shape chooses; wide reduces the whole signal.",
       "tips": ""
     },
     {
@@ -32,7 +32,7 @@
       "label": "Frequency",
       "range": "2 kHz to 16 kHz",
       "default": "6.5 kHz",
-      "what": "Centre of the detector and of the cut.",
+      "what": "Where the esses are. The relative detector and the shelf work from a little below it (0.8 times) up; the absolute detector and the bell are centred on it.",
       "tips": ""
     },
     {
@@ -40,7 +40,7 @@
       "label": "Width (Q)",
       "range": "0.5 to 4",
       "default": "1.4",
-      "what": "Width of the detector band and of the bell cut: higher is narrower.",
+      "what": "Width of the detector band in absolute detection, and of the bell cut: higher is narrower.",
       "tips": ""
     },
     {
@@ -48,7 +48,7 @@
       "label": "Threshold",
       "range": "-60 to 0 dB",
       "default": "-30 dB",
-      "what": "Level in the detector band above which reduction starts.",
+      "what": "Absolute detection only: level in the detector band above which reduction starts.",
       "tips": ""
     },
     {
@@ -56,7 +56,7 @@
       "label": "Ratio",
       "range": "1:1 to 20:1",
       "default": "4:1",
-      "what": "How hard it reduces above the threshold.",
+      "what": "How hard it reduces above the trigger point.",
       "tips": ""
     },
     {
@@ -112,18 +112,50 @@
       "label": "Listen",
       "range": "off, on",
       "default": "off",
-      "what": "Outputs the detector band so you can find the sibilance.",
+      "what": "Listen key: outputs what the detector hears so you can find the sibilance.",
+      "tips": ""
+    },
+    {
+      "key": "detect",
+      "label": "Detection",
+      "range": "absolute, relative",
+      "default": "absolute; relative on a new insert",
+      "what": "Relative compares the esses with the whole voice, so the setting holds at any track level. Absolute starts at a fixed level and is kept for older sessions.",
+      "tips": ""
+    },
+    {
+      "key": "sensitivity",
+      "label": "Sensitivity",
+      "range": "-30 to 0 dB",
+      "default": "-12 dB",
+      "what": "Relative detection only: how far under the whole voice the band above the sibilance frequency may stand before it is cut. Lower catches more; the panel's knob is turned round, so right is more.",
+      "tips": ""
+    },
+    {
+      "key": "shape",
+      "label": "Cut shape",
+      "range": "bell, shelf",
+      "default": "bell; shelf on a new insert",
+      "what": "Shelf takes down everything above the sibilance, as an S is wide; bell cuts around the frequency only. Band mode only.",
+      "tips": ""
+    },
+    {
+      "key": "listen_removed",
+      "label": "Listen removed",
+      "range": "off, on",
+      "default": "off",
+      "what": "Outputs only what is being taken away. Listen, the detector's key, wins when both are on.",
       "tips": ""
     }
   ],
   "technical": [
     {
       "topic": "Algorithm",
-      "text": "Band-pass detector (sine-calibrated RMS), Giannoulis gain computer, branching smoother; cut by a bell filter (Vicanek matched design) in band mode, per-sample gain in wide mode."
+      "text": "Relative: a second-order Butterworth high-pass at 0.8 times Frequency, its mean square against the full signal's over the same 2 ms window, nothing read under -70 dBFS. Absolute: a band-pass detector (sine-calibrated RMS). Then a Giannoulis gain computer and a branching smoother; the cut is a matched shelf or bell in band mode, per-sample gain in wide mode."
     },
     {
-      "topic": "Why a bell",
-      "text": "A Linkwitz-Riley split with the high leg reduced sums to an all-pass and adds 3 to 5 samples of latency. The bell is the identity at zero reduction: no latency, no phase change."
+      "topic": "Why no band split",
+      "text": "A Linkwitz-Riley split with the high leg reduced sums to an all-pass and adds 3 to 5 samples of latency. The shelf and the bell are the identity at zero reduction: no latency, no phase change."
     },
     {
       "topic": "Latency",
@@ -136,8 +168,12 @@
     {
       "topic": "Channels",
       "text": "Mono or stereo, linkable."
+    },
+    {
+      "topic": "Meters",
+      "text": "Gain reduction shows the channel cut most. Sibilance shows how far the detector stands over the trigger point; at 0 dB the cut begins."
     }
   ],
   "circuit": "circuits/deesser.svg",
-  "circuit_caption": "The detector band-pass finds the sibilance; the gain computer and smoother set the cut applied by a bell filter at the same frequency."
+  "circuit_caption": "The detector finds the sibilance; the gain computer and smoother set the cut applied by a shelf or a bell from the same frequency."
 }

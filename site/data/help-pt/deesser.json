@@ -1,17 +1,17 @@
 {
   "title": "AS De-esser compressor de sibilância",
   "tagline": "Controle os sons ásperos de S e T com um corte que segue a sibilância, não a voz inteira.",
-  "what": "Um compressor de sibilância. O modo band corta com um filtro bell na frequência da sibilância pela redução que o detector pede; o modo wide aplica a mesma redução ao sinal inteiro. O detector é um passa-banda da mesma frequência e largura, calibrado como nível RMS de senoide, passando pelo gain computer de Giannoulis.",
+  "what": "Um compressor de sibilância. Na detecção relativa, o nível acima da frequência da sibilância é comparado com o nível da voz inteira, então um S é um S em um take baixo ou alto. O corte é um shelf sobre tudo acima da frequência da sibilância, um bell em torno dela, ou o sinal inteiro abaixado. A detecção absoluta, um passa-banda contra um threshold fixo, é como a unidade funcionava antes e como as sessões antigas ainda abrem.",
   "when": [
     "Controlar a sibilância em vocais após a compressão.",
     "Domar um prato brilhante ou a palhetada de um violão.",
     "Modo wide para o efeito mais antigo e mais rude que combina com alguns cantores."
   ],
   "how_to": [
-    "Ligue o Listen e varra a Frequency até ouvir a sibilância na banda do detector.",
-    "Estreite ou alargue a banda com Width (Q).",
-    "Baixe o Threshold até os \"esses\" serem reduzidos; Range limita o corte máximo.",
-    "Desligue o Listen e confira o resultado com o sinal completo."
+    "Deixe Detection em relative e Cut shape em shelf, como um novo insert abre.",
+    "Ligue o Listen removed: você ouve só o que está sendo retirado.",
+    "Aumente a Sensitivity até todos os S aparecerem e recue quando palavras passarem. Baixe a Frequency para uma voz mais escura.",
+    "Range é o máximo que ele retira. Desligue o Listen removed e confira o resultado na mix."
   ],
   "controls": [
     {
@@ -19,7 +19,7 @@
       "label": "Mode",
       "range": "band, wide",
       "default": "band",
-      "what": "Band corta apenas em torno da frequência da sibilância; wide reduz o sinal inteiro.",
+      "what": "Band corta apenas a sibilância, com o filtro que Cut shape escolhe; wide reduz o sinal inteiro.",
       "tips": ""
     },
     {
@@ -27,7 +27,7 @@
       "label": "Frequency",
       "range": "2 kHz a 16 kHz",
       "default": "6.5 kHz",
-      "what": "Centro do detector e do corte.",
+      "what": "Onde estão os \"esses\". O detector relativo e o shelf atuam de um pouco abaixo dela (0,8 vez) para cima; o detector absoluto e o bell são centrados nela.",
       "tips": ""
     },
     {
@@ -35,7 +35,7 @@
       "label": "Width (Q)",
       "range": "0,5 a 4",
       "default": "1,4",
-      "what": "Largura da banda do detector e do corte bell: maior é mais estreito.",
+      "what": "Largura da banda do detector na detecção absoluta e do corte bell: maior é mais estreito.",
       "tips": ""
     },
     {
@@ -43,7 +43,7 @@
       "label": "Threshold",
       "range": "-60 a 0 dB",
       "default": "-30 dB",
-      "what": "Nível na banda do detector acima do qual a redução começa.",
+      "what": "Só na detecção absoluta: nível na banda do detector acima do qual a redução começa.",
       "tips": ""
     },
     {
@@ -51,7 +51,7 @@
       "label": "Ratio",
       "range": "1:1 a 20:1",
       "default": "4:1",
-      "what": "Quão forte ele reduz acima do threshold.",
+      "what": "Quão forte ele reduz acima do ponto de disparo.",
       "tips": ""
     },
     {
@@ -107,18 +107,50 @@
       "label": "Listen",
       "range": "off, on",
       "default": "off",
-      "what": "Envia à saída a banda do detector para que você encontre a sibilância.",
+      "what": "Listen key: envia à saída o que o detector ouve para que você encontre a sibilância.",
+      "tips": ""
+    },
+    {
+      "key": "detect",
+      "label": "Detection",
+      "range": "absolute, relative",
+      "default": "absolute; relative em um novo insert",
+      "what": "Relative compara os \"esses\" com a voz inteira, então o ajuste vale em qualquer nível da pista. Absolute começa em um nível fixo e é mantido para sessões antigas.",
+      "tips": ""
+    },
+    {
+      "key": "sensitivity",
+      "label": "Sensitivity",
+      "range": "-30 a 0 dB",
+      "default": "-12 dB",
+      "what": "Só na detecção relativa: quanto abaixo da voz inteira a banda acima da frequência da sibilância pode ficar antes de ser cortada. Mais baixo pega mais; o botão do painel é invertido, então para a direita é mais.",
+      "tips": ""
+    },
+    {
+      "key": "shape",
+      "label": "Cut shape",
+      "range": "bell, shelf",
+      "default": "bell; shelf em um novo insert",
+      "what": "Shelf abaixa tudo acima da sibilância, pois um S é largo; bell corta só em torno da frequência. Apenas no modo band.",
+      "tips": ""
+    },
+    {
+      "key": "listen_removed",
+      "label": "Listen removed",
+      "range": "off, on",
+      "default": "off",
+      "what": "Envia à saída só o que está sendo retirado. O Listen, a chave do detector, prevalece quando os dois estão ligados.",
       "tips": ""
     }
   ],
   "technical": [
     {
       "topic": "Algoritmo",
-      "text": "Detector passa-banda (RMS calibrado em senoide), gain computer de Giannoulis, smoother ramificado; corte por um filtro bell (projeto matched de Vicanek) no modo band, ganho por amostra no modo wide."
+      "text": "Relative: um passa-altas Butterworth de segunda ordem em 0,8 vez a Frequency, sua média quadrática contra a do sinal completo na mesma janela de 2 ms, sem leitura abaixo de -70 dBFS. Absolute: um detector passa-banda (RMS calibrado em senoide). Depois, um gain computer de Giannoulis e um smoother ramificado; o corte é um shelf ou bell casado no modo band, ganho por amostra no modo wide."
     },
     {
-      "topic": "Por que um bell",
-      "text": "Uma divisão Linkwitz-Riley com a perna alta reduzida soma como um all-pass e acrescenta de 3 a 5 amostras de latência. O bell é a identidade com redução zero: sem latência, sem mudança de fase."
+      "topic": "Por que não dividir em bandas",
+      "text": "Uma divisão Linkwitz-Riley com a perna alta reduzida soma como um all-pass e acrescenta de 3 a 5 amostras de latência. O shelf e o bell são a identidade com redução zero: sem latência, sem mudança de fase."
     },
     {
       "topic": "Latência",
@@ -131,8 +163,12 @@
     {
       "topic": "Canais",
       "text": "Mono ou estéreo, linkável."
+    },
+    {
+      "topic": "Medidores",
+      "text": "Gain reduction mostra o canal mais cortado. Sibilance mostra quanto o detector está acima do ponto de disparo; em 0 dB o corte começa."
     }
   ],
-  "circuit_caption": "O passa-banda do detector encontra a sibilância; o gain computer e o smoother definem o corte aplicado por um filtro bell na mesma frequência.",
+  "circuit_caption": "O detector encontra a sibilância; o gain computer e o smoother definem o corte aplicado por um shelf ou um bell a partir da mesma frequência.",
   "family": "Dinâmica"
 }

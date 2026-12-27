@@ -9,9 +9,18 @@
     "body_db": 0.05,
     "band_db": 0.3
   },
+  "relative": {
+    "ess_db": 5.0,
+    "level_spread_db": 1.0,
+    "vowel_db": 0.5,
+    "shelf_db": 1.5,
+    "below_db": 1.0,
+    "removed_db": -100.0,
+    "wide_distortion_dbc": -60.0
+  },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["frequency", "q", "threshold", "ratio", "knee", "range", "attack", "release", "link", "output"],
+  "zipper": ["frequency", "q", "threshold", "ratio", "knee", "range", "attack", "release", "link", "output", "sensitivity"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

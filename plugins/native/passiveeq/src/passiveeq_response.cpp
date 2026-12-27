@@ -1,13 +1,15 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The passive EQ's analytic response (ADR-0272): the four matched sections
-// process() runs, at the session rate, from a copy of the knob values.
+// The passive EQ's analytic response (ADR-0272): the matched sections
+// of both racks process() runs, at the session rate, from a copy of the knobs.
 // frequency() bands: 0 low boost shelf, 1 low cut shelf, 2 high boost bell,
-// 3 high cut shelf. The iron stage is left out: its small-signal gain is
-// unity at any drive (passiveeq.h), so the graph is the linear network.
+// 3 high cut shelf, then the mid rack: 4 low peak, 5 dip, 6 high peak.
+// The iron stage is left out: its small-signal gain is unity at any drive
+// (passiveeq.h), so the graph is the linear network.
 #include <cmath>
 #include <complex>
 
+#include "mid_section.h"
 #include "sonora/dsp/biquad.h"
 #include "sonora/dsp/math.h"
 #include "sonora/native/passiveeq.h"
@@ -19,13 +21,14 @@ namespace {
 
 using namespace passiveeq;
 
-constexpr int kBandCount = 4;
+constexpr int kProgramBands = 4;
+constexpr int kBandCount = kProgramBands + kMidSections;
 
 int pick(const ParamSnapshot& p, std::uint32_t i, int n) noexcept {
     return dsp::clamp(static_cast<int>(std::lround(p.get(i, 0.0f))), 0, n - 1);
 }
 
-// The four sections' specs, exactly as PassiveEq::retune builds them.
+// The sections' specs, exactly as PassiveEq::retune and MidSection build them.
 void specs(const ParamSnapshot& p, double sample_rate, dsp::FilterSpec* out) noexcept {
     const double lf = kLfFreqs[pick(p, kLfFreq, 4)];
     const double hf = kHfFreqs[pick(p, kHfFreq, 7)];
@@ -34,7 +37,11 @@ void specs(const ParamSnapshot& p, double sample_rate, dsp::FilterSpec* out) noe
     out[1] = {dsp::Shape::LowShelf, lf * kCutRatio, kLfCutQ, -p.get(kLfAtten, 0.0f) * kCutScale};
     out[2] = {dsp::Shape::Peak, hf, p.get(kHfQ, 0.8f), p.get(kHfBoost, 0.0f)};
     out[3] = {dsp::Shape::HighShelf, haf, kHfCutQ, -p.get(kHfAtten, 0.0f)};
-    for (int b = 0; b < kBandCount; ++b) out[b].freq_hz = std::fmin(out[b].freq_hz, 0.45 * sample_rate);
+    for (int b = 0; b < kProgramBands; ++b) out[b].freq_hz = std::fmin(out[b].freq_hz, 0.45 * sample_rate);
+    const double on = p.get(kMidIn, 1.0f) >= 0.5f ? 1.0 : 0.0;
+    out[4] = mid_spec(0, kMidLoFreqs[pick(p, kMidLoFreq, 5)], on * p.get(kMidLoBoost, 0.0f), sample_rate);
+    out[5] = mid_spec(1, kMidDipFreqs[pick(p, kMidDipFreq, 11)], on * p.get(kMidDip, 0.0f), sample_rate);
+    out[6] = mid_spec(2, kMidHiFreqs[pick(p, kMidHiFreq, 5)], on * p.get(kMidHiBoost, 0.0f), sample_rate);
 }
 
 class PassiveEqResponse final : public ResponseModel {
@@ -66,9 +73,11 @@ public:
         dsp::FilterSpec sp[kBandCount];
         specs(p, 48000.0, sp);
         // x is the design frequency; the choice parameter it drags is x_param.
-        const std::int32_t x_param[kBandCount] = {kLfFreq, kLfFreq, kHfFreq, kHfAttenFreq};
-        const std::int32_t y_param[kBandCount] = {kLfBoost, kLfAtten, kHfBoost, kHfAtten};
-        const std::int32_t wheel[kBandCount] = {-1, -1, kHfQ, -1};
+        const std::int32_t x_param[kBandCount] = {kLfFreq, kLfFreq, kHfFreq, kHfAttenFreq,
+                                                  kMidLoFreq, kMidDipFreq, kMidHiFreq};
+        const std::int32_t y_param[kBandCount] = {kLfBoost, kLfAtten, kHfBoost, kHfAtten,
+                                                  kMidLoBoost, kMidDip, kMidHiBoost};
+        const std::int32_t wheel[kBandCount] = {-1, -1, kHfQ, -1, -1, -1, -1};
         std::uint32_t n = 0;
         for (int b = 0; b < kBandCount && n < max; ++b) {
             GraphNode& nd = out[n++];
@@ -77,6 +86,7 @@ public:
             nd.x_param = x_param[b];
             nd.y_param = y_param[b];
             nd.wheel_param = wheel[b];
+            nd.bypass_param = b < kProgramBands ? -1 : static_cast<std::int32_t>(kMidIn);
             nd.x = static_cast<float>(sp[b].freq_hz);
             nd.y = static_cast<float>(sp[b].gain_db);
             nd.active = sp[b].gain_db != 0.0;

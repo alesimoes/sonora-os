@@ -13,7 +13,7 @@
 // spec: {product, line, top, bottom, ink, finish, units, look, meter,
 //        controls: [{key, label, kind ("K" big knob, "k" small knob, "T"
 //        toggle, "S" selector, "D" dial), row, marks, enabledKey, enabledStep, amongKey, among,
-//        fromKey, fromPosition, band, column}], covered, curve}
+//        fromKey, fromPosition, band, column, invert}], covered, curve, trigger}
 import QtQuick
 import Sonora
 
@@ -28,6 +28,8 @@ FacePanel {
     // A meter only for a unit that says it publishes its gain reduction: a
     // dial that could never move would read as a unit that never works.
     readonly property bool metered: spec.meter === true && face.declares("gain_reduction")
+    // The detector's level against its trigger point, under that meter.
+    readonly property bool triggered: metered && spec.trigger !== undefined && spec.trigger !== "" && face.hasMeter(spec.trigger)
     // The readout window, for a unit that generates rather than reduces: only
     // when the plug-in declares the meter the table names.
     readonly property bool readout: spec.readout !== undefined && spec.readout !== "" && face.hasMeter(spec.readout)
@@ -195,6 +197,7 @@ FacePanel {
                         face: rack.face; param: slot.modelData.key
                         x: -size / 2; y: -size / 2 - (slot.big ? 6 : 4)
                         look: slot.big ? rack.spec.look : "mini"
+                        invert: slot.modelData.invert === true
                         size: slot.big ? rack.bigSize : rack.smallSize
                         marks: slot.big ? slot.modelData.marks : []
                         ticks: slot.big
@@ -291,13 +294,25 @@ FacePanel {
         objectName: "faceVu"
         visible: rack.metered
         x: rack.width - rack.earWidth - 16 - width
-        y: (rack.height - height) / 2
+        y: (rack.height - height - (rack.triggered ? triggerBar.height + 6 : 0)) / 2
         width: 170; height: 95
         wordmark: rack.spec.product
         readonly property var gr: rack.face.meter("gain_reduction")
         valid: gr.valid === true
         value: -gr.value
         caption: "GAIN REDUCTION"
+    }
+
+    FaceTriggerBar {
+        id: triggerBar
+        objectName: "faceTriggerBar"
+        visible: rack.triggered
+        x: rack.width - rack.earWidth - 16 - width
+        y: (rack.height + 95 + 6 - height) / 2
+        width: 170
+        ink: rack.ink
+        level: rack.triggered && rack.face.meterValues[rack.spec.trigger] !== undefined
+               ? rack.face.meterValues[rack.spec.trigger] : ({ valid: false, value: 0 })
     }
 
     FaceBassMonoCurve {
