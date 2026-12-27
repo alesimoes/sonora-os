@@ -606,6 +606,9 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // Argument: the device id as the list names it; "" for the default.
         {"audio.device.select", CommandTarget::None, "Move the stream to another audio device",
          true},
+        // api/audio_output.h. Argument: a device id with playback channels;
+        // "" to follow the device recorded from.
+        {"audio.output.select", CommandTarget::None, "Play through another audio device", true},
         // --- two or more interfaces (ADR-0289, protocol 101, api/device_set.h) ---
         // Only an engine announcing audio.device_set runs them; the outcome
         // stands in the DeviceSet event. Argument: a unit key.

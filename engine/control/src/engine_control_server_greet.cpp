@@ -9,6 +9,7 @@
 #include "sonora/api/about.h"
 #include "sonora/api/unused_media.h"
 #include "sonora/api/audio_device.h"
+#include "sonora/api/audio_output.h"
 #include "sonora/api/bounce_report.h"
 #include "sonora/api/consolidate_argument.h"
 #include "sonora/api/device_set.h"
@@ -70,6 +71,8 @@ void EngineControlServer::greet(ClientId id) {
     hello.capabilities.push_back(api::kCapabilityPitchTune);
     if (opts_.device_set != nullptr) hello.capabilities.push_back(api::kCapabilityDeviceSet);
     if (opts_.devices != nullptr) hello.capabilities.push_back(api::kCapabilityAudioDevice);
+    if (opts_.devices != nullptr && opts_.devices->chooses_output())
+        hello.capabilities.push_back(api::kCapabilityAudioOutput);
     if (opts_.switch_rate) hello.capabilities.push_back(api::kCapabilityEngineRate);
     if (elastic_) hello.capabilities.push_back(api::kCapabilityElastic);
     if (loop_preview_) hello.capabilities.push_back(api::kCapabilityLoopPreview);
@@ -105,7 +108,7 @@ void EngineControlServer::greet(ClientId id) {
     for (const std::string* e :
          {&session_folder_, &latency_, &inputs_missing_, &take_failed_, &fatal_,
           &recovery_offer_, &bounce_, &render_event_, &consolidate_, &audio_devices_,
-          &ltc_event_, &device_set_event_, &missing_media_}) {
+          &audio_output_, &ltc_event_, &device_set_event_, &missing_media_}) {
         if (!e->empty()) send_to(client, *e);
     }
     send_settings_report(client);

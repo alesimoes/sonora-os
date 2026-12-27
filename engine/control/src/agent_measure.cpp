@@ -69,7 +69,8 @@ api::AgentMeasure MixMeasure::result() const {
 AgentMeasureJob::~AgentMeasureJob() { cancel(); }
 
 bool AgentMeasureJob::start(const model::Snapshot& staged, const std::string& session_dir,
-                            std::shared_ptr<const OfflineInsertsEnv> inserts, std::string& why) {
+                            std::shared_ptr<const OfflineInsertsEnv> inserts, std::string& why,
+                            uint32_t declick_frames) {
     cancel();
     api::BounceOptions opts;
     opts.mode = api::BounceMode::Offline;
@@ -82,11 +83,12 @@ bool AgentMeasureJob::start(const model::Snapshot& staged, const std::string& se
     done_.store(false, std::memory_order_relaxed);
     ok_ = false;
     why_.clear();
-    worker_ = std::thread([this, snap = staged, session_dir, range, inserts]() {
+    worker_ = std::thread([this, snap = staged, session_dir, range, inserts, declick_frames]() {
         MixMeasure m;
         BounceHooks hooks;
         hooks.cancel = &cancel_;
         hooks.inserts = inserts.get();
+        hooks.declick_frames = declick_frames;
         MeasureTarget target(m);
         std::string error;
         ok_ = m.prepare(snap.settings.sample_rate) &&

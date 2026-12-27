@@ -36,6 +36,9 @@ struct ConsolidateHooks {
     // Polled once per block; set it from another thread to stop. The file
     // is then removed and nothing reaches the document.
     const std::atomic<bool>* cancel = nullptr;
+    // The live session's PlaybackConfig::declick_frames, so the file has the
+    // edges playback has (ADR-0386).
+    uint32_t declick_frames = 0;
 };
 
 // What render_range() made.

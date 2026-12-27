@@ -51,6 +51,8 @@ public:
     void set_render(RenderFn render) {
         if (render) render_ = std::move(render);
     }
+    // ConsolidateHooks::declick_frames of every render.
+    void set_declick_frames(uint32_t frames) { declick_frames_ = frames; }
 
     // True from start() until collect(). The control thread's.
     bool active() const { return active_; }
@@ -72,6 +74,7 @@ private:
     void run(const model::Snapshot& snapshot, const std::vector<ConsolidateRequest>& requests);
 
     RenderFn render_;
+    uint32_t declick_frames_ = 0;
     std::thread worker_;
     std::atomic<model::Id> current_{0};
     std::atomic<bool> cancel_{false};

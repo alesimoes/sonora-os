@@ -98,9 +98,38 @@ int test_arming_twice_keeps_the_first_deadline() {
     return 0;
 }
 
+// One step of a process that carries on: past its deadline it ends the
+// process, and finished in time it leaves nothing armed.
+int test_a_step_is_bounded_and_disarmed() {
+    pid_t pid = ::fork();
+    CHECK(pid >= 0);
+    if (pid == 0) {
+        const sonora::StepWatchdog bound(1, "test: step hung\n");
+        for (;;) ::pause();
+    }
+    double took = 0.0;
+    int status = wait_child(pid, 60, took);
+    CHECK(status != -1);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 1);
+
+    pid = ::fork();
+    CHECK(pid >= 0);
+    if (pid == 0) {
+        { const sonora::StepWatchdog bound(1, "test: should not print\n"); }
+        // Past the deadline the step had.
+        ::usleep(1500000);
+        ::_exit(0);
+    }
+    status = wait_child(pid, 60, took);
+    CHECK(status != -1);
+    CHECK(WIFEXITED(status) && WEXITSTATUS(status) == 0);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
+    if (test_a_step_is_bounded_and_disarmed() != 0) return 1;
     if (test_hung_teardown_is_ended() != 0) return 1;
     if (test_prompt_exit_keeps_its_status() != 0) return 1;
     if (test_arming_twice_keeps_the_first_deadline() != 0) return 1;

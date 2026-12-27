@@ -9,6 +9,7 @@
 #include <string>
 
 #include "sonora/api/audio_device.h"
+#include "sonora/api/audio_output.h"
 
 namespace sonora::api::testing {
 
@@ -48,6 +49,25 @@ bool FakeEngine::audio_device_command(const CommandRequest& r, std::string& why)
         audio_device_refused_.clear();
     }
     post_event(to_event(fake_devices(audio_device_, audio_device_refused_)));
+    return present;
+}
+
+bool FakeEngine::audio_output_command(const CommandRequest& r, std::string& why) {
+    if (audio_device_.empty()) audio_device_ = kFakeUsbDevice;
+    AudioOutputReport out;
+    bool present = r.argument.empty();
+    for (const AudioDeviceInfo& d : fake_devices(audio_device_, "").devices) {
+        present = present || (d.id == r.argument && d.playback_channels > 0);
+    }
+    if (present) {
+        audio_output_ = r.argument;
+    } else {
+        why = "\"" + r.argument + "\" is not connected; refresh the list";
+        out.refused = why;
+    }
+    out.chosen = audio_output_;
+    out.current = audio_output_.empty() ? audio_device_ : audio_output_;
+    post_event(to_event(out));
     return present;
 }
 

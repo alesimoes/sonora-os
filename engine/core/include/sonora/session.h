@@ -40,6 +40,10 @@ class DevicePad;
 // The playback path's fixed maxima and cache sizing (ADR-0009 §4.3, §4.5).
 // Everything here is allocated when the session is created; a plan that
 // needs more is refused by the builder, naming the limit.
+// 2 ms: long enough that a step is no click, short enough that an attack
+// just after a cut keeps its edge.
+constexpr uint32_t default_declick_frames(uint32_t sample_rate) { return sample_rate / 500; }
+
 struct PlaybackConfig {
     // ADR-0009 Unverified 1 settles both; placeholders until then.
     uint32_t chunk_frames = 16384;
@@ -103,6 +107,11 @@ struct PlaybackConfig {
     // block boundary, which clicks. A punch's own crossfade replaces it at
     // the punch points (PunchRange). 0 switches at once.
     uint32_t monitor_ramp_frames = 64;
+    // How long the plan smooths a clip edge that is a hard cut (ADR-0386).
+    // engine/control applies it as it builds a plan; the audio thread only
+    // meets the fades. 0: none, so a test hears the document sample for
+    // sample. The engine sets default_declick_frames().
+    uint32_t declick_frames = 0;
     // The pan law of the plan the session starts with, before engine/control
     // publishes one: session-format.md's default. A different law in the
     // first published plan would be heard as a ramp in its first block.

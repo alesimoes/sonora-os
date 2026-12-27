@@ -13,6 +13,8 @@ the device once it comes or is picked. `--wait-for-inputs` stays as an opt-in
 flag; its default is 0 and nothing at start blocks on a device. Protocol 78
 adds the commands `audio.device.list` and `audio.device.select`, the event
 `EventKind::AudioDevices` (12) and the capability `audio.device`.
+Amended 2026-12-27: the output device is chosen apart from the input's and kept,
+and a stream that stops is opened again without a restart (last section).
 
 ## Context
 The owner (2026-11-15): "Inside Sonora we must be able to select the audio
@@ -110,3 +112,35 @@ refuses a second choice so inputs never move under the tracks by themselves).
 - **Buffer and rate at run time:** the session's rate is a construction-time
   value and the plug-in hosts are built for one block size; changing them
   live is a re-architecture, not this item.
+
+## Amendment of 2026-12-27: the output device, and a lost stream
+**Output device.** The outputs followed the card recorded from, so headphones patched by hand
+were lost at every start and reconnect.
+- Contract, `contracts/backend`: `choose_playback_device()` and `playback_device()`, both with a
+  default, so ALSA and multi are unchanged (their outputs are not patched and a choice is
+  refused in words). JACK undoes only the outputs' links to physical ports.
+- Wire (`contracts/api/include/sonora/api/audio_output.h`): the command `audio.output.select` (a
+  device id, "" to follow the input), the standing event `EventKind::AudioOutput` (20) and the
+  capability `audio.output`. An interface built before it refuses the new event kind, so the
+  merge needs the next protocol number, which the coordinator reserves; until then an engine and
+  an interface of different builds must not be mixed.
+- The choice is kept in `output-device` beside the preferences file, not in EngineSettings, whose
+  wire form would change. It holds across a change of input device.
+- While the chosen device is away the default one plays; once a second the engine goes back to
+  the chosen one if it has returned, except during a take. A patch made by hand stands.
+- Refused while a take records. Following the desktop's own default output is not offered.
+
+**Lost stream.** This replaces the second consequence above. A stream that stops (suspend, a card
+or the server gone) no longer ends an interactive engine:
+- the control thread closes the take, keeps what it recorded and says so, sets the dead backend
+  aside (`SwitchableBackend::let_go()`), and the housekeeping's `try_open()` opens the device
+  again. It is pinned to the device that was recorded from, so the laptop's microphone does not
+  take the place of an interface still waking up. No Fatal event is sent.
+- Letting go can block on a wedged server: a 5 s watchdog then ends the process.
+- `--backend multi`, `--record` and a stop caused by a rate switch leave as before.
+- If the server returns with another buffer size, the operator is told to restart: the plug-in
+  hosts are built for one block size.
+- The desktop launcher starts an engine that died after it was listening again, up to 5 times, as
+  the unit does on the appliance.
+
+Unverified on hardware: a real suspend, and a Bluetooth headset under PipeWire.

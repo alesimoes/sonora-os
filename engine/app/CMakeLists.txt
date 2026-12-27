@@ -1,7 +1,8 @@
 add_executable(sonora-engine
   src/main.cpp src/exit_watchdog.cpp
   src/device_policy.cpp src/plugin_paths.cpp src/settings_flags.cpp
-  src/rate_switch.cpp src/server_rate.cpp src/multi_interface.cpp src/usage.cpp)
+  src/rate_switch.cpp src/server_rate.cpp src/multi_interface.cpp src/usage.cpp
+  src/audio_recovery.cpp)
 target_include_directories(sonora-engine PRIVATE include)
 # Headless since M7: interfaces connect on the control socket. Nothing of
 # ui/ is linked. On a terminal the engine starts sonora-tui, a separate
@@ -23,6 +24,12 @@ add_executable(test_exit_watchdog tests/test_exit_watchdog.cpp src/exit_watchdog
 target_include_directories(test_exit_watchdog PRIVATE include)
 target_link_libraries(test_exit_watchdog PRIVATE Threads::Threads)
 add_test(NAME exit_watchdog COMMAND test_exit_watchdog)
+
+# A lost stream set aside and opened again (ADR-0248 amendment).
+add_executable(test_audio_recovery tests/test_audio_recovery.cpp src/audio_recovery.cpp)
+target_include_directories(test_audio_recovery PRIVATE include)
+target_link_libraries(test_audio_recovery PRIVATE sonora_control sonora_backend_fake Threads::Threads)
+add_test(NAME audio_recovery COMMAND test_audio_recovery)
 
 # The plugin catalog cache's default path and the image build id (ADR-0012,
 # amendment of 2026-10-19, changes A and B).

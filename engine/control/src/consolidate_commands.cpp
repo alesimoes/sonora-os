@@ -40,6 +40,7 @@ std::vector<ConsolidateRequest> requests_of(const api::ConsolidateArgument& a) {
 
 void EngineControlServer::install_consolidate_commands() {
     consolidate_job_.set_render(opts_.consolidate_render);
+    consolidate_job_.set_declick_frames(session_.config().playback.declick_frames);
     registry_.install("session.consolidate",
                       ExplainingHandler([this](const CommandContext& ctx, std::string& why) {
                           api::ConsolidateArgument a;

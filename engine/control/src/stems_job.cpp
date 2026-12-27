@@ -37,6 +37,7 @@ void StemsJob::run(const std::string& session_dir, Work work) {
     active_ = true;
     worker_ = std::thread([this, work = std::move(work)]() {
         BounceHooks hooks;
+        hooks.declick_frames = declick_frames_;
         hooks.cancel = &cancel_;
         hooks.progress = [this](double f) {
             permille_.store(static_cast<uint32_t>(f * 1000.0), std::memory_order_relaxed);

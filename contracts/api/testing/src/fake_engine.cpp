@@ -486,7 +486,7 @@ const std::vector<std::string>& FakeEngine::engine_commands() {
         "track.unfreeze", "track.render_cancel",
         "session.consolidate", "session.consolidate_cancel",
         "sample.edit", "plugin.editor.open", "plugin.editor.close",
-        "audio.device.list", "audio.device.select", "sync.ltc.set",
+        "audio.device.list", "audio.device.select", "audio.output.select", "sync.ltc.set",
         "plugin.graph.watch", "plugin.graph.unwatch", "plugin.retry",
     };
     return ids;
@@ -2247,6 +2247,7 @@ bool FakeEngine::command(const CommandRequest& r, std::string& why) {
         return parse_graph_insert(r.argument, insert, why);
     }
     if (id == "audio.device.list" || id == "audio.device.select") return audio_device_command(r, why);
+    if (id == "audio.output.select") return audio_output_command(r, why);
     if (id == "session.place_recovered") return place_recovered(why);
     if (id == "session.leave_recovered") {
         if (offered_.empty()) {

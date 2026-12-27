@@ -83,7 +83,8 @@ public:
 signals:
     void changed();
     // The engine moved to another device than the one it reported before:
-    // an operator's pick, not the first report (ADR-0274 offers tracks then).
+    // an operator's pick, not the first report nor the same device back after
+    // it was lost (ADR-0274 offers tracks then).
     void deviceSwitched();
 
 private:
@@ -92,6 +93,7 @@ private:
     api::AudioDeviceReport report_;
     bool reported_ = false;
     int selected_ = -1;
+    std::string last_running_;   // outlives a report with none in use
     QString refusal_;
     Send send_;
     Capability available_;

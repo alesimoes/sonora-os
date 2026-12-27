@@ -19,17 +19,34 @@ mkdir -p "$T/bin" "$T/run/sonora" "$T/home"
 cat > "$T/engine" <<FAKE
 #!/bin/sh
 echo "\$*" > "$T/engine.args"
+echo start >> "$T/engine.starts"
 while [ \$# -gt 0 ]; do
   [ "\$1" = --control-socket ] && sock=\$2
   shift
 done
 mkdir -p "\$(dirname "\$sock")"
-exec python3 -I -c 'import socket,sys,time
-s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1); time.sleep(60)' "\$sock"
+# Dies once the interface is up, as many times as the file has lines.
+if [ -s "$T/deaths" ]; then
+  sed -i 1d "$T/deaths"
+  python3 -I -c 'import socket,sys
+s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1)' "\$sock"
+  while [ ! -e "$T/ui.args" ]; do sleep 0.1; done
+  exit 1
+fi
+exec python3 -I -c 'import os,socket,sys,time
+s=socket.socket(socket.AF_UNIX); s.bind(sys.argv[1]); s.listen(1)
+open(sys.argv[2],"w").write(str(os.getpid())); time.sleep(60)' "\$sock" "$T/engine.pid"
 FAKE
 cat > "$T/ui" <<FAKE
 #!/bin/sh
 echo "\$*" > "$T/ui.args"
+# Stays open until the engine started this many times.
+want=\$(cat "$T/ui.waits" 2>/dev/null || echo 0)
+i=0
+while [ "\$(wc -l < "$T/engine.starts")" -lt "\$want" ] || { [ "\$want" -gt 0 ] && [ ! -e "$T/engine.pid" ]; }; do
+  i=\$((i + 1)); [ "\$i" -gt 300 ] && exit 9
+  sleep 0.1
+done
 exit 0
 FAKE
 # The probe stands in for a connect: PROBE_LIVE=1 answers, else the socket is stale.
@@ -58,8 +75,10 @@ SOCK="$T/run/sonora/engine.sock"
 echo '{}' > "$T/X.sonora"
 mkdir "$T/Folder.sonora"
 
+gone() { ! kill -0 "$1" 2>/dev/null; }
+
 launch() { # launch ARGS...; rc in $rc, output in $T/out
-  rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log" "$SOCK"
+  rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log" "$SOCK" "$T/engine.starts" "$T/engine.pid"
   rc=0
   (cd "$T" && timeout 60 "$LAUNCHER" "$@") > "$T/out" 2>&1 < /dev/null || rc=$?
 }
@@ -92,6 +111,16 @@ check "missing file: named" contains "$T/out" "no such session: missing.sonora"
 
 launch --bogus
 check "unknown option: exit 2" test "$rc" -eq 2
+
+# --- an engine that dies under the interface is started again
+echo x > "$T/deaths"; echo 2 > "$T/ui.waits"
+launch --backend fake X.sonora
+check "engine died: the interface stayed open, exit 0" test "$rc" -eq 0
+check "engine died: started again, once" test "$(wc -l < "$T/engine.starts")" -eq 2
+check "engine died: said so" contains "$T/out" "starting it again"
+check "engine died: the second one is stopped with the interface" \
+  gone "$(cat "$T/engine.pid")"
+rm -f "$T/deaths" "$T/ui.waits" "$SOCK"
 
 # --- single instance: a live socket means no second engine
 rm -f "$T/engine.args" "$T/ui.args" "$T/notify.log"

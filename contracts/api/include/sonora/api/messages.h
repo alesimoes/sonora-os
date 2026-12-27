@@ -869,6 +869,12 @@ enum class EventKind : uint32_t {
     // the agent asked for, relayed for the interface to run on its own
     // registry (api/agent_ui_relay.h). Not standing.
     InterfaceCommand = 19,
+    // The device the outputs play through and the one chosen for them
+    // (api/audio_output.h, ADR-0248 amendment of 2026-12-27): `text`
+    // encode_audio_output(), flags 0. The latest stands; a client that
+    // attaches later is sent it. Sent only by an engine that announces
+    // "audio.output". An interface built before it refuses the kind.
+    AudioOutput = 20,
 };
 
 // EngineEvent::flags of a Consolidate.

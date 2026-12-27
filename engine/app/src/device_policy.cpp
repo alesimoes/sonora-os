@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/device_policy.h"
 
+#include <filesystem>
 #include <fstream>
+#include <system_error>
 
 namespace sonora {
 
@@ -32,6 +34,31 @@ std::string read_device_setting(const std::vector<std::string>& paths,
         }
     }
     return {};
+}
+
+bool write_device_setting(const std::string& path, const std::string& device, std::string& why) {
+    if (path.empty()) return true;
+    namespace fs = std::filesystem;
+    std::error_code ec;
+    if (device.empty()) {
+        fs::remove(path, ec);
+        if (ec) why = "cannot remove " + path + ": " + ec.message();
+        return !ec;
+    }
+    fs::create_directories(fs::path(path).parent_path(), ec);
+    // Renamed into place: a full disk leaves the choice kept before.
+    const std::string part = path + ".part";
+    std::ofstream out(part, std::ios::trunc);
+    out << "# The device Sonora plays through, chosen in Preferences\n" << device << '\n';
+    out.close();
+    if (!out) {
+        why = "cannot write " + path;
+        fs::remove(part, ec);
+        return false;
+    }
+    fs::rename(part, path, ec);
+    if (ec) why = "cannot write " + path + ": " + ec.message();
+    return !ec;
 }
 
 Fallback fall_back_after_wait(backend::AudioBackend& audio) {

@@ -78,8 +78,8 @@ public:
     }
     using SettingsSink = std::function<void(const api::EngineSettingsReport& report)>;
     void setSettingsSink(SettingsSink sink) { settings_sink_ = std::move(sink); }
-    // Each AudioDevices event (ADR-0248), from poll(), for the Preferences'
-    // device row; they are not among take_events()'s.
+    // Each AudioDevices and AudioOutput event (ADR-0248), from poll(), for the
+    // Preferences' device rows; they are not among take_events()'s.
     using DeviceSink = std::function<void(const api::EngineEvent& event)>;
     void setDeviceSink(DeviceSink sink) { device_sink_ = std::move(sink); }
     // Each DeviceSet event (ADR-0289, protocol 102), raw, for the Interfaces

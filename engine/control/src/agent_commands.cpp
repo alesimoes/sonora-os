@@ -62,6 +62,7 @@ public:
         std::function<void(const api::EngineEvent&)> post;
         std::function<std::string()> session_dir;
         std::function<std::shared_ptr<const OfflineInsertsEnv>()> inserts;
+        uint32_t declick_frames = 0;   // the live session's (ADR-0386)
         std::function<void(uint64_t, uint64_t, bool, const std::string&)> reply;
         std::function<bool(const api::AgentCommand&, const model::Snapshot&, AgentStagedOps&,
                            std::string&)>
@@ -88,7 +89,7 @@ public:
         return d_.staged_ops(c, staged, out, why);
     }
     bool start_measure(const model::Snapshot& staged, std::string& why) override {
-        return measure_.start(staged, d_.session_dir(), d_.inserts(), why);
+        return measure_.start(staged, d_.session_dir(), d_.inserts(), why, d_.declick_frames);
     }
     MeasurePoll poll_measure(api::AgentMeasure& out, std::string& why) override {
         bool ok = false;
@@ -146,6 +147,7 @@ void EngineControlServer::install_agent_commands() {
     };
     d.session_dir = [this]() { return *session_.folder(); };
     d.inserts = [this]() { return offline_inserts_env(); };
+    d.declick_frames = session_.config().playback.declick_frames;
     d.reply = [this](uint64_t client, uint64_t seq, bool ok, const std::string& text) {
         reply(client, seq, ok ? DispatchResult::Ok : DispatchResult::Failed, text);
     };

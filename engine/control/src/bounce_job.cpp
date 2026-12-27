@@ -36,8 +36,10 @@ bool BounceJob::start(Session& session, PlaybackController& playback,
         return true;
     }
     active_ = true;
-    worker_ = std::thread([this, snap = snapshot, session_dir, opts, inserts = std::move(inserts)]() {
+    worker_ = std::thread([this, snap = snapshot, session_dir, opts, inserts = std::move(inserts),
+                           declick = session.config().playback.declick_frames]() {
         BounceHooks hooks;
+        hooks.declick_frames = declick;
         hooks.cancel = &cancel_;
         hooks.inserts = inserts.get();
         hooks.progress = [this](double f) {

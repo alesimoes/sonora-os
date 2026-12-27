@@ -58,8 +58,10 @@ public:
     // Refuses at once (`why`) what the render cannot play; otherwise starts
     // the worker on its own copy of `staged`.
     // `inserts` null: no hosting, and an active insert is refused.
+    // `declick_frames` is BounceHooks::declick_frames.
     bool start(const model::Snapshot& staged, const std::string& session_dir,
-               std::shared_ptr<const OfflineInsertsEnv> inserts, std::string& why);
+               std::shared_ptr<const OfflineInsertsEnv> inserts, std::string& why,
+               uint32_t declick_frames = 0);
     // False while it runs; then `ok` and `out` or `why`, and the worker is joined.
     bool finished(bool& ok, api::AgentMeasure& out, std::string& why);
     // Stops the render at its next block and joins it.

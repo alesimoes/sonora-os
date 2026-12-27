@@ -5,7 +5,8 @@
 // Refresh and Apply send the engine's commands and nothing else; a refused
 // Apply keeps the device in use shown and holds the engine's reason; with
 // no "audio.device" engine nothing is sent and the row says why; and
-// ControlAdapter hands the event to the row, not to the shell's events.
+// ControlAdapter hands the event to the row, not to the shell's events. The
+// output row (amendment of 2026-12-27) follows AudioOutput the same way.
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -13,6 +14,7 @@
 #include <QCoreApplication>
 
 #include "audio_device_controls.h"
+#include "audio_output_controls.h"
 #include "control_adapter.h"
 #include "sonora/api/fake_engine.h"
 
@@ -144,6 +146,62 @@ void no_engine_path() {
     CHECK(lost.refusal().contains(QStringLiteral("could not be asked")));
 }
 
+// The same device back after it was lost is no pick; another one is.
+void a_device_back_is_not_a_switch() {
+    AudioDeviceControls row;
+    int switched = 0;
+    QObject::connect(&row, &AudioDeviceControls::deviceSwitched, &row, [&switched]() { ++switched; });
+    row.on_report(devices("UMC1820 Pro"));
+    row.on_report(devices(""));
+    row.on_report(devices("UMC1820 Pro"));
+    CHECK(switched == 0);
+    row.on_report(devices("Built-in Audio Pro"));
+    CHECK(switched == 1);
+}
+
+void the_output_row() {
+    AudioOutputControls row;
+    std::vector<Sent> sent;
+    bool capable = true;
+    row.set_link(
+        [&sent](const std::string& c, const std::string& a) {
+            sent.push_back({c, a});
+            return uint64_t{sent.size()};
+        },
+        [&capable]() { return capable; });
+    api::AudioDeviceReport list = devices("UMC1820 Pro");
+    list.devices.push_back({"USB Mic", 1, 0, true});
+    row.on_devices(list);
+    row.on_report({"", "UMC1820 Pro", ""});
+    // The input's device first; a device with no outputs is not offered.
+    CHECK(row.choices().size() == 4 && row.chosenIndex() == 0 && !row.waiting());
+    CHECK(row.choices()[3] == QStringLiteral("HDMI Out"));
+    CHECK(row.stateText() == QStringLiteral("Playing through UMC1820 Pro"));
+
+    CHECK(row.pick(3));
+    CHECK(sent.size() == 1 && sent[0].command == "audio.output.select" &&
+          sent[0].argument == "HDMI Out");
+    // Nothing shown moves until the engine says so.
+    CHECK(row.chosenIndex() == 0);
+    row.on_report({"HDMI Out", "HDMI Out", ""});
+    CHECK(row.chosenIndex() == 3 && !row.waiting());
+
+    // Away: still the choice, and the row says what plays meanwhile.
+    list.devices.erase(list.devices.begin() + 2);
+    row.on_devices(list);
+    row.on_report({"HDMI Out", "UMC1820 Pro", ""});
+    CHECK(row.waiting() && row.chosenIndex() == 3);
+    CHECK(row.choices()[3].contains(QStringLiteral("not connected")));
+    CHECK(row.stateText().contains(QStringLiteral("playing through UMC1820 Pro")));
+
+    CHECK(row.pick(0) && sent.size() == 2 && sent[1].argument.empty());
+    row.on_report({"HDMI Out", "UMC1820 Pro", "a take is recording"});
+    CHECK(row.refusal().contains(QStringLiteral("take")));
+    CHECK(!row.pick(9) && sent.size() == 2);
+    capable = false;
+    CHECK(!row.pick(0) && sent.size() == 2 && row.refusal().contains(QStringLiteral("cannot")));
+}
+
 // FakeEngine, with AudioDevices events waiting for the next poll as on a
 // socket.
 class DeviceEngine final : public api::EngineControl {
@@ -161,6 +219,7 @@ public:
         waiting_.clear();
     }
     void announce(const api::AudioDeviceReport& r) { waiting_.push_back(api::to_event(r)); }
+    void announce(const api::AudioOutputReport& r) { waiting_.push_back(api::to_event(r)); }
 
 private:
     api::testing::FakeEngine engine_;
@@ -181,6 +240,10 @@ void the_adapter_routes_the_event() {
     api::AudioDeviceReport r;
     std::string why;
     CHECK(!told.empty() && api::from_event(told[0], r, why) && r.current == "UMC1820 Pro");
+    backend.announce(api::AudioOutputReport{"UMC1820 Pro", "UMC1820 Pro", ""});
+    adapter.poll(replies);
+    api::AudioOutputReport out;
+    CHECK(told.size() == 2 && api::from_event(told[1], out, why) && out.chosen == "UMC1820 Pro");
     std::vector<EngineEvent> shell;
     adapter.take_events(shell);
     for (const EngineEvent& e : shell) CHECK(e.text.find("UMC1820 Pro") == std::string::npos);
@@ -193,6 +256,8 @@ int main(int argc, char** argv) {
     no_device_then_apply();
     refusal_is_held();
     no_engine_path();
+    a_device_back_is_not_a_switch();
+    the_output_row();
     the_adapter_routes_the_event();
     if (failures != 0) {
         std::fprintf(stderr, "%d failure(s)\n", failures);

@@ -25,6 +25,10 @@ std::vector<std::string> device_setting_paths(const char* home,
 // otherwise `from`, if given, is set to the file it came from.
 std::string read_device_setting(const std::vector<std::string>& paths,
                                 std::string* from = nullptr);
+// Makes `path` name `device`, so read_device_setting() finds it at the next
+// start; an empty device removes the file. False, with `why`, when the disk
+// refused. An empty path keeps nothing and is not a failure.
+bool write_device_setting(const std::string& path, const std::string& device, std::string& why);
 
 struct Fallback {
     bool ok = true;

@@ -688,6 +688,8 @@ private:
     bool editor_command(const CommandRequest& r, std::string& why);
     // audio.device.list and .select (fake_engine_devices.cpp, ADR-0248).
     bool audio_device_command(const CommandRequest& r, std::string& why);
+    bool audio_output_command(const CommandRequest& r, std::string& why);
+    std::string audio_output_;
     std::string audio_device_;
     std::string audio_device_refused_;
     // loop.preview.start and .stop (fake_engine_loop_preview.cpp, ADR-0260).

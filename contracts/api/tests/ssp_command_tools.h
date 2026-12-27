@@ -240,7 +240,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "session.leave_recovered", "session.consolidate", "session.consolidate_cancel",
     "latency.measure", "latency.cancel", "latency.set", "latency.report", "sync.ltc.set", "plugin.rescan",
     "plugin.block", "plugin.unblock", "plugin.editor.open", "plugin.editor.close",
-    "audio.device.list", "audio.device.select", "devices.list", "devices.set_master",
+    "audio.device.list", "audio.device.select", "audio.output.select", "devices.list", "devices.set_master",
     "devices.measure_latency", "loop.preview.start", "loop.preview.stop", "engine.rate.switch",
     "plugin.graph.watch", "plugin.graph.unwatch", "plugin.retry", "mix.plan.propose",
     "mix.features", "mix.plan.apply", "mix.refx.register", "agent.begin", "agent.read",

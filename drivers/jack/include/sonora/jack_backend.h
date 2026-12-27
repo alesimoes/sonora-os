@@ -39,6 +39,8 @@ public:
     bool input_connected(uint32_t index) const override;
     int connect_outputs_in_order() override;
     int connected_output_count() const override;
+    bool choose_playback_device(const std::string& device) override;
+    std::string playback_device() const override;
     bool choose_capture_device(const std::string& device) override;
     void deactivate() noexcept override;
 

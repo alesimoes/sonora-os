@@ -309,6 +309,16 @@ public:
         // stream to, before it is stored as the Preferences device, so the
         // store counts it as running rather than pending a restart.
         std::function<void(const std::string& device)> device_switched;
+        // Keeps the output device an audio.output.select moved to for the
+        // next start ("" for the default); false, with `why`, when it could
+        // not. Empty: the choice lasts for this run.
+        std::function<bool(const std::string& device, std::string& why)> keep_output;
+        // Asked, on the control thread, once the backend has stopped (fatal())
+        // and the take, if any, is closed: true when the stopped stream was
+        // set aside and the housekeeping will open one again, so the session
+        // stays up with no device meanwhile. False, or empty: the loss is
+        // announced as Fatal and the wiring layer leaves.
+        std::function<bool()> audio_lost;
         // Seconds of stereo the loop preview's voice holds (ADR-0260; the
         // app passes api::kLoopPreviewMaxSeconds). 0: no voice, and
         // loop.preview.* and the "loop.preview" capability are absent.
@@ -916,6 +926,17 @@ private:
     bool run_stereo(bool combine, const std::string& argument, std::string& why);
     void stereo_notice(const std::string& text);
     bool select_audio_device(const std::string& device, std::string& why);
+    // audio.output.select and the AudioOutput event (audio_output_commands.cpp,
+    // ADR-0248 amendment of 2026-12-27).
+    void install_audio_output_command();
+    bool select_audio_output(const std::string& device, std::string& why);
+    void announce_audio_output();
+    void follow_audio_output();
+    std::string audio_output_;        // the standing event
+    std::string audio_output_text_;   // the last report announced, encoded
+    // The backend stopped: closes the take and hands the stream to
+    // Options::audio_lost, or announces Fatal (audio_loss.cpp).
+    void follow_audio_loss();
     // The AudioDevices event, standing; `audio_devices_` keeps it for a
     // client that attaches later.
     void announce_audio_devices();

@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "sonora/api/audio_device.h"
+#include "sonora/api/audio_output.h"
 #include "sonora/audio_backend.h"
 
 namespace sonora {
@@ -45,6 +46,21 @@ public:
     // with `why` and keeps the device in use. The caller has checked that
     // no take is recording.
     virtual bool switch_to(const std::string& device, std::string& why) = 0;
+
+    // The outputs' device apart from the input's (api/audio_output.h). False:
+    // none of the three below is asked, and "audio.output" is not announced.
+    virtual bool chooses_output() const { return false; }
+    // The choice and what the outputs play through, without looking for the
+    // other devices: asked every housekeeping turn.
+    virtual api::AudioOutputReport output_report() const { return {}; }
+    // Plays through `device` from now on (empty: the input's device), or
+    // refuses with `why` and keeps the one in use. The caller has checked
+    // that no take is recording.
+    virtual bool choose_output(const std::string& device, std::string& why) {
+        (void)device;
+        why = "this engine cannot change its output device";
+        return false;
+    }
 };
 
 // One entry per PortInfo::device, capture ports first, in the order the
@@ -76,6 +92,8 @@ public:
     int connect_inputs_in_order() override;
     int connect_outputs_in_order() override;
     int connected_output_count() const override;
+    bool choose_playback_device(const std::string& device) override;
+    std::string playback_device() const override;
     int connected_input_count() const override;
     bool input_connected(uint32_t index) const override;
     bool choose_capture_device(const std::string& device) override;
@@ -93,6 +111,19 @@ public:
     api::AudioDeviceReport report() override;
     std::string in_use() const override { return capture_device(); }
     bool switch_to(const std::string& device, std::string& why) override;
+    bool chooses_output() const override { return true; }
+    api::AudioOutputReport output_report() const override;
+    bool choose_output(const std::string& device, std::string& why) override;
+
+    // Goes back to the chosen output device once it is there again and the
+    // outputs still play where this backend put them for want of it; a patch
+    // made by hand stands. True when they moved. The caller keeps it out of a
+    // take. Every housekeeping period.
+    bool return_to_output();
+    // Sets a backend that stopped (fatal()) aside, so try_open() can open the
+    // device again: a laptop suspended, a card or the audio server gone.
+    // False when none had stopped. The caller has closed the take.
+    bool let_go();
 
     // With no backend open, opens one on `device` (empty: the default
     // policy) if the device is present; true when one is open after the
@@ -124,6 +155,9 @@ private:
     std::string reason_;
     // The last switch's refusal, until one moves the stream.
     std::string refused_;
+    // The same for the last choose_output(). The choice itself is
+    // config_.playback_device, so every later open has it.
+    std::string output_refused_;
 };
 
 }  // namespace sonora

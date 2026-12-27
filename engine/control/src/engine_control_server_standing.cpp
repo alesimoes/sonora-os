@@ -57,6 +57,7 @@ void EngineControlServer::remember(const api::EngineEvent& event, const std::str
         // Standing editors are the editor service's (attach()).
         case api::EventKind::PluginEditor: break;
         case api::EventKind::AudioDevices: audio_devices_ = bytes; break;
+        case api::EventKind::AudioOutput: audio_output_ = bytes; break;
         case api::EventKind::LtcSync: ltc_event_ = bytes; break;
         case api::EventKind::DeviceSet: device_set_event_ = bytes; break;
         // A standing set (ADR-0301): the latest replaces it, empty clears.
