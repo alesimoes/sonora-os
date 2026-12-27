@@ -10,6 +10,7 @@
 #include <QFontMetricsF>
 #include <QQuickItem>
 #include <QStringList>
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <vector>

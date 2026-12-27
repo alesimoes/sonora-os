@@ -28,6 +28,7 @@
 #include "sonora/native/chorus.h"
 #include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
+#include "sonora/native/console_eq.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/dehum.h"
 #include "sonora/native/delay.h"
@@ -79,6 +80,7 @@ const std::map<std::string, Make> kProcessors = {
     {"chorus", [] { return make_chorus(); }},
     {"clip", [] { return make_clip(); }},
     {"compressor", [] { return make_compressor(); }},
+    {"console_eq", [] { return make_console_eq(); }},
     {"deesser", [] { return make_deesser(); }},
     {"dehum", [] { return make_dehum(); }},
     {"delay", [] { return make_delay(); }},
