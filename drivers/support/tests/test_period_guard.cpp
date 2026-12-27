@@ -243,6 +243,43 @@ int test_state_is_one_reading() {
     return 0;
 }
 
+// The server moves from 2048 to 1024 frames just after it is linked to the
+// device: nothing was admitted yet, so nothing is lost and nothing is fatal.
+int test_the_size_settles_before_the_first_block() {
+    PeriodGuard g;
+    g.expect_rate(kRate);
+    g.set_settle_frames(kRate / 2);
+    for (int i = 0; i < 10; ++i) CHECK(!g.admit(2048, kRate));
+    CHECK(g.fatal() == Fatal::None && g.frames() == 0);
+    // 24000 frames of 1024: the 24th period completes them.
+    for (int i = 0; i < 23; ++i) CHECK(!g.admit(1024, kRate));
+    CHECK(g.admit(1024, kRate));
+    CHECK(g.frames() == 1024 && g.fatal() == Fatal::None);
+    // Refused periods are periods the server ran: no stall.
+    CHECK(g.periods() == 34);
+    // Settled, a change is what it was.
+    CHECK(!g.admit(2048, kRate));
+    CHECK(g.fatal() == Fatal::BufferChanged && g.detail() == 2048);
+
+    // A link made meanwhile starts the count again.
+    PeriodGuard linked;
+    linked.expect_rate(kRate);
+    linked.set_settle_frames(4096);
+    linked.watch_from(0);
+    CHECK(!linked.admit(2048, kRate));
+    linked.relink_from(1);
+    CHECK(!linked.admit(2048, kRate));
+    CHECK(linked.admit(2048, kRate));
+
+    // The rate and the largest period are checked while it settles.
+    PeriodGuard wrong;
+    wrong.expect_rate(kRate);
+    wrong.set_settle_frames(kRate);
+    CHECK(!wrong.admit(1024, 96000));
+    CHECK(wrong.fatal() == Fatal::RateChanged);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -259,6 +296,7 @@ int main() {
     if (test_relink_gets_a_startup_grace() != 0) return 1;
     if (test_raise_from_another_thread() != 0) return 1;
     if (test_state_is_one_reading() != 0) return 1;
+    if (test_the_size_settles_before_the_first_block() != 0) return 1;
     std::printf("test_period_guard: ok\n");
     return 0;
 }

@@ -31,8 +31,13 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
 
 ## Limits
 
-- Normalise applies one gain and never raises peaks past -1 dBFS. A mix
-  without a limiter can end quieter than the target.
+- When a bounce ends the window shows the file's integrated loudness, its true
+  peak and the gain Normalise applied.
+- Normalise applies one gain and never raises the true peak past -1 dBTP. A mix
+  without a limiter can end quieter than the target: the window then says
+  "Target not reached" and by how many dB.
+- The figures are of the mix as rendered. An MP3 encoder or a sample-rate
+  change can move the true peak by a few tenths of a dB.
 - Normalise does not apply to one file per track or bus (stems).
 - Offline is faster but runs no plug-in inserts. Real time plays the session
   and records the master, inserts included, and only for the main mix.

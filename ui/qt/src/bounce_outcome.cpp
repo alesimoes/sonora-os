@@ -2,6 +2,7 @@
 #include "bounce_outcome.h"
 
 #include <QVariantMap>
+#include <cmath>
 
 namespace sonora::ui {
 
@@ -17,6 +18,17 @@ QString grouped(uint32_t n) {
     for (int i = static_cast<int>(digits.size()) - 3; i > 0; i -= 3) digits.insert(i, QLatin1Char(' '));
     return digits;
 }
+
+// Hundredths of a dB with one decimal, "-0.0" never.
+QString decibels(int32_t hundredths, bool sign = false) {
+    const double db = std::lround(hundredths / 10.0) / 10.0;
+    const QString text = QString::number(db == 0.0 ? 0.0 : db, 'f', 1);
+    return sign && db > 0.0 ? QLatin1Char('+') + text : text;
+}
+
+// Under a tenth is what the target reads at the precision shown.
+constexpr int32_t kShortWorthSaying = 10;
+constexpr int32_t kSilentLufs = -7000;
 
 QString last_component(const QString& path) {
     const int slash = path.lastIndexOf(QLatin1Char('/'));
@@ -98,6 +110,24 @@ QString BounceOutcome::listNote() const {
         .arg(grouped(static_cast<uint32_t>(dropouts_.size())), grouped(count_));
 }
 
+QString BounceOutcome::measureText() const {
+    if (!hasFile() || !measure_.present) return QString();
+    if (measure_.lufs <= kSilentLufs) return QStringLiteral("Too quiet to measure: the file is silent or nearly so.");
+    QString text = decibels(measure_.lufs) + QStringLiteral(" LUFS, true peak ") +
+                   decibels(measure_.true_peak) + QStringLiteral(" dBTP");
+    if (measure_.gain != 0) {
+        text += QStringLiteral(", gain ") + decibels(measure_.gain, true) + QStringLiteral(" dB");
+    }
+    return text;
+}
+
+QString BounceOutcome::shortText() const {
+    if (!hasFile() || !measure_.present || measure_.short_by < kShortWorthSaying) return QString();
+    return QStringLiteral("Target not reached: %1 dB below %2 LUFS. More gain would take the peaks past "
+                          "-1 dBTP; a limiter on the Master gets there.")
+        .arg(decibels(measure_.short_by), decibels(measure_.lufs + measure_.short_by));
+}
+
 BounceOutcome BounceOutcome::from_event(api::BounceState state, const std::string& text, bool stems,
                                         uint64_t files, uint32_t rate) {
     BounceOutcome o;
@@ -113,6 +143,7 @@ BounceOutcome BounceOutcome::from_event(api::BounceState state, const std::strin
     o.absolute_ = QString::fromStdString(report.absolute_path);
     o.count_ = report.dropout_count;
     o.dropouts_ = report.dropouts;
+    o.measure_ = report.measure;
     const QString line = o.relative_;
     const QString noun = stems ? QStringLiteral("Stems") : QStringLiteral("Bounce");
 
@@ -165,6 +196,9 @@ BounceOutcome BounceOutcome::from_event(api::BounceState state, const std::strin
     o.kind_ = o.absolute_.isEmpty() ? Kind::RelativeOnly : Kind::Ok;
     o.title_ = QStringLiteral("Saved: ") + o.name_;
     o.notice_ = QStringLiteral("Bounced to ") + line;
+    if (!o.shortText().isEmpty()) {
+        o.notice_ += QStringLiteral(", %1 dB below the loudness target").arg(decibels(o.measure_.short_by));
+    }
     return o;
 }
 

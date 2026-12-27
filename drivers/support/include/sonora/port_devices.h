@@ -200,4 +200,15 @@ inline std::vector<backend::PortInfo> describe_ports(
     return out;
 }
 
+// Marks the ports of the device that port `name` belongs to as the ones the
+// server plays through by default. An unknown name marks none.
+inline void mark_system_default(std::vector<backend::PortInfo>& ports, const std::string& name) {
+    for (const backend::PortInfo& of : ports) {
+        if (of.name != name) continue;
+        const std::string device = of.device;
+        for (backend::PortInfo& p : ports) p.system_default = p.device == device;
+        return;
+    }
+}
+
 }  // namespace sonora::drivers

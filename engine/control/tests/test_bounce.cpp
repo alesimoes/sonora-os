@@ -276,14 +276,22 @@ int normalise_reaches_the_target_and_stops_at_the_ceiling() {
     CHECK_BOUNCE(bounce_offline(r.doc->current(), r.dir, o, hooks, res, err), err);
     CHECK(std::fabs(res.integrated_lufs - (-20.0)) < 0.3);
     CHECK(res.gain_db > 0.0);
+    CHECK(res.target_short_db == 0.0 && bounce_measure(res).short_by == 0);
     CHECK(matches_mix(r.dir + "/" + res.relative_path, kLength,
                       std::pow(10.0f, static_cast<float>(res.gain_db) / 20.0f), 2e-4f));
 
     // A target the peak ceiling forbids is reached only as far as the ceiling.
     o.target_lufs = 0.0;
     CHECK_BOUNCE(bounce_offline(r.doc->current(), r.dir, o, hooks, res, err), err);
-    CHECK(res.peak_dbfs <= -0.99 && res.peak_dbfs > -1.1);
+    // The true peak, which a sample peak can be under.
+    CHECK(res.true_peak_dbtp <= -0.99 && res.true_peak_dbtp > -1.1);
+    CHECK(res.peak_dbfs <= res.true_peak_dbtp + 1e-9);
     CHECK(res.integrated_lufs < -0.2);   // 0 LUFS would have needed more gain
+    // And by how much it missed is told, not left to be measured.
+    CHECK(std::fabs(res.integrated_lufs + res.target_short_db) < 0.01);
+    const api::BounceMeasure m = bounce_measure(res);
+    CHECK(m.present && m.true_peak == -100 && m.short_by > 0);
+    CHECK(std::abs(m.lufs + m.short_by) <= 2);
     return 0;
 }
 

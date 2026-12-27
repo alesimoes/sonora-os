@@ -137,6 +137,45 @@ int finish_policy() {
     return 0;
 }
 
+int the_measure_travels() {
+    BounceMeasure m;
+    m.present = true;
+    m.lufs = -1150;
+    m.true_peak = -100;
+    m.gain = 325;
+    m.short_by = 250;
+    std::string text, why;
+    CHECK(bounce_finish("Bounced Files/A.wav", "/s/Bounced Files/A.wav", 0, {}, false, text, m) ==
+          BounceState::Done);
+    CHECK(text == "Bounced Files/A.wav\ndropouts=0 lufs=-1150 true_peak=-100 gain=325 short_by=250 "
+                  "path=/s/Bounced Files/A.wav");
+    BounceReport back;
+    CHECK(parse_bounce_report(text, back, why));
+    CHECK(back.measure.present && back.measure.lufs == -1150 && back.measure.true_peak == -100 &&
+          back.measure.gain == 325 && back.measure.short_by == 250);
+    CHECK(back.absolute_path == "/s/Bounced Files/A.wav");
+    // On target: no short_by. With dropouts the measure is there too.
+    m.short_by = 0;
+    CHECK(bounce_finish("A.wav", "/s/A.wav", 1, {{5, BounceDropoutKind::Disk}}, false, text, m) ==
+          BounceState::FinishedWithDropouts);
+    CHECK(text.find("short_by") == std::string::npos);
+    CHECK(parse_bounce_report(text, back, why) && back.measure.present && back.measure.short_by == 0);
+    // Nothing kept: nothing measured. None sent: none present.
+    CHECK(bounce_finish("A.wav", "/s/A.wav", 1, {{5, BounceDropoutKind::Disk}}, true, text, m) ==
+          BounceState::Failed);
+    CHECK(text.find("lufs") == std::string::npos);
+    CHECK(parse_bounce_report("A.wav\ndropouts=0 path=/s/A.wav", back, why) && !back.measure.present);
+    for (const char* bad : {"x\ndropouts=0 lufs=-900", "x\ndropouts=0 lufs=-9.0 true_peak=0 gain=0",
+                            "x\ndropouts=0 lufs=- true_peak=0 gain=0",
+                            "x\ndropouts=0 lufs=-900 lufs=-900 true_peak=0 gain=0",
+                            "x\ndropouts=0 lufs=-900 true_peak=0 gain=0 short_by=-1",
+                            "x\ndropouts=0 lufs=-900 true_peak=0 gain=200000"}) {
+        why.clear();
+        CHECK(!parse_bounce_report(bad, back, why) && !why.empty());
+    }
+    return 0;
+}
+
 int argument_and_state() {
     CHECK(std::strcmp(kCapabilityBounceDropouts, "mix.bounce.dropouts") == 0);
     CHECK(static_cast<uint32_t>(BounceState::FinishedWithDropouts) == 4 && kLastBounceState == 4);
@@ -241,6 +280,7 @@ int fake_gates_on_the_capability() {
 
 int main() {
     if (report_round_trip() || report_cap() || report_refusals() || finish_policy() ||
+        the_measure_travels() ||
         argument_and_state() || fake_gates_on_the_capability()) {
         return 1;
     }

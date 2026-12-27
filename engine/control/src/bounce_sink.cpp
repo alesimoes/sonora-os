@@ -14,7 +14,7 @@ namespace sonora::bounce_detail {
 
 namespace {
 
-constexpr double kPeakCeilingDb = -1.0;    // a normalised file never peaks above
+constexpr double kPeakCeilingDb = -1.0;    // true peak a normalised file never passes
 constexpr std::size_t kCopyFrames = 4096;
 
 std::string file_safe(std::string name) {
@@ -143,12 +143,18 @@ bool Sink::finish(const api::BounceOptions& opts, BounceResult& out, std::string
         abandon();
         return false;
     }
+    out.target_short_db = 0.0;
     const double lufs = meter_.integrated_lufs();
+    // The interpolator reads a little under a sample it does not land on.
+    const double peak_db =
+        peak_ > 0.0f ? std::max(meter_.true_peak_dbtp(), 20.0 * std::log10(static_cast<double>(peak_)))
+                     : -200.0;
     double gain_db = 0.0;
     if (opts.normalise && lufs > -70.0 && peak_ > 0.0f) {
         gain_db = opts.target_lufs - lufs;
         // One gain for the whole file, never into the ceiling.
-        const double room = kPeakCeilingDb - 20.0 * std::log10(static_cast<double>(peak_));
+        const double room = kPeakCeilingDb - peak_db;
+        out.target_short_db = std::max(0.0, gain_db - room);
         gain_db = std::min(gain_db, room);
     }
     // Every file is converted from the float render, so a bounce with no
@@ -170,8 +176,28 @@ bool Sink::finish(const api::BounceOptions& opts, BounceResult& out, std::string
     out.integrated_lufs = lufs > -70.0 ? lufs + gain_db : lufs;
     out.peak_dbfs = peak_ > 0.0f ? 20.0 * std::log10(static_cast<double>(peak_)) + gain_db
                                  : -200.0;
+    out.true_peak_dbtp = peak_ > 0.0f ? peak_db + gain_db : -200.0;
     out.gain_db = gain_db;
     return true;
 }
 
 }  // namespace sonora::bounce_detail
+
+namespace sonora {
+
+api::BounceMeasure bounce_measure(const BounceResult& result) {
+    // A mix far out of range (a float one can be) is still one report.
+    const auto centibels = [](double db) {
+        return static_cast<int32_t>(std::lround(std::clamp(db, -1000.0, 1000.0) * 100.0));
+    };
+    api::BounceMeasure m;
+    m.present = std::isfinite(result.integrated_lufs) && std::isfinite(result.true_peak_dbtp);
+    if (!m.present) return m;
+    m.lufs = centibels(result.integrated_lufs);
+    m.true_peak = centibels(result.true_peak_dbtp);
+    m.gain = centibels(result.gain_db);
+    m.short_by = centibels(result.target_short_db);
+    return m;
+}
+
+}  // namespace sonora

@@ -81,10 +81,16 @@ std::vector<PortInfo> list_physical(jack_client_t* client, unsigned long flags) 
     std::vector<std::string> names;
     std::vector<std::string> usb;
     std::map<std::string, std::string> units;  // port name -> unit key
+    // pipewire-jack lists the ports of default.audio.sink first (its
+    // port_compare_func), and with none set the sink of the highest priority,
+    // which is the one the session manager plays through. The JACK API has no
+    // other way to ask. Under jackd2 there is one device, so it is that one.
+    std::string first;
     if (const char** hw = jack_get_ports(client, nullptr, JACK_DEFAULT_AUDIO_TYPE,
                                          flags | JackPortIsPhysical)) {
         for (int i = 0; hw[i] != nullptr; ++i) {
             names.emplace_back(hw[i]);
+            if (i == 0) first = hw[i];
             const std::string card = port_card(client, hw[i]);
             if (card.empty()) continue;
             if (drivers::alsa_card_is_usb(card)) usb.emplace_back(hw[i]);
@@ -92,13 +98,15 @@ std::vector<PortInfo> list_physical(jack_client_t* client, unsigned long flags) 
         }
         jack_free(hw);
     }
-    return drivers::describe_ports(
+    std::vector<PortInfo> ports = drivers::describe_ports(
         std::move(names),
         [&usb](const std::string& n) { return std::find(usb.begin(), usb.end(), n) != usb.end(); },
         [&units](const std::string& n) {
             const auto it = units.find(n);
             return it == units.end() ? std::string() : it->second;
         });
+    if ((flags & JackPortIsInput) != 0) drivers::mark_system_default(ports, first);
+    return ports;
 }
 
 }  // namespace
@@ -452,6 +460,8 @@ bool JackBackend::open(const backend::BackendConfig& config,
     d.silence.assign(scratch_frames, 0.0f);
     d.scratch.assign(scratch_frames, 0.0f);
     d.guard.set_max_frames(scratch_frames);
+    d.guard.set_settle_frames(static_cast<uint32_t>(
+        static_cast<uint64_t>(settle_ms_) * d.rate / 1000));
     d.block = backend::AudioBlock{
         d.in_bufs.data(),  static_cast<uint32_t>(d.in_bufs.size()),
         d.out_bufs.data(), static_cast<uint32_t>(d.out_bufs.size()),

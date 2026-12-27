@@ -56,6 +56,11 @@ public:
     QVariantList dropouts() const;
     // "Showing the first 256 of 1 340 positions." or empty.
     QString listNote() const;
+    // "-11.5 LUFS, true peak -1.0 dBTP, gain +3.2 dB"; empty when the engine
+    // sent no measure.
+    QString measureText() const;
+    // Why the file is under the loudness asked for, or empty.
+    QString shortText() const;
     int fileCount() const { return static_cast<int>(files_); }
     bool hasFile() const { return kind_ == Kind::Ok || kind_ == Kind::Dropouts; }
 
@@ -74,6 +79,7 @@ private:
     uint64_t files_ = 0;
     uint32_t rate_ = 0;
     std::vector<api::BounceDropout> dropouts_;
+    api::BounceMeasure measure_;
 };
 
 }  // namespace sonora::ui

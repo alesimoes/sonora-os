@@ -38,6 +38,15 @@ public:
         max_frames_.store(frames, std::memory_order_relaxed);
     }
 
+    // How many frames the server must run at one size before a period is
+    // admitted and sets the size. 0, the default, admits the first. A graph
+    // that has just been linked to a device can still change its size, and
+    // that ended the engine under a second after it started (logs of
+    // 2026-12-25 and 26: 2048 -> 1024). Before activation.
+    void set_settle_frames(uint32_t frames) noexcept {
+        settle_frames_.store(frames, std::memory_order_relaxed);
+    }
+
     uint32_t expected_rate() const noexcept {
         return rate_.load(std::memory_order_relaxed);
     }
@@ -101,6 +110,7 @@ public:
                 raise(Fatal::BufferChanged, nframes);
                 return false;
             }
+            if (!settled(nframes)) return false;
             frames = nframes;
             frames_.store(frames, std::memory_order_relaxed);
         }
@@ -122,6 +132,8 @@ public:
     // The control thread has just made a new link: until a period arrives the
     // stall limit is kRelinkStallNs, counted from now.
     void relink_from(uint64_t now_ns) noexcept {
+        // Before the size is set, the new link may change it: from the top.
+        settle_again_.store(true, std::memory_order_release);
         if (!watching_.load(std::memory_order_acquire)) return;
         seen_periods_.store(periods(), std::memory_order_relaxed);
         seen_at_ns_.store(now_ns, std::memory_order_relaxed);
@@ -153,6 +165,22 @@ public:
     }
 
 private:
+    // Audio thread only, while no size is set.
+    bool settled(uint32_t nframes) noexcept SONORA_RT {
+        const uint32_t needed = settle_frames_.load(std::memory_order_relaxed);
+        if (needed == 0) return true;
+        if (settle_again_.exchange(false, std::memory_order_acq_rel) || nframes != settling_size_) {
+            settling_size_ = nframes;
+            settling_run_ = 0;
+        }
+        settling_run_ += nframes;
+        return settling_run_ >= needed;
+    }
+
+    uint32_t settling_size_ = 0;
+    uint64_t settling_run_ = 0;
+    std::atomic<uint32_t> settle_frames_{0};
+    std::atomic<bool> settle_again_{false};
     std::atomic<uint64_t> state_{0};
     std::atomic<uint32_t> rate_{0};
     std::atomic<uint32_t> max_frames_{UINT32_MAX};

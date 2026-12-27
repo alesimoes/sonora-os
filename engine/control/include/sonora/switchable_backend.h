@@ -53,8 +53,8 @@ public:
     // The choice and what the outputs play through, without looking for the
     // other devices: asked every housekeeping turn.
     virtual api::AudioOutputReport output_report() const { return {}; }
-    // Plays through `device` from now on (empty: the input's device), or
-    // refuses with `why` and keeps the one in use. The caller has checked
+    // Plays through `device` from now on (empty: the default; "@system": the
+    // desktop's output, api::kAudioOutputSystem), or refuses with `why` and keeps the one in use. The caller has checked
     // that no take is recording.
     virtual bool choose_output(const std::string& device, std::string& why) {
         (void)device;
@@ -115,9 +115,10 @@ public:
     api::AudioOutputReport output_report() const override;
     bool choose_output(const std::string& device, std::string& why) override;
 
-    // Goes back to the chosen output device once it is there again and the
-    // outputs still play where this backend put them for want of it; a patch
-    // made by hand stands. True when they moved. The caller keeps it out of a
+    // Moves the outputs to where select_playback() now wants them, while they
+    // still play where this backend put them: the chosen device is back, or
+    // the desktop's output changed and nothing else was chosen. A patch made
+    // by hand stands. True when they moved. The caller keeps it out of a
     // take. Every housekeeping period.
     bool return_to_output();
     // Sets a backend that stopped (fatal()) aside, so try_open() can open the

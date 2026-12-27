@@ -66,6 +66,7 @@ struct FakeBackend::Impl {
     std::vector<bool> unplugged;  // per device
     std::string capture_device;
     std::string playback_device;
+    std::string system_output;
     // Per output, the playback port it is linked to; empty if none.
     std::vector<std::string> output_links;
     bool program_listens = false;  // listen_to_outputs()
@@ -271,10 +272,15 @@ struct FakeBackend::Impl {
                 std::reverse(names.begin(), names.end());
                 break;
         }
-        return drivers::describe_ports(std::move(names), [this](const std::string& n) {
-            const int32_t i = find(n);
-            return i >= 0 && cfg.devices[ports[i].device].usb;
-        });
+        std::vector<PortInfo> listed =
+            drivers::describe_ports(std::move(names), [this](const std::string& n) {
+                const int32_t i = find(n);
+                return i >= 0 && cfg.devices[ports[i].device].usb;
+            });
+        for (PortInfo& p : listed) {
+            p.system_default = !capture && !system_output.empty() && p.device == system_output;
+        }
+        return listed;
     }
 
     int32_t find(const std::string& name) const {
@@ -597,6 +603,11 @@ bool FakeBackend::choose_playback_device(const std::string& device) {
         for (std::string& link : impl_->output_links) link.clear();
     }
     return connect_outputs_in_order() > 0;
+}
+
+void FakeBackend::set_system_output(const std::string& device) {
+    std::lock_guard<std::mutex> lock(impl_->control);
+    impl_->system_output = device;
 }
 
 std::string FakeBackend::playback_device() const {

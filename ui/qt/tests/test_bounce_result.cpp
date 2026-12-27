@@ -283,6 +283,39 @@ int clean_bounce_shows_its_path() {
     return 0;
 }
 
+int the_measure_is_shown() {
+    Rig r(true);
+    CHECK(r.start());
+    QQuickItem* win = r.open();
+    CHECK(win != nullptr);
+    // An engine that measured nothing: no line rather than zeros.
+    r.run(win);
+    CHECK(!shown(win, "bounceMeasure") && !shown(win, "bounceShort"));
+    press(win, "bounceDismiss");
+
+    api::BounceMeasure m;
+    m.present = true;
+    m.lufs = -900;
+    m.true_peak = -304;
+    m.gain = 325;
+    r.fake.set_bounce_measure(m);
+    r.run(win);
+    CHECK(text_of(win, "bounceMeasure") == QStringLiteral("-9.0 LUFS, true peak -3.0 dBTP, gain +3.3 dB"));
+    CHECK(shown(win, "bounceMeasure") && !shown(win, "bounceShort"));
+    press(win, "bounceDismiss");
+
+    // The ceiling won over the target: said, with by how much.
+    m.lufs = -1150;
+    m.true_peak = -100;
+    m.short_by = 250;
+    r.fake.set_bounce_measure(m);
+    r.run(win);
+    CHECK(shown(win, "bounceShort"));
+    CHECK(text_of(win, "bounceShort").startsWith(QStringLiteral("Target not reached: 2.5 dB below -9.0 LUFS.")));
+    CHECK(r.shell.notices().last().contains(QStringLiteral("2.5 dB below the loudness target")));
+    return 0;
+}
+
 int dropouts_are_never_ok() {
     Rig r(true);
     CHECK(r.start());
@@ -426,6 +459,7 @@ int main(int argc, char** argv) {
     if (outcome_words()) return 1;
     if (reveal_checks()) return 1;
     if (clean_bounce_shows_its_path()) return 1;
+    if (the_measure_is_shown()) return 1;
     if (dropouts_are_never_ok()) return 1;
     if (an_engine_without_the_report()) return 1;
     if (the_option_follows_real_time()) return 1;
