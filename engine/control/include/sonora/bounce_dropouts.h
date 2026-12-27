@@ -22,7 +22,7 @@ namespace sonora {
 // control thread. Unset is a source this engine does not have.
 struct BounceDropoutSources {
     std::function<uint64_t()> xruns;          // the audio backend's
-    std::function<uint64_t()> plugin_late;    // the hosts' refused blocks
+    std::function<uint64_t()> plugin_late;    // the hosts' refused and late blocks
 };
 
 class BounceDropoutCollector {

@@ -113,6 +113,8 @@ public:
 
     bool is_open() const { return file_ != nullptr; }
     uint64_t frames_written() const { return frames_written_; }
+    // The last open()'s: what one frame given to write() holds.
+    uint16_t channels() const { return channels_; }
     const std::string& path() const { return path_; }
 
     using SyncData = bool (*)(std::FILE* f);

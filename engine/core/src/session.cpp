@@ -265,6 +265,7 @@ Session::Session(SessionConfig cfg)
     window_take_.reset(new uint32_t[tracks_n + 1]);
     for (uint32_t t = 0; t <= tracks_n; ++t) window_take_[t] = kNoWindow;
     window_start_.reset(new uint32_t[tracks_n + 1]());
+    window_width_.reset(new uint16_t[tracks_n + 1]());
     captured_.reset(new uint64_t[tracks_n + 1]());
 
     // 64 kframes per disk write keeps syscall count low without stalling.
@@ -851,7 +852,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
                 take_description(take_number, t->document_id(), session_name_, range, loop,
                                  session_id_,
                                  take_latency));
-            if (!w.open(file, cfg_.sample_rate, t->channels(), cfg_.format, origin)) {
+            if (!w.open(file, cfg_.sample_rate, t->capture_width(), cfg_.format, origin)) {
                 err = errno;
             } else if (loop != nullptr &&
                        !t->sidecar(slot).open(WrapSidecar::path_for(file), loop->from, loop->to,
@@ -949,6 +950,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
     // with a start the take never gets.
     for (const auto& o : opened) {
         o.first->set_current_slot(o.second);
+        o.first->set_take_width(o.first->writer(o.second).channels());
         o.first->set_slot_take(o.second, take_number, transport_->next_start());
     }
     // Ordered before the audio thread sees the take by the transport store
@@ -1407,18 +1409,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
 
     // Meter every input, armed or not, so the UI shows signal before anyone
     // hits record.
-    const std::size_t metered = std::min<std::size_t>(tracks_.size(), live_tracks());
-    for (std::size_t i = 0; i < metered; ++i) {
-        const uint32_t c = mix_view(*plan, i).input;
-        const float* in = c < block.input_count ? block.inputs[c] : nullptr;
-        if (!in) continue;
-        float peak = 0.0f;
-        for (uint32_t f = 0; f < nframes; ++f) {
-            const float a = in[f] < 0.0f ? -in[f] : in[f];
-            if (a > peak) peak = a;
-        }
-        tracks_[i]->report_peak(peak);
-    }
+    meter_inputs(*plan, block);
 
     // Settled for the block once the locates are applied.
     const uint64_t playhead = transport_->playhead();
@@ -2180,14 +2171,23 @@ bool Session::render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
 
     const bool steady = !by_punch || !(monitor_ramp_touches(p.monitor_in, xf, from, n) ||
                                        monitor_ramp_touches(p.monitor_out, xf, from, n));
-    const float* in = v.input < block.input_count ? block.inputs[v.input] : nullptr;
+    const float* in = input_of(block, v.input);
+    // Both sides of a stereo track's input (ADR-0391); a side that is not
+    // there is silence, as it is in the file.
+    const bool stereo_in = v.capture_width >= 2 && pt.channels >= 2;
+    const float* in_r = stereo_in ? input_of(block, v.input_right) : in;
     if (steady && pos == first && pos == 1.0f) {
         if (in) {
             std::memcpy(out[0], in + offset, n * sizeof(float));
         } else {
             std::memset(out[0], 0, n * sizeof(float));
         }
-        return false;
+        if (stereo_in && in_r) {
+            std::memcpy(out[1], in_r + offset, n * sizeof(float));
+        } else if (stereo_in) {
+            std::memset(out[1], 0, n * sizeof(float));
+        }
+        return stereo_in;
     }
     const bool play = rolling && mon != Track::Monitor::Off;
     if (steady && pos == first && pos == 0.0f) {
@@ -2208,11 +2208,10 @@ bool Session::render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
     if (by_punch && xf != 0 && (len == 0 || xf < len)) len = xf;
     const float step = len == 0 ? 1.0f : 1.0f / static_cast<float>(len);
     const FadeCurve shape = by_punch ? p.shape : FadeCurve::Linear;
-    bool stereo = false;
+    const bool stereo = stereo_in || (play && pt.channels >= 2);
     if (play) {
         render_playback(plan, node.track, from, n, out);
         cut_at_roll_end(out, offset, n);
-        stereo = pt.channels >= 2;
     } else {
         std::memset(out[0], 0, n * sizeof(float));
         std::memset(out[1], 0, n * sizeof(float));
@@ -2228,7 +2227,7 @@ bool Session::render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
         const float g_play = fade_in_gain(shape, 1.0f - pos);
         const float x = in ? in[offset + i] : 0.0f;
         out[0][i] = g_in * x + g_play * out[0][i];
-        if (stereo) out[1][i] = g_in * x + g_play * out[1][i];
+        if (stereo) out[1][i] = g_in * (in_r ? in_r[offset + i] : 0.0f) + g_play * out[1][i];
     }
     return stereo;
 }
@@ -2285,6 +2284,8 @@ Session::TrackMixView Session::mix_view(const PlaybackPlan& plan,
                         ? static_cast<Track::Monitor>(m.monitor)
                         : Track::Monitor::Off;
         v.input = m.input;
+        v.input_right = m.input_right;
+        v.capture_width = m.capture_width;
         v.automation = m.automation <= static_cast<uint8_t>(Track::Automation::WriteTrim)
                            ? static_cast<Track::Automation>(m.automation)
                            : Track::Automation::Off;
@@ -2305,6 +2306,8 @@ Session::TrackMixView Session::mix_view(const PlaybackPlan& plan,
     v.armed = t.rec_armed();
     v.monitor = t.monitor();
     v.input = t.input();
+    v.input_right = t.input_right();
+    v.capture_width = t.capture_width();
     v.automation = t.automation();
     v.vca = t.vca_gain();
     return v;

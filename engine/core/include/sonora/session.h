@@ -833,6 +833,17 @@ private:
     // render_track() for a span the timeline does not wrap inside.
     void render_span(const PlaybackPlan& plan, uint32_t plan_track, uint64_t from, uint32_t n,
                      float* const out[2]) noexcept SONORA_RT;
+    // The backend's channel `c` in this block; nullptr when it has none.
+    static const float* input_of(const backend::AudioBlock& block, uint32_t c) noexcept SONORA_RT {
+        return c < block.input_count ? block.inputs[c] : nullptr;
+    }
+    // Every live track's input peak, the louder side of a stereo one.
+    void meter_inputs(const PlaybackPlan& plan, const backend::AudioBlock& block) noexcept SONORA_RT;
+    // Appends frames [first, first + count) of track i's inputs to its
+    // capture ring at the window's width. Whole frames only: a ring with less
+    // room is an overrun, counted, and takes the frames that fit.
+    void write_capture(std::size_t i, const backend::AudioBlock& block, uint32_t first,
+                       uint32_t count) noexcept SONORA_RT;
     // The capture windows: boundary records and the frames inside them,
     // opened and closed at punch_'s frames.
     // `first`: the take's first block.
@@ -942,6 +953,8 @@ private:
         bool armed = false;
         Track::Monitor monitor = Track::Monitor::Auto;
         uint32_t input = 0;
+        uint32_t input_right = Track::kNoInput;
+        uint16_t capture_width = 1;
         Track::Automation automation = Track::Automation::Read;
         uint8_t touched = 0;   // Track::touched()
         float vca = 1.0f;      // Track::vca_gain()
@@ -1196,6 +1209,8 @@ private:
     std::unique_ptr<uint32_t[]> window_take_;
     // Per track: the Transport::Word::start of the take its window is for.
     std::unique_ptr<uint32_t[]> window_start_;
+    // Per track: Track::take_width() as its window opened.
+    std::unique_ptr<uint16_t[]> window_width_;
     std::unique_ptr<uint64_t[]> captured_;
     // The take take_origin_ was set for, or kNoWindow.
     uint32_t origin_take_ = kNoWindow;

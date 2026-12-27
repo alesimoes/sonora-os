@@ -62,6 +62,7 @@
 #include "sonora/plan_graph.h"
 #include "sonora/platform/wait_set.h"
 #include "sonora/plugin_hosting_state.h"
+#include "sonora/late_plugins.h"
 #include "sonora/plugin_insert_counts.h"
 #include "sonora/render_solo.h"
 #include "sonora/session_files/session_plugin_verify.h"
@@ -191,6 +192,9 @@ public:
     // rises while the host runs; 0 when there is none. A render compares two
     // readings and refuses its file when they differ.
     uint64_t chain_misses(model::Id track) const;
+    // The late blocks of every strip whose chain has a host, tracks, buses
+    // and the Master (late_plugins.h), into a buffer the caller keeps.
+    void late_chains_into(std::vector<LateChain>& out) const;
     // Process Selection through one insert (ADR-0087 §4, render_solo.h): the
     // other inserts of the chain bypassed on its host for the render, the
     // document untouched. The override is the chain's, so every post of its

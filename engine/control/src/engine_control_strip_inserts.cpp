@@ -5,6 +5,9 @@
 // tracks, kept out of engine_control_server.cpp, which is long enough.
 #include <algorithm>
 #include <cstdint>
+#include <string>
+#include <utility>
+#include <vector>
 
 #include "sonora/engine_control_server.h"
 #include "sonora/model/insert_strips.h"
@@ -78,6 +81,37 @@ uint64_t EngineControlServer::plugin_refused_total() const {
     add(gather_plugin_counts(hosting_.get(), doc, session_.tracks().size()));
     add(gather_strip_plugin_counts(hosting_.get(), doc, publisher_->buses().max_buses()));
     return total;
+}
+
+uint64_t EngineControlServer::plugin_late_total() {
+    if (hosting_) {
+        hosting_->late_chains_into(late_chains_);
+        late_plugins_.sample(session_.transport().state() != TransportState::Stopped, late_chains_);
+    }
+    return late_plugins_.total();
+}
+
+void EngineControlServer::follow_late_plugins() {
+    plugin_late_total();
+    const std::vector<LateChain> late = late_plugins_.take_roll();
+    if (late.empty()) return;
+    const model::EditState& edit = *document_->current().edit;
+    std::vector<std::pair<std::string, uint64_t>> named;
+    for (const LateChain& c : late) {
+        std::string name = "Master";
+        for (const auto& t : edit.tracks) {
+            if (t->id == c.strip) name = t->name;
+        }
+        for (const model::Bus& b : edit.buses) {
+            if (b.id == c.strip) name = b.name;
+        }
+        named.emplace_back(std::move(name), c.blocks);
+    }
+    api::EngineEvent e;
+    e.kind = api::EventKind::Notice;
+    e.text = late_plugins_notice(named);
+    // As the hosts' other notices: a count of one roll, not a standing state.
+    post_transient(e);
 }
 
 void EngineControlServer::publish_strip_latency(const PlanReport& report) {

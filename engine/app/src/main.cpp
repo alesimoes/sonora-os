@@ -1194,7 +1194,9 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         for (std::size_t i = 0; i < session.tracks().size(); ++i) {
             if (!session.tracks()[i]->rec_armed()) continue;
             armed = true;
-            if (audio->input_connected(session.tracks()[i]->input())) return true;
+            const sonora::Track& t = *session.tracks()[i];
+            if (audio->input_connected(t.input())) return true;
+            if (t.capture_width() >= 2 && audio->input_connected(t.input_right())) return true;
         }
         // start_recording() says "no track is armed" better than this would.
         if (!armed) return true;
@@ -1299,8 +1301,12 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
         server.set_inputs_connected(static_cast<uint32_t>(connected_now), true);
         for (std::size_t i = 0; i < session.tracks().size(); ++i) {
-            server.set_input_connected(static_cast<uint32_t>(i),
-                                       audio->input_connected(session.tracks()[i]->input()));
+            // A stereo track with one side unconnected is not ready to record.
+            const sonora::Track& t = *session.tracks()[i];
+            server.set_input_connected(
+                static_cast<uint32_t>(i),
+                audio->input_connected(t.input()) &&
+                    (t.capture_width() < 2 || audio->input_connected(t.input_right())));
         }
         // On onboard, an interface plugged in later is not switched to.
         if (!onboard_notice.empty() && !late_usb_said) {

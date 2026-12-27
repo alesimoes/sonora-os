@@ -89,6 +89,17 @@ bool track_input(const model::Snapshot& snapshot, const model::TrackEdit& t,
     return mix != nullptr && !mix->input.empty();
 }
 
+// Why one of the track's inputs is on no connected interface; empty when all
+// are. Both sides of a stereo track: a pair can start on an interface's last
+// input.
+std::string unbound_input(const InterfaceMap& map, const model::TrackMix& mix) {
+    for (const std::uint16_t channel : mix.input) {
+        std::string why = map.unbound_reason(mix.input_unit, channel);
+        if (!why.empty()) return why;
+    }
+    return {};
+}
+
 }  // namespace
 
 BindingReport bind_tracks(const model::Snapshot& snapshot, const InterfaceMap& map) {
@@ -97,7 +108,7 @@ BindingReport bind_tracks(const model::Snapshot& snapshot, const InterfaceMap& m
     for (const auto& t : snapshot.edit->tracks) {
         const model::TrackMix* m = nullptr;
         if (!track_input(snapshot, *t, m)) continue;
-        const std::string why = map.unbound_reason(m->input_unit, m->input.front());
+        const std::string why = unbound_input(map, *m);
         if (why.empty()) continue;
         r.unbound.push_back({t->id, t->name, m->input_unit, why});
         if (!m->input_unit.empty() && map.find(m->input_unit) == nullptr &&
@@ -135,7 +146,7 @@ std::string unbound_arm_refusal(const model::Snapshot& snapshot, const Interface
     const model::TrackEdit& t = *snapshot.edit->tracks[engine_track];
     const model::TrackMix* m = nullptr;
     if (!track_input(snapshot, t, m)) return {};
-    const std::string why = map.unbound_reason(m->input_unit, m->input.front());
+    const std::string why = unbound_input(map, *m);
     if (why.empty()) return {};
     return "cannot arm \"" + t.name + "\": " + why;
 }

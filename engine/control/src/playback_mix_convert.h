@@ -35,6 +35,12 @@ inline Track::Automation automation_of(model::AutomationMode m) {
     return static_cast<Track::Automation>(static_cast<uint8_t>(m));
 }
 
+// The inputs an audio track records and monitors: both of a stereo one
+// (ADR-0391).
+inline uint16_t capture_width_of(const model::TrackEdit& t) {
+    return std::min<uint16_t>(t.channels, Track::kMaxCaptureWidth);
+}
+
 inline float pan_of(float pan) {
     if (std::isnan(pan)) return 0.0f;
     return std::clamp(pan, -1.0f, 1.0f);
