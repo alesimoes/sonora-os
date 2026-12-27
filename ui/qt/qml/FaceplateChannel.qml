@@ -21,15 +21,15 @@ FacePanel {
         "link", "gate_in", "gate_threshold", "gate_range", "gate_release", "gate_mode", "gate_fast", "gate_hold",
         "gate_hysteresis", "external_sc", "listen", "output"]
 
-    function on(key) { return face.now(key).step === 1 }
+    function sectionIn(key) { return face.now(key).step === 1 }
     // The stages in the order the audio passes them.
     readonly property var stages: {
         const feed = face.now("filter_pos").step
         const filterOn = face.now("hpf_freq").position > 0.064 || face.now("lpf_freq").position < 0.934
         const filter = { name: "FILTER", on: filterOn }
-        const eq = [{ name: "EQ", on: on("eq_in") }]
+        const eq = [{ name: "EQ", on: sectionIn("eq_in") }]
         if (feed === 1) eq.unshift(filter)
-        const dyn = [{ name: "GATE", on: on("gate_in") }, { name: "COMP", on: on("comp_in") }]
+        const dyn = [{ name: "GATE", on: sectionIn("gate_in") }, { name: "COMP", on: sectionIn("comp_in") }]
         if (feed === 2) dyn.unshift({ name: "KEY FILTER", on: filterOn })
         const body = face.now("order").step === 1 ? eq.concat(dyn) : dyn.concat(eq)
         const head = feed === 0 ? [{ name: "IN" }, filter] : [{ name: "IN" }]
