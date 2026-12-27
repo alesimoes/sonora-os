@@ -236,7 +236,7 @@ those descriptors' unless the proposal limit is stricter (marked `limit`).
 
 | # | Control | Parameter id | Range | Unit | Taper | Size px | Colour token |
 |---|---|---|---|---|---|---|---|
-| 1 | Genre combo | `--target GENRE` (`auto`, `rock`, `pop`, `acoustic`, `electronic`, `hip-hop`, `jazz`, `speech`, `flat`) | nine choices | enum | - | 200 x 24 | `raised`, `text` |
+| 1 | Genre combo | `--target GENRE` (`auto`, `rock`, `pop`, `acoustic`, `electronic`, `hip-hop`, `jazz`, `speech`, `flat`) | eight choices; `auto` is not offered (amendment 2026-12-27) | enum | none | 200 x 24 | `raised`, `text` |
 | 2 | Target segments | `--reference` present or not | Genre / Reference | enum | - | 2 x (96 x 28) | selected `kAccent` |
 | 3 | Choose file | `--reference ref.wav` | any file the analyzer reads; at least 5 s | file | - | 96 x 24 | `raised`, `text` |
 | 4 | Reference drop zone | file dropped on the window | as row 3 | file | - | whole window | - |
@@ -337,7 +337,12 @@ says `balanced` for a residual that a limit stopped.
 
 ### 5.1 Target and reference
 
-- Genre: one of nine choices. `Auto` resolves to the nearest curve to the
+- Amendment 2026-12-27: the window opens without a target and Analyse waits
+  for a reference file or a genre; `Auto` is left to the command line. A FADERS
+  block above the cards lists the proposed fader moves, each `Move` or `Leave`,
+  the scope row gains `Faders`, and `Put faders back` shows after an Apply
+  that moved faders (ADR-0315, amendment 2026-12-27).
+- Genre: one of nine choices on the command line. `Auto` resolves to the nearest curve to the
   current mix at analysis time; the report then shows `Auto: nearest is Rock`.
   The window never stores `auto` as a value.
 - Reference: one file at a time. A new file replaces the old one and clears

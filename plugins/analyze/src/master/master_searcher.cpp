@@ -60,10 +60,10 @@ public:
         StereoBuffer out;
         MasterDiagnosis ex;
         c = Candidate{};
-        c.chain = chain;
+        c.chain = req_.keep_low_end ? without_low_cut(chain) : chain;
         c.chain.residuals.clear();
         // What is rendered is what would be applied: the steps that change nothing are not.
-        const ChainProposal rendered = prune_neutral(chain);
+        const ChainProposal rendered = prune_neutral(c.chain);
         if (!renderer.render(rendered, req_.excerpt, out, c.cost.gr_peak_db, c.cost.gr_average_db, error) ||
             !measurer.measure(out, req_.curve, ex, error))
             return false;
@@ -100,6 +100,18 @@ public:
         return best.valid && std::isfinite(best.cost_value) && all_within(best.chain.residuals, kConvergedShare);
     }
 
+    // A generation has ended: true while the search still gets somewhere.
+    bool improving() {
+        if (!std::isfinite(best.cost_value)) return true;  // nothing allowed found yet: keep looking
+        if (!std::isfinite(plateau_cost_) || best.cost_value < plateau_cost_ - kPlateauGain) {
+            plateau_cost_ = best.cost_value;
+            idle_generations_ = 0;
+        } else {
+            ++idle_generations_;
+        }
+        return idle_generations_ < kPlateauGenerations;
+    }
+
     const Baseline& baseline() const { return base_; }
     int evals = 0;
     Candidate best;
@@ -109,6 +121,8 @@ private:
     const MasterSearchRequest& req_;
     SearchProgress& progress_;
     Baseline base_;
+    double plateau_cost_ = HUGE_VAL;
+    int idle_generations_ = 0;
 };
 
 // The seed with every move taken out but the level: nothing for the limiter
@@ -189,6 +203,43 @@ void compute_generation(const Run& run, const std::vector<ChainProposal>& chains
         threads.emplace_back([&work, &workers, w] { work(*workers[w].renderer, *workers[w].measurer); });
     work(main_renderer, main_measurer);
     for (auto& t : threads) t.join();
+}
+
+// The chain with one of its optional moves taken out, for each such move: what
+// step 5 of the search renders to find the ones that do nothing.
+std::vector<ChainProposal> without_each_move(const ChainProposal& chain, const ChainProposal& seed) {
+    std::vector<ChainProposal> out;
+    if (find_step(prune_neutral(chain), "multiband")) {
+        ChainProposal c = chain;
+        for (ProposalParam& p : find_step(c, "multiband")->params)
+            if (p.id.find("_ratio") != std::string::npos) p.value = 1.0;
+        out.push_back(std::move(c));
+    }
+    if (find_step(prune_neutral(chain), "imager")) {
+        ChainProposal c = chain;
+        // The mono bass is asked for by the diagnosis, not by the cost: it goes
+        // back to the seed's value, never away.
+        const ProposalStep* s = find_step(seed, "imager");
+        const ProposalParam* low = s ? find_param(*s, "width_low") : nullptr;
+        bool moved = false;
+        for (ProposalParam& p : find_step(c, "imager")->params) {
+            if (p.id.rfind("width_", 0) != 0) continue;
+            const double rest = p.id == "width_low" && low ? low->value : 100.0;
+            moved = moved || p.value != rest;
+            p.value = rest;
+        }
+        if (moved) out.push_back(std::move(c));
+    }
+    if (const ProposalStep* eq = find_step(chain, "eq"))
+        for (const ProposalParam& g : eq->params) {
+            if (g.id.rfind("bell", 0) != 0 || g.id.find("_gain") == std::string::npos || std::fabs(g.value) <= 0.05) continue;
+            const ProposalParam* on = find_param(*eq, (g.id.substr(0, g.id.find('_')) + "_on").c_str());
+            if (!on || on->value <= 0.5) continue;
+            ChainProposal c = chain;
+            find_param(*find_step(c, "eq"), g.id.c_str())->value = 0.0;
+            out.push_back(std::move(c));
+        }
+    return out;
 }
 
 // One first guess and the CMA-ES that grows from it.
@@ -329,6 +380,7 @@ bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRendere
         if (st.es->step_extent() < 1e-4) st.done = true;
         return true;
     };
+    bool improving = run.improving();  // from the seeds' cost
     if (strategies.size() == 2 && strategies[0].es && strategies[1].es &&
         budget - run.evals >= kRaceMinGenerations * kSearchPopulation) {
         for (int g = 0; g < kRaceGenerations; ++g)
@@ -337,8 +389,49 @@ bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRendere
         if (better(strategies[1].best, strategies[0].best)) std::swap(strategies[0], strategies[1]);
     }
     Strategy& chosen = strategies[0];
-    while (live() && !chosen.done && chosen.es)
+    while (live() && !chosen.done && chosen.es && improving) {
         if (!advance(chosen)) return false;
+        improving = run.improving();
+    }
+
+    // 5. Take out what does nothing, one move at a time, each trial against the
+    //    chain as it then stands; a move that carried level gets it back once.
+    auto idle_moves_out = [&]() -> bool {
+        const std::size_t moves = without_each_move(run.best.chain, request.seed).size();
+        std::size_t kept = 0;  // moves tried and found to matter
+        const double limit = run.best.cost_value + kIdleStepCost;  // for all of them together
+        const bool matched = run.converged();
+        for (std::size_t i = 0; i < moves; ++i) {
+            const std::vector<ChainProposal> trials = without_each_move(run.best.chain, request.seed);
+            if (kept >= trials.size()) return true;
+            const int source = run.best_source;
+            ChainProposal trial = trials[kept];
+            bool out_it_goes = false;
+            for (int pass = 0; pass < 2 && !out_it_goes; ++pass) {
+                if (progress.cancelled()) cancelled = true;
+                if (cancelled || run.evals >= budget) return true;
+                const Candidate before = run.best;
+                Candidate t;
+                if (!one(trial, source, t)) return false;
+                out_it_goes = t.cost_value <= limit;
+                if (out_it_goes) {
+                    run.best = t;
+                    if (matched && !run.converged()) {  // a matched master stays matched
+                        run.best = before;
+                        out_it_goes = false;
+                    }
+                }
+                trial = with_gain_delta(trial, request.target.lufs - t.projected.integrated_lufs);
+            }
+            if (!out_it_goes) ++kept;
+        }
+        return true;
+    };
+    const bool at_budget = !run.converged() && run.evals >= budget;
+    if (!cancelled && std::isfinite(run.best.cost_value) && !idle_moves_out()) return false;
+    // The last line says the search is over: a plateau ends it short of the budget.
+    if (!cancelled && run.evals < budget)
+        progress.on_evaluation(run.evals, run.evals, run.best.cost_value, run.best.chain.residuals);
 
     result.proposal = run.best.chain;
     result.after = run.best.projected;
@@ -346,7 +439,7 @@ bool CmaMasterSearcher::search(const MasterSearchRequest& request, MasterRendere
     result.search_cost = run.best.cost_value;
     result.evaluations = run.evals;
     result.cancelled = cancelled;
-    result.stopped_at_budget = !run.converged() && !cancelled && run.evals >= budget;
+    result.stopped_at_budget = at_budget && !cancelled;
     result.seed_used = run.best_source == 1 ? "rules" : "analytic";
     out = std::move(result);
     return true;

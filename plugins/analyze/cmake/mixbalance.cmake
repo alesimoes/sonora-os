@@ -8,6 +8,7 @@ target_sources(sonora_analyze PRIVATE
   src/mix_balance/mb_cma.cpp
   src/mix_balance/mb_eq_model.cpp
   src/mix_balance/mb_extractor.cpp
+  src/mix_balance/mb_levels.cpp
   src/mix_balance/mb_manifest.cpp
   src/mix_balance/mb_measure.cpp
   src/mix_balance/mb_model.cpp
@@ -44,6 +45,10 @@ target_compile_definitions(test_analyze_mixbalance_command PRIVATE ${_mb_targets
 sonora_tonematch_test(mixbalance_manifest test_mixbalance_manifest.cpp app/cmd_mixbalance.cpp)
 target_include_directories(test_analyze_mixbalance_manifest PRIVATE app)
 target_compile_definitions(test_analyze_mixbalance_manifest PRIVATE ${_mb_targets_def})
+# Fader moves: which, how far, and none when the mix already matches.
+sonora_tonematch_test(mixbalance_levels test_mixbalance_levels.cpp app/cmd_mixbalance.cpp)
+target_include_directories(test_analyze_mixbalance_levels PRIVATE app)
+target_compile_definitions(test_analyze_mixbalance_levels PRIVATE ${_mb_targets_def})
 # Which clashes are cut for and when Auto may pick speech (owner defaults).
 sonora_tonematch_test(mixbalance_mask_rule test_mixbalance_mask_rule.cpp)
 target_compile_definitions(test_analyze_mixbalance_mask_rule PRIVATE ${_mb_targets_def})

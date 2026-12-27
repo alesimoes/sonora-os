@@ -15,8 +15,8 @@ struct Chain {
 
 std::vector<Chain> chains_of(const analyze::MixBalanceProposal& p, Scope scope) {
     std::vector<Chain> out;
-    if (scope != Scope::Tracks && !p.bus.steps.empty()) out.push_back({"bus", &p.bus});
-    if (scope != Scope::Bus)
+    if ((scope == Scope::All || scope == Scope::Bus) && !p.bus.steps.empty()) out.push_back({"bus", &p.bus});
+    if (scope == Scope::All || scope == Scope::Tracks)
         for (const auto& t : p.tracks)
             if (!t.chain.steps.empty()) out.push_back({t.track_id, &t.chain});
     return out;

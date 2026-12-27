@@ -25,6 +25,7 @@
 #include <vector>
 
 #include "sonora/ui_mix_balance/mix_balance_apply.h"
+#include "sonora/ui_mix_balance/mix_balance_levels.h"
 #include "sonora/ui_mix_balance/mix_balance_rows.h"
 #include "sonora/ui_mix_balance/mix_balance_runner.h"
 #include "sonora/ui_mix_balance/mix_balance_view.h"
@@ -44,6 +45,8 @@ struct TrackInfo {
     // way to the Master. The renders are pre-fader, so without it the
     // analyser balanced a mix nobody hears (every strip at 0 dB).
     double gain_db = 0.0;
+    // The track's own fader: what a proposed level moves from.
+    double fader_db = 0.0;
     // The sub-bus it feeds, as decimal text; empty when it goes straight to
     // the Master. Two tracks on one sub-bus are never cut for each other.
     std::string bus;
@@ -59,6 +62,9 @@ struct Config {
     TargetLookup target_table;        // genre table levels, for the band rows
     bool table_provisional = true;
     bool nc_table = false;            // the table in use derives from a non-commercial set
+    // The genre word a new window starts with; empty: none, a reference or a
+    // genre has to be chosen before Analyse.
+    std::string start_target = "auto";
     analyze::MixLimits limits;
     analyze::MixTolerances tolerances;
 };
@@ -93,6 +99,9 @@ public:
     bool can_analyse() const;
     // The ids to render, and the request without files yet.
     bool make_request(MixRequest& out) const;
+    // The faders as they are when a run starts: the operator may have moved
+    // them since the window opened. Unknown ids are ignored.
+    void update_gains(const std::vector<TrackInfo>& now);
     void begin_run();
     void on_rendered();
     // `done` of `total` tracks rendered (TrackRenderer::progress).
@@ -105,6 +114,11 @@ public:
     const analyze::MixBalanceProposal& proposal() const { return proposal_; }
     // A value of a card's step changed after the analysis; held inside the limit.
     bool edit_param(const std::string& key, double value);
+    // False when no move is proposed for the track, or it is applied already.
+    bool accept_level(const std::string& id, bool accept);
+    // The moves Apply makes: accepted ones, when the scope moves faders.
+    std::vector<analyze::LevelMove> accepted_levels() const;
+    bool fader_read(const std::string& id, std::string& name, double& fader_db) const;
     void set_folded(const std::string& card, bool folded);
     void set_pairs_all(bool all) { pairs_all_ = all; }
     void set_apply_scope(Scope s);
@@ -140,7 +154,7 @@ private:
 
     Config cfg_;
     std::vector<ScopeRow> rows_;
-    std::string genre_ = "auto";
+    std::string genre_;
     bool reference_mode_ = false;
     ui_tone_match::ReferenceInfo ref_;
     bool have_ref_ = false;
@@ -152,6 +166,7 @@ private:
     std::optional<RunOutcome> result_;
     analyze::MixBalanceProposal proposal_;
     std::set<std::string> edited_;
+    std::set<std::string> left_;  // tracks whose fader move the operator left out
     std::map<std::string, bool> fold_override_;
     bool pairs_all_ = false;
     Scope scope_ = Scope::All;

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The Master Assistant's TARGET, SCOPE and CURVE rows and its actions
+// The Master Assistant's CURVE, BASS, TARGET and SCOPE rows and its actions
 // (docs/design/master-assistant-window.md 2.2, 3.1). Presets hold exactly
 // their row; Custom steps the figures inside -30..-6 LUFS and -3..-0.1 dBTP.
 // The appliance has no file manager, so a file is a typed path or a drop.
@@ -64,6 +64,43 @@ Column {
                 else block.ma.chooseReference(text)
                 block.asking = ""
                 text = ""
+            }
+        }
+    }
+
+    Row {
+        spacing: Theme.space1
+        Overline { text: "CURVE"; anchors.verticalCenter: parent.verticalCenter }
+        SButton { objectName: "masterCurveSonora"; width: 96; height: 28; text: "Sonora curve"
+                  active: !block.v.curveReference; available: block.en.curve
+                  onClicked: if (available) block.ma.useSonoraCurve() }
+        SButton { objectName: "masterCurveReference"; width: 120; height: 28; text: "Reference file..."
+                  active: block.v.curveReference; available: block.en.curve
+                  onClicked: if (available) block.asking = "reference" }
+        Text {
+            objectName: "masterCurveText"
+            anchors.verticalCenter: parent.verticalCenter
+            width: 260
+            leftPadding: Theme.space2
+            text: block.v.curveText
+            elide: Text.ElideMiddle
+            color: Theme.textSecondary
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+        }
+    }
+    Row {  // the bass: kept, lifted, or brought to the curve
+        spacing: Theme.space1
+        Overline { text: "BASS"; anchors.verticalCenter: parent.verticalCenter }
+        Repeater {
+            model: [["keep", "Keep mine"], ["more", "More weight"], ["curve", "Follow curve"]]
+            SButton {
+                required property var modelData
+                objectName: "masterLowEnd_" + modelData[0]
+                width: 104; height: 28
+                text: modelData[1]
+                active: block.v.lowEnd === modelData[0]
+                available: block.en.curve
+                onClicked: if (available) block.ma.setLowEnd(modelData[0])
             }
         }
     }
@@ -149,17 +186,6 @@ Column {
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
-    }
-
-    Row {
-        spacing: Theme.space1
-        Overline { text: "CURVE"; anchors.verticalCenter: parent.verticalCenter }
-        SButton { objectName: "masterCurveSonora"; width: 96; height: 28; text: "Sonora curve"
-                  active: !block.v.curveReference; available: block.en.curve
-                  onClicked: if (available) block.ma.useSonoraCurve() }
-        SButton { objectName: "masterCurveReference"; width: 120; height: 28; text: "Reference file..."
-                  active: block.v.curveReference; available: block.en.curve
-                  onClicked: if (available) block.asking = "reference" }
     }
 
     Row {

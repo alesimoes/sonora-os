@@ -65,6 +65,10 @@ ChainProposal decode_point(const std::vector<MasterDim>& dims, const ChainPropos
 // to delete. The mastering console stays: it carries the ceiling.
 ChainProposal prune_neutral(const ChainProposal& chain);
 
+// The chain with the console's low shelf held at 0 dB or above: what the search
+// uses when the operator's low end is to be kept.
+ChainProposal without_low_cut(const ChainProposal& chain);
+
 // The same chain with the console's gain moved by `delta_db` (before the
 // limiter), spilling into the eq's output past the console's own range.
 ChainProposal with_gain_delta(const ChainProposal& chain, double delta_db);

@@ -77,6 +77,10 @@ public:
     Q_INVOKABLE void stop();
     Q_INVOKABLE void apply();
     Q_INVOKABLE void setApplyScope(const QString& scope);
+    // Accept or leave one proposed fader move.
+    Q_INVOKABLE void acceptLevel(const QString& id, bool accept);
+    // The faders the last Apply moved, back where they were.
+    Q_INVOKABLE void restoreFaders();
     Q_INVOKABLE void setAbWith(bool with);
     Q_INVOKABLE void setFolded(const QString& card, bool folded);
     Q_INVOKABLE void setPairsAll(bool all);
@@ -122,9 +126,12 @@ private:
         int track = -1, slot = -1;
         std::uint64_t generation = 0;   // the session's
         ProposalId proposal;
+        std::vector<ui_mix_balance::FaderMove> faders;
     };
     void finish_apply(TimelineDocument::EditAck ack, const std::string& message, const SentApply& sent);
-    int first_written_strip(const model::Compound& compound) const;
+    void finish_restore(TimelineDocument::EditAck ack, const std::string& message, int kept);
+    bool strip_mix(const std::string& id, model::TrackMix& out) const;
+    int first_written_strip(const model::AddInsert& add) const;
     void fail_run(ui_mix_balance::RunOutcome::Kind kind, const std::string& message);
     const ui_mix_balance::CellParam* find_cell(const QString& key) const;
     void edit(const QString& key, double value);
@@ -150,6 +157,8 @@ private:
     // The proposal whose Apply was lost with the link: the engine may hold it,
     // so it is not sent again until the proposal changes.
     std::optional<ProposalId> unsure_;
+    // What the last Apply did to the faders: Edit > Undo does not take a fader back.
+    std::vector<ui_mix_balance::FaderMove> moved_faders_;
     std::uint64_t model_epoch_ = 0;   // bumped by open()
     QSet<QString> collapsed_;
     QVariantMap view_, values_;

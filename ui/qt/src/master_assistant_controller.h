@@ -72,6 +72,7 @@ public:
     Q_INVOKABLE void chooseSource(const QString& path);
     Q_INVOKABLE void chooseReference(const QString& path);
     Q_INVOKABLE void useSonoraCurve();
+    Q_INVOKABLE void setLowEnd(const QString& word);
     Q_INVOKABLE void setDestination(const QString& name);
     Q_INVOKABLE void setCustom(double lufs, double ceilingDbtp);
     Q_INVOKABLE void setScopeRegion(bool region);

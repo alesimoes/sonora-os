@@ -33,6 +33,7 @@ const char* scope_name(Scope s) noexcept {
     case Scope::All: return "all";
     case Scope::Bus: return "bus";
     case Scope::Tracks: return "tracks";
+    case Scope::Levels: return "levels";
     }
     return "all";
 }

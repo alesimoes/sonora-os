@@ -2,7 +2,8 @@
 //
 // sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N]
 //                [--destination sonora|streaming|album|broadcast|custom]
-//                [--curve sonora|<ref.wav>] [--region S:E] [--quick]
+//                [--curve sonora|<ref.wav>] [--low-end curve|keep|more]
+//                [--region S:E] [--quick]
 //                [--out report.json]                              (ADR-0318)
 //
 // Diagnoses the mix (BS.1770 loudness, true peak, LRA, crest, 1/3-octave
@@ -13,6 +14,11 @@
 // and figures come out, never audio (ADR-0011 §4.1); no network; the
 // reference curve file is read, measured and closed, its name echoed as
 // given and never identified.
+//
+// --low-end: `keep` never cuts bass the mix has over the curve, `more` adds
+// weight, `curve` follows the curve both ways. Default: `keep` on the Sonora
+// curve, whose bass is a general figure, `curve` on a reference, whose bass is
+// what the operator chose.
 //
 // The default target is Sonora's: -12 LUFS, -2 dBTP (not the Bounce window's -9).
 // --target-lufs / --ceiling change it; figures that are not a destination's
@@ -55,6 +61,8 @@ struct Options {
     std::string out;
     std::string curve = "sonora";
     MasterDestination destination = MasterDestination::Sonora;
+    MasterLowEnd low_end = MasterLowEnd::Keep;
+    bool have_low_end = false;
     bool have_lufs = false, have_ceiling = false, have_region = false, quick = false;
     double lufs = 0.0, ceiling = 0.0;
     double start_s = 0.0, end_s = 0.0;
@@ -65,7 +73,7 @@ int usage(const char* why = nullptr) {
     std::fputs(
         "usage: sonora-analyze master <mix.wav> [--target-lufs N] [--ceiling N]"
         " [--destination sonora|streaming|album|broadcast|custom] [--curve sonora|<ref.wav>]"
-        " [--region S:E] [--quick] [--out report.json]\n",
+        " [--low-end curve|keep|more] [--region S:E] [--quick] [--out report.json]\n",
         stderr);
     return 2;
 }
@@ -113,6 +121,9 @@ bool parse_args(const std::vector<std::string>& args, Options& o, std::string& w
             if (!parse_master_destination(v, o.destination)) return why = "unknown destination '" + v + "'", false;
         } else if (a == "--curve") {
             o.curve = v;
+        } else if (a == "--low-end") {
+            if (!parse_master_low_end(v, o.low_end)) return why = "--low-end wants curve, keep or more", false;
+            o.have_low_end = true;
         } else if (a == "--region") {
             if (!parse_region(v, o)) return why = "--region wants S:E in seconds, E after S", false;
         } else if (a == "--out") {
@@ -235,13 +246,14 @@ int run_master_command(const std::vector<std::string>& args, const std::atomic<b
             !mst::reference_curve(ref, fs::path(o.curve).filename().string(), run.curve, error))
             return fail(error);
     }
+    run.low_end = o.have_low_end ? o.low_end : o.curve == "sonora" ? MasterLowEnd::Keep : MasterLowEnd::Curve;
     if (cancel.load()) return 130;
 
     mst::NativeMasterRenderer renderer;
     mst::MasterAnalyser measurer;
     // A candidate's render takes seconds: a generation is rendered on as many
-    // threads as the machine has, up to 8; the report does not depend on it.
-    const int workers = static_cast<int>(std::min<unsigned>(std::max(1u, std::thread::hardware_concurrency()), 8u));
+    // threads as the machine has, one per candidate at most; the report does not depend on it.
+    const int workers = static_cast<int>(std::min<unsigned>(std::max(1u, std::thread::hardware_concurrency()), unsigned(mst::kMaxWorkers)));
     mst::CmaMasterSearcher searcher(
         [] { return std::unique_ptr<MasterRenderer>(new mst::NativeMasterRenderer()); },
         [] { return std::unique_ptr<MasterMeasurer>(new mst::MasterAnalyser()); }, workers);

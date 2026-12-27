@@ -10,7 +10,7 @@
 // `id` is the session track's id as text (the planner finds the track by it),
 // `file` the track's pre-fader render (relative to the manifest), `gain_db`
 // the fader and pan law the bus sum should include (default 0), `role` one of
-// vocal|bass|kick|snare|guitar|keys|other, `leader` the operator's star. At
+// vocal|bass|kick|snare|toms|cymbals|guitar|keys|other, `leader` the operator's star. At
 // most one leader; ids unique. `bus` (optional) names the sub-bus the track
 // feeds, empty or absent when it goes straight to the Master: no cut is
 // proposed between two tracks on one sub-bus (mix_balance_mask_rule.h). A role left out or "other" is read from the
@@ -48,7 +48,7 @@ constexpr double kTrackOffDb = -90.0;
 // says which instruments they are.
 constexpr int kManyTracks = 5;
 
-// vocal|bass|kick|snare|guitar|keys from the words of a track name ("Voz 2",
+// vocal|bass|kick|snare|toms|cymbals|guitar|keys from the words of a track name ("Voz 2",
 // "BaixoL", "Guit R", "BMB", "CX", "Teclado"), else "other". Rules, not a
 // model: a name that says nothing leaves the track "other".
 std::string role_from_name(const std::string& name);

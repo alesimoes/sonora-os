@@ -82,7 +82,12 @@ std::string MixBalanceModel::status_for(State s) const {
         return "Loudness moved by " + num("%.1f", l ? l->distance : 0.0) + " LU and could not be held. Apply is off.";
     }
     case State::NotEnoughSlots: return slots_shortfall(proposal_, scope_, cfg_.strips);
-    case State::Applied: return "Applied as one undo step. Undo restores the inserts of the strips.";
+    case State::Applied:
+        // A fader is not an Edit > Undo step, and the operator is told so.
+        if (accepted_levels().empty()) return "Applied as one undo step. Undo restores the inserts of the strips.";
+        return scope_has_steps(proposal_, scope_)
+                   ? "Applied. Undo restores the inserts of the strips; Put faders back restores the faders."
+                   : "Applied: the faders moved. Put faders back restores them; Undo does not.";
     }
     return {};
 }
@@ -99,7 +104,8 @@ Enabled MixBalanceModel::enabled_for(State s) const {
     e.loudest = free_inputs && cfg_.loudest_start_s >= 0.0;
     e.analyse = free_inputs && inputs_ok;
     e.stop = s == State::Analysing;
-    e.apply = apply_like && scope_has_steps(proposal_, scope_);
+    e.levels = apply_like || s == State::NotEnoughSlots;
+    e.apply = apply_like && (scope_has_steps(proposal_, scope_) || !accepted_levels().empty());
     e.ab = apply_like && cfg_.preview_available;
     e.cancel = s != State::Applied && s != State::Analysing;
     e.open_insert_panel = e.close = s == State::Applied;
@@ -177,7 +183,7 @@ void MixBalanceModel::fill_cards(View& v) const {
         c.folded = f != fold_override_.end() ? f->second : at >= kCardsOpen;
         v.folded_more += at >= kCardsOpen && c.folded;
         StripSlots slots;
-        const bool in_scope = scope_ == Scope::All || (scope_ == Scope::Bus) == bus;
+        const bool in_scope = scope_ == Scope::All || scope_ == (bus ? Scope::Bus : Scope::Tracks);
         c.caution = cannot_fit && in_scope && cfg_.strips && cfg_.strips(k, slots) && chain.steps.size() > slots.free.size();
         bool has_multiband = false;
         for (std::size_t i = 0; i < chain.steps.size(); ++i) {
@@ -211,7 +217,7 @@ View MixBalanceModel::view() const {
     v.reference_mode = reference_mode_;
     v.reference_name = have_ref_ ? ref_.name : std::string();
     const bool report = result_ && result_->kind == RunOutcome::Kind::Report && !running_;
-    v.provisional_line = !reference_mode_ && (report ? result_->report.target_provisional : cfg_.table_provisional);
+    v.provisional_line = !reference_mode_ && !genre_.empty() && (report ? result_->report.target_provisional : cfg_.table_provisional);
     v.provisional_text = "Provisional curve: not measured yet. Results compare with a flat tilt.";
     v.nc_tag = cfg_.nc_table && !reference_mode_;
     if (report && genre_ == "auto" && !reference_mode_)
@@ -233,6 +239,12 @@ View MixBalanceModel::view() const {
                                                            : "Step " + std::to_string(progress_.step);
 
     if (report) {
+        for (const auto& m : proposal_.levels) {
+            std::string name;
+            double fader_db = 0.0;
+            if (fader_read(m.track_id, name, fader_db))
+                v.levels.push_back(level_row(m, name, fader_db, left_.count(m.track_id) == 0));
+        }
         fill_report(v);
         fill_cards(v);
     }

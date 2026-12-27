@@ -113,6 +113,7 @@ struct View {
     bool scope_region = false;
     std::string region_text;
     bool curve_reference = false;
+    std::string low_end;     // "curve", "keep", "more"
     std::string curve_text;  // "Curve: Sonora" / "Curve: reference, <file>"
 
     // progress

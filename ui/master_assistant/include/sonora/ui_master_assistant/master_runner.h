@@ -24,6 +24,7 @@ struct MasterRequest {
     std::string mix_path;
     analyze::LoudnessTarget target;
     std::string curve_path;  // empty: the Sonora curve
+    std::string low_end;     // curve, keep or more; empty: the analyzer's default
     bool have_region = false;
     double region_start_s = 0.0;
     double region_end_s = 0.0;
@@ -44,7 +45,7 @@ struct RunOutcome {
 };
 
 // The argv after the program: master <mix> --destination D --target-lufs N
-// --ceiling N [--curve ref] [--region S:E] [--quick] --out <report>.
+// --ceiling N [--curve ref] [--low-end W] [--region S:E] [--quick] --out <report>.
 std::vector<std::string> master_args(const MasterRequest& r, const std::string& report_path);
 
 // One progress line of the analyzer's stderr: "master: evaluation N of M,

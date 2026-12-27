@@ -127,6 +127,12 @@ void MasterAssistantController::start_probe(const QString& given, bool source) {
 void MasterAssistantController::chooseSource(const QString& path) { start_probe(path, true); }
 void MasterAssistantController::chooseReference(const QString& path) { start_probe(path, false); }
 void MasterAssistantController::useSonoraCurve() { model_->set_curve_reference(false); refresh(); }
+void MasterAssistantController::setLowEnd(const QString& word) {
+    analyze::MasterLowEnd l;
+    if (!analyze::parse_master_low_end(word.toStdString(), l)) return;
+    model_->set_low_end(l);
+    refresh();
+}
 void MasterAssistantController::setScopeRegion(bool region) { model_->set_scope_region(region); refresh(); }
 void MasterAssistantController::setRegion(double s, double e) { model_->set_region(s, e); refresh(); }
 void MasterAssistantController::setAbAfter(bool after) { model_->set_ab_after(after); refresh(); }

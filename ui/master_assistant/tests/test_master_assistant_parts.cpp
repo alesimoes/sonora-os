@@ -84,6 +84,10 @@ int the_analyzer_gets_the_target_and_nothing_else() {
             "-1.000", "--curve", "/refs/a b.wav", "--region", "12.000:80.500", "--quick", "--out", "/tmp/r.json"};
     CHECK(master_args(r, "/tmp/r.json") == want);
 
+    r.low_end = "more";
+    const std::vector<std::string> args = master_args(r, "/tmp/r.json");
+    CHECK(args[10] == "--low-end" && args[11] == "more");
+
     int e = 0, b = 0;
     CHECK(parse_progress_line("master: evaluation 132 of 300, best cost 4.20", e, b) && e == 132 && b == 300);
     CHECK(!parse_progress_line("master: evaluation 500 of 300", e, b));

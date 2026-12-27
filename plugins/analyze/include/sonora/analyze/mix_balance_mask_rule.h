@@ -21,7 +21,7 @@
 namespace sonora::analyze {
 
 struct MaskTag {
-    std::string role;  // vocal|bass|kick|snare|guitar|keys|other
+    std::string role;  // vocal|bass|kick|snare|toms|cymbals|guitar|keys|other
     std::string bus;   // the sub-bus the track feeds; empty: straight to the Master
 };
 

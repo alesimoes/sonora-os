@@ -231,3 +231,24 @@ contract's fields except the two optional report keys below.
   whole-song verification), never a wall clock. The wall and CPU time of the full
   300-render budget on 4-minute mixes is measured by `test_analyze_master_search_bar
   long4` (not a ctest entry) and reported in the PR.
+
+## Amendment (2026-12-27): when the search ends, idle steps, the low end
+
+The usability review of 2026-12-27 timed 4 minutes for 20 s of audio. The best
+chain came at evaluation 61 of 300; the other 239 improved nothing.
+
+- **Plateau.** The search ends after 6 generations in a row that do not lower
+  the best cost by 0.02. In a Python model of the search (200 seeds, a fake
+  world that needs about 90 evaluations) a limit of 3 generations stopped 63
+  runs short, 5 stopped 13 and 6 stopped 6. `stopped_at_budget` is false then.
+- **Work per evaluation.** The loud excerpt is 15 s (was 30), the quiet one is
+  still 10 s, and there is one worker per candidate (12, was 8). The whole-song
+  verification is unchanged. No wall time was measured for this change.
+- **Idle steps.** After the search the multiband, the imager and each EQ bell
+  are rendered once without; what costs at most 0.1 more, all together, is
+  removed. A mono bass asked for by the diagnosis stays.
+- **Low end.** `--low-end keep|more|curve`. `keep`, the default on the Sonora
+  curve, takes the mix's own bass at and below 125 Hz as the target where it is
+  over the curve, up to 4 dB, and never lets the console's low shelf cut.
+  `more` adds 2 dB of weight on top. `curve`, the default on a reference,
+  follows the curve both ways. The report has the optional key `low_end`.

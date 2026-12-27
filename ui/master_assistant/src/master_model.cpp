@@ -110,6 +110,17 @@ void MasterModel::set_reference(ui_tone_match::ReferenceInfo info) {
     drop_result();
 }
 
+void MasterModel::set_low_end(analyze::MasterLowEnd low_end) {
+    if (running_ || (low_end_ && *low_end_ == low_end)) return;
+    low_end_ = low_end;
+    drop_result();
+}
+
+analyze::MasterLowEnd MasterModel::low_end() const {
+    if (low_end_) return *low_end_;
+    return curve_reference_ && have_ref_ ? analyze::MasterLowEnd::Curve : analyze::MasterLowEnd::Keep;
+}
+
 // --- running --------------------------------------------------------------
 
 bool MasterModel::source_silent() const {
@@ -144,6 +155,7 @@ bool MasterModel::make_request(MasterRequest& out) const {
     r.mix_path = src_.path;
     r.target = target_;
     if (curve_reference_ && have_ref_) r.curve_path = ref_.path;
+    if (low_end_) r.low_end = analyze::master_low_end_name(*low_end_);
     r.have_region = scope_region_;
     r.region_start_s = region_start_;
     r.region_end_s = region_end_;

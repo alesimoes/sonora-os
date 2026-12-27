@@ -32,6 +32,7 @@
 #include <cstdint>
 #include <string>
 
+#include "master_excerpt.h"
 #include "sonora/analyze/master_report.h"
 #include "sonora/analyze/master_search.h"
 #include "sonora/analyze/mastering_rules.h"
@@ -47,8 +48,9 @@ struct MasterRunOptions {
     LoudnessTarget target;
     SpectralTarget curve;
     int budget = kMasterSearchBudget;
-    double loud_excerpt_s = 30.0;
-    double quiet_excerpt_s = 10.0;
+    MasterLowEnd low_end = MasterLowEnd::Curve;
+    double loud_excerpt_s = kLoudExcerptS;
+    double quiet_excerpt_s = kQuietExcerptS;
     std::uint64_t rng_seed = kMasterSearchSeed;
     // ADR-0046's rule table, the second first guess of the search. Null: the
     // analytic seed alone (the table is data the command loads; see cmd_master).

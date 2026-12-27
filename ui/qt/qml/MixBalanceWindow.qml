@@ -151,6 +151,10 @@ Item {
                     width: parent.width
                     mb: win.mb
                 }
+                MixBalanceLevels {
+                    width: parent.width
+                    mb: win.mb
+                }
                 MixBalanceCards {
                     width: parent.width
                     mb: win.mb
@@ -206,9 +210,10 @@ Item {
                 id: scopeRow
                 anchors { left: abRow.right; leftMargin: Theme.space3 }
                 y: 20
-                visible: win.v.cards.length > 0 && !win.en.close
+                visible: (win.v.cards.length > 0 || win.v.levels.length > 0) && !win.en.close
                 Repeater {
-                    model: [{ word: "all", label: "All" }, { word: "bus", label: "Bus" }, { word: "tracks", label: "Tracks" }]
+                    model: [{ word: "all", label: "All" }, { word: "bus", label: "Bus" }, { word: "tracks", label: "Tracks" },
+                            { word: "levels", label: "Faders" }]
                     SButton {
                         required property var modelData
                         objectName: "mixScope_" + modelData.word
@@ -223,8 +228,15 @@ Item {
                 anchors { right: parent.right; bottom: parent.bottom }
                 spacing: Theme.space2
                 SButton {
+                    objectName: "mixRestoreFaders"
+                    visible: win.v.canRestoreFaders === true
+                    height: 32
+                    text: "Put faders back"
+                    onClicked: win.mb.restoreFaders()
+                }
+                SButton {
                     objectName: "mixOpenInserts"
-                    visible: win.en.openInsertPanel
+                    visible: win.v.insertsApplied === true
                     height: 32
                     text: "Open insert panel"
                     onClicked: {

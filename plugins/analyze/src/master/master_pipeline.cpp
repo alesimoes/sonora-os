@@ -6,6 +6,7 @@
 #include <cstdio>
 
 #include "master_analyser.h"
+#include "master_curve.h"
 #include "master_excerpt.h"
 #include "master_rules_seed.h"
 #include "master_space.h"
@@ -97,21 +98,24 @@ bool fix_in_mix_reason(const MasterDiagnosis& before, std::string& reason) {
 
 }  // namespace
 
-bool run_master(const StereoBuffer& song, const MasterRunOptions& opt, MasterRenderer& renderer,
+bool run_master(const StereoBuffer& song, const MasterRunOptions& options, MasterRenderer& renderer,
                 MasterMeasurer& measurer, MasterSearcher& searcher, SearchProgress& progress, MasterReport& report,
                 bool& cancelled, std::string& error) {
     cancelled = false;
     std::string why;
-    if (!loudness_target_valid(opt.target, why)) {
+    if (!loudness_target_valid(options.target, why)) {
         error = why;
         return false;
     }
+    MasterRunOptions opt = options;  // the curve is adapted to this mix's low end below
     const MasterTolerances tol = tolerances_for(opt.target);
     MasterReport r;
     r.target = opt.target;
     r.curve = opt.curve.source;
+    r.low_end = opt.low_end;
     ExtraMeasures extras;
     if (!measurer.measure(song, opt.curve, r.before, error) || !measure_extras(song, extras, error)) return false;
+    set_low_end(opt.low_end, opt.curve, r.before);
     r.fix_in_mix = fix_in_mix_reason(r.before, r.fix_in_mix_reason);
     std::string other;
     r.dense_mix = r.fix_in_mix && r.before.plr_db < kDensePlrDb && !needs_fix_in_mix(r.before, other);
@@ -122,6 +126,7 @@ bool run_master(const StereoBuffer& song, const MasterRunOptions& opt, MasterRen
     req.target = opt.target;
     req.curve = opt.curve;
     req.tolerances = tol;
+    req.keep_low_end = opt.low_end != MasterLowEnd::Curve;
     req.excerpt = ex.loud;
     req.quiet = ex.quiet;
     req.input = r.before;
