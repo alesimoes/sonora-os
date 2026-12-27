@@ -147,6 +147,51 @@ int test_edit_again_after_apply() {
     return 0;
 }
 
+// A tuned region reopened later has no undo to go back with: resetting the
+// notes and applying renders the take again.
+int test_back_to_as_sung() {
+    auto engine = engine_with(api::kCapabilityPitchTune);
+    FakeEngineSink sink(*engine);
+    PitchEditorModel m(&sink);
+    m.set_capability({true, ""});
+    m.set_target_fn(flat_target);
+    std::string why;
+    api::TuneNote saved;
+    saved.start = 48000;
+    saved.end = 72000;
+    saved.target_cents = -900;
+    CHECK(m.open(region(), three_notes(), {saved}, why) && m.can_apply());
+    CHECK(m.reset_edits(why) && !m.edited() && m.can_apply());
+    CHECK(m.apply(why));
+    CHECK(m.last_argument().find(" all n=24000:48000:0:0:100:100:0") != std::string::npos);
+    PitchEditorModel take(&sink);
+    take.set_capability({true, ""});
+    CHECK(open_three(take) && !take.can_apply());
+    return 0;
+}
+
+// The engine went away mid-render: its reply never comes, and the editor must
+// not wait for it for ever.
+int test_engine_lost_while_rendering() {
+    auto engine = engine_with(api::kCapabilityPitchTune);
+    FakeEngineSink sink(*engine);
+    PitchEditorModel m(&sink);
+    m.set_capability({true, ""});
+    std::string why;
+    CHECK(open_three(m));
+    m.engine_lost();
+    CHECK(m.notice().empty());  // nothing was on its way
+    CHECK(m.correct_all(why) && m.apply(why) && m.pending());
+    m.engine_lost();
+    CHECK(!m.pending() && m.edited() && m.can_apply());
+    CHECK(m.notice().find("Apply again") != std::string::npos);
+    CHECK(m.set_value(NoteField::Gain, -1, why));
+    // It was only slow: the answer is taken after all.
+    m.on_reply(sink.last_seq, true, "");
+    CHECK(m.notice().empty() && m.status().find("Applied") == 0);
+    return 0;
+}
+
 int test_refused_before_sending() {
     auto engine = engine_with(api::kCapabilityPitchTune);
     FakeEngineSink sink(*engine);
@@ -209,6 +254,8 @@ int main() {
     failed += test_apply_text();
     failed += test_engine_refusal_is_held();
     failed += test_edit_again_after_apply();
+    failed += test_back_to_as_sung();
+    failed += test_engine_lost_while_rendering();
     failed += test_refused_before_sending();
     failed += test_session_reset_drops_pending_reply();
     if (failed == 0) std::printf("ui_pitch_apply: ok\n");

@@ -26,6 +26,8 @@ void PitchEditorModel::end_gesture() {
                       std::equal(notes_.begin(), notes_.end(), before_.notes.begin(), same_note);
     if (same) return;
     redo_.clear();
+    // Offered from where the notes were.
+    proposals_.clear();
     history_.push_back(std::move(before_));
     if (history_.size() > kMaxSteps) history_.erase(history_.begin());
 }
@@ -47,6 +49,7 @@ bool PitchEditorModel::undo_edit(std::string& why) {
     if (!editable(why)) return false;
     close_gestures();
     if (history_.empty()) return refuse(why, "pitch: there is no note edit to undo");
+    proposals_.clear();
     redo_.push_back({notes_, selection_});
     notes_ = std::move(history_.back().notes);
     selection_ = std::move(history_.back().selection);
@@ -60,6 +63,7 @@ bool PitchEditorModel::redo_edit(std::string& why) {
     if (!editable(why)) return false;
     close_gestures();
     if (redo_.empty()) return refuse(why, "pitch: there is no note edit to redo");
+    proposals_.clear();
     history_.push_back({notes_, selection_});
     notes_ = std::move(redo_.back().notes);
     selection_ = std::move(redo_.back().selection);

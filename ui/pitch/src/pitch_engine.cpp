@@ -26,6 +26,7 @@ PitchCapability pitch_capability(const std::vector<std::string>& implemented_com
         return c;
     }
     c.available = true;
+    c.timing = contains(capabilities, api::kCapabilityPitchTime);
     return c;
 }
 

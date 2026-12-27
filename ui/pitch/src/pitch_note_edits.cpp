@@ -17,6 +17,8 @@ constexpr double kVibratoRateHz = 5.5;
 constexpr int kVibratoDepthCents = 30;
 constexpr int kVibratoDelayMs = 250;
 constexpr int kVibratoAttackMs = 300;
+// Where it takes over from the singer's, which was there from the start.
+constexpr int kSungVibratoDelayMs = 100;
 constexpr double kMinVibratoRateHz = 0.5;
 
 // Shortest part a split may leave, and the widest silence Join bridges.
@@ -61,6 +63,21 @@ bool added_vibrato_field(NoteField f) {
            f == NoteField::Attack;
 }
 
+// The two halves of a moved note stay where they were heard: the cut is as far
+// along the heard note as along the sung one.
+void split_times(const EditNote& whole_note, EditNote& left, EditNote& right) {
+    const api::TuneNote& t = whole_note.tune;
+    if (!api::tune_moved(t)) return;
+    const double along = double(right.tune.start - t.start) / double(t.end - t.start);
+    const auto cut = int32_t(std::lround(t.move_start + along * double(t.move_end - t.move_start)));
+    left.tune.move_end = right.tune.move_start = cut;
+    for (EditNote* n : {&left, &right}) {
+        n->full_start = n->tune.move_start;
+        n->full_end = n->tune.move_end;
+        n->timing_pct = 100;
+    }
+}
+
 }  // namespace
 
 double field_value(const api::TuneNote& t, NoteField field) {
@@ -94,51 +111,70 @@ bool note_field(const std::string& name, NoteField& out) {
 
 bool PitchEditorModel::correct_all(std::string& why) {
     if (!editable(why)) return false;
+    const std::vector<int> scope = targets();
     begin_gesture();
-    for (EditNote& n : notes_) {
+    for (const int i : scope) {
+        EditNote& n = notes_[std::size_t(i)];
         place(n, nearest_degree(n.sung_cents, key_, scale_));
         n.tune.correction_pct = whole(amount_, 0, api::kTunePercentMax);
         n.tune.drift_pct = kNaturalDriftPct;
     }
     end_gesture();
-    status_ = "Every note aimed at " + std::string(scale_ == pitch::Scale::Chromatic
+    status_ = (scope.size() == notes_.size() ? std::string("Every note") : "The selected notes") +
+              " aimed at " + std::string(scale_ == pitch::Scale::Chromatic
                                                        ? "the nearest semitone"
                                                        : "the key") +
-              "; Apply to hear it";
+              "; Listen or Apply to hear it";
     return true;
 }
 
+// The first setting of a vibrato of our own. Where the singer had one it takes
+// over at the same rate and depth, so the dials shape what was sung instead of
+// beating against it.
+void PitchEditorModel::start_vibrato(EditNote& n) {
+    api::TuneNote& t = n.tune;
+    const bool sung = n.sung_rate_hz > 0.0;
+    t.vibrato_rate_hz = sung ? std::clamp(std::round(n.sung_rate_hz * 100.0) / 100.0,
+                                          kMinVibratoRateHz, api::kTuneVibratoRateMaxHz)
+                             : kVibratoRateHz;
+    t.vibrato_depth_cents =
+        sung ? whole(n.sung_depth_cents, 1, api::kTuneVibratoDepthMax) : kVibratoDepthCents;
+    t.vibrato_delay_ms = sung ? kSungVibratoDelayMs : kVibratoDelayMs;
+    t.vibrato_attack_ms = kVibratoAttackMs;
+    if (sung) t.vibrato_pct = 0;
+}
+
 bool PitchEditorModel::set_value(NoteField field, double value, std::string& why) {
-    if (!has_selection(why)) return false;
+    if (!editable(why)) return false;
     if (!std::isfinite(value)) return refuse(why, "pitch: that is not a number");
-    if (added_vibrato_field(field) && with_added_vibrato() != selection_.size()) {
-        return refuse(why, selection_.size() == 1
-                               ? "pitch: turn Add vibrato on first"
-                               : "pitch: turn Add vibrato on for every selected note first");
-    }
     begin_gesture();
-    for (const int i : selection_.indices()) set_field(notes_[std::size_t(i)].tune, field, value);
-    end_gesture();
+    for (const int i : targets()) {
+        EditNote& n = notes_[std::size_t(i)];
+        if (added_vibrato_field(field) && !(n.tune.vibrato_rate_hz > 0.0)) start_vibrato(n);
+        set_field(n.tune, field, value);
+    }
     changed();
+    end_gesture();
     return true;
 }
 
 bool PitchEditorModel::nudge(int semitones, std::string& why) {
-    if (!has_selection(why)) return false;
-    const bool one = selection_.size() == 1;
+    if (!editable(why)) return false;
+    const std::vector<int> scope = targets();
+    const bool one = scope.size() == 1;
     const double shift = 100.0 * double(semitones);
     // All or none: moving only the notes that can would change the intervals.
-    for (const int i : selection_.indices()) {
+    for (const int i : scope) {
         const EditNote& n = notes_[std::size_t(i)];
         const auto [lo, hi] = reach(n);
         const double to = sounding_cents(n) + shift;
         if (!one && (to < lo - 0.5 || to > hi + 0.5)) {
-            return refuse(why, "pitch: a selected note cannot move that far from what was sung; "
+            return refuse(why, "pitch: a note cannot move that far from what was sung; "
                                "none was moved");
         }
     }
     begin_gesture();
-    for (const int i : selection_.indices()) {
+    for (const int i : scope) {
         EditNote& n = notes_[std::size_t(i)];
         // One note alone lands on a semitone; several keep their intervals.
         place(n, one ? 100.0 * (std::round(sounding_cents(n) / 100.0) + double(semitones))
@@ -149,26 +185,42 @@ bool PitchEditorModel::nudge(int semitones, std::string& why) {
 }
 
 bool PitchEditorModel::toggle_added_vibrato(std::string& why) {
-    if (!has_selection(why)) return false;
-    const bool all_on = with_added_vibrato() == selection_.size();
+    if (!editable(why)) return false;
+    const std::vector<int> scope = targets();
+    const bool all_on = with_added_vibrato() == scope.size();
     begin_gesture();
-    for (const int i : selection_.indices()) {
-        api::TuneNote& t = notes_[std::size_t(i)].tune;
-        // A note that already has one keeps its own settings.
-        if (!all_on && t.vibrato_rate_hz > 0.0) continue;
-        t.vibrato_rate_hz = all_on ? 0.0 : kVibratoRateHz;
-        t.vibrato_depth_cents = all_on ? 0 : kVibratoDepthCents;
-        t.vibrato_delay_ms = all_on ? 0 : kVibratoDelayMs;
-        t.vibrato_attack_ms = all_on ? 0 : kVibratoAttackMs;
+    for (const int i : scope) {
+        EditNote& n = notes_[std::size_t(i)];
+        if (!all_on) {
+            // A note that already has one keeps its own settings.
+            if (!(n.tune.vibrato_rate_hz > 0.0)) start_vibrato(n);
+            continue;
+        }
+        n.tune.vibrato_rate_hz = 0.0;
+        n.tune.vibrato_depth_cents = 0;
+        n.tune.vibrato_delay_ms = 0;
+        n.tune.vibrato_attack_ms = 0;
+        // Ours had taken over from the singer's: that one is back.
+        if (n.sung_rate_hz > 0.0 && n.tune.vibrato_pct == 0) n.tune.vibrato_pct = 100;
     }
-    end_gesture();
     changed();
+    end_gesture();
     return true;
 }
 
+int PitchEditorModel::note_to_split(std::size_t frame) const {
+    if (selection_.size() == 1) return selection_.primary();
+    for (std::size_t i = 0; i < notes_.size(); ++i) {
+        if (frame > notes_[i].tune.start && frame < notes_[i].tune.end) return int(i);
+    }
+    return -1;
+}
+
 bool PitchEditorModel::split(std::size_t frame, std::string& why) {
-    if (!one_selected(why)) return false;
-    const std::size_t i = std::size_t(selection_.primary());
+    if (!editable(why)) return false;
+    const int which = note_to_split(frame);
+    if (which < 0) return refuse(why, "pitch: click a note where it should be cut, then Split");
+    const std::size_t i = std::size_t(which);
     const EditNote whole_note = notes_[i];
     const std::size_t start = std::size_t(whole_note.tune.start);
     const std::size_t end = std::size_t(whole_note.tune.end);
@@ -182,34 +234,57 @@ bool PitchEditorModel::split(std::size_t frame, std::string& why) {
     right.tune.start = frame;
     left.sung_cents = sung_median(analysis_, start, frame, whole_note.sung_cents);
     right.sung_cents = sung_median(analysis_, frame, end, whole_note.sung_cents);
+    find_sung_vibrato(analysis_, left);
+    find_sung_vibrato(analysis_, right);
+    split_times(whole_note, left, right);
+    close_gestures();
     begin_gesture();
     notes_[i] = left;
     notes_.insert(notes_.begin() + std::ptrdiff_t(i) + 1, right);
+    selection_.only(int(i));
     retarget_unplaced();
     end_gesture();
     return true;
 }
 
 bool PitchEditorModel::join_next(std::string& why) {
-    if (!one_selected(why)) return false;
-    const std::size_t i = std::size_t(selection_.primary());
-    if (i + 1 >= notes_.size()) return refuse(why, "pitch: there is no note after this one");
-    const EditNote a = notes_[i], b = notes_[i + 1];
-    const auto widest = uint64_t(kMaxJoinGapSeconds * double(analysis_.contour.rate));
-    if (b.tune.start > a.tune.end + widest) {
-        return refuse(why, "pitch: the next note is too far away to join");
+    if (!editable(why)) return false;
+    if (selection_.size() == 0) return refuse(why, "pitch: select the notes to join first");
+    const std::size_t first = std::size_t(selection_.indices().front());
+    const std::size_t last =
+        selection_.size() == 1 ? first + 1 : std::size_t(selection_.indices().back());
+    if (last >= notes_.size()) return refuse(why, "pitch: there is no note after this one");
+    if (selection_.size() > 1 && last - first + 1 != selection_.size()) {
+        return refuse(why, "pitch: the notes to join must follow each other");
     }
-    // The longer note's settings are the ones the operator was hearing most.
-    const bool first_longer = a.tune.end - a.tune.start >= b.tune.end - b.tune.start;
-    EditNote joined = first_longer ? a : b;
+    const auto widest = uint64_t(kMaxJoinGapSeconds * double(analysis_.contour.rate));
+    // The longest note's settings are the ones the operator was hearing most.
+    std::size_t longest = first;
+    for (std::size_t i = first; i <= last; ++i) {
+        const api::TuneNote& t = notes_[i].tune;
+        if (i > first && t.start > notes_[i - 1].tune.end + widest) {
+            return refuse(why, "pitch: the next note is too far away to join");
+        }
+        const api::TuneNote& best = notes_[longest].tune;
+        if (t.end - t.start > best.end - best.start) longest = i;
+    }
+    EditNote joined = notes_[longest];
+    const EditNote &a = notes_[first], &b = notes_[last];
     joined.tune.start = a.tune.start;
     joined.tune.end = b.tune.end;
-    joined.sung_cents = sung_median(analysis_, std::size_t(a.tune.start),
-                                    std::size_t(b.tune.end), joined.sung_cents);
+    joined.tune.move_start = a.tune.move_start;
+    joined.tune.move_end = b.tune.move_end;
+    joined.full_start = a.tune.move_start;
+    joined.full_end = b.tune.move_end;
+    joined.timing_pct = 100;
+    joined.sung_cents = sung_median(analysis_, std::size_t(joined.tune.start),
+                                    std::size_t(joined.tune.end), joined.sung_cents);
+    find_sung_vibrato(analysis_, joined);
     close_gestures();
     begin_gesture();
-    notes_[i] = joined;
-    notes_.erase(notes_.begin() + std::ptrdiff_t(i) + 1);
+    notes_[first] = joined;
+    notes_.erase(notes_.begin() + std::ptrdiff_t(first) + 1, notes_.begin() + std::ptrdiff_t(last) + 1);
+    selection_.only(int(first));
     retarget_unplaced();
     end_gesture();
     return true;
@@ -223,18 +298,6 @@ bool PitchEditorModel::reset_edits(std::string& why) {
     selection_.clear();
     end_gesture();
     changed();
-    return true;
-}
-
-bool PitchEditorModel::has_selection(std::string& why) {
-    if (!editable(why)) return false;
-    if (selection_.size() == 0) return refuse(why, "pitch: select a note first");
-    return true;
-}
-
-bool PitchEditorModel::one_selected(std::string& why) {
-    if (!has_selection(why)) return false;
-    if (selection_.size() > 1) return refuse(why, "pitch: select one note to split or join");
     return true;
 }
 

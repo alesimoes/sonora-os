@@ -2,6 +2,7 @@
 //
 // Selecting notes, and what the selected ones have in common.
 #include <algorithm>
+#include <numeric>
 
 #include "sonora/ui_pitch/pitch_editor_model.h"
 
@@ -44,19 +45,31 @@ bool PitchEditorModel::select_all(std::string& why) {
     return true;
 }
 
+std::vector<int> PitchEditorModel::targets() const {
+    if (selection_.size() > 0) return selection_.indices();
+    std::vector<int> all(notes_.size());
+    std::iota(all.begin(), all.end(), 0);
+    return all;
+}
+
+int PitchEditorModel::shown_note() const {
+    return selection_.primary() >= 0 || notes_.empty() ? selection_.primary() : 0;
+}
+
 bool PitchEditorModel::mixed(NoteField field) const {
-    if (selection_.size() < 2) return false;
-    const double first = field_value(notes_[std::size_t(selection_.primary())].tune, field);
-    return std::any_of(selection_.indices().begin(), selection_.indices().end(), [&](int i) {
+    const std::vector<int> scope = targets();
+    if (scope.size() < 2) return false;
+    const double first = field_value(notes_[std::size_t(scope.front())].tune, field);
+    return std::any_of(scope.begin(), scope.end(), [&](int i) {
         return field_value(notes_[std::size_t(i)].tune, field) != first;
     });
 }
 
 std::size_t PitchEditorModel::with_added_vibrato() const {
-    return std::size_t(
-        std::count_if(selection_.indices().begin(), selection_.indices().end(), [&](int i) {
-            return notes_[std::size_t(i)].tune.vibrato_rate_hz > 0.0;
-        }));
+    const std::vector<int> scope = targets();
+    return std::size_t(std::count_if(scope.begin(), scope.end(), [&](int i) {
+        return notes_[std::size_t(i)].tune.vibrato_rate_hz > 0.0;
+    }));
 }
 
 }  // namespace sonora::ui_pitch

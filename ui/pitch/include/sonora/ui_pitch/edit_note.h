@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstddef>
+#include <cstdint>
 #include <utility>
 #include <vector>
 
@@ -21,7 +22,19 @@ struct EditNote {
     // The target was chosen (a drag, Correct, a saved edit). Until then Centre
     // aims at the nearest degree of whatever key is selected.
     bool placed = false;
+    // The vibrato that was sung; rate 0 when there was none to speak of.
+    double sung_rate_hz = 0.0;
+    double sung_depth_cents = 0.0;
+    // Where 100 % of the note's move in time is, and how much of it is kept
+    // (ADR-0398). tune.move_start and move_end are what is heard.
+    int64_t full_start = 0;
+    int64_t full_end = 0;
+    int timing_pct = 100;
 };
+
+// Fills sung_rate_hz and sung_depth_cents from the analysed note the most of
+// `n` lies in.
+void find_sung_vibrato(const pitch::VoiceAnalysis& a, EditNote& n);
 
 // As sung: no correction, all of the drift and vibrato kept.
 api::TuneNote untouched_tune(std::size_t start, std::size_t end);

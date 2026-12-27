@@ -29,6 +29,14 @@ bool inside_session(const std::string& relative) {
     return true;
 }
 
+// A move taken off at a trim can leave a neighbour's in its way. The edit list
+// must still be one the editor and the engine accept.
+void drop_moves_that_clash(std::vector<api::TuneNote>& notes) {
+    std::string ignored;
+    if (notes.empty() || api::validate_tune_spec(api::TuneSpec{notes}, ignored)) return;
+    for (api::TuneNote& n : notes) n.move_start = n.move_end = 0;
+}
+
 // The sidecar's notes count from the copy's first frame; the editor's count
 // from the region's. A note the trim cut keeps the part still heard.
 std::vector<api::TuneNote> saved_in_region(const std::vector<api::TuneNote>& notes,
@@ -38,10 +46,18 @@ std::vector<api::TuneNote> saved_in_region(const std::vector<api::TuneNote>& not
         const uint64_t from = std::max(n.start, offset);
         const uint64_t to = std::min(n.end, offset + length);
         if (from >= to) continue;
+        // A trimmed edge has no move left: the region now ends there.
+        if (from != n.start || from == offset) n.move_start = 0;
+        if (to != n.end || to == offset + length) n.move_end = 0;
         n.start = from - offset;
         n.end = to - offset;
+        // Moved across the trim: what is left of the note plays unmoved.
+        const bool inside = api::tune_heard_start(n) >= 0 && api::tune_heard_end(n) <= int64_t(length);
+        std::string ignored;
+        if (!inside || !api::validate_tune_spec(api::TuneSpec{{n}}, ignored)) n.move_start = n.move_end = 0;
         out.push_back(n);
     }
+    drop_moves_that_clash(out);
     return out;
 }
 
@@ -51,7 +67,8 @@ bool sounds_pitched(const std::vector<float>& mono, uint32_t rate, std::string& 
     // Coarse on purpose: for a short region the menu is waiting for it.
     pitch::YinConfig config;
     config.hop_ms = 10.0;
-    config.min_hz = 100.0;
+    // A bass sings down to E2 (82 Hz): at 100 Hz his takes were refused.
+    config.min_hz = 75.0;
     pitch::YinTracker yin(config);
     pitch::Contour contour;
     std::vector<pitch::Note> notes;
