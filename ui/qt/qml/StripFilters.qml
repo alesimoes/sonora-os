@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// The strip's HPF / LPF row (ADR-0371, docs/design/track-filters.md),
-// between the input and the inserts: per filter a lit In button, a
+// The console strip's top (ADR-0371, ADR-0387, docs/design/track-filters.md),
+// between the input and the inserts, in the order the signal takes: input
+// trim, phase, high-pass, low-pass. Per filter a lit In button, a
 // frequency knob with its value in Hz under it, and a 12/24 slope toggle.
 // Narrow (a narrow Mix strip, the Edit window's header): the two In buttons
-// alone; a right-click on either opens the full row over the strip. Both
+// alone; a right-click on either opens the full row over the strip. `oneRow`
+// puts the trim and phase beside the filters (the Edit window's header). Both
 // start out; an out filter plays bit for bit as none. Audio tracks only.
 import QtQuick
 import Sonora
@@ -15,6 +17,7 @@ Item {
     property var filters: null
     property int track: -1
     property bool narrow: false
+    property bool oneRow: false
     readonly property var info: filters !== null && track >= 0 && track < filters.tracks.length
                                 ? filters.tracks[track] : null
     readonly property bool shown: info !== null && info.audio === true
@@ -23,7 +26,16 @@ Item {
     // One height in both forms and on every track strip, a MIDI track's
     // included (its row is empty), so the faders start level.
     readonly property int rowHeight: 36
-    implicitHeight: filters !== null ? rowHeight : 0
+    readonly property int stageHeight: oneRow ? 0 : 16
+    implicitHeight: filters !== null ? stageHeight + rowHeight : 0
+
+    StripInputStage {
+        visible: row.shown && !row.oneRow
+        width: row.width
+        filters: row.filters
+        info: row.info
+        track: row.track
+    }
 
     // One filter's controls: In, knob and value, slope.
     component Unit: Item {
@@ -80,8 +92,19 @@ Item {
 
     Row {
         visible: row.shown && !row.narrow
+        y: row.stageHeight
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 4
+        Loader {
+            active: row.oneRow
+            visible: active
+            sourceComponent: StripInputStage {
+                stacked: true
+                filters: row.filters
+                info: row.info
+                track: row.track
+            }
+        }
         Unit { high: true; owner: row }
         Unit { high: false; owner: row }
     }
@@ -91,6 +114,7 @@ Item {
     Row {
         id: narrowRow
         visible: row.shown && row.narrow
+        y: row.stageHeight
         anchors.horizontalCenter: parent.horizontalCenter
         spacing: 2
         Repeater {

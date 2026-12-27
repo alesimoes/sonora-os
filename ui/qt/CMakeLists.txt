@@ -103,7 +103,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_fade_dialog.cpp
   src/edit_crossfade_drag.cpp
   src/edit_history_mix.cpp
-  src/edit_track_filters.cpp
+  src/edit_track_filters.cpp src/edit_input_stage.cpp
   src/edit_tracks.cpp src/edit_tracks_new.cpp src/new_tracks_spec.h src/new_tracks_spec.cpp
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
@@ -411,7 +411,8 @@ list(APPEND SONORA_UI_QML_FILES
   qml/loudness/LoudnessMonitorWindow.qml qml/loudness/MonitorBinding.qml
   qml/loudness/MonitorSourceSelector.qml qml/loudness/PlateLabel.qml)
 # The strip filters' row (ADR-0371).
-list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml)
+list(APPEND SONORA_UI_QML_FILES qml/StripFilters.qml qml/StripFilterKnob.qml qml/StripInputStage.qml
+  qml/HeaderConsole.qml)
 sonora_ui_library(sonora_ui_qml QT SOURCES
   src/qml_resources.cpp src/register_types.h ${SONORA_UI_QML_FILES})
 set_source_files_properties(${SONORA_UI_QML_FILES} PROPERTIES HEADER_FILE_ONLY ON)

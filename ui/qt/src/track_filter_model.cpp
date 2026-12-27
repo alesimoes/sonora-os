@@ -7,6 +7,7 @@
 #include <string>
 
 #include "session_model.h"
+#include "sonora/model/render_in_place.h"
 #include "sonora/model/track_filters.h"
 
 namespace sonora::ui {
@@ -15,6 +16,12 @@ namespace {
 
 float lo(bool high) { return high ? model::kHpfMinHz : model::kLpfMinHz; }
 float hi(bool high) { return high ? model::kHpfMaxHz : model::kLpfMaxHz; }
+
+// "+3.5 dB", "0.0 dB", "-12.0 dB".
+QString trim_text(float db) {
+    return (db > 0.0f ? QStringLiteral("+") : QString()) +
+           QString::number(static_cast<double>(db), 'f', 1) + QStringLiteral(" dB");
+}
 
 }  // namespace
 
@@ -40,6 +47,11 @@ QVariantList TrackFilterModel::tracks() const {
         row.insert(QStringLiteral("lpHz"), f.lp.freq_hz);
         row.insert(QStringLiteral("lpSteep"), f.lp.slope_db == model::kFilterSlopeSteep);
         row.insert(QStringLiteral("lpText"), hzText(f.lp.freq_hz));
+        const model::InputStage in = m != nullptr ? m->input_stage : model::InputStage{};
+        row.insert(QStringLiteral("trimDb"), in.trim_db);
+        row.insert(QStringLiteral("trimText"), trim_text(in.trim_db));
+        row.insert(QStringLiteral("inverted"), in.invert);
+        row.insert(QStringLiteral("frozen"), model::frozen_playlist(*t) != nullptr);
         out.push_back(row);
     }
     return out;
@@ -71,6 +83,18 @@ bool TrackFilterModel::setSteep(int track, bool high, bool steep) {
 
 bool TrackFilterModel::resetHz(int track, bool high) {
     return setHz(track, high, high ? model::kHpfDefaultHz : model::kLpfDefaultHz);
+}
+
+bool TrackFilterModel::setTrim(int track, qreal db) {
+    std::string why;
+    const bool ok = session_.controller().set_input_trim(track, static_cast<float>(db), why);
+    return session_.reportEdit(ok, why);
+}
+
+bool TrackFilterModel::togglePolarity(int track) {
+    std::string why;
+    const bool ok = session_.controller().toggle_polarity(track, why);
+    return session_.reportEdit(ok, why);
 }
 
 qreal TrackFilterModel::norm(bool high, qreal hz) const {

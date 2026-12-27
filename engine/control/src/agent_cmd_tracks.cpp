@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "agent_cmd.h"
+#include "sonora/model/render_in_place.h"
 
 namespace sonora {
 

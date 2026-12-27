@@ -1028,6 +1028,14 @@ public:
     // out. Refused on a MIDI or instrument track.
     bool track_filters(int track, model::TrackFilters& out, std::string& why) const;
     bool set_track_filters(int track, const model::TrackFilters& filters, std::string& why);
+    // The input trim and phase before them (TrackMix::input_stage, ADR-0387,
+    // edit_input_stage.cpp), the same way; set_filter_hz() also puts the
+    // filter in. All refused on a frozen track, which has them printed.
+    model::InputStage input_stage(int track) const;
+    bool set_input_stage(int track, const model::InputStage& stage, std::string& why);
+    bool set_input_trim(int track, float db, std::string& why);
+    bool toggle_polarity(int track, std::string& why);
+    bool set_filter_hz(int track, bool high_pass, float hz, std::string& why);
     bool toggle_track_filter(int track, bool high_pass, std::string& why);
     // Off, Read, Touch, Latch, Write, Trim (Touch/Trim), Write/Trim and
     // round to Off: the selector's order. Pro Tools' own order is unverified

@@ -363,8 +363,8 @@ Rectangle {
             track: strip.track
             mode: strip.automationMode
         }
-        // HPF / LPF, just above the inserts (ADR-0371); knobs on a wide
-        // strip, the two switches and a right-click popover otherwise.
+        // Trim, phase, HPF and LPF, just above the inserts (ADR-0371,
+        // ADR-0387), the same controls and order as the Edit header.
         StripFilters {
             id: filtersRow
             visible: !strip.isBus
@@ -376,7 +376,7 @@ Rectangle {
         }
         Item {
             visible: strip.isBus && typeof trackFilters !== "undefined" && trackFilters !== null
-            width: 1; height: 36
+            width: 1; height: filtersRow.stageHeight + filtersRow.rowHeight
         }
     }
 

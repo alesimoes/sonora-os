@@ -34,6 +34,8 @@ bool EditController::set_track_filters(int index, const TrackFilters& filters, s
     if (!track_filters(index, now, why)) return false;
     const TrackFilters next = clamp_track_filters(filters);
     if (next == now) return true;
+    // Its freeze has them printed in, and plays past the strip's.
+    if (refuses_frozen(index, "changed", why)) return false;
     const Snapshot& s = snapshot();
     TrackMix m = *s.mix.find(s.edit->tracks[static_cast<std::size_t>(index)]->id);
     m.filters = next;
