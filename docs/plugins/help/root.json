@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "native": "root",
+  "name": "AS Root",
+  "product": "AS Root",
+  "family": "EQ",
+  "title": "AS Root note-following low boost",
+  "tagline": "Raises the fundamental of the note the guitar is playing, and moves with it.",
+  "what": "A fixed low boost raises whatever is there. AS Root raises only the fundamental of the note of that moment: when the riff changes note, the boost moves to the new fundamental. The notes come from a note map, made from the clean DI take and written as automation of Note, so you can see it and correct it.",
+  "when": [
+    "Rhythm guitars that sound thin next to the bass and drums.",
+    "A guitar whose low end is even on some notes and gone on others.",
+    "A high-passed or thin guitar that has no fundamental left: use Tone."
+  ],
+  "how_to": [
+    "Insert AS Root (the LV2 one) on the guitar track.",
+    "Open the menu of the insert slot and choose Note Map. Pick the DI track of that guitar and press Analyze.",
+    "Look at the notes and correct the wrong ones, then press Apply to Track.",
+    "Set Listen to Added to hear only what is raised, then set it back to Off and adjust Boost.",
+    "If it fights the bass, send the bass to a bus, choose that bus as the key and raise Duck."
+  ],
+  "controls": [
+    {"key": "note", "label": "Note", "range": "0 to 500 Hz", "default": "0 (nothing is added)",
+     "what": "The fundamental that is raised.", "tips": "The note map writes it. By hand it is a fixed boost."},
+    {"key": "mode", "label": "Source", "range": "boost, tone", "default": "boost",
+     "what": "Boost raises what is in the sound. Tone adds a sine at the note.", "tips": "Start with Boost."},
+    {"key": "boost", "label": "Boost", "range": "0 to +12 dB", "default": "+6 dB",
+     "what": "How much the fundamental is raised.", "tips": ""},
+    {"key": "focus", "label": "Focus", "range": "Q 1 to 8", "default": "4",
+     "what": "How narrow the boost is.", "tips": "Lower it if the string drifts far from the map."},
+    {"key": "level", "label": "Tone", "range": "-36 to 0 dB", "default": "-14 dB",
+     "what": "Level of the added tone against the guitar.", "tips": ""},
+    {"key": "glide", "label": "Glide", "range": "5 to 100 ms", "default": "25 ms",
+     "what": "How fast the boost opens, closes and moves to the next note.", "tips": ""},
+    {"key": "tail", "label": "Tail", "range": "0 to 800 ms", "default": "0 (off)",
+     "what": "How long the added signal rings after the note, in mono.", "tips": "On fast riffs it clouds the low end."},
+    {"key": "limit", "label": "Limit", "range": "-36 to 0 dBFS", "default": "-3 dBFS",
+     "what": "The added signal never gets louder than this.", "tips": ""},
+    {"key": "duck", "label": "Duck", "range": "0 to 24 dB", "default": "0 dB",
+     "what": "How far the added signal goes down while the key plays.", "tips": "It needs a key input."},
+    {"key": "duck_threshold", "label": "Duck at", "range": "-60 to 0 dB", "default": "-30 dB",
+     "what": "How loud the low end of the key must be to duck.", "tips": ""},
+    {"key": "listen", "label": "Listen", "range": "off, added", "default": "off",
+     "what": "Added plays only what the unit adds. A bounce ignores it.", "tips": ""}
+  ],
+  "technical": [
+    {"topic": "Boost", "text": "A bell at the note, on each channel's own signal. Its pitch glides from note to note and its gain opens and closes with them, so nothing steps. Zero latency."},
+    {"topic": "Tone", "text": "A sine that follows the guitar's level and is pulled into phase with its fundamental when there is one. The same on both channels."},
+    {"topic": "Note map", "text": "Automation of Note, one step per note. It is played on tracks only, and not while the automation of the track is Off or Write."}
+  ],
+  "circuit": "circuits/root.svg",
+  "circuit_caption": "The signal goes straight through; the raised note is made beside it, held back and added."
+}

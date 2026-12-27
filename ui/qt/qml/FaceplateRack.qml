@@ -378,7 +378,7 @@ FacePanel {
         face: rack.face
         numberId: rack.spec.readout !== undefined ? rack.spec.readout : ""
         barId: rack.spec.bar !== undefined ? rack.spec.bar : ""
-        caption: "FOLLOWING / SUB LEVEL"
+        caption: numberId === "note_hz" ? "NOTE / ADDED" : "FOLLOWING / SUB LEVEL"
         ink: rack.ink
     }
 }

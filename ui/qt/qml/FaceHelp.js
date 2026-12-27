@@ -125,6 +125,19 @@ const own = {
         clean_law: "Where Clean folds. Up: the sides are 6 dB down at MONO BELOW. Down: about four times lower, as older sessions had it.",
         monitor: "Hear only what is being taken out."
     },
+    root: {
+        note: "The fundamental that is raised, in Hz. The note map window writes it as automation; 0 adds nothing.",
+        mode: "Boost: raises the note that is in the sound. Tone: adds a sine at the note, for a guitar that has no low end left.",
+        boost: "How much the fundamental is raised.",
+        focus: "How narrow the boost is: high touches only the fundamental, low also what is around it.",
+        level: "How loud the added tone is, against the guitar's own level.",
+        glide: "How fast the boost opens, closes and moves to the next note.",
+        tail: "Lets what is added ring after the note, in mono. At 0 it stops with the note.",
+        limit: "The added signal never gets louder than this.",
+        duck: "How far the added signal goes down while the key, usually the bass, plays.",
+        duck_threshold: "How loud the low end of the key must be before the added signal goes down.",
+        listen: "Added: hear only what the unit adds. It is never in a bounce."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -135,7 +148,7 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("duck_threshold") ? "root" : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").

@@ -1,0 +1,16 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "root",
+  "presets": [
+    {"name": "Guitar Body", "group": "Guitar",
+     "params": {"mode": 0, "boost": 6, "focus": 4, "glide": 25, "tail": 0, "limit": -3}},
+    {"name": "Guitar Body Light", "group": "Guitar",
+     "params": {"mode": 0, "boost": 3.5, "focus": 4, "glide": 25, "tail": 0, "limit": -3}},
+    {"name": "Body Under The Bass", "group": "Guitar",
+     "params": {"mode": 0, "boost": 6, "focus": 4, "glide": 25, "tail": 0, "limit": -6, "duck": 6, "duck_threshold": -32}},
+    {"name": "Thin Guitar, Missing Low", "group": "Guitar",
+     "params": {"mode": 1, "level": -14, "glide": 25, "tail": 0, "limit": -10}},
+    {"name": "Ringing Low End", "group": "Guitar",
+     "params": {"mode": 0, "boost": 6, "focus": 4, "glide": 25, "tail": 300, "limit": -6}}
+  ]
+}
