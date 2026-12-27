@@ -1,0 +1,18 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "micro_pitch",
+  "presets": [
+    {"name": "Vocal Width", "group": "Vocal",
+     "params": {"mode": 0, "detune_a": 9, "detune_b": 9, "delay_a": 15, "delay_b": 22, "mono_safety": 100, "low_cut_on": 1, "low_cut": 250, "mix": 30}},
+    {"name": "Distorted Solo", "group": "Heavy guitar",
+     "params": {"mode": 0, "detune_a": 7, "detune_b": 6, "delay_a": 14, "delay_b": 19, "mono_safety": 100, "low_cut_on": 1, "low_cut": 350, "mix": 18}},
+    {"name": "Clean Guitar Shimmer", "group": "Clean guitar",
+     "params": {"mode": 0, "detune_a": 12, "detune_b": 12, "delay_a": 18, "delay_b": 27, "mono_safety": 80, "low_cut_on": 1, "low_cut": 200, "mix": 35}},
+    {"name": "Second Take", "group": "Doubler",
+     "params": {"mode": 1, "detune_a": 10, "detune_b": 12, "delay_a": 30, "delay_b": 42, "mono_safety": 100, "low_cut_on": 1, "low_cut": 200, "mix": 30}},
+    {"name": "Send Wide", "group": "Send",
+     "params": {"mode": 0, "detune_a": 9, "detune_b": 9, "delay_a": 16, "delay_b": 24, "mono_safety": 100, "low_cut_on": 1, "low_cut": 300, "mix": 100}},
+    {"name": "Hard Panned Pair", "group": "Send",
+     "params": {"mode": 0, "detune_a": 9, "detune_b": 9, "delay_a": 15, "delay_b": 22, "width": 100, "mono_safety": 0, "low_cut_on": 1, "low_cut": 300, "mix": 100}}
+  ]
+}
