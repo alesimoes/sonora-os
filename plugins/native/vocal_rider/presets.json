@@ -1,0 +1,14 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "vocal_rider",
+  "presets": [
+    {"name": "Lead Gentle", "group": "Vocals",
+     "params": {"target": -18, "range_min": -4, "range_max": 4, "attack": 0, "idle_level": -45}},
+    {"name": "Lead Firm", "group": "Vocals",
+     "params": {"target": -18, "range_min": -8, "range_max": 8, "attack": 1, "idle_level": -42}},
+    {"name": "Backing Level", "group": "Vocals",
+     "params": {"target": -22, "range_min": -9, "range_max": 6, "attack": 0, "idle_level": -46}},
+    {"name": "Speech", "group": "Voice",
+     "params": {"target": -20, "range_min": -9, "range_max": 9, "attack": 1, "idle_level": -48}}
+  ]
+}

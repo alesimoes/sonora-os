@@ -1,0 +1,136 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// AS Vocal Rider's behaviour (ADR-0416). Tones at 997 Hz: the rider reads them
+// 3.01 dB under their peak (rider_law.h), so every expected gain is
+// arithmetic, not a model's figure.
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "sonora/measure/measure.h"
+#include "sonora/native/vocal_rider.h"
+
+namespace {
+
+using sonora::measure::Chans;
+using sonora::measure::Config;
+namespace measure = sonora::measure;
+
+constexpr double kFs = 48000.0;
+int failed = 0;
+
+void expect(bool ok, const std::string& what, double got) {
+    if (ok) return;
+    ++failed;
+    std::fprintf(stderr, "FAIL %s: %.4f\n", what.c_str(), got);
+}
+
+Chans tone(double peak_db, double seconds) { return measure::sine(kFs, 997.0, peak_db, seconds); }
+
+Chans run(const Config& c, const Chans& x, std::uint32_t block = 128) {
+    auto p = sonora::native::make_vocal_rider();
+    measure::apply(*p, c);
+    p->prepare(kFs, block, static_cast<std::uint32_t>(x.size()));
+    expect(p->latency() == 0, "latency is zero", p->latency());
+    measure::RenderOptions opt;
+    opt.block = block;
+    return measure::render(*p, x, {}, opt);
+}
+
+// Gain over the 50 ms that end at `seconds`.
+double gain_db(const Chans& y, const Chans& x, double seconds) {
+    const auto to = static_cast<std::size_t>(seconds * kFs);
+    const auto from = to - static_cast<std::size_t>(0.05 * kFs);
+    return measure::to_db(measure::rms(y[0], from, to)) - measure::to_db(measure::rms(x[0], from, to));
+}
+
+void rides_to_target() {
+    const Config c = {{"target", -23.0f}, {"range_min", -12.0f}, {"range_max", 12.0f}};
+    for (const float attack : {0.0f, 1.0f}) {
+        Config a = c;
+        a.push_back({"attack", attack});
+        for (const double peak : {-26.0, -14.0}) {
+            const Chans x = tone(peak, 6.0);
+            const double g = gain_db(run(a, x), x, 6.0);
+            const double want = -23.0 - (peak - 3.01);
+            expect(std::fabs(g - want) < 0.2, "settles on target from " + std::to_string(peak), g);
+        }
+    }
+}
+
+void stays_in_range() {
+    const Config c = {{"target", -12.0f}, {"range_min", -2.0f}, {"range_max", 3.0f}};
+    const Chans quiet = tone(-35.0, 5.0);
+    expect(std::fabs(gain_db(run(c, quiet), quiet, 5.0) - 3.0) < 0.05, "up stops at range", gain_db(run(c, quiet), quiet, 5.0));
+    const Chans loud = tone(-1.0, 5.0);
+    expect(std::fabs(gain_db(run(c, loud), loud, 5.0) + 2.0) < 0.05, "down stops at range", gain_db(run(c, loud), loud, 5.0));
+}
+
+// Under Idle from the start, nothing is touched at all.
+void leaves_silence_alone() {
+    const Chans x = tone(-55.0, 2.0);
+    const Chans y = run({{"target", -18.0f}, {"range_max", 12.0f}, {"idle_level", -45.0f}}, x);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < x[0].size(); ++i) worst = std::fmax(worst, std::fabs(y[0][i] - x[0][i]));
+    expect(worst < 1e-6, "below idle the output is the input", worst);
+}
+
+// A quiet phrase is raised; the breath after it is not, and the next phrase
+// does not start louder than the range allows.
+void does_not_push_breaths() {
+    const Config c = {{"target", -18.0f}, {"range_max", 9.0f}, {"idle_level", -45.0f}};
+    const Chans x = measure::concat({tone(-24.0, 3.0), tone(-55.0, 4.0), tone(-24.0, 2.0)});
+    const Chans y = run(c, x);
+    expect(gain_db(y, x, 3.0) > 8.0, "the phrase is raised", gain_db(y, x, 3.0));
+    expect(std::fabs(gain_db(y, x, 7.0)) < 0.2, "the breath is at unity", gain_db(y, x, 7.0));
+    expect(gain_db(y, x, 9.0) <= 9.05, "the next phrase is inside the range", gain_db(y, x, 9.0));
+}
+
+void fast_is_faster() {
+    const Chans x = measure::concat({tone(-21.0, 3.0), tone(-9.0, 1.0)});
+    Config c = {{"target", -24.0f}, {"range_min", -12.0f}, {"range_max", 12.0f}};
+    double after[2];
+    for (int a = 0; a < 2; ++a) {
+        Config one = c;
+        one.push_back({"attack", static_cast<float>(a)});
+        after[a] = gain_db(run(one, x), x, 3.2);
+    }
+    expect(after[1] < after[0] - 2.0, "fast has turned down further after 200 ms", after[0] - after[1]);
+}
+
+// One gain for both channels: the image does not move.
+void links_the_channels() {
+    Chans x = tone(-14.0, 3.0);
+    for (float& v : x[1]) v *= 0.25f;
+    const Chans y = run({{"target", -30.0f}, {"range_min", -12.0f}}, x);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < x[0].size(); ++i) worst = std::fmax(worst, std::fabs(y[1][i] - 0.25 * y[0][i]));
+    expect(worst < 1e-6, "both channels take the same gain", worst);
+}
+
+void does_not_depend_on_blocks() {
+    const Chans x = measure::concat({tone(-20.0, 0.5), tone(-60.0, 0.3), tone(-8.0, 0.5)});
+    const Chans a = run({{"attack", 1.0f}}, x, 32), b = run({{"attack", 1.0f}}, x, 1024);
+    double worst = 0.0;
+    for (std::size_t i = 0; i < x[0].size(); ++i) worst = std::fmax(worst, std::fabs(a[0][i] - b[0][i]));
+    expect(worst < 1e-6, "block size does not change the sound", worst);
+}
+
+}  // namespace
+
+int main() {
+    rides_to_target();
+    stays_in_range();
+    leaves_silence_alone();
+    does_not_push_breaths();
+    fast_is_faster();
+    links_the_channels();
+    does_not_depend_on_blocks();
+    if (failed != 0) {
+        std::fprintf(stderr, "%d check(s) failed\n", failed);
+        return 1;
+    }
+    std::puts("dsp vocal rider ok");
+    return 0;
+}

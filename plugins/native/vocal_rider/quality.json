@@ -1,0 +1,13 @@
+{
+  "processor": "org.sonora.vocal_rider",
+  "class": "A",
+  "note": "ADR-0416, first bars: NOTHING HERE IS MEASURED YET, the CPU bars included, and the golden files are not generated. A gain that moves slowly, so no THD or aliasing bar applies. Target, range, idle, attack and block-size independence are held by the dsp_vocal_rider suite.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["target", "range_min", "range_max", "idle_level", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 20.0,
+    "max_us": 50.0
+  }
+}
