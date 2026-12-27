@@ -2,8 +2,8 @@
 
 In English: [finisher.md](finisher.md).
 
-> Aposentados (2026-12-27): nenhum dos dois aparece mais na lista de plugins. Uma
-> sessão que já usa um deles abre e soa como antes. Para trabalho novo use o AS
+> Em substituição (2026-12-27): os dois saem da lista de plugins onde o AS Tonal
+> Trim está instalado. Uma sessão que já usa um deles abre e soa como antes. Para trabalho novo use o AS
 > Tonal Trim nas pistas e o AS Mastering na Master.
 
 ## O que são

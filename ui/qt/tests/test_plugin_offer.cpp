@@ -56,6 +56,7 @@ api::PluginCatalog catalog() {
         entry(F::Lv2, "urn:sonora:native:finisher", "AS Finisher", "Mastering"),
         entry(F::Vst3, "2046504473616C6366534E53", "AS Finisher", "Mastering"),
         entry(F::Lv2, "urn:sonora:native:finisher_track-mono", "AS Track Finisher (mono)", "Mastering"),
+        entry(F::Lv2, "urn:sonora:native:tonaltrim", "AS Tonal Trim", "EQ"),
     };
     return c;
 }
@@ -76,10 +77,16 @@ int rule() {
     api::PluginInfo other = c.plugins[5];
     other.vendor = "Someone else";
     CHECK(!is_retired_plugin(other));
-    api::PluginInfo trim = c.plugins[4];
-    trim.id = "urn:sonora:native:tonaltrim";
-    trim.name = "AS Tonal Trim";
-    CHECK(!is_retired_plugin(trim));
+    CHECK(!is_retired_plugin(c.plugins[7]) && !w[7]);
+    // A package without AS Tonal Trim, or with one that does not run, still
+    // offers the finishers (one of the LV2 and VST3 pair).
+    api::PluginCatalog without = c;
+    without.plugins[7].usable = false;
+    std::vector<bool> kept = withheld_plugins(without.plugins);
+    CHECK(!kept[4] && kept[5] && !kept[6]);
+    without.plugins.pop_back();
+    kept = withheld_plugins(without.plugins);
+    CHECK(kept[0] && !kept[4] && kept[5] && !kept[6]);
     return 0;
 }
 
@@ -91,7 +98,7 @@ int chooser_offers_one_eq_and_resolves_the_rest() {
     InsertController inserts{doc};
     inserts.set_catalog(catalog());
 
-    CHECK(inserts.browse("", "", 0, true) == std::vector<int>{2});
+    CHECK(inserts.browse("", "", 0, true) == (std::vector<int>{2, 7}));
     CHECK(inserts.browse("", "amplifier", 0, true).empty());
     CHECK(inserts.categories(0, true).size() == 1);
     // A session saved with an example, or with the VST3 twin, still finds it.
@@ -108,9 +115,13 @@ int manager_lists_the_same() {
     PluginFavourites favourites{store};
     PluginManagerModel manager{favourites, {}};
     manager.onCatalog(catalog());
-    CHECK(manager.all().size() == 1 && manager.all()[0].name == "AS EQ");
-    CHECK(manager.catalogSize() == 1);
+    CHECK(manager.all().size() == 2 && manager.all()[0].name == "AS EQ");
+    CHECK(manager.catalogSize() == 2);
     CHECK(manager.categories() == QStringList{QStringLiteral("EQ")});
+    api::PluginCatalog without = catalog();
+    without.plugins.pop_back();  // no AS Tonal Trim installed: the finishers are listed
+    manager.onCatalog(without);
+    CHECK(manager.all().size() == 3 && manager.categories().contains(QStringLiteral("Mastering")));
     return 0;
 }
 

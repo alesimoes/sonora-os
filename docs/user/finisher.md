@@ -2,8 +2,8 @@
 
 Em português: [finisher.pt.md](finisher.pt.md).
 
-> Retired (2026-12-27): neither is in the plug-in list any more. A session that
-> has one opens and sounds as before. For new work use AS Tonal Trim on tracks
+> Being replaced (2026-12-27): both leave the plug-in list where AS Tonal Trim is
+> installed. A session that has one opens and sounds as before. For new work use AS Tonal Trim on tracks
 > and AS Mastering on the master.
 
 ## What they are
