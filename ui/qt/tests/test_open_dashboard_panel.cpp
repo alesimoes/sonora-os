@@ -232,6 +232,42 @@ void test_actions_and_empty_state() {
     OK(imported.count() == 1);
 }
 
+// Versions: the chosen session's files in place of the sessions, and back.
+// A session handed over while this one has edits is chosen, not opened.
+void test_versions_and_a_session_handed_over() {
+    Rig r;
+    if (r.panel == nullptr) return;
+    const QString f = ui::testing::save_listed_session(r.dir.path(), "Solo", 48000, 2, false);
+    const QString backup = QFileInfo(f).absolutePath() + QStringLiteral("/Session File Backups/Solo.20260101-080000.sonora");
+    OK(QDir().mkpath(QFileInfo(backup).absolutePath()) && QFile::copy(f, backup));
+    r.show();
+    OK(named(r.root, QStringLiteral("openBrowse"))->isVisible());
+    QMetaObject::invokeMethod(r.panel, "showVersions");
+    r.view.grabWindow();
+    OK(r.rows() == 2 && r.first_name() == QStringLiteral("As last saved"));
+    // Nothing here is removed from a list, and Escape goes back, not out.
+    QTest::keyClick(&r.view, Qt::Key_Delete, Qt::ControlModifier);
+    OK(r.rows() == 2);
+    QTest::keyClick(&r.view, Qt::Key_Escape);
+    OK(r.panel->isVisible() && r.first_name() == QStringLiteral("Solo"));
+    QMetaObject::invokeMethod(r.panel, "showVersions");
+    QTest::keyClick(&r.view, Qt::Key_Down);
+    QTest::keyClick(&r.view, Qt::Key_Return);
+    OK(r.session.sessionFile() == backup && !r.panel->isVisible());
+
+    std::string why;
+    OK(r.session.controller().set_gain(0, -3.0f, why) && r.session.dirty());
+    QTemporaryDir stick;
+    const QString away = ui::testing::save_listed_session(stick.path(), "Away", 48000, 3, false);
+    QMetaObject::invokeMethod(r.root, "offerSession", Q_ARG(QVariant, QVariant(away)));
+    r.view.grabWindow();
+    OK(r.panel->isVisible() && r.session.sessionFile() == backup);
+    OK(r.panel->property("problem").toString().contains(QStringLiteral("unsaved edits")));
+    r.panel->setProperty("discard", true);
+    QTest::keyClick(&r.view, Qt::Key_Return);
+    OK(r.session.sessionFile() == away && !r.panel->isVisible());
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -242,6 +278,7 @@ int main(int argc, char** argv) {
     test_keyboard_opens_and_removes();
     test_double_click_opens_and_escape_closes();
     test_actions_and_empty_state();
+    test_versions_and_a_session_handed_over();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

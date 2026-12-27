@@ -81,6 +81,38 @@ int test_fallbacks() {
     return 0;
 }
 
+std::vector<PortInfo> by_default(std::vector<PortInfo> ports) {
+    for (PortInfo& p : ports) p.system_default = true;
+    return ports;
+}
+
+// The owner's headphones, picked in the desktop's sound settings, with the
+// laptop's own microphone as the input: the card recorded from is not where
+// every other program plays.
+int test_the_system_output_plays() {
+    const std::string phones = "WH-1000XM4";
+    const auto laptop = join({device(kHdaOut, 2, false), by_default(device(phones, 2, false))});
+    const std::string hda_in = "alsa_input.pci-0000_00_1f.3.analog-stereo";
+    CHECK(select_playback(laptop, "", hda_in).front().device == phones);
+    CHECK(select_playback(laptop, "", "").front().device == phones);
+    // A choice still wins, and one that is away plays where the system does.
+    CHECK(select_playback(laptop, kHdaOut, hda_in).front().device == kHdaOut);
+    CHECK(select_playback(laptop, "gone", hda_in).front().device == phones);
+
+    // Beside a USB interface the interface plays, unless asked to follow.
+    const auto studio = join({device(kUmcOut, 20, true), by_default(device(phones, 2, false))});
+    CHECK(select_playback(studio, "", kUmcIn).front().device == kUmcOut);
+    CHECK(select_playback(studio, sonora::backend::kFollowSystemOutput, kUmcIn).front().device ==
+          phones);
+
+    // A server that names no default: as before.
+    const auto unsaid = join({device(kHdaOut, 2, false), device(kUmcOut, 20, true)});
+    CHECK(!sonora::backend::has_system_default(unsaid));
+    CHECK(select_playback(unsaid, sonora::backend::kFollowSystemOutput, kUmcIn).front().device ==
+          kUmcOut);
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -88,6 +120,7 @@ int main() {
     if (test_the_capture_card_plays() != 0) return 1;
     if (test_the_preference_wins_when_present() != 0) return 1;
     if (test_fallbacks() != 0) return 1;
+    if (test_the_system_output_plays() != 0) return 1;
     std::printf("select_playback: all passed\n");
     return 0;
 }

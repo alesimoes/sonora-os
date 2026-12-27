@@ -187,6 +187,9 @@ public:
     // if no such device is present. `device` is the name PortInfo carries,
     // "<name> (2)" for a second device of the same name.
     bool unplug(const std::string& device);
+    // The device the desktop plays through from now on, as its sound settings
+    // set it; empty: the server names none, as at the start. Control thread.
+    void set_system_output(const std::string& device);
     // Its ports come back, linked to nothing. False if it was not unplugged.
     bool replug(const std::string& device);
     // A program linked to every output, as the phone's listener is: it stays

@@ -53,6 +53,24 @@ Rectangle {
             font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
         }
         Text {
+            objectName: "bounceMeasure"
+            visible: text.length > 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: panel.shell.bounceMeasureText
+            color: Theme.text
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
+        }
+        Text {
+            objectName: "bounceShort"
+            visible: text.length > 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: panel.shell.bounceShortText
+            color: Theme.caution
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
+        }
+        Text {
             objectName: "bounceDropoutNote"
             visible: panel.kind === "dropouts"
             width: parent.width

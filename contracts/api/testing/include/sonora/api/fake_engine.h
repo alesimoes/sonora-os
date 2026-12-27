@@ -456,6 +456,8 @@ public:
         bounce_dropout_count_ = count;
         bounce_dropouts_ = std::move(at);
     }
+    // What the next mix.bounce that keeps a file says it measured.
+    void set_bounce_measure(const BounceMeasure& measure) { bounce_measure_ = measure; }
     static constexpr const char* kFakeSessionDir = "/fake/Sessions/Untitled";
     // Every RelinkSource the fake applied, in order: source id and path.
     // Refused while a take records, with missing_media_relink_recording().
@@ -688,6 +690,7 @@ private:
     bool editor_command(const CommandRequest& r, std::string& why);
     // audio.device.list and .select (fake_engine_devices.cpp, ADR-0248).
     bool audio_device_command(const CommandRequest& r, std::string& why);
+    BounceMeasure bounce_measure_;
     bool audio_output_command(const CommandRequest& r, std::string& why);
     std::string audio_output_;
     std::string audio_device_;

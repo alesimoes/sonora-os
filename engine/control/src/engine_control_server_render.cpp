@@ -122,7 +122,7 @@ void EngineControlServer::follow_bounce() {
         api::bounce_finish(r.bounced.relative_path,
                            std::filesystem::absolute(file).lexically_normal().string(),
                            r.bounced.dropout_count,
-                           r.bounced.dropouts, false, text);
+                           r.bounced.dropouts, false, text, bounce_measure(r.bounced));
     std::fprintf(stderr, "%s\n",
                  bounce_dropout_log_line(r.bounced.relative_path, r.bounced.dropout_count,
                                          r.bounced.dropouts)

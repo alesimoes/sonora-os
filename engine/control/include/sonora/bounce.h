@@ -56,13 +56,21 @@ struct BounceResult {
     uint64_t frames = 0;
     double integrated_lufs = -200.0;   // of the file as written
     double peak_dbfs = -200.0;         // sample peak of the file as written
+    double true_peak_dbtp = -200.0;    // BS.1770 true peak, before any codec or rate change
     double gain_db = 0.0;              // the normalise gain applied, 0 when off
+    // How far under the normalise target the peak ceiling kept the file; 0
+    // when it was reached, was not asked for, or the mix is silent.
+    double target_short_db = 0.0;
     // ADR-0306, real time only: the exact count and the first
     // api::kBounceMaxDropouts positions, filled by the worker, never process().
     uint32_t dropout_count = 0;
     std::vector<api::BounceDropout> dropouts;
     std::string absolute_path;
 };
+
+// What the Bounce window shows of the file, in the report's units; not
+// present for a mix with a sample that is not a number.
+api::BounceMeasure bounce_measure(const BounceResult& result);
 
 inline constexpr const char* kBouncedDir = "Bounced Files";
 

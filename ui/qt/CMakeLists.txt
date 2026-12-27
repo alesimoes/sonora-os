@@ -242,9 +242,10 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_lane_scale.cpp src/session_model_guides.cpp
   src/session_model_hscroll.cpp
   src/session_model_save.cpp
-  src/session_model_open.cpp
+  src/session_model_open.cpp src/session_model_listing.cpp
   src/session_model_restore.cpp
   src/session_restore.cpp
+  src/unsaved_offer.h src/unsaved_offer.cpp
   src/autosave_stamp.cpp
   src/session_model_templates.cpp
   src/session_model_mix.cpp
@@ -346,7 +347,7 @@ set(SONORA_UI_QML_FILES
   qml/MemoryLocationsWindow.qml qml/CounterField.qml qml/EventListWindow.qml qml/LatencyWindow.qml qml/BounceWindow.qml qml/BounceActions.qml qml/BounceChoice.qml qml/BounceFileBlock.qml qml/BounceSourceBlock.qml qml/BounceStemsBlock.qml qml/BounceRangeBlock.qml qml/BounceLoudnessBlock.qml qml/BounceModeBlock.qml qml/BounceResult.qml qml/BounceDropoutOption.qml qml/PreferencesWindow.qml qml/PreferencesOutput.qml qml/WindowConfigsWindow.qml qml/ClipGainPanel.qml qml/FadesDialog.qml qml/AutomationDipDialog.qml qml/NewGroupDialog.qml qml/GroupsList.qml qml/GroupMenu.qml qml/BusMenu.qml qml/GroupTags.qml qml/StripsPopup.qml qml/EditGroupDialog.qml qml/FadeCurvePreview.qml qml/TempoPanel.qml qml/SessionKeyPanel.qml qml/IoSetupWindow.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml qml/Hint.qml qml/NewSessionDialog.qml qml/OpenSessionPanel.qml qml/RestoredStrip.qml
   qml/SendSlot.qml qml/SendWindow.qml qml/SendChooser.qml qml/AuxStrip.qml qml/VcaStrip.qml qml/FolderCard.qml qml/AutomationModeButton.qml qml/ViewToolButtons.qml qml/RecordButton.qml qml/ImportPanel.qml qml/ImportSessionPanel.qml qml/ForeignImportPanel.qml qml/LoudnessPanel.qml qml/LoudnessScreen.qml qml/VarispeedField.qml
   qml/PluginManager.qml qml/KeyChooser.qml qml/TrackListWindow.qml qml/StepSequencer.qml qml/TakeFolder.qml qml/LoopBrowser.qml qml/StemSplitDialog.qml
-  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml
+  qml/EditorStatusBanner.qml qml/FolderPickerPanel.qml qml/NewTracksDialog.qml qml/DeleteTracksConfirm.qml qml/InputOfferBar.qml qml/UnsavedOfferBar.qml
   qml/NotificationToast.qml qml/NotificationCenter.qml qml/StatusChip.qml qml/NotificationIndicators.qml qml/NotificationLayer.qml
   qml/Hint.qml qml/InputPicker.qml qml/TrackInputButton.qml qml/TrackOutputButton.qml
   qml/InterfacesPanel.qml qml/InterfacesNotices.qml
@@ -402,6 +403,10 @@ sonora_ui_library(sonora_ui_update_core QT SOURCES
   src/update_settings_qt.h src/update_settings_qt.cpp
   src/update_service_qt.h src/update_service_qt.cpp)
 target_link_libraries(sonora_ui_update_core PUBLIC sonora_update Qt6::Network)
+# One window: a session opened from the desktop goes to the one that runs.
+sonora_ui_library(sonora_ui_instance QT SOURCES
+  src/instance_link.h src/instance_link.cpp src/instance_host.h src/instance_host.cpp)
+target_link_libraries(sonora_ui_instance PUBLIC sonora_ui_session Qt6::Network)
 sonora_ui_library(sonora_ui_update QT SOURCES src/update_host.h src/update_host.cpp)
 target_link_libraries(sonora_ui_update PUBLIC sonora_ui_update_core sonora_ui_session PRIVATE sonora_version)
 
@@ -477,7 +482,7 @@ add_executable(sonora-ui src/main.cpp src/app_options.h src/app_options.cpp src/
                ${SONORA_UI_SCENES})
 # ui/client: the socket to the real engine (M7). FakeEngine stays for when
 # none is running, and for the tests.
-target_link_libraries(sonora-ui PRIVATE sonora_ui_qt sonora_client sonora_platform sonora_audiofile)
+target_link_libraries(sonora-ui PRIVATE sonora_ui_qt sonora_ui_instance sonora_client sonora_platform sonora_audiofile)
 if(TARGET sonora_ui_pitchentry)
   target_link_libraries(sonora-ui PRIVATE sonora_ui_pitchentry)
 endif()
@@ -1337,6 +1342,16 @@ add_executable(test_ui_session_restore tests/test_session_restore.cpp)
 target_link_libraries(test_ui_session_restore PRIVATE sonora_ui_session sonora_session_files Qt6::Test)
 add_test(NAME ui_session_restore COMMAND test_ui_session_restore)
 set_tests_properties(ui_session_restore PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# An untitled session's autosave: listed, recovered, offered once at launch.
+add_executable(test_ui_unsaved_offer tests/test_unsaved_offer.cpp)
+target_link_libraries(test_ui_unsaved_offer PRIVATE sonora_ui_session sonora_session_files)
+add_test(NAME ui_unsaved_offer COMMAND test_ui_unsaved_offer)
+set_tests_properties(ui_unsaved_offer PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
+# A second launch hands its session to the window that is open.
+add_executable(test_ui_instance_link tests/test_instance_link.cpp)
+target_link_libraries(test_ui_instance_link PRIVATE sonora_ui_instance sonora_session_files)
+add_test(NAME ui_instance_link COMMAND test_ui_instance_link)
+set_tests_properties(ui_instance_link PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 add_executable(test_ui_autosave_stamp tests/test_autosave_stamp.cpp)
 target_link_libraries(test_ui_autosave_stamp PRIVATE sonora_ui_session Qt6::Test)
 add_test(NAME ui_autosave_stamp COMMAND test_ui_autosave_stamp)

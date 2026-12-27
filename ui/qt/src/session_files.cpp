@@ -297,9 +297,12 @@ std::vector<RecordingEntry> list_unsaved_recordings(const QString& dir) {
     for (const QString& name : d.entryList(QDir::Dirs | QDir::NoDotAndDotDot, QDir::Name)) {
         const QDir folder(d.filePath(name));
         if (!folder.entryList({QStringLiteral("*.sonora")}, QDir::Files).isEmpty()) continue;
+        // The engine names it as if the session were called what its folder is.
+        QString autosave = autosave_file_of(folder.filePath(name + QStringLiteral(".sonora")));
+        if (!QFileInfo(autosave).isFile()) autosave.clear();
         const QDir audio(folder.filePath(QStringLiteral("Audio Files")));
-        if (audio.entryList({QStringLiteral("*.wav")}, QDir::Files).isEmpty()) continue;
-        out.push_back({name, folder.absolutePath()});
+        if (autosave.isEmpty() && audio.entryList({QStringLiteral("*.wav")}, QDir::Files).isEmpty()) continue;
+        out.push_back({name, folder.absolutePath(), autosave});
     }
     return out;
 }
@@ -311,6 +314,10 @@ QString session_folder_of(const QString& file) {
         return QFileInfo(dir).absolutePath();
     }
     return dir;
+}
+
+bool is_backup_file(const QString& file) {
+    return QFileInfo(QFileInfo(file).absolutePath()).fileName() == QLatin1String(kBackupsDir);
 }
 
 QString autosave_file_of(const QString& file) {

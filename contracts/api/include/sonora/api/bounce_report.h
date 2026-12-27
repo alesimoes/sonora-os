@@ -8,8 +8,13 @@
 // reason once Failed or Cancelled. An engine that speaks
 // kCapabilityBounceDropouts may add a second line of "key=value" words:
 //   "dropouts=<count> [dropout_at=<f1,f2,...> dropout_kind=<k1,k2,...>]
+//    [lufs=<n> true_peak=<n> gain=<n> [short_by=<n>]]
 //    [path=<absolute path>]"
-// `dropouts` is the exact total; the lists hold at most kBounceMaxDropouts
+// The four measures of the file as mixed down, in whole hundredths of a dB (no
+// decimal point, so no locale can move it): integrated loudness, true peak,
+// the gain Normalise applied (0 when off) and how far below its target the
+// file was left so that its peak stayed under the ceiling; the last only when
+// it was. `dropouts` is the exact total; the lists hold at most kBounceMaxDropouts
 // entries, the first ones, in order, and have the same length. A position is
 // a frame in the bounced file (range start excluded), so the interface can
 // format it in the session's time format. `path` is last and the rest of the
@@ -52,16 +57,29 @@ struct BounceDropout {
     BounceDropoutKind kind = BounceDropoutKind::Disk;
 };
 
+// Hundredths of a dB. An interface shows them only when `present`: a stems
+// export and an engine before them send none.
+struct BounceMeasure {
+    bool present = false;
+    int32_t lufs = 0;
+    int32_t true_peak = 0;
+    int32_t gain = 0;
+    int32_t short_by = 0;   // 0: the target was reached, or none was asked
+};
+
 struct BounceReport {
     std::string line;            // the first line: relative path or reason
     uint32_t dropout_count = 0;  // exact, may exceed dropouts.size()
     std::vector<BounceDropout> dropouts;
     std::string absolute_path;   // empty when not sent
+    BounceMeasure measure{};
 };
 
 inline std::string format_bounce_report(const BounceReport& r) {
     std::string s = r.line;
-    if (r.dropout_count == 0 && r.dropouts.empty() && r.absolute_path.empty()) return s;
+    if (r.dropout_count == 0 && r.dropouts.empty() && r.absolute_path.empty() && !r.measure.present) {
+        return s;
+    }
     s += "\ndropouts=" + std::to_string(r.dropout_count);
     const std::size_t n = r.dropouts.size() < kBounceMaxDropouts ? r.dropouts.size()
                                                                   : kBounceMaxDropouts;
@@ -78,6 +96,11 @@ inline std::string format_bounce_report(const BounceReport& r) {
         }
         s += at + kind;
     }
+    if (r.measure.present) {
+        s += " lufs=" + std::to_string(r.measure.lufs) + " true_peak=" +
+             std::to_string(r.measure.true_peak) + " gain=" + std::to_string(r.measure.gain);
+        if (r.measure.short_by > 0) s += " short_by=" + std::to_string(r.measure.short_by);
+    }
     if (!r.absolute_path.empty()) s += " path=" + r.absolute_path;
     return s;
 }
@@ -91,6 +114,15 @@ inline bool bounce_report_number(const std::string& v, uint64_t limit, uint64_t&
     const unsigned long long n = std::strtoull(v.c_str(), &endp, 10);
     if (*endp != '\0' || n > limit) return false;
     out = n;
+    return true;
+}
+
+// Up to +-1000 dB: past any level a file can have.
+inline bool bounce_report_centibels(const std::string& v, int32_t& out) {
+    const bool negative = !v.empty() && v[0] == '-';
+    uint64_t n = 0;
+    if (!bounce_report_number(negative ? v.substr(1) : v, 100000, n)) return false;
+    out = negative ? -static_cast<int32_t>(n) : static_cast<int32_t>(n);
     return true;
 }
 
@@ -125,6 +157,8 @@ inline bool parse_bounce_report(const std::string& text, BounceReport& out, std:
     const std::string words = text.substr(nl + 1);
     std::vector<uint64_t> at, kinds;
     bool have_count = false;
+    // One bit each of lufs, true_peak, gain and short_by.
+    uint32_t measured = 0;
     std::size_t pos = 0;
     while (pos < words.size()) {
         if (words[pos] == ' ') {
@@ -167,6 +201,18 @@ inline bool parse_bounce_report(const std::string& text, BounceReport& out, std:
                 why = "bounce report: dropout_kind is up to 256 kinds 0-4, not \"" + v + "\"";
                 return false;
             }
+        } else if (key == "lufs" || key == "true_peak" || key == "gain" || key == "short_by") {
+            const uint32_t bit = key == "lufs" ? 1u : key == "true_peak" ? 2u : key == "gain" ? 4u : 8u;
+            int32_t& into = bit == 1u   ? r.measure.lufs
+                            : bit == 2u ? r.measure.true_peak
+                            : bit == 4u ? r.measure.gain
+                                        : r.measure.short_by;
+            if ((measured & bit) != 0 || !detail::bounce_report_centibels(v, into) ||
+                (bit == 8u && into <= 0)) {
+                why = "bounce report: " + key + " is once, in hundredths of a dB, not \"" + v + "\"";
+                return false;
+            }
+            measured |= bit;
         } else {
             why = "bounce report: unknown word \"" + key + "\"";
             return false;
@@ -182,6 +228,11 @@ inline bool parse_bounce_report(const std::string& text, BounceReport& out, std:
               " dropouts do not agree";
         return false;
     }
+    if (measured != 0 && (measured & 7u) != 7u) {
+        why = "bounce report: lufs, true_peak and gain come together";
+        return false;
+    }
+    r.measure.present = measured != 0;
     for (std::size_t i = 0; i < at.size(); ++i) {
         r.dropouts.push_back({at[i], static_cast<BounceDropoutKind>(kinds[i])});
     }
@@ -191,14 +242,16 @@ inline bool parse_bounce_report(const std::string& text, BounceReport& out, std:
 
 // The end of a bounce as the engine (and the fake) says it, from what the
 // worker collected: the state and the event text. `stop_on_dropout` with a
-// dropout is Failed with only the first one and no path.
+// dropout is Failed with only the first one, no path and no measure.
 inline BounceState bounce_finish(const std::string& relative_path, const std::string& absolute_path,
                                  uint32_t dropout_count,
                                  const std::vector<BounceDropout>& dropouts,
-                                 bool stop_on_dropout, std::string& text) {
+                                 bool stop_on_dropout, std::string& text,
+                                 const BounceMeasure& measure = {}) {
     BounceReport r;
     r.dropout_count = dropout_count;
     if (dropout_count == 0) {
+        r.measure = measure;
         r.line = relative_path;
         r.absolute_path = absolute_path;
         text = format_bounce_report(r);
@@ -210,6 +263,7 @@ inline BounceState bounce_finish(const std::string& relative_path, const std::st
         text = format_bounce_report(r);
         return BounceState::Failed;
     }
+    r.measure = measure;
     r.line = relative_path;
     r.absolute_path = absolute_path;
     r.dropouts.assign(dropouts.begin(),

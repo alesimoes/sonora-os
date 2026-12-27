@@ -7,6 +7,7 @@
 #include <string>
 #include <utility>
 
+#include "session_listing.h"
 #include "session_model.h"
 
 namespace sonora::ui {
@@ -78,14 +79,18 @@ LaunchOutcome SessionLaunch::attempt() {
 
 void SessionLaunch::start_polling(int interval_ms, int max_attempts) {
     attempts_left_ = max_attempts;
-    poll_until_decided(this, interval_ms, [this]() { return attempt(); });
+    poll_until_decided(this, interval_ms, [this]() {
+        const LaunchOutcome out = attempt();
+        if (out != LaunchOutcome::Waiting) emit decided();
+        return out;
+    });
 }
 
 RequestedOpen::RequestedOpen(SessionModel& session, QString file, std::function<bool()> ready,
                              std::function<void()> opened, QObject* parent)
     : QObject(parent),
       session_(session),
-      file_(std::move(file)),
+      file_(session_file_in(file)),
       ready_(std::move(ready)),
       opened_(std::move(opened)) {}
 

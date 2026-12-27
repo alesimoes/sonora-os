@@ -4,6 +4,7 @@
 #include <utility>
 
 #include "sonora/output_names.h"
+#include "sonora/playback_device.h"
 
 namespace sonora {
 
@@ -230,7 +231,9 @@ api::AudioOutputReport SwitchableBackend::output_report() const {
 
 bool SwitchableBackend::choose_output(const std::string& device, std::string& why) {
     why.clear();
-    if (!device.empty()) {
+    // Not a device: which one it is changes with the desktop's settings.
+    const bool follow = device == api::kAudioOutputSystem;
+    if (!device.empty() && !follow) {
         std::vector<backend::PortInfo> capture, playback;
         ports(capture, playback);
         std::vector<api::AudioDeviceInfo> devices = group_devices(capture, playback);
@@ -262,14 +265,18 @@ bool SwitchableBackend::choose_output(const std::string& device, std::string& wh
 }
 
 bool SwitchableBackend::return_to_output() {
-    const std::string& wanted = config_.playback_device;
-    if (wanted.empty() || !owned_ || owned_->fatal()) return false;
+    if (!owned_ || owned_->fatal()) return false;
     const std::string on = owned_->playback_device();
-    if (on.empty() || on == wanted) return false;
-    for (const backend::PortInfo& p : owned_->physical_playback_ports()) {
-        if (p.device == wanted) return owned_->choose_playback_device(wanted);
-    }
-    return false;
+    if (on.empty()) return false;
+    const std::string wanted = config_.playback_device;
+    const std::vector<backend::PortInfo> all = owned_->physical_playback_ports();
+    const std::vector<backend::PortInfo> pick =
+        backend::select_playback(all, wanted, owned_->capture_device());
+    if (pick.empty() || pick.front().device == on) return false;
+    // With no choice and no default named by the server, the pick is a guess
+    // between devices: no reason to move what already plays.
+    if (pick.front().device != wanted && !backend::has_system_default(all)) return false;
+    return owned_->choose_playback_device(wanted);
 }
 
 api::AudioDeviceReport SwitchableBackend::report() {

@@ -6,8 +6,11 @@
 //
 //   Command  "audio.output.select"  no target; argument: the device id, as the
 //                                   AudioDevices list names it (one with
-//                                   playback channels), or "" to follow the
-//                                   device recorded from, as before
+//                                   playback channels); "@system" for the
+//                                   output the desktop's sound settings name,
+//                                   followed as it changes; or "", the
+//                                   default: the USB interface recorded from,
+//                                   else the desktop's output
 //   Event    EventKind::AudioOutput, after a select, at start and whenever
 //            the device in use changes, to every client: `text` is
 //            encode_audio_output(), flags 0. It stands: a client that
@@ -30,9 +33,10 @@ namespace sonora::api {
 
 inline constexpr const char* kCapabilityAudioOutput = "audio.output";
 inline constexpr const char* kCommandSelectAudioOutput = "audio.output.select";
+inline constexpr const char* kAudioOutputSystem = "@system";
 
 struct AudioOutputReport {
-    std::string chosen;    // the operator's choice; empty: follow the input
+    std::string chosen;    // the operator's choice; empty: the default
     std::string current;   // what the outputs play through; empty: nothing known
     std::string refused;   // the last select's refusal, until one is taken
 

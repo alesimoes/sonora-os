@@ -20,6 +20,7 @@
 #include "sonora/api/audio_output.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/fake_backend.h"
+#include "sonora/playback_device.h"
 #include "sonora/session.h"
 #include "sonora/switchable_backend.h"
 
@@ -157,6 +158,42 @@ void the_sound_returns_while_the_phone_listens() {
 
     CHECK(m.newest->replug(kHeadphones));
     CHECK(audio.return_to_output() && plays_on(m, kHeadphones));
+}
+
+// With no interface the outputs are where every other program plays, and
+// follow when the operator picks headphones in the desktop's settings.
+void the_outputs_follow_the_system() {
+    Machine m;
+    SwitchableBackend audio(m.factory());
+    Silent session;
+    std::string error, why;
+    CHECK(audio.open({"sonora", 2, 2, 48000, kOnboard}, session, error) && audio.activate(error));
+    audio.connect_inputs_in_order();
+    audio.connect_outputs_in_order();
+    CHECK(plays_on(m, kOnboard) && !audio.return_to_output());
+
+    m.newest->set_system_output(kHeadphones);
+    CHECK(audio.return_to_output() && plays_on(m, kHeadphones));
+    CHECK((audio.output_report() == api::AudioOutputReport{"", kHeadphones, ""}));
+    CHECK(!audio.return_to_output());
+    m.newest->set_system_output(kOnboard);
+    CHECK(audio.return_to_output() && plays_on(m, kOnboard));
+
+    // A device chosen in Preferences is not moved by the desktop.
+    CHECK(audio.choose_output(kInterface, why));
+    m.newest->set_system_output(kHeadphones);
+    CHECK(!audio.return_to_output() && plays_on(m, kInterface));
+
+    // Recording from the interface plays through it, unless asked to follow.
+    CHECK(audio.choose_output("", why) && audio.switch_to(kInterface, why));
+    m.newest->set_system_output(kHeadphones);
+    CHECK(!audio.return_to_output() && plays_on(m, kInterface));
+    CHECK(std::string(api::kAudioOutputSystem) == backend::kFollowSystemOutput);
+    CHECK(audio.choose_output(api::kAudioOutputSystem, why) && why.empty());
+    CHECK(plays_on(m, kHeadphones));
+    m.newest->set_system_output(kOnboard);
+    CHECK(audio.return_to_output() && plays_on(m, kOnboard));
+    CHECK(audio.output_report().chosen == api::kAudioOutputSystem);
 }
 
 // --- the control server ---
@@ -334,6 +371,7 @@ int main() {
     the_outputs_go_where_chosen();
     a_chosen_device_is_returned_to();
     the_sound_returns_while_the_phone_listens();
+    the_outputs_follow_the_system();
     the_server_selects_an_output();
     a_lost_stream_closes_the_take_and_comes_back();
     if (failures != 0) {

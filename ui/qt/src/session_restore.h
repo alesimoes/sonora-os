@@ -87,6 +87,10 @@ public:
     // Tries every `interval_ms` until decided, at most `max_attempts` times.
     void start_polling(int interval_ms, int max_attempts);
 
+signals:
+    // Polling ended, whatever it decided.
+    void decided();
+
 private:
     SessionModel& session_;
     LastSessionStore& store_;

@@ -406,6 +406,9 @@ public:
     Q_PROPERTY(int bounceDropoutCount READ bounceDropoutCount NOTIFY bounceChanged)
     Q_PROPERTY(QVariantList bounceDropouts READ bounceDropouts NOTIFY bounceChanged)
     Q_PROPERTY(QString bounceDropoutNote READ bounceDropoutNote NOTIFY bounceChanged)
+    // The file's loudness and true peak, and why it is under the target.
+    Q_PROPERTY(QString bounceMeasureText READ bounceMeasureText NOTIFY bounceChanged)
+    Q_PROPERTY(QString bounceShortText READ bounceShortText NOTIFY bounceChanged)
     Q_PROPERTY(bool bounceDropoutsAvailable READ bounceDropoutsAvailable NOTIFY bounceChanged)
     Q_PROPERTY(bool bounceStopOnDropout READ bounceStopOnDropout WRITE setBounceStopOnDropout
                    NOTIFY bounceChanged)
@@ -424,6 +427,8 @@ public:
     int bounceDropoutCount() const { return bounce_outcome_.dropoutCount(); }
     QVariantList bounceDropouts() const { return bounce_outcome_.dropouts(); }
     QString bounceDropoutNote() const { return bounce_outcome_.listNote(); }
+    QString bounceMeasureText() const { return bounce_outcome_.measureText(); }
+    QString bounceShortText() const { return bounce_outcome_.shortText(); }
     bool bounceDropoutsAvailable() const;
     bool bounceStopOnDropout() const { return bounce_stop_on_dropout_; }
     void setBounceStopOnDropout(bool on);

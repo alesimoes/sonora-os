@@ -41,7 +41,13 @@ bool parse_options(QGuiApplication& app, Options& o) {
     const QCommandLineOption measure_csv({QStringLiteral("measure-csv")},
                                          QStringLiteral("Also write the --measure numbers to this CSV file."),
                                          QStringLiteral("path"));
-    p.addOptions({keymap_dir_opt, scene, list_scenes, synthetic, profile, measure_csv});
+    // Answered before the application exists (instance_link.h); here for --help.
+    const QCommandLineOption hand_over(
+        {QStringLiteral("hand-over")},
+        QStringLiteral("Give this session to the window already open beside --engine-socket, and exit: "
+                       "0 when it took it."),
+        QStringLiteral("file"));
+    p.addOptions({hand_over, keymap_dir_opt, scene, list_scenes, synthetic, profile, measure_csv});
     const QCommandLineOption tracks({QStringLiteral("tracks")},
                                     QStringLiteral("Tracks the fake engine offers (default 18)."),
                                     QStringLiteral("n"));

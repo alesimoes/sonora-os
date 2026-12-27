@@ -27,11 +27,28 @@ inline std::string card_of(const std::string& device) {
     return device;
 }
 
+// As BackendConfig::playback_device: whatever the server plays through by
+// default, even beside a USB interface. No device has this name: a server's
+// are never a bare word after '@'.
+inline constexpr const char* kFollowSystemOutput = "@system";
+
+// Whether the server said which device it plays through by default.
+inline bool has_system_default(const std::vector<PortInfo>& all) {
+    for (const PortInfo& p : all) {
+        if (p.system_default) return true;
+    }
+    return false;
+}
+
 // The ports of `all` (physical playback ports, grouped by device, in channel
 // order) that the outputs connect to, out_1 to the first. In order:
 //  - `preferred`, the operator's choice, when present;
-//  - the playback half of the card `capture_device` names, so a session
-//    recording from the interface also plays through it;
+//  - the playback half of the USB card `capture_device` names, so a session
+//    recording from the interface also plays through it (not with
+//    kFollowSystemOutput);
+//  - the server's default output, so a laptop with no interface plays where
+//    every other program does;
+//  - the playback half of the card `capture_device` names, USB or not;
 //  - select_device()'s default once the wait is over: the one USB device,
 //    else the one other device;
 //  - the first device listed, rather than outputs that play to nothing.
@@ -49,7 +66,17 @@ inline std::vector<PortInfo> select_playback(const std::vector<PortInfo>& all,
         }
         return !chosen.empty();
     };
-    if (!preferred.empty() && take(preferred, false)) return chosen;
+    const bool follow = preferred == kFollowSystemOutput;
+    if (!follow && !preferred.empty() && take(preferred, false)) return chosen;
+    if (!follow && !capture_device.empty()) {
+        const std::string card = card_of(capture_device);
+        for (const PortInfo& p : all) {
+            if (p.usb && card_of(p.device) == card && take(capture_device, true)) return chosen;
+        }
+    }
+    for (const PortInfo& p : all) {
+        if (p.system_default && take(p.device, false)) return chosen;
+    }
     if (!capture_device.empty() && take(capture_device, true)) return chosen;
     std::string ambiguous;
     if (select_device(all, "", chosen, ambiguous, true) && !chosen.empty()) {

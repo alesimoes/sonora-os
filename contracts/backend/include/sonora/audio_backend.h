@@ -30,6 +30,10 @@ struct PortInfo {
     // A backend that cannot tell leaves it false, and the device is then
     // treated as onboard; see select_device().
     bool usb = false;
+    // Playback ports only: the device is the one the server plays through by
+    // default, the output chosen in the desktop's sound settings. No port has
+    // it when the backend cannot tell.
+    bool system_default = false;
 };
 
 struct BackendConfig {
@@ -45,8 +49,8 @@ struct BackendConfig {
     // (choose_capture_device()). See select_device().
     std::string capture_device;
     // The device the outputs play through, by PortInfo::device: the
-    // operator's choice. Empty, or absent, means select_playback()'s
-    // default (playback_device.h).
+    // operator's choice, or kFollowSystemOutput. Empty, or absent, means
+    // select_playback()'s default (playback_device.h).
     std::string playback_device{};
 };
 

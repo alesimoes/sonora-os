@@ -70,11 +70,16 @@ sonora::AlsaBackend::Options g_alsa_options;
 // shaped as the UMC1820, so the whole engine runs with no audio server;
 // "fake:onboard" is a laptop's 2-input onboard audio instead. "alsa" is the
 // card itself, no server (ADR-0053).
-std::unique_ptr<AudioBackend> make_backend(const std::string& name) {
+// `settle_ms`: JackBackend::set_settle_ms(), for the stream itself.
+std::unique_ptr<AudioBackend> make_backend(const std::string& name, uint32_t settle_ms = 0) {
     if (name == "alsa") return std::make_unique<sonora::AlsaBackend>(g_alsa_options);
     // Only lists the interfaces' ports; MultiInterface runs the stream.
     if (name == "multi") return sonora::make_device_set_probe(sonora::device_set_options(g_alsa_options, 0));
-    if (name == "jack") return std::make_unique<sonora::JackBackend>();
+    if (name == "jack") {
+        auto jack = std::make_unique<sonora::JackBackend>();
+        jack->set_settle_ms(settle_ms);
+        return jack;
+    }
     if (name == "fake" || name == "fake:onboard") {
         sonora::FakeBackend::Config cfg = name == "fake"
                                               ? sonora::FakeBackend::Config{}
@@ -1042,8 +1047,11 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         backend_name == "multi" ? std::make_unique<sonora::MultiInterface>(
                                       session, sonora::device_set_options(g_alsa_options, cfg.sample_rate))
                                 : nullptr;
-    const auto audio = std::make_unique<sonora::SwitchableBackend>([backend_name, &multi]() {
-        return multi ? multi->backend() : make_backend(backend_name);
+    // PipeWire can still change the buffer just after the links are made. A
+    // timed --record keeps its first second instead.
+    const uint32_t settle_ms = record_seconds > 0.0 ? 0 : 1000;
+    const auto audio = std::make_unique<sonora::SwitchableBackend>([backend_name, settle_ms, &multi]() {
+        return multi ? multi->backend() : make_backend(backend_name, settle_ms);
     });
     std::string backend_error;
     // Destroyed before `audio`, so every way out from here bounds the
@@ -1279,7 +1287,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
             if (stay) server.post_event(e);
             else server.post_transient(e);
         }
-        // The chosen output device is back (headphones that reconnected).
+        // The chosen output device is back (headphones that reconnected), or
+        // the desktop's output changed.
         // Not under a take: the player would lose the cue for a moment.
         if (stream_open && session.recording_take() == 0) audio->return_to_output();
         // After the inputs, so the outputs follow the capture card.

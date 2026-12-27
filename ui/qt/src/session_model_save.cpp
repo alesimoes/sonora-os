@@ -55,6 +55,13 @@ bool SessionModel::saveSession(std::string& why) {
         const QString base = n.empty() ? QStringLiteral("Untitled") : q(n);
         return saveSessionAs(unused_session_name(sessions_dir_, base), false, why);
     }
+    // Opened from File > Open > Versions. Written back it would no longer be
+    // what the session was then, and the session's own file would not change.
+    if (is_backup_file(file_)) {
+        why = QFileInfo(file_).fileName().toStdString() +
+              " is a backup copy; use Save As to keep this session under a name of its own";
+        return false;
+    }
     return flushThenWrite(
         why, [this](std::string& w, std::string caution) { return writeSession(w, std::move(caution)); });
 }
@@ -438,7 +445,7 @@ bool SessionModel::finishSave(bool ok, const std::string& message, Written w, st
     seen_dirty_ = dirty();
     // The file now holds what is shown (or what was when it was written).
     clearRestored();
-    emit lastSessionChanged(file_);
+    rememberSession();
     sync();
     emit sessionChanged();
     QString said = nothing_new ? QStringLiteral("Nothing to save: ") + file_ +

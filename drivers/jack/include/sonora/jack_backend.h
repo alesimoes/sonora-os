@@ -26,6 +26,11 @@ public:
     JackBackend(const JackBackend&) = delete;
     JackBackend& operator=(const JackBackend&) = delete;
 
+    // Before open(): how long the server must run one buffer size before the
+    // first period reaches the callback (PeriodGuard::set_settle_frames()).
+    // 0, the default, takes the first period's size at once.
+    void set_settle_ms(uint32_t ms) { settle_ms_ = ms; }
+
     // Before open() these ask the server through a throwaway client: the
     // session has to be sized before this backend can register its ports.
     std::vector<backend::PortInfo> physical_capture_ports() override;
@@ -56,6 +61,7 @@ public:
 private:
     struct Impl;
     std::unique_ptr<Impl> impl_;
+    uint32_t settle_ms_ = 0;
 };
 
 }  // namespace sonora

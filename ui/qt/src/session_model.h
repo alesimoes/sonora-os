@@ -16,6 +16,7 @@
 #include <QObject>
 #include <QString>
 #include <QStringList>
+#include <QUrl>
 #include <QVariantList>
 #include <QVariantMap>
 #include <functional>
@@ -902,17 +903,29 @@ public:
     Q_INVOKABLE QString sessionsFolder() const { return sessions_dir_; }
     // [{name, file, folder, current, modified (ms since epoch), date, rate,
     // tracks, missing, problem}], for the Open dashboard: the sessions
-    // folder's, then the record folder's, by name; the dashboard orders them.
-    // Rows the operator removed from the list are left out.
+    // folder's, then the record folder's, by name, then those opened from
+    // anywhere else; the dashboard orders them. Rows the operator removed
+    // from the list are left out.
     Q_INVOKABLE QVariantList sessionList() const;
+    // One row of it, for a file that may be in no list.
+    Q_INVOKABLE QVariantMap sessionRow(const QString& file) const;
+    // The same keys, for the files `file`'s session can go back to: as saved,
+    // its newer autosave (`restore`), its other files and its backups.
+    Q_INVOKABLE QVariantList sessionVersions(const QString& file) const;
+    Q_INVOKABLE bool openVersion(const QString& file, bool restore, bool discard);
+    // Whether File > Open may show a file browser: never under the kiosk.
+    Q_INVOKABLE bool browseAllowed() const { return native_file_dialog_allowed_; }
+    // The session file a file dialog's answer means.
+    Q_INVOKABLE QString sessionFileOfUrl(const QUrl& url) const;
     // Remove from list: hides the row, never touches the session's folder.
     Q_INVOKABLE bool removeFromSessionList(const QString& file);
     Q_INVOKABLE bool openSession(const QString& file, bool discard);
-    // [{name, folder}]: the folders of the sessions and record folders with takes and
-    // no session file (ADR-0018 §3, "After a crash"), for the Open panel.
+    // [{name, folder, current, autosave, modified, date}]: the folders of the
+    // sessions and record folders with takes or an autosave and no session
+    // file (ADR-0018 §3, "After a crash"), for the Open panel.
     Q_INVOKABLE QVariantList unsavedRecordingList() const;
-    // Opens one: an empty session with this session's tracks, named after
-    // the folder, loaded with the folder's path, so the engine records
+    // Opens one: its autosave, else an empty session with this session's
+    // tracks named after the folder, loaded with the folder's path, so the engine records
     // there and offers its takes for placing.
     Q_INVOKABLE bool openRecording(const QString& folder, bool discard);
     // [{name, file, date, tracks, problem}]: the templates (ADR-0030), for
@@ -1201,6 +1214,8 @@ private:
     // Re-publishes what changed since the last call and marks the items.
     void sync();
     bool run(bool ok, const std::string& why);
+    // The open session is the one to come back to, and to list.
+    void rememberSession();
     // Asks where the selected region starts (spotRequested); refused when
     // none is selected.
     bool askSpot();

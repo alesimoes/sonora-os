@@ -55,7 +55,8 @@ bool FakeEngine::audio_device_command(const CommandRequest& r, std::string& why)
 bool FakeEngine::audio_output_command(const CommandRequest& r, std::string& why) {
     if (audio_device_.empty()) audio_device_ = kFakeUsbDevice;
     AudioOutputReport out;
-    bool present = r.argument.empty();
+    const bool follow = r.argument == kAudioOutputSystem;
+    bool present = r.argument.empty() || follow;
     for (const AudioDeviceInfo& d : fake_devices(audio_device_, "").devices) {
         present = present || (d.id == r.argument && d.playback_channels > 0);
     }
@@ -66,7 +67,9 @@ bool FakeEngine::audio_output_command(const CommandRequest& r, std::string& why)
         out.refused = why;
     }
     out.chosen = audio_output_;
-    out.current = audio_output_.empty() ? audio_device_ : audio_output_;
+    out.current = audio_output_.empty() ? audio_device_
+                  : audio_output_ == kAudioOutputSystem ? "Built-in Audio Pro"
+                                                        : audio_output_;
     post_event(to_event(out));
     return present;
 }

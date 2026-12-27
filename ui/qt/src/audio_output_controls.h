@@ -52,8 +52,8 @@ public:
     Q_INVOKABLE bool pick(int index);
 
     bool available() const { return available_ && available_(); }
-    // The first follows the input device; then every device with outputs, and
-    // the chosen one while it is away.
+    // The automatic choice, the desktop's output, then every device with
+    // outputs, and the chosen one while it is away.
     QStringList choices() const;
     int chosenIndex() const;
     // The chosen device is away and another plays meanwhile.
@@ -65,7 +65,7 @@ signals:
     void changed();
 
 private:
-    // Of choices(), in its order; the first is empty.
+    // Of choices(), in its order; the first is empty, the second "@system".
     std::vector<std::string> ids() const;
 
     std::vector<std::string> outputs_;

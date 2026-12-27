@@ -173,33 +173,39 @@ void the_output_row() {
     list.devices.push_back({"USB Mic", 1, 0, true});
     row.on_devices(list);
     row.on_report({"", "UMC1820 Pro", ""});
-    // The input's device first; a device with no outputs is not offered.
-    CHECK(row.choices().size() == 4 && row.chosenIndex() == 0 && !row.waiting());
-    CHECK(row.choices()[3] == QStringLiteral("HDMI Out"));
+    // The two that name no device first; one with no outputs is not offered.
+    CHECK(row.choices().size() == 5 && row.chosenIndex() == 0 && !row.waiting());
+    CHECK(row.choices()[0].startsWith(QStringLiteral("Automatic")));
+    CHECK(row.choices()[4] == QStringLiteral("HDMI Out"));
     CHECK(row.stateText() == QStringLiteral("Playing through UMC1820 Pro"));
 
-    CHECK(row.pick(3));
+    CHECK(row.pick(4));
     CHECK(sent.size() == 1 && sent[0].command == "audio.output.select" &&
           sent[0].argument == "HDMI Out");
     // Nothing shown moves until the engine says so.
     CHECK(row.chosenIndex() == 0);
     row.on_report({"HDMI Out", "HDMI Out", ""});
-    CHECK(row.chosenIndex() == 3 && !row.waiting());
+    CHECK(row.chosenIndex() == 4 && !row.waiting());
 
     // Away: still the choice, and the row says what plays meanwhile.
     list.devices.erase(list.devices.begin() + 2);
     row.on_devices(list);
     row.on_report({"HDMI Out", "UMC1820 Pro", ""});
-    CHECK(row.waiting() && row.chosenIndex() == 3);
-    CHECK(row.choices()[3].contains(QStringLiteral("not connected")));
+    CHECK(row.waiting() && row.chosenIndex() == 4);
+    CHECK(row.choices()[4].contains(QStringLiteral("not connected")));
     CHECK(row.stateText().contains(QStringLiteral("playing through UMC1820 Pro")));
 
     CHECK(row.pick(0) && sent.size() == 2 && sent[1].argument.empty());
     row.on_report({"HDMI Out", "UMC1820 Pro", "a take is recording"});
     CHECK(row.refusal().contains(QStringLiteral("take")));
     CHECK(!row.pick(9) && sent.size() == 2);
+    // Following the desktop is a choice of its own, never "away".
+    CHECK(row.pick(1) && sent.size() == 3 && sent[2].argument == "@system");
+    row.on_report({"@system", "Built-in Audio Pro", ""});
+    CHECK(row.chosenIndex() == 1 && row.choices().size() == 4 && !row.waiting());
+    CHECK(row.stateText() == QStringLiteral("Playing through Built-in Audio Pro"));
     capable = false;
-    CHECK(!row.pick(0) && sent.size() == 2 && row.refusal().contains(QStringLiteral("cannot")));
+    CHECK(!row.pick(0) && sent.size() == 3 && row.refusal().contains(QStringLiteral("cannot")));
 }
 
 // FakeEngine, with AudioDevices events waiting for the next poll as on a

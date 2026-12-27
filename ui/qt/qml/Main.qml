@@ -52,6 +52,11 @@ Rectangle {
     // Remove Unused Audio and Session Trash (ADR-0358), set by their host.
     property var unusedMedia: null
     property var sessionTrash: null
+    // An untitled session autosaved and never saved (unsaved_offer.h), set by
+    // main(); null where not wired.
+    property var unsavedOffer: null
+    // A session a second launch handed over while this one has unsaved edits.
+    function offerSession(file) { openPanel.present(file) }
     // Never null: without the host's model, a bare one (the interface's
     // version, the engine "unknown") so Setup > About is always there.
     readonly property var aboutShown: aboutModel !== null ? aboutModel : fallbackAbout
@@ -637,8 +642,8 @@ Rectangle {
     }
 
     // --- Open: the start dashboard ----------------------------------------------
-    // The appliance has no file browser (an operator must never reach one);
-    // OpenSessionPanel lists the saved sessions and the ways to make one.
+    // OpenSessionPanel lists the saved sessions, their versions and the ways
+    // to make one; its Browse is off on the appliance.
     OpenSessionPanel {
         id: openPanel
         shell: root.shell
@@ -1439,6 +1444,12 @@ Rectangle {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 48 }
         shell: root.shell
         session: root.session
+    }
+
+    UnsavedOfferBar {
+        z: 8
+        anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom; bottomMargin: 90 }
+        offer: root.unsavedOffer
     }
 
     // --- the playlist menu (PlaylistMenu.qml) -----------------------------------

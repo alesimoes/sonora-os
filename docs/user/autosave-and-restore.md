@@ -29,7 +29,10 @@ autosave, quietly (ADR-0303).
 
 ## Limits
 
-- An Untitled session has no file, so there is nothing to come back to.
+- An Untitled session has no file, so Sonora does not reopen it by itself. If it
+  was autosaved and never saved, the next start asks "Untitled 3 was never saved.
+  Recover it?". **Recover** brings back its last autosave, unsaved: save it to
+  keep it. **Not now** leaves it in File > Open, under Unsaved recordings.
 - If the last session's file is gone, Sonora says so and starts a new one.
 - If the engine already holds a session (a reconnect, another window), the
   launch attaches to it and replaces nothing.

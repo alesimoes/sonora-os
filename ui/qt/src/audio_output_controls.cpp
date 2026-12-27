@@ -20,10 +20,9 @@ void AudioOutputControls::on_report(const api::AudioOutputReport& report) {
 }
 
 std::vector<std::string> AudioOutputControls::ids() const {
-    std::vector<std::string> out{std::string()};
+    std::vector<std::string> out{std::string(), api::kAudioOutputSystem};
     out.insert(out.end(), outputs_.begin(), outputs_.end());
-    if (!report_.chosen.empty() &&
-        std::find(outputs_.begin(), outputs_.end(), report_.chosen) == outputs_.end()) {
+    if (std::find(out.begin(), out.end(), report_.chosen) == out.end()) {
         out.push_back(report_.chosen);
     }
     return out;
@@ -33,7 +32,11 @@ QStringList AudioOutputControls::choices() const {
     QStringList out;
     for (const std::string& id : ids()) {
         if (id.empty()) {
-            out.push_back(QStringLiteral("Same as the input device"));
+            out.push_back(QStringLiteral("Automatic: the USB interface, else the system's output"));
+            continue;
+        }
+        if (id == api::kAudioOutputSystem) {
+            out.push_back(QStringLiteral("The system's output (follows the sound settings)"));
             continue;
         }
         const bool present = std::find(outputs_.begin(), outputs_.end(), id) != outputs_.end();
@@ -49,7 +52,8 @@ int AudioOutputControls::chosenIndex() const {
 }
 
 bool AudioOutputControls::waiting() const {
-    return !report_.chosen.empty() && report_.current != report_.chosen;
+    return !report_.chosen.empty() && report_.chosen != api::kAudioOutputSystem &&
+           report_.current != report_.chosen;
 }
 
 QString AudioOutputControls::stateText() const {

@@ -2538,7 +2538,7 @@ void FakeEngine::check_bounce() {
     std::string text;
     const BounceState state =
         bounce_finish(rel, std::string(kFakeSessionDir) + "/" + rel, bounce_dropout_count_,
-                      bounce_dropouts_, last_bounce_.stop_on_dropout, text);
+                      bounce_dropouts_, last_bounce_.stop_on_dropout, text, bounce_measure_);
     announce_bounce(static_cast<uint32_t>(state), state == BounceState::Failed ? 0 : 1000, text);
 }
 
