@@ -19,7 +19,7 @@ class Track;
 
 // Where a track's capture window opens or closes, in band with its audio
 // (timeline-model.md, "Closing a take while rolling"). `at` counts the
-// samples the audio thread has written to that track's capture ring since
+// samples (two to a stereo track's frame) the audio thread has written to that track's capture ring since
 // the session was created; the ring is never reset, so the disk thread's
 // own count of samples read is the same clock. The audio thread pushes a
 // record after the samples before `at`, so the disk thread never sees a

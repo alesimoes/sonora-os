@@ -17,6 +17,12 @@ namespace sonora {
 // ring buffer; everything that can block lives on the disk thread.
 class Track {
 public:
+    // The most channels one track records: a stereo pair (ADR-0391).
+    static constexpr uint16_t kMaxCaptureWidth = 2;
+    // An input that is there on no backend: it is heard and recorded as
+    // silence.
+    static constexpr uint32_t kNoInput = UINT32_MAX;
+
     Track(int id, std::string name, uint16_t channels, std::size_t ring_frames);
 
     int id() const { return id_; }
@@ -127,6 +133,25 @@ public:
     uint32_t input() const { return input_.load(std::memory_order_relaxed); }
     void set_input(uint32_t channel) { input_.store(channel, std::memory_order_relaxed); }
 
+    // A stereo track's second input, and how many of the two it captures and
+    // monitors, 1 or 2 (ADR-0391). Set, read and left alone during a take as
+    // input() is.
+    uint32_t input_right() const { return input_right_.load(std::memory_order_relaxed); }
+    uint16_t capture_width() const { return capture_width_.load(std::memory_order_relaxed); }
+    void set_inputs(uint32_t left, uint32_t right, uint16_t width) {
+        input_right_.store(right, std::memory_order_relaxed);
+        capture_width_.store(width >= kMaxCaptureWidth ? kMaxCaptureWidth : uint16_t{1},
+                             std::memory_order_relaxed);
+        set_input(left);
+    }
+
+    // The channels of the file begin_take() opened for the newest take,
+    // stored before the transport's Recording store releases it. The audio
+    // thread takes it when a window opens and keeps it until the window
+    // closes, so what it writes always has the file's own channels.
+    uint16_t take_width() const { return take_width_.load(std::memory_order_relaxed); }
+    void set_take_width(uint16_t width) { take_width_.store(width, std::memory_order_relaxed); }
+
     // The PlaybackPlan::mix_serial whose mix the atomics above hold
     // (ADR-0023 §4). Stored with release after them, so an audio thread that
     // reads it with acquire and finds its plan's serial reads that mix.
@@ -183,7 +208,8 @@ public:
     void set_document_id(uint64_t id) { document_id_ = id; }
 
     // Written by the audio thread, inside a take's capture window only;
-    // read by the disk thread; never reset (Session::process()).
+    // read by the disk thread; never reset (Session::process()). Interleaved
+    // at the window's width, whole frames only.
     RingBuffer<float>& capture_ring() { return *capture_ring_; }
 
 private:
@@ -215,6 +241,9 @@ private:
     std::atomic<Automation> automation_{Automation::Read};
     std::atomic<uint8_t> touched_{0};
     std::atomic<uint32_t> input_;
+    std::atomic<uint32_t> input_right_{kNoInput};
+    std::atomic<uint16_t> capture_width_{1};
+    std::atomic<uint16_t> take_width_{1};
     std::atomic<uint32_t> mix_serial_{0};
     std::atomic<float> peak_{0.0f};
     std::atomic<uint32_t> overruns_{0};
@@ -229,6 +258,7 @@ static_assert(std::atomic<uint8_t>::is_always_lock_free, "touched_");
 static_assert(std::atomic<float>::is_always_lock_free, "peak_, gain_");
 static_assert(std::atomic<bool>::is_always_lock_free, "rec_armed_");
 static_assert(std::atomic<uint32_t>::is_always_lock_free, "overruns_");
+static_assert(std::atomic<uint16_t>::is_always_lock_free, "capture_width_, take_width_");
 static_assert(std::atomic<uint64_t>::is_always_lock_free, "filters_");
 
 }  // namespace sonora

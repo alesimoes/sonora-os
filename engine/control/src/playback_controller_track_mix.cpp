@@ -20,6 +20,11 @@ uint32_t PlaybackController::input_of(const model::TrackMix& mix, uint32_t fallb
     return interfaces_.global_input(mix.input_unit, mix.input.front());
 }
 
+uint32_t PlaybackController::right_input_of(const model::TrackMix& mix) const {
+    if (mix.input.size() < 2) return Track::kNoInput;
+    return interfaces_.global_input(mix.input_unit, mix.input[1]);
+}
+
 void PlaybackController::set_devices(std::vector<DeviceLatency> devices) {
     devices_ = std::move(devices);
     limits_.devices = devices_.empty() ? nullptr : devices_.data();
@@ -49,6 +54,8 @@ void PlaybackController::fill_track_mix(PlaybackPlan& plan, const model::Snapsho
         m.monitor = static_cast<uint8_t>(t.monitor());
         m.automation = static_cast<uint8_t>(t.automation());
         m.input = static_cast<uint32_t>(e);
+        m.input_right = Track::kNoInput;
+        m.capture_width = 1;
         if (e >= tracks.size()) continue;
         const model::TrackEdit& doc = *tracks[e];
         const bool audio = doc.kind == model::TrackKind::Audio;
@@ -69,7 +76,11 @@ void PlaybackController::fill_track_mix(PlaybackPlan& plan, const model::Snapsho
                                    : !input_monitoring_ && m.armed ? Track::Monitor::Off
                                                                    : monitor_of(x.monitor);
         m.monitor = static_cast<uint8_t>(mon);
-        if (audio) m.input = input_of(x, static_cast<uint32_t>(e));
+        if (audio) {
+            m.input = input_of(x, static_cast<uint32_t>(e));
+            m.input_right = right_input_of(x);
+            m.capture_width = playback_mix::capture_width_of(doc);
+        }
     }
     // Each track's sends at its new row, as apply_sends() would write them.
     // A slot no send holds stays at its zeroed default: no edge reads it.
@@ -133,7 +144,7 @@ void PlaybackController::adopt_track_mix(const PlaybackPlan& plan) {
         t.set_automation(static_cast<Track::Automation>(m.automation));
         t.set_rec_armed(m.armed);
         t.set_monitor(static_cast<Track::Monitor>(m.monitor));
-        t.set_input(m.input);
+        t.set_inputs(m.input, m.input_right, m.capture_width);
         t.set_filters(m.filters);
         // Its sends before the serial: the audio thread reads them from
         // the atomics once it sees the serial.

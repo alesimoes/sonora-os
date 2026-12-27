@@ -36,6 +36,8 @@ folder. It is not added to the tracks. Two things changed (ADR-0302).
 - Normalise does not apply to one file per track or bus (stems).
 - Offline is faster but runs no plug-in inserts. Real time plays the session
   and records the master, inserts included, and only for the main mix.
+- In real time, a plug-in that answers too late leaves a gap in the file. Each
+  such block counts as a dropout, in the report and for stopping on one.
 - A range file matches the same range cut from the whole bounce exactly when
   rendered offline. In real time it matches within the warm-up: a reverb that
   had rung longer than the warm-up differs.

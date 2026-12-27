@@ -155,6 +155,7 @@ void EngineControlServer::show_inserts(bool new_session) {
         std::vector<uint64_t> standing;
         for (const auto& [insert, bytes] : plugin_faults_) standing.push_back(insert);
         for (const uint64_t insert : standing) say(insert, "");
+        late_plugins_.forget();
     }
 
     const model::Snapshot& doc = document_->current();

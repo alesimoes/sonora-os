@@ -460,7 +460,9 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       }));
     BounceDropoutSources dropout_sources;
     dropout_sources.xruns = [this]() -> uint64_t { return audio_ != nullptr ? audio_->xruns() : 0; };
-    dropout_sources.plugin_late = [this]() { return plugin_refused_total(); };
+    dropout_sources.plugin_late = [this]() {
+        return plugin_refused_total() + plugin_late_total();
+    };
     bounce_job_.set_dropout_sources(std::move(dropout_sources));
     StemsCommandDeps stems;
     stems.bounce = &bounce_gate_;

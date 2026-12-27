@@ -265,6 +265,7 @@ Session::Session(SessionConfig cfg)
     window_take_.reset(new uint32_t[tracks_n + 1]);
     for (uint32_t t = 0; t <= tracks_n; ++t) window_take_[t] = kNoWindow;
     window_start_.reset(new uint32_t[tracks_n + 1]());
+    window_width_.reset(new uint16_t[tracks_n + 1]());
     captured_.reset(new uint64_t[tracks_n + 1]());
 
     // 64 kframes per disk write keeps syscall count low without stalling.
@@ -851,7 +852,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
                 take_description(take_number, t->document_id(), session_name_, range, loop,
                                  session_id_,
                                  take_latency));
-            if (!w.open(file, cfg_.sample_rate, t->channels(), cfg_.format, origin)) {
+            if (!w.open(file, cfg_.sample_rate, t->capture_width(), cfg_.format, origin)) {
                 err = errno;
             } else if (loop != nullptr &&
                        !t->sidecar(slot).open(WrapSidecar::path_for(file), loop->from, loop->to,
@@ -949,6 +950,7 @@ bool Session::begin_take(int take_number, const PunchRange* range, const LoopRan
     // with a start the take never gets.
     for (const auto& o : opened) {
         o.first->set_current_slot(o.second);
+        o.first->set_take_width(o.first->writer(o.second).channels());
         o.first->set_slot_take(o.second, take_number, transport_->next_start());
     }
     // Ordered before the audio thread sees the take by the transport store
@@ -1407,18 +1409,7 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
 
     // Meter every input, armed or not, so the UI shows signal before anyone
     // hits record.
-    const std::size_t metered = std::min<std::size_t>(tracks_.size(), live_tracks());
-    for (std::size_t i = 0; i < metered; ++i) {
-        const uint32_t c = mix_view(*plan, i).input;
-        const float* in = c < block.input_count ? block.inputs[c] : nullptr;
-        if (!in) continue;
-        float peak = 0.0f;
-        for (uint32_t f = 0; f < nframes; ++f) {
-            const float a = in[f] < 0.0f ? -in[f] : in[f];
-            if (a > peak) peak = a;
-        }
-        tracks_[i]->report_peak(peak);
-    }
+    meter_inputs(*plan, block);
 
     // Settled for the block once the locates are applied.
     const uint64_t playhead = transport_->playhead();
@@ -1699,127 +1690,6 @@ void Session::process(const backend::AudioBlock& raw) noexcept SONORA_RT {
     // value reads it before the next callback's seq_cst entry in the single
     // total order, so that callback's transport load sees Stopped.
     callback_seq_.fetch_add(1, std::memory_order_release);
-}
-
-void Session::capture(const backend::AudioBlock& block, bool recording, uint32_t take,
-                      uint32_t start, uint64_t playhead, bool first) noexcept SONORA_RT {
-    const uint32_t nframes = block.nframes;
-    // The frames of this block the take records: its range, cut to the
-    // block. Empty before the range and after it.
-    const uint64_t end = playhead + nframes;
-    const uint64_t from = capture_from_ > playhead ? capture_from_ : playhead;
-    const uint64_t to = capture_to_ < end ? capture_to_ : end;
-    const bool in_range = recording && from < to;
-    // Started too late to record anything (the files open after
-    // start_punch() checked the playhead, and the transport rolls on).
-    // Without a window no close record would ever reach these files, which
-    // stop() alone would then close.
-    const bool passed = first && playhead >= capture_to_;
-    for (std::size_t i = 0; i < tracks_.size(); ++i) {
-        Track& t = *tracks_[i];
-        uint32_t& window = window_take_[i];
-        const bool wanted = in_range && t.rec_armed() && (!take_punched_ || t.in_punch_take());
-        CaptureBoundary b{};
-        b.track = static_cast<uint32_t>(i);
-        // Timeline frames are the playhead's less the take's L (ADR-0019 §2).
-        b.timeline = playhead > take_latency_ ? playhead - take_latency_ : 0;
-        // A take started over another closes it and opens itself on the
-        // same sample: nothing lost or repeated between the two files.
-        if (window != kNoWindow && (!wanted || window != take)) {
-            b.kind = CaptureBoundary::Kind::Close;
-            b.take = window;
-            b.start = window_start_[i];
-            b.at = captured_[i];
-            // Lost, the file ends where the next window opens, or at stop().
-            if (boundaries_->write(&b, 1) != 1) {
-                boundary_overruns_.fetch_add(1, std::memory_order_relaxed);
-            }
-            window = kNoWindow;
-        }
-        if (passed && t.rec_armed() && (!take_punched_ || t.in_punch_take())) {
-            b.kind = CaptureBoundary::Kind::Open;
-            b.take = take;
-            b.start = start;
-            b.at = captured_[i];
-            if (boundaries_->write(&b, 1) == 1) {
-                b.kind = CaptureBoundary::Kind::Close;
-                if (boundaries_->write(&b, 1) != 1) {
-                    boundary_overruns_.fetch_add(1, std::memory_order_relaxed);
-                }
-            } else {
-                boundary_overruns_.fetch_add(1, std::memory_order_relaxed);
-                t.note_overrun();
-            }
-            continue;
-        }
-        if (wanted && window == kNoWindow) {
-            b.kind = CaptureBoundary::Kind::Open;
-            b.take = take;
-            b.start = start;
-            b.at = captured_[i];
-            b.timeline = from - take_latency_;
-            // A late open, after a loop take's first wraps, numbers its file's
-            // passes from the take's count, not from 1. This block's own
-            // wraps follow the open.
-            b.ordinal = loop_wrap_count_;
-            if (boundaries_->write(&b, 1) == 1) {
-                window = take;
-                window_start_[i] = start;
-            } else {
-                // Tried again next block: the take starts late on this track.
-                // If it ends first (punch_out(), a take over it, its range),
-                // there is no retry: the slot opened for it stays held, its
-                // file empty, and closed_takes() holds the take back, until
-                // this track's next open or stop() closes it.
-                boundary_overruns_.fetch_add(1, std::memory_order_relaxed);
-                t.note_overrun();
-            }
-        }
-        if (window == kNoWindow) continue;
-
-        // Capture is pre-fader by design: the fader is a monitoring decision
-        // and must not be baked into the recorded file.
-        const uint32_t c = t.input();
-        const float* in = c < block.input_count ? block.inputs[c] : nullptr;
-        const uint64_t block_start = captured_[i];
-        if (in) {
-            const auto count = static_cast<std::size_t>(to - from);
-            const std::size_t wrote = t.capture_ring().write(in + (from - playhead), count);
-            captured_[i] += wrote;
-            if (wrote < count) t.note_overrun();
-        }
-        // After the samples before it, as an Open or a Close is. A loop
-        // take captures its whole block, so the sample at the wrap's offset
-        // is block_start plus that offset; the one that lines up with A
-        // arrives `latency` samples later (ADR-0016 C7).
-        for (uint32_t k = 0; k < block_wraps_ && window == take; ++k) {
-            b.kind = CaptureBoundary::Kind::Wrap;
-            b.take = window;
-            b.start = window_start_[i];
-            b.ordinal = loop_wrap_count_ + 1 + k;
-            b.at = block_start + block_wrap_offset_ +
-                   static_cast<uint64_t>(k) * (loop_to_ - loop_from_) + punch_->latency;
-            b.timeline = loop_from_;
-            // Lost, its place in the take's wrap list stays empty, and
-            // engine/control places that pass by loop length (ADR-0016 §5).
-            if (boundaries_->write(&b, 1) != 1) {
-                boundary_overruns_.fetch_add(1, std::memory_order_relaxed);
-            }
-        }
-        // The out point: the file closes at its frame, in band, and the
-        // transport rolls on.
-        if (to == capture_to_) {
-            b.kind = CaptureBoundary::Kind::Close;
-            b.take = window;
-            b.start = window_start_[i];
-            b.at = captured_[i];
-            b.timeline = to - take_latency_;
-            if (boundaries_->write(&b, 1) != 1) {
-                boundary_overruns_.fetch_add(1, std::memory_order_relaxed);
-            }
-            window = kNoWindow;
-        }
-    }
 }
 
 float Session::wide_trim(std::size_t e, float exponent) const noexcept SONORA_RT {
@@ -2301,14 +2171,23 @@ bool Session::render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
 
     const bool steady = !by_punch || !(monitor_ramp_touches(p.monitor_in, xf, from, n) ||
                                        monitor_ramp_touches(p.monitor_out, xf, from, n));
-    const float* in = v.input < block.input_count ? block.inputs[v.input] : nullptr;
+    const float* in = input_of(block, v.input);
+    // Both sides of a stereo track's input (ADR-0391); a side that is not
+    // there is silence, as it is in the file.
+    const bool stereo_in = v.capture_width >= 2 && pt.channels >= 2;
+    const float* in_r = stereo_in ? input_of(block, v.input_right) : in;
     if (steady && pos == first && pos == 1.0f) {
         if (in) {
             std::memcpy(out[0], in + offset, n * sizeof(float));
         } else {
             std::memset(out[0], 0, n * sizeof(float));
         }
-        return false;
+        if (stereo_in && in_r) {
+            std::memcpy(out[1], in_r + offset, n * sizeof(float));
+        } else if (stereo_in) {
+            std::memset(out[1], 0, n * sizeof(float));
+        }
+        return stereo_in;
     }
     const bool play = rolling && mon != Track::Monitor::Off;
     if (steady && pos == first && pos == 0.0f) {
@@ -2329,11 +2208,10 @@ bool Session::render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
     if (by_punch && xf != 0 && (len == 0 || xf < len)) len = xf;
     const float step = len == 0 ? 1.0f : 1.0f / static_cast<float>(len);
     const FadeCurve shape = by_punch ? p.shape : FadeCurve::Linear;
-    bool stereo = false;
+    const bool stereo = stereo_in || (play && pt.channels >= 2);
     if (play) {
         render_playback(plan, node.track, from, n, out);
         cut_at_roll_end(out, offset, n);
-        stereo = pt.channels >= 2;
     } else {
         std::memset(out[0], 0, n * sizeof(float));
         std::memset(out[1], 0, n * sizeof(float));
@@ -2349,7 +2227,7 @@ bool Session::render_source_raw(const PlaybackPlan& plan, const PlanNode& node,
         const float g_play = fade_in_gain(shape, 1.0f - pos);
         const float x = in ? in[offset + i] : 0.0f;
         out[0][i] = g_in * x + g_play * out[0][i];
-        if (stereo) out[1][i] = g_in * x + g_play * out[1][i];
+        if (stereo) out[1][i] = g_in * (in_r ? in_r[offset + i] : 0.0f) + g_play * out[1][i];
     }
     return stereo;
 }
@@ -2406,6 +2284,8 @@ Session::TrackMixView Session::mix_view(const PlaybackPlan& plan,
                         ? static_cast<Track::Monitor>(m.monitor)
                         : Track::Monitor::Off;
         v.input = m.input;
+        v.input_right = m.input_right;
+        v.capture_width = m.capture_width;
         v.automation = m.automation <= static_cast<uint8_t>(Track::Automation::WriteTrim)
                            ? static_cast<Track::Automation>(m.automation)
                            : Track::Automation::Off;
@@ -2426,6 +2306,8 @@ Session::TrackMixView Session::mix_view(const PlaybackPlan& plan,
     v.armed = t.rec_armed();
     v.monitor = t.monitor();
     v.input = t.input();
+    v.input_right = t.input_right();
+    v.capture_width = t.capture_width();
     v.automation = t.automation();
     v.vca = t.vca_gain();
     return v;

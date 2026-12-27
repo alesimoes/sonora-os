@@ -252,6 +252,9 @@ struct PlanTrackMix {
     bool armed = false;
     uint8_t monitor = 0;   // Track::Monitor
     uint32_t input = 0;
+    // Track::input_right() and Track::capture_width() (ADR-0391).
+    uint32_t input_right = UINT32_MAX;
+    uint16_t capture_width = 1;
     uint8_t automation = 1;   // Track::Automation, Read
     // Track::touched() of the track that arrives here, as the publish found
     // it: the atomics still hold the departing track's (ADR-0027 §8).

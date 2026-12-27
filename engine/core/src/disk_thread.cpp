@@ -18,9 +18,8 @@ DiskThread::DiskThread(std::vector<Track*> tracks, std::size_t chunk_frames,
       wrap_cap_(wrap_cap),
       boundaries_(boundaries),
       state_(tracks_.size()) {
-    std::size_t channels = 1;
-    for (const Track* t : tracks_) channels = std::max<std::size_t>(channels, t->channels());
-    scratch_.resize(chunk_frames_ * channels);
+    // Room for a frame of any file however small the chunk.
+    scratch_.resize(std::max<std::size_t>(chunk_frames_, Track::kMaxCaptureWidth));
     for (TrackState& s : state_) {
         for (auto& list : s.wraps) list.reserve(wrap_cap_);
     }
@@ -122,7 +121,11 @@ void DiskThread::drain_track(std::size_t i) {
 void DiskThread::move(std::size_t i, uint64_t n) {
     TrackState& s = state_[i];
     Track& t = *tracks_[i];
-    const std::size_t ch = t.channels();
+    // The file's, not the track's: a track is mono in one take and stereo in
+    // the next (ADR-0391). The audio thread writes whole frames, and a window
+    // holds one width, so `n` is whole frames of it too.
+    const std::size_t ch =
+        s.active >= 0 ? std::max<std::size_t>(1, t.writer(s.active).channels()) : 1;
     const std::size_t chunk = scratch_.size() / ch * ch;
     while (n > 0) {
         const std::size_t samples = static_cast<std::size_t>(std::min<uint64_t>(n, chunk));
@@ -222,7 +225,8 @@ void DiskThread::wrap(std::size_t i, const CaptureBoundary& b) {
     if (b.ordinal <= written) return;
     WrapSidecar& side = t.sidecar(slot);
     // The ring counts samples; the list counts the file's frames.
-    const uint64_t frame = (b.at > s.open_at ? b.at - s.open_at : 0) / t.channels();
+    const uint64_t frame = (b.at > s.open_at ? b.at - s.open_at : 0) /
+                           std::max<uint16_t>(1, t.writer(slot).channels());
     // Wraps whose records a full ring lost keep their places, so every
     // later wrap is still the pass it ends.
     hold_places(i, slot, b.ordinal - 1, WrapSidecar::kLostWrap);

@@ -11,7 +11,6 @@
 #include <vector>
 
 #include "sonora/engine_control_server.h"
-#include "sonora/group_arm.h"
 #include "sonora/model/stereo_combine_planner.h"
 #include "sonora/session.h"
 
@@ -65,20 +64,6 @@ void EngineControlServer::stereo_notice(const std::string& text) {
     e.kind = api::EventKind::Notice;
     e.text = text;
     post_event(e);
-}
-
-void EngineControlServer::say_stereo_left_unarmed(const std::string& command, const CommandContext& ctx) {
-    const model::EditState& e = *document_->current().edit;
-    std::vector<std::size_t> asked;
-    if (command == "track.arm_all") {
-        for (std::size_t i = 0; i < e.tracks.size(); ++i) asked.push_back(i);
-    } else if (command == "track.toggle_arm" && ctx.argument != "alone" && ctx.has_target()) {
-        const auto pressed = static_cast<std::size_t>(ctx.target);
-        if (pressed >= session_.tracks().size() || !session_.tracks()[pressed]->rec_armed()) return;
-        asked = arm_peer_tracks(e, pressed);
-    }
-    const std::string text = stereo_left_unarmed(e, asked);
-    if (!text.empty()) stereo_notice(text);
 }
 
 bool EngineControlServer::run_stereo(bool combine, const std::string& argument, std::string& why) {

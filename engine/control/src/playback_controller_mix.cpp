@@ -8,7 +8,6 @@
 #include <cmath>
 
 #include "playback_mix_convert.h"
-#include "sonora/model/record_arm.h"
 #include "sonora/session.h"
 
 namespace sonora {
@@ -59,9 +58,13 @@ void PlaybackController::apply_mix(const model::Snapshot& snapshot) {
         t.set_filters(playback_mix::strip_word(*m));
         t.set_automation(automation_of(m->automation));
         if (!(take && t.rec_armed())) {
-            t.set_input(tracks[i]->kind == model::TrackKind::Audio
-                            ? input_of(*m, static_cast<uint32_t>(i))
-                            : static_cast<uint32_t>(i));
+            const auto own = static_cast<uint32_t>(i);
+            if (tracks[i]->kind == model::TrackKind::Audio) {
+                t.set_inputs(input_of(*m, own), right_input_of(*m),
+                             playback_mix::capture_width_of(*tracks[i]));
+            } else {
+                t.set_inputs(own, Track::kNoInput, 1);
+            }
         }
     }
     atoms_order_ = model::track_order(*snapshot.edit);
@@ -278,9 +281,8 @@ void PlaybackController::apply_monitoring(const model::Snapshot& snapshot) {
         }
         // Record Safe (ADR-0245) put on an armed track takes the arm off,
         // as for a MIDI track above: arming is fixed for a take, so not
-        // until it ends. An armed track that became stereo likewise: it would
-        // record one side (model::records_every_channel).
-        if ((m->record_safe || !model::records_every_channel(*tracks[i])) && session_.transport().state() != TransportState::Recording) {
+        // until it ends.
+        if (m->record_safe && session_.transport().state() != TransportState::Recording) {
             t.set_rec_armed(false);
         }
         t.set_monitor(!input_monitoring_ && t.rec_armed() ? Track::Monitor::Off
