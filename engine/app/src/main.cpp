@@ -29,6 +29,7 @@
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/state_block.h"
 #include "sonora/audio_backend.h"
+#include "sonora/audio_recovery.h"
 #include "sonora/closed_take.h"
 #include "sonora/pdc_limits.h"
 #include "sonora/control_socket_server.h"
@@ -810,6 +811,13 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                         capture_device.c_str(), from.c_str());
         }
     }
+    // The operator's output device (ADR-0248 amendment of 2026-12-27), beside
+    // the preferences file this run uses.
+    const std::string output_device_file =
+        settings_file.empty()
+            ? std::string()
+            : (std::filesystem::path(settings_file).parent_path() / "output-device").string();
+    const std::string output_device = sonora::read_device_setting({output_device_file});
     // Named, the device is never replaced by the default policy's choice.
     const bool device_named = !capture_device.empty();
     // Set when the default fell back to a non-USB device, for the screen.
@@ -948,6 +956,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     // capacity: the backend registers that many, past the device's are
     // silence (ADR-0271).
     cfg.track_count = std::max(max_tracks, cfg.initial_tracks);
+    // Hard clip edges are smoothed as they play (ADR-0386).
+    cfg.playback.declick_frames = sonora::default_declick_frames(cfg.sample_rate);
     {
         const sonora::PdcLimits pdc = sonora::pdc_limits(
             cfg.sample_rate, static_cast<uint32_t>(cfg.track_count), cfg.playback.max_buses);
@@ -1062,7 +1072,8 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     }
     const sonora::backend::BackendConfig backend_config{
         "sonora", static_cast<uint32_t>(cfg.track_count),
-        std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device};
+        std::max({2u, probe_output, output_ports}), cfg.sample_rate, capture_device,
+        output_device};
     const auto audio_from = std::chrono::steady_clock::now();
     bool opened = audio->open(backend_config, callback, backend_error);
     // A force an engine left when it was killed (ADR-0270) holds the server
@@ -1226,6 +1237,7 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     std::string inputs_missing_said = "(unset)";
     std::string outputs_missing_said;
     bool late_usb_said = false;
+    sonora::AudioRecovery recovery(*audio);
     control.may_record = gated_record;
     control.housekeeping = [&](sonora::EngineControlServer& server) {
         const auto notice = [&server](sonora::api::EventKind kind, const std::string& text) {
@@ -1255,6 +1267,19 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
                 if (!f.device.empty()) audio->connect_inputs_in_order();
             }
         }
+        bool stay = false;
+        const std::string back = recovery.found(stay);
+        if (!back.empty()) {
+            std::fprintf(stderr, "sonora: %s\n", back.c_str());
+            sonora::api::EngineEvent e;
+            e.kind = sonora::api::EventKind::Notice;
+            e.text = back;
+            if (stay) server.post_event(e);
+            else server.post_transient(e);
+        }
+        // The chosen output device is back (headphones that reconnected).
+        // Not under a take: the player would lose the cue for a moment.
+        if (stream_open && session.recording_take() == 0) audio->return_to_output();
         // After the inputs, so the outputs follow the capture card.
         const std::string no_outputs = stream_open ? sonora::connect_outputs(*audio) : "";
         if (no_outputs != outputs_missing_said && !no_outputs.empty()) {
@@ -1289,6 +1314,9 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
         }
     };
     control.devices = audio.get();
+    control.keep_output = [output_device_file](const std::string& device, std::string& why) {
+        return sonora::write_device_setting(output_device_file, device, why);
+    };
     control.device_set = multi ? &multi->host() : nullptr;
     // Two 60 s stereo slots at the session rate (ADR-0260 §4).
     control.loop_preview_seconds = sonora::api::kLoopPreviewMaxSeconds;
@@ -1311,6 +1339,17 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     control.switch_rate = [&rate_switch](uint32_t rate, std::string& why) {
         return rate_switch.request(rate, why);
     };
+    // Several interfaces have a clock master of their own, which the unit's
+    // restart brings back; so has a rate switch that asked for one.
+    if (!multi) {
+        control.audio_lost = [&]() {
+            if (rate_switch.switching() || rate_switch.restart_rate() != 0) return false;
+            std::fprintf(stderr, "sonora: %s; the device is opened again when it is back\n",
+                         audio->fatal_reason().c_str());
+            const sonora::StepWatchdog bound(kTeardownSeconds, kTeardownHung);
+            return recovery.let_go(capture_device);
+        };
+    }
     control.device_switched = [&](const std::string& device) {
         capture_device = audio->in_use();
         // The operator chose: the onboard fallback no longer stands.
@@ -1422,10 +1461,11 @@ static int run_engine(int argc, char** argv, uint32_t& restart_rate, bool& resta
     int tui_starts = tui ? 1 : 0;
     while (!sonora::platform::quit_requested()) {
         if (rate_switch.restart_rate() != 0) break;
-        // The backend stopped calling the session. The interface shows why
-        // and leaves; the take is closed below and the unit restarts us.
-        // Not while a rate switch moves the server: that stop is the switch's.
-        if (audio->fatal() && !rate_switch.switching()) {
+        // The backend stopped calling the session. With one device the control
+        // thread opens it again (control.audio_lost). Over several the
+        // interface shows why and leaves; the take is closed below and the
+        // unit restarts us.
+        if (multi && audio->fatal() && !rate_switch.switching()) {
             if (tui) tui->wait(3000);
             break;
         }

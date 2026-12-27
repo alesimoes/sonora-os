@@ -42,6 +42,9 @@ struct BuildLimits {
     uint32_t max_buses = 0;
     // PlaybackConfig::max_plugin_lanes: the session refuses a plan with more.
     uint32_t max_plugin_lanes = 0;
+    // PlaybackConfig::declick_frames: hard clip edges are smoothed over this
+    // many frames (ADR-0386); 0 plays every edge as the document has it.
+    uint32_t declick_frames = 0;
 };
 
 // What the control thread knows of a track's chain when it builds: the host

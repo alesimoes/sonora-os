@@ -526,6 +526,11 @@
       "tool": "audio.elastic"
     },
     {
+      "id": "audio.output.select",
+      "source": "command",
+      "tool": "audio.output.select"
+    },
+    {
       "id": "automation.clear_lane",
       "source": "command",
       "tool": "automation.clear_lane"

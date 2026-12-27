@@ -121,8 +121,8 @@ bool build_plan(const model::Snapshot& snapshot, const BuildLimits& limits,
             return false;
         }
         track_channels[ti] = t.channels;
-        if (!plan_regions::flatten_track(snapshot, t, where, sources, gain_points, per_track[ti],
-                                         error)) {
+        if (!plan_regions::flatten_track(snapshot, t, where, sources, limits.declick_frames,
+                                         gain_points, per_track[ti], error)) {
             return false;
         }
     }

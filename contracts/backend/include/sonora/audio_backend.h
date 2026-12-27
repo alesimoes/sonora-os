@@ -95,6 +95,19 @@ public:
     virtual int connect_outputs_in_order() { return -1; }
     // How many outputs have something connected right now; -1 as above.
     virtual int connected_output_count() const { return -1; }
+    // Makes `device` the BackendConfig::playback_device of an open backend and
+    // moves the outputs to what select_playback() then picks; only links to
+    // physical ports are undone. Empty: back to the default. False when no
+    // output is connected after it, and for a backend whose outputs are not
+    // patched, which changes nothing.
+    virtual bool choose_playback_device(const std::string& device) {
+        (void)device;
+        return false;
+    }
+    // The device the outputs were connected to by this backend, by
+    // PortInfo::device; empty when none is, or once out_1 no longer plays
+    // there (the device is gone, or a patch made by hand).
+    virtual std::string playback_device() const { return {}; }
 
     // Makes `device` the capture device, as if open() had been given it, if
     // none is chosen yet: open() got no name and no USB interface has been

@@ -44,6 +44,7 @@ void ConsolidateJob::run(const model::Snapshot& snap, const std::vector<Consolid
         const ConsolidateRequest& rq = rqs[i];
         current_.store(rq.track, std::memory_order_relaxed);
         ConsolidateHooks hooks;
+        hooks.declick_frames = declick_frames_;
         hooks.cancel = &cancel_;
         hooks.progress = [this, i, n](double f) {
             permille_.store(static_cast<uint32_t>((static_cast<double>(i) + f) / n * 1000.0),

@@ -584,6 +584,26 @@ int FakeBackend::connected_output_count() const {
     return impl_->connected_outputs();
 }
 
+bool FakeBackend::choose_playback_device(const std::string& device) {
+    {
+        std::lock_guard<std::mutex> lock(impl_->control);
+        if (!impl_->open) return false;
+        impl_->playback_device = device;
+        for (std::string& link : impl_->output_links) link.clear();
+    }
+    return connect_outputs_in_order() > 0;
+}
+
+std::string FakeBackend::playback_device() const {
+    const Impl& d = *impl_;
+    std::lock_guard<std::mutex> lock(d.control);
+    if (d.output_links.empty() || d.output_links.front().empty()) return {};
+    for (const PortInfo& p : d.physical(false)) {
+        if (p.name == d.output_links.front()) return p.device;
+    }
+    return {};
+}
+
 std::string FakeBackend::output_link(uint32_t index) const {
     std::lock_guard<std::mutex> lock(impl_->control);
     return index < impl_->output_links.size() ? impl_->output_links[index] : std::string();
@@ -741,6 +761,22 @@ bool FakeBackend::unplug(const std::string& device) {
         d.guard.raise(Fatal::DeviceGone);
     }
     return true;
+}
+
+bool FakeBackend::replug(const std::string& device) {
+    Impl& d = *impl_;
+    std::lock_guard<std::mutex> lock(d.control);
+    for (uint32_t dev = 0; dev < d.cfg.devices.size(); ++dev) {
+        if (!d.unplugged[dev] || d.described_name(dev) != device) continue;
+        // The server dropped the links with the ports.
+        for (std::string& link : d.output_links) {
+            const int32_t port = link.empty() ? -1 : d.find(link);
+            if (port >= 0 && d.ports[static_cast<std::size_t>(port)].device == dev) link.clear();
+        }
+        d.unplugged[dev] = false;
+        return true;
+    }
+    return false;
 }
 
 uint64_t FakeBackend::periods() const { return impl_->guard.periods(); }

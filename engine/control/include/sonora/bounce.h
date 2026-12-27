@@ -46,6 +46,9 @@ struct BounceHooks {
     const std::atomic<bool>* cancel = nullptr;
     // How plug-in inserts are run offline; null: they are refused.
     const OfflineInsertsEnv* inserts = nullptr;
+    // The live session's PlaybackConfig::declick_frames, so the file has the
+    // edges the operator heard (ADR-0386).
+    uint32_t declick_frames = 0;
 };
 
 struct BounceResult {

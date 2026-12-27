@@ -25,6 +25,7 @@ Rectangle {
     // Absent in a scene that does not provide it: the rows then do not show.
     readonly property var engineValues: typeof engineSettings !== "undefined" ? engineSettings : null
     readonly property var deviceValues: typeof audioDevices !== "undefined" ? audioDevices : null
+    readonly property var outputValues: typeof audioOutput !== "undefined" ? audioOutput : null
 
     width: 440
     height: column.implicitHeight + 2 * Theme.space3
@@ -286,6 +287,12 @@ Rectangle {
                     color: Theme.alarm
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
                 }
+            }
+
+            PreferencesOutput {
+                width: parent.width
+                output: win.outputValues
+                popupParent: win
             }
 
             // Device first, then the buffer it is asked to use at the next start

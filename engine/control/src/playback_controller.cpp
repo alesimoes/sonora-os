@@ -32,6 +32,7 @@ PlaybackController::PlaybackController(Session& session) : session_(session) {
     limits_.delay_lines = session.delay_lines();
     limits_.max_buses = session.max_buses();
     limits_.max_plugin_lanes = pb.max_plugin_lanes;
+    limits_.declick_frames = pb.declick_frames;
     playing_continuity_ = PlanContinuity(session.delay_lines());
 }
 

@@ -128,6 +128,8 @@ public:
     bool input_connected(uint32_t index) const override;
     int connect_outputs_in_order() override;
     int connected_output_count() const override;
+    bool choose_playback_device(const std::string& device) override;
+    std::string playback_device() const override;
     bool choose_capture_device(const std::string& device) override;
     void deactivate() noexcept override;
     uint32_t sample_rate() const override;
@@ -185,6 +187,8 @@ public:
     // if no such device is present. `device` is the name PortInfo carries,
     // "<name> (2)" for a second device of the same name.
     bool unplug(const std::string& device);
+    // Its ports come back, linked to nothing. False if it was not unplugged.
+    bool replug(const std::string& device);
     // What reported_latency() says from now on, as a server's figure does
     // once something connects the outputs after open(). Control thread.
     void set_reported_latency(uint32_t frames);

@@ -38,6 +38,7 @@ add_library(sonora_control STATIC
   src/plan_builder_strip_lanes.cpp
   src/plan_builder_convert.cpp
   src/plan_builder_regions.cpp
+  src/edge_declick.cpp
   src/plan_builder_width.cpp
   src/plan_demand.cpp
   src/bus_order.cpp
@@ -95,6 +96,8 @@ add_library(sonora_control STATIC
   src/engine_settings_store.cpp
   src/engine_settings_commands.cpp
   src/audio_device_commands.cpp
+  src/audio_output_commands.cpp
+  src/audio_loss.cpp
   src/loop_preview_commands.cpp
   src/loop_preview_service.cpp
   src/rate_switch_commands.cpp
@@ -230,6 +233,10 @@ add_test(NAME engine_settings_store COMMAND test_engine_settings_store)
 add_executable(test_audio_device_switch tests/test_audio_device_switch.cpp)
 target_link_libraries(test_audio_device_switch PRIVATE sonora_control sonora_backend_fake Threads::Threads)
 add_test(NAME audio_device_switch COMMAND test_audio_device_switch)
+# The output device, and a lost stream opened again (ADR-0248 amendment).
+add_executable(test_audio_output_and_loss tests/test_audio_output_and_loss.cpp)
+target_link_libraries(test_audio_output_and_loss PRIVATE sonora_control sonora_backend_fake Threads::Threads)
+add_test(NAME audio_output_and_loss COMMAND test_audio_output_and_loss)
 # The loop preview (ADR-0260): decode, Varispeed, refusals in the
 # contract's words, and the commands beside the capability on the server.
 add_executable(test_loop_preview tests/test_loop_preview.cpp)
@@ -636,6 +643,11 @@ endif()
 add_executable(test_missing_source_plan tests/test_missing_source_plan.cpp)
 target_link_libraries(test_missing_source_plan PRIVATE sonora_control)
 add_test(NAME missing_source_plan COMMAND test_missing_source_plan)
+
+# Hard clip edges are smoothed in the plan, splits stay exact (ADR-0386).
+add_executable(test_edge_declick tests/test_edge_declick.cpp)
+target_link_libraries(test_edge_declick PRIVATE sonora_control)
+add_test(NAME edge_declick COMMAND test_edge_declick)
 add_executable(test_missing_media_server tests/test_missing_media_server.cpp)
 target_link_libraries(test_missing_media_server PRIVATE sonora_control sonora_backend_fake)
 add_test(NAME missing_media_server COMMAND test_missing_media_server)

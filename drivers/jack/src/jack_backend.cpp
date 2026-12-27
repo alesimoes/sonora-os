@@ -116,6 +116,10 @@ struct JackBackend::Impl {
     // last said, for the same reason as last_complaint.
     std::string playback_device;
     std::string last_output_complaint;
+    // The device connect_outputs_in_order() last linked, and the port it gave
+    // out_1: while that link stands, the outputs play there.
+    std::string outputs_on;
+    std::string first_output_link;
     std::vector<jack_port_t*> in_ports;
     std::vector<jack_port_t*> out_ports;
     // Sized in open() and only overwritten afterwards, so the callback never
@@ -542,6 +546,10 @@ int JackBackend::connect_outputs_in_order() {
         if (rc == 0 || rc == EEXIST) ++connected;
         if (rc == 0) d.guard.relink_from(now_ns());
     }
+    if (connected > 0) {
+        d.outputs_on = hw.front().device;
+        d.first_output_link = hw.front().name;
+    }
     // Said once per change, not every time the caller retries.
     std::string what;
     if (d.out_ports.empty()) {
@@ -565,6 +573,32 @@ int JackBackend::connected_output_count() const {
         if (jack_port_connected(p) > 0) ++n;
     }
     return n;
+}
+
+bool JackBackend::choose_playback_device(const std::string& device) {
+    Impl& d = *impl_;
+    if (!d.client) return false;
+    d.playback_device = device;
+    for (jack_port_t* out : d.out_ports) {
+        const char** linked = jack_port_get_connections(out);
+        if (!linked) continue;
+        for (int i = 0; linked[i] != nullptr; ++i) {
+            // A meter or a recorder patched to an output by hand stays.
+            const jack_port_t* to = jack_port_by_name(d.client, linked[i]);
+            if (!to || !(jack_port_flags(to) & JackPortIsPhysical)) continue;
+            jack_disconnect(d.client, jack_port_name(out), linked[i]);
+        }
+        jack_free(linked);
+    }
+    return connect_outputs_in_order() > 0;
+}
+
+std::string JackBackend::playback_device() const {
+    const Impl& d = *impl_;
+    if (d.out_ports.empty() || d.first_output_link.empty()) return {};
+    return jack_port_connected_to(d.out_ports.front(), d.first_output_link.c_str()) != 0
+               ? d.outputs_on
+               : std::string();
 }
 
 int JackBackend::connected_input_count() const {

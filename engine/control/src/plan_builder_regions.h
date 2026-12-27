@@ -26,9 +26,9 @@ struct SourceLookup {
 // `t` is an audio track of 1 or 2 channels; `where` names it in an error.
 // A region with a channel whose source is missing gets no segment, and is
 // counted in `sources.missing` (ADR-0301). Each region's clip gain line is
-// appended to `gain_points`.
+// appended to `gain_points`. `declick_frames` as BuildLimits has it.
 bool flatten_track(const model::Snapshot& snapshot, const model::TrackEdit& t,
-                   const std::string& where, SourceLookup& sources,
+                   const std::string& where, SourceLookup& sources, int64_t declick_frames,
                    std::vector<PlanAutoPoint>& gain_points, std::vector<PlanSegment>& segs,
                    std::string& error);
 

@@ -270,6 +270,7 @@ bool stems_render_plan(const model::Snapshot& snapshot, const std::string& sessi
         pass.name = plan.folder.substr(std::string(api::kStemsParent).size()) + " " + file;
         BounceHooks h;
         h.cancel = hooks.cancel;
+        h.declick_frames = hooks.declick_frames;
         if (hooks.progress) {
             h.progress = [&hooks, k, n](double f) {
                 hooks.progress((static_cast<double>(k) + f) / n);

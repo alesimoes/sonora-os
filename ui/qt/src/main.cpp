@@ -27,6 +27,7 @@
 #include "assistant_hookup.h"
 #include "refx_process_source.h"
 #include "audio_device_controls.h"
+#include "audio_output_controls.h"
 #include "interfaces_hookup.h"
 #include "control_adapter.h"
 #include "engine_wait.h"
@@ -373,12 +374,31 @@ int main(int argc, char** argv) {
             const auto& caps = engine.info().capabilities;
             return std::find(caps.begin(), caps.end(), api::kCapabilityAudioDevice) != caps.end();
         });
+    AudioOutputControls audio_output;
+    audio_output.set_link(
+        [&engine](const std::string& command, const std::string& argument) {
+            CommandContext ctx;
+            ctx.argument = argument;
+            return engine.send(command, ctx);
+        },
+        [&engine]() {
+            const auto& caps = engine.info().capabilities;
+            return std::find(caps.begin(), caps.end(), api::kCapabilityAudioOutput) != caps.end();
+        });
     // Set once the Mix models exist: the device's outputs and names changed.
     std::function<void()> device_changed;
-    engine.setDeviceSink([&audio_devices, &device_changed](const api::EngineEvent& e) {
-        api::AudioDeviceReport report;
+    engine.setDeviceSink([&audio_devices, &audio_output, &device_changed](const api::EngineEvent& e) {
         std::string why;
-        if (api::from_event(e, report, why)) audio_devices.on_report(report);
+        api::AudioOutputReport output;
+        if (api::from_event(e, output, why)) {
+            audio_output.on_report(output);
+            return;
+        }
+        api::AudioDeviceReport report;
+        if (api::from_event(e, report, why)) {
+            audio_devices.on_report(report);
+            audio_output.on_devices(report);
+        }
         if (device_changed) device_changed();
     });
     // Setup > Sync (ADR-0124 amendment of 2026-11-15): LTC chase and
@@ -793,6 +813,7 @@ int main(int argc, char** argv) {
     view.rootContext()->setContextProperty(QStringLiteral("trackFilters"), &track_filters);
     view.rootContext()->setContextProperty(QStringLiteral("engineSettings"), &engine_settings);
     view.rootContext()->setContextProperty(QStringLiteral("audioDevices"), &audio_devices);
+    view.rootContext()->setContextProperty(QStringLiteral("audioOutput"), &audio_output);
     view.rootContext()->setContextProperty(QStringLiteral("interfaces"), &interfaces);
     view.rootContext()->setContextProperty(QStringLiteral("ltcSync"), &ltc_sync);
     view.rootContext()->setContextProperty(QStringLiteral("missingMedia"), &missing_media);

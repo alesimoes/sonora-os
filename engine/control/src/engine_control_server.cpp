@@ -470,6 +470,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                             const std::string& text) {
         announce_bounce(state, permille, files, text);
     };
+    stems_job_.set_declick_frames(session_.config().playback.declick_frames);
     install_stems_commands(registry_, stems_job_, std::move(stems));
     // Elastic audio (ADR-0136): a worker stretches, tick() places the copy.
     // Without a stretcher in the build nothing is installed.
@@ -640,6 +641,7 @@ EngineControlServer::EngineControlServer(Session& session, backend::AudioBackend
                       }));
     install_latency_commands();
     install_audio_device_commands();
+    install_audio_output_command();
     install_loop_preview_commands();
     install_mix_assist_commands();
     install_agent_commands();

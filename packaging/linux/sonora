@@ -105,7 +105,36 @@ fi
 engine_cmd=("${jack_wrap[@]}" "${engine_cmd[@]}")
 
 logs="$(mktemp -d "${TMPDIR:-/tmp}/sonora-run.XXXXXX")"
-"${engine_cmd[@]}" >"$logs/engine.out" 2>"$logs/engine.err" &
+# What the appliance's unit does (Restart=always), for the desktop: an engine
+# that dies once it was listening is started again while the interface, which
+# connects again by itself, stays open. One that never listened is a start
+# that failed, reported below; exit 0 is a session that ended.
+supervise_engine() {
+  local pid="" rc restarts=0 stopping=0
+  trap 'stopping=1; if [[ -n "$pid" ]]; then kill -TERM "$pid" 2>/dev/null || true; fi' TERM
+  while :; do
+    "${engine_cmd[@]}" >>"$logs/engine.out" 2>>"$logs/engine.err" &
+    pid=$!
+    # A stop that came before the pid was known.
+    if (( stopping )); then kill -TERM "$pid" 2>/dev/null || true; fi
+    rc=0
+    wait "$pid" || rc=$?
+    # The trap ends wait early; the engine is still closing its take.
+    while kill -0 "$pid" 2>/dev/null; do rc=0; wait "$pid" || rc=$?; done
+    if (( stopping || rc == 0 )) || [[ ! -e "$logs/listening" ]]; then return "$rc"; fi
+    restarts=$((restarts + 1))
+    if (( restarts > 5 )); then
+      echo "sonora: the engine stopped again (exit $rc); not starting it any more, see $logs" >&2
+      return "$rc"
+    fi
+    echo "sonora: the engine stopped (exit $rc); starting it again" >&2
+    pid=""
+    rm -f "$sock"
+    sleep 1
+    if (( stopping )); then return "$rc"; fi
+  done
+}
+supervise_engine &
 engine_pid=$!
 stop_engine() {
   if kill -0 "$engine_pid" 2>/dev/null; then
@@ -125,6 +154,7 @@ for _ in $(seq 1 150); do
   sleep 0.2
 done
 [[ -S "$sock" ]] || { echo "sonora: the engine never opened $sock" >&2; exit 1; }
+touch "$logs/listening"
 
 set +e
 "${jack_wrap[@]}" "$UI" --engine-socket "$sock" "${ui_args[@]}"

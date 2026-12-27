@@ -5,7 +5,8 @@ namespace sonora::ui {
 
 void AudioDeviceControls::on_report(const api::AudioDeviceReport& report) {
     const bool switched = reported_ && report.state == api::AudioDeviceState::Running &&
-                          report.current != report_.current;
+                          report.current != last_running_;
+    if (report.state == api::AudioDeviceState::Running) last_running_ = report.current;
     report_ = report;
     reported_ = true;
     // The engine holds the last select's refusal until one moves the stream.
@@ -26,6 +27,7 @@ void AudioDeviceControls::reset() {
     report_ = api::AudioDeviceReport{};
     reported_ = false;
     selected_ = -1;
+    last_running_.clear();
     refusal_.clear();
     emit changed();
 }

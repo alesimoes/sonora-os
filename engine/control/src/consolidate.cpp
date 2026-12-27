@@ -9,6 +9,7 @@
 #include <map>
 #include <memory>
 
+#include "edge_declick.h"
 #include "sonora/fade_curve.h"
 #include "sonora/model/comping.h"
 #include "sonora/model/operations.h"
@@ -17,6 +18,7 @@
 #include "sonora/session_files/session_folder.h"
 #include "sonora/wav_reader.h"
 #include "sonora/wav_writer.h"
+#include "sonora/session.h"
 
 namespace sonora {
 
@@ -61,6 +63,42 @@ float gain_at(const Segment& s, int64_t t) {
         g *= fade_in_gain(s.fade_out_shape, 1.0f - x);
     }
     return g;
+}
+
+// Over the whole playlist, before the range picks its regions: a clip that
+// goes on past the range is not cut there.
+void declick(const model::Snapshot& snapshot, const std::vector<bool>& muted, uint32_t frames,
+             std::vector<Segment>& segs) {
+    if (frames == 0) return;
+    std::vector<DeclickClip> clips;
+    std::vector<Segment*> of;
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        Segment& s = segs[i];
+        if (muted[i]) continue;
+        DeclickClip c;
+        c.start = s.start;
+        c.end = s.end;
+        c.source_offset = s.source_offset;
+        c.fade_in_end = s.fade_in_end;
+        c.fade_out_start = s.fade_out_start;
+        c.fade_in_shape = s.fade_in_shape;
+        c.fade_out_shape = s.fade_out_shape;
+        set_declick_source(snapshot, *s.region, c);
+        clips.push_back(c);
+        of.push_back(&s);
+    }
+    declick_edges(clips, frames);
+    for (std::size_t i = 0; i < clips.size(); ++i) {
+        const DeclickClip& c = clips[i];
+        Segment& s = *of[i];
+        s.start = c.start;
+        s.end = c.end;
+        s.source_offset = c.source_offset;
+        s.fade_in_end = c.fade_in_end;
+        s.fade_out_start = c.fade_out_start;
+        s.fade_in_shape = c.fade_in_shape;
+        s.fade_out_shape = c.fade_out_shape;
+    }
 }
 
 const model::TrackEdit* track_of(const model::Snapshot& s, model::Id id) {
@@ -168,6 +206,7 @@ bool render_range(const model::Snapshot& snapshot, const std::string& session_di
         right.fade_in_end = cut + after;
         right.fade_in_shape = curve_of(x.shape);
     }
+    declick(snapshot, muted, hooks.declick_frames, segs);
     std::vector<Segment> playing;
     for (std::size_t i = 0; i < segs.size(); ++i) {
         const Segment& s = segs[i];
@@ -309,7 +348,9 @@ bool consolidate(model::Document& document, const Session& session,
     ConsolidateRequest r;
     if (!consolidate_check(now, rq, r, error)) return false;
     RenderedRange rendered;
-    if (!render_range(now, session_dir, r, hooks, rendered, error)) return false;
+    ConsolidateHooks as_played = hooks;
+    as_played.declick_frames = session.config().playback.declick_frames;
+    if (!render_range(now, session_dir, r, as_played, rendered, error)) return false;
     return consolidate_commit(document, session_dir, r, rendered, updates, error);
 }
 

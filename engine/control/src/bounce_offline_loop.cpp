@@ -61,6 +61,7 @@ bool render_offline(const model::Snapshot& snapshot, const std::string& session_
                                      cfg.playback.max_buses);
     cfg.playback.max_delay_frames = pdc.max_delay_frames;
     cfg.playback.max_delayed_edges = pdc.max_delayed_edges;
+    cfg.playback.declick_frames = hooks.declick_frames;
     Session session(cfg, render ? &render->runner() : nullptr);
     // The reader thread serves the blocks this thread plays.
     session.reader().start();

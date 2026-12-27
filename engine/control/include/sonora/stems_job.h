@@ -54,6 +54,8 @@ public:
     };
 
     bool exporting() const override { return active_; }
+    // BounceHooks::declick_frames of every pass. Only when not active().
+    void set_declick_frames(uint32_t frames) { declick_frames_ = frames; }
     // True from start() until collect(). The control thread's.
     bool active() const { return active_; }
     // Starts `opts` on a copy of `snapshot`; stems_check() has passed.
@@ -80,6 +82,7 @@ private:
     void run(const std::string& session_dir, Work work);
 
     StemRenderer render_;
+    uint32_t declick_frames_ = 0;
     std::thread worker_;
     std::atomic<bool> cancel_{false};
     std::atomic<bool> finished_{false};

@@ -106,6 +106,7 @@ void no_relayed_command_edits_the_document() {
 void devices_run_in_full() {
     std::string why;
     for (const char* id : {"engine.rate.switch", "audio.device.select", "audio.device.list",
+                           "audio.output.select",
                            "devices.set_master"}) {
         CHECK(check_agent_command(AgentProfile::Full, AgentMode::Auto, id, id, false, why));
         CHECK(!check_agent_command(AgentProfile::Full, AgentMode::Auto, id, id, true, why) &&

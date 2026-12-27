@@ -232,6 +232,22 @@ int test_device_setting_file() {
     CHECK(sonora::read_device_setting(paths, &from) == "UMC1820 Pro");
     CHECK(from == paths[0]);
 
+    // The output device, kept by the engine itself: written, replaced and,
+    // back on the default, gone. Its folder need not exist yet.
+    const std::string kept = dir + "/config/sonora/output-device";
+    std::string why;
+    CHECK(sonora::write_device_setting(kept, "WH-1000XM4", why));
+    CHECK(sonora::read_device_setting({kept}) == "WH-1000XM4");
+    CHECK(sonora::write_device_setting(kept, "Built-in Audio Pro", why));
+    CHECK(sonora::read_device_setting({kept}) == "Built-in Audio Pro");
+    CHECK(sonora::write_device_setting(kept, "", why));
+    CHECK(!fs::exists(kept) && sonora::read_device_setting({kept}).empty());
+    CHECK(sonora::write_device_setting(kept, "", why) && why.empty());
+    CHECK(sonora::write_device_setting("", "WH-1000XM4", why) && why.empty());
+    // A folder that cannot be made: refused in words.
+    CHECK(write_file(dir + "/file", "x"));
+    CHECK(!sonora::write_device_setting(dir + "/file/output-device", "X", why) && !why.empty());
+
     fs::remove_all(tmp, ec);
     return 0;
 }

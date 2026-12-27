@@ -16,6 +16,7 @@ add_library(sonora_api STATIC
   src/state_view.cpp
   src/automatch_wire.cpp
   src/audio_device.cpp
+  src/audio_output.cpp
   src/device_set_wire.cpp
   src/loop_preview.cpp
   src/missing_media_wire.cpp
@@ -98,6 +99,10 @@ add_test(NAME api_plugin_editor COMMAND test_api_plugin_editor)
 add_executable(test_api_audio_device tests/test_audio_device_wire.cpp)
 target_link_libraries(test_api_audio_device PRIVATE sonora_api)
 add_test(NAME api_audio_device COMMAND test_api_audio_device)
+# The output device apart from the input's (ADR-0248 amendment of 2026-12-27).
+add_executable(test_api_audio_output tests/test_audio_output_wire.cpp)
+target_link_libraries(test_api_audio_output PRIVATE sonora_api)
+add_test(NAME api_audio_output COMMAND test_api_audio_output)
 # LTC sync on the wire (ADR-0124 amendment of 2026-11-15, protocol 96): the
 # argument, the shared checks, the event and the fake engine's rules.
 add_executable(test_api_ltc_sync tests/test_ltc_sync_wire.cpp)

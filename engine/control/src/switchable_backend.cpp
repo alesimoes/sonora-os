@@ -213,6 +213,65 @@ bool SwitchableBackend::try_open(const std::string& device, std::string& why) {
     return false;
 }
 
+bool SwitchableBackend::let_go() {
+    if (!owned_ || !owned_->fatal()) return false;
+    reason_ = owned_->fatal_reason();
+    retire();
+    return true;
+}
+
+api::AudioOutputReport SwitchableBackend::output_report() const {
+    api::AudioOutputReport r;
+    r.chosen = config_.playback_device;
+    r.current = playback_device();
+    r.refused = output_refused_;
+    return r;
+}
+
+bool SwitchableBackend::choose_output(const std::string& device, std::string& why) {
+    why.clear();
+    if (!device.empty()) {
+        std::vector<backend::PortInfo> capture, playback;
+        ports(capture, playback);
+        std::vector<api::AudioDeviceInfo> devices = group_devices(capture, playback);
+        const api::AudioDeviceInfo* d = find_device(devices, device);
+        if (d == nullptr) {
+            why = quoted(device) + " is not connected; refresh the list";
+        } else if (d->playback_channels == 0) {
+            why = quoted(device) + " has no outputs to play through";
+        }
+    }
+    const bool live = owned_ && !owned_->fatal();
+    // -1: a backend that writes to the card it records from.
+    if (why.empty() && live && !device.empty() && owned_->connected_output_count() < 0) {
+        why = "this audio system plays through the device it records from";
+    }
+    if (why.empty()) {
+        const std::string before = config_.playback_device;
+        config_.playback_device = device;
+        // With no stream the choice waits for the next open.
+        if (live && owned_->connected_output_count() >= 0 &&
+            !owned_->choose_playback_device(device)) {
+            why = quoted(device) + " would not take the outputs";
+            config_.playback_device = before;
+            owned_->choose_playback_device(before);
+        }
+    }
+    output_refused_ = why;
+    return why.empty();
+}
+
+bool SwitchableBackend::return_to_output() {
+    const std::string& wanted = config_.playback_device;
+    if (wanted.empty() || !owned_ || owned_->fatal()) return false;
+    const std::string on = owned_->playback_device();
+    if (on.empty() || on == wanted) return false;
+    for (const backend::PortInfo& p : owned_->physical_playback_ports()) {
+        if (p.device == wanted) return owned_->choose_playback_device(wanted);
+    }
+    return false;
+}
+
 api::AudioDeviceReport SwitchableBackend::report() {
     api::AudioDeviceReport r;
     std::vector<backend::PortInfo> capture, playback;
@@ -227,7 +286,9 @@ api::AudioDeviceReport SwitchableBackend::report() {
         r.current = device;
         r.buffer_frames = b->buffer_frames();
         // ADR-0273: the chooser follows a device change.
-        r.output_names = output_names_of(playback, device, config_.outputs);
+        const std::string plays_on = b->playback_device();
+        r.output_names =
+            output_names_of(playback, plays_on.empty() ? device : plays_on, config_.outputs);
         return r;
     }
     r.state = api::AudioDeviceState::None;
@@ -257,6 +318,16 @@ int SwitchableBackend::connect_outputs_in_order() {
 int SwitchableBackend::connected_output_count() const {
     const backend::AudioBackend* b = current();
     return b != nullptr ? b->connected_output_count() : 0;
+}
+
+bool SwitchableBackend::choose_playback_device(const std::string& device) {
+    config_.playback_device = device;
+    return owned_ && owned_->choose_playback_device(device);
+}
+
+std::string SwitchableBackend::playback_device() const {
+    const backend::AudioBackend* b = current();
+    return b != nullptr ? b->playback_device() : std::string();
 }
 
 int SwitchableBackend::connected_input_count() const {

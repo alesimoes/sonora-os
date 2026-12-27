@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "plan_builder_regions.h"
 
+#include "edge_declick.h"
+
 namespace sonora::plan_regions {
 namespace {
 
@@ -45,10 +47,41 @@ void count_clip(SourceLookup& sources, model::Id source, model::Id track) {
     if (m.tracks.empty() || m.tracks.back() != track) m.tracks.push_back(track);
 }
 
+// `regions` are the ones `segs` play, one for one.
+void declick(const model::Snapshot& snapshot, const std::vector<const model::Region*>& regions,
+             int64_t frames, std::vector<PlanSegment>& segs) {
+    if (frames <= 0) return;
+    std::vector<DeclickClip> clips(segs.size());
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        DeclickClip& c = clips[i];
+        const PlanSegment& s = segs[i];
+        c.start = s.start;
+        c.end = s.end;
+        c.source_offset = s.source_offset;
+        c.fade_in_end = s.fade_in_end;
+        c.fade_out_start = s.fade_out_start;
+        c.fade_in_shape = s.fade_in_shape;
+        c.fade_out_shape = s.fade_out_shape;
+        set_declick_source(snapshot, *regions[i], c);
+    }
+    declick_edges(clips, frames);
+    for (std::size_t i = 0; i < segs.size(); ++i) {
+        const DeclickClip& c = clips[i];
+        PlanSegment& s = segs[i];
+        s.start = c.start;
+        s.end = c.end;
+        s.source_offset = c.source_offset;
+        s.fade_in_end = c.fade_in_end;
+        s.fade_out_start = c.fade_out_start;
+        s.fade_in_shape = c.fade_in_shape;
+        s.fade_out_shape = c.fade_out_shape;
+    }
+}
+
 }  // namespace
 
 bool flatten_track(const model::Snapshot& snapshot, const model::TrackEdit& t,
-                   const std::string& where, SourceLookup& sources,
+                   const std::string& where, SourceLookup& sources, int64_t declick_frames,
                    std::vector<PlanAutoPoint>& gain_points, std::vector<PlanSegment>& segs,
                    std::string& error) {
     const model::Playlist* pl = active_playlist(t);
@@ -130,10 +163,14 @@ bool flatten_track(const model::Snapshot& snapshot, const model::TrackEdit& t,
         right.fade_in_shape = curve(x.shape);
     }
     std::vector<PlanSegment> playing;
+    std::vector<const model::Region*> regions;
     for (std::size_t i = 0; i < segs.size(); ++i) {
-        if (kept[i]) playing.push_back(segs[i]);
+        if (!kept[i]) continue;
+        playing.push_back(segs[i]);
+        regions.push_back(&pl->regions[i]);
     }
     segs.swap(playing);
+    declick(snapshot, regions, declick_frames, segs);
     for (std::size_t i = 0; i < segs.size(); ++i) {
         // The audio thread indexes the chunk buffer from source_offset
         // unchecked; a crossfade has just moved it back by its length.

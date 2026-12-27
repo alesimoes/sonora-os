@@ -333,15 +333,7 @@ void EngineControlServer::tick() {
     // bound has passed: the play that waited goes now.
     if (!held_plays_.empty() && !plugins_loading()) release_plays(false);
 
-    // The backend stopped calling the session. Said once; the interface
-    // says why and leaves, and the wiring layer closes the take.
-    if (audio_ != nullptr && !fatal_said_ && audio_->fatal()) {
-        fatal_said_ = true;
-        api::EngineEvent e;
-        e.kind = api::EventKind::Fatal;
-        e.text = audio_->fatal_reason();
-        post_event(e);
-    }
+    follow_audio_loss();
 
     // Writing stops at a full disk or the 4 GB limit while the transport
     // still says REC, so the failure is shown the moment the disk thread
@@ -374,6 +366,7 @@ void EngineControlServer::tick() {
             next_housekeeping_ns_ = now + opts_.housekeeping_period_ns;
             if (opts_.housekeeping) opts_.housekeeping(*this);
             follow_audio_device();
+            follow_audio_output();
         }
     }
 }

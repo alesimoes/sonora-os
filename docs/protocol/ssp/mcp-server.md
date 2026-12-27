@@ -102,7 +102,7 @@ Checks, in order (`check_agent_command`):
 
 1. Careful: refused `kAgentPolicy`.
 2. `kAgentNeverCommands` in any profile: `app.quit`. The device and rate
-   commands (`engine.rate.switch`, `audio.device.*`, `devices.*`) left the
+   commands (`engine.rate.switch`, `audio.device.*`, `audio.output.select`, `devices.*`) left the
    list with ADR-0380: Full runs them, and step 4 refuses them while recording.
 3. The tool/command pair must be mapped: a generated tool is the catalogue id
    itself; any other pair must be a row of `kAgentCommandTools`
@@ -286,7 +286,7 @@ Refusals name the range or the field where they can (refuse, never clamp).
 Reason classes: `out_of_scope_midi`, `out_of_scope_owner` (video, surround,
 binaural, AAF export), `view_only` (`tool.*`, `zoom.*`, `edit.mode.*`, `focus.*`,
 `window.*`, track height and visibility, `marker.recall`, cursor moves),
-`system` (`app.quit`, `engine.rate.switch`, `audio.device.*`,
+`system` (`app.quit`, `engine.rate.switch`, `audio.device.*`, `audio.output.select`,
 `devices.set_master`, `plugin.editor.open/close`, `plugin.graph.*`),
 `engine_only` (`RecordTake`, `RecordLoopTake`, `AddSource`, `Compound`).
 
