@@ -39,6 +39,7 @@
 #include "sonora/native/mixbus.h"
 #include "sonora/native/opto.h"
 #include "sonora/native/passiveeq.h"
+#include "sonora/native/console_eq.h"
 #include "sonora/native/varimu.h"
 
 using namespace sonora;
@@ -120,6 +121,15 @@ void frequency_cases() {
                     {"bell2_type", 2}, {"bell2_gain", -5}, {"bell2_freq", 4000}, {"low_shelf_type", 0},
                     {"low_shelf_gain", 7}, {"low_shelf_freq", 100}, {"high_shelf_type", 3}, {"high_shelf_freq", 13000}},
                    48000.0);
+    frequency_case("console_eq", make_console_eq,
+                   {{"hpf_freq", 2}, {"hpf_q", 1.8f}, {"low_freq", 3}, {"low_gain", 9}, {"low_q", 1.6f},
+                    {"mid_freq", 4}, {"mid_gain", -8}, {"mid_q", 2}, {"high_gain", 6}, {"high_freq", 3},
+                    {"output", -1}},
+                   48000.0);
+    frequency_case("console_eq bells 44.1k", make_console_eq,
+                   {{"low_freq", 2}, {"low_bell", 1}, {"low_gain", -10}, {"high_bell", 1}, {"high_gain", 10},
+                    {"high_freq", 0}},
+                   44100.0);
     frequency_case("passiveeq", make_passiveeq,
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},
@@ -298,6 +308,7 @@ void nodes_name_real_parameters() {
         Make factory;
     };
     const Entry all[] = {{"eq", make_eq},           {"passiveeq", make_passiveeq}, {"compressor", make_compressor},
+                         {"console_eq", make_console_eq},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
                          {"limiter", make_limiter}};

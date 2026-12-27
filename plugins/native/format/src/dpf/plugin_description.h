@@ -25,6 +25,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.chorus", "Stereo chorus: a short modulated delay that thickens a signal with a gentle detune."},
     {"org.sonora.clip", "Peak clipper for the master, ahead of the limiter: shaves the loudest peaks with a soft knee and a ceiling, with a gain-reduction meter. Zero latency by default."},
     {"org.sonora.compressor", "Clean, transparent compressor with threshold, ratio, knee, attack, release and an optional side-chain."},
+    {"org.sonora.console_eq", "Console equaliser: a driven transformer input, a high pass, and low, mid and high bands with stepped frequencies and a Q on each."},
     {"org.sonora.deesser", "De-esser: tames harsh sibilance on vocals at any track level, by cutting the band, everything above it, or the whole signal."},
     {"org.sonora.dehum", "Mains hum remover: finds the 50 or 60 Hz hum and every harmonic up to 8 kHz in the signal and subtracts it, leaving the notes alone. Zero latency."},
     {"org.sonora.delay", "Stereo delay with feedback, tone shaping on the repeats and tempo-synced times."},
