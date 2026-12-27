@@ -199,7 +199,7 @@ void switches(Suite& s) {
                           {"highmid_freq", 6.0f}, {"high_freq", 0.0f}, {"high_shape", 1.0f}};
     const Config boosted = {{"low_gain", 12.0f}, {"highmid_gain", 12.0f}, {"high_gain", 12.0f}};
     for (const Turn& t : turns) {
-        auto p = prepared(s, kFs, 1, boosted);
+        auto p = prepared(s, kFs, 2, boosted);  // zipper_tone is stereo
         const std::uint32_t index = measure::param_index(*p, t.id);
         const Chans y = measure::render(*p, measure::zipper_tone(kFs, 1.0, -18.0), {{24000, index, t.to}});
         s.check_le(std::string("switch ") + t.id + " turned over a 100 Hz tone: residue above 5 kHz",
