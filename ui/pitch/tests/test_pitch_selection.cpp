@@ -77,8 +77,10 @@ int test_added_vibrato_on_several() {
     std::string why;
     CHECK(m.select(0) && m.toggle_added_vibrato(why) && m.set_value(NoteField::Depth, 60, why));
     CHECK(m.select_all(why) && m.with_added_vibrato() == 1);
-    // Depth would silently skip the others: refused, nothing moved.
-    CHECK(!m.set_value(NoteField::Depth, 90, why) && m.note(0).tune.vibrato_depth_cents == 60);
+    // Depth reaches the others too: it gives them a vibrato.
+    CHECK(m.set_value(NoteField::Depth, 90, why) && m.with_added_vibrato() == 3);
+    for (std::size_t i = 0; i < m.size(); ++i) CHECK(m.note(i).tune.vibrato_depth_cents == 90);
+    CHECK(m.undo_edit(why) && m.with_added_vibrato() == 1);
     // On for the rest; the one that had it keeps its own settings.
     CHECK(m.toggle_added_vibrato(why) && m.with_added_vibrato() == 3);
     CHECK(m.note(0).tune.vibrato_depth_cents == 60 && m.note(1).tune.vibrato_depth_cents == 30);

@@ -84,7 +84,12 @@ int test_dials() {
     PitchEditorModel m;
     CHECK(open_three(m));
     std::string why;
-    CHECK(!m.set_value(NoteField::Centre, 50, why) && why == "pitch: select a note first");
+    // With nothing selected a dial is every note's.
+    CHECK(m.shown_note() == 0 && m.targets().size() == 3);
+    CHECK(m.set_value(NoteField::Centre, 50, why) && m.undo_edit(why) && !m.edited());
+    CHECK(m.set_value(NoteField::Drift, 60, why));
+    for (std::size_t i = 0; i < m.size(); ++i) CHECK(m.note(i).tune.drift_pct == 60);
+    CHECK(m.undo_edit(why) && m.selected() == -1);
     CHECK(m.select(0));
     // Centre on a note nobody placed aims at the key in force.
     CHECK(m.set_value(NoteField::Centre, 100, why) && m.note(0).tune.target_cents == -1200);
@@ -105,8 +110,10 @@ int test_added_vibrato() {
     CHECK(open_three(m));
     std::string why;
     CHECK(m.select(2));
-    CHECK(!m.set_value(NoteField::Depth, 40, why) && why.find("Add vibrato") != std::string::npos);
-    CHECK(!m.edited());
+    // Its dials work from the start: the first turn adds the vibrato.
+    CHECK(m.set_value(NoteField::Depth, 40, why) && m.note(2).tune.vibrato_depth_cents == 40 &&
+          m.note(2).tune.vibrato_rate_hz == 5.5);
+    CHECK(m.undo_edit(why) && !m.edited());
     CHECK(m.toggle_added_vibrato(why));
     const api::TuneNote& t = m.note(2).tune;
     CHECK(t.vibrato_rate_hz == 5.5 && t.vibrato_depth_cents == 30);
@@ -117,6 +124,55 @@ int test_added_vibrato() {
     CHECK(t.vibrato_depth_cents == 80 && t.vibrato_delay_ms == 100 && t.vibrato_attack_ms == 5000);
     CHECK(api::validate_tune_spec(m.spec(), why));
     CHECK(m.toggle_added_vibrato(why) && !m.edited());
+    return 0;
+}
+
+// Rate and depth of the vibrato that was sung: ours takes over where it was.
+int test_shaping_the_sung_vibrato() {
+    pitch::VoiceAnalysis a = analysis({{24000, 72000, -900.0}}, 96000);
+    a.notes[0].vibrato_rate_hz = 6.2;
+    a.notes[0].vibrato_depth_cents = 45.0;
+    PitchEditorModel m;
+    std::string why;
+    m.set_target_fn(flat_target);
+    CHECK(m.open(region(), a, {}, why) && m.note(0).sung_rate_hz == 6.2);
+    CHECK(m.set_value(NoteField::Rate, 5.0, why));
+    const api::TuneNote& t = m.note(0).tune;
+    CHECK(t.vibrato_rate_hz == 5.0 && t.vibrato_depth_cents == 45 && t.vibrato_pct == 0);
+    CHECK(m.toggle_added_vibrato(why) && t.vibrato_pct == 100 && !m.edited());
+    return 0;
+}
+
+int test_the_found_key_comes_back() {
+    PitchEditorModel m;
+    std::string why;
+    CHECK(!m.use_found_key(why));
+    CHECK(open_three(m) && m.set_key(5, why));
+    m.set_scale(pitch::Scale::MinorPentatonic);
+    CHECK(m.use_found_key(why) && m.key() == 0 && m.scale() == pitch::Scale::Major);
+    CHECK(m.key_note().find("Heard in the take") == 0);
+    return 0;
+}
+
+int test_correct_only_the_selection() {
+    PitchEditorModel m;
+    std::string why;
+    CHECK(open_three(m) && m.select(1) && m.correct_all(why));
+    CHECK(m.spec().notes.size() == 1 && m.status().find("The selected notes") == 0);
+    return 0;
+}
+
+int test_joining_several() {
+    PitchEditorModel m;
+    std::string why;
+    CHECK(open_three(m) && !m.join_next(why));  // nothing selected: says what to do
+    CHECK(m.select(0) && m.extend_selection(1) && m.join_next(why));
+    CHECK(m.size() == 2 && m.note(0).tune.start == 24000 && m.note(0).tune.end == 72000);
+    CHECK(m.undo_edit(why) && m.size() == 3);
+    // Without a selection Split cuts the note under the place clicked.
+    CHECK(m.select(-1) && m.split(60000, why));
+    CHECK(m.size() == 4 && m.note(1).tune.end == 60000 && m.selected() == 1);
+    CHECK(m.select(-1) && !m.split(10, why) && why.find("click a note") != std::string::npos);
     return 0;
 }
 
@@ -190,6 +246,10 @@ int main() {
     failed += test_drag();
     failed += test_dials();
     failed += test_added_vibrato();
+    failed += test_shaping_the_sung_vibrato();
+    failed += test_the_found_key_comes_back();
+    failed += test_correct_only_the_selection();
+    failed += test_joining_several();
     failed += test_split_and_join();
     failed += test_reopened_edit_list();
     failed += test_refusals_and_reset();

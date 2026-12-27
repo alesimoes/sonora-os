@@ -393,7 +393,7 @@ void same_commands_as_the_fake() {
                                           api::kCapabilityBounceDropouts,
                                           api::kCapabilityStereoCombine,
                                           api::kCapabilityConsolidateBatch,
-                                          api::kCapabilityPitchTune};
+                                          api::kCapabilityPitchTune, api::kCapabilityPitchTime};
     if (kElasticBuilt) real_caps.push_back(api::kCapabilityElastic);
     real_caps.push_back(api::kCapabilityMixAssist);
     CHECK(real.hello().capabilities == real_caps);
@@ -415,6 +415,7 @@ void same_commands_as_the_fake() {
     fake_caps.push_back(api::kCapabilityConsolidateBatch);
     // ADR-0360: the fake opts in to the tune verb as the engine does.
     fake_caps.push_back(api::kCapabilityPitchTune);
+    fake_caps.push_back(api::kCapabilityPitchTime);
     if (kElasticBuilt) fake_caps.push_back(api::kCapabilityElastic);
     fake_caps.push_back(api::kCapabilityMixAssist);
     CHECK(real.hello().capabilities == fake_caps);

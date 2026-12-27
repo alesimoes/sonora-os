@@ -379,6 +379,62 @@ int test_synthetic_phrase() {
     return 0;
 }
 
+// A note moved 80 ms late is heard there, in tune, in the file the region
+// plays; what follows it stays put and the take is not touched (ADR-0398).
+// The unedited list then brings the take's own samples back.
+int test_a_note_moved_in_time() {
+    const auto level = [](double t) {
+        return voicesynth::note_level(0.4, 0.9, 0.03)(t) + voicesynth::note_level(1.3, 1.8, 0.03)(t) +
+               voicesynth::note_level(2.2, 2.6, 0.03)(t);
+    };
+    const std::vector<float> phrase =
+        voicesynth::sing(3.0, kRate, [](double) { return 220.0; }, level, voicesynth::vowel_a()).samples;
+    Rig r;
+    CHECK(make_rig(r, "test_tune_e2e_time", phrase));
+    const std::string before = slurp(r.take);
+    pitch::VoiceAnalysis a;
+    CHECK(analyse(phrase, a) && a.notes.size() == 3);
+    api::TuneSpec spec;
+    for (const pitch::VoiceNote& n : a.notes) {
+        api::TuneNote t;
+        t.start = n.start, t.end = n.end;
+        t.correction_pct = 0, t.drift_pct = 100;
+        spec.notes.push_back(t);
+    }
+    spec.notes[1].move_start = spec.notes[1].move_end = 3840;
+    std::string err;
+    CHECK(tune(r, spec, err));
+    std::vector<float> out;
+    CHECK(region_audio(r, out) && out.size() == phrase.size());
+    const auto heard_from = [](const std::vector<float>& x, double from) {
+        std::size_t i = std::size_t(from * kRate);
+        while (i < x.size() && std::fabs(x[i]) < 0.05f) ++i;
+        return double(i) / kRate;
+    };
+    CHECK(std::fabs(heard_from(out, 1.1) - heard_from(phrase, 1.1) - 0.080) < 0.006);
+    // Within a 24-bit step: the session's file format may round.
+    const auto same_from = [&](double from) {
+        for (std::size_t i = std::size_t(from * kRate); i < out.size(); ++i) {
+            if (std::fabs(out[i] - phrase[i]) > 2.5e-7f) return false;
+        }
+        return true;
+    };
+    CHECK(same_from(2.15) && !same_from(1.0));
+    CHECK(slurp(r.take) == before);
+
+    // A note moved off the region is refused and nothing changes.
+    const std::string playing = source_of(r)->path;
+    api::TuneSpec off = spec;
+    off.notes[2].move_start = off.notes[2].move_end = 48000;
+    CHECK(!tune(r, off, err) && err.find("past the region") != std::string::npos);
+    CHECK(source_of(r)->path == playing);
+
+    spec.notes.resize(1);  // as sung: nothing moved, nothing tuned
+    CHECK(tune(r, spec, err) && region_audio(r, out) && same_from(0.0));
+    fs::remove_all(r.cfg.dir);
+    return 0;
+}
+
 // Not CI: the same path on a real take, printed.
 int try_real_take(const char* path) {
     std::vector<float> mono;
@@ -408,6 +464,7 @@ int try_real_take(const char* path) {
 int main() {
     if (const char* real = std::getenv("SONORA_TUNE_E2E_WAV")) return try_real_take(real);
     if (test_synthetic_phrase() != 0) return 1;
+    if (test_a_note_moved_in_time() != 0) return 1;
     std::printf("ok\n");
     return 0;
 }

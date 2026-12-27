@@ -139,6 +139,10 @@ bool PitchPanelController::open(QQuickItem* parent) {
     refusal_.clear();
     tuned_ = false;
     split_frame_ = 0;
+    ++listen_ticket_;
+    mono_.reset();
+    aligns_.clear();
+    beats_.clear();
     dropPress();
     model_.set_capability(capability_());
     PitchCapture cap;
@@ -171,7 +175,7 @@ void PitchPanelController::analyse(PitchCapture capture) {
         [this, job, generation] { analysed(*job, generation); });
 }
 
-void PitchPanelController::analysed(const Job& job, uint64_t generation) {
+void PitchPanelController::analysed(Job& job, uint64_t generation) {
     if (generation != generation_) return;
     if (!job.ok) {
         model_.fail(job.why.empty() ? "pitch: the take could not be analysed" : job.why);
@@ -179,6 +183,8 @@ void PitchPanelController::analysed(const Job& job, uint64_t generation) {
         std::string why;  // a refusal is held by the model
         if (model_.open(job.capture.region, job.analysis, job.capture.saved, why)) {
             time_.reset(model_.analysis().contour.length, model_.analysis().contour.rate);
+            mono_ = std::make_shared<const std::vector<float>>(std::move(job.capture.mono));
+            readAlignChoices();
         }
     }
     refresh();
@@ -193,6 +199,7 @@ void PitchPanelController::refresh() {
     if (panel_ == nullptr) return;
     // The rows stay put under a drag, so the note moves and not the roll.
     show_pitch_model(panel_, model_, model_.dragging() ? drag_view_ : viewport());
+    showTiming();
     const uint64_t region = model_.region().id;
     panel_->setProperty("tunedBefore", host_.tuned && region != 0 ? host_.tuned(region) : tuned_);
     panel_->setProperty("undoText", host_.undo_text
@@ -210,7 +217,11 @@ void PitchPanelController::applyReply(uint64_t seq, bool ok, const std::string& 
 
 void PitchPanelController::sessionOpened() {
     ++generation_;
+    ++listen_ticket_;
     verdict_ = Verdict();
+    mono_.reset();
+    aligns_.clear();
+    beats_.clear();
     model_.reset_session();
     refusal_.clear();
     tuned_ = false;

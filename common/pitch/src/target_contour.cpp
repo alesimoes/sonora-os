@@ -79,10 +79,14 @@ Span make_span(const VoiceAnalysis& a, const std::vector<uint8_t>& glide, const 
 
 double added_vibrato(const api::TuneNote& e, double sample, uint32_t rate) {
     if (e.vibrato_depth_cents == 0) return 0.0;
-    const double t = (sample - double(e.start)) / rate - e.vibrato_delay_ms / 1000.0;
+    // The contour is in the time the note was sung in; a note stretched
+    // afterwards (ADR-0398) is still to be heard at the rate asked for.
+    const double stretch = double(api::tune_heard_end(e) - api::tune_heard_start(e)) /
+                           double(e.end - e.start);
+    const double t = stretch * (sample - double(e.start)) / rate - e.vibrato_delay_ms / 1000.0;
     if (t <= 0.0) return 0.0;
     const double attack = std::max(kMinVibratoAttackS, e.vibrato_attack_ms / 1000.0);
-    const double left = (double(e.end) - sample) / rate;
+    const double left = stretch * (double(e.end) - sample) / rate;
     return e.vibrato_depth_cents * raised_cosine(t / attack) * raised_cosine(left / kVibratoReleaseS) *
            std::sin(2.0 * kPi * e.vibrato_rate_hz * t);
 }

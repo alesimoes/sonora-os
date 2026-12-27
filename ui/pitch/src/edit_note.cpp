@@ -13,12 +13,15 @@ namespace {
 // A leftover of an analysed note shorter than this beside a saved edit is the
 // edit's edge, not a note of its own.
 constexpr double kMinLeftoverSeconds = 0.04;
+// Below this a wavering is not a vibrato anyone would shape.
+constexpr double kLeastVibratoCents = 8.0;
 
 EditNote untouched_note(const pitch::VoiceAnalysis& a, std::size_t start, std::size_t end,
                         double fallback, int key, pitch::Scale scale) {
     EditNote n;
     n.tune = untouched_tune(start, end);
     n.sung_cents = sung_median(a, start, end, fallback);
+    find_sung_vibrato(a, n);
     n.tune.target_cents = std::clamp(int(std::lround(nearest_degree(n.sung_cents, key, scale))),
                                      int(api::kTuneTargetMin), int(api::kTuneTargetMax));
     return n;
@@ -38,7 +41,21 @@ api::TuneNote untouched_tune(std::size_t start, std::size_t end) {
 bool changes_sound(const api::TuneNote& n) {
     return n.correction_pct != 0 || n.drift_pct != 100 || n.vibrato_pct != 100 ||
            n.transition_ms != 0 || n.formant_cents != 0 || std::fabs(n.gain_db) >= 0.005 ||
-           n.vibrato_depth_cents != 0;
+           n.vibrato_depth_cents != 0 || api::tune_moved(n);
+}
+
+void find_sung_vibrato(const pitch::VoiceAnalysis& a, EditNote& n) {
+    n.sung_rate_hz = n.sung_depth_cents = 0.0;
+    std::size_t most = 0;
+    for (const pitch::VoiceNote& v : a.notes) {
+        const std::size_t from = std::max(v.start, std::size_t(n.tune.start));
+        const std::size_t to = std::min(v.end, std::size_t(n.tune.end));
+        if (to <= from || to - from <= most) continue;
+        most = to - from;
+        const bool sung = v.vibrato_rate_hz > 0.0 && v.vibrato_depth_cents >= kLeastVibratoCents;
+        n.sung_rate_hz = sung ? v.vibrato_rate_hz : 0.0;
+        n.sung_depth_cents = sung ? v.vibrato_depth_cents : 0.0;
+    }
 }
 
 double sounding_cents(const EditNote& n) {
@@ -60,7 +77,9 @@ bool same_note(const EditNote& a, const EditNote& b) {
            x.transition_ms == y.transition_ms && x.formant_cents == y.formant_cents &&
            x.gain_db == y.gain_db && x.vibrato_rate_hz == y.vibrato_rate_hz &&
            x.vibrato_depth_cents == y.vibrato_depth_cents &&
-           x.vibrato_delay_ms == y.vibrato_delay_ms && x.vibrato_attack_ms == y.vibrato_attack_ms;
+           x.vibrato_delay_ms == y.vibrato_delay_ms && x.vibrato_attack_ms == y.vibrato_attack_ms &&
+           x.move_start == y.move_start && x.move_end == y.move_end &&
+           a.full_start == b.full_start && a.full_end == b.full_end && a.timing_pct == b.timing_pct;
 }
 
 double nearest_degree(double cents, int key, pitch::Scale scale) {
@@ -96,6 +115,9 @@ std::vector<EditNote> edit_notes(const pitch::VoiceAnalysis& a,
         n.tune = s;
         n.sung_cents = sung_median(a, s.start, s.end, double(s.target_cents));
         n.placed = true;
+        find_sung_vibrato(a, n);
+        n.full_start = s.move_start;
+        n.full_end = s.move_end;
         out.push_back(n);
     }
     const auto shortest = std::size_t(kMinLeftoverSeconds * double(a.contour.rate));

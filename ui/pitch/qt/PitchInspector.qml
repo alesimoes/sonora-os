@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The selected notes: readout, pitch buttons, dials, added vibrato, split and
-// join. A dial whose notes differ reads "mixed" and changes them only when
-// touched.
+// join; with none selected, every note. A dial whose notes differ reads
+// "mixed" and changes them only when touched.
 // A fragment of PitchPanel.qml, spliced in at build time by qt/CMakeLists.txt
 // where PitchPanel.qml says //#include "PitchInspector.qml"; it uses the ids
 // pitchPanel, face and body from there, so it is not a standalone component.
@@ -19,6 +19,10 @@
         readonly property bool live: pitchPanel.canEdit && !none
         readonly property bool added: !none && ins.added === true
         readonly property bool several: !none && ins.count > 1
+        // Some of the notes have a vibrato of ours; the dials show it.
+        readonly property bool shaped: !none && ins.vibratoCount > 0
+        readonly property bool sung: !none && ins.sungRate > 0
+        function sungText(text) { return sung ? text : "none" }
         function shown(field, text) {
             if (none) return ""
             return ins.mixed && ins.mixed[field] === true ? "mixed" : text()
@@ -49,7 +53,8 @@
                 }
                 Text {
                     anchors { left: parent.left; leftMargin: Theme.space3; bottom: parent.bottom; bottomMargin: Theme.space1 }
-                    text: inspectorFace.none ? "Click a note to edit it, or press All"
+                    text: inspectorFace.none ? "No notes yet"
+                          : inspectorFace.ins.all ? "click a note to edit it alone"
                           : inspectorFace.several ? "pitch moves keep the intervals" : "sung " + inspectorFace.ins.found
                     color: "#5d8f7a"
                     font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
@@ -61,14 +66,14 @@
                 SButton { objectName: "pitchSelectAll"; text: "All"; tip: "Select every note (Select All key)"; implicitWidth: 44; available: pitchPanel.canEdit; onClicked: pitchPanel.selectAllClicked() }
                 SButton { objectName: "pitchDown"; text: "-1"; tip: "One semitone down"; implicitWidth: 44; available: inspectorFace.live; onClicked: pitchPanel.nudged(-1) }
                 SButton { objectName: "pitchUp"; text: "+1"; tip: "One semitone up"; implicitWidth: 44; available: inspectorFace.live; onClicked: pitchPanel.nudged(1) }
-                SButton { objectName: "pitchSplit"; text: "Split"; tip: "Cut the note where you clicked it"; implicitWidth: 60; available: inspectorFace.live && !inspectorFace.several; onClicked: pitchPanel.splitClicked() }
-                SButton { objectName: "pitchJoin"; text: "Join next"; implicitWidth: 80; available: inspectorFace.live && !inspectorFace.several; onClicked: pitchPanel.joinClicked() }
+                SButton { objectName: "pitchSplit"; text: "Split"; tip: "Cut the note where you clicked it"; implicitWidth: 60; available: inspectorFace.live; onClicked: pitchPanel.splitClicked() }
+                SButton { objectName: "pitchJoin"; text: inspectorFace.several && !inspectorFace.ins.all ? "Join" : "Join next"; tip: "Make one note of the selected ones, or of this one and the next"; implicitWidth: 80; available: inspectorFace.live; onClicked: pitchPanel.joinClicked() }
             }
 
             Grid {
                 anchors.horizontalCenter: parent.horizontalCenter
-                columns: 3
-                columnSpacing: Theme.space4
+                columns: 4
+                columnSpacing: 5
                 rowSpacing: Theme.space1
                 PitchDial {
                     objectName: "pitchCentre"
@@ -135,13 +140,25 @@
                     onBegan: pitchPanel.gestureBegan()
                     onEnded: pitchPanel.gestureEnded()
                 }
+                PitchDial {
+                    objectName: "pitchTiming"
+                    label: "TIMING"
+                    visible: pitchPanel.canTime
+                    live: inspectorFace.live
+                    value: inspectorFace.none ? "" : !inspectorFace.ins.moved ? "as sung"
+                           : inspectorFace.shown("timing", () => Math.round(inspectorFace.ins.timing) + "%")
+                    position: inspectorFace.none || !inspectorFace.ins.moved ? 0 : inspectorFace.ins.timing / 100
+                    onTurned: (p) => pitchPanel.valueMoved("timing", Math.round(p * 100))
+                    onBegan: pitchPanel.gestureBegan()
+                    onEnded: pitchPanel.gestureEnded()
+                }
             }
 
-            // SUNG VIB above scales what the singer did; these add another.
+            // SUNG VIB above scales what the singer did; these replace it.
             Text {
                 width: parent.width
                 horizontalAlignment: Text.AlignHCenter
-                text: "SUNG VIB scales the sung vibrato. Below adds a new one."
+                text: "Turn a dial below to reshape the vibrato from the sung one."
                 color: Theme.textTertiary
                 font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
             }
@@ -149,10 +166,10 @@
             SButton {
                 objectName: "pitchAddVibrato"
                 width: parent.width
-                text: inspectorFace.added ? "Added vibrato: on"
+                text: inspectorFace.added ? "New vibrato: on"
                     : inspectorFace.several && inspectorFace.ins.vibratoCount > 0
-                      ? "Add vibrato to all (" + inspectorFace.ins.vibratoCount + " of " + inspectorFace.ins.count + " have it)"
-                      : "Add vibrato"
+                      ? "New vibrato on all (" + inspectorFace.ins.vibratoCount + " of " + inspectorFace.ins.count + " have it)"
+                      : "New vibrato"
                 active: inspectorFace.added
                 available: inspectorFace.live
                 onClicked: pitchPanel.addVibratoClicked()
@@ -164,9 +181,9 @@
                 PitchDial {
                     objectName: "pitchRate"
                     label: "RATE"
-                    live: inspectorFace.live && inspectorFace.added
-                    value: inspectorFace.added ? inspectorFace.shown("rate", () => Number(inspectorFace.ins.rate).toFixed(1) + " Hz") : ""
-                    position: inspectorFace.added ? inspectorFace.ins.rate / 12 : 5.5 / 12
+                    live: inspectorFace.live
+                    value: inspectorFace.shaped ? inspectorFace.shown("rate", () => Number(inspectorFace.ins.rate).toFixed(1) + " Hz") : inspectorFace.none ? "" : inspectorFace.sungText(Number(inspectorFace.ins.sungRate).toFixed(1) + " Hz")
+                    position: inspectorFace.shaped ? inspectorFace.ins.rate / 12 : inspectorFace.sung ? inspectorFace.ins.sungRate / 12 : 5.5 / 12
                     origin: 5.5 / 12
                     onTurned: (p) => pitchPanel.valueMoved("rate", p * 12)
                     onBegan: pitchPanel.gestureBegan()
@@ -175,9 +192,9 @@
                 PitchDial {
                     objectName: "pitchDepth"
                     label: "DEPTH"
-                    live: inspectorFace.live && inspectorFace.added
-                    value: inspectorFace.added ? inspectorFace.shown("depth", () => Math.round(inspectorFace.ins.depth) + " ct") : ""
-                    position: inspectorFace.added ? inspectorFace.ins.depth / 200 : 0.15
+                    live: inspectorFace.live
+                    value: inspectorFace.shaped ? inspectorFace.shown("depth", () => Math.round(inspectorFace.ins.depth) + " ct") : inspectorFace.none ? "" : inspectorFace.sungText(Math.round(inspectorFace.ins.sungDepth) + " ct")
+                    position: inspectorFace.shaped ? inspectorFace.ins.depth / 200 : inspectorFace.sung ? Math.min(1, inspectorFace.ins.sungDepth / 200) : 0.15
                     origin: 0.15
                     onTurned: (p) => pitchPanel.valueMoved("depth", p * 200)
                     onBegan: pitchPanel.gestureBegan()
@@ -186,9 +203,9 @@
                 PitchDial {
                     objectName: "pitchDelay"
                     label: "DELAY"
-                    live: inspectorFace.live && inspectorFace.added
-                    value: inspectorFace.added ? inspectorFace.shown("delay", () => Math.round(inspectorFace.ins.delay) + " ms") : ""
-                    position: inspectorFace.added ? Math.min(1, inspectorFace.ins.delay / 2000) : 0.125
+                    live: inspectorFace.live
+                    value: inspectorFace.shaped ? inspectorFace.shown("delay", () => Math.round(inspectorFace.ins.delay) + " ms") : "--"
+                    position: inspectorFace.shaped ? Math.min(1, inspectorFace.ins.delay / 2000) : 0.125
                     origin: 0.125
                     onTurned: (p) => pitchPanel.valueMoved("delay", p * 2000)
                     onBegan: pitchPanel.gestureBegan()
@@ -197,9 +214,9 @@
                 PitchDial {
                     objectName: "pitchAttack"
                     label: "ATTACK"
-                    live: inspectorFace.live && inspectorFace.added
-                    value: inspectorFace.added ? inspectorFace.shown("attack", () => Math.round(inspectorFace.ins.attack) + " ms") : ""
-                    position: inspectorFace.added ? Math.min(1, inspectorFace.ins.attack / 2000) : 0.15
+                    live: inspectorFace.live
+                    value: inspectorFace.shaped ? inspectorFace.shown("attack", () => Math.round(inspectorFace.ins.attack) + " ms") : "--"
+                    position: inspectorFace.shaped ? Math.min(1, inspectorFace.ins.attack / 2000) : 0.15
                     origin: 0.15
                     onTurned: (p) => pitchPanel.valueMoved("attack", p * 2000)
                     onBegan: pitchPanel.gestureBegan()

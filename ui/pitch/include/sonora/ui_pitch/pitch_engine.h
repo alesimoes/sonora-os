@@ -21,6 +21,7 @@ inline constexpr const char* kSampleEditCommand = "sample.edit";
 struct PitchCapability {
     bool available = false;
     std::string reason;  // why not, for the operator; empty when available
+    bool timing = true;  // notes can be moved in time as well
 };
 
 PitchCapability pitch_capability(const std::vector<std::string>& implemented_commands,

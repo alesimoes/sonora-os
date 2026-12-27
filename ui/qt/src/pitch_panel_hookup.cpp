@@ -1,8 +1,12 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "pitch_panel_hookup.h"
 
+#include <QCoreApplication>
 #include <QPointer>
 #include <QThread>
+#include <algorithm>
+#include <filesystem>
+#include <system_error>
 #include <unordered_map>
 
 #include "edit_controller.h"
@@ -12,7 +16,9 @@
 #include "pitch_tuned_tracks.h"
 #include "session_model.h"
 #include "shell_model.h"
+#include "sonora/api/loop_preview.h"
 #include "sonora/ui_pitch/take_source.h"
+#include "sonora/wav_writer.h"
 
 namespace sonora::ui {
 namespace {
@@ -159,13 +165,121 @@ void run_in_a_thread(PitchPanelController* owner, std::function<void()> work,
     thread->start();
 }
 
-PitchHost window_host(SessionModel& session, ShellModel& shell) {
+// Plays a rendered phrase through the engine's preview voice (ADR-0260), which
+// is alone on the output and leaves the session as it is.
+class PhrasePlayer {
+public:
+    PhrasePlayer(ShellModel& shell, std::function<void(const std::string&)> refused)
+        : shell_(shell), refused_(std::move(refused)) {}
+    ~PhrasePlayer() {
+        std::error_code ec;
+        for (int i = 0; i < kFiles; ++i) std::filesystem::remove(file(i), ec);
+    }
+
+    bool offered() const {
+        const auto& caps = shell_.engineAdapter().info().capabilities;
+        return std::find(caps.begin(), caps.end(), api::kCapabilityLoopPreview) != caps.end();
+    }
+
+    bool play(const std::vector<float>& mono, uint32_t rate, std::string& why) {
+        if (!offered()) {
+            why = "This engine cannot play a phrase on its own; Apply and press Play to hear it";
+            return false;
+        }
+        // The engine may still be reading the last one.
+        next_ = (next_ + 1) % kFiles;
+        api::LoopPreviewRequest q;
+        q.path = file(next_).u8string();
+        WavWriter w;
+        if (!w.open(q.path, rate, 1, WavWriter::Format::Float32, 0) ||
+            !w.write(mono.data(), mono.size()) || !w.close()) {
+            why = "The phrase could not be written to " + q.path;
+            return false;
+        }
+        follow_replies();
+        CommandContext ctx;
+        ctx.argument = api::encode_loop_preview_argument(q);
+        seq_ = shell_.engineAdapter().send(api::kCommandStartLoopPreview, ctx);
+        playing_ = true;
+        return true;
+    }
+
+    void stop() {
+        if (!playing_) return;
+        playing_ = false;
+        shell_.engineAdapter().send(api::kCommandStopLoopPreview, CommandContext());
+    }
+
+private:
+    static constexpr int kFiles = 4;
+
+    static std::filesystem::path file(int i) {
+        const QString runtime = qEnvironmentVariable("XDG_RUNTIME_DIR");
+        std::error_code ec;
+        const std::filesystem::path dir =
+            runtime.isEmpty() ? std::filesystem::temp_directory_path(ec)
+                              : std::filesystem::u8path(runtime.toStdString());
+        return dir / ("sonora-phrase-" + std::to_string(QCoreApplication::applicationPid()) + "-" +
+                      std::to_string(i) + ".wav");
+    }
+
+    // The loop browser listens to the same command, and is attached after this
+    // editor: joined at the first phrase, passing its replies on.
+    void follow_replies() {
+        if (following_) return;
+        following_ = true;
+        shell_.setReplyHook(
+            api::kCommandStartLoopPreview,
+            [previous = shell_.replyHook(api::kCommandStartLoopPreview),
+             alive = std::weak_ptr<int>(alive_), this](const CommandOutcome& r) {
+                if (previous) previous(r);
+                if (alive.expired() || r.seq != seq_ || r.result == DispatchResult::Ok) return;
+                playing_ = false;
+                refused_(r.message.empty() ? "The engine would not play the phrase" : r.message);
+            });
+    }
+
+    ShellModel& shell_;
+    std::function<void(const std::string&)> refused_;
+    std::shared_ptr<int> alive_ = std::make_shared<int>(0);
+    int next_ = 0;
+    uint64_t seq_ = 0;
+    bool playing_ = false;
+    bool following_ = false;
+};
+
+AlignSpan span_of(const ui_pitch::PitchRegion& r) {
+    AlignSpan s;
+    s.region = static_cast<model::Id>(r.id);
+    s.position = static_cast<model::Frames>(r.position);
+    s.length = static_cast<model::Frames>(r.length);
+    return s;
+}
+
+PitchHost window_host(SessionModel& session, ShellModel& shell, PitchPanelController* panel) {
     PitchHost host;
+    auto phrases = std::make_shared<PhrasePlayer>(
+        shell, [panel](const std::string& why) { panel->listenRefused(why); });
+    host.listen = [phrases](const std::vector<float>& mono, uint32_t rate, std::string& why) {
+        return phrases->play(mono, rate, why);
+    };
+    host.hush = [phrases] { phrases->stop(); };
+    host.align = [&session](const ui_pitch::PitchRegion& r) {
+        return align_choices(session.controller().snapshot(), session.engineFolder().toStdString(),
+                             span_of(r));
+    };
+    host.beats = [&session](const ui_pitch::PitchRegion& r) {
+        return grid_places(session.controller().snapshot().settings, span_of(r),
+                           model::kTicksPerQuarter);
+    };
     host.play = [&shell](uint64_t frame) {
         shell.invokeWith(QStringLiteral("transport.locate"), -1, QString::number(frame));
         shell.invoke(QStringLiteral("transport.play"), -1);
     };
-    host.stop = [&shell] { shell.invoke(QStringLiteral("transport.stop"), -1); };
+    host.stop = [&shell, phrases] {
+        phrases->stop();
+        shell.invoke(QStringLiteral("transport.stop"), -1);
+    };
     host.undo = [&shell] { shell.invoke(QStringLiteral("edit.undo"), -1); };
     host.undo_text = [&session] { return session.undoText().toStdString(); };
     host.can_undo = [&session] { return session.canUndo(); };
@@ -245,7 +359,7 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
                                   [&session] { return session.engineFolder().toStdString(); },
                                   aim);
     panel->setSink(std::make_unique<EngineSink>(shell.engineAdapter()));
-    panel->setHost(window_host(session, shell));
+    panel->setHost(window_host(session, shell, panel.get()));
     panel->setRunner([owner = panel.get()](std::function<void()> work,
                                            std::function<void()> done) {
         run_in_a_thread(owner, std::move(work), std::move(done));
@@ -261,6 +375,10 @@ std::unique_ptr<PitchPanelController> attach_pitch_panel(QQuickItem* root, Sessi
         QObject::connect(&session, changed, panel.get(),
                          [p = panel.get()] { p->refreshTunedTracks(); });
     }
+    // A reply that will not come must not leave the editor waiting for it.
+    QObject::connect(&shell, &ShellModel::engineAliveChanged, panel.get(), [p = panel.get(), &shell] {
+        if (!shell.engineAlive()) p->engineLost();
+    });
     // The badge and the Undo button follow the session's history.
     QObject::connect(&session, &SessionModel::contentChanged, panel.get(), [p = panel.get()] {
         if (p->panel() != nullptr && p->panel()->isVisible()) p->refresh();

@@ -75,6 +75,29 @@ int test_a_trimmed_tuned_region_reads_its_part(const std::string& dir) {
     return 0;
 }
 
+// Moves in time (ADR-0398) survive a trim where they can; at the trim's edge
+// and across it they are dropped, and the list stays one the engine accepts.
+int test_a_trim_keeps_the_moves_it_can(const std::string& dir) {
+    pitch::TuneSidecar s;
+    s.original_path = "Audio Files/Vox_01.wav";
+    s.original_length = 9600;
+    const std::string plain = ":-900:100:50:100:0:0:0:0:0:0:0:";
+    s.notes = "n=1000:3000" + plain + "100:200;n=3500:6000" + plain + "300:-100;n=7000:9000" + plain +
+              "-500:0";
+    std::string text, why;
+    CHECK(pitch::write_tune_sidecar(s, text, why));
+    write(fs::path(dir) / "Audio Files/Vox_pitch_03.tune.json", text);
+    TakeSource t;
+    CHECK(resolve_take(dir, "Audio Files/Vox_pitch_03.wav", 2000, 5500, t, why));
+    CHECK(t.saved.size() == 3);
+    CHECK(t.saved[0].move_start == 0 && t.saved[0].move_end == 200);
+    CHECK(t.saved[1].move_start == 300 && t.saved[1].move_end == -100);
+    api::TuneSpec spec;
+    spec.notes = t.saved;
+    CHECK(api::validate_tune_spec(spec, why) && api::tune_notes_fit(spec, 5500, why));
+    return 0;
+}
+
 int test_untrusted_lists_are_refused(const std::string& dir) {
     TakeSource t;
     t.path = "untouched";
@@ -107,6 +130,7 @@ int main() {
     failed += test_a_take_is_itself(dir.string());
     failed += test_a_tuned_copy_opens_its_original(dir.string());
     failed += test_a_trimmed_tuned_region_reads_its_part(dir.string());
+    failed += test_a_trim_keeps_the_moves_it_can(dir.string());
     failed += test_untrusted_lists_are_refused(dir.string());
     fs::remove_all(dir);
     if (failed == 0) std::printf("ui_pitch_take: ok\n");

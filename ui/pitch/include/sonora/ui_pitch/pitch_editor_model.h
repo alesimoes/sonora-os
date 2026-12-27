@@ -21,8 +21,10 @@
 #include "sonora/pitch/analysis.h"
 #include "sonora/pitch/plan.h"
 #include "sonora/pitch/target_contour.h"
+#include "sonora/pitch/time_map.h"
 #include "sonora/ui_pitch/edit_note.h"
 #include "sonora/ui_pitch/note_selection.h"
+#include "sonora/ui_pitch/note_times.h"
 #include "sonora/ui_pitch/pitch_engine.h"
 
 namespace sonora::ui_pitch {
@@ -51,6 +53,17 @@ bool note_field(const std::string& name, NoteField& out);
 
 // Shifts past this are warned about (ADR-0360 section 4).
 inline constexpr double kWarnShiftCents = 500.0;
+
+// What of a note a sideways drag holds: all of it, or one edge.
+enum class NotePart { Body, Start, End };
+
+// A place offered to a note (ADR-0398 section 4). Nothing moves until the
+// operator accepts, and each can be refused on its own.
+struct TimeProposal {
+    int note = 0;
+    int64_t shift = 0;  // frames, from where the note is heard now
+    bool accepted = true;
+};
 
 // The region being edited.
 struct PitchRegion {
@@ -98,6 +111,10 @@ public:
     // The primary note of the selection, or -1.
     int selected() const { return selection_.primary(); }
     const NoteSelection& selection() const { return selection_; }
+    // What an edit reaches: the selected notes, or every note when none is.
+    std::vector<int> targets() const;
+    // The note whose values the dials show: the primary, else the first.
+    int shown_note() const;
     bool is_selected(int index) const { return selection_.contains(index); }
     // That note alone. -1 clears; any other index outside the notes is refused.
     bool select(int index);
@@ -106,15 +123,19 @@ public:
     // `base` and these: a box dragged over the notes.
     void select_many(const std::vector<int>& indices, const NoteSelection& base);
     bool select_all(std::string& why);
-    // The selected notes do not agree on this dial.
+    // The notes an edit reaches do not agree on this dial.
     bool mixed(NoteField field) const;
-    std::size_t with_added_vibrato() const;  // of the selected
+    std::size_t with_added_vibrato() const;  // of targets()
 
     // A vertical drag of note `index`, and of the whole selection when it is
     // part of one: the dragged note snaps as snap_mode() says and the others
     // move by the same amount, so the intervals stay.
     bool begin_drag(int index, std::string& why);
     bool drag_to(double delta_cents, std::string& why);
+    // The same press, sideways: `frames` later (negative: earlier). A note that
+    // touches the next stretches or shrinks it, and none goes past the room
+    // its neighbours leave.
+    bool drag_time_to(int64_t frames, NotePart part, std::string& why);
     void end_drag() {
         if (drag_index_ < 0) return;
         drag_index_ = -1;
@@ -132,8 +153,10 @@ public:
     const std::string& key_note() const { return key_note_; }
     double amount() const { return amount_; }
     bool set_amount(double percent, std::string& why);
-    // Every note to the nearest degree of key() and scale(), by amount(), with
-    // half of the drift kept and the vibrato as it is.
+    // Back to the key the session or the take gave.
+    bool use_found_key(std::string& why);
+    // Every targeted note to the nearest degree of key() and scale(), by
+    // amount(), with half of the drift kept and the vibrato as it is.
     bool correct_all(std::string& why);
 
     // Calls between these are one undo step: a turn of a dial.
@@ -145,14 +168,33 @@ public:
     bool can_redo_edit() const { return !redo_.empty(); }
     bool redo_edit(std::string& why);
 
-    // Every selected note; split and join_next take exactly one.
+    // Every targeted note. A dial of the added vibrato starts one where there
+    // is none: from the vibrato that was sung, which it then replaces.
     bool set_value(NoteField field, double value, std::string& why);
     bool nudge(int semitones, std::string& why);
-    // On for every selected note that lacks it; off when all have it.
+    // On for every targeted note that lacks it; off when all have it.
     bool toggle_added_vibrato(std::string& why);
-    // Cuts the selected note at `frame` (its middle when outside it).
+    // Cuts the one selected note at `frame` (its middle when outside it);
+    // otherwise the note `frame` falls in.
     bool split(std::size_t frame, std::string& why);
+    // The selected notes into one, or the one selected and the next.
     bool join_next(std::string& why);
+
+    // Offers each targeted note the nearest of `places` (frames of the region,
+    // increasing) within `reach_ms`. Two notes never get one place.
+    bool propose_timing(const std::vector<uint64_t>& places, double reach_ms,
+                        const std::string& to_what, std::string& why);
+    const std::vector<TimeProposal>& proposals() const { return proposals_; }
+    bool toggle_proposal(int note);
+    std::size_t accepted_proposals() const;
+    void drop_proposals() { proposals_.clear(); }
+    // Moves the accepted ones timing_amount() percent of the way.
+    bool accept_timing(std::string& why);
+    double timing_amount() const { return timing_amount_; }
+    bool set_timing_amount(double percent, std::string& why);
+    // How much of its move each targeted note keeps; 0 is as sung.
+    bool set_timing(double percent, std::string& why);
+    bool was_moved(std::size_t i) const;
     // Every note back to as sung.
     bool reset_edits(std::string& why);
 
@@ -162,9 +204,16 @@ public:
     // and then preview_problem() says why.
     const pitch::TargetContour* target() const;
     const std::string& preview_problem() const;
+    // Where each moment of the take is heard with spec()'s moves.
+    const pitch::TimeMap& time_map() const;
 
     // Sends sample.edit "tune" and waits for its reply (on_reply).
     bool apply(std::string& why);
+    // Something to render: an edit, or a tuned region to take back to as sung.
+    bool can_apply() const { return open_ && !pending() && (edited() || rendered_); }
+    // The link to the engine went while it rendered: editing goes on. A reply
+    // that still comes is taken.
+    void engine_lost();
     void on_reply(uint64_t seq, bool ok, const std::string& message);
     bool pending() const { return pending_seq_ != 0; }
     const std::string& last_argument() const { return last_argument_; }
@@ -176,8 +225,12 @@ public:
 private:
     bool refuse(std::string& why, const std::string& text);
     bool editable(std::string& why);
-    bool has_selection(std::string& why);
-    bool one_selected(std::string& why);
+    bool can_time(std::string& why);
+    TimeRoom room() const;
+    void take_times(std::vector<EditNote> next);
+    void refresh_preview() const;
+    void start_vibrato(EditNote& n);
+    int note_to_split(std::size_t frame) const;
     void close_gestures();
     void forget_history();
     void changed() { target_stale_ = true; }
@@ -197,6 +250,9 @@ private:
     int drag_index_ = -1;
     // Where each selected note sounded when the drag began.
     std::vector<std::pair<int, double>> drag_origins_;
+    std::vector<EditNote> drag_notes_;  // as they were when it began
+    std::vector<TimeProposal> proposals_;
+    double timing_amount_ = 100.0;
     struct Step {
         std::vector<EditNote> notes;
         NoteSelection selection;
@@ -214,7 +270,10 @@ private:
     mutable bool target_ok_ = false;
     mutable pitch::TargetContour target_;
     mutable std::string preview_problem_;
+    mutable pitch::TimeMap time_map_;
     uint64_t pending_seq_ = 0;
+    uint64_t lost_seq_ = 0;  // sent, and the engine went before it answered
+    bool rendered_ = false;  // the region plays a tuned copy
     std::string last_argument_;
     std::string notice_;
     std::string status_;

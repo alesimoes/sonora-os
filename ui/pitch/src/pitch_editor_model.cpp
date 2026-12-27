@@ -19,6 +19,11 @@ void PitchEditorModel::reset_session() {
     notes_.clear();
     selection_.clear();
     drag_index_ = -1;
+    drag_notes_.clear();
+    proposals_.clear();
+    timing_amount_ = 100.0;
+    rendered_ = false;
+    lost_seq_ = 0;
     forget_history();
     snap_mode_ = SnapMode::Scale;
     key_ = 0;
@@ -67,6 +72,7 @@ bool PitchEditorModel::open(const PitchRegion& region, pitch::VoiceAnalysis anal
     choose_key(analysis_.key);
     notes_ = edit_notes(analysis_, saved, key_, scale_);
     open_ = true;
+    rendered_ = !saved.empty();
     status_ = std::to_string(notes_.size()) + (notes_.size() == 1 ? " note" : " notes") + " in " +
               region.name;
     return true;
@@ -92,6 +98,13 @@ bool PitchEditorModel::set_key(int key, std::string& why) {
     if (key < 0 || key > 11) return refuse(why, "pitch: the key is a pitch class from C to B");
     key_ = key;
     key_note_ = "Chosen by you";
+    retarget_unplaced();
+    return true;
+}
+
+bool PitchEditorModel::use_found_key(std::string& why) {
+    if (!open_) return refuse(why, "pitch: open a region's notes first");
+    choose_key(analysis_.key);
     retarget_unplaced();
     return true;
 }
@@ -134,6 +147,7 @@ bool PitchEditorModel::begin_drag(int index, std::string& why) {
         drag_origins_.emplace_back(i, sounding_cents(notes_[std::size_t(i)]));
     }
     drag_index_ = index;
+    drag_notes_ = notes_;
     begin_gesture();
     return true;
 }
@@ -184,29 +198,39 @@ bool PitchEditorModel::set_amount(double percent, std::string& why) {
     return true;
 }
 
-const pitch::TargetContour* PitchEditorModel::target() const {
-    if (target_stale_) {
-        target_stale_ = false;
-        target_ok_ = false;
-        preview_problem_.clear();
-        const api::TuneSpec edits = spec();
-        if (open_ && !edits.notes.empty() && target_fn_) {
-            pitch::TargetContour out;
-            std::string why;
-            if (target_fn_(analysis_, edits, out, why)) {
-                target_ = std::move(out);
-                target_ok_ = true;
-            } else {
-                preview_problem_ = why;
-            }
-        }
+void PitchEditorModel::refresh_preview() const {
+    if (!target_stale_) return;
+    target_stale_ = false;
+    target_ok_ = false;
+    preview_problem_.clear();
+    time_map_ = pitch::TimeMap();
+    const api::TuneSpec edits = spec();
+    if (!open_ || edits.notes.empty() || !target_fn_) return;
+    const uint64_t length = analysis_.contour.length;
+    std::string why;
+    pitch::TargetContour out;
+    if (!pitch::time_map(edits, analysis_.contour.rate, length, 0, length, time_map_, why) ||
+        !target_fn_(analysis_, edits, out, why)) {
+        preview_problem_ = why;
+        return;
     }
+    target_ = std::move(out);
+    target_ok_ = true;
+}
+
+const pitch::TargetContour* PitchEditorModel::target() const {
+    refresh_preview();
     return target_ok_ ? &target_ : nullptr;
 }
 
 const std::string& PitchEditorModel::preview_problem() const {
-    target();
+    refresh_preview();
     return preview_problem_;
+}
+
+const pitch::TimeMap& PitchEditorModel::time_map() const {
+    refresh_preview();
+    return time_map_;
 }
 
 }  // namespace sonora::ui_pitch

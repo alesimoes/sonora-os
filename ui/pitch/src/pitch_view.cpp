@@ -19,12 +19,15 @@ double row_height(const PitchViewport& v) {
 // The voiced stretches of one per-frame curve, thinned to about a point a
 // pixel so a long take costs no more to draw than a short one.
 template <typename Voiced, typename Cents>
-Curves curves(const PitchViewport& v, std::size_t frames, std::size_t hop, Voiced voiced,
-              Cents cents) {
+Curves curves(const PitchViewport& v, const pitch::TimeMap& times, std::size_t frames,
+              std::size_t hop, Voiced voiced, Cents cents) {
     Curves out;
     if (hop == 0 || v.width <= 0.0 || v.frame_to <= v.frame_from) return out;
-    const std::size_t first = std::size_t(v.frame_from) / hop;
-    const std::size_t last = std::min(frames, std::size_t(v.frame_to) / hop + 1);
+    const auto frame_heard = [&](uint64_t at) {
+        return std::size_t(std::max(0.0, times.sung_at(double(at)))) / hop;
+    };
+    const std::size_t first = frame_heard(v.frame_from);
+    const std::size_t last = std::min(frames, frame_heard(v.frame_to) + 1);
     const std::size_t step =
         std::max<std::size_t>(1, (last > first ? last - first : 0) / std::size_t(v.width));
     std::vector<double> line;
@@ -37,7 +40,7 @@ Curves curves(const PitchViewport& v, std::size_t frames, std::size_t hop, Voice
             close();
             continue;
         }
-        line.push_back(x_of_frame(v, double(i * hop)));
+        line.push_back(x_of_frame(v, times.heard_at(double(i * hop))));
         line.push_back(y_of_cents(v, cents(i)));
     }
     close();
@@ -122,16 +125,20 @@ std::vector<NoteBlob> note_blobs(const PitchEditorModel& model, const PitchViewp
     const double row = row_height(v);
     for (std::size_t i = 0; i < model.size(); ++i) {
         const EditNote& n = model.note(i);
-        if (n.tune.end <= v.frame_from || n.tune.start >= v.frame_to) continue;
+        const double from = double(api::tune_heard_start(n.tune));
+        const double to = double(api::tune_heard_end(n.tune));
+        if (to <= double(v.frame_from) || from >= double(v.frame_to)) continue;
         const double sounds = sounding_cents(n);
         NoteBlob b;
         b.index = int(i);
-        b.x = x_of_frame(v, double(n.tune.start));
-        b.w = std::max(1.0, x_of_frame(v, double(n.tune.end)) - b.x);
+        b.x = x_of_frame(v, from);
+        b.w = std::max(1.0, x_of_frame(v, to) - b.x);
+        b.origin_x = x_of_frame(v, double(n.tune.start));
+        b.origin_w = std::max(1.0, x_of_frame(v, double(n.tune.end)) - b.origin_x);
         b.h = 0.8 * row;
         b.y = y_of_cents(v, sounds) - b.h / 2.0;
         b.origin_y = y_of_cents(v, n.sung_cents) - b.h / 2.0;
-        b.moved = std::fabs(sounds - n.sung_cents) >= 0.5;
+        b.moved = std::fabs(sounds - n.sung_cents) >= 0.5 || api::tune_moved(n.tune);
         b.edited = changes_sound(n.tune);
         b.selected = model.is_selected(int(i));
         b.label = note_name(sounds) + " " + cents_off_label(sounds);
@@ -143,7 +150,7 @@ std::vector<NoteBlob> note_blobs(const PitchEditorModel& model, const PitchViewp
 Curves sung_curves(const PitchEditorModel& model, const PitchViewport& v) {
     const pitch::Contour& c = model.analysis().contour;
     return curves(
-        v, c.frames.size(), c.hop, [&](std::size_t i) { return c.frames[i].voiced; },
+        v, model.time_map(), c.frames.size(), c.hop, [&](std::size_t i) { return c.frames[i].voiced; },
         [&](std::size_t i) { return double(c.frames[i].cents); });
 }
 
@@ -151,7 +158,7 @@ Curves result_curves(const PitchEditorModel& model, const PitchViewport& v) {
     const pitch::TargetContour* t = model.target();
     if (t == nullptr) return {};
     return curves(
-        v, std::min(t->target_cents.size(), t->voiced.size()), t->hop,
+        v, model.time_map(), std::min(t->target_cents.size(), t->voiced.size()), t->hop,
         [&](std::size_t i) { return t->voiced[i] != 0; },
         [&](std::size_t i) { return double(t->target_cents[i]); });
 }
@@ -171,6 +178,37 @@ int hit_test(const std::vector<NoteBlob>& blobs, double x, double y) {
         }
     }
     return best;
+}
+
+NotePart part_at(const NoteBlob& blob, double x) {
+    if (blob.w < 4.0 * kEdgePixels) return NotePart::Body;
+    if (x < blob.x + kEdgePixels) return NotePart::Start;
+    if (x > blob.x + blob.w - kEdgePixels) return NotePart::End;
+    return NotePart::Body;
+}
+
+std::vector<ProposalMark> proposal_marks(const PitchEditorModel& model, const PitchViewport& v) {
+    std::vector<ProposalMark> out;
+    const double h = 0.8 * row_height(v);
+    const double rate = double(std::max<uint32_t>(1, model.analysis().contour.rate));
+    for (const TimeProposal& p : model.proposals()) {
+        const EditNote& n = model.note(std::size_t(p.note));
+        const double shift = double(p.shift) * model.timing_amount() / 100.0;
+        const double from = double(api::tune_heard_start(n.tune)) + shift;
+        const double to = double(api::tune_heard_end(n.tune)) + shift;
+        if (to <= double(v.frame_from) || from >= double(v.frame_to)) continue;
+        ProposalMark m;
+        m.note = p.note;
+        m.x = x_of_frame(v, from);
+        m.w = std::max(1.0, x_of_frame(v, to) - m.x);
+        m.h = h;
+        m.y = y_of_cents(v, sounding_cents(n)) - h / 2.0;
+        m.accepted = p.accepted;
+        const long ms = std::lround(1000.0 * shift / rate);
+        m.label = (ms > 0 ? "+" : "") + std::to_string(ms) + " ms";
+        out.push_back(std::move(m));
+    }
+    return out;
 }
 
 std::vector<int> blobs_in_box(const std::vector<NoteBlob>& blobs, double x0, double y0, double x1,

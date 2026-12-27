@@ -8,7 +8,7 @@
 // Nothing here reaches the audio thread.
 //
 //   PARAM    n=START:END:TARGET:CORR:DRIFT:VIB:TRANS
-//                [:FORMANT[:GAIN[:VRATE:VDEPTH:VDELAY:VATTACK]]];n=...
+//                [:FORMANT[:GAIN[:VRATE:VDEPTH:VDELAY:VATTACK[:MSTART:MEND]]]];n=...
 //            START, END  frames relative to the original region, START < END
 //            TARGET      the note's target in cents from A4, shift included
 //                        (the scale degree), kTuneTargetMin..kTuneTargetMax
@@ -24,8 +24,18 @@
 //            VDELAY      ms into the note before the added vibrato starts
 //            VATTACK     ms it takes to grow to VDEPTH
 //            The four added-vibrato fields come together or not at all.
+//            MSTART      frames the note's start is heard later than it was
+//            MEND        sung (negative: earlier), and the same for its end
+//                        (ADR-0398). Both or neither; the four fields before
+//                        them are then printed even when zero. START, END and
+//                        every other field stay in the original's time.
+//   When any note is moved, every note in the list is held at its place (0
+//            when it gives none) and the audio between listed notes
+//            stretches; the audio's length never changes. Two notes that
+//            touch still touch: MEND of the first is MSTART of the second.
 //   Capability kCapabilityPitchTune in Hello::capabilities, present whenever
-//            common/pitch is built (it has no optional dependency).
+//            common/pitch is built (it has no optional dependency);
+//            kCapabilityPitchTime when MSTART and MEND are understood too.
 //
 // The list has 1..kMaxTuneNotes notes in strictly increasing order that do
 // not overlap (one may start where the previous ends). No space anywhere: the
@@ -46,12 +56,16 @@
 namespace sonora::api {
 
 inline constexpr const char* kCapabilityPitchTune = "pitch.tune";
+inline constexpr const char* kCapabilityPitchTime = "pitch.tune.time";
 inline constexpr const char* kTuneVerb = "tune";
 
-inline constexpr std::size_t kMaxTuneNotes = 512;
-// The longest valid note formats to about 90 characters, so 512 of them fit;
-// below the wire's kMaxText (64 KiB) with room for the rest of the line.
-inline constexpr std::size_t kMaxTuneParamChars = 48 * 1024;
+// A whole lead vocal corrected at once: five minutes at three notes a second
+// is 900. A corrected note prints about 40 characters, so that many fit; a
+// list of notes with every field set reaches the character limit first and
+// is refused with the same advice.
+inline constexpr std::size_t kMaxTuneNotes = 1500;
+// Below the wire's kMaxText (64 KiB) with room for the rest of the line.
+inline constexpr std::size_t kMaxTuneParamChars = 60 * 1024;
 
 // Four octaves either side of A4 covers every voice.
 inline constexpr int32_t kTuneTargetMin = -4800;
@@ -68,6 +82,10 @@ inline constexpr double kTuneGainDbMax = 12.0;
 inline constexpr double kTuneVibratoRateMaxHz = 12.0;
 inline constexpr int32_t kTuneVibratoDepthMax = 200;
 inline constexpr int32_t kTuneVibratoTimeMsMax = 5000;
+// Ten seconds at 192 kHz: past any correction of a performance.
+inline constexpr int32_t kTuneMoveMax = 1920000;
+// A note is stretched or squeezed to at most this many times its length.
+inline constexpr int64_t kTuneStretchMax = 4;
 
 // Defaults are the "natural" edit of ADR-0360 section 3.
 struct TuneNote {
@@ -84,7 +102,15 @@ struct TuneNote {
     int32_t vibrato_depth_cents = 0;
     int32_t vibrato_delay_ms = 0;
     int32_t vibrato_attack_ms = 0;
+    int32_t move_start = 0;  // frames, positive is later
+    int32_t move_end = 0;
 };
+
+inline bool tune_moved(const TuneNote& n) { return n.move_start != 0 || n.move_end != 0; }
+// Where the note is heard, in frames of the region. Signed: a move not yet
+// validated may name a place before the region.
+inline int64_t tune_heard_start(const TuneNote& n) { return int64_t(n.start) + n.move_start; }
+inline int64_t tune_heard_end(const TuneNote& n) { return int64_t(n.end) + n.move_end; }
 
 struct TuneSpec {
     std::vector<TuneNote> notes;
@@ -149,6 +175,32 @@ inline bool validate_tune_note(const TuneNote& n, const std::string& label, std:
         !tune_int_in(n.vibrato_attack_ms, 0, kTuneVibratoTimeMsMax)) {
         return tune_refuse(why, label + " added vibrato delay or attack is outside 0..5000 ms");
     }
+    if (!tune_int_in(n.move_start, -kTuneMoveMax, kTuneMoveMax) ||
+        !tune_int_in(n.move_end, -kTuneMoveMax, kTuneMoveMax)) {
+        return tune_refuse(why, label + " is moved too far in time");
+    }
+    const int64_t sung = int64_t(n.end - n.start);
+    const int64_t heard = tune_heard_end(n) - tune_heard_start(n);
+    if (tune_heard_start(n) < 0) return tune_refuse(why, label + " is moved before the region");
+    if (heard <= 0 || heard * kTuneStretchMax < sung || heard > sung * kTuneStretchMax) {
+        return tune_refuse(why, label + " is stretched past 4 times or squeezed below a quarter");
+    }
+    return true;
+}
+
+// `n` against the note before it, in the original's time and as heard.
+inline bool validate_tune_order(const TuneNote& prev, const TuneNote& n, const std::string& label,
+                                std::string& why) {
+    if (n.start <= prev.start) {
+        return tune_refuse(why, label + " does not start after the note before it");
+    }
+    if (n.start < prev.end) return tune_refuse(why, label + " overlaps the note before it");
+    const int64_t gap = tune_heard_start(n) - tune_heard_end(prev);
+    if (n.start == prev.end) {
+        if (gap == 0) return true;
+        return tune_refuse(why, label + " is moved away from the note it touches");
+    }
+    if (gap <= 0) return tune_refuse(why, label + " is moved onto the note before it");
     return true;
 }
 
@@ -161,32 +213,36 @@ inline bool validate_tune_spec(const TuneSpec& spec, std::string& why) {
     if (spec.notes.size() > kMaxTuneNotes) {
         return detail::tune_refuse(why, std::to_string(spec.notes.size()) +
                                             " notes, at most " + std::to_string(kMaxTuneNotes) +
-                                            "; apply a shorter selection");
+                                            "; split the region and tune each part");
     }
     for (std::size_t i = 0; i < spec.notes.size(); ++i) {
         const TuneNote& n = spec.notes[i];
         const std::string label = detail::pitch_note_label(i);
         if (!detail::validate_tune_note(n, label, why)) return false;
-        if (i > 0) {
-            const TuneNote& prev = spec.notes[i - 1];
-            if (n.start <= prev.start) {
-                return detail::tune_refuse(why, label + " does not start after the note before it");
-            }
-            if (n.start < prev.end) {
-                return detail::tune_refuse(why, label + " overlaps the note before it");
-            }
-        }
+        if (i > 0 && !detail::validate_tune_order(spec.notes[i - 1], n, label, why)) return false;
     }
     return true;
 }
 
-// The engine's check against the original region: no note may end past it.
+// The engine's check against the original region: no note may end past it, as
+// sung or as heard, and a note at the region's edge stays there (there is no
+// audio to fill the hole it would leave).
 inline bool tune_notes_fit(const TuneSpec& spec, uint64_t region_length, std::string& why) {
     for (std::size_t i = 0; i < spec.notes.size(); ++i) {
         if (spec.notes[i].end > region_length) {
             return detail::tune_refuse(why, detail::pitch_note_label(i) + " ends past the region (" +
                                                 std::to_string(spec.notes[i].end) + " > " +
                                                 std::to_string(region_length) + " frames)");
+        }
+        const TuneNote& n = spec.notes[i];
+        if (tune_heard_end(n) > int64_t(region_length)) {
+            return detail::tune_refuse(why, detail::pitch_note_label(i) +
+                                                " is moved past the region's end");
+        }
+        if ((n.start == 0 && n.move_start != 0) || (n.end == region_length && n.move_end != 0)) {
+            return detail::tune_refuse(why, detail::pitch_note_label(i) +
+                                                " is moved off the region's edge; extend the "
+                                                "region first");
         }
     }
     return true;
@@ -204,7 +260,8 @@ inline std::string format_tune_param(const TuneSpec& spec) {
              std::to_string(n.drift_pct) + ':' + std::to_string(n.vibrato_pct) + ':' +
              std::to_string(n.transition_ms);
         const int32_t gain = detail::pitch_gain_centi(n.gain_db);
-        const bool added = detail::tune_has_added_vibrato(n);
+        const bool moved = tune_moved(n);
+        const bool added = moved || detail::tune_has_added_vibrato(n);
         if (n.formant_cents != 0 || gain != 0 || added) s += ':' + std::to_string(n.formant_cents);
         if (gain != 0 || added) s += ':' + detail::format_pitch_centi(gain);
         if (added) {
@@ -212,20 +269,31 @@ inline std::string format_tune_param(const TuneSpec& spec) {
                  ':' + std::to_string(n.vibrato_depth_cents) + ':' +
                  std::to_string(n.vibrato_delay_ms) + ':' + std::to_string(n.vibrato_attack_ms);
         }
+        if (moved) s += ':' + std::to_string(n.move_start) + ':' + std::to_string(n.move_end);
     }
     return s;
 }
 
 namespace detail {
 
+// [-]digits; the range is validate_tune_note's.
+inline bool parse_tune_move(const std::string& s, int32_t& out) {
+    const bool neg = !s.empty() && s[0] == '-';
+    uint64_t v = 0;
+    if (!parse_pitch_frame(neg ? s.substr(1) : s, v) || v > uint64_t(INT32_MAX)) return false;
+    out = neg ? -int32_t(v) : int32_t(v);
+    return true;
+}
+
 // One "n=..." item into `n`; false with `why` naming the field.
 inline bool parse_tune_note(const std::string& item, const std::string& label, TuneNote& n,
                             std::string& why) {
     if (item.compare(0, 2, "n=") != 0) return tune_refuse(why, label + " does not start with n=");
     const std::vector<std::string> f = split_pitch(item.substr(2), ':');
-    if (f.size() != 7 && f.size() != 8 && f.size() != 9 && f.size() != 13) {
+    if (f.size() != 7 && f.size() != 8 && f.size() != 9 && f.size() != 13 && f.size() != 15) {
         return tune_refuse(why, label + " needs START:END:TARGET:CORR:DRIFT:VIB:TRANS"
-                                        "[:FORMANT[:GAIN[:VRATE:VDEPTH:VDELAY:VATTACK]]]");
+                                        "[:FORMANT[:GAIN[:VRATE:VDEPTH:VDELAY:VATTACK"
+                                        "[:MSTART:MEND]]]]");
     }
     if (!parse_pitch_frame(f[0], n.start)) {
         return tune_refuse(why, label + " start '" + f[0] + "' is not a frame number");
@@ -266,6 +334,9 @@ inline bool parse_tune_note(const std::string& item, const std::string& label, T
         }
         n.vibrato_rate_hz = centi / 100.0;
     }
+    if (f.size() > 13 && (!parse_tune_move(f[13], n.move_start) || !parse_tune_move(f[14], n.move_end))) {
+        return tune_refuse(why, label + " move '" + f[13] + ':' + f[14] + "' is not two frame counts");
+    }
     return true;
 }
 
@@ -278,13 +349,13 @@ inline bool parse_tune_param(const std::string& text, TuneSpec& spec, std::strin
     if (text.size() > kMaxTuneParamChars) {
         return detail::tune_refuse(why, "note list is longer than " +
                                             std::to_string(kMaxTuneParamChars) +
-                                            " characters; apply a shorter selection");
+                                            " characters; split the region and tune each part");
     }
     const std::vector<std::string> items = detail::split_pitch(text, ';');
     if (items.size() > kMaxTuneNotes) {
         return detail::tune_refuse(why, std::to_string(items.size()) + " notes, at most " +
                                             std::to_string(kMaxTuneNotes) +
-                                            "; apply a shorter selection");
+                                            "; split the region and tune each part");
     }
     TuneSpec out;
     out.notes.reserve(items.size());

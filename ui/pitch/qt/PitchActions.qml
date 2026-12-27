@@ -18,9 +18,27 @@ Item {
         SButton { objectName: "pitchShowAll"; text: "Fit"; tip: "Show the whole take"; onClicked: pitchPanel.showAllClicked() }
         Item { width: Theme.space3; height: 1 }
         SButton {
+            objectName: "pitchListen"
+            visible: pitchPanel.canListen
+            text: "Listen"
+            tip: "Hear the selected notes, or what is shown, as edited. Before Apply"
+            implicitWidth: 64
+            available: pitchPanel.canEdit
+            onClicked: if (available) pitchPanel.listenClicked(false)
+        }
+        SButton {
+            objectName: "pitchListenSung"
+            visible: pitchPanel.canListen
+            text: "As sung"
+            tip: "Hear the same notes from the take"
+            implicitWidth: 64
+            available: pitchPanel.canEdit
+            onClicked: if (available) pitchPanel.listenClicked(true)
+        }
+        SButton {
             objectName: "pitchPlay"
             text: "Play"
-            tip: "Play the session from the start of this region"
+            tip: "Play the session from the selected note, or from what is shown. Hears applied edits"
             implicitWidth: 64
             onClicked: pitchPanel.playClicked()
         }
@@ -31,6 +49,13 @@ Item {
             tip: "Take back the last change to the notes, before Apply"
             available: pitchPanel.canEdit && pitchPanel.canUndoEdit
             onClicked: if (available) pitchPanel.undoEditClicked()
+        }
+        SButton {
+            objectName: "pitchRedoEdit"
+            text: "Redo edit"
+            tip: "Do again what Undo edit took back"
+            available: pitchPanel.canEdit && pitchPanel.canRedoEdit
+            onClicked: if (available) pitchPanel.redoEditClicked()
         }
         SButton {
             objectName: "pitchUndo"

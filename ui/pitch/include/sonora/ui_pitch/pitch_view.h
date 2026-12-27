@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Pitch editor's picture, in pixels: a bar per note over a piano ruler,
+// where and when it will be heard (ADR-0398: a moved note is drawn moved),
 // the sung curve and the curve that will sound, one row per semitone, time
 // across. Computed here so the panel only draws, and so a press is resolved to
 // a note (hit_test) the same way in a test as on screen.
@@ -61,6 +62,7 @@ struct NoteBlob {
     int index = 0;
     double x = 0.0, y = 0.0, w = 0.0, h = 0.0;  // the note as it will sound
     double origin_y = 0.0;                      // where it was sung
+    double origin_x = 0.0, origin_w = 0.0;      // and when
     bool moved = false;                         // sounds elsewhere than sung
     bool edited = false;
     bool selected = false;
@@ -80,6 +82,21 @@ Curves result_curves(const PitchEditorModel& model, const PitchViewport& v);
 // for the pointer, and the nearest centre wins where two are in reach.
 inline constexpr double kMinHitPixels = 10.0;
 int hit_test(const std::vector<NoteBlob>& blobs, double x, double y);
+
+// What a sideways drag from `x` holds: an edge of a bar wide enough to have
+// a middle, else the whole note.
+inline constexpr double kEdgePixels = 6.0;
+NotePart part_at(const NoteBlob& blob, double x);
+
+// A proposed place (TimeProposal): the bar's outline there, and the tag under
+// the note that says how far and refuses it.
+struct ProposalMark {
+    int note = 0;
+    double x = 0.0, y = 0.0, w = 0.0, h = 0.0;
+    bool accepted = true;
+    std::string label;  // "+35 ms"
+};
+std::vector<ProposalMark> proposal_marks(const PitchEditorModel& model, const PitchViewport& v);
 
 // Every note a box from (x0, y0) to (x1, y1) touches.
 std::vector<int> blobs_in_box(const std::vector<NoteBlob>& blobs, double x0, double y0, double x1,
