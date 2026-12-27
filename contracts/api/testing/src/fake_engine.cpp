@@ -512,7 +512,7 @@ float FakeEngine::level_at(uint32_t ch, double t) {
 
 FakeEngine::FakeEngine() : FakeEngine(Config{}) {}
 
-FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tracks) {
+FakeEngine::FakeEngine(Config config) : cfg_(std::move(config)), block_(cfg_.tracks), preset_steps_(std::make_unique<model::PresetSteps>()) {
     if (!cfg_.clock) cfg_.clock = steady_ns;
     hello_.protocol_version = cfg_.protocol_version;
     hello_.state_layout_version = cfg_.state_layout_version;

@@ -12,7 +12,7 @@ sonora_ui_library(sonora_ui_masterconsole QT SOURCES
   src/master_console_runner.h src/master_console_runner.cpp
   src/master_console_controller.h src/master_console_controller.cpp
   src/master_console_wiring.h src/master_console_wiring.cpp)
-target_link_libraries(sonora_ui_masterconsole PUBLIC sonora_ui_inserts sonora_ui_mix_balance sonora_ui_shell
+target_link_libraries(sonora_ui_masterconsole PUBLIC sonora_ui_inserts sonora_ui_mix_balance sonora_ui_shell sonora_ui_session
   sonora_analyze sonora_platform)
 target_compile_definitions(sonora_ui_masterconsole PUBLIC SONORA_UI_MASTER_CONSOLE=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_masterconsole)
