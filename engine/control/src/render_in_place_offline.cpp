@@ -22,6 +22,7 @@
 #include "sonora/insert_shape.h"
 #include "sonora/plugin/probe_record.h"
 #include "sonora/render_in_place.h"
+#include "sonora/session.h"
 
 namespace sonora {
 
