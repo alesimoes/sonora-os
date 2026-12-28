@@ -213,7 +213,9 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("duck_threshold") ? "root"has("mono_safety") ? "micro_pitch"has("air_freq") ? "air" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq"has("high_tune") ? "exciter"has("ramp") ? "rotary"has("tank") ? "spring" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("duck_threshold") ? "root" : has("mono_safety") ? "micro_pitch" : has("air_freq") ? "air"
+         : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"
+         : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").

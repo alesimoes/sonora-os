@@ -315,7 +315,7 @@ void nodes_name_real_parameters() {
                          {"stepped_eq", make_stepped_eq},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
-                         {"limiter", make_limiter}, {"punch", make_punch}{"air", make_air}};
+                         {"limiter", make_limiter}, {"punch", make_punch}, {"air", make_air}};
     for (const Entry& e : all) {
         auto p = e.factory();
         const ResponseModel* m = p->response();

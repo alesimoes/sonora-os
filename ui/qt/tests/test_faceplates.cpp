@@ -153,7 +153,7 @@ int bands_named() {
 }
 
 int racks() {
-    CHECK(face_racks().size() == 34);
+    CHECK(face_racks().size() == 41);
     std::set<std::string> products;
     for (const FaceRack& r : face_racks()) {
         const api::PluginInfo info = facecat::rack_entry(r);
