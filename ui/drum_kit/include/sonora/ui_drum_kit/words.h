@@ -24,7 +24,7 @@ struct Words {
     const char *rights;
     // Notices.
     const char *no_name, *no_hits, *saved, *loaded, *no_target, *recording, *no_preview;
-    const char *unsaved_close, *not_found, *busy, *no_files_engine, *timing_left, *deleted;
+    const char *unsaved_close, *not_found, *busy, *no_files_engine, *deleted;
 };
 
 const Words& words(bool portuguese);

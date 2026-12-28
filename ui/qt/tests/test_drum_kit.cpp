@@ -59,7 +59,6 @@ struct Rig {
     const fs::path root = fs::temp_directory_path() / "sonora-ui-drum-kit-window";
     std::vector<std::pair<std::string, std::string>> sent;
     std::uint64_t seq = 10;
-    int aligned = 0;
     std::unique_ptr<DrumKitController> c;
 
     Rig() {
@@ -77,11 +76,6 @@ struct Rig {
         };
         h.preview_available = h.files_available = [] { return true; };
         h.recording = [] { return false; };
-        h.set_aligned = [this](std::uint64_t insert, std::string&) {
-            CHECK(insert == 7);
-            ++aligned;
-            return true;
-        };
         h.folders = {(root / "kits").string(), {}};
         h.work_dir = (root / "work").string();
         h.start_folder = (root / "hits").string();
@@ -117,7 +111,7 @@ void from_hit_files() {
     r.c->saveAndLoad();
     CHECK(r.c->kits().size() == 1);
     CHECK(r.sent.back().first == "plugin.file.set");
-    CHECK(r.c->onFileReply(r.seq, true, "") && r.aligned == 1);
+    CHECK(r.c->onFileReply(r.seq, true, ""));
     CHECK(!r.c->onFileReply(r.seq, true, ""));
     r.c->save(false);
     CHECK(r.v("nameTaken").toBool());

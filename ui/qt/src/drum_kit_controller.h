@@ -4,7 +4,8 @@
 // section 2) and of the list of kits the AS Drum Trigger panel shows. The
 // decisions are ui/drum_kit's and common/drumkit's; this shows them, plays
 // files through the engine's preview voice (loop.preview.start) and loads a
-// kit into the plug-in (plugin.file.set, then Timing = Aligned).
+// kit into the plug-in (plugin.file.set: one undo step, Timing being Aligned
+// by default).
 //
 // The analyser runs behind KitRunner, polled from a timer on the interface
 // thread; nothing here is the audio thread or waits for it. A refusal the
@@ -39,7 +40,7 @@ class DrumKitController : public QObject {
     Q_PROPERTY(QVariantMap view READ view NOTIFY changed)
     Q_PROPERTY(QVariantMap browser READ browser NOTIFY browserChanged)
     Q_PROPERTY(QVariantList hits READ hits NOTIFY changed)
-    // {path, name, note, detail, problem, userKit, kick, snare}
+    // {path, name, detail, problem, userKit, kick, snare}
     Q_PROPERTY(QVariantList kits READ kits NOTIFY kitsChanged)
 
 public:
@@ -55,8 +56,6 @@ public:
         // Queues an Engine-domain command; its seq, or 0 when not sent.
         std::function<std::uint64_t(const std::string& command, const std::string& argument)> send;
         std::function<bool()> preview_available, files_available, recording;
-        // Sets the plug-in's Timing to Aligned.
-        std::function<bool(std::uint64_t insert, std::string& why)> set_aligned;
         // A notice outside the window.
         std::function<void(const std::string&)> hold;
         std::function<void(const std::string& folder)> remember_folder;
@@ -174,7 +173,7 @@ private:
     std::string name_, notice_, playing_path_, audition_out_, taken_name_;
     bool open_ = false, confirm_close_ = false, set_dirty_ = false;
     bool save_replace_ = false, save_then_load_ = false;
-    std::uint64_t preview_seq_ = 0, load_seq_ = 0, load_insert_ = 0;
+    std::uint64_t preview_seq_ = 0, load_seq_ = 0;
     QTimer timer_;
     QVariantMap labels_, view_, browser_view_;
     QVariantList hits_, kits_;

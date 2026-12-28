@@ -38,7 +38,8 @@ Item {
         if (e.key === Qt.Key_Escape) {
             if (v.playing) controller.stopPlay()
             else close()
-        } else if (song && e.key === Qt.Key_Up) controller.step(-1)
+        } else if (song && (e.key === Qt.Key_Return || e.key === Qt.Key_Enter)) controller.useSelected()
+        else if (song && e.key === Qt.Key_Up) controller.step(-1)
         else if (song && e.key === Qt.Key_Down) controller.step(1)
         else if (song && e.key === Qt.Key_Space) v.playing ? controller.stopPlay() : controller.playSelected()
         else if (song && e.key === Qt.Key_O) controller.playInSong()

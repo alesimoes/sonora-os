@@ -27,7 +27,7 @@ const Words& words(bool portuguese) {
         "This engine cannot play a preview.",
         "There are unsaved choices. Close again to discard them.", "The file is not there.",
         "Wait for the analysis to end, or stop it.", "This engine cannot load files into a plugin.",
-        "Kit loaded; set Timing to Aligned on the plugin.", "Kit deleted."};
+        "Kit deleted."};
     static const Words pt{
         "Criador de kit de bateria", "Fechar", "Golpes de arquivos", "De uma música", "Kits",
         "Bumbo", "Caixa", "+ Bumbo", "+ Caixa", "Remover", "Tocar", "Parar",
@@ -50,7 +50,7 @@ const Words& words(bool portuguese) {
         "Este motor não toca prévia.",
         "Há escolhas não salvas. Feche de novo para descartar.", "O arquivo não está lá.",
         "Espere a análise terminar, ou pare.", "Este motor não carrega arquivos em plugin.",
-        "Kit carregado; ponha Timing em Aligned no plugin.", "Kit apagado."};
+        "Kit apagado."};
     return portuguese ? pt : en;
 }
 

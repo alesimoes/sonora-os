@@ -2,6 +2,8 @@
 // Saving, listing and loading kits (drum_kit_controller.h).
 #include "drum_kit_controller.h"
 
+#include <QDateTime>
+
 #include <utility>
 
 #include "sonora/api/plugin_files.h"
@@ -61,13 +63,14 @@ void DrumKitController::refreshKits() {
             return p.layers == 0 ? std::string() : std::string(name) + " " + std::to_string(p.samples);
         };
         const std::string k = piece(w().kick, e.info.kick), s = piece(w().snare, e.info.snare);
-        const std::string detail = k + (k.empty() || s.empty() ? "" : ", ") + s + ", " +
-                                   std::to_string((e.bytes + 1023) / 1024) + " KB";
+        const QString date = QDateTime::fromMSecsSinceEpoch(e.modified_ns / 1000000).toString(Qt::ISODate).left(10);
+        std::string detail = k + (k.empty() || s.empty() ? "" : ", ") + s + ", " +
+                             std::to_string((e.bytes + 1023) / 1024) + " KB, " + date.toStdString();
+        if (!e.info.source_note.empty()) detail += ", " + e.info.source_note;
         QVariantMap m;
         m.insert(QStringLiteral("path"), QString::fromStdString(e.path));
         m.insert(QStringLiteral("name"), QString::fromStdString(e.info.name));
-        m.insert(QStringLiteral("note"), QString::fromStdString(e.info.source_note));
-        m.insert(QStringLiteral("detail"), QString::fromStdString(detail));
+        m.insert(QStringLiteral("detail"), QString::fromUtf8(detail.c_str()));
         m.insert(QStringLiteral("problem"), QString::fromStdString(e.problem));
         m.insert(QStringLiteral("userKit"), e.origin == drumkit::KitOrigin::User);
         m.insert(QStringLiteral("kick"), e.info.kick.layers > 0);
@@ -114,17 +117,13 @@ void DrumKitController::load_into(const Target& target, const std::string& path)
     m.slot = "kit";
     m.path = path;
     if (const std::string why = api::validate_plugin_file_set(m); !why.empty()) return say(why);
-    load_insert_ = target.insert;
     load_seq_ = hooks_.send(api::kCommandPluginFileSet, api::encode_plugin_file_set(m));
 }
 
 bool DrumKitController::onFileReply(std::uint64_t seq, bool ok, const std::string& message) {
     if (seq == 0 || seq != load_seq_) return false;
     load_seq_ = 0;
-    std::string why;
-    if (!ok) say(message);
-    else if (hooks_.set_aligned && !hooks_.set_aligned(load_insert_, why)) say(std::string(w().timing_left));
-    else say(w().loaded);
+    say(ok ? std::string(w().loaded) : message);
     return true;
 }
 

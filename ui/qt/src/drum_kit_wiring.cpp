@@ -74,13 +74,6 @@ DrumKitController::Hooks hooks_for(ControlAdapter& engine, ShellModel& model, Se
     h.preview_available = [&engine] { return has_capability(engine, api::kCapabilityLoopPreview); };
     h.files_available = [&engine] { return has_capability(engine, api::kCapabilityPluginFiles); };
     h.recording = [&model] { return model.recording(); };
-    h.set_aligned = [&inserts](std::uint64_t insert, std::string& why) {
-        InsertController& ctl = inserts.controller();
-        if (!ctl.param_begin(insert, why)) return false;
-        const bool set = ctl.param_set(insert, "timing", 1.0f, why);
-        std::string end;
-        return ctl.param_end(end) && set;
-    };
     h.hold = [&session](const std::string& text) { emit session.heldNotice(QString::fromStdString(text)); };
     h.remember_folder = [](const std::string& folder) {
         settings().setValue(QLatin1String(kFolderKey), QString::fromStdString(folder));

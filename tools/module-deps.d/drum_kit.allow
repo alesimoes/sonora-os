@@ -7,6 +7,7 @@ common/drumkit -> common/audiofile
 common/drumkit -> common/dsp
 plugins/analyze -> common/drumkit
 plugins/native -> common/drumkit
+ui/drum_kit -> common/audiofile
 ui/drum_kit -> common/drumkit
 ui/drum_kit -> common/platform
 ui/qt -> common/drumkit

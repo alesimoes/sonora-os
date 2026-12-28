@@ -146,9 +146,6 @@ ui/client -> common/model
 ui/client -> common/platform
 ui/client -> contracts/api
 ui/conductor -> common/model
-ui/drum_kit -> common/audiofile
-ui/drum_kit -> common/drumkit
-ui/drum_kit -> common/platform
 ui/elastic -> common/model
 ui/elastic -> contracts/api
 ui/tce -> ui/elastic
@@ -161,8 +158,6 @@ ui/keymap -> common/json
 ui/keymap -> contracts/api
 ui/qt -> common/audiofile
 ui/qt -> common/base
-ui/qt -> common/drumkit
-ui/qt -> ui/drum_kit
 ui/qt -> common/launch
 ui/qt -> common/loops
 ui/qt -> common/model
