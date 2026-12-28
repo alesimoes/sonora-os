@@ -5,7 +5,7 @@
 // The figures are that maker's data sheet and manual. This file is data only:
 // cab_model.h turns the pattern, the place and the distance into a response.
 //
-// Curve: eighteen kinks of the printed line reduced to sixteen points, read by
+// Curve: the printed line's turns as sixteen points (the most a curve holds), read by
 // eye. The sheet's frequency grid is not a true logarithmic one, so each
 // frequency is placed between its two nearest axis labels and may be a third
 // of an octave out; levels are within 0.7 dB. Hence Doubtful. The sheet states
