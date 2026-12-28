@@ -1,5 +1,10 @@
 # Head control tables (AS Amp)
 
+**The parameter ids below are the first proposal. ADR-0417 section 4 replaces
+them** (channel 1 plain, `_2`, `_3`; `depth` for resonance; `power`; channel
+choices 1-3), and the plan's section 2 lists where a head's controls changed.
+The tables stay as the record of each panel's layout and ranges.
+
 "div" = 0 to 10, linear, default 5, shown with one decimal (`AMP_DIVISION`).
 "toggle" = 0/1, stepped. Positions in px are in `panels.js` / `panels_more.js`
 (x, y on the 900 px face). `new` = not in `amp.cpp` today; `new*` = also not in
@@ -7,7 +12,7 @@ the plan, proposed here so the panel is true to the unit. Ids never change
 with a name. Token for every legend: `panel-ink` on `panel`.
 
 `voice` choices: Capture, Glass, Tweed, Crown, Molten (0-4, unchanged), then
-Razor, Brass, Anvil, Chime (the plan), then Spike, Anchor, Ember, Vector
+Razor, Brass, Anvil, Chime (the plan), then Bulwark, Forge, Ember, Apex
 (order to be fixed by the architect; append only).
 
 ## Studio strip (all heads), 30 px knobs, tokens `strip`, `strip-ink`
@@ -20,7 +25,7 @@ Razor, Brass, Anvil, Chime (the plan), then Spike, Anchor, Ember, Vector
 | Tight | `tight` | 20 to 300 | Hz | log |
 | Sag | `sag` | 0 to 100 | % | linear |
 | Depth (Brass, Crown, Anvil, Ember) | `depth` | div | - | linear |
-| Bright (Brass, Crown, Anvil, Chime, Spike, Ember, Vector) | `bright` | toggle | - | stepped |
+| Bright (Brass, Crown, Anvil, Chime, Bulwark, Ember, Apex) | `bright` | toggle | - | stepped |
 | Mix | `mix` | 0 to 100 | % | linear |
 | Output | `output` | -24 to 12 | dB | linear |
 | Normalise | `normalise` | toggle | - | stepped |
@@ -61,7 +66,6 @@ No master: the unit has none. `master` is hidden.
 | Presence, Bass, Middle, Treble | `presence`, `bass`, `middle`, `treble` | div | linear |
 | Master | `master` | div | linear |
 | Pre-amp | `gain` | div | linear |
-| Circuit (under the strip): First, Revised | `crown_rev` (new), default First | 0-1 | stepped |
 
 ## Anvil (32 px, two rows: upper channel 1, lower channel 2)
 
@@ -90,7 +94,7 @@ switch; do not draw knobs that do nothing.
 
 No middle and no presence: hidden.
 
-## Spike (placeholder; 40 px)
+## Bulwark (40 px)
 
 | Control | Param id | Range | Taper |
 |---|---|---|---|
@@ -100,7 +104,7 @@ No middle and no presence: hidden.
 | Rhythm gain, volume | `rhythm_gain`, `rhythm_master` (new*) | div | linear |
 | Lead gain, volume | `gain`, `master` | div | linear |
 
-## Anchor (placeholder; 32 px and 28 px)
+## Forge (32 px and 28 px)
 
 | Control | Param id | Range | Taper |
 |---|---|---|---|
@@ -115,7 +119,7 @@ No middle and no presence: hidden.
 
 The real unit's reverb is not offered, so it is not drawn.
 
-## Ember (placeholder; compact head 540 x 218)
+## Ember (compact head 540 x 218)
 
 | Control | Param id | Range | Taper |
 |---|---|---|---|
@@ -127,7 +131,7 @@ The real unit's reverb is not offered, so it is not drawn.
 `bass`, `middle`, `treble`, `presence` are hidden. The real unit's middle
 position of the output switch is standby, which is not a sound.
 
-## Vector (placeholder; 30 px, two rows)
+## Apex (30 px, two rows)
 
 | Control | Param id | Range | Taper |
 |---|---|---|---|
@@ -138,7 +142,7 @@ position of the output switch is standby, which is not a sound.
 | CH3 gain, low, mid, high, volume | `gain`, `bass`, `middle`, `treble`, `master` | div | linear |
 | Resonance, Presence | `resonance`, `presence` | div | linear |
 
-`channel` is one parameter: if Razor and Vector share it, its choices must be
+`channel` is one parameter: if Razor and Apex share it, its choices must be
 declared with three values from the start (0 = the first or clean channel,
-the highest used one = lead), or Vector needs its own id. dsp-engineer decides
+the highest used one = lead), or Apex needs its own id. dsp-engineer decides
 before any session stores it.

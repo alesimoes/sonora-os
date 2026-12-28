@@ -1,7 +1,7 @@
 # Faceplates: the classic heads in AS Amp and their cabinets in AS Cab
 
 Mockup: open `index.html` in a browser (no server, no network). Query keys:
-`?view=head|cab&head=razor&theme=classic|modern&cab=slant&mic=0&pos=1&grille=1&check`.
+`?view=head|cab&head=razor&theme=classic|modern&cab=slant&speaker=0&mic=0&pos=1&grille=1&check`.
 Control tables: `heads.md`, `cabinets.md`. Plan: `planning/plans/native-classic-heads.md`.
 
 Everything is original vector drawing made for Sonora (licence: the project's,
@@ -14,10 +14,16 @@ traced, copied or committed.
 | Id | Name | State |
 |---|---|---|
 | razor, brass, crown, anvil, chime | Razor, Brass, Crown, Anvil, Chime | the plan's |
-| spike, anchor, ember, vector | Spike, Anchor, Ember, Vector | **placeholders** until the architect names them |
-| thick, block | 4x12 Thick, 1x12 Block; speaker Focus 60 | **placeholders** |
+| bulwark, forge, ember, apex | Bulwark, Forge, Ember, Apex | the approved plan's |
 
-Names live in `heads.js` (`HEADS`) and `cabs.js` (`CABS`).
+The approved plan and ADR-0417 (`feat/classic-heads`) came after the first
+version of these drawings. **Where they differ, the contract wins**; the plan's
+section 2 lists the differences (parameter ids, three channels on Bulwark and
+Apex, three tone knobs on Ember, fewer strip controls). The mockup carries the
+contract's names, cabinets, speakers, places and distance default; the head
+panels still show the first control sets.
+
+Names live in `heads.js` (`HEADS`) and `cabs.js`.
 
 ## Layout
 
@@ -64,7 +70,7 @@ ui-engineer:
    rocker.
 2. Cabinet view: drawing from `CABS`-like data (mm sizes, speaker count,
    angled, open), grille toggle (view state, not a parameter), mic drag with
-   snap to five radii (0, .26, .46, .66, .86 of the speaker radius), distance
+   snap to five radii (the catalogue's radii), distance
    slider with side view, speaker plate, response graph (20 Hz - 20 kHz log,
    +12 / -36 dB, redrawn within one frame).
 3. Decorative items (standby, input jacks, foot switch, lamps) are not
@@ -79,7 +85,7 @@ dsp-engineer:
 
 ## Checked
 
-`index.html?check` in headless Chrome 1x: 158 views (9 heads x 2 themes, 7
+`index.html?check` in headless Chrome 1x: 118 views (9 heads x 2 themes, 5
 cabinets x 4 microphones x 5 positions), 0 texts overlapping another text, a
 control, or leaving the panel. Screens looked at at 1280x720.
 
@@ -91,21 +97,19 @@ control, or leaving the panel. Screens looked at at 1280x720.
 - Modern theme: overlap check only, not looked at.
 - Head fronts and panels, by how they were checked (proportion and order only):
   - public photo or maker manual: Brass, Razor (panel order from the manual,
-    panel colour from a photo), Anvil (manual front view), Anchor (maker photo),
+    panel colour from a photo), Anvil (manual front view), Forge (maker photo),
     Ember (photo).
   - partly: Crown (photo of a sibling two-channel model; order of the
     master-volume row is from memory), Chime (photo of the combo front only; its
     control panel is from memory).
-  - **from memory only**: Spike and Vector. No maker manual or photo could be
-    fetched. Treat their control sets and colours as a sketch. Spike's real
+  - **from memory only**: Bulwark and Apex. No maker manual or photo could be
+    fetched. Treat their control sets and colours as a sketch. Bulwark's real
     unit may have a third channel and a graphic equaliser, which are not drawn.
-- Speaker data for 4x12 Tight, and the sizes of 4x12 Thick, 1x12 Block, 4x12
-  Tight and 2x12 Bell (see `cabinets.md`).
+- Cabinet proportions (they only shape the drawing).
 
-Differences from the plan, to carry into it: Brass has its four inputs on the
-right (the photo shows so; the plan says left); Razor's panel is light silver
-(the plan says black); specs are in this folder rather than
-`docs/design/amp-heads/` and `cabs/`.
+Differences from the first draft of the plan: Brass has its four inputs on the
+right (the photo shows so); Razor's panel is light silver; the drawings are in
+this folder.
 
 Looked at, not stored in the repository: the Peavey 6505 owner's manual and the
 Mesa 90s Dual Rectifier manual (links in the research note), the Rivera
