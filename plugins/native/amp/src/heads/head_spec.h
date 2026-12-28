@@ -23,6 +23,8 @@
 //   section the file names. No maker's or model's name in the file.
 // - a control of the panel is a pot of the circuit: control = at(HeadKnob::x).
 // - a switch changes parts, in the function, from HeadSwitches.
+// - of power.load only nominal_ohms, the output tap's, is the head's. The
+//   speaker is the rig's: loaded_head() (head_rig.h) fills in the rest.
 // - cells are cut as circuit_cell.h says; the inverter carries a copy of the
 //   power stage's coupling capacitors and grid leaks as its load.
 //

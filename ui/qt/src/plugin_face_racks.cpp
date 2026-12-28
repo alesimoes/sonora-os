@@ -199,7 +199,8 @@ std::vector<FaceRack> core_racks() {
          "heads", "voice", 5,
          {"channel", "gain_2", "bass_2", "middle_2", "treble_2", "presence_2", "master_2", "gain_3", "bass_3",
           "middle_3", "treble_3", "presence_3", "master_3", "cut", "crunch", "cascade", "boost", "notch", "mode",
-          "rectifier", "tubes", "power"}},
+          "rectifier", "tubes", "power", "cab", "cab_shape", "cab_speaker", "cab_mic", "cab_position",
+          "cab_distance"}},
         // A cabinet's panel: oxblood. At OWN it plays the loaded response, or the built-in one.
         {"cab", "AS Cab", "AS Cab", "SPEAKER CABINET", 0xff5a2a2a, 0xff431f1f, 0xfff0e3c4, "hammer", 3,
          "fluted", false,

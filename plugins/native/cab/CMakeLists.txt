@@ -2,15 +2,25 @@
 # common/dsp's zero-latency partitioned convolver, loaded off the audio
 # thread. The response is a file slot of the plugin state (cab.h).
 add_library(sonora_native_cab STATIC src/cab.cpp src/cab_builtin.cpp src/cab_voices.cpp src/cab_cuts.cpp
-            # The cabinets made of parts (ADR-0417): one file a part.
-            src/cab_model.cpp src/cab_field.cpp src/cab_response.cpp
+            src/cab_response.cpp)
+target_include_directories(sonora_native_cab PUBLIC include)
+target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_dsp sonora_native_cab_model)
+
+# The cabinets made of parts (ADR-0417), one file a part: AS Cab's shapes, and
+# the cabinet and the load of AS Amp's heads. A library of its own so the amp
+# does not link the cabinet processor. Its headers are in src/: they are for
+# these two, not a plugin's public face.
+add_library(sonora_native_cab_model STATIC
+            src/cab_model.cpp src/cab_field.cpp src/cab_load.cpp src/cab_stage.cpp src/speaker_coils.cpp
             src/speakers/broad_75.cpp src/speakers/warm_25.cpp src/speakers/forward_60.cpp src/speakers/tight_20.cpp
             src/speakers/bell_15.cpp src/speakers/solid_100.cpp
             src/boxes/slant_4x12.cpp src/boxes/straight_4x12.cpp src/boxes/oversize_4x12.cpp src/boxes/combo_2x12.cpp
             src/boxes/closed_2x12.cpp
             src/mics/dynamic.cpp src/mics/ribbon.cpp src/mics/large_dynamic.cpp src/mics/condenser.cpp)
-target_include_directories(sonora_native_cab PUBLIC include)
-target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_dsp sonora_cabinets)
+target_include_directories(sonora_native_cab_model PUBLIC include src)
+target_link_libraries(sonora_native_cab_model PUBLIC sonora_native_sdk sonora_dsp sonora_cabinets)
+# It ends in both bundles, and sonora_native_plugin does not reach it.
+set_property(TARGET sonora_native_cab_model PROPERTY POSITION_INDEPENDENT_CODE ON)
 
 add_library(sonora_native_cab_suite STATIC tests/suite.cpp tests/suite_voices.cpp)
 target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_dsp_measure Threads::Threads)
