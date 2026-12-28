@@ -36,7 +36,9 @@ constexpr SpringShape kShapes[2][2] = {
 constexpr std::uint32_t kRetuneEvery = 16;
 constexpr double kBassHz = 200.0, kTrebleHz = 3000.0;
 constexpr double kPredelayFadeSeconds = 0.02;
-constexpr double kAttackSeconds = 0.0005, kReleaseSeconds = 0.15;
+// Instant attack: with any other the front of a hit reaches the springs over
+// the threshold the panel promises.
+constexpr double kAttackSeconds = 0.0, kReleaseSeconds = 0.15;
 constexpr double kQ = 0.7071067811865476;
 // Makes up for what the loop's normalisation and the band limit take.
 constexpr double kReturnGain = 2.0;

@@ -9,6 +9,13 @@ namespace sonora::native::spring {
 namespace {
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kReferenceHz = 1000.0;
+
+// |b0 + b1 z^-1 + b2 z^-2| squared at z = e^jw.
+double power_at(double b0, double b1, double b2, double w) noexcept {
+    const double re = b0 + b1 * std::cos(w) + b2 * std::cos(2.0 * w);
+    const double im = b1 * std::sin(w) + b2 * std::sin(2.0 * w);
+    return re * re + im * im;
+}
 }  // namespace
 
 void SpringLine::prepare(double sample_rate) {
@@ -36,6 +43,9 @@ void SpringLine::configure(const SpringShape& s) noexcept {
     const double line = s.round_trip_s * rate_ - chain;
     delay_ = static_cast<std::uint32_t>(std::clamp(std::round(line), 1.0, static_cast<double>(loop_.capacity())));
     low_pass_ = dsp::design_matched({dsp::Shape::LowPass, s.transition_hz * 0.9, 0.7071067811865476, 0.0}, rate_);
+    const double w = 2.0 * kPi * kReferenceHz / rate_;
+    const dsp::BiquadCoeffs& c = low_pass_;
+    loss_ = std::sqrt(power_at(c.b0, c.b1, c.b2, w) / power_at(1.0, c.a1, c.a2, w));
     reset();
 }
 
@@ -49,7 +59,7 @@ void SpringLine::reset() noexcept {
     pickup_low_pass_.reset();
 }
 
-double SpringLine::gain_for(double t60_s) const noexcept { return std::pow(10.0, -3.0 * round_trip_s_ / t60_s); }
+double SpringLine::gain_for(double t60_s) const noexcept { return std::pow(10.0, -3.0 * round_trip_s_ / t60_s) / loss_; }
 
 float SpringLine::disperse(float x) noexcept {
     float* ring = &ring_[static_cast<std::size_t>(pos_) * kSections];

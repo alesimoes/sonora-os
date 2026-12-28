@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -291,6 +292,49 @@ void the_tail_rings_after_the_note() {
     expect(measure::peak(wet[0], at(2.9)) == 0.0, "and ends");
 }
 
+// A note that comes back while its resonator still rings takes the Tail set
+// now, not the one it was made with.
+void a_note_played_again_takes_the_new_tail() {
+    const Chans in = measure::sine(kFs, kE2, -12.0, 2.0);
+    const measure::Event shorter = {at(0.6), native::root::kTail, 100.0f};
+    const Chans out = run({{"note", float(kE2)}, {"tail_mode", 1.0f}, {"tail", 800.0f}, {"tail_amount", 0.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in,
+                          {note_at(0.5, 0.0), shorter, note_at(1.0, kE2), note_at(1.5, 0.0)});
+    const double held = measure::to_db(measure::rms(out[0], at(1.4), at(1.5)) + 1e-9);
+    const double after = measure::to_db(measure::rms(out[0], at(1.75), at(1.85)) + 1e-9);
+    // 100 ms of Tail is 150 dB in 250 ms; 800 ms would be 19.
+    expect(after - held < -50.0, "the shorter tail is the one heard", after - held);
+}
+
+// Boost and Focus across their ranges: a bell of exactly Boost at the note,
+// and off it the bell that Focus draws.
+void boost_and_focus_give_their_number() {
+    const Chans at_note = measure::sine(kFs, kE2, -18.0, 2.0);
+    const Chans above = measure::sine(kFs, 1.5 * kE2, -18.0, 2.0);
+    for (const float boost : {0.0f, 3.0f, 12.0f}) {
+        const Chans out = run({{"note", float(kE2)}, {"boost", boost}, {"limit", 0.0f}}, at_note);
+        const double got = boost_db(out, at_note, kE2, 1.0, 2.0);
+        expect(std::fabs(got - boost) < 0.1, "Boost at the note", got);
+    }
+    const double x = std::tan(kPi * 1.5 * kE2 / kFs) / std::tan(kPi * kE2 / kFs);
+    for (const double q : {1.0, 8.0}) {
+        const Chans out = run({{"note", float(kE2)}, {"boost", 12.0f}, {"focus", float(q)}, {"limit", 0.0f}}, above);
+        const std::complex<double> s(0.0, x), band = (s / q) / (s * s + s / q + 1.0);
+        const double want = 20.0 * std::log10(std::abs(1.0 + (std::pow(10.0, 0.6) - 1.0) * band));
+        const double got = boost_db(out, above, 1.5 * kE2, 1.0, 2.0);
+        expect(std::fabs(got - want) < 0.2, "a fifth up follows Focus", got - want);
+    }
+}
+
+// Glide is the gate's time: two equal poles of half of it each stand at
+// 1 - 3 e^-2 = 0.594 after one Glide.
+void glide_is_the_time_it_takes_to_open() {
+    const Chans in = measure::sine(kFs, kE2, -12.0, 1.0);
+    const Chans out = run({{"note", float(kE2)}, {"glide", 100.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in);
+    const double period = 1.0 / kE2;
+    const double share = measure::rms(out[0], at(0.1 - period), at(0.1 + period)) / measure::rms(out[0], at(0.8), at(0.9));
+    expect(std::fabs(share - 0.594) < 0.06, "open share after one Glide", share);
+}
+
 void listen_is_never_bounced() {
     const Chans in = power_chord(kE2, 0.5);
     measure::RenderOptions bounce;
@@ -334,6 +378,9 @@ int main() {
     the_limit_holds();
     the_key_ducks_what_is_added();
     the_tail_rings_after_the_note();
+    a_note_played_again_takes_the_new_tail();
+    boost_and_focus_give_their_number();
+    glide_is_the_time_it_takes_to_open();
     listen_is_never_bounced();
     no_heap_call_in_process();
     if (failed == 0) std::printf("dsp_root: all passed\n");

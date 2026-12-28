@@ -87,6 +87,44 @@ void does_not_push_breaths() {
     expect(gain_db(y, x, 9.0) <= 9.05, "the next phrase is inside the range", gain_db(y, x, 9.0));
 }
 
+// Target and both ranges at the ends of their knobs: the voice comes out at
+// Target, and the fader travels as far as the range says.
+void target_and_ranges_give_their_number() {
+    for (const float target : {-36.0f, -6.0f}) {
+        const Config c = {{"target", target}, {"range_min", -12.0f}, {"range_max", 12.0f}};
+        for (const double off : {-6.0, 6.0}) {
+            const Chans x = tone(target + off + 3.01, 6.0);
+            const double g = gain_db(run(c, x), x, 6.0);
+            expect(std::fabs(g + off) < 0.2, "on target " + std::to_string(target), g);
+        }
+    }
+    const Chans quiet = tone(-35.0, 6.0), loud = tone(-1.0, 6.0);
+    const Config wide = {{"target", -18.0f}, {"range_min", -12.0f}, {"range_max", 12.0f}};
+    const double up = gain_db(run(wide, quiet), quiet, 6.0), down = gain_db(run(wide, loud), loud, 6.0);
+    expect(std::fabs(up - 12.0) < 0.05, "Range up 12 dB", up);
+    expect(std::fabs(down + 12.0) < 0.05, "Range down 12 dB", down);
+}
+
+// Idle level is the reading under which there is no voice.
+void idle_level_is_the_threshold() {
+    for (const float idle : {-60.0f, -30.0f}) {
+        const Config c = {{"target", -18.0f}, {"range_min", -12.0f}, {"range_max", 6.0f}, {"idle_level", idle}};
+        const Chans over = tone(idle + 1.0 + 3.01, 4.0), under = tone(idle - 1.0 + 3.01, 4.0);
+        const double g = gain_db(run(c, over), over, 4.0), h = gain_db(run(c, under), under, 4.0);
+        expect(g > 5.9, "1 dB over idle it rides", g);
+        expect(std::fabs(h) < 1e-3, "1 dB under it does not", h);
+    }
+}
+
+// Output is after the fader, in dB.
+void output_adds_its_number() {
+    const Chans x = tone(-55.0, 1.0);  // idle: the fader is at 0
+    for (const float db : {-12.0f, 12.0f}) {
+        const double g = gain_db(run({{"output", db}}, x), x, 1.0);
+        expect(std::fabs(g - db) < 0.01, "output " + std::to_string(db), g);
+    }
+}
+
 void fast_is_faster() {
     const Chans x = measure::concat({tone(-21.0, 3.0), tone(-9.0, 1.0)});
     Config c = {{"target", -24.0f}, {"range_min", -12.0f}, {"range_max", 12.0f}};
@@ -125,6 +163,9 @@ int main() {
     leaves_silence_alone();
     does_not_push_breaths();
     fast_is_faster();
+    target_and_ranges_give_their_number();
+    idle_level_is_the_threshold();
+    output_adds_its_number();
     links_the_channels();
     does_not_depend_on_blocks();
     if (failed != 0) {

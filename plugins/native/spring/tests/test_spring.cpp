@@ -11,6 +11,7 @@
 
 #include "sonora/dsp/biquad.h"
 #include "sonora/native/spring.h"
+#include "spring_line.h"
 
 namespace {
 long g_heap_calls = 0;
@@ -212,9 +213,95 @@ void dry_and_blocks() {
     CHECK(a.l == b.l && a.r == b.r, "the output depends on the block size");
 }
 
+// Decay is T60 at 1 kHz: one round trip loses 60 dB * trip / T60, the loop's
+// low-pass included, over the whole of the knob and in both tanks.
+void the_loop_gain_is_the_decay() {
+    for (const SpringShape& shape : {SpringShape{0.0370, 5000.0, 0.55}, SpringShape{0.0412, 3800.0, 0.65}}) {
+        SpringLine line;
+        line.prepare(kFs);
+        line.configure(shape);
+        const auto lp = dsp::design_matched({dsp::Shape::LowPass, 0.9 * shape.transition_hz, 0.7071067811865476, 0.0}, kFs);
+        const double loss = std::abs(dsp::response(lp, 1000.0, kFs));
+        for (double t60_s : {1.0, 2.2, 4.5}) {
+            const double trip_db = 20.0 * std::log10(line.gain_for(t60_s) * loss);
+            const double want = -60.0 * shape.round_trip_s / t60_s;
+            CHECK(std::fabs(trip_db - want) < 1e-6, "fc %.0f, %.1f s: %.5f dB a trip, want %.5f", shape.transition_hz,
+                  t60_s, trip_db, want);
+        }
+    }
+}
+
+// The amplitude of `hz` over [from, to) samples, Hann windowed.
+double amplitude(const Signal& x, double hz, std::size_t from, std::size_t to) {
+    constexpr double kPi = 3.14159265358979323846;
+    double re = 0.0, im = 0.0;
+    for (std::size_t i = from; i < to; ++i) {
+        const double w = 0.5 - 0.5 * std::cos(2.0 * kPi * static_cast<double>(i - from) / static_cast<double>(to - from));
+        re += w * x[i] * std::cos(2.0 * kPi * hz * static_cast<double>(i) / kFs);
+        im += w * x[i] * std::sin(2.0 * kPi * hz * static_cast<double>(i) / kFs);
+    }
+    return std::hypot(re, im);
+}
+
+// Bass and Treble are shelves on the return: their number, well past the knee.
+void the_shelves_give_their_number() {
+    struct Case {
+        std::uint32_t id;
+        double hz;
+    };
+    for (const Case c : {Case{kBass, 40.0}, Case{kTreble, 12000.0}}) {
+        Signal x(static_cast<std::size_t>(2.0 * kFs));
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] = 0.02f * static_cast<float>(std::sin(2.0 * 3.14159265358979323846 * c.hz * i / kFs));
+        const Signal flat = render(wet({{kDecay, 1.0f}}), {x, x}).l;
+        for (float db : {-12.0f, 6.0f, 12.0f}) {
+            const Signal y = render(wet({{kDecay, 1.0f}, {c.id, db}}), {x, x}).l;
+            const double got = 20.0 * std::log10(amplitude(y, c.hz, 48000, x.size()) / amplitude(flat, c.hz, 48000, x.size()));
+            CHECK(std::fabs(got - db) < 0.6, "%.0f Hz set %+.0f dB, got %+.2f", c.hz, db, got);
+        }
+    }
+}
+
+// Width scales the side alone; Mix adds the wet at its share under the dry.
+void width_mix_and_predelay() {
+    const Signal x = white(24000);
+    const Stereo full = render(wet(), {x, x});
+    const Stereo half = render(wet({{kWidth, 50.0f}}), {x, x});
+    const Stereo none = render(wet({{kWidth, 0.0f}}), {x, x});
+    const Stereo mixed = render({{kMix, 50.0f}, {kLowCut, 20.0f}}, {x, x});
+    double side = 0.0, mix = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        side = std::max(side, std::fabs(static_cast<double>(half.l[i]) - half.r[i] - 0.5 * (full.l[i] - full.r[i])));
+        mix = std::max(mix, std::fabs(static_cast<double>(mixed.l[i]) - x[i] - 0.5 * full.l[i]));
+    }
+    CHECK(side < 1e-6, "width 50 is not half the side: %g", side);
+    CHECK(none.l == none.r, "width 0 is not mono");
+    CHECK(mix < 1e-6, "mix 50 is not dry plus half the wet: %g", mix);
+    const Signal hit = impulse(24000);
+    const std::size_t at0 = first_sound(render(wet(), {hit, hit}).l);
+    const std::size_t at200 = first_sound(render(wet({{kPredelay, 200.0f}}), {hit, hit}).l);
+    CHECK(at200 == at0 + 9600, "200 ms of pre-delay moved %zu", at200 - at0);
+}
+
+// With the limiter on, a full-scale hit drives the springs as one at -12 dBFS
+// does with it off, from its first sample.
+void limiter_holds_the_first_sample() {
+    Signal loud(24000, 0.0f), held(24000, 0.0f);
+    loud[0] = 1.0f;
+    held[0] = static_cast<float>(std::pow(10.0, kLimiterThresholdDb / 20.0));
+    const Signal a = render(wet(), {loud, loud}).l;
+    const Signal b = render(wet({{kLimiter, 0.0f}}), {held, held}).l;
+    const double db = 10.0 * std::log10(energy(a, 0, a.size()) / energy(b, 0, b.size()));
+    CHECK(std::fabs(db) < 0.2, "limited hit is %.2f dB off a -12 dBFS one", db);
+}
+
 }  // namespace
 
 int main() {
+    the_loop_gain_is_the_decay();
+    the_shelves_give_their_number();
+    width_mix_and_predelay();
+    limiter_holds_the_first_sample();
     onset_and_predelay();
     decay_follows_the_control();
     it_chirps();

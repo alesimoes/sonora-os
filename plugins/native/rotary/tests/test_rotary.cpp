@@ -235,6 +235,61 @@ void test_acceleration() {
     CHECK(rpm(*slow).horn > 240.0 && rpm(*slow).horn < 310.0, "ramp 400 %%: %.0f rpm", rpm(*slow).horn);
 }
 
+double rms(const std::vector<float>& y, std::size_t from) {
+    double e = 0.0;
+    for (std::size_t i = from; i < y.size(); ++i) e += static_cast<double>(y[i]) * y[i];
+    return std::sqrt(e / static_cast<double>(y.size() - from));
+}
+
+// Output is dB after everything; Mix blends linearly with the dry input.
+void test_output_and_mix() {
+    const Stereo in = tone(900.0, 0.5);
+    auto unity = make({});
+    auto quiet = make({{rt::kOutput, -12.0f}});
+    auto half = make({{rt::kMix, 50.0f}});
+    const Stereo a = render(*unity, in), b = render(*quiet, in), c = render(*half, in);
+    double out = 0.0, mix = 0.0;
+    for (std::size_t i = 0; i < in.l.size(); ++i) {
+        out = std::max(out, std::fabs(b.l[i] - a.l[i] * std::pow(10.0, -0.6)));
+        mix = std::max(mix, std::fabs(c.l[i] - 0.5 * (static_cast<double>(in.l[i]) + a.l[i])));
+    }
+    CHECK(out < 1e-6, "Output -12 dB is off by %g", out);
+    CHECK(mix < 1e-6, "Mix 50 is off by %g", mix);
+}
+
+// Horn / drum is the ratio between the two, half to each.
+void test_balance() {
+    for (const float db : {-12.0f, 12.0f}) {
+        for (const double hz : {100.0, 8000.0}) {
+            auto flat = make({{rt::kWidth, 0.0f}});
+            auto moved = make({{rt::kWidth, 0.0f}, {rt::kBalance, db}});
+            const Stereo in = tone(hz, 1.0);
+            const Stereo a = render(*flat, in), b = render(*moved, in);
+            const double got = 20.0 * std::log10(rms(b.l, 4800) / rms(a.l, 4800));
+            const double want = (hz > rt::kCrossoverHz ? 0.5 : -0.5) * db;
+            CHECK(std::fabs(got - want) < 0.05, "balance %.0f at %.0f Hz: %.2f dB", db, hz, got);
+        }
+    }
+}
+
+// Farther microphones hear less level movement.
+void test_distance() {
+    const auto swing = [](float distance) {
+        auto p = make({{rt::kWidth, 0.0f}, {rt::kDistance, distance}});
+        const Stereo y = render(*p, tone(4000.0, 3.0));
+        double lo = 1e9, hi = 0.0;
+        for (std::size_t at = 4800; at + 480 <= y.l.size(); at += 480) {
+            double e = 0.0;
+            for (std::size_t i = at; i < at + 480; ++i) e += static_cast<double>(y.l[i]) * y.l[i];
+            lo = std::min(lo, e);
+            hi = std::max(hi, e);
+        }
+        return 10.0 * std::log10(hi / lo);
+    };
+    const double near = swing(0.0f), far = swing(100.0f);
+    CHECK(near > far + 3.0, "level swing %.1f dB near, %.1f dB far", near, far);
+}
+
 void test_block_size_and_heap() {
     const Stereo in = tone(900.0, 1.0);
     auto a = make({{rt::kSpeed, 1.0f}});
@@ -252,6 +307,9 @@ int main() {
     test_speeds();
     test_doppler();
     test_acceleration();
+    test_output_and_mix();
+    test_balance();
+    test_distance();
     test_block_size_and_heap();
     std::printf("%s\n", g_failed == 0 ? "ok" : "FAILED");
     return g_failed == 0 ? 0 : 1;

@@ -44,6 +44,7 @@ void RootTail::take(double hz, double t60_s) noexcept {
     residue_ += rings_[pick].last;
     rings_[pick] = Ring{};
     rings_[pick].hz = hz;
+    rings_[pick].t60 = t60_s;
     rings_[pick].filter.set(band_pass(hz, ring_q(hz, t60_s), fs_));
     current_ = static_cast<int>(pick);
 }
@@ -61,8 +62,11 @@ void RootTail::control(double hz, double t60_s, std::uint32_t frames) noexcept {
     if (current_ < 0 && want > 0.0) take(want, t60_s);
     if (current_ >= 0) {
         Ring& r = rings_[static_cast<std::size_t>(current_)];
-        if (r.hz != want || t60_ != t60_s) {
+        // The ring's own Tail: one taken again may have rung since before the
+        // knob moved.
+        if (r.hz != want || r.t60 != t60_s) {
             r.hz = want;
+            r.t60 = t60_s;
             r.filter.ramp_to(band_pass(want, ring_q(want, t60_s), fs_), frames);
         }
     }
