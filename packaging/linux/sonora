@@ -134,6 +134,7 @@ supervise_engine() {
     # The trap ends wait early; the engine is still closing its take.
     while kill -0 "$pid" 2>/dev/null; do rc=0; wait "$pid" || rc=$?; done
     if (( stopping || rc == 0 )) || [[ ! -e "$logs/listening" ]]; then return "$rc"; fi
+    touch "$logs/engine-died"
     restarts=$((restarts + 1))
     if (( restarts > 5 )); then
       echo "sonora: the engine stopped again (exit $rc); not starting it any more, see $logs" >&2
@@ -171,10 +172,14 @@ set +e
 "${jack_wrap[@]}" "$UI" --engine-socket "$sock" "${ui_args[@]}"
 ui_rc=$?
 set -e
+# Closed by a signal (logout, shutdown, kill) is a stop someone asked for.
+if (( ui_rc == 129 || ui_rc == 130 || ui_rc == 143 )); then ui_rc=0; fi
 if (( ui_rc != 0 )); then
   echo "sonora: the interface ended with an error (exit $ui_rc)" >&2
   rtcheck_notify "The interface ended with an error (exit $ui_rc). Log of the engine: $logs/engine.err"
 fi
 stop_engine
 trap - EXIT INT TERM
+# The logs are for a run that went wrong; a clean one leaves nothing in /tmp.
+if (( ui_rc == 0 )) && [[ ! -e "$logs/engine-died" ]]; then rm -rf -- "$logs"; fi
 exit "$ui_rc"
