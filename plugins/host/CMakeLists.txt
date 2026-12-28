@@ -154,6 +154,13 @@ target_link_libraries(test_urid_map PRIVATE sonora_urid_map Threads::Threads)
 add_test(NAME plugin_host_urid_map COMMAND test_urid_map)
 set_tests_properties(plugin_host_urid_map PROPERTIES LABELS plugins)
 
+# When a timer-paced host looks for its block, on a simulated clock.
+add_executable(test_timer_pacer tests/test_timer_pacer.cpp)
+target_include_directories(test_timer_pacer PRIVATE src)
+target_link_libraries(test_timer_pacer PRIVATE sonora_plugin_protocol)
+add_test(NAME plugin_host_timer_pacer COMMAND test_timer_pacer)
+set_tests_properties(plugin_host_timer_pacer PROPERTIES LABELS plugins)
+
 # The response-publish hook's host side (ADR-0272 amendment 2026-11-17).
 add_executable(test_response_hooks tests/test_response_hooks.cpp)
 target_include_directories(test_response_hooks PRIVATE src)

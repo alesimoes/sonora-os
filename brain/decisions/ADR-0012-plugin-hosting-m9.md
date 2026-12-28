@@ -207,7 +207,8 @@ host sleeps with an absolute `clock_nanosleep` until `callback_ns +
 period_ns + offset` (offset 150 µs, placeholder) and then checks
 `submitted_block` (after loading `tick`, as in §1.1); if the callback was
 late, it sleeps 50 µs and checks again, at most until half a period has
-gone. The cost, stated: hosts wake on a guess, every host takes a timer
+gone (amended 2026-12-28: until that callback has ended, see the end of this
+file). The cost, stated: hosts wake on a guess, every host takes a timer
 wake every period even when idle, and the time left to process shrinks by
 the offset plus the timer's jitter (rtload woke 53 µs p50, 252 µs p99 late
 in the container). Expect more dropped blocks than with the wake. It
@@ -1862,3 +1863,55 @@ not on a session being tracked.
 **Test.** `engine/core/tests/test_pdc_limits.cpp`: 256 tracks, one with a
 640-frame chain, 127 edges short with the old 128-line pool and none with
 `pdc_limits()`.
+
+## Amendment 2026-12-28: a timer-paced host never sleeps past an open callback (§1.3)
+
+**Why.** The owner heard an amp strip drop out now and then. §1.3's host
+stopped looking for its block half a period after the expected callback, and
+always slept to the next expected one after finishing a block. So:
+
+- a callback that began later than half a period was slept through by every
+  host, whatever time was left for the chain: two silent blocks each;
+- a host that finished a block after the next callback had begun, but before
+  that callback reached its node, slept over that submit. It then ran every
+  block one period late, finishing just after each callback began, until
+  something moved it. Short chains still made their node in that state; a
+  long one (an amp head and its cabinet) did not.
+
+**Measured** on the owner's laptop (i7-11800H, 16 threads, generic kernel), a
+copy of the owner's session (56 hosts, 1024 frames at 48 kHz), a private
+engine on a private PipeWire with a null sink, 25 s real-time bounces. The
+engine was held so that one callback in 24 began late (49 of them):
+
+| Callback late by | Host | Plug-in dropouts | Submit to done, longest-running host, p50 |
+|---|---|---|---|
+| 8 ms | before | 42 | 20.4 ms |
+| 12 ms | before | 2690, 3188 (two runs) | 20.7 ms |
+| none | after | 0 | 4.3 ms |
+| 8 ms | after | 0 | 4.3 ms |
+| 12 ms | after | 0 | 4.2 ms |
+
+With no late callback the old host missed nothing either, at a load average
+of 25 to 31 from compilers and with the session saved four times during
+playback: the amp hosts were done at most 11 ms after the period's start. The
+fault is in the pacing, not in the chains' cost. What made callbacks late on
+the owner's own run was not captured: the delays above were made on purpose.
+
+**Decision.** The host tracks which callback it still expects a block from
+(`plugins/host/src/timer_pacer.h`). It polls while the expected callback has
+not begun, up to the four periods after which the engine counts as stopped,
+and while a callback has begun and not ticked, up to its period's end. Steps
+are 50 µs in the first half period, a 32nd of the period after it. A block is
+credited to the callback that submitted it, so a host that is behind looks
+again for the current one at once.
+
+**Cost.** Nothing in the audio callback. A host that no callback submits to
+now stops at the tick; when the callback ends before its first look it polls
+to the period's end, where it used to stop at half.
+
+**Not changed.** `kHostWakeEnabled` stays false: Unverified 1 is not measured,
+and this does not need it. The one tick comes after the whole mix (5 to 8 ms
+into the callback here), so with the wake alone every host would start that
+much later than it does by polling for its own submit.
+
+**Test.** `plugins/host/tests/test_timer_pacer.cpp`, on a simulated clock.

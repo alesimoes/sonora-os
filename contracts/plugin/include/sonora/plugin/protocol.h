@@ -176,8 +176,9 @@
 //       it (c to e), with block_frames frames: a submitted_frames other
 //       than block_frames is a fault (see Frame count). Otherwise sleep (clock.wake_mode): Timer, the default,
 //       sleeps to the next expected callback (next_wake_ns, never more
-//       than a period ahead) and polls in
-//       50 us steps while that callback is late, for at most half a period;
+//       than a period ahead) and polls, 50 us steps at first, while that
+//       callback is late or has begun and may still submit (its tick has
+//       not moved); it never sleeps past a callback it had no block from;
 //       Futex sleeps in FUTEX_WAIT(tick, value read in a) with a 100 ms
 //       timeout. Bump heartbeat on every pass, idle or not.
 //    c. Parameters for block N, in this order (auditor L1):
