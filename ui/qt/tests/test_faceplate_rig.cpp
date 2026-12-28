@@ -1,0 +1,188 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The cabinet inside AS Amp's editor (ADR-0417 sections 7 and 9): "matched"
+// names what cabinets::rig() plays for all nine heads, every cab_* parameter
+// is moved from the panel, "cab" off takes the microphone away, an AS Cab
+// later on the track is warned about, and no printed words overlap.
+#include <QGuiApplication>
+#include <QVariant>
+#include <cmath>
+#include <cstdio>
+#include <string>
+#include <vector>
+
+#include "clarity_rig.h"
+#include "faceplate_words.h"
+#include "scenes/faceplate_catalog.h"
+#include "sonora/cabinets/rig.h"
+#include "theme.h"
+
+using namespace sonora;
+using namespace sonora::ui;
+using namespace sonora::ui::test;
+
+#define CHECK(cond)                                                              \
+    do {                                                                         \
+        if (!(cond)) {                                                           \
+            std::fprintf(stderr, "FAIL %s:%d: %s\n", __FILE__, __LINE__, #cond); \
+            return 1;                                                            \
+        }                                                                        \
+    } while (0)
+
+namespace {
+
+// The parameters of plugins/native/amp/src/amp.cpp the head's panel needs.
+api::PluginInfo amp_plugin() {
+    using facecat::choice;
+    using facecat::knob;
+    std::vector<api::PluginParam> params = {
+        choice("voice", "Voice",
+               {"Capture", "Glass", "Tweed", "Crown", "Molten", "Razor", "Brass", "Crown head", "Anvil", "Chime",
+                "Bulwark", "Forge", "Ember", "Apex"},
+               "")};
+    for (const char* key : {"input", "gate", "tight", "sag", "mix", "output", "channel", "gain_2", "bass_2",
+                            "middle_2", "treble_2", "presence_2", "master_2", "gain_3", "bass_3", "middle_3",
+                            "treble_3", "presence_3", "master_3", "cut", "crunch", "cascade", "boost", "notch",
+                            "mode", "rectifier", "tubes", "power"})
+        params.push_back(knob(key, key, 0.0f, 10.0f, 5.0f, "", ""));
+    params.push_back(facecat::toggle("cab", "Cabinet", 1.0f, ""));
+    params.push_back(choice("cab_shape", "Cabinet shape",
+                            {"matched", "4x12 slant", "4x12 straight", "4x12 oversize", "2x12 combo", "2x12 closed"},
+                            ""));
+    params.push_back(choice("cab_speaker", "Speaker",
+                            {"matched", "broad 75", "warm 25", "forward 60", "tight 20", "bell 15", "solid 100"}, ""));
+    params.push_back(
+        choice("cab_mic", "Microphone", {"matched", "dynamic", "ribbon", "large dynamic", "condenser"}, ""));
+    api::PluginParam position =
+        choice("cab_position", "Mic position", {"cap", "cap edge", "cone", "mid cone", "surround"}, "");
+    position.default_value = 1.0f;
+    params.push_back(position);
+    params.push_back(knob("cab_distance", "Mic distance", 0.0f, 30.0f, 2.5f, "cm", ""));
+    return facecat::entry("amp", "AS Amp", std::move(params), false);
+}
+
+api::PluginInfo cab_plugin() {
+    return facecat::entry("cab", "AS Cab", {facecat::knob("output", "Output", -24.0f, 12.0f, 0.0f, "dB", "")}, false);
+}
+
+QVariantMap value(ClarityRig& r, const char* key) { return r.inserts.panelValues().value(k(key)).toMap(); }
+int step(ClarityRig& r, const char* key) { return value(r, key).value(k("step")).toInt(); }
+double position(ClarityRig& r, const char* key) { return value(r, key).value(k("position")).toDouble(); }
+
+void set(ClarityRig& r, const char* key, int to) {
+    r.inserts.paramStep(k(key), to);
+    r.settle();
+    r.polish();
+}
+
+// The rig is below the head's front: scroll the panel until `item` shows.
+void reveal(ClarityRig& r, QQuickItem* item) {
+    QQuickItem* flick = named(r.root, k("insertPanelFlick"));
+    QQuickItem* content = flick->property("contentItem").value<QQuickItem*>();
+    const double y = item->mapToItem(content, QPointF(0, 0)).y();
+    const double most = flick->property("contentHeight").toDouble() - flick->height();
+    flick->setProperty("contentY", std::max(0.0, std::min(most, y - flick->height() / 3)));
+    r.polish();
+}
+void click(ClarityRig& r, QQuickItem* item) {
+    reveal(r, item);
+    QTest::mouseClick(&r.view, Qt::LeftButton, {}, centre(item));
+    r.settle();
+    r.polish();
+}
+void drag(ClarityRig& r, QPoint from, QPoint to) {
+    QTest::mousePress(&r.view, Qt::LeftButton, {}, from);
+    QTest::mouseMove(&r.view, (from + to) / 2);
+    QTest::mouseMove(&r.view, to);
+    QTest::mouseRelease(&r.view, Qt::LeftButton, {}, to);
+    r.settle();
+    r.polish();
+}
+
+QVariantMap plays(QQuickItem* rig) { return rig->property("plays").toMap(); }
+QString shown(QQuickItem* rig, const char* param) {
+    QQuickItem* list = named(rig, k("faceCabRigChoice_") + k(param));
+    return list == nullptr ? QString() : list->property("shownText").toString();
+}
+
+// "matched" says what the processor's own resolution gives.
+int matched(ClarityRig& r, QQuickItem* rig) {
+    for (std::uint32_t voice = 5; voice <= 13; ++voice) {
+        for (std::uint32_t shape = 0; shape <= cabinets::kShapeCount; ++shape) {
+            set(r, "voice", static_cast<int>(voice));
+            set(r, "cab_shape", static_cast<int>(shape));
+            const cabinets::Rig want = cabinets::rig(voice, {shape, 0, 0});
+            const QString speaker = k(cabinets::kSpeakers[want.speaker - 1].name);
+            const QString mic = k(cabinets::kMics[want.mic].name);
+            CHECK(plays(rig).value(k("cabinet")).toMap().value(k("name")).toString() ==
+                  k(cabinets::kCabinets[want.cabinet - 1].name));
+            CHECK(shown(rig, "cab_speaker") == k("matched: ") + speaker);
+            CHECK(shown(rig, "cab_mic") == k("matched: ") + mic);
+            CHECK(overlapping_words(r.root, rig, "AS Amp") == 0);
+        }
+    }
+    set(r, "cab_shape", 0);
+    return 0;
+}
+
+int panel() {
+    ClarityRig r(2, {amp_plugin(), cab_plugin()});
+    CHECK(r.open("mix", 1280, 720));
+    r.show_panel(0);
+    set(r, "voice", 5);
+    QQuickItem* rig = named(r.root, k("faceCabRig"));
+    CHECK(rig != nullptr && rig->isVisible());
+
+    // AS Cab follows on the same track: two cabinets, until this one is off.
+    QQuickItem* two = named(rig, k("faceCabRigTwo"));
+    CHECK(two != nullptr && two->isVisible());
+
+    if (matched(r, rig) != 0) return 1;
+
+    // The microphone dragged on the front and in the side view.
+    QQuickItem* front = named(rig, k("faceCabFront"));
+    QQuickItem* mic = named(rig, k("faceCabMic"));
+    CHECK(front != nullptr && mic != nullptr);
+    reveal(r, mic);
+    const double sx = front->property("speakerX").toDouble(), sy = front->property("speakerY").toDouble();
+    const double out = front->property("speakerRadius").toDouble() * std::sqrt(0.5) * 0.92;
+    drag(r, centre(mic), front->mapToScene(QPointF(sx + out, sy + out)).toPoint());
+    CHECK(step(r, "cab_position") == 4);  // surround
+    QQuickItem* side = named(rig, k("faceCabSideMic"));
+    CHECK(side != nullptr);
+    reveal(r, side);
+    const double per_cm = front->property("perCm").toDouble();
+    const QPointF moved = side->mapToScene(QPointF(side->width() / 2 + 15.0 * per_cm, side->height() / 2));
+    drag(r, centre(side), moved.toPoint());
+    CHECK(std::fabs(position(r, "cab_distance") - 17.5 / 30.0) < 0.05);
+
+    // Position and distance without a drag.
+    click(r, named(rig, k("faceCabRigSpot_0")));
+    CHECK(step(r, "cab_position") == 0);
+    QQuickItem* bar = named(rig, k("faceCabBar_cab_distance"));
+    CHECK(bar != nullptr);
+    const double before = position(r, "cab_distance");
+    bar->forceActiveFocus();
+    QTest::keyClick(&r.view, Qt::Key_Right);
+    r.settle();
+    CHECK(position(r, "cab_distance") > before);
+
+    // Off: no microphone and no curve, the shape and speaker stay.
+    click(r, named(rig, k("faceCabRigOn")));
+    CHECK(step(r, "cab") == 0);
+    CHECK(!named(rig, k("faceCabMic"))->isVisible() && !named(rig, k("faceCabCurve"))->isVisible());
+    CHECK(named(rig, k("faceCabRigChoice_cab_speaker"))->isVisible());
+    CHECK(named(rig, k("faceCabRigOff"))->isVisible() && !two->isVisible());
+    CHECK(overlapping_words(r.root, rig, "AS Amp, cabinet off") == 0);
+    return 0;
+}
+
+}  // namespace
+
+int main(int argc, char** argv) {
+    QGuiApplication app(argc, argv);
+    sonora::ui::register_types();
+    if (panel() != 0) return 1;
+    std::printf("faceplate rig: ok\n");
+    return 0;
+}

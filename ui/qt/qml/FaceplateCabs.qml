@@ -54,121 +54,6 @@ Item {
         font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold }
     }
 
-    component Push: Rectangle {
-        id: push
-        property string label
-        property bool held: false
-        signal picked(int modifiers)
-        height: 28
-        radius: 4
-        color: held ? "#2f6fa8" : "#202226"
-        border.color: activeFocus ? "#eef0f4" : "#4a4d55"
-        activeFocusOnTab: true
-        Accessible.role: Accessible.RadioButton
-        Accessible.name: label
-        Accessible.checked: held
-        Accessible.onPressAction: picked(0)
-        Keys.onSpacePressed: picked(0)
-        Keys.onReturnPressed: picked(0)
-        Text {
-            anchors.centerIn: parent
-            text: push.label
-            color: "#eef0f4"
-            font { family: Theme.fontFamily; pixelSize: 11 }
-        }
-        MouseArea {
-            anchors.fill: parent
-            cursorShape: Qt.PointingHandCursor
-            onClicked: (m) => push.picked(m.modifiers)
-        }
-    }
-
-    // A horizontal slider of one parameter. `live` false: the parameter restarts
-    // the response, so it is set once, when the handle is let go.
-    component Bar: Item {
-        id: bar
-        property FaceBridge face
-        property real maxDistance: 1
-        property string param
-        property string caption
-        property bool live: true
-        property real keyStep: 0.01
-        // Where a handle not yet let go stands; -1: at the parameter.
-        property real pending: -1
-        readonly property real position: pending >= 0 ? pending : bar.face.now(param).position
-        readonly property string shown: pending >= 0 ? (pending * maxDistance).toFixed(1) + " cm"
-                                                     : bar.face.shownText(param)
-        function set(p) {
-            const to = Math.max(0, Math.min(1, p))
-            if (to === bar.face.now(param).position) return
-            bar.face.begin()
-            bar.face.move(param, to)
-            bar.face.end()
-        }
-        objectName: "faceCabBar_" + param
-        height: 40
-        z: typer.visible ? 50 : 0
-        visible: bar.face.has(param)
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Slider
-        Accessible.name: bar.face.spec(param).name
-        Accessible.description: shown
-        Keys.onLeftPressed: set(position - keyStep)
-        Keys.onDownPressed: set(position - keyStep)
-        Keys.onRightPressed: set(position + keyStep)
-        Keys.onUpPressed: set(position + keyStep)
-        Label { text: bar.caption }
-        Label { anchors.right: parent.right; text: bar.shown; color: "#eef0f4" }
-        Rectangle { y: 26; width: parent.width; height: 4; radius: 2; color: "#44474f" }
-        Rectangle {
-            x: bar.position * bar.width - width / 2
-            y: 20
-            width: 16; height: 16; radius: 8
-            color: "#d7d9de"
-            border.color: bar.activeFocus ? "#e8a13a" : "#1c1d21"
-        }
-        MouseArea {
-            objectName: "faceCabBarArea_" + bar.param
-            y: 16
-            x: -8
-            width: parent.width + 16
-            height: 24
-            preventStealing: true
-            function at(m) { return Math.max(0, Math.min(1, (m.x - 8) / bar.width)) }
-            onPressed: (m) => {
-                bar.forceActiveFocus()
-                if (m.modifiers & Qt.AltModifier) { bar.face.reset(bar.param); return }
-                if (bar.live) { bar.face.begin(); bar.face.move(bar.param, at(m)) }
-                else bar.pending = at(m)
-            }
-            onPositionChanged: (m) => {
-                if (bar.pending >= 0) bar.pending = at(m)
-                else if (bar.live && bar.face.moving === bar.param) bar.face.move(bar.param, at(m))
-            }
-            onReleased: {
-                if (bar.pending >= 0) {
-                    const to = bar.pending
-                    bar.pending = -1
-                    bar.set(to)
-                } else if (bar.face.moving === bar.param) {
-                    bar.face.end()
-                }
-            }
-            onCanceled: {
-                bar.pending = -1
-                if (bar.face.moving === bar.param) bar.face.end()
-            }
-            onDoubleClicked: typer.begin()
-        }
-        FaceTyper {
-            id: typer
-            face: bar.face
-            param: bar.param
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 12
-        }
-    }
-
     Rectangle { anchors.fill: parent; radius: 8; color: "#16171a" }
 
     FaceCabFront {
@@ -190,14 +75,14 @@ Item {
         onPicked: (i) => cab.face.pick("cabinet", i)
         onReset: cab.face.reset("cabinet")
     }
-    Push {
+    FaceCabPush {
         objectName: "faceCabGrille"
         x: 264; y: 13; width: 84
         label: cab.grille ? "Grille on" : "Grille off"
         held: cab.grille
         onPicked: cab.grille = !cab.grille
     }
-    Push {
+    FaceCabPush {
         objectName: "faceCabBypass"
         x: 354; y: 13; width: 76
         label: cab.bypassed ? "Bypassed" : "In"
@@ -248,7 +133,7 @@ Item {
     Label { x: 446; y: 360; text: "MICROPHONE" }
     Repeater {
         model: cab.micsOffered
-        Push {
+        FaceCabPush {
             required property int index
             objectName: "faceCabMicChoice_" + index
             x: 446 + index * 109; y: 376; width: 105
@@ -263,7 +148,7 @@ Item {
     Label { x: 446; y: 416; text: "POSITION, CENTRE TO EDGE" }
     Repeater {
         model: cab.spotOrder
-        Push {
+        FaceCabPush {
             required property int index
             required property var modelData
             objectName: "faceCabSpot_" + modelData
@@ -277,7 +162,7 @@ Item {
         }
     }
 
-    Bar {
+    FaceCabBar {
         face: cab.face
         maxDistance: cab.spec.cabinets.maxDistance
         x: 196; y: 480; width: 226
@@ -287,8 +172,8 @@ Item {
         live: false
         keyStep: 1 / cab.spec.cabinets.maxDistance
     }
-    Bar { face: cab.face; x: 446; y: 470; width: 204; param: "low_cut"; caption: "LOW CUT" }
-    Bar { face: cab.face; x: 674; y: 470; width: 204; param: "high_cut"; caption: "HIGH CUT" }
-    Bar { face: cab.face; x: 446; y: 516; width: 204; param: "output"; caption: "OUTPUT" }
-    Bar { face: cab.face; x: 674; y: 516; width: 204; param: "mix"; caption: "MIX" }
+    FaceCabBar { face: cab.face; x: 446; y: 470; width: 204; param: "low_cut"; caption: "LOW CUT" }
+    FaceCabBar { face: cab.face; x: 674; y: 470; width: 204; param: "high_cut"; caption: "HIGH CUT" }
+    FaceCabBar { face: cab.face; x: 446; y: 516; width: 204; param: "output"; caption: "OUTPUT" }
+    FaceCabBar { face: cab.face; x: 674; y: 516; width: 204; param: "mix"; caption: "MIX" }
 }

@@ -23,7 +23,7 @@ Item {
 
     objectName: "faceplate_heads"
     width: 900
-    height: front.height + shelf.height
+    height: front.height + cabinet.height + shelf.height
 
     Loader {
         id: front
@@ -40,9 +40,17 @@ Item {
             function onBypassClicked() { amp.bypassClicked() }
         }
     }
+    FaceCabRig {
+        id: cabinet
+        y: front.height
+        face: amp.face
+        spec: amp.spec
+        bypassed: amp.bypassed
+    }
     FaceHeadShelf {
         id: shelf
-        y: front.height
+        y: front.height + cabinet.height
+        plays: cabinet.plays
         face: amp.face
         spec: amp.spec
     }
