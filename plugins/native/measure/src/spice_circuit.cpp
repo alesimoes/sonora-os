@@ -279,12 +279,19 @@ std::string power_subcircuit(const dsp::PowerStageSpec& s, const std::string& na
 
     // The loudspeaker's electrical equivalent (R. H. Small, "Direct-radiator
     // loudspeaker system analysis", JAES 20, 1972): coil, then the mechanical
-    // resonance as a parallel RLC.
+    // resonance as a parallel RLC. SpeakerLoad's eddy branch, a second
+    // inductance with a resistance across it, sits between the two.
     const double w0 = dsp::kTwoPi * spk.resonance_hz.v;
     const double re = spk.r_coil.v;
+    // Either one at 0 shorts the other: no branch.
+    const bool eddy = spk.l_eddy.v > 0.0 && spk.r_eddy.v > 0.0;
     out << "RCOIL out0 c1 " << sp(re) << "\n"
-        << "LCOIL c1 m " << sp(spk.l_coil.v) << "\n"
-        << "RRES m 0 " << sp(re * spk.q_mechanical.v / spk.q_electrical.v) << "\n"
+        << "LCOIL c1 " << (eddy ? "c2 " : "m ") << sp(spk.l_coil.v) << "\n";
+    if (eddy) {
+        out << "LEDDY c2 m " << sp(spk.l_eddy.v) << "\n"
+            << "REDDY c2 m " << sp(spk.r_eddy.v) << "\n";
+    }
+    out << "RRES m 0 " << sp(re * spk.q_mechanical.v / spk.q_electrical.v) << "\n"
         << "LRES m 0 " << sp(re / (w0 * spk.q_electrical.v)) << "\n"
         << "CRES2 m 0 " << sp(spk.q_electrical.v / (w0 * re)) << "\n"
         << "BFB fb 0 V=" << sp(s.feedback_tap.v) << "*v(out0)\n"

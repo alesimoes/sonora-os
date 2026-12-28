@@ -63,7 +63,7 @@ std::vector<double> signature(const dsp::PowerStageSpec& p) {
     const dsp::SpeakerLoad& l = p.load;
     for (const dsp::Value* v : {&p.coupling_f, &p.grid_leak_ohms, &p.grid_stop_ohms, &p.screen_ohms,
                                 &p.grid_current_ohms, &p.bias_v, &p.cathode_ohms, &p.cathode_f, &t.plate_to_plate_ohms,
-                                &t.primary_h, &t.leakage_h, &t.winding_ohms, &l.nominal_ohms, &l.r_coil, &l.l_coil,
+                                &t.primary_h, &t.leakage_h, &t.winding_ohms, &l.nominal_ohms, &l.r_coil, &l.l_coil, &l.l_eddy, &l.r_eddy,
                                 &l.resonance_hz, &l.q_mechanical, &l.q_electrical, &p.rail.idle_v,
                                 &p.rail.screen_idle_v, &p.rail.source_ohms, &p.rail.reservoir_f, &p.feedback_tap})
         sign(s, *v);

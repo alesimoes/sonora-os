@@ -59,6 +59,8 @@ add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp 
 # spice_util.h: files and running ngspice, private to the harness.
 target_include_directories(sonora_native_amp_suite PRIVATE ../measure/src)
 target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam)
+# suite_heads loads each head through head_rig.h, which names the cabinet model.
+target_link_libraries(sonora_native_amp_suite PRIVATE sonora_native_cab_model)
 target_compile_definitions(sonora_native_amp_suite PRIVATE
     SONORA_AMP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data"
     SONORA_AMP_BUILTIN_CAPTURE="${_amp_nam}")
