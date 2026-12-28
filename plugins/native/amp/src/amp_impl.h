@@ -25,7 +25,6 @@ namespace sonora::native::amp {
 struct Slot {
     std::unique_ptr<ModelChain> chain;
     float trim = 1.0f;  // the normalisation gain, applied when "normalise" is on
-    double idle = 0.0;  // subtracted from the network's output (CaptureSource::remove_idle)
 };
 
 class AmpImpl final : public Amp, public FileSlots {

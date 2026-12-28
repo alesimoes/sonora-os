@@ -43,8 +43,25 @@ bool ModelChain::build(std::unique_ptr<NeuralModel> model, double capture_rate, 
         latency_ = plan_.latency;
     }
     model_ = std::move(model);
+    idle_ = 0.0f;
     reset();
     return true;
+}
+
+double ModelChain::remove_idle() {
+    constexpr std::uint32_t kIdleBlock = 128;
+    constexpr int kIdleBlocks = 4;
+    if (!model_) return 0.0;
+    const std::uint32_t block =
+        std::min(kIdleBlock, plan_.resample ? static_cast<std::uint32_t>(capture_.size()) : max_frames_);
+    if (block == 0) return 0.0;
+    std::vector<float> zeros(block, 0.0f), y(block, 0.0f);
+    idle_ = 0.0f;
+    model_->reset();
+    for (int b = 0; b < kIdleBlocks; ++b) model_->process(zeros.data(), y.data(), static_cast<int>(block));
+    idle_ = std::isfinite(y.back()) ? y.back() : 0.0f;
+    reset();
+    return static_cast<double>(idle_);
 }
 
 void ModelChain::reset() noexcept {
@@ -78,21 +95,26 @@ void ModelChain::prime_down() noexcept {
     while (left > 0) {
         const std::uint32_t n = std::min(left, chunk);
         std::fill(capture_.begin(), capture_.begin() + n, 0.0f);
-        model_->process(capture_.data(), capture_.data(), static_cast<int>(n));
+        run_model(capture_.data(), capture_.data(), n);
         down_.process(capture_.data(), n, fifo_.data(), static_cast<std::uint32_t>(fifo_.size()));
         left -= n;
     }
     model_->reset();
 }
 
+void ModelChain::run_model(const float* in, float* out, std::uint32_t n) noexcept {
+    model_->process(in, out, static_cast<int>(n));
+    for (std::uint32_t i = 0; i < n; ++i) out[i] -= idle_;
+}
+
 void ModelChain::process(const float* in, float* out, std::uint32_t frames) noexcept {
     if (!plan_.resample) {
-        model_->process(in, out, static_cast<int>(frames));
+        run_model(in, out, frames);
         return;
     }
     // All of `in` is read here, before `out` is written: they may alias.
     const std::uint32_t n = up_.process(in, frames, capture_.data(), static_cast<std::uint32_t>(capture_.size()));
-    model_->process(capture_.data(), capture_.data(), static_cast<int>(n));
+    run_model(capture_.data(), capture_.data(), n);
     fill_ += down_.process(capture_.data(), n, fifo_.data() + fill_, static_cast<std::uint32_t>(fifo_.size()) - fill_);
     const std::uint32_t take = std::min(frames, fill_);
     std::memcpy(out, fifo_.data(), sizeof(float) * take);
@@ -184,21 +206,6 @@ ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int pas
         time_with(chain, block, blocks, passes, abort_max_us, clock, false, &c);
     chain.reset();
     return c;
-}
-
-double idle_output(ModelChain& chain) {
-    constexpr std::uint32_t kIdleBlock = 128;
-    constexpr int kIdleBlocks = 4;
-    const std::uint32_t block = std::min(kIdleBlock, chain.max_frames());
-    if (block == 0) return 0.0;
-    std::vector<float> zeros(block, 0.0f), y(block, 0.0f);
-    chain.reset();
-    for (int b = 0; b < kIdleBlocks; ++b) chain.process(zeros.data(), y.data(), block);
-    double sum = 0.0;
-    for (float v : y) sum += v;
-    chain.reset();
-    const double idle = sum / static_cast<double>(block);
-    return std::isfinite(idle) ? idle : 0.0;
 }
 
 }  // namespace sonora::native::amp

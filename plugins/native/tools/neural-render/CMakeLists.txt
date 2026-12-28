@@ -27,3 +27,7 @@ add_test(NAME native_neural_selfcapture
          COMMAND test_native_neural_selfcapture ${CMAKE_SOURCE_DIR}/training/signals/tube_drive.json
                  ${CMAKE_SOURCE_DIR}/plugins/native/ampcab/captures/sonora-tube-drive.nam
                  ${CMAKE_SOURCE_DIR}/plugins/native/ampcab/tests/data/sonora-tube-drive.golden.f32)
+# Holds a median wall time per block to the class E figure: alone, or the
+# other tests' load is what gets measured (382 us under ctest -j16).
+set_property(TEST native_neural_selfcapture APPEND PROPERTY LABELS timing)
+set_tests_properties(native_neural_selfcapture PROPERTIES RUN_SERIAL TRUE)

@@ -125,7 +125,9 @@ int test_silence_stays_silent(double rate) {
         double peak = 0.0;
         for (float v : out) peak = std::max(peak, std::fabs(static_cast<double>(v)));
         std::printf("tubeneural: %.0f Hz, %u channel(s): silence in, peak out %.3g\n", rate, channels, peak);
-        CHECK(peak <= 1e-6);  // -120 dBFS; exactly 0 at 48 kHz
+        // Exactly, at every rate: a residue of one rounding step left after
+        // the resampler made a reused instance differ from a fresh one.
+        CHECK(peak == 0.0);
     }
     return 0;
 }

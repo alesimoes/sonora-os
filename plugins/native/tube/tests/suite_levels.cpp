@@ -78,7 +78,9 @@ void step_is_a_ramp(Suite& s) {
         const std::vector<measure::Event> ev = {{at, measure::param_index(*p, id), 100.0f}};
         const Chans y = measure::render(*p, measure::silence(fs, 2.0, 1), ev);
         const std::size_t start = static_cast<std::size_t>(at) + p->latency();
-        const double before = measure::peak(y[0], 0, start);
+        // Up to the event itself: the hum enters after the oversampler, so it
+        // starts on the event's own sample, ahead of the signal's latency.
+        const double before = measure::peak(y[0], 0, static_cast<std::size_t>(at));
         const double first = measure::rms(y[0], start, start + static_cast<std::size_t>(0.005 * fs));
         const double settled = measure::rms(y[0], static_cast<std::size_t>(fs));
         const std::string name = id;

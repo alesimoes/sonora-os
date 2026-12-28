@@ -147,7 +147,7 @@ struct CaptureSource {
     // a small constant (the tube-drive capture at -0.001176, -58.6 dBFS): on
     // a silent track that is DC from the first sample, a click when the
     // insert is added and an offset in everything after it. The constant is
-    // measured when the capture is built (chain.h, idle_output) and
+    // measured when the capture is built (chain.h, remove_idle) and
     // subtracted, so silence in is silence out and nothing below it is
     // filtered. Off for a capture from a file: its sound is the file's.
     bool remove_idle = false;

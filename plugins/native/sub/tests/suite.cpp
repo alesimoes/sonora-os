@@ -208,6 +208,35 @@ void kick_mode(Suite& s) {
     }
 }
 
+// The kick's own controls move nothing in the tracked mode the common sweep
+// runs, so they are swept here over the tail of one hit, the sub alone: a full
+// range up and down in 200 ms, from 50 ms after the hit (past its own onset).
+void kick_zipper(Suite& s) {
+    const double fs = 48000.0;
+    const auto hit = static_cast<std::size_t>(0.125 * fs);
+    const std::size_t start = hit + static_cast<std::size_t>(0.05 * fs), span = static_cast<std::size_t>(0.2 * fs);
+    for (const char* id : {"kick_freq", "kick_decay"}) {
+        auto p = s.make();
+        measure::apply(*p, {{"mode", 1.0f}, {"listen", 1.0f}, {"amount", 0.0f}, {"kick_decay", 400.0f}});
+        p->prepare(fs, 128, 2);
+        const std::uint32_t idx = measure::param_index(*p, id);
+        const native::ParamInfo& info = p->descriptor().params[idx];
+        std::vector<measure::Event> ev;
+        for (std::size_t f = start; f < start + span; f += 128) {
+            const double t = static_cast<double>(f - start) / static_cast<double>(span);
+            const double n = t < 0.5 ? 2.0 * t : 2.0 - 2.0 * t;
+            ev.push_back({f, idx, static_cast<float>(native::from_normalized(info, n))});
+        }
+        const Chans y = measure::render(*p, kick_fixture(fs, -3.0, 1), ev);
+        const double residue = measure::hf_residue_peak(y[0], fs, start);
+        s.check("kick: the tail sounds under the sweep of '" + std::string(id) + "', peak",
+                measure::peak(y[0], start, start + span), 0.01, measure::peak(y[0], start, start + span) > 0.01,
+                "linear");
+        s.check_le("zipper, kick: full-range sweep of '" + std::string(id) + "', HF residue peak",
+                   measure::to_db(residue), s.bar("zipper_dbfs"), "dBFS");
+    }
+}
+
 }  // namespace
 
 measure::Config sub_golden_config() { return {{"amount", -6.0f}, {"lowpass", 80.0f}, {"mix", 100.0f}}; }
@@ -218,6 +247,7 @@ int sub(const measure::Args& args) {
     bass_band(s);
     silence_and_hot(s);
     kick_mode(s);
+    kick_zipper(s);
     const Config golden = sub_golden_config();
     measure::check_latency(s, {{"normal", {}}, {"tight", {{"range", 0.0f}}}, {"wide", {{"range", 2.0f}}}});
     // Listen plays the sub alone: no delayed copy of the input to correlate.

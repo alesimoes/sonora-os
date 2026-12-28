@@ -145,9 +145,6 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
             smoother(kInput).advance(seg);
         }
         const float trim = value(kNormalise) >= 0.5f ? cur_->trim : 1.0f;
-        // 0 unless the capture asked for its idle output to be taken off;
-        // x - 0.0 is x, so every other capture's samples are untouched.
-        const double idle = cur_->idle;
 
         for (std::uint32_t i = 0; i < seg; ++i) {
             const double g = phase_gain(i);
@@ -160,7 +157,7 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
                 line[dry_pos_] = in[c][k];
                 const double dry = line[read];
                 // No capture: the wet path is the input, as late as a capture's.
-                const double wet = chain != nullptr ? (static_cast<double>(wet_[i]) - idle) * trim : dry;
+                const double wet = chain != nullptr ? static_cast<double>(wet_[i]) * trim : dry;
                 out[c][k] = static_cast<float>(og * ((1.0 - mx) * dry + mx * g * wet));
             }
             dry_pos_ = read;
