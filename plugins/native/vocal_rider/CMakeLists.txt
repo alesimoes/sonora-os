@@ -11,6 +11,8 @@ sonora_native_quality_test(vocal_rider)
 # The behaviour suite (ADR-0416): target, range, idle, attack, channels, blocks.
 add_executable(test_dsp_vocal_rider tests/test_vocal_rider.cpp)
 target_link_libraries(test_dsp_vocal_rider PRIVATE sonora_native_vocal_rider sonora_dsp_measure)
+# The Attack times are checked on the law itself.
+target_include_directories(test_dsp_vocal_rider PRIVATE src)
 add_test(NAME dsp_vocal_rider COMMAND test_dsp_vocal_rider)
 
 # EXPERIMENTAL: built, not installed, until the CPU is measured inside class A

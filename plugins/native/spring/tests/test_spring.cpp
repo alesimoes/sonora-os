@@ -283,6 +283,37 @@ void width_mix_and_predelay() {
     CHECK(at200 == at0 + 9600, "200 ms of pre-delay moved %zu", at200 - at0);
 }
 
+// Low cut is 3 dB down at its own number.
+void low_cut_is_at_its_number() {
+    for (const float hz : {150.0f, 600.0f}) {
+        Signal x(static_cast<std::size_t>(2.0 * kFs));
+        for (std::size_t i = 0; i < x.size(); ++i)
+            x[i] = 0.02f * static_cast<float>(std::sin(2.0 * 3.14159265358979323846 * hz * i / kFs));
+        const Signal open = render(wet({{kDecay, 1.0f}}), {x, x}).l;
+        const Signal cut = render(wet({{kDecay, 1.0f}, {kLowCut, hz}}), {x, x}).l;
+        const double db = 20.0 * std::log10(amplitude(cut, hz, 48000, x.size()) / amplitude(open, hz, 48000, x.size()));
+        CHECK(std::fabs(db + 3.01) < 0.15, "low cut %.0f Hz is %.2f dB there", hz, db);
+    }
+}
+
+// The amp's shorter springs answer first; Mix 75 is half the dry under three
+// quarters of the wet; Bypass is the input.
+void tank_mix_and_bypass() {
+    const Signal hit = impulse(8192);
+    const std::size_t studio = first_sound(render(wet(), {hit, hit}).l);
+    const std::size_t amp = first_sound(render(wet({{kTank, 1.0f}}), {hit, hit}).l);
+    CHECK(amp + 100 < studio, "amp at %zu, studio at %zu samples", amp, studio);
+    const Signal x = white(12000);
+    const Signal full = render(wet(), {x, x}).l;
+    const Signal most = render({{kMix, 75.0f}, {kLowCut, 20.0f}}, {x, x}).l;
+    double worst = 0.0;
+    for (std::size_t i = 0; i < x.size(); ++i)
+        worst = std::max(worst, std::fabs(static_cast<double>(most[i]) - 0.5 * x[i] - 0.75 * full[i]));
+    CHECK(worst < 1e-6, "mix 75 is off by %g", worst);
+    const Stereo through = render(wet({{kBypass, 1.0f}}), {x, x});
+    CHECK(through.l == x && through.r == x, "bypass is not the input");
+}
+
 // With the limiter on, a full-scale hit drives the springs as one at -12 dBFS
 // does with it off, from its first sample.
 void limiter_holds_the_first_sample() {
@@ -293,6 +324,10 @@ void limiter_holds_the_first_sample() {
     const Signal b = render(wet({{kLimiter, 0.0f}}), {held, held}).l;
     const double db = 10.0 * std::log10(energy(a, 0, a.size()) / energy(b, 0, b.size()));
     CHECK(std::fabs(db) < 0.2, "limited hit is %.2f dB off a -12 dBFS one", db);
+    // Off, nothing holds it: the full-scale hit comes out 12 dB up.
+    const Signal open = render(wet({{kLimiter, 0.0f}}), {loud, loud}).l;
+    const double up = 10.0 * std::log10(energy(open, 0, open.size()) / energy(b, 0, b.size()));
+    CHECK(std::fabs(up + kLimiterThresholdDb) < 0.1, "limiter off: %.2f dB", up);
 }
 
 }  // namespace
@@ -302,6 +337,8 @@ int main() {
     the_shelves_give_their_number();
     width_mix_and_predelay();
     limiter_holds_the_first_sample();
+    low_cut_is_at_its_number();
+    tank_mix_and_bypass();
     onset_and_predelay();
     decay_follows_the_control();
     it_chirps();

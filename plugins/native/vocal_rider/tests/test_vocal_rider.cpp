@@ -8,6 +8,7 @@
 #include <string>
 #include <vector>
 
+#include "rider_law.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/vocal_rider.h"
 
@@ -125,6 +126,44 @@ void output_adds_its_number() {
     }
 }
 
+// The three times the Attack tooltip names, on the law itself: the reading
+// covers 63 % of a step in the first, and the fader goes back to 0 dB in the
+// other two (down from a boost, up from a cut).
+void attack_times_are_the_tooltips() {
+    using namespace sonora::native::vocal_rider;
+    struct Want {
+        bool fast;
+        double level, down, up;
+    };
+    for (const Want w : {Want{false, 0.300, 0.200, 0.800}, Want{true, 0.100, 0.030, 0.150}}) {
+        RiderLaw law;
+        law.prepare(kFs);
+        law.set_fast(w.fast);
+        law.reset();
+        const auto feed = [&](double power, double seconds) {
+            for (long i = 0, n = std::lround(seconds * kFs); i < n; ++i) law.tick(power, -30.0, -12.0, 12.0, -45.0);
+        };
+        feed(power_of(-30.0), 1.0);
+        feed(power_of(-20.0), w.level);
+        const double read = level_db(power_of(-20.0) + (power_of(-30.0) - power_of(-20.0)) * std::exp(-1.0));
+        expect(std::fabs(law.level() - read) < 1e-3, "level time", law.level() - read);
+        for (const double voice : {-20.0, -40.0}) {
+            feed(power_of(voice), 6.0);
+            for (long i = 0; law.active() && i < 48000; ++i) law.tick(0.0, -30.0, -12.0, 12.0, -45.0);
+            const double from = law.ride_db();
+            feed(0.0, voice > -30.0 ? w.up : w.down);
+            const double share = law.ride_db() / from;
+            expect(std::fabs(from) > 5.0 && std::fabs(share - std::exp(-1.0)) < 1e-3, "fader time", share);
+        }
+    }
+}
+
+void bypass_is_the_input() {
+    const Chans x = tone(-8.0, 1.0);
+    const Chans y = run({{"bypass", 1.0f}, {"target", -30.0f}, {"output", 12.0f}}, x);
+    expect(y == x, "bypass is the input", 0.0);
+}
+
 void fast_is_faster() {
     const Chans x = measure::concat({tone(-21.0, 3.0), tone(-9.0, 1.0)});
     Config c = {{"target", -24.0f}, {"range_min", -12.0f}, {"range_max", 12.0f}};
@@ -166,6 +205,8 @@ int main() {
     target_and_ranges_give_their_number();
     idle_level_is_the_threshold();
     output_adds_its_number();
+    attack_times_are_the_tooltips();
+    bypass_is_the_input();
     links_the_channels();
     does_not_depend_on_blocks();
     if (failed != 0) {
