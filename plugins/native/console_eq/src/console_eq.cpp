@@ -87,16 +87,21 @@ const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, 2, kCurv
 
 // The transformer input: common/dsp's OutputStage with the large core of the
 // transformer processor (transformer.cpp derives the Jiles-Atherton shape
-// ratios): a 5 Hz corner so a flat unit keeps its bass, 1.2 V s of flux.
+// ratios): a 5 Hz corner so a flat unit keeps its bass, 0.7 V s of flux so
+// DRIVE at +10 bends the bass (40 Hz, -6 dBFS: -31 dB THD+N) and at 0 does not
+// (-46 dB). The reversible share and the coercivity keep the loop out of a
+// 1 kHz tone at -18 dBFS (-101 dB): with 1.2 V s and the default share, DRIVE
+// did nothing and 1 kHz stood at -89 dB (measured 2026-12-28).
 dsp::CoreParams input_core(double r_parallel) {
-    constexpr double corner_hz = 5.0, flux_vs = 1.2;
+    constexpr double corner_hz = 5.0, flux_vs = 0.7;
     dsp::CoreParams p;
+    p.c = 0.5;
     const double chi = 4000.0 / 3.0;
     const double chi_low = p.c * chi / (1.0 - p.alpha * chi);
     p.l_core = r_parallel / (dsp::kTwoPi * corner_hz) / (1.0 + chi_low);
     p.m_sat = flux_vs / p.l_core;
     p.a = p.m_sat / 4000.0;
-    p.k = 7.5e-5 * p.m_sat;
+    p.k = 1.5e-4 * p.m_sat;
     return p;
 }
 

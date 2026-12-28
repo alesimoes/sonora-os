@@ -4,7 +4,7 @@
   "note": "ADR-0406. First bars, set before the first run of the code: NOTHING HERE IS MEASURED YET, the CPU bars and class A included, so the bundles are EXPERIMENTAL. Linear filters and feed-forward gain with no waveshaper, so no THD or aliasing bar applies. What each control does is held by the dsp_channel suite.",
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["input", "hpf_freq", "hpf_q", "lpf_freq", "lpf_q", "eq_in", "hf_gain", "hf_freq", "hf_q", "hmf_gain", "hmf_freq", "hmf_q", "lmf_gain", "lmf_freq", "lmf_q", "lf_gain", "lf_freq", "lf_q", "comp_in", "comp_ratio", "comp_threshold", "comp_release", "comp_makeup", "comp_mix", "gate_in", "gate_threshold", "gate_range", "gate_release", "gate_hold", "gate_hysteresis", "output"],
+  "zipper": ["input", "hpf_freq", "hpf_q", "lpf_freq", "lpf_q", "eq_in", "hf_gain", "hf_freq", "hf_q", "hmf_gain", "hmf_freq", "hmf_q", "lmf_gain", "lmf_freq", "lmf_q", "lf_gain", "lf_freq", "lf_q", "comp_in", "comp_ratio", "comp_threshold", "comp_release", "comp_makeup", "comp_mix", "gate_in", "gate_threshold", "gate_range", "gate_release", "gate_hold", "gate_hysteresis", "output", "phase", "filter_pos", "order", "eq_type", "hf_bell", "lf_bell", "comp_fast", "comp_soft", "comp_lin_release", "link", "gate_mode", "gate_fast", "external_sc", "listen"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

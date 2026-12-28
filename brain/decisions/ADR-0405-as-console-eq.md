@@ -13,7 +13,7 @@ and tested, not installed) until CPU class B is measured.
 
 ## Decisions
 
-1. **Chain.** Drive, iron core (common/dsp `OutputStage`, 5 Hz corner, 1.2 V s,
+1. **Chain.** Drive, iron core (common/dsp `OutputStage`, 5 Hz corner, 0.7 V s,
    not oversampled), divided by the drive; then 18 dB/oct high pass, low, mid,
    high, polarity, output. Drive colours and does not change level. Latency 0.
 2. **Filters.** Matched second-order designs (Vicanek 2016) as trapezoidal SVFs;

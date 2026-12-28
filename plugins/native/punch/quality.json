@@ -12,7 +12,7 @@
   },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["input", "output", "attack", "release", "link", "mix", "sc_hpf"],
+  "zipper": ["input", "output", "attack", "release", "link", "mix", "sc_hpf", "ratio", "distortion"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,
