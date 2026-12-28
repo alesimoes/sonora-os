@@ -109,7 +109,7 @@ sonora_ui_library(sonora_ui_edit SOURCES
   src/edit_playlists.cpp
   src/edit_clipboard.h src/edit_clipboard.cpp
   src/edit_markers.cpp
-  src/session_model_markers.cpp
+  src/bounce_range_markers.h src/bounce_range_markers.cpp
   src/edit_view_scroll.cpp src/edit_zoom_anchor.cpp
   src/edit_navigation.h src/edit_navigation.cpp
   src/edit_selection_extend.cpp src/edit_clip_mute.cpp src/edit_range_clean.cpp src/edit_clip_fades.cpp
@@ -243,9 +243,8 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/session_model_commands_comping.cpp
   src/session_model_commands_edit.cpp
   src/session_model_commands_app.cpp
-  src/session_model_panels.cpp
+  src/session_model_panels.cpp src/session_model_markers.cpp
   src/session_model_bounce.cpp src/session_model_bounce_range.cpp src/bounce_range.h src/bounce_range.cpp
-  src/bounce_range_markers.h src/bounce_range_markers.cpp
   src/edit_arrangement_session.cpp
   src/session_model_state.cpp
   src/implicit_solo.h src/implicit_solo.cpp

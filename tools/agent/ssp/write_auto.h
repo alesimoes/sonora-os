@@ -1,7 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The automation and marker write tools (plan 14.1, slice T3e): automation.edit
-// (EditAutomation), marker.move (MoveMarker) and marker.remove (RemoveMarker).
+// (EditAutomation), marker.move (MoveMarker, or
+// SetMarkerRange when given a length) and marker.remove (RemoveMarker).
 // Each turns its arguments into the one op_codec member the engine's
 // agent.apply stages; the engine's policy, budget and model checks decide.
 // Tempo, meter and the session key are agent.command tools (tempo.edit,

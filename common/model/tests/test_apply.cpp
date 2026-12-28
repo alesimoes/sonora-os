@@ -350,10 +350,12 @@ int test_fades_crossfades_playlists_markers_tracks() {
     CHECK_APPLY(b.h, (AddMarker{Marker{m1 + 1, 4800, "Verse", 0}}));
     CHECK(b.h.current().edit->markers->markers.front().id == m1 + 1);
     CHECK_APPLY(b.h, (MoveMarker{m1 + 1, 99999999}));
-    CHECK_APPLY(b.h, (SetMarkerRange{m1 + 1, 48000, 96000}));
     CHECK(b.h.current().edit->markers->markers.back().id == m1 + 1);
     CHECK_APPLY(b.h, (RemoveMarker{m1}));
     CHECK(b.h.current().edit->markers->markers.size() == 1);
+    CHECK_APPLY(b.h, (SetMarkerRange{m1 + 1, 48000, 96000}));
+    CHECK(b.h.current().edit->markers->markers[0].position == 48000);
+    CHECK(b.h.current().edit->markers->markers[0].length == 96000);
 
     // Tracks: names, order, and a second track left untouched by edits.
     Ids more(b.h.current());

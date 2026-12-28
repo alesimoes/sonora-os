@@ -178,6 +178,13 @@ int test_markers_move_and_go() {
           rig.live.current().edit->markers->markers[0].position == 5000);
 
     CHECK(begin(rig));
+    CHECK(ok(rig.call("marker.move", R"({"marker":")" + id +
+                                         R"(","position":6000,"length":2000,"reason":"the fill"})")));
+    CHECK(ok(rig.call("agent.commit", R"({"summary":"ranged"})")));
+    CHECK(rig.live.current().edit->markers->markers[0].position == 6000 &&
+          rig.live.current().edit->markers->markers[0].length == 2000);
+
+    CHECK(begin(rig));
     CHECK(ok(rig.call("marker.remove", R"({"marker":"mk:)" + std::to_string(rig.marker) +
                                            R"(","reason":"duplicate"})")));   // timeline.read's earlier form
     CHECK(ok(rig.call("agent.commit", R"({"summary":"removed"})")));
