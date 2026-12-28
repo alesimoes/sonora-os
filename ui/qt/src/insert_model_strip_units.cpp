@@ -13,6 +13,8 @@
 
 namespace sonora::ui {
 
+using namespace model;
+
 namespace {
 
 // Only what a strip or a slot shows.
@@ -104,7 +106,6 @@ void InsertModel::toggleStripSection(int strip, int slot, const QString& key) {
         if (p.key != name) continue;
         const float next = param_step(p, ctl_.value(v.insert, p)) == 1 ? 0 : 1;
         std::string why;
-        // param_begin refuses while another control is being moved.
         bool ok = ctl_.param_begin(v.insert, why);
         if (ok) {
             ok = ctl_.param_set(v.insert, name, param_step_value(p, static_cast<int>(next)), why);

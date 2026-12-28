@@ -1,7 +1,7 @@
 # ADR-0406: AS Channel, a console channel strip
 
 Status: Accepted (dsp-engineer, 2026-12-27). Written without a build: nothing
-is compiled or measured; section 7 lists what is open.
+is compiled or measured; section 8 lists what is open.
 
 ## Summary
 
@@ -13,7 +13,8 @@ is compiled or measured; section 7 lists what is open.
 - §4: The fixed voicing of the dynamics and the choices the design left open.
 - §5: Click-free switching.
 - §6: The criteria, checks in `dsp_channel`.
-- §7: Open.
+- §7: The mixer compact view, slot dots and the modern faces.
+- §8: Open.
 
 ## Context
 
@@ -65,7 +66,7 @@ and external key; order and feed; no click at any switch; drawn curve within
 0.3 dB; no heap call in `process()`. `sonora-dsp-measure --processor channel`:
 the common checks.
 
-**8. On the mixer and in two styles** (design sections 5 and 7). Built in the
+**7. On the mixer and in two styles** (design sections 5 and 7). Built in the
 interface only, from the document and the telemetry every insert already
 publishes; no contract changes. The Mix view bar has "Channel view" (off when a
 session opens) for the compact view of AS Channel and AS Console EQ, on strips
@@ -77,7 +78,7 @@ bar, remembered by the machine; it colours AS Channel and the strips' curves,
 not yet AS Console EQ. Filters at the end of their travel read "off" in the
 faceplate's tooltips; the generic panel and automation still show the number.
 
-## Open
+## 8. Open
 
 - Nothing is built or run. No golden file exists.
 - CPU is unmeasured; class A is the target. The bundles are `EXPERIMENTAL`
