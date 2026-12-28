@@ -104,5 +104,7 @@ int finisher_track_panel();
 int finisher_track_roles();
 int limiter_true_peak();
 int tube_sag();
+// faceplates_heads.cpp
+int head_keys();
 
 }  // namespace faceplates

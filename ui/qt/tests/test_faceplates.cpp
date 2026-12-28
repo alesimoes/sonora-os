@@ -11,7 +11,8 @@
 //     a drag (and one printed against its parameter the other way), a bat
 //     toggle, the ratio buttons with Shift for "all buttons", a selector by
 //     its printed position and by its handle, the POWER switch as bypass;
-//   - the meter says NO DATA until a frame arrives, then reads it.
+//   - the meter says NO DATA until a frame arrives, then reads it;
+//   - each classic head's panel has the controls its circuit reads, no more.
 #include <QGuiApplication>
 
 #include "faceplates_common.h"
@@ -21,7 +22,7 @@ using namespace faceplates;
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
-    if (choosing() || racks() || bands_named()) return 1;
+    if (choosing() || racks() || bands_named() || head_keys()) return 1;
     std::printf("  choosing: ok\n");
     if (panel() || band_strip() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || meter_windows() || finisher_track_panel() ||
         finisher_master_panel() || finisher_track_roles() || limiter_true_peak() || tube_sag() || retired_not_listed())

@@ -15,6 +15,8 @@
 #                                     contract headers)
 #   contracts/api -> common/json     (test_ssp_schemas reads ssp/1's JSON
 #                                     schemas, ADR-0337)
+#   ui/qt -> plugins/native          (test_faceplates: each head's panel
+#                                     against its circuit, ADR-0417)
 # The opt-in Claude layer (ADR-0155): its replies become model::Plans. One
 # module, like interchange; it never reaches engine/*, drivers/* or audio.
 assistant -> common/model
