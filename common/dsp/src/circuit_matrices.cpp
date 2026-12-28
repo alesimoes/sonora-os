@@ -48,14 +48,15 @@ namespace circuit_detail {
 
 Valve::Valve(const TriodeDevice& d) : device(d), inv_mu(1.0 / d.mu) {
     // The published law read along one variable each (triode_currents).
+    constexpr double kPerVolt = 128.0;
     const double ku = std::ceil(36.0 / d.c) + 1.0;
     const double kg = std::ceil(36.0 / d.cg) + 1.0;
-    ik.build(-ku, ku, [&](double u, double& y, double& dy) {
+    ik.build(-ku, ku, kPerVolt, [&](double u, double& y, double& dy) {
         const TriodeCurrents c = triode_currents(TriodeLaw::Dempwolf, device, u, 0.0);
         y = c.ip + c.ig;
         dy = c.dip_dvpk * device.mu;
     });
-    ig.build(-kg, kg > 12.0 ? kg : 12.0, [&](double v, double& y, double& dy) {
+    ig.build(-kg, kg > 12.0 ? kg : 12.0, kPerVolt, [&](double v, double& y, double& dy) {
         const TriodeCurrents c = triode_currents(TriodeLaw::Dempwolf, device, v, 0.0);
         y = c.ig;
         dy = c.dig_dvgk;

@@ -28,15 +28,6 @@ namespace {
 // Volts at the first grid for full scale: 0.25 V at -18 dBFS, as VoiceEngine
 // (voice_engine.cpp), so the two kinds of voice are driven alike.
 const double kVoltsPerFs = 0.25 / dsp::db_to_gain(-18.0);
-// The loop agrees when the tap's voltage is this close to what the inverter
-// was solved with: under -80 dB of the inverter's swing through its gain.
-constexpr double kLoopVolts = 1e-4;
-// A first error over this means the circuit has changed regime since the last
-// sample, and its slope with it.
-constexpr double kFreshSlopeVolts = 0.1;
-// Two passes nearer than this say more of the solvers' tolerances than of the
-// loop's slope.
-constexpr double kSecantVolts = 1e-3;
 // A bend of the tap's voltage over this in a sample is a jump, not a curve.
 constexpr double kJumpVolts = 5.0;
 // The panel's sag at which the supply is the circuit's own (HeadKnobs::sag).
@@ -65,11 +56,35 @@ struct Amplifier {
     dsp::CircuitCell inverter;
     dsp::PowerStage power;
     double tap[3] = {};  // the last tap voltages the loop agreed on, newest first
-    double slope = 0.0;  // of the loop's error, as last known; 0: not known
     // The inverter's plates at rest: as the power stage was biased, and now. A
     // pot before them can move them (grid current through it), and the coupling
     // capacitors keep that from the power stage.
     double biased[2] = {}, rest[2] = {};
+};
+
+// The power stage as the inverter's loop sees it.
+class PowerPath final : public dsp::FeedbackPath {
+public:
+    PowerPath(Amplifier& a, double tap) noexcept : a_(a), tap_(tap) {}
+    double close(const double* plates, const double* slope, double at, double reach) noexcept SONORA_RT override {
+        dsp::InverterDrive d;
+        for (std::uint32_t p = 0; p < 2; ++p) {
+            d.plate[p] = a_.biased[p] + (plates[p] - a_.rest[p]);
+            d.slope[p] = slope[p];
+        }
+        d.at = at;
+        d.reach = reach;
+        out_ = a_.power.solve(d, tap_);
+        return tap_ * out_;
+    }
+    double gain(const double* slope) const noexcept SONORA_RT override {
+        return tap_ * (a_.power.slope_a() * slope[0] + a_.power.slope_b() * slope[1]);
+    }
+    double out() const noexcept SONORA_RT { return out_; }
+
+private:
+    Amplifier& a_;
+    double tap_, out_ = 0.0;
 };
 
 }  // namespace
@@ -100,7 +115,6 @@ struct HeadEngine::State {
     void apply(const Controls& c) noexcept SONORA_RT;
     void move_bright(std::uint32_t frames) noexcept SONORA_RT;
     void part_channels() noexcept SONORA_RT;
-    double loop_slope(const Amplifier& a) const noexcept SONORA_RT;
     double power_tick(Amplifier& a, double x) noexcept SONORA_RT;
     void run(Amplifier& a, double* top, std::uint32_t n) noexcept SONORA_RT;
     void reset() noexcept SONORA_RT;
@@ -170,18 +184,8 @@ void HeadEngine::State::part_channels() noexcept SONORA_RT {
     unit[1].inverter.copy_state(unit[0].inverter);
     unit[1].power.copy_state(unit[0].power);
     for (std::uint32_t n = 0; n < 3; ++n) unit[1].tap[n] = unit[0].tap[n];
-    unit[1].slope = unit[0].slope;
     for (std::uint32_t p = 0; p < 2; ++p) unit[1].rest[p] = unit[0].rest[p];
     mono = false;
-}
-
-// d(err) / d(f) of power_tick() at the last solve. Negative feedback keeps it
-// at -1 or below; where it does not, the plain fixed-point step is the safe one.
-double HeadEngine::State::loop_slope(const Amplifier& a) const noexcept SONORA_RT {
-    const double s = tap * (a.power.slope_a() * a.inverter.feedback_slope(0) +
-                            a.power.slope_b() * a.inverter.feedback_slope(1)) -
-                     1.0;
-    return s < -0.5 ? s : -1.0;
 }
 
 // Where the loop is expected: on the last three samples' parabola, unless it
@@ -191,49 +195,24 @@ double predicted(const double (&tap)[3]) noexcept SONORA_RT {
     return std::fabs(second) > kJumpVolts ? tap[0] : tap[0] + first + second;
 }
 
-// The inverter and the power stage at one instant: find the tap voltage that
-// the inverter, the valves and the load agree on. Newton on
-// g(f) = tap * out(f) - f, which falls with f. The slope costs a third of a
-// solve and moves slowly, so the last one serves, brought up to date by the
-// secant through the last two passes, while it does its work: a step that
-// leaves over a tenth of the error, or a first error too large to be the
-// prediction's, has it worked out again. Where both plates cut off, g is
-// a cliff between two gentle slopes and Newton goes from one to the other for
-// ever: when a step has not halved the error, the next one is the secant
-// between the nearest points on either side.
+// The inverter and the power stage at one instant, one Newton solve for both:
+// each of the inverter's steps hands the power stage its plates as straight
+// lines in the tap's voltage, and the power stage finds where on them it, the
+// load and the tap agree.
 double HeadEngine::State::power_tick(Amplifier& a, double x) noexcept SONORA_RT {
-    double f = loop ? predicted(a.tap) : 0.0;
     double plates[dsp::kMaxOutputs] = {};
-    double out = 0.0, f_last = 0.0, err_last = 0.0;
-    double lo = 0.0, err_lo = 0.0, hi = 0.0, err_hi = 0.0;  // err > 0 at lo, < 0 at hi; 0: not known
-    std::uint32_t pass = 1;
-    for (;; ++pass) {
-        a.inverter.solve(x, f, plates);
-        out = a.power.solve(a.biased[0] + (plates[0] - a.rest[0]), a.biased[1] + (plates[1] - a.rest[1]));
-        if (!loop) break;
-        const double err = tap * out - f, size = std::fabs(err);
-        if (size <= kLoopVolts) break;
-        if (pass == kMaxLoopPasses || !std::isfinite(err)) {
-            ++misses;
-            break;
-        }
-        (err > 0.0 ? lo : hi) = f;
-        (err > 0.0 ? err_lo : err_hi) = err;
-        const double before = std::fabs(err_last), moved = f - f_last;
-        if (a.slope == 0.0 || size > (pass == 1 ? kFreshSlopeVolts : 0.1 * before)) {
-            a.slope = loop_slope(a);
-        } else if (pass > 1 && std::fabs(moved) > kSecantVolts) {
-            const double secant = (err - err_last) / moved;
-            if (secant < -0.5) a.slope = secant;
-        }
-        const bool stuck = pass > 1 && size > 0.5 * before && err_lo != 0.0 && err_hi != 0.0;
-        f_last = f;
-        err_last = err;
-        f = stuck ? lo + (hi - lo) * (err_lo / (err_lo - err_hi)) : f - err / a.slope;
+    PowerPath path(a, tap);
+    if (loop) {
+        misses += !a.inverter.solve_loop(x, predicted(a.tap), path, plates);
+        passes = std::max(passes, a.inverter.last_iterations());
+    } else {
+        constexpr double kStill[dsp::kMaxOutputs] = {};
+        a.inverter.solve(x, 0.0, plates);
+        path.close(plates, kStill, 0.0, 0.0);
     }
-    passes = std::max(passes, pass);
     a.inverter.commit();
     a.power.commit();
+    double out = path.out();
     if (!std::isfinite(out)) out = 0.0;
     a.tap[2] = a.tap[1];
     a.tap[1] = a.tap[0];
@@ -263,7 +242,6 @@ void HeadEngine::State::reset() noexcept SONORA_RT {
     rest_chain(a, true);
     a.power.reset();
     for (double& t : a.tap) t = 0.0;
-    a.slope = 0.0;
 }
 
 void HeadEngine::State::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT {

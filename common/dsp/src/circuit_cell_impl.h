@@ -9,6 +9,7 @@
 #include <memory>
 #include <vector>
 
+#include "hermite_table.h"
 #include "sonora/dsp/circuit_cell.h"
 #include "sonora/dsp/math.h"
 #include "triode_solve.h"
@@ -87,54 +88,11 @@ inline void multiply(const double* m, std::uint32_t rows, std::uint32_t cols, co
     }
 }
 
-// Cubic Hermite from values and slopes on a uniform grid (triode.h, Table).
-struct Table {
-    double lo = 0.0, hi = 0.0, inv_h = 0.0;
-    int last = 0;
-    std::vector<double> c;
-
-    template <class F>
-    void build(double from, double to, F law) {
-        constexpr double per_volt = 128.0;
-        const auto n = static_cast<std::uint32_t>((to - from) * per_volt) + 1;
-        const double h = 1.0 / per_volt;
-        lo = from;
-        inv_h = per_volt;
-        hi = from + (n - 1) * h;
-        last = static_cast<int>(n) - 2;
-        c.assign(static_cast<std::size_t>(n - 1) * 4, 0.0);
-        double f0 = 0.0, d0 = 0.0;
-        law(from, f0, d0);
-        for (std::uint32_t i = 0; i + 1 < n; ++i) {
-            double f1 = 0.0, d1 = 0.0;
-            law(from + (i + 1) * h, f1, d1);
-            double* k = &c[static_cast<std::size_t>(i) * 4];
-            k[0] = f0;
-            k[1] = d0 * h;
-            k[2] = 3.0 * (f1 - f0) - (2.0 * d0 + d1) * h;
-            k[3] = 2.0 * (f0 - f1) + (d0 + d1) * h;
-            f0 = f1;
-            d0 = d1;
-        }
-    }
-    bool eval(double x, double& y, double& dy) const noexcept SONORA_RT {
-        if (!(x >= lo && x < hi)) return false;
-        const double t = (x - lo) * inv_h;
-        int i = static_cast<int>(t);
-        i = i > last ? last : i;
-        const double s = t - static_cast<double>(i);
-        const double* k = &c[static_cast<std::size_t>(i) * 4];
-        y = k[0] + s * (k[1] + s * (k[2] + s * k[3]));
-        dy = (k[1] + s * (2.0 * k[2] + s * 3.0 * k[3])) * inv_h;
-        return true;
-    }
-};
-
 // One device's law, tabulated once and then only read.
 struct Valve {
     TriodeDevice device;
     double inv_mu = 0.0;
-    Table ik, ig;  // cathode current of vpk / mu + vgk; grid current of vgk
+    HermiteTable ik, ig;  // cathode current of vpk / mu + vgk; grid current of vgk
 
     explicit Valve(const TriodeDevice& d);
     // i = (ip, ig); ji = (dip/dvgk, dip/dvpk, dig/dvgk).
@@ -175,6 +133,17 @@ struct State {
     bool at_rest = true;            // nothing but silence since the operating point
 };
 
+// Where the feedback of a loop still may be, within one solve_loop().
+struct LoopSearch {
+    static constexpr double kNone = 1e9;
+    double lo = -kNone, hi = kNone;
+    double moved = 0.0;
+    bool sure = false;        // the valves are settled when it is asked: lo and hi hold
+    bool halved = false;      // the last step went to the middle
+    std::uint32_t along = 0;  // steps that kept their direction and size
+    double step(double f, double want, double small) noexcept SONORA_RT;
+};
+
 // The last solve(), until commit() makes it the past.
 struct Trial {
     enum class Kind : std::uint8_t { None, Rest, Solved, Failed };
@@ -184,6 +153,9 @@ struct Trial {
     double ji[3 * kMaxTriodes] = {};
     double m[kPorts][kPorts] = {};
     Kind kind = Kind::None;
+    bool agreed = true;  // within kMaxIterations
+    LoopSearch search;
+    bool met = true;  // the feedback went where the last line asked
 };
 
 }  // namespace circuit_detail
@@ -233,7 +205,7 @@ struct CircuitCell::Impl {
     circuit_detail::Trial trial;
     double op_node[kNodes] = {};
     bool op_stale = false;
-    std::uint32_t max_iter = 0;
+    std::uint32_t max_iter = 0, last_iter = 0;
     std::uint64_t restart_count = 0;
 
     // circuit_matrices.cpp
@@ -259,8 +231,11 @@ struct CircuitCell::Impl {
     void rest() noexcept SONORA_RT;
     void settle() noexcept SONORA_RT;
     template <std::uint32_t P>
-    bool newton(const double* p) noexcept SONORA_RT;
-    void solve_sample(double input, double feedback, double* out) noexcept SONORA_RT;
+    bool newton(double* p, FeedbackPath* path) noexcept SONORA_RT;
+    template <std::uint32_t P>
+    bool close_loop(const double* i, const double* ji, FeedbackPath& path, double* p, double* d) noexcept SONORA_RT;
+    // `path` null: the feedback stays at `feedback`.
+    void solve_sample(double input, double feedback, FeedbackPath* path, double* out) noexcept SONORA_RT;
     template <std::uint32_t P>
     void advance() noexcept SONORA_RT;
 };

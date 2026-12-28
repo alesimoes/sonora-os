@@ -69,6 +69,15 @@ struct PowerStageSpec {
     Value feedback_tap;
 };
 
+// The inverter's plates as the stage sees them within one sample: `plate` when
+// the feedback tap is at `at` volts, moving `slope` volts per volt of it up to
+// `reach` volts either side. A stage out of its loop has no slope.
+struct InverterDrive {
+    double plate[2] = {};
+    double slope[2] = {};
+    double at = 0.0, reach = 0.0;
+};
+
 class PowerStage {
 public:
     static constexpr std::uint32_t kMaxIterations = 16;
@@ -86,6 +95,9 @@ public:
 
     // As CircuitCell: solve() changes no state. Returns the voltage on the load.
     double solve(double plate_a, double plate_b) noexcept SONORA_RT;
+    // The same with the loop closed: the load's voltage, whose share `tap`
+    // goes back to an inverter as straight as `drive` says.
+    double solve(const InverterDrive& drive, double tap) noexcept SONORA_RT;
     void commit() noexcept SONORA_RT;
     double slope_a() const noexcept SONORA_RT;  // d(out) / d(plate) at the last solve()
     double slope_b() const noexcept SONORA_RT;

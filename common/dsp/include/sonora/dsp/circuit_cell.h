@@ -46,9 +46,26 @@ private:
     std::unique_ptr<Impl> p_;
 };
 
+// What stands between a cell's outputs and its feedback node.
+class FeedbackPath {
+public:
+    // The feedback voltage that this path and the cell agree on, the cell
+    // taken as straight: its outputs are `out` with the feedback at `at`, and
+    // move `slope` volts per volt of it, up to `reach` volts either side; past
+    // that its valves are bent beyond use and the outputs are taken to stand.
+    virtual double close(const double* out, const double* slope, double at, double reach) noexcept SONORA_RT = 0;
+    // d(feedback) / d(at) through the path alone, at the last close().
+    virtual double gain(const double* slope) const noexcept SONORA_RT = 0;
+
+protected:
+    ~FeedbackPath() = default;
+};
+
 class CircuitCell {
 public:
     static constexpr std::uint32_t kMaxIterations = 12;
+    // With a loop closed round it: the feedback has to be found as well.
+    static constexpr std::uint32_t kMaxLoopIterations = 64;
     static constexpr std::uint32_t kMaxControls = 32;
 
     CircuitCell();
@@ -86,6 +103,13 @@ public:
     void commit() noexcept SONORA_RT;
     // d(output) / d(feedback) at the last solve(): the loop's Newton step.
     double feedback_slope(std::uint32_t output) const noexcept SONORA_RT;
+    // One sample with a loop closed round the cell: `path` turns the outputs
+    // into the feedback voltage, inside the same Newton solve, so the loop
+    // agrees when the valves do and there is nothing to iterate outside.
+    // `guess`: where the feedback is expected. False when
+    // kMaxLoopIterations did not suffice; the last step is then taken as it is.
+    bool solve_loop(double input, double guess, FeedbackPath& path, double* out) noexcept SONORA_RT;
+    std::uint32_t last_iterations() const noexcept SONORA_RT;
 
     double rest_voltage(Node n) const noexcept SONORA_RT;  // the operating point
     // Linearised at the operating point, continuous time. Not real-time.
