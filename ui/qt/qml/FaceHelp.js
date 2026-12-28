@@ -151,6 +151,20 @@ const own = {
         duck_threshold: "How loud the low end of the key must be before the added signal goes down.",
         listen: "Added: hear only what the unit adds. It is never in a bounce."
     },
+    stepped_eq: {
+        low_freq: "Where the low band works.",
+        low_gain: "Boost or cut of the low band. With Q on AUTO the bell gets narrower as you turn further.",
+        low_shape: "Down: a shelf, everything below the frequency. Up: a peak around it.",
+        low_q: "AUTO: broad at small gains, narrow at large ones. A number holds that bandwidth: higher is narrower.",
+        lowmid_freq: "Where the low mid band works.",
+        lowmid_gain: "Boost or cut around the low mid frequency; the bell narrows as you turn further.",
+        highmid_freq: "Where the high mid band works.",
+        highmid_gain: "Boost or cut around the high mid frequency; the bell narrows as you turn further.",
+        high_freq: "Where the high band works.",
+        high_gain: "Boost or cut of the high band. With Q on AUTO the bell gets narrower as you turn further.",
+        high_shape: "Down: a shelf, everything above the frequency. Up: a peak around it.",
+        high_q: "AUTO: broad at small gains, narrow at large ones. A number holds that bandwidth: higher is narrower."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -161,7 +175,7 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("duck_threshold") ? "root"has("mono_safety") ? "micro_pitch" : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("duck_threshold") ? "root"has("mono_safety") ? "micro_pitch" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").

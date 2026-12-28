@@ -126,6 +126,19 @@ std::vector<FaceRack> more_racks() {
           select("tail_mode", "BOOST MODE", {"NO TAIL", "TAIL"}, 2), select("mode", "SOURCE", {"BOOST", "TONE"}, 2),
           small("glide", "GLIDE", 2), select("listen", "LISTEN", {"OFF", "ADDED"}, 2)},
          "note_hz", "added"},
+        // A discrete four-band equalizer: black, metal-capped knobs, a column a band with its
+        // gain over its stepped frequency; under the outer columns their shape and Q switches.
+        {"stepped_eq", "AS Stepped EQ", "AS Stepped EQ", "DISCRETE EQUALIZER", 0xff232428, 0xff151619, 0xffe8e6e0, "paint", 4,
+         "knurled", false,
+         {banded(1, big("low_gain", "LOW", db12)), banded(2, big("lowmid_gain", "LOW MID", db12)),
+          banded(3, big("highmid_gain", "HIGH MID", db12)), banded(4, big("high_gain", "HIGH", db12)),
+          banded(1, wheel("low_freq", "FREQ", {"30", "40", "60", "100", "200", "300", "400"}, 1)),
+          banded(2, wheel("lowmid_freq", "FREQ", {"80", "150", "200", "300", "500", "700", "1k"}, 1)),
+          banded(3, wheel("highmid_freq", "FREQ", {"800", "1.5k", "2.5k", "3.5k", "5k", "8k", "10k"}, 1)),
+          banded(4, wheel("high_freq", "FREQ", {"2.5k", "5k", "7k", "10k", "12k", "15k", "20k"}, 1)),
+          banded(1, toggle("low_shape", "PEAK", 2)), banded(1, select("low_q", "Q", {"AUTO", "0.5", "1", "2", "3"}, 2)),
+          small("output", "OUTPUT", 2), banded(4, select("high_q", "Q", {"AUTO", "0.5", "1", "2", "3"}, 2)),
+          banded(4, toggle("high_shape", "PEAK", 2))}},
         // A vocal balancer: warm plum, depth and threshold, the bands on a switch.
         {"vocal_balance", "AS Vocal Balance", "AS Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
          "pointer", false,

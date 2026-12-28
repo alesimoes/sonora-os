@@ -45,6 +45,7 @@
 #include "sonora/native/reverb.h"
 #include "sonora/native/root.h"
 #include "sonora/native/saturator.h"
+#include "sonora/native/stepped_eq.h"
 #include "sonora/native/stereo_lock.h"
 #include "sonora/native/sub.h"
 #include "sonora/native/tape.h"
@@ -97,6 +98,7 @@ const std::map<std::string, Make> kProcessors = {
     {"reverb", [] { return make_reverb(); }},
     {"root", [] { return make_root(); }},
     {"saturator", [] { return make_saturator(); }},
+    {"stepped_eq", [] { return make_stepped_eq(); }},
     {"stereo_lock", [] { return make_stereo_lock(); }},
     {"sub", [] { return make_sub(); }},
     {"tape", [] { return make_tape(); }},
