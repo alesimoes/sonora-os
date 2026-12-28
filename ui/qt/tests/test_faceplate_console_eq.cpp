@@ -3,13 +3,15 @@
 // AS Console EQ's editor (FaceplateConsoleEq.qml): which plug-in gets it, that
 // every control on it moves its own parameter, that it fits the smallest
 // window with no scroll, and that no text runs into anything, with the
-// response window shown and hidden and at every end of the selectors.
+// response window shown and hidden and at every end of the selectors; and the
+// strip's compact view.
 #include <QGuiApplication>
 #include <cstdio>
 #include <string>
 
 #include "clarity_rig.h"
 #include "faceplate_text.h"
+#include "faceplate_words.h"
 #include "plugin_faceplate.h"
 #include "scenes/faceplate_catalog.h"
 
@@ -137,12 +139,31 @@ int layout() {
     return 0;
 }
 
+// The strip's compact view (design section 7): the curve and four settings,
+// no section chips; the slot keeps the name alone, without dots.
+int strip() {
+    ClarityRig r(2, {facecat::console_eq()});
+    CHECK(r.open("mix", 1280, 900));
+    QQuickItem* slot = named(r.root, k("insert_0_0"));
+    CHECK(slot != nullptr && named(slot, k("slotDot_0")) == nullptr);
+    r.mixer.setShowChannelView(true);
+    r.polish();
+    QQuickItem* unit = named(r.root, k("stripUnit0"));
+    CHECK(unit != nullptr && unit->isVisible());
+    CHECK(named(unit, k("stripUnitChip_0_EQ")) == nullptr);
+    CHECK(overlapping_words(r.root, unit, "Console EQ compact view") == 0);
+    QTest::mouseClick(&r.view, Qt::LeftButton, {}, centre(unit));
+    r.settle();
+    CHECK(r.inserts.panelOpen());
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
-    if (chosen() || controls() || layout()) return 1;
+    if (chosen() || controls() || layout() || strip()) return 1;
     std::puts("faceplate_console_eq: ok");
     return 0;
 }

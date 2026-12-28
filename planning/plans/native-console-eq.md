@@ -12,6 +12,6 @@ on `design/console-eq-channel`; decisions: ADR-0405). Difficulty M, risk med.
 ## Left
 - Build and run the suites; generate the golden files; measure CPU (class B),
   then drop `EXPERIMENTAL`.
-- Mixer compact view and slot name (design section 7).
+- Modern colours of the faceplate (design section 5); the compact view uses them.
 - The faceplate text test with a forced DejaVu Sans pass and both themes (the
   application has one theme today).

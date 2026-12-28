@@ -30,5 +30,6 @@ and tested, not installed) until CPU class B is measured.
    for the same reason (the mockup had it in the drawer). The shared parts
    (`FaceDualKnob`, `FaceLitButton`, `FaceLadder`, `FaceChain`, the `cap` look
    of `FaceKnob`) are for AS Channel too.
-7. **Not done here:** the compact view and slot dots on the mixer strip (plan
-   section 7), which belong to the strip work shared with AS Channel.
+7. **On the mixer** the compact view (curve and four settings) and the plain
+   slot name are built with AS Channel's strip work (ADR-0406 section 7). The
+   modern colours of this faceplate are not built.

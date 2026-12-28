@@ -16,4 +16,5 @@ One slice, dsp-engineer; difficulty L, risk med (one plugin).
 then a bench on the reference machine before the bundles lose EXPERIMENTAL.
 
 ## Not in this slice
-Mixer compact view and slot dots; golden files; CPU figure.
+Golden files; CPU figure. (The mixer compact view and slot dots followed on
+the same branch, ADR-0406 section 7.)
