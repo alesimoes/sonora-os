@@ -6,7 +6,7 @@ const HEADS = {
   razor: { name: "Razor", sub: "High-gain 120", panel: [172, 100], strip: ["gate", "tight", "sag"] },
   brass: { name: "Brass", sub: "Cascade 100", panel: [170, 100], strip: ["gate", "tight", "sag", "depth", "bright"] },
   crown: { name: "Crown", sub: "Master 100", panel: [170, 100], strip: ["gate", "tight", "sag", "depth", "bright"] },
-  anvil: { name: "Anvil", sub: "Rectified 100", panel: [164, 108], strip: ["gate", "tight", "sag", "depth", "bright"] },
+  anvil: { name: "Anvil", sub: "Dual Channel 100", panel: [164, 108], strip: ["gate", "tight", "sag", "depth", "bright"] },
   chime: { name: "Chime", sub: "Top Boost 30", panel: [66, 108], strip: ["gate", "tight", "sag", "bright"] },
   spike: { name: "Spike", sub: "Ultra lead 100", panel: [164, 108], strip: ["gate", "tight", "sag", "bright"] },
   anchor: { name: "Anchor", sub: "Two channel 100", panel: [164, 110], strip: ["gate", "tight", "sag"] },
