@@ -7,7 +7,7 @@ const HEADS = {
   brass: { name: "Brass", sub: "Cascade 100", panel: [170, 100], strip: ["gate", "tight", "sag", "depth", "bright"] },
   crown: { name: "Crown", sub: "Master 100", panel: [170, 100], strip: ["gate", "tight", "sag", "depth", "bright"] },
   anvil: { name: "Anvil", sub: "Dual Channel 100", panel: [164, 108], strip: ["gate", "tight", "sag", "depth", "bright"] },
-  chime: { name: "Chime", sub: "Top Boost 30", panel: [66, 108], strip: ["gate", "tight", "sag", "bright"] },
+  chime: { name: "Chime", sub: "30", panel: [66, 108], strip: ["gate", "tight", "sag", "bright"] },
   bulwark: { name: "Bulwark", sub: "Ultra lead 100", panel: [164, 108], strip: ["gate", "tight", "sag", "bright"] },
   forge: { name: "Forge", sub: "Two channel 100", panel: [164, 110], strip: ["gate", "tight", "sag"] },
   ember: { name: "Ember", sub: "Compact 15", panel: [164, 122], box: [180, 80, 540, 218], strip: ["gate", "tight", "sag", "depth", "bright"] },

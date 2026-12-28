@@ -113,7 +113,7 @@ const PANELS = {
     jack(g, t, 70, 103); jack(g, t, 70, 143);
     label(g, 70, 87, "INPUT 1", 8, ink); label(g, 70, 164, "INPUT 2", 8, ink);
     const o = { style: "pointer", drop: 42 };
-    header(g, t, 275, 80, 260, "TOP BOOST CHANNEL");
+    header(g, t, 275, 80, 260, "BRILLIANT CHANNEL");
     dial(g, t, 170, y, "VOLUME", 0.55, o);
     dial(g, t, 275, y, "TREBLE", 0.65, o);
     dial(g, t, 380, y, "BASS", 0.45, o);

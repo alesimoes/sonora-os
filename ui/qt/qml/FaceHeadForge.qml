@@ -196,7 +196,10 @@ Item {
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
-                onClicked: pull.flip()
+                onClicked: (m) => {
+                    if (m.modifiers & Qt.AltModifier) head.face.reset(pull.param)
+                    else pull.flip()
+                }
             }
             Tip {
                 scale: 1 / head.face.drawScale

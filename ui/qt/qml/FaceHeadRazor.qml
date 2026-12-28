@@ -222,14 +222,19 @@ Item {
 
     // Power is the insert's bypass.
     Item {
+        id: power
         objectName: "faceToggle_host"
         x: 789; y: 203; width: 24; height: 36
         Accessible.role: Accessible.CheckBox
         Accessible.name: "Power (bypass)"
         Accessible.checked: !head.bypassed
+        Accessible.onPressAction: head.bypassClicked()
+        activeFocusOnTab: true
+        Keys.onSpacePressed: head.bypassClicked()
+        Keys.onReturnPressed: head.bypassClicked()
         Rectangle {
             x: 2; y: 2; width: 20; height: 32; radius: 2
-            color: "#0c0c0c"; border.color: "#6c6c6c"
+            color: "#0c0c0c"; border.color: power.activeFocus ? "#ffffff" : "#6c6c6c"
             Rectangle { x: 2; y: head.bypassed ? 16 : 2; width: 16; height: 14
                         color: head.bypassed ? "#33302d" : "#8e2a22" }
         }

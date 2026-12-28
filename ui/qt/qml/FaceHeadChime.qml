@@ -13,7 +13,7 @@ Item {
     property bool bypassed: false
     signal bypassClicked()
     readonly property var keys: [
-        "gain", "treble", "bass", "cut", "master"
+        "gain", "bright", "treble", "bass", "cut", "master"
     ]
 
     readonly property color ink: "#efe3c4"
@@ -96,7 +96,7 @@ Item {
     Rectangle { x: 52; y: 34; width: 796; height: 26; color: "#171616"; border.color: head.trim }
     Legend {
         cx: 450; cy: 47
-        text: "AS Chime  /  TOP BOOST 30"
+        text: "AS Chime  /  30"
         color: "#ece9e2"
         font { pixelSize: 14; letterSpacing: 3 }
     }
@@ -123,13 +123,22 @@ Item {
         }
     }
 
-    Header { cx: 275; span: 260; text: "TOP BOOST CHANNEL" }
+    Header { cx: 275; span: 260; text: "BRILLIANT CHANNEL" }
     Dial { param: "gain"; cx: 170; caption: "VOLUME" }
     Dial { param: "treble"; cx: 275; caption: "TREBLE" }
     Dial { param: "bass"; cx: 380; caption: "BASS" }
     Header { cx: 549; span: 180; text: "OUTPUT" }
     Dial { param: "cut"; cx: 497; caption: "CUT" }
     Dial { param: "master"; cx: 601; caption: "MASTER" }
+
+    FaceToggle {
+        x: 655 - width / 2
+        y: 120 - height / 2
+        face: head.face
+        param: "bright"
+        mini: true
+    }
+    Legend { cx: 655; cy: 159; text: "BRIGHT"; font.pixelSize: 8 }
 
     // The pilot lamp: lit while the head plays.
     Rectangle {

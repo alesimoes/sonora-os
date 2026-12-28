@@ -123,7 +123,7 @@ Item {
         onFlipped: head.bypassClicked()
         hint: "Power (bypass)"
         upLabel: "ON"
-        downLabel: "MAINS"
+        downLabel: "OFF"
         ink: head.ink
         labelPx: 8
     }
@@ -167,12 +167,15 @@ Item {
     Dial { face: head.face; centre: 567; param: "gain_2" }
     Legend { centre: 567; middle: 261; text: "II  NORMAL" }
 
-    Legend { centre: 640; middle: 187; px: 9; text: "CASCADE" }
+    // Mini, and a little low: a word at each end leaves its title the top edge.
+    Legend { centre: 640; middle: 177; px: 9; text: "CASCADE" }
     FaceToggle {
-        x: 640 - width / 2; y: head.knobY - 30
+        x: 640 - width / 2; y: 184
+        mini: true
         face: head.face
         param: "cascade"
-        downLabel: "IN"
+        upLabel: "IN"
+        downLabel: "OUT"
         ink: head.ink
         labelPx: 8
     }
