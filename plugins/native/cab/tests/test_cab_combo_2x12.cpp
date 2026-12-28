@@ -1,9 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The 2x12 open combo and its bell 15: the speaker's curve against the maker's
-// stated range, the box against its own size, and the miked response where the
-// cabinet model computes one. Exit 77 (skipped): the model is not there yet,
-// so only the parts' figures were checked.
+// stated range, the box against its own size, and the miked response.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -128,10 +126,6 @@ int main() {
     check_speaker();
     check_box();
     const bool computed = check_response();
-    if (failures != 0) return 1;
-    if (!computed) {
-        std::puts("skipped: no miked response for the 2x12 combo (cab_model.cpp not written)");
-        return 77;
-    }
-    return 0;
+    CHECK(computed);
+    return failures == 0 ? 0 : 1;
 }

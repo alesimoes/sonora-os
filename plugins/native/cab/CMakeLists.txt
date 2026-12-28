@@ -28,20 +28,16 @@ target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_ds
 
 sonora_native_quality_test(cab)
 
-# One test a part slice; each is wired once its file is in the tree. 77: the
-# cabinet model computes nothing for it yet.
+# One test a part.
 foreach(part IN ITEMS slant_broad:slant cab_straight:straight cab_oversize:oversize cab_combo_2x12:combo212
                       cab_closed212:closed212 mic_dynamic:mic_dynamic mic_ribbon:mic_ribbon
                       mic_large_dynamic:mic_large_dynamic mic_condenser:mic_condenser)
   string(REPLACE ":" ";" part "${part}")
   list(GET part 0 file)
   list(GET part 1 name)
-  if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_${file}.cpp")
-    add_executable(test_native_cab_${name} tests/test_${file}.cpp)
-    target_link_libraries(test_native_cab_${name} PRIVATE sonora_native_cab sonora_cabinets sonora_dsp)
-    add_test(NAME native_cab_${name} COMMAND test_native_cab_${name})
-    set_tests_properties(native_cab_${name} PROPERTIES SKIP_RETURN_CODE 77)
-  endif()
+  add_executable(test_native_cab_${name} tests/test_${file}.cpp)
+  target_link_libraries(test_native_cab_${name} PRIVATE sonora_native_cab_model)
+  add_test(NAME native_cab_${name} COMMAND test_native_cab_${name})
 endforeach()
 
 # The WAV reader is common/audiofile's. The neutral (Portable) build now
