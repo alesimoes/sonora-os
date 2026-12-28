@@ -29,6 +29,10 @@ target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_ds
 
 sonora_native_quality_test(cab)
 
+add_executable(test_native_cab_stage tests/test_cab_stage.cpp)
+target_link_libraries(test_native_cab_stage PRIVATE sonora_native_cab sonora_native_cab_model sonora_cabinets)
+add_test(NAME native_cab_stage COMMAND test_native_cab_stage)
+
 # One test a part slice; each is wired once its file is in the tree. 77: the
 # cabinet model computes nothing for it yet.
 foreach(part IN ITEMS slant_broad:slant cab_straight:straight cab_oversize:oversize cab_combo_2x12:combo212
