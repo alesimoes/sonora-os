@@ -169,7 +169,7 @@ sonora_define_portable_target()
 if(UNIX)
   foreach(_pt test-install-script test-launcher-limits test-apply-update
                  test-launcher-open test-mime-package
-                 test-installer-association)
+                 test-installer-association test-kit-leak-guard)
     add_test(NAME packaging_${_pt}
              COMMAND bash ${CMAKE_SOURCE_DIR}/tools/${_pt}.sh)
     set_tests_properties(packaging_${_pt} PROPERTIES
