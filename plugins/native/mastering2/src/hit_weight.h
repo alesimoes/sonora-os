@@ -46,7 +46,7 @@ private:
     std::uint32_t history_pos_ = 0, history_back_ = 1;
     double before_tone_[kTones] = {};
 
-    double heard_ = 0.0;  // seconds since reset
+    double heard_ = 0.0;  // seconds since the first signal
     bool hit_ = false;
     double age_ = 0.0;    // seconds since the hit began, or ended
     double before_ = 0.0, top_ = 0.0;
