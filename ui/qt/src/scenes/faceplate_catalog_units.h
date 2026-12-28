@@ -57,7 +57,7 @@ inline api::PluginInfo punch() {
          real_log("release", "Release", 50, 3500, 200, "ms"),
          real_choice("ratio", "Ratio", {"1:1", "2:1", "3:1", "4:1", "6:1", "10:1 opto", "20:1", "limit", "all buttons"}, 3),
          real("output", "Output", -24, 24, 0, "dB"), real_choice("distortion", "Distortion", {"clean", "even", "odd"}),
-         toggle("sc_hpf", "Detector high-pass", 0, ""), toggle("link", "Stereo link", 1, ""),
+         toggle("sc_hpf", "Detector high-pass 100 Hz", 0, ""), toggle("link", "Stereo link", 1, ""),
          real("mix", "Mix", 0, 100, 100, "%"), toggle("external_sc", "External key", 0, ""),
          real_choice("quality", "Quality", {"eco (no latency)", "standard (4x)", "high (8x)"})},
         dynamics_levels());

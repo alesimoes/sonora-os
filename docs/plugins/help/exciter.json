@@ -40,7 +40,7 @@
   ],
   "technical": [
     {"topic": "Curve", "text": "tanh with a bias, so both even and odd harmonics appear, played through first-order antiderivative anti-aliasing."},
-    {"topic": "Oversampling", "text": "2x, 4x or 8x on the added signal only; the signal itself is only delayed. Off runs at the session rate: no latency, more aliasing at high drive and a softer extreme top in what is added."},
+    {"topic": "Oversampling", "text": "2x, 4x or 8x on the added signal only; the signal itself is only delayed. Off runs at the session rate: no latency, the same top end, more aliasing at high drive."},
     {"topic": "Phase", "text": "The side paths are filtered with ordinary filters, so their sum with the signal shifts around Tune: at full mix and low drive there is a dip of up to 2.5 dB an octave below High tune."}
   ],
   "circuit": "circuits/exciter.svg",

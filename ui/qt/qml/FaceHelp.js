@@ -116,7 +116,7 @@ const own = {
         release: "How fast the compressor lets go.",
         ratio: "How hard what is over the threshold is held. 10 OPT is a slow optical curve; ALL is every ratio button in at once.",
         distortion: "Adds colour: clean, even harmonics or odd harmonics.",
-        sc_hpf: "Keeps the low end out of the detector, so a kick does not pump the whole signal.",
+        sc_hpf: "Keeps what is under 100 Hz out of the detector, so a kick does not pump the whole signal.",
         link: "Both sides get the same gain reduction.",
         external_sc: "The compressor listens to the side chain input.",
         output: "Level after the compressor, to make up what it took."

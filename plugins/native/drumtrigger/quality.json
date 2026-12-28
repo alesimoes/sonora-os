@@ -1,7 +1,20 @@
 {
   "processor": "org.sonora.drumtrigger",
   "class": "A",
-  "note": "Plan dsp.drum_trigger section 7, held by tests/test_trigger.cpp on synthetic drums. Not yet driven by sonora-dsp-measure: no golden files, and the CPU figure is not measured.",
+  "note": "Plan dsp.drum_trigger section 7, held by tests/test_trigger.cpp on synthetic drums; the common checks and the CPU figure by tests/test_quality.cpp. No golden files: a render depends on the kit loaded, and test_trigger.cpp holds what a hit plays.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": [
+    "threshold",
+    "reject",
+    "retrigger",
+    "dynamics",
+    "ref_level",
+    "mix",
+    "offset",
+    "length",
+    "level"
+  ],
   "cpu": {
     "p999_us": 20.0,
     "max_us": 50.0

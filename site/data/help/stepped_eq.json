@@ -40,7 +40,7 @@
       "label": "Low shape",
       "range": "shelf, peak",
       "default": "shelf",
-      "what": "A shelf below the frequency, or a bell around it.",
+      "what": "A shelf below the frequency, or a bell around it. A shelf is at half its gain at the frequency.",
       "tips": ""
     },
     {
@@ -49,7 +49,7 @@
       "range": "auto, 0.5, 1, 2, 3",
       "default": "auto",
       "what": "The low band's bandwidth.",
-      "tips": "Auto follows the gain; a number holds it, higher is narrower. A shelf takes at most 2."
+      "tips": "Auto follows the gain; a number holds it, higher is narrower. On a shelf, a Q above 0.7 overshoots around the corner, further the higher it is."
     },
     {
       "key": "lowmid_freq",
@@ -104,7 +104,7 @@
       "label": "High shape",
       "range": "shelf, peak",
       "default": "shelf",
-      "what": "A shelf above the frequency, or a bell around it.",
+      "what": "A shelf above the frequency, or a bell around it. A shelf is at half its gain at the frequency.",
       "tips": ""
     },
     {
@@ -113,7 +113,7 @@
       "range": "auto, 0.5, 1, 2, 3",
       "default": "auto",
       "what": "The high band's bandwidth.",
-      "tips": "Auto follows the gain; a number holds it, higher is narrower. A shelf takes at most 2."
+      "tips": "Auto follows the gain; a number holds it, higher is narrower. On a shelf, a Q above 0.7 overshoots around the corner, further the higher it is."
     },
     {
       "key": "output",

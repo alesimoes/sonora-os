@@ -70,6 +70,7 @@ void SideChain::reset() noexcept {
         c.low_pre.reset();
         c.low_dc.reset();
         c.low_post.reset();
+        c.high_flat.reset();
         c.high_curve.reset(kBias);
         c.low_curve.reset(kBias);
     }
@@ -100,7 +101,7 @@ void SideChain::tick(double* const* x, std::uint32_t at, std::uint32_t channels,
     for (std::uint32_t c = 0; c < channels; ++c) {
         Channel& s = ch_[c];
         const double in = x[c][at];
-        const double h = s.high_post.tick(hq, shape(s.high_curve, s.high_pre.tick(hp, in), high));
+        const double h = s.high_post.tick(hq, s.high_flat.tick(shape(s.high_curve, s.high_pre.tick(hp, in), high)));
         const double l = shape(s.low_curve, s.low_pre.tick(lp, in), low);
         x[c][at] = h + s.low_post.tick(lq, s.low_dc.tick(ld, l));
     }

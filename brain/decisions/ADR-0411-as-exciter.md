@@ -49,8 +49,12 @@ points over -16..16).
 `quality`: eco 2x, standard 4x, high 8x (linear-phase half-bands,
 `common/dsp/oversampling.h`), off (1x, default, no latency). The input is
 delayed by the oversampler's latency and added unfiltered, so Mix 0 is bit for
-bit the input. At off, ADAA's half-sample average softens the added signal at
-the top (about -2 dB at 10 kHz at 48 kHz) and aliasing is higher.
+bit the input. ADAA averages two neighbouring samples, cos(w/2): at off that
+alone is 3 dB down at 12 kHz at 48 kHz. Every default reports 0 samples
+(ADR-0011 amendment 3), so the default is not moved to an oversampled quality;
+the high side undoes the average with a one-pole inverse of no latency
+(`AverageInverse`, pole 0.75), and `dsp_exciter` holds the default flat at
+4, 8, 12 and 16 kHz. Aliasing at off stays higher.
 
 ## 4. Listen
 

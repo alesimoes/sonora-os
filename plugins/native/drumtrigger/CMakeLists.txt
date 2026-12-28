@@ -16,6 +16,17 @@ add_test(NAME native_drumtrigger_contract COMMAND test_native_drumtrigger_contra
 add_test(NAME native_drumtrigger COMMAND test_native_drumtrigger_trigger)
 add_test(NAME native_drumtrigger_rt COMMAND test_native_drumtrigger_rt)
 
+# The common harness checks and the CPU figure (--cpu SECONDS), and how much
+# attack the leakage test needs (ADR-0400 section 4).
+add_executable(test_native_drumtrigger_quality tests/test_quality.cpp)
+target_link_libraries(test_native_drumtrigger_quality PRIVATE sonora_native_drumtrigger sonora_drumkit sonora_dsp_measure)
+add_test(NAME native_drumtrigger_quality
+  COMMAND test_native_drumtrigger_quality ${CMAKE_CURRENT_SOURCE_DIR}/quality.json)
+add_executable(test_native_drumtrigger_leakage tests/test_leakage.cpp)
+target_include_directories(test_native_drumtrigger_leakage PRIVATE src)
+target_link_libraries(test_native_drumtrigger_leakage PRIVATE sonora_native_drumtrigger sonora_drumkit)
+add_test(NAME native_drumtrigger_leakage COMMAND test_native_drumtrigger_leakage)
+
 # The two kits the bundle driver loads are written by the build from
 # drumkit/fakes.h: an .askit is never committed.
 add_executable(sonora_drumtrigger_test_kits tests/make_test_kits.cpp)

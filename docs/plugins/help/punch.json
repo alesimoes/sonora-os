@@ -70,7 +70,7 @@
     },
     {
       "key": "sc_hpf",
-      "label": "Detector high-pass",
+      "label": "Detector high-pass 100 Hz",
       "range": "off, on",
       "default": "off",
       "what": "The detector ignores the lows below about 100 Hz, so a kick does not pull the whole signal down.",

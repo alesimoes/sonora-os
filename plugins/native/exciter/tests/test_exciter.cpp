@@ -165,6 +165,17 @@ double added_gain_db(Settings s, double hz, double dbfs) {
     return level_db(run(s, measure::sine(kFs, hz, dbfs, 1.0)), hz) - dbfs;
 }
 
+// The default quality runs at the session rate. What it adds must not lose its
+// top there: the curve's anti-aliasing alone is 3 dB down at 12 kHz at 48 kHz.
+void default_quality_keeps_the_top() {
+    for (const auto& [hz, bar] : {std::pair{4000.0, 0.1}, {8000.0, 0.2}, {12000.0, 0.3}, {16000.0, 0.6}}) {
+        const Settings s = {{"listen", 1.0f}, {"high_tune", 600.0f}, {"high_drive", 0.0f}, {"high_mix", 100.0f}};
+        const double got = level_db(run(s, measure::sine(kFs, hz, -40.0, 1.0)), hz) + 40.0;
+        std::printf("added signal at the default quality, %.0f Hz: %+.2f dB\n", hz, got);
+        expect(std::fabs(got) < bar, "default quality: level of the added top, dB", got);
+    }
+}
+
 // Output is flat gain in dB over the whole signal.
 void output_is_decibels() {
     const Chans in = measure::noise(kFs, -18.0, 0.25, 5);
@@ -245,6 +256,7 @@ int main() {
     output_is_decibels();
     mix_and_drive_are_percentages();
     tune_is_the_corner();
+    default_quality_keeps_the_top();
     aliasing();
     listen_never_prints_in_a_bounce();
     block_size_does_not_matter();

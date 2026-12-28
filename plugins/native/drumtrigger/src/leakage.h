@@ -61,8 +61,8 @@ struct Shape3 {
 class SampleShape {
 public:
     // Not real-time.
-    void build(const float* x, std::size_t frames, double rate) {
-        const std::size_t n = static_cast<std::size_t>(std::ceil(kShapeSeconds * rate)) + 1;
+    void build(const float* x, std::size_t frames, double rate, double seconds = kShapeSeconds) {
+        const std::size_t n = static_cast<std::size_t>(std::ceil(seconds * rate)) + 1;
         cum_.assign(n * kBands, 0.0f);
         peak_.assign(n, 0.0f);
         BandSplit split;

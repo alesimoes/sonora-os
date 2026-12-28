@@ -24,6 +24,21 @@ struct SideGain {
 // Drive and mix in percent to the gains the curve uses.
 SideGain side_gain(double drive_percent, double mix_percent) noexcept SONORA_RT;
 
+// First-order ADAA averages two neighbouring samples: |H| = cos(w/2), 3 dB
+// down at a quarter of the rate it runs at (12 kHz at 48 kHz with no
+// oversampling, the default). This is the inverse of that average with its pole
+// moved in from the unit circle, so it adds no latency and cannot ring at
+// Nyquist; the two together are within 0.1 dB at a quarter of the rate.
+class AverageInverse {
+public:
+    void reset() noexcept SONORA_RT { y_ = 0.0; }
+    double tick(double x) noexcept SONORA_RT { return y_ = (1.0 + kPole) * x - kPole * y_; }
+
+private:
+    static constexpr double kPole = 0.75;
+    double y_ = 0.0;
+};
+
 class SideChain {
 public:
     // Not real-time: tabulates the curve.
@@ -41,6 +56,7 @@ private:
     struct Channel {
         dsp::SvfState high_pre, high_post, low_pre, low_dc, low_post;
         dsp::ValveCurve high_curve, low_curve;
+        AverageInverse high_flat;  // the low side ends under 1 kHz: nothing to undo
     };
     double shape(dsp::ValveCurve& curve, double x, const SideGain& g) const noexcept SONORA_RT;
 

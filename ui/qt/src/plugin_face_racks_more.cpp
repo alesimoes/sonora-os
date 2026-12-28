@@ -93,7 +93,7 @@ std::vector<FaceRack> more_racks() {
           big("output", "OUTPUT", {"-24", "-12", "0", "+12", "+24"}),
           wheel("ratio", "RATIO", {"1", "2", "3", "4", "6", "10 OPT", "20", "LIM", "ALL"}, 1),
           select("distortion", "DISTORTION", {"CLEAN", "EVEN", "ODD"}),
-          toggle("sc_hpf", "DET HPF", 2), toggle("link", "LINK", 2), toggle("external_sc", "EXT KEY", 2),
+          toggle("sc_hpf", "HPF 100 Hz", 2), toggle("link", "LINK", 2), toggle("external_sc", "EXT KEY", 2),
           small("mix", "MIX", 2)}},
         // A variable-mu compressor: cream, a meter, the time constants on a switch.
         {"varimu", "AS-436", "AS-436", "VARI-MU COMPRESSOR", 0xffd8d2bd, 0xffbcb6a1, 0xff26282a, "grain", 3,

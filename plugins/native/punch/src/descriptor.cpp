@@ -21,7 +21,7 @@ const ParamInfo kParams[kParamCount] = {
     {"ratio", "Ratio", Unit::Choice, Taper::Stepped, 0.0f, 8.0f, 3.0f, 0.0f, true, false, true, "%.0f", kRatios, kRatioCount},
     {"output", "Output", Unit::Decibel, Taper::Linear, -24.0f, 24.0f, 0.0f, 20.0f, true, false, false, "%+.1f dB", nullptr, 0},
     {"distortion", "Distortion", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, true, false, true, "%.0f", kDistortions, 3},
-    {"sc_hpf", "Detector high-pass", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 10.0f, true, false, false, "%.0f", kOffOn, 2},
+    {"sc_hpf", "Detector high-pass 100 Hz", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 10.0f, true, false, false, "%.0f", kOffOn, 2},
     {"link", "Stereo link", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 20.0f, true, false, false, "%.0f", kOffOn, 2},
     {"mix", "Mix", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"external_sc", "External key", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kOffOn, 2},
