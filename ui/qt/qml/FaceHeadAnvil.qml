@@ -158,11 +158,9 @@ Item {
         downLabel: "1"
     }
 
-    // The upper row is channel 1, the lower channel 2; a lamp says which plays.
-    Lamp { x: 344; y: 186; glow: "#ffb02e"; lit: head.face.now("channel").step === 0 }
-    Lamp { x: 344; y: 244; lit: head.face.now("channel").step >= 1 }
-    Word { cx: 363; cy: 191; text: "1" }
-    Word { cx: 363; cy: 249; text: "2" }
+    // The upper row is channel 1, the lower channel 2; the lit mark plays.
+    FaceHeadPartsChannelMark { face: head.face; channels: [0]; text: "CH 1"; cx: 357; cy: 190 }
+    FaceHeadPartsChannelMark { face: head.face; channels: [1, 2]; text: "CH 2"; cx: 357; cy: 248 }
 
     Repeater {
         model: 6
@@ -183,6 +181,7 @@ Item {
             y: (second ? 248 : 190) - height / 2
             face: head.face
             param: head.ids[column] + (second ? "_2" : "")
+            channels: second ? [1, 2] : [0]
             look: "cap"
             capColour: "#b8bcc0"
             size: 32

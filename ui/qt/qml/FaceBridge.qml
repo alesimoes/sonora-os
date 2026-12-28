@@ -50,6 +50,15 @@ QtObject {
         return parts.join("\n")
     }
 
+    // A control that belongs to some channels of a head only: `channels` are
+    // the steps of "channel" that play it, empty for one every channel plays.
+    function channelIdle(channels) {
+        return channels.length > 0 && has("channel") && channels.indexOf(now("channel").step) < 0
+    }
+    // Touching an idle control selects its channel first, so it is never
+    // turned without being heard.
+    function wakeChannel(channels) { if (channelIdle(channels)) pick("channel", channels[0]) }
+
     // Keys that move with a key (AS Stereo Lock's LINK BANDS), as a function
     // of it; null: none. All of them in the gesture of the one, so one undo.
     property var companions: null

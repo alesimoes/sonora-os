@@ -23,6 +23,9 @@ Item {
     // The lead channel is the choice's first step.
     readonly property bool lead: face.now("channel").step === 0
 
+    readonly property var leadChannel: [0]
+    readonly property var cleanChannel: [1, 2]
+
     objectName: "faceHeadForge"
     width: 900
     height: 314
@@ -123,19 +126,21 @@ Item {
     Legend { cx: 152; base: 216; text: "AS Forge"; font { pixelSize: 13; italic: true } }
     Legend { cx: 152; base: 232; text: "TWO CHANNEL"; font { pixelSize: 7; letterSpacing: 1 } }
 
-    // [parameter, caption, centre, size]
+    // [parameter, caption, centre, size, channels]
     Repeater {
-        model: [["presence", "PRESENCE", 218, 32], ["depth", "FOUNDATION", 278, 32],
-            ["master_2", "MASTER", 330, 28], ["bass_2", "BASS", 378, 28], ["middle_2", "MIDDLE", 426, 28],
-            ["treble_2", "TREBLE", 474, 28], ["gain_2", "GAIN 2", 522, 28], ["master", "MASTER", 578, 28],
-            ["treble", "TREBLE", 626, 28], ["middle", "MIDDLE", 674, 28], ["bass", "BASS", 722, 28],
-            ["gain", "GAIN 1", 770, 28]]
+        model: [["presence", "PRESENCE", 218, 32, []], ["depth", "FOUNDATION", 278, 32, []],
+            ["master_2", "MASTER", 330, 28, [1, 2]], ["bass_2", "BASS", 378, 28, [1, 2]],
+            ["middle_2", "MIDDLE", 426, 28, [1, 2]], ["treble_2", "TREBLE", 474, 28, [1, 2]],
+            ["gain_2", "GAIN 2", 522, 28, [1, 2]], ["master", "MASTER", 578, 28, [0]],
+            ["treble", "TREBLE", 626, 28, [0]], ["middle", "MIDDLE", 674, 28, [0]], ["bass", "BASS", 722, 28, [0]],
+            ["gain", "GAIN 1", 770, 28, [0]]]
         Item {
             id: dial
             required property var modelData
             FaceKnob {
                 face: head.face
                 param: dial.modelData[0]
+                channels: dial.modelData[4]
                 size: dial.modelData[3]
                 look: "cap"
                 capColour: "#3a3b3e"
@@ -145,27 +150,33 @@ Item {
                 x: dial.modelData[2] - size / 2
                 y: 214 - size / 2
             }
-            Legend { cx: dial.modelData[2]; base: 245; text: dial.modelData[1] }
+            Legend {
+                cx: dial.modelData[2]; base: 245; text: dial.modelData[1]
+                opacity: head.face.channelIdle(dial.modelData[4]) ? 0.4 : 1
+            }
         }
     }
     Legend { cx: 426; base: 178; text: "CLEAN / RHYTHM"; font { pixelSize: 10; letterSpacing: 1 } }
     Rectangle { x: 311; y: 182; width: 230; height: 1; color: head.line }
     Legend { cx: 674; base: 178; text: "LEAD / CRUNCH"; font { pixelSize: 10; letterSpacing: 1 } }
     Rectangle { x: 559; y: 182; width: 230; height: 1; color: head.line }
-    Rectangle { x: (head.lead ? 674 : 426) - 66; y: 171; width: 7; height: 7; radius: 3.5; color: "#e0342a"
-                visible: head.face.has("channel") }
+    FaceHeadPartsChannelMark { face: head.face; channels: head.cleanChannel; text: "CH 2"; cx: 354; cy: 175 }
+    FaceHeadPartsChannelMark { face: head.face; channels: head.leadChannel; text: "CH 1"; cx: 602; cy: 175 }
 
     // The pull switches of the real unit, as latching buttons under their knobs:
-    // [parameter, caption, centre]. SELECT pulled out is the lead channel.
+    // [parameter, caption, centre, channels]. SELECT pulled out is the lead channel.
     Repeater {
-        model: [["notch", "NOTCH", 426], ["bright", "BRIGHT", 474], ["boost", "BOOST", 578],
-            ["channel", "SELECT", 770]]
+        model: [["notch", "NOTCH", 426, [1, 2]], ["bright", "BRIGHT", 474, [1, 2]], ["boost", "BOOST", 578, [0]],
+            ["channel", "SELECT", 770, []]]
         Item {
             id: pull
             required property var modelData
             readonly property string param: modelData[0]
             readonly property bool lit: param === "channel" ? head.lead : head.face.now(param).step === 1
+            readonly property var channels: modelData[3]
+            readonly property bool idle: head.face.channelIdle(channels)
             function flip() {
+                head.face.wakeChannel(channels)
                 head.face.pick(param, param === "channel" ? (lit ? 1 : 0) : (lit ? 0 : 1))
             }
             objectName: "faceToggle_" + param
@@ -181,6 +192,8 @@ Item {
             Accessible.onPressAction: flip()
             Keys.onSpacePressed: flip()
             Rectangle {
+                objectName: "faceDrawing"
+                opacity: pull.idle ? 0.32 : 1
                 x: 8
                 y: 1
                 width: 18
@@ -190,15 +203,17 @@ Item {
                 border.color: pull.activeFocus ? "#5aa9e6" : "#3a3c40"
                 border.width: pull.activeFocus ? 2 : 1
             }
-            Legend { cx: 17; base: 23; text: pull.modelData[1] }
+            Legend { cx: 17; base: 23; text: pull.modelData[1]; opacity: pull.idle ? 0.4 : 1 }
             MouseArea {
                 id: area
                 anchors.fill: parent
                 hoverEnabled: true
                 cursorShape: Qt.PointingHandCursor
                 onClicked: (m) => {
-                    if (m.modifiers & Qt.AltModifier) head.face.reset(pull.param)
-                    else pull.flip()
+                    if (m.modifiers & Qt.AltModifier) {
+                        head.face.wakeChannel(pull.channels)
+                        head.face.reset(pull.param)
+                    } else pull.flip()
                 }
             }
             Tip {

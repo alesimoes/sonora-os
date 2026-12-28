@@ -26,11 +26,13 @@ Item {
     // Centres of the columns GAIN, BASS, MID, TREBLE, MASTER and of the rows.
     readonly property var columns: [300, 360, 420, 480, 540]
     readonly property var rows: [176, 222, 268]
-    // Key, column, row of every small knob.
+    // Key, column, row and channels of every small knob.
     readonly property var knobs: [
-        ["gain", 0, 0], ["bass", 1, 0], ["middle", 2, 0], ["treble", 3, 0], ["master", 4, 0],
-        ["gain_2", 0, 1], ["bass_2", 1, 1], ["middle_2", 2, 1], ["treble_2", 3, 1], ["master_2", 4, 1],
-        ["gain_3", 0, 2], ["master_3", 4, 2]
+        ["gain", 0, 0, [0]], ["bass", 1, 0, [0]], ["middle", 2, 0, [0]], ["treble", 3, 0, [0]],
+        ["master", 4, 0, [0]],
+        // The rhythm tone stack is the lead's too.
+        ["gain_2", 0, 1, [1]], ["bass_2", 1, 1, [1, 2]], ["middle_2", 2, 1, [1, 2]], ["treble_2", 3, 1, [1, 2]],
+        ["master_2", 4, 1, [1]], ["gain_3", 0, 2, [2]], ["master_3", 4, 2, [2]]
     ]
 
     objectName: "faceHeadBulwark"
@@ -118,10 +120,10 @@ Item {
             required property string modelData
             readonly property bool held: head.face.now("channel").step === index
             objectName: "faceBulwarkChannel_" + index
-            x: 166; y: head.rows[index] - height / 2
-            width: 96; height: 28; radius: 3
+            x: 162; y: head.rows[index] - height / 2
+            width: 104; height: 28; radius: 3
             visible: head.face.has("channel")
-            color: held ? "#303236" : "#0d0d0e"
+            color: held ? "#ffb02e" : "#0d0d0e"
             border { color: activeFocus ? "#5aa9e6" : "#8c9096"; width: activeFocus ? 2 : 1 }
             activeFocusOnTab: true
             Accessible.role: Accessible.RadioButton
@@ -134,7 +136,12 @@ Item {
                 width: 8; height: 8; radius: 4
                 color: button.held ? "#e0342a" : "#3a1a18"
             }
-            Word { cx: 56; cy: 14; text: button.modelData }
+            Word {
+                cx: 60; cy: 14
+                text: "CH " + (button.index + 1) + " " + button.modelData
+                color: button.held ? "#111111" : "#8c9096"
+                font.letterSpacing: 0
+            }
             MouseArea {
                 anchors.fill: parent
                 cursorShape: Qt.PointingHandCursor
@@ -158,6 +165,7 @@ Item {
             required property var modelData
             face: head.face
             param: modelData[0]
+            channels: modelData[3]
             x: head.columns[modelData[1]] - size / 2
             y: head.rows[modelData[2]] - size / 2
             size: 30
@@ -177,6 +185,8 @@ Item {
     FaceToggle {
         face: head.face
         param: "boost"
+        // The clean channel has no stage to add; a touch there changes no channel.
+        idle: head.face.channelIdle([1, 2])
         x: 612 - width / 2; y: 192
         upLabel: "ON"; downLabel: "OFF"
         ink: head.ink

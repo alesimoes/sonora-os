@@ -102,7 +102,7 @@ Item {
                 readonly property bool on: head.face.now("channel").step === index
                 objectName: "faceButton_channel_" + index
                 x: 58; y: head.rowY(index) - 13; width: 48; height: 26; radius: 3
-                color: on ? "#8d9096" : "#eceef1"
+                color: on ? "#1b1a19" : "#eceef1"
                 border.color: "#3a3c40"
                 Accessible.role: Accessible.RadioButton
                 Accessible.name: "Channel " + (index + 1)
@@ -110,14 +110,14 @@ Item {
                 activeFocusOnTab: true
                 Keys.onSpacePressed: head.face.pick("channel", index)
                 Text {
-                    x: 11
+                    x: 5
                     anchors.verticalCenter: parent.verticalCenter
-                    text: button.index + 1
-                    color: "#111111"
-                    font { family: Theme.fontFamily; pixelSize: 12; weight: Font.Bold }
+                    text: "CH " + (button.index + 1)
+                    color: button.on ? "#ffffff" : "#5d5a53"
+                    font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold }
                 }
                 Rectangle {
-                    x: 29; width: 9; height: 9; radius: 4.5
+                    x: 34; width: 9; height: 9; radius: 4.5
                     anchors.verticalCenter: parent.verticalCenter
                     color: head.lamps[button.index]
                     opacity: button.on ? 1 : 0.25
@@ -139,6 +139,7 @@ Item {
             readonly property int channel: Math.floor(index / 6)
             face: head.face
             param: head.stems[index % 6] + head.suffixes[channel]
+            channels: [channel]
             look: "cap"
             capColour: "#3a3a3d"
             size: 34

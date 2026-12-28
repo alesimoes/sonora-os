@@ -52,7 +52,9 @@ Item {
         property string param
         property string legend
         property int px: 10
+        property var channels: []
         FaceKnob {
+            channels: dl.channels
             face: dl.face
             param: dl.param
             look: "cap"
@@ -65,7 +67,10 @@ Item {
             markRadius: 28
             ink: "#101113"
         }
-        Legend { cx: dl.cx; cy: 261; px: dl.px; text: dl.legend; visible: dl.face.has(dl.param) }
+        Legend {
+            cx: dl.cx; cy: 261; px: dl.px; text: dl.legend; visible: dl.face.has(dl.param)
+            opacity: dl.face.channelIdle(dl.channels) ? 0.4 : 1
+        }
     }
 
     // A small square push button: in (dark) at step 1 or more.
@@ -76,6 +81,8 @@ Item {
         property real cx
         property real cy
         readonly property bool down: pb.face.now(param).step >= 1
+        property var channels: []
+        readonly property bool idle: pb.face.channelIdle(channels)
         objectName: "faceToggle_" + param
         x: cx - 12
         y: cy - 14
@@ -86,6 +93,8 @@ Item {
         Accessible.name: pb.face.spec(param).name
         Accessible.checked: down
         Rectangle {
+            objectName: "faceDrawing"
+            opacity: pb.idle ? 0.32 : 1
             anchors.centerIn: parent
             width: 18; height: 14; radius: 1
             color: pb.down ? "#8d9096" : "#eceef1"
@@ -99,6 +108,7 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: (m) => {
+                pb.face.wakeChannel(pb.channels)
                 if (m.modifiers & Qt.AltModifier) pb.face.reset(pb.param)
                 else pb.face.pick(pb.param, pb.down ? 0 : 1)
             }
@@ -198,14 +208,21 @@ Item {
     Lamp { cx: 101; cy: 246; lit: head.lead }
     Legend { cx: 101; cy: 265; text: head.lead ? "LEAD" : "RHYTHM" }
 
-    Header { cx: 154; span: 62; text: "RHYTHM" }
-    Dial { face: head.face; cx: 154; param: "gain"; legend: "PRE" }
-    Push { face: head.face; param: "bright"; cx: 207; cy: 205 }
-    Legend { cx: 207; cy: 224; text: "BRIGHT" }
-    Push { face: head.face; param: "crunch"; cx: 207; cy: 244 }
-    Legend { cx: 207; cy: 265; text: "CRUNCH" }
-    Header { cx: 260; span: 62; text: "LEAD" }
-    Dial { face: head.face; cx: 260; param: "gain_2"; legend: "PRE" }
+    // Channel 1 is the rhythm channel, 2 the lead; the lit mark plays.
+    Header { cx: 154; span: 62 }
+    FaceHeadPartsChannelMark {
+        face: head.face; channels: [0]; text: "CH 1 RHYTHM"; cx: 154; cy: 179; ink: head.ink
+    }
+    Dial { face: head.face; cx: 154; param: "gain"; legend: "PRE"; channels: [0] }
+    Push { face: head.face; param: "bright"; cx: 207; cy: 205; channels: [0] }
+    Legend { cx: 207; cy: 224; text: "BRIGHT"; opacity: head.lead ? 0.4 : 1 }
+    Push { face: head.face; param: "crunch"; cx: 207; cy: 244; channels: [0] }
+    Legend { cx: 207; cy: 265; text: "CRUNCH"; opacity: head.lead ? 0.4 : 1 }
+    Header { cx: 260; span: 62 }
+    FaceHeadPartsChannelMark {
+        face: head.face; channels: [1, 2]; text: "CH 2 LEAD"; cx: 260; cy: 179; ink: head.ink
+    }
+    Dial { face: head.face; cx: 260; param: "gain_2"; legend: "PRE"; channels: [1, 2] }
 
     Header { cx: 384; span: 170; text: "EQUALISER" }
     Dial { face: head.face; cx: 325; param: "bass"; legend: "LOW" }
@@ -213,8 +230,8 @@ Item {
     Dial { face: head.face; cx: 443; param: "treble"; legend: "HIGH" }
 
     Header { cx: 541; span: 116; text: "POST" }
-    Dial { face: head.face; cx: 512; param: "master"; legend: "RHYTHM" }
-    Dial { face: head.face; cx: 571; param: "master_2"; legend: "LEAD" }
+    Dial { face: head.face; cx: 512; param: "master"; legend: "CH 1"; channels: [0] }
+    Dial { face: head.face; cx: 571; param: "master_2"; legend: "CH 2"; channels: [1, 2] }
 
     Header { cx: 672; span: 118; text: "POWER AMP" }
     Dial { face: head.face; cx: 643; param: "depth"; legend: "RESONANCE"; px: 9 }

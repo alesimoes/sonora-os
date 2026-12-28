@@ -22,6 +22,9 @@ Item {
     property bool mini: false
     // What a hover says when the switch is not a parameter.
     property string hint: ""
+    // Faded: a switch of a channel that is not playing. Its tooltip is not.
+    property bool idle: false
+    readonly property real faded: idle ? 0.32 : 1
 
     readonly property real nut: mini ? 14 : 20
     objectName: "faceToggle_" + (param !== "" ? param : "host")
@@ -38,7 +41,7 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
         text: tg.upLabel
         color: tg.ink
-        opacity: tg.up ? 1 : 0.8
+        opacity: (tg.up ? 1 : 0.8) * tg.faded
         font { family: Theme.fontFamily; pixelSize: tg.labelPx; letterSpacing: 0.8
                weight: tg.up ? Font.Bold : Font.Normal }
     }
@@ -47,13 +50,15 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
         text: tg.downLabel
         color: tg.ink
-        opacity: tg.up ? 0.8 : 1
+        opacity: (tg.up ? 0.8 : 1) * tg.faded
         font { family: Theme.fontFamily; pixelSize: tg.labelPx; letterSpacing: 0.8
                weight: tg.up ? Font.Normal : Font.Bold }
     }
 
     Item {
         id: sw
+        objectName: "faceDrawing"
+        opacity: tg.faded
         anchors.horizontalCenter: parent.horizontalCenter
         y: (tg.upLabel !== "" ? tg.labelPx + 6 : 0)
         width: tg.nut + 8
