@@ -89,6 +89,10 @@ static_assert(sizeof kBoxModels / sizeof kBoxModels[0] == cabinets::kCabinetCoun
               "a shape without a model");
 static_assert(sizeof kMicModels / sizeof kMicModels[0] == cabinets::kMicCount, "a microphone without a model");
 
+// What the response curve reads where there is nothing to draw: below the
+// panel's scale, which then hides the line.
+constexpr float kNoCurveDb = -200.0f;
+
 // The parameters' values, as choices.
 struct CabSetup {
     std::uint32_t cabinet = cabinets::kFirstShape;

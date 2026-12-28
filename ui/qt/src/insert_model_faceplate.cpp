@@ -5,6 +5,10 @@
 // FaceplateRack.qml lays it out from.
 #include <QColor>
 
+#include <algorithm>
+#include <string>
+
+#include "cabinet_catalog_map.h"
 #include "insert_model.h"
 #include "plugin_face_marks.h"
 #include "plugin_faceplate.h"
@@ -82,6 +86,16 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     covered.append(QStringLiteral("quality"));
     // Retired ids (FaceRack::retired) are not listed as knobs that do nothing.
     for (const char* key : r.retired) covered.append(QString::fromLatin1(key));
+    const bool whole = std::all_of(r.variant_params.begin(), r.variant_params.end(), [&](const char* key) {
+        return std::any_of(plugin.params.begin(), plugin.params.end(),
+                           [&](const api::PluginParam& p) { return p.key == key; });
+    });
+    for (const char* key : r.variant_params) covered.append(QString::fromLatin1(key));
+    m.insert(QStringLiteral("variant"), whole ? QString::fromLatin1(r.variant) : QString());
+    m.insert(QStringLiteral("variantKey"), QString::fromLatin1(r.variant_key));
+    m.insert(QStringLiteral("variantFrom"), r.variant_from);
+    // Both variants name cabinets: AS Cab's own, and a head's usual partner.
+    if (r.variant[0] != '\0') m.insert(QStringLiteral("cabinets"), cabinet_catalog_map());
     m.insert(QStringLiteral("controls"), controls);
     m.insert(QStringLiteral("covered"), covered);
     return m;

@@ -28,7 +28,7 @@ constexpr int kEqHpf = 1, kEqLpf = 2, kEqLow = 3, kEqHigh = 4, kEqBell1 = 5;
 // A control of AS Amp's circuit voices: the capture, VOICE's first position, has none of them.
 FaceControl amp_voice(FaceControl c) { return only_among(std::move(c), "voice", {1, 2, 3, 4}); }
 // A control of AS Cab's computed cabinets, which a loaded response does not have.
-FaceControl cab_ours(FaceControl c) { return only_among(std::move(c), "cabinet", {1, 2, 3, 4, 5, 6}); }
+FaceControl cab_ours(FaceControl c) { return only_among(std::move(c), "cabinet", {1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11}); }
 
 // The equalizer's second unit (ADR-0396): what a band does besides its curve.
 std::vector<FaceBandTab> eq_tabs() {
@@ -186,22 +186,33 @@ std::vector<FaceRack> core_racks() {
         // CAPTURE only what the capture has is drawn; its loudness trim is no voice's.
         {"amp", "AS Amp", "AS Amp", "AMPLIFIER", 0xff8c7440, 0xff735e31, 0xff17130c, "brushed", 4, "pointer",
          false,
-         {wheel("voice", "VOICE", {"CAPTURE", "GLASS", "TWEED", "CROWN", "MOLTEN"}), amp_voice(big("gain", "GAIN")),
+         {wheel("voice", "VOICE", {"CAPTURE", "GLASS", "TWEED", "CROWN", "MOLTEN", "RAZOR", "BRASS", "CROWN HD", "ANVIL",
+                                   "CHIME", "BULWARK", "FORGE", "EMBER", "APEX"}), amp_voice(big("gain", "GAIN")),
           amp_voice(big("bass", "BASS")), amp_voice(big("middle", "MIDDLE")), amp_voice(big("treble", "TREBLE")),
           amp_voice(big("master", "MASTER")), small("input", "INPUT"), amp_voice(small("gate", "GATE")),
           amp_voice(small("tight", "TIGHT")), amp_voice(small("presence", "PRESENCE")),
           amp_voice(small("depth", "DEPTH")), amp_voice(small("sag", "SAG")), small("mix", "MIX"),
           small("output", "OUTPUT"), amp_voice(toggle("bright", "BRIGHT", 2)),
-          only_when(toggle("normalise", "NORMALISE", 2), "voice", 0)}},
+          only_when(toggle("normalise", "NORMALISE", 2), "voice", 0)},
+         "", "", "", {}, "", {}, {}, "", "",
+         // From RAZOR on, the head's own panel.
+         "heads", "voice", 5,
+         {"channel", "gain_2", "bass_2", "middle_2", "treble_2", "presence_2", "master_2", "gain_3", "bass_3",
+          "middle_3", "treble_3", "presence_3", "master_3", "cut", "crunch", "cascade", "boost", "notch", "mode",
+          "rectifier", "tubes", "power"}},
         // A cabinet's panel: oxblood. At OWN it plays the loaded response, or the built-in one.
         {"cab", "AS Cab", "AS Cab", "SPEAKER CABINET", 0xff5a2a2a, 0xff431f1f, 0xfff0e3c4, "hammer", 3,
          "fluted", false,
-         {wheel("cabinet", "CABINET", {"OWN", "1X12", "2X12", "4X10", "4X12 V", "4X12 M", "8X10"}),
-          cab_ours(select("mic", "MICROPHONE", {"DYN", "RIB", "LARGE"}, 0)),
-          cab_ours(select("position", "POSITION", {"CAP", "EDGE", "CONE"}, 0)),
+         {wheel("cabinet", "CABINET", {"OWN", "1X12", "2X12", "4X10", "4X12 V", "4X12 M", "8X10", "SLANT", "STRAIGHT", "OVERSIZE",
+                                       "COMBO", "2X12 C"}),
+          cab_ours(select("mic", "MICROPHONE", {"DYN", "RIB", "LARGE", "COND"}, 0)),
+          cab_ours(select("position", "POSITION", {"CAP", "EDGE", "CONE", "MID", "SURR"}, 0)),
           big("output", "OUTPUT", {"-24", "-12", "0", "+12"}), small("low_cut", "LOW CUT"),
           small("high_cut", "HIGH CUT"), small("mix", "MIX"), only_when(toggle("trim", "TRIM"), "cabinet", 0),
-          only_when(toggle("normalise", "NORMALISE"), "cabinet", 0)}},
+          only_when(toggle("normalise", "NORMALISE"), "cabinet", 0)},
+         "", "", "", {}, "", {}, {}, "", "",
+         // With a cabinet, its front, speakers, microphone and curve.
+         "cabs", "cabinet", 1, {"speaker", "distance"}},
     };
 }
 }  // namespace

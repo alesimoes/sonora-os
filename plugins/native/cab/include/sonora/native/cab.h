@@ -143,4 +143,8 @@ std::unique_ptr<Cab> make_cab_builtin();
 // not in this library, which has no WAV reader.
 std::unique_ptr<Cab> make_cab_plugin();
 
+class ResponseModel;
+// The panel's curve (src/cab_response.cpp).
+const ResponseModel* cab_response() noexcept;
+
 }  // namespace sonora::native

@@ -63,6 +63,9 @@ static_assert(sizeof kCabinets / sizeof kCabinets[0] == cabinets::kCabinetCount 
 const Descriptor kBareDesc = {"org.sonora.cab", "AS Cab", "Amp", 2, kParams, kBaseParamCount, 1, 2, false};
 const Descriptor kDesc = {"org.sonora.cab", "AS Cab", "Amp", 4, kParams, kParamCount, 1, 2, false};
 
+const CurveDecl kCurves[] = {{"response", "Frequency response", "Hz", "dB", 128, true, 20.0f, 20000.0f, -36.0f, 12.0f}};
+const UiHints kUiHints = {nullptr, 0, nullptr, 0, kCurves, 1};
+
 // The cuts follow their knobs in steps of this many samples.
 constexpr std::uint32_t kCutChunk = 32;
 
@@ -123,6 +126,9 @@ public:
     explicit CabImpl(bool builtin) : Cab(builtin ? kDesc : kBareDesc), has_cabinets_(builtin) {
         if (builtin) builtin_ir_ = cab::builtin_response();
     }
+
+    const UiHints* ui_hints() const noexcept override { return has_cabinets_ ? &kUiHints : nullptr; }
+    const ResponseModel* response() const noexcept override { return has_cabinets_ ? cab_response() : nullptr; }
 
     bool builtin() const override {
         std::lock_guard<std::mutex> lock(load_mutex_);
@@ -265,7 +271,9 @@ protected:
                     {cabinet, static_cast<std::uint32_t>(value(kSpeaker)), mic, position, value(kDistance)});
                 if (h.empty()) h = builtin_ir_;  // no such model: a cabinet still, never a bare amplifier
             } else {
-                h = cab::cabinet_response(cabinet, mic, position);
+                // These have three microphones and three places. The panel offers
+                // no others with them; a stored one plays its nearest.
+                h = cab::cabinet_response(cabinet, mic < 3 ? mic : 0, position < 3 ? position : 2);
             }
             // As the built-in response below at a rate the resampler cannot reach.
             (void)build(*cur_, h.data(), h.size(), kBuiltinRate, builtin_gain(), cut);

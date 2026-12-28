@@ -33,6 +33,10 @@ Item {
         : Math.min(1, width / plate.item.designWidth,
                    maxHeight > 0 ? maxHeight / plate.item.designHeight : 1)
 
+    // The rack's own panel of a head or a cabinet, while its choice stands there (ADR-0417).
+    readonly property string variant: rackSpec.variant !== undefined && rackSpec.variant !== ""
+        && bridge.now(rackSpec.variantKey).step >= rackSpec.variantFrom ? rackSpec.variant : ""
+
     // The band picked on the response graph, for a unit with a band strip, and
     // the pick made on the strip.
     property int selectedBand: 0
@@ -70,6 +74,7 @@ Item {
                          : view.kind === "channel" ? channel
                          : view.kind === "consoleeq" ? consoleeq
                          : view.kind === "drumtrigger" ? drumtrigger
+                         : view.variant === "heads" ? heads : view.variant === "cabs" ? cabs
                          : view.kind === "rack" ? rack : null
     }
     // The rack's second unit, right under it.
@@ -140,6 +145,24 @@ Item {
             onBypassClicked: view.toggleBypass()
             kitMakerAvailable: view.drumKitAvailable
             onKitMakerClicked: view.drumKitRequested()
+        }
+    }
+    Component {
+        id: heads
+        FaceplateHeads {
+            face: bridge
+            spec: view.rackSpec
+            bypassed: view.info.bypass === true
+            onBypassClicked: view.toggleBypass()
+        }
+    }
+    Component {
+        id: cabs
+        FaceplateCabs {
+            face: bridge
+            spec: view.rackSpec
+            bypassed: view.info.bypass === true
+            onBypassClicked: view.toggleBypass()
         }
     }
     Component {

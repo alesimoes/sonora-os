@@ -105,6 +105,16 @@ struct FaceRack {
     // and the words the name plate then shows. Empty: none.
     const char* warning = "";
     const char* warning_text = "";
+    // A panel drawn in a file of its own that takes this one's place while the
+    // choice `variant_key` stands at step `variant_from` or past it (ADR-0417):
+    // "heads" (FaceplateHeads.qml) or "cabs" (FaceplateCabs.qml). It is used
+    // only when the plug-in has every one of `variant_params`, the parameters
+    // the table above has no control for; those are never listed as loose knobs,
+    // since away from the variant they move nothing.
+    const char* variant = "";
+    const char* variant_key = "";
+    int variant_from = 0;
+    std::vector<const char*> variant_params = {};
 };
 
 struct Faceplate {
