@@ -26,7 +26,9 @@ constexpr double kMinHz = 5.0;
 constexpr double kFloorDb = -90.0;  // bounds the cepstrum below the stop band
 // Past a curve's last point, dB an octave: a cone's and a capsule's mass.
 constexpr double kSpeakerFall = 24.0, kMicFall = 12.0;
-constexpr std::uint32_t kFftSize = 8192;
+// 3 Hz a bin at 96 kHz: at 12 Hz the low end between two bins came out half a
+// decibel off the curve, whatever the length kept.
+constexpr std::uint32_t kFftSize = 32768;
 constexpr double kSeconds = 0.060, kFadeSeconds = 0.010;
 
 // A second-order high-pass, the small-signal low end of a driver in free air

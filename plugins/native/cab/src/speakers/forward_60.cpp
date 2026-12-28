@@ -17,7 +17,7 @@ SpeakerModel forward_60() {
         dsp::assumed(0.6),   // q_total
         dsp::assumed(50.0),  // vas_litres
         dsp::assumed(0.13),  // cone_radius_m: effective, not the 12-inch frame
-        dsp::assumed(0.05),  // cone_depth_m
+        dsp::assumed(0.04),  // cone_depth_m: between the two depths assumed for the others
         dsp::assumed(1200.0),  // breakup_hz
         // Not read off the maker's graph, so every point is Assumed: our own
         // shape, falling to about -10 dB just outside the stated range, with
