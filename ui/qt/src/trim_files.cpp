@@ -2,6 +2,12 @@
 #include "trim_files.h"
 
 namespace sonora::ui {
+namespace {
+
+// What a refusal calls the file: a trim panel's slots hold targets.
+std::string noun(const std::string& slot) { return slot == "kit" ? "kit" : "target file"; }
+
+}  // namespace
 
 void TrimFiles::request(uint64_t insert) {
     if (insert == 0 || asked_.count(insert) != 0) return;
@@ -13,7 +19,7 @@ void TrimFiles::request(uint64_t insert) {
 
 bool TrimFiles::choose(uint64_t insert, const std::string& slot_id, const std::string& path) {
     if (!visible(insert, slot_id)) {
-        held("The target file cannot be set: this engine does not offer it for this plug-in.");
+        held("The " + noun(slot_id) + " cannot be set: this engine does not offer it for this plug-in.");
         return false;
     }
     api::PluginFileSet m;
@@ -22,11 +28,11 @@ bool TrimFiles::choose(uint64_t insert, const std::string& slot_id, const std::s
     m.path = path;
     const std::string why = api::validate_plugin_file_set(m);
     if (!why.empty()) {
-        refused(insert, "The target file was not set: " + why);
+        refused(insert, "The " + noun(slot_id) + " was not set: " + why);
         return false;
     }
     if (!path.empty() && !api::is_absolute_file_path(path)) {
-        refused(insert, "The target file was not set: the path is not absolute.");
+        refused(insert, "The " + noun(slot_id) + " was not set: the path is not absolute.");
         return false;
     }
     errors_.erase(insert);

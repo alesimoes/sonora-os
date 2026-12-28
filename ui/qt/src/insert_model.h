@@ -22,6 +22,7 @@
 #include <memory>
 #include <set>
 
+#include "drum_kit_panel.h"
 #include "insert_controller.h"
 #include "insert_editor_controller.h"
 #include "insert_graphs.h"
@@ -103,6 +104,8 @@ class InsertModel : public QObject {
     // The trim faceplate's view (trim_view.h, ADR-0345): {active: false} for a
     // plug-in that declares no trim layout. Rebuilt with every frame.
     Q_PROPERTY(QVariantMap panelTrim READ panelTrim NOTIFY trimChanged)
+    // The kit of an AS Drum Trigger insert (drum_kit_panel.h, ADR-0400).
+    Q_PROPERTY(QObject* drumKit READ drumKit CONSTANT)
     Q_PROPERTY(QVariantList panelMeters READ panelMeters NOTIFY panelChanged)
     Q_PROPERTY(QVariantList panelCurves READ panelCurves NOTIFY panelChanged)
     // {id: {valid, value, fraction, text}}: only what the last frame
@@ -216,6 +219,7 @@ public:
     QVariantList panelSections() const { return panel_sections_; }
     QVariantMap panelBands() const { return panel_bands_; }
     QVariantMap panelTrim() const { return panel_trim_; }
+    DrumKitPanel* drumKit() { return &drum_kit_; }
     QVariantList panelBandGlobals() const { return panel_band_globals_; }
     QVariantList panelMeters() const { return panel_meters_; }
     QVariantList panelCurves() const { return panel_curves_; }
@@ -432,6 +436,7 @@ private:
     TrimSatHistory trim_history_;
     model::Id trim_history_insert_ = kNoId;
     std::unique_ptr<TrimFiles> trim_files_;
+    DrumKitPanel drum_kit_;
     QVariantList panel_band_globals_;
     QVariantMap meter_values_, curve_data_;
     QString telemetry_state_ = QStringLiteral("none");

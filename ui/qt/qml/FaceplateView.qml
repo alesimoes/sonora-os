@@ -15,11 +15,14 @@ import Sonora
 Item {
     id: view
     property InsertModel inserts: null
-    // "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "consoleeq", "channel", "rack" or "" (none).
+    // "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "consoleeq", "channel", "drumtrigger", "rack" or "" (none).
     property string kind: ""
     // The window's shell, so a value typed on a knob keeps the keys to itself.
     property var shell: null
     property bool wheelEnabled: true
+    // AS Drum Trigger's "Make a kit...": whether the shell has the window.
+    property bool drumKitAvailable: false
+    signal drumKitRequested()
     readonly property bool present: plate.item !== null
     // The parameter keys the faceplate carries; the generic panel lists the rest.
     readonly property var covered: present ? plate.item.covered : []
@@ -66,6 +69,7 @@ Item {
                          : view.kind === "mastering2" ? mastering2
                          : view.kind === "channel" ? channel
                          : view.kind === "consoleeq" ? consoleeq
+                         : view.kind === "drumtrigger" ? drumtrigger
                          : view.kind === "rack" ? rack : null
     }
     // The rack's second unit, right under it.
@@ -127,6 +131,16 @@ Item {
     Component {
         id: consoleeq
         FaceplateConsoleEq { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
+    }
+    Component {
+        id: drumtrigger
+        FaceplateDrumTrigger {
+            face: bridge
+            bypassed: view.info.bypass === true
+            onBypassClicked: view.toggleBypass()
+            kitMakerAvailable: view.drumKitAvailable
+            onKitMakerClicked: view.drumKitRequested()
+        }
     }
     Component {
         id: rack

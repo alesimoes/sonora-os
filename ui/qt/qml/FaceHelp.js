@@ -92,6 +92,23 @@ const words = {
 // Units whose words differ from the shared ones: a key here wins. A band's
 // key (b3_depth) is looked up without its band.
 const own = {
+    drumtrigger: {
+        drum: "Which half of the kit this track plays: the kick or the snare.",
+        threshold: "A hit must be at least this loud to trigger. Drag the line on the hit strip to see which hits pass.",
+        reject: "How unlike the drum a hit may be before it is ignored as leakage. Higher ignores more.",
+        retrigger: "The shortest gap between two hits. Raise it if one hit fires twice, lower it for fast double strokes.",
+        key_mode: "What the key bus is for. Off: not used. Veto: a hit louder on the key is leakage and is ignored. Trigger: hits are found on the key instead.",
+        dynamics: "How much the level of your hit moves the sample: 0 plays every hit the same.",
+        ref_level: "The hit level that plays the loudest layer of the kit.",
+        mix: "Your track against the kit: 0 is only the track, 100 replaces it with the sample.",
+        offset: "Moves the sample earlier or later against your hit, to line the two up.",
+        polarity: "Flips the sample. Use it if the drum gets thinner when blended.",
+        tune: "Tunes the sample up or down in semitones.",
+        length: "Where the sample's tail is faded out. Short is tight.",
+        level: "Level of the sample.",
+        timing: "Live adds no delay and the sample starts a little after the hit. Aligned looks 10 ms ahead so the sample lands on the hit, and the track reports that delay.",
+        listen: "Hear only the sample, only the hits that were rejected, or the key bus. It is never saved with the session."
+    },
     vocal_rider: {
         target: "The level the voice is ridden to, read like loudness (K-weighted).",
         range_min: "The furthest the fader may go down.",
@@ -287,7 +304,7 @@ const own = {
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
-    return has("filter_pos") ? "channel" : has("high_bell") ? "console_eq"
+    return has("retrigger") ? "drumtrigger" : has("filter_pos") ? "channel" : has("high_bell") ? "console_eq"
          : has("idle_level") ? "vocal_rider" : has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("duck_threshold") ? "root" : has("mono_safety") ? "micro_pitch" : has("air_freq") ? "air"
          : has("env_sens") ? "filter" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"
