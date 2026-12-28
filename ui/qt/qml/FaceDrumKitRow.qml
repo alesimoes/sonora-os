@@ -34,6 +34,9 @@ Item {
     readonly property bool warning: failed || missingDrum
     readonly property bool noKit: offered && !loaded && !kit.busy
 
+    // The list is the piece's: an open one must not outlive a change of piece.
+    onDrumChanged: menu.visible = false
+
     function plural(n, word) { return n + " " + word + (n === 1 ? "" : "s") }
 
     objectName: "drumKitRow"
@@ -78,7 +81,7 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: {
-                if (!menu.visible) menu.kits = row.panel.kits()
+                if (!menu.visible) menu.kits = row.panel.kits(row.drum)
                 menu.visible = !menu.visible
             }
         }
@@ -117,7 +120,7 @@ Item {
         Text {
             visible: menu.kits.length === 0
             x: 6; y: 6
-            text: "No kit is kept on this computer yet."
+            text: "No kit with a " + row.drumName + " is kept on this computer."
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: 10 }
         }

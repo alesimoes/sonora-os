@@ -46,7 +46,7 @@ public:
 
     QVariantMap view() const { return view_; }
     // [{path, name, problem}], by name; read from the disk on every call.
-    Q_INVOKABLE QVariantList kits() const;
+    Q_INVOKABLE QVariantList kits(int drum = -1) const;
     // An absolute path or a file: URL.
     Q_INVOKABLE void choose(const QString& path);
 

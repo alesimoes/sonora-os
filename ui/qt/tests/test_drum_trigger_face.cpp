@@ -185,6 +185,13 @@ int kit_row() {
     click(r, named(r.root, k("faceSegment_drum_1")));
     CHECK(text(r, "drumKitName") == k("This kit has no snare: the track passes unchanged."));
 
+    // The list is the piece's: a snare track is not offered a kick.
+    click(r, named(r.root, k("drumKitMenuArea")));
+    r.polish();
+    CHECK(named(r.root, k("drumKitEntry_0")) == nullptr && named(r.root, k("drumKitOtherFile")) != nullptr);
+    click(r, named(r.root, k("drumKitMenuArea")));
+    CHECK(panel->kits(0).size() == 1 && panel->kits(1).isEmpty() && panel->kits().size() == 1);
+
     click(r, named(r.root, k("faceSegment_drum_4")));
     CHECK(text(r, "drumKitName") == k("This kit has no floor tom: the track passes unchanged."));
 

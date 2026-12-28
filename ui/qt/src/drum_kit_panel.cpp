@@ -43,9 +43,14 @@ void DrumKitPanel::choose(const QString& path) {
     publish();
 }
 
-QVariantList DrumKitPanel::kits() const {
+// `drum`, as the plugin's choices, keeps only the kits that hold that piece: a
+// snare track is offered snares. A damaged kit stays listed, so it can be seen.
+QVariantList DrumKitPanel::kits(int drum) const {
     QVariantList out;
     for (const drumkit::KitEntry& e : drumkit::list_kits(folders_)) {
+        if (drum >= 0 && drum < static_cast<int>(std::size(drumkit::kAllDrums)) && e.problem.empty() &&
+            e.info.piece(drumkit::kAllDrums[drum]).layers == 0)
+            continue;
         const std::string name = e.problem.empty() ? e.info.name : e.path.substr(e.path.find_last_of('/') + 1);
         out << QVariantMap{{QStringLiteral("path"), QString::fromStdString(e.path)},
                            {QStringLiteral("name"), QString::fromStdString(name)},
