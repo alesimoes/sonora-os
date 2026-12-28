@@ -16,7 +16,9 @@
 //   numerator is then chosen so the digital magnitude equals the analog one
 //   exactly at DC, at Nyquist and at the section's own frequency. Closed
 //   form, cheap enough for per-block retuning, and no cramping. This is what
-//   the EQ and every filter inside a processor use (ADR-0011 §3.2).
+//   the EQ and every filter inside a processor use (ADR-0011 §3.2). Shelves
+//   are ours on the same poles, and stay strictly stable at any Q: near the
+//   top of the band a high Q gives up accuracy at Nyquist (biquad.cpp).
 //
 // Structures
 // - BiquadState: transposed direct form II, double state. For fixed

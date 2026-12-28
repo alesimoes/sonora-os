@@ -166,8 +166,8 @@ BiquadCoeffs from_squares(double B0, double B1, double B2, const Poles& p) noexc
 // Numerator matching the analog magnitude at three frequencies (Vicanek
 // §4 notes this route; the published shapes below use slope conditions
 // instead where they have one).
-BiquadCoeffs match_three(const AnalogSection& s, double w0, const Poles& p,
-                         const double w[3]) noexcept {
+void solve_three(const AnalogSection& s, double w0, const Poles& p,
+                 const double w[3], double B[3]) noexcept {
     double m[3][4];
     for (int i = 0; i < 3; ++i) {
         const Phi f = phi(w[i]);
@@ -192,13 +192,11 @@ BiquadCoeffs match_three(const AnalogSection& s, double w0, const Poles& p,
             for (int k = c; k < 4; ++k) m[r][k] -= f * m[c][k];
         }
     }
-    double B[3];
     for (int r = 2; r >= 0; --r) {
         double acc = m[r][3];
         for (int k = r + 1; k < 3; ++k) acc -= m[r][k] * B[k];
         B[r] = acc / m[r][r];
     }
-    return from_squares(B[0], B[1], B[2], p);
 }
 
 // Vicanek §4.4, the matched peaking EQ for a boost: unity at DC, the
@@ -267,18 +265,39 @@ BiquadCoeffs band_pass(const AnalogSection& s, double w0) noexcept {
 // way to Nyquist when 2 f0 is past it). Measured against the analog
 // shelf in tests/test_filters.cpp; matching DC, f0 and Nyquist instead is
 // up to ten times worse at 88.2 kHz.
+//
+// With Q above about 2.5 and f0 above about fs/4 that numerator can ask
+// for next to no power at Nyquist, or for a negative one, which no filter has:
+// a zero on the unit circle, and in the inverted sections a pole there, a
+// +80 dB ring at Nyquist. Under a quarter of the analog power at Nyquist
+// the term is reflected off that quarter, up to the analog power itself, and
+// B2 solved again so f0 stays exact. The design is continuous across the edge,
+// and a shelf of Q 2.5 or less (to +-24 dB) never reaches it.
+constexpr double kNyquistFloor = 0.25;
+
 BiquadCoeffs shelf_rising_poles_low(const AnalogSection& s, double w0) noexcept {
     const Poles p = matched_poles(s, w0);
     double hi = 2.0 * w0;
     if (hi > 0.99 * kPi) hi = 0.5 * (w0 + kPi);
     const double w[3] = {0.0, w0, hi};
-    return match_three(s, w0, p, w);
+    double B[3];
+    solve_three(s, w0, p, w, B);
+    const double nyquist = p.A[1] * mag2_at(s, kPi / w0);
+    if (B[1] < kNyquistFloor * nyquist) {
+        const double reflected = 2.0 * kNyquistFloor * nyquist - B[1];
+        B[1] = reflected < nyquist ? reflected : nyquist;
+        const Phi f = phi(w0);
+        B[2] = (mag2_at(s, 1.0) * dot(p.A, f) - B[0] * f.p0 - B[1] * f.p1) / f.p2;
+    }
+    return from_squares(B[0], B[1], B[2], p);
 }
 
 BiquadCoeffs notch(const AnalogSection& s, double w0) noexcept {
     const Poles p = matched_poles(s, w0);
     const double w[3] = {0.0, kPi, w0};
-    return match_three(s, w0, p, w);
+    double B[3];
+    solve_three(s, w0, p, w, B);
+    return from_squares(B[0], B[1], B[2], p);
 }
 
 // Vicanek's one-pole counterpart: matched pole, numerator matching DC and

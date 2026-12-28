@@ -61,5 +61,6 @@ void table_tests();
 void eq_tests();
 void dynamics_tests();
 void routing_tests();
+void controls_tests();
 
 }  // namespace ch_test

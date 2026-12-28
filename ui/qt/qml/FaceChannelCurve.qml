@@ -73,8 +73,9 @@ Item {
         Rectangle {
             required property var modelData
             readonly property real hz: modelData.lo * Math.pow(modelData.hi / modelData.lo, win.face.now(modelData.freq).position)
-            readonly property real typeB: win.face.now("eq_type").step === 1 ? 18 : 15
-            readonly property real db: Math.max(-typeB, Math.min(typeB, 36 * win.face.now(modelData.gain).position - 18))
+            // The gain knob's travel ends where the EQ type does.
+            readonly property real reach: win.face.now("eq_type").step === 1 ? 18 : 15
+            readonly property real db: reach * (2 * win.face.now(modelData.gain).position - 1)
             visible: win.valid && !win.bypassed && win.face.now("eq_in").step === 1
             x: Math.log(hz / 20) / Math.log(1000) * win.width - 3
             y: win.yOf(db) - 3

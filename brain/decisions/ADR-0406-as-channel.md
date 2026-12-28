@@ -36,7 +36,17 @@ at the end of its travel (high pass under 20 Hz, low pass over 16 kHz), with a
 shelves are half gain at the marked frequency and resonate above Q 0.71. EQ
 type A clamps to +-15 dB and Q 2.5; type B uses the whole travel, +-18 dB and
 Q 4. The clamp is ours. The drawn curve uses the same specs
-(`src/eq_design.h`).
+(`src/eq_design.h`). On type A Sonora's panels show and take only what is heard:
+the gain and Q knobs' travel, scale, readout and typed values end at +-15 dB and
+Q 2.5 (`ui/qt/src/insert_param_range.cpp`). The parameters keep their ids and
+range; a value stored past a type A limit stays stored, reads as the limit, and
+is back on type B. Another host's own generic editor still prints the parameter.
+
+A shelf whose matched numerator has no minimum phase solution (44.1 and 48 kHz,
+above about 11 kHz, Q near 3 and above) had a pole or zero on the unit circle.
+`design_matched` now bounds the numerator at Nyquist and keeps DC and f0 exact
+(`common/dsp/src/biquad.cpp`), for every caller; at Q 2.5 or less, which is every
+other shelf we ship, the coefficients are the same as before.
 
 **3. Routing.** Input and polarity, then filters (feed "path"), then either the
 dynamics and the EQ ("DYN>EQ") or the EQ and the dynamics. With feed "EQ" the

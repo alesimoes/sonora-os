@@ -115,6 +115,7 @@ int main() {
     ch_test::eq_tests();
     ch_test::dynamics_tests();
     ch_test::routing_tests();
+    ch_test::controls_tests();
     if (ch_test::g_failed != 0) {
         std::fprintf(stderr, "%d check(s) failed\n", ch_test::g_failed);
         return 1;
