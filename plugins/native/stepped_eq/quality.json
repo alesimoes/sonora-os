@@ -10,7 +10,8 @@
   "linear_thdn_db": -110.0,
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["low_gain", "lowmid_gain", "highmid_gain", "high_gain", "output"],
+  "zipper": ["low_freq", "low_gain", "low_shape", "low_q", "lowmid_freq", "lowmid_gain", "highmid_freq", "highmid_gain",
+             "high_freq", "high_gain", "high_shape", "high_q", "output"],
   "golden_abs": 1e-6,
   "cpu": {"p999_us": 20.0, "max_us": 50.0}
 }
