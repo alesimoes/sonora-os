@@ -23,7 +23,8 @@
 //   section the file names. No maker's or model's name in the file.
 // - a control of the panel is a pot of the circuit: control = at(HeadKnob::x).
 // - a switch changes parts, in the function, from HeadSwitches.
-// - cells are cut as circuit_cell.h says.
+// - cells are cut as circuit_cell.h says; the inverter carries a copy of the
+//   power stage's coupling capacitors and grid leaks as its load.
 //
 // The input stage of any of them, for the shape of it:
 //
@@ -33,8 +34,8 @@
 //                {resistor(kInput, g, sourced(68e3)), resistor(g, kGround, sourced(1e6)),
 //                 supply(b, assumed(300)), resistor(b, p, sourced(100e3)),
 //                 resistor(k, kGround, sourced(2.7e3)), capacitor(k, kGround, sourced(0.68e-6)),
-//                 /* the copy of the next cell's network, from p */},
-//                1, {{g, p, k, {}}}, 1, {p}};
+//                 /* last, the copy of the next cell's network, from p: 5 parts */},
+//                5, 1, {{g, p, k, {}}}, 1, {p}};
 #pragma once
 
 #include <array>
@@ -42,6 +43,7 @@
 
 #include "sonora/dsp/circuit.h"
 #include "sonora/dsp/power_stage.h"
+#include "sonora/dsp/power_tubes.h"
 
 namespace sonora::native::amp {
 

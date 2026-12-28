@@ -81,6 +81,9 @@ struct TriodeAt {
 struct CircuitSpec {
     const char* name = "";  // "input stage": reference files and failures say it
     Part part[kMaxParts] = {};
+    // How many parts at the end of the list are the copy of the next cell's
+    // network (circuit_cell.h). The uncut reference leaves them out.
+    std::uint32_t load_parts = 0;
     std::uint32_t triodes = 0;
     TriodeAt triode[kMaxTriodes] = {};
     std::uint32_t outputs = 1;

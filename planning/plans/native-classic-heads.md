@@ -1,192 +1,175 @@
-# Plan: native.classic_heads - five classic amplifier heads and their cabinets in AS Amp and AS Cab
+# Plan: native.classic_heads - nine classic heads in AS Amp, cabinets made of parts in AS Cab
 
-Status: draft
-Written by: researcher (asked for by the coordinator, 2026-12-27)   Dispatched by: lead   Architect sign-off: pending
-Every section is filled or says `N/A - <reason>`.
-Research and every source: `brain/research/2026-12-27-classic-guitar-heads-and-cabinets.md`.
-Builds on `native-amp-cab-voices.md` (ADR-0392) and absorbs its slices D (Chime, Razor, Anvil)
-and E (second microphone: still later; distance: here).
+Status: approved
+Written by: researcher, rewritten by architect   Dispatched by: lead   Architect sign-off: architect, 2026-12-27
+Decision: `brain/decisions/ADR-0417-classic-heads.md`. Values: `brain/research/2026-12-27-classic-heads-circuit-values.md`
+("the note"). Drawings: `docs/design/classic-heads/`. Branch: `feat/classic-heads`, from `integration/2026-12-27`.
 
 ## 1. Goal and user experience  (architect)
-In AS Amp the user picks a head; the panel changes to that head's own faceplate and controls. In
-AS Cab the user sees the cabinet drawn with its speakers, reads what they are (size, watts,
-magnet, impedance), sees the frequency response of what is being heard, picks a microphone and
-drags it over the speaker.
+In AS Amp the user picks a head; the panel becomes that head's own, with its channels and switches,
+and every control drawn does what the circuit's does. In AS Cab the user picks shape, speaker,
+microphone, place and distance, each on its own; sees the front with its speakers, what the speaker
+is, and the response of what is playing; and may drag the microphone.
 
-Gap today: four generic voices on one panel; no head's own channels, switches or feedback loop;
-six generic cabinets with no drawing, speaker data or curve; no tie between a response and a
-speaker's published figures.
+| Voice | Basis (provenance only) | Matched cabinet |
+|---|---|---|
+| razor | 120 W 6L6 high gain | 4x12 slant, broad 75 (our choice) |
+| brass | 1959 with the cascade modification | 4x12 straight, warm 25 |
+| crown head | 2203 | 4x12 slant, broad 75 |
+| anvil | two-channel rectifier head, 1993 | 4x12 oversize, forward 60 |
+| chime | 30 W EL84 top boost | 2x12 combo, bell 15 |
+| bulwark | VHT Ultra Lead type | 4x12 straight, forward 60 (our choice) |
+| forge | Rivera Knucklehead type, 1993 rev 3 | 4x12 slant, solid 100 (our choice) |
+| ember | Orange small signature head | 2x12 closed, forward 60 (our choice) |
+| apex | EVH 5150 III type | 4x12 straight, tight 20 |
 
-The five heads (names are ours; the right-hand column never leaves `brain/` and `planning/`):
+Precision (owner, 2026-12-27; binding on every head slice):
+- Solved as a circuit from its parts: every stage, follower, tone stack, inverter, power valves with
+  sag, output transformer, feedback with presence and depth, loudspeaker load. No curve or filter
+  stands for a part.
+- Every value is `sourced()`, `doubtful()` or `assumed()`, and a sourced one is in the note.
+- Every stage and the tone stack is compared with ngspice within ADR-0417 section 6.
 
-| Order | Voice | Basis (provenance only) | Covers | Own controls beyond ADR-0392 |
-|---|---|---|---|---|
-| 1 | Razor (new) | 120 W 6L6 high-gain head (5150 / 6505) | Gojira c. 2008-2011, Slipknot Iowa (disputed), Foo Fighters live 2011 | channel rhythm/lead, crunch, bright; pre and post gain; presence, resonance |
-| 2 | Brass (new) | 1959 100 W with the cascade modification | Green Day, Dookie and American Idiot | two volumes, cascade switch, presence, bass, middle, treble |
-| 3 | Crown (upgraded in place, new version behind a parameter) | 2203 master-volume 100 W | the classic; Foo Fighters (Marshall), Friedman-type relatives | preamp, master, presence, b/m/t |
-| 4 | Anvil (new) | two-channel rectifier head | Gojira early | gain, b/m/t, presence, master; vintage/modern; silicon/tube rectifier; 6L6/EL34 |
-| 5 | Chime (new) | 30 W EL84 top-boost | Foo Fighters (Shiflett) | volume, treble, bass, cut, master |
-
-Order is by evidence and by how many of the four bands it serves. Not in this plan: VHT, Rivera,
-Orange, Friedman, Fender Tonemaster, the EVH three-channel head (no circuit researched).
-
-Cabinets (appended choices, one per head):
-
-| New choice | Drawing | Speaker, our name | Data on screen | Basis | For |
-|---|---|---|---|---|---|
-| 4x12 Slant | angled closed 4x12 | Broad 75 | 12 in, 75 W, ceramic, 16 ohm | G12T-75 cabinet | Razor, Crown |
-| 4x12 Warm | straight closed 4x12 | Warm 25 | 12 in, 25 W, ceramic, 16 ohm | 25 W vintage cabinet | Brass, Crown |
-| 4x12 Big Box | oversize closed 4x12 | Forward 60 | 12 in, 60 W, ceramic, 16 ohm | rectifier cabinet | Anvil, Razor |
-| 4x12 Tight | straight closed 4x12 | Tight 20 | 12 in, 20 W, 16 ohm (magnet unconfirmed: not shown) | EVH cabinet | Razor |
-| 2x12 Bell | open-back 2x12 (**two** speakers) | Bell 15 | 12 in, 15 W, alnico, 16 ohm | top-boost combo | Chime |
-
-A new 4x12 is drawn with four speakers; the 2x12 is drawn with two, because four would be false.
-
-Out of scope: captures or impulse responses of real gear, a second microphone, room, stereo
-speaker picking (four identical modelled speakers sound the same: clicking another is cosmetic
-and is not offered), a cabinet inside AS Amp.
-Acceptance: each voice and new cabinet is selectable; a session saved before renders the same,
-sample for sample; no deny-list term appears in code, strings, assets or presets.
+Out of scope: captures or impulse responses of real gear, a second microphone, room, effects loops,
+a cabinet inside AS Amp, any claim about what was used on a record.
+Acceptance: each head and each cabinet part is selectable; a session saved before renders the same,
+sample for sample; no brand, model or artist name in code, strings, assets, presets or help.
 
 ## 2. Design  (visual-designer)
-One spec per head and per cabinet (skill `faceplate-design`), in `docs/design/amp-heads/<voice>.md`
-and `docs/design/cabs/<name>.md`, before any drawing code. Original art drawn in `QPainter` or
-own SVG, nothing traced from photos or product assets; no logo, badge, script lettering or model
-number. Layout, control types and colour mood follow the real unit:
+Done, in `docs/design/classic-heads/`. Where it and the contract differ, the contract wins:
 
-| Head | Panel mood and layout (visual-designer to confirm against public photos) |
+| Design says | Build |
 |---|---|
-| Razor | black tolex, black panel, a single long row of black knobs, two channel blocks left and right of a shared EQ, red jewel |
-| Brass | black tolex, gold brushed panel, white piping, cream-capped knobs, four inputs at the left (drawn, decorative) |
-| Crown | as Brass with the master-volume row order and its own trim so the two are told apart |
-| Anvil | diamond-plate metal front, black knob strip in two channel rows, rectifier and bias switches drawn |
-| Chime | dark panel with a red-brown band, diamond grille below, pointer knobs, cut and master at the right |
+| Spike, Anchor, Vector | Bulwark, Forge, Apex |
+| `rhythm_*`, `clean_*`, `volume2`, `resonance`, `power_mode` | the ids of ADR-0417 section 4: plain is channel 1, `_2`, `_3`; `depth`; `power` |
+| `channel` 0-1 | choices 1, 2, 3; a head shows its own count |
+| `crown_rev` under the strip | none: Crown head is a voice |
+| Normalise, and depth or bright, on the strip of heads without them | not drawn: the head does not read them |
+| Ember with one Tone knob | bass, middle, treble: the signature head has them |
+| Bulwark with two channels | three; rhythm and lead share a stack |
+| Apex with two channels on one stack | three whole banks and one resonance |
+| "6L6 / EL34" on the rear | BEAM / PENTODE, as the parameter |
+| 4x12 Thick, 1x12 Block, Focus 60 | not built; 2x12 closed instead |
+| places at 0, .26, .46, .66, .86 | the catalogue's radii |
+| distance 0 by default | 2.5 cm: only the new shapes read it |
 
-The values above are memory-level descriptions, **unverified**; the spec cites what it looked at.
-A maker's trade dress (for example a distinctive grille pattern) is not copied exactly.
+Bulwark and Apex fronts were drawn from memory: their slices check them against a public photo or the
+maker's page (proportion and order only, nothing stored) and say which.
 
-Cabinet drawing: front elevation with the grille optionally lifted to show the speakers (cone,
-dust cap, surround, frame), size proportions from the research table, a plate with speaker name
-and data, the microphone drawn at the chosen position and distance on one speaker.
-Acceptance: the owner approves each head's and cabinet's spec (rendered once) before slice U.
+## 3. Contracts and integrations  (architect)
+Done, on the branch. ADR 0417. No protocol or session change; AS Amp state 3, AS Cab state 4.
 
-## 3. Contracts and integrations  (architect + owner engineer)
-One ADR (number reserved by the coordinator), travelling with slice A; no protocol change, no
-session format change.
-- AS Amp: `voice` choices appended (Razor, Brass, Anvil, Chime; Molten stays 4, so existing
-  values do not move). New per-voice parameters appended (channel, crunch, cascade, resonance,
-  mode, rectifier, tubes, cut, volume 2); `state_version` 3. Crown's upgrade is a parameter
-  (`crown_rev`, default = old) so old mixes render the same.
-- AS Cab: `cabinet` choices appended (7..11); `mic` appends condenser; `position` appends mid-cone
-  and surround; new `distance` (0 default = today's sound, bit exact); `state_version` 4.
-- UI: the face of a plugin may depend on a choice parameter's value (today `only_when` hides
-  controls but cannot swap panel style). The descriptor table gains face variants; UI only.
-- Response curve: AS Cab publishes the magnitude of the loaded or computed response through the
-  analytic response API of `plugins.response-graphs` (computed off the audio thread).
-Acceptance: parameter-table tests show old keys and values unchanged.
+| Contract | File |
+|---|---|
+| Parts list, player, power stage, power valves | `common/dsp/include/sonora/dsp/{circuit,circuit_cell,power_stage,power_tubes}.h` |
+| A head, the registry, the engine | `plugins/native/amp/src/heads/{head_spec,heads,head_engine}.h` |
+| What is published about a head | `plugins/native/amp/tests/heads/head_facts.h` |
+| Netlists from the same list | `plugins/native/measure/include/sonora/measure/spice_circuit.h` |
+| Cabinets, speakers, microphones, places, partners | `common/cabinets/include/sonora/cabinets/catalog.h` |
+| Cabinet model and parts | `plugins/native/cab/src/cab_model.h` |
+| Panel variants, catalogue for QML | `ui/qt/src/{plugin_faceplate,cabinet_catalog_map}.h` |
+
+A contract changes only through the architect. A stub refuses with its reason; none plays silence.
+Acceptance: `table_only_grew` in `suite_heads.cpp`; `native_cabinets_catalog`.
 
 ## 4. DAW core  (rt-engineer)
-N/A - no engine change. Voice and cabinet changes reconfigure in `prepare()`, as today.
+N/A - no engine change. Choices reconfigure in `prepare()`, which is live already (5defef6c7).
 
 ## 5. Plugins, DSP, host  (dsp-engineer)
-- `plugins/native/amp/src/voice_spec.cpp` is split first: one file per head under `src/voices/`.
-- What the five need that the engine lacks:
-  1. a negative feedback loop around the power stage (solved or a measured-equivalent filter),
-     with presence and resonance in it, switchable off (Anvil modern, Chime);
-  2. cathode bias with its shift (Chime);
-  3. cascade and channel switching (Brass, Razor);
-  4. selectable rectifier sag and tube type (Anvil);
-  5. tone stacks: values from the research table; a two-control top-boost network in
-     `common/dsp` for Chime; per-voice cathode capacitors and coupling values in `StageSpec`.
-- Slice R before any voice: read the published schematic of each head, record every value with
-  its source and revision in the research note. A value not found is marked "our choice".
-  Only published schematics and freely licensed analyses (ADR-0004); GPL-compatible code may be
-  reused with attribution (`tonestacks.lib` is LGPL-2.1-or-later).
-- Cabinets: each speaker is a parameter set (Fs, box, break-up, upper roll-off) anchored to the
-  datasheet figures; the existing six cabinets are not touched.
-- CPU: class as `quality.json` of amp and cab (class E with the cab); measure per voice; over it,
-  an eco mode or the voice stays gated (ADR-0011 3.5).
-Acceptance: `SONORA_DSP_QUICK=1` suites `native_amp`, `native_cab`, `dsp_tone_stack` pass, under
-about 60 s each.
+- **A1** `circuit_cell.cpp`. **A2** `power_stage.cpp`, `power_tubes.cpp` (figures from Koren's article or
+  fitted to a maker's sheet, error stated). **A3** `head_engine.cpp`: oversampling, gate and Tight,
+  loop, level, knobs at control rate, mono shortcut.
+- **H1-H9**, one agent a head: `heads/<name>.cpp`, `tests/heads/<name>.cpp`, `FaceHead<Name>.qml`.
+  An agent edits only its three files and its reference folder.
+- **K1** cabinets: `cab_model.cpp`, `cab_response.cpp`, all of `speakers/`, `boxes/`, `mics/`. Reads the
+  speakers' and microphones' published curves into the note first, with links and reading error.
+Acceptance: the tolerances of ADR-0417 section 6; restarts and loop misses 0 at gain 10.
 
 ## 6. UI  (ui-engineer)
-- Face variants per head (new header and one table per head; `plugin_face_racks.cpp` is not grown).
-- Cabinet view: drawing, speaker plate, microphone dragged over one speaker (snaps to the
-  positions; vertical drag or a knob for distance), microphone selector, response curve
-  20 Hz - 20 kHz on a log axis, +12 / -36 dB, updated within one frame of a change. The curve
-  includes microphone, position, distance and cuts, and also shows a loaded `.wav`.
-- Every graphic control has a keyboard and value-list equivalent.
-- Help: `docs/plugins/help/{amp,cab}.json`.
-Acceptance: `test_faceplates` passes; a UI test drags the microphone and reads `position`.
+- **U1** `FaceHeadShelf.qml` with the voice list, shared head parts (shell, jack, rocker, fronts:
+  `FaceHeadParts*.qml`), `FaceplateHeads.qml`; the voice dial of the plain panel becomes a list, since
+  fourteen names crowd a dial.
+- **K2** `FaceplateCabs.qml`, `FaceCabFront.qml`, `FaceCabPlate.qml`, `FaceCabCurve.qml`. New microphones,
+  places, speaker and distance are offered only with a new shape. Each drag has a button or list too.
+Acceptance: `test_faceplates`; a test drags the microphone and reads `position` and `distance`; for each
+head, `keys` equals the controls its spec reads.
 
 ## 7. Tests  (tester)
-Without the hardware, "correct" means faithful to the published circuit and figures, not
-"sounds like the record". State that in the help.
-1. Tone stack: ToneStack against the analytic response (exists), per new value set, 0.5 dB.
-2. Circuit oracle: ngspice netlists of the published schematics (our own transcription) as
-   checked-in reference CSVs: small-signal response per stage and whole preamp within 2 dB
-   50 Hz - 8 kHz; static transfer curve per stage; harmonics 2-5 at three gain settings within
-   3 dB. ngspice runs in the generator script, not in CI.
-3. Stated figures: Razor presence +10 dB at 2 kHz and resonance +10 dB at the low resonance
-   (+/-1.5 dB); Chime bright rise more than 8 dB at 10 kHz at half volume.
-4. Behaviour: distortion rises with gain; Anvil modern has no feedback; silicon sags less than
-   tube; levels matched across voices; aliasing bound; no denormals; old golden files unchanged.
-5. Cabinet: each response's -6/-10 dB edges and resonance against its speaker's figures;
-   position and distance move the response monotonically; `distance` 0 is bit exact.
-6. Names: a test runs the deny list over voice names, cabinet names, help, presets and asset
-   names (add evh, vox, rectifier, 6505, orange, vintage30, g12, sm57, r121, md421; Vox already
-   listed).
-Deliverables: `plugins/native/{amp,cab}/tests/`, `tools/` netlist generator.
+**T** `spice_circuit.cpp`; the generic checks in `suite_heads.cpp` over every head, switch position and
+channel (section 6 of the ADR, printed volts, stated ranges, count of assumed parts, `keys`); cabinet
+checks (the far on-axis response against each speaker's points, place and distance monotonic, curve
+equals the response's transform within 0.5 dB); committed references under
+`plugins/native/amp/tests/spice/<name>/`; deny list gains evh, 6505, vintage30, g12t, g12m, sm57,
+r121, md421, at4050, boogie, rivera, fryette, vht (not "rectifier" or "orange": ordinary words).
+ngspice runs in the generator, never in CI. Labels: `native`, `dsp`. Suites under 60 s with
+`SONORA_DSP_QUICK=1`; a heavy one is split, not trimmed.
 
-## 8. QA
-Owner listening, level matched, same DI takes (the owner's own), each head with its cabinet:
-the only judge of "close enough", and recorded as opinion. No fitting against commercial plugins
-(ADR-0011) or against separated commercial recordings. Change head and cabinet while playing; load
-a pre-change session and null it against a render from before.
+## 8. QA  (tester, owner)
+Owner listens, level matched, on own takes, each head with its cabinet; recorded as opinion. Change
+head, channel and cabinet while playing. Null a session saved before against a render from before.
 
 ## 9. Quality checks
-RT audit of the feedback loop and any new per-sample path (no alloc, lock, log, throw); CPU per
-voice with `sonora-dsp-measure` in `quality.json`; no file past ~500 lines; code review on the
-append-only parameter rule.
+RT audit of A1-A3 (no allocation, lock, log, throw; bounded iterations). CPU per head and quality with
+`sonora-dsp-measure`, into `quality.json`. If any head misses class E at 4x, eco becomes the default;
+if eco misses, back to the architect. Nothing is marked EXPERIMENTAL (owner). Reviewer: append-only
+tables, old voices and cabinets bit-identical, origins against the note.
 
 ## 10. Code standards
-`.claude/rules/code-structure.md`, `testing-and-flakes.md`, `gates-and-checks.md`,
-`design-faceplates.md`.
+`.claude/rules/code-structure.md`, `testing-and-flakes.md`, `gates-and-checks.md`, `design-faceplates.md`.
 
 ## 11. Dependencies and order
-| Slice | Agent | Difficulty | Risk | Tier | Sub-branch | Starts from | Files |
-|---|---|---|---|---|---|---|---|
-| R schematic values, speaker gaps | researcher | M | med | sonnet | heads/research | main | `brain/research` |
-| V faceplate and cabinet specs | visual-designer | M | low | sonnet | heads/design | main | `docs/design` |
-| A feedback loop, split voice table, parameter appends, ADR | dsp-engineer | L | med | sonnet | heads/core | R | `plugins/native/amp`, `common/dsp` |
-| B Razor, Brass, Crown rev | dsp-engineer | M | med | sonnet | heads/b | A | `amp/src/voices` |
-| C Anvil, Chime | dsp-engineer | M | med | sonnet | heads/c | B | `amp/src/voices`, `common/dsp` |
-| D five cabinets, condenser, positions, distance, curve data | dsp-engineer | M | med | sonnet | heads/cab | R | `plugins/native/cab` |
-| U face variants, cabinet view, help | ui-engineer | L | med | sonnet | heads/ui | V, A, D | `ui/qt`, `docs/plugins/help` |
-| T oracle netlists, name test, QA | tester | M | med | sonnet | heads/test | R | `tests`, `tools` |
+Every slice starts from the head of `feat/classic-heads`. Nobody builds: one build at the end
+(coordinator), then one fix round. ngspice is not a build: H and T slices run it.
 
-PR grouping: first PR Razor + Brass + their cabinets, complete (DSP, faces, cabinet view, tests);
-second PR Crown rev, Anvil, Chime and the other three cabinets. Contract part (A's parameter
-table, face variants) lands first per `planning.md`.
-Integrator: integrator agent. PR titles: "AS Amp: Razor and Brass heads with their cabinets",
-"AS Amp: Crown, Anvil and Chime heads with their cabinets".
+| Slice | Agent | D | Risk | Tier | Sub-branch | Can start | Files |
+|---|---|---|---|---|---|---|---|
+| A1 cell solver | dsp-engineer | M | med | sonnet | heads/a1 | now | `common/dsp/src/circuit_cell.cpp`, `common/dsp/tests/test_circuit_cell.cpp` |
+| A2 power stage, valves | dsp-engineer | M | med | sonnet | heads/a2 | now | `common/dsp/src/power_{stage,tubes}.cpp`, `common/dsp/tests/test_power_stage.cpp` |
+| A3 engine | dsp-engineer | M | med | sonnet | heads/a3 | now, against the headers; sound needs A1, A2 | `amp/src/heads/head_engine.cpp` |
+| H1 razor ... H9 apex | dsp-engineer, one each | M | med | sonnet | heads/<name> | now: spec, facts, face; sound needs A | three files each (section 5) |
+| K1 cabinet model | dsp-engineer | M | med | sonnet | heads/cab | now | `plugins/native/cab/src` |
+| K2 cabinet panel | ui-engineer | M | med | sonnet | heads/cab-ui | now; curve needs K1 | `ui/qt/qml/FaceplateCabs.qml`, `FaceCab*.qml`, its test |
+| U1 head shelf, shared parts | ui-engineer | M | low | sonnet | heads/ui | now, first: H faces use its parts | `FaceplateHeads.qml`, `FaceHeadShelf.qml`, `FaceHeadParts*.qml`, `plugin_face_racks.cpp` |
+| T references, suites, deny list | tester | M | med | sonnet | heads/test | now; references need H | `measure/src/spice_circuit.cpp`, `amp/tests/suite_heads.cpp`, `cab/tests` |
+| P presets, help | dsp-engineer | S | low | haiku | heads/presets | when H lands | `docs/plugins/help/{amp,cab}.json`, presets |
+
+A head's face starts with the parts that exist (`FacePanel`, `FaceKnob`, `FaceToggle`) and takes U1's
+shell when it lands; it waits for nothing.
+
+What is known of each head, for its slice (marks are the note's):
+
+| Slice | Note | State |
+|---|---|---|
+| H1 razor | 1 | preamp and power confirmed; supply volts, transformer and part of the rhythm routing assumed |
+| H2 brass | 2 | amplifier confirmed; cascade values, volts, transformer assumed |
+| H3 crown head | 3 | confirmed; follower and power volts, grid leaks doubtful; pentode bias and transformer assumed |
+| H4 anvil | 4 | confirmed, with volts to check against; one capacitor and one plate resistor doubtful |
+| H5 chime | 5 | confirmed; no middle control; master and inductances assumed |
+| H6 bulwark | 8 | every value assumed; make-up from the manual |
+| H7 forge | 6 | confirmed for the two-channel relative; boost and notch sense doubtful; routing assumed |
+| H8 ember | 9 | every value assumed |
+| H9 apex | 7 | confirmed for the 50 W version (owner's decision on the notice is in the note); 100 W power section assumed |
+
+Integrator: integrator agent, in the order A, U1, H, K, T, P.
+PR grouping: this is one feature and one PR; heads without cabinets, or either without the panel, would
+be half of it. The other open amp and cab items join only if they touch the same files.
+Single PR title: "AS Amp and AS Cab: nine classic heads solved as circuits, cabinets made of parts".
 
 ## 12. Risks and open questions
-| Question | Recommended default |
+| Question | Decided default |
 |---|---|
-| Voices inside AS Amp, or one plugin per head? | Voices with face variants: ids and sessions unchanged |
-| Cabinets the bands used on records are unconfirmed (all four bands) | Ship the head's usual partner; claim nothing about records |
-| Slipknot's main amps (VHT, Rivera) are not covered | Later plan if a published schematic is found; Razor stands in |
-| Rectifier and 5150 stage values not yet read | Slice R; if not found, voice by stated behaviour and say so |
-| "Close to the real unit" against trade dress | Layout and colour mood only; architect and owner check each spec |
-| "Own descriptive names" against `AS <Name>` rule | Voice and speaker names are choices inside AS Amp / AS Cab, not plugins |
-| `position` choices appended out of physical order | Fine: the drawn view orders them; the list shows names |
-| No published cabinet response exists | Curve is our model's, labelled "model", never traced from a datasheet |
+| CPU: the estimate is over class E at 4x | eco 2x as default if measured so; ADR-0417 Consequences names the next steps |
+| Bulwark and Ember have no published values | ship, help says the values are ours |
+| Speaker and microphone curves read by eye | sixteen points at most, a second reader on two |
+| A cell needs more parts, nodes or triodes than the limits | ask the architect; do not drop a part |
+| Two heads want the same new parameter | ask the architect; nobody appends to `amp.h` |
+| Size of the 2x12 closed cabinet | assumed, marked |
 
 ## 13. Done =
-- [ ] contract part merged
+- [x] contract on the branch
 - [ ] every slice merged into the feature branch by the integrator
-- [ ] tests of section 7 pass (commands and output in the PR)
+- [ ] the build compiles; tests of section 7 pass (commands and output in the PR)
+- [ ] CPU measured for every head and quality
 - [ ] QA scenarios of section 8 done
 - [ ] quality checks of section 9 reported
 - [ ] `tools/pre-pr.sh` clean; no file past ~500 lines

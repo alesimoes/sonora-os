@@ -30,6 +30,7 @@ add_library(sonora_dsp STATIC
   src/convolver.cpp
   src/circuit_cell.cpp
   src/power_stage.cpp
+  src/power_tubes.cpp
   src/fdn.cpp
   src/space_fdn.cpp
   src/fet.cpp
