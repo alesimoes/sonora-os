@@ -174,7 +174,8 @@ inline std::optional<api::PluginInfo> real_entry(const std::string& native) {
         {"punch", punch},         {"exciter", exciter},       {"vocal_rider", vocal_rider},
         {"spring", spring},       {"filter", filter},         {"rotary", rotary},
         {"micro_pitch", micro_pitch}, {"root", root},         {"stepped_eq", stepped_eq},
-        {"air", air},             {"console_eq", console_eq}, {"channel", channel}};
+        {"air", air},             {"console_eq", console_eq}, {"channel", channel},
+        {"drumtrigger", drumtrigger}};
     for (const auto& [name, make] : units)
         if (native == name) return make();
     return std::nullopt;
