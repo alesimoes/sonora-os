@@ -28,7 +28,7 @@ inline const char* check(const PowerStageSpec& s, double rate) noexcept {
     if (!not_negative(s.cathode_ohms.v) || (s.cathode_ohms.v > 0.0 && !positive(s.cathode_f.v)))
         return "power stage: a cathode resistor needs its capacitor";
     if (!positive(t.plate_to_plate_ohms.v) || !positive(t.primary_h.v) || !not_negative(t.leakage_h.v) ||
-        !not_negative(t.winding_ohms.v))
+        !not_negative(t.winding_ohms.v) || !not_negative(t.winding_f.v))
         return "power stage: transformer";
     const CoreParams& c = t.core;
     if (!positive(c.m_sat) || !positive(c.a) || !positive(c.k) || !(c.c >= 0.0 && c.c < 1.0) ||

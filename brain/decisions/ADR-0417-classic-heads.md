@@ -56,6 +56,19 @@ Lin 1989). The trapezoid rang from sample to sample after both halves cut off. V
 Hermite tables. A step of the solver ends at 1 mV on a grid, 0.1 V on a plate and 1 V on the primary,
 each then followed along its slope.
 
+Amended again 2026-12-28: `OutputTransformerSpec` gains `winding_f`, the winding's capacitance as one
+capacitor across the whole primary, behind the winding resistance, in the model and in the netlist.
+Every head states it: 1 nF for the large transformers, 0.5 nF for Chime's and Ember's, all assumed, a
+usual order of size and no measurement. Without it nothing but the solver's step took the current that a
+cut-off strands in the leakage and the coil: the kick was L di/dt over one sample, twice as high at
+twice the rate (1096 V on the load at 192 kHz, 4.4 kV at 768). With 1 nF it settles near 270 V, and
+ngspice on the exported netlist agrees with the model's peak within 4 % on three stages. It was
+also why Bulwark oscillated: a pentode stage into an inductive load gains level with frequency for as long
+as nothing shunts it; by a linear estimate the loop's gain peaked near 80 kHz instead of 20. 0 stays allowed, an ideal
+winding, and the suite refuses it in a head. No other compensation part was added: a capacitor across
+Bulwark's feedback resistor (47 to 150 pF) did not help reliably. Its loop is stable on all six speakers
+from 0.5 to 2 nF; at 0.4 nF and under some positions oscillate in bursts, so the value matters.
+
 ### 4. What each head has
 Parameters are shared: the plain ids are channel 1, `_2` and `_3` the others; `depth` is the
 resonance, focus or depth control. A drawn control that the circuit does not read is forbidden.
@@ -129,7 +142,9 @@ machine with other work running:
 | Apex | 388 | 711 | 1311 | 2367 / 4912 |
 
 **No head meets class E (250 us p99.9) in stereo, in either quality.** Eco is the usable default, not a
-pass. Bulwark's worst blocks at gain 10 reach 2.2 ms in eco and 3.8 ms, over real time, in standard.
+pass. Bulwark's worst blocks at gain 10 reached 2.2 ms in eco and 3.8 ms, over real time, in standard;
+with the winding's capacitance (section 3), measured side by side, its worst p99.9 went from 1991 to
+872 us in eco and from 3259 to 1556 in standard. The other heads' medians did not rise beyond the noise.
 
 ### 9. A head is a rig
 Amended 2026-12-27: the owner asked for amplifier, cabinet, speaker and microphone as one simulation.
@@ -230,8 +245,7 @@ and the ngspice reference, so none of them can use another loudspeaker.
 |---|---|
 | p99.9 of the whole rig on an idle machine | `sonora-dsp-measure`, each head, stereo, both qualities, at the final build |
 | The model against ngspice after the amendment of section 3 | the committed references, which do not exist yet |
-| The output transformer without winding capacitance | a part in `OutputTransformerSpec` and the netlist. Without it a cut-off kicks by L di/dt, higher at a higher rate: `stays_bounded` at 192 kHz fails, before and after the amendment |
-| Bulwark's loop is stable | it is not: driven, positions 4, 8 and 9 oscillate from 20 kHz up, also at 768 kHz inside, so it is the parts (all assumed) and not the step. Its loop needs a compensation part |
+| The winding capacitances, 1 and 0.5 nF | a measured output transformer of each size: resonance of the open primary |
 | The cut loses under 0.5 dB | uncut reference, whole preamp |
 | 4x is enough at full gain | aliasing at 5 kHz, gain 10, 4x against 16x offline |
 | Transformer inductances and supply volts | none published; the researcher keeps looking, until then assumed |

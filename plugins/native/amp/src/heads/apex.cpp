@@ -354,6 +354,7 @@ dsp::PowerStageSpec power_section() noexcept {
     p.transformer.primary_h = assumed(20);
     p.transformer.leakage_h = assumed(10e-3);
     p.transformer.winding_ohms = assumed(80);
+    p.transformer.winding_f = assumed(1e-9);
     p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(485), assumed(480), assumed(100), assumed(220e-6)};
     p.feedback_tap = assumed(0.5);  // which tap the 39k hangs on is not known

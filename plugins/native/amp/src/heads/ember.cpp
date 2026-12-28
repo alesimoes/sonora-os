@@ -143,6 +143,7 @@ PowerStageSpec power_stage(bool half_power) {
     p.transformer.primary_h = assumed(15);
     p.transformer.leakage_h = assumed(30e-3);
     p.transformer.winding_ohms = assumed(300);
+    p.transformer.winding_f = assumed(0.5e-9);
     p.load.nominal_ohms = assumed(16);
     // Rails at 0.77 of full: about half the power, the valves' bias following.
     p.rail.idle_v = assumed(half_power ? 230 : 300);

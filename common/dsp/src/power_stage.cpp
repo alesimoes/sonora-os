@@ -5,7 +5,8 @@
 // spice_circuit.cpp): grid and screen resistors per valve, one grid leak per
 // side, one cathode, a screen supply that follows the rail in its idle
 // proportion, and behind the winding resistance the magnetising inductance in
-// parallel with the leakage inductance and the speaker in series.
+// parallel with the winding's capacitance, and with the leakage inductance and
+// the speaker in series.
 //
 // SIGN. plate_a is the inverter's output 0, the plate of the driven side. The
 // load follows the valves' plate A minus plate B, so it is opposite to plate_a
@@ -50,8 +51,9 @@
 // out, for every quantity: the error is that step's square.
 //
 // Inductors and the core take a theta method, part of the new sample and the
-// rest of the old. The usual part is kTheta. Both halves cut off force the
-// current through the leakage and the coil, a kick of kilovolts; the trapezoid
+// rest of the old. The usual part is kTheta. Both halves cut off strand the
+// current of the leakage and the coil in the winding's capacitance, a kick of
+// kilovolts within a few samples; the trapezoid
 // (0.5) then rings from sample to sample with nothing to damp it, and the
 // valves switch with it. So a sample after a kick is backward Euler (1), which
 // forgets the last voltage: the critical damping adjustment of J. R. Marti and
@@ -255,7 +257,9 @@ bool PowerStage::prepare(const PowerStageSpec& s, double sample_rate, double res
         }
         r.z_load = r.z_leak + l.r_coil.v * n2 + r.z_coil + p.r_tank + r.r_eddy;
         r.y_load = 1.0 / r.z_load;
-        r.min_slope = 1.0 + r.flux_rate * l_core * r.y_load;
+        r.g_wind = r.flux_rate * s.transformer.winding_f.v;
+        r.y_node = r.y_load + r.g_wind;
+        r.min_slope = 1.0 + r.flux_rate * l_core * r.y_node;
         r.share = (1.0 - r.z_leak * r.y_load) / p.ratio;
         return r;
     };
@@ -311,6 +315,7 @@ double PowerStage::solve(const InverterDrive& drive, double tap) noexcept SONORA
     const double h_eddy = s.i_eddy + r.old * r.g_eddy * s.v_eddy;
     const double e_tank = p.r_tank * (s.h_cap - s.h_ind);
     const double e_history = e_tank - h_coil - h_leak - r.r_eddy * h_eddy;
+    const double h_wind = r.g_wind * s.e + r.old * s.i_wind;
     const double out_history = (r.z_leak * r.y_load * e_history + h_leak) / p.ratio;
     const double v_top = s.v_res - 0.25 * p.r_winding * s.i_plates - s.vk;  // the common mode's drop taken off
     const double v_screen = p.screen_share * s.v_res;
@@ -324,7 +329,7 @@ double PowerStage::solve(const InverterDrive& drive, double tap) noexcept SONORA
         const CoreAt c = p.core.at(s.i_mag, s.m, s.m_irr, i);
         const double e = r.flux_rate * (c.psi - s.psi) - r.old * s.e;
         const double i_load = (e - e_history) * r.y_load;
-        const double i_primary = i + i_load;
+        const double i_primary = i + i_load + r.g_wind * e - h_wind;
         const double v = e + p.r_winding * i_primary;  // across the whole primary
         out = -(r.share * e + out_history);
         const double want = tap * out - drive.at, shift = clamp(want, -drive.reach, drive.reach);
@@ -344,7 +349,7 @@ double PowerStage::solve(const InverterDrive& drive, double tap) noexcept SONORA
         }
         const double f = i_primary - 0.5 * (cur[0] - cur[1]);
         const double de = r.flux_rate * c.dpsi;
-        const double di_primary = 1.0 + de * r.y_load, dv = de + p.r_winding * di_primary;
+        const double di_primary = 1.0 + de * r.y_node, dv = de + p.r_winding * di_primary;
         const double open = di_primary + 0.25 * (by_plate[0] + by_plate[1]) * dv;
         const double dshift = shift == want ? -tap * r.share * de : 0.0;
         double df = open - 0.5 * (by_drive[0] * drive.slope[0] - by_drive[1] * drive.slope[1]) * dshift;
@@ -363,6 +368,7 @@ double PowerStage::solve(const InverterDrive& drive, double tap) noexcept SONORA
             tr.psi = c.psi + c.dpsi * di;
             tr.dpsi = c.dpsi;
             tr.e = e + de * di;
+            tr.i_wind = r.g_wind * tr.e - h_wind;
             tr.i_load = i_load + de * di * r.y_load;
             tr.v_tank = p.r_tank * tr.i_load + e_tank;
             tr.v_leak = r.z_leak * tr.i_load - h_leak;
@@ -441,6 +447,7 @@ void PowerStage::commit() noexcept SONORA_RT {
         const double i_cap = p.g_leak * (tr.vx[h] - p.bias) + p.n_tubes * tr.ig[h];
         s.h_coupling[h] += 2.0 * i_cap;
     }
+    s.i_wind = tr.i_wind;
     s.i_load = tr.i_load;
     s.i_eddy = tr.i_eddy;
     s.v_eddy = tr.v_eddy;

@@ -157,6 +157,49 @@ void silence_stays_silent(Suite& s, const std::string& name, std::uint32_t head,
     s.check(name + ": silence in, worst sample out", db, -120.0, db <= -120.0, "dBFS");
 }
 
+// An amplifier forgets a click; one whose loop oscillates does not: the click
+// moves the oscillation's phase, and the two outputs never agree again. Played
+// hard and half as hard, for a loop can be stable at rest and not when its
+// valves conduct, with the most feedback at the top (presence at 0) and at noon.
+void forgets_a_click(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
+    const std::vector<float> in = chord(measure::quick() ? 0.25 : 0.5);
+    double worst = -300.0;
+    std::string where;
+    for (std::size_t p = 0; p < all.size(); ++p)
+        for (HeadQuality q : {HeadQuality::Standard, HeadQuality::Eco}) {
+            if (measure::quick() && q == HeadQuality::Eco) continue;
+            const char* error = "";
+            HeadEngine e;
+            if (!e.prepare(loaded(head, all[p].switches, 0, &error), q, kFs, 2))
+                return s.fail(name + ": click: " + e.error());
+            for (double gain : {0.5, 1.0})
+                for (double presence : {0.0, 0.5}) {
+                    if (measure::quick() && gain != 1.0) continue;
+                    HeadKnobs k;
+                    for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master,
+                                       HeadKnob::Master2, HeadKnob::Master3})
+                        k.pos[static_cast<std::uint32_t>(g)] = gain;
+                    for (HeadKnob g : {HeadKnob::Presence, HeadKnob::Presence2, HeadKnob::Presence3})
+                        k.pos[static_cast<std::uint32_t>(g)] = presence;
+                    std::vector<float> l = in, r = in;
+                    for (std::size_t n = 64; n < 80; ++n) r[n] += 1e-3f;
+                    play(e, k, l, r);
+                    double all_of_it = 0.0, apart = 0.0;
+                    for (std::size_t n = l.size() * 3 / 4; n < l.size(); ++n) {
+                        const double d = static_cast<double>(l[n]) - r[n];
+                        all_of_it += static_cast<double>(l[n]) * l[n];
+                        apart += d * d;
+                    }
+                    const double db = 0.5 * measure::to_db(apart / all_of_it);
+                    if (db <= worst) continue;
+                    worst = db;
+                    where = "position " + std::to_string(p) + (q == HeadQuality::Eco ? ", eco" : ", standard") +
+                            ", gain " + std::to_string(gain) + ", presence " + std::to_string(presence);
+                }
+        }
+    s.check(name + ": what is left of a click", worst, -60.0, worst <= -60.0, "dB", where);
+}
+
 // The voltages printed on the drawing against the model's operating point.
 // Cell index `cells` is the inverter.
 void printed_volts(Suite& s, const std::string& name, const HeadSpec& h, const HeadFacts& f) {
@@ -280,6 +323,9 @@ void heads_hold(Suite& s) {
                 "parts");
         plays_every_position(s, name, h, all);
         silence_stays_silent(s, name, h, all);
+        forgets_a_click(s, name, h, all);
+        const dsp::Value& winding = printed.power.transformer.winding_f;
+        s.check(name + ": winding capacitance", winding.v * 1e9, 0.0, winding.v > 0.0, "nF");
         printed_volts(s, name, printed, f);
         feedback_is_negative(s, name, h, all);
         stated_ranges(s, name, printed, f);

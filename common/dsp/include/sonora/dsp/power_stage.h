@@ -13,7 +13,7 @@
 // - Supply: a reservoir behind the rectifier's and winding's resistance. Both
 //   plates and screens hang on it: that is the sag.
 // - Transformer: primary inductance with the Jiles-Atherton core of
-//   transformer.h, winding resistance, leakage inductance.
+//   transformer.h, winding resistance, leakage inductance, winding capacitance.
 // - Load: a loudspeaker's impedance, not a resistor: its voice coil's R and L
 //   and the resonance of cone and box. A stage with little feedback follows
 //   that impedance, which is most of what a power amplifier's "feel" is.
@@ -44,6 +44,9 @@ struct SpeakerLoad {
 struct OutputTransformerSpec {
     Value plate_to_plate_ohms;                 // with nominal_ohms on the secondary
     Value primary_h, leakage_h, winding_ohms;  // referred to the whole primary
+    // Winding capacitance, as one capacitor across the whole primary. It is what
+    // stops a cut-off's kick; 0, an ideal winding, lets it grow with the rate.
+    Value winding_f;
     CoreParams core;
     Origin core_origin = Origin::Assumed;
 };
