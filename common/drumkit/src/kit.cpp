@@ -28,7 +28,7 @@ bool in_range(float v, float lo, float hi) { return v >= lo && v <= hi; }
 // Null when the sample is good, else the rest of "sample 3 ...".
 const char* sample_problem(const Sample& s, std::uint32_t channels) {
     const std::size_t frames = s.frames(channels);
-    if (s.drum != Drum::Kick && s.drum != Drum::Snare) return "is neither a kick nor a snare";
+    if (drum_index(s.drum) >= kDrumCount) return "is not a drum of a kit";
     if (s.layer >= kMaxLayers || s.round_robin >= kMaxRoundRobins) return "has too many layers or takes";
     if (frames == 0 || s.audio.size() != frames * channels) return "has no audio, or half a frame of it";
     if (frames > kMaxSampleFrames) return "is longer than one second";
@@ -47,10 +47,10 @@ const char* sample_problem(const Sample& s, std::uint32_t channels) {
 // Layers from 0 without a gap, and in each the round robins too: the player
 // picks by count and must not find a hole.
 bool check_places(const DrumKit& kit, std::string& error) {
-    bool used[2][kMaxLayers][kMaxRoundRobins] = {};
+    bool used[kDrumCount][kMaxLayers][kMaxRoundRobins] = {};
     for (std::size_t i = 0; i < kit.samples.size(); ++i) {
         const Sample& s = kit.samples[i];
-        bool& place = used[static_cast<std::size_t>(s.drum)][s.layer][s.round_robin];
+        bool& place = used[drum_index(s.drum)][s.layer][s.round_robin];
         if (place) {
             error = "sample " + std::to_string(i + 1) + " takes the place of another one";
             return false;
@@ -73,13 +73,44 @@ bool check_places(const DrumKit& kit, std::string& error) {
 
 }  // namespace
 
+const char* drum_name(Drum d) {
+    switch (d) {
+        case Drum::Kick: return "kick";
+        case Drum::Snare: return "snare";
+        case Drum::HighTom: return "high tom";
+        case Drum::MidTom: return "mid tom";
+        case Drum::FloorTom: break;
+    }
+    return "floor tom";
+}
+
+bool drum_from_word(const std::string& word, Drum& out) {
+    for (const Drum d : kAllDrums) {
+        if (word != drum_word(d)) continue;
+        out = d;
+        return true;
+    }
+    return false;
+}
+
+const PieceInfo& KitInfo::piece(Drum drum) const {
+    switch (drum) {
+        case Drum::Kick: return kick;
+        case Drum::Snare: return snare;
+        case Drum::HighTom: return high_tom;
+        case Drum::MidTom: return mid_tom;
+        case Drum::FloorTom: break;
+    }
+    return floor_tom;
+}
+
 KitInfo kit_info(const DrumKit& kit) {
     KitInfo info;
     info.name = kit.name;
     info.source_note = kit.source_note;
     info.channels = kit.channels;
     for (const Sample& s : kit.samples) {
-        PieceInfo& p = s.drum == Drum::Kick ? info.kick : info.snare;
+        PieceInfo& p = info.piece(s.drum);
         p.layers = std::max(p.layers, s.layer + 1);
         ++p.samples;
         p.composite = p.composite || s.composite;

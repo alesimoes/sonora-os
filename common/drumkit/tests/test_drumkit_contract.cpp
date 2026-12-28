@@ -49,7 +49,7 @@ void round_trips() {
     kit.samples[0].audio[0] = -0.0f;
     kit.samples[0].audio[1] = std::numeric_limits<float>::denorm_min();
     kit.samples[0].audio[2] = 1.25f;
-    for (const DrumKit& k : {kit, fake_kit(1), fake_kit(2)}) {
+    for (const DrumKit& k : {kit, fake_kit(1), fake_kit(2), fake_full_kit()}) {
         DrumKit back;
         std::string error;
         CHECK(decode_kit(encoded(k), back, error));
@@ -59,6 +59,21 @@ void round_trips() {
     CHECK(one.kick.samples == 1 && one.kick.layers == 1 && !one.kick.composite && one.snare.samples == 1);
     const KitInfo many = kit_info(kit);
     CHECK(many.kick.layers == 2 && many.kick.composite && many.snare.layers == 1 && many.snare.samples == 3);
+    const KitInfo full = kit_info(fake_full_kit());
+    for (const Drum d : kAllDrums) CHECK(full.piece(d).samples == 1 && one.piece(d).samples == (is_tom(d) ? 0u : 1u));
+}
+
+// Sessions and kit files hold these: a drum is only ever added at the end.
+void the_drums_are_append_only() {
+    CHECK(static_cast<int>(Drum::Kick) == 0 && static_cast<int>(Drum::Snare) == 1);
+    CHECK(static_cast<int>(Drum::HighTom) == 2 && static_cast<int>(Drum::MidTom) == 3);
+    CHECK(static_cast<int>(Drum::FloorTom) == 4);
+    for (const char* word : {"kick", "snare", "high_tom", "mid_tom", "floor_tom"}) {
+        Drum d = Drum::Kick;
+        CHECK(drum_from_word(word, d) && std::string(drum_word(d)) == word);
+    }
+    Drum d = Drum::Snare;
+    CHECK(!drum_from_word("cowbell", d) && d == Drum::Snare);
 }
 
 void files() {
@@ -182,6 +197,7 @@ void refuses_files() {
 }  // namespace
 
 int main() {
+    the_drums_are_append_only();
     round_trips();
     files();
     refuses_kits();

@@ -14,16 +14,6 @@ namespace fs = std::filesystem;
 
 namespace {
 
-const char* kind_word(drumkit::SourceKind k) {
-    switch (k) {
-    case drumkit::SourceKind::Drums: return "drums";
-    case drumkit::SourceKind::Kick: return "kick";
-    case drumkit::SourceKind::Snare: return "snare";
-    case drumkit::SourceKind::Mix: break;
-    }
-    return "mix";
-}
-
 std::string read_all(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
     std::ostringstream text;
@@ -109,7 +99,7 @@ std::string failure_sentence(const std::string& errors) {
 }
 
 std::vector<std::string> analyze_args(const AnalyzeRequest& r) {
-    std::vector<std::string> a{"drum-kit", "analyze", r.audio, "--kind", kind_word(r.kind)};
+    std::vector<std::string> a{"drum-kit", "analyze", r.audio, "--kind", drumkit::kind_word(r.kind)};
     if (r.to_s > r.from_s) {
         char region[64];
         std::snprintf(region, sizeof region, "%.3f:%.3f", r.from_s, r.to_s);

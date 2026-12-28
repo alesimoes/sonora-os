@@ -210,7 +210,7 @@ inline api::PluginInfo dehum() {
 // AS Drum Trigger: its ids, ranges and meters as plugins/native/drumtrigger declares them.
 inline api::PluginInfo drumtrigger() {
     api::PluginInfo info = entry("drumtrigger", "AS Drum Trigger",
-                 {choice("drum", "Drum", {"kick", "snare"}, "Kit"),
+                 {choice("drum", "Drum", {"kick", "snare", "high tom", "mid tom", "floor tom"}, "Kit"),
                   knob("threshold", "Threshold", -60.0f, 0.0f, -24.0f, "dB", "Detect"),
                   knob("reject", "Reject", 0.0f, 100.0f, 50.0f, "%", "Detect"),
                   knob("retrigger", "Retrigger", 10.0f, 200.0f, 35.0f, "ms", "Detect"),

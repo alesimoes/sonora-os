@@ -160,12 +160,12 @@ std::string clip(std::string s, std::size_t bytes) {
 
 bool render_audition(const HitDoc& doc, const std::string& id, Sample& out, std::string& error) {
     Sources src(doc);
-    if (id == "composite-kick") return average(src, doc, Drum::Kick, out, error);
-    if (id == "composite-snare") return average(src, doc, Drum::Snare, out, error);
+    for (const Drum drum : drumkit::kAllDrums)
+        if (id == std::string("composite-") + drumkit::drum_word(drum)) return average(src, doc, drum, out, error);
     char* end = nullptr;
     const unsigned long n = std::strtoul(id.c_str(), &end, 10);
     if (id.empty() || *end != '\0' || n > 0xFFFFFFFFul) {
-        error = "drum-kit: --id is a hit number, composite-kick or composite-snare";
+        error = "drum-kit: --id is a hit number, or composite- and a drum (composite-kick)";
         return false;
     }
     return single(src, doc, static_cast<std::uint32_t>(n), out, error);
@@ -179,7 +179,8 @@ bool build_kit(const HitDoc& doc, const std::string& name, DrumKit& kit, std::st
     kit.source_note = clip("Cut from " + std::filesystem::path(doc.source.path).filename().string(),
                            drumkit::kMaxNoteBytes);
     Sources src(doc);
-    if (!piece(src, doc, Drum::Kick, kit, error) || !piece(src, doc, Drum::Snare, kit, error)) return false;
+    for (const Drum drum : drumkit::kAllDrums)
+        if (!piece(src, doc, drum, kit, error)) return false;
     if (kit.samples.empty()) {
         error = "drum-kit: nothing is chosen for the kit";
         return false;

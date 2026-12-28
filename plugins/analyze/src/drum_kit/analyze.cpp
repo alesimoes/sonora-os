@@ -80,9 +80,7 @@ bool prepare_signals(const AnalyzeRequest& r, Signals& s, drumkit::SeparationUse
 }
 
 std::vector<Found> hits_of(const AnalyzeRequest& r, const Signals& s, Drum drum) {
-    const SourceKind own = drum == Drum::Kick ? SourceKind::Kick : SourceKind::Snare;
-    const bool one_drum = r.kind == SourceKind::Kick || r.kind == SourceKind::Snare;
-    if (one_drum && r.kind != own) return {};
+    const SourceKind own = drum == Drum::Kick ? SourceKind::Kick : SourceKind::Snare;  // of a split stem
     auto all = detect_hits(s.cut_from(drum).mono, s.split ? own : r.kind, r.cancel);
     const std::size_t lo = static_cast<std::size_t>(r.start_s * 48000.0);
     const std::size_t hi = r.end_s > 0.0 ? static_cast<std::size_t>(r.end_s * 48000.0) : s.source.mono.size();
@@ -137,7 +135,7 @@ void add_drum(const AnalyzeRequest& r, const Signals& s, Drum drum, HitDoc& doc)
 }  // namespace
 
 std::string piece_path(const std::string& stem_path, Drum drum) {
-    return stem_path + (drum == Drum::Kick ? ".kick.wav" : ".snare.wav");
+    return stem_path + "." + drumkit::drum_word(drum) + ".wav";
 }
 
 bool analyze_file(const AnalyzeRequest& r, HitDoc& doc, std::string& error) {
@@ -155,12 +153,12 @@ bool analyze_file(const AnalyzeRequest& r, HitDoc& doc, std::string& error) {
     doc.source = {r.path, r.kind, s.source.rate, start, end};
     if (cancelled(r, error) || !prepare_signals(r, s, doc.separation, error) || cancelled(r, error)) return false;
     say(r, "finding hits");
-    add_drum(r, s, Drum::Kick, doc);
-    if (cancelled(r, error)) return false;
-    add_drum(r, s, Drum::Snare, doc);
-    if (cancelled(r, error)) return false;
-    doc.kick = drumkit::default_choice(doc, Drum::Kick);
-    doc.snare = drumkit::default_choice(doc, Drum::Snare);
+    for (const Drum drum : drumkit::kAllDrums) {
+        if (!drumkit::searched_for(r.kind, drum)) continue;
+        add_drum(r, s, drum, doc);
+        if (cancelled(r, error)) return false;
+        doc.choice(drum) = drumkit::default_choice(doc, drum);
+    }
     return true;
 }
 

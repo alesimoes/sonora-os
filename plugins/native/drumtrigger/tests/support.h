@@ -50,6 +50,18 @@ inline Signal kick(double fs, double seconds = 0.2, double decay = 0.05) {
     return x;
 }
 
+// A tom: a short click and a long body at `hz`, peak about -6 dBFS.
+inline Signal tom(double fs, double hz, double seconds = 0.45) {
+    Signal x(static_cast<std::size_t>(seconds * fs));
+    for (std::size_t i = 0; i < x.size(); ++i) {
+        const double t = static_cast<double>(i) / fs;
+        x[i] = static_cast<float>(0.4 * std::min(1.0, t / 0.0005) *
+                                  (std::sin(kTau * hz * t) * std::exp(-t / 0.12) +
+                                   0.4 * std::sin(kTau * 1500.0 * t) * std::exp(-t / 0.002)));
+    }
+    return x;
+}
+
 // Decaying noise, peak about `peak`.
 inline Signal snare(double fs, float peak, std::uint32_t seed = 7) {
     Signal x(static_cast<std::size_t>(0.2 * fs));
@@ -68,9 +80,9 @@ inline void add(Signal& into, const Signal& hit, std::size_t at, float gain = 1.
 }
 
 // One sample made from `hit` (at 48 kHz), its anchor measured.
-inline dk::Sample sample_of(const Signal& hit) {
+inline dk::Sample sample_of(const Signal& hit, dk::Drum drum = dk::Drum::Kick) {
     dk::Sample s;
-    s.drum = dk::Drum::Kick;
+    s.drum = drum;
     s.audio = hit;
     Signal scratch(hit.size());
     const auto a = sonora::dsp::find_hit_anchor(hit.data(), hit.size(), dk::kKitRate, scratch.data());
@@ -82,7 +94,7 @@ inline dk::Sample sample_of(const Signal& hit) {
     return s;
 }
 
-// Writes a kick-only kit of `samples` under the temporary folder.
+// Writes a kit of `samples` under the temporary folder.
 inline std::string kit_file(const std::string& name, std::vector<dk::Sample> samples) {
     dk::DrumKit k;
     k.name = name;

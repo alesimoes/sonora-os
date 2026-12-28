@@ -18,8 +18,10 @@ Item {
     readonly property var kit: panel !== null ? panel.view : ({})
     readonly property bool offered: kit.offered === true
     readonly property bool loaded: offered && kit.path !== "" && kit.name !== undefined && kit.name !== ""
-    readonly property bool snare: face.now("drum").step === 1
-    readonly property var piece: loaded ? (snare ? kit.snare : kit.kick) : undefined
+    readonly property int drum: face.now("drum").step
+    // As the plugin's `drum` choices.
+    readonly property string drumName: ["kick", "snare", "high tom", "mid tom", "floor tom"][drum] || "drum"
+    readonly property var piece: loaded && kit.drums !== undefined ? kit.drums[drum] : undefined
     readonly property bool missingDrum: piece !== undefined && piece.layers === 0
     readonly property bool failed: offered && kit.error !== ""
     // What the row says, and whether it is a warning.
@@ -27,7 +29,7 @@ Item {
         : failed ? kit.error
         : kit.busy ? "Loading the kit..."
         : !loaded ? "No kit loaded: the track passes unchanged."
-        : missingDrum ? "This kit has no " + (snare ? "snare" : "kick") + ": the track passes unchanged."
+        : missingDrum ? "This kit has no " + drumName + ": the track passes unchanged."
         : kit.name
     readonly property bool warning: failed || missingDrum
     readonly property bool noKit: offered && !loaded && !kit.busy
@@ -97,7 +99,7 @@ Item {
         label: "Make a kit..."
         usable: row.kitMakerAvailable
         lit: row.noKit && usable
-        hint: row.kitMakerAvailable ? "Cut kick and snare hits from a song or a drum track"
+        hint: row.kitMakerAvailable ? "Make a kit from hit files, or cut hits from a song or a drum track"
                                     : "The Drum Kit Maker is not in this version"
         onClicked: row.kitMakerClicked()
     }

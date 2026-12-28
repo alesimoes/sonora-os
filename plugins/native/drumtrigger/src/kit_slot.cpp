@@ -118,7 +118,7 @@ std::unique_ptr<PlayKit> make_play_kit(const drumkit::DrumKit& kit, double rate,
     auto out = std::make_unique<PlayKit>();
     for (const drumkit::Sample& s : kit.samples) {
         if (kit.channels == 0 || s.frames(kit.channels) == 0) continue;
-        out->drum[static_cast<std::size_t>(s.drum)].samples.push_back(make_sample(s, kit.channels, rate, tune));
+        out->drum[drumkit::drum_index(s.drum)].samples.push_back(make_sample(s, kit.channels, rate, tune));
     }
     for (auto& d : out->drum) index_layers(d);
     return out;

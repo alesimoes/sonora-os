@@ -82,6 +82,12 @@ int main() {
     }
     CHECK(std::fabs(kit.samples[0].anchor_frame - anchor) < 1.5f);
 
+    // Toms are drums like the others, each with takes of its own.
+    CHECK(import_hits("Toms", "", {{snare, Drum::HighTom}, {snare, Drum::FloorTom}, {late, Drum::FloorTom}}, kit, reports,
+                      error));
+    CHECK(kit.samples[0].drum == Drum::HighTom && kit.samples[1].round_robin == 0 && kit.samples[2].round_robin == 1);
+    CHECK(kit_info(kit).floor_tom.samples == 2 && kit_info(kit).mid_tom.samples == 0);
+
     // Longer than a sample may be: cut to a second, silent at the end.
     std::vector<float> ringing = hit(48000, 0.002, 2.0, 1);
     for (std::size_t i = 96; i < ringing.size(); ++i) ringing[i] += 0.05f * static_cast<float>(std::sin(0.02 * static_cast<double>(i)));

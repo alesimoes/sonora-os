@@ -37,7 +37,7 @@ void table() {
         const char* id;
         float min, max, def;
     } want[] = {
-        {"bypass", 0, 1, 0},        {"drum", 0, 1, 0},       {"threshold", -60, 0, -24}, {"reject", 0, 100, 50},
+        {"bypass", 0, 1, 0},        {"drum", 0, 4, 0},       {"threshold", -60, 0, -24}, {"reject", 0, 100, 50},
         {"retrigger", 10, 200, 35}, {"key_mode", 0, 2, 0},   {"dynamics", 0, 100, 60},   {"ref_level", -40, 0, -10},
         {"mix", 0, 100, 100},       {"offset", -5, 5, 0},    {"polarity", 0, 1, 0},      {"tune", -12, 12, 0},
         {"length", 20, 1000, 1000}, {"level", -24, 12, 0},   {"timing", 0, 1, 1},        {"listen", 0, 3, 0},
@@ -51,6 +51,10 @@ void table() {
         CHECK(std::strcmp(p.id, want[i].id) == 0);
         CHECK(p.min == want[i].min && p.max == want[i].max && p.def == want[i].def);
     }
+    // Sessions save the number: it is drumkit::Drum, and a drum is only added.
+    const char* const drums[] = {"kick", "snare", "high tom", "mid tom", "floor tom"};
+    CHECK(d.params[dt::kDrum].choice_count == dk::kDrumCount);
+    for (std::uint32_t i = 0; i < dk::kDrumCount; ++i) CHECK(std::strcmp(d.params[dt::kDrum].choices[i], drums[i]) == 0);
     CHECK(d.params[dt::kTiming].reconfigures && d.params[dt::kTune].reconfigures);
 
     const auto p = make_drumtrigger();

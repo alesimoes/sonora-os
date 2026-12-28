@@ -12,7 +12,7 @@
 
 namespace sonora::analyze::drumkit_extract {
 
-// `id`: a hit's number, "composite-kick" or "composite-snare".
+// `id`: a hit's number, or "composite-" and the drum's word ("composite-floor_tom").
 bool render_audition(const drumkit::HitDoc& doc, const std::string& id, drumkit::Sample& out, std::string& error);
 
 // The document's choice per drum; the kit has passed check_kit().

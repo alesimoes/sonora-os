@@ -20,7 +20,21 @@ namespace sonora::drumkit {
 inline constexpr const char* kHitDocSchema = "sonora.drum_hits/1";
 constexpr std::size_t kMaxHits = 4096;
 
-enum class SourceKind : std::uint8_t { Mix, Drums, Kick, Snare };
+// Mix and Drums are searched for kick and snare. The others are a file, or a
+// region of one, with a single drum in it: the only way to toms, which the
+// detector does not tell apart.
+enum class SourceKind : std::uint8_t { Mix, Drums, Kick, Snare, HighTom, MidTom, FloorTom };
+inline constexpr const char* kKindWords[] = {"mix", "drums", "kick", "snare", "high_tom", "mid_tom", "floor_tom"};
+
+inline const char* kind_word(SourceKind k) { return kKindWords[static_cast<std::size_t>(k)]; }
+bool kind_from_word(const std::string& word, SourceKind& out);
+constexpr bool one_drum(SourceKind k) { return k >= SourceKind::Kick; }
+// Only when one_drum(k).
+constexpr Drum drum_of_kind(SourceKind k) {
+    return static_cast<Drum>(static_cast<std::uint8_t>(k) - static_cast<std::uint8_t>(SourceKind::Kick));
+}
+// Whether a source of this kind is searched for `drum`.
+constexpr bool searched_for(SourceKind k, Drum drum) { return one_drum(k) ? drum_of_kind(k) == drum : !is_tom(drum); }
 enum class Verdict : std::uint8_t { Good, Usable, Poor };
 // None: found, and neither proposed nor touched. Kept: Suggested or Accepted.
 enum class HitState : std::uint8_t { None, Suggested, Accepted, Rejected };
@@ -98,11 +112,12 @@ struct HitDoc {
     SeparationUsed separation;
     std::vector<Hit> hits;
     std::vector<Composite> composites;  // at most one per drum
-    PieceChoice kick, snare;
+    PieceChoice kick, snare, high_tom, mid_tom, floor_tom;
 
     const Hit* hit(std::uint32_t id) const;
     const Composite* composite(Drum drum) const;
-    const PieceChoice& choice(Drum drum) const { return drum == Drum::Kick ? kick : snare; }
+    const PieceChoice& choice(Drum drum) const;
+    PieceChoice& choice(Drum drum) { return const_cast<PieceChoice&>(static_cast<const HitDoc&>(*this).choice(drum)); }
 };
 
 inline bool kept(HitState s) { return s == HitState::Suggested || s == HitState::Accepted; }

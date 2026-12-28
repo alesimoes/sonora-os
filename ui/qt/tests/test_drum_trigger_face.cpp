@@ -185,6 +185,9 @@ int kit_row() {
     click(r, named(r.root, k("faceSegment_drum_1")));
     CHECK(text(r, "drumKitName") == k("This kit has no snare: the track passes unchanged."));
 
+    click(r, named(r.root, k("faceSegment_drum_4")));
+    CHECK(text(r, "drumKitName") == k("This kit has no floor tom: the track passes unchanged."));
+
     // Refused by the engine: its words stay on the row.
     panel->choose(k("/nowhere/bad.askit"));
     r.inserts.onTrimReply(files.seq, false, "The kit is not a drum kit.");

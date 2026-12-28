@@ -21,8 +21,8 @@ namespace sonora::ui {
 
 class DrumKitPanel : public QObject {
     Q_OBJECT
-    // {offered, busy, path, name, error, kick: {layers, takes, composite},
-    // snare: {...}}. `offered`: the engine answered with a kit slot. `name`
+    // {offered, busy, path, name, error, drums: [{layers, takes, composite}]},
+    // one per choice of the plugin's `drum`. `offered`: the engine answered with a kit slot. `name`
     // is empty with no kit; `error` is why the file held, or last chosen, is
     // not playing.
     Q_PROPERTY(QVariantMap view READ view NOTIFY changed)

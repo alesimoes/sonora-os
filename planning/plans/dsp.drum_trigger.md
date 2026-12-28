@@ -83,7 +83,12 @@ They win over older text below; ADR-0400 records them.
 3. **A kit from WAV hits, with no separator.** He keeps approved hits as WAV
    files. `drum-kit import` makes a kit of them sample for sample, stereo kept.
    His order: this path works first ("leave the trigger working with the WAVs").
-4. **His approved hits are there when he opens the plugin**, by name, with no
+4. **Toms** (same day, after the contract): High tom, Mid tom and Floor tom after
+   Kick and Snare, in the kit, the WAV import, the plugin, its panel and the
+   window. From WAV hits, or cut from a tom's own track or a region where it
+   plays alone. One insert per drum track. Not done: finding toms in a mix or a
+   whole kit. The factory kit has none.
+5. **His approved hits are there when he opens the plugin**, by name, with no
    file chooser and no band's name. They come from commercial recordings, so
    they are a user kit installed on his machine only, never in the repository
    or a package. The kit menu lists the kit folder, after the
@@ -128,9 +133,9 @@ usually **one velocity layer, not four**; lossy files lose the top.
 window, one file for the kick, one or more for the snare, play, name, Save. No
 analysis, no separator. Same as `sonora-analyze drum-kit import --save`.
 
-**B. Replace**: AS Drum Trigger on the kick or snare track.
+**B. Replace**: AS Drum Trigger on the track of one drum.
 1. Pick a kit from the menu (the kit folder, by name; `Other file...` last),
-   choose Kick or Snare. The hit strip shows incoming hits:
+   choose the drum. The hit strip shows incoming hits:
    triggered, ignored and why.
 2. Threshold and Reject with the strip in view; `Set from track` proposes them.
 3. Mix 0-100 %: 100 replaces, less blends. `Align` finds offset and polarity
@@ -143,7 +148,8 @@ Files (ADR-0029), so a session given to someone else carries the kit: the save
 sheet says so once. No kit is committed, packaged, shipped, uploaded, sent to
 the assistant or included in a report. Tests use synthetic drums only.
 
-Out of scope (follow-ups, not half features): toms and cymbals; per-piece
+Out of scope (follow-ups, not half features): finding toms by themselves in a
+mix or a kit (section 0.1, 4); cymbals; per-piece
 drum separation; offline print with a review of every trigger; MIDI.
 
 Acceptance: QA §8 scenarios 1-6 run end to end.
@@ -188,7 +194,7 @@ Alternatives rejected:
 ### 3.1 `common/drumkit/` (new neutral module, no platform header)
 
 - `drumkit/kit.h`: `DrumKit {name, source_note, rate, vector<Sample>}`;
-  `Sample {drum Kick|Snare, layer 0-3, round_robin 0-7, frames, anchor_frame,
+  `Sample {drum Kick|Snare|HighTom|MidTom|FloorTom, layer 0-3, round_robin 0-7, frames, anchor_frame,
   gain_db, level_db, composite, hits_averaged}`. Float, 1 or 2 channels: an
   imported hit keeps its two, the extractor writes 1 in v1. `anchor_frame` may
   be a fraction and is at most 4 ms from the start.
@@ -220,7 +226,7 @@ display `AS Drum Trigger`, side-chain input, one file slot `kit` (`askit`).
 
 | id | Range | Default | Meaning |
 |---|---|---|---|
-| `drum` | Kick, Snare | Kick | which half of the kit |
+| `drum` | Kick, Snare, High tom, Mid tom, Floor tom | Kick | which drum of the kit |
 | `threshold` | -60..0 dBFS | -24 | a hit's peak must pass it |
 | `reject` | 0..100 % | 50 | how unlike the drum a hit may be |
 | `retrigger` | 10..200 ms | 35 | shortest gap between two hits |

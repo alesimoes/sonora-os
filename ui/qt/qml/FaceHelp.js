@@ -93,7 +93,7 @@ const words = {
 // key (b3_depth) is looked up without its band.
 const own = {
     drumtrigger: {
-        drum: "Which half of the kit this track plays: the kick or the snare.",
+        drum: "Which drum of the kit this track plays: kick, snare, high, mid or floor tom. Put one AS Drum Trigger on each drum's track.",
         threshold: "A hit must be at least this loud to trigger. Drag the line on the hit strip to see which hits pass.",
         reject: "How unlike the drum a hit may be before it is ignored as leakage. Higher ignores more.",
         retrigger: "The shortest gap between two hits. Raise it if one hit fires twice, lower it for fast double strokes.",

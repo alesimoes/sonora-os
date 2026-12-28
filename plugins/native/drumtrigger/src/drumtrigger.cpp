@@ -93,10 +93,10 @@ protected:
         const auto listen = transport().offline ? Listen::Off : static_cast<Listen>(static_cast<std::uint8_t>(value(kListen)));
 
         dt::Controls c;
-        c.drum = value(kDrum) >= 0.5f ? drumkit::Drum::Snare : drumkit::Drum::Kick;
+        c.drum = static_cast<drumkit::Drum>(static_cast<std::uint8_t>(value(kDrum) + 0.5f));
         c.key_mode = static_cast<KeyMode>(static_cast<std::uint8_t>(value(kKeyMode)));
         c.polarity = value(kPolarity) >= 0.5f ? -1.0f : 1.0f;
-        const bool playable = kit != nullptr && !kit->drum[static_cast<std::size_t>(c.drum)].empty();
+        const bool playable = kit != nullptr && !kit->drum[drumkit::drum_index(c.drum)].empty();
         bool moving = false;
         for (std::uint32_t p : kTriggerParams) moving = moving || smoother(p).moving();
         if (!moving) controls(c);

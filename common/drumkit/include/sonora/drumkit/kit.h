@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A drum kit (ADR-0400): kick and snare hits the user cut out of a file, or
+// A drum kit (ADR-0400): kick, snare and tom hits the user cut out of a file, or
 // kept as WAV hits, for AS Drum Trigger to play over a recorded drum.
 //
 // One chosen hit is a whole piece: a kit with a single sample per drum is the
@@ -17,7 +17,20 @@
 
 namespace sonora::drumkit {
 
-enum class Drum : std::uint8_t { Kick, Snare };
+// Append-only: the plugin's `drum` parameter and saved sessions use the values.
+enum class Drum : std::uint8_t { Kick, Snare, HighTom, MidTom, FloorTom };
+constexpr std::size_t kDrumCount = 5;
+inline constexpr Drum kAllDrums[kDrumCount] = {Drum::Kick, Drum::Snare, Drum::HighTom, Drum::MidTom, Drum::FloorTom};
+// The words files, commands and the interface's keys use, by Drum.
+inline constexpr const char* kDrumWords[kDrumCount] = {"kick", "snare", "high_tom", "mid_tom", "floor_tom"};
+
+constexpr std::size_t drum_index(Drum d) { return static_cast<std::size_t>(d); }
+constexpr bool is_tom(Drum d) { return d == Drum::HighTom || d == Drum::MidTom || d == Drum::FloorTom; }
+inline const char* drum_word(Drum d) { return drum_index(d) < kDrumCount ? kDrumWords[drum_index(d)] : ""; }
+// For a sentence: "floor tom".
+const char* drum_name(Drum d);
+// False, and `out` untouched, for a word that is no drum.
+bool drum_from_word(const std::string& word, Drum& out);
 
 constexpr std::uint32_t kKitRate = 48000;
 constexpr std::uint32_t kMaxChannels = 2;
@@ -70,7 +83,10 @@ struct KitInfo {
     std::string name;
     std::string source_note;
     std::uint32_t channels = 1;
-    PieceInfo kick, snare;
+    PieceInfo kick, snare, high_tom, mid_tom, floor_tom;
+
+    const PieceInfo& piece(Drum drum) const;
+    PieceInfo& piece(Drum drum) { return const_cast<PieceInfo&>(static_cast<const KitInfo&>(*this).piece(drum)); }
 };
 
 KitInfo kit_info(const DrumKit& kit);

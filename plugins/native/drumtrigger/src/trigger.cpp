@@ -130,7 +130,7 @@ void Trigger::find_anchor(const Controls& c, const PlayKit* kit) noexcept {
     if (latency_ == 0 || kit == nullptr) return;
     // Aligned: judge as late as the earliest sample of this drum allows, so
     // the leakage test hears as much of the hit as there is time for.
-    const PlayDrum& d = kit->drum[static_cast<std::size_t>(c.drum)];
+    const PlayDrum& d = kit->drum[drumkit::drum_index(c.drum)];
     const double latest =
         hit_.anchor + static_cast<double>(latency_) - d.max_anchor + std::min(c.offset, 0.0) - 1.0;
     hit_.decide = std::max(hit_.decide, static_cast<std::int64_t>(std::floor(latest)));
@@ -223,7 +223,7 @@ void Trigger::decide(const Controls& c, const PlayKit* kit) noexcept {
         peak = std::max(peak, std::fabs(v));
         energy += static_cast<double>(v) * v;
     }
-    const PlayDrum* d = kit != nullptr ? &kit->drum[static_cast<std::size_t>(c.drum)] : nullptr;
+    const PlayDrum* d = kit != nullptr ? &kit->drum[drumkit::drum_index(c.drum)] : nullptr;
     if (d != nullptr && d->empty()) d = nullptr;
     const bool refused = (c.key_mode == KeyMode::Veto && vetoed()) || (d != nullptr && leaks(c, *d));
     if (refused) {

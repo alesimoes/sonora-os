@@ -18,19 +18,25 @@ public:
     // False, with `why`: not a file, already added, or the drum is full.
     bool add(drumkit::Drum drum, const std::string& path, std::string& why);
     void remove(drumkit::Drum drum, std::size_t index);
-    void clear() { kick_.clear(), snare_.clear(); }
+    void clear() {
+        for (auto& list : files_) list.clear();
+    }
 
     const std::vector<std::string>& files(drumkit::Drum drum) const {
-        return drum == drumkit::Drum::Kick ? kick_ : snare_;
+        return files_[drumkit::drum_index(drum)];
     }
-    bool empty() const { return kick_.empty() && snare_.empty(); }
+    bool empty() const {
+        for (const auto& list : files_)
+            if (!list.empty()) return false;
+        return true;
+    }
 
     // A kit of everything listed; `changes` says, one line per file, what the
     // import had to change (resampled, cut).
     bool build(const std::string& name, drumkit::DrumKit& kit, std::string& changes, std::string& error) const;
 
 private:
-    std::vector<std::string> kick_, snare_;
+    std::vector<std::string> files_[drumkit::kDrumCount];
 };
 
 }  // namespace sonora::ui_drum_kit

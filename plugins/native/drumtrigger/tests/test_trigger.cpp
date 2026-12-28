@@ -2,7 +2,7 @@
 //
 // AS Drum Trigger's bars (plan dsp.drum_trigger section 7): the sample lands
 // on the hit, anchor on anchor; strokes are found and a tail is not; leakage
-// and the key's veto; mix 0 is the delayed input; the block size and the
+// and the key's veto; the toms; mix 0 is the delayed input; the block size and the
 // start point change nothing.
 #include <chrono>
 
@@ -98,6 +98,38 @@ void leakage_and_veto(const std::string& kit) {
     CHECK(with >= 99 && with <= 101);
 }
 
+// Each tom of one kit plays its own sample, once a stroke whatever its ring,
+// on the hit; a kit without that tom leaves the track alone.
+void toms() {
+    const double fs = 48000.0;
+    const struct {
+        dk::Drum drum;
+        double hz;
+    } all[] = {{dk::Drum::HighTom, 180.0}, {dk::Drum::MidTom, 130.0}, {dk::Drum::FloorTom, 85.0}};
+    std::vector<dk::Sample> samples;
+    for (const auto& t : all) samples.push_back(sample_of(tom(fs, t.hz), t.drum));
+    const std::string kit = kit_file("toms", samples);
+    for (const auto& t : all) {
+        Signal x(static_cast<std::size_t>(4.0 * fs), 0.0f);
+        const Signal hit = tom(fs, t.hz);
+        for (std::size_t k = 0; k < 6; ++k) add(x, hit, 4800 + k * 28800);
+        const Setting drum = {dt::kDrum, static_cast<float>(dk::drum_index(t.drum))};
+        auto p = make(fs, 64, kit, {drum, {dt::kDynamics, 0.0f}});
+        const Result r = render(*p, x);
+        const double lag = lag_of(r.out, x, 4800, p->latency(), fs);
+        std::printf("%s: %d of 6, lag %.4f ms\n", dk::drum_name(t.drum), r.triggered, lag * 1e3);
+        CHECK(r.triggered == 6);
+        CHECK(std::fabs(lag) <= 0.1e-3);
+    }
+    Signal x(48000, 0.0f);
+    add(x, tom(fs, 85.0), 4800);
+    const std::string no_floor = kit_file("no_floor", {samples[0], samples[1]});
+    auto p = make(fs, 64, no_floor, {{dt::kDrum, static_cast<float>(dk::drum_index(dk::Drum::FloorTom))}});
+    const Result r = render(*p, x);
+    const std::size_t late = p->latency();
+    for (std::size_t i = 0; i < x.size(); ++i) CHECK(r.out[i] == (i < late ? 0.0f : x[i - late]));
+}
+
 void mix_zero_is_the_input(const std::string& kit) {
     const double fs = 48000.0;
     Signal x(48000, 0.0f);
@@ -161,6 +193,7 @@ int main() {
     lands_on_the_hit(kit);
     strokes_and_tails(kit);
     leakage_and_veto(kit);
+    toms();
     mix_zero_is_the_input(kit);
     block_and_start_change_nothing();
     cpu_figure(kit);

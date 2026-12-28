@@ -43,12 +43,12 @@ int main() {
     CHECK(set.add(Drum::Kick, kick, why));
     CHECK(!set.add(Drum::Kick, kick, why) && !why.empty());
     CHECK(!set.add(Drum::Snare, hits + "/missing.wav", why));
-    CHECK(set.add(Drum::Snare, snare, why));
+    CHECK(set.add(Drum::Snare, snare, why) && set.add(Drum::MidTom, snare, why));
     drumkit::DrumKit kit;
     std::string changes;
     CHECK(set.build("Room kit", kit, changes, why));
     CHECK(drumkit::kit_info(kit).kick.samples == 1);
-    CHECK(drumkit::kit_info(kit).snare.samples == 1);
+    CHECK(drumkit::kit_info(kit).snare.samples == 1 && drumkit::kit_info(kit).mid_tom.samples == 1);
 
     const drumkit::KitFolders folders{(root / "kits").string(), {}};
     std::string path;
@@ -71,6 +71,7 @@ int main() {
 
     set.remove(Drum::Kick, 0);
     set.remove(Drum::Snare, 0);
+    set.remove(Drum::MidTom, 0);
     CHECK(set.empty() && !set.build("Empty", kit, changes, why));
     fs::remove_all(root);
     return failures == 0 ? 0 : 1;

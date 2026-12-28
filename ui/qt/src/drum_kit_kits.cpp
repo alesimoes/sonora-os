@@ -3,6 +3,7 @@
 #include "drum_kit_controller.h"
 
 #include <QDateTime>
+#include <QStringList>
 
 #include <utility>
 
@@ -59,13 +60,16 @@ void DrumKitController::store(const drumkit::DrumKit& kit, const std::string& ch
 void DrumKitController::refreshKits() {
     kits_.clear();
     for (const drumkit::KitEntry& e : drumkit::list_kits(hooks_.folders)) {
-        const auto piece = [](const char* name, const drumkit::PieceInfo& p) {
-            return p.layers == 0 ? std::string() : std::string(name) + " " + std::to_string(p.samples);
-        };
-        const std::string k = piece(w().kick, e.info.kick), s = piece(w().snare, e.info.snare);
+        std::string pieces;
+        QStringList drums;
+        for (const drumkit::Drum d : drumkit::kAllDrums) {
+            const drumkit::PieceInfo& p = e.info.piece(d);
+            if (p.layers == 0) continue;
+            pieces += std::string(w().drum[drumkit::drum_index(d)]) + " " + std::to_string(p.samples) + ", ";
+            drums.push_back(QString::fromLatin1(drumkit::drum_word(d)));
+        }
         const QString date = QDateTime::fromMSecsSinceEpoch(e.modified_ns / 1000000).toString(Qt::ISODate).left(10);
-        std::string detail = k + (k.empty() || s.empty() ? "" : ", ") + s + ", " +
-                             std::to_string((e.bytes + 1023) / 1024) + " KB, " + date.toStdString();
+        std::string detail = pieces + std::to_string((e.bytes + 1023) / 1024) + " KB, " + date.toStdString();
         if (!e.info.source_note.empty()) detail += ", " + e.info.source_note;
         QVariantMap m;
         m.insert(QStringLiteral("path"), QString::fromStdString(e.path));
@@ -73,8 +77,7 @@ void DrumKitController::refreshKits() {
         m.insert(QStringLiteral("detail"), QString::fromUtf8(detail.c_str()));
         m.insert(QStringLiteral("problem"), QString::fromStdString(e.problem));
         m.insert(QStringLiteral("userKit"), e.origin == drumkit::KitOrigin::User);
-        m.insert(QStringLiteral("kick"), e.info.kick.layers > 0);
-        m.insert(QStringLiteral("snare"), e.info.snare.layers > 0);
+        m.insert(QStringLiteral("drums"), drums);
         kits_.push_back(m);
     }
     emit kitsChanged();
@@ -85,7 +88,8 @@ void DrumKitController::playKit(const QString& path, const QString& drum) {
     std::string why;
     if (!drumkit::read_kit(path.toStdString(), kit, why)) return say(why);
     const std::string out = ui_drum_kit::new_clip_path(hooks_.work_dir);
-    const auto d = drum == QLatin1String("snare") ? drumkit::Drum::Snare : drumkit::Drum::Kick;
+    drumkit::Drum d = drumkit::Drum::Kick;
+    drumkit::drum_from_word(drum.toStdString(), d);
     if (!ui_drum_kit::write_sample_clip(kit, d, out, why)) return say(why);
     preview(out);
 }

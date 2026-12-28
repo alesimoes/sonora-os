@@ -14,7 +14,17 @@
 
 namespace sonora::drumkit {
 
-// A click and a decaying body (kick) or decaying noise (snare); the anchor is
+// The body's pitch; the snare is noise.
+inline double fake_body_hz(Drum drum) {
+    switch (drum) {
+        case Drum::HighTom: return 180.0;
+        case Drum::MidTom: return 130.0;
+        case Drum::FloorTom: return 85.0;
+        default: return 55.0;
+    }
+}
+
+// A click and a decaying body (kick, toms) or decaying noise (snare); the anchor is
 // a round number near the click, not a measured one.
 inline Sample fake_sample(Drum drum, std::uint32_t layer = 0, std::uint32_t round_robin = 0,
                           std::uint32_t channels = 1, std::size_t frames = 9600) {
@@ -32,8 +42,9 @@ inline Sample fake_sample(Drum drum, std::uint32_t layer = 0, std::uint32_t roun
         noise = noise * 1664525u + 1013904223u;
         const double n = static_cast<double>(noise >> 8) / 8388608.0 - 1.0;
         const double attack = std::min(1.0, static_cast<double>(i) / 24.0);
-        const double body = drum == Drum::Kick ? std::sin(6.283185307179586 * 55.0 * t) * std::exp(-t / 0.05)
-                                               : 0.6 * n * std::exp(-t / 0.04);
+        const double body = drum == Drum::Snare
+                                ? 0.6 * n * std::exp(-t / 0.04)
+                                : std::sin(6.283185307179586 * fake_body_hz(drum) * t) * std::exp(-t / 0.05);
         const double click = 0.5 * std::sin(6.283185307179586 * 2000.0 * t) * std::exp(-t / 0.001);
         const float v = static_cast<float>(level * attack * (body + click));
         peak = std::max(peak, std::fabs(static_cast<double>(v)));
@@ -50,6 +61,15 @@ inline DrumKit fake_kit(std::uint32_t channels = 1) {
     k.source_note = "Synthetic";
     k.channels = channels;
     k.samples = {fake_sample(Drum::Kick, 0, 0, channels), fake_sample(Drum::Snare, 0, 0, channels)};
+    return k;
+}
+
+// One hit of every drum.
+inline DrumKit fake_full_kit() {
+    DrumKit k = fake_kit();
+    k.name = "Test kit, full";
+    k.samples.clear();
+    for (const Drum d : kAllDrums) k.samples.push_back(fake_sample(d));
     return k;
 }
 

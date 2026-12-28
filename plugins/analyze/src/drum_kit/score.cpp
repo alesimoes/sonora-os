@@ -37,6 +37,21 @@ std::vector<float> segment(const std::vector<float>& x, std::size_t a, std::size
     return s;
 }
 
+// Where a drum of this kind has its weight.
+struct Body {
+    double low_hz, high_hz;
+};
+Body body_of(Drum drum) {
+    switch (drum) {
+        case Drum::Kick: return {40.0, 120.0};
+        case Drum::Snare: return {150.0, 400.0};
+        case Drum::HighTom: return {120.0, 350.0};
+        case Drum::MidTom: return {90.0, 250.0};
+        case Drum::FloorTom: break;
+    }
+    return {55.0, 180.0};
+}
+
 void punch_and_body(const std::vector<float>& x, const Found& h, Measured& out) {
     double peak = 0.0;
     for (std::size_t i = h.onset; i < std::min(x.size(), h.onset + 480); ++i)
@@ -44,8 +59,8 @@ void punch_and_body(const std::vector<float>& x, const Found& h, Measured& out) 
     out.punch_db = static_cast<float>(ratio_db(peak * peak, power(x, h.onset, h.onset + kHead)));
     constexpr std::size_t kFft = 8192;
     const auto p = drum::hit_power_spectrum(x, h.onset, kHead, 70.0, kFft, drum::kRate);
-    const bool snare = h.drum == Drum::Snare;
-    const double body = drum::band_power(p, kFft, drum::kRate, snare ? 150.0 : 40.0, snare ? 400.0 : 120.0);
+    const Body b = body_of(h.drum);
+    const double body = drum::band_power(p, kFft, drum::kRate, b.low_hz, b.high_hz);
     out.body_db = static_cast<float>(ratio_db(body, drum::band_power(p, kFft, drum::kRate, 20.0, 20000.0)));
 }
 

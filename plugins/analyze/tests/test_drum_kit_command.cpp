@@ -63,6 +63,23 @@ int main() {
     check(build_kit(doc, "Test", kit, error), "build a composite and a set");
     check(!kit.samples.empty() && kit.samples[0].composite, "the kick is the composite");
 
+    // A tom's own track: every hit is that tom, and only that tom.
+    std::vector<float> toms(at_s(5.0), 0.0f);
+    for (int i = 0; i < 6; ++i) add_kick(toms, at_s(0.5 + 0.7 * i));
+    AnalyzeRequest one = req;
+    one.path = write_song(dir, "floor.wav", toms);
+    one.kind = SourceKind::FloorTom;
+    HitDoc tom_doc;
+    check(analyze_file(one, tom_doc, error), "analyze one tom's track");
+    check(!tom_doc.hits.empty() && std::all_of(tom_doc.hits.begin(), tom_doc.hits.end(),
+                                               [](const auto& h) { return h.drum == Drum::FloorTom; }),
+          "every hit is the floor tom");
+    check(tom_doc.floor_tom.mode == PieceMode::SingleHit && tom_doc.kick.mode == PieceMode::None, "and it is the choice");
+    check(build_kit(tom_doc, "Tom", kit, error) && kit.samples.size() == 1 && kit.samples[0].drum == Drum::FloorTom,
+          "a kit of one tom");
+    check(render_audition(tom_doc, "composite-floor_tom", heard, error) == (tom_doc.composite(Drum::FloorTom) != nullptr),
+          "its composite, when there is one");
+
     // A mix through a separator, then through a piece separator.
     FakeSeparationBackend model("model", "fake", true, {{"drums", 1.0f}, {"other", 0.0f}});
     FakeSeparationBackend piece_model("model", "fake-pieces", false, {{"kick", 1.0f}, {"snare", 1.0f}});

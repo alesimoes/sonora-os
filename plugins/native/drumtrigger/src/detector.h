@@ -35,9 +35,9 @@ public:
     // The band is wide on purpose: a narrow one would fire late on the body
     // and the anchor window (dsp/drum_anchor.h) would miss the attack.
     void set_drum(drumkit::Drum drum) noexcept SONORA_RT {
-        const bool kick = drum == drumkit::Drum::Kick;
-        hp_c_ = design(dsp::Shape::HighPass, kick ? 30.0 : 100.0);
-        lp_c_ = design(dsp::Shape::LowPass, kick ? 8000.0 : 12000.0);
+        const Band b = band_of(drum);
+        hp_c_ = design(dsp::Shape::HighPass, b.low_hz);
+        lp_c_ = design(dsp::Shape::LowPass, b.high_hz);
     }
 
     void reset() noexcept SONORA_RT {
@@ -95,6 +95,22 @@ public:
     }
 
 private:
+    struct Band {
+        double low_hz, high_hz;
+    };
+    // A tom keeps its own body and leaves out what is under it: the kick is
+    // what a tom's microphone hears most.
+    static Band band_of(drumkit::Drum drum) noexcept SONORA_RT {
+        switch (drum) {
+            case drumkit::Drum::Kick: return {30.0, 8000.0};
+            case drumkit::Drum::Snare: return {100.0, 12000.0};
+            case drumkit::Drum::HighTom: return {90.0, 10000.0};
+            case drumkit::Drum::MidTom: return {70.0, 9000.0};
+            case drumkit::Drum::FloorTom: break;
+        }
+        return {45.0, 8000.0};
+    }
+
     static constexpr double kLagMs = 3.0;
     static constexpr double kReleaseSeconds = 0.040;
     static constexpr double kSameAttackMs = 8.0;
