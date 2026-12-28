@@ -77,6 +77,10 @@ void test_end_to_end(const std::string& dir) {
     check(!r.proposal.residuals.empty(), "residuals reported");
     std::printf("  hpss run: %d evaluations, message '%s'\n", r.evaluations, r.message.c_str());
 
+    // What follows checks exit codes, echoes and repeatability, none of which
+    // needs a long search: the seed and one generation.
+    setenv("SONORA_TEST_SEARCH_BUDGET", "13", 1);
+
     // stdout is the default report sink; a missing --out must not fail.
     // An honest failure is a result: a wavefolded reference still exits 0.
     MonoBuffer folded = ref;

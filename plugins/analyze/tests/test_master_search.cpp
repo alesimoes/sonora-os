@@ -149,12 +149,12 @@ void case_7_asks_too_much() {
 
 void test_determinism() {
     MixSpec m;
-    m.seconds = 6.0;
+    m.seconds = 4.0;  // repeatability does not depend on length; long enough for the 3 s loudness window
     m.bump_db = 4.0;
     m.seed = 21;
     auto once = [&m](int workers) {
         g_workers = workers;
-        Case c = run_case("determinism x" + std::to_string(workers), m, LoudnessTarget{}, 6.0);
+        Case c = run_case("determinism x" + std::to_string(workers), m, LoudnessTarget{}, 4.0);
         std::string text, err;
         check(master_report_to_json(c.report, text, err), "determinism: report writes");
         return text;

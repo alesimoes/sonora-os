@@ -143,6 +143,12 @@ bool parse_args(const std::vector<std::string>& args, Options& o, std::string& w
     return true;
 }
 
+// The command's test compiles this file with a shorter baseline search: it
+// checks exit codes, reports and assets, not how good the baseline gets.
+#ifndef SONORA_TMN_QUICK_SEARCH_BUDGET
+#define SONORA_TMN_QUICK_SEARCH_BUDGET kSearchBudgetQuick
+#endif
+
 bool quick_mode() {
     const char* q = std::getenv("SONORA_DSP_QUICK");
     return q && *q && std::string(q) != "0";
@@ -244,7 +250,7 @@ bool prepare_input(const Options& o, FitInput& in, std::string& error) {
     in.budget = o.budget;
     in.good_enough = o.good_enough;
     in.quick = quick_mode();
-    in.search_budget = in.quick ? kSearchBudgetQuick : kSearchBudget;
+    in.search_budget = in.quick ? SONORA_TMN_QUICK_SEARCH_BUDGET : kSearchBudget;
     in.session_dir = o.session;
     in.di = std::move(di);
 

@@ -58,6 +58,7 @@ sonora_tmn_test(tonematch_neural_command test_tonematch_neural_command.cpp
   ${CMAKE_CURRENT_LIST_DIR}/../app/trainer_posix.cpp)
 target_include_directories(test_analyze_tonematch_neural_command PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../app)
 target_compile_definitions(test_analyze_tonematch_neural_command PRIVATE
+  SONORA_TMN_QUICK_SEARCH_BUDGET=13
   FAKE_TRAINER="${CMAKE_CURRENT_LIST_DIR}/../tests/data/fake_trainer.sh"
   SONORA_TONE_DEFAULT_CAPTURES="${CMAKE_CURRENT_LIST_DIR}/../tests/data/tonematch_no_captures"
   SONORA_TONE_DEFAULT_CARDS="${CMAKE_CURRENT_LIST_DIR}/../../../brain/models")
