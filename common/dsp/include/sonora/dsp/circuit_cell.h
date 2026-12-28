@@ -32,6 +32,20 @@
 
 namespace sonora::dsp {
 
+// The valves' laws as tables, built by prepare() and read-only after it: cells
+// given the same one hold a single copy of each device's between them, instead
+// of 170 KB a valve. It may go away before the cells do. Not real-time.
+class ValveTables {
+public:
+    ValveTables();
+    ~ValveTables();
+    struct Impl;
+
+private:
+    friend class CircuitCell;
+    std::unique_ptr<Impl> p_;
+};
+
 class CircuitCell {
 public:
     static constexpr std::uint32_t kMaxIterations = 12;
@@ -47,13 +61,23 @@ public:
     // the parts name. False: a node floats, a part names a node or a control
     // out of range, or there is no operating point; `error` then says which.
     bool prepare(const CircuitSpec& spec, double sample_rate, double input_v, const double* controls,
-                 std::uint32_t control_count, const char** error);
+                 std::uint32_t control_count, const char** error, ValveTables* tables = nullptr);
     void reset() noexcept SONORA_RT;
 
     // New pot positions: rebuilds the matrices of a cell that has a moved pot,
     // in bounded time, and returns at once for any other. Capacitors keep
-    // their charge, so a turning knob does not click. At control rate.
+    // their charge, so a turning knob does not click. At control rate. A cell
+    // at rest goes to its new operating point; if that is not found within the
+    // bound it plays on from the old one.
     void set_controls(const double* controls) noexcept SONORA_RT;
+
+    // The source's voltage at rest has moved, because a pot before it did. A
+    // cell that has played nothing goes to its new operating point; one that is
+    // playing keeps its charge, and reset() takes it there. Down a chain, in
+    // order: this, then reset(), then rest_voltage() for the next.
+    void set_rest_input(double input_v) noexcept SONORA_RT;
+    // Nothing but silence since the operating point.
+    bool at_rest() const noexcept SONORA_RT;
 
     // One sample. solve() finds the outputs for an input and a feedback
     // voltage and changes no state; commit() makes the last solve() the past.
@@ -63,14 +87,15 @@ public:
     // d(output) / d(feedback) at the last solve(): the loop's Newton step.
     double feedback_slope(std::uint32_t output) const noexcept SONORA_RT;
 
-    double rest_voltage(Node n) const noexcept;  // the operating point
+    double rest_voltage(Node n) const noexcept SONORA_RT;  // the operating point
     // Linearised at the operating point, continuous time. Not real-time.
     std::complex<double> small_signal(double hz, std::uint32_t output) const;
 
     std::uint32_t max_iterations_seen() const noexcept;
     std::uint64_t restarts() const noexcept;
 
-    // The state of `from`, bit for bit; both prepared alike.
+    // The state of `from` with its pots' positions, bit for bit; both prepared
+    // from the same spec.
     void copy_state(const CircuitCell& from) noexcept SONORA_RT;
 
 private:
