@@ -363,6 +363,7 @@ int cab(const measure::Args& args) {
     cab_voices::every_cabinet(s);
     cab_voices::cuts(s);
     cab_voices::response_kept(s);
+    cab_voices::shapes(s);
     length_limit(s);
     change_of_response(s);
     concurrent_loads(s);
