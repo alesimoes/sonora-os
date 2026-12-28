@@ -17,6 +17,7 @@
 #include <thread>
 #include <vector>
 
+#include "suite_parts.h"
 #include "suite_voices.h"
 #include "sonora/dsp/math.h"
 #include "sonora/measure/measure.h"
@@ -363,6 +364,9 @@ int cab(const measure::Args& args) {
     cab_voices::every_cabinet(s);
     cab_voices::cuts(s);
     cab_voices::response_kept(s);
+    cab_parts::every_setup(s);
+    cab_parts::moving_the_microphone(s);
+    cab_parts::curve_is_the_response(s);
     length_limit(s);
     change_of_response(s);
     concurrent_loads(s);
