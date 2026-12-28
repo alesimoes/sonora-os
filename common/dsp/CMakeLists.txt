@@ -99,7 +99,7 @@ target_compile_options(sonora_dsp PUBLIC
 set_source_files_properties(src/neural/wavenet.cpp src/neural/kernels.cpp PROPERTIES COMPILE_OPTIONS
   "$<$<AND:$<CXX_COMPILER_ID:GNU>,$<NOT:$<CONFIG:Debug>>>:-O3>")
 
-foreach(t filters drum_anchor hum_tracker convolver convolver_refusals resample oversampling loudness level_match meter meter_stereo dynamics limiter limiter_instant fdn space_fdn triode opto fet noise tape transformer neural lstm_contract valve_stage valve_stage_curves valve_stage_level track_filter track_input_stage tone_stack)
+foreach(t filters drum_anchor hum_tracker convolver convolver_refusals resample oversampling loudness level_match meter meter_stereo dynamics limiter limiter_instant fdn space_fdn triode opto fet noise tape transformer neural lstm_contract valve_stage valve_stage_curves valve_stage_level track_filter track_input_stage tone_stack circuit_cell power_stage)
   add_executable(test_dsp_${t} tests/test_${t}.cpp)
   target_link_libraries(test_dsp_${t} PRIVATE sonora_dsp)
   # The root CMakeLists.txt's SONORA_SANITIZED: timing bars are reported, not held.

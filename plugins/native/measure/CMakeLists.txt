@@ -13,6 +13,7 @@ add_library(sonora_dsp_measure STATIC
   src/render.cpp
   src/signals.cpp
   src/spice.cpp
+  src/spice_circuit.cpp
   src/spice_fet.cpp
   src/spice_noise.cpp
   src/spice_opto.cpp
