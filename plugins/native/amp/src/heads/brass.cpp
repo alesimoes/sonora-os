@@ -172,6 +172,7 @@ PowerStageSpec power() {
     s.transformer.primary_h = assumed(20.0);
     s.transformer.leakage_h = assumed(5e-3);
     s.transformer.winding_ohms = assumed(60.0);
+    s.transformer.winding_f = assumed(1e-9);
     s.load.nominal_ohms = sourced(16.0);
     s.rail.idle_v = assumed(490.0);
     s.rail.screen_idle_v = assumed(480.0);

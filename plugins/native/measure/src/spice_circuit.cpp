@@ -266,7 +266,7 @@ std::string power_subcircuit(const dsp::PowerStageSpec& s, const std::string& na
 
     // The transformer as an ideal centre-tapped one (E sources, and the
     // ampere-turns returned to the secondary) with its magnetising inductance,
-    // leakage and winding resistance beside it. Out follows plate a - plate b.
+    // leakage, winding capacitance and winding resistance beside it. Out follows plate a - plate b.
     out << "EA wa rail vm 0 " << half << "\n"
         << "EB wb rail vm 0 -" << half << "\n"
         << "VPA wa ra DC 0\n"
@@ -276,6 +276,7 @@ std::string power_subcircuit(const dsp::PowerStageSpec& s, const std::string& na
         << "BSEC 0 vm I=" << half << "*(i(VPB)-i(VPA))\n"
         << "LPRI vm 0 " << sp(tx.primary_h.v / (turns * turns)) << "\n"
         << "LLEAK vm out0 " << sp(tx.leakage_h.v / (turns * turns)) << "\n";
+    if (tx.winding_f.v > 0.0) out << "CWIND vm 0 " << sp(tx.winding_f.v * turns * turns) << "\n";
 
     // The loudspeaker's electrical equivalent (R. H. Small, "Direct-radiator
     // loudspeaker system analysis", JAES 20, 1972): coil, then the mechanical

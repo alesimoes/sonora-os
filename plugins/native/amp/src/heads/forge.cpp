@@ -244,6 +244,7 @@ PowerStageSpec power_stage() {
     p.transformer.primary_h = assumed(20);
     p.transformer.leakage_h = assumed(8e-3);
     p.transformer.winding_ohms = assumed(80);
+    p.transformer.winding_f = assumed(1e-9);
     p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(470), assumed(465), assumed(120), assumed(220e-6)};
     p.feedback_tap = assumed(0.5);

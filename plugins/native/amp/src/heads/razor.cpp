@@ -273,6 +273,7 @@ PowerStageSpec power_stage() {
     t.primary_h = assumed(20);
     t.leakage_h = assumed(10e-3);
     t.winding_ohms = assumed(80);
+    t.winding_f = assumed(1e-9);
     // A large core: with primary_h, 10 mH without the iron and so saturation at
     // 6 Vs, which full power reaches at about 18 Hz.
     t.core = {0.01, 600.0, 0.03125, 0.02, 0.3, 2e-5};

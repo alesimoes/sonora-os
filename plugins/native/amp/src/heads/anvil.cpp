@@ -222,6 +222,7 @@ PowerStageSpec output_stage(const HeadSwitches& s) {
     w.transformer.primary_h = assumed(12);
     w.transformer.leakage_h = assumed(8e-3);
     w.transformer.winding_ohms = assumed(60);
+    w.transformer.winding_f = assumed(1e-9);
 
     w.load.nominal_ohms = assumed(16);
 

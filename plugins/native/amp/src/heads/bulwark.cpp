@@ -306,6 +306,7 @@ PowerStageSpec power_stage(bool half) {
     p.transformer.primary_h = assumed(20);
     p.transformer.leakage_h = assumed(5e-3);
     p.transformer.winding_ohms = assumed(50);
+    p.transformer.winding_f = assumed(1e-9);
     p.transformer.core_origin = Origin::Assumed;
     p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(480), assumed(475), assumed(60), assumed(220e-6)};

@@ -125,6 +125,7 @@ PowerStageSpec power_stage() {
     s.transformer.primary_h = assumed(12);
     s.transformer.leakage_h = assumed(6e-3);
     s.transformer.winding_ohms = assumed(60);
+    s.transformer.winding_f = assumed(1e-9);
     // The core is CoreParams' own. The power stage takes Lc from primary_h, not
     // from l_core: about 30 mH here, so saturation is near 2.4 Vs, a full-power
     // primary at about 40 Hz.

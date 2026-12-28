@@ -33,6 +33,7 @@ PowerStageSpec fixed_bias() {
     s.transformer.primary_h = assumed(20.0);
     s.transformer.leakage_h = assumed(5e-3);
     s.transformer.winding_ohms = assumed(80.0);
+    s.transformer.winding_f = assumed(1e-9);
     s.load = {assumed(16.0), assumed(12.0), assumed(0.8e-3), assumed(100.0), assumed(8.0), assumed(0.8)};
     s.rail = {assumed(460.0), assumed(455.0), assumed(120.0), assumed(100e-6)};
     s.feedback_tap = assumed(1.0);
@@ -48,6 +49,12 @@ PowerStageSpec cathode_bias() {
     s.cathode_f = assumed(250e-6);
     s.transformer.plate_to_plate_ohms = assumed(4000.0);
     s.rail = {assumed(320.0), assumed(315.0), assumed(200.0), assumed(32e-6)};
+    return s;
+}
+
+// Nothing takes a stranded current but the solver's step: the hardest kick there is.
+PowerStageSpec ideal_winding(PowerStageSpec s) {
+    s.transformer.winding_f = assumed(0.0);
     return s;
 }
 
@@ -260,6 +267,29 @@ int a_kick_does_not_ring(const PowerStageSpec& s, double rate) {
     return 0;
 }
 
+// The load's peak after both halves are cut off at once.
+int kick(const PowerStageSpec& s, double rate, double& peak) {
+    PowerStage st;
+    CHECK(make(st, s, rate));
+    for (double t = 0.0; t < 400e-6; t += 1.0 / rate) step(st, 60.0);
+    peak = 0.0;
+    for (double t = 0.0; t < 100e-6; t += 1.0 / rate) {
+        peak = std::fmax(peak, std::fabs(st.solve(kRest - 200.0, kRest - 200.0)));
+        st.commit();
+    }
+    return 0;
+}
+
+// The kick is the current stranded in the leakage and the coil, going into the
+// winding's capacitance: a voltage of the circuit. Without the capacitance it
+// is L di/dt over one sample, twice as high at twice the rate.
+int a_kick_is_the_circuits(const PowerStageSpec& s) {
+    double slow = 0.0, fast = 0.0;
+    CHECK(kick(s, 384000.0, slow) == 0 && kick(s, 1536000.0, fast) == 0);
+    CHECK_LE(std::fabs(slow / fast - 1.0), 0.1, "kick at 384 kHz against 1.5 MHz");
+    return 0;
+}
+
 // With the loop closed through straight lines, the answer is the one the open
 // stage gives at the plates those lines have there.
 int a_closed_loop_is_on_its_lines(const PowerStageSpec& s) {
@@ -295,6 +325,9 @@ int refuses() {
     PowerStageSpec half = eddy_load();
     half.load.r_eddy = assumed(0.0);
     CHECK(!st.prepare(half, 96000.0, kRest, kRest, &why));
+    PowerStageSpec wound = fixed_bias();
+    wound.transformer.winding_f = assumed(-1e-9);
+    CHECK(!st.prepare(wound, 96000.0, kRest, kRest, &why));
     return 0;
 }
 
@@ -317,9 +350,11 @@ int main() {
     bad += same_bits_after_copy_and_reset(cathode_bias());
     bad += same_bits_after_copy_and_reset(eddy_load());
     for (const double rate : {96000.0, 192000.0}) {
-        bad += a_kick_does_not_ring(fixed_bias(), rate);
-        bad += a_kick_does_not_ring(eddy_load(), rate);
+        bad += a_kick_does_not_ring(ideal_winding(fixed_bias()), rate);
+        bad += a_kick_does_not_ring(ideal_winding(eddy_load()), rate);
     }
+    bad += a_kick_is_the_circuits(fixed_bias());
+    bad += a_kick_is_the_circuits(cathode_bias());
     bad += a_closed_loop_is_on_its_lines(fixed_bias());
     bad += a_closed_loop_is_on_its_lines(cathode_bias());
     bad += refuses();

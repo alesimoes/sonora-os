@@ -111,6 +111,7 @@ dsp::PowerStageSpec power_stage() {
     s.transformer.primary_h = assumed(20.0);
     s.transformer.leakage_h = assumed(10e-3);
     s.transformer.winding_ohms = assumed(150.0);
+    s.transformer.winding_f = assumed(0.5e-9);
     s.transformer.core_origin = dsp::Origin::Assumed;
     s.load.nominal_ohms = assumed(16.0);
     s.rail.idle_v = sourced(320.0);
