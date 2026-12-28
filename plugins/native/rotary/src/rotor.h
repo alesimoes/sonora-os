@@ -10,7 +10,8 @@
 // J. S. Abel, "Discrete time emulation" of one, AES 127th Convention, 2009).
 // The same angle sets the level (the mouth faces the microphone or away) and,
 // for the horn, the top: a one-pole low-pass mixed in as it turns away. The
-// delay is read with third-order Lagrange interpolation (delay_line.h).
+// delay is read with third-order Lagrange interpolation (delay_line.h) and is 0
+// with the source nearest: the model adds none of its own, so none is reported.
 //
 // The motor approaches its target speed exponentially, faster up than down:
 // a rotor spins up under drive and coasts down on its bearings.
@@ -43,7 +44,6 @@ constexpr RotorSpec kHorn = {48.0, 400.0, 0.35, 0.55, 0.18, 0.6, 0.7, 1.0, 0.0};
 constexpr RotorSpec kDrum = {40.0, 340.0, 1.8, 2.2, 0.07, 0.35, 0.0, -1.0, 0.25};
 
 constexpr double kSoundSpeed = 343.0;
-constexpr double kBaseDelay = 2.0;  // samples; Lagrange needs at least 1
 constexpr double kShadeHz = 4000.0;
 
 class Rotor {
@@ -58,7 +58,7 @@ public:
         rate_ = sample_rate;
         step_ = dsp::kTwoPi / sample_rate;
         radius_samples_ = spec.radius_m / kSoundSpeed * sample_rate;
-        line_.prepare(static_cast<std::uint32_t>(std::ceil(kBaseDelay + 2.0 * radius_samples_)) + 1);
+        line_.prepare(static_cast<std::uint32_t>(std::ceil(2.0 * radius_samples_)) + 1);
         shade_k_ = 1.0 - std::exp(-dsp::kTwoPi * kShadeHz / sample_rate);
         set_ramp(1.0);
     }
@@ -111,11 +111,19 @@ private:
         cos_ = x * fix;
         sin_ = y * fix;
     }
+    // Under one sample of delay there is no newer sample to centre the
+    // interpolator on: the same four points, read off centre.
+    double read(double delay) const noexcept SONORA_RT {
+        if (delay >= 1.0) return line_.read_lagrange3(delay);
+        const double d1 = delay - 1.0, d2 = delay - 2.0, d3 = delay - 3.0;
+        return -d1 * d2 * d3 / 6.0 * line_.read(0) + delay * d2 * d3 / 2.0 * line_.read(1) -
+               delay * d1 * d3 / 2.0 * line_.read(2) + delay * d1 * d2 / 6.0 * line_.read(3);
+    }
     // `facing` is cos of the angle between source and microphone.
     double mic(int m, double facing, double depth) noexcept SONORA_RT {
         const double away = 0.5 * (1.0 - facing);
-        const double delay = kBaseDelay + radius_samples_ * (1.0 - facing);
-        double y = line_.read_lagrange3(delay);
+        const double delay = radius_samples_ * (1.0 - facing);
+        double y = read(delay);
         lp_[m] += shade_k_ * (y - lp_[m]);
         y += spec_.shade * depth * away * (lp_[m] - y);
         return y * (1.0 - spec_.am_depth * depth * away);

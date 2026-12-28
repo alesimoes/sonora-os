@@ -42,7 +42,9 @@ DAFx-02; Herrera, Hanson, Abel, AES 127, 2009): delay
 `r/c (1 - cos(angle))` read with third-order Lagrange interpolation, gain
 `1 - a (1 - cos)/2`, and for the horn a 4 kHz one-pole low-pass mixed in as it
 faces away. Horn radius 0.18 m, so the fast horn swings pitch by about 2.2 %;
-drum effective radius 0.07 m. Mic distance scales level and top, not Doppler.
+drum effective radius 0.07 m. The delay is 0 with the source nearest, read off
+centre under one sample (until 2026-12-28 the path added two samples of its own
+that nothing reported). Mic distance scales level and top, not Doppler.
 Rejected: a modelled cabinet with reflections (more CPU, nothing to measure it
 against); a chorus with two LFOs (no coupled level and pitch, no motors).
 
@@ -62,7 +64,8 @@ effect, so latency is 0 and bypass is the input.
 
 ## 6. Criteria (`dsp_rotary`)
 
-Mix 0 bit-exact; mono fold equals width 0 within 1e-6; rotor rates heard
+Mix 0 bit-exact; a click through stopped rotors is loudest on its own sample;
+mono fold equals width 0 within 1e-6; rotor rates heard
 within 5 %; fast Doppler at 3 kHz within 15 % of `2 pi f r / c`; the motors'
 times and brake; block-size independence; no heap call in `process()`. The
 quality suite adds latency, non-finite, reset, denormals, zipper, golden.

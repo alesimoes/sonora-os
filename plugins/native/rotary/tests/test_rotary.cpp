@@ -112,6 +112,27 @@ void test_dry_is_exact() {
     CHECK(p->latency() == 0, "latency %u", p->latency());
 }
 
+// Latency 0 is what the path does: with the rotors stopped where they start,
+// the horn facing the front microphone, a click is loudest on its own sample.
+void test_path_adds_no_delay() {
+    for (const double fs : {44100.0, 48000.0, 96000.0}) {
+        auto p = make_rotary();
+        p->set_param(rt::kSpeed, 2.0f);
+        p->set_param(rt::kWidth, 0.0f);
+        CHECK(p->prepare(fs, 512, 2), "prepare");
+        Stereo in;
+        in.l.assign(512, 0.0f);
+        in.l[100] = 0.5f;
+        in.r = in.l;
+        const Stereo y = render(*p, in);
+        std::size_t top = 0;
+        for (std::size_t i = 0; i < y.l.size(); ++i)
+            if (std::fabs(y.l[i]) > std::fabs(y.l[top])) top = i;
+        CHECK(top == 100 + p->latency(), "%.0f Hz: loudest %d samples late, latency %u", fs,
+              static_cast<int>(top) - 100, p->latency());
+    }
+}
+
 // (L + R) / 2 at full width is the front microphone, which is width 0.
 void test_mono_fold() {
     for (double hz : {100.0, 476.0, 800.0, 3000.0}) {
@@ -303,6 +324,7 @@ void test_block_size_and_heap() {
 
 int main() {
     test_dry_is_exact();
+    test_path_adds_no_delay();
     test_mono_fold();
     test_speeds();
     test_doppler();
