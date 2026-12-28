@@ -128,7 +128,7 @@ struct MicInfo {
 inline constexpr MicInfo kMics[] = {{"dynamic", MicKind::SmallDynamic, 40, 15000},
                                     {"ribbon", MicKind::Ribbon, 30, 15000},
                                     {"large dynamic", MicKind::LargeDynamic, 30, 17000},
-                                    {"condenser", MicKind::Condenser, 20, 18000}};
+                                    {"condenser", MicKind::Condenser, 20, 20000}};
 inline constexpr std::uint32_t kMicCount = sizeof kMics / sizeof kMics[0];
 
 // A place on the cone. `radius`: from the centre, 0, to the edge, 1. The

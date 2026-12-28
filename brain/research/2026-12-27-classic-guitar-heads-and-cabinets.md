@@ -102,7 +102,19 @@ small combo (C20), not the 5150. Neither may be used for those heads.
 | G12 EVH | 20 | **not confirmed** | **not confirmed** | **not confirmed** | **not confirmed** | **not confirmed** | - |
 
 Makers print response graphs. We do not trace or digitise them into the product: our curve is the
-computed response of our own model.
+computed response of our own model. (Superseded by ADR-0417 section 5: a curve may be entered as at most
+sixteen points read by eye, with source and reading error. No sheet, picture or dense trace is stored.)
+
+Read this way on 2026-12-27; each file in `plugins/native/cab/src/speakers` says more:
+
+| Our speaker | Class | Curve | Reading error |
+|---|---|---|---|
+| broad 75 | G12T-75 | 16 points off the 8 ohm plot [K5] | 1 dB, 3 % in frequency |
+| warm 25 | G12M | 16 points off the 8 ohm graph, T1221 [K7] | 1 dB, 5 %; 3 dB above 5 kHz |
+| tight 20 | G12 EVH | 16 points off the 8 ohm graph, T5658 (maker's page) | 1 dB, 5 %; 3 dB above 5 kHz |
+| forward 60, bell 15, solid 100 | Vintage 30 [K6], Blue [K8], G12K-100 | **our own shape**, held to the stated range | not read |
+
+No maker states Qts, Vas, cone size or break-up for any of the six: assumed in the files.
 
 ## 4. Microphones
 
@@ -111,7 +123,17 @@ computed response of our own model.
 | small dynamic | SM57 | 40 Hz - 15 kHz | [N1] |
 | ribbon, figure 8 | R-121 | 30 Hz - 15 kHz, +/-3 dB | [N2] |
 | large dynamic | MD 421 | 30 Hz - 17 kHz | [N3] |
-| large condenser | AT4050 | **not researched** (used on a cabinet in [S5]) | - |
+| large condenser | U 87 Ai | 20 Hz - 20 kHz | [N5] |
+
+The owner chose the U 87 Ai in place of the AT4050 (2026-12-27). On-axis curves, sixteen points each, read by
+eye on 2026-12-27; none is measured by us:
+
+| Our microphone | Read from | Pattern | Distance of the curve | Reading error |
+|---|---|---|---|---|
+| dynamic | data sheet, on-axis graph [N1] | cardioid (stated) | not stated; 0.6 m assumed | 0.7 dB, 5 % in frequency, more in the top octave |
+| ribbon | data sheet and manual [N2] | figure of eight (stated) | not stated; 1.83 m assumed | 0.7 dB, up to a third of an octave: marked doubtful |
+| large dynamic | product specification V1.1, page 2, bass switch at "music" | cardioid (stated) | not stated; 1 m assumed | 0.5 dB, 1.5 dB above 15 kHz; nothing claimed under 40 Hz |
+| condenser | operating manual, page 10, cardioid, low cut off [N5] | cardioid | not stated; 1 m assumed | 0.3 dB; the manual's own tolerance is 2 dB |
 
 Positions: toward the dust cap is brighter, toward the surround darker; close miking 3 to 5 cm;
 distance loses proximity lows and adds room; 45 degrees off axis softens [N4]. These are
@@ -167,4 +189,5 @@ practitioner advice, not measurements. No free, quantitative position data was f
 - [N1] https://collegeofsanmateo.edu/theatre/docs/sm57_specsheet.pdf
 - [N2] https://www.royerlabs.com/r-121
 - [N3] https://en.wikipedia.org/wiki/Sennheiser_MD_421
+- [N5] Neumann, U 87 Ai operating manual, page 10 (address not recorded by the reader)
 - [N4] https://www.sweetwater.com/insync/top-10-tips-miking-amp-cabinets/

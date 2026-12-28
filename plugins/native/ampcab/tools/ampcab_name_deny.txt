@@ -39,6 +39,8 @@ sm57
 r121
 md421
 at4050
+u87
+neumann
 boogie
 rivera
 fryette
