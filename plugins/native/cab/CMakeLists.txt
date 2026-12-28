@@ -11,7 +11,8 @@ target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_
 # does not link the cabinet processor. Its headers are in src/: they are for
 # these two, not a plugin's public face.
 add_library(sonora_native_cab_model STATIC
-            src/cab_model.cpp src/cab_field.cpp src/cab_load.cpp src/cab_stage.cpp src/speaker_coils.cpp
+            src/cab_model.cpp src/cab_field.cpp src/cab_load.cpp src/cab_stage.cpp src/cab_resample.cpp
+            src/speaker_coils.cpp
             src/speakers/broad_75.cpp src/speakers/warm_25.cpp src/speakers/forward_60.cpp src/speakers/tight_20.cpp
             src/speakers/bell_15.cpp src/speakers/solid_100.cpp
             src/boxes/slant_4x12.cpp src/boxes/straight_4x12.cpp src/boxes/oversize_4x12.cpp src/boxes/combo_2x12.cpp
@@ -27,6 +28,10 @@ target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_ds
                       PRIVATE sonora_dsp sonora_cabinets)
 
 sonora_native_quality_test(cab)
+
+add_executable(test_native_cab_stage tests/test_cab_stage.cpp)
+target_link_libraries(test_native_cab_stage PRIVATE sonora_native_cab sonora_native_cab_model sonora_cabinets)
+add_test(NAME native_cab_stage COMMAND test_native_cab_stage)
 
 # One test a part.
 foreach(part IN ITEMS slant_broad:slant cab_straight:straight cab_oversize:oversize cab_combo_2x12:combo212
