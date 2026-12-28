@@ -29,13 +29,19 @@ Column {
                                          ? inserts.panelCurveData[graphAux] : []
     readonly property var graphCurve: graphKind !== "none" && inserts.panelCurveData[inserts.panelGraphCurve] !== undefined
                                       ? inserts.panelCurveData[inserts.panelGraphCurve] : []
-    readonly property bool hasCurve: graphCurve.length > 1
+    // A model with nothing to draw for this setup publishes every point at
+    // -200 dB (AS Amp away from its heads): no graph, not an empty one.
+    function drawn(points) { return points.length > 1 && points.some(y => y > -199) }
+    readonly property bool hasCurve: drawn(graphCurve)
     readonly property bool hasHarmonics: graphKind === "transfer" && graphAux !== "" && graphAuxCurve.length >= 7
     readonly property bool hasHistory: graph.hasGr === true && graph.grHistory !== undefined && graph.grHistory.length > 0
-    readonly property bool plainCurveData: curves.some(c => (inserts.panelCurveData[c.id] ?? []).length > 1)
+    readonly property bool plainCurveData: curves.some(c => drawn(inserts.panelCurveData[c.id] ?? []))
     // True when anything at all is drawn: the panel puts the graphs above the
     // controls only then.
     readonly property bool anyData: anyValid || plainCurveData || hasCurve
+    // Published, and there is nothing to draw: the "waiting" line would be wrong.
+    readonly property bool nothingToDraw: !anyData && tstate === "live"
+                                          && curves.some(c => (inserts.panelCurveData[c.id] ?? []).length > 1)
     readonly property string emptyReason: tstate === "stopped" ? "the plug-in stopped publishing" : "waiting for the plug-in"
 
     // What a meter bar is called, and the width of the longest such name
@@ -218,7 +224,7 @@ Column {
             readonly property var pts: telemetry.inserts.panelCurveData[modelData.id] !== undefined
                                        ? telemetry.inserts.panelCurveData[modelData.id] : []
             objectName: "curve_" + modelData.id
-            visible: pts.length > 1 && (telemetry.graphKind === "none"
+            visible: telemetry.drawn(pts) && (telemetry.graphKind === "none"
                      || (modelData.id !== telemetry.inserts.panelGraphCurve && modelData.id !== telemetry.graphAux))
             width: telemetry.width
             height: visible ? implicitHeight : 0
@@ -270,7 +276,7 @@ Column {
         objectName: "insertPanelNoDataBox"
         readonly property bool over: telemetry.anyData
         width: parent.width
-        height: over ? 0 : Math.ceil(Theme.textSmall * 2.6)
+        height: over || telemetry.nothingToDraw ? 0 : Math.ceil(Theme.textSmall * 2.6)
         Rectangle {
             visible: noData.over && noDataText.visible
             anchors { fill: noDataText; margins: -Theme.space1 }
@@ -281,7 +287,7 @@ Column {
         Text {
             id: noDataText
             objectName: "insertPanelNoData"
-            visible: !telemetry.anyData || telemetry.tstate === "stopped"
+            visible: (!telemetry.anyData && !telemetry.nothingToDraw) || telemetry.tstate === "stopped"
             y: noData.over ? -height - Theme.space2 - telemetry.spacing : 0
             x: noData.over ? Theme.space1 : 0
             width: parent.width - 2 * x

@@ -59,13 +59,13 @@ void operating_points() {
 }
 
 // Channel 3's triodes in order, plate and cathode volts (note section 7). The
-// follower's plate is the rail: not printed.
+// follower's plate is the rail: not printed. V2A's cathode: see heads/apex.cpp.
 void printed_voltages() {
     struct Printed {
         std::uint32_t cell, triode;
         double plate, cathode;
     };
-    static const Printed kPrinted[] = {{0, 0, 142, 1.11}, {1, 0, 190, 1.45}, {2, 0, 230, 3.15}, {3, 0, 175, 1.30},
+    static const Printed kPrinted[] = {{0, 0, 142, 1.11}, {1, 0, 190, 1.45}, {2, 0, 230, 2.04}, {3, 0, 175, 1.30},
                                        {4, 0, 185, 1.38}, {5, 0, 205, 1.77}, {5, 1, 0, 105}};
     const HeadSpec h = spec_of(2);
     double in = 0.0;

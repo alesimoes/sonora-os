@@ -2,10 +2,9 @@
 //
 // Apex: three whole channels and one resonance. Note section 7, whose first
 // paragraph says on what terms its values are used.
-// Sourced: the preamp, inverter and feedback of the 50 W version. Assumed: the
-// 100 W version's power section (tubes a side, supply, transformer), every
-// supply voltage (worked back from the voltages printed on the preamp: rail =
-// plate + plate R x cathode volts / cathode R), pot tapers, and where the note
+// Sourced: the preamp, inverter and feedback of the 50 W version, with the
+// supply voltages its drawing prints. Assumed: the 100 W version's power
+// section (tubes a side, supply, transformer), pot tapers, and where the note
 // names a part but not where it sits (channels 1 and 2 above all, whose stage
 // order is ours: 1 is V1A, V6B, follower; 2 is V1A, V5B, V5A, V6B, follower).
 //
@@ -57,10 +56,13 @@ struct Sheet {
     void valve(Node g, Node p, Node k) noexcept { spec.triode[spec.triodes++] = {g, p, k, {}}; }
     Node rail(double volts) noexcept {
         const Node b = node();
-        add(supply(b, assumed(volts)));
+        add(supply(b, sourced(volts)));
         return b;
     }
 };
+
+// The drawing's supply nodes: the preamp's two and the inverter's.
+constexpr double kRailW = 270.0, kRailX = 315.0, kRailY = 420.0;
 
 // One channel's knobs, as control numbers.
 struct Bank {
@@ -228,7 +230,7 @@ auto copy_of(Network n) noexcept {
 
 std::uint32_t lead_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
     const auto gain = [&k](Sheet& s, Node from, Node g) { gain3_network(s, from, g, k); };
-    cell[0] = stage_cell("V1B", input_network, 278, sourced(220e3), sourced(1.8e3), 1e-6,
+    cell[0] = stage_cell("V1B", input_network, kRailW, sourced(220e3), sourced(1.8e3), 1e-6,
                          [&gain](Sheet& s, Node p) {
                              const Node h = s.node();
                              s.add(resistor(p, h, doubtful(68e3)));
@@ -236,11 +238,11 @@ std::uint32_t lead_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
                              s.begin_load();  // those two are the plate's own
                              gain(s, p, s.node());
                          });
-    cell[1] = stage_cell("V2B", gain, 271, sourced(100e3), sourced(1.8e3), 1e-6, copy_of(to_v2a));
+    cell[1] = stage_cell("V2B", gain, kRailW, sourced(100e3), sourced(1.8e3), 1e-6, copy_of(to_v2a));
     Sheet v2a("V2A");
     const Node g = v2a.node();
     to_v2a(v2a, kInput, g);
-    const Node b = v2a.rail(292), p = v2a.node(), c = v2a.node();
+    const Node b = v2a.rail(kRailW), p = v2a.node(), c = v2a.node();
     v2a.add(resistor(b, p, sourced(100e3)));
     v2a.add(capacitor(b, p, sourced(1e-9)));
     v2a.add(resistor(c, kGround, sourced(5.1e3)));
@@ -249,18 +251,18 @@ std::uint32_t lead_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
     to_v3b(v2a, p, v2a.node());
     v2a.spec.output[0] = p;
     cell[2] = v2a.spec;
-    cell[3] = stage_cell("V3B", to_v3b, 334, sourced(220e3), sourced(1.8e3), 1e-6, copy_of(to_v3a));
-    cell[4] = stage_cell("V3A", to_v3a, 323, sourced(220e3), sourced(2.2e3), 0.0, v4b_load);
+    cell[3] = stage_cell("V3B", to_v3b, kRailX, sourced(220e3), sourced(1.8e3), 1e-6, copy_of(to_v3a));
+    cell[4] = stage_cell("V3A", to_v3a, kRailX, sourced(220e3), sourced(2.2e3), 0.0, v4b_load);
 
     Sheet v4("V4B and follower");
     const Node a = v4.node(), g4 = v4.node(), h = v4.node();
     v4.add(capacitor(kInput, a, sourced(22e-9)));
     v4.add(resistor(a, g4, sourced(1e6)));
     v4.add(resistor(g4, kGround, sourced(1e6)));
-    const Node p4 = gain_stage(v4, g4, 304, sourced(100e3), sourced(2.2e3));
+    const Node p4 = gain_stage(v4, g4, kRailX, sourced(100e3), sourced(2.2e3));
     v4.add(capacitor(p4, h, sourced(22e-9)));
     v4.add(resistor(h, g4, sourced(1e6)));
-    follower_stage(v4, p4, 304, 560e3, 220e3, 330e3, kStacks[2].shunt);
+    follower_stage(v4, p4, kRailX, 560e3, 220e3, 330e3, kStacks[2].shunt);
     cell[5] = v4.spec;
     cell[6] = stack_cell(kStacks[2], k);
     return 7;
@@ -273,8 +275,8 @@ std::uint32_t last_cells(dsp::CircuitSpec* cell, std::uint32_t at_cell, In in, c
     Sheet s("V6B and follower");
     const Node g = s.node();
     in(s, kInput, g);
-    const Node p = gain_stage(s, g, 300, sourced(100e3), sourced(1.5e3), 22e-6);
-    follower_stage(s, p, 300, 430e3, 150e3, 430e3, stack.shunt);
+    const Node p = gain_stage(s, g, kRailX, sourced(100e3), sourced(1.5e3), 22e-6);
+    follower_stage(s, p, kRailX, 430e3, 150e3, 430e3, stack.shunt);
     cell[at_cell] = s.spec;
     cell[at_cell + 1] = stack_cell(stack, k);
     return at_cell + 2;
@@ -282,17 +284,17 @@ std::uint32_t last_cells(dsp::CircuitSpec* cell, std::uint32_t at_cell, In in, c
 
 std::uint32_t clean_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
     const auto gain = [&k](Sheet& s, Node from, Node g) { gain12_network(s, from, g, k); };
-    cell[0] = stage_cell("V1A", input_network, 300, sourced(100e3), sourced(1.5e3), 1e-6,
+    cell[0] = stage_cell("V1A", input_network, kRailW, sourced(100e3), sourced(1.5e3), 1e-6,
                          [&gain](Sheet& s, Node p) { gain(s, p, s.node()); });
     return last_cells(cell, 1, gain, k, kStacks[0]);
 }
 
 std::uint32_t crunch_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
     const auto gain = [&k](Sheet& s, Node from, Node g) { gain12_network(s, from, g, k); };
-    cell[0] = stage_cell("V1A", input_network, 300, sourced(100e3), sourced(1.5e3), 1e-6,
+    cell[0] = stage_cell("V1A", input_network, kRailW, sourced(100e3), sourced(1.5e3), 1e-6,
                          [&gain](Sheet& s, Node p) { gain(s, p, s.node()); });
-    cell[1] = stage_cell("V5B", gain, 300, sourced(100e3), sourced(1.5e3), 22e-6, copy_of(to_v5a));
-    cell[2] = stage_cell("V5A", to_v5a, 300, sourced(100e3), sourced(1.5e3), 0.0, copy_of(crunch_to_v6),
+    cell[1] = stage_cell("V5B", gain, kRailW, sourced(100e3), sourced(1.5e3), 22e-6, copy_of(to_v5a));
+    cell[2] = stage_cell("V5A", to_v5a, kRailW, sourced(100e3), sourced(1.5e3), 0.0, copy_of(crunch_to_v6),
                          270e-12);
     return last_cells(cell, 3, crunch_to_v6, k, kStacks[1]);
 }
@@ -303,7 +305,7 @@ std::uint32_t crunch_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
 // resistor's path, presence across the tail's foot.
 dsp::CircuitSpec inverter_cell(const Bank& k) noexcept {
     Sheet s("phase inverter");
-    const Node g1 = s.node(), g2 = s.node(), c = s.node(), j = s.node(), f = s.node(), b = s.rail(400),
+    const Node g1 = s.node(), g2 = s.node(), c = s.node(), j = s.node(), f = s.node(), b = s.rail(kRailY),
                p1 = s.node(), p2 = s.node(), r = s.node(), w = s.node(), l1 = s.node(), l2 = s.node();
     s.add(capacitor(kInput, g1, sourced(22e-9)));
     s.add(resistor(g1, j, sourced(1e6)));
@@ -334,30 +336,26 @@ dsp::CircuitSpec inverter_cell(const Bank& k) noexcept {
 }
 
 // The 100 W section: nothing of it was read, so nothing here is sourced. Two
-// pairs of 6L6GC on fixed bias; the valve's figures are Koren's for that type,
-// quoted from memory of his list.
+// pairs of 6L6GC on fixed bias, about 30 mA a valve, at the supply voltages the
+// 50 W version's drawing prints.
 dsp::PowerStageSpec power_section() noexcept {
     dsp::PowerStageSpec p;
-    p.device.mu = 8.7;
-    p.device.ex = 1.35;
-    p.device.kg1 = 1460.0;
-    p.device.kg2 = 4500.0;
-    p.device.kp = 48.0;
-    p.device.kvb = 12.0;
-    p.device_origin = dsp::Origin::Doubtful;
+    const dsp::PowerTube tube = dsp::tube_6l6gc();
+    p.device = tube.device;
+    p.device_origin = tube.origin;
     p.tubes_per_side = 2;
     p.coupling_f = assumed(47e-9);
     p.grid_leak_ohms = assumed(220e3);
     p.grid_stop_ohms = assumed(1.5e3);
     p.screen_ohms = assumed(470);
     p.grid_current_ohms = assumed(1e3);
-    p.bias_v = assumed(-50);
+    p.bias_v = assumed(-56);
     p.transformer.plate_to_plate_ohms = assumed(3400);
     p.transformer.primary_h = assumed(20);
     p.transformer.leakage_h = assumed(10e-3);
     p.transformer.winding_ohms = assumed(80);
     p.load.nominal_ohms = assumed(16);
-    p.rail = {assumed(485), assumed(478), assumed(100), assumed(220e-6)};
+    p.rail = {assumed(485), assumed(480), assumed(100), assumed(220e-6)};
     p.feedback_tap = assumed(0.5);  // which tap the 39k hangs on is not known
     return p;
 }

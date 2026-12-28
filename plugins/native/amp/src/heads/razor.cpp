@@ -251,8 +251,9 @@ CircuitSpec inverter() {
 
 PowerStageSpec power_stage() {
     PowerStageSpec p;
-    // Koren's published beam tetrode fit, not on the note's drawing.
-    p.device = {8.7, 1.35, 1460.0, 4500.0, 48.0, 12.0};
+    const dsp::PowerTube tube = dsp::tube_6l6gc();
+    p.device = tube.device;
+    p.device_origin = tube.origin;
     p.tubes_per_side = 2;
     p.coupling_f = sourced(47e-9);
     p.grid_leak_ohms = sourced(220e3);
@@ -267,9 +268,9 @@ PowerStageSpec power_stage() {
     t.primary_h = assumed(20);
     t.leakage_h = assumed(10e-3);
     t.winding_ohms = assumed(80);
-    // The power stage takes Lc from primary_h, not from the first figure: about
-    // 33 mH here, so saturation is near 20 Vs, out of reach at audio.
-    t.core = {0.01, 600.0, 0.1, 0.02, 0.3, 2e-5};
+    // A large core: with primary_h, 10 mH without the iron and so saturation at
+    // 6 Vs, which full power reaches at about 18 Hz.
+    t.core = {0.01, 600.0, 0.03125, 0.02, 0.3, 2e-5};
     p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(475), assumed(470), assumed(150), assumed(100e-6)};
     // The drawing's lead is the secondary's top; which impedance that is: ours.

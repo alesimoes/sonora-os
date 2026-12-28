@@ -290,16 +290,16 @@ CircuitSpec inverter() {
 
 PowerStageSpec power_stage(bool half) {
     PowerStageSpec p;
-    // Nominal KT88-class figures for Koren's law, not fitted by us.
-    p.device = {8.8, 1.35, 730.0, 4200.0, 32.0, 16.0};
-    p.device_origin = Origin::Assumed;
+    const dsp::PowerTube tube = dsp::tube_kt88();
+    p.device = tube.device;
+    p.device_origin = tube.origin;
     p.tubes_per_side = half ? 1 : 2;
     p.coupling_f = assumed(kCouplePower);
     p.grid_leak_ohms = assumed(kLeakPower);
     p.grid_stop_ohms = assumed(1.5e3);
     p.screen_ohms = assumed(1e3);
     p.grid_current_ohms = assumed(1e3);
-    p.bias_v = assumed(-60);
+    p.bias_v = assumed(-53);  // about 50 mA a valve, 23 W at its plate
     p.cathode_ohms = assumed(0);
     p.cathode_f = assumed(0);
     p.transformer.plate_to_plate_ohms = assumed(2200);

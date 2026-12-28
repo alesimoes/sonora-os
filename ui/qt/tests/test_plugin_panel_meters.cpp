@@ -245,6 +245,14 @@ int panel() {
     r.inserts.onTelemetry(s);
     QCoreApplication::processEvents();
     CHECK(ff->height() >= 160 && named_graph(ff, "FREQUENCY RESPONSE", "frequency (Hz", "gain (dB)"));
+    // Every point at the "no curve" level: no graph, and no "waiting" line.
+    s.sequence = 2;
+    s.meter_mask = 0;
+    s.curves = {std::vector<float>(128, -200.0f)};
+    r.inserts.onTelemetry(s);
+    QCoreApplication::processEvents();
+    CHECK(ff->height() == 0 && !ff->isVisible());
+    CHECK(!named(root, k("insertPanelNoData"))->isVisible());
     std::printf("  panel: ok\n");
     return 0;
 }

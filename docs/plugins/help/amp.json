@@ -10,14 +10,16 @@
   "when": [
     "Guitar and bass DI tracks.",
     "Re-amping.",
-    "Before the AS Cab, always: without a speaker any amplifier is harsh."
+    "Before the AS Cab with the voices up to Molten and with a capture: without a speaker any amplifier is harsh. A head brings its own cabinet."
   ],
   "how_to": [
     "Choose a Voice. Glass is clean, Tweed breaks up at noon, Crown is crunch, Molten is saturated from the bottom of the knob. The nine heads follow them in the list: Razor, Brass, Crown head, Anvil, Chime, Bulwark, Forge, Ember, Apex.",
     "Set Gain for the distortion, then Bass, Middle and Treble, then Presence and Depth. A head shows only the controls it has; the others keep their values.",
     "On a head with more than one channel, pick the Channel, then set that channel's Gain, Bass, Middle, Treble, Presence and Master. The channel numbers are the Gain 2 and Gain 3 knobs.",
     "Master drives the output stage: down for a cleaner feel, up for more compression.",
-    "Add the AS Cab after it. Usual partners: Razor and Crown head with the 4x12 slant, Brass with the 4x12 straight, Anvil with the 4x12 oversize, Chime with the 2x12 combo, Bulwark and Apex with the 4x12 straight, Forge with the 4x12 slant, Ember with the 2x12 closed.",
+    "A head is a whole rig: amplifier, cabinet and microphone in this insert. With Cabinet on, do not put an AS Cab after it: that is two cabinets, one through the other. Choose Shape, Speaker, Microphone, Position and Distance here, or leave them at matched. To use the AS Cab instead (your own response, another cabinet), turn Cabinet off; Shape and Speaker still load the power stage.",
+    "The older voices and a capture have no cabinet: add the AS Cab after them.",
+    "What matched is: Razor and Crown head with the 4x12 slant, Brass with the 4x12 straight, Anvil with the 4x12 oversize, Chime with the 2x12 combo, Bulwark and Apex with the 4x12 straight, Forge with the 4x12 slant, Ember with the 2x12 closed.",
     "For a clean sound start at Glass, Gain 3, Bass 4, Middle 5, Treble 6; for palm mutes at Molten, Gain 6, Tight 90 Hz, Gate -55 dB.",
     "For a capture set Voice to Capture and load a .nam file into the model slot. Built-in in the picker goes back. A file loaded while another voice plays is kept until then."
   ],
@@ -237,6 +239,54 @@
       "default": "full",
       "what": "Full or half power for the output stage of Ember and Bulwark.",
       "tips": "Heads only."
+    },
+    {
+      "key": "cab",
+      "label": "Cabinet",
+      "range": "off, on",
+      "default": "on",
+      "what": "Heads only. On, the head is heard through its cabinet and microphone. Off, the output is the speaker's terminals, for an AS Cab or a response of your own after it; the speaker still loads the power stage.",
+      "tips": "On, with an AS Cab after it, is two cabinets."
+    },
+    {
+      "key": "cab_shape",
+      "label": "Shape",
+      "range": "matched, 4x12 slant, 4x12 straight, 4x12 oversize, 2x12 combo, 2x12 closed",
+      "default": "matched",
+      "what": "Heads only. The box. Matched is the head's usual one; it changes the sound and the load on the power stage.",
+      "tips": ""
+    },
+    {
+      "key": "cab_speaker",
+      "label": "Speaker",
+      "range": "matched, broad 75, warm 25, forward 60, tight 20, bell 15, solid 100",
+      "default": "matched",
+      "what": "Heads only. The loudspeaker. Its impedance is the power stage's load, so it changes the amplifier too, with Cabinet off as well.",
+      "tips": ""
+    },
+    {
+      "key": "cab_mic",
+      "label": "Microphone",
+      "range": "matched, dynamic, ribbon, large dynamic, condenser",
+      "default": "matched",
+      "what": "Heads only, with Cabinet on. The microphone in front of the speaker.",
+      "tips": ""
+    },
+    {
+      "key": "cab_position",
+      "label": "Position",
+      "range": "cap, cap edge, mid cone, cone, surround",
+      "default": "cap edge",
+      "what": "Heads only, with Cabinet on. Where on the cone the microphone points, from the centre out. The further out, the darker.",
+      "tips": ""
+    },
+    {
+      "key": "cab_distance",
+      "label": "Distance",
+      "range": "0 to 30 cm",
+      "default": "2.5 cm",
+      "what": "Heads only, with Cabinet on. How far the microphone is from the grille cloth.",
+      "tips": ""
     },
     {
       "key": "normalise",

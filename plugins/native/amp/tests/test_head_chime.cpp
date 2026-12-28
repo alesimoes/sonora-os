@@ -214,6 +214,8 @@ Net stack_reference(const Ends& e, double v1_plate) {
     n.cap("s", "tb", 22e-9), n.cap("s", "m", 22e-9);
     n.res("tt", "o", e.treble ? 0.0 : 1e6), n.res("o", "tb", e.treble ? 1e6 : 0.0);
     n.res("tb", "m", e.bass ? 1e6 : 0.0), n.res("m", "0", e.bass ? 0.0 : 1e6), n.res("m", "0", 10e3);
+    // The Master at 10 is its whole track across the stack's output.
+    n.res("o", "0", 1e6);
     n.cap("o", "ng", 47e-9), n.res("ng", "nj", 1e6), n.res("nj", "0", 47e3);
     return n;
 }
@@ -243,6 +245,7 @@ Knobs knobs(const Ends& e) {
     k[amp::at(HeadKnob::Bass)] = e.bass;
     k[amp::at(HeadKnob::Cut)] = e.cut;
     k[amp::at(HeadKnob::Bright)] = e.bright;
+    k[amp::at(HeadKnob::Master)] = 1.0;
     return k;
 }
 
@@ -337,14 +340,6 @@ void controls(const amp::HeadSpec& h) {
     // the pot's taper is not on a drawing, so only the direction and size.
     d = moved(h, HeadKnob::Bright, 0.0, 1.0, 10000);
     check(d > 4.0, "bright lifts 10 kHz at half volume, dB", d);
-
-    dsp::CircuitCell m;
-    Knobs k;
-    k.fill(1.0);
-    if (prepare(m, h.cell[2], 0.0, k)) {
-        const double flat = db(m.small_signal(1000, 0));
-        check(std::abs(flat) < 0.01, "master at 10 is out of circuit, dB", flat);
-    }
 }
 
 void power_values(const amp::HeadSpec& h) {
@@ -362,8 +357,8 @@ void power_values(const amp::HeadSpec& h) {
 
 int main() {
     const amp::HeadSpec h = amp::chime({});
-    check(h.cells == 3, "cells", h.cells);
-    if (h.cells != 3) return 1;
+    check(h.cells == 2, "cells", h.cells);
+    if (h.cells != 2) return 1;
     against_netlist(h);
     controls(h);
     power_values(h);

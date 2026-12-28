@@ -5,9 +5,9 @@
 // tone stacks; values not on a row there are assumed().
 //
 // Cells: the input pair on its shared cathode; the gain stage, its direct
-// follower and the stack; the Master (no valve); then the inverter. The
-// original has no Master, so it has a cell of its own, driven by an ideal
-// source: at 10 the output is the input and the stack sees no extra part.
+// follower, the stack and the Master; then the inverter. The original has no
+// Master. Ours hangs on the stack, whose impedance moves the pot's law and
+// the tone, so it is solved with it: at 10 the stack still carries its 1M.
 //
 // The other channel is not played, but its triode is in the first cell with a
 // quiet grid: it carries half the current of the shared cathode resistor, and
@@ -53,8 +53,8 @@ dsp::CircuitSpec input_stage() {
 dsp::CircuitSpec gain_follower_stack() {
     constexpr Node top = 3, w = 4, br = 5, p = 6, k = 7, b = 8, f = 9;
     constexpr Node treble_top = 10, slope = 11, treble_bottom = 12, bass_w = 13, out = 14;
-    constexpr Node next_g = 15, next_j = 16;
-    return {"gain stage, follower and stack",
+    constexpr Node master = 15, next_g = 16, next_j = 17;
+    return {"gain stage, follower, stack and master",
             {capacitor(kInput, top, sourced(500e-12)),
              pot(top, w, kGround, sourced(500e3), at(HeadKnob::Gain), PotTaper::Log),
              pot(top, br, br, assumed(10e6), at(HeadKnob::Bright), PotTaper::Linear),
@@ -70,17 +70,11 @@ dsp::CircuitSpec gain_follower_stack() {
              // control: it is as drawn.
              pot(kGround, bass_w, treble_bottom, sourced(1e6), at(HeadKnob::Bass), PotTaper::Log),
              resistor(bass_w, kGround, sourced(10e3)),
+             pot(out, master, kGround, assumed(1e6), at(HeadKnob::Master), PotTaper::Log),
              // The inverter's input, its valve taken out.
-             capacitor(out, next_g, assumed(47e-9)), resistor(next_g, next_j, sourced(1e6)),
+             capacitor(master, next_g, assumed(47e-9)), resistor(next_g, next_j, sourced(1e6)),
              resistor(next_j, kGround, sourced(47e3))},
-            3, 2, {{w, p, k, {}}, {p, b, f, {}}}, 1, {out}};
-}
-
-dsp::CircuitSpec master() {
-    constexpr Node w = 3;
-    return {"master",
-            {pot(kInput, w, kGround, assumed(1e6), at(HeadKnob::Master), PotTaper::Log)},
-            0, 0, {}, 1, {w}};
+            3, 2, {{w, p, k, {}}, {p, b, f, {}}}, 1, {master}};
 }
 
 dsp::CircuitSpec inverter() {
@@ -101,15 +95,9 @@ dsp::CircuitSpec inverter() {
 
 dsp::PowerStageSpec power_stage() {
     dsp::PowerStageSpec s;
-    // The Koren-form EL84 set that circulates with SPICE libraries, taken from
-    // memory and not fitted by us: nominal.
-    s.device.mu = 21.29;
-    s.device.ex = 1.24;
-    s.device.kg1 = 401.7;
-    s.device.kg2 = 4500.0;
-    s.device.kp = 111.04;
-    s.device.kvb = 17.9;
-    s.device_origin = dsp::Origin::Assumed;
+    const dsp::PowerTube tube = dsp::tube_el84();
+    s.device = tube.device;
+    s.device_origin = tube.origin;
     s.tubes_per_side = 2;
     s.coupling_f = sourced(100e-9);
     s.grid_leak_ohms = sourced(220e3);
@@ -137,10 +125,9 @@ dsp::PowerStageSpec power_stage() {
 
 HeadSpec chime(const HeadSwitches&) {
     HeadSpec h;
-    h.cells = 3;
+    h.cells = 2;
     h.cell[0] = input_stage();
     h.cell[1] = gain_follower_stack();
-    h.cell[2] = master();
     h.inverter = inverter();
     h.power = power_stage();
     return h;

@@ -8,13 +8,13 @@
   "tagline": "A speaker cabinet with zero latency: choose a cabinet, its speaker, a microphone, where it points and how far away it is, or load an impulse response.",
   "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. Cabinet chooses it. Own plays the file you load, or while there is none a built-in closed 4x12-style loudspeaker model. The other ten are cabinets computed in the plug-in from a loudspeaker, a box, a microphone and its place: four shapes of 4x12 and 2x12 and the older six. Each computed cabinet takes its own choice of speaker (six, or the one it usually has), of four microphones, of five places on the cone and of a distance from the grille. They are models of a kind of cabinet, not recordings of one. A new insert opens on Own, and a session saved before the cabinets existed sounds as it did.",
   "when": [
-    "After the AS Amp or any amplifier.",
+    "After any amplifier without a speaker of its own. After an AS Amp head only with the head's Cabinet off: with it on, the sound goes through two cabinets.",
     "Putting a speaker character on a DI.",
     "Any convolution with a short response."
   ],
   "how_to": [
     "Choose a Cabinet, then a Speaker, a Microphone, a Position and a Distance. Cap is brightest; the further out on the cone, the darker.",
-    "Usual partners for the AS Amp heads: Razor and Crown head with 4x12 slant, broad 75; Brass with 4x12 straight, warm 25; Anvil with 4x12 oversize, forward 60; Chime with 2x12 combo, bell 15; Bulwark with 4x12 straight, forward 60; Forge with 4x12 slant, solid 100; Ember with 2x12 closed, forward 60; Apex with 4x12 straight, tight 20.",
+    "The AS Amp heads carry their own cabinet; to use this one, turn Cabinet off there. Their usual partners: Razor and Crown head with 4x12 slant, broad 75; Brass with 4x12 straight, warm 25; Anvil with 4x12 oversize, forward 60; Chime with 2x12 combo, bell 15; Bulwark with 4x12 straight, forward 60; Forge with 4x12 slant, solid 100; Ember with 2x12 closed, forward 60; Apex with 4x12 straight, tight 20.",
     "For the older voices, the usual partners are 1x12 or 2x12 open for Glass, 4x10 for Tweed, 4x12 vintage for Crown, 4x12 modern for Molten, 8x10 for bass.",
     "Low Cut at 80 to 120 Hz makes room for the bass; High Cut at 6 to 9 kHz takes fizz off.",
     "To use your own response set Cabinet to Own and load a .wav into the ir slot. Built-in in the picker goes back. A file loaded while another cabinet plays is kept until then.",

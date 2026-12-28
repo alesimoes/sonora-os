@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// A speaker in its box as an amplifier's load (ADR-0417 section 9). 77: the
-// parts no pair can be made of are not written yet; the coils were checked.
+// A speaker in its box as an amplifier's load (ADR-0417 section 9): the
+// coils, then every shape with every speaker. A pair without a load fails.
 #include <algorithm>
 #include <cmath>
 #include <cstdio>
@@ -105,7 +105,7 @@ int main() {
     std::uint32_t made = 0;
     for (std::uint32_t c = cabinets::kFirstShape; c <= cabinets::kCabinetCount; ++c)
         for (std::uint32_t n = 1; n <= cabinets::kSpeakerCount; ++n) made += pair(c, n) ? 1u : 0u;
+    check(made == cabinets::kShapeCount * cabinets::kSpeakerCount, "every pair has a load", made);
     std::printf("%u pairs, %d failures\n", made, failures);
-    if (failures != 0) return 1;
-    return made == 0 ? 77 : 0;
+    return failures == 0 ? 0 : 1;
 }

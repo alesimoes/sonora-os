@@ -228,7 +228,9 @@ CircuitSpec inverter() {
 // (not fitted by us), and iron and rail are our choice.
 PowerStageSpec power_stage() {
     PowerStageSpec p;
-    p.device = {8.7, 1.35, 1460.0, 4500.0, 48.0, 12.0};
+    const dsp::PowerTube tube = dsp::tube_6l6gc();
+    p.device = tube.device;
+    p.device_origin = tube.origin;
     p.tubes_per_side = 2;
     p.coupling_f = sourced(22e-9);
     p.grid_leak_ohms = sourced(150e3);

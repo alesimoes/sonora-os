@@ -6,6 +6,7 @@
 #include <algorithm>
 #include <cmath>
 
+#include "../heads/loaded_spec.h"
 #include "bench.h"
 #include "model_run.h"
 #include "sonora/dsp/math.h"
@@ -194,9 +195,13 @@ void add_amp_cases(std::uint32_t head, HeadCases& out) {
     for (std::uint32_t ch = 0; ch < facts.channels; ++ch) {
         amp::HeadSwitches s = facts.switches;
         s.channel = ch;
-        const amp::HeadSpec h = amp::kHeads[head].spec(s);
-        if (h.cells == 0 || h.cells > amp::kMaxHeadCells) continue;  // head_cases() said so
         const std::string stem = "ch" + std::to_string(ch);
+        const char* error = "";
+        const amp::HeadSpec h = matched_head(head, s, &error);
+        if (h.cells == 0 || h.cells > amp::kMaxHeadCells) {
+            out.broken.push_back(stem + ": " + error);
+            continue;
+        }
         out.cases.push_back(chain_case(stem + "-preamp", h));
         for (double gain : {0.3, 0.6, 1.0})
             out.cases.push_back(harmonics_case(stem + "-gain" + std::to_string(std::lround(10.0 * gain)), h, gain));

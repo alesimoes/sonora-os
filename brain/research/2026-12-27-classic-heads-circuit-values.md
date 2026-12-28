@@ -175,7 +175,7 @@ Channel 3 (lead):
 |---|---|---|---|---|---|
 | V1B | 220k (68k + 470p // 560p // 270p at the node) | 1.8k // 1u | coupling cap (value not read), 1M gain (1M leak), 1n bright | 142 / 1.11 | C |
 | V2B | 100k | 1.8k // 1u | 1n; 470k series, 820k to ground | 190 / 1.45 | C |
-| V2A | 100k // 1n | 5.1k unbypassed | 22n; 330k to ground; 220k series | 230 / 3.15 | C |
+| V2A | 100k // 1n | 5.1k unbypassed | 22n; 330k to ground; 220k series | 230 / 3.15 (cathode: see below) | C |
 | V3B | 220k | 1.8k // 1u | 22n; 1M series, 150k to ground | 175 / 1.30 | C |
 | V3A | 220k | 2.2k | 22n; 1M series | 185 / 1.38 | C |
 | V4B | 100k | 2.2k | 22n + 1M feedback to grid, 1M leak; 560k to follower, 220k + 330k (// 220n) | 205 / 1.77 | C |
@@ -184,6 +184,17 @@ Channel 3 (lead):
 Channels 1/2: V1A 100k, 1.5k // 1u, 4.7n, 220p + 220k // 330k with 27k to ground, 250k gain pots with 4.7n;
 V5B 100k, 1.5k // 22u, 4.7n; V5A 100k // 270p, 1.5k, 3.3n, 390k, 180k; V6B 100k, 1.5k // 22u, 430k into
 150k + 430k (// 220n); V6A follower 100k. (C)
+
+Supplies printed on the drawing (second reading, 2026-12-27): TP29 **270 V** (node W: V1, V2, V5), TP28 **315 V**
+(node X: V3, V4, V6), TP27 **420 V** (node Y: inverter), screens 480, plates 485; inverter plates 273 (82k) and
+263 (100k). Bias -59 V, "set to 60 mV at TP45". (C) Before this reading `apex.cpp` used rails worked back from the
+cathode voltages (271 to 334 V).
+
+**V2A's printed cathode does not fit its own drawing.** The figures were read right (text layer of the PDF:
++230 VDC, 5.1k, 820k, +3.15 VDC). But 270 V through 100k to a 230 V plate is 0.40 mA, which is 2.04 V across the
+5.1k, not 3.15 V (0.62 mA, plate at 208 V). A 12AX7 with 227 V on the plate and -3.15 V on the grid is also past
+cutoff (0.01 mA by the law we use). With the 270 V rail the model gives 230 / 2.05, by hand. So the plate is held
+to the print and the cathode to the 2.04 V that rail, plate and resistors give; 3.15 V is recorded, not used.
 
 Power: inverter 82k / 100k, 1M, 470, 10k, 4.7k, input 22n and 47n, 47p across plates; 2 x 6L6GC, 47n,
 220k, 1.5k stopper, 470 screen; presence 10k + 68n // 68n; resonance 1M + 6.8n; feedback 39k; plates

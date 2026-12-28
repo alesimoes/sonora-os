@@ -205,10 +205,9 @@ CircuitSpec phase_inverter(std::uint32_t ch, bool modern) {
 
 PowerStageSpec output_stage(const HeadSwitches& s) {
     PowerStageSpec w;
-    // Koren's nominal fits for the two types; no row of the note holds them.
-    w.device = s.pentodes ? PentodeDevice{11.0, 1.35, 650.0, 4200.0, 60.0, 24.0}
-                          : PentodeDevice{8.7, 1.35, 1460.0, 4500.0, 48.0, 12.0};
-    w.device_origin = Origin::Assumed;
+    const dsp::PowerTube tube = s.pentodes ? dsp::tube_el34() : dsp::tube_6l6gc();
+    w.device = tube.device;
+    w.device_origin = tube.origin;
     w.tubes_per_side = 2;
     w.coupling_f = sourced(47e-9);
     w.grid_leak_ohms = sourced(220e3);
