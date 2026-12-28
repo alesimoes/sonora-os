@@ -34,11 +34,6 @@ inline Region region_of(int type) noexcept {
 
 class RegionFilter {
 public:
-    struct Sample {
-        double out;   // the region's signal
-        double env2;  // its squared envelope
-    };
-
     // `ramp` samples to get there; 0 jumps.
     void tune(Region region, double freq_hz, double q, double rate, std::uint32_t ramp) noexcept SONORA_RT {
         region_ = region;
@@ -50,30 +45,62 @@ public:
     void reset() noexcept SONORA_RT {
         for (auto& s : st_) s.reset();
     }
-    // Once per sample, then tick() for each channel.
-    void advance() noexcept SONORA_RT { d_ = ramp_.next(); }
-
-    // dsp::SvfState::tick, with the three outputs kept apart.
-    Sample tick(int channel, double x) noexcept SONORA_RT {
-        dsp::SvfState& s = st_[channel];
-        const double k = ramp_.current().k;
-        const double v3 = x - s.ic2;
-        const double band = d_.a1 * s.ic1 + d_.a2 * v3;
-        const double low = s.ic2 + d_.a2 * s.ic1 + d_.a3 * v3;
-        s.ic1 = 2.0 * band - s.ic1;
-        s.ic2 = 2.0 * low - s.ic2;
-        const double high = x - k * band - low;
-        if (region_ == Region::Low) return {low, low * low + band * band};
-        if (region_ == Region::High) return {high, high * high + band * band};
-        // Negative only on the way between two steady states.
-        const double quad = -low * high;
-        return {k * band, k * k * (band * band + (quad > 0.0 ? quad : 0.0))};
+    // `n` samples of one channel, or of two when `x1` is not null, in place.
+    // Returns the largest squared envelope heard.
+    double run(double* x0, double* x1, std::uint32_t n) noexcept SONORA_RT {
+        switch (region_) {
+            case Region::Low: return run_as<Region::Low>(x0, x1, n);
+            case Region::High: return run_as<Region::High>(x0, x1, n);
+            default: return run_as<Region::Band>(x0, x1, n);
+        }
     }
 
 private:
+    template <Region kRegion>
+    double run_as(double* x0, double* x1, std::uint32_t n) noexcept SONORA_RT {
+        dsp::SvfState s0 = st_[0], s1 = st_[1];  // in registers for the run
+        double most = 0.0;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            if (ramp_.moving()) ramp_.next();
+            const dsp::SvfState::Derived& d = ramp_.derived();
+            const double k = ramp_.current().k;
+            const double e0 = tick<kRegion>(s0, d, k, x0[i]);
+            most = e0 > most ? e0 : most;
+            if (x1 == nullptr) continue;
+            const double e1 = tick<kRegion>(s1, d, k, x1[i]);
+            most = e1 > most ? e1 : most;
+        }
+        st_[0] = s0;
+        st_[1] = s1;
+        return most;
+    }
+
+    // dsp::SvfState::tick, with the three outputs kept apart: `x` becomes the
+    // region's signal, its squared envelope is returned.
+    template <Region kRegion>
+    static double tick(dsp::SvfState& s, const dsp::SvfState::Derived& d, double k, double& x) noexcept SONORA_RT {
+        const double v3 = x - s.ic2;
+        const double band = d.a1 * s.ic1 + d.a2 * v3;
+        const double low = s.ic2 + d.a2 * s.ic1 + d.a3 * v3;
+        s.ic1 = 2.0 * band - s.ic1;
+        s.ic2 = 2.0 * low - s.ic2;
+        const double high = x - k * band - low;
+        if (kRegion == Region::Low) {
+            x = low;
+            return low * low + band * band;
+        }
+        if (kRegion == Region::High) {
+            x = high;
+            return high * high + band * band;
+        }
+        // Negative only on the way between two steady states.
+        const double quad = -low * high;
+        x = k * band;
+        return k * k * (band * band + (quad > 0.0 ? quad : 0.0));
+    }
+
     Region region_ = Region::Band;
     dsp::SvfRamp ramp_;
-    dsp::SvfState::Derived d_;
     dsp::SvfState st_[2];
 };
 

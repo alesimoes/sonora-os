@@ -184,6 +184,8 @@ public:
         }
         return derived_;
     }
+    // The last next()'s coefficients: the same place for the ramp's whole life.
+    const SvfState::Derived& derived() const noexcept { return derived_; }
     bool moving() const noexcept { return left_ != 0; }
     const SvfCoeffs& current() const noexcept { return cur_; }
 

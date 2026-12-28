@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "sonora/native/eq.h"
 
+#include <algorithm>
 #include <array>
 #include <complex>
 #include <cmath>
@@ -27,6 +28,7 @@ constexpr int kStages = 14;
 constexpr int kGroups = kBands;
 constexpr std::uint32_t kMaxCh = 2;
 constexpr std::uint32_t kControl = 16;  // base-rate samples between retunes
+constexpr std::uint32_t kRun = 2 * kControl;  // the most samples a band runs at once, at 2x
 // A dynamic band is redesigned only when its gain has moved this far: a
 // settled detector then costs no design. A twentieth of the EQ's 0.1 dB bar.
 constexpr double kDynStepDb = 0.005;
@@ -285,53 +287,86 @@ private:
         else ramp_[stage].ramp_to(c, span);
     }
 
-    // Runs one band on the signal it is placed on. Mid and side are half the
-    // sum and half the difference, so the other one passes unchanged; the
-    // band's state is then its first channel's.
-    template <class Band>
-    void on_placement(int g, double* v, std::uint32_t chs, Band&& band) noexcept {
-        if (place_[g] == kPlaceStereo || chs != kMaxCh) {
-            for (std::uint32_t c = 0; c < chs; ++c) v[c] = band(c, v[c]);
-            return;
+    // The signal a band is placed on. Mid and side are half the sum and half
+    // the difference, so the other one passes unchanged; the band's state is
+    // then its first channel's.
+    struct Placed {
+        double *x0, *x1;  // what the band works on; x1 null for one channel
+        double part[kRun], other[kRun];
+    };
+    void take_placed(int g, double* const* v, std::uint32_t chs, std::uint32_t n, Placed& p) const noexcept {
+        p.x0 = v[0];
+        p.x1 = chs == kMaxCh ? v[1] : nullptr;
+        if (place_[g] == kPlaceStereo || chs != kMaxCh) return;
+        const double sign = place_[g] == kPlaceMid ? 1.0 : -1.0;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            p.part[i] = 0.5 * (v[0][i] + sign * v[1][i]);
+            p.other[i] = 0.5 * (v[0][i] - sign * v[1][i]);
         }
-        double mid = 0.5 * (v[0] + v[1]);
-        double side = 0.5 * (v[0] - v[1]);
-        if (place_[g] == kPlaceMid) mid = band(0u, mid);
-        else side = band(0u, side);
-        v[0] = mid + side;
-        v[1] = mid - side;
+        p.x0 = p.part;
+        p.x1 = nullptr;
+    }
+    void put_placed(int g, double* const* v, std::uint32_t n, const Placed& p) const noexcept {
+        if (p.x0 != p.part) return;
+        const double sign = place_[g] == kPlaceMid ? 1.0 : -1.0;
+        for (std::uint32_t i = 0; i < n; ++i) {
+            v[0][i] = p.part[i] + p.other[i];
+            v[1][i] = sign * (p.part[i] - p.other[i]);
+        }
     }
 
-    // The regions somebody hears, from the EQ's input `x`: the detectors get
-    // their envelopes, `heard` the listened ones. Returns how much of the
-    // output Listen replaces, 0 to 1.
-    double hear_regions(const double* x, double* heard, std::uint32_t chs, double t) noexcept {
-        double most = 0.0;
+    // One section over the run, both channels side by side: each sample waits
+    // on the one before it, so the second channel comes almost free.
+    void run_stage(int s, double* x0, double* x1, std::uint32_t n) noexcept {
+        dsp::SvfRamp& ramp = ramp_[s];
+        dsp::SvfState s0 = st_[0][s], s1 = x1 != nullptr ? st_[1][s] : dsp::SvfState{};
+        if (ramp.moving()) {
+            for (std::uint32_t i = 0; i < n; ++i) {
+                const dsp::SvfState::Derived& d = ramp.next();
+                x0[i] = s0.tick(d, x0[i]);
+                if (x1 != nullptr) x1[i] = s1.tick(d, x1[i]);
+            }
+        } else {
+            const dsp::SvfState::Derived d = ramp.derived();
+            for (std::uint32_t i = 0; i < n; ++i) {
+                x0[i] = s0.tick(d, x0[i]);
+                if (x1 != nullptr) x1[i] = s1.tick(d, x1[i]);
+            }
+        }
+        st_[0][s] = s0;
+        if (x1 != nullptr) st_[1][s] = s1;
+    }
+
+    // The regions somebody hears, from the EQ's input: the detectors get their
+    // envelopes, `heard` the listened ones and `solo` how much of the output
+    // Listen replaces, 0 to 1. False when nothing is listened to.
+    bool hear_regions(double (*heard)[kRun], double* solo, std::uint32_t n, std::uint32_t chs, double inv_n) noexcept {
+        bool listened = false;
         for (int g = 0; g < kGroups; ++g) {
             if (!region_on_[g]) continue;
-            region_[g].advance();
-            double part[kMaxCh] = {x[0], chs == kMaxCh ? x[1] : 0.0};
-            double env2 = 0.0;
-            // Only the placed part: the rest of the signal is not the band's.
-            if (place_[g] != kPlaceStereo) {
-                const double sign = place_[g] == kPlaceMid ? 1.0 : -1.0;
-                const auto s = region_[g].tick(0, 0.5 * (part[0] + sign * part[1]));
-                part[0] = s.out;
-                part[1] = sign * s.out;
-                env2 = s.env2;
-            } else {
-                for (std::uint32_t c = 0; c < chs; ++c) {
-                    const auto s = region_[g].tick(static_cast<int>(c), part[c]);
-                    part[c] = s.out;
-                    env2 = s.env2 > env2 ? s.env2 : env2;
-                }
-            }
+            double copy[kMaxCh][kRun];
+            for (std::uint32_t c = 0; c < chs; ++c) std::copy(bufs_[c], bufs_[c] + n, copy[c]);
+            double* v[kMaxCh] = {copy[0], copy[1]};
+            Placed p;
+            take_placed(g, v, chs, n, p);
+            const double env2 = region_[g].run(p.x0, p.x1, n);
             if (g >= kFirstGainBand && dyn_[g - kFirstGainBand]) det_[g - kFirstGainBand].hear(env2);
-            const double w = listen_from_[g] + (listen_to_[g] - listen_from_[g]) * t;
-            for (std::uint32_t c = 0; c < chs; ++c) heard[c] += w * part[c];
-            most = w > most ? w : most;
+            if (!(listen_from_[g] > 0.0 || listen_to_[g] > 0.0)) continue;
+            if (!listened) {
+                std::fill(solo, solo + n, 0.0);
+                for (std::uint32_t c = 0; c < chs; ++c) std::fill(heard[c], heard[c] + n, 0.0);
+                listened = true;
+            }
+            // Only the placed part: the rest of the signal is not the band's.
+            std::fill(p.other, p.other + n, 0.0);
+            put_placed(g, v, n, p);
+            for (std::uint32_t i = 0; i < n; ++i) {
+                const double w = listen_from_[g] + (listen_to_[g] - listen_from_[g]) * ((i + 1) * inv_n);
+                for (std::uint32_t c = 0; c < chs; ++c) heard[c][i] += w * v[c][i];
+                solo[i] = w > solo[i] ? w : solo[i];
+            }
         }
-        return most;
+        return listened;
     }
 
     // The end of a control period: where every dynamic band goes next.
@@ -363,32 +398,49 @@ private:
         }
     }
 
-    // n samples of bufs_ at the internal rate through every band, in place.
+    // n samples (at most kRun) of bufs_ at the internal rate through every band,
+    // in place, one band after the other.
     void run_bands(std::uint32_t n, std::uint32_t chs) noexcept {
         bool run_f[2];
         arm_filters(run_f);
         const double inv_n = 1.0 / n;
-        const dsp::SvfState::Derived* d[kStages];
-        for (std::uint32_t i = 0; i < n; ++i) {
-            for (int s = 0; s < kStages; ++s) d[s] = &ramp_[s].next();
-            const double t = (i + 1) * inv_n;
-            double v[kMaxCh] = {bufs_[0][i], chs == kMaxCh ? bufs_[1][i] : 0.0};
-            double heard[kMaxCh] = {0.0, 0.0};
-            const double solo = any_region_ ? hear_regions(v, heard, chs, t) : 0.0;
-            for (int g = 0; g < 2; ++g) {
-                if (!run_f[g]) continue;
-                const double w = w_from_[g] + (w_to_[g] - w_from_[g]) * t;
-                on_placement(g, v, chs, [&](std::uint32_t c, double x) noexcept {
-                    double y = x;
-                    for (int k = 0; k < n_secs_[g]; ++k) y = st_[c][4 * g + k].tick(*d[4 * g + k], y);
-                    return x + w * (y - x);
-                });
+        double heard[kMaxCh][kRun], solo[kRun];
+        const bool listened = any_region_ && hear_regions(heard, solo, n, chs, inv_n);
+        Placed p;
+        for (int g = 0; g < 2; ++g) {
+            if (!run_f[g]) continue;
+            take_placed(g, bufs_.data(), chs, n, p);
+            double* const x[kMaxCh] = {p.x0, p.x1};
+            double y[kMaxCh][kRun];
+            for (std::uint32_t c = 0; c < chs && x[c] != nullptr; ++c) std::copy(x[c], x[c] + n, y[c]);
+            for (int k = 0; k < n_secs_[g]; ++k) run_stage(4 * g + k, y[0], p.x1 != nullptr ? y[1] : nullptr, n);
+            for (std::uint32_t c = 0; c < chs && x[c] != nullptr; ++c) {
+                for (std::uint32_t i = 0; i < n; ++i) {
+                    const double w = w_from_[g] + (w_to_[g] - w_from_[g]) * ((i + 1) * inv_n);
+                    x[c][i] += w * (y[c][i] - x[c][i]);
+                }
             }
-            for (int s = 8; s < kStages; ++s) {
-                if (!active_[s]) continue;
-                on_placement(s - 6, v, chs, [&](std::uint32_t c, double x) noexcept { return st_[c][s].tick(*d[s], x); });
+            put_placed(g, bufs_.data(), n, p);
+        }
+        for (int s = 8; s < kStages; ++s) {
+            if (!active_[s]) continue;
+            take_placed(s - 6, bufs_.data(), chs, n, p);
+            run_stage(s, p.x0, p.x1, n);
+            put_placed(s - 6, bufs_.data(), n, p);
+        }
+        settle_idle_ramps(run_f, n);
+        if (!listened) return;
+        for (std::uint32_t c = 0; c < chs; ++c) {
+            for (std::uint32_t i = 0; i < n; ++i) {
+                if (solo[i] > 0.0) bufs_[c][i] = bufs_[c][i] * (1.0 - solo[i]) + heard[c][i];
             }
-            for (std::uint32_t c = 0; c < chs; ++c) bufs_[c][i] = solo > 0.0 ? v[c] * (1.0 - solo) + heard[c] : v[c];
+        }
+    }
+    // A filter that is switched off still follows its frequency.
+    void settle_idle_ramps(const bool* run_f, std::uint32_t n) noexcept {
+        for (int s = 0; s < 8; ++s) {
+            if (run_f[s / 4] && s % 4 < n_secs_[s / 4]) continue;
+            for (std::uint32_t i = 0; i < n && ramp_[s].moving(); ++i) ramp_[s].next();
         }
     }
 

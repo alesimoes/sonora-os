@@ -112,7 +112,7 @@ struct Target {
     Change automation;
     // The values of the reconfigure case; empty for a processor without a
     // latency-changing parameter.
-    Config reconfigure;
+    Config reconfigure = {};
     // Whether the committed golden file is what this reference renders. The
     // cabinet's golden file is rendered with a response loaded; the bundle
     // in this fixture has none (plugin_driver carries no state: the file
