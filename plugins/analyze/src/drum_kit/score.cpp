@@ -112,7 +112,7 @@ std::vector<Score> score_hits(const std::vector<Measured>& hits, Drum drum, bool
         take(lost(-m.free_ms, -300.0f, -80.0f, 35.0f), ReasonCode::NextHit, m.free_ms);
         take(lost(m.before_db, -30.0f, -6.0f, 20.0f), ReasonCode::NotQuietBefore, m.before_db);
         take(lost(m.other_db, -18.0f, 6.0f, 30.0f), ReasonCode::OtherInstruments, m.other_db);
-        take(lost(m.cymbal_db, -30.0f, -12.0f, 25.0f), ReasonCode::CymbalTail, m.cymbal_db);
+        take(lost(m.cymbal_db, -24.0f, -8.0f, 30.0f), ReasonCode::CymbalTail, m.cymbal_db);
         take(m.clipped_run >= 3 ? 25.0f : 0.0f, ReasonCode::Clipped, static_cast<float>(m.clipped_run));
         take(lost(-m.likeness, -0.9f, -0.5f, 20.0f), ReasonCode::UnlikeItsClass, m.likeness);
         // No reason code for these two: they order clean hits among themselves.

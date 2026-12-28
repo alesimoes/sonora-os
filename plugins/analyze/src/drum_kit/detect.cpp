@@ -59,7 +59,12 @@ void keep_double_kicks(const std::vector<float>& x, std::vector<Onset>& onsets) 
         if (onsets[i].kind == OnsetKind::Hat || onsets[i].kind == OnsetKind::Crash) continue;
         const float after = peak_between(hp, o, o + 480);
         const float before = peak_between(hp, o > 576 ? o - 576 : 0, o > 96 ? o - 96 : 0);
-        onsets[i].kind = after >= 2.0f * before ? OnsetKind::Kick : OnsetKind::Other;
+        if (after >= 2.0f * before) {
+            onsets[i].kind = OnsetKind::Kick;
+        } else {
+            onsets.erase(onsets.begin() + static_cast<std::ptrdiff_t>(i));
+            --i;
+        }
     }
 }
 

@@ -14,6 +14,7 @@ struct Cut {
     std::vector<float> audio;  // mono, 48 kHz
     double anchor = 0.0;       // frames into `audio`
     std::size_t usable = 0;    // frames before the fade out
+    std::size_t mark = 0;      // the detector's onset, in frames of `audio`
 };
 
 // `end`: where the clean stretch ends (exclusive), in frames of `mono48`.

@@ -46,6 +46,7 @@ Cut cut_hit(const std::vector<float>& x, std::size_t onset, std::size_t end) {
     const std::size_t out = std::min(kFadeOut, c.audio.size() / 4);
     fade_out(c.audio, out);
     c.usable = c.audio.size() - out;
+    c.mark = onset - start;
     return c;
 }
 

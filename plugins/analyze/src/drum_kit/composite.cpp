@@ -5,11 +5,12 @@
 #include <cmath>
 
 #include "sonora/drumkit/kit.h"
+#include "sonora/dsp/drum_anchor.h"
 
 namespace sonora::analyze::drumkit_extract {
 namespace {
 
-constexpr int kMaxLag = 48;            // 1 ms either way of the anchors
+constexpr int kMaxLag = 144;           // 3 ms either way of the detector's onsets
 constexpr std::size_t kCorr = 1440;    // 30 ms
 constexpr std::size_t kEnough = 4;     // hits under which the tail ends
 
@@ -22,14 +23,14 @@ double at(const std::vector<float>& x, double p) {
     return b + 0.5 * t * (c - a + t * (2.0 * a - 5.0 * b + 4.0 * c - d + t * (3.0 * (b - c) + d - a)));
 }
 
-// The position in `x` that matches the reference's anchor: the anchors, moved
-// by the lag of the best correlation (the anchor of a dirty hit is off by a
-// little).
+// The position in `x` that matches the reference's anchor: the two onsets,
+// moved by the lag of the best correlation. Not the two anchors: under a loud
+// backing a single hit's anchor can be a peak of the backing.
 double aligned_anchor(const Cut& ref, const Cut& x) {
     double score[2 * kMaxLag + 1];
     int best = 0;
     for (int lag = -kMaxLag; lag <= kMaxLag; ++lag) {
-        const double shift = x.anchor + lag - ref.anchor;
+        const double shift = double(x.mark) - double(ref.mark) + lag;
         double xy = 0.0, yy = 1e-20;
         for (std::size_t n = 0; n < std::min(kCorr, ref.audio.size()); ++n) {
             const double y = at(x.audio, double(n) + shift);
@@ -45,7 +46,7 @@ double aligned_anchor(const Cut& ref, const Cut& x) {
         const double bend = l - 2.0 * c + r;
         if (bend < 0.0) frac = std::clamp(0.5 * (l - r) / bend, -0.5, 0.5);
     }
-    return x.anchor + best + frac;
+    return ref.anchor + double(x.mark) - double(ref.mark) + best + frac;
 }
 
 }  // namespace
@@ -79,6 +80,20 @@ Cut composite_of(const std::vector<Cut>& cuts) {
             count -= 2;
         }
         out.audio.push_back(count == 0 ? 0.0f : static_cast<float>(sum / double(count)));
+    }
+    // The average is cleaner than any hit in it, so the anchor is read again;
+    // a lead longer than a kit allows is cut off.
+    out.mark = cuts[0].mark;
+    std::vector<float> scratch(std::min<std::size_t>(out.audio.size(), 1440));
+    const auto a = dsp::find_hit_anchor(out.audio.data(), scratch.size(), drumkit::kKitRate, scratch.data());
+    if (a.found) out.anchor = a.frame;
+    if (out.anchor > 144.0) {
+        const std::size_t drop = static_cast<std::size_t>(out.anchor) - 144;
+        out.audio.erase(out.audio.begin(), out.audio.begin() + static_cast<std::ptrdiff_t>(drop));
+        out.anchor -= double(drop);
+        out.mark = out.mark > drop ? out.mark - drop : 0;
+        for (std::size_t i = 0; i < std::min<std::size_t>(24, out.audio.size()); ++i)
+            out.audio[i] *= static_cast<float>(i) / 24.0f;
     }
     const std::size_t fade = std::min<std::size_t>(960, out.audio.size() / 4);
     fade_out(out.audio, fade);
