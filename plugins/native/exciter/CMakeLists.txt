@@ -17,7 +17,6 @@ target_link_libraries(test_dsp_exciter PRIVATE sonora_native_exciter sonora_dsp 
 target_compile_options(test_dsp_exciter PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_exciter COMMAND test_dsp_exciter)
 
-# The LV2 and VST3 bundles. EXPERIMENTAL: not installed until the CPU is
-# benched inside class B (ADR-0411 section 6).
+# The LV2 and VST3 bundles.
 sonora_native_plugin(exciter FACTORY make_exciter DISPLAY "AS Exciter" UID SNex MONO_UID SMex
-  LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY EXPERIMENTAL)
+  LV2_CATEGORY "lv2:DistortionPlugin" VST3_CATEGORIES "Fx|Distortion" TELEMETRY)

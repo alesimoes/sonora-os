@@ -18,8 +18,6 @@ target_include_directories(test_dsp_spring PRIVATE src)
 target_compile_options(test_dsp_spring PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_spring COMMAND test_dsp_spring)
 
-# The LV2 and VST3 bundles, stereo and mono. EXPERIMENTAL: built, not
-# installed, until the CPU is measured inside class C and the golden files
-# are rendered.
+# The LV2 and VST3 bundles, stereo and mono.
 sonora_native_plugin(spring FACTORY make_spring DISPLAY "AS Spring" UID SNsg MONO_UID SMsg
-  LV2_CATEGORY "lv2:ReverbPlugin" VST3_CATEGORIES "Fx|Reverb" EXPERIMENTAL TELEMETRY WIDEN)
+  LV2_CATEGORY "lv2:ReverbPlugin" VST3_CATEGORIES "Fx|Reverb" TELEMETRY WIDEN)

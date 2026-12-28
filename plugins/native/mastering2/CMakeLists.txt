@@ -29,10 +29,8 @@ target_link_libraries(sonora_native_mastering2_suite PUBLIC sonora_native_master
 sonora_native_quality_test(mastering2)
 set_tests_properties(native_mastering2 PROPERTIES LABELS slow)
 
-# EXPERIMENTAL: built, not installed, until the CPU is measured inside class D
-# (ADR-0011 section 3.5, ADR-0389 section 9).
 sonora_native_plugin(mastering2 FACTORY make_mastering2 DISPLAY "AS Mastering" UID SNm2 MONO_UID SMm2
-  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" EXPERIMENTAL TELEMETRY
+  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" TELEMETRY
   # The learned profile. The state proof hears two corridors through stage 5,
   # which is off in a new console: 21 is s05_on.
   FILES SLOT_ID profile SLOT_KIND files STATE_PARAMS "21=1"

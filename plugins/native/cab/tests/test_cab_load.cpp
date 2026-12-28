@@ -7,6 +7,7 @@
 #include <cstdio>
 
 #include "cab_load.h"
+#include "sonora/cabinets/rig.h"
 
 namespace {
 

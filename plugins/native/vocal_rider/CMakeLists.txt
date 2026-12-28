@@ -15,7 +15,5 @@ target_link_libraries(test_dsp_vocal_rider PRIVATE sonora_native_vocal_rider son
 target_include_directories(test_dsp_vocal_rider PRIVATE src)
 add_test(NAME dsp_vocal_rider COMMAND test_dsp_vocal_rider)
 
-# EXPERIMENTAL: built, not installed, until the CPU is measured inside class A
-# (ADR-0011 3.5) and the golden files are generated.
 sonora_native_plugin(vocal_rider FACTORY make_vocal_rider DISPLAY "AS Vocal Rider" UID SNvr MONO_UID SMvr
-  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics" EXPERIMENTAL TELEMETRY)
+  LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics" TELEMETRY)

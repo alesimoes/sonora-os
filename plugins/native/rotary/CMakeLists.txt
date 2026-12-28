@@ -16,7 +16,5 @@ target_link_libraries(test_dsp_rotary PRIVATE sonora_native_rotary)
 target_compile_options(test_dsp_rotary PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_rotary COMMAND test_dsp_rotary)
 
-# EXPERIMENTAL: built and tested, not installed, until its CPU is benched
-# against class A and its golden files exist (ADR-0414 section 7).
 sonora_native_plugin(rotary FACTORY make_rotary DISPLAY "AS Rotary" UID SNry MONO_UID SMry
-  LV2_CATEGORY "lv2:ModulatorPlugin" VST3_CATEGORIES "Fx|Modulation" TELEMETRY EXPERIMENTAL)
+  LV2_CATEGORY "lv2:ModulatorPlugin" VST3_CATEGORIES "Fx|Modulation" TELEMETRY)

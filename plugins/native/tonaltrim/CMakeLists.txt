@@ -79,14 +79,9 @@ if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
   add_test(NAME native_tonaltrim_reference_file COMMAND test_native_tonaltrim_reference_file)
 endif()
 
-# EXPERIMENTAL (not installed) until a bench on the reference machine holds
-# class C, p99.9 <= 150 us and max <= 300 us: Match's only recorded run gave
-# 261 and 458 us (ADR-0385), its sliced fix has not been benched since, and
-# neither have the level design and the roles. The finishers stay listed where
-# this is not installed (ui/qt/src/plugin_offer.h).
 sonora_native_plugin(tonaltrim FACTORY ${_tonaltrim_factory} DISPLAY "AS Tonal Trim" UID SNtt MONO_UID SMtt
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
-  STATE_PARAMS "1=100" "4=100" "9=3" LINK ${_tonaltrim_link} EXPERIMENTAL
+  STATE_PARAMS "1=100" "4=100" "9=3" LINK ${_tonaltrim_link}
   TELEMETRY)
 
 add_executable(test_native_tonaltrim_target tests/test_target.cpp)

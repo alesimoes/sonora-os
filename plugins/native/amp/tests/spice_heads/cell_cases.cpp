@@ -6,6 +6,7 @@
 #include <cmath>
 #include <set>
 
+#include "../heads/loaded_spec.h"
 #include "bench.h"
 #include "model_run.h"
 #include "sonora/measure/spice_circuit.h"
@@ -200,9 +201,10 @@ HeadCases head_cases(std::uint32_t head) {
     const std::vector<Position> all = positions(head, facts_of(head).channels);
     std::set<std::vector<double>> supplies;
     for (std::size_t p = 0; p < all.size(); ++p) {
-        const amp::HeadSpec& h = all[p].spec;
+        const char* error = "not written";
+        const amp::HeadSpec h = matched_head(head, all[p].switches, &error);
         if (h.cells == 0 || h.cells > amp::kMaxHeadCells) {
-            out.broken.push_back("not written");
+            out.broken.push_back(error);
             continue;
         }
         const Controls noon = amp::HeadKnobs{}.pos;

@@ -32,7 +32,7 @@ int choosing() {
     CHECK(faceplate_for(cut) == nullptr);
     CHECK(faceplate_for(plain()) == nullptr);
     // A panel prints the plugin's own "AS <Name>" or "AS-<number>" (owner, 2026-12-07).
-    for (const Faceplate& each : faceplates())
+    for (const Faceplate& each : sonora::ui::faceplates())
         CHECK(each.product.rfind("AS", 0) == 0 && each.product == each.name);
     return 0;
 }
@@ -155,7 +155,7 @@ int racks() {
             q = close + 1;
         }
     }
-    for (const Faceplate& f : faceplates()) {
+    for (const Faceplate& f : sonora::ui::faceplates()) {
         const std::string source = slurp_sources(f.native);
         CHECK(!source.empty());
         for (const std::string& key : f.required) {

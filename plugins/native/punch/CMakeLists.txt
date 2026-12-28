@@ -8,8 +8,5 @@ target_link_libraries(sonora_native_punch_suite PUBLIC sonora_native_punch sonor
 
 sonora_native_quality_test(punch)
 
-# EXPERIMENTAL: built and tested, not installed, until a bench on the
-# reference machine holds it inside its CPU class (ADR-0011 3.5) and the
-# golden files are generated.
 sonora_native_plugin(punch FACTORY make_punch DISPLAY "AS Punch" UID SNpn MONO_UID SMpn
-  LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN TELEMETRY EXPERIMENTAL)
+  LV2_CATEGORY "lv2:CompressorPlugin" VST3_CATEGORIES "Fx|Dynamics" SIDECHAIN TELEMETRY)

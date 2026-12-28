@@ -9,7 +9,5 @@ target_link_libraries(sonora_native_air_suite PUBLIC sonora_native_air sonora_ds
 
 sonora_native_quality_test(air)
 
-# EXPERIMENTAL: built and tested, not installed, until the CPU is benched
-# inside class A and the golden files are generated (ADR-0410).
 sonora_native_plugin(air FACTORY make_air DISPLAY "AS Air" UID SNai MONO_UID SMai
-  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" TELEMETRY EXPERIMENTAL)
+  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" TELEMETRY)

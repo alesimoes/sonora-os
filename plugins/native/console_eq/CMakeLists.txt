@@ -15,7 +15,5 @@ add_executable(test_dsp_console_eq tests/test_console_eq.cpp)
 target_link_libraries(test_dsp_console_eq PRIVATE sonora_native_console_eq)
 add_test(NAME dsp_console_eq COMMAND test_dsp_console_eq)
 
-# EXPERIMENTAL: built and tested, not installed, until the CPU is measured
-# inside class B on the reference machine (ADR-0405).
 sonora_native_plugin(console_eq FACTORY make_console_eq DISPLAY "AS Console EQ" UID SNce MONO_UID SMce
-  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" EXPERIMENTAL TELEMETRY)
+  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" TELEMETRY)

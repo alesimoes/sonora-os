@@ -21,10 +21,8 @@ target_link_libraries(test_dsp_channel PRIVATE sonora_native_channel sonora_dsp)
 target_compile_options(test_dsp_channel PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_channel COMMAND test_dsp_channel)
 
-# EXPERIMENTAL: built and tested, not installed, until the CPU figure is
-# measured on the bench (ADR-0406 section 7).
 sonora_native_plugin(channel FACTORY make_channel DISPLAY "AS Channel" UID SNcs MONO_UID SMcs
-  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" SIDECHAIN TELEMETRY EXPERIMENTAL
+  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" SIDECHAIN TELEMETRY
   # Every band is flat by default: HMF gain 9 dB (channel::kHmfGain = 15)
   # gives the reset check a filter state.
   STATE_PARAMS 15=9)

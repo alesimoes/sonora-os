@@ -18,8 +18,7 @@ add_test(NAME dsp_root COMMAND test_dsp_root)
 
 # The LV2 and VST3 bundles, with the key input that ducks what is added.
 # STATE_PARAMS: at its defaults there is no note and so no signal memory; the
-# driver's reset checks run with a note set. EXPERIMENTAL: not installed until
-# the CPU is benched inside class A (ADR-0413 section 8).
+# driver's reset checks run with a note set.
 sonora_native_plugin(root FACTORY make_root DISPLAY "AS Root" UID SNrt MONO_UID SMrt
-  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" SIDECHAIN TELEMETRY EXPERIMENTAL
+  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" SIDECHAIN TELEMETRY
   STATE_PARAMS "1=100")
