@@ -58,6 +58,9 @@ public:
     // until one has seen the session's inserts (never on a timer).
     void sessionOpened();
     void documentChanged();
+    // The engine says where the session is after the open: what was checked
+    // against the folder before that is checked again.
+    void folderChanged();
     Q_INVOKABLE void useLibrary(int index);
     // `url`: the file the operator chose. `import`: also add it to the library.
     Q_INVOKABLE void locate(int index, const QString& url, bool import);

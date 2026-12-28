@@ -73,6 +73,7 @@ std::unique_ptr<ToneSlots> wire_tone_slots(
     QObject::connect(&inserts, &InsertModel::panelChanged, picker, &ToneSlotPickerController::refresh);
     QObject::connect(&session, &SessionModel::sessionOpened, picker, &ToneSlotPickerController::reset);
     QObject::connect(&session, &SessionModel::sessionOpened, missing, &MissingModelsController::sessionOpened);
+    QObject::connect(&session, &SessionModel::engineFolderChanged, missing, &MissingModelsController::folderChanged);
     QObject::connect(&inserts, &InsertModel::changed, missing, &MissingModelsController::documentChanged);
     context->setContextProperty(QStringLiteral("toneSlotPicker"), picker);
     context->setContextProperty(QStringLiteral("missingModels"), missing);

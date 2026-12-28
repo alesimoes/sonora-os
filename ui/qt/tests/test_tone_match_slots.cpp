@@ -280,6 +280,30 @@ int test_both_qml_files_draw_what_the_controllers_hold() {
     return 0;
 }
 
+// The engine reports the session's folder after the session opened: until then
+// the interface still holds the folder of before.
+int test_a_folder_that_arrives_late_clears_the_false_alarm() {
+    Scratch s("tone_slots_late_folder");
+    const model::Snapshot doc = document_with({
+        {plugin_file(s.session(), "room.wav", wav(4800), true)},
+    });
+    std::string folder = s.lib();
+    Engine e;
+    MissingModelsController c({[&] { return folder; }, [&]() -> const model::Snapshot& { return doc; }});
+    c.setLink(e.link());
+    c.setRoot(s.lib());
+    c.sessionOpened();
+    CHECK(c.open() && c.count() == 1);
+    folder = s.session();
+    c.folderChanged();
+    CHECK(!c.open() && c.count() == 0);
+    // With nothing listed, another move raises nothing.
+    folder = s.lib();
+    c.folderChanged();
+    CHECK(!c.open() && c.count() == 0);
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -290,6 +314,7 @@ int main(int argc, char** argv) {
     fails += test_the_dialog_lists_repairs_and_keeps_a_refused_item();
     fails += test_later_closes_the_dialog_and_keeps_the_list();
     fails += test_both_qml_files_draw_what_the_controllers_hold();
+    fails += test_a_folder_that_arrives_late_clears_the_false_alarm();
     if (fails == 0) std::printf("ui_tone_match_slots: ok\n");
     return fails == 0 ? 0 : 1;
 }

@@ -61,6 +61,11 @@ void MissingModelsController::documentChanged() {
     if (!folder.empty() && source_.snapshot && !source_.snapshot().mix.inserts.empty()) armed_ = false;
 }
 
+void MissingModelsController::folderChanged() {
+    // Only a list already raised: a later Save As must not raise a new one.
+    if (armed_ || !missing_.empty()) check();
+}
+
 void MissingModelsController::rebuild() {
     QVariantList items;
     int index = 0;
