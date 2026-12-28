@@ -1,6 +1,6 @@
 # Plan: dsp.drum_trigger - AS Drum Trigger: kick and snare replacement from hits cut out of a song
 
-Status: approved
+Status: approved; amended 2026-12-27 with the owner's requirements (section 0.1)
 Written by: architect   Dispatched by: lead   Architect sign-off: architect 2026-12-27
 Owner request, 2026-12-27: "we need samples; put in a song and it tries to get
 a clean piece of the kick and snare to replace with in the drum trigger".
@@ -69,6 +69,26 @@ decisions:
 3. **The snare is the weak side** and today's detector is not good enough on a
    separated stem. Slice S3 fixes that first, with a gate.
 
+### 0.1 Owner requirements added 2026-12-27
+
+They win over older text below; ADR-0400 records them.
+
+1. **The sample lands exactly on the original hit**: anchor on anchor, to a
+   fraction of a sample, latency reported and compensated. So `timing` is
+   Aligned by default (15 ms, §3.2), and the kit format caps what a sample may
+   hold before its anchor (4 ms).
+2. **One chosen hit is a kit piece.** He listened to both and preferred single
+   hits to the composite. The best hit is proposed and auditioned; the
+   composite is an option, off by default.
+3. **A kit from WAV hits, with no separator.** He keeps approved hits as WAV
+   files. `drum-kit import` makes a kit of them sample for sample, stereo kept.
+   His order: this path works first ("leave the trigger working with the WAVs").
+4. **His approved hits are there when he opens the plugin**, by name, with no
+   file chooser and no band's name. They come from commercial recordings, so
+   they are a user kit installed on his machine only, never in the repository
+   or a package. The kit menu lists the kit folder. A factory kit would be
+   synthesised or recorded by him; its place is kept, nothing is built.
+
 ### What quality to expect (say this in the window too)
 
 | Source the user has | Kick | Snare |
@@ -98,13 +118,19 @@ usually **one velocity layer, not four**; lossy files lose the top.
 4. Audition: click plays the hit; `In song` plays the same moment of the
    original. Accept or reject with keys. Nothing is accepted for the user:
    the best hits come *suggested*, and Save uses suggested + accepted.
-5. Composite: on by default when at least 8 hits are kept; can be auditioned
-   against single hits, and turned off.
+5. Each piece is **one hit**, the best kept one, until the user picks another
+   by ear. Composite (8 kept hits or more) and Set (layers and round robins)
+   are choices beside it, auditioned the same way.
 6. Save kit: a name; layers and round robins are built by the rules of §5.1.
    `Save and load` puts it in the plugin.
 
+**A2. Make a kit from WAV hits** (first to work): "Add WAV hit..." in the same
+window, one file for the kick, one or more for the snare, play, name, Save. No
+analysis, no separator. Same as `sonora-analyze drum-kit import --save`.
+
 **B. Replace**: AS Drum Trigger on the kick or snare track.
-1. Load a kit, choose Kick or Snare. The hit strip shows incoming hits:
+1. Pick a kit from the menu (the kit folder, by name; `Other file...` last),
+   choose Kick or Snare. The hit strip shows incoming hits:
    triggered, ignored and why.
 2. Threshold and Reject with the strip in view; `Set from track` proposes them.
 3. Mix 0-100 %: 100 replaces, less blends. `Align` finds offset and polarity
@@ -145,8 +171,10 @@ ADR-0400 records:
    for everything Sonora ships or fits. A kit the user cuts from a file on
    their own machine is user data, under the rule of §1.
 3. Kit = one file (§3.1). 4. Detector state is fixed parameters, nothing
-   learned in secret (§3.3). 5. Timing: Live is the descriptor default, so
-   Amendment 3 (latency 0) holds; loading a kit from the UI sets Aligned.
+   learned in secret (§3.3). 5. Timing: Aligned is the descriptor default, an
+   exception to Amendment 3 (latency 0) that the owner's requirement 1 needs.
+6. Kits from WAV hits; the kit folder listed by name; a place, empty, for
+   factory kits.
 
 Alternatives rejected:
 | Rejected | Because |
@@ -155,15 +183,16 @@ Alternatives rejected:
 | Offline replacement only (print a new track) | sample-accurate, but no blend by ear, no change of kit in the mix; kept as a follow-up |
 | Kit as a folder with an index | a file slot copies one file by hash; a session would be saved without its samples |
 | Adaptive threshold | a bounce from bar 1 and playback from bar 40 would trigger differently |
-| Cut the single cleanest hit only | measured: still dirty above 400 Hz |
+| Offer the single cleanest hit only | measured: still dirty above 400 Hz; it is the default by the owner's ear, with the composite beside it |
 | Ship the drum-piece separator | no licence, code cannot be read or ported (ADR-0328 §6) |
 
 ### 3.1 `common/drumkit/` (new neutral module, no platform header)
 
 - `drumkit/kit.h`: `DrumKit {name, source_note, rate, vector<Sample>}`;
   `Sample {drum Kick|Snare, layer 0-3, round_robin 0-7, frames, anchor_frame,
-  gain_db, level_db, composite, hits_averaged}`. Mono float; the format field
-  allows 2 channels, v1 writes 1.
+  gain_db, level_db, composite, hits_averaged}`. Float, 1 or 2 channels: an
+  imported hit keeps its two, the extractor writes 1 in v1. `anchor_frame` may
+  be a fraction and is at most 4 ms from the start.
 - `drumkit/kit_file.h`: `read_kit`, `write_kit` for `.askit`: a RIFF/WAVE,
   48 kHz float32, samples end to end, plus one `askt` chunk of JSON (schema 1).
   Any audio editor opens it. Strict read, refused in words, never clamped.
@@ -171,7 +200,12 @@ Alternatives rejected:
 - `drumkit/hit_doc.h`: `sonora.drum_hits/1`, the window's document: source
   (path, region, kind), separation used (path, model, licence label), and per
   hit `{id, drum, onset_frame, clean_frames, score, verdict, reasons[],
-  peak_db, state suggested|accepted|rejected}` plus the composite's parts.
+  peak_db, state none|suggested|accepted|rejected}` plus the composites' parts
+  and one choice per drum: none, single, composite, set. Reasons are codes with
+  a value; the window has the words.
+- `drumkit/kit_library.h`: the kit folder listed by name, save, delete; the
+  empty Factory origin. `drumkit/hit_import.h`: a kit from WAV hits.
+  `drumkit/fakes.h`: a synthetic kit and document for every other slice.
 - `common/dsp/include/sonora/dsp/drum_anchor.h`: the one definition of "where
   a hit is" (first crossing of 40 % of the peak of the 250 Hz high-passed
   copy, then the first local peak). The extractor and the plugin both use it;
@@ -197,10 +231,10 @@ display `AS Drum Trigger`, side-chain input, one file slot `kit` (`askit`).
 | `mix` | 0..100 % | 100 | 0 track, 100 replaced |
 | `offset` | -5..+5 ms | 0 | sample against the live hit |
 | `polarity` | +, - | + | |
-| `tune` | -12..+12 st | 0 | resampled at load, not live |
+| `tune` | -12..+12 st | 0 | resampled off the audio thread (`reconfigures`), not live |
 | `length` | 20..1000 ms | 1000 | fade of the sample's tail |
 | `level` | -24..+12 dB | 0 | sample level |
-| `timing` | Live, Aligned | Live | 0, or 10 ms look-ahead reported as latency (`reconfigures`) |
+| `timing` | Live, Aligned | Aligned | 0, or 15 ms look-ahead reported as latency (`reconfigures`): 2 late detection + 4 attack + 4 sample lead + 5 `offset` |
 | `listen` | Off, Sample, Rejected, Key | Off | never saved as anything but Off |
 
 Meters (<= 8): `in`, `key`, `hit_level`, `hit_kind` (0 none, 1 triggered,
@@ -221,10 +255,12 @@ Meters (<= 8): `in`, `key`, `hit_level`, `hit_kind` (0 none, 1 triggered,
 
 ### 3.4 Command
 
+    sonora-analyze drum-kit import --name NAME [--kick FILE]... [--snare FILE]...
+        [--note TEXT] (--out kit.askit | --save [--replace])      (complete in S0)
     sonora-analyze drum-kit analyze <audio> --kind mix|drums|kick|snare
         [--region S:E] [--separate auto|model|none] --work DIR --out hits.json
     sonora-analyze drum-kit audition --hits hits.json --id N|composite-kick|composite-snare --out x.wav
-    sonora-analyze drum-kit build --hits hits.json --name NAME --out kit.askit
+    sonora-analyze drum-kit build --hits hits.json --name NAME (--out kit.askit | --save [--replace])
 
 Exit codes of ADR-0046. `analyze` keeps stems and cuts in `--work` (the
 user's cache folder); the window removes it on close, and on the next start
@@ -232,8 +268,9 @@ if it crashed.
 
 PR-1 (contract, small, first): ADR-0400, INDEX line, `common/drumkit` headers
 with the real reader/writer, `drum_anchor.h`, the parameter table, a fake
-processor (passes dry), the command as a stub (exit 1), fakes, tests
-`drumkit_contract`, `native_drumtrigger_contract`.
+processor (passes dry), the command with `import` real and the rest a stub
+(exit 1), fakes, tests `dsp_drum_anchor`, `dsp_drumkit_contract`, `_library`,
+`_hit_doc`, `_import`, `native_drumtrigger_contract`.
 Acceptance: round trip bit exact; every cap and bad file refused with a
 sentence; `tools/check-deps.sh` clean.
 
@@ -264,7 +301,7 @@ session or engine change.
    fade out where fewer than 4 hits remain.
 4. **Kit**: hits sorted by level. A spread under 6 dB gives one layer, under 12
    two, else up to 4; at least 2 hits per layer; up to 8 round robins. With
-   the composite on, round robins are composites of separate groups of hits
+   Set and enough hits, round robins are composites of separate groups of hits
    (8 or more each), else the single composite.
 5. Tail: natural until the window's end or the next onset minus 5 ms, then a
    raised-cosine fade. No synthetic tail in v1.
@@ -285,7 +322,7 @@ is short the command says so and stops. The feature does not wait for this PR:
   over the decaying envelope of the last one, so a kick's own tail never
   retriggers and a real second stroke does.
 - Leakage: shape of the first milliseconds (rise time, low / mid / high
-  balance) against the kit's own sample, scaled by `reject`. 10 ms is half a
+  balance) against the kit's own sample, scaled by `reject`. The attack seen is 4 to 6 ms, under half a
   cycle at 50 Hz, so kick against floor tom will not be told apart by this
   alone: that is what Veto is for (window +/-5 ms, 6 dB).
 - Playback: 4 voices; a new hit fades the previous in 12 ms; Aligned puts the
@@ -303,8 +340,8 @@ files, `docs/plugins/help/drumtrigger.json`.
 - `ui/drum_kit/`: model and process runner, on the pattern of
   `ui/guitar_layer` (S5a). `DrumKitWindow.qml` with small parts, in
   `AiWindows.qml` (S5a). `FaceplateDrumTrigger.qml`, hit strip item (S5b).
-- Load kit = `plugin.file.set`, then `timing` = Aligned. If they cannot be one
-  undo step with today's operations, they are two; no protocol change for it.
+- Kit menu = `drumkit::list_kits`, then `plugin.file.set`: one undo step, since
+  Aligned is already the default. `Other file...` opens the chooser.
 - Files > "Kits" list: name, date, source note, size, Delete (asks).
 Acceptance: UI tests with the fake runner: analyze, reject one, accept one,
 save, load; the no-separator and no-hits states; keyboard only.
@@ -392,12 +429,12 @@ Single PR title: `AS Drum Trigger: kick and snare replacement with kits cut from
 | Rights on a sampled record | local use only, enforced by §1 and S6. Releasing a song that contains hits cut from someone else's recording normally needs that owner's permission: the save sheet says so in one line and keeps the source in the kit; the decision is the user's |
 | Is a separated snare good enough? | not known; measured signs are poor. Gate after S3 and scenario 7 |
 | Does a published separator export fit our adapter? | unknown; S1's first task. Until then the user brings a drum stem |
-| Latency default | Live (0) in the descriptor, Aligned (10 ms) when a kit is loaded from the UI |
-| Is 10 ms of look-ahead enough to reject leakage? | assumption; S2 reports false triggers at 5, 10 and 15 ms and changes the figure if 10 loses |
+| Latency default | decided by the owner: Aligned, 15 ms, reported and compensated; Live (0) by choice |
+| Is 4 to 6 ms of attack enough to reject leakage? | unmeasured; S2 reports false triggers at 5, 10 and 15 ms and raises `kAnchorPostMs` (and so the latency) if it loses, before the plugin is installed |
 | Replace or blend by default | 100 % |
 | Kick and snare in one kit | yes, one file; the plugin picks one |
-| Stereo hits | mono in v1; the room of a stereo snare is lost |
-| Hits kept by default | the composite, plus suggestions of 75 or more |
+| Stereo hits | an imported hit keeps both channels (the owner approved it so); hits cut by the extractor are mono in v1 |
+| Hits kept by default | one per drum: the best suggested one (75 or more is suggested) |
 | Keep the hats that bled into the track when replacing? | no in v1 (100 % mutes them; blending keeps them); "duck instead of mute" is a follow-up |
 | Where kits live | `$XDG_DATA_HOME/sonora/drum-kits/`; a loaded kit is also copied into the session |
 | Automatic Align | no, a button; nothing moves by itself during a mix |

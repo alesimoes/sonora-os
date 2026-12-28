@@ -82,6 +82,9 @@ Any LV2 or VST3 host loads them; Sonora loads them out of process.
 Licences and notices: licenses/.
 R
 
+# A user's drum kits never ship (ADR-0400 section 2).
+tools/kit-leak-guard.sh --tree "$PKG"
+
 mkdir -p "$OUT"
 ARCHIVE="$OUT/$NAME.tar.gz"
 tar --owner=0 --group=0 --numeric-owner --sort=name -czf "$ARCHIVE" -C "$WORK" "$NAME"

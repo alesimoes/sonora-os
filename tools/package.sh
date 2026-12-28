@@ -74,6 +74,8 @@ export SOURCE_DATE_EPOCH
 mkdir -p "$DIST"
 (cd "$BUILD" && cpack -B "$DIST")
 rm -rf "$DIST/_CPack_Packages"
+# A user's drum kits never ship (ADR-0400 section 2).
+"$ROOT/tools/kit-leak-guard.sh" --archive "$DIST"/sonora_*.deb "$DIST"/sonora_*.tar.gz
 (cd "$DIST" && sha256sum sonora_*.deb sonora_*.tar.gz > SHA256SUMS && cat SHA256SUMS)
 # Older packages stay in the dist dir; info and the install hint name the newest one only.
 NEWEST=""
