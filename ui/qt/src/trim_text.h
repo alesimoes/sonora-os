@@ -55,7 +55,7 @@ std::string trim_at_range_text(std::size_t count, std::size_t bars);
 // "+1.2 dB", "-0.4 dB", "0.0 dB": ASCII, one decimal, never "-0.0".
 std::string trim_db_text(double db);
 // "held at the Range: 5 of 24 bands" ; with `can_raise` the way out is named.
-std::string trim_warning_text(std::size_t sustained, std::size_t bars, bool can_raise);
+std::string trim_warning_text(std::size_t sustained, std::size_t bars, bool can_raise, bool match = false);
 // "trim 0.8 dB" for the readout.
 std::string trim_rms_text(double db);
 // "A/B -1.2 dB" while the level match is working, else empty.

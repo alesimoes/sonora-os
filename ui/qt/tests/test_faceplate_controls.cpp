@@ -259,7 +259,8 @@ int main(int argc, char** argv) {
     sonora::ui::register_types();
     Tips tips;
     for (const char* unit : {"root", "console_eq", "channel", "micro_pitch", "stepped_eq", "punch", "air", "exciter",
-                             "spring", "rotary", "filter", "vocal_rider"})
+                             "spring", "rotary", "filter", "vocal_rider",
+                             "tonaltrim"})
         if (controls(tips, unit) || layout(unit)) return 1;
     // AS Drum Trigger's controls are exercised by ui_drum_trigger_face; its words here.
     if (layout("drumtrigger")) return 1;

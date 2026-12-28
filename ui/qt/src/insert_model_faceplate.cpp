@@ -10,6 +10,7 @@
 
 #include "cabinet_catalog_map.h"
 #include "insert_model.h"
+#include "insert_model_detail.h"
 #include "plugin_face_marks.h"
 #include "plugin_faceplate.h"
 
@@ -101,7 +102,40 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     return m;
 }
 
+bool face_control_live(const FaceControl& c, const QVariantMap& values) {
+    // A parameter the insert does not report (no step) hides nothing but
+    // what names one of its steps.
+    const auto step = [&](const char* key) {
+        const QVariantMap now = values.value(QString::fromLatin1(key)).toMap();
+        return now.isEmpty() ? -1 : now.value(QStringLiteral("step")).toInt();
+    };
+    if (c.enabled_key[0] != '\0' && step(c.enabled_key) >= 0 && step(c.enabled_key) != c.enabled_step) return false;
+    if (c.among_key[0] == '\0' || step(c.among_key) < 0) return true;
+    return std::find(c.among.begin(), c.among.end(), step(c.among_key)) != c.among.end();
+}
+
 }  // namespace
+
+QVariantList live_sections(const api::PluginInfo& plugin, const QVariantList& sections, const QVariantMap& values) {
+    const Faceplate* face = faceplate_for(plugin);
+    // AS Tonal Trim alone so far: its two modes read different controls.
+    if (face == nullptr || face->rack == nullptr || face->native != "tonaltrim") return sections;
+    QStringList away;
+    for (const FaceControl& c : face->rack->controls)
+        if (!face_control_live(c, values)) away.append(QString::fromLatin1(c.key));
+    for (const char* key : face->rack->retired) away.append(QString::fromLatin1(key));
+    QVariantList out;
+    for (const QVariant& s : sections) {
+        QVariantMap section = s.toMap();
+        QVariantList kept;
+        for (const QVariant& each : section.value(QStringLiteral("params")).toList())
+            if (!away.contains(each.toMap().value(QStringLiteral("key")).toString())) kept.append(each);
+        if (kept.isEmpty()) continue;
+        section.insert(QStringLiteral("params"), kept);
+        out.append(section);
+    }
+    return out;
+}
 
 void InsertModel::refreshFaceplate(const api::PluginInfo* plugin) {
     const Faceplate* face = plugin != nullptr ? faceplate_for(*plugin) : nullptr;

@@ -60,6 +60,29 @@ QVariantMap meter_of(const api::PluginMeterInfo* m, const api::PluginTelemetry* 
     return v;
 }
 
+// The step a choice reads now, 0 for one it cannot tell.
+int step_of(const api::PluginParam& p, const TrimValueOf& value_of) {
+    if (!value_of || p.labels.size() < 2) return 0;
+    const double span = static_cast<double>(p.max) - static_cast<double>(p.min);
+    const double step = span > 0.0 ? span / static_cast<double>(p.labels.size() - 1) : 1.0;
+    return static_cast<int>((static_cast<double>(value_of(p)) - static_cast<double>(p.min)) / step + 0.5);
+}
+
+// True while the choice `key` reads the label `label`.
+bool reads(const api::PluginInfo& p, const TrimValueOf& value_of, const char* key, const char* label) {
+    const api::PluginParam* c = find_param(p, key);
+    if (c == nullptr) return false;
+    const int step = step_of(*c, value_of);
+    return step >= 0 && step < static_cast<int>(c->labels.size()) && c->labels[static_cast<std::size_t>(step)] == label;
+}
+
+// The Range that holds the gain now: Match has one of its own.
+const api::PluginParam* range_in_force(const api::PluginInfo& p, const TrimValueOf& value_of) {
+    if (reads(p, value_of, "mode", "Match"))
+        if (const api::PluginParam* r = find_param(p, "match_range")) return r;
+    return find_param(p, p.layout.trim.range_param);
+}
+
 QVariantList floats(const std::vector<float>* v, std::size_t bars) {
     QVariantList out;
     if (v == nullptr) return out;
@@ -70,20 +93,15 @@ QVariantList floats(const std::vector<float>* v, std::size_t bars) {
     return out;
 }
 
-// The step a choice reads now, 0 for one it cannot tell.
-int step_of(const api::PluginParam& p, const TrimValueOf& value_of) {
-    if (!value_of || p.labels.size() < 2) return 0;
-    const double span = static_cast<double>(p.max) - static_cast<double>(p.min);
-    const double step = span > 0.0 ? span / static_cast<double>(p.labels.size() - 1) : 1.0;
-    return static_cast<int>((static_cast<double>(value_of(p)) - static_cast<double>(p.min)) / step + 0.5);
-}
-
 // What the track is, for a plug-in with a choice called "role": the one in
 // force, and the one the track's name suggests while none is.
 QVariantMap role_view(const api::PluginInfo& p, const TrimInputs& in) {
     QVariantMap v;
     const api::PluginParam* role = find_param(p, "role");
-    const bool usable = role != nullptr && role->labels.size() > 1;
+    // Only Match works on a role's band, and not while Match band is Mix.
+    const bool idle = (find_param(p, "mode") != nullptr && !reads(p, in.value_of, "mode", "Match")) ||
+                      reads(p, in.value_of, "match_band", "Mix");
+    const bool usable = !idle && role != nullptr && role->labels.size() > 1;
     v.insert(k("visible"), usable);
     if (!usable) return v;
     const int step = step_of(*role, in.value_of);
@@ -110,7 +128,7 @@ bool trim_layout_usable(const api::PluginInfo& p) {
 }
 
 double trim_range_db(const api::PluginInfo& p, const TrimValueOf& value_of) {
-    const api::PluginParam* r = find_param(p, p.layout.trim.range_param);
+    const api::PluginParam* r = range_in_force(p, value_of);
     return r != nullptr && value_of ? static_cast<double>(value_of(*r)) : 0.0;
 }
 
@@ -132,7 +150,8 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     const std::size_t bars = t.bars;
     const api::PluginCurveInfo* applied_info = find_curve(p, t.applied_curve);
     const api::PluginCurveInfo* excess_info = find_curve(p, t.excess_curve);
-    const api::PluginParam* range = find_param(p, t.range_param);
+    const api::PluginParam* range = range_in_force(p, in.value_of);
+    const bool matching = reads(p, in.value_of, "mode", "Match");
 
     out.insert(k("bars"), static_cast<int>(bars));
     out.insert(k("live"), in.frame != nullptr);
@@ -140,7 +159,10 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     out.insert(k("rangeMax"), range != nullptr ? static_cast<double>(range->max) : 0.0);
     out.insert(k("applied"), floats(curve_of(in.frame, applied_info), bars));
     out.insert(k("excess"), floats(curve_of(in.frame, excess_info), bars));
-    out.insert(k("appliedLimit"), applied_info != nullptr ? static_cast<double>(applied_info->y_max) : 0.0);
+    // Match applies up to its own range, past the declared curve's limit.
+    double limit = applied_info != nullptr ? static_cast<double>(applied_info->y_max) : 0.0;
+    if (matching && range != nullptr && in.value_of) limit = static_cast<double>(in.value_of(*range));
+    out.insert(k("appliedLimit"), limit);
     out.insert(k("excessLimit"), excess_info != nullptr ? static_cast<double>(excess_info->y_max) : 0.0);
 
     QVariantList sustained;
@@ -188,7 +210,7 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     const bool can_raise = range != nullptr && in.value_of && static_cast<double>(in.value_of(*range)) < range->max;
     QVariantMap warning;
     warning.insert(k("on"), held >= kTrimWarnBands);
-    warning.insert(k("text"), held >= kTrimWarnBands ? q(trim_warning_text(held, bars, can_raise)) : QString());
+    warning.insert(k("text"), held >= kTrimWarnBands ? q(trim_warning_text(held, bars, can_raise, matching)) : QString());
     out.insert(k("warning"), warning);
 
     out.insert(k("role"), role_view(p, in));

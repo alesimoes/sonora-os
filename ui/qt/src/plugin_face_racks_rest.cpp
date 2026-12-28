@@ -107,13 +107,33 @@ std::vector<FaceRack> rest_racks() {
           small("eq1_freq_hz", "FREQ 1", 3), small("eq2_freq_hz", "FREQ 2", 3), small("eq3_freq_hz", "FREQ 3", 3),
           small("eq4_freq_hz", "FREQ 4", 3), toggle("voice_polarity", "POLARITY", 3), toggle("aligned", "ALIGNED", 3),
           select("timbre_variant", "TIMBRE", {"1", "2", "3", "4"}, 3)}},
-        // A tonal trim: paper white, depth first, the band limits below.
+        // A tonal trim: paper white. Two modes that read different controls
+        // (processor.cpp, render() and render_match()), so each mode draws only
+        // its own, on the same places: Match's knobs stand where the adaptive
+        // ones do. MODE and LEVEL MATCH act in both. In Match only the File
+        // target means anything and the reference box under the panel picks it,
+        // so the TARGET wheel goes; the band is the role's unless MATCH BAND is
+        // Mix, so ROLE goes with it.
         {"tonaltrim", "AS Tonal Trim", "AS Tonal Trim", "TONAL TRIM", 0xffdcd9cf, 0xffc4c1b7, 0xff25272a, "grain", 3,
          "fluted", false,
-         {big("depth", "DEPTH"), big("range", "RANGE"), big("speed", "SPEED"), big("tonal", "TONAL / PEAKS"),
-          wheel("target", "TARGET", {"NEUTRAL", "WARM", "OPEN", "FILE"}),
-          small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), toggle("match", "LEVEL MATCH"),
-          select("stereo", "STEREO", {"LINKED", "M/S"})}},
+         {only_when(big("depth", "DEPTH"), "mode", 0), only_when(big("range", "RANGE"), "mode", 0),
+          only_when(big("speed", "SPEED"), "mode", 0), only_when(big("tonal", "TONAL / PEAKS"), "mode", 0),
+          only_when(wheel("target", "TARGET", {"NEUTRAL", "WARM", "OPEN", "FILE"}), "mode", 0),
+          select("mode", "MODE", {"ADAPTIVE", "MATCH"}),
+          only_when(small("low", "LOW LIMIT"), "mode", 0), only_when(small("high", "HIGH LIMIT"), "mode", 0),
+          only_when(select("stereo", "STEREO", {"LINKED", "M/S"}), "mode", 0),
+          toggle("match", "LEVEL MATCH"),
+          under(0, only_when(big("match_depth", "MATCH DEPTH"), "mode", 1)),
+          under(1, only_when(big("match_range", "MATCH RANGE"), "mode", 1)),
+          under(2, only_when(big("match_average", "MATCH AVERAGE"), "mode", 1)),
+          under(4, only_among(only_when(wheel("role", "ROLE", {"NONE", "GUITAR", "BASS", "KICK", "SNARE", "TOMS",
+                                                              "OVERHEADS", "VOCAL", "KEYS", "MIX"}),
+                                        "mode", 1),
+                              "match_band", {0})),
+          under(1, only_when(select("match_band", "MATCH BAND", {"GUITAR", "MIX"}), "mode", 1))},
+         "", "", "",
+         // How a session from before 2026-12-27 keeps its level: state, not a control.
+         {"match_level"}},
         // A pitch corrector: deep green, the key and scale on rotary switches.
         {"tuner", "AS Tuner", "AS Tuner", "PITCH CORRECTOR", 0xff2f5a45, 0xff234434, 0xffe9f2ec, "paint", 3,
          "pointer", false,

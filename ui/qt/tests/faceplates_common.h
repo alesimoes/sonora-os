@@ -104,6 +104,7 @@ int finisher_track_panel();
 int finisher_track_roles();
 int limiter_true_peak();
 int tube_sag();
+int trim_modes_panel();
 // faceplates_heads.cpp
 int head_keys();
 
