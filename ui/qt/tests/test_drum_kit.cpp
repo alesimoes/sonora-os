@@ -8,6 +8,7 @@
 #include <QQmlComponent>
 #include <QQmlEngine>
 #include <QQuickItem>
+#include <QQuickWindow>
 #include <cstdio>
 #include <filesystem>
 #include <fstream>
@@ -168,6 +169,9 @@ void the_window_loads() {
     if (!window) std::fprintf(stderr, "%s\n", qPrintable(component.errorString()));
     CHECK(window != nullptr);
     if (!window) return;
+    // Qt 6.10 calls an item with no parent not visible, whatever it was set to.
+    QQuickWindow shown_in;
+    qobject_cast<QQuickItem*>(window.get())->setParentItem(shown_in.contentItem());
     QMetaObject::invokeMethod(window.get(), "show", Q_ARG(QVariant, 0), Q_ARG(QVariant, 0));
     CHECK(window->property("visible").toBool());
     for (const char* tab : {"song", "kits", "files"}) r.c->setTab(tab);

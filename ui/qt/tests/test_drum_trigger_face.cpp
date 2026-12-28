@@ -167,9 +167,9 @@ int kit_row() {
 
     r.show_panel(0);
     CHECK(!files.sent.empty() && files.sent.back().first == api::kCommandPluginFileGet);
-    CHECK(!named(r.root, k("drumKitMenuArea"))->isEnabled());
+    CHECK(!named(r.root, k("drumKitMenuArea"))->property("enabled").toBool());
     files.answer(r, "");
-    CHECK(named(r.root, k("drumKitMenuArea"))->isEnabled());
+    CHECK(named(r.root, k("drumKitMenuArea"))->property("enabled").toBool());
     CHECK(text(r, "drumKitName") == k("No kit loaded: the track passes unchanged."));
 
     // A kit kept on this computer, picked by name.

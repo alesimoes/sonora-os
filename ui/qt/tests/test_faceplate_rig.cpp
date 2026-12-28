@@ -31,7 +31,7 @@ using namespace sonora::ui::test;
 
 namespace {
 
-// The parameters of plugins/native/amp/src/amp.cpp the head's panel needs.
+// The parameters of plugins/native/amp/src/amp.cpp AS Amp's faceplate is chosen by.
 api::PluginInfo amp_plugin() {
     using facecat::choice;
     using facecat::knob;
@@ -40,7 +40,8 @@ api::PluginInfo amp_plugin() {
                {"Capture", "Glass", "Tweed", "Crown", "Molten", "Razor", "Brass", "Crown head", "Anvil", "Chime",
                 "Bulwark", "Forge", "Ember", "Apex"},
                "")};
-    for (const char* key : {"input", "gate", "tight", "sag", "mix", "output", "channel", "gain_2", "bass_2",
+    for (const char* key : {"input", "gate", "tight", "sag", "mix", "output", "gain", "bass", "middle", "treble", "master",
+                            "presence", "depth", "bright", "normalise", "channel", "gain_2", "bass_2",
                             "middle_2", "treble_2", "presence_2", "master_2", "gain_3", "bass_3", "middle_3",
                             "treble_3", "presence_3", "master_3", "cut", "crunch", "cascade", "boost", "notch",
                             "mode", "rectifier", "tubes", "power"})

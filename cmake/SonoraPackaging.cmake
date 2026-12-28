@@ -147,8 +147,9 @@ set(CPACK_DEBIAN_PACKAGE_DEPENDS
     "libqt6core6t64 | libqt6core6, libqt6widgets6t64 | libqt6widgets6, qt6-qpa-plugins, pipewire, pipewire-jack, libjack-jackd2-0 | libjack0, libsndfile1")
 # ca-certificates: the update check is https only (ADR-0344). openssl and
 # python3 are sonora-apply-update's signature check and manifest reader;
-# pkexec is how the interface reaches it.
-set(CPACK_DEBIAN_PACKAGE_DEPENDS "${CPACK_DEBIAN_PACKAGE_DEPENDS}, openssl, python3")
+# pkexec is how the interface reaches it. fonts-inter: the letters every panel
+# is laid out with; in another font the words overlap.
+set(CPACK_DEBIAN_PACKAGE_DEPENDS "${CPACK_DEBIAN_PACKAGE_DEPENDS}, openssl, python3, fonts-inter")
 set(CPACK_DEBIAN_PACKAGE_RECOMMENDS "libnotify-bin, ca-certificates, pkexec | policykit-1")
 
 set(_sonora_scripts)

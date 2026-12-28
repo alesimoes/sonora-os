@@ -109,6 +109,7 @@ api::PluginInfo with_gates(const FaceRack& rack) {
         std::vector<std::string> steps;
         for (int i = 0; i <= std::max(c.enabled_step, 1); ++i) steps.push_back(std::to_string(i));
         info.params.push_back(facecat::choice(c.enabled_key, c.enabled_key, steps, ""));
+        info.params.back().index = static_cast<uint32_t>(info.params.size() - 1);
     }
     return info;
 }
