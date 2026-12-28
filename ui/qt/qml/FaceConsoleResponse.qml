@@ -10,6 +10,7 @@ import Sonora
 Rectangle {
     id: drawer
     required property FaceBridge face
+    required property ConsoleSkin skin
     property bool bypassed: false
     readonly property real plotX: 44
     readonly property real plotW: 362
@@ -20,11 +21,12 @@ Rectangle {
     objectName: "faceConsoleResponse"
     width: 420; height: 544
     radius: 3
-    color: "#2b3238"
-    border.color: "#14181b"
+    color: skin.drawer
+    border.color: skin.drawerEdge
 
     component Word: Text {
-        color: "#e6e9e6"
+        required property ConsoleSkin skin
+        color: skin.drawerInk
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 0.6 }
     }
 
@@ -44,8 +46,8 @@ Rectangle {
         const freqs = { hpf_freq: [0, 50, 80, 160, 300], low_freq: [0, 35, 60, 110, 220],
                         mid_freq: [0, 360, 700, 1600, 3200, 4800, 7200], high_freq: [8000, 10000, 12000, 16000] }
         const out = []
-        const list = [["HP", "hpf_freq", "#9fc4e8"], ["L", "low_freq", "#d9a27c"], ["M", "mid_freq", "#72d18c"],
-                      ["H", "high_freq", "#ff8a80"]]
+        const list = [["HP", "hpf_freq", skin.bandHp], ["L", "low_freq", skin.bandLf], ["M", "mid_freq", skin.bandHmf],
+                      ["H", "high_freq", skin.bandHf]]
         for (const each of list) {
             const hz = face.has(each[1]) ? freqs[each[1]][Math.max(0, face.now(each[1]).step)] : 0
             if (!hz) continue
@@ -61,12 +63,12 @@ Rectangle {
         return out
     }
 
-    Word { x: 14; y: 14; text: "RESPONSE"; font.letterSpacing: 1.6 }
+    Word { skin: drawer.skin; x: 14; y: 14; text: "RESPONSE"; font.letterSpacing: 1.6 }
 
     Rectangle {
         x: drawer.plotX; y: drawer.plotY; width: drawer.plotW; height: drawer.plotH
-        color: "#10161a"
-        border.color: "#05080a"
+        color: drawer.skin.screen
+        border.color: drawer.skin.screenEdge
     }
     Repeater {
         model: [12, 0, -12]
@@ -74,9 +76,9 @@ Rectangle {
             required property var modelData
             Rectangle {
                 x: drawer.plotX; y: drawer.yOfDb(modelData); width: drawer.plotW; height: 1
-                color: modelData === 0 ? "#46555d" : "#1f2a30"
+                color: modelData === 0 ? drawer.skin.zero : drawer.skin.grid
             }
-            Word {
+            Word { skin: drawer.skin;
                 x: drawer.plotX - 6 - width; y: drawer.yOfDb(modelData) - height / 2
                 text: (modelData > 0 ? "+" : "") + modelData
                 font.weight: Font.Normal
@@ -89,9 +91,9 @@ Rectangle {
             required property var modelData
             Rectangle {
                 x: drawer.xOfHz(modelData[0]); y: drawer.plotY; width: 1; height: drawer.plotH
-                color: "#1f2a30"
+                color: drawer.skin.grid
             }
-            Word {
+            Word { skin: drawer.skin;
                 x: drawer.xOfHz(modelData[0]) - width / 2; y: drawer.plotY + drawer.plotH + 4
                 text: modelData[1]
                 font.weight: Font.Normal
@@ -103,6 +105,8 @@ Rectangle {
         objectName: "faceConsoleCurve"
         x: drawer.plotX; y: drawer.plotY; width: drawer.plotW; height: drawer.plotH
         opacity: drawer.bypassed ? 0.35 : 1
+        readonly property color stroke: drawer.skin.curve
+        onStrokeChanged: requestPaint()
         Connections {
             target: drawer
             function onCurveChanged() { trace.requestPaint() }
@@ -113,7 +117,7 @@ Rectangle {
             ctx.reset()
             const c = drawer.curve
             const flat = drawer.bypassed || c.length < 2
-            ctx.strokeStyle = "#f2c25a"
+            ctx.strokeStyle = stroke
             ctx.lineWidth = 2
             ctx.beginPath()
             const n = flat ? 2 : c.length
@@ -133,10 +137,10 @@ Rectangle {
             objectName: "faceConsoleMarker_" + modelData.tag
             x: modelData.x - 9; y: modelData.y - 9
             width: 18; height: 18; radius: 9
-            color: "#2b3238"
+            color: drawer.skin.drawer
             border.color: modelData.colour
             border.width: 2
-            Word { anchors.centerIn: parent; text: parent.modelData.tag; font.letterSpacing: 0 }
+            Word { skin: drawer.skin; anchors.centerIn: parent; text: parent.modelData.tag; font.letterSpacing: 0 }
         }
     }
 
@@ -154,19 +158,19 @@ Rectangle {
             required property var modelData
             x: 14 + index * 99; y: 312
             width: 95; height: 72; radius: 3
-            color: "#171b1e"
-            Word { anchors.horizontalCenter: parent.horizontalCenter; y: 6; text: box.modelData.name; font.pixelSize: 8 }
-            Word {
+            color: drawer.skin.well
+            Word { skin: drawer.skin; anchors.horizontalCenter: parent.horizontalCenter; y: 6; text: box.modelData.name; font.pixelSize: 8 }
+            Word { skin: drawer.skin;
                 anchors.horizontalCenter: parent.horizontalCenter; y: 20
                 text: drawer.optionText(box.modelData.freq)
                 font.pixelSize: 12
             }
-            Word {
+            Word { skin: drawer.skin;
                 anchors.horizontalCenter: parent.horizontalCenter; y: 39
                 text: box.modelData.gain === "" ? "18 dB/oct" : drawer.optionText(box.modelData.gain)
                 color: "#f2b33d"
             }
-            Word {
+            Word { skin: drawer.skin;
                 anchors.horizontalCenter: parent.horizontalCenter; y: 55
                 text: "Q " + drawer.optionText(box.modelData.q)
                 font.weight: Font.Normal
@@ -174,7 +178,7 @@ Rectangle {
         }
     }
 
-    Word { x: 14; y: 398; text: "TRANSFORMER"; font.letterSpacing: 1.6 }
+    Word { skin: drawer.skin; x: 14; y: 398; text: "TRANSFORMER"; font.letterSpacing: 1.6 }
     Repeater {
         model: [{ label: "IN", kind: "input", y: 424 }, { label: "OUT", kind: "output", y: 448 }]
         Item {
@@ -182,18 +186,18 @@ Rectangle {
             required property var modelData
             readonly property var reading: drawer.face.meter(modelData.kind)
             y: modelData.y
-            Word { x: 14; y: 0; text: row.modelData.label }
+            Word { skin: drawer.skin; x: 14; y: 0; text: row.modelData.label }
             FaceLadder {
                 objectName: "faceConsoleLadder_" + row.modelData.kind
                 x: 46; y: 0
                 vertical: false
                 segments: 34
                 floorDb: -60; ceilDb: 0
-                ink: "#e6e9e6"
+                ink: drawer.skin.drawerInk
                 value: row.reading.value
                 valid: row.reading.valid === true && !drawer.bypassed
             }
         }
     }
-    Word { x: 14; y: 512; text: "Alt-click resets, Ctrl fine, double-click types"; font.weight: Font.Normal }
+    Word { skin: drawer.skin; x: 14; y: 512; text: "Alt-click resets, Ctrl fine, double-click types"; font.weight: Font.Normal }
 }

@@ -83,6 +83,12 @@ ParamTextResult parse_param_text(const api::PluginInfo& plugin, const api::Plugi
     const std::string t = trimmed(text);
     if (t.empty()) return refuse(p.name, "type a value");
     if (param_step(p, p.min) >= 0) return parse_stepped(plugin, p, t);
+    // A filter whose travel ends in "off" takes the word back.
+    if (lower(t) == "off") {
+        for (const float end : {p.min, p.max}) {
+            if (param_text(plugin, p, end) == "off") return accept(end);
+        }
+    }
 
     double number = 0.0;
     std::string unit;
