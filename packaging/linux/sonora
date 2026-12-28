@@ -172,6 +172,8 @@ set +e
 "${jack_wrap[@]}" "$UI" --engine-socket "$sock" "${ui_args[@]}"
 ui_rc=$?
 set -e
+# Closed by a signal (logout, shutdown, kill) is a stop someone asked for.
+if (( ui_rc == 129 || ui_rc == 130 || ui_rc == 143 )); then ui_rc=0; fi
 if (( ui_rc != 0 )); then
   echo "sonora: the interface ended with an error (exit $ui_rc)" >&2
   rtcheck_notify "The interface ended with an error (exit $ui_rc). Log of the engine: $logs/engine.err"
