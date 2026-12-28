@@ -2,8 +2,9 @@
 //
 // PowerStage and the power valves (ADR-0417 section 3): the valves against the
 // data sheet points power_tubes.cpp names, and the stage's rest, polarity,
-// slopes, speaker load, sag, bounds and determinism.
+// slopes, speaker load and its eddy branch, sag, bounds and determinism.
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <limits>
 
@@ -47,6 +48,14 @@ PowerStageSpec cathode_bias() {
     s.cathode_f = assumed(250e-6);
     s.transformer.plate_to_plate_ohms = assumed(4000.0);
     s.rail = {assumed(320.0), assumed(315.0), assumed(200.0), assumed(32e-6)};
+    return s;
+}
+
+PowerStageSpec eddy_load() {
+    PowerStageSpec s = fixed_bias();
+    s.load.l_coil = assumed(0.2e-3);
+    s.load.l_eddy = assumed(1.0e-3);
+    s.load.r_eddy = assumed(15.0);
     return s;
 }
 
@@ -109,9 +118,9 @@ int rest_and_silence(const PowerStageSpec& s, double rate) {
 }
 
 // In phase with plate_b, opposite to plate_a; the slopes are the solve's.
-int polarity_and_slopes() {
+int polarity_and_slopes(const PowerStageSpec& s) {
     PowerStage st;
-    CHECK(make(st, fixed_bias(), 192000.0));
+    CHECK(make(st, s, 192000.0));
     for (std::uint32_t i = 0; i < 20; ++i) step(st, 1.0);
     const double a = kRest - 2.0, b = kRest + 2.0, d = 0.05;
     CHECK(st.solve(a, b) > 0.0);
@@ -136,6 +145,55 @@ int follows_the_load() {
     const double top = sine_peak(st, 96000.0, 5000.0, 1.0, 0.05);
     CHECK(at_resonance > 1.5 * mid);
     CHECK(top > 1.2 * mid);
+    return 0;
+}
+
+// Z(s) of cab_load.h, written here because common/dsp cannot link the cabinet.
+std::complex<double> impedance(const SpeakerLoad& l, double hz) {
+    const std::complex<double> s(0.0, kTwoPi * hz);
+    const double w = kTwoPi * l.resonance_hz.v;
+    const double q = l.q_mechanical.v;
+    std::complex<double> z = l.r_coil.v + s * l.l_coil.v;
+    z += l.r_coil.v * q / l.q_electrical.v * (s * w / q) / (s * s + s * w / q + w * w);
+    if (l.l_eddy.v > 0.0) z += s * l.l_eddy.v * l.r_eddy.v / (s * l.l_eddy.v + l.r_eddy.v);
+    return z;
+}
+
+// The load's voltage phasor for a small sine, over 0.2 s after 0.4 s of settling.
+bool phasor(const PowerStageSpec& s, double hz, std::complex<double>& out) {
+    constexpr double kRate = 192000.0;  // the trapezoid's warping stays under 0.1 dB
+    constexpr std::uint32_t kSettle = 76800, kWindow = 38400;
+    PowerStage st;
+    if (!make(st, s, kRate)) return false;
+    out = 0.0;
+    for (std::uint32_t i = 0; i < kSettle + kWindow; ++i) {
+        const double phase = kTwoPi * hz * i / kRate;
+        const double y = step(st, std::sin(phase));
+        if (i >= kSettle) out += y * std::polar(1.0, -phase);
+    }
+    return true;
+}
+
+// The stage is a source behind an impedance, so 1 / V = a + b / Z. Two loads
+// without the branch give a and b; the load with it must then draw V / |Z|.
+int eddy_branch_follows_impedance() {
+    PowerStageSpec s = eddy_load();
+    s.transformer.primary_h = assumed(100.0);  // the core's own non-linearity out of the way
+    PowerStageSpec low = s;
+    low.load.l_coil = low.load.l_eddy = low.load.r_eddy = assumed(0.0);
+    PowerStageSpec high = low;
+    low.load.r_coil = assumed(8.0);
+    high.load.r_coil = assumed(32.0);
+    for (const double hz : {20.0, 50.0, 100.0, 200.0, 500.0, 1000.0, 2000.0, 5000.0, 10000.0}) {
+        std::complex<double> v1, v2, v;
+        CHECK(phasor(low, hz, v1) && phasor(high, hz, v2) && phasor(s, hz, v));
+        const auto y1 = 1.0 / impedance(low.load, hz), y2 = 1.0 / impedance(high.load, hz);
+        const auto b = (1.0 / v1 - 1.0 / v2) / (y1 - y2);
+        const auto a = 1.0 / v1 - b * y1;
+        const auto z = impedance(s.load, hz);
+        const double got = std::abs(v / z), want = std::abs(1.0 / ((a + b / z) * z));
+        CHECK_LE(std::fabs(20.0 * std::log10(got / want)), 0.2, "load current, dB");
+    }
     return 0;
 }
 
@@ -168,10 +226,10 @@ int stays_bounded(const PowerStageSpec& s, double rate) {
     return 0;
 }
 
-int same_bits_after_copy_and_reset() {
+int same_bits_after_copy_and_reset(const PowerStageSpec& s) {
     PowerStage a, b;
-    CHECK(make(a, cathode_bias(), 96000.0));
-    CHECK(make(b, cathode_bias(), 96000.0));
+    CHECK(make(a, s, 96000.0));
+    CHECK(make(b, s, 96000.0));
     double first[64];
     for (std::uint32_t i = 0; i < 64; ++i) first[i] = step(a, 30.0 * std::sin(0.1 * i));
     b.copy_state(a);
@@ -189,6 +247,9 @@ int refuses() {
     CHECK(!st.prepare(s, 96000.0, kRest, kRest, &why));
     CHECK(why != nullptr);
     CHECK(st.solve(kRest, kRest) == 0.0);
+    PowerStageSpec half = eddy_load();
+    half.load.r_eddy = assumed(0.0);
+    CHECK(!st.prepare(half, 96000.0, kRest, kRest, &why));
     return 0;
 }
 
@@ -203,10 +264,13 @@ int main() {
         bad += stays_bounded(cathode_bias(), rate);
         if (dsp_quick()) break;
     }
-    bad += polarity_and_slopes();
+    bad += polarity_and_slopes(fixed_bias());
+    bad += polarity_and_slopes(eddy_load());
+    bad += eddy_branch_follows_impedance();
     bad += follows_the_load();
     bad += sags();
-    bad += same_bits_after_copy_and_reset();
+    bad += same_bits_after_copy_and_reset(cathode_bias());
+    bad += same_bits_after_copy_and_reset(eddy_load());
     bad += refuses();
     return bad == 0 ? 0 : 1;
 }

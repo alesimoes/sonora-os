@@ -32,7 +32,11 @@
 //
 // Speaker: the lumped electrical equivalent of R. H. Small, "Direct-radiator
 // loudspeaker system analysis", JAES 20(5), 1972: voice coil R and L in
-// series with a parallel RLC standing for cone, suspension and box.
+// series with a parallel RLC standing for cone, suspension and box. A second
+// inductance with a resistance across it, also in series, stands for the eddy
+// currents in the pole piece (cab_load.h has the formula). Its companion is
+// v = R' (i - h), h the inductor's trapezoidal history and R' the resistance in
+// parallel with 2 L / T, so it adds to z_load and e_history and to nothing else.
 //
 // The one unknown per sample is the magnetising current i. Flux (trapezoid),
 // load voltage, primary current and both plate voltages follow from it, and
@@ -88,6 +92,9 @@ const char* check(const PowerStageSpec& s, double rate) noexcept {
     if (!positive(l.nominal_ohms.v) || !positive(l.r_coil.v) || !not_negative(l.l_coil.v) ||
         !positive(l.resonance_hz.v) || !positive(l.q_mechanical.v) || !positive(l.q_electrical.v))
         return "power stage: speaker load";
+    // Either part alone would be a short across the other: a mistake, not a load.
+    if (!(positive(l.l_eddy.v) && positive(l.r_eddy.v)) && !(l.l_eddy.v == 0.0 && l.r_eddy.v == 0.0))
+        return "power stage: speaker eddy branch";
     if (!positive(r.idle_v.v) || !positive(r.screen_idle_v.v) || !not_negative(r.source_ohms.v) ||
         !positive(r.reservoir_f.v))
         return "power stage: supply";
@@ -191,7 +198,7 @@ CoreAt core_at(const CoreParams& p, double l_core, double i_last, double m_last,
 struct State {
     // Companion history sources: coupling caps, leakage, voice coil, tank.
     double h_coupling[2] = {};
-    double h_leak = 0.0, h_coil = 0.0, h_cap = 0.0, h_ind = 0.0;
+    double h_leak = 0.0, h_coil = 0.0, h_eddy = 0.0, h_cap = 0.0, h_ind = 0.0;
     double i_mag = 0.0, m = 0.0, m_irr = 0.0, psi = 0.0, e = 0.0;
     double vk = 0.0, v_res = 0.0, i_plates = 0.0;
 };
@@ -221,6 +228,7 @@ struct PowerStage::Impl {
     double r_winding = 0.0;
     // Leakage and speaker, referred to the primary.
     double z_leak = 0.0, z_coil = 0.0, g_cap_tank = 0.0, g_ind_tank = 0.0, r_tank = 0.0, z_load = 1.0;
+    double g_eddy = 0.0, r_eddy = 0.0;  // T / (2 L) and the companion's R'; 0: none
     double idle_v = 0.0, r_source = 0.0, res_step = 0.0;
     double r_sag = 0.0, v_open = 0.0, idle_current = 0.0;
     double rest_plate[2] = {};
@@ -354,7 +362,11 @@ bool PowerStage::prepare(const PowerStageSpec& s, double sample_rate, double res
     p.g_cap_tank = p.two_over_t * c_mes;
     p.g_ind_tank = 1.0 / (p.two_over_t * l_ces);
     p.r_tank = 1.0 / (1.0 / r_es + p.g_cap_tank + p.g_ind_tank);
-    p.z_load = p.z_leak + l.r_coil.v * n2 + p.z_coil + p.r_tank;
+    if (l.l_eddy.v > 0.0) {
+        p.g_eddy = 1.0 / (p.two_over_t * l.l_eddy.v * n2);
+        p.r_eddy = 1.0 / (1.0 / (l.r_eddy.v * n2) + p.g_eddy);
+    }
+    p.z_load = p.z_leak + l.r_coil.v * n2 + p.z_coil + p.r_tank + p.r_eddy;
 
     p.idle_v = s.rail.idle_v.v;
     p.screen_share = s.rail.screen_idle_v.v / s.rail.idle_v.v;
@@ -394,7 +406,7 @@ double PowerStage::solve(double plate_a, double plate_b) noexcept SONORA_RT {
 
     // e = (2 / T)(psi(i) - psi_last) - e_last = z_load i_load + e_history.
     const double e_tank = p.r_tank * (s.h_cap - s.h_ind);
-    const double e_history = e_tank - s.h_coil - s.h_leak;
+    const double e_history = e_tank - s.h_coil - s.h_leak - p.r_eddy * s.h_eddy;
     const double v_cm = 0.25 * p.r_winding * s.i_plates;
     const double min_slope = 1.0 + p.two_over_t * p.l_core / p.z_load;
     double i = s.i_mag, lo = 0.0, hi = 0.0;
@@ -479,6 +491,7 @@ void PowerStage::commit() noexcept SONORA_RT {
     // Inductors in the load's branch: h' = 2 z i - h.
     s.h_coil = 2.0 * p.z_coil * tr.i_load - s.h_coil;
     s.h_leak = 2.0 * p.z_leak * tr.i_load - s.h_leak;
+    s.h_eddy += 2.0 * p.g_eddy * p.r_eddy * (tr.i_load - s.h_eddy);
     s.h_ind += 2.0 * p.g_ind_tank * tr.v_tank;
     s.h_cap = 2.0 * p.g_cap_tank * tr.v_tank - s.h_cap;
     s.i_mag = tr.i_mag;
