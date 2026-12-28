@@ -39,12 +39,13 @@ std::string_view default_capture_bytes() noexcept {
 add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp src/model.cpp src/timing_clock.cpp
             src/voice_spec.cpp src/valve_curves.cpp src/voice_input.cpp src/voice_engine.cpp src/voice_render.cpp
             # The heads (ADR-0417): one engine, one file a head.
-            src/heads/head_engine.cpp
+            src/heads/head_engine.cpp src/heads/head_rig.cpp
             src/heads/razor.cpp src/heads/brass.cpp src/heads/crown_head.cpp src/heads/anvil.cpp src/heads/chime.cpp
             src/heads/bulwark.cpp src/heads/forge.cpp src/heads/ember.cpp src/heads/apex.cpp
             ${_amp_generated})
 target_include_directories(sonora_native_amp PUBLIC include)
-target_link_libraries(sonora_native_amp PUBLIC sonora_native_sdk sonora_dsp PRIVATE sonora_native_ampcab_nam sonora_platform_thread_clock)
+target_link_libraries(sonora_native_amp PUBLIC sonora_native_sdk sonora_dsp PRIVATE sonora_native_cab_model
+                      sonora_native_ampcab_nam sonora_platform_thread_clock)
 
 add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp tests/suite_builtin.cpp tests/suite_voices.cpp
             tests/suite_heads.cpp

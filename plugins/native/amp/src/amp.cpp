@@ -7,6 +7,7 @@
 #include <cmath>
 
 #include "amp_impl.h"
+#include "sonora/cabinets/rig.h"
 #include "sonora/dsp/math.h"
 
 namespace sonora::native {
@@ -26,6 +27,16 @@ const char* const kRectifiers[] = {"silicon", "tube"};
 const char* const kTubeTypes[] = {"beam tetrode", "pentode"};
 const char* const kPowers[] = {"full", "half"};
 const char* const kQualities[] = {"eco (2x)", "standard (4x)"};
+// The catalogue's names (common/cabinets), after "matched": the head's own.
+const char* const kCabShapes[] = {"matched", "4x12 slant", "4x12 straight", "4x12 oversize", "2x12 combo", "2x12 closed"};
+const char* const kCabSpeakers[] = {"matched", "broad 75", "warm 25", "forward 60", "tight 20", "bell 15", "solid 100"};
+const char* const kCabMics[] = {"matched", "dynamic", "ribbon", "large dynamic", "condenser"};
+const char* const kCabPositions[] = {"cap", "cap edge", "cone", "mid cone", "surround"};
+static_assert(sizeof kCabShapes / sizeof kCabShapes[0] == cabinets::kShapeCount + 1 &&
+                  sizeof kCabSpeakers / sizeof kCabSpeakers[0] == cabinets::kSpeakerCount + 1 &&
+                  sizeof kCabMics / sizeof kCabMics[0] == cabinets::kMicCount + 1 &&
+                  sizeof kCabPositions / sizeof kCabPositions[0] == cabinets::kSpotCount,
+              "the cabinet's choices and the catalogue part ways");
 
 // A panel position, 0 to 10, as printed round the knob.
 #define AMP_DIVISION(id, name) \
@@ -81,6 +92,15 @@ const ParamInfo kParams[kParamCount] = {
     {"tubes", "Power tubes", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kTubeTypes, 2},
     {"power", "Power", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kPowers, 2},
     {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 2},
+    // A head's cabinet, on by default: a head is never heard bare unless asked.
+    // Every one restarts the amp: shape and speaker are parts of the power
+    // stage's circuit, the rest of a response computed in prepare().
+    {"cab", "Cabinet", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    {"cab_shape", "Cabinet shape", Unit::Choice, Taper::Stepped, 0.0f, 5.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabShapes, 6},
+    {"cab_speaker", "Speaker", Unit::Choice, Taper::Stepped, 0.0f, 6.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabSpeakers, 7},
+    {"cab_mic", "Microphone", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabMics, 5},
+    {"cab_position", "Mic position", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 1.0f, 0.0f, false, true, false, "%.0f", kCabPositions, 5},
+    {"cab_distance", "Mic distance", Unit::None, Taper::Linear, 0.0f, 30.0f, 2.5f, 0.0f, false, true, false, "%.1f cm", nullptr, 0},
 };
 #undef AMP_DIVISION
 

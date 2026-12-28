@@ -64,6 +64,12 @@
 // only they have start at "channel". Their switches change parts of the
 // circuit, so they reconfigure as "voice" does, but a head's latency depends
 // on "quality" and the rate alone: a channel change never moves PDC.
+//
+// A head is a rig: it plays through a cabinet of its own (the parameters from
+// "cab" on; src/heads/head_rig.h), by default the one it is usually met with.
+// Speaker and box also load its power stage. "cab" off takes the microphone's
+// side out, for AS Cab or a response after the amp; the load stays. The other
+// voices and the capture have no cabinet and ignore all six.
 #pragma once
 
 #include <cstdint>
@@ -124,6 +130,14 @@ enum : std::uint32_t {
     kTubes,
     kPower,
     kQuality,
+    // The heads' cabinet. 0 of shape, speaker and mic is Matched
+    // (cabinets::rig()); position and distance are AS Cab's.
+    kCab,
+    kCabShape,
+    kCabSpeaker,
+    kCabMic,
+    kCabPosition,
+    kCabDistance,
     kParamCount,
 };
 // The choices of kVoice, in order. From Razor on they are heads: amplifiers

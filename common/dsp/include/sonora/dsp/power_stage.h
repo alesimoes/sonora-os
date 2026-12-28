@@ -35,6 +35,10 @@ struct SpeakerLoad {
     Value nominal_ohms, r_coil, l_coil;  // ohms, ohms, henries
     Value resonance_hz;                  // in its box
     Value q_mechanical, q_electrical;    // at that resonance
+    // In series with the coil: a second inductance with a resistance across it.
+    // Eddy currents in the pole piece make a coil's impedance climb slower than
+    // an inductor's. Both 0: none.
+    Value l_eddy, r_eddy;
 };
 
 struct OutputTransformerSpec {

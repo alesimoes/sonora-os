@@ -1,7 +1,7 @@
 # ADR-0417: classic amplifier heads solved as circuits, and cabinets made of parts
 
 Status: Proposed, 2026-12-27 (Accepted when its PR merges). Travels with the code.
-Contract written; nothing compiled, measured or heard.
+Contract, engine, cabinet model and part of the panels written; nothing compiled, measured or heard.
 
 ## Summary
 AS Amp gains nine heads, each with its own panel and controls: Razor, Brass, Crown head, Anvil,
@@ -9,7 +9,9 @@ Chime, Bulwark, Forge, Ember, Apex. Each is a parts list solved sample by sample
 followers, tone stack, inverter, power valves on a sagging supply, output transformer, feedback,
 loudspeaker impedance), and the same list is exported to ngspice as its reference. AS Cab gains
 cabinets whose shape, speaker, microphone, place and distance are separate choices, with the
-response drawn. Every value is marked sourced, doubtful or assumed. Old sessions do not change.
+response drawn. A head is a whole rig: AS Amp plays it through a cabinet of its own, and that
+speaker and box also load its power stage (section 9). Every value is marked sourced, doubtful or
+assumed. Old sessions do not change.
 It supersedes ADR-0392 decision 5 for the heads only.
 
 ## Context
@@ -38,7 +40,7 @@ measure that loss.
 `dsp::PowerStage`: push-pull pentodes with grid current, screen resistors, fixed or cathode bias,
 Jiles-Atherton transformer, reservoir and rectifier resistance, loudspeaker impedance. Presence,
 resonance and focus are parts in the inverter's cell. The loop is solved within the sample, at most
-four passes, misses counted.
+four passes, misses counted. The loudspeaker is not the head's: it is the rig's (section 9).
 
 ### 4. What each head has
 Parameters are shared: the plain ids are channel 1, `_2` and `_3` the others; `depth` is the
@@ -93,12 +95,59 @@ A rack's table may name a variant drawn in a file of its own while a choice stan
 ### 8. CPU
 `quality`: standard 4x (default) or eco 2x. Two bit-identical inputs are computed once. Latency
 depends on quality and rate only. A head over class E in standard ships with eco as what meets it
-(ADR-0011 section 3.5), and the default becomes eco for every head if any needs it.
+(ADR-0011 section 3.5), and the default becomes eco for every head if any needs it. The figure held
+to the class is the rig's, cabinet included, as class E is defined.
+
+### 9. A head is a rig
+Amended 2026-12-27: the owner asked for amplifier, cabinet, speaker and microphone as one simulation.
+
+**In AS Amp.** For voices 5 to 13 AS Amp plays the head and then its cabinet. Six parameters are
+appended after `quality`, inside state 3, which has not shipped:
+
+| Id | Choices, default first |
+|---|---|
+| `cab` | on, off |
+| `cab_shape` | matched, then the catalogue's five shapes |
+| `cab_speaker` | matched, then the six speakers |
+| `cab_mic` | matched, then the four microphones |
+| `cab_position` | cap edge; the catalogue's five places, in its order |
+| `cab_distance` | 2.5 cm; 0 to 30 |
+
+Matched is resolved in one place, `cabinets::rig()`: the head's partner; a shape chosen by hand brings
+its own usual speaker. So picking another head changes the cabinet with it, and no panel writes
+parameters on the user's behalf. The older four voices and the capture have no cabinet and ignore
+all six. The older six cabinets are not offered: they are voicings with no speaker to load anything.
+
+**The load.** `cab::speaker_load()` makes the power stage's impedance from the same Thiele-Small
+figures and box the response is made from, plus the coil: resistance, the peak at resonance, and a
+rise fitted with two inductances, one with a resistance across it. The box moves the peak by the
+same `box_stiffening()` as the response. The amplifier's tap is taken as set for the cabinet.
+A speaker without an impedance refuses the head, with the reason; it is never a resistor in silence.
+
+**Nothing is counted twice.** The response is pressure for a voltage at the terminals. The load
+decides that voltage. For a linear speaker the product is exact whatever the amplifier's output
+resistance, so neither may contain the other. Cone and coil nonlinearity are not modelled.
+
+**`cab` off** removes the response only, for AS Cab or a loaded response after the amp. Shape and
+speaker still load the power stage, as a real head stays connected to something.
+
+**Level.** The engine calibrates with the load on and the response averages 0 dB, so a change of
+speaker is one of tone, not of loudness. Real loudness differences between speakers are lost.
+
+**Latency.** Unchanged: the oversampler's round trip, set by quality and rate. The response is minimum
+phase and the convolver adds 0, so no cabinet choice, nor `cab`, moves delay compensation.
+
+**One library.** `sonora_native_cab_model` holds the parts, the response, the load and `CabStage`; AS
+Cab and AS Amp link it. `loaded_head()` is the only door to a head's circuit, for playing, measuring
+and the ngspice reference, so none of them can use another loudspeaker.
 
 ## Rationale
 - One table for player and reference costs a general solver now. Hand-written stages would cost a
   second transcription per head, and an error in it would pass its own test.
 - Nine heads as nine files let nine people work without conflicts; the engine is written once.
+- One insert for the rig costs six more parameters and a convolver in AS Amp. Two inserts would need a
+  channel between plug-ins to carry the impedance back, which the formats we ship do not define, and
+  the amplifier's sound would depend on the order of inserts.
 - Marking origin in the type keeps the help honest later, when nobody remembers what was guessed.
 
 ## Consequences
@@ -106,8 +155,16 @@ depends on quality and rate only. A head over class E in standard ships with eco
   class. Our estimate, not a measurement, is about 300 us a block in stereo at 4x, over the 250 us of
   class E (p99.9, q128), and about half of that in eco. So expect eco to be the default. If eco misses too, this decision returns to the architect: the fallbacks are a
   tabulated solution of each cell's ports, then a mono preamp, never silently fewer parts.
-- AS Amp's table grows to 40 parameters, most of them hidden for any one head.
-- Changing a switch or a cabinet part restarts the plug-in for a moment.
+- The rig's cabinet adds, by estimate, 40 to 60 us a block in stereo: AS Cab measured 133 us p99.9
+  with a 0.3 s response, and this one is 60 ms. So about 350 us at 4x and 200 us in eco against 250.
+  Eco has little to spare; `cab` off costs no convolution.
+- AS Amp's table grows to 46 parameters, most of them hidden for any one head.
+- Changing a switch or a cabinet part restarts the plug-in for a moment. A new cabinet response takes
+  about 0.1 s to compute (estimate), off the audio thread; the same one is kept across restarts.
+- A user who adds AS Cab after a head with `cab` on hears two cabinets. The panel and the help say so;
+  nothing detects it.
+- The ngspice reference of a power stage is made with the partner's load, so a corrected speaker
+  figure means regenerating the references of the heads it partners.
 
 ## Alternatives rejected
 - **Curves, filters and shelves, as ADR-0392.** Cheap; no blocking, sag into bias, or loop that
@@ -121,6 +178,17 @@ depends on quality and rate only. A head over class E in standard ships with eco
   presence works.
 - **One undivided matrix for the whole amplifier.** Exact; its Newton solve grows with the cube of
   about twelve valve ports.
+- **AS Amp and AS Cab apart, a fixed load in each head** (this ADR before its amendment). No new code;
+  the speaker chosen could not change the amplifier, and a head alone was heard bare.
+- **AS Cab sending its speaker to AS Amp.** Keeps one cabinet insert; needs a side channel between two
+  plug-ins that a host may run in two processes, reorder or bypass.
+- **A third plug-in, the rig.** A second copy of the voices' table and of nine panels.
+- **The peak and the rise as an equaliser after a resistive power stage.** Cheap; the peak would not
+  move with feedback, presence, sag or clipping, which is what the load is for.
+- **Matched as values the panel writes when a head is picked.** Automation, presets and other hosts'
+  panels would skip it, and it would overwrite a cabinet chosen by hand.
+- **Moving the microphone without a restart.** Needs AS Cab's two-kernel hand-over in the amp; AS Cab's
+  own computed cabinets restart too. Can be added without a change of state.
 - **Cabinets as fixed presets.** Fewer choices; the owner asked for each to be explicit.
 - **Shipping impulse responses.** Licence, and a file cannot follow a dragged microphone.
 
@@ -133,3 +201,7 @@ depends on quality and rate only. A head over class E in standard ships with eco
 | 4x is enough at full gain | aliasing at 5 kHz, gain 10, 4x against 16x offline |
 | Transformer inductances and supply volts | none published; the researcher keeps looking, until then assumed |
 | Reading error of the speaker and microphone curves | a second reader on two curves |
+| The speakers' coil figures: we have not yet found them all published | L1: fit to the makers' impedance curves, worst error per speaker stated |
+| An open back leaves the resonance as in free air | none planned; an impedance sweep of a real combo |
+| The feedback loop still agrees in 4 passes with the coil's rise as load | loop misses, every head with every speaker, gain 10 |
+| The convolver's 40 to 60 us, and 0.1 s for a response | `sonora-dsp-measure` with `cab` on and off; time of `prepare()` |

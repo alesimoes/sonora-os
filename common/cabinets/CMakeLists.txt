@@ -8,3 +8,7 @@ target_compile_features(sonora_cabinets INTERFACE cxx_std_17)
 add_executable(cabinets_catalog_test tests/test_catalog.cpp)
 target_link_libraries(cabinets_catalog_test PRIVATE sonora_cabinets)
 add_test(NAME native_cabinets_catalog COMMAND cabinets_catalog_test)
+
+add_executable(cabinets_rig_test tests/test_rig.cpp)
+target_link_libraries(cabinets_rig_test PRIVATE sonora_cabinets)
+add_test(NAME native_cabinets_rig COMMAND cabinets_rig_test)
