@@ -1,0 +1,90 @@
+<!doctype html>
+<!-- SPDX-License-Identifier: GPL-3.0-or-later. Original drawing; system fonts only. -->
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>AS Amp and AS Cab - classic heads mockup</title>
+<style>
+  html, body { margin: 0; background: #2a2c31; color: #d7d9de;
+    font-family: "Liberation Sans", "DejaVu Sans", Arial, sans-serif; }
+  /* The application at 1280 x 720; the plugin panel is 900 px wide. */
+  #app { width: 1280px; height: 720px; display: grid; grid-template-columns: 356px 900px;
+    column-gap: 12px; padding: 0 6px; box-sizing: border-box; }
+  aside { padding: 10px 8px; font-size: 12px; line-height: 1.4; }
+  main { padding-top: 8px; }
+  button { font: inherit; min-height: 28px; margin: 0 4px 6px 0; padding: 2px 10px; background: #202226;
+    color: #eef0f4; border: 1px solid #4a4d55; border-radius: 4px; cursor: pointer; }
+  button[aria-pressed="true"] { background: #2f6fa8; }
+  h3 { margin: 0 0 8px; }
+  svg { display: block; user-select: none; touch-action: none; }
+  .ctl { cursor: pointer; outline: none; }
+  .ctl:focus-visible { filter: drop-shadow(0 0 3px #5aa9e6); }
+  #check { white-space: pre-wrap; color: #e8a13a; }
+</style>
+</head>
+<body>
+<div id="app">
+  <aside>
+    <h3>Classic heads mockup</h3>
+    <div id="views"></div>
+    <div id="heads"></div>
+    <div id="themes"></div>
+    <div id="cabs"></div>
+    <p>Drag a knob up or down, or focus it and use the arrows. In the cabinet, drag the microphone
+       over the first speaker; it snaps to five positions.</p>
+    <p>Spike, Anchor, Ember, Vector, 4x12 Thick and 1x12 Block are placeholder names.
+       The curve is illustrative, not a measurement.</p>
+    <div id="check"></div>
+  </aside>
+  <main>
+    <svg id="head" width="900" xmlns="http://www.w3.org/2000/svg"></svg>
+    <svg id="cab" width="900" height="560" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg"></svg>
+  </main>
+</div>
+<script src="tokens.js"></script>
+<script src="svg.js"></script>
+<script src="panels.js"></script>
+<script src="panels_more.js"></script>
+<script src="heads.js"></script>
+<script src="response.js"></script>
+<script src="cabs.js"></script>
+<script src="cab.js"></script>
+<script src="check.js"></script>
+<script>
+  // ?view=head|cab&head=razor&theme=classic|modern&cab=slant&mic=0&pos=1&grille=1&check
+  const q = new URLSearchParams(location.search);
+  const state = { view: q.get("view") || "head", head: q.get("head") || "razor", theme: q.get("theme") || "classic" };
+  cabState.cab = q.get("cab") || HEAD_CAB[state.head];
+  cabState.mic = Number(q.get("mic") || 0);
+  cabState.position = Number(q.get("pos") || 1);
+  cabState.grille = q.has("grille");
+
+  function row(id, items, current, set) {
+    const host = document.getElementById(id);
+    host.textContent = "";
+    for (const [key, text] of items) {
+      const b = document.createElement("button");
+      b.textContent = text;
+      b.setAttribute("aria-pressed", key === current);
+      b.onclick = () => { set(key); show(); };
+      host.appendChild(b);
+    }
+  }
+
+  function show() {
+    row("views", [["head", "AS Amp: head"], ["cab", "AS Cab: cabinet"]], state.view, (k) => state.view = k);
+    row("heads", Object.keys(HEADS).map((k) => [k, HEADS[k].name]), state.head,
+      (k) => { state.head = k; cabState.cab = HEAD_CAB[k]; });
+    row("themes", [["classic", "classic"], ["modern", "modern"]], state.theme, (k) => state.theme = k);
+    row("cabs", Object.keys(CABS).map((k) => [k, CABS[k].name]), cabState.cab, (k) => cabState.cab = k);
+    const head = document.getElementById("head"), cab = document.getElementById("cab");
+    head.style.display = state.view === "head" ? "" : "none";
+    cab.style.display = state.view === "cab" ? "" : "none";
+    if (state.view === "head") drawHead(head, state.head, state.theme);
+    else drawCab();
+  }
+  show();
+  if (q.has("check")) document.getElementById("check").textContent = checkAll(state);
+</script>
+</body>
+</html>
