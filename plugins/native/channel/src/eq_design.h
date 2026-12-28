@@ -47,6 +47,9 @@ inline dsp::FilterSpec section_spec(const EqControls& c, int section) noexcept {
     return {shape, b.freq, type_q(c.type, b.q), type_gain(c.type, b.gain_db)};
 }
 
+// dsp::design_matched, but for the high shelves it cannot match (eq_design.cpp).
+dsp::BiquadCoeffs design_section(const dsp::FilterSpec& spec, double rate) noexcept SONORA_RT;
+
 // The controls of each band, LF first.
 struct BandIds {
     std::uint32_t freq, q, gain, bell;  // bell == kParamCount: always a bell
