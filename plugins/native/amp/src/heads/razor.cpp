@@ -4,10 +4,10 @@
 // brain/research/2026-12-27-classic-heads-circuit-values.md.
 //
 // Sourced: every preamp stage and its coupling, the shared tone stack, the
-// inverter, the power stage's grid parts and the feedback loop with presence
-// and resonance.
+// inverter with its coupling, the power stage's grid parts and the feedback
+// loop with presence and resonance.
 // Assumed: supply voltages, bias, output transformer, the rhythm
-// channel's bright capacitor, the inverter's two coupling capacitors.
+// channel's bright capacitor.
 // Doubtful: the 33n of the presence pair, and how the note's lists of parts
 // are wired (the pre pots, the 1M after the two late stages).
 //
@@ -213,27 +213,32 @@ CircuitSpec stack_and_driver(const Channel& ch) {
 // Long-tailed pair. The feedback returns to the bottom of the 10k; resonance
 // is in series with its 39k, presence shunts that node to ground.
 CircuitSpec inverter() {
-    constexpr Node x = 3, ga = 4, gb = 5, pa = 6, pb = 7, k = 8, j = 9, m = 10, sup = 11, f = 12, pw = 13, xa = 14,
-                   xb = 15;
+    constexpr Node x = 3, ga = 4, gb = 5, pa = 6, pb = 7, k = 8, j = 9, m = 10, sup = 11, f = 12, q = 13, xa = 14,
+                   xb = 15, fb = 16;
     Builder s("inverter");
-    s.add(capacitor(kInput, x, assumed(22e-9)));
+    s.add(capacitor(kInput, x, sourced(22e-9)));
     s.add(resistor(x, ga, sourced(100e3)));
     s.add(resistor(x, j, sourced(1e6)));
     s.add(resistor(gb, j, sourced(1e6)));
-    s.add(capacitor(gb, m, assumed(100e-9)));
+    s.add(capacitor(gb, m, sourced(47e-9)));
     s.add(supply(sup, assumed(kInverterV)));
     s.add(resistor(sup, pa, sourced(82e3)));
     s.add(resistor(sup, pb, sourced(100e3)));
     s.add(resistor(k, j, sourced(470)));
     s.add(resistor(j, m, sourced(10e3)));
     s.add(resistor(m, kGround, sourced(4.7e3)));
+    // The feedback node is behind 22u: no direct current from the tail leaves
+    // through the loop's resistors.
+    s.add(capacitor(m, fb, sourced(22e-6)));
     s.add(resistor(kFeedback, f, sourced(39e3)));
-    // Resonance: 0 shorts the 6.8n. Its taper is our choice.
-    s.add(pot(f, f, m, sourced(1e6), at(HeadKnob::Depth), PotTaper::Log));
-    s.add(capacitor(f, m, sourced(6.8e-9)));
-    s.add(pot(m, pw, kGround, sourced(10e3), at(HeadKnob::Presence), PotTaper::Linear));
-    s.add(capacitor(pw, kGround, sourced(100e-9)));
-    s.add(capacitor(pw, kGround, doubtful(33e-9)));
+    // Resonance: 0 shorts the 6.8n.
+    s.add(pot(f, f, fb, sourced(1e6), at(HeadKnob::Depth), PotTaper::Log));
+    s.add(capacitor(f, fb, sourced(6.8e-9)));
+    // Presence: 100n and 33n to a variable resistor to ground, shorted at 10.
+    // No part of the 10k is across the tail.
+    s.add(capacitor(fb, q, sourced(100e-9)));
+    s.add(capacitor(fb, q, doubtful(33e-9)));
+    s.add(pot(kGround, q, q, sourced(10e3), at(HeadKnob::Presence), PotTaper::Log));
     // The power grids' coupling and leaks.
     s.load();
     s.add(capacitor(pa, xa, sourced(47e-9)));
