@@ -186,8 +186,9 @@ std::vector<FaceRack> core_racks() {
         // CAPTURE only what the capture has is drawn; its loudness trim is no voice's.
         {"amp", "AS Amp", "AS Amp", "AMPLIFIER", 0xff8c7440, 0xff735e31, 0xff17130c, "brushed", 4, "pointer",
          false,
-         {wheel("voice", "VOICE", {"CAPTURE", "GLASS", "TWEED", "CROWN", "MOLTEN", "RAZOR", "BRASS", "CROWN HD", "ANVIL",
-                                   "CHIME", "BULWARK", "FORGE", "EMBER", "APEX"}), amp_voice(big("gain", "GAIN")),
+         // VOICE is drawn as a list, not a dial (FaceHeadPartsVoiceList.qml).
+         {wheel("voice", "VOICE", {"Capture", "Glass", "Tweed", "Crown", "Molten", "Razor", "Brass", "Crown head",
+                                   "Anvil", "Chime", "Bulwark", "Forge", "Ember", "Apex"}), amp_voice(big("gain", "GAIN")),
           amp_voice(big("bass", "BASS")), amp_voice(big("middle", "MIDDLE")), amp_voice(big("treble", "TREBLE")),
           amp_voice(big("master", "MASTER")), small("input", "INPUT"), amp_voice(small("gate", "GATE")),
           amp_voice(small("tight", "TIGHT")), amp_voice(small("presence", "PRESENCE")),
