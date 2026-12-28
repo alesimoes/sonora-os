@@ -1,0 +1,11 @@
+{
+  "processor": "org.sonora.exciter",
+  "class": "B",
+  "note": "ADR-0411, first bars, set before the first run of the C++ code: NOTHING HERE IS MEASURED ON IT YET, the CPU bars included (copied from the saturator, the nearest unit of class B). What each side adds, what it leaves alone, aliasing, the listen switch in a bounce and block-size independence are held by the dsp_exciter suite. The zipper sweeps run with the low side at Tune 100 Hz and full mix, so the 100 Hz tone is in the band.",
+  "denormal_ratio": 1.2,
+  "zipper_tone_dbfs": -40.0,
+  "zipper_dbfs": -60.0,
+  "zipper": ["high_tune", "high_drive", "high_mix", "low_tune", "low_drive", "low_mix", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {"p999_us": 60.0, "max_us": 150.0}
+}

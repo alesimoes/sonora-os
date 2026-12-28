@@ -48,7 +48,7 @@ struct CpuClassOf {
 // Every processor that has a quality.json (held equal by test_master_cpu).
 constexpr CpuClassOf kNativeCpuClasses[] = {
     {"air", 'A'},       {"amp", 'E'},       {"bass_mono", 'A'}, {"cab", 'E'},        {"chorus", 'A'},    {"clip", 'B'},  {"compressor", 'A'},    {"deesser", 'A'}, {"dehum", 'B'},
-    {"delay", 'A'},     {"eq", 'A'},         {"fet", 'A'},       {"finisher", 'D'},  {"finisher_track", 'C'},       {"gate", 'A'},          {"imager", 'A'},
+    {"delay", 'A'},     {"eq", 'A'},         {"exciter", 'B'}, {"fet", 'A'},       {"finisher", 'D'},  {"finisher_track", 'C'},       {"gate", 'A'},          {"imager", 'A'},
     {"limiter", 'C'},   {"mastering", 'D'},  {"mastering2", 'D'},  {"micro_pitch", 'B'}, {"mixbus", 'B'},    {"multiband", 'B'},     {"opto", 'A'},
     {"passiveeq", 'A'}, {"phaser", 'A'},     {"punch", 'A'},     {"resonance", 'C'}, {"reverb", 'C'},    {"root", 'A'}, {"saturator", 'B'},  {"stereo_lock", 'B'}, {"stepped_eq", 'A'}, {"sub", 'A'},   {"tape", 'B'},
     {"tonaltrim", 'C'}, {"tonematch", 'E'}, {"tonematch_drum", 'E'}, {"transformer", 'B'}, {"transient", 'A'}, {"tremolo", 'A'},      {"tube", 'B'},

@@ -149,6 +149,17 @@ std::vector<FaceRack> more_racks() {
           banded(1, toggle("low_shape", "PEAK", 2)), banded(1, select("low_q", "Q", {"AUTO", "0.5", "1", "2", "3"}, 2)),
           small("output", "OUTPUT", 2), banded(4, select("high_q", "Q", {"AUTO", "0.5", "1", "2", "3"}, 2)),
           banded(4, toggle("high_shape", "PEAK", 2))}},
+        // A harmonic exciter: brushed aluminium with black lettering. The high side's three
+        // knobs, then the low side's; below them the output and what is heard.
+        {"exciter", "AS Exciter", "AS Exciter", "HARMONIC EXCITER", 0xffc9ccd0, 0xffaaaeb4, 0xff1c1e22, "brushed", 3,
+         "knurled", false,
+         {big("high_tune", "HIGH TUNE", {"600", "1k", "1.7k", "3k", "5k"}),
+          big("high_drive", "HIGH DRIVE", {"0", "25", "50", "75", "100"}),
+          big("high_mix", "HIGH MIX", {"0", "25", "50", "75", "100"}),
+          big("low_tune", "LOW TUNE", {"50", "70", "100", "140", "200"}),
+          big("low_drive", "LOW DRIVE", {"0", "25", "50", "75", "100"}),
+          big("low_mix", "LOW MIX", {"0", "25", "50", "75", "100"}),
+          small("output", "OUTPUT"), select("listen", "LISTEN", {"OFF", "ADDED"})}},
         // A vocal balancer: warm plum, depth and threshold, the bands on a switch.
         {"vocal_balance", "AS Vocal Balance", "AS Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
          "pointer", false,

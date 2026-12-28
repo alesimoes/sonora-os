@@ -1,0 +1,20 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "exciter",
+  "presets": [
+    {"name": "Vocal Air", "group": "Vocals",
+     "params": {"high_tune": 4200, "high_drive": 30, "high_mix": 30, "low_mix": 0}},
+    {"name": "Vocal Presence", "group": "Vocals",
+     "params": {"high_tune": 2600, "high_drive": 45, "high_mix": 30, "low_mix": 0}},
+    {"name": "Snare Crack", "group": "Snare",
+     "params": {"high_tune": 1800, "high_drive": 60, "high_mix": 35, "low_mix": 0}},
+    {"name": "Kick Small Speaker", "group": "Kick",
+     "params": {"high_mix": 0, "low_tune": 65, "low_drive": 55, "low_mix": 40}},
+    {"name": "Bass Small Speaker", "group": "Bass",
+     "params": {"high_mix": 0, "low_tune": 110, "low_drive": 60, "low_mix": 45}},
+    {"name": "Acoustic Shimmer", "group": "Guitar",
+     "params": {"high_tune": 3500, "high_drive": 35, "high_mix": 35, "low_mix": 0}},
+    {"name": "Mix Lift", "group": "Mix bus",
+     "params": {"high_tune": 5000, "high_drive": 20, "high_mix": 18, "low_tune": 70, "low_drive": 20, "low_mix": 12}}
+  ]
+}
