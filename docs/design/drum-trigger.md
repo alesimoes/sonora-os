@@ -1,6 +1,6 @@
 # AS Drum Trigger and the Drum Kit Maker (design spec)
 
-Plan `planning/plans/dsp.drum_trigger.md`, ADR-0400 (reserved). Parameter ids
+Plan `planning/plans/dsp.drum_trigger.md`, ADR-0400. Parameter ids
 and ranges are the plan's §3.2. Original drawing, theme tokens (`Theme.*`,
 `face*` of `docs/design/faceplate-tonematch.md` §2.3); nothing traced, no
 brand, artist or song name. Type is the theme's; no asset is added.
@@ -18,7 +18,7 @@ green lamp per hit, few large knobs.
 +--------------------------------------------------------------------------+
 | AS Drum Trigger   [ KICK | SNARE ]                       (o) HIT  [ byp ]|  28
 +--------------------------------------------------------------------------+
-| KIT  Kit name           1 layer, 4 takes   [Load...] [Make a kit...]     |  32
+| KIT [Kit name        v]  1 layer, 4 takes            [Make a kit...]     |  32
 +--------------------------------------------------------------------------+
 |  0 |                                                                     |
 |    |   #       #   #          #       #                                  |
@@ -33,12 +33,15 @@ green lamp per hit, few large knobs.
 +--------------------------------------------------------------------------+
 | SAMPLE                                      | TIMING                     |
 | LEVEL  DYN  REF  TUNE  LENGTH               | OFFSET  [+|-]  [Align]     |  104
-|  (  )  (  ) (  ) (  )  (  )                 |  (  )  [Live|Aligned] 10 ms|
+|  (  )  (  ) (  ) (  )  (  )                 |  (  )  [Live|Aligned] 15 ms|
 +--------------------------------------------------------------------------+
 | LISTEN [Off|Sample|Rejected|Key]          TRACK ----------O KIT   100 %  |  44
 +--------------------------------------------------------------------------+
 ```
 
+- **Kit menu**: the kits of the kit folder by name (`drumkit::list_kits`), no file
+  chooser; a damaged one is listed dimmed with its reason. Last line:
+  `Other file...`. Where the state table says `Load...`, it is this menu.
 - **Hit strip**: one bar per hit, height = level, colour plus a different shape
   per state (never colour alone). Hover: level, reason, time. Dragging the line
   moves `threshold`. Fed by the `hit_*` meters.
@@ -81,13 +84,21 @@ green lamp per hit, few large knobs.
 |       next kick after 68 ms              |  [Play] [In song] [Loop with..] |
 |                                          |  [Accept A]      [Reject R]     |
 +------------------------------------------+---------------------------------+
-| KIT  name [__________]   Composite [on]   Kick: 1 layer, 1 take            |
-|                                           Snare: 1 layer, 3 takes          |
+| KIT  name [__________]                    Kick: [this hit v]              |
+|                                           Snare: [this hit v]              |
 | Kept on this computer and in sessions that use it. Releasing music with    |
 | hits from someone else's recording may need their permission.              |
 |                                              [Save]  [Save and load]       |
 +----------------------------------------------------------------------------+
 ```
+
+**Each piece is one hit by default**: the best kept one is marked "in the kit",
+and Enter puts the selected hit there. The Kit row reads `Kick: this hit |
+composite | set`; composite is off until chosen.
+
+**WAV hits**: `[Add WAV hit...]` beside `Choose file` adds a file straight to the
+kick or the snare, plays it, and needs no Analyze. With only WAV hits the list
+shows them by file name, without score or verdict.
 
 `*` kept (accepted, or suggested in a lighter tone), `-` not kept, `x`
 rejected. The reason is always on the row: a score alone teaches nothing.

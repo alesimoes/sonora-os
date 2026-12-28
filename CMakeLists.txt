@@ -147,6 +147,8 @@ add_subdirectory(common/dsp)
 add_subdirectory(common/spectral_match)
 # Plucked-string synthesis (ADR-0381): AS Guitar Layer's clean layer.
 add_subdirectory(common/pluck)
+# Drum kits (ADR-0400): the .askit file, the kit folder, kits from WAV hits.
+add_subdirectory(common/drumkit)
 # The native plugin suite (ADR-0011): the SDK, the format adapters, the
 # measurement harness, and every processor directory found under
 # plugins/native (see plugins/native/README.md: adding one edits no list).
@@ -167,7 +169,7 @@ sonora_define_portable_target()
 if(UNIX)
   foreach(_pt test-install-script test-launcher-limits test-apply-update
                  test-launcher-open test-mime-package
-                 test-installer-association)
+                 test-installer-association test-kit-leak-guard)
     add_test(NAME packaging_${_pt}
              COMMAND bash ${CMAKE_SOURCE_DIR}/tools/${_pt}.sh)
     set_tests_properties(packaging_${_pt} PROPERTIES
@@ -253,6 +255,7 @@ if(NOT SONORA_PLATFORM STREQUAL "linux" OR SONORA_PLUGINS_ONLY)
   sonora_label_module_tests(common/dsp dsp)
   sonora_label_module_tests(common/spectral_match dsp)
   sonora_label_module_tests(common/pluck dsp)
+sonora_label_module_tests(common/drumkit dsp)
   sonora_label_module_tests(plugins/native native)
   return()
 endif()
