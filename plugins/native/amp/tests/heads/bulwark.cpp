@@ -3,6 +3,12 @@
 
 namespace sonora::native::suites::amp_heads {
 
-HeadFacts bulwark_facts() { return {}; }
+HeadFacts bulwark_facts() {
+    HeadFacts f;
+    f.channels = 3;
+    // Every part: no drawing is published. The most is lead with the boost stage.
+    f.assumed_parts = 60;
+    return f;
+}
 
 }  // namespace sonora::native::suites::amp_heads

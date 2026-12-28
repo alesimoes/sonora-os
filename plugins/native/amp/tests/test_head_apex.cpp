@@ -18,6 +18,7 @@
 namespace {
 
 using namespace sonora;
+namespace amp = sonora::native::amp;
 using amp::HeadKnob;
 using amp::HeadSpec;
 

@@ -14,7 +14,7 @@
 #include <string>
 #include <vector>
 
-#include "../src/heads/heads.h"
+#include "heads/loaded_spec.h"
 #include "sonora/dsp/circuit_cell.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/tone_stack.h"
@@ -24,6 +24,7 @@ namespace {
 using namespace sonora;
 using namespace sonora::native::amp;
 using Cx = std::complex<double>;
+constexpr std::uint32_t kBrassRow = 1;  // of kHeads
 
 int failures = 0;
 void expect(bool ok, const char* what, double value) {
@@ -408,7 +409,7 @@ void test_tone_stack() {
                     const double got = db(std::abs(response(alone, op, f, "o")));
                     // The 1 ohm ends of this netlist's pots against true zeros.
                     if (want > -60.0) expect(std::abs(got - want) <= 0.1, "stack against closed form, dB", got - want);
-                    const double plate = db(std::abs(response(full, full_op, f, "p2")));
+                    const double plate = db(std::abs(response(full, full_op, f, "p1")));
                     const double d = db(std::abs(m.stage(m.h.cells, f))) - plate;
                     if (plate > -40.0) expect(std::abs(d) <= 0.2, "stack and inverter, dB", d);
                 }
@@ -472,19 +473,24 @@ void test_controls() {
     expect(more > 10.0, "cascade adds no gain, dB", more);
 }
 
-// Negative feedback: the load must follow the inverter's plate A, which
-// follows the guitar.
+// Negative feedback: plate A, the driven side's, opposes the guitar, and the
+// load opposes plate A, so what returns to the tail is in phase with the input.
 void test_loop_sign() {
     const Knobs k;
     Chain m(true, k);
     const std::uint32_t last = m.h.cells;
     const double h = m.stage(last, 1000.0).real();
-    expect(h > 0.0, "plate A is not in phase with the input", h);
+    expect(h < 0.0, "plate A does not oppose the input", h);
     const double a = m.cell[last].rest_voltage(m.h.inverter.output[0]);
     const double b = m.cell[last].rest_voltage(m.h.inverter.output[1]);
     dsp::PowerStage power;
     const char* error = "";
-    if (!power.prepare(m.h.power, 192000.0, a, b, &error)) {
+    const HeadSpec loaded = native::suites::amp_heads::matched_head(kBrassRow, {}, &error);
+    if (loaded.cells == 0) {
+        expect(false, error, 0);
+        return;
+    }
+    if (!power.prepare(loaded.power, 192000.0, a, b, &error)) {
         expect(false, error, 0);
         return;
     }
@@ -495,7 +501,7 @@ void test_loop_sign() {
         power.commit();
         if (i >= 9600) sum += load * s;
     }
-    expect(sum > 0.0, "the feedback loop is positive: the load is out of phase with plate A", sum);
+    expect(sum < 0.0, "the feedback loop is positive: the load follows plate A", sum);
 }
 
 }  // namespace

@@ -58,7 +58,8 @@ add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp 
             tests/spice_heads/cell_cases.cpp tests/spice_heads/amp_cases.cpp tests/spice_heads/generate.cpp)
 # spice_util.h: files and running ngspice, private to the harness.
 target_include_directories(sonora_native_amp_suite PRIVATE ../measure/src)
-target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam)
+target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam
+                      PRIVATE sonora_native_cab_model)
 target_compile_definitions(sonora_native_amp_suite PRIVATE
     SONORA_AMP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data"
     SONORA_AMP_BUILTIN_CAPTURE="${_amp_nam}")
@@ -71,6 +72,17 @@ target_include_directories(test_native_amp_heads_spice PRIVATE ../measure/src)
 target_link_libraries(test_native_amp_heads_spice PRIVATE sonora_native_amp_suite)
 add_test(NAME native_amp_heads_spice
   COMMAND test_native_amp_heads_spice ${CMAKE_CURRENT_SOURCE_DIR}/tests/spice)
+
+# Each head's own circuit, one test a head.
+foreach(head IN ITEMS razor brass crown anvil chime forge ember apex)
+  add_executable(test_native_amp_head_${head} tests/test_head_${head}.cpp)
+endforeach()
+add_executable(test_native_amp_head_bulwark tests/heads/test_head_bulwark.cpp)
+foreach(head IN ITEMS razor brass crown anvil chime bulwark forge ember apex)
+  target_include_directories(test_native_amp_head_${head} PRIVATE src)
+  target_link_libraries(test_native_amp_head_${head} PRIVATE sonora_native_amp sonora_native_cab_model)
+  add_test(NAME native_amp_head_${head} COMMAND test_native_amp_head_${head})
+endforeach()
 
 # The load-time timing's clock (amp_timing_clock.h): a preempted thread is not
 # a capture over budget, a real cost still is, and the wall-clock fallback.

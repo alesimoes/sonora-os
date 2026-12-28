@@ -9,9 +9,11 @@
 #include <string>
 #include <vector>
 
+#include "heads/loaded_spec.h"
 #include "spice_heads/support.h"
 #include "sonora/dsp/circuit_cell.h"
 #include "sonora/dsp/math.h"
+#include "sonora/dsp/power_stage.h"
 #include "sonora/native/amp.h"
 
 namespace sonora::native::suites::amp_heads {
@@ -137,6 +139,50 @@ void printed_volts(Suite& s, const std::string& name, const HeadSpec& h, const H
     }
 }
 
+bool reads_feedback(const dsp::CircuitSpec& c) {
+    for (const dsp::Part& p : c.part) {
+        if (p.kind == dsp::PartKind::End) break;
+        if (p.a == dsp::kFeedback || p.b == dsp::kFeedback) return true;
+    }
+    return false;
+}
+
+// The loop's gain at rest, negative for every head that has one. The head says
+// which plate is output 0, the power stage which way the load moves: each can
+// be right alone and the pair a positive loop.
+void feedback_is_negative(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
+    const HeadKnobs k;
+    double worst = -1e9;
+    std::uint32_t loops = 0;
+    for (const Position& p : all) {
+        const char* error = "";
+        const HeadSpec h = matched_head(head, p.switches, &error);
+        if (h.cells == 0) return s.fail(name + ": feedback: " + error);
+        if (h.power.feedback_tap.v == 0.0 || !reads_feedback(h.inverter)) continue;
+        double rest = 0.0;
+        dsp::CircuitCell cell;
+        for (std::uint32_t i = 0; i <= h.cells; ++i) {
+            const dsp::CircuitSpec& spec = i < h.cells ? h.cell[i] : h.inverter;
+            if (!cell.prepare(spec, 4.0 * kFs, rest, k.pos.data(), amp::kHeadKnobCount, &error))
+                return s.fail(name + ": feedback: " + error);
+            if (i < h.cells) rest = cell.rest_voltage(spec.output[0]);
+        }
+        const double a = cell.rest_voltage(h.inverter.output[0]), b = cell.rest_voltage(h.inverter.output[1]);
+        dsp::PowerStage power;
+        if (!power.prepare(h.power, 4.0 * kFs, a, b, &error)) return s.fail(name + ": feedback: " + error);
+        double plate[dsp::kMaxOutputs] = {};
+        cell.solve(rest, 0.0, plate);
+        power.solve(plate[0], plate[1]);
+        worst = std::max(worst, h.power.feedback_tap.v * (power.slope_a() * cell.feedback_slope(0) +
+                                                          power.slope_b() * cell.feedback_slope(1)));
+        ++loops;
+    }
+    // Chime and Ember have no loop; any other without one has lost it.
+    const bool open = name == "chime" || name == "ember";
+    s.check(name + ": circuits with a feedback loop", loops, open ? 0 : 1, open ? loops == 0 : loops > 0, "");
+    if (loops > 0) s.check(name + ": loop gain at rest, the least negative", worst, 0.0, worst < 0.0, "");
+}
+
 void stated_ranges(Suite& s, const std::string& name, const HeadSpec& h, const HeadFacts& f) {
     if (f.range_count == 0) return;
     HeadEngine e;
@@ -182,6 +228,7 @@ void heads_hold(Suite& s) {
                 "parts");
         plays_every_position(s, name, all);
         printed_volts(s, name, printed, f);
+        feedback_is_negative(s, name, h, all);
         stated_ranges(s, name, printed, f);
     }
 }

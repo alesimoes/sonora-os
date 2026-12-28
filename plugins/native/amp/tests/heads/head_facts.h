@@ -33,8 +33,9 @@ struct HeadFacts {
     const StatedRange* ranges = nullptr;
     std::uint32_t range_count = 0;
     std::uint32_t channels = 1;  // of the panel's switch
-    // Parts of the spec that may be Origin::Assumed, over every switch
-    // position. The suite counts them: a guess added later shows as a failure.
+    // Parts of the cells and the inverter that may be Origin::Assumed, in the
+    // switch position that has the most; a cell's copied load (load_parts) is not
+    // counted again. The suite counts them: a guess added later shows as a failure.
     std::uint32_t assumed_parts = 0;
 };
 

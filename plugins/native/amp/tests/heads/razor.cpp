@@ -14,7 +14,7 @@ HeadFacts razor_facts() {
     f.ranges = kRanges;
     f.range_count = 2;
     f.channels = 2;
-    f.assumed_parts = 15;  // the rhythm channel's, which has the most
+    f.assumed_parts = 12;  // the rhythm channel's, which has the most; copied loads apart
     return f;
 }
 

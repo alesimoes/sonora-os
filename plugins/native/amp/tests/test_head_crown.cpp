@@ -16,7 +16,7 @@
 #include <string>
 #include <vector>
 
-#include "../src/heads/heads.h"
+#include "heads/loaded_spec.h"
 #include "sonora/dsp/circuit_cell.h"
 #include "sonora/dsp/power_stage.h"
 #include "sonora/dsp/tone_stack.h"
@@ -30,6 +30,7 @@ using Knobs = std::array<double, native::amp::kHeadKnobCount>;
 
 constexpr double kPi = 3.14159265358979323846;
 constexpr double kRate = 192000.0;
+constexpr std::uint32_t kCrownRow = 2;  // of kHeads
 constexpr double kFreqs[] = {20, 100, 500, 1000, 5000, 10000};
 
 int failures = 0;
@@ -460,7 +461,13 @@ void feedback_path(const native::amp::HeadSpec& h) {
 
 // The power stage rests where a fixed-bias pair does, and its tap fed back
 // opposes the input: a loop of the wrong sign would oscillate.
-void power(const native::amp::HeadSpec& h) {
+void power() {
+    const char* why = "";
+    const native::amp::HeadSpec h = native::suites::amp_heads::matched_head(kCrownRow, {}, &why);
+    if (h.cells == 0) {
+        check(false, std::string("power stage: ") + why, 0);
+        return;
+    }
     Chain c(h, noon());
     if (!c.ok) return;
     const double rest = c.ref[2].dc("f");
@@ -508,7 +515,7 @@ int main() {
     operating_points(h);
     controls(h);
     feedback_path(h);
-    power(h);
+    power();
     std::printf("crown head: %d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }

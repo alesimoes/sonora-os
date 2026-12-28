@@ -9,8 +9,9 @@ namespace sonora::native::suites::amp_heads {
 
 HeadFacts brass_facts() {
     HeadFacts f;
-    // The most of any switch position: cascade on, whose couplings are ours.
-    f.assumed_parts = 23;
+    // The most of any switch position: cascade on, whose couplings are ours. A
+    // copied load is not counted again (suite_heads.cpp).
+    f.assumed_parts = 13;
     return f;
 }
 

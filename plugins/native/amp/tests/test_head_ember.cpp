@@ -9,7 +9,7 @@
 #include <cstdint>
 #include <cstdio>
 
-#include "../src/heads/heads.h"
+#include "heads/loaded_spec.h"
 #include "sonora/dsp/circuit_cell.h"
 
 namespace {
@@ -22,6 +22,7 @@ using native::amp::HeadSwitches;
 constexpr double kRate = 192000.0;
 constexpr double kPi = 3.14159265358979323846;
 constexpr std::uint32_t kInverter = 4;  // after the four cells
+constexpr std::uint32_t kEmberRow = 7;  // of kHeads
 
 int failures = 0;
 
@@ -154,7 +155,8 @@ Output play(bool half, double rest_a, double rest_b) {
     dsp::PowerStage stage;
     const char* error = "";
     Output o;
-    if (!stage.prepare(native::amp::ember(s).power, kRate, rest_a, rest_b, &error)) {
+    const HeadSpec loaded = native::suites::amp_heads::matched_head(kEmberRow, s, &error);
+    if (loaded.cells == 0 || !stage.prepare(loaded.power, kRate, rest_a, rest_b, &error)) {
         std::printf("FAIL power stage does not prepare: %s\n", error);
         ++failures;
         return o;
