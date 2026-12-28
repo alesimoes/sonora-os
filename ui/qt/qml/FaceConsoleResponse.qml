@@ -50,7 +50,8 @@ Rectangle {
             const hz = face.has(each[1]) ? freqs[each[1]][Math.max(0, face.now(each[1]).step)] : 0
             if (!hz) continue
             const x = xOfHz(hz)
-            let y = yOfDb(dbAt(hz))
+            // Inside the plot, so a marker never covers the axis numbers.
+            let y = Math.max(plotY + 9, Math.min(plotY + plotH - 9, yOfDb(dbAt(hz))))
             for (let turn = 0; turn < 8; ++turn) {
                 if (!out.some(o => Math.abs(o.x - x) < 19 && Math.abs(o.y - y) < 19)) break
                 y = y - 20 > plotY + 9 ? y - 20 : y + 40
