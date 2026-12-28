@@ -12,7 +12,7 @@
   },
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["amount", "lowpass", "mix"],
+  "zipper": ["amount", "lowpass", "mix", "kick_freq", "kick_decay"],
   "golden_abs": 1e-6,
   "cpu": {
     "p999_us": 20.0,

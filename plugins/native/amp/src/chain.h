@@ -32,6 +32,13 @@ public:
     bool resampling() const noexcept { return plan_.resample; }
     std::uint32_t max_frames() const noexcept { return max_frames_; }
 
+    // Not real-time. From here on the constant the network gives for silence
+    // is taken off its output at the capture rate, and returned: the last
+    // sample of four 128-sample blocks of zeros from the prewarmed state.
+    // Ahead of the second resampler stage, so that silence is exact zeros
+    // into it and exact zeros out at every rate. Leaves the chain reset.
+    double remove_idle();
+
     void reset() noexcept SONORA_RT;
     // frames <= max_frames(). in and out may alias.
     void process(const float* in, float* out, std::uint32_t frames) noexcept SONORA_RT;
@@ -40,6 +47,8 @@ private:
     // reset()'s second half: the second stage's history filled with the
     // network's idle output (chain.cpp says why).
     void prime_down() noexcept SONORA_RT;
+    // The network over `n` capture-rate samples, its idle output taken off.
+    void run_model(const float* in, float* out, std::uint32_t n) noexcept SONORA_RT;
 
     std::unique_ptr<NeuralModel> model_;
     dsp::RatePlan plan_;
@@ -49,6 +58,7 @@ private:
     std::uint32_t fill_ = 0;
     std::uint32_t latency_ = 0;
     std::uint32_t max_frames_ = 0;
+    float idle_ = 0.0f;  // 0 unless remove_idle(); x - 0.0f is x
 };
 
 // The cost of a chain on this machine, ADR-0011 §3.5's way: per-block
@@ -67,12 +77,5 @@ struct ChainCost {
 // Not real-time; leaves the chain reset.
 ChainCost time_chain(ModelChain& chain, std::uint32_t block, int blocks, int passes, double abort_max_us,
                      TimingClock& clock);
-
-// What the chain gives for silence, from its reset state: the mean of the
-// fourth 128-sample block of zeros (the network's idle output, through the
-// second resampler stage when there is one; reset() leaves both there, so
-// the blocks before it are the same constant). Not real-time; leaves the
-// chain reset.
-double idle_output(ModelChain& chain);
 
 }  // namespace sonora::native::amp

@@ -69,10 +69,9 @@ bool AmpImpl::build_slot(const CaptureSource& src, double session_rate, std::uin
         message = over_budget(cost, budget_);
         return false;
     }
-    // After the timing, which leaves the chain reset: the constant it idles at.
-    const double idle = src.remove_idle ? idle_output(*chain) : 0.0;
+    // After the timing (a subtraction does not move it): the constant it idles at.
+    const double idle = src.remove_idle ? chain->remove_idle() : 0.0;
     slot.chain = std::move(chain);
-    slot.idle = idle;
     const double trim_db = trim_db_of(src);
     slot.trim = static_cast<float>(dsp::db_to_gain(trim_db));
     status = Status{};
