@@ -49,8 +49,6 @@ constexpr std::uint32_t kPatience = 7;
 constexpr double kSettledGridV = 0.05, kSettledPlateV = 5.0;
 // The path's voltage and the feedback, when each was found with the other still.
 constexpr double kAgreeV = 0.05;
-// The longest a stretched step of the feedback goes.
-constexpr double kLongStepV = 50.0;
 // Under this the loop round a cell at rest is the solvers' last bits.
 constexpr double kSilentFeedbackV = 1e-4;
 
@@ -75,53 +73,8 @@ std::shared_ptr<const Valve> table_for(ValveTables::Impl& tables, const TriodeDe
 
 }  // namespace
 
-namespace circuit_detail {
-
-// The step from f, whose line asks for `want`. The line's own, unless the search
-// has seen what it leads to: feedback being negative, the loop's root is above
-// an f that wants more and below one that wants less.
-double LoopSearch::step(double f, double want, double small) noexcept SONORA_RT {
-    const double last = moved, before = asked;
-    moved = asked = want;
-    if (std::fabs(want) <= small) return want;
-    (want > 0.0 ? lo : hi) = f;
-    if (lo >= hi) (want > 0.0 ? hi : lo) = want > 0.0 ? kNone : -kNone;  // the valves had not settled there
-    const bool closed = lo > -kNone && hi < kNone;
-    const bool back = want * last < 0.0;
-    // Creeping: the same way again and hardly less than the last time, away
-    // from a balance the loop has just lost. Each such step goes twice as far
-    // as its line says, then four times, until the far side is seen.
-    const bool creeps = !back && std::fabs(want) > 0.3 * std::fabs(before);
-    along = creeps ? along + 1 : 0;
-    if (along > 2) stretch *= 2.0;
-    else stretch = 1.0;
-    // Not past what a tap gives in a sample, unless the line itself says so.
-    const double most = std::max(std::fabs(want), kLongStepV);
-    const double by = clamp(stretch * want, -most, most);
-    if (closed) {
-        // Out of the bracket, or most of the way back: two flat ends of the
-        // valves' laws would trade places for ever.
-        const bool beyond = !(f + by > lo && f + by < hi);
-        if (beyond && !back && halved && !sure) {
-            // Twice towards one end: it was set before the valves settled.
-            (want > 0.0 ? hi : lo) = want > 0.0 ? kNone : -kNone;
-            halved = false;
-        } else if (beyond || (back && std::fabs(want) > 0.5 * std::fabs(last))) {
-            moved = 0.5 * (lo + hi) - f;
-            halved = true;
-            return moved;
-        } else {
-            halved = false;
-        }
-    }
-    moved = by;
-    return moved;
-}
-
-}  // namespace circuit_detail
-
 void CircuitCell::Impl::refresh_base(State& s) const noexcept {
-    for (std::uint32_t r = 0; r < ports + spec.outputs; ++r) {
+    for (std::uint32_t r = 0; r < front_rows(); ++r) {
         double acc = front_w[r][caps];
         for (std::uint32_t m = 0; m < caps; ++m) acc += front_w[r][m] * s.j[m];
         s.base[r] = acc;
@@ -198,17 +151,15 @@ bool CircuitCell::Impl::close_loop(const double* i, const double* ji, FeedbackPa
     return true;
 }
 
-// The ports' voltages for what the linear part gives them, p; into `trial`.
-// With a path, p follows the feedback as the solve finds it.
+// Where Newton starts: one step from the last solution with its own Jacobian.
 template <std::uint32_t P>
-bool CircuitCell::Impl::newton(double* p, FeedbackPath* path) noexcept {
-    double v[P], i[P], ji[3 * kMaxTriodes] = {}, r0[P];
+void CircuitCell::Impl::predict(const double (&kk)[kPorts][kPorts], const double* p, double* v) const noexcept {
+    double r0[P];
     for (std::uint32_t r = 0; r < P; ++r) {
         double acc = p[r] - past.v[r];
-        for (std::uint32_t c = 0; c < P; ++c) acc += k[r][c] * past.i[c];
+        for (std::uint32_t c = 0; c < P; ++c) acc += kk[r][c] * past.i[c];
         r0[r] = acc;
     }
-    // Predictor: one step from the last solution with its own Jacobian.
     for (std::uint32_t r = 0; r < P; ++r) {
         double acc = past.v[r];
         for (std::uint32_t c = 0; c < P; ++c) acc += past.m[r][c] * r0[c];
@@ -222,7 +173,42 @@ bool CircuitCell::Impl::newton(double* p, FeedbackPath* path) noexcept {
         v[r] = std::min(v[r], std::max(kGridStepV, past.v[r]));
         v[r + 1] = std::max(v[r + 1], std::min(10.0, past.v[r + 1]));
     }
+}
 
+template <std::uint32_t P>
+double CircuitCell::Impl::stray_ahead(double u, double f) const noexcept {
+    double p[P + 1], v[P + 1], i[P + 1], ji[3 * kMaxTriodes];
+    for (std::uint32_t r = 0; r < P; ++r) p[r] = past.base[r] + front_u[r] * u + front_f[r] * f;
+    predict<P>(k, p, v);
+    currents(v, i, ji);
+    return stray<P>(v, i);
+}
+
+double CircuitCell::load_error_ahead(const CircuitCell& next, double input, double feedback) const noexcept {
+    const Impl& n = *next.p_;
+    if (!n.tangent.ready || n.ports == 0) return 0.0;
+    const double amps = n.ports == 2 ? n.stray_ahead<2>(input, feedback) : n.stray_ahead<4>(input, feedback);
+    return amps * std::fabs(p_->front_l[p_->ports]);
+}
+
+// The ports' voltages for what the linear part gives them, p; into `trial`.
+// kk: the ports' resistances, with the next cell on the output when there is one.
+// With a path, p follows the feedback as the solve finds it.
+template <>
+bool CircuitCell::Impl::newton<0>(const double (&)[kPorts][kPorts], double*, FeedbackPath*) noexcept {
+    return true;
+}
+
+template <std::uint32_t P>
+bool CircuitCell::Impl::newton(const double (&kk)[kPorts][kPorts], double* p, FeedbackPath* path) noexcept {
+    // A chain's second try of a sample starts from the first.
+    const bool again = joined && trial.kind == Trial::Kind::Solved;
+    double v[P], i[P], ji[3 * kMaxTriodes] = {};
+    if (again) {
+        for (std::uint32_t r = 0; r < P; ++r) v[r] = trial.v[r];
+    } else {
+        predict<P>(kk, p, v);
+    }
     const std::uint32_t bound = path != nullptr ? CircuitCell::kMaxLoopIterations : CircuitCell::kMaxIterations;
     std::uint32_t it = 0;
     bool converged = false;
@@ -232,10 +218,10 @@ bool CircuitCell::Impl::newton(double* p, FeedbackPath* path) noexcept {
         double res[P], d[P], big = 0.0;
         for (std::uint32_t r = 0; r < P; ++r) {
             double acc = p[r] - v[r];
-            for (std::uint32_t c = 0; c < P; ++c) acc += k[r][c] * i[c];
+            for (std::uint32_t c = 0; c < P; ++c) acc += kk[r][c] * i[c];
             res[r] = acc;
         }
-        if (!newton_inverse(k, ji, trial.m, std::integral_constant<std::uint32_t, P>{})) break;
+        if (!newton_inverse(kk, ji, trial.m, std::integral_constant<std::uint32_t, P>{})) break;
         for (std::uint32_t r = 0; r < P; ++r) {
             double acc = 0.0;
             for (std::uint32_t c = 0; c < P; ++c) acc += trial.m[r][c] * res[c];
@@ -304,6 +290,7 @@ bool CircuitCell::Impl::newton(double* p, FeedbackPath* path) noexcept {
 void CircuitCell::Impl::solve_sample(double input, double feedback, FeedbackPath* path, double* out) noexcept {
     const double u = std::isfinite(input) ? clamp(input, -kMaxInputV, kMaxInputV) : input_v;
     const double f = std::isfinite(feedback) ? clamp(feedback, -kMaxInputV, kMaxInputV) : 0.0;
+    strayed = -1.0;
     trial.u = u;
     trial.f = f;
 
@@ -313,11 +300,12 @@ void CircuitCell::Impl::solve_sample(double input, double feedback, FeedbackPath
 
     // Silence at rest is rest, to the bit: the operating point is only as
     // exact as its own solve, and a host's preroll must not move the state.
-    if (past.at_rest && u == input_v && f == 0.0) {
+    if (past.at_rest && load.still && u == input_v && f == 0.0) {
         for (std::uint32_t o = 0; o < spec.outputs; ++o) out[o] = op_node[spec.output[o]];
         constexpr double kHeld[kMaxOutputs] = {};
         if (path == nullptr || std::fabs(path->close(out, kHeld, 0.0, 0.0)) <= kSilentFeedbackV) {
             trial.kind = Trial::Kind::Rest;
+            trial.drawn = rest_load;
             for (std::uint32_t r = 0; r < 3 * kMaxTriodes; ++r) trial.ji[r] = past.ji[r];
             for (std::uint32_t r = 0; r < kPorts; ++r)
                 for (std::uint32_t c = 0; c < kPorts; ++c) trial.m[r][c] = past.m[r][c];
@@ -325,19 +313,41 @@ void CircuitCell::Impl::solve_sample(double input, double feedback, FeedbackPath
         }
     }
 
-    double p[kFrontRows];
-    for (std::uint32_t r = 0; r < ports + spec.outputs; ++r) p[r] = past.base[r] + front_u[r] * u + front_f[r] * f;
-    const bool converged = ports == 2 ? newton<2>(p, path) : ports == 4 ? newton<4>(p, path) : true;
-    bool sane = converged;
-    for (std::uint32_t o = 0; o < spec.outputs; ++o) {
-        double acc = p[ports + o];
-        for (std::uint32_t c = 0; c < ports; ++c) acc += out_i[o][c] * trial.i[c];
-        out[o] = acc;
-        sane = sane && std::isfinite(acc);
-    }
+    const bool sane = ports == 2 ? solve_ports<2>(path, out) : ports == 4 ? solve_ports<4>(path, out)
+                                                                         : solve_ports<0>(path, out);
     trial.kind = sane ? Trial::Kind::Solved : Trial::Kind::Failed;
     if (!sane)
         for (std::uint32_t o = 0; o < spec.outputs; ++o) out[o] = op_node[spec.output[o]];
+}
+
+// For trial.u and trial.f. False when there is no finite answer.
+template <std::uint32_t P>
+bool CircuitCell::Impl::solve_ports(FeedbackPath* path, double* out) noexcept {
+    const std::uint32_t outputs = spec.outputs;
+    const double u = trial.u, f = trial.f;
+    double p[P + kMaxOutputs];
+    for (std::uint32_t r = 0; r < P + kMaxOutputs; ++r) p[r] = past.base[r] + front_u[r] * u + front_f[r] * f;
+    if (!chained) {
+        const bool converged = newton<P>(k, p, path);
+        bool sane = converged;
+        for (std::uint32_t o = 0; o < outputs; ++o) {
+            double acc = p[P + o];
+            for (std::uint32_t c = 0; c < P; ++c) acc += out_i[o][c] * trial.i[c];
+            out[o] = acc;
+            sane = sane && std::isfinite(acc);
+        }
+        return sane;
+    }
+    // The load is one more branch across the output: a rank-one change of the
+    // ports' resistances (circuit_join.cpp).
+    const double drawn = load_share * (load.amps + load.siemens * p[P]);
+    for (std::uint32_t r = 0; r < P; ++r) p[r] -= front_l[r] * drawn;
+    const bool converged = newton<P>(load_k, p, nullptr);
+    double open = p[P];
+    for (std::uint32_t c = 0; c < P; ++c) open += out_i[0][c] * trial.i[c];
+    out[0] = load_share * (open - front_l[P] * load.amps);
+    trial.drawn = load.amps + load.siemens * out[0];
+    return converged && std::isfinite(out[0]);
 }
 
 // The histories of the next sample, from a trial that was solved.
@@ -345,21 +355,17 @@ template <std::uint32_t P>
 void CircuitCell::Impl::advance() noexcept {
     double x[kNextCols];
     for (std::uint32_t m = 0; m < caps; ++m) x[m] = past.j[m];
-    x[caps] = 1.0;
-    x[caps + 1] = trial.u;
-    x[caps + 2] = trial.f;
+    double* known = x + caps;
+    *known++ = 1.0;
+    *known++ = trial.u;
+    if (reads_feedback) *known++ = trial.f;
+    if (chained) *known++ = trial.drawn;
+    for (std::uint32_t c = 0; c < P; ++c) known[c] = trial.i[c];
     double y[kNextRows];
-    const std::uint32_t rows = caps + ports + spec.outputs;
+    const std::uint32_t rows = caps + front_rows();
     multiply(next_w, rows, next_cols, x, y);
-    double i[P + 1];
-    for (std::uint32_t c = 0; c < P; ++c) i[c] = trial.i[c];
     double sum = 0.0;
-    for (std::uint32_t r = 0; r < rows; ++r) {
-        double acc = 0.0;
-        for (std::uint32_t c = 0; c < P; ++c) acc += next_i[r][c] * i[c];
-        y[r] += acc;
-        sum += std::fabs(y[r]);
-    }
+    for (std::uint32_t r = 0; r < rows; ++r) sum += std::fabs(y[r]);
     if (!std::isfinite(sum)) {
         ++restart_count;
         rest();
@@ -369,7 +375,7 @@ void CircuitCell::Impl::advance() noexcept {
     for (std::uint32_t r = caps; r < rows; ++r) past.base[r - caps] = y[r];
     for (std::uint32_t r = 0; r < P; ++r) {
         past.v[r] = trial.v[r];
-        past.i[r] = i[r];
+        past.i[r] = trial.i[r];
         for (std::uint32_t c = 0; c < P; ++c) past.m[r][c] = trial.m[r][c];
     }
     for (std::uint32_t c = 0; c < 3 * (P / 2); ++c) past.ji[c] = trial.ji[c];
@@ -385,9 +391,13 @@ CircuitCell::CircuitCell(CircuitCell&&) noexcept = default;
 CircuitCell& CircuitCell::operator=(CircuitCell&&) noexcept = default;
 
 bool CircuitCell::prepare(const CircuitSpec& spec, double sample_rate, double input_v, const double* controls,
-                          std::uint32_t control_count, const char** error, ValveTables* tables) {
+                          std::uint32_t control_count, const char** error, ValveTables* tables, Place place) {
     Impl& d = *p_;
     d.ready = false;
+    d.joined = place != Place::Alone;
+    d.chained = place == Place::Chained;
+    d.load = d.rest_line = d.op_in = LoadLine{};
+    d.rest_load = 0.0;
     const auto fail = [&](const char* why) {
         if (error != nullptr) *error = why;
         return false;
@@ -418,6 +428,8 @@ void CircuitCell::reset() noexcept {
     if (d.op_stale) d.solve_operating_point(false);
     d.rest();
     d.trial.kind = Trial::Kind::None;
+    d.tangent.ready = false;
+    d.strayed = -1.0;
     d.max_iter = 0;
 }
 
@@ -522,14 +534,22 @@ void CircuitCell::copy_state(const CircuitCell& from) noexcept {
     copy(d.front_u, s.front_u, kFrontRows);
     copy(d.front_f, s.front_f, kFrontRows);
     std::memcpy(d.front_w, s.front_w, sizeof d.front_w);
-    const std::uint32_t rows = s.caps + s.ports + s.spec.outputs;
+    d.load = s.load;
+    d.rest_line = s.rest_line;
+    d.rest_load = s.rest_load;
+    d.op_in = s.op_in;
+    copy(d.front_l, s.front_l, kFrontRows);
+    copy(d.in_i, s.in_i, kPorts);
+    const std::uint32_t rows = s.caps + s.front_rows();
     copy(d.next_w, s.next_w, banded(rows) * s.next_cols);
-    std::memcpy(d.next_i, s.next_i, rows * sizeof s.next_i[0]);
     copy(d.op_node, s.op_node, kNodes);
     d.op = s.op;
     d.op_stale = s.op_stale;
     d.past = s.past;
+    d.tangent = s.tangent;
+    d.take_load();
     d.trial = s.trial;
+    d.strayed = s.strayed;
 }
 
 }  // namespace sonora::dsp

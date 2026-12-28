@@ -25,9 +25,10 @@ constexpr std::uint32_t kCols = kCaps + 3;                // J, input, feedback,
 // A packed matrix's rows come in bands of four.
 constexpr std::uint32_t kBand = 4;
 constexpr std::uint32_t banded(std::uint32_t rows) noexcept { return (rows + kBand - 1) / kBand * kBand; }
-constexpr std::uint32_t kFrontRows = kPorts + kMaxOutputs;
+// The ports, the outputs, and in a chain the current the cell draws from its source.
+constexpr std::uint32_t kFrontRows = kPorts + kMaxOutputs + 1;
 constexpr std::uint32_t kNextRows = banded(kCaps + kFrontRows);
-constexpr std::uint32_t kNextCols = kCaps + 1 + 1 + 1;  // J, 1, input, feedback
+constexpr std::uint32_t kNextCols = kCaps + 4 + kPorts;  // J, 1, input, feedback, drawn, the valves' currents
 
 // Gauss-Jordan with partial pivoting of the leading n by n block; `a` is
 // destroyed. False when singular or not finite.
@@ -118,6 +119,7 @@ struct Cap {
 struct Map {
     double t[kNodes][kCols];
     double ti[kNodes][kPorts];
+    double tl[kNodes];  // of a current pushed into output 0's node
 };
 
 // What one sample hands to the next.
@@ -153,9 +155,29 @@ struct Trial {
     double ji[3 * kMaxTriodes] = {};
     double m[kPorts][kPorts] = {};
     Kind kind = Kind::None;
+    double drawn = 0.0;  // by the next cell, from output 0
     bool agreed = true;  // within kMaxIterations
     LoopSearch search;
     bool met = true;  // the feedback went where the last line asked
+};
+
+// A quantity of a cell whose valves are taken straight: linear in the front
+// rows p, and in the current drawn from the output.
+struct Straight {
+    double by_p[kPorts + 1] = {};
+    double at = 0.0, by_u = 0.0, by_draw = 0.0;
+};
+
+// The valves along their tangents at one point, and what that makes of the
+// output and of the current drawn from the source (circuit_join.cpp). Kept from
+// sample to sample until the valves have left the tangents.
+struct Tangent {
+    bool ready = false;
+    double ji[3 * kMaxTriodes] = {}, held[kPorts + 1] = {};  // i = held + Ji v
+    Straight out, draws;
+    // What a valve's current off its tangent adds to the draw.
+    double off[kPorts + 1] = {}, off_out[kPorts + 1] = {};
+    double siemens = -1.0, share = 1.0;  // the load they are for, and the output's share
 };
 
 }  // namespace circuit_detail
@@ -175,6 +197,14 @@ struct CircuitCell::Impl {
     CircuitSpec spec;
     bool ready = false;
     double fs = 0.0, input_v = 0.0;
+    // In a chain (circuit_join.cpp). Chained: the parts that copy the next
+    // network are gone, and the next cell itself says what it draws.
+    bool joined = false, chained = false;
+    LoadLine load, rest_line;  // what the next cell draws: now, and at rest
+    double load_share = 1.0;   // of the open output that is left under it
+    double load_k[kPorts][kPorts] = {};  // k with the load on the output
+    double strayed = -1.0;     // stray() at the last solve(), when it was asked
+    double rest_load = 0.0;    // the current of rest_line at the operating point
     double controls[kMaxControls] = {};
     std::uint32_t control_count = 0;
 
@@ -191,22 +221,28 @@ struct CircuitCell::Impl {
     std::shared_ptr<const circuit_detail::Valve> valve[kMaxTriodes];
 
     // Rebuilt when a pot moves. The front's rows are the ports, then the
-    // outputs. `next` gives the next sample's histories, then its base: what
-    // the histories do is known before this sample's valves are solved, so the
-    // processor works on both at once and only next_i waits for the currents.
+    // outputs. `next` gives the next sample's histories, then its base; the
+    // valves' currents are its last columns, so only those wait for the solve.
     double k[kPorts][kPorts] = {};
     double out_i[kMaxOutputs][kPorts] = {};
     double front_u[circuit_detail::kFrontRows] = {}, front_f[circuit_detail::kFrontRows] = {};
     double front_w[circuit_detail::kFrontRows][kCaps + 1] = {};  // J, 1
     double next_w[circuit_detail::kNextRows * circuit_detail::kNextCols] = {};
-    double next_i[circuit_detail::kNextRows][kPorts] = {};
+    // Joined only: what a current pushed into output 0 does to the front rows,
+    // and the last of those rows' use of the valves' currents.
+    double front_l[circuit_detail::kFrontRows] = {};
+    double in_i[kPorts] = {};
+    LoadLine op_in;  // drawn from the source at rest, by the source's voltage
 
     circuit_detail::State op, past;
     circuit_detail::Trial trial;
+    circuit_detail::Tangent tangent;
     double op_node[kNodes] = {};
     bool op_stale = false;
     std::uint32_t max_iter = 0, last_iter = 0;
     std::uint64_t restart_count = 0;
+
+    std::uint32_t front_rows() const noexcept { return ports + spec.outputs + (joined ? 1u : 0u); }
 
     // circuit_matrices.cpp
     const char* describe(const CircuitSpec& s);
@@ -231,13 +267,48 @@ struct CircuitCell::Impl {
     void rest() noexcept SONORA_RT;
     void settle() noexcept SONORA_RT;
     template <std::uint32_t P>
-    bool newton(double* p, FeedbackPath* path) noexcept SONORA_RT;
+    void predict(const double (&kk)[kPorts][kPorts], const double* p, double* v) const noexcept SONORA_RT;
+    template <std::uint32_t P>
+    bool newton(const double (&kk)[kPorts][kPorts], double* p, FeedbackPath* path) noexcept SONORA_RT;
     template <std::uint32_t P>
     bool close_loop(const double* i, const double* ji, FeedbackPath& path, double* p, double* d) noexcept SONORA_RT;
     // `path` null: the feedback stays at `feedback`.
+    template <std::uint32_t P>
+    bool solve_ports(FeedbackPath* path, double* out) noexcept SONORA_RT;
     void solve_sample(double input, double feedback, FeedbackPath* path, double* out) noexcept SONORA_RT;
     template <std::uint32_t P>
     void advance() noexcept SONORA_RT;
+
+    // circuit_join.cpp
+    void load_at_rest(const circuit_detail::Map& dc, double* p, double (&kdc)[kPorts][kPorts]) const
+        noexcept SONORA_RT;
+    // `a`: the resistive node matrix. Fills rest_load and op_in.
+    bool rest_draws(const double (&a)[kNodes][kNodes], const circuit_detail::Map& dc,
+                    const double (&kdc)[kPorts][kPorts], const circuit_detail::State& s) noexcept SONORA_RT;
+    void take_load() noexcept SONORA_RT;
+    template <std::uint32_t P>
+    void take_tangent(const double* v, const double* i, const double* ji) noexcept SONORA_RT;
+    template <std::uint32_t P>
+    double stray(const double* v, const double* i) const noexcept SONORA_RT;
+    template <std::uint32_t P>
+    double stray_ahead(double u, double f) const noexcept SONORA_RT;
+    template <std::uint32_t P>
+    LoadLine input_line(double feedback) noexcept SONORA_RT;
 };
+
+// How much more the cell draws, its valves at v and i, than along its tangents.
+template <std::uint32_t P>
+double CircuitCell::Impl::stray(const double* v, const double* i) const noexcept {
+    const circuit_detail::Tangent& t = tangent;
+    double draws = 0.0, out = 0.0;
+    for (std::uint32_t g = 0; g < P; g += 2) {
+        const double* s = t.ji + 3 * (g / 2);
+        const double ip = i[g] - t.held[g] - s[0] * v[g] - s[1] * v[g + 1];
+        const double ig = i[g + 1] - t.held[g + 1] - s[2] * v[g];
+        draws += t.off[g] * ip + t.off[g + 1] * ig;
+        out += t.off_out[g] * ip + t.off_out[g + 1] * ig;
+    }
+    return std::fabs(draws) + std::fabs(t.draws.by_draw * t.share * load.siemens * out);
+}
 
 }  // namespace sonora::dsp

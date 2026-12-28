@@ -31,5 +31,7 @@ std::vector<Position> positions(std::uint32_t head, std::uint32_t channels);
 void play(amp::HeadEngine& e, const amp::HeadKnobs& k, std::vector<float>& l, std::vector<float>& r);
 // The fundamental's level, in dB, of a sine too small to clip, at 48 kHz.
 double small_signal_db(amp::HeadEngine& e, const amp::HeadKnobs& k, double hz);
+// The same sine's peak at the loudspeaker's terminals, in volts.
+double small_signal_volts(amp::HeadEngine& e, const amp::HeadKnobs& k, double hz);
 
 }  // namespace sonora::native::suites::amp_heads

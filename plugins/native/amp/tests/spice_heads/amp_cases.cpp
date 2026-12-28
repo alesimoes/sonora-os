@@ -140,6 +140,28 @@ bool reads(const dsp::CircuitSpec& s, HeadKnob knob) {
     return false;
 }
 
+// Gains and masters so low that nothing clips, before the loop or in it: there
+// the drive cancels in a ratio of levels. One position for every head will not
+// do: at 2 Bulwark's lead channel puts 75 V on the load at 3 kHz, and at 0.5
+// Brass is down where the solver's last bits are.
+amp::HeadKnobs quiet_knobs(amp::HeadEngine& e, HeadKnob knob) {
+    constexpr double kQuietVolts = 10.0;
+    amp::HeadKnobs knobs;
+    for (double gain : {0.2, 0.1, 0.05}) {
+        for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master, HeadKnob::Master2,
+                           HeadKnob::Master3})
+            set(knobs.pos, g, gain);
+        double most = 0.0;
+        for (double end : {0.0, 1.0})
+            for (double hz : {80.0, 1000.0, 6000.0}) {
+                set(knobs.pos, knob, end);
+                most = std::max(most, small_signal_volts(e, knobs, hz));
+            }
+        if (most <= kQuietVolts) break;
+    }
+    return knobs;
+}
+
 // The level at the load with the knob at 10, over that with it at 0: the
 // closed loop, both at once, against the engine.
 Case travel_case(const std::string& name, const amp::HeadSpec& h, HeadKnob knob, const std::string& before) {
@@ -172,11 +194,7 @@ Case travel_case(const std::string& name, const amp::HeadSpec& h, HeadKnob knob,
         amp::HeadEngine e;
         if (ref.size() != kTravelPoints) return r.fail(what + ": the reference has other points");
         if (!e.prepare(h, amp::HeadQuality::Standard, 48000.0, 2)) return r.fail(what + ": " + e.error());
-        amp::HeadKnobs knobs;
-        // Low drive, so nothing before the loop clips: it cancels in the ratio.
-        for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master, HeadKnob::Master2,
-                           HeadKnob::Master3})
-            set(knobs.pos, g, 0.2);
+        amp::HeadKnobs knobs = quiet_knobs(e, knob);
         for (std::size_t i = 0; i < kTravelPoints; ++i) {
             set(knobs.pos, knob, 0.0);
             const double low = small_signal_db(e, knobs, kTravelHz[i]);

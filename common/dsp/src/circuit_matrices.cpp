@@ -7,6 +7,8 @@
 // Pots (the netlist writer must use the same laws): Linear is the position,
 // Log is tone_stack_log_taper (9 % at noon), ReverseLog its mirror. No
 // section goes under 1 ohm.
+#include <algorithm>
+
 #include "circuit_cell_impl.h"
 #include "sonora/dsp/tone_stack.h"
 
@@ -76,12 +78,18 @@ const char* CircuitCell::Impl::describe(const CircuitSpec& s) {
     }
     if (s.triodes > kMaxTriodes) return "too many triodes";
     if (s.outputs < 1 || s.outputs > kMaxOutputs) return "the number of outputs is out of range";
+    if (chained) {
+        if (s.outputs != 1) return "a cell that feeds another has two outputs";
+        std::uint32_t parts = 0;
+        while (parts < kMaxParts && spec.part[parts].kind != PartKind::End) ++parts;
+        for (std::uint32_t n = parts - std::min(parts, s.load_parts); n < parts; ++n) spec.part[n] = Part{};
+    }
     const auto use = [&](Node n) {
         if (n >= kNodes) return false;
         used[n] = true;
         return true;
     };
-    for (const Part& part : s.part) {
+    for (const Part& part : spec.part) {
         if (part.kind == PartKind::End) break;
         if (part.kind == PartKind::Supply) {
             if (!use(part.a) || part.a < kFirstFree) return "a supply holds a node it cannot";
@@ -110,10 +118,12 @@ const char* CircuitCell::Impl::describe(const CircuitSpec& s) {
         if (d.c_gp > 0.0) cap[caps++] = {at.grid, at.plate, d.c_gp};
     }
     // A capacitor between held voltages moves nothing: it would only cost a row.
+    // From the source of a joined cell it still draws on the stage before.
     const auto held = [&](Node n) { return n < kFirstFree || is_supply[n]; };
+    const auto drawn = [&](const Cap& c) { return joined && (c.a == kInput || c.b == kInput); };
     std::uint32_t kept = 0;
     for (std::uint32_t m = 0; m < caps; ++m)
-        if (cap[m].a != cap[m].b && !(held(cap[m].a) && held(cap[m].b))) cap[kept++] = cap[m];
+        if (cap[m].a != cap[m].b && (drawn(cap[m]) || !(held(cap[m].a) && held(cap[m].b)))) cap[kept++] = cap[m];
     caps = kept;
     for (std::uint32_t o = 0; o < s.outputs; ++o)
         if (!use(s.output[o])) return "an output names a node out of range";
@@ -126,7 +136,7 @@ const char* CircuitCell::Impl::describe(const CircuitSpec& s) {
         const auto join = [&](Node a, Node b) {
             if (reached[a] || reached[b]) reached[a] = reached[b] = true;
         };
-        for (const Part& part : s.part) {
+        for (const Part& part : spec.part) {
             if (part.kind == PartKind::End) break;
             if (part.kind == PartKind::Resistor) join(part.a, part.b);
             if (part.kind == PartKind::Pot) {
@@ -141,7 +151,7 @@ const char* CircuitCell::Impl::describe(const CircuitSpec& s) {
         free_node[free_count++] = static_cast<Node>(n);
     }
     reads_feedback = used[kFeedback];
-    next_cols = caps + (reads_feedback ? 3 : 2);
+    next_cols = caps + (reads_feedback ? 3 : 2) + (chained ? 1 : 0) + ports;
     return nullptr;
 }
 
@@ -177,6 +187,7 @@ bool CircuitCell::Impl::solve_map(const double (&a)[kNodes][kNodes], std::uint32
     for (std::uint32_t node = 0; node < kNodes; ++node) {
         for (std::uint32_t c = first_col; c < caps + 3; ++c) out.t[node][c] = 0.0;
         for (std::uint32_t c = 0; c < kPorts; ++c) out.ti[node][c] = 0.0;
+        out.tl[node] = 0.0;
         if (is_supply[node]) out.t[node][one] = supply_v[node];
     }
     out.t[kInput][u] = 1.0;
@@ -209,6 +220,7 @@ bool CircuitCell::Impl::solve_map(const double (&a)[kNodes][kNodes], std::uint32
         // Currents are ordered (ip, ig) per valve and ports (vgk, vpk), so
         // current c leaves the node port c ^ 1 starts at, into the cathode.
         for (std::uint32_t c = 0; c < ports; ++c) out.ti[node][c] = between(neg[c], pos[c ^ 1u]);
+        out.tl[node] = between(spec.output[0], kGround);
     }
     return true;
 }
@@ -219,6 +231,7 @@ bool CircuitCell::Impl::build_matrices() noexcept {
     for (std::uint32_t m = 0; m < caps; ++m) stamp(a, cap[m].a, cap[m].b, 2.0 * cap[m].farads * fs);
     Map map;
     if (!solve_map(a, 0, map)) return false;
+    tangent.ready = false;
     const std::uint32_t u = caps, f = caps + 1, one = caps + 2;
 
     const auto front_row = [&](std::uint32_t row, const double* plus, const double* minus) {
@@ -236,6 +249,29 @@ bool CircuitCell::Impl::build_matrices() noexcept {
         front_row(ports + o, map.t[spec.output[o]], nullptr);
         for (std::uint32_t c = 0; c < ports; ++c) out_i[o][c] = map.ti[spec.output[o]][c];
     }
+    double next_l[kNextRows] = {}, next_i[kNextRows][kPorts] = {};
+    if (joined) {
+        // The source's own node: what the parts on it take, less the histories
+        // that push back, plus a grid's current when it is the grid.
+        const std::uint32_t row = ports + spec.outputs;
+        double take[kCols], push = 0.0;
+        for (std::uint32_t c = 0; c < caps + 3; ++c) {
+            take[c] = 0.0;
+            for (std::uint32_t n = 0; n < kNodes; ++n) take[c] += a[kInput][n] * map.t[n][c];
+        }
+        for (std::uint32_t m = 0; m < caps; ++m) take[m] += (cap[m].b == kInput ? 1.0 : 0.0) - (cap[m].a == kInput ? 1.0 : 0.0);
+        front_row(row, take, nullptr);
+        for (std::uint32_t c = 0; c < ports; ++c) {
+            in_i[c] = (pos[c ^ 1u] == kInput ? 1.0 : 0.0) - (neg[c] == kInput ? 1.0 : 0.0);
+            for (std::uint32_t n = 0; n < kNodes; ++n) in_i[c] += a[kInput][n] * map.ti[n][c];
+        }
+        for (std::uint32_t n = 0; n < kNodes; ++n) push += a[kInput][n] * map.tl[n];
+        for (std::uint32_t p = 0; p < ports; ++p) front_l[p] = map.tl[pos[p]] - map.tl[neg[p]];
+        for (std::uint32_t o = 0; o < spec.outputs; ++o) front_l[ports + o] = map.tl[spec.output[o]];
+        front_l[row] = push;
+        for (std::uint32_t m = 0; m < caps; ++m)
+            next_l[m] = 4.0 * cap[m].farads * fs * (map.tl[cap[m].a] - map.tl[cap[m].b]);
+    }
     // Trapezoidal companion: J' = 2 gc (va - vb) - J, of (J, 1, u, f) and i.
     double j_next[kCaps][kCaps + 3];
     for (std::uint32_t m = 0; m < caps; ++m) {
@@ -248,10 +284,11 @@ bool CircuitCell::Impl::build_matrices() noexcept {
         for (std::uint32_t c = 0; c < ports; ++c) next_i[m][c] = two * (map.ti[cap[m].a][c] - map.ti[cap[m].b][c]);
     }
     // The next base is front_w of the next histories.
-    for (std::uint32_t c = 0; c < next_cols; ++c)
+    const std::uint32_t known = next_cols - ports - (chained ? 1 : 0);
+    for (std::uint32_t c = 0; c < known; ++c)
         for (std::uint32_t m = 0; m < caps; ++m) put(next_w, next_cols, m, c, j_next[m][c]);
-    for (std::uint32_t r = 0; r < ports + spec.outputs; ++r) {
-        for (std::uint32_t c = 0; c < next_cols; ++c) {
+    for (std::uint32_t r = 0; r < front_rows(); ++r) {
+        for (std::uint32_t c = 0; c < known; ++c) {
             double acc = c == caps ? front_w[r][caps] : 0.0;
             for (std::uint32_t m = 0; m < caps; ++m) acc += front_w[r][m] * j_next[m][c];
             put(next_w, next_cols, caps + r, c, acc);
@@ -261,7 +298,13 @@ bool CircuitCell::Impl::build_matrices() noexcept {
             for (std::uint32_t m = 0; m < caps; ++m) acc += front_w[r][m] * next_i[m][c];
             next_i[caps + r][c] = acc;
         }
+        for (std::uint32_t m = 0; m < caps; ++m) next_l[caps + r] += front_w[r][m] * next_l[m];
     }
+    take_load();
+    // Drawn, so against what is pushed in.
+    for (std::uint32_t r = 0; chained && r < caps + front_rows(); ++r) put(next_w, next_cols, r, known, -next_l[r]);
+    for (std::uint32_t r = 0; r < caps + front_rows(); ++r)
+        for (std::uint32_t c = 0; c < ports; ++c) put(next_w, next_cols, r, next_cols - ports + c, next_i[r][c]);
     return true;
 }
 
@@ -319,6 +362,7 @@ bool CircuitCell::Impl::solve_operating_point(bool first) noexcept {
         p[r] = (dc.t[pos[r]][u] - dc.t[neg[r]][u]) * input_v + dc.t[pos[r]][one] - dc.t[neg[r]][one];
         for (std::uint32_t c = 0; c < ports; ++c) kdc[r][c] = dc.ti[pos[r]][c] - dc.ti[neg[r]][c];
     }
+    if (chained) load_at_rest(dc, p, kdc);
     State s;
     if (ports > 0) {
         double v[kPorts] = {};
@@ -340,8 +384,9 @@ bool CircuitCell::Impl::solve_operating_point(bool first) noexcept {
         jacobian(k, s.ji, m);  // the predictor uses the running circuit's K
         if (!invert(m, s.m, ports)) return false;
     }
+    if (joined && !rest_draws(a, dc, kdc, s)) return false;
     for (std::uint32_t n = 0; n < kNodes; ++n) {
-        double acc = dc.t[n][u] * input_v + dc.t[n][one];
+        double acc = dc.t[n][u] * input_v + dc.t[n][one] - dc.tl[n] * rest_load;
         for (std::uint32_t c = 0; c < ports; ++c) acc += dc.ti[n][c] * s.i[c];
         op_node[n] = acc;
     }

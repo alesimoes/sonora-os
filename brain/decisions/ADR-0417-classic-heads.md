@@ -31,10 +31,16 @@ is not the older Crown's, which stays bit-identical. Switches reconfigure in
 
 ### 2. A circuit is data
 `dsp::CircuitSpec`: parts, nodes, valves, a mark of origin on each value. `CircuitCell` plays any of
-them (nodal analysis, trapezoidal rule, bounded Newton). A preamp is cut into cells at the plates;
-each cell carries a linear copy of the network it drives, so blocking is kept and only the next
-grid's current pulling the previous plate is lost. `load_parts` lets the reference be uncut and
-measure that loss.
+them (nodal analysis, trapezoidal rule, bounded Newton). A preamp is cut into cells at the plates.
+`load_parts` lets the reference be uncut and measure what the cut loses.
+
+Amended 2026-12-28: **the cells of a preamp are a `CircuitChain`, each loaded by the next one itself.**
+They carried a linear copy of the network they drive, which has neither the next valve's Miller
+capacitance nor its grid's current, and that was the whole of the error measured below. Now each
+sample goes backwards first: every cell gives what it will draw as a straight line in the voltage that
+feeds it, its valves along their slopes. Then forwards, each solved on that line. Where a valve bent
+by more than 0.1 V of the plate before it, the sample is done once more, never oftener. The rest point
+is found the same way, with the capacitors open. The copy serves only a cell played alone.
 
 ### 3. The power stage and its loop
 `dsp::PowerStage`: push-pull pentodes with grid current, screen resistors, fixed or cathode bias,
@@ -246,7 +252,8 @@ and the ngspice reference, so none of them can use another loudspeaker.
 | p99.9 of the whole rig on an idle machine | `sonora-dsp-measure`, each head, stereo, both qualities, at the final build |
 | The model against ngspice after the amendment of section 3 | measured 2026-12-28: `native_amp_heads_spice` fails, see below |
 | The winding capacitances, 1 and 0.5 nF | a measured output transformer of each size: resonance of the open primary |
-| The cut loses under 0.5 dB | **measured 2026-12-28, false**: see below |
+| The cut loses under 0.5 dB | measured 2026-12-28, false for a copied load; the cells now load each other (section 2) |
+| 192 kHz resolves the edges of a head at full gain | **false for harmonics of three heads of nine**: see below. Needs a decision: finer steps cost CPU |
 | 4x is enough at full gain | aliasing at 5 kHz, gain 10, 4x against 16x offline |
 | Transformer inductances and supply volts | none published; the researcher keeps looking, until then assumed |
 | Reading error of the speaker and microphone curves | a second reader on two curves |
@@ -258,10 +265,31 @@ and the ngspice reference, so none of them can use another loudspeaker.
 
 Against the committed ngspice references every single cell and every supply passes its bar. The whole
 preamp does not: small signal up to 1.96 dB off at 10 kHz (Razor channel 1; Apex 1.67, Anvil 1.60; bar
-0.5), and harmonics 2 to 5 from 0.5 to 31 dB off (worst: Razor channel 0, gain 6, 4th harmonic). The
-likely cause, read from the code and not yet proven by a fix: the copy of the next stage that loads a
-cut (section 2) leaves out that stage's grid stopper, its Miller capacitance and its grid current, so
-the treble is not loaded and the clipping is not. The check stays red until the load is right.
+0.5), and harmonics 2 to 5 from 0.5 to 31 dB off (worst: Razor channel 0, gain 6, 4th harmonic): 279
+of 10134 checks.
+
+The cause was the copied load of section 2. Proof: ngspice, given the same cut and the same copies,
+agrees with the model (small signal within 0.26 dB on Razor, Brass and Crown). With the cells loading
+each other every operating point, every small signal and every travel passes, and 12 harmonics are left:
+
+| Harmonic at the inverter's plates | Off by, dB (bar 0.5) |
+|---|---|
+| Brass, gain 10: 2nd, 4th | 0.56, 0.67; other plate 0.99, 0.99 |
+| Bulwark channel 1, 5th: gain 6; gain 10 | 0.75; 1.12 |
+| Bulwark channel 2, 5th: gain 6; gain 10 | 0.51, 0.57; 1.98, 1.69 |
+| Apex channel 2, gain 10, 3rd | 1.05, 1.05 |
+
+Those are the trapezoid's step: plates swing over 100 V in one or two samples at 192 kHz. The same model
+at 3.072 MHz is within 0.09 dB of these references, so the references and the parts are right. At
+384 kHz only Brass still fails (0.98), at 768 kHz none does (worst 0.28). Finer steps in the preamp
+alone are not enough: the inverter's own edge is part of it. The check stays red.
+
+What the chain costs, one amplifier, eco, gain 5, old and new run in turn on a desktop i7-11800H with
+other work on it: 7 % (Chime) to 20 % (Anvil, Apex) more time, Razor 17 %. Single runs strayed by up to
+30 %. The tables of section 8 and below were measured before it.
+
+Two of the 279 were the check's own: Bulwark's travel on channel 2 was measured with 75 V on the load,
+where the loop clips. The knobs before the loop now go down until the load is under 10 V.
 
 Razor's presence at 2 kHz moves 8.2 dB and its resonance at 120 Hz 13.6, against a stated range of 10
 within 1.5: open, for the owner.
