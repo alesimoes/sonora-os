@@ -58,6 +58,9 @@ void InsertModel::refreshTelemetry() {
                 const float fraction = span > 0.0f ? std::clamp((value - info.min) / span, 0.0f, 1.0f) : 0.0f;
                 v.insert(QStringLiteral("value"), static_cast<qreal>(value));
                 v.insert(QStringLiteral("fraction"), static_cast<qreal>(fraction));
+                // A plug-in says "no reading" with a value its own range does not hold
+                // (AS Imager on a mono track, imager.h kNoCorrelation).
+                v.insert(QStringLiteral("inRange"), value >= info.min && value <= info.max);
                 v.insert(QStringLiteral("text"),
                          QStringLiteral("%1 %2").arg(QLocale::c().toString(static_cast<double>(value), 'f', 1), q(info.unit)).trimmed());
             }

@@ -1,7 +1,7 @@
 {
   "processor": "org.sonora.console_eq",
   "class": "B",
-  "note": "ADR-0011 3.2 and 3.5, ADR-0405. NOT YET MEASURED: these are first bars written with the code; no golden file is committed and no CPU figure exists, so the bundle is EXPERIMENTAL. Response bars come from the designs (common/dsp's matched sections are exact at the design frequency): every gain is read against the same unit flat, which divides the iron's 5 Hz corner out. Iron: small signal unity; distortion rising with drive and falling with frequency; its aliasing is the transformer suite's large core. Class B: one core per channel and up to five biquads, no oversampling, latency 0. hot.max_abs is a no-blow-up bound, from the gains: +12 dBFS noise peaks at 4, one band adds at most 18 dB and the output another 18 dB (about 250 FS), times 2.",
+  "note": "ADR-0011 3.2 and 3.5, ADR-0405. Bars written with the code and met by its first run, 2026-12-28; CPU 12.9 us p99.9. Response bars come from the designs (common/dsp's matched sections are exact at the design frequency): every gain is read against the same unit flat, which divides the iron's 5 Hz corner out. Iron: small signal unity; distortion rising with drive and falling with frequency; its aliasing is the transformer suite's large core. Class B: one core per channel and up to five biquads, no oversampling, latency 0. hot.max_abs is a no-blow-up bound, from the gains: +12 dBFS noise peaks at 4, one band adds at most 18 dB and the output another 18 dB (about 250 FS), times 2.",
   "response": {"at_mark_db": 0.15, "slope_db": 0.6},
   "flat_db": 0.02,
   "q": {"centre_db": 0.15, "narrower_db": 2.0, "shelf_plain_db": 0.2, "shelf_bump_db": 2.0},

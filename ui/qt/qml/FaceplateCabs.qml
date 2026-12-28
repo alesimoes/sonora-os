@@ -68,7 +68,7 @@ Item {
     ChoiceDropDown {
         x: 96; y: 14; width: 160; height: 26
         key: "cabinet"
-        labels: cab.face.spec("cabinet").labels
+        labels: cab.face.spec("cabinet").choices
         current: cab.face.now("cabinet").step
         popupParent: cab
         wheelSteps: cab.face.wheelEnabled
@@ -119,7 +119,7 @@ Item {
         x: 520; y: 90; width: 360; height: 26
         visible: cab.shaped
         key: "speaker"
-        labels: cab.face.spec("speaker").labels
+        labels: cab.face.spec("speaker").choices
         current: cab.face.now("speaker").step
         shownText: current === 0 && cab.speaker !== null ? "matched: " + cab.speaker.name : ""
         popupParent: cab

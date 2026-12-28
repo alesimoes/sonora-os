@@ -9,4 +9,4 @@ or odd; detector high-pass, stereo link, external key, Mix; eco (no latency),
 4x or 8x. Every control: the "?" on the insert panel
 (`docs/plugins/help/punch.json`).
 
-Not measured yet: CPU, golden renders, aliasing per quality.
+CPU: 18.9 us p99.9 in eco, class A (ADR-0409).

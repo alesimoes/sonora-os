@@ -109,7 +109,7 @@ Item {
         x: 220; y: 46; width: 460; height: 102; radius: 4
         color: "#17181b"
         border.color: "#3c3f45"
-        Word { cx: 230; cy: 9; text: "REAR PANEL"; color: "#a9a69e" }
+        Word { cx: 46; cy: 12; text: "REAR PANEL"; color: "#a9a69e" }
     }
     RearSwitch {
         y: 61; param: "rectifier"; caption: "RECTIFIER"; upWord: "TUBE"; downWord: "SILICON"; toggleX: 328

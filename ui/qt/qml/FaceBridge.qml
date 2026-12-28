@@ -28,7 +28,7 @@ QtObject {
     }
     function has(key) { return specs[key] !== undefined }
     function now(key) { return values[key] !== undefined ? values[key] : ({ text: "", position: 0, step: -1 }) }
-    function spec(key) { return specs[key] !== undefined ? specs[key] : ({ name: key, origin: 0, defaultPosition: 0, labels: [] }) }
+    function spec(key) { return specs[key] !== undefined ? specs[key] : ({ name: key, origin: 0, defaultPosition: 0, labels: [], choices: [] }) }
     // What the control does, in words; empty for a parameter nobody wrote one for.
     function help(key) { return Words.help(key, Words.unit(has)) }
     // What the control says where it stands: AS Channel's filters read "off"

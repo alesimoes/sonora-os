@@ -132,11 +132,11 @@ std::vector<FaceRack> rest_racks() {
           small("ambience", "AMBIENCE"), small("balance", "BALANCE"),
           // The input's high-pass, next to the balance (ADR-0356 section 10).
           toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
+          select("target", "TARGET", {"PROFILE", "FILE"}),
           // Two level matches, two names (ADR-0356 decision 7): the A/B button's
           // and the running one. The ceiling reads in dBTP, true peak.
           toggle("match", "A/B MATCH", 2), toggle("level_match", "LEVEL MATCH", 2),
-          toggle("guard", "CEILING ON", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
-          select("target", "TARGET", {"PROFILE", "FILE"}, 2),
+          toggle("guard", "CEILING", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
           // The engine, and the Loudness stage that answers to Modern only
           // (ADR-0356 section 16): not drawn on Classic, 0 to 200 %.
           select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),

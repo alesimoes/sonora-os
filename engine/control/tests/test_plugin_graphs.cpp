@@ -4,6 +4,7 @@
 // the right bin at the right level, a watch sets the plugin's wanted flag
 // and an unwatch clears it, the ballistics fall at their rate, and the gain
 // reduction history keeps the newest kGrHistoryPoints in order.
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <memory>
@@ -11,6 +12,8 @@
 #include <set>
 #include <vector>
 
+#include "sonora/api/telemetry_throttle.h"
+#include "sonora/curve_repeat.h"
 #include "sonora/plugin_graphs.h"
 
 using namespace sonora;
@@ -150,12 +153,31 @@ void history() {
     CHECK(again.gr_history.size() == 1);
 }
 
+// A curve that does not change still reaches a client before the second after
+// which it takes the plug-in for stopped, and no more often than it must.
+void unchanged_curve_repeats() {
+    constexpr uint64_t kStale = 1'000'000'000ull;  // ui/qt insert_controller.h, kTelemetryStaleNs
+    api::TelemetryThrottle throttle;
+    CurveRepeat repeat;
+    uint64_t last = 0, longest = 0;
+    int sent = 0;
+    for (uint64_t now = 1; now < 10 * kStale; now += 20'000'000ull) {
+        if (repeat.due(7, now)) throttle.forget(7);
+        if (!throttle.admit(7, 1, now)) continue;
+        if (sent++ > 0) longest = std::max(longest, now - last);
+        last = now;
+    }
+    CHECK(sent >= 20 && sent <= 26);
+    CHECK(longest < kStale / 2);
+}
+
 }  // namespace
 
 int main() {
     sine_level();
     watch_and_ballistics();
     history();
+    unchanged_curve_repeats();
     if (failures == 0) std::printf("plugin_graphs: all passed\n");
     return failures == 0 ? 0 : 1;
 }

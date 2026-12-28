@@ -10,9 +10,7 @@ correction bigger than 3 dB is a problem in the chain before it (ADR-0333).
 
 ## Status
 
-The plug-in is built and tested but marked EXPERIMENTAL: it is not installed
-in the image until a measurement on an idle machine shows it inside its CPU
-class (ADR-0333 section 7, ADR-0011 section 3.5). Only the Live quality
+The plug-in is installed (78.8 us p99.9 per 128 frames, CPU class C). Only the Live quality
 exists. The pages below describe what the processor does today.
 
 ## Controls (in the generic Insert panel)

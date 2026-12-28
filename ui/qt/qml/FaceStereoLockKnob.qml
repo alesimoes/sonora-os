@@ -19,7 +19,7 @@ Item {
         face: dial.face; param: dial.param
         size: 36; look: "pointer"; pointerColour: "#3fd0c4"
         x: dial.cx - size / 2; y: 0
-        marks: dial.marks; markPx: 11; markRadius: size / 2 + 8; ink: "#b3ab92"
+        marks: dial.marks; markPx: 11; markRadius: size / 2 + 6; anchored: true; ink: "#b3ab92"
     }
     Text {
         x: dial.cx - width / 2; y: 50

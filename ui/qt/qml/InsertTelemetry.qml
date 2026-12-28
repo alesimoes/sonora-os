@@ -251,7 +251,7 @@ Column {
             kind: modelData.kind
             readonly property var now: telemetry.inserts.panelMeterValues[modelData.id] !== undefined
                                        ? telemetry.inserts.panelMeterValues[modelData.id] : ({ valid: false })
-            valid: now.valid === true
+            valid: now.valid === true && (modelData.kind !== "other" || now.inRange)
             // The LFO's phase is the dot of the shape graph, not a bar; the
             // gain reduction of a transfer curve is its bar.
             visible: telemetry.anyValid && telemetry.groupedIds.indexOf(modelData.id) < 0

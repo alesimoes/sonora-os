@@ -68,7 +68,7 @@ Item {
     // The legend strip.
     Rectangle { x: 192; y: 169; width: 516; height: 28; color: "#e8892b"; border { color: head.ink; width: 3 } }
     Repeater {
-        model: [["POWER", 218], ["OUTPUT", 272], ["VOLUME", 372], ["BASS", 434], ["MIDDLE", 492],
+        model: [["POWER", 227], ["OUTPUT", 281], ["VOLUME", 372], ["BASS", 434], ["MIDDLE", 492],
                 ["TREBLE", 550], ["GAIN", 612], ["GUITAR", 674]]
         Legend { required property var modelData; cx: modelData[1]; y: 177; text: modelData[0] }
     }
@@ -77,7 +77,7 @@ Item {
     FaceToggle {
         face: head.face
         mini: true
-        x: 218 - width / 2
+        x: 227 - width / 2
         y: head.row - height / 2
         up: !head.bypassed
         upLabel: "ON"; downLabel: "OFF"
@@ -89,14 +89,14 @@ Item {
         face: head.face
         param: "power"
         mini: true
-        x: 272 - width / 2
+        x: 281 - width / 2
         y: head.row - height / 2
         upLabel: "7 W"; downLabel: "15 W"
         ink: head.ink; labelPx: 9
     }
     // The lamp: lit while the amplifier is in.
-    Rectangle { x: 310; y: head.row - 12; width: 24; height: 24; radius: 12; color: "#9b9da1" }
-    Rectangle { x: 313; y: head.row - 9; width: 18; height: 18; radius: 9
+    Rectangle { x: 316; y: head.row - 12; width: 24; height: 24; radius: 12; color: "#9b9da1" }
+    Rectangle { x: 319; y: head.row - 9; width: 18; height: 18; radius: 9
                 color: head.bypassed ? "#5a4320" : "#ffb33c" }
 
     FaceKnob { face: head.face; param: "master"; look: "pointer"; size: 42; x: 372 - size / 2; y: head.row - size / 2 }

@@ -103,7 +103,7 @@ Item {
              font { pixelSize: 9; letterSpacing: 3 } }
 
     // The control panel.
-    Rectangle { x: 34; y: 164; width: 832; height: 110; color: "#0e0e0f"
+    Rectangle { x: 34; y: 164; width: 832; height: 115; color: "#0e0e0f"
                 border { color: head.line; width: 1.5 } }
 
     FaceToggle {

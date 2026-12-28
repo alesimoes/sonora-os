@@ -102,10 +102,11 @@ Owner: "it has to put the sound exactly on top of the original sound".
 - **Live** (0 ms) is the explicit choice for playing through the plugin. It is
   late by the detection time and says by how much.
 
-Unmeasured: whether 4 to 6 ms of attack is enough to reject leakage. S2 reports
-false triggers at 5, 10 and 15 ms of attack; changing the constant changes the
-reported latency and nothing else in the contract, and must happen before the
-plugin is installed.
+Measured 2026-12-28 (`native_drumtrigger_leakage`, synthetic strokes, Reject 50 %,
+40 strokes a pair): the snare is told from the other four pads every time, and
+the kick and the three toms are never told from one another, the same at 5, 10
+and 15 ms of attack. A longer attack buys nothing, so the constant stays; Veto
+or a key bus is what separates those pads.
 
 ## 5. Kits are picked by name
 

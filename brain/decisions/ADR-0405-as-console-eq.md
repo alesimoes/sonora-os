@@ -1,6 +1,6 @@
 # ADR-0405: AS Console EQ
 
-Status: Proposed (code written, CPU and golden files unmeasured). Date: 2026-12-27.
+Status: Proposed (built and measured 2026-12-28). Date: 2026-12-27.
 
 ## Summary
 
@@ -8,8 +8,7 @@ A new native processor, `org.sonora.console_eq` ("AS Console EQ"): the three-ban
 console module of the research note of 2026-12-27 (section 8), drawn and voiced
 by us, with its own console-module faceplate and a response drawer (design:
 `docs/design/console-channel/`, plan `planning/plans/native-console-eq.md`).
-It adds no dependency and changes no contract. It ships `EXPERIMENTAL` (built
-and tested, not installed) until CPU class B is measured.
+It adds no dependency and changes no contract. Measured 2026-12-28 (desktop i7-11800H, Release, 48 kHz, 128 frames, 20 s): p99.9 12.9 us, inside class B (60 us). Golden files are committed and the bundle is installed.
 
 ## Decisions
 

@@ -80,7 +80,7 @@ Item {
         objectName: "faceCabRigChoice_" + param
         x: 390; width: 196; height: 26
         key: param
-        labels: pickList.host.face.spec(param).labels
+        labels: pickList.host.face.spec(param).choices
         current: pickList.host.face.now(param).step
         shownText: current === 0 ? "matched: " + playing : ""
         popupParent: pickList.host.popupParent

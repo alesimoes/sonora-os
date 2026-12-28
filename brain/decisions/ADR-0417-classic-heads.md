@@ -244,12 +244,33 @@ and the ngspice reference, so none of them can use another loudspeaker.
 | Assumption | Measurement |
 |---|---|
 | p99.9 of the whole rig on an idle machine | `sonora-dsp-measure`, each head, stereo, both qualities, at the final build |
-| The model against ngspice after the amendment of section 3 | the committed references, which do not exist yet |
+| The model against ngspice after the amendment of section 3 | measured 2026-12-28: `native_amp_heads_spice` fails, see below |
 | The winding capacitances, 1 and 0.5 nF | a measured output transformer of each size: resonance of the open primary |
-| The cut loses under 0.5 dB | uncut reference, whole preamp |
+| The cut loses under 0.5 dB | **measured 2026-12-28, false**: see below |
 | 4x is enough at full gain | aliasing at 5 kHz, gain 10, 4x against 16x offline |
 | Transformer inductances and supply volts | none published; the researcher keeps looking, until then assumed |
 | Reading error of the speaker and microphone curves | a second reader on two curves |
 | The speakers' coil figures: we have not yet found them all published | L1: fit to the makers' impedance curves, worst error per speaker stated |
 | An open back leaves the resonance as in free air | none planned; an impedance sweep of a real combo |
 | The convolver's 40 to 60 us, and 0.1 s for a response | `sonora-dsp-measure` with `cab` on and off; time of `prepare()` |
+
+### Measured at the first whole build, 2026-12-28
+
+Against the committed ngspice references every single cell and every supply passes its bar. The whole
+preamp does not: small signal up to 1.96 dB off at 10 kHz (Razor channel 1; Apex 1.67, Anvil 1.60; bar
+0.5), and harmonics 2 to 5 from 0.5 to 31 dB off (worst: Razor channel 0, gain 6, 4th harmonic). The
+likely cause, read from the code and not yet proven by a fix: the copy of the next stage that loads a
+cut (section 2) leaves out that stage's grid stopper, its Miller capacitance and its grid current, so
+the treble is not loaded and the clipping is not. The check stays red until the load is right.
+
+Razor's presence at 2 kHz moves 8.2 dB and its resonance at 120 Hz 13.6, against a stated range of 10
+within 1.5: open, for the owner.
+
+CPU, whole rig with the cabinet, default settings, eco, best of three passes per block, p99.9 us per 128
+frames at 48 kHz, one amplifier and two (desktop i7-11800H):
+
+| Razor | Brass | Crown | Anvil | Chime | Bulwark | Forge | Ember | Apex |
+|---|---|---|---|---|---|---|---|---|
+| 501 / 969 | 525 / 1025 | 539 / 1021 | 312 / 613 | 262 / 516 | 633 / 1239 | 433 / 853 | 302 / 594 | 376 / 747 |
+
+None meets class E (250 us), on one amplifier or two. They ship over their class.

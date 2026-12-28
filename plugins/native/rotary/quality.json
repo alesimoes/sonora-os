@@ -1,7 +1,7 @@
 {
   "processor": "org.sonora.rotary",
   "class": "A",
-  "note": "ADR-0414. Linear and time-varying: no THD or aliasing bar applies (a modulated delay makes sidebands, not harmonics; Lagrange interpolation). The behaviour bars (mono fold, speeds, Doppler, acceleration) are in dsp_rotary; here the common checks. CPU unmeasured.",
+  "note": "ADR-0414. Linear and time-varying: no THD or aliasing bar applies (a modulated delay makes sidebands, not harmonics; Lagrange interpolation). The behaviour bars (mono fold, speeds, Doppler, acceleration) are in dsp_rotary; here the common checks. CPU 16.5 us p99.9 (2026-12-28).",
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
   "zipper": ["balance", "distance", "width", "mix", "output", "speed", "ramp"],

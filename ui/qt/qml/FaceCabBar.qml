@@ -16,8 +16,8 @@ Item {
     // Where a handle not yet let go stands; -1: at the parameter.
     property real pending: -1
     readonly property real position: pending >= 0 ? pending : bar.face.now(param).position
-    readonly property string shown: pending >= 0 ? (pending * maxDistance).toFixed(1) + " cm"
-                                                 : bar.face.shownText(param)
+    readonly property string shown: maxDistance > 1 ? (position * maxDistance).toFixed(1) + " cm"
+                                                     : bar.face.shownText(param)
     function set(p) {
         const to = Math.max(0, Math.min(1, p))
         if (to === bar.face.now(param).position) return

@@ -89,6 +89,7 @@
 #include "sonora/loop_preview_service.h"
 #include "sonora/render_in_place.h"
 #include "sonora/consolidate_job.h"
+#include "sonora/curve_repeat.h"
 #include "sonora/machine_latency.h"
 #include "sonora/model/operations.h"
 #include "sonora/model/preset_step.h"
@@ -638,6 +639,7 @@ private:
     // hosts' regions and sent to the clients at most kTelemetryMaxHz each.
     void forward_telemetry();
     api::TelemetryThrottle telemetry_throttle_;
+    CurveRepeat curve_repeat_;
     std::vector<PluginHosting::TelemetryRead> telemetry_reads_;
     std::set<uint64_t> telemetry_live_;
     // ADR-0272: the watched inserts' spectra and every GR history.

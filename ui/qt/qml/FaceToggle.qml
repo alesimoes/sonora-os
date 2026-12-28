@@ -38,7 +38,7 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; top: parent.top }
         text: tg.upLabel
         color: tg.ink
-        opacity: tg.up ? 1 : 0.7
+        opacity: tg.up ? 1 : 0.8
         font { family: Theme.fontFamily; pixelSize: tg.labelPx; letterSpacing: 0.8
                weight: tg.up ? Font.Bold : Font.Normal }
     }
@@ -47,7 +47,7 @@ Item {
         anchors { horizontalCenter: parent.horizontalCenter; bottom: parent.bottom }
         text: tg.downLabel
         color: tg.ink
-        opacity: tg.up ? 0.7 : 1
+        opacity: tg.up ? 0.8 : 1
         font { family: Theme.fontFamily; pixelSize: tg.labelPx; letterSpacing: 0.8
                weight: tg.up ? Font.Normal : Font.Bold }
     }

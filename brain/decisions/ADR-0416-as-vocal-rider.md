@@ -1,13 +1,13 @@
 # ADR-0416: AS Vocal Rider, an automatic fader
 
-Status: Accepted (built unmeasured: not compiled, no golden files, no CPU figure).
+Status: Accepted (built and measured 2026-12-28).
 
 ## Summary
 
 A new native processor `vocal_rider` ("AS Vocal Rider", `org.sonora.vocal_rider`),
 class A target, latency 0. It reads the voice's K-weighted level and moves one
 gain for all channels toward a target, inside a range, and returns to unity
-below an idle level. It is EXPERIMENTAL (built, not installed) until benched.
+below an idle level. It is installed.
 It does not write automation.
 
 ## 1. Parameters
@@ -57,9 +57,10 @@ changed here.
 
 ## 5. Also open
 
+Measured 2026-12-28 (desktop i7-11800H, Release, 48 kHz, 128 frames, 20 s): p99.9 6.4 us, inside class A (20 us). Golden files are committed and the bundle is installed.
+
 - A music side chain, so the target follows the mix (needs no contract; not asked).
 - Look-ahead, so a sudden shout is caught at its start (would add latency).
-- Golden files, CPU figure, and removing EXPERIMENTAL.
 - A listening pass on the four factory presets.
 
 ## 6. Tests

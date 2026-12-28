@@ -132,13 +132,13 @@ Item {
     Dial { param: "master"; cx: 601; caption: "MASTER" }
 
     FaceToggle {
-        x: 655 - width / 2
+        x: 659 - width / 2
         y: 120 - height / 2
         face: head.face
         param: "bright"
         mini: true
     }
-    Legend { cx: 655; cy: 159; text: "BRIGHT"; font.pixelSize: 8 }
+    Legend { cx: 659; cy: 159; text: "BRIGHT"; font.pixelSize: 8 }
 
     // The pilot lamp: lit while the head plays.
     Rectangle {

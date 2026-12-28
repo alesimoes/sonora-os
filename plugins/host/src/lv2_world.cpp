@@ -40,6 +40,15 @@ std::string node_string(const LilvNode* n) {
     return n ? std::string(lilv_node_as_string(n)) : std::string();
 }
 
+// The units whose LV2 name is not how they are written.
+std::string unit_fallback(const std::string& name) {
+    static constexpr const char* kWritten[][2] = {
+        {"db", "dB"}, {"pc", "%"}, {"hz", "Hz"}, {"khz", "kHz"}, {"mhz", "MHz"}, {"semitone12TET", "semi"}};
+    for (const auto& [lv2, written] : kWritten)
+        if (name == lv2) return written;
+    return name;
+}
+
 }  // namespace
 
 // ---------------------------------------------------------------------------
@@ -181,15 +190,15 @@ void Lv2World::describe_control(const LilvPlugin* p, const LilvPort* port, PortI
         pi.steps = uint32_t(pi.max - pi.min) + 1;
     if (LilvNode* unit = lilv_port_get(p, port, n.unit)) {
         // units.ttl gives each unit a symbol ("dB", "Hz"); a plugin's own
-        // unit is a blank node with one. A unit URI whose description is
-        // not installed falls back to its name.
+        // unit is a blank node with one. units.ttl is lv2-dev's, which a
+        // machine that only runs Sonora does not have: unit_fallback().
         if (LilvNode* sym = lilv_world_get(world_, unit, n.unit_symbol, nullptr)) {
             pi.units = node_string(sym);
             lilv_node_free(sym);
         } else if (lilv_node_is_uri(unit)) {
             const std::string u = node_string(unit);
             const auto cut = u.find_last_of("#/");
-            pi.units = cut == std::string::npos ? u : u.substr(cut + 1);
+            pi.units = unit_fallback(cut == std::string::npos ? u : u.substr(cut + 1));
         }
         lilv_node_free(unit);
     }

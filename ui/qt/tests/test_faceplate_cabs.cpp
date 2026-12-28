@@ -34,14 +34,19 @@ api::PluginInfo cabinet_plugin() {
     using facecat::knob;
     api::PluginParam position = choice("position", "Position", {"cap", "cap edge", "cone", "mid cone", "surround"}, "");
     position.default_value = 1.0f;
+    // As the bundle's own entry says it: twelve choices with no widget named,
+    // which the plain panel makes a knob.
+    api::PluginParam cabinet = choice("cabinet", "Cabinet",
+                                      {"own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern",
+                                       "8x10 bass", "4x12 slant", "4x12 straight", "4x12 oversize", "2x12 combo",
+                                       "2x12 closed"},
+                                      "");
+    cabinet.widget = static_cast<uint32_t>(api::PluginWidget::Auto);
     return facecat::entry(
         "cab", "AS Cab",
         {knob("output", "Output", -24.0f, 12.0f, 0.0f, "dB", ""), knob("mix", "Mix", 0.0f, 100.0f, 100.0f, "%", ""),
          facecat::toggle("trim", "Trim", 0.0f, ""), facecat::toggle("normalise", "Normalise", 0.0f, ""),
-         choice("cabinet", "Cabinet",
-                {"own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern", "8x10 bass",
-                 "4x12 slant", "4x12 straight", "4x12 oversize", "2x12 combo", "2x12 closed"},
-                ""),
+         cabinet,
          choice("mic", "Microphone", {"dynamic", "ribbon", "large dynamic", "condenser"}, ""), position,
          knob("low_cut", "Low cut", 20.0f, 500.0f, 20.0f, "Hz", ""),
          knob("high_cut", "High cut", 2000.0f, 20000.0f, 20000.0f, "Hz", ""),
@@ -86,6 +91,8 @@ int panel() {
     r.polish();
     QQuickItem* plate = named(r.root, k("faceplate_cabs"));
     CHECK(plate != nullptr && plate->isVisible());
+    CHECK(named(plate, k("choicebox_label_cabinet"))->property("text").toString() == k("4x12 slant"));
+    CHECK(named(r.root, k("choiceitem_cabinet_11")) != nullptr);
 
     // A drag on the front: the nearest place by radius.
     QQuickItem* front = named(plate, k("faceCabFront"));

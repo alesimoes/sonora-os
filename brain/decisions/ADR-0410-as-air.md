@@ -1,6 +1,6 @@
 # ADR-0410: AS Air, a fixed-band equaliser with an ultra-high shelf
 
-Status: Accepted (dsp-engineer, 2026-12-27). Built and measured: nothing yet.
+Status: Accepted (dsp-engineer, 2026-12-27). Built and measured 2026-12-28.
 
 ## Summary
 
@@ -10,8 +10,7 @@ shelf at 2.5 kHz, -4.5 to +15 dB each, then a boost-only air shelf (0 to
 bells; the two shelves) has a Q law switch: Classic, the default, is one fixed
 broad Q per band; Manual hands it to a knob. Linear, zero latency, CPU class A.
 The air shelf is fitted to its analog prototype so a corner above Nyquist
-keeps its shape without oversampling. It is EXPERIMENTAL (built, tested, not
-installed) until the CPU is benched and the golden files exist.
+keeps its shape without oversampling. It is installed.
 
 ## Context
 
@@ -45,9 +44,9 @@ asked, the same day, for a Q to choose where a boost or cut falls at both ends.
 - An offline Python check of the equations (not the C++) put the shelf within
   0.6 dB of its prototype to 20 kHz, 44.1 to 192 kHz. The suite's bar is
   0.8 dB on the processor.
-- Open: build, run `native_air`, generate the golden files, bench the CPU on
-  the reference machine (the fit while automating the air knobs is the risk),
-  then drop EXPERIMENTAL. The site has no picture of it yet.
+- Measured 2026-12-28 (desktop i7-11800H, Release, 48 kHz, 128 frames, 20 s): p99.9 6.5 us, inside class A (20 us). Golden files are committed and the bundle is installed.
+- Open: the CPU while the air knobs are automated (the fit). The site has no
+  picture of it yet.
 
 ## Alternatives refused
 

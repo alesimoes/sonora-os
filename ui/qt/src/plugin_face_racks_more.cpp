@@ -43,7 +43,7 @@ std::vector<FaceRack> more_racks() {
           big("mix", "MIX"), select("speed", "ROTOR", {"SLOW", "FAST", "BRAKE"}), small("ramp", "RAMP TIME"),
           small("output", "OUTPUT")}},
         // A phase shifter: stomp-box orange, the sweep first.
-        {"phaser", "AS Phaser", "AS Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff2a1a0a, "hammer", 2,
+        {"phaser", "AS Phaser", "AS Phaser", "PHASE SHIFTER", 0xffc9741f, 0xffa85d14, 0xff0e0803, "hammer", 2,
          "knurled", false,
          {big("rate", "RATE"), big("depth", "DEPTH"), big("freq", "CENTRE"), big("mix", "MIX"),
           small("delay", "DELAY"), small("spread", "SPREAD"), small("feedback", "FEEDBACK"),
@@ -77,7 +77,7 @@ std::vector<FaceRack> more_racks() {
           small("speed", "SPEED"), small("link", "LINK"),
           toggle("level_match", "LEVEL MATCH")}},
         // A tube drive: amber, the glass's own noises on small knobs.
-        {"tube", "AS Tube", "AS Tube", "TUBE DRIVE", 0xffb0722a, 0xff8f5b1f, 0xff1f1408, "hammer", 3,
+        {"tube", "AS Tube", "AS Tube", "TUBE DRIVE", 0xffb0722a, 0xff8f5b1f, 0xff0e0803, "hammer", 3,
          "pointer", false,
          {big("drive", "DRIVE", {"-12", "0", "+12", "+24", "+36"}), big("output", "OUTPUT", out24), big("mix", "MIX"),
           // Sag is the output stage's supply sag: with IRON at 0 that stage is not run

@@ -256,6 +256,12 @@ add_test(NAME plugin_host_probe_widen
          WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
 set_tests_properties(plugin_host_probe_widen PROPERTIES LABELS plugins PASS_REGULAR_EXPRESSION
   "\"audio_in\":1,\"audio_out\":2,[^\n]*\"ok\":true,[^\n]*\"channels\":1,\"replicas\":1")
+# "dB", not the unit's LV2 name "db", where units.ttl (lv2-dev) is not installed.
+add_test(NAME plugin_host_probe_units
+         COMMAND sonora-plugin-host --probe "urn:sonora:test#lookahead" --bundle lv2/sonora-test.lv2
+         WORKING_DIRECTORY ${CMAKE_BINARY_DIR})
+set_tests_properties(plugin_host_probe_units PROPERTIES LABELS plugins ENVIRONMENT "LV2_PATH=/nonexistent"
+  PASS_REGULAR_EXPRESSION "\"key\":\"gain\"[^\n]*\"unit\":\"dB\"")
 # A host whose engine is already gone exits before it maps anything: the
 # death signal requested after the engine died would never fire.
 add_test(NAME plugin_host_orphan

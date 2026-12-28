@@ -124,7 +124,7 @@
     },
     {
       "topic": "Quality",
-      "text": "Half-band FIR oversampling with exact reported latency. Not yet benched; the plug-in is experimental."
+      "text": "Half-band FIR oversampling with exact reported latency."
     },
     {
       "topic": "Channels",

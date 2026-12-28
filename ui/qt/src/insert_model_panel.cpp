@@ -139,6 +139,11 @@ void InsertModel::refreshPanel() {
             m.insert(QStringLiteral("control"), control_text);
             m.insert(QStringLiteral("steps"), steps);
             m.insert(QStringLiteral("labels"), labels);
+            // Every name of a choice, for a face that lists them where the
+            // plain panel has a knob (more steps than a row holds).
+            QStringList choices;
+            for (const std::string& name : each.labels) choices << q(name);
+            m.insert(QStringLiteral("choices"), choices);
             m.insert(QStringLiteral("choiceStyle"),
                      QString::fromLatin1(choice_style_name(choose_choice_style(label_text, steps))));
             m.insert(QStringLiteral("origin"), param_origin(each));

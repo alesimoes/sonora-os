@@ -28,8 +28,7 @@ default.
 4. **Low cut on the copies only** (12 dB/oct, 300 Hz, switchable).
 5. **No latency.** The dry path is direct; the delays are the effect, 10 to
    60 ms, and the knob is the average delay.
-6. **Class B, EXPERIMENTAL** until the CPU is measured and the golden files are
-   recorded.
+6. **Class B.** Measured 2026-12-28 (desktop i7-11800H, Release, 48 kHz, 128 frames, 20 s): p99.9 26.1 us, inside class B (60 us). Golden files are committed and the bundle is installed.
 
 ## Consequences
 

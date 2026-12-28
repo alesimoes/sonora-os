@@ -25,7 +25,10 @@ Item {
     readonly property bool fromRight: kind === "gain_reduction"
     // Levels turn amber near the top of the range and red at it; the gain
     // reduction is information, not a warning, and keeps one colour.
+    // So does a flag or a pitch: full is not too much there.
+    readonly property bool level: kind === "input" || kind === "output"
     readonly property color fill: kind === "gain_reduction" ? Theme.caution
+                                  : !level ? Theme.input
                                   : fraction > 0.97 ? Theme.alarm
                                   : fraction > 0.88 ? Theme.caution : Theme.input
 

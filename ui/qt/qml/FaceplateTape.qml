@@ -274,11 +274,11 @@ FacePanel {
     }
     FaceSelector {
         face: tape.face; param: "quality"
-        size: 34; x: 816 - size / 2; y: 190 - size / 2
+        size: 34; x: 821 - size / 2; y: 190 - size / 2
         marks: ["ECO", "STD", "HIGH", "OFF"]; spread: 110; ink: tape.cream; markPx: 8
     }
     Text {
-        x: 816 - width / 2; y: 214; text: "OVERSAMPLING"; color: tape.cream
+        x: 821 - width / 2; y: 214; text: "OVERSAMPLING"; color: tape.cream
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.2 }
     }
 
@@ -286,11 +286,11 @@ FacePanel {
     // (ADR-0369); Open is the default of a new instance.
     FaceSelector {
         face: tape.face; param: "voicing"
-        size: 30; x: 766 - size / 2; y: 130 - size / 2
+        size: 30; x: 763 - size / 2; y: 130 - size / 2
         marks: ["CLASSIC", "OPEN"]; spread: 45; ink: tape.cream; markPx: 8
     }
     Text {
-        x: 766 - width / 2; y: 156; text: "VOICING"; color: tape.cream
+        x: 763 - width / 2; y: 156; text: "VOICING"; color: tape.cream
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.2 }
     }
 

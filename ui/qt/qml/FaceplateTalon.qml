@@ -90,35 +90,35 @@ FacePanel {
     Value { param: "output"; x: 252 - width / 2; y: 128 }
 
     Text {
-        x: 372 - width / 2; y: 11
+        x: 372 - width / 2; y: 9
         text: "ATTACK"; color: talon.ink
         font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1.6 }
     }
     FaceKnob {
         face: talon.face; param: "attack"; invert: true
-        x: 372 - size / 2; y: 55 - size / 2
+        x: 372 - size / 2; y: 50 - size / 2
         look: "knurled"; size: 28
         marks: ["1", "2", "3", "4", "5", "6", "7"]
         markPx: 9; markRadius: 25; ink: talon.ink
     }
     Value { param: "attack"; x: 372 - width / 2; y: 72 }
     Text {
-        x: 372 - width / 2; y: 85
+        x: 372 - width / 2; y: 83
         text: "RELEASE"; color: talon.ink
         font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 1.6 }
     }
     FaceKnob {
         face: talon.face; param: "release"; invert: true
-        x: 372 - size / 2; y: 126 - size / 2
+        x: 372 - size / 2; y: 122 - size / 2
         look: "knurled"; size: 28
         marks: ["1", "2", "3", "4", "5", "6", "7"]
         markPx: 9; markRadius: 25; ink: talon.ink
     }
 
-    Value { param: "release"; x: 372 - width / 2; y: 144 }
+    Value { param: "release"; x: 372 - width / 2; y: 145 }
 
     Text {
-        x: 432; y: 13
+        x: 464 - width; y: 13
         text: "RATIO"; color: talon.ink
         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.6 }
     }

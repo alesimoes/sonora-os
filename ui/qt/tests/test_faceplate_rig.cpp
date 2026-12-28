@@ -134,6 +134,9 @@ int panel() {
     QQuickItem* rig = named(r.root, k("faceCabRig"));
     CHECK(rig != nullptr && rig->isVisible());
 
+    // Taller than this window: the panel says there is more below.
+    CHECK(named(r.root, k("insertPanelScrollBar"))->isVisible());
+
     // AS Cab follows on the same track: two cabinets, until this one is off.
     QQuickItem* two = named(rig, k("faceCabRigTwo"));
     CHECK(two != nullptr && two->isVisible());

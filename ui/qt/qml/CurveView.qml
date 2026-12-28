@@ -49,14 +49,15 @@ Item {
             ctx.reset()
             const w = width, h = height
             const left = 30, bottom = 14
-            const pw = w - left - 6, ph = h - bottom - 6
+            const top = 20  // the title's line
+            const pw = w - left - 6, ph = h - bottom - top
             function px(x) {
                 const t = view.xLog ? Math.log(x / view.xMin) / Math.log(view.xMax / view.xMin)
                                     : (x - view.xMin) / (view.xMax - view.xMin)
                 return left + Math.max(0, Math.min(1, t)) * pw
             }
             function py(y) {
-                return 6 + (1 - (Math.max(view.yMin, Math.min(view.yMax, y)) - view.yMin) / (view.yMax - view.yMin)) * ph
+                return top + (1 - (Math.max(view.yMin, Math.min(view.yMax, y)) - view.yMin) / (view.yMax - view.yMin)) * ph
             }
             ctx.font = "9px sans-serif"
             ctx.lineWidth = 1
@@ -84,8 +85,8 @@ Item {
             for (const x of marks) {
                 ctx.strokeStyle = "#1d2127"
                 ctx.beginPath()
-                ctx.moveTo(Math.round(px(x)) + 0.5, 6)
-                ctx.lineTo(Math.round(px(x)) + 0.5, 6 + ph)
+                ctx.moveTo(Math.round(px(x)) + 0.5, top)
+                ctx.lineTo(Math.round(px(x)) + 0.5, top + ph)
                 ctx.stroke()
                 const label = x >= 1000 ? (x / 1000) + "k" : "" + Math.round(x)
                 if (label[0] === "1" || label[0] === "2" || label[0] === "5" || !view.xLog) {

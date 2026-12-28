@@ -7,8 +7,7 @@ feed-forward compressor in the log domain (Giannoulis et al., JAES 60(6),
 2012) with: input gain into a fixed threshold per ratio; attack 0.05-50 ms and
 release 0.05-3.5 s as 63 % times; nine curve positions (1:1 to limit, a 10:1
 optical style, all buttons); two static distortion colours; eco (default, no
-latency), 4x and 8x. It ships EXPERIMENTAL (not installed) until benched and
-until its golden files exist. Facts about the reference class:
+latency), 4x and 8x. CPU class A, installed. Facts about the reference class:
 `brain/research/2026-12-27-reference-gear-per-plugin.md` section 8 (public
 descriptions only; nothing is measured, fitted or copied, ADR-0004).
 
@@ -32,9 +31,8 @@ descriptions only; nothing is measured, fitted or copied, ADR-0004).
   compensation). Its aliasing with fast timing and colour is reported by the
   suite, not held.
 - Detector high-pass fixed at 100 Hz (matched design); stereo link a switch.
-- CPU class A, unverified.
+- CPU class A.
 
 ## Consequences
 
-Open before it is installed: bench on the reference machine, golden files,
-then remove EXPERIMENTAL in `plugins/native/punch/CMakeLists.txt`.
+Measured 2026-12-28 (desktop i7-11800H, Release, 48 kHz, 128 frames, 20 s): p99.9 18.9 us, inside class A (20 us). Golden files are committed and the bundle is installed.

@@ -134,7 +134,7 @@ FacePanel {
                 face: hum.face; param: modelData[0]
                 x: modelData[2] - size / 2; y: 38 - size / 2
                 look: "knurled"; size: 40
-                marks: modelData[3]; markPx: 8; markRadius: 30; ink: hum.ink
+                marks: modelData[3]; markPx: 8; markRadius: 27; anchored: true; ink: hum.ink
             }
             Text {
                 x: modelData[2] - width / 2; y: 68; text: modelData[1]; color: hum.ink

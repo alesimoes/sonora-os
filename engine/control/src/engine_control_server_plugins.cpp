@@ -396,6 +396,7 @@ void EngineControlServer::forward_telemetry() {
         api::PluginTelemetry frame;
         if (info == nullptr || !telemetry_frame(*info, r.insert, r.snapshot, frame)) continue;
         const bool watched = plugin_graphs_.watched(r.insert);
+        if (info->meters.empty() && curve_repeat_.due(r.insert, now)) telemetry_throttle_.forget(r.insert);
         if (!telemetry_throttle_.admit(r.insert, PluginGraphs::progress(r.snapshot.sequence, r.block, watched),
                                        now))
             continue;
@@ -407,7 +408,10 @@ void EngineControlServer::forward_telemetry() {
     }
     // An insert that is gone starts afresh if its id ever comes back.
     for (const uint64_t id : telemetry_live_)
-        if (live.count(id) == 0) telemetry_throttle_.forget(id);
+        if (live.count(id) == 0) {
+            telemetry_throttle_.forget(id);
+            curve_repeat_.forget(id);
+        }
     plugin_graphs_.forget_except(live);
     telemetry_live_ = std::move(live);
 }

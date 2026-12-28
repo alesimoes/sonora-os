@@ -538,6 +538,7 @@ Item {
         // screen must not leave the controls no room, or push itself off.
         Item {
         id: scrollArea
+        readonly property Flickable view: flick
         anchors { left: parent.left; right: parent.right; top: head.bottom; bottom: parent.bottom
                   margins: Theme.space4; topMargin: Theme.space3 }
         clip: true
@@ -684,6 +685,14 @@ Item {
                 }
             }
         }
+        }
+        // In the margin, so the panel keeps its width: says there is more below.
+        StripScrollBar {
+            flick: scrollArea.view
+            vertical: true
+            thumbName: "insertPanelScrollBar"
+            width: Theme.space3
+            anchors { left: scrollArea.right; top: scrollArea.top; bottom: scrollArea.bottom }
         }
     }
 }
