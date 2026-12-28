@@ -1,0 +1,48 @@
+{
+  "schema": 1,
+  "native": "exciter",
+  "name": "AS Exciter",
+  "product": "AS Exciter",
+  "family": "Distortion",
+  "title": "AS Exciter harmonic enhancer",
+  "tagline": "Air and presence on top, and bass that a small speaker can show.",
+  "what": "The signal passes untouched. Beside it, two side paths take a part of it, drive it into a soft curve that makes new harmonics, and add the result back: the high side from High tune up, the low side from Low tune down. With both Mix knobs at 0 the unit does nothing.",
+  "when": [
+    "A voice or an acoustic guitar that is dull, where an EQ only raises noise.",
+    "A snare that does not cut through.",
+    "A kick or a bass that disappears on a phone."
+  ],
+  "how_to": [
+    "Set Listen to Added: you hear only what the unit adds.",
+    "Turn High tune until only the part you want to brighten is there, then raise High drive until it has body.",
+    "Set Listen to Off and raise High mix until you notice it, then back off a little.",
+    "For bass, set Low tune around the fundamental and raise Low mix while listening on the smallest speaker you have."
+  ],
+  "controls": [
+    {"key": "high_tune", "label": "High tune", "range": "600 to 5000 Hz", "default": "2500 Hz",
+     "what": "Where the high side starts.", "tips": "Higher for air, lower for presence."},
+    {"key": "high_drive", "label": "High drive", "range": "0 to 100 %", "default": "40 %",
+     "what": "How hard the high side goes into the curve, 0 to 24 dB.", "tips": "Quiet material needs more drive to make harmonics."},
+    {"key": "high_mix", "label": "High mix", "range": "0 to 100 %", "default": "25 %",
+     "what": "How much of the high side is added.", "tips": "At low drive it works as a gentle high lift, about 6 dB at 100 %."},
+    {"key": "low_tune", "label": "Low tune", "range": "50 to 200 Hz", "default": "90 Hz",
+     "what": "Where the low side ends.", "tips": ""},
+    {"key": "low_drive", "label": "Low drive", "range": "0 to 100 %", "default": "40 %",
+     "what": "How hard the low side goes into the curve, 0 to 24 dB.", "tips": ""},
+    {"key": "low_mix", "label": "Low mix", "range": "0 to 100 %", "default": "0 %",
+     "what": "How much of the low side is added.", "tips": ""},
+    {"key": "output", "label": "Output", "range": "-12 to +12 dB", "default": "0 dB",
+     "what": "Output level.", "tips": "The unit adds level: match it before judging."},
+    {"key": "listen", "label": "Listen", "range": "off, added", "default": "off",
+     "what": "Added plays only what the unit adds. A bounce ignores it.", "tips": ""},
+    {"key": "quality", "label": "Quality", "range": "eco, standard, high, off", "default": "off (no latency)",
+     "what": "Oversampling of the side paths.", "tips": "Use Standard or High to mix; Off to record with no delay."}
+  ],
+  "technical": [
+    {"topic": "Curve", "text": "tanh with a bias, so both even and odd harmonics appear, played through first-order antiderivative anti-aliasing."},
+    {"topic": "Oversampling", "text": "2x, 4x or 8x on the added signal only; the signal itself is only delayed. Off runs at the session rate: no latency, more aliasing at high drive and a softer extreme top in what is added."},
+    {"topic": "Phase", "text": "The side paths are filtered with ordinary filters, so their sum with the signal shifts around Tune: at full mix and low drive there is a dip of up to 2.5 dB an octave below High tune."}
+  ],
+  "circuit": "circuits/exciter.svg",
+  "circuit_caption": "The signal goes straight through; two filtered and driven side paths are added to it."
+}
