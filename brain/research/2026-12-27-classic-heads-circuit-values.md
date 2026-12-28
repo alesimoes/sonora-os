@@ -62,8 +62,9 @@ Source [D1], Peavey drawing redrawn in sections. The 5150 II and 6505+ drawings 
 | Long-tailed pair | plates 82k / 100k, 1M grid leaks, 100k stopper, cathode 470, tail 10k, 4.7k below | C |
 | Power tubes | 4 x 6L6GC, coupling 47n, grid leak 220k, stopper 2.2k, screen 100 (5 W), 100p per grid to ground, screen node fed through 400 (10 W), fixed bias | C |
 | Feedback | 39k from the secondary's top lead (FDBK) | C (which impedance tap: A) |
-| Resonance | 1M pot // 6.8n, in series in the feedback path | C |
-| Presence | 10k pot with 100n // 33n (33n is C?) from the feedback node | C |
+| Resonance | 1M audio-taper pot // 6.8n, in series in the feedback path, shorted at 0 | C |
+| Feedback node | 22u to the bottom of the 10k (no DC from the tail into the loop); 47n from there to the second grid; 22n at the input (re-read 2026-12-28) | C |
+| Presence | 100n // 33n (33n is C?) from the feedback node to a **variable resistor** to ground: 10k audio (taper letter C?), wiper tied to the top, shorted at 10. No part of the 10k is across the tail (re-read 2026-12-28) | C |
 | Supply voltages | not on the drawing | A |
 
 ## 2. 1959 100 W (July 1970 drawing [D2]) and the cascade modification

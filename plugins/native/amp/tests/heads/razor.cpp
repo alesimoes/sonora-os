@@ -11,10 +11,15 @@ HeadFacts razor_facts() {
         {amp::HeadKnob::Depth, 120.0, 10.0, 1.5},
     };
     HeadFacts f;
+    // Where the ranges are read. They are the power amp's, and the suite's
+    // test tone must reach it unclipped: on the lead channel 0.3 mV already
+    // clips the preamp, and presence then reads 4.5 dB where it does 8.
+    f.switches.channel = 0;
+    f.switches.crunch = false;
     f.ranges = kRanges;
     f.range_count = 2;
     f.channels = 2;
-    f.assumed_parts = 12;  // the rhythm channel's, which has the most; copied loads apart
+    f.assumed_parts = 10;  // the rhythm channel's, which has the most; copied loads apart
     return f;
 }
 

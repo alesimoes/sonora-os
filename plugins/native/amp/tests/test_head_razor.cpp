@@ -335,6 +335,20 @@ void every_control_does_its_work() {
     check("resonance heard in the treble", d, std::abs(d) < 1.0);
 }
 
+// The loop hangs on the tail through a capacitor: all the tail's current goes
+// down the 4.7k, wherever presence and resonance stand.
+void loop_carries_no_tail_current() {
+    constexpr Node j = 9, m = 10;
+    const HeadSpec h = head(true);
+    for (const double pos : {0.0, 1.0}) {
+        Knobs k;
+        k[HeadKnob::Presence] = k[HeadKnob::Depth] = pos;
+        const std::vector<double> v = operating_point(h.inverter, k);
+        const double tail = (v[j] - v[m]) / 10e3, below = v[m] / 4.7e3;
+        check("tail current lost to the loop, A", tail - below, tail > 0 && std::abs(tail - below) < 1e-3 * tail);
+    }
+}
+
 void power_tubes_idle() {
     const PowerStageSpec p = head(true).power;
     const double ip = pentode_currents(p.device, p.bias_v.v, p.rail.screen_idle_v.v, p.rail.idle_v.v).ip;
@@ -354,7 +368,7 @@ void guesses_are_counted() {
         }
         most = std::max(most, n);
     }
-    check("assumed parts", most, most == 15);
+    check("assumed parts", most, most == 13);
 }
 
 }  // namespace
@@ -363,6 +377,7 @@ int main() {
     stack_matches_the_analytic_response();
     every_control_does_its_work();
     power_tubes_idle();
+    loop_carries_no_tail_current();
     guesses_are_counted();
     cells_match_the_player();
     std::printf("razor head: %d failures\n", failures);
