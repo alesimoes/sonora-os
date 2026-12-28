@@ -64,9 +64,20 @@ std::vector<float> chord(double seconds) {
     return x;
 }
 
-// Every circuit a head has, played with each gain at 10: it prepares, stays
-// finite, never restarts or misses the loop, and keeps one latency.
-void plays_every_position(Suite& s, const std::string& name, const std::vector<Position>& all) {
+// The head as AS Amp plays it: its matched cabinet, with `speaker` in it
+// (1 is the catalogue's first; 0 is the matched one).
+HeadSpec loaded(std::uint32_t head, const HeadSwitches& sw, std::uint32_t speaker, const char** error) {
+    const std::uint32_t voice = amp::kFirstHead + head;
+    cabinets::RigChoices choices;
+    choices.speaker = speaker;
+    return amp::loaded_head(voice, sw, cabinets::rig(voice, choices), error);
+}
+
+// Every circuit a head has, on every speaker, played with each gain at 10: it
+// prepares, stays finite, never restarts or misses the loop, and keeps one
+// latency. The loop closes around the speaker's impedance, so a count with one
+// speaker says nothing of the others.
+void plays_every_position(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
     HeadKnobs k;
     for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master, HeadKnob::Master2,
                        HeadKnob::Master3})
@@ -77,25 +88,33 @@ void plays_every_position(Suite& s, const std::string& name, const std::vector<P
     int refused = 0, infinite = 0, apart = 0, strays = 0;
     std::set<std::uint32_t> latencies;
     std::string why;
-    for (const Position& p : all) {
-        strays += !knobs_in_range(p.spec);
-        for (HeadQuality q : {HeadQuality::Standard, HeadQuality::Eco}) {
-            HeadEngine e;
-            if (!e.prepare(p.spec, q, kFs, 2)) {
+    for (const Position& p : all) strays += !knobs_in_range(p.spec);
+    for (std::uint32_t speaker = 1; speaker <= cabinets::kSpeakerCount; ++speaker)
+        for (const Position& p : all) {
+            const char* error = "";
+            const HeadSpec spec = loaded(head, p.switches, speaker, &error);
+            if (spec.cells == 0) {
                 ++refused;
-                why = e.error();
+                why = error;
                 continue;
             }
-            if (q == HeadQuality::Standard) latencies.insert(e.latency());
-            std::vector<float> l = in, r = in;
-            play(e, k, l, r);
-            for (float v : l) infinite += !std::isfinite(v);
-            apart += std::memcmp(l.data(), r.data(), l.size() * sizeof(float)) != 0;
-            restarts += e.restarts();
-            misses += e.loop_misses();
-            passes = std::max(passes, e.max_loop_passes());
+            for (HeadQuality q : {HeadQuality::Standard, HeadQuality::Eco}) {
+                HeadEngine e;
+                if (!e.prepare(spec, q, kFs, 2)) {
+                    ++refused;
+                    why = e.error();
+                    continue;
+                }
+                if (q == HeadQuality::Standard) latencies.insert(e.latency());
+                std::vector<float> l = in, r = in;
+                play(e, k, l, r);
+                for (float v : l) infinite += !std::isfinite(v);
+                apart += std::memcmp(l.data(), r.data(), l.size() * sizeof(float)) != 0;
+                restarts += e.restarts();
+                misses += e.loop_misses();
+                passes = std::max(passes, e.max_loop_passes());
+            }
         }
-    }
     s.check(name + ": circuits refused", refused, 0, refused == 0, "", why);
     s.check(name + ": pots that name no knob", strays, 0, strays == 0, "");
     s.check(name + ": samples not finite", infinite, 0, infinite == 0, "");
@@ -217,16 +236,17 @@ void heads_hold(Suite& s) {
                     signature(amp::kHeads[h].spec(past)) != signature(amp::kHeads[h].spec(last)), 0,
                     signature(amp::kHeads[h].spec(past)) == signature(amp::kHeads[h].spec(last)), "");
         const std::vector<Position> all = positions(h, f.channels);
-        const HeadSpec printed = amp::kHeads[h].spec(f.switches);
+        const char* error = "";
+        const HeadSpec printed = loaded(h, f.switches, 0, &error);
         if (printed.cells == 0) {
-            s.fail(name + ": not written");
+            s.fail(name + ": " + error);
             continue;
         }
         std::uint32_t assumed = 0;
         for (const Position& p : all) assumed = std::max(assumed, assumed_in(p.spec));
         s.check(name + ": assumed parts, worst switch position", assumed, f.assumed_parts, assumed <= f.assumed_parts,
                 "parts");
-        plays_every_position(s, name, all);
+        plays_every_position(s, name, h, all);
         printed_volts(s, name, printed, f);
         feedback_is_negative(s, name, h, all);
         stated_ranges(s, name, printed, f);
