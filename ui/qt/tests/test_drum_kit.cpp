@@ -108,6 +108,10 @@ void from_hit_files() {
     CHECK(r.v("files").toMap().value("snare").toList().size() == 1);
     r.c->addHit(snare, "floor_tom");
     CHECK(r.v("files").toMap().value("floor_tom").toList().size() == 1);
+    // Asked for again while open, from a menu and then from the plug-in.
+    CHECK(!r.c->open(-1, -1) && !r.v("canLoad").toBool());
+    CHECK(!r.c->open(0, 0) && r.v("canLoad").toBool());
+    CHECK(r.v("files").toMap().value("snare").toList().size() == 1);
     CHECK(!r.c->close());  // unsaved, said once
     r.c->save(false);
     CHECK(!r.v("notice").toString().isEmpty());  // no name yet

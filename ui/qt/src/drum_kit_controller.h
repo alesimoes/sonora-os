@@ -81,7 +81,9 @@ public:
 
     // --- the window -----------------------------------------------------------
     // A new window session; `slot` < 0: not opened from a plug-in.
-    Q_INVOKABLE void open(int track, int slot);
+    // False when it was open already: the work in it stays, only the plug-in
+    // that Load goes to changes.
+    Q_INVOKABLE bool open(int track, int slot);
     // False when it must stay open (unsaved choices, said once).
     Q_INVOKABLE bool close();
     Q_INVOKABLE void setTab(const QString& tab);  // "files", "song", "kits"
@@ -155,6 +157,8 @@ private:
     void refresh_hits();
     void refresh_browser();
     void discard();
+    void start(int track, int slot);
+    void retarget(int track, int slot);
     void preview(const std::string& path);
     void audition(const std::string& id);
     void poll();

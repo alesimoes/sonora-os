@@ -102,15 +102,29 @@ void DrumKitController::discard() {
     if (!hooks_.work_dir.empty()) fs::remove_all(hooks_.work_dir, ec);
 }
 
-void DrumKitController::open(int track, int slot) {
+bool DrumKitController::open(int track, int slot) {
+    if (open_) {
+        retarget(track, slot);
+        refresh();
+        return false;
+    }
+    start(track, slot);
+    return true;
+}
+
+void DrumKitController::retarget(int track, int slot) {
+    target_ = {};
+    if (track >= 0 && slot >= 0 && isTrigger(track, slot)) hooks_.target(track, slot, target_);
+}
+
+void DrumKitController::start(int track, int slot) {
     discard();
     review_ = std::make_unique<ui_drum_kit::ReviewModel>();
     set_.clear();
     name_.clear();
     notice_.clear();
     taken_name_.clear();
-    target_ = {};
-    if (track >= 0 && slot >= 0 && isTrigger(track, slot)) hooks_.target(track, slot, target_);
+    retarget(track, slot);
     open_ = true;
     confirm_close_ = set_dirty_ = false;
     load_seq_ = preview_seq_ = 0;
@@ -136,7 +150,7 @@ bool DrumKitController::close() {
 }
 
 void DrumKitController::reset() {
-    open(-1, -1);
+    start(-1, -1);
     open_ = false;
     emit closeRequested();
 }

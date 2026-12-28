@@ -12,6 +12,8 @@
 //   - a missing file is refused with the host's reason, and the slot keeps
 //     the file it held; an unknown slot, a relative path and an insert on
 //     no strip are refused before any host is asked;
+//   - a session opened with a state that names a file: plugin.file.get says the
+//     session's copy, not an empty slot;
 //   - an empty path puts the slot back to its default: Ok, the path empty.
 // Waits are bounded only as a hang guard: every check waits for its reply.
 #include <chrono>
@@ -25,10 +27,12 @@
 #include <vector>
 
 #include "sonora/api/plugin_files.h"
+#include "sonora/api/wire.h"
 #include "sonora/engine_control_in_process.h"
 #include "sonora/fake_backend.h"
 #include "sonora/model/history.h"
 #include "sonora/model/operations.h"
+#include "sonora/model/session_file.h"
 #include "sonora/plugin/host_control.h"
 #include "sonora/session.h"
 #include "sonora/sha256.h"
@@ -204,6 +208,28 @@ int run(const std::string& host, const std::vector<std::string>& bundles) {
         const api::CommandReply reset = d.set(500, "file", "");
         if (reset.result != DispatchResult::Ok) std::printf("  refused: %s\n", reset.message.c_str());
         check(info_path(reset, path) && path.empty(), "an empty path: Ok, the slot back at its default");
+
+        // The state file itself is not there: what is asked is the document.
+        const std::string digest(64, 'a');
+        const std::string sha = sha256_hex(pattern);
+        StateRef state{plugin_state_file(digest), digest, 16,
+                       {{plugin_files_path(sha, chosen.filename().string()), sha, pattern.size()}}};
+        check(h.apply(SetInsertState{500, state}, e), "a document whose state names the file");
+        std::string bytes;
+        check(serialize(h.current(), WriteInfo{"test", 1}, bytes, e), "  written");
+        api::ModelRequest load;
+        load.action = api::ModelAction::Load;
+        load.op = api::wire::encode_load("", bytes);
+        const uint64_t loaded = engine.submit(load);
+        check(d.until([&] {
+            for (const auto& reply : d.in.replies)
+                if (reply.seq == loaded) return reply.result == DispatchResult::Ok;
+            return false;
+        }), "  and opened");
+        const std::string tail = plugin_files_path(sha, chosen.filename().string());
+        check(info_path(d.command(api::kCommandPluginFileGet, "500"), got) && fs::path(got).is_absolute() &&
+                  got.size() > tail.size() && got.compare(got.size() - tail.size(), tail.size(), tail) == 0,
+              "plugin.file.get after the open: the session's copy");
 
         engine.shutdown();
         audio.deactivate();

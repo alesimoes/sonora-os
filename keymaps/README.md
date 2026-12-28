@@ -359,6 +359,7 @@ The window sends a command where its `CommandSpec::domain` says
 (`tool.*`, `zoom.*`, `edit.mode.*`, `focus.*`, `window.transport`,
 `window.undo_history`, `window.memory_locations`, `window.latency`,
 `window.preferences` (Setup > Preferences; no profile binds a key),
+`window.drum_kits` (File > Drum Kits; no profile binds a key),
 `marker.recall`, `edit.cursor_next_clip_boundary`, `edit.cursor_prev_clip_boundary`,
 `edit.extend_*`, `edit.toggle_snap`, `clip.warp`,
 `window.configurations`, `window.config_store`, `window.config_recall`, `window.event_list`, `window.groups_list` (ours: Ctrl+Alt+Shift+U in both profiles), `automation.lane_zoom_in`, `automation.lane_zoom_out`, `automation.lane_fit` (ours: Ctrl+Alt+Shift+5, 6, 7 in both profiles; ADR-0364), `edit.sync_tracks` (ours: Ctrl+Alt+Shift+Y in every profile), `app.quit`,

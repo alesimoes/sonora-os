@@ -78,9 +78,9 @@
 #endif
 #ifdef SONORA_UI_GUITAR_LAYER
 #include "guitar_layer_wiring.h"
+#endif
 #ifdef SONORA_UI_DRUM_KIT
 #include "drum_kit_wiring.h"
-#endif
 #endif
 #ifdef SONORA_UI_ROOT_MAP
 #include "root_map_controller.h"

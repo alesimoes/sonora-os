@@ -267,7 +267,7 @@ inline constexpr const char* kAgentUiCommands[] = {
     "track.height", "track.height_down", "track.height_fit", "track.height_up", "track.hide",
     "track.show_all",
     "window.bounce", "window.config_recall", "window.config_store", "window.configurations",
-    "window.event_list", "window.groups_list", "window.latency", "window.loops",
+    "window.drum_kits", "window.event_list", "window.groups_list", "window.latency", "window.loops",
     "window.memory_locations", "window.preferences", "window.session_trash",
     "window.toggle_mix_edit", "window.tracks_list", "window.transport", "window.undo_history",
     "zoom.fit_selection", "zoom.fit_session", "zoom.in", "zoom.out", "zoom.toggle",

@@ -7,8 +7,8 @@ endif()
 sonora_ui_library(sonora_ui_drumkit QT SOURCES
   src/drum_kit_controller.h src/drum_kit_controller.cpp src/drum_kit_kits.cpp src/drum_kit_view.cpp
   src/drum_kit_wiring.h src/drum_kit_wiring.cpp)
-target_link_libraries(sonora_ui_drumkit PUBLIC sonora_ui_drum_kit sonora_ui_inserts sonora_ui_shell
-  sonora_platform PRIVATE sonora_drumkit_factory)
+target_link_libraries(sonora_ui_drumkit PUBLIC sonora_ui_drum_kit sonora_ui_inserts sonora_ui_session
+  sonora_ui_shell sonora_platform PRIVATE sonora_drumkit_factory)
 target_compile_definitions(sonora_ui_drumkit PUBLIC SONORA_UI_DRUM_KIT=1)
 target_link_libraries(sonora_ui_qml PUBLIC sonora_ui_drumkit)
 

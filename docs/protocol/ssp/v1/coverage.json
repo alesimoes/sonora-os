@@ -1852,6 +1852,11 @@
       "tool": "ui.command"
     },
     {
+      "id": "window.drum_kits",
+      "source": "command",
+      "tool": "ui.command"
+    },
+    {
       "id": "window.event_list",
       "source": "command",
       "tool": "ui.command"

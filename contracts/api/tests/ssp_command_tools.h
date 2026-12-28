@@ -139,6 +139,7 @@ inline constexpr Alias kCommandAliases[] = {
     {"window.config_recall", "ui.command"},
     {"window.config_store", "ui.command"},
     {"window.configurations", "ui.command"},
+    {"window.drum_kits", "ui.command"},
     {"window.event_list", "ui.command"},
     {"window.groups_list", "ui.command"},
     {"window.latency", "ui.command"},
@@ -264,7 +265,7 @@ inline constexpr const char* kHarmlessCommands[] = {
     "window.transport", "window.undo_history", "window.memory_locations", "window.event_list",
     "track.height", "track.height_up", "track.height_down", "track.height_fit", "track.hide",
     "track.show_all", "window.tracks_list", "window.groups_list",
-    "edit.sync_tracks", "window.latency", "window.loops", "window.step_sequencer", "window.bounce",
+    "edit.sync_tracks", "window.latency", "window.loops", "window.step_sequencer", "window.bounce", "window.drum_kits",
     "window.preferences", "window.configurations", "window.config_store",
     "window.config_recall", "app.save", "app.quit",
     // The insert cursor and its keys (interface only).

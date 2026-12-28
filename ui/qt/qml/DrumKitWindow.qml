@@ -18,8 +18,8 @@ Item {
     focus: visible
 
     function show(track, slot) {
-        controller.open(track, slot)
-        saveBar.clear()
+        // Already open: what was chosen and typed stays.
+        if (controller.open(track, slot)) saveBar.clear()
         visible = true
         forceActiveFocus()
     }
