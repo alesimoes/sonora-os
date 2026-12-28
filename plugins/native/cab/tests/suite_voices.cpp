@@ -7,6 +7,7 @@
 #include <string>
 #include <vector>
 
+#include "../src/cab_field.h"
 #include "sonora/native/cab.h"
 #include "sonora/native/state.h"
 
@@ -179,6 +180,42 @@ void response_kept(Suite& s) {
     bare->prepare(fs, 128, 2);
     s.check_le("back at Own: the loaded response, max |difference|",
                worst(measure::render(*bare, x), measure::render(*p, x)), 0.0, "linear");
+}
+
+void shapes(Suite& s) {
+    // Figures written here, so the check stands on the geometry alone.
+    cab::SpeakerModel speaker{};
+    speaker.cone_radius_m = dsp::assumed(0.13);
+    speaker.cone_depth_m = dsp::assumed(0.045);
+    speaker.breakup_hz = dsp::assumed(1300.0);
+    cab::BoxModel box{};
+    box.width_m = dsp::assumed(0.77);
+    box.height_m = dsp::assumed(0.755);
+    box.depth_m = dsp::assumed(0.36);
+    const cabinets::CabinetInfo one{0, "", cabinets::Back::Closed, false, 1, 1, 1, {{0.5, 0.5, 0.2}}, 0};
+    const auto rise = [&](double cm) {
+        const cab::CabField cardioid(speaker, box, one, {0.5, 0.6, 0.0, cm});
+        const cab::CabField pressure(speaker, box, one, {0.0, 0.6, 0.0, cm});
+        return 20.0 * std::log10(cardioid.magnitude(100.0) / pressure.magnitude(100.0));
+    };
+    const double near = rise(0.0), mid = rise(10.0), far = rise(30.0);
+    s.check("cardioid at the grille: bass rise at 100 Hz, at least", near, 3.0, near >= 3.0, "dB", "at least");
+    s.check_le("cardioid at the grille: bass rise at 100 Hz, at most", near, 10.0, "dB");
+    s.check("the rise falls with distance", near - far, 1.0, near > mid && mid > far && near - far >= 1.0, "dB",
+            "at least");
+
+    // Every shape whose parts are written: the curve drawn is the response's.
+    double off = 0.0;
+    for (std::uint32_t c = cabinets::kFirstShape; c <= cabinets::kCabinetCount; ++c) {
+        const cab::CabSetup setup{c};
+        const float hz[] = {80.0f, 200.0f, 500.0f, 1000.0f, 2500.0f, 5000.0f};
+        float db[6];
+        if (!cab::miked_magnitude_db(setup, hz, db, 6)) continue;
+        const std::vector<float> h = cab::miked_response(setup);
+        for (int i = 0; i < 6; ++i)
+            off = std::max(off, std::fabs(measure::response_db_deg(h, hz[i], cab::kBuiltinRate).first - db[i]));
+    }
+    s.check_le("shapes: response against the curve, 80 Hz to 5 kHz", off, 0.5, "dB");
 }
 
 }  // namespace sonora::native::suites::cab_voices

@@ -18,5 +18,8 @@ void every_cabinet(measure::Suite& s);
 void cuts(measure::Suite& s);
 // A response loaded while a computed cabinet plays is kept for Own.
 void response_kept(measure::Suite& s);
+// The close microphone's bass rise is a cone's, not a point source's, and
+// falls with distance; a shape's response is the curve drawn for it.
+void shapes(measure::Suite& s);
 
 }  // namespace sonora::native::suites::cab_voices
