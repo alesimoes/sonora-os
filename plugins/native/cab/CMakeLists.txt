@@ -11,7 +11,8 @@ target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_
 # does not link the cabinet processor. Its headers are in src/: they are for
 # these two, not a plugin's public face.
 add_library(sonora_native_cab_model STATIC
-            src/cab_model.cpp src/cab_field.cpp src/cab_load.cpp src/cab_stage.cpp src/speaker_coils.cpp
+            src/cab_model.cpp src/cab_field.cpp src/cab_load.cpp src/cab_stage.cpp src/cab_resample.cpp
+            src/speaker_coils.cpp
             src/speakers/broad_75.cpp src/speakers/warm_25.cpp src/speakers/forward_60.cpp src/speakers/tight_20.cpp
             src/speakers/bell_15.cpp src/speakers/solid_100.cpp
             src/boxes/slant_4x12.cpp src/boxes/straight_4x12.cpp src/boxes/oversize_4x12.cpp src/boxes/combo_2x12.cpp
