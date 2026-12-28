@@ -8,7 +8,7 @@
 #include <vector>
 
 #include "bench.h"
-#include "sonora/dsp/circuit_cell.h"
+#include "sonora/dsp/circuit_chain.h"
 
 namespace sonora::native::suites::amp_heads {
 
@@ -16,18 +16,18 @@ constexpr double kEcoRate = 96000.0, kRate = 192000.0;  // 2x and 4x of 48 kHz
 
 using Controls = decltype(amp::HeadKnobs{}.pos);
 
-// Cells 0 to `last` (the inverter being cells) in a row, the feedback at 0 V,
-// each biased from the one before it, as the engine builds them.
+// Cells 0 to `last` (the inverter being cells) in a row, the feedback at 0 V:
+// the chain the engine plays.
 class Cascade {
 public:
     bool prepare(const amp::HeadSpec& h, std::uint32_t last, double fs, const Controls& controls,
                  std::string& error);
     // One sample into cell 0; the last cell's outputs.
     void step(double in, double* out) noexcept;
-    const dsp::CircuitCell& cell(std::size_t i) const { return cell_[i]; }
+    const dsp::CircuitCell& cell(std::uint32_t i) const { return chain_.cell(i); }
 
 private:
-    std::vector<dsp::CircuitCell> cell_;
+    dsp::CircuitChain chain_;
 };
 
 // One cell alone, biased at `input_v`, its source moving round that voltage.

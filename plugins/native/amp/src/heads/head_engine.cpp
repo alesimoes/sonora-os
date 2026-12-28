@@ -2,13 +2,12 @@
 //
 // The engine of head_engine.h (slice A3 of planning/plans/native-classic-heads.md).
 //
-//   gate, TIGHT --> oversampler up --> cells, each over the whole chunk
-//     --> inverter and power stage, solved together sample by sample
+//   gate, TIGHT --> oversampler up --> cells, each loaded by the next
+//     --> inverter and power stage, solved together
 //   --> level --> oversampler down
 //
-// A cell has no path back to an earlier one, so running it over the chunk
-// gives the same samples as running the chain sample by sample, with less
-// memory traffic. Only the feedback loop has to go one sample at a time.
+// All of it goes one sample at a time: each cell is loaded by the next one as
+// that one stands at the instant (circuit_chain.h).
 #include "head_engine.h"
 
 #include <algorithm>
@@ -17,7 +16,7 @@
 #include <cstring>
 #include <vector>
 
-#include "sonora/dsp/circuit_cell.h"
+#include "sonora/dsp/circuit_chain.h"
 #include "sonora/dsp/math.h"
 #include "sonora/dsp/oversampling.h"
 
@@ -52,8 +51,7 @@ bool reads_feedback(const dsp::CircuitSpec& c) noexcept {
 
 // One amplifier's circuit, and what its loop remembers.
 struct Amplifier {
-    std::array<dsp::CircuitCell, kMaxHeadCells> cell;
-    dsp::CircuitCell inverter;
+    dsp::CircuitChain chain;  // the inverter is its last cell
     dsp::PowerStage power;
     double tap[3] = {};  // the last tap voltages the loop agreed on, newest first
     // The inverter's plates at rest: as the power stage was biased, and now. A
@@ -97,7 +95,7 @@ struct HeadEngine::State {
     dsp::Oversampler os;
     VoiceInput input;
     std::uint32_t channels = 0, cells = 0, factor = 1;
-    dsp::Node cell_out[kMaxHeadCells] = {}, plate[2] = {};
+    dsp::Node plate[2] = {};
     dsp::ValveTables tables;  // both amplifiers' valves read the same few
     double rate = 48000.0;
     double level = 1.0;
@@ -113,50 +111,27 @@ struct HeadEngine::State {
 
     bool build(const HeadSpec& spec, Amplifier& a, double top_rate, const char** error);
     std::uint32_t playing() const noexcept SONORA_RT { return mono ? 1 : channels; }
-    bool resting(const Amplifier& a) const noexcept SONORA_RT;
-    void rest_chain(Amplifier& a, bool restart) noexcept SONORA_RT;
+    void rest_plates(Amplifier& a) noexcept SONORA_RT;
     void apply(const Controls& c) noexcept SONORA_RT;
     void move_bright(std::uint32_t frames) noexcept SONORA_RT;
     void part_channels() noexcept SONORA_RT;
-    double power_tick(Amplifier& a, double x) noexcept SONORA_RT;
+    double power_tick(Amplifier& a, double x, double guess) noexcept SONORA_RT;
     void run(Amplifier& a, double* top, std::uint32_t n) noexcept SONORA_RT;
     void reset() noexcept SONORA_RT;
     void process(float* const* io, std::uint32_t frames) noexcept SONORA_RT;
     void calibrate();
 };
 
-// Each cell is biased from the one before it, so the chain is prepared in the
-// signal's order.
 bool HeadEngine::State::build(const HeadSpec& spec, Amplifier& a, double top_rate, const char** error) {
-    double rest = 0.0;
-    for (std::uint32_t k = 0; k < cells; ++k) {
-        if (!a.cell[k].prepare(spec.cell[k], top_rate, rest, applied.data(), kHeadKnobCount, error, &tables))
-            return false;
-        rest = a.cell[k].rest_voltage(cell_out[k]);
-    }
-    if (!a.inverter.prepare(spec.inverter, top_rate, rest, applied.data(), kHeadKnobCount, error, &tables)) return false;
-    for (std::uint32_t p = 0; p < 2; ++p) a.biased[p] = a.rest[p] = a.inverter.rest_voltage(plate[p]);
+    if (!a.chain.prepare(spec.cell, cells, spec.inverter, top_rate, applied.data(), kHeadKnobCount, error, &tables))
+        return false;
+    rest_plates(a);
+    for (std::uint32_t p = 0; p < 2; ++p) a.biased[p] = a.rest[p];
     return a.power.prepare(spec.power, top_rate, a.biased[0], a.biased[1], error);
 }
 
-bool HeadEngine::State::resting(const Amplifier& a) const noexcept SONORA_RT {
-    for (std::uint32_t k = 0; k < cells; ++k)
-        if (!a.cell[k].at_rest()) return false;
-    return a.inverter.at_rest();
-}
-
-// Each cell's rest is the next one's: without this, a pot that moved a plate
-// by a volt is a volt's step into what follows, a click out of silence.
-void HeadEngine::State::rest_chain(Amplifier& a, bool restart) noexcept SONORA_RT {
-    double rest = 0.0;
-    for (std::uint32_t k = 0; k < cells; ++k) {
-        a.cell[k].set_rest_input(rest);
-        if (restart) a.cell[k].reset();
-        rest = a.cell[k].rest_voltage(cell_out[k]);
-    }
-    a.inverter.set_rest_input(rest);
-    if (restart) a.inverter.reset();
-    for (std::uint32_t p = 0; p < 2; ++p) a.rest[p] = a.inverter.rest_voltage(plate[p]);
+void HeadEngine::State::rest_plates(Amplifier& a) noexcept SONORA_RT {
+    for (std::uint32_t p = 0; p < 2; ++p) a.rest[p] = a.chain.last().rest_voltage(plate[p]);
 }
 
 // Only what plays: part_channels() copies the pots with the rest.
@@ -165,10 +140,8 @@ void HeadEngine::State::apply(const Controls& c) noexcept SONORA_RT {
     applied = c;
     for (std::uint32_t ch = 0; ch < playing(); ++ch) {
         Amplifier& a = unit[ch];
-        const bool silent = resting(a);
-        for (std::uint32_t k = 0; k < cells; ++k) a.cell[k].set_controls(applied.data());
-        a.inverter.set_controls(applied.data());
-        if (silent) rest_chain(a, false);
+        a.chain.set_controls(applied.data());
+        if (a.chain.at_rest()) rest_plates(a);
     }
 }
 
@@ -183,8 +156,7 @@ void HeadEngine::State::move_bright(std::uint32_t frames) noexcept SONORA_RT {
 }
 
 void HeadEngine::State::part_channels() noexcept SONORA_RT {
-    for (std::uint32_t k = 0; k < cells; ++k) unit[1].cell[k].copy_state(unit[0].cell[k]);
-    unit[1].inverter.copy_state(unit[0].inverter);
+    unit[1].chain.copy_state(unit[0].chain);
     unit[1].power.copy_state(unit[0].power);
     for (std::uint32_t n = 0; n < 3; ++n) unit[1].tap[n] = unit[0].tap[n];
     for (std::uint32_t p = 0; p < 2; ++p) unit[1].rest[p] = unit[0].rest[p];
@@ -202,39 +174,34 @@ double predicted(const double (&tap)[3]) noexcept SONORA_RT {
 // each of the inverter's steps hands the power stage its plates as straight
 // lines in the tap's voltage, and the power stage finds where on them it, the
 // load and the tap agree.
-double HeadEngine::State::power_tick(Amplifier& a, double x) noexcept SONORA_RT {
+double HeadEngine::State::power_tick(Amplifier& a, double x, double guess) noexcept SONORA_RT {
+    dsp::CircuitCell& inverter = a.chain.last();
     double plates[dsp::kMaxOutputs] = {};
     PowerPath path(a, loop ? tap : 0.0);  // a tap wired to nothing predicts nothing
     if (loop) {
-        misses += !a.inverter.solve_loop(x, predicted(a.tap), path, plates);
-        steps = std::max(steps, a.inverter.last_iterations());
+        misses += !inverter.solve_loop(x, guess, path, plates);
+        steps = std::max(steps, inverter.last_iterations());
     } else {
         constexpr double kStill[dsp::kMaxOutputs] = {};
-        a.inverter.solve(x, 0.0, plates);
+        inverter.solve(x, 0.0, plates);
         path.close(plates, kStill, 0.0, 0.0);
     }
-    a.inverter.commit();
+    inverter.commit();
     a.power.commit();
     double out = path.out();
     if (!std::isfinite(out)) out = 0.0;
     a.tap[2] = a.tap[1];
     a.tap[1] = a.tap[0];
     // Silence stays silence: the last bits of the rest point go round no loop.
-    a.tap[0] = a.inverter.at_rest() ? 0.0 : tap * out;
+    a.tap[0] = inverter.at_rest() ? 0.0 : tap * out;
     return out;
 }
 
 void HeadEngine::State::run(Amplifier& a, double* top, std::uint32_t n) noexcept SONORA_RT {
-    for (std::uint32_t i = 0; i < n; ++i) top[i] *= kVoltsPerFs;
-    for (std::uint32_t k = 0; k < cells; ++k) {
-        double out[dsp::kMaxOutputs] = {};
-        for (std::uint32_t i = 0; i < n; ++i) {
-            a.cell[k].solve(top[i], 0.0, out);
-            a.cell[k].commit();
-            top[i] = out[0];
-        }
+    for (std::uint32_t i = 0; i < n; ++i) {
+        const double guess = loop ? predicted(a.tap) : 0.0;
+        top[i] = level * power_tick(a, a.chain.play(kVoltsPerFs * top[i], guess), guess);
     }
-    for (std::uint32_t i = 0; i < n; ++i) top[i] = level * power_tick(a, top[i]);
 }
 
 void HeadEngine::State::reset() noexcept SONORA_RT {
@@ -242,7 +209,8 @@ void HeadEngine::State::reset() noexcept SONORA_RT {
     input.reset();
     mono = true;
     Amplifier& a = unit[0];
-    rest_chain(a, true);
+    a.chain.reset();
+    rest_plates(a);
     a.power.reset();
     for (double& t : a.tap) t = 0.0;
 }
@@ -322,7 +290,6 @@ bool HeadEngine::prepare(const HeadSpec& spec, HeadQuality quality, double sampl
     const double top_rate = sample_rate * s->factor;
     if (!s->os.prepare(s->factor, channels, kChunk)) return refuse("the oversampler refused this session");
     s->target = s->applied = HeadKnobs{}.pos;
-    for (std::uint32_t k = 0; k < spec.cells; ++k) s->cell_out[k] = spec.cell[k].output[0];
     for (std::uint32_t p = 0; p < 2; ++p) s->plate[p] = spec.inverter.output[p];
     const char* why = "a circuit of this head cannot be solved";
     for (std::uint32_t c = 0; c < channels; ++c)
@@ -368,8 +335,7 @@ std::uint64_t HeadEngine::restarts() const noexcept {
     if (!s_) return n;
     for (std::uint32_t c = 0; c < s_->channels; ++c) {
         const Amplifier& a = s_->unit[c];
-        for (std::uint32_t k = 0; k < s_->cells; ++k) n += a.cell[k].restarts();
-        n += a.inverter.restarts() + a.power.restarts();
+        n += a.chain.restarts() + a.power.restarts();
     }
     return n;
 }

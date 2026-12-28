@@ -14,10 +14,12 @@
 //                                      with its valve taken out, as the load
 //
 // So grid current charges the right capacitor (blocking) and each plate sees
-// what it drives. What the cut leaves out: the next grid's current pulling the
-// previous plate. A direct-coupled pair (gain stage and follower, the two
-// halves of an inverter) shares one cell and is not cut. The reference of a
-// whole preamp is uncut, and measures that error.
+// what it drives. What the copy leaves out: the next valve itself, its Miller
+// capacitance and its grid's current pulling the previous plate. Over a preamp
+// that was up to 2 dB of treble and 31 dB of a harmonic, so a chain
+// (circuit_chain.h) leaves the copy out instead, and the next cell says what it
+// draws (LoadLine). The copy serves a cell played alone. A direct-coupled pair
+// (gain stage and follower, the two halves of an inverter) shares one cell.
 //
 // Not anti-aliased: run it oversampled. Time per sample is bounded:
 // kMaxIterations, then a restart from the operating point, counted.
@@ -61,8 +63,19 @@ protected:
     ~FeedbackPath() = default;
 };
 
+// What a cell draws from the node that feeds it, straight in that node's
+// voltage: amps + siemens * v.
+struct LoadLine {
+    double amps = 0.0, siemens = 0.0;
+    bool still = true;  // the cell is at rest, and draws what it does there
+};
+
 class CircuitCell {
 public:
+    // Alone: with the copy of the next network. Chained: without it, set_load()
+    // before each solve(). Last: the end of a chain, its load its own.
+    enum class Place : std::uint8_t { Alone, Chained, Last };
+
     static constexpr std::uint32_t kMaxIterations = 12;
     // With a loop closed round it: the feedback has to be found as well. The
     // four solves of kMaxIterations a loop iterated from outside would allow.
@@ -79,7 +92,8 @@ public:
     // the parts name. False: a node floats, a part names a node or a control
     // out of range, or there is no operating point; `error` then says which.
     bool prepare(const CircuitSpec& spec, double sample_rate, double input_v, const double* controls,
-                 std::uint32_t control_count, const char** error, ValveTables* tables = nullptr);
+                 std::uint32_t control_count, const char** error, ValveTables* tables = nullptr,
+                 Place place = Place::Alone);
     void reset() noexcept SONORA_RT;
 
     // New pot positions: rebuilds the matrices of a cell that has a moved pot,
@@ -94,6 +108,22 @@ public:
     // playing keeps its charge, and reset() takes it there. Down a chain, in
     // order: this, then reset(), then rest_voltage() for the next.
     void set_rest_input(double input_v) noexcept SONORA_RT;
+    // In a chain. The line of the next sample's draw, its valves taken along
+    // their slopes from the last solve(); exact in everything else, so what is
+    // left is the bend of a valve within one sample. The chain asks from its end.
+    LoadLine input_line(double feedback) noexcept SONORA_RT;
+    // How far the output would move, in volts, if `next` drew at this sample's
+    // solve() what it does draw instead of what its line said.
+    double load_error(CircuitCell& next) const noexcept SONORA_RT;
+    // The same of a `next` not yet solved, from where its solve would start.
+    double load_error_ahead(const CircuitCell& next, double input, double feedback) const noexcept SONORA_RT;
+    void set_load(const LoadLine& line) noexcept SONORA_RT;
+    // The same at the operating point, the capacitors open.
+    LoadLine rest_line() const noexcept SONORA_RT;
+    // As set_rest_input(), for what the next cell draws at rest. False when it
+    // draws what it did.
+    bool set_rest_load(const LoadLine& line) noexcept SONORA_RT;
+
     // Nothing but silence since the operating point.
     bool at_rest() const noexcept SONORA_RT;
 

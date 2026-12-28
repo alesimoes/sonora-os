@@ -9,28 +9,18 @@ namespace sonora::native::suites::amp_heads {
 
 bool Cascade::prepare(const amp::HeadSpec& h, std::uint32_t last, double fs, const Controls& controls,
                       std::string& error) {
-    cell_.clear();
-    double rest = 0.0;
-    for (std::uint32_t i = 0; i <= last; ++i) {
-        const dsp::CircuitSpec& spec = cell_of(h, i);
-        dsp::CircuitCell cell;
-        const char* why = "";
-        if (!cell.prepare(spec, fs, rest, controls.data(), amp::kHeadKnobCount, &why)) {
-            error = std::string(spec.name) + ": " + why;
-            return false;
-        }
-        rest = cell.rest_voltage(spec.output[0]);
-        cell_.push_back(std::move(cell));
-    }
-    return true;
+    std::vector<dsp::CircuitSpec> spec;
+    for (std::uint32_t i = 0; i < last; ++i) spec.push_back(cell_of(h, i));
+    const char* why = "";
+    if (chain_.prepare(spec.data(), last, cell_of(h, last), fs, controls.data(), amp::kHeadKnobCount, &why)) return true;
+    error = why;
+    return false;
 }
 
 void Cascade::step(double in, double* out) noexcept {
-    for (dsp::CircuitCell& c : cell_) {
-        c.solve(in, 0.0, out);
-        c.commit();
-        in = out[0];
-    }
+    const double driven = chain_.play(in, 0.0);
+    chain_.last().solve(driven, 0.0, out);
+    chain_.last().commit();
 }
 
 // All the tones at once: the circuit is linear at this size.

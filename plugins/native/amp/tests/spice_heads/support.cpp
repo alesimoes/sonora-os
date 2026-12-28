@@ -109,8 +109,13 @@ void play(HeadEngine& e, const HeadKnobs& k, std::vector<float>& l, std::vector<
     }
 }
 
-double small_signal_db(HeadEngine& e, const HeadKnobs& k, double hz) {
-    std::vector<float> l(static_cast<std::size_t>(0.4 * kFs));
+namespace {
+
+constexpr std::size_t kSineFrames = static_cast<std::size_t>(0.4 * kFs);
+
+// Half the frames counted times the peak.
+double sine_sum(HeadEngine& e, const HeadKnobs& k, double hz) {
+    std::vector<float> l(kSineFrames);
     for (std::size_t n = 0; n < l.size(); ++n)
         l[n] = static_cast<float>(3e-4 * std::sin(dsp::kTwoPi * hz * static_cast<double>(n) / kFs));
     std::vector<float> r = l;
@@ -122,7 +127,15 @@ double small_signal_db(HeadEngine& e, const HeadKnobs& k, double hz) {
         re += l[n] * std::cos(t);
         im += l[n] * std::sin(t);
     }
-    return measure::to_db(std::hypot(re, im));
+    return std::hypot(re, im);
+}
+
+}  // namespace
+
+double small_signal_db(HeadEngine& e, const HeadKnobs& k, double hz) { return measure::to_db(sine_sum(e, k, hz)); }
+
+double small_signal_volts(HeadEngine& e, const HeadKnobs& k, double hz) {
+    return sine_sum(e, k, hz) / (static_cast<double>(kSineFrames / 4) * e.level());
 }
 
 }  // namespace sonora::native::suites::amp_heads
