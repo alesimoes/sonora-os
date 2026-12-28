@@ -118,7 +118,7 @@ Item {
             const lead = inserts.panelTrim.file.slot ?? ""
             const first = [], rest = []
             for (let i = 0; i < all.length; ++i)
-                (all[i].params.filter(p => p.key === lead).length > 0 ? first : rest).push(all[i])
+                (all[i].params.filter(p => p.key === lead || p.key === "mode").length > 0 ? first : rest).push(all[i])
             all = first.concat(rest)
         }
         if (!faceOn) return all

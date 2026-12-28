@@ -1308,7 +1308,8 @@ add_test(NAME ui_app_smoke COMMAND sonora-ui --demo --fake-engine --capture-size
 set_tests_properties(ui_app_smoke PROPERTIES TIMEOUT 120 ENVIRONMENT
   "QT_QPA_PLATFORM=offscreen;HOME=${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke_home;XDG_CONFIG_HOME=${CMAKE_CURRENT_BINARY_DIR}/ui_app_smoke_home")
 target_sources(test_ui_faceplates PRIVATE tests/faceplates_tables.cpp tests/faceplates_panel.cpp
-               tests/faceplates_units.cpp tests/faceplates_gates.cpp tests/faceplates_heads.cpp)
+               tests/faceplates_units.cpp tests/faceplates_gates.cpp tests/faceplates_heads.cpp
+               tests/faceplates_trim_modes.cpp)
 # The heads' circuits themselves (ADR-0417), with the amp suite's walk of their
 # switch positions; plugins/native is configured before ui/qt.
 target_link_libraries(test_ui_faceplates PRIVATE sonora_native_amp_suite)

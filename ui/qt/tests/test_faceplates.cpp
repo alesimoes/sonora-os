@@ -25,7 +25,7 @@ int main(int argc, char** argv) {
     if (choosing() || racks() || bands_named() || head_keys()) return 1;
     std::printf("  choosing: ok\n");
     if (panel() || band_strip() || words_clear() || echo_panel() || tape_panel() || dehum_panel() || bass_mono_panel() || meter_windows() || finisher_track_panel() ||
-        finisher_master_panel() || finisher_track_roles() || limiter_true_peak() || tube_sag() || retired_not_listed())
+        finisher_master_panel() || finisher_track_roles() || limiter_true_peak() || tube_sag() || retired_not_listed() || trim_modes_panel())
         return 1;
     std::printf("faceplates: ok\n");
     return 0;

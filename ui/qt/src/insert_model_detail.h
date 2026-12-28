@@ -71,4 +71,9 @@ inline QString channels_name(uint32_t n) {
                                                     : QStringLiteral("%1 ch").arg(n);
 }
 
+// `sections` less the parameters the plug-in's faceplate says do not act now
+// (FaceControl::enabled_key, among_key), for the units whose plain controls
+// follow their faceplate (insert_model_faceplate.cpp).
+QVariantList live_sections(const api::PluginInfo& plugin, const QVariantList& sections, const QVariantMap& values);
+
 }  // namespace sonora::ui

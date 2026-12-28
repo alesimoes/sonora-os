@@ -141,6 +141,38 @@ int not_a_trim_plugin() {
     return 0;
 }
 
+// Match reads a Range of its own, up to 18 dB; a role picks its band only
+// there, and not while Match band is Mix.
+int match_mode_reads_its_own() {
+    api::PluginInfo p = trim_rig::plugin();
+    const auto add = [&](const char* key, std::vector<std::string> labels, float max) {
+        api::PluginParam each;
+        each.key = key;
+        each.max = max;
+        each.labels = std::move(labels);
+        p.params.push_back(each);
+    };
+    add("mode", {"Adaptive", "Match"}, 1.0f);
+    add("match_range", {}, 18.0f);
+    add("match_band", {"Guitar", "Mix"}, 1.0f);
+    add("role", {"None", "Guitar"}, 1.0f);
+    float mode = 0.0f, band = 0.0f;
+    TrimInputs in;
+    in.value_of = [&](const api::PluginParam& each) {
+        return each.key == "mode" ? mode : each.key == "match_band" ? band : each.key == "match_range" ? 12.0f : 3.0f;
+    };
+    QVariantMap v = trim_view(p, in);
+    CHECK(v.value("range").toDouble() == 3.0 && !v.value("role").toMap().value("visible").toBool());
+    mode = 1.0f;
+    v = trim_view(p, in);
+    CHECK(v.value("range").toDouble() == 12.0 && v.value("rangeMax").toDouble() == 18.0);
+    CHECK(v.value("appliedLimit").toDouble() == 12.0 && trim_range_db(p, in.value_of) == 12.0);
+    CHECK(v.value("role").toMap().value("visible").toBool());
+    band = 1.0f;
+    CHECK(!trim_view(p, in).value("role").toMap().value("visible").toBool());
+    return 0;
+}
+
 int file_follows_the_slot() {
     const api::PluginInfo p = trim_rig::plugin();
     TrimInputs in;
@@ -256,7 +288,7 @@ int main() {
     if (int r = sat_derived_from_the_applied_curve()) return r;
     if (int r = warning_from_history()) return r;
     if (int r = not_a_trim_plugin()) return r;
-    if (int r = file_follows_the_slot()) return r;
+    if (int r = match_mode_reads_its_own() || file_follows_the_slot()) return r;
     if (int r = file_in_use_follows_the_choice()) return r;
     if (int r = role_and_its_suggestion()) return r;
     if (int r = reference_cover()) return r;

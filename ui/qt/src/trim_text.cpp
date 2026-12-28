@@ -78,9 +78,10 @@ std::string trim_db_text(double db) {
     return t + " dB";
 }
 
-std::string trim_warning_text(std::size_t sustained, std::size_t bars, bool can_raise) {
-    std::string t = "held at the Range: " + std::to_string(sustained) + " of " + std::to_string(bars) + " bands";
-    if (can_raise) t += ". Raise Range or lower Depth";
+std::string trim_warning_text(std::size_t sustained, std::size_t bars, bool can_raise, bool match) {
+    const std::string range = match ? "Match range" : "Range";
+    std::string t = "held at the " + range + ": " + std::to_string(sustained) + " of " + std::to_string(bars) + " bands";
+    if (can_raise) t += ". Raise " + range + (match ? " or lower Match depth" : " or lower Depth");
     return t;
 }
 

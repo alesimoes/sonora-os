@@ -175,11 +175,13 @@ int racks() {
 
 // A retired parameter (AS Finisher's sample-peak `ceiling`) has no control on
 // the panel and is in the panel's covered list, so the list under the panel
-// does not show it either; no other rack retires anything.
+// does not show it either. AS Tonal Trim's `match_level` is kept off the same
+// way: how an old session keeps its level, not a control. No other rack.
 int retired_not_listed() {
     for (const FaceRack& each : face_racks()) {
         const bool finisher = std::string(each.native) == "finisher";
-        CHECK(each.retired.size() == (finisher ? 1u : 0u));
+        const bool trim = std::string(each.native) == "tonaltrim";
+        CHECK(each.retired.size() == (finisher || trim ? 1u : 0u));
         for (const char* key : each.retired)
             for (const FaceControl& c : each.controls) CHECK(std::string(c.key) != key);
     }

@@ -190,6 +190,7 @@ void InsertModel::refreshPanel() {
         }
     }
     const QVariantMap info = slot_map(v, panel_slot_);
+    if (p != nullptr) sections = live_sections(*p, sections, values);
     if (values != panel_values_) {
         panel_values_ = values;
         emit panelValuesChanged();
@@ -203,7 +204,7 @@ void InsertModel::refreshPanel() {
     refreshPresets();
     if (title == panel_title_ && subtitle == panel_subtitle_ && params == panel_params_ &&
         note == panel_note_ && info == panel_slot_info_ && meters == panel_meters_ &&
-        curves == panel_curves_ && was_open) {
+        curves == panel_curves_ && sections == panel_sections_ && was_open) {
         return;
     }
     panel_title_ = title;

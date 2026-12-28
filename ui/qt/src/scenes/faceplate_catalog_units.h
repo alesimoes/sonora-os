@@ -168,6 +168,29 @@ inline api::PluginInfo air() {
         levels());
 }
 
+// As plugins/native/tonaltrim/src/processor.cpp declares it, sections and all;
+// without match_level, which is state and not a control.
+inline api::PluginInfo tonaltrim() {
+    api::PluginInfo info = real_unit("tonaltrim", "AS Tonal Trim",
+        {real("depth", "Depth", 0, 100, 50, "%"), real("range", "Range", 0.5f, 3, 3, "dB"),
+         real_log("speed", "Speed", 0.5f, 4, 1, "x"), real("tonal", "Tonal / Peaks", 0, 100, 50, "%"),
+         real_log("low", "Low limit", 30, 16000, 30, "Hz"), real_log("high", "High limit", 30, 16000, 16000, "Hz"),
+         real_choice("stereo", "Stereo", {"Linked", "Mid/Side"}), toggle("match", "Level match", 1, ""),
+         real_choice("target", "Target", {"Neutral", "Warm", "Open", "File"}),
+         real_choice("mode", "Mode", {"Adaptive", "Match"}), real("match_range", "Match range", 0.5f, 18, 12, "dB"),
+         real_log("match_average", "Match average", 1, 600, 30, "s"), real("match_depth", "Match depth", 0, 100, 100, "%"),
+         real_choice("role", "Role",
+                     {"None", "Guitar", "Bass", "Kick", "Snare", "Toms", "Overheads", "Vocal", "Keys", "Mix"}),
+         real_choice("match_band", "Match band", {"Guitar", "Mix"})},
+        levels());
+    for (api::PluginParam& p : info.params) {
+        const bool limits = p.key == "low" || p.key == "high" || p.key == "stereo";
+        const bool trim = p.key == "depth" || p.key == "range" || p.key == "speed" || p.key == "tonal";
+        p.section = p.key == "lv2_enabled" ? "" : p.key == "match" ? "ab" : limits ? "limits" : trim ? "trim" : "target";
+    }
+    return info;
+}
+
 // The real entry of a rack or console unit, or nothing for one not listed.
 inline std::optional<api::PluginInfo> real_entry(const std::string& native) {
     static const std::pair<const char*, api::PluginInfo (*)()> units[] = {
@@ -175,7 +198,7 @@ inline std::optional<api::PluginInfo> real_entry(const std::string& native) {
         {"spring", spring},       {"filter", filter},         {"rotary", rotary},
         {"micro_pitch", micro_pitch}, {"root", root},         {"stepped_eq", stepped_eq},
         {"air", air},             {"console_eq", console_eq}, {"channel", channel},
-        {"drumtrigger", drumtrigger}};
+        {"drumtrigger", drumtrigger},   {"tonaltrim", tonaltrim}};
     for (const auto& [name, make] : units)
         if (native == name) return make();
     return std::nullopt;
