@@ -6,13 +6,13 @@
 //             separator. Complete.
 //   analyze, audition, build
 //             a kit cut out of a song or a drum track, through the
-//             `sonora.drum_hits/1` document (drumkit/hit_doc.h). Not here
-//             yet: exit 1.
+//             `sonora.drum_hits/1` document (app/drum_kit_extract_cli.h).
 #include <cstdio>
 #include <string>
 #include <vector>
 
 #include "commands.h"
+#include "drum_kit_extract_cli.h"
 #include "sonora/drumkit/hit_import.h"
 #include "sonora/drumkit/kit_file.h"
 #include "sonora/drumkit/kit_library.h"
@@ -94,12 +94,12 @@ int run_import(const std::vector<std::string>& args) {
 
 }  // namespace
 
-int run_drum_kit_command(const std::vector<std::string>& args, const std::atomic<bool>&) {
+int run_drum_kit_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel) {
     if (args.empty()) return usage();
     if (args[0] == "import") return run_import(args);
     if (args[0] == "analyze" || args[0] == "audition" || args[0] == "build") {
-        std::fprintf(stderr, "sonora-analyze: drum-kit %s: not implemented\n", args[0].c_str());
-        return 1;
+        const int rc = run_drum_kit_extract(args, cancel);
+        return rc == 2 ? usage() : rc;
     }
     return usage();
 }
