@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "sonora/measure/measure.h"
+#include "sonora/native/channel.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/eq.h"
@@ -309,6 +310,7 @@ void nodes_name_real_parameters() {
     };
     const Entry all[] = {{"eq", make_eq},           {"passiveeq", make_passiveeq}, {"compressor", make_compressor},
                          {"console_eq", make_console_eq},
+                         {"channel", make_channel},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
                          {"limiter", make_limiter}};

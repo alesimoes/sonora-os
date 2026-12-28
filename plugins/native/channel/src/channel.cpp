@@ -67,7 +67,8 @@ protected:
                 std::uint32_t frames) noexcept override {
         const std::uint32_t chs = channels();
         const bool external = value(kExternalSc) >= 0.5f;
-        const bool listen = value(kListen) >= 0.5f;
+        // A listen left on is never printed (ADR-0389 section 6).
+        const bool listen = value(kListen) >= 0.5f && !transport().offline;
         const bool eq_first = static_cast<int>(value(kOrder) + 0.5f) == kEqThenDyn;
         const int feed = static_cast<int>(value(kFilterPos) + 0.5f);
         const double sign = value(kPhase) >= 0.5f ? -1.0 : 1.0;

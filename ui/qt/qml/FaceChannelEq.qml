@@ -51,7 +51,7 @@ Item {
             FaceChannelLabel { cx: 200; y: row.modelData.cy + 34; text: "FREQ " + row.modelData.unit }
             FaceChannelKnob {
                 face: col.face; param: row.modelData.band + "_q"; cx: 302; cy: row.modelData.cy; size: 34
-                capColour: row.modelData.cap; marks: ["2.5", "0.5"]; invert: true; ticks: false
+                capColour: row.modelData.cap; marks: ["4", "0.5"]; invert: true; ticks: false
             }
             FaceChannelLabel { cx: 302; y: row.modelData.cy + 34; text: "Q" }
         }

@@ -25,7 +25,7 @@ FacePanel {
     // The stages in the order the audio passes them.
     readonly property var stages: {
         const feed = face.now("filter_pos").step
-        const filterOn = face.now("hpf_freq").position > 0.064 || face.now("lpf_freq").position < 0.934
+        const filterOn = face.now("hpf_freq").position > 0.064 || face.now("lpf_freq").position < 0.9345
         const filter = { name: "FILTER", on: filterOn }
         const eq = [{ name: "EQ", on: sectionIn("eq_in") }]
         if (feed === 1) eq.unshift(filter)

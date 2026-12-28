@@ -207,10 +207,6 @@ inline api::PluginInfo dehum() {
     return info;
 }
 
-// The catalog entry of a rack faceplate's processor, from the faceplate's
-// own table: a parameter per control, of the control's kind. The ranges are
-// placeholders (0 to 1); the keys, the kinds and the choices' labels are the
-// table's, which ui_faceplates checks against the processors' sources.
 // AS Channel as a catalog entry: its ids, the ranges the panel reads.
 inline api::PluginInfo channel() {
     std::vector<api::PluginParam> p;
@@ -234,6 +230,10 @@ inline api::PluginInfo channel() {
     return entry("channel", "AS Channel", std::move(p), false);
 }
 
+// The catalog entry of a rack faceplate's processor, from the faceplate's
+// own table: a parameter per control, of the control's kind. The ranges are
+// placeholders (0 to 1); the keys, the kinds and the choices' labels are the
+// table's, which ui_faceplates checks against the processors' sources.
 inline api::PluginInfo rack_entry(const FaceRack& r) {
     std::vector<api::PluginParam> params;
     std::vector<FaceControl> all = r.controls;

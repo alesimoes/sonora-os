@@ -41,7 +41,8 @@ Q 4. The clamp is ours. The drawn curve uses the same specs
 dynamics and the EQ ("DYN>EQ") or the EQ and the dynamics. With feed "EQ" the
 filters sit at the equaliser's place, ahead of the bands, and do not follow
 "EQ in". With feed "key" the audio is unfiltered and the filters shape what the
-dynamics hear (the signal at their input, or the side chain).
+dynamics hear (the signal at their input, or the side chain). Key listen is off
+in an offline render (ADR-0389 section 6).
 
 **4. Dynamics** (Giannoulis, Massberg and Reiss 2012; Reiss and McPherson ch. 6).
 Compressor and gate read one key; their gains multiply; the mix blends the

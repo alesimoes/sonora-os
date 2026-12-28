@@ -24,7 +24,7 @@ add_executable(native_response_match tests/test_response_match.cpp)
 target_link_libraries(native_response_match PRIVATE sonora_dsp_measure
   sonora_native_compressor sonora_native_fet sonora_native_opto sonora_native_limiter sonora_native_eq
   sonora_native_passiveeq sonora_native_gate sonora_native_deesser sonora_native_mixbus sonora_native_varimu
-  sonora_native_console_eq)
+  sonora_native_console_eq sonora_native_channel)
 add_test(NAME native_response_match COMMAND native_response_match)
 
 # ADR-0272, slice D: the multiband's frequency response, the saturator's

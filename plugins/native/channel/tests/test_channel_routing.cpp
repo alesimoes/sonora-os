@@ -76,6 +76,21 @@ void no_clicks() {
     }
 }
 
+void listen_is_not_printed() {
+    const Signal x = sine(0.4, 100.0, -12.0);
+    auto p = make({{kListen, 1.0f}, {kOutput, -6.0f}});
+    Signal y(x.size(), 0.0f);
+    sonora::native::Transport offline;
+    offline.offline = true;
+    for (std::size_t pos = 0; pos + 128 <= x.size(); pos += 128) {
+        const float* in[1] = {x.data() + pos};
+        float* out[1] = {y.data() + pos};
+        p->process({in, out, nullptr, 1, 0, 128}, nullptr, 0, offline);
+    }
+    const double got = level_change_db(x, y);
+    CHECK(std::fabs(got + 6.0) < 0.01, "offline with listen on: %.2f dB", got);
+}
+
 }  // namespace
 
 void routing_tests() {
@@ -83,6 +98,7 @@ void routing_tests() {
     order();
     filter_feed();
     no_clicks();
+    listen_is_not_printed();
 }
 
 }  // namespace ch_test
