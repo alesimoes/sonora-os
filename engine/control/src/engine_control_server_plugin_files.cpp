@@ -80,15 +80,16 @@ bool EngineControlServer::plugin_insert_info(model::Id insert, api::InsertInfo& 
         why = plugin.name + " has no file slots";
         return false;
     }
+    const model::InsertMix* mix = document_->current().mix.find_insert(insert);
     out.insert = insert;
     out.files = *slots;
     for (api::PluginFileSlotInfo& s : out.files) {
         const auto it = file_paths_.find({insert, s.id});
         if (it != file_paths_.end()) {
             s.path = it->second;
-        } else if (held.state) {
+        } else if (mix != nullptr && mix->state) {
             // Nothing chosen since the session opened: what its state restored.
-            const model::PluginFileRef* f = saved_file(*held.state, *slots, s);
+            const model::PluginFileRef* f = saved_file(*mix->state, *slots, s);
             if (f != nullptr) s.path = (std::filesystem::absolute(*session_.folder()) / f->path).string();
         }
     }
