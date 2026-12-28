@@ -61,14 +61,32 @@ void drag_up(ClarityRig& r, QQuickItem* item, int by) {
     r.settle();
 }
 
-// What the panel must read for `value`: the number to three or four figures and
-// the unit; AS Channel's filters read "off" at the end of their travel.
+// The decimals a value of `unit` is read in: dB in tenths (hundredths where one
+// was set), cents in tenths, octaves in hundredths, per cent and zero whole.
+int decimals_of(float a, const std::string& unit) {
+    if (unit == "dB") return a < 10.0f && std::lround(a * 100.0f) % 10 != 0 ? 2 : 1;
+    if (a == 0.0f || unit == "%") return 0;
+    if (unit == "ct") return 1;
+    if (unit == "oct") return 2;
+    return a >= 100.0f ? 0 : a >= 10.0f ? 1 : a >= 0.1f ? 2 : 3;
+}
+
+// The end of a knob's travel. AS Channel opens in EQ type A, whose bands end
+// at +-15 dB and Q 2.5 (ADR-0406 section 2); type B is in ui_faceplate_channel.
+float travel_end(const std::string& unit, const api::PluginParam& p, bool top) {
+    const float value = top ? p.max : p.min;
+    if (unit != "channel") return value;
+    if (p.key.find("f_gain") != std::string::npos) return top ? 15.0f : -15.0f;
+    const bool filter = p.key == "hpf_q" || p.key == "lpf_q";
+    return top && !filter && p.key.find("f_q") != std::string::npos ? 2.5f : value;
+}
+
+// What the panel must read for `value`: the number and the unit; AS Channel's filters read "off" at the end of their travel.
 QString reads(const api::PluginParam& p, float value) {
     if (!p.labels.empty()) return q(p.labels[static_cast<std::size_t>(std::lround(value - p.min))]);
     if ((p.key == "hpf_freq" && value < 20.0f) || (p.key == "lpf_freq" && value > 16000.0f)) return k("off");
-    const float a = std::fabs(value);
-    const int decimals = a >= 100.0f ? 0 : a >= 10.0f ? 1 : a >= 1.0f ? 2 : 3;
-    const QString n = QString::number(a == 0.0f ? 0.0 : static_cast<double>(value), 'f', decimals);
+    const int decimals = decimals_of(std::fabs(value), p.unit);
+    const QString n = QString::number(value == 0.0f ? 0.0 : static_cast<double>(value), 'f', decimals);
     return p.unit.empty() ? n : n + k(" ") + q(p.unit);
 }
 
@@ -155,7 +173,7 @@ bool turns(ClarityRig& r, QQuickItem* plate, const api::PluginParam& p, const st
     const bool inverted = face != nullptr && face->property("invert").toBool();
     for (const double end : {0.0, 1.0}) {
         put(r, p.key, end);
-        const QString want = reads(p, end == 0.0 ? p.min : p.max);
+        const QString want = reads(p, travel_end(unit, p, end == 1.0));
         if (text(r, p.key) != want)
             std::fprintf(stderr, "  reads '%s', not '%s'\n", qPrintable(text(r, p.key)), qPrintable(want));
         expect(text(r, p.key) == want, unit, p.key, "wrong value or unit");

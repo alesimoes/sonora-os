@@ -47,7 +47,8 @@ int run(const chain_edit::Args& a) {
     Player play(rig, true);
     CHECK(chain_edit::up(rig, play));
     CHECK(rig.roll());
-    CHECK(play.until([&](Player& p) { return heard::peak(p.left) > 0.1f; }, 2000) > 0);
+    // The sine of 0.14 at the centre of the -3 dB pan law: 0.0990 on each side.
+    CHECK(play.until([&](Player& p) { return heard::peak(p.left) > 0.098f; }, 2000) > 0);
     CHECK(rig.engine->state().track(0).latency_frames == mix_move::kQuantum);
 
     chain_edit::Steps step;
