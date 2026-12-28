@@ -75,6 +75,7 @@ int run() {
     CHECK(w.unit("low_q") == QLatin1String("stepped_eq"));
     CHECK(w.help("low_q", "stepped_eq").startsWith(QLatin1String("AUTO")));
     CHECK(w.unit("air_freq") == QLatin1String("air"));
+    CHECK(w.unit("ramp") == QLatin1String("rotary"));
     CHECK(w.unit("gain").isEmpty());
     return 0;
 }

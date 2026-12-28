@@ -83,7 +83,7 @@ scratch with our own names): dynamics (AS-2A, AS-1176, AS-436 vari-mu, AS Compre
 AS Bus Compressor, AS Punch, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
 AS Tube EQ, AS Stepped EQ,Air, Tonal Trim, AS Resonance, AS Root), colour (AS Tape, tube, AS Neural Tube, saturator, AS Exciter,
 transformer, amp and cab), time and modulation (AS Echo, reverb, chorus,
-phaser, tremolo, AS Micro Pitch: built, not yet installed), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
+phaser, tremolo, AS Micro Pitch: built, not yet installed),Rotary), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
 utility, vocal balance, AS De-Hum, AS Sub), mastering (mastering console,
 Finisher, Finisher Track), and pitch and tone (tuner, Tone Match,
 drum Tone Match). AS Air,Exciter, Tonal Punch, Tonal Trim, the drum Tone Match and AS Stepped EQ are not in the current

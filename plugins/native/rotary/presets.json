@@ -1,0 +1,16 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "rotary",
+  "presets": [
+    {"name": "Organ Chorale", "group": "Keys and synth",
+     "params": {"speed": 0, "distance": 25, "width": 85}},
+    {"name": "Organ Tremolo", "group": "Keys and synth",
+     "params": {"speed": 1, "distance": 25, "width": 85}},
+    {"name": "Guitar Swirl", "group": "Guitar",
+     "params": {"speed": 0, "distance": 55, "mix": 60, "balance": 2}},
+    {"name": "Guitar Fast Spin", "group": "Guitar",
+     "params": {"speed": 1, "ramp": 70, "distance": 45, "mix": 75}},
+    {"name": "Vocal Shimmer", "group": "Vocals",
+     "params": {"speed": 0, "distance": 75, "width": 100, "mix": 35}}
+  ]
+}

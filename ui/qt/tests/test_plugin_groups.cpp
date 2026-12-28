@@ -108,7 +108,7 @@ const std::map<std::string, std::string>& expected() {
         {"passiveeq", "EQ"}, {"resonance", "EQ"}, {"root", "EQ"},{"stepped_eq", "EQ"}, {"phaser", "Modulation"}, {"punch", "Dynamics"}, {"reverb", "Reverb"},
         {"saturator", "Distortion/Saturation"}, {"exciter", "Distortion/Saturation"}, {"tape", "Distortion/Saturation"},
         {"tonaltrim", "EQ"}, {"transformer", "Distortion/Saturation"},
-        {"transient", "Dynamics"}, {"tremolo", "Modulation"},
+        {"rotary", "Modulation"}, {"transient", "Dynamics"}, {"tremolo", "Modulation"},
         {"tube", "Distortion/Saturation"}, {"tuner", "Utility/Analysis"},
         {"utility", "Utility/Analysis"}, {"varimu", "Dynamics"},
         {"vocal_balance", "EQ"}, {"cab", "Distortion/Saturation"},

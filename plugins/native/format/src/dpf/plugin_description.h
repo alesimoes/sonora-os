@@ -48,6 +48,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.resonance", "Resonance suppressor: finds the ringing and harsh frequencies that stand out of a cymbal, a voice or a mix, and lowers only those and only while they last, at any level. Linear-phase, with reported latency."},
     {"org.sonora.reverb", "Algorithmic reverb with pre-delay, decay, damping and size, from small rooms to long halls."},
     {"org.sonora.root", "Root boost: raises the fundamental of the note a guitar is playing and moves with it, from a note map written as automation, or adds a tone there. Optional tail, ducking by a key and a limit. Zero latency."},
+    {"org.sonora.rotary", "Rotating speaker: a horn and a drum split at 800 Hz, with slow, fast and brake speeds, spin-up and coast-down, and mono-safe microphones."},
     {"org.sonora.saturator", "Saturator: adds harmonic warmth and gentle level control, from light colour to heavy drive."},
     {"org.sonora.stepped_eq", "Four-band equaliser with stepped frequencies and a bandwidth that narrows as the gain rises; the low and high bands are shelf or peak and can hold a fixed Q."},
     {"org.sonora.sub", "Sub-harmonic generator: tracks the bass note and adds a pure sine one octave below it, with range, level, low-pass and a listen solo. Zero latency."},

@@ -187,6 +187,13 @@ const own = {
         low_mix: "How much of the low side is added to the sound. At 0 it adds nothing.",
         listen: "Added: hear only what the unit adds. It is never in a bounce."
     },
+    rotary: {
+        speed: "Slow turns both rotors lazily, fast spins them up, brake lets them coast to a stop. Every change takes the time a motor takes.",
+        ramp: "How long the rotors take to reach a new speed: 100 % is the usual motor, lower is quicker.",
+        balance: "Plus favours the horn (above 800 Hz), minus the drum (below).",
+        distance: "Close microphones hear a deeper swing in level and top; far ones a gentler one.",
+        width: "How different left and right are. Summed to mono nothing cancels, at any setting."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -197,7 +204,7 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("duck_threshold") ? "root"has("mono_safety") ? "micro_pitch"has("air_freq") ? "air" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq"has("high_tune") ? "exciter" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("duck_threshold") ? "root"has("mono_safety") ? "micro_pitch"has("air_freq") ? "air" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq"has("high_tune") ? "exciter"has("ramp") ? "rotary" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").
