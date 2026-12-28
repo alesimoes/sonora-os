@@ -104,6 +104,7 @@
 #include "render_setup.h"
 #include "sandbox.h"
 #include "state_paths.h"
+#include "timer_pacer.h"
 #include "vstpreset.h"
 #include "sonora/plugin/host_control.h"
 #include "sonora/plugin/probe_record.h"
@@ -822,60 +823,12 @@ constexpr uint64_t kIdleWaitNs = 100'000'000;
 // After a lost touch, how long the gestures it ended get to come back through
 // the engine's value table before the plugin's values are compared with it.
 constexpr uint64_t kRecoverDelayNs = 100'000'000;
-// Timer mode (ADR-0012 §1.3). How long after a callback's start the host
-// looks for its submit (placeholder), the step while that callback is late,
-// and the sleep while the engine is not calling back at all.
-constexpr uint64_t kTimerOffsetNs = 150'000;
-constexpr uint64_t kLatePollNs = 50'000;
-constexpr uint64_t kStaleSleepNs = 10'000'000;
 constexpr uint64_t kParentCheckNs = 100'000'000;
 // How long the main thread waits for a plugin's work() before it gives up on
 // a restore or a re-activation: the engine's own bound on the answer, less
 // this, so a hung worker is named in the answer instead of being found by
 // the engine's SIGKILL with no reason given.
 constexpr uint64_t kAnswerMarginNs = 1'000'000'000;
-
-// The timer-paced wait, the default until the futex wake is measured on
-// bare metal (ADR-0012 §1.3, auditor A1). Hosts wake on a guess: the next
-// expected callback plus an offset; if nothing has been submitted then, the
-// callback is late, so look again every 50 us for at most half a period.
-class TimerPacer {
-public:
-    void found() noexcept {
-        expected_ = 0;
-        poll_until_ = 0;
-    }
-
-    void wait(const plugin::ClockHeader& clock, uint64_t period_ns) noexcept {
-        const uint64_t now = monotonic_ns();
-        const uint64_t cb = clock.callback_ns.load(std::memory_order_acquire);
-        // No callback yet, or none for several periods: the engine is not
-        // running its graph. Polling every period would be wasted wakes; the
-        // cost is a few missed blocks when it starts again.
-        if (cb == 0 || now > cb + 4 * period_ns) {
-            found();
-            sleep_until_ns(now + kStaleSleepNs);
-            return;
-        }
-        if (expected_ != 0) {
-            // Woken for a callback that has not submitted: it is late.
-            poll_until_ = expected_ + period_ns / 2;
-            expected_ = 0;
-        }
-        if (poll_until_ != 0 && now < poll_until_) {
-            sleep_until_ns(now + kLatePollNs);
-            return;
-        }
-        poll_until_ = 0;
-        const uint64_t at = plugin::next_wake_ns(cb, period_ns, kTimerOffsetNs, now);
-        expected_ = at - kTimerOffsetNs;
-        sleep_until_ns(at);
-    }
-
-private:
-    uint64_t expected_ = 0;    // the callback start the last sleep aimed at
-    uint64_t poll_until_ = 0;  // polling a late callback until then
-};
 
 // Reconfigure's handshake with the processing thread (host_control.h): the
 // main thread asks, the processing thread parks at a block boundary and
@@ -965,7 +918,7 @@ bool run_block(Session& s, uint64_t block, uint32_t frames, ChainError& cerr) no
 int process_blocks(Session& s) {
     plugin::ChannelHeader& h = s.h;
     ChainError& cerr = s.fault;
-    TimerPacer pacer;
+    TimerPacer pacer(s.period_ns);
     uint64_t last = h.completed_block.load(std::memory_order_relaxed);
     uint64_t next_parent_check = monotonic_ns() + kParentCheckNs;
     for (;;) {
@@ -988,16 +941,19 @@ int process_blocks(Session& s) {
                     signal(s.pause.parked);
                 }
             }
-            pacer.found();
+            pacer.reset();
             continue;
         }
         // Auditor M2: tick FIRST, then submitted_block. A submit landing
         // between the two has already moved tick, so the futex wait below
         // returns at once instead of sleeping through the block.
         const uint32_t seen = s.clock.tick.load(std::memory_order_acquire);
+        // Before submitted_block too: a block seen now is this callback's or
+        // an older one's, never a later one's (timer_pacer.h).
+        const uint64_t cb = s.clock.callback_ns.load(std::memory_order_acquire);
         const uint64_t block = h.submitted_block.load(std::memory_order_acquire);
         if (block != last) {
-            pacer.found();
+            pacer.found(cb, s.clock.tick.load(std::memory_order_acquire));
             // v1 pins every block to block_frames (rt-engineer M3 on PR
             // #45): the latency this host declared assumes it. The engine
             // never submits another size, so a different word means a
@@ -1019,7 +975,7 @@ int process_blocks(Session& s) {
             continue;
         }
         if (s.mode == plugin::WakeMode::Futex) wait_for_change(s.clock.tick, seen, kIdleWaitNs);
-        else pacer.wait(s.clock, s.period_ns);
+        else sleep_until_ns(pacer.wake_at(cb, s.clock.tick.load(std::memory_order_acquire), monotonic_ns()));
         h.heartbeat.fetch_add(1, std::memory_order_relaxed);
         // Checked when idle only, never between a submit and its completion:
         // the backstop for a death signal that cannot fire.
