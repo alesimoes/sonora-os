@@ -29,6 +29,7 @@ add_library(sonora_dsp STATIC
   src/track_input_stage.cpp
   src/convolver.cpp
   src/circuit_cell.cpp
+  src/circuit_matrices.cpp
   src/power_stage.cpp
   src/power_tubes.cpp
   src/fdn.cpp
