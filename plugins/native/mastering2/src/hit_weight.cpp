@@ -96,7 +96,10 @@ void HitWeight::read_fundamental(bool first) noexcept {
 }
 
 void HitWeight::detect() noexcept {
-    heard_ += dt_;
+    // Counted from the first signal: silence teaches the slow average nothing,
+    // and counting it made the first hits depend on how long the host had run
+    // the stage before anything played.
+    if (heard_ > 0.0 || fast_ > kQuietest) heard_ += dt_;
     age_ += dt_;
     const std::uint32_t oldest = (history_pos_ + kHistory - history_back_) % kHistory;
     if (!hit_ && heard_ > kStartSeconds && age_ > kShortest && fast_ > kQuietest && fast_ > kOnset * slow_) {

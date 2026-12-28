@@ -172,9 +172,28 @@ void silence_is_silence() {
     CHECK(tail < 1e-6, "%g after six seconds of silence", tail);
 }
 
+// The same programme after no silence and after some sounds the same, so a
+// host that ran the stage before play renders what a fresh one does. Both
+// leads are whole control periods (256), so the clocks agree.
+void silence_before_does_not_count() {
+    const auto n = static_cast<std::size_t>(1.0 * kFs);
+    const std::size_t at = static_cast<std::size_t>(0.1 * kFs), lead = 40 * 256;
+    Chans x = zeros(n), late = zeros(n + lead);
+    for (std::size_t i = 0; i < n; ++i) {
+        double v = 0.05 * std::sin(2.0 * kPi * 100.0 * i / kFs);
+        // A kick inside the detector's first 150 ms.
+        if (i >= at) v += 0.8 * std::exp(-(i - at) / (0.08 * kFs)) * std::sin(2.0 * kPi * 60.0 * (i - at) / kFs);
+        x[0][i] = x[1][i] = late[0][lead + i] = late[1][lead + i] = static_cast<float>(v);
+    }
+    auto a = stage(100.0f, 4.0f, 0.0f), b = stage(100.0f, 4.0f, 0.0f);
+    const double w = max_diff(render(*b, late), render(*a, x), lead);
+    CHECK(w < 1e-9, "%g apart", w);
+}
+
 }  // namespace
 
 int main() {
+    silence_before_does_not_count();
     neutral();
     hits_get_weight();
     uneven_low_end_is_evened();
