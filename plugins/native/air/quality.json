@@ -8,7 +8,7 @@
   "extremes": {"max_abs": 8.0},
   "denormal_ratio": 1.2,
   "zipper_dbfs": -60.0,
-  "zipper": ["g10", "g40", "g160", "g650", "g2k5", "g_air", "low_q", "high_q", "output"],
+  "zipper": ["g10", "g40", "g160", "g650", "g2k5", "g_air", "low_q", "high_q", "output", "air_freq", "low_q_law", "high_q_law"],
   "golden_abs": 1e-6,
   "cpu": {"p999_us": 20.0, "max_us": 50.0}
 }
