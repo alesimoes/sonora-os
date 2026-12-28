@@ -28,6 +28,8 @@ enum class Unit : std::uint8_t {
     Choice,  // an index into `choices`
     Toggle,  // 0 or 1
     Seconds,  // appended for the reverb's decay (N2); values never reorder
+    Cents,
+    Octaves,
 };
 
 enum class Taper : std::uint8_t {

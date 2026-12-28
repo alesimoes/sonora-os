@@ -22,8 +22,8 @@ const char* const kModes[] = {"detune", "doubler"};
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
     {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, true, "%.0f", kModes, 2},
-    {"detune_a", "Detune up", Unit::None, Taper::Linear, 0.0f, 50.0f, 9.0f, 30.0f, true, false, false, "%.1f ct", nullptr, 0},
-    {"detune_b", "Detune down", Unit::None, Taper::Linear, 0.0f, 50.0f, 9.0f, 30.0f, true, false, false, "%.1f ct", nullptr, 0},
+    {"detune_a", "Detune up", Unit::Cents, Taper::Linear, 0.0f, 50.0f, 9.0f, 30.0f, true, false, false, "%.1f ct", nullptr, 0},
+    {"detune_b", "Detune down", Unit::Cents, Taper::Linear, 0.0f, 50.0f, 9.0f, 30.0f, true, false, false, "%.1f ct", nullptr, 0},
     {"delay_a", "Delay up", Unit::Milliseconds, Taper::Linear, 10.0f, 60.0f, 15.0f, 100.0f, true, false, false, "%.1f ms", nullptr, 0},
     {"delay_b", "Delay down", Unit::Milliseconds, Taper::Linear, 10.0f, 60.0f, 22.0f, 100.0f, true, false, false, "%.1f ms", nullptr, 0},
     {"width", "Width", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 100.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},

@@ -521,9 +521,10 @@ int parameters_and_delay() {
     const api::PluginParam& g = cat[kGain].params[0];
     const api::PluginParam& inv = cat[kGain].params[1];
     const api::PluginParam& rel = cat[kLimiter].params[1];
-    CHECK(param_text(cat[kGain], g, -3.0f) == "-3.00 dB");
+    CHECK(param_text(cat[kGain], g, -3.0f) == "-3.0 dB");
     CHECK(param_text(cat[kGain], g, 12.0f) == "12.0 dB");
-    CHECK(param_text(cat[kGain], g, -0.0001f) == "0.000 dB");
+    CHECK(param_text(cat[kGain], g, -0.0001f) == "0.0 dB");
+    CHECK(param_text(cat[kGain], g, -0.25f) == "-0.25 dB");
     CHECK(param_text(cat[kGain], inv, 1.0f) == "On" && param_text(cat[kGain], inv, 0.0f) == "Off");
     CHECK(std::fabs(param_position(g, 0.0f) - 0.5f) < 1e-6f);
     CHECK(param_value_at(inv, 0.7f) == 1.0f);

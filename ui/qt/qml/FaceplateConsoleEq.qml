@@ -95,7 +95,7 @@ Item {
             ink: faceSkin.ink
         }
         Centred { skin: eq.skin; cx: 140; y: 66; text: "DRIVE" }
-        Centred { skin: eq.skin; cx: 140; y: 80; text: "dB"; font.weight: Font.Normal }
+        Centred { skin: eq.skin; cx: 140; y: 80; text: eq.face.shownText("drive"); font.weight: Font.Normal }
         FaceKnob {
             face: eq.face
             param: "output"
@@ -109,7 +109,7 @@ Item {
             ink: faceSkin.ink
         }
         Centred { skin: eq.skin; cx: 298; y: 66; text: "OUTPUT" }
-        Centred { skin: eq.skin; cx: 298; y: 80; text: "dB"; font.weight: Font.Normal }
+        Centred { skin: eq.skin; cx: 298; y: 80; text: eq.face.shownText("output"); font.weight: Font.Normal }
 
         // The three bands: a frequency ring with its gain, Q, and BELL.
         Repeater {
@@ -185,7 +185,7 @@ Item {
             markRadius: 22
             x: 134 - width / 2; y: 500 - height / 2
         }
-        Centred { skin: eq.skin; cx: 134; y: 527; text: "HP Q" }
+        Centred { skin: eq.skin; cx: 134; y: 527; text: "HP Q " + eq.face.shownText("hpf_q") }
         FaceLitButton {
             face: eq.face; param: "eq_in"
             x: 180; y: 486; width: 40; height: 26

@@ -32,7 +32,7 @@ std::vector<FaceRack> more_racks() {
          {big("detune_a", "UP CENTS", {"0", "10", "20", "30", "40", "50"}),
           big("detune_b", "DOWN CENTS", {"0", "10", "20", "30", "40", "50"}),
           big("delay_a", "DELAY UP", {"10", "20", "30", "40", "50", "60"}),
-          big("delay_b", "DELAY DN", {"10", "20", "30", "40", "50", "60"}), big("mix", "MIX"),
+          big("delay_b", "DELAY DOWN", {"10", "20", "30", "40", "50", "60"}), big("mix", "MIX"),
           small("width", "WIDTH"), small("mono_safety", "MONO SAFE"),
           toggle("low_cut_on", "CUT IN"), only_when(small("low_cut", "LOW CUT"), "low_cut_on", 1),
           select("mode", "MODE", {"DETUNE", "DOUBLER"})}},
@@ -60,7 +60,7 @@ std::vector<FaceRack> more_racks() {
         // A synthesiser's filter module: black with cream lettering, the cutoff first.
         {"filter", "AS Filter", "AS Filter", "LADDER FILTER", 0xff2a2724, 0xff1a1816, 0xfff1e6c8, "brushed", 2,
          "fluted", false,
-         {big("cutoff", "CUTOFF"), big("resonance", "RESONANCE"), big("env_amount", "ENVELOPE", {"-5", "-2.5", "0", "+2.5", "+5"}),
+         {big("cutoff", "CUTOFF"), big("resonance", "RESONANCE"), big("env_amount", "ENV OCTAVES", {"-5", "-2.5", "0", "+2.5", "+5"}),
           small("env_sens", "SENS"), small("drive", "DRIVE"), small("mix", "MIX"), small("output", "OUTPUT"),
           select("poles", "POLES", {"2", "4"}), select("response", "RESPONSE", {"SMOOTH", "FAST"})}},
         // A line transformer: steel blue, drive into the iron.
@@ -143,9 +143,9 @@ std::vector<FaceRack> more_racks() {
          {big("note", "NOTE", {"0", "125", "250", "375", "500"}),
           only_when(big("boost", "BOOST", {"0", "3", "6", "9", "12"}), "mode", 0), only_when(big("focus", "FOCUS"), "mode", 0),
           only_when(big("level", "TONE", {"-36", "-24", "-12", "0"}), "mode", 1),
-          only_when(small("tail", "TAIL"), "tail_mode", 1), only_when(small("tail_amount", "TAIL AMT"), "tail_mode", 1),
+          only_when(small("tail", "TAIL"), "tail_mode", 1), only_when(small("tail_amount", "TAIL AMOUNT"), "tail_mode", 1),
           small("limit", "LIMIT"), small("duck", "DUCK"), small("duck_threshold", "DUCK AT"),
-          select("tail_mode", "BOOST MODE", {"NO TAIL", "TAIL"}, 2), select("mode", "SOURCE", {"BOOST", "TONE"}, 2),
+          select("tail_mode", "BOOST MODE", {"NO TAIL", "TAIL"}, 2), select("mode", "MODE", {"ENHANCE", "GENERATE"}, 2),
           small("glide", "GLIDE", 2), select("listen", "LISTEN", {"OFF", "ADDED"}, 2)},
          "note_hz", "added"},
         // A discrete four-band equalizer: black, metal-capped knobs, a column a band with its

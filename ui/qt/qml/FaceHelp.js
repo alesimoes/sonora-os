@@ -86,7 +86,8 @@ const words = {
     key: "The key of the song; only notes of its scale are used as targets.",
     scale: "The kind of scale the notes are taken from (chromatic uses every note).",
     reference: "The tuning of A4 in Hz; 440 is the usual standard.",
-    range_voice: "The pitch range of the voice or instrument."
+    range_voice: "The pitch range of the voice or instrument.",
+    output: "Level after the unit."
 };
 
 // Units whose words differ from the shared ones: a key here wins. A band's
@@ -108,6 +109,17 @@ const own = {
         level: "Level of the sample.",
         timing: "Aligned looks 15 ms ahead so the sample lands on the hit; the session compensates the delay. Live adds none, for playing through, and the sample starts a little after the hit.",
         listen: "Hear only the sample, only the hits that were rejected, or the key bus. It is never saved with the session."
+    },
+    punch: {
+        input: "Level into the compressor. There is no threshold knob: raise this for more compression.",
+        attack: "How fast the compressor grabs a peak. Slower lets the hit through.",
+        release: "How fast the compressor lets go.",
+        ratio: "How hard what is over the threshold is held. 10 OPT is a slow optical curve; ALL is every ratio button in at once.",
+        distortion: "Adds colour: clean, even harmonics or odd harmonics.",
+        sc_hpf: "Keeps the low end out of the detector, so a kick does not pump the whole signal.",
+        link: "Both sides get the same gain reduction.",
+        external_sc: "The compressor listens to the side chain input.",
+        output: "Level after the compressor, to make up what it took."
     },
     vocal_rider: {
         target: "The level the voice is ridden to, read like loudness (K-weighted).",
@@ -182,7 +194,7 @@ const own = {
     },
     root: {
         note: "The fundamental that is raised, in Hz. The note map window writes it as automation; 0 adds nothing.",
-        mode: "Boost: raises the note that is in the sound. Tone: adds a sine at the note, for a guitar that has no low end left.",
+        mode: "Enhance: raises the note that is in the sound. Generate: adds a sine at the note, for a guitar that has no low end left.",
         boost: "How much the fundamental is raised.",
         focus: "How narrow the boost is: high touches only the fundamental, low also what is around it.",
         level: "How loud the added tone is, against the guitar's own level.",
@@ -258,6 +270,14 @@ const own = {
         order: "Dynamics then equaliser, or equaliser then dynamics.",
         eq_type: "A reaches 15 dB with Q up to 2.5; B reaches 18 dB with Q up to 4.",
         eq_in: "Switches the four bands in and out.",
+        hf_gain: "Boost or cut of the high band. Shelf, or a bell with BELL in.",
+        hf_freq: "Where the high band works.",
+        hmf_gain: "Boost or cut of the high mid band. A bell.",
+        hmf_freq: "Where the high mid band works.",
+        lmf_gain: "Boost or cut of the low mid band. A bell.",
+        lmf_freq: "Where the low mid band works.",
+        lf_gain: "Boost or cut of the low band. Shelf, or a bell with BELL in.",
+        lf_freq: "Where the low band works.",
         hf_q: "Width of a bell, or the resonance of a shelf. Clockwise is wider.",
         hmf_q: "Width of the bell. Clockwise is wider.",
         lmf_q: "Width of the bell. Clockwise is wider.",
@@ -304,7 +324,7 @@ const own = {
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
-    return has("retrigger") ? "drumtrigger" : has("filter_pos") ? "channel" : has("high_bell") ? "console_eq"
+    return has("retrigger") ? "drumtrigger" : has("sc_hpf") && has("distortion") ? "punch" : has("filter_pos") ? "channel" : has("high_bell") ? "console_eq"
          : has("idle_level") ? "vocal_rider" : has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("duck_threshold") ? "root" : has("mono_safety") ? "micro_pitch" : has("air_freq") ? "air"
          : has("env_sens") ? "filter" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"

@@ -11,7 +11,14 @@ const ShotRegistrar registrar{[] {
     ShotScene s;
     s.name = QStringLiteral("mix-face-rotary");
     s.window = QStringLiteral("mix");
-    s.apply = [](ShotContext& c) { show_rack_faceplate(c, "rotary"); };
+    s.apply = [](ShotContext& c) {
+        show_faceplate(c, facecat::rotary(), [](double) {
+            api::PluginTelemetry f;
+            f.meter_mask = 0b11;
+            f.meters = {48.0f, 40.0f};
+            return f;
+        });
+    };
     return s;
 }()};
 

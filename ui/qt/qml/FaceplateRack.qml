@@ -113,7 +113,13 @@ FacePanel {
         return Math.max(34, Math.min(60, drop + 14))
     }
     // How far apart a rotary selector prints its words: more words, or longer, need a wider arc.
-    function selectorSpread(n) { return n <= 2 ? 50 : n === 3 ? 70 : n === 4 ? 112 : 80 }
+    // Two long words (ENHANCE, GENERATE) meet in the middle of the usual arc.
+    function longPair(marks) { return marks.length === 2 && Math.max(String(marks[0]).length, String(marks[1]).length) >= 8 }
+    function selectorSpread(marks) {
+        const n = marks.length
+        if (longPair(marks)) return 56
+        return n <= 2 ? 50 : n === 3 ? 70 : n === 4 ? 112 : 80
+    }
     readonly property int bigSize: spec.units === 2 ? 42 : spec.units === 4 ? 44 : 48
     readonly property int smallSize: spec.units === 2 ? 24 : 28
 
@@ -285,8 +291,8 @@ FacePanel {
                         face: rack.face; param: slot.modelData.key
                         size: 30
                         x: -size / 2; y: -size / 2 + 4
-                        marks: slot.modelData.marks; spread: rack.selectorSpread(slot.modelData.marks.length); ink: rack.ink
-                        markPx: slot.modelData.marks.length >= 4 ? 8 : 9
+                        marks: slot.modelData.marks; spread: rack.selectorSpread(slot.modelData.marks); ink: rack.ink
+                        markPx: slot.modelData.marks.length >= 4 || rack.longPair(slot.modelData.marks) ? 8 : 9
                     }
                     Text {
                         x: -width / 2; y: 24
