@@ -100,9 +100,14 @@ date, and a reason when a file is damaged. The plugin's kit menu shows this
 list; the file chooser is only for a kit kept elsewhere. Loading is the
 existing `plugin.file.set`.
 
-The list has a second origin, **Factory**, with no folder and no content. A
-factory kit, if the owner asks for one, is made of sounds we may distribute:
-synthesised, or recorded by him.
+The list has a second origin, **Factory**: one kit, "AS Factory Kit", a kick
+and a snare (3 layers, 3 round robins each) that `common/drumkit/factory`
+synthesises from general knowledge of the two drums. Nothing recorded, nothing
+fitted to a recording, and no audio file in the repository or the package: the
+interface writes it to `<user data>/sonora/drum-kits-factory/` at start
+(`ensure_factory_kit`), because a file slot needs a file. It cannot be deleted
+from the list. A sound recorded by the owner could join it; a hit cut from a
+commercial recording never can.
 
 ## 6. A kit from WAV hits
 

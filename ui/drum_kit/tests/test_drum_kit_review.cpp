@@ -8,6 +8,7 @@
 
 #include "check.h"
 #include "sonora/drumkit/fakes.h"
+#include "sonora/ui_drum_kit/kit_process_runner.h"
 #include "sonora/ui_drum_kit/review_model.h"
 
 using namespace sonora;
@@ -89,6 +90,12 @@ int main() {
     CHECK(m.poll(runner) && !m.busy());
     runner.polls = 1;
     CHECK(m.analyze(runner, work, why) && m.poll(runner) && m.state() == dk::ReviewState::NoHits);
+
+    // The analyser's progress and its error share a stream: the error is last.
+    CHECK(dk::failure_sentence("sonora-analyze: drum-kit analyze: finding hits\n"
+                               "sonora-analyze: drum-kit analyze: song.wav: cannot read\r\n\n") ==
+          "song.wav: cannot read");
+    CHECK(dk::failure_sentence("Killed\n") == "Killed" && dk::failure_sentence("").empty());
 
     fs::remove_all(work);
     return failures == 0 ? 0 : 1;

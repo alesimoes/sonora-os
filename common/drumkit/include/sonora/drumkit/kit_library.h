@@ -4,11 +4,10 @@
 // 5): the plugin's kit menu and the Files list both show this.
 //
 // Two origins. User: the folder on this machine, where the Kit Maker saves
-// and where approved hits are installed. Factory: kits Sonora would ship,
-// read only. None exists and no folder is defined for them; the place is kept
-// so that one made of sounds we may distribute (synthesised, or recorded by
-// the owner) needs no contract change. A hit cut from a commercial recording
-// is never a factory kit, whatever it is called.
+// and where approved hits are installed. Factory: the kit Sonora synthesises
+// itself (factory.h), read only, in a folder beside the user's that
+// ensure_factory_kit() sets. A hit cut from a commercial recording is never a
+// factory kit, whatever it is called.
 //
 // Control threads only: every call touches the disk.
 #pragma once
@@ -25,7 +24,7 @@ enum class KitOrigin : std::uint8_t { User, Factory };
 
 struct KitFolders {
     std::string user;     // empty: no home is known, so saving is refused
-    std::string factory;  // empty: none shipped
+    std::string factory;  // empty: not known yet (ensure_factory_kit)
 };
 
 // <user data dir>/drum-kits (POSIX: $XDG_DATA_HOME/sonora/drum-kits). Not

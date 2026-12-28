@@ -17,4 +17,9 @@ namespace sonora::ui_drum_kit {
 std::unique_ptr<KitRunner> make_kit_process_runner(const std::string& exe, const std::string& work_dir,
                                                    std::string& why);
 
+// Why a run failed, out of what it wrote to its error stream: the last line,
+// since the progress goes to the same stream before it, without the command's
+// name in front.
+std::string failure_sentence(const std::string& errors);
+
 }  // namespace sonora::ui_drum_kit

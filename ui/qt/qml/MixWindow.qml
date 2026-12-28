@@ -70,7 +70,7 @@ Rectangle {
     property var drumKits: null
     signal rootMapRequested(int track, int slot)
     property bool drumKitAvailable: false
-    signal drumKitRequested(int track)
+    signal drumKitRequested(int track, int slot)
     signal groupMenuRequested(int group, Item at)
     // The Groups list's Edit Group...: the shell opens the dialog.
     signal editGroupRequested(int group)
@@ -564,7 +564,7 @@ Rectangle {
         rootMap: mix.rootMap
         onRootMapRequested: (track, slot) => mix.rootMapRequested(track, slot)
         drumKitAvailable: mix.drumKitAvailable
-        onDrumKitRequested: (track) => mix.drumKitRequested(track)
+        onDrumKitRequested: (track, slot) => mix.drumKitRequested(track, slot)
     }
     // The inputs an audio track records from, under a strip's input button.
     Loader {

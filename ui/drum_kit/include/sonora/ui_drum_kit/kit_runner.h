@@ -17,7 +17,7 @@ namespace sonora::ui_drum_kit {
 struct RunOutcome {
     enum class Kind { Done, Cancelled, Failed };
     Kind kind = Kind::Failed;
-    std::string message;  // Failed: the analyser's first message line
+    std::string message;  // Failed: the analyser's last message line
 };
 
 class KitRunner {

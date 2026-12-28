@@ -5,6 +5,7 @@
 #include <cstdlib>
 #include <filesystem>
 #include <fstream>
+#include <sstream>
 
 #include "sonora/platform/process.h"
 
@@ -23,15 +24,11 @@ const char* kind_word(drumkit::SourceKind k) {
     return "mix";
 }
 
-std::string first_line(const std::string& path) {
+std::string read_all(const std::string& path) {
     std::ifstream in(path, std::ios::binary);
-    std::string line;
-    while (std::getline(in, line))
-        if (line.find_first_not_of(" \t\r") != std::string::npos) {
-            while (!line.empty() && (line.back() == '\r' || line.back() == ' ')) line.pop_back();
-            return line;
-        }
-    return {};
+    std::ostringstream text;
+    text << in.rdbuf();
+    return text.str();
 }
 
 std::string resolve_exe(const std::string& given) {
@@ -77,7 +74,7 @@ public:
         } else if (code == 130 || cancelled_) {
             out.kind = RunOutcome::Kind::Cancelled;
         } else {
-            out.message = first_line(err_);
+            out.message = failure_sentence(read_all(err_));
             if (out.message.empty())
                 out.message = code < 0 ? "the analyser stopped unexpectedly" : "the analyser failed";
         }
@@ -97,6 +94,19 @@ private:
 };
 
 }  // namespace
+
+std::string failure_sentence(const std::string& errors) {
+    std::istringstream in(errors);
+    std::string line, last;
+    while (std::getline(in, line)) {
+        while (!line.empty() && (line.back() == '\r' || line.back() == ' ' || line.back() == '\t')) line.pop_back();
+        if (!line.empty()) last = line;
+    }
+    const std::string command = "sonora-analyze: drum-kit ";
+    if (last.compare(0, command.size(), command) != 0) return last;
+    const std::size_t verb_end = last.find(": ", command.size());
+    return verb_end == std::string::npos ? last : last.substr(verb_end + 2);
+}
 
 std::vector<std::string> analyze_args(const AnalyzeRequest& r) {
     std::vector<std::string> a{"drum-kit", "analyze", r.audio, "--kind", kind_word(r.kind)};

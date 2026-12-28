@@ -102,7 +102,7 @@ int width_rule() {
 const std::map<std::string, std::string>& expected() {
     static const std::map<std::string, std::string> m = {
         {"air", "EQ"}, {"channel", "EQ"}, {"chorus", "Modulation"}, {"compressor", "Dynamics"}, {"deesser", "Dynamics"}, {"dehum", "Utility/Analysis"},
-        {"delay", "Delay"}, {"eq", "EQ"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
+        {"delay", "Delay"}, {"eq", "EQ"}, {"drumtrigger", "Dynamics"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
         {"bass_mono", "Modulation"}, {"stereo_lock", "Modulation"}, {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"}, {"mastering2", "Dynamics"},
         {"micro_pitch", "Modulation"}, {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"},
         {"filter", "EQ"}, {"console_eq", "EQ"}, {"passiveeq", "EQ"}, {"resonance", "EQ"}, {"root", "EQ"}, {"stepped_eq", "EQ"}, {"phaser", "Modulation"}, {"punch", "Dynamics"}, {"reverb", "Reverb"}, {"spring", "Reverb"},

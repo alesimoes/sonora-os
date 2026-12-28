@@ -86,8 +86,8 @@ They win over older text below; ADR-0400 records them.
 4. **His approved hits are there when he opens the plugin**, by name, with no
    file chooser and no band's name. They come from commercial recordings, so
    they are a user kit installed on his machine only, never in the repository
-   or a package. The kit menu lists the kit folder. A factory kit would be
-   synthesised or recorded by him; its place is kept, nothing is built.
+   or a package. The kit menu lists the kit folder, after the
+   factory kit (a synthesised kick and snare, `common/drumkit/factory`).
 
 ### What quality to expect (say this in the window too)
 
@@ -144,8 +144,7 @@ sheet says so once. No kit is committed, packaged, shipped, uploaded, sent to
 the assistant or included in a report. Tests use synthetic drums only.
 
 Out of scope (follow-ups, not half features): toms and cymbals; per-piece
-drum separation; offline print with a review of every trigger; MIDI; a factory
-kit (would need CC0 or our own recordings).
+drum separation; offline print with a review of every trigger; MIDI.
 
 Acceptance: QA §8 scenarios 1-6 run end to end.
 
@@ -173,8 +172,8 @@ ADR-0400 records:
 3. Kit = one file (§3.1). 4. Detector state is fixed parameters, nothing
    learned in secret (§3.3). 5. Timing: Aligned is the descriptor default, an
    exception to Amendment 3 (latency 0) that the owner's requirement 1 needs.
-6. Kits from WAV hits; the kit folder listed by name; a place, empty, for
-   factory kits.
+6. Kits from WAV hits; the kit folder listed by name; the synthesised
+   factory kit.
 
 Alternatives rejected:
 | Rejected | Because |
@@ -204,7 +203,7 @@ Alternatives rejected:
   and one choice per drum: none, single, composite, set. Reasons are codes with
   a value; the window has the words.
 - `drumkit/kit_library.h`: the kit folder listed by name, save, delete; the
-  empty Factory origin. `drumkit/hit_import.h`: a kit from WAV hits.
+  Factory origin. `drumkit/factory.h`: the synthesised kit. `drumkit/hit_import.h`: a kit from WAV hits.
   `drumkit/fakes.h`: a synthetic kit and document for every other slice.
 - `common/dsp/include/sonora/dsp/drum_anchor.h`: the one definition of "where
   a hit is" (first crossing of 40 % of the peak of the 250 Hz high-passed

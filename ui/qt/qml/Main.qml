@@ -175,8 +175,8 @@ Rectangle {
             rootMap: root.rootMap
             drumKits: root.drumKits
             onRootMapRequested: (track, slot) => aiWindows.showRootMap(track, slot)
-            drumKitAvailable: typeof aiWindows.showDrumKit === "function"
-            onDrumKitRequested: (track) => aiWindows.showDrumKit(track)
+            drumKitAvailable: root.drumKits !== null
+            onDrumKitRequested: (track, slot) => aiWindows.showDrumKits(track, slot)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)

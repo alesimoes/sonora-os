@@ -50,7 +50,7 @@ Item {
     signal rootMapRequested(int track, int slot)
     // AS Drum Trigger's "Make a kit...", and whether the shell has the window.
     property bool drumKitAvailable: false
-    signal drumKitRequested(int track)
+    signal drumKitRequested(int track, int slot)
     readonly property var info: inserts !== null ? inserts.panelSlotInfo : ({})
     readonly property var editor: inserts !== null ? inserts.panelEditor : ({})
     readonly property bool banded: inserts !== null && inserts.panelBands.active === true
@@ -592,7 +592,8 @@ Item {
                     selectedBand: telemetry.selectedBand
                     onBandPicked: (n) => telemetry.selectedBand = n
                     drumKitAvailable: panelRoot.drumKitAvailable
-                    onDrumKitRequested: panelRoot.drumKitRequested(panelRoot.inserts.panelTrack)
+                    onDrumKitRequested: panelRoot.drumKitRequested(panelRoot.inserts.panelTrack,
+                                                                       panelRoot.inserts.panelSlot)
                     opacity: panelRoot.lit ? 0.75 : 1
                 }
                 Rectangle {

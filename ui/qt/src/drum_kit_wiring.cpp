@@ -83,6 +83,8 @@ DrumKitController::Hooks hooks_for(ControlAdapter& engine, ShellModel& model, Se
     // Before the first listing, so the factory kit is in it.
     std::string factory_path, why;
     if (!drumkit::ensure_factory_kit(h.folders, factory_path, why)) h.hold(why);
+    // The faceplate's menu lists the same two folders.
+    inserts.drumKit()->setFolders(h.folders);
     h.work_dir = work_dir();
     h.start_folder = settings().value(QLatin1String(kFolderKey)).toString().toStdString();
     h.portuguese = QLocale::system().name().startsWith(QLatin1String("pt"));

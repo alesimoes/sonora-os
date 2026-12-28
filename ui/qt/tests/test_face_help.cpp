@@ -79,6 +79,7 @@ int run() {
     CHECK(w.unit("air_freq") == QLatin1String("air"));
     CHECK(w.unit("ramp") == QLatin1String("rotary"));
     CHECK(w.unit("tank") == QLatin1String("spring"));
+    CHECK(w.unit("retrigger") == QLatin1String("drumtrigger"));
     CHECK(w.unit("filter_pos") == QLatin1String("channel"));
     CHECK(w.unit("high_bell") == QLatin1String("console_eq"));
     CHECK(w.unit("gain").isEmpty());
