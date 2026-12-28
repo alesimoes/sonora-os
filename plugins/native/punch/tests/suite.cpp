@@ -141,6 +141,69 @@ void colour_and_mix(Suite& s) {
     s.check("mix 0 % equals the dry input", worst, 0.0, worst == 0.0, "abs");
 }
 
+// Settled output of channel c, dBFS, for a steady input.
+double settled_db(Suite& s, const Config& c, const Chans& in, std::size_t ch = 0, const Chans* key = nullptr) {
+    auto p = s.make();
+    measure::apply(*p, c);
+    p->prepare(48000.0, 128, 2);
+    measure::RenderOptions opt;
+    opt.sidechain = key;
+    const Chans y = measure::render(*p, in, {}, opt);
+    return dsp::gain_to_db(y[ch].back());
+}
+
+// RMS of the last half second of a sine, dB, after `c`.
+double sine_rms_db(Suite& s, const Config& c, double hz) {
+    auto p = s.make();
+    measure::apply(*p, c);
+    p->prepare(48000.0, 128, 2);
+    const Chans y = measure::render(*p, measure::sine(48000.0, hz, -3.0, 1.5));
+    return measure::to_db(measure::rms(y[0], 48000));
+}
+
+// Each level control against the number on it (the static law is 4:1's).
+void controls(Suite& s) {
+    const double fs = 48000.0, bar = s.bar("punch.static_db");
+    const auto law = [](double x) { return dsp::compressor_curve_db(x, -15.0, 4.0, 12.0); };
+    for (float in_db : {-12.0f, 6.0f, 18.0f}) {
+        const double got = settled_db(s, {{"input", in_db}}, dc(fs, {{1.0, -18.0}}));
+        s.check_le("input " + std::to_string(in_db) + " dB drives the 4:1 law",
+                   std::fabs(got - law(-18.0 + in_db)), bar, "dB");
+    }
+    for (float out_db : {-24.0f, 6.0f, 24.0f}) {
+        const double got = settled_db(s, {{"ratio", 0.0f}, {"output", out_db}}, dc(fs, {{1.0, -30.0}}));
+        s.check_le("output " + std::to_string(out_db) + " dB", std::fabs(got - (-30.0 + out_db)), bar, "dB");
+    }
+    const double half = settled_db(s, {{"ratio", 0.0f}, {"input", 12.0f}, {"mix", 50.0f}}, dc(fs, {{1.0, -30.0}}));
+    const double want_half = -30.0 + dsp::gain_to_db(0.5 + 0.5 * dsp::db_to_gain(12.0));
+    s.check_le("mix 50 % is half dry, half wet", std::fabs(half - want_half), bar, "dB");
+
+    Chans two = dc(fs, {{1.0, -6.0}});
+    two[1] = dc(fs, {{1.0, -30.0}})[1];
+    const double linked = settled_db(s, {{"link", 1.0f}}, two, 1);
+    s.check_le("link on: the quiet side takes the loud side's reduction",
+               std::fabs(linked - (-30.0 + law(-6.0) + 6.0)), bar, "dB");
+    s.check_le("link off: the quiet side is left alone",
+               std::fabs(settled_db(s, {{"link", 0.0f}}, two, 1) + 30.0), bar, "dB");
+
+    const Chans quiet = dc(fs, {{1.0, -30.0}}), key = dc(fs, {{1.0, -3.0}});
+    s.check_le("external key on: the key sets the reduction",
+               std::fabs(settled_db(s, {{"external_sc", 1.0f}}, quiet, 0, &key) - (-30.0 + law(-3.0) + 3.0)), bar, "dB");
+    s.check_le("external key off: the key is ignored",
+               std::fabs(settled_db(s, {{"external_sc", 0.0f}}, quiet, 0, &key) + 30.0), bar, "dB");
+
+    // A second-order 100 Hz high-pass puts 30 Hz 21 dB down, under the knee.
+    const Config off = {{"attack", 1.0f}, {"release", 1000.0f}};
+    Config on = off;
+    on.push_back({"sc_hpf", 1.0f});
+    const double open_db = -3.0 + dsp::gain_to_db(std::sqrt(0.5));
+    const double low_off = open_db - sine_rms_db(s, off, 30.0), low_on = open_db - sine_rms_db(s, on, 30.0);
+    s.check("detector high-pass off: 30 Hz is compressed by at least", low_off, 5.0, low_off >= 5.0, "dB");
+    s.check_le("detector high-pass on: reduction of 30 Hz", std::fabs(low_on), bar, "dB");
+    s.check_le("detector high-pass leaves 2 kHz detection alone",
+               std::fabs(sine_rms_db(s, on, 2000.0) - sine_rms_db(s, off, 2000.0)), bar, "dB");
+}
+
 // Reported, not held: what each quality aliases with the fastest timing.
 void aliasing(Suite& s) {
     const double fs = 48000.0;
@@ -170,6 +233,7 @@ int punch(const measure::Args& args) {
     attack_release(s);
     opto_memory(s);
     colour_and_mix(s);
+    controls(s);
     aliasing(s);
     const Config golden = punch_golden_config();
     measure::check_common(s, golden,
