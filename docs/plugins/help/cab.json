@@ -5,16 +5,17 @@
   "product": "AS Cab",
   "family": "Guitar and amp",
   "title": "AS Cab speaker cabinet",
-  "tagline": "A speaker cabinet with zero latency: choose cabinet, microphone and position, or load an impulse response.",
-  "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. Cabinet chooses it. Own plays the file you load, or while there is none a built-in closed 4x12-style loudspeaker model. The other six are cabinets computed in the plug-in from a loudspeaker model, each with a choice of three microphones and three places on the cone. They are models of a kind of cabinet, not recordings of one. A new insert opens on Own, and a session saved before the cabinets existed sounds as it did.",
+  "tagline": "A speaker cabinet with zero latency: choose a cabinet, its speaker, a microphone, where it points and how far away it is, or load an impulse response.",
+  "what": "A mono impulse response convolved with the input by a zero-latency partitioned convolver, the same response on every channel. Cabinet chooses it. Own plays the file you load, or while there is none a built-in closed 4x12-style loudspeaker model. The other ten are cabinets computed in the plug-in from a loudspeaker, a box, a microphone and its place: four shapes of 4x12 and 2x12 and the older six. Each computed cabinet takes its own choice of speaker (six, or the one it usually has), of four microphones, of five places on the cone and of a distance from the grille. They are models of a kind of cabinet, not recordings of one. A new insert opens on Own, and a session saved before the cabinets existed sounds as it did.",
   "when": [
     "After the AS Amp or any amplifier.",
     "Putting a speaker character on a DI.",
     "Any convolution with a short response."
   ],
   "how_to": [
-    "Choose a Cabinet, then a Microphone and a Position. Cap is brightest, Cone darkest.",
-    "Usual partners: 1x12 or 2x12 open for Glass, 4x10 for Tweed, 4x12 vintage for Crown, 4x12 modern for Molten, 8x10 for bass.",
+    "Choose a Cabinet, then a Speaker, a Microphone, a Position and a Distance. Cap is brightest; the further out on the cone, the darker.",
+    "Usual partners for the AS Amp heads: Razor and Crown head with 4x12 slant, broad 75; Brass with 4x12 straight, warm 25; Anvil with 4x12 oversize, forward 60; Chime with 2x12 combo, bell 15; Bulwark with 4x12 straight, forward 60; Forge with 4x12 slant, solid 100; Ember with 2x12 closed, forward 60; Apex with 4x12 straight, tight 20.",
+    "For the older voices, the usual partners are 1x12 or 2x12 open for Glass, 4x10 for Tweed, 4x12 vintage for Crown, 4x12 modern for Molten, 8x10 for bass.",
     "Low Cut at 80 to 120 Hz makes room for the bass; High Cut at 6 to 9 kHz takes fizz off.",
     "To use your own response set Cabinet to Own and load a .wav into the ir slot. Built-in in the picker goes back. A file loaded while another cabinet plays is kept until then.",
     "For a file, use Trim to remove leading and trailing silence and Normalise for unit energy."
@@ -23,25 +24,41 @@
     {
       "key": "cabinet",
       "label": "Cabinet",
-      "range": "own, 1x12 open, 2x12 open, 4x10 open, 4x12 vintage, 4x12 modern, 8x10 bass",
+      "range": "own, 1x12 open, 2x12 open, 4x10 open, 4x12 vintage, 4x12 modern, 8x10 bass, 4x12 slant, 4x12 straight, 4x12 oversize, 2x12 combo, 2x12 closed",
       "default": "own",
-      "what": "Which cabinet plays. Own is the loaded file, or the built-in response.",
+      "what": "Which cabinet plays. Own is the loaded file, or the built-in response. The four 4x12 and 2x12 shapes after the older six are computed; their upper half leans back on the slant, the oversize front is larger, the combo is open and the closed 2x12 is sealed.",
       "tips": "A change restarts the plug-in for a moment."
+    },
+    {
+      "key": "speaker",
+      "label": "Speaker",
+      "range": "matched, broad 75, warm 25, forward 60, tight 20, bell 15, solid 100",
+      "default": "matched",
+      "what": "The loudspeaker in the computed cabinet. Matched is the one that cabinet usually has. The others are 12-inch speakers: broad 75 (ceramic, 75 W, 16 ohm, stated 80 Hz to 5 kHz), warm 25 (ceramic, 25 W, 16 ohm, 75 Hz to 5 kHz), forward 60 (ceramic, 60 W, 16 ohm, 70 Hz to 5 kHz), tight 20 (ceramic, 20 W, 15 ohm, 75 Hz to 5 kHz), bell 15 (alnico, 15 W, 15 ohm, 75 Hz to 5 kHz) and solid 100 (ceramic, 100 W, 8 ohm, 80 Hz to 5.5 kHz).",
+      "tips": "Computed cabinets only. The six older cabinets ignore it."
     },
     {
       "key": "mic",
       "label": "Microphone",
-      "range": "dynamic, ribbon, large dynamic",
+      "range": "dynamic, ribbon, large dynamic, condenser",
       "default": "dynamic",
-      "what": "Dynamic: a presence rise. Ribbon: smooth highs, full lows. Large dynamic: full lows, scooped low mids.",
-      "tips": "For the computed cabinets."
+      "what": "Dynamic: a small dynamic, stated 40 Hz to 15 kHz, a presence rise. Ribbon: smooth highs, full lows, stated 30 Hz to 15 kHz. Large dynamic: full lows, scooped low mids, stated 30 Hz to 17 kHz. Condenser: the widest range of the four, stated 20 Hz to 18 kHz, with the most air at the top.",
+      "tips": "For the computed cabinets. A condenser hears the room more: try it a little back, not on the cap."
     },
     {
       "key": "position",
       "label": "Position",
-      "range": "cap, cap edge, cone",
+      "range": "cap, cap edge, mid cone, cone, surround",
       "default": "cap edge",
-      "what": "Where on the cone it points: the centre cap is bright, the cone away from it dark.",
+      "what": "Where on the cone the microphone points, from the centre out: cap, cap edge, mid cone, cone, surround. The further out, the darker.",
+      "tips": "For the computed cabinets. Drag the microphone on the cone to set it."
+    },
+    {
+      "key": "distance",
+      "label": "Distance",
+      "range": "0 to 30 cm",
+      "default": "2.5 cm",
+      "what": "How far the microphone is from the grille cloth. The cone is 2 cm behind the cloth. Closer is more of the speaker and less of the room.",
       "tips": "For the computed cabinets."
     },
     {
@@ -104,7 +121,11 @@
     },
     {
       "topic": "Computed cabinets",
-      "text": "Box resonance, cone break-up, roll-off and two early reflections, then the microphone and position; 60 ms, synthesised at 96 kHz. All have the same average level from 100 Hz to 5 kHz."
+      "text": "Box resonance (open or closed back), the speaker's cone break-up and roll-off, two early reflections, then the microphone at its place and distance; 60 ms, synthesised at 96 kHz. The magnitude comes from published Thiele-Small and response figures, and the response is its minimum-phase transform. The six older cabinets keep their sound and ignore speaker and distance."
+    },
+    {
+      "topic": "Speakers and microphones",
+      "text": "Speaker and microphone figures are the ones their makers state (stated ranges, Thiele-Small parameters, sensitivity); the table of them is in common/cabinets. No measured curve or picture of a product is stored."
     },
     {
       "topic": "Hand-over",

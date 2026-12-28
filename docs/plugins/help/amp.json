@@ -5,18 +5,19 @@
   "product": "AS Amp",
   "family": "Guitar and amp",
   "title": "AS Amp guitar amplifier",
-  "tagline": "Four amplifiers with real tone controls, or a capture: one is built in, or load your own.",
-  "what": "A guitar amplifier in one insert. Voice chooses what plays. Capture runs a NAM-format capture, a WaveNet or an LSTM: the built-in one, a network we trained on our own tube drive stage, or a file you load. It sums a stereo input to one signal and is one snapshot of an amplifier, so it has no tone controls. The other four voices are computed from circuits of our own: gain stages, a passive tone stack whose three controls act on each other as in an amplifier, and a push-pull output stage on a supply that sags. They keep stereo apart. A new insert opens on Capture, and a session saved before the voices existed sounds as it did.",
+  "tagline": "Four amplifiers and nine classic heads, each solved as its own circuit, or a capture: one is built in, or load your own.",
+  "what": "A guitar amplifier in one insert. Voice chooses what plays. Capture runs a NAM-format capture, a WaveNet or an LSTM: the built-in one, a network we trained on our own tube drive stage, or a file you load. It sums a stereo input to one signal and is one snapshot of an amplifier, so it has no tone controls. The other four voices are computed from circuits of our own: gain stages, a passive tone stack whose three controls act on each other as in an amplifier, and a push-pull output stage on a supply that sags. The nine heads (Razor, Brass, Crown head, Anvil, Chime, Bulwark, Forge, Ember, Apex) are each a parts list solved sample by sample: preamp stages, followers, tone stack, inverter, power valves on a sagging supply, output transformer, feedback and the loudspeaker load. Each has its own panel and only the controls its circuit reads. The voices and heads keep stereo apart. A new insert opens on Capture, and a session saved before the voices existed sounds as it did.",
   "when": [
     "Guitar and bass DI tracks.",
     "Re-amping.",
     "Before the AS Cab, always: without a speaker any amplifier is harsh."
   ],
   "how_to": [
-    "Choose a Voice: Glass is clean, Tweed breaks up at noon, Crown is crunch, Molten is saturated from the bottom of the knob.",
-    "Set Gain for the distortion, then Bass, Middle and Treble, then Presence and Depth.",
+    "Choose a Voice. Glass is clean, Tweed breaks up at noon, Crown is crunch, Molten is saturated from the bottom of the knob. The nine heads follow them in the list: Razor, Brass, Crown head, Anvil, Chime, Bulwark, Forge, Ember, Apex.",
+    "Set Gain for the distortion, then Bass, Middle and Treble, then Presence and Depth. A head shows only the controls it has; the others keep their values.",
+    "On a head with more than one channel, pick the Channel, then set that channel's Gain, Bass, Middle, Treble, Presence and Master. The channel numbers are the Gain 2 and Gain 3 knobs.",
     "Master drives the output stage: down for a cleaner feel, up for more compression.",
-    "Add the AS Cab after it.",
+    "Add the AS Cab after it. Usual partners: Razor and Crown head with the 4x12 slant, Brass with the 4x12 straight, Anvil with the 4x12 oversize, Chime with the 2x12 combo, Bulwark and Apex with the 4x12 straight, Forge with the 4x12 slant, Ember with the 2x12 closed.",
     "For a clean sound start at Glass, Gain 3, Bass 4, Middle 5, Treble 6; for palm mutes at Molten, Gain 6, Tight 90 Hz, Gate -55 dB.",
     "For a capture set Voice to Capture and load a .nam file into the model slot. Built-in in the picker goes back. A file loaded while another voice plays is kept until then."
   ],
@@ -24,18 +25,42 @@
     {
       "key": "voice",
       "label": "Voice",
-      "range": "capture, glass, tweed, crown, molten",
+      "range": "capture, glass, tweed, crown, molten, razor, brass, crown head, anvil, chime, bulwark, forge, ember, apex",
       "default": "capture",
-      "what": "Which amplifier plays. Glass: clean, scooped, a big output stage. Tweed: few stages, an output stage that gives way early. Crown: a cold second stage, crunch. Molten: four stages, tight and saturated.",
+      "what": "Which amplifier plays. Glass: clean, scooped, a big output stage. Tweed: few stages, an output stage that gives way early. Crown: a cold second stage, crunch. Molten: four stages, tight and saturated. The nine heads are listed under Technical, one entry each.",
       "tips": "A change restarts the plug-in for a moment and moves its latency."
+    },
+    {
+      "key": "channel",
+      "label": "Channel",
+      "range": "1, 2, 3",
+      "default": "1",
+      "what": "On a head with more than one channel, which one's controls are in use. Heads with one channel show no Channel control. Channel 1 is the plain-named knobs; 2 and 3 are Gain 2 and Gain 3 and their companions.",
+      "tips": "Razor, Anvil, Bulwark, Forge and Apex have two or three channels."
     },
     {
       "key": "gain",
       "label": "Gain",
       "range": "0 to 10",
       "default": "5",
-      "what": "How hard the stages after the first are driven: the amount of distortion.",
+      "what": "How hard the stages after the first are driven: the amount of distortion. On a head, channel 1's preamp gain.",
       "tips": ""
+    },
+    {
+      "key": "gain_2",
+      "label": "Gain 2",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Channel 2's preamp gain on a head with two or three channels. Gain 3 is channel 3. Each channel also has Bass, Middle, Treble, Presence and Master with the same number.",
+      "tips": "Heads only."
+    },
+    {
+      "key": "gain_3",
+      "label": "Gain 3",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Channel 3's preamp gain on Apex and on Bulwark's third channel.",
+      "tips": "Heads only."
     },
     {
       "key": "bass",
@@ -66,8 +91,8 @@
       "label": "Master",
       "range": "0 to 10",
       "default": "5",
-      "what": "Drive into the output stage. High settings compress and distort there too.",
-      "tips": ""
+      "what": "Drive into the output stage. High settings compress and distort there too. On a head with channels, the master of the channel in use.",
+      "tips": "Brass has no master: its unit has none."
     },
     {
       "key": "input",
@@ -98,7 +123,7 @@
       "label": "Presence",
       "range": "0 to 10",
       "default": "5",
-      "what": "High shelf into the output stage, 0 to +9 dB above 2.5 kHz.",
+      "what": "High shelf into the output stage, 0 to +9 dB above 2.5 kHz. On a head, its presence control, a part of the inverter stage.",
       "tips": ""
     },
     {
@@ -106,7 +131,7 @@
       "label": "Depth",
       "range": "0 to 10",
       "default": "5",
-      "what": "Low shelf into the output stage, 0 to +9 dB below 90 Hz.",
+      "what": "Low shelf into the output stage, 0 to +9 dB below 90 Hz. On the heads that have it, the control named resonance, focus or depth on that head's power stage.",
       "tips": ""
     },
     {
@@ -138,8 +163,80 @@
       "label": "Bright",
       "range": "off, on",
       "default": "off",
-      "what": "Lets treble past the Gain knob. The most at low Gain, nothing at 10.",
+      "what": "Lets treble past the Gain knob. On the voices, the most at low Gain and nothing at 10. On a head it is a knob of the circuit, and it moves live.",
       "tips": ""
+    },
+    {
+      "key": "crunch",
+      "label": "Crunch",
+      "range": "off, on",
+      "default": "on",
+      "what": "Razor's crunch switch, on the first channel.",
+      "tips": "Razor only."
+    },
+    {
+      "key": "cascade",
+      "label": "Cascade",
+      "range": "off, on",
+      "default": "on",
+      "what": "Brass's cascade switch: the cascade modification of the 1959 unit, which couples a second gain stage in for more gain.",
+      "tips": "Brass only."
+    },
+    {
+      "key": "cut",
+      "label": "Cut",
+      "range": "0 to 10",
+      "default": "5",
+      "what": "Chime's cut control, one of its five tone and level knobs.",
+      "tips": "Chime only."
+    },
+    {
+      "key": "boost",
+      "label": "Boost",
+      "range": "off, on",
+      "default": "off",
+      "what": "An extra gain stage on Forge and Bulwark. The boost parts of Forge are doubtful; see Technical.",
+      "tips": "Forge and Bulwark."
+    },
+    {
+      "key": "notch",
+      "label": "Notch",
+      "range": "off, on",
+      "default": "off",
+      "what": "Forge's notch switch, a mid notch in its stack.",
+      "tips": "Forge only."
+    },
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "vintage, modern",
+      "default": "vintage",
+      "what": "Anvil's rear switch, vintage or modern: the unit's two settings.",
+      "tips": "Anvil only."
+    },
+    {
+      "key": "rectifier",
+      "label": "Rectifier",
+      "range": "silicon, tube",
+      "default": "silicon",
+      "what": "Anvil's rear switch: a silicon or a tube rectifier in the power supply. The tube rectifier sags more.",
+      "tips": "Anvil only."
+    },
+    {
+      "key": "tubes",
+      "label": "Power tubes",
+      "range": "beam tetrode, pentode",
+      "default": "beam tetrode",
+      "what": "The power valve type, beam tetrode or pentode, which the head's bias and screen follow. Razor and Anvil show it at the rear as BEAM and PENTODE.",
+      "tips": "Heads only."
+    },
+    {
+      "key": "power",
+      "label": "Power",
+      "range": "full, half",
+      "default": "full",
+      "what": "Full or half power for the output stage of Ember and Bulwark.",
+      "tips": "Heads only."
     },
     {
       "key": "normalise",
@@ -156,6 +253,50 @@
       "text": "Capture: NAM-format network from common/dsp/neural, run on a mono sum. The other voices: valve curves solved from published device laws, played with first-order antiderivative anti-aliasing at 4x oversampling (2x from 88.2 kHz up), and the passive tone stack solved as a circuit."
     },
     {
+      "topic": "Heads",
+      "text": "Each head is a parts list (preamp cells cut at the plates, followers, tone stack, inverter, power stage with its loop solved within the sample, output transformer, loudspeaker load). It is solved by nodal analysis, trapezoidal rule and a bounded Newton iteration; every value is marked sourced, doubtful or assumed, and the sourced ones come from published schematics and the literature. The same parts are exported to ngspice as the reference."
+    },
+    {
+      "topic": "Razor",
+      "text": "Two channels on one stack, 120 W, high gain, beam-tetrode power: a tight rhythm and a singing lead. Controls: Channel, Gain, Gain 2, Master, Master 2, Bass, Middle, Treble, Presence, Depth, Bright, Crunch, Tight, Sag. Partner cabinet: 4x12 slant, broad 75, dynamic microphone."
+    },
+    {
+      "topic": "Brass",
+      "text": "One channel, a 1959 design with a cascade switch for extra gain: vintage, open at the top, breaks up early. Controls: Gain, Gain 2, Cascade, Bass, Middle, Treble, Presence. No Master: its unit has none. Partner cabinet: 4x12 straight, warm 25, dynamic microphone."
+    },
+    {
+      "topic": "Crown head",
+      "text": "One channel, a crunch voice of its own, separate from the Crown voice above: a lean, bitey crunch at moderate gain. Controls: Gain, Master, Bass, Middle, Treble, Presence. Partner cabinet: 4x12 slant, broad 75, dynamic microphone."
+    },
+    {
+      "topic": "Anvil",
+      "text": "Two whole channels, each with its own six controls, a rectifier, power-tube and mode switch: 1993, big and modern. Controls: Channel, Gain and Gain 2 with Bass, Middle, Treble, Presence and Master for each, Mode, Rectifier, Power tubes. Partner cabinet: 4x12 oversize, forward 60, dynamic microphone."
+    },
+    {
+      "topic": "Chime",
+      "text": "30 W with a pentode top boost: small, chimey, breaks up early at low volume. Controls: Gain, Bass, Treble, Cut, Master. Partner cabinet: 2x12 combo, bell 15, ribbon microphone."
+    },
+    {
+      "topic": "Bulwark",
+      "text": "Three channels on one stack: a clean bank and a lead voice for modern high gain, tight and saturated. Controls: Channel, Gain, Gain 2, Master 2, Gain 3, Master 3, Presence, Depth, Boost, Power. Partner cabinet: 4x12 straight, forward 60, dynamic microphone. The cabinet is our choice: the head's own cabinet is not known."
+    },
+    {
+      "topic": "Forge",
+      "text": "Two channels with a notch and a boost: a 1993 revision, punchy, from classic rock to tight metal. Controls: Channel, Gain, Gain 2, Master, Master 2, Bass, Middle, Treble, Notch, Bright, Boost, Presence, Depth. The boost parts are doubtful. Partner cabinet: 4x12 slant, solid 100, dynamic microphone; our choice."
+    },
+    {
+      "topic": "Ember",
+      "text": "A small one-channel signature head with a full three-band tone stack and a power switch: warm, compact, a sweet crunch. Controls: Gain, Bass, Middle, Treble, Master, Power. Partner cabinet: 2x12 closed, forward 60, dynamic microphone; our choice, as the head's own cabinet is not known."
+    },
+    {
+      "topic": "Apex",
+      "text": "Three whole channels, each with six controls, on a 100 W power section with a resonance control: modern high gain, tight and aggressive. Controls: Channel, Gain, Gain 2, Gain 3 with their Bass, Middle, Treble, Presence and Master, Depth. Partner cabinet: 4x12 straight, tight 20, dynamic microphone."
+    },
+    {
+      "topic": "Latency",
+      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency. The other voices and the heads report their oversampler and stage delay, a fixed number of samples per voice or head and rate."
+    },
+    {
       "topic": "Loading",
       "text": "A control thread builds and prepares the kernel, times a q128 block against the class E budget and refuses an over-budget capture with a held notice; it is never run at lower quality."
     },
@@ -164,12 +305,8 @@
       "text": "Two slots, release store, acquire load at a block boundary, a 4 ms fade out, swap, hold, fade in. Nothing is allocated in process()."
     },
     {
-      "topic": "Latency",
-      "text": "The resampler pair group delay when the capture rate differs from the session; otherwise 0. The built-in capture is 48 kHz; if it is refused the amp passes the input and reports the same latency. The other voices report their oversampler and stage delay, a fixed number of samples per voice and rate."
-    },
-    {
       "topic": "Channels",
-      "text": "Capture: mono processing, the result goes to every channel. The other voices: each channel on its own."
+      "text": "Capture: mono processing, the result goes to every channel. The other voices: each channel on its own. A head with several channels plays the one chosen by Channel."
     },
     {
       "topic": "Level",
@@ -177,9 +314,9 @@
     },
     {
       "topic": "Not modelled",
-      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum."
+      "text": "The bias shift of a coupling capacitor charging on grid current (blocking distortion), noise and hum, microphonics. On the heads, the values marked assumed (supply voltages, transformers, some routing) are our estimates, not measurements of a unit."
     }
   ],
   "circuit": "circuits/amp.svg",
-  "circuit_caption": "Capture: a neural network between an input gain and an output stage. The other voices replace the network with their own circuit."
+  "circuit_caption": "Capture: a neural network between an input gain and an output stage. The other voices replace the network with their own circuit; the heads are parts lists of their own."
 }
