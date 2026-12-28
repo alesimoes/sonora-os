@@ -9,8 +9,7 @@
 #include <string>
 #include <vector>
 
-#include "../src/heads/head_engine.h"
-#include "heads/head_facts.h"
+#include "spice_heads/support.h"
 #include "sonora/dsp/circuit_cell.h"
 #include "sonora/dsp/math.h"
 #include "sonora/native/amp.h"
@@ -28,51 +27,6 @@ using amp::HeadSwitches;
 using measure::Suite;
 
 constexpr double kFs = 48000.0;
-
-// In the order of amp::kHeads.
-HeadFacts (*const kFacts[])() = {razor_facts,   brass_facts, crown_head_facts, anvil_facts, chime_facts,
-                                 bulwark_facts, forge_facts, ember_facts,      apex_facts};
-static_assert(sizeof kFacts / sizeof kFacts[0] == amp::kHeadCount, "a head without facts");
-
-// Everything a spec says, as numbers: two switch positions that give the same
-// ones are one circuit.
-void sign(std::vector<double>& s, const dsp::Value& v) {
-    s.push_back(v.v);
-    s.push_back(static_cast<double>(v.origin));
-}
-void sign(std::vector<double>& s, const dsp::CircuitSpec& c) {
-    for (const dsp::Part& p : c.part) {
-        if (p.kind == dsp::PartKind::End) break;
-        for (double x : {static_cast<double>(p.kind), double(p.a), double(p.b), double(p.w), double(p.control),
-                         static_cast<double>(p.taper)})
-            s.push_back(x);
-        sign(s, p.value);
-    }
-    for (std::uint32_t t = 0; t < c.triodes; ++t)
-        for (double x : {double(c.triode[t].grid), double(c.triode[t].plate), double(c.triode[t].cathode),
-                         c.triode[t].device.mu})
-            s.push_back(x);
-    for (std::uint32_t k = 0; k < c.outputs; ++k) s.push_back(c.output[k]);
-    s.push_back(c.load_parts);
-}
-std::vector<double> signature(const HeadSpec& h) {
-    std::vector<double> s{double(h.cells)};
-    for (std::uint32_t i = 0; i < h.cells; ++i) sign(s, h.cell[i]);
-    sign(s, h.inverter);
-    const dsp::PowerStageSpec& p = h.power;
-    for (double x : {p.device.mu, p.device.ex, p.device.kg1, p.device.kg2, p.device.kp, p.device.kvb,
-                     double(p.tubes_per_side)})
-        s.push_back(x);
-    const dsp::OutputTransformerSpec& t = p.transformer;
-    const dsp::SpeakerLoad& l = p.load;
-    for (const dsp::Value* v : {&p.coupling_f, &p.grid_leak_ohms, &p.grid_stop_ohms, &p.screen_ohms,
-                                &p.grid_current_ohms, &p.bias_v, &p.cathode_ohms, &p.cathode_f, &t.plate_to_plate_ohms,
-                                &t.primary_h, &t.leakage_h, &t.winding_ohms, &l.nominal_ohms, &l.r_coil, &l.l_coil,
-                                &l.resonance_hz, &l.q_mechanical, &l.q_electrical, &p.rail.idle_v,
-                                &p.rail.screen_idle_v, &p.rail.source_ohms, &p.rail.reservoir_f, &p.feedback_tap})
-        sign(s, *v);
-    return s;
-}
 
 // Parts marked Assumed. A cell's copy of the next one's network is not
 // counted again.
@@ -96,42 +50,6 @@ bool knobs_in_range(const HeadSpec& h) {
             ok = ok && (p.kind != dsp::PartKind::Pot || p.control < amp::kHeadKnobCount);
         }
     return ok;
-}
-
-// Every position of the front's switches, one per different circuit.
-struct Position {
-    HeadSwitches switches;
-    HeadSpec spec;
-};
-std::vector<Position> positions(std::uint32_t head, std::uint32_t channels) {
-    std::vector<Position> out;
-    std::set<std::vector<double>> seen;
-    for (std::uint32_t c = 0; c < channels; ++c)
-        for (std::uint32_t bits = 0; bits < 256; ++bits) {
-            HeadSwitches s;
-            s.channel = c;
-            s.crunch = bits & 1;
-            s.cascade = bits & 2;
-            s.boost = bits & 4;
-            s.notch = bits & 8;
-            s.modern = bits & 16;
-            s.tube_rectifier = bits & 32;
-            s.pentodes = bits & 64;
-            s.half_power = bits & 128;
-            const HeadSpec spec = amp::kHeads[head].spec(s);
-            if (seen.insert(signature(spec)).second) out.push_back({s, spec});
-        }
-    return out;
-}
-
-// Renders x through the engine at these knobs, both channels the same.
-void play(HeadEngine& e, const HeadKnobs& k, std::vector<float>& l, std::vector<float>& r) {
-    e.reset();
-    e.set_knobs(k, true);
-    for (std::size_t pos = 0; pos < l.size(); pos += HeadEngine::kChunk) {
-        float* io[2] = {l.data() + pos, r.data() + pos};
-        e.process(io, static_cast<std::uint32_t>(std::min<std::size_t>(HeadEngine::kChunk, l.size() - pos)));
-    }
 }
 
 // A low power chord at guitar level.
@@ -219,23 +137,6 @@ void printed_volts(Suite& s, const std::string& name, const HeadSpec& h, const H
     }
 }
 
-// The fundamental's level, in dB, of a sine too small to clip.
-double small_signal_db(HeadEngine& e, const HeadKnobs& k, double hz) {
-    std::vector<float> l(static_cast<std::size_t>(0.4 * kFs));
-    for (std::size_t n = 0; n < l.size(); ++n)
-        l[n] = static_cast<float>(3e-4 * std::sin(dsp::kTwoPi * hz * static_cast<double>(n) / kFs));
-    std::vector<float> r = l;
-    play(e, k, l, r);
-    // The last half: the coupling capacitors have settled.
-    double re = 0.0, im = 0.0;
-    for (std::size_t n = l.size() / 2; n < l.size(); ++n) {
-        const double t = dsp::kTwoPi * hz * static_cast<double>(n) / kFs;
-        re += l[n] * std::cos(t);
-        im += l[n] * std::sin(t);
-    }
-    return measure::to_db(std::hypot(re, im));
-}
-
 void stated_ranges(Suite& s, const std::string& name, const HeadSpec& h, const HeadFacts& f) {
     if (f.range_count == 0) return;
     HeadEngine e;
@@ -261,7 +162,7 @@ void stated_ranges(Suite& s, const std::string& name, const HeadSpec& h, const H
 void heads_hold(Suite& s) {
     for (std::uint32_t h = 0; h < amp::kHeadCount; ++h) {
         const std::string name = amp::kHeads[h].name;
-        const HeadFacts f = kFacts[h]();
+        const HeadFacts f = facts_of(h);
         HeadSwitches past = f.switches, last = f.switches;
         past.channel = 2;
         last.channel = f.channels - 1;

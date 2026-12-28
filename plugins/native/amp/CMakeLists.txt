@@ -50,13 +50,26 @@ add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp 
             tests/suite_heads.cpp
             tests/heads/razor.cpp tests/heads/brass.cpp tests/heads/crown_head.cpp tests/heads/anvil.cpp
             tests/heads/chime.cpp tests/heads/bulwark.cpp tests/heads/forge.cpp tests/heads/ember.cpp
-            tests/heads/apex.cpp)
+            tests/heads/apex.cpp
+            # The heads' SPICE references (ADR-0417 section 6): what the
+            # generator and the check share, and the generator.
+            tests/spice_heads/support.cpp tests/spice_heads/bench.cpp tests/spice_heads/model_run.cpp
+            tests/spice_heads/cell_cases.cpp tests/spice_heads/amp_cases.cpp tests/spice_heads/generate.cpp)
+# spice_util.h: files and running ngspice, private to the harness.
+target_include_directories(sonora_native_amp_suite PRIVATE ../measure/src)
 target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam)
 target_compile_definitions(sonora_native_amp_suite PRIVATE
     SONORA_AMP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data"
     SONORA_AMP_BUILTIN_CAPTURE="${_amp_nam}")
 
 sonora_native_quality_test(amp)
+
+# The heads against the committed references; ngspice is not run.
+add_executable(test_native_amp_heads_spice tests/spice_heads/check.cpp)
+target_include_directories(test_native_amp_heads_spice PRIVATE ../measure/src)
+target_link_libraries(test_native_amp_heads_spice PRIVATE sonora_native_amp_suite)
+add_test(NAME native_amp_heads_spice
+  COMMAND test_native_amp_heads_spice ${CMAKE_CURRENT_SOURCE_DIR}/tests/spice)
 
 # The load-time timing's clock (amp_timing_clock.h): a preempted thread is not
 # a capture over budget, a real cost still is, and the wall-clock fallback.

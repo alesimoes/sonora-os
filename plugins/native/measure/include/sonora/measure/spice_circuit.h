@@ -2,8 +2,10 @@
 //
 // The reference side of ADR-0417: the same CircuitSpec the plug-in plays,
 // written out for ngspice, so the two answers come from one parts list and two
-// solvers. Used by the --spice-generate and --spice-check modes (spice.h) and
-// never in CI, which compares with the committed reference.json.
+// solvers. Written by
+// `sonora-dsp-measure --spice-generate ... --spice-kind heads`
+// (amp/tests/spice_heads/), which runs ngspice. CI compares the model with the
+// committed reference.json and the netlists with what this writes today.
 //
 // Devices are written as spice.h's netlists write them (the published laws as
 // behavioural sources), never as a vendor's model file.

@@ -10,10 +10,9 @@
 #include <algorithm>
 #include <cmath>
 #include <sstream>
-#include <vector>
 
-#include "sonora/dsp/circuit_cell.h"
 #include "sonora/dsp/math.h"
+#include "sonora/dsp/tone_stack.h"
 #include "spice_util.h"
 
 namespace sonora::measure {
@@ -22,29 +21,57 @@ namespace {
 
 using spice_util::sp;
 
-// ngspice refuses a 0 ohm resistor, which a pot at its end would be.
+// ngspice refuses a 0 ohm resistor. A pot's section at its end has the 1 ohm
+// CircuitCell gives it.
 constexpr double kMinOhms = 1e-3;
+constexpr double kMinPotOhms = 1.0;
 
 std::string ohms(double r) { return sp(std::max(r, kMinOhms)); }
+std::string pot_ohms(double r) { return sp(std::max(r, kMinPotOhms)); }
 
 // A softplus that cannot overflow, the form the model evaluates.
 std::string softplus(const std::string& x) { return "(max(" + x + ",0)+ln(1+exp(-abs(" + x + "))))"; }
 
-// The share of a pot between its wiper and its end b. circuit.h names the
-// tapers and leaves the law to the player, so it is read from the player, with
-// an unloaded divider: the netlist cannot turn a knob differently.
-bool wiper_share(dsp::PotTaper taper, double position, double& share) {
-    dsp::CircuitSpec probe;
-    constexpr dsp::Node top = 3, wiper = 4;
-    probe.part[0] = dsp::supply(top, dsp::assumed(1.0));
-    probe.part[1] = dsp::pot(top, wiper, dsp::kGround, dsp::assumed(1e6), 0, taper);
-    probe.outputs = 1;
-    probe.output[0] = wiper;
-    dsp::CircuitCell cell;
-    const char* error = "";
-    if (!cell.prepare(probe, 48000.0, 0.0, &position, 1, &error)) return false;
-    share = cell.rest_voltage(wiper);
-    return true;
+// The share of a pot between its wiper and its end b.
+double wiper_share(dsp::PotTaper taper, double position) {
+    switch (taper) {
+        case dsp::PotTaper::Log: return dsp::tone_stack_log_taper(position);
+        case dsp::PotTaper::ReverseLog: return 1.0 - dsp::tone_stack_log_taper(1.0 - position);
+        case dsp::PotTaper::Linear: break;
+    }
+    return position;
+}
+
+// A node with no chain of resistors or pots to ground, the input, the feedback
+// or a supply has no operating point: CircuitCell refuses it, though ngspice
+// might still answer.
+bool has_floating_node(const dsp::CircuitSpec& spec) {
+    bool used[dsp::kMaxNodes] = {}, reached[dsp::kMaxNodes] = {};
+    for (std::uint32_t n = 0; n < dsp::kFirstFree; ++n) reached[n] = true;
+    for (const dsp::Part& p : spec.part) {
+        if (p.kind == dsp::PartKind::End) break;
+        used[p.a] = true;
+        if (p.kind == dsp::PartKind::Supply) reached[p.a] = true;
+        else used[p.b] = true;
+        if (p.kind == dsp::PartKind::Pot) used[p.w] = true;
+    }
+    for (std::uint32_t t = 0; t < spec.triodes && t < dsp::kMaxTriodes; ++t)
+        used[spec.triode[t].grid] = used[spec.triode[t].plate] = used[spec.triode[t].cathode] = true;
+    const auto join = [&](dsp::Node a, dsp::Node b) {
+        if (reached[a] || reached[b]) reached[a] = reached[b] = true;
+    };
+    for (std::uint32_t pass = 0; pass < dsp::kMaxNodes; ++pass)
+        for (const dsp::Part& p : spec.part) {
+            if (p.kind == dsp::PartKind::End) break;
+            if (p.kind == dsp::PartKind::Resistor) join(p.a, p.b);
+            if (p.kind == dsp::PartKind::Pot) {
+                join(p.a, p.w);
+                join(p.w, p.b);
+            }
+        }
+    for (std::uint32_t n = dsp::kFirstFree; n < dsp::kMaxNodes; ++n)
+        if (used[n] && !reached[n]) return true;
+    return false;
 }
 
 // Netlist node of each of a spec's nodes.
@@ -62,6 +89,7 @@ struct Names {
 // that cannot be written says so with a line ngspice stops at.
 void emit_cell(std::ostream& out, const dsp::CircuitSpec& spec, const Names& names, const std::string& tag,
                std::uint32_t dropped, const double* controls, std::uint32_t control_count) {
+    if (has_floating_node(spec)) out << "XUNWRITABLE_floating_node_" << tag << "\n";
     std::uint32_t parts = 0;
     while (parts < dsp::kMaxParts && spec.part[parts].kind != dsp::PartKind::End) ++parts;
     parts -= std::min(parts, dropped);
@@ -74,14 +102,14 @@ void emit_cell(std::ostream& out, const dsp::CircuitSpec& spec, const Names& nam
             case dsp::PartKind::Capacitor: out << "C" << id << " " << a << " " << b << " " << sp(p.value.v) << "\n"; break;
             case dsp::PartKind::Supply: out << "V" << id << " " << a << " 0 DC " << sp(p.value.v) << "\n"; break;
             case dsp::PartKind::Pot: {
-                double share = 0.0;
-                if (p.control >= control_count || !wiper_share(p.taper, controls[p.control], share)) {
+                if (p.control >= control_count) {
                     out << "XUNWRITABLE_pot_" << id << "\n";
                     break;
                 }
+                const double share = wiper_share(p.taper, controls[p.control]);
                 const std::string& w = names.node[p.w];
-                if (a != w) out << "R" << id << "a " << a << " " << w << " " << ohms((1.0 - share) * p.value.v) << "\n";
-                if (w != b) out << "R" << id << "b " << w << " " << b << " " << ohms(share * p.value.v) << "\n";
+                if (a != w) out << "R" << id << "a " << a << " " << w << " " << pot_ohms((1.0 - share) * p.value.v) << "\n";
+                if (w != b) out << "R" << id << "b " << w << " " << b << " " << pot_ohms(share * p.value.v) << "\n";
                 break;
             }
             case dsp::PartKind::End: break;
