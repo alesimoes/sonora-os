@@ -38,6 +38,11 @@ type A clamps to +-15 dB and Q 2.5; type B uses the whole travel, +-18 dB and
 Q 4. The clamp is ours. The drawn curve uses the same specs
 (`src/eq_design.h`).
 
+A high shelf whose matched numerator has no minimum phase solution (44.1 and
+48 kHz, above about 11 kHz, Q above 3) had a pole or zero on the unit circle;
+it keeps the matched poles and matches DC, f0 and Nyquist instead
+(`src/eq_design.cpp`).
+
 **3. Routing.** Input and polarity, then filters (feed "path"), then either the
 dynamics and the EQ ("DYN>EQ") or the EQ and the dynamics. With feed "EQ" the
 filters sit at the equaliser's place, ahead of the bands, and do not follow
