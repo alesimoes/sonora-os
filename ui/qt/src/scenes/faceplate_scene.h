@@ -9,7 +9,7 @@
 // its default. The levels are made up for the picture.
 #pragma once
 
-#include "faceplate_catalog.h"
+#include "faceplate_catalog_units.h"
 #include "telemetry_scene.h"
 
 namespace sonora::ui {
@@ -47,7 +47,7 @@ inline void show_rack_faceplate(ShotContext& c, const char* native, std::vector<
     for (const FaceRack& r : face_racks()) {
         if (std::string(r.native) != native) continue;
         const bool metered = r.meter;
-        show_faceplate(c, facecat::rack_entry(r), [metered, more](double t) {
+        show_faceplate(c, facecat::real_entry(native).value_or(facecat::rack_entry(r)), [metered, more](double t) {
             api::PluginTelemetry f = dynamics_frame(t);
             if (!metered) {
                 f.meter_mask = 0b11;

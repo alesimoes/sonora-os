@@ -12,7 +12,7 @@ const ShotRegistrar registrar{[] {
     ShotScene s;
     s.name = QStringLiteral("mix-face-vocal-rider");
     s.window = QStringLiteral("mix");
-    s.apply = [](ShotContext& c) { show_rack_faceplate(c, "vocal_rider", {3.5f, 1.0f}); };
+    s.apply = [](ShotContext& c) { show_rack_faceplate(c, "vocal_rider", {3.5f, -20.0f, 1.0f}); };
     return s;
 }()};
 

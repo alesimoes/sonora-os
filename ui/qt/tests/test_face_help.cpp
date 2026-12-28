@@ -82,6 +82,7 @@ int run() {
     CHECK(w.unit("retrigger") == QLatin1String("drumtrigger"));
     CHECK(w.unit("filter_pos") == QLatin1String("channel"));
     CHECK(w.unit("high_bell") == QLatin1String("console_eq"));
+    CHECK(w.help("mode", "root").startsWith(QLatin1String("Enhance:")) && w.help("mode", "root").contains(QLatin1String("Generate:")));
     CHECK(w.unit("gain").isEmpty());
     return 0;
 }
