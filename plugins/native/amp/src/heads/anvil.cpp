@@ -6,7 +6,7 @@
 // Sourced: preamp with its voltages, power stage, bias, supply, feedback and
 // the switch that opens it. Doubtful: one stack capacitor, one inverter plate,
 // the series input capacitor pair, the feedback tap, and which channel keeps
-// the 680k // 2n. Assumed: transformer, load, valve fits, and every value the
+// the 680k // 2n. Assumed: transformer, valve fits, and every value the
 // section does not print.
 //
 // Channel 1 (switches.channel 0) keeps the 680k // 2n before the gain pot,
@@ -27,7 +27,13 @@ using namespace dsp;
 struct Parts {
     CircuitSpec& spec;
     std::uint32_t count = 0;
-    void add(const Part& p) noexcept { spec.part[count++] = p; }
+    bool in_load = false;
+    void add(const Part& p) noexcept {
+        spec.part[count++] = p;
+        spec.load_parts += in_load;
+    }
+    // What is added from here on is the copy of the next network (load_parts).
+    void load() noexcept { in_load = true; }
 };
 
 // From V1A's plate to V2A's grid. V1A's load and V2A's input are the same parts.
@@ -72,6 +78,7 @@ CircuitSpec input_stage(std::uint32_t ch) {
     n.add(resistor(b, p, sourced(220e3)));
     n.add(resistor(k, kGround, sourced(1.8e3)));
     n.add(capacitor(k, kGround, sourced(1e-6)));
+    n.load();
     gain_network(n, ch, p, a, x, top, wiper, next);
     c.triodes = 1;
     c.triode[0] = {g, p, k, {}};
@@ -89,6 +96,7 @@ CircuitSpec second_stage(std::uint32_t ch) {
     n.add(resistor(b, p, sourced(100e3)));
     n.add(resistor(k, kGround, sourced(1.8e3)));
     n.add(capacitor(k, kGround, sourced(1e-6)));
+    n.load();
     cold_grid_network(n, p, ya, yg);
     c.triodes = 1;
     c.triode[0] = {g, p, k, {}};
@@ -106,6 +114,7 @@ CircuitSpec cold_stage() {
     n.add(resistor(b, p, sourced(100e3)));
     n.add(capacitor(b, p, sourced(1e-9)));
     n.add(resistor(k, kGround, sourced(39e3)));
+    n.load();
     third_grid_network(n, p, za, zg);
     c.triodes = 1;
     c.triode[0] = {g, p, k, {}};
@@ -180,6 +189,7 @@ CircuitSpec phase_inverter(std::uint32_t ch, bool modern) {
                   PotTaper::Linear));
     }
     // The power stage's grid network, as the plates' load.
+    n.load();
     n.add(capacitor(p1, o1, sourced(47e-9)));
     n.add(resistor(o1, kGround, sourced(220e3)));
     n.add(capacitor(p2, o2, sourced(47e-9)));
@@ -214,8 +224,7 @@ PowerStageSpec output_stage(const HeadSwitches& s) {
     w.transformer.leakage_h = assumed(8e-3);
     w.transformer.winding_ohms = assumed(60);
 
-    // A closed 4x12 wired for 16 ohm.
-    w.load = {assumed(16), assumed(12.8), assumed(1.0e-3), assumed(95), assumed(5.0), assumed(1.0)};
+    w.load.nominal_ohms = assumed(16);
 
     // Tube rectifier: two 5U4 drop more and give way further than silicon.
     // The reservoir is the drawing's 220u pair, taken as in series.

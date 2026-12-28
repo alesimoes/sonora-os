@@ -41,10 +41,19 @@ struct Sheet {
     dsp::CircuitSpec spec;
     std::uint32_t parts = 0;
     Node free = dsp::kFirstFree;
+    bool in_load = false;
 
     explicit Sheet(const char* name) { spec.name = name; }
     Node node() noexcept { return free++; }
-    void add(const Part& p) noexcept { spec.part[parts++] = p; }
+    void add(const Part& p) noexcept {
+        spec.part[parts++] = p;
+        spec.load_parts += in_load;
+    }
+    // What is added from here on is the copy of the next network (load_parts).
+    void begin_load() noexcept {
+        in_load = true;
+        spec.load_parts = 0;
+    }
     void valve(Node g, Node p, Node k) noexcept { spec.triode[spec.triodes++] = {g, p, k, {}}; }
     Node rail(double volts) noexcept {
         const Node b = node();
@@ -188,6 +197,7 @@ void follower_stage(Sheet& s, Node plate, double volts, double series, double up
     s.add(capacitor(dm, kGround, sourced(220e-9)));
     s.add(resistor(k, kGround, sourced(100e3)));
     s.valve(g, b, k);
+    s.begin_load();
     follower_network(s, k, shunt);
     s.spec.output[0] = k;
 }
@@ -205,6 +215,7 @@ dsp::CircuitSpec stage_cell(const char* name, In in, double volts, dsp::Value rp
     in(s, kInput, g);
     const Node p = gain_stage(s, g, volts, rp, rk, ck);
     if (plate_cap > 0.0) s.add(capacitor(p, kGround, sourced(plate_cap)));
+    s.begin_load();
     load(s, p);
     s.spec.output[0] = p;
     return s.spec;
@@ -222,6 +233,7 @@ std::uint32_t lead_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
                              const Node h = s.node();
                              s.add(resistor(p, h, doubtful(68e3)));
                              s.add(capacitor(h, kGround, doubtful(470e-12)));
+                             s.begin_load();  // those two are the plate's own
                              gain(s, p, s.node());
                          });
     cell[1] = stage_cell("V2B", gain, 271, sourced(100e3), sourced(1.8e3), 1e-6, copy_of(to_v2a));
@@ -233,6 +245,7 @@ std::uint32_t lead_cells(dsp::CircuitSpec* cell, const Bank& k) noexcept {
     v2a.add(capacitor(b, p, sourced(1e-9)));
     v2a.add(resistor(c, kGround, sourced(5.1e3)));
     v2a.valve(g, p, c);
+    v2a.begin_load();
     to_v3b(v2a, p, v2a.node());
     v2a.spec.output[0] = p;
     cell[2] = v2a.spec;
@@ -307,6 +320,7 @@ dsp::CircuitSpec inverter_cell(const Bank& k) noexcept {
     s.add(capacitor(r, f, sourced(6.8e-9)));
     s.add(dsp::pot(f, w, kGround, sourced(10e3), k.presence, PotTaper::Linear));
     s.add(capacitor(w, kGround, sourced(136e-9)));  // two of 68n
+    s.begin_load();
     s.add(capacitor(p1, l1, sourced(47e-9)));
     s.add(resistor(l1, kGround, sourced(220e3)));
     s.add(capacitor(p2, l2, sourced(47e-9)));
@@ -342,7 +356,7 @@ dsp::PowerStageSpec power_section() noexcept {
     p.transformer.primary_h = assumed(20);
     p.transformer.leakage_h = assumed(10e-3);
     p.transformer.winding_ohms = assumed(80);
-    p.load = {assumed(16), assumed(12.5), assumed(1e-3), assumed(100), assumed(6), assumed(0.8)};
+    p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(485), assumed(478), assumed(100), assumed(220e-6)};
     p.feedback_tap = assumed(0.5);  // which tap the 39k hangs on is not known
     return p;

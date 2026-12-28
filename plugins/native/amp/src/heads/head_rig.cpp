@@ -8,16 +8,16 @@ namespace sonora::native::amp {
 HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error) {
     if (voice < kFirstHead || voice >= kFirstHead + kHeadCount) {
         *error = "no such head";
-        return {};
+        return HeadSpec();
     }
     HeadSpec h = kHeads[voice - kFirstHead].spec(s);
     if (h.cells == 0) {
         *error = "this head has no circuit yet";
-        return {};
+        return HeadSpec();
     }
     if (!cab::speaker_load(r.cabinet, r.speaker, h.power.load.nominal_ohms, &h.power.load)) {
         *error = "this speaker has no impedance yet";
-        return {};
+        return HeadSpec();
     }
     return h;
 }

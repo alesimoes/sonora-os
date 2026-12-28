@@ -5,7 +5,7 @@
 // three-channel one, which has no published drawing) and its tone stack table.
 // Sourced: stages, stacks, power stage, feedback. Doubtful: boost and follower
 // parts, which position of the notch is which. Assumed: routing, supply volts,
-// transformer, loudspeaker.
+// transformer.
 //
 // Channel 0 ("1") is the lead, the plain knobs; channel 1 ("2") the clean or
 // rhythm one, the _2 knobs: it takes the stack from the first stage's plate.
@@ -96,6 +96,7 @@ CircuitSpec recovery() {
     add(c, capacitor(k, kGround, sourced(22e-6)));
     add(c, capacitor(p, out, sourced(10e-9)));
     add(c, resistor(out, kGround, sourced(470e3)));
+    c.load_parts = 2;
     valve(c, kInput, p, k);
     c.output[0] = p;
     return c;
@@ -122,6 +123,7 @@ CircuitSpec lead_front(bool boost) {
     add(c, capacitor(k2, kGround, doubtful(22e-6)));  // which half is which channel's
     valve(c, w, p2, k2);
     interstage(c, p2, mid, next, sourced(47e-9), doubtful(boost ? 2.2e6 : 100e3));
+    c.load_parts = 3;
     c.output[0] = p2;
     return c;
 }
@@ -137,6 +139,7 @@ CircuitSpec boost_stage() {
     add(c, capacitor(k, kGround, sourced(22e-6)));
     valve(c, g, p, k);
     interstage(c, p, mid, next, sourced(22e-9), doubtful(100e3));
+    c.load_parts = 3;
     c.output[0] = p;
     return c;
 }
@@ -183,9 +186,9 @@ CircuitSpec rhythm(bool notch) {
     return c;
 }
 
-// V5. Output 0 is the plate in phase with the input, output 1 the inverted
-// one: with a stage whose load follows plate A upwards, the voltage fed to the
-// foot of the tail opposes the input. Focus is the rheostat in the feedback
+// V5. Output 0 is the driven side's plate, as power_stage.cpp (SIGN) has it: the
+// load is then in phase with the input, and fed to the foot of the tail it
+// opposes it. Focus is the rheostat in the feedback
 // path (up: more feedback), presence shunts the foot of the tail.
 CircuitSpec inverter() {
     constexpr Node g1 = 3, g2 = 4, join = 5, k = 6, foot = 7, b = 8, pa = 9, pb = 10, pres = 11, f1 = 12, f2 = 13,
@@ -212,16 +215,17 @@ CircuitSpec inverter() {
     add(c, resistor(load_a, kGround, sourced(150e3)));
     add(c, capacitor(pa, load_b, sourced(22e-9)));
     add(c, resistor(load_b, kGround, sourced(150e3)));
+    c.load_parts = 4;
     valve(c, g1, pa, k);
     valve(c, g2, pb, k);
     c.outputs = 2;
-    c.output[0] = pb;
-    c.output[1] = pa;
+    c.output[0] = pa;
+    c.output[1] = pb;
     return c;
 }
 
 // Four 6L6GC, fixed bias. The valve law is a nominal Koren fit of that type
-// (not fitted by us), and iron, speaker and rail are our choice.
+// (not fitted by us), and iron and rail are our choice.
 PowerStageSpec power_stage() {
     PowerStageSpec p;
     p.device = {8.7, 1.35, 1460.0, 4500.0, 48.0, 12.0};
@@ -238,7 +242,7 @@ PowerStageSpec power_stage() {
     p.transformer.primary_h = assumed(20);
     p.transformer.leakage_h = assumed(8e-3);
     p.transformer.winding_ohms = assumed(80);
-    p.load = {assumed(16), assumed(12.5), assumed(0.8e-3), assumed(100), assumed(6), assumed(1)};
+    p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(470), assumed(465), assumed(120), assumed(220e-6)};
     p.feedback_tap = assumed(0.5);
     return p;

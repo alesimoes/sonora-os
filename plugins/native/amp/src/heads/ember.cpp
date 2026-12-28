@@ -143,13 +143,7 @@ PowerStageSpec power_stage(bool half_power) {
     p.transformer.primary_h = assumed(15);
     p.transformer.leakage_h = assumed(30e-3);
     p.transformer.winding_ohms = assumed(300);
-    // Our closed 2x12: only its impedance matters here.
     p.load.nominal_ohms = assumed(16);
-    p.load.r_coil = assumed(12.5);
-    p.load.l_coil = assumed(0.9e-3);
-    p.load.resonance_hz = assumed(100);
-    p.load.q_mechanical = assumed(7);
-    p.load.q_electrical = assumed(0.8);
     // Rails at 0.77 of full: about half the power, the valves' bias following.
     p.rail.idle_v = assumed(half_power ? 230 : 300);
     p.rail.screen_idle_v = assumed(half_power ? 225 : 290);

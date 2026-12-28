@@ -9,13 +9,11 @@
 // normal one, with the coupling the note chooses (none is published).
 //
 // Sourced: every stage, stack, inverter, power valve network, feedback.
-// Assumed: cascade coupling, all supply volts, transformer, core, speaker
-// coil and resonance, fixed bias.
+// Assumed: cascade coupling, all supply volts, transformer, core, fixed bias.
 //
-// Phase, for whoever writes the power stage: the inverter's output 0 (plate A)
-// is the plate in phase with the guitar (the 100k side, second grid), and the
-// load must be positive when plate A rises for the 47k loop to be negative
-// feedback. test_head_brass.cpp checks it.
+// Phase: the inverter's output 0 (plate A) is the driven side's plate, the 82k
+// one, so the load is in phase with the guitar (power_stage.cpp, SIGN) and the
+// 47k loop into the tail is negative. test_head_brass.cpp checks it.
 #include <cmath>
 
 #include "heads.h"
@@ -152,7 +150,7 @@ CircuitSpec inverter() {
              // Copy of the power valves' coupling.
              capacitor(p1, l1, sourced(22e-9)), resistor(l1, kGround, doubtful(220e3)),
              capacitor(p2, l2, sourced(22e-9)), resistor(l2, kGround, doubtful(220e3))},
-            4, 2, {{g1, p1, k, {}}, {g2, p2, k, {}}}, 2, {p2, p1}};
+            4, 2, {{g1, p1, k, {}}, {g2, p2, k, {}}}, 2, {p1, p2}};
 }
 
 PowerStageSpec power() {
@@ -174,13 +172,7 @@ PowerStageSpec power() {
     s.transformer.primary_h = assumed(20.0);
     s.transformer.leakage_h = assumed(5e-3);
     s.transformer.winding_ohms = assumed(60.0);
-    // Four 25 W 16 ohm speakers in series-parallel, closed box.
     s.load.nominal_ohms = sourced(16.0);
-    s.load.r_coil = assumed(12.8);
-    s.load.l_coil = assumed(0.9e-3);
-    s.load.resonance_hz = assumed(110.0);
-    s.load.q_mechanical = assumed(5.0);
-    s.load.q_electrical = assumed(0.7);
     s.rail.idle_v = assumed(490.0);
     s.rail.screen_idle_v = assumed(480.0);
     s.rail.source_ohms = assumed(80.0);

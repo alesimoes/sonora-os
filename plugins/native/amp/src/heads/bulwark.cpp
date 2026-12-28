@@ -30,11 +30,16 @@ constexpr std::uint8_t knob(HeadKnob k) noexcept { return at(k); }
 struct Cell {
     CircuitSpec spec;
     std::uint32_t parts = 0;
+    bool in_load = false;
 
     explicit Cell(const char* name) { spec.name = name; }
     void add(const Part& p) {
-        if (parts < kMaxParts) spec.part[parts++] = p;
+        if (parts >= kMaxParts) return;
+        spec.part[parts++] = p;
+        spec.load_parts += in_load;
     }
+    // What is added from here on is the copy of the next network (load_parts).
+    void load() { in_load = true; }
     void valve(Node grid, Node plate, Node cathode, const TriodeDevice& d = {}) {
         spec.triode[spec.triodes++] = {grid, plate, cathode, d};
     }
@@ -133,6 +138,7 @@ CircuitSpec clean_input() {
     Cell cell("input stage and follower");
     const Node p = input_triode(cell, kInputStage);
     const Node f = follower(cell, p, 7);                    // 7, 8
+    cell.load();
     const Node o = tone_stack(cell, kCleanStack, f, 9);     // 9..14
     cell.add(resistor(o, kGround, assumed(kVolume)));       // the volume pot's copy
     cell.out(f);
@@ -150,6 +156,7 @@ CircuitSpec recovery(const StackValues& stack, HeadKnob after_stack, bool master
     const Stage s = {"recovery", {}, 100e3, 1.5e3, 1e-6};
     const Node p = common_cathode(cell, s, g, 11);  // 11..13
     if (!master_after) {
+        cell.load();
         couple(cell, kToInverter, p, 14);
         cell.out(p);
         return cell.spec;
@@ -157,6 +164,7 @@ CircuitSpec recovery(const StackValues& stack, HeadKnob after_stack, bool master
     constexpr Node top = 14, wiper = 15;
     cell.add(capacitor(p, top, assumed(22e-9)));
     cell.add(pot(top, wiper, kGround, assumed(1e6), knob(master), PotTaper::Log));
+    cell.load();
     couple(cell, kToInverter, wiper, 16);
     cell.out(wiper);
     return cell.spec;
@@ -185,6 +193,7 @@ constexpr Drive kLead = {
 CircuitSpec drive_input(const Drive& d) {
     Cell cell(d.input.name);
     const Node p = input_triode(cell, d.input);
+    cell.load();
     couple(cell, kToGain, p, 7);
     cell.out(p);
     return cell.spec;
@@ -199,6 +208,7 @@ CircuitSpec drive_second(const Drive& d, const Coupling& next) {
     cell.add(capacitor(top, w, assumed(d.bright)));
     cell.add(resistor(w, g, assumed(10e3)));
     const Node p = common_cathode(cell, d.second, g, 6);  // 6..8
+    cell.load();
     couple(cell, next, p, 9);
     cell.out(p);
     return cell.spec;
@@ -208,6 +218,7 @@ CircuitSpec drive_boost(const Drive& d) {
     Cell cell(d.boost.name);
     const Node g = couple(cell, d.boost.in, kInput, 3);  // 3, 4
     const Node p = common_cathode(cell, d.boost, g, 5);  // 5..7
+    cell.load();
     couple(cell, d.third.in, p, 8);
     cell.out(p);
     return cell.spec;
@@ -218,6 +229,7 @@ CircuitSpec drive_third(const Drive& d) {
     const Node g = couple(cell, d.third.in, kInput, 3);  // 3, 4
     const Node p = common_cathode(cell, d.third, g, 5);  // 5..7
     const Node f = follower(cell, p, 8);                 // 8, 9
+    cell.load();
     const Node o = tone_stack(cell, kDriveStack, f, 10);  // 10..15
     cell.add(resistor(o, kGround, assumed(kVolume)));  // the master pot's copy
     cell.out(f);
@@ -265,6 +277,7 @@ CircuitSpec inverter() {
     cell.add(resistor(q, r, assumed(470)));
     cell.add(pot(r, kGround, kGround, assumed(25e3), knob(HeadKnob::Presence), PotTaper::Linear));
     // The power stage's coupling network, copied.
+    cell.load();
     cell.add(capacitor(pa, xa, assumed(kCouplePower)));
     cell.add(resistor(xa, kGround, assumed(kLeakPower)));
     cell.add(capacitor(pb, xb, assumed(kCouplePower)));
@@ -294,7 +307,7 @@ PowerStageSpec power_stage(bool half) {
     p.transformer.leakage_h = assumed(5e-3);
     p.transformer.winding_ohms = assumed(50);
     p.transformer.core_origin = Origin::Assumed;
-    p.load = {assumed(16), assumed(12), assumed(1e-3), assumed(105), assumed(4.0), assumed(0.8)};
+    p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(480), assumed(475), assumed(60), assumed(220e-6)};
     p.feedback_tap = assumed(0.5);
     return p;

@@ -47,7 +47,7 @@ dsp::CircuitSpec input_stage() {
              pot(top, w, kGround, sourced(500e3), at(HeadKnob::Gain), PotTaper::Log),
              pot(top, br, br, assumed(10e6), at(HeadKnob::Bright), PotTaper::Linear),
              capacitor(br, w, sourced(100e-12))},
-            2, {{g, p, k, {}}, {g_other, p_other, k, {}}}, 1, {p}};
+            4, 2, {{g, p, k, {}}, {g_other, p_other, k, {}}}, 1, {p}};
 }
 
 dsp::CircuitSpec gain_follower_stack() {
@@ -73,14 +73,14 @@ dsp::CircuitSpec gain_follower_stack() {
              // The inverter's input, its valve taken out.
              capacitor(out, next_g, assumed(47e-9)), resistor(next_g, next_j, sourced(1e6)),
              resistor(next_j, kGround, sourced(47e3))},
-            2, {{w, p, k, {}}, {p, b, f, {}}}, 1, {out}};
+            3, 2, {{w, p, k, {}}, {p, b, f, {}}}, 1, {out}};
 }
 
 dsp::CircuitSpec master() {
     constexpr Node w = 3;
     return {"master",
             {pot(kInput, w, kGround, assumed(1e6), at(HeadKnob::Master), PotTaper::Log)},
-            0, {}, 1, {w}};
+            0, 0, {}, 1, {w}};
 }
 
 dsp::CircuitSpec inverter() {
@@ -96,7 +96,7 @@ dsp::CircuitSpec inverter() {
              // The power stage's coupling and grid leaks, as the load.
              capacitor(p1, o1, sourced(100e-9)), resistor(o1, kGround, sourced(220e3)),
              capacitor(p2, o2, sourced(100e-9)), resistor(o2, kGround, sourced(220e3))},
-            2, {{g1, p1, k, {}}, {g2, p2, k, {}}}, 2, {p1, p2}};
+            4, 2, {{g1, p1, k, {}}, {g2, p2, k, {}}}, 2, {p1, p2}};
 }
 
 dsp::PowerStageSpec power_stage() {
@@ -124,13 +124,7 @@ dsp::PowerStageSpec power_stage() {
     s.transformer.leakage_h = assumed(10e-3);
     s.transformer.winding_ohms = assumed(150.0);
     s.transformer.core_origin = dsp::Origin::Assumed;
-    // Two 12 inch alnico speakers in an open back.
     s.load.nominal_ohms = assumed(16.0);
-    s.load.r_coil = assumed(13.0);
-    s.load.l_coil = assumed(1e-3);
-    s.load.resonance_hz = assumed(75.0);
-    s.load.q_mechanical = assumed(5.0);
-    s.load.q_electrical = assumed(1.0);
     s.rail.idle_v = sourced(320.0);
     s.rail.screen_idle_v = assumed(320.0);
     s.rail.source_ohms = assumed(150.0);

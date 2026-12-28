@@ -6,7 +6,7 @@
 // Sourced: every preamp stage and its coupling, the shared tone stack, the
 // inverter, the power stage's grid parts and the feedback loop with presence
 // and resonance.
-// Assumed: supply voltages, bias, output transformer, speaker, the rhythm
+// Assumed: supply voltages, bias, output transformer, the rhythm
 // channel's bright capacitor, the inverter's two coupling capacitors.
 // Doubtful: the 33n of the presence pair, and how the note's lists of parts
 // are wired (the pre pots, the 1M after the two late stages).
@@ -27,8 +27,14 @@ using namespace dsp;
 struct Builder {
     CircuitSpec c;
     std::uint32_t n = 0;
+    bool in_load = false;
     explicit Builder(const char* name) { c.name = name; }
-    void add(const Part& p) { c.part[n++] = p; }
+    void add(const Part& p) {
+        c.part[n++] = p;
+        c.load_parts += in_load;
+    }
+    // What is added from here on is the copy of the next network (load_parts).
+    void load() { in_load = true; }
     CircuitSpec valve(Node grid, Node plate, Node cathode, Node out) {
         c.triodes = 1;
         c.triode[0] = {grid, plate, cathode, {}};
@@ -80,6 +86,7 @@ CircuitSpec input_stage(const Channel& ch) {
     s.add(capacitor(g, kGround, sourced(39e-12)));
     triode_dc(s, sup, p, k, 220e3, 1.82e3);
     s.add(capacitor(k, kGround, sourced(1e-6)));
+    s.load();
     pre_pot(s, ch, p, x, t, w, br);
     return s.valve(g, p, k, p);
 }
@@ -106,6 +113,7 @@ CircuitSpec gain_stage(const Channel& ch) {
         s.add(capacitor(k, sw, sourced(22e-6)));
         s.add(resistor(sw, kGround, sourced(47e3)));
     }
+    s.load();
     to_third_grid(s, ch, p, m, g2);
     return s.valve(g, p, k, p);
 }
@@ -115,6 +123,7 @@ CircuitSpec cold_clipper(const Channel& ch) {
     Builder s("cold clipper");
     to_third_grid(s, ch, kInput, m, g);
     triode_dc(s, sup, p, k, 100e3, 39e3);
+    s.load();
     s.add(capacitor(p, n, sourced(22e-9)));
     s.add(resistor(n, kGround, sourced(330e3)));
     s.add(capacitor(n, kGround, sourced(1e-9)));
@@ -130,6 +139,7 @@ CircuitSpec fourth_stage() {
     s.add(resistor(n, g, sourced(220e3)));
     triode_dc(s, sup, p, k, 220e3, 1.82e3);
     s.add(capacitor(k, kGround, sourced(1e-6)));
+    s.load();
     s.add(capacitor(p, q, sourced(22e-9)));
     s.add(resistor(q, g2, doubtful(1e6)));
     s.add(resistor(g2, kGround, doubtful(100e3)));
@@ -143,6 +153,7 @@ CircuitSpec fifth_stage() {
     s.add(resistor(q, g, doubtful(1e6)));
     s.add(resistor(g, kGround, doubtful(100e3)));
     triode_dc(s, sup, p, k, 220e3, 2.2e3);
+    s.load();
     s.add(capacitor(p, r, sourced(22e-9)));
     s.add(resistor(r, g2, doubtful(1e6)));
     s.add(resistor(g2, kGround, sourced(1e6)));
@@ -167,6 +178,7 @@ CircuitSpec sixth_stage() {
     triode_dc(s, sup, p, k, 100e3, 2.2e3);
     s.add(capacitor(p, o, sourced(22e-9)));
     s.add(resistor(o, g, sourced(1e6)));
+    s.load();
     s.add(resistor(o, in, sourced(470e3)));
     stack_shunt(s, in, u);
     return s.valve(g, p, k, o);
@@ -192,6 +204,7 @@ CircuitSpec stack_and_driver(const Channel& ch) {
     s.add(resistor(sup, p, sourced(68e3)));
     s.add(resistor(k, kGround, sourced(3.3e3)));
     s.add(capacitor(k, kGround, sourced(4.7e-9)));
+    s.load();
     s.add(capacitor(p, z, assumed(22e-9)));
     s.add(resistor(z, kGround, sourced(1e6)));
     return s.valve(g, p, k, p);
@@ -200,7 +213,8 @@ CircuitSpec stack_and_driver(const Channel& ch) {
 // Long-tailed pair. The feedback returns to the bottom of the 10k; resonance
 // is in series with its 39k, presence shunts that node to ground.
 CircuitSpec inverter() {
-    constexpr Node x = 3, ga = 4, gb = 5, pa = 6, pb = 7, k = 8, j = 9, m = 10, sup = 11, f = 12, pw = 13;
+    constexpr Node x = 3, ga = 4, gb = 5, pa = 6, pb = 7, k = 8, j = 9, m = 10, sup = 11, f = 12, pw = 13, xa = 14,
+                   xb = 15;
     Builder s("inverter");
     s.add(capacitor(kInput, x, assumed(22e-9)));
     s.add(resistor(x, ga, sourced(100e3)));
@@ -220,6 +234,12 @@ CircuitSpec inverter() {
     s.add(pot(m, pw, kGround, sourced(10e3), at(HeadKnob::Presence), PotTaper::Linear));
     s.add(capacitor(pw, kGround, sourced(100e-9)));
     s.add(capacitor(pw, kGround, doubtful(33e-9)));
+    // The power grids' coupling and leaks.
+    s.load();
+    s.add(capacitor(pa, xa, sourced(47e-9)));
+    s.add(resistor(xa, kGround, sourced(220e3)));
+    s.add(capacitor(pb, xb, sourced(47e-9)));
+    s.add(resistor(xb, kGround, sourced(220e3)));
     s.c.triodes = 2;
     s.c.triode[0] = {ga, pa, k, {}};
     s.c.triode[1] = {gb, pb, k, {}};
@@ -247,9 +267,10 @@ PowerStageSpec power_stage() {
     t.primary_h = assumed(20);
     t.leakage_h = assumed(10e-3);
     t.winding_ohms = assumed(80);
-    // Saturates near 6 Vs; a chosen so the winding shows about primary_h.
+    // The power stage takes Lc from primary_h, not from the first figure: about
+    // 33 mH here, so saturation is near 20 Vs, out of reach at audio.
     t.core = {0.01, 600.0, 0.1, 0.02, 0.3, 2e-5};
-    p.load = {assumed(16), assumed(12.5), assumed(0.9e-3), assumed(120), assumed(5.0), assumed(0.9)};
+    p.load.nominal_ohms = assumed(16);
     p.rail = {assumed(475), assumed(470), assumed(150), assumed(100e-6)};
     // The drawing's lead is the secondary's top; which impedance that is: ours.
     p.feedback_tap = assumed(1.0);

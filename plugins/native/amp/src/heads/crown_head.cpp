@@ -6,7 +6,7 @@
 //
 // Sourced: preamp, couplings, stack, inverter, feedback resistors.
 // Doubtful: the follower's supply, grid leaks of the power valves, the rails.
-// Assumed: preamp and inverter supplies, bias, transformer, loudspeaker.
+// Assumed: preamp and inverter supplies, bias, transformer.
 //
 // Where the drawing and the note leave a reading open:
 // - the preamp supply: 325 V puts the model on the printed 250 V / 2 V of the
@@ -125,14 +125,10 @@ PowerStageSpec power_stage() {
     s.transformer.primary_h = assumed(12);
     s.transformer.leakage_h = assumed(6e-3);
     s.transformer.winding_ohms = assumed(60);
-    // Saturation at Lc Ms = 3.2 Vs: a full-power primary at about 30 Hz.
-    s.transformer.core.l_core = 0.04;
+    // The core is CoreParams' own. The power stage takes Lc from primary_h, not
+    // from l_core: about 30 mH here, so saturation is near 2.4 Vs, a full-power
+    // primary at about 40 Hz.
     s.load.nominal_ohms = sourced(16);
-    s.load.r_coil = assumed(12.5);
-    s.load.l_coil = assumed(1e-3);
-    s.load.resonance_hz = assumed(110);
-    s.load.q_mechanical = assumed(8);
-    s.load.q_electrical = assumed(1.2);
     s.rail.idle_v = doubtful(482);
     s.rail.screen_idle_v = doubtful(478);
     s.rail.source_ohms = assumed(80);
