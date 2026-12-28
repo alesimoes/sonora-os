@@ -92,6 +92,22 @@ void parts_are_all_assumed() {
     check(claimed == 0, "parts claiming a source", claimed);
 }
 
+// Each cell ends in a copy of the next one's network (circuit_cell.h). Its
+// parts are the next cell's first ones, a pot taken whole: a value changed on
+// one side only loads a plate with a network the head has not got.
+void load_copies_match() {
+    const HeadSpec h = native::amp::ember({});
+    for (std::uint32_t i = 0; i < h.cells; ++i) {
+        const dsp::CircuitSpec& c = h.cell[i];
+        const dsp::CircuitSpec& next = i + 1 < h.cells ? h.cell[i + 1] : h.inverter;
+        std::uint32_t parts = 0, apart = 0;
+        while (parts < dsp::kMaxParts && c.part[parts].kind != dsp::PartKind::End) ++parts;
+        for (std::uint32_t j = 0; j < c.load_parts; ++j)
+            apart += c.part[parts - c.load_parts + j].value.v != next.part[j].value.v;
+        check(apart == 0, "load copy, values unlike the next cell's", apart);
+    }
+}
+
 void stages_rest_and_amplify(Preamp& amp) {
     static const double kLeastDb[kInverter] = {26.0, 6.0, 9.0, 26.0};
     for (std::uint32_t i = 0; i < kInverter; ++i) {
@@ -189,6 +205,7 @@ void half_power_is_less(const Preamp& amp) {
 
 int main() {
     parts_are_all_assumed();
+    load_copies_match();
     Preamp amp;
     if (amp.prepare()) {
         stages_rest_and_amplify(amp);
