@@ -5,6 +5,7 @@
 #include <algorithm>
 #include <atomic>
 #include <cmath>
+#include <complex>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
@@ -233,6 +234,9 @@ void generate_adds_the_missing_fundamental() {
     const double got = level_db(out[0], kE2, 1.0, 3.0);
     expect(std::fabs(got - want) < 1.5, "the tone stands at Level under the input", got - want);
     expect(level_db(in[0], kE2, 1.0, 3.0) < want - 40.0, "which had none");
+    // The other Mode only raises what is there.
+    const Chans enhanced = run({{"note", float(kE2)}, {"mode", 0.0f}, {"limit", 0.0f}}, in);
+    expect(level_db(enhanced[0], kE2, 1.0, 3.0) < want - 20.0, "Enhance makes no fundamental");
 }
 
 // A string 15 cents flat of the map: a free sine would beat, and at some moment
@@ -291,6 +295,121 @@ void the_tail_rings_after_the_note() {
     expect(measure::peak(wet[0], at(2.9)) == 0.0, "and ends");
 }
 
+// A note that comes back while its resonator still rings takes the Tail set
+// now, not the one it was made with.
+void a_note_played_again_takes_the_new_tail() {
+    const Chans in = measure::sine(kFs, kE2, -12.0, 2.0);
+    const measure::Event shorter = {at(0.6), native::root::kTail, 100.0f};
+    const Chans out = run({{"note", float(kE2)}, {"tail_mode", 1.0f}, {"tail", 800.0f}, {"tail_amount", 0.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in,
+                          {note_at(0.5, 0.0), shorter, note_at(1.0, kE2), note_at(1.5, 0.0)});
+    const double held = measure::to_db(measure::rms(out[0], at(1.4), at(1.5)) + 1e-9);
+    const double after = measure::to_db(measure::rms(out[0], at(1.75), at(1.85)) + 1e-9);
+    // 100 ms of Tail is 150 dB in 250 ms; 800 ms would be 19.
+    expect(after - held < -50.0, "the shorter tail is the one heard", after - held);
+}
+
+// Boost and Focus across their ranges: a bell of exactly Boost at the note,
+// and off it the bell that Focus draws.
+void boost_and_focus_give_their_number() {
+    const Chans at_note = measure::sine(kFs, kE2, -18.0, 2.0);
+    const Chans above = measure::sine(kFs, 1.5 * kE2, -18.0, 2.0);
+    for (const float boost : {0.0f, 3.0f, 12.0f}) {
+        const Chans out = run({{"note", float(kE2)}, {"boost", boost}, {"limit", 0.0f}}, at_note);
+        const double got = boost_db(out, at_note, kE2, 1.0, 2.0);
+        expect(std::fabs(got - boost) < 0.1, "Boost at the note", got);
+    }
+    const double x = std::tan(kPi * 1.5 * kE2 / kFs) / std::tan(kPi * kE2 / kFs);
+    for (const double q : {1.0, 8.0}) {
+        const Chans out = run({{"note", float(kE2)}, {"boost", 12.0f}, {"focus", float(q)}, {"limit", 0.0f}}, above);
+        const std::complex<double> s(0.0, x), band = (s / q) / (s * s + s / q + 1.0);
+        const double want = 20.0 * std::log10(std::abs(1.0 + (std::pow(10.0, 0.6) - 1.0) * band));
+        const double got = boost_db(out, above, 1.5 * kE2, 1.0, 2.0);
+        expect(std::fabs(got - want) < 0.2, "a fifth up follows Focus", got - want);
+    }
+}
+
+// Glide is the gate's time: two equal poles of half of it each stand at
+// 1 - 3 e^-2 = 0.594 after one Glide.
+void glide_is_the_time_it_takes_to_open() {
+    const Chans in = measure::sine(kFs, kE2, -12.0, 1.0);
+    const Chans out = run({{"note", float(kE2)}, {"glide", 100.0f}, {"limit", 0.0f}, {"listen", 1.0f}}, in);
+    const double period = 1.0 / kE2;
+    const double share = measure::rms(out[0], at(0.1 - period), at(0.1 + period)) / measure::rms(out[0], at(0.8), at(0.9));
+    expect(std::fabs(share - 0.594) < 0.06, "open share after one Glide", share);
+}
+
+// Note from its lowest to its highest, and nothing under it. Bypass is the
+// input, bit for bit, with everything turned up.
+void note_range_and_bypass() {
+    const Chans in = measure::sine(kFs, 500.0, -18.0, 1.5);
+    const Chans top = run({{"note", 500.0f}, {"limit", 0.0f}}, in);
+    const double got = boost_db(top, in, 500.0, 0.7, 1.5);
+    expect(std::fabs(got - 6.0) < 0.1, "Boost at the highest note", got);
+    expect(run({{"note", 29.0f}, {"boost", 12.0f}}, in) == in, "under 30 Hz there is no note");
+    expect(run({{"bypass", 1.0f}, {"note", 500.0f}, {"boost", 12.0f}, {"listen", 1.0f}}, in) == in, "bypass is the input");
+}
+
+// Listen is what the unit adds: the output less the input.
+void listen_is_the_added_signal() {
+    const Chans in = power_chord(kE2, 1.0);
+    const Chans all = run({{"note", float(kE2)}, {"limit", 0.0f}}, in);
+    const Chans added = run({{"note", float(kE2)}, {"limit", 0.0f}, {"listen", 1.0f}}, in);
+    double worst = 0.0;
+    for (std::size_t i = at(0.2); i < in[0].size(); ++i)
+        worst = std::max(worst, std::fabs(double(all[0][i]) - double(in[0][i]) - double(added[0][i])));
+    expect(worst < 1e-6 && measure::peak(added[0], at(0.2)) > 0.01, "Listen plays the added signal", worst);
+}
+
+// Tone level, Tail amount and Limit, in the dB their knobs say.
+void levels_give_their_number() {
+    const Chans in = measure::sine(kFs, kE2, -12.0, 2.0);
+    const auto tone = [&](float level) {
+        const Chans y = run({{"note", float(kE2)}, {"mode", 1.0f}, {"level", level}, {"limit", 0.0f}, {"listen", 1.0f}}, in);
+        return level_db(y[0], kE2, 1.0, 2.0);
+    };
+    for (const float level : {-36.0f, -14.0f, 0.0f}) {
+        const double step = tone(level) - tone(-6.0f);
+        expect(std::fabs(step - (level + 6.0)) < 0.2, "Tone level moves by its dB", step);
+    }
+    const Chans stopped = measure::concat({measure::sine(kFs, kE2, -12.0, 1.5), measure::silence(kFs, 0.5)});
+    const auto ring = [&](float amount) {
+        const Chans y = run({{"note", float(kE2)}, {"tail_mode", 1.0f}, {"tail", 600.0f}, {"tail_amount", amount}, {"limit", 0.0f}, {"listen", 1.0f}},
+                            stopped, {note_at(1.5, 0.0)});
+        return measure::to_db(measure::rms(y[0], at(1.75), at(1.85)) + 1e-9);
+    };
+    for (const float amount : {-30.0f, -14.0f, 0.0f}) {
+        const double step = ring(amount) - ring(-6.0f);
+        expect(std::fabs(step - (amount + 6.0)) < 0.2, "Tail amount moves by its dB", step);
+    }
+    for (const float limit : {-36.0f, -10.0f}) {
+        const Chans y = run({{"note", float(kE2)}, {"boost", 12.0f}, {"limit", limit}, {"listen", 1.0f}},
+                            measure::sine(kFs, kE2, -1.0, 1.0));
+        const double peak = measure::to_db(measure::peak(y[0], at(0.1)));
+        expect(peak < limit + 0.01 && peak > limit - 1.0, "the added signal stops at Limit", peak);
+    }
+}
+
+// Duck is the most taken off; Duck threshold is where it starts.
+void duck_and_its_threshold_give_their_number() {
+    const Chans in = measure::sine(kFs, kE2, -12.0, 2.0);
+    const Chans key = measure::sine(kFs, 55.0, -12.0, 2.0);
+    measure::RenderOptions opt;
+    opt.sidechain = &key;
+    const auto added = [&](float duck, float threshold) {
+        const Chans y = run({{"note", float(kE2)}, {"duck", duck}, {"duck_threshold", threshold}, {"limit", 0.0f}, {"listen", 1.0f}},
+                            in, {}, opt);
+        return level_db(y[0], kE2, 1.0, 2.0);
+    };
+    const double open = added(0.0f, -60.0f);
+    for (const float duck : {3.0f, 24.0f}) {
+        const double taken = open - added(duck, -60.0f);
+        expect(std::fabs(taken - duck) < 0.2, "a loud key takes Duck off", taken);
+    }
+    expect(std::fabs(open - added(24.0f, 0.0f)) < 0.05, "a key under the threshold takes nothing");
+    const double step = added(24.0f, -18.0f) - added(24.0f, -24.0f);
+    expect(std::fabs(step - 6.0) < 0.1, "6 dB of threshold is 6 dB less ducking", step);
+}
+
 void listen_is_never_bounced() {
     const Chans in = power_chord(kE2, 0.5);
     measure::RenderOptions bounce;
@@ -334,6 +453,13 @@ int main() {
     the_limit_holds();
     the_key_ducks_what_is_added();
     the_tail_rings_after_the_note();
+    a_note_played_again_takes_the_new_tail();
+    boost_and_focus_give_their_number();
+    glide_is_the_time_it_takes_to_open();
+    note_range_and_bypass();
+    listen_is_the_added_signal();
+    levels_give_their_number();
+    duck_and_its_threshold_give_their_number();
     listen_is_never_bounced();
     no_heap_call_in_process();
     if (failed == 0) std::printf("dsp_root: all passed\n");

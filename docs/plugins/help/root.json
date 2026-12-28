@@ -10,7 +10,7 @@
   "when": [
     "Rhythm guitars that sound thin next to the bass and drums.",
     "A guitar whose low end is even on some notes and gone on others.",
-    "A high-passed or thin guitar that has no fundamental left: use Tone."
+    "A high-passed or thin guitar that has no fundamental left: set Mode to generate."
   ],
   "how_to": [
     "Insert AS Root (the LV2 one) on the guitar track, after any high-pass or EQ with a low cut: before it, the cut takes the boost away again.",
@@ -18,14 +18,14 @@
     "Look at the notes and correct the wrong ones, then press Apply to Track.",
     "Set Listen to Added to hear only what is raised, then set it back to Off and adjust Boost.",
     "Do the same on each guitar track: left and right have a map of their own.",
-    "A high-pass above the note, at 88 Hz for a riff on C2, leaves very little of the fundamental to raise. If Boost does nothing there, set Source to Tone.",
+    "A high-pass above the note, at 88 Hz for a riff on C2, leaves very little of the fundamental to raise. If Boost does nothing there, set Mode to generate.",
     "If it fights the bass, send the bass to a bus, choose that bus as the key and raise Duck."
   ],
   "controls": [
     {"key": "note", "label": "Note", "range": "0 to 500 Hz", "default": "0 (nothing is added)",
      "what": "The fundamental that is raised.", "tips": "The note map writes it. By hand it is a fixed boost."},
-    {"key": "mode", "label": "Source", "range": "boost, tone", "default": "boost",
-     "what": "Boost raises what is in the sound. Tone adds a sine at the note.", "tips": "Start with Boost."},
+    {"key": "mode", "label": "Mode", "range": "enhance, generate", "default": "enhance",
+     "what": "Enhance raises what is in the sound. Generate adds a sine at the note. The panel calls this Source: Boost or Tone.", "tips": "Start with enhance."},
     {"key": "boost", "label": "Boost", "range": "0 to +12 dB", "default": "+6 dB",
      "what": "How much the fundamental is raised.", "tips": ""},
     {"key": "focus", "label": "Focus", "range": "Q 1 to 8", "default": "4",

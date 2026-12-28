@@ -28,6 +28,7 @@ private:
         dsp::SvfRamp filter;
         dsp::SvfState state;
         double feed = 0.0, last = 0.0;
+        double t60 = 0.0;           // the Tail its filter was made for
         std::uint32_t left = 0;     // samples until it is inaudible, once released
         std::uint64_t released = 0;  // order of release
     };

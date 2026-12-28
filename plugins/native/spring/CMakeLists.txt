@@ -12,6 +12,8 @@ sonora_native_quality_test(spring)
 # fold, low cut, dry at unity, block size, no heap call in process().
 add_executable(test_dsp_spring tests/test_spring.cpp)
 target_link_libraries(test_dsp_spring PRIVATE sonora_native_spring sonora_dsp)
+# The loop's gain law is checked on the line itself.
+target_include_directories(test_dsp_spring PRIVATE src)
 # The counting operator new/delete pair is the test's own.
 target_compile_options(test_dsp_spring PRIVATE $<$<CXX_COMPILER_ID:GNU>:-Wno-mismatched-new-delete>)
 add_test(NAME dsp_spring COMMAND test_dsp_spring)

@@ -37,7 +37,9 @@ public:
     // Retunes and clears. No allocation.
     void configure(const SpringShape& shape) noexcept SONORA_RT;
     void reset() noexcept SONORA_RT;
-    // The loop gain that gives this reverberation time.
+    // The loop gain that gives this reverberation time at 1 kHz: the loop's
+    // low-pass takes some of each round trip, so the gain makes it up. Without
+    // that the amp tank's 4.5 s was about 4.2 s.
     double gain_for(double t60_s) const noexcept SONORA_RT;
     // Samples before the first output, the all-passes' own delay apart.
     std::uint32_t delay_samples() const noexcept { return delay_; }
@@ -52,6 +54,7 @@ private:
 
     double rate_ = 48000.0;
     double round_trip_s_ = 0.04;
+    double loss_ = 1.0;  // the low-pass's gain at 1 kHz
     dsp::DelayLine loop_;
     std::uint32_t delay_ = 1;
     // The sections' delayed values, kSections for each of the stretch_ steps.
