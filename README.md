@@ -80,14 +80,14 @@ built on a real machine) and [Listen on Phone](docs/user/listen-on-phone.md).
 
 **Plug-ins** (`plugins/native/`, VST3 and LV2, their editors drawn from
 scratch with our own names): dynamics (AS-2A, AS-1176, AS-436 vari-mu, AS Compressor,
-AS Bus Compressor, AS Punch, Vocal Rider, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
-AS Tube EQ, AS Stepped EQ, AS Air, Tonal Trim, AS Resonance, AS Root), Filter), colour (AS Tape, tube, AS Neural Tube, saturator, AS Exciter,
+AS Bus Compressor, AS Punch, AS Vocal Rider, gate, de-esser, limiter, multiband, AS Clip, transient), EQ (AS EQ,
+AS Tube EQ, AS Stepped EQ, AS Air, Tonal Trim, AS Resonance, AS Root, AS Filter), colour (AS Tape, tube, AS Neural Tube, saturator, AS Exciter,
 transformer, amp and cab), time and modulation (AS Echo, reverb, chorus,
 phaser, tremolo, AS Micro Pitch, AS Rotary, AS Spring), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
 utility, vocal balance, AS De-Hum, AS Sub), mastering (mastering console,
 Finisher, Finisher Track), and pitch and tone (tuner, Tone Match,
-drum Tone Match). Tonal Trim, the drum Tone Match, AS Air, AS Exciter, AS Micro Pitch,
-AS Punch, AS Rotary, AS Spring and AS Stepped EQ are not in the current
+drum Tone Match). Tonal Trim, the drum Tone Match, AS Air, AS Exciter, AS Filter,
+AS Micro Pitch, AS Punch, AS Rotary, AS Spring, AS Stepped EQ and AS Vocal Rider are not in the current
 Linux package. Per-plug-in help with every control is in
 [`docs/plugins/help/`](docs/plugins/help).
 
