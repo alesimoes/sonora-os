@@ -86,7 +86,7 @@ transformer, amp and cab), time and modulation (AS Echo, reverb, chorus,
 phaser, tremolo), stereo and utility (imager, AS Bass Mono, AS Stereo Lock,
 utility, vocal balance, AS De-Hum, AS Sub), mastering (mastering console,
 Finisher, Finisher Track), and pitch and tone (tuner, Tone Match,
-drum Tone Match). Tonal Trim and the drum Tone Match are not in the current
+drum Tone Match). AS Punch, Tonal Trim and the drum Tone Match are not in the current
 Linux package. Per-plug-in help with every control is in
 [`docs/plugins/help/`](docs/plugins/help).
 
