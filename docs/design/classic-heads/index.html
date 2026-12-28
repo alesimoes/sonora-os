@@ -32,8 +32,7 @@
     <div id="cabs"></div>
     <p>Drag a knob up or down, or focus it and use the arrows. In the cabinet, drag the microphone
        over the first speaker; it snaps to five positions.</p>
-    <p>Spike, Anchor, Ember, Vector, 4x12 Thick and 1x12 Block are placeholder names.
-       The curve is illustrative, not a measurement.</p>
+    <p>The curve is illustrative, not a measurement.</p>
     <div id="check"></div>
   </aside>
   <main>
@@ -51,12 +50,13 @@
 <script src="cab.js"></script>
 <script src="check.js"></script>
 <script>
-  // ?view=head|cab&head=razor&theme=classic|modern&cab=slant&mic=0&pos=1&grille=1&check
+  // ?view=head|cab&head=razor&theme=classic|modern&cab=slant&speaker=0&mic=0&pos=1&grille=1&check
   const q = new URLSearchParams(location.search);
   const state = { view: q.get("view") || "head", head: q.get("head") || "razor", theme: q.get("theme") || "classic" };
-  cabState.cab = q.get("cab") || HEAD_CAB[state.head];
+  cabState.cab = q.get("cab") || PARTNERS[state.head][0];
   cabState.mic = Number(q.get("mic") || 0);
   cabState.position = Number(q.get("pos") || 1);
+  cabState.speaker = Number(q.get("speaker") || 0);
   cabState.grille = q.has("grille");
 
   function row(id, items, current, set) {
@@ -74,7 +74,7 @@
   function show() {
     row("views", [["head", "AS Amp: head"], ["cab", "AS Cab: cabinet"]], state.view, (k) => state.view = k);
     row("heads", Object.keys(HEADS).map((k) => [k, HEADS[k].name]), state.head,
-      (k) => { state.head = k; cabState.cab = HEAD_CAB[k]; });
+      (k) => { state.head = k; [cabState.cab, cabState.speaker, cabState.mic] = PARTNERS[k]; });
     row("themes", [["classic", "classic"], ["modern", "modern"]], state.theme, (k) => state.theme = k);
     row("cabs", Object.keys(CABS).map((k) => [k, CABS[k].name]), cabState.cab, (k) => cabState.cab = k);
     const head = document.getElementById("head"), cab = document.getElementById("cab");

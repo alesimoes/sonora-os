@@ -1,5 +1,4 @@
-// The four heads added when the five-head limit was lifted. Their names are
-// placeholders until the architect's plan names them.
+// The four heads added when the five-head limit was lifted.
 
 // A pull switch of the real unit, drawn as a small latching button under its knob.
 function pull(g, t, x, on, name, aria) {
@@ -9,7 +8,7 @@ function pull(g, t, x, on, name, aria) {
 
 Object.assign(PANELS, {
   // Two gain/volume pairs, one equaliser, presence and depth.
-  spike(g, t) {
+  bulwark(g, t) {
     const ink = t["panel-ink"], y = 221, o = { style: "metal", drop: 40 };
     toggle(g, t, 64, 221, true, "rocker", "Power (bypass)");
     label(g, 64, 259, "POWER", 8, ink);
@@ -35,13 +34,13 @@ Object.assign(PANELS, {
   },
 
   // Rockers left, presence and foundation, rhythm block, lead block, inputs right.
-  anchor(g, t) {
+  forge(g, t) {
     const ink = t["panel-ink"], y = 214;
     toggle(g, t, 56, 219, true, "rocker", "Power (bypass)");
     label(g, 56, 259, "POWER", 8, ink);
     toggle(g, t, 94, 219, true, "rocker", "Standby (decorative)");
     label(g, 94, 259, "STANDBY", 8, ink);
-    label(g, 152, 216, "AS Anchor", 13, ink, { "font-weight": 700, "font-style": "italic" });
+    label(g, 152, 216, "AS Forge", 13, ink, { "font-weight": 700, "font-style": "italic" });
     label(g, 152, 232, "TWO CHANNEL", 7, ink, { "letter-spacing": 1 });
     const o = { d: 32, drop: 31, size: 9 };
     dial(g, t, 222, y, "PRESENCE", 0.5, o);
@@ -80,7 +79,7 @@ Object.assign(PANELS, {
   },
 
   // Upper row: channels 1 and 2 with their shared tone. Lower row: channel 3 and the power section.
-  vector(g, t) {
+  apex(g, t) {
     const ink = t["panel-ink"];
     jack(g, t, 58, 221);
     label(g, 58, 248, "INPUT", 8, ink);
@@ -96,7 +95,7 @@ Object.assign(PANELS, {
       .forEach(([n, v], i) => small(g, t, xs[i], 188, n, v, "Channels 1-2 " + n));
     [["CH3 GAIN", 0.7], ["CH3 LOW", 0.6], ["CH3 MID", 0.35], ["CH3 HIGH", 0.55], ["CH3 VOL", 0.4], ["RESONANCE", 0.5], ["PRESENCE", 0.5]]
       .forEach(([n, v], i) => small(g, t, xs[i], 240, n, v, n));
-    label(g, 686, 216, "AS Vector", 16, ink, { "font-weight": 700, "letter-spacing": 1 });
+    label(g, 686, 216, "AS Apex", 16, ink, { "font-weight": 700, "letter-spacing": 1 });
     label(g, 686, 234, "THREE CHANNEL 100", 8, ink, { "letter-spacing": 1 });
     toggle(g, t, 776, 221, true, "bat", "Standby (decorative)");
     label(g, 776, 259, "STANDBY", 8, ink);

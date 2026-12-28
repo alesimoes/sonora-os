@@ -1,13 +1,15 @@
 // The AS Cab view: cabinet drawing with the grille lifted, microphone on one
 // speaker, speaker plate and the response of what is heard. 900 x 560.
 const MIC_NAMES = ["dynamic", "ribbon", "large dynamic", "condenser"];
-const POS_NAMES = ["cap", "cap edge", "cone", "mid-cone", "surround"];
-const POS_RADIUS = [0, 0.26, 0.66, 0.46, 0.86];   // of the speaker's radius
+const POS_NAMES = ["cap", "cap edge", "cone", "mid cone", "surround"];
+const POS_RADIUS = [0, 0.28, 0.65, 0.45, 0.92];   // of the speaker's radius
 const ORDER = [0, 1, 3, 2, 4];                     // centre outwards
-const cabState = { cab: "slant", mic: 0, position: 1, distance: 0, lowCut: 20, highCut: 20000, grille: false };
+const cabState = { cab: "slant", mic: 0, position: 1, distance: 2.5, speaker: 0, lowCut: 20, highCut: 20000, grille: false };
 
 const MM = 0.47;          // px per mm
 const CAB_CX = 222, CAB_TOP = 62;
+
+function playing(box) { return SPEAKERS[cabState.speaker ? cabState.speaker - 1 : box.speaker]; }
 
 function speaker(g, x, y, r, box) {
   el(g, "circle", { cx: x, cy: y, r: r, fill: "#6d7075", stroke: "#2a2b2e", "stroke-width": 1.5 });
@@ -16,7 +18,7 @@ function speaker(g, x, y, r, box) {
     el(g, "circle", { cx: p[0], cy: p[1], r: 2.5, fill: "#1a1a1a" });
   }
   el(g, "circle", { cx: x, cy: y, r: r * 0.89, fill: "#18171a" });
-  el(g, "circle", { cx: x, cy: y, r: r * 0.82, fill: box.cone });
+  el(g, "circle", { cx: x, cy: y, r: r * 0.82, fill: playing(box).cone });
   [0.72, 0.6, 0.5].forEach((k) => el(g, "circle", { cx: x, cy: y, r: r * k, fill: "none", stroke: "#ffffff", opacity: 0.07 }));
   el(g, "circle", { cx: x, cy: y, r: r * 0.29, fill: "#141316", stroke: "#4a474d" });
   el(g, "circle", { cx: x - r * 0.09, cy: y - r * 0.09, r: r * 0.08, fill: "#ffffff", opacity: 0.12 });
@@ -32,12 +34,12 @@ function speakerCentres(box, h) {
 
 function drawBox(g, box) {
   const w = box.w * MM, h = box.h * MM, x = CAB_CX - w / 2, y = CAB_TOP;
-  rect(g, x, y, w, h, box.tolex || "url(#cabgrain)", { rx: 10, stroke: "#000", "stroke-width": 2 });
+  rect(g, x, y, w, h, "url(#cabgrain)", { rx: 10, stroke: "#000", "stroke-width": 2 });
   rect(g, x + 12, y + 12, w - 24, h - 24, "#0e0d0c", { stroke: box.trim, "stroke-width": 2.5, rx: 4 });
   if (box.slant) el(g, "line", { x1: x + 14, y1: y + h * 0.5, x2: x + w - 14, y2: y + h * 0.5, stroke: "#4d4a46", "stroke-width": 2 });
   const r = 305 * MM / 2;
   speakerCentres(box, h).forEach(([cx, cy]) => speaker(g, cx, cy, r - 1, box));
-  if (cabState.grille) rect(g, x + 14, y + 14, w - 28, h - 28, "url(#cloth)", { opacity: box.grille ? 0.92 : 0.86 });
+  if (cabState.grille) rect(g, x + 14, y + 14, w - 28, h - 28, "url(#cloth)", { opacity: 0.86 });
   [[x, y], [x + w - 22, y], [x, y + h - 22], [x + w - 22, y + h - 22]].forEach(([a, b]) => rect(g, a, b, 22, 22, "#0a0a0a", { rx: 7, stroke: "#444" }));
   [x + 30, x + w - 60].forEach((a) => rect(g, a, y + h, 30, 7, "#0a0a0a", { rx: 3 }));
 }
@@ -112,7 +114,7 @@ function drawGraph(g, box) {
     el(g, "line", { x1: fx(f), y1: y, x2: fx(f), y2: y + h, stroke: "#2a2d33" });
     label(g, fx(f), y + h + 14, s, 9, "#a9a69e");
   });
-  const curve = cabinetCurve(box, cabState);
+  const curve = cabinetCurve(playing(box), cabState);
   let d = "";
   for (let i = 0; i <= 204; ++i) {
     const f = 20 * Math.pow(1000, i / 204);
@@ -130,8 +132,8 @@ function drawSide(g) {
   el(g, "path", { d: `M 40 ${y - 24} L 58 ${y - 8} L 58 ${y + 8} L 40 ${y + 24} Z`, fill: "#55585e" });
   const mx = 70 + cabState.distance * 2.4;
   rect(g, mx, y - 6, 34, 12, "#c9ccd1", { rx: 5 });
-  slider(g, 190, 500, 232, cabState.distance / 30, "DISTANCE", cabState.distance.toFixed(0) + " cm",
-    (v) => { cabState.distance = Math.round(v * 30); drawCab(); });
+  slider(g, 190, 500, 232, cabState.distance / 30, "DISTANCE", cabState.distance.toFixed(1) + " cm",
+    (v) => { cabState.distance = Math.round(v * 60) / 2; drawCab(); });
 }
 
 function drawMicOverSpeaker(g, svg, box) {
@@ -162,7 +164,7 @@ function cabDefs(svg, box) {
   rect(grain, 0, 0, 6, 6, "#1b1a19");
   el(grain, "circle", { cx: 2, cy: 2, r: 0.9, fill: "#2e2d2a" });
   const cloth = el(d, "pattern", { id: "cloth", width: 5, height: 5, patternUnits: "userSpaceOnUse" });
-  rect(cloth, 0, 0, 5, 5, box.grille || "#1d1b19");
+  rect(cloth, 0, 0, 5, 5, "#1d1b19");
   el(cloth, "path", { d: "M0 1H5 M1 0V5", stroke: "#000", opacity: 0.45 });
 }
 
@@ -187,9 +189,15 @@ function drawCab() {
 
   // Speaker plate.
   rect(g, 446, 14, 434, 68, "#c9ccd1", { rx: 4 });
-  label(g, 462, 42, box.speaker, 20, "#141518", { "text-anchor": "start", "font-weight": 700 });
+  label(g, 462, 42, playing(box).name, 20, "#141518", { "text-anchor": "start", "font-weight": 700 });
   label(g, 864, 40, box.n + " x", 14, "#141518", { "text-anchor": "end", "font-weight": 700 });
-  label(g, 462, 66, box.data, 12, "#2b2d32", { "text-anchor": "start" });
+  label(g, 462, 66, playing(box).data, 12, "#2b2d32", { "text-anchor": "start" });
+  const pick = el(g, "g", { class: "ctl", tabindex: 0, role: "button", "aria-label": "Speaker" });
+  rect(pick, 724, 48, 146, 26, "#202226", { rx: 4 });
+  label(pick, 797, 65, cabState.speaker ? "speaker: " + playing(box).name : "speaker: matched", 11, "#eef0f4");
+  const next = () => { cabState.speaker = (cabState.speaker + 1) % (SPEAKERS.length + 1); drawCab(); };
+  pick.addEventListener("click", next);
+  pick.addEventListener("keydown", (e) => { if (e.key === " " || e.key === "Enter") { e.preventDefault(); next(); } });
   drawGraph(g, box);
 
   buttons(g, 446, 376, 105, MIC_NAMES, [0, 1, 2, 3], cabState.mic, (i) => { cabState.mic = i; drawCab(); }, "MICROPHONE");

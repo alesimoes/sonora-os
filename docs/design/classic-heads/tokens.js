@@ -19,14 +19,14 @@ const HEAD_TOKENS = {
            "front": "#8f949a", "mesh": "#c3c8ce", "knob-cap": "#161514", "trim": "#5d6167" },
   chime: { "panel": "#3a1716", "panel-ink": "#efe3c4", "panel-line": "#a98a55",
            "front": "#171616", "mesh": "#5a3a2a", "knob-cap": "#161514", "trim": "#c9a96a" },
-  spike: { "panel": "#17181a", "panel-ink": "#e6e7ea", "panel-line": "#8c9096",
+  bulwark: { "panel": "#17181a", "panel-ink": "#e6e7ea", "panel-line": "#8c9096",
            "front": "#101011", "mesh": "#55585e", "knob-cap": "#c5c8cd", "trim": "#c5c8cd" },
-  anchor: { "panel": "#0e0e0f", "panel-ink": "#eeeeea", "panel-line": "#8d8d89",
+  forge: { "panel": "#0e0e0f", "panel-ink": "#eeeeea", "panel-line": "#8d8d89",
             "front": "#0b0b0c", "mesh": "#2c2d30", "knob-cap": "#161514", "trim": "#c5c8cd" },
   ember: { "tolex": "#e7e2d4", "tolex-grain": "#ded8c8", "panel": "#f1ede1", "panel-ink": "#141312",
            "panel-line": "#141312", "front": "#f1ede1", "mesh": "#e8892b", "knob-cap": "#161514",
            "trim": "#141312", "legend": "#141312", "legend-dim": "#55524b" },
-  vector: { "panel": "#d9d5c8", "panel-ink": "#131210", "panel-line": "#6f6b60",
+  apex: { "panel": "#d9d5c8", "panel-ink": "#131210", "panel-line": "#6f6b60",
             "front": "#141415", "mesh": "#404145", "knob-cap": "#161514", "trim": "#d9d5c8" }
 };
 

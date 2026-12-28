@@ -1,17 +1,17 @@
 // The head as a picture (cabinet shell, front, panel) and the strips under it
 // that carry the controls no real head has. 900 px wide.
 
-// Names live here only. The last four are placeholders.
+// Names as in the approved plan (planning/plans/native-classic-heads.md).
 const HEADS = {
   razor: { name: "Razor", sub: "High-gain 120", panel: [172, 100], strip: ["gate", "tight", "sag"] },
   brass: { name: "Brass", sub: "Cascade 100", panel: [170, 100], strip: ["gate", "tight", "sag", "depth", "bright"] },
   crown: { name: "Crown", sub: "Master 100", panel: [170, 100], strip: ["gate", "tight", "sag", "depth", "bright"] },
   anvil: { name: "Anvil", sub: "Dual Channel 100", panel: [164, 108], strip: ["gate", "tight", "sag", "depth", "bright"] },
   chime: { name: "Chime", sub: "Top Boost 30", panel: [66, 108], strip: ["gate", "tight", "sag", "bright"] },
-  spike: { name: "Spike", sub: "Ultra lead 100", panel: [164, 108], strip: ["gate", "tight", "sag", "bright"] },
-  anchor: { name: "Anchor", sub: "Two channel 100", panel: [164, 110], strip: ["gate", "tight", "sag"] },
+  bulwark: { name: "Bulwark", sub: "Ultra lead 100", panel: [164, 108], strip: ["gate", "tight", "sag", "bright"] },
+  forge: { name: "Forge", sub: "Two channel 100", panel: [164, 110], strip: ["gate", "tight", "sag"] },
   ember: { name: "Ember", sub: "Compact 15", panel: [164, 122], box: [180, 80, 540, 218], strip: ["gate", "tight", "sag", "depth", "bright"] },
-  vector: { name: "Vector", sub: "Three channel 100", panel: [164, 110], strip: ["gate", "tight", "sag", "bright"] }
+  apex: { name: "Apex", sub: "Three channel 100", panel: [164, 110], strip: ["gate", "tight", "sag", "bright"] }
 };
 
 function defs(svg, t) {
@@ -80,14 +80,14 @@ const FRONTS = {
     rect(g, 34, 34, 832, 26, "#171616");
     label(g, 450, 52, "AS " + h.name + "  /  " + h.sub.toUpperCase(), 14, "#ece9e2", { "letter-spacing": 3, "font-weight": 700 });
   },
-  spike(g, t, h) { grille(g, t, "url(#mesh)", t["trim"]); plate(g, t, 450, 100, h); },
-  anchor(g, t, h) { grille(g, t, "url(#lattice)", t["trim"]); plate(g, t, 450, 98, h); },
+  bulwark(g, t, h) { grille(g, t, "url(#mesh)", t["trim"]); plate(g, t, 450, 100, h); },
+  forge(g, t, h) { grille(g, t, "url(#lattice)", t["trim"]); plate(g, t, 450, 98, h); },
   ember(g, t, h) {
     rect(g, 196, 94, 508, 68, "none", { stroke: t["trim"], "stroke-width": 2 });
     label(g, 450, 132, "AS " + h.name, 30, t["legend"], { "font-weight": 700, "letter-spacing": 2 });
     label(g, 450, 152, h.sub.toUpperCase(), 10, t["legend-dim"], { "letter-spacing": 3 });
   },
-  vector(g, t, h) { grille(g, t, "url(#mesh)", t["trim"]); plate(g, t, 450, 100, h); }
+  apex(g, t, h) { grille(g, t, "url(#mesh)", t["trim"]); plate(g, t, 450, 100, h); }
 };
 
 const STRIP = {
@@ -147,11 +147,7 @@ function drawHead(svg, id, theme) {
   let y = 314;
   if (id === "anvil") { rearStrip(g, t, y); y += 62; }
   studioStrip(g, t, y, head);
-  let height = y + 80;
-  if (id === "crown") {
-    label(g, 30, height + 10, "Circuit:  First (sessions from before this version)  |  Revised", 11, "#d7d9de", { "text-anchor": "start" });
-    height += 18;
-  }
+  const height = y + 80;
   svg.setAttribute("viewBox", `0 0 900 ${height}`);
   svg.setAttribute("height", height);
   return height;
