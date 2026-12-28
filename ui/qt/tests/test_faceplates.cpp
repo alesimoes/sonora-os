@@ -854,12 +854,14 @@ int echo_panel() {
     const double feedback = position(r, "feedback");
     drag_up(r, named(r.root, k("faceKnob_feedback")), 40);
     CHECK(position(r, "feedback") > feedback + 0.05);
-    // WEAR belongs to TAPE: drawn there and nowhere else.
+    // WEAR belongs to TAPE: drawn there and nowhere else. A new insert starts
+    // on Tape (insert_fresh_params.h), not at the port's Digital.
     QQuickItem* plate = named(r.root, k("faceplate_echo"));
-    CHECK(named(plate, k("faceSelector_character")) != nullptr && !named(plate, k("face_wear"))->isVisible());
-    r.inserts.paramStep(k("character"), 2);
+    CHECK(named(plate, k("faceSelector_character")) != nullptr);
+    CHECK(step(r, "character") == 2 && named(plate, k("face_wear"))->isVisible());
+    r.inserts.paramStep(k("character"), 0);
     r.settle();
-    CHECK(named(plate, k("face_wear"))->isVisible());
+    CHECK(!named(plate, k("face_wear"))->isVisible());
     return 0;
 }
 

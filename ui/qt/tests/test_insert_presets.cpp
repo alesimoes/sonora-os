@@ -138,7 +138,9 @@ int bar() {
     QQuickItem* row = named(t.r.root, k("preset_factory:Steady"));
     CHECK(row != nullptr && row->isVisible());
     t.click("preset_factory:Steady");
-    CHECK(t.at("peak_reduction") == 80.0f && !row->isVisible());
+    // Loading moves the menu's tick, so its rows are rebuilt and `row` is gone:
+    // the menu itself is asked whether it closed.
+    CHECK(t.at("peak_reduction") == 80.0f && !named(t.r.root, k("presetMenu"))->isVisible());
 
     // Save under a name, a name taken, replaced on the second press.
     t.set("gain", 5.0f);
