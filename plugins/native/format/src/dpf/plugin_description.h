@@ -42,6 +42,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.opto", "Smooth, slow-reacting optical-style leveling compressor; well suited to vocals and bass."},
     {"org.sonora.passiveeq", "Passive-style equaliser in two racks: broad boost and cut at the ends, peak, dip and peak in the middle, and an optional iron-core output stage for weight."},
     {"org.sonora.phaser", "Phaser: a swept all-pass filter chain that adds moving notches and a swirling stereo motion."},
+    {"org.sonora.punch", "Digitally controlled analogue-style compressor: very fast to slow timing, curves that change with the ratio, an optical-style ratio, all buttons and two distortion colours."},
     {"org.sonora.resonance", "Resonance suppressor: finds the ringing and harsh frequencies that stand out of a cymbal, a voice or a mix, and lowers only those and only while they last, at any level. Linear-phase, with reported latency."},
     {"org.sonora.reverb", "Algorithmic reverb with pre-delay, decay, damping and size, from small rooms to long halls."},
     {"org.sonora.root", "Root boost: raises the fundamental of the note a guitar is playing and moves with it, from a note map written as automation, or adds a tone there. Optional tail, ducking by a key and a limit. Zero latency."},

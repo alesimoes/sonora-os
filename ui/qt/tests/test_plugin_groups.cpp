@@ -105,7 +105,7 @@ const std::map<std::string, std::string>& expected() {
         {"delay", "Delay"}, {"eq", "EQ"}, {"fet", "Dynamics"}, {"gate", "Dynamics"},
         {"bass_mono", "Modulation"}, {"stereo_lock", "Modulation"}, {"imager", "Modulation"}, {"limiter", "Dynamics"}, {"mastering", "Dynamics"}, {"mastering2", "Dynamics"},
         {"micro_pitch", "Modulation"}, {"mixbus", "Dynamics"}, {"multiband", "Dynamics"}, {"opto", "Dynamics"},
-        {"passiveeq", "EQ"}, {"resonance", "EQ"}, {"root", "EQ"},{"stepped_eq", "EQ"}, {"phaser", "Modulation"}, {"reverb", "Reverb"},
+        {"passiveeq", "EQ"}, {"resonance", "EQ"}, {"root", "EQ"},{"stepped_eq", "EQ"}, {"phaser", "Modulation"}, {"punch", "Dynamics"}, {"reverb", "Reverb"},
         {"saturator", "Distortion/Saturation"}, {"tape", "Distortion/Saturation"},
         {"tonaltrim", "EQ"}, {"transformer", "Distortion/Saturation"},
         {"transient", "Dynamics"}, {"tremolo", "Modulation"},

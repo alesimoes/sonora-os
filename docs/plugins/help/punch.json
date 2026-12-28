@@ -1,0 +1,136 @@
+{
+  "schema": 1,
+  "native": "punch",
+  "name": "AS Punch",
+  "product": "AS Punch",
+  "family": "Dynamics",
+  "title": "AS Punch compressor",
+  "tagline": "A hard-working drum and vocal compressor: very fast to slow, curves that change with the ratio, and two distortion colours.",
+  "what": "A digitally controlled analogue-style compressor of our own. The input knob drives the signal into a fixed threshold that moves with the ratio; low ratios ease in over a wide knee, high ratios turn sharply. A 10:1 optical-style position adds a long release tail, an all-buttons position squashes and distorts, and a colour stage adds even or odd harmonics. No hardware unit is measured or copied.",
+  "when": [
+    "Kick and snare that need more hit or more body.",
+    "Room microphones and parallel drum buses.",
+    "Vocals and bass that must stay steady, with a little grit."
+  ],
+  "how_to": [
+    "Pick the Ratio first: 2:1 to 4:1 for control, 6:1 and above to shape or limit, 10:1 opto for a long held tail.",
+    "Raise Input until the meter shows the reduction you want, then set Output to match the level.",
+    "Slow the Attack to let the hit through; speed it up to tame it.",
+    "Set the Release so the meter comes back before the next hit.",
+    "Choose a Distortion colour, and use Mix for parallel compression."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "-12 to +36 dB",
+      "default": "0 dB",
+      "what": "Level into the detector and the gain element: more input, more reduction.",
+      "tips": ""
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "0.05 to 50 ms",
+      "default": "10 ms",
+      "what": "Time the reduction takes to reach about two thirds of its change. All buttons adds 0.3 ms.",
+      "tips": ""
+    },
+    {
+      "key": "release",
+      "label": "Release",
+      "range": "50 to 3500 ms",
+      "default": "200 ms",
+      "what": "Time the reduction takes to recover by about two thirds. In 10:1 opto a held note leaves a tail of up to 20 s.",
+      "tips": ""
+    },
+    {
+      "key": "ratio",
+      "label": "Ratio",
+      "range": "1:1, 2:1, 3:1, 4:1, 6:1, 10:1 opto, 20:1, limit, all buttons",
+      "default": "4:1",
+      "what": "Picks the curve: threshold, knee and slope together. 1:1 does not compress and only colours.",
+      "tips": "Changing it fades the output for a few milliseconds."
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to +24 dB",
+      "default": "0 dB",
+      "what": "Level after compression and colour.",
+      "tips": ""
+    },
+    {
+      "key": "distortion",
+      "label": "Distortion",
+      "range": "clean, even, odd",
+      "default": "clean",
+      "what": "Even adds mostly second harmonic, odd mostly third; both grow with level. All buttons colours even when set to clean.",
+      "tips": ""
+    },
+    {
+      "key": "sc_hpf",
+      "label": "Detector high-pass",
+      "range": "off, on",
+      "default": "off",
+      "what": "The detector ignores the lows below about 100 Hz, so a kick does not pull the whole signal down.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Stereo link",
+      "range": "off, on",
+      "default": "on",
+      "what": "Both channels follow the louder one, so the image does not wander.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Dry against processed, for parallel compression.",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "The detector listens to the key input instead of the signal.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (no latency), standard (4x), high (8x)",
+      "default": "eco (no latency)",
+      "what": "Eco runs at the session rate with no latency; standard and high oversample, with latency. Eco aliases with very fast timing and with distortion on high notes.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Feed-forward, log domain (Giannoulis, Massberg and Reiss, JAES 2012): level in dB, a soft-knee gain computer per ratio, a branching peak detector on the gain reduction."
+    },
+    {
+      "topic": "Optical ratio",
+      "text": "A second follower charges over 0.3 s and discharges about 5.7 times slower than Release; the reduction is the larger of the two."
+    },
+    {
+      "topic": "Colour",
+      "text": "Static tanh curves, unity gain for quiet signals; the even curve is off centre with a 5 Hz DC blocker."
+    },
+    {
+      "topic": "Quality",
+      "text": "Half-band FIR oversampling with exact reported latency. Not yet benched; the plug-in is experimental."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/punch.svg",
+  "circuit_caption": "The detector reads the input or the key and steers the gain element; the colour stage follows it."
+}

@@ -42,6 +42,7 @@
 #include "sonora/native/opto.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/phaser.h"
+#include "sonora/native/punch.h"
 #include "sonora/native/reverb.h"
 #include "sonora/native/root.h"
 #include "sonora/native/saturator.h"
@@ -95,6 +96,7 @@ const std::map<std::string, Make> kProcessors = {
     {"opto", [] { return make_opto(); }},
     {"passiveeq", [] { return make_passiveeq(); }},
     {"phaser", [] { return make_phaser(); }},
+    {"punch", [] { return make_punch(); }},
     {"reverb", [] { return make_reverb(); }},
     {"root", [] { return make_root(); }},
     {"saturator", [] { return make_saturator(); }},

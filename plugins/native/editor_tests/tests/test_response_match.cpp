@@ -40,6 +40,7 @@
 #include "sonora/native/opto.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/stepped_eq.h"
+#include "sonora/native/punch.h"
 #include "sonora/native/varimu.h"
 
 using namespace sonora;
@@ -309,7 +310,7 @@ void nodes_name_real_parameters() {
                          {"stepped_eq", make_stepped_eq},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
-                         {"limiter", make_limiter}};
+                         {"limiter", make_limiter}, {"punch", make_punch}};
     for (const Entry& e : all) {
         auto p = e.factory();
         const ResponseModel* m = p->response();

@@ -1,0 +1,21 @@
+{
+  "processor": "org.sonora.punch",
+  "class": "A",
+  "note": "ADR-0409. Static curve per ratio against its gain computer with DC levels (eco, clean); all buttons is not held (it colours). Attack and release: the 63 % times of the gain change in dB from step tests at 4:1. Opto: after a 2 s burst the reduction takes at least opto_memory times longer to fall to a tenth than at 4:1 with the same release. Distortion: THD+N clean under thdn_db, even and odd between colour_min_db and colour_max_db at -18 dBFS.",
+  "punch": {
+    "static_db": 0.1,
+    "time_tolerance": 0.1,
+    "thdn_db": -110.0,
+    "colour_min_db": -60.0,
+    "colour_max_db": -30.0,
+    "opto_memory": 3.0
+  },
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["input", "output", "attack", "release", "link", "mix", "sc_hpf"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 20.0,
+    "max_us": 50.0
+  }
+}
