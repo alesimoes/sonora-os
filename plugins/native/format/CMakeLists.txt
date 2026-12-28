@@ -283,10 +283,6 @@ function(_sonora_native_bundle name suffix channels uid display)
   math(EXPR inputs "${SONORA_CHANNELS} + ${SONORA_SIDECHAIN_CHANNELS}")
   # A bundle with file state has an event output port too: --state 1.
   set(state_args --state ${SONORA_FILE_STATE})
-  # DATA: the state scenario also restores and saves what was learned.
-  if(P_DATA)
-    list(APPEND state_args --data 1)
-  endif()
   set(memoryless_args)
   if(P_MEMORYLESS)
     set(memoryless_args --memoryless 1)
@@ -363,6 +359,10 @@ function(_sonora_native_bundle name suffix channels uid display)
     foreach(sf ${P_SLOT_FILES})
       list(APPEND slot_args --slot-file ${sf})
     endforeach()
+    # DATA: the scenario also restores and saves what was learned.
+    if(P_DATA)
+      list(APPEND slot_args --data 1)
+    endif()
     add_test(NAME native_format_state_lv2_${b}
              COMMAND ${drive} --lv2 $<TARGET_FILE:sonora-${b}-lv2> --bundle ${lv2_bundle}/
                      --inputs ${inputs} --outputs ${SONORA_CHANNELS} --state 1 --uri ${SONORA_LV2_URI}
