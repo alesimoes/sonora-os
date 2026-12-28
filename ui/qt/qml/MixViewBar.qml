@@ -26,4 +26,20 @@ Row {
         tip: "Stand each bus's tracks together, the bus right after them"
         onClicked: bar.mix.groupByOutput = !bar.mix.groupByOutput
     }
+    SButton {
+        objectName: "channelView"
+        visible: bar.mix.mixer !== null && bar.mix.inserts !== null
+        text: "Channel view"; implicitHeight: 16; fontPx: Theme.textCaption; bold: false
+        active: visible && bar.mix.mixer.showChannelView
+        tip: "Draw AS Channel and AS Console EQ on their strips (strips of normal width or wider)"
+        onClicked: bar.mix.mixer.showChannelView = !bar.mix.mixer.showChannelView
+    }
+    SButton {
+        objectName: "consoleModern"
+        visible: bar.mix.inserts !== null
+        text: "Modern faces"; implicitHeight: 16; fontPx: Theme.textCaption; bold: false
+        active: visible && bar.mix.inserts.consoleModern
+        tip: "AS Channel in the modern colours instead of the classic ones"
+        onClicked: bar.mix.inserts.consoleModern = !bar.mix.inserts.consoleModern
+    }
 }

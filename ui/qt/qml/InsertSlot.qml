@@ -36,6 +36,16 @@ Rectangle {
     readonly property bool cursorHere: keyCursor !== null && keyCursor.cursorTrack === track
                                        && keyCursor.cursorSlot === slot
 
+    // AS Channel's section dots and gain-reduction bar.
+    readonly property var unit: {
+        if (!present || inserts === null) return null
+        const units = inserts.stripUnits[track]
+        if (units === undefined) return null
+        for (let i = 0; i < units.length; ++i)
+            if (units[i].slot === slot && units[i].kind === "channel") return units[i]
+        return null
+    }
+
     // What an empty slot shows under the pointer.
     readonly property string emptyHint: width >= 76 ? "+ Insert " + info.letter : "+ " + info.letter
 
@@ -119,7 +129,8 @@ Rectangle {
     Text {
         objectName: "insertName_" + s.track + "_" + s.slot
         anchors { fill: parent; leftMargin: s.present && !s.info.faulted ? Theme.space1 + 10 : Theme.space1
-                  rightMargin: Theme.space1 + (s.keyCapable ? keyButton.width + 2 : 0) }
+                  rightMargin: Theme.space1 + (s.keyCapable ? keyButton.width + 2 : 0)
+                               + (marks.item !== null ? marks.item.dotsWidth + 2 : 0) }
         verticalAlignment: Text.AlignVCenter
         horizontalAlignment: s.present ? Text.AlignLeft : Text.AlignHCenter
         elide: Text.ElideRight
@@ -139,6 +150,25 @@ Rectangle {
             italic: s.present && !s.info.active
             weight: s.present && s.info.active ? Font.DemiBold : Font.Normal
         }
+    }
+
+    Loader {
+        id: marks
+        active: s.unit !== null
+        anchors { fill: parent; leftMargin: Theme.space1 + 10
+                  rightMargin: Theme.space1 + (s.keyCapable ? keyButton.width + 2 : 0) }
+        sourceComponent: InsertSlotMarks {
+            unit: s.unit
+            dotted: s.width >= 76
+        }
+    }
+    Rectangle {
+        objectName: "slotGr_" + s.track + "_" + s.slot
+        visible: s.unit !== null && s.unit.grValid && !s.info.bypass && s.info.active
+        x: Theme.space1; y: s.height - 3
+        height: 2
+        width: visible ? (s.width - 2 * Theme.space1) * Math.max(0, Math.min(1, s.unit.gr / 20)) : 0
+        color: Theme.caution
     }
 
     MouseArea {

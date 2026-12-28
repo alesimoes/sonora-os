@@ -31,12 +31,21 @@ QtObject {
     function spec(key) { return specs[key] !== undefined ? specs[key] : ({ name: key, origin: 0, defaultPosition: 0, labels: [] }) }
     // What the control does, in words; empty for a parameter nobody wrote one for.
     function help(key) { return Words.help(key, Words.unit(has)) }
+    // What the control says where it stands: AS Channel's filters read "off"
+    // at the end of their travel (below 20 Hz, above 16 kHz; channel.h), not
+    // the frequency parked there.
+    function shownText(key) { return offAt(key, now(key).position) ? "off" : now(key).text }
+    function offAt(key, position) {
+        if (!has("filter_pos")) return false
+        return (key === "hpf_freq" && position < 0.0648) || (key === "lpf_freq" && position > 0.9342)
+    }
     function hint(key) {
         const m = spec(key)
-        const parts = [m.name + ": " + now(key).text]
+        const parts = [m.name + ": " + shownText(key)]
         const what = help(key)
         if (what !== "") parts.push(what)
-        if (m.defaultText !== undefined && m.defaultText !== "") parts.push("Default " + m.defaultText)
+        if (m.defaultText !== undefined && m.defaultText !== "")
+            parts.push("Default " + (offAt(key, m.defaultPosition) ? "off" : m.defaultText))
         parts.push("Double-click: type a value. Alt-click: default. Wheel: adjust, Shift: fine")
         return parts.join("\n")
     }

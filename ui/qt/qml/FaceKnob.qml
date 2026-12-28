@@ -184,8 +184,8 @@ Item {
         position: fk.shown
         defaultPosition: fk.invert ? 1 - fk.face.spec(fk.param).defaultPosition : fk.face.spec(fk.param).defaultPosition
         accessibleName: fk.face.spec(fk.param).name
-        accessibleValue: fk.face.now(fk.param).text
-        valueText: fk.face.now(fk.param).text
+        accessibleValue: fk.face.shownText(fk.param)
+        valueText: fk.face.shownText(fk.param)
         hintText: fk.face.hint(fk.param)
         onBegin: fk.face.begin()
         onMoved: (p) => fk.face.move(fk.param, fk.invert ? 1 - p : p)

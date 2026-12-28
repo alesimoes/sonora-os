@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <functional>
 #include <memory>
+#include <set>
 
 #include "insert_controller.h"
 #include "insert_editor_controller.h"
@@ -69,6 +70,11 @@ class InsertModel : public QObject {
     Q_PROPERTY(QVariantList panelParams READ panelParams NOTIFY panelChanged)
     // {key: {text, position, step}}: where they stand.
     Q_PROPERTY(QVariantMap panelValues READ panelValues NOTIFY panelValuesChanged)
+    // The console units on the strips (insert_model_strip_units.cpp): per
+    // strip, [{slot, kind, active, bypass, values, curve, grValid, gr}].
+    Q_PROPERTY(QVariantList stripUnits READ stripUnits NOTIFY stripUnitsChanged)
+    // The console units' faces in the modern colours; remembered.
+    Q_PROPERTY(bool consoleModern READ consoleModern WRITE setConsoleModern NOTIFY consoleModernChanged)
     Q_PROPERTY(QString panelNote READ panelNote NOTIFY panelChanged)
     // The hardware-style faceplate of the panel's plug-in ("lume", "talon",
     // "aurea"; plugin_faceplate.h), or "" for the generic panel alone.
@@ -178,6 +184,11 @@ public:
     void onLinkReplaced();
 
     QVariantList strips() const { return strips_; }
+    QVariantList stripUnits() const { return strip_units_; }
+    bool consoleModern() const;
+    void setConsoleModern(bool on);
+    // A section chip of a strip's compact view: one step of the two, as one edit.
+    Q_INVOKABLE void toggleStripSection(int strip, int slot, const QString& key);
     bool hasCatalog() const { return ctl_.has_catalog(); }
     QStringList categories() const;
     bool showAllFormats() const { return show_all_formats_; }
@@ -342,6 +353,8 @@ signals:
     void panelChanged();
     void panelValuesChanged();
     void telemetryChanged();
+    void stripUnitsChanged();
+    void consoleModernChanged();
     void compareChanged();
     void editorChanged();
     void graphLayoutChanged();
@@ -354,6 +367,7 @@ signals:
 private:
     void refresh();
     void refreshPanel();
+    void refreshStripUnits();
     // insert_model_presets.cpp: which preset the insert stands at, and the
     // library's list for the panel's plug-in.
     void refreshPresets();
@@ -397,6 +411,9 @@ private:
         [this]() { return editor_available_ && editor_available_(); }};
     SessionModel& session_;
     QVariantList strips_;
+    QVariantList strip_units_;
+    // The inserts in strip_units_: whose telemetry the strips draw.
+    std::set<model::Id> unit_inserts_;
     QVariantMap summary_;   // the other properties, as last published
     int browser_track_ = -1;
     int browser_slot_ = -1;

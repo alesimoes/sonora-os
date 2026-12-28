@@ -11,6 +11,7 @@ import Sonora
 Item {
     id: win
     required property FaceBridge face
+    required property ConsoleSkin skin
     property bool bypassed: false
     readonly property var points: face.inserts !== null && face.inserts.panelCurveData["response"] !== undefined
                                   ? face.inserts.panelCurveData["response"] : []
@@ -21,15 +22,15 @@ Item {
 
     function yOf(db) { return height / 2 - Math.max(-span, Math.min(span, db)) / span * (height / 2 - 2) }
 
-    Rectangle { anchors.fill: parent; radius: 3; color: "#10161a"; border.color: "#05080a" }
-    Rectangle { x: 1; y: win.height / 2; width: win.width - 2; height: 1; color: "#46555d" }
+    Rectangle { anchors.fill: parent; radius: 3; color: win.skin.screen; border.color: win.skin.screenEdge }
+    Rectangle { x: 1; y: win.height / 2; width: win.width - 2; height: 1; color: win.skin.zero }
     Repeater {
         model: [100, 1000, 10000]
         Rectangle {
             required property real modelData
             x: Math.log(modelData / 20) / Math.log(1000) * win.width; y: 1
             width: 1; height: win.height - 2
-            color: "#1f2a30"
+            color: win.skin.grid
         }
     }
     Canvas {
@@ -41,7 +42,7 @@ Item {
             const ctx = getContext("2d")
             ctx.reset()
             if (!win.valid) return
-            ctx.strokeStyle = "#f2c25a"
+            ctx.strokeStyle = win.skin.curve
             ctx.lineWidth = 2
             ctx.beginPath()
             const n = win.points.length
@@ -58,13 +59,17 @@ Item {
             function onPointsChanged() { line.requestPaint() }
             function onBypassedChanged() { line.requestPaint() }
         }
+        Connections {
+            target: win.skin
+            function onCurveChanged() { line.requestPaint() }
+        }
     }
     // Where each band stands: its frequency knob's travel on the same axis.
     Repeater {
-        model: [{ freq: "lf_freq", gain: "lf_gain", lo: 30, hi: 450, ink: "#9a7260" },
-                { freq: "lmf_freq", gain: "lmf_gain", lo: 200, hi: 2500, ink: "#4a83c4" },
-                { freq: "hmf_freq", gain: "hmf_gain", lo: 600, hi: 7000, ink: "#4aa567" },
-                { freq: "hf_freq", gain: "hf_gain", lo: 1500, hi: 16000, ink: "#c95750" }]
+        model: [{ freq: "lf_freq", gain: "lf_gain", lo: 30, hi: 450, ink: win.skin.bandLf },
+                { freq: "lmf_freq", gain: "lmf_gain", lo: 200, hi: 2500, ink: win.skin.bandLmf },
+                { freq: "hmf_freq", gain: "hmf_gain", lo: 600, hi: 7000, ink: win.skin.bandHmf },
+                { freq: "hf_freq", gain: "hf_gain", lo: 1500, hi: 16000, ink: win.skin.bandHf }]
         Rectangle {
             required property var modelData
             readonly property real hz: modelData.lo * Math.pow(modelData.hi / modelData.lo, win.face.now(modelData.freq).position)
@@ -75,7 +80,7 @@ Item {
             y: win.yOf(db) - 3
             width: 6; height: 6; radius: 3
             color: modelData.ink
-            border.color: "#f1efe6"
+            border.color: win.skin.ink
         }
     }
     Text {
@@ -83,7 +88,7 @@ Item {
         visible: !win.valid
         x: 8; y: 6
         text: "NO DATA"
-        color: "#8fa0a8"
+        color: win.skin.screenInk
         font { family: Theme.fontFamily; pixelSize: 9 }
     }
 }

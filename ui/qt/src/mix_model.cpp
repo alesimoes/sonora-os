@@ -55,6 +55,7 @@ void MixModel::resetViews() {
     setShowInsertsAE(true);
     setShowInsertsFJ(true);
     setShowSends(true);
+    setShowChannelView(false);
     setMeterPoint(QStringLiteral("post"));
     closed_folders_.clear();
     emit structureChanged();

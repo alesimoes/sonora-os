@@ -6,6 +6,7 @@ import QtQuick
 import Sonora
 
 FaceKnob {
+    required property ConsoleSkin skin
     property real cx: 0
     property real cy: 0
     x: cx - size / 2
@@ -14,5 +15,5 @@ FaceKnob {
     anchored: true
     markPx: 9
     markRadius: size / 2 + 7
-    ink: "#f1efe6"
+    ink: skin.ink
 }

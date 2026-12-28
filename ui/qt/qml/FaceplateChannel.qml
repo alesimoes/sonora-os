@@ -10,6 +10,7 @@ import Sonora
 FacePanel {
     id: strip
     required property FaceBridge face
+    readonly property ConsoleSkin skin: faceSkin
     property bool bypassed: false
     signal bypassClicked()
     readonly property int designWidth: 868
@@ -42,9 +43,13 @@ FacePanel {
     width: designWidth
     height: designHeight
     ears: false
-    paintTop: "#55585c"
-    paintBottom: "#424548"
-    ink: "#f1efe6"
+    ConsoleSkin {
+        id: faceSkin
+        modern: strip.face.inserts !== null && strip.face.inserts.consoleModern
+    }
+    paintTop: faceSkin.panelTop
+    paintBottom: faceSkin.panelBottom
+    ink: faceSkin.ink
     finish: "grain"
     screws: [[12, 12], [856, 12], [12, 532], [856, 532]]
 
@@ -60,31 +65,33 @@ FacePanel {
         color: strip.ink
         font { family: Theme.fontFamily; pixelSize: 9; letterSpacing: 2 }
     }
-    FaceChain { objectName: "faceChannelChain"; x: 290; y: 10; stages: strip.stages }
+    FaceChain { objectName: "faceChannelChain"; ink: faceSkin.ink; x: 290; y: 10; stages: strip.stages }
     FaceLitButton {
         face: strip.face; hostId: "unit"; text: "IN"; lamp: "#f0524f"; lit: !strip.bypassed
         hint: "In or bypass"
         x: 796; y: 8; width: 44; height: 24
         onClicked: strip.bypassClicked()
     }
-    Rectangle { x: 6; y: 36; width: 856; height: 1; color: "#47000000" }
+    Rectangle { x: 6; y: 36; width: 856; height: 1; color: faceSkin.rule }
 
-    FaceChannelFilters { face: strip.face }
-    Rectangle { x: 139; y: 40; width: 1; height: 500; color: "#47000000" }
-    FaceChannelEq { face: strip.face; bypassed: strip.bypassed; x: 140 }
-    FaceChannelDynamics { face: strip.face; bypassed: strip.bypassed; x: 500 }
-    Rectangle { x: 779; y: 40; width: 1; height: 500; color: "#47000000" }
+    FaceChannelFilters { skin: strip.skin; face: strip.face }
+    Rectangle { x: 139; y: 40; width: 1; height: 500; color: faceSkin.rule }
+    FaceChannelEq { skin: strip.skin; face: strip.face; bypassed: strip.bypassed; x: 140 }
+    FaceChannelDynamics { skin: strip.skin; face: strip.face; bypassed: strip.bypassed; x: 500 }
+    Rectangle { x: 779; y: 40; width: 1; height: 500; color: faceSkin.rule }
 
-    FaceChannelLabel { cx: 824; y: 46; text: "OUTPUT"; px: 11 }
-    FaceChannelLabel { cx: 804; y: 68; text: "IN" }
-    FaceChannelLabel { cx: 844; y: 68; text: "OUT" }
+    FaceChannelLabel { skin: strip.skin; cx: 824; y: 46; text: "OUTPUT"; px: 11 }
+    FaceChannelLabel { skin: strip.skin; cx: 804; y: 68; text: "IN" }
+    FaceChannelLabel { skin: strip.skin; cx: 844; y: 68; text: "OUT" }
     FaceLadder {
+        ink: faceSkin.ink
         objectName: "faceChannelIn"
         x: 799; y: 88; segments: 36
         valid: strip.inm !== undefined && strip.inm.valid === true && !strip.bypassed
         value: valid ? strip.inm.value : -120
     }
     FaceLadder {
+        ink: faceSkin.ink
         objectName: "faceChannelOut"
         x: 839; y: 88; segments: 36
         valid: strip.outm !== undefined && strip.outm.valid === true && !strip.bypassed
@@ -92,7 +99,7 @@ FacePanel {
     }
     Repeater {
         model: [0, 9, 18, 30, 60]
-        FaceChannelLabel {
+        FaceChannelLabel { skin: strip.skin;
             required property int modelData
             cx: 824; y: 88 + modelData / 60 * 322 - height / 2
             px: 8
@@ -100,8 +107,8 @@ FacePanel {
         }
     }
     FaceChannelKnob {
-        face: strip.face; param: "output"; cx: 824; cy: 466; size: 44; capColour: "#d9d7cf"
+        skin: strip.skin; face: strip.face; param: "output"; cx: 820; cy: 466; size: 48; capColour: faceSkin.capWhite
         marks: ["-20", "0", "+20"]
     }
-    FaceChannelLabel { cx: 824; y: 510; text: "OUTPUT dB" }
+    FaceChannelLabel { skin: strip.skin; cx: 820; y: 510; text: "OUTPUT dB" }
 }

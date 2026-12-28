@@ -132,6 +132,8 @@ class MixModel : public QObject {
     Q_PROPERTY(bool showInsertsAE READ showInsertsAE WRITE setShowInsertsAE NOTIFY viewsChanged)
     Q_PROPERTY(bool showInsertsFJ READ showInsertsFJ WRITE setShowInsertsFJ NOTIFY viewsChanged)
     Q_PROPERTY(bool showSends READ showSends WRITE setShowSends NOTIFY viewsChanged)
+    // The console units' compact view on their strips; off by default.
+    Q_PROPERTY(bool showChannelView READ showChannelView WRITE setShowChannelView NOTIFY viewsChanged)
     // VCA masters and folders (ADR-0048). vcas: one map each, {name, gainDb,
     // gainText, mute, count}. trackVcas: per track, the names of the VCAs it
     // is on, joined, "" for none. trackFolders: per track, the index in
@@ -194,6 +196,8 @@ public:
     bool showInsertsAE() const { return show_inserts_ae_; }
     bool showInsertsFJ() const { return show_inserts_fj_; }
     bool showSends() const { return show_sends_; }
+    bool showChannelView() const { return show_channel_view_; }
+    void setShowChannelView(bool on) { setView(show_channel_view_, on); }
     void setShowIO(bool on) { setView(show_io_, on); }
     void setShowInsertsAE(bool on) { setView(show_inserts_ae_, on); }
     void setShowInsertsFJ(bool on) { setView(show_inserts_fj_, on); }
@@ -410,6 +414,7 @@ private:
     bool show_inserts_ae_ = true;
     bool show_inserts_fj_ = true;
     bool show_sends_ = true;
+    bool show_channel_view_ = false;
     // Folders shown closed; the interface's, cleared when a session opens.
     std::set<model::Id> closed_folders_;
 };

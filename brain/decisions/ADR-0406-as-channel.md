@@ -65,10 +65,21 @@ and external key; order and feed; no click at any switch; drawn curve within
 0.3 dB; no heap call in `process()`. `sonora-dsp-measure --processor channel`:
 the common checks.
 
-## 7. Open
+**8. On the mixer and in two styles** (design sections 5 and 7). Built in the
+interface only, from the document and the telemetry every insert already
+publishes; no contract changes. The Mix view bar has "Channel view" (off when a
+session opens) for the compact view of AS Channel and AS Console EQ, on strips
+of normal width or wider, the first such unit of the chain; the FLT chip does
+not click, the filters having no switch. The slot of AS Channel has four
+section dots and a 2 px reduction bar. The application has one theme, so the
+faceplate's modern tokens are a choice of their own, "Modern faces" on the same
+bar, remembered by the machine; it colours AS Channel and the strips' curves,
+not yet AS Console EQ. Filters at the end of their travel read "off" in the
+faceplate's tooltips; the generic panel and automation still show the number.
+
+## Open
 
 - Nothing is built or run. No golden file exists.
 - CPU is unmeasured; class A is the target. The bundles are `EXPERIMENTAL`
   (built, not installed) until a bench holds it.
-- The mixer's compact view and slot dots (design section 7) are not built.
 - The level matching of the dynamics against the hardware type is not claimed.
