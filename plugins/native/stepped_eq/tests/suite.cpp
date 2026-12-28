@@ -78,6 +78,7 @@ const Setting kSettings[] = {
     {"high mid +6 dB at 2.5 kHz", {3, 3, 2, 3}, {0, 0, 6, 0}, true, true, 0, 0},
     {"high shelf +8 dB at 7 kHz", {3, 3, 3, 2}, {0, 0, 0, 8}, true, true, 0, 0},
     {"all four, outer peaks, held Q", {3, 3, 3, 1}, {6, -4, 5, -6}, false, false, 2, 3},
+    {"shelves at held Q 3", {3, 3, 3, 3}, {12, 0, 0, -9}, true, true, 4, 4},
 };
 
 Config config_of(const Setting& st) {
@@ -188,6 +189,70 @@ void flat_and_stereo(Suite& s) {
     s.check_le("stereo channel against the mono render of the same signal: max |difference|", diff, 0.0, "FS");
 }
 
+// ---- what each control says -------------------------------------------------------
+
+// At 44.1 kHz, where the top steps are closest to Nyquist. A bell reads its
+// gain at its frequency, a shelf half of it.
+void frequencies(Suite& s) {
+    using namespace stepped_eq;
+    const char* const ids[kBands][3] = {{"low_freq", "low_gain", "low_shape"},
+                                        {"lowmid_freq", "lowmid_gain", nullptr},
+                                        {"highmid_freq", "highmid_gain", nullptr},
+                                        {"high_freq", "high_gain", "high_shape"}};
+    for (int b = 0; b < kBands; ++b) {
+        double worst = 0.0;
+        for (int step = 0; step < kSteps; ++step) {
+            for (float g : {12.0f, -7.0f}) {
+                Config c = {{ids[b][0], static_cast<float>(step)}, {ids[b][1], g}};
+                if (ids[b][2] != nullptr) {
+                    const double shelf = gain_at(s, 44100.0, kFreqs[b][step], c);
+                    worst = std::fmax(worst, std::fabs(shelf - 0.5 * g));
+                    c.push_back({ids[b][2], 1.0f});
+                }
+                worst = std::fmax(worst, std::fabs(gain_at(s, 44100.0, kFreqs[b][step], c) - g));
+            }
+        }
+        s.check_le(std::string(ids[b][0]) + ": worst gain error at the number on the switch", worst,
+                   s.bar("control_db"), "dB");
+    }
+}
+
+// A bell of quality Q is at half its gain (in dB) at the two frequencies
+// f0 (sqrt(1 + 1 / 4Q^2) -+ 1 / 2Q) (the cookbook's definition).
+double edge_error(const Suite& s, double f0, double q, double gain, const Config& c) {
+    double worst = 0.0;
+    for (double side : {-1.0, 1.0}) {
+        const double f = f0 * (std::sqrt(1.0 + 0.25 / (q * q)) + side * 0.5 / q);
+        worst = std::fmax(worst, std::fabs(gain_at(s, kFs, f, c) - 0.5 * gain));
+    }
+    return worst;
+}
+
+void widths(Suite& s) {
+    using namespace stepped_eq;
+    double held = 0.0;
+    for (int pos = 1; pos < kQPositions; ++pos) {
+        const auto q = static_cast<float>(pos);
+        held = std::fmax(held, edge_error(s, 100.0, kManualQ[pos], 12.0,
+                                          {{"low_shape", 1.0f}, {"low_gain", 12.0f}, {"low_q", q}}));
+        held = std::fmax(held, edge_error(s, 2500.0, kManualQ[pos], -9.0,
+                                          {{"high_shape", 1.0f}, {"high_freq", 0.0f}, {"high_gain", -9.0f},
+                                           {"high_q", q}}));
+    }
+    s.check_le("Q switch, peaks: worst error at the bandwidth edges of the number", held, s.bar("control_db"), "dB");
+    double law = 0.0;
+    for (float g : {4.0f, -8.0f, 12.0f})
+        law = std::fmax(law, edge_error(s, 1500.0, law_q(g), g, {{"highmid_freq", 1.0f}, {"highmid_gain", g}}));
+    s.check_le("auto Q: worst error at the law's bandwidth edges", law, s.bar("control_db"), "dB");
+    // A shelf takes the number too (spec written here, not through band_spec).
+    double shelf = 0.0;
+    for (double f : {50.0, 70.0, 100.0, 140.0}) {
+        const double want = db(std::abs(dsp::analog_response({dsp::Shape::LowShelf, 100.0, 3.0, 12.0}, f)));
+        shelf = std::fmax(shelf, std::fabs(gain_at(s, kFs, f, {{"low_gain", 12.0f}, {"low_q", 4.0f}}) - want));
+    }
+    s.check_le("Q switch at 3, shelf: worst distance from a shelf of Q 3", shelf, s.bar("response.magnitude_db"), "dB");
+}
+
 // ---- switches ---------------------------------------------------------------------
 
 void switches(Suite& s) {
@@ -217,6 +282,8 @@ measure::Config stepped_eq_golden_config() {
 int stepped_eq(const measure::Args& args) {
     Suite s("stepped_eq", [] { return make_stepped_eq(); }, args);
     response(s);
+    frequencies(s);
+    widths(s);
     law(s);
     flat_and_stereo(s);
     switches(s);

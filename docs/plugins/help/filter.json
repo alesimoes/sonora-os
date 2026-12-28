@@ -25,7 +25,7 @@
       "label": "Cutoff",
       "range": "50 Hz to 12.8 kHz",
       "default": "1000 Hz",
-      "what": "The corner of the low-pass, over eight octaves.",
+      "what": "The corner of each stage, over eight octaves: with no resonance the output is 3 dB per pole down here (12 dB with 4 poles, 6 dB with 2).",
       "tips": ""
     },
     {
@@ -49,7 +49,7 @@
       "label": "Envelope",
       "range": "-5 to +5 octaves",
       "default": "0 oct",
-      "what": "How far the envelope moves the cutoff; below zero it moves it down.",
+      "what": "How far the envelope moves the cutoff at its fullest, reached when the input, after Sensitivity, is at full scale; below zero it moves it down.",
       "tips": ""
     },
     {

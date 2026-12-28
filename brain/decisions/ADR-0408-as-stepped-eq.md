@@ -45,7 +45,8 @@ straight line are our choice, not a measurement of any unit.
 ## 3. Outer bands
 
 Shelf or peak per band; the change is declicked. AUTO gives the law to a peak
-and Q 0.707 to a shelf. A held Q applies to both, bounded at 2 on a shelf.
+and Q 0.707 to a shelf. A held Q applies to both, on a shelf also as the number says (no bound; 2026-12-27, the owner asks that
+each control do what it reads).
 
 ## 4. Design
 

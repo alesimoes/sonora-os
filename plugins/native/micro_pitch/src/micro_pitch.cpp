@@ -127,7 +127,7 @@ protected:
                     wet[v] = line_.read_lagrange3(std::max(2.0, delay[v] + depth * w));
                 } else {
                     // x averages half the window, so the knob is the average delay.
-                    wet[v] = voice_[v].process(line_, std::max(2.0, delay[v] - half_window), ratio_[v]);
+                    wet[v] = voice_[v].process(line_, std::max(0.0, delay[v] - half_window), ratio_[v]);
                 }
                 for (int k = 0; k < 2; ++k) {
                     phase_[v][k] += kDriftHz[v][k] / sample_rate();
