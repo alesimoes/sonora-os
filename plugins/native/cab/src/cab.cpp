@@ -11,6 +11,7 @@
 #include <vector>
 
 #include "cab_cuts.h"
+#include "cab_model.h"
 #include "cab_voices.h"
 #include "sonora/dsp/convolver.h"
 #include "sonora/dsp/ir_prepare.h"
@@ -26,9 +27,12 @@ using namespace cab;
 const char* const kOffOn[] = {"off", "on"};
 
 // Choice 0 is the loaded file, or the built-in response while there is none.
-const char* const kCabinets[] = {"own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern", "8x10 bass"};
-const char* const kMics[] = {"dynamic", "ribbon", "large dynamic"};
-const char* const kPositions[] = {"cap", "cap edge", "cone"};
+const char* const kCabinets[] = {"own", "1x12 open", "2x12 open", "4x10 open", "4x12 vintage", "4x12 modern", "8x10 bass",
+                                 "4x12 slant", "4x12 straight", "4x12 oversize", "2x12 combo", "2x12 closed"};
+// "matched": the speaker the chosen cabinet usually has.
+const char* const kSpeakers[] = {"matched", "broad 75", "warm 25", "forward 60", "tight 20", "bell 15", "solid 100"};
+const char* const kMics[] = {"dynamic", "ribbon", "large dynamic", "condenser"};
+const char* const kPositions[] = {"cap", "cap edge", "cone", "mid cone", "surround"};
 
 const ParamInfo kParams[kParamCount] = {
     kBypassParam,
@@ -39,16 +43,25 @@ const ParamInfo kParams[kParamCount] = {
     // State version 3 (ADR-0392). Own is the default as well as the absent
     // value: a session keeps insert values as port keys, and a port it does
     // not name stands at its default.
-    {"cabinet", "Cabinet", Unit::Choice, Taper::Stepped, 0.0f, 6.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabinets, 7, 0.0f},
-    {"mic", "Microphone", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 0.0f, 0.0f, false, true, false, "%.0f", kMics, 3},
-    {"position", "Position", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kPositions, 3},
+    {"cabinet", "Cabinet", Unit::Choice, Taper::Stepped, 0.0f, 11.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabinets, 12, 0.0f},
+    {"mic", "Microphone", Unit::Choice, Taper::Stepped, 0.0f, 3.0f, 0.0f, 0.0f, false, true, false, "%.0f", kMics, 4},
+    {"position", "Position", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 1.0f, 0.0f, false, true, false, "%.0f", kPositions, 5},
     {"low_cut", "Low cut", Unit::Hertz, Taper::Log, 20.0f, 500.0f, 20.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0, 20.0f},
     {"high_cut", "High cut", Unit::Hertz, Taper::Log, 2000.0f, 20000.0f, 20000.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0, 20000.0f},
+    // State version 4 (ADR-0417). No absent values: no cabinet an older state
+    // can hold reads them.
+    {"speaker", "Speaker", Unit::Choice, Taper::Stepped, 0.0f, 6.0f, 0.0f, 0.0f, false, true, false, "%.0f", kSpeakers, 7},
+    {"distance", "Distance", Unit::None, Taper::Linear, 0.0f, 30.0f, 2.5f, 0.0f, false, true, false, "%.1f cm", nullptr, 0},
 };
+static_assert(sizeof kCabinets / sizeof kCabinets[0] == cabinets::kCabinetCount + 1 &&
+                  sizeof kSpeakers / sizeof kSpeakers[0] == cabinets::kSpeakerCount + 1 &&
+                  sizeof kMics / sizeof kMics[0] == cabinets::kMicCount &&
+                  sizeof kPositions / sizeof kPositions[0] == cabinets::kSpotCount,
+              "the choices and the catalogue part ways");
 
 // make_cab() stays at the table, and the state version, its owners know.
 const Descriptor kBareDesc = {"org.sonora.cab", "AS Cab", "Amp", 2, kParams, kBaseParamCount, 1, 2, false};
-const Descriptor kDesc = {"org.sonora.cab", "AS Cab", "Amp", 3, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.cab", "AS Cab", "Amp", 4, kParams, kParamCount, 1, 2, false};
 
 // The cuts follow their knobs in steps of this many samples.
 constexpr std::uint32_t kCutChunk = 32;
@@ -244,8 +257,16 @@ protected:
         fpos_ = 0;
         bool cut = false;
         if (computed_) {
-            const std::vector<float> h = cab::cabinet_response(cabinet, static_cast<std::uint32_t>(value(kMic)),
-                                                               static_cast<std::uint32_t>(value(kPosition)));
+            const auto mic = static_cast<std::uint32_t>(value(kMic));
+            const auto position = static_cast<std::uint32_t>(value(kPosition));
+            std::vector<float> h;
+            if (cabinet >= cabinets::kFirstShape) {
+                h = cab::miked_response(
+                    {cabinet, static_cast<std::uint32_t>(value(kSpeaker)), mic, position, value(kDistance)});
+                if (h.empty()) h = builtin_ir_;  // no such model: a cabinet still, never a bare amplifier
+            } else {
+                h = cab::cabinet_response(cabinet, mic, position);
+            }
             // As the built-in response below at a rate the resampler cannot reach.
             (void)build(*cur_, h.data(), h.size(), kBuiltinRate, builtin_gain(), cut);
         } else if (!source_.empty()) {

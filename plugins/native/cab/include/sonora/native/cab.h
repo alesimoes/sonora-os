@@ -61,6 +61,13 @@
 // for Own. "low_cut" and "high_cut" filter the cabinet's sound, whichever it
 // is, and at their end stops are out of circuit, bit for bit. make_cab() has
 // the first five parameters only.
+//
+// State version 4 (ADR-0417) appends five cabinets to "cabinet" that are a
+// shape: the speaker in them is a choice of its own ("speaker", Matched for the
+// usual one), the microphone may be a condenser, stand at five places and at a
+// "distance", and all of it is computed from their published figures
+// (src/cab_model.h). The older six cabinets do not have a speaker or a
+// distance and ignore both.
 #pragma once
 
 #include <cstddef>
@@ -86,6 +93,9 @@ enum : std::uint32_t {
     kPosition,
     kLowCut,
     kHighCut,
+    // State version 4 (ADR-0417).
+    kSpeaker,
+    kDistance,
     kParamCount,
 };
 constexpr double kMaxSeconds = 1.0;
