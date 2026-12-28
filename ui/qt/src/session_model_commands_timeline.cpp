@@ -131,22 +131,6 @@ bool SessionModel::zoomPreset(const std::string& argument, std::string& why) {
     return true;
 }
 
-QVariantMap SessionModel::markerAt(qreal x) const {
-    const Id id = ctl_.marker_at(x);
-    if (id == kNoId) return {};
-    for (const Marker& m : ctl_.markers().markers) {
-        if (m.id != id) continue;
-        return {{QStringLiteral("id"), QString::number(id)},
-                {QStringLiteral("x"), ctl_.view().x_of(m.position)}};
-    }
-    return {};
-}
-
-void SessionModel::dropMarker(const QString& id, qreal x) {
-    std::string why;
-    run(ctl_.drag_marker(static_cast<Id>(id.toULongLong()), x, why), why);
-}
-
 // The pointer over the lanes, by what a press there would do (hit()).
 int SessionModel::cursorAt(qreal x, qreal y) const {
     const Tool tool = ctl_.tool();

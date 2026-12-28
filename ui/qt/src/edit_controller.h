@@ -696,11 +696,33 @@ public:
     bool remove_marker(model::Id marker, std::string& why);
     // The marker dropped at pixel `x` of its ruler, snapped as a clip is.
     bool drag_marker(model::Id marker, double x, std::string& why);
-    // A marker: the insertion point moves to it; a selection marker: its
-    // range is selected, on the selected tracks (the first track when none
-    // is). The view scrolls to it when it is off screen. Nothing is snapped
-    // to the grid: the marker is where it was put. The playhead follows,
-    // to the marker's start, through the locator.
+    // What a press on the marker ruler takes hold of: the whole marker, or
+    // one edge of its range.
+    enum class MarkerGrip { Move, Start, End };
+    struct MarkerHit {
+        model::Id marker = 0;
+        MarkerGrip grip = MarkerGrip::Move;
+    };
+    MarkerHit marker_hit(double x, double y, double height) const;
+    // The frames recalling `marker` selects: its range, or for a point marker
+    // the section up to the next marker or the session's end. `end` equals
+    // `start` when nothing follows.
+    void marker_section(const model::Marker& marker, model::Frames& start,
+                        model::Frames& end) const;
+    // `end` equal to `start` makes a point marker. One undo step.
+    bool set_marker_range(model::Id marker, model::Frames start, model::Frames end,
+                          std::string& why);
+    bool drag_marker_edge(model::Id marker, MarkerGrip grip, double x, std::string& why);
+    // Start and/or end taken from the Edit selection.
+    bool marker_to_selection(model::Id marker, bool start, bool end, std::string& why);
+    // The marker last recalled, while its selection is still the one in
+    // place: what Delete removes. kNoId once the operator selects elsewhere.
+    model::Id selected_marker() const;
+    void release_marker() { picked_marker_ = {}; }
+    // The marker's section (marker_section) is selected, on the selected
+    // tracks (the first track when none is), and the marker is picked. Never
+    // snapped to the grid: the marker is where it was put. The playhead
+    // follows, to the marker's start, through the locator.
     bool recall_marker(model::Id marker, std::string& why);
     // Recall by the number the Memory Locations window shows ("#", 1-based),
     // as the keypad sequence does; "No memory location N" when there is none.
@@ -1397,6 +1419,13 @@ private:
     GridValue grid_ = GridValue::Beat;
     NudgeController nudge_;
     Selection sel_;
+    struct PickedMarker {
+        model::Id id = 0;
+        int track = -1;
+        model::Frames start = 0, end = 0;
+    };
+    PickedMarker picked_marker_;
+    void select_marker_section(const model::Marker& marker);
     // The picks a modifier press outside a clip's body would lose on a click.
     std::optional<Selection> keep_picks_;
     SelectionLink* link_ = nullptr;

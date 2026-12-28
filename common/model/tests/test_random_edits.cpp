@@ -183,6 +183,7 @@ Operation next_op(const Snapshot& s, Gen& g) {
                 return AddMarker{Marker{next, g.frames(0, 2'000'000), "m", g.frames(0, 1000)}};
             }
             const Id m = ms[g.below(ms.size())].id;
+            if (g.chance(30)) return SetMarkerRange{m, g.frames(-10, 2'000'000), g.frames(-10, 500'000)};
             if (g.chance(50)) return MoveMarker{m, g.frames(-10, 2'000'000)};
             return RemoveMarker{m};
         }

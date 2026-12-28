@@ -123,7 +123,8 @@ void build_ruler_scene(TimeFormat fmt, const model::SessionSettings& s, const Vi
 // Markers ruler shows Pro Tools' memory locations. EditController::marker_at
 // is the hit test for the same geometry.
 void build_marker_ruler_scene(const model::MarkerList& markers, const ViewState& view,
-                              double height, Scene& out);
+                              double height, Scene& out, model::Id picked = 0,
+                              model::Frames picked_end = 0);
 
 // Pro Tools' Tempo and Meter rulers (Logic's Tempo and Signature tracks),
 // read from the session's tempo map: a mark at each change of that value

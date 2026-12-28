@@ -23,6 +23,16 @@ Rectangle {
     color: Theme.panel
     border.color: Theme.borderStrong
     visible: session.memoryLocationsOpen
+    // Held until the next try: why a typed Start or End was not taken.
+    property string timeRefusal
+    // Re-read when the selection moves or the list changes.
+    property int selectedRow: -1
+    function reread() { selectedRow = session.selectedMarkerRow() }
+    Connections {
+        target: win.session
+        function onSelectionChanged() { win.reread() }
+        function onMarkersChanged() { win.reread() }
+    }
 
     // Taken by the window: a click on it never reaches the timeline beneath.
     MouseArea { anchors.fill: parent }
@@ -65,6 +75,16 @@ Rectangle {
                 text: "×"; implicitWidth: 22; implicitHeight: 20; fontPx: Theme.textBody
                 onClicked: win.shell.invoke("window.memory_locations", -1)
             }
+        }
+
+        Text {
+            objectName: "memoryLocationsRefusal"
+            visible: text.length > 0
+            width: parent.width
+            wrapMode: Text.Wrap
+            text: win.timeRefusal
+            color: Theme.record
+            font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
         }
 
         // Column captions over the list.
@@ -115,7 +135,8 @@ Rectangle {
                     required property int index
                     width: ListView.view.width
                     height: win.rowHeight
-                    color: area.containsMouse ? Theme.hover : "transparent"
+                    readonly property bool picked: win.selectedRow === index
+                    color: picked ? Theme.selectionFill : area.containsMouse ? Theme.hover : "transparent"
                     MouseArea {
                         id: area
                         anchors.fill: parent
@@ -145,25 +166,29 @@ Rectangle {
                         color: Theme.text
                         font { family: Theme.fontFamily; pixelSize: Theme.textBody; weight: Font.DemiBold }
                     }
-                    Text {
+                    MarkerTimeField {
+                        objectName: "memoryLocationStart"
                         x: 154; width: 84
                         anchors.verticalCenter: parent.verticalCenter
+                        shell: win.shell
                         text: row.modelData.start
+                        onEntered: (t) => win.timeRefusal = win.session.setMarkerTime(row.index, false, t)
+                    }
+                    MarkerTimeField {
+                        objectName: "memoryLocationEnd"
+                        x: 241; width: 84
+                        anchors.verticalCenter: parent.verticalCenter
+                        shell: win.shell
+                        text: row.modelData.end
+                        onEntered: (t) => win.timeRefusal = win.session.setMarkerTime(row.index, true, t)
+                    }
+                    Text {
+                        x: 328; width: 84
+                        anchors.verticalCenter: parent.verticalCenter
+                        text: row.modelData.length
                         elide: Text.ElideRight
                         color: Theme.textSecondary
                         font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                    }
-                    Repeater {
-                        model: [[241, row.modelData.end], [328, row.modelData.length]]
-                        Text {
-                            required property var modelData
-                            x: modelData[0]; width: 84
-                            anchors.verticalCenter: parent.verticalCenter
-                            text: modelData[1]
-                            elide: Text.ElideRight
-                            color: Theme.textSecondary
-                            font { family: Theme.fontFamily; pixelSize: Theme.textSmall; features: { "tnum": 1 } }
-                        }
                     }
                     // What this location recalls besides its position (ADR-0137).
                     // Zoom and Track layout are dimmed until a view is stored:
@@ -309,7 +334,7 @@ Rectangle {
         Text {
             width: parent.width
             wrapMode: Text.Wrap
-            text: "A click recalls a location: the insertion point, or the selection, moves to it. Alt-click a marker on the ruler to clear it. Store view keeps the zoom and the track layout of the Edit window with a location; Zoom and Track layout choose what a recall restores."
+            text: "A click selects a location: its range, or up to the next marker; Space plays it and Delete removes the marker. Click Start or End to type a new time (an empty End makes a point). On the ruler, drag a marker or the lower edge of its range, or right-click it. Store view keeps the zoom and the track layout of the Edit window with a location; Zoom and Track layout choose what a recall restores."
             color: Theme.textTertiary
             font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
         }

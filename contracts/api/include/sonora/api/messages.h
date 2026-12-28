@@ -500,7 +500,9 @@ namespace sonora::api {
 //   build of 130 to 132 was released: EventKind::AudioOutput (ADR-0248), the
 //   bounce report's measures (ADR-0306 item 7) and pitch.tune's notes in time
 //   (ADR-0398).
-constexpr uint32_t kProtocolVersion = 133;
+// 134 (ADR-0418): operation SetMarkerRange, a marker's start and length in
+//   one step, which an older op codec refuses as an unknown kind.
+constexpr uint32_t kProtocolVersion = 134;
 
 // ADR-0279: an interface offers Combine to Stereo and Split to Mono only to
 // an engine announcing this.

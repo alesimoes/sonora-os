@@ -176,6 +176,7 @@ std::vector<Operation> one_of_each() {
             MoveMarker{20, 96000},
             RemoveMarker{20},
             RelinkSource{1, "Audio Files/Kick_01.wav"},
+            SetMarkerRange{20, 96000, 48000},
             SetTrackName{2, "Kick In"},
             ReorderTracks{{2, 5, 9}},
             SetBusColour{10, 5},

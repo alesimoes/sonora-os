@@ -214,6 +214,9 @@ bool EditController::trim_end_to_insertion(std::string& why) {
 }
 
 bool EditController::clear(std::string& why) {
+    // A marker the operator picked is what Delete means, not the audio under
+    // the range it selected.
+    if (selected_marker() != kNoId) return remove_marker(selected_marker(), why);
     if (autolane_selected()) return automation_clear(why);
     if (picks_apart()) return delete_picks("Clear", "cleared", why);
     bool fade = false;

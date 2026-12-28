@@ -6,6 +6,7 @@
 #include <cmath>
 #include <set>
 
+#include "bounce_range_markers.h"
 #include "edit_controller.h"
 #include "edit_controller_detail.h"
 #include "marker_view_store.h"
@@ -65,7 +66,14 @@ bool EditController::remove_marker(Id marker, std::string& why) {
         why = "that marker is no longer in the session";
         return false;
     }
-    return submit(RemoveMarker{marker}, why);
+    const bool picked = selected_marker() == marker;
+    if (!submit(RemoveMarker{marker}, why)) return false;
+    if (picked) {
+        // The range stays no longer: a second Delete would clear its audio.
+        release_marker();
+        sel_.start = sel_.end = sel_.insertion;
+    }
+    return true;
 }
 
 bool EditController::drag_marker(Id marker, double x, std::string& why) {
@@ -75,7 +83,97 @@ bool EditController::drag_marker(Id marker, double x, std::string& why) {
         return false;
     }
     const Frames to = std::max<Frames>(0, snapped(view_.frame_at(x)));
-    return to == m->position || submit(MoveMarker{marker, to}, why);
+    if (to == m->position) return true;
+    const bool picked = selected_marker() == marker;
+    if (!submit(MoveMarker{marker, to}, why)) return false;
+    if (picked) select_marker_section(*find_marker(markers(), marker));
+    return true;
+}
+
+void EditController::marker_section(const Marker& m, Frames& start, Frames& end) const {
+    std::string unused;
+    if (!bounce_marker_bounds(markers().markers, m.id, session_end(), start, end, unused)) {
+        start = end = m.position;
+    }
+}
+
+bool EditController::set_marker_range(Id marker, Frames start, Frames end, std::string& why) {
+    const Marker* m = find_marker(markers(), marker);
+    if (m == nullptr) {
+        why = "that marker is no longer in the session";
+        return false;
+    }
+    if (start < 0 || end < start) {
+        why = "a marker's end must come after its start";
+        return false;
+    }
+    if (start == m->position && end - start == m->length) return true;
+    const bool picked = selected_marker() == marker;
+    if (!submit(SetMarkerRange{marker, start, end - start}, why)) return false;
+    if (picked) select_marker_section(*find_marker(markers(), marker));
+    return true;
+}
+
+bool EditController::drag_marker_edge(Id marker, MarkerGrip grip, double x, std::string& why) {
+    if (grip == MarkerGrip::Move) return drag_marker(marker, x, why);
+    const Marker* m = find_marker(markers(), marker);
+    if (m == nullptr) {
+        why = "that marker is no longer in the session";
+        return false;
+    }
+    const Frames to = std::max<Frames>(0, snapped(view_.frame_at(x)));
+    Frames start = 0, end = 0;
+    marker_section(*m, start, end);
+    if (grip == MarkerGrip::Start) start = to;
+    else end = to;
+    if (end <= start) {
+        why = "a marker's end must come after its start";
+        return false;
+    }
+    return set_marker_range(marker, start, end, why);
+}
+
+bool EditController::marker_to_selection(Id marker, bool start, bool end, std::string& why) {
+    const Marker* m = find_marker(markers(), marker);
+    if (m == nullptr) {
+        why = "that marker is no longer in the session";
+        return false;
+    }
+    if (end && !sel_.has_range()) {
+        why = "select a range in a track first";
+        return false;
+    }
+    const Frames from = start ? (sel_.has_range() ? sel_.start : sel_.insertion) : m->position;
+    Frames to = sel_.end;
+    // A new start alone keeps the end where it is; a point stays a point.
+    if (!end) to = m->length > 0 ? m->position + m->length : from;
+    if (end && to <= from) {
+        why = "the selection ends before the marker starts";
+        return false;
+    }
+    return set_marker_range(marker, from, to, why);
+}
+
+Id EditController::selected_marker() const {
+    const PickedMarker& p = picked_marker_;
+    const bool same = p.id != kNoId && sel_.region == kNoId && sel_.objects.empty() &&
+                      sel_.track == p.track && sel_.start == p.start && sel_.end == p.end;
+    return same && find_marker(markers(), p.id) != nullptr ? p.id : kNoId;
+}
+
+void EditController::select_marker_section(const Marker& m) {
+    Frames start = 0, end = 0;
+    marker_section(m, start, end);
+    if (sel_.track >= 0 && sel_.track < static_cast<int>(snapshot().edit->tracks.size())) {
+        select_range(sel_.track, start, end, sel_.tracks);
+    } else if (!snapshot().edit->tracks.empty()) {
+        select_range(0, start, end);
+    } else {
+        sel_.region = kNoId;
+        sel_.insertion = sel_.start = start;
+        sel_.end = end;
+    }
+    picked_marker_ = {m.id, sel_.track, sel_.start, sel_.end};
 }
 
 bool EditController::recall_marker(Id marker, std::string& why) {
@@ -84,13 +182,7 @@ bool EditController::recall_marker(Id marker, std::string& why) {
         why = "that marker is no longer in the session";
         return false;
     }
-    if (sel_.track < 0 && !snapshot().edit->tracks.empty()) {
-        sel_.track = 0;
-        sel_.tracks = 1;
-    }
-    sel_.region = kNoId;
-    sel_.insertion = sel_.start = m->position;
-    sel_.end = m->position + m->length;
+    select_marker_section(*m);
     reveal(m->position);
     if (locate_) locate_(m->position);
     apply_marker_view(marker);
@@ -194,6 +286,25 @@ void EditController::reveal(Frames frame) {
         // The transport still reports the old playhead for a tick or two.
         if (nav_.rolling) nav_.follow_hold = ViewNav::kFollowHoldTicks;
     }
+}
+
+EditController::MarkerHit EditController::marker_hit(double x, double y, double height) const {
+    const double slop = theme::kMarkerHitSlop + 2;
+    const bool lower = height > 0 && y >= height * 0.5;
+    const Id picked = selected_marker();
+    for (const Marker& m : markers().markers) {
+        // A point marker has an end to drag only while its section shows.
+        if (m.length <= 0 && m.id != picked) continue;
+        Frames start = 0, end = 0;
+        marker_section(m, start, end);
+        if (end <= start) continue;
+        // The flags fill the upper half; the edges are taken below them.
+        if (lower && std::abs(x - view_.x_of(end)) <= slop) return {m.id, MarkerGrip::End};
+        if (lower && m.length > 0 && std::abs(x - view_.x_of(start)) <= slop) {
+            return {m.id, MarkerGrip::Start};
+        }
+    }
+    return {marker_at(x), MarkerGrip::Move};
 }
 
 Id EditController::marker_at(double x) const {

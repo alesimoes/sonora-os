@@ -288,7 +288,7 @@ std::string step_text(const std::string& label) {
         {"SetCrossfade", "Crossfade"},    {"RemoveCrossfade", "Clear Crossfade"},
         {"AddPlaylist", "New Playlist"},  {"SetActivePlaylist", "Choose Playlist"},
         {"AddMarker", "New Marker"},      {"MoveMarker", "Move Marker"},
-        {"RemoveMarker", "Clear Marker"}, {"SetTrackName", "Rename Track"},
+        {"RemoveMarker", "Clear Marker"}, {"SetMarkerRange", "Edit Marker"}, {"SetTrackName", "Rename Track"},
         {"ReorderTracks", "Reorder Tracks"}, {"AddInsert", "Insert Plug-in"},
         {"RemoveInsert", "Remove Plug-in"},  {"MoveInsert", "Move Plug-in"},
         {"SetInsertActive", "Plug-in Active State"}, {"ReplaceInsert", "Replace Plug-in"},

@@ -76,7 +76,7 @@ inline constexpr const char* kAgentForbiddenOps[] = {
     "PlaceRegion", "RecordTake", "RecordLoopTake", "MoveRegion", "TrimRegion",
     "SplitRegion", "RemoveRegion", "ShiftRegions", "SetRegionSources",
     "AddPlaylist", "RemovePlaylist", "SetActivePlaylist",
-    "AddMarker", "MoveMarker", "RemoveMarker", "EditAutomation",
+    "AddMarker", "MoveMarker", "SetMarkerRange", "RemoveMarker", "EditAutomation",
     "AddMidiSource", "PlaceMidiRegion", "EditMidi", "SetMidiRouting",
     "Compound",
 };

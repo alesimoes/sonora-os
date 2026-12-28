@@ -157,7 +157,13 @@ void SessionModel::buildRuler(TimeFormat fmt, double height, Scene& out) const {
 }
 
 void SessionModel::buildMarkerRuler(double height, Scene& out) const {
-    build_marker_ruler_scene(ctl_.markers(), ctl_.view(), height, out);
+    const model::Id picked = ctl_.selected_marker();
+    model::Frames end = 0;
+    for (const model::Marker& m : ctl_.markers().markers) {
+        model::Frames start = 0;
+        if (m.id == picked) ctl_.marker_section(m, start, end);
+    }
+    build_marker_ruler_scene(ctl_.markers(), ctl_.view(), height, out, picked, end);
 }
 
 void SessionModel::buildConductorRuler(ConductorRuler kind, double height, Scene& out) const {
