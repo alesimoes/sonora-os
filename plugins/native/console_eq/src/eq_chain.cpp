@@ -93,8 +93,14 @@ bool EqChain::retune(const Settings& in, std::uint32_t m, bool jump) noexcept {
         closing_[i] = !now;
         closing = closing || !now;
         const auto c = dsp::to_svf(dsp::design_matched(section_spec(s, k, rate_), rate_));
-        if (step == 0 || !was) ramp_[i].set(c);
-        else ramp_[i].ramp_to(c, step);
+        // A band that starts running ramps from a pass-through, so its first
+        // control block is not a step. The high pass crossfades instead.
+        if (step == 0 || (!was && k < kLow)) {
+            ramp_[i].set(c);
+        } else {
+            if (!was) ramp_[i].set({c.g, c.k, 1.0, 0.0, 0.0});
+            ramp_[i].ramp_to(c, step);
+        }
     }
     return closing;
 }

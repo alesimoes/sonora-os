@@ -157,7 +157,7 @@ Item {
             face: eq.face
             param: "hpf_freq"
             look: "cap"; capColour: "#3f6f9f"
-            x: 52 - width / 2; y: 500 - height / 2
+            x: 58 - width / 2; y: 500 - height / 2
             size: 34
             anchored: true
             marks: ["OFF", "50", "80", "160", "300"]
@@ -165,16 +165,16 @@ Item {
             markPx: 9
             ink: "#f1efe6"
         }
-        Centred { cx: 52; y: 527; text: "HIGH PASS Hz" }
+        Centred { cx: 58; y: 527; text: "HIGH PASS Hz" }
         Q {
             face: eq.face
             param: "hpf_q"
             capColour: "#3f6f9f"
             size: 28
             markRadius: 22
-            x: 128 - width / 2; y: 500 - height / 2
+            x: 134 - width / 2; y: 500 - height / 2
         }
-        Centred { cx: 128; y: 527; text: "HP Q" }
+        Centred { cx: 134; y: 527; text: "HP Q" }
         FaceLitButton {
             face: eq.face; param: "eq_in"
             x: 180; y: 486; width: 40; height: 26
