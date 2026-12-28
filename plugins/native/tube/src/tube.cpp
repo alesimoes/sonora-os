@@ -116,7 +116,7 @@ protected:
         scaled_.assign(max_frames(), 0.0f);
         for (auto& w : wet_) w.assign(max_frames(), 0.0f);
         level_.assign(max_frames(), 1.0);
-        match_.prepare(sample_rate(), -kMatchDb, kMatchDb);
+        match_.prepare(sample_rate(), -kMatchDb, kMatchDb, dsp::LevelMatch::Peaks::Duck);
         drive_.assign(max_frames(), 0.0);
         post_.assign(max_frames(), 0.0);
         mix_.assign(max_frames(), 0.0);

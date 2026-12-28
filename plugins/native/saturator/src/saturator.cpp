@@ -104,7 +104,7 @@ protected:
         set_latency(latency_);
         for (auto& l : dry_) l.prepare(latency_);
         for (auto& l : highs_) l.prepare(latency_);
-        match_.prepare(sample_rate(), kMatchMinDb, kMatchMaxDb);
+        match_.prepare(sample_rate(), kMatchMinDb, kMatchMaxDb, dsp::LevelMatch::Peaks::Duck);
         project_ = dsp::time_constant_coeff(kProjectSeconds, sample_rate());
         for (auto& d : dc_) d.r = std::exp(-dsp::kTwoPi * kDcHz / (sample_rate() * factor_));
         tone_pole_ = std::exp(-dsp::kTwoPi * kToneHz / sample_rate());
