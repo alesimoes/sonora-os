@@ -7,6 +7,7 @@
 // parameter's own values (plugin_face_marks.h), never a bare 0 to 10.
 #include <QGuiApplication>
 #include <QQuickItem>
+#include <algorithm>
 #include <cstdio>
 #include <string>
 #include <vector>
@@ -95,6 +96,23 @@ int only_what_acts() {
     return 0;
 }
 
+// The rack's entry holds only the drawn controls. A choice they are gated on and
+// the panel does not draw (AS Multiband's band count) must be added, or the
+// gated controls are never drawn.
+api::PluginInfo with_gates(const FaceRack& rack) {
+    api::PluginInfo info = facecat::rack_entry(rack);
+    for (const FaceControl& c : rack.controls) {
+        const std::string gate = c.enabled_key;
+        const bool has = std::any_of(info.params.begin(), info.params.end(),
+                                     [&](const api::PluginParam& p) { return p.key == gate; });
+        if (gate.empty() || has) continue;
+        std::vector<std::string> steps;
+        for (int i = 0; i <= std::max(c.enabled_step, 1); ++i) steps.push_back(std::to_string(i));
+        info.params.push_back(facecat::choice(c.enabled_key, c.enabled_key, steps, ""));
+    }
+    return info;
+}
+
 // Every knob drawn on a rack prints its value on the panel, in the model's words, and
 // follows the hand.
 int values_printed() {
@@ -103,7 +121,7 @@ int values_printed() {
         for (const FaceRack& r : face_racks())
             if (std::string(r.native) == native) rack = &r;
         CHECK(rack != nullptr);
-        ClarityRig r(2, {facecat::rack_entry(*rack)});
+        ClarityRig r(2, {with_gates(*rack)});
         CHECK(r.open("mix", 1600, 900));
         r.show_panel(0);
         const auto model_text = [&](const char* key) {
