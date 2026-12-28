@@ -58,8 +58,8 @@ CircuitSpec cold_stage() {
             {capacitor(kInput, x, assumed(22e-9)), resistor(x, g, assumed(470e3)),
              capacitor(x, g, assumed(470e-12)), resistor(g, kGround, assumed(470e3)),
              supply(bp, assumed(kPreampV)), resistor(bp, p, assumed(100e3)), resistor(k, kGround, assumed(10e3)),
-             // load: the fourth stage's divider
-             capacitor(p, y, assumed(22e-9)), resistor(y, z, assumed(470e3)), resistor(z, kGround, assumed(220e3))},
+             // load: the fourth stage's series resistor and grid leak
+             capacitor(p, y, assumed(22e-9)), resistor(y, z, assumed(470e3)), resistor(z, kGround, assumed(1e6))},
             3, 1, {triode_at(g, p, k)}, 1, {p}};
 }
 
@@ -84,11 +84,15 @@ void put_stack(Part* to, Node in, const StackNodes& s) {
     for (std::uint32_t i = 0; i < kStackParts; ++i) to[i] = parts[i];
 }
 
+// The tone stack hangs on this stage's plate with no follower to drive it, and
+// costs about 5 dB of the valve's gain, so the grid network gives up as little
+// as it can: 470k in series still limits grid current, a 1M leak leaves 0.68 of
+// the cold stage's signal (-3.3 dB, against -6 dB with a 470k leak).
 CircuitSpec driver_stage() {
     constexpr Node x = 3, g = 4, p = 5, k = 6, bp = 7;
     CircuitSpec c{"driver stage",
                   {capacitor(kInput, x, assumed(22e-9)), resistor(x, g, assumed(470e3)),
-                   resistor(g, kGround, assumed(470e3)), supply(bp, assumed(kPreampV)),
+                   resistor(g, kGround, assumed(1e6)), supply(bp, assumed(kPreampV)),
                    resistor(bp, p, assumed(100e3)), resistor(k, kGround, assumed(1.5e3)),
                    capacitor(k, kGround, assumed(1e-6))},
                   kStackParts + 1, 1, {triode_at(g, p, k)}, 1, {p}};
