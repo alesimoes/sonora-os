@@ -1,0 +1,22 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "air",
+  "presets": [
+    {"name": "Vocal Air", "group": "Vocals",
+     "params": {"g160": -2, "g650": -1, "g_air": 6, "air_freq": 2}},
+    {"name": "Vocal Silk", "group": "Vocals",
+     "params": {"g2k5": 1.5, "g_air": 8, "air_freq": 4}},
+    {"name": "Acoustic Lift", "group": "Guitar",
+     "params": {"g40": -3, "g160": -1.5, "g_air": 5, "air_freq": 2}},
+    {"name": "Kick Floor", "group": "Kick",
+     "params": {"g40": 4, "g160": -3, "g2k5": 3}},
+    {"name": "Snare Snap", "group": "Snare",
+     "params": {"g160": 2, "g650": -3, "g_air": 4, "air_freq": 1}},
+    {"name": "Bass Depth", "group": "Bass",
+     "params": {"g40": 3, "g160": -1.5, "g650": 2, "low_q_law": 1, "low_q": 0.8}},
+    {"name": "Overhead Sheen", "group": "Overheads",
+     "params": {"g160": -3, "g_air": 4, "air_freq": 4}},
+    {"name": "Mix Open Top", "group": "Mix bus",
+     "params": {"g10": 1, "g650": -0.5, "g_air": 3, "air_freq": 5}}
+  ]
+}

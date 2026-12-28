@@ -18,6 +18,7 @@ struct PluginText {
 };
 
 inline constexpr PluginText kPluginTexts[] = {
+    {"org.sonora.air", "Fixed-band equaliser: broad bells at 10, 40, 160 and 650 Hz, a 2.5 kHz shelf and a boost-only air shelf from 2.5 to 40 kHz for an open top without harshness."},
     {"org.sonora.amp", "Guitar amplifier: preamp, tone stack and power stage with a built-in speaker cabinet."},
     {"org.sonora.cab", "Speaker cabinet and microphone simulation by impulse response, with a file loader for your own IRs."},
     {"org.sonora.bass_mono", "Bass mono: folds the low end of the stereo side toward the centre below a chosen frequency and keeps the width above it, with no latency; the sum of left and right never changes."},

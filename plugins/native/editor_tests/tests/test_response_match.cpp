@@ -38,6 +38,7 @@
 #include "sonora/native/limiter.h"
 #include "sonora/native/mixbus.h"
 #include "sonora/native/opto.h"
+#include "sonora/native/air.h"
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/stepped_eq.h"
 #include "sonora/native/punch.h"
@@ -129,6 +130,10 @@ void frequency_cases() {
                    {{"low_shape", 1}, {"low_gain", 9}, {"low_q", 4}, {"high_shape", 1}, {"high_gain", -9},
                     {"high_q", 1}, {"high_freq", 4}},
                    96000.0);
+    frequency_case("air", make_air,
+                   {{"g40", 8}, {"g650", -4}, {"g2k5", 6}, {"g_air", 12}, {"air_freq", 5}, {"output", -1}}, 48000.0);
+    frequency_case("air manual Q 44.1k", make_air,
+                   {{"g160", 9}, {"low_q_law", 1}, {"low_q", 2}, {"g_air", 9}, {"air_freq", 4}}, 44100.0);
     frequency_case("passiveeq", make_passiveeq,
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},
@@ -310,7 +315,7 @@ void nodes_name_real_parameters() {
                          {"stepped_eq", make_stepped_eq},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
-                         {"limiter", make_limiter}, {"punch", make_punch}};
+                         {"limiter", make_limiter}, {"punch", make_punch}{"air", make_air}};
     for (const Entry& e : all) {
         auto p = e.factory();
         const ResponseModel* m = p->response();

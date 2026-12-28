@@ -21,6 +21,7 @@
 #include <sstream>
 #include <string>
 
+#include "sonora/native/air.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/bass_mono.h"
 #include "sonora/native/cab.h"
@@ -75,6 +76,7 @@ void expect(bool ok, const std::string& what) {
 }
 
 const std::map<std::string, Make> kProcessors = {
+    {"air", [] { return make_air(); }},
     {"amp", [] { return make_amp_plugin(); }},
     {"bass_mono", [] { return make_bass_mono(); }},
     {"cab", [] { return make_cab_builtin(); }},

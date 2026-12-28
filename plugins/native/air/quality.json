@@ -1,0 +1,14 @@
+{
+  "processor": "org.sonora.air",
+  "class": "A",
+  "note": "ADR-0410, first bars, set before the first run of the C++ code: NOTHING HERE IS MEASURED ON IT YET, the CPU bars included (class A of ADR-0011 3.5 is the target, not a figure; the air shelf's least-squares design while its knobs move is the part to bench). The golden files do not exist yet. Response: the processor's gain at a tone against the product of its sections' analog prototypes; an offline Python check of the shelf design equations gave 0.6 dB at worst. Linear, so no THD or aliasing bar applies. Latency is zero.",
+  "response": {"magnitude_db": 0.8},
+  "flat_db": 0.02,
+  "manual_q_db": 3.0,
+  "extremes": {"max_abs": 8.0},
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["g10", "g40", "g160", "g650", "g2k5", "g_air", "low_q", "high_q", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {"p999_us": 20.0, "max_us": 50.0}
+}
