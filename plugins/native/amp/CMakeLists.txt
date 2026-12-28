@@ -38,6 +38,7 @@ std::string_view default_capture_bytes() noexcept {
 
 add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp src/model.cpp src/timing_clock.cpp
             src/voice_spec.cpp src/valve_curves.cpp src/voice_input.cpp src/voice_engine.cpp src/voice_render.cpp
+            src/rig_response.cpp
             # The heads (ADR-0417): one engine, one file a head.
             src/heads/head_engine.cpp src/heads/head_rig.cpp
             src/heads/razor.cpp src/heads/brass.cpp src/heads/crown_head.cpp src/heads/anvil.cpp src/heads/chime.cpp
@@ -48,7 +49,7 @@ target_link_libraries(sonora_native_amp PUBLIC sonora_native_sdk sonora_dsp PRIV
                       sonora_native_ampcab_nam sonora_platform_thread_clock)
 
 add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp tests/suite_builtin.cpp tests/suite_voices.cpp
-            tests/suite_heads.cpp
+            tests/suite_heads.cpp tests/suite_rig.cpp
             tests/heads/razor.cpp tests/heads/brass.cpp tests/heads/crown_head.cpp tests/heads/anvil.cpp
             tests/heads/chime.cpp tests/heads/bulwark.cpp tests/heads/forge.cpp tests/heads/ember.cpp
             tests/heads/apex.cpp
@@ -59,7 +60,7 @@ add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp 
 # spice_util.h: files and running ngspice, private to the harness.
 target_include_directories(sonora_native_amp_suite PRIVATE ../measure/src)
 target_link_libraries(sonora_native_amp_suite PUBLIC sonora_native_amp sonora_dsp_measure sonora_native_ampcab_nam
-                      PRIVATE sonora_native_cab_model)
+                      PRIVATE sonora_native_cab sonora_native_cab_model sonora_cabinets)
 target_compile_definitions(sonora_native_amp_suite PRIVATE
     SONORA_AMP_TEST_DATA="${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data"
     SONORA_AMP_BUILTIN_CAPTURE="${_amp_nam}")
@@ -102,5 +103,5 @@ add_test(NAME native_amp_timing_clock COMMAND test_native_amp_timing_clock)
 # position-independent.
 set(_amp_data ${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data)
 sonora_native_plugin(amp FACTORY make_amp_plugin DISPLAY "AS Amp" UID SNam MONO_UID SMam
-  LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES SLOT_ID model SLOT_KIND nam
+  LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES TELEMETRY SLOT_ID model SLOT_KIND nam
   SLOT_FILES ${_amp_data}/tiny.nam ${_amp_data}/mixed.nam PROOF_FILE ${_amp_data}/tiny.nam)

@@ -17,6 +17,7 @@
 #include "suite_load.h"
 #include "suite_models.h"
 #include "suite_heads.h"
+#include "suite_rig.h"
 #include "suite_voices.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/amp.h"
@@ -265,6 +266,11 @@ int amp(const measure::Args& args) {
     amp_voices::capture_kept(s);
     amp_heads::table_only_grew(s);
     amp_heads::heads_hold(s);
+    amp_rig::older_voices_have_no_cabinet(s);
+    amp_rig::every_head_is_a_rig(s);
+    amp_rig::cabinet_is_as_cabs(s);
+    amp_rig::speaker_loads_the_head(s);
+    amp_rig::curve_is_the_cabinet(s);
     const Config golden = amp_golden_config();
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);
