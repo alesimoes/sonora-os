@@ -1,0 +1,24 @@
+{
+  "format": "sonora.plugin-preset/1",
+  "plugin": "filter",
+  "presets": [
+    {"name": "Warm Low-Pass", "group": "Synth",
+     "params": {"cutoff": 2400, "resonance": 15, "drive": 6}},
+    {"name": "Squelch Bass", "group": "Synth",
+     "params": {"cutoff": 180, "resonance": 72, "env_amount": 4, "env_sens": 18, "response": 1, "drive": 9}},
+    {"name": "Slow Sweep Pad", "group": "Synth",
+     "params": {"cutoff": 400, "resonance": 40, "env_amount": 3, "poles": 0}},
+    {"name": "Touch Wah", "group": "Guitar",
+     "params": {"cutoff": 350, "resonance": 65, "env_amount": 3, "env_sens": 20, "poles": 0, "response": 1}},
+    {"name": "Funk Bass Envelope", "group": "Bass",
+     "params": {"cutoff": 120, "resonance": 45, "env_amount": 4, "env_sens": 16, "response": 1}},
+    {"name": "Drum Snap", "group": "Drums",
+     "params": {"cutoff": 600, "resonance": 35, "env_amount": 5, "env_sens": 14, "response": 1, "drive": 6}},
+    {"name": "Loop Muffle", "group": "Drums",
+     "params": {"cutoff": 900, "resonance": 10}},
+    {"name": "Ducking Tone", "group": "Any source",
+     "params": {"cutoff": 9000, "resonance": 15, "env_amount": -4, "env_sens": 18, "poles": 0}},
+    {"name": "Sine Oscillator", "group": "Effects",
+     "params": {"cutoff": 440, "resonance": 100, "mix": 100, "output": -6}}
+  ]
+}

@@ -42,6 +42,7 @@
 #include "sonora/native/eq.h"
 #include "sonora/native/exciter.h"
 #include "sonora/native/fet.h"
+#include "sonora/native/filter.h"
 #include "sonora/native/gate.h"
 #include "sonora/native/bass_mono.h"
 #include "sonora/native/imager.h"
@@ -108,6 +109,7 @@ std::vector<Entry> zero_latency_processors() {
         {"eq", [] { return make_eq(); }},
         {"exciter", [] { return make_exciter(); }},
         {"fet", [] { return make_fet(); }},
+        {"filter", [] { return make_filter(); }},
         {"gate", [] { return make_gate(); }},
         {"imager", [] { return make_imager(); }},
         {"limiter", [] { return make_limiter(); }},
@@ -158,10 +160,12 @@ void defaults_report_zero() {
 void defaults_measure_zero() {
     for (const Entry& e : zero_latency_processors()) {
         // Crossover all-pass banks: the cross-correlation lag reads their
-        // phase delay (1-2 samples), not buffering; their suites say so and
+        // phase delay (1-2 samples), not buffering, as it reads the group delay
+        // of the filter's low-pass; their suites say so and
         // hold the figure themselves. Reported latency is 0 above.
         if (std::string(e.name) == "imager" || std::string(e.name) == "multiband" ||
-            std::string(e.name) == "bass_mono" || std::string(e.name) == "stereo_lock")
+            std::string(e.name) == "bass_mono" || std::string(e.name) == "stereo_lock" ||
+            std::string(e.name) == "filter")
             continue;
         sonora::measure::Args args;
         args.quality_path = SONORA_ANY_QUALITY_JSON;  // the check reads no bar; Suite wants a file
@@ -186,6 +190,9 @@ void explicit_modes_report_latency() {
         {"exciter high (8x)", [] { return make_exciter(); }, {{"quality", 2.0f}}},
         {"fet standard (4x)", [] { return make_fet(); }, {{"quality", 1.0f}}},
         {"fet high (8x)", [] { return make_fet(); }, {{"quality", 2.0f}}},
+        {"filter eco (2x)", [] { return make_filter(); }, {{"quality", 0.0f}}},
+        {"filter standard (4x)", [] { return make_filter(); }, {{"quality", 1.0f}}},
+        {"filter high (8x)", [] { return make_filter(); }, {{"quality", 2.0f}}},
         {"opto standard (4x)", [] { return make_opto(); }, {{"quality", 1.0f}}},
         {"punch standard (4x)", [] { return make_punch(); }, {{"quality", 1.0f}}},
         {"punch high (8x)", [] { return make_punch(); }, {{"quality", 2.0f}}},

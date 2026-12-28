@@ -194,6 +194,15 @@ const own = {
         distance: "Close microphones hear a deeper swing in level and top; far ones a gentler one.",
         width: "How different left and right are. Summed to mono nothing cancels, at any setting."
     },
+    filter: {
+        cutoff: "The frequency above which the sound is cut. The envelope moves it from here.",
+        resonance: "Emphasis at the cutoff. Above about 89 % the filter sings a tone of its own.",
+        env_amount: "How far the level of the input moves the cutoff, in octaves. Below zero it closes on loud notes.",
+        env_sens: "How strongly the input drives the envelope. Raise it for quiet material.",
+        response: "SMOOTH swells and lets go slowly; FAST follows each hit.",
+        poles: "2 cuts 12 dB per octave, 4 cuts 24 dB per octave.",
+        drive: "Pushes the signal into the filter's saturation. The level stays put; the colour changes."
+    },
     resonance: {
         sharpness: "How narrow each cut is: low is wide and gentle, high takes out only the ringing itself.",
         detect: "How far a frequency must stand out of what is around it before it is lowered. Raise it to act on the worst only.",
@@ -214,7 +223,7 @@ const own = {
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("duck_threshold") ? "root" : has("mono_safety") ? "micro_pitch" : has("air_freq") ? "air"
-         : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"
+         : has("env_sens") ? "filter" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"
          : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 

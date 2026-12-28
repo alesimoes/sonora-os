@@ -57,6 +57,12 @@ std::vector<FaceRack> more_racks() {
           toggle("sync", "SYNC"), only_when(small("tempo", "BPM"), "sync", 1),
           // The note dial stands where SPEED was: one or the other is live.
           under(0, only_when(notes("note", "NOTE"), "sync", 1))}},
+        // A synthesiser's filter module: black with cream lettering, the cutoff first.
+        {"filter", "AS Filter", "AS Filter", "LADDER FILTER", 0xff2a2724, 0xff1a1816, 0xfff1e6c8, "brushed", 2,
+         "fluted", false,
+         {big("cutoff", "CUTOFF"), big("resonance", "RESONANCE"), big("env_amount", "ENVELOPE", {"-5", "-2.5", "0", "+2.5", "+5"}),
+          small("env_sens", "SENS"), small("drive", "DRIVE"), small("mix", "MIX"), small("output", "OUTPUT"),
+          select("poles", "POLES", {"2", "4"}), select("response", "RESPONSE", {"SMOOTH", "FAST"})}},
         // A line transformer: steel blue, drive into the iron.
         {"transformer", "AS Transformer", "AS Transformer", "IRON TRANSFORMER", 0xff4b5f7a, 0xff3a4b61, 0xffeef1f6, "brushed", 2,
          "knurled", false,
