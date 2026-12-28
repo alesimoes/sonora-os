@@ -33,5 +33,6 @@ sonora_native_plugin(mastering2 FACTORY make_mastering2 DISPLAY "AS Mastering" U
   LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics|Mastering" TELEMETRY
   # The learned profile. The state proof hears two corridors through stage 5,
   # which is off in a new console: 21 is s05_on.
+  DATA
   FILES SLOT_ID profile SLOT_KIND files STATE_PARAMS "21=1"
   SLOT_FILES ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/profile_a.json ${CMAKE_CURRENT_SOURCE_DIR}/tests/data/profile_b.json)
