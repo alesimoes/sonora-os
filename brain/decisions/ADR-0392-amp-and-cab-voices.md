@@ -1,6 +1,7 @@
 # ADR-0392: AS Amp and AS Cab get circuit voices and synthesised cabinets
 
 Status: Proposed, 2026-12-27 (Accepted when its PR merges). Travels with the code.
+Decision 5 is superseded by ADR-0417 for the heads (`voice` 5 and up); the four voices here keep it.
 
 ## Summary
 AS Amp played one capture and had no tone controls; AS Cab played one response. AS Amp gains a

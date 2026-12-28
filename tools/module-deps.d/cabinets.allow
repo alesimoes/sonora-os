@@ -1,0 +1,3 @@
+# ADR-0417: the cabinet catalogue, a header-only leaf the plug-in and the editor read.
+plugins/native -> common/cabinets
+ui/qt -> common/cabinets

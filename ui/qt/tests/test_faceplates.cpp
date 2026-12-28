@@ -193,6 +193,7 @@ int racks() {
         std::set<std::string> carried = {"bypass", "quality"};
         for (const FaceControl& c : rack->controls) carried.insert(c.key);
         for (const FaceControl& c : rack->detail) carried.insert(c.key);
+        for (const char* key : rack->variant_params) carried.insert(key);
         // Every parameter id the processor's kParams table names: {"id", "Name", Unit::... or helper("id", "Name"...
         std::size_t at = source.find("kParams[");
         CHECK(at != std::string::npos);

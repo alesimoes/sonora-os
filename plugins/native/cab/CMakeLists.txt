@@ -1,9 +1,16 @@
 # Cabinet (ADR-0011 stage N3, section 4.3): a response convolved by
 # common/dsp's zero-latency partitioned convolver, loaded off the audio
 # thread. The response is a file slot of the plugin state (cab.h).
-add_library(sonora_native_cab STATIC src/cab.cpp src/cab_builtin.cpp src/cab_voices.cpp src/cab_cuts.cpp)
+add_library(sonora_native_cab STATIC src/cab.cpp src/cab_builtin.cpp src/cab_voices.cpp src/cab_cuts.cpp
+            # The cabinets made of parts (ADR-0417): one file a part.
+            src/cab_model.cpp src/cab_response.cpp
+            src/speakers/broad_75.cpp src/speakers/warm_25.cpp src/speakers/forward_60.cpp src/speakers/tight_20.cpp
+            src/speakers/bell_15.cpp src/speakers/solid_100.cpp
+            src/boxes/slant_4x12.cpp src/boxes/straight_4x12.cpp src/boxes/oversize_4x12.cpp src/boxes/combo_2x12.cpp
+            src/boxes/closed_2x12.cpp
+            src/mics/dynamic.cpp src/mics/ribbon.cpp src/mics/large_dynamic.cpp src/mics/condenser.cpp)
 target_include_directories(sonora_native_cab PUBLIC include)
-target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
+target_link_libraries(sonora_native_cab PUBLIC sonora_native_sdk PRIVATE sonora_dsp sonora_cabinets)
 
 add_library(sonora_native_cab_suite STATIC tests/suite.cpp tests/suite_voices.cpp)
 target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_dsp_measure Threads::Threads)
@@ -31,5 +38,5 @@ if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
   # more: with no file the bundle plays the built-in response (cab.h), whose
   # 60 ms are signal memory, so the driver's reset proofs run on it.
   sonora_native_plugin(cab FACTORY make_cab_plugin DISPLAY "AS Cab" UID SNcb MONO_UID SMcb
-    LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES LINK sonora_native_cab_file)
+    LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES TELEMETRY LINK sonora_native_cab_file)
 endif()

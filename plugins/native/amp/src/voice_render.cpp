@@ -11,24 +11,68 @@
 namespace sonora::native::amp {
 
 static_assert(static_cast<std::uint32_t>(Voice::Molten) == kVoiceCount, "a Voice without a VoiceSpec");
+static_assert(static_cast<std::uint32_t>(Voice::Razor) == kFirstHead &&
+                  static_cast<std::uint32_t>(Voice::Apex) == kFirstHead + kHeadCount - 1,
+              "a head without an entry in kHeads");
+static_assert(HeadEngine::kChunk == VoiceEngine::kChunk && HeadEngine::kMaxChannels == VoiceEngine::kMaxChannels,
+              "render_voice() cuts one size of chunk");
 
 bool AmpImpl::start_voice(std::uint32_t& latency) {
-    voice_active_ = false;
+    voice_active_ = head_active_ = false;
     if (!has_voices_) return false;
     const auto voice = static_cast<std::uint32_t>(value(kVoice));
     if (voice == 0) return false;
-    if (!engine_.prepare(voice, sample_rate(), channels())) {
+    const bool head = voice >= kFirstHead;
+    if (head ? !start_head(voice) : !engine_.prepare(voice, sample_rate(), channels())) {
         // Not met with the table as committed (native_amp prepares every
         // voice); said, and the capture plays instead of nothing.
         notice_ = "this voice cannot run here; the capture plays instead";
+        if (head) notice_ += std::string(" (") + head_.error() + ")";
         notice_is_builtin_ = false;
         return false;
     }
     voice_active_ = true;
     status_.voice = static_cast<Voice>(voice);
-    engine_.set_knobs(knobs_after(0), true);
-    latency = engine_.latency();
+    head_active_ = head;
+    if (head) {
+        head_.set_knobs(head_knobs_after(0), true);
+        latency = head_.latency();
+    } else {
+        engine_.set_knobs(knobs_after(0), true);
+        latency = engine_.latency();
+    }
     return true;
+}
+
+bool AmpImpl::start_head(std::uint32_t voice) {
+    const auto on = [this](std::uint32_t id) { return value(id) >= 0.5f; };
+    HeadSwitches s;
+    s.channel = static_cast<std::uint32_t>(value(kChannel));
+    s.crunch = on(kCrunch);
+    s.cascade = on(kCascade);
+    s.boost = on(kBoost);
+    s.notch = on(kNotch);
+    s.modern = on(kMode);
+    s.tube_rectifier = on(kRectifier);
+    s.pentodes = on(kTubes);
+    s.half_power = on(kPower);
+    return head_.prepare(kHeads[voice - kFirstHead].spec(s), on(kQuality) ? HeadQuality::Standard : HeadQuality::Eco,
+                         sample_rate(), channels());
+}
+
+HeadKnobs AmpImpl::head_knobs_after(std::uint32_t frames) noexcept {
+    // In the order of HeadKnob; Bright, the last, is a switch.
+    static constexpr std::uint32_t kFrom[] = {
+        kGain,  kBass,  kMiddle,  kTreble,  kPresence,  kMaster,  kGain2, kBass2, kMiddle2, kTreble2,
+        kPresence2, kMaster2, kGain3, kBass3, kMiddle3, kTreble3, kPresence3, kMaster3, kDepth, kCut};
+    static_assert(sizeof kFrom / sizeof kFrom[0] == kHeadKnobCount - 1, "a HeadKnob without its parameter");
+    HeadKnobs k;
+    for (std::uint32_t i = 0; i < kHeadKnobCount - 1; ++i) k.pos[i] = 0.1 * smoother(kFrom[i]).advance(frames);
+    k.pos[at(HeadKnob::Bright)] = value(kBright) >= 0.5f ? 1.0 : 0.0;
+    k.sag = smoother(kSag).advance(frames);
+    k.tight_hz = smoother(kTight).advance(frames);
+    k.gate_db = smoother(kGate).advance(frames);
+    return k;
 }
 
 VoiceKnobs AmpImpl::knobs_after(std::uint32_t frames) noexcept {
@@ -57,8 +101,13 @@ void AmpImpl::render_voice(const float* const* in, float* const* out, std::uint3
             const double g = dsp::db_to_gain(smoother(kInput).next());
             for (std::uint32_t c = 0; c < chs; ++c) wet[c][i] = static_cast<float>(g * in[c][done + i]);
         }
-        engine_.set_knobs(knobs_after(n), false);
-        engine_.process(io, n);
+        if (head_active_) {
+            head_.set_knobs(head_knobs_after(n), false);
+            head_.process(io, n);
+        } else {
+            engine_.set_knobs(knobs_after(n), false);
+            engine_.process(io, n);
+        }
         for (std::uint32_t i = 0; i < n; ++i) {
             const double og = dsp::db_to_gain(smoother(kOutput).next());
             const double mx = smoother(kMix).next() * 0.01;

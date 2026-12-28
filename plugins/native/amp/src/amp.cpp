@@ -17,7 +17,15 @@ using namespace amp;
 
 const char* const kOffOn[] = {"off", "on"};
 
-const char* const kVoices[] = {"capture", "glass", "tweed", "crown", "molten"};
+const char* const kVoices[] = {"capture", "glass", "tweed", "crown", "molten",
+                               "razor", "brass", "crown head", "anvil", "chime",
+                               "bulwark", "forge", "ember", "apex"};
+const char* const kChannels[] = {"1", "2", "3"};
+const char* const kModes[] = {"vintage", "modern"};
+const char* const kRectifiers[] = {"silicon", "tube"};
+const char* const kTubeTypes[] = {"beam tetrode", "pentode"};
+const char* const kPowers[] = {"full", "half"};
+const char* const kQualities[] = {"eco (2x)", "standard (4x)"};
 
 // A panel position, 0 to 10, as printed round the knob.
 #define AMP_DIVISION(id, name) \
@@ -34,7 +42,7 @@ const ParamInfo kParams[kParamCount] = {
     // absent value: a session keeps insert values as port keys, and a port it
     // does not name stands at its default, so any other default would change
     // an old mix. The rest need no absent value: the capture ignores them.
-    {"voice", "Voice", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 0.0f, 0.0f, false, true, false, "%.0f", kVoices, 5, 0.0f},
+    {"voice", "Voice", Unit::Choice, Taper::Stepped, 0.0f, 13.0f, 0.0f, 0.0f, false, true, false, "%.0f", kVoices, 14, 0.0f},
     AMP_DIVISION("gain", "Gain"),
     AMP_DIVISION("bass", "Bass"),
     AMP_DIVISION("middle", "Middle"),
@@ -47,13 +55,39 @@ const ParamInfo kParams[kParamCount] = {
     {"tight", "Tight", Unit::Hertz, Taper::Log, 20.0f, 300.0f, 20.0f, 50.0f, true, false, false, "%.0f Hz", nullptr, 0},
     // At its bottom the gate is out of circuit.
     {"gate", "Gate", Unit::Decibel, Taper::Linear, -80.0f, -20.0f, -80.0f, 50.0f, true, false, false, "%.0f dB", nullptr, 0},
+    // State version 3 (ADR-0417). No absent values: only the heads read them,
+    // and no older state plays a head. A head opens as it is known: on its
+    // second channel, with its extra stage in.
+    {"channel", "Channel", Unit::Choice, Taper::Stepped, 0.0f, 2.0f, 1.0f, 0.0f, false, true, false, "%.0f", kChannels, 3},
+    AMP_DIVISION("gain_2", "Gain 2"),
+    AMP_DIVISION("bass_2", "Bass 2"),
+    AMP_DIVISION("middle_2", "Middle 2"),
+    AMP_DIVISION("treble_2", "Treble 2"),
+    AMP_DIVISION("presence_2", "Presence 2"),
+    AMP_DIVISION("master_2", "Master 2"),
+    AMP_DIVISION("gain_3", "Gain 3"),
+    AMP_DIVISION("bass_3", "Bass 3"),
+    AMP_DIVISION("middle_3", "Middle 3"),
+    AMP_DIVISION("treble_3", "Treble 3"),
+    AMP_DIVISION("presence_3", "Presence 3"),
+    AMP_DIVISION("master_3", "Master 3"),
+    AMP_DIVISION("cut", "Cut"),
+    {"crunch", "Crunch", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    {"cascade", "Cascade", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    {"boost", "Boost", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    {"notch", "Notch", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
+    {"mode", "Mode", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kModes, 2},
+    {"rectifier", "Rectifier", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kRectifiers, 2},
+    {"tubes", "Power tubes", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kTubeTypes, 2},
+    {"power", "Power", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kPowers, 2},
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 2},
 };
 #undef AMP_DIVISION
 
 // The capture's path is the file slot's state. make_amp() has the table of
 // state version 1 and stays at it: its owners set those five and no more.
 const Descriptor kBareDesc = {"org.sonora.amp", "AS Amp", "Amp", 1, kParams, kBaseParamCount, 1, 2, false};
-const Descriptor kDesc = {"org.sonora.amp", "AS Amp", "Amp", 2, kParams, kParamCount, 1, 2, false};
+const Descriptor kDesc = {"org.sonora.amp", "AS Amp", "Amp", 3, kParams, kParamCount, 1, 2, false};
 
 }  // namespace
 
@@ -106,7 +140,10 @@ void AmpImpl::advance_phase(std::uint32_t frames) noexcept {
 
 void AmpImpl::on_reset() noexcept {
     if (cur_ != nullptr && cur_->chain) cur_->chain->reset();
-    if (voice_active_) engine_.reset();
+    if (voice_active_) {
+        if (head_active_) head_.reset();
+        else engine_.reset();
+    }
     std::fill(dry_.begin(), dry_.end(), 0.0f);
     dry_pos_ = 0;
 }

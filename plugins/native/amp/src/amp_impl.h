@@ -14,6 +14,7 @@
 #include <vector>
 
 #include "chain.h"
+#include "heads/head_engine.h"
 #include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/files.h"
@@ -71,6 +72,8 @@ private:
     // audio thread while a voice plays.
     bool start_voice(std::uint32_t& latency);
     VoiceKnobs knobs_after(std::uint32_t frames) noexcept;
+    bool start_head(std::uint32_t voice);
+    HeadKnobs head_knobs_after(std::uint32_t frames) noexcept;
     void render_voice(const float* const* in, float* const* out, std::uint32_t frames) noexcept;
 
     // amp.cpp; audio thread.
@@ -111,6 +114,8 @@ private:
     bool has_voices_ = false;   // the plugin's parameter table (amp.h)
     bool voice_active_ = false;
     VoiceEngine engine_;
+    bool head_active_ = false;  // with voice_active_: head_ plays, not engine_
+    HeadEngine head_;
 
     Phase phase_ = Phase::Steady;
     std::uint32_t fpos_ = 0, fade_len_ = 16, hold_len_ = 16;
