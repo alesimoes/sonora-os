@@ -1,0 +1,168 @@
+{
+  "schema": 1,
+  "native": "drumtrigger",
+  "name": "AS Drum Trigger",
+  "product": "AS Drum Trigger",
+  "family": "Dynamics",
+  "title": "AS Drum Trigger kick and snare replacement",
+  "tagline": "Finds each kick or snare hit on a track and plays your own sample exactly on top of it, or in its place.",
+  "what": "A detector finds every hit on the track. A one-shot player puts a sample from your kit on it, the start of the sample's attack on the start of the hit's attack. Kits are made from WAV hits you already have, or cut from your own recordings.",
+  "when": [
+    "Replacing a weak or boxy kick or snare.",
+    "Blending a sample under the recorded drum for weight or snap."
+  ],
+  "how_to": [
+    "Load a kit and choose Kick or Snare.",
+    "Lower Threshold until every stroke is seen; raise Reject, or use the key's Veto, if other drums get through.",
+    "Set Mix: 100 % replaces the drum, less blends the two.",
+    "If the sample pulls against the recorded hit, try the suggested Offset and Polarity."
+  ],
+  "controls": [
+    {
+      "key": "drum",
+      "label": "Drum",
+      "range": "kick, snare",
+      "default": "kick",
+      "what": "Which half of the kit plays.",
+      "tips": ""
+    },
+    {
+      "key": "threshold",
+      "label": "Threshold",
+      "range": "-60 to 0 dBFS",
+      "default": "-24 dB",
+      "what": "A hit's peak must pass it.",
+      "tips": ""
+    },
+    {
+      "key": "reject",
+      "label": "Reject",
+      "range": "0 to 100 %",
+      "default": "50 %",
+      "what": "How unlike the drum a hit may be before it is taken for leakage and ignored.",
+      "tips": "If real hits are ignored, lower it."
+    },
+    {
+      "key": "retrigger",
+      "label": "Retrigger",
+      "range": "10 to 200 ms",
+      "default": "35 ms",
+      "what": "The shortest gap between two hits.",
+      "tips": ""
+    },
+    {
+      "key": "key_mode",
+      "label": "Key",
+      "range": "off, veto, trigger",
+      "default": "off",
+      "what": "What the key input does. Veto ignores a hit when the key is at least 6 dB louder at that moment; Trigger detects on the key.",
+      "tips": ""
+    },
+    {
+      "key": "dynamics",
+      "label": "Dynamics",
+      "range": "0 to 100 %",
+      "default": "60 %",
+      "what": "How much the hit's level moves the sample.",
+      "tips": ""
+    },
+    {
+      "key": "ref_level",
+      "label": "Reference level",
+      "range": "-40 to 0 dBFS",
+      "default": "-10 dB",
+      "what": "The hit level that plays the sample at its own level.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "0 is the track, 100 the samples alone.",
+      "tips": ""
+    },
+    {
+      "key": "offset",
+      "label": "Offset",
+      "range": "-5 to +5 ms",
+      "default": "0 ms",
+      "what": "Moves the sample against the live hit.",
+      "tips": ""
+    },
+    {
+      "key": "polarity",
+      "label": "Polarity",
+      "range": "+, -",
+      "default": "+",
+      "what": "Inverts the sample.",
+      "tips": ""
+    },
+    {
+      "key": "tune",
+      "label": "Tune",
+      "range": "-12 to +12 semitones",
+      "default": "0",
+      "what": "Resamples the kit; applied when the plugin reconfigures, not while it plays.",
+      "tips": ""
+    },
+    {
+      "key": "length",
+      "label": "Length",
+      "range": "20 to 1000 ms",
+      "default": "1000 ms",
+      "what": "Where the sample's tail is faded out.",
+      "tips": ""
+    },
+    {
+      "key": "level",
+      "label": "Level",
+      "range": "-24 to +12 dB",
+      "default": "0 dB",
+      "what": "The sample's level.",
+      "tips": ""
+    },
+    {
+      "key": "timing",
+      "label": "Timing",
+      "range": "live, aligned",
+      "default": "aligned",
+      "what": "Aligned puts the sample exactly on the hit and reports 15 ms of latency, which the session compensates. Live has no latency and the sample is a little late.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, sample, rejected, key",
+      "default": "off",
+      "what": "Audition the samples alone, the hits that were ignored as leakage, or the key input. Off while bouncing.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Detection",
+      "text": "A threshold plus a 6 dB rise over the level 3 ms before; a drum's own decay does not retrigger."
+    },
+    {
+      "topic": "Leakage",
+      "text": "The low, mid and high balance of the first milliseconds, and where the peak falls, compared with the kit's sample."
+    },
+    {
+      "topic": "Latency",
+      "text": "15 ms in Aligned, 0 in Live."
+    },
+    {
+      "topic": "Kits",
+      "text": "With no kit, or no hit for the chosen drum, the track passes untouched."
+    },
+    {
+      "topic": "Side chain",
+      "text": "Key input: veto or trigger."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo; detection on the sum."
+    }
+  ]
+}
