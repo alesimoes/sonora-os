@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 #include "insert_controller.h"
+#include "insert_param_text.h"
 #include "new_insert_params.h"
 #include "plugin_groups.h"
 
@@ -8,7 +9,6 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
-#include <cstdio>
 #include <set>
 
 namespace sonora::ui {
@@ -43,16 +43,6 @@ uint32_t effective_steps(const api::PluginParam& p) {
 
 bool logarithmic(const api::PluginParam& p) {
     return (p.flags & api::kParamLogarithmic) != 0 && p.min > 0.0f && p.max > p.min;
-}
-
-std::string number(float v) {
-    const float a = std::fabs(v);
-    const int decimals = a >= 100.0f ? 0 : a >= 10.0f ? 1 : a >= 1.0f ? 2 : 3;
-    // Never "-0.0": a value that rounds to zero reads as zero.
-    if (a < 0.5f * std::pow(10.0f, static_cast<float>(-decimals))) v = 0.0f;
-    char buf[32];
-    std::snprintf(buf, sizeof buf, "%.*f", decimals, static_cast<double>(v));
-    return buf;
 }
 
 std::string channels_text(uint32_t n) { return channels_word(n); }
@@ -187,12 +177,12 @@ std::string param_text(const api::PluginInfo& plugin, const api::PluginParam& p,
         if (plugin.format == api::PluginFormat::Vst3) {
             return std::to_string(i + 1) + " of " + std::to_string(steps);
         }
-        return number(param_step_value(p, i)) + (p.unit.empty() ? "" : " " + p.unit);
+        return param_number(param_step_value(p, i), p.unit) + (p.unit.empty() ? "" : " " + p.unit);
     }
     if (plugin.format == api::PluginFormat::Vst3) {
         return std::to_string(std::lround(param_position(p, value) * 100.0f)) + " %";
     }
-    return number(value) + (p.unit.empty() ? "" : " " + p.unit);
+    return param_number(value, p.unit) + (p.unit.empty() ? "" : " " + p.unit);
 }
 
 // --- controller ------------------------------------------------------------

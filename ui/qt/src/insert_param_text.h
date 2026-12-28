@@ -21,6 +21,10 @@ struct ParamTextResult {
     std::string why;      // when !ok, in words the operator reads
 };
 
+// A parameter's number as the readout prints it, without the unit: as many
+// decimals as `unit` is read in, and a zero never drags a row of them.
+std::string param_number(float value, const std::string& unit);
+
 ParamTextResult parse_param_text(const api::PluginInfo& plugin, const api::PluginParam& p,
                                  const std::string& text);
 

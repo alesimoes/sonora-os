@@ -88,6 +88,8 @@ const char* unit_text(Unit u) {
     case Unit::Seconds: return "s";
     case Unit::Percent: return "%";
     case Unit::Bpm: return "BPM";
+    case Unit::Cents: return "ct";
+    case Unit::Octaves: return "oct";
     default: return "";
     }
 }

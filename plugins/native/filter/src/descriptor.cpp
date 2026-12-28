@@ -21,7 +21,7 @@ const ParamInfo kParams[kParamCount] = {
     {"cutoff", "Cutoff", Unit::Hertz, Taper::Log, 50.0f, 12800.0f, 1000.0f, 20.0f, true, false, false, "%.0f Hz", nullptr, 0},
     {"resonance", "Resonance", Unit::Percent, Taper::Linear, 0.0f, 100.0f, 20.0f, 20.0f, true, false, false, "%.0f %%", nullptr, 0},
     {"poles", "Poles", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, true, "%.0f", kPoleChoices, 2},
-    {"env_amount", "Envelope amount (octaves)", Unit::None, Taper::Linear, -5.0f, 5.0f, 0.0f, 20.0f, true, false, false, "%+.2f oct", nullptr, 0},
+    {"env_amount", "Envelope amount (octaves)", Unit::Octaves, Taper::Linear, -5.0f, 5.0f, 0.0f, 20.0f, true, false, false, "%+.2f oct", nullptr, 0},
     {"env_sens", "Envelope sensitivity", Unit::Decibel, Taper::Linear, 0.0f, 36.0f, 12.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},
     {"response", "Envelope response", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, false, false, "%.0f", kSpeeds, 2},
     {"drive", "Drive", Unit::Decibel, Taper::Linear, 0.0f, 24.0f, 0.0f, 20.0f, true, false, false, "%.1f dB", nullptr, 0},

@@ -27,6 +27,8 @@ const char* unit_name(Unit u) {
         case Unit::Choice: return "choice";
         case Unit::Toggle: return "toggle";
         case Unit::Seconds: return "s";
+        case Unit::Cents: return "ct";
+        case Unit::Octaves: return "oct";
     }
     return "none";
 }

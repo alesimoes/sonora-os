@@ -95,7 +95,7 @@ inline api::PluginInfo filter() {
     return real_unit("filter", "AS Filter",
         {real_log("cutoff", "Cutoff", 50, 12800, 1000, "Hz"), real("resonance", "Resonance", 0, 100, 20, "%"),
          real_choice("poles", "Poles", {"2", "4"}, 1),
-         real("env_amount", "Envelope amount (octaves)", -5, 5, 0, ""),
+         real("env_amount", "Envelope amount (octaves)", -5, 5, 0, "oct"),
          real("env_sens", "Envelope sensitivity", 0, 36, 12, "dB"),
          real_choice("response", "Envelope response", {"smooth", "fast"}), real("drive", "Drive", 0, 24, 0, "dB"),
          real("mix", "Mix", 0, 100, 100, "%"), real("output", "Output", -24, 12, 0, "dB"),
@@ -114,8 +114,8 @@ inline api::PluginInfo rotary() {
 
 inline api::PluginInfo micro_pitch() {
     return real_unit("micro_pitch", "AS Micro Pitch",
-        {real_choice("mode", "Mode", {"detune", "doubler"}), real("detune_a", "Detune up", 0, 50, 9, ""),
-         real("detune_b", "Detune down", 0, 50, 9, ""), real("delay_a", "Delay up", 10, 60, 15, "ms"),
+        {real_choice("mode", "Mode", {"detune", "doubler"}), real("detune_a", "Detune up", 0, 50, 9, "ct"),
+         real("detune_b", "Detune down", 0, 50, 9, "ct"), real("delay_a", "Delay up", 10, 60, 15, "ms"),
          real("delay_b", "Delay down", 10, 60, 22, "ms"), real("width", "Width", 0, 100, 100, "%"),
          real("mono_safety", "Mono safety", 0, 100, 100, "%"), toggle("low_cut_on", "Voice low cut in", 1, ""),
          real_log("low_cut", "Voice low cut", 40, 1000, 300, "Hz"), real("mix", "Mix", 0, 100, 35, "%")},
@@ -124,14 +124,14 @@ inline api::PluginInfo micro_pitch() {
 
 inline api::PluginInfo root() {
     return real_unit("root", "AS Root",
-        {real("note", "Note", 0, 500, 0, "Hz"), real_choice("mode", "Mode", {"enhance", "generate"}),
+        {real("note", "Note", 0, 500, 0, "Hz"), real_choice("mode", "Mode", {"Enhance", "Generate"}),
          real("boost", "Boost", 0, 12, 6, "dB"), real_log("focus", "Focus", 1, 8, 4, ""),
          real("level", "Tone level", -36, 0, -14, "dB"), real_log("glide", "Glide", 5, 100, 25, "ms"),
-         real_choice("tail_mode", "Boost mode", {"without_tail", "with_tail"}),
+         real_choice("tail_mode", "Boost mode", {"No tail", "Tail"}),
          real("tail", "Tail", 50, 800, 250, "ms"), real("tail_amount", "Tail amount", -30, 0, -14, "dB"),
          real("limit", "Limit", -36, 0, -3, "dB"), real("duck", "Duck", 0, 24, 0, "dB"),
          real("duck_threshold", "Duck threshold", -60, 0, -30, "dB"),
-         real_choice("listen", "Listen", {"off", "added"})},
+         real_choice("listen", "Listen", {"Off", "Added"})},
         levels({other("note_hz", "Note", 0, 500), other("added", "Added", -60, 0)}));
 }
 

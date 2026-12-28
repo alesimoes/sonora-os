@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <cctype>
 #include <cmath>
+#include <cstdio>
 #include <cstdlib>
 
 #include "insert_controller.h"
@@ -76,7 +77,31 @@ bool unit_scale(const std::string& typed, const std::string& own, double& scale)
     return false;
 }
 
+// dB is read in tenths, with the hundredth only where one was set (-0.25).
+int db_decimals(float a) {
+    const long hundredths = std::lround(static_cast<double>(a) * 100.0);
+    return hundredths < 1000 && hundredths % 10 != 0 ? 2 : 1;
+}
+
+int decimals_for(float a, const std::string& unit) {
+    if (unit == "dB") return db_decimals(a);
+    if (a < 0.0005f) return 0;
+    if (unit == "%") return std::fabs(a - std::round(a)) < 0.05f ? 0 : 1;
+    if (unit == "ct") return 1;
+    if (unit == "oct") return 2;
+    return a >= 100.0f ? 0 : a >= 10.0f ? 1 : a >= 0.1f ? 2 : 3;
+}
+
 }  // namespace
+
+std::string param_number(float value, const std::string& unit) {
+    const int decimals = decimals_for(std::fabs(value), unit);
+    // Never "-0.0": a value that rounds to zero reads as zero.
+    if (std::fabs(value) < 0.5f * std::pow(10.0f, static_cast<float>(-decimals))) value = 0.0f;
+    char buf[32];
+    std::snprintf(buf, sizeof buf, "%.*f", decimals, static_cast<double>(value));
+    return buf;
+}
 
 ParamTextResult parse_param_text(const api::PluginInfo& plugin, const api::PluginParam& p,
                                  const std::string& text) {

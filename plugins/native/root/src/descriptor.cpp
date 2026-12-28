@@ -13,9 +13,9 @@ namespace sonora::native::root {
 
 namespace {
 
-const char* const kModes[] = {"enhance", "generate"};
-const char* const kTailModes[] = {"without_tail", "with_tail"};
-const char* const kListens[] = {"off", "added"};
+const char* const kModes[] = {"Enhance", "Generate"};
+const char* const kTailModes[] = {"No tail", "Tail"};
+const char* const kListens[] = {"Off", "Added"};
 
 // `note` is linear, not log, because its range holds 0. `listen` has no
 // declick, nor has `tail_mode`: the processor fades them itself, and a bounce must
