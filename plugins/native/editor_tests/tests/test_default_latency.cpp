@@ -176,7 +176,13 @@ void defaults_measure_zero() {
         sonora::measure::Args args;
         args.quality_path = SONORA_ANY_QUALITY_JSON;  // the check reads no bar; Suite wants a file
         sonora::measure::Suite s(e.name, e.make, args);
-        sonora::measure::check_latency(s, {{"default", {}}});
+        // Rotary is measured braked (owner, 2026-12-28): a turning horn moves
+        // away from the microphone while the impulse is read, which the lag
+        // counts as one sample the plugin does not buffer.
+        if (std::string(e.name) == "rotary")
+            sonora::measure::check_latency(s, {{"default, rotors braked", {{"speed", 2.0f}}}});
+        else
+            sonora::measure::check_latency(s, {{"default", {}}});
         expect(s.finish() == 0, std::string(e.name) + ": measured latency differs from reported at default");
     }
 }

@@ -4,11 +4,12 @@
 namespace sonora::native::suites::amp_heads {
 
 HeadFacts razor_facts() {
-    // The maker's stated travel (first research note): presence 10 dB at
-    // 2 kHz, resonance 10 dB at the cabinet's resonance, ours at 120 Hz.
+    // What the circuit as drawn gives at 2 kHz and at 120 Hz, our choice for
+    // the cabinet's resonance. The maker states a nominal 10 dB with no
+    // measurement conditions; the owner chose the drawing (2026-12-28).
     static constexpr StatedRange kRanges[] = {
-        {amp::HeadKnob::Presence, 2000.0, 10.0, 1.5},
-        {amp::HeadKnob::Depth, 120.0, 10.0, 1.5},
+        {amp::HeadKnob::Presence, 2000.0, 8.2, 1.5},
+        {amp::HeadKnob::Depth, 120.0, 13.6, 1.5},
     };
     HeadFacts f;
     // Where the ranges are read. They are the power amp's, and the suite's
