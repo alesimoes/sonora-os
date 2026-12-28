@@ -143,6 +143,9 @@ else
   echo "pre-pr: warning: no python; workflow YAML and quote checks NOT run" >&2
 fi
 
+# 11. No drum kit and no recording (ADR-0400 section 2).
+bash tools/kit-leak-guard.sh --diff "$base" || bad "a drum kit or a recording in the diff (tools/kit-leak-guard.sh)"
+
 if [ "$fail" = 0 ]; then
   echo "pre-pr: ok ($(echo "$changed" | wc -l | tr -d ' ') files). Tests you touched are still yours to run."
 fi

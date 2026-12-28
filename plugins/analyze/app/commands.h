@@ -62,5 +62,7 @@ int run_compare_command(const std::vector<std::string>& args, const std::atomic<
 int run_role_profile_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 // Learn as a tool step: role stems + manifest -> learn_* values per insert (plan finisher.role_rack, L1); `finisher-learn`.
 int run_finisher_learn_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
+// Kits for AS Drum Trigger, from WAV hits or cut out of a song (ADR-0400); `drum-kit`.
+int run_drum_kit_command(const std::vector<std::string>& args, const std::atomic<bool>& cancel);
 
 }  // namespace sonora::analyze::app

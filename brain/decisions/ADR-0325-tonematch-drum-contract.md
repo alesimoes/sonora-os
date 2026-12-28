@@ -12,6 +12,10 @@ ADR-0011 §3.3/§5. Method: ADR-0326. Real-time scope: ADR-0327. Research:
 `brain/research/2026-11-20-neural-drum-tone-match.md`,
 `2026-11-20-drum-tone-matching.md`.
 
+Amended by: ADR-0400 section 2 (a kit a user cuts from a file on their own
+machine is user data; what Sonora ships or fits still never contains audio cut
+from a record).
+
 ## Summary
 
 Kick and snare become Tone Match classes with a plugin of their own, **Tone
