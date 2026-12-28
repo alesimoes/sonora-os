@@ -62,8 +62,8 @@ Item {
             width: parent.width
             spacing: Theme.space1
             Repeater {
-                model: [["mix", pane.lb.kindMix], ["drums", pane.lb.kindDrums], ["kick", pane.lb.kindKick],
-                        ["snare", pane.lb.kindSnare]]
+                model: [["mix", pane.lb.kindMix], ["drums", pane.lb.kindDrums]]
+                           .concat(pane.controller.drums.map((d) => [d.key, d.only]))
                 SButton {
                     required property var modelData
                     objectName: "drumKitKind_" + modelData[0]
@@ -112,13 +112,15 @@ Item {
             id: drums
             spacing: Theme.space1
             Repeater {
-                model: [["kick", pane.lb.kick], ["snare", pane.lb.snare]]
+                model: pane.controller.drums
                 SButton {
                     required property var modelData
-                    objectName: "drumKitDrum_" + modelData[0]
-                    text: modelData[1]
-                    active: pane.v.drum === modelData[0]
-                    onClicked: pane.controller.setDrum(modelData[0])
+                    objectName: "drumKitDrum_" + modelData.key
+                    // Only what this source was searched for.
+                    visible: pane.v.drums.indexOf(modelData.key) >= 0
+                    text: modelData.label
+                    active: pane.v.drum === modelData.key
+                    onClicked: pane.controller.setDrum(modelData.key)
                 }
             }
         }

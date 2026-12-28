@@ -91,6 +91,18 @@ int main() {
     runner.polls = 1;
     CHECK(m.analyze(runner, work, why) && m.poll(runner) && m.state() == dk::ReviewState::NoHits);
 
+    // One tom's own track: that drum alone is reviewed.
+    drumkit::HitDoc tom;
+    tom.source = {"/tmp/test-tom.wav", drumkit::SourceKind::MidTom, 48000, 0, 48000 * 60};
+    tom.hits = {drumkit::fake_hit(1, Drum::MidTom, 80.0f, HitState::Suggested)};
+    tom.mid_tom = drumkit::default_choice(tom, Drum::MidTom);
+    writes(runner, tom);
+    m.set_kind(drumkit::SourceKind::MidTom);
+    CHECK(m.analyze(runner, work, why) && arg_after(runner.last, "--kind") == "mid_tom");
+    CHECK(m.poll(runner) && m.drum() == Drum::MidTom && m.selected() == 1 && m.has_choice());
+    m.next_drum();
+    CHECK(m.drum() == Drum::MidTom && m.drums().size() == 1);
+
     // The analyser's progress and its error share a stream: the error is last.
     CHECK(dk::failure_sentence("sonora-analyze: drum-kit analyze: finding hits\n"
                                "sonora-analyze: drum-kit analyze: song.wav: cannot read\r\n\n") ==

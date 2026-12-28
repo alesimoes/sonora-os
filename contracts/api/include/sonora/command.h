@@ -839,6 +839,9 @@ inline const std::vector<CommandSpec>& command_catalog() {
         // File > Bounce Mix…: the dialog that sends mix.bounce.
         {"window.bounce", CommandTarget::None, "Show or hide the Bounce Mix window",
          false, CommandDomain::Interface},
+        // File > Drum Kits (ADR-0400): kits from hit files or cut from a song.
+        {"window.drum_kits", CommandTarget::None, "Open the Drum Kit Maker",
+         false, CommandDomain::Interface},
         // Setup > Preferences: the operator's own defaults, kept per machine
         // by the interface; the engine is not asked.
         {"window.preferences", CommandTarget::None, "Show or hide the Preferences window",

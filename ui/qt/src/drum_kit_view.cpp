@@ -2,6 +2,8 @@
 // What the window's QML reads (drum_kit_controller.h).
 #include "drum_kit_controller.h"
 
+#include <QStringList>
+
 #include <cmath>
 #include <cstdio>
 #include <filesystem>
@@ -38,16 +40,6 @@ const char* state_word(HitState s) {
     case HitState::None: break;
     }
     return "found";
-}
-
-const char* kind_word(drumkit::SourceKind k) {
-    switch (k) {
-    case drumkit::SourceKind::Drums: return "drums";
-    case drumkit::SourceKind::Kick: return "kick";
-    case drumkit::SourceKind::Snare: return "snare";
-    case drumkit::SourceKind::Mix: break;
-    }
-    return "mix";
 }
 
 QVariantList file_rows(const std::vector<std::string>& files) {
@@ -109,6 +101,11 @@ void DrumKitController::refresh() {
                      .arg(std::lround(m.cymbal_db))
                      .arg(m.clipped_run);
     }
+    QVariantMap files;
+    for (const Drum d : drumkit::kAllDrums)
+        files.insert(QString::fromLatin1(drumkit::drum_word(d)), file_rows(set_.files(d)));
+    QStringList searched;
+    for (const Drum d : review_->drums()) searched.push_back(QString::fromLatin1(drumkit::drum_word(d)));
     QString separator;
     if (doc.separation.used) separator = q(doc.separation.model + " (" + doc.separation.licence_label + ")");
     view_ = QVariantMap{
@@ -119,14 +116,14 @@ void DrumKitController::refresh() {
         {QStringLiteral("playing"), !playing_path_.empty()},
         {QStringLiteral("canLoad"), target_.insert != 0},
         {QStringLiteral("target"), q(target_.name)},
-        {QStringLiteral("kickFiles"), file_rows(set_.files(Drum::Kick))},
-        {QStringLiteral("snareFiles"), file_rows(set_.files(Drum::Snare))},
+        {QStringLiteral("files"), files},
         {QStringLiteral("state"), QString::fromLatin1(ui_drum_kit::state_name(review_->state()))},
         {QStringLiteral("busy"), review_->busy()},
         {QStringLiteral("source"), file_name(review_->source())},
-        {QStringLiteral("kind"), QString::fromLatin1(kind_word(review_->kind()))},
+        {QStringLiteral("kind"), QString::fromLatin1(drumkit::kind_word(review_->kind()))},
         {QStringLiteral("separator"), separator},
-        {QStringLiteral("drum"), review_->drum() == Drum::Kick ? QStringLiteral("kick") : QStringLiteral("snare")},
+        {QStringLiteral("drum"), QString::fromLatin1(drumkit::drum_word(review_->drum()))},
+        {QStringLiteral("drums"), searched},
         {QStringLiteral("detail"), detail},
         {QStringLiteral("hasSelection"), sel != nullptr},
         {QStringLiteral("hasComposite"), doc.composite(review_->drum()) != nullptr},

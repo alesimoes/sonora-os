@@ -61,17 +61,16 @@ ListView {
             id: buttons
             anchors { right: parent.right; rightMargin: Theme.space1; verticalCenter: parent.verticalCenter }
             spacing: Theme.space1
-            SButton {
-                visible: row.modelData.kick
-                text: list.lb.kick
-                tip: list.lb.play
-                onClicked: list.controller.playKit(row.modelData.path, "kick")
-            }
-            SButton {
-                visible: row.modelData.snare
-                text: list.lb.snare
-                tip: list.lb.play
-                onClicked: list.controller.playKit(row.modelData.path, "snare")
+            Repeater {
+                model: list.controller.drums
+                SButton {
+                    id: listen
+                    required property var modelData
+                    visible: row.modelData.drums.indexOf(modelData.key) >= 0
+                    text: modelData.label
+                    tip: list.lb.play
+                    onClicked: list.controller.playKit(row.modelData.path, listen.modelData.key)
+                }
             }
             SButton {
                 objectName: "drumKitLoad"

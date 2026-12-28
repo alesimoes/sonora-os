@@ -71,8 +71,8 @@ void keep_double_kicks(const std::vector<float>& x, std::vector<Onset>& onsets) 
 bool is_cymbal(OnsetKind k) { return k == OnsetKind::Hat || k == OnsetKind::Crash; }
 
 bool drum_of(OnsetKind k, SourceKind source, Drum& drum) {
-    if (source == SourceKind::Kick || source == SourceKind::Snare) {
-        drum = source == SourceKind::Kick ? Drum::Kick : Drum::Snare;
+    if (drumkit::one_drum(source)) {
+        drum = drumkit::drum_of_kind(source);
         return !is_cymbal(k);
     }
     drum = k == OnsetKind::Kick ? Drum::Kick : Drum::Snare;
@@ -82,7 +82,7 @@ bool drum_of(OnsetKind k, SourceKind source, Drum& drum) {
 // What ends a hit's clean stretch. Hats do not: one sits on every eighth, and
 // the score reads their energy instead.
 bool is_boundary(OnsetKind k, SourceKind source) {
-    if (source == SourceKind::Kick || source == SourceKind::Snare) return k != OnsetKind::Hat;
+    if (drumkit::one_drum(source)) return k != OnsetKind::Hat;
     return k == OnsetKind::Kick || k == OnsetKind::Snare || k == OnsetKind::Crash;
 }
 
@@ -155,7 +155,7 @@ std::vector<Found> detect_hits(const std::vector<float>& x, SourceKind kind, con
     for (const Onset& o : onsets)
         if (is_boundary(o.kind, kind)) bounds.push_back(o.sample);
 
-    std::vector<Found> kick, snare;
+    std::vector<Found> by_drum[drumkit::kDrumCount];
     for (const Onset& o : onsets) {
         Found f;
         if (!drum_of(o.kind, kind, f.drum)) continue;
@@ -165,14 +165,14 @@ std::vector<Found> detect_hits(const std::vector<float>& x, SourceKind kind, con
         f.next = after == bounds.end() ? x.size() : *after;
         const auto at = std::lower_bound(bounds.begin(), bounds.end(), o.sample);
         f.prev = at == bounds.begin() ? o.sample : *(at - 1);
-        (f.drum == Drum::Kick ? kick : snare).push_back(f);
+        by_drum[drumkit::drum_index(f.drum)].push_back(f);
     }
-    const bool may_drop = kind == SourceKind::Mix || kind == SourceKind::Drums;
-    judge_class(x, kick, may_drop);
-    judge_class(x, snare, may_drop);
-
-    std::vector<Found> all = std::move(kick);
-    all.insert(all.end(), snare.begin(), snare.end());
+    const bool may_drop = !drumkit::one_drum(kind);
+    std::vector<Found> all;
+    for (std::vector<Found>& hits : by_drum) {
+        judge_class(x, hits, may_drop);
+        all.insert(all.end(), hits.begin(), hits.end());
+    }
     std::sort(all.begin(), all.end(), [](const Found& a, const Found& b) { return a.onset < b.onset; });
     return all;
 }

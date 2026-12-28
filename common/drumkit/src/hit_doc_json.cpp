@@ -12,7 +12,6 @@ using json::Value;
 
 namespace {
 
-constexpr const char* kKindWords[] = {"mix", "drums", "kick", "snare"};
 constexpr const char* kVerdictWords[] = {"good", "usable", "poor"};
 constexpr const char* kStateWords[] = {"none", "suggested", "accepted", "rejected"};
 constexpr const char* kModeWords[] = {"none", "single", "composite", "set"};
@@ -100,7 +99,7 @@ bool read_hit(const Value& v, std::size_t place, Hit& h, std::string& error) {
     return true;
 }
 
-bool read_choice(const Value& v, const char* where, PieceChoice& c, std::string& error) {
+bool read_choice(const Value& v, const std::string& where, PieceChoice& c, std::string& error) {
     Fields f(v, where, error);
     f.word("mode", c.mode, kModeWords);
     f.integer("hit_id", c.hit_id, 0, kMaxId);
@@ -174,8 +173,7 @@ bool hit_doc_to_json(const HitDoc& doc, std::string& text, std::string& error) {
         composites.push(std::move(o));
     }
     root.set("composites", std::move(composites));
-    root.set("kick", choice_value(doc.kick));
-    root.set("snare", choice_value(doc.snare));
+    for (const Drum d : kAllDrums) root.set(drum_word(d), choice_value(doc.choice(d)));
     return json::write(root, text, error);
 }
 
@@ -196,9 +194,9 @@ bool hit_doc_from_json(const std::string& text, HitDoc& doc, std::string& error)
     const Value* source = f.get("source");
     const Value* separation = f.get("separation");
     const std::vector<Value>* hits = f.array("hits", kMaxHits);
-    const std::vector<Value>* composites = f.array("composites", 2);
-    const Value* kick = f.get("kick");
-    const Value* snare = f.get("snare");
+    const std::vector<Value>* composites = f.array("composites", kDrumCount);
+    const Value* choices[kDrumCount] = {};
+    for (const Drum d : kAllDrums) choices[drum_index(d)] = f.get(drum_word(d));
     if (!f.done()) return false;
 
     HitDoc out;
@@ -213,10 +211,11 @@ bool hit_doc_from_json(const std::string& text, HitDoc& doc, std::string& error)
         if (!read_composite(v, c, error)) return false;
         out.composites.push_back(std::move(c));
     }
-    if (!read_choice(*kick, "the kick's choice", out.kick, error) ||
-        !read_choice(*snare, "the snare's choice", out.snare, error) || !check_hit_doc(out, error)) {
-        return false;
+    for (const Drum d : kAllDrums) {
+        const std::string where = std::string("the ") + drum_name(d) + "'s choice";
+        if (!read_choice(*choices[drum_index(d)], where, out.choice(d), error)) return false;
     }
+    if (!check_hit_doc(out, error)) return false;
     doc = std::move(out);
     return true;
 }

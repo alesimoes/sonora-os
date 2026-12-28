@@ -12,6 +12,8 @@
 #include <filesystem>
 #include <fstream>
 
+#include <QStringList>
+
 #include "drum_kit_controller.h"
 #include "register_types.h"
 #include "sonora/drumkit/fakes.h"
@@ -103,13 +105,20 @@ void from_hit_files() {
     r.c->playFile(snare);
     CHECK(r.sent.back().first == "loop.preview.start" && r.v("playing").toBool());
     r.c->addHit(snare, "snare");
-    CHECK(r.v("snareFiles").toList().size() == 1);
+    CHECK(r.v("files").toMap().value("snare").toList().size() == 1);
+    r.c->addHit(snare, "floor_tom");
+    CHECK(r.v("files").toMap().value("floor_tom").toList().size() == 1);
+    // Asked for again while open, from a menu and then from the plug-in.
+    CHECK(!r.c->open(-1, -1) && !r.v("canLoad").toBool());
+    CHECK(!r.c->open(0, 0) && r.v("canLoad").toBool());
+    CHECK(r.v("files").toMap().value("snare").toList().size() == 1);
     CHECK(!r.c->close());  // unsaved, said once
     r.c->save(false);
     CHECK(!r.v("notice").toString().isEmpty());  // no name yet
     r.c->setName("Room");
     r.c->saveAndLoad();
     CHECK(r.c->kits().size() == 1);
+    CHECK(r.c->kits()[0].toMap().value("drums").toStringList() == QStringList({"snare", "floor_tom"}));
     CHECK(r.sent.back().first == "plugin.file.set");
     CHECK(r.c->onFileReply(r.seq, true, ""));
     CHECK(!r.c->onFileReply(r.seq, true, ""));

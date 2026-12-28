@@ -1,0 +1,100 @@
+{
+  "schema": 1,
+  "native": "vocal_rider",
+  "name": "AS Vocal Rider",
+  "product": "AS Vocal Rider",
+  "family": "Dynamics",
+  "title": "AS Vocal Rider automatic fader",
+  "tagline": "Keeps a voice at one level by moving a fader for you, and leaves silence and breaths where they are.",
+  "what": "The unit reads how loud the voice is, K-weighted as in loudness meters, and moves one gain for all channels toward Target, never further than Range down or Range up. Under Idle level it stops reading and the fader goes back to 0 dB. It does not change the tone and has no latency.",
+  "when": [
+    "A vocal whose phrases or words jump in level.",
+    "Before a compressor, so the compressor works evenly and less hard.",
+    "Speech and narration with a moving distance to the microphone."
+  ],
+  "how_to": [
+    "Put it first on the vocal track, before the compressor.",
+    "Set Idle level above the room noise and breaths and under the quietest sung word: the panel says RIDING or IDLE.",
+    "Set Target near the level of an average phrase, so the fader moves both ways.",
+    "Open Range down and Range up only as far as needed.",
+    "Pick Attack: Slow follows phrases, Fast follows words."
+  ],
+  "controls": [
+    {
+      "key": "target",
+      "label": "Target",
+      "range": "-36 to -6 dB",
+      "default": "-18 dB",
+      "what": "The level the voice is ridden to. K-weighted, so it reads like loudness: a 1 kHz tone reads 3 dB under its peak.",
+      "tips": ""
+    },
+    {
+      "key": "range_min",
+      "label": "Range down",
+      "range": "-12 to 0 dB",
+      "default": "-6 dB",
+      "what": "The furthest the fader may go down.",
+      "tips": ""
+    },
+    {
+      "key": "range_max",
+      "label": "Range up",
+      "range": "0 to 12 dB",
+      "default": "+6 dB",
+      "what": "The furthest the fader may go up.",
+      "tips": "Large values also raise whatever bleeds into the microphone."
+    },
+    {
+      "key": "attack",
+      "label": "Attack",
+      "range": "slow, fast",
+      "default": "slow",
+      "what": "How fast the voice is read and the fader moves: slow reads over 300 ms, moves down in 200 ms and up in 800 ms; fast reads over 100 ms, down in 30 ms and up in 150 ms.",
+      "tips": ""
+    },
+    {
+      "key": "idle_level",
+      "label": "Idle level",
+      "range": "-70 to -20 dB",
+      "default": "-45 dB",
+      "what": "Under this level there is no voice: the fader returns to 0 dB. It comes back to work at this level and lets go 3 dB under it.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 to 12 dB",
+      "default": "0 dB",
+      "what": "Level after the fader.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Mean over channels of the K-weighted squares (ITU-R BS.1770-5 Annex 1). A 10 ms follower decides voice or idle; a second one, updated only with voice, reads the level. The gain wanted is Target minus level, held to the range, and smoothed in dB."
+    },
+    {
+      "topic": "Latency",
+      "text": "None; no look-ahead, so a very sudden shout is turned down after it starts."
+    },
+    {
+      "topic": "Quality modes",
+      "text": "None."
+    },
+    {
+      "topic": "Side chain",
+      "text": "None."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo, one gain for both."
+    },
+    {
+      "topic": "Automation",
+      "text": "The fader's moves are not written to the track's automation."
+    }
+  ],
+  "circuit": "circuits/vocal_rider.svg",
+  "circuit_caption": "The voice is weighted and read, the difference to Target is held to the range and moves one fader; under Idle level the fader goes back to 0 dB."
+}

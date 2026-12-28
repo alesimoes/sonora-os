@@ -16,7 +16,7 @@ green lamp per hit, few large knobs.
 
 ```
 +--------------------------------------------------------------------------+
-| AS Drum Trigger   [ KICK | SNARE ]                       (o) HIT  [ byp ]|  28
+| AS Drum Trigger [KICK|SNARE|HI TOM|MID TOM|FLOOR]        (o) HIT  [ byp ]|  28
 +--------------------------------------------------------------------------+
 | KIT [Kit name        v]  1 layer, 4 takes            [Make a kit...]     |  32
 +--------------------------------------------------------------------------+
@@ -71,10 +71,10 @@ green lamp per hit, few large knobs.
 +----------------------------------------------------------------------------+
 | SOURCE  file name                              [Choose file] [Use track]   |
 |  ~~~~~~~~~[======= region =======]~~~~~~~~~~~~~~~~~~~~~  [Whole song]      |
-|  This is: (o) Song  ( ) Drums only  ( ) Kick only  ( ) Snare only          |
+|  This is: (o) Song  ( ) Drums only  ( ) Kick / Snare / each tom only       |
 |  Separator: installed name  [NC model]                          [Analyze]  |
 +------------------------------------------+---------------------------------+
-| [ KICK 14 ] [ SNARE 6 ]     sort: best   | SELECTED HIT                    |
+| [ KICK 14 ] [ SNARE 6 ] (1) sort: best   | SELECTED HIT                    |
 |  *  91 Good    0:41.2  ~~|\_____         |   ~~~|\  waveform, shaded where |
 |  *  84 Good    1:02.7  ~~|\____          |      | \____ the next hit starts|
 |  *  composite of 14     ~|\_______       |  Free tail          310 ms      |
@@ -92,12 +92,15 @@ green lamp per hit, few large knobs.
 +----------------------------------------------------------------------------+
 ```
 
+(1) The drums this source was searched for: kick and snare, or the one drum it
+is said to hold. The files tab lists all five.
+
 **Each piece is one hit by default**: the best kept one is marked "in the kit",
 and Enter puts the selected hit there. The Kit row reads `Kick: this hit |
 composite | set`; composite is off until chosen.
 
 **WAV hits**: `[Add WAV hit...]` beside `Choose file` adds a file straight to the
-kick or the snare, plays it, and needs no Analyze. With only WAV hits the list
+kick, the snare or a tom, plays it, and needs no Analyze. With only WAV hits the list
 shows them by file name, without score or verdict.
 
 `*` kept (accepted, or suggested in a lighter tone), `-` not kept, `x`
@@ -114,7 +117,7 @@ buttons are off with that reason.
 | O | in song |
 | A / R | accept / reject, then the next hit |
 | U | back to suggested |
-| Tab | kick / snare |
+| Tab | next drum |
 | Ctrl+Z | undo in this window |
 | Esc | stop, then close (asks when there are unsaved choices) |
 
@@ -135,6 +138,7 @@ separator never reads Good.
 ## 3. Words
 
 English and Portuguese in the window's text table: Kick / Bumbo, Snare / Caixa,
+High tom / Tom agudo, Mid tom / Tom medio (with accent), Floor tom / Surdo,
 Accept / Aceitar, Reject / Rejeitar, In song / Na musica (with accent in the
 table), Make a kit / Criar kit, Leakage / Vazamento, Align / Alinhar.
 

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The Drum Kit Maker's file list (the appliance has no desktop dialog). With
-// `choosing` a file has one button, Choose file; else Play and add as kick or
-// snare.
+// `choosing` a file has one button, Choose file; else Play and add to one of the kit's
+// drums.
 import QtQuick
 import Sonora
 
@@ -81,15 +81,16 @@ Item {
                     text: br.lb.play
                     onClicked: br.controller.playFile(row.modelData.path)
                 }
-                SButton {
-                    visible: !br.choosing
-                    text: br.lb.addKick
-                    onClicked: br.controller.addHit(row.modelData.path, "kick")
-                }
-                SButton {
-                    visible: !br.choosing
-                    text: br.lb.addSnare
-                    onClicked: br.controller.addHit(row.modelData.path, "snare")
+                Repeater {
+                    model: br.controller.drums
+                    SButton {
+                        required property var modelData
+                        objectName: "drumKitAdd_" + modelData.key
+                        visible: !br.choosing
+                        text: modelData.add
+                        tip: modelData.label
+                        onClicked: br.controller.addHit(row.modelData.path, modelData.key)
+                    }
                 }
                 SButton {
                     visible: br.choosing

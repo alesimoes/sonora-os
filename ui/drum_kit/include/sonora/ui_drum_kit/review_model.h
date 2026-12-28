@@ -51,6 +51,9 @@ public:
     const drumkit::HitDoc& document() const { return doc_; }
     drumkit::Drum drum() const { return drum_; }
     void set_drum(drumkit::Drum d);
+    // What this source was searched for: kick and snare, or its one drum.
+    std::vector<drumkit::Drum> drums() const;
+    void next_drum();  // round those
     // The hits of the shown drum, best first.
     std::vector<const drumkit::Hit*> shown() const;
     std::uint32_t selected() const { return selected_; }

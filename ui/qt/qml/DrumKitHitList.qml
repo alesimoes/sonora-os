@@ -8,17 +8,18 @@ Item {
     id: hl
     required property var controller
     required property string drum
+    required property string label
     required property var rows
     readonly property var lb: controller.labels
 
     Text {
         id: head
-        text: (hl.drum === "kick" ? hl.lb.kick : hl.lb.snare) + "  " + hl.rows.length
+        text: hl.label + "  " + hl.rows.length
         color: Theme.text
         font { family: Theme.fontFamily; pixelSize: Theme.textSmall; weight: Font.DemiBold }
     }
     Text {
-        anchors { top: head.bottom; topMargin: Theme.space2 }
+        anchors { left: head.right; leftMargin: Theme.space3; baseline: head.baseline }
         visible: hl.rows.length === 0
         text: hl.lb.filesEmpty
         color: Theme.textSecondary

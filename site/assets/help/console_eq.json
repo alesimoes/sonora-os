@@ -1,0 +1,179 @@
+{
+  "schema": 1,
+  "native": "console_eq",
+  "name": "AS Console EQ",
+  "product": "AS Console EQ",
+  "family": "EQ",
+  "title": "AS Console EQ three-band console module",
+  "tagline": "A console module's EQ: stepped frequencies, a high pass, a Q on every band and a driven transformer input.",
+  "what": "An input transformer you can drive, an 18 dB/oct high pass, a low band and a high band that switch between shelf and bell, and a mid bell. Frequencies are stepped as on a module; a Q on every band and on the high pass goes beyond the original layout. The values are ours and generic.",
+  "when": [
+    "Tracking and mixing drums, bass, guitars and voices where a few broad moves are enough.",
+    "Weight and attack on a kick or snare with one low and one mid step.",
+    "Iron colour in the low end by raising Drive; the level does not change."
+  ],
+  "how_to": [
+    "Set High pass first to clear rumble.",
+    "Pick a frequency on the ring, then turn the centre knob to boost or cut.",
+    "Use Q to widen or narrow a bell, or to give a shelf a bump at its corner.",
+    "Raise Drive for transformer colour; use Output to match levels."
+  ],
+  "controls": [
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "-20 to +10 dB",
+      "default": "0 dB",
+      "what": "Level into the input transformer, divided out after it: sets distortion, not loudness.",
+      "tips": ""
+    },
+    {
+      "key": "high_freq",
+      "label": "High frequency",
+      "range": "8, 10, 12, 16 kHz",
+      "default": "12 kHz",
+      "what": "Stepped high band frequency. On the shelf it is the half-gain point.",
+      "tips": ""
+    },
+    {
+      "key": "high_q",
+      "label": "High Q",
+      "range": "0.5 to 2.5",
+      "default": "0.71",
+      "what": "Shelf resonance, or bell width.",
+      "tips": ""
+    },
+    {
+      "key": "high_bell",
+      "label": "High shape",
+      "range": "shelf, bell",
+      "default": "shelf",
+      "what": "Turns the high band into a bell.",
+      "tips": ""
+    },
+    {
+      "key": "high_gain",
+      "label": "High gain",
+      "range": "-16 to +16 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the high band.",
+      "tips": ""
+    },
+    {
+      "key": "mid_freq",
+      "label": "Mid frequency",
+      "range": "off, 360, 700 Hz, 1.6, 3.2, 4.8, 7.2 kHz",
+      "default": "off",
+      "what": "Stepped mid bell frequency; off takes the band out.",
+      "tips": ""
+    },
+    {
+      "key": "mid_gain",
+      "label": "Mid gain",
+      "range": "-18 to +18 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the mid bell.",
+      "tips": ""
+    },
+    {
+      "key": "mid_q",
+      "label": "Mid Q",
+      "range": "0.5 to 2.5",
+      "default": "0.9",
+      "what": "Width of the mid bell.",
+      "tips": ""
+    },
+    {
+      "key": "low_freq",
+      "label": "Low frequency",
+      "range": "off, 35, 60, 110, 220 Hz",
+      "default": "off",
+      "what": "Stepped low band frequency; off takes the band out.",
+      "tips": ""
+    },
+    {
+      "key": "low_q",
+      "label": "Low Q",
+      "range": "0.5 to 2.5",
+      "default": "0.71",
+      "what": "Shelf resonance, or bell width.",
+      "tips": ""
+    },
+    {
+      "key": "low_bell",
+      "label": "Low shape",
+      "range": "shelf, bell",
+      "default": "shelf",
+      "what": "Turns the low band into a bell.",
+      "tips": ""
+    },
+    {
+      "key": "low_gain",
+      "label": "Low gain",
+      "range": "-16 to +16 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the low band.",
+      "tips": ""
+    },
+    {
+      "key": "hpf_freq",
+      "label": "High pass",
+      "range": "off, 50, 80, 160, 300 Hz",
+      "default": "off",
+      "what": "18 dB per octave high pass.",
+      "tips": ""
+    },
+    {
+      "key": "hpf_q",
+      "label": "High pass Q",
+      "range": "0.5 to 2.5",
+      "default": "1.0",
+      "what": "Height at the corner: 1.0 is flat.",
+      "tips": ""
+    },
+    {
+      "key": "eq_in",
+      "label": "EQ in",
+      "range": "off, on",
+      "default": "on",
+      "what": "Takes the high pass and the three bands in or out; the transformer stays.",
+      "tips": ""
+    },
+    {
+      "key": "phase",
+      "label": "Phase invert",
+      "range": "off, on",
+      "default": "off",
+      "what": "Flips the polarity.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-18 to +18 dB",
+      "default": "0 dB",
+      "what": "Level after the EQ.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Input times drive into an iron core (Jiles-Atherton, 5 Hz corner, not oversampled), divided by the drive; then the high pass (a second-order and a first-order section), low, mid and high, polarity and output."
+    },
+    {
+      "topic": "Filters",
+      "text": "Matched second-order designs run as trapezoidal SVFs whose coefficients ramp over 16 samples; a stepped frequency glides in 20 ms; a band at 0 dB is not run."
+    },
+    {
+      "topic": "Latency",
+      "text": "Zero in every configuration."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/console_eq.svg",
+  "circuit_caption": "Signal flow: transformer input, high pass, three bands, output."
+}

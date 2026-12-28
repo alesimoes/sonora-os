@@ -71,7 +71,7 @@ struct AnalyzeRequest {
 };
 
 std::vector<std::string> analyze_args(const AnalyzeRequest& r);
-// `id` is a hit id, "composite-kick" or "composite-snare".
+// `id` is a hit id, or "composite-" and the drum's word.
 std::vector<std::string> audition_args(const std::string& hits, const std::string& id, const std::string& out);
 std::vector<std::string> build_args(const std::string& hits, const std::string& name, const std::string& out);
 

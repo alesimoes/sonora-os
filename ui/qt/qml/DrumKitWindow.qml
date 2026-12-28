@@ -18,8 +18,8 @@ Item {
     focus: visible
 
     function show(track, slot) {
-        controller.open(track, slot)
-        saveBar.clear()
+        // Already open: what was chosen and typed stays.
+        if (controller.open(track, slot)) saveBar.clear()
         visible = true
         forceActiveFocus()
     }
@@ -46,7 +46,7 @@ Item {
         else if (song && e.key === Qt.Key_A) controller.accept()
         else if (song && e.key === Qt.Key_R) controller.reject()
         else if (song && e.key === Qt.Key_U) controller.resetHit()
-        else if (song && e.key === Qt.Key_Tab) controller.setDrum(v.drum === "kick" ? "snare" : "kick")
+        else if (song && e.key === Qt.Key_Tab) controller.nextDrum()
         else if (song && e.key === Qt.Key_Z && (e.modifiers & Qt.ControlModifier)) controller.undo()
         else acted = false
         e.accepted = acted
@@ -128,20 +128,24 @@ Item {
                     width: Math.round(parent.width * 0.55)
                     controller: win.controller
                 }
-                DrumKitHitList {
-                    anchors { top: browser.top; left: browser.right; leftMargin: Theme.space3; right: parent.right }
-                    height: (browser.height - Theme.space3) / 2
-                    controller: win.controller
-                    drum: "kick"
-                    rows: win.v.kickFiles
-                }
-                DrumKitHitList {
-                    anchors { bottom: parent.bottom; left: browser.right; leftMargin: Theme.space3
-                              right: parent.right }
-                    height: (browser.height - Theme.space3) / 2
-                    controller: win.controller
-                    drum: "snare"
-                    rows: win.v.snareFiles
+                Column {
+                    id: chosen
+                    anchors { top: browser.top; bottom: parent.bottom; left: browser.right
+                              leftMargin: Theme.space3; right: parent.right }
+                    spacing: Theme.space2
+                    Repeater {
+                        id: chosenDrums
+                        model: win.controller.drums
+                        DrumKitHitList {
+                            required property var modelData
+                            width: chosen.width
+                            height: (chosen.height - (chosenDrums.count - 1) * chosen.spacing) / Math.max(1, chosenDrums.count)
+                            controller: win.controller
+                            drum: modelData.key
+                            label: modelData.label
+                            rows: win.v.files[modelData.key]
+                        }
+                    }
                 }
             }
 

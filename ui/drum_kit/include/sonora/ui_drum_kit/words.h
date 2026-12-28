@@ -13,11 +13,14 @@ namespace sonora::ui_drum_kit {
 
 struct Words {
     const char *title, *close, *tab_files, *tab_song, *tab_kits;
-    const char *kick, *snare, *add_kick, *add_snare, *remove, *play, *stop;
+    // By drumkit::Drum: its name, the button that adds a hit to it, and the
+    // source that holds only it.
+    const char *drum[drumkit::kDrumCount], *add[drumkit::kDrumCount], *only[drumkit::kDrumCount];
+    const char *remove, *play, *stop;
     const char *name, *save, *save_load, *replace, *load, *erase, *confirm_erase;
     const char *files_hint, *files_empty, *kits_empty, *up;
     const char *choose_file, *source_none, *from, *to, *whole, *analyze, *analyzing;
-    const char *kind_mix, *kind_drums, *kind_kick, *kind_snare;
+    const char *kind_mix, *kind_drums;
     const char *song_caution, *accept, *reject, *reset, *in_song, *use_this;
     const char *mode_single, *mode_composite, *mode_set, *mode_none, *undo;
     const char *good, *usable, *poor;

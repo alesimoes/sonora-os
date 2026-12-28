@@ -73,6 +73,7 @@
         "window.config_recall",
         "window.config_store",
         "window.configurations",
+        "window.drum_kits",
         "window.event_list",
         "window.groups_list",
         "window.latency",

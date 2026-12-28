@@ -898,8 +898,8 @@ private:
     };
     std::map<uint32_t, PendingFileSet> file_sets_;  // by hosting_'s request id
     // (insert, slot) -> the path chosen this session, empty for the default.
-    // A slot absent here shows empty: what the state restored is the
-    // plug-in's own. Cleared when a session opens.
+    // A slot absent here shows the session's copy its insert's state names.
+    // Cleared when a session opens.
     std::map<std::pair<model::Id, std::string>, std::string> file_paths_;
     // An Undo over the Mix Assistant's step also puts its values back, and
     // a Redo over it sets them again (ADR-0366). False: not ours.

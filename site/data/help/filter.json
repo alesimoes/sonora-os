@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "native": "filter",
+  "name": "AS Filter",
+  "product": "AS Filter",
+  "family": "Filter",
+  "title": "AS Filter resonant ladder filter",
+  "tagline": "A low-pass ladder that resonates, sings and follows the playing.",
+  "what": "A four-stage low-pass ladder with resonance up to self-oscillation, a saturator at the feedback point and an envelope that moves the cutoff with the level of the input. The output can be taken after two or four stages.",
+  "when": [
+    "Synth and bass sounds that need a moving low-pass.",
+    "Envelope wah on guitar or clavinet.",
+    "Shaping drum loops.",
+    "A sine tone from silence, as a creative effect."
+  ],
+  "how_to": [
+    "Set Cutoff and Resonance.",
+    "Choose 2 or 4 poles.",
+    "Raise Envelope for the cutoff to follow the playing, then set Sensitivity and Response.",
+    "Add Drive for colour and trim Output."
+  ],
+  "controls": [
+    {
+      "key": "cutoff",
+      "label": "Cutoff",
+      "range": "50 Hz to 12.8 kHz",
+      "default": "1000 Hz",
+      "what": "The corner of the low-pass, over eight octaves.",
+      "tips": ""
+    },
+    {
+      "key": "resonance",
+      "label": "Resonance",
+      "range": "0 to 100 %",
+      "default": "20 %",
+      "what": "Emphasis at the cutoff. Above about 89 % the filter oscillates at the cutoff.",
+      "tips": "Lower Output before turning it all the way up."
+    },
+    {
+      "key": "poles",
+      "label": "Poles",
+      "range": "2, 4",
+      "default": "4",
+      "what": "Slope: 12 or 24 dB per octave. The resonance loop is the same for both.",
+      "tips": ""
+    },
+    {
+      "key": "env_amount",
+      "label": "Envelope",
+      "range": "-5 to +5 octaves",
+      "default": "0 oct",
+      "what": "How far the envelope moves the cutoff; below zero it moves it down.",
+      "tips": ""
+    },
+    {
+      "key": "env_sens",
+      "label": "Sensitivity",
+      "range": "0 to 36 dB",
+      "default": "12 dB",
+      "what": "Gain into the envelope follower. At 0 dB only a full-scale input moves it all the way.",
+      "tips": ""
+    },
+    {
+      "key": "response",
+      "label": "Response",
+      "range": "smooth, fast",
+      "default": "smooth",
+      "what": "Smooth: 15 ms attack, 250 ms release. Fast: 1 ms and 60 ms.",
+      "tips": ""
+    },
+    {
+      "key": "drive",
+      "label": "Drive",
+      "range": "0 to 24 dB",
+      "default": "0 dB",
+      "what": "Level into the saturator, taken off again after the filter.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Blend with the unfiltered signal, time aligned.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-24 to +12 dB",
+      "default": "0 dB",
+      "what": "Level after the mix.",
+      "tips": ""
+    },
+    {
+      "key": "quality",
+      "label": "Quality",
+      "range": "eco (2x), standard (4x), high (8x), off (no latency)",
+      "default": "off (no latency)",
+      "what": "Oversampling of the filter. Off adds no delay; the others reduce aliasing and add latency that is reported to the host.",
+      "tips": "Use standard or high when driving hard."
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Ladder",
+      "text": "Four trapezoidal one-pole low-passes with inverted feedback from the fourth, the loop solved within the sample."
+    },
+    {
+      "topic": "Resonance",
+      "text": "Feedback gain 0 to 4.5; the linear loop oscillates at 4. Half of the lost pass band is given back: -4.4 dB at the edge of oscillation."
+    },
+    {
+      "topic": "Stability",
+      "text": "The saturator bounds the loop input, so the stages stay bounded however fast the cutoff moves."
+    },
+    {
+      "topic": "Envelope",
+      "text": "Peak follower on the louder channel; one cutoff for both channels."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo."
+    }
+  ],
+  "circuit": "circuits/filter.svg",
+  "circuit_caption": "Four low-pass stages inside a feedback loop, the cutoff moved by the input's envelope."
+}

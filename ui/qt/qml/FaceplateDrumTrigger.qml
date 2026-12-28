@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS Drum Trigger: the faceplate of our kick and snare replacer
+// AS Drum Trigger: the faceplate of our drum replacer, one insert per drum track
 // (plugins/native/drumtrigger), docs/design/drum-trigger.md. A matte charcoal
 // rack module: the kit on top, then the hit strip, which leads; under it the
 // detector and the key, the sample and its timing, and what is listened to
@@ -72,7 +72,8 @@ FacePanel {
         x: 20; y: 13; text: "AS Drum Trigger"; color: unit.ink
         font { family: Theme.fontFamily; pixelSize: 15; weight: Font.Bold; letterSpacing: 1.2 }
     }
-    FaceDrumSegments { face: unit.face; param: "drum"; x: 214; y: 11; labels: ["KICK", "SNARE"]; segmentWidth: 62 }
+    FaceDrumSegments { face: unit.face; param: "drum"; x: 192; y: 11; segmentWidth: 53
+                       labels: ["KICK", "SNARE", "HI TOM", "MID TOM", "FLOOR"] }
     Rectangle {
         id: lamp
         property bool lit: false

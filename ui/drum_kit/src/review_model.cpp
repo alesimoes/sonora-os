@@ -4,6 +4,7 @@
 #include <algorithm>
 #include <filesystem>
 #include <fstream>
+#include <iterator>
 #include <sstream>
 #include <system_error>
 
@@ -23,8 +24,6 @@ std::string read_file(const std::string& path) {
     ss << in.rdbuf();
     return ss.str();
 }
-
-drumkit::PieceChoice& choice_of(drumkit::HitDoc& d, Drum drum) { return drum == Drum::Kick ? d.kick : d.snare; }
 
 drumkit::Hit* find(drumkit::HitDoc& d, std::uint32_t id) {
     for (drumkit::Hit& h : d.hits)
@@ -138,9 +137,27 @@ void ReviewModel::take_document() {
     undo_.clear();
     dirty_ = false;
     state_ = doc_.hits.empty() ? ReviewState::NoHits : ReviewState::Reviewed;
-    drum_ = Drum::Kick;
-    if (shown().empty()) drum_ = Drum::Snare;
+    const std::vector<Drum> searched = drums();
+    drum_ = searched.front();
+    for (const Drum d : searched) {
+        if (std::none_of(doc_.hits.begin(), doc_.hits.end(), [d](const drumkit::Hit& h) { return h.drum == d; })) continue;
+        drum_ = d;
+        break;
+    }
     selected_ = shown().empty() ? 0 : shown().front()->id;
+}
+
+std::vector<Drum> ReviewModel::drums() const {
+    std::vector<Drum> out;
+    for (const Drum d : drumkit::kAllDrums)
+        if (drumkit::searched_for(doc_.source.kind, d)) out.push_back(d);
+    return out;
+}
+
+void ReviewModel::next_drum() {
+    const std::vector<Drum> list = drums();
+    const auto at = std::find(list.begin(), list.end(), drum_);
+    set_drum(at == list.end() || at + 1 == list.end() ? list.front() : *(at + 1));
 }
 
 void ReviewModel::set_drum(Drum d) {
@@ -179,8 +196,8 @@ void ReviewModel::remember() {
 
 // A choice must not name a hit that was just rejected.
 void ReviewModel::repair_choices() {
-    for (Drum d : {Drum::Kick, Drum::Snare}) {
-        drumkit::PieceChoice& c = choice_of(doc_, d);
+    for (const Drum d : drumkit::kAllDrums) {
+        drumkit::PieceChoice& c = doc_.choice(d);
         const drumkit::Hit* h = c.mode == PieceMode::SingleHit ? doc_.hit(c.hit_id) : nullptr;
         const bool set_empty =
             c.mode == PieceMode::Set && std::none_of(doc_.hits.begin(), doc_.hits.end(), [d](const drumkit::Hit& x) {
@@ -198,7 +215,7 @@ bool ReviewModel::set_state_of(std::uint32_t id, HitState s) {
     h = find(doc_, id);
     h->state = s;
     // The first hit kept of a drum becomes that drum.
-    drumkit::PieceChoice& c = choice_of(doc_, h->drum);
+    drumkit::PieceChoice& c = doc_.choice(h->drum);
     if (drumkit::kept(s) && c.mode == PieceMode::None) c = {PieceMode::SingleHit, id};
     repair_choices();
     return true;
@@ -226,7 +243,7 @@ bool ReviewModel::use_selected() {
     if (!h || busy()) return false;
     remember();
     find(doc_, selected_)->state = HitState::Accepted;
-    choice_of(doc_, drum_) = {PieceMode::SingleHit, selected_};
+    doc_.choice(drum_) = {PieceMode::SingleHit, selected_};
     return true;
 }
 
@@ -239,7 +256,7 @@ bool ReviewModel::set_mode(Drum drum, PieceMode mode) {
         }))
         return false;
     remember();
-    choice_of(doc_, drum) = {mode, 0};
+    doc_.choice(drum) = {mode, 0};
     return true;
 }
 
@@ -252,7 +269,8 @@ bool ReviewModel::undo() {
 }
 
 bool ReviewModel::has_choice() const {
-    return doc_.kick.mode != PieceMode::None || doc_.snare.mode != PieceMode::None;
+    return std::any_of(std::begin(drumkit::kAllDrums), std::end(drumkit::kAllDrums),
+                       [this](Drum d) { return doc_.choice(d).mode != PieceMode::None; });
 }
 
 }  // namespace sonora::ui_drum_kit

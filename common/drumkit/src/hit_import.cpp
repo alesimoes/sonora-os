@@ -134,13 +134,13 @@ void widen(std::vector<float>& audio) {
 
 bool import_hits(const std::string& name, const std::string& source_note, const std::vector<HitFile>& files,
                  DrumKit& kit, std::vector<HitImportReport>& reports, std::string& error) {
-    if (files.size() > 2 * std::size_t{kMaxRoundRobins}) return refuse(error, "too many hits for one kit");
+    if (files.size() > kDrumCount * std::size_t{kMaxRoundRobins}) return refuse(error, "too many hits for one kit");
     DrumKit out;
     out.name = name;
     out.source_note = source_note;
     std::vector<HitImportReport> notes;
     std::vector<std::uint32_t> widths;
-    std::uint32_t takes[2] = {0, 0};
+    std::uint32_t takes[kDrumCount] = {};
     for (const HitFile& f : files) {
         Loaded hit;
         Sample s;
@@ -151,7 +151,7 @@ bool import_hits(const std::string& name, const std::string& source_note, const 
             error = why.compare(0, f.path.size(), f.path) == 0 ? why : f.path + ": " + why;
             return false;
         }
-        s.round_robin = takes[static_cast<std::size_t>(f.drum)]++;
+        s.round_robin = takes[drum_index(f.drum)]++;
         s.audio = std::move(hit.audio);
         out.channels = std::max(out.channels, hit.channels);
         widths.push_back(hit.channels);

@@ -62,15 +62,6 @@ int fail(const char* verb, const std::string& why) {
     return why == "cancelled" ? 130 : 1;
 }
 
-bool parse_kind(const std::string& v, drumkit::SourceKind& k) {
-    if (v == "mix") k = drumkit::SourceKind::Mix;
-    else if (v == "drums") k = drumkit::SourceKind::Drums;
-    else if (v == "kick") k = drumkit::SourceKind::Kick;
-    else if (v == "snare") k = drumkit::SourceKind::Snare;
-    else return false;
-    return true;
-}
-
 bool parse_region(const std::string& v, double& start, double& end) {
     if (v.empty()) return true;
     const std::size_t colon = v.find(':');
@@ -115,7 +106,7 @@ int run_analyze(const Args& a, const std::atomic<bool>& cancel) {
     req.work_dir = a.get("--work");
     const std::string out = a.get("--out");
     const std::string mode = a.get("--separate").empty() ? "auto" : a.get("--separate");
-    if (req.path.empty() || req.work_dir.empty() || out.empty() || !parse_kind(a.get("--kind"), req.kind) ||
+    if (req.path.empty() || req.work_dir.empty() || out.empty() || !drumkit::kind_from_word(a.get("--kind"), req.kind) ||
         !parse_region(a.get("--region"), req.start_s, req.end_s) ||
         (mode != "auto" && mode != "model" && mode != "none"))
         return 2;

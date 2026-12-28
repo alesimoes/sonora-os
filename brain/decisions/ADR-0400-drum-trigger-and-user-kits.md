@@ -2,7 +2,7 @@
 
 Status: Accepted (contract, slice S0; plan `planning/plans/dsp.drum_trigger.md`,
 architect sign-off 2026-12-27, with the owner's three requirements of the same
-day). The detector and the player (S2) are not written.
+day). The toms (section 3.1) were added the same day, before the first release.
 
 Amends ADR-0325 (section 2 below) and ADR-0011 Amendment 3 (section 4).
 Builds on ADR-0029 (file slots), ADR-0058 (key), ADR-0260 (preview),
@@ -10,8 +10,8 @@ ADR-0328 (separation).
 
 ## Summary
 
-A new plugin, **AS Drum Trigger** (`org.sonora.drumtrigger`), finds each kick
-or snare hit on a track and plays a hit of the user's **kit** on it, blended or
+A new plugin, **AS Drum Trigger** (`org.sonora.drumtrigger`), finds each kick,
+snare or tom hit on a track and plays a hit of the user's **kit** on it, blended or
 in its place. A kit is one `.askit` file: hits cut from a song by the Drum Kit
 Maker, or **WAV hits the user already has**, which need no separator. The
 sample lands **on** the original hit, anchor on anchor, so look-ahead is the
@@ -53,7 +53,7 @@ plugin lists that folder by name (section 5), which is what he sees.
 
 `.askit` (`common/drumkit/kit_file.h`): RIFF/WAVE, 48 kHz, 32-bit float, one or
 two channels, the samples end to end, plus one `askt` chunk of JSON
-(`sonora.drum_kit/1`) with, per sample: drum, layer (0 softest, up to 4), round
+(`sonora.drum_kit/1`) with, per sample: drum (section 3.1), layer (0 softest, up to 4), round
 robin (up to 8), frames, anchor, gain, level, whether it is a composite and of
 how many hits. One file because a file slot copies one file by hash.
 
@@ -66,6 +66,20 @@ Two channels, against the plan's "mono in v1": the hits the owner approved are
 stereo, and folding one to mono changes the sound that was approved. Kits cut
 by the extractor stay mono in v1. On a stereo insert a stereo sample plays as
 it is; on a mono insert its two sides are averaged.
+
+### 3.1 The drums
+
+Kick 0, Snare 1, High tom 2, Mid tom 3, Floor tom 4 (`drumkit::Drum`); files and
+commands say `kick`, `snare`, `high_tom`, `mid_tom`, `floor_tom`. The numbers are
+the plugin's `drum` choices, so a drum is only ever added at the end. The toms
+came by the owner's request of 2026-12-27, before any kit or session was saved
+by a released version, so the schemas stay at 1.
+
+One insert plays one drum, on that drum's own track: one AS Drum Trigger on the
+kick, one on the snare, one on each tom. It is not a trigger for a whole kit on
+one track. The detector's band follows the drum: the toms' starts at 90, 70 and
+45 Hz. The leakage test does not tell one tom from the next; the key's Veto
+does.
 
 ## 4. The sample lands on the hit
 
@@ -101,7 +115,7 @@ list; the file chooser is only for a kit kept elsewhere. Loading is the
 existing `plugin.file.set`.
 
 The list has a second origin, **Factory**: one kit, "AS Factory Kit", a kick
-and a snare (3 layers, 3 round robins each) that `common/drumkit/factory`
+and a snare, no toms (3 layers, 3 round robins each) that `common/drumkit/factory`
 synthesises from general knowledge of the two drums. Nothing recorded, nothing
 fitted to a recording, and no audio file in the repository or the package: the
 interface writes it to `<user data>/sonora/drum-kits-factory/` at start
@@ -128,6 +142,14 @@ and the Drum Kit Maker: the source and region, the separation used with its
 licence label, each hit with its measures, score, verdict, reasons as codes
 (the window has the words), state, the composites, and one choice per drum:
 none, **single hit**, composite, or set (layers and round robins).
+
+A mix or a drum stem is searched for kick and snare only. **Toms are not found
+by themselves**: the detector has no class for them and calls them snare or
+other. Two ways work: a WAV hit per tom (section 6), or `--kind high_tom`,
+`mid_tom` or `floor_tom` on that tom's own track, or on a region where it plays
+alone; every hit that is not a cymbal is then that tom. One analysis gives one
+tom, so a kit of several is put together from WAV hits. Finding toms in a full
+kit is a follow-up.
 
 A new document chooses the best kept hit alone. The plan's default was the
 composite, because the average gains about 20 dB over the leakage; the owner

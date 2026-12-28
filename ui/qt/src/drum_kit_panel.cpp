@@ -62,8 +62,10 @@ void DrumKitPanel::describe(const std::string& path, QVariantMap& out) {
         std::string why;
         if (drumkit::read_kit_info(path, info, why)) {
             read_.insert(QStringLiteral("name"), QString::fromStdString(info.name));
-            read_.insert(QStringLiteral("kick"), piece(info.kick));
-            read_.insert(QStringLiteral("snare"), piece(info.snare));
+            // In the order of the plugin's `drum` choices.
+            QVariantList drums;
+            for (const drumkit::Drum d : drumkit::kAllDrums) drums.push_back(piece(info.piece(d)));
+            read_.insert(QStringLiteral("drums"), drums);
         } else {
             read_.insert(QStringLiteral("error"), QString::fromStdString(why));
         }

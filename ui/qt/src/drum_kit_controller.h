@@ -37,10 +37,12 @@ namespace sonora::ui {
 class DrumKitController : public QObject {
     Q_OBJECT
     Q_PROPERTY(QVariantMap labels READ labels CONSTANT)
+    // {key, label, add, only}, in the kit's order; the keys are drumkit's words.
+    Q_PROPERTY(QVariantList drums READ drums CONSTANT)
     Q_PROPERTY(QVariantMap view READ view NOTIFY changed)
     Q_PROPERTY(QVariantMap browser READ browser NOTIFY browserChanged)
     Q_PROPERTY(QVariantList hits READ hits NOTIFY changed)
-    // {path, name, detail, problem, userKit, kick, snare}
+    // {path, name, detail, problem, userKit, drums: [keys]}
     Q_PROPERTY(QVariantList kits READ kits NOTIFY kitsChanged)
 
 public:
@@ -71,6 +73,7 @@ public:
     ~DrumKitController() override;
 
     QVariantMap labels() const { return labels_; }
+    QVariantList drums() const { return drums_; }
     QVariantMap view() const { return view_; }
     QVariantMap browser() const { return browser_view_; }
     QVariantList hits() const { return hits_; }
@@ -78,7 +81,9 @@ public:
 
     // --- the window -----------------------------------------------------------
     // A new window session; `slot` < 0: not opened from a plug-in.
-    Q_INVOKABLE void open(int track, int slot);
+    // False when it was open already: the work in it stays, only the plug-in
+    // that Load goes to changes.
+    Q_INVOKABLE bool open(int track, int slot);
     // False when it must stay open (unsaved choices, said once).
     Q_INVOKABLE bool close();
     Q_INVOKABLE void setTab(const QString& tab);  // "files", "song", "kits"
@@ -101,11 +106,12 @@ public:
 
     // --- a song -----------------------------------------------------------------
     Q_INVOKABLE void setSource(const QString& path);
-    Q_INVOKABLE void setKind(const QString& kind);  // "mix", "drums", "kick", "snare"
+    Q_INVOKABLE void setKind(const QString& kind);  // "mix", "drums" or a drum's key
     Q_INVOKABLE void setRegion(const QString& from, const QString& to);
     Q_INVOKABLE void analyze();
     Q_INVOKABLE void stopRun();
     Q_INVOKABLE void setDrum(const QString& drum);
+    Q_INVOKABLE void nextDrum();
     Q_INVOKABLE void select(int id);
     Q_INVOKABLE void step(int delta);  // and plays it
     Q_INVOKABLE void accept();
@@ -151,6 +157,8 @@ private:
     void refresh_hits();
     void refresh_browser();
     void discard();
+    void start(int track, int slot);
+    void retarget(int track, int slot);
     void preview(const std::string& path);
     void audition(const std::string& id);
     void poll();
@@ -176,7 +184,7 @@ private:
     std::uint64_t preview_seq_ = 0, load_seq_ = 0;
     QTimer timer_;
     QVariantMap labels_, view_, browser_view_;
-    QVariantList hits_, kits_;
+    QVariantList drums_, hits_, kits_;
 };
 
 // Sets the window's `drumKits` property; the caller keeps the result alive.

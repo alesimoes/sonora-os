@@ -110,6 +110,4 @@ private:
     bool ok_ = true;
 };
 
-inline constexpr const char* kDrumWords[] = {"kick", "snare"};
-
 }  // namespace sonora::drumkit

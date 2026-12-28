@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
-// AS Drum Trigger (ADR-0400): finds each kick or snare hit on a track and
+// AS Drum Trigger (ADR-0400): finds each kick, snare or tom hit on a track and
 // plays a hit of the user's kit on top of it, or in its place.
 //
 // Timing. The sample lands on the hit, anchor on anchor

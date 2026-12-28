@@ -10,7 +10,7 @@ namespace sonora::ui_drum_kit {
 namespace fs = std::filesystem;
 
 bool HitSet::add(drumkit::Drum drum, const std::string& path, std::string& why) {
-    std::vector<std::string>& list = drum == drumkit::Drum::Kick ? kick_ : snare_;
+    std::vector<std::string>& list = files_[drumkit::drum_index(drum)];
     std::error_code ec;
     if (!fs::is_regular_file(path, ec)) {
         why = "the file is not there";
@@ -29,14 +29,14 @@ bool HitSet::add(drumkit::Drum drum, const std::string& path, std::string& why) 
 }
 
 void HitSet::remove(drumkit::Drum drum, std::size_t index) {
-    std::vector<std::string>& list = drum == drumkit::Drum::Kick ? kick_ : snare_;
+    std::vector<std::string>& list = files_[drumkit::drum_index(drum)];
     if (index < list.size()) list.erase(list.begin() + static_cast<std::ptrdiff_t>(index));
 }
 
 bool HitSet::build(const std::string& name, drumkit::DrumKit& kit, std::string& changes, std::string& error) const {
     std::vector<drumkit::HitFile> files;
-    for (const std::string& p : kick_) files.push_back({p, drumkit::Drum::Kick});
-    for (const std::string& p : snare_) files.push_back({p, drumkit::Drum::Snare});
+    for (const drumkit::Drum d : drumkit::kAllDrums)
+        for (const std::string& p : this->files(d)) files.push_back({p, d});
     std::vector<drumkit::HitImportReport> reports;
     if (!drumkit::import_hits(name, "Imported hits", files, kit, reports, error)) return false;
     changes.clear();

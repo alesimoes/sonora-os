@@ -21,7 +21,11 @@ namespace fs = std::filesystem;
 using drumkit::Drum;
 using drumkit::PieceMode;
 
-Drum drum_of(const QString& d) { return d == QLatin1String("snare") ? Drum::Snare : Drum::Kick; }
+Drum drum_of(const QString& key) {
+    Drum d = Drum::Kick;
+    drumkit::drum_from_word(key.toStdString(), d);
+    return d;
+}
 
 // A dropped file arrives as a percent-encoded file: URL.
 std::string local_path(const QString& path) {
@@ -36,19 +40,26 @@ DrumKitController::DrumKitController(Hooks hooks, RunnerFactory runner, QObject*
     const ui_drum_kit::Words& t = w();
     const std::pair<const char*, const char*> labels[] = {
         {"title", t.title}, {"close", t.close}, {"tabFiles", t.tab_files}, {"tabSong", t.tab_song},
-        {"tabKits", t.tab_kits}, {"kick", t.kick}, {"snare", t.snare}, {"addKick", t.add_kick},
-        {"addSnare", t.add_snare}, {"remove", t.remove}, {"play", t.play}, {"stop", t.stop}, {"name", t.name},
+        {"tabKits", t.tab_kits},
+        {"remove", t.remove}, {"play", t.play}, {"stop", t.stop}, {"name", t.name},
         {"save", t.save}, {"saveLoad", t.save_load}, {"replace", t.replace}, {"load", t.load},
         {"erase", t.erase}, {"confirmErase", t.confirm_erase}, {"filesHint", t.files_hint},
         {"filesEmpty", t.files_empty}, {"kitsEmpty", t.kits_empty}, {"up", t.up}, {"chooseFile", t.choose_file},
         {"sourceNone", t.source_none}, {"from", t.from}, {"to", t.to}, {"whole", t.whole},
         {"analyze", t.analyze}, {"analyzing", t.analyzing}, {"kindMix", t.kind_mix}, {"kindDrums", t.kind_drums},
-        {"kindKick", t.kind_kick}, {"kindSnare", t.kind_snare}, {"songCaution", t.song_caution},
+        {"songCaution", t.song_caution},
         {"accept", t.accept}, {"reject", t.reject}, {"reset", t.reset}, {"inSong", t.in_song},
         {"useThis", t.use_this}, {"modeSingle", t.mode_single}, {"modeComposite", t.mode_composite},
         {"modeSet", t.mode_set}, {"modeNone", t.mode_none}, {"undo", t.undo}, {"rights", t.rights},
         {"noTarget", t.no_target}};
     for (const auto& [key, text] : labels) labels_.insert(QString::fromUtf8(key), QString::fromUtf8(text));
+    for (const Drum d : drumkit::kAllDrums) {
+        const std::size_t i = drumkit::drum_index(d);
+        drums_.push_back(QVariantMap{{QStringLiteral("key"), QString::fromLatin1(drumkit::drum_word(d))},
+                                     {QStringLiteral("label"), QString::fromUtf8(t.drum[i])},
+                                     {QStringLiteral("add"), QString::fromUtf8(t.add[i])},
+                                     {QStringLiteral("only"), QString::fromUtf8(t.only[i])}});
+    }
     files_.go(hooks_.start_folder);
     timer_.setInterval(100);
     connect(&timer_, &QTimer::timeout, this, &DrumKitController::poll);
@@ -91,15 +102,29 @@ void DrumKitController::discard() {
     if (!hooks_.work_dir.empty()) fs::remove_all(hooks_.work_dir, ec);
 }
 
-void DrumKitController::open(int track, int slot) {
+bool DrumKitController::open(int track, int slot) {
+    if (open_) {
+        retarget(track, slot);
+        refresh();
+        return false;
+    }
+    start(track, slot);
+    return true;
+}
+
+void DrumKitController::retarget(int track, int slot) {
+    target_ = {};
+    if (track >= 0 && slot >= 0 && isTrigger(track, slot)) hooks_.target(track, slot, target_);
+}
+
+void DrumKitController::start(int track, int slot) {
     discard();
     review_ = std::make_unique<ui_drum_kit::ReviewModel>();
     set_.clear();
     name_.clear();
     notice_.clear();
     taken_name_.clear();
-    target_ = {};
-    if (track >= 0 && slot >= 0 && isTrigger(track, slot)) hooks_.target(track, slot, target_);
+    retarget(track, slot);
     open_ = true;
     confirm_close_ = set_dirty_ = false;
     load_seq_ = preview_seq_ = 0;
@@ -125,7 +150,7 @@ bool DrumKitController::close() {
 }
 
 void DrumKitController::reset() {
-    open(-1, -1);
+    start(-1, -1);
     open_ = false;
     emit closeRequested();
 }
@@ -221,10 +246,9 @@ void DrumKitController::setSource(const QString& path) {
 }
 
 void DrumKitController::setKind(const QString& kind) {
-    using drumkit::SourceKind;
-    review_->set_kind(kind == QLatin1String("drums") ? SourceKind::Drums
-                      : kind == QLatin1String("kick") ? SourceKind::Kick
-                      : kind == QLatin1String("snare") ? SourceKind::Snare : SourceKind::Mix);
+    drumkit::SourceKind k = drumkit::SourceKind::Mix;
+    drumkit::kind_from_word(kind.toStdString(), k);
+    review_->set_kind(k);
     refresh();
 }
 
@@ -249,6 +273,11 @@ void DrumKitController::stopRun() {
 
 void DrumKitController::setDrum(const QString& drum) {
     review_->set_drum(drum_of(drum));
+    refresh();
+}
+
+void DrumKitController::nextDrum() {
+    review_->next_drum();
     refresh();
 }
 
@@ -315,7 +344,7 @@ void DrumKitController::playSelected() {
 }
 
 void DrumKitController::playComposite() {
-    audition(review_->drum() == Drum::Kick ? "composite-kick" : "composite-snare");
+    audition(std::string("composite-") + drumkit::drum_word(review_->drum()));
 }
 
 void DrumKitController::playInSong() {

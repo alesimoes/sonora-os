@@ -50,6 +50,19 @@ int main() {
     set.snare = {PieceMode::None, 0};
     CHECK(hit_doc_to_json(set, again, error));
 
+    // A floor tom's own track.
+    HitDoc tom;
+    tom.source = {"/tmp/test-tom.wav", SourceKind::FloorTom, 48000, 0, 48000 * 60};
+    tom.hits = {fake_hit(1, Drum::FloorTom, 80.0f, HitState::Suggested)};
+    tom.floor_tom = default_choice(tom, Drum::FloorTom);
+    CHECK(hit_doc_to_json(tom, again, error) && hit_doc_from_json(again, back, error));
+    CHECK(back.source.kind == SourceKind::FloorTom && back.choice(Drum::FloorTom).hit_id == 1);
+    CHECK(back.kick.mode == PieceMode::None && back.mid_tom.mode == PieceMode::None);
+    CHECK(searched_for(SourceKind::FloorTom, Drum::FloorTom) && !searched_for(SourceKind::FloorTom, Drum::MidTom));
+    CHECK(searched_for(SourceKind::Mix, Drum::Snare) && !searched_for(SourceKind::Mix, Drum::HighTom));
+    tom.mid_tom = {PieceMode::SingleHit, 1};
+    CHECK(!hit_doc_to_json(tom, again, error));
+
     for (const char* bad : {"", "{}", "[]", "{\"schema\": \"sonora.drum_hits/2\"}"}) {
         error.clear();
         CHECK(!hit_doc_from_json(bad, back, error) && !error.empty());

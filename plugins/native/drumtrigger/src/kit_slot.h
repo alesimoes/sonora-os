@@ -42,7 +42,7 @@ struct PlayDrum {
 };
 
 struct PlayKit {
-    PlayDrum drum[2];  // indexed by drumkit::Drum
+    PlayDrum drum[drumkit::kDrumCount];  // by drumkit::drum_index()
     // Set by the audio thread when it will never read this kit again.
     std::atomic<bool> released{false};
 };

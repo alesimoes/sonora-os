@@ -7,6 +7,8 @@
 // as a FlushPluginState saves it, which copies the file into the session's
 // Plugin Files by hash (ADR-0029 §6), and the document names that state.
 // Nothing here is on the audio thread.
+#include <algorithm>
+#include <filesystem>
 #include <memory>
 #include <string>
 #include <utility>
@@ -32,6 +34,23 @@ bool parse_insert_id(const std::string& text, model::Id& out) {
     return v != 0;
 }
 
+// The one file a saved state names that `slot` takes, relative to the session
+// folder. The state does not say which slot a file was in, so a file two
+// slots could hold, or a slot with two candidates, gives none.
+const model::PluginFileRef* saved_file(const model::StateRef& state, const std::vector<api::PluginFileSlotInfo>& slots,
+                                       const api::PluginFileSlotInfo& slot) {
+    const model::PluginFileRef* found = nullptr;
+    for (const model::PluginFileRef& f : state.files) {
+        if (!api::file_fits_slot(slot, f.path)) continue;
+        const auto takers = std::count_if(slots.begin(), slots.end(), [&](const api::PluginFileSlotInfo& s) {
+            return api::file_fits_slot(s, f.path);
+        });
+        if (takers != 1 || found != nullptr) return nullptr;
+        found = &f;
+    }
+    return found;
+}
+
 }  // namespace
 
 void EngineControlServer::install_plugin_file_commands() {
@@ -52,7 +71,8 @@ bool EngineControlServer::plugin_insert_info(model::Id insert, api::InsertInfo& 
         why = "insert " + std::to_string(insert) + " is not on any track, aux bus or the Master";
         return false;
     }
-    const model::PluginRef& plugin = model::strip_inserts(edit, at)[at.index].plugin;
+    const auto& held = model::strip_inserts(edit, at)[at.index];
+    const model::PluginRef& plugin = held.plugin;
     const std::vector<api::PluginFileSlotInfo>* slots =
         scanner_ ? scanner_->catalog()->find_file_slots(static_cast<api::PluginFormat>(plugin.format), plugin.id)
                  : nullptr;
@@ -64,7 +84,13 @@ bool EngineControlServer::plugin_insert_info(model::Id insert, api::InsertInfo& 
     out.files = *slots;
     for (api::PluginFileSlotInfo& s : out.files) {
         const auto it = file_paths_.find({insert, s.id});
-        if (it != file_paths_.end()) s.path = it->second;
+        if (it != file_paths_.end()) {
+            s.path = it->second;
+        } else if (held.state) {
+            // Nothing chosen since the session opened: what its state restored.
+            const model::PluginFileRef* f = saved_file(*held.state, *slots, s);
+            if (f != nullptr) s.path = (std::filesystem::absolute(*session_.folder()) / f->path).string();
+        }
     }
     return true;
 }

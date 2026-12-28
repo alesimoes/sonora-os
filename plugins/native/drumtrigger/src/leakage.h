@@ -4,7 +4,7 @@
 // dsp.drum_trigger 5.3)? The first milliseconds of what came in are compared
 // with the same milliseconds of the kit's own sample: how the energy splits
 // between low, mid and high, and how soon the peak comes. Ten milliseconds
-// are half a cycle at 50 Hz, so this does not tell a kick from a floor tom;
+// are half a cycle at 50 Hz, so this does not tell a kick from a floor tom, nor one tom from the next;
 // the key input's Veto is for that.
 #pragma once
 

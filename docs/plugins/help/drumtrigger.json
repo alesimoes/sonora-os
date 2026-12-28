@@ -4,16 +4,16 @@
   "name": "AS Drum Trigger",
   "product": "AS Drum Trigger",
   "family": "Dynamics",
-  "title": "AS Drum Trigger kick and snare replacement",
-  "tagline": "Find each kick or snare hit on a track and play a hit from your own kit on top of it, or in its place.",
-  "what": "A drum replacer for one track at a time. It listens for hits, ignores what is too quiet or looks like leakage from another drum, and plays the sample of the loaded kit so that it lands on the hit. With no kit, a kit that does not load or a kit without the chosen drum, the track passes unchanged.",
+  "title": "AS Drum Trigger kick, snare and tom replacement",
+  "tagline": "Find each kick, snare or tom hit on a track and play a hit from your own kit on top of it, or in its place.",
+  "what": "A drum replacer for one drum's track: put one on the kick, one on the snare, one on each tom. It listens for hits, ignores what is too quiet or looks like leakage from another drum, and plays the sample of the loaded kit so that it lands on the hit. With no kit, a kit that does not load or a kit without the chosen drum, the track passes unchanged.",
   "when": [
-    "A kick or snare that was recorded thin, dull or with too much leakage.",
+    "A kick, snare or tom that was recorded thin, dull or with too much leakage.",
     "Reinforcing a recorded drum by blending a sample under it.",
     "Keeping one drum sound through a take whose hits vary too much."
   ],
   "how_to": [
-    "Put it on the kick or snare track and load a kit; choose Kick or Snare.",
+    "Put it on the track of one drum, load a kit and choose that drum.",
     "Play the track and watch the hit strip: drag the threshold line, or press Set from track after eight hits.",
     "Raise Reject, or choose a key bus and Veto, if another drum fires it.",
     "Set Mix: 100 replaces the drum, less blends the two. Press Align if the blend sounds thinner."
@@ -22,9 +22,9 @@
     {
       "key": "drum",
       "label": "Drum",
-      "range": "Kick, Snare",
+      "range": "Kick, Snare, High tom, Mid tom, Floor tom",
       "default": "Kick",
-      "what": "Which half of the kit this track plays."
+      "what": "Which drum of the kit this track plays."
     },
     {
       "key": "threshold",
@@ -128,7 +128,7 @@
   "technical": [
     {
       "topic": "Kit",
-      "text": "A kit is one .askit file: a WAV with the kick and snare hits and a description of each. The session keeps a copy, so it travels with the session."
+      "text": "A kit is one .askit file: a WAV with the hits of up to five drums (kick, snare, high, mid and floor tom) and a description of each. The factory kit has a kick and a snare. The session keeps a copy, so it travels with the session."
     },
     {
       "topic": "Latency",

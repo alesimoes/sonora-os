@@ -1,0 +1,144 @@
+{
+  "schema": 1,
+  "native": "air",
+  "name": "AS Air",
+  "product": "AS Air",
+  "family": "EQ",
+  "title": "AS Air fixed-band equaliser",
+  "tagline": "Six fixed bands and an ultra-high shelf: open up a vocal or a mix without harshness.",
+  "what": "An equaliser with fixed, very broad bands: bells at 10, 40, 160 and 650 Hz, a shelf at 2.5 kHz and a boost-only air shelf whose corner is picked from 2.5 to 40 kHz. With the classic Q law every band keeps one broad width at any gain; the manual law hands the width to a knob, one for the low end and one for the high end. The band frequencies are the published ones for this class of unit; the widths are ours. It is linear: it adds no distortion and no latency.",
+  "when": [
+    "Opening the top of a vocal or an acoustic guitar without the edge a narrow boost brings.",
+    "Gentle final shaping of a mix or a drum bus.",
+    "Adding weight under a kick or a bass with the 10 and 40 Hz bands."
+  ],
+  "how_to": [
+    "Pick AIR FREQ, then raise AIR until the top opens; 10 or 20 kHz is a good start.",
+    "If it gets sharp, move the corner higher rather than lowering the gain.",
+    "Cut a little at 160 or 650 Hz to clear mud or boxiness.",
+    "Switch a Q law to Manual when you need a narrower or steeper move, then set the Q knob.",
+    "Match the level with OUTPUT before comparing with the bypass."
+  ],
+  "controls": [
+    {
+      "key": "g10",
+      "label": "10 Hz",
+      "range": "-4.5 to +15 dB",
+      "default": "0 dB",
+      "what": "A very wide bell centred at 10 Hz; its upper skirt is what is heard.",
+      "tips": ""
+    },
+    {
+      "key": "g40",
+      "label": "40 Hz",
+      "range": "-4.5 to +15 dB",
+      "default": "0 dB",
+      "what": "Wide bell at 40 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "g160",
+      "label": "160 Hz",
+      "range": "-4.5 to +15 dB",
+      "default": "0 dB",
+      "what": "Wide bell at 160 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "g650",
+      "label": "650 Hz",
+      "range": "-4.5 to +15 dB",
+      "default": "0 dB",
+      "what": "Wide bell at 650 Hz.",
+      "tips": ""
+    },
+    {
+      "key": "g2k5",
+      "label": "2.5 kHz shelf",
+      "range": "-4.5 to +15 dB",
+      "default": "0 dB",
+      "what": "High shelf with its half-gain point at 2.5 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "g_air",
+      "label": "Air",
+      "range": "0 to 15 dB",
+      "default": "0 dB",
+      "what": "Boost of the air shelf. At 0 it is out of the signal path.",
+      "tips": ""
+    },
+    {
+      "key": "air_freq",
+      "label": "Air frequency",
+      "range": "2.5, 5, 10, 15, 20, 40 kHz",
+      "default": "10 kHz",
+      "what": "Half-gain point of the air shelf.",
+      "tips": "At 40 kHz about a fifth of the boost in dB reaches 20 kHz."
+    },
+    {
+      "key": "low_q_law",
+      "label": "Low Q law",
+      "range": "Classic, Manual",
+      "default": "Classic",
+      "what": "Classic: each bell keeps its own broad width. Manual: LOW Q sets all four.",
+      "tips": ""
+    },
+    {
+      "key": "low_q",
+      "label": "Low Q",
+      "range": "0.3 to 3",
+      "default": "0.6",
+      "what": "Width of the four bells under the manual law.",
+      "tips": ""
+    },
+    {
+      "key": "high_q_law",
+      "label": "High Q law",
+      "range": "Classic, Manual",
+      "default": "Classic",
+      "what": "Classic: both shelves are gentle. Manual: HIGH Q sets both.",
+      "tips": ""
+    },
+    {
+      "key": "high_q",
+      "label": "High Q",
+      "range": "0.3 to 1.4",
+      "default": "0.6",
+      "what": "Slope of the two shelves under the manual law; above 0.7 they overshoot.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "Output gain.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Algorithm",
+      "text": "Six second-order sections in series, run as trapezoidal state-variable filters whose coefficients ramp over 32 samples."
+    },
+    {
+      "topic": "Bells",
+      "text": "Bilinear designs. Classic Q: 0.5 at 10 Hz, 0.6 at 40, 160 and 650 Hz."
+    },
+    {
+      "topic": "Shelves",
+      "text": "Matched to the analog prototype; above a fifth of the sample rate a least-squares fit is used, so a corner above Nyquist keeps its shape. Classic Q: 0.6 at 2.5 kHz, 0.5 for air."
+    },
+    {
+      "topic": "Latency",
+      "text": "Zero in every configuration."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo, both channels alike."
+    }
+  ],
+  "circuit": "circuits/air.svg",
+  "circuit_caption": "Six sections in series; only the air shelf is boost-only."
+}
