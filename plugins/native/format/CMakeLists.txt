@@ -109,6 +109,7 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # <fn> is the processor's factory in namespace sonora::native, declared in
 # sonora/native/<name>.h. <uid> and <mono uid> are the VST3 class IDs'
 # plugin words: never change one, saved sessions find the plugin by it.
+# DATA: the processor keeps what it learned (sdk state_data.h); asked at save.
 # FILES: the processor has file slots (sdk files.h); each is a filename-path
 # state (plugin.cpp, ADR-0029 section 6 amendment). LINK <targets>: libraries
 # the factory lives in, when it is not sonora_native_<name> itself.
@@ -127,13 +128,18 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN;PASSTHROUGH_MONO;KEY_ALWAYS;RESET_REFERENCE" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE;BURST_TONE_HZ;KEY_PARAM" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN;PASSTHROUGH_MONO;KEY_ALWAYS;RESET_REFERENCE;DATA" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE;BURST_TONE_HZ;KEY_PARAM" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
       message(FATAL_ERROR "sonora_native_plugin(${name}): UID and MONO_UID must be 4 characters")
     endif()
   endforeach()
+  # The learned data is one more plugin state: only a bundle with file state
+  # has any (DistrhoPluginInfo.h.in), so DATA alone would be silently lost.
+  if(P_DATA AND NOT P_FILES)
+    message(FATAL_ERROR "sonora_native_plugin(${name}): DATA needs FILES")
+  endif()
   if(P_UID STREQUAL P_MONO_UID)
     message(FATAL_ERROR "sonora_native_plugin(${name}): UID and MONO_UID must differ")
   endif()
@@ -184,6 +190,11 @@ function(_sonora_native_bundle name suffix channels uid display)
     set(SONORA_FILE_STATE 1)
   else()
     set(SONORA_FILE_STATE 0)
+  endif()
+  if(P_DATA)
+    set(SONORA_DATA_STATE 1)
+  else()
+    set(SONORA_DATA_STATE 0)
   endif()
   if(P_TIMEPOS)
     set(SONORA_TIMEPOS 1)
@@ -272,6 +283,10 @@ function(_sonora_native_bundle name suffix channels uid display)
   math(EXPR inputs "${SONORA_CHANNELS} + ${SONORA_SIDECHAIN_CHANNELS}")
   # A bundle with file state has an event output port too: --state 1.
   set(state_args --state ${SONORA_FILE_STATE})
+  # DATA: the state scenario also restores and saves what was learned.
+  if(P_DATA)
+    list(APPEND state_args --data 1)
+  endif()
   set(memoryless_args)
   if(P_MEMORYLESS)
     set(memoryless_args --memoryless 1)

@@ -80,7 +80,7 @@ if(TARGET sonora_audiofile AND SONORA_PLATFORM STREQUAL "linux")
 endif()
 
 sonora_native_plugin(tonaltrim FACTORY ${_tonaltrim_factory} DISPLAY "AS Tonal Trim" UID SNtt MONO_UID SMtt
-  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" FILES SLOT_ID target SLOT_KIND json
+  LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" DATA FILES SLOT_ID target SLOT_KIND json
   STATE_PARAMS "1=100" "4=100" "9=3" LINK ${_tonaltrim_link}
   TELEMETRY)
 

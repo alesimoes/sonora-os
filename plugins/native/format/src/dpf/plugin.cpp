@@ -28,6 +28,7 @@
 #include <cstring>
 #include <memory>
 #include <string>
+#include <vector>
 
 #if defined(__linux__)
 #include <dlfcn.h>
@@ -65,6 +66,9 @@ const sonora::native::Processor& bundle_probe() {
     return *probe;
 }
 
+// The state key of what a processor learned.
+constexpr const char* kLearnedKey = "data";
+
 const Descriptor& bundle_descriptor() { return bundle_probe().descriptor(); }
 
 // Slots of file state (ADR-0029 §6 amendment): one DPF state each. Only a
@@ -72,7 +76,8 @@ const Descriptor& bundle_descriptor() { return bundle_probe().descriptor(); }
 uint32_t bundle_state_count() {
 #if DISTRHO_PLUGIN_WANT_STATE
     const sonora::native::FileSlots* f = bundle_probe().files();
-    return f != nullptr ? f->slot_count() : 0;
+    const uint32_t files = f != nullptr ? f->slot_count() : 0;
+    return files + (bundle_probe().state_data() != nullptr ? 1u : 0u);
 #else
     return 0;
 #endif
@@ -249,6 +254,11 @@ protected:
     // places the file (ADR-0029, amendment).
     void initState(uint32_t index, State& state) override {
         const sonora::native::FileSlots* files = bridge_.processor().files();
+        if (files != nullptr && index == files->slot_count() && bridge_.processor().state_data() != nullptr) {
+            state.key = kLearnedKey;
+            state.label = "Learned";
+            return;
+        }
         if (files == nullptr || index >= files->slot_count()) return;
         const sonora::native::FileSlotInfo& info = files->slot(index);
         state.hints = kStateIsFilenamePath;
@@ -263,8 +273,21 @@ protected:
     void setState(const char* key, const char* value) override {
         sonora::native::FileSlots* files = bridge_.processor().files();
         if (files == nullptr || key == nullptr || value == nullptr) return;
+        if (std::strcmp(key, kLearnedKey) == 0) {
+            sonora::native::StateData* data = bridge_.processor().state_data();
+            std::string error;
+            if (data != nullptr && !data->load_data(value, error))
+                d_stderr("sonora: cannot restore what was learned: %s", error.c_str());
+            return;
+        }
         for (uint32_t i = 0; i < files->slot_count(); ++i) {
             if (std::strcmp(key, files->slot(i).id) != 0) continue;
+#if DISTRHO_PLUGIN_WANT_FULL_STATE
+            // What the host asked for, loaded or not: a save must not drop
+            // the name of a file that is missing today.
+            if (wanted_.size() <= i) wanted_.resize(i + 1);
+            wanted_[i] = value;
+#endif
             std::string error;
             if (!files->load(i, value, error)) {
                 d_stderr("sonora: %s: cannot load '%s': %s", key, value, error.c_str());
@@ -272,6 +295,23 @@ protected:
             }
             return;
         }
+    }
+#endif
+
+#if DISTRHO_PLUGIN_WANT_STATE && DISTRHO_PLUGIN_WANT_FULL_STATE
+    // Asked at save time: what the processor learned from the signal
+    // (state_data.h), and the files as the host last set them.
+    String getState(const char* key) const override {
+        // Bridge's accessor is not const; nothing here writes through it.
+        const sonora::native::Processor& processor = const_cast<sonora::native::format::Bridge&>(bridge_).processor();
+        const sonora::native::FileSlots* files = processor.files();
+        if (std::strcmp(key, kLearnedKey) == 0) {
+            const sonora::native::StateData* data = processor.state_data();
+            return data != nullptr ? String(data->save_data().c_str()) : String();
+        }
+        for (uint32_t i = 0; files != nullptr && i < files->slot_count() && i < wanted_.size(); ++i)
+            if (std::strcmp(key, files->slot(i).id) == 0) return String(wanted_[i].c_str());
+        return String();
     }
 #endif
 
@@ -338,6 +378,9 @@ private:
     const sonora::plugin::PrintingFn printing_ = host_printing();
     void* telemetry_block_ = nullptr;
     sonora::native::format::Bridge bridge_;
+#if DISTRHO_PLUGIN_WANT_FULL_STATE
+    std::vector<std::string> wanted_;  // control thread: by file slot
+#endif
     // After bridge_, which it reads.
     sonora::native::format::ResponsePublisher response_{bridge_};
 

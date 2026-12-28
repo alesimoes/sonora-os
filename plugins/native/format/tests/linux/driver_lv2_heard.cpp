@@ -193,6 +193,30 @@ std::string base_name(const std::string& path) {
     return slash == std::string::npos ? path : path.substr(slash + 1);
 }
 
+// --data 1: what the processor learned travels in its state too, under DPF's
+// private key: a state holding it gives it back at the next save, so a
+// session reopened and saved again has not forgotten it (state_data.h).
+int lv2_state_data(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs) {
+    constexpr int32_t kBlock = 256;  // nothing is rendered here
+    StateHost host;
+    Lv2Instance a(path, bundle, inputs, outputs, 48000.0, kBlock, kBlock, &host);
+    CHECK(a.h != nullptr);
+    const auto* state_if = static_cast<const LV2_State_Interface*>(a.desc->extension_data(LV2_STATE__interface));
+    CHECK(state_if != nullptr);
+    const LV2_URID key = UridMap::map(&a.urids, "urn:distrho:data");
+    const LV2_URID atom_string = UridMap::map(&a.urids, LV2_ATOM__String);
+    const LV2_Feature* const features[] = {&host.f_map, &host.f_free, &host.f_work, nullptr};
+    // Tonal Trim's text: 8 points, 100 frames (learned_text.h).
+    const std::string learned = "match-learned 3 8 100 1000 -2000 0 0 0 0 0 500 0 0 0 0";
+    StateStore in, out;
+    in.entries[key] = {learned + '\0', atom_string};
+    CHECK(state_if->restore(a.h, StateStore::retrieve, &in, 0, features) == LV2_STATE_SUCCESS);
+    CHECK(state_if->save(a.h, StateStore::store, &out, 0, features) == LV2_STATE_SUCCESS);
+    CHECK(out.entries.count(key) == 1);
+    CHECK(std::string(out.entries[key].value.c_str()) == learned);
+    return 0;
+}
+
 // The Tonal Trim target. The bundle is started with "depth 100, tonal 100,
 // target File" (STATE_PARAMS), so a shape is audible.
 int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32_t outputs, const char* uri) {
@@ -203,6 +227,7 @@ int lv2_state_json(const char* path, const char* bundle, uint32_t inputs, uint32
     CHECK(write_text(dir + "/b.json", tilt_json(-1.0)));
     CHECK(write_text(dir + "/bad.json", "this is not a shape"));
     // 4 s: the slow corrector's memory is 3 s.
+    if (g_data && lv2_state_data(path, bundle, inputs, outputs) != 0) return 1;
     return state_heard(path, bundle, inputs, outputs, uri, {dir, "a.json", "b.json", "bad.json", "missing.json", 750});
 }
 

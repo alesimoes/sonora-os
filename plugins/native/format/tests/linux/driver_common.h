@@ -77,6 +77,8 @@ extern bool g_key_always;
 // after its values have settled, as with a proof file: for a processor that
 // eases in from a reset (AS Root opens on its note over Glide).
 extern bool g_reset_reference;
+// --data 1: the bundle keeps what it learned (state_data.h).
+extern bool g_data;
 extern bool g_telemetry;
 extern std::string g_proof_file;
 extern std::string g_uri;

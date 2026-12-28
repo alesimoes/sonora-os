@@ -143,6 +143,7 @@ int g_key_param = -1;
 double g_key_value = 1.0;
 bool g_key_always = false;
 bool g_reset_reference = false;
+bool g_data = false;
 bool g_telemetry = false;
 void* g_telemetry_offer = nullptr;  // what the host side offers the next instance
 
@@ -195,6 +196,7 @@ int main(int argc, char** argv) {
             g_slot_plain = std::strcmp(argv[i + 1], "files") == 0;
         }
         else if (std::strcmp(argv[i], "--slot-file") == 0) g_slot_files.emplace_back(argv[i + 1]);
+        else if (std::strcmp(argv[i], "--data") == 0) g_data = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--telemetry") == 0) g_telemetry = std::atoi(argv[i + 1]) != 0;
         else if (std::strcmp(argv[i], "--proof-file") == 0) g_proof_file = argv[i + 1];
         else if (std::strcmp(argv[i], "--uri") == 0) g_uri = uri = argv[i + 1];
