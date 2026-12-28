@@ -48,4 +48,4 @@ endif()
 sonora_native_plugin(drumtrigger FACTORY make_drumtrigger DISPLAY "AS Drum Trigger"
   UID SNdt MONO_UID SMdt LV2_CATEGORY "lv2:DynamicsPlugin" VST3_CATEGORIES "Fx|Dynamics"
   SIDECHAIN FILES SLOT_ID kit SLOT_KIND files SLOT_FILES ${_kit_a} ${_kit_b} PROOF_FILE ${_kit_a}
-  STATE_PARAMS "2=-60" "3=0" TELEMETRY LINK sonora_drumkit sonora_platform)
+  STATE_PARAMS "2=-60" "3=0" KEY_PARAM "5=2" TELEMETRY LINK sonora_drumkit sonora_platform)

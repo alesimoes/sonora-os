@@ -35,6 +35,11 @@ constexpr double kAbsent = 0.3;           // the score's factor without any
 
 // Within this of a harmonic of the root, or of its fifth, a partial is explained.
 constexpr double kExplainCents = 40.0;
+// Further up than the score's own harmonics: counted to the 10th only, a bright
+// low string left its upper half unexplained and the octave above, whose 10th is
+// the root's 20th, won. Past these the harmonics lie closer than kExplainCents
+// tells apart.
+constexpr double kExplainHarmonics = 20.0, kExplainFifths = 13.0;
 
 double cents_of(double hz) { return hz_to_cents(hz, 440.0); }
 
@@ -139,7 +144,7 @@ double explained_by_chord(const Frame& f, double cents) {
             const double h = std::round(ratio / base);
             return h >= 1.0 && h <= most && std::fabs(1200.0 * std::log2(ratio / (base * h))) <= kExplainCents;
         };
-        if (close(1.0, kHarmonics) || close(1.5, 6.0)) near += amplitude;
+        if (close(1.0, kExplainHarmonics) || close(1.5, kExplainFifths)) near += amplitude;
     }
     return all > 0.0 ? near / all : 0.0;
 }

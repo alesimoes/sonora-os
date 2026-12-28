@@ -93,6 +93,10 @@ protected:
     float value(std::uint32_t index) const noexcept { return values_[index]; }
     ParamSmoother& smoother(std::uint32_t index) noexcept { return smoothers_[index]; }
     const Transport& transport() const noexcept { return transport_; }
+    // Whether the host gave a key in this process() call. Without one render()
+    // is handed the input as its key, which a detector wants and a processor
+    // that makes room for another track does not.
+    bool keyed() const noexcept { return keyed_; }
     void set_latency(std::uint32_t samples) noexcept { latency_ = samples; }
     // Call from render() when an input had to be bounded; counted once per
     // block in bounded_blocks().
@@ -126,6 +130,7 @@ private:
     std::uint32_t channels_ = 0;
     std::uint32_t max_frames_ = 0;
     std::uint32_t latency_ = 0;
+    bool keyed_ = false;
     Transport transport_;
     std::vector<float> values_;
     std::vector<ParamSmoother> smoothers_;

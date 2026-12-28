@@ -66,6 +66,17 @@ extern bool g_slot_nam;
 extern bool g_slot_plain;
 extern std::vector<std::string> g_slot_files;
 extern std::vector<std::pair<uint32_t, double>> g_state_params;
+// --key-param INDEX=VALUE: what makes the processor act on its key, for one
+// whose switch is not the "External key" parameter.
+extern int g_key_param;
+extern double g_key_value;
+// --key-always 1: a processor with no such switch, that never keys from its
+// own input. The nokey scenario then compares with a key that plays.
+extern bool g_key_always;
+// --reset-reference 1: in the setup scenario the fresh instance is reset too,
+// after its values have settled, as with a proof file: for a processor that
+// eases in from a reset (AS Root opens on its note over Glide).
+extern bool g_reset_reference;
 extern bool g_telemetry;
 extern std::string g_proof_file;
 extern std::string g_uri;

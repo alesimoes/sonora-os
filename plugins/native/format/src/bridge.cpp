@@ -109,6 +109,14 @@ void Bridge::run(const float* const* in, float* const* out, const float* const* 
     for (std::uint32_t c = 0; c < keys; ++c) {
         if (sidechain[c] == nullptr) keys = 0;
     }
+    // An LV2 host with no key connects the key port to the input itself
+    // (plugins/host lv2_host.cpp): that is no key, and a processor that asks
+    // keyed() must hear so.
+    if (keys == channels_) {
+        bool own_input = true;
+        for (std::uint32_t c = 0; c < keys; ++c) own_input = own_input && sidechain[c] == in[c];
+        if (own_input) keys = 0;
+    }
     const AudioBuffers io{in, out, keys > 0 ? sidechain : nullptr, channels_, keys, frames};
     processor_->process(io, events_.get(), n, transport);
 }

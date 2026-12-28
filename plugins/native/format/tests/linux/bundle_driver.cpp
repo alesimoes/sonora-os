@@ -139,6 +139,10 @@ std::string g_proof_file;
 std::string g_uri;
 // --telemetry 1: the processor publishes through native::Telemetry, so the
 // host's hand-over (sonora_host_telemetry_take) must land in its block.
+int g_key_param = -1;
+double g_key_value = 1.0;
+bool g_key_always = false;
+bool g_reset_reference = false;
 bool g_telemetry = false;
 void* g_telemetry_offer = nullptr;  // what the host side offers the next instance
 
@@ -175,6 +179,14 @@ int main(int argc, char** argv) {
                 return 2;
             }
             g_state_params.emplace_back(static_cast<uint32_t>(index), std::strtod(eq + 1, nullptr));
+        }
+        else if (std::strcmp(argv[i], "--reset-reference") == 0) g_reset_reference = std::atoi(argv[i + 1]) != 0;
+        else if (std::strcmp(argv[i], "--key-always") == 0) g_key_always = std::atoi(argv[i + 1]) != 0;
+        else if (std::strcmp(argv[i], "--key-param") == 0) {
+            if (std::sscanf(argv[i + 1], "%d=%lf", &g_key_param, &g_key_value) != 2) {
+                std::fprintf(stderr, "--key-param wants INDEX=VALUE, got %s\n", argv[i + 1]);
+                return 2;
+            }
         }
         else if (std::strcmp(argv[i], "--slot-id") == 0) g_slot_id = argv[i + 1];
         else if (std::strcmp(argv[i], "--slot-kind") == 0) {

@@ -103,5 +103,5 @@ add_test(NAME native_amp_timing_clock COMMAND test_native_amp_timing_clock)
 # position-independent.
 set(_amp_data ${CMAKE_CURRENT_SOURCE_DIR}/../ampcab/tests/data)
 sonora_native_plugin(amp FACTORY make_amp_plugin DISPLAY "AS Amp" UID SNam MONO_UID SMam
-  LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES TELEMETRY SLOT_ID model SLOT_KIND nam
+  LV2_CATEGORY "lv2:SimulatorPlugin" VST3_CATEGORIES "Fx|Distortion" FILES SLOT_ID model SLOT_KIND nam
   SLOT_FILES ${_amp_data}/tiny.nam ${_amp_data}/mixed.nam PROOF_FILE ${_amp_data}/tiny.nam)

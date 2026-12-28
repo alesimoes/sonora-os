@@ -124,6 +124,13 @@ struct Target {
     // with voicings commits one file per voicing (tape-classic-44100.wav),
     // and the host renders the default one.
     const char* golden_stem = nullptr;
+    // What makes the processor act on its key, for the cases with one and the
+    // unrouted ones.
+    Config key_on = {{"external_sc", 1.0f}};
+    // A processor that always listens to its key and never to its own input:
+    // with nothing routed it must render as with a silent key, and unlike with
+    // a key that plays.
+    bool key_always = false;
 };
 
 // One entry per processor, from plugins/native/<name>/tests/host_fixture.inc
@@ -255,7 +262,9 @@ Config case_config(const Target& t, const Case& k) {
     };
     for (const auto& kv : t.golden()) put(kv);
     for (const auto& kv : k.extra) put(kv);
-    if (k.key || k.unrouted_key) put({"external_sc", 1.0f});
+    if (k.key || k.unrouted_key) {
+        for (const auto& kv : t.key_on) put(kv);
+    }
     if (k.reactivate) {
         for (const auto& kv : t.reconfigure) put(kv);
     }
@@ -346,19 +355,33 @@ int write_case(const Target& t, const std::string& dir, const std::string& golde
         // the reference, this case cannot catch a silent key.
         auto q = t.make();
         if (!configure(*q)) return 1;
-        Chans silent(k.channels, std::vector<float>(padded[0].size(), 0.0f));
-        RenderOptions sopt = opt;
-        sopt.sidechain = &silent;
-        const Chans keyed = render(*q, padded, events, sopt);
-        double apart = 0.0;
-        for (std::size_t c = 0; c < out.size(); ++c) {
-            for (std::size_t i = pre; i < out[c].size(); ++i)
-                apart = std::fmax(apart, std::fabs(static_cast<double>(out[c][i]) - keyed[c][i]));
-        }
+        const Chans silent(k.channels, std::vector<float>(padded[0].size(), 0.0f));
+        const auto apart_from = [&](native::Processor& other, const Chans& other_key) {
+            RenderOptions sopt = opt;
+            sopt.sidechain = &other_key;
+            const Chans keyed = render(other, padded, events, sopt);
+            double apart = 0.0;
+            for (std::size_t c = 0; c < out.size(); ++c) {
+                for (std::size_t i = pre; i < out[c].size(); ++i)
+                    apart = std::fmax(apart, std::fabs(static_cast<double>(out[c][i]) - keyed[c][i]));
+            }
+            return apart;
+        };
+        double apart = apart_from(*q, silent);
         std::printf("  %s %s: no key against a silent key: max |difference| %.3g\n", t.name, k.name, apart);
+        if (t.key_always) {
+            if (apart != 0.0) {
+                std::fprintf(stderr, "host fixture %s %s: with no key it listens to its own input\n", t.name, k.name);
+                return 1;
+            }
+            auto r = t.make();
+            if (!configure(*r)) return 1;
+            apart = apart_from(*r, with_preroll(key_signal(k.fs, k.channels), pre));
+            std::printf("  %s %s: no key against one that plays: max |difference| %.3g\n", t.name, k.name, apart);
+        }
         if (!(apart > 1e-3)) {
-            std::fprintf(stderr, "host fixture %s %s: a silent key renders the same as no key; the case "
-                         "proves nothing\n", t.name, k.name);
+            std::fprintf(stderr, "host fixture %s %s: %s key renders the same as no key; the case "
+                         "proves nothing\n", t.name, k.name, t.key_always ? "a playing" : "a silent");
             return 1;
         }
     }

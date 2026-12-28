@@ -60,7 +60,8 @@ protected:
 
     void render(const float* const* in, float* const* out, const float* const* sidechain,
                 std::uint32_t sidechain_channels, std::uint32_t frames) noexcept override {
-        const std::uint32_t keys = sidechain != nullptr ? sidechain_channels : 0;
+        // Never the track's own note: it would duck its own boost.
+        const std::uint32_t keys = keyed() ? sidechain_channels : 0;
         // A bounce plays the whole output from its first sample.
         if (transport().offline) dry_ = 1.0;
         const double dry_target = listening() && !transport().offline ? 0.0 : 1.0;

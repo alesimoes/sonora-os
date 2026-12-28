@@ -127,7 +127,7 @@ target_compile_options(sonora_native_bundle_driver PRIVATE $<$<CXX_COMPILER_ID:G
 # layout gets a key input with as many channels as its main input.
 option(SONORA_INSTALL_EXPERIMENTAL "Install bundles marked EXPERIMENTAL" OFF)
 function(sonora_native_plugin name)
-  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN;PASSTHROUGH_MONO" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE;BURST_TONE_HZ" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
+  cmake_parse_arguments(P "TIMEPOS;SIDECHAIN;EXPERIMENTAL;FILES;MEMORYLESS;TELEMETRY;WIDEN;PASSTHROUGH_MONO;KEY_ALWAYS;RESET_REFERENCE" "FACTORY;DISPLAY;UID;MONO_UID;LV2_CATEGORY;VST3_CATEGORIES;SLOT_ID;SLOT_KIND;PROOF_FILE;BURST_TONE_HZ;KEY_PARAM" "LINK;STATE_PARAMS;SLOT_FILES" ${ARGN})
   foreach(uid "${P_UID}" "${P_MONO_UID}")
     string(LENGTH "${uid}" uid_len)
     if(NOT uid_len EQUAL 4)
@@ -291,6 +291,20 @@ function(_sonora_native_bundle name suffix channels uid display)
   # g_burst_tone_hz), for a processor that needs a tone to hold any state.
   if(P_BURST_TONE_HZ)
     list(APPEND memoryless_args --burst-tone ${P_BURST_TONE_HZ})
+  endif()
+  # KEY_PARAM "<Descriptor index>=<plain value>": what makes it act on its key,
+  # for a processor whose switch is not "External key". KEY_ALWAYS: it has no
+  # switch and never keys from its own input (driver_vst3_bus.cpp, vst3_nokey).
+  if(P_KEY_PARAM)
+    list(APPEND memoryless_args --key-param ${P_KEY_PARAM})
+  endif()
+  if(P_KEY_ALWAYS)
+    list(APPEND memoryless_args --key-always 1)
+  endif()
+  # RESET_REFERENCE: it eases in from a reset, so the setup scenario compares
+  # with an instance that was reset too (driver_common.h).
+  if(P_RESET_REFERENCE)
+    list(APPEND memoryless_args --reset-reference 1)
   endif()
   # PASSTHROUGH_MONO: the mono layout copies its input whatever the
   # parameters are (a side-signal processor), so the late scenario may find

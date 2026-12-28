@@ -2,6 +2,7 @@
 //
 // VST3 scenarios lazy, oversize, threads and late (bundle_driver.cpp).
 #include "driver_block.h"
+#include "proof_file.h"
 
 namespace bundle_driver {
 
@@ -108,7 +109,8 @@ int vst3_threads(const char* path) {
 std::vector<float> vst3_render(const char* path, int blocks, const Queue* q, int at) {
     Vst3 p;
     std::vector<float> all;
-    if (!p.open(path) || !p.setup(48000.0, 128) || !p.state_param_queues() ||
+    if (!p.open(path) || (proof_file_wanted() && !vst3_load_proof_file(p)) || !p.setup(48000.0, 128) ||
+        !p.state_param_queues() ||
         v3_cpp_obj(p.comp)->set_active(p.comp, true) != V3_OK ||
         v3_cpp_obj(p.proc)->set_processing(p.proc, true) != V3_OK) {
         p.close();
@@ -123,6 +125,11 @@ std::vector<float> vst3_render(const char* path, int blocks, const Queue* q, int
     // nothing audible (the hum remover passes a signal with no hum through):
     // handed over in the first block, before the change under test.
     Changes state{&kChangesVt, p.queues.data(), static_cast<int32_t>(p.queues.size())};
+    if (proof_file_wanted()) {
+        // proof_file.h: silence until the file is handed over.
+        for (auto& c : one.in) std::fill(c.begin(), c.end(), 0.0f);
+        for (int k = 0; k < kProofWarmUp; ++k) one.run(p, 128, nullptr);
+    }
     for (int k = 0; k < blocks; ++k) {
         for (std::size_t c = 0; c < one.in.size(); ++c)
             std::memcpy(one.in[c].data(), b.in[c].data() + 128 * k, 128 * sizeof(float));

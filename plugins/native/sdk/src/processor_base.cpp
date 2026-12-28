@@ -189,6 +189,7 @@ void ProcessorBase::process(const AudioBuffers& io, const ParamEvent* events,
     std::uint32_t ev = 0;
     std::uint32_t done = 0;
     peak_in_ = peak_out_ = 0.0f;
+    keyed_ = io.sidechain != nullptr && io.sidechain_channels > 0;
     while (done < io.frames) {
         std::uint32_t chunk = io.frames - done;
         if (chunk > max_frames_) chunk = max_frames_;
@@ -208,7 +209,7 @@ void ProcessorBase::process(const AudioBuffers& io, const ParamEvent* events,
                 }
             }
             float* sdst = &sc_buf_[static_cast<std::size_t>(c) * max_frames_];
-            if (io.sidechain != nullptr && io.sidechain_channels > 0) {
+            if (keyed_) {
                 const float* s = io.sidechain[c < io.sidechain_channels ? c : io.sidechain_channels - 1] + done;
                 for (std::uint32_t i = 0; i < chunk; ++i) sdst[i] = valid_sample(s[i]) ? s[i] : 0.0f;
             } else {

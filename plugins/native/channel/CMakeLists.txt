@@ -24,5 +24,6 @@ add_test(NAME dsp_channel COMMAND test_dsp_channel)
 sonora_native_plugin(channel FACTORY make_channel DISPLAY "AS Channel" UID SNcs MONO_UID SMcs
   LV2_CATEGORY "lv2:EQPlugin" VST3_CATEGORIES "Fx|EQ" SIDECHAIN TELEMETRY
   # Every band is flat by default: HMF gain 9 dB (channel::kHmfGain = 15)
-  # gives the reset check a filter state.
-  STATE_PARAMS 15=9)
+  # gives the reset check a filter state. Compressor in, at -30 dB, so the key
+  # has something to act on.
+  STATE_PARAMS 15=9 25=1 27=-30)

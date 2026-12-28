@@ -54,32 +54,45 @@ bool title_is(const v3_param_info& pi, const char* want) {
 }
 
 // How a host hands over the key, for vst3_nokey.
-enum class KeyBus { Inactive, Absent, ActiveSilent };
+enum class KeyBus { Inactive, Absent, ActiveSilent, ActivePlaying };
 
 constexpr v3_param_id kNoParam = ~0u;
 
-// kBlocks blocks of 128 at 48 kHz through a fresh instance, with the
-// external key (`external`, a ParamID) switched on in the first block
+// kBlocks blocks of 128 at 48 kHz through a fresh instance, with the proof
+// file loaded and g_state_params set when the bundle names them, and the
+// external key (`external`, a ParamID) switched to `on` in the first block
 // unless it is kNoParam. Returns the main outputs, end to end; empty on
 // any failure.
-std::vector<float> vst3_render_keyed(const char* path, v3_param_id external, KeyBus how) {
+std::vector<float> vst3_render_keyed(const char* path, v3_param_id external, double on, KeyBus how) {
     Vst3 p;
     std::vector<float> all;
     v3_bus_info key{};
-    if (!p.open(path) || !p.setup(48000.0, 128) ||
+    if (!p.open(path) || (proof_file_wanted() && !vst3_load_proof_file(p)) || !p.setup(48000.0, 128) ||
+        !p.state_param_queues() ||
         v3_cpp_obj(p.comp)->get_bus_info(p.comp, V3_AUDIO, V3_INPUT, 1, &key) != V3_OK) {
         p.close();
         return all;
     }
-    if (how == KeyBus::ActiveSilent) v3_cpp_obj(p.comp)->activate_bus(p.comp, V3_AUDIO, V3_INPUT, 1, true);
+    const bool active = how == KeyBus::ActiveSilent || how == KeyBus::ActivePlaying;
+    if (active) v3_cpp_obj(p.comp)->activate_bus(p.comp, V3_AUDIO, V3_INPUT, 1, true);
     if (v3_cpp_obj(p.comp)->set_active(p.comp, true) != V3_OK ||
         v3_cpp_obj(p.proc)->set_processing(p.proc, true) != V3_OK) {
         p.close();
         return all;
     }
     Buses b(128, {p.channels, key.channel_count}, {p.channels});
-    Queue q{&kQueueVt, external, 0, 1.0};
-    Changes params{&kChangesVt, &q, 1};
+    std::vector<Queue> first_values = p.queues;
+    if (external != kNoParam) first_values.push_back({&kQueueVt, external, 0, on});
+    Changes params{&kChangesVt, first_values.data(), static_cast<int32_t>(first_values.size())};
+    if (proof_file_wanted()) {
+        // proof_file.h: silence, on every bus, until the file is handed over.
+        for (int k = 0; k < kProofWarmUp; ++k) {
+            if (b.run(p, 128, nullptr, how == KeyBus::Absent ? 1 : 2) != V3_OK) {
+                p.close();
+                return all;
+            }
+        }
+    }
     for (int k = 0; k < kBlocks; ++k) {
         for (std::size_t c = 0; c < b.data[0][0].size(); ++c) {
             for (int i = 0; i < 128; ++i)
@@ -92,7 +105,7 @@ std::vector<float> vst3_render_keyed(const char* path, v3_param_id external, Key
         // An inactive bus still gets buffers from most hosts; whatever is in
         // them must not be heard. A silent active bus is zeros.
         for (auto& c : b.data[0][1]) std::fill(c.begin(), c.end(), how == KeyBus::ActiveSilent ? 0.0f : 0.5f);
-        const bool first = k == 0 && external != kNoParam;
+        const bool first = k == 0 && !first_values.empty();
         if (b.run(p, 128, first ? &params : nullptr, how == KeyBus::Absent ? 1 : 2) != V3_OK) {
             all.clear();
             break;
@@ -105,36 +118,49 @@ std::vector<float> vst3_render_keyed(const char* path, v3_param_id external, Key
 
 int vst3_nokey(const char* path) {
     v3_param_id external = kNoParam;
+    double on = 1.0;
     {
         Vst3 p;
         CHECK(p.open(path));
         CHECK(v3_cpp_obj(p.comp)->get_bus_count(p.comp, V3_AUDIO, V3_INPUT) == 2);
         for (int32_t i = 0, n = v3_cpp_obj(p.ctrl)->get_parameter_count(p.ctrl); i < n; ++i) {
             v3_param_info pi{};
-            if (v3_cpp_obj(p.ctrl)->get_parameter_info(p.ctrl, i, &pi) == V3_OK && title_is(pi, "External key"))
+            if (v3_cpp_obj(p.ctrl)->get_parameter_info(p.ctrl, i, &pi) != V3_OK) continue;
+            // The latency output comes first, as in state_param_queues().
+            if (g_key_param >= 0 ? i == g_key_param + 1 : title_is(pi, "External key")) {
                 external = pi.param_id;
+                if (g_key_param >= 0) on = v3_cpp_obj(p.ctrl)->plain_parameter_to_normalised(p.ctrl, external, g_key_value);
+            }
         }
         p.close();
     }
-    CHECK(external != kNoParam);
-    const std::vector<float> off = vst3_render_keyed(path, kNoParam, KeyBus::Inactive);
-    const std::vector<float> inactive = vst3_render_keyed(path, external, KeyBus::Inactive);
-    const std::vector<float> absent = vst3_render_keyed(path, external, KeyBus::Absent);
-    const std::vector<float> silent = vst3_render_keyed(path, external, KeyBus::ActiveSilent);
+    CHECK(external != kNoParam || g_key_always);
+    std::vector<float> silent_or_playing;
+    const std::vector<float> off = vst3_render_keyed(path, kNoParam, on, KeyBus::Inactive);
+    const std::vector<float> inactive = vst3_render_keyed(path, external, on, KeyBus::Inactive);
+    const std::vector<float> absent = vst3_render_keyed(path, external, on, KeyBus::Absent);
+    const std::vector<float> silent = vst3_render_keyed(path, external, on, KeyBus::ActiveSilent);
+    if (g_key_always) {
+        // No key and a silent one are the same to it; one that plays is not.
+        CHECK(!off.empty() && silent == off);
+        silent_or_playing = vst3_render_keyed(path, external, on, KeyBus::ActivePlaying);
+    } else {
+        silent_or_playing = silent;
+    }
     CHECK(!off.empty());
     CHECK(inactive.size() == off.size());
     CHECK(absent.size() == off.size());
-    CHECK(silent.size() == off.size());
+    CHECK(silent_or_playing.size() == off.size());
     float apart = 0.0f;
     std::size_t differ_inactive = 0, differ_absent = 0;
     for (std::size_t i = 0; i < off.size(); ++i) {
         differ_inactive += inactive[i] != off[i];
         differ_absent += absent[i] != off[i];
-        apart = std::fmax(apart, std::fabs(silent[i] - off[i]));
+        apart = std::fmax(apart, std::fabs(silent_or_playing[i] - off[i]));
     }
     std::printf("against the external key off: inactive key bus %zu sample(s) differ, no key bus %zu; "
-                "an active silent key: max |difference| %g\n",
-                differ_inactive, differ_absent, static_cast<double>(apart));
+                "an active %s key: max |difference| %g\n",
+                differ_inactive, differ_absent, g_key_always ? "playing" : "silent", static_cast<double>(apart));
     CHECK(differ_inactive == 0);
     CHECK(differ_absent == 0);
     CHECK(apart > 1e-3f);
@@ -279,6 +305,7 @@ Vst3Render vst3_render_changed(const char* path, double rate0, int32_t max0, int
         drive(b, 0.0f);
         for (int k = 0; k < 16; ++k) ok = ok && b.run(p, max0, k == 0 ? &state : nullptr) == V3_OK;
     }
+    if (g_reset_reference && burst == 0 && how == Change::None) ok = ok && active(false) && active(true);
     drive(b, kLoud);
     for (int k = 0; k < burst; ++k) ok = ok && b.run(p, max0, nullptr) == V3_OK;
     switch (how) {

@@ -105,12 +105,14 @@ const Descriptor kKeyDesc = {"org.sonora.test.key", "Key test", "Test", 1, kKeyP
 class KeyToy : public ProcessorBase {
 public:
     KeyToy() : ProcessorBase(kKeyDesc) {}
+    bool heard_key = false;
 
 protected:
     bool on_prepare() override { return true; }
     void on_reset() noexcept override {}
     void render(const float* const*, float* const* out, const float* const* key, std::uint32_t,
                 std::uint32_t frames) noexcept override {
+        heard_key = keyed();
         for (std::uint32_t c = 0; c < channels(); ++c) {
             for (std::uint32_t i = 0; i < frames; ++i) out[c][i] = key[c][i];
         }
@@ -424,6 +426,29 @@ int test_unconnected_key_is_no_key() {
     return 0;
 }
 
+// The LV2 host with no key connects the key port to the input's own buffer:
+// what a processor hears is the same, and keyed() says there is no key.
+int test_own_input_is_no_key() {
+    const Chans in = ramp_input(128);
+    const Chans key = in;
+    auto toy = std::make_unique<KeyToy>();
+    const KeyToy& heard = *toy;
+    Bridge b(std::move(toy), 2, 2);
+    CHECK(b.activate(48000.0, 128));
+    Chans out(2, std::vector<float>(128, 7.0f));
+    const float* ip[2] = {in[0].data(), in[1].data()};
+    const float* kp[2] = {key[0].data(), key[1].data()};
+    float* op[2] = {out[0].data(), out[1].data()};
+    b.run(ip, op, kp, 128, Transport{});
+    CHECK(heard.heard_key);  // a buffer of its own is a key, whatever is in it
+    b.run(ip, op, ip, 128, Transport{});
+    CHECK(!heard.heard_key);
+    for (std::uint32_t c = 0; c < 2; ++c) {
+        for (std::uint32_t i = 0; i < 128; ++i) CHECK(out[c][i] == in[c][i]);
+    }
+    return 0;
+}
+
 // A bundle cannot hand a key to a processor that declares none: the
 // bundle's side-chain count is ignored for it, so a mistaken build flag
 // changes nothing the processor sees.
@@ -489,6 +514,7 @@ int main() {
     failures += test_changed_activate_prepares();
     failures += test_key_reaches_processor();
     failures += test_unconnected_key_is_no_key();
+    failures += test_own_input_is_no_key();
     failures += test_key_needs_descriptor();
     failures += test_mono_bridge_equals_direct_render();
     if (failures == 0) std::printf("native_format: all cases pass\n");
