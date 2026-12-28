@@ -168,6 +168,11 @@ void no_heap_and_finite() {
     const long before = g_allocs.load();
     bool finite = true;
     for (int b = 0; b < 2000; ++b) {
+        // In place: the input is written again, or the output would recirculate and grow.
+        if (b != 0) {
+            std::fill(l.begin(), l.end(), 0.1f);
+            std::fill(r.begin(), r.end(), -0.2f);
+        }
         p->process(io, nullptr, 0, native::Transport{});
         for (float v : l) finite = finite && std::isfinite(v);
     }
