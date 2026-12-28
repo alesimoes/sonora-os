@@ -71,16 +71,30 @@ slot cmake --build "$BUILD" -j"$(nproc)"
 # Same commit, same archive member times (as in CI).
 SOURCE_DATE_EPOCH="$(git -C "$ROOT" log -1 --format=%ct)"
 export SOURCE_DATE_EPOCH
-mkdir -p "$DIST"
-(cd "$BUILD" && cpack -B "$DIST")
-rm -rf "$DIST/_CPack_Packages"
+# Packed into an empty directory of its own, so what is checked, summed and named
+# is this build's package and never one an earlier run left in $DIST.
+STAGE="$(mktemp -d "${TMPDIR:-/tmp}/sonora-package.XXXXXX")"
+trap 'rm -rf "$STAGE"' EXIT
+(cd "$BUILD" && cpack -B "$STAGE")
+debs=("$STAGE"/sonora_*.deb)
+tars=("$STAGE"/sonora_*.tar.gz)
+[[ ${#debs[@]} -eq 1 && -f "${debs[0]}" && -f "${tars[0]}" ]] || {
+  echo "package: cpack left no package, or more than one, in $STAGE" >&2
+  ls -l "$STAGE" >&2
+  exit 1
+}
 # A user's drum kits never ship (ADR-0400 section 2).
-"$ROOT/tools/kit-leak-guard.sh" --archive "$DIST"/sonora_*.deb "$DIST"/sonora_*.tar.gz
-(cd "$DIST" && sha256sum sonora_*.deb sonora_*.tar.gz > SHA256SUMS && cat SHA256SUMS)
-# Older packages stay in the dist dir; info and the install hint name the newest one only.
-NEWEST=""
-for deb in "$DIST"/sonora_*.deb; do
-  [[ -z "$NEWEST" || "$deb" -nt "$NEWEST" ]] && NEWEST="$deb"
-done
-dpkg-deb --info "$NEWEST" | head -20
+"$ROOT/tools/kit-leak-guard.sh" --archive "${debs[@]}" "${tars[@]}"
+mkdir -p "$DIST"
+cp "${debs[@]}" "${tars[@]}" "$DIST"/
+# The sums of the packages already there stay; this build's are added.
+sums="$(cd "$STAGE" && sha256sum sonora_*.deb sonora_*.tar.gz)"
+{
+  [[ ! -f "$DIST/SHA256SUMS" ]] || grep -vF -e "$(basename "${debs[0]}")" -e "$(basename "${tars[0]}")" "$DIST/SHA256SUMS" || true
+  echo "$sums"
+} > "$STAGE/SHA256SUMS"
+cp "$STAGE/SHA256SUMS" "$DIST/SHA256SUMS"
+echo "$sums"
+NEWEST="$DIST/$(basename "${debs[0]}")"
+dpkg-deb --info "$NEWEST" | sed -n '1,20p'
 echo "package: done, files in $DIST. Install: sudo apt install $NEWEST"
