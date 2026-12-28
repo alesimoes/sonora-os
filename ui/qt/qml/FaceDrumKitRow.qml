@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // AS Drum Trigger's kit row: the kit the insert holds as the engine says it
-// (InsertModel.drumKit), the kits kept on this computer to pick by name,
-// Load... for any file, and Make a kit...
+// (InsertModel.drumKit), a menu of the kits kept on this computer by name
+// whose last line is any other file, and Make a kit...
 import QtQuick
 import QtQuick.Dialogs
 import Sonora
@@ -45,7 +45,7 @@ Item {
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.6 }
     }
     Rectangle {
-        x: 28; width: 366; height: parent.height; radius: 3
+        x: 28; width: 448; height: parent.height; radius: 3
         color: "#0f1213"; border.color: "#050606"
         Text {
             objectName: "drumKitName"
@@ -92,16 +92,6 @@ Item {
     FaceDrumButton {
         face: row.face
         height: 30
-        objectName: "drumKitLoad"
-        x: 400; width: 76
-        label: "Load..."
-        usable: row.offered
-        hint: row.offered ? "Load a kit file (.askit)" : "This engine does not offer kit files"
-        onClicked: dialog.open()
-    }
-    FaceDrumButton {
-        face: row.face
-        height: 30
         objectName: "drumKitMake"
         x: 482; width: 110
         label: "Make a kit..."
@@ -117,20 +107,20 @@ Item {
         property var kits: []
         objectName: "drumKitMenu"
         visible: false
-        x: 28; y: row.height + 2; width: 366
-        height: Math.min(8, Math.max(1, kits.length)) * 22 + 4
+        x: 28; y: row.height + 2; width: 448
+        height: Math.min(8, Math.max(1, kits.length)) * 22 + 26
         color: Theme.raised
         border.color: Theme.borderStrong
         radius: Theme.radiusSmall
         Text {
             visible: menu.kits.length === 0
-            anchors.centerIn: parent
+            x: 6; y: 6
             text: "No kit is kept on this computer yet."
             color: Theme.textSecondary
             font { family: Theme.fontFamily; pixelSize: 10 }
         }
         ListView {
-            anchors { fill: parent; margins: 2 }
+            anchors { fill: parent; margins: 2; bottomMargin: 24 }
             clip: true
             model: menu.kits
             boundsBehavior: Flickable.StopAtBounds
@@ -147,6 +137,7 @@ Item {
                     anchors { fill: parent; leftMargin: 6; rightMargin: 6 }
                     verticalAlignment: Text.AlignVCenter
                     elide: Text.ElideRight
+                    opacity: entry.damaged ? 0.6 : 1
                     text: entry.damaged ? entry.modelData.name + ": " + entry.modelData.problem : entry.modelData.name
                     color: entry.damaged ? Theme.caution : Theme.text
                     font { family: Theme.fontFamily; pixelSize: 10 }
@@ -161,6 +152,25 @@ Item {
                         row.panel.choose(entry.modelData.path)
                     }
                 }
+            }
+        }
+        Rectangle {
+            objectName: "drumKitOtherFile"
+            anchors { left: parent.left; right: parent.right; bottom: parent.bottom; margins: 2 }
+            height: 22
+            color: otherArea.containsMouse ? Theme.hover : "transparent"
+            Text {
+                anchors { fill: parent; leftMargin: 6 }
+                verticalAlignment: Text.AlignVCenter
+                text: "Other file..."
+                color: Theme.text
+                font { family: Theme.fontFamily; pixelSize: 10 }
+            }
+            MouseArea {
+                id: otherArea
+                anchors.fill: parent
+                hoverEnabled: true
+                onClicked: { menu.visible = false; dialog.open() }
             }
         }
     }

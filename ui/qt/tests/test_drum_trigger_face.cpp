@@ -167,15 +167,15 @@ int kit_row() {
 
     r.show_panel(0);
     CHECK(!files.sent.empty() && files.sent.back().first == api::kCommandPluginFileGet);
-    CHECK(!usable(r, "drumKitLoad"));
+    CHECK(!named(r.root, k("drumKitMenuArea"))->isEnabled());
     files.answer(r, "");
-    CHECK(usable(r, "drumKitLoad"));
+    CHECK(named(r.root, k("drumKitMenuArea"))->isEnabled());
     CHECK(text(r, "drumKitName") == k("No kit loaded: the track passes unchanged."));
 
     // A kit kept on this computer, picked by name.
     click(r, named(r.root, k("drumKitMenuArea")));
     r.polish();
-    CHECK(named(r.root, k("drumKitEntry_0")) != nullptr);
+    CHECK(named(r.root, k("drumKitEntry_0")) != nullptr && named(r.root, k("drumKitOtherFile")) != nullptr);
     click(r, named(r.root, k("drumKitEntry_0")));
     CHECK(files.sent.back().first == api::kCommandPluginFileSet);
     files.answer(r, path);
