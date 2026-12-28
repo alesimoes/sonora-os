@@ -13,6 +13,7 @@
 #include <complex>
 
 #include "cab_field.h"
+#include "cab_load.h"
 #include "sonora/dsp/fft.h"
 #include "sonora/dsp/math.h"
 #include "sonora/native/cab.h"
@@ -99,7 +100,7 @@ public:
         // the rear wave in the field takes the lows. Litres and leak are a
         // closed box's.
         if (p.cabinet->back == cabinets::Back::Closed) {
-            const double stiffer = std::sqrt(1.0 + s.vas_litres.v / p.box.litres_per_speaker.v);
+            const double stiffer = box_stiffening(s, p.box, p.cabinet->back);
             boxed_ = {s.fs_hz.v * stiffer, 1.0 / (1.0 / (s.q_total.v * stiffer) + 1.0 / p.box.leak_q.v)};
         }
     }
