@@ -18,6 +18,10 @@
 //       stage's (measure/spice_fet.h); with --spice-kind noise and
 //       plugins/native/tube/tests/spice-noise: the tube stage's noise and
 //       the supply's hum (measure/spice_noise.h)
+//   sonora-dsp-measure --spice-generate plugins/native/amp/tests/spice
+//       --spice-kind heads --ngspice ngspice [--work DIR]
+//       the classic heads' references (amp/tests/spice_heads/); they are
+//       checked by test_native_amp_heads_spice, without ngspice
 //
 // Exit status 0 when every bar in quality.json is met. --host-fixture
 // writes the reference renders the bundles are checked against through
@@ -28,6 +32,7 @@
 #include <cstring>
 #include <string>
 
+#include "../../amp/tests/spice_heads/generate.h"
 #include "sonora/measure/measure.h"
 #include "sonora/measure/spice_fet.h"
 #include "sonora/measure/spice_noise.h"
@@ -97,11 +102,15 @@ int main(int argc, char** argv) {
     if (regen != nullptr && std::strcmp(regen, "1") == 0) args.regenerate_golden = true;
 
     // The SPICE reference harness (measure/spice.h).
-    if (spice_kind != "triode" && spice_kind != "opto" && spice_kind != "fet" && spice_kind != "noise") {
-        std::fprintf(stderr, "unknown --spice-kind '%s' (triode, opto, fet, noise)\n", spice_kind.c_str());
+    if (spice_kind != "triode" && spice_kind != "opto" && spice_kind != "fet" && spice_kind != "noise" &&
+        !(spice_kind == "heads" && spice_chk.empty())) {
+        std::fprintf(stderr, "unknown --spice-kind '%s' (triode, opto, fet, noise; heads to generate)\n",
+                     spice_kind.c_str());
         return 2;
     }
     if (!spice_gen.empty()) {
+        if (spice_kind == "heads")
+            return native::suites::amp_heads::spice_generate_heads(spice_gen, ngspice, work);
         if (spice_kind == "opto") return measure::opto_spice_generate(spice_gen, ngspice, work);
         if (spice_kind == "fet") return measure::fet_spice_generate(spice_gen, ngspice, work);
         if (spice_kind == "noise") return measure::noise_spice_generate(spice_gen, ngspice, work);
