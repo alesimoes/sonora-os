@@ -58,6 +58,9 @@ std::vector<Faceplate> build() {
         {"stereolock", "stereo_lock", "AS Stereo Lock", "AS Stereo Lock", stereo_lock_keys()},
         {"mastering2", "mastering2", "AS Mastering", "AS Mastering", mastering2_keys()},
         {"channel", "channel", "AS Channel", "AS Channel", channel_keys()},
+        {"drumtrigger", "drumtrigger", "AS Drum Trigger", "AS Drum Trigger",
+         {"drum", "threshold", "reject", "retrigger", "key_mode", "dynamics", "ref_level", "mix", "offset", "polarity",
+          "tune", "length", "level", "timing", "listen"}},
     };
     for (const FaceRack& r : face_racks()) {
         Faceplate f{"rack", r.native, r.name, r.product, {}, &r};

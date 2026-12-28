@@ -36,6 +36,11 @@ public:
 
     // Asks what `insert` holds, once per insert until reset().
     void request(uint64_t insert);
+    // Asks again, keeping what is known until the answer arrives.
+    void refresh(uint64_t insert) {
+        asked_.erase(insert);
+        request(insert);
+    }
     // Sends a set for slot `slot`; an empty path returns the plug-in's default.
     // False, with the reason held, when it cannot be sent.
     bool choose(uint64_t insert, const std::string& slot, const std::string& path);

@@ -94,6 +94,8 @@ void InsertModel::refreshFaceplate(const api::PluginInfo* plugin) {
     panel_faceplate_ = face != nullptr ? QString::fromStdString(face->kind) : QString();
     panel_native_ = face != nullptr ? QString::fromStdString(face->native) : QString();
     panel_face_spec_ = face != nullptr && face->rack != nullptr ? rack_map(*face->rack, *plugin) : QVariantMap();
+    drum_kit_.show(panel_native_ == QStringLiteral("drumtrigger") ? panel_insert_ : kNoId,
+                   ctl_.snapshot().edit.get());
 }
 
 }  // namespace sonora::ui

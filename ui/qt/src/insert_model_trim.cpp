@@ -66,11 +66,13 @@ void InsertModel::setTrimLink(TrimFiles::Link link) {
     const auto hold = [this](const std::string& text) { emit session_.heldNotice(QString::fromStdString(text)); };
     link.hold = hold;
     trim_files_ = std::make_unique<TrimFiles>(std::move(link));
+    drum_kit_.setFiles(trim_files_.get());
 }
 
 bool InsertModel::onTrimReply(uint64_t seq, bool ok, const std::string& message) {
     if (!trim_files_ || !trim_files_->on_reply(seq, ok, message)) return false;
     if (trim_files_->take_changed()) refreshTrim(false);
+    drum_kit_.replied();
     return true;
 }
 

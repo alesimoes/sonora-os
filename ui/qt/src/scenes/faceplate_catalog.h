@@ -207,6 +207,36 @@ inline api::PluginInfo dehum() {
     return info;
 }
 
+// AS Drum Trigger: its ids, ranges and meters as plugins/native/drumtrigger declares them.
+inline api::PluginInfo drumtrigger() {
+    api::PluginInfo info = entry("drumtrigger", "AS Drum Trigger",
+                 {choice("drum", "Drum", {"kick", "snare"}, "Kit"),
+                  knob("threshold", "Threshold", -60.0f, 0.0f, -24.0f, "dB", "Detect"),
+                  knob("reject", "Reject", 0.0f, 100.0f, 50.0f, "%", "Detect"),
+                  knob("retrigger", "Retrigger", 10.0f, 200.0f, 35.0f, "ms", "Detect"),
+                  choice("key_mode", "Key", {"off", "veto", "trigger"}, "Key"),
+                  knob("dynamics", "Dynamics", 0.0f, 100.0f, 60.0f, "%", "Sample"),
+                  knob("ref_level", "Reference level", -40.0f, 0.0f, -10.0f, "dB", "Sample"),
+                  knob("mix", "Mix", 0.0f, 100.0f, 100.0f, "%", "Output"),
+                  knob("offset", "Offset", -5.0f, 5.0f, 0.0f, "ms", "Timing"),
+                  choice("polarity", "Polarity", {"+", "-"}, "Timing"),
+                  knob("tune", "Tune", -12.0f, 12.0f, 0.0f, "st", "Sample"),
+                  knob("length", "Length", 20.0f, 1000.0f, 1000.0f, "ms", "Sample"),
+                  knob("level", "Level", -24.0f, 12.0f, 0.0f, "dB", "Sample"),
+                  choice("timing", "Timing", {"live", "aligned"}, "Timing"),
+                  choice("listen", "Listen", {"off", "sample", "rejected", "key"}, "Output")},
+                 false);
+    info.key_inputs = 1;
+    // In the descriptor's order, after the input level and before the output.
+    const api::PluginMeterInfo out = info.meters.back();
+    info.meters.pop_back();
+    for (const char* id : {"key", "hit_level", "hit_kind", "hit_count", "suggest_offset", "suggest_polarity"})
+        info.meters.push_back(meter(id, id, api::PluginMeterKind::Other, -60.0f, 6.0f));
+    info.meters.push_back(out);
+    for (uint32_t i = 0; i < info.meters.size(); ++i) info.meters[i].slot = i;
+    return info;
+}
+
 // AS Channel as a catalog entry: its ids, the ranges the panel reads.
 inline api::PluginInfo channel() {
     std::vector<api::PluginParam> p;

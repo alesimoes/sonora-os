@@ -173,6 +173,8 @@ Rectangle {
             onGuitarLayerRequested: (strip) => aiWindows.showGuitarLayer(strip)
             rootMap: root.rootMap
             onRootMapRequested: (track, slot) => aiWindows.showRootMap(track, slot)
+            drumKitAvailable: typeof aiWindows.showDrumKit === "function"
+            onDrumKitRequested: (track) => aiWindows.showDrumKit(track)
             onGroupClicked: (g) => groupsList.selectMembers(g)
             onGroupMenuRequested: (g, at) => tagMenu.show(g, at)
             onEditGroupRequested: (g) => editGroupDialog.show(g)
