@@ -104,7 +104,12 @@ inline std::map<std::string, double> operating_point(const Net& n) {
     const auto names = unknowns(n);
     std::map<std::string, double> v = n.held;
     for (const auto& name : names) v[name] = 0.0;
-    for (const auto& t : n.v) v[t.p] = 200.0, v[t.k] = 1.0;
+    // A starting guess for the unknown nodes only: the follower's plate is a
+    // supply, and overwriting it would solve the circuit at another voltage.
+    for (const auto& t : n.v) {
+        if (n.held.count(t.p) == 0) v[t.p] = 200.0;
+        v[t.k] = 1.0;
+    }
     for (int it = 0; it < 400; ++it) {
         const auto f = residual(n, names, v);
         std::vector<std::vector<double>> j(names.size(), std::vector<double>(names.size()));
