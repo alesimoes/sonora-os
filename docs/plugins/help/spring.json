@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "native": "spring",
+  "name": "AS Spring",
+  "product": "AS Spring",
+  "family": "Time and space",
+  "title": "AS Spring spring reverb",
+  "tagline": "A studio pair of springs or a guitar amplifier's tank, drip included, with no latency.",
+  "what": "Each spring is modelled as a loop: a delay, a chain of filters that makes the high end of every echo arrive after the low end, and a gentle loss at the top. That spread is the chirp a spring makes. Studio is two springs of different length, one to each side; Amp is a shorter, darker tank with one pickup.",
+  "when": [
+    "Guitar that needs the sound of an amplifier's own reverb.",
+    "A snare or percussion splash, or a dub throw.",
+    "A vocal send with more character than a plate."
+  ],
+  "how_to": [
+    "Insert it on an aux/send with Mix at 100 %, or insert it on the track and set Mix to taste.",
+    "Pick a Tank.",
+    "Set Decay, then raise Low cut until the low end stops booming.",
+    "Use Pre-delay to keep the attack in front.",
+    "Shape the return with Bass and Treble."
+  ],
+  "controls": [
+    {
+      "key": "tank",
+      "label": "Tank",
+      "range": "studio, amp",
+      "default": "studio",
+      "what": "Which springs: a studio pair or an amplifier's tank.",
+      "tips": "Changing it restarts the tail."
+    },
+    {
+      "key": "decay",
+      "label": "Decay",
+      "range": "1.0 to 4.5 s",
+      "default": "2.2 s",
+      "what": "The reverberation time at 1 kHz.",
+      "tips": ""
+    },
+    {
+      "key": "predelay",
+      "label": "Pre-delay",
+      "range": "0 to 200 ms",
+      "default": "0 ms",
+      "what": "Time added before the springs; a change cross-fades.",
+      "tips": ""
+    },
+    {
+      "key": "low_cut",
+      "label": "Low cut",
+      "range": "20 to 1000 Hz",
+      "default": "120 Hz",
+      "what": "A high-pass on what reaches the springs.",
+      "tips": ""
+    },
+    {
+      "key": "bass",
+      "label": "Bass",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "A shelf at 200 Hz on the reverb.",
+      "tips": ""
+    },
+    {
+      "key": "treble",
+      "label": "Treble",
+      "range": "-12 to +12 dB",
+      "default": "0 dB",
+      "what": "A shelf at 3 kHz on the reverb.",
+      "tips": ""
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Studio tank only: the difference between the sides. It does not change the mono fold-down.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "25 %",
+      "what": "Up to 50 % the dry sound stays at full level; 100 % is the reverb alone.",
+      "tips": ""
+    },
+    {
+      "key": "limiter",
+      "label": "Limiter",
+      "range": "off, on",
+      "default": "on",
+      "what": "Holds the peaks into the springs under -12 dBFS.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Springs",
+      "text": "Two feedback loops, each with 80 stretched all-pass sections, after the low-frequency chirp path of Valimaki, Parker and Abel (JAES, 2010). Constants are our own; not fitted to a unit."
+    },
+    {
+      "topic": "Mono",
+      "text": "Both springs get the same signal with the same polarity. Summed to mono nothing cancels."
+    },
+    {
+      "topic": "Latency",
+      "text": "None."
+    }
+  ],
+  "circuit": "circuits/spring.svg",
+  "circuit_caption": "Input summed to mono, low cut, limiter, pre-delay, two springs, tone and mix."
+}

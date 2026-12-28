@@ -51,6 +51,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.rotary", "Rotating speaker: a horn and a drum split at 800 Hz, with slow, fast and brake speeds, spin-up and coast-down, and mono-safe microphones."},
     {"org.sonora.saturator", "Saturator: adds harmonic warmth and gentle level control, from light colour to heavy drive."},
     {"org.sonora.stepped_eq", "Four-band equaliser with stepped frequencies and a bandwidth that narrows as the gain rises; the low and high bands are shelf or peak and can hold a fixed Q."},
+    {"org.sonora.spring", "Spring reverb: a studio pair of springs or a guitar amplifier's tank, with the drip of a real spring, low cut, pre-delay and a mono-safe return. No latency."},
     {"org.sonora.sub", "Sub-harmonic generator: tracks the bass note and adds a pure sine one octave below it, with range, level, low-pass and a listen solo. Zero latency."},
         {"org.sonora.tape", "Tape machine: saturation and head bump at 7.5, 15 or 30 in/s with NAB or IEC equalisation, plus optional wow and flutter."},
     {"org.sonora.tonaltrim", "Adaptive equaliser for the master: trims tonal build-ups it measures, with a level-matched A/B. Linear-phase, with reported latency."},

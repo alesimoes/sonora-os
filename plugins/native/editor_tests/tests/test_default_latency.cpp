@@ -59,6 +59,7 @@
 #include "sonora/native/root.h"
 #include "sonora/native/rotary.h"
 #include "sonora/native/saturator.h"
+#include "sonora/native/spring.h"
 #include "sonora/native/sub.h"
 #include "sonora/native/state.h"
 #include "sonora/native/stepped_eq.h"
@@ -123,6 +124,7 @@ std::vector<Entry> zero_latency_processors() {
         {"root", [] { return make_root(); }},
         {"saturator", [] { return make_saturator(); }},
         {"stepped_eq", [] { return make_stepped_eq(); }},
+        {"spring", [] { return make_spring(); }},
         {"stereo_lock", [] { return make_stereo_lock(); }},
         {"sub", [] { return make_sub(); }},
         {"transformer", [] { return make_transformer(); }},

@@ -1,0 +1,13 @@
+{
+  "processor": "org.sonora.spring",
+  "class": "C",
+  "note": "ADR-0412, first bars, set before the first build: NOTHING HERE IS MEASURED, the CPU bars included (class C is the target of ADR-0011 3.5, not a figure), and the golden files do not exist yet. No latency. The only nonlinearity is the limiter's gain, so no THD or aliasing bar applies. Onset, decay, chirp, mono fold, low cut and block size are held by dsp_spring.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["decay", "predelay", "low_cut", "bass", "treble", "width", "mix", "limiter"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 150.0,
+    "max_us": 300.0
+  }
+}
