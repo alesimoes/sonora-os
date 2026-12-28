@@ -14,8 +14,10 @@
 #include <cstdio>
 #include <memory>
 #include <string>
+#include <utility>
 
 #include "plugin_faceplate.h"
+#include "sonora/cabinets/catalog.h"
 #include "telemetry_scene.h"
 
 namespace sonora::ui {
@@ -34,10 +36,12 @@ struct Run {
     std::string key;      // the parameter moved
     QString before;
     api::PluginInfo info;
+    std::string choice;   // a choice parameter set once the rest is read, and to what
+    int choice_step = 0;
 };
 
-void say(const char* what, const std::string& detail = {}) {
-    std::fprintf(stderr, "sonora-ui: real faceplate: %s%s%s\n", what, detail.empty() ? "" : ": ", detail.c_str());
+void say(const std::string& what, const std::string& detail = {}) {
+    std::fprintf(stderr, "sonora-ui: real faceplate: %s%s%s\n", what.c_str(), detail.empty() ? "" : ": ", detail.c_str());
 }
 
 QString value_text(const ShotContext& c, const std::string& key) {
@@ -143,6 +147,10 @@ void step(ShotContext c, std::shared_ptr<Run> r) {
             const QVariantMap meters = c.inserts.panelMeterValues();
             for (auto it = meters.begin(); it != meters.end(); ++it) valid += it.value().toMap().value(QStringLiteral("valid")).toBool() ? 1 : 0;
             say("meters with data", std::to_string(valid) + " of " + std::to_string(meters.size()));
+            if (!r->choice.empty()) {
+                c.inserts.paramStep(QString::fromStdString(r->choice), r->choice_step);
+                say("chosen " + r->choice, std::to_string(r->choice_step));
+            }
             say("done", r->face.product);
             r->stage = 5;
             return;
@@ -151,26 +159,42 @@ void step(ShotContext c, std::shared_ptr<Run> r) {
     }
 }
 
-ShotScene real(const Faceplate& face) {
+// `variant`: a panel that changes with a choice, shown at that choice.
+ShotScene real(const Faceplate& face, const std::string& variant = {}, const std::string& choice = {}, int step_to = 0) {
     ShotScene s;
     // Named by the processor's directory: the panel's own wordmark is not a stable key.
-    s.name = QStringLiteral("mix-face-real-") + QString::fromStdString(face.native);
+    s.name = QStringLiteral("mix-face-real-") + QString::fromStdString(face.native + variant);
     s.window = QStringLiteral("mix");
     // No take: the engine starts no plug-in scan while it records, so a
     // rolling demo would keep its catalog empty for as long as the scene waits.
     s.take = false;
     const Faceplate copy = face;
-    s.apply = [copy](ShotContext& c) {
+    s.apply = [copy, choice, step_to](ShotContext& c) {
         auto run = std::make_shared<Run>();
         run->face = copy;
+        run->choice = choice;
+        run->choice_step = step_to;
         step(c, run);
     };
     return s;
 }
 
-// One scene per faceplate there is; kept for the life of the process.
+// AS Amp's heads and AS Cab's cabinets (ADR-0417 section 7): a panel each.
+constexpr std::pair<const char*, int> kHeads[] = {{"-razor", 5}, {"-brass", 6}, {"-crown", 7},
+                                                  {"-anvil", 8}, {"-chime", 9}, {"-bulwark", 10},
+                                                  {"-forge", 11}, {"-ember", 12}, {"-apex", 13}};
+
+// One scene per faceplate there is, and one per variant of those two; kept for
+// the life of the process.
 const int registered = [] {
-    for (const Faceplate& f : faceplates()) new ShotRegistrar(real(f));
+    for (const Faceplate& f : faceplates()) {
+        new ShotRegistrar(real(f));
+        if (f.native == "amp")
+            for (const auto& [name, voice] : kHeads) new ShotRegistrar(real(f, name, "voice", voice));
+        if (f.native == "cab")
+            for (std::uint32_t n = 1; n <= cabinets::kCabinetCount; ++n)
+                new ShotRegistrar(real(f, "-" + std::to_string(n), "cabinet", static_cast<int>(n)));
+    }
     return 0;
 }();
 

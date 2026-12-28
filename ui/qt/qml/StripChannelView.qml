@@ -138,7 +138,7 @@ Rectangle {
             text: "GR"
             anchors.verticalCenter: parent.verticalCenter
             color: Theme.textSecondary
-            font { family: Theme.fontFamily; pixelSize: 8.5; weight: Font.Bold }
+            font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold }
         }
         Rectangle {
             x: 18; y: 2; width: parent.width - 18; height: 6
@@ -182,7 +182,7 @@ Rectangle {
             Text {
                 text: row.modelData.name
                 color: Theme.textSecondary
-                font { family: Theme.fontFamily; pixelSize: 8.5; weight: Font.Bold }
+                font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold }
             }
             Text {
                 anchors.right: parent.right
