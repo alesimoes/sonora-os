@@ -179,6 +179,68 @@ int feedback_slope_is_the_derivative() {
     return 0;
 }
 
+// An amplifier that feeds back -`share` of the cell's output, held within
+// `most` volts: a law with a corner, as a power stage's is.
+class Amplified final : public FeedbackPath {
+public:
+    Amplified(double rest, double share, double most) : rest_(rest), share_(share), most_(most) {}
+    double at(double out) const { return clamp(-share_ * (out - rest_), -most_, most_); }
+    double close(const double* out, const double* slope, double f, double reach) noexcept SONORA_RT override {
+        // out + slope (g - f) = the line; g on it by bisection, the law falls.
+        double lo = -2.0 * most_, hi = 2.0 * most_;
+        for (int i = 0; i < 60; ++i) {
+            const double g = 0.5 * (lo + hi);
+            (at(out[0] + slope[0] * clamp(g - f, -reach, reach)) > g ? lo : hi) = g;
+        }
+        return 0.5 * (lo + hi);
+    }
+    double gain(const double* slope) const noexcept SONORA_RT override { return -share_ * slope[0]; }
+
+private:
+    double rest_, share_, most_;
+};
+
+// solve_loop() finds the feedback at which solve() and the path agree.
+int a_loop_agrees_with_its_path() {
+    CircuitCell cell;
+    const char* error = "";
+    CHECK(cell.prepare(common_cathode(true), kRate, 0.0, nullptr, 0, &error));
+    double rest = 0.0;
+    cell.solve(0.0, 0.0, &rest);
+    Amplified path(rest, 0.3, 4.0);
+    double guess = 0.0;
+    for (int n = 0; n < 4000; ++n) {
+        const double in = 6.0 * std::sin(0.02 * n) + (n % 500 == 0 ? 20.0 : 0.0);
+        double out = 0.0, open = 0.0;
+        CHECK(cell.solve_loop(in, guess, path, &out));
+        CHECK(cell.last_iterations() <= CircuitCell::kMaxLoopIterations);
+        const double f = path.at(out);
+        cell.solve(in, f, &open);
+        CHECK_LE(std::fabs(open - out), 0.02, "closed loop against the open cell, V");
+        CHECK(cell.solve_loop(in, guess, path, &out));
+        cell.commit();
+        guess = f;
+    }
+    CHECK(cell.restarts() == 0);
+    return 0;
+}
+
+// The loop's own last bits are not a signal.
+int a_loop_at_rest_stays_at_rest() {
+    CircuitCell cell;
+    const char* error = "";
+    CHECK(cell.prepare(common_cathode(true), kRate, 0.0, nullptr, 0, &error));
+    double rest = 0.0, out = 0.0;
+    cell.solve(0.0, 0.0, &rest);
+    Amplified path(rest + 1e-6, 0.3, 4.0);
+    for (int n = 0; n < 100; ++n) {
+        CHECK(cell.solve_loop(0.0, 0.0, path, &out));
+        cell.commit();
+        CHECK(out == rest && cell.at_rest());
+    }
+    return 0;
+}
+
 int a_pot_moves_the_level() {
     CircuitCell cell;
     const char* error = "";
@@ -220,6 +282,160 @@ int direct_coupled_pair() {
     return 0;
 }
 
+// A gain pot into the grid: the grid's own current through the pot moves the
+// bias, so the plate's rest follows the knob.
+CircuitSpec gain_stage(double cathode_ohms = 1.5e3) {
+    constexpr Node top = 3, g = 4, p = 5, k = 6, b = 7;
+    CircuitSpec s;
+    s.name = "gain stage";
+    const Part parts[] = {
+        capacitor(kInput, top, assumed(22e-9)), pot(top, g, kGround, assumed(1e6), 0, PotTaper::Linear),
+        supply(b, assumed(300.0)),              resistor(b, p, assumed(100e3)),
+        resistor(k, kGround, assumed(cathode_ohms)), capacitor(k, kGround, assumed(1e-6)),
+    };
+    std::uint32_t n = 0;
+    for (const Part& part : parts) s.part[n++] = part;
+    s.triodes = 1;
+    s.triode[0] = {g, p, k, {}};
+    s.output[0] = p;
+    return s;
+}
+
+// The second cell of a direct-coupled chain: its rest is its input's.
+CircuitSpec divider() {
+    CircuitSpec s;
+    s.name = "divider";
+    s.part[0] = resistor(kInput, 3, assumed(100e3));
+    s.part[1] = resistor(3, kGround, assumed(100e3));
+    s.part[2] = capacitor(3, kGround, assumed(1e-9));
+    s.output[0] = 3;
+    return s;
+}
+
+// The click of a gain knob off noon: silence through a chain must stay at
+// rest, to the bit, after a move at rest and after one while playing.
+int a_moved_rest_goes_down_the_chain() {
+    CircuitCell first, second;
+    const char* error = "";
+    double controls[1] = {0.5};
+    CHECK(first.prepare(gain_stage(), kRate, 0.0, controls, 1, &error));
+    const double noon = first.rest_voltage(5);
+    CHECK(second.prepare(divider(), kRate, noon, nullptr, 0, &error));
+    const auto silent = [&]() {
+        double a = 0.0, b = 0.0, worst = 0.0;
+        for (int n = 0; n < 1000; ++n) {
+            first.solve(0.0, 0.0, &a);
+            first.commit();
+            second.solve(a, 0.0, &b);
+            second.commit();
+            worst = std::fmax(worst, std::fabs(b - second.rest_voltage(3)));
+        }
+        return worst;
+    };
+    controls[0] = 1.0;
+    first.set_controls(controls);
+    const double full = first.rest_voltage(5);
+    CHECK(std::fabs(full - noon) > 1e-3);  // else this tests nothing
+    CHECK(silent() > 1e-4);                // the click, when the rest is not passed on
+    second.set_rest_input(full);
+    second.reset();
+    CHECK_LE(std::fabs(second.rest_voltage(3) - 0.5 * full), 1e-9, "rest follows the input's, V");
+    CHECK(silent() == 0.0);
+    CHECK(first.at_rest() && second.at_rest());
+
+    // Moved while playing: the charge stays, and reset() finds the new rest.
+    double out = 0.0;
+    for (int n = 0; n < 200; ++n) {
+        first.solve(std::sin(0.05 * n), 0.0, &out);
+        first.commit();
+    }
+    CHECK(!first.at_rest());
+    controls[0] = 0.5;
+    first.set_controls(controls);
+    first.reset();
+    CHECK_LE(std::fabs(first.rest_voltage(5) - noon), 1e-6, "back to noon, V");
+    second.set_rest_input(first.rest_voltage(5));
+    second.reset();
+    CHECK(silent() == 0.0);
+    return 0;
+}
+
+// Two cells prepared from one pool, one copied from the other after its pot
+// moved, are the same cell: matrices and operating point too.
+int a_copy_takes_the_pots() {
+    CircuitCell cell, copy;
+    ValveTables tables;
+    const char* error = "";
+    double controls[1] = {0.5};
+    CHECK(cell.prepare(gain_stage(), kRate, 0.0, controls, 1, &error, &tables));
+    CHECK(copy.prepare(gain_stage(), kRate, 0.0, controls, 1, &error, &tables));
+    double a = 0.0, b = 0.0;
+    for (int n = 0; n < 500; ++n) {
+        if (n == 100) {
+            controls[0] = 0.9;
+            cell.set_controls(controls);
+        }
+        cell.solve(std::sin(0.05 * n), 0.0, &a);
+        cell.commit();
+    }
+    copy.copy_state(cell);
+    for (int n = 0; n < 500; ++n) {
+        cell.solve(std::sin(0.03 * n), 0.0, &a);
+        cell.commit();
+        copy.solve(std::sin(0.03 * n), 0.0, &b);
+        copy.commit();
+        CHECK(a == b);
+    }
+    cell.reset();
+    copy.reset();
+    CHECK(cell.rest_voltage(5) == copy.rest_voltage(5));
+    return 0;
+}
+
+// A follower coming out of deep cut-off: Newton used to go round between
+// cut-off and grid current until the bound, and the cell restarted, a click.
+int a_follower_recovers_from_cut_off() {
+    constexpr Node a = 3, g = 4, p = 5, k = 6, b = 7, cathode = 8, load = 9;
+    struct Case {
+        double r_follower, r_load, c_load, w, amplitude;  // w 0: steps
+    };
+    // All restarted before the grid's step was limited, and the last one still
+    // did with the limit at +1 V instead of 0.
+    const Case cases[] = {{100e3, 10e3, 1e-6, 0.0, 20.0},
+                          {220e3, 47e3, 100e-9, 0.0, 60.0},
+                          {220e3, 47e3, 22e-9, 0.2, 60.0},
+                          {100e3, 10e3, 1e-6, 0.05, 200.0},
+                          {220e3, 1e3, 680e-12, 0.2, 5.0}};
+    for (const Case& c : cases) {
+        const Part parts[] = {
+            capacitor(kInput, a, assumed(22e-9)), resistor(a, kGround, assumed(1e6)),
+            resistor(a, g, assumed(470e3)),       supply(b, assumed(400.0)),
+            resistor(b, p, assumed(220e3)),       resistor(k, kGround, assumed(1.8e3)),
+            capacitor(k, kGround, assumed(1e-6)), resistor(cathode, kGround, assumed(c.r_follower)),
+            resistor(cathode, load, assumed(c.r_load)), capacitor(load, kGround, assumed(c.c_load)),
+        };
+        CircuitSpec s;
+        std::uint32_t used = 0;
+        for (const Part& part : parts) s.part[used++] = part;
+        s.triodes = 2;
+        s.triode[0] = {g, p, k, {}};
+        s.triode[1] = {p, b, cathode, {}};
+        s.output[0] = cathode;
+        CircuitCell cell;
+        const char* error = "";
+        CHECK(cell.prepare(s, 96000.0, 0.0, nullptr, 0, &error));
+        double out = 0.0;
+        for (int n = 0; n < 20000; ++n) {
+            const double step = ((n / 37) % 2 != 0 ? 1.0 : -1.0) * ((n / 37) % 11) / 11.0;
+            cell.solve(c.amplitude * (c.w > 0.0 ? std::sin(c.w * n) : step), 0.0, &out);
+            cell.commit();
+            CHECK(std::isfinite(out));
+        }
+        CHECK(cell.restarts() == 0);
+    }
+    return 0;
+}
+
 int refusals_say_why() {
     CircuitCell cell;
     const char* error = nullptr;
@@ -247,8 +463,13 @@ int main() {
     failures += bounded_and_finite_on_anything();
     failures += solve_changes_nothing();
     failures += feedback_slope_is_the_derivative();
+    failures += a_loop_agrees_with_its_path();
+    failures += a_loop_at_rest_stays_at_rest();
     failures += a_pot_moves_the_level();
     failures += direct_coupled_pair();
+    failures += a_moved_rest_goes_down_the_chain();
+    failures += a_copy_takes_the_pots();
+    failures += a_follower_recovers_from_cut_off();
     failures += refusals_say_why();
     if (failures == 0) std::puts("circuit_cell: ok");
     return failures == 0 ? 0 : 1;

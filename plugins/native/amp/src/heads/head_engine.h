@@ -10,8 +10,9 @@
 //   the rate, never on the head or its switches. The circuit's own delay is
 //   its sound and is not reported.
 // - The feedback loop has no delay in it: each sample solves the inverter and
-//   the power stage together, in at most kMaxLoopPasses passes; a sample that
-//   does not agree by then takes the last pass and is counted.
+//   the power stage as one, in at most kMaxLoopSteps steps of the inverter's
+//   Newton iteration; a sample that does not agree by then takes the last
+//   step and is counted.
 // - While both inputs have been the same bits since reset(), one amplifier is
 //   computed and its output copied: exact, and half the cost of a mono guitar
 //   on a stereo track. When they part, the second channel starts from a copy
@@ -25,6 +26,7 @@
 
 #include "../voice_input.h"
 #include "heads.h"
+#include "sonora/dsp/circuit_cell.h"
 #include "sonora/rt.h"
 
 namespace sonora::native::amp {
@@ -35,7 +37,7 @@ class HeadEngine {
 public:
     static constexpr std::uint32_t kMaxChannels = VoiceInput::kMaxChannels;
     static constexpr std::uint32_t kChunk = 16;
-    static constexpr std::uint32_t kMaxLoopPasses = 4;
+    static constexpr std::uint32_t kMaxLoopSteps = dsp::CircuitCell::kMaxLoopIterations;
 
     HeadEngine();
     ~HeadEngine();
@@ -56,10 +58,10 @@ public:
     void process(float* const* io, std::uint32_t frames) noexcept SONORA_RT;
 
     // For tests and reports: samples dropped by a cell or the power stage,
-    // samples whose loop did not agree, and the most passes one took.
+    // samples whose loop did not agree, and the most steps one took.
     std::uint64_t restarts() const noexcept;
     std::uint64_t loop_misses() const noexcept;
-    std::uint32_t max_loop_passes() const noexcept;
+    std::uint32_t max_loop_steps() const noexcept;
 
 private:
     struct State;  // head_engine.cpp

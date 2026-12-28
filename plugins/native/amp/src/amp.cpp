@@ -91,7 +91,8 @@ const ParamInfo kParams[kParamCount] = {
     {"rectifier", "Rectifier", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kRectifiers, 2},
     {"tubes", "Power tubes", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kTubeTypes, 2},
     {"power", "Power", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kPowers, 2},
-    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kQualities, 2},
+    // Eco, for every head: standard is over class E in stereo (ADR-0417 section 8).
+    {"quality", "Quality", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f", kQualities, 2},
     // A head's cabinet, on by default: a head is never heard bare unless asked.
     // Every one restarts the amp: shape and speaker are parts of the power
     // stage's circuit, the rest of a response computed in prepare().
