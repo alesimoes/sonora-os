@@ -153,6 +153,49 @@ void laws(Suite& s) {
             s.bar("manual_q_db"), narrower >= s.bar("manual_q_db"), "dB");
 }
 
+// Each control against the number on it: a bell reads its dB at its own
+// frequency, a shelf half its dB at its corner (cookbook midpoint), Output
+// is flat gain, and both Q knobs follow the analog design at their stops.
+void controls(Suite& s) {
+    const double fs = 48000.0, bar = s.bar("control_db"), loose = s.bar("response.magnitude_db");
+    const char* const bells[] = {"g10", "g40", "g160", "g650"};
+    for (int b = 0; b < air::kBells; ++b) {
+        for (float g : {-4.5f, 15.0f}) {
+            const double got = run_gain_db(s, fs, air::kBandHz[b], {{bells[b], g}});
+            s.check_le(std::string(bells[b]) + fmt(" %.1f dB at its frequency", g), std::fabs(got - g), bar, "dB");
+        }
+    }
+    for (float g : {-4.5f, 15.0f}) {
+        const double got = run_gain_db(s, fs, air::kBandHz[air::kBells], {{"g2k5", g}});
+        s.check_le(fmt("2.5 kHz shelf %.1f dB: half at the corner", g), std::fabs(got - 0.5 * g), loose, "dB");
+    }
+    // Up to 20 kHz; 40 kHz has no corner a session can measure.
+    for (int i = 0; i < air::kAirFreqCount - 1; ++i) {
+        const double got =
+            run_gain_db(s, 96000.0, air::kAirFreqs[i], {{"g_air", 12.0f}, {"air_freq", static_cast<float>(i)}});
+        s.check_le(fmt("air 12 dB at %.0f Hz: half at the corner", air::kAirFreqs[i]), std::fabs(got - 6.0), loose,
+                   "dB");
+    }
+    const double top = run_gain_db(s, 96000.0, 20000.0, {{"g_air", 12.0f}, {"air_freq", 5.0f}});
+    const double top_want = db(std::abs(dsp::analog_response(
+        {dsp::Shape::HighShelf, 40000.0, air::kClassicQ[air::kBands - 1], 12.0}, 20000.0)));
+    s.check_le("air 40 kHz at 20 kHz", std::fabs(top - top_want), loose, "dB");
+    for (float out : {-12.0f, 12.0f}) {
+        const double got = run_gain_db(s, fs, 1000.0, {{"output", out}});
+        s.check_le(fmt("output %.0f dB", out), std::fabs(got - out), bar, "dB");
+    }
+    for (double q : {0.3, 3.0}) {
+        const Setting st = {"low Q", {0, 0, 12, 0, 0, 0}, 2, q, 0};
+        const double got = run_gain_db(s, fs, 320.0, config_of(st));
+        s.check_le(fmt("low Q %.1f, an octave above 160 Hz", q), std::fabs(got - target_db(st, 320.0)), loose, "dB");
+    }
+    for (double q : {0.3, 1.4}) {
+        const Setting st = {"high Q", {0, 0, 0, 0, 12, 0}, 2, 0, q};
+        const double got = run_gain_db(s, fs, 5000.0, config_of(st));
+        s.check_le(fmt("high Q %.1f, an octave above 2.5 kHz", q), std::fabs(got - target_db(st, 5000.0)), loose, "dB");
+    }
+}
+
 // Every corner at every rate, the knobs at their stops.
 void extremes(Suite& s) {
     double worst = 0.0;
@@ -189,6 +232,7 @@ int air(const measure::Args& args) {
     Suite s("air", [] { return make_air(); }, args);
     response(s);
     laws(s);
+    controls(s);
     extremes(s);
     measure::check_common(s, air_golden_config(), {{"default", {}}, {"boosted", air_golden_config()}});
     return s.finish();

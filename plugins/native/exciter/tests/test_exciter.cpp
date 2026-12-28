@@ -158,6 +158,63 @@ void listen_never_prints_in_a_bounce() {
     expect(worst_difference(only, whole) < 1e-6, "Listen plays what is added", worst_difference(only, whole));
 }
 
+// The added signal's gain at `hz` on a quiet tone, dB.
+double added_gain_db(Settings s, double hz, double dbfs) {
+    s.push_back({"listen", 1.0f});
+    s.push_back({"quality", 2.0f});
+    return level_db(run(s, measure::sine(kFs, hz, dbfs, 1.0)), hz) - dbfs;
+}
+
+// Output is flat gain in dB over the whole signal.
+void output_is_decibels() {
+    const Chans in = measure::noise(kFs, -18.0, 0.25, 5);
+    for (float db : {-12.0f, 6.0f, 12.0f}) {
+        Chans want = in;
+        const float g = static_cast<float>(std::pow(10.0, db / 20.0));
+        for (auto& c : want)
+            for (float& v : c) v *= g;
+        const Chans got = run({{"high_mix", 0.0f}, {"low_mix", 0.0f}, {"output", db}}, in);
+        expect(worst_difference(got, want) < 1e-6, "output dB", db);
+    }
+}
+
+// With no drive and well above Tune, Mix is the added level: 100 % is as loud
+// as the input. Drive raises quiet material by half its 24 dB range.
+void mix_and_drive_are_percentages() {
+    for (float mix : {100.0f, 50.0f, 25.0f}) {
+        const double got = added_gain_db({{"high_tune", 600.0f}, {"high_drive", 0.0f}, {"high_mix", mix}},
+                                         4000.0, -40.0);
+        expect(std::fabs(got - 20.0 * std::log10(mix * 0.01)) < 0.1, "high mix percent", got);
+    }
+    for (float drive : {50.0f, 100.0f}) {
+        const double got = added_gain_db({{"high_tune", 600.0f}, {"high_drive", drive}, {"high_mix", 100.0f}},
+                                         4000.0, -60.0);
+        expect(std::fabs(got - 0.12 * drive) < 0.15, "high drive percent", got);
+    }
+    for (float mix : {100.0f, 50.0f}) {
+        // At Tune the low side is 3.04 dB down (its three filters).
+        const double got = added_gain_db({{"high_mix", 0.0f}, {"low_tune", 100.0f}, {"low_drive", 0.0f},
+                                          {"low_mix", mix}}, 100.0, -40.0);
+        expect(std::fabs(got - (20.0 * std::log10(mix * 0.01) - 3.04)) < 0.2, "low mix percent", got);
+    }
+    const double driven = added_gain_db({{"high_mix", 0.0f}, {"low_tune", 100.0f}, {"low_drive", 100.0f},
+                                         {"low_mix", 100.0f}}, 100.0, -60.0);
+    expect(std::fabs(driven - (12.0 - 3.04)) < 0.2, "low drive percent", driven);
+}
+
+// Tune is each side's -3 dB corner.
+void tune_is_the_corner() {
+    for (float hz : {600.0f, 1000.0f, 5000.0f}) {
+        const double got = added_gain_db({{"high_tune", hz}, {"high_drive", 0.0f}, {"high_mix", 100.0f}}, hz, -40.0);
+        expect(std::fabs(got + 3.03) < 0.2, "high tune is the corner", got);
+    }
+    for (float hz : {50.0f, 100.0f, 200.0f}) {
+        const double got = added_gain_db({{"high_mix", 0.0f}, {"low_tune", hz}, {"low_drive", 0.0f},
+                                          {"low_mix", 100.0f}}, hz, -40.0);
+        expect(std::fabs(got + 3.04) < 0.2, "low tune is the corner", got);
+    }
+}
+
 void block_size_does_not_matter() {
     const Chans in = measure::noise(kFs, -12.0, 0.5, 3);
     const Settings s = {{"high_mix", 80.0f}, {"low_mix", 80.0f}, {"quality", 1.0f}};
@@ -185,6 +242,9 @@ int main() {
     silence_stays_silent();
     each_side_adds_its_harmonics();
     no_hole_at_tune();
+    output_is_decibels();
+    mix_and_drive_are_percentages();
+    tune_is_the_corner();
     aliasing();
     listen_never_prints_in_a_bounce();
     block_size_does_not_matter();
