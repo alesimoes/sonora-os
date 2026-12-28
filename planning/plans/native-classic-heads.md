@@ -176,6 +176,7 @@ starts from the head of `feat/classic-heads`. Nobody builds: one build at the en
 | L2 cabinet stage | dsp-engineer | M | med | sonnet | rig/stage | now | `cab/src/{cab_stage,cab_resample,cab}.cpp`, `cab/src/cab_resample.h`, `cab/tests/test_cab_stage.cpp`, `cab/CMakeLists.txt` |
 | R1 the rig in AS Amp | dsp-engineer | M | med | sonnet | rig/amp | now, against the headers; sound needs L1, L2 and a head | `amp/src/{voice_render,amp,rig_response}.cpp`, `amp/src/amp_impl.h`, `amp/tests/suite_rig.{h,cpp}`, `amp/tests/suite.cpp`, `amp/CMakeLists.txt` |
 | U2 the cabinet in the head's editor | ui-engineer | M | low | sonnet | rig/ui | now (U1, K2 landed); curve needs R1 | `FaceCabRig.qml`, `FaceCabPush.qml`, `FaceCabBar.qml`, `FaceCabFront.qml`, `FaceplateCabs.qml`, `FaceplateHeads.qml`, `FaceHeadShelf.qml`, `ui/qt/CMakeLists.txt`, `ui/qt/tests/test_faceplate_rig.cpp` |
+| T2 the rig in the suites and netlists | tester | S | med | sonnet | rig/test | now (T landed) | `amp/tests/suite_heads.cpp` (specs through `loaded_head()` with `cabinets::rig()`; the eddy values in `signature`; loop misses over the six speakers), `measure/src/spice_circuit.cpp` (the eddy branch between `LCOIL` and the resonance) |
 | P presets, help | dsp-engineer | S | low | haiku | heads/presets | when H lands | `docs/plugins/help/{amp,cab}.json`, presets |
 
 A head's face starts with the parts that exist (`FacePanel`, `FaceKnob`, `FaceToggle`) and takes U1's
@@ -195,7 +196,7 @@ What is known of each head, for its slice (marks are the note's):
 | H8 ember | 9 | every value assumed |
 | H9 apex | 7 | confirmed for the 50 W version (owner's decision on the notice is in the note); 100 W power section assumed |
 
-Integrator: integrator agent, in the order `feat/classic-rig`, A2b, L1, L2, R1, U2, H, T's follow-up, P.
+Integrator: integrator agent, in the order `feat/classic-rig`, A2b, L1, L2, R1, U2, T2, H, P.
 PR grouping: this is one feature and one PR; heads without cabinets, or either without the panel, would
 be half of it. The other open amp and cab items join only if they touch the same files.
 Single PR title: "AS Amp and AS Cab: nine classic heads solved as circuits, cabinets made of parts".

@@ -22,9 +22,9 @@ target_link_libraries(sonora_native_cab_model PUBLIC sonora_native_sdk sonora_ds
 # It ends in both bundles, and sonora_native_plugin does not reach it.
 set_property(TARGET sonora_native_cab_model PROPERTY POSITION_INDEPENDENT_CODE ON)
 
-add_library(sonora_native_cab_suite STATIC tests/suite.cpp tests/suite_voices.cpp)
-target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_dsp_measure Threads::Threads)
-target_link_libraries(sonora_native_cab_suite PRIVATE sonora_dsp sonora_cabinets)
+add_library(sonora_native_cab_suite STATIC tests/suite.cpp tests/suite_voices.cpp tests/suite_parts.cpp)
+target_link_libraries(sonora_native_cab_suite PUBLIC sonora_native_cab sonora_dsp_measure Threads::Threads
+                      PRIVATE sonora_dsp sonora_cabinets)
 
 sonora_native_quality_test(cab)
 
