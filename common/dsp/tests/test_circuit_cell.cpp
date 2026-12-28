@@ -179,6 +179,68 @@ int feedback_slope_is_the_derivative() {
     return 0;
 }
 
+// An amplifier that feeds back -`share` of the cell's output, held within
+// `most` volts: a law with a corner, as a power stage's is.
+class Amplified final : public FeedbackPath {
+public:
+    Amplified(double rest, double share, double most) : rest_(rest), share_(share), most_(most) {}
+    double at(double out) const { return clamp(-share_ * (out - rest_), -most_, most_); }
+    double close(const double* out, const double* slope, double f, double reach) noexcept SONORA_RT override {
+        // out + slope (g - f) = the line; g on it by bisection, the law falls.
+        double lo = -2.0 * most_, hi = 2.0 * most_;
+        for (int i = 0; i < 60; ++i) {
+            const double g = 0.5 * (lo + hi);
+            (at(out[0] + slope[0] * clamp(g - f, -reach, reach)) > g ? lo : hi) = g;
+        }
+        return 0.5 * (lo + hi);
+    }
+    double gain(const double* slope) const noexcept SONORA_RT override { return -share_ * slope[0]; }
+
+private:
+    double rest_, share_, most_;
+};
+
+// solve_loop() finds the feedback at which solve() and the path agree.
+int a_loop_agrees_with_its_path() {
+    CircuitCell cell;
+    const char* error = "";
+    CHECK(cell.prepare(common_cathode(true), kRate, 0.0, nullptr, 0, &error));
+    double rest = 0.0;
+    cell.solve(0.0, 0.0, &rest);
+    Amplified path(rest, 0.3, 4.0);
+    double guess = 0.0;
+    for (int n = 0; n < 4000; ++n) {
+        const double in = 6.0 * std::sin(0.02 * n) + (n % 500 == 0 ? 20.0 : 0.0);
+        double out = 0.0, open = 0.0;
+        CHECK(cell.solve_loop(in, guess, path, &out));
+        CHECK(cell.last_iterations() <= CircuitCell::kMaxLoopIterations);
+        const double f = path.at(out);
+        cell.solve(in, f, &open);
+        CHECK_LE(std::fabs(open - out), 0.02, "closed loop against the open cell, V");
+        CHECK(cell.solve_loop(in, guess, path, &out));
+        cell.commit();
+        guess = f;
+    }
+    CHECK(cell.restarts() == 0);
+    return 0;
+}
+
+// The loop's own last bits are not a signal.
+int a_loop_at_rest_stays_at_rest() {
+    CircuitCell cell;
+    const char* error = "";
+    CHECK(cell.prepare(common_cathode(true), kRate, 0.0, nullptr, 0, &error));
+    double rest = 0.0, out = 0.0;
+    cell.solve(0.0, 0.0, &rest);
+    Amplified path(rest + 1e-6, 0.3, 4.0);
+    for (int n = 0; n < 100; ++n) {
+        CHECK(cell.solve_loop(0.0, 0.0, path, &out));
+        cell.commit();
+        CHECK(out == rest && cell.at_rest());
+    }
+    return 0;
+}
+
 int a_pot_moves_the_level() {
     CircuitCell cell;
     const char* error = "";
@@ -401,6 +463,8 @@ int main() {
     failures += bounded_and_finite_on_anything();
     failures += solve_changes_nothing();
     failures += feedback_slope_is_the_derivative();
+    failures += a_loop_agrees_with_its_path();
+    failures += a_loop_at_rest_stays_at_rest();
     failures += a_pot_moves_the_level();
     failures += direct_coupled_pair();
     failures += a_moved_rest_goes_down_the_chain();

@@ -55,7 +55,7 @@ add_library(sonora_native_amp_suite STATIC tests/suite.cpp tests/suite_load.cpp 
             tests/heads/apex.cpp
             # The heads' SPICE references (ADR-0417 section 6): what the
             # generator and the check share, and the generator.
-            tests/spice_heads/support.cpp tests/spice_heads/bench.cpp tests/spice_heads/model_run.cpp
+            tests/spice_heads/support.cpp tests/spice_heads/report.cpp tests/spice_heads/bench.cpp tests/spice_heads/model_run.cpp
             tests/spice_heads/cell_cases.cpp tests/spice_heads/amp_cases.cpp tests/spice_heads/generate.cpp)
 # spice_util.h: files and running ngspice, private to the harness.
 target_include_directories(sonora_native_amp_suite PRIVATE ../measure/src)

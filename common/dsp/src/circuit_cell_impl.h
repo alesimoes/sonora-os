@@ -137,7 +137,7 @@ struct State {
 struct LoopSearch {
     static constexpr double kNone = 1e9;
     double lo = -kNone, hi = kNone;
-    double moved = 0.0;
+    double moved = 0.0, asked = 0.0, stretch = 1.0;
     bool sure = false;        // the valves are settled when it is asked: lo and hi hold
     bool halved = false;      // the last step went to the middle
     std::uint32_t along = 0;  // steps that kept their direction and size

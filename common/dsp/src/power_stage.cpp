@@ -65,7 +65,9 @@
 
 #include <cmath>
 
+#include "power_stage_check.h"
 #include "power_stage_solve.h"
+#include "power_stage_state.h"
 #include "sonora/dsp/math.h"
 
 namespace sonora::dsp {
@@ -87,88 +89,6 @@ constexpr double kCornerV = 1e-3;
 constexpr double kGridV = 0.05;
 // A bend of the primary's voltage over this in a sample is a jump.
 constexpr double kJumpV = 100.0;
-
-bool positive(double v) noexcept { return v > 0.0 && std::isfinite(v); }
-bool not_negative(double v) noexcept { return v >= 0.0 && std::isfinite(v); }
-
-const char* check(const PowerStageSpec& s, double rate) noexcept {
-    const PentodeDevice& d = s.device;
-    const OutputTransformerSpec& t = s.transformer;
-    const SpeakerLoad& l = s.load;
-    const RailSpec& r = s.rail;
-    if (!positive(rate)) return "power stage: sample rate";
-    if (!positive(d.mu) || !positive(d.ex) || !positive(d.kg1) || !positive(d.kg2) || !positive(d.kp) ||
-        !positive(d.kvb))
-        return "power stage: valve parameters";
-    if (s.tubes_per_side < 1) return "power stage: no valves";
-    if (!positive(s.coupling_f.v) || !positive(s.grid_leak_ohms.v) || !not_negative(s.grid_stop_ohms.v) ||
-        !not_negative(s.screen_ohms.v) || !positive(s.grid_current_ohms.v) || !std::isfinite(s.bias_v.v))
-        return "power stage: grid or screen part";
-    if (!not_negative(s.cathode_ohms.v) || (s.cathode_ohms.v > 0.0 && !positive(s.cathode_f.v)))
-        return "power stage: a cathode resistor needs its capacitor";
-    if (!positive(t.plate_to_plate_ohms.v) || !positive(t.primary_h.v) || !not_negative(t.leakage_h.v) ||
-        !not_negative(t.winding_ohms.v))
-        return "power stage: transformer";
-    const CoreParams& c = t.core;
-    if (!positive(c.m_sat) || !positive(c.a) || !positive(c.k) || !(c.c >= 0.0 && c.c < 1.0) ||
-        !not_negative(c.alpha) || !(c.alpha * c.c * c.m_sat < 3.0 * c.a))
-        return "power stage: core";
-    if (!positive(l.nominal_ohms.v) || !positive(l.r_coil.v) || !not_negative(l.l_coil.v) ||
-        !positive(l.resonance_hz.v) || !positive(l.q_mechanical.v) || !positive(l.q_electrical.v))
-        return "power stage: speaker load";
-    // Either part alone would be a short across the other: a mistake, not a load.
-    if (!(positive(l.l_eddy.v) && positive(l.r_eddy.v)) && !(l.l_eddy.v == 0.0 && l.r_eddy.v == 0.0))
-        return "power stage: speaker eddy branch";
-    if (!positive(r.idle_v.v) || !positive(r.screen_idle_v.v) || !not_negative(r.source_ohms.v) ||
-        !positive(r.reservoir_f.v))
-        return "power stage: supply";
-    return nullptr;
-}
-
-struct State {
-    // Companion history sources: coupling capacitors, tank.
-    double h_coupling[2] = {};
-    double h_cap = 0.0, h_ind = 0.0;
-    // The load's branch: its current, and what of it goes through the eddy
-    // inductance; that one's voltage, the leakage's and the coil's.
-    double i_load = 0.0, i_eddy = 0.0, v_eddy = 0.0, v_leak = 0.0, v_coil = 0.0;
-    double i_mag = 0.0, m = 0.0, m_irr = 0.0, psi = 0.0, e = 0.0;
-    double e_before = 0.0, dpsi = 0.0;  // for the first guess
-    bool kicked = false;
-    double vk = 0.0, v_res = 0.0, i_plates = 0.0;
-};
-
-// The inductors' companions for one share of the new sample, theta: the new
-// voltage is z (i - i_last) - old v_last.
-struct Rule {
-    double old = 1.0;          // (1 - theta) / theta
-    double flux_rate = 0.0;    // 1 / (theta T)
-    double z_leak = 0.0, z_coil = 0.0;
-    double g_eddy = 0.0, r_eddy = 0.0;  // theta T / L, and with its resistance across it; 0: none
-    double z_load = 1.0, y_load = 1.0;  // of the whole branch, and 1 / z_load
-    double min_slope = 1.0;             // F's least
-    double share = 1.0;  // of the magnetising node's voltage at the load, over the turns
-};
-
-// One half's grid and valve, worked out at an inverter's plate voltage.
-struct Grid {
-    double plate = 0.0;
-    double vx = 0.0, dvx = 0.0;    // the node before the stoppers, and by the plate
-    double ig = 0.0, dig = 0.0;    // per valve, by the plate
-    double dvg = 0.0;              // the grid by the plate
-    ValveAt valve;
-};
-
-// What the last solve() found: the state to commit and what the slopes need.
-struct Trial {
-    double vx[2] = {}, ig[2] = {};
-    double drive_slope[2] = {};  // d(side's plate current) / d(its inverter plate)
-    double i_mag = 0.0, m = 0.0, m_irr = 0.0, psi = 0.0, e = 0.0, dpsi = 0.0;
-    double i_load = 0.0, i_eddy = 0.0, v_tank = 0.0, v_leak = 0.0, v_coil = 0.0, v_eddy = 0.0;
-    double i_plates = 0.0, i_screens = 0.0;
-    double de = 0.0, df = 1.0;  // d(e) / di and dF / di, the loop open
-    bool valid = false;         // the last solve() was finite
-};
 
 }  // namespace
 
@@ -394,7 +314,7 @@ double PowerStage::solve(const InverterDrive& drive, double tap) noexcept SONORA
     const double out_history = (r.z_leak * r.y_load * e_history + h_leak) / p.ratio;
     const double v_top = s.v_res - 0.25 * p.r_winding * s.i_plates - s.vk;  // the common mode's drop taken off
     const double v_screen = p.screen_share * s.v_res;
-    double i = p.first_guess(r, drive, tap, out_history), lo = 0.0, hi = 0.0;
+    double i = drive.again && tr.valid ? tr.i_mag : p.first_guess(r, drive, tap, out_history), lo = 0.0, hi = 0.0;
     bool have_lo = false, have_hi = false;
     Grid grid[2];
     double out = 0.0, f_last = 0.0, step_last = 0.0, run = 2.0;

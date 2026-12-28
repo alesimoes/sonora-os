@@ -3,9 +3,9 @@
 // A push-pull output stage as a circuit (ADR-0417 section 3): from the two
 // plates of the phase inverter to the loudspeaker's terminals.
 //
-//   plate A --Cc--+--Rstop-- grid A   tubes_per_side valves   \
-//               Rleak (bias)                                    > output transformer --> load
-//   plate B --Cc--+--Rstop-- grid B   tubes_per_side valves   /
+//   plate A --Cc--+--Rstop-- grid A   tubes_per_side valves   |
+//               Rleak (bias)                                    +-- output transformer --> load
+//   plate B --Cc--+--Rstop-- grid B   tubes_per_side valves   |
 //
 // - Valves: Koren's pentode law (pentode.h), with grid current, so a hot
 //   drive charges Cc and shifts the bias. Screens through their resistors.
@@ -76,6 +76,7 @@ struct InverterDrive {
     double plate[2] = {};
     double slope[2] = {};
     double at = 0.0, reach = 0.0;
+    bool again = false;  // this sample was just solved for a drive near this one
 };
 
 class PowerStage {

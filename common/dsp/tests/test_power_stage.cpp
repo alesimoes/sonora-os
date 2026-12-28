@@ -239,6 +239,51 @@ int same_bits_after_copy_and_reset(const PowerStageSpec& s) {
     return 0;
 }
 
+// Both halves cut off at once strand the current in the leakage and the coil.
+// The trapezoid rings on that from sample to sample, for ever: the tap of a
+// driven head alternated and its loop could not agree.
+int a_kick_does_not_ring(const PowerStageSpec& s, double rate) {
+    PowerStage st;
+    CHECK(make(st, s, rate));
+    for (std::uint32_t i = 0; i < 40; ++i) step(st, 60.0);
+    double y[24];
+    for (double& v : y) {
+        v = st.solve(kRest - 200.0, kRest - 200.0);
+        st.commit();
+    }
+    int turns = 0;
+    for (std::uint32_t i = 4; i < 24; ++i) {
+        const double now = y[i] - y[i - 1], last = y[i - 1] - y[i - 2];
+        turns += now * last < 0.0 && std::fabs(now) > 0.5 && std::fabs(last) > 0.5;
+    }
+    CHECK_LE(turns, 2, "changes of direction after a kick");
+    return 0;
+}
+
+// With the loop closed through straight lines, the answer is the one the open
+// stage gives at the plates those lines have there.
+int a_closed_loop_is_on_its_lines(const PowerStageSpec& s) {
+    PowerStage st;
+    CHECK(make(st, s, 96000.0));
+    constexpr double kTap = 0.5;
+    for (std::uint32_t i = 0; i < 400; ++i) {
+        const double drive = 40.0 * std::sin(0.1 * i);
+        InverterDrive d;
+        d.plate[0] = kRest - drive;
+        d.plate[1] = kRest + drive;
+        d.slope[0] = 3.0;
+        d.slope[1] = -3.0;
+        d.reach = 1e3;
+        const double out = st.solve(d, kTap);
+        const double open = st.solve(d.plate[0] + d.slope[0] * kTap * out, d.plate[1] + d.slope[1] * kTap * out);
+        CHECK_LE(std::fabs(open - out), 0.02, "closed loop against the open stage, V");
+        CHECK(std::fabs(out) < std::fabs(st.solve(d.plate[0], d.plate[1])) + 0.02);
+        st.solve(d, kTap);
+        st.commit();
+    }
+    return 0;
+}
+
 int refuses() {
     PowerStage st;
     PowerStageSpec s = cathode_bias();
@@ -271,6 +316,12 @@ int main() {
     bad += sags();
     bad += same_bits_after_copy_and_reset(cathode_bias());
     bad += same_bits_after_copy_and_reset(eddy_load());
+    for (const double rate : {96000.0, 192000.0}) {
+        bad += a_kick_does_not_ring(fixed_bias(), rate);
+        bad += a_kick_does_not_ring(eddy_load(), rate);
+    }
+    bad += a_closed_loop_is_on_its_lines(fixed_bias());
+    bad += a_closed_loop_is_on_its_lines(cathode_bias());
     bad += refuses();
     return bad == 0 ? 0 : 1;
 }

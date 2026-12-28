@@ -64,8 +64,9 @@ protected:
 class CircuitCell {
 public:
     static constexpr std::uint32_t kMaxIterations = 12;
-    // With a loop closed round it: the feedback has to be found as well.
-    static constexpr std::uint32_t kMaxLoopIterations = 64;
+    // With a loop closed round it: the feedback has to be found as well. The
+    // four solves of kMaxIterations a loop iterated from outside would allow.
+    static constexpr std::uint32_t kMaxLoopIterations = 4 * kMaxIterations;
     static constexpr std::uint32_t kMaxControls = 32;
 
     CircuitCell();

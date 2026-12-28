@@ -24,6 +24,7 @@
 #include <type_traits>
 
 #include "circuit_cell_impl.h"
+#include "newton_inverse.h"
 
 namespace sonora::dsp {
 
@@ -41,85 +42,17 @@ constexpr double kMaxPortV = 1e4;
 // grid; the plate moves some 100 times the grid (triode_solve.h).
 constexpr double kGridTolV = 1e-3, kPlateTolV = 0.1;
 // How far a loop's step may carry a grid along the valves' slopes.
-constexpr double kReachV = 1.5;
+constexpr double kReachV = 15.0;
 // Steps a loop's feedback and its valves take together before the feedback
 // waits for them, and how near they are then to be.
 constexpr std::uint32_t kPatience = 7;
 constexpr double kSettledGridV = 0.05, kSettledPlateV = 5.0;
 // The path's voltage and the feedback, when each was found with the other still.
 constexpr double kAgreeV = 0.05;
+// The longest a stretched step of the feedback goes.
+constexpr double kLongStepV = 50.0;
 // Under this the loop round a cell at rest is the solvers' last bits.
 constexpr double kSilentFeedbackV = 1e-4;
-
-// The inverse of a 2 by 2; false when it is too near singular to trust. For a
-// passive network round valves the determinant of I - K Ji is 1 or more.
-inline bool invert2(double a, double b, double c, double d, double* inv) noexcept SONORA_RT {
-    const double det = a * d - b * c;
-    if (!(std::fabs(det) > 1e-3) || !std::isfinite(det)) return false;
-    const double q = 1.0 / det;
-    inv[0] = d * q;
-    inv[1] = -b * q;
-    inv[2] = -c * q;
-    inv[3] = a * q;
-    return true;
-}
-
-// (I - K Ji)^-1 for one valve.
-inline bool newton_inverse(const double (&k)[kPorts][kPorts], const double* ji, double (&inv)[kPorts][kPorts],
-                           std::integral_constant<std::uint32_t, 2>) noexcept SONORA_RT {
-    double m[4];
-    if (!invert2(1.0 - (k[0][0] * ji[0] + k[0][1] * ji[2]), -k[0][0] * ji[1],
-                 -(k[1][0] * ji[0] + k[1][1] * ji[2]), 1.0 - k[1][0] * ji[1], m))
-        return false;
-    inv[0][0] = m[0];
-    inv[0][1] = m[1];
-    inv[1][0] = m[2];
-    inv[1][1] = m[3];
-    return true;
-}
-
-// And for two, by blocks: P Q / R S, a valve each. A block too near singular
-// goes to Gauss-Jordan, which pivots.
-inline bool newton_inverse(const double (&k)[kPorts][kPorts], const double* ji, double (&inv)[kPorts][kPorts],
-                           std::integral_constant<std::uint32_t, 4>) noexcept SONORA_RT {
-    double a[kPorts][kPorts];
-    for (std::uint32_t r = 0; r < 4; ++r)
-        for (std::uint32_t t = 0; t < 2; ++t) {
-            const double* d = ji + 3 * t;
-            const double *kr = k[r] + 2 * t;
-            a[r][2 * t] = (r == 2 * t ? 1.0 : 0.0) - (kr[0] * d[0] + kr[1] * d[2]);
-            a[r][2 * t + 1] = (r == 2 * t + 1 ? 1.0 : 0.0) - kr[0] * d[1];
-        }
-    double p[4], s[4];
-    if (!invert2(a[0][0], a[0][1], a[1][0], a[1][1], p)) return invert(a, inv, 4);
-    // X = R P^-1, Y = P^-1 Q
-    const double x00 = a[2][0] * p[0] + a[2][1] * p[2], x01 = a[2][0] * p[1] + a[2][1] * p[3];
-    const double x10 = a[3][0] * p[0] + a[3][1] * p[2], x11 = a[3][0] * p[1] + a[3][1] * p[3];
-    const double y00 = p[0] * a[0][2] + p[1] * a[1][2], y01 = p[0] * a[0][3] + p[1] * a[1][3];
-    const double y10 = p[2] * a[0][2] + p[3] * a[1][2], y11 = p[2] * a[0][3] + p[3] * a[1][3];
-    if (!invert2(a[2][2] - (x00 * a[0][2] + x01 * a[1][2]), a[2][3] - (x00 * a[0][3] + x01 * a[1][3]),
-                 a[3][2] - (x10 * a[0][2] + x11 * a[1][2]), a[3][3] - (x10 * a[0][3] + x11 * a[1][3]), s))
-        return invert(a, inv, 4);
-    const double z00 = s[0] * x00 + s[1] * x10, z01 = s[0] * x01 + s[1] * x11;
-    const double z10 = s[2] * x00 + s[3] * x10, z11 = s[2] * x01 + s[3] * x11;
-    inv[0][0] = p[0] + y00 * z00 + y01 * z10;
-    inv[0][1] = p[1] + y00 * z01 + y01 * z11;
-    inv[1][0] = p[2] + y10 * z00 + y11 * z10;
-    inv[1][1] = p[3] + y10 * z01 + y11 * z11;
-    inv[0][2] = -(y00 * s[0] + y01 * s[2]);
-    inv[0][3] = -(y00 * s[1] + y01 * s[3]);
-    inv[1][2] = -(y10 * s[0] + y11 * s[2]);
-    inv[1][3] = -(y10 * s[1] + y11 * s[3]);
-    inv[2][0] = -z00;
-    inv[2][1] = -z01;
-    inv[3][0] = -z10;
-    inv[3][1] = -z11;
-    inv[2][2] = s[0];
-    inv[2][3] = s[1];
-    inv[3][2] = s[2];
-    inv[3][3] = s[3];
-    return true;
-}
 
 template <std::uint32_t P>
 bool settled(const double* d) noexcept SONORA_RT {
@@ -148,17 +81,27 @@ namespace circuit_detail {
 // has seen what it leads to: feedback being negative, the loop's root is above
 // an f that wants more and below one that wants less.
 double LoopSearch::step(double f, double want, double small) noexcept SONORA_RT {
-    const double last = moved;
-    moved = want;
+    const double last = moved, before = asked;
+    moved = asked = want;
     if (std::fabs(want) <= small) return want;
     (want > 0.0 ? lo : hi) = f;
     if (lo >= hi) (want > 0.0 ? hi : lo) = want > 0.0 ? kNone : -kNone;  // the valves had not settled there
     const bool closed = lo > -kNone && hi < kNone;
     const bool back = want * last < 0.0;
+    // Creeping: the same way again and hardly less than the last time, away
+    // from a balance the loop has just lost. Each such step goes twice as far
+    // as its line says, then four times, until the far side is seen.
+    const bool creeps = !back && std::fabs(want) > 0.3 * std::fabs(before);
+    along = creeps ? along + 1 : 0;
+    if (along > 2) stretch *= 2.0;
+    else stretch = 1.0;
+    // Not past what a tap gives in a sample, unless the line itself says so.
+    const double most = std::max(std::fabs(want), kLongStepV);
+    const double by = clamp(stretch * want, -most, most);
     if (closed) {
         // Out of the bracket, or most of the way back: two flat ends of the
         // valves' laws would trade places for ever.
-        const bool beyond = !(f + want > lo && f + want < hi);
+        const bool beyond = !(f + by > lo && f + by < hi);
         if (beyond && !back && halved && !sure) {
             // Twice towards one end: it was set before the valves settled.
             (want > 0.0 ? hi : lo) = want > 0.0 ? kNone : -kNone;
@@ -166,13 +109,12 @@ double LoopSearch::step(double f, double want, double small) noexcept SONORA_RT 
         } else if (beyond || (back && std::fabs(want) > 0.5 * std::fabs(last))) {
             moved = 0.5 * (lo + hi) - f;
             halved = true;
+            return moved;
         } else {
             halved = false;
         }
-    } else if (!back && std::fabs(want) > 0.3 * std::fabs(last) && ++along > 2) {
-        // Creeping, away from a balance the loop has just lost.
-        moved = 4.0 * want;
     }
+    moved = by;
     return moved;
 }
 

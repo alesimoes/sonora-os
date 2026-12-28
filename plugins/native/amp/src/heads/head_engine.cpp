@@ -74,6 +74,8 @@ public:
         }
         d.at = at;
         d.reach = reach;
+        d.again = again_;
+        again_ = true;
         out_ = a_.power.solve(d, tap_);
         return tap_ * out_;
     }
@@ -85,6 +87,7 @@ public:
 private:
     Amplifier& a_;
     double tap_, out_ = 0.0;
+    bool again_ = false;
 };
 
 }  // namespace
@@ -106,7 +109,7 @@ struct HeadEngine::State {
     Controls target{}, applied{};
     double sag = kOwnSag;
     std::uint64_t misses = 0;
-    std::uint32_t passes = 0;
+    std::uint32_t steps = 0;
 
     bool build(const HeadSpec& spec, Amplifier& a, double top_rate, const char** error);
     std::uint32_t playing() const noexcept SONORA_RT { return mono ? 1 : channels; }
@@ -201,10 +204,10 @@ double predicted(const double (&tap)[3]) noexcept SONORA_RT {
 // load and the tap agree.
 double HeadEngine::State::power_tick(Amplifier& a, double x) noexcept SONORA_RT {
     double plates[dsp::kMaxOutputs] = {};
-    PowerPath path(a, tap);
+    PowerPath path(a, loop ? tap : 0.0);  // a tap wired to nothing predicts nothing
     if (loop) {
         misses += !a.inverter.solve_loop(x, predicted(a.tap), path, plates);
-        passes = std::max(passes, a.inverter.last_iterations());
+        steps = std::max(steps, a.inverter.last_iterations());
     } else {
         constexpr double kStill[dsp::kMaxOutputs] = {};
         a.inverter.solve(x, 0.0, plates);
@@ -333,7 +336,7 @@ bool HeadEngine::prepare(const HeadSpec& spec, HeadQuality quality, double sampl
     s_->reset();
     s_->calibrate();
     s_->misses = 0;
-    s_->passes = 0;
+    s_->steps = 0;
     return true;
 }
 
@@ -372,6 +375,6 @@ std::uint64_t HeadEngine::restarts() const noexcept {
 }
 
 std::uint64_t HeadEngine::loop_misses() const noexcept { return s_ ? s_->misses : 0; }
-std::uint32_t HeadEngine::max_loop_passes() const noexcept { return s_ ? s_->passes : 0; }
+std::uint32_t HeadEngine::max_loop_steps() const noexcept { return s_ ? s_->steps : 0; }
 
 }  // namespace sonora::native::amp

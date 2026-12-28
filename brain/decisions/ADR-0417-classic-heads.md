@@ -39,8 +39,22 @@ measure that loss.
 ### 3. The power stage and its loop
 `dsp::PowerStage`: push-pull pentodes with grid current, screen resistors, fixed or cathode bias,
 Jiles-Atherton transformer, reservoir and rectifier resistance, loudspeaker impedance. Presence,
-resonance and focus are parts in the inverter's cell. The loop is solved within the sample, at most
-four passes, misses counted. The loudspeaker is not the head's: it is the rig's (section 9).
+resonance and focus are parts in the inverter's cell. The loudspeaker is not the head's: it is the
+rig's (section 9).
+
+Amended 2026-12-28, after the first measurements. The loop is solved within the sample, inside the
+inverter's own Newton iteration: each step hands the power stage the two plates as straight lines in
+the tap's voltage, and the power stage finds where on them it, the load and the tap agree. Two solvers
+passing values to each other (at most four passes) traded places for ever where a half cuts off:
+tens of thousands of misses a head at gain 10, up to 5 dB of wrong level. The bound is now 48 steps
+of the inverter (`4 * kMaxIterations`, what four passes could spend); a miss is still counted and the
+suite still requires none. The count of "passes, at most 4" is gone with the passes.
+
+Leakage, coil, eddy branch and flux use a theta method, 0.55 instead of the trapezoid's 0.5, and one
+backward Euler sample after a kick of the primary over 600 V (critical damping adjustment, Marti and
+Lin 1989). The trapezoid rang from sample to sample after both halves cut off. Valve and core laws are
+Hermite tables. A step of the solver ends at 1 mV on a grid, 0.1 V on a plate and 1 V on the primary,
+each then followed along its slope.
 
 ### 4. What each head has
 Parameters are shared: the plain ids are channel 1, `_2` and `_3` the others; `depth` is the
@@ -98,6 +112,25 @@ depends on quality and rate only. A head over class E in standard ships with eco
 (ADR-0011 section 3.5), and the default becomes eco for every head if any needs it. The figure held
 to the class is the rig's, cabinet included, as class E is defined.
 
+Amended 2026-12-28: **the default is eco**. Measured, the head alone without its cabinet, us per 128
+frames at 48 kHz (a block lasts 2667), gain 10, the worst switch position's median, on a shared desktop
+machine with other work running:
+
+| Head | Eco, one amplifier | Eco, two | Standard, two | Before: eco / standard, two |
+|---|---|---|---|---|
+| Razor | 392 | 1011 | 1285 | 1763 / 2971 |
+| Brass | 321 | 561 | 998 | 1911 / 3129 |
+| Crown head | 298 | 486 | 900 | 1672 / 2620 |
+| Anvil | 340 | 566 | 1018 | 1949 / 3458 |
+| Chime | 216 | 357 | 698 | 788 / 1627 |
+| Bulwark | 427 | 704 | 1415 | 2075 / 5278 |
+| Forge | 346 | 613 | 1090 | 1749 / 2626 |
+| Ember | 242 | 431 | 842 | 953 / 2002 |
+| Apex | 388 | 711 | 1311 | 2367 / 4912 |
+
+**No head meets class E (250 us p99.9) in stereo, in either quality.** Eco is the usable default, not a
+pass. Bulwark's worst blocks at gain 10 reach 2.2 ms in eco and 3.8 ms, over real time, in standard.
+
 ### 9. A head is a rig
 Amended 2026-12-27: the owner asked for amplifier, cabinet, speaker and microphone as one simulation.
 
@@ -151,7 +184,7 @@ and the ngspice reference, so none of them can use another loudspeaker.
 - Marking origin in the type keeps the help honest later, when nobody remembers what was guessed.
 
 ## Consequences
-- CPU is the main risk. ADR-0392 rejected per-sample solving of four stages in stereo as over the
+- CPU is over the class (section 8); this estimate from before the measurement was wrong. ADR-0392 rejected per-sample solving of four stages in stereo as over the
   class. Our estimate, not a measurement, is about 300 us a block in stereo at 4x, over the 250 us of
   class E (p99.9, q128), and about half of that in eco. So expect eco to be the default. If eco misses too, this decision returns to the architect: the fallbacks are a
   tabulated solution of each cell's ports, then a mono preamp, never silently fewer parts.
@@ -195,13 +228,14 @@ and the ngspice reference, so none of them can use another loudspeaker.
 ## Unverified, and what settles it
 | Assumption | Measurement |
 |---|---|
-| CPU as above | `sonora-dsp-measure`, each head, stereo, both qualities, at the final build |
-| Newton converges in 12, the loop in 4 passes | counters over chords at gain 10, every head |
+| p99.9 of the whole rig on an idle machine | `sonora-dsp-measure`, each head, stereo, both qualities, at the final build |
+| The model against ngspice after the amendment of section 3 | the committed references, which do not exist yet |
+| The output transformer without winding capacitance | a part in `OutputTransformerSpec` and the netlist. Without it a cut-off kicks by L di/dt, higher at a higher rate: `stays_bounded` at 192 kHz fails, before and after the amendment |
+| Bulwark's loop is stable | it is not: driven, positions 4, 8 and 9 oscillate from 20 kHz up, also at 768 kHz inside, so it is the parts (all assumed) and not the step. Its loop needs a compensation part |
 | The cut loses under 0.5 dB | uncut reference, whole preamp |
 | 4x is enough at full gain | aliasing at 5 kHz, gain 10, 4x against 16x offline |
 | Transformer inductances and supply volts | none published; the researcher keeps looking, until then assumed |
 | Reading error of the speaker and microphone curves | a second reader on two curves |
 | The speakers' coil figures: we have not yet found them all published | L1: fit to the makers' impedance curves, worst error per speaker stated |
 | An open back leaves the resonance as in free air | none planned; an impedance sweep of a real combo |
-| The feedback loop still agrees in 4 passes with the coil's rise as load | loop misses, every head with every speaker, gain 10 |
 | The convolver's 40 to 60 us, and 0.1 s for a response | `sonora-dsp-measure` with `cab` on and off; time of `prepare()` |

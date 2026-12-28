@@ -84,7 +84,7 @@ void plays_every_position(Suite& s, const std::string& name, std::uint32_t head,
         k.pos[static_cast<std::uint32_t>(g)] = 1.0;
     const std::vector<float> in = chord(measure::quick() ? 0.1 : 1.0);
     std::uint64_t restarts = 0, misses = 0;
-    std::uint32_t passes = 0;
+    std::uint32_t steps = 0;
     int refused = 0, infinite = 0, apart = 0, strays = 0;
     std::set<std::uint32_t> latencies;
     std::string why;
@@ -112,7 +112,7 @@ void plays_every_position(Suite& s, const std::string& name, std::uint32_t head,
                 apart += std::memcmp(l.data(), r.data(), l.size() * sizeof(float)) != 0;
                 restarts += e.restarts();
                 misses += e.loop_misses();
-                passes = std::max(passes, e.max_loop_passes());
+                steps = std::max(steps, e.max_loop_steps());
             }
         }
     s.check(name + ": circuits refused", refused, 0, refused == 0, "", why);
@@ -121,8 +121,40 @@ void plays_every_position(Suite& s, const std::string& name, std::uint32_t head,
     s.check(name + ": equal inputs, different outputs", apart, 0, apart == 0, "");
     s.check(name + ": restarts at gain 10", static_cast<double>(restarts), 0, restarts == 0, "");
     s.check(name + ": loop misses at gain 10", static_cast<double>(misses), 0, misses == 0, "");
-    s.check(name + ": most loop passes", passes, HeadEngine::kMaxLoopPasses, passes <= HeadEngine::kMaxLoopPasses, "");
+    s.check(name + ": most loop steps", steps, HeadEngine::kMaxLoopSteps, steps <= HeadEngine::kMaxLoopSteps, "");
     s.check(name + ": latencies across switches", static_cast<double>(latencies.size()), 1, latencies.size() == 1, "");
+}
+
+// Silence in, silence out, from rest and after the pots have moved in it: a pot
+// that moves a plate's rest must not be heard, nor may the loop's solver leave
+// its last bits going round.
+void silence_stays_silent(Suite& s, const std::string& name, std::uint32_t head, const std::vector<Position>& all) {
+    HeadKnobs low, high;
+    for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3, HeadKnob::Master, HeadKnob::Master2,
+                       HeadKnob::Master3}) {
+        low.pos[static_cast<std::uint32_t>(g)] = 0.1;
+        high.pos[static_cast<std::uint32_t>(g)] = 1.0;
+    }
+    constexpr std::uint32_t kBlocks = 300;  // of kChunk: 0.1 s
+    double peak = 0.0;
+    for (const Position& p : all)
+        for (HeadQuality q : {HeadQuality::Standard, HeadQuality::Eco}) {
+            const char* error = "";
+            HeadEngine e;
+            if (!e.prepare(loaded(head, p.switches, 0, &error), q, kFs, 2))
+                return s.fail(name + ": silence: " + e.error());
+            e.set_knobs(low, true);
+            for (std::uint32_t b = 0; b < kBlocks; ++b) {
+                if (b == kBlocks / 3) e.set_knobs(high, false);
+                float l[HeadEngine::kChunk] = {}, r[HeadEngine::kChunk] = {};
+                float* io[2] = {l, r};
+                e.process(io, HeadEngine::kChunk);
+                for (std::uint32_t i = 0; i < HeadEngine::kChunk; ++i)
+                    peak = std::max({peak, std::fabs(static_cast<double>(l[i])), std::fabs(static_cast<double>(r[i]))});
+            }
+        }
+    const double db = measure::to_db(peak);
+    s.check(name + ": silence in, worst sample out", db, -120.0, db <= -120.0, "dBFS");
 }
 
 // The voltages printed on the drawing against the model's operating point.
@@ -247,6 +279,7 @@ void heads_hold(Suite& s) {
         s.check(name + ": assumed parts, worst switch position", assumed, f.assumed_parts, assumed <= f.assumed_parts,
                 "parts");
         plays_every_position(s, name, h, all);
+        silence_stays_silent(s, name, h, all);
         printed_volts(s, name, printed, f);
         feedback_is_negative(s, name, h, all);
         stated_ranges(s, name, printed, f);
