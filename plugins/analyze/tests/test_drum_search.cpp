@@ -24,9 +24,12 @@ namespace tmn = sonora::tonematch;
 
 namespace {
 
-// 120 evaluations, whatever SONORA_DSP_QUICK says: the bars below are the
+// 200 evaluations, whatever SONORA_DSP_QUICK says: the bars below are the
 // plan's, and a smaller budget would only move the bar, not meet it.
 constexpr int kBudget = 200;
+// Repeatability is not a quality bar: the first guess and three generations
+// show the optimiser adapting the same way twice.
+constexpr int kDeterminismBudget = 37;
 
 class Silent final : public SearchProgress {
 public:
@@ -54,7 +57,7 @@ struct Run {
 };
 
 Run run(InstrumentClass cls, tmn::Mode mode, const MonoBuffer& owner, const MonoBuffer& reference,
-        const MonoBuffer* reference_mix = nullptr) {
+        const MonoBuffer* reference_mix = nullptr, int budget = kBudget) {
     Run r;
     dr::DrumPipelineInput in;
     in.cls = cls;
@@ -62,7 +65,7 @@ Run run(InstrumentClass cls, tmn::Mode mode, const MonoBuffer& owner, const Mono
     in.owner = owner;
     in.reference = reference;
     if (reference_mix) in.reference_mix = *reference_mix;
-    in.budget = kBudget;
+    in.budget = budget;
     tonematch::NativeChainRenderer renderer;
     tonematch::CmaToneSearcher searcher;
     Silent progress;
@@ -199,8 +202,8 @@ void too_few_and_mismatch() {
 void determinism() {
     const MonoBuffer owner = synth_kicks(KickVoice{}, 12.0, 11, 0.9);
     const MonoBuffer ref = through(synth_kicks(KickVoice{}, 12.0, 3), known_chain());
-    const Run a = run(InstrumentClass::Kick, tmn::Mode::Isolated, owner, ref);
-    const Run b = run(InstrumentClass::Kick, tmn::Mode::Isolated, owner, ref);
+    const Run a = run(InstrumentClass::Kick, tmn::Mode::Isolated, owner, ref, nullptr, kDeterminismBudget);
+    const Run b = run(InstrumentClass::Kick, tmn::Mode::Isolated, owner, ref, nullptr, kDeterminismBudget);
     check(a.ok && b.ok && format_drum_report(a.out.report) == format_drum_report(b.out.report), "the same input gives the same report");
     TonematchDrumReport parsed;
     check(parse_drum_report(format_drum_report(a.out.report), parsed).empty(), "the report passes its own parser");

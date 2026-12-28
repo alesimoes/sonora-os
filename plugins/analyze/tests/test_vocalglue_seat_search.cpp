@@ -301,8 +301,12 @@ void case_honest() {
 }
 
 void case_determinism() {
-    const Buf vocal = voice(base_voice(66));
-    const Buf bed = bed_for_level(vocal, music_bed(samples(), 67, 800.0), -3.0);
+    // Repeatability does not depend on the material's length, and every
+    // evaluation renders all of it: half the other cases' seconds.
+    VoiceSpec vs = base_voice(66);
+    vs.seconds = kSeconds / 2;
+    const Buf vocal = voice(vs);
+    const Buf bed = bed_for_level(vocal, music_bed(vocal.size(), 67, 800.0), -3.0);
     std::string texts[2];
     vg::SeatPoint points[2];
     for (int k = 0; k < 2; ++k) {
@@ -312,7 +316,7 @@ void case_determinism() {
         if (!search(s, vocal, bed, 30, r, prog, "determinism")) return;
         SeatReport rep;
         rep.track_id = "1";
-        rep.region_end_s = kSeconds;
+        rep.region_end_s = kSeconds / 2;
         rep.evaluations = r.evaluations;
         rep.budget = 30;
         rep.before = r.before;

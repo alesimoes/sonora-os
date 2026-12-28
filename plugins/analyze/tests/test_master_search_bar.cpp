@@ -351,19 +351,19 @@ void print_work(const char* name, const Counted& c, int budget) {
 
 void test_work() {
     MixSpec m;
-    m.seconds = 24.0;
-    m.quiet_intro_s = 10.0;
+    m.seconds = 16.0;  // the work is counted in excerpts: shorter ones prove the same ratio
+    m.quiet_intro_s = 6.0;
     m.quiet_db = -18.0;
     m.bump_db = 4.0;
     m.lufs = -19.0;
     m.seed = 15;
     const int budget = quick() ? kMasterSearchBudgetQuick : 120;
     Counted c;
-    run_counted(m, LoudnessTarget{}, budget, 10.0, 5.0, c);
-    print_work("24 s, 10+5 s excerpts", c, budget);
+    run_counted(m, LoudnessTarget{}, budget, 6.0, 4.0, c);
+    print_work("16 s, 6+4 s excerpts", c, budget);
     check(c.report.evaluations <= budget, "the search never evaluates more than its budget");
     check(c.work.renders.load() > c.report.evaluations, "every evaluation renders (the loud excerpt and the quiet one)");
-    check(double(c.work.samples.load()) / kRate <= work_ceiling_s(c, budget, 5.0),
+    check(double(c.work.samples.load()) / kRate <= work_ceiling_s(c, budget, 4.0),
           "the audio rendered is within the budget in excerpts plus the whole-song verification");
     check(c.report.seed_used == "analytic" || c.report.seed_used == "rules", "the seed is named");
 }

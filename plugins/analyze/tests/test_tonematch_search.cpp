@@ -285,13 +285,15 @@ void test_full_chain() {
     FeatureSet fseed, fref;
     check(features_of(seed_audio, fseed) && features_of(ref, fref), "features");
     const double seed_cost = search_cost(guitar_profile(), feature_residuals(guitar_profile(), fref, fseed));
-    const int evals = quick() ? 120 : 400;
+    // Quick mode asserts only what any budget must hold (never worse than the
+    // seed, budget kept, a valid proposal), so it pays for three generations.
+    const int evals = quick() ? 37 : 400;
     const Outcome o = search(ref, search_di(), seed, evals);
     report("full chain", o);
     std::printf("  seed cost %.2f -> %.2f\n", seed_cost, o.res.cost);
     check(o.res.cost <= seed_cost, "the result is never worse than the seed");
     check(o.res.evaluations <= evals, "budget kept");
-    // The plan's bar needs the full budget: 15 dimensions do not converge in 120 evaluations.
+    // The plan's bar needs the full budget: 15 dimensions do not converge in a quick one.
     if (!quick()) {
         check(o.res.cost < 0.5 * seed_cost, "the full search at least halves the seed's cost");
         check(normalised_gap(seed, o.res.proposal, target, "drive") <= 0.2, "drive recovered within 0.2 normalised in the full chain");

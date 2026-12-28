@@ -129,6 +129,15 @@ bool quick_mode() {
     return q && *q && std::string(q) != "0";
 }
 
+// The command's test sets its own search budget for the runs that check
+// plumbing, not the search; the shipped binary has no such override.
+int search_budget() {
+#ifdef SONORA_TEST_BUDGET_OVERRIDE
+    if (const char* b = std::getenv("SONORA_TEST_SEARCH_BUDGET")) return std::atoi(b);
+#endif
+    return quick_mode() ? kSearchBudgetQuick : kSearchBudget;
+}
+
 class CommandProgress final : public SearchProgress {
 public:
     explicit CommandProgress(const std::atomic<bool>& cancel) : cancel_(cancel) {}
@@ -183,7 +192,7 @@ int run_tonematch_command(const std::vector<std::string>& args, const std::atomi
     in.region_start_s = o.start_s;
     in.region_end_s = o.end_s;
     in.isolate = o.isolate;
-    in.budget = quick_mode() ? kSearchBudgetQuick : kSearchBudget;
+    in.budget = search_budget();
 
     MonoBuffer region, di;
     if (!read_wav_mono(o.reference, o.start_s, o.end_s, region, error) ||

@@ -52,6 +52,7 @@ target_include_directories(test_analyze_tonematch_command PRIVATE app)
 # repository's captures: a PR that ships a trained model (ADR-0322) made it
 # fail. A fixture manifest with no entries stands in, whatever main holds.
 target_compile_definitions(test_analyze_tonematch_command PRIVATE
+  SONORA_TEST_BUDGET_OVERRIDE
   SONORA_TONE_DEFAULT_CAPTURES="${CMAKE_CURRENT_SOURCE_DIR}/tests/data/tonematch_no_captures"
   SONORA_TONE_DEFAULT_CARDS="${_tm_repo}/brain/models")
 # Timing by nature: serial, with the `timing` label. It skips (77) in a
