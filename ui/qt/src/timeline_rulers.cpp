@@ -44,11 +44,21 @@ void build_ruler_scene(TimeFormat fmt, const model::SessionSettings& s, const Vi
 }
 
 void build_marker_ruler_scene(const model::MarkerList& markers, const ViewState& v, double height,
-                              Scene& out) {
+                              Scene& out, model::Id picked, model::Frames picked_end) {
     out.clear();
     if (v.width <= 0 || height <= 0) return;
     add(out.rects, 0, 0, v.width, height, theme::kPanel);
     add(out.rects, 0, height - 1, v.width, 1, theme::kBorderSubtle);
+    // The picked marker's whole section, under the bars and flags.
+    for (const Marker& m : markers.markers) {
+        if (m.id != picked || picked_end <= m.position) continue;
+        const double x0 = std::max(0.0, std::floor(v.x_of(m.position)));
+        const double x1 = std::min(v.width, std::floor(v.x_of(picked_end)));
+        if (x1 <= x0) continue;
+        add(out.rects, x0, 0, x1 - x0, height - 1, theme::kSelectionFill);
+        const double xe = std::floor(v.x_of(picked_end));
+        add(out.rects, xe - 2, height * 0.5, 2, height * 0.5 - 1, theme::kAccent);
+    }
     // Selection markers' bars first, under every flag.
     for (const Marker& m : markers.markers) {
         if (m.length <= 0) continue;
@@ -61,8 +71,9 @@ void build_marker_ruler_scene(const model::MarkerList& markers, const ViewState&
         const Marker& m = markers.markers[i];
         const double x = std::floor(v.x_of(m.position));
         if (x > v.width) break;   // sorted by position: the rest are further right
-        add(out.rects, x, 1, 1, height - 2, theme::kMarker);
-        add(out.rects, x, 1, theme::kMarkerFlagWidth, flag_h, theme::kMarker);
+        const uint32_t flag = m.id == picked ? theme::kAccent : theme::kMarker;
+        add(out.rects, x, 1, 1, height - 2, flag);
+        add(out.rects, x, 1, theme::kMarkerFlagWidth, flag_h, flag);
         // The name runs to the next marker's flag, so names never overlap.
         const double lx = x + theme::kMarkerFlagWidth + 3;
         double room = 160;

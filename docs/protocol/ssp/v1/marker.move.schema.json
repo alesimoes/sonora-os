@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "ssp/1/marker.move.schema.json",
   "title": "marker.move",
-  "description": "Move a marker (the start of a range marker) to a frame.",
+  "description": "Move a marker (the start of a range marker) to a frame; with length, set its start and length at once (0 makes a point marker).",
   "x-ssp-kind": "write",
   "annotations": {
     "readOnlyHint": false,
@@ -11,7 +11,8 @@
     "openWorldHint": false
   },
   "x-ssp-op": [
-    "MoveMarker"
+    "MoveMarker",
+    "SetMarkerRange"
   ],
   "type": "object",
   "properties": {
@@ -26,6 +27,12 @@
       "minimum": 0,
       "maximum": 9007199254740991,
       "description": "The new frame."
+    },
+    "length": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991,
+      "description": "The range's length in frames; omit to keep it."
     },
     "reason": {
       "type": "string",

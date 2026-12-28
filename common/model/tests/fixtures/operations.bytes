@@ -307,6 +307,13 @@
   "source": 1,
   "path": "Audio Files/Kick_01.wav"
 }
+=== SetMarkerRange 85
+{
+  "op": "SetMarkerRange",
+  "marker": 20,
+  "position": 96000,
+  "length": 48000
+}
 === SetTrackName 62
 {
   "op": "SetTrackName",

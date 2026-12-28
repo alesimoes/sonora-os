@@ -261,6 +261,13 @@ struct MoveMarker {
     Frames position = 0;
 };
 
+// Both ends of a marker in one step (ADR-0418): `length` 0 makes it a point.
+struct SetMarkerRange {
+    Id marker = 0;
+    Frames position = 0;
+    Frames length = 0;
+};
+
 struct RemoveMarker {
     Id marker = 0;
 };
@@ -677,7 +684,8 @@ struct RemoveGroup {
 // and an assignment cheap to compile; a new operation joins the family of
 // its domain, and a family that outgrows about a dozen is split.
 using SessionOp = std::variant<AddSource, SetMonitorBus, SetSettings, AddMarker, MoveMarker,
-                               RemoveMarker, RelinkSource>;
+                               RemoveMarker, RelinkSource,
+                               SetMarkerRange>;
 using TrackOp = std::variant<AddTrack, RemoveTrack, DuplicateTrack, SetTrackName, SetTrackColour,
                              ReorderTracks, SetBusColour>;
 // What moves, cuts or records audio regions on a playlist.

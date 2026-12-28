@@ -84,6 +84,20 @@ bool Applier::operator()(const MoveMarker& op) {
     });
 }
 
+bool Applier::operator()(const SetMarkerRange& op) {
+    return edit_markers([&](MarkerList& m) {
+        for (Marker& k : m.markers) {
+            if (k.id != op.marker) continue;
+            k.position = op.position;
+            k.length = op.length;
+            const std::string why = detail::marker_problem(k);
+            if (!why.empty()) return fail("marker: " + why);
+            return true;
+        }
+        return fail("marker " + str(op.marker) + " does not exist");
+    });
+}
+
 bool Applier::operator()(const RemoveMarker& op) {
     return edit_markers([&](MarkerList& m) {
         for (auto it = m.markers.begin(); it != m.markers.end(); ++it) {

@@ -535,6 +535,25 @@ Item {
         onMixRequested: edit.session.setWindow("mix")
     }
 
+    function showMarkerMenu(id, from, x, y) {
+        const p = edit.mapFromItem(from, x, y)
+        markerMenu.openAt(id, p.x, p.y)
+    }
+    // A press anywhere else closes it.
+    MouseArea {
+        anchors.fill: parent
+        visible: markerMenu.visible
+        z: 11
+        acceptedButtons: Qt.LeftButton | Qt.RightButton
+        onClicked: markerMenu.visible = false
+    }
+    MarkerContextMenu {
+        id: markerMenu
+        z: 12
+        shell: edit.shell
+        session: edit.session
+    }
+
     // --- the wheel stops here while anything is open over the tracks ----------
     OverlayWatch { id: ownOverlays; scope: edit; minZ: 9 }
     WheelShield { objectName: "editWheelShield"; anchors.fill: parent; z: 8; active: edit.overlayOpen }

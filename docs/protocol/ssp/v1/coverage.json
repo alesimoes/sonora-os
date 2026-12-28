@@ -309,6 +309,11 @@
       "tool": "insert.state"
     },
     {
+      "id": "SetMarkerRange",
+      "source": "op",
+      "tool": "marker.move"
+    },
+    {
       "id": "SetMidiRouting",
       "source": "op",
       "excluded": "out_of_scope_midi",

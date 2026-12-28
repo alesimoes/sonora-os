@@ -106,7 +106,8 @@ int test_add_recall_clear() {
     c.select_track(1);
     CHECK(c.add_marker("Odd", {48001, 0}, why));
     CHECK(c.recall_marker(named_marker(doc, "Odd")->id, why));
-    CHECK(c.selection().insertion == 48001 && !c.selection().has_range());
+    // A point marker selects its section: up to the next marker.
+    CHECK(c.selection().insertion == 48001 && c.selection().end == 96000);
     CHECK(c.selection().track == 1);
     c.set_mode(EditMode::Slip);
 
@@ -243,6 +244,61 @@ int test_command() {
     CHECK(length_of() == QStringLiteral("00:00:01:00"));
     session.cycleMainCounter();
     CHECK(length_of() == QStringLiteral("48000"));
+    return 0;
+}
+
+// Start and end: typed, dragged, taken from the selection, and Delete on a
+// picked marker removing the marker and never the audio under its range.
+int test_edit_range() {
+    ModelDocument doc(make_empty_session(2, kRate));
+    EditController c(doc);
+    c.set_viewport(1000, 400);
+    std::string why;
+    CHECK(c.add_marker("A", {120000, 0}, why));
+    CHECK(c.add_marker("B", {600000, 0}, why));
+    const Id a = named_marker(doc, "A")->id;
+    CHECK(c.selected_marker() == kNoId);
+
+    // x 100 is frame 120000, x 500 is B: A's section ends there.
+    CHECK(c.recall_marker(a, why));
+    CHECK(c.selected_marker() == a);
+    CHECK(c.selection().start == 120000 && c.selection().end == 600000);
+    CHECK(c.marker_hit(500, 15, 20).grip == EditController::MarkerGrip::End);
+    CHECK(c.marker_hit(500, 5, 20).grip == EditController::MarkerGrip::Move);
+
+    // Its end dragged: a range marker, still picked, the selection following.
+    c.set_mode(EditMode::Slip);
+    CHECK(c.drag_marker_edge(a, EditController::MarkerGrip::End, 300, why));
+    CHECK(named_marker(doc, "A")->length == 240000);
+    CHECK(c.selected_marker() == a && c.selection().end == 360000);
+    CHECK(doc.undo_label() == "SetMarkerRange");
+    CHECK(c.drag_marker_edge(a, EditController::MarkerGrip::Start, 150, why));
+    CHECK(named_marker(doc, "A")->position == 180000 && named_marker(doc, "A")->length == 180000);
+    CHECK(!c.drag_marker_edge(a, EditController::MarkerGrip::Start, 400, why));
+    CHECK(c.undo(why));
+    CHECK(named_marker(doc, "A")->position == 120000 && named_marker(doc, "A")->length == 240000);
+
+    // From the selection; without a range an end is refused.
+    c.set_insertion(48000);
+    CHECK(c.selected_marker() == kNoId);
+    CHECK(!c.marker_to_selection(a, true, true, why));
+    c.select_range(0, 48000, 96000);
+    CHECK(c.marker_to_selection(a, true, true, why));
+    CHECK(named_marker(doc, "A")->position == 48000 && named_marker(doc, "A")->length == 48000);
+    c.select_range(0, 72000, 192000);
+    CHECK(c.marker_to_selection(a, false, true, why));
+    CHECK(named_marker(doc, "A")->position == 48000 && named_marker(doc, "A")->length == 144000);
+    CHECK(c.marker_to_selection(a, true, false, why));
+    CHECK(named_marker(doc, "A")->position == 72000 && named_marker(doc, "A")->length == 120000);
+
+    // Delete (edit.clear) removes the picked marker; a second one finds no
+    // range left to clear audio from.
+    CHECK(c.recall_marker(a, why));
+    CHECK(c.clear(why));
+    CHECK(named_marker(doc, "A") == nullptr && !c.selection().has_range());
+    CHECK(doc.undo_label() == "RemoveMarker");
+    CHECK(c.undo(why));
+    CHECK(named_marker(doc, "A") != nullptr);
     return 0;
 }
 
@@ -445,6 +501,65 @@ int test_window() {
     // Clearing a marker is not recalling it: nothing is located.
     CHECK(engine.sent.size() == sent);
 
+    // A typed Start and End make a range; a bad one is refused and held.
+    session.controller().set_insertion(0);
+    std::string why;
+    CHECK(session.controller().add_marker("Solo", {96000, 0}, why));
+    session.cycleMainCounter();   // Min:Secs
+    const auto type = [&](const char* field, const char* text) {
+        QQuickItem* row = nullptr;
+        if (!QTest::qWaitFor([&]() {
+                row = named(win, QStringLiteral("memoryLocationRow"));
+                return row != nullptr;
+            })) return false;
+        QQuickItem* f = named(row, QString::fromLatin1(field));
+        if (f == nullptr) return false;
+        click(view, f);
+        QQuickItem* in = named(f, QStringLiteral("markerTimeInput"));
+        if (in == nullptr || !in->isVisible()) return false;
+        in->setProperty("text", QString::fromLatin1(text));
+        key(view, Qt::Key_Return, Qt::NoModifier);
+        return true;
+    };
+    CHECK(type("memoryLocationEnd", "0:05.000"));
+    CHECK(named_marker(doc, "Solo")->length == 240000 - 96000);
+    CHECK(type("memoryLocationStart", "0:03.000"));
+    CHECK(named_marker(doc, "Solo")->position == 144000 && named_marker(doc, "Solo")->length == 96000);
+    CHECK(type("memoryLocationEnd", "0:01.000"));
+    CHECK(named_marker(doc, "Solo")->length == 96000);
+    CHECK(!win->property("timeRefusal").toString().isEmpty());
+
+    // A click on the ruler picks it; the Delete key removes it, not audio.
+    const double sx = session.controller().view().x_of(144000);
+    click_at(view, ruler, QPointF(sx + 3, 6), Qt::NoModifier);
+    CHECK(session.controller().selection().start == 144000 && session.controller().selection().end == 240000);
+    CHECK(session.selectedMarkerRow() == 0);
+    key(view, Qt::Key_Delete, Qt::NoModifier);
+    CHECK(markers(doc).markers.empty());
+    CHECK(session.undoText() == QStringLiteral("Undo Clear Marker"));
+    CHECK(session.controller().undo(why));
+    CHECK(named_marker(doc, "Solo") != nullptr);
+
+    // Right click: the menu, which selects nothing itself.
+    session.controller().select_range(0, 192000, 288000);
+    QTest::mouseClick(&view, Qt::RightButton, Qt::NoModifier,
+                      ruler->mapToScene(QPointF(sx + 3, 6)).toPoint());
+    QQuickItem* menu = named(root, QStringLiteral("markerContextMenu"));
+    CHECK(menu != nullptr && menu->isVisible());
+    CHECK(session.controller().selection().start == 192000);
+    click(view, named(menu, QStringLiteral("markerMenu_both")));
+    CHECK(!menu->isVisible());
+    CHECK(named_marker(doc, "Solo")->position == 192000 && named_marker(doc, "Solo")->length == 96000);
+
+    // Dragging the range's right lower edge moves the end alone.
+    const double ex = session.controller().view().x_of(288000);
+    const QPoint from = ruler->mapToScene(QPointF(ex, ruler->height() - 4)).toPoint();
+    QTest::mousePress(&view, Qt::LeftButton, Qt::NoModifier, from);
+    QTest::mouseMove(&view, from + QPoint(40, 0));
+    QTest::mouseRelease(&view, Qt::LeftButton, Qt::NoModifier, from + QPoint(40, 0));
+    CHECK(named_marker(doc, "Solo")->position == 192000);
+    CHECK(named_marker(doc, "Solo")->length > 96000);
+
     click(view, named(win, QStringLiteral("memoryLocationsClose")));
     CHECK(!session.memoryLocationsOpen() && !win->isVisible());
     return 0;
@@ -571,7 +686,7 @@ int test_marker_views_file() {
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     register_types();
-    if (test_add_recall_clear() || test_ruler() || test_command() || test_engine_playhead() ||
+    if (test_add_recall_clear() || test_edit_range() || test_ruler() || test_command() || test_engine_playhead() ||
         test_window() || test_marker_views() || test_marker_views_file()) return 1;
     std::printf("ui markers: ok\n");
     return 0;

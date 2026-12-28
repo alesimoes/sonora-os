@@ -615,6 +615,15 @@ public:
     // one undo step.
     Q_INVOKABLE bool recallMarker(int row);
     Q_INVOKABLE bool removeMarker(int row);
+    // A Start or End typed in Memory Locations, in the main counter's format;
+    // an empty End makes a point marker. The refusal, or "" when done.
+    Q_INVOKABLE QString setMarkerTime(int row, bool end, const QString& text);
+    // The marker ruler's context menu, by marker id (session_model_markers.cpp).
+    Q_INVOKABLE void selectMarker(const QString& id);
+    Q_INVOKABLE void deleteMarker(const QString& id);
+    Q_INVOKABLE void setMarkerFromSelection(const QString& id, bool start, bool end);
+    // The row of the picked marker (what Delete removes), -1 for none.
+    Q_INVOKABLE int selectedMarkerRow() const;
     // The view a marker recalls (ADR-0137): captured from the Edit window
     // now, cleared, or its Zoom / Track layout toggle set. Kept per machine.
     Q_INVOKABLE bool storeMarkerView(int row);
@@ -632,9 +641,11 @@ public:
     // clears it, as Pro Tools' Option-click does; elsewhere it places the
     // insertion point, as the other rulers do.
     Q_INVOKABLE void markerRulerClick(qreal x, bool alt);
-    // The marker under the pointer as {id, x}, empty over none, and its drop.
-    Q_INVOKABLE QVariantMap markerAt(qreal x) const;
-    Q_INVOKABLE void dropMarker(const QString& id, qreal x);
+    // The marker under the pointer as {id, x, grip}, empty over none, and its
+    // drop. `grip` is "move", "start" or "end"; `x` the dragged line's.
+    Q_INVOKABLE QVariantMap markerAt(qreal x, qreal y = 0, qreal height = 0) const;
+    Q_INVOKABLE void dropMarker(const QString& id, qreal x,
+                                const QString& grip = QStringLiteral("move"));
     // The Qt::CursorShape for the lanes: what a press at the point would do.
     Q_INVOKABLE int cursorAt(qreal x, qreal y) const;
     bool canPaste() const { return !ctl_.clipboard().empty(); }
@@ -1375,6 +1386,7 @@ private:
     QString layouts_file_;
     MarkerViews marker_views_;
     QString marker_views_file_;
+    void releaseMarker();
     bool markerViewsEdit(int row, const std::function<bool(model::Id, std::string&)>& act);
     std::function<void(bool)> transport_open_hook_;
     bool tempo_track_ = false;

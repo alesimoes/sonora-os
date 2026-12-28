@@ -197,7 +197,8 @@ public:
 
 protected:
     void buildContent(Scene& out, bool waves) override;
-    unsigned contentDepends() const override { return kRulerDeps; }
+    // The picked marker is highlighted, and picking follows the selection.
+    unsigned contentDepends() const override { return kRulerDeps | kDirtySelection; }
 };
 
 }  // namespace sonora::ui

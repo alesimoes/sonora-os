@@ -58,6 +58,7 @@ void SessionModel::edgeScroll(qreal x, qreal y) {
 
 void SessionModel::press(qreal x, qreal y) {
     if (ctl_.view_press(x, y)) return;   // the Zoomer selects and edits nothing
+    releaseMarker();
     std::string why;
     const bool ok = ctl_.press(x, y, why);
     markPress(Drag::Kind::None);
@@ -166,6 +167,7 @@ void SessionModel::wheel(qreal x, qreal dx, qreal dy, bool shift, bool ctrl) {
 }
 
 void SessionModel::rulerClick(qreal x) {
+    releaseMarker();
     ctl_.set_insertion(ctl_.view().frame_at(x));
     ctl_.set_mark(ctl_.selection().insertion);
     sync();

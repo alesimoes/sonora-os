@@ -177,6 +177,7 @@ public:
     bool operator()(const DuplicateTrack& op);
     bool operator()(const AddMarker& op);
     bool operator()(const MoveMarker& op);
+    bool operator()(const SetMarkerRange& op);
     bool operator()(const RemoveMarker& op);
 
     // --- inserts: structure, undoable (O1's default) ---

@@ -35,6 +35,13 @@ struct Encoder {
         v.set("position", integer(o.position));
         return v;
     }
+    Value operator()(const SetMarkerRange& o) const {
+        Value v = with_kind("SetMarkerRange");
+        v.set("marker", id_value(o.marker));
+        v.set("position", integer(o.position));
+        v.set("length", integer(o.length));
+        return v;
+    }
     Value operator()(const RemoveMarker& o) const {
         Value v = with_kind("RemoveMarker");
         v.set("marker", id_value(o.marker));
@@ -77,6 +84,14 @@ bool decode(Reader& rd, const Value& v, const std::string& kind, SessionOp& out,
         MoveMarker o;
         if (!rd.keys(v, "", {"op", "marker", "position"}) || !rd.id(v, "", "marker", o.marker) ||
             !rd.frames(v, "", "position", o.position)) {
+            return false;
+        }
+        out = o;
+    } else if (kind == "SetMarkerRange") {
+        SetMarkerRange o;
+        if (!rd.keys(v, "", {"op", "marker", "position", "length"}) ||
+            !rd.id(v, "", "marker", o.marker) || !rd.frames(v, "", "position", o.position) ||
+            !rd.frames(v, "", "length", o.length)) {
             return false;
         }
         out = o;

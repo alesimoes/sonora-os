@@ -144,7 +144,7 @@ Column {
             MouseArea { anchors.fill: parent; onClicked: (m) => edit.session.rulerClick(m.x) }
         }
     }
-    // Markers: a click on one recalls it, Alt-click clears it, as
+    // Markers: a click on one selects it, Alt-click clears it, as
     // Option-click does in Pro Tools; "+" adds one, as Enter does.
     Item {
         width: rulers.width
@@ -173,26 +173,42 @@ Column {
             width: parent.width - Theme.trackHeaderWidth
             height: parent.height
             session: edit.session
-            // A click recalls the marker, a drag moves it in time.
+            // A click selects the marker's section (Space plays it), a drag
+            // moves it, a drag on a lower edge sets its start or end, a
+            // right click opens its menu.
             MouseArea {
                 id: markerMouse
                 property var grabbed: ({})
                 property real pressX: 0
                 property bool dragging: false
+                property bool overEdge: false
                 function landing(x) { return grabbed.x + x - pressX }
                 anchors.fill: parent
+                acceptedButtons: Qt.LeftButton | Qt.RightButton
+                hoverEnabled: true
+                cursorShape: overEdge || (dragging && grabbed.grip !== "move")
+                             ? Qt.SizeHorCursor : Qt.ArrowCursor
                 onPressed: (m) => {
-                    grabbed = edit.session.markerAt(m.x)
+                    grabbed = edit.session.markerAt(m.x, m.y, height)
                     pressX = m.x
                     dragging = false
+                    if (m.button === Qt.RightButton && grabbed.id !== undefined)
+                        edit.showMarkerMenu(grabbed.id, markerMouse, m.x, m.y)
                 }
                 onPositionChanged: (m) => {
-                    if (pressed && grabbed.id !== undefined && Math.abs(m.x - pressX) >= 4) dragging = true
+                    if (!pressed) {
+                        const at = edit.session.markerAt(m.x, m.y, height)
+                        overEdge = at.grip !== undefined && at.grip !== "move"
+                        return
+                    }
+                    if (pressedButtons === Qt.LeftButton && grabbed.id !== undefined
+                            && Math.abs(m.x - pressX) >= 4) dragging = true
                 }
                 onCanceled: dragging = false
-                onReleased: (m) => { if (dragging) edit.session.dropMarker(grabbed.id, landing(m.x)) }
+                onReleased: (m) => { if (dragging) edit.session.dropMarker(grabbed.id, landing(m.x), grabbed.grip) }
                 onClicked: (m) => {
-                    if (!dragging) edit.session.markerRulerClick(m.x, (m.modifiers & Qt.AltModifier) !== 0)
+                    if (!dragging && m.button === Qt.LeftButton)
+                        edit.session.markerRulerClick(m.x, (m.modifiers & Qt.AltModifier) !== 0)
                 }
                 Rectangle {
                     objectName: "markerDragLine"

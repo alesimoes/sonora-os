@@ -156,7 +156,11 @@ bool marker_member(const std::string& tool, const Value& args, std::string& memb
         return false;
     }
     Value m = Value::object();
-    m.set("op", Value::string(tool == "marker.move" ? "MoveMarker" : "RemoveMarker"));
+    // A length asks for both ends at once (ADR-0418).
+    const bool ranged = tool == "marker.move" && args.find("length") != nullptr;
+    m.set("op", Value::string(ranged                  ? "SetMarkerRange"
+                              : tool == "marker.move" ? "MoveMarker"
+                                                      : "RemoveMarker"));
     m.set("marker", Value::integer(id));
     if (tool == "marker.move") {
         std::int64_t position = 0;
@@ -165,6 +169,14 @@ bool marker_member(const std::string& tool, const Value& args, std::string& memb
             return false;
         }
         m.set("position", Value::integer(position));
+        if (ranged) {
+            std::int64_t length = 0;
+            if (!int_of(args, "length", length) || length < 0) {
+                why = "length is a number of frames";
+                return false;
+            }
+            m.set("length", Value::integer(length));
+        }
     }
     return member_text(m, member, why);
 }

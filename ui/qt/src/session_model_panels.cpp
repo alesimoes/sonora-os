@@ -362,6 +362,7 @@ void SessionModel::markerRulerClick(qreal x, bool alt) {
     const Id id = ctl_.marker_at(x);
     std::string why;
     if (id == kNoId) {
+        releaseMarker();
         ctl_.set_insertion(ctl_.view().frame_at(x));
         ctl_.set_mark(ctl_.selection().insertion);
         run(true, why);
