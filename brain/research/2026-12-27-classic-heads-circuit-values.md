@@ -268,3 +268,34 @@ Drawings (read 2026-12-27; `B` = https://el34world.com/charts/Schematics/files):
 [K3] https://www.marshall.com/us/en/product/1960ax-4x12-angled-cabinet?pid=1007278
 [K4] https://www.zzounds.com/item--ORAPPC412C
 [K5] https://www.thomann.co.uk/vox_ac30_c2_gitarrencombo.htm
+
+## Speaker coils (slice L1, 2026-12-27)
+
+The load of ADR-0417 section 9. **No maker's impedance curve was found for any of the six speakers**: the
+Celestion pages [K6] show sound pressure only (some graphs carry an impedance axis but no impedance
+trace), and state no Q, peak or inductance.
+
+| Speaker (our name) | Nominal | Re | Mark |
+|---|---|---|---|
+| broad 75 (G12T-75) | 16 | 12.9 | maker [K6] |
+| warm 25 (G12M) | 16 | 13.1 | maker [K6] |
+| forward 60 (Vintage 30) | 16 | 12.9 | maker [K6] |
+| tight 20 (G12 EVH) | 15 | 12.13 | maker sheet [K1] |
+| bell 15 (Blue) | 15 | 11.8 | maker [K6] |
+| solid 100 (G12K-100) | 8 | 7.0 | maker [K2] |
+
+**Rise (A, from like speakers).** Jensen publishes free-air impedance curves for its C12Q (ceramic) and
+P12Q (alnico) 12 in guitar speakers [K7]. The impedance has no scale of its own on the graph; we took 24
+graph units a decade, which the sheets' own Re and RES figures bracket (20 to 26). Mean |Z| / Re of the two
+8 ohm traces, read from the rendered page: 500 Hz 1.12, 1 k 1.41, 2 k 1.93, 3 k 2.26, 5 k 2.98, 6 k 3.40.
+The scale's error is about +/-5 % at 1 kHz and +/-10 % at 5 kHz. Nothing of the sheets is stored.
+
+**Fit (per ohm of Re):** L1 74.0 uH, L2 80.5 uH, R2 0.716 ohm. Worst point against the rise above, with
+each speaker's resonance in parallel: 1.6 % (our fit script; the test allows 3 %).
+
+**Peak (A):** 10 x Re. The Jensen sheets give 5.2 to 8.8 (their own table and curves disagree); an
+Eminence 12 in guitar speaker's Thiele-Small figures (Qms 11.4, Qes 0.59) give about 20 [K8].
+
+[K6] https://celestion.com/product/g12t-75/ (and g12m-greenback, vintage-30, celestion-blue) ·
+[K7] https://cdn.shopify.com/s/files/1/0543/2003/8061/files/Specification_Sheet_-_C12Q___Jensen_Loudspeakers.pdf
+(and ..._-_P12Q___...) · [K8] https://eminence.com/products/the_governor (read as a search summary, S)

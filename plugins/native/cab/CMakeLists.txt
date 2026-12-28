@@ -40,6 +40,11 @@ foreach(part IN ITEMS slant_broad:slant cab_straight:straight cab_oversize:overs
   add_test(NAME native_cab_${name} COMMAND test_native_cab_${name})
 endforeach()
 
+add_executable(test_native_cab_load tests/test_cab_load.cpp)
+target_link_libraries(test_native_cab_load PRIVATE sonora_native_cab_model)
+add_test(NAME native_cab_load COMMAND test_native_cab_load)
+set_tests_properties(native_cab_load PROPERTIES SKIP_RETURN_CODE 77)
+
 # The WAV reader is common/audiofile's. The neutral (Portable) build now
 # compiles that library, but the plugin bundles and the file test stay
 # Linux's until the Windows job has run them (unverified under MSVC).
