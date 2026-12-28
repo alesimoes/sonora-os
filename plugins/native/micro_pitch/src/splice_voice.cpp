@@ -26,7 +26,8 @@ void SpliceVoice::prepare(double sample_rate) {
 }
 
 void SpliceVoice::reset() noexcept {
-    x_ = x_old_ = 0.5 * window_;
+    x_ = x_old_ = centre();
+    last_jump_ = min_jump_ + coarse_ / 2 * stride_;
     step_ = -1;
     fading_ = false;
     fade_pos_ = 0;
@@ -37,6 +38,8 @@ void SpliceVoice::start_search(double base, bool up) noexcept {
     step_ = 0;
     ref_ = static_cast<std::int32_t>(base + x_);
     best_ = -2.0f;
+    // A jump from where this sweep ends stays inside the window.
+    limit_ = static_cast<std::int32_t>(centre()) + last_jump_ / 2;
     // What a signal with nothing to match (silence) takes.
     best_jump_ = min_jump_ + coarse_ / 2 * stride_;
 }
@@ -46,7 +49,10 @@ void SpliceVoice::start_search(double base, bool up) noexcept {
 // pushed since the search started, so both reads move back by that much.
 float SpliceVoice::score(const dsp::DelayLine& line, std::int32_t jump) const noexcept {
     const std::int32_t ref = ref_ + step_;
-    const std::int32_t cand = ref + (up_ ? jump : -jump);
+    return correlate(line, ref, ref + (up_ ? jump : -jump));
+}
+
+float SpliceVoice::correlate(const dsp::DelayLine& line, std::int32_t ref, std::int32_t cand) const noexcept {
     float c = 0.0f, ea = 0.0f, eb = 0.0f;
     for (std::int32_t k = 0; k < compare_; ++k) {
         const float a = line.read(static_cast<std::uint32_t>(ref + k * stride_));
@@ -68,37 +74,62 @@ void SpliceVoice::search_step(const dsp::DelayLine& line) noexcept {
         const std::int32_t k = step_ - coarse_;  // -1, +1, -2, +2, ...
         jump = centre_ + ((k & 1) ? 1 : -1) * (k / 2 + 1);
     }
-    const float s = score(line, jump);
+    const float s = jump <= limit_ ? score(line, jump) : -2.0f;
     if (s > best_) {
         best_ = s;
         best_jump_ = jump;
     }
     if (++step_ < search_len_) return;
     step_ = -1;
-    x_old_ = x_;
+    last_jump_ = best_jump_;
+    const double from = x_;
     x_ += up_ ? best_jump_ : -best_jump_;
-    rho_ = std::min(1.0f, std::max(0.0f, best_));
+    start_fade(from, best_);
+}
+
+void SpliceVoice::start_fade(double from, float rho) noexcept {
+    x_old_ = from;
+    rho_ = std::min(1.0f, std::max(0.0f, rho));
     fade_pos_ = 0;
     fading_ = true;
+}
+
+// No shift: nothing moves x, so wherever the last sweep left it would be the
+// delay for good.
+void SpliceVoice::park(const dsp::DelayLine& line, double base) noexcept {
+    step_ = -1;
+    if (fading_ || x_ == centre()) return;
+    const double from = x_;
+    x_ = centre();
+    if (std::fabs(x_ - from) <= 1.0) return;
+    start_fade(from, correlate(line, static_cast<std::int32_t>(base + from), static_cast<std::int32_t>(base + x_)));
+}
+
+// The search itself takes search_len_ samples, so it starts that much early.
+void SpliceVoice::maybe_search(double base, double dx, double travel) noexcept {
+    if (step_ >= 0 || fading_) return;
+    const double half = 0.5 * last_jump_;
+    const double lead = std::fabs(dx) * search_len_;
+    if (dx < 0.0 && x_ <= std::max(travel + 1.0, centre() - half + lead)) start_search(base, true);
+    else if (dx > 0.0 && x_ >= centre() + half - lead) start_search(base, false);
 }
 
 float SpliceVoice::process(const dsp::DelayLine& line, double base, double ratio) noexcept {
     const double dx = 1.0 - ratio;
     // Room for the search and the fade to finish before x leaves the window.
     const double travel = std::fabs(dx) * (search_len_ + static_cast<double>(fade_.size()));
-    if (step_ < 0 && !fading_) {
-        if (dx < 0.0 && x_ <= travel + 1.0) start_search(base, true);
-        else if (dx > 0.0 && x_ >= window_) start_search(base, false);
-    }
+    if (dx == 0.0) park(line, base);
+    else maybe_search(base, dx, travel);
     if (step_ >= 0) search_step(line);
 
     const double top = window_ + travel + 1.0;
-    float y = line.read_lagrange3(base + x_);
+    // Lagrange reads from delay 1: only a 10 ms delay gets that low.
+    float y = line.read_lagrange3(std::max(1.0, base + x_));
     if (fading_) {
         const float in = fade_[fade_pos_];
         const float out = 1.0f - in;
         const float norm = 1.0f / std::sqrt(in * in + out * out + 2.0f * in * out * rho_);
-        y = norm * (in * y + out * line.read_lagrange3(base + x_old_));
+        y = norm * (in * y + out * line.read_lagrange3(std::max(1.0, base + x_old_)));
         x_old_ = std::min(top, std::max(0.0, x_old_ + dx));
         if (++fade_pos_ >= fade_.size()) fading_ = false;
     }

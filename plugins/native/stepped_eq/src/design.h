@@ -37,11 +37,10 @@ inline double law_q(double gain_db) noexcept {
 constexpr int kQPositions = 5;
 constexpr double kManualQ[kQPositions] = {0.0, 0.5, 1.0, 2.0, 3.0};
 
-// A shelf has no proportional law: flat (Butterworth) on AUTO. A held Q
-// above 0.7 overshoots at the corner; it is bounded, because past 2 a shelf
-// is a resonance and no shelf.
+// A shelf has no proportional law: flat (Butterworth) on AUTO. A held Q is
+// the number on the switch, shelf or bell: above 0.7 a shelf overshoots on
+// both sides of its corner (at Q 3 and +12 dB, about +19 dB).
 constexpr double kShelfQ = 0.7071067811865476;
-constexpr double kShelfMaxQ = 2.0;
 
 struct Band {
     double freq_hz;
@@ -53,12 +52,11 @@ struct Band {
 
 inline dsp::FilterSpec band_spec(int b, const Band& v, double sample_rate) noexcept {
     const double base = v.shelf ? kShelfQ : law_q(v.gain_db);
-    double q = base + v.manual * (v.manual_q - base);
-    if (v.shelf) q = std::fmin(q, kShelfMaxQ);
+    const double q = base + v.manual * (v.manual_q - base);
     const dsp::Shape shape = !v.shelf ? dsp::Shape::Peak : b == 0 ? dsp::Shape::LowShelf : dsp::Shape::HighShelf;
     // A corner at or above Nyquist cannot be designed at this rate; it is
-    // moved just under it.
-    return {shape, std::fmin(v.freq_hz, 0.45 * sample_rate), q, v.gain_db};
+    // moved just under it. Every step is under it from 44.1 kHz up.
+    return {shape, std::fmin(v.freq_hz, dsp::kMaxFreqRatio * sample_rate), q, v.gain_db};
 }
 
 struct BandParams {

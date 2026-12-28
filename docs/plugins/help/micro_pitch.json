@@ -103,7 +103,7 @@
   "technical": [
     {
       "topic": "Detune",
-      "text": "A delay line read faster or slower than it is written. At the end of its 20 ms window the read jumps back by the lag that best matches the waveform and crossfades over 8 ms."
+      "text": "A delay line read faster or slower than it is written. The read sweeps around the set delay, at most 10 ms either side; at the end of a sweep it jumps back by the lag that best matches the waveform and crossfades over 8 ms. At 0 cents it rests on the set delay."
     },
     {
       "topic": "Doubler",

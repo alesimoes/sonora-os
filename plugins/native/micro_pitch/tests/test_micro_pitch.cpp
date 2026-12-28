@@ -9,8 +9,10 @@
 #include <cstdlib>
 #include <new>
 
+#include "sonora/dsp/delay_line.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/micro_pitch.h"
+#include "splice_voice.h"
 
 namespace {
 std::atomic<long> g_allocs{0};
@@ -106,14 +108,14 @@ void delays() {
             Chans x = measure::silence(fs, 0.2);
             x[0][100] = x[1][100] = 1.0f;
             const Config c = with(kWetPair, {{"mode", mode}, {"detune_a", 0.0f}, {"detune_b", 0.0f},
-                                             {"delay_a", 20.0f}, {"delay_b", 40.0f}});
+                                             {"delay_a", 10.0f}, {"delay_b", 40.0f}});
             const Chans y = run(c, x, fs);
             for (int ch = 0; ch < 2; ++ch) {
                 std::size_t pk = 0;
                 for (std::size_t i = 0; i < y[ch].size(); ++i) {
                     if (std::fabs(y[ch][i]) > std::fabs(y[ch][pk])) pk = i;
                 }
-                const double want = (ch == 0 ? 0.020 : 0.040) * fs;
+                const double want = (ch == 0 ? 0.010 : 0.040) * fs;
                 expect(std::fabs(static_cast<double>(pk) - 100.0 - want) <= 1.0, "delay error, samples",
                        static_cast<double>(pk) - 100.0 - want);
             }
@@ -156,6 +158,127 @@ void low_cut() {
     expect(cut > 15.0, "100 Hz in the voices with the 300 Hz cut, dB down", cut);
 }
 
+// While shifting, the read's delay averages the knob, up and down.
+void average_delay() {
+    const double fs = 48000.0;
+    for (double cents : {50.0, -50.0}) {
+        for (double f : {220.0, 1000.0}) {
+            dsp::DelayLine line;
+            line.prepare(static_cast<std::uint32_t>(0.15 * fs));
+            native::micro_pitch::SpliceVoice voice;
+            voice.prepare(fs);
+            const Chans x = measure::sine(fs, f, -12.0, 12.0);
+            const double ratio = std::exp2(cents / 1200.0);
+            const auto from = static_cast<std::size_t>(2.0 * fs);
+            double sum = 0.0;
+            for (std::size_t i = 0; i < x[0].size(); ++i) {
+                line.push(x[0][i]);
+                voice.process(line, 480.0, ratio);
+                if (i >= from) sum += voice.offset();
+            }
+            const double off = (sum / static_cast<double>(x[0].size() - from) - voice.centre()) / fs * 1e3;
+            std::printf("     %g ct, %g Hz\n", cents, f);
+            expect(std::fabs(off) < 1.0, "average delay while shifting, ms from the knob", off);
+        }
+    }
+}
+
+// Detune turned to 0 in mid sweep or mid splice: the delay is the knob again.
+void detune_to_zero() {
+    const double fs = 48000.0;
+    const std::size_t click = static_cast<std::size_t>(1.8 * fs);
+    Chans x = measure::sine(fs, 220.0, -12.0, 2.0);
+    for (auto& ch : x) {
+        std::fill(ch.begin() + static_cast<std::ptrdiff_t>(fs), ch.end(), 0.0f);
+        ch[click] = 1.0f;
+    }
+    const Config c = with(kWetPair, {{"detune_a", 50.0f}, {"detune_b", 50.0f}, {"delay_a", 20.0f}, {"delay_b", 40.0f}});
+    for (std::uint64_t at : {12000u, 17001u, 24007u, 31013u, 40009u}) {
+        auto p = native::make_micro_pitch();
+        measure::apply(*p, c);
+        p->prepare(fs, 128, 2);
+        const Chans y = measure::render(*p, x, {{at, native::micro_pitch::kDetuneA, 0.0f},
+                                                {at, native::micro_pitch::kDetuneB, 0.0f}});
+        for (int ch = 0; ch < 2; ++ch) {
+            std::size_t pk = click;
+            for (std::size_t i = click; i < y[ch].size(); ++i) {
+                if (std::fabs(y[ch][i]) > std::fabs(y[ch][pk])) pk = i;
+            }
+            const double want = (ch == 0 ? 0.020 : 0.040) * fs;
+            const double error = static_cast<double>(pk - click) - want;
+            expect(std::fabs(error) <= 1.0, "delay after detune goes to 0, samples off", error);
+        }
+    }
+}
+
+// The low cut's number is its -3 dB point.
+void low_cut_corner() {
+    const double fs = 48000.0;
+    for (float hz : {100.0f, 300.0f, 1000.0f}) {
+        const Chans x = measure::sine(fs, hz, -12.0, 1.0);
+        const auto from = x[0].size() / 2;
+        const Config still = with(kWetPair, {{"detune_a", 0.0f}, {"detune_b", 0.0f}});
+        const Chans off = run(still, x);
+        const Chans on = run(with(still, {{"low_cut_on", 1.0f}, {"low_cut", hz}}), x);
+        const double cut = measure::to_db(measure::rms(on[0], from) / measure::rms(off[0], from));
+        expect(std::fabs(cut + 3.01) < 0.3, "voice level at the low cut's frequency, dB", cut);
+    }
+}
+
+// Mono safety is the share of the copies taken out of the mono sum; width 0
+// puts both copies in the middle; mix sets the dry and the wet.
+void stereo_and_mix() {
+    const double fs = 48000.0;
+    const Chans x = measure::noise(fs, -12.0, 0.5, 7u);
+    const auto copies = [&](float safe) {
+        const Chans y = run({{"mono_safety", safe}, {"mix", 50.0f}}, x);
+        std::vector<float> m(y[0].size());
+        for (std::size_t i = 0; i < m.size(); ++i) m[i] = y[0][i] + y[1][i] - x[0][i] - x[1][i];
+        return measure::rms(m, 0);
+    };
+    const double all = copies(0.0f);
+    for (float safe : {25.0f, 50.0f, 75.0f}) {
+        const double left = copies(safe) / all;
+        expect(std::fabs(left - (1.0 - 0.01 * safe)) < 1e-3, "copies left in the mono sum", left);
+    }
+    Chans one = x;
+    one[1] = one[0];
+    const Chans middle = run(with(kWetPair, {{"width", 0.0f}}), one);
+    double side = 0.0;
+    for (std::size_t i = 0; i < middle[0].size(); ++i) {
+        side = std::max(side, static_cast<double>(std::fabs(middle[0][i] - middle[1][i])));
+    }
+    expect(side < 1e-6, "width 0: left - right, peak", side);
+    Chans click = measure::silence(fs, 0.2);
+    click[0][100] = click[1][100] = 1.0f;
+    for (float mix : {25.0f, 100.0f}) {
+        const Chans y = run({{"mix", mix}, {"mono_safety", 0.0f}, {"low_cut_on", 0.0f}, {"detune_a", 0.0f},
+                             {"detune_b", 0.0f}},
+                            click);
+        const double dry = y[0][100], wet = y[0][100 + 720];  // the 15 ms copy, left
+        expect(std::fabs(dry - (mix < 50.0f ? 1.0 : 0.0)) < 1e-6, "dry level at this mix", dry);
+        expect(std::fabs(wet - 0.01 * mix) < 1e-3, "copy level at this mix", wet);
+    }
+}
+
+// Doubler: the detune is the largest pitch drift.
+void drift() {
+    const double fs = 48000.0;
+    const Chans x = measure::sine(fs, 1000.0, -12.0, 8.0);
+    const Chans y = run(with(kWetPair, {{"mode", 1.0f}, {"detune_a", 40.0f}}), x);
+    std::vector<double> ups;
+    for (std::size_t i = static_cast<std::size_t>(0.2 * fs); i + 1 < y[0].size(); ++i) {
+        const double a = y[0][i], b = y[0][i + 1];
+        if (a < 0.0 && b >= 0.0) ups.push_back(static_cast<double>(i) - a / (b - a));
+    }
+    double most = 0.0;
+    for (std::size_t k = 10; k < ups.size(); ++k) {
+        const double hz = 10.0 * fs / (ups[k] - ups[k - 10]);
+        most = std::max(most, std::fabs(1200.0 * std::log2(hz / 1000.0)));
+    }
+    expect(most > 34.0 && most < 42.0, "doubler at 40 ct: largest drift, cents", most);
+}
+
 void no_heap_and_finite() {
     auto p = native::make_micro_pitch();
     measure::apply(*p, {{"detune_a", 50.0f}, {"detune_b", 50.0f}});
@@ -189,6 +312,11 @@ int main() {
     delays();
     mono_sum();
     low_cut();
+    low_cut_corner();
+    average_delay();
+    detune_to_zero();
+    stereo_and_mix();
+    drift();
     no_heap_and_finite();
     return failed == 0 ? 0 : 1;
 }
