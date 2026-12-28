@@ -21,6 +21,26 @@
     {"name": "Bass 8x10 Round", "group": "Bass",
      "params": {"cabinet": 6, "mic": 2, "position": 2, "low_cut": 35, "high_cut": 5000}},
     {"name": "Bass 8x10 Grind", "group": "Bass",
-     "params": {"cabinet": 6, "mic": 2, "position": 1, "low_cut": 40, "high_cut": 7000}}
+     "params": {"cabinet": 6, "mic": 2, "position": 1, "low_cut": 40, "high_cut": 7000}},
+    {"name": "Razor Slant Broad", "group": "Crunch guitar",
+     "params": {"cabinet": 7, "speaker": 1, "mic": 0, "position": 1, "distance": 2.5, "low_cut": 80, "high_cut": 10000}},
+    {"name": "Crown Head Slant", "group": "Crunch guitar",
+     "params": {"cabinet": 7, "speaker": 1, "mic": 1, "position": 1, "distance": 5, "low_cut": 80, "high_cut": 9500}},
+    {"name": "Brass Straight Warm", "group": "Crunch guitar",
+     "params": {"cabinet": 8, "speaker": 2, "mic": 0, "position": 1, "distance": 2.5, "low_cut": 90, "high_cut": 9000}},
+    {"name": "Anvil Oversize Forward", "group": "Heavy guitar",
+     "params": {"cabinet": 9, "speaker": 3, "mic": 0, "position": 0, "distance": 2.5, "low_cut": 90, "high_cut": 9000}},
+    {"name": "Chime Combo Bell", "group": "Clean guitar",
+     "params": {"cabinet": 10, "speaker": 5, "mic": 1, "position": 1, "distance": 5, "low_cut": 80, "high_cut": 11000}},
+    {"name": "Bulwark Straight Forward", "group": "Heavy guitar",
+     "params": {"cabinet": 8, "speaker": 3, "mic": 3, "position": 0, "distance": 10, "low_cut": 100, "high_cut": 8500}},
+    {"name": "Forge Slant Solid", "group": "Heavy guitar",
+     "params": {"cabinet": 7, "speaker": 6, "mic": 0, "position": 2, "distance": 2.5, "low_cut": 95, "high_cut": 8000}},
+    {"name": "Ember Closed Forward", "group": "Crunch guitar",
+     "params": {"cabinet": 11, "speaker": 3, "mic": 2, "position": 1, "distance": 4, "low_cut": 85, "high_cut": 10000}},
+    {"name": "Apex Straight Tight", "group": "Heavy guitar",
+     "params": {"cabinet": 8, "speaker": 4, "mic": 0, "position": 1, "distance": 2.5, "low_cut": 100, "high_cut": 8000}},
+    {"name": "Studio Condenser Oversize", "group": "Clean guitar",
+     "params": {"cabinet": 9, "speaker": 0, "mic": 3, "position": 0, "distance": 15, "low_cut": 70, "high_cut": 12000}}
   ]
 }
