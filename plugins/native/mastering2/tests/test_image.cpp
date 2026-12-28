@@ -109,9 +109,27 @@ void one_output_for_any_block() {
     CHECK(worst < 1e-5, "a block off the control grid: %g", worst);
 }
 
+// The same programme after silence is held back the same: a host that ran the
+// stage before play renders what a fresh one does. The lead is whole control
+// periods, so the clocks agree.
+void silence_before_does_not_count() {
+    const Chans x = pair(0.7, 48000);
+    const std::size_t lead = 40 * 256;
+    Chans late = zeros(x[0].size() + lead);
+    for (std::size_t c = 0; c < 2; ++c) std::copy(x[c].begin(), x[c].end(), late[c].begin() + lead);
+    const Chans a = through(m2::make_safe_imager(), x, 100.0f, 200.0f, 200.0f);
+    const Chans b = through(m2::make_safe_imager(), late, 100.0f, 200.0f, 200.0f);
+    double worst = 0.0;
+    for (std::size_t c = 0; c < 2; ++c)
+        for (std::size_t i = 0; i < x[c].size(); ++i)
+            worst = std::max(worst, std::fabs(double(b[c][i + lead]) - a[c][i]));
+    CHECK(worst < 1e-9, "%g apart", worst);
+}
+
 }  // namespace
 
 int main() {
+    silence_before_does_not_count();
     widening_stops_at_the_floor();
     what_came_in_wide_stays();
     otherwise_it_is_the_imager();

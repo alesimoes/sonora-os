@@ -19,6 +19,7 @@ constexpr std::uint32_t kBands = 3;
 constexpr std::uint32_t kControl = 64;
 constexpr double kAverageSeconds = 0.3;
 constexpr double kFirstSeconds = 0.05;  // less than this heard says nothing of the image
+constexpr double kSilence = 1e-10;      // -100 dBFS
 constexpr double kMaxSideOverMid = (1.0 - kFloorCorrelation) / (1.0 + kFloorCorrelation);
 
 const Descriptor& imager_descriptor() {
@@ -148,7 +149,11 @@ private:
     }
 
     void average() noexcept SONORA_RT {
-        if (heard_ < first_) ++heard_;
+        double sum = 0.0;
+        for (std::uint32_t b = 0; b < kBands; ++b) sum += sum_mid_[b] + sum_side_[b];
+        // Counted from the first signal, as hit_weight.cpp does: a host that had
+        // run the stage in silence judged the image on its first milliseconds.
+        if (heard_ < first_ && (heard_ > 0 || sum > kSilence * kControl)) ++heard_;
         for (std::uint32_t b = 0; b < kBands; ++b) {
             // Both carry the same start-up weight, so their ratio has none.
             mid_[b] = keep_ * mid_[b] + (1.0 - keep_) * sum_mid_[b] / kControl;
@@ -164,7 +169,7 @@ private:
     float sent_[kBands] = {100.0f, 100.0f, 100.0f};
     bool moved_[2] = {};
     std::uint32_t clock_ = 0;
-    std::uint32_t first_ = 0, heard_ = 0;  // control steps
+    std::uint32_t first_ = 0, heard_ = 0;  // control steps, from the first signal
 };
 
 }  // namespace
