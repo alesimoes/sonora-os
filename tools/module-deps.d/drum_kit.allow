@@ -1,0 +1,13 @@
+# Drum kits and AS Drum Trigger (ADR-0400). common/drumkit is the .askit file,
+# the kit folder and kits from WAV hits; the plugin reads kits, the analyser
+# builds them, the interface lists them and runs the Drum Kit Maker window.
+common/drumkit -> common/json
+common/drumkit -> common/platform
+common/drumkit -> common/audiofile
+common/drumkit -> common/dsp
+plugins/analyze -> common/drumkit
+plugins/native -> common/drumkit
+ui/drum_kit -> common/drumkit
+ui/drum_kit -> common/platform
+ui/qt -> common/drumkit
+ui/qt -> ui/drum_kit
