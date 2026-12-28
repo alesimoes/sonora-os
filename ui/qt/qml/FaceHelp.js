@@ -92,6 +92,14 @@ const words = {
 // Units whose words differ from the shared ones: a key here wins. A band's
 // key (b3_depth) is looked up without its band.
 const own = {
+    vocal_rider: {
+        target: "The level the voice is ridden to, read like loudness (K-weighted).",
+        range_min: "The furthest the fader may go down.",
+        range_max: "The furthest the fader may go up.",
+        attack: "How fast the fader reacts: slow follows phrases, fast follows words.",
+        idle_level: "Under this level there is no voice: the fader goes back to 0, so silence and breaths are not pushed up.",
+        output: "Level after the fader."
+    },
     stereo_lock: {
         strength: "How much of every band's correction is applied: 0 corrects nothing, 100 is what the bands ask for.",
         mix: "Blend of the corrected sound with the original. 0 is the original through the band filters.",
@@ -221,7 +229,7 @@ const own = {
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
-    return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
+    return has("idle_level") ? "vocal_rider" : has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("duck_threshold") ? "root" : has("mono_safety") ? "micro_pitch" : has("air_freq") ? "air"
          : has("env_sens") ? "filter" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"
          : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";

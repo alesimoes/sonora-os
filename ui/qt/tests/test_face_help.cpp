@@ -70,6 +70,7 @@ int run() {
     // Each unit is known by its own parameter.
     CHECK(w.unit("max_cut") == QLatin1String("resonance"));
     CHECK(w.unit("env_sens") == QLatin1String("filter"));
+    CHECK(w.unit("idle_level") == QLatin1String("vocal_rider"));
     CHECK(w.unit("scale") == QLatin1String("tuner"));
     CHECK(w.unit("mono_safety") == QLatin1String("micro_pitch"));
     CHECK(w.help("low_cut", "micro_pitch").startsWith(QLatin1String("The copies'")));

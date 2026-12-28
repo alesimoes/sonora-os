@@ -214,6 +214,7 @@ inline api::PluginInfo rack_entry(const FaceRack& r) {
     std::vector<const char*> shown;
     if (std::string(r.curve) == "tuner") shown = {"heard", "target", "correction"};
     if (std::string(r.curve) == "imager") shown = {"correlation", "low", "mid", "high", "mono_loss"};
+    if (std::string(r.curve) == "rider") shown = {"ride", "active"};
     for (const char* id : shown) {
         api::PluginMeterInfo m = meter(id, id, api::PluginMeterKind::Other, -600.0f, 600.0f);
         m.slot = static_cast<uint32_t>(info.meters.size());

@@ -75,6 +75,7 @@
 #include "sonora/native/utility.h"
 #include "sonora/native/varimu.h"
 #include "sonora/native/vocal_balance.h"
+#include "sonora/native/vocal_rider.h"
 
 namespace {
 
@@ -137,6 +138,7 @@ std::vector<Entry> zero_latency_processors() {
         {"utility", [] { return make_utility(); }},
         {"varimu", [] { return make_varimu(); }},
         {"vocal_balance", [] { return make_vocal_balance(); }},
+        {"vocal_rider", [] { return make_vocal_rider(); }},
         {"cab", [] { return make_cab(); }},
     };
 }

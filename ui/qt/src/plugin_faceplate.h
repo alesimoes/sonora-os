@@ -88,7 +88,7 @@ struct FaceRack {
     // A unit with a window of its own names it. "bass_mono" draws the curve its controls
     // shape (it reads the parameters only) and "resonance" the cuts the unit publishes: both
     // always shown. "tuner" and "imager" read the plug-in's meters and are shown when it
-    // declares them.
+    // declares them. "rider" is a fader that moves with the meter "ride" (AS Vocal Rider).
     const char* curve = "";
     // Parameters the processor keeps only so an old session loads (a retired
     // id: nothing reads it while running). No control on the panel and no row

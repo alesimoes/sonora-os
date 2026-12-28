@@ -52,7 +52,7 @@ constexpr CpuClassOf kNativeCpuClasses[] = {
     {"limiter", 'C'},   {"mastering", 'D'},  {"mastering2", 'D'},  {"micro_pitch", 'B'}, {"mixbus", 'B'},    {"multiband", 'B'},     {"opto", 'A'},
     {"passiveeq", 'A'}, {"phaser", 'A'},     {"punch", 'A'},     {"resonance", 'C'}, {"reverb", 'C'},    {"root", 'A'}, {"rotary", 'A'}, {"saturator", 'B'},  {"spring", 'C'},  {"stereo_lock", 'B'}, {"stepped_eq", 'A'}, {"sub", 'A'},   {"tape", 'B'},
     {"tonaltrim", 'C'}, {"tonematch", 'E'}, {"tonematch_drum", 'E'}, {"transformer", 'B'}, {"transient", 'A'}, {"tremolo", 'A'},      {"tube", 'B'},
-    {"tubeneural", 'E'}, {"tuner", 'C'},     {"utility", 'A'},    {"varimu", 'A'},    {"vocal_balance", 'B'}};
+    {"tubeneural", 'E'}, {"tuner", 'C'},     {"utility", 'A'},    {"varimu", 'A'},    {"vocal_balance", 'B'}, {"vocal_rider", 'A'}};
 
 // 0 when `id` is not a Sonora processor with a class.
 inline char native_cpu_class(const std::string& id) noexcept {

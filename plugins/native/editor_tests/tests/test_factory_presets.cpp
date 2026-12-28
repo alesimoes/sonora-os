@@ -64,6 +64,7 @@
 #include "sonora/native/utility.h"
 #include "sonora/native/varimu.h"
 #include "sonora/native/vocal_balance.h"
+#include "sonora/native/vocal_rider.h"
 #include "sonora/presets/param_preset.h"
 
 namespace {
@@ -123,6 +124,7 @@ const std::map<std::string, Make> kProcessors = {
     {"utility", [] { return make_utility(); }},
     {"varimu", [] { return make_varimu(); }},
     {"vocal_balance", [] { return make_vocal_balance(); }},
+    {"vocal_rider", [] { return make_vocal_rider(); }},
 };
 
 int index_of(const Descriptor& d, const std::string& id) {

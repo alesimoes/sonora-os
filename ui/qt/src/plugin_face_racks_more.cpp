@@ -172,6 +172,14 @@ std::vector<FaceRack> more_racks() {
           big("low_drive", "LOW DRIVE", {"0", "25", "50", "75", "100"}),
           big("low_mix", "LOW MIX", {"0", "25", "50", "75", "100"}),
           small("output", "OUTPUT"), select("listen", "LISTEN", {"OFF", "ADDED"})}},
+        // A vocal rider: putty grey with dark lettering, its own fader moving on the right.
+        {"vocal_rider", "AS Vocal Rider", "AS Vocal Rider", "VOCAL LEVEL RIDER", 0xffcfccc2, 0xffb8b4a8, 0xff25272a, "grain", 3,
+         "pointer", false,
+         {big("target", "TARGET", {"-36", "-26", "-16", "-6"}), big("range_min", "RANGE DOWN", {"-12", "-9", "-6", "-3", "0"}),
+          big("range_max", "RANGE UP", {"0", "3", "6", "9", "12"}),
+          big("idle_level", "IDLE LEVEL", {"-70", "-60", "-50", "-40", "-30", "-20"}),
+          select("attack", "ATTACK", {"SLOW", "FAST"}), small("output", "OUTPUT")},
+         "", "", "rider"},
         // A vocal balancer: warm plum, depth and threshold, the bands on a switch.
         {"vocal_balance", "AS Vocal Balance", "AS Vocal Balance", "VOCAL BALANCE", 0xff6a4560, 0xff54364c, 0xfff3e8ef, "paint", 3,
          "pointer", false,
