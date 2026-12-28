@@ -81,7 +81,7 @@ constexpr double kTheta = 0.55;  // costs a series resistance (kTheta - 0.5) T w
 constexpr double kKickV = 600.0;
 // The last step, on the primary: a plate off by it and then corrected along its
 // slope is wrong by (kTolV / 2 / kvb)^2, some 1e-5 of the current.
-constexpr double kTolV = 0.1;
+constexpr double kTolV = 1.0;
 constexpr double kCornerV = 1e-3;
 // A grid moved less than this since its valve was worked out follows the slope.
 constexpr double kGridV = 0.05;
@@ -224,7 +224,12 @@ struct PowerStage::Impl {
             const double step = s.e - s.e_before;
             e = std::fabs(step) > kJumpV ? s.e : s.e + step;
         }
-        return s.i_mag + (e + r.old * s.e) / (r.flux_rate * s.dpsi);
+        const double psi = s.psi + (e + r.old * s.e) / r.flux_rate;
+        const double i = s.i_mag + (psi - s.psi) / s.dpsi;
+        // The core's own bend, by its law alone: a quarter of a whole step's
+        // cost, and it saves one.
+        const CoreAt c = core.at(s.i_mag, s.m, s.m_irr, i);
+        return i - (c.psi - psi) / c.dpsi;
     }
 
     void set_rest() noexcept SONORA_RT {
