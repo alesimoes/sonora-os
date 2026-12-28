@@ -89,41 +89,9 @@ Item {
         }
     }
 
-    component RowButton: Rectangle {
-        id: button
-        property string label
-        property string hint
-        property bool usable: true
-        property bool lit: false
-        signal clicked()
-        height: 30; radius: 3
-        color: lit ? "#d9dcde" : area.pressed ? "#3a3e41" : "#2a2d30"
-        border.color: "#0b0c0d"
-        opacity: usable ? 1 : 0.45
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Text {
-            anchors.centerIn: parent
-            text: button.label
-            color: button.lit ? "#17191a" : "#e6e9ea"
-            font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold }
-        }
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: if (button.usable) button.clicked()
-        }
-        Tip {
-            scale: 1 / row.face.drawScale
-            transformOrigin: Item.Top
-            text: button.hint
-            shown: area.containsMouse
-            delay: 500
-        }
-    }
-
-    RowButton {
+    FaceDrumButton {
+        face: row.face
+        height: 30
         objectName: "drumKitLoad"
         x: 400; width: 76
         label: "Load..."
@@ -131,7 +99,9 @@ Item {
         hint: row.offered ? "Load a kit file (.askit)" : "This engine does not offer kit files"
         onClicked: dialog.open()
     }
-    RowButton {
+    FaceDrumButton {
+        face: row.face
+        height: 30
         objectName: "drumKitMake"
         x: 482; width: 110
         label: "Make a kit..."

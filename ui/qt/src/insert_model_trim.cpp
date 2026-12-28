@@ -67,13 +67,6 @@ void InsertModel::setTrimLink(TrimFiles::Link link) {
     link.hold = hold;
     trim_files_ = std::make_unique<TrimFiles>(std::move(link));
     drum_kit_.setFiles(trim_files_.get());
-    // A loaded kit plays on the hit, not late: Aligned (ADR-0400 section 5).
-    drum_kit_.setOnLoaded([this](uint64_t insert) {
-        const api::PluginInfo* p = insert == panel_insert_ ? ctl_.plugin_of(panel_insert_) : nullptr;
-        if (p == nullptr) return;
-        for (const api::PluginParam& each : p->params)
-            if (each.key == "timing" && valueOf(each) < 0.5f) paramStep(QStringLiteral("timing"), 1);
-    });
 }
 
 bool InsertModel::onTrimReply(uint64_t seq, bool ok, const std::string& message) {

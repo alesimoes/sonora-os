@@ -27,11 +27,11 @@ FacePanel {
     readonly property int keyMode: face.now("key_mode").step
     // A key bus is chosen on the insert (ADR-0058).
     readonly property bool keyed: {
-        if (face.inserts === null || face.inserts.panelSlotInfo === undefined) return false
-        const choices = face.inserts.keyChoices(face.inserts.panelTrack, face.inserts.panelSlot)
-        for (let i = 0; i < choices.length; ++i)
-            if (choices[i].current && String(choices[i].bus) !== "0" && String(choices[i].bus) !== "") return true
-        return false
+        if (face.inserts === null) return false
+        const strips = face.inserts.strips, t = face.inserts.panelTrack
+        if (t < 0 || t >= strips.length) return false
+        const cell = strips[t].slots[face.inserts.panelSlot]
+        return cell !== undefined && cell.keyBus !== "0" && cell.keyMissing !== true
     }
     // Without a kit the sample's controls act on nothing.
     readonly property real sampleDim: kitRow.noKit || kitRow.missingDrum ? 0.45 : 1
@@ -48,7 +48,7 @@ FacePanel {
     function align() {
         face.begin()
         face.move("offset", (Math.max(-5, Math.min(5, offsetMeter.value)) + 5) / 10)
-        face.move("polarity", polarityMeter.value < 0 ? 1 : 0)
+        face.move("polarity", polarityMeter.value >= 0.5 ? 1 : 0)
         face.end()
     }
 
@@ -63,65 +63,8 @@ FacePanel {
     screws: [[8, 8], [608, 8], [8, 462], [608, 462]]
 
     component Caption: Text {
-        color: unit.ink
+        color: "#d9dcde"
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 1.4 }
-    }
-    // A knob with its name and its value under it; (cx, cy) is its centre.
-    component Labelled: Item {
-        id: labelled
-        property string param
-        property string label
-        property real cx
-        property real cy
-        x: cx - 30
-        y: cy - 20
-        width: 60
-        height: 68
-        FaceKnob {
-            face: unit.face; param: labelled.param
-            x: 10; look: "knurled"; size: 40
-        }
-        Caption { anchors.horizontalCenter: parent.horizontalCenter; y: 45; text: labelled.label }
-        Text {
-            objectName: "drumValue_" + labelled.param
-            anchors.horizontalCenter: parent.horizontalCenter
-            y: 57
-            text: unit.face.shownText(labelled.param)
-            color: "#aeb4b7"
-            font { family: Theme.fontFamily; pixelSize: 9; features: { "tnum": 1 } }
-        }
-    }
-    component PanelButton: Rectangle {
-        id: button
-        property string label
-        property string hint
-        property bool usable: true
-        signal clicked()
-        height: 22; radius: 3
-        color: area.pressed && usable ? "#4a4f53" : "#1d1f21"
-        border.color: "#0b0c0d"
-        opacity: usable ? 1 : 0.45
-        Accessible.role: Accessible.Button
-        Accessible.name: label
-        Accessible.description: hint
-        Text {
-            anchors.centerIn: parent
-            text: button.label; color: unit.ink
-            font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold }
-        }
-        MouseArea {
-            id: area
-            anchors.fill: parent
-            hoverEnabled: true
-            onClicked: if (button.usable) button.clicked()
-        }
-        Tip {
-            scale: 1 / unit.face.drawScale
-            transformOrigin: Item.Top
-            text: button.hint
-            shown: area.containsMouse
-            delay: 500
-        }
     }
 
     // Name, drum, lamp, bypass.
@@ -140,7 +83,8 @@ FacePanel {
         Timer { id: lampOff; interval: 150; onTriggered: lamp.lit = false }
     }
     Caption { x: 490; y: 17; text: "HIT" }
-    PanelButton {
+    FaceDrumButton {
+        face: unit.face
         objectName: "facePower"
         x: 526; y: 11; width: 70
         label: unit.bypassed ? "BYPASSED" : "IN"
@@ -165,10 +109,11 @@ FacePanel {
 
     // Detect.
     Caption { x: 20; y: 215; text: "DETECT" }
-    Labelled { param: "threshold"; label: "THRESH"; cx: 48; cy: 250 }
-    Labelled { param: "reject"; label: "REJECT"; cx: 118; cy: 250 }
-    Labelled { param: "retrigger"; label: "RETRIG"; cx: 188; cy: 250 }
-    PanelButton {
+    FaceDrumKnob { face: unit.face; param: "threshold"; label: "THRESH"; cx: 48; cy: 250 }
+    FaceDrumKnob { face: unit.face; param: "reject"; label: "REJECT"; cx: 118; cy: 250 }
+    FaceDrumKnob { face: unit.face; param: "retrigger"; label: "RETRIG"; cx: 188; cy: 250 }
+    FaceDrumButton {
+        face: unit.face
         objectName: "drumSetFromTrack"
         x: 232; y: 238; width: 108
         label: strip.ghost !== null ? "Use these" : "Set from track"
@@ -207,18 +152,19 @@ FacePanel {
     Item {
         opacity: unit.sampleDim
         Caption { x: 20; y: 326; text: "SAMPLE" }
-        Labelled { param: "level"; label: "LEVEL"; cx: 42; cy: 360 }
-        Labelled { param: "dynamics"; label: "DYN"; cx: 102; cy: 360 }
-        Labelled { param: "ref_level"; label: "REF"; cx: 162; cy: 360 }
-        Labelled { param: "tune"; label: "TUNE"; cx: 222; cy: 360 }
-        Labelled { param: "length"; label: "LENGTH"; cx: 282; cy: 360 }
+        FaceDrumKnob { face: unit.face; param: "level"; label: "LEVEL"; cx: 42; cy: 360 }
+        FaceDrumKnob { face: unit.face; param: "dynamics"; label: "DYN"; cx: 102; cy: 360 }
+        FaceDrumKnob { face: unit.face; param: "ref_level"; label: "REF"; cx: 162; cy: 360 }
+        FaceDrumKnob { face: unit.face; param: "tune"; label: "TUNE"; cx: 222; cy: 360 }
+        FaceDrumKnob { face: unit.face; param: "length"; label: "LENGTH"; cx: 282; cy: 360 }
     }
     // Timing.
     Rectangle { x: 322; y: 330; width: 1; height: 90; color: "#50000000" }
     Caption { x: 338; y: 326; text: "TIMING" }
-    Labelled { param: "offset"; label: "OFFSET"; cx: 362; cy: 360 }
+    FaceDrumKnob { face: unit.face; param: "offset"; label: "OFFSET"; cx: 362; cy: 360 }
     FaceDrumSegments { face: unit.face; param: "polarity"; x: 404; y: 344; labels: ["+", "\u2212"]; segmentWidth: 30 }
-    PanelButton {
+    FaceDrumButton {
+        face: unit.face
         objectName: "drumAlign"
         x: 478; y: 344; width: 120
         label: "Align"
@@ -232,7 +178,7 @@ FacePanel {
         objectName: "drumLatency"
         x: 404; y: 402; width: 196
         wrapMode: Text.Wrap
-        text: unit.face.now("timing").step === 1 ? "10 ms of delay, reported to the track."
+        text: unit.face.now("timing").step === 1 ? "15 ms of delay, compensated by the session."
                                                  : "No delay: the sample starts just after the hit."
         color: "#aeb4b7"
         font { family: Theme.fontFamily; pixelSize: 9 }

@@ -36,20 +36,10 @@ void DrumKitPanel::show(uint64_t insert, const void* stamp) {
     publish();
 }
 
-void DrumKitPanel::replied() {
-    if (loading_ != 0 && files_ != nullptr && !files_->busy(loading_)) {
-        const uint64_t done = loading_;
-        loading_ = 0;
-        read_path_.clear();
-        if (files_->error(done).empty() && on_loaded_) on_loaded_(done);
-    }
-    publish();
-}
-
 void DrumKitPanel::choose(const QString& path) {
     if (files_ == nullptr || insert_ == 0) return;
     const QString local = path.startsWith(QStringLiteral("file:")) ? QUrl(path).toLocalFile() : path;
-    if (files_->choose(insert_, kSlot, local.toStdString())) loading_ = insert_;
+    files_->choose(insert_, kSlot, local.toStdString());
     publish();
 }
 

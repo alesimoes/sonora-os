@@ -5,9 +5,6 @@
 // takes, read from its header), the kits kept on this machine, and loading
 // one. As on the trim panel (TrimFiles) nothing is decided here: a kit is
 // loaded when the engine answers that it is.
-//
-// Loading a kit from the interface also asks for Aligned timing (ADR-0400
-// section 5); the insert model does that through `on_loaded`.
 #pragma once
 
 #include <QObject>
@@ -15,7 +12,6 @@
 #include <QVariantList>
 #include <QVariantMap>
 #include <cstdint>
-#include <functional>
 #include <string>
 
 #include "sonora/drumkit/kit_library.h"
@@ -37,15 +33,16 @@ public:
     // Not owned; null: no plugin files, nothing is offered.
     void setFiles(TrimFiles* files) { files_ = files; }
     void setFolders(drumkit::KitFolders folders) { folders_ = std::move(folders); }
-    // Runs with the insert whose kit the engine just loaded on our request.
-    void setOnLoaded(std::function<void(uint64_t)> fn) { on_loaded_ = std::move(fn); }
 
     // The panel turned to `insert` (0: none, or another plug-in). `stamp`
     // changes when the session's structure does (an undo may have put
     // another file in the slot): the engine is asked again.
     void show(uint64_t insert, const void* stamp);
     // A reply of the engine moved what is known.
-    void replied();
+    void replied() {
+        read_path_.clear();  // a set may have replaced the file under the same path
+        publish();
+    }
 
     QVariantMap view() const { return view_; }
     // [{path, name, problem}], by name; read from the disk on every call.
@@ -62,9 +59,7 @@ private:
 
     TrimFiles* files_ = nullptr;
     drumkit::KitFolders folders_;
-    std::function<void(uint64_t)> on_loaded_;
     uint64_t insert_ = 0;
-    uint64_t loading_ = 0;  // the insert a set of ours is waiting on
     const void* stamp_ = nullptr;
     // The last header read, so a redraw does not touch the disk.
     std::string read_path_;

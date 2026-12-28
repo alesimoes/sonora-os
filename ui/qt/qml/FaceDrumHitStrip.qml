@@ -61,7 +61,8 @@ Rectangle {
         seen = count
         // The first frame, or an engine that started counting again: nothing
         // to draw, the last hit happened at an unknown time.
-        if (before < 0 || count <= before) return
+        // The count wraps; zero is a reset, not a hit.
+        if (before < 0 || count === before || count === 0) return
         const kind = Math.round(meterNow("hit_kind") ?? 0)
         const level = meterNow("hit_level")
         if (kind < 1 || kind > 4 || level === undefined) return

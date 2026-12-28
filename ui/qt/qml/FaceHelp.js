@@ -103,10 +103,10 @@ const own = {
         mix: "Your track against the kit: 0 is only the track, 100 replaces it with the sample.",
         offset: "Moves the sample earlier or later against your hit, to line the two up.",
         polarity: "Flips the sample. Use it if the drum gets thinner when blended.",
-        tune: "Tunes the sample up or down in semitones.",
+        tune: "Tunes the sample up or down in semitones. Heard from the next time playback starts.",
         length: "Where the sample's tail is faded out. Short is tight.",
         level: "Level of the sample.",
-        timing: "Live adds no delay and the sample starts a little after the hit. Aligned looks 10 ms ahead so the sample lands on the hit, and the track reports that delay.",
+        timing: "Aligned looks 15 ms ahead so the sample lands on the hit; the session compensates the delay. Live adds none, for playing through, and the sample starts a little after the hit.",
         listen: "Hear only the sample, only the hits that were rejected, or the key bus. It is never saved with the session."
     },
     vocal_rider: {
