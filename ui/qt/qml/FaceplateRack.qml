@@ -213,7 +213,7 @@ FacePanel {
             y: rack.rowY(modelData.row)
             Loader {
                 sourceComponent: slot.modelData.kind === "T" ? toggle : slot.modelData.kind === "S" ? selector
-                                 : slot.modelData.kind === "D" ? dial : knob
+                                 : slot.modelData.kind === "D" ? (slot.modelData.key === "voice" ? voices : dial) : knob
             }
             Component {
                 id: knob
@@ -278,6 +278,25 @@ FacePanel {
                     }
                     Text {
                         x: -width / 2; y: rack.dialLabelY(slot.modelData.marks, 115)
+                        text: slot.modelData.label
+                        color: rack.ink
+                        font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2; weight: Font.Bold }
+                    }
+                }
+            }
+            // Fourteen names crowd a dial: AS Amp's VOICE is a list.
+            Component {
+                id: voices
+                Item {
+                    FaceHeadPartsVoiceList {
+                        face: rack.face; param: slot.modelData.key
+                        width: Math.min(132, rack.pitch(slot.modelData) - 8); height: 26
+                        x: -width / 2; y: -height / 2
+                        names: slot.modelData.marks
+                        popupParent: rack
+                    }
+                    Text {
+                        x: -width / 2; y: 20
                         text: slot.modelData.label
                         color: rack.ink
                         font { family: Theme.fontFamily; pixelSize: 10; letterSpacing: 1.2; weight: Font.Bold }
