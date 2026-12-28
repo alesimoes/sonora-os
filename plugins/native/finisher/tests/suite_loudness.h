@@ -78,8 +78,9 @@ inline Chans from(const Chans& x, std::size_t at) {
 //    gain is slewed at 1 dB/s on purpose (a faster one is heard as
 //    breathing), so the first seconds are the gain on its way; what is
 //    held to the bar is where it ends up.
-// The pink run with level match off is in the note, so the test shows it is
-// needed.
+// The first profile's note carries the runs with level match off, so the log
+// shows it is needed. Only a note (level_match() asserts it), so the other
+// profiles do not pay two more renders each for it.
 inline void loudness_in_out(Suite& s, const Config& base, const std::string& tag) {
     const double seconds = settle_seconds() + 4.0;
     const Chans pk = pink(seconds, -20.0, 41);
@@ -93,15 +94,19 @@ inline void loudness_in_out(Suite& s, const Config& base, const std::string& tag
         Config off = on;
         off.push_back({"level_match", 0.0f});
         const double d_pink = integrated_lufs(run(s, on, pk)) - pk_in;
-        const double d_pink_off = integrated_lufs(run(s, off, pk)) - pk_in;
         const std::size_t half = wh[0].size() / 2;
         const double d_white = integrated_lufs(from(run(s, on, wh), half)) - integrated_lufs(from(wh, half));
-        const double d_white_off = integrated_lufs(from(run(s, off, wh), half)) - integrated_lufs(from(wh, half));
+        std::string pink_note, white_note;
+        if (i == 0) {
+            pink_note = "level match off: " + std::to_string(integrated_lufs(run(s, off, pk)) - pk_in) + " LU";
+            white_note = "level match off: " +
+                         std::to_string(integrated_lufs(from(run(s, off, wh), half)) - integrated_lufs(from(wh, half))) + " LU";
+        }
         const std::string name = tag + profile.choices[i];
         s.check_le(name + ", pink noise: |LUFS out - LUFS in|", std::fabs(d_pink), s.bar("level_match_lu"), "LU",
-                   "level match off: " + std::to_string(d_pink_off) + " LU");
+                   pink_note);
         s.check_le(name + ", white noise, second half: |LUFS out - LUFS in|", std::fabs(d_white), s.bar("level_match_lu"),
-                   "LU", "level match off: " + std::to_string(d_white_off) + " LU");
+                   "LU", white_note);
     }
 }
 
