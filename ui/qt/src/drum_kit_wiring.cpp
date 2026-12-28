@@ -14,6 +14,7 @@
 #include "insert_model.h"
 #include "session_model.h"
 #include "shell_model.h"
+#include "sonora/drumkit/factory.h"
 #include "sonora/api/loop_preview.h"
 #include "sonora/api/plugin_files.h"
 #include "sonora/platform/file.h"
@@ -79,6 +80,9 @@ DrumKitController::Hooks hooks_for(ControlAdapter& engine, ShellModel& model, Se
         settings().setValue(QLatin1String(kFolderKey), QString::fromStdString(folder));
     };
     h.folders = drumkit::system_kit_folders();
+    // Before the first listing, so the factory kit is in it.
+    std::string factory_path, why;
+    if (!drumkit::ensure_factory_kit(h.folders, factory_path, why)) h.hold(why);
     h.work_dir = work_dir();
     h.start_folder = settings().value(QLatin1String(kFolderKey)).toString().toStdString();
     h.portuguese = QLocale::system().name().startsWith(QLatin1String("pt"));
