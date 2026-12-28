@@ -37,7 +37,7 @@ const ParamHint kHints[] = {
     {"treble", "Tone", Widget::Knob, nullptr},
     {"width", "Output", Widget::Knob, nullptr},
     {"mix", "Output", Widget::Knob, nullptr},
-    {"limiter", "Output", Widget::Toggle, nullptr},
+    {"limiter", "Output", Widget::Switch, nullptr},
 };
 
 const UiHints kUi = {kHints, sizeof kHints / sizeof kHints[0], kMeters, kMeterCount, nullptr, 0};
