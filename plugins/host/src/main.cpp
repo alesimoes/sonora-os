@@ -948,8 +948,9 @@ int process_blocks(Session& s) {
         // between the two has already moved tick, so the futex wait below
         // returns at once instead of sleeping through the block.
         const uint32_t seen = s.clock.tick.load(std::memory_order_acquire);
-        // Before submitted_block too: a block seen now is this callback's or
-        // an older one's, never a later one's (timer_pacer.h).
+        // Before submitted_block too: read after it, a callback that began in
+        // between would be credited with the block of the one before, and its
+        // own submit slept through (timer_pacer.h).
         const uint64_t cb = s.clock.callback_ns.load(std::memory_order_acquire);
         const uint64_t block = h.submitted_block.load(std::memory_order_acquire);
         if (block != last) {
