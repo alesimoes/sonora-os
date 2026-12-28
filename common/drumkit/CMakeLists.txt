@@ -23,3 +23,6 @@ endforeach()
 add_executable(test_dsp_drumkit_import tests/test_drumkit_import.cpp)
 target_link_libraries(test_dsp_drumkit_import PRIVATE sonora_drumkit_import sonora_audiofile sonora_dsp)
 add_test(NAME dsp_drumkit_import COMMAND test_dsp_drumkit_import)
+
+# The synthesised factory kit (factory.h).
+add_subdirectory(factory)

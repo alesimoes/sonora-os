@@ -95,6 +95,9 @@ Rectangle {
                   show: !!mix.inserts && slotMenu.track < mix.inserts.strips.length - 1 },
                 { label: "Guitar Layer...", act: "guitarlayer",
                   show: !!mix.inserts && slotMenu.track < mix.inserts.strips.length - 1 },
+                { label: "Drum Kit Maker...", act: "drumkits",
+                  show: slotMenu.info.present && !!mix.drumKits
+                        && mix.drumKits.isTrigger(slotMenu.track, slotMenu.slot) },
                 { label: "Note Map...", act: "rootmap",
                   show: slotMenu.info.present && !!mix.rootMap
                         && mix.rootMap.panelState(slotMenu.track, slotMenu.slot).shown === true },
@@ -124,6 +127,7 @@ Rectangle {
                     case "guitarrebuild": mix.guitarRebuildRequested(t); break
                     case "guitarlayer": mix.guitarLayerRequested(t); break
                     case "rootmap": mix.rootMapRequested(t, s); break
+                    case "drumkits": mix.drumKits.openMaker(t, s); break
                     case "remove": mix.inserts.remove(t, s); break
                     }
                 }

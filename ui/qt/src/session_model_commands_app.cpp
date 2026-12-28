@@ -75,6 +75,14 @@ void SessionModel::installWindowCommands(CommandRegistry& local, const InstallSi
         emit syncTracksRequested();
         return true;
     }));
+    local.install("window.drum_kits", ExplainingHandler([this](const CommandContext&, Why& why) {
+        if (!drum_kits_available_) {
+            why = "The Drum Kit Maker is not in this build.";
+            return false;
+        }
+        emit drumKitsRequested();
+        return true;
+    }));
     local.install("window.step_sequencer", [this](const CommandContext&) {
         setStepSequencerOpen(!step_sequencer_open_);
         return true;

@@ -18,7 +18,7 @@ int run(int w, int h) {
     CHECK(menu != nullptr && !menu->isVisible());
     CHECK(show_menu(menu));
     if (int rc = check_layout(win, QStringLiteral("fileMenu"), QStringLiteral("fileMenuPanel"),
-                              {QStringLiteral("fileNewSession"), QStringLiteral("fileOpen"), QStringLiteral("fileNewFromTemplate"), QStringLiteral("fileSave"), QStringLiteral("fileSaveAs"), QStringLiteral("fileSaveCopyIn"), QStringLiteral("fileSaveAsTemplate"), QStringLiteral("fileImportAudio"), QStringLiteral("fileImportSession"), QStringLiteral("fileBounceMix")},
+                              {QStringLiteral("fileNewSession"), QStringLiteral("fileOpen"), QStringLiteral("fileNewFromTemplate"), QStringLiteral("fileSave"), QStringLiteral("fileSaveAs"), QStringLiteral("fileSaveCopyIn"), QStringLiteral("fileSaveAsTemplate"), QStringLiteral("fileImportAudio"), QStringLiteral("fileImportSession"), QStringLiteral("fileBounceMix"), QStringLiteral("fileDrumKits")},
                               QStringList{})) return rc;
     return close_with_escape(win, QStringLiteral("fileMenu"));
 }

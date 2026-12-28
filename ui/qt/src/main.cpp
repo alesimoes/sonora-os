@@ -78,6 +78,9 @@
 #endif
 #ifdef SONORA_UI_GUITAR_LAYER
 #include "guitar_layer_wiring.h"
+#ifdef SONORA_UI_DRUM_KIT
+#include "drum_kit_wiring.h"
+#endif
 #endif
 #ifdef SONORA_UI_ROOT_MAP
 #include "root_map_controller.h"
@@ -998,6 +1001,13 @@ int main(int argc, char** argv) {
     const auto pitch_panel = sonora::ui::attach_pitch_panel(view.rootObject(), session, model, router.local());
 #endif
     const auto loop_browser = sonora::ui::attach_loop_browser(view.rootObject(), session, model);
+#ifdef SONORA_UI_DRUM_KIT
+    // The Drum Kit Maker (ADR-0400): File > Drum Kits, AS Drum Trigger's menu
+    // and panel. After the loop browser: it chains the preview's reply hook.
+    const auto drum_kit = sonora::ui::wire_drum_kit(view.rootObject(), view.rootContext(), engine, model, session,
+                                                    inserts);
+    session.setDrumKitsAvailable(true);
+#endif
     sonora::ui::AboutHost about_host(view.rootObject(), model);
     sonora::ui::PhoneShareHost phone_share_host(view.rootObject(), a.opt.engine_socket);
     sonora::ui::UnusedMediaHost unused_media_host(view.rootObject(), model, session, router.local());

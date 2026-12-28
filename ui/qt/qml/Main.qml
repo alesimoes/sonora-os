@@ -38,6 +38,7 @@ Rectangle {
     property var syncTracks: null  // Sync Tracks controller (ADR-0353), null where not wired
     property var guitarRebuild: null  // Guitar Rebuild controller (ADR-0379), null where not wired
     property var guitarLayer: null    // AS Guitar Layer controller (ADR-0381), null where not wired
+    property var drumKits: null   // Drum Kit Maker controller (ADR-0400), null where not wired
     property var rootMap: null    // AS Root's note map controller (ADR-0413), null where not wired
     property var vocalGlue: null  // Vocal Glue controller (ADR-0312/0313), null where not wired
     property var finisherTips: null  // FinisherTipsController, null where not wired
@@ -172,6 +173,7 @@ Rectangle {
             onGuitarRebuildRequested: (strip) => aiWindows.showGuitarRebuild(strip)
             onGuitarLayerRequested: (strip) => aiWindows.showGuitarLayer(strip)
             rootMap: root.rootMap
+            drumKits: root.drumKits
             onRootMapRequested: (track, slot) => aiWindows.showRootMap(track, slot)
             drumKitAvailable: typeof aiWindows.showDrumKit === "function"
             onDrumKitRequested: (track) => aiWindows.showDrumKit(track)
@@ -1484,6 +1486,7 @@ Rectangle {
     Connections {
         target: root.session
         function onSyncTracksRequested() { aiWindows.showSyncTracks() }
+        function onDrumKitsRequested() { aiWindows.showDrumKits(-1, -1) }
     }
     // --- Tone Match (ADR-0309) and Mix Balance (ADR-0315) ---------------------------
     AiWindows {
@@ -1496,6 +1499,7 @@ Rectangle {
         guitarLayer: root.guitarLayer
         rootMap: root.rootMap
         syncTracks: root.syncTracks
+        drumKits: root.drumKits
         onInsertPanelRequested: (track, slot) => { if (root.inserts) root.inserts.openPanel(track, slot) }
     }
     // The Finisher's tips: a pill above the footer, a list when open (FinisherTipsPanel.qml).

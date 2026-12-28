@@ -369,6 +369,8 @@ set(SONORA_UI_QML_FILES
   qml/GuitarRebuildWindow.qml qml/GuitarRebuildReference.qml qml/GuitarRebuildResults.qml
   qml/GuitarLayerWindow.qml qml/GuitarLayerLane.qml qml/GuitarLayerShape.qml
   qml/RootMapWindow.qml qml/RootMapStrip.qml
+  qml/DrumKitWindow.qml qml/DrumKitBrowser.qml qml/DrumKitHitList.qml qml/DrumKitList.qml
+  qml/DrumKitSongPane.qml qml/DrumKitSaveBar.qml
   qml/MixBalanceLevels.qml qml/MixBalanceChip.qml qml/MixBalanceBandRow.qml qml/MixBalanceMetricRow.qml
   qml/MasterAssistantWindow.qml qml/MasterTargetBlock.qml qml/MasterDiagnosis.qml qml/MasterCostPanel.qml
   qml/MasterChainCard.qml qml/MasterChip.qml
@@ -1899,6 +1901,7 @@ include(master_console.cmake)
 include(vocal_glue.cmake)
 include(guitar_rebuild.cmake)
 include(guitar_layer.cmake)
+include(drum_kit.cmake)
 include(root_map.cmake)
 include(sync_tracks.cmake)
 include(agent.cmake)

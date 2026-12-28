@@ -17,6 +17,7 @@ Item {
     property var guitarLayer: null
     property var rootMap: null
     property var syncTracks: null
+    property var drumKits: null
     signal insertPanelRequested(int track, int slot)
 
     function showToneMatch(track) { if (toneMatchLoader.item) toneMatchLoader.item.show(track) }
@@ -27,6 +28,8 @@ Item {
     function showGuitarLayer(strip) { if (guitarLayerLoader.item) guitarLayerLoader.item.show(strip) }
     function showRootMap(track, slot) { if (rootMapLoader.item) rootMapLoader.item.show(track, slot) }
     function showSyncTracks() { if (syncTracksLoader.item) syncTracksLoader.item.show() }
+    // (-1, -1): not opened from a plug-in.
+    function showDrumKits(track, slot) { if (drumKitLoader.item) drumKitLoader.item.show(track, slot) }
 
     Loader {
         id: toneMatchLoader
@@ -105,6 +108,19 @@ Item {
         z: 12
         active: ai.syncTracks !== null
         sourceComponent: SyncTracksWindow { controller: ai.syncTracks }
+    }
+    Loader {
+        id: drumKitLoader
+        objectName: "drumKitLoader"
+        anchors.fill: parent
+        z: 12
+        active: ai.drumKits !== null
+        sourceComponent: DrumKitWindow { controller: ai.drumKits }
+    }
+    // The plug-in's "Make a kit..." button asks through the controller.
+    Connections {
+        target: ai.drumKits
+        function onOpenRequested(track, slot) { ai.showDrumKits(track, slot) }
     }
     // The Mix Agent panel (ADR-0337) reads the `mixAgent` context property,
     // which exists only on an engine that announces agent.control; the Setup

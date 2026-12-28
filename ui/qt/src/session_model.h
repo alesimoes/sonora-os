@@ -563,6 +563,8 @@ public:
     // Edit > Sync Tracks (edit.sync_tracks, ADR-0353): main wires the window and says so, so
     // the command refuses by name where there is none instead of doing nothing.
     void setSyncTracksAvailable(bool on) { sync_tracks_available_ = on; }
+    // File > Drum Kits (window.drum_kits, ADR-0400).
+    void setDrumKitsAvailable(bool on) { drum_kits_available_ = on; }
     void setLoopsOpen(bool on);
     bool preferencesOpen() const { return prefs_open_; }
     QString prefCounter() const { return QString::fromLatin1(time_format_name(prefs_.counter)); }
@@ -1087,6 +1089,7 @@ signals:
     void stepSequencerOpenChanged();
     void loopsOpenChanged();
     void syncTracksRequested();
+    void drumKitsRequested();
     void preferencesChanged();
     void windowConfigsChanged();
     void windowConfigsOpenChanged();
@@ -1351,6 +1354,7 @@ private:
     bool step_sequencer_open_ = false;
     bool loops_open_ = false;
     bool sync_tracks_available_ = false;
+    bool drum_kits_available_ = false;
     bool prefs_open_ = false;
     Preferences prefs_;
     uint64_t restored_at_ = 0;   // unix ms of the autosave shown, 0 = the saved file

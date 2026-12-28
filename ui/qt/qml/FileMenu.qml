@@ -33,7 +33,8 @@ MenuPopup {
         { header: "Import and export" },
         { name: "fileImportAudio", label: "Import Audio…", command: "session.import_audio", on: true },
         { name: "fileImportSession", label: "Import Session…", command: "import_session", on: true },
-        { name: "fileBounceMix", label: "Bounce Mix…", command: "window.bounce", on: true }
+        { name: "fileBounceMix", label: "Bounce Mix…", command: "window.bounce", on: true },
+        { name: "fileDrumKits", label: "Drum Kits…", command: "window.drum_kits", on: true }
     ].concat(diskEntries)
     onChosen: (entry) => {
         close()

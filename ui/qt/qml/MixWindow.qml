@@ -67,6 +67,7 @@ Rectangle {
     signal guitarLayerRequested(int strip)
     // "Note Map..." of AS Root (ADR-0413): its panel and its slot's menu.
     property var rootMap: null
+    property var drumKits: null
     signal rootMapRequested(int track, int slot)
     property bool drumKitAvailable: false
     signal drumKitRequested(int track)
