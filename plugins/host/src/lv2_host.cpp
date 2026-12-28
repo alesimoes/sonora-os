@@ -2,6 +2,7 @@
 #include "lv2_host.h"
 
 #include "loader.h"
+#include "lv2_state_text.h"
 #include "lv2_worker.h"
 #include "state_paths.h"
 
@@ -305,22 +306,16 @@ public:
     SaveResult save_state(std::vector<std::string>& sections, std::string& error) override {
         if (!has_state_interface()) return SaveResult::Empty;
         UridMap& u = world_->urids();
-        LilvState* state = lilv_state_new_from_instance(plugin_, instances_[0], u.map_feature(), nullptr,
-                                                         nullptr, nullptr, nullptr, nullptr, nullptr,
-                                                         LV2_STATE_IS_POD | LV2_STATE_IS_PORTABLE, save_features_);
-        if (!state) {
-            error = info_.name + " <" + info_.uri + ">: its state could not be saved";
+        const auto* iface = static_cast<const LV2_State_Interface*>(
+            lilv_instance_get_extension_data(instances_[0], LV2_STATE__interface));
+        std::string why;
+        std::string text = lv2_state_text(*iface, lilv_instance_get_handle(instances_[0]), info_.uri.c_str(),
+                                          kStateUri, save_features_, u.map_feature(), u.unmap_feature(), why);
+        if (text.empty()) {
+            error = info_.name + " <" + info_.uri + ">: its state could not be saved: " + why;
             return SaveResult::Failed;
         }
-        char* text = lilv_state_to_string(world_->world(), u.map_feature(), u.unmap_feature(), state,
-                                          kStateUri, nullptr);
-        lilv_state_free(state);
-        if (!text) {
-            error = info_.name + " <" + info_.uri + ">: its state could not be written as Turtle";
-            return SaveResult::Failed;
-        }
-        sections = {std::string(text)};
-        lilv_free(text);
+        sections = {std::move(text)};
         return SaveResult::Saved;
     }
 

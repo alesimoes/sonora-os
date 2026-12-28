@@ -16,6 +16,8 @@ endif()
 find_package(PkgConfig QUIET)
 if(PkgConfig_FOUND)
   pkg_check_modules(LILV QUIET IMPORTED_TARGET lilv-0)
+  # lv2_state_text.cpp writes states itself; both come with liblilv-dev.
+  pkg_check_modules(SRATOM QUIET IMPORTED_TARGET sratom-0 serd-0)
 endif()
 if(NOT LILV_FOUND)
   message(STATUS "plugins/host: lilv-0 not found; sonora-plugin-host and its tests are skipped (tools/build-plugins.sh builds them)")
@@ -75,10 +77,12 @@ target_include_directories(sonora_plugin_sandbox PUBLIC src)
 
 add_executable(sonora-plugin-host src/main.cpp src/processor.h src/chain.cpp src/chain.h
                src/lv2_host.cpp src/lv2_host.h src/lv2_world.cpp src/lv2_worker.cpp src/lv2_worker.h
+               src/lv2_state_text.cpp src/lv2_state_text.h
                src/state_paths.cpp src/state_paths.h src/control.cpp src/control.h
                src/lv2_presets.cpp src/lv2_presets.h src/render_setup.cpp src/render_setup.h)
 target_link_libraries(sonora-plugin-host PRIVATE sonora_plugin_sandbox sonora_vstpreset sonora_plugin_ipc sonora_plugin_loader
-                      sonora_urid_map sonora_plugin_host_control sonora_plugin_probe_record PkgConfig::LILV)
+                      sonora_urid_map sonora_plugin_host_control sonora_plugin_probe_record PkgConfig::LILV
+                      PkgConfig::SRATOM)
 # sonora_host_telemetry_take (loader.h) must be visible to the plugin libraries.
 set_target_properties(sonora-plugin-host PROPERTIES ENABLE_EXPORTS ON)
 # A helper the engine starts, not a command: the desktop package keeps it
@@ -131,6 +135,14 @@ target_include_directories(test_state_paths PRIVATE src)
 target_link_libraries(test_state_paths PRIVATE sonora_plugin_host_control PkgConfig::LILV)
 add_test(NAME plugins_host_state_copy_caps COMMAND test_state_paths)
 set_tests_properties(plugins_host_state_copy_caps PROPERTIES LABELS plugins)
+
+# Saved states: the text lilv reads back, without its warnings; sessions'
+# older states still restore.
+add_executable(test_state_text tests/test_state_text.cpp src/lv2_state_text.cpp)
+target_include_directories(test_state_text PRIVATE src)
+target_link_libraries(test_state_text PRIVATE sonora_urid_map PkgConfig::LILV PkgConfig::SRATOM)
+add_test(NAME plugin_host_state_text COMMAND test_state_text)
+set_tests_properties(plugin_host_state_text PROPERTIES LABELS plugins)
 
 add_executable(test_sandbox tests/test_sandbox.cpp)
 target_link_libraries(test_sandbox PRIVATE sonora_plugin_sandbox)
