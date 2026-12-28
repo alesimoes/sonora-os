@@ -49,7 +49,7 @@ struct CpuClassOf {
 constexpr CpuClassOf kNativeCpuClasses[] = {
     {"amp", 'E'},       {"bass_mono", 'A'}, {"cab", 'E'},        {"chorus", 'A'},    {"clip", 'B'},  {"compressor", 'A'},    {"deesser", 'A'}, {"dehum", 'B'},
     {"delay", 'A'},     {"eq", 'A'},         {"fet", 'A'},       {"finisher", 'D'},  {"finisher_track", 'C'},       {"gate", 'A'},          {"imager", 'A'},
-    {"limiter", 'C'},   {"mastering", 'D'},  {"mastering2", 'D'},  {"mixbus", 'B'},    {"multiband", 'B'},     {"opto", 'A'},
+    {"limiter", 'C'},   {"mastering", 'D'},  {"mastering2", 'D'},  {"micro_pitch", 'B'}, {"mixbus", 'B'},    {"multiband", 'B'},     {"opto", 'A'},
     {"passiveeq", 'A'}, {"phaser", 'A'},     {"resonance", 'C'}, {"reverb", 'C'},    {"root", 'A'}, {"saturator", 'B'},  {"stereo_lock", 'B'}, {"sub", 'A'},   {"tape", 'B'},
     {"tonaltrim", 'C'}, {"tonematch", 'E'}, {"tonematch_drum", 'E'}, {"transformer", 'B'}, {"transient", 'A'}, {"tremolo", 'A'},      {"tube", 'B'},
     {"tubeneural", 'E'}, {"tuner", 'C'},     {"utility", 'A'},    {"varimu", 'A'},    {"vocal_balance", 'B'}};

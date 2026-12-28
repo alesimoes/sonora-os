@@ -1,0 +1,13 @@
+{
+  "processor": "org.sonora.micro_pitch",
+  "class": "B",
+  "note": "ADR-0407, ADR-0011 §3.2 first bars. A linear, time-varying processor: no THD or aliasing bar applies. The shifts, delays, mono sum, low cut and splice level are held by the dsp_micro_pitch test. Latency is 0: the dry path is direct. No build had been measured when the bars were set: CPU class, zipper and the golden files are unverified.",
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["detune_a", "detune_b", "delay_a", "delay_b", "width", "mono_safety", "low_cut", "mix"],
+  "golden_abs": 1e-6,
+  "cpu": {
+    "p999_us": 60.0,
+    "max_us": 150.0
+  }
+}

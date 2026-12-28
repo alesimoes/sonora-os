@@ -53,6 +53,7 @@ inline constexpr PluginText kPluginTexts[] = {
     {"org.sonora.tonematch_drum", "Kick and snare tone match: shapes the transient and tone of a drum to a reference with a fitted neural timbre model."},
     {"org.sonora.transformer", "Audio transformer colour: low-end thickening and soft saturation from an iron-core stage."},
     {"org.sonora.transient", "Transient shaper: raises or lowers the attack and the sustain independently of the signal level."},
+    {"org.sonora.micro_pitch", "Micro pitch: two copies a few cents up and down with short delays, left and right, or a doubler with drifting time; mono safe."},
     {"org.sonora.tremolo", "Tremolo: periodic level modulation with rate, depth, shape and optional stereo auto-pan."},
     {"org.sonora.tube", "Triode tube stage: warm even-order harmonics and soft clipping as the drive rises."},
     {"org.sonora.tubeneural", "Tube drive captured by a neural network trained on our own triode stage. Needs no files or model folder."},

@@ -117,6 +117,17 @@ const own = {
         comp_rel: "How fast the compressor lets go.",
         comp_gain: "Level added back after the compressor. On SIDE it makes the band wider."
     },
+    micro_pitch: {
+        mode: "Detune shifts each copy by a fixed amount. Doubler lets each copy's time and pitch drift, like a second take.",
+        detune_a: "How far the first copy is tuned up, in cents (100 cents is a semitone). In Doubler, the most it drifts.",
+        detune_b: "How far the second copy is tuned down, in cents. In Doubler, the most it drifts.",
+        delay_a: "How far behind the source the first copy plays.",
+        delay_b: "How far behind the source the second copy plays.",
+        width: "How far apart the two copies sit: 0 both in the middle, 100 one on each side.",
+        mono_safety: "At 100 the copies cancel out of the mono sum, so mono is the dry sound alone. At 0 they stay in mono and can comb.",
+        low_cut_on: "Takes the lows out of the copies only.",
+        low_cut: "The copies' lows are removed below this point. The dry sound is not touched."
+    },
     bass_mono: {
         freq: "Below this the low end is folded to the centre.",
         slope: "How steeply the sides fall below MONO BELOW. Clean is gentle and never swaps left and right; 12, 18 and 24 go deeper but turn the sides over around the dial.",
@@ -150,7 +161,7 @@ const own = {
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
     return has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
-         : has("duck_threshold") ? "root" : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
+         : has("duck_threshold") ? "root"has("mono_safety") ? "micro_pitch" : has("max_cut") ? "resonance" : has("voices") ? "chorus" : has("predelay") ? "reverb" : "";
 }
 
 // A band's own controls, by what follows the band in the key ("bell1_range").

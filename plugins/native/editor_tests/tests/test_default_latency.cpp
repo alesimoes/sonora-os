@@ -45,6 +45,7 @@
 #include "sonora/native/imager.h"
 #include "sonora/native/limiter.h"
 #include "sonora/native/mastering.h"
+#include "sonora/native/micro_pitch.h"
 #include "sonora/native/mixbus.h"
 #include "sonora/native/multiband.h"
 #include "sonora/native/opto.h"
@@ -104,6 +105,7 @@ std::vector<Entry> zero_latency_processors() {
         {"imager", [] { return make_imager(); }},
         {"limiter", [] { return make_limiter(); }},
         {"mastering", [] { return make_mastering(); }},
+        {"micro_pitch", [] { return make_micro_pitch(); }},
         {"mixbus", [] { return make_mixbus(); }},
         {"multiband", [] { return make_multiband(); }},
         {"opto", [] { return make_opto(); }},

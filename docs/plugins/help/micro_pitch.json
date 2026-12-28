@@ -1,0 +1,127 @@
+{
+  "schema": 1,
+  "native": "micro_pitch",
+  "name": "AS Micro Pitch",
+  "product": "AS Micro Pitch",
+  "family": "Modulation",
+  "title": "AS Micro Pitch dual detune and doubler",
+  "tagline": "Width from two slightly detuned, slightly late copies, safe in mono.",
+  "what": "Two copies of the sound, one tuned a few cents up and one a few cents down, each a few milliseconds late, placed left and right of the untouched sound. It widens a voice or a guitar without the hollow sound of a single short delay. Meant for a send, or as an insert at a low Mix. Always check the result in mono.",
+  "when": [
+    "Widening a lead or backing vocal.",
+    "Width for a distorted guitar solo, at a low Mix.",
+    "A second take that was never recorded (Doubler)."
+  ],
+  "how_to": [
+    "Put it on a send with Mix at 100, or insert it with Mix between 15 and 35.",
+    "Start at 5 to 10 cents and delays of 15 to 25 ms.",
+    "Keep the voice low cut in, so the low end stays in the middle.",
+    "Listen in mono before you keep it; raise Mono safety if the sound turns hollow."
+  ],
+  "controls": [
+    {
+      "key": "mode",
+      "label": "Mode",
+      "range": "detune, doubler",
+      "default": "detune",
+      "what": "Detune shifts each copy by a fixed amount. Doubler lets each copy's delay wander, so time and pitch drift like a second take.",
+      "tips": ""
+    },
+    {
+      "key": "detune_a",
+      "label": "Detune up",
+      "range": "0 to 50 cents",
+      "default": "9 cents",
+      "what": "The first copy's shift up. In Doubler, its largest drift.",
+      "tips": "5 to 9 cents on a distorted solo; more sounds out of tune."
+    },
+    {
+      "key": "detune_b",
+      "label": "Detune down",
+      "range": "0 to 50 cents",
+      "default": "9 cents",
+      "what": "The second copy's shift down. In Doubler, its largest drift.",
+      "tips": ""
+    },
+    {
+      "key": "delay_a",
+      "label": "Delay up",
+      "range": "10 to 60 ms",
+      "default": "15 ms",
+      "what": "Average delay of the first copy.",
+      "tips": ""
+    },
+    {
+      "key": "delay_b",
+      "label": "Delay down",
+      "range": "10 to 60 ms",
+      "default": "22 ms",
+      "what": "Average delay of the second copy.",
+      "tips": "Keep it different from the first."
+    },
+    {
+      "key": "width",
+      "label": "Width",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "0 puts both copies in the middle, 100 one on each side.",
+      "tips": ""
+    },
+    {
+      "key": "mono_safety",
+      "label": "Mono safety",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "How much of the copies is removed from the mono sum. At 100 the mono sum is the dry sound alone.",
+      "tips": "At 100 the width is all in the difference between left and right; at Width 0 nothing of the copies is left."
+    },
+    {
+      "key": "low_cut_on",
+      "label": "Voice low cut in",
+      "range": "off, on",
+      "default": "on",
+      "what": "Switches the low cut on the copies.",
+      "tips": ""
+    },
+    {
+      "key": "low_cut",
+      "label": "Voice low cut",
+      "range": "40 to 1000 Hz",
+      "default": "300 Hz",
+      "what": "The copies' lows are removed below this point (12 dB per octave). The dry sound is not touched.",
+      "tips": ""
+    },
+    {
+      "key": "mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "35 %",
+      "what": "Up to 50 the dry sound stays at full level and the copies are added; above 50 the dry falls, and 100 is the copies alone, for a send.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Detune",
+      "text": "A delay line read faster or slower than it is written. At the end of its 20 ms window the read jumps back by the lag that best matches the waveform and crossfades over 8 ms."
+    },
+    {
+      "topic": "Doubler",
+      "text": "Each copy's delay moves on two slow sines; the set cents are the steepest slope of that movement."
+    },
+    {
+      "topic": "Mono",
+      "text": "The copies are split into middle and difference. Mono safety removes the middle; the difference cancels when left and right are added."
+    },
+    {
+      "topic": "Latency",
+      "text": "None: the dry path is direct."
+    },
+    {
+      "topic": "Channels",
+      "text": "Stereo. The copies are made from the sum of left and right. A mono build sums the two copies, and Width and Mono safety then do nothing."
+    }
+  ],
+  "circuit": "circuits/micro_pitch.svg",
+  "circuit_caption": "The source feeds a low cut and a delay line; two shifted reads are panned and added to the dry sound."
+}
