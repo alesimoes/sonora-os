@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The shelf under every head: what no real one has. The voice list, INPUT,
-// GATE, TIGHT, SAG, MIX, OUTPUT, and the cabinet the head is usually heard
-// through (spec.cabinets.partners), as words: it changes no other insert.
+// GATE, TIGHT, SAG, MIX, OUTPUT, and the cabinet that plays, as words
+// (FaceCabRig.plays).
 import QtQuick
 import Sonora
 
@@ -19,19 +19,8 @@ Item {
         const found = spec.controls !== undefined ? spec.controls.find(c => c.key === "voice") : undefined
         return found !== undefined ? found.marks : []
     }
-    // The head's usual cabinet, from the catalogue; null: none named.
-    readonly property var partner: {
-        const cabs = spec.cabinets
-        if (cabs === undefined) return null
-        const p = cabs.partners.find(q => q.voice === face.now("voice").step)
-        if (p === undefined) return null
-        const box = cabs.list.find(c => c.choice === p.cabinet)
-        if (box === undefined) return null
-        const speaker = cabs.speakers[(p.speaker > 0 ? p.speaker : box.matched) - 1]
-        const mic = cabs.mics[p.mic]
-        const parts = [speaker !== undefined ? speaker.name : "", mic !== undefined ? mic.name : ""]
-        return { sourced: p.sourced, cabinet: box.name, parts: parts.filter(t => t !== "").join(", ") }
-    }
+    // FaceCabRig.plays: what is heard; null: nothing to name.
+    property var plays: null
 
     objectName: "faceHeadShelf"
     width: 900
@@ -74,13 +63,15 @@ Item {
     }
     Column {
         objectName: "faceHeadCabinet"
-        visible: shelf.partner !== null
+        visible: shelf.plays !== null
         x: 702; y: 10; width: 170
         spacing: 4
         Text {
+            objectName: "faceHeadCabinetState"
             width: parent.width
             elide: Text.ElideRight
-            text: shelf.partner !== null && shelf.partner.sourced ? "USUAL CABINET" : "SUGGESTED CABINET"
+            text: shelf.plays === null ? "" : !shelf.plays.on ? "CABINET OFF"
+                  : shelf.plays.chosen ? "CHOSEN CABINET" : shelf.plays.sourced ? "USUAL CABINET" : "SUGGESTED CABINET"
             color: shelf.dim
             font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold }
         }
@@ -88,15 +79,18 @@ Item {
             objectName: "faceHeadCabinetName"
             width: parent.width
             elide: Text.ElideRight
-            text: shelf.partner !== null ? shelf.partner.cabinet : ""
+            text: shelf.plays === null ? "" : shelf.plays.cabinet.name
             color: shelf.ink
             font { family: Theme.fontFamily; pixelSize: 11; weight: Font.DemiBold }
         }
         Text {
+            objectName: "faceHeadCabinetParts"
             width: parent.width
             fontSizeMode: Text.HorizontalFit; minimumPixelSize: 8
             elide: Text.ElideRight
-            text: shelf.partner !== null ? shelf.partner.parts : ""
+            text: shelf.plays === null ? ""
+                  : shelf.plays.on ? shelf.plays.speaker.name + ", " + shelf.plays.micName
+                  : "load only: " + shelf.plays.speaker.name
             color: shelf.ink
             font { family: Theme.fontFamily; pixelSize: 10 }
         }

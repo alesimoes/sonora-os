@@ -17,6 +17,15 @@ Item {
     // "position" choices offered, centre outwards.
     property var spotOrder: []
     property bool grille: false
+    // Which parameters the microphone's place and distance are: AS Cab's own
+    // unless the owner says (AS Amp's are cab_*).
+    property var ids: ({ position: "position", distance: "distance" })
+    // The microphone, as a number of the catalogue: resolved by the owner.
+    property int mic: Math.max(0, face.now("mic").step)
+    // false: no microphone, no places and no side view.
+    property bool miked: true
+    // For an owner that draws the front smaller than its design size.
+    property real wordScale: 1
 
     readonly property bool shaped: cabinet !== null && cabinet.shape === true
     // The catalogue's sizes are proportions: as large as the room allows.
@@ -32,9 +41,8 @@ Item {
     // The places lie along one radius, down and to the right.
     function spotX(radius) { return speakerX + radius * speakerRadius * Math.SQRT1_2 }
     function spotY(radius) { return speakerY + radius * speakerRadius * Math.SQRT1_2 }
-    readonly property int position: Math.max(0, face.now("position").step)
+    readonly property int position: Math.max(0, face.now(ids.position).step)
     readonly property real spotRadius: position < spec.cabinets.spots.length ? spec.cabinets.spots[position].radius : 0
-    readonly property int mic: Math.max(0, face.now("mic").step)
     // Side view: the cloth's x, and design pixels a centimetre.
     readonly property real clothX: 66
     readonly property real perCm: 2.6
@@ -48,13 +56,13 @@ Item {
     function stepSpot(by) {
         const at = spotOrder.indexOf(position)
         const next = Math.max(0, Math.min(spotOrder.length - 1, at + by))
-        if (next !== at) face.pick("position", spotOrder[next])
+        if (next !== at) face.pick(ids.position, spotOrder[next])
     }
     function setDistance(cm) {
         const to = Math.max(0, Math.min(1, cm / spec.cabinets.maxDistance))
-        if (to === face.now("distance").position) return
+        if (to === face.now(ids.distance).position) return
         face.begin()
-        face.move("distance", to)
+        face.move(ids.distance, to)
         face.end()
     }
 
@@ -138,7 +146,7 @@ Item {
 
     // The places the microphone settles on.
     Repeater {
-        model: front.cabinet === null ? [] : front.spotOrder
+        model: front.cabinet === null || !front.miked ? [] : front.spotOrder
         Rectangle {
             required property var modelData
             readonly property real q: front.spec.cabinets.spots[modelData].radius
@@ -157,14 +165,14 @@ Item {
         property real dragY: NaN
         readonly property real atX: isNaN(dragX) ? front.spotX(front.spotRadius) : dragX
         readonly property real atY: isNaN(dragY) ? front.spotY(front.spotRadius) : dragY
-        visible: front.cabinet !== null
+        visible: front.cabinet !== null && front.miked
         x: atX - width / 2
         y: atY - height / 2
         width: 40; height: 40
         activeFocusOnTab: true
         Accessible.role: Accessible.Slider
         Accessible.name: "Microphone position"
-        Accessible.description: front.face.now("position").text
+        Accessible.description: front.face.now(front.ids.position).text
         Keys.onLeftPressed: front.stepSpot(-1)
         Keys.onUpPressed: front.stepSpot(-1)
         Keys.onRightPressed: front.stepSpot(1)
@@ -204,7 +212,7 @@ Item {
             property point grab
             onPressed: (m) => {
                 hand.forceActiveFocus()
-                if (m.modifiers & Qt.AltModifier) { front.face.reset("position"); return }
+                if (m.modifiers & Qt.AltModifier) { front.face.reset(front.ids.position); return }
                 from = mapToItem(front, m.x, m.y)
                 grab = Qt.point(hand.atX - from.x, hand.atY - from.y)
             }
@@ -219,7 +227,7 @@ Item {
                 const to = front.nearest(hand.dragX, hand.dragY)
                 hand.dragX = NaN
                 hand.dragY = NaN
-                if (to !== front.position) front.face.pick("position", to)
+                if (to !== front.position) front.face.pick(front.ids.position, to)
             }
             onCanceled: { hand.dragX = NaN; hand.dragY = NaN }
         }
@@ -227,12 +235,12 @@ Item {
 
     // Side view: the speaker, the cloth, and the microphone at its distance.
     Item {
-        visible: front.shaped
+        visible: front.shaped && front.miked
         Text {
             x: 24; y: 452
             text: "SIDE VIEW"
             color: "#a9a69e"
-            font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold }
+            font { family: Theme.fontFamily; pixelSize: 10 * front.wordScale; weight: Font.Bold }
         }
         Rectangle { x: 24; y: 478; width: 16; height: 60; color: "#2b2a28"; border.color: "#6d7075" }
         Rectangle { x: 40; y: 484; width: 16; height: 48; radius: 3; color: "#55585e" }
@@ -242,7 +250,7 @@ Item {
             objectName: "faceCabSideMic"
             // Centimetres while dragged; NaN: at the parameter.
             property real drag: NaN
-            readonly property real cm: isNaN(drag) ? front.face.now("distance").position * front.spec.cabinets.maxDistance
+            readonly property real cm: isNaN(drag) ? front.face.now(front.ids.distance).position * front.spec.cabinets.maxDistance
                                                    : drag
             x: front.clothX + cm * front.perCm
             y: 500
@@ -252,7 +260,7 @@ Item {
             activeFocusOnTab: true
             Accessible.role: Accessible.Slider
             Accessible.name: "Microphone distance"
-            Accessible.description: front.face.now("distance").text
+            Accessible.description: front.face.now(front.ids.distance).text
             Keys.onLeftPressed: front.setDistance(cm - 1)
             Keys.onRightPressed: front.setDistance(cm + 1)
             MouseArea {
@@ -262,7 +270,7 @@ Item {
                 property real grab
                 onPressed: (m) => {
                     side.forceActiveFocus()
-                    if (m.modifiers & Qt.AltModifier) { front.face.reset("distance"); return }
+                    if (m.modifiers & Qt.AltModifier) { front.face.reset(front.ids.distance); return }
                     grab = side.x - mapToItem(front, m.x, m.y).x
                 }
                 onPositionChanged: (m) => {
