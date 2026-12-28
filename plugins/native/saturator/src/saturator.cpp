@@ -151,10 +151,8 @@ protected:
         const std::uint32_t chs = channels();
         const std::uint32_t n = frames * factor_;
         const bool match = value(kLevelMatch) >= 0.5f;
-        // What was measured in another mode, or before the switch, is of
-        // another signal.
-        if (match != matching_ || exciter != was_exciter_) reset_match();
-        matching_ = match;
+        // What was measured in another mode is of another signal.
+        if (exciter != was_exciter_) reset_match();
         was_exciter_ = exciter;
         for (std::uint32_t c = 0; c < chs; ++c) {
             // Ahead of the curve: the whole signal, or its high part (two
@@ -178,13 +176,16 @@ protected:
             os_.down(c, wet_[c].data(), frames);
         }
         for (std::uint32_t k = 0; k < frames; ++k) {
-            double d[kMaxCh], w[kMaxCh];
+            double d[kMaxCh] = {}, w[kMaxCh] = {};
             for (std::uint32_t c = 0; c < chs; ++c) {
                 dry_[c].push(in[c][k]);
                 d[c] = dry_[c].read(latency_);
                 w[c] = wet_[c][k] * inv_drive_[k];
             }
-            if (match) level(d, w, k, chs, exciter);
+            // Measured with the switch off too: a gain that starts from nothing
+            // when it is turned on is a click, at a zero crossing above all.
+            double unheard[kMaxCh] = {w[0], w[1]};
+            level(d, match ? w : unheard, k, chs, exciter);
             for (std::uint32_t c = 0; c < chs; ++c) {
                 // Tone: the part above the corner scaled, the rest left.
                 const double lo = tone_lp_[c].tick(tone_pole_, w[c]);
@@ -211,7 +212,12 @@ private:
     // the image stays. Saturate mode: the wet signal at the level of the dry.
     void level(const double* d, double* w, std::uint32_t k, std::uint32_t chs, bool exciter) noexcept SONORA_RT {
         double before = 0.0, after = 0.0, before_peak = 0.0, after_peak = 0.0;
-        const double aim = exciter ? kAim * std::sqrt(drive_[k]) : 1.0;
+        // Each stage of the split passes 2p / (1 + p) of the very top, not all of
+        // it: 1.9 dB short at 3 kHz, 5.7 at 8 kHz. Set against the highs as they
+        // come out, the harmonics would be that much too quiet.
+        const double p = pole_[k];
+        const double whole = exciter ? (1.0 + p) * (1.0 + p) / (4.0 * p * p) : 1.0;
+        const double aim = exciter ? whole * kAim * std::sqrt(drive_[k]) : 1.0;
         for (std::uint32_t c = 0; c < chs; ++c) {
             double ref = d[c], bound = d[c];
             if (exciter) {
@@ -229,7 +235,7 @@ private:
                 // Harmonics have taller peaks than the tone they come from, so
                 // the aim's own peak would hold them 4 dB under it: what they
                 // must not pass is the highs.
-                bound = h;
+                bound = whole * h;
             }
             before += ref * ref;
             after += w[c] * w[c];
@@ -265,7 +271,7 @@ private:
     std::vector<double> highs_at_[kMaxCh];     // the same over the block
     double hh_[kMaxCh] = {0.0, 0.0}, hw_[kMaxCh] = {0.0, 0.0};
     double project_ = 0.0;
-    bool matching_ = false, was_exciter_ = false;
+    bool was_exciter_ = false;
     std::vector<double> drive_, inv_drive_, tone_, mix_, post_, pole_;
 };
 
