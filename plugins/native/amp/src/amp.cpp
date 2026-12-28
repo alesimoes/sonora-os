@@ -163,6 +163,7 @@ void AmpImpl::on_reset() noexcept {
     if (voice_active_) {
         if (head_active_) head_.reset();
         else engine_.reset();
+        if (cab_active_) cab_.reset();
     }
     std::fill(dry_.begin(), dry_.end(), 0.0f);
     dry_pos_ = 0;

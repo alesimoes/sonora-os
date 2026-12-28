@@ -2,10 +2,12 @@
 //
 // The amp while a voice plays (ADR-0392): the parameters turned into the
 // engine's knobs, the wet path in chunks short enough for them to move
-// smoothly, and the dry path delayed by the voice's latency.
+// smoothly, and the dry path delayed by the voice's latency. A head is a rig
+// (ADR-0417 section 9): its speaker loads it and its cabinet follows it.
 #include <algorithm>
 
 #include "amp_impl.h"
+#include "heads/head_rig.h"
 #include "sonora/dsp/math.h"
 
 namespace sonora::native::amp {
@@ -18,16 +20,23 @@ static_assert(HeadEngine::kChunk == VoiceEngine::kChunk && HeadEngine::kMaxChann
               "render_voice() cuts one size of chunk");
 
 bool AmpImpl::start_voice(std::uint32_t& latency) {
-    voice_active_ = head_active_ = false;
+    voice_active_ = head_active_ = cab_active_ = false;
+    // An earlier start's refusal is over, whatever plays now.
+    if (!voice_notice_.empty() && notice_ == voice_notice_) notice_.clear();
+    voice_notice_.clear();
     if (!has_voices_) return false;
     const auto voice = static_cast<std::uint32_t>(value(kVoice));
     if (voice == 0) return false;
     const bool head = voice >= kFirstHead;
-    if (head ? !start_head(voice) : !engine_.prepare(voice, sample_rate(), channels())) {
-        // Not met with the table as committed (native_amp prepares every
-        // voice); said, and the capture plays instead of nothing.
-        notice_ = "this voice cannot run here; the capture plays instead";
-        if (head) notice_ += std::string(" (") + head_.error() + ")";
+    const char* why = nullptr;
+    if (head) why = start_head(voice);
+    else if (!engine_.prepare(voice, sample_rate(), channels())) why = "";
+    if (why != nullptr) {
+        // Held, and the capture plays instead of nothing: a head is never
+        // played into a resistor or without the cabinet asked for.
+        voice_notice_ = "this voice cannot run here; the capture plays instead";
+        if (*why != '\0') voice_notice_ += std::string(" (") + why + ")";
+        notice_ = voice_notice_;
         notice_is_builtin_ = false;
         return false;
     }
@@ -44,7 +53,7 @@ bool AmpImpl::start_voice(std::uint32_t& latency) {
     return true;
 }
 
-bool AmpImpl::start_head(std::uint32_t voice) {
+const char* AmpImpl::start_head(std::uint32_t voice) {
     const auto on = [this](std::uint32_t id) { return value(id) >= 0.5f; };
     HeadSwitches s;
     s.channel = static_cast<std::uint32_t>(value(kChannel));
@@ -56,8 +65,19 @@ bool AmpImpl::start_head(std::uint32_t voice) {
     s.tube_rectifier = on(kRectifier);
     s.pentodes = on(kTubes);
     s.half_power = on(kPower);
-    return head_.prepare(kHeads[voice - kFirstHead].spec(s), on(kQuality) ? HeadQuality::Standard : HeadQuality::Eco,
-                         sample_rate(), channels());
+    const auto choice = [this](std::uint32_t id) { return static_cast<std::uint32_t>(value(id)); };
+    const cabinets::Rig r = cabinets::rig(voice, {choice(kCabShape), choice(kCabSpeaker), choice(kCabMic)});
+    const char* why = "";
+    const HeadSpec spec = loaded_head(voice, s, r, &why);
+    if (spec.cells == 0) return why;
+    if (!head_.prepare(spec, on(kQuality) ? HeadQuality::Standard : HeadQuality::Eco, sample_rate(), channels()))
+        return head_.error();
+    // "cab" off takes the response out, never the load.
+    if (!on(kCab)) return nullptr;
+    if (!cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance)), sample_rate(), channels()))
+        return cab_.error();
+    cab_active_ = true;
+    return nullptr;
 }
 
 HeadKnobs AmpImpl::head_knobs_after(std::uint32_t frames) noexcept {
@@ -104,6 +124,7 @@ void AmpImpl::render_voice(const float* const* in, float* const* out, std::uint3
         if (head_active_) {
             head_.set_knobs(head_knobs_after(n), false);
             head_.process(io, n);
+            if (cab_active_) cab_.process(io, n);
         } else {
             engine_.set_knobs(knobs_after(n), false);
             engine_.process(io, n);

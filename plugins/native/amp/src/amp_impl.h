@@ -13,14 +13,20 @@
 #include <utility>
 #include <vector>
 
+#include "cab_stage.h"
 #include "chain.h"
 #include "heads/head_engine.h"
 #include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/files.h"
+#include "sonora/native/response.h"
 #include "voice_engine.h"
 
 namespace sonora::native::amp {
+
+// rig_response.cpp: the panel's curve of a head's cabinet, and its declaration.
+const ResponseModel* rig_response() noexcept;
+const UiHints* rig_ui_hints() noexcept;
 
 // One of the two hand-over slots. A null chain is "no capture".
 struct Slot {
@@ -49,6 +55,10 @@ public:
     bool load(std::uint32_t index, const std::string& path, std::string& error) override;
     std::string path(std::uint32_t) const override;
 
+    // Only the plugin's amp has heads, so only it has a cabinet to draw.
+    const UiHints* ui_hints() const noexcept override { return has_voices_ ? rig_ui_hints() : nullptr; }
+    const ResponseModel* response() const noexcept override { return has_voices_ ? rig_response() : nullptr; }
+
 protected:
     bool on_prepare() override;
     void on_reset() noexcept override;
@@ -72,7 +82,8 @@ private:
     // audio thread while a voice plays.
     bool start_voice(std::uint32_t& latency);
     VoiceKnobs knobs_after(std::uint32_t frames) noexcept;
-    bool start_head(std::uint32_t voice);
+    // Null when the head and its cabinet are ready, else the reason.
+    const char* start_head(std::uint32_t voice);
     HeadKnobs head_knobs_after(std::uint32_t frames) noexcept;
     void render_voice(const float* const* in, float* const* out, std::uint32_t frames) noexcept;
 
@@ -116,6 +127,9 @@ private:
     VoiceEngine engine_;
     bool head_active_ = false;  // with voice_active_: head_ plays, not engine_
     HeadEngine head_;
+    bool cab_active_ = false;  // with head_active_: cab_ follows head_
+    cab::CabStage cab_;
+    std::string voice_notice_;  // the notice_ start_voice() wrote; load_mutex_
 
     Phase phase_ = Phase::Steady;
     std::uint32_t fpos_ = 0, fade_len_ = 16, hold_len_ = 16;
