@@ -62,7 +62,7 @@ bool generate_head(std::uint32_t head, const std::string& dir, const std::string
     root.set("ngspice", json::Value::string(version));
     root.set("cases", cases);
     std::string text, error;
-    if (!json::write(root, text, error) || !util::write_file(dir + "/reference.json", text + "\n")) {
+    if (!json::write(root, text, error) || !util::write_file(dir + "/reference.json", text)) {
         std::fprintf(stderr, "cannot write %s/reference.json: %s\n", dir.c_str(), error.c_str());
         return false;
     }
