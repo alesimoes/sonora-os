@@ -56,6 +56,7 @@ public:
     void prepare(double sample_rate, const RotorSpec& spec) {
         spec_ = spec;
         rate_ = sample_rate;
+        step_ = dsp::kTwoPi / sample_rate;
         radius_samples_ = spec.radius_m / kSoundSpeed * sample_rate;
         line_.prepare(static_cast<std::uint32_t>(std::ceil(kBaseDelay + 2.0 * radius_samples_)) + 1);
         shade_k_ = 1.0 - std::exp(-dsp::kTwoPi * kShadeHz / sample_rate);
@@ -64,7 +65,8 @@ public:
     void reset(int speed) noexcept SONORA_RT {
         line_.reset();
         for (double& v : lp_) v = 0.0;
-        angle_ = spec_.start;
+        cos_ = std::cos(dsp::kTwoPi * spec_.start);
+        sin_ = std::sin(dsp::kTwoPi * spec_.start);
         snap(speed);
     }
     void snap(int speed) noexcept SONORA_RT { rps_ = target(speed); }
@@ -83,10 +85,8 @@ public:
         const double want = target(speed);
         rps_ += (want - rps_) * (want > rps_ ? up_k_ : down_k_);
         if (std::fabs(want - rps_) < 1e-6) rps_ = want;
-        angle_ += spec_.direction * rps_ / rate_;
-        angle_ -= std::floor(angle_);
-        const double c = std::cos(dsp::kTwoPi * angle_);
-        const double s = std::sin(dsp::kTwoPi * angle_);
+        turn(spec_.direction * rps_ * step_);
+        const double c = cos_, s = sin_;
         line_.push(static_cast<float>(x));
         const double centre = mic(0, c, depth);
         const double plus = mic(1, s, depth);
@@ -99,6 +99,17 @@ private:
         if (speed == 0) return spec_.slow_rpm / 60.0;
         if (speed == 1) return spec_.fast_rpm / 60.0;
         return 0.0;
+    }
+    // The angle turned by `a`, a thousandth of a radian at the fastest: the
+    // series to a^4 is exact in a double, and the length is put back to 1 (one
+    // Newton step) so rounding never grows it.
+    void turn(double a) noexcept SONORA_RT {
+        const double a2 = a * a;
+        const double c = 1.0 - a2 * (0.5 - a2 / 24.0), s = a * (1.0 - a2 * (1.0 / 6.0 - a2 / 120.0));
+        const double x = cos_ * c - sin_ * s, y = sin_ * c + cos_ * s;
+        const double fix = 0.5 * (3.0 - (x * x + y * y));
+        cos_ = x * fix;
+        sin_ = y * fix;
     }
     // `facing` is cos of the angle between source and microphone.
     double mic(int m, double facing, double depth) noexcept SONORA_RT {
@@ -117,7 +128,8 @@ private:
     double shade_k_ = 0.0;
     double up_k_ = 0.0, down_k_ = 0.0, ramp_ = 0.0;
     double rps_ = 0.0;
-    double angle_ = 0.0;
+    double step_ = 0.0;             // radians a sample at one turn a second
+    double cos_ = 1.0, sin_ = 0.0;  // the angle
     double lp_[3] = {0.0, 0.0, 0.0};
 };
 

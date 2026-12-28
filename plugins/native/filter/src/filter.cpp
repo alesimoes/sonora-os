@@ -30,6 +30,18 @@ constexpr std::uint32_t kMaxCh = 2;
 constexpr double kSeed = 1e-6;
 constexpr std::uint32_t kSeedStart = 0x9E3779B9u;
 
+// A level's gain, worked out again only when the level has moved.
+struct Gain {
+    double db = 0.0, gain = 1.0;
+    double at(double now) noexcept SONORA_RT {
+        if (now != db) {
+            db = now;
+            gain = dsp::db_to_gain(now);
+        }
+        return gain;
+    }
+};
+
 class Filter final : public ProcessorBase {
 public:
     Filter() : ProcessorBase(kDescriptor) { publish_levels(kMeterIn, kMeterOut); }
@@ -38,6 +50,7 @@ public:
 
 protected:
     bool on_prepare() override {
+        tanh_ = &TanhTable::instance();
         factor_ = oversampling_factor(value(kQuality));
         const double passband = std::fmin(0.4535, 20000.0 / sample_rate());
         if (!os_.prepare(factor_, channels(), max_frames(), passband)) return false;
@@ -45,7 +58,8 @@ protected:
         set_latency(latency_);
         for (auto& d : dry_) d.prepare(latency_);
         env_.prepare(sample_rate());
-        for (auto* v : {&G_, &k_, &in_gain_, &out_gain_, &mix_, &post_, &seed_}) v->assign(max_frames(), 0.0);
+        gains_.assign(max_frames(), LadderGains{});
+        for (auto* v : {&in_gain_, &out_gain_, &mix_, &post_, &seed_}) v->assign(max_frames(), 0.0);
         for (auto& w : wet_) w.assign(max_frames(), 0.0f);
         return true;
     }
@@ -67,36 +81,36 @@ protected:
         for (std::uint32_t i = 0; i < frames; ++i) {
             double peak = 0.0;
             for (std::uint32_t c = 0; c < chs; ++c) peak = std::fmax(peak, std::fabs(static_cast<double>(in[c][i])));
-            const double level = env_.tick(peak, speed) * dsp::db_to_gain(smoother(kEnvSens).next());
+            const double level = env_.tick(peak, speed) * sens_.at(smoother(kEnvSens).next());
             const double octaves = smoother(kEnvAmount).next() * std::fmin(level, 1.0);
             double hz = smoother(kCutoff).next() * std::exp2(octaves);
             hz = std::fmax(hz, kMinCutoffHz);
-            const double g = g_of(hz, rate);
-            G_[i] = g / (1.0 + g);
-            k_[i] = feedback_of(smoother(kResonance).next());
+            const double k = feedback_of(smoother(kResonance).next());
+            gains_[i] = LadderGains::of(g_of(hz, rate), k);
             // Drive goes into the saturator and comes back out, so a quiet
             // signal keeps its level and only the colour changes.
-            const double drive = dsp::db_to_gain(smoother(kDrive).next());
-            in_gain_[i] = drive * makeup_of(k_[i]);
+            const double drive = drive_.at(smoother(kDrive).next());
+            in_gain_[i] = drive * makeup_of(k);
             out_gain_[i] = 1.0 / drive;
             mix_[i] = 0.01 * smoother(kMix).next();
-            post_[i] = dsp::db_to_gain(smoother(kOutput).next());
+            post_[i] = output_.at(smoother(kOutput).next());
             rng_ ^= rng_ << 13;
             rng_ ^= rng_ >> 17;
             rng_ ^= rng_ << 5;
-            seed_[i] = k_[i] >= 4.0 ? kSeed * (static_cast<double>(rng_) / 2147483648.0 - 1.0) : 0.0;
+            seed_[i] = k >= 4.0 ? kSeed * (static_cast<double>(rng_) / 2147483648.0 - 1.0) : 0.0;
         }
-        for (std::uint32_t c = 0; c < chs; ++c) {
-            double* x = os_.up(c, in[c], frames);
-            Ladder& l = ladder_[c];
-            for (std::uint32_t i = 0; i < frames; ++i) {
-                for (std::uint32_t j = 0; j < factor_; ++j) {
-                    double& s = x[i * factor_ + j];
-                    s = l.tick(s * in_gain_[i] + seed_[i], G_[i], k_[i], poles) * out_gain_[i];
-                }
+        // The channels side by side: each tick waits on the one before it, so two
+        // independent ladders take little longer than one.
+        double* x[kMaxCh] = {};
+        for (std::uint32_t c = 0; c < chs; ++c) x[c] = os_.up(c, in[c], frames);
+        for (std::uint32_t i = 0; i < frames; ++i) {
+            const LadderGains g = gains_[i];
+            for (std::uint32_t j = i * factor_; j < (i + 1) * factor_; ++j) {
+                for (std::uint32_t c = 0; c < chs; ++c)
+                    x[c][j] = ladder_[c].tick(*tanh_, x[c][j] * in_gain_[i] + seed_[i], g, poles) * out_gain_[i];
             }
-            os_.down(c, wet_[c].data(), frames);
         }
+        for (std::uint32_t c = 0; c < chs; ++c) os_.down(c, wet_[c].data(), frames);
         for (std::uint32_t c = 0; c < chs; ++c) {
             for (std::uint32_t i = 0; i < frames; ++i) {
                 dry_[c].push(in[c][i]);
@@ -113,7 +127,10 @@ private:
     Envelope env_;
     std::uint32_t factor_ = 1, latency_ = 0;
     std::uint32_t rng_ = kSeedStart;
-    std::vector<double> G_, k_, in_gain_, out_gain_, mix_, post_, seed_;
+    const TanhTable* tanh_ = nullptr;
+    Gain sens_, drive_, output_;
+    std::vector<LadderGains> gains_;
+    std::vector<double> in_gain_, out_gain_, mix_, post_, seed_;
     std::vector<float> wet_[kMaxCh];
 };
 
