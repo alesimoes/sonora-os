@@ -103,6 +103,9 @@ iso/chroot.files
 # The AAF fixture's external essence (interchange/tests/fixtures/aaf/README.txt).
 !interchange/tests/fixtures/aaf/res/*.wav
 *.aiff
+# Drum kits hold hits cut from recordings (ADR-0400): user data, never here.
+*.askit
+drum-kits/
 *.flac
 Sessions/
 
