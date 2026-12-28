@@ -10,6 +10,7 @@
 
 #include "band_view.h"
 #include "insert_model.h"
+#include "insert_param_range.h"
 
 namespace sonora::ui {
 
@@ -122,11 +123,12 @@ void InsertModel::refreshGraphs() {
             n.insert(QStringLiteral("fMin"), static_cast<qreal>(b.freq->min));
             n.insert(QStringLiteral("fMax"), static_cast<qreal>(b.freq->max));
             n.insert(QStringLiteral("hasGain"), b.gain != nullptr);
-            n.insert(QStringLiteral("gain"), b.gain != nullptr ? static_cast<qreal>(ctl_.value(panel_insert_, *b.gain)) : 0.0);
-            n.insert(QStringLiteral("gMin"), b.gain != nullptr ? static_cast<qreal>(b.gain->min) : 0.0);
-            n.insert(QStringLiteral("gMax"), b.gain != nullptr ? static_cast<qreal>(b.gain->max) : 0.0);
+            const ParamInUse gain = b.gain != nullptr ? param_in_use(ctl_, panel_insert_, *p, *b.gain) : ParamInUse{};
+            n.insert(QStringLiteral("gain"), static_cast<qreal>(gain.value));
+            n.insert(QStringLiteral("gMin"), b.gain != nullptr ? static_cast<qreal>(gain.param.min) : 0.0);
+            n.insert(QStringLiteral("gMax"), b.gain != nullptr ? static_cast<qreal>(gain.param.max) : 0.0);
             n.insert(QStringLiteral("hasQ"), b.q != nullptr);
-            n.insert(QStringLiteral("q"), b.q != nullptr ? static_cast<qreal>(ctl_.value(panel_insert_, *b.q)) : 0.0);
+            n.insert(QStringLiteral("q"), b.q != nullptr ? static_cast<qreal>(param_in_use(ctl_, panel_insert_, *p, *b.q).value) : 0.0);
             n.insert(QStringLiteral("hasOn"), b.on != nullptr || b.bypass != nullptr);
             n.insert(QStringLiteral("bypassed"), band_bypassed(b, on, byp));
             // Said only where it is not the whole signal: the curve cannot show it.
@@ -221,6 +223,11 @@ bool InsertModel::find_band(int number, GraphBand& out) const {
 }
 
 bool InsertModel::set_graph_param(const api::PluginParam& p, float value) {
+    // A handle stops where the sound does, as the knob.
+    if (const api::PluginInfo* plugin = ctl_.plugin_of(panel_insert_)) {
+        const ParamInUse in_use = param_in_use(ctl_, panel_insert_, *plugin, p);
+        if (in_use.narrowed) value = std::clamp(value, in_use.param.min, in_use.param.max);
+    }
     std::string why;
     const bool ok = ctl_.param_set(panel_insert_, p.key, value, why);
     if (!ok) report(false, why);
@@ -243,7 +250,8 @@ void InsertModel::graphNodeEnd() {
 void InsertModel::graphNodeWheel(int number, int steps) {
     GraphBand b;
     if (!find_band(number, b) || b.q == nullptr || steps == 0) return;
-    const double q_now = std::max(1e-3, static_cast<double>(ctl_.value(panel_insert_, *b.q)));
+    const api::PluginInfo* p = ctl_.plugin_of(panel_insert_);
+    const double q_now = std::max(1e-3, static_cast<double>(param_in_use(ctl_, panel_insert_, *p, *b.q).value));
     set_graph_param(*b.q, static_cast<float>(q_now * std::pow(2.0, kQStepOctaves * steps)));
     graphNodeEnd();
     refreshPanel();

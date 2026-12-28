@@ -1,8 +1,8 @@
 # AS Channel: the console channel strip (ADR-0406). Neutral C++17 on
 # common/dsp and the SDK.
 add_library(sonora_native_channel STATIC
-  src/channel.cpp src/descriptor.cpp src/eq_design.cpp src/eq_section.cpp
-  src/dynamics_section.cpp src/response.cpp)
+  src/channel.cpp src/descriptor.cpp src/eq_section.cpp src/dynamics_section.cpp
+  src/response.cpp)
 target_include_directories(sonora_native_channel PUBLIC include)
 target_link_libraries(sonora_native_channel PUBLIC sonora_native_sdk PRIVATE sonora_dsp)
 

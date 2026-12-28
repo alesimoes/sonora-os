@@ -11,6 +11,9 @@ Item {
     required property FaceBridge face
     required property ConsoleSkin skin
     property bool bypassed: false
+    // Type A stops at 15 dB and Q 2.5, type B at 18 dB and Q 4; the knobs'
+    // travel ends there too (insert_param_range.cpp), so the scale says it.
+    readonly property bool typeB: face.now("eq_type").step === 1
     // The design's x figures are the panel's.
     width: 360
     height: 544
@@ -23,7 +26,7 @@ Item {
 
     Repeater {
         model: [{ name: "HF", band: "hf", cap: col.skin.capHf, cy: 198, bell: true, unit: "kHz",
-                  marks: ["1.5", "2.7", "4.9", "8.8", "16"] },
+                  marks: ["1.5", "2.7", "4.9", "8.9", "16"] },
                 { name: "HMF", band: "hmf", cap: col.skin.capHmf, cy: 296, bell: false, unit: "kHz",
                   marks: [".6", "1.1", "2", "3.8", "7"] },
                 { name: "LMF", band: "lmf", cap: col.skin.capLmf, cy: 394, bell: false, unit: "kHz",
@@ -54,7 +57,7 @@ Item {
             }
             FaceChannelKnob { skin: col.skin;
                 face: col.face; param: row.modelData.band + "_gain"; cx: 100; cy: row.modelData.cy; size: 44
-                capColour: row.modelData.cap; marks: ["-", "0", "+"]
+                capColour: row.modelData.cap; marks: col.typeB ? ["-18", "0", "+18"] : ["-15", "0", "+15"]
             }
             FaceChannelLabel { skin: col.skin; cx: 100; y: row.modelData.cy + 34; text: "GAIN dB" }
             FaceChannelKnob { skin: col.skin;
@@ -64,7 +67,7 @@ Item {
             FaceChannelLabel { skin: col.skin; cx: 200; y: row.modelData.cy + 34; text: "FREQ " + row.modelData.unit }
             FaceChannelKnob { skin: col.skin;
                 face: col.face; param: row.modelData.band + "_q"; cx: 302; cy: row.modelData.cy; size: 34
-                capColour: row.modelData.cap; marks: ["4", "0.5"]; invert: true; ticks: false
+                capColour: row.modelData.cap; marks: [col.typeB ? "4" : "2.5", "0.5"]; invert: true; ticks: false
             }
             FaceChannelLabel { skin: col.skin; cx: 302; y: row.modelData.cy + 34; text: "Q" }
         }

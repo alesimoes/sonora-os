@@ -41,7 +41,7 @@ void bands_at_the_ends_of_their_travel() {
 }
 
 // HF shelf, type B, 12 kHz, Q 4, +-18 dB: the analog prototype is 27 dB at
-// 23 kHz. The unrepaired matched design put a pole (or zero) on the unit
+// 23 kHz. The matched design once put a pole (or zero) on the unit
 // circle and read +-44 dB there.
 void high_shelf_stays_bounded_at_nyquist() {
     for (const float g : {18.0f, -18.0f}) {

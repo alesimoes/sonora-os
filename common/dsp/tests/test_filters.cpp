@@ -274,6 +274,118 @@ int test_ramped_svf_stays_bounded() {
     return 0;
 }
 
+// Every caller's shelf range, at the highest Q it allows. A pole on the unit
+// circle rings for ever: a shelf with Q above 2.5 and f0 near the top of the
+// band used to have one at Nyquist when boosted (a zero when cut). The other
+// shelves in the tree hold a Q of 1 or less.
+struct ShelfRange {
+    const char* who;
+    Shape shape;
+    double lo_hz, hi_hz, q;
+};
+const ShelfRange kShelfRanges[] = {
+    {"AS Channel HF", Shape::HighShelf, 1500.0, 16000.0, 4.0},
+    {"AS Channel LF", Shape::LowShelf, 30.0, 450.0, 4.0},
+    {"AS Console EQ", Shape::HighShelf, 8000.0, 16000.0, 2.5},
+    {"AS Stepped EQ", Shape::HighShelf, 2500.0, 20000.0, 2.0},
+    {"finisher tone curve", Shape::HighShelf, 1000.0, 12000.0, 2.0},
+    {"AS EQ high", Shape::HighShelf, 20.0, 20000.0, 1.5},
+    {"AS EQ low", Shape::LowShelf, 20.0, 20000.0, 1.5},
+    {"any low shelf", Shape::LowShelf, 20.0, 20000.0, 4.0},
+};
+
+int test_shelves_are_stable_to_the_top_q() {
+    for (const double fs : kRates) {
+        for (const ShelfRange& r : kShelfRanges) {
+            double worst = 0.0;
+            for (const double q : {0.5, 0.7071, 1.5, 2.0, 2.5, 3.0, 3.5, 4.0}) {
+                if (q > r.q) continue;
+                for (int g = -18; g <= 18; g += 3) {
+                    for (int i = 0; i <= 100; ++i) {
+                        const double f0 = r.lo_hz * std::pow(r.hi_hz / r.lo_hz, i / 100.0);
+                        const FilterSpec s{r.shape, f0, q, static_cast<double>(g)};
+                        const BiquadCoeffs c = design_matched(s, fs);
+                        // The triangle of a stable second-order section; at
+                        // z = -1 the margin is the denominator there, which
+                        // the fault made zero.
+                        CHECK(std::fabs(c.a2) < 1.0);
+                        CHECK(1.0 + c.a1 + c.a2 > 0.0);
+                        CHECK(1.0 - c.a1 + c.a2 > 1e-3);
+                        CHECK(c.b0 - c.b1 + c.b2 > 1e-3);
+                        const double mark = 20.0 * std::log10(std::abs(response(c, f0, fs)));
+                        CHECK(std::fabs(mark - 0.5 * g) < 1e-3);
+                        for (int k = 0; k <= 20; ++k) {
+                            const double f = 5000.0 + (0.4999 * fs - 5000.0) * k / 20.0;
+                            const double got = 20.0 * std::log10(std::abs(response(c, f, fs)));
+                            const double want = 20.0 * std::log10(std::abs(analog_response(s, f)));
+                            worst = std::fmax(worst, std::fabs(got - want));
+                        }
+                    }
+                }
+            }
+            std::printf("%-20s %6.0f Hz: worst shelf error from 5 kHz to Nyquist %.2f dB\n", r.who, fs, worst);
+            CHECK_LE(worst, 6.5, r.who);
+        }
+    }
+    return 0;
+}
+
+// The sound follows a swept knob: no jump where the design changes its
+// condition at Nyquist (AS Channel's HF at Q 4, 0.01 % of f0 a step). From
+// 0.25 fs up: the third matching point moves at 0.2475 fs, an older step of the
+// design that this does not cover.
+int test_shelf_design_is_continuous() {
+    for (const double fs : {44100.0, 48000.0}) {
+        for (const double g : {-18.0, 18.0}) {
+            double worst = 0.0, last = 0.0;
+            for (int i = 0; i < 5000; ++i) {
+                const FilterSpec s{Shape::HighShelf, 0.25 * fs * std::pow(1.0001, i), 4.0, g};
+                const double now = 20.0 * std::log10(std::abs(response(design_matched(s, fs), 0.49 * fs, fs)));
+                if (i > 0) worst = std::fmax(worst, std::fabs(now - last));
+                last = now;
+            }
+            CHECK_LE(worst, 0.05, "step at 0.49 fs, dB");
+        }
+    }
+    return 0;
+}
+
+// Shelves the Nyquist condition does not touch keep the coefficients they had
+// before it (computed from the earlier design), so sessions and goldens do too.
+int test_other_shelves_kept_their_coefficients() {
+    const struct {
+        FilterSpec s;
+        double fs;
+        BiquadCoeffs was;
+    } kKept[] = {
+        {{Shape::HighShelf, 12000.0, 0.7071, 18.0}, 48000.0,
+         {2.5496927107855116, -2.076154140365369, 0.6789088304204831,
+          0.1348287965276486, 0.01761860431297727}},
+        {{Shape::HighShelf, 11000.0, 1.5, -24.0}, 44100.0,
+         {0.2720553767954826, 0.16451395838989175, 0.019643724290904,
+          -1.1361403032147246, 0.5923533626910029}},
+        {{Shape::HighShelf, 11882.0, 2.5, 18.0}, 48000.0,
+         {3.2751278248426083, -3.3499021112383898, 2.2609195566880476,
+          0.9348888516744946, 0.2512564186177718}},
+        {{Shape::LowShelf, 12000.0, 2.0, -18.0}, 44100.0,
+         {0.32497242054060893, -0.27811208944628607, 0.19529973313998047,
+          0.7796775163057805, 0.14386824713374688}},
+        {{Shape::LowShelf, 100.0, 4, 18.0}, 48000.0,
+         {1.0018079971051808, -1.997644829451669, 0.9963192818295048,
+          -1.9979918620531918, 0.9980525988445994}},
+        {{Shape::HighShelf, 16000.0, 4, -18.0}, 96000.0,
+         {0.18912786896311176, 0.04902348322964173, 0.11059716563648517,
+          -1.5068585984504603, 0.855607116279699}},
+    };
+    for (const auto& k : kKept) {
+        const BiquadCoeffs c = design_matched(k.s, k.fs);
+        CHECK(std::fabs(c.b0 - k.was.b0) < 1e-9 && std::fabs(c.b1 - k.was.b1) < 1e-9 &&
+              std::fabs(c.b2 - k.was.b2) < 1e-9 && std::fabs(c.a1 - k.was.a1) < 1e-9 &&
+              std::fabs(c.a2 - k.was.a2) < 1e-9);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main() {
@@ -284,6 +396,9 @@ int main() {
     failed += test_svf_realises_the_design_exactly();
     failed += test_butterworth_cascades();
     failed += test_ramped_svf_stays_bounded();
+    failed += test_shelves_are_stable_to_the_top_q();
+    failed += test_shelf_design_is_continuous();
+    failed += test_other_shelves_kept_their_coefficients();
     if (failed != 0) {
         std::fprintf(stderr, "%d test(s) failed\n", failed);
         return 1;

@@ -52,7 +52,7 @@ public:
         bool use[kSections] = {};
         for (int s = 0; s < kSections; ++s) {
             use[s] = (band < 0 || band == s) && shown(p, c, s);
-            if (use[s]) q[s] = design_section(section_spec(c, s), rate);
+            if (use[s]) q[s] = dsp::design_matched(section_spec(c, s), rate);
         }
         for (std::uint32_t i = 0; i < n; ++i) {
             const double f = dsp::clamp(static_cast<double>(hz[i]), 1.0, 0.499 * rate);

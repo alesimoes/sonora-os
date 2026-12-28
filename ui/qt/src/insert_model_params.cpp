@@ -7,6 +7,7 @@
 
 #include <algorithm>
 
+#include "insert_param_range.h"
 #include "insert_param_text.h"
 
 namespace sonora::ui {
@@ -38,7 +39,7 @@ bool InsertModel::paramSetText(const QString& key, const QString& text) {
             if (!refused.isEmpty()) report(false, refused.toStdString());
             return refused.isEmpty();
         }
-        const ParamTextResult r = parse_param_text(*p, each, text.toStdString());
+        const ParamTextResult r = parse_param_text(*p, param_in_use(ctl_, panel_insert_, *p, each).param, text.toStdString());
         std::string why = r.why;
         // Typing is a gesture of one, like a choice: the change, then its record.
         const bool ok = r.ok && ctl_.param_set(panel_insert_, each.key, r.value, why) &&
@@ -79,7 +80,8 @@ void InsertModel::paramPosition(const QString& key, qreal position) {
             return;
         }
         std::string why;
-        if (!ctl_.param_set(panel_insert_, each.key, param_value_at(each, static_cast<float>(position)),
+        const api::PluginParam in_use = param_in_use(ctl_, panel_insert_, *p, each).param;
+        if (!ctl_.param_set(panel_insert_, each.key, param_value_at(in_use, static_cast<float>(position)),
                             why)) {
             report(false, why);
         }

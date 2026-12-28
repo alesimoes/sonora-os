@@ -13,6 +13,7 @@
 #include "band_view.h"
 #include "insert_model_detail.h"
 #include "insert_panel_lists.h"
+#include "insert_param_range.h"
 #include "pdc_text.h"
 #include "plugin_groups.h"
 #include "session_model.h"
@@ -97,12 +98,14 @@ void InsertModel::refreshPanel() {
         note = q(v.name) + QStringLiteral(" is not in this engine's catalog, so its parameters are "
                                           "unknown here. Its saved values are kept as they are.");
     } else {
-        for (const api::PluginParam& each : p->params) {
-            if ((each.flags & api::kParamPastCap) != 0) {
+        for (const api::PluginParam& declared : p->params) {
+            if ((declared.flags & api::kParamPastCap) != 0) {
                 ++past_cap;
                 continue;
             }
-            const float value = ctl_.value(panel_insert_, each);
+            const ParamInUse in_use = param_in_use(ctl_, panel_insert_, *p, declared);
+            const api::PluginParam& each = in_use.param;
+            const float value = in_use.value;
             const int step = param_step(each, value);
             // The plugin's own say (ADR-0057) over the generic rule, where
             // the parameter can take it: a switch needs two steps and a

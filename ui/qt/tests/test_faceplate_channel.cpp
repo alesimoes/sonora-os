@@ -157,12 +157,72 @@ int panel() {
     return 0;
 }
 
+double shown(ClarityRig& r, const char* key) {
+    return r.inserts.panelValues().value(k(key)).toMap().value(k("text")).toString().split(QLatin1Char(' '))[0].toDouble();
+}
+bool near_to(double a, double b) { return std::fabs(a - b) < 0.006; }
+
+// What the bands' knobs say is what plays (ADR-0406): type A ends at 15 dB and
+// Q 2.5, for the knob, its scale and a typed value, and a value stored past it
+// is kept for type B.
+int eq_type_limits() {
+    ClarityRig r(2, {facecat::channel()});
+    CHECK(r.open("mix", 1280, 720));
+    r.show_panel(0);
+    const model::Id id = r.inserts.controller().slot(0, 0).insert;
+    QQuickItem* plate = named(r.root, k("faceplate_channel"));
+    CHECK(plate != nullptr);
+    const auto scale = [&](const char* knob, int i) {
+        return named(plate, k(knob))->property("marks").toList().value(i).toString();
+    };
+    CHECK(scale("face_hf_freq", 3) == k("8.9"));
+
+    r.inserts.paramStep(k("eq_type"), 1);
+    r.settle();
+    CHECK(scale("face_lmf_q", 0) == k("4") && scale("face_lmf_gain", 2) == k("+18"));
+    CHECK(r.inserts.paramSetText(k("lmf_gain"), k("18")) && r.inserts.paramSetText(k("lmf_q"), k("4")));
+    r.settle();
+    CHECK(near_to(shown(r, "lmf_gain"), 18.0) && near_to(shown(r, "lmf_q"), 4.0));
+
+    r.inserts.paramStep(k("eq_type"), 0);
+    r.settle();
+    CHECK(near_to(shown(r, "lmf_gain"), 15.0) && near_to(shown(r, "lmf_q"), 2.5));
+    CHECK(position(r, "lmf_gain") == 1.0 && position(r, "lmf_q") == 1.0);
+    CHECK(scale("face_lmf_q", 0) == k("2.5") && scale("face_lmf_gain", 2) == k("+15"));
+    // Showing it changed nothing that is stored.
+    CHECK(near_to(r.fake.plugin_value(id, "lmf_gain"), 18.0) && near_to(r.fake.plugin_value(id, "lmf_q"), 4.0));
+    CHECK(!r.inserts.paramSetText(k("lmf_gain"), k("16")) && !r.inserts.paramSetText(k("lmf_q"), k("3")));
+    // The range in the generic panel's hint.
+    bool ranged = false;
+    for (const QVariant& each : r.inserts.panelParams()) {
+        const QVariantMap m = each.toMap();
+        if (m.value(k("key")).toString() == k("lmf_gain"))
+            ranged = near_to(m.value(k("maxText")).toString().split(QLatin1Char(' '))[0].toDouble(), 15.0);
+    }
+    CHECK(ranged);
+
+    r.inserts.paramStep(k("eq_type"), 1);
+    r.settle();
+    CHECK(near_to(shown(r, "lmf_gain"), 18.0) && near_to(shown(r, "lmf_q"), 4.0));
+
+    // Turned to the end on type A, the knob stores what plays.
+    r.inserts.paramStep(k("eq_type"), 0);
+    r.settle();
+    r.inserts.paramBegin();
+    r.inserts.paramPosition(k("hmf_gain"), 1.0);
+    r.inserts.paramPosition(k("hmf_q"), 1.0);
+    r.inserts.paramEnd();
+    r.settle();
+    CHECK(near_to(r.fake.plugin_value(id, "hmf_gain"), 15.0) && near_to(r.fake.plugin_value(id, "hmf_q"), 2.5));
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
-    if (panel() || strip()) return 1;
+    if (panel() || eq_type_limits() || strip()) return 1;
     std::printf("faceplate channel: ok\n");
     return 0;
 }

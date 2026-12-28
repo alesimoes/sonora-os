@@ -151,6 +151,7 @@ sonora_ui_library(sonora_ui_inserts SOURCES
   src/insert_key_controller.h src/insert_key_controller.cpp
   src/insert_chain_move.h src/insert_chain_move.cpp
   src/insert_param_text.h src/insert_param_text.cpp
+  src/insert_param_range.h src/insert_param_range.cpp
   src/insert_fresh_params.h src/insert_fresh_params.cpp
   src/insert_editor_controller.h src/insert_editor_controller.cpp
   src/insert_graphs.h src/insert_graphs.cpp

@@ -34,7 +34,7 @@ void EqSection::design(const EqControls& c, std::uint32_t samples) noexcept {
         if (lp != lpf_on_.target()) lpf_on_.set_target(lp);
     }
     for (int s = 0; s < kSections; ++s) {
-        const auto k = dsp::to_svf(design_section(section_spec(c, s), rate_));
+        const auto k = dsp::to_svf(dsp::design_matched(section_spec(c, s), rate_));
         if (samples == 0) ramp_[s].set(k);
         else ramp_[s].ramp_to(k, samples);
     }
