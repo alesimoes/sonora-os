@@ -32,7 +32,7 @@ Item {
         property int px: 8
         x: cx - width / 2
         y: cy - height / 2
-        color: head.ink
+        color: "#101113"
         font { family: Theme.fontFamily; pixelSize: px; weight: Font.Bold; letterSpacing: 0.4 }
     }
 
@@ -42,17 +42,18 @@ Item {
         property real span
         property string text
         Legend { cx: hd.cx; cy: 180; px: 10; text: hd.text }
-        Rectangle { x: hd.cx - hd.span / 2; y: 187; width: hd.span; height: 1; color: head.line }
+        Rectangle { x: hd.cx - hd.span / 2; y: 187; width: hd.span; height: 1; color: "#6c6f74" }
     }
 
     component Dial: Item {
         id: dl
+        required property FaceBridge face
         property real cx
         property string param
         property string legend
         property int px: 10
         FaceKnob {
-            face: head.face
+            face: dl.face
             param: dl.param
             look: "cap"
             capColour: "#161514"
@@ -62,26 +63,27 @@ Item {
             marks: ["0", "", "", "", "", "5", "", "", "", "", "10"]
             markPx: 7
             markRadius: 28
-            ink: head.ink
+            ink: "#101113"
         }
-        Legend { cx: dl.cx; cy: 261; px: dl.px; text: dl.legend; visible: head.face.has(dl.param) }
+        Legend { cx: dl.cx; cy: 261; px: dl.px; text: dl.legend; visible: dl.face.has(dl.param) }
     }
 
     // A small square push button: in (dark) at step 1 or more.
     component Push: Item {
         id: pb
+        required property FaceBridge face
         property string param
         property real cx
         property real cy
-        readonly property bool down: head.face.now(param).step >= 1
+        readonly property bool down: pb.face.now(param).step >= 1
         objectName: "faceToggle_" + param
         x: cx - 12
         y: cy - 14
         width: 24
         height: 28
-        visible: head.face.has(param)
+        visible: pb.face.has(param)
         Accessible.role: Accessible.CheckBox
-        Accessible.name: head.face.spec(param).name
+        Accessible.name: pb.face.spec(param).name
         Accessible.checked: down
         Rectangle {
             anchors.centerIn: parent
@@ -97,14 +99,14 @@ Item {
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
             onClicked: (m) => {
-                if (m.modifiers & Qt.AltModifier) head.face.reset(pb.param)
-                else head.face.pick(pb.param, pb.down ? 0 : 1)
+                if (m.modifiers & Qt.AltModifier) pb.face.reset(pb.param)
+                else pb.face.pick(pb.param, pb.down ? 0 : 1)
             }
         }
         Tip {
-            scale: 1 / head.face.drawScale
+            scale: 1 / pb.face.drawScale
             transformOrigin: Item.Top
-            text: head.face.hint(pb.param)
+            text: pb.face.hint(pb.param)
             shown: press.containsMouse
             delay: 500
         }
@@ -192,31 +194,31 @@ Item {
     }
 
     Legend { cx: 101; cy: 195; text: "CHANNEL" }
-    Push { param: "channel"; cx: 101; cy: 218 }
+    Push { face: head.face; param: "channel"; cx: 101; cy: 218 }
     Lamp { cx: 101; cy: 246; lit: head.lead }
     Legend { cx: 101; cy: 265; text: head.lead ? "LEAD" : "RHYTHM" }
 
     Header { cx: 154; span: 62; text: "RHYTHM" }
-    Dial { cx: 154; param: "gain"; legend: "PRE" }
-    Push { param: "bright"; cx: 207; cy: 205 }
+    Dial { face: head.face; cx: 154; param: "gain"; legend: "PRE" }
+    Push { face: head.face; param: "bright"; cx: 207; cy: 205 }
     Legend { cx: 207; cy: 224; text: "BRIGHT" }
-    Push { param: "crunch"; cx: 207; cy: 244 }
+    Push { face: head.face; param: "crunch"; cx: 207; cy: 244 }
     Legend { cx: 207; cy: 265; text: "CRUNCH" }
     Header { cx: 260; span: 62; text: "LEAD" }
-    Dial { cx: 260; param: "gain_2"; legend: "PRE" }
+    Dial { face: head.face; cx: 260; param: "gain_2"; legend: "PRE" }
 
     Header { cx: 384; span: 170; text: "EQUALISER" }
-    Dial { cx: 325; param: "bass"; legend: "LOW" }
-    Dial { cx: 384; param: "middle"; legend: "MID" }
-    Dial { cx: 443; param: "treble"; legend: "HIGH" }
+    Dial { face: head.face; cx: 325; param: "bass"; legend: "LOW" }
+    Dial { face: head.face; cx: 384; param: "middle"; legend: "MID" }
+    Dial { face: head.face; cx: 443; param: "treble"; legend: "HIGH" }
 
     Header { cx: 541; span: 116; text: "POST" }
-    Dial { cx: 512; param: "master"; legend: "RHYTHM" }
-    Dial { cx: 571; param: "master_2"; legend: "LEAD" }
+    Dial { face: head.face; cx: 512; param: "master"; legend: "RHYTHM" }
+    Dial { face: head.face; cx: 571; param: "master_2"; legend: "LEAD" }
 
     Header { cx: 672; span: 118; text: "POWER AMP" }
-    Dial { cx: 643; param: "depth"; legend: "RESONANCE"; px: 9 }
-    Dial { cx: 705; param: "presence"; legend: "PRESENCE"; px: 9 }
+    Dial { face: head.face; cx: 643; param: "depth"; legend: "RESONANCE"; px: 9 }
+    Dial { face: head.face; cx: 705; param: "presence"; legend: "PRESENCE"; px: 9 }
 
     // Power is the insert's bypass.
     Item {
