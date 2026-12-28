@@ -16,6 +16,7 @@
 #include "suite_builtin.h"
 #include "suite_load.h"
 #include "suite_models.h"
+#include "suite_heads.h"
 #include "suite_voices.h"
 #include "sonora/measure/measure.h"
 #include "sonora/native/amp.h"
@@ -262,6 +263,7 @@ int amp(const measure::Args& args) {
     amp_voices::voice_latency(s);
     amp_voices::voice_controls(s);
     amp_voices::capture_kept(s);
+    amp_heads::table_only_grew(s);
     const Config golden = amp_golden_config();
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

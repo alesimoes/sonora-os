@@ -1,0 +1,81 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// Plays a CircuitSpec sample by sample (ADR-0417 section 2). The method is
+// triode.h's, for any small circuit instead of one: modified nodal analysis,
+// trapezoidal capacitors, reduced to the voltages at the valves' ports, and a
+// bounded Newton solve of those (none for a cell with no valve).
+//
+// Where a chain is cut into cells. A cell starts at the plate (or follower
+// cathode) before it, taken as an ideal source, and ends at its own plate:
+//
+//   [previous plate] --coupling network, pots, grid--> valve --> [plate]
+//                                                                  |
+//                                      a copy of the next cell's network,
+//                                      with its valve taken out, as the load
+//
+// So grid current charges the right capacitor (blocking) and each plate sees
+// what it drives. What the cut leaves out: the next grid's current pulling the
+// previous plate. A direct-coupled pair (gain stage and follower, the two
+// halves of an inverter) shares one cell and is not cut. The reference of a
+// whole preamp is uncut, and measures that error.
+//
+// Not anti-aliased: run it oversampled. Time per sample is bounded:
+// kMaxIterations, then a restart from the operating point, counted.
+#pragma once
+
+#include <complex>
+#include <cstdint>
+#include <memory>
+
+#include "sonora/dsp/circuit.h"
+#include "sonora/rt.h"
+
+namespace sonora::dsp {
+
+class CircuitCell {
+public:
+    static constexpr std::uint32_t kMaxIterations = 12;
+    static constexpr std::uint32_t kMaxControls = 32;
+
+    CircuitCell();
+    ~CircuitCell();
+    CircuitCell(CircuitCell&&) noexcept;
+    CircuitCell& operator=(CircuitCell&&) noexcept;
+
+    // Not real-time. `input_v`: the source's voltage at rest, the previous
+    // cell's operating point. `controls`: positions, 0 to 1, of every control
+    // the parts name. False: a node floats, a part names a node or a control
+    // out of range, or there is no operating point; `error` then says which.
+    bool prepare(const CircuitSpec& spec, double sample_rate, double input_v, const double* controls,
+                 std::uint32_t control_count, const char** error);
+    void reset() noexcept SONORA_RT;
+
+    // New pot positions: rebuilds the matrices of a cell that has a moved pot,
+    // in bounded time, and returns at once for any other. Capacitors keep
+    // their charge, so a turning knob does not click. At control rate.
+    void set_controls(const double* controls) noexcept SONORA_RT;
+
+    // One sample. solve() finds the outputs for an input and a feedback
+    // voltage and changes no state; commit() makes the last solve() the past.
+    // A loop round several cells solves them until it agrees, then commits.
+    void solve(double input, double feedback, double* out) noexcept SONORA_RT;
+    void commit() noexcept SONORA_RT;
+    // d(output) / d(feedback) at the last solve(): the loop's Newton step.
+    double feedback_slope(std::uint32_t output) const noexcept SONORA_RT;
+
+    double rest_voltage(Node n) const noexcept;  // the operating point
+    // Linearised at the operating point, continuous time. Not real-time.
+    std::complex<double> small_signal(double hz, std::uint32_t output) const;
+
+    std::uint32_t max_iterations_seen() const noexcept;
+    std::uint64_t restarts() const noexcept;
+
+    // The state of `from`, bit for bit; both prepared alike.
+    void copy_state(const CircuitCell& from) noexcept SONORA_RT;
+
+private:
+    struct Impl;
+    std::unique_ptr<Impl> p_;
+};
+
+}  // namespace sonora::dsp

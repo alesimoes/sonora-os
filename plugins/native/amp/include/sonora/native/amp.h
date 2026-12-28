@@ -58,6 +58,12 @@
 // reconfiguring parameter. While a voice plays, a capture loaded into the
 // slot is checked and kept, and plays when "voice" goes back to Capture.
 // make_amp() has the first five parameters only.
+//
+// State version 3 (ADR-0417) appends the heads to "voice" (src/heads):
+// amplifiers solved part by part from a drawing, not from curves. The controls
+// only they have start at "channel". Their switches change parts of the
+// circuit, so they reconfigure as "voice" does, but a head's latency depends
+// on "quality" and the rate alone: a channel change never moves PDC.
 #pragma once
 
 #include <cstdint>
@@ -93,10 +99,40 @@ enum : std::uint32_t {
     kBright,
     kTight,
     kGate,
+    // State version 3 (ADR-0417): the heads. No other voice reads them. The
+    // knobs of a head's second and third channel follow the first's in order.
+    kChannel,
+    kGain2,
+    kBass2,
+    kMiddle2,
+    kTreble2,
+    kPresence2,
+    kMaster2,
+    kGain3,
+    kBass3,
+    kMiddle3,
+    kTreble3,
+    kPresence3,
+    kMaster3,
+    kCut,
+    kCrunch,
+    kCascade,
+    kBoost,
+    kNotch,
+    kMode,
+    kRectifier,
+    kTubes,
+    kPower,
+    kQuality,
     kParamCount,
 };
-// The choices of kVoice, in order.
-enum class Voice : std::uint32_t { Capture = 0, Glass, Tweed, Crown, Molten };
+// The choices of kVoice, in order. From Razor on they are heads: amplifiers
+// with a panel, switches and channels of their own. CrownHead is not Crown:
+// the older voice stays as it is, for the mixes that hold it.
+enum class Voice : std::uint32_t {
+    Capture = 0, Glass, Tweed, Crown, Molten,
+    Razor, Brass, CrownHead, Anvil, Chime, Bulwark, Forge, Ember, Apex,
+};
 constexpr double kFadeMs = 4.0;
 // The level a capture with metadata.loudness is trimmed to: about where a
 // DI'd guitar through a clean channel sits, so switching captures keeps
