@@ -16,28 +16,24 @@
 // tabulates it, with the grid-plate capacitance; Cgk and Cpk are left out for
 // the reason triode.h gives.
 //
-// Pots (the netlist writer must use the same laws): Linear is the position,
-// Log is tone_stack_log_taper (9 % at noon), ReverseLog its mirror. No
-// section goes under 1 ohm.
-#include "sonora/dsp/circuit_cell.h"
+// What a sample costs: solve() starts from what the histories already give the
+// ports and outputs (State::base), so a loop's passes pay only for the valves;
+// commit() moves the histories, once.
+#include <algorithm>
+#include <cstring>
+#include <type_traits>
 
-#include <cmath>
-#include <vector>
-
-#include "sonora/dsp/math.h"
-#include "sonora/dsp/tone_stack.h"
-#include "triode_solve.h"
+#include "circuit_cell_impl.h"
 
 namespace sonora::dsp {
 
+using namespace circuit_detail;
+
 namespace {
 
-constexpr std::uint32_t kNodes = kMaxNodes;
-constexpr std::uint32_t kPorts = 2 * kMaxTriodes;          // vgk, vpk per valve
-constexpr std::uint32_t kCaps = kMaxParts + kMaxTriodes;   // parts and Cgp
-constexpr std::uint32_t kCols = kCaps + 3;                 // J, input, feedback, 1
-constexpr double kMinOhms = 1.0;
 constexpr double kMaxStepV = 1000.0;
+// How far into grid current a step may go at once.
+constexpr double kGridStepV = 1.0;
 // Far outside anything a cell reaches; only keeps the arithmetic bounded.
 constexpr double kMaxInputV = 2000.0;
 constexpr double kMaxPortV = 1e4;
@@ -45,577 +41,253 @@ constexpr double kMaxPortV = 1e4;
 // grid; the plate moves some 100 times the grid (triode_solve.h).
 constexpr double kGridTolV = 1e-4, kPlateTolV = 1e-2;
 
-// Gauss-Jordan with partial pivoting of the leading n by n block; `a` is
-// destroyed. False when singular or not finite.
-template <class T, std::uint32_t N>
-bool invert(T (&a)[N][N], T (&inv)[N][N], std::uint32_t n) noexcept {
-    for (std::uint32_t r = 0; r < n; ++r)
-        for (std::uint32_t c = 0; c < n; ++c) inv[r][c] = r == c ? T(1.0) : T(0.0);
-    for (std::uint32_t col = 0; col < n; ++col) {
-        std::uint32_t piv = col;
-        for (std::uint32_t r = col + 1; r < n; ++r)
-            if (std::abs(a[r][col]) > std::abs(a[piv][col])) piv = r;
-        const double size = std::abs(a[piv][col]);
-        if (!(size > 0.0) || !std::isfinite(size)) return false;
-        if (piv != col) {
-            for (std::uint32_t k = 0; k < n; ++k) {
-                const T ta = a[col][k], ti = inv[col][k];
-                a[col][k] = a[piv][k];
-                inv[col][k] = inv[piv][k];
-                a[piv][k] = ta;
-                inv[piv][k] = ti;
-            }
-        }
-        const T scale = T(1.0) / a[col][col];
-        for (std::uint32_t k = 0; k < n; ++k) {
-            a[col][k] *= scale;
-            inv[col][k] *= scale;
-        }
-        for (std::uint32_t r = 0; r < n; ++r) {
-            const T f = a[r][col];
-            if (r == col || f == T(0.0)) continue;
-            for (std::uint32_t k = 0; k < n; ++k) {
-                a[r][k] -= f * a[col][k];
-                inv[r][k] -= f * inv[col][k];
-            }
-        }
-    }
+// The inverse of a 2 by 2; false when it is too near singular to trust. For a
+// passive network round valves the determinant of I - K Ji is 1 or more.
+inline bool invert2(double a, double b, double c, double d, double* inv) noexcept SONORA_RT {
+    const double det = a * d - b * c;
+    if (!(std::fabs(det) > 1e-3) || !std::isfinite(det)) return false;
+    const double q = 1.0 / det;
+    inv[0] = d * q;
+    inv[1] = -b * q;
+    inv[2] = -c * q;
+    inv[3] = a * q;
     return true;
 }
 
-// An admittance between two nodes, in the full node matrix.
-template <class T>
-void stamp(T (&a)[kNodes][kNodes], Node from, Node to, T y) noexcept {
-    if (from == to) return;
-    a[from][from] += y;
-    a[to][to] += y;
-    a[from][to] -= y;
-    a[to][from] -= y;
+// (I - K Ji)^-1 for one valve.
+inline bool newton_inverse(const double (&k)[kPorts][kPorts], const double* ji, double (&inv)[kPorts][kPorts],
+                           std::integral_constant<std::uint32_t, 2>) noexcept SONORA_RT {
+    double m[4];
+    if (!invert2(1.0 - (k[0][0] * ji[0] + k[0][1] * ji[2]), -k[0][0] * ji[1],
+                 -(k[1][0] * ji[0] + k[1][1] * ji[2]), 1.0 - k[1][0] * ji[1], m))
+        return false;
+    inv[0][0] = m[0];
+    inv[0][1] = m[1];
+    inv[1][0] = m[2];
+    inv[1][1] = m[3];
+    return true;
 }
 
-double taper(PotTaper law, double x) noexcept SONORA_RT {
-    switch (law) {
-        case PotTaper::Log: return tone_stack_log_taper(x);
-        case PotTaper::ReverseLog: return 1.0 - tone_stack_log_taper(1.0 - x);
-        case PotTaper::Linear: break;
-    }
-    return x;
-}
-
-// Cubic Hermite from values and slopes on a uniform grid (triode.h, Table).
-struct Table {
-    double lo = 0.0, hi = 0.0, inv_h = 0.0;
-    int last = 0;
-    std::vector<double> c;
-
-    template <class F>
-    void build(double from, double to, F law) {
-        constexpr double per_volt = 128.0;
-        const auto n = static_cast<std::uint32_t>((to - from) * per_volt) + 1;
-        const double h = 1.0 / per_volt;
-        lo = from;
-        inv_h = per_volt;
-        hi = from + (n - 1) * h;
-        last = static_cast<int>(n) - 2;
-        c.assign(static_cast<std::size_t>(n - 1) * 4, 0.0);
-        double f0 = 0.0, d0 = 0.0;
-        law(from, f0, d0);
-        for (std::uint32_t i = 0; i + 1 < n; ++i) {
-            double f1 = 0.0, d1 = 0.0;
-            law(from + (i + 1) * h, f1, d1);
-            double* k = &c[static_cast<std::size_t>(i) * 4];
-            k[0] = f0;
-            k[1] = d0 * h;
-            k[2] = 3.0 * (f1 - f0) - (2.0 * d0 + d1) * h;
-            k[3] = 2.0 * (f0 - f1) + (d0 + d1) * h;
-            f0 = f1;
-            d0 = d1;
+// And for two, by blocks: P Q / R S, a valve each. A block too near singular
+// goes to Gauss-Jordan, which pivots.
+inline bool newton_inverse(const double (&k)[kPorts][kPorts], const double* ji, double (&inv)[kPorts][kPorts],
+                           std::integral_constant<std::uint32_t, 4>) noexcept SONORA_RT {
+    double a[kPorts][kPorts];
+    for (std::uint32_t r = 0; r < 4; ++r)
+        for (std::uint32_t t = 0; t < 2; ++t) {
+            const double* d = ji + 3 * t;
+            const double *kr = k[r] + 2 * t;
+            a[r][2 * t] = (r == 2 * t ? 1.0 : 0.0) - (kr[0] * d[0] + kr[1] * d[2]);
+            a[r][2 * t + 1] = (r == 2 * t + 1 ? 1.0 : 0.0) - kr[0] * d[1];
         }
-    }
-    bool eval(double x, double& y, double& dy) const noexcept SONORA_RT {
-        if (!(x >= lo && x < hi)) return false;
-        const double t = (x - lo) * inv_h;
-        int i = static_cast<int>(t);
-        i = i > last ? last : i;
-        const double s = t - static_cast<double>(i);
-        const double* k = &c[static_cast<std::size_t>(i) * 4];
-        y = k[0] + s * (k[1] + s * (k[2] + s * k[3]));
-        dy = (k[1] + s * (2.0 * k[2] + s * 3.0 * k[3])) * inv_h;
-        return true;
-    }
-};
+    double p[4], s[4];
+    if (!invert2(a[0][0], a[0][1], a[1][0], a[1][1], p)) return invert(a, inv, 4);
+    // X = R P^-1, Y = P^-1 Q
+    const double x00 = a[2][0] * p[0] + a[2][1] * p[2], x01 = a[2][0] * p[1] + a[2][1] * p[3];
+    const double x10 = a[3][0] * p[0] + a[3][1] * p[2], x11 = a[3][0] * p[1] + a[3][1] * p[3];
+    const double y00 = p[0] * a[0][2] + p[1] * a[1][2], y01 = p[0] * a[0][3] + p[1] * a[1][3];
+    const double y10 = p[2] * a[0][2] + p[3] * a[1][2], y11 = p[2] * a[0][3] + p[3] * a[1][3];
+    if (!invert2(a[2][2] - (x00 * a[0][2] + x01 * a[1][2]), a[2][3] - (x00 * a[0][3] + x01 * a[1][3]),
+                 a[3][2] - (x10 * a[0][2] + x11 * a[1][2]), a[3][3] - (x10 * a[0][3] + x11 * a[1][3]), s))
+        return invert(a, inv, 4);
+    const double z00 = s[0] * x00 + s[1] * x10, z01 = s[0] * x01 + s[1] * x11;
+    const double z10 = s[2] * x00 + s[3] * x10, z11 = s[2] * x01 + s[3] * x11;
+    inv[0][0] = p[0] + y00 * z00 + y01 * z10;
+    inv[0][1] = p[1] + y00 * z01 + y01 * z11;
+    inv[1][0] = p[2] + y10 * z00 + y11 * z10;
+    inv[1][1] = p[3] + y10 * z01 + y11 * z11;
+    inv[0][2] = -(y00 * s[0] + y01 * s[2]);
+    inv[0][3] = -(y00 * s[1] + y01 * s[3]);
+    inv[1][2] = -(y10 * s[0] + y11 * s[2]);
+    inv[1][3] = -(y10 * s[1] + y11 * s[3]);
+    inv[2][0] = -z00;
+    inv[2][1] = -z01;
+    inv[3][0] = -z10;
+    inv[3][1] = -z11;
+    inv[2][2] = s[0];
+    inv[2][3] = s[1];
+    inv[3][2] = s[2];
+    inv[3][3] = s[3];
+    return true;
+}
 
-struct Valve {
-    TriodeDevice device;
-    double inv_mu = 0.0;
-    Table ik, ig;  // cathode current of vpk / mu + vgk; grid current of vgk
+bool same_law(const TriodeDevice& a, const TriodeDevice& b) noexcept {
+    return a.g == b.g && a.mu == b.mu && a.gamma == b.gamma && a.c == b.c && a.gg == b.gg && a.xi == b.xi &&
+           a.cg == b.cg && a.ig0 == b.ig0;
+}
 
-    void build(const TriodeDevice& d) {
-        device = d;
-        inv_mu = 1.0 / d.mu;
-        // The published law read along one variable each (triode_currents).
-        const double ku = std::ceil(36.0 / d.c) + 1.0;
-        const double kg = std::ceil(36.0 / d.cg) + 1.0;
-        ik.build(-ku, ku, [&](double u, double& y, double& dy) {
-            const TriodeCurrents c = triode_currents(TriodeLaw::Dempwolf, device, u, 0.0);
-            y = c.ip + c.ig;
-            dy = c.dip_dvpk * device.mu;
-        });
-        ig.build(-kg, kg > 12.0 ? kg : 12.0, [&](double v, double& y, double& dy) {
-            const TriodeCurrents c = triode_currents(TriodeLaw::Dempwolf, device, v, 0.0);
-            y = c.ig;
-            dy = c.dig_dvgk;
-        });
-    }
-    // i = (ip, ig); ji = (dip/dvgk, dip/dvpk, dig/dvgk).
-    void eval(double vgk, double vpk, double* i, double* ji) const noexcept SONORA_RT {
-        double k, dk, g, dg;
-        const double u = vpk * inv_mu + vgk;
-        if (!ik.eval(u, k, dk)) triode_detail::tail_ik(device, u, k, dk);
-        if (!ig.eval(vgk, g, dg)) triode_detail::tail_ig(device, vgk, g, dg);
-        i[0] = k - g;
-        i[1] = g;
-        ji[0] = dk - dg;
-        ji[1] = dk * inv_mu;
-        ji[2] = dg;
-    }
-};
-
-struct Cap {
-    Node a = 0, b = 0;
-    double farads = 0.0;
-};
-
-// v = T x + Ti i, for every node (known ones included).
-struct Map {
-    double t[kNodes][kCols];
-    double ti[kNodes][kPorts];
-};
-
-// What one sample hands to the next.
-struct State {
-    double j[kCaps] = {};
-    double v[kPorts] = {};
-    double i[kPorts] = {};
-    double ji[3 * kMaxTriodes] = {};
-    double m[kPorts][kPorts] = {};  // (I - K Ji)^-1: the predictor and the slope
-    bool at_rest = true;            // nothing but silence since the operating point
-    bool failed = false;
-};
+std::shared_ptr<const Valve> table_for(ValveTables::Impl& tables, const TriodeDevice& d) {
+    for (const auto& v : tables.valve)
+        if (same_law(v->device, d)) return v;
+    tables.valve.push_back(std::make_shared<const Valve>(d));
+    return tables.valve.back();
+}
 
 }  // namespace
 
-struct CircuitCell::Impl {
-    CircuitSpec spec;
-    bool ready = false;
-    double fs = 0.0, input_v = 0.0;
-    double controls[kMaxControls] = {};
-    std::uint32_t control_count = 0;
-
-    // Fixed by the topology.
-    std::uint32_t free_count = 0;
-    Node free_node[kNodes] = {};
-    bool is_supply[kNodes] = {};
-    double supply_v[kNodes] = {};
-    Cap cap[kCaps] = {};
-    std::uint32_t caps = 0, ports = 0;
-    Node pos[kPorts] = {}, neg[kPorts] = {};
-    Valve valve[kMaxTriodes];
-
-    // Rebuilt when a pot moves.
-    Map map = {};
-    double wp[kPorts][kCols] = {};
-    double k[kPorts][kPorts] = {};
-    double wj[kCaps][kCols] = {};
-    double ij[kCaps][kPorts] = {};
-
-    State op, past, next;
-    double op_node[kNodes] = {};
-    bool op_stale = false;
-    std::uint32_t max_iter = 0;
-    std::uint64_t restart_count = 0;
-
-    std::uint32_t cols() const noexcept { return caps + 3; }
-
-    const char* describe(const CircuitSpec& s);
-    template <class T>
-    void stamp_resistive(T (&a)[kNodes][kNodes]) const noexcept;
-    bool solve_map(const double (&a)[kNodes][kNodes], Map& out) const noexcept;
-    bool build_matrices() noexcept SONORA_RT;
-    bool solve_operating_point() noexcept SONORA_RT;
-    bool newton_dc(const double* p, const double (&kdc)[kPorts][kPorts], double* v) const noexcept;
-    void currents(const double* v, double* i, double* ji) const noexcept SONORA_RT;
-    void jacobian(const double (&kk)[kPorts][kPorts], const double* ji, double (&a)[kPorts][kPorts]) const noexcept;
-    void solve_sample(double input, double feedback, double* out) noexcept SONORA_RT;
-    void write_outputs(const double* x, const double* i, double* out) const noexcept SONORA_RT;
-};
-
-// Checks the parts list and lists what never changes. Null when it is good.
-const char* CircuitCell::Impl::describe(const CircuitSpec& s) {
-    spec = s;
-    free_count = caps = ports = 0;
-    bool used[kNodes] = {};
-    for (std::uint32_t n = 0; n < kNodes; ++n) {
-        is_supply[n] = false;
-        supply_v[n] = 0.0;
-    }
-    if (s.triodes > kMaxTriodes) return "too many triodes";
-    if (s.outputs < 1 || s.outputs > kMaxOutputs) return "the number of outputs is out of range";
-    const auto use = [&](Node n) {
-        if (n >= kNodes) return false;
-        used[n] = true;
-        return true;
-    };
-    for (const Part& part : s.part) {
-        if (part.kind == PartKind::End) break;
-        if (part.kind == PartKind::Supply) {
-            if (!use(part.a) || part.a < kFirstFree) return "a supply holds a node it cannot";
-            if (is_supply[part.a] || !std::isfinite(part.value.v)) return "a supply is doubled or not finite";
-            is_supply[part.a] = true;
-            supply_v[part.a] = part.value.v;
-            continue;
-        }
-        if (!use(part.a) || !use(part.b)) return "a part names a node out of range";
-        if (!(part.value.v > 0.0) || !std::isfinite(part.value.v)) return "a part's value is not positive";
-        if (part.kind == PartKind::Capacitor) cap[caps++] = {part.a, part.b, part.value.v};
-        if (part.kind == PartKind::Pot) {
-            if (!use(part.w)) return "a part names a node out of range";
-            if (part.control >= control_count) return "a part names a control out of range";
-        }
-    }
-    for (std::uint32_t t = 0; t < s.triodes; ++t) {
-        const TriodeAt& at = s.triode[t];
-        if (!use(at.grid) || !use(at.plate) || !use(at.cathode)) return "a valve names a node out of range";
-        const TriodeDevice& d = at.device;
-        if (!(d.mu > 0.0 && d.c > 0.0 && d.cg > 0.0 && d.c_gp >= 0.0)) return "a valve's figures are not positive";
-        pos[ports] = at.grid;
-        neg[ports++] = at.cathode;
-        pos[ports] = at.plate;
-        neg[ports++] = at.cathode;
-        if (d.c_gp > 0.0) cap[caps++] = {at.grid, at.plate, d.c_gp};
-    }
-    for (std::uint32_t o = 0; o < s.outputs; ++o)
-        if (!use(s.output[o])) return "an output names a node out of range";
-
-    // A node floats when no chain of resistors reaches a held voltage: there
-    // is then no operating point, whatever capacitors and valves touch it.
-    bool reached[kNodes] = {};
-    for (std::uint32_t n = 0; n < kNodes; ++n) reached[n] = n < kFirstFree || is_supply[n];
-    for (std::uint32_t pass = 0; pass < kNodes; ++pass) {
-        const auto join = [&](Node a, Node b) {
-            if (reached[a] || reached[b]) reached[a] = reached[b] = true;
-        };
-        for (const Part& part : s.part) {
-            if (part.kind == PartKind::End) break;
-            if (part.kind == PartKind::Resistor) join(part.a, part.b);
-            if (part.kind == PartKind::Pot) {
-                join(part.a, part.w);
-                join(part.w, part.b);
-            }
-        }
-    }
-    for (std::uint32_t n = kFirstFree; n < kNodes; ++n) {
-        if (!used[n] || is_supply[n]) continue;
-        if (!reached[n]) return "a node floats";
-        free_node[free_count++] = static_cast<Node>(n);
-    }
-    return nullptr;
-}
-
-template <class T>
-void CircuitCell::Impl::stamp_resistive(T (&a)[kNodes][kNodes]) const noexcept {
-    for (std::uint32_t r = 0; r < kNodes; ++r)
-        for (std::uint32_t c = 0; c < kNodes; ++c) a[r][c] = T(0.0);
-    for (const Part& part : spec.part) {
-        if (part.kind == PartKind::End) break;
-        if (part.kind == PartKind::Resistor) stamp(a, part.a, part.b, T(1.0 / part.value.v));
-        if (part.kind == PartKind::Pot) {
-            const double f = taper(part.taper, controls[part.control]);
-            const double low = part.value.v * f, high = part.value.v * (1.0 - f);
-            stamp(a, part.w, part.b, T(1.0 / (low > kMinOhms ? low : kMinOhms)));
-            stamp(a, part.a, part.w, T(1.0 / (high > kMinOhms ? high : kMinOhms)));
-        }
+void CircuitCell::Impl::refresh_base(State& s) const noexcept {
+    for (std::uint32_t r = 0; r < ports + spec.outputs; ++r) {
+        double acc = front_w[r][caps];
+        for (std::uint32_t m = 0; m < caps; ++m) acc += front_w[r][m] * s.j[m];
+        s.base[r] = acc;
     }
 }
 
-bool CircuitCell::Impl::solve_map(const double (&a)[kNodes][kNodes], Map& out) const noexcept {
-    double aff[kNodes][kNodes], s[kNodes][kNodes];
-    const std::uint32_t n = free_count;
-    for (std::uint32_t r = 0; r < n; ++r)
-        for (std::uint32_t c = 0; c < n; ++c) aff[r][c] = a[free_node[r]][free_node[c]];
-    if (!invert(aff, s, n)) return false;
-
-    const std::uint32_t u = caps, f = caps + 1, one = caps + 2;
-    for (std::uint32_t node = 0; node < kNodes; ++node) {
-        for (std::uint32_t c = 0; c < cols(); ++c) out.t[node][c] = 0.0;
-        for (std::uint32_t c = 0; c < kPorts; ++c) out.ti[node][c] = 0.0;
-        if (is_supply[node]) out.t[node][one] = supply_v[node];
-    }
-    out.t[kInput][u] = 1.0;
-    out.t[kFeedback][f] = 1.0;
-
-    // The free rows' right-hand side: histories, what the held nodes push
-    // through the matrix, and the valves' currents.
-    double rhs[kNodes][kCols], rhs_i[kNodes][kPorts];
-    for (std::uint32_t r = 0; r < n; ++r) {
-        const Node node = free_node[r];
-        for (std::uint32_t m = 0; m < caps; ++m)
-            rhs[r][m] = (cap[m].a == node ? 1.0 : 0.0) - (cap[m].b == node ? 1.0 : 0.0);
-        rhs[r][u] = -a[node][kInput];
-        rhs[r][f] = -a[node][kFeedback];
-        double held = 0.0;
-        for (std::uint32_t h = kFirstFree; h < kNodes; ++h)
-            if (is_supply[h]) held -= a[node][h] * supply_v[h];
-        rhs[r][one] = held;
-        // Currents are ordered (ip, ig) per valve and ports (vgk, vpk), so
-        // current c leaves the node port c ^ 1 starts at, into the cathode.
-        for (std::uint32_t c = 0; c < ports; ++c)
-            rhs_i[r][c] = (neg[c] == node ? 1.0 : 0.0) - (pos[c ^ 1u] == node ? 1.0 : 0.0);
-    }
-    for (std::uint32_t r = 0; r < n; ++r) {
-        const Node node = free_node[r];
-        for (std::uint32_t c = 0; c < cols(); ++c) {
-            double acc = 0.0;
-            for (std::uint32_t q = 0; q < n; ++q) acc += s[r][q] * rhs[q][c];
-            out.t[node][c] = acc;
-        }
-        for (std::uint32_t c = 0; c < ports; ++c) {
-            double acc = 0.0;
-            for (std::uint32_t q = 0; q < n; ++q) acc += s[r][q] * rhs_i[q][c];
-            out.ti[node][c] = acc;
-        }
-    }
-    return true;
+// Back to the operating point. When a pot has moved since that was solved, it
+// is not this circuit's rest: play on from it instead of holding it.
+void CircuitCell::Impl::rest() noexcept {
+    past = op;
+    past.at_rest = !op_stale;
+    if (op_stale) refresh_base(past);
 }
 
-bool CircuitCell::Impl::build_matrices() noexcept {
-    double a[kNodes][kNodes];
-    stamp_resistive(a);
-    for (std::uint32_t m = 0; m < caps; ++m) stamp(a, cap[m].a, cap[m].b, 2.0 * cap[m].farads * fs);
-    if (!solve_map(a, map)) return false;
-    for (std::uint32_t p = 0; p < ports; ++p) {
-        for (std::uint32_t c = 0; c < cols(); ++c) wp[p][c] = map.t[pos[p]][c] - map.t[neg[p]][c];
-        for (std::uint32_t c = 0; c < ports; ++c) k[p][c] = map.ti[pos[p]][c] - map.ti[neg[p]][c];
-    }
-    // Trapezoidal companion: J' = 2 gc (va - vb) - J.
-    for (std::uint32_t m = 0; m < caps; ++m) {
-        const double two = 4.0 * cap[m].farads * fs;
-        for (std::uint32_t c = 0; c < cols(); ++c)
-            wj[m][c] = two * (map.t[cap[m].a][c] - map.t[cap[m].b][c]) - (c == m ? 1.0 : 0.0);
-        for (std::uint32_t c = 0; c < ports; ++c) ij[m][c] = two * (map.ti[cap[m].a][c] - map.ti[cap[m].b][c]);
-    }
-    return true;
+// The circuit has changed and nothing has been played: go to its new rest.
+void CircuitCell::Impl::settle() noexcept {
+    op_stale = true;
+    solve_operating_point(false);
+    rest();
+    trial.kind = Trial::Kind::None;
 }
 
-void CircuitCell::Impl::currents(const double* v, double* i, double* ji) const noexcept {
-    for (std::uint32_t t = 0; t < spec.triodes; ++t) valve[t].eval(v[2 * t], v[2 * t + 1], i + 2 * t, ji + 3 * t);
-}
-
-// A = I - K Ji, the Newton matrix of v = p + K i(v).
-void CircuitCell::Impl::jacobian(const double (&kk)[kPorts][kPorts], const double* ji,
-                                 double (&a)[kPorts][kPorts]) const noexcept {
-    for (std::uint32_t r = 0; r < ports; ++r) {
-        for (std::uint32_t c = 0; c < ports; c += 2) {
-            const double* d = ji + 3 * (c / 2);
-            a[r][c] = (r == c ? 1.0 : 0.0) - (kk[r][c] * d[0] + kk[r][c + 1] * d[2]);
-            a[r][c + 1] = (r == c + 1 ? 1.0 : 0.0) - kk[r][c] * d[1];
-        }
-    }
-}
-
-// Damped Newton at DC, at most 200 steps, from the voltages given.
-bool CircuitCell::Impl::newton_dc(const double* p, const double (&kdc)[kPorts][kPorts], double* v) const noexcept {
-    for (std::uint32_t it = 0; it < 200; ++it) {
-        double i[kPorts], ji[3 * kMaxTriodes], a[kPorts][kPorts], inv[kPorts][kPorts], f[kPorts];
-        currents(v, i, ji);
-        for (std::uint32_t r = 0; r < ports; ++r) {
-            double acc = p[r] - v[r];
-            for (std::uint32_t c = 0; c < ports; ++c) acc += kdc[r][c] * i[c];
-            f[r] = acc;
-        }
-        jacobian(kdc, ji, a);
-        if (!invert(a, inv, ports)) return false;
-        double d[kPorts], big = 0.0;
-        for (std::uint32_t r = 0; r < ports; ++r) {
-            double acc = 0.0;
-            for (std::uint32_t c = 0; c < ports; ++c) acc += inv[r][c] * f[c];
-            d[r] = acc;
-            big = std::fmax(big, std::fabs(acc));
-        }
-        if (!std::isfinite(big)) return false;
-        const double scale = big > 10.0 ? 10.0 / big : 1.0;
-        for (std::uint32_t r = 0; r < ports; ++r) v[r] += scale * d[r];
-        if (big < 1e-9) return true;
-    }
-    return false;
-}
-
-// The capacitors open: fills `op` and `op_node`. Bounded, so a reset() after a
-// moved pot may run it.
-bool CircuitCell::Impl::solve_operating_point() noexcept {
-    double a[kNodes][kNodes];
-    stamp_resistive(a);
-    Map dc;
-    if (!solve_map(a, dc)) return false;
-    double p[kPorts] = {}, kdc[kPorts][kPorts] = {}, vmax = 0.0;
-    for (std::uint32_t n = 0; n < kNodes; ++n)
-        if (is_supply[n]) vmax = std::fmax(vmax, std::fabs(supply_v[n]));
-    const std::uint32_t u = caps, one = caps + 2;
-    for (std::uint32_t r = 0; r < ports; ++r) {
-        p[r] = (dc.t[pos[r]][u] - dc.t[neg[r]][u]) * input_v + dc.t[pos[r]][one] - dc.t[neg[r]][one];
-        for (std::uint32_t c = 0; c < ports; ++c) kdc[r][c] = dc.ti[pos[r]][c] - dc.ti[neg[r]][c];
-    }
-    State s;
-    if (ports > 0) {
-        double v[kPorts] = {};
-        for (std::uint32_t r = 0; r < ports; ++r) v[r] = (r & 1) != 0 ? 0.5 * vmax : -1.0;
-        bool ok = newton_dc(p, kdc, v);
-        if (!ok) {
-            // Source stepping, when the direct start is too far.
-            for (std::uint32_t r = 0; r < ports; ++r) v[r] = 0.0;
-            for (int step = 1; step <= 20; ++step) {
-                double scaled[kPorts];
-                for (std::uint32_t r = 0; r < ports; ++r) scaled[r] = p[r] * (step / 20.0);
-                ok = newton_dc(scaled, kdc, v);
-            }
-        }
-        if (!ok) return false;
-        for (std::uint32_t r = 0; r < ports; ++r) s.v[r] = v[r];
-        currents(v, s.i, s.ji);
-        double m[kPorts][kPorts];
-        jacobian(k, s.ji, m);  // the predictor uses the running circuit's K
-        if (!invert(m, s.m, ports)) return false;
-    }
-    for (std::uint32_t n = 0; n < kNodes; ++n) {
-        double acc = dc.t[n][u] * input_v + dc.t[n][one];
-        for (std::uint32_t c = 0; c < ports; ++c) acc += dc.ti[n][c] * s.i[c];
-        op_node[n] = acc;
-    }
-    for (std::uint32_t m = 0; m < caps; ++m)
-        s.j[m] = 2.0 * cap[m].farads * fs * (op_node[cap[m].a] - op_node[cap[m].b]);
-    op = s;
-    op_stale = false;
-    return true;
-}
-
-void CircuitCell::Impl::write_outputs(const double* x, const double* i, double* out) const noexcept {
-    for (std::uint32_t o = 0; o < spec.outputs; ++o) {
-        const Node node = spec.output[o];
-        double acc = 0.0;
-        for (std::uint32_t c = 0; c < cols(); ++c) acc += map.t[node][c] * x[c];
-        for (std::uint32_t c = 0; c < ports; ++c) acc += map.ti[node][c] * i[c];
-        out[o] = acc;
-    }
-}
-
-void CircuitCell::Impl::solve_sample(double input, double feedback, double* out) noexcept {
-    double u = std::isfinite(input) ? clamp(input, -kMaxInputV, kMaxInputV) : input_v;
-    const double f = std::isfinite(feedback) ? clamp(feedback, -kMaxInputV, kMaxInputV) : 0.0;
-
-    // Silence at rest is rest, to the bit: the operating point is only as
-    // exact as its own solve, and a host's preroll must not move the state.
-    if (past.at_rest && u == input_v && f == 0.0) {
-        next = past;
-        for (std::uint32_t o = 0; o < spec.outputs; ++o) out[o] = op_node[spec.output[o]];
-        return;
-    }
-
-    double x[kCols];
-    for (std::uint32_t m = 0; m < caps; ++m) x[m] = past.j[m];
-    x[caps] = u;
-    x[caps + 1] = f;
-    x[caps + 2] = 1.0;
-
-    double p[kPorts], v[kPorts], i[kPorts], r0[kPorts];
-    double ji[3 * kMaxTriodes] = {};
-    for (std::uint32_t r = 0; r < ports; ++r) {
-        double acc = 0.0;
-        for (std::uint32_t c = 0; c < cols(); ++c) acc += wp[r][c] * x[c];
-        p[r] = acc;
-        for (std::uint32_t c = 0; c < ports; ++c) acc += k[r][c] * past.i[c];
-        r0[r] = acc - past.v[r];
+// The ports' voltages for what the linear part gives them, p; into `trial`.
+template <std::uint32_t P>
+bool CircuitCell::Impl::newton(const double* p) noexcept {
+    double v[P], i[P], ji[3 * kMaxTriodes] = {}, r0[P];
+    for (std::uint32_t r = 0; r < P; ++r) {
+        double acc = p[r] - past.v[r];
+        for (std::uint32_t c = 0; c < P; ++c) acc += k[r][c] * past.i[c];
+        r0[r] = acc;
     }
     // Predictor: one step from the last solution with its own Jacobian.
-    for (std::uint32_t r = 0; r < ports; ++r) {
+    for (std::uint32_t r = 0; r < P; ++r) {
         double acc = past.v[r];
-        for (std::uint32_t c = 0; c < ports; ++c) acc += past.m[r][c] * r0[c];
+        for (std::uint32_t c = 0; c < P; ++c) acc += past.m[r][c] * r0[c];
         v[r] = acc;
     }
     // Across a change of regime that Jacobian is the wrong one (from cut-off
     // it sees nothing to hold the grid; triode_solve.h). Start no further
     // into grid current than +1 V, nor lower on a plate than 10 V, unless
     // the valve was already there.
-    for (std::uint32_t r = 0; r < ports; r += 2) {
-        v[r] = std::fmin(v[r], std::fmax(1.0, past.v[r]));
-        v[r + 1] = std::fmax(v[r + 1], std::fmin(10.0, past.v[r + 1]));
+    for (std::uint32_t r = 0; r < P; r += 2) {
+        v[r] = std::min(v[r], std::max(kGridStepV, past.v[r]));
+        v[r + 1] = std::max(v[r + 1], std::min(10.0, past.v[r + 1]));
     }
 
     std::uint32_t it = 0;
-    bool converged = ports == 0;
-    double a[kPorts][kPorts], inv[kPorts][kPorts] = {};
+    bool converged = false;
     while (!converged && it < CircuitCell::kMaxIterations) {
         ++it;
         currents(v, i, ji);
-        double res[kPorts], d[kPorts], big = 0.0;
-        for (std::uint32_t r = 0; r < ports; ++r) {
+        double res[P], d[P], big = 0.0;
+        for (std::uint32_t r = 0; r < P; ++r) {
             double acc = p[r] - v[r];
-            for (std::uint32_t c = 0; c < ports; ++c) acc += k[r][c] * i[c];
+            for (std::uint32_t c = 0; c < P; ++c) acc += k[r][c] * i[c];
             res[r] = acc;
         }
-        jacobian(k, ji, a);
-        if (!invert(a, inv, ports)) break;
+        if (!newton_inverse(k, ji, trial.m, std::integral_constant<std::uint32_t, P>{})) break;
         converged = true;
-        for (std::uint32_t r = 0; r < ports; ++r) {
+        for (std::uint32_t r = 0; r < P; ++r) {
             double acc = 0.0;
-            for (std::uint32_t c = 0; c < ports; ++c) acc += inv[r][c] * res[c];
+            for (std::uint32_t c = 0; c < P; ++c) acc += trial.m[r][c] * res[c];
             d[r] = acc;
-            big = std::fmax(big, std::fabs(acc));
+            big = std::max(big, std::fabs(acc));
             converged = converged && std::fabs(acc) < ((r & 1) != 0 ? kPlateTolV : kGridTolV);
         }
         // Against an absurd Jacobian only (triode_solve.h: not damping).
         const double scale = big > kMaxStepV ? kMaxStepV / big : 1.0;
-        for (std::uint32_t r = 0; r < ports; ++r) {
-            d[r] *= scale;
-            v[r] += d[r];
-        }
+        for (std::uint32_t r = 0; r < P; ++r) d[r] *= scale;
+        // Cut-off knows nothing of what lies above it: from there a follower
+        // would be thrown far into grid current, back below cut-off, and round
+        // again until the bound. No step out of it passes 0 V.
+        for (std::uint32_t g = 0; g < P; g += 2) d[g] = std::min(d[g], std::max(0.0, v[g] + kGridStepV) - v[g]);
+        for (std::uint32_t r = 0; r < P; ++r) v[r] += d[r];
         // The currents at the new point, to first order.
-        for (std::uint32_t t = 0; t < spec.triodes; ++t) {
-            const std::uint32_t g = 2 * t;
-            i[g] += ji[3 * t] * d[g] + ji[3 * t + 1] * d[g + 1];
-            i[g + 1] += ji[3 * t + 2] * d[g];
+        for (std::uint32_t g = 0; g < P; g += 2) {
+            const double* s = ji + 3 * (g / 2);
+            i[g] += s[0] * d[g] + s[1] * d[g + 1];
+            i[g + 1] += s[2] * d[g];
         }
     }
     if (it > max_iter) max_iter = it;
-
-    bool sane = converged;
-    for (std::uint32_t r = 0; r < ports; ++r) sane = sane && std::fabs(v[r]) <= kMaxPortV && std::isfinite(i[r]);
-    if (sane) {
-        for (std::uint32_t m = 0; m < caps; ++m) {
-            double acc = 0.0;
-            for (std::uint32_t c = 0; c < cols(); ++c) acc += wj[m][c] * x[c];
-            for (std::uint32_t c = 0; c < ports; ++c) acc += ij[m][c] * i[c];
-            next.j[m] = acc;
-            sane = sane && std::isfinite(acc);
-        }
+    for (std::uint32_t r = 0; r < P; ++r) {
+        converged = converged && std::fabs(v[r]) <= kMaxPortV && std::isfinite(i[r]);
+        trial.v[r] = v[r];
+        trial.i[r] = i[r];
     }
-    if (!sane) {
-        // Left in place, a state Newton could not hold feeds the histories.
-        next = op;
-        next.at_rest = !op_stale;
-        next.failed = true;
+    for (std::uint32_t c = 0; c < 3 * kMaxTriodes; ++c) trial.ji[c] = ji[c];
+    return converged;
+}
+
+void CircuitCell::Impl::solve_sample(double input, double feedback, double* out) noexcept {
+    const double u = std::isfinite(input) ? clamp(input, -kMaxInputV, kMaxInputV) : input_v;
+    const double f = std::isfinite(feedback) ? clamp(feedback, -kMaxInputV, kMaxInputV) : 0.0;
+    trial.u = u;
+    trial.f = f;
+
+    // Silence at rest is rest, to the bit: the operating point is only as
+    // exact as its own solve, and a host's preroll must not move the state.
+    if (past.at_rest && u == input_v && f == 0.0) {
+        trial.kind = Trial::Kind::Rest;
+        for (std::uint32_t r = 0; r < 3 * kMaxTriodes; ++r) trial.ji[r] = past.ji[r];
+        for (std::uint32_t r = 0; r < kPorts; ++r)
+            for (std::uint32_t c = 0; c < kPorts; ++c) trial.m[r][c] = past.m[r][c];
         for (std::uint32_t o = 0; o < spec.outputs; ++o) out[o] = op_node[spec.output[o]];
         return;
     }
-    for (std::uint32_t r = 0; r < ports; ++r) {
-        next.v[r] = v[r];
-        next.i[r] = i[r];
-        for (std::uint32_t c = 0; c < ports; ++c) next.m[r][c] = inv[r][c];
+
+    double p[kFrontRows];
+    for (std::uint32_t r = 0; r < ports + spec.outputs; ++r) p[r] = past.base[r] + front_u[r] * u + front_f[r] * f;
+    const bool converged = ports == 2 ? newton<2>(p) : ports == 4 ? newton<4>(p) : true;
+    bool sane = converged;
+    for (std::uint32_t o = 0; o < spec.outputs; ++o) {
+        double acc = p[ports + o];
+        for (std::uint32_t c = 0; c < ports; ++c) acc += out_i[o][c] * trial.i[c];
+        out[o] = acc;
+        sane = sane && std::isfinite(acc);
     }
-    for (std::uint32_t t = 0; t < 3 * spec.triodes; ++t) next.ji[t] = ji[t];
-    next.at_rest = false;
-    next.failed = false;
-    write_outputs(x, i, out);
+    trial.kind = sane ? Trial::Kind::Solved : Trial::Kind::Failed;
+    if (!sane)
+        for (std::uint32_t o = 0; o < spec.outputs; ++o) out[o] = op_node[spec.output[o]];
 }
+
+// The histories of the next sample, from a trial that was solved.
+template <std::uint32_t P>
+void CircuitCell::Impl::advance() noexcept {
+    double x[kNextCols];
+    for (std::uint32_t m = 0; m < caps; ++m) x[m] = past.j[m];
+    x[caps] = 1.0;
+    x[caps + 1] = trial.u;
+    x[caps + 2] = trial.f;
+    double y[kNextRows];
+    const std::uint32_t rows = caps + ports + spec.outputs;
+    multiply(next_w, rows, next_cols, x, y);
+    double i[P + 1];
+    for (std::uint32_t c = 0; c < P; ++c) i[c] = trial.i[c];
+    double sum = 0.0;
+    for (std::uint32_t r = 0; r < rows; ++r) {
+        double acc = 0.0;
+        for (std::uint32_t c = 0; c < P; ++c) acc += next_i[r][c] * i[c];
+        y[r] += acc;
+        sum += std::fabs(y[r]);
+    }
+    if (!std::isfinite(sum)) {
+        ++restart_count;
+        rest();
+        return;
+    }
+    for (std::uint32_t m = 0; m < caps; ++m) past.j[m] = y[m];
+    for (std::uint32_t r = caps; r < rows; ++r) past.base[r - caps] = y[r];
+    for (std::uint32_t r = 0; r < P; ++r) {
+        past.v[r] = trial.v[r];
+        past.i[r] = i[r];
+        for (std::uint32_t c = 0; c < P; ++c) past.m[r][c] = trial.m[r][c];
+    }
+    for (std::uint32_t c = 0; c < 3 * (P / 2); ++c) past.ji[c] = trial.ji[c];
+    past.at_rest = false;
+}
+
+ValveTables::ValveTables() : p_(std::make_unique<Impl>()) {}
+ValveTables::~ValveTables() = default;
 
 CircuitCell::CircuitCell() : p_(std::make_unique<Impl>()) {}
 CircuitCell::~CircuitCell() = default;
@@ -623,7 +295,7 @@ CircuitCell::CircuitCell(CircuitCell&&) noexcept = default;
 CircuitCell& CircuitCell::operator=(CircuitCell&&) noexcept = default;
 
 bool CircuitCell::prepare(const CircuitSpec& spec, double sample_rate, double input_v, const double* controls,
-                          std::uint32_t control_count, const char** error) {
+                          std::uint32_t control_count, const char** error, ValveTables* tables) {
     Impl& d = *p_;
     d.ready = false;
     const auto fail = [&](const char* why) {
@@ -640,8 +312,10 @@ bool CircuitCell::prepare(const CircuitSpec& spec, double sample_rate, double in
     for (std::uint32_t c = 0; c < kMaxControls; ++c)
         d.controls[c] = c < control_count && std::isfinite(controls[c]) ? clamp(controls[c], 0.0, 1.0) : 0.0;
     if (const char* why = d.describe(spec)) return fail(why);
-    for (std::uint32_t t = 0; t < d.spec.triodes; ++t) d.valve[t].build(d.spec.triode[t].device);
-    if (!d.build_matrices() || !d.solve_operating_point()) return fail("there is no operating point");
+    ValveTables own;
+    for (std::uint32_t t = 0; t < d.spec.triodes; ++t)
+        d.valve[t] = table_for(*(tables != nullptr ? tables : &own)->p_, d.spec.triode[t].device);
+    if (!d.build_matrices() || !d.solve_operating_point(true)) return fail("there is no operating point");
     d.restart_count = 0;
     d.ready = true;
     reset();
@@ -651,10 +325,18 @@ bool CircuitCell::prepare(const CircuitSpec& spec, double sample_rate, double in
 void CircuitCell::reset() noexcept {
     Impl& d = *p_;
     if (!d.ready) return;
-    if (d.op_stale) d.solve_operating_point();
-    d.past = d.op;
-    d.next = d.op;
+    if (d.op_stale) d.solve_operating_point(false);
+    d.rest();
+    d.trial.kind = Trial::Kind::None;
     d.max_iter = 0;
+}
+
+void CircuitCell::set_rest_input(double input_v) noexcept {
+    Impl& d = *p_;
+    if (!d.ready || !std::isfinite(input_v) || input_v == d.input_v) return;
+    d.input_v = input_v;
+    if (d.past.at_rest) d.settle();
+    else d.op_stale = true;
 }
 
 void CircuitCell::set_controls(const double* controls) noexcept {
@@ -672,11 +354,11 @@ void CircuitCell::set_controls(const double* controls) noexcept {
     if (!moved || !d.build_matrices()) return;
     // The histories stay, so charge is kept. At rest there is nothing to
     // keep: move to the new operating point. Otherwise reset() will.
-    if (d.past.at_rest && d.solve_operating_point()) {
-        d.past = d.op;
-        d.next = d.op;
+    if (d.past.at_rest) {
+        d.settle();
     } else {
         d.op_stale = true;
+        d.refresh_base(d.past);
     }
 }
 
@@ -690,77 +372,64 @@ void CircuitCell::solve(double input, double feedback, double* out) noexcept {
 
 void CircuitCell::commit() noexcept {
     Impl& d = *p_;
-    if (d.next.failed) ++d.restart_count;
-    d.past = d.next;
-    d.past.failed = false;
+    const Trial::Kind kind = d.trial.kind;
+    d.trial.kind = Trial::Kind::None;
+    if (kind == Trial::Kind::Solved) {
+        if (d.ports == 2) d.advance<2>();
+        else if (d.ports == 4) d.advance<4>();
+        else d.advance<0>();
+    } else if (kind == Trial::Kind::Failed) {
+        // Left in place, a state Newton could not hold feeds the histories.
+        ++d.restart_count;
+        d.rest();
+    }
 }
 
 double CircuitCell::feedback_slope(std::uint32_t output) const noexcept {
     const Impl& d = *p_;
-    if (!d.ready || output >= d.spec.outputs || d.next.failed) return 0.0;
-    const Node node = d.spec.output[output];
-    const std::uint32_t f = d.caps + 1;
+    if (!d.ready || output >= d.spec.outputs || d.trial.kind == Trial::Kind::Failed) return 0.0;
     // dv/df = (I - K Ji)^-1 dp/df; di/df = Ji dv/df.
     double dv[kPorts] = {};
     for (std::uint32_t r = 0; r < d.ports; ++r)
-        for (std::uint32_t c = 0; c < d.ports; ++c) dv[r] += d.next.m[r][c] * d.wp[c][f];
-    double slope = d.map.t[node][f];
+        for (std::uint32_t c = 0; c < d.ports; ++c) dv[r] += d.trial.m[r][c] * d.front_f[c];
+    double slope = d.front_f[d.ports + output];
     for (std::uint32_t t = 0; t < d.spec.triodes; ++t) {
         const std::uint32_t g = 2 * t;
-        const double* ji = d.next.ji + 3 * t;
-        slope += d.map.ti[node][g] * (ji[0] * dv[g] + ji[1] * dv[g + 1]);
-        slope += d.map.ti[node][g + 1] * (ji[2] * dv[g]);
+        const double* ji = d.trial.ji + 3 * t;
+        slope += d.out_i[output][g] * (ji[0] * dv[g] + ji[1] * dv[g + 1]);
+        slope += d.out_i[output][g + 1] * (ji[2] * dv[g]);
     }
     return slope;
 }
 
-double CircuitCell::rest_voltage(Node n) const noexcept { return n < kNodes ? p_->op_node[n] : 0.0; }
+bool CircuitCell::at_rest() const noexcept { return p_->past.at_rest; }
 
-std::complex<double> CircuitCell::small_signal(double hz, std::uint32_t output) const {
-    using C = std::complex<double>;
-    const Impl& d = *p_;
-    if (!d.ready || output >= d.spec.outputs) return 0.0;
-    C a[kNodes][kNodes];
-    d.stamp_resistive(a);
-    const C jw(0.0, kTwoPi * hz);
-    for (std::uint32_t m = 0; m < d.caps; ++m) stamp(a, d.cap[m].a, d.cap[m].b, jw * d.cap[m].farads);
-    // The linearised valves: current into the cathode, by node voltages.
-    for (std::uint32_t t = 0; t < d.spec.triodes; ++t) {
-        const TriodeAt& at = d.spec.triode[t];
-        const double* ji = d.op.ji + 3 * t;
-        const auto source = [&](Node from, double dvgk, double dvpk) {
-            const auto row = [&](Node r, double sign) {
-                a[r][at.grid] += sign * dvgk;
-                a[r][at.plate] += sign * dvpk;
-                a[r][at.cathode] -= sign * (dvgk + dvpk);
-            };
-            row(from, 1.0);
-            row(at.cathode, -1.0);
-        };
-        source(at.plate, ji[0], ji[1]);
-        source(at.grid, ji[2], 0.0);
-    }
-    C aff[kNodes][kNodes], z[kNodes][kNodes];
-    for (std::uint32_t r = 0; r < d.free_count; ++r)
-        for (std::uint32_t c = 0; c < d.free_count; ++c) aff[r][c] = a[d.free_node[r]][d.free_node[c]];
-    if (!invert(aff, z, d.free_count)) return 0.0;
-    const Node node = d.spec.output[output];
-    if (node == kInput) return 1.0;
-    for (std::uint32_t r = 0; r < d.free_count; ++r) {
-        if (d.free_node[r] != node) continue;
-        C v = 0.0;
-        for (std::uint32_t c = 0; c < d.free_count; ++c) v -= z[r][c] * a[d.free_node[c]][kInput];
-        return v;
-    }
-    return 0.0;  // ground, feedback or a supply: no signal
-}
+double CircuitCell::rest_voltage(Node n) const noexcept { return n < kNodes ? p_->op_node[n] : 0.0; }
 
 std::uint32_t CircuitCell::max_iterations_seen() const noexcept { return p_->max_iter; }
 std::uint64_t CircuitCell::restarts() const noexcept { return p_->restart_count; }
 
 void CircuitCell::copy_state(const CircuitCell& from) noexcept {
-    p_->past = from.p_->past;
-    p_->next = from.p_->next;
+    Impl& d = *p_;
+    const Impl& s = *from.p_;
+    const auto copy = [](auto& to, const auto& of, std::uint32_t used) {
+        for (std::uint32_t n = 0; n < used; ++n) to[n] = of[n];
+    };
+    d.input_v = s.input_v;
+    copy(d.controls, s.controls, kMaxControls);
+    std::memcpy(d.k, s.k, sizeof d.k);
+    std::memcpy(d.out_i, s.out_i, sizeof d.out_i);
+    copy(d.front_u, s.front_u, kFrontRows);
+    copy(d.front_f, s.front_f, kFrontRows);
+    std::memcpy(d.front_w, s.front_w, sizeof d.front_w);
+    const std::uint32_t rows = s.caps + s.ports + s.spec.outputs;
+    copy(d.next_w, s.next_w, banded(rows) * s.next_cols);
+    std::memcpy(d.next_i, s.next_i, rows * sizeof s.next_i[0]);
+    copy(d.op_node, s.op_node, kNodes);
+    d.op = s.op;
+    d.op_stale = s.op_stale;
+    d.past = s.past;
+    d.trial = s.trial;
 }
 
 }  // namespace sonora::dsp
