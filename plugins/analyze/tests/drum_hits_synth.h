@@ -6,6 +6,7 @@
 // hand-rolled generator, so every compiler sees the same signals.
 #pragma once
 
+#include <algorithm>
 #include <cmath>
 #include <cstddef>
 #include <cstdint>
