@@ -19,9 +19,8 @@
 // No kit, a kit that does not load, or a kit without the chosen drum: the
 // track passes untouched at any `mix`, delayed by latency() and nothing else.
 //
-// The kit is the file slot "kit". What is here now is the contract (slice
-// S0): the parameter table, the meters, the slot, the latency, and a
-// processor that passes the track dry. The detector and the player are S2.
+// The kit is the file slot "kit". The detector, the leakage test and the
+// players are in src/trigger.h.
 #pragma once
 
 #include <cmath>

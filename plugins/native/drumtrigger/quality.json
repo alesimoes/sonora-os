@@ -1,0 +1,9 @@
+{
+  "processor": "org.sonora.drumtrigger",
+  "class": "A",
+  "note": "Plan dsp.drum_trigger section 7, held by tests/test_trigger.cpp on synthetic drums. Not yet driven by sonora-dsp-measure: no golden files, and the CPU figure is not measured.",
+  "cpu": {
+    "p999_us": 20.0,
+    "max_us": 50.0
+  }
+}
