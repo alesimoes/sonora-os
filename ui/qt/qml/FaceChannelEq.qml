@@ -33,7 +33,19 @@ Item {
         Item {
             id: row
             required property var modelData
-            FaceChannelLabel { skin: col.skin; cx: 30; y: row.modelData.cy - 31; text: row.modelData.name; px: 11 }
+            // The band's name on a chip of its own colour (the design).
+            Rectangle {
+                objectName: "faceBandChip_" + row.modelData.band
+                x: 10; y: row.modelData.cy - 38; width: 40; height: 18; radius: 3
+                color: row.modelData.cap
+                border.color: "#111111"
+                Text {
+                    anchors.centerIn: parent
+                    text: row.modelData.name
+                    color: "#ffffff"
+                    font { family: Theme.fontFamily; pixelSize: 10; weight: Font.Bold; letterSpacing: 0.6 }
+                }
+            }
             FaceLitButton {
                 visible: row.modelData.bell
                 face: col.face; param: row.modelData.bell ? row.modelData.band + "_bell" : ""; text: "BELL"

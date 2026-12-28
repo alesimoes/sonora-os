@@ -2,9 +2,10 @@
 //
 // The compact view of a console unit on its mixer strip (docs/design/
 // console-channel section 7): the response curve, then for AS Channel a chip
-// a section (a click switches it), the gain reduction and the order; for AS
+// a section (a click switches it; FLT opens the face), the gain reduction and the order; for AS
 // Console EQ its four settings. A click anywhere else opens the full face.
-// The filters have no switch of their own, so their chip only says.
+// The filters have no switch of their own: their chip says whether one is in
+// and, clicked, opens the face they are set on.
 import QtQuick
 import Sonora
 
@@ -108,7 +109,7 @@ Rectangle {
             Rectangle {
                 x: 3; width: 3; height: 9; radius: 1
                 anchors.verticalCenter: parent.verticalCenter
-                color: chip.on ? Theme.accent : Theme.borderStrong
+                color: !chip.on ? Theme.borderStrong : chip.modelData.key === "" ? skin.capFilter : Theme.accent
             }
             Text {
                 anchors.centerIn: parent
@@ -119,10 +120,13 @@ Rectangle {
             }
             MouseArea {
                 anchors.fill: parent
-                enabled: chip.modelData.key !== ""
                 cursorShape: Qt.PointingHandCursor
-                onClicked: view.inserts.toggleStripSection(view.stripIndex, view.unit.slot, chip.modelData.key)
+                onClicked: {
+                    if (chip.modelData.key === "") view.inserts.openPanel(view.stripIndex, view.unit.slot)
+                    else view.inserts.toggleStripSection(view.stripIndex, view.unit.slot, chip.modelData.key)
+                }
             }
+            Hint { text: chip.modelData.key === "" ? "Click to set the filters" : "" }
         }
     }
 

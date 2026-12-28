@@ -70,13 +70,14 @@ the common checks.
 interface only, from the document and the telemetry every insert already
 publishes; no contract changes. The Mix view bar has "Channel view" (off when a
 session opens) for the compact view of AS Channel and AS Console EQ, on strips
-of normal width or wider, the first such unit of the chain; the FLT chip does
-not click, the filters having no switch. The slot of AS Channel has four
-section dots and a 2 px reduction bar. The application has one theme, so the
-faceplate's modern tokens are a choice of their own, "Modern faces" on the same
-bar, remembered by the machine; it colours AS Channel and the strips' curves,
-not yet AS Console EQ. Filters at the end of their travel read "off" in the
-faceplate's tooltips; the generic panel and automation still show the number.
+of normal width or wider, the first such unit of the chain. The filters have no
+switch, so the FLT chip only shows whether one is in; a click on it opens the
+face. The slot of AS Channel has four section dots and a 2 px reduction bar.
+The application has one theme, so the faceplates' modern tokens are a choice of
+their own, "Modern faces" on the same bar, remembered by the machine; it colours
+AS Channel, AS Console EQ and the strips' curves. A filter at the end of its
+travel reads "off" in the faceplate, the generic panel and as a typed value.
+Plugin-parameter automation has no lane view, so it shows no value there.
 
 ## 8. Open
 

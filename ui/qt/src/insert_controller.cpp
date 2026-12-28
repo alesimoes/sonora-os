@@ -164,7 +164,21 @@ float param_origin(const api::PluginParam& p) {
     return param_position(p, 0.0f);
 }
 
+namespace {
+
+// AS Channel's filters are out at the end of their travel (channel.h: high
+// pass under 20 Hz, low pass over 16 kHz); the frequency parked there is not
+// what plays. Its filters' feed switch tells it from other units.
+bool filter_out(const api::PluginInfo& plugin, const api::PluginParam& p, float value) {
+    const bool out = (p.key == "hpf_freq" && value < 20.0f) || (p.key == "lpf_freq" && value > 16000.0f);
+    return out && std::any_of(plugin.params.begin(), plugin.params.end(),
+                              [](const api::PluginParam& each) { return each.key == "filter_pos"; });
+}
+
+}  // namespace
+
 std::string param_text(const api::PluginInfo& plugin, const api::PluginParam& p, float value) {
+    if (filter_out(plugin, p, value)) return "off";
     const uint32_t steps = effective_steps(p);
     if (steps >= 2) {
         const int i = param_step(p, value);

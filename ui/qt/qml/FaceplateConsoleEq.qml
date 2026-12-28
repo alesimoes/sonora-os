@@ -15,6 +15,7 @@ Item {
     property bool bypassed: false
     property bool curveShown: true
     signal bypassClicked()
+    readonly property ConsoleSkin skin: faceSkin
     readonly property var covered: ["drive", "high_freq", "high_q", "high_bell", "high_gain", "mid_freq", "mid_gain",
         "mid_q", "low_q", "low_bell", "low_freq", "low_gain", "hpf_freq", "hpf_q", "eq_in", "phase", "output"]
     readonly property int designWidth: curveShown ? 762 : 330
@@ -24,8 +25,14 @@ Item {
     width: designWidth
     height: designHeight
 
+    ConsoleSkin {
+        id: faceSkin
+        modern: eq.face.inserts !== null && eq.face.inserts.consoleModern
+    }
+
     component Word: Text {
-        color: "#f1efe6"
+        required property ConsoleSkin skin
+        color: skin.ink
         font { family: Theme.fontFamily; pixelSize: 9; weight: Font.Bold; letterSpacing: 0.6 }
     }
     // A word centred on (cx, y).
@@ -36,28 +43,26 @@ Item {
     // An inline component cannot see this file's ids: each use passes `face`.
     component Q: FaceKnob {
         look: "cap"
-        capColour: "#a9b0b3"
         size: 32
         invert: true
         anchored: true
         marks: ["2.5", "0.5"]
         markRadius: 24
         markPx: 9
-        ink: "#f1efe6"
     }
 
     FacePanel {
         id: module
         width: 330; height: 544
         ears: false
-        paintTop: "#63757f"
-        paintBottom: "#4a5a64"
-        ink: "#f1efe6"
+        paintTop: faceSkin.eqTop
+        paintBottom: faceSkin.eqBottom
+        ink: faceSkin.ink
         finish: "grain"
         screws: [[12, 12], [318, 12], [12, 532], [318, 532]]
 
-        Centred { cx: 165; y: 6; text: "AS Console EQ"; font.pixelSize: 15 }
-        Centred { cx: 165; y: 26; text: "THREE BAND MODULE"; font.pixelSize: 8; font.letterSpacing: 1.2 }
+        Centred { skin: eq.skin; cx: 165; y: 6; text: "AS Console EQ"; font.pixelSize: 15 }
+        Centred { skin: eq.skin; cx: 165; y: 26; text: "THREE BAND MODULE"; font.pixelSize: 8; font.letterSpacing: 1.2 }
         FaceLitButton {
             face: eq.face
             x: 266; y: 8; width: 40; height: 24
@@ -72,7 +77,7 @@ Item {
             Rectangle {
                 required property var modelData
                 x: 16; y: modelData; width: 298; height: 1
-                color: "#47000000"
+                color: faceSkin.rule
             }
         }
 
@@ -80,31 +85,31 @@ Item {
         FaceKnob {
             face: eq.face
             param: "drive"
-            look: "cap"; capColour: "#a52a2a"
+            look: "cap"; capColour: faceSkin.capDrive
             x: 70 - width / 2; y: 78 - height / 2
             size: 44
             anchored: true
             marks: ["-20", "-10", "0", "+10"]
             markRadius: 30
             markPx: 9
-            ink: "#f1efe6"
+            ink: faceSkin.ink
         }
-        Centred { cx: 140; y: 66; text: "DRIVE" }
-        Centred { cx: 140; y: 80; text: "dB"; font.weight: Font.Normal }
+        Centred { skin: eq.skin; cx: 140; y: 66; text: "DRIVE" }
+        Centred { skin: eq.skin; cx: 140; y: 80; text: "dB"; font.weight: Font.Normal }
         FaceKnob {
             face: eq.face
             param: "output"
-            look: "cap"; capColour: "#a9b0b3"
+            look: "cap"; capColour: faceSkin.capGrey
             x: 232 - width / 2; y: 80 - height / 2
             size: 40
             anchored: true
             marks: ["-18", "0", "+18"]
             markRadius: 28
             markPx: 9
-            ink: "#f1efe6"
+            ink: faceSkin.ink
         }
-        Centred { cx: 298; y: 66; text: "OUTPUT" }
-        Centred { cx: 298; y: 80; text: "dB"; font.weight: Font.Normal }
+        Centred { skin: eq.skin; cx: 298; y: 66; text: "OUTPUT" }
+        Centred { skin: eq.skin; cx: 298; y: 80; text: "dB"; font.weight: Font.Normal }
 
         // The three bands: a frequency ring with its gain, Q, and BELL.
         Repeater {
@@ -132,16 +137,21 @@ Item {
                     gainSize: 46
                     markRadius: 48
                     markPx: 10
+                    capColour: eq.skin.capGrey
+                    ink: eq.skin.ink
+                    accent: eq.skin.accent
                 }
-                Centred { cx: 96; y: band.cy + 41; text: "- gain +"; font.weight: Font.Normal }
-                Centred { cx: 214; y: 8; text: band.modelData.name; font.pixelSize: 11 }
-                Centred { cx: 214; y: 22; text: band.modelData.unit; font.weight: Font.Normal }
+                Centred { skin: eq.skin; cx: 96; y: band.cy + 41; text: "- gain +"; font.weight: Font.Normal }
+                Centred { skin: eq.skin; cx: 214; y: 8; text: band.modelData.name; font.pixelSize: 11 }
+                Centred { skin: eq.skin; cx: 214; y: 22; text: band.modelData.unit; font.weight: Font.Normal }
                 Q {
                     face: eq.face
                     param: band.modelData.q
+                    capColour: eq.skin.capGrey
+                    ink: eq.skin.ink
                     x: 214 - width / 2; y: band.cy + 12 - height / 2
                 }
-                Centred { cx: 214; y: band.cy + 40; text: "Q" }
+                Centred { skin: eq.skin; cx: 214; y: band.cy + 40; text: "Q" }
                 FaceLitButton {
                     face: eq.face
                     param: band.modelData.bell
@@ -156,25 +166,26 @@ Item {
         FaceKnob {
             face: eq.face
             param: "hpf_freq"
-            look: "cap"; capColour: "#3f6f9f"
+            look: "cap"; capColour: faceSkin.capHpf
             x: 58 - width / 2; y: 500 - height / 2
             size: 34
             anchored: true
             marks: ["OFF", "50", "80", "160", "300"]
             markRadius: 25
             markPx: 9
-            ink: "#f1efe6"
+            ink: faceSkin.ink
         }
-        Centred { cx: 58; y: 527; text: "HIGH PASS Hz" }
+        Centred { skin: eq.skin; cx: 58; y: 527; text: "HIGH PASS Hz" }
         Q {
             face: eq.face
             param: "hpf_q"
-            capColour: "#3f6f9f"
+            capColour: faceSkin.capHpf
+            ink: faceSkin.ink
             size: 28
             markRadius: 22
             x: 134 - width / 2; y: 500 - height / 2
         }
-        Centred { cx: 134; y: 527; text: "HP Q" }
+        Centred { skin: eq.skin; cx: 134; y: 527; text: "HP Q" }
         FaceLitButton {
             face: eq.face; param: "eq_in"
             x: 180; y: 486; width: 40; height: 26
@@ -195,10 +206,11 @@ Item {
             hint: "The unit in circuit (bypass)"
             onClicked: eq.bypassClicked()
         }
-        Centred { cx: 242; y: 520; text: "18 dB/oct filter"; font.weight: Font.Normal; font.pixelSize: 8 }
+        Centred { skin: eq.skin; cx: 242; y: 520; text: "18 dB/oct filter"; font.weight: Font.Normal; font.pixelSize: 8 }
     }
 
     FaceConsoleResponse {
+        skin: eq.skin
         visible: eq.curveShown
         x: 342
         face: eq.face
