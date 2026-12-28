@@ -264,6 +264,7 @@ int amp(const measure::Args& args) {
     amp_voices::voice_controls(s);
     amp_voices::capture_kept(s);
     amp_heads::table_only_grew(s);
+    amp_heads::heads_hold(s);
     const Config golden = amp_golden_config();
     measure::check_nonfinite(s, golden);
     measure::check_reset(s, golden);

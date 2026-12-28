@@ -30,3 +30,16 @@ twinreverb
 hendrix
 vaughan
 clapton
+evh
+6505
+vintage30
+g12t
+g12m
+sm57
+r121
+md421
+at4050
+boogie
+rivera
+fryette
+vht
