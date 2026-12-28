@@ -1,0 +1,86 @@
+# ADR-0406: AS Channel, a console channel strip
+
+Status: Accepted (dsp-engineer, 2026-12-27). Written without a build: nothing
+is compiled or measured; section 8 lists what is open.
+
+## Summary
+
+- §1: `channel` (AS Channel): input and polarity, high and low pass with Q,
+  four band EQ with two types, compressor, gate/expander, order and
+  filter-feed switches. Design: `docs/design/console-channel/`.
+- §2: Filters and bands are matched designs; no oversampling, no latency.
+- §3: Routing, and where each filter position sits.
+- §4: The fixed voicing of the dynamics and the choices the design left open.
+- §5: Click-free switching.
+- §6: The criteria, checks in `dsp_channel`.
+- §7: The mixer compact view, slot dots and the modern faces.
+- §8: Open.
+
+## Context
+
+The owner asked for a console channel strip beside AS Console EQ, after the
+type of large-format hardware. The design is ours, from public literature; no
+product was measured, copied or fitted to (ADR-0004, ADR-0011 section 5).
+
+## Decision
+
+**1. Unit.** One processor, mono or stereo, with a side-chain input. Ids are in
+`sonora/native/channel.h`, append-only.
+
+**2. Filters and EQ.** M. Vicanek's matched second-order designs
+(`common/dsp/biquad.h`) on trapezoidal state-variable filters, retuned every 16
+samples while a control ramps. High and low pass are second order (12 dB/oct),
+Q 0.5 to 3, so the gain at the corner is Q and 0.71 is Butterworth. Each is off
+at the end of its travel (high pass under 20 Hz, low pass over 16 kHz), with a
+10 ms crossfade. Bells follow the cookbook Q (half-gain points f0/Q apart),
+shelves are half gain at the marked frequency and resonate above Q 0.71. EQ
+type A clamps to +-15 dB and Q 2.5; type B uses the whole travel, +-18 dB and
+Q 4. The clamp is ours. The drawn curve uses the same specs
+(`src/eq_design.h`).
+
+**3. Routing.** Input and polarity, then filters (feed "path"), then either the
+dynamics and the EQ ("DYN>EQ") or the EQ and the dynamics. With feed "EQ" the
+filters sit at the equaliser's place, ahead of the bands, and do not follow
+"EQ in". With feed "key" the audio is unfiltered and the filters shape what the
+dynamics hear (the signal at their input, or the side chain). Key listen is off
+in an offline render (ADR-0389 section 6).
+
+**4. Dynamics** (Giannoulis, Massberg and Reiss 2012; Reiss and McPherson ch. 6).
+Compressor and gate read one key; their gains multiply; the mix blends the
+compressor alone. Peak detection; knee 10 dB soft or hard; ratio to 100:1,
+taken as infinite at the top. Attack is a 63 % time of 30 ms, or 3 ms (the
+design's "per 20 dB" is read as this, the project's convention). Release is
+exponential (63 %) or linear at 20 dB per release time. Gate: 2:1 expander with
+a 6 dB knee, or a gate with hysteresis and hold on a 10 ms envelope; attack
+1.5 ms or 0.1 ms; range 0 to 40 dB. No make-up beyond the knob and no
+saturation: the strip is linear apart from the gain it applies.
+
+**5. Switching.** Order, filter feed, EQ type, bell/shelf, polarity, gate mode,
+external key and listen are declicked (3 ms out, 3 ms in). Section switches
+(EQ, compressor, gate, knee, link) crossfade over 10 ms.
+
+**6. Criteria.** `dsp_channel`: flat and latency 0 at the defaults; gain at each
+marked frequency; Q width; type limits; filter corners; static laws,
+thresholds, ratio; attack and release within 10 %; hysteresis and hold; link
+and external key; order and feed; no click at any switch; drawn curve within
+0.3 dB; no heap call in `process()`. `sonora-dsp-measure --processor channel`:
+the common checks.
+
+**7. On the mixer and in two styles** (design sections 5 and 7). Built in the
+interface only, from the document and the telemetry every insert already
+publishes; no contract changes. The Mix view bar has "Channel view" (off when a
+session opens) for the compact view of AS Channel and AS Console EQ, on strips
+of normal width or wider, the first such unit of the chain; the FLT chip does
+not click, the filters having no switch. The slot of AS Channel has four
+section dots and a 2 px reduction bar. The application has one theme, so the
+faceplate's modern tokens are a choice of their own, "Modern faces" on the same
+bar, remembered by the machine; it colours AS Channel and the strips' curves,
+not yet AS Console EQ. Filters at the end of their travel read "off" in the
+faceplate's tooltips; the generic panel and automation still show the number.
+
+## 8. Open
+
+- Nothing is built or run. No golden file exists.
+- CPU is unmeasured; class A is the target. The bundles are `EXPERIMENTAL`
+  (built, not installed) until a bench holds it.
+- The level matching of the dynamics against the hardware type is not claimed.

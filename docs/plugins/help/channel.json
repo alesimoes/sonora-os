@@ -1,0 +1,406 @@
+{
+  "schema": 1,
+  "native": "channel",
+  "name": "AS Channel",
+  "product": "AS Channel",
+  "family": "Channel strip",
+  "title": "AS Channel console strip",
+  "tagline": "Filters, four band equaliser, compressor and gate on one unit, in the order you choose.",
+  "what": "A large format console channel: input trim and polarity, high and low pass with Q, a four band equaliser with two types, a compressor and a gate or expander sharing one key, and switches for the order of the sections and the place of the filters.",
+  "when": [
+    "One insert that does the whole of a drum, bass or vocal channel.",
+    "Cleaning spill with the gate while the equaliser and compressor shape the same track."
+  ],
+  "how_to": [
+    "Set the Input so the meter sits well under full scale.",
+    "Set the filters, then the bands; raise Q to narrow a bell.",
+    "Switch the compressor and gate in and choose the order.",
+    "Put the filters on the key when the dynamics react to low end."
+  ],
+  "controls": [
+    {
+      "key": "input",
+      "label": "Input",
+      "range": "-20 to +20 dB",
+      "default": "0 dB",
+      "what": "Level into the strip.",
+      "tips": ""
+    },
+    {
+      "key": "phase",
+      "label": "Phase",
+      "range": "off, on",
+      "default": "off",
+      "what": "Turns the polarity over.",
+      "tips": ""
+    },
+    {
+      "key": "hpf_freq",
+      "label": "High pass",
+      "range": "off, 20 to 500 Hz",
+      "default": "off",
+      "what": "12 dB per octave high pass; the bottom of the travel is off.",
+      "tips": ""
+    },
+    {
+      "key": "hpf_q",
+      "label": "High pass Q",
+      "range": "0.5 to 3",
+      "default": "0.71",
+      "what": "Height of the bump at the corner; 0.71 is flat.",
+      "tips": ""
+    },
+    {
+      "key": "lpf_freq",
+      "label": "Low pass",
+      "range": "3 to 16 kHz, off",
+      "default": "off",
+      "what": "12 dB per octave low pass; the top of the travel is off.",
+      "tips": ""
+    },
+    {
+      "key": "lpf_q",
+      "label": "Low pass Q",
+      "range": "0.5 to 3",
+      "default": "0.71",
+      "what": "Height of the bump at the corner; 0.71 is flat.",
+      "tips": ""
+    },
+    {
+      "key": "filter_pos",
+      "label": "Filters feed",
+      "range": "path, EQ, key",
+      "default": "path",
+      "what": "Filters at the input, in the equaliser, or only on the dynamics key.",
+      "tips": ""
+    },
+    {
+      "key": "order",
+      "label": "Order",
+      "range": "DYN>EQ, EQ>DYN",
+      "default": "DYN>EQ",
+      "what": "Which of the dynamics and the equaliser comes first.",
+      "tips": ""
+    },
+    {
+      "key": "eq_type",
+      "label": "EQ type",
+      "range": "A, B",
+      "default": "A",
+      "what": "A: 15 dB, Q 0.5 to 2.5. B: 18 dB, Q 0.5 to 4.",
+      "tips": ""
+    },
+    {
+      "key": "eq_in",
+      "label": "EQ in",
+      "range": "off, on",
+      "default": "on",
+      "what": "Switches the four bands.",
+      "tips": ""
+    },
+    {
+      "key": "hf_gain",
+      "label": "HF gain",
+      "range": "-18 to +18 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the band.",
+      "tips": ""
+    },
+    {
+      "key": "hf_freq",
+      "label": "HF frequency",
+      "range": "1.5 to 16 kHz",
+      "default": "8 kHz",
+      "what": "Centre or corner of the band.",
+      "tips": ""
+    },
+    {
+      "key": "hf_q",
+      "label": "HF Q",
+      "range": "0.5 to 4",
+      "default": "0.71",
+      "what": "Width of a bell, or resonance of a shelf.",
+      "tips": ""
+    },
+    {
+      "key": "hf_bell",
+      "label": "HF bell",
+      "range": "shelf, bell",
+      "default": "shelf",
+      "what": "Bell instead of shelf.",
+      "tips": ""
+    },
+    {
+      "key": "hmf_gain",
+      "label": "HMF gain",
+      "range": "-18 to +18 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the band.",
+      "tips": ""
+    },
+    {
+      "key": "hmf_freq",
+      "label": "HMF frequency",
+      "range": "600 Hz to 7 kHz",
+      "default": "3 kHz",
+      "what": "Centre or corner of the band.",
+      "tips": ""
+    },
+    {
+      "key": "hmf_q",
+      "label": "HMF Q",
+      "range": "0.5 to 4",
+      "default": "1.0",
+      "what": "Width of the bell.",
+      "tips": ""
+    },
+    {
+      "key": "lmf_gain",
+      "label": "LMF gain",
+      "range": "-18 to +18 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the band.",
+      "tips": ""
+    },
+    {
+      "key": "lmf_freq",
+      "label": "LMF frequency",
+      "range": "200 Hz to 2.5 kHz",
+      "default": "600 Hz",
+      "what": "Centre or corner of the band.",
+      "tips": ""
+    },
+    {
+      "key": "lmf_q",
+      "label": "LMF Q",
+      "range": "0.5 to 4",
+      "default": "1.0",
+      "what": "Width of the bell.",
+      "tips": ""
+    },
+    {
+      "key": "lf_gain",
+      "label": "LF gain",
+      "range": "-18 to +18 dB",
+      "default": "0 dB",
+      "what": "Boost or cut of the band.",
+      "tips": ""
+    },
+    {
+      "key": "lf_freq",
+      "label": "LF frequency",
+      "range": "30 to 450 Hz",
+      "default": "100 Hz",
+      "what": "Centre or corner of the band.",
+      "tips": ""
+    },
+    {
+      "key": "lf_q",
+      "label": "LF Q",
+      "range": "0.5 to 4",
+      "default": "0.71",
+      "what": "Width of a bell, or resonance of a shelf.",
+      "tips": ""
+    },
+    {
+      "key": "lf_bell",
+      "label": "LF bell",
+      "range": "shelf, bell",
+      "default": "shelf",
+      "what": "Bell instead of shelf.",
+      "tips": ""
+    },
+    {
+      "key": "comp_in",
+      "label": "Compressor in",
+      "range": "off, on",
+      "default": "off",
+      "what": "Switches the compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_ratio",
+      "label": "Ratio",
+      "range": "1:1 to 100:1",
+      "default": "2:1",
+      "what": "The top of the travel is a limiter.",
+      "tips": ""
+    },
+    {
+      "key": "comp_threshold",
+      "label": "Threshold",
+      "range": "-40 to 0 dBFS",
+      "default": "0 dBFS",
+      "what": "Level over which the compressor acts.",
+      "tips": ""
+    },
+    {
+      "key": "comp_release",
+      "label": "Release",
+      "range": "0.1 to 4 s",
+      "default": "0.4 s",
+      "what": "How fast the compressor lets go.",
+      "tips": ""
+    },
+    {
+      "key": "comp_fast",
+      "label": "Fast attack",
+      "range": "off, on",
+      "default": "off",
+      "what": "3 ms attack instead of 30 ms.",
+      "tips": ""
+    },
+    {
+      "key": "comp_soft",
+      "label": "Knee",
+      "range": "hard, soft",
+      "default": "soft",
+      "what": "Soft is a 10 dB knee.",
+      "tips": ""
+    },
+    {
+      "key": "comp_lin_release",
+      "label": "Release law",
+      "range": "log, linear",
+      "default": "log",
+      "what": "Linear falls 20 dB per release time.",
+      "tips": ""
+    },
+    {
+      "key": "comp_makeup",
+      "label": "Make-up",
+      "range": "0 to +24 dB",
+      "default": "0 dB",
+      "what": "Gain after the compressor.",
+      "tips": ""
+    },
+    {
+      "key": "comp_mix",
+      "label": "Mix",
+      "range": "0 to 100 %",
+      "default": "100 %",
+      "what": "Parallel compression.",
+      "tips": ""
+    },
+    {
+      "key": "link",
+      "label": "Link",
+      "range": "off, on",
+      "default": "on",
+      "what": "One reduction for both sides.",
+      "tips": ""
+    },
+    {
+      "key": "gate_in",
+      "label": "Gate in",
+      "range": "off, on",
+      "default": "off",
+      "what": "Switches the gate or expander.",
+      "tips": ""
+    },
+    {
+      "key": "gate_threshold",
+      "label": "Gate threshold",
+      "range": "-60 to 0 dBFS",
+      "default": "-40 dBFS",
+      "what": "Level under which it acts.",
+      "tips": ""
+    },
+    {
+      "key": "gate_range",
+      "label": "Range",
+      "range": "0 to 40 dB",
+      "default": "40 dB",
+      "what": "The most it takes away.",
+      "tips": ""
+    },
+    {
+      "key": "gate_release",
+      "label": "Gate release",
+      "range": "0.1 to 4 s",
+      "default": "0.4 s",
+      "what": "How fast it closes.",
+      "tips": ""
+    },
+    {
+      "key": "gate_mode",
+      "label": "Mode",
+      "range": "gate, expand",
+      "default": "expand",
+      "what": "Gate shuts; expand turns down 2:1.",
+      "tips": ""
+    },
+    {
+      "key": "gate_fast",
+      "label": "Gate fast attack",
+      "range": "off, on",
+      "default": "off",
+      "what": "Opens in 0.1 ms instead of 1.5 ms.",
+      "tips": ""
+    },
+    {
+      "key": "gate_hold",
+      "label": "Hold",
+      "range": "0 to 2 s",
+      "default": "0.02 s",
+      "what": "Gate mode: stays open this long.",
+      "tips": ""
+    },
+    {
+      "key": "gate_hysteresis",
+      "label": "Hysteresis",
+      "range": "0 to 20 dB",
+      "default": "4 dB",
+      "what": "Gate mode: closes this far under the threshold.",
+      "tips": ""
+    },
+    {
+      "key": "external_sc",
+      "label": "External key",
+      "range": "off, on",
+      "default": "off",
+      "what": "The dynamics listen to the side chain input.",
+      "tips": ""
+    },
+    {
+      "key": "listen",
+      "label": "Listen",
+      "range": "off, on",
+      "default": "off",
+      "what": "Hear what the dynamics hear.",
+      "tips": ""
+    },
+    {
+      "key": "output",
+      "label": "Output",
+      "range": "-20 to +20 dB",
+      "default": "0 dB",
+      "what": "Level out of the strip.",
+      "tips": ""
+    }
+  ],
+  "technical": [
+    {
+      "topic": "Filters and bands",
+      "text": "Matched second-order designs (M. Vicanek, 2016) on state-variable filters: no cramping near Nyquist, no oversampling."
+    },
+    {
+      "topic": "Dynamics",
+      "text": "Feed-forward, log domain (Giannoulis, Massberg and Reiss, 2012). The gate has separate open and close thresholds and hold."
+    },
+    {
+      "topic": "Latency",
+      "text": "None; no look-ahead."
+    },
+    {
+      "topic": "Switching",
+      "text": "Routing switches fade for 3 ms each way; section switches crossfade in 10 ms."
+    },
+    {
+      "topic": "Channels",
+      "text": "Mono or stereo, linkable, with an external key."
+    }
+  ],
+  "circuit": "circuits/channel.svg",
+  "circuit_caption": "Input, filters, dynamics and equaliser in the chosen order, then the output. The key can be the signal, the filtered signal or the side chain."
+}

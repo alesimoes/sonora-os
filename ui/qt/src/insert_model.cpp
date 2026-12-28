@@ -127,6 +127,7 @@ void InsertModel::refresh() {
     strips_ = std::move(strips);
     summary_ = summary;
     if (!same) emit changed();
+    refreshStripUnits();
 }
 
 QString InsertModel::latencyText(qreal frames) const {

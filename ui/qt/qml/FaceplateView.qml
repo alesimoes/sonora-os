@@ -4,7 +4,9 @@
 // one (InsertModel.panelFaceplate, plugin_faceplate.h; one of the three drawn
 // ones, or a rack laid out from a table, FaceplateRack): the panel drawn at
 // its design size, 900 wide, and scaled as one piece to the width it is
-// given, so its proportions are the unit's at any panel width. A plug-in
+// given, so its proportions are the unit's at any panel width. A faceplate
+// that names its own design size (`designWidth`, `designHeight`) is scaled to
+// fit both that and `maxHeight`, never above 1, and centred. A plug-in
 // without a faceplate loads nothing and takes no room: the generic panel
 // stands alone, as before.
 import QtQuick
@@ -13,7 +15,7 @@ import Sonora
 Item {
     id: view
     property InsertModel inserts: null
-    // "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "rack" or "" (none).
+    // "lume", "talon", "aurea", "tape", "echo", "dehum", "stereolock", "mastering2", "consoleeq", "channel", "rack" or "" (none).
     property string kind: ""
     // The window's shell, so a value typed on a knob keeps the keys to itself.
     property var shell: null
@@ -21,7 +23,12 @@ Item {
     readonly property bool present: plate.item !== null
     // The parameter keys the faceplate carries; the generic panel lists the rest.
     readonly property var covered: present ? plate.item.covered : []
-    readonly property real drawScale: width / 900
+    // The height the faceplate may take; 0: any (the 900 wide rack units).
+    property real maxHeight: 0
+    readonly property bool sized: plate.item !== null && plate.item.designWidth !== undefined
+    readonly property real drawScale: !sized ? width / 900
+        : Math.min(1, width / plate.item.designWidth,
+                   maxHeight > 0 ? maxHeight / plate.item.designHeight : 1)
 
     // The band picked on the response graph, for a unit with a band strip, and
     // the pick made on the strip.
@@ -51,11 +58,14 @@ Item {
         id: plate
         transformOrigin: Item.TopLeft
         scale: view.drawScale
+        x: view.sized ? Math.max(0, Math.round((view.width - item.designWidth * view.drawScale) / 2)) : 0
         sourceComponent: view.kind === "lume" ? lume : view.kind === "talon" ? talon
                          : view.kind === "aurea" ? aurea : view.kind === "tape" ? tape
                          : view.kind === "echo" ? echo : view.kind === "dehum" ? dehum
                          : view.kind === "stereolock" ? stereolock
                          : view.kind === "mastering2" ? mastering2
+                         : view.kind === "channel" ? channel
+                         : view.kind === "consoleeq" ? consoleeq
                          : view.kind === "rack" ? rack : null
     }
     // The rack's second unit, right under it.
@@ -109,6 +119,14 @@ Item {
     Component {
         id: mastering2
         FaceplateMastering2 { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
+    }
+    Component {
+        id: channel
+        FaceplateChannel { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
+    }
+    Component {
+        id: consoleeq
+        FaceplateConsoleEq { face: bridge; bypassed: view.info.bypass === true; onBypassClicked: view.toggleBypass() }
     }
     Component {
         id: rack

@@ -30,6 +30,7 @@
 #include <vector>
 
 #include "sonora/measure/measure.h"
+#include "sonora/native/channel.h"
 #include "sonora/native/compressor.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/eq.h"
@@ -42,6 +43,7 @@
 #include "sonora/native/passiveeq.h"
 #include "sonora/native/stepped_eq.h"
 #include "sonora/native/punch.h"
+#include "sonora/native/console_eq.h"
 #include "sonora/native/varimu.h"
 
 using namespace sonora;
@@ -134,6 +136,15 @@ void frequency_cases() {
                    {{"g40", 8}, {"g650", -4}, {"g2k5", 6}, {"g_air", 12}, {"air_freq", 5}, {"output", -1}}, 48000.0);
     frequency_case("air manual Q 44.1k", make_air,
                    {{"g160", 9}, {"low_q_law", 1}, {"low_q", 2}, {"g_air", 9}, {"air_freq", 4}}, 44100.0);
+    frequency_case("console_eq", make_console_eq,
+                   {{"hpf_freq", 2}, {"hpf_q", 1.8f}, {"low_freq", 3}, {"low_gain", 9}, {"low_q", 1.6f},
+                    {"mid_freq", 4}, {"mid_gain", -8}, {"mid_q", 2}, {"high_gain", 6}, {"high_freq", 3},
+                    {"output", -1}},
+                   48000.0);
+    frequency_case("console_eq bells 44.1k", make_console_eq,
+                   {{"low_freq", 2}, {"low_bell", 1}, {"low_gain", -10}, {"high_bell", 1}, {"high_gain", 10},
+                    {"high_freq", 0}},
+                   44100.0);
     frequency_case("passiveeq", make_passiveeq,
                    {{"lf_boost", 8}, {"lf_atten", 6}, {"lf_freq", 2}, {"hf_boost", 7}, {"hf_q", 1.5f},
                     {"hf_freq", 3}, {"hf_atten", 9}, {"hf_atten_freq", 1}, {"output", -1}},
@@ -313,6 +324,8 @@ void nodes_name_real_parameters() {
     };
     const Entry all[] = {{"eq", make_eq},           {"passiveeq", make_passiveeq}, {"compressor", make_compressor},
                          {"stepped_eq", make_stepped_eq},
+                         {"console_eq", make_console_eq},
+                         {"channel", make_channel},
                          {"fet", make_fet},         {"opto", make_opto},           {"varimu", make_varimu},
                          {"mixbus", make_mixbus},   {"gate", make_gate},           {"deesser", make_deesser},
                          {"limiter", make_limiter}, {"punch", make_punch}, {"air", make_air}};

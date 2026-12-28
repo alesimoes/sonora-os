@@ -185,6 +185,8 @@ void InsertModel::refreshPanel() {
     if (values != panel_values_) {
         panel_values_ = values;
         emit panelValuesChanged();
+        // A drag in progress is not in the document yet.
+        refreshStripUnits();
     }
     refreshBands(params);
     refreshTelemetry();

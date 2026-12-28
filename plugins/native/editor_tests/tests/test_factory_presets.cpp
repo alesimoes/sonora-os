@@ -25,9 +25,11 @@
 #include "sonora/native/amp.h"
 #include "sonora/native/bass_mono.h"
 #include "sonora/native/cab.h"
+#include "sonora/native/channel.h"
 #include "sonora/native/chorus.h"
 #include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
+#include "sonora/native/console_eq.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/dehum.h"
 #include "sonora/native/delay.h"
@@ -85,9 +87,11 @@ const std::map<std::string, Make> kProcessors = {
     {"amp", [] { return make_amp_plugin(); }},
     {"bass_mono", [] { return make_bass_mono(); }},
     {"cab", [] { return make_cab_builtin(); }},
+    {"channel", [] { return make_channel(); }},
     {"chorus", [] { return make_chorus(); }},
     {"clip", [] { return make_clip(); }},
     {"compressor", [] { return make_compressor(); }},
+    {"console_eq", [] { return make_console_eq(); }},
     {"deesser", [] { return make_deesser(); }},
     {"dehum", [] { return make_dehum(); }},
     {"delay", [] { return make_delay(); }},

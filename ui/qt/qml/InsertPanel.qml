@@ -580,6 +580,7 @@ Item {
                 FaceplateView {
                     id: face
                     width: body.width
+                    maxHeight: flick.height
                     visible: panelRoot.faceOn
                     inserts: panelRoot.inserts
                     kind: panelRoot.faceOn ? panelRoot.faceplate : ""

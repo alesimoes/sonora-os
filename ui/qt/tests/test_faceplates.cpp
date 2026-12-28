@@ -474,7 +474,7 @@ int band_strip() {
 // No two printed words overlap on any rack faceplate nor on the two drawn ones that carry a
 // lot of lettering (AS-2A and AS Tube EQ): the whole panel is checked, every pair, all reported.
 int words_clear() {
-    std::vector<api::PluginInfo> entries = {facecat::opto(), facecat::passiveeq()};
+    std::vector<api::PluginInfo> entries = {facecat::opto(), facecat::passiveeq(), facecat::channel()};
     for (const FaceRack& f : face_racks()) entries.push_back(facecat::rack_entry(f));
     int bad = 0;
     for (const api::PluginInfo& entry : entries) {

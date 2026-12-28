@@ -33,9 +33,11 @@
 #include "sonora/native/air.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
+#include "sonora/native/channel.h"
 #include "sonora/native/chorus.h"
 #include "sonora/native/clip.h"
 #include "sonora/native/compressor.h"
+#include "sonora/native/console_eq.h"
 #include "sonora/native/deesser.h"
 #include "sonora/native/dehum.h"
 #include "sonora/native/delay.h"
@@ -101,9 +103,11 @@ struct Entry {
 std::vector<Entry> zero_latency_processors() {
     return {
         {"bass_mono", [] { return make_bass_mono(); }},
+        {"channel", [] { return make_channel(); }},
         {"chorus", [] { return make_chorus(); }},
         {"clip", [] { return make_clip(); }},
         {"compressor", [] { return make_compressor(); }},
+        {"console_eq", [] { return make_console_eq(); }},
         {"deesser", [] { return make_deesser(); }},
         {"dehum", [] { return make_dehum(); }},
         {"delay", [] { return make_delay(); }},

@@ -17,7 +17,7 @@ Item {
     implicitHeight: outputButton.y + outputButton.height
     // What the captions and the pre-fader marker take, so the strip can
     // take it from the inserts' room and not from the fader.
-    readonly property real chrome: insertsHeader.height + sendsHeader.height + sendsHeader.anchors.topMargin
+    readonly property real chrome: unitView.height + insertsHeader.anchors.topMargin + insertsHeader.height + sendsHeader.height + sendsHeader.anchors.topMargin
                                    + outputHeader.height + outputHeader.anchors.topMargin
 
     // The Master's output pair (IoSetupModel, SetMonitorBus): a click takes
@@ -40,10 +40,35 @@ Item {
         }
     }
 
+    // The strip's first console unit, drawn above the inserts where the Mix
+    // view asks and the strip is wide enough (narrow strips keep the slot).
+    readonly property var consoleUnit: {
+        if (strip.inserts === null || strip.insertStrip < 0 || strip.mixer === null || !strip.mixer.showChannelView
+            || strip.width < Theme.stripRegular - 2) return null
+        const units = strip.inserts.stripUnits[strip.insertStrip]
+        return units !== undefined && units.length > 0 ? units[0] : null
+    }
+
+    // AS Channel or AS Console EQ, compact; no height where there is none.
+    Loader {
+        id: unitView
+        anchors { left: parent.left; right: parent.right; top: parent.top
+                  leftMargin: Theme.space1; rightMargin: Theme.space1 }
+        active: sections.consoleUnit !== null
+        height: active ? 98 : 0
+        sourceComponent: StripChannelView {
+            objectName: "stripUnit" + sections.strip.insertStrip
+            inserts: sections.strip.inserts
+            stripIndex: sections.strip.insertStrip
+            unit: sections.consoleUnit
+        }
+    }
+
     SectionHeader {
         id: insertsHeader
         objectName: strip.isBus ? "masterInsertsHeader" : "insertsHeader" + strip.track
-        anchors { left: parent.left; right: parent.right; top: parent.top }
+        anchors { left: parent.left; right: parent.right; top: unitView.bottom
+                  topMargin: unitView.active ? Theme.space1 : 0 }
         label: "Inserts"
         // Inserts sit before the fader: the marker the review asked for.
         note: pitchMarker.visible ? "" : "pre-fader"

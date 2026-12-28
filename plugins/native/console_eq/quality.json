@@ -1,0 +1,19 @@
+{
+  "processor": "org.sonora.console_eq",
+  "class": "B",
+  "note": "ADR-0011 3.2 and 3.5, ADR-0405. NOT YET MEASURED: these are first bars written with the code; no golden file is committed and no CPU figure exists, so the bundle is EXPERIMENTAL. Response bars come from the designs (common/dsp's matched sections are exact at the design frequency): every gain is read against the same unit flat, which divides the iron's 5 Hz corner out. Iron: small signal unity; distortion rising with drive and falling with frequency; its aliasing is the transformer suite's large core. Class B: one core per channel and up to five biquads, no oversampling, latency 0. hot.max_abs is a no-blow-up bound, from the gains: +12 dBFS noise peaks at 4, one band adds at most 18 dB and the output another 18 dB (about 250 FS), times 2.",
+  "response": {"at_mark_db": 0.15, "slope_db": 0.6},
+  "flat_db": 0.02,
+  "q": {"centre_db": 0.15, "narrower_db": 2.0, "shelf_plain_db": 0.2, "shelf_bump_db": 2.0},
+  "bell": {"returns_db": 2.0},
+  "iron": {"small_signal_db": 0.5, "drive_rise_db": 20.0, "lf_first_db": 10.0},
+  "linear_thdn_db": -90.0,
+  "null_db": -100.0,
+  "switch_hf_dbfs": -55.0,
+  "hot": {"max_abs": 500.0},
+  "denormal_ratio": 1.2,
+  "zipper_dbfs": -60.0,
+  "zipper": ["drive", "high_q", "high_gain", "mid_gain", "mid_q", "low_q", "low_gain", "hpf_q", "eq_in", "output"],
+  "golden_abs": 1e-6,
+  "cpu": {"p999_us": 60.0, "max_us": 150.0}
+}

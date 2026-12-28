@@ -26,6 +26,7 @@ void InsertModel::onTelemetry(const api::PluginTelemetry& t) {
                                                              std::chrono::steady_clock::now().time_since_epoch())
                                                              .count());
     if (!ctl_.set_telemetry(t, now)) return;
+    if (unit_inserts_.count(t.insert) != 0) refreshStripUnits();
     if (t.insert == panel_insert_) {
         refreshTelemetry();
         refreshTrim(true);

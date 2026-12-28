@@ -16,8 +16,10 @@ Item {
     id: fk
     required property FaceBridge face
     property string param
-    // "pointer", "knurled", "fluted" or "mini".
+    // "pointer", "knurled", "fluted", "mini" or "cap" (a dark skirt under a
+    // cap of `capColour`, the colour-coded knob of a console module).
     property string look: "pointer"
+    property color capColour: "#a9b0b3"
     property int size: 54
     property bool invert: false
     // What is printed round it, least first, over the 270 degrees of travel.
@@ -28,6 +30,10 @@ Item {
     // Numerals set along the radius (turned with it) or upright.
     property bool radialMarks: false
     property bool ticks: true
+    // A number hangs away from the knob (left-aligned right of it, right-aligned
+    // left of it, centred above and below), so it cannot cross the knob or a
+    // tick whatever its width.
+    property bool anchored: false
     property color pointerColour: "#f4f1e6"
 
     readonly property real shown: {
@@ -55,7 +61,10 @@ Item {
             x: fk.width / 2 + fk.markRadius * Math.sin(rad)
             y: fk.height / 2 - fk.markRadius * Math.cos(rad)
             Text {
-                anchors.centerIn: parent
+                x: fk.anchored && Math.sin(mark.rad) > 0.2 ? 0
+                   : fk.anchored && Math.sin(mark.rad) < -0.2 ? -width : -width / 2
+                y: fk.anchored && Math.abs(Math.sin(mark.rad)) <= 0.2
+                   ? (Math.cos(mark.rad) > 0 ? -height : 0) : -height / 2
                 rotation: fk.radialMarks ? mark.deg : 0
                 text: mark.modelData
                 color: fk.ink
@@ -127,13 +136,15 @@ Item {
     Rectangle {
         anchors.centerIn: parent
         visible: fk.look !== "mini"
-        width: fk.size * (fk.look === "knurled" ? 0.66 : 0.6)
+        width: fk.size * (fk.look === "knurled" ? 0.66 : fk.look === "cap" ? 0.72 : 0.6)
         height: width
         radius: width / 2
         border.color: fk.look === "knurled" ? "#8a8c8f" : "#2c2c2e"
         gradient: Gradient {
-            GradientStop { position: 0.0; color: fk.look === "knurled" ? "#f2f3f4" : "#1c1c1d" }
-            GradientStop { position: 1.0; color: fk.look === "knurled" ? "#a9abae" : "#2e2e30" }
+            GradientStop { position: 0.0; color: fk.look === "knurled" ? "#f2f3f4"
+                           : fk.look === "cap" ? Qt.lighter(fk.capColour, 1.2) : "#1c1c1d" }
+            GradientStop { position: 1.0; color: fk.look === "knurled" ? "#a9abae"
+                           : fk.look === "cap" ? Qt.darker(fk.capColour, 1.25) : "#2e2e30" }
         }
     }
 
@@ -154,7 +165,8 @@ Item {
             anchors.horizontalCenter: parent.horizontalCenter
             y: fk.look === "pointer" ? -2 : fk.look === "knurled" ? fk.size * 0.04 : 2
             width: fk.look === "mini" ? 2 : 2.5
-            height: fk.look === "fluted" ? fk.size * 0.2 : fk.look === "knurled" ? fk.size * 0.44 : fk.size * 0.46
+            height: fk.look === "fluted" ? fk.size * 0.2 : fk.look === "knurled" ? fk.size * 0.44
+                    : fk.look === "cap" ? fk.size * 0.38 : fk.size * 0.46
             radius: 1
             color: fk.look === "knurled" ? "#2a2a2c" : fk.pointerColour
         }
@@ -172,8 +184,8 @@ Item {
         position: fk.shown
         defaultPosition: fk.invert ? 1 - fk.face.spec(fk.param).defaultPosition : fk.face.spec(fk.param).defaultPosition
         accessibleName: fk.face.spec(fk.param).name
-        accessibleValue: fk.face.now(fk.param).text
-        valueText: fk.face.now(fk.param).text
+        accessibleValue: fk.face.shownText(fk.param)
+        valueText: fk.face.shownText(fk.param)
         hintText: fk.face.hint(fk.param)
         onBegin: fk.face.begin()
         onMoved: (p) => fk.face.move(fk.param, fk.invert ? 1 - p : p)

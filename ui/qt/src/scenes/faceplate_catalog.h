@@ -110,6 +110,28 @@ inline api::PluginInfo fet() {
                  true);
 }
 
+inline api::PluginInfo console_eq() {
+    return entry("console_eq", "AS Console EQ",
+                 {knob("drive", "Drive", -20.0f, 10.0f, 0.0f, "dB", "Input"),
+                  choice("high_freq", "High frequency", {"8 kHz", "10 kHz", "12 kHz", "16 kHz"}, "High"),
+                  knob("high_q", "High Q", 0.5f, 2.5f, 0.71f, "", "High"),
+                  choice("high_bell", "High shape", {"shelf", "bell"}, "High"),
+                  knob("high_gain", "High gain", -16.0f, 16.0f, 0.0f, "dB", "High"),
+                  choice("mid_freq", "Mid frequency",
+                         {"off", "360 Hz", "700 Hz", "1.6 kHz", "3.2 kHz", "4.8 kHz", "7.2 kHz"}, "Mid"),
+                  knob("mid_gain", "Mid gain", -18.0f, 18.0f, 0.0f, "dB", "Mid"),
+                  knob("mid_q", "Mid Q", 0.5f, 2.5f, 0.9f, "", "Mid"),
+                  knob("low_q", "Low Q", 0.5f, 2.5f, 0.71f, "", "Low"),
+                  choice("low_bell", "Low shape", {"shelf", "bell"}, "Low"),
+                  choice("low_freq", "Low frequency", {"off", "35 Hz", "60 Hz", "110 Hz", "220 Hz"}, "Low"),
+                  knob("low_gain", "Low gain", -16.0f, 16.0f, 0.0f, "dB", "Low"),
+                  choice("hpf_freq", "High pass", {"off", "50 Hz", "80 Hz", "160 Hz", "300 Hz"}, "High pass"),
+                  knob("hpf_q", "High pass Q", 0.5f, 2.5f, 1.0f, "", "High pass"),
+                  toggle("eq_in", "EQ in", 1.0f, "Output"), toggle("phase", "Phase invert", 0.0f, "Output"),
+                  knob("output", "Output", -18.0f, 18.0f, 0.0f, "dB", "Output")},
+                 false);
+}
+
 inline api::PluginInfo passiveeq() {
     return entry("passiveeq", "AS Tube EQ",
                  {knob("lf_boost", "Low boost", 0.0f, 14.0f, 0.0f, "dB", "Low"),
@@ -183,6 +205,29 @@ inline api::PluginInfo dehum() {
     info.meters.push_back(meter("status", "Lock status", api::PluginMeterKind::Other, 0.0f, 2.0f));
     for (uint32_t i = 0; i < info.meters.size(); ++i) info.meters[i].slot = i;
     return info;
+}
+
+// AS Channel as a catalog entry: its ids, the ranges the panel reads.
+inline api::PluginInfo channel() {
+    std::vector<api::PluginParam> p;
+    const auto n = [&](const char* key, float lo, float hi, float def) { p.push_back(knob(key, key, lo, hi, def, "", "")); };
+    const auto t = [&](const char* key, float def) { p.push_back(toggle(key, key, def, "")); };
+    const auto c = [&](const char* key, std::vector<std::string> labels) { p.push_back(choice(key, key, std::move(labels), "")); };
+    n("input", -20, 20, 0); t("phase", 0);
+    n("hpf_freq", 16, 500, 16); n("hpf_q", 0.5f, 3, 0.7071f);
+    n("lpf_freq", 3000, 18000, 18000); n("lpf_q", 0.5f, 3, 0.7071f);
+    c("filter_pos", {"path", "EQ", "key"}); c("order", {"DYN>EQ", "EQ>DYN"}); c("eq_type", {"A", "B"});
+    t("eq_in", 1);
+    n("hf_gain", -18, 18, 0); n("hf_freq", 1500, 16000, 8000); n("hf_q", 0.5f, 4, 0.7071f); t("hf_bell", 0);
+    n("hmf_gain", -18, 18, 0); n("hmf_freq", 600, 7000, 3000); n("hmf_q", 0.5f, 4, 1);
+    n("lmf_gain", -18, 18, 0); n("lmf_freq", 200, 2500, 600); n("lmf_q", 0.5f, 4, 1);
+    n("lf_gain", -18, 18, 0); n("lf_freq", 30, 450, 100); n("lf_q", 0.5f, 4, 0.7071f); t("lf_bell", 0);
+    t("comp_in", 0); n("comp_ratio", 1, 100, 2); n("comp_threshold", -40, 0, 0); n("comp_release", 0.1f, 4, 0.4f);
+    t("comp_fast", 0); t("comp_soft", 1); t("comp_lin_release", 0); n("comp_makeup", 0, 24, 0); n("comp_mix", 0, 100, 100);
+    t("link", 1); t("gate_in", 0); n("gate_threshold", -60, 0, -40); n("gate_range", 0, 40, 40);
+    n("gate_release", 0.1f, 4, 0.4f); c("gate_mode", {"gate", "expand"}); t("gate_fast", 0); n("gate_hold", 0, 2, 0.02f);
+    n("gate_hysteresis", 0, 20, 4); t("external_sc", 0); t("listen", 0); n("output", -20, 20, 0);
+    return entry("channel", "AS Channel", std::move(p), false);
 }
 
 // The catalog entry of a rack faceplate's processor, from the faceplate's
