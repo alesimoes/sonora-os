@@ -425,21 +425,19 @@ int strip_visibility() {
     const QByteArray bytes = f.readAll();
     CHECK(!bytes.isEmpty() && !bytes.contains("hiddenIds") && !bytes.contains("stripsHidden"));
 
-    // Another session opening, a file or an unsaved recording, shows the
-    // buses again. The tracks are the view model's (ADR-0297): kept per
-    // session, as the Edit rows keep them, so only the one hidden above stays.
+    // Kept per session id, buses as tracks (ADR-0297): this session opened
+    // again keeps them hidden, another one starts with all its buses.
     QSignalSpy opened(&r.session, &SessionModel::sessionOpened);
     call("setStripHidden", QStringLiteral("a0"), true);
     CHECK(count() == 2);
     CHECK(r.session.openSessionFile(saved, true, why));
     r.settle();
-    CHECK(opened.size() == 1 && count() <= 1 && mix->property("hiddenIds").toMap().isEmpty());
-    call("setStripHidden", QStringLiteral("a0"), true);
+    CHECK(opened.size() == 1 && count() == 2 && !aux()->isVisible());
     const QDir sessions(r.dir.path());
     CHECK(sessions.mkpath(QStringLiteral("Untitled 2/Audio Files")));
     CHECK(r.session.openRecording(sessions.filePath(QStringLiteral("Untitled 2")), true));
     r.settle();
-    CHECK(opened.size() == 2 && count() <= 1 && mix->property("hiddenIds").toMap().isEmpty());
+    CHECK(opened.size() == 2 && count() <= 1);
     return 0;
 }
 

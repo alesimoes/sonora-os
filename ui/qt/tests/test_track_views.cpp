@@ -78,6 +78,29 @@ static std::string temp_file(const char* name) {
     return path.string();
 }
 
+static int hidden_strips() {
+    const std::string path = temp_file("strips.json");
+    {
+        TrackViews a(path);
+        a.set_strip_hidden("s1", "a5", true);
+        a.set_strip_hidden("s1", "v9", true);
+        a.set_strip_hidden("s2", "a5", true);
+        a.set_strip_hidden("s2", "a5", false);
+        CHECK(a.save_error().empty());
+    }
+    TrackViews b(path);
+    std::string why;
+    CHECK(b.load(why) && why.empty());
+    CHECK(b.strip_hidden("s1", "a5") && b.strip_hidden("s1", "v9"));
+    CHECK(!b.strip_hidden("s2", "a5") && !b.strip_hidden("s3", "a5"));
+    // The tracks' Show All is not the strips'.
+    CHECK(b.show_all("s1") == 0 && b.strip_hidden("s1", "a5"));
+    b.show_all_strips("s1");
+    TrackViews c(path);
+    CHECK(c.load(why) && !c.strip_hidden("s1", "a5") && !c.strip_hidden("s1", "v9"));
+    return 0;
+}
+
 static int file_store() {
     const std::string path = temp_file("views.json");
     {
@@ -237,6 +260,6 @@ static int mixed_hit() {
 }
 
 int main() {
-    return commands() || presets() || store() || file_store() || view_model() || geometry() ||
+    return commands() || presets() || store() || file_store() || hidden_strips() || view_model() || geometry() ||
            mixed_hit();
 }

@@ -49,3 +49,20 @@ folder into one card; that is a structural choice stored in the session.
   that would host the split are held by other features this round).
 - Existing mix screenshots are refreshed by a follow-up once the sidechain
   work that holds them has merged.
+
+## Amendment (2026-12-29): hidden buses and VCAs are kept per session
+
+Owner: buses must be hideable and filterable. Decision 2 above (reset on
+open) is replaced; the rest stands.
+
+- Hidden aux buses and VCAs are kept by their model id, per session id, in the
+  machine's track views file (ADR-0106), under `strips`: `"a<id>"`, `"v<id>"`.
+  A group's eye writes the same entries as the Strips menu.
+- Reopening a session on the same machine hides them again; another session
+  starts with all of its strips. Adding or removing a strip changes nothing,
+  because the key is the id and not the index.
+- Still never in the session file, the protocol or undo. A demo keeps them in
+  memory.
+- The Strips menu gains a name filter with Hide/Show matching, and "Show only
+  buses" (tracks and VCAs hidden; armed tracks stay) and "Show only tracks"
+  (buses and VCAs hidden).

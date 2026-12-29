@@ -2,7 +2,8 @@
 //
 // The Mix window's Strips menu: every strip listed, hidden or not (ADR-0130).
 // A track's row hides it in the Edit window too (ADR-0297): the window routes
-// the key to the view model; a bus or VCA is the Mix window's own.
+// the key to the view model; a bus or VCA to the session model. The field at
+// the top narrows the rows by name.
 import QtQuick
 import Sonora
 
@@ -25,6 +26,44 @@ Rectangle {
         y = p.y + 2
         visible = !visible
     }
+    // A closed list keeps no filter and no keyboard: the keys are the
+    // profile's again.
+    onVisibleChanged: {
+        if (visible) return
+        filterInput.focus = false
+        filterInput.text = ""
+    }
+    readonly property bool filtering: filterInput.text.length > 0
+    readonly property var matches: {
+        const wanted = filterInput.text.toLowerCase()
+        return rows.filter(r => r.label.toLowerCase().indexOf(wanted) >= 0)
+    }
+    readonly property bool hasBuses: rows.some(r => r.kind === "a")
+    // Every matching row at once. The tracks go in one call, so that the
+    // armed ones it may not hide are named in one notice.
+    function setMatching(hidden) {
+        const found = matches
+        if (hidden && host.views !== null && found.some(r => r.kind === "t")) {
+            const keep = []
+            for (let i = 0; i < host.session.trackCount; ++i) {
+                if (!host.isHidden("t" + i) && !found.some(r => r.key === "t" + i)) keep.push(i)
+            }
+            host.views.showOnlyHeld(keep)
+        }
+        for (const r of found) {
+            if (!hidden || r.kind !== "t") host.setStripHidden(r.key, hidden)
+        }
+    }
+    function showOnlyBuses() {
+        host.setKindHidden("a", false)
+        host.setKindHidden("v", true)
+        if (host.views !== null) host.views.showOnlyHeld([])
+    }
+    function showOnlyTracks() {
+        if (host.views !== null && host.views.hiddenCount > 0) host.views.showAllHeld()
+        host.setKindHidden("a", true)
+        host.setKindHidden("v", true)
+    }
     readonly property var rows: {
         const out = []
         const names = host.session.trackNames
@@ -45,6 +84,66 @@ Rectangle {
             id: popupColumn
             width: parent.width
             spacing: 2
+            Rectangle {
+                width: popupColumn.width
+                height: 22
+                radius: Theme.radiusSmall
+                color: Theme.window
+                border.color: filterInput.activeFocus ? Theme.accent : Theme.borderStrong
+                TextInput {
+                    id: filterInput
+                    objectName: "stripsFilter"
+                    anchors { fill: parent; leftMargin: Theme.space2; rightMargin: Theme.space2 }
+                    verticalAlignment: TextInput.AlignVCenter
+                    clip: true
+                    color: Theme.text
+                    selectionColor: Theme.selectionFill
+                    selectedTextColor: Theme.text
+                    font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+                    onActiveFocusChanged: stripsPopup.host.shell.setTextEntry(activeFocus)
+                    Keys.onEscapePressed: {
+                        if (text.length > 0) text = ""
+                        else stripsPopup.visible = false
+                    }
+                }
+                Text {
+                    anchors { fill: filterInput }
+                    verticalAlignment: Text.AlignVCenter
+                    visible: filterInput.text.length === 0
+                    text: "Filter by name"
+                    color: Theme.textTertiary
+                    font: filterInput.font
+                }
+            }
+            Repeater {
+                model: [{ k: true, name: "stripsHideMatching", label: "Hide matching" },
+                        { k: false, name: "stripsShowMatching", label: "Show matching" }]
+                SButton {
+                    required property var modelData
+                    objectName: modelData.name
+                    visible: stripsPopup.filtering
+                    available: stripsPopup.matches.length > 0
+                    width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
+                    text: modelData.label
+                    onClicked: stripsPopup.setMatching(modelData.k)
+                }
+            }
+            SButton {
+                objectName: "stripsOnlyBuses"
+                width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
+                alignLeft: true
+                text: "Show only buses"
+                // With no bus to show this would empty the window.
+                available: stripsPopup.hasBuses
+                onClicked: stripsPopup.showOnlyBuses()
+            }
+            SButton {
+                objectName: "stripsOnlyTracks"
+                width: popupColumn.width; implicitHeight: 22; bold: false; fontPx: Theme.textSmall
+                alignLeft: true
+                text: "Show only tracks"
+                onClicked: stripsPopup.showOnlyTracks()
+            }
             Repeater {
                 model: [{ k: "t", label: "All audio" }, { k: "a", label: "All aux buses" }, { k: "v", label: "All VCAs" }]
                 SButton {
@@ -69,7 +168,7 @@ Rectangle {
                 onClicked: host.showAll()
             }
             Repeater {
-                model: stripsPopup.rows
+                model: stripsPopup.matches
                 SButton {
                     required property var modelData
                     objectName: "stripsRow_" + modelData.key
@@ -80,6 +179,12 @@ Rectangle {
                     activeColour: Theme.caution
                     onClicked: host.setStripHidden(modelData.key, !host.isHidden(modelData.key))
                 }
+            }
+            Text {
+                visible: stripsPopup.filtering && stripsPopup.matches.length === 0
+                text: "No strip has that name"
+                color: Theme.textTertiary
+                font { family: Theme.fontFamily; pixelSize: Theme.textCaption }
             }
             Text {
                 text: "Master is always shown"

@@ -4,6 +4,7 @@
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
+#include <QJsonArray>
 #include <QJsonDocument>
 #include <QJsonObject>
 #include <QSaveFile>
@@ -30,6 +31,7 @@ std::string TrackViews::default_path() {
 
 bool TrackViews::load(std::string& why) {
     views_.clear();
+    strips_.clear();
     if (path_.empty()) return true;
     QFile f(QString::fromStdString(path_));
     if (!f.exists()) return true;
@@ -62,6 +64,13 @@ bool TrackViews::load(std::string& why) {
             const double scale = o.value(QStringLiteral("scale")).toDouble(0.0);
             v.scale = scale > 0.0 ? scale : 0.0;
             if (!is_plain(v)) views_[s.key().toStdString()][track] = v;
+        }
+    }
+    // A file of an older build has no strips: every bus and VCA is shown.
+    const QJsonObject strips = doc.object().value(QStringLiteral("strips")).toObject();
+    for (auto s = strips.begin(); s != strips.end(); ++s) {
+        for (const auto& e : s.value().toArray()) {
+            if (!e.toString().isEmpty()) strips_[s.key().toStdString()].insert(e.toString().toStdString());
         }
     }
     return true;
@@ -107,7 +116,28 @@ uint32_t TrackViews::show_all(const std::string& session_id) {
 
 void TrackViews::forget(const std::string& session_id) {
     views_.erase(session_id);
+    strips_.erase(session_id);
     save();
+}
+
+bool TrackViews::strip_hidden(const std::string& session_id, const std::string& key) const {
+    const auto s = strips_.find(session_id);
+    return s != strips_.end() && s->second.count(key) != 0;
+}
+
+void TrackViews::set_strip_hidden(const std::string& session_id, const std::string& key, bool hidden) {
+    if (hidden) {
+        if (!strips_[session_id].insert(key).second) return;
+    } else {
+        const auto s = strips_.find(session_id);
+        if (s == strips_.end() || s->second.erase(key) == 0) return;
+        if (s->second.empty()) strips_.erase(s);
+    }
+    save();
+}
+
+void TrackViews::show_all_strips(const std::string& session_id) {
+    if (strips_.erase(session_id) != 0) save();
 }
 
 uint32_t TrackViews::customised(const std::string& session_id) const {
@@ -129,6 +159,12 @@ void TrackViews::save() {
         }
         sessions.insert(QString::fromStdString(id), o);
     }
+    QJsonObject strips;
+    for (const auto& [id, keys] : strips_) {
+        QJsonArray a;
+        for (const std::string& k : keys) a.append(QString::fromStdString(k));
+        strips.insert(QString::fromStdString(id), a);
+    }
     const QString path = QString::fromStdString(path_);
     if (!QDir().mkpath(QFileInfo(path).absolutePath())) {
         save_error_ = "cannot create the folder for " + path_;
@@ -136,7 +172,8 @@ void TrackViews::save() {
     }
     QSaveFile f(path);
     const QByteArray bytes = QJsonDocument(QJsonObject{{QStringLiteral("version"), 1},
-                                                       {QStringLiteral("sessions"), sessions}})
+                                                       {QStringLiteral("sessions"), sessions},
+                                                       {QStringLiteral("strips"), strips}})
                                  .toJson(QJsonDocument::Indented);
     if (!f.open(QIODevice::WriteOnly) || f.write(bytes) < 0 || !f.commit()) {
         save_error_ = "cannot write " + path_ + ": " + f.errorString().toStdString();
