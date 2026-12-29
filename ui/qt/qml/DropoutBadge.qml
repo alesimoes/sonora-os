@@ -13,7 +13,12 @@ Item {
     readonly property int count: shell.engineAlive ? shell.xruns + shell.overruns : 0
     // Forced by a test; the real source is the mouse.
     property bool hot: hover.hovered
-    readonly property string detail: "Dropouts: " + shell.xruns + " xruns, " + shell.overruns + " disk overruns"
+    // Says what happened and over what span: the bare triangle beside the take
+    // number reads as "this take has a problem", which the count does not mean.
+    readonly property string detail: "Audio dropouts: " + shell.xruns + (shell.xruns === 1 ? " xrun, " : " xruns, ")
+        + shell.overruns + (shell.overruns === 1 ? " disk overrun.\n" : " disk overruns.\n")
+        + "The sound device or the disk fell behind; audio recorded or played at that moment has a gap. "
+        + "Xruns count since the audio device opened, not per take."
 
     visible: count > 0
     implicitWidth: row.implicitWidth
@@ -44,5 +49,5 @@ Item {
         }
     }
     HoverHandler { id: hover }
-    Tip { text: badge.detail; shown: badge.hot }
+    Tip { objectName: "dropoutTip"; text: badge.detail; shown: badge.hot }
 }
