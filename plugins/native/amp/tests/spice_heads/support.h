@@ -27,6 +27,9 @@ struct Position {
 };
 std::vector<Position> positions(std::uint32_t head, std::uint32_t channels);
 
+// The knobs, by HeadKnob's number, a cascade head (no parts list) answers to.
+std::vector<std::uint32_t> heard_knobs(const amp::HeadSpec& spec);
+
 // Renders through the engine at these knobs, from rest.
 void play(amp::HeadEngine& e, const amp::HeadKnobs& k, std::vector<float>& l, std::vector<float>& r);
 // The fundamental's level, in dB, of a sine too small to clip, at 48 kHz.

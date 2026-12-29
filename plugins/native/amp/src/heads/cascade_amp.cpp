@@ -76,7 +76,7 @@ bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t
     boost_ = c.boost;
     channel_ = c.channel;
     channels_ = channels;
-    factor_ = sample_rate < 60000.0 ? 8 : 4;
+    factor_ = sample_rate < 60000.0 ? 4 : 2;
     top_rate_ = sample_rate * factor_;
     if (!os_.prepare(factor_, channels, kChunk)) return false;
     Channel& first = ch_[0];
@@ -95,8 +95,9 @@ bool CascadeAmp::prepare(const HeadSpec& spec, double sample_rate, std::uint32_t
     first.iron_high.a = pole(kIronHighHz, top_rate_);
     for (std::uint32_t ch = 1; ch < channels; ++ch) ch_[ch] = first;
     design(spec);
-    // The curves' half samples (at most six) padded to one session sample.
-    latency_ = os_.latency() + 1;
+    // Each ADAA curve adds half a top-rate sample: three at most, under half a
+    // session sample, which like the filters' own delay is not counted.
+    latency_ = os_.latency();
     sag_step_ = 1.0 - dsp::time_constant_coeff(kSagSeconds, top_rate_);
     input_.prepare(sample_rate);
     calibrate(sample_rate);
@@ -148,7 +149,7 @@ void CascadeAmp::clear(Channel& ch) noexcept SONORA_RT {
     ch.iron_low.z = ch.iron_high.z = 0.0;
     for (dsp::SvfState* s : {&ch.snub, &ch.body, &ch.presence, &ch.depth, &ch.resonance, &ch.coil}) s->reset();
     ch.power.reset();
-    ch.sag_env = ch.pad = 0.0;
+    ch.sag_env = 0.0;
 }
 
 void CascadeAmp::reset() noexcept SONORA_RT {
@@ -208,9 +209,7 @@ double CascadeAmp::tick(Channel& ch, double x, const Drive& d) noexcept SONORA_R
     ch.sag_env += sag_step_ * (std::fabs(v) / kPlateVolts - ch.sag_env);
     v = ch.iron_high.low(ch.iron_low.high(v)) / kPlateVolts;
     v = ch.coil.tick(coil_, ch.resonance.tick(resonance_, v));
-    const double late = ch.pad;
-    ch.pad = v;
-    return late;
+    return v;
 }
 
 void CascadeAmp::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT {

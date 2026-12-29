@@ -112,6 +112,29 @@ void play(HeadEngine& e, const HeadKnobs& k, std::vector<float>& l, std::vector<
     }
 }
 
+// A cascade head has no pots to walk: a knob is read when turning it changes
+// what HeadEngine plays.
+std::vector<std::uint32_t> heard_knobs(const HeadSpec& spec) {
+    std::vector<float> in(1024);
+    for (std::size_t n = 0; n < in.size(); ++n)
+        in[n] = static_cast<float>(0.1 * (static_cast<double>(n * 7919 % 257) / 128.0 - 1.0));
+    HeadSpec loaded = spec;
+    loaded.power.load.nominal_ohms = dsp::assumed(16);
+    std::vector<std::uint32_t> out;
+    HeadEngine e;
+    if (!e.prepare(loaded, amp::HeadQuality::Eco, kFs, 2)) return out;
+    for (std::uint32_t k = 0; k < amp::kHeadKnobCount; ++k) {
+        std::vector<float> low = in, high = in, low_r = in, high_r = in;
+        HeadKnobs knobs;
+        knobs.pos[k] = 0.2;
+        play(e, knobs, low, low_r);
+        knobs.pos[k] = 0.8;
+        play(e, knobs, high, high_r);
+        if (low != high) out.push_back(k);
+    }
+    return out;
+}
+
 namespace {
 
 constexpr std::size_t kSineFrames = static_cast<std::size_t>(0.4 * kFs);

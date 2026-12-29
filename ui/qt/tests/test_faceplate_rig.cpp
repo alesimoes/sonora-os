@@ -62,6 +62,7 @@ api::PluginInfo amp_plugin() {
     params.push_back(position);
     params.push_back(knob("cab_distance", "Mic distance", 0.0f, 30.0f, 2.5f, "cm", ""));
     params.push_back(facecat::toggle("head_on", "Head", 1.0f, ""));
+    params.push_back(facecat::toggle("cab_mic_on", "Mic on", 1.0f, ""));
     return facecat::entry("amp", "AS Amp", std::move(params), false);
 }
 

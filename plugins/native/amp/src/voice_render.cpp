@@ -69,7 +69,7 @@ const char* AmpImpl::start_head(std::uint32_t voice) {
     const cabinets::Rig r = cabinets::rig(voice, {choice(kCabShape), choice(kCabSpeaker), choice(kCabMic)});
     const char* why = "";
     const HeadSpec spec = loaded_head(voice, s, r, &why);
-    if (spec.cells == 0) return why;
+    if (spec.empty()) return why;
     if (!head_.prepare(spec, on(kQuality) ? HeadQuality::Standard : HeadQuality::Eco, sample_rate(), channels()))
         return head_.error();
     // "cab" off takes the response out, never the load.

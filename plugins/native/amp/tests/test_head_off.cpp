@@ -144,7 +144,8 @@ double rms_db(const Chans& x) {
 int appended_and_on() {
     auto p = make_amp_plugin();
     const Descriptor& d = p->descriptor();
-    CHECK(d.param_count == amp::kParamCount && amp::kHeadOn == d.param_count - 1);
+    CHECK(d.param_count == amp::kParamCount && amp::kHeadOn == d.param_count - 2 &&
+          amp::kCabMicOn == d.param_count - 1);
     CHECK(amp::kHeadOn == amp::kCabDistance + 1 && index_of(*p, "cab_distance") == 45);
     const ParamInfo& h = d.params[amp::kHeadOn];
     CHECK(std::strcmp(h.id, "head_on") == 0 && h.def == 1.0f && !h.reconfigures);

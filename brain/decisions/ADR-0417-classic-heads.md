@@ -327,8 +327,8 @@ played it (lead, boost, noon): non-harmonic energy -15 to -17 dBc in eco against
 No setting of the solver reaches the bar.
 
 **Decision.** Bulwark alone is played by `src/heads/cascade_amp.h`: its stages are static curves
-solved from the triode law (`valve_curves.h`) with first-order antiderivative anti-aliasing at 8x
-(4x above 60 kHz), the coupling and plate networks between them as filters, the tone stack of
+solved from the triode law (`valve_curves.h`) with first-order antiderivative anti-aliasing at 4x
+(2x above 60 kHz; 8x measured the same aliasing at twice the cost), the coupling and plate networks between them as filters, the tone stack of
 `common/dsp`, the push-pull curve, and the speaker's impedance as a bell and a shelf. `bulwark.cpp`
 holds values only. Parameter ids, choices and UIDs do not move; both `quality` choices play the same.
 Its latency is its own, one figure per session rate. The other eight heads are untouched.

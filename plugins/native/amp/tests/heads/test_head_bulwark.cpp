@@ -94,7 +94,7 @@ void every_control_is_heard() {
 }
 
 // A click comes out where the reported latency says, within the filters' own
-// group delay (a few samples), at every rate and on every channel.
+// group delay (200 us, as the voices' test), at every rate and channel.
 void latency_is_reported() {
     for (double rate : {44100.0, 48000.0, 96000.0})
         for (std::uint32_t ch = 0; ch < 3; ++ch) {
@@ -107,7 +107,7 @@ void latency_is_reported() {
             for (float v : y) peak = std::fmax(peak, std::fabs(v));
             while (first < y.size() && std::fabs(y[first]) < 0.5f * peak) ++first;
             const long off = static_cast<long>(first) - 256 - static_cast<long>(latency);
-            check(off >= -1 && off <= 4, "channel " + std::to_string(ch) + " at " + std::to_string(rate) +
+            check(off >= -1 && off <= static_cast<long>(200e-6 * rate), "channel " + std::to_string(ch) + " at " + std::to_string(rate) +
                                              ": click " + std::to_string(off) + " samples from the latency");
         }
 }

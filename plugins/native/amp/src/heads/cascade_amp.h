@@ -2,7 +2,7 @@
 //
 // The player of cascade.h. Per channel:
 //
-//   gate, TIGHT --> 8x up (4x above 60 kHz)
+//   gate, TIGHT --> 4x up (2x above 60 kHz), in either quality
 //     --> [high-pass, valve curve, low-pass] per stage, stack, GAIN
 //     --> snubber, body --> MASTER --> PRESENCE, DEPTH --> push-pull pair
 //     --> output transformer --> the speaker's impedance on the amplifier
@@ -11,7 +11,8 @@
 // Why not the circuit solver of head_engine.cpp: at its 2x a high-gain
 // cascade aliased at -17 dB, and 4x, at twice the cost, bought 5 dB. Curves
 // with first-order antiderivative anti-aliasing (Parker et al., DAFx-16,
-// adaa.h) cost a fraction of a solved sample, so they run at 8x.
+// adaa.h) cost a fraction of a solved sample. 4x is enough: 8x measured the
+// same aliasing at twice the cost.
 //
 // The speaker loads a tube amplifier: with an output resistance Ro about the
 // nominal impedance, the voltage follows |Z| / (|Z| + Ro), a bell at the
@@ -66,7 +67,7 @@ private:
         OnePole iron_low, iron_high;
         dsp::SvfState snub, body, presence, depth, resonance, coil;
         dsp::ValveCurve power;
-        double sag_env = 0.0, pad = 0.0;
+        double sag_env = 0.0;
     };
     struct Drive {
         double gain = 0.0, master = 0.0;
