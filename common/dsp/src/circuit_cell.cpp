@@ -195,7 +195,8 @@ double CircuitCell::load_error_ahead(const CircuitCell& next, double input, doub
 // kk: the ports' resistances, with the next cell on the output when there is one.
 // With a path, p follows the feedback as the solve finds it.
 template <>
-bool CircuitCell::Impl::newton<0>(const double (&)[kPorts][kPorts], double*, FeedbackPath*) noexcept {
+bool CircuitCell::Impl::newton<0>(const double (&)[kPorts][kPorts], double*,
+                                  FeedbackPath*) noexcept SONORA_RT {
     return true;
 }
 
