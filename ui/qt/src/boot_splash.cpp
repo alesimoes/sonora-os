@@ -5,6 +5,7 @@
 #include <QEventLoop>
 #include <QQuickItem>
 #include <QQuickView>
+#include <QScreen>
 #include <QTimer>
 #include <QUrl>
 #include <cstdio>
@@ -18,6 +19,12 @@ namespace {
 // A display that never reports the frame must not hold the launch.
 constexpr int kPaintLimitMs = 500;
 }  // namespace
+
+QSize splash_window_size(const QSize& available) {
+    const QSize full(960, 573);
+    if (available.width() >= full.width() && available.height() >= full.height()) return full;
+    return full.scaled(available, Qt::KeepAspectRatio);
+}
 
 BootSplash::BootSplash(bool enabled, bool kiosk, QString product, QString version)
     : enabled_(enabled), kiosk_(kiosk), product_(std::move(product)), version_(std::move(version)) {}
@@ -38,10 +45,13 @@ bool BootSplash::load() {
         enabled_ = false;
         return false;
     }
-    view->rootObject()->setProperty("productName", product_);
     view->rootObject()->setProperty("version", version_);
     // Under --kiosk the compositor's window rule sizes it (ADR-0010 section 2).
-    if (!kiosk_) view->resize(560, 280);
+    if (!kiosk_) {
+        const QRect screen = view->screen()->availableGeometry();
+        const QSize size = splash_window_size(screen.size());
+        view->setGeometry(QRect(screen.center() - QPoint(size.width() / 2, size.height() / 2), size));
+    }
     view_ = std::move(view);
     return true;
 }

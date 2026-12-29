@@ -5,12 +5,16 @@
 // say() returns only once its line is on screen. It never takes the focus.
 #pragma once
 
+#include <QSize>
 #include <QString>
 #include <memory>
 
 class QQuickView;
 
 namespace sonora::ui {
+
+// The artwork's window: 960x573, smaller on a screen that cannot hold it.
+QSize splash_window_size(const QSize& available);
 
 class BootSplash {
 public:

@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 //
 // The product's name and version, what is happening now, and how far along it
-// is as a row of lamps. Shared by the launch window and the loading card over
-// the application; it has nothing to focus.
+// is as a row of lamps, for the loading card over the application; it has
+// nothing to focus.
 import QtQuick
 import Sonora
 
@@ -53,7 +53,7 @@ Rectangle {
                     width: (column.width - (card.lamps - 1) * bar.spacing) / card.lamps
                     height: 8
                     radius: 1
-                    color: index < Math.round(card.progress * card.lamps) ? Theme.accent : Theme.borderSubtle
+                    color: index < Math.round(card.progress * card.lamps) ? Theme.brand : Theme.borderSubtle
                 }
             }
         }

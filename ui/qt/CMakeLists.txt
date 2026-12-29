@@ -477,6 +477,11 @@ qt_add_resources(sonora_ui_qml sonora_icons
   PREFIX /sonora
   FILES ${SONORA_UI_ICON_FILES}
 )
+# The launch window's artwork (qml/SplashWindow.qml).
+qt_add_resources(sonora_ui_qml sonora_art
+  PREFIX /sonora
+  FILES assets/splash.png
+)
 
 include(live_loops.cmake)
 
@@ -1108,6 +1113,10 @@ set_tests_properties(ui_engine_wait PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 add_executable(test_ui_loading_progress tests/test_loading_progress.cpp)
 target_link_libraries(test_ui_loading_progress PRIVATE sonora_ui_qt)
 add_test(NAME ui_loading_progress COMMAND test_ui_loading_progress)
+add_executable(test_ui_splash_window tests/test_splash_window.cpp)
+target_link_libraries(test_ui_splash_window PRIVATE sonora_ui_qt)
+add_test(NAME ui_splash_window COMMAND test_ui_splash_window)
+set_tests_properties(ui_splash_window PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offscreen")
 
 # --demo never writes to a live engine (a Load replaces its session). The
 # engine and sonora-ui are run, not linked.

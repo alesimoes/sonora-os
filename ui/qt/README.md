@@ -22,7 +22,9 @@ Not yet done: `sd_notify` READY/WATCHDOG through `common/platform`.
 ## Loading screen
 
 From process start until the main window draws, `BootSplash`
-(`qml/SplashWindow.qml`) shows the name, version, bar and current step. Then
+(`qml/SplashWindow.qml`) shows the artwork (`assets/splash.png`, 1440x860, made
+for this project from the owner's own session; it carries the logo and name)
+at 960x573, with the version, bar and current step drawn over it. Then
 `LoadingOverlay.qml` carries on over the application until the session is
 usable, and comes back for an open that takes several frames. Every step is
 read from state (`src/loading_progress.h`): the first Snapshot, the catalog's

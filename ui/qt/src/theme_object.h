@@ -30,6 +30,7 @@ class ThemeObject : public QObject {
     Q_PROPERTY(QColor textTertiary READ textTertiary CONSTANT)
     Q_PROPERTY(QColor textOnAccent READ textOnAccent CONSTANT)
     Q_PROPERTY(QColor accent READ accent CONSTANT)
+    Q_PROPERTY(QColor brand READ brand CONSTANT)
     Q_PROPERTY(QColor record READ record CONSTANT)
     Q_PROPERTY(QColor solo READ solo CONSTANT)
     Q_PROPERTY(QColor mute READ mute CONSTANT)
@@ -155,6 +156,7 @@ public:
     QColor textTertiary() const { return QColor::fromRgba(theme::kTextTertiary); }
     QColor textOnAccent() const { return QColor::fromRgba(theme::kTextOnAccent); }
     QColor accent() const { return QColor::fromRgba(theme::kAccent); }
+    QColor brand() const { return QColor::fromRgba(theme::kBrand); }
     QColor record() const { return QColor::fromRgba(theme::kRecord); }
     QColor solo() const { return QColor::fromRgba(theme::kSolo); }
     QColor mute() const { return QColor::fromRgba(theme::kMute); }

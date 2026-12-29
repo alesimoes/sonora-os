@@ -40,6 +40,7 @@ constexpr uint32_t kTextOnAccent = 0xff121417;   // dark text on a lit button
 
 // --- meaning; each used for one thing only ---
 constexpr uint32_t kAccent = 0xff3fc1b0;     // selection, focus, the insertion cursor
+constexpr uint32_t kBrand = 0xff5ad1a0;      // the app icon's green: the loading bars
 constexpr uint32_t kRecord = 0xfff0524f;     // record arm, record transport, recording
 constexpr uint32_t kSolo = 0xfff2c14e;
 constexpr uint32_t kMute = 0xff6b9bf2;
