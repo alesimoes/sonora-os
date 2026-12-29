@@ -336,6 +336,9 @@ public:
     // `path` is absolute; empty returns the plug-in's default target.
     Q_INVOKABLE void trimChooseFile(const QString& path);
     Q_INVOKABLE void trimClearFile();
+    // The Learn / Analyze button (trim_learn.h), and back to following.
+    Q_INVOKABLE void trimLearn();
+    Q_INVOKABLE void trimUnlock();
 
     Q_INVOKABLE QString latencyText(qreal frames) const;
     // strip_plugin_name(), what a strip's slot reads.
@@ -382,6 +385,7 @@ private:
     bool setCrossover(int index, double hz, bool end_gesture);
     // The active crossover `key` is, or -1 (band_view.h, band_crossover_index).
     int crossoverIndex(const api::PluginInfo& plugin, const std::string& key) const;
+    void writeLearn(bool off);
     // insert_model_trim.cpp: rebuilds panelTrim; `push` adds the current
     // frame to the saturation history first (a new frame, not a redraw).
     void refreshTrim(bool push);

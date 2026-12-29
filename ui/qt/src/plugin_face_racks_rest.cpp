@@ -116,25 +116,28 @@ std::vector<FaceRack> rest_racks() {
         // Mix, so ROLE goes with it.
         {"tonaltrim", "AS Tonal Trim", "AS Tonal Trim", "TONAL TRIM", 0xffdcd9cf, 0xffc4c1b7, 0xff25272a, "grain", 3,
          "fluted", false,
-         {only_when(big("depth", "DEPTH"), "mode", 0), only_when(big("range", "RANGE"), "mode", 0),
-          only_when(big("speed", "SPEED"), "mode", 0), only_when(big("tonal", "TONAL / PEAKS"), "mode", 0),
-          only_when(wheel("target", "TARGET", {"NEUTRAL", "WARM", "OPEN", "FILE"}), "mode", 0),
-          select("mode", "MODE", {"ADAPTIVE", "MATCH"}),
-          only_when(small("low", "LOW LIMIT"), "mode", 0), only_when(small("high", "HIGH LIMIT"), "mode", 0),
-          only_when(select("stereo", "STEREO", {"LINKED", "M/S"}), "mode", 0),
-          toggle("match", "LEVEL MATCH"),
-          under(0, only_when(big("match_depth", "MATCH DEPTH"), "mode", 1)),
-          under(1, only_when(big("match_range", "MATCH RANGE"), "mode", 1)),
-          under(2, only_when(big("match_average", "MATCH AVERAGE"), "mode", 1)),
-          under(4, only_among(only_when(wheel("role", "ROLE", {"NONE", "GUITAR", "BASS", "KICK", "SNARE", "TOMS",
-                                                              "OVERHEADS", "VOCAL", "KEYS", "MIX"}),
-                                        "mode", 1),
-                              "match_band", {0})),
-          under(1, only_when(select("match_band", "MATCH BAND", {"GUITAR", "MIX"}), "mode", 1)),
-          under(2, only_when(toggle("match_lock", "LOCK"), "mode", 1))},
+         {only_when(big("depth", "AMOUNT"), "mode", 0), only_when(big("low", "LOW CUT"), "mode", 0),
+          only_when(big("high", "HIGH CUT"), "mode", 0), under(0, only_when(big("match_depth", "AMOUNT"), "mode", 1)),
+          under(1, only_when(big("match_low", "LOW CUT"), "mode", 1)),
+          under(2, only_when(big("match_high", "HIGH CUT"), "mode", 1)),
+          adv(only_when(big("range", "RANGE"), "mode", 0)), adv(only_when(big("speed", "SPEED"), "mode", 0)),
+          adv(only_when(big("tonal", "TONAL / PEAKS"), "mode", 0)),
+          adv(only_when(wheel("target", "TARGET", {"NEUTRAL", "WARM", "OPEN", "FILE"}), "mode", 0)),
+          adv(select("mode", "MODE", {"ADAPTIVE", "MATCH"})),
+          adv(only_when(select("stereo", "STEREO", {"LINKED", "M/S"}), "mode", 0)),
+          adv(toggle("match", "LEVEL MATCH")),
+          adv(only_when(big("match_range", "MATCH RANGE"), "mode", 1)),
+          adv(only_when(big("match_average", "MATCH AVERAGE"), "mode", 1)),
+          adv(only_among(only_when(wheel("role", "ROLE", {"NONE", "GUITAR", "BASS", "KICK", "SNARE", "TOMS",
+                                                          "OVERHEADS", "VOCAL", "KEYS", "MIX"}),
+                                    "mode", 1),
+                         "match_band", {0})),
+          adv(only_when(select("match_band", "MATCH BAND", {"GUITAR", "MIX"}), "mode", 1)),
+          adv(only_when(toggle("match_lock", "LOCK"), "mode", 1))},
          "", "", "",
-         // How a session from before 2026-12-27 keeps its level: state, not a control.
-         {"match_level"}},
+         // How a session from before 2026-12-27 keeps its level, and the count of
+         // Learn presses (the button is on the trim panel): state, not controls.
+         {"match_level", "match_take"}},
         // A pitch corrector: deep green, the key and scale on rotary switches.
         {"tuner", "AS Tuner", "AS Tuner", "PITCH CORRECTOR", 0xff2f5a45, 0xff234434, 0xffe9f2ec, "paint", 3,
          "pointer", false,
@@ -147,50 +150,53 @@ std::vector<FaceRack> rest_racks() {
         // The master finisher: warm graphite, the profile on a switch, a ceiling.
         {"finisher", "AS Finisher", "AS Finisher", "MASTER FINISHER", 0xff3b3631, 0xff2b2723, 0xfff0e8dc, "brushed", 4,
          "knurled", false,
-         {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
-          big("dynamics", "DYNAMICS"), wheel("profile", "PROFILE", profiles_master),
-          small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"), small("width", "WIDTH"),
-          small("ambience", "AMBIENCE"), small("balance", "BALANCE"),
-          // The input's high-pass, next to the balance (ADR-0356 section 10).
-          toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
+         {big("depth", "AMOUNT"), wheel("profile", "STYLE", profiles_master),
           select("target", "TARGET", {"PROFILE", "FILE"}),
+          // The Loudness stage answers to Modern only (ADR-0356 section 16),
+          // which Analyze sets on the master.
+          only_when(big("loud", "LOUDNESS"), "engine", 1),
+          adv(big("range", "RANGE")), adv(big("speed", "SPEED")), adv(big("open", "OPEN")),
+          adv(big("dynamics", "DYNAMICS")), adv(small("low", "LOW LIMIT")), adv(small("high", "HIGH LIMIT")),
+          adv(small("width", "WIDTH")), adv(small("ambience", "AMBIENCE")), adv(small("balance", "BALANCE")),
+          // The input's high-pass, next to the balance (ADR-0356 section 10).
+          adv(toggle("low_cut", "LOW CUT")), adv(small("low_cut_hz", "LOW CUT Hz")),
           // Two level matches, two names (ADR-0356 decision 7): the A/B button's
           // and the running one. The ceiling reads in dBTP, true peak.
-          toggle("match", "A/B MATCH", 2), toggle("level_match", "LEVEL MATCH", 2),
-          toggle("guard", "CEILING", 2), small("ceiling_dbtp", "CEILING dBTP", 2),
-          // The engine, and the Loudness stage that answers to Modern only
-          // (ADR-0356 section 16): not drawn on Classic, 0 to 200 %.
-          select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
-          only_when(small("loud", "LOUDNESS", 2), "engine", 1),
+          adv(toggle("match", "A/B MATCH", 2)), adv(toggle("level_match", "LEVEL MATCH", 2)),
+          adv(toggle("guard", "CEILING", 2)), adv(small("ceiling_dbtp", "CEILING dBTP", 2)),
+          adv(select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2)),
           // The broad tone tilt (signed, 0 at the top) and the level trim,
-          // Modern only too (ADR-0356 section 17): not drawn on Classic.
-          only_when(small("tilt", "TILT", 2), "engine", 1), only_when(small("trim", "LEVEL", 2), "engine", 1)},
+          // Modern only too (ADR-0356 section 17).
+          adv(only_when(small("tilt", "TILT", 2), "engine", 1)),
+          adv(only_when(small("trim", "LEVEL", 2), "engine", 1))},
          "", "", "",
          // The sample-peak ceiling CEILING dBTP replaced (ADR-0356 decision 12): the id
-         // stays for old states and nothing reads it (plugins/native/finisher, finisher.h).
-         {"ceiling"}},
+         // stays for old states and nothing reads it. "hold" is the count of Analyze
+         // presses, the button on the trim panel.
+         {"ceiling", "hold"}},
         // The track finisher: the same hand on a single track.
         {"finisher_track", "AS Track Finisher", "AS Track Finisher", "TRACK FINISHER", 0xff5c5348, 0xff47403a, 0xfff2ece2,
          "grain", 3, "knurled", false,
-         {big("depth", "AMOUNT"), big("range", "RANGE"), big("speed", "SPEED"), big("open", "OPEN"),
-          big("dynamics", "DYNAMICS"),
-          wheel("profile", "PROFILE", {"VOCAL", "E-GUITAR", "A-GUITAR", "BASS", "DRUMS", "KEYS", "STRINGS"}),
-          small("low", "LOW LIMIT"), small("high", "HIGH LIMIT"),
-          toggle("low_cut", "LOW CUT"), small("low_cut_hz", "LOW CUT Hz"),
-          toggle("match", "A/B MATCH"), toggle("level_match", "LEVEL MATCH"),
+         {big("depth", "AMOUNT"),
+          wheel("profile", "STYLE", {"VOCAL", "E-GUITAR", "A-GUITAR", "BASS", "DRUMS", "KEYS", "STRINGS"}),
           select("target", "TARGET", {"PROFILE", "FILE"}),
-          // The engine, always printed: Classic is the frozen sound (an old session, the
-          // port default), Modern the parallel paths. The four macros answer to Modern
-          // only, so the panel draws them only while Modern runs (0 to 200 %).
-          select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2),
-          // A macro scales the parallel paths of the role in use, so it is drawn only
+          adv(big("range", "RANGE")), adv(big("speed", "SPEED")), adv(big("open", "OPEN")),
+          adv(big("dynamics", "DYNAMICS")), adv(small("low", "LOW LIMIT")), adv(small("high", "HIGH LIMIT")),
+          adv(toggle("low_cut", "LOW CUT")), adv(small("low_cut_hz", "LOW CUT Hz")),
+          adv(toggle("match", "A/B MATCH")), adv(toggle("level_match", "LEVEL MATCH")),
+          // The engine: Classic is the frozen sound (an old session, the port
+          // default), Modern the parallel paths. The four macros answer to Modern
+          // only (0 to 200 %).
+          adv(select("engine", "ENGINE", {"CLASSIC", "MODERN"}, 2)),
+          // A macro scales the parallel paths of the role in use, so it is listed only
           // on a role that has a path for it (steps of `role`: 1 Vocal lead, 2 Vocal
           // backs, 3 Bass, 5 Snare, 7 Drum bus, 17 Vocal bus). The processor's own test
           // holds this table against its data (finisher/tests/test_controls_answer.cpp).
-          only_among(only_when(small("body", "BODY", 2), "engine", 1), "role", {3}),
-          only_among(only_when(small("bite", "BITE", 2), "engine", 1), "role", {3, 5}),
-          only_among(only_when(small("smash", "SMASH", 2), "engine", 1), "role", {1, 2, 7, 17}),
-          only_among(only_when(small("space", "SPACE", 2), "engine", 1), "role", {5})}},
+          adv(only_among(only_when(small("body", "BODY", 2), "engine", 1), "role", {3})),
+          adv(only_among(only_when(small("bite", "BITE", 2), "engine", 1), "role", {3, 5})),
+          adv(only_among(only_when(small("smash", "SMASH", 2), "engine", 1), "role", {1, 2, 7, 17})),
+          adv(only_among(only_when(small("space", "SPACE", 2), "engine", 1), "role", {5}))},
+         "", "", "", {"hold"}},
         // A sub-harmonic synthesiser: charcoal and violet, a readout of the note it follows.
         {"sub", "AS Sub", "AS Sub", "SUB HARMONIC SYNTH", 0xff23232a, 0xff191920, 0xffe9e2cf, "paint", 2, "knurled",
          false,

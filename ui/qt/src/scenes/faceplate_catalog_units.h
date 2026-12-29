@@ -181,10 +181,13 @@ inline api::PluginInfo tonaltrim() {
          real_log("match_average", "Match average", 1, 600, 30, "s"), real("match_depth", "Match depth", 0, 100, 100, "%"),
          real_choice("role", "Role",
                      {"None", "Guitar", "Bass", "Kick", "Snare", "Toms", "Overheads", "Vocal", "Keys", "Mix"}),
-         real_choice("match_band", "Match band", {"Guitar", "Mix"}), toggle("match_lock", "Match lock", 0, "")},
+         real_choice("match_band", "Match band", {"Guitar", "Mix"}), toggle("match_lock", "Match lock", 0, ""),
+         real("match_take", "Learn", 0, 9999, 0, ""), real_log("match_low", "Low cut", 20, 20000, 20, "Hz"),
+         real_log("match_high", "High cut", 20, 20000, 20000, "Hz")},
         levels());
     for (api::PluginParam& p : info.params) {
-        const bool limits = p.key == "low" || p.key == "high" || p.key == "stereo";
+        const bool limits = p.key == "low" || p.key == "high" || p.key == "stereo" || p.key == "match_low" ||
+                            p.key == "match_high";
         const bool trim = p.key == "depth" || p.key == "range" || p.key == "speed" || p.key == "tonal";
         p.section = p.key == "lv2_enabled" ? "" : p.key == "match" ? "ab" : limits ? "limits" : trim ? "trim" : "target";
     }

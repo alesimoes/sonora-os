@@ -1020,3 +1020,22 @@ why none of it serves.
 - **Not decided here.** The "Off" readout at the top of `hicut_hz` and the
   bottom of `mono_hz` is the editor's (PR C); the CPU class is measured in
   PR C (expected unchanged; if not, Notes are cut in eco, ADR-0011 3.5).
+
+## 20. Analyze, then hold (2026-12-29)
+
+The owner heard the tone move through a song: every corrector follows a 3 s
+memory. `hold` (appended to both variants, a count, default 0 = follow, as
+before) makes the correction static.
+
+- Each step up measures the mean Mid, Side and L/R powers over 10 s of signal,
+  flat meanwhile, then holds one correction: the running correctors' own law at
+  steady state (finisher/hold.h), a pure function of the measurement and the
+  parameters, so Amount, Range, the limits and the target still act.
+- The state keeps the measurement; a reopened session has the filter from its
+  first sample.
+- Level match while held is one static figure from the measurement (K-weighted,
+  +-6 dB). It does not count the parallel paths or the compressor.
+- The compressor and the ceiling stay dynamic: they are level dynamics.
+- Analyze on the Master also selects Modern, whose sound is Classic's until
+  Loudness, Trim, Tilt, Air or a role is set.
+- Both Engines: the Classic core's follow path is unchanged (its goldens).

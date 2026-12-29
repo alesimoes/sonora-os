@@ -15,6 +15,7 @@
 # frozen, edited only for security or crash fixes, so the mixes made with
 # it keep their sound. The headers' old paths forward to classic/.
 add_library(sonora_native_finisher_core STATIC
+  src/classic/hold.cpp
   src/classic/config.cpp
   src/classic/stages.cpp
   src/classic/ceiling.cpp
@@ -189,6 +190,13 @@ foreach(_t classic_golden classic_state)
     FINISHER_CLASSIC_GOLDEN="${CMAKE_CURRENT_SOURCE_DIR}/tests/golden/classic_render.txt")
   add_test(NAME native_finisher_${_t} COMMAND test_native_finisher_${_t})
 endforeach()
+
+# Analyze: the held correction is static, saved and reopened the same
+# (ADR-0356 section 20).
+add_executable(test_native_finisher_hold tests/test_hold.cpp)
+target_include_directories(test_native_finisher_hold PRIVATE ${_finisher_test_includes})
+target_link_libraries(test_native_finisher_hold PRIVATE sonora_native_finisher)
+add_test(NAME native_finisher_hold COMMAND test_native_finisher_hold)
 
 # The Classic profiles are compiled from data/classic only, never from the
 # files a later engine reads.

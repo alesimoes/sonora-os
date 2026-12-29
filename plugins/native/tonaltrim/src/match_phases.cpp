@@ -248,7 +248,8 @@ void MatchEngine::gain_finish() noexcept SONORA_RT {
         const double safe = std::isfinite(g) ? g : 0.0;
         // Again after the average, which reaches over the edge of the band
         // that is only cut.
-        gain_db_[static_cast<std::size_t>(i)] = i < static_cast<std::int64_t>(cut_only_) ? std::min(safe, 0.0) : safe;
+        const auto at = static_cast<std::uint32_t>(i);
+        gain_db_[at] = (at < cut_only_ ? std::min(safe, 0.0) : safe) * cut_weight(at);
     }
     // The request is consumed here: a setting changed while the job runs sets
     // it again and gets its own design.
@@ -267,6 +268,16 @@ void MatchEngine::gain_finish() noexcept SONORA_RT {
     makeup_db_ = 0.0;
     level_in_ = level_out_ = 0.0;
     phase_ = level_neutral_ ? Phase::GainLevel : Phase::FirSpec;
+}
+
+// Low cut and High cut: 1 inside, to 0 over half an octave outside. Exactly 1
+// everywhere at the defaults, whatever the grid's end points round to.
+double MatchEngine::cut_weight(std::uint32_t point) const noexcept SONORA_RT {
+    const double f = grid_hz_[point];
+    double outside = 0.0;  // octaves
+    if (params_.low_hz > kMatchNoLowHz && f < params_.low_hz) outside = std::log2(params_.low_hz / f);
+    if (params_.high_hz < kMatchNoHighHz && f > params_.high_hz) outside = std::log2(f / params_.high_hz);
+    return std::clamp(1.0 - outside / kMatchFadeOctaves, 0.0, 1.0);
 }
 
 // The gain that gives back what the curve takes, or takes what it adds: the

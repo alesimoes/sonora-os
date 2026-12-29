@@ -110,9 +110,9 @@ bool has_id(const Processor& p, const char* id) {
 
 // (1)
 int test_pins(fin::Variant v) {
-    CHECK(kMasterAir == kMasterTilt + 1 && kMasterNote4Q + 1 == kMasterCount && kMasterCount == kMasterTilt + 17);
-    CHECK(kTrackHicutHz == kTrackLearnTaste + 1 && kTrackWidthHigh + 1 == kTrackCount &&
-          kTrackCount == kTrackLearnTaste + 7);
+    CHECK(kMasterAir == kMasterTilt + 1 && kMasterNote4Q + 1 == kMasterHold && kMasterHold + 1 == kMasterCount && kMasterCount == kMasterTilt + 18);
+    CHECK(kTrackHicutHz == kTrackLearnTaste + 1 && kTrackWidthHigh + 1 == kTrackHold && kTrackHold + 1 == kTrackCount &&
+          kTrackCount == kTrackLearnTaste + 8);
     auto p = fin::make_processor(v);
     const auto& d = p->descriptor();
     CHECK(d.state_version == 3 && d.param_count == (is_track(v) ? kTrackCount : kMasterCount));

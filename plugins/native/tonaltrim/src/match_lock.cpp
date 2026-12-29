@@ -17,6 +17,12 @@ void MatchEngine::set_lock(bool on) noexcept SONORA_RT {
     }
 }
 
+double MatchEngine::lock_progress() const noexcept SONORA_RT {
+    if (holding_) return 1.0;
+    const double heard = static_cast<double>(prior_frames_ + frames_);
+    return std::min(1.0, heard / static_cast<double>(first_frames_));
+}
+
 void MatchEngine::hold_correction() noexcept SONORA_RT {
     // A design under way is of a newer measurement: dropped. If it was for a
     // setting instead, the forced design makes it again; if not, that one is

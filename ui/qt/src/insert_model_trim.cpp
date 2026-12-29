@@ -11,6 +11,7 @@
 
 #include "insert_model.h"
 #include "session_model.h"
+#include "trim_learn.h"
 #include "trim_view.h"
 
 namespace sonora::ui {
@@ -87,5 +88,25 @@ void InsertModel::trimChooseFile(const QString& path) {
 }
 
 void InsertModel::trimClearFile() { trimChooseFile(QString()); }
+
+void InsertModel::trimLearn() { writeLearn(false); }
+
+void InsertModel::trimUnlock() { writeLearn(true); }
+
+// One gesture: one undo step for the whole press.
+void InsertModel::writeLearn(bool off) {
+    const api::PluginInfo* p = panel_insert_ == kNoId ? nullptr : ctl_.plugin_of(panel_insert_);
+    if (p == nullptr || !trim_layout_usable(*p)) return;
+    const api::PluginFileSlotInfo* file =
+        trim_files_ ? trim_files_->slot(panel_insert_, p->layout.trim.target_slot) : nullptr;
+    const TrimValueOf of = [this](const api::PluginParam& each) { return valueOf(each); };
+    const auto writes = trim_learn_writes(*p, of, file != nullptr && !file->path.empty(), off);
+    std::string why;
+    bool ok = ctl_.param_begin(panel_insert_, why);
+    for (const auto& [key, value] : writes) ok = ok && ctl_.param_set(panel_insert_, key, value, why);
+    ok = ctl_.param_end(why) && ok;
+    report(ok, why);
+    refreshPanel();
+}
 
 }  // namespace sonora::ui

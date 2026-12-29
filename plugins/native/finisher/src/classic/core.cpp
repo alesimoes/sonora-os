@@ -44,6 +44,7 @@ bool FinisherCore::prepare(double rate, std::uint32_t channels, Quality quality,
     air_.prepare(centres_, rate, interval);
     balance_.prepare(rate, g.hop);
     if (!dynamics_.prepare(rate, channels)) return false;
+    hold_.prepare(&analyzer_.bands(), centres_, rate, g.analysis_n, interval);
     sched_.prepare(channels, g.hop);
     hist_.assign(static_cast<std::size_t>(channels) * g.history, 0.0);
     scratch_.assign(static_cast<std::size_t>(channels) * g.hop, 0.0);
@@ -70,6 +71,7 @@ void FinisherCore::reset() noexcept SONORA_RT {
     prev_gain_l_ = prev_gain_r_ = 1.0;
     hops_ = 0;
     silent_run_ = plan_.geo.history;
+    land();
 }
 
 void FinisherCore::set_params(const Params& p) noexcept SONORA_RT {
@@ -110,7 +112,8 @@ void FinisherCore::measure_balance() noexcept SONORA_RT {
         sl += l[i] * l[i];
         sr += r[i] * r[i];
     }
-    balance_.update(sl / hop, sr / hop, params_.balance);
+    hold_.add_balance(sl / hop, sr / hop);
+    if (hold_.mode() == Hold::Mode::Follow) balance_.update(sl / hop, sr / hop, params_.balance);
 }
 
 void FinisherCore::push_history() noexcept SONORA_RT {
@@ -166,6 +169,11 @@ void FinisherCore::decide() noexcept SONORA_RT {
         total = 0.0;
     }
     const bool silent = !(total >= tonaltrim::kSilencePower);
+    if (!silent) hold_.add_bands(power_[0].data(), plan_.mid_side ? power_[1].data() : nullptr);
+    if (hold_.mode() != Hold::Mode::Follow) {
+        use_held();
+        return;
+    }
     decider_.update(linked.data());
     if (plan_.mid_side) width_.update(power_[0].data(), power_[1].data(), params_, silent);
     air_.update(decider_.excess(), decider_.gains(), params_, silent);
@@ -182,6 +190,35 @@ void FinisherCore::decide() noexcept SONORA_RT {
         mid_[b] = quantise(m);
         side_[b] = quantise(std::min(m + (plan_.mid_side ? off[b] : 0.0), top));
     }
+}
+
+// The curves in force under Analyze: flat while it measures, then the held
+// measurement's, through the same ceilings and rounding as the live ones.
+void FinisherCore::use_held() noexcept SONORA_RT {
+    mid_.fill(0.0);
+    side_.fill(0.0);
+    held_level_ = 1.0;
+    if (hold_.mode() != Hold::Mode::Held) return;
+    hold_.design(params_, centres_, plan_.mid_side);
+    const HoldCurves& held = hold_.curves();
+    for (std::uint32_t b = 0; b < kBands; ++b) {
+        const double top = std::min(kMaxTotalDb, low_boost_ceiling_db(centres_[b], params_.range_db));
+        const double m = std::clamp(held.mid[b], -kMaxTotalDb, top);
+        mid_[b] = quantise(m);
+        side_[b] = quantise(std::min(m + (plan_.mid_side ? held.side[b] : 0.0), top));
+    }
+    held_level_ = hold_.level_gain(mid_, side_);
+}
+
+void FinisherCore::land() noexcept SONORA_RT {
+    take_params();
+    if (hold_.mode() != Hold::Mode::Held) return;
+    use_held();
+    fir_.set_gains(0, mid_);
+    if (plan_.curves == 2) fir_.set_gains(1, side_);
+    fir_.commit();
+    prev_gain_l_ = hold_.curves().gain_l;
+    prev_gain_r_ = hold_.curves().gain_r;
 }
 
 void FinisherCore::apply_filters() noexcept SONORA_RT {
@@ -204,7 +241,9 @@ void FinisherCore::finish_hop() noexcept SONORA_RT {
     const std::uint32_t hop = plan_.geo.hop;
     double* rows[2] = {scratch_.data(), scratch_.data() + (plan_.channels > 1 ? hop : 0)};
     if (plan_.mid_side) {
-        const double gl = balance_.gain_l(), gr = balance_.gain_r();
+        const bool follow = hold_.mode() == Hold::Mode::Follow;
+        const double gl = follow ? balance_.gain_l() : hold_.curves().gain_l;
+        const double gr = follow ? balance_.gain_r() : hold_.curves().gain_r;
         if (gl != 1.0 || gr != 1.0 || prev_gain_l_ != 1.0 || prev_gain_r_ != 1.0) {
             // A straight line from the last hop's gains to this hop's.
             const double dl = (gl - prev_gain_l_) / hop, dr = (gr - prev_gain_r_) / hop;

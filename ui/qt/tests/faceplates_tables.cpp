@@ -181,7 +181,8 @@ int retired_not_listed() {
     for (const FaceRack& each : face_racks()) {
         const bool finisher = std::string(each.native) == "finisher";
         const bool trim = std::string(each.native) == "tonaltrim";
-        CHECK(each.retired.size() == (finisher || trim ? 1u : 0u));
+        const bool track = std::string(each.native) == "finisher_track";
+        CHECK(each.retired.size() == (finisher || trim ? 2u : track ? 1u : 0u));
         for (const char* key : each.retired)
             for (const FaceControl& c : each.controls) CHECK(std::string(c.key) != key);
     }

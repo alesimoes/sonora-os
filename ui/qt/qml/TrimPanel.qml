@@ -18,6 +18,9 @@ import Sonora
 Column {
     id: panel
     required property var inserts
+    // False while the panel's Advanced is closed: the role row waits there.
+    property bool advanced: true
+    readonly property var learn: trim.learn ?? ({})
     readonly property var trim: inserts.panelTrim
     readonly property bool live: trim.live === true
     readonly property int bars: trim.active === true ? trim.bars : 0
@@ -64,6 +67,40 @@ Column {
     objectName: "trimPanel"
     spacing: Theme.space2
 
+    // The one press: measure the passage, then stay put.
+    Row {
+        objectName: "trimLearnRow"
+        visible: panel.learn.visible === true
+        spacing: Theme.space2
+        SButton {
+            objectName: "trimLearn"
+            width: 110
+            text: panel.learn.label ?? ""
+            active: panel.learn.busy === true
+            onClicked: panel.inserts.trimLearn()
+            Accessible.role: Accessible.Button
+            Accessible.name: "Measure the passage and lock the correction"
+        }
+        SButton {
+            objectName: "trimUnlock"
+            width: 84
+            visible: panel.learn.held === true
+            text: "UNLOCK"
+            onClicked: panel.inserts.trimUnlock()
+            Accessible.role: Accessible.Button
+            Accessible.name: "Follow the track again"
+        }
+    }
+    Text {
+        objectName: "trimLearnText"
+        visible: panel.learn.visible === true
+        width: panel.width
+        wrapMode: Text.Wrap
+        text: panel.learn.text ?? ""
+        color: Theme.textSecondary
+        font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
+    }
+
     // Before and after: the insert's own bypass, which is in time with the
     // plug-in, under the two words an operator looks for.
     Row {
@@ -98,7 +135,7 @@ Column {
     // What the track is: it picks the band that is matched.
     Row {
         objectName: "trimRoleRow"
-        visible: panel.role.visible === true
+        visible: panel.advanced && panel.role.visible === true
         spacing: Theme.space2
         Text {
             anchors.verticalCenter: parent.verticalCenter
@@ -231,7 +268,7 @@ Column {
                 width: parent.width
                 wrapMode: Text.Wrap
                 text: "A JSON target (bands_hz, db) or a reference spectrum report (bands_hz, reference_db). "
-                      + "Then set Mode to Match to steer the sound to it."
+                      + "Then press the button above and play the passage."
                 color: Theme.textSecondary
                 font { family: Theme.fontFamily; pixelSize: Theme.textSmall }
             }

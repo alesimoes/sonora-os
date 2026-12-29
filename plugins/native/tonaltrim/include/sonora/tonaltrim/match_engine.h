@@ -98,6 +98,10 @@ struct MatchParams {
     double range_db = kMatchDefaultRangeDb;                // per-point ceiling
     double average_seconds = kMatchDefaultAverageSeconds;  // signal learned before it counts as settled
     double update_seconds = kMatchDefaultUpdateSeconds;    // FIR redesign period while learning
+    // The band the correction may act in (Low cut, High cut): 0 dB outside,
+    // fading over half an octave. At the defaults nothing is cut.
+    double low_hz = kMatchNoLowHz;
+    double high_hz = kMatchNoHighHz;
 };
 
 // Clamps every field into its range, a non-finite one to the default.
@@ -130,6 +134,10 @@ public:
     // True once the measurement is settled (learned long enough, or restored)
     // or locked: it is what a state save keeps.
     bool held() const noexcept SONORA_RT { return held_ || holding_; }
+    // The lock is in force: the filter is one that will not move.
+    bool holding() const noexcept SONORA_RT { return holding_; }
+    // 0..1 of the signal a locked engine asks for before its correction.
+    double lock_progress() const noexcept SONORA_RT;
     // Moves whenever learned_db() changes: every design once settled, a
     // restore, a new learning.
     std::uint32_t learn_generation() const noexcept SONORA_RT { return learn_gen_; }
@@ -199,6 +207,7 @@ private:
     void gain_points() noexcept SONORA_RT;
     void gain_guard() noexcept SONORA_RT;
     void gain_finish() noexcept SONORA_RT;
+    double cut_weight(std::uint32_t point) const noexcept SONORA_RT;
     void gain_level() noexcept SONORA_RT;
     void measure_outside() noexcept SONORA_RT;
     void fir_spec() noexcept SONORA_RT;

@@ -65,10 +65,17 @@ QVariantMap rack_map(const FaceRack& r, const api::PluginInfo& plugin) {
     m.insert(QStringLiteral("warningText"), QString::fromLatin1(r.warning_text));
     QVariantList controls;
     QStringList covered;
+    bool simple = false;
     for (const FaceControl& c : r.controls) {
+        // An advanced one stays in the list under the panel.
+        if (c.advanced) {
+            simple = true;
+            continue;
+        }
         controls.append(control_map(c, plugin));
         covered.append(QString::fromLatin1(c.key));
     }
+    m.insert(QStringLiteral("simple"), simple);
     // The second unit: a tab a band, and each band's own controls.
     QVariantList tabs, detail;
     for (const FaceBandTab& t : r.tabs) {
@@ -118,8 +125,11 @@ bool face_control_live(const FaceControl& c, const QVariantMap& values) {
 
 QVariantList live_sections(const api::PluginInfo& plugin, const QVariantList& sections, const QVariantMap& values) {
     const Faceplate* face = faceplate_for(plugin);
-    // AS Tonal Trim alone so far: its two modes read different controls.
-    if (face == nullptr || face->rack == nullptr || face->native != "tonaltrim") return sections;
+    if (face == nullptr || face->rack == nullptr) return sections;
+    // Only a unit with an Advanced list: what does not apply now is not in it.
+    const bool simple = std::any_of(face->rack->controls.begin(), face->rack->controls.end(),
+                                    [](const FaceControl& c) { return c.advanced; });
+    if (!simple) return sections;
     QStringList away;
     for (const FaceControl& c : face->rack->controls)
         if (!face_control_live(c, values)) away.append(QString::fromLatin1(c.key));

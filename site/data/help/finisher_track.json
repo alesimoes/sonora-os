@@ -105,6 +105,14 @@
       "default": "on",
       "what": "Keeps the output as loud as the input (BS.1770 short-term loudness, at most 1 dB per second, plus or minus 6 dB), so a profile is judged on its sound and not on being louder. A state saved before it existed opens with it off.",
       "tips": ""
+    },
+    {
+      "key": "hold",
+      "label": "Analyze",
+      "range": "0 and up",
+      "default": "0",
+      "what": "0: the correction follows the programme. Above 0: a static correction, measured from 10 seconds of the passage, saved with the session. Each press of ANALYZE measures again.",
+      "tips": "Press ANALYZE on the trim panel; UNLOCK goes back to following. While locked the level match is one fixed figure."
     }
   ],
   "technical": [

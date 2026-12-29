@@ -67,7 +67,8 @@ inline float finite_or_zero(double v) noexcept SONORA_RT {
 // N/24", ADR-0356 decision 4).
 inline void make_frame(const finisher::FinisherCore& core, Frame& f) noexcept SONORA_RT {
     const auto& applied = core.mid_gains();
-    const auto& excess = core.decider().excess();
+    const bool follow = core.hold().mode() == finisher::Hold::Mode::Follow;
+    const auto& excess = follow ? core.decider().excess() : core.hold().curves().excess;
     const finisher::Params& p = core.params();
     const double lo = p.low_hz > p.profile.low_hz ? p.low_hz : p.profile.low_hz;
     const double hi = p.high_hz < p.profile.high_hz ? p.high_hz : p.profile.high_hz;
@@ -95,6 +96,10 @@ inline void make_frame(const finisher::FinisherCore& core, Frame& f) noexcept SO
     f.width_db = ms ? finite_or_zero(core.width().width_db()) : 0.0f;
     f.open_db = finite_or_zero(core.air().open_db());
     f.trim_rms_db = static_cast<float>(std::sqrt(sum2 / kPoints));
+    // While Analyze measures there is no trim to report: -1 .. -2 says how
+    // far it is (the eight meter slots are all taken).
+    if (core.hold().mode() == finisher::Hold::Mode::Analysing)
+        f.trim_rms_db = static_cast<float>(-1.0 - core.hold().progress());
 }
 
 }  // namespace sonora::native::finisher_ui

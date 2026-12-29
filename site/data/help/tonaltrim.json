@@ -146,6 +146,30 @@
       "default": "off",
       "what": "Match mode only: holds the correction as it is now, so the tone does not change during the song. While it is on, nothing more is learned; Match depth, Match range and the target still act, on what was already learned. Turn it off to go on learning from there.",
       "tips": "Play the whole song through once, then lock. Locked before 8 s have been heard, Match learns until its first correction and holds that one. The lock is saved with the session, which opens with the same correction."
+    },
+    {
+      "key": "match_take",
+      "label": "Learn",
+      "range": "0 and up",
+      "default": "0",
+      "what": "The count of presses of LEARN. Each press forgets the measurement and learns the passage that plays, then locks.",
+      "tips": "Press LEARN on the trim panel rather than turning this."
+    },
+    {
+      "key": "match_low",
+      "label": "Low cut",
+      "range": "20 Hz to 20 kHz",
+      "default": "20 Hz",
+      "what": "Match mode: nothing is corrected below this frequency.",
+      "tips": "At 20 Hz nothing is cut."
+    },
+    {
+      "key": "match_high",
+      "label": "High cut",
+      "range": "20 Hz to 20 kHz",
+      "default": "20000 Hz",
+      "what": "Match mode: nothing is corrected above this frequency.",
+      "tips": "At 20 kHz nothing is cut."
     }
   ],
   "technical": [

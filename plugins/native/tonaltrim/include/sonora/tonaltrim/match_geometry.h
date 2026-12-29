@@ -64,6 +64,10 @@ inline constexpr std::uint32_t kMatchMaxGridPoints = 6144;
 // at the band edge divided (or multiplied) by this ratio: no cliff.
 inline constexpr double kMatchFadeRatio = 1.4;
 inline constexpr double kMatchFadeOctaves = 0.485;
+// MatchParams::low_hz / high_hz that cut nothing.
+inline constexpr double kMatchNoLowHz = 20.0;
+inline constexpr double kMatchNoHighHz = 20000.0;
+
 // Notes, not timbre (plan test "notes not copied"): a point whose measured
 // level stands more than a few dB off the mean level of the octave around it
 // is a partial or a gap between partials of a held note (a 65 Hz harmonic
