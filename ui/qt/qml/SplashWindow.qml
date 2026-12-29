@@ -15,6 +15,12 @@ Rectangle {
     width: 960
     height: 573
     color: Theme.window
+    signal clicked()
+
+    MouseArea {
+        anchors.fill: parent
+        onClicked: page.clicked()
+    }
 
     // Never over 960 wide: under --kiosk the window can be the whole screen.
     Item {

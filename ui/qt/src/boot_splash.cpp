@@ -11,6 +11,7 @@
 #include <cstdio>
 #include <utility>
 
+#include "click_relay.h"
 #include "theme.h"
 
 namespace sonora::ui {
@@ -66,6 +67,18 @@ void BootSplash::say(const QString& stage, double progress) {
     view_->show();
     view_->update();
     loop.exec(QEventLoop::ExcludeUserInputEvents);
+}
+
+void BootSplash::report(const QString& stage, double progress) {
+    if (!view_) return;
+    view_->rootObject()->setProperty("stage", stage);
+    view_->rootObject()->setProperty("progress", progress);
+}
+
+void BootSplash::on_click(QObject* context, std::function<void()> skip) {
+    if (!view_) return;
+    auto* relay = new ClickRelay(std::move(skip), context);
+    QObject::connect(view_->rootObject(), SIGNAL(clicked()), relay, SLOT(fire()));
 }
 
 void BootSplash::hide() {

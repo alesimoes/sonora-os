@@ -27,6 +27,7 @@
 #include "assistant_hookup.h"
 #include "boot_splash.h"
 #include "loading_hookup.h"
+#include "startup_reveal.h"
 #include "refx_process_source.h"
 #include "audio_device_controls.h"
 #include "audio_output_controls.h"
@@ -1059,6 +1060,9 @@ int main(int argc, char** argv) {
     model.start(a.opt.meter_hz > 0 ? a.opt.meter_hz : 60);
     QObject::connect(&view, &QQuickWindow::frameSwapped, &view, [&splash]() { splash.hide(); },
                      Qt::SingleShotConnection);
+    // The splash stays until the session is up (startup_reveal.h). The kiosk's
+    // window is the compositor's to place, and a demo draws into it at once.
+    const bool reveal_later = splash_wanted && !a.opt.kiosk && !a.opt.demo;
 
     if (a.opt.capture_size.isValid()) {
         const bool keep = a.opt.scene != nullptr && a.opt.scene->software_banner;
@@ -1070,7 +1074,7 @@ int main(int argc, char** argv) {
         // Under --kiosk no full-screen request: the compositor's window rule
         // for app_id sonora-ui maximizes us (ADR-0010 section 2).
         if (!a.opt.kiosk) view.resize(1280, 720);
-        view.show();
+        if (!reveal_later) view.show();
     }
 
     if (a.opt.demo) {
@@ -1126,6 +1130,17 @@ int main(int argc, char** argv) {
                    },
                    socket != nullptr});
         loading->onCatalog(catalog_generation);
+    }
+    std::unique_ptr<StartupReveal> reveal;
+    if (reveal_later) {
+        reveal = std::make_unique<StartupReveal>(
+            *loading, StartupReveal::Hooks{
+                          [&splash](const QString& stage, double at) { splash.report(stage, at); },
+                          [&model]() { return !model.recoveryOffer().isEmpty(); },
+                          [&view]() { view.showMaximized(); }});
+        splash.on_click(reveal.get(), [&reveal]() { reveal->skip(); });
+        // A load that never ends must not leave the application unreachable.
+        QTimer::singleShot(90000, reveal.get(), &StartupReveal::skip);
     }
 
     RunModes run_modes;

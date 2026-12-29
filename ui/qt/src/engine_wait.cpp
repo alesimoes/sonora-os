@@ -72,16 +72,22 @@ void EngineWaiter::stop() {
     emit stopped();
 }
 
-EngineWaiter::Step EngineWaiter::run(int period_ms, const std::function<void()>& on_waiting) {
+EngineWaiter::Step EngineWaiter::run(int period_ms, const std::function<void()>& on_waiting, int grace_steps) {
     Step s = step();
     if (s != Step::Waiting) return s;
-    if (on_waiting) on_waiting();
+    bool shown = false;
+    const auto show = [&shown, &on_waiting]() {
+        shown = true;
+        if (on_waiting) on_waiting();
+    };
+    if (grace_steps <= 0) show();
     QEventLoop loop;
     QTimer timer;
     timer.setInterval(period_ms);
-    QObject::connect(&timer, &QTimer::timeout, &loop, [this, &s, &loop]() {
+    QObject::connect(&timer, &QTimer::timeout, &loop, [this, &s, &loop, &shown, &grace_steps, &show]() {
         s = step();
         if (s != Step::Waiting) loop.quit();
+        else if (!shown && --grace_steps <= 0) show();
     });
     QObject::connect(this, &EngineWaiter::stopped, &loop, &QEventLoop::quit);
     timer.start();

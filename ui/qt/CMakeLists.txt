@@ -178,7 +178,7 @@ sonora_ui_library(sonora_ui_shell QT SOURCES
   src/measure.h src/measure.cpp
   src/refusal_page.h src/refusal_page.cpp
   src/engine_wait.h src/engine_wait.cpp
-  src/boot_splash.h src/boot_splash.cpp
+  src/boot_splash.h src/boot_splash.cpp src/click_relay.h src/startup_reveal.h src/startup_reveal.cpp
   src/loading_progress.h src/loading_progress.cpp
   src/loading_model.h src/loading_model.cpp
   src/theme_object.h
@@ -1113,6 +1113,9 @@ set_tests_properties(ui_engine_wait PROPERTIES ENVIRONMENT "QT_QPA_PLATFORM=offs
 add_executable(test_ui_loading_progress tests/test_loading_progress.cpp)
 target_link_libraries(test_ui_loading_progress PRIVATE sonora_ui_qt)
 add_test(NAME ui_loading_progress COMMAND test_ui_loading_progress)
+add_executable(test_ui_startup_reveal tests/test_startup_reveal.cpp)
+target_link_libraries(test_ui_startup_reveal PRIVATE sonora_ui_qt)
+add_test(NAME ui_startup_reveal COMMAND test_ui_startup_reveal)
 add_executable(test_ui_splash_window tests/test_splash_window.cpp)
 target_link_libraries(test_ui_splash_window PRIVATE sonora_ui_qt)
 add_test(NAME ui_splash_window COMMAND test_ui_splash_window)

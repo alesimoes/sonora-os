@@ -127,6 +127,15 @@ void the_run() {
     EngineWaiter closed(QStringLiteral("e"), []() { return false; },
                         [](std::string&) { return EngineWaiter::Attach::Attached; });
     CHECK(closed.run(1, [&closed]() { closed.stop(); }) == EngineWaiter::Step::Waiting);
+
+    // With a grace, an engine that answers inside it never shows the page.
+    int asked = 0;
+    int paged = 0;
+    EngineWaiter soon(QStringLiteral("/x"), []() { return true; }, [&asked](std::string&) {
+        return ++asked < 3 ? EngineWaiter::Attach::NotYet : EngineWaiter::Attach::Attached;
+    });
+    CHECK(soon.run(1, [&paged]() { ++paged; }, 10) == EngineWaiter::Step::Attached);
+    CHECK(paged == 0);
 }
 
 // While a connection waits for its Hello no probe is made; once it is lost

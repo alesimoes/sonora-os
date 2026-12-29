@@ -27,6 +27,8 @@ int open_engine_link(const Options& opt, EngineLink& link, const std::function<i
                             socket_attacher(endpoint,
                                             opt.kiosk ? client::kKioskConnectTimeoutMs : 200, s));
         QQuickView wait_view;
+        // 30 s on a desktop behind the splash; the kiosk has its page at once.
+        const int grace_steps = opt.kiosk ? 0 : 60;
         const EngineWaiter::Step got = waiter.run(500, [&]() {
             if (on_waiting) on_waiting();
             std::fprintf(stderr, "sonora-ui: waiting for the engine at %s\n", endpoint.c_str());
@@ -40,7 +42,7 @@ int open_engine_link(const Options& opt, EngineLink& link, const std::function<i
             QObject::connect(&wait_view, &QWindow::visibleChanged, &waiter, [&waiter](bool visible) {
                 if (!visible) waiter.stop();
             });
-        });
+        }, grace_steps);
         if (got == EngineWaiter::Step::Waiting) {
             std::fprintf(stderr, "sonora-ui: closed while waiting for the engine: %s\n",
                          qPrintable(waiter.detail()));

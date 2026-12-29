@@ -73,7 +73,9 @@ public:
     // engine is attached or refuses. `on_waiting` runs once, before the
     // loop, when the first step did not attach: where the page is shown, so
     // an engine already up never flashes it. Waiting only after stop().
-    Step run(int period_ms, const std::function<void()>& on_waiting);
+    // `grace_steps` further steps pass first: an engine that only needs a
+    // moment to open its device is waited for behind the splash.
+    Step run(int period_ms, const std::function<void()>& on_waiting, int grace_steps = 0);
     // Ends run(): the operator closed the page.
     void stop();
 
