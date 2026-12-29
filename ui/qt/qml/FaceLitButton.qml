@@ -69,13 +69,19 @@ Item {
         width: Math.max(34, parent.width); height: Math.max(24, parent.height)
         hoverEnabled: true
         cursorShape: Qt.PointingHandCursor
+        // A press puts the hint away until the pointer comes back: it would
+        // otherwise cover the controls around the one just set.
+        property bool used: false
+        onPressed: used = true
+        onExited: used = false
         onClicked: (m) => { btn.forceActiveFocus(); btn.press((m.modifiers & Qt.AltModifier) !== 0) }
     }
     Tip {
+        objectName: "faceButtonTip"
         scale: 1 / btn.face.drawScale
         transformOrigin: Item.Top
         text: btn.param !== "" ? btn.face.spec(btn.param).name + ": " + btn.face.now(btn.param).text + "\n" + btn.face.help(btn.param) : btn.hint
-        shown: area.containsMouse
+        shown: area.containsMouse && !area.used
         delay: 500
     }
 }
