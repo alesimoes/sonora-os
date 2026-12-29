@@ -318,3 +318,29 @@ frames at 48 kHz, one amplifier and two (desktop i7-11800H):
 | 501 / 969 | 525 / 1025 | 539 / 1021 | 312 / 613 | 262 / 516 | 633 / 1239 | 433 / 853 | 302 / 594 | 376 / 747 |
 
 None meets class E (250 us), on one amplifier or two. They ship over their class.
+
+## Amendment 2 (2026-12-29): Bulwark is a cascade head; the microphone switches off
+
+**Why.** The owner heard every amp's distortion as dust. Measured on Bulwark as the circuit solver
+played it (lead, boost, noon): non-harmonic energy -15 to -17 dBc in eco against ADR-0011's -70,
+24 dB less input giving 0.3 dB less output, and over class E. 4x cost twice as much for about 5 dB.
+No setting of the solver reaches the bar.
+
+**Decision.** Bulwark alone is played by `src/heads/cascade_amp.h`: its stages are static curves
+solved from the triode law (`valve_curves.h`) with first-order antiderivative anti-aliasing at 8x
+(4x above 60 kHz), the coupling and plate networks between them as filters, the tone stack of
+`common/dsp`, the push-pull curve, and the speaker's impedance as a bell and a shelf. `bulwark.cpp`
+holds values only. Parameter ids, choices and UIDs do not move; both `quality` choices play the same.
+Its latency is its own, one figure per session rate. The other eight heads are untouched.
+
+**What this gives up.** Sections 1, 2, 6 and 8 no longer hold for Bulwark: no parts list, no solved
+feedback loop, no SPICE reference (its references are removed), and what a static curve leaves out
+(coupling capacitors charging on grid current, so blocking distortion). Its bars are
+`tests/heads/test_head_bulwark*.cpp`: aliasing, dynamics, weight, the tail, every control heard,
+latency.
+
+**Saved sessions** with Bulwark load unchanged and sound different: that is the point.
+
+**Microphone switch.** `cab_mic_on` is appended (default on). Off, the same speakers and box are
+heard from the same place by an ideal pressure pickup. `cab` off still removes both, as before, so
+no saved session changes; head alone is `cab` off.

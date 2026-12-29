@@ -272,11 +272,19 @@ HeadEngine::~HeadEngine() = default;
 
 bool HeadEngine::prepare(const HeadSpec& spec, HeadQuality quality, double sample_rate, std::uint32_t channels) {
     s_.reset();
+    c_.reset();
     error_ = "";
     const auto refuse = [this](const char* why) {
         error_ = why;
         return false;
     };
+    if (spec.cascade.voicing != nullptr) {
+        auto c = std::make_unique<CascadeAmp>();
+        if (!(sample_rate > 0.0) || !c->prepare(spec, sample_rate, channels))
+            return refuse("this head cannot run in this session");
+        c_ = std::move(c);
+        return true;
+    }
     if (spec.cells == 0) return refuse("this head has no circuit yet");
     if (spec.cells > kMaxHeadCells || spec.inverter.outputs != 2) return refuse("this head's circuit is not one");
     if (channels < 1 || channels > kMaxChannels || !(sample_rate > 0.0)) return refuse("unsupported session");
@@ -307,14 +315,22 @@ bool HeadEngine::prepare(const HeadSpec& spec, HeadQuality quality, double sampl
     return true;
 }
 
-std::uint32_t HeadEngine::latency() const noexcept { return s_ ? s_->os.latency() : 0; }
-double HeadEngine::level() const noexcept { return s_ ? s_->level : 1.0; }
+std::uint32_t HeadEngine::latency() const noexcept {
+    if (c_) return c_->latency();
+    return s_ ? s_->os.latency() : 0;
+}
+double HeadEngine::level() const noexcept {
+    if (c_) return c_->level();
+    return s_ ? s_->level : 1.0;
+}
 
 void HeadEngine::reset() noexcept SONORA_RT {
+    if (c_) c_->reset();
     if (s_) s_->reset();
 }
 
 void HeadEngine::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
+    if (c_) return c_->set_knobs(k, jump);
     if (!s_) return;
     s_->input.set(k.gate_db, k.tight_hz, jump ? 0 : kChunk);
     s_->target = k.pos;
@@ -326,6 +342,7 @@ void HeadEngine::set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT {
 }
 
 void HeadEngine::process(float* const* io, std::uint32_t frames) noexcept SONORA_RT {
+    if (c_) return c_->process(io, frames);
     if (!s_ || frames == 0 || frames > kChunk) return;
     s_->process(io, frames);
 }

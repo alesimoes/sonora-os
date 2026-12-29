@@ -43,6 +43,7 @@
 #include <array>
 #include <cstdint>
 
+#include "cascade.h"
 #include "sonora/dsp/circuit.h"
 #include "sonora/dsp/power_stage.h"
 #include "sonora/dsp/power_tubes.h"
@@ -100,6 +101,9 @@ struct HeadSpec {
     dsp::CircuitSpec cell[kMaxHeadCells] = {};
     dsp::CircuitSpec inverter;
     dsp::PowerStageSpec power;
+    // A head played by cascade_amp.h instead: no cells; of `power`, the load.
+    CascadeSpec cascade;
+    bool empty() const noexcept { return cells == 0 && cascade.voicing == nullptr; }
 };
 
 }  // namespace sonora::native::amp

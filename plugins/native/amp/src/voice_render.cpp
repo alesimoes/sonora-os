@@ -74,7 +74,7 @@ const char* AmpImpl::start_head(std::uint32_t voice) {
         return head_.error();
     // "cab" off takes the response out, never the load.
     if (!on(kCab)) return nullptr;
-    if (!cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance)), sample_rate(), channels()))
+    if (!cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance), on(kCabMicOn)), sample_rate(), channels()))
         return cab_.error();
     cab_active_ = true;
     return nullptr;

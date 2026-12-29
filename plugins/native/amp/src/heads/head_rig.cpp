@@ -11,7 +11,7 @@ HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets:
         return HeadSpec();
     }
     HeadSpec h = kHeads[voice - kFirstHead].spec(s);
-    if (h.cells == 0) {
+    if (h.empty()) {
         *error = "this head has no circuit yet";
         return HeadSpec();
     }

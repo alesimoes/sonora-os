@@ -1,0 +1,96 @@
+// SPDX-License-Identifier: GPL-3.0-or-later
+//
+// The player of cascade.h. Per channel:
+//
+//   gate, TIGHT --> 8x up (4x above 60 kHz)
+//     --> [high-pass, valve curve, low-pass] per stage, stack, GAIN
+//     --> snubber, body --> MASTER --> PRESENCE, DEPTH --> push-pull pair
+//     --> output transformer --> the speaker's impedance on the amplifier
+//   --> down --> level
+//
+// Why not the circuit solver of head_engine.cpp: at its 2x a high-gain
+// cascade aliased at -17 dB, and 4x, at twice the cost, bought 5 dB. Curves
+// with first-order antiderivative anti-aliasing (Parker et al., DAFx-16,
+// adaa.h) cost a fraction of a solved sample, so they run at 8x.
+//
+// The speaker loads a tube amplifier: with an output resistance Ro about the
+// nominal impedance, the voltage follows |Z| / (|Z| + Ro), a bell at the
+// resonance and a rise with the coil's inductance (cab_load.h's Z).
+//
+// Latency depends on the rate alone, never on a switch or the quality.
+#pragma once
+
+#include <array>
+#include <cstdint>
+
+#include "../voice_input.h"
+#include "heads.h"
+#include "sonora/dsp/adaa.h"
+#include "sonora/dsp/biquad.h"
+#include "sonora/dsp/oversampling.h"
+#include "sonora/dsp/tone_stack.h"
+#include "sonora/rt.h"
+
+namespace sonora::native::amp {
+
+class CascadeAmp {
+public:
+    static constexpr std::uint32_t kMaxChannels = VoiceInput::kMaxChannels;
+    static constexpr std::uint32_t kChunk = 16;
+
+    // Not real-time. `spec.cascade.voicing` is set; spec.power.load is the
+    // rig's speaker.
+    bool prepare(const HeadSpec& spec, double sample_rate, std::uint32_t channels);
+    std::uint32_t latency() const noexcept { return latency_; }
+    double level() const noexcept { return level_; }
+
+    void reset() noexcept SONORA_RT;
+    void set_knobs(const HeadKnobs& k, bool jump) noexcept SONORA_RT;
+    void process(float* const* io, std::uint32_t frames) noexcept SONORA_RT;
+
+private:
+    struct OnePole {
+        double a = 0.0, z = 0.0;
+        double low(double x) noexcept SONORA_RT { return z = x + a * (z - x); }
+        double high(double x) noexcept SONORA_RT { return x - low(x); }
+    };
+    struct Stage {
+        OnePole coupling, miller;
+        dsp::ValveCurve curve;
+        double divider = 1.0;
+        double tick(double x) noexcept SONORA_RT { return divider * curve.process(miller.low(coupling.high(x))); }
+    };
+    struct Channel {
+        std::array<Stage, kMaxCascadeStages> stage;
+        dsp::ToneStack stack;
+        OnePole iron_low, iron_high;
+        dsp::SvfState snub, body, presence, depth, resonance, coil;
+        dsp::ValveCurve power;
+        double sag_env = 0.0, pad = 0.0;
+    };
+    struct Drive {
+        double gain = 0.0, master = 0.0;
+    };
+
+    void design(const HeadSpec& spec);
+    void calibrate(double sample_rate);
+    double tick(Channel& ch, double x, const Drive& d) noexcept SONORA_RT;
+    void set_tone(const HeadKnobs& k, bool jump) noexcept SONORA_RT;
+    void clear(Channel& ch) noexcept SONORA_RT;
+
+    const CascadeChannel* v_ = nullptr;
+    bool boost_ = false;
+    std::uint32_t channel_ = 0, channels_ = 0, factor_ = 1, latency_ = 0;
+    double top_rate_ = 0.0, level_ = 1.0, sag_step_ = 0.0, sag_depth_ = 0.0;
+    // Both inputs the same bits since reset(): one channel plays for both.
+    bool mono_ = true;
+    Drive now_, target_;
+    HeadKnobs knobs_;
+    dsp::SvfState::Derived snub_, body_, resonance_, coil_;
+    dsp::SvfRamp presence_, depth_;
+    dsp::Oversampler os_;
+    VoiceInput input_;
+    std::array<Channel, kMaxChannels> ch_;
+};
+
+}  // namespace sonora::native::amp

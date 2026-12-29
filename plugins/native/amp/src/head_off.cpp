@@ -19,7 +19,7 @@ void AmpImpl::prepare_head_off(std::uint32_t latency) {
     if (!has_voices_ || cab_active_ || value(kCab) < 0.5f) return;
     const auto choice = [this](std::uint32_t id) { return static_cast<std::uint32_t>(value(id)); };
     const cabinets::Rig r = cabinets::rig(choice(kVoice), {choice(kCabShape), choice(kCabSpeaker), choice(kCabMic)});
-    cab_active_ = cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance)), sample_rate(), channels());
+    cab_active_ = cab_.prepare(cab_setup(r, choice(kCabPosition), value(kCabDistance), value(kCabMicOn) >= 0.5f), sample_rate(), channels());
     if (cab_active_ || !off || !notice_.empty()) return;
     // Cleared as a voice's refusal is, by the next start_voice().
     voice_notice_ = std::string("the cabinet cannot run here; the input passes (") + cab_.error() + ")";

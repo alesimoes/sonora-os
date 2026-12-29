@@ -69,6 +69,7 @@ struct Parts {
     MicModel mic;
     const cabinets::CabinetInfo* cabinet = nullptr;
     MicPlacement placement;
+    bool mic_on = true;
 };
 
 bool parts_of(const CabSetup& s, Parts& out) noexcept {
@@ -80,6 +81,8 @@ bool parts_of(const CabSetup& s, Parts& out) noexcept {
     out.speaker = kSpeakerModels[speaker - 1]();
     out.box = kBoxModels[s.cabinet - cabinets::kFirstShape]();
     out.mic = kMicModels[s.mic < cabinets::kMicCount ? s.mic : 0]();
+    out.mic_on = s.mic_on;
+    if (!s.mic_on) out.mic.gradient.v = 0.0;
     const double cm = std::isfinite(s.distance_cm) ? s.distance_cm : cabinets::kDefaultDistanceCm;
     out.placement = {out.mic.gradient.v, out.mic.curve_metres.v,
                      cabinets::kSpots[s.position < cabinets::kSpotCount ? s.position : 1].radius,
@@ -111,7 +114,9 @@ public:
         const double f = hz > kMinHz ? hz : kMinHz;  // also a NaN
         const double speaker = curve_db(parts_.speaker.on_axis, speaker_points_, f, kSpeakerFall,
                                         [this](double at) { return free_.db(at); });
-        const double mic = curve_db(parts_.mic.on_axis, mic_points_, f, kMicFall, [](double) { return 0.0; });
+        const double mic = parts_.mic_on
+                               ? curve_db(parts_.mic.on_axis, mic_points_, f, kMicFall, [](double) { return 0.0; })
+                               : 0.0;
         return speaker + boxed_.db(f) - free_.db(f) + mic + 20.0 * std::log10(field_.magnitude(f) + 1e-12);
     }
 

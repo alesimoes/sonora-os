@@ -26,13 +26,15 @@ namespace sonora::native::amp {
 HeadSpec loaded_head(std::uint32_t voice, const HeadSwitches& s, const cabinets::Rig& r, const char** error);
 
 // The same rig for the response.
-constexpr cab::CabSetup cab_setup(const cabinets::Rig& r, std::uint32_t position, double distance_cm) noexcept {
+constexpr cab::CabSetup cab_setup(const cabinets::Rig& r, std::uint32_t position, double distance_cm,
+                                  bool mic_on = true) noexcept {
     cab::CabSetup s;
     s.cabinet = r.cabinet;
     s.speaker = r.speaker;
     s.mic = r.mic;
     s.position = position;
     s.distance_cm = distance_cm;
+    s.mic_on = mic_on;
     return s;
 }
 

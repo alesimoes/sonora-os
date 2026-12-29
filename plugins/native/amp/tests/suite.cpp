@@ -270,6 +270,7 @@ int amp(const measure::Args& args) {
     amp_rig::every_head_is_a_rig(s);
     amp_rig::cabinet_is_as_cabs(s);
     amp_rig::speaker_loads_the_head(s);
+    amp_rig::mic_and_cabinet_switch_off(s);
     amp_rig::curve_is_the_cabinet(s);
     const Config golden = amp_golden_config();
     measure::check_nonfinite(s, golden);

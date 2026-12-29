@@ -7,8 +7,8 @@
 //
 // What it owes its callers:
 // - latency() is the oversampler's round trip: it depends on the quality and
-//   the rate, never on the head or its switches. The circuit's own delay is
-//   its sound and is not reported.
+//   the rate, never on a switch (a cascade head, cascade_amp.h, has its own,
+//   one per rate). The circuit's own delay is its sound and is not reported.
 // - The feedback loop has no delay in it: each sample solves the inverter and
 //   the power stage as one, in at most kMaxLoopSteps steps of the inverter's
 //   Newton iteration; a sample that does not agree by then takes the last
@@ -25,6 +25,7 @@
 #include <memory>
 
 #include "../voice_input.h"
+#include "cascade_amp.h"
 #include "heads.h"
 #include "sonora/dsp/circuit_cell.h"
 #include "sonora/rt.h"
@@ -66,6 +67,7 @@ public:
 private:
     struct State;  // head_engine.cpp
     std::unique_ptr<State> s_;
+    std::unique_ptr<CascadeAmp> c_;  // a cascade head plays; s_ is null
     const char* error_ = "";
 };
 

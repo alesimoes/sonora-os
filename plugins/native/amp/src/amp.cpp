@@ -105,6 +105,7 @@ const ParamInfo kParams[kParamCount] = {
     // On, as every session from before it. Not declicked by the base: that is
     // a gap, and head_switch.h crossfades.
     {"head_on", "Head", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, true, false, false, "%.0f", kOffOn, 2},
+    {"cab_mic_on", "Mic on", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, true, false, "%.0f", kOffOn, 2},
 };
 #undef AMP_DIVISION
 

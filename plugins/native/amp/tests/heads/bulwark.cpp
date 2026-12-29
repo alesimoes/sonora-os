@@ -6,8 +6,7 @@ namespace sonora::native::suites::amp_heads {
 HeadFacts bulwark_facts() {
     HeadFacts f;
     f.channels = 3;
-    // Every part: no drawing is published. The most is lead with the boost stage.
-    f.assumed_parts = 60;
+    // A cascade head (cascade.h): no parts list, its own tests.
     return f;
 }
 

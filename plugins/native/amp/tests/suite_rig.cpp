@@ -57,7 +57,8 @@ std::vector<float> curve(const Amp& p, const std::vector<float>& hz) {
 const std::vector<float> kHz = {40.0f, 100.0f, 400.0f, 1000.0f, 2500.0f, 5000.0f, 10000.0f};
 
 const Config kMoved = {{"cab", 0.0f},     {"cab_shape", 2.0f},    {"cab_speaker", 3.0f},
-                       {"cab_mic", 2.0f}, {"cab_position", 3.0f}, {"cab_distance", 20.0f}};
+                       {"cab_mic", 2.0f}, {"cab_position", 3.0f}, {"cab_distance", 20.0f},
+                       {"cab_mic_on", 0.0f}};
 
 }  // namespace
 
@@ -118,6 +119,23 @@ void cabinet_is_as_cabs(Suite& s) {
     const double d = peak > 0.0 ? worst(rig, split) / peak : 1e9;
     s.check("cab on = cab off into AS Cab, same choices / peak", d, 1e-5, plays(*with, kRazor) && d <= 1e-5, "linear",
             with->notice());
+}
+
+void mic_and_cabinet_switch_off(Suite& s) {
+    const Chans x = input();
+    auto both = amp_at(kRazor), no_mic = amp_at(kRazor, {{"cab_mic_on", 0.0f}});
+    auto bare = amp_at(kRazor, {{"cab", 0.0f}}), neither = amp_at(kRazor, {{"cab", 0.0f}, {"cab_mic_on", 0.0f}});
+    const Chans with = measure::render(*both, x), flat = measure::render(*no_mic, x);
+    const Chans head = measure::render(*bare, x);
+    const double peak = measure::peak(with[0]);
+    const double mic = worst(with, flat) / peak, box = worst(flat, head) / peak;
+    s.check("mic off: the output moves / peak", mic, 1e-3, mic > 1e-3, "linear");
+    s.check("mic off: the cabinet is still there / peak", box, 1e-3, box > 1e-3, "linear");
+    const double d = worst(head, measure::render(*neither, x));
+    s.check("cabinet and mic off: the head alone", d, 0.0, d == 0.0, "linear");
+    s.check("mic off: latency", no_mic->latency(), both->latency(), no_mic->latency() == both->latency(), "samples");
+    const bool drawn = curve(*both, kHz) != curve(*no_mic, kHz);
+    s.check("mic off: the curve drawn moves", drawn ? 0 : 1, 0, drawn, "");
 }
 
 void speaker_loads_the_head(Suite& s) {

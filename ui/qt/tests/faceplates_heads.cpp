@@ -41,12 +41,33 @@ void add_pots(const sonora::dsp::CircuitSpec& c, std::set<std::string>& out) {
     }
 }
 
+// A cascade head has no pots: a knob is read when turning it changes what
+// HeadEngine plays.
+void add_heard(const amp::HeadSpec& spec, std::set<std::string>& out) {
+    std::vector<float> in(1024);
+    for (std::size_t n = 0; n < in.size(); ++n) in[n] = static_cast<float>(0.1 * ((n * 7919 % 257) / 128.0 - 1.0));
+    amp::HeadSpec loaded = spec;
+    loaded.power.load.nominal_ohms = sonora::dsp::assumed(16);
+    amp::HeadEngine e;
+    if (!e.prepare(loaded, amp::HeadQuality::Eco, 48000.0, 2)) return;
+    for (std::uint32_t k = 0; k < amp::kHeadKnobCount; ++k) {
+        std::vector<float> low = in, high = in, l2 = in, h2 = in;
+        amp::HeadKnobs knobs;
+        knobs.pos[k] = 0.2;
+        heads::play(e, knobs, low, l2);
+        knobs.pos[k] = 0.8;
+        heads::play(e, knobs, high, h2);
+        if (low != high) out.insert(kKnobKeys[k]);
+    }
+}
+
 std::set<std::string> read_by_the_circuit(std::uint32_t head) {
     std::set<std::string> out;
     const std::uint32_t channels = heads::facts_of(head).channels;
     for (const heads::Position& p : heads::positions(head, channels)) {
         for (std::uint32_t i = 0; i < p.spec.cells; ++i) add_pots(p.spec.cell[i], out);
         add_pots(p.spec.inverter, out);
+        if (p.spec.cascade.voicing != nullptr) add_heard(p.spec, out);
         // A switch is read when throwing it, from here, gives another circuit.
         for (const Switch& s : kSwitches) {
             amp::HeadSwitches thrown = p.switches;

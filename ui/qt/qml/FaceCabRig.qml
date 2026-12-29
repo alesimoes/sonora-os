@@ -17,7 +17,7 @@ Item {
     required property FaceBridge face
     // panelFaceSpec: cabinets (cabinet_catalog_map.h).
     required property var spec
-    readonly property var keys: ["cab", "cab_shape", "cab_speaker", "cab_mic", "cab_position", "cab_distance", "head_on"]
+    readonly property var keys: ["cab", "cab_shape", "cab_speaker", "cab_mic", "cab_position", "cab_distance", "head_on", "cab_mic_on"]
 
     property bool bypassed: false
     // Where the choice lists open: they fit inside this item.
@@ -46,6 +46,7 @@ Item {
     }
     readonly property bool on: plays !== null && plays.on
     readonly property bool headOff: face.now("head_on").step === 0
+    readonly property bool micOff: face.has("cab_mic_on") && face.now("cab_mic_on").step === 0
     // "cab_position" choices, centre outwards.
     readonly property var spotOrder: {
         const spots = spec.cabinets !== undefined ? spec.cabinets.spots : []
@@ -144,7 +145,20 @@ Item {
         objectName: "faceCabRigMiked"
         visible: rig.on
         Label { x: 296; y: 157; text: "MICROPHONE" }
-        Choice { host: rig; y: 150; param: "cab_mic"; playing: rig.plays !== null ? rig.plays.micName : "" }
+        Choice { host: rig; y: 150; width: 132; param: "cab_mic"; playing: rig.plays !== null ? rig.plays.micName : "" }
+        // Off: speakers and box, no microphone's colour; position and distance
+        // still say where it is heard from. Without the cabinet there is neither.
+        FaceCabPush {
+            objectName: "faceCabRigMic"
+            visible: rig.face.has("cab_mic_on")
+            x: 528; y: 149; width: 58
+            label: rig.micOff ? "Mic off" : "Mic on"
+            held: !rig.micOff
+            onPicked: (modifiers) => {
+                if (modifiers & Qt.AltModifier) rig.face.reset("cab_mic_on")
+                else rig.face.pick("cab_mic_on", rig.micOff ? 1 : 0)
+            }
+        }
         Label { x: 296; y: 184; text: "POSITION, CENTRE TO EDGE" }
         Repeater {
             model: rig.spotOrder

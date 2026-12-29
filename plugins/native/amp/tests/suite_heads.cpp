@@ -93,7 +93,7 @@ void plays_every_position(Suite& s, const std::string& name, std::uint32_t head,
         for (const Position& p : all) {
             const char* error = "";
             const HeadSpec spec = loaded(head, p.switches, speaker, &error);
-            if (spec.cells == 0) {
+            if (spec.empty()) {
                 ++refused;
                 why = error;
                 continue;
@@ -313,7 +313,7 @@ void heads_hold(Suite& s) {
         const std::vector<Position> all = positions(h, f.channels);
         const char* error = "";
         const HeadSpec printed = loaded(h, f.switches, 0, &error);
-        if (printed.cells == 0) {
+        if (printed.empty()) {
             s.fail(name + ": " + error);
             continue;
         }
@@ -324,6 +324,9 @@ void heads_hold(Suite& s) {
         plays_every_position(s, name, h, all);
         silence_stays_silent(s, name, h, all);
         forgets_a_click(s, name, h, all);
+        // A cascade head has no transformer, operating point, loop or parts to
+        // hold to; test_head_bulwark*.cpp has its own checks.
+        if (printed.cascade.voicing != nullptr) continue;
         const dsp::Value& winding = printed.power.transformer.winding_f;
         s.check(name + ": winding capacitance", winding.v * 1e9, 0.0, winding.v > 0.0, "nF");
         printed_volts(s, name, printed, f);

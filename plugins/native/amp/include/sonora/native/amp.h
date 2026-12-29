@@ -68,8 +68,10 @@
 // A head is a rig: it plays through a cabinet of its own (the parameters from
 // "cab" on; src/heads/head_rig.h), by default the one it is usually met with.
 // Speaker and box also load its power stage. "cab" off takes the microphone's
-// side out, for AS Cab or a response after the amp; the load stays. The other
-// voices and the capture have no cabinet and ignore all six.
+// side out, for AS Cab or a response after the amp; the load stays.
+// "cab_mic_on" off keeps the speakers and box and takes the microphone's colour
+// out. The other
+// voices and the capture have no cabinet and ignore all seven.
 //
 // "head_on" off takes the amplifier out, whatever the voice: gate, preamp,
 // tone stack, output stage or capture. The input, after "input", goes through
@@ -148,6 +150,9 @@ enum : std::uint32_t {
     kCabDistance,
     // Off: the amplifier is out and the cabinet plays the input. Every voice.
     kHeadOn,
+    // Off: the cabinet is heard with no microphone's colour (cab_model.h).
+    // With "cab" off there is neither, whatever this says.
+    kCabMicOn,
     kParamCount,
 };
 // The choices of kVoice, in order. From Razor on they are heads: amplifiers

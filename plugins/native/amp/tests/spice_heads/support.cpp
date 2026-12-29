@@ -76,6 +76,9 @@ std::vector<double> signature(const HeadSpec& h) {
     sign(s, h.inverter);
     const std::vector<double> power = signature(h.power);
     s.insert(s.end(), power.begin(), power.end());
+    // A cascade head has no parts: its switches are these.
+    if (h.cascade.voicing != nullptr)
+        s.insert(s.end(), {double(h.cascade.channel), double(h.cascade.boost), double(h.cascade.half_power)});
     return s;
 }
 

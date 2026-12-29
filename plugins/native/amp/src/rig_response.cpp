@@ -34,7 +34,8 @@ bool cabinet_curve(const ParamSnapshot& p, const float* hz, float* db, std::uint
     const cabinets::Rig r =
         cabinets::rig(voice, {choice(p, kCabShape, 0.0f), choice(p, kCabSpeaker, 0.0f), choice(p, kCabMic, 0.0f)});
     const double distance = p.get(kCabDistance, static_cast<float>(cabinets::kDefaultDistanceCm));
-    return cab::miked_magnitude_db(cab_setup(r, choice(p, kCabPosition, 1.0f), distance), hz, db, n);
+    const bool mic_on = choice(p, kCabMicOn, 1.0f) != 0;
+    return cab::miked_magnitude_db(cab_setup(r, choice(p, kCabPosition, 1.0f), distance, mic_on), hz, db, n);
 }
 
 class RigResponse final : public ResponseModel {

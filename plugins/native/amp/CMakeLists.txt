@@ -40,7 +40,7 @@ add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp sr
             src/voice_spec.cpp src/valve_curves.cpp src/voice_input.cpp src/voice_engine.cpp src/voice_render.cpp
             src/rig_response.cpp src/head_off.cpp
             # The heads (ADR-0417): one engine, one file a head.
-            src/heads/head_engine.cpp src/heads/head_rig.cpp
+            src/heads/head_engine.cpp src/heads/head_rig.cpp src/heads/cascade_amp.cpp
             src/heads/razor.cpp src/heads/brass.cpp src/heads/crown_head.cpp src/heads/anvil.cpp src/heads/chime.cpp
             src/heads/bulwark.cpp src/heads/forge.cpp src/heads/ember.cpp src/heads/apex.cpp
             ${_amp_generated})
@@ -79,6 +79,11 @@ foreach(head IN ITEMS razor brass crown anvil chime forge ember apex)
   add_executable(test_native_amp_head_${head} tests/test_head_${head}.cpp)
 endforeach()
 add_executable(test_native_amp_head_bulwark tests/heads/test_head_bulwark.cpp)
+# How it sounds: aliasing, dynamics, weight, the tail.
+add_executable(test_native_amp_head_bulwark_sound tests/heads/test_head_bulwark_sound.cpp)
+target_include_directories(test_native_amp_head_bulwark_sound PRIVATE src)
+target_link_libraries(test_native_amp_head_bulwark_sound PRIVATE sonora_native_amp sonora_native_cab_model)
+add_test(NAME native_amp_head_bulwark_sound COMMAND test_native_amp_head_bulwark_sound)
 foreach(head IN ITEMS razor brass crown anvil chime bulwark forge ember apex)
   target_include_directories(test_native_amp_head_${head} PRIVATE src)
   target_link_libraries(test_native_amp_head_${head} PRIVATE sonora_native_amp sonora_native_cab_model)

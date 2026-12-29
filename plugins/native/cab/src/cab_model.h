@@ -99,6 +99,9 @@ struct CabSetup {
     std::uint32_t speaker = 0;  // 0: the cabinet's own
     std::uint32_t mic = 0, position = 1;
     double distance_cm = cabinets::kDefaultDistanceCm;
+    // Off: the same place heard by an ideal pressure pickup, flat and with no
+    // proximity effect. The speakers and box stay.
+    bool mic_on = true;
 };
 
 // dB at each of n frequencies; the average power from 100 Hz to 5 kHz is

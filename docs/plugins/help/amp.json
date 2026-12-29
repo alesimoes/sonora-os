@@ -250,6 +250,14 @@
       "tips": "The switch can be thrown while playing, and the latency stays the same. Matched is the usual cabinet of the head chosen in Voice; with Capture and the voices up to Molten it is Razor's."
     },
     {
+      "key": "cab_mic_on",
+      "label": "Mic on",
+      "range": "off, on",
+      "default": "on",
+      "what": "Off takes the microphone's colour out: the same speakers and box, heard at the same position and distance with no tone of the microphone's own and no proximity effect. It has no effect while Cabinet is off.",
+      "tips": "For the amplifier head alone, switch Cabinet off: then neither the cabinet nor the microphone is simulated."
+    },
+    {
       "key": "cab",
       "label": "Cabinet",
       "range": "off, on",

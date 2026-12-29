@@ -21,7 +21,7 @@ constexpr std::uint32_t kStagePartition = 128;
 
 bool same_setup(const CabSetup& a, const CabSetup& b) noexcept {
     return a.cabinet == b.cabinet && a.speaker == b.speaker && a.mic == b.mic && a.position == b.position &&
-           a.distance_cm == b.distance_cm;
+           a.distance_cm == b.distance_cm && a.mic_on == b.mic_on;
 }
 
 }  // namespace
