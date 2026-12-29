@@ -54,6 +54,8 @@ private:
     LoadingProgress progress_;
     // No catalog heard yet is not a scan: the fake engine may send none.
     bool scanning_ = false;
+    // Dismissed: the rate switch still pending must not bring the card back.
+    bool put_away_ = false;
 };
 
 }  // namespace sonora::ui

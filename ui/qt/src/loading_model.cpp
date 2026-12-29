@@ -29,14 +29,17 @@ void LoadingModel::onFrame(const EngineFrame& frame, bool alive) {
     if (alive && frame.transport.stale) return;
     LoadFacts facts = facts_(frame);
     facts.scanning = scanning_;
+    if (!facts.rate_pending) put_away_ = false;
     // An open that has to restart the engine says so before it has loaded.
-    if (facts.rate_pending) progress_.begin(LoadingProgress::Reason::Open);
+    // Not while the engine is away: a card ended for that returns with it.
+    if (facts.rate_pending && alive && !put_away_) progress_.begin(LoadingProgress::Reason::Open);
     if (!progress_.active()) return;
     progress_.step(facts, alive);
     emit changed();
 }
 
 void LoadingModel::dismiss() {
+    put_away_ = true;
     if (!progress_.active()) return;
     progress_.dismiss();
     emit changed();

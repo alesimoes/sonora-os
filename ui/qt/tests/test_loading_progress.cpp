@@ -124,6 +124,42 @@ void a_failed_open_ends_it() {
     CHECK(!m.busy());
 }
 
+void a_dismissed_card_stays_away_during_a_rate_switch() {
+    bool pending = true;
+    LoadingModel m(QStringLiteral("Sonora"), QStringLiteral("0"), [&pending](const EngineFrame&) {
+        LoadFacts f;
+        f.synced = true;
+        f.rate_pending = pending;
+        return f;
+    });
+    const EngineFrame frame;
+    const auto frames = [&](int n, bool alive) {
+        for (int i = 0; i < n; ++i) m.onFrame(frame, alive);
+    };
+    frames(LoadingProgress::kOpenShownAfterFrames, true);
+    CHECK(m.busy());
+    m.dismiss();
+    frames(2 * LoadingProgress::kOpenShownAfterFrames, true);
+    CHECK(!m.busy());
+
+    // The next switch is another wait, and is shown again.
+    pending = false;
+    frames(1, true);
+    pending = true;
+    frames(LoadingProgress::kOpenShownAfterFrames, true);
+    CHECK(m.busy());
+
+    // Ended by a restarting engine, not by the operator: back when it is.
+    frames(LoadingProgress::kDeadFrames + 1, false);
+    CHECK(!m.busy());
+    frames(LoadingProgress::kOpenShownAfterFrames, true);
+    CHECK(m.busy());
+
+    m.onOpenNotice(QStringLiteral("x.sonora was not opened: no such rate"));
+    frames(2 * LoadingProgress::kOpenShownAfterFrames, true);
+    CHECK(!m.busy());
+}
+
 }  // namespace
 
 int main() {
@@ -132,6 +168,7 @@ int main() {
     an_open_shows_only_when_slow();
     a_dead_engine_ends_it();
     a_failed_open_ends_it();
+    a_dismissed_card_stays_away_during_a_rate_switch();
     if (failures != 0) std::fprintf(stderr, "%d failure(s)\n", failures);
     return failures == 0 ? 0 : 1;
 }
