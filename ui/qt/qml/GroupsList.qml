@@ -52,7 +52,7 @@ Rectangle {
             const r = rows[m]
             if (r === undefined || r.hidden !== true) return false
         }
-        const hiddenBuses = Array.from(session.groupHiddenBuses)
+        const hiddenBuses = Array.from(session.hiddenBuses)
         return row.buses.every(b => hiddenBuses.indexOf(b) >= 0)
     }
     // Hides or shows `members` in the Edit and Mix windows, which both read

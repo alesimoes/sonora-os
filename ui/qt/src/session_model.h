@@ -57,6 +57,7 @@ namespace sonora::ui {
 class FineWaveCache;
 
 class SceneItem;
+class TrackViewStore;
 class WarpController;
 
 class SessionModel : public QObject {
@@ -77,7 +78,8 @@ class SessionModel : public QObject {
     Q_PROPERTY(QVariantList trackGroupTags READ trackGroupTags NOTIFY contentChanged)
     // Some track is in a group: the Mix strips reserve the chip row together.
     Q_PROPERTY(bool anyGroupTagged READ anyGroupTagged NOTIFY contentChanged)
-    Q_PROPERTY(QList<int> groupHiddenBuses READ groupHiddenBuses NOTIFY groupHiddenBusesChanged)
+    Q_PROPERTY(QList<int> hiddenBuses READ hiddenBuses NOTIFY hiddenStripsChanged)
+    Q_PROPERTY(QList<int> hiddenVcas READ hiddenVcas NOTIFY hiddenStripsChanged)
     // Each track's active playlist, by row: what its selector shows.
     Q_PROPERTY(QStringList playlistNames READ playlistNames NOTIFY contentChanged)
     Q_PROPERTY(bool canUndo READ canUndo NOTIFY contentChanged)
@@ -777,10 +779,16 @@ public:
     // The Edit Group dialog's OK, tracks and buses together.
     Q_INVOKABLE bool editGroupStrips(int group, const QString& name, const QList<int>& tracks,
                                      const QList<int>& buses);
-    // Buses a group's eye hid; a view, never saved.
-    QList<int> groupHiddenBuses() const;
+    // The aux buses and VCAs the Mix window does not draw, by index, from the
+    // Strips menu or a group's eye. Interface state, kept per session id in
+    // the machine's track views, never in the session (ADR-0130 amendment).
+    QList<int> hiddenBuses() const;
+    QList<int> hiddenVcas() const;
     Q_INVOKABLE void setBusesHidden(const QList<int>& buses, bool hidden);
-    Q_INVOKABLE void showAllBuses();
+    Q_INVOKABLE void setVcasHidden(const QList<int>& vcas, bool hidden);
+    Q_INVOKABLE void showAllStrips();
+    // Where they are kept; without one they last as long as this object.
+    void setStripViews(TrackViewStore* store);
     // A new aux bus fed by the group: sends, or the members' outputs.
     Q_INVOKABLE bool routeGroup(int group, bool asReturn);
     // The tracks a Shift-click on a track's R or I button acts on (Pro
@@ -1090,7 +1098,7 @@ signals:
     void undoHistoryOpenChanged();
     void markersChanged();
     void groupsListOpenChanged();
-    void groupHiddenBusesChanged();
+    void hiddenStripsChanged();
     void eventListOpenChanged();
     void eventListChanged();
     void memoryLocationsOpenChanged();
@@ -1356,7 +1364,9 @@ private:
     bool undo_history_open_ = false;
     bool memory_locations_open_ = false;
     bool groups_list_open_ = false;
-    std::set<model::Id> hidden_buses_;
+    TrackViewStore& strip_views() const;
+    TrackViewStore* strip_views_ = nullptr;
+    mutable std::shared_ptr<TrackViewStore> own_strip_views_;
     bool event_list_open_ = false;
     int seen_event_lane_ = 0;
     bool latency_open_ = false;

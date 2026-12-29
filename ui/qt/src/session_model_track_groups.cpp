@@ -230,32 +230,6 @@ bool SessionModel::editGroupStrips(int group, const QString& name, const QList<i
                 why);
 }
 
-QList<int> SessionModel::groupHiddenBuses() const {
-    QList<int> out;
-    const auto& buses = ctl_.snapshot().edit->buses;
-    for (std::size_t b = 0; b < buses.size(); ++b) {
-        if (hidden_buses_.count(buses[b].id) != 0) out << static_cast<int>(b);
-    }
-    return out;
-}
-
-void SessionModel::setBusesHidden(const QList<int>& indices, bool hidden) {
-    const auto& buses = ctl_.snapshot().edit->buses;
-    bool changed = false;
-    for (const int b : indices) {
-        if (b < 0 || b >= static_cast<int>(buses.size())) continue;
-        const Id id = buses[static_cast<std::size_t>(b)].id;
-        changed |= hidden ? hidden_buses_.insert(id).second : hidden_buses_.erase(id) != 0;
-    }
-    if (changed) emit groupHiddenBusesChanged();
-}
-
-void SessionModel::showAllBuses() {
-    if (hidden_buses_.empty()) return;
-    hidden_buses_.clear();
-    emit groupHiddenBusesChanged();
-}
-
 QList<int> SessionModel::groupMembers(int group) const {
     QList<int> out;
     for (const int i : ctl_.group_members(group)) out << i;

@@ -99,12 +99,23 @@ Rectangle {
     // follows the Edit window's rows: TrackViewModel is the one place that
     // says a track is hidden, so Hide, Show Only and Show All act on both
     // windows at once. This window keeps only what the Edit window has no row
-    // for, in `hiddenIds`: "a0" aux bus, "v1" VCA. The master is pinned and
-    // has no key. A hidden strip stays in its model, so it plays, meters and
+    // for, read as `hiddenIds`: "a0" aux bus, "v1" VCA, which the session
+    // model keeps by id across reopening. The master is pinned and has no
+    // key. A hidden strip stays in its model, so it plays, meters and
     // counts in groups, VCAs and solo; only its card goes, and the cards
     // after it close up.
     property var views: typeof trackViews !== "undefined" ? trackViews : null
-    property var hiddenIds: ({})
+    property int sessionsOpened: 0
+    readonly property var hiddenIds: {
+        // Neither is in the lists' own notify: another session, or a strip
+        // added or removed, moves what the indices name.
+        sessionsOpened
+        session.groupList
+        const out = {}
+        for (const a of Array.from(session.hiddenBuses)) out["a" + a] = true
+        for (const v of Array.from(session.hiddenVcas)) out["v" + v] = true
+        return out
+    }
     // One flag per track, from the view model; re-read when it announces them.
     // An armed track is drawn whatever was hidden, as its Edit row is.
     readonly property var trackHidden: {
@@ -121,37 +132,27 @@ Rectangle {
     function isHidden(key) {
         if (key[0] === "t") return trackHidden[parseInt(key.substring(1))] === true
         if (hiddenIds[key] === true) return true
-        const i = parseInt(key.substring(1))
-        return key[0] === "a" && (isImplicitAux(i) || groupHidden.indexOf(i) >= 0)
-    }
-    // Buses a group's eye hid, in either window.
-    readonly property var groupHidden: {
-        session.groupList
-        return Array.from(session.groupHiddenBuses)
+        return key[0] === "a" && isImplicitAux(parseInt(key.substring(1)))
     }
     // A track key goes to the view model (a refusal, an armed track, is held
-    // there); a bus or VCA key is this window's own.
+    // there); a bus or VCA key to the session model.
     function setStripHidden(key, hidden) {
         if (!/^[tav][0-9]+$/.test(key) || isHidden(key) === hidden) return
+        const i = parseInt(key.substring(1))
         if (key[0] === "t") {
-            if (views !== null) views.setHiddenHeld(parseInt(key.substring(1)), hidden)
-            return
+            if (views !== null) views.setHiddenHeld(i, hidden)
+        } else if (key[0] === "a") {
+            session.setBusesHidden([i], hidden)
+        } else {
+            session.setVcasHidden([i], hidden)
         }
-        if (key[0] === "a" && !hidden) session.setBusesHidden([parseInt(key.substring(1))], false)
-        const h = Object.assign({}, hiddenIds)
-        if (hidden) h[key] = true; else delete h[key]
-        hiddenIds = h
     }
     function setKindHidden(kind, hidden) {
         const n = kind === "t" ? session.trackCount : kind === "a" ? auxCount : vcaCount
         for (let i = 0; i < n; ++i) setStripHidden(kind + i, hidden)
     }
-    function showAllLocal() {
-        hiddenIds = ({})
-        session.showAllBuses()
-    }
     function showAll() {
-        showAllLocal()
+        session.showAllStrips()
         if (views !== null && views.hiddenCount > 0) views.showAllHeld()
     }
     // A strip name dragged to `x` along the strips lands before the first
@@ -187,28 +188,20 @@ Rectangle {
             out.push(k[0] === "a" ? slotCount + i : slotCount + auxCount + i)
         }
         for (let a = 0; a < auxCount; ++a) {
-            if ((isImplicitAux(a) || groupHidden.indexOf(a) >= 0) && hiddenIds["a" + a] !== true)
-                out.push(slotCount + a)
+            if (isImplicitAux(a) && hiddenIds["a" + a] !== true) out.push(slotCount + a)
         }
         return out
     }
     readonly property int hiddenCount: Object.keys(hiddenIds).length + trackHidden.filter(h => h).length
-        + groupHidden.filter(a => hiddenIds["a" + a] !== true).length
     // The column of the card at `slot`: the hidden cards before it close up.
     function column(slot) { return order.column(slot) }
     // Strips drawn beside the bus they feed (MixViewBar, MixOrder).
     property bool groupByOutput: false
     property bool wideStrips: false
     MixOrder { id: order; mix: mix }
-    // Indices shift when a strip is added or removed: nothing stays hidden
-    // under another strip's name.
-    readonly property int trackTotal: session.trackCount
-    onTrackTotalChanged: showAllLocal()
-    onAuxCountChanged: showAllLocal()
-    onVcaCountChanged: showAllLocal()
     Connections {
         target: mix.session
-        function onSessionOpened() { mix.showAllLocal() }
+        function onSessionOpened() { mix.sessionsOpened += 1 }
     }
 
     // The Groups list of the Edit window, again: one instance per window, the

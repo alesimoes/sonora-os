@@ -13,6 +13,7 @@
 
 #include <cstdint>
 #include <map>
+#include <set>
 #include <string>
 #include <utility>
 
@@ -64,6 +65,12 @@ public:
     // Shows every hidden track; heights stay. Returns how many were shown.
     virtual uint32_t show_all(const std::string& session_id) = 0;
     virtual void forget(const std::string& session_id) = 0;
+
+    // The aux buses and VCAs the Mix window does not draw, "a<id>" or "v<id>"
+    // (ADR-0130 amendment). By id, so a strip added or removed moves nothing.
+    virtual bool strip_hidden(const std::string& session_id, const std::string& key) const = 0;
+    virtual void set_strip_hidden(const std::string& session_id, const std::string& key, bool hidden) = 0;
+    virtual void show_all_strips(const std::string& session_id) = 0;
 };
 
 class FakeTrackViewStore final : public TrackViewStore {
@@ -89,10 +96,23 @@ public:
         }
         return n;
     }
-    void forget(const std::string& session_id) override { views_.erase(session_id); }
+    void forget(const std::string& session_id) override {
+        views_.erase(session_id);
+        strips_.erase(session_id);
+    }
+    bool strip_hidden(const std::string& session_id, const std::string& key) const override {
+        const auto s = strips_.find(session_id);
+        return s != strips_.end() && s->second.count(key) != 0;
+    }
+    void set_strip_hidden(const std::string& session_id, const std::string& key, bool hidden) override {
+        if (hidden) strips_[session_id].insert(key);
+        else if (strips_.count(session_id) != 0) strips_[session_id].erase(key);
+    }
+    void show_all_strips(const std::string& session_id) override { strips_.erase(session_id); }
 
 private:
     std::map<std::string, std::map<uint32_t, TrackView>> views_;
+    std::map<std::string, std::set<std::string>> strips_;
 };
 
 // The store a machine keeps: one JSON file beside the preferences, every
@@ -117,6 +137,9 @@ public:
     void set(const std::string& session_id, uint32_t track, const TrackView& v) override;
     uint32_t show_all(const std::string& session_id) override;
     void forget(const std::string& session_id) override;
+    bool strip_hidden(const std::string& session_id, const std::string& key) const override;
+    void set_strip_hidden(const std::string& session_id, const std::string& key, bool hidden) override;
+    void show_all_strips(const std::string& session_id) override;
 
     // Why the last write failed, empty when it succeeded. The change itself
     // stands for this run; the model holds the text for the operator.
@@ -130,6 +153,7 @@ private:
     std::string path_;
     std::string save_error_;
     std::map<std::string, std::map<uint32_t, TrackView>> views_;
+    std::map<std::string, std::set<std::string>> strips_;
 };
 
 }  // namespace sonora::ui

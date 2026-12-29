@@ -232,7 +232,7 @@ sonora_ui_library(sonora_ui_session QT SOURCES
   src/io_setup_model.h src/io_setup_model.cpp src/io_setup_paths.cpp
   src/session_model_commands.cpp
   src/session_model_commands_track.cpp src/session_model_stereo.cpp src/session_model_new_tracks.cpp
-  src/session_model_track_groups.cpp
+  src/session_model_track_groups.cpp src/session_model_strips.cpp
   src/session_model_unused_tracks.cpp src/unused_tracks.h src/unused_tracks.cpp
   src/session_model_commands_clip.cpp
   src/session_model_commands_fades.cpp
@@ -1302,7 +1302,7 @@ set_tests_properties(ui_insert_panel_layout PROPERTIES ENVIRONMENT "QT_QPA_PLATF
 # hardware-style faceplates, the generic insert panel, a Mix strip, the track
 # heights of the Edit window, and the tooltip every one of them uses.
 foreach(_t faceplates drum_trigger_face faceplate_deesser_tube_eq faceplate_console_eq faceplate_channel faceplate_cabs faceplate_rig faceplate_controls face_values stereo_lock_meter stereo_lock_panel mastering2_panel plugin_help insert_presets insert_panel_clarity mix_strip_clarity edit_track_heights tip theme_names
-           track_header_geometry mix_hidden_follows dialog_fit)
+           track_header_geometry mix_hidden_follows mix_strips_filter dialog_fit)
   add_executable(test_ui_${_t} tests/test_${_t}.cpp)
   target_include_directories(test_ui_${_t} PRIVATE src tests)
   target_link_libraries(test_ui_${_t} PRIVATE sonora_ui_qt Qt6::Test)

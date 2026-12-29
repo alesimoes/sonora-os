@@ -27,6 +27,7 @@
 #include "peak_source.h"
 #include "register_types.h"
 #include "replica_document.h"
+#include "send_model.h"
 #include "session_model.h"
 #include "shell_model.h"
 #include "sonora/api/fake_engine.h"
@@ -246,6 +247,9 @@ int shared_visibility() {
 int mix_only_key() {
     Rig r;
     CHECK(r.load());
+    SendModel sends{r.doc, r.session};
+    sends.newBus();
+    r.settle();
     r.window("mix");
     QQuickItem* mix = item(r, QStringLiteral("mixWindow"));
     CHECK(mix != nullptr && mix->property("hiddenIds").isValid());
