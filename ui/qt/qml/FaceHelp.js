@@ -93,6 +93,9 @@ const words = {
 // Units whose words differ from the shared ones: a key here wins. A band's
 // key (b3_depth) is looked up without its band.
 const own = {
+    amp: {
+        head_on: "Off: the amplifier is taken out and the track goes straight into the cabinet and its microphone, for a guitar recorded with its distortion. The amplifier's controls keep their values."
+    },
     tonaltrim: {
         mode: "Adaptive: trims what builds up as the track plays. Match: steers the track's tone to the loaded reference. Each mode shows only its own controls; changing it restarts the unit.",
         match_depth: "Match mode: how much of the distance to the reference is corrected. 100 is the whole match.",
@@ -333,7 +336,7 @@ const own = {
 
 // The unit with words of its own, told by a parameter only it has. `has` answers for a key.
 function unit(has) {
-    return has("match_depth") ? "tonaltrim" : has("retrigger") ? "drumtrigger" : has("sc_hpf") && has("distortion") ? "punch" : has("filter_pos") ? "channel" : has("high_bell") ? "console_eq"
+    return has("head_on") ? "amp" : has("match_depth") ? "tonaltrim" : has("retrigger") ? "drumtrigger" : has("sc_hpf") && has("distortion") ? "punch" : has("filter_pos") ? "channel" : has("high_bell") ? "console_eq"
          : has("idle_level") ? "vocal_rider" : has("scale") ? "tuner" : has("b1_bal_depth") ? "stereo_lock" : has("clean_law") ? "bass_mono"
          : has("duck_threshold") ? "root" : has("mono_safety") ? "micro_pitch" : has("air_freq") ? "air"
          : has("env_sens") ? "filter" : has("max_cut") ? "resonance" : has("low_q") ? "stepped_eq" : has("high_tune") ? "exciter" : has("ramp") ? "rotary" : has("tank") ? "spring"

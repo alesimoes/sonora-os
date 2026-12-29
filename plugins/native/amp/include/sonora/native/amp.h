@@ -70,6 +70,14 @@
 // Speaker and box also load its power stage. "cab" off takes the microphone's
 // side out, for AS Cab or a response after the amp; the load stays. The other
 // voices and the capture have no cabinet and ignore all six.
+//
+// "head_on" off takes the amplifier out, whatever the voice: gate, preamp,
+// tone stack, output stage or capture. The input, after "input", goes through
+// the cabinet and its microphone alone, for a guitar recorded with its
+// distortion; with "cab" off too it passes as it is. Then the six above count
+// for every voice. The latency does not change, and the switch can be thrown
+// while the audio runs. On by default, also for a state without the key, so
+// the state version stays 3 (src/head_off.cpp).
 #pragma once
 
 #include <cstdint>
@@ -138,6 +146,8 @@ enum : std::uint32_t {
     kCabMic,
     kCabPosition,
     kCabDistance,
+    // Off: the amplifier is out and the cabinet plays the input. Every voice.
+    kHeadOn,
     kParamCount,
 };
 // The choices of kVoice, in order. From Razor on they are heads: amplifiers

@@ -16,7 +16,8 @@
     "Load a capture file (.nam) into the model slot.",
     "Set Input so the capture sees the right level.",
     "Use Output and Mix to balance.",
-    "Add the AS Cab after it for a speaker response."
+    "Add the AS Cab after it for a speaker response.",
+    "For a guitar already recorded with its distortion, turn Head off: only the cabinet, the microphone, its position and its distance work on it. Choose them with Shape, Speaker, Microphone, Position and Distance."
   ],
   "controls": [
     {
@@ -50,6 +51,14 @@
       "default": "on",
       "what": "Trims the capture output from its metadata loudness to -18 dB; a capture without one stays at unity.",
       "tips": ""
+    },
+    {
+      "key": "head_on",
+      "label": "Head",
+      "range": "off, on",
+      "default": "on",
+      "what": "Off takes the whole amplifier out, whatever the Voice: gate, preamp, tone stack, power stage or capture. The track goes, after Input, straight into the cabinet and its microphone, at about the level it came in. For a guitar recorded with its distortion. With Cabinet off too it passes as it is.",
+      "tips": "The switch can be thrown while playing, and the latency stays the same. Matched is the usual cabinet of the head chosen in Voice; with Capture and the voices up to Molten it is Razor's."
     }
   ],
   "technical": [

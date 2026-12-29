@@ -102,6 +102,9 @@ const ParamInfo kParams[kParamCount] = {
     {"cab_mic", "Microphone", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 0.0f, 0.0f, false, true, false, "%.0f", kCabMics, 5},
     {"cab_position", "Mic position", Unit::Choice, Taper::Stepped, 0.0f, 4.0f, 1.0f, 0.0f, false, true, false, "%.0f", kCabPositions, 5},
     {"cab_distance", "Mic distance", Unit::None, Taper::Linear, 0.0f, 30.0f, 2.5f, 0.0f, false, true, false, "%.1f cm", nullptr, 0},
+    // On, as every session from before it. Not declicked by the base: that is
+    // a gap, and head_switch.h crossfades.
+    {"head_on", "Head", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, true, false, false, "%.0f", kOffOn, 2},
 };
 #undef AMP_DIVISION
 
@@ -164,8 +167,9 @@ void AmpImpl::on_reset() noexcept {
     if (voice_active_) {
         if (head_active_) head_.reset();
         else engine_.reset();
-        if (cab_active_) cab_.reset();
     }
+    if (cab_active_) cab_.reset();
+    switch_.settle();
     std::fill(dry_.begin(), dry_.end(), 0.0f);
     dry_pos_ = 0;
 }
@@ -192,34 +196,51 @@ void AmpImpl::render(const float* const* in, float* const* out, const float* con
         if (phase_ != Phase::Steady) seg = std::min(seg, phase_len() - fpos_);
 
         ModelChain* chain = cur_->chain.get();
-        if (chain != nullptr) {
-            for (std::uint32_t i = 0; i < seg; ++i) {
-                float s = 0.0f;
-                for (std::uint32_t c = 0; c < chs; ++c) s += in[c][done + i];
-                mono_[i] = static_cast<float>(s * inv_chs * dsp::db_to_gain(smoother(kInput).next()));
+        const bool plain = switch_.plain(), runs = switch_.amp_runs(), restart = switch_.take_restart();
+        for (std::uint32_t i = 0; i < seg; ++i) {
+            const std::uint32_t read = dry_pos_ + 1 == dry_len_ ? 0 : dry_pos_ + 1;
+            const double gain = dsp::db_to_gain(smoother(kInput).next());
+            float s = 0.0f;
+            for (std::uint32_t c = 0; c < chs; ++c) {
+                float* line = dry_.data() + static_cast<std::size_t>(c) * dry_len_;
+                line[dry_pos_] = in[c][done + i];
+                late_[c][i] = line[read];
+                bare_[c][i] = static_cast<float>(gain * line[read]);
+                s += in[c][done + i];
             }
-            chain->process(mono_.data(), wet_.data(), seg);
-        } else {
-            // Keeps the input gain's ramp where a capture would see it.
-            smoother(kInput).advance(seg);
+            mono_[i] = static_cast<float>(s * inv_chs * gain);
+            dry_pos_ = read;
         }
+        if (chain != nullptr && restart) chain->reset();
+        if (chain != nullptr && runs) chain->process(mono_.data(), wet_.data(), seg);
         const float trim = value(kNormalise) >= 0.5f ? cur_->trim : 1.0f;
+        if (!plain) {
+            for (std::uint32_t i = 0; i < seg; ++i) {
+                const double g = phase_gain(i);
+                for (std::uint32_t c = 0; c < chs; ++c) {
+                    const double amp = chain != nullptr ? static_cast<double>(wet_[i]) * trim : late_[c][i];
+                    mixed_[c][i] = runs ? static_cast<float>(g * amp) : 0.0f;
+                }
+            }
+            float* mixed[kMaxChannels] = {mixed_[0].data(), mixed_[1].data()};
+            float* bare[kMaxChannels] = {bare_[0].data(), bare_[1].data()};
+            mix_head_off(mixed, bare, seg);
+        }
 
         for (std::uint32_t i = 0; i < seg; ++i) {
             const double g = phase_gain(i);
             const double og = dsp::db_to_gain(smoother(kOutput).next());
             const double mx = smoother(kMix).next() * 0.01;
-            const std::uint32_t k = done + i;
-            const std::uint32_t read = dry_pos_ + 1 == dry_len_ ? 0 : dry_pos_ + 1;
             for (std::uint32_t c = 0; c < chs; ++c) {
-                float* line = dry_.data() + static_cast<std::size_t>(c) * dry_len_;
-                line[dry_pos_] = in[c][k];
-                const double dry = line[read];
+                const double dry = late_[c][i];
+                if (!plain) {
+                    out[c][done + i] = static_cast<float>(og * ((1.0 - mx) * dry + mx * mixed_[c][i]));
+                    continue;
+                }
                 // No capture: the wet path is the input, as late as a capture's.
                 const double wet = chain != nullptr ? static_cast<double>(wet_[i]) * trim : dry;
-                out[c][k] = static_cast<float>(og * ((1.0 - mx) * dry + mx * g * wet));
+                out[c][done + i] = static_cast<float>(og * ((1.0 - mx) * dry + mx * g * wet));
             }
-            dry_pos_ = read;
         }
         done += seg;
         advance_phase(seg);

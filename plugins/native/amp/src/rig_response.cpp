@@ -2,9 +2,9 @@
 //
 // The curve AS Amp's panel draws (ADR-0417 sections 5 and 9): the response of
 // the cabinet the head plays through, resolved as the player resolves it
-// (cabinets::rig(), cab_setup()). It is the cabinet's alone, not the head's:
+// (cabinets::rig(), cab_setup()); with "head_on" off, of every voice's. It is the cabinet's alone, not the head's:
 // the microphone's side of the rig, as AS Cab draws it. For a voice that is no
-// head, with "cab" off, or with a part not written, every point is kNoCurveDb
+// head (and the head on), with "cab" off, or with a part not written, every point is kNoCurveDb
 // and nothing is drawn.
 #include <cstdint>
 
@@ -28,7 +28,9 @@ std::uint32_t choice(const ParamSnapshot& p, std::uint32_t index, float fallback
 
 bool cabinet_curve(const ParamSnapshot& p, const float* hz, float* db, std::uint32_t n) noexcept {
     const std::uint32_t voice = choice(p, kVoice, 0.0f);
-    if (cabinets::partner(voice) == nullptr || choice(p, kCab, 1.0f) == 0) return false;
+    // With the head off every voice plays the cabinet (head_off.cpp).
+    const bool head_off = choice(p, kHeadOn, 1.0f) == 0;
+    if ((cabinets::partner(voice) == nullptr && !head_off) || choice(p, kCab, 1.0f) == 0) return false;
     const cabinets::Rig r =
         cabinets::rig(voice, {choice(p, kCabShape, 0.0f), choice(p, kCabSpeaker, 0.0f), choice(p, kCabMic, 0.0f)});
     const double distance = p.get(kCabDistance, static_cast<float>(cabinets::kDefaultDistanceCm));

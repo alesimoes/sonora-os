@@ -3,7 +3,8 @@
 // AS Amp while VOICE stands at a head (ADR-0417 section 7): the head's own
 // front, a file each, over a shelf that is the same for all of them: the voice
 // list, input, gate, tight, sag, mix and output. A head is changed from the
-// list; its knobs keep their values.
+// list; its knobs keep their values. With HEAD off, whatever the voice, the front
+// gives way to a strip (FaceHeadOff.qml) and the cabinet is what is left.
 import QtQuick
 import Sonora
 
@@ -15,6 +16,7 @@ Item {
     property bool bypassed: false
     signal bypassClicked()
     readonly property var covered: spec.covered
+    readonly property bool headOff: face.now("head_on").step === 0
     readonly property int index: face.now("voice").step - spec.variantFrom
     // In the order of the choice.
     readonly property var fronts: ["FaceHeadRazor.qml", "FaceHeadBrass.qml", "FaceHeadCrownHead.qml",
@@ -27,7 +29,7 @@ Item {
 
     Loader {
         id: front
-        readonly property string file: amp.index >= 0 && amp.index < amp.fronts.length ? amp.fronts[amp.index] : ""
+        readonly property string file: amp.headOff ? "FaceHeadOff.qml" : amp.index >= 0 && amp.index < amp.fronts.length ? amp.fronts[amp.index] : ""
         onFileChanged: load()
         Component.onCompleted: load()
         function load() {

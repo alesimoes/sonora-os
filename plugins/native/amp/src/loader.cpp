@@ -263,6 +263,8 @@ void AmpImpl::size_buffers(std::uint32_t latency) {
     dry_pos_ = 0;
     mono_.assign(max_frames(), 0.0f);
     wet_.assign(max_frames(), 0.0f);
+    for (std::uint32_t c = 0; c < kMaxChannels; ++c)
+        for (auto* block : {&late_[c], &bare_[c], &mixed_[c]}) block->assign(max_frames(), 0.0f);
     fade_len_ = std::max<std::uint32_t>(16, static_cast<std::uint32_t>(std::lround(kFadeMs * 1e-3 * sample_rate())));
     fade_.resize(fade_len_ + 1);
     for (std::uint32_t i = 0; i <= fade_len_; ++i) {
@@ -297,6 +299,7 @@ bool AmpImpl::on_prepare() {
         // it for the prepare() that goes back to it.
         size_buffers(latency);
         set_latency(latency);
+        prepare_head_off(latency);
         prepared_ = true;
         return true;
     }
@@ -336,6 +339,7 @@ bool AmpImpl::on_prepare() {
     }
     size_buffers(latency);
     set_latency(latency);
+    prepare_head_off(latency);
     prepared_ = true;
     return true;
 }

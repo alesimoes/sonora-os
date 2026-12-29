@@ -22,6 +22,9 @@ Item {
     // FaceCabRig.plays: what is heard; null: nothing to name.
     property var plays: null
 
+    // GATE, TIGHT and SAG are the amplifier's: away while it is out.
+    readonly property bool headOff: face.now("head_on").step === 0
+
     objectName: "faceHeadShelf"
     width: 900
     height: 74
@@ -49,6 +52,7 @@ Item {
         FaceHeadPartsKnob {
             required property var modelData
             required property int index
+            visible: face.has(param) && !(shelf.headOff && ["gate", "tight", "sag"].indexOf(param) >= 0)
             x: 180 + 85 * (index + 0.5); y: 36
             face: shelf.face
             param: modelData.key
@@ -90,7 +94,7 @@ Item {
             elide: Text.ElideRight
             text: shelf.plays === null ? ""
                   : shelf.plays.on ? shelf.plays.speaker.name + ", " + shelf.plays.micName
-                  : "load only: " + shelf.plays.speaker.name
+                  : shelf.headOff ? "not played" : "load only: " + shelf.plays.speaker.name
             color: shelf.ink
             font { family: Theme.fontFamily; pixelSize: 10 }
         }

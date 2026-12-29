@@ -7,7 +7,8 @@
 // Choice 0 of shape, speaker and microphone is "matched": resolved here as
 // common/cabinets/rig.h does, and printed as "matched: <name>". With "cab" off
 // the microphone and the curve are not drawn, but shape and speaker stay, since
-// they still load the power stage, and a line says so.
+// they still load the power stage, and a line says so. HEAD is here too: off, the
+// input goes straight into this cabinet (ADR-0417 section 10).
 import QtQuick
 import Sonora
 
@@ -16,7 +17,7 @@ Item {
     required property FaceBridge face
     // panelFaceSpec: cabinets (cabinet_catalog_map.h).
     required property var spec
-    readonly property var keys: ["cab", "cab_shape", "cab_speaker", "cab_mic", "cab_position", "cab_distance"]
+    readonly property var keys: ["cab", "cab_shape", "cab_speaker", "cab_mic", "cab_position", "cab_distance", "head_on"]
 
     property bool bypassed: false
     // Where the choice lists open: they fit inside this item.
@@ -44,6 +45,7 @@ Item {
                  mic: mic, micName: cabs.mics[mic].name }
     }
     readonly property bool on: plays !== null && plays.on
+    readonly property bool headOff: face.now("head_on").step === 0
     // "cab_position" choices, centre outwards.
     readonly property var spotOrder: {
         const spots = spec.cabinets !== undefined ? spec.cabinets.spots : []
@@ -121,6 +123,18 @@ Item {
         }
     }
 
+    FaceCabPush {
+        objectName: "faceCabRigHead"
+        visible: rig.face.has("head_on")
+        x: 746; y: 46; width: 122
+        label: rig.headOff ? "Head off" : "Head on"
+        held: !rig.headOff
+        onPicked: (modifiers) => {
+            if (modifiers & Qt.AltModifier) rig.face.reset("head_on")
+            else rig.face.pick("head_on", rig.headOff ? 1 : 0)
+        }
+    }
+
     Label { x: 296; y: 93; text: "SHAPE" }
     Choice { host: rig; y: 86; param: "cab_shape"; playing: rig.plays !== null ? rig.plays.cabinet.name : "" }
     Label { x: 296; y: 125; text: "SPEAKER" }
@@ -164,7 +178,8 @@ Item {
         x: 296; y: 282; width: 572
         visible: rig.plays !== null && !rig.on
         wrapMode: Text.WordWrap
-        text: "Cabinet off: no microphone is simulated. Shape and speaker still load the power stage."
+        text: rig.headOff ? "Head and cabinet off: nothing is simulated."
+                          : "Cabinet off: no microphone is simulated. Shape and speaker still load the power stage."
         color: "#d7d9de"
         font { family: Theme.fontFamily; pixelSize: 11 }
     }

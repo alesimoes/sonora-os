@@ -189,8 +189,10 @@ constexpr std::pair<const char*, int> kHeads[] = {{"-razor", 5}, {"-brass", 6}, 
 const int registered = [] {
     for (const Faceplate& f : faceplates()) {
         new ShotRegistrar(real(f));
-        if (f.native == "amp")
+        if (f.native == "amp") {
             for (const auto& [name, voice] : kHeads) new ShotRegistrar(real(f, name, "voice", voice));
+            new ShotRegistrar(real(f, "-head-off", "head_on", 0));
+        }
         if (f.native == "cab")
             for (std::uint32_t n = 1; n <= cabinets::kCabinetCount; ++n)
                 new ShotRegistrar(real(f, "-" + std::to_string(n), "cabinet", static_cast<int>(n)));

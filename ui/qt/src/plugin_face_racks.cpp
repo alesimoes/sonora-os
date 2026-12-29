@@ -194,9 +194,9 @@ std::vector<FaceRack> core_racks() {
           amp_voice(small("tight", "TIGHT")), amp_voice(small("presence", "PRESENCE")),
           amp_voice(small("depth", "DEPTH")), amp_voice(small("sag", "SAG")), small("mix", "MIX"),
           small("output", "OUTPUT"), amp_voice(toggle("bright", "BRIGHT", 2)),
-          only_when(toggle("normalise", "NORMALISE", 2), "voice", 0)},
+          only_when(toggle("normalise", "NORMALISE", 2), "voice", 0), toggle("head_on", "HEAD", 2)},
          "", "", "", {}, "", {}, {}, "", "",
-         // From RAZOR on, the head's own panel.
+         // From RAZOR on, the head's own panel; with HEAD off, for every voice.
          "heads", "voice", 5,
          {"channel", "gain_2", "bass_2", "middle_2", "treble_2", "presence_2", "master_2", "gain_3", "bass_3",
           "middle_3", "treble_3", "presence_3", "master_3", "cut", "crunch", "cascade", "boost", "notch", "mode",

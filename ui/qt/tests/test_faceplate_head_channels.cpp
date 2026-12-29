@@ -75,6 +75,7 @@ api::PluginInfo amp_plugin() {
     for (const char* key : {"cab_shape", "cab_speaker", "cab_mic", "cab_position"})
         params.push_back(choice(key, key, {"matched", "other"}, ""));
     params.push_back(knob("cab_distance", "Mic distance", 0.0f, 30.0f, 2.5f, "cm", ""));
+    params.push_back(toggle("head_on", "Head", 1.0f, ""));
     params.push_back(knob("normalise", "normalise", 0.0f, 10.0f, 5.0f, "", ""));
     return facecat::entry("amp", "AS Amp", std::move(params), false);
 }

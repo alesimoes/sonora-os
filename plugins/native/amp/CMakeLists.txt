@@ -38,7 +38,7 @@ std::string_view default_capture_bytes() noexcept {
 
 add_library(sonora_native_amp STATIC src/amp.cpp src/loader.cpp src/chain.cpp src/model.cpp src/timing_clock.cpp
             src/voice_spec.cpp src/valve_curves.cpp src/voice_input.cpp src/voice_engine.cpp src/voice_render.cpp
-            src/rig_response.cpp
+            src/rig_response.cpp src/head_off.cpp
             # The heads (ADR-0417): one engine, one file a head.
             src/heads/head_engine.cpp src/heads/head_rig.cpp
             src/heads/razor.cpp src/heads/brass.cpp src/heads/crown_head.cpp src/heads/anvil.cpp src/heads/chime.cpp
@@ -84,6 +84,12 @@ foreach(head IN ITEMS razor brass crown anvil chime bulwark forge ember apex)
   target_link_libraries(test_native_amp_head_${head} PRIVATE sonora_native_amp sonora_native_cab_model)
   add_test(NAME native_amp_head_${head} COMMAND test_native_amp_head_${head})
 endforeach()
+
+# "head_on" off: the cabinet alone on the input, as AS Cab plays it; the
+# switch thrown while the audio runs; nothing allocated.
+add_executable(test_native_amp_head_off tests/test_head_off.cpp)
+target_link_libraries(test_native_amp_head_off PRIVATE sonora_native_amp sonora_native_cab sonora_native_ampcab_nam)
+add_test(NAME native_amp_head_off COMMAND test_native_amp_head_off)
 
 # The load-time timing's clock (amp_timing_clock.h): a preempted thread is not
 # a capture over budget, a real cost still is, and the wall-clock fallback.

@@ -15,6 +15,7 @@
 
 #include "cab_stage.h"
 #include "chain.h"
+#include "head_switch.h"
 #include "heads/head_engine.h"
 #include "sonora/ampcab/nam_file.h"
 #include "sonora/native/amp.h"
@@ -62,6 +63,7 @@ public:
 protected:
     bool on_prepare() override;
     void on_reset() noexcept override;
+    void on_param(std::uint32_t index, bool jump) noexcept override;  // head_off.cpp
     void render(const float* const* in, float* const* out, const float* const* sidechain,
                 std::uint32_t sidechain_channels, std::uint32_t frames) noexcept override;
 
@@ -86,6 +88,13 @@ private:
     const char* start_head(std::uint32_t voice);
     HeadKnobs head_knobs_after(std::uint32_t frames) noexcept;
     void render_voice(const float* const* in, float* const* out, std::uint32_t frames) noexcept;
+
+    // head_off.cpp: prepare()'s last step, after the voice or the capture; and
+    // the audio thread while the head is not all that is heard. `wet` is the
+    // amplifier's and becomes the wet path; `bare`, the input as late as it,
+    // is used up.
+    void prepare_head_off(std::uint32_t latency);
+    void mix_head_off(float* const* wet, float* const* bare, std::uint32_t frames) noexcept;
 
     // amp.cpp; audio thread.
     std::uint32_t phase_len() const noexcept { return phase_ == Phase::Hold ? hold_len_ : fade_len_; }
@@ -120,6 +129,10 @@ private:
     std::vector<float> dry_;  // [channel][dry_len_]
     std::uint32_t dry_len_ = 1, dry_pos_ = 0;
     std::vector<float> mono_, wet_;  // [max_frames]
+    // The capture's block per channel, [max_frames] each: the dry path, that
+    // under the input gain, and what the head's switch makes of the two.
+    static constexpr std::uint32_t kMaxChannels = VoiceEngine::kMaxChannels;
+    std::vector<float> late_[kMaxChannels], bare_[kMaxChannels], mixed_[kMaxChannels];
 
     // Set by prepare(), read by the audio thread: a voice, not the capture.
     bool has_voices_ = false;   // the plugin's parameter table (amp.h)
@@ -127,8 +140,10 @@ private:
     VoiceEngine engine_;
     bool head_active_ = false;  // with voice_active_: head_ plays, not engine_
     HeadEngine head_;
-    bool cab_active_ = false;  // with head_active_: cab_ follows head_
+    // cab_ is ready: behind head_, and for every voice when the head is off.
+    bool cab_active_ = false;
     cab::CabStage cab_;
+    HeadSwitch switch_;  // all on, always, for make_amp()
     std::string voice_notice_;  // the notice_ start_voice() wrote; load_mutex_
 
     Phase phase_ = Phase::Steady;

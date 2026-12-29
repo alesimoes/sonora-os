@@ -34,8 +34,10 @@ Item {
                    maxHeight > 0 ? maxHeight / plate.item.designHeight : 1)
 
     // The rack's own panel of a head or a cabinet, while its choice stands there (ADR-0417).
+    // With AS Amp's HEAD off every voice has the heads' panel: it has the cabinet.
     readonly property string variant: rackSpec.variant !== undefined && rackSpec.variant !== ""
-        && bridge.now(rackSpec.variantKey).step >= rackSpec.variantFrom ? rackSpec.variant : ""
+        && (bridge.now(rackSpec.variantKey).step >= rackSpec.variantFrom
+            || (rackSpec.variant === "heads" && bridge.now("head_on").step === 0)) ? rackSpec.variant : ""
 
     // The band picked on the response graph, for a unit with a band strip, and
     // the pick made on the strip.

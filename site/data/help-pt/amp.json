@@ -11,7 +11,8 @@
     "Carregue um arquivo de captura (.nam) no slot de modelo.",
     "Ajuste o Input para que a captura receba o nível certo.",
     "Use Output e Mix para equilibrar.",
-    "Adicione o AS Cab depois dele para uma resposta de alto-falante."
+    "Adicione o AS Cab depois dele para uma resposta de alto-falante.",
+    "Para uma guitarra já gravada com distorção, desligue o Head: só a caixa, o microfone, a posição e a distância atuam sobre ela."
   ],
   "controls": [
     {
@@ -45,6 +46,14 @@
       "default": "on",
       "what": "Ajusta a saída da captura de seu loudness nos metadados para -18 dB; uma captura sem ele fica em ganho unitário.",
       "tips": ""
+    },
+    {
+      "key": "head_on",
+      "label": "Head",
+      "range": "off, on",
+      "default": "on",
+      "what": "Desligado, tira o amplificador inteiro, seja qual for o Voice: gate, pré, controles de tom, estágio de potência ou captura. A faixa vai, depois do Input, direto para a caixa e o microfone, com nível próximo ao de entrada. Para guitarra gravada já com distorção. Com o Cabinet também desligado, o som passa como está.",
+      "tips": "Pode ser trocado durante a reprodução, e a latência continua a mesma. Matched é a caixa usual do cabeçote escolhido em Voice; com Capture e as vozes até Molten, é a do Razor."
     }
   ],
   "technical": [

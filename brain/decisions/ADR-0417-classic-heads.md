@@ -195,6 +195,22 @@ phase and the convolver adds 0, so no cabinet choice, nor `cab`, moves delay com
 Cab and AS Amp link it. `loaded_head()` is the only door to a head's circuit, for playing, measuring
 and the ngspice reference, so none of them can use another loudspeaker.
 
+### 10. The head out, the cabinet alone
+Added 2026-12-28: the owner has guitars recorded with their distortion and wants only the cabinet on them.
+
+- **`head_on`**, appended after `cab_distance`, on by default. A state without it plays as before, so
+  the state version stays 3. Off, no amplifier runs, whatever `voice` is: the input under `input` goes
+  through the cabinet of section 9, or passes when `cab` is off. The six cabinet parameters then count
+  for every voice; matched, for one without a partner, is the first partner's (`cabinets::rig()`).
+- **It does not restart the amp.** The response is prepared for every voice whatever the switch says, which
+  costs the capture and the older voices one response at the first prepare(). The bare input is delayed
+  by the amplifier's latency, so the reported figure and the dry path do not move.
+- **The switch** crossfades over 10 ms (`head_switch.h`). An amplifier put back starts from reset and is
+  not heard until its latency and 10 ms have passed. A head and the bare input meet before the cabinet.
+- **Level.** The response averages 0 dB from 100 Hz to 5 kHz, so nothing is added to match it.
+- **Panel.** HEAD stands beside the cabinet's switch and on the plain rack. Off, the head's front, GATE,
+  TIGHT and SAG are not drawn, and every voice shows the cabinet.
+
 ## Rationale
 - One table for player and reference costs a general solver now. Hand-written stages would cost a
   second transcription per head, and an error in it would pass its own test.

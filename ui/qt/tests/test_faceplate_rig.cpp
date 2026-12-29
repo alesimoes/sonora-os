@@ -3,7 +3,9 @@
 // The cabinet inside AS Amp's editor (ADR-0417 sections 7 and 9): "matched"
 // names what cabinets::rig() plays for all nine heads, every cab_* parameter
 // is moved from the panel, "cab" off takes the microphone away, an AS Cab
-// later on the track is warned about, and no printed words overlap.
+// later on the track is warned about, HEAD off leaves the cabinet and nothing of
+// the amplifier on the panel, and no printed words overlap. SONORA_HEAD_SHOTS=<dir>
+// saves a frame of the panel with the head off.
 #include <QGuiApplication>
 #include <QVariant>
 #include <cmath>
@@ -59,6 +61,7 @@ api::PluginInfo amp_plugin() {
     position.default_value = 1.0f;
     params.push_back(position);
     params.push_back(knob("cab_distance", "Mic distance", 0.0f, 30.0f, 2.5f, "cm", ""));
+    params.push_back(facecat::toggle("head_on", "Head", 1.0f, ""));
     return facecat::entry("amp", "AS Amp", std::move(params), false);
 }
 
@@ -181,12 +184,57 @@ int panel() {
     return 0;
 }
 
+// HEAD off: the front and the amplifier's knobs go, the cabinet stays, from a
+// head and from a voice whose own panel is the plain rack.
+int head_off() {
+    ClarityRig r(1, {amp_plugin()});
+    CHECK(r.open("mix", 1280, 900));
+    r.show_panel(0);
+    for (const int voice : {5, 0, 1}) {
+        set(r, "voice", voice);
+        CHECK(step(r, "head_on") == 1);
+        if (voice >= 5) {
+            CHECK(named(r.root, k("faceHeadRazor")) != nullptr);
+            click(r, named(r.root, k("faceCabRigHead")));
+        } else {
+            QQuickItem* rack = named(r.root, k("faceplate_rack"));
+            CHECK(rack != nullptr && rack->isVisible());
+            CHECK(overlapping_words(r.root, rack, "AS Amp, plain panel") == 0);
+            click(r, named(rack, k("faceToggle_head_on")));
+        }
+        CHECK(step(r, "head_on") == 0);
+        QQuickItem* amp = named(r.root, k("faceplate_heads"));
+        CHECK(amp != nullptr && amp->isVisible());
+        CHECK(named(amp, k("faceHeadOff")) != nullptr && named(amp, k("faceHeadRazor")) == nullptr);
+        CHECK(named(amp, k("faceCabMic"))->isVisible() && named(amp, k("faceCabCurve"))->isVisible());
+        for (const char* gone : {"gate", "tight", "sag"}) CHECK(!named(amp, k("faceValue_") + k(gone))->isVisible());
+        for (const char* stays : {"input", "mix", "output"}) CHECK(named(amp, k("faceValue_") + k(stays))->isVisible());
+        const cabinets::Rig want = cabinets::rig(static_cast<std::uint32_t>(voice), {});
+        CHECK(shown(named(amp, k("faceCabRig")), "cab_speaker") ==
+              k("matched: ") + k(cabinets::kSpeakers[want.speaker - 1].name));
+        CHECK(overlapping_words(r.root, amp, "AS Amp, head off") == 0);
+        const QString dir = qEnvironmentVariable("SONORA_HEAD_SHOTS");
+        if (!dir.isEmpty()) {
+            reveal(r, named(amp, k("faceHeadOff")));
+            CHECK(r.view.grabWindow().save(QStringLiteral("%1/head-off-%2.png").arg(dir).arg(voice)));
+        }
+        set(r, "cab", 0);
+        CHECK(overlapping_words(r.root, amp, "AS Amp, head and cabinet off") == 0);
+        set(r, "cab", 1);
+        click(r, named(amp, k("faceCabRigHead")));
+        CHECK(step(r, "head_on") == 1);
+        CHECK((named(r.root, k("faceplate_heads")) != nullptr) == (voice >= 5));
+        CHECK(named(r.root, k("faceHeadOff")) == nullptr);
+    }
+    return 0;
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
     QGuiApplication app(argc, argv);
     sonora::ui::register_types();
-    if (panel() != 0) return 1;
+    if (panel() != 0 || head_off() != 0) return 1;
     std::printf("faceplate rig: ok\n");
     return 0;
 }

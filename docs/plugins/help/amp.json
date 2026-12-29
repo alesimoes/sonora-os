@@ -19,6 +19,7 @@
     "Master drives the output stage: down for a cleaner feel, up for more compression.",
     "A head is a whole rig: amplifier, cabinet and microphone in this insert. With Cabinet on, do not put an AS Cab after it: that is two cabinets, one through the other. Choose Shape, Speaker, Microphone, Position and Distance here, or leave them at matched. To use the AS Cab instead (your own response, another cabinet), turn Cabinet off; Shape and Speaker still load the power stage.",
     "The older voices and a capture have no cabinet: add the AS Cab after them.",
+    "For a guitar already recorded with its distortion, turn Head off: only the cabinet, the microphone, its position and its distance work on it. Choose them with Shape, Speaker, Microphone, Position and Distance.",
     "What matched is: Razor and Crown head with the 4x12 slant, Brass with the 4x12 straight, Anvil with the 4x12 oversize, Chime with the 2x12 combo, Bulwark and Apex with the 4x12 straight, Forge with the 4x12 slant, Ember with the 2x12 closed.",
     "For a clean sound start at Glass, Gain 3, Bass 4, Middle 5, Treble 6; for palm mutes at Molten, Gain 6, Tight 90 Hz, Gate -55 dB.",
     "For a capture set Voice to Capture and load a .nam file into the model slot. Built-in in the picker goes back. A file loaded while another voice plays is kept until then."
@@ -241,11 +242,19 @@
       "tips": "Heads only."
     },
     {
+      "key": "head_on",
+      "label": "Head",
+      "range": "off, on",
+      "default": "on",
+      "what": "Off takes the whole amplifier out, whatever the Voice: gate, preamp, tone stack, power stage or capture. The track goes, after Input, straight into the cabinet and its microphone, at about the level it came in. For a guitar recorded with its distortion. With Cabinet off too it passes as it is.",
+      "tips": "The switch can be thrown while playing, and the latency stays the same. Matched is the usual cabinet of the head chosen in Voice; with Capture and the voices up to Molten it is Razor's."
+    },
+    {
       "key": "cab",
       "label": "Cabinet",
       "range": "off, on",
       "default": "on",
-      "what": "Heads only. On, the head is heard through its cabinet and microphone. Off, the output is the speaker's terminals, for an AS Cab or a response of your own after it; the speaker still loads the power stage.",
+      "what": "Heads, or any voice with Head off. On, the head is heard through its cabinet and microphone. Off, the output is the speaker's terminals, for an AS Cab or a response of your own after it; the speaker still loads the power stage.",
       "tips": "On, with an AS Cab after it, is two cabinets."
     },
     {
@@ -253,7 +262,7 @@
       "label": "Shape",
       "range": "matched, 4x12 slant, 4x12 straight, 4x12 oversize, 2x12 combo, 2x12 closed",
       "default": "matched",
-      "what": "Heads only. The box. Matched is the head's usual one; it changes the sound and the load on the power stage.",
+      "what": "Heads, or any voice with Head off. The box. Matched is the head's usual one; it changes the sound and the load on the power stage.",
       "tips": ""
     },
     {
@@ -261,7 +270,7 @@
       "label": "Speaker",
       "range": "matched, broad 75, warm 25, forward 60, tight 20, bell 15, solid 100",
       "default": "matched",
-      "what": "Heads only. The loudspeaker. Its impedance is the power stage's load, so it changes the amplifier too, with Cabinet off as well.",
+      "what": "Heads, or any voice with Head off. The loudspeaker. Its impedance is the power stage's load, so it changes the amplifier too, with Cabinet off as well.",
       "tips": ""
     },
     {
@@ -269,7 +278,7 @@
       "label": "Microphone",
       "range": "matched, dynamic, ribbon, large dynamic, condenser",
       "default": "matched",
-      "what": "Heads only, with Cabinet on. The microphone in front of the speaker.",
+      "what": "Heads, or any voice with Head off; with Cabinet on. The microphone in front of the speaker.",
       "tips": ""
     },
     {
@@ -277,7 +286,7 @@
       "label": "Position",
       "range": "cap, cap edge, mid cone, cone, surround",
       "default": "cap edge",
-      "what": "Heads only, with Cabinet on. Where on the cone the microphone points, from the centre out. The further out, the darker.",
+      "what": "Heads, or any voice with Head off; with Cabinet on. Where on the cone the microphone points, from the centre out. The further out, the darker.",
       "tips": ""
     },
     {
@@ -285,7 +294,7 @@
       "label": "Distance",
       "range": "0 to 30 cm",
       "default": "2.5 cm",
-      "what": "Heads only, with Cabinet on. How far the microphone is from the grille cloth.",
+      "what": "Heads, or any voice with Head off; with Cabinet on. How far the microphone is from the grille cloth.",
       "tips": ""
     },
     {
@@ -353,6 +362,10 @@
     {
       "topic": "Hand-over",
       "text": "Two slots, release store, acquire load at a block boundary, a 4 ms fade out, swap, hold, fade in. Nothing is allocated in process()."
+    },
+    {
+      "topic": "Head off",
+      "text": "The amplifier is not computed. The input, delayed by the amplifier's latency, is convolved with the cabinet's response, each channel on its own. Head on and off crossfade over 10 ms; an amplifier put back starts over and stays unheard for its latency and 10 ms more."
     },
     {
       "topic": "Channels",

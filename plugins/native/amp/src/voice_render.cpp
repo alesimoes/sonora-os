@@ -114,32 +114,49 @@ VoiceKnobs AmpImpl::knobs_after(std::uint32_t frames) noexcept {
 void AmpImpl::render_voice(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
     const std::uint32_t chs = channels();
     float wet[VoiceEngine::kMaxChannels][VoiceEngine::kChunk];
+    float late[VoiceEngine::kMaxChannels][VoiceEngine::kChunk], bare[VoiceEngine::kMaxChannels][VoiceEngine::kChunk];
     float* io[VoiceEngine::kMaxChannels] = {wet[0], wet[1]};
+    float* rest[VoiceEngine::kMaxChannels] = {bare[0], bare[1]};
     for (std::uint32_t done = 0; done < frames;) {
         const std::uint32_t n = std::min(VoiceEngine::kChunk, frames - done);
+        const bool plain = switch_.plain(), runs = switch_.amp_runs(), restart = switch_.take_restart();
         for (std::uint32_t i = 0; i < n; ++i) {
             const double g = dsp::db_to_gain(smoother(kInput).next());
-            for (std::uint32_t c = 0; c < chs; ++c) wet[c][i] = static_cast<float>(g * in[c][done + i]);
-        }
-        if (head_active_) {
-            head_.set_knobs(head_knobs_after(n), false);
-            head_.process(io, n);
-            if (cab_active_) cab_.process(io, n);
-        } else {
-            engine_.set_knobs(knobs_after(n), false);
-            engine_.process(io, n);
-        }
-        for (std::uint32_t i = 0; i < n; ++i) {
-            const double og = dsp::db_to_gain(smoother(kOutput).next());
-            const double mx = smoother(kMix).next() * 0.01;
             const std::uint32_t read = dry_pos_ + 1 == dry_len_ ? 0 : dry_pos_ + 1;
             for (std::uint32_t c = 0; c < chs; ++c) {
                 float* line = dry_.data() + static_cast<std::size_t>(c) * dry_len_;
                 line[dry_pos_] = in[c][done + i];
-                const double dry = line[read];
-                out[c][done + i] = static_cast<float>(og * ((1.0 - mx) * dry + mx * wet[c][i]));
+                late[c][i] = line[read];
+                bare[c][i] = static_cast<float>(g * line[read]);
+                wet[c][i] = static_cast<float>(g * in[c][done + i]);
             }
             dry_pos_ = read;
+        }
+        // The knobs' ramps go on while the amplifier is out.
+        if (head_active_) {
+            const HeadKnobs k = head_knobs_after(n);
+            if (restart) head_.reset();
+            if (runs) {
+                head_.set_knobs(k, restart);
+                head_.process(io, n);
+            }
+        } else {
+            const VoiceKnobs k = knobs_after(n);
+            if (restart) engine_.reset();
+            if (runs) {
+                engine_.set_knobs(k, restart);
+                engine_.process(io, n);
+            }
+        }
+        if (!plain) mix_head_off(io, rest, n);
+        else if (head_active_ && cab_active_) cab_.process(io, n);
+        for (std::uint32_t i = 0; i < n; ++i) {
+            const double og = dsp::db_to_gain(smoother(kOutput).next());
+            const double mx = smoother(kMix).next() * 0.01;
+            for (std::uint32_t c = 0; c < chs; ++c) {
+                const double dry = late[c][i];
+                out[c][done + i] = static_cast<float>(og * ((1.0 - mx) * dry + mx * wet[c][i]));
+            }
         }
         done += n;
     }
