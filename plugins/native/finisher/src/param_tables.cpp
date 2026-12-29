@@ -258,6 +258,7 @@ const ParamHint kMasterHints[] = {
     {"note3_hz", "notes", Widget::Knob, nullptr},   {"note3_db", "notes", Widget::Knob, nullptr},
     {"note3_q", "notes", Widget::Knob, nullptr},    {"note4_hz", "notes", Widget::Knob, nullptr},
     {"note4_db", "notes", Widget::Knob, nullptr},   {"note4_q", "notes", Widget::Knob, nullptr},
+    {"hold", "target", Widget::Knob, nullptr},
 };
 
 const ParamHint kTrackHints[] = {

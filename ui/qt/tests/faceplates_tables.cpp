@@ -194,7 +194,8 @@ int retired_not_listed() {
     CHECK(r.open("mix", 1600, 900));
     r.show_panel(0);
     const QStringList covered = r.inserts.panelFaceSpec().value(k("covered")).toStringList();
-    CHECK(covered.contains(k("ceiling")) && covered.contains(k("ceiling_dbtp")));
+    // The live ceiling is behind Advanced: listed, not covered.
+    CHECK(covered.contains(k("ceiling")) && !covered.contains(k("ceiling_dbtp")));
     return 0;
 }
 

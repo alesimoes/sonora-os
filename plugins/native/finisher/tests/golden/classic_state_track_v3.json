@@ -35,6 +35,7 @@
     "mono_hz": 20.0,
     "width_hz": 400.0,
     "width_low": 100.0,
-    "width_high": 100.0
+    "width_high": 100.0,
+    "hold": 0.0
   }
 }
