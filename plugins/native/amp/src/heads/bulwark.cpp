@@ -13,7 +13,8 @@
 // Rhythm and lead share one tone stack. The boost stage is theirs only.
 //
 // How the free figures were set, against the cascade's own renders: each
-// coupling high-pass keeps the lows out of the next grid (tight), each plate
+// coupling high-pass keeps the lows, a recording's mains hum among them, out
+// of the next grid (the bell after the preamp gives the weight back), each plate
 // low-pass and the snubber keep a later stage from squaring up hiss (no
 // fizz), and the dividers leave the first stages clean at a soft pick, so the
 // playing level still changes what comes out.
@@ -38,26 +39,26 @@ constexpr dsp::ToneStackCircuit kDriveStack = {250e3, 1e6, 25e3, 47e3, 500e-12, 
 
 constexpr CascadeChannel kRhythm = {
     5,
-    {{320.0, 100e3, 1.8e3, true, 68e3, 50.0, 10e3, 0.07},
-     {300.0, 100e3, 1.8e3, true, 220e3, 90.0, 7e3, 0.03},
-     {300.0, 100e3, 1.8e3, true, 220e3, 90.0, 7e3, 0.03},
-     {300.0, 100e3, 8.2e3, false, 470e3, 40.0, 6e3, 0.2},
+    {{320.0, 100e3, 1.8e3, true, 68e3, 70.0, 10e3, 0.09},
+     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
+     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
+     {300.0, 100e3, 8.2e3, false, 470e3, 80.0, 6e3, 0.22},
      {300.0, 100e3, 1.5e3, true, 220e3, 30.0, 7e3, 0.8}},
     2, 4, 0,
     kDriveStack,
-    0.30, 1.1, 3800.0, 130.0, 8.0,
+    0.2, 1.1, 3800.0, 130.0, 10.0,
 };
 
 constexpr CascadeChannel kLead = {
     5,
-    {{320.0, 100e3, 1.5e3, true, 68e3, 50.0, 10e3, 0.09},
-     {300.0, 100e3, 1.8e3, true, 220e3, 90.0, 7e3, 0.035},
-     {300.0, 100e3, 1.8e3, true, 220e3, 90.0, 7e3, 0.035},
-     {300.0, 100e3, 8.2e3, false, 470e3, 40.0, 6e3, 0.22},
+    {{320.0, 100e3, 1.5e3, true, 68e3, 70.0, 10e3, 0.09},
+     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
+     {300.0, 100e3, 1.8e3, true, 220e3, 200.0, 7e3, 0.035},
+     {300.0, 100e3, 8.2e3, false, 470e3, 80.0, 6e3, 0.22},
      {300.0, 100e3, 1.5e3, true, 220e3, 30.0, 7e3, 0.8}},
     2, 4, 0,
     kDriveStack,
-    0.30, 1.1, 3600.0, 130.0, 8.0,
+    0.18, 1.1, 3600.0, 130.0, 10.0,
 };
 
 }  // namespace

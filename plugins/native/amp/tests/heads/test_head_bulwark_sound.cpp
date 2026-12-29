@@ -33,7 +33,8 @@ void check(bool ok, const std::string& what, double value, double bar) {
     failures += !ok;
 }
 
-std::vector<float> play(std::uint32_t channel, HeadQuality q, double gain, std::vector<float> x) {
+std::vector<float> play(std::uint32_t channel, HeadQuality q, double gain, std::vector<float> x,
+                        double depth = 0.5) {
     HeadSwitches s;
     s.channel = channel;
     s.boost = true;
@@ -47,6 +48,7 @@ std::vector<float> play(std::uint32_t channel, HeadQuality q, double gain, std::
     }
     HeadKnobs k;
     for (HeadKnob g : {HeadKnob::Gain, HeadKnob::Gain2, HeadKnob::Gain3}) k.pos[at(g)] = gain;
+    k.pos[at(HeadKnob::Depth)] = depth;
     e.set_knobs(k, true);
     e.reset();
     x.resize((x.size() + HeadEngine::kChunk - 1) / HeadEngine::kChunk * HeadEngine::kChunk);
@@ -134,6 +136,27 @@ void thick_not_fizzy() {
     check(body - band(6000, 24000) >= 15.0, "body over the fizz, dB", body - band(6000, 24000), 15.0);
 }
 
+// A recording's mains lines must not stand up in the pauses: a DI with 120 Hz
+// at -80 dBFS and 240 Hz at -83, raised 15 dB by the input control, at a
+// high-gain setting. Each line against the level of a played chord.
+void mains_hum_stays_down() {
+    std::vector<float> hum(kSettle + kFft), chord(hum.size(), 0.0f);
+    for (std::size_t n = 0; n < hum.size(); ++n) {
+        const double t = dsp::kTwoPi * static_cast<double>(n % kFft) / kFft;
+        hum[n] = static_cast<float>(dsp::db_to_gain(-65.0) * std::sin(82 * t) +
+                                    dsp::db_to_gain(-68.0) * std::sin(164 * t));  // 120 and 240 Hz
+        for (std::uint32_t bin : {56u, 84u, 112u}) chord[n] += static_cast<float>(0.08 * std::sin(bin * t));
+    }
+    const double playing = rms_db(play(2, HeadQuality::Eco, 0.64, chord, 0.8), kSettle, kSettle + kFft);
+    const std::vector<double> p = spectrum(play(2, HeadQuality::Eco, 0.64, hum, 0.8));
+    // A bin's power as the rms of its sine.
+    const auto line = [&](std::uint32_t bin) {
+        return 10.0 * std::log10(2.0 * p[bin] + 1e-30) - 20.0 * std::log10(static_cast<double>(kFft));
+    };
+    check(playing - line(82) >= 24.0, "120 Hz in the pause under the playing, dB", playing - line(82), 24.0);
+    check(playing - line(164) >= 24.0, "240 Hz in the pause under the playing, dB", playing - line(164), 24.0);
+}
+
 // A dying note fades with no step down (no gate at its default), and silence
 // after it is silence.
 void the_tail_is_not_chopped() {
@@ -158,6 +181,7 @@ int main() {
     follows_the_playing();
     thick_not_fizzy();
     the_tail_is_not_chopped();
+    mains_hum_stays_down();
     std::printf("%d failures\n", failures);
     return failures == 0 ? 0 : 1;
 }
