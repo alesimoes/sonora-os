@@ -208,3 +208,20 @@ included; the bars in `test_match_level.cpp` are targets.
   points as before.
 - **State.** The measurement's text is `match-learned 3` (the four outside powers appended);
   2 is still read.
+
+## Amendment 4: the lock (2026-12-28)
+
+Owner: the guitar's timbre changes during the song. Amendment 2's mean never stops moving, and
+while it is young it moves a lot. `match_lock` (off by default, appended) holds the correction.
+
+- **What is held.** The filter in use and the measurement it was designed from, not the latest
+  one: a settled measurement may be up to 0.1 dB ahead of the filter. Nothing is analysed; a
+  change of target, depth, range or level match is designed from the held measurement.
+- **Locked early.** Under 8 s of signal there is nothing to hold: Match learns until its first
+  correction and holds that. The same after a change of `role` or `match_band`.
+- **`match_average`** forgets nothing while locked.
+- **State.** A locked measurement is saved even when it has not reached `match_average`, and
+  prepare() designs its filter whole, so a locked session has it from the first sample. The
+  text keeps 0.001 dB per point.
+- **Not held.** The running gain of a session with `match_level` 0 (from before amendment 3)
+  still follows the programme: a broadband level, not the timbre.

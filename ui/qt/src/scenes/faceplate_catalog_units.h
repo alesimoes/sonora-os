@@ -181,7 +181,7 @@ inline api::PluginInfo tonaltrim() {
          real_log("match_average", "Match average", 1, 600, 30, "s"), real("match_depth", "Match depth", 0, 100, 100, "%"),
          real_choice("role", "Role",
                      {"None", "Guitar", "Bass", "Kick", "Snare", "Toms", "Overheads", "Vocal", "Keys", "Mix"}),
-         real_choice("match_band", "Match band", {"Guitar", "Mix"})},
+         real_choice("match_band", "Match band", {"Guitar", "Mix"}), toggle("match_lock", "Match lock", 0, "")},
         levels());
     for (api::PluginParam& p : info.params) {
         const bool limits = p.key == "low" || p.key == "high" || p.key == "stereo";

@@ -155,7 +155,7 @@ bool MatchEngine::prepare(double rate, std::uint32_t channels, const MatchGridSp
     design_mag_.assign(geo_.taps / 2 + 1, 0.0);
     design_imp_.assign(geo_.taps, 0.0);
     design_h_.assign(geo_.taps, 0.0);
-    for (auto* v : {&target_db_, &target_w_, &meas_lin_, &meas_db_, &raw_db_, &gain_db_, &applied_db_}) v->assign(n_, 0.0);
+    for (auto* v : {&target_db_, &target_w_, &meas_lin_, &meas_db_, &raw_db_, &gain_db_, &applied_db_, &applied_meas_db_}) v->assign(n_, 0.0);
     std::fill(target_w_.begin(), target_w_.end(), 1.0);
     point_prefix_.assign(n_ + 1, 0.0);
     guard_half_ = std::max<std::uint32_t>(1, static_cast<std::uint32_t>(0.5 * kMatchTonalGuardOctaves * spec.points_per_octave));
@@ -205,6 +205,8 @@ void MatchEngine::reset() noexcept SONORA_RT {
     if (phase_ != Phase::Idle) {
         if (prior_frames_ + frames_ >= first_frames_) dirty_ = true;
         else flat_pending_ = true;
+        // Cut short half way through the measurement: the last whole one.
+        if (corrected_ && (phase_ == Phase::GainPoints || phase_ == Phase::GainGuard)) take_applied_measurement();
     }
     phase_ = Phase::Idle;
 }
@@ -221,7 +223,7 @@ void MatchEngine::forget_measurement() noexcept SONORA_RT {
     frames_ = 0;
     prior_frames_ = learned_frames_ = 0;
     ref_ms_ = 0.0;
-    held_ = hold_next_ = false;
+    held_ = hold_next_ = holding_ = corrected_ = false;
     phase_ = Phase::Idle;
     dirty_ = false;
     flat_pending_ = true;
@@ -251,7 +253,8 @@ void MatchEngine::set_learned(const double* db, std::uint64_t frames, const doub
     std::fill(avg_.begin(), avg_.end(), 0.0);
     frames_ = 0;
     held_ = true;
-    hold_next_ = false;
+    // Locked: held again as soon as the filter is this measurement's.
+    hold_next_ = holding_ = corrected_ = false;
     hops_since_design_ = 0;
     phase_ = Phase::Idle;
     flat_pending_ = false;
@@ -268,7 +271,8 @@ void MatchEngine::set_params(const MatchParams& p) noexcept SONORA_RT {
     first_frames_ = static_cast<std::uint64_t>(std::ceil(kMatchLearnMinSeconds * per_second));
     hold_frames_ = std::max(first_frames_, static_cast<std::uint64_t>(std::ceil(params_.average_seconds * per_second)));
     // The one control that says "measure again": how much to learn changed.
-    if (relearn && n_ != 0 && (held_ || frames_ != 0)) restart_learn();
+    // Locked, it only takes the new value: the lock is what the operator asked for.
+    if (relearn && !lock_ && n_ != 0 && (held_ || frames_ != 0)) restart_learn();
     const double hops = std::round(params_.update_seconds * geo_.rate / geo_.hop);
     update_hops_ = static_cast<std::uint32_t>(std::max(1.0, hops));
 }
@@ -362,7 +366,7 @@ void MatchEngine::render_chunk(const float* const* in, float* const* out, std::u
 
 void MatchEngine::step() noexcept SONORA_RT {
     if (phase_ == Phase::Idle) {
-        if (held_ && dirty_) {
+        if (held() && dirty_) {
             // Settled: the gains again from the measurement as it stands (a
             // new target, depth or range, or a restore), at once and without
             // waiting for signal.
@@ -371,12 +375,14 @@ void MatchEngine::step() noexcept SONORA_RT {
             phase_ = Phase::GainFinish;
         } else if (flat_pending_) {
             flat_pending_ = false;
+            measured_job_ = false;
             makeup_db_ = 0.0;
             idx_ = 0;
             phase_ = Phase::FirSpec;
         } else if (hop_count_ >= geo_.hop) {
             hop_count_ -= geo_.hop;
-            if (ring_count_ >= geo_.analysis_n) {
+            // Locked, the hops still pass, so that unlocking finds no backlog.
+            if (!holding_ && ring_count_ >= geo_.analysis_n) {
                 // The frame is the newest analysis_n samples as of now: the
                 // first slice (below) reads from the oldest, before the ring
                 // overwrites any of it.

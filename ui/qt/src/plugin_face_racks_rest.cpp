@@ -130,7 +130,8 @@ std::vector<FaceRack> rest_racks() {
                                                               "OVERHEADS", "VOCAL", "KEYS", "MIX"}),
                                         "mode", 1),
                               "match_band", {0})),
-          under(1, only_when(select("match_band", "MATCH BAND", {"GUITAR", "MIX"}), "mode", 1))},
+          under(1, only_when(select("match_band", "MATCH BAND", {"GUITAR", "MIX"}), "mode", 1)),
+          under(2, only_when(toggle("match_lock", "LOCK"), "mode", 1))},
          "", "", "",
          // How a session from before 2026-12-27 keeps its level: state, not a control.
          {"match_level"}},

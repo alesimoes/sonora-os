@@ -14,6 +14,7 @@ add_library(sonora_native_tonaltrim_core STATIC
   src/match_geometry.cpp
   src/match_engine.cpp
   src/match_phases.cpp
+  src/match_lock.cpp
   src/sliced_fft.cpp)
 target_include_directories(sonora_native_tonaltrim_core PUBLIC include)
 target_link_libraries(sonora_native_tonaltrim_core PUBLIC sonora_dsp)
@@ -112,7 +113,9 @@ add_test(NAME native_tonaltrim_ui COMMAND test_native_tonaltrim_ui)
 # asked, and the measurement does not depend on where the listening started.
 # match_level: level neutrality by design, a reference that covers part of the
 # band, and the roles (plan native-finishers-v2).
-foreach(_t match_engine match_target match_wire match_converge match_profile match_level)
+# match_lock: a locked correction does not move with the programme (ADR-0385
+# amendment 4), whenever it is locked, and a saved one opens as it was.
+foreach(_t match_engine match_target match_wire match_converge match_profile match_level match_lock)
   add_executable(test_native_tonaltrim_${_t} tests/test_${_t}.cpp)
   add_test(NAME native_tonaltrim_${_t} COMMAND test_native_tonaltrim_${_t})
 endforeach()
@@ -122,3 +125,4 @@ target_link_libraries(test_native_tonaltrim_match_target PRIVATE sonora_native_t
 target_link_libraries(test_native_tonaltrim_match_wire PRIVATE sonora_native_tonaltrim sonora_json)
 target_link_libraries(test_native_tonaltrim_match_converge PRIVATE sonora_native_tonaltrim sonora_json sonora_dsp)
 target_link_libraries(test_native_tonaltrim_match_level PRIVATE sonora_native_tonaltrim sonora_dsp)
+target_link_libraries(test_native_tonaltrim_match_lock PRIVATE sonora_native_tonaltrim sonora_dsp)

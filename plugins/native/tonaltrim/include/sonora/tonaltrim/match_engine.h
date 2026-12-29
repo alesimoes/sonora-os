@@ -40,6 +40,14 @@
 // or restart_learn(), forgets it. Before amendment 1 the FIR followed a
 // short moving average and never settled: a moving EQ that chased the riff.
 //
+// Lock (ADR-0385, amendment 4). A mean of ever more signal still moves, so the
+// timbre drifts through a song. With set_lock() the filter in use stays, and so
+// does the measurement it was designed from (not a later one that had not moved
+// the filter): nothing is analysed and nothing is designed, except for a change
+// of target, depth, range or level, from that same measurement. Locked before
+// there is a correction, the engine learns until the first one and holds that.
+// Unlocked, the mean goes on from where it stopped.
+//
 // Level (plan native-finishers-v2, 5.1). With set_level_neutral() every
 // design also carries one gain for the whole spectrum, so that the K-weighted
 // power (ITU-R BS.1770 Annex 1) of the measured signal is the same after the
@@ -115,10 +123,13 @@ public:
     // target and the parameters are kept: what was learned is not signal.
     void reset() noexcept SONORA_RT;
 
-    // A change of average_seconds starts the learning again.
+    // A change of average_seconds starts the learning again, unless locked.
     void set_params(const MatchParams& p) noexcept SONORA_RT;
-    // True once the measurement is settled (learned long enough, or restored).
-    bool held() const noexcept SONORA_RT { return held_; }
+    // Holds the correction in use (above, "Lock").
+    void set_lock(bool on) noexcept SONORA_RT;
+    // True once the measurement is settled (learned long enough, or restored)
+    // or locked: it is what a state save keeps.
+    bool held() const noexcept SONORA_RT { return held_ || holding_; }
     // Moves whenever learned_db() changes: every design once settled, a
     // restore, a new learning.
     std::uint32_t learn_generation() const noexcept SONORA_RT { return learn_gen_; }
@@ -133,6 +144,9 @@ public:
     void set_learned(const double* db, std::uint64_t frames, const double* outside = nullptr) noexcept SONORA_RT;
     // K-weighted power outside the band, zone by zone, against that inside it.
     const Outside& learned_outside() const noexcept SONORA_RT { return outside_; }
+    // Not real time, right after prepare() and set_learned(): the restored
+    // measurement's filter at once, so that the first sample already has it.
+    void design_restored() noexcept;
     // Forgets the measurement: flat, then learns from the next signal on.
     void restart_learn() noexcept SONORA_RT;
 
@@ -196,6 +210,10 @@ private:
     // prepare(): the flat design, whole, then into both kernels.
     void design_flat() noexcept;
     void forget_measurement() noexcept SONORA_RT;
+    // match_lock.cpp.
+    void hold_correction() noexcept SONORA_RT;
+    void keep_applied_measurement() noexcept SONORA_RT;
+    void take_applied_measurement() noexcept SONORA_RT;
     void render_chunk(const float* const* in, float* const* out, std::uint32_t len) noexcept SONORA_RT;
     bool build_tables(const MatchGridSpec& spec);
     void build_level_tables(const MatchGridSpec& spec);
@@ -211,6 +229,13 @@ private:
     std::uint64_t first_frames_ = 1, hold_frames_ = 1;
     bool held_ = false, hold_next_ = false;
     std::uint32_t learn_gen_ = 0;
+    // Lock: asked for, and in force. The measurement the filter in use was
+    // designed from (corrected_: there is one), which meas_db_ runs ahead of.
+    bool lock_ = false, holding_ = false, corrected_ = false;
+    bool measured_job_ = false;  // the design under way is a measurement's, not the flat one
+    std::vector<double> applied_meas_db_;
+    Outside applied_outside_{};
+    std::uint64_t applied_frames_ = 0;
     // A restored measurement: its shape (linear, mean 1 over the grid) and the
     // frames it stands for; the frames heard since are averaged in with it.
     std::vector<double> prior_lin_;

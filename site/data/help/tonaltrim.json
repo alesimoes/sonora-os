@@ -138,6 +138,14 @@
       "default": "Guitar",
       "what": "Match mode only: Guitar works on the band of the Role (about 600 points over 80 Hz to 6 kHz for a guitar); Mix compares 5103 points over 20 Hz to 20 kHz whatever the Role, for a whole mix on the master bus. Applied when the plugin is prepared; what was learned on one band is not used on the other.",
       "tips": "On a mix, keep Match range around 6 dB."
+    },
+    {
+      "key": "match_lock",
+      "label": "Match lock",
+      "range": "off, on",
+      "default": "off",
+      "what": "Match mode only: holds the correction as it is now, so the tone does not change during the song. While it is on, nothing more is learned; Match depth, Match range and the target still act, on what was already learned. Turn it off to go on learning from there.",
+      "tips": "Play the whole song through once, then lock. Locked before 8 s have been heard, Match learns until its first correction and holds that one. The lock is saved with the session, which opens with the same correction."
     }
   ],
   "technical": [

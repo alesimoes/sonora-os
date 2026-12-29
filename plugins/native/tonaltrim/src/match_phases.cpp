@@ -89,7 +89,7 @@ void MatchEngine::ana_pack() noexcept SONORA_RT {
             std::fill(gain_db_.begin(), gain_db_.end(), 0.0);
             makeup_db_ = 0.0;
             if (held_) ++learn_gen_;
-            held_ = false;
+            held_ = corrected_ = false;
             flat_pending_ = true;
         }
     }
@@ -134,7 +134,7 @@ void MatchEngine::ana_post() noexcept SONORA_RT {
     // reaches the hold is the last one from the signal.
     idx_ = 0;
     const std::uint64_t total = prior_frames_ + frames_;
-    const bool due = total >= first_frames_ && (dirty_ || hops_since_design_ >= update_hops_);
+    const bool due = !holding_ && total >= first_frames_ && (dirty_ || hops_since_design_ >= update_hops_);
     if (due) {
         hold_next_ = total >= hold_frames_;
         learned_frames_ = total;
@@ -252,8 +252,10 @@ void MatchEngine::gain_finish() noexcept SONORA_RT {
     }
     // The request is consumed here: a setting changed while the job runs sets
     // it again and gets its own design.
-    const bool forced = dirty_;
+    // The first correction a lock waits for goes in however small it is.
+    const bool forced = dirty_ || (lock_ && !corrected_);
     dirty_ = false;
+    measured_job_ = true;
     double moved = 0.0;
     for (std::uint32_t i = 0; i < n_; ++i) moved = std::max(moved, std::fabs(gain_db_[i] - applied_db_[i]));
     if (!forced && moved < (held_ ? kMatchSettledStepDb : kApplyEpsilonDb)) {
@@ -365,6 +367,9 @@ void MatchEngine::kernel_parts() noexcept SONORA_RT {
     ++designs_;
     hops_since_design_ = 0;
     phase_ = Phase::Idle;
+    if (!measured_job_) return;
+    keep_applied_measurement();
+    if (lock_ && !holding_) hold_correction();
 }
 
 void MatchEngine::design_flat() noexcept {

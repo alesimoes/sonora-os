@@ -99,6 +99,7 @@ const own = {
         match_range: "Match mode: the most, in dB, any point of the match may be boosted or cut.",
         match_average: "Match mode: how many seconds of the track are averaged before the tone is judged. Changing it learns again.",
         match_band: "Guitar: matches the band of the track's role. Mix: matches the whole audible range, whatever the role.",
+        match_lock: "Match mode: holds the correction as it is now, so the tone no longer changes during the song. Off: it goes on learning. Locked too early, it learns 8 seconds first.",
         role: "What the track is: it picks the band that Match works on."
     },
     drumtrigger: {

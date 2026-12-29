@@ -93,6 +93,10 @@ const ParamInfo kParams[kParamCount] = {
     // Read at prepare() like `mode`: the grid sizes the engine's buffers.
     {"match_band", "Match band", Unit::Choice, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, false, true, false, "%.0f",
      kBandChoices, 2},
+    // Holds the Match filter in use (match_engine.h, "Lock"). Off, as every
+    // session from before it.
+    {"match_lock", "Match lock", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, false, "%.0f",
+     nullptr, 0, 0.0f},
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
@@ -114,6 +118,7 @@ const ParamHint kHints[] = {
     {"match_average", "target", Widget::Knob, nullptr},
     {"match_depth", "target", Widget::Knob, nullptr},
     {"match_band", "target", Widget::Choice, nullptr},
+    {"match_lock", "target", Widget::Switch, nullptr},
 };
 
 // In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
@@ -345,8 +350,14 @@ private:
         match_w_.assign(match_engine_.grid_size(), 1.0);
         match_file_ = false;
         seen_generation_ = 0xFFFFFFFFu;
+        match_engine_.set_lock(locked());
         match_engine_.set_params(match_params());
         restore_learned();
+        if (locked()) {
+            // A locked session opens with its correction in, not fading to it.
+            sync_match_target();
+            match_engine_.design_restored();
+        }
         set_latency(match_engine_.latency());
         return true;
     }
@@ -428,6 +439,8 @@ private:
 
     void render_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
         for (std::uint32_t i : {kMatchDepth, kMatchRange, kMatchAverage}) smoother(i).advance(frames);
+        // The lock before all: under it a change of the average forgets nothing.
+        match_engine_.set_lock(locked());
         // The settings first: a change of the average learns again, and a
         // restored measurement must come after that, not be undone by it.
         match_engine_.set_params(match_params());
@@ -446,6 +459,8 @@ private:
 
     // Match keeps the level in the filter itself, not with a running gain.
     bool by_design() const noexcept { return match_mode_ && value(kMatchLevel) > 0.5f; }
+
+    bool locked() const noexcept { return value(kMatchLock) > 0.5f; }
 
     // What the editor draws for Match: the applied gain at the 24 band
     // centres that fall inside the match band, 0 elsewhere.

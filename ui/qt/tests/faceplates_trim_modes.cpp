@@ -12,7 +12,7 @@ namespace faceplates {
 namespace {
 
 const char* const kAdaptiveOnly[] = {"depth", "range", "speed", "tonal", "target", "low", "high", "stereo"};
-const char* const kMatchOnly[] = {"match_depth", "match_range", "match_average", "match_band", "role"};
+const char* const kMatchOnly[] = {"match_depth", "match_range", "match_average", "match_band", "role", "match_lock"};
 
 QStringList listed(ClarityRig& r) {
     QStringList keys;

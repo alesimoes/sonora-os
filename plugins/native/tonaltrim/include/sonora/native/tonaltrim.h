@@ -46,6 +46,12 @@
 // learning after that, from everything it hears, so the filter does not
 // depend on where the listening started. The settled measurement is saved
 // with the state (state_data.h); moving `match_average` learns again.
+// `match_lock` holds the correction in use: nothing more is learned, a change of
+// target, depth or range is designed from the measurement as it stands, and the
+// state keeps it, so that a locked session opens with the same filter from its
+// first sample. Locked before there is a correction, Match learns until the
+// first one (8 s of signal) and holds that. Another `role` or `match_band` is
+// another measurement: it learns until its first correction, then holds.
 // The same "target" file slot feeds both modes; Match also reads the optional
 // per-point "weight" array and files of up to 16384 points. Adaptive mode, its
 // parameters and its output are untouched.
@@ -120,6 +126,7 @@ enum : std::uint32_t {
     kRole,          // choice: Match mode, the band to match (match_roles.h); read at prepare()
     kMatchLevel,    // toggle: Match mode, `match` acts in the filter's design (0: old sessions)
     kMatchBand,     // choice: Guitar (the band of `role`), Mix (5103 points, 20 Hz .. 20 kHz); read at prepare()
+    kMatchLock,     // toggle: Match mode, holds the correction in use
     kParamCount,
 };
 }  // namespace tonaltrim_params
