@@ -225,3 +225,20 @@ while it is young it moves a lot. `match_lock` (off by default, appended) holds 
   text keeps 0.001 dB per point.
 - **Not held.** The running gain of a session with `match_level` 0 (from before amendment 3)
   still follows the programme: a broadband level, not the timbre.
+
+## Amendment 5: the Learn button, Low cut and High cut (2026-12-29)
+
+The owner approved AS Tonal Trim with the essentials on the front: Learn,
+Amount, Low cut, High cut, the applied curve and a level-matched before and
+after. Everything else is behind Advanced.
+
+- Learn sets Match, the File target (when a reference is loaded) and
+  `match_lock`, and raises `match_take` (appended, not automatable, 0). A
+  step up forgets the measurement and learns again; the lock takes the first
+  correction, at 8 s of signal (amendment 4). A step down (an undo) keeps what
+  is held. The first block after prepare() only reads the count.
+- `match_low`, `match_high` (appended, 20 Hz and 20 kHz): Match's correction
+  fades to 0 dB over half an octave outside them. At the defaults the design
+  is unchanged.
+- While the lock waits, the `trim_rms` meter reads -1 to -2 for the progress:
+  the eight meter slots of the wire are the limit.

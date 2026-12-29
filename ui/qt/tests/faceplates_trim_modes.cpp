@@ -11,8 +11,11 @@ namespace faceplates {
 
 namespace {
 
-const char* const kAdaptiveOnly[] = {"depth", "range", "speed", "tonal", "target", "low", "high", "stereo"};
-const char* const kMatchOnly[] = {"match_depth", "match_range", "match_average", "match_band", "role", "match_lock"};
+// On the front panel, and behind Advanced (the list under it).
+const char* const kFrontAdaptive[] = {"depth", "low", "high"};
+const char* const kFrontMatch[] = {"match_depth", "match_low", "match_high"};
+const char* const kAdvancedAdaptive[] = {"range", "speed", "tonal", "target", "stereo"};
+const char* const kAdvancedMatch[] = {"match_range", "match_average", "match_band", "role", "match_lock"};
 
 QStringList listed(ClarityRig& r) {
     QStringList keys;
@@ -41,11 +44,15 @@ int trim_modes_panel() {
         r.settle();
         const bool match = mode == 1;
         const QStringList keys = listed(r);
-        for (const char* key : kAdaptiveOnly)
-            if (drawn(key) == match || keys.contains(k(key)) == match) return false;
-        for (const char* key : kMatchOnly)
-            if (drawn(key) != match || keys.contains(k(key)) != match) return false;
-        return drawn("mode") && drawn("match") && keys.contains(k("mode")) && keys.contains(k("match"));
+        for (const char* key : kFrontAdaptive)
+            if (drawn(key) == match) return false;
+        for (const char* key : kFrontMatch)
+            if (drawn(key) != match) return false;
+        for (const char* key : kAdvancedAdaptive)
+            if (keys.contains(k(key)) == match) return false;
+        for (const char* key : kAdvancedMatch)
+            if (keys.contains(k(key)) != match) return false;
+        return keys.contains(k("mode")) && keys.contains(k("match"));
     };
     CHECK(mode_is(0));
     CHECK(mode_is(1));
@@ -53,7 +60,7 @@ int trim_modes_panel() {
     // Match band Mix is the whole band: the role picks nothing.
     r.inserts.paramStep(k("match_band"), 1);
     r.settle();
-    CHECK(!drawn("role") && !listed(r).contains(k("role")) && drawn("match_band"));
+    CHECK(!listed(r).contains(k("role")) && listed(r).contains(k("match_band")));
     r.inserts.paramStep(k("match_band"), 0);
     CHECK(mode_is(0));
     CHECK(overlapping_words(r.root, rack, "tonaltrim adaptive") == 0);

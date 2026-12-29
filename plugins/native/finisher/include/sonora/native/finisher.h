@@ -127,6 +127,10 @@ enum : std::uint32_t {
     kMasterNote4Hz,
     kMasterNote4Db,
     kMasterNote4Q,
+    // Appended (ADR-0356 section 20): Analyze. 0 follows the programme as
+    // always; a higher value holds a static correction, and each step up
+    // analyses again (finisher/hold.h).
+    kMasterHold,
     kMasterCount,
     kTrackLevelMatch = kCommonCount,  // Track only: the same `level_match`
     kTrackLowCut,                     // Track only: the same `low_cut`
@@ -176,6 +180,7 @@ enum : std::uint32_t {
     kTrackWidthHz,                    // Hz 100-2000: the width split
     kTrackWidthLow,                   // percent 0-300: side gain, mono_hz..width_hz
     kTrackWidthHigh,                  // percent 0-300: side gain above width_hz
+    kTrackHold,                       // as kMasterHold
     kTrackCount,
 };
 

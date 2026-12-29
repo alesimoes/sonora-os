@@ -161,6 +161,14 @@
       "default": "100 %",
       "what": "Scales the ambience and width paths of the Modern engine; 100 % is the profile as it stands.",
       "tips": "Greyed while the Classic engine runs: it answers to Modern only."
+    },
+    {
+      "key": "hold",
+      "label": "Analyze",
+      "range": "0 and up",
+      "default": "0",
+      "what": "0: the correction follows the programme. Above 0: a static correction, measured from 10 seconds of the passage, saved with the session. Each press of ANALYZE measures again.",
+      "tips": "Press ANALYZE on the trim panel; UNLOCK goes back to following. While locked the level match is one fixed figure."
     }
   ],
   "technical": [

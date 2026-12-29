@@ -36,6 +36,8 @@ MatchParams sanitize_match(const MatchParams& p) noexcept SONORA_RT {
     s.range_db = clamp_or(p.range_db, kMatchMinRangeDb, kMatchMaxRangeDb, d.range_db);
     s.average_seconds = clamp_or(p.average_seconds, kMatchMinAverageSeconds, kMatchMaxAverageSeconds, d.average_seconds);
     s.update_seconds = clamp_or(p.update_seconds, kMatchMinUpdateSeconds, kMatchMaxUpdateSeconds, d.update_seconds);
+    s.low_hz = clamp_or(p.low_hz, kMatchNoLowHz, kMatchNoHighHz, d.low_hz);
+    s.high_hz = clamp_or(p.high_hz, kMatchNoLowHz, kMatchNoHighHz, d.high_hz);
     return s;
 }
 
@@ -264,7 +266,9 @@ void MatchEngine::set_learned(const double* db, std::uint64_t frames, const doub
 
 void MatchEngine::set_params(const MatchParams& p) noexcept SONORA_RT {
     const MatchParams s = sanitize_match(p);
-    if (s.depth != params_.depth || s.range_db != params_.range_db) dirty_ = true;
+    if (s.depth != params_.depth || s.range_db != params_.range_db || s.low_hz != params_.low_hz ||
+        s.high_hz != params_.high_hz)
+        dirty_ = true;
     const bool relearn = s.average_seconds != params_.average_seconds;
     params_ = s;
     const double per_second = geo_.rate / geo_.hop;

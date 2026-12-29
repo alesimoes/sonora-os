@@ -288,7 +288,7 @@ sonora_ui_library(sonora_ui_mixer QT SOURCES
   src/insert_shortcuts.h src/insert_shortcuts.cpp
   src/insert_model.h src/insert_model.cpp src/insert_model_detail.h src/insert_model_panel.cpp src/insert_model_telemetry.cpp src/insert_model_browser.cpp src/insert_model_editor.cpp src/insert_model_params.cpp src/insert_model_graphs.cpp src/insert_model_layout.cpp src/insert_model_presets.cpp src/insert_panel_lists.h src/insert_panel_lists.cpp
   src/band_text.h src/band_text.cpp src/band_view.h src/band_view.cpp src/insert_model_bands.cpp
-  src/trim_view.h src/trim_view.cpp src/insert_model_trim.cpp src/drum_kit_panel.h src/drum_kit_panel.cpp
+  src/trim_view.h src/trim_view.cpp src/trim_learn.cpp src/insert_model_trim.cpp src/drum_kit_panel.h src/drum_kit_panel.cpp
   src/cabinet_catalog_map.h src/cabinet_catalog_map.cpp src/plugin_faceplate.h src/plugin_faceplate.cpp src/plugin_face_racks.cpp src/plugin_face_racks_more.cpp src/plugin_face_racks_rest.cpp src/plugin_face_marks.h src/plugin_face_marks.cpp src/insert_model_faceplate.cpp src/insert_model_strip_units.cpp
   src/panel_layout.h src/panel_layout.cpp src/panel_settings_qt.h src/panel_settings_qt.cpp
   src/loudness_model.h src/loudness_model.cpp

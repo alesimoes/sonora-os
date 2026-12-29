@@ -5,9 +5,11 @@
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <mutex>
 #include <string>
 #include <vector>
 
+#include "hold_state.h"
 #include "param_tables.h"
 #include "tail_asks.h"
 #include "sonora/dsp/smoothing.h"
@@ -71,7 +73,7 @@ ProfileRt lerp(const ProfileRt& a, const ProfileRt& b, double m) noexcept {
     return o;
 }
 
-class Finisher final : public ProcessorBase, public FileSlots {
+class Finisher final : public ProcessorBase, public FileSlots, public StateData {
 public:
     explicit Finisher(Variant variant)
         : ProcessorBase(finisher_tables::descriptor(variant)), variant_(variant) {
@@ -108,6 +110,29 @@ public:
         return true;
     }
     std::string path(std::uint32_t) const override { return target_slot_.path(); }
+
+    StateData* state_data() noexcept override { return this; }
+    const StateData* state_data() const noexcept override { return this; }
+
+    // What is held now: what the audio thread published since the last
+    // prepare(), or, before it has, what a state load put in.
+    std::string save_data() const override {
+        std::lock_guard<std::mutex> lock(hold_mutex_);
+        const HoldSlot& from = hold_out_.generation() != out_at_load_ ? hold_out_ : hold_in_;
+        finisher::HoldMeasurement m;
+        bool present = false;
+        for (int tries = 0; tries < 1000; ++tries)
+            if (from.read(m, present)) return present ? HoldSlot::text(m) : std::string();
+        return {};
+    }
+    bool load_data(const std::string& text, std::string& error) override {
+        finisher::HoldMeasurement m;
+        if (!text.empty() && !HoldSlot::parse(text, m, error)) return false;
+        std::lock_guard<std::mutex> lock(hold_mutex_);
+        out_at_load_ = hold_out_.generation();
+        hold_in_.write(text.empty() ? nullptr : &m);
+        return true;
+    }
 
 protected:
     // Before its users: a deduced return type is usable only once defined.
@@ -153,6 +178,7 @@ protected:
             latency += tail_.latency();
         } else if (!track_tail_.prepare(sample_rate(), channels())) return false;  // IIR (s.19): no latency
         set_latency(latency);
+        prepare_hold();
         return true;
     }
 
@@ -177,6 +203,7 @@ protected:
 
     void on_reset() noexcept override {
         core_.reset();
+        held_gain_.reset(held_goal_ = core_.held_level_gain());
         low_cut_.reset(value(low_cut_index()) > 0.5f, smoother(low_cut_index() + 1).current());
         match_.reset();
         level_.reset();
@@ -210,6 +237,7 @@ protected:
         if (master())
             for (std::uint32_t i : {kWidth, kAmbience, kBalance, kCeilingDbtp, kMasterGlue}) smoother(i).advance(frames);
         advance_profile(frames);
+        sync_hold();
         // The Low Cut first, so the corrector never learns from what it
         // removes, and the level match compares against the cut input: the
         // cut is a choice, not a loss to make up.
@@ -240,6 +268,60 @@ protected:
     }
 
 private:
+    std::uint32_t hold_index() const noexcept { return master() ? kMasterHold : kTrackHold; }
+
+    // prepare(): what was held goes back in, and is in the filter before the
+    // first sample.
+    void prepare_hold() noexcept {
+        held_gain_.set_ramp_samples(static_cast<std::uint32_t>(0.05 * sample_rate()));
+        take_seen_ = value(hold_index());
+        take_armed_ = false;
+        seen_hold_in_ = hold_in_.generation() - 2;  // read it again
+        if (take_seen_ < 0.5f) core_.hold().follow();
+        else if (core_.hold().mode() == finisher::Hold::Mode::Follow) core_.hold().analyse();
+        load_held();
+        core_.set_params(current_params());
+        core_.land();
+        held_gain_.reset(held_goal_ = core_.held_level_gain());
+        publish_hold();
+    }
+
+    // A state load's measurement, when there is a new one and Analyze is on.
+    void load_held() noexcept SONORA_RT {
+        const std::uint32_t gen = hold_in_.generation();
+        if (gen == seen_hold_in_) return;
+        finisher::HoldMeasurement m;
+        bool present = false;
+        if (!hold_in_.read(m, present)) return;
+        if (value(hold_index()) < 0.5f) return;  // kept for when Analyze is on
+        seen_hold_in_ = gen;
+        if (present) core_.hold().set_measurement(m);
+    }
+
+    // Audio thread, per chunk. A higher count is a new press of Analyze; a
+    // lower one (an undo) keeps what is held. The first block after prepare()
+    // takes the value as it finds it: a host may hand a restored session's
+    // value over only then, and that is not a press.
+    void sync_hold() noexcept SONORA_RT {
+        finisher::Hold& hold = core_.hold();
+        const float take = value(hold_index());
+        // Switched off: what was loaded and never used is forgotten with it.
+        if (take < 0.5f && take_seen_ >= 0.5f) seen_hold_in_ = hold_in_.generation();
+        if (take < 0.5f) hold.follow();
+        else if (hold.mode() == finisher::Hold::Mode::Follow || (take_armed_ && take > take_seen_)) hold.analyse();
+        take_seen_ = take;
+        take_armed_ = true;
+        load_held();
+        publish_hold();
+    }
+
+    void publish_hold() noexcept SONORA_RT {
+        const finisher::Hold& hold = core_.hold();
+        if (hold.generation() == seen_hold_gen_) return;
+        seen_hold_gen_ = hold.generation();
+        hold_out_.write(hold.mode() == finisher::Hold::Mode::Held ? &hold.measurement() : nullptr);
+    }
+
     bool master() const noexcept { return variant_ == Variant::Master; }
     std::uint32_t engine_index() const noexcept { return master() ? kMasterEngine : kTrackEngine; }
     bool modern() const noexcept { return value(engine_index()) > 0.5f; }
@@ -394,6 +476,13 @@ private:
     void apply_level_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
         level_.process(in, out, frames);
         const std::uint32_t chs = channels();
+        // Under Analyze nothing rides the level: none while it measures,
+        // then the held correction's own static figure.
+        const bool held = core_.hold().mode() != finisher::Hold::Mode::Follow;
+        if (core_.held_level_gain() != held_goal_) {
+            held_goal_ = core_.held_level_gain();
+            held_gain_.set_target(held_goal_);
+        }
         const double m0 = level_mix_;
         const double m1 = smoother(level_match_index()).advance(frames);
         level_mix_ = m1;
@@ -403,7 +492,8 @@ private:
         double m = m0;
         for (std::uint32_t i = 0; i < frames; ++i) {
             m += step;
-            const float k = static_cast<float>(1.0 + m * (static_cast<double>(g[i]) - 1.0));
+            const double gain = held ? held_gain_.advance(1) : static_cast<double>(g[i]);
+            const float k = static_cast<float>(1.0 + m * (gain - 1.0));
             for (std::uint32_t c = 0; c < chs; ++c) out[c][i] *= k;
         }
     }
@@ -466,6 +556,15 @@ private:
     std::array<double, finisher::kBands> band_centres_ = tonaltrim::band_centres();
     ProfileRt from_, goal_, cur_;
     dsp::LinearSmoother morph_;
+
+    // Analyze (hold.h): the measurement in and out, and the press counter.
+    mutable std::mutex hold_mutex_;  // control threads
+    HoldSlot hold_in_, hold_out_;
+    std::uint32_t seen_hold_in_ = 0, seen_hold_gen_ = 0xFFFFFFFFu, out_at_load_ = 0;
+    float take_seen_ = 0.0f;
+    bool take_armed_ = false;
+    dsp::LinearSmoother held_gain_;
+    double held_goal_ = 1.0;
 };
 
 }  // namespace

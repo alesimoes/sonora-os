@@ -52,6 +52,10 @@
 // first sample. Locked before there is a correction, Match learns until the
 // first one (8 s of signal) and holds that. Another `role` or `match_band` is
 // another measurement: it learns until its first correction, then holds.
+// Learn (amendment 5). The editor's button sets Match, the File target and
+// `match_lock`, and raises `match_take`: while the lock waits for its first
+// correction, trim_rms reads -1 .. -2 for how far the measuring is.
+// `match_low` and `match_high` are the band Match may act in.
 // The same "target" file slot feeds both modes; Match also reads the optional
 // per-point "weight" array and files of up to 16384 points. Adaptive mode, its
 // parameters and its output are untouched.
@@ -127,6 +131,10 @@ enum : std::uint32_t {
     kMatchLevel,    // toggle: Match mode, `match` acts in the filter's design (0: old sessions)
     kMatchBand,     // choice: Guitar (the band of `role`), Mix (5103 points, 20 Hz .. 20 kHz); read at prepare()
     kMatchLock,     // toggle: Match mode, holds the correction in use
+    // Appended for the Learn button (ADR-0385, amendment 5).
+    kMatchTake,     // count: each step up forgets the measurement and learns again
+    kMatchLow,      // Hz: Match mode, nothing is corrected below (20: no cut)
+    kMatchHigh,     // Hz: Match mode, nothing is corrected above (20000: no cut)
     kParamCount,
 };
 }  // namespace tonaltrim_params

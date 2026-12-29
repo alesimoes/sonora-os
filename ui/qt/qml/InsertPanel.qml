@@ -106,6 +106,9 @@ Item {
     // choice is the panel's and starts again as "faceplate" when it opens.
     readonly property string faceplate: inserts !== null ? inserts.panelFaceplate : ""
     property bool faceChosen: true
+    // A faceplate that shows only the essentials keeps the rest closed.
+    readonly property bool simple: faceOn && inserts.panelFaceSpec.simple === true
+    property bool advancedOpen: false
     readonly property bool faceOn: faceplate !== "" && faceChosen && info.faulted !== true
     // The sections the generic panel lists: all of them, or under a
     // faceplate only the parameters it does not carry.
@@ -122,6 +125,7 @@ Item {
             all = first.concat(rest)
         }
         if (!faceOn) return all
+        if (simple && !advancedOpen) return []
         // The bundle's own enable switch (LV2's "lv2_enabled", a "bypass") is
         // the faceplate's IN or POWER, through the insert's bypass.
         const carried = face.covered.concat(["lv2_enabled", "bypass"])
@@ -657,6 +661,7 @@ Item {
                         sourceComponent: TrimPanel {
                             width: params.width
                             inserts: panelRoot.inserts
+                            advanced: !panelRoot.simple || panelRoot.advancedOpen
                         }
                     }
                     // Sonora's amp and cabinet choose their capture or response
@@ -671,6 +676,16 @@ Item {
                             width: params.width
                             ctl: libraryHost.pickerCtl
                         }
+                    }
+                    SButton {
+                        objectName: "insertAdvanced"
+                        visible: panelRoot.simple
+                        width: 130
+                        text: panelRoot.advancedOpen ? "HIDE ADVANCED" : "ADVANCED"
+                        active: panelRoot.advancedOpen
+                        onClicked: panelRoot.advancedOpen = !panelRoot.advancedOpen
+                        Accessible.role: Accessible.Button
+                        Accessible.name: "Advanced controls"
                     }
                     Repeater {
                         model: panelRoot.shownSections

@@ -63,32 +63,19 @@ int finisher_track_panel() {
     CHECK(rack != nullptr && rack->isVisible());
     // A session that never stored the engine reads Classic, the first step.
     CHECK(step(r, "engine") == 0);
-    QQuickItem* body = named(rack, k("faceKnob_body"));
-    QQuickItem* depth = named(rack, k("faceKnob_depth"));
-    CHECK(body != nullptr && !body->isVisible() && !body->isEnabled());
-    // What Classic shows is live as it was.
-    CHECK(depth != nullptr && depth->isEnabled());
-    CHECK(named(rack, k("faceSelector_engine"))->isEnabled());
-    // A knob that is not drawn takes no drag.
-    const double before = position(r, "body");
-    drag_up(r, body, 40);
-    CHECK(position(r, "body") == before);
-
+    // The essentials alone on the panel; the macros are in the list behind Advanced.
+    CHECK(named(rack, k("faceKnob_depth")) != nullptr && named(rack, k("faceKnob_depth"))->isEnabled());
+    CHECK(named(rack, k("faceKnob_body")) == nullptr);
+    const auto listed = [&](const char* key) {
+        for (const QVariant& sec : r.inserts.panelSections())
+            for (const QVariant& each : sec.toMap().value(k("params")).toList())
+                if (each.toMap().value(k("key")).toString() == k(key)) return true;
+        return false;
+    };
+    CHECK(!listed("body"));
     r.inserts.paramStep(k("engine"), 1);
     r.settle();
     CHECK(step(r, "engine") == 1);
-    for (const char* id : {"body", "bite", "smash", "space"}) {
-        CHECK(named(rack, k("faceKnob_") + k(id))->isVisible());
-        CHECK(named(rack, k("faceKnob_") + k(id))->isEnabled());
-    }
-    drag_up(r, body, 40);
-    CHECK(position(r, "body") > before + 0.05);
-
-    r.inserts.paramStep(k("engine"), 0);
-    r.settle();
-    CHECK(!body->isEnabled() && !body->isVisible());
-    // The value set on Modern is kept while the knob is away.
-    CHECK(position(r, "body") > before + 0.05);
     return 0;
 }
 
@@ -111,20 +98,16 @@ int finisher_track_roles() {
     ClarityRig r(2, {facecat::entry(ft->native, ft->name, std::move(params), ft->meter)});
     CHECK(r.open("mix", 1600, 900));
     r.show_panel(0);
-    QQuickItem* rack = named(r.root, k("faceplate_rack"));
-    CHECK(rack != nullptr);
     r.inserts.paramStep(k("engine"), 1);
     r.settle();
-    // Drawn and taking input, or neither: never a greyed knob.
+    // Listed behind Advanced, or not at all.
     const auto live = [&](const char* id) {
-        const QQuickItem* knob = named(rack, k("faceKnob_") + k(id));
-        return knob->isVisible() && knob->isEnabled();
+        for (const QVariant& sec : r.inserts.panelSections())
+            for (const QVariant& each : sec.toMap().value(k("params")).toList())
+                if (each.toMap().value(k("key")).toString() == k(id)) return true;
+        return false;
     };
-    const auto gone = [&](const char* id) {
-        const QQuickItem* knob = named(rack, k("faceKnob_") + k(id));
-        return !knob->isVisible() && !knob->isEnabled();
-    };
-    for (const char* id : {"body", "bite", "smash", "space"}) CHECK(named(rack, k("faceKnob_") + k(id)) != nullptr);
+    const auto gone = [&](const char* id) { return !live(id); };
     CHECK(step(r, "role") == 0);
     CHECK(gone("body") && gone("bite") && gone("smash") && gone("space"));
     r.inserts.paramStep(k("role"), 3);  // Bass

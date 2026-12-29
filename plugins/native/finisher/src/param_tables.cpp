@@ -135,6 +135,12 @@ constexpr std::uint32_t kTrackProfileCount = sizeof(kTrackProfiles) / sizeof(kTr
     {"paths_on", "Paths", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 1.0f, 0.0f, false, false, false, "%.0f", \
      nullptr, 0, 0.0f}
 
+// Analyze (ADR-0356 section 20): a count, so that each press is a change.
+// Absent = 0 = follow, as every session from before it.
+#define FIN_HOLD_PARAM \
+    {"hold", "Analyze", Unit::None, Taper::Stepped, 0.0f, 9999.0f, 0.0f, 0.0f, false, false, false, "%.0f", \
+     nullptr, 0, 0.0f}
+
 // Plan finisher.role_rack S3: Learn's bias per tone band. Visible, so the
 // operator edits and automates it like any knob; 0 by default and when
 // absent (a state without them sounds as it did).
@@ -196,6 +202,7 @@ const ParamInfo kMasterParams[kMasterCount] = {
     FIN_S19_NOTE(2, 500.0f),
     FIN_S19_NOTE(3, 1000.0f),
     FIN_S19_NOTE(4, 4000.0f),
+    FIN_HOLD_PARAM,
 };
 
 const ParamInfo kTrackParams[kTrackCount] = {
@@ -221,6 +228,7 @@ const ParamInfo kTrackParams[kTrackCount] = {
     FIN_S19_PARAM("width_hz", "Width split", Unit::Hertz, Taper::Log, 100.0f, 2000.0f, 400.0f, "%.0f Hz"),
     FIN_S19_PARAM("width_low", "Width low", Unit::Percent, Taper::Linear, 0.0f, 300.0f, 100.0f, "%.0f %%"),
     FIN_S19_PARAM("width_high", "Width high", Unit::Percent, Taper::Linear, 0.0f, 300.0f, 100.0f, "%.0f %%"),
+    FIN_HOLD_PARAM,
 };
 
 const Descriptor kMasterDesc = {"org.sonora.finisher", "AS Finisher", "Dynamics", 3,
@@ -250,6 +258,7 @@ const ParamHint kMasterHints[] = {
     {"note3_hz", "notes", Widget::Knob, nullptr},   {"note3_db", "notes", Widget::Knob, nullptr},
     {"note3_q", "notes", Widget::Knob, nullptr},    {"note4_hz", "notes", Widget::Knob, nullptr},
     {"note4_db", "notes", Widget::Knob, nullptr},   {"note4_q", "notes", Widget::Knob, nullptr},
+    {"hold", "target", Widget::Knob, nullptr},
 };
 
 const ParamHint kTrackHints[] = {
@@ -271,6 +280,7 @@ const ParamHint kTrackHints[] = {
     {"hicut_hz", "air", Widget::Knob, nullptr},     {"hicut_slope", "air", Widget::Choice, nullptr},
     {"mono_hz", "stereo", Widget::Knob, nullptr},   {"width_hz", "stereo", Widget::Knob, nullptr},
     {"width_low", "stereo", Widget::Knob, nullptr}, {"width_high", "stereo", Widget::Knob, nullptr},
+    {"hold", "target", Widget::Knob, nullptr},
 };
 
 // In the order of finisher_ui::kMeter*: gain reduction, input and output

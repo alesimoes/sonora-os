@@ -7,6 +7,7 @@
 //   - the control changes its own parameter, and a knob shows the value and
 //     unit of both ends of its travel;
 //   - at 1280x720 no printed word overlaps, is cut, or leaves the panel.
+#include <algorithm>
 #include <QGuiApplication>
 #include <QQmlComponent>
 #include <QQmlEngine>
@@ -190,6 +191,13 @@ bool turns(ClarityRig& r, QQuickItem* plate, const api::PluginParam& p, const st
     return true;
 }
 
+bool listed(ClarityRig& r, const std::string& key) {
+    for (const QVariant& s : r.inserts.panelSections())
+        for (const QVariant& p : s.toMap().value(k("params")).toList())
+            if (p.toMap().value(k("key")).toString() == q(key)) return true;
+    return false;
+}
+
 int controls(Tips& tips, const std::string& unit) {
     const api::PluginInfo info = *facecat::real_entry(unit);
     const Faceplate* face = faceplate_for(info);
@@ -206,6 +214,16 @@ int controls(Tips& tips, const std::string& unit) {
         if (p.key == "lv2_enabled" || p.key == "quality") continue;
         expect(!tips.help(p.key, info).isEmpty(), unit, p.key, "no tooltip");
         open_gates(r, *face, p.key);
+        if (face->rack != nullptr) {
+            const auto& retired = face->rack->retired;
+            if (std::any_of(retired.begin(), retired.end(), [&](const char* key) { return p.key == key; })) continue;
+            // Behind Advanced: in the list under the panel, not on it.
+            if (std::any_of(face->rack->controls.begin(), face->rack->controls.end(),
+                            [&](const FaceControl& c) { return c.advanced && p.key == c.key; })) {
+                expect(listed(r, p.key), unit, p.key, "not listed under Advanced");
+                continue;
+            }
+        }
         const bool found = picks(r, plate, p, unit) || (p.steps == 2 && flips(r, plate, p, unit)) ||
                            turns(r, plate, p, unit);
         expect(found, unit, p.key, "not on the panel");

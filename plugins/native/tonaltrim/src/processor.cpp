@@ -97,6 +97,11 @@ const ParamInfo kParams[kParamCount] = {
     // session from before it.
     {"match_lock", "Match lock", Unit::Toggle, Taper::Stepped, 0.0f, 1.0f, 0.0f, 0.0f, true, false, false, "%.0f",
      nullptr, 0, 0.0f},
+    // A count, so that each press of Learn is a change. Not automatable.
+    {"match_take", "Learn", Unit::None, Taper::Stepped, 0.0f, 9999.0f, 0.0f, 0.0f, false, false, false, "%.0f",
+     nullptr, 0, 0.0f},
+    TT_PARAM("match_low", "Low cut", Unit::Hertz, Taper::Log, 20.0f, 20000.0f, 20.0f, "%.0f Hz"),
+    TT_PARAM("match_high", "High cut", Unit::Hertz, Taper::Log, 20.0f, 20000.0f, 20000.0f, "%.0f Hz"),
 };
 static_assert(sizeof(kParams) / sizeof(kParams[0]) == kParamCount, "table and enum agree");
 
@@ -119,6 +124,9 @@ const ParamHint kHints[] = {
     {"match_depth", "target", Widget::Knob, nullptr},
     {"match_band", "target", Widget::Choice, nullptr},
     {"match_lock", "target", Widget::Switch, nullptr},
+    {"match_take", "target", Widget::Knob, nullptr},
+    {"match_low", "limits", Widget::Knob, nullptr},
+    {"match_high", "limits", Widget::Knob, nullptr},
 };
 
 // In the order of tonaltrim_ui::kMeter*: the in/out peaks are published by
@@ -350,6 +358,8 @@ private:
         match_w_.assign(match_engine_.grid_size(), 1.0);
         match_file_ = false;
         seen_generation_ = 0xFFFFFFFFu;
+        take_seen_ = value(kMatchTake);
+        take_armed_ = false;
         match_engine_.set_lock(locked());
         match_engine_.set_params(match_params());
         restore_learned();
@@ -417,6 +427,8 @@ private:
         p.depth = smoother(kMatchDepth).current() * 0.01;
         p.range_db = smoother(kMatchRange).current();
         p.average_seconds = smoother(kMatchAverage).current();
+        p.low_hz = smoother(kMatchLow).current();
+        p.high_hz = smoother(kMatchHigh).current();
         return p;
     }
 
@@ -438,12 +450,14 @@ private:
     }
 
     void render_match(const float* const* in, float* const* out, std::uint32_t frames) noexcept {
-        for (std::uint32_t i : {kMatchDepth, kMatchRange, kMatchAverage}) smoother(i).advance(frames);
+        for (std::uint32_t i : {kMatchDepth, kMatchRange, kMatchAverage, kMatchLow, kMatchHigh})
+            smoother(i).advance(frames);
         // The lock before all: under it a change of the average forgets nothing.
         match_engine_.set_lock(locked());
         // The settings first: a change of the average learns again, and a
         // restored measurement must come after that, not be undone by it.
         match_engine_.set_params(match_params());
+        take_learn();
         sync_match_target();
         sync_learned();
         const bool design = by_design();
@@ -455,6 +469,17 @@ private:
             return;
         }
         apply_match(in, out, frames);
+    }
+
+    // A higher count is a new press of Learn; a lower one (an undo) keeps
+    // what is held. The first block after prepare() takes the value as it
+    // finds it: a host may hand a restored session's value over only then.
+    // Before sync_learned(), so that a state loaded with the count wins.
+    void take_learn() noexcept SONORA_RT {
+        const float take = value(kMatchTake);
+        if (take_armed_ && take > take_seen_) match_engine_.restart_learn();
+        take_seen_ = take;
+        take_armed_ = true;
     }
 
     // Match keeps the level in the filter itself, not with a running gain.
@@ -484,6 +509,9 @@ private:
         }
         frame_.sat_percent = 100.0f * static_cast<float>(pinned) / static_cast<float>(ui::kPoints);
         frame_.trim_rms_db = static_cast<float>(std::sqrt(sum2 / ui::kPoints));
+        // Locked and not yet there: how far Learn is, -1 .. -2.
+        if (locked() && !match_engine_.holding())
+            frame_.trim_rms_db = static_cast<float>(-1.0 - match_engine_.lock_progress());
     }
 
     void advance(std::uint32_t frames) noexcept {
@@ -577,6 +605,8 @@ private:
     mutable std::mutex learned_mutex_;  // control threads
     std::vector<double> learned_buf_;
     std::uint32_t seen_learned_in_ = 0, seen_learn_gen_ = 0;
+    float take_seen_ = 0.0f;
+    bool take_armed_ = false;
     // learned_out_ at the last prepare(): until the audio thread publishes
     // again, what is held is what prepare() put in learned_in_.
     std::uint32_t out_at_prepare_ = 0;

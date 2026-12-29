@@ -10,6 +10,7 @@
 
 #include "sonora/api/plugin_band_layout.h"
 #include "sonora/api/plugin_trim_layout.h"
+#include "trim_learn.h"
 #include "trim_role.h"
 
 namespace sonora::ui {
@@ -203,7 +204,11 @@ QVariantMap trim_view(const api::PluginInfo& p, const TrimInputs& in) {
     QString readout;
     if (rms.value(k("valid")).toBool() && rms_info != nullptr)
         readout = q(trim_rms_text(rms.value(k("value")).toDouble()));
-    out.insert(k("readout"), readout);
+    const bool told_rms = rms.value(k("valid")).toBool();
+    const double rms_value = rms.value(k("value")).toDouble();
+    // Below 0 it is how far Learn is, not a trim.
+    out.insert(k("readout"), told_rms && rms_value < 0.0 ? QString() : readout);
+    out.insert(k("learn"), trim_learn_view(p, in.value_of, told_rms ? &rms_value : nullptr));
     out.insert(k("abText"), ab.value(k("valid")).toBool() ? q(trim_ab_text(ab.value(k("value")).toDouble())) : QString());
 
     const std::size_t held = in.history != nullptr ? in.history->sustained() : 0;

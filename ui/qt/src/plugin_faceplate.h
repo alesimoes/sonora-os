@@ -57,6 +57,9 @@ struct FaceControl {
     // A big knob that turns against its parameter: its greatest printed value
     // is the parameter's least (a trigger level lettered SENSITIVITY).
     bool invert = false;
+    // Not on the front panel: listed under it behind "Advanced", and there
+    // only while its conditions above hold.
+    bool advanced = false;
 };
 
 // A band of a rack faceplate's second unit (FaceBandStrip.qml): the tab that

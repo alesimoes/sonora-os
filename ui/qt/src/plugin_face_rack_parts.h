@@ -79,6 +79,11 @@ inline FaceControl banded(int band, FaceControl c) {
     return c;
 }
 // `c`, standing under the row-0 control of index `column` (FaceControl::column).
+inline FaceControl adv(FaceControl c) {
+    c.advanced = true;
+    return c;
+}
+
 inline FaceControl under(int column, FaceControl c) {
     c.column = column;
     return c;

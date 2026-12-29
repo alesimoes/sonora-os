@@ -27,6 +27,7 @@
 #include <vector>
 
 #include "sonora/finisher/config.h"
+#include "sonora/finisher/hold.h"
 #include "sonora/finisher/stages.h"
 #include "sonora/rt.h"
 #include "sonora/tonaltrim/analyzer.h"
@@ -53,6 +54,16 @@ public:
         dynamics_.set_freeze_power(std::max(power, Dynamics::kFreezePower));
     }
     double quiet_floor() const noexcept { return quiet_floor_; }
+
+    // Analyze and hold (hold.h). Off (follow), the core is as it was.
+    Hold& hold() noexcept { return hold_; }
+    const Hold& hold() const noexcept { return hold_; }
+    // Lands a held correction at once, with the parameters last set: after
+    // prepare(), reset() or a restored measurement, so that the first sample
+    // out already has it. Nothing to do unless held.
+    void land() noexcept SONORA_RT;
+    // The held correction's static level compensation, linear.
+    double held_level_gain() const noexcept { return held_level_; }
 
     const Plan& plan() const noexcept { return plan_; }
     // Exact, in samples (the PDC the processor declares).
@@ -81,6 +92,7 @@ private:
     void push_history() noexcept SONORA_RT;
     void analyse(std::uint32_t which) noexcept SONORA_RT;
     void decide() noexcept SONORA_RT;
+    void use_held() noexcept SONORA_RT;
     void apply_filters() noexcept SONORA_RT;
     void finish_hop() noexcept SONORA_RT;
     double* history(std::uint32_t c) noexcept { return hist_.data() + c * plan_.geo.history; }
@@ -94,6 +106,8 @@ private:
     AirStage air_;
     BalanceStage balance_;
     Dynamics dynamics_;
+    Hold hold_;
+    double held_level_ = 1.0;
     BandArray centres_{};
     std::vector<double> hist_;     // channels x history, oldest first
     std::vector<double> scratch_;  // channels x hop
