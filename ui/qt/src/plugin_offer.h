@@ -61,23 +61,26 @@ inline bool is_native_plugin(const api::PluginInfo& p, const std::string& native
 }
 
 // replaced[i] is true when plugins[i] is one of ours that another of ours took
-// the place of, and that one is there to use: the finishers (above), and AS
-// Vocal Balance, by AS Resonance (ADR-0397). Without it the old one is offered
-// as before.
+// the place of, and that one is there to use: the finishers (above), AS Vocal
+// Balance, by AS Resonance (ADR-0397), and AS Cab, by AS Amp with Head off
+// (owner, 2026-12-29). Without it the old one is offered as before.
 inline std::vector<bool> replaced_plugins(const std::vector<api::PluginInfo>& plugins) {
     std::vector<bool> replaced(plugins.size(), false);
-    const auto stands_in = [&](const api::PluginInfo& old) {
+    const auto stands_in = [&](const api::PluginInfo& old, const char* native, const char* name) {
         for (const api::PluginInfo& p : plugins) {
-            if (p.usable && p.inputs == old.inputs && p.outputs == old.outputs &&
-                is_native_plugin(p, "resonance", "AS Resonance"))
+            if (p.usable && p.inputs == old.inputs && p.outputs == old.outputs && is_native_plugin(p, native, name))
                 return true;
         }
         return false;
     };
     const bool finishers = replacement_offered(plugins);
-    for (std::size_t i = 0; i < plugins.size(); ++i)
-        replaced[i] = (finishers && is_retired_plugin(plugins[i])) ||
-                      (is_native_plugin(plugins[i], "vocal_balance", "AS Vocal Balance") && stands_in(plugins[i]));
+    for (std::size_t i = 0; i < plugins.size(); ++i) {
+        const api::PluginInfo& p = plugins[i];
+        replaced[i] = (finishers && is_retired_plugin(p)) ||
+                      (is_native_plugin(p, "vocal_balance", "AS Vocal Balance") &&
+                       stands_in(p, "resonance", "AS Resonance")) ||
+                      (is_native_plugin(p, "cab", "AS Cab") && stands_in(p, "amp", "AS Amp"));
+    }
     return replaced;
 }
 
