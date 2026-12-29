@@ -20,7 +20,8 @@ Rectangle {
     Item {
         id: art
         objectName: "splashArt"
-        readonly property real factor: Math.min(960 / width, page.width / width, page.height / height)
+        // By width alone: 860 at this factor is a third of a pixel over 573.
+        readonly property real factor: Math.min(1, page.width / 960, page.height / 573) * 960 / width
         width: 1440
         height: 860
         x: Math.round((page.width - width * factor) / 2)
