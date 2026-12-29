@@ -72,9 +72,8 @@ void the_window() {
     shot.save(QStringLiteral("splash_window.png"));
 
     // A full-screen kiosk window keeps the art at 960 wide, in the middle.
-    view.resize(1920, 1080);
-    QTimer::singleShot(0, &loop, &QEventLoop::quit);
-    loop.exec();
+    // Set on the page itself: a window resize arrives whenever the platform says.
+    page->setSize(QSizeF(1920, 1080));
     CHECK(art != nullptr && std::abs(art->scale() - 960.0 / 1440.0) < 1e-9 && art->x() == 480);
 }
 
