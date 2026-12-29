@@ -19,6 +19,7 @@
 #include "head_switch.h"
 #include "heads/head_engine.h"
 #include "sonora/ampcab/nam_file.h"
+#include "sonora/cabinets/rig.h"
 #include "sonora/native/amp.h"
 #include "sonora/native/cab.h"
 #include "sonora/native/files.h"

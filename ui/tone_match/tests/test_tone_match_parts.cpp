@@ -190,7 +190,8 @@ struct FakeResolver final : PluginResolver {
         out.ref.id = "urn:sonora:native:" + id;
         out.ref.name = id;
         out.param_keys = {"drive", "shape", "mode", "focus", "tone", "input",
-                          "bell1_freq", "bell1_gain", "bell2_freq", "bell2_gain"};
+                          "bell1_freq", "bell1_gain", "bell2_freq", "bell2_gain",
+                          "head_on", "cab_box"};  // the cabinet step is the amp's
         return true;
     }
     bool has_amp = true;
